@@ -178,6 +178,7 @@ internal sealed class PageApi(PageChannel page, ISettingsStore settings, IAppWin
     {
         ApiMethods.Open when RunsCommand(request) => "Opening a terminal that runs a command from scripts and agents is off. Turn it on in Termilly: Settings › Terminal › Let scripts and agents type.",
         _ when ApiMethods.Typing.Contains(method) => "Typing into terminals from scripts and agents is off. Turn it on in Termilly: Settings › Terminal › Let scripts and agents type.",
+        ApiMethods.TeamStart => "Starting an agent team from agents is off. Turn it on in Termilly: Settings › Terminal › Let scripts and agents type.",
         _ when ApiMethods.Scheduling.Contains(method) => "Adding, changing and running schedules from agents is off. Turn it on in Termilly: Settings › Terminal › Let scripts and agents type.",
         _ => null,
     };

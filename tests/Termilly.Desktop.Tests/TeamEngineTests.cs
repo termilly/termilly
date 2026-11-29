@@ -61,6 +61,11 @@ public sealed class TeamEngineTests
         public void Tick(string task, int number) => Log.Add($"tick {number}");
         public void Done(string task) => Log.Add("done");
         public void InProgress(string task) => Log.Add("progress");
+        public string Add(string owner, string title, string details)
+        {
+            Log.Add($"add {owner}: {title}");
+            return "new-task";
+        }
     }
 
     private sealed class Teams : ITeamDefinitions
@@ -283,6 +288,19 @@ public sealed class TeamEngineTests
         // On #2 and never got a session: a new one, with its task's brief.
         Assert.Contains(_terms.Opened, o => o.Member == "b2" && o.Resume is null && o.Prompt.Contains("#2: Menu item"));
         Assert.DoesNotContain(_terms.Opened, o => o.Member == "reviewer");
+    }
+
+    [Fact]
+    public void An_agent_starts_a_team_by_its_name_on_a_goal_in_its_folder_with_a_To_do_task_in_its_list()
+    {
+        var said = _engine.StartFromAgent("p-asker", "full team", "Export pages as Markdown", "D:/repo");
+
+        Assert.Contains("Started Full team", said);
+        Assert.Contains("add p-asker: Export pages as Markdown", _todo.Log);
+        var run = Assert.Single(_engine.Runs());
+        Assert.Equal(new RunTodo("new-task", "p-asker"), run.Todo);
+        Assert.Throws<TeamRuleException>(() => _engine.StartFromAgent("p-asker", "Dream team", "x", "D:/repo"));
+        Assert.Contains("Quick fix (id quick-fix)", _engine.TeamList());
     }
 
     [Fact]

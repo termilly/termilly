@@ -14,6 +14,8 @@ internal interface ITeamTodo
     void Done(string task);
     /// <summary>The run started: the task is in progress.</summary>
     void InProgress(string task);
+    /// <summary>A new task in a terminal's or workspace's list, for a run an agent started; its id.</summary>
+    string Add(string owner, string title, string details);
 }
 
 /// <summary>Through the host's To do lists (TodoLists), which send each change to the page.</summary>
@@ -25,6 +27,7 @@ internal sealed class TeamTodo(TodoLists lists) : ITeamTodo
     private const string Progress = "progress";
     private const string StepPrefix = "[ ] #";
     private const string TickedPrefix = "[x] #";
+    private const int TaskIdLength = 13;
 
     public void SetSteps(string task, IReadOnlyList<RunTask> steps) => lists.Update(task, t =>
     {
@@ -50,6 +53,17 @@ internal sealed class TeamTodo(TodoLists lists) : ITeamTodo
     });
 
     public void InProgress(string task) => lists.Update(task, t => t[Status] = JsonValue.Create(Progress));
+
+    public string Add(string owner, string title, string details)
+    {
+        var id = $"t{Guid.NewGuid():N}"[..TaskIdLength];
+        lists.Add(owner, new JsonObject
+        {
+            ["id"] = id, ["text"] = title, [Details] = details, ["tags"] = new JsonArray(), [DoneKey] = false,
+            ["created"] = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
+        });
+        return id;
+    }
 
     private static bool IsStep(string line) => line.StartsWith(StepPrefix, StringComparison.Ordinal) || line.StartsWith(TickedPrefix, StringComparison.Ordinal);
 }

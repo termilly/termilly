@@ -175,6 +175,27 @@ internal sealed partial class TeamEngine
         return "The user closes the goal.";
     });
 
+    /// <summary>The teams there are, for an agent asked to use one.</summary>
+    public string TeamList() => string.Join('\n', teams.All().Select(t =>
+        $"{t.Name} (id {t.Id}): {string.Join(", ", t.Members.Select(m => $"{RoleName(m.Role)} on {m.Agent}"))}"));
+
+    /// <summary>
+    /// An agent asked to have a team do something: a run on the goal in its folder, belonging to a new To do task in the
+    /// asking terminal's list. The user still approves the plan.
+    /// </summary>
+    public string StartFromAgent(string pane, string team, string goal, string folder)
+    {
+        var found = teams.All().FirstOrDefault(t => string.Equals(t.Id, team, StringComparison.OrdinalIgnoreCase) || string.Equals(t.Name, team, StringComparison.OrdinalIgnoreCase))
+            ?? throw new TeamRuleException($"There's no team \"{team}\". Teams: {string.Join(", ", teams.All().Select(t => t.Name))}.");
+        if (goal.Length == 0 || folder.Length == 0)
+        {
+            throw new TeamRuleException("Give the goal, and the folder (a git repository) the team works in.");
+        }
+        var task = pane.Length > 0 ? todo.Add(pane, NameOf(goal), goal) : null;
+        var run = Start(new RunStart(found.Id, goal, folder, "", "", Show: false, task is null ? null : new RunTodo(task, pane)));
+        return $"Started {found.Name} on \"{run.Name}\" in {run.Folder}. Its Orchestrator plans first; the user approves the plan in Termilly's Teams window.";
+    }
+
     /// <summary>Your answer to something waiting on you (a question, a design pick, a builder that stopped without a report).</summary>
     public void Answer(string runId, string itemId, string answer) => Change(runId, run =>
     {

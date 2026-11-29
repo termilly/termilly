@@ -3,7 +3,10 @@ using System.Text.Json.Nodes;
 
 namespace Termilly.Agent;
 
-/// <summary>The team tools, offered only in an agent team member's terminal (TerminalEnvironment.TeamMember).</summary>
+/// <summary>
+/// Agent teams: list_teams and start_team for any agent (the user asked it to have a team do something), and the members'
+/// own tools, offered only in a member's terminal (TerminalEnvironment.TeamMember).
+/// </summary>
 internal static partial class Mcp
 {
     private static class TeamToolNames
@@ -16,6 +19,8 @@ internal static partial class Mcp
         public const string ReviewTask = "review_task";
         public const string PostMessage = "post_message";
         public const string LooksDone = "looks_done";
+        public const string ListTeams = "list_teams";
+        public const string StartTeam = "start_team";
     }
 
     private static readonly Dictionary<string, string> TeamToolMethods = new()
@@ -28,11 +33,22 @@ internal static partial class Mcp
         [TeamToolNames.ReviewTask] = ApiMethods.TeamReview,
         [TeamToolNames.PostMessage] = ApiMethods.TeamPost,
         [TeamToolNames.LooksDone] = ApiMethods.TeamDone,
+        [TeamToolNames.ListTeams] = ApiMethods.TeamList,
+        [TeamToolNames.StartTeam] = ApiMethods.TeamStart,
     };
 
     /// <summary>The team tools in a member's terminal; none elsewhere.</summary>
     private static IEnumerable<JsonNode> TeamToolsHere() =>
-        Environment.GetEnvironmentVariable(TerminalEnvironment.TeamMember) is { Length: > 0 } ? TeamTools() : [];
+        Environment.GetEnvironmentVariable(TerminalEnvironment.TeamMember) is { Length: > 0 } ? TeamTools() : StartTools();
+
+    /// <summary>For an agent asked to have one of the user's agent teams build something.</summary>
+    private static IEnumerable<JsonNode> StartTools()
+    {
+        yield return Tool(TeamToolNames.ListTeams, "Lists the user's agent teams in Termilly (a team plans, builds and reviews a goal together): name, id and members.", Properties());
+        yield return Tool(TeamToolNames.StartTeam, NeedsTyping + "Starts one of the user's agent teams on a goal, only when the user asks for it (\"use the Full team to build this\"). Its Orchestrator plans first and the user approves the plan in Termilly's Teams window; each task is built in its own worktree, reviewed, and landed on a team branch when the user says. Put everything you discussed that it needs into the goal.",
+            Properties((ApiFields.Team, Types.String, "The team's name or id, from list_teams"), (ApiFields.Goal, Types.String, "What to build and how to tell it's done, with what you know"),
+                (ApiFields.Folder, Types.String, "The git repository it works in: usually your working folder, as a full path")), [ApiFields.Team, ApiFields.Goal, ApiFields.Folder]);
+    }
 
     /// <summary>
     /// An agent team member's tools: Termilly checks each call against the member's role and task, so a builder can't

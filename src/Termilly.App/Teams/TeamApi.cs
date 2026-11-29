@@ -38,6 +38,8 @@ internal sealed class TeamApi(TeamEngine engine)
         ApiMethods.TeamReview => engine.Review(pane, Text(r, ApiFields.Commit), Text(r, ApiFields.Verdict) == Approve, Text(r, ApiFields.Findings)),
         ApiMethods.TeamPost => engine.Post(pane, Text(r, ApiFields.To), Text(r, ApiFields.Text)),
         ApiMethods.TeamDone => engine.Done(pane, Text(r, ApiFields.Summary)),
+        ApiMethods.TeamList => engine.TeamList(),
+        ApiMethods.TeamStart => engine.StartFromAgent(pane, Text(r, ApiFields.Team), Text(r, ApiFields.Goal), Text(r, ApiFields.Folder)),
         _ => throw new TeamRuleException($"Unknown team call {method}."),
     };
 

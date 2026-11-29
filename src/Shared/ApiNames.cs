@@ -73,7 +73,10 @@ internal static class ApiMethods
     public const string TeamReview = "team_review";
     public const string TeamPost = "team_post";
     public const string TeamDone = "team_done";
-    public static readonly IReadOnlyList<string> Team = [TeamBoard, TeamPlan, TeamReport, TeamAnswer, TeamPass, TeamReview, TeamPost, TeamDone];
+    /// <summary>Any agent: the teams there are, and a run started on a goal (the user's typing switch must be on).</summary>
+    public const string TeamList = "team_list";
+    public const string TeamStart = "team_start";
+    public static readonly IReadOnlyList<string> Team = [TeamBoard, TeamPlan, TeamReport, TeamAnswer, TeamPass, TeamReview, TeamPost, TeamDone, TeamList, TeamStart];
 
     /// <summary>The methods that type into a terminal: they need Settings › Terminal › API, and may wait on the user.</summary>
     public static readonly IReadOnlyList<string> Typing = [Send, Snippet, Ask];
@@ -163,6 +166,9 @@ internal static class ApiFields
     public const string Verdict = "verdict";
     public const string Findings = "findings";
     public const string To = "to";
+    public const string Team = "team";
+    public const string Goal = "goal";
+    public const string Folder = "folder";
 
     // Results.
     public const string Tasks = ApiMethods.Tasks;
