@@ -186,7 +186,7 @@ internal sealed partial class TeamEngine
         {
             Ask(run, InboxKinds.Land, task.Number, Find(run, TeamRoles.Reviewer)?.Id ?? TeamParties.Termilly, $"#{task.Number} {task.Title} is approved. Land it?");
         }
-        else
+        else if (!IsStuck(run))
         {
             _ = LandAsync(run.Id, task.Number);
         }
@@ -219,7 +219,12 @@ internal sealed partial class TeamEngine
                 stuck = IsStuck(run);
                 if (stuck)
                 {
-                    TaskFlow.Unland(TaskOf(run, number));
+                    var task = TaskOf(run, number);
+                    TaskFlow.Unland(task);
+                    if (run.Team.Asks.Land)
+                    {
+                        Approved(run, task); // its Land card back; without one, Go on lands it
+                    }
                 }
             });
             if (stuck)

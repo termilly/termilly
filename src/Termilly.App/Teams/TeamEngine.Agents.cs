@@ -257,7 +257,10 @@ internal sealed partial class TeamEngine
             next.Answers.Add($"Design picked for #{task.Number}: {pick}");
         }
         Say(run, TeamParties.You, run.Members.FirstOrDefault(m => m.Task == task.Number)?.Id ?? TeamParties.Termilly, MessageKinds.Answer, $"#{task.Number}: {pick}");
-        _ = LandAsync(run.Id, task.Number); // the mock-ups go into the team branch, so the builders after it have them
+        if (!IsStuck(run))
+        {
+            _ = LandAsync(run.Id, task.Number); // the mock-ups go into the team branch, so the builders after it have them
+        }
     }
 
     /// <summary>The caller's task, refused when it has none.</summary>

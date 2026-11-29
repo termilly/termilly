@@ -344,6 +344,7 @@ public sealed class TeamEngineTests
 
         Assert.Equal(["3f9c2d1"], _git.Landed); // the second never merged on top
         Assert.Equal(TeamTaskStates.Approved, run.Tasks[1].State);
+        Assert.Contains(run.Inbox, i => i.Kind == InboxKinds.Land && i.Task == 2 && i.Answer is null); // its Land card is back
         await Assert.ThrowsAsync<TeamRuleException>(() => _engine.LandAsync(run.Id, 2));
         _engine.Pause(run.Id, paused: false); // fixed by hand, then Go on
         _git.Hold = null;

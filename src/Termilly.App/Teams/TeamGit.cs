@@ -48,6 +48,10 @@ internal sealed partial class TeamGit(LocalGit git, IProcessRunner runner) : ITe
         try
         {
             var full = git.Text(folder, GitCommands.RevParse, GitCommands.Verify, GitCommands.Options.EndOfOptions, given + CommitSuffix);
+            if (!full.StartsWith(given, StringComparison.OrdinalIgnoreCase))
+            {
+                return null; // a branch or tag named like a hash
+            }
             git.Text(folder, "merge-base", "--is-ancestor", full, BranchRef + branch);
             return full;
         }
@@ -68,6 +72,7 @@ internal sealed partial class TeamGit(LocalGit git, IProcessRunner runner) : ITe
     public async Task<LandOutcome> LandAsync(string landingFolder, string commit, string message, string check)
     {
         var before = git.Text(landingFolder, GitCommands.RevParse, Head);
+        var status = git.Text(landingFolder, GitCommands.Status, GitCommands.Options.Porcelain);
         try
         {
             git.Text(landingFolder, GitCommands.Merge, "--no-ff", "-m", message, commit);
@@ -75,7 +80,7 @@ internal sealed partial class TeamGit(LocalGit git, IProcessRunner runner) : ITe
         catch (IOException e)
         {
             TryUndo(landingFolder, GitCommands.Merge, "--abort");
-            return new LandOutcome(false, $"It doesn't merge into the team branch ({e.Message}). Rebase your branch onto the team branch, resolve it, commit, and report again.", Stuck: !IsBack(landingFolder, before));
+            return new LandOutcome(false, $"It doesn't merge into the team branch ({e.Message}). Rebase your branch onto the team branch, resolve it, commit, and report again.", Stuck: !IsBack(landingFolder, before, status));
         }
         if (check.Length > 0)
         {
@@ -83,7 +88,7 @@ internal sealed partial class TeamGit(LocalGit git, IProcessRunner runner) : ITe
             if (failed is not null)
             {
                 TryUndo(landingFolder, GitCommands.Reset, "--hard", before);
-                return new LandOutcome(false, $"The check \"{check}\" failed after merging it: {failed}", Stuck: !IsBack(landingFolder, before));
+                return new LandOutcome(false, $"The check \"{check}\" failed after merging it: {failed}", Stuck: !IsBack(landingFolder, before, status));
             }
         }
         return new LandOutcome(true, "", git.Text(landingFolder, GitCommands.RevParse, Head));
@@ -105,12 +110,12 @@ internal sealed partial class TeamGit(LocalGit git, IProcessRunner runner) : ITe
 
     private string Root(string folder) => Path.GetFullPath(git.Text(folder, GitCommands.RevParse, GitCommands.Options.ShowTopLevel));
 
-    /// <summary>Whether the landing worktree is as it was: at that commit, nothing merged half way, nothing changed.</summary>
-    private bool IsBack(string folder, string before)
+    /// <summary>Whether the landing worktree is as it was before the merge: at that commit, its status the same (nothing merged half way).</summary>
+    private bool IsBack(string folder, string before, string status)
     {
         try
         {
-            return git.Text(folder, GitCommands.RevParse, Head) == before && git.Text(folder, GitCommands.Status, GitCommands.Options.Porcelain).Length == 0;
+            return git.Text(folder, GitCommands.RevParse, Head) == before && git.Text(folder, GitCommands.Status, GitCommands.Options.Porcelain) == status;
         }
         catch (IOException)
         {

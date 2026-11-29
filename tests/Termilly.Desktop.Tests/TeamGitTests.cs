@@ -90,6 +90,8 @@ public sealed class TeamGitTests : IDisposable
         Assert.Null(_git.CommitOnBranch(folder, "team/x-1", "team/x-1")); // a name moves: refused
         Assert.Null(_git.CommitOnBranch(folder, "team/x-1", "HEAD"));
         Assert.Null(_git.CommitOnBranch(folder, "team/x-1", "ffffffff"));
+        Git(folder, "branch", "deadbeef"); // a branch named like a hash, at a commit on the task branch
+        Assert.Null(_git.CommitOnBranch(folder, "team/x-1", "deadbeef"));
         var other = Task("team/x-2", "two.txt");
         Assert.Null(_git.CommitOnBranch(folder, "team/x-1", Git(other, "rev-parse", "HEAD"))); // another task's commit
         // Checked out elsewhere, the worktree's own commits still aren't the task branch's.

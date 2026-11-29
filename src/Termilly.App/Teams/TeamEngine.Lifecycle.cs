@@ -94,9 +94,19 @@ internal sealed partial class TeamEngine
             run.State = RunStates.Running;
             Close(run, InboxKinds.Cost, null, "Resumed");
             // Go on after fixing a stuck team branch: landings can start again.
+            var wasStuck = false;
             foreach (var stuck in run.Inbox.Where(i => i.Kind == InboxKinds.Stuck && i.Answer is null))
             {
                 stuck.Answer = "Fixed";
+                wasStuck = true;
+            }
+            // What was approved meanwhile with no Land card waiting for you lands now.
+            if (wasStuck)
+            {
+                foreach (var waiting in run.Tasks.Where(t => t.State == TeamTaskStates.Approved && !run.Inbox.Any(i => i.Kind == InboxKinds.Land && i.Task == t.Number && i.Answer is null)).ToList())
+                {
+                    _ = LandAsync(run.Id, waiting.Number);
+                }
             }
             StartReady(run);
         }
