@@ -1,0 +1,330 @@
+using Termilly.Desktop.Teams;
+using Xunit;
+
+namespace Termilly.Desktop.Tests;
+
+/// <summary>A team run end to end, with fake terminals, git and clock: who starts when, what's typed where, what waits on you.</summary>
+public sealed class TeamEngineTests
+{
+    private sealed class Clock : TimeProvider
+    {
+        public DateTimeOffset Now { get; set; } = new(2026, 11, 29, 10, 0, 0, TimeSpan.Zero);
+        public override DateTimeOffset GetUtcNow() => Now;
+    }
+
+    private sealed class Terminals : ITeamTerminals
+    {
+        public List<MemberLaunch> Opened { get; } = [];
+        public List<(string Pane, string Text)> Typed { get; } = [];
+        public List<string> Closed { get; } = [];
+        public void Open(MemberLaunch launch) => Opened.Add(launch);
+        public void Type(string pane, string text) => Typed.Add((pane, text));
+        public void Close(string pane) => Closed.Add(pane);
+    }
+
+    private sealed class Git : ITeamGit
+    {
+        public List<string> Worktrees { get; } = [];
+        public List<string> Removed { get; } = [];
+        public List<string> Landed { get; } = [];
+        public LandOutcome Next { get; set; } = new(true, "");
+        public string? CurrentBranch(string folder) => "main";
+        public string StartTeamBranch(string repo, string teamBranch, string baseBranch) => repo + ".worktrees/landing";
+        public string AddTaskWorktree(string repo, string branch, string teamBranch)
+        {
+            Worktrees.Add(branch);
+            return $"{repo}.worktrees/{branch.Replace('/', '-')}";
+        }
+        public void RemoveWorktree(string repo, string folder) => Removed.Add(folder);
+        public Task<LandOutcome> LandAsync(string landingFolder, string taskBranch, string message, string check)
+        {
+            Landed.Add(taskBranch);
+            return Task.FromResult(Next);
+        }
+    }
+
+    private sealed class View : ITeamView
+    {
+        public List<InboxItem> Asked { get; } = [];
+        public void RunChanged(TeamRun run) { }
+        public void NeedsYou(TeamRun run, InboxItem item) => Asked.Add(item);
+    }
+
+    private sealed class Todo : ITeamTodo
+    {
+        public List<string> Log { get; } = [];
+        public void SetSteps(string task, IReadOnlyList<RunTask> steps) => Log.Add($"steps {steps.Count}");
+        public void Tick(string task, int number) => Log.Add($"tick {number}");
+        public void Done(string task) => Log.Add("done");
+        public void InProgress(string task) => Log.Add("progress");
+    }
+
+    private sealed class Teams : ITeamDefinitions
+    {
+        public IReadOnlyList<TeamDefinition> All() => BuiltInTeams.All;
+        public TeamDefinition? Find(string id) => BuiltInTeams.All.FirstOrDefault(t => t.Id == id);
+        public void Save(TeamDefinition team) { }
+        public void Delete(string id) { }
+    }
+
+    private sealed class Runs : ITeamRuns
+    {
+        private readonly List<TeamRun> _runs = [];
+        public IReadOnlyList<TeamRun> All() => _runs;
+        public TeamRun? Find(string id) => _runs.FirstOrDefault(r => r.Id == id);
+        public void Save(TeamRun run)
+        {
+            if (!_runs.Contains(run))
+            {
+                _runs.Add(run);
+            }
+        }
+    }
+
+    private readonly Clock _clock = new();
+    private readonly Terminals _terms = new();
+    private readonly Git _git = new();
+    private readonly View _view = new();
+    private readonly Todo _todo = new();
+    private readonly TeamEngine _engine;
+
+    public TeamEngineTests() => _engine = new TeamEngine(new Teams(), new Runs(), _terms, _git, _view, _todo, _clock);
+
+    private TeamRun Start(string team = BuiltInTeams.FullId) =>
+        _engine.Start(new RunStart(team, "Notepad pages can be saved as Markdown files", "D:/repo", "", "npm run check", Show: false, new RunTodo("todo1", "w1")));
+
+    /// <summary>The page opened the last launched member's terminal as this pane.</summary>
+    private string Opened(TeamRun run, string pane)
+    {
+        var launch = _terms.Opened[^1];
+        _engine.MemberOpened(run.Id, launch.Member, pane);
+        return pane;
+    }
+
+    private TeamRun Planned()
+    {
+        var run = Start();
+        var orch = Opened(run, "p-orch");
+        _engine.ProposePlan(orch, [new("Export one page", "C# writer", [], false), new("Menu item", "", [], false), new("Export all", "", [1], false)], "");
+        return run;
+    }
+
+    [Fact]
+    public void A_run_starts_with_only_the_Orchestrator_hidden_in_the_repository()
+    {
+        var run = Start();
+
+        var launch = Assert.Single(_terms.Opened);
+        Assert.Equal("orchestrator", launch.Member);
+        Assert.Equal("D:/repo", launch.Folder);
+        Assert.False(launch.Shown);
+        Assert.Contains("propose_plan", launch.Prompt);
+        Assert.Equal(RunStates.Planning, run.State);
+        Assert.StartsWith("team/notepad-pages-can-be-saved-as-markdown-files-", run.TeamBranch);
+        Assert.Equal(["Orchestrator", "Builder 1", "Builder 2", "Reviewer", "Designer"], run.Members.Select(m => m.Name));
+        Assert.Equal(["progress"], _todo.Log);
+    }
+
+    [Fact]
+    public void The_plan_waits_for_your_OK_then_two_builders_start_in_their_own_worktrees()
+    {
+        var run = Planned();
+        Assert.Equal(RunStates.PlanReady, run.State);
+        Assert.Equal(InboxKinds.Plan, Assert.Single(_view.Asked).Kind);
+        Assert.Contains("steps 3", _todo.Log);
+
+        _engine.ApprovePlan(run.Id);
+
+        Assert.Equal(3, _terms.Opened.Count);
+        Assert.Equal(["b1", "b2"], _terms.Opened.Skip(1).Select(o => o.Member));
+        Assert.Equal(2, _git.Worktrees.Count);
+        Assert.Contains("#1: Export one page", _terms.Opened[1].Prompt);
+        Assert.Equal([TeamTaskStates.Working, TeamTaskStates.Working, TeamTaskStates.Planned], run.Tasks.Select(t => t.State));
+    }
+
+    [Fact]
+    public async Task A_task_is_reviewed_read_only_landed_on_your_word_and_the_next_one_starts()
+    {
+        var run = Planned();
+        _engine.ApprovePlan(run.Id);
+        _engine.MemberOpened(run.Id, "b1", "p-b1");
+        _engine.MemberOpened(run.Id, "b2", "p-b2");
+
+        _engine.Report("p-b1", TeamEngine.Outcomes.Done, "3f9c2d1", "writer and tests", "");
+        var review = _terms.Opened[^1];
+        Assert.Equal("reviewer", review.Member);
+        Assert.True(review.ReadOnly);
+        Assert.Contains("3f9c2d1", review.Prompt);
+        _engine.MemberOpened(run.Id, "reviewer", "p-rev");
+
+        _engine.Review("p-rev", "3f9c2d1", approve: true, "");
+        Assert.Equal(TeamTaskStates.Approved, run.Tasks[0].State);
+        Assert.Equal(InboxKinds.Land, _view.Asked[^1].Kind);
+
+        await _engine.LandAsync(run.Id, 1);
+
+        Assert.Equal(TeamTaskStates.Landed, run.Tasks[0].State);
+        Assert.Contains("p-b1", _terms.Closed);
+        Assert.Single(_git.Removed);
+        Assert.Contains("tick 1", _todo.Log);
+        Assert.Equal(TeamTaskStates.Working, run.Tasks[2].State);
+        Assert.Equal("b1", _terms.Opened[^1].Member);
+    }
+
+    [Fact]
+    public void Sent_back_findings_are_typed_into_the_builder_when_its_turn_ends()
+    {
+        var run = Planned();
+        _engine.ApprovePlan(run.Id);
+        _engine.MemberOpened(run.Id, "b1", "p-b1");
+        _engine.AgentState("p-b1", "working", "s1", null);
+        _engine.Report("p-b1", TeamEngine.Outcomes.Done, "abc1234", "done", "");
+        _engine.MemberOpened(run.Id, "reviewer", "p-rev");
+
+        _engine.Review("p-rev", "abc1234", approve: false, "Esc must close it");
+        Assert.DoesNotContain(_terms.Typed, t => t.Pane == "p-b1");
+
+        _engine.AgentState("p-b1", "done", "s1", null);
+        var typed = Assert.Single(_terms.Typed, t => t.Pane == "p-b1");
+        Assert.Contains("Esc must close it", typed.Text);
+        Assert.Equal(TeamTaskStates.Working, run.Tasks[0].State);
+    }
+
+    [Fact]
+    public void A_question_goes_to_the_Orchestrator_first_and_to_you_after_ten_minutes()
+    {
+        var run = Planned();
+        _engine.AgentState("p-orch", "done", "o1", null);
+        _engine.ApprovePlan(run.Id);
+        _engine.MemberOpened(run.Id, "b2", "p-b2");
+        _view.Asked.Clear();
+
+        _engine.Report("p-b2", TeamEngine.Outcomes.Blocked, "", "", "Where should it save?");
+        Assert.Contains(_terms.Typed, t => t.Pane == "p-orch" && t.Text.Contains("Where should it save?"));
+        Assert.Empty(_view.Asked);
+
+        _clock.Now += TeamEngine.QuestionFallback;
+        _engine.Tick();
+        Assert.Equal(InboxKinds.Question, Assert.Single(_view.Asked).Kind);
+
+        _engine.AgentState("p-b2", "done", "s2", null); // its turn ends on the question
+        _engine.AnswerBuilder("p-orch", 2, "Ask every time");
+        Assert.Contains(_terms.Typed, t => t.Pane == "p-b2" && t.Text.Contains("Ask every time"));
+        Assert.Equal(TeamTaskStates.Working, run.Tasks[1].State);
+    }
+
+    [Fact]
+    public void Calls_from_the_wrong_member_or_no_member_are_refused()
+    {
+        var run = Planned();
+        _engine.ApprovePlan(run.Id);
+        _engine.MemberOpened(run.Id, "b1", "p-b1");
+
+        Assert.Throws<TeamRuleException>(() => _engine.Review("p-b1", "abc1234", true, ""));
+        Assert.Throws<TeamRuleException>(() => _engine.ProposePlan("p-b1", [new("x", "", [], false)], ""));
+        Assert.Throws<TeamRuleException>(() => _engine.Board("p-stranger"));
+        Assert.Contains("Builder 1", _engine.Board("p-b1"));
+    }
+
+    [Fact]
+    public void A_builder_that_stops_without_a_report_is_reminded_once_then_you_are_asked()
+    {
+        var run = Planned();
+        _engine.ApprovePlan(run.Id);
+        _engine.MemberOpened(run.Id, "b1", "p-b1");
+        _view.Asked.Clear();
+
+        _engine.AgentState("p-b1", "done", "s1", null);
+        Assert.Contains(_terms.Typed, t => t.Pane == "p-b1" && t.Text.Contains("report_task"));
+        _engine.AgentState("p-b1", "working", "s1", null);
+        _engine.AgentState("p-b1", "done", "s1", null);
+
+        Assert.Equal(InboxKinds.NoReport, Assert.Single(_view.Asked).Kind);
+    }
+
+    [Fact]
+    public void Close_for_now_closes_the_terminals_and_resume_opens_their_sessions_again()
+    {
+        var run = Planned();
+        _engine.ApprovePlan(run.Id);
+        _engine.MemberOpened(run.Id, "b1", "p-b1");
+        _engine.AgentState("p-b1", "working", "sess-b1", null);
+        _engine.AgentState("p-orch", "done", "sess-o", null);
+
+        _engine.CloseForNow(run.Id);
+        Assert.Equal(RunStates.Closed, run.State);
+        Assert.Contains("p-b1", _terms.Closed);
+        Assert.Contains("p-orch", _terms.Closed);
+
+        _terms.Opened.Clear();
+        _engine.Resume(run.Id);
+        Assert.Equal(RunStates.Running, run.State);
+        Assert.Contains(_terms.Opened, o => o.Member == "b1" && o.Resume == "sess-b1");
+        Assert.Contains(_terms.Opened, o => o.Member == "orchestrator" && o.Resume == "sess-o");
+    }
+
+    [Fact]
+    public void The_run_pauses_at_its_cost_limit_and_asks_you()
+    {
+        var run = Planned();
+        _engine.ApprovePlan(run.Id);
+        _engine.MemberOpened(run.Id, "b1", "p-b1");
+
+        _engine.AgentState("p-b1", "working", "s1", 9m);
+        _engine.AgentState("p-orch", "working", "o1", 7m);
+
+        Assert.Equal(RunStates.Paused, run.State);
+        Assert.Equal(InboxKinds.Cost, _view.Asked[^1].Kind);
+        Assert.Equal(16m, run.Cost);
+    }
+
+    [Fact]
+    public void A_team_without_an_Orchestrator_starts_its_builder_on_the_goal_at_once()
+    {
+        var run = Start(BuiltInTeams.QuickFixId);
+
+        var launch = Assert.Single(_terms.Opened);
+        Assert.Equal("b1", launch.Member);
+        Assert.Contains("Notepad pages can be saved", launch.Prompt);
+        Assert.Equal(RunStates.Running, run.State);
+    }
+
+    [Fact]
+    public async Task A_landing_whose_check_fails_goes_back_to_its_builder_with_why()
+    {
+        var run = Planned();
+        _engine.ApprovePlan(run.Id);
+        _engine.MemberOpened(run.Id, "b1", "p-b1");
+        _engine.AgentState("p-b1", "done", "s1", null);
+        _engine.Report("p-b1", TeamEngine.Outcomes.Done, "abc1234", "done", "");
+        _engine.MemberOpened(run.Id, "reviewer", "p-rev");
+        _engine.Review("p-rev", "abc1234", true, "");
+        _git.Next = new LandOutcome(false, "npm run check failed: 2 tests");
+
+        await _engine.LandAsync(run.Id, 1);
+
+        Assert.Equal(TeamTaskStates.SentBack, run.Tasks[0].State);
+        Assert.Contains(_terms.Typed, t => t.Pane == "p-b1" && t.Text.Contains("2 tests"));
+    }
+
+    [Fact]
+    public async Task Every_task_landed_tells_the_Orchestrator_and_its_word_asks_you_to_close_the_goal()
+    {
+        var run = Start();
+        var orch = Opened(run, "p-orch");
+        _engine.ProposePlan(orch, [new("Only task", "", [], false)], "");
+        _engine.ApprovePlan(run.Id);
+        _engine.MemberOpened(run.Id, "b1", "p-b1");
+        _engine.Report("p-b1", TeamEngine.Outcomes.Done, "abc1234", "done", "");
+        _engine.MemberOpened(run.Id, "reviewer", "p-rev");
+        _engine.Review("p-rev", "abc1234", true, "");
+        await _engine.LandAsync(run.Id, 1);
+
+        _engine.Done(orch, "Export works on all three platforms");
+        Assert.Equal(InboxKinds.Goal, _view.Asked[^1].Kind);
+        _engine.CloseGoal(run.Id);
+
+        Assert.Equal(RunStates.Done, run.State);
+        Assert.Contains("done", _todo.Log);
+    }
+}

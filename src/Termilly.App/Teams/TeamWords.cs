@@ -1,0 +1,126 @@
+namespace Termilly.Desktop.Teams;
+
+// The closed sets agent teams use, written once: the page reads the same words (js/constants.js is made from them).
+
+/// <summary>What a member does in a team.</summary>
+internal static class TeamRoles
+{
+    /// <summary>Plans and hands out work; writes no code.</summary>
+    public const string Orchestrator = "orchestrator";
+    /// <summary>Writes code for one task at a time, in that task's folder.</summary>
+    public const string Builder = "builder";
+    /// <summary>Reads a task's folder and approves or sends back each commit; changes nothing.</summary>
+    public const string Reviewer = "reviewer";
+    /// <summary>Makes mock-ups for a design task; you pick one.</summary>
+    public const string Designer = "designer";
+    public static readonly string[] All = [Orchestrator, Builder, Reviewer, Designer];
+}
+
+/// <summary>When Termilly starts a member.</summary>
+internal static class TeamStarts
+{
+    /// <summary>With the run, and for all of it (the Orchestrator).</summary>
+    public const string EveryRun = "run";
+    /// <summary>One session per task, up to the team's builders at once.</summary>
+    public const string PerTask = "task";
+    /// <summary>A fresh session for each commit a builder reports.</summary>
+    public const string PerCommit = "commit";
+    /// <summary>Only for a task the plan marks as design.</summary>
+    public const string DesignTasks = "design";
+    public static readonly string[] All = [EveryRun, PerTask, PerCommit, DesignTasks];
+}
+
+/// <summary>A run's state, from planning to closed.</summary>
+internal static class RunStates
+{
+    /// <summary>The Orchestrator is reading the code and writing a plan.</summary>
+    public const string Planning = "planning";
+    /// <summary>The plan waits for your OK.</summary>
+    public const string PlanReady = "plan-ready";
+    /// <summary>Tasks start as their conditions are met.</summary>
+    public const string Running = "running";
+    /// <summary>No new tasks start (Pause, or the cost limit reached); running ones go on.</summary>
+    public const string Paused = "paused";
+    /// <summary>Closed for now: its terminals are closed, their sessions kept to resume.</summary>
+    public const string Closed = "closed";
+    /// <summary>You closed the goal.</summary>
+    public const string Done = "done";
+    public static readonly string[] All = [Planning, PlanReady, Running, Paused, Closed, Done];
+}
+
+/// <summary>A task's state; only <see cref="TaskFlow"/> changes it.</summary>
+internal static class TeamTaskStates
+{
+    public const string Planned = "planned";
+    public const string Ready = "ready";
+    public const string Working = "working";
+    /// <summary>Its builder asked a question and waits for the answer.</summary>
+    public const string Blocked = "blocked";
+    public const string InReview = "review";
+    public const string SentBack = "sent-back";
+    /// <summary>Approved by the Reviewer: waits for your Land.</summary>
+    public const string Approved = "approved";
+    public const string Landing = "landing";
+    public const string Landed = "landed";
+    public const string Failed = "failed";
+    public static readonly string[] All = [Planned, Ready, Working, Blocked, InReview, SentBack, Approved, Landing, Landed, Failed];
+}
+
+/// <summary>What waits on you in a run.</summary>
+internal static class InboxKinds
+{
+    public const string Plan = "plan";
+    public const string Question = "question";
+    public const string Land = "land";
+    public const string Goal = "goal";
+    /// <summary>A builder's turn ended on its task with no report.</summary>
+    public const string NoReport = "no-report";
+    /// <summary>The run reached its cost limit and paused.</summary>
+    public const string Cost = "cost";
+    /// <summary>A design task's mock-ups: you pick one.</summary>
+    public const string Design = "design";
+    public static readonly string[] All = [Plan, Question, Land, Goal, NoReport, Cost, Design];
+}
+
+/// <summary>What a member is doing, for the Map and the rail.</summary>
+internal static class MemberStates
+{
+    /// <summary>Not started yet, or closed after its task.</summary>
+    public const string Off = "off";
+    public const string Starting = "starting";
+    public const string Working = "working";
+    /// <summary>Its turn ended; it waits for something.</summary>
+    public const string Waiting = "waiting";
+    /// <summary>It needs you (a permission prompt, its question passed on).</summary>
+    public const string Asking = "asking";
+    public static readonly string[] All = [Off, Starting, Working, Waiting, Asking];
+}
+
+/// <summary>What a message between members is, for its colour on the Map.</summary>
+internal static class MessageKinds
+{
+    public const string Task = "task";
+    public const string Report = "report";
+    public const string Question = "question";
+    public const string Answer = "answer";
+    public const string Review = "review";
+    public const string SendBack = "sendback";
+    public const string Landed = "landed";
+    public const string Note = "note";
+    public static readonly string[] All = [Task, Report, Question, Answer, Review, SendBack, Landed, Note];
+}
+
+/// <summary>Who a message is from or to besides members.</summary>
+internal static class TeamParties
+{
+    public const string You = "you";
+    public const string Termilly = "termilly";
+}
+
+/// <summary>The agents a member can be.</summary>
+internal static class TeamAgents
+{
+    public const string Claude = "claude";
+    public const string Codex = "codex";
+    public static readonly string[] All = [Claude, Codex];
+}

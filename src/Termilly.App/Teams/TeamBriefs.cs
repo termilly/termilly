@@ -1,0 +1,106 @@
+using System.Globalization;
+using System.Text;
+
+namespace Termilly.Desktop.Teams;
+
+/// <summary>
+/// What each member is told when it starts: its role, the goal, its task, and the team tools it reports with. The
+/// rules that must hold are enforced by Termilly (TaskFlow, TeamEngine); these only explain them.
+/// </summary>
+internal static class TeamBriefs
+{
+    private const string Tools = "Termilly's team tools (MCP server \"termilly\")";
+
+    public static string Orchestrator(TeamRun run)
+    {
+        var b = new StringBuilder();
+        b.AppendLine(CultureInfo.InvariantCulture, $"You are the Orchestrator of a Termilly agent team (\"{run.Team.Name}\"). Goal: {run.Goal}");
+        b.AppendLine(CultureInfo.InvariantCulture, $"You work in {run.Folder}. You plan and answer questions; you don't change code yourself.");
+        b.AppendLine("1. Read the code you need, then call propose_plan with small tasks (title, details, after: the task numbers that must land first, design: true for a task that needs mock-ups first). Each task is built by one builder in its own worktree and reviewed before it lands.");
+        b.AppendLine("2. Termilly starts each task when what it waits on has landed. It tells you about reports, questions and reviews between your turns: read_board shows everything.");
+        b.AppendLine("3. A builder's question comes to you first: answer it with answer_builder when the goal, the plan or earlier answers settle it; otherwise pass_to_you with the choices and your recommendation.");
+        b.AppendLine("4. When every task has landed and the goal is met, call looks_done with a short summary. The user closes the goal.");
+        b.Append(CultureInfo.InvariantCulture, $"Use only {Tools} to plan and report. Keep your turns short and wait for Termilly's messages.");
+        return b.ToString();
+    }
+
+    public static string Builder(TeamRun run, RunTask task)
+    {
+        var b = new StringBuilder();
+        b.AppendLine(CultureInfo.InvariantCulture, $"You are a builder in a Termilly agent team (\"{run.Team.Name}\"). The team's goal: {run.Goal}");
+        b.AppendLine(CultureInfo.InvariantCulture, $"Your task, #{task.Number}: {task.Title}");
+        if (task.Details.Length > 0)
+        {
+            b.AppendLine(task.Details);
+        }
+        AppendHistory(b, task);
+        b.AppendLine(CultureInfo.InvariantCulture, $"You work in this folder, a worktree on branch {task.Branch}. Change only what the task needs, with tests, and commit your work.");
+        b.AppendLine("When it's done, call report_task with state done, the commit hash and a one-line summary. A Reviewer then checks that commit.");
+        b.AppendLine("If you can't go on without a decision, call report_task with state blocked and your question, and wait: the answer is typed here.");
+        b.Append(CultureInfo.InvariantCulture, $"If it can't be done, report_task with state failed and why. Report with {Tools}; don't merge or push.");
+        return b.ToString();
+    }
+
+    public static string Reviewer(TeamRun run, RunTask task)
+    {
+        var b = new StringBuilder();
+        b.AppendLine(CultureInfo.InvariantCulture, $"You are the Reviewer in a Termilly agent team (\"{run.Team.Name}\"). The team's goal: {run.Goal}");
+        b.AppendLine(CultureInfo.InvariantCulture, $"Review task #{task.Number}, \"{task.Title}\", at commit {task.Commit} on branch {task.Branch} (this folder). Its builder says: {task.Summary}");
+        if (task.Details.Length > 0)
+        {
+            b.AppendLine(CultureInfo.InvariantCulture, $"What it had to do: {task.Details}");
+        }
+        if (!string.IsNullOrWhiteSpace(task.Findings))
+        {
+            b.AppendLine(CultureInfo.InvariantCulture, $"Your last review found the following; check each one is fixed: {task.Findings}");
+        }
+        b.AppendLine("Read the change (git diff against the branch it started from, git log) and run its tests if you can. Change nothing.");
+        b.Append(CultureInfo.InvariantCulture, $"Then call review_task with the commit, approve or send_back, and your findings (what must change, in short lines). Use {Tools}.");
+        return b.ToString();
+    }
+
+    public static string Designer(TeamRun run, RunTask task)
+    {
+        var b = new StringBuilder();
+        b.AppendLine(CultureInfo.InvariantCulture, $"You are the Designer in a Termilly agent team (\"{run.Team.Name}\"). The team's goal: {run.Goal}");
+        b.AppendLine(CultureInfo.InvariantCulture, $"Design task #{task.Number}: {task.Title}");
+        if (task.Details.Length > 0)
+        {
+            b.AppendLine(task.Details);
+        }
+        AppendHistory(b, task);
+        b.AppendLine(CultureInfo.InvariantCulture, $"Make three different mock-ups as HTML files in this folder (a worktree on branch {task.Branch}), commit them, and report_task with state done, the commit, and a summary naming the three files.");
+        b.Append(CultureInfo.InvariantCulture, $"The user picks one; the builders follow it. Report with {Tools}.");
+        return b.ToString();
+    }
+
+    /// <summary>Typed into a builder's terminal when its task comes back from review or landing.</summary>
+    public static string SentBack(RunTask task) =>
+        $"Task #{task.Number} came back: {task.Findings} Fix it, commit, and report_task done with the new commit.";
+
+    /// <summary>Typed into a builder's terminal when its question is answered.</summary>
+    public static string Answered(RunTask task, string answer) => $"Answer to your question on #{task.Number}: {answer}";
+
+    /// <summary>Typed into a builder whose turn ended on its task with no report.</summary>
+    public static string ReportPlease(RunTask task) =>
+        $"Termilly: task #{task.Number} has no report yet. If it's done, commit and call report_task (done, commit, summary); if you're stuck, report_task blocked with your question.";
+
+    /// <summary>Typed into a quiet Orchestrator that has something waiting for it.</summary>
+    public const string Reminder = "Termilly: something waits for you. Call read_board.";
+
+    private static void AppendHistory(StringBuilder b, RunTask task)
+    {
+        if (task.Answers.Count > 0)
+        {
+            b.AppendLine("Questions asked on this task, and their answers:");
+            foreach (var line in task.Answers)
+            {
+                b.AppendLine(line);
+            }
+        }
+        if (!string.IsNullOrWhiteSpace(task.Findings))
+        {
+            b.AppendLine(CultureInfo.InvariantCulture, $"It came back before with: {task.Findings}");
+        }
+    }
+}

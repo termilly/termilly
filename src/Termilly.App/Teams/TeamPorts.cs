@@ -1,0 +1,44 @@
+namespace Termilly.Desktop.Teams;
+
+// What the team engine reaches the outside world through, so it's tested without terminals, git or agents.
+
+/// <summary>A member's terminal to open: the page opens it in the run's workspace and answers with its pane.</summary>
+/// <param name="Resume">The agent session to resume instead of starting a new one (after Close for now, or sleep).</param>
+/// <param name="ReadOnly">The Reviewer: its agent may read but not change files.</param>
+internal sealed record MemberLaunch(
+    string Run, string Member, string Name, string Agent, string Model, bool ReadOnly, string Folder, string Prompt, string? Resume, bool Shown);
+
+/// <summary>The members' terminals, which the page owns.</summary>
+internal interface ITeamTerminals
+{
+    /// <summary>Opens one; its pane comes back later (TeamEngine.MemberOpened).</summary>
+    void Open(MemberLaunch launch);
+    /// <summary>Types a line into an agent's terminal and presses Enter, as a paste.</summary>
+    void Type(string pane, string text);
+    void Close(string pane);
+}
+
+/// <summary>What a landing did: merged and checked, or why not.</summary>
+internal sealed record LandOutcome(bool Ok, string Why, string? Commit = null);
+
+/// <summary>The git a run needs: its team branch, a worktree per task, and landing into the team branch.</summary>
+internal interface ITeamGit
+{
+    /// <summary>The branch a folder has checked out, or null when it isn't a repository.</summary>
+    string? CurrentBranch(string folder);
+    /// <summary>Makes the team branch from the base and its landing worktree; returns that worktree's folder.</summary>
+    string StartTeamBranch(string repo, string teamBranch, string baseBranch);
+    /// <summary>A worktree on a new branch from the team branch, for one task; returns its folder.</summary>
+    string AddTaskWorktree(string repo, string branch, string teamBranch);
+    /// <summary>Removes a landed task's worktree (and keeps its branch).</summary>
+    void RemoveWorktree(string repo, string folder);
+    /// <summary>Merges a task's branch into the team branch in the landing worktree, then runs the check there.</summary>
+    Task<LandOutcome> LandAsync(string landingFolder, string taskBranch, string message, string check);
+}
+
+/// <summary>What the page shows of teams: runs as they change, and what needs you (notification center, phone).</summary>
+internal interface ITeamView
+{
+    void RunChanged(TeamRun run);
+    void NeedsYou(TeamRun run, InboxItem item);
+}

@@ -1,0 +1,276 @@
+namespace Termilly.Desktop.Teams;
+
+/// <summary>What starts a run: the team, the goal, where, and the To do task it belongs to.</summary>
+/// <param name="Check">The command that must pass before a task lands (empty: none).</param>
+/// <param name="Show">Show the members' terminals from the start (hidden by default).</param>
+internal sealed record RunStart(string TeamId, string Goal, string Folder, string BaseBranch, string Check, bool Show, RunTodo? Todo);
+
+/// <summary>
+/// Runs agent teams: starts members when there's work for them, passes reports, questions and reviews between them
+/// between turns, and lands approved tasks when you say. Every step is saved before anything is sent, so a restart
+/// carries on; the rules come from <see cref="TaskFlow"/>, whatever an agent says.
+/// </summary>
+internal sealed partial class TeamEngine(
+    ITeamDefinitions teams, ITeamRuns runs, ITeamTerminals terminals, ITeamGit git, ITeamView view, ITeamTodo todo, TimeProvider clock)
+{
+    /// <summary>A builder's question goes to you anyway when the Orchestrator hasn't answered it by then.</summary>
+    public static readonly TimeSpan QuestionFallback = TimeSpan.FromMinutes(10);
+    /// <summary>A quiet Orchestrator with something waiting is reminded after this, twice at most.</summary>
+    public static readonly TimeSpan RemindAfter = TimeSpan.FromMinutes(10);
+    private const int MaxReminders = 2;
+    private const int MaxMessages = 200;
+    private const int NameLength = 48;
+    private const string TeamBranchPrefix = "team/";
+
+    private readonly Lock _lock = new();
+
+    public IReadOnlyList<TeamDefinition> Teams() => teams.All();
+
+    public IReadOnlyList<TeamRun> Runs() => runs.All();
+
+    /// <summary>Starts a run: its team branch, its members as slots, and the Orchestrator (or the one task, for a team without one).</summary>
+    public TeamRun Start(RunStart start)
+    {
+        var team = teams.Find(start.TeamId) ?? throw new TeamRuleException("There's no such team.");
+        var baseBranch = start.BaseBranch.Length > 0 ? start.BaseBranch : git.CurrentBranch(start.Folder) ?? throw new TeamRuleException("The folder isn't a git repository.");
+        var name = NameOf(start.Goal);
+        var id = Guid.NewGuid().ToString("N")[..8];
+        var teamBranch = $"{TeamBranchPrefix}{Worktrees.BranchName(name).ToLowerInvariant()}-{id[..4]}";
+        var run = new TeamRun
+        {
+            Id = id, TeamId = team.Id, Team = team, Goal = start.Goal.Trim(), Name = name, Folder = start.Folder, BaseBranch = baseBranch,
+            TeamBranch = teamBranch, Check = start.Check.Trim(), ShowTerminals = start.Show, Todo = start.Todo, Started = clock.GetUtcNow(),
+            Members = MembersOf(team, start.Show),
+        };
+        run.LandingFolder = git.StartTeamBranch(start.Folder, teamBranch, baseBranch);
+        lock (_lock)
+        {
+            if (Find(run, TeamRoles.Orchestrator) is { } orchestrator)
+            {
+                Say(run, TeamParties.You, orchestrator.Id, MessageKinds.Task, run.Goal);
+                Launch(run, orchestrator, run.Folder, TeamBriefs.Orchestrator(run), readOnly: false);
+            }
+            else
+            {
+                // No Orchestrator (Quick fix): the goal is the one task.
+                run.Tasks.Add(new RunTask { Number = 1, Title = run.Name, Details = run.Goal });
+                run.State = RunStates.PlanReady;
+                AfterPlan(run);
+            }
+            if (run.Todo is { } link)
+            {
+                todo.InProgress(link.Task);
+            }
+            Save(run);
+        }
+        return run;
+    }
+
+    /// <summary>The page opened a member's terminal.</summary>
+    public void MemberOpened(string runId, string memberId, string pane) => Change(runId, run =>
+    {
+        if (Member(run, memberId) is { } member)
+        {
+            member.Pane = pane;
+            member.State = MemberStates.Starting;
+        }
+    });
+
+    /// <summary>A member's terminal closed (you closed it, or Termilly did after its task).</summary>
+    public void PaneClosed(string pane) => ForPane(pane, (run, member) =>
+    {
+        member.Pane = null;
+        member.State = MemberStates.Off;
+    });
+
+    /// <summary>Shows or hides a member's terminal in the Teams window.</summary>
+    public void Show(string runId, string memberId, bool shown) => Change(runId, run =>
+    {
+        if (Member(run, memberId) is { } member)
+        {
+            member.Shown = shown;
+        }
+    });
+
+    /// <summary>
+    /// An agent's state from its hooks: working, or its turn over. A turn's end is when lines waiting for it are typed
+    /// and a builder that didn't report is reminded once, then you're asked.
+    /// </summary>
+    public void AgentState(string pane, string state, string? session, decimal? cost) => ForPane(pane, (run, member) =>
+    {
+        if (session is { Length: > 0 })
+        {
+            member.Session = session;
+        }
+        if (cost is { } spent && spent > member.Cost)
+        {
+            run.Cost += spent - member.Cost;
+            member.Cost = spent;
+            CheckCost(run);
+        }
+        switch (state)
+        {
+            case AgentStates.Working:
+                member.State = MemberStates.Working;
+                member.QuietSince = null;
+                member.Reminders = 0;
+                break;
+            case AgentStates.NeedsInput:
+                member.State = MemberStates.Asking;
+                break;
+            case AgentStates.Done or AgentStates.Idle:
+                member.State = MemberStates.Waiting;
+                member.QuietSince = clock.GetUtcNow();
+                TurnEnded(run, member);
+                break;
+            case AgentStates.Exited:
+                member.State = MemberStates.Off;
+                break;
+            default:
+                break;
+        }
+    });
+
+    /// <summary>Questions past their wait go to you; a quiet Orchestrator with something waiting is reminded; idle members sleep.</summary>
+    public void Tick()
+    {
+        foreach (var id in runs.All().Where(r => r.State is RunStates.Running or RunStates.Paused or RunStates.Planning or RunStates.PlanReady).Select(r => r.Id))
+        {
+            Change(id, run =>
+            {
+                var now = clock.GetUtcNow();
+                foreach (var item in run.Inbox.Where(i => !i.ForYou && i.Answer is null && now - i.At >= QuestionFallback))
+                {
+                    item.ForYou = true;
+                    view.NeedsYou(run, item);
+                }
+                RemindOrchestrator(run, now);
+                Sleep(run, now);
+            });
+        }
+    }
+
+    private void RemindOrchestrator(TeamRun run, DateTimeOffset now)
+    {
+        if (Find(run, TeamRoles.Orchestrator) is not { Pane: not null, QuietSince: { } quiet } orchestrator
+            || orchestrator.Reminders >= MaxReminders || now - quiet < RemindAfter * (orchestrator.Reminders + 1))
+        {
+            return;
+        }
+        var waiting = run.Inbox.Any(i => i.Kind == InboxKinds.Question && !i.ForYou && i.Answer is null) || run.Pending.Any(p => p.Member == orchestrator.Id);
+        if (waiting)
+        {
+            orchestrator.Reminders++;
+            terminals.Type(orchestrator.Pane, TeamBriefs.Reminder);
+        }
+    }
+
+    /// <summary>A member quiet for the team's sleep time, with no work, ends its session; it resumes when it has work.</summary>
+    private void Sleep(TeamRun run, DateTimeOffset now)
+    {
+        if (run.Team.SleepAfterMinutes <= 0)
+        {
+            return;
+        }
+        var after = TimeSpan.FromMinutes(run.Team.SleepAfterMinutes);
+        foreach (var member in run.Members.Where(m => m is { Pane: not null, State: MemberStates.Waiting, QuietSince: { } q } && now - q >= after && m.Session is not null))
+        {
+            var busy = member.Task is { } n && run.Tasks.FirstOrDefault(t => t.Number == n) is { State: TeamTaskStates.Working or TeamTaskStates.Blocked or TeamTaskStates.SentBack };
+            if (!busy && run.Pending.All(p => p.Member != member.Id))
+            {
+                terminals.Close(member.Pane!);
+                member.Pane = null;
+                member.State = MemberStates.Off;
+            }
+        }
+    }
+
+    private static List<RunMember> MembersOf(TeamDefinition team, bool shown)
+    {
+        var members = new List<RunMember>();
+        foreach (var spec in team.Members)
+        {
+            if (spec.Role == TeamRoles.Builder)
+            {
+                for (var i = 1; i <= Math.Max(1, team.BuildersAtOnce); i++)
+                {
+                    members.Add(new RunMember { Id = $"b{i}", Role = spec.Role, Agent = spec.Agent, Model = spec.Model, Name = $"Builder {i}", Shown = shown });
+                }
+            }
+            else if (members.All(m => m.Role != spec.Role))
+            {
+                members.Add(new RunMember { Id = spec.Role, Role = spec.Role, Agent = spec.Agent, Model = spec.Model, Name = RoleName(spec.Role), Shown = shown });
+            }
+        }
+        return members;
+    }
+
+    private static string RoleName(string role) => role switch
+    {
+        TeamRoles.Orchestrator => "Orchestrator",
+        TeamRoles.Reviewer => "Reviewer",
+        TeamRoles.Designer => "Designer",
+        _ => "Builder",
+    };
+
+    /// <summary>A run's name: the goal's first line, cut short.</summary>
+    internal static string NameOf(string goal)
+    {
+        var line = goal.Trim().Split('\n')[0].Trim().TrimEnd('.');
+        return line.Length <= NameLength ? line : line[..NameLength].TrimEnd();
+    }
+
+    private void Launch(TeamRun run, RunMember member, string folder, string prompt, bool readOnly)
+    {
+        member.State = MemberStates.Starting;
+        member.QuietSince = null;
+        member.Reminders = 0;
+        terminals.Open(new MemberLaunch(run.Id, member.Id, member.Name, member.Agent, member.Model, readOnly, folder, prompt, Resume: null, member.Shown));
+    }
+
+    /// <summary>Saves the run and tells the page.</summary>
+    private void Save(TeamRun run)
+    {
+        if (run.Messages.Count > MaxMessages)
+        {
+            run.Messages.RemoveRange(0, run.Messages.Count - MaxMessages);
+        }
+        runs.Save(run);
+        view.RunChanged(run);
+    }
+
+    /// <summary>Changes a run under the lock, then saves it; a rule broken throws to the caller with nothing saved.</summary>
+    private void Change(string runId, Action<TeamRun> change)
+    {
+        lock (_lock)
+        {
+            var run = runs.Find(runId) ?? throw new TeamRuleException("There's no such run.");
+            change(run);
+            Save(run);
+        }
+    }
+
+    private void ForPane(string pane, Action<TeamRun, RunMember> change)
+    {
+        lock (_lock)
+        {
+            foreach (var run in runs.All())
+            {
+                if (run.Members.FirstOrDefault(m => m.Pane == pane) is { } member)
+                {
+                    change(run, member);
+                    Save(run);
+                    return;
+                }
+            }
+        }
+    }
+
+    private static RunMember? Member(TeamRun run, string id) => run.Members.FirstOrDefault(m => m.Id == id);
+
+    private static RunMember? Find(TeamRun run, string role) => run.Members.FirstOrDefault(m => m.Role == role);
+
+    private void Say(TeamRun run, string from, string to, string kind, string text) => run.Messages.Add(new TeamMessage(from, to, kind, text, clock.GetUtcNow()));
+
+    private string NewId() => $"i{clock.GetUtcNow().ToUnixTimeMilliseconds():x}{Guid.NewGuid().ToString("N")[..4]}";
+}

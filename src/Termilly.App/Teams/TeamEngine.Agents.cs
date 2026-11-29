@@ -1,0 +1,252 @@
+using System.Globalization;
+using System.Text;
+
+namespace Termilly.Desktop.Teams;
+
+/// <summary>A task in a proposed plan.</summary>
+internal sealed record PlannedTask(string Title, string Details, IReadOnlyList<int> After, bool Design);
+
+/// <summary>
+/// What members call (Termilly's team tools) and what you answer. Each call is checked against the caller's role and
+/// task here, not trusted from the agent.
+/// </summary>
+internal sealed partial class TeamEngine
+{
+    /// <summary>The words report_task takes for a task's outcome.</summary>
+    public static class Outcomes
+    {
+        public const string Done = "done";
+        public const string Blocked = "blocked";
+        public const string Failed = "failed";
+    }
+
+    /// <summary>What the team is doing, as the caller should see it: the goal, every task, its own task, what waits.</summary>
+    public string Board(string pane) => AsMember(pane, null, (run, member) =>
+    {
+        var b = new StringBuilder();
+        b.AppendLine(CultureInfo.InvariantCulture, $"Team \"{run.Team.Name}\", run \"{run.Name}\" ({run.State}). Goal: {run.Goal}");
+        b.AppendLine(CultureInfo.InvariantCulture, $"You are {member.Name} ({member.Role}){(member.Task is { } n ? $", on task #{n}" : "")}.");
+        foreach (var task in run.Tasks)
+        {
+            var after = task.After.Count > 0 ? $" after {string.Join(", ", task.After.Select(a => $"#{a}"))}" : "";
+            b.AppendLine(CultureInfo.InvariantCulture, $"#{task.Number} {task.Title} [{task.State}]{after}{(task.Commit is { } c ? $" at {c}" : "")}");
+        }
+        foreach (var item in run.Inbox.Where(i => i.Answer is null))
+        {
+            b.AppendLine(CultureInfo.InvariantCulture, $"Open: {item.Kind}{(item.Task is { } t ? $" #{t}" : "")}: {item.Text}{(item.ForYou ? " (with the user)" : " (for you)")}");
+        }
+        foreach (var message in run.Messages.TakeLast(8))
+        {
+            b.AppendLine(CultureInfo.InvariantCulture, $"{message.From} to {message.To}: {message.Text}");
+        }
+        return b.ToString().TrimEnd();
+    });
+
+    /// <summary>The Orchestrator's plan: it replaces any plan not started yet, and waits for your OK.</summary>
+    public string ProposePlan(string pane, IReadOnlyList<PlannedTask> tasks, string note) => AsMember(pane, TeamRoles.Orchestrator, (run, member) =>
+    {
+        if (run.State is not (RunStates.Planning or RunStates.PlanReady))
+        {
+            throw new TeamRuleException("The plan is already approved; tell the user what should change instead.");
+        }
+        if (tasks.Count == 0)
+        {
+            throw new TeamRuleException("A plan needs at least one task.");
+        }
+        var numbers = Enumerable.Range(1, tasks.Count).ToHashSet();
+        run.Tasks.Clear();
+        for (var i = 0; i < tasks.Count; i++)
+        {
+            var t = tasks[i];
+            var after = t.After.Where(a => numbers.Contains(a) && a < i + 1).Distinct().ToList();
+            run.Tasks.Add(new RunTask { Number = i + 1, Title = t.Title.Trim(), Details = t.Details.Trim(), After = after, Role = t.Design ? TeamRoles.Designer : TeamRoles.Builder });
+        }
+        run.PlanNote = note.Trim();
+        run.State = RunStates.PlanReady;
+        Close(run, InboxKinds.Plan, null, "Replaced");
+        Say(run, member.Id, TeamParties.You, MessageKinds.Report, $"Plan: {tasks.Count} tasks");
+        AfterPlan(run);
+        return run.Team.Asks.Plan ? "The plan is with the user. Wait: Termilly tells you when it's approved or what they ask." : "The plan started.";
+    });
+
+    /// <summary>A builder's report on its task: done (to review), blocked (a question), or failed.</summary>
+    public string Report(string pane, string outcome, string commit, string summary, string question) => AsMember(pane, null, (run, member) =>
+    {
+        var task = OwnTask(run, member);
+        var orchestrator = Find(run, TeamRoles.Orchestrator);
+        switch (outcome)
+        {
+            case Outcomes.Done:
+                TaskFlow.Done(task, commit, summary);
+                Say(run, member.Id, orchestrator?.Id ?? TeamParties.Termilly, MessageKinds.Report, $"#{task.Number} done, {task.Commit}");
+                if (task.Role == TeamRoles.Designer)
+                {
+                    Ask(run, InboxKinds.Design, task.Number, member.Id, $"Mock-ups for #{task.Number}: {summary}");
+                    return "The user picks one of your mock-ups. Wait.";
+                }
+                StartReview(run);
+                return "A Reviewer checks that commit now. Wait: what they find is typed here.";
+            case Outcomes.Blocked:
+                if (string.IsNullOrWhiteSpace(question))
+                {
+                    throw new TeamRuleException("A blocked report needs your question.");
+                }
+                TaskFlow.Block(task, question);
+                Say(run, member.Id, orchestrator?.Id ?? TeamParties.You, MessageKinds.Question, $"#{task.Number}: {question}");
+                Ask(run, InboxKinds.Question, task.Number, member.Id, question, forYou: orchestrator is null);
+                if (orchestrator is not null)
+                {
+                    Deliver(run, orchestrator, $"{member.Name} asks on #{task.Number}: {question} Answer with answer_builder, or pass_to_you.");
+                }
+                return "Your question is asked. Wait: the answer is typed here.";
+            case Outcomes.Failed:
+                TaskFlow.Fail(task, summary);
+                member.Task = null;
+                Say(run, member.Id, orchestrator?.Id ?? TeamParties.You, MessageKinds.Report, $"#{task.Number} failed: {summary}");
+                StartReady(run);
+                return "Reported. Your part is over.";
+            default:
+                throw new TeamRuleException("state is done, blocked or failed.");
+        }
+    });
+
+    /// <summary>The Orchestrator answers a builder's question.</summary>
+    public string AnswerBuilder(string pane, int number, string answer) => AsMember(pane, TeamRoles.Orchestrator, (run, member) =>
+    {
+        AnswerQuestion(run, TaskOf(run, number), answer, member.Id);
+        return $"Your answer is typed into #{number}'s builder.";
+    });
+
+    /// <summary>The Orchestrator passes a builder's question to you, with choices and its recommendation.</summary>
+    public string PassToYou(string pane, int number, string question, IReadOnlyList<string> choices, string recommended) => AsMember(pane, TeamRoles.Orchestrator, (run, member) =>
+    {
+        var open = run.Inbox.LastOrDefault(i => i.Kind == InboxKinds.Question && i.Task == number && i.Answer is null)
+            ?? throw new TeamRuleException($"#{number} has no open question.");
+        open.Answer = "Passed on";
+        Ask(run, InboxKinds.Question, number, member.Id, question.Length > 0 ? question : open.Text, choices, recommended.Length > 0 ? recommended : null);
+        Say(run, member.Id, TeamParties.You, MessageKinds.Question, $"#{number}: {question}");
+        return "It's with the user; their answer goes straight to the builder.";
+    });
+
+    /// <summary>The Reviewer's verdict on the commit it was given.</summary>
+    public string Review(string pane, string commit, bool approve, string findings) => AsMember(pane, TeamRoles.Reviewer, (run, member) =>
+    {
+        var task = OwnTask(run, member);
+        TaskFlow.Review(task, commit, approve, findings);
+        task.Reviewing = false;
+        member.Task = null;
+        var builder = run.Members.FirstOrDefault(m => m.Task == task.Number && m.Role != TeamRoles.Reviewer);
+        Say(run, member.Id, builder?.Id ?? TeamParties.You, approve ? MessageKinds.Review : MessageKinds.SendBack, approve ? $"#{task.Number} approved" : $"#{task.Number}: {findings}");
+        if (approve)
+        {
+            Approved(run, task);
+        }
+        else if (builder is not null)
+        {
+            TaskFlow.Start(task, builder.Id);
+            Deliver(run, builder, TeamBriefs.SentBack(task));
+        }
+        StartReview(run);
+        return "Thanks: your review is in. Your part is over.";
+    });
+
+    /// <summary>A note to another member, typed into its terminal when its turn ends.</summary>
+    public string Post(string pane, string to, string text) => AsMember(pane, null, (run, member) =>
+    {
+        var target = run.Members.FirstOrDefault(m => string.Equals(m.Id, to, StringComparison.OrdinalIgnoreCase) || string.Equals(m.Name, to, StringComparison.OrdinalIgnoreCase))
+            ?? throw new TeamRuleException($"There's no member \"{to}\". Members: {string.Join(", ", run.Members.Select(m => m.Name))}.");
+        Say(run, member.Id, target.Id, MessageKinds.Note, text);
+        Deliver(run, target, $"{member.Name} says: {text}");
+        return $"Sent to {target.Name}.";
+    });
+
+    /// <summary>The Orchestrator says the goal is met.</summary>
+    public string Done(string pane, string summary) => AsMember(pane, TeamRoles.Orchestrator, (run, member) =>
+    {
+        if (run.Tasks.Any(t => t.State != TeamTaskStates.Landed))
+        {
+            throw new TeamRuleException("Not every task has landed yet.");
+        }
+        Say(run, member.Id, TeamParties.You, MessageKinds.Report, summary);
+        LooksDone(run, summary);
+        return "The user closes the goal.";
+    });
+
+    /// <summary>Your answer to something waiting on you (a question, a design pick, a builder that stopped without a report).</summary>
+    public void Answer(string runId, string itemId, string answer) => Change(runId, run =>
+    {
+        var item = run.Inbox.FirstOrDefault(i => i.Id == itemId && i.Answer is null) ?? throw new TeamRuleException("That's already answered.");
+        switch (item.Kind)
+        {
+            case InboxKinds.Question when item.Task is { } number:
+                AnswerQuestion(run, TaskOf(run, number), answer, TeamParties.You);
+                break;
+            case InboxKinds.Design when item.Task is { } number:
+                item.Answer = answer;
+                PickDesign(run, TaskOf(run, number), answer);
+                break;
+            case InboxKinds.NoReport when item.Task is { } number:
+                item.Answer = answer;
+                if (run.Members.FirstOrDefault(m => m.Task == number && m.Role != TeamRoles.Reviewer) is { } builder)
+                {
+                    TaskOf(run, number).Reminded = false;
+                    Deliver(run, builder, answer.Length > 0 ? answer : TeamBriefs.ReportPlease(TaskOf(run, number)));
+                }
+                break;
+            default:
+                item.Answer = answer;
+                break;
+        }
+    });
+
+    private void AnswerQuestion(TeamRun run, RunTask task, string answer, string by)
+    {
+        TaskFlow.Answer(task, answer);
+        Close(run, InboxKinds.Question, task.Number, answer);
+        var builder = run.Members.FirstOrDefault(m => m.Task == task.Number && m.Role != TeamRoles.Reviewer);
+        Say(run, by, builder?.Id ?? TeamParties.Termilly, MessageKinds.Answer, $"#{task.Number}: {answer}");
+        if (builder is not null)
+        {
+            Deliver(run, builder, TeamBriefs.Answered(task, answer));
+        }
+    }
+
+    /// <summary>Your pick of the Designer's mock-ups: the design task lands, and the tasks after it are told the pick.</summary>
+    private void PickDesign(TeamRun run, RunTask task, string pick)
+    {
+        TaskFlow.Review(task, task.Commit!, approve: true, "");
+        foreach (var next in run.Tasks.Where(t => t.After.Contains(task.Number)))
+        {
+            next.Answers.Add($"Design picked for #{task.Number}: {pick}");
+        }
+        Say(run, TeamParties.You, run.Members.FirstOrDefault(m => m.Task == task.Number)?.Id ?? TeamParties.Termilly, MessageKinds.Answer, $"#{task.Number}: {pick}");
+        _ = LandAsync(run.Id, task.Number); // the mock-ups go into the team branch, so the builders after it have them
+    }
+
+    /// <summary>The caller's task, refused when it has none.</summary>
+    private static RunTask OwnTask(TeamRun run, RunMember member) =>
+        member.Task is { } n && run.Tasks.FirstOrDefault(t => t.Number == n) is { } task ? task : throw new TeamRuleException("You have no task now.");
+
+    /// <summary>Runs a member's call: refused for a terminal that's no team member, or the wrong role.</summary>
+    private T AsMember<T>(string pane, string? role, Func<TeamRun, RunMember, T> call)
+    {
+        lock (_lock)
+        {
+            foreach (var run in runs.All())
+            {
+                if (run.Members.FirstOrDefault(m => m.Pane == pane) is not { } member)
+                {
+                    continue;
+                }
+                if (role is not null && member.Role != role)
+                {
+                    throw new TeamRuleException($"Only the {RoleName(role)} does that.");
+                }
+                var result = call(run, member);
+                Save(run);
+                return result;
+            }
+        }
+        throw new TeamRuleException("This terminal isn't a member of a running team.");
+    }
+}
