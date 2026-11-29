@@ -3,7 +3,8 @@ namespace Termilly.Desktop.Teams;
 /// <summary>What starts a run: the team, the goal, where, and the To do task it belongs to.</summary>
 /// <param name="Check">The command that must pass before a task lands (empty: none).</param>
 /// <param name="Show">Show the members' terminals from the start (hidden by default).</param>
-internal sealed record RunStart(string TeamId, string Goal, string Folder, string BaseBranch, string Check, bool Show, RunTodo? Todo);
+/// <param name="AskPlan">The plan waits for your OK whatever the team says (a run an agent started).</param>
+internal sealed record RunStart(string TeamId, string Goal, string Folder, string BaseBranch, string Check, bool Show, RunTodo? Todo, bool AskPlan = false);
 
 /// <summary>
 /// Runs agent teams: starts members when there's work for them, passes reports, questions and reviews between them
@@ -23,6 +24,8 @@ internal sealed partial class TeamEngine(
     private const string TeamBranchPrefix = "team/";
 
     private readonly Lock _lock = new();
+    /// <summary>To do tasks with a run starting on them now: a second start waits for none, it's refused.</summary>
+    private readonly HashSet<string> _starting = [];
     /// <summary>Each run's landings, one at a time.</summary>
     private readonly System.Collections.Concurrent.ConcurrentDictionary<string, SemaphoreSlim> _landings = new();
 
@@ -34,10 +37,40 @@ internal sealed partial class TeamEngine(
     public TeamRun Start(RunStart start)
     {
         var team = teams.Find(start.TeamId) ?? throw new TeamRuleException("There's no such team.");
-        if (start.Todo is { } todoLink && runs.All().Any(r => r.State is not RunStates.Done && r.Todo?.Task == todoLink.Task))
+        if (start.AskPlan)
         {
-            throw new TeamRuleException("A team is already on that task.");
+            team = team with { Asks = team.Asks with { Plan = true } };
         }
+        var reserved = start.Todo?.Task;
+        lock (_lock)
+        {
+            if (reserved is not null && (_starting.Contains(reserved) || runs.All().Any(r => r.State is not RunStates.Done && r.Todo?.Task == reserved)))
+            {
+                throw new TeamRuleException("A team is already on that task.");
+            }
+            if (reserved is not null)
+            {
+                _starting.Add(reserved);
+            }
+        }
+        try
+        {
+            return StartReserved(start, team);
+        }
+        finally
+        {
+            lock (_lock)
+            {
+                if (reserved is not null)
+                {
+                    _starting.Remove(reserved);
+                }
+            }
+        }
+    }
+
+    private TeamRun StartReserved(RunStart start, TeamDefinition team)
+    {
         var baseBranch = start.BaseBranch.Length > 0 ? start.BaseBranch : git.CurrentBranch(start.Folder) ?? throw new TeamRuleException("The folder isn't a git repository.");
         var name = NameOf(start.Goal);
         var id = Guid.NewGuid().ToString("N")[..8];
@@ -105,7 +138,7 @@ internal sealed partial class TeamEngine(
             }
             TaskFlow.Fail(task, "Its terminal was closed.");
             member.Task = null;
-            Failed(run, task);
+            Failed(run, task, member);
         }
     });
 

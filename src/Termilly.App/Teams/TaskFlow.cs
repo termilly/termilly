@@ -115,6 +115,13 @@ internal static class TaskFlow
         task.State = TeamTaskStates.Landing;
     }
 
+    /// <summary>A landing that didn't start (the team branch needs you first): approved again, Land still there.</summary>
+    public static void Unland(RunTask task)
+    {
+        Expect(task, TeamTaskStates.Landing);
+        task.State = TeamTaskStates.Approved;
+    }
+
     /// <summary>The merge and check passed: landed. Or they didn't: back to its builder with why.</summary>
     public static void Landed(RunTask task, bool ok, string why = "")
     {

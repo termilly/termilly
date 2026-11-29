@@ -18,7 +18,7 @@ const MINIMAL_GAP = 1;
 
 /** Each docked tool: its panel, how the page opens and closes it, and its title bar's height in Normal when fixed. */
 const TOOLS = [
-  { name: 'Notepad', panel: '.notepad-panel:not(.todo-panel)', module: 'notepad.js', toggle: 'toggleNotepadFromKeys', normalHead: NORMAL_TITLE_BAR },
+  { name: 'Notepad', panel: '.notepad-panel:not(.todo-panel, .teams-panel)', module: 'notepad.js', toggle: 'toggleNotepadFromKeys', normalHead: NORMAL_TITLE_BAR },
   { name: 'To do', panel: '.todo-panel', module: 'todopanel.js', toggle: 'toggleTodo', normalHead: NORMAL_TITLE_BAR },
   { name: 'Clipboard', panel: '.clips-panel', module: 'clipboard.js', toggle: 'toggleClips' },
   { name: 'Files', panel: '.files-panel', module: 'filepanel.js', toggle: 'toggleFiles' },
@@ -107,9 +107,9 @@ async function explorer(app) {
 async function detachedKeepsItsLook(app) {
   await toggle(app, NOTEPAD);
   await app.click('[data-np="detach"]');
-  await until(() => app.eval(t => !!t.$('.notepad-panel:not(.todo-panel)')?.ownerDocument.body.classList.contains('detached-window')), 'Notepad in a window of its own');
+  await until(() => app.eval(t => !!t.$('.notepad-panel:not(.todo-panel, .teams-panel)')?.ownerDocument.body.classList.contains('detached-window')), 'Notepad in a window of its own');
   await layout(app, 'minimal');
-  assert.equal(await app.eval(t => t.$('.notepad-panel:not(.todo-panel) > .files-head').offsetHeight), NORMAL_TITLE_BAR);
+  assert.equal(await app.eval(t => t.$('.notepad-panel:not(.todo-panel, .teams-panel) > .files-head').offsetHeight), NORMAL_TITLE_BAR);
 }
 
 test('in Minimal the tools sit flush with a 1px line and a 24px name line; in Normal as before', async () => {

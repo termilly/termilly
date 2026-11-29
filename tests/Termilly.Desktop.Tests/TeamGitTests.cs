@@ -80,17 +80,24 @@ public sealed class TeamGitTests : IDisposable
     }
 
     [Fact]
-    public void A_reported_commit_is_its_full_id_on_the_task_branch_and_a_branch_name_is_not_one()
+    public void A_reported_commit_is_a_hash_on_the_task_branch_given_as_its_full_id()
     {
         _git.StartTeamBranch(Repo, "team/x", "main");
         var folder = Task("team/x-1", "one.txt");
         var head = Git(folder, "rev-parse", "HEAD");
 
-        Assert.Equal(head, _git.CommitOnBranch(folder, head[..8]));
-        Assert.Equal(head, _git.CommitOnBranch(folder, "team/x-1")); // a name resolves, but to what's there now
-        Assert.Null(_git.CommitOnBranch(folder, "ffffffff"));
+        Assert.Equal(head, _git.CommitOnBranch(folder, "team/x-1", head[..8]));
+        Assert.Null(_git.CommitOnBranch(folder, "team/x-1", "team/x-1")); // a name moves: refused
+        Assert.Null(_git.CommitOnBranch(folder, "team/x-1", "HEAD"));
+        Assert.Null(_git.CommitOnBranch(folder, "team/x-1", "ffffffff"));
         var other = Task("team/x-2", "two.txt");
-        Assert.Null(_git.CommitOnBranch(folder, Git(other, "rev-parse", "HEAD"))); // another task's commit
+        Assert.Null(_git.CommitOnBranch(folder, "team/x-1", Git(other, "rev-parse", "HEAD"))); // another task's commit
+        // Checked out elsewhere, the worktree's own commits still aren't the task branch's.
+        Git(folder, "checkout", "-q", "-b", "elsewhere");
+        File.WriteAllText(Path.Combine(folder, "x.txt"), "x");
+        Git(folder, "add", ".");
+        Git(folder, "commit", "-q", "-m", "elsewhere");
+        Assert.Null(_git.CommitOnBranch(folder, "team/x-1", Git(folder, "rev-parse", "HEAD")));
     }
 
     [Fact]

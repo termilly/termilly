@@ -8,7 +8,7 @@ namespace Termilly.Desktop.Teams;
 /// from the team branch, and landing as a --no-ff merge there followed by the check. A failed merge or check is undone
 /// in the landing worktree, so the team branch only ever has tasks that passed. Nothing is pushed.
 /// </summary>
-internal sealed class TeamGit(LocalGit git, IProcessRunner runner) : ITeamGit
+internal sealed partial class TeamGit(LocalGit git, IProcessRunner runner) : ITeamGit
 {
     /// <summary>How long a check may take before it counts as failed.</summary>
     private static readonly TimeSpan CheckTimeout = TimeSpan.FromMinutes(20);
@@ -18,6 +18,10 @@ internal sealed class TeamGit(LocalGit git, IProcessRunner runner) : ITeamGit
     private const string WindowsShell = "cmd.exe";
     /// <summary>Makes rev-parse name a commit, never a tree or a tag object.</summary>
     private const string CommitSuffix = "^{commit}";
+    private const string BranchRef = "refs/heads/";
+
+    [System.Text.RegularExpressions.GeneratedRegex("^[0-9a-fA-F]{7,64}$")]
+    private static partial System.Text.RegularExpressions.Regex CommitHash();
 
     public string? CurrentBranch(string folder)
     {
@@ -35,12 +39,16 @@ internal sealed class TeamGit(LocalGit git, IProcessRunner runner) : ITeamGit
 
     public string AddTaskWorktree(string repo, string branch, string teamBranch) => Add(repo, branch, teamBranch);
 
-    public string? CommitOnBranch(string folder, string given)
+    public string? CommitOnBranch(string folder, string branch, string given)
     {
+        if (!CommitHash().IsMatch(given))
+        {
+            return null; // a hash, not a name: a name moves
+        }
         try
         {
             var full = git.Text(folder, GitCommands.RevParse, GitCommands.Verify, GitCommands.Options.EndOfOptions, given + CommitSuffix);
-            git.Text(folder, "merge-base", "--is-ancestor", full, Head);
+            git.Text(folder, "merge-base", "--is-ancestor", full, BranchRef + branch);
             return full;
         }
         catch (IOException)
@@ -67,7 +75,7 @@ internal sealed class TeamGit(LocalGit git, IProcessRunner runner) : ITeamGit
         catch (IOException e)
         {
             TryUndo(landingFolder, GitCommands.Merge, "--abort");
-            return new LandOutcome(false, $"It doesn't merge into the team branch ({e.Message}). Rebase your branch onto the team branch, resolve it, commit, and report again.");
+            return new LandOutcome(false, $"It doesn't merge into the team branch ({e.Message}). Rebase your branch onto the team branch, resolve it, commit, and report again.", Stuck: !IsBack(landingFolder, before));
         }
         if (check.Length > 0)
         {
@@ -75,8 +83,7 @@ internal sealed class TeamGit(LocalGit git, IProcessRunner runner) : ITeamGit
             if (failed is not null)
             {
                 TryUndo(landingFolder, GitCommands.Reset, "--hard", before);
-                var back = git.Text(landingFolder, GitCommands.RevParse, Head) == before;
-                return new LandOutcome(false, $"The check \"{check}\" failed after merging it: {failed}", Stuck: !back);
+                return new LandOutcome(false, $"The check \"{check}\" failed after merging it: {failed}", Stuck: !IsBack(landingFolder, before));
             }
         }
         return new LandOutcome(true, "", git.Text(landingFolder, GitCommands.RevParse, Head));
@@ -97,6 +104,19 @@ internal sealed class TeamGit(LocalGit git, IProcessRunner runner) : ITeamGit
     }
 
     private string Root(string folder) => Path.GetFullPath(git.Text(folder, GitCommands.RevParse, GitCommands.Options.ShowTopLevel));
+
+    /// <summary>Whether the landing worktree is as it was: at that commit, nothing merged half way, nothing changed.</summary>
+    private bool IsBack(string folder, string before)
+    {
+        try
+        {
+            return git.Text(folder, GitCommands.RevParse, Head) == before && git.Text(folder, GitCommands.Status, GitCommands.Options.Porcelain).Length == 0;
+        }
+        catch (IOException)
+        {
+            return false; // it can't even be looked at
+        }
+    }
 
     private void TryUndo(string folder, params string[] args)
     {

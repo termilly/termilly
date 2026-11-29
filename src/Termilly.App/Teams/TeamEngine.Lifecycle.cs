@@ -93,6 +93,11 @@ internal sealed partial class TeamEngine
         {
             run.State = RunStates.Running;
             Close(run, InboxKinds.Cost, null, "Resumed");
+            // Go on after fixing a stuck team branch: landings can start again.
+            foreach (var stuck in run.Inbox.Where(i => i.Kind == InboxKinds.Stuck && i.Answer is null))
+            {
+                stuck.Answer = "Fixed";
+            }
             StartReady(run);
         }
     });

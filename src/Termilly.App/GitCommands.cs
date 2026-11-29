@@ -74,6 +74,7 @@ internal static class GitCommands
         public const string Staged = "--staged";
         public const string ShowTopLevel = "--show-toplevel";
         public const string AbbrevRef = "--abbrev-ref";
+        public const string Porcelain = "--porcelain";
         /// <summary>A new branch, for worktree add.</summary>
         public const string NewBranch = "-b";
         /// <summary>git status's machine-readable format, with the branch lines first.</summary>

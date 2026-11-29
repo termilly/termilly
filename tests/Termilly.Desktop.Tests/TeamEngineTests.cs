@@ -41,7 +41,7 @@ public sealed class TeamEngineTests
         }
         public void RemoveWorktree(string repo, string folder) => Removed.Add(folder);
         /// <summary>Hashes are commits on the branch (a fake full id: the given one doubled); anything else isn't.</summary>
-        public string? CommitOnBranch(string folder, string given) => given.All(Uri.IsHexDigit) && given.Length >= 7 ? given : null;
+        public string? CommitOnBranch(string folder, string branch, string given) => given.All(Uri.IsHexDigit) && given.Length >= 7 ? given : null;
         public Task<LandOutcome> LandAsync(string landingFolder, string commit, string message, string check)
         {
             Landed.Add(commit);
@@ -326,6 +326,56 @@ public sealed class TeamEngineTests
 
         Assert.Equal(RunStates.Paused, run.State);
         Assert.Equal(InboxKinds.Stuck, _view.Asked[^1].Kind);
+    }
+
+    [Fact]
+    public async Task While_the_team_branch_is_stuck_nothing_lands_until_you_say_go_on()
+    {
+        var run = Approved();
+        _engine.Report("p-b2", TeamEngine.Outcomes.Done, "bbb2222", "done", "");
+        _engine.MemberOpened(run.Id, "reviewer", "p-rev2");
+        _engine.Review("p-rev2", "bbb2222", true, "");
+        _git.Hold = new TaskCompletionSource<LandOutcome>();
+        var first = _engine.LandAsync(run.Id, 1);
+        var second = _engine.LandAsync(run.Id, 2); // waits behind the first
+
+        _git.Hold.SetResult(new LandOutcome(false, "reset failed", Stuck: true));
+        await Task.WhenAll(first, second);
+
+        Assert.Equal(["3f9c2d1"], _git.Landed); // the second never merged on top
+        Assert.Equal(TeamTaskStates.Approved, run.Tasks[1].State);
+        await Assert.ThrowsAsync<TeamRuleException>(() => _engine.LandAsync(run.Id, 2));
+        _engine.Pause(run.Id, paused: false); // fixed by hand, then Go on
+        _git.Hold = null;
+        await _engine.LandAsync(run.Id, 2);
+        Assert.Equal(TeamTaskStates.Landed, run.Tasks[1].State);
+    }
+
+    [Fact]
+    public void A_failed_task_takes_its_open_question_with_it()
+    {
+        var run = Planned();
+        _engine.ApprovePlan(run.Id);
+        _engine.MemberOpened(run.Id, "b1", "p-b1");
+        _engine.Report("p-b1", TeamEngine.Outcomes.Blocked, "", "", "Which folder?");
+
+        _engine.PaneClosed("p-b1");
+
+        Assert.All(run.Inbox.Where(i => i.Kind == InboxKinds.Question), i => Assert.NotNull(i.Answer));
+        Assert.DoesNotContain(run.Pending, p => p.Member == "b1");
+    }
+
+    [Fact]
+    public void An_agent_started_Quick_fix_still_waits_for_your_OK_and_a_refused_start_leaves_no_task()
+    {
+        Assert.Throws<TeamRuleException>(() => _engine.StartFromAgent("p-asker", "quick fix", "Fix it", ""));
+        Assert.DoesNotContain(_todo.Log, l => l.StartsWith("add", StringComparison.Ordinal));
+
+        _engine.StartFromAgent("p-asker", "quick fix", "Fix the dot", "D:/repo");
+        var run = Assert.Single(_engine.Runs());
+        Assert.Equal(RunStates.PlanReady, run.State);
+        Assert.Empty(_terms.Opened);
+        Assert.Equal(new RunTodo("new-task", "p-asker"), run.Todo);
     }
 
     [Fact]

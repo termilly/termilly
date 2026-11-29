@@ -1859,7 +1859,8 @@ function landBack(tab, drop) {
     return;
   }
   if (drop.target.wsId !== tab.wsId) moveTab(tab, drop.target.wsId);
-  movePane(tab, drop.target, drop.zone);
+  // Only beside a terminal of its own workspace (a team member can't go into another one: moveTab refused it).
+  if (drop.target.wsId === tab.wsId) movePane(tab, drop.target, drop.zone);
 }
 
 /**

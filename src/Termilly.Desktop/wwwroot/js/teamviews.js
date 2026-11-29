@@ -14,9 +14,9 @@ const KIND_COLOR = Object.freeze({
 const KIND_LABEL = Object.freeze({ task: 'Task', report: 'Report', question: 'Question', review: 'Review', sendback: 'Sent back' });
 /** Where cards sit on the Map, as fractions of its size. */
 const PLACE = Object.freeze({ middle: 0.5, top: 0.16, row: 0.5, bottom: 0.84, left: 0.25, right: 0.75 });
-/** How wide a card is at most (px), and the share of the Map's width a row's cards keep between them. */
+/** How wide a card is at most, and the room kept between two cards in a row (px). */
 const CARD_MAX_PX = 180;
-const CARD_GAP = 0.06;
+const CARD_GAP_PX = 10;
 /** What a member's card says it does, when its hook hasn't said more. */
 export const DOING = Object.freeze({ starting: 'Starting', notStarted: 'Not started', needsYou: 'Needs you', working: 'Working', waiting: 'Waiting' });
 /** Who a message is from when it isn't a member or you. */
@@ -89,7 +89,7 @@ export function drawMap(el, run, seen, youAsked) {
   const recent = run.messages.slice(-RECENT).map(msg => `<div><b style="color:${KIND_COLOR[msg.kind] ?? KIND_COLOR.note}">${escapeHtml(nameOf(run, msg.from))} to ${escapeHtml(nameOf(run, msg.to))}</b>: ${escapeHtml(msg.text)}</div>`).join('');
   // A row's cards share its width: the widest row (builders) sets how wide each may be.
   const across = Math.max(2, run.members.filter(m => m.role === TEAM_ROLE.builder || m.role === TEAM_ROLE.designer).length);
-  const width = `min(${CARD_MAX_PX}px, ${(1 / (across + 1) * 2 - CARD_GAP) * 100}%)`;
+  const width = `min(${CARD_MAX_PX}px, calc(${100 / (across + 1)}% - ${CARD_GAP_PX}px))`;
   el.innerHTML = `<div class="tm-canvas"><svg class="tm-routes">${routes}</svg>${run.members.map(m => card(m, at.get(m.id) ?? [PLACE.middle, PLACE.middle], width)).join('')}
     <div class="tm-card you st-${youAsked ? MEMBER_STATE.asking : MEMBER_STATE.waiting}" style="left:${you[0] * 100}%;top:${you[1] * 100}%;width:${width}"><span class="tm-sq you">You</span><div class="tm-card-text"><div class="tm-card-name">You</div><div class="tm-card-doing">${youAsked ? 'Something needs you' : 'Nothing needs you'}</div></div></div></div>
     <div class="tm-mapfoot"><div class="tm-recent">${recent}</div>

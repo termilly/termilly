@@ -199,6 +199,7 @@ internal sealed partial class TeamEngine
         Change(runId, run =>
         {
             var task = TaskOf(run, number);
+            RefuseWhileStuck(run);
             TaskFlow.Land(task);
             Close(run, InboxKinds.Land, number, "Land");
             landing = run.LandingFolder;
@@ -209,20 +210,49 @@ internal sealed partial class TeamEngine
         // One landing at a time in a run: a failed check undoes its own merge, never another's.
         var gate = _landings.GetOrAdd(runId, _ => new SemaphoreSlim(1, 1));
         await gate.WaitAsync().ConfigureAwait(false);
-        LandOutcome outcome;
         try
         {
-            outcome = await git.LandAsync(landing, commit, message, check).ConfigureAwait(false);
-        }
-        catch (Exception e) when (e is IOException or ProcessTimeoutException or ProgramMissingException or InvalidOperationException)
-        {
-            outcome = new LandOutcome(false, $"Landing failed: {e.Message}");
+            // One that waited behind a landing that got stuck doesn't go on top of it: it's approved again.
+            var stuck = false;
+            Change(runId, run =>
+            {
+                stuck = IsStuck(run);
+                if (stuck)
+                {
+                    TaskFlow.Unland(TaskOf(run, number));
+                }
+            });
+            if (stuck)
+            {
+                return;
+            }
+            LandOutcome outcome;
+            try
+            {
+                outcome = await git.LandAsync(landing, commit, message, check).ConfigureAwait(false);
+            }
+            catch (Exception e) when (e is IOException or ProcessTimeoutException or ProgramMissingException or InvalidOperationException)
+            {
+                outcome = new LandOutcome(false, $"Landing failed: {e.Message}", Stuck: true);
+            }
+            // Saved before the next landing may start.
+            Change(runId, run => AfterLanding(run, TaskOf(run, number), outcome));
         }
         finally
         {
             gate.Release();
         }
-        Change(runId, run => AfterLanding(run, TaskOf(run, number), outcome));
+    }
+
+    /// <summary>Whether a failed landing left the team branch for you to fix.</summary>
+    private static bool IsStuck(TeamRun run) => run.Inbox.Any(i => i.Kind == InboxKinds.Stuck && i.Answer is null);
+
+    private static void RefuseWhileStuck(TeamRun run)
+    {
+        if (IsStuck(run))
+        {
+            throw new TeamRuleException("The team branch needs fixing first: fix it, then Go on.");
+        }
     }
 
     private void AfterLanding(TeamRun run, RunTask task, LandOutcome outcome)
@@ -301,9 +331,19 @@ internal sealed partial class TeamEngine
     /// <summary>How a failed task's card reads once you tried it again.</summary>
     private const string RetryAnswer = "Retry";
 
-    /// <summary>A task failed: you can Retry it (what waits on it waits until then).</summary>
-    private void Failed(TeamRun run, RunTask task) =>
-        Ask(run, InboxKinds.Failed, task.Number, task.Member ?? TeamParties.Termilly, $"#{task.Number} {task.Title} failed: {task.Summary}");
+    /// <summary>A task failed: its open questions and reminders go, and you can Retry it (what waits on it waits until then).</summary>
+    private void Failed(TeamRun run, RunTask task, RunMember? builder)
+    {
+        foreach (var item in run.Inbox.Where(i => i.Task == task.Number && i.Answer is null && i.Kind is InboxKinds.Question or InboxKinds.NoReport))
+        {
+            item.Answer = "The task failed";
+        }
+        if (builder is not null)
+        {
+            run.Pending.RemoveAll(p => p.Member == builder.Id);
+        }
+        Ask(run, InboxKinds.Failed, task.Number, builder?.Id ?? TeamParties.Termilly, $"#{task.Number} {task.Title} failed: {task.Summary}");
+    }
 
     private static RunTask TaskOf(TeamRun run, int number) =>
         run.Tasks.FirstOrDefault(t => t.Number == number) ?? throw new TeamRuleException($"There's no task #{number}.");

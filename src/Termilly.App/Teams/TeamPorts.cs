@@ -31,8 +31,8 @@ internal interface ITeamGit
     string StartTeamBranch(string repo, string teamBranch, string baseBranch);
     /// <summary>A worktree on a new branch from the team branch, for one task; returns its folder.</summary>
     string AddTaskWorktree(string repo, string branch, string teamBranch);
-    /// <summary>The full id of a commit named in a task's worktree, when it's on that worktree's branch; else null.</summary>
-    string? CommitOnBranch(string folder, string given);
+    /// <summary>The full id of a commit hash given in a task's worktree, when it's on the task's branch; else null.</summary>
+    string? CommitOnBranch(string folder, string branch, string given);
     /// <summary>Removes a landed task's worktree (and keeps its branch).</summary>
     void RemoveWorktree(string repo, string folder);
     /// <summary>Merges a task's reviewed commit into the team branch in the landing worktree, then runs the check there.</summary>

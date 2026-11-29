@@ -149,7 +149,7 @@ internal sealed partial class Worktrees(LocalGit git)
         {
             return new WorktreeStatus(branch, baseBranch, merged, 0, false);
         }
-        var changes = git.Text(path, GitCommands.Status, "--porcelain").Split('\n', StringSplitOptions.RemoveEmptyEntries).Length;
+        var changes = git.Text(path, GitCommands.Status, GitCommands.Options.Porcelain).Split('\n', StringSplitOptions.RemoveEmptyEntries).Length;
         return new WorktreeStatus(branch, baseBranch, merged, changes, true);
     }
 

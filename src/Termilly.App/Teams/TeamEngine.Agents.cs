@@ -81,7 +81,7 @@ internal sealed partial class TeamEngine
         {
             case Outcomes.Done:
                 // The commit as git names it on this task's branch: a branch name or a commit elsewhere isn't one.
-                var resolved = task.Folder is { } folder && commit.Trim().Length > 0 ? git.CommitOnBranch(folder, commit.Trim()) : null;
+                var resolved = task.Folder is { } folder && commit.Trim().Length > 0 ? git.CommitOnBranch(folder, task.Branch ?? "", commit.Trim()) : null;
                 TaskFlow.Done(task, resolved ?? throw new TeamRuleException($"\"{commit}\" isn't a commit on your branch {task.Branch}: commit your work, then report its hash."), summary);
                 Say(run, member.Id, orchestrator?.Id ?? TeamParties.Termilly, MessageKinds.Report, $"#{task.Number} done, {task.Commit}");
                 if (task.Role == TeamRoles.Designer)
@@ -108,7 +108,7 @@ internal sealed partial class TeamEngine
                 TaskFlow.Fail(task, summary);
                 member.Task = null;
                 Say(run, member.Id, orchestrator?.Id ?? TeamParties.You, MessageKinds.Report, $"#{task.Number} failed: {summary}");
-                Failed(run, task);
+                Failed(run, task, member);
                 StartReady(run);
                 return "Reported. Your part is over.";
             default:
@@ -194,9 +194,19 @@ internal sealed partial class TeamEngine
         {
             throw new TeamRuleException("Give the goal, and the folder (a git repository) the team works in.");
         }
-        var task = pane.Length > 0 ? todo.Add(pane, NameOf(goal), goal) : null;
-        var run = Start(new RunStart(found.Id, goal, folder, "", "", Show: false, task is null ? null : new RunTodo(task, pane)));
-        return $"Started {found.Name} on \"{run.Name}\" in {run.Folder}. Its Orchestrator plans first; the user approves the plan in Termilly's Teams window.";
+        var run = Start(new RunStart(found.Id, goal, folder, "", "", Show: false, null, AskPlan: true));
+        // Its To do task only once it started: a refused start leaves none behind.
+        if (pane.Length > 0)
+        {
+            var task = todo.Add(pane, NameOf(goal), goal);
+            Change(run.Id, r =>
+            {
+                r.Todo = new RunTodo(task, pane);
+                todo.InProgress(task);
+                todo.SetSteps(task, r.Tasks);
+            });
+        }
+        return $"Started {found.Name} on \"{run.Name}\" in {run.Folder}. The plan waits for the user's OK in Termilly's Teams window.";
     }
 
     /// <summary>Your answer to something waiting on you (a question, a design pick, a builder that stopped without a report).</summary>

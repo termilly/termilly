@@ -11,6 +11,7 @@ import { commandLine } from './quoting.js';
 import { beforeEnter } from './enterwait.js';
 import { PROFILE_ICON, PROFILE_SOURCE, TEAM_AGENT, TEAM_ACTION } from './constants.js';
 import { teamAction, TEAM_ID } from './teamstate.js';
+import { showToast, TOAST } from './toasts.js';
 
 /** What a member's terminal has in its environment: its MCP server offers the team tools (Shared/HookMessage.cs). */
 const TEAM_ENV = 'TERMILLY_TEAM';
@@ -62,12 +63,13 @@ function localProfile() {
   const id = defaultProfile();
   const isLocal = (/** @type {SessionProfile | undefined} */ p) => !!p && sourceOf(p) === PROFILE_SOURCE.local;
   const picked = state.profiles.find(p => p.id === id);
-  return isLocal(picked) ? picked : state.profiles.find(isLocal) ?? picked;
+  return isLocal(picked) ? picked : state.profiles.find(isLocal) ?? null;
 }
 
 onHost(HOST.teamOpen, m => {
   const ws = teamSpace(m.run, m.shown);
   const profile = localProfile();
+  if (!profile) return showToast({ text: `${m.name} can't start: there's no shell on this computer to start it in`, state: TOAST.failed });
   const shell = profile?.shellIcon ?? profile?.icon ?? PROFILE_ICON.powerShell;
   const tab = newTab({ wsId: ws.id, profile: profile?.id, cwd: m.folder, name: m.name, command: commandLine(agentWords(m), shell), env: { [TEAM_ENV]: m.run }, team: { run: m.run, member: m.member } });
   send(PAGE.teamMemberOpened, { run: m.run, member: m.member, pane: tab.id });

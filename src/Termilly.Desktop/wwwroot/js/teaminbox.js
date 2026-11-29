@@ -47,7 +47,7 @@ function rowHtml(run, item) {
       case TEAM_INBOX.plan: return act(TEAM_ACTION.approve, 'Approve', '', true) + open;
       case TEAM_INBOX.question:
         return `${item.choices.map(c => act(TEAM_ACTION.answer, c, `data-choice="${escapeHtml(c)}"`, c === item.recommended)).join('')}
-          <input class="input" data-team-text="${escapeHtml(item.id)}" placeholder="Reply" value="${escapeHtml(drafts.get(item.id) ?? '')}">${act(TEAM_ACTION.answer, 'Reply')}`;
+          <input class="input" data-team-text="${escapeHtml(item.id)}" data-f="team-reply-${escapeHtml(item.id)}" placeholder="Reply" value="${escapeHtml(drafts.get(item.id) ?? '')}">${act(TEAM_ACTION.answer, 'Reply')}`;
       default: return open;
     }
   })();
@@ -81,7 +81,6 @@ export function teamFeedClick(el) {
   const field = /** @type {HTMLInputElement | null} */ (item ? el.parentElement?.querySelector(`[data-team-text="${item}"]`) ?? null : null);
   const text = el.dataset.choice ?? field?.value.trim() ?? '';
   if (action === TEAM_ACTION.answer && !text) return field?.focus();
-  if (item) drafts.delete(item);
   const task = el.dataset.task ? Number(el.dataset.task) : undefined;
-  teamAction(runId, action, { item, text, task }).catch((/** @type {Error} */ e) => showToast({ text: e.message, state: TOAST.failed }));
+  teamAction(runId, action, { item, text, task }).then(() => { if (item) drafts.delete(item); }).catch((/** @type {Error} */ e) => showToast({ text: e.message, state: TOAST.failed }));
 }

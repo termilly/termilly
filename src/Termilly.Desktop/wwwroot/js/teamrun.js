@@ -172,8 +172,7 @@ export function clickRun(run, target, redraw) {
   const item = button.dataset.item;
   const field = /** @type {HTMLInputElement | null} */ (item ? button.closest('.tm-ask')?.querySelector(`[data-tm-text="${item}"]`) ?? null : null);
   const text = button.dataset.choice ?? field?.value.trim() ?? '';
-  if (item && text) drafts.delete(item);
   if ((what === TEAM_ACTION.aboutPlan || (what === TEAM_ACTION.answer && button.dataset.choice === undefined)) && !text) return field?.focus();
   const task = button.dataset.task ? Number(button.dataset.task) : undefined;
-  teamAction(run.id, what, { item, text, task }).catch((/** @type {Error} */ e) => showToast({ text: e.message, state: TOAST.failed }));
+  teamAction(run.id, what, { item, text, task }).then(() => { if (item) drafts.delete(item); }).catch((/** @type {Error} */ e) => showToast({ text: e.message, state: TOAST.failed }));
 }
