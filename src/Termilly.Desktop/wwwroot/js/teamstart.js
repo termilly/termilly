@@ -3,14 +3,15 @@
 // anything lands; the teams below to pick or edit; runs that ended. A goal typed here becomes a To do task too, so
 // every run has one home, its plan shown there as steps.
 
-import { state, lastFolderOf, saveNow } from './store.js';
-import { escapeHtml } from './ui.js';
+import { state, lastFolderOf, saveNow, emit, EVENTS } from './store.js';
+import { escapeHtml, ICONS } from './ui.js';
 import { dropdown } from './popups.js';
 import { showToast, TOAST } from './toasts.js';
 import { addTasks, LIST_KIND, openTodo } from './todo.js';
 import { RUN_STATE } from './constants.js';
 import { teams, startRun } from './teamstate.js';
-import { agentBadge } from './teamviews.js';
+import { agentBadge, iconHtml, TEAM_ICON } from './teamviews.js';
+import { GIT_TAB } from './gitwindowstate.js';
 
 /** How many ended runs it lists, and how long a goal's first line may be as its To do task's title. */
 const ENDED_SHOWN = 5;
@@ -30,6 +31,15 @@ function folderNow() {
 /** What a member's start says, in a line. @param {string} starts */
 const startsWord = starts => ({ run: 'Every run', task: 'One per task', commit: 'Each commit, read-only', design: 'Design tasks only' })[starts] ?? starts;
 
+/** A team as a card to pick: its members and when each starts, its limits. @param {import('./teamstate.js').TeamDefinition} t */
+const teamCard = t => `<div class="tm-team${t.id === form.team ? ' on' : ''}" data-team="${escapeHtml(t.id)}">
+    <div class="tm-team-head">${iconHtml(TEAM_ICON, 'tm-team-ic')}${escapeHtml(t.name)}<button class="pane-btn" data-tm-edit="${escapeHtml(t.id)}" title="Edit ${escapeHtml(t.name)}">${ICONS.rename}</button></div>
+    <div class="tm-team-members">${t.members.map(m => `<div class="tm-team-member">${agentBadge(m.agent)}${escapeHtml(roleWord(m.role))}<span>${escapeHtml(startsWord(m.starts))}</span></div>`).join('')}</div>
+    <div class="tm-team-foot">${t.costLimit > 0 ? `Pauses at $${t.costLimit}` : 'No cost limit'} · ${t.buildersAtOnce} at once</div></div>`;
+
+/** A field in the goal's bar: an icon and what it holds. @param {string} field @param {string} icon @param {string} value @param {string} hint @param {string} title */
+const pill = (field, icon, value, hint, title) => `<label class="tm-pill${field === FIELD.folder ? ' wide' : ''}" title="${title}">${iconHtml(icon)}<input data-tm-field="${field}" value="${escapeHtml(value)}" placeholder="${hint}" spellcheck="false" aria-label="${title}"></label>`;
+
 /**
  * Draws the start view in `main`.
  * @param {HTMLElement} main
@@ -37,26 +47,18 @@ const startsWord = starts => ({ run: 'Every run', task: 'One per task', commit: 
 export function drawStart(main) {
   form.team ||= teams.list[0]?.id ?? '';
   form.folder ||= folderNow();
-  const cards = teams.list.map(t => `<div class="tm-team${t.id === form.team ? ' on' : ''}" data-team="${escapeHtml(t.id)}">
-    <div class="tm-team-head">${escapeHtml(t.name)}<button class="pane-btn" data-tm-edit="${escapeHtml(t.id)}" title="Edit ${escapeHtml(t.name)}">Edit</button></div>
-    ${t.members.map(m => `<div class="tm-team-member">${agentBadge(m.agent)}${escapeHtml(roleWord(m.role))}<span>${escapeHtml(startsWord(m.starts))}</span></div>`).join('')}
-    <div class="tm-team-foot">${t.costLimit > 0 ? `Pauses at $${t.costLimit}` : 'No cost limit'} · ${t.buildersAtOnce} at once</div></div>`).join('');
   const ended = teams.runs.filter(r => r.state === RUN_STATE.done).slice(-ENDED_SHOWN).reverse()
     .map(r => `<div class="tm-ended" data-run="${escapeHtml(r.id)}">${escapeHtml(r.name)}<span>${escapeHtml(r.team.name)}</span><span>${r.tasks.length} tasks</span></div>`).join('');
-  main.innerHTML = `<div class="tm-start">
+  main.innerHTML = `<div class="tm-start tm-card">
     <h2>What should the team build?</h2><p class="tm-sub">The Orchestrator plans it first; nothing changes before you approve the plan.</p>
-    <textarea class="input tm-goal-box" rows="3" placeholder="The goal, and how to tell it's done">${escapeHtml(form.goal)}</textarea>
-    <div class="tm-start-row">
-      <label>Team <select class="tm-team-pick" aria-label="Team">${teams.list.map(t => `<option value="${escapeHtml(t.id)}"${t.id === form.team ? ' selected' : ''}>${escapeHtml(t.name)}</option>`).join('')}</select></label>
-      <label>Folder <input class="input" data-tm-field="${FIELD.folder}" value="${escapeHtml(form.folder)}" spellcheck="false"></label>
-      <label>From branch <input class="input" data-tm-field="${FIELD.branch}" value="${escapeHtml(form.branch)}" placeholder="Its current branch" spellcheck="false"></label>
-      <label>Check before landing <input class="input" data-tm-field="${FIELD.check}" value="${escapeHtml(form.check)}" placeholder="npm test" spellcheck="false"></label>
-    </div>
-    <div class="tm-start-row"><label class="tm-check"><input type="checkbox" data-tm-field="${FIELD.show}"${form.show ? ' checked' : ''}> Show the members' terminals from the start</label>
-      <span class="tm-from">Or start from <button class="btn" data-tm-from="todo">A To do item</button></span>
-      <button class="btn primary tm-start-button">Start</button></div>
-    <div class="tm-section">Teams<button class="pane-btn" data-tm-edit="" title="New team">New team</button></div><div class="tm-teams">${cards}</div>
-    ${ended ? `<div class="tm-section">Ended runs</div><div class="tm-endeds">${ended}</div>` : ''}</div>`;
+    <div class="tm-composer"><textarea class="tm-goal-box" rows="3" placeholder="The goal, and how to tell it's done">${escapeHtml(form.goal)}</textarea>
+      <div class="tm-bar"><select class="field tm-team-pick" aria-label="Team">${teams.list.map(t => `<option value="${escapeHtml(t.id)}"${t.id === form.team ? ' selected' : ''}>${escapeHtml(t.name)}</option>`).join('')}</select>
+        ${pill(FIELD.folder, ICONS.folder, form.folder, 'Folder', 'Folder')}${pill(FIELD.branch, ICONS.git, form.branch, 'Its current branch', 'From branch')}${pill(FIELD.check, ICONS.tick, form.check, 'npm test', 'Check before landing')}
+        <button class="btn primary tm-start-button">Start</button></div></div>
+    <div class="tm-from">Or start from <button class="btn" data-tm-from="todo">${ICONS.todo}A To do item</button><button class="btn" data-tm-from="issue">${ICONS.git}A GitHub issue</button>
+      <button class="tm-check-line" role="switch" aria-checked="${form.show}" data-tm-field="${FIELD.show}"><span class="switch"><span></span></span>Show the members' terminals from the start</button></div>
+    <div class="tm-section">Teams<button class="pane-btn" data-tm-edit="" title="New team">${ICONS.plus}</button></div><div class="tm-teams">${teams.list.map(teamCard).join('')}</div>
+    ${ended ? `<div class="tm-section">Recent runs</div><div class="tm-endeds">${ended}</div>` : ''}</div>`;
   dropdown(/** @type {HTMLSelectElement} */ (main.querySelector('.tm-team-pick')));
 }
 
@@ -71,8 +73,7 @@ export function inputStart(target) {
   if (target.classList.contains('tm-goal-box')) form.goal = /** @type {HTMLTextAreaElement} */ (target).value;
   else if (target.classList.contains('tm-team-pick')) form.team = /** @type {HTMLSelectElement} */ (target).value;
   const field = target.dataset.tmField;
-  if (field === FIELD.show) form.show = /** @type {HTMLInputElement} */ (target).checked;
-  else if (field === FIELD.folder || field === FIELD.branch || field === FIELD.check) form[field] = /** @type {HTMLInputElement} */ (target).value;
+  if (field === FIELD.folder || field === FIELD.branch || field === FIELD.check) form[field] = /** @type {HTMLInputElement} */ (target).value;
 }
 
 /**
@@ -85,7 +86,11 @@ export function clickStart(target, then) {
   if (team && !target.closest('[data-tm-edit]')) {
     form.team = team.dataset.team ?? form.team;
     then.redraw();
+  } else if (target.closest(`[data-tm-field="${FIELD.show}"]`)) {
+    form.show = !form.show;
+    then.redraw();
   } else if (target.closest('.tm-start-button')) start(then.openRun);
+  else if (target.closest('[data-tm-from="issue"]')) emit(EVENTS.openGit, { folder: form.folder.trim() || null, show: GIT_TAB.issues });
   else if (target.closest('[data-tm-from="todo"]')) {
     if (state.activeId) openTodo({ kind: LIST_KIND.workspace, id: state.activeId });
     showToast({ text: 'Pick Implement on an item, then a team' });

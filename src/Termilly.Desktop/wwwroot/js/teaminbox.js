@@ -6,7 +6,7 @@ import { escapeHtml } from './ui.js';
 import { showToast, TOAST } from './toasts.js';
 import { TEAM_INBOX, TEAM_ACTION, TEAM_TASK_STATE } from './constants.js';
 import { liveRuns, needsYou, teamAction, runById } from './teamstate.js';
-import { nameOf } from './teamviews.js';
+import { nameOf, iconHtml, TEAM_ICON } from './teamviews.js';
 import { openTeams } from './teamspanel.js';
 
 /** Open the Teams window at a run: a button's action besides TEAM_ACTION. */
@@ -47,7 +47,7 @@ function rowHtml(run, item) {
       case TEAM_INBOX.plan: return act(TEAM_ACTION.approve, 'Approve', '', true) + open;
       case TEAM_INBOX.question:
         return `${item.choices.map(c => act(TEAM_ACTION.answer, c, `data-choice="${escapeHtml(c)}"`, c === item.recommended)).join('')}
-          <input class="input" data-team-text="${escapeHtml(item.id)}" data-f="team-reply-${escapeHtml(item.id)}" placeholder="Reply" value="${escapeHtml(drafts.get(item.id) ?? '')}">${act(TEAM_ACTION.answer, 'Reply')}`;
+          <input class="field" data-team-text="${escapeHtml(item.id)}" data-f="team-reply-${escapeHtml(item.id)}" placeholder="Reply" value="${escapeHtml(drafts.get(item.id) ?? '')}">${act(TEAM_ACTION.answer, 'Reply')}`;
       default: return open;
     }
   })();
@@ -63,7 +63,7 @@ export function teamsFeedHtml() {
     const items = run.inbox.filter(i => i.forYou && !i.answer);
     const landed = run.tasks.filter(t => t.state === TEAM_TASK_STATE.landed).length;
     const between = run.messages.slice(-BETWEEN).map(m => `<div><b>${escapeHtml(nameOf(run, m.from))}</b> to ${escapeHtml(nameOf(run, m.to))}: ${escapeHtml(m.text)}</div>`).join('');
-    return `<div class="inbox-team"><div class="inbox-team-head" data-team-act="${OPEN}" data-team-run="${escapeHtml(run.id)}">${escapeHtml(run.name)}
+    return `<div class="inbox-team"><div class="inbox-team-head" data-team-act="${OPEN}" data-team-run="${escapeHtml(run.id)}">${iconHtml(TEAM_ICON)}${escapeHtml(run.name)}
       <span class="inbox-team-meta">${escapeHtml(run.team.name)} · ${landed}/${run.tasks.length}</span>${items.length ? `<span class="tm-need">${items.length}</span>` : ''}</div>
       ${items.map(i => rowHtml(run, i)).join('')}${between ? `<div class="inbox-team-between">${between}</div>` : ''}</div>`;
   }).join('');

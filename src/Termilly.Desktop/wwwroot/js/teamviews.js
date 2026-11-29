@@ -15,7 +15,7 @@ const KIND_LABEL = Object.freeze({ task: 'Task', report: 'Report', question: 'Qu
 /** Where cards sit on the Map, as fractions of its size. */
 const PLACE = Object.freeze({ middle: 0.5, top: 0.16, row: 0.5, bottom: 0.84, left: 0.25, right: 0.75 });
 /** How wide a card is at most, and the room kept between two cards in a row (px). */
-const CARD_MAX_PX = 180;
+const CARD_MAX_PX = 190;
 const CARD_GAP_PX = 10;
 /** What a member's card says it does, when its hook hasn't said more. */
 export const DOING = Object.freeze({ starting: 'Starting', notStarted: 'Not started', needsYou: 'Needs you', working: 'Working', waiting: 'Waiting' });
@@ -37,8 +37,13 @@ const STAGES = Object.freeze([
   { name: 'Landed', states: [TEAM_TASK_STATE.landed] },
 ]);
 
-/** @param {string} agent */
-export const agentBadge = agent => `<span class="tm-sq ${agent === TEAM_AGENT.codex ? 'cx' : 'cl'}">${agent === TEAM_AGENT.codex ? 'CX' : 'CC'}</span>`;
+/** The Teams icon, as the title bar's Teams button draws it. */
+export const TEAM_ICON = '<svg viewBox="0 0 16 16"><circle cx="6" cy="5.5" r="2"/><path d="M2.5 13.5c0-2 1.5-3.5 3.5-3.5s3.5 1.5 3.5 3.5"/><circle cx="11.5" cy="6.5" r="1.5"/><path d="M11 10c1.5 0 2.5 1.3 2.5 3.5"/></svg>';
+/** An icon in a line of text. @param {string} svg @param {string} [cls] */
+export const iconHtml = (svg, cls = '') => `<span class="ic${cls ? ` ${cls}` : ''}">${svg}</span>`;
+
+/** An agent as a small square (big on the Map). @param {string} agent @param {boolean} [big] */
+export const agentBadge = (agent, big = false) => `<span class="tm-sq ${agent === TEAM_AGENT.codex ? 'cx' : 'cl'}${big ? ' big' : ''}">${agent === TEAM_AGENT.codex ? 'CX' : 'CC'}</span>`;
 
 /**
  * Where each card sits on the Map, as fractions of its width and height, on three rows so none overlaps: the
@@ -66,9 +71,9 @@ function places(members) {
  */
 function card(m, at, width) {
   const doing = m.state === MEMBER_STATE.off ? (m.task ? DOING.starting : DOING.notStarted) : m.state === MEMBER_STATE.asking ? DOING.needsYou : m.state === MEMBER_STATE.working ? DOING.working : DOING.waiting;
-  return `<div class="tm-card st-${m.state}" data-member="${escapeHtml(m.id)}" style="left:${at[0] * 100}%;top:${at[1] * 100}%;width:${width}">
-    ${agentBadge(m.agent)}<div class="tm-card-text"><div class="tm-card-name">${escapeHtml(m.name)}${m.task ? ` <span class="tm-tnum">#${m.task}</span>` : ''}</div>
-    <div class="tm-card-doing">${escapeHtml(m.doing || doing)}</div></div><div class="tm-bar"><i></i></div></div>`;
+  return `<div class="tm-node st-${m.state}" data-member="${escapeHtml(m.id)}" style="left:${at[0] * 100}%;top:${at[1] * 100}%;width:${width}">
+    ${agentBadge(m.agent, true)}<div class="tm-card-text"><div class="tm-card-name">${escapeHtml(m.name)}${m.task ? ` <span class="tm-tnum">#${m.task}</span>` : ''}</div>
+    <div class="tm-card-doing">${escapeHtml(m.doing || doing)}</div></div><div class="tm-node-bar"><i></i></div></div>`;
 }
 
 /**
@@ -91,7 +96,7 @@ export function drawMap(el, run, seen, youAsked) {
   const across = Math.max(2, run.members.filter(m => m.role === TEAM_ROLE.builder || m.role === TEAM_ROLE.designer).length);
   const width = `min(${CARD_MAX_PX}px, calc(${100 / (across + 1)}% - ${CARD_GAP_PX}px))`;
   el.innerHTML = `<div class="tm-canvas"><svg class="tm-routes">${routes}</svg>${run.members.map(m => card(m, at.get(m.id) ?? [PLACE.middle, PLACE.middle], width)).join('')}
-    <div class="tm-card you st-${youAsked ? MEMBER_STATE.asking : MEMBER_STATE.waiting}" style="left:${you[0] * 100}%;top:${you[1] * 100}%;width:${width}"><span class="tm-sq you">You</span><div class="tm-card-text"><div class="tm-card-name">You</div><div class="tm-card-doing">${youAsked ? 'Something needs you' : 'Nothing needs you'}</div></div></div></div>
+    <div class="tm-node you st-${youAsked ? MEMBER_STATE.asking : MEMBER_STATE.waiting}" style="left:${you[0] * 100}%;top:${you[1] * 100}%;width:${width}"><span class="tm-sq big you">You</span><div class="tm-card-text"><div class="tm-card-name">You</div><div class="tm-card-doing">${youAsked ? 'Something needs you' : 'Nothing needs you'}</div></div></div></div>
     <div class="tm-mapfoot"><div class="tm-recent">${recent}</div>
     <div class="tm-legend">${Object.entries(KIND_LABEL).map(([k, label]) => `<span><i style="background:${KIND_COLOR[k]}"></i>${label}</span>`).join('')}</div></div>`;
   const canvas = /** @type {HTMLElement} */ (el.querySelector('.tm-canvas'));

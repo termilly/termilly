@@ -2,7 +2,7 @@
 // A team made or changed in the Teams window: its name, its members (a role, the agent and model, when Termilly starts
 // it), what waits for your OK, and its limits. A team isn't part of a workspace: only a run's goal and folder change.
 
-import { escapeHtml } from './ui.js';
+import { escapeHtml, ICONS } from './ui.js';
 import { dropdown } from './popups.js';
 import { confirmDialog } from './dialogs.js';
 import { showToast, TOAST } from './toasts.js';
@@ -10,6 +10,7 @@ import { newId } from './store.js';
 import { TEAM_ROLE, TEAM_AGENT, TEAM_STARTS } from './constants.js';
 import { teams, saveTeam, deleteTeam, TEAM_ID } from './teamstate.js';
 import { roleWord } from './teamstart.js';
+import { iconHtml } from './teamviews.js';
 
 /** When each role starts by default, when it's added. @type {Readonly<Record<string, string>>} */
 const DEFAULT_STARTS = Object.freeze({
@@ -21,6 +22,14 @@ const STARTS_WORD = Object.freeze({
 });
 const DEFAULT_LIMIT = 15;
 const DEFAULT_SLEEP = 60;
+/** "Start from" with no members. */
+const EMPTY = 'empty';
+/** What "Start from" calls a team with no members. */
+const EMPTY_LABEL = 'Empty';
+/** What a new team's members come from: a team's id, or EMPTY. */
+let startedFrom = '';
+/** The three things a team can ask your OK for, in the form's order. @type {readonly ['plan' | 'land' | 'goal', string][]} */
+const ASKS = Object.freeze([['plan', 'The plan starts'], ['land', 'Each task lands'], ['goal', 'The goal is closed']]);
 
 /** The team being edited: a copy, saved on Save. @type {import('./teamstate.js').TeamDefinition | null} */
 let editing = null;
@@ -31,6 +40,7 @@ let editing = null;
  */
 export function editTeam(id) {
   const found = teams.list.find(t => t.id === id);
+  startedFrom = teams.list[0]?.id ?? EMPTY;
   editing = found ? structuredClone(found) : {
     id: newId(TEAM_ID), name: 'New team', members: structuredClone(teams.list[0]?.members ?? []),
     asks: { plan: true, land: true, goal: true }, buildersAtOnce: 2, costLimit: DEFAULT_LIMIT, sleepAfterMinutes: DEFAULT_SLEEP,
@@ -39,11 +49,33 @@ export function editTeam(id) {
 
 export const isEditing = () => editing !== null;
 
+/** The id of the team being edited, or null. */
+export const editedId = () => editing?.id ?? null;
+
 /** Going somewhere else in the Teams window leaves the team being edited, unsaved. */
 export const stopEditing = () => { editing = null; };
 
 /** @param {Record<string, string>} options @param {string} picked @param {string} cls */
-const select = (options, picked, cls) => `<select class="${cls}" aria-label="${cls}">${Object.entries(options).map(([v, w]) => `<option value="${v}"${v === picked ? ' selected' : ''}>${escapeHtml(w)}</option>`).join('')}</select>`;
+const select = (options, picked, cls) => `<select class="field ${cls}" aria-label="${cls}">${Object.entries(options).map(([v, w]) => `<option value="${v}"${v === picked ? ' selected' : ''}>${escapeHtml(w)}</option>`).join('')}</select>`;
+
+/** A member as a row of the table. @param {import('./teamstate.js').TeamMemberSpec} m @param {number} i */
+function memberRow(m, i) {
+  const roles = Object.fromEntries(Object.values(TEAM_ROLE).map(r => [r, roleWord(r)]));
+  const agents = { [TEAM_AGENT.claude]: 'Claude Code', [TEAM_AGENT.codex]: 'Codex' };
+  return `<div class="tm-mem-row" data-row="${i}">${select(roles, m.role, 'tm-role')}${select(agents, m.agent, 'tm-agent')}
+    <input class="field tm-model" value="${escapeHtml(m.model)}" placeholder="Its default model" spellcheck="false" aria-label="Model">${select(STARTS_WORD, m.starts, 'tm-starts')}
+    <button class="pane-btn" data-tm-remove="${i}" title="Remove">${ICONS.close}</button></div>`;
+}
+
+/** A number field with its unit inside. @param {'buildersAtOnce' | 'costLimit' | 'sleepAfterMinutes'} key @param {string} label @param {string} unit @param {string} title @param {number} min */
+const numberField = (key, label, unit, title, min) => `<label class="tm-label" title="${title}">${label}<span class="tm-unit">
+  <input class="field" data-tm-num="${key}" type="number" min="${min}" value="${editing?.[key] ?? 0}">${unit ? `<span>${unit}</span>` : ''}</span></label>`;
+
+/** "Start from" for a new team: the teams there are, or none. */
+function templatesHtml() {
+  const options = [...teams.list.map(t => [t.id, t.name]), [EMPTY, EMPTY_LABEL]];
+  return `<div class="tm-label">Start from<div class="seg tm-templates">${options.map(([id, name]) => `<button data-tm-from-team="${escapeHtml(id)}" class="${id === startedFrom ? 'on' : ''}">${escapeHtml(name)}</button>`).join('')}</div></div>`;
+}
 
 /**
  * Draws the form in `main`.
@@ -52,23 +84,45 @@ const select = (options, picked, cls) => `<select class="${cls}" aria-label="${c
 export function drawForm(main) {
   if (!editing) return;
   const t = editing;
-  const roles = Object.fromEntries(Object.values(TEAM_ROLE).map(r => [r, roleWord(r)]));
-  const agents = { [TEAM_AGENT.claude]: 'Claude Code', [TEAM_AGENT.codex]: 'Codex' };
-  const rows = t.members.map((m, i) => `<div class="tm-form-member" data-row="${i}">${select(roles, m.role, 'tm-role')}${select(agents, m.agent, 'tm-agent')}
-    <input class="input tm-model" value="${escapeHtml(m.model)}" placeholder="Its default model" spellcheck="false">${select(STARTS_WORD, m.starts, 'tm-starts')}
-    <button class="pane-btn" data-tm-remove="${i}" title="Remove">Remove</button></div>`).join('');
-  const ask = (/** @type {'plan' | 'land' | 'goal'} */ key, /** @type {string} */ words) => `<label class="tm-check"><input type="checkbox" data-tm-ask="${key}"${t.asks[key] ? ' checked' : ''}> ${words}</label>`;
-  main.innerHTML = `<div class="tm-form"><h2>${teams.list.some(x => x.id === t.id) ? `Edit ${escapeHtml(t.name)}` : 'New team'}</h2>
-    <p class="tm-sub">A set of roles, not a fixed crew: each member starts when there's work for it and closes when its task lands.</p>
-    <label class="tm-field">Name <input class="input tm-name" value="${escapeHtml(t.name)}"></label>
-    <div class="tm-field">Members</div><div class="tm-form-members">${rows}<button class="btn" data-tm-add>Add member</button></div>
-    <div class="tm-field">Ask me before</div><div class="tm-start-row">${ask('plan', 'The plan starts')}${ask('land', 'Each task lands')}${ask('goal', 'The goal is closed')}</div>
-    <div class="tm-start-row"><label>Builders at once <input class="input tm-num" data-tm-num="buildersAtOnce" type="number" min="1" max="4" value="${t.buildersAtOnce}"></label>
-      <label>Pause at a cost of ($, 0 for none) <input class="input tm-num" data-tm-num="costLimit" type="number" min="0" value="${t.costLimit}"></label>
-      <label>Idle members sleep after (minutes, 0 for never) <input class="input tm-num" data-tm-num="sleepAfterMinutes" type="number" min="0" value="${t.sleepAfterMinutes}"></label></div>
-    <p class="tm-sub">Not tied to a workspace: the folder, branch and check are picked when a run starts.</p>
-    <div class="tm-form-tools"><button class="btn" data-tm-delete>Delete</button><span></span><button class="btn" data-tm-cancel>Cancel</button><button class="btn primary" data-tm-save>Save team</button></div></div>`;
+  const saved = teams.list.some(x => x.id === t.id);
+  const oks = ASKS.map(([key, words]) => `<button class="tm-check-line" role="switch" aria-checked="${t.asks[key]}" data-tm-ask="${key}"><span class="switch"><span></span></span>${words}</button>`).join('');
+  main.innerHTML = `<div class="tm-form tm-card"><div class="tm-form-head"><h2>${saved ? `Edit ${escapeHtml(t.name)}` : 'New team'}</h2>
+    <p class="tm-sub">A set of roles, not a fixed crew: each member starts when there's work for it and closes when its task lands.</p></div>
+    <div class="tm-form-body">${saved ? '' : templatesHtml()}
+    <label class="tm-label tm-name-field">Name<input class="field tm-team-name" value="${escapeHtml(t.name)}"></label>
+    <div class="tm-label">Members<div class="tm-mem-table"><div class="tm-mem-row head"><span>Role</span><span>Agent</span><span>Model</span><span>Starts</span><span></span></div>
+      ${t.members.map(memberRow).join('')}<button class="tm-add-member" data-tm-add>${ICONS.plus}Add member</button></div></div>
+    <div class="tm-label">Ask me before<div class="tm-oks">${oks}</div></div>
+    <div class="tm-limits">${numberField('buildersAtOnce', 'Builders at once', '', 'How many builders work at the same time', 1)}
+      ${numberField('costLimit', 'Pause at a cost of', '$', '0 for no limit', 0)}${numberField('sleepAfterMinutes', 'Idle members sleep after', 'min', '0 for never', 0)}</div>
+    <div class="tm-note">${iconHtml(ICONS.folder)}Not tied to a workspace. The folder, branch and check are picked when a run starts.</div></div>
+    <div class="tm-form-foot">${saved ? '<button class="btn" data-tm-duplicate>Duplicate</button><button class="btn" data-tm-delete>Delete</button>' : ''}
+      <span class="tm-right"><button class="btn" data-tm-cancel>Cancel</button><button class="btn primary" data-tm-save>Save team</button></span></div></div>`;
   for (const s of main.querySelectorAll('select')) dropdown(/** @type {HTMLSelectElement} */ (s));
+}
+
+/**
+ * A new team's members, asks and limits from another team, or none (Empty); its name stays.
+ * @param {string} id
+ */
+function startFrom(id) {
+  if (!editing) return;
+  startedFrom = id;
+  const from = teams.list.find(t => t.id === id);
+  editing.members = from ? structuredClone(from.members) : [];
+  if (from) Object.assign(editing, { asks: { ...from.asks }, buildersAtOnce: from.buildersAtOnce, costLimit: from.costLimit, sleepAfterMinutes: from.sleepAfterMinutes });
+}
+
+/**
+ * Shows a row's start as the draft has it, after its role changed it.
+ * @param {HTMLElement | null} row
+ * @param {string} starts
+ */
+function showStarts(row, starts) {
+  const pick = /** @type {HTMLSelectElement | null} */ (row?.querySelector('select.tm-starts') ?? null);
+  if (!pick) return;
+  pick.value = starts;
+  dropdown(pick);
 }
 
 /**
@@ -80,25 +134,36 @@ export function inputForm(target) {
   const row = /** @type {HTMLElement | null} */ (target.closest('[data-row]'));
   const member = row ? editing.members[Number(row.dataset.row)] : null;
   const value = /** @type {HTMLInputElement} */ (target).value;
-  if (target.classList.contains('tm-name')) editing.name = value;
+  if (target.classList.contains('tm-team-name')) editing.name = value;
   else if (member && target.classList.contains('tm-role')) {
     member.role = value;
     member.starts = DEFAULT_STARTS[value] ?? member.starts;
+    showStarts(row, member.starts);
   } else if (member && target.classList.contains('tm-agent')) member.agent = value;
   else if (member && target.classList.contains('tm-model')) member.model = value.trim();
   else if (member && target.classList.contains('tm-starts')) member.starts = value;
-  else if (target.dataset.tmAsk) editing.asks[/** @type {'plan' | 'land' | 'goal'} */ (target.dataset.tmAsk)] = /** @type {HTMLInputElement} */ (target).checked;
   else if (target.dataset.tmNum) editing[/** @type {'buildersAtOnce' | 'costLimit' | 'sleepAfterMinutes'} */ (target.dataset.tmNum)] = Math.max(0, Number(value) || 0);
 }
 
 /**
- * A click in the form: add or remove a member, save, cancel or delete. Returns true once the form is done with.
+ * A click in the form: a switch, Start from, a member added or removed, Duplicate, Save, Cancel or Delete. Returns
+ * whether it changed something to draw (a click into a field doesn't, so its caret stays).
  * @param {HTMLElement} target
  * @returns {Promise<boolean>}
  */
 export async function clickForm(target) {
   if (!editing) return true;
-  if (target.closest('[data-tm-add]')) editing.members.push({ role: TEAM_ROLE.builder, agent: TEAM_AGENT.claude, model: '', starts: TEAM_STARTS.perTask });
+  const ask = /** @type {HTMLElement | null} */ (target.closest('[data-tm-ask]'));
+  const from = /** @type {HTMLElement | null} */ (target.closest('[data-tm-from-team]'));
+  if (ask) {
+    const key = /** @type {'plan' | 'land' | 'goal'} */ (ask.dataset.tmAsk);
+    editing.asks[key] = !editing.asks[key];
+  } else if (from) startFrom(from.dataset.tmFromTeam ?? EMPTY);
+  else if (target.closest('[data-tm-duplicate]')) {
+    editing = { ...structuredClone(editing), id: newId(TEAM_ID), name: `${editing.name} copy`, builtIn: false };
+    startedFrom = ''; // nothing picked, so a click on a team doesn't overwrite what was copied
+  }
+  else if (target.closest('[data-tm-add]')) editing.members.push({ role: TEAM_ROLE.builder, agent: TEAM_AGENT.claude, model: '', starts: TEAM_STARTS.perTask });
   else if (target.closest('[data-tm-remove]')) editing.members.splice(Number(/** @type {HTMLElement} */ (target.closest('[data-tm-remove]')).dataset.tmRemove), 1);
   else if (target.closest('[data-tm-cancel]')) editing = null;
   else if (target.closest('[data-tm-save]')) {
@@ -114,5 +179,5 @@ export async function clickForm(target) {
     deleteTeam(editing.id);
     editing = null;
   } else return false;
-  return editing === null;
+  return true;
 }

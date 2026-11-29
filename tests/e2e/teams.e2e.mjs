@@ -94,6 +94,51 @@ step('the Teams button opens the Teams window with the built-in teams', async ()
   await app.waitFor('.teams-panel .tm-team', { text: 'Full team' });
 });
 
+/** How the team form is drawn: its member rows, its switches, and any field not in the app's own look. */
+const formLook = () => app.eval(t => ({
+  rows: t.$$('.teams-panel .tm-mem-row:not(.head)').length,
+  switches: t.$$('.teams-panel .tm-check-line .switch').length,
+  dropdowns: t.$$('.teams-panel .tm-mem-row .field.dropdown').length,
+  plain: t.$$('.teams-panel input:not(.field), .teams-panel select:not([hidden])').length,
+}));
+
+/** Waits until the team form shows `count` member rows. @param {number} count */
+async function untilRows(count) {
+  const end = Date.now() + WAIT.timeoutMs;
+  while ((await formLook()).rows !== count) {
+    if (Date.now() > end) throw new Error(`The form never showed ${count} members`);
+    await new Promise(resolve => setTimeout(resolve, 100));
+  }
+}
+
+step('a team opens in a form of the app\'s own fields, dropdowns and switches; Start from fills a new one', async () => {
+  await app.click('.teams-panel .tm-rail [data-tm-edit="full"]');
+  await app.waitFor('.teams-panel .tm-form .tm-mem-row .field.dropdown');
+  assert.deepEqual(await formLook(), { rows: 4, switches: 3, dropdowns: 12, plain: 0 });
+  // A new role brings its own start, and the form shows the one that will be saved.
+  const starts = await app.eval(t => {
+    const role = t.$('.teams-panel .tm-mem-row[data-row="1"] select.tm-role');
+    role.value = 'reviewer';
+    role.dispatchEvent(new Event('change', { bubbles: true }));
+    return t.$('.teams-panel .tm-mem-row[data-row="1"] .tm-starts.dropdown').textContent.trim();
+  });
+  assert.equal(starts, 'Each commit, read-only');
+  // A copy is a new team of its own: no "Start from" pick carried over to overwrite what it copied.
+  await press('Duplicate');
+  await app.waitFor('.teams-panel .tm-templates');
+  assert.equal(await app.eval(t => t.$$('.teams-panel .tm-templates button.on').length), 0);
+  assert.equal(await app.eval(t => t.$('.teams-panel .tm-team-name').value), 'Full team copy');
+  await press('Cancel');
+  await app.click('.teams-panel .tm-rail [data-tm-edit=""]');
+  await app.waitFor('.teams-panel .tm-templates');
+  await press('Empty');
+  await untilRows(0);
+  await press('Quick fix');
+  await untilRows(2);
+  await press('Cancel');
+  await app.waitFor('.teams-panel .tm-team', { text: 'Quick fix' });
+});
+
 step('a goal plans first, with only the Orchestrator, whose terminal stays hidden and out of the sidebar', async () => {
   await app.click('.teams-panel .tm-team[data-team="build-review"]');
   await app.type('.teams-panel .tm-goal-box', GOAL);

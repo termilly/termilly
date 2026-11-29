@@ -1,12 +1,13 @@
 // @ts-check
 // A run in the Teams window: its header (state, cost, Pause, Close for now), what waits on you (the plan, questions,
-// Land, closing the goal), the Map or the Line, its members with their terminals shown or hidden, and those shown below.
+// Land, closing the goal), the Map or the Line, and the members' terminals that are shown. Its members, with Show and
+// Hide for their terminals, are listed under the run in the rail (membersHtml).
 
-import { escapeHtml } from './ui.js';
+import { escapeHtml, ICONS } from './ui.js';
 import { showToast, TOAST } from './toasts.js';
 import { TEAM_INBOX, TEAM_ACTION, RUN_STATE, MEMBER_STATE } from './constants.js';
 import { teamAction } from './teamstate.js';
-import { drawMap, drawLine, agentBadge, nameOf, stateWord, DOING } from './teamviews.js';
+import { drawMap, drawLine, agentBadge, nameOf, stateWord, iconHtml, DOING, TEAM_ICON } from './teamviews.js';
 import { showMember, memberTab, lendTerminals } from './teamterminals.js';
 
 /** The two views, as the run header's switch picks them. */
@@ -44,10 +45,10 @@ const view = {
  */
 function parts(main, run) {
   if (view.run === run && main.contains(view.parts.terms)) return view.parts;
-  main.innerHTML = `<div class="tm-head"></div><div class="tm-asks"></div><div class="tm-viewbar"></div><div class="tm-view"></div>
-    <div class="tm-members"></div><div class="tm-terms"><div class="tm-terms-empty">No terminals shown. Show a member's from the list above: they run either way.</div></div>`;
+  main.innerHTML = `<div class="tm-head tm-card"></div><div class="tm-asks"></div><div class="tm-viewcard tm-card"><div class="tm-viewbar"></div><div class="tm-view"></div></div>
+    <div class="tm-terms"><div class="tm-terms-empty">No terminals shown. Show a member's from the list on the left: they run either way.</div></div>`;
   const pick = (/** @type {string} */ c) => /** @type {HTMLElement} */ (main.querySelector(`.${c}`));
-  view.parts = { head: pick('tm-head'), asks: pick('tm-asks'), viewbar: pick('tm-viewbar'), view: pick('tm-view'), members: pick('tm-members'), terms: pick('tm-terms') };
+  view.parts = { head: pick('tm-head'), asks: pick('tm-asks'), viewbar: pick('tm-viewbar'), view: pick('tm-view'), terms: pick('tm-terms') };
   view.run = run;
   view.seen = Number.MAX_SAFE_INTEGER; // the messages already there don't travel again
   lendTerminals(run, view.parts.terms);
@@ -77,7 +78,6 @@ export function drawRun(main, run) {
   if (view.mode === RUN_VIEW.map) drawMap(p.view, run, Math.min(view.seen, run.messages.length), asks.length > 0);
   else drawLine(p.view, run);
   view.seen = run.messages.length;
-  p.members.innerHTML = run.members.map(m => memberHtml(run, m)).join('');
   p.terms.classList.toggle('none-shown', !run.members.some(m => m.shown && memberTab(run.id, m.id)));
   lendTerminals(run.id, p.terms);
 }
@@ -90,10 +90,10 @@ function headHtml(run) {
     : run.state === RUN_STATE.paused ? `<button class="btn" data-tm="${TEAM_ACTION.unpause}">Go on</button>` : '';
   const close = run.state === RUN_STATE.closed ? `<button class="btn primary" data-tm="${TEAM_ACTION.resume}">Resume</button>`
     : live ? `<button class="btn" data-tm="${TEAM_ACTION.closeForNow}">Close for now</button>` : '';
-  return `<b class="tm-run-name">${escapeHtml(run.name)}</b>
-    <span class="tm-meta"><span>${escapeHtml(run.team.name)}</span><span title="${escapeHtml(run.folder)}">${escapeHtml(baseName(run.folder))}</span>
-    <span title="The team branch: landed tasks go here; nothing is pushed">${escapeHtml(run.teamBranch)}</span><span>${STATE_WORD[run.state] ?? run.state}</span>
-    <span>$${run.cost.toFixed(2)}${limit}</span></span><span class="tm-head-tools">${pause}${close}</span>`;
+  return `${iconHtml(TEAM_ICON, 'tm-team-ic')}<b class="tm-run-name">${escapeHtml(run.name)}</b>
+    <span class="tm-meta"><span class="tm-keep">${escapeHtml(run.team.name)}</span><span title="${escapeHtml(run.folder)}">${iconHtml(ICONS.folder)}<b>${escapeHtml(baseName(run.folder))}</b></span>
+    <span title="The team branch: landed tasks go here; nothing is pushed">${iconHtml(ICONS.git)}<b>${escapeHtml(run.teamBranch)}</b></span><span class="tm-keep">${STATE_WORD[run.state] ?? run.state}</span>
+    <span class="tm-keep">$${run.cost.toFixed(2)}${limit}</span></span><span class="tm-head-tools">${pause}${close}</span>`;
 }
 
 /** @param {string} folder */
@@ -107,13 +107,13 @@ const baseName = folder => folder.replace(/[\\/]+$/, '').split(/[\\/]/).pop() ??
 function askHtml(run, item) {
   const id = escapeHtml(item.id);
   const draft = escapeHtml(drafts.get(item.id) ?? '');
-  const reply = (/** @type {string} */ hint) => `<span class="tm-reply"><input class="input" data-tm-text="${id}" placeholder="${hint}" value="${draft}"><button class="btn" data-tm="${TEAM_ACTION.answer}" data-item="${id}">Send</button></span>`;
+  const reply = (/** @type {string} */ hint) => `<span class="tm-reply"><input class="field" data-tm-text="${id}" placeholder="${hint}" value="${draft}"><button class="btn" data-tm="${TEAM_ACTION.answer}" data-item="${id}">Send</button></span>`;
   const body = (() => {
     switch (item.kind) {
       case TEAM_INBOX.plan:
-        return `${run.tasks.map(t => `<div class="tm-plan-task"><span class="tm-tnum">#${t.number}</span> ${escapeHtml(t.title)}${t.after.length ? `<span class="tm-wait">after ${t.after.map(n => `#${n}`).join(', ')}</span>` : ''}${t.role === 'designer' ? '<span class="tm-wait">design</span>' : ''}</div>`).join('')}
-          ${run.planNote ? `<div class="tm-note">${escapeHtml(run.planNote)}</div>` : ''}
-          <div class="tm-ask-tools"><span class="tm-reply"><input class="input" data-tm-text="${id}" placeholder="A change, or a question about it" value="${draft}"><button class="btn" data-tm="${TEAM_ACTION.aboutPlan}" data-item="${id}">Send</button></span>
+        return `${run.tasks.map(t => `<div class="tm-plan-task"><span class="tm-tnum">#${t.number}</span><span class="tm-plan-title">${escapeHtml(t.title)}</span>${t.after.length ? `<span class="tm-wait">after ${t.after.map(n => `#${n}`).join(', ')}</span>` : ''}${t.role === 'designer' ? '<span class="tm-wait">design</span>' : ''}</div>`).join('')}
+          ${run.planNote ? `<div class="tm-plan-note">${escapeHtml(run.planNote)}</div>` : ''}
+          <div class="tm-ask-tools"><span class="tm-reply"><input class="field" data-tm-text="${id}" placeholder="A change, or a question about it" value="${draft}"><button class="btn" data-tm="${TEAM_ACTION.aboutPlan}" data-item="${id}">Send</button></span>
           <button class="btn primary" data-tm="${TEAM_ACTION.approve}">Approve the plan</button></div>`;
       case TEAM_INBOX.question:
         return `<div class="tm-ask-tools">${item.choices.map(c => `<button class="btn${c === item.recommended ? ' primary' : ''}" data-tm="${TEAM_ACTION.answer}" data-item="${id}" data-choice="${escapeHtml(c)}">${escapeHtml(c)}</button>`).join('')}${reply('Your answer')}</div>`;
@@ -137,7 +137,13 @@ function askHtml(run, item) {
 }
 
 /**
- * A member in the list under the view: who, what it's on, and its terminal shown or hidden.
+ * A run's members, as the rail lists them under it.
+ * @param {import('./teamstate.js').TeamRun} run
+ */
+export const membersHtml = run => run.members.map(m => memberHtml(run, m)).join('');
+
+/**
+ * A member in the rail: who, what it's on, and its terminal shown or hidden.
  * @param {import('./teamstate.js').TeamRun} run
  * @param {import('./teamstate.js').RunMember} m
  */
@@ -145,8 +151,8 @@ function memberHtml(run, m) {
   const open = !!memberTab(run.id, m.id);
   const task = m.task ? run.tasks.find(t => t.number === m.task) : null;
   const what = !open ? (m.state === MEMBER_STATE.off ? 'Not running' : DOING.starting) : task ? `#${task.number} ${stateWord(task.state)}` : m.state;
-  const toggle = open ? `<button class="pane-btn tm-eye${m.shown ? ' on' : ''}" data-tm="${TEAM_ACTION.show}" data-member="${escapeHtml(m.id)}" title="${m.shown ? 'Hide its terminal' : 'Show its terminal'}">${m.shown ? 'Hide' : 'Show'}</button>` : '';
-  return `<span class="tm-member st-${m.state}">${agentBadge(m.agent)}<span>${escapeHtml(m.name)}</span><span class="tm-member-what">${escapeHtml(what)}</span>${toggle}</span>`;
+  const toggle = open ? `<button class="tm-eye${m.shown ? ' on' : ''}" data-tm="${TEAM_ACTION.show}" data-member="${escapeHtml(m.id)}" title="${m.shown ? 'Hide its terminal' : 'Show its terminal'}">${m.shown ? 'Hide' : 'Show'}</button>` : '';
+  return `<div class="tm-mem st-${open ? m.state : MEMBER_STATE.off}">${agentBadge(m.agent)}<span class="tm-mem-name">${escapeHtml(m.name)}</span><span class="tm-mem-what">${escapeHtml(what)}</span>${toggle}</div>`;
 }
 
 /**

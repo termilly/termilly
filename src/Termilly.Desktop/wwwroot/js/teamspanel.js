@@ -9,10 +9,10 @@ import { byId, find, targetOf, WORKSPACE_ID, DOCK_GRIP, PANEL_HEAD } from './dom
 import { dockPanel } from './dockpanel.js';
 import { RUN_STATE, TEAM_TASK_STATE } from './constants.js';
 import { teams, loadTeams, runById, needsYou } from './teamstate.js';
-import { drawRun, clickRun, keepDraft } from './teamrun.js';
+import { drawRun, clickRun, keepDraft, membersHtml } from './teamrun.js';
 import { drawStart, clickStart, inputStart } from './teamstart.js';
-import { editTeam, isEditing, stopEditing, drawForm, inputForm, clickForm } from './teamform.js';
-import { agentBadge } from './teamviews.js';
+import { editTeam, isEditing, editedId, stopEditing, drawForm, inputForm, clickForm } from './teamform.js';
+import { agentBadge, iconHtml, TEAM_ICON } from './teamviews.js';
 import { showMember } from './teamterminals.js';
 
 const WINDOW_KEY = 'teams';
@@ -24,6 +24,7 @@ const DETACH_TITLE = 'Detach to a window';
 const PANEL_ACTION = Object.freeze({ detach: 'detach', close: 'close' });
 /** How many ended runs the rail lists. */
 const ENDED_SHOWN = 3;
+const PERCENT = 100;
 
 const button = byId('teams-button');
 const panel = document.createElement('aside');
@@ -31,19 +32,21 @@ panel.className = 'notepad-panel teams-panel';
 panel.hidden = true;
 panel.innerHTML = `
   <div class="${DOCK_GRIP}" title="Drag to resize"></div>
-  <div class="files-head">
-    <span class="title-icon tm-icon"></span>
+  <div class="files-head tm-top">
+    <span class="title-icon">${TEAM_ICON}</span>
     <span class="files-title">Teams</span>
+    <span class="tm-tag"></span>
     <span class="files-tools">
       <button class="pane-btn" data-tm-panel="${PANEL_ACTION.detach}" title="${DETACH_TITLE}">${ICONS.detach}</button>
       <button class="pane-btn" data-tm-panel="${PANEL_ACTION.close}" title="Close">${ICONS.close}</button>
     </span>
   </div>
-  <div class="tm-body"><nav class="tm-rail"></nav><section class="tm-main"></section></div>`;
+  <div class="tm-body"><nav class="tm-rail tm-card"></nav><section class="tm-main" tabindex="-1"></section></div>`;
 byId(WORKSPACE_ID).append(panel);
 const head = find(panel, PANEL_HEAD);
 const rail = find(panel, '.tm-rail');
 const main = find(panel, '.tm-main');
+const tag = find(panel, '.tm-tag');
 
 /** Which run is open on the right; none shows the start view (or the team being edited). @type {string | null} */
 let openRunId = null;
@@ -55,16 +58,35 @@ function railRuns() {
   return [...live, ...done].map(r => {
     const asks = r.inbox.filter(i => i.forYou && !i.answer).length;
     const landed = r.tasks.filter(t => t.state === TEAM_TASK_STATE.landed).length;
-    return `<div class="tm-run${r.id === openRunId ? ' on' : ''}" data-run="${escapeHtml(r.id)}"><span class="tm-dot st-${r.state}${asks ? ' asks' : ''}"></span>
-      <span class="tm-run-name">${escapeHtml(r.name)}</span>${asks ? `<span class="tm-need">${asks}</span>` : `<span class="tm-progress">${landed}/${r.tasks.length}</span>`}
-      <span class="tm-run-team">${escapeHtml(r.team.name)}</span></div>`;
-  }).join('') || '<div class="tm-none">No runs yet</div>';
+    const share = r.tasks.length ? Math.round((landed / r.tasks.length) * PERCENT) : 0;
+    const right = asks ? `<span class="tm-need">${asks}</span>`
+      : r.tasks.length ? `<span class="tm-progress"><i><b style="width:${share}%"></b></i>${landed}/${r.tasks.length}</span>` : '';
+    const open = r.id === openRunId;
+    return `<div class="tm-run${open ? ' on' : ''}" data-run="${escapeHtml(r.id)}"><div class="tm-run-l1"><span class="tm-dot st-${r.state}${asks ? ' asks' : ''}"></span>
+      <span class="tm-run-name">${escapeHtml(r.name)}</span>${right}</div>
+      <div class="tm-run-l2">${escapeHtml(r.team.name)} · ${escapeHtml(folderName(r.folder))}</div></div>${open ? membersHtml(r) : ''}`;
+  }).join('') || '<div class="tm-no-runs">No runs yet</div>';
 }
 
+/** @param {string} folder */
+const folderName = folder => folder.replace(/[\\/]+$/, '').split(/[\\/]/).pop() || folder;
+
 function drawRail() {
+  const editing = editedId();
   rail.innerHTML = `<div class="tm-rail-head">Teams<button class="pane-btn" data-tm-edit="" title="New team">${ICONS.plus}</button></div>
-    ${teams.list.map(t => `<div class="tm-def" data-tm-edit="${escapeHtml(t.id)}" title="Edit ${escapeHtml(t.name)}">${escapeHtml(t.name)}<span>${t.members.map(m => agentBadge(m.agent)).join('')}</span></div>`).join('')}
+    ${teams.list.map(t => `<div class="tm-def${t.id === editing ? ' on' : ''}" data-tm-edit="${escapeHtml(t.id)}" title="Edit ${escapeHtml(t.name)}">${iconHtml(TEAM_ICON, 'tm-team-ic')}<span class="tm-def-name">${escapeHtml(t.name)}</span><span class="tm-sqs">${t.members.map(m => agentBadge(m.agent)).join('')}</span></div>`).join('')}
     <div class="tm-rail-head">Runs<button class="pane-btn" data-tm-new title="New run">${ICONS.plus}</button></div>${railRuns()}`;
+}
+
+/** Run states that count as going in the bar's line. */
+const GOING = /** @type {readonly string[]} */ (Object.freeze([RUN_STATE.planning, RUN_STATE.planReady, RUN_STATE.running]));
+
+/** The bar's line: how many runs are going and how many things wait on you. */
+function drawTag() {
+  const going = teams.runs.filter(r => GOING.includes(r.state)).length;
+  const waiting = needsYou().length;
+  const wait = waiting ? `${going ? ', ' : ''}${waiting} need${waiting === 1 ? 's' : ''} you` : '';
+  tag.innerHTML = `${going ? `<b>${going} running</b>` : ''}${wait}`;
 }
 
 /**
@@ -74,6 +96,7 @@ function drawRail() {
 function render(changed = false) {
   if (panel.hidden) return;
   drawRail();
+  drawTag();
   const run = openRunId ? runById(openRunId) : null;
   // A form being typed in isn't drawn again under the caret when a run elsewhere changes.
   if (changed && (!run || isEditing()) && main.querySelector('.tm-start, .tm-form') && main.contains(main.ownerDocument.activeElement)) return;
@@ -130,6 +153,21 @@ export function openTeams({ run = null, newTeam = false } = {}) {
   }
 }
 
+/**
+ * The switch a click toggled, as a selector to find it again once the form is drawn anew; null when it wasn't one.
+ * @param {HTMLElement} target
+ */
+function switchKey(target) {
+  const toggle = /** @type {HTMLElement | null} */ (target.closest('[role="switch"]'));
+  const ask = toggle?.dataset.tmAsk;
+  return ask ? `[data-tm-ask="${ask}"]` : toggle?.dataset.tmField ? `[data-tm-field="${toggle.dataset.tmField}"]` : null;
+}
+
+/** Keeps the keyboard on a switch that was drawn anew. @param {string | null} key */
+function refocus(key) {
+  if (key) /** @type {HTMLElement | null} */ (main.querySelector(key))?.focus();
+}
+
 panel.addEventListener('click', async e => {
   const target = targetOf(e);
   const panelAction = /** @type {HTMLElement | null} */ (target.closest('[data-tm-panel]'))?.dataset.tmPanel;
@@ -151,10 +189,17 @@ panel.addEventListener('click', async e => {
     stopEditing();
     return render();
   }
-  if (isEditing()) return (await clickForm(target), render());
+  const toggled = switchKey(target);
+  if (isEditing()) {
+    if (await clickForm(target)) render();
+    return refocus(toggled);
+  }
   const run = openRunId ? runById(openRunId) : null;
   if (run) clickRun(run, target, render);
-  else clickStart(target, { redraw: render, openRun: id => { openRunId = id; render(); } });
+  else {
+    clickStart(target, { redraw: render, openRun: id => { openRunId = id; render(); } });
+    refocus(toggled);
+  }
 });
 
 const typed = (/** @type {Event} */ e) => {
