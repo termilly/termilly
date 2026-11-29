@@ -58,7 +58,6 @@ public sealed class TeamEngineTests
     {
         public List<string> Log { get; } = [];
         public void SetSteps(string task, IReadOnlyList<RunTask> steps) => Log.Add($"steps {steps.Count}");
-        public void Tick(string task, int number) => Log.Add($"tick {number}");
         public void Done(string task) => Log.Add("done");
         public void InProgress(string task) => Log.Add("progress");
         public string Add(string owner, string title, string details)
@@ -175,7 +174,7 @@ public sealed class TeamEngineTests
         Assert.Equal(TeamTaskStates.Landed, run.Tasks[0].State);
         Assert.Contains("p-b1", _terms.Closed);
         Assert.Single(_git.Removed);
-        Assert.Contains("tick 1", _todo.Log);
+        Assert.Equal(3, _todo.Log.Count(l => l == "steps 3")); // the plan, its approval, and the landing
         Assert.Equal(TeamTaskStates.Working, run.Tasks[2].State);
         Assert.Equal("b1", _terms.Opened[^1].Member);
     }

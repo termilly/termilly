@@ -6,10 +6,8 @@ namespace Termilly.Desktop.Teams;
 /// <summary>The To do task a run belongs to: its plan as steps, ticked as tasks land, and its status.</summary>
 internal interface ITeamTodo
 {
-    /// <summary>Writes the plan's tasks as the task's steps ("[ ] #1 Title"), after what its details already said.</summary>
+    /// <summary>Writes the plan's tasks as the task's steps ("[ ] #1 Title", "[x]" once landed), after what its details already said.</summary>
     void SetSteps(string task, IReadOnlyList<RunTask> steps);
-    /// <summary>Ticks the step for a landed task.</summary>
-    void Tick(string task, int number);
     /// <summary>The run is closed: the task is done.</summary>
     void Done(string task);
     /// <summary>The run started: the task is in progress.</summary>
@@ -38,12 +36,6 @@ internal sealed class TeamTodo(TodoLists lists) : ITeamTodo
         }
         var lines = steps.Select(s => $"{(s.State == TeamTaskStates.Landed ? TickedPrefix : StepPrefix)}{s.Number} {s.Title}");
         t[Details] = string.Join('\n', kept.Count > 0 ? [.. kept, "", .. lines] : lines);
-    });
-
-    public void Tick(string task, int number) => lists.Update(task, t =>
-    {
-        var open = $"{StepPrefix}{number} ";
-        t[Details] = string.Join('\n', (t[Details].AsText() ?? "").Split('\n').Select(l => l.StartsWith(open, StringComparison.Ordinal) ? TickedPrefix + l[StepPrefix.Length..] : l));
     });
 
     public void Done(string task) => lists.Update(task, t =>

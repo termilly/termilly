@@ -3,7 +3,7 @@
 // anything lands; the teams below to pick or edit; runs that ended. A goal typed here becomes a To do task too, so
 // every run has one home, its plan shown there as steps.
 
-import { state, lastFolderOf } from './store.js';
+import { state, lastFolderOf, saveNow } from './store.js';
 import { escapeHtml } from './ui.js';
 import { dropdown } from './popups.js';
 import { showToast, TOAST } from './toasts.js';
@@ -102,6 +102,7 @@ async function start(openRun) {
   if (!form.folder.trim()) return showToast({ text: 'Pick the folder it works in', state: TOAST.failed });
   const owner = state.activeId;
   const [todoTask] = owner ? addTasks({ kind: LIST_KIND.workspace, id: owner }, [{ text: goal.split('\n')[0].slice(0, TITLE_LENGTH), details: goal }]) : [];
+  saveNow(); // the host keeps To do lists: it needs this task before the plan comes
   try {
     const run = await startRun({ teamId: form.team, goal, folder: form.folder.trim(), baseBranch: form.branch.trim(), check: form.check.trim(), show: form.show, todoTask: todoTask ?? null, todoOwner: owner ?? null });
     form.goal = '';

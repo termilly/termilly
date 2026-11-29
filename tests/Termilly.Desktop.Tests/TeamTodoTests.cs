@@ -32,11 +32,11 @@ public sealed class TeamTodoTests : IDisposable
     }
 
     [Fact]
-    public void A_landed_task_ticks_its_step_and_the_run_moves_the_task_along()
+    public void A_landed_task_is_ticked_when_the_steps_are_written_again_and_the_run_moves_the_task_along()
     {
         _todo.SetSteps("n", [new RunTask { Number = 1, Title = "Export one page" }, new RunTask { Number = 2, Title = "Menu item" }]);
         _todo.InProgress("n");
-        _todo.Tick("n", 2);
+        _todo.SetSteps("n", [new RunTask { Number = 1, Title = "Export one page" }, new RunTask { Number = 2, Title = "Menu item", State = TeamTaskStates.Landed }]);
 
         Assert.EndsWith("[ ] #1 Export one page\n[x] #2 Menu item", Details);
         Assert.Equal("progress", _lists.Find("n")!["status"]!.GetValue<string>());

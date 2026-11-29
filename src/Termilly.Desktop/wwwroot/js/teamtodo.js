@@ -3,6 +3,7 @@
 // run's, and the run belongs to the task, so its plan shows there as steps, ticked as they land.
 
 import { showToast, TOAST } from './toasts.js';
+import { saveNow } from './store.js';
 import { teams, startRun } from './teamstate.js';
 import { openTeams } from './teamspanel.js';
 
@@ -17,6 +18,7 @@ export async function implementWithTeam({ team, task, owner, folder, server }) {
   if (server) return showToast({ text: 'Teams work on this computer only for now', state: TOAST.failed });
   if (!folder) return showToast({ text: 'This list has no folder to work in', state: TOAST.failed });
   const goal = task.details?.trim() ? `${task.text}\n${task.details.trim()}` : task.text;
+  saveNow(); // the host keeps To do lists: it needs this task before the plan comes
   try {
     const run = await startRun({ teamId: team, goal, folder, todoTask: task.id, todoOwner: owner });
     openTeams({ run });

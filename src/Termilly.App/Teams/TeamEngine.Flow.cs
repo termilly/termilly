@@ -28,6 +28,11 @@ internal sealed partial class TeamEngine
     public void ApprovePlan(string runId) => Change(runId, run =>
     {
         TaskFlow.ApprovePlan(run);
+        if (run.Todo is { } link)
+        {
+            todo.InProgress(link.Task);
+            todo.SetSteps(link.Task, run.Tasks);
+        }
         Close(run, InboxKinds.Plan, null, "Approved");
         Say(run, TeamParties.You, Find(run, TeamRoles.Orchestrator)?.Id ?? TeamParties.Termilly, MessageKinds.Answer, "Plan approved");
         StartReady(run);
@@ -251,7 +256,8 @@ internal sealed partial class TeamEngine
         }
         if (run.Todo is { } link)
         {
-            todo.Tick(link.Task, task.Number);
+            // All the steps written again, this one ticked: one the To do list missed (not saved yet then) comes back.
+            todo.SetSteps(link.Task, run.Tasks);
         }
         TaskFlow.ReadyNext(run);
         StartReady(run);

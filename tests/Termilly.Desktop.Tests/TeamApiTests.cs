@@ -29,7 +29,6 @@ public sealed class TeamApiTests
         public void RunChanged(TeamRun run) { }
         public void NeedsYou(TeamRun run, InboxItem item) { }
         public void SetSteps(string task, IReadOnlyList<RunTask> steps) { }
-        public void Tick(string task, int number) { }
         public void Done(string task) { }
         public void InProgress(string task) { }
         public string Add(string owner, string title, string details) => "t1";
