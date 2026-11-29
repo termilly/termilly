@@ -212,22 +212,7 @@ internal sealed partial class TeamEngine
         await gate.WaitAsync().ConfigureAwait(false);
         try
         {
-            // One that waited behind a landing that got stuck doesn't go on top of it: it's approved again.
-            var stuck = false;
-            Change(runId, run =>
-            {
-                stuck = IsStuck(run);
-                if (stuck)
-                {
-                    var task = TaskOf(run, number);
-                    TaskFlow.Unland(task);
-                    if (run.Team.Asks.Land)
-                    {
-                        Approved(run, task); // its Land card back; without one, Go on lands it
-                    }
-                }
-            });
-            if (stuck)
+            if (TurnedBack(runId, number))
             {
                 return;
             }
@@ -247,6 +232,26 @@ internal sealed partial class TeamEngine
         {
             gate.Release();
         }
+    }
+
+    /// <summary>A landing that waited behind one that got stuck doesn't go on top of it: it's approved again, true.</summary>
+    private bool TurnedBack(string runId, int number)
+    {
+        var stuck = false;
+        Change(runId, run =>
+        {
+            stuck = IsStuck(run);
+            if (stuck)
+            {
+                var task = TaskOf(run, number);
+                TaskFlow.Unland(task);
+                if (run.Team.Asks.Land)
+                {
+                    Approved(run, task); // its Land card back; without one, Go on lands it
+                }
+            }
+        });
+        return stuck;
     }
 
     /// <summary>Whether a failed landing left the team branch for you to fix.</summary>
