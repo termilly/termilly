@@ -90,7 +90,9 @@ body.detached-window .teams-panel { max-width: none; }
 .tm-viewbar { display: flex; align-items: center; gap: 10px; padding: 8px 14px 4px; }
 .tm-switch button { padding: 2px 10px; }
 .tm-goal { color: var(--muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.tm-view { position: relative; height: 300px; flex: none; margin: 0 14px; border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
+.tm-view { position: relative; height: 320px; flex: none; margin: 0 14px; border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; display: flex; flex-direction: column; }
+.tm-canvas { position: relative; flex: 1; min-height: 0; }
+.tm-mapfoot { display: flex; gap: 10px; align-items: flex-end; justify-content: space-between; padding: 4px 10px 6px; border-top: 1px solid var(--border); }
 .tm-members { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 14px; }
 .tm-member { display: inline-flex; align-items: center; gap: 6px; padding: 3px 4px 3px 6px; border: 1px solid var(--border); border-radius: 8px; font-size: 12px; }
 .tm-member-what { color: var(--muted); font-size: 11px; }
@@ -106,7 +108,7 @@ body.detached-window .teams-panel { max-width: none; }
 /* The Map: cards joined by dashed right-angled routes; a message travels as a chip. */
 .tm-routes { position: absolute; inset: 0; width: 100%; height: 100%; }
 .tm-routes line { stroke: var(--border-strong); stroke-width: 1.5; stroke-dasharray: 6 5; shape-rendering: crispEdges; }
-.tm-card { position: absolute; width: 190px; transform: translate(-50%, -50%); display: grid; grid-template-columns: auto 1fr; gap: 3px 8px; align-items: center; padding: 8px 10px; border: 1px solid var(--border-strong); border-radius: 10px; background: var(--raised); transition: border-color 0.3s, opacity 0.3s; }
+.tm-card { position: absolute; width: 180px; transform: translate(-50%, -50%); display: grid; grid-template-columns: auto 1fr; gap: 3px 8px; align-items: center; padding: 8px 10px; border: 1px solid var(--border-strong); border-radius: 10px; background: var(--raised); transition: border-color 0.3s, opacity 0.3s; }
 .tm-card-text { min-width: 0; }
 .tm-card-name { font-size: 12.5px; color: var(--text-strong); white-space: nowrap; }
 .tm-card-doing { font-size: 11.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -118,13 +120,13 @@ body.detached-window .teams-panel { max-width: none; }
 .tm-card.st-off, .tm-card.st-waiting { opacity: 0.7; }
 @keyframes tm-slide { from { transform: translateX(-100%); } to { transform: translateX(300%); } }
 .tm-chip { position: absolute; z-index: 3; transform: translate(-50%, -50%); padding: 1px 8px; border: 1px solid currentColor; border-radius: 10px; background: var(--surface); font-size: 11px; white-space: nowrap; max-width: 220px; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
-.tm-recent { position: absolute; left: 10px; bottom: 8px; display: flex; flex-direction: column; gap: 2px; max-width: 45%; }
+.tm-recent { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
 .tm-recent div { font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.tm-legend { position: absolute; right: 10px; bottom: 8px; display: flex; gap: 8px; font-size: 10.5px; color: var(--muted); }
+.tm-legend { display: flex; gap: 8px; font-size: 10.5px; color: var(--muted); flex: none; flex-wrap: wrap; justify-content: flex-end; }
 .tm-legend i { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 3px; }
 
 /* The Line: a column per stage. */
-.tm-line { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; padding: 8px; height: calc(100% - 26px); overflow-y: auto; }
+.tm-line { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; padding: 8px; flex: 1; min-height: 0; overflow-y: auto; }
 .tm-col { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .tm-col-head { color: var(--muted); font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; }
 .tm-count { color: var(--faint); }
@@ -134,7 +136,7 @@ body.detached-window .teams-panel { max-width: none; }
 .tm-task.s-sent-back, .tm-task.s-failed { border-color: var(--danger); }
 .tm-task-title { font-size: 12px; }
 .tm-task-who { display: flex; align-items: center; gap: 5px; color: var(--muted); font-size: 11px; flex-wrap: wrap; }
-.tm-now { position: absolute; left: 8px; right: 8px; bottom: 4px; font-size: 11.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tm-now { padding: 4px 10px 6px; border-top: 1px solid var(--border); font-size: 11.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tm-now b { color: var(--team); }
 
 /* The notification center's Teams tab (js/teaminbox.js). */

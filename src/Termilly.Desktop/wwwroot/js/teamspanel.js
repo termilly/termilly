@@ -106,6 +106,12 @@ const dock = dockPanel({
   dockVar: TEAMS_DOCK, stored: () => state.teamsWindow, button, showCount, show, render: () => render(), focus: () => main.focus(),
 });
 
+/**
+ * Whether the Teams window is open on a run.
+ * @param {string} run
+ */
+export const showsRun = run => !panel.hidden && openRunId === run;
+
 /** The Teams window on or off (the title bar's button, the palette). */
 export const toggleTeams = () => dock.toggle();
 

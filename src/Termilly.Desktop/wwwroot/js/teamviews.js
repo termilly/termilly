@@ -13,7 +13,10 @@ const KIND_COLOR = Object.freeze({
 });
 const KIND_LABEL = Object.freeze({ task: 'Task', report: 'Report', question: 'Question', review: 'Review', sendback: 'Sent back' });
 /** Where cards sit on the Map, as fractions of its size. */
-const PLACE = Object.freeze({ middle: 0.5, top: 0.15, row: 0.46, reviewerRow: 0.56, bottom: 0.84 });
+const PLACE = Object.freeze({ middle: 0.5, top: 0.16, row: 0.5, bottom: 0.84, left: 0.25, right: 0.75 });
+/** How wide a card is at most (px), and the share of the Map's width a row's cards keep between them. */
+const CARD_MAX_PX = 180;
+const CARD_GAP = 0.06;
 /** What a member's card says it does, when its hook hasn't said more. */
 export const DOING = Object.freeze({ starting: 'Starting', notStarted: 'Not started', needsYou: 'Needs you', working: 'Working', waiting: 'Waiting' });
 /** Who a message is from when it isn't a member or you. */
@@ -38,8 +41,8 @@ const STAGES = Object.freeze([
 export const agentBadge = agent => `<span class="tm-sq ${agent === TEAM_AGENT.codex ? 'cx' : 'cl'}">${agent === TEAM_AGENT.codex ? 'CX' : 'CC'}</span>`;
 
 /**
- * Where each card sits on the Map, as fractions of its width and height: the Orchestrator on top, builders and the
- * Designer across the middle, the Reviewer between them, you at the bottom.
+ * Where each card sits on the Map, as fractions of its width and height, on three rows so none overlaps: the
+ * Orchestrator on top, builders and the Designer across the middle, the Reviewer and you at the bottom.
  * @param {import('./teamstate.js').RunMember[]} members
  * @returns {Map<string, [number, number]>}
  */
@@ -47,11 +50,11 @@ function places(members) {
   /** @type {Map<string, [number, number]>} */
   const at = new Map();
   const middle = members.filter(m => m.role === TEAM_ROLE.builder || m.role === TEAM_ROLE.designer);
-  const reviewer = members.find(m => m.role === TEAM_ROLE.reviewer);
-  const row = reviewer ? [...middle.slice(0, Math.ceil(middle.length / 2)), reviewer, ...middle.slice(Math.ceil(middle.length / 2))] : middle;
-  row.forEach((m, i) => at.set(m.id, [(i + 1) / (row.length + 1), m === reviewer ? PLACE.reviewerRow : PLACE.row]));
+  middle.forEach((m, i) => at.set(m.id, [(i + 1) / (middle.length + 1), PLACE.row]));
   for (const m of members.filter(x => x.role === TEAM_ROLE.orchestrator)) at.set(m.id, [PLACE.middle, PLACE.top]);
-  at.set(TEAM_PARTY.you, [PLACE.middle, PLACE.bottom]);
+  const reviewer = members.find(m => m.role === TEAM_ROLE.reviewer);
+  if (reviewer) at.set(reviewer.id, [PLACE.left, PLACE.bottom]);
+  at.set(TEAM_PARTY.you, [reviewer ? PLACE.right : PLACE.middle, PLACE.bottom]);
   return at;
 }
 
@@ -59,10 +62,11 @@ function places(members) {
  * One member's card: who it is, what it does now, its task.
  * @param {import('./teamstate.js').RunMember} m
  * @param {[number, number]} at
+ * @param {string} width its width, as the row it's in leaves room for
  */
-function card(m, at) {
+function card(m, at, width) {
   const doing = m.state === MEMBER_STATE.off ? (m.task ? DOING.starting : DOING.notStarted) : m.state === MEMBER_STATE.asking ? DOING.needsYou : m.state === MEMBER_STATE.working ? DOING.working : DOING.waiting;
-  return `<div class="tm-card st-${m.state}" data-member="${escapeHtml(m.id)}" style="left:${at[0] * 100}%;top:${at[1] * 100}%">
+  return `<div class="tm-card st-${m.state}" data-member="${escapeHtml(m.id)}" style="left:${at[0] * 100}%;top:${at[1] * 100}%;width:${width}">
     ${agentBadge(m.agent)}<div class="tm-card-text"><div class="tm-card-name">${escapeHtml(m.name)}${m.task ? ` <span class="tm-tnum">#${m.task}</span>` : ''}</div>
     <div class="tm-card-doing">${escapeHtml(m.doing || doing)}</div></div><div class="tm-bar"><i></i></div></div>`;
 }
@@ -83,11 +87,15 @@ export function drawMap(el, run, seen, youAsked) {
   const routes = [...at.values()].filter(p => p !== hub).map(([x, y]) =>
     `<line x1="${pct(x)}" y1="${pct(y)}" x2="${pct(x)}" y2="${pct(hub[1])}"/><line x1="${pct(x)}" y1="${pct(hub[1])}" x2="${pct(hub[0])}" y2="${pct(hub[1])}"/>`).join('');
   const recent = run.messages.slice(-RECENT).map(msg => `<div><b style="color:${KIND_COLOR[msg.kind] ?? KIND_COLOR.note}">${escapeHtml(nameOf(run, msg.from))} to ${escapeHtml(nameOf(run, msg.to))}</b>: ${escapeHtml(msg.text)}</div>`).join('');
-  el.innerHTML = `<svg class="tm-routes">${routes}</svg>${run.members.map(m => card(m, at.get(m.id) ?? [PLACE.middle, PLACE.middle])).join('')}
-    <div class="tm-card you st-${youAsked ? MEMBER_STATE.asking : MEMBER_STATE.waiting}" style="left:${you[0] * 100}%;top:${you[1] * 100}%"><span class="tm-sq you">You</span><div class="tm-card-text"><div class="tm-card-name">You</div><div class="tm-card-doing">${youAsked ? 'Something needs you' : 'Nothing needs you'}</div></div></div>
-    <div class="tm-recent">${recent}</div>
-    <div class="tm-legend">${Object.entries(KIND_LABEL).map(([k, label]) => `<span><i style="background:${KIND_COLOR[k]}"></i>${label}</span>`).join('')}</div>`;
-  for (const msg of run.messages.slice(seen).slice(-RECENT)) travel(el, at, msg);
+  // A row's cards share its width: the widest row (builders) sets how wide each may be.
+  const across = Math.max(2, run.members.filter(m => m.role === TEAM_ROLE.builder || m.role === TEAM_ROLE.designer).length);
+  const width = `min(${CARD_MAX_PX}px, ${(1 / (across + 1) * 2 - CARD_GAP) * 100}%)`;
+  el.innerHTML = `<div class="tm-canvas"><svg class="tm-routes">${routes}</svg>${run.members.map(m => card(m, at.get(m.id) ?? [PLACE.middle, PLACE.middle], width)).join('')}
+    <div class="tm-card you st-${youAsked ? MEMBER_STATE.asking : MEMBER_STATE.waiting}" style="left:${you[0] * 100}%;top:${you[1] * 100}%;width:${width}"><span class="tm-sq you">You</span><div class="tm-card-text"><div class="tm-card-name">You</div><div class="tm-card-doing">${youAsked ? 'Something needs you' : 'Nothing needs you'}</div></div></div></div>
+    <div class="tm-mapfoot"><div class="tm-recent">${recent}</div>
+    <div class="tm-legend">${Object.entries(KIND_LABEL).map(([k, label]) => `<span><i style="background:${KIND_COLOR[k]}"></i>${label}</span>`).join('')}</div></div>`;
+  const canvas = /** @type {HTMLElement} */ (el.querySelector('.tm-canvas'));
+  for (const msg of run.messages.slice(seen).slice(-RECENT)) travel(canvas, at, msg);
 }
 
 /**

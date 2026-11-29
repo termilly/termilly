@@ -10,7 +10,7 @@ import { windowInFront } from './windowshown.js';
 import { showToast } from './toasts.js';
 import { AGENT_STATE } from './constants.js';
 import { teams } from './teamstate.js';
-import { openTeams } from './teamspanel.js';
+import { openTeams, showsRun } from './teamspanel.js';
 
 /** What a team's alert is called among the host's notifications: "team:" then the run and the item. */
 const PREFIX = 'team:';
@@ -26,8 +26,9 @@ onHost(HOST.teamNeedsYou, m => {
   const body = m.item.text;
   out.add(id);
   send(PAGE.phoneAlert, { id, state: AGENT_STATE.needsInput, title, body, inFront: windowInFront() });
-  if (windowInFront()) showToast({ text: `${title}. ${body}` });
-  else send(PAGE.notify, { id, title, body });
+  // Away, a desktop notification; in front, a notice, unless the Teams window already shows that run's card.
+  if (!windowInFront()) send(PAGE.notify, { id, title, body });
+  else if (!showsRun(m.run)) showToast({ text: `${title}. ${body}` });
 });
 
 // Answered (here, in the notification center, on the phone): its alert goes everywhere.
