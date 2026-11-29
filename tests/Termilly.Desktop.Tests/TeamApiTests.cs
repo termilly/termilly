@@ -21,6 +21,7 @@ public sealed class TeamApiTests
         public string StartTeamBranch(string repo, string teamBranch, string baseBranch) => repo;
         public string AddTaskWorktree(string repo, string branch, string teamBranch) => repo + "/" + branch;
         public void RemoveWorktree(string repo, string folder) { }
+        public string? CommitOnBranch(string folder, string given) => given;
         public Task<LandOutcome> LandAsync(string landingFolder, string commit, string message, string check) => Task.FromResult(new LandOutcome(true, ""));
     }
 

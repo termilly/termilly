@@ -177,6 +177,8 @@ export const TEAM_INBOX = Object.freeze({
   noReport: 'no-report',
   cost: 'cost',
   design: 'design',
+  stuck: 'stuck',
+  failed: 'failed',
 });
 
 /** C#: MemberStates (Teams/TeamWords.cs). */

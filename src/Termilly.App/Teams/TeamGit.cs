@@ -16,6 +16,8 @@ internal sealed class TeamGit(LocalGit git, IProcessRunner runner) : ITeamGit
     private const int TailLines = 15;
     private const string Head = "HEAD";
     private const string WindowsShell = "cmd.exe";
+    /// <summary>Makes rev-parse name a commit, never a tree or a tag object.</summary>
+    private const string CommitSuffix = "^{commit}";
 
     public string? CurrentBranch(string folder)
     {
@@ -32,6 +34,20 @@ internal sealed class TeamGit(LocalGit git, IProcessRunner runner) : ITeamGit
     public string StartTeamBranch(string repo, string teamBranch, string baseBranch) => Add(repo, teamBranch, baseBranch);
 
     public string AddTaskWorktree(string repo, string branch, string teamBranch) => Add(repo, branch, teamBranch);
+
+    public string? CommitOnBranch(string folder, string given)
+    {
+        try
+        {
+            var full = git.Text(folder, GitCommands.RevParse, GitCommands.Verify, GitCommands.Options.EndOfOptions, given + CommitSuffix);
+            git.Text(folder, "merge-base", "--is-ancestor", full, Head);
+            return full;
+        }
+        catch (IOException)
+        {
+            return null; // not a commit, or not on this branch
+        }
+    }
 
     public void RemoveWorktree(string repo, string folder)
     {
@@ -59,7 +75,8 @@ internal sealed class TeamGit(LocalGit git, IProcessRunner runner) : ITeamGit
             if (failed is not null)
             {
                 TryUndo(landingFolder, GitCommands.Reset, "--hard", before);
-                return new LandOutcome(false, $"The check \"{check}\" failed after merging it: {failed}");
+                var back = git.Text(landingFolder, GitCommands.RevParse, Head) == before;
+                return new LandOutcome(false, $"The check \"{check}\" failed after merging it: {failed}", Stuck: !back);
             }
         }
         return new LandOutcome(true, "", git.Text(landingFolder, GitCommands.RevParse, Head));
@@ -105,9 +122,9 @@ internal sealed class TeamGit(LocalGit git, IProcessRunner runner) : ITeamGit
         {
             return $"it took longer than {CheckTimeout.TotalMinutes:0} minutes";
         }
-        catch (ProgramMissingException e)
+        catch (Exception e) when (e is ProgramMissingException or IOException or System.ComponentModel.Win32Exception or InvalidOperationException)
         {
-            return e.Message;
+            return e.Message; // it couldn't even start
         }
     }
 

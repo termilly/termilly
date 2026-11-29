@@ -9,9 +9,9 @@ import { byId, find, targetOf, WORKSPACE_ID, DOCK_GRIP, PANEL_HEAD } from './dom
 import { dockPanel } from './dockpanel.js';
 import { RUN_STATE, TEAM_TASK_STATE } from './constants.js';
 import { teams, loadTeams, runById, needsYou } from './teamstate.js';
-import { drawRun, clickRun } from './teamrun.js';
+import { drawRun, clickRun, keepDraft } from './teamrun.js';
 import { drawStart, clickStart, inputStart } from './teamstart.js';
-import { editTeam, isEditing, drawForm, inputForm, clickForm } from './teamform.js';
+import { editTeam, isEditing, stopEditing, drawForm, inputForm, clickForm } from './teamform.js';
 import { agentBadge } from './teamviews.js';
 import { showMember } from './teamterminals.js';
 
@@ -116,6 +116,7 @@ export const toggleTeams = () => dock.toggle();
 export function openTeams({ run = null, newTeam = false } = {}) {
   openRunId = run;
   if (newTeam) editTeam('');
+  else stopEditing();
   if (panel.hidden) show();
   else {
     render();
@@ -136,10 +137,12 @@ panel.addEventListener('click', async e => {
   }
   if (runRow) {
     openRunId = runRow.dataset.run ?? null;
+    stopEditing();
     return render();
   }
   if (target.closest('[data-tm-new]')) {
     openRunId = null;
+    stopEditing();
     return render();
   }
   if (isEditing()) return (await clickForm(target), render());
@@ -152,6 +155,7 @@ const typed = (/** @type {Event} */ e) => {
   const target = targetOf(e);
   if (isEditing()) inputForm(target);
   else if (!openRunId) inputStart(target);
+  else keepDraft(target);
 };
 panel.addEventListener('input', typed);
 panel.addEventListener('change', typed);

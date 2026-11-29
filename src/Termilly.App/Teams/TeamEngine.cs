@@ -34,6 +34,10 @@ internal sealed partial class TeamEngine(
     public TeamRun Start(RunStart start)
     {
         var team = teams.Find(start.TeamId) ?? throw new TeamRuleException("There's no such team.");
+        if (start.Todo is { } todoLink && runs.All().Any(r => r.State is not RunStates.Done && r.Todo?.Task == todoLink.Task))
+        {
+            throw new TeamRuleException("A team is already on that task.");
+        }
         var baseBranch = start.BaseBranch.Length > 0 ? start.BaseBranch : git.CurrentBranch(start.Folder) ?? throw new TeamRuleException("The folder isn't a git repository.");
         var name = NameOf(start.Goal);
         var id = Guid.NewGuid().ToString("N")[..8];
@@ -83,6 +87,26 @@ internal sealed partial class TeamEngine(
     {
         member.Pane = null;
         member.State = MemberStates.Off;
+        if (member.Task is not { } number || run.Tasks.FirstOrDefault(t => t.Number == number) is not { } task)
+        {
+            return;
+        }
+        if (member.Role == TeamRoles.Reviewer)
+        {
+            task.Reviewing = false;
+            member.Task = null;
+            StartReview(run);
+        }
+        else if (task.State is TeamTaskStates.Working or TeamTaskStates.Blocked or TeamTaskStates.SentBack)
+        {
+            if (task.State == TeamTaskStates.SentBack)
+            {
+                TaskFlow.Start(task, member.Id);
+            }
+            TaskFlow.Fail(task, "Its terminal was closed.");
+            member.Task = null;
+            Failed(run, task);
+        }
     });
 
     /// <summary>Shows or hides a member's terminal in the Teams window.</summary>
@@ -227,7 +251,7 @@ internal sealed partial class TeamEngine(
         member.State = MemberStates.Starting;
         member.QuietSince = null;
         member.Reminders = 0;
-        terminals.Open(new MemberLaunch(run.Id, member.Id, member.Name, member.Agent, member.Model, readOnly, folder, prompt, Resume: null, member.Shown));
+        terminals.Open(new MemberLaunch(run.Id, member.Id, member.Name, member.Agent, member.Model, readOnly, folder, Plain(prompt), Resume: null, member.Shown));
     }
 
     /// <summary>Saves the run and tells the page.</summary>

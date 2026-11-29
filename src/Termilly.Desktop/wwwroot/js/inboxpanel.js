@@ -23,7 +23,7 @@ import { scheduleFit } from './terminals.js';
 import { isShortcut, KEY_ID } from './keymap.js';
 import { byId, targetOf, dockRight, fillDockedPanel, titleIconHtml, WORKSPACE_ID } from './dom.js';
 import { SECOND_MS } from './util.js';
-import { teamsFeedHtml, teamFeedClick, teamsWaiting } from './teaminbox.js';
+import { teamsFeedHtml, teamFeedClick, teamsWaiting, keepTeamDraft } from './teaminbox.js';
 
 /** The notification center's tabs: what terminals and agents said, and what agent teams need (js/teaminbox.js). */
 const INBOX_TAB = Object.freeze({ terminals: 'terminals', teams: 'teams' });
@@ -120,7 +120,7 @@ function draw() {
       ${titleIconHtml(button)}
       <span class="files-title">Notifications <span class="files-ws">${all.length}</span></span>
       <span class="files-tools">
-        <button class="pane-btn" data-inbox="${ACTION.clearAll}" data-f="${ACTION.clearAll}" title="Clear all"${all.some(e => !e.waiting) ? '' : ' disabled'}>${ICONS.trash}</button>
+        <button class="pane-btn" data-inbox="${ACTION.clearAll}" data-f="${ACTION.clearAll}" title="Clear all"${all.some(e => !e.waiting) ? '' : ' disabled'}${state.inbox.tab === INBOX_TAB.teams ? ' hidden' : ''}>${ICONS.trash}</button>
         <button class="pane-btn" data-inbox="${ACTION.close}" data-f="${ACTION.close}" title="Close (${KEYS_TEXT})">${ICONS.close}</button>
       </span>
     </div>
@@ -294,6 +294,7 @@ panel.addEventListener('compositionend', () => {
 panel.addEventListener('input', e => {
   const box = targetOf(e);
   if (box instanceof HTMLInputElement && box.dataset.draft) drafts.set(box.dataset.draft, box.value);
+  if (box instanceof HTMLInputElement) keepTeamDraft(box);
 });
 
 /**
@@ -338,6 +339,7 @@ watchNotes(draw);
 on(EVENTS.teams, () => draw());
 
 on(EVENTS.openInbox, ({ question } = {}) => {
+  state.inbox.tab = INBOX_TAB.terminals; // what's asked for is a terminal's
   state.inbox.filter = FILTER.all;
   const asked = question ? entries().find(e => e.key === question) : null;
   if (asked) state.inbox.folded = (state.inbox.folded ?? []).filter(g => g !== groupOf(asked));

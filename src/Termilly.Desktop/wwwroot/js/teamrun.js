@@ -17,6 +17,18 @@ const STATE_WORD = Object.freeze({
   [RUN_STATE.paused]: 'Paused', [RUN_STATE.closed]: 'Closed for now', [RUN_STATE.done]: 'Done',
 });
 
+/** Replies being typed, by the item they answer: a redraw puts them back. @type {Map<string, string>} */
+const drafts = new Map();
+
+/**
+ * Keeps a reply as it's typed.
+ * @param {HTMLElement} target
+ */
+export function keepDraft(target) {
+  const item = target.dataset.tmText;
+  if (item) drafts.set(item, /** @type {HTMLInputElement} */ (target).value);
+}
+
 /** What the run view keeps between draws: its parts (the terminals' place stays, with them in it), and what it drew. */
 const view = {
   /** @type {string | null} */ run: null,
@@ -50,8 +62,16 @@ function parts(main, run) {
 export function drawRun(main, run) {
   const p = parts(main, run.id);
   const asks = run.inbox.filter(i => i.forYou && !i.answer);
+  // A reply being typed survives the redraw, with its caret.
+  const typing = /** @type {HTMLInputElement | null} */ (p.asks.querySelector('[data-tm-text]:focus'));
+  const caret = typing?.selectionStart ?? null;
   p.head.innerHTML = headHtml(run);
   p.asks.innerHTML = asks.map(item => askHtml(run, item)).join('');
+  const again = typing ? /** @type {HTMLInputElement | null} */ (p.asks.querySelector(`[data-tm-text="${typing.dataset.tmText}"]`)) : null;
+  if (again) {
+    again.focus();
+    again.setSelectionRange(caret, caret);
+  }
   p.viewbar.innerHTML = `<span class="seg tm-switch"><button data-tm="${RUN_VIEW.map}" class="${view.mode === RUN_VIEW.map ? 'on' : ''}">Map</button><button data-tm="${RUN_VIEW.line}" class="${view.mode === RUN_VIEW.line ? 'on' : ''}">Line</button></span>
     <span class="tm-goal">${escapeHtml(run.goal)}</span>`;
   if (view.mode === RUN_VIEW.map) drawMap(p.view, run, Math.min(view.seen, run.messages.length), asks.length > 0);
@@ -86,13 +106,14 @@ const baseName = folder => folder.replace(/[\\/]+$/, '').split(/[\\/]/).pop() ??
  */
 function askHtml(run, item) {
   const id = escapeHtml(item.id);
-  const reply = (/** @type {string} */ hint) => `<span class="tm-reply"><input class="input" data-tm-text="${id}" placeholder="${hint}"><button class="btn" data-tm="${TEAM_ACTION.answer}" data-item="${id}">Send</button></span>`;
+  const draft = escapeHtml(drafts.get(item.id) ?? '');
+  const reply = (/** @type {string} */ hint) => `<span class="tm-reply"><input class="input" data-tm-text="${id}" placeholder="${hint}" value="${draft}"><button class="btn" data-tm="${TEAM_ACTION.answer}" data-item="${id}">Send</button></span>`;
   const body = (() => {
     switch (item.kind) {
       case TEAM_INBOX.plan:
         return `${run.tasks.map(t => `<div class="tm-plan-task"><span class="tm-tnum">#${t.number}</span> ${escapeHtml(t.title)}${t.after.length ? `<span class="tm-wait">after ${t.after.map(n => `#${n}`).join(', ')}</span>` : ''}${t.role === 'designer' ? '<span class="tm-wait">design</span>' : ''}</div>`).join('')}
           ${run.planNote ? `<div class="tm-note">${escapeHtml(run.planNote)}</div>` : ''}
-          <div class="tm-ask-tools"><span class="tm-reply"><input class="input" data-tm-text="${id}" placeholder="A change, or a question about it"><button class="btn" data-tm="${TEAM_ACTION.aboutPlan}" data-item="${id}">Send</button></span>
+          <div class="tm-ask-tools"><span class="tm-reply"><input class="input" data-tm-text="${id}" placeholder="A change, or a question about it" value="${draft}"><button class="btn" data-tm="${TEAM_ACTION.aboutPlan}" data-item="${id}">Send</button></span>
           <button class="btn primary" data-tm="${TEAM_ACTION.approve}">Approve the plan</button></div>`;
       case TEAM_INBOX.question:
         return `<div class="tm-ask-tools">${item.choices.map(c => `<button class="btn${c === item.recommended ? ' primary' : ''}" data-tm="${TEAM_ACTION.answer}" data-item="${id}" data-choice="${escapeHtml(c)}">${escapeHtml(c)}</button>`).join('')}${reply('Your answer')}</div>`;
@@ -101,7 +122,10 @@ function askHtml(run, item) {
       case TEAM_INBOX.goal:
         return `<div class="tm-ask-tools"><button class="btn primary" data-tm="${TEAM_ACTION.closeGoal}">Close the goal</button></div>`;
       case TEAM_INBOX.cost:
+      case TEAM_INBOX.stuck:
         return `<div class="tm-ask-tools"><button class="btn primary" data-tm="${TEAM_ACTION.unpause}">Go on</button></div>`;
+      case TEAM_INBOX.failed:
+        return `<div class="tm-ask-tools"><button class="btn primary" data-tm="${TEAM_ACTION.retry}" data-task="${item.task}">Retry</button></div>`;
       case TEAM_INBOX.noReport:
         return `<div class="tm-ask-tools"><button class="btn" data-tm="${TEAM_ACTION.answer}" data-item="${id}" data-choice="">Remind it</button>${reply('Or tell it something')}</div>`;
       default:
@@ -148,6 +172,7 @@ export function clickRun(run, target, redraw) {
   const item = button.dataset.item;
   const field = /** @type {HTMLInputElement | null} */ (item ? button.closest('.tm-ask')?.querySelector(`[data-tm-text="${item}"]`) ?? null : null);
   const text = button.dataset.choice ?? field?.value.trim() ?? '';
+  if (item && text) drafts.delete(item);
   if ((what === TEAM_ACTION.aboutPlan || (what === TEAM_ACTION.answer && button.dataset.choice === undefined)) && !text) return field?.focus();
   const task = button.dataset.task ? Number(button.dataset.task) : undefined;
   teamAction(run.id, what, { item, text, task }).catch((/** @type {Error} */ e) => showToast({ text: e.message, state: TOAST.failed }));

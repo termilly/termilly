@@ -228,6 +228,12 @@ internal sealed partial class TeamEngine
     private void AfterLanding(TeamRun run, RunTask task, LandOutcome outcome)
     {
         TaskFlow.Landed(task, outcome.Ok, outcome.Why);
+        if (outcome.Stuck)
+        {
+            // Nothing more lands until the team branch is put right: the run pauses, and it's on you.
+            run.State = RunStates.Paused;
+            Ask(run, InboxKinds.Stuck, task.Number, TeamParties.Termilly, $"#{task.Number} didn't land, and the team branch couldn't be put back ({outcome.Why}). Fix it in {run.LandingFolder}, then Go on.");
+        }
         var builder = run.Members.FirstOrDefault(m => m.Task == task.Number && m.Role != TeamRoles.Reviewer);
         if (!outcome.Ok)
         {
@@ -288,8 +294,13 @@ internal sealed partial class TeamEngine
     public void Retry(string runId, int number) => Change(runId, run =>
     {
         TaskFlow.Retry(TaskOf(run, number));
+        Close(run, InboxKinds.Failed, number, "Retry");
         StartReady(run);
     });
+
+    /// <summary>A task failed: you can Retry it (what waits on it waits until then).</summary>
+    private void Failed(TeamRun run, RunTask task) =>
+        Ask(run, InboxKinds.Failed, task.Number, task.Member ?? TeamParties.Termilly, $"#{task.Number} {task.Title} failed: {task.Summary}");
 
     private static RunTask TaskOf(TeamRun run, int number) =>
         run.Tasks.FirstOrDefault(t => t.Number == number) ?? throw new TeamRuleException($"There's no task #{number}.");

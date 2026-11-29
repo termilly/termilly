@@ -5,11 +5,11 @@
 
 import { PAGE, HOST } from './protocol.js';
 import { send, onHost } from './host.js';
-import { state, on, emit, newId, defaultProfile, runningAgent, EVENTS } from './store.js';
-import { newTab, closeTab, moveTab, lendLayer } from './panes.js';
+import { state, on, emit, newId, defaultProfile, runningAgent, sourceOf, EVENTS } from './store.js';
+import { newTab, closeTab, moveTab, lendLayer, rehomeTab } from './panes.js';
 import { commandLine } from './quoting.js';
 import { beforeEnter } from './enterwait.js';
-import { PROFILE_ICON, TEAM_AGENT, TEAM_ACTION } from './constants.js';
+import { PROFILE_ICON, PROFILE_SOURCE, TEAM_AGENT, TEAM_ACTION } from './constants.js';
 import { teamAction, TEAM_ID } from './teamstate.js';
 
 /** What a member's terminal has in its environment: its MCP server offers the team tools (Shared/HookMessage.cs). */
@@ -54,14 +54,22 @@ function agentWords({ agent, model, readOnly, prompt, resume }) {
   return [TEAM_AGENT.claude, ...(model ? [FLAG.claudeModel, model] : []), ...(readOnly ? [FLAG.plan, FLAG.planMode] : []), ...(resume ? [FLAG.resume, resume] : []), text];
 }
 
+/**
+ * The shell a member starts in: the default one when it's a shell on this computer, else the first that is. Its worktree
+ * is here, and so is Termilly's pipe: an SSH host's or a container's shell wouldn't reach either.
+ */
+function localProfile() {
+  const id = defaultProfile();
+  const isLocal = (/** @type {SessionProfile | undefined} */ p) => !!p && sourceOf(p) === PROFILE_SOURCE.local;
+  const picked = state.profiles.find(p => p.id === id);
+  return isLocal(picked) ? picked : state.profiles.find(isLocal) ?? picked;
+}
+
 onHost(HOST.teamOpen, m => {
   const ws = teamSpace(m.run, m.shown);
-  const profileId = defaultProfile();
-  const profile = state.profiles.find(p => p.id === profileId);
+  const profile = localProfile();
   const shell = profile?.shellIcon ?? profile?.icon ?? PROFILE_ICON.powerShell;
-  const tab = newTab({ wsId: ws.id, profile: profileId, cwd: m.folder, name: m.name, command: commandLine(agentWords(m), shell), env: { [TEAM_ENV]: m.run } });
-  tab.team = { run: m.run, member: m.member };
-  tab.noHistory = true;
+  const tab = newTab({ wsId: ws.id, profile: profile?.id, cwd: m.folder, name: m.name, command: commandLine(agentWords(m), shell), env: { [TEAM_ENV]: m.run }, team: { run: m.run, member: m.member } });
   send(PAGE.teamMemberOpened, { run: m.run, member: m.member, pane: tab.id });
   emit(EVENTS.teams);
 });
@@ -73,7 +81,8 @@ onHost(HOST.teamType, async m => {
   // Pasted, then Enter once the agent has taken it in (an Enter in the paste only adds a line).
   send(PAGE.input, { id: tab.id, data: `${PASTE.start}${m.text.replace(/\s*\r?\n\s*/g, ' ')}${PASTE.end}` });
   await beforeEnter(tab);
-  send(PAGE.input, { id: tab.id, data: '\r' });
+  // Its agent may have ended meanwhile: the Enter would run the line in its shell.
+  if (state.tabs.get(m.pane) === tab && runningAgent(tab)) send(PAGE.input, { id: tab.id, data: '\r' });
 });
 
 onHost(HOST.teamClose, m => {
@@ -93,7 +102,10 @@ on(EVENTS.tabClosed, (/** @type {Tab} */ tab) => {
  */
 export function showMember(run, member, shown) {
   const tab = memberTab(run, member);
-  if (tab) moveTab(tab, teamSpace(run, shown).id, { follow: false });
+  if (tab) {
+    moveTab(tab, teamSpace(run, shown).id, { follow: false });
+    rehomeTab(tab); // the Teams window may be a window of its own
+  }
   teamAction(run, TEAM_ACTION.show, { member, shown }).catch(() => {});
   emit(EVENTS.teams);
 }

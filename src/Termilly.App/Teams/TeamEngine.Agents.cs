@@ -80,7 +80,9 @@ internal sealed partial class TeamEngine
         switch (outcome)
         {
             case Outcomes.Done:
-                TaskFlow.Done(task, commit, summary);
+                // The commit as git names it on this task's branch: a branch name or a commit elsewhere isn't one.
+                var resolved = task.Folder is { } folder && commit.Trim().Length > 0 ? git.CommitOnBranch(folder, commit.Trim()) : null;
+                TaskFlow.Done(task, resolved ?? throw new TeamRuleException($"\"{commit}\" isn't a commit on your branch {task.Branch}: commit your work, then report its hash."), summary);
                 Say(run, member.Id, orchestrator?.Id ?? TeamParties.Termilly, MessageKinds.Report, $"#{task.Number} done, {task.Commit}");
                 if (task.Role == TeamRoles.Designer)
                 {
@@ -106,6 +108,7 @@ internal sealed partial class TeamEngine
                 TaskFlow.Fail(task, summary);
                 member.Task = null;
                 Say(run, member.Id, orchestrator?.Id ?? TeamParties.You, MessageKinds.Report, $"#{task.Number} failed: {summary}");
+                Failed(run, task);
                 StartReady(run);
                 return "Reported. Your part is over.";
             default:

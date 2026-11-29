@@ -86,7 +86,7 @@ const JPEG = 'image/jpeg';
  * What newTab is given: all of it optional. restore is a reopened terminal's saved output.
  * @typedef {{ profile?: string | null, wsId?: string | null, dir?: 'row' | 'column', name?: string | null,
  *   tags?: string[], restore?: { lines: string[], closedAt: number }, cwd?: string | null, command?: string | null,
- *   note?: Note | null, tasks?: TodoTask[], virtual?: Tab['virtual'], env?: Record<string, string> | null }} NewTabOptions
+ *   note?: Note | null, tasks?: TodoTask[], virtual?: Tab['virtual'], env?: Record<string, string> | null, team?: Tab['team'] }} NewTabOptions
  */
 
 /**
@@ -189,14 +189,14 @@ export function createView(tab, { draggable = true } = {}) {
  * focused tab. dir 'row' puts it to the right, 'column' below; with no dir, it splits along the longer side.
  * @param {NewTabOptions} [options]
  */
-export function newTab({ profile = defaultProfile(), wsId = state.activeId, dir, name = null, tags = [], restore, cwd = null, command = null, note = null, tasks, virtual = null, env = null } = {}) {
+export function newTab({ profile = defaultProfile(), wsId = state.activeId, dir, name = null, tags = [], restore, cwd = null, command = null, note = null, tasks, virtual = null, env = null, team = undefined } = {}) {
   const ws = /** @type {Workspace} */ (wsById(wsId) ?? activeWorkspace());
   // A fresh terminal starts with its profile's tags (an SSH host to production gets "prod").
   if (!restore && !tags.length) tags = state.profiles.find(p => p.id === profile)?.tags ?? [];
   for (const tag of tags) ensureTag(tag);
   const tab = /** @type {Tab} */ ({
-    id: newId('t'), wsId: ws.id, profile, name, tags: [...tags], noHistory: !!virtual, attention: false, startedAt: Date.now(), view: null, note, ...(tasks?.length ? { tasks } : {}),
-    startCwd: cwd, virtual, ...(env ? { env } : {}),
+    id: newId('t'), wsId: ws.id, profile, name, tags: [...tags], noHistory: !!virtual || !!team, attention: false, startedAt: Date.now(), view: null, note, ...(tasks?.length ? { tasks } : {}),
+    startCwd: cwd, virtual, ...(env ? { env } : {}), ...(team ? { team } : {}),
   });
   // A reopened terminal's output; a command from the API (termilly open), or the profile's own (Claude Code: claude).
   prepareStart(tab, { output: restore ?? null, command: command ?? (restore ? null : state.profiles.find(p => p.id === profile)?.startCommand ?? null) });
@@ -284,7 +284,8 @@ export function closeTab(tab) {
     restoreFocus();
     return;
   }
-  recordHistory(tab);
+  // A team member's terminal is its run's: it leaves no entry in closed terminals' history.
+  if (!tab.team) recordHistory(tab);
   const sibling = detachLeaf(ws, tab.id);
   dropLonePreview(ws);
   disposeTerminal(tab);
@@ -354,6 +355,8 @@ export function moveTab(tab, targetWsId, { follow = true } = {}) {
   const from = /** @type {Workspace} */ (wsById(tab.wsId));
   const to = wsById(targetWsId);
   if (!to || from === to) return;
+  // A team member stays in its run's workspaces; nothing else goes into them.
+  if ((tab.team || to.team) && to.team?.run !== tab.team?.run) return;
   const sibling = detachLeaf(from, tab.id);
   dropLonePreview(from);
   if (from.focusId === tab.id) from.focusId = sibling ? shownIn(sibling) ?? firstShown(from)?.id ?? null : null;
@@ -677,7 +680,8 @@ export function focusTab(tab) {
 /** @param {string} id */
 export function switchWorkspace(id) {
   const ws = wsById(id);
-  if (!ws) return;
+  // A team run's terminals are shown in the Teams window, never in the main one (js/teamspanel.js).
+  if (!ws || ws.team) return;
   state.activeId = id;
   // Its terminals on screen now have had their new output seen, not just the focused one: not one set aside or in a
   // window of its own, nor a group's tab that isn't the one it shows.
@@ -830,6 +834,12 @@ function takeBackHeader(tab) {
   const { el, header } = /** @type {TabView} */ (tab.view);
   if (header && header.parentElement !== el) el.prepend(header);
 }
+
+/**
+ * A terminal moved into another window's document (shown in the Teams window while it's a window of its own): told so.
+ * @param {Tab} tab
+ */
+export const rehomeTab = tab => rehome(tab);
 
 /**
  * Lends a workspace's terminals to another place on the page, or a window of its own (an agent team run's, in the

@@ -40,6 +40,8 @@ public sealed class TeamEngineTests
             return $"{repo}.worktrees/{branch.Replace('/', '-')}";
         }
         public void RemoveWorktree(string repo, string folder) => Removed.Add(folder);
+        /// <summary>Hashes are commits on the branch (a fake full id: the given one doubled); anything else isn't.</summary>
+        public string? CommitOnBranch(string folder, string given) => given.All(Uri.IsHexDigit) && given.Length >= 7 ? given : null;
         public Task<LandOutcome> LandAsync(string landingFolder, string commit, string message, string check)
         {
             Landed.Add(commit);
@@ -300,6 +302,62 @@ public sealed class TeamEngineTests
         Assert.Equal(new RunTodo("new-task", "p-asker"), run.Todo);
         Assert.Throws<TeamRuleException>(() => _engine.StartFromAgent("p-asker", "Dream team", "x", "D:/repo"));
         Assert.Contains("Quick fix (id quick-fix)", _engine.TeamList());
+    }
+
+    [Fact]
+    public void A_report_must_name_a_commit_on_the_task_branch()
+    {
+        var run = Planned();
+        _engine.ApprovePlan(run.Id);
+        _engine.MemberOpened(run.Id, "b1", "p-b1");
+
+        var refused = Assert.Throws<TeamRuleException>(() => _engine.Report("p-b1", TeamEngine.Outcomes.Done, "team/x-1", "done", ""));
+        Assert.Contains("isn't a commit on your branch", refused.Message);
+        Assert.Equal(TeamTaskStates.Working, run.Tasks[0].State);
+    }
+
+    [Fact]
+    public async Task A_landing_that_cannot_be_undone_pauses_the_run_and_asks_you()
+    {
+        var run = Approved();
+        _git.Next = new LandOutcome(false, "reset failed", Stuck: true);
+
+        await _engine.LandAsync(run.Id, 1);
+
+        Assert.Equal(RunStates.Paused, run.State);
+        Assert.Equal(InboxKinds.Stuck, _view.Asked[^1].Kind);
+    }
+
+    [Fact]
+    public void A_second_run_on_the_same_To_do_task_is_refused()
+    {
+        Start();
+        Assert.Throws<TeamRuleException>(() => Start());
+    }
+
+    [Fact]
+    public void Closing_a_builder_mid_task_fails_the_task_and_offers_Retry()
+    {
+        var run = Planned();
+        _engine.ApprovePlan(run.Id);
+        _engine.MemberOpened(run.Id, "b1", "p-b1");
+
+        _engine.PaneClosed("p-b1");
+
+        Assert.Equal(TeamTaskStates.Failed, run.Tasks[0].State);
+        Assert.Equal(InboxKinds.Failed, _view.Asked[^1].Kind);
+        _terms.Opened.Clear();
+        _engine.Retry(run.Id, 1);
+        Assert.Contains(_terms.Opened, o => o.Member == "b1" && o.Prompt.Contains("#1: Export one page"));
+        Assert.All(run.Inbox.Where(i => i.Kind == InboxKinds.Failed), i => Assert.NotNull(i.Answer));
+    }
+
+    [Fact]
+    public void The_first_prompt_is_plain_text()
+    {
+        var run = _engine.Start(new RunStart(BuiltInTeams.FullId, "Goal\u001b[201~ with a paste end", "D:/repo", "", "", false, null));
+        Assert.DoesNotContain(_terms.Opened[^1].Prompt, c => char.IsControl(c));
+        Assert.Equal(RunStates.Planning, run.State);
     }
 
     [Fact]

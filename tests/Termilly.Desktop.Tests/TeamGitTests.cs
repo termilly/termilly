@@ -80,6 +80,20 @@ public sealed class TeamGitTests : IDisposable
     }
 
     [Fact]
+    public void A_reported_commit_is_its_full_id_on_the_task_branch_and_a_branch_name_is_not_one()
+    {
+        _git.StartTeamBranch(Repo, "team/x", "main");
+        var folder = Task("team/x-1", "one.txt");
+        var head = Git(folder, "rev-parse", "HEAD");
+
+        Assert.Equal(head, _git.CommitOnBranch(folder, head[..8]));
+        Assert.Equal(head, _git.CommitOnBranch(folder, "team/x-1")); // a name resolves, but to what's there now
+        Assert.Null(_git.CommitOnBranch(folder, "ffffffff"));
+        var other = Task("team/x-2", "two.txt");
+        Assert.Null(_git.CommitOnBranch(folder, Git(other, "rev-parse", "HEAD"))); // another task's commit
+    }
+
+    [Fact]
     public async Task A_failed_check_undoes_the_merge_and_says_why()
     {
         var landing = _git.StartTeamBranch(Repo, "team/x", "main");

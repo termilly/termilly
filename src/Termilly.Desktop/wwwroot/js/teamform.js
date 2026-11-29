@@ -39,6 +39,9 @@ export function editTeam(id) {
 
 export const isEditing = () => editing !== null;
 
+/** Going somewhere else in the Teams window leaves the team being edited, unsaved. */
+export const stopEditing = () => { editing = null; };
+
 /** @param {Record<string, string>} options @param {string} picked @param {string} cls */
 const select = (options, picked, cls) => `<select class="${cls}" aria-label="${cls}">${Object.entries(options).map(([v, w]) => `<option value="${v}"${v === picked ? ' selected' : ''}>${escapeHtml(w)}</option>`).join('')}</select>`;
 

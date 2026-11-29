@@ -14,6 +14,17 @@ const OPEN = 'open';
 /** What members said to each other, shown under a run. */
 const BETWEEN = 3;
 
+/** Replies being typed, by item: the notification center draws again often. @type {Map<string, string>} */
+const drafts = new Map();
+
+/**
+ * Keeps a reply as it's typed.
+ * @param {HTMLElement} box
+ */
+export function keepTeamDraft(box) {
+  if (box.dataset.teamText) drafts.set(box.dataset.teamText, /** @type {HTMLInputElement} */ (box).value);
+}
+
 /** How many things wait on you in teams: the tab's count. */
 export const teamsWaiting = () => needsYou().length;
 
@@ -30,11 +41,13 @@ function rowHtml(run, item) {
     switch (item.kind) {
       case TEAM_INBOX.land: return act(TEAM_ACTION.land, 'Land', `data-task="${item.task}"`, true) + open;
       case TEAM_INBOX.goal: return act(TEAM_ACTION.closeGoal, 'Close the goal', '', true) + open;
-      case TEAM_INBOX.cost: return act(TEAM_ACTION.unpause, 'Go on', '', true) + open;
+      case TEAM_INBOX.cost:
+      case TEAM_INBOX.stuck: return act(TEAM_ACTION.unpause, 'Go on', '', true) + open;
+      case TEAM_INBOX.failed: return act(TEAM_ACTION.retry, 'Retry', `data-task="${item.task}"`, true) + open;
       case TEAM_INBOX.plan: return act(TEAM_ACTION.approve, 'Approve', '', true) + open;
       case TEAM_INBOX.question:
         return `${item.choices.map(c => act(TEAM_ACTION.answer, c, `data-choice="${escapeHtml(c)}"`, c === item.recommended)).join('')}
-          <input class="input" data-team-text="${escapeHtml(item.id)}" placeholder="Reply">${act(TEAM_ACTION.answer, 'Reply')}`;
+          <input class="input" data-team-text="${escapeHtml(item.id)}" placeholder="Reply" value="${escapeHtml(drafts.get(item.id) ?? '')}">${act(TEAM_ACTION.answer, 'Reply')}`;
       default: return open;
     }
   })();
@@ -68,6 +81,7 @@ export function teamFeedClick(el) {
   const field = /** @type {HTMLInputElement | null} */ (item ? el.parentElement?.querySelector(`[data-team-text="${item}"]`) ?? null : null);
   const text = el.dataset.choice ?? field?.value.trim() ?? '';
   if (action === TEAM_ACTION.answer && !text) return field?.focus();
+  if (item) drafts.delete(item);
   const task = el.dataset.task ? Number(el.dataset.task) : undefined;
   teamAction(runId, action, { item, text, task }).catch((/** @type {Error} */ e) => showToast({ text: e.message, state: TOAST.failed }));
 }

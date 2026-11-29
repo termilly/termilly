@@ -79,7 +79,11 @@ internal static class InboxKinds
     public const string Cost = "cost";
     /// <summary>A design task's mock-ups: you pick one.</summary>
     public const string Design = "design";
-    public static readonly string[] All = [Plan, Question, Land, Goal, NoReport, Cost, Design];
+    /// <summary>A failed landing couldn't be undone: the team branch needs fixing by hand first.</summary>
+    public const string Stuck = "stuck";
+    /// <summary>A task failed (its builder gave up, or its terminal was closed): Retry, or leave it.</summary>
+    public const string Failed = "failed";
+    public static readonly string[] All = [Plan, Question, Land, Goal, NoReport, Cost, Design, Stuck, Failed];
 }
 
 /// <summary>What a member is doing, for the Map and the rail.</summary>
