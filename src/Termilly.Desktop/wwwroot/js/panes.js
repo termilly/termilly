@@ -609,6 +609,19 @@ function focusDetached(tab) {
 }
 
 /**
+ * A team member's terminal is in the Teams window, never the main one: going to it goes there (js/teamspanel.js).
+ * @param {Workspace} ws
+ * @param {Tab} tab
+ */
+function focusTeamTab(ws, tab) {
+  ws.focusId = tab.id;
+  markSeen(tab);
+  for (const t of tabsOf(ws)) t.view?.el.classList.toggle('focused', t === tab);
+  emit(EVENTS.teamTab, tab);
+  tab.view?.term?.focus();
+}
+
+/**
  * Focuses a tab, switching to its workspace if needed. Looking at a tab clears its attention dot.
  * @param {Tab | null | undefined} tab
  */
@@ -632,15 +645,7 @@ export function focusTab(tab) {
     focusDetached(tab);
     return;
   }
-  // A team member's terminal is in the Teams window, never the main one: going to it goes there (js/teamspanel.js).
-  if (ws.team) {
-    ws.focusId = tab.id;
-    markSeen(tab);
-    for (const t of tabsOf(ws)) t.view?.el.classList.toggle('focused', t === tab);
-    emit(EVENTS.teamTab, tab);
-    tab.view?.term?.focus();
-    return;
-  }
+  if (ws.team) return focusTeamTab(ws, tab);
   const wsChanged = ws.id !== state.activeId;
   const focusChanged = ws.focusId !== tab.id;
   ws.focusId = tab.id;

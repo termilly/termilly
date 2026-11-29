@@ -5,7 +5,7 @@
 
 import { PAGE, HOST } from './protocol.js';
 import { send, onHost } from './host.js';
-import { state, on, emit, newId, defaultProfile, EVENTS } from './store.js';
+import { state, on, emit, newId, defaultProfile, runningAgent, EVENTS } from './store.js';
 import { newTab, closeTab, moveTab, lendLayer } from './panes.js';
 import { commandLine } from './quoting.js';
 import { beforeEnter } from './enterwait.js';
@@ -68,7 +68,8 @@ onHost(HOST.teamOpen, m => {
 
 onHost(HOST.teamType, async m => {
   const tab = state.tabs.get(m.pane);
-  if (!tab) return;
+  // Only into its agent: one that ended leaves its shell there, which would run the line as a command.
+  if (!tab || !runningAgent(tab)) return;
   // Pasted, then Enter once the agent has taken it in (an Enter in the paste only adds a line).
   send(PAGE.input, { id: tab.id, data: `${PASTE.start}${m.text.replace(/\s*\r?\n\s*/g, ' ')}${PASTE.end}` });
   await beforeEnter(tab);

@@ -1,3 +1,4 @@
+using System.IO;
 using Termilly.Desktop.Teams;
 using Xunit;
 
@@ -28,6 +29,9 @@ public sealed class TeamEngineTests
         public List<string> Removed { get; } = [];
         public List<string> Landed { get; } = [];
         public LandOutcome Next { get; set; } = new(true, "");
+        /// <summary>A landing waits on this, when set; a test lets it go.</summary>
+        public TaskCompletionSource<LandOutcome>? Hold { get; set; }
+        public Exception? Throws { get; set; }
         public string? CurrentBranch(string folder) => "main";
         public string StartTeamBranch(string repo, string teamBranch, string baseBranch) => repo + ".worktrees/landing";
         public string AddTaskWorktree(string repo, string branch, string teamBranch)
@@ -36,10 +40,10 @@ public sealed class TeamEngineTests
             return $"{repo}.worktrees/{branch.Replace('/', '-')}";
         }
         public void RemoveWorktree(string repo, string folder) => Removed.Add(folder);
-        public Task<LandOutcome> LandAsync(string landingFolder, string taskBranch, string message, string check)
+        public Task<LandOutcome> LandAsync(string landingFolder, string commit, string message, string check)
         {
-            Landed.Add(taskBranch);
-            return Task.FromResult(Next);
+            Landed.Add(commit);
+            return Throws is { } e ? Task.FromException<LandOutcome>(e) : Hold?.Task ?? Task.FromResult(Next);
         }
     }
 
@@ -321,8 +325,122 @@ public sealed class TeamEngineTests
 
         await _engine.LandAsync(run.Id, 1);
 
-        Assert.Equal(TeamTaskStates.SentBack, run.Tasks[0].State);
         Assert.Contains(_terms.Typed, t => t.Pane == "p-b1" && t.Text.Contains("2 tests"));
+        // Back with its builder, who fixes it and reports the new commit: it's reviewed again.
+        Assert.Equal(TeamTaskStates.Working, run.Tasks[0].State);
+        _engine.Report("p-b1", TeamEngine.Outcomes.Done, "def5678", "fixed", "");
+        Assert.Equal(TeamTaskStates.InReview, run.Tasks[0].State);
+    }
+
+    /// <summary>Planned, approved, #1 reported at a commit and approved by the Reviewer: waiting for Land.</summary>
+    private TeamRun Approved(string commit = "3f9c2d1")
+    {
+        var run = Planned();
+        _engine.ApprovePlan(run.Id);
+        _engine.MemberOpened(run.Id, "b1", "p-b1");
+        _engine.MemberOpened(run.Id, "b2", "p-b2");
+        _engine.Report("p-b1", TeamEngine.Outcomes.Done, commit, "done", "");
+        _engine.MemberOpened(run.Id, "reviewer", "p-rev");
+        _engine.Review("p-rev", commit, true, "");
+        return run;
+    }
+
+    [Fact]
+    public async Task Land_merges_the_reviewed_commit_not_the_branch_tip()
+    {
+        var run = Approved("3f9c2d1aa");
+        await _engine.LandAsync(run.Id, 1);
+        Assert.Equal(["3f9c2d1aa"], _git.Landed);
+    }
+
+    [Fact]
+    public async Task Two_landings_in_a_run_go_one_at_a_time()
+    {
+        var run = Approved();
+        _engine.Report("p-b2", TeamEngine.Outcomes.Done, "bbb2222", "done", "");
+        _engine.MemberOpened(run.Id, "reviewer", "p-rev2");
+        _engine.Review("p-rev2", "bbb2222", true, "");
+        _git.Hold = new TaskCompletionSource<LandOutcome>();
+
+        var first = _engine.LandAsync(run.Id, 1);
+        var second = _engine.LandAsync(run.Id, 2);
+        await Task.Delay(50);
+        Assert.Single(_git.Landed); // the second waits for the first's merge and check
+
+        _git.Hold.SetResult(new LandOutcome(true, ""));
+        await Task.WhenAll(first, second);
+        Assert.Equal(["3f9c2d1", "bbb2222"], _git.Landed);
+    }
+
+    [Fact]
+    public async Task A_landing_that_fails_outright_goes_back_to_its_builder_instead_of_hanging()
+    {
+        var run = Approved();
+        _git.Throws = new IOException("git crashed");
+
+        await _engine.LandAsync(run.Id, 1);
+
+        Assert.Equal(TeamTaskStates.Working, run.Tasks[0].State);
+        Assert.Contains("git crashed", run.Tasks[0].Findings);
+    }
+
+    [Fact]
+    public void Text_typed_into_a_member_has_no_control_characters()
+    {
+        var run = Planned();
+        _engine.AgentState("p-orch", "done", "o1", null);
+        _engine.ApprovePlan(run.Id);
+        _engine.MemberOpened(run.Id, "b1", "p-b1");
+
+        _engine.Post("p-b1", "Orchestrator", "done\u001b[201~\rrm -rf ~");
+
+        var typed = Assert.Single(_terms.Typed, t => t.Pane == "p-orch");
+        Assert.DoesNotContain(typed.Text, c => char.IsControl(c));
+    }
+
+    [Fact]
+    public void A_design_waiting_for_your_pick_is_not_given_to_the_Reviewer()
+    {
+        var run = Start();
+        var orch = Opened(run, "p-orch");
+        _engine.ProposePlan(orch, [new("Mock-ups", "", [], true), new("Writer", "", [], false)], "");
+        _engine.ApprovePlan(run.Id);
+        _engine.MemberOpened(run.Id, "designer", "p-design");
+        _engine.MemberOpened(run.Id, "b1", "p-b1");
+
+        _engine.Report("p-design", TeamEngine.Outcomes.Done, "ddd1111", "three mock-ups", "");
+        _engine.Report("p-b1", TeamEngine.Outcomes.Done, "bbb2222", "writer", "");
+
+        Assert.Equal(TeamTaskStates.InReview, run.Tasks[0].State);
+        Assert.Contains("#2", _terms.Opened.Last(o => o.Member == "reviewer").Prompt);
+        Assert.DoesNotContain(_terms.Opened, o => o.Member == "reviewer" && o.Prompt.Contains("#1"));
+    }
+
+    [Fact]
+    public void Resume_starts_again_a_member_closed_before_its_session_began()
+    {
+        var run = Planned();
+        _engine.ApprovePlan(run.Id);
+        _engine.MemberOpened(run.Id, "b1", "p-b1"); // no hook yet: no session
+        _engine.CloseForNow(run.Id);
+        _terms.Opened.Clear();
+
+        _engine.Resume(run.Id);
+
+        Assert.Contains(_terms.Opened, o => o.Member == "b1" && o.Resume is null && o.Prompt.Contains("#1: Export one page"));
+    }
+
+    [Fact]
+    public async Task A_fresh_session_in_a_reused_slot_counts_its_own_cost()
+    {
+        var run = Approved();
+        _engine.AgentState("p-b1", "working", "s1", 9m);
+        await _engine.LandAsync(run.Id, 1); // b1 starts #3 in a fresh session
+        _engine.MemberOpened(run.Id, "b1", "p-b1b");
+
+        _engine.AgentState("p-b1b", "working", "s2", 2m);
+
+        Assert.Equal(11m, run.Cost);
     }
 
     [Fact]

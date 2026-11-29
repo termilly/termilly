@@ -1,3 +1,6 @@
+using System.IO;
+using Termilly.Desktop.Services;
+
 namespace Termilly.Desktop.Teams;
 
 /// <summary>The run's flow: the plan, tasks starting, turns ending, reviews, and what you do (approve, answer, land, close).</summary>
@@ -63,6 +66,7 @@ internal sealed partial class TeamEngine
                 member.Pane = null;
             }
             member.Session = null;
+            member.Cost = 0; // a fresh session's cost starts at nothing
             var brief = role == TeamRoles.Designer ? TeamBriefs.Designer(run, task) : TeamBriefs.Builder(run, task);
             Launch(run, member, task.Folder, brief, readOnly: false);
         }
@@ -83,7 +87,7 @@ internal sealed partial class TeamEngine
         if (!task.Reminded)
         {
             task.Reminded = true;
-            terminals.Type(member.Pane!, TeamBriefs.ReportPlease(task));
+            TypeTo(member.Pane!, TeamBriefs.ReportPlease(task));
         }
         else if (run.Inbox.All(i => i.Kind != InboxKinds.NoReport || i.Task != number || i.Answer is not null))
         {
@@ -100,7 +104,7 @@ internal sealed partial class TeamEngine
             return false;
         }
         run.Pending.RemoveAll(p => p.Member == member.Id);
-        terminals.Type(member.Pane, string.Join(' ', lines));
+        TypeTo(member.Pane, string.Join(' ', lines));
         return true;
     }
 
@@ -116,12 +120,12 @@ internal sealed partial class TeamEngine
             member.State = MemberStates.Starting;
             // With no session to resume, a new one needs its brief first.
             var prompt = member.Session is null ? $"{BriefFor(run, member, task)}\n\n{text}" : text;
-            terminals.Open(new MemberLaunch(run.Id, member.Id, member.Name, member.Agent, member.Model, member.Role == TeamRoles.Reviewer, task?.Folder ?? run.Folder, prompt, member.Session, member.Shown));
+            terminals.Open(new MemberLaunch(run.Id, member.Id, member.Name, member.Agent, member.Model, member.Role == TeamRoles.Reviewer, task?.Folder ?? run.Folder, Plain(prompt), member.Session, member.Shown));
             return;
         }
         if (member.State is MemberStates.Waiting)
         {
-            terminals.Type(member.Pane, text);
+            TypeTo(member.Pane, text);
             member.QuietSince = null;
         }
         else
@@ -147,7 +151,7 @@ internal sealed partial class TeamEngine
         {
             return; // one review at a time; the next starts when this one ends
         }
-        if (run.Tasks.Where(t => t.State == TeamTaskStates.InReview && !t.Reviewing).OrderBy(t => t.Number).FirstOrDefault() is not { } task)
+        if (run.Tasks.Where(t => t.State == TeamTaskStates.InReview && !t.Reviewing && t.Role != TeamRoles.Designer).OrderBy(t => t.Number).FirstOrDefault() is not { } task)
         {
             return;
         }
@@ -165,6 +169,7 @@ internal sealed partial class TeamEngine
             reviewer.Pane = null;
         }
         reviewer.Session = null;
+        reviewer.Cost = 0;
         Say(run, TeamParties.Termilly, reviewer.Id, MessageKinds.Review, $"Review #{task.Number}");
         Launch(run, reviewer, task.Folder ?? run.Folder, TeamBriefs.Reviewer(run, task), readOnly: true);
     }
@@ -185,18 +190,33 @@ internal sealed partial class TeamEngine
     /// <summary>You pressed Land: the task is merged into the team branch and the check runs; it lands, or goes back to its builder.</summary>
     public async Task LandAsync(string runId, int number)
     {
-        string landing = "", branch = "", check = "", message = "";
+        string landing = "", commit = "", check = "", message = "";
         Change(runId, run =>
         {
             var task = TaskOf(run, number);
             TaskFlow.Land(task);
             Close(run, InboxKinds.Land, number, "Land");
             landing = run.LandingFolder;
-            branch = task.Branch!;
+            commit = task.Commit!; // what was reviewed, not what the branch has now
             check = run.Check;
             message = $"Team {run.Name}: #{task.Number} {task.Title}";
         });
-        var outcome = await git.LandAsync(landing, branch, message, check).ConfigureAwait(false);
+        // One landing at a time in a run: a failed check undoes its own merge, never another's.
+        var gate = _landings.GetOrAdd(runId, _ => new SemaphoreSlim(1, 1));
+        await gate.WaitAsync().ConfigureAwait(false);
+        LandOutcome outcome;
+        try
+        {
+            outcome = await git.LandAsync(landing, commit, message, check).ConfigureAwait(false);
+        }
+        catch (Exception e) when (e is IOException or ProcessTimeoutException or ProgramMissingException or InvalidOperationException)
+        {
+            outcome = new LandOutcome(false, $"Landing failed: {e.Message}");
+        }
+        finally
+        {
+            gate.Release();
+        }
         Change(runId, run => AfterLanding(run, TaskOf(run, number), outcome));
     }
 
@@ -209,6 +229,7 @@ internal sealed partial class TeamEngine
             Say(run, TeamParties.Termilly, builder?.Id ?? TeamParties.You, MessageKinds.SendBack, $"#{task.Number}: {outcome.Why}");
             if (builder is not null)
             {
+                TaskFlow.Start(task, builder.Id);
                 Deliver(run, builder, TeamBriefs.SentBack(task));
             }
             return;
@@ -254,110 +275,6 @@ internal sealed partial class TeamEngine
         else
         {
             Finish(run);
-        }
-    }
-
-    /// <summary>You closed the goal: every terminal closes; the team branch and its landing worktree stay for you.</summary>
-    public void CloseGoal(string runId) => Change(runId, run =>
-    {
-        Close(run, InboxKinds.Goal, null, "Closed");
-        Finish(run);
-    });
-
-    private void Finish(TeamRun run)
-    {
-        run.State = RunStates.Done;
-        CloseTerminals(run);
-        if (run.Todo is { } link)
-        {
-            todo.Done(link.Task);
-        }
-    }
-
-    private void CloseTerminals(TeamRun run)
-    {
-        foreach (var member in run.Members.Where(m => m.Pane is not null))
-        {
-            terminals.Close(member.Pane!);
-            member.Pane = null;
-            member.State = MemberStates.Off;
-        }
-    }
-
-    /// <summary>Close for now: the terminals close, their sessions are kept, and Resume opens them again where they were.</summary>
-    public void CloseForNow(string runId) => Change(runId, run =>
-    {
-        if (run.State is RunStates.Done or RunStates.Closed)
-        {
-            return;
-        }
-        run.ClosedFrom = run.State;
-        run.State = RunStates.Closed;
-        CloseTerminals(run);
-    });
-
-    /// <summary>Resume after Close for now: members that were on something resume their sessions; the rest wait for work.</summary>
-    public void Resume(string runId) => Change(runId, run =>
-    {
-        if (run.State != RunStates.Closed)
-        {
-            return;
-        }
-        run.State = run.ClosedFrom ?? RunStates.Running;
-        run.ClosedFrom = null;
-        foreach (var member in run.Members.Where(m => m.Session is not null && (m.Task is not null || m.Role == TeamRoles.Orchestrator)))
-        {
-            Deliver(run, member, "Termilly: the team is back after a break. Carry on where you were; read_board shows where things are.");
-        }
-        StartReady(run);
-    });
-
-    /// <summary>
-    /// Termilly started again: the members' terminals didn't survive it (they aren't saved). Those that were on
-    /// something resume their sessions, or start again on their task; the rest wait until they have work.
-    /// </summary>
-    public void AfterRestart()
-    {
-        foreach (var id in runs.All().Where(r => r.State is not (RunStates.Done or RunStates.Closed)).Select(r => r.Id))
-        {
-            Change(id, run =>
-            {
-                foreach (var member in run.Members)
-                {
-                    member.Pane = null;
-                    member.State = MemberStates.Off;
-                }
-                var busy = run.Members.Where(m => m.Task is not null || (m.Role == TeamRoles.Orchestrator && run.State is RunStates.Planning or RunStates.Running or RunStates.Paused));
-                foreach (var member in busy.ToList())
-                {
-                    Deliver(run, member, "Termilly restarted. Carry on where you were; read_board shows where things are.");
-                }
-            });
-        }
-    }
-
-    /// <summary>Pause: no new task starts; running ones go on. Again: tasks start as before.</summary>
-    public void Pause(string runId, bool paused) => Change(runId, run =>
-    {
-        if (paused && run.State == RunStates.Running)
-        {
-            run.State = RunStates.Paused;
-        }
-        else if (!paused && run.State == RunStates.Paused)
-        {
-            run.State = RunStates.Running;
-            Close(run, InboxKinds.Cost, null, "Resumed");
-            StartReady(run);
-        }
-    });
-
-    /// <summary>The run's Claude Code cost reached the team's limit: it pauses and asks you.</summary>
-    private void CheckCost(TeamRun run)
-    {
-        if (run.Team.CostLimit > 0 && run.Cost >= run.Team.CostLimit && run.State == RunStates.Running)
-        {
-            run.State = RunStates.Paused;
-            Ask(run, InboxKinds.Cost, null, TeamParties.Termilly, $"{run.Name} reached its cost limit (${run.Team.CostLimit:0.##}) and paused.");
         }
     }
 

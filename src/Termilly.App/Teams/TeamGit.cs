@@ -41,11 +41,12 @@ internal sealed class TeamGit(LocalGit git, IProcessRunner runner) : ITeamGit
         }
     }
 
-    public async Task<LandOutcome> LandAsync(string landingFolder, string taskBranch, string message, string check)
+    public async Task<LandOutcome> LandAsync(string landingFolder, string commit, string message, string check)
     {
+        var before = git.Text(landingFolder, GitCommands.RevParse, Head);
         try
         {
-            git.Text(landingFolder, GitCommands.Merge, "--no-ff", "-m", message, taskBranch);
+            git.Text(landingFolder, GitCommands.Merge, "--no-ff", "-m", message, commit);
         }
         catch (IOException e)
         {
@@ -54,11 +55,11 @@ internal sealed class TeamGit(LocalGit git, IProcessRunner runner) : ITeamGit
         }
         if (check.Length > 0)
         {
-            var result = await runner.RunAsync(CheckRequest(landingFolder, check)).ConfigureAwait(false);
-            if (!result.Succeeded)
+            var failed = await CheckAsync(landingFolder, check).ConfigureAwait(false);
+            if (failed is not null)
             {
-                TryUndo(landingFolder, GitCommands.Reset, "--hard", "HEAD~1");
-                return new LandOutcome(false, $"The check \"{check}\" failed after merging it: {Tail(result.Text + "\n" + result.Error)}");
+                TryUndo(landingFolder, GitCommands.Reset, "--hard", before);
+                return new LandOutcome(false, $"The check \"{check}\" failed after merging it: {failed}");
             }
         }
         return new LandOutcome(true, "", git.Text(landingFolder, GitCommands.RevParse, Head));
@@ -89,6 +90,24 @@ internal sealed class TeamGit(LocalGit git, IProcessRunner runner) : ITeamGit
         catch (IOException)
         {
             // nothing to undo (no merge in progress)
+        }
+    }
+
+    /// <summary>Runs the check: null when it passed, else what it said (or that it took too long, or couldn't start).</summary>
+    private async Task<string?> CheckAsync(string folder, string check)
+    {
+        try
+        {
+            var result = await runner.RunAsync(CheckRequest(folder, check)).ConfigureAwait(false);
+            return result.Succeeded ? null : Tail(result.Text + "\n" + result.Error);
+        }
+        catch (ProcessTimeoutException)
+        {
+            return $"it took longer than {CheckTimeout.TotalMinutes:0} minutes";
+        }
+        catch (ProgramMissingException e)
+        {
+            return e.Message;
         }
     }
 

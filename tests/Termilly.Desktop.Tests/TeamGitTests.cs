@@ -63,6 +63,23 @@ public sealed class TeamGitTests : IDisposable
     }
 
     [Fact]
+    public async Task The_reviewed_commit_lands_without_what_came_after_it()
+    {
+        var landing = _git.StartTeamBranch(Repo, "team/x", "main");
+        var folder = Task("team/x-1", "one.txt");
+        var reviewed = Git(folder, "rev-parse", "HEAD");
+        File.WriteAllText(Path.Combine(folder, "later.txt"), "after the review");
+        Git(folder, "add", ".");
+        Git(folder, "commit", "-q", "-m", "later");
+
+        var outcome = await _git.LandAsync(landing, reviewed[..7], "Team x: #1", "");
+
+        Assert.True(outcome.Ok, outcome.Why);
+        Assert.True(File.Exists(Path.Combine(landing, "one.txt")));
+        Assert.False(File.Exists(Path.Combine(landing, "later.txt")));
+    }
+
+    [Fact]
     public async Task A_failed_check_undoes_the_merge_and_says_why()
     {
         var landing = _git.StartTeamBranch(Repo, "team/x", "main");

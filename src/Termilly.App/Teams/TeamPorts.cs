@@ -32,8 +32,8 @@ internal interface ITeamGit
     string AddTaskWorktree(string repo, string branch, string teamBranch);
     /// <summary>Removes a landed task's worktree (and keeps its branch).</summary>
     void RemoveWorktree(string repo, string folder);
-    /// <summary>Merges a task's branch into the team branch in the landing worktree, then runs the check there.</summary>
-    Task<LandOutcome> LandAsync(string landingFolder, string taskBranch, string message, string check);
+    /// <summary>Merges a task's reviewed commit into the team branch in the landing worktree, then runs the check there.</summary>
+    Task<LandOutcome> LandAsync(string landingFolder, string commit, string message, string check);
 }
 
 /// <summary>What the page shows of teams: runs as they change, and what needs you (notification center, phone).</summary>

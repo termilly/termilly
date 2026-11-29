@@ -1,0 +1,109 @@
+namespace Termilly.Desktop.Teams;
+
+/// <summary>A run's life besides its tasks: closing the goal, Close for now and Resume, a restart, Pause, the cost limit.</summary>
+internal sealed partial class TeamEngine
+{
+    /// <summary>You closed the goal: every terminal closes; the team branch and its landing worktree stay for you.</summary>
+    public void CloseGoal(string runId) => Change(runId, run =>
+    {
+        Close(run, InboxKinds.Goal, null, "Closed");
+        Finish(run);
+    });
+
+    private void Finish(TeamRun run)
+    {
+        run.State = RunStates.Done;
+        CloseTerminals(run);
+        if (run.Todo is { } link)
+        {
+            todo.Done(link.Task);
+        }
+    }
+
+    private void CloseTerminals(TeamRun run)
+    {
+        foreach (var member in run.Members.Where(m => m.Pane is not null))
+        {
+            terminals.Close(member.Pane!);
+            member.Pane = null;
+            member.State = MemberStates.Off;
+        }
+    }
+
+    /// <summary>Close for now: the terminals close, their sessions are kept, and Resume opens them again where they were.</summary>
+    public void CloseForNow(string runId) => Change(runId, run =>
+    {
+        if (run.State is RunStates.Done or RunStates.Closed)
+        {
+            return;
+        }
+        run.ClosedFrom = run.State;
+        run.State = RunStates.Closed;
+        CloseTerminals(run);
+    });
+
+    /// <summary>Resume after Close for now: members that were on something resume their sessions; the rest wait for work.</summary>
+    public void Resume(string runId) => Change(runId, run =>
+    {
+        if (run.State != RunStates.Closed)
+        {
+            return;
+        }
+        run.State = run.ClosedFrom ?? RunStates.Running;
+        run.ClosedFrom = null;
+        foreach (var member in run.Members.Where(m => m.Task is not null || m.Role == TeamRoles.Orchestrator))
+        {
+            Deliver(run, member, "Termilly: the team is back after a break. Carry on where you were; read_board shows where things are.");
+        }
+        StartReady(run);
+    });
+
+    /// <summary>
+    /// Termilly started again: the members' terminals didn't survive it (they aren't saved). Those that were on
+    /// something resume their sessions, or start again on their task; the rest wait until they have work.
+    /// </summary>
+    public void AfterRestart()
+    {
+        foreach (var id in runs.All().Where(r => r.State is not (RunStates.Done or RunStates.Closed)).Select(r => r.Id))
+        {
+            Change(id, run =>
+            {
+                foreach (var member in run.Members)
+                {
+                    member.Pane = null;
+                    member.State = MemberStates.Off;
+                }
+                var busy = run.Members.Where(m => m.Task is not null || (m.Role == TeamRoles.Orchestrator && run.State is RunStates.Planning or RunStates.Running or RunStates.Paused));
+                foreach (var member in busy.ToList())
+                {
+                    Deliver(run, member, "Termilly restarted. Carry on where you were; read_board shows where things are.");
+                }
+            });
+        }
+    }
+
+    /// <summary>Pause: no new task starts; running ones go on. Again: tasks start as before.</summary>
+    public void Pause(string runId, bool paused) => Change(runId, run =>
+    {
+        if (paused && run.State == RunStates.Running)
+        {
+            run.State = RunStates.Paused;
+        }
+        else if (!paused && run.State == RunStates.Paused)
+        {
+            run.State = RunStates.Running;
+            Close(run, InboxKinds.Cost, null, "Resumed");
+            StartReady(run);
+        }
+    });
+
+    /// <summary>The run's Claude Code cost reached the team's limit: it pauses and asks you.</summary>
+    private void CheckCost(TeamRun run)
+    {
+        if (run.Team.CostLimit > 0 && run.Cost >= run.Team.CostLimit && run.State == RunStates.Running)
+        {
+            run.State = RunStates.Paused;
+            Ask(run, InboxKinds.Cost, null, TeamParties.Termilly, $"{run.Name} reached its cost limit (${run.Team.CostLimit:0.##}) and paused.");
+        }
+    }
+}

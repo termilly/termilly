@@ -23,6 +23,8 @@ internal sealed partial class TeamEngine(
     private const string TeamBranchPrefix = "team/";
 
     private readonly Lock _lock = new();
+    /// <summary>Each run's landings, one at a time.</summary>
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, SemaphoreSlim> _landings = new();
 
     public IReadOnlyList<TeamDefinition> Teams() => teams.All();
 
@@ -161,7 +163,7 @@ internal sealed partial class TeamEngine(
         if (waiting)
         {
             orchestrator.Reminders++;
-            terminals.Type(orchestrator.Pane, TeamBriefs.Reminder);
+            TypeTo(orchestrator.Pane, TeamBriefs.Reminder);
         }
     }
 
@@ -271,6 +273,12 @@ internal sealed partial class TeamEngine(
     private static RunMember? Find(TeamRun run, string role) => run.Members.FirstOrDefault(m => m.Role == role);
 
     private void Say(TeamRun run, string from, string to, string kind, string text) => run.Messages.Add(new TeamMessage(from, to, kind, text, clock.GetUtcNow()));
+
+    /// <summary>A line as it's typed into an agent: control characters (a paste's end, Esc, Enter) become spaces.</summary>
+    internal static string Plain(string text) => new([.. text.Select(c => char.IsControl(c) ? ' ' : c)]);
+
+    /// <summary>Types a line into a member's terminal, as plain text.</summary>
+    private void TypeTo(string pane, string text) => terminals.Type(pane, Plain(text));
 
     private string NewId() => $"i{clock.GetUtcNow().ToUnixTimeMilliseconds():x}{Guid.NewGuid().ToString("N")[..4]}";
 }
