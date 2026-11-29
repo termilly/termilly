@@ -348,8 +348,9 @@ function recordHistory(tab) {
  * Moves a tab to another workspace; its shell keeps running.
  * @param {Tab} tab
  * @param {string} targetWsId
+ * @param {{ follow?: boolean }} [options] follow: that workspace is shown too (by default)
  */
-export function moveTab(tab, targetWsId) {
+export function moveTab(tab, targetWsId, { follow = true } = {}) {
   const from = /** @type {Workspace} */ (wsById(tab.wsId));
   const to = wsById(targetWsId);
   if (!to || from === to) return;
@@ -361,7 +362,8 @@ export function moveTab(tab, targetWsId) {
   to.focusId = tab.id;
   renderWorkspace(from);
   renderWorkspace(to);
-  switchWorkspace(to.id);
+  // A team member shown or hidden in the Teams window stays out of the sidebar's workspaces (js/teamterminals.js).
+  if (follow) switchWorkspace(to.id);
   persist();
 }
 
@@ -759,7 +761,7 @@ export function moveFocus(direction) {
 // ---- Rendering ----
 
 export function renderAll() {
-  for (const ws of [...state.workspaces, ...state.remoteSpaces]) renderWorkspace(ws);
+  for (const ws of [...state.workspaces, ...state.remoteSpaces, ...state.teamSpaces]) renderWorkspace(ws);
   for (const [wsId, layer] of layers) {
     if (!wsById(wsId)) {
       layer.remove();
@@ -813,6 +815,19 @@ const opensFirst = (ws, tab) => !!tab.windowed || (ws.id === state.activeId && w
 function takeBackHeader(tab) {
   const { el, header } = /** @type {TabView} */ (tab.view);
   if (header && header.parentElement !== el) el.prepend(header);
+}
+
+/**
+ * Lends a workspace's terminals to another place on the page, or a window of its own (an agent team run's, in the
+ * Teams window: js/teamspanel.js): its layer goes there, drawn as before, and its terminals are told where they are now.
+ * @param {Workspace} ws
+ * @param {HTMLElement} place
+ */
+export function lendLayer(ws, place) {
+  const layer = layerOf(ws);
+  if (layer.parentElement !== place) place.append(layer);
+  renderWorkspace(ws);
+  for (const tab of tabsOf(ws)) rehome(tab);
 }
 
 /**

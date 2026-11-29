@@ -1,0 +1,105 @@
+// @ts-check
+// Agent team members' terminals, which the host asks the page to open, type into and close (Features/Teams.cs). Each run
+// has two workspaces of its own, never in the sidebar and never saved: the terminals you show in the Teams window, and
+// the hidden ones, which run all the same. Members start hidden unless the run was started with them shown.
+
+import { PAGE, HOST } from './protocol.js';
+import { send, onHost } from './host.js';
+import { state, on, emit, newId, defaultProfile, EVENTS } from './store.js';
+import { newTab, closeTab, moveTab, lendLayer } from './panes.js';
+import { commandLine } from './quoting.js';
+import { beforeEnter } from './enterwait.js';
+import { PROFILE_ICON, TEAM_AGENT, TEAM_ACTION } from './constants.js';
+import { teamAction, TEAM_ID } from './teamstate.js';
+
+/** What a member's terminal has in its environment: its MCP server offers the team tools (Shared/HookMessage.cs). */
+const TEAM_ENV = 'TERMILLY_TEAM';
+const PASTE = Object.freeze({ start: '\x1b[200~', end: '\x1b[201~' });
+const SPACE_COLOR = '#5ec4b6';
+/** The agents' own flags a member starts with. */
+const FLAG = Object.freeze({ claudeModel: '--model', codexModel: '-m', codexSandbox: '--sandbox', readOnly: 'read-only', plan: '--permission-mode', planMode: 'plan', resume: '--resume', codexResume: 'resume' });
+
+/**
+ * A run's workspace: its shown terminals, or its hidden ones; made when first needed.
+ * @param {string} run
+ * @param {boolean} shown
+ * @returns {Workspace}
+ */
+export function teamSpace(run, shown) {
+  const found = state.teamSpaces.find(w => w.team?.run === run && w.team.shown === shown);
+  if (found) return found;
+  const ws = /** @type {Workspace} */ ({ id: newId(TEAM_ID), name: shown ? 'Team' : 'Team (hidden)', color: SPACE_COLOR, cwd: null, focusId: null, root: null, team: { run, shown } });
+  state.teamSpaces.push(ws);
+  return ws;
+}
+
+/**
+ * A member's terminal, when it's open.
+ * @param {string} run
+ * @param {string} member
+ */
+export const memberTab = (run, member) => [...state.tabs.values()].find(t => t.team?.run === run && t.team.member === member) ?? null;
+
+/**
+ * The words that start a member's agent: its model, read-only for the Reviewer, its session resumed when there's one,
+ * and its brief as the first prompt (one line: PowerShell 5.1 breaks an argument at a double quote, so it has none).
+ * @param {{ agent: string, model: string, readOnly: boolean, prompt: string, resume: string | null }} m
+ */
+function agentWords({ agent, model, readOnly, prompt, resume }) {
+  const text = prompt.replace(/\s*\r?\n\s*/g, ' ').replaceAll('"', "'");
+  if (agent === TEAM_AGENT.codex) {
+    const flags = [...(model ? [FLAG.codexModel, model] : []), ...(readOnly ? [FLAG.codexSandbox, FLAG.readOnly] : [])];
+    return resume ? [TEAM_AGENT.codex, FLAG.codexResume, ...flags, resume, text] : [TEAM_AGENT.codex, ...flags, text];
+  }
+  return [TEAM_AGENT.claude, ...(model ? [FLAG.claudeModel, model] : []), ...(readOnly ? [FLAG.plan, FLAG.planMode] : []), ...(resume ? [FLAG.resume, resume] : []), text];
+}
+
+onHost(HOST.teamOpen, m => {
+  const ws = teamSpace(m.run, m.shown);
+  const profileId = defaultProfile();
+  const profile = state.profiles.find(p => p.id === profileId);
+  const shell = profile?.shellIcon ?? profile?.icon ?? PROFILE_ICON.powerShell;
+  const tab = newTab({ wsId: ws.id, profile: profileId, cwd: m.folder, name: m.name, command: commandLine(agentWords(m), shell), env: { [TEAM_ENV]: m.run } });
+  tab.team = { run: m.run, member: m.member };
+  tab.noHistory = true;
+  send(PAGE.teamMemberOpened, { run: m.run, member: m.member, pane: tab.id });
+  emit(EVENTS.teams);
+});
+
+onHost(HOST.teamType, async m => {
+  const tab = state.tabs.get(m.pane);
+  if (!tab) return;
+  // Pasted, then Enter once the agent has taken it in (an Enter in the paste only adds a line).
+  send(PAGE.input, { id: tab.id, data: `${PASTE.start}${m.text.replace(/\s*\r?\n\s*/g, ' ')}${PASTE.end}` });
+  await beforeEnter(tab);
+  send(PAGE.input, { id: tab.id, data: '\r' });
+});
+
+onHost(HOST.teamClose, m => {
+  const tab = state.tabs.get(m.pane);
+  if (tab) closeTab(tab);
+});
+
+on(EVENTS.tabClosed, (/** @type {Tab} */ tab) => {
+  if (tab.team) send(PAGE.teamMemberClosed, { pane: tab.id });
+});
+
+/**
+ * Shows a member's terminal in the Teams window, or hides it (it keeps running either way).
+ * @param {string} run
+ * @param {string} member
+ * @param {boolean} shown
+ */
+export function showMember(run, member, shown) {
+  const tab = memberTab(run, member);
+  if (tab) moveTab(tab, teamSpace(run, shown).id, { follow: false });
+  teamAction(run, TEAM_ACTION.show, { member, shown }).catch(() => {});
+  emit(EVENTS.teams);
+}
+
+/**
+ * Puts a run's shown terminals in a place in the Teams window.
+ * @param {string} run
+ * @param {HTMLElement} place
+ */
+export const lendTerminals = (run, place) => lendLayer(teamSpace(run, true), place);

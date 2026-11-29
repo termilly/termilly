@@ -16,6 +16,8 @@ import { implement, implementPlaceIn, implementing, cantImplement, planOf, ALREA
 import { planWords } from './todoplan.js';
 import { markWorktree } from './worktree.js';
 import { issueBranch, issueDetails } from './githubtext.js';
+import { dropdown } from './popups.js';
+import { teamChoices, implementWithTeam } from './teamtodo.js';
 
 /** @typedef {import('./github.js').Issue} Issue */
 /** @typedef {import('./github.js').IssueContext} IssueContext */
@@ -23,7 +25,11 @@ import { issueBranch, issueDetails } from './githubtext.js';
 /** How much of an issue's text goes into its task's details (the agent can read the rest on GitHub). */
 const DETAILS_MOST = 4000;
 /** The Implement dialog's fields (their names). */
-const FIELD = Object.freeze({ branch: 'branch', base: 'base', worktree: 'worktree' });
+const FIELD = Object.freeze({ branch: 'branch', base: 'base', worktree: 'worktree', who: 'who' });
+/** The worktree's branch fields, hidden unless it's made in one. */
+const BRANCH_FIELDS = '.gh-branch-fields';
+/** "Who does it": the To do list's plan, else an agent team by its id (js/teamtodo.js). */
+const LIST_PLAN = '';
 
 /** @param {string} path */
 const folderKey = path => path.replace(/\\/g, '/').replace(/\/+$/, '').toLowerCase();
@@ -70,6 +76,7 @@ export function addIssueTask(issue, ctx) {
 function implementHtml(issue, ctx, plan) {
   return `<h3>Implement #${issue.number}</h3>
     <p class="dialog-sub">${escapeHtml(issue.title)}</p>
+    ${teamChoices().length ? `<label class="dialog-field">Who does it<select name="${FIELD.who}" aria-label="Who does it"><option value="${LIST_PLAN}">${escapeHtml(plan)}</option>${teamChoices().map(t => `<option value="${escapeHtml(t.id)}">${escapeHtml(t.name)}, an agent team</option>`).join('')}</select></label>` : ''}
     <label class="dialog-check"><input type="checkbox" name="${FIELD.worktree}" checked> In its own worktree, on a new branch</label>
     <div class="gh-branch-fields">
       <label class="dialog-field">Branch<input class="field" name="${FIELD.branch}" value="${escapeHtml(issueBranch(issue))}" spellcheck="false"></label>
@@ -108,10 +115,25 @@ export function openImplementIssue(issue, ctx) {
     const error = find(dialog, '[data-error]');
     const inWorktree = () => /** @type {HTMLInputElement} */ (find(dialog, `[name=${FIELD.worktree}]`)).checked;
     find(dialog, `[name=${FIELD.worktree}]`).addEventListener('change', () => {
-      find(dialog, '.gh-branch-fields').hidden = !inWorktree();
+      find(dialog, BRANCH_FIELDS).hidden = !inWorktree();
     });
+    // A team makes its own branches and worktrees: the worktree choice is the list plan's.
+    const who = /** @type {HTMLSelectElement | null} */ (dialog.querySelector(`[name=${FIELD.who}]`));
+    if (who) {
+      dropdown(who);
+      who.addEventListener('change', () => {
+        const team = who.value !== LIST_PLAN;
+        find(dialog, '.dialog-check').hidden = team;
+        find(dialog, BRANCH_FIELDS).hidden = team || !inWorktree();
+      });
+    }
     const submit = async () => {
       if (ok.disabled) return;
+      if (who && who.value !== LIST_PLAN) {
+        const { ref, task } = addIssueTask(issue, ctx);
+        implementWithTeam({ team: who.value, task, owner: ref.id, folder: ctx.root });
+        return close(true);
+      }
       if (!implementPlaceIn(listFor(ctx.root), ctx.root)) return showError(error, cantImplement(listFor(ctx.root)));
       ok.disabled = true;
       const worktree = inWorktree() ? await makeWorktree(dialog, ctx) : null;

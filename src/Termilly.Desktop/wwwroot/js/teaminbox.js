@@ -1,0 +1,73 @@
+// @ts-check
+// The notification center's Teams tab (js/inboxpanel.js): a group per run with what waits on you, answered right there
+// (Land, a question's choices, a reply), what its members said to each other below, and Open for the Teams window.
+
+import { escapeHtml } from './ui.js';
+import { showToast, TOAST } from './toasts.js';
+import { TEAM_INBOX, TEAM_ACTION, TEAM_TASK_STATE } from './constants.js';
+import { liveRuns, needsYou, teamAction, runById } from './teamstate.js';
+import { nameOf } from './teamviews.js';
+import { openTeams } from './teamspanel.js';
+
+/** Open the Teams window at a run: a button's action besides TEAM_ACTION. */
+const OPEN = 'open';
+/** What members said to each other, shown under a run. */
+const BETWEEN = 3;
+
+/** How many things wait on you in teams: the tab's count. */
+export const teamsWaiting = () => needsYou().length;
+
+/**
+ * One thing waiting on you, with what you can do about it here.
+ * @param {import('./teamstate.js').TeamRun} run
+ * @param {import('./teamstate.js').InboxItem} item
+ */
+function rowHtml(run, item) {
+  const at = `data-team-run="${escapeHtml(run.id)}" data-team-item="${escapeHtml(item.id)}"`;
+  const act = (/** @type {string} */ action, /** @type {string} */ label, extra = '', primary = false) => `<button class="btn${primary ? ' primary' : ''}" data-team-act="${action}" ${at} ${extra}>${escapeHtml(label)}</button>`;
+  const open = act(OPEN, item.kind === TEAM_INBOX.plan ? 'Open the plan' : 'Open run');
+  const tools = (() => {
+    switch (item.kind) {
+      case TEAM_INBOX.land: return act(TEAM_ACTION.land, 'Land', `data-task="${item.task}"`, true) + open;
+      case TEAM_INBOX.goal: return act(TEAM_ACTION.closeGoal, 'Close the goal', '', true) + open;
+      case TEAM_INBOX.cost: return act(TEAM_ACTION.unpause, 'Go on', '', true) + open;
+      case TEAM_INBOX.plan: return act(TEAM_ACTION.approve, 'Approve', '', true) + open;
+      case TEAM_INBOX.question:
+        return `${item.choices.map(c => act(TEAM_ACTION.answer, c, `data-choice="${escapeHtml(c)}"`, c === item.recommended)).join('')}
+          <input class="input" data-team-text="${escapeHtml(item.id)}" placeholder="Reply">${act(TEAM_ACTION.answer, 'Reply')}`;
+      default: return open;
+    }
+  })();
+  return `<div class="inbox-team-row"><div class="inbox-team-from">${escapeHtml(nameOf(run, item.from))}${item.task ? ` <span class="tm-tnum">#${item.task}</span>` : ''}</div>
+    <div class="inbox-team-text">${escapeHtml(item.text)}</div><div class="inbox-team-tools">${tools}</div></div>`;
+}
+
+/** The Teams tab's groups, or a line saying nothing waits. */
+export function teamsFeedHtml() {
+  const runs = liveRuns();
+  if (!runs.length) return '<div class="inbox-empty">No team is running</div>';
+  return runs.map(run => {
+    const items = run.inbox.filter(i => i.forYou && !i.answer);
+    const landed = run.tasks.filter(t => t.state === TEAM_TASK_STATE.landed).length;
+    const between = run.messages.slice(-BETWEEN).map(m => `<div><b>${escapeHtml(nameOf(run, m.from))}</b> to ${escapeHtml(nameOf(run, m.to))}: ${escapeHtml(m.text)}</div>`).join('');
+    return `<div class="inbox-team"><div class="inbox-team-head" data-team-act="${OPEN}" data-team-run="${escapeHtml(run.id)}">${escapeHtml(run.name)}
+      <span class="inbox-team-meta">${escapeHtml(run.team.name)} · ${landed}/${run.tasks.length}</span>${items.length ? `<span class="tm-need">${items.length}</span>` : ''}</div>
+      ${items.map(i => rowHtml(run, i)).join('')}${between ? `<div class="inbox-team-between">${between}</div>` : ''}</div>`;
+  }).join('');
+}
+
+/**
+ * A click on one of the Teams tab's buttons.
+ * @param {HTMLElement} el
+ */
+export function teamFeedClick(el) {
+  const runId = el.dataset.teamRun ?? '';
+  const action = el.dataset.teamAct ?? '';
+  if (action === OPEN || !runById(runId)) return openTeams({ run: runId });
+  const item = el.dataset.teamItem;
+  const field = /** @type {HTMLInputElement | null} */ (item ? el.parentElement?.querySelector(`[data-team-text="${item}"]`) ?? null : null);
+  const text = el.dataset.choice ?? field?.value.trim() ?? '';
+  if (action === TEAM_ACTION.answer && !text) return field?.focus();
+  const task = el.dataset.task ? Number(el.dataset.task) : undefined;
+  teamAction(runId, action, { item, text, task }).catch((/** @type {Error} */ e) => showToast({ text: e.message, state: TOAST.failed }));
+}

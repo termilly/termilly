@@ -12,6 +12,9 @@ internal sealed record PlannedTask(string Title, string Details, IReadOnlyList<i
 /// </summary>
 internal sealed partial class TeamEngine
 {
+    /// <summary>How many of the latest messages the board shows.</summary>
+    private const int BoardMessages = 8;
+
     /// <summary>The words report_task takes for a task's outcome.</summary>
     public static class Outcomes
     {
@@ -35,7 +38,7 @@ internal sealed partial class TeamEngine
         {
             b.AppendLine(CultureInfo.InvariantCulture, $"Open: {item.Kind}{(item.Task is { } t ? $" #{t}" : "")}: {item.Text}{(item.ForYou ? " (with the user)" : " (for you)")}");
         }
-        foreach (var message in run.Messages.TakeLast(8))
+        foreach (var message in run.Messages.TakeLast(BoardMessages))
         {
             b.AppendLine(CultureInfo.InvariantCulture, $"{message.From} to {message.To}: {message.Text}");
         }

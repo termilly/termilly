@@ -1,0 +1,112 @@
+// @ts-check
+// Agent teams as the host keeps them (Teams/TeamEngine.cs): the teams, the runs, and asking the host to start a run or
+// do something in one. The page only shows them; every rule is the host's.
+
+import { PAGE, HOST } from './protocol.js';
+import { send, onHost } from './host.js';
+import { emit, newId, EVENTS } from './store.js';
+import { RUN_STATE } from './constants.js';
+
+/**
+ * @typedef {{ role: string, agent: string, model: string, starts: string }} TeamMemberSpec
+ * @typedef {{ plan: boolean, land: boolean, goal: boolean }} TeamAsks
+ * @typedef {{ id: string, name: string, members: TeamMemberSpec[], asks: TeamAsks, buildersAtOnce: number, costLimit: number,
+ *   sleepAfterMinutes: number, builtIn?: boolean }} TeamDefinition
+ * @typedef {{ number: number, title: string, details: string, role: string, after: number[], state: string, member: string | null,
+ *   folder: string | null, branch: string | null, commit: string | null, summary: string | null, findings: string | null,
+ *   answers: string[], rounds: number }} RunTask
+ * @typedef {{ id: string, role: string, agent: string, model: string, name: string, pane: string | null, session: string | null,
+ *   task: number | null, state: string, doing: string, shown: boolean, cost: number }} RunMember
+ * @typedef {{ id: string, kind: string, task: number | null, from: string, text: string, choices: string[], recommended: string | null,
+ *   at: string, forYou: boolean, answer: string | null }} InboxItem
+ * @typedef {{ from: string, to: string, kind: string, text: string, at: string }} TeamMessage
+ * @typedef {{ id: string, teamId: string, team: TeamDefinition, goal: string, name: string, folder: string, baseBranch: string,
+ *   teamBranch: string, check: string, state: string, showTerminals: boolean, tasks: RunTask[], members: RunMember[],
+ *   inbox: InboxItem[], messages: TeamMessage[], planNote: string, cost: number, started: string,
+ *   todo: { task: string, owner: string | null } | null }} TeamRun
+ */
+
+/** What the page knows of teams: filled from the host when the Teams window first opens, then kept up as runs change. */
+export const teams = {
+  /** @type {TeamDefinition[]} */ list: [],
+  /** @type {TeamRun[]} */ runs: [],
+  loaded: false,
+};
+
+/** Runs that can still need you or do something: not done. */
+export const liveRuns = () => teams.runs.filter(r => r.state !== RUN_STATE.done);
+
+/** @param {string} id */
+export const runById = id => teams.runs.find(r => r.id === id) ?? null;
+
+/** What's open for you across runs (the Teams button's count, the notification center's Teams tab). */
+export const needsYou = () => liveRuns().flatMap(run => run.inbox.filter(i => i.forYou && !i.answer).map(item => ({ run, item })));
+
+/** Asks the host for the teams and runs (once; after that they come as they change). */
+export function loadTeams() {
+  if (teams.loaded) return;
+  send(PAGE.teamsLoad, {});
+}
+
+onHost(HOST.teamsState, m => {
+  teams.list = /** @type {TeamDefinition[]} */ (m.teams);
+  teams.runs = /** @type {TeamRun[]} */ (m.runs);
+  teams.loaded = true;
+  emit(EVENTS.teams);
+});
+
+onHost(HOST.teamRun, m => {
+  const run = /** @type {TeamRun} */ (m.run);
+  const at = teams.runs.findIndex(r => r.id === run.id);
+  if (at < 0) teams.runs.push(run);
+  else teams.runs[at] = run;
+  emit(EVENTS.teams, run);
+});
+
+/** What ids made here for teams start with (requests, a run's workspaces, a new team). */
+export const TEAM_ID = 'team';
+
+/** Requests waiting for the host's answer, by id. @type {Map<string, (error: string | null, run?: string | null) => void>} */
+const waiting = new Map();
+
+/**
+ * Waits for the host's answer to a request.
+ * @param {(requestId: string) => void} ask
+ * @returns {Promise<string | null>} the run's id for a start
+ */
+function request(ask) {
+  const requestId = newId(TEAM_ID);
+  return new Promise((resolve, reject) => {
+    waiting.set(requestId, (error, run) => (error ? reject(new Error(error)) : resolve(run ?? null)));
+    ask(requestId);
+  });
+}
+
+/** @param {{ requestId: string, error?: string | null, run?: string | null }} m */
+function answered(m) {
+  const done = waiting.get(m.requestId);
+  waiting.delete(m.requestId);
+  done?.(m.error ?? null, m.run);
+}
+onHost(HOST.teamStarted, answered);
+onHost(HOST.teamDone, answered);
+
+/**
+ * Starts a run; resolves with its id, or rejects with why not.
+ * @param {{ teamId: string, goal: string, folder: string, baseBranch?: string, check?: string, show?: boolean, todoTask?: string | null, todoOwner?: string | null }} start
+ */
+export const startRun = start => request(requestId => send(PAGE.teamStart, { requestId, baseBranch: '', check: '', show: false, ...start }));
+
+/**
+ * Something you do in a run (TEAM_ACTION); resolves once done, or rejects with why not.
+ * @param {string} run
+ * @param {string} action
+ * @param {{ task?: number, item?: string, text?: string, member?: string, shown?: boolean }} [fields]
+ */
+export const teamAction = (run, action, fields = {}) => request(requestId => send(PAGE.teamAction, { requestId, run, action, ...fields }));
+
+/** @param {TeamDefinition} team */
+export const saveTeam = team => send(PAGE.teamsSave, { team });
+
+/** @param {string} id */
+export const deleteTeam = id => send(PAGE.teamsDelete, { id });

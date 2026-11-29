@@ -12,7 +12,7 @@ import { planRowsHtml, planClicked } from './planrows.js';
 /** @typedef {import('./todoplan.js').ImplementPlan} ImplementPlan */
 
 /** What a control on the card does. */
-const CARD = Object.freeze({ run: 'run', keep: 'keep', start: 'start' });
+const CARD = Object.freeze({ run: 'run', keep: 'keep', start: 'start', team: 'team' });
 /**
  * What the card is opened with.
  * @typedef {object} CardOptions
@@ -23,6 +23,8 @@ const CARD = Object.freeze({ run: 'run', keep: 'keep', start: 'start' });
  * @property {boolean} keep whether "Use for this list from now on" starts ticked
  * @property {string} [where] where it runs, when that isn't this computer: an SSH host's name
  * @property {(plan: ImplementPlan, keep: boolean) => void} start
+ * @property {readonly { id: string, name: string }[]} [teams] agent teams that can take it instead (js/teamtodo.js)
+ * @property {(team: string) => void} [team] starts a team run on it
  */
 
 /**
@@ -35,6 +37,7 @@ function cardHtml(options, plan, keep) {
   return `<div class="tc-head"><b>Implement${options.where ? ` on ${escapeHtml(options.where)}` : ''}</b><span>${escapeHtml(options.title)}</span></div>
     ${planRowsHtml(plan, options)}
     <div class="tc-row"><span class="tc-label">Run</span><div><span class="seg">${RUN_NAMES.map(([run, label]) => `<button type="button" data-card="${CARD.run}" data-run="${run}" class="${plan.run === run ? 'on' : ''}" aria-pressed="${plan.run === run}">${label}</button>`).join('')}</span></div></div>
+    ${options.teams?.length && options.team ? `<div class="tc-row"><span class="tc-label">Or a team</span><div class="tc-teams">${options.teams.map(t => `<button type="button" class="btn small" data-card="${CARD.team}" data-team="${escapeHtml(t.id)}">${escapeHtml(t.name)}</button>`).join('')}</div></div>` : ''}
     <div class="tc-foot"><label class="tc-keep" title="Start then also keeps this as the list’s plan: the card opens with it next time. Without it, only this run uses it."><input type="checkbox" data-card="${CARD.keep}"${keep ? ' checked' : ''}> Use for this list from now on</label>
       <button type="button" class="btn small primary" data-card="${CARD.start}">Start</button></div>`;
 }
@@ -71,6 +74,9 @@ export function openImplementCard(at, options) {
     } else if (what === CARD.start) {
       closePopover(card);
       options.start(plan, keep);
+    } else if (what === CARD.team && control.dataset.team) {
+      closePopover(card);
+      options.team?.(control.dataset.team);
     }
   });
   openPopover(card, at, { dynamic: true, refocus: () => at.focus() });

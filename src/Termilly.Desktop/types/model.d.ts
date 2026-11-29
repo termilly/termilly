@@ -85,6 +85,8 @@ interface WorkspaceBackground {
 interface Workspace {
   id: string;
   name: string;
+  /** An agent team run's: its shown terminals, or those hidden (js/teamterminals.js). */
+  team?: { run: string, shown: boolean };
   color: string;
   /** Its folder: where its terminals start. */
   cwd: string | null;
@@ -172,6 +174,8 @@ interface Tab {
   id: string;
   /** The workspace it's in. */
   wsId: string;
+  /** An agent team member's terminal: its run and member (js/teamterminals.js). */
+  team?: { run: string, member: string };
   /** The shell profile it runs. */
   profile: string;
   /** Its own name; null shows the shell's. */

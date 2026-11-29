@@ -59,7 +59,7 @@ internal sealed partial class Worktrees(LocalGit git)
         {
             throw new IOException($"{path} already exists.");
         }
-        var arguments = new List<string> { GitCommands.Worktree, GitCommands.Add, "-b", branch, path };
+        var arguments = new List<string> { GitCommands.Worktree, GitCommands.Add, GitCommands.Options.NewBranch, branch, path };
         if (!string.IsNullOrWhiteSpace(start))
         {
             arguments.Add(git.Text(repo, GitCommands.RevParse, GitCommands.Verify, GitCommands.Options.EndOfOptions, start + "^{commit}"));
@@ -142,7 +142,7 @@ internal sealed partial class Worktrees(LocalGit git)
     /// <summary>The worktree's branch, whether it's merged into the repository's checked-out branch, and uncommitted changes.</summary>
     public WorktreeStatus Status(string repo, string path, string branch)
     {
-        var baseBranch = git.Text(repo, GitCommands.RevParse, "--abbrev-ref", GitCommands.Head);
+        var baseBranch = git.Text(repo, GitCommands.RevParse, GitCommands.Options.AbbrevRef, GitCommands.Head);
         var merged = git.Text(repo, GitCommands.Branch, "--merged", baseBranch, "--format=%(refname:short)")
             .Split('\n').Select(l => l.Trim()).Contains(branch);
         if (!Directory.Exists(path))

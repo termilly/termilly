@@ -37,6 +37,9 @@ import { openGitWindow, openAgentChanges, GIT_BUTTON_ID, gitFolderOf, onServer, 
 import { toggleFiles, initFiles } from './filepanel.js';
 import { toggleNotepad, toggleNotepadFromKeys, initNotepad } from './notepad.js';
 import { toggleTodo, initTodo } from './todopanel.js';
+import { toggleTeams, openTeams, initTeams } from './teamspanel.js';
+import './teamterminals.js';
+import './teamalerts.js';
 import './todoagent.js';
 import './scheduleagent.js';
 import './notepadagent.js';
@@ -233,6 +236,9 @@ setCommands(() => [
   { label: 'Git: changes and history', keywords: 'git status diff log commits branches repository staged', hint: keyHint(KEY_ID.git), run: () => setTimeout(openGitHere) },
   { label: 'Move this workspace’s terminals to tabs', keywords: 'tabs group stack stacked accordion collapse panes too many', run: () => moveAllToTabs(state.workspaces.find(w => w.id === state.activeId)) },
   { label: 'Files of this terminal (on / off)', keywords: 'files folder explorer browse sftp upload download remote scp', hint: keyHint(KEY_ID.files), run: () => setTimeout(() => toggleFiles()) },
+  { label: 'Teams (on / off)', keywords: 'agent team teams orchestrator builder reviewer run', run: () => setTimeout(toggleTeams) },
+  { label: 'New team', keywords: 'agent team create make', run: () => setTimeout(() => openTeams({ newTeam: true })) },
+  { label: 'Start a team run', keywords: 'agent team run goal implement', run: () => setTimeout(() => openTeams()) },
   { label: 'Notepad (on / off)', keywords: 'notes notepad write jot scratch text memo pad', hint: keyHint(KEY_ID.notepad), run: () => setTimeout(toggleNotepad) },
   { label: 'To do (on / off)', keywords: 'todo tasks task list notes checklist work issue', hint: keyHint(KEY_ID.todo), run: () => setTimeout(toggleTodo) },
   { label: 'Take the tour', keywords: 'tour help guide introduction tutorial walkthrough start learn', run: () => setTimeout(startTour) },
@@ -303,6 +309,8 @@ function renderProfileMenu() {
       </button>`;
     }).join('')}`).join('')
     + '<button class="menu-item" data-worktree><span class="label"><span class="name">New agent in worktree</span><span class="description">A new branch in its own folder, with an agent there</span></span></button>'
+    + '<button class="menu-item" data-new-team><span class="label"><span class="name">New team</span><span class="description">Agents that plan, build and review together</span></span></button>'
+    + '<button class="menu-item" data-team-run><span class="label"><span class="name">Start a team run</span><span class="description">Give a team a goal in a folder</span></span></button>'
     + (state.settings.shells.dynamicSources !== false
       ? '<button class="menu-item refresh-sources" data-refresh-sources><span class="label"><span class="name">Refresh containers and pods</span><span class="description">docker ps · kubectl get pods</span></span></button>'
       : '');
@@ -317,6 +325,12 @@ profileItems.addEventListener('click', e => {
   if (targetOf(e).closest('[data-worktree]')) {
     closePopover(profileMenu);
     openNewWorktree();
+    return;
+  }
+  const team = /** @type {HTMLElement | null} */ (targetOf(e).closest('[data-new-team], [data-team-run]'));
+  if (team) {
+    closePopover(profileMenu);
+    openTeams({ newTeam: team.hasAttribute('data-new-team') });
     return;
   }
   if (targetOf(e).closest('[data-refresh-sources]')) {
@@ -644,6 +658,7 @@ function boot(saved, snapshot, liveSessions = [], earlyStarted = []) {
   initSidebar();
   initToolbar();
   initNotepad();
+  initTeams();
   initTodo();
   initClips();
   initInbox();

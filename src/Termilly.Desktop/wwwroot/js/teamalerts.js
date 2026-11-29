@@ -1,0 +1,46 @@
+// @ts-check
+// What an agent team needs from you, told the way agents' news is: a desktop notification while Termilly isn't in front,
+// and the phones (Features/Phone.cs decides whether you're away). Answered anywhere, both go; a click opens the Teams
+// window at that run.
+
+import { PAGE, HOST } from './protocol.js';
+import { send, onHost } from './host.js';
+import { on, EVENTS } from './store.js';
+import { windowInFront } from './windowshown.js';
+import { showToast } from './toasts.js';
+import { AGENT_STATE } from './constants.js';
+import { teams } from './teamstate.js';
+import { openTeams } from './teamspanel.js';
+
+/** What a team's alert is called among the host's notifications: "team:" then the run and the item. */
+const PREFIX = 'team:';
+/** Alerts out now, by their id. @type {Set<string>} */
+const out = new Set();
+
+/** @param {string} run @param {string} item */
+const alertId = (run, item) => `${PREFIX}${run}:${item}`;
+
+onHost(HOST.teamNeedsYou, m => {
+  const id = alertId(m.run, m.item.id);
+  const title = `${m.runName}: needs you`;
+  const body = m.item.text;
+  out.add(id);
+  send(PAGE.phoneAlert, { id, state: AGENT_STATE.needsInput, title, body, inFront: windowInFront() });
+  if (windowInFront()) showToast({ text: `${title}. ${body}` });
+  else send(PAGE.notify, { id, title, body });
+});
+
+// Answered (here, in the notification center, on the phone): its alert goes everywhere.
+on(EVENTS.teams, () => {
+  const open = new Set(teams.runs.flatMap(r => r.inbox.filter(i => i.forYou && !i.answer).map(i => alertId(r.id, i.id))));
+  for (const id of [...out].filter(i => !open.has(i))) {
+    out.delete(id);
+    send(PAGE.phoneWithdraw, { id });
+    send(PAGE.notifyWithdraw, { id });
+  }
+});
+
+onHost(HOST.focusTerminal, m => {
+  if (!m.id.startsWith(PREFIX)) return;
+  openTeams({ run: m.id.slice(PREFIX.length).split(':')[0] ?? null });
+});

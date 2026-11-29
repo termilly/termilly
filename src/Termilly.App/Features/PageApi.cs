@@ -95,9 +95,7 @@ internal sealed class PageApi(PageChannel page, ISettingsStore settings, IAppWin
             case ApiMethods.Notify:
                 return await AskUserAsync(request).ConfigureAwait(false);
             case var team when ApiMethods.Team.Contains(team):
-                // A team member's call: the host keeps teams, so it's answered here, on a pool thread.
-                var answered = await Task.Run(() => teams.Handle(request)).ConfigureAwait(false);
-                return answered.Error is { } refused ? No(refused) : Ok(answered.Text);
+                return await TeamAsync(request).ConfigureAwait(false);
             case var asked when PageMethods.Contains(asked):
                 try
                 {
@@ -120,6 +118,13 @@ internal sealed class PageApi(PageChannel page, ISettingsStore settings, IAppWin
             default:
                 return No($"Unknown method {method}.");
         }
+    }
+
+    /// <summary>A team member's call: the host keeps teams, so it's answered here, on a pool thread.</summary>
+    private async Task<JsonObject> TeamAsync(JsonObject request)
+    {
+        var answered = await Task.Run(() => teams.Handle(request)).ConfigureAwait(false);
+        return answered.Error is { } refused ? No(refused) : Ok(answered.Text);
     }
 
     private static JsonObject Ok(JsonNode? result) => new() { [ApiFields.Ok] = true, [ApiFields.Result] = result };

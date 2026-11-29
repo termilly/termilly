@@ -95,7 +95,7 @@ export const getSetting = path => {
 /**
  * The notification center (js/inboxpanel.js) as it was left: open or closed, its width, its filter and the groups
  * folded away (js/inboxgroups.js).
- * @typedef {{ open: boolean, width?: number, filter?: string, folded?: string[] }} InboxState
+ * @typedef {{ open: boolean, width?: number, filter?: string, folded?: string[], tab?: string }} InboxState
  */
 /**
  * The Clipboard panel (js/clipboard.js) as it was left: open or closed, its width, what its search box held, the
@@ -152,6 +152,9 @@ export const state = {
   /** Other Termilly computers' terminals open here, a workspace per computer (js/remotepc.js): not listed, never saved. */
   /** @type {Workspace[]} */
   remoteSpaces: [],
+  /** Agent team runs' workspaces (js/teamterminals.js): shown in the Teams window, never in the sidebar, never saved. */
+  /** @type {Workspace[]} */
+  teamSpaces: [],
   /** @type {Map<string, Tab>} */
   tabs: new Map(),
   /** @type {Tag[]} */
@@ -183,6 +186,9 @@ export const state = {
   schedules: { open: false, list: [], runs: [] },
   /** Whether the Snippets window is open (it opens again after a restart). */
   snippetsWindow: { open: false },
+  /** The Teams window (js/teamspanel.js): open or not, where it docks, or in a window of its own. */
+  /** @type {{ open: boolean, width?: number, height?: number, side?: string, detached?: boolean }} */
+  teamsWindow: { open: false, detached: true },
   /**
    * Where the Notepad's and the Snippets window's own windows were last, by window (js/windows.js), so they open there.
    * @type {Record<string, import('./windows.js').WindowPlace>}
@@ -278,6 +284,8 @@ export const EVENTS = Object.freeze({
   snippets: 'snippets',
   tab: 'tab',
   tabClosed: 'tabClosed',
+  /** Agent teams or a run changed (js/teamstate.js): the run, when it's one. */
+  teams: 'teams',
   tags: 'tags',
   terminalOpened: 'terminalOpened',
   /** A To do list or a note changed: what shows it draws it again (js/todopanel.js). */
@@ -311,7 +319,7 @@ export function emit(event, arg) {
 // ---- Lookups ----
 
 /** @param {string | null | undefined} id */
-export const wsById = id => state.workspaces.find(w => w.id === id) ?? state.remoteSpaces.find(w => w.id === id);
+export const wsById = id => state.workspaces.find(w => w.id === id) ?? state.remoteSpaces.find(w => w.id === id) ?? state.teamSpaces.find(w => w.id === id);
 export const activeWs = () => wsById(state.activeId);
 /**
  * A terminal's profile (the first one when its own is gone).
@@ -888,6 +896,7 @@ function serialize() {
     notepad: state.notepad,
     todo: state.todo,
     snippetsWindow: state.snippetsWindow,
+    teamsWindow: state.teamsWindow,
     schedules: state.schedules,
     clips: state.clips,
     inbox: state.inbox,
@@ -899,7 +908,8 @@ function serialize() {
     windowsOnTop: state.windowsOnTop,
     // tmux windows aren't saved: they're tmux's, and attaching again brings them back (tmux.js).
     workspaces: state.workspaces.filter(w => !w.tmux).map(({ id, name, color, cwd, focusId, root, note, tasks, tasksRev, snippets, collapsed, asideCollapsed, copyTo, background }) => ({ id, name, color, cwd, focusId, tasks, tasksRev, root: withoutPreview(root), note, snippets, collapsed: collapsed || undefined, asideCollapsed: asideCollapsed || undefined, copyTo, background })),
-    tabs: [...state.tabs.values()].filter(t => !t.virtual).map(t => {
+    // A team member's terminal isn't saved: its run opens it again, resuming its session (Teams/TeamEngine.cs).
+    tabs: [...state.tabs.values()].filter(t => !t.virtual && !t.team).map(t => {
       const { id, wsId, profile, name, tags, noHistory, startCwd, env, startCommand, worktree, note, tasks, tasksRev, agentRead, agentType, openedBy, agentSessions, promptsClearedAt, stepsClearedAt, compactView, setAside } = t;
       // In a window of its own: it opens in one again after a restart, where it was (windowPlaces).
       const windowed = t.detached || t.windowed || undefined;
@@ -935,6 +945,7 @@ function restorePanels(saved) {
   if (saved.inbox && typeof saved.inbox === 'object') state.inbox = { ...state.inbox, ...saved.inbox };
   if (saved.files && typeof saved.files === 'object') state.files = { ...state.files, ...saved.files };
   state.snippetsWindow = { open: saved.snippetsWindow?.open === true };
+  if (saved.teamsWindow && typeof saved.teamsWindow === 'object') state.teamsWindow = { ...state.teamsWindow, ...saved.teamsWindow };
   const schedules = saved.schedules;
   if (Array.isArray(schedules?.list)) state.schedules = { open: schedules.open === true, list: schedules.list, runs: schedules.runs ?? [] };
 }

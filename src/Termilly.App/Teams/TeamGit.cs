@@ -15,12 +15,13 @@ internal sealed class TeamGit(LocalGit git, IProcessRunner runner) : ITeamGit
     /// <summary>How much of a failed check's output goes back to the builder.</summary>
     private const int TailLines = 15;
     private const string Head = "HEAD";
+    private const string WindowsShell = "cmd.exe";
 
     public string? CurrentBranch(string folder)
     {
         try
         {
-            return git.Text(folder, GitCommands.RevParse, "--abbrev-ref", Head) is { Length: > 0 } branch && branch != Head ? branch : null;
+            return git.Text(folder, GitCommands.RevParse, GitCommands.Options.AbbrevRef, Head) is { Length: > 0 } branch && branch != Head ? branch : null;
         }
         catch (Exception e) when (e is IOException or ProgramMissingException or ProcessTimeoutException)
         {
@@ -44,11 +45,11 @@ internal sealed class TeamGit(LocalGit git, IProcessRunner runner) : ITeamGit
     {
         try
         {
-            git.Text(landingFolder, "merge", "--no-ff", "-m", message, taskBranch);
+            git.Text(landingFolder, GitCommands.Merge, "--no-ff", "-m", message, taskBranch);
         }
         catch (IOException e)
         {
-            TryUndo(landingFolder, "merge", "--abort");
+            TryUndo(landingFolder, GitCommands.Merge, "--abort");
             return new LandOutcome(false, $"It doesn't merge into the team branch ({e.Message}). Rebase your branch onto the team branch, resolve it, commit, and report again.");
         }
         if (check.Length > 0)
@@ -56,7 +57,7 @@ internal sealed class TeamGit(LocalGit git, IProcessRunner runner) : ITeamGit
             var result = await runner.RunAsync(CheckRequest(landingFolder, check)).ConfigureAwait(false);
             if (!result.Succeeded)
             {
-                TryUndo(landingFolder, "reset", "--hard", "HEAD~1");
+                TryUndo(landingFolder, GitCommands.Reset, "--hard", "HEAD~1");
                 return new LandOutcome(false, $"The check \"{check}\" failed after merging it: {Tail(result.Text + "\n" + result.Error)}");
             }
         }
@@ -72,7 +73,7 @@ internal sealed class TeamGit(LocalGit git, IProcessRunner runner) : ITeamGit
         {
             throw new TeamRuleException($"{path} already exists.");
         }
-        git.Text(root, GitCommands.Worktree, GitCommands.Add, "-b", branch, path, start);
+        git.Text(root, GitCommands.Worktree, GitCommands.Add, GitCommands.Options.NewBranch, branch, path, start);
         Worktrees.CopyIncluded(root, path);
         return path;
     }
@@ -93,7 +94,7 @@ internal sealed class TeamGit(LocalGit git, IProcessRunner runner) : ITeamGit
 
     /// <summary>The check, through the system's shell, as typed.</summary>
     private static ProcessRequest CheckRequest(string folder, string check) =>
-        (OperatingSystem.IsWindows() ? new ProcessRequest("cmd.exe", ["/d", "/s", "/c", check]) : new ProcessRequest("/bin/sh", ["-c", check]))
+        (OperatingSystem.IsWindows() ? new ProcessRequest(WindowsShell, ["/d", "/s", "/c", check]) : new ProcessRequest("/bin/sh", ["-c", check]))
         with { WorkingDirectory = folder, Timeout = CheckTimeout };
 
     private static string Tail(string output)

@@ -55,6 +55,8 @@ internal static class GitCommands
     public const string Fetch = "fetch";
     public const string Worktree = "worktree";
     public const string Branch = "branch";
+    public const string Merge = "merge";
+    public const string Reset = "reset";
     public const string Remote = "remote";
     /// <summary>The remote a clone starts with.</summary>
     public const string Origin = "origin";
@@ -71,6 +73,9 @@ internal static class GitCommands
         public const string Force = "--force";
         public const string Staged = "--staged";
         public const string ShowTopLevel = "--show-toplevel";
+        public const string AbbrevRef = "--abbrev-ref";
+        /// <summary>A new branch, for worktree add.</summary>
+        public const string NewBranch = "-b";
         /// <summary>git status's machine-readable format, with the branch lines first.</summary>
         public const string PorcelainV2 = "--porcelain=v2";
         public const string WithBranch = "--branch";

@@ -23,6 +23,10 @@ import { scheduleFit } from './terminals.js';
 import { isShortcut, KEY_ID } from './keymap.js';
 import { byId, targetOf, dockRight, fillDockedPanel, titleIconHtml, WORKSPACE_ID } from './dom.js';
 import { SECOND_MS } from './util.js';
+import { teamsFeedHtml, teamFeedClick, teamsWaiting } from './teaminbox.js';
+
+/** The notification center's tabs: what terminals and agents said, and what agent teams need (js/teaminbox.js). */
+const INBOX_TAB = Object.freeze({ terminals: 'terminals', teams: 'teams' });
 
 const ACTION = Object.freeze({ clearAll: 'clearAll', close: 'close' });
 /** A row, its main button, a text box in it, and the list of groups. */
@@ -120,12 +124,21 @@ function draw() {
         <button class="pane-btn" data-inbox="${ACTION.close}" data-f="${ACTION.close}" title="Close (${KEYS_TEXT})">${ICONS.close}</button>
       </span>
     </div>
+    ${tabsHtml()}
     <div class="inbox-feed">
-      ${filtersHtml(filter)}
-      ${groups.map(g => groupHtml(g, folded.has(g.id))).join('') || `<div class="inbox-empty">${empty}</div>`}
+      ${state.inbox.tab === INBOX_TAB.teams ? teamsFeedHtml() : `${filtersHtml(filter)}
+      ${groups.map(g => groupHtml(g, folded.has(g.id))).join('') || `<div class="inbox-empty">${empty}</div>`}`}
     </div>`);
   /** @type {HTMLElement} */ (panel.querySelector(FEED)).scrollTop = scroll;
   giveFocusBack(was);
+}
+
+/** The Terminals and Teams tabs, the Teams one with what waits on you there. */
+function tabsHtml() {
+  const waiting = teamsWaiting();
+  const onTab = (/** @type {string} */ tab) => ((state.inbox.tab ?? INBOX_TAB.terminals) === tab ? ' on' : '');
+  return `<div class="seg inbox-tabs"><button data-inbox-tab="${INBOX_TAB.terminals}" class="${onTab(INBOX_TAB.terminals)}">Terminals</button>
+    <button data-inbox-tab="${INBOX_TAB.teams}" class="${onTab(INBOX_TAB.teams)}">Teams${waiting ? ` <span class="tm-need">${waiting}</span>` : ''}</button></div>`;
 }
 
 /** @param {boolean} open */
@@ -262,6 +275,14 @@ function onAction(el) {
 }
 
 panel.addEventListener('click', e => {
+  const tabButton = /** @type {HTMLElement | null} */ (targetOf(e).closest('[data-inbox-tab]'));
+  if (tabButton) {
+    state.inbox.tab = tabButton.dataset.inboxTab;
+    persist();
+    return draw();
+  }
+  const teamButton = /** @type {HTMLElement | null} */ (targetOf(e).closest('[data-team-act]'));
+  if (teamButton) return teamFeedClick(teamButton);
   const el = /** @type {HTMLElement | null} */ (targetOf(e).closest('[data-q], [data-answer], [data-preview], [data-clear], [data-filter], [data-fold], [data-clear-group], [data-inbox], [data-run], [data-tab]'));
   if (el) onAction(el);
 });
@@ -314,6 +335,8 @@ button.addEventListener('click', () => toggleInbox());
 watchNotes(draw);
 // A question's desktop notification or Minimal's peek was clicked (js/questions.js, js/inboxalert.js): the panel opens
 // on All with its group unfolded, scrolled to it.
+on(EVENTS.teams, () => draw());
+
 on(EVENTS.openInbox, ({ question } = {}) => {
   state.inbox.filter = FILTER.all;
   const asked = question ? entries().find(e => e.key === question) : null;
