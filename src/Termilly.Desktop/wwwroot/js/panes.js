@@ -632,6 +632,15 @@ export function focusTab(tab) {
     focusDetached(tab);
     return;
   }
+  // A team member's terminal is in the Teams window, never the main one: going to it goes there (js/teamspanel.js).
+  if (ws.team) {
+    ws.focusId = tab.id;
+    markSeen(tab);
+    for (const t of tabsOf(ws)) t.view?.el.classList.toggle('focused', t === tab);
+    emit(EVENTS.teamTab, tab);
+    tab.view?.term?.focus();
+    return;
+  }
   const wsChanged = ws.id !== state.activeId;
   const focusChanged = ws.focusId !== tab.id;
   ws.focusId = tab.id;
@@ -825,10 +834,16 @@ function takeBackHeader(tab) {
  */
 export function lendLayer(ws, place) {
   const layer = layerOf(ws);
+  // Already there, in the same window: nothing to do (drawn again, its terminals would flicker and lose the caret).
+  if (layer.parentElement === place && lentTo.get(layer) === place.ownerDocument) return;
+  lentTo.set(layer, place.ownerDocument);
   if (layer.parentElement !== place) place.append(layer);
   renderWorkspace(ws);
   for (const tab of tabsOf(ws)) rehome(tab);
 }
+
+/** The window (its document) each lent layer was last put in, so a move into another window tells its terminals. */
+const lentTo = new WeakMap();
 
 /**
  * Removes a workspace's layer (its tabs must already be closed or moved).

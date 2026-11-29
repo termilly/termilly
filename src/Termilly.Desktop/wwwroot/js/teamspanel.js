@@ -13,6 +13,7 @@ import { drawRun, clickRun } from './teamrun.js';
 import { drawStart, clickStart, inputStart } from './teamstart.js';
 import { editTeam, isEditing, drawForm, inputForm, clickForm } from './teamform.js';
 import { agentBadge } from './teamviews.js';
+import { showMember } from './teamterminals.js';
 
 const WINDOW_KEY = 'teams';
 const NAME = 'Teams';
@@ -154,6 +155,15 @@ const typed = (/** @type {Event} */ e) => {
 };
 panel.addEventListener('input', typed);
 panel.addEventListener('change', typed);
+
+// Going to a member's terminal from elsewhere: the Teams window at its run, the terminal shown there.
+on(EVENTS.teamTab, (/** @type {Tab} */ tab) => {
+  if (!tab.team) return;
+  const run = runById(tab.team.run);
+  if (openRunId !== tab.team.run || panel.hidden) openTeams({ run: tab.team.run });
+  const member = run?.members.find(m => m.id === tab.team?.member);
+  if (member && !member.shown) showMember(tab.team.run, member.id, true);
+});
 
 on(EVENTS.teams, () => {
   showCount();

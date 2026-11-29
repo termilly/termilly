@@ -286,6 +286,8 @@ export const EVENTS = Object.freeze({
   tabClosed: 'tabClosed',
   /** Agent teams or a run changed (js/teamstate.js): the run, when it's one. */
   teams: 'teams',
+  /** A team member's terminal was gone to (a notification, the palette, a click): the Teams window shows it (js/teamspanel.js). */
+  teamTab: 'teamTab',
   tags: 'tags',
   terminalOpened: 'terminalOpened',
   /** A To do list or a note changed: what shows it draws it again (js/todopanel.js). */
