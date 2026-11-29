@@ -294,9 +294,12 @@ internal sealed partial class TeamEngine
     public void Retry(string runId, int number) => Change(runId, run =>
     {
         TaskFlow.Retry(TaskOf(run, number));
-        Close(run, InboxKinds.Failed, number, "Retry");
+        Close(run, InboxKinds.Failed, number, RetryAnswer);
         StartReady(run);
     });
+
+    /// <summary>How a failed task's card reads once you tried it again.</summary>
+    private const string RetryAnswer = "Retry";
 
     /// <summary>A task failed: you can Retry it (what waits on it waits until then).</summary>
     private void Failed(TeamRun run, RunTask task) =>
