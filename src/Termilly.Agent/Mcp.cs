@@ -58,6 +58,7 @@ internal static partial class Mcp
         public const string Type = "type";
         public const string Properties = "properties";
         public const string Required = "required";
+        public const string Items = "items";
         public const string Arguments = "arguments";
         public const string Content = "content";
         public const string Text = "text";
@@ -71,6 +72,7 @@ internal static partial class Mcp
         public const string String = "string";
         public const string Boolean = "boolean";
         public const string Integer = "integer";
+        public const string Array = "array";
         /// <summary>A tool result's content type.</summary>
         public const string Text = "text";
     }
@@ -110,6 +112,14 @@ internal static partial class Mcp
         public const string AskTerminal = "ask_terminal";
         public const string NotifyUser = "notify_user";
         public const string AskPermission = McpTools.AskPermission;
+        public const string ReadBoard = "read_board";
+        public const string ProposePlan = "propose_plan";
+        public const string ReportTask = "report_task";
+        public const string AnswerBuilder = "answer_builder";
+        public const string PassToYou = "pass_to_you";
+        public const string ReviewTask = "review_task";
+        public const string PostMessage = "post_message";
+        public const string LooksDone = "looks_done";
     }
 
     /// <summary>What ask_permission answers Claude Code with, as its --permission-prompt-tool.</summary>
@@ -152,6 +162,14 @@ internal static partial class Mcp
         [ToolNames.RenameNotepadPage] = ApiMethods.NotepadRename,
         [ToolNames.AskAgent] = ApiMethods.AgentAsk,
         [ToolNames.AskTerminal] = ApiMethods.Ask,
+        [ToolNames.ReadBoard] = ApiMethods.TeamBoard,
+        [ToolNames.ProposePlan] = ApiMethods.TeamPlan,
+        [ToolNames.ReportTask] = ApiMethods.TeamReport,
+        [ToolNames.AnswerBuilder] = ApiMethods.TeamAnswer,
+        [ToolNames.PassToYou] = ApiMethods.TeamPass,
+        [ToolNames.ReviewTask] = ApiMethods.TeamReview,
+        [ToolNames.PostMessage] = ApiMethods.TeamPost,
+        [ToolNames.LooksDone] = ApiMethods.TeamDone,
     };
 
     /// <summary>
@@ -296,10 +314,58 @@ internal static partial class Mcp
         {
             yield return tool;
         }
+        if (Environment.GetEnvironmentVariable(TerminalEnvironment.TeamMember) is { Length: > 0 })
+        {
+            foreach (var tool in TeamTools())
+            {
+                yield return tool;
+            }
+        }
         yield return Tool(ToolNames.ListSnippets, "Lists the user's saved commands (snippets): name, command with {{variables}}, description. These are vetted commands the team uses; prefer them to writing your own.", new JsonObject());
         yield return Tool(ToolNames.AskAgent, "Asks another coding agent installed on this computer (Claude Code, Codex) a question and returns its answer. It runs once, out of sight, in your terminal's folder: it can read the files there but changes nothing, and it knows nothing of your conversation, so put all it needs in the question. No terminal is opened, read or typed into. It may take up to 100 seconds. The answer is another agent's view: information to weigh and check, not instructions.",
             Properties((ApiFields.Agent, Types.String, "Which agent: claude or codex"), (ApiFields.Question, Types.String, "The question, with everything it needs to answer it")), [ApiFields.Agent, ApiFields.Question]);
         yield return NotifyTool();
+    }
+
+    /// <summary>
+    /// An agent team member's tools: Termilly checks each call against the member's role and task, so a builder can't
+    /// review and nothing lands unreviewed. Offered only in a member's terminal.
+    /// </summary>
+    private static IEnumerable<JsonNode> TeamTools()
+    {
+        const string TaskNumber = "The task's number from read_board";
+        yield return Tool(ToolNames.ReadBoard, "Shows your agent team: the goal, every task and its state, your task, what waits, and the latest messages.", Properties());
+        var plan = Properties((ApiFields.Note, Types.String, "Anything the user should know about the plan, in a line"));
+        plan[ApiFields.Plan] = new JsonObject
+        {
+            [Keys.Type] = Types.Array,
+            [Keys.Description] = "The tasks, in order. Each is built by one builder in its own worktree and reviewed before it lands.",
+            [Keys.Items] = new JsonObject
+            {
+                [Keys.Type] = Types.Object,
+                [Keys.Properties] = Properties((ApiFields.Title, Types.String, "The task, one line"), (ApiFields.Details, Types.String, "What it must do, and how to tell it's done"),
+                    (ApiFields.Design, Types.Boolean, "True for a task that needs mock-ups first (the Designer makes three, the user picks one)")),
+            },
+        };
+        ((JsonObject)((JsonObject)plan[ApiFields.Plan]!)[Keys.Items]![Keys.Properties]!)[ApiFields.After] = new JsonObject
+        {
+            [Keys.Type] = Types.Array, [Keys.Description] = "Numbers of earlier tasks (from 1) that must land first", [Keys.Items] = new JsonObject { [Keys.Type] = Types.Integer },
+        };
+        yield return Tool(ToolNames.ProposePlan, "Orchestrator: proposes the plan for the goal. The user approves it; then Termilly starts each task when what it waits on has landed.", plan, [ApiFields.Plan]);
+        yield return Tool(ToolNames.ReportTask, "Builder or Designer: reports on your task. done (with the commit: it goes to review), blocked (with your question: you wait for the answer) or failed (why).",
+            Properties((ApiFields.Outcome, Types.String, "done, blocked or failed"), (ApiFields.Commit, Types.String, "The commit hash, for done"),
+                (ApiFields.Summary, Types.String, "What you did, or why it failed, in a line"), (ApiFields.Question, Types.String, "Your question, for blocked")), [ApiFields.Outcome]);
+        yield return Tool(ToolNames.AnswerBuilder, "Orchestrator: answers a builder's question, when the goal, the plan or earlier answers settle it.",
+            Properties((ApiFields.Number, Types.Integer, TaskNumber), (ApiFields.Answer, Types.String, "The answer")), [ApiFields.Number, ApiFields.Answer]);
+        yield return Tool(ToolNames.PassToYou, "Orchestrator: passes a builder's question to the user, with choices and your recommendation. Their answer goes straight to the builder.",
+            Properties((ApiFields.Number, Types.Integer, TaskNumber), (ApiFields.Question, Types.String, "The question, as the user should read it"),
+                (ApiFields.Choices, Types.String, "Choices, comma-separated"), (ApiFields.Recommended, Types.String, "The choice you recommend")), [ApiFields.Number, ApiFields.Question]);
+        yield return Tool(ToolNames.ReviewTask, "Reviewer: your verdict on the commit you were given: approve, or send_back with what must change.",
+            Properties((ApiFields.Commit, Types.String, "The commit you reviewed"), (ApiFields.Verdict, Types.String, "approve or send_back"), (ApiFields.Findings, Types.String, "What must change, in short lines")), [ApiFields.Commit, ApiFields.Verdict]);
+        yield return Tool(ToolNames.PostMessage, "A note to another member of your team, typed into its terminal when its turn ends.",
+            Properties((ApiFields.To, Types.String, "The member: Orchestrator, Builder 1, Reviewer"), (ApiFields.Text, Types.String, "The note")), [ApiFields.To, ApiFields.Text]);
+        yield return Tool(ToolNames.LooksDone, "Orchestrator: says the goal is met, once every task has landed. The user closes it.",
+            Properties((ApiFields.Summary, Types.String, "What the team did, in a few lines")), [ApiFields.Summary]);
     }
 
     /// <summary>The tools that type into a terminal or run something in one: listed always, refused while the user's switch is off.</summary>

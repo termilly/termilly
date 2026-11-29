@@ -64,6 +64,16 @@ internal static class ApiMethods
     public const string Notify = "notify";
     /// <summary>The agent stopped waiting for one (Esc, or it quit): its card closes.</summary>
     public const string NotifyCancel = "notify_cancel";
+    // Agent teams: what a member calls, answered by the host (Teams/TeamApi.cs).
+    public const string TeamBoard = "team_board";
+    public const string TeamPlan = "team_plan";
+    public const string TeamReport = "team_report";
+    public const string TeamAnswer = "team_answer";
+    public const string TeamPass = "team_pass";
+    public const string TeamReview = "team_review";
+    public const string TeamPost = "team_post";
+    public const string TeamDone = "team_done";
+    public static readonly IReadOnlyList<string> Team = [TeamBoard, TeamPlan, TeamReport, TeamAnswer, TeamPass, TeamReview, TeamPost, TeamDone];
 
     /// <summary>The methods that type into a terminal: they need Settings › Terminal › API, and may wait on the user.</summary>
     public static readonly IReadOnlyList<string> Typing = [Send, Snippet, Ask];
@@ -139,6 +149,20 @@ internal static class ApiFields
     public const string Run = "run";
     public const string ToolName = "tool_name";
     public const string Input = "input";
+    // Agent teams.
+    public const string Plan = "plan";
+    public const string After = "after";
+    public const string Design = "design";
+    public const string Note = "note";
+    public const string Outcome = "state";
+    public const string Commit = "commit";
+    public const string Number = "number";
+    public const string Answer = "answer";
+    public const string Choices = "choices";
+    public const string Recommended = "recommended";
+    public const string Verdict = "verdict";
+    public const string Findings = "findings";
+    public const string To = "to";
 
     // Results.
     public const string Tasks = ApiMethods.Tasks;

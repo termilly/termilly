@@ -26,6 +26,8 @@ internal sealed class AgentMonitor : IStartable, IDisposable
     private readonly EarlyShells _early;
     /// <summary>The commands agents run in the background, which their hooks start telling about.</summary>
     private readonly BackgroundTasks _tasks;
+    /// <summary>Agent teams, told their members' states and costs.</summary>
+    private readonly IAgentListener _listener;
     private readonly Lock _claudeFilesGate = new();
     private AgentHooks? _hooks;
     private ClaudeAgentsPoller? _poller;
@@ -40,9 +42,10 @@ internal sealed class AgentMonitor : IStartable, IDisposable
 
     public AgentMonitor(
         PageChannel page, ISettingsStore settings, TerminalSessions terminals, ChangeStore changes, IProcessRunner runner,
-        ClaudePlan claudePlan, PageApi api, BackgroundHost host, EarlyShells early, BackgroundTasks tasks)
+        ClaudePlan claudePlan, PageApi api, BackgroundHost host, EarlyShells early, BackgroundTasks tasks, IAgentListener listener)
     {
         _tasks = tasks;
+        _listener = listener;
         (_page, _settings, _terminals, _changes, _runner, _claudePlan, _api, _host) = (page, settings, terminals, changes, runner, claudePlan, api, host);
         _early = early;
         settings.Saved += _ => Update();
@@ -200,6 +203,7 @@ internal sealed class AgentMonitor : IStartable, IDisposable
             if (!remote)
             {
                 Track(e.Pane, e.Session, state, e.Agent);
+                _listener.Changed(e.Pane, state, e.Session);
             }
             // A view picked in the session (/tui fullscreen) holds from the next start: Termilly's classic one, which
             // --settings would keep, is only for users who haven't picked one.
@@ -234,6 +238,7 @@ internal sealed class AgentMonitor : IStartable, IDisposable
         // Claude's own cost for the session (status line): per terminal, for the sidebar, header and day totals.
         if (e.Status?.Cost is { } cost)
         {
+            _listener.Spent(e.Pane, (decimal)cost.Usd);
             _page.Post(new ToPage.CostReport(e.Pane, e.Session, cost.Usd, cost.DurationMs));
         }
         if (e.Event == HookEvents.SubagentStop && e.Subagent is { AgentId: { } subagent, Transcript: { } transcript })

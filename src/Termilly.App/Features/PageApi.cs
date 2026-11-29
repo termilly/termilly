@@ -5,6 +5,7 @@ using Termilly.Desktop.Messaging;
 using Termilly.Desktop.Platform;
 using Termilly.Desktop.Security;
 using Termilly.Desktop.Services;
+using Termilly.Desktop.Teams;
 
 namespace Termilly.Desktop.Features;
 
@@ -13,7 +14,7 @@ namespace Termilly.Desktop.Features;
 /// history is answered here, always redacted; the rest is about terminals, which the page knows, so it's asked
 /// (<see cref="AskPageAsync"/>) and its answer returned.
 /// </summary>
-internal sealed class PageApi(PageChannel page, ISettingsStore settings, IAppWindow window, Vault vault, CommandHistory commands) : IMessageHandler
+internal sealed class PageApi(PageChannel page, ISettingsStore settings, IAppWindow window, Vault vault, CommandHistory commands, TeamApi teams) : IMessageHandler
 {
 
     /// <summary>How long the page has to answer, unless the call says otherwise.</summary>
@@ -93,6 +94,10 @@ internal sealed class PageApi(PageChannel page, ISettingsStore settings, IAppWin
                 return vault.IsLocked ? No("History is locked.") : Ok(ApiHistory.Search(commands.List(current.Session.HistoryDays), request));
             case ApiMethods.Notify:
                 return await AskUserAsync(request).ConfigureAwait(false);
+            case var team when ApiMethods.Team.Contains(team):
+                // A team member's call: the host keeps teams, so it's answered here, on a pool thread.
+                var answered = await Task.Run(() => teams.Handle(request)).ConfigureAwait(false);
+                return answered.Error is { } refused ? No(refused) : Ok(answered.Text);
             case var asked when PageMethods.Contains(asked):
                 try
                 {

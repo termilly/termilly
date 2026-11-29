@@ -128,6 +128,112 @@ export const AGENT_STATE = Object.freeze({
   attention: 'attention',
 });
 
+/** C#: TeamRoles (Teams/TeamWords.cs). */
+export const TEAM_ROLE = Object.freeze({
+  orchestrator: 'orchestrator',
+  builder: 'builder',
+  reviewer: 'reviewer',
+  designer: 'designer',
+});
+
+/** C#: TeamStarts (Teams/TeamWords.cs). */
+export const TEAM_STARTS = Object.freeze({
+  everyRun: 'run',
+  perTask: 'task',
+  perCommit: 'commit',
+  designTasks: 'design',
+});
+
+/** C#: RunStates (Teams/TeamWords.cs). */
+export const RUN_STATE = Object.freeze({
+  planning: 'planning',
+  planReady: 'plan-ready',
+  running: 'running',
+  paused: 'paused',
+  closed: 'closed',
+  done: 'done',
+});
+
+/** C#: TeamTaskStates (Teams/TeamWords.cs). */
+export const TEAM_TASK_STATE = Object.freeze({
+  planned: 'planned',
+  ready: 'ready',
+  working: 'working',
+  blocked: 'blocked',
+  inReview: 'review',
+  sentBack: 'sent-back',
+  approved: 'approved',
+  landing: 'landing',
+  landed: 'landed',
+  failed: 'failed',
+});
+
+/** C#: InboxKinds (Teams/TeamWords.cs). */
+export const TEAM_INBOX = Object.freeze({
+  plan: 'plan',
+  question: 'question',
+  land: 'land',
+  goal: 'goal',
+  noReport: 'no-report',
+  cost: 'cost',
+  design: 'design',
+});
+
+/** C#: MemberStates (Teams/TeamWords.cs). */
+export const MEMBER_STATE = Object.freeze({
+  off: 'off',
+  starting: 'starting',
+  working: 'working',
+  waiting: 'waiting',
+  asking: 'asking',
+});
+
+/** C#: MessageKinds (Teams/TeamWords.cs). */
+export const TEAM_MESSAGE = Object.freeze({
+  task: 'task',
+  report: 'report',
+  question: 'question',
+  answer: 'answer',
+  review: 'review',
+  sendBack: 'sendback',
+  landed: 'landed',
+  note: 'note',
+});
+
+/** C#: TeamParties (Teams/TeamWords.cs). */
+export const TEAM_PARTY = Object.freeze({
+  you: 'you',
+  termilly: 'termilly',
+});
+
+/** C#: TeamAgents (Teams/TeamWords.cs). */
+export const TEAM_AGENT = Object.freeze({
+  claude: 'claude',
+  codex: 'codex',
+});
+
+/** C#: BuiltInTeams (Teams/TeamStores.cs). */
+export const BUILT_IN_TEAM = Object.freeze({
+  fullId: 'full',
+  buildReviewId: 'build-review',
+  quickFixId: 'quick-fix',
+});
+
+/** C#: TeamActions (Messaging/Teams.cs). */
+export const TEAM_ACTION = Object.freeze({
+  approve: 'approve',
+  aboutPlan: 'aboutPlan',
+  land: 'land',
+  answer: 'answer',
+  closeGoal: 'closeGoal',
+  pause: 'pause',
+  unpause: 'unpause',
+  closeForNow: 'closeForNow',
+  resume: 'resume',
+  retry: 'retry',
+  show: 'show',
+});
+
 /** C#: AgentSources (Messaging/Agents.cs). */
 export const AGENT_SOURCE = Object.freeze({
   hooks: 'hooks',

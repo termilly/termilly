@@ -1,0 +1,112 @@
+using System.Text.Json.Nodes;
+using Termilly.Desktop.Teams;
+using Termilly.Shared;
+
+namespace Termilly.Desktop.Tests;
+
+/// <summary>The team tools' calls as agents send them: a plan as a list or as JSON text, numbers as numbers or "#2".</summary>
+public sealed class TeamApiTests
+{
+    private sealed class NoTerminals : ITeamTerminals
+    {
+        public List<MemberLaunch> Opened { get; } = [];
+        public void Open(MemberLaunch launch) => Opened.Add(launch);
+        public void Type(string pane, string text) { }
+        public void Close(string pane) { }
+    }
+
+    private sealed class Git : ITeamGit
+    {
+        public string? CurrentBranch(string folder) => "main";
+        public string StartTeamBranch(string repo, string teamBranch, string baseBranch) => repo;
+        public string AddTaskWorktree(string repo, string branch, string teamBranch) => repo + "/" + branch;
+        public void RemoveWorktree(string repo, string folder) { }
+        public Task<LandOutcome> LandAsync(string landingFolder, string taskBranch, string message, string check) => Task.FromResult(new LandOutcome(true, ""));
+    }
+
+    private sealed class Quiet : ITeamView, ITeamTodo
+    {
+        public void RunChanged(TeamRun run) { }
+        public void NeedsYou(TeamRun run, InboxItem item) { }
+        public void SetSteps(string task, IReadOnlyList<RunTask> steps) { }
+        public void Tick(string task, int number) { }
+        public void Done(string task) { }
+        public void InProgress(string task) { }
+    }
+
+    private sealed class Teams : ITeamDefinitions
+    {
+        public IReadOnlyList<TeamDefinition> All() => BuiltInTeams.All;
+        public TeamDefinition? Find(string id) => BuiltInTeams.All.FirstOrDefault(t => t.Id == id);
+        public void Save(TeamDefinition team) { }
+        public void Delete(string id) { }
+    }
+
+    private sealed class Runs : ITeamRuns
+    {
+        private readonly List<TeamRun> _runs = [];
+        public IReadOnlyList<TeamRun> All() => _runs;
+        public TeamRun? Find(string id) => _runs.FirstOrDefault(r => r.Id == id);
+        public void Save(TeamRun run)
+        {
+            if (!_runs.Contains(run))
+            {
+                _runs.Add(run);
+            }
+        }
+    }
+
+    private readonly TeamEngine _engine;
+    private readonly TeamApi _api;
+    private readonly TeamRun _run;
+
+    public TeamApiTests()
+    {
+        var quiet = new Quiet();
+        _engine = new TeamEngine(new Teams(), new Runs(), new NoTerminals(), new Git(), quiet, quiet, TimeProvider.System);
+        _api = new TeamApi(_engine);
+        _run = _engine.Start(new RunStart(BuiltInTeams.FullId, "Export pages", "D:/repo", "", "", false, null));
+        _engine.MemberOpened(_run.Id, "orchestrator", "p1");
+    }
+
+    private TeamApi.Reply Call(string method, JsonObject args)
+    {
+        args[ApiFields.Method] = method;
+        args[ApiFields.From] = "p1";
+        return _api.Handle(args);
+    }
+
+    [Fact]
+    public void A_plan_comes_as_a_list_with_numbers_after()
+    {
+        var reply = Call(ApiMethods.TeamPlan, new JsonObject
+        {
+            [ApiFields.Plan] = new JsonArray(
+                new JsonObject { [ApiFields.Title] = "Writer" },
+                new JsonObject { [ApiFields.Title] = "Menu", [ApiFields.After] = new JsonArray(1), [ApiFields.Design] = true }),
+        });
+
+        Assert.Null(reply.Error);
+        Assert.Equal([1], _run.Tasks[1].After);
+        Assert.Equal(TeamRoles.Designer, _run.Tasks[1].Role);
+    }
+
+    [Fact]
+    public void A_plan_comes_as_JSON_text_with_after_as_text()
+    {
+        var reply = Call(ApiMethods.TeamPlan, new JsonObject { [ApiFields.Plan] = """[{"title":"Writer"},{"title":"All","after":"#1"}]""" });
+
+        Assert.Null(reply.Error);
+        Assert.Equal(["Writer", "All"], _run.Tasks.Select(t => t.Title));
+        Assert.Equal([1], _run.Tasks[1].After);
+    }
+
+    [Fact]
+    public void A_refused_call_says_why_and_an_unknown_terminal_is_no_member()
+    {
+        Assert.Contains("list of tasks", Call(ApiMethods.TeamPlan, new JsonObject { [ApiFields.Plan] = "nonsense" }).Error);
+        var stranger = _api.Handle(new JsonObject { [ApiFields.Method] = ApiMethods.TeamBoard, [ApiFields.From] = "p9" });
+        Assert.Contains("isn't a member", stranger.Error);
+        Assert.Contains("Export pages", Call(ApiMethods.TeamBoard, []).Text);
+    }
+}

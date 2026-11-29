@@ -1,0 +1,120 @@
+using Termilly.Desktop.Teams;
+
+namespace Termilly.Desktop.Messaging;
+
+// Agent teams (js/teams*.js): teams, runs, and the members' terminals the page opens for the host (Features/Teams.cs).
+
+/// <summary>What you do in a run, from the Teams window or the notification center.</summary>
+internal static class TeamActions
+{
+    public const string Approve = "approve";
+    /// <summary>A change to the plan, or a question about it, for the Orchestrator.</summary>
+    public const string AboutPlan = "aboutPlan";
+    public const string Land = "land";
+    public const string Answer = "answer";
+    public const string CloseGoal = "closeGoal";
+    public const string Pause = "pause";
+    public const string Unpause = "unpause";
+    public const string CloseForNow = "closeForNow";
+    public const string Resume = "resume";
+    public const string Retry = "retry";
+    /// <summary>Show or hide a member's terminal in the Teams window.</summary>
+    public const string Show = "show";
+    public static readonly string[] All = [Approve, AboutPlan, Land, Answer, CloseGoal, Pause, Unpause, CloseForNow, Resume, Retry, Show];
+}
+
+internal static partial class FromPage
+{
+    /// <summary>The teams and runs, for the Teams window.</summary>
+    internal sealed record TeamsLoad : IPageMessage
+    {
+        public static string Type => "teams:load";
+    }
+
+    /// <summary>Adds a team, or saves changes to one.</summary>
+    internal sealed record TeamSave(TeamDefinition? Team = null) : IPageMessage
+    {
+        public static string Type => "teams:save";
+    }
+
+    internal sealed record TeamDelete(string Id = "") : IPageMessage
+    {
+        public static string Type => "teams:delete";
+    }
+
+    /// <summary>Starts a run; the answer is <see cref="ToPage.TeamStarted"/>.</summary>
+    /// <param name="TodoTask">The To do task the run belongs to (the page made one for a goal typed in the Teams window).</param>
+    internal sealed record TeamStart(
+        string RequestId = "", string TeamId = "", string Goal = "", string Folder = "", string BaseBranch = "", string Check = "", bool Show = false,
+        string? TodoTask = null, string? TodoOwner = null) : IPageMessage
+    {
+        public static string Type => "team:start";
+    }
+
+    /// <summary>Something you do in a run (<see cref="TeamActions"/>); the answer is <see cref="ToPage.TeamDone"/>.</summary>
+    internal sealed record TeamAction(
+        string RequestId = "", string Run = "", string Action = "", int? Task = null, string? Item = null, string? Text = null, string? Member = null, bool Shown = false) : IPageMessage
+    {
+        public static string Type => "team:action";
+    }
+
+    /// <summary>The page opened a member's terminal, as <see cref="ToPage.TeamOpen"/> asked.</summary>
+    internal sealed record TeamMemberOpened(string Run = "", string Member = "", string Pane = "") : IPageMessage
+    {
+        public static string Type => "team:memberOpened";
+    }
+
+    /// <summary>A member's terminal closed.</summary>
+    internal sealed record TeamMemberClosed(string Pane = "") : IPageMessage
+    {
+        public static string Type => "team:memberClosed";
+    }
+}
+
+internal static partial class ToPage
+{
+    internal sealed record TeamsState(IReadOnlyList<TeamDefinition> Teams, IReadOnlyList<TeamRun> Runs) : IHostMessage
+    {
+        public static string Type => "teams:state";
+    }
+
+    /// <summary>A run changed.</summary>
+    internal sealed record TeamRunChanged(TeamRun Run) : IHostMessage
+    {
+        public static string Type => "team:run";
+    }
+
+    internal sealed record TeamStarted(string RequestId, string? Run, string? Error) : IHostMessage
+    {
+        public static string Type => "team:started";
+    }
+
+    internal sealed record TeamDone(string RequestId, string? Error) : IHostMessage
+    {
+        public static string Type => "team:done";
+    }
+
+    /// <summary>Opens a member's terminal in the run's workspace, hidden unless <see cref="Shown"/>; the page answers with TeamMemberOpened.</summary>
+    internal sealed record TeamOpen(
+        string Run, string Member, string Name, string Agent, string Model, bool ReadOnly, string Folder, string Prompt, string? Resume, bool Shown) : IHostMessage
+    {
+        public static string Type => "team:open";
+    }
+
+    /// <summary>Types a line into a member's agent and presses Enter.</summary>
+    internal sealed record TeamType(string Pane, string Text) : IHostMessage
+    {
+        public static string Type => "team:type";
+    }
+
+    internal sealed record TeamClose(string Pane) : IHostMessage
+    {
+        public static string Type => "team:close";
+    }
+
+    /// <summary>Something in a run needs you: the notification center's Teams tab, a notice, the phone.</summary>
+    internal sealed record TeamNeedsYou(string Run, string RunName, InboxItem Item) : IHostMessage
+    {
+        public static string Type => "team:needsYou";
+    }
+}

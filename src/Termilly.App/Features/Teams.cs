@@ -1,0 +1,125 @@
+using System.IO;
+using Termilly.Desktop.Messaging;
+using Termilly.Desktop.Services;
+using Termilly.Desktop.Teams;
+
+namespace Termilly.Desktop.Features;
+
+/// <summary>The members' terminals and what the page shows of runs, through page messages: the page owns terminals.</summary>
+internal sealed class TeamPageBridge(PageChannel page) : ITeamTerminals, ITeamView
+{
+    public void Open(MemberLaunch l) => page.Post(new ToPage.TeamOpen(l.Run, l.Member, l.Name, l.Agent, l.Model, l.ReadOnly, l.Folder, l.Prompt, l.Resume, l.Shown));
+
+    public void Type(string pane, string text) => page.Post(new ToPage.TeamType(pane, text));
+
+    public void Close(string pane) => page.Post(new ToPage.TeamClose(pane));
+
+    public void RunChanged(TeamRun run) => page.Post(new ToPage.TeamRunChanged(run));
+
+    public void NeedsYou(TeamRun run, InboxItem item) => page.Post(new ToPage.TeamNeedsYou(run.Id, run.Name, item));
+}
+
+/// <summary>Agents' states from their hooks, for the teams their terminals are members of.</summary>
+internal sealed class TeamAgentListener(TeamEngine engine) : IAgentListener
+{
+    public void Changed(string pane, string state, string? session) => engine.AgentState(pane, state, session, null);
+
+    public void Spent(string pane, decimal usd) => engine.AgentState(pane, "", null, usd);
+}
+
+/// <summary>
+/// Agent teams' page messages: teams saved and deleted, runs started, what you do in them, and the members'
+/// terminals opening and closing. A tick every half minute moves questions to you, reminds and puts idle members to sleep.
+/// </summary>
+internal sealed class TeamsHandler(PageChannel page, TeamEngine engine, ITeamDefinitions teams) : IMessageHandler, IStartable, IDisposable
+{
+    private static readonly TimeSpan TickEvery = TimeSpan.FromSeconds(30);
+    private Timer? _timer;
+
+    public void Start() => _timer = new Timer(_ => Guarded(engine.Tick), null, TickEvery, TickEvery);
+
+    public void Dispose() => _timer?.Dispose();
+
+    public void Register(MessageRouter router)
+    {
+        router.On<FromPage.TeamsLoad>(_ => SendState());
+        router.On<FromPage.TeamSave>(m =>
+        {
+            if (m.Team is { } team)
+            {
+                teams.Save(team);
+            }
+            SendState();
+        });
+        router.On<FromPage.TeamDelete>(m =>
+        {
+            teams.Delete(m.Id);
+            SendState();
+        });
+        router.On<FromPage.TeamStart>(m => Task.Run(() =>
+        {
+            try
+            {
+                var todo = m.TodoTask is { Length: > 0 } t ? new RunTodo(t, m.TodoOwner) : null;
+                var run = engine.Start(new RunStart(m.TeamId, m.Goal, m.Folder, m.BaseBranch, m.Check, m.Show, todo));
+                page.Post(new ToPage.TeamStarted(m.RequestId, run.Id, null));
+            }
+            catch (Exception e) when (e is TeamRuleException or IOException)
+            {
+                page.Post(new ToPage.TeamStarted(m.RequestId, null, e.Message));
+            }
+        }));
+        router.On<FromPage.TeamAction>(m => _ = ActAsync(m));
+        router.On<FromPage.TeamMemberOpened>(m => Guarded(() => engine.MemberOpened(m.Run, m.Member, m.Pane)));
+        router.On<FromPage.TeamMemberClosed>(m => engine.PaneClosed(m.Pane));
+    }
+
+    private void SendState() => page.Post(new ToPage.TeamsState(engine.Teams(), engine.Runs()));
+
+    private async Task ActAsync(FromPage.TeamAction m)
+    {
+        try
+        {
+            await (m.Action switch
+            {
+                TeamActions.Land when m.Task is { } n => engine.LandAsync(m.Run, n),
+                _ => Task.Run(() => Act(m)),
+            }).ConfigureAwait(false);
+            page.Post(new ToPage.TeamDone(m.RequestId, null));
+        }
+        catch (Exception e) when (e is TeamRuleException or IOException)
+        {
+            page.Post(new ToPage.TeamDone(m.RequestId, e.Message));
+        }
+    }
+
+    private void Act(FromPage.TeamAction m)
+    {
+        switch (m.Action)
+        {
+            case TeamActions.Approve: engine.ApprovePlan(m.Run); break;
+            case TeamActions.AboutPlan: engine.AboutPlan(m.Run, m.Text ?? ""); break;
+            case TeamActions.Answer: engine.Answer(m.Run, m.Item ?? "", m.Text ?? ""); break;
+            case TeamActions.CloseGoal: engine.CloseGoal(m.Run); break;
+            case TeamActions.Pause: engine.Pause(m.Run, paused: true); break;
+            case TeamActions.Unpause: engine.Pause(m.Run, paused: false); break;
+            case TeamActions.CloseForNow: engine.CloseForNow(m.Run); break;
+            case TeamActions.Resume: engine.Resume(m.Run); break;
+            case TeamActions.Retry when m.Task is { } n: engine.Retry(m.Run, n); break;
+            case TeamActions.Show: engine.Show(m.Run, m.Member ?? "", m.Shown); break;
+            default: throw new TeamRuleException($"Unknown action {m.Action}.");
+        }
+    }
+
+    /// <summary>A step that broke a team rule (a stale message, a run gone) is dropped: nothing changed.</summary>
+    private static void Guarded(Action step)
+    {
+        try
+        {
+            step();
+        }
+        catch (TeamRuleException)
+        {
+        }
+    }
+}

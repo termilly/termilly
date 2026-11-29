@@ -3,6 +3,7 @@ using Termilly.Desktop.Features;
 using Termilly.Desktop.Messaging;
 using Termilly.Desktop.Phone;
 using Termilly.Desktop.Security;
+using Termilly.Desktop.Teams;
 using Termilly.Pty;
 
 namespace Termilly.Desktop.Services;
@@ -20,7 +21,7 @@ internal static class Composition
         .AddSingleton<WindowTheme>()
         .AddSingleton(_ => Vault.Open(AppPaths.DataDirectory))
         .AddSingleton<WorkspaceStore>()
-            .AddSingleton<TodoLists>()
+        .AddSingleton<TodoLists>()
         .AddSingleton<SessionSnapshot>()
         .AddSingleton<HistoryStore>()
         .AddSingleton<EarlierOutput>()
@@ -67,6 +68,17 @@ internal static class Composition
         .AddStartable<ProfileCatalog>()
         .AddStartable<ActivityWatcher>()
         .AddStartable<HistoryWatch>()
+        // Agent teams: teams, runs, and the engine that follows their members' agents.
+        .AddSingleton<ITeamDefinitions>(_ => new TeamDefinitionsFile(Path.Combine(AppPaths.DataDirectory, TeamDefinitionsFile.FileName)))
+        .AddSingleton<ITeamRuns, TeamRunsFile>()
+        .AddSingleton<TeamPageBridge>()
+        .AddSingleton<ITeamTerminals>(p => p.GetRequiredService<TeamPageBridge>())
+        .AddSingleton<ITeamView>(p => p.GetRequiredService<TeamPageBridge>())
+        .AddSingleton<ITeamGit, TeamGit>()
+        .AddSingleton<ITeamTodo, TeamTodo>()
+        .AddSingleton<TeamEngine>()
+        .AddSingleton<TeamApi>()
+        .AddSingleton<IAgentListener, TeamAgentListener>()
         .AddStartable<AgentMonitor>()
         // After the agent hooks listen: the agents it starts report to them (EarlyAgents).
         .AddSingleton<EarlyShells>()
@@ -108,6 +120,7 @@ internal static class Composition
         .AddHandler<BackgroundHandler>()
         .AddHandler<ScheduleHandler>()
         .AddHandler<TodoIssues>()
+        .AddHandler<TeamsHandler>()
         .AddHandler<AgentRulesHandler>()
         .AddHandler<SshHandler>()
         .AddHandler<FilesHandler>()

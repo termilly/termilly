@@ -1,0 +1,86 @@
+using System.Text.Json.Nodes;
+using Termilly.Shared;
+
+namespace Termilly.Desktop.Teams;
+
+/// <summary>
+/// The team tools' calls (ApiMethods.Team), from a member's MCP server through the pipe: read from the request, checked
+/// and done by the engine, answered with a line the agent reads. The caller is its terminal (from), never what it says.
+/// </summary>
+internal sealed class TeamApi(TeamEngine engine)
+{
+    /// <summary>review_task's verdict that approves; anything else sends it back.</summary>
+    public const string Approve = "approve";
+
+    /// <summary>The engine's answer, or why the call was refused.</summary>
+    internal sealed record Reply(string? Text, string? Error);
+
+    public Reply Handle(JsonObject request)
+    {
+        var pane = request[ApiFields.From].AsText() ?? "";
+        try
+        {
+            return new Reply(Call(request[ApiFields.Method].AsText() ?? "", pane, request), null);
+        }
+        catch (TeamRuleException e)
+        {
+            return new Reply(null, e.Message);
+        }
+    }
+
+    private string Call(string method, string pane, JsonObject r) => method switch
+    {
+        ApiMethods.TeamBoard => engine.Board(pane),
+        ApiMethods.TeamPlan => engine.ProposePlan(pane, Plan(r), Text(r, ApiFields.Note)),
+        ApiMethods.TeamReport => engine.Report(pane, Text(r, ApiFields.Outcome), Text(r, ApiFields.Commit), Text(r, ApiFields.Summary), Text(r, ApiFields.Question)),
+        ApiMethods.TeamAnswer => engine.AnswerBuilder(pane, Number(r), Text(r, ApiFields.Answer)),
+        ApiMethods.TeamPass => engine.PassToYou(pane, Number(r), Text(r, ApiFields.Question), List(r, ApiFields.Choices), Text(r, ApiFields.Recommended)),
+        ApiMethods.TeamReview => engine.Review(pane, Text(r, ApiFields.Commit), Text(r, ApiFields.Verdict) == Approve, Text(r, ApiFields.Findings)),
+        ApiMethods.TeamPost => engine.Post(pane, Text(r, ApiFields.To), Text(r, ApiFields.Text)),
+        ApiMethods.TeamDone => engine.Done(pane, Text(r, ApiFields.Summary)),
+        _ => throw new TeamRuleException($"Unknown team call {method}."),
+    };
+
+    private static string Text(JsonObject r, string field) => r[field].AsText()?.Trim() ?? "";
+
+    private static int Number(JsonObject r) => r[ApiFields.Number].AsInt() ?? (int.TryParse(Text(r, ApiFields.Number).TrimStart('#'), out var n) ? n : throw new TeamRuleException("Which task: its number."));
+
+    /// <summary>A list given as an array or as comma-separated text (agents send either).</summary>
+    private static IReadOnlyList<string> List(JsonObject r, string field) => r[field] switch
+    {
+        JsonArray a => [.. a.Select(n => n.AsText()?.Trim() ?? "").Where(s => s.Length > 0)],
+        var n => [.. (n.AsText() ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)],
+    };
+
+    /// <summary>propose_plan's tasks: [{title, details, after: [1, 2], design}], or the same as JSON text.</summary>
+    private static List<PlannedTask> Plan(JsonObject r)
+    {
+        var node = r[ApiFields.Plan] is JsonValue v && v.AsText() is { } text ? Parse(text) : r[ApiFields.Plan];
+        if (node is not JsonArray tasks)
+        {
+            throw new TeamRuleException("plan is a list of tasks: [{\"title\": ..., \"details\": ..., \"after\": [1], \"design\": false}].");
+        }
+        return [.. tasks.OfType<JsonObject>().Select(t => new PlannedTask(
+            Text(t, ApiFields.Title), Text(t, ApiFields.Details), After(t[ApiFields.After]), t[ApiFields.Design].AsBool() == true))
+            .Where(t => t.Title.Length > 0)];
+    }
+
+    private static IReadOnlyList<int> After(JsonNode? node) => node switch
+    {
+        JsonArray a => [.. a.Select(n => n.AsInt() ?? (int.TryParse(n.AsText()?.TrimStart('#'), out var x) ? x : 0)).Where(n => n > 0)],
+        _ => [.. (node.AsText() ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Select(s => int.TryParse(s.TrimStart('#'), out var x) ? x : 0).Where(n => n > 0)],
+    };
+
+    private static JsonNode? Parse(string text)
+    {
+        try
+        {
+            return JsonNode.Parse(text);
+        }
+        catch (System.Text.Json.JsonException)
+        {
+            return null;
+        }
+    }
+}

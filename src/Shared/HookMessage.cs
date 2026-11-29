@@ -134,6 +134,8 @@ internal static class TerminalEnvironment
     public const string PaneId = "TERMILLY_PANE_ID";
     /// <summary>The named pipe of the Termilly window that owns the terminal.</summary>
     public const string Pipe = "TERMILLY_PIPE";
+    /// <summary>Set in an agent team member's terminal: its MCP server offers the team tools (Termilly.Agent/Mcp.cs).</summary>
+    public const string TeamMember = "TERMILLY_TEAM";
     /// <summary>The run out of sight an MCP server serves: it offers only ask_permission, for that run (Termilly.Agent/Mcp.cs).</summary>
     public const string Run = "TERMILLY_RUN";
     /// <summary>Claude Code settings file holding Termilly's hooks; the shim passes it with --settings.</summary>
