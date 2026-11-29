@@ -92,6 +92,8 @@ interface Workspace {
   root: LayoutNode | null;
   note?: Note | null;
   tasks?: TodoTask[];
+  /** The rev of the host's copy of its list this one has (TodoLists.cs). */
+  tasksRev?: number;
   /** Its own snippets (js/snippets.js). */
   snippets?: SnippetSetting[];
   /** Folded in the sidebar. */
@@ -179,6 +181,8 @@ interface Tab {
   noHistory: boolean;
   note?: Note | null;
   tasks?: TodoTask[];
+  /** The rev of the host's copy of its list this one has (TodoLists.cs). */
+  tasksRev?: number;
   /** Its agent's background tasks, running and just ended (js/backgroundtasks.js). */
   shellTasks?: TaskView[];
   /** The folder it was opened in (a layout's, the API's). */

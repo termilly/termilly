@@ -15,7 +15,7 @@ namespace Termilly.Desktop.Features;
 /// </summary>
 internal sealed class PageBoot(
     PageChannel page, ISettingsStore settings, Vault vault, WorkspaceStore workspaces, SessionSnapshot snapshot, ProfileCatalog profiles,
-    BackgroundHost host, IFontCatalog fonts, EarlyShells early)
+    BackgroundHost host, IFontCatalog fonts, EarlyShells early, TodoLists todo)
 {
     private bool _fontsSent;
 
@@ -29,13 +29,16 @@ internal sealed class PageBoot(
         {
             var current = settings.Current;
             using var saved = workspaces.Load();
+            todo.Load();
+            // The To do lists the host keeps go on the saved terminals and workspaces (TodoLists).
+            JsonElement? withLists = saved is null ? null : JsonSerializer.SerializeToElement(todo.Merge(saved.RootElement));
             StartupLog.Mark("boot: waiting for the background host");
             var liveSessions = await host.LiveSessionsAsync().ConfigureAwait(false);
             StartupLog.Mark($"boot: the host keeps {liveSessions.Length} shell(s)");
             using var last = current.Session.Restore == SettingValues.RestoreSession.Scrollback ? snapshot.Load() : null;
             profiles.Detect(); // picks up hosts added to ~/.ssh/config since start-up when the page reloads
             page.Post(new ToPage.Boot(
-                current, profiles.Summaries(), saved?.RootElement, last?.RootElement, liveSessions,
+                current, profiles.Summaries(), withLists, last?.RootElement, liveSessions,
                 new ToPage.SecurityInfo(vault.IsNew ? vault.RecoveryCode() : null, vault.Archives.Count),
                 new ToPage.AboutInfo(AppVersion.Current, AppPaths.DataDirectory, RemoteIntegration.VersionIn(),
                     CrashLog.Recent(AppPaths.DataDirectory, DateTimeOffset.Now - CrashLog.RecentFor)), early.Ids));
@@ -89,7 +92,7 @@ internal sealed class SettingsHandler(
 /// <summary>What the page keeps and the host stores: workspaces, the snapshot of the terminals, closed terminals and commands.</summary>
 internal sealed class HistoryHandler(
     PageChannel page, ISettingsStore settings, Vault vault, WorkspaceStore workspaces, SessionSnapshot snapshot, HistoryStore history,
-    CommandHistory commands, PromptHistory prompts, SyncHandler sync, LastSnapshot last) : IMessageHandler
+    CommandHistory commands, PromptHistory prompts, SyncHandler sync, LastSnapshot last, TodoLists todo) : IMessageHandler
 {
     private const string NoEntries = "[]";
 
@@ -112,7 +115,12 @@ internal sealed class HistoryHandler(
 
     public void Register(MessageRouter router)
     {
-        router.On<FromPage.StateSave>(m => Storage.Try(() => workspaces.Save(m.State)));
+        router.On<FromPage.StateSave>(m =>
+        {
+            Storage.Try(() => workspaces.Save(m.State));
+            Storage.Try(() => todo.Keep(m.State));
+        });
+        todo.Changed += change => page.Post(new ToPage.TodoChanged(change.Owner, change.Tasks, change.Rev));
         // Messages arrive one at a time on the window's thread: each save goes after the one before.
         router.On<FromPage.SnapshotSave>(m => _snapshotWrite = SaveSnapshotAsync(_snapshotWrite, m.Snapshot.Clone(), settings.Current.Session.RedactSecrets, m.Final));
         router.On<FromPage.HistoryAdd>(m => Storage.Try(() => history.Add(m.Entry, settings.Current.Session.RedactSecrets)));

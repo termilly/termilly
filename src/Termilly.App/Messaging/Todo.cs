@@ -26,6 +26,14 @@ internal static partial class FromPage
 
 internal static partial class ToPage
 {
+    /// <summary>A To do list the host changed (an agent team's plan, a task landing): the page puts it on its owner.</summary>
+    /// <param name="Owner">The terminal or workspace the list belongs to.</param>
+    /// <param name="Rev">Saved with the list again, so the host knows the page has this change (TodoLists).</param>
+    internal sealed record TodoChanged(string Owner, System.Text.Json.Nodes.JsonArray Tasks, int Rev) : IHostMessage
+    {
+        public static string Type => "todo:changed";
+    }
+
     /// <summary>Whether <see cref="Folder"/>'s repository is on GitHub.</summary>
     internal sealed record TodoRepoChecked(string? Folder, bool OnGitHub) : IHostMessage
     {

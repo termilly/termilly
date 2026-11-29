@@ -20,6 +20,7 @@ internal static class Composition
         .AddSingleton<WindowTheme>()
         .AddSingleton(_ => Vault.Open(AppPaths.DataDirectory))
         .AddSingleton<WorkspaceStore>()
+            .AddSingleton<TodoLists>()
         .AddSingleton<SessionSnapshot>()
         .AddSingleton<HistoryStore>()
         .AddSingleton<EarlierOutput>()

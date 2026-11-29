@@ -4,8 +4,8 @@
 // and a closed terminal keeps its own. js/todopanel.js shows a list; anything else opens one with openTodo.
 
 import { state, emit, persist, newId, wsById, tabTitle, EVENTS, TAG_COLORS } from './store.js';
-import { PAGE } from './protocol.js';
-import { send } from './host.js';
+import { PAGE, HOST } from './protocol.js';
+import { send, onHost } from './host.js';
 import { NOTE_KIND, noteTitle, notesFor } from './notes.js';
 import { openCount, hoverLines, allTags, tagHash, retag, TASK_STATUS } from './todolist.js';
 
@@ -290,6 +290,17 @@ function changed(ref) {
   emit(EVENTS.todo);
   persist();
 }
+
+// A list the host changed (an agent team's plan, a task landing). Its rev goes back with the next save, so the host
+// knows this copy has the change (TodoLists.cs).
+onHost(HOST.todoChanged, m => {
+  const ws = wsById(m.owner);
+  const owner = ws ?? state.tabs.get(m.owner);
+  if (!owner) return;
+  owner.tasks = /** @type {TodoTask[]} */ (m.tasks);
+  owner.tasksRev = m.rev;
+  changed({ kind: ws ? LIST_KIND.workspace : LIST_KIND.terminal, id: m.owner });
+});
 
 /**
  * Adds tasks on top of a list, under the field they're typed in (done ones go to its done part): they show in the order given.
