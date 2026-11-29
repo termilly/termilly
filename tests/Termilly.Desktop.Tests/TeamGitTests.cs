@@ -1,0 +1,108 @@
+using System.IO;
+using Termilly.Desktop.Teams;
+
+namespace Termilly.Desktop.Tests;
+
+/// <summary>A run's git on a real repository: team branch, a worktree per task, landing with the check.</summary>
+public sealed class TeamGitTests : IDisposable
+{
+    private readonly string _root = Path.Combine(Path.GetTempPath(), $"termilly-teamgit-{Guid.NewGuid():N}");
+    private readonly TeamGit _git = new(TestServices.Git, TestServices.Runner);
+    private string Repo => Path.Combine(_root, "app");
+
+    public TeamGitTests()
+    {
+        Directory.CreateDirectory(Repo);
+        Git(Repo, "init", "-q", "-b", "main");
+        Git(Repo, "config", "user.email", "test@example.com");
+        Git(Repo, "config", "user.name", "Test");
+        File.WriteAllText(Path.Combine(Repo, "readme.md"), "hi");
+        Git(Repo, "add", ".");
+        Git(Repo, "commit", "-q", "-m", "first");
+    }
+
+    private static string Git(string folder, params string[] args) => TestServices.Git.Text(folder, args);
+
+    public void Dispose()
+    {
+        try
+        {
+            foreach (var file in Directory.EnumerateFiles(_root, "*", SearchOption.AllDirectories))
+            {
+                File.SetAttributes(file, FileAttributes.Normal);
+            }
+            Directory.Delete(_root, recursive: true);
+        }
+        catch (IOException)
+        {
+        }
+    }
+
+    private string Task(string branch, string file)
+    {
+        var folder = _git.AddTaskWorktree(Repo, branch, "team/x");
+        File.WriteAllText(Path.Combine(folder, file), file);
+        Git(folder, "add", ".");
+        Git(folder, "commit", "-q", "-m", file);
+        return folder;
+    }
+
+    [Fact]
+    public async Task A_task_lands_on_the_team_branch_and_the_repository_stays_on_its_branch()
+    {
+        Assert.Equal("main", _git.CurrentBranch(Repo));
+        var landing = _git.StartTeamBranch(Repo, "team/x", "main");
+        Task("team/x-1", "one.txt");
+
+        var outcome = await _git.LandAsync(landing, "team/x-1", "Team x: #1", "exit 0");
+
+        Assert.True(outcome.Ok, outcome.Why);
+        Assert.True(File.Exists(Path.Combine(landing, "one.txt")));
+        Assert.Equal("main", _git.CurrentBranch(Repo));
+        Assert.False(File.Exists(Path.Combine(Repo, "one.txt")));
+    }
+
+    [Fact]
+    public async Task A_failed_check_undoes_the_merge_and_says_why()
+    {
+        var landing = _git.StartTeamBranch(Repo, "team/x", "main");
+        var before = Git(landing, "rev-parse", "HEAD");
+        Task("team/x-1", "one.txt");
+
+        var outcome = await _git.LandAsync(landing, "team/x-1", "Team x: #1", "echo two tests failed&& exit 1");
+
+        Assert.False(outcome.Ok);
+        Assert.Contains("two tests failed", outcome.Why);
+        Assert.Equal(before, Git(landing, "rev-parse", "HEAD"));
+    }
+
+    [Fact]
+    public async Task A_conflict_is_aborted_and_sent_back()
+    {
+        var landing = _git.StartTeamBranch(Repo, "team/x", "main");
+        Task("team/x-1", "same.txt");
+        var second = _git.AddTaskWorktree(Repo, "team/x-2", "team/x");
+        File.WriteAllText(Path.Combine(second, "same.txt"), "different");
+        Git(second, "add", ".");
+        Git(second, "commit", "-q", "-m", "other");
+        Assert.True((await _git.LandAsync(landing, "team/x-1", "#1", "")).Ok);
+
+        var outcome = await _git.LandAsync(landing, "team/x-2", "#2", "");
+
+        Assert.False(outcome.Ok);
+        Assert.Contains("Rebase", outcome.Why);
+        Assert.Empty(Git(landing, "status", "--porcelain"));
+    }
+
+    [Fact]
+    public void A_landed_task_worktree_is_removed_and_its_branch_kept()
+    {
+        _git.StartTeamBranch(Repo, "team/x", "main");
+        var folder = Task("team/x-1", "one.txt");
+
+        _git.RemoveWorktree(Repo, folder);
+
+        Assert.False(Directory.Exists(folder));
+        Assert.Contains("team/x-1", Git(Repo, "branch", "--list", "team/x-1"));
+    }
+}

@@ -1,0 +1,104 @@
+using System.IO;
+using Termilly.Desktop.Services;
+
+namespace Termilly.Desktop.Teams;
+
+/// <summary>
+/// A run's git, with git itself: the team branch in a landing worktree next to the repository, a worktree per task
+/// from the team branch, and landing as a --no-ff merge there followed by the check. A failed merge or check is undone
+/// in the landing worktree, so the team branch only ever has tasks that passed. Nothing is pushed.
+/// </summary>
+internal sealed class TeamGit(LocalGit git, IProcessRunner runner) : ITeamGit
+{
+    /// <summary>How long a check may take before it counts as failed.</summary>
+    private static readonly TimeSpan CheckTimeout = TimeSpan.FromMinutes(20);
+    /// <summary>How much of a failed check's output goes back to the builder.</summary>
+    private const int TailLines = 15;
+    private const string Head = "HEAD";
+
+    public string? CurrentBranch(string folder)
+    {
+        try
+        {
+            return git.Text(folder, GitCommands.RevParse, "--abbrev-ref", Head) is { Length: > 0 } branch && branch != Head ? branch : null;
+        }
+        catch (Exception e) when (e is IOException or ProgramMissingException or ProcessTimeoutException)
+        {
+            return null;
+        }
+    }
+
+    public string StartTeamBranch(string repo, string teamBranch, string baseBranch) => Add(repo, teamBranch, baseBranch);
+
+    public string AddTaskWorktree(string repo, string branch, string teamBranch) => Add(repo, branch, teamBranch);
+
+    public void RemoveWorktree(string repo, string folder)
+    {
+        if (Directory.Exists(folder))
+        {
+            git.Text(Root(repo), GitCommands.Worktree, "remove", GitCommands.Options.Force, folder);
+        }
+    }
+
+    public async Task<LandOutcome> LandAsync(string landingFolder, string taskBranch, string message, string check)
+    {
+        try
+        {
+            git.Text(landingFolder, "merge", "--no-ff", "-m", message, taskBranch);
+        }
+        catch (IOException e)
+        {
+            TryUndo(landingFolder, "merge", "--abort");
+            return new LandOutcome(false, $"It doesn't merge into the team branch ({e.Message}). Rebase your branch onto the team branch, resolve it, commit, and report again.");
+        }
+        if (check.Length > 0)
+        {
+            var result = await runner.RunAsync(CheckRequest(landingFolder, check)).ConfigureAwait(false);
+            if (!result.Succeeded)
+            {
+                TryUndo(landingFolder, "reset", "--hard", "HEAD~1");
+                return new LandOutcome(false, $"The check \"{check}\" failed after merging it: {Tail(result.Text + "\n" + result.Error)}");
+            }
+        }
+        return new LandOutcome(true, "", git.Text(landingFolder, GitCommands.RevParse, Head));
+    }
+
+    /// <summary>A new branch from <paramref name="start"/> in its own worktree next to the repository, with .worktreeinclude's files.</summary>
+    private string Add(string repo, string branch, string start)
+    {
+        var root = Root(repo);
+        var path = Worktrees.PathFor(root, branch);
+        if (Directory.Exists(path))
+        {
+            throw new TeamRuleException($"{path} already exists.");
+        }
+        git.Text(root, GitCommands.Worktree, GitCommands.Add, "-b", branch, path, start);
+        Worktrees.CopyIncluded(root, path);
+        return path;
+    }
+
+    private string Root(string folder) => Path.GetFullPath(git.Text(folder, GitCommands.RevParse, GitCommands.Options.ShowTopLevel));
+
+    private void TryUndo(string folder, params string[] args)
+    {
+        try
+        {
+            git.Text(folder, args);
+        }
+        catch (IOException)
+        {
+            // nothing to undo (no merge in progress)
+        }
+    }
+
+    /// <summary>The check, through the system's shell, as typed.</summary>
+    private static ProcessRequest CheckRequest(string folder, string check) =>
+        (OperatingSystem.IsWindows() ? new ProcessRequest("cmd.exe", ["/d", "/s", "/c", check]) : new ProcessRequest("/bin/sh", ["-c", check]))
+        with { WorkingDirectory = folder, Timeout = CheckTimeout };
+
+    private static string Tail(string output)
+    {
+        var lines = output.Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(l => l.TrimEnd('\r')).Where(l => l.Trim().Length > 0).ToList();
+        return string.Join(" / ", lines.TakeLast(TailLines));
+    }
+}
