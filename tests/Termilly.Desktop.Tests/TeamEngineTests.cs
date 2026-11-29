@@ -264,6 +264,24 @@ public sealed class TeamEngineTests
     }
 
     [Fact]
+    public void After_a_restart_members_on_something_resume_and_the_rest_wait_for_work()
+    {
+        var run = Planned();
+        _engine.ApprovePlan(run.Id);
+        _engine.MemberOpened(run.Id, "b1", "p-b1");
+        _engine.AgentState("p-b1", "working", "sess-b1", null);
+        _terms.Opened.Clear();
+
+        _engine.AfterRestart();
+
+        Assert.All(run.Members, m => Assert.Null(m.Pane));
+        Assert.Contains(_terms.Opened, o => o.Member == "b1" && o.Resume == "sess-b1");
+        // On #2 and never got a session: a new one, with its task's brief.
+        Assert.Contains(_terms.Opened, o => o.Member == "b2" && o.Resume is null && o.Prompt.Contains("#2: Menu item"));
+        Assert.DoesNotContain(_terms.Opened, o => o.Member == "reviewer");
+    }
+
+    [Fact]
     public void The_run_pauses_at_its_cost_limit_and_asks_you()
     {
         var run = Planned();

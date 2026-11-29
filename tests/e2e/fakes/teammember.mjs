@@ -1,0 +1,98 @@
+// @ts-check
+// A fake agent team member (tests/e2e/teams.e2e.mjs): started by fakes/agent.mjs in a member's terminal (TERMILLY_TEAM
+// set), it plays its role from its brief, as a real agent would through Termilly's team tools and hooks: it calls the
+// team API over Termilly's pipe as its terminal, and sends Stop when its turn ends. Lines Termilly types into it (an
+// answer, a review's findings, "every task has landed") start its next turn.
+import { connect } from 'node:net';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { execFileSync } from 'node:child_process';
+import { writeFileSync, appendFileSync } from 'node:fs';
+
+const pane = process.env.TERMILLY_PANE_ID ?? '';
+const pipe = process.env.TERMILLY_PIPE ?? '';
+const log = (/** @type {object} */ event) => process.env.E2E_AGENT_LOG && appendFileSync(process.env.E2E_AGENT_LOG, JSON.stringify({ team: true, pane, ...event }) + '\n');
+
+/** One line to Termilly's pipe, and its answer. @param {object} message */
+function send(message) {
+  const path = process.platform === 'win32' ? `\\\\.\\pipe\\${pipe}` : join(tmpdir(), `CoreFxPipe_${pipe}`);
+  return new Promise((resolve, reject) => {
+    const socket = connect(path);
+    let reply = '';
+    socket.on('connect', () => socket.write(JSON.stringify({ v: 1, pane, ...message }) + '\n'));
+    socket.on('data', d => {
+      reply += d;
+      if (reply.includes('\n')) {
+        socket.end();
+        resolve(reply.trim() ? JSON.parse(reply) : null);
+      }
+    });
+    socket.on('error', reject);
+  });
+}
+
+/** A team tool's call, as the member's MCP server makes it. @param {string} method @param {object} [args] */
+async function call(method, args = {}) {
+  const reply = await send({ api: method, from: pane, ...args });
+  log({ call: method, reply });
+  return reply;
+}
+
+/** Its turn's end, as its Stop hook tells it. */
+const stop = () => send({ event: 'Stop', session: `fake-${pane}` });
+/** A turn starts, as its UserPromptSubmit hook tells it. */
+const working = () => send({ event: 'UserPromptSubmit', session: `fake-${pane}` });
+
+/** @param {string[]} args */
+const git = (...args) => execFileSync('git', args, { encoding: 'utf8' }).trim();
+
+/** The builder's work: a file for its task, committed. @param {number} n @param {number} round */
+function build(n, round) {
+  writeFileSync(`task-${n}.txt`, `task ${n}, round ${round}\n`);
+  git('add', '.');
+  git('-c', 'user.email=fake@example.com', '-c', 'user.name=Fake', 'commit', '-q', '-m', `Task ${n} round ${round}`);
+  return git('rev-parse', 'HEAD');
+}
+
+/** @param {string} brief */
+async function turn(brief, first) {
+  await working();
+  if (/You are the Orchestrator/.test(brief) && first) {
+    await call('team_plan', { plan: [{ title: 'Write task one' }, { title: 'Write task two', after: [1] }], note: 'Two small tasks.' });
+  } else if (/Every task has landed/.test(brief)) {
+    await call('team_done', { summary: 'Both tasks landed.' });
+  } else if (/You are a builder/.test(brief) || /came back/.test(brief)) {
+    const n = Number(/#(\d+)/.exec(brief)?.[1] ?? 1);
+    rounds.set(n, (rounds.get(n) ?? 0) + 1);
+    const commit = build(n, rounds.get(n) ?? 1);
+    await call('team_report', { state: 'done', commit, summary: `task ${n} written` });
+  } else if (/You are the Reviewer/.test(brief)) {
+    const commit = /at commit ([0-9a-f]{7,})/.exec(brief)?.[1] ?? '';
+    await call('team_review', { commit, verdict: 'approve', findings: '' });
+  }
+  await stop();
+}
+
+/** How many times each task was built here. @type {Map<number, number>} */
+const rounds = new Map();
+
+/** Runs the member: its brief is the first turn; each line typed into it, another. @param {string} brief */
+export async function runMember(brief) {
+  process.stdout.write(`Fake team member started\r\n`);
+  await turn(brief, true);
+  if (process.stdin.isTTY) process.stdin.setRawMode(true);
+  let typed = '';
+  process.stdin.on('data', async data => {
+    const text = data.toString().replace(/\x1b\[20[01]~/g, '');
+    if (!text.includes('\r')) {
+      typed += text;
+      return;
+    }
+    typed += text.split('\r')[0];
+    const line = typed;
+    typed = '';
+    log({ typed: line });
+    if (line.trim()) await turn(line, false);
+  });
+  process.stdin.resume();
+}

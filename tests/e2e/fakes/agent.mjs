@@ -3,6 +3,12 @@ import { appendFileSync, readFileSync } from 'node:fs';
 import { emitKeypressEvents } from 'node:readline';
 const [agent, ...args] = process.argv.slice(2);
 if (process.env.E2E_AGENT_LOG) appendFileSync(process.env.E2E_AGENT_LOG, JSON.stringify({ agent, args, cwd: process.cwd() }) + '\n');
+// An agent team member's terminal (TERMILLY_TEAM): it plays its role from its brief, its last argument (teammember.mjs).
+if (process.env.TERMILLY_TEAM && !(agent === 'codex' && args[0] === 'app-server')) {
+  const { runMember } = await import('./teammember.mjs');
+  await runMember(String(args.at(-1) ?? ''));
+  await new Promise(() => {}); // it lives as long as its terminal
+}
 const scripts = process.env.E2E_AGENTS ? JSON.parse(readFileSync(process.env.E2E_AGENTS, 'utf8')) : {};
 // The agent typed in a terminal, not `codex app-server`, which Termilly starts on its own for the account's limits:
 // given the script, it would log Termilly's JSON on its stdin as typed keys. It finds no limits and ends.

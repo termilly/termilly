@@ -35,6 +35,8 @@ internal sealed class TeamsHandler(PageChannel page, TeamEngine engine, ITeamDef
 {
     private static readonly TimeSpan TickEvery = TimeSpan.FromSeconds(30);
     private Timer? _timer;
+    /// <summary>Whether the runs carried on after this start yet: once, when the page first asks for them.</summary>
+    private int _carriedOn;
 
     public void Start() => _timer = new Timer(_ => Guarded(engine.Tick), null, TickEvery, TickEvery);
 
@@ -42,7 +44,14 @@ internal sealed class TeamsHandler(PageChannel page, TeamEngine engine, ITeamDef
 
     public void Register(MessageRouter router)
     {
-        router.On<FromPage.TeamsLoad>(_ => SendState());
+        router.On<FromPage.TeamsLoad>(_ =>
+        {
+            if (Interlocked.Exchange(ref _carriedOn, 1) == 0)
+            {
+                engine.AfterRestart();
+            }
+            SendState();
+        });
         router.On<FromPage.TeamSave>(m =>
         {
             if (m.Team is { } team)

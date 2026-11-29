@@ -112,9 +112,11 @@ internal sealed partial class TeamEngine
     {
         if (member.Pane is null)
         {
-            var folder = member.Task is { } n && run.Tasks.FirstOrDefault(t => t.Number == n)?.Folder is { } f ? f : run.Folder;
+            var task = member.Task is { } n ? run.Tasks.FirstOrDefault(t => t.Number == n) : null;
             member.State = MemberStates.Starting;
-            terminals.Open(new MemberLaunch(run.Id, member.Id, member.Name, member.Agent, member.Model, member.Role == TeamRoles.Reviewer, folder, text, member.Session, member.Shown));
+            // With no session to resume, a new one needs its brief first.
+            var prompt = member.Session is null ? $"{BriefFor(run, member, task)}\n\n{text}" : text;
+            terminals.Open(new MemberLaunch(run.Id, member.Id, member.Name, member.Agent, member.Model, member.Role == TeamRoles.Reviewer, task?.Folder ?? run.Folder, prompt, member.Session, member.Shown));
             return;
         }
         if (member.State is MemberStates.Waiting)
@@ -127,6 +129,15 @@ internal sealed partial class TeamEngine
             run.Pending.Add(new PendingLine(member.Id, text));
         }
     }
+
+    /// <summary>What a member is told when it starts on what it has now.</summary>
+    private static string BriefFor(TeamRun run, RunMember member, RunTask? task) => (member.Role, task) switch
+    {
+        (TeamRoles.Reviewer, { } t) => TeamBriefs.Reviewer(run, t),
+        (TeamRoles.Designer, { } t) => TeamBriefs.Designer(run, t),
+        (TeamRoles.Builder, { } t) => TeamBriefs.Builder(run, t),
+        _ => TeamBriefs.Orchestrator(run),
+    };
 
     /// <summary>The next task in review gets a fresh Reviewer in its folder, read-only; with no Reviewer it's approved.</summary>
     private void StartReview(TeamRun run)
@@ -300,6 +311,30 @@ internal sealed partial class TeamEngine
         }
         StartReady(run);
     });
+
+    /// <summary>
+    /// Termilly started again: the members' terminals didn't survive it (they aren't saved). Those that were on
+    /// something resume their sessions, or start again on their task; the rest wait until they have work.
+    /// </summary>
+    public void AfterRestart()
+    {
+        foreach (var id in runs.All().Where(r => r.State is not (RunStates.Done or RunStates.Closed)).Select(r => r.Id))
+        {
+            Change(id, run =>
+            {
+                foreach (var member in run.Members)
+                {
+                    member.Pane = null;
+                    member.State = MemberStates.Off;
+                }
+                var busy = run.Members.Where(m => m.Task is not null || (m.Role == TeamRoles.Orchestrator && run.State is RunStates.Planning or RunStates.Running or RunStates.Paused));
+                foreach (var member in busy.ToList())
+                {
+                    Deliver(run, member, "Termilly restarted. Carry on where you were; read_board shows where things are.");
+                }
+            });
+        }
+    }
 
     /// <summary>Pause: no new task starts; running ones go on. Again: tasks start as before.</summary>
     public void Pause(string runId, bool paused) => Change(runId, run =>
