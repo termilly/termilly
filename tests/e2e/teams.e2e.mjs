@@ -292,15 +292,11 @@ step('on the Map a card hides the routes behind it, and its bar keeps its place 
   const phases = await app.eval(async t => {
     const { teams } = await t.import('teamstate.js');
     const { emit, EVENTS } = await t.import('store.js');
-    const phase = () => {
-      const bar = t.$('.team-page .tm-node .tm-node-bar i');
-      const delay = Number.parseFloat(bar.ownerDocument.defaultView.getComputedStyle(bar).animationDelay) * 1000;
-      return (bar.ownerDocument.defaultView.performance.timeOrigin + bar.ownerDocument.defaultView.performance.now() + delay) % 1400;
-    };
-    const first = phase();
+    // Drawn again part-way through a trip, the bar is where the clock says, not back at the start.
     await new Promise(resolve => setTimeout(resolve, 333));
     emit(EVENTS.teams, teams.runs.at(-1));
-    return [first, phase()];
+    const bar = t.$('.team-page .tm-node .tm-node-bar i');
+    return [-Number.parseFloat(bar.ownerDocument.defaultView.getComputedStyle(bar).animationDelay) * 1000, Date.now() % 1400];
   });
   const apart = Math.abs(phases[0] - phases[1]);
   assert.ok(Math.min(apart, 1400 - apart) < 60, `drawn again, the bar jumped: ${phases}`);
