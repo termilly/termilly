@@ -5,6 +5,7 @@
 // Ctrl+K, and Enter carrying a list on. The edits are typed into the text box, so its Undo takes each back. In the
 // Rich view (js/notepadrich.js) the same commands run on the page's Markdown at the places its selection maps to.
 
+import { wordsOnLines } from './richtext.js';
 import { applyCommand, setHeading, headingLevelOf, MIXED_HEADINGS, continueList, changeOf, MD_COMMAND, HEADING_LEVELS } from './markdownedit.js';
 import { dropdown, showMenu, SEPARATOR } from './popups.js';
 import { typeInto } from './dom.js';
@@ -16,8 +17,10 @@ import { ICONS } from './ui.js';
 /**
  * What the commands edit: the text box, or the Rich view. `selected` and `apply` read and change the Markdown,
  * `headingLevel` is the selection's for the heading picker, and `link` (the Rich view's) asks for an address itself.
+ * With `lineWise` (the Rich view, whose selection can't see list markers) marks over several lines go on each line's
+ * words.
  * @typedef {{ el: HTMLElement, selected: () => Selected | null, apply: (edit: Edit) => void, headingLevel: () => number,
- *   link?: () => void }} EditTarget
+ *   link?: () => void, lineWise?: boolean }} EditTarget
  */
 
 /** The new icons, 16px at a 1px line on the pixel grid, as the Notepad's others (research/mockups/notepad-markdown). */
@@ -128,10 +131,31 @@ export const textTarget = area => ({
  * Runs a command on what it edits; Link in the Rich view asks for its address.
  * @param {EditTarget} target @param {MdCommand} command
  */
-function runOn(target, command) {
+export function runOn(target, command) {
   if (command === MD_COMMAND.link && target.link) return target.link();
   const sel = target.selected();
-  if (sel) target.apply(applyCommand(sel.text, sel.start, sel.end, command));
+  if (!sel) return;
+  const overLines = sel.text.slice(sel.start, sel.end).includes('\n');
+  target.apply(target.lineWise && overLines && INLINE_COMMANDS.has(command) ? onEachLine(sel, command) : applyCommand(sel.text, sel.start, sel.end, command));
+}
+
+/** The commands that mark words within a line. */
+const INLINE_COMMANDS = new Set(/** @type {MdCommand[]} */ ([MD_COMMAND.bold, MD_COMMAND.italic, MD_COMMAND.strike, MD_COMMAND.code]));
+
+/**
+ * A mark put on each line of a selection, within the line's words: past a list item's marker or a quote's marks, which
+ * the Rich view's selection takes in when it runs from one item to the next.
+ * @param {Selected} sel @param {MdCommand} command
+ * @returns {Edit}
+ */
+function onEachLine(sel, command) {
+  let { text, end } = sel;
+  for (const { from, to } of wordsOnLines(sel.text, sel.start, sel.end)) {
+    const edit = applyCommand(text, from, to, command);
+    end += edit.text.length - text.length;
+    text = edit.text;
+  }
+  return { text, selectionStart: sel.start, selectionEnd: end };
 }
 
 /**

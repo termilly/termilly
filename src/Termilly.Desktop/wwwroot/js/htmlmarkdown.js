@@ -49,7 +49,17 @@ const LINE_STARTS = /** @type {const} */ ([
  * Nodes as Markdown: their blocks, a blank line between each.
  * @param {ArrayLike<HtmlNode>} nodes
  */
-export const htmlMarkdown = nodes => blocksOf(Array.from(nodes)).map(b => b.md).join(BLANK);
+export const htmlMarkdown = nodes => htmlMarkdownPaste(nodes).md;
+
+/**
+ * Nodes as Markdown, and whether that's blocks (a heading, a list, more than one paragraph) or only words, which a
+ * paste puts within the line it's in.
+ * @param {ArrayLike<HtmlNode>} nodes
+ */
+export function htmlMarkdownPaste(nodes) {
+  const blocks = blocksOf(Array.from(nodes));
+  return { md: blocks.map(b => b.md).join(BLANK), blocks: blocks.length > 1 || blocks[0]?.kind !== BLOCK.text };
+}
 
 /** @param {HtmlNode} node */
 function isBlock(node) {

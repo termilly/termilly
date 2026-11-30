@@ -35,6 +35,8 @@ const ALT = /\balt=["']([^"']*)["']/i;
 const A_TAG = /<a\b[^>]*?\bhref=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi;
 const BR_TAG = /<br\s*\/?>/gi;
 const COMMENT = /<!--[\s\S]*?(?:-->|$)/g;
+const COMMENT_OPEN = '<!--';
+const COMMENT_CLOSE = '-->';
 /** The addresses a link may open: on the web, or mail. */
 export const SAFE_ADDRESS = /^(?:https?:\/\/|mailto:)/i;
 /** The attribute a code block keeps its fence's language in. */
@@ -102,7 +104,7 @@ export function markdownChunks(text) {
   let end = 0;
   while (at < lines.length) {
     if (!lines[at].trim()) { at++; continue; }
-    const next = Math.min(lines.length, readBlock(lines, at).next);
+    const next = closingComments(lines, at, Math.min(lines.length, readBlock(lines, at).next));
     const from = starts[at];
     const to = starts[next] - 1;
     const source = text.slice(from, to);
@@ -111,6 +113,21 @@ export function markdownChunks(text) {
     at = next;
   }
   return { chunks, tail: text.slice(end) };
+}
+
+/**
+ * Where a block ends once a comment opened in it is closed: the whole page drops a comment before reading its blocks,
+ * so a block that opens one runs on to the line that closes it (or the page's end), and what's inside never shows.
+ * @param {string[]} lines @param {number} at the block's first line @param {number} next the line after it
+ */
+function closingComments(lines, at, next) {
+  let end = next;
+  for (;;) {
+    const block = lines.slice(at, end).join('\n');
+    const open = block.lastIndexOf(COMMENT_OPEN);
+    if (open < 0 || block.indexOf(COMMENT_CLOSE, open) >= 0 || end >= lines.length) return end;
+    end++;
+  }
 }
 
 /** @typedef {{ html: string, next: number }} Read */

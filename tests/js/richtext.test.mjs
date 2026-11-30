@@ -14,7 +14,7 @@ globalThis.localStorage = /** @type {any} */ ({ getItem: () => null, setItem() {
 globalThis.addEventListener = () => {};
 const { markdownChunks, markdownHtml } = await import('../../src/Termilly.Desktop/wwwroot/js/markdown.js');
 const { htmlMarkdown } = await import('../../src/Termilly.Desktop/wwwroot/js/htmlmarkdown.js');
-const { joinPieces, shownAt, sourceAt, writesBack, linkAround, unlink, addLink, insertMarkdown } =
+const { joinPieces, shownAt, sourceAt, writesBack, linkAround, unlink, addLink, insertMarkdown, touchesKept, wordsOnLines } =
   await import('../../src/Termilly.Desktop/wwwroot/js/richtext.js');
 const { editHistory, JOIN_TYPING_MS } = await import('../../src/Termilly.Desktop/wwwroot/js/edithistory.js');
 
@@ -146,4 +146,67 @@ test('Undo: typing close together is one step, a command its own; Redo goes forw
   history.record('abcX', true);
   assert.equal(history.redo(), null);
   assert.equal(history.undo(), 'abc');
+});
+
+test('a comment that runs over several blocks stays in one, kept as written, and none of it shows', () => {
+  const { chunks } = markdownChunks('<!--\n# secret\n\n- hidden\n-->\nAfter\n\n# Shown');
+  assert.deepEqual(chunks.map(c => c.source), ['<!--\n# secret\n\n- hidden\n-->', 'After', '# Shown']);
+  assert.equal(chunks[0].html, '');
+  assert.equal(writesBack(chunks[0], parseHtml), false);
+  // Never closed: it runs to the page's end, as the whole page reads it.
+  assert.deepEqual(markdownChunks('Before\n\n<!-- open\n\n# not shown').chunks.map(c => c.source), ['Before', '<!-- open\n\n# not shown']);
+});
+
+test('what a block\'s HTML doesn\'t show keeps it out of reach: a link\'s title, a fence\'s words after its language', () => {
+  const chunk = (/** @type {string} */ source) => markdownChunks(source).chunks[0];
+  assert.equal(writesBack(chunk('[hello](https://example.com "title") more'), parseHtml), false);
+  assert.equal(writesBack(chunk('```js extra-info\nx\n```'), parseHtml), false);
+  assert.equal(writesBack(chunk('```js\nx\n```'), parseHtml), true);
+});
+
+test('an edit reaching into a block kept as written is caught; one beside it isn\'t', () => {
+  const kept = [{ from: 10, to: 20 }];
+  assert.equal(touchesKept(kept, 0, 30), true);
+  assert.equal(touchesKept(kept, 15, 15), true);
+  assert.equal(touchesKept(kept, 19, 25), true);
+  assert.equal(touchesKept(kept, 0, 10), false);
+  assert.equal(touchesKept(kept, 20, 25), false);
+  assert.equal(touchesKept(kept, 10, 10), false);
+  assert.equal(touchesKept(kept, 20, 20), false);
+});
+
+test('pasted blocks get lines of their own even as one block; words stay in the line', () => {
+  assert.equal(insertMarkdown('abc def', 3, 3, '## Title', true).text, 'abc\n\n## Title\n\n def');
+  assert.equal(insertMarkdown('abc def', 3, 3, 'word', false).text, 'abcword def');
+  assert.equal(insertMarkdown('one\n\ntwo', 5, 5, '## T', true).text, 'one\n\n## T\n\ntwo');
+  assert.equal(insertMarkdown('one\ntwo', 4, 4, '- a', true).text, 'one\n\n- a\n\ntwo');
+  const edit = insertMarkdown('', 0, 0, '## T', true);
+  assert.deepEqual(edit, { text: '## T', selectionStart: 4, selectionEnd: 4 });
+});
+
+test('a mark over several lines goes on each line\'s words, past markers and boxes', () => {
+  const text = '- one\n- [ ] two\n> three\n## four';
+  assert.deepEqual(wordsOnLines(text, 2, text.length).map(s => text.slice(s.from, s.to)), ['four', 'three', 'two', 'one']);
+  assert.deepEqual(wordsOnLines(text, 3, 14).map(s => text.slice(s.from, s.to)), ['tw', 'ne']);
+});
+
+test('a link over several lines takes the first line\'s words', () => {
+  assert.equal(addLink('one\ntwo', 0, 7, 'https://x.y').text, '[one](https://x.y)\ntwo');
+});
+
+test('a line break counts: the places either side of it differ', () => {
+  const md = 'one\ntwo';
+  assert.equal(shownAt(md, 3, textOfHtml), 3);
+  assert.equal(shownAt(md, 4, textOfHtml), 4);
+  assert.equal(sourceAt(md, 4, textOfHtml, false), 4);
+  assert.equal(sourceAt(md, 3, textOfHtml, true), 3);
+});
+
+test('a place after a long link\'s address is found, however long the address', () => {
+  const md = `[word](https://example.com/${'a'.repeat(900)}) tail`;
+  const at = md.indexOf(' tail');
+  assert.equal(shownAt(md, at, textOfHtml), 'word'.length);
+  assert.equal(sourceAt(md, 'word '.length, textOfHtml, false), md.indexOf('tail'));
+  assert.equal(shownAt(md, md.indexOf('tail'), textOfHtml), 'word '.length);
+  assert.equal(sourceAt(md, 'word t'.length, textOfHtml, false), md.indexOf('tail') + 1);
 });

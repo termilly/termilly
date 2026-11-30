@@ -58,6 +58,8 @@ const TOOL_ICONS = Object.freeze({
   highlight: '<svg viewBox="0 0 16 16"><path d="M1.5 2.5h13M1.5 13.5h13"/><rect x="1.5" y="6.5" width="13" height="3"/></svg>',
   markdown: '<svg viewBox="0 0 16 16"><rect x="1.5" y="3.5" width="13" height="9"/><path d="M3.5 10.5v-4l2 2 2-2v4M11.5 6.5v4M9.5 8.5l2 2 2-2"/></svg>',
 });
+/** Said when an edit in Rich would reach into a part it shows but can't write back. */
+const KEPT_IN_SOURCE = 'That part can only be edited in Source';
 /** Its window when it's in one of its own (js/windows.js), and that window's title. */
 const WINDOW_KEY = 'notepad';
 const NAME = 'Notepad';
@@ -140,11 +142,12 @@ const rich = new RichEditor(previewEl, {
     textChanged();
   },
   askAddress: askLinkAddress,
+  onRefused: () => showToast({ text: KEPT_IN_SOURCE }),
   now: () => performance.now(),
 });
 const preview = padPreview({
   body: find(panel, '.np-body'), area, preview: previewEl, bar: mdBar, rich,
-  markdown: () => !!activePage() && viewOn(NOTEPAD_ACTION.markdown),
+  markdown: () => !!activePage() && viewOn(NOTEPAD_ACTION.markdown), page: () => activePage(),
   view: () => mdViewOf(activePage()),
   setView: mdView => {
     const page = activePage();

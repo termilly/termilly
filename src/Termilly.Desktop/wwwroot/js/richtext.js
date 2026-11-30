@@ -22,8 +22,8 @@ const LF = '\n';
 const BLANK = `${LF}${LF}`;
 /** Marks a place in a block's Markdown while it's drawn, to find it in the text shown: a character no page holds. */
 const PLACE = '';
-/** How far either way a place is looked for once the search is close: past a link's address, a mark's stars. */
-const NEAR = 400;
+/** A line break in a drawn block: counted as a character of its text, so the places either side of it differ. */
+const LINE_BREAK = /<br>/g;
 
 /**
  * The page's text from its pieces: kept ones that were next to each other keep what was between them, others get a
@@ -58,27 +58,28 @@ export function joinPieces(pieces, page) {
 /**
  * A block's Markdown and the places in it that show somewhere in its text: a place inside the Markdown's own marks
  * (between a list's dash and its task box, within a pair of stars, in a link's address) changes what the block reads
- * as, or shows nowhere, so it has none.
+ * as, or shows nowhere, so it has none. A line break counts as a character (js/richcaret.js counts it too).
  * @param {string} source @param {TextOf} textOf
  */
 function placesIn(source, textOf) {
-  const plain = textOf(markdownHtml(source));
+  const textOfMd = (/** @type {string} */ md) => textOf(markdownHtml(md).replace(LINE_BREAK, LF));
+  const plain = textOfMd(source);
   /** @type {Map<number, number>} */
   const known = new Map();
   /** Where a place shows, or -1 for one that doesn't. @param {number} at */
   const shown = at => {
     let found = known.get(at);
     if (found === undefined) {
-      const text = textOf(markdownHtml(source.slice(0, at) + PLACE + source.slice(at)));
+      const text = textOfMd(source.slice(0, at) + PLACE + source.slice(at));
       const i = text.indexOf(PLACE);
       found = i >= 0 && text.slice(0, i) + text.slice(i + 1) === plain ? i : -1;
       known.set(at, found);
     }
     return found;
   };
-  /** The first place from `at` (going by `step`) that shows, within `limit`, or -1. @param {number} at @param {number} step @param {number} limit */
+  /** The first place from `at` (going by `step`) that shows, up to `limit`, or -1. @param {number} at @param {number} step @param {number} limit */
   const showing = (at, step, limit) => {
-    for (let p = at, n = 0; p >= 0 && p <= limit && n < NEAR; p += step, n++) if (shown(p) >= 0) return p;
+    for (let p = at; p >= 0 && p <= limit; p += step) if (shown(p) >= 0) return p;
     return -1;
   };
   return { plain, shown, showing };
@@ -115,7 +116,7 @@ export function sourceAt(source, shown, textOf, isEnd) {
   let at = places.showing(low, 1, source.length);
   if (at < 0) return source.length;
   const step = isEnd ? -1 : 1;
-  for (let next = at + step, n = 0; next >= 0 && next <= source.length && n < NEAR; next += step, n++) {
+  for (let next = at + step; next >= 0 && next <= source.length; next += step) {
     // Never onto another line: the end of one shows where the next starts.
     if (source[isEnd ? next : next - 1] === LF) break;
     const p = places.shown(next);
@@ -127,9 +128,42 @@ export function sourceAt(source, shown, textOf, isEnd) {
 
 /**
  * What the HTML of a block doesn't show and so can't write back: comments, raw HTML tags, links to addresses that
- * aren't on the web (they show as their words alone).
+ * aren't on the web (they show as their words alone), a link's title, and a fence's words after its language.
  */
-const HIDDEN = [/<!--|-->/, /<\/?(?!https?:)[a-z][^>]*>/i, /\]\(\s*<?(?!https?:\/\/|mailto:)/i];
+const HIDDEN = [/<!--|-->/, /<\/?(?!https?:)[a-z][^>]*>/i, /\]\(\s*<?(?!https?:\/\/|mailto:)/i,
+  /\]\(\s*<?[^\s)>]*>?\s+["'(]/, /^ {0,3}(?:`{3,}|~{3,})[ \t]*[\w+#.-]*[ \t]+\S/m];
+
+/**
+ * Whether a change to the text from..to (as markdownedit.js's changeOf finds it) reaches into a block kept as written:
+ * it would be lost, so the Rich view doesn't make it.
+ * @param {{ from: number, to: number }[]} kept the kept blocks' places in the text
+ * @param {number} from @param {number} to
+ */
+export const touchesKept = (kept, from, to) => kept.some(span => (from === to ? from > span.from && from < span.to
+  : from < span.to && to > span.from));
+
+/**
+ * The lines of a selection, each without what starts it as a block (a quote's marks, a list item's marker and task
+ * box, a heading's marks), last first: an inline mark put on each stays within its line's words.
+ * @param {string} text @param {number} start @param {number} end
+ * @returns {{ from: number, to: number }[]}
+ */
+export function wordsOnLines(text, start, end) {
+  const out = [];
+  let lineStart = text.lastIndexOf(LF, start - 1) + 1;
+  while (lineStart <= end) {
+    const lineEnd = text.indexOf(LF, lineStart) < 0 ? text.length : text.indexOf(LF, lineStart);
+    const lead = BLOCK_START.exec(text.slice(lineStart, lineEnd))?.[0].length ?? 0;
+    const from = Math.max(start, lineStart + lead);
+    const to = Math.min(end, lineEnd);
+    if (from < to) out.unshift({ from, to });
+    lineStart = lineEnd + 1;
+  }
+  return out;
+}
+
+/** What starts a line as a block: quote marks, then a list marker and its task box, or a heading's marks. */
+const BLOCK_START = /^\s*(?:>\s?)*\s*(?:(?:[-*+]|\d{1,9}[.)])\s+(?:\[[ xX]\]\s+)?|#{1,6}\s+)?/;
 
 /**
  * Whether the view can write a block back as it reads: nothing in it that the page doesn't show, and its HTML read
@@ -172,7 +206,10 @@ export const unlink = (text, link) => ({
  */
 export function addLink(text, start, end, address) {
   const href = address.trim().replace(/[\s()<>]/g, c => encodeURIComponent(c));
-  const link = `[${text.slice(start, end).replace(/\n/g, ' ') || address.trim()}](${href})`;
+  // A link is within a line: a selection over several takes the first line's part.
+  const lineEnd = text.indexOf(LF, start);
+  if (lineEnd >= 0 && lineEnd < end) end = lineEnd;
+  const link = `[${text.slice(start, end) || address.trim()}](${href})`;
   const caret = start + link.length;
   return { text: text.slice(0, start) + link + text.slice(end), selectionStart: caret, selectionEnd: caret };
 }
@@ -181,14 +218,22 @@ export function addLink(text, start, end, address) {
 export const linkable = address => SAFE_ADDRESS.test(address.trim());
 
 /**
- * Markdown pasted or dropped into the text at a selection: blocks of it on lines of their own, words within the line.
+ * What goes between pasted blocks and the text beside them so they stand alone: a blank line, or as much of one as
+ * the text has there already.
+ * @param {string} beside the text next to them, nearest character first
+ */
+const blockGap = beside => (!beside || beside.startsWith(BLANK) ? '' : beside.startsWith(LF) ? LF : BLANK);
+
+/**
+ * Markdown pasted or dropped into the text at a selection: blocks (a heading, a list, more than one paragraph) on
+ * lines of their own, words within the line.
  * @param {string} text @param {number} start @param {number} end @param {string} md
+ * @param {boolean} [blocks] whether it's blocks, as its HTML said; plain text is when it has a blank line
  * @returns {Edit}
  */
-export function insertMarkdown(text, start, end, md) {
-  const blocks = md.includes(BLANK);
-  const lead = blocks && start > 0 && text[start - 1] !== LF ? BLANK : '';
-  const trail = blocks && end < text.length && text[end] !== LF ? BLANK : '';
+export function insertMarkdown(text, start, end, md, blocks = md.includes(BLANK)) {
+  const lead = blocks ? blockGap([...text.slice(Math.max(0, start - BLANK.length), start)].reverse().join('')) : '';
+  const trail = blocks ? blockGap(text.slice(end)) : '';
   const insert = lead + md + trail;
   const caret = start + lead.length + md.length;
   return { text: text.slice(0, start) + insert + text.slice(end), selectionStart: caret, selectionEnd: caret };

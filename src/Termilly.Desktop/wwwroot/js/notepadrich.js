@@ -8,10 +8,10 @@
 // Undo and Redo are the view's own (js/edithistory.js), since it redraws the page.
 
 import { markdownChunks } from './markdown.js';
-import { htmlMarkdown } from './htmlmarkdown.js';
-import { joinPieces, shownAt, sourceAt, writesBack, linkAround, unlink, addLink, linkable, insertMarkdown } from './richtext.js';
+import { htmlMarkdown, htmlMarkdownPaste } from './htmlmarkdown.js';
+import { joinPieces, shownAt, sourceAt, writesBack, linkAround, unlink, addLink, linkable, insertMarkdown, touchesKept } from './richtext.js';
 import { editHistory } from './edithistory.js';
-import { MIXED_HEADINGS } from './markdownedit.js';
+import { MIXED_HEADINGS, changeOf } from './markdownedit.js';
 import { textBefore, pointAt, showRange } from './richcaret.js';
 import { modal, DIALOG_ERROR } from './dialogs.js';
 import { escapeHtml } from './ui.js';
@@ -43,6 +43,8 @@ const LF = '\n';
 
 /** @param {Node | null | undefined} node */
 const elementOf = node => (node instanceof Element ? node : node?.parentElement ?? null);
+/** @param {Node | undefined} node */
+const isKept = node => node instanceof Element && node.classList.contains(KEEP_CLASS);
 /** @param {EventTarget | null} target */
 const isBox = target => target instanceof HTMLInputElement && target.type === 'checkbox';
 
@@ -66,9 +68,13 @@ export function askLinkAddress(initial) {
 
 export class RichEditor {
   /** @type {HTMLElement} */ el;
+  /** Marks over several lines go on each line's words (js/notepadformat.js): the selection here can't see markers. */
+  lineWise = true;
   /** @type {(text: string) => void} */ #onEdit;
   /** @type {(initial: string) => Promise<string | null>} */ #askAddress;
+  /** @type {() => void} */ #onRefused;
   #on = false;
+  /** The page shown (its Undo is its own). @type {unknown} */ #page = null;
   #text = '';
   /** @type {MdChunk[]} */ #chunks = [];
   #tail = '';
@@ -78,13 +84,16 @@ export class RichEditor {
 
   /**
    * @param {HTMLElement} el the page as it reads (the Notepad's preview)
-   * @param {{ onEdit: (text: string) => void, askAddress: (initial: string) => Promise<string | null>, now: () => number }} o
-   *   onEdit: the page's new text after each change
+   * @param {{ onEdit: (text: string) => void, askAddress: (initial: string) => Promise<string | null>, now: () => number,
+   *   onRefused: () => void }} o
+   *   onEdit: the page's new text after each change; onRefused: an edit left undone, as it reached into a block kept as
+   *   written
    */
   constructor(el, o) {
     this.el = el;
     this.#onEdit = o.onEdit;
     this.#askAddress = o.askAddress;
+    this.#onRefused = o.onRefused;
     /** @type {ReturnType<typeof editHistory<Step>>} */
     this.#history = editHistory(o.now);
     this.#wire();
@@ -107,13 +116,14 @@ export class RichEditor {
   }
 
   /**
-   * The page shown to be written in, the caret at `caret` in its text. Shown already with this text, it stays as it is
-   * (its caret, its Undo).
-   * @param {string} text @param {number} caret
+   * The page shown to be written in, the caret at `caret` in its text. The same page shown already with this text stays
+   * as it is (its caret, its Undo); another page starts its Undo afresh.
+   * @param {string} text @param {number} caret @param {unknown} page which page it is
    */
-  show(text, caret) {
-    if (this.#on && text === this.#text) return;
+  show(text, caret, page) {
+    if (this.#on && text === this.#text && page === this.#page) return;
     this.#on = true;
+    this.#page = page;
     Object.assign(this.el, { contentEditable: String(true), spellcheck: false });
     this.el.classList.add(EDITING_CLASS);
     this.#doc.execCommand('defaultParagraphSeparator', false, 'p');
@@ -160,7 +170,7 @@ export class RichEditor {
   /**
    * The view read back: each block, kept as written when it isn't edited, else written from what it holds now; what
    * was typed outside the blocks is written as blocks of its own.
-   * @returns {{ text: string, parts: Part[] }}
+   * @returns {{ text: string, parts: Part[], kept: { from: number, to: number }[] }}
    */
   #read() {
     /** @type {{ nodes: Node[], piece: import('./richtext.js').Piece }[]} */
@@ -186,7 +196,9 @@ export class RichEditor {
     }
     flush();
     const { text, spans } = joinPieces(parts.map(p => p.piece), { count: this.#chunks.length, tail: this.#tail });
-    return { text, parts: parts.map((p, k) => ({ nodes: p.nodes, source: p.piece.source, span: spans[k] })) };
+    // The blocks kept out of the view's reach, where they are in the text: no edit may reach into them.
+    const kept = parts.flatMap((p, k) => (p.piece.kept && isKept(p.nodes[0]) && spans[k] ? [/** @type {{ from: number, to: number }} */ (spans[k])] : []));
+    return { text, parts: parts.map((p, k) => ({ nodes: p.nodes, source: p.piece.source, span: spans[k] })), kept };
   }
 
   /**
@@ -279,6 +291,9 @@ export class RichEditor {
    * @param {Edit} edit
    */
   apply(edit) {
+    const read = this.#read();
+    const change = changeOf(read.text, edit.text);
+    if (touchesKept(read.kept, change.from, change.to)) return this.#refuse();
     this.#draw(edit.text);
     this.#place(edit.selectionStart, edit.selectionEnd);
     this.focus();
@@ -328,10 +343,12 @@ export class RichEditor {
    */
   #insert(data) {
     const html = data?.getData(HTML_TYPE) ?? '';
-    const md = html ? htmlMarkdown(new DOMParser().parseFromString(html, HTML_TYPE).body.childNodes)
-      : (data?.getData('text/plain') ?? '').replace(/\r\n?/g, LF);
+    const plain = (data?.getData('text/plain') ?? '').replace(/\r\n?/g, LF);
+    // A heading or a list pasted is blocks of its own, as its HTML says; words go within the line.
+    const { md, blocks } = html ? htmlMarkdownPaste(new DOMParser().parseFromString(html, HTML_TYPE).body.childNodes)
+      : { md: plain, blocks: undefined };
     const sel = md ? this.selected() : null;
-    if (sel) this.apply(insertMarkdown(sel.text, sel.start, sel.end, md));
+    if (sel) this.apply(insertMarkdown(sel.text, sel.start, sel.end, md, blocks));
   }
 
   /** A new item after a task (Enter) gets a box of its own, the caret after it. */
@@ -346,11 +363,38 @@ export class RichEditor {
     this.#doc.getSelection()?.collapse(item, 2); // after the box and its space
   }
 
+  /** An edit left undone: it would have reached into a block kept as written. */
+  #refuse() {
+    this.#onRefused();
+  }
+
+  /**
+   * Whether the browser's own edit (typing over a selection, deleting, cutting) reaches a block kept as written: it
+   * would take the block with it.
+   * @param {InputEvent} e
+   */
+  #reachesKept(e) {
+    const kept = [...this.el.querySelectorAll(`.${KEEP_CLASS}`)];
+    if (!kept.length) return false;
+    const targets = e.getTargetRanges();
+    const current = this.#currentRange();
+    const ranges = targets.length ? targets.map(target => {
+      const range = this.#doc.createRange();
+      range.setStart(target.startContainer, target.startOffset);
+      range.setEnd(target.endContainer, target.endOffset);
+      return range;
+    }) : current ? [current] : [];
+    return ranges.some(range => !range.collapsed && kept.some(block => range.intersectsNode(block)));
+  }
+
   /** @param {InputEvent} e */
   #beforeInput(e) {
     if (!this.#on) return;
     const type = e.inputType;
-    if (type === INPUT.undo || type === INPUT.redo) {
+    if (type !== INPUT.undo && type !== INPUT.redo && this.#reachesKept(e)) {
+      e.preventDefault();
+      this.#refuse();
+    } else if (type === INPUT.undo || type === INPUT.redo) {
       e.preventDefault();
       this.#step(type === INPUT.undo);
     } else if (type.startsWith(INPUT.format)) {
@@ -403,7 +447,12 @@ export class RichEditor {
       if (!this.#on) return;
       e.preventDefault();
       const range = this.#doc.caretRangeFromPoint?.(e.clientX, e.clientY);
-      if (range && el.contains(range.startContainer)) this.#range = range;
+      // Put in where it's dropped, not at the selection the view had.
+      if (range && el.contains(range.startContainer)) {
+        this.#doc.getSelection()?.removeAllRanges();
+        this.#doc.getSelection()?.addRange(range);
+        this.#range = range;
+      }
       this.#insert(e.dataTransfer);
     });
     // Where the selection is, kept for commands and for the caret coming back after the focus leaves.

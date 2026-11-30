@@ -12,7 +12,7 @@ globalThis.document = /** @type {any} */ ({ documentElement: { dataset: {} }, ad
 globalThis.localStorage = /** @type {any} */ ({ getItem: () => null, setItem() {} });
 globalThis.addEventListener = () => {};
 const { markdownHtml } = await import('../../src/Termilly.Desktop/wwwroot/js/markdown.js');
-const { htmlMarkdown } = await import('../../src/Termilly.Desktop/wwwroot/js/htmlmarkdown.js');
+const { htmlMarkdown, htmlMarkdownPaste } = await import('../../src/Termilly.Desktop/wwwroot/js/htmlmarkdown.js');
 
 /** Markdown drawn, then read back. @param {string} md */
 const roundTrip = md => htmlMarkdown(parseHtml(markdownHtml(md)));
@@ -110,4 +110,13 @@ test('what the Rich editor makes: no-break spaces, line breaks in code, a task b
   assert.equal(fromHtml('<ul><li class="md-task"><input type="checkbox" checked> done</li><li class="md-task"><input type="checkbox"></li></ul>'),
     '- [x] done\n- [ ] ');
   assert.equal(fromHtml('<h1></h1><p></p><p>kept</p>'), 'kept');
+});
+
+test('a paste says whether it\'s blocks: a heading or list is, words in a paragraph aren\'t', () => {
+  const paste = (/** @type {string} */ html) => htmlMarkdownPaste(parseHtml(html));
+  assert.deepEqual(paste('<h2>Title</h2>'), { md: '## Title', blocks: true });
+  assert.deepEqual(paste('<ul><li>a</li></ul>'), { md: '- a', blocks: true });
+  assert.deepEqual(paste('<p>one</p><p>two</p>'), { md: 'one\n\ntwo', blocks: true });
+  assert.deepEqual(paste('<b>bold</b> words'), { md: '**bold** words', blocks: false });
+  assert.deepEqual(paste('<p>a <i>b</i></p>'), { md: 'a *b*', blocks: false });
 });

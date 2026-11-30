@@ -92,12 +92,13 @@ function notepad(page, { stacked = false } = {}) {
   /** The Rich view's editor (js/notepadrich.js): what it was asked to show, and whether it's on. */
   const rich = {
     /** @type {[string, number][]} */ shown: [], on: false,
-    show(/** @type {string} */ text, /** @type {number} */ caret) { this.shown.push([text, caret]); this.on = true; },
+    show(/** @type {string} */ text, /** @type {number} */ caret, /** @type {unknown} */ shownPage) { this.shown.push([text, caret]); this.page = shownPage; this.on = true; },
+    /** @type {unknown} */ page: null,
     off() { this.on = false; },
     focus() { focused.push(rich); },
   };
   const views = padPreview(/** @type {any} */ ({
-    rich,
+    rich, page: () => page,
     ...parts,
     markdown: () => !!page.markdown, view: () => mdViewOf(page),
     setView: (/** @type {string} */ view) => { setMdView(page, view); views.refresh(); },

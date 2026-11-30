@@ -12,7 +12,19 @@ export function textBefore(first, node, offset) {
   if (!range) return 0;
   range.setStartBefore(first);
   range.setEnd(node, offset);
-  return range.toString().length;
+  return textCount(range.cloneContents());
+}
+
+const BR = 'BR';
+
+/** Characters of text in some nodes, a line break counted as one (js/richtext.js counts them so). @param {Node} root */
+function textCount(root) {
+  const walker = /** @type {Document} */ (root.ownerDocument).createTreeWalker(root, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT);
+  let count = 0;
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    count += node.nodeType === Node.TEXT_NODE ? node.nodeValue?.length ?? 0 : Number(node.nodeName === BR);
+  }
+  return count;
 }
 
 /**
@@ -23,11 +35,18 @@ export function textBefore(first, node, offset) {
  */
 export function pointAt(root, count, atEnd) {
   const doc = /** @type {Document} */ (root.ownerDocument);
-  const walker = doc.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  const walker = doc.createTreeWalker(root, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT);
   let left = count;
   /** @type {Node | null} */
   let last = null;
   for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    if (node.nodeType !== Node.TEXT_NODE) {
+      // A line break is one character: the place before it, or past it.
+      if (node.nodeName !== BR || !node.parentNode) continue;
+      if (left === 0) return { node: node.parentNode, offset: [...node.parentNode.childNodes].indexOf(/** @type {ChildNode} */ (node)) };
+      left--;
+      continue;
+    }
     const length = node.nodeValue?.length ?? 0;
     if (left < length || (left === length && atEnd)) return { node, offset: left };
     left -= length;

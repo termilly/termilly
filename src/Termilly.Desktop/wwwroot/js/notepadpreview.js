@@ -145,7 +145,8 @@ function openLinks(preview, writtenIn, openUrl) {
  * writes in the preview while Rich shows.
  * @param {{ body: HTMLElement, area: HTMLTextAreaElement, preview: HTMLElement, bar: HTMLElement,
  *   markdown: () => boolean, view: () => MdView, setView: (view: MdView) => void, openUrl: (url: string) => void,
- *   rich: { show: (text: string, caret: number) => void, off: () => void, focus: () => void } }} o
+ *   rich: { show: (text: string, caret: number, page: unknown) => void, off: () => void, focus: () => void },
+ *   page: () => unknown }} o
  */
 export function padPreview(o) {
   const { body, area, preview, bar } = o;
@@ -183,7 +184,7 @@ export function padPreview(o) {
       preview.hidden = view === MD_VIEW.source;
       if (view === MD_VIEW.rich) {
         drawer.cancel();
-        o.rich.show(area.value, area.selectionStart);
+        o.rich.show(area.value, area.selectionStart, o.page());
       } else {
         o.rich.off();
         if (preview.hidden) drawer.cancel();
