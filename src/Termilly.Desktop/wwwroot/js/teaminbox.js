@@ -14,6 +14,14 @@ const OPEN = 'open';
 /** What members said to each other, shown under a run. */
 const BETWEEN = 3;
 
+/** A reply's button, and its field's hint where nothing more is to say. */
+const REPLY = 'Reply';
+/** The button that reminds a member to report: an answer with no words. */
+const REMIND = 'Remind it';
+const REMIND_AS = 'data-choice=""';
+/** What a reply's field says for mock-ups to pick from, and for a task with no report. */
+const HINT = Object.freeze({ design: 'Which one, and why', noReport: 'Or tell it something' });
+
 /** Replies being typed, by item: the notification center draws again often. @type {Map<string, string>} */
 const drafts = new Map();
 
@@ -37,6 +45,7 @@ function rowHtml(run, item) {
   const at = `data-team-run="${escapeHtml(run.id)}" data-team-item="${escapeHtml(item.id)}"`;
   const act = (/** @type {string} */ action, /** @type {string} */ label, extra = '', primary = false) => `<button class="btn${primary ? ' primary' : ''}" data-team-act="${action}" ${at} ${extra}>${escapeHtml(label)}</button>`;
   const open = act(OPEN, item.kind === TEAM_INBOX.plan ? 'Open the plan' : 'Open run');
+  const reply = (/** @type {string} */ hint) => `<input class="field" data-team-text="${escapeHtml(item.id)}" data-f="team-reply-${escapeHtml(item.id)}" placeholder="${hint}" value="${escapeHtml(drafts.get(item.id) ?? '')}">${act(TEAM_ACTION.answer, REPLY)}`;
   const tools = (() => {
     switch (item.kind) {
       case TEAM_INBOX.land: return act(TEAM_ACTION.land, 'Land', `data-task="${item.task}"`, true) + open;
@@ -46,8 +55,10 @@ function rowHtml(run, item) {
       case TEAM_INBOX.failed: return act(TEAM_ACTION.retry, 'Retry', `data-task="${item.task}"`, true) + open;
       case TEAM_INBOX.plan: return act(TEAM_ACTION.approve, 'Approve', '', true) + open;
       case TEAM_INBOX.question:
-        return `${item.choices.map(c => act(TEAM_ACTION.answer, c, `data-choice="${escapeHtml(c)}"`, c === item.recommended)).join('')}
-          <input class="field" data-team-text="${escapeHtml(item.id)}" data-f="team-reply-${escapeHtml(item.id)}" placeholder="Reply" value="${escapeHtml(drafts.get(item.id) ?? '')}">${act(TEAM_ACTION.answer, 'Reply')}`;
+        return item.choices.map(c => act(TEAM_ACTION.answer, c, `data-choice="${escapeHtml(c)}"`, c === item.recommended)).join('') + reply(REPLY);
+      // Mock-ups to pick from, and a task with no report: answered in words here, as on the run's page (js/teamrun.js).
+      case TEAM_INBOX.design: return reply(HINT.design) + open;
+      case TEAM_INBOX.noReport: return act(TEAM_ACTION.answer, REMIND, REMIND_AS) + reply(HINT.noReport) + open;
       default: return open;
     }
   })();
@@ -80,7 +91,8 @@ export function teamFeedClick(el) {
   const item = el.dataset.teamItem;
   const field = /** @type {HTMLInputElement | null} */ (item ? el.parentElement?.querySelector(`[data-team-text="${item}"]`) ?? null : null);
   const text = el.dataset.choice ?? field?.value.trim() ?? '';
-  if (action === TEAM_ACTION.answer && !text) return field?.focus();
+  // Nothing typed: the field takes the keys. A button with a choice of its own answers as it is, even with no words.
+  if (action === TEAM_ACTION.answer && !text && el.dataset.choice === undefined) return field?.focus();
   const task = el.dataset.task ? Number(el.dataset.task) : undefined;
   teamAction(runId, action, { item, text, task }).then(() => { if (item) drafts.delete(item); }).catch((/** @type {Error} */ e) => showToast({ text: e.message, state: TOAST.failed }));
 }
