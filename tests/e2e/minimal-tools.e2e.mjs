@@ -60,6 +60,10 @@ async function eachTool(app, minimal) {
     assert.equal(got.radius === '0px', minimal, `${tool.name}: corners ${got.radius}`);
     const head = minimal ? NAME_LINE : tool.normalHead;
     if (head) assert.equal(got.head, head, `${tool.name}: title bar`);
+    // A picture of each, in use and not, for the eye: the line between it and the terminals.
+    await app.screenshot(`${minimal ? 'minimal' : 'normal'}-${tool.name.replace(/W+/g, '-').toLowerCase()}-in-use`);
+    await app.eval(t => t.$('.xterm textarea').focus());
+    await app.screenshot(`${minimal ? 'minimal' : 'normal'}-${tool.name.replace(/W+/g, '-').toLowerCase()}`);
     await toggle(app, tool);
     await app.waitFor(tool.panel, { gone: true });
   }
