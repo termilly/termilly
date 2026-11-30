@@ -16,6 +16,12 @@ export const pickIssues = {
 /** Which loading is the newest: an answer to an older one (another folder or search) is dropped. */
 let asked = 0;
 
+/** Forgets the issues listed (another folder was typed): an answer on its way is dropped. */
+export function forgetPickIssues() {
+  asked++;
+  Object.assign(pickIssues, { list: [], loaded: false, error: null });
+}
+
 /**
  * Loads a repository's open issues that match the search. False when a newer loading came meanwhile and this one's
  * answer was dropped.

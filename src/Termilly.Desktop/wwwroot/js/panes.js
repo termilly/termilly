@@ -134,8 +134,9 @@ const dragGhost = byId('drag-ghost');
 /** @type {Map<string, HTMLElement>} */
 const layers = new Map(); // workspace id -> layer element
 
+/** The terminal with the keys: none while a page covers the workspace (its shortcuts must not reach a terminal out of sight). */
 export const focusedTab = () => {
-  const ws = activeWs();
+  const ws = front ? null : activeWs();
   return ws ? state.tabs.get(/** @type {string} */ (ws.focusId)) ?? null : null;
 };
 

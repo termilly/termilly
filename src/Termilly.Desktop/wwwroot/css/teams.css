@@ -285,3 +285,5 @@ button.tm-mem:hover { border-color: var(--hover-border); }
 .inbox-team-between { padding: 6px 10px 8px; display: flex; flex-direction: column; gap: 3px; font-size: 11.5px; color: var(--muted); }
 .inbox-team-between div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .dialog-check[hidden] { display: none; }
+/* What the page draws in its bar, laid out as the bar's own: a window's buttons come after it (js/windows.js). */
+.tm-top-own { display: flex; flex: 1; gap: 10px; align-items: center; min-width: 0; }

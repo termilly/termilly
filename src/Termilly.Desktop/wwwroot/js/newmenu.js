@@ -82,8 +82,20 @@ function entriesHtml() {
   return (profilesHtml(kind.sources) || '<div class="menu-empty">No hosts or serial ports yet. Add SSH hosts in Settings.</div>') + refresh;
 }
 
-/** Draws the menu: the icon row, which workspace it makes things in, and the kind's entries (also as profiles change). */
+/** The keys on the first entry, or on the kind shown when it lists none. */
+const focusFirst = () => /** @type {HTMLElement | null} */ (items.querySelector(MENU_ITEM) ?? kinds.querySelector(SHOWN_KIND))?.focus();
+
+/**
+ * Draws the menu: the icon row, which workspace it makes things in, and the kind's entries (also as profiles change,
+ * when the keys stay in the menu if they were there).
+ */
 export function renderNewMenu() {
+  const hadKeys = !menu.hidden && menu.contains(menu.ownerDocument.activeElement);
+  draw();
+  if (hadKeys) focusFirst();
+}
+
+function draw() {
   kinds.innerHTML = KINDS.map(k => `<button class="new-kind${k.id === shown ? ' on' : ''}" role="tab" aria-selected="${k.id === shown}" data-new-kind="${k.id}" title="${k.label}" aria-label="${k.label}">${k.icon}</button>`).join('');
   const ws = target && target !== state.activeId ? wsById(target) : null;
   title.innerHTML = `<span>${escapeHtml((KINDS.find(k => k.id === shown) ?? KINDS[0]).label)}</span>${ws ? `<span class="new-where">in ${escapeHtml(ws.name)}</span>` : ''}`;
@@ -99,9 +111,9 @@ export function openNewMenu(anchor, workspace = null) {
   const wasHere = anchor.classList.contains('open');
   if (closePopover(menu) && wasHere) return;
   target = workspace;
-  renderNewMenu();
+  draw();
   openPopover(menu, anchor);
-  /** @type {HTMLElement | null} */ (items.querySelector(MENU_ITEM))?.focus();
+  focusFirst();
 }
 
 /** The workspace to make something in: the menu's, while it's still there. */
@@ -130,7 +142,7 @@ menu.addEventListener('click', e => {
   const kind = /** @type {HTMLElement | null} */ (targetOf(e).closest('[data-new-kind]'))?.dataset.newKind;
   if (kind) {
     shown = kind;
-    renderNewMenu();
+    draw();
     /** @type {HTMLElement | null} */ (kinds.querySelector(SHOWN_KIND))?.focus();
     return;
   }
@@ -150,8 +162,8 @@ menu.addEventListener('keydown', e => {
   if (sideways) {
     // Left and Right go through the kinds, with the keys staying on the entries.
     shown = KINDS[(KINDS.findIndex(k => k.id === shown) + sideways + KINDS.length) % KINDS.length].id;
-    renderNewMenu();
-    /** @type {HTMLElement | null} */ (items.querySelector(MENU_ITEM) ?? kinds.querySelector(SHOWN_KIND))?.focus();
+    draw();
+    focusFirst();
     return;
   }
   const rows = [.../** @type {NodeListOf<HTMLElement>} */ (items.querySelectorAll(MENU_ITEM))];

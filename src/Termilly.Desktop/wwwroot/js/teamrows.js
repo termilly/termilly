@@ -19,6 +19,9 @@ const CHEVRON = '<svg viewBox="0 0 12 12"><path d="M4.5 3L7.5 6 4.5 9"/></svg>';
 /** Whether the team page covers the terminals now (not while it's out in a window of its own). */
 export const pageInFront = () => !!state.teamPage && !state.teamPage.away;
 
+/** The run whose page covers the terminals now, if one does: Minimal names it where it names the workspace. */
+export const runInFront = () => (pageInFront() && state.teamPage?.run ? runById(state.teamPage.run) : null);
+
 /**
  * How much waits on you in a workspace's runs: shown on its row while it's folded.
  * @param {Workspace} ws

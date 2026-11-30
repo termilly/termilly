@@ -20,9 +20,12 @@ const START_TITLE = 'New team run';
 const page = document.createElement('section');
 page.className = 'team-page';
 page.hidden = true;
-page.innerHTML = '<div class="files-head tm-top"></div><div class="tm-main" tabindex="-1"></div>';
+page.innerHTML = '<div class="files-head tm-top"><div class="tm-top-own"></div></div><div class="tm-main" tabindex="-1"></div>';
 byId(WORKSPACE_ID).append(page);
-const top = find(page, '.tm-top');
+/** The page's bar: in a window of its own, that window's title bar, with its buttons added at its end (js/windows.js). */
+const bar = find(page, '.tm-top');
+/** What the page itself draws in its bar. */
+const top = find(bar, '.tm-top-own');
 const main = find(page, '.tm-main');
 
 /**
@@ -124,13 +127,14 @@ function backHere() {
 function toOwnWindow() {
   const run = shownRun();
   if (!run) return;
+  // Its window's Close (its button, Alt+F4, the taskbar) ends the page, and the run goes on; its Return brings it back
+  // here as it is.
+  const close = () => {
+    showing = null;
+    closeWindow(WINDOW_KEY);
+  };
   detach(WINDOW_KEY, {
-    el: page, title: run.name, header: top, remember: true, onClosed: backHere,
-    // Its window's Close ends the page (the run goes on); its Return brings it back here as it is.
-    close: () => {
-      showing = null;
-      closeWindow(WINDOW_KEY);
-    },
+    el: page, title: run.name, header: bar, remember: true, onClosed: backHere, close, askClose: close,
     onMoved: () => {
       setFront(null);
       render();

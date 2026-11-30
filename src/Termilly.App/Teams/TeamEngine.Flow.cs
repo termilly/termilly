@@ -119,6 +119,12 @@ internal sealed partial class TeamEngine
     /// </summary>
     private void Deliver(TeamRun run, RunMember member, string text)
     {
+        if (member.Pane is null && run.State == RunStates.Closed)
+        {
+            // Closed for now (a landing finished after it): nothing opens until Resume, which gives it this then.
+            run.Pending.Add(new PendingLine(member.Id, text));
+            return;
+        }
         if (member.Pane is null)
         {
             var task = member.Task is { } n ? run.Tasks.FirstOrDefault(t => t.Number == n) : null;

@@ -5,16 +5,17 @@
 // so every run has one home, its plan shown there as steps.
 
 import { state, tabsOf, tabTitle, lastFolderOf, saveNow, emit, EVENTS } from './store.js';
+import { PAGE } from './protocol.js';
 import { escapeHtml, cssColor, ICONS } from './ui.js';
 import { dropdown } from './popups.js';
 import { showToast, TOAST } from './toasts.js';
 import { addTasks, findTask, listOf, terminalList, workspaceList } from './todo.js';
 import { repoOf } from './gitstatus.js';
-import { gitHubOf, whyNoGitHub } from './github.js';
+import { askGitHub, gitHubOf, whyNoGitHub } from './github.js';
 import { addIssueTask } from './issueimplement.js';
 import { teams, liveRuns, startRun } from './teamstate.js';
 import { iconHtml, TEAM_ICON } from './teamviews.js';
-import { loadPickIssues, pickIssues } from './teampick.js';
+import { loadPickIssues, forgetPickIssues, pickIssues } from './teampick.js';
 import { SECTION } from './settings/page.js';
 
 /** How long a goal's first line may be as its To do task's title. */
@@ -126,6 +127,8 @@ export const startTopHtml = ws => `<span class="title-icon">${TEAM_ICON}</span><
  */
 export function drawStart(main, ws) {
   beginStart(ws);
+  const open = new Set(todoRows(ws).map(row => row.task.id));
+  for (const id of [...form.picked].filter(picked => !open.has(picked))) form.picked.delete(id);
   form.team = teams.list.some(t => t.id === form.team) ? form.team : teams.list[0]?.id ?? '';
   const count = form.picked.size + form.issues.size;
   const tab = (/** @type {string} */ source, /** @type {string} */ icon, /** @type {string} */ label) => `<button data-tm-source="${source}" class="${form.source === source ? 'on' : ''}">${iconHtml(icon)}${label}</button>`;
@@ -166,10 +169,22 @@ export function inputStart(target, redrawList) {
   else if (target.classList.contains('tm-team-pick')) form.team = /** @type {HTMLSelectElement} */ (target).value;
   const field = target.dataset.tmField;
   if (field === FIELD.folder || field === FIELD.branch || field === FIELD.check) form[field] = /** @type {HTMLInputElement} */ (target).value;
+  if (field === FIELD.folder) folderChanged(redrawList);
   if (field !== FIELD.search) return;
   form.search = /** @type {HTMLInputElement} */ (target).value;
   if (form.source === SOURCE.issues) showIssues(redrawList);
   else redrawList();
+}
+
+/**
+ * The folder was typed over: issues picked from the repository it was in are no longer picked, and the list shows the
+ * new folder's (a chip of one stays until the page is drawn again, so the folder's caret stays).
+ * @param {() => void} redrawList
+ */
+function folderChanged(redrawList) {
+  form.issues.clear();
+  forgetPickIssues();
+  if (form.source === SOURCE.issues) showIssues(redrawList);
 }
 
 /**
@@ -225,19 +240,32 @@ function toggleOut(kind, id) {
 }
 
 /**
- * The picked issues as To do tasks (each added to To do first, as an issue's Implement does), after the picked tasks.
+ * What a run is started with, as it was when Start was pressed: the form may change while GitHub is asked.
+ * @typedef {{ ws: Workspace, goal: string, team: string, folder: string, branch: string, check: string, show: boolean,
+ *   picked: string[], issues: number[], root: string }} Draft
+ */
+
+/**
+ * The picked tasks, and the picked issues as To do tasks (each read in full and added to To do first, as an issue's
+ * Implement does). A picked task that's gone, done or taken by a run meanwhile stops the start.
+ * @param {Draft} draft
  * @returns {Promise<{ task: TodoTask, owner: string }[]>}
  */
-async function pickedTasks() {
-  const tasks = [...form.picked].map(id => findTask(id)).filter(found => !!found).map(found => ({ task: found.task, owner: found.ref.id }));
-  if (!form.issues.size) return tasks;
-  const root = issueRoot();
-  const github = await gitHubOf(root);
+async function pickedTasks(draft) {
+  const open = new Set(todoRows(draft.ws).map(row => row.task.id));
+  if (draft.picked.some(id => !open.has(id))) throw new Error('a picked task is gone or taken; pick again');
+  const tasks = draft.picked.map(id => /** @type {NonNullable<ReturnType<typeof findTask>>} */ (findTask(id))).map(found => ({ task: found.task, owner: found.ref.id }));
+  if (!draft.issues.length) return tasks;
+  const github = await gitHubOf(draft.root);
   if (!github.available) throw new Error(whyNoGitHub(github));
-  const ctx = { root, repo: github.repo ?? '', defaultBranch: github.defaultBranch ?? null, branch: null };
-  const added = [...form.issues.values()].map(issue => addIssueTask(/** @type {import('./github.js').Issue} */ ({ ...issue, body: '', comments: [] }), ctx));
-  return [...tasks, ...added.map(found => ({ task: found.task, owner: found.ref.id }))];
+  const ctx = { root: draft.root, repo: github.repo ?? '', defaultBranch: github.defaultBranch ?? null, branch: null };
+  /** @type {import('./github.js').Issue[]} */
+  const issues = await Promise.all(draft.issues.map(number => askGitHub(PAGE.githubIssue, { root: draft.root, number })));
+  return [...tasks, ...issues.map(issue => addIssueTask(issue, ctx)).map(found => ({ task: found.task, owner: found.ref.id }))];
 }
+
+/** A start on its way: a second press of Start waits for it, so one goal makes one run. */
+let starting = false;
 
 /** A task as part of a goal: its text, then its details. @param {TodoTask} task */
 const goalPart = task => (task.details?.trim() ? `${task.text}\n${task.details.trim()}` : task.text);
@@ -249,22 +277,36 @@ const goalPart = task => (task.details?.trim() ? `${task.text}\n${task.details.t
  * @param {(id: string) => void} openRun
  */
 async function start(ws, openRun) {
-  const written = form.goal.trim();
-  if (!written && !form.picked.size && !form.issues.size) return showToast({ text: 'Say what the team should build, or pick it below', state: TOAST.failed });
-  if (!form.folder.trim()) return showToast({ text: 'Pick the folder it works in', state: TOAST.failed });
+  /** @type {Draft} */
+  const draft = { ws, goal: form.goal.trim(), team: form.team, folder: form.folder.trim(), branch: form.branch.trim(), check: form.check.trim(), show: form.show,
+    picked: [...form.picked], issues: [...form.issues.keys()], root: issueRoot() };
+  if (starting) return;
+  if (!draft.goal && !draft.picked.length && !draft.issues.length) return showToast({ text: 'Say what the team should build, or pick it below', state: TOAST.failed });
+  if (!draft.folder) return showToast({ text: 'Pick the folder it works in', state: TOAST.failed });
+  starting = true;
   try {
-    const picked = await pickedTasks();
-    const goal = [...picked.map(p => goalPart(p.task)), written].filter(Boolean).join('\n\n');
-    const [made] = picked.length ? [] : addTasks(workspaceList(ws), [{ text: written.split('\n')[0].slice(0, TITLE_LENGTH), details: written }]);
-    const home = picked[0] ?? { task: { id: made }, owner: ws.id };
-    saveNow(); // the host keeps To do lists: it needs these tasks before the plan comes
-    const run = await startRun({
-      teamId: form.team, goal, folder: form.folder.trim(), workspace: ws.id, baseBranch: form.branch.trim(), check: form.check.trim(), show: form.show,
-      todoTask: home.task.id, todoOwner: home.owner, alsoTasks: picked.slice(1).map(p => p.task.id),
-    });
-    form.ws = ''; // the next run's form starts empty
+    const run = await startDraft(draft);
+    if (form.ws === ws.id) form.ws = ''; // the next run's form starts empty
     if (run) openRun(run);
   } catch (e) {
     showToast({ text: `Not started: ${/** @type {Error} */ (e).message}`, state: TOAST.failed });
+  } finally {
+    starting = false;
   }
+}
+
+/**
+ * Starts the run a draft describes; its id.
+ * @param {Draft} draft
+ */
+async function startDraft(draft) {
+  const picked = await pickedTasks(draft);
+  const goal = [...picked.map(p => goalPart(p.task)), draft.goal].filter(Boolean).join('\n\n');
+  const [made] = picked.length ? [] : addTasks(workspaceList(draft.ws), [{ text: draft.goal.split('\n')[0].slice(0, TITLE_LENGTH), details: draft.goal }]);
+  const home = picked[0] ?? { task: { id: made }, owner: draft.ws.id };
+  saveNow(); // the host keeps To do lists: it needs these tasks before the plan comes
+  return startRun({
+    teamId: draft.team, goal, folder: draft.folder, workspace: draft.ws.id, baseBranch: draft.branch, check: draft.check, show: draft.show,
+    todoTask: home.task.id, todoOwner: home.owner, alsoTasks: picked.slice(1).map(p => p.task.id),
+  });
 }

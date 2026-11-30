@@ -21,6 +21,8 @@ const WAIT = { timeoutMs: 60000 };
 const PAGE = '.team-page';
 const INBOX = '.inbox-panel';
 const FORM = '.set-teams';
+/** A window's Return button, in its title bar (js/windows.js RETURN_LABEL). */
+const RETURN = '.window-controls button[title="Back to the main window"]';
 /** The team page's window, when it's out in one (js/teampage.js). */
 const OWN_WINDOW = 'teamrun';
 
@@ -240,6 +242,9 @@ step('a member\'s eye shows its terminal on the page and hides it; unfolded in t
 
 step('approved, a task that waits for Land is answered in the notification center, not on the page', async () => {
   await press('Approve the plan');
+  await app.waitFor(`${PAGE} .tm-ask`, { gone: true, ...WAIT });
+  // Land waits on you: the page says so in its chip, and shows no card for it in the main window.
+  await untilRun(r => r.tasks[0] === 'approved', 'task 1 was not approved');
   await app.waitFor(`${PAGE} .tm-chip-needs`, { text: '1 needs you', ...WAIT });
   assert.equal(await count(`${PAGE} .tm-ask`), 0, 'in the main window only the plan shows on the page');
   assert.ok(await count(`${PAGE} .tm-act`) > 0, 'Activity lists what was said');
@@ -261,9 +266,22 @@ step('in a window of its own the page shows what waits on you, and Land there la
   await app.screenshot('own-window');
   await press('Land');
   await untilRun(r => r.tasks[1] === 'landed', 'task 2 did not land');
-  // Back into the main window: the page is in front again, showing the run.
-  await app.eval(async (t, key) => (await t.import('windows.js')).closeWindow(key), OWN_WINDOW);
+  // Its bar is the window's title bar: drawn again as the run changes, it keeps the window's own buttons.
+  assert.equal(await count(`${PAGE} .tm-top .window-controls [data-window="close"]`), 1, 'the window lost its Close');
+  assert.equal(await count(`${PAGE} .tm-top ${RETURN}`), 1, 'the window lost its Return');
+  // Return brings the page back into the main window, in front again, showing the run.
+  await app.click(`${PAGE} ${RETURN}`);
   await until(area, a => a.page && a.inFront, 'the page did not come back');
+  // Out again, its window's Close ends the page: the terminals stay in front here, and the run goes on.
+  await app.click(`${PAGE} [data-tm="ownWindow"]`);
+  await until(away, is => is === true, 'the page did not go out again');
+  await app.waitFor(`${PAGE} .window-controls [data-window="close"]`);
+  await app.click(`${PAGE} .window-controls [data-window="close"]`);
+  await until(away, is => is === false, 'Close did not close the window');
+  await until(area, a => !a.page && !a.inFront && a.layer === 'visible', 'the page came back after Close');
+  assert.notEqual((await theRun()).state, 'done');
+  await app.click('#ws-list .run-row[data-run]');
+  await until(area, a => a.page && a.inFront, 'the run row did not open its page again');
 });
 
 step('closing the goal finishes the run: its row goes, the team branch has both tasks, both To do tasks are done', async () => {

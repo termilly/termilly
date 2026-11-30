@@ -638,4 +638,30 @@ public sealed class TeamEngineTests
         Assert.Throws<TeamRuleException>(() => _engine.Start(new RunStart(BuiltInTeams.FullId, "Print pages", "D:/repo", "", "", false, new RunTodo("todo2", "w1"))));
         Assert.Throws<TeamRuleException>(() => _engine.Start(new RunStart(BuiltInTeams.FullId, "Print pages", "D:/repo", "", "", false, new RunTodo("todo9", "w1"), Also: ["todo1"])));
     }
+
+    [Fact]
+    public async Task A_landing_that_finishes_after_Close_for_now_opens_no_terminal_until_Resume()
+    {
+        var run = Start();
+        var orch = Opened(run, "p-orch");
+        _engine.ProposePlan(orch, [new("Only task", "", [], false)], "");
+        _engine.ApprovePlan(run.Id);
+        _engine.MemberOpened(run.Id, "b1", "p-b1");
+        _engine.Report("p-b1", TeamEngine.Outcomes.Done, "abc1234", "done", "");
+        _engine.MemberOpened(run.Id, "reviewer", "p-rev");
+        _engine.Review("p-rev", "abc1234", true, "");
+        _git.Hold = new TaskCompletionSource<LandOutcome>();
+        var landing = _engine.LandAsync(run.Id, 1);
+
+        _engine.CloseForNow(run.Id);
+        _terms.Opened.Clear();
+        _git.Hold.SetResult(new LandOutcome(true, ""));
+        await landing;
+
+        Assert.Equal(RunStates.Closed, run.State);
+        Assert.Empty(_terms.Opened);
+        _engine.Resume(run.Id);
+        Assert.Contains(_terms.Opened, o => o.Member == "orchestrator");
+        Assert.Contains(run.Pending, line => line.Text.Contains("Every task has landed", StringComparison.Ordinal));
+    }
 }

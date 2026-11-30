@@ -16,7 +16,7 @@ import { targetOf, find, byId, nearestEdge, swallowNextClick, DOCK_SIDE, TITLEBA
 import { AGENT_STATE } from './constants.js';
 import { workspaceSwatch, stateWord } from './workspacelist.js';
 import { showsWorkspaceDots } from './workspacelook.js';
-import { runMenuRows, pageInFront } from './teamrows.js';
+import { runMenuRows, pageInFront, runInFront } from './teamrows.js';
 
 /** @typedef {import('./popups.js').MenuEntry} MenuEntry */
 
@@ -94,7 +94,7 @@ function stateOf(ws) {
 function drawWorkspace() {
   const ws = wsById(state.activeId);
   find(wsButton, '.dock-ws-dot').style.background = ws ? cssColor(ws.color) : '';
-  find(wsButton, '.dock-ws-name').textContent = ws?.name ?? '';
+  find(wsButton, '.dock-ws-name').textContent = runInFront()?.name ?? ws?.name ?? '';
   const others = state.workspaces.filter(w => w.id !== state.activeId).map(stateOf);
   const badge = find(wsButton, '.dock-badge');
   const worst = others.includes(AGENT_STATE.needsInput) ? AGENT_STATE.needsInput : others.includes(AGENT_STATE.working) ? AGENT_STATE.working : '';
@@ -267,5 +267,7 @@ wsButton.addEventListener('click', () => showWorkspaceList(wsButton, AWAY[sideNo
 find(dock, '.dock-search').addEventListener('click', () => openPalette());
 
 on(EVENTS.workspaces, drawWorkspace);
+on(EVENTS.teamPage, drawWorkspace);
+on(EVENTS.teams, drawWorkspace);
 on(EVENTS.tab, drawWorkspace);
 on(EVENTS.agent, drawWorkspace);

@@ -7,6 +7,7 @@ import { state, tabsOf } from './store.js';
 import { closeWorkspace } from './workspaces.js';
 import { confirmWithOption } from './dialogs.js';
 import { removeHistory, HISTORY_KIND } from './historysize.js';
+import { showToast, TOAST } from './toasts.js';
 import { runsOf, teamAction } from './teamstate.js';
 import { RUN_STATE, TEAM_ACTION } from './constants.js';
 
@@ -16,13 +17,32 @@ export const CLOSE_WORKSPACE_LABEL = 'Close workspace';
 /** How long after a workspace closes its history is erased: its terminals' last output is written as they close. */
 const ERASE_AFTER_MS = 1500;
 
+/** A workspace's team runs that are at work: not closed for now. @param {Workspace} ws */
+const runsAtWork = ws => runsOf(ws).filter(run => run.state !== RUN_STATE.closed);
+
+/**
+ * Closes a workspace's runs for now, before it goes. False, with the reason shown, when one couldn't be: the workspace
+ * stays, so no run goes on out of sight.
+ * @param {Workspace} ws
+ */
+async function closeRuns(ws) {
+  try {
+    // Asked again now: a run may have started, or ended, while the question was open.
+    await Promise.all(runsAtWork(ws).map(run => teamAction(run.id, TEAM_ACTION.closeForNow)));
+    return true;
+  } catch (e) {
+    showToast({ text: `“${ws.name}” stays open: a team run couldn't be closed (${/** @type {Error} */ (e).message})`, state: TOAST.failed });
+    return false;
+  }
+}
+
 /**
  * Closes a workspace once the user agrees: its terminals go to Recently closed, or with its history erased too.
  * @param {Workspace} ws
  */
 export async function askCloseWorkspace(ws) {
   const n = tabsOf(ws).length;
-  const working = runsOf(ws).filter(run => run.state !== RUN_STATE.closed);
+  const working = runsAtWork(ws);
   const terminals = n ? `Its ${n} terminal${n === 1 ? '' : 's'} will be closed. You can reopen them from Recently closed.` : '';
   // Asked: whether its history goes too (its terminals, their output and commands), else they're in Recently closed.
   const erase = working.length || (n && state.settings.interface.confirmCloseWorkspace) ? await confirmWithOption({
@@ -32,7 +52,7 @@ export async function askCloseWorkspace(ws) {
     option: 'Also erase its history: these terminals, their output and their commands',
   }) : false;
   if (erase === null) return;
-  for (const run of working) teamAction(run.id, TEAM_ACTION.closeForNow).catch(() => {});
+  if (!(await closeRuns(ws))) return;
   closeWorkspace(ws);
   if (erase) eraseWorkspaceHistory(ws.name);
 }

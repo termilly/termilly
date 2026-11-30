@@ -33,7 +33,7 @@ import { TEAM_ICON } from './teamviews.js';
 import { byId, find, targetOf, dragPointer, showError, MOUSE_OVER, CRUMB_ID } from './dom.js';
 import { RENAME_INPUT_CLASS, RENAME_IN, shownName } from './rename.js';
 import { backgroundMenuItem } from './workspacebackground.js';
-import { runRowsHtml, waitingIn, onRunClick, pageInFront } from './teamrows.js';
+import { runRowsHtml, waitingIn, onRunClick, pageInFront, runInFront } from './teamrows.js';
 import { openNewMenu } from './newmenu.js';
 
 /** The choices of the settings used here (C#'s SettingValues). */
@@ -225,9 +225,10 @@ export function render() {
   const ws = wsById(state.activeId);
   if (ws) {
     find(crumb, '.crumb-dot').style.background = ws.color;
-    find(crumb, '.crumb-name').textContent = ws.name;
+    const run = runInFront();
+    find(crumb, '.crumb-name').textContent = run?.name ?? ws.name;
     const n = tabsOf(ws).length;
-    find(crumb, '.crumb-count').textContent = `${n} tab${n === 1 ? '' : 's'}`;
+    find(crumb, '.crumb-count').textContent = run ? 'Team run' : `${n} tab${n === 1 ? '' : 's'}`;
   }
   fitTags(list);
   if (flyout.classList.contains(SHOWN)) {
