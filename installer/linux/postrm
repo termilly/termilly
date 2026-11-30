@@ -1,14 +1,21 @@
 #!/bin/sh
-# Termilly's package, once it's removed: the font families postinst linked into the system's fonts go too. An update
-# keeps them. The folder can be given from outside for the tests.
+# Termilly's package, once it's removed: the font families postinst linked into the system's fonts go too, and their
+# folder when nothing else is in it. An update keeps them. The folder can be given from outside for the tests.
 set -e
 links=${TERMILLY_FONT_LINKS:-/usr/share/fonts/truetype/termilly}
 
-if [ "$1" = remove ] || [ "$1" = purge ]; then
+case "$1" in
+remove | purge | disappear)
     if [ -d "$links" ]; then
-        rm -rf "$links"
+        for link in "$links"/*; do
+            if [ -L "$link" ]; then
+                rm -f "$link"
+            fi
+        done
+        rmdir "$links" 2>/dev/null || true
         if command -v fc-cache >/dev/null 2>&1; then
-            fc-cache -f || true
+            fc-cache -f "${links%/*}" || true
         fi
     fi
-fi
+    ;;
+esac

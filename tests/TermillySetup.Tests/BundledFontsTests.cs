@@ -14,6 +14,7 @@ public sealed class BundledFontsTests : IDisposable
     private const string Geist = "Geist";
     private const string DmSans = "DM Sans";
     private const string GeistRegular = "Geist-Regular.ttf";
+    private const string GeistRegularTitle = "Geist Regular (TrueType)";
     private const string GeistBoldItalic = "Geist-BoldItalic.ttf";
     private const string DmSansRegular = "DMSans-Regular.ttf";
 
@@ -115,31 +116,69 @@ public sealed class BundledFontsTests : IDisposable
         var key = @"Software\Termilly-test-" + Guid.NewGuid().ToString("N");
         var place = new FontPlace(folder, RegistryHive.CurrentUser, key, FullPaths: true);
         var source = Directory.GetFiles(Path.Combine(RepoFonts(), Geist), GeistRegular).Single();
+        var library = new WindowsFontLibrary(place);
+        var installed = Path.Combine(folder, GeistRegular);
         try
         {
-            var library = new WindowsFontLibrary(place);
+            library.Add(source, GeistRegularTitle);
 
-            library.Add(source, "Geist Regular (TrueType)");
-
-            var installed = Path.Combine(folder, GeistRegular);
             Assert.True(File.Exists(installed));
-            using (var fonts = Registry.CurrentUser.OpenSubKey(key)!)
-            {
-                Assert.Equal(installed, fonts.GetValue("Geist Regular (TrueType)"));
-            }
-
+            Assert.Equal(installed, Listed(key, GeistRegularTitle));
+        }
+        finally
+        {
+            // Also when a check above fails: the font must not stay loaded from the test's folder.
             library.Remove(GeistRegular);
-
+        }
+        try
+        {
             Assert.False(File.Exists(installed));
-            using (var fonts = Registry.CurrentUser.OpenSubKey(key)!)
-            {
-                Assert.Empty(fonts.GetValueNames());
-            }
+            Assert.Null(Listed(key, GeistRegularTitle));
         }
         finally
         {
             Registry.CurrentUser.DeleteSubKeyTree(key, throwOnMissingSubKey: false);
         }
+    }
+
+    [Fact]
+    public void A_font_Windows_already_has_under_that_name_is_not_replaced()
+    {
+        var folder = Path.Combine(_root, "installed");
+        var key = @"Software\Termilly-test-" + Guid.NewGuid().ToString("N");
+        var library = new WindowsFontLibrary(new FontPlace(folder, RegistryHive.CurrentUser, key, FullPaths: true));
+        var source = Path.Combine(_root, Geist, GeistRegular);
+        Directory.CreateDirectory(folder);
+        File.WriteAllText(Path.Combine(folder, GeistRegular), "somebody else's");
+        try
+        {
+            Assert.Throws<IOException>(() => library.Add(source, GeistRegularTitle));
+
+            Assert.Equal("somebody else's", File.ReadAllText(Path.Combine(folder, GeistRegular)));
+            Assert.Null(Listed(key, GeistRegularTitle));
+
+            using (var fonts = Registry.CurrentUser.CreateSubKey(key))
+            {
+                fonts.SetValue(GeistRegularTitle, "Other.ttf");
+            }
+            File.Delete(Path.Combine(folder, GeistRegular));
+
+            Assert.Throws<IOException>(() => library.Add(source, GeistRegularTitle));
+
+            Assert.False(File.Exists(Path.Combine(folder, GeistRegular)));
+            Assert.Equal("Other.ttf", Listed(key, GeistRegularTitle));
+        }
+        finally
+        {
+            Registry.CurrentUser.DeleteSubKeyTree(key, throwOnMissingSubKey: false);
+        }
+    }
+
+    /// <summary>What a test's font key lists under a title.</summary>
+    private static object? Listed(string key, string title)
+    {
+        using var fonts = Registry.CurrentUser.OpenSubKey(key);
+        return fonts?.GetValue(title);
     }
 
     [Fact]

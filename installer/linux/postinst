@@ -25,7 +25,8 @@ if [ "$1" = configure ]; then
         [ -d "$dir" ] || continue
         dir=${dir%/}
         family=${dir##*/}
-        if [ -L "$links/$family" ] || has_family "$family"; then
+        # Linked already, or something of that name is there that isn't Termilly's.
+        if [ -L "$links/$family" ] || [ -e "$links/$family" ] || has_family "$family"; then
             continue
         fi
         mkdir -p "$links"

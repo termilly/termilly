@@ -67,24 +67,33 @@ internal sealed class BundledFonts
             return;
         }
         var added = new List<string>();
-        foreach (var dir in Directory.GetDirectories(fontsDir))
+        Attempt("reading the fonts to install", () =>
         {
-            var family = Path.GetFileName(dir);
-            if (_library.Has(family))
+            foreach (var dir in Directory.GetDirectories(fontsDir))
             {
-                Log.Write($"font {family}: already installed");
-                continue;
+                added.AddRange(InstallFamily(dir));
             }
-            var files = Directory.GetFiles(dir, FontFiles).Where(file => TryAdd(family, file)).Select(Path.GetFileName).ToList();
-            Log.Write($"font {family}: installed {files.Count} files");
-            added.AddRange(files);
-        }
+        });
         if (added.Count == 0)
         {
             return;
         }
         Attempt("remembering the installed fonts", () => _record.Write(_record.Read().Union(added, StringComparer.OrdinalIgnoreCase).ToList()));
         _library.Announce();
+    }
+
+    /// <summary>The names of the files installed from a family's folder: none when the computer has the family.</summary>
+    private List<string> InstallFamily(string dir)
+    {
+        var family = Path.GetFileName(dir);
+        if (_library.Has(family))
+        {
+            Log.Write($"font {family}: already installed");
+            return new List<string>();
+        }
+        var files = Directory.GetFiles(dir, FontFiles).Where(file => TryAdd(family, file)).Select(Path.GetFileName).ToList();
+        Log.Write($"font {family}: installed {files.Count} files");
+        return files;
     }
 
     /// <summary>Removes the fonts setup installed. One still in use stays, and is logged.</summary>

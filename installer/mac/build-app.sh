@@ -102,7 +102,7 @@ for arch in $archs; do
     # The fonts Termilly brings, in one folder macOS loads for Termilly alone (Info.plist, ATSApplicationFontsPath);
     # each family's licence stays in app/fonts.
     mkdir "$resources/fonts"
-    find "$appdir/fonts" -name '*.ttf' -exec mv {} "$resources/fonts/" ;
+    find "$appdir/fonts" -name '*.ttf' -exec mv {} "$resources/fonts/" \;
     # The app's program, where macOS starts it: a copy of termilly's launcher, with a link to termilly.dll. The launcher
     # follows the link, so Termilly runs from Contents/Resources/app (its files, .NET, the host and agent helpers), as
     # the program of Termilly.app (its name, icon, notifications and permissions).

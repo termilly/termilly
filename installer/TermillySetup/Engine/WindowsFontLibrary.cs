@@ -43,10 +43,24 @@ internal sealed class WindowsFontLibrary : IFontLibrary
     {
         Directory.CreateDirectory(_place.Folder);
         var installed = Path.Combine(_place.Folder, Path.GetFileName(file));
-        File.Copy(file, installed, overwrite: true);
         using var root = RegistryKey.OpenBaseKey(_place.Hive, RegistryView.Registry64);
         using var key = root.CreateSubKey(_place.Key);
-        key.SetValue(title, _place.FullPaths ? installed : Path.GetFileName(installed));
+        // A file or entry of that name is somebody else's font (one this session doesn't list yet): never replaced,
+        // or uninstall would later remove what setup didn't bring.
+        if (key.GetValue(title) is not null)
+        {
+            throw new IOException($"Windows already lists a font as {title}");
+        }
+        File.Copy(file, installed, overwrite: false);
+        try
+        {
+            key.SetValue(title, _place.FullPaths ? installed : Path.GetFileName(installed));
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            File.Delete(installed); // not left behind where nothing lists it
+            throw;
+        }
         if (AddFontResource(installed) == 0)
         {
             // Installed all the same: Windows loads it at the next sign-in.
@@ -58,18 +72,28 @@ internal sealed class WindowsFontLibrary : IFontLibrary
     {
         var installed = Path.Combine(_place.Folder, fileName);
         RemoveFontResource(installed);
-        using var root = RegistryKey.OpenBaseKey(_place.Hive, RegistryView.Registry64);
-        using (var key = root.OpenSubKey(_place.Key, writable: true))
+        try
         {
-            foreach (var title in key?.GetValueNames() ?? Array.Empty<string>())
+            if (File.Exists(installed))
             {
-                if (key!.GetValue(title) is string listed && IsFile(listed, installed))
-                {
-                    key.DeleteValue(title, throwOnMissingValue: false);
-                }
+                File.Delete(installed);
             }
         }
-        File.Delete(installed);
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            // A program has it open: it stays installed as it was, entry and all.
+            _ = AddFontResource(installed);
+            throw;
+        }
+        using var root = RegistryKey.OpenBaseKey(_place.Hive, RegistryView.Registry64);
+        using var key = root.OpenSubKey(_place.Key, writable: true);
+        foreach (var title in key?.GetValueNames() ?? Array.Empty<string>())
+        {
+            if (key!.GetValue(title) is string listed && IsFile(listed, installed))
+            {
+                key.DeleteValue(title, throwOnMissingValue: false);
+            }
+        }
     }
 
     public void Announce() => Shell.TellEveryWindow(FontChange);
