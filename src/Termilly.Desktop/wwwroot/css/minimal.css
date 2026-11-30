@@ -185,6 +185,12 @@ body[data-layout="minimal"] :is(.notepad-panel, .clips-panel, .files-panel, .inb
 body[data-layout="minimal"] .notepad-panel[data-side="left"]:focus-within { box-shadow: 1px 0 0 var(--accent); }
 body[data-layout="minimal"] .notepad-panel[data-side="top"]:focus-within { box-shadow: 0 1px 0 var(--accent); }
 body[data-layout="minimal"] .notepad-panel[data-side="bottom"]:focus-within { box-shadow: 0 -1px 0 var(--accent); }
+/* The 1px line is too thin to grab: a tool's grip reaches 3px either side of it (as a divider's does), and under the
+   mouse the line itself turns accent, 1px, in its own place. */
+body[data-layout="minimal"] .files-grip { --beside: -4px; --reach: 7px; width: var(--reach); }
+body[data-layout="minimal"] .files-grip::after { left: 3px; width: 1px; border-radius: 0; }
+body[data-layout="minimal"] .notepad-panel:is([data-side="top"], [data-side="bottom"]) > .files-grip { width: auto; height: var(--reach); }
+body[data-layout="minimal"] .notepad-panel:is([data-side="top"], [data-side="bottom"]) > .files-grip::after { top: 3px; left: 0; width: auto; height: 1px; }
 /* Their title bar is a name line like a terminal's: 24px, the name dim until the tool is in use. */
 body[data-layout="minimal"] :is(.notepad-panel, .clips-panel, .files-panel, .inbox-panel) > .files-head {
   height: var(--name-line);

@@ -20,9 +20,12 @@
   background: var(--raised);
 }
 .files-panel[hidden] { display: none; }
-.files-grip { position: absolute; top: 0; bottom: 0; left: -3px; z-index: 1; width: 6px; cursor: ew-resize; }
+/* A docked tool's edge is dragged as the divider between two terminals is (panes.css): the grip is the gap beside the
+   tool (past its 1px frame), outside it, and shows the same 2px line under the mouse. Nothing is drawn on the tool. */
+.files-grip { --beside: calc(-1px - var(--gap)); position: absolute; top: 0; bottom: 0; left: var(--beside); z-index: 1; width: var(--gap); cursor: ew-resize; }
+.files-grip::after { content: ""; position: absolute; top: 0; bottom: 0; left: 2px; width: 2px; border-radius: 2px; background: var(--accent); opacity: 0; transition: opacity 0.15s; }
+.files-grip:hover::after { opacity: 1; }
 .files-drive { width: 16px; height: 16px; margin-right: 6px; stroke-width: 1; vertical-align: -3px; }
-.files-grip:hover { background: var(--accent); opacity: .5; }
 .files-panel.drop { outline: 2px dashed var(--accent); outline-offset: -6px; }
 /* Icon and title on the left, tools on the right (a window's buttons after them, in a window of its own). */
 .files-head { display: flex; align-items: center; padding: 8px 10px 4px 12px; }
@@ -149,10 +152,11 @@
 .notepad-panel[data-side="top"], .notepad-panel[data-side="bottom"] { left: 0; width: auto !important; height: 260px; min-width: 0; min-height: 180px; max-width: none; max-height: 50%; }
 .notepad-panel[data-side="top"] { bottom: auto; }
 .notepad-panel[data-side="bottom"] { top: auto; }
-.notepad-panel[data-side="left"] > .files-grip { right: -3px; left: auto; }
-.notepad-panel[data-side="top"] > .files-grip, .notepad-panel[data-side="bottom"] > .files-grip { right: 0; left: 0; width: auto; height: 6px; cursor: ns-resize; }
-.notepad-panel[data-side="top"] > .files-grip { top: auto; bottom: -3px; }
-.notepad-panel[data-side="bottom"] > .files-grip { top: -3px; bottom: auto; }
+.notepad-panel[data-side="left"] > .files-grip { right: var(--beside); left: auto; }
+.notepad-panel[data-side="top"] > .files-grip, .notepad-panel[data-side="bottom"] > .files-grip { right: 0; left: 0; width: auto; height: var(--gap); cursor: ns-resize; }
+.notepad-panel[data-side="top"] > .files-grip { top: auto; bottom: var(--beside); }
+.notepad-panel[data-side="bottom"] > .files-grip { top: var(--beside); bottom: auto; }
+.notepad-panel:is([data-side="top"], [data-side="bottom"]) > .files-grip::after { top: 2px; right: 0; bottom: auto; left: 0; width: auto; height: 2px; }
 /* The tabs, with < and > when they don't fit (js/panes.js stripBar). */
 .np-tabbar { height: auto; padding: 0 4px; border-bottom: 1px solid var(--border); }
 .np-tabbar .np-tabs { flex: 1; min-width: 0; gap: 16px; padding: 0 8px; border-bottom: 0; }
