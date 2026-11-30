@@ -186,6 +186,12 @@ test('a change keeps the blocks kept as written only if each stays whole and a b
   assert.equal(keeps(text, { start: 0, end: text.length }), false);
   assert.equal(keeps(text.replace('before', 'b'), { start: 0, end: from + 1 }), false);
   assert.equal(keeps(text.replace('before', 'b'), { start: 0, end: 6 }), true);
+  // A fence or a comment opened above it would take it in (and all after it), though its text stays where it was.
+  assert.equal(keeps(text.replace('before', 'before\n\n~~~')), false);
+  assert.equal(keeps(text.replace('before', 'before\n\n<!--')), false);
+  assert.equal(keeps(text.replace('before', 'before\n\n```js')), false);
+  // Closed again before it: it's still a block of its own.
+  assert.equal(keeps(text.replace('before', 'before\n\n```\ncode\n```')), true);
 });
 
 test('pasted blocks get lines of their own even as one block; words stay in the line', () => {

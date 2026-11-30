@@ -4,7 +4,7 @@
 // Markdown is in the text it shows and back, which blocks the view can write back unchanged, and links added or taken
 // off by where they are in the text.
 
-import { markdownHtml, SAFE_ADDRESS } from './markdown.js';
+import { markdownHtml, markdownChunks, SAFE_ADDRESS } from './markdown.js';
 import { htmlMarkdown } from './htmlmarkdown.js';
 import { changeOf } from './markdownedit.js';
 
@@ -152,6 +152,13 @@ function lineEnds(/** @type {string} */ text, /** @type {number} */ at, /** @typ
 export function keepsKept(kept, before, after, selection) {
   const { from, to } = changeOf(before, after);
   const delta = after.length - before.length;
+  /** @type {Set<string> | null} where each block starts in the new text and what it is, read once when needed */
+  let blocks = null;
+  // Still read as the same block of its own: not taken into a code block or a comment the change opened above it.
+  const standsAlone = (/** @type {number} */ at, /** @type {string} */ source) => {
+    blocks ??= new Set(markdownChunks(after).chunks.map(c => `${c.from}:${c.source}`));
+    return blocks.has(`${at}:${source}`);
+  };
   return kept.every(span => {
     if (selection && selection.start < span.to && selection.end > span.from) return false;
     if ((from < span.to && to > span.from) || (from > span.from && from < span.to)) return false;
@@ -160,7 +167,8 @@ export function keepsKept(kept, before, after, selection) {
     if (after.slice(at, end) !== before.slice(span.from, span.to)) return false;
     const needBefore = span.from === 0 ? BLANK.length : lineEnds(before, span.from, -1);
     const needAfter = span.to === before.length ? BLANK.length : lineEnds(before, span.to, 1);
-    return (at === 0 || lineEnds(after, at, -1) >= needBefore) && (end === after.length || lineEnds(after, end, 1) >= needAfter);
+    return (at === 0 || lineEnds(after, at, -1) >= needBefore) && (end === after.length || lineEnds(after, end, 1) >= needAfter)
+      && standsAlone(at, before.slice(span.from, span.to));
   });
 }
 

@@ -82,8 +82,23 @@ const dropOnKept = app => app.eval(t => {
 const typeText = (app, text) => app.eval((t, text) => { t.$('.np-preview').ownerDocument.execCommand('insertText', false, text); }, text);
 const deleteSelection = app => app.eval(t => { t.$('.np-preview').ownerDocument.execCommand('delete'); });
 
-/** The number of toasts saying a part can only be edited in Source. */
-const refusals = app => app.eval((t, text) => t.$$('.toast').filter(e => e.textContent.includes(text)).length, REFUSED);
+/** The caret between Rich's blocks, right before its second kept part (or after it, `after`). */
+const caretBesideKept = (app, after) => app.eval((t, after) => {
+  const el = t.$('.np-preview');
+  const kept = el.querySelectorAll('.md-keep')[1];
+  el.focus();
+  el.ownerDocument.getSelection().collapse(el, [...el.children].indexOf(kept) + (after ? 1 : 0));
+}, after);
+
+/** The heading picker set to a level, as picking it in its menu does. */
+const pickHeading = (app, level) => app.eval((t, level) => {
+  const picker = t.$('.np-heading');
+  picker.value = String(level);
+  picker.dispatchEvent(new globalThis.Event('change', { bubbles: true }));
+}, level);
+
+/** The toasts gone, so the next refusal shows a toast of its own. */
+const clearToasts = app => app.eval(t => { for (const toast of t.$$('.toast')) toast.remove(); });
 
 test('Rich: typing writes back only the block typed in; a pasted heading stands alone, pasted words stay in the line', async () => {
   let app, failed = true;
@@ -126,32 +141,37 @@ test('Rich: a heading pasted into bold words or a link splits them into two that
   }
 });
 
-test('Rich: a part it can\'t write back survives paste, the format row, a drop, and typing or deleting over it', async () => {
+/**
+ * The edits that would take in or change a part Rich can't write back: each on a fresh page, each refused on its own
+ * (its own toast), the page left exactly as it was.
+ * @type {[string, (app: any) => Promise<unknown>][]}
+ */
+const REFUSED_EDITS = [
+  ['a select-all paste', async app => { await caretAfter(app, null); await paste(app, '', 'replacement'); }],
+  ['Heading 2 on the kept paragraph', async app => { await selectKept(app); await pickHeading(app, 2); }],
+  ['Quote on the kept paragraph', async app => { await selectKept(app); await app.click('[data-md="quote"]'); }],
+  ['a plain paste right before it', async app => { await caretBesideKept(app, false); await paste(app, '', 'X'); }],
+  ['a pasted fence opened above it', async app => { await caretAfter(app, 'before'); await paste(app, '', '~~~\n\n'); }],
+  ['a pasted comment opened above it', async app => { await caretAfter(app, 'before'); await paste(app, '', '<!--\n\n'); }],
+  ['a drop onto it', dropOnKept],
+  ['typing over a selection across it', async app => { await selectAcross(app); await typeText(app, 'x'); }],
+  ['deleting a selection across it', async app => { await selectAcross(app); await deleteSelection(app); }],
+];
+
+test('Rich: a part it can\'t write back survives every edit that would take it in, each refused on its own', async () => {
   let app, failed = true;
   try {
     app = await startApp({ name: 'notepad-rich-kept' });
     await app.waitFor('.xterm');
-    await openRich(app, PROTECTED);
-    assert.equal(await app.eval(t => t.$$('.np-preview .md-keep').length), 2);
-    await caretAfter(app, null);
-    await paste(app, '', 'replacement');
-    await app.waitFor('.toast', { text: REFUSED });
-    assert.equal(await pageText(app), PROTECTED);
-    // The format row on the kept paragraph itself: a quote's mark would go right at its start.
-    await selectKept(app);
-    await app.click('[data-md="quote"]');
-    assert.equal(await pageText(app), PROTECTED);
-    await dropOnKept(app);
-    assert.equal(await pageText(app), PROTECTED);
-    // The browser's own edits, from the first block into the last.
-    await selectAcross(app);
-    await typeText(app, 'x');
-    assert.equal(await pageText(app), PROTECTED);
-    await selectAcross(app);
-    await deleteSelection(app);
-    assert.equal(await pageText(app), PROTECTED);
-    assert.equal(await app.eval(t => t.$$('.np-preview .md-keep').length), 2);
-    assert.ok(await refusals(app) >= 1);
+    for (const [name, edit] of REFUSED_EDITS) {
+      await openRich(app, PROTECTED);
+      assert.equal(await app.eval(t => t.$$('.np-preview .md-keep').length), 2, name);
+      await clearToasts(app);
+      await edit(app);
+      await app.waitFor('.toast', { text: REFUSED });
+      assert.equal(await pageText(app), PROTECTED, name);
+      assert.equal(await app.eval(t => t.$$('.np-preview .md-keep').length), 2, name);
+    }
     // Beside it, typing still goes in.
     await caretAfter(app, 'after');
     await typeText(app, '!');
