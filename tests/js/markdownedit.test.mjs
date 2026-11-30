@@ -349,6 +349,19 @@ test('Enter in a code block inside a list item is a plain line feed', () => {
   assert.equal(enter('text\n    ```\n- item«»'), 'text\n    ```\n- item\n- «»');
 });
 
+test('a code block in a list item ends with the item', () => {
+  assert.equal(enter('10. item\n    ```js\n    - literal\n- next«»'), '10. item\n    ```js\n    - literal\n- next\n- «»');
+});
+
+test('a fence on a list item\'s own line opens a code block', () => {
+  assert.equal(enter('10. ```js\n    - literal«»\n    ```'), null);
+});
+
+test('a fence inside a quote opens a code block there, ending with the quote', () => {
+  assert.equal(enter('> ```js\n> - literal«»\n> ```'), null);
+  assert.equal(enter('> ```js\n> code\n\n- item«»'), '> ```js\n> code\n\n- item\n- «»');
+});
+
 test('Enter outside a list, or before its mark, is a plain line feed', () => {
   assert.equal(enter('plain«»'), null);
   assert.equal(enter('«»- one'), null);

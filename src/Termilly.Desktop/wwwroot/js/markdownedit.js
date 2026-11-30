@@ -48,6 +48,8 @@ const TABLE_DASH = '-';
  */
 const LIST_LINE = /^(?<indent>\s*)(?:(?<task>[-*+] {1,4}\[[ xX]\] {1,4})|(?<bullet>[-*+] {1,4})|\d+[.)] {1,4})/;
 const QUOTE_LINE = /^(\s*)> ?/;
+/** One quote mark at a line's start, as Markdown reads it (indented at most three spaces). */
+const QUOTE_PREFIX = /^ {0,3}> ?/;
 const HEADING_LINE = /^(#{1,6}) +/;
 const ADDRESS = /^[a-z][a-z0-9+.-]*:\/\/\S+$/i;
 const WHOLE_LINK = /^\[([^\]]*)\]\([^)]*\)$/;
@@ -312,26 +314,36 @@ function insertBlock(text, start, end, block, pickFrom, pickTo) {
 
 /**
  * A line's fence: its character (` or ~), how many (0: not a fence) and whether it's a bare one that can close a block.
- * Inside a list item (`base`, where the item's text starts) a fence is indented from there.
- * @param {string} line
- * @param {number} [base]
+ * @param {string} line the line's own text, past any quote and list marks around it
  */
-function fenceOf(line, base = 0) {
-  const own = runOf(line, 0, SPACE, 1) >= base ? line.slice(base) : line;
-  const m = FENCE_LINE.exec(own);
-  return { mark: m ? m[1][0] : '', length: m ? m[1].length : 0, bare: !!m && own.trim() === m[1] };
+function fenceOf(line) {
+  const m = FENCE_LINE.exec(line);
+  return { mark: m ? m[1][0] : '', length: m ? m[1].length : 0, bare: !!m && line.trim() === m[1] };
+}
+
+const spacesOf = (/** @type {string} */ line) => runOf(line, 0, SPACE, 1);
+
+/**
+ * A line inside its quotes: how many deep, and the rest. In a code block no deeper than `most`: a > past the block's
+ * own quotes is its code.
+ * @param {string} line
+ * @param {number} [most]
+ */
+function unquoted(line, most = Infinity) {
+  let depth = 0;
+  for (let m = QUOTE_PREFIX.exec(line); m && depth < most; m = QUOTE_PREFIX.exec(line)) {
+    line = line.slice(m[0].length);
+    depth++;
+  }
+  return { depth, rest: line };
 }
 
 /**
- * Where a line's text sits after the one before: a list item's text starts after its mark, and a line indented less
- * than that (not blank) is out of the item.
- * @param {string} line @param {number} base
+ * Whether a line ends an open code block by ending what holds it: fewer quotes than the block's, or a line (not blank)
+ * indented less than the list item's text the block sits in.
+ * @param {{ depth: number, base: number }} block @param {{ depth: number, rest: string }} line
  */
-function itemBase(line, base) {
-  const list = listOf(line);
-  if (list) return list.length;
-  return !isBlank(line) && runOf(line, 0, SPACE, 1) < base ? 0 : base;
-}
+const leaves = (block, { depth, rest }) => depth < block.depth || (!isBlank(rest) && spacesOf(rest) < block.base);
 
 /**
  * Whether the lines starting at `open` and `close` are one code block's fences: read from the top, a fence opens a block
@@ -340,32 +352,42 @@ function itemBase(line, base) {
  * @param {string} text @param {number} open @param {number} close
  */
 function oneBlock(text, open, close) {
-  return codeBlocks(text).some(block => block.open === open && block.close === close);
+  return codeBlocks(text).some(block => block.fenced && block.open === open && block.close === close);
 }
 
 /**
- * The page's fenced code blocks, read from the top: where each opening fence line starts and its closing one (-1: open
- * to the end of the page, as Markdown reads an unclosed one).
+ * The page's fenced code blocks, read from the top: where each opening fence line starts and the line that ends it, a
+ * closing fence (fenced) or the end of the quote or list item it's in (-1: open to the end of the page, as Markdown
+ * reads an unclosed one). A fence counts inside quotes and list items too, on the item's own line or under it.
  * @param {string} text
- * @returns {{ open: number, close: number }[]}
+ * @returns {{ open: number, close: number, fenced: boolean }[]}
  */
 function codeBlocks(text) {
   const blocks = [];
-  /** @type {{ at: number, mark: string, length: number, base: number } | null} */
+  /** @type {{ at: number, mark: string, length: number, base: number, depth: number } | null} */
   let opened = null;
   let base = 0;
   for (let at = 0; at <= text.length; at = lineEnd(text, at) + 1) {
-    const line = text.slice(at, lineEnd(text, at));
-    const fence = fenceOf(line, opened ? opened.base : base);
-    if (!opened && !fence.length) base = itemBase(line, base);
-    if (!fence.length) continue;
-    if (!opened) opened = { at, mark: fence.mark, length: fence.length, base };
-    else if (fence.bare && fence.mark === opened.mark && fence.length >= opened.length) {
-      blocks.push({ open: opened.at, close: at });
+    const line = unquoted(text.slice(at, lineEnd(text, at)), opened ? opened.depth : Infinity);
+    if (opened && leaves(opened, line)) {
+      blocks.push({ open: opened.at, close: at, fenced: false });
       opened = null;
     }
+    if (opened) {
+      const fence = fenceOf(line.rest.slice(Math.min(opened.base, spacesOf(line.rest))));
+      if (fence.bare && fence.mark === opened.mark && fence.length >= opened.length) {
+        blocks.push({ open: opened.at, close: at, fenced: true });
+        opened = null;
+      }
+      continue;
+    }
+    const list = listOf(line.rest);
+    if (list) base = list.length;
+    else if (!isBlank(line.rest) && spacesOf(line.rest) < base) base = 0;
+    const fence = fenceOf(line.rest.slice(list ? list.length : Math.min(base, spacesOf(line.rest))));
+    if (fence.length) opened = { at, mark: fence.mark, length: fence.length, base, depth: line.depth };
   }
-  if (opened) blocks.push({ open: opened.at, close: -1 });
+  if (opened) blocks.push({ open: opened.at, close: -1, fenced: false });
   return blocks;
 }
 
