@@ -64,6 +64,12 @@ function dispatch(message) {
 }
 
 /**
+ * A message taken as if the host sent it: only the test driver's t.fromHost uses it, for the one step a test can't take
+ * in the app itself (picking a file in the system's dialog).
+ */
+export const receiveFromHost = dispatch;
+
+/**
  * Sends the host a message: one of PAGE, with what that message carries.
  * @template {keyof PageMessages} K
  * @param {K} type

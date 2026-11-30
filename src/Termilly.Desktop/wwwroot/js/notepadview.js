@@ -21,9 +21,11 @@ const LINE_HEIGHT = 1.5;
 const ARIA_HIDDEN = 'aria-hidden';
 
 /**
- * What the view works with: the text box, the editor around it, what's added there, and where each line is.
+ * What the view works with: the text box, the editor around it, what holds the editor (the text's size is set there and
+ * Ctrl+wheel taken there, so a Markdown page's preview beside it follows, js/notepadpreview.js), what's added there, and
+ * where each line is.
  * @typedef {{ area: HTMLTextAreaElement, editor: HTMLElement, statusEl: HTMLElement, band: HTMLElement,
- *   gutter: HTMLElement, measure: HTMLElement, tops: number[], heights: number[], size: () => number,
+ *   sized: HTMLElement, gutter: HTMLElement, measure: HTMLElement, tops: number[], heights: number[], size: () => number,
  *   setSize: (px: number) => void, numbers: () => boolean, highlight: () => boolean }} View
  */
 
@@ -134,7 +136,7 @@ function status(v) {
  */
 function resize(v, px) {
   v.setSize(Math.min(NP_FONT.max, Math.max(NP_FONT.min, px)));
-  v.editor.style.setProperty(SIZE_VAR, `${v.size()}px`);
+  v.sized.style.setProperty(SIZE_VAR, `${v.size()}px`);
   layout(v);
 }
 
@@ -143,7 +145,7 @@ function resize(v, px) {
  * @param {View} v
  */
 function wire(v) {
-  const { area, editor } = v;
+  const { area, sized } = v;
   const moved = () => requestAnimationFrame(() => {
     place(v);
     status(v);
@@ -159,7 +161,7 @@ function wire(v) {
   area.addEventListener('mousemove', e => { if (e.buttons) moved(); });
   new ResizeObserver(() => layout(v)).observe(area);
   // Ctrl+wheel: the text bigger or smaller, as in terminals (the page doesn't zoom).
-  editor.addEventListener('wheel', e => {
+  sized.addEventListener('wheel', e => {
     if (!e.ctrlKey) return;
     e.preventDefault();
     e.stopPropagation();
@@ -177,15 +179,23 @@ function wire(v) {
 export function padView(area, statusEl, options) {
   const editor = /** @type {HTMLElement} */ (area.parentElement);
   /** @type {View} */
-  const v = { ...options, area, editor, statusEl, band: part('np-band'), gutter: part('np-gutter'), measure: part('np-measure'), tops: [0], heights: [0] };
+  const v = { ...options, area, editor, sized: editor.parentElement ?? editor, statusEl, band: part('np-band'), gutter: part('np-gutter'), measure: part('np-measure'), tops: [0], heights: [0] };
   editor.prepend(v.band, v.gutter, v.measure);
-  editor.style.setProperty(SIZE_VAR, `${v.size()}px`);
+  v.sized.style.setProperty(SIZE_VAR, `${v.size()}px`);
   wire(v);
   return {
     /** A page shown, or one of its view's switches changed: everything drawn again. */
     refresh() {
       layout(v);
       status(v);
+    },
+    /** The caret's line scrolled into sight (the caret put there from another view), in the middle when it was out of it. */
+    revealCaret() {
+      layout(v);
+      const line = lineCol(area.value, area.selectionStart).line - 1;
+      const top = v.tops[line] ?? 0;
+      const bottom = top + (v.heights[line] ?? 0);
+      if (top < area.scrollTop || bottom > area.scrollTop + area.clientHeight) area.scrollTop = Math.max(0, top - area.clientHeight / 2);
     },
     /**
      * Ctrl+= - 0 in the Notepad: true when the key was one of them (and the size changed).

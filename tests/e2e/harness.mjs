@@ -25,6 +25,9 @@ const started = new Set();
 const dataDirs = new Set();
 /** The shell test apps start with: bash, where every platform has it. */
 const BASH = '/bin/bash';
+/** How often, and how far apart, an ended app's data folder is tried again when its files are still held. */
+const REMOVE_RETRIES = 20;
+const REMOVE_RETRY_MS = 250;
 
 /** @param {import('node:child_process').ChildProcess} child */
 function track(child) {
@@ -208,7 +211,8 @@ export async function startApp({ folder, gh = {}, agents = {}, env = {}, name = 
         if (realAgents) await takeLoginBack(home); // before its home can go: it may hold the only login that still works
         if (failed) await Promise.all([writeFile(path.join(artifacts, 'app.log'), logs.join('')),
           writeFile(path.join(artifacts, 'xvfb.log'), xvfbLogs.join('')), writeFile(path.join(artifacts, 'data-dir.txt'), dataDir)]);
-        else if (!keepData) await rm(dataDir, { recursive: true, force: true });
+        // Retried: on Windows the browser engine lets go of its files in the data folder a moment after the app ends.
+        else if (!keepData) await rm(dataDir, { recursive: true, force: true, maxRetries: REMOVE_RETRIES, retryDelay: REMOVE_RETRY_MS });
       },
     };
   }

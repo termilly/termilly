@@ -19,17 +19,19 @@ import { copyOut as copyFrom, textBoxMenu } from './textmenu.js';
 import { dockPanel, NOTEPAD_DOCK } from './dockpanel.js';
 import { padView, NP_FONT } from './notepadview.js';
 import { addToTodoItem } from './todomenu.js';
+import { VIEW_DEFAULTS, CARRIED_VIEWS, viewOf, markdownForFile, mdViewOf, setMdView, MD_VIEW } from './notepadviews.js';
+import { padPreview } from './notepadpreview.js';
+import { formatRow } from './notepadformat.js';
+import { RichEditor, askLinkAddress } from './notepadrich.js';
 
 /** @typedef {import('./store.js').NotepadPage} NotepadPage */
+/** @typedef {import('./notepadviews.js').ViewSwitch} ViewSwitch */
 
 /** What the Notepad's buttons do (data-np). */
 const NOTEPAD_ACTION = Object.freeze({
   newPage: 'new', open: 'open', save: 'save', saveAs: 'saveAs',
-  links: 'links', wrap: 'wrap', numbers: 'numbers', highlight: 'highlight', detach: 'detach', close: 'close',
+  links: 'links', wrap: 'wrap', numbers: 'numbers', highlight: 'highlight', markdown: 'markdown', detach: 'detach', close: 'close',
 });
-/** A page's view switches (its toolbar), and what each is while the page has never set it. */
-const VIEW_DEFAULTS = Object.freeze({ links: true, wrap: true, numbers: false, highlight: false });
-/** @typedef {keyof typeof VIEW_DEFAULTS} ViewSwitch */
 /** The name a new page gets, numbered. */
 const PAGE_NAME = 'Note';
 const LF = '\n';
@@ -42,7 +44,8 @@ export const NOTEPAD_KEY = Object.freeze({ save: 'KeyS', open: 'KeyO' });
 /**
  * The header's tools, 16px at a 1px line on the pixel grid: a page with a +, an open folder, a disk (save), a disk
  * with a pen (save as), a chain (links on or off), a line that wraps (word wrap), numbered
- * lines (line numbers) and a marked line between two others (the caret's line).
+ * lines (line numbers), a marked line between two others (the caret's line) and an M with a down arrow in a frame
+ * (Markdown).
  */
 const TOOL_ICONS = Object.freeze({
   newPage: '<svg viewBox="0 0 16 16"><path d="M9.5 1.5h-6v13h9v-10z"/><path d="M9.5 1.5v3h3M7.5 7v5M5 9.5h5"/></svg>',
@@ -53,7 +56,10 @@ const TOOL_ICONS = Object.freeze({
   wrap: '<svg viewBox="0 0 16 16"><path d="M1.5 3.5h13M1.5 7.5h10a2 2 0 0 1 0 4h-3M1.5 11.5h4"/><path d="M10 9.5l-2 2 2 2"/></svg>',
   numbers: '<svg viewBox="0 0 16 16"><path d="M2.5 2.5h1v4M2 6.5h2M1.5 9.5h2v1.5h-2v1.5h2M6.5 4.5h8M6.5 8.5h8M6.5 12.5h8"/></svg>',
   highlight: '<svg viewBox="0 0 16 16"><path d="M1.5 2.5h13M1.5 13.5h13"/><rect x="1.5" y="6.5" width="13" height="3"/></svg>',
+  markdown: '<svg viewBox="0 0 16 16"><rect x="1.5" y="3.5" width="13" height="9"/><path d="M3.5 10.5v-4l2 2 2-2v4M11.5 6.5v4M9.5 8.5l2 2 2-2"/></svg>',
 });
+/** Said when an edit in Rich would reach into a part it shows but can't write back. */
+const KEPT_IN_SOURCE = 'That part can only be edited in Source';
 /** Its window when it's in one of its own (js/windows.js), and that window's title. */
 const WINDOW_KEY = 'notepad';
 const NAME = 'Notepad';
@@ -87,11 +93,15 @@ panel.innerHTML = `
     <button class="pane-btn np-toggle" data-np="${NOTEPAD_ACTION.wrap}" title="Word wrap">${TOOL_ICONS.wrap}</button>
     <button class="pane-btn np-toggle" data-np="${NOTEPAD_ACTION.numbers}" title="Line numbers">${TOOL_ICONS.numbers}</button>
     <button class="pane-btn np-toggle" data-np="${NOTEPAD_ACTION.highlight}" title="Highlight the caret's line">${TOOL_ICONS.highlight}</button>
+    <span class="np-sep"></span>
+    <button class="pane-btn np-toggle" data-np="${NOTEPAD_ACTION.markdown}" title="Markdown">${TOOL_ICONS.markdown}</button>
   </div>
-  <div class="np-editor"><textarea class="np-text" spellcheck="false" autocomplete="off" autocapitalize="off" autocorrect="off"></textarea>
+  <div class="np-mdbar files-tools" hidden></div>
+  <div class="np-body"><div class="np-editor"><textarea class="np-text" spellcheck="false" autocomplete="off" autocapitalize="off" autocorrect="off"></textarea>
     <div class="np-empty" hidden><p>No pages</p><span class="np-empty-actions">
       <button class="btn primary" data-np="${NOTEPAD_ACTION.newPage}">New page</button>
       <button class="btn" data-np="${NOTEPAD_ACTION.open}">Open a file</button></span></div></div>
+    <div class="np-preview gh-md" tabindex="0" hidden></div></div>
   <div class="np-status" hidden></div>`;
 byId(WORKSPACE_ID).append(panel);
 const tabsEl = find(panel, '.np-tabs');
@@ -108,11 +118,11 @@ const editor = find(panel, '.np-editor');
 const toolbar = find(panel, '.np-toolbar');
 toolbar.before(tabBar);
 /**
- * One of the page's view switches (links, word wrap, line numbers, the caret's line): as the page set it, else as the
- * Notepad had it before pages had their own (links and wrap), else its default.
+ * One of the page's view switches (links, word wrap, line numbers, the caret's line, Markdown): as the page set it,
+ * else as the Notepad had it (js/notepadviews.js), else its default.
  * @param {ViewSwitch} what
  */
-const viewOn = what => activePage()?.[what] ?? state.notepad[what] ?? VIEW_DEFAULTS[what];
+const viewOn = what => viewOf(activePage(), state.notepad, what);
 const linksOn = () => viewOn(NOTEPAD_ACTION.links);
 const wrapOn = () => viewOn(NOTEPAD_ACTION.wrap);
 const links = padLinks(area, () => linksOn() && !panel.hidden);
@@ -122,6 +132,52 @@ const view = padView(area, find(panel, '.np-status'), {
   numbers: () => viewOn(NOTEPAD_ACTION.numbers),
   highlight: () => viewOn(NOTEPAD_ACTION.highlight),
 });
+/** A Markdown page's row under the toolbar: its formatting tools, then its view switch. */
+const mdBar = find(panel, '.np-mdbar');
+const previewEl = find(panel, '.np-preview');
+/** The Rich view: the page as it reads, written in; each change becomes the page's text, as typing in the box does. */
+const rich = new RichEditor(previewEl, {
+  onEdit: text => {
+    area.value = text;
+    textChanged();
+  },
+  askAddress: askLinkAddress,
+  onRefused: () => showToast({ text: KEPT_IN_SOURCE }),
+  now: () => performance.now(),
+});
+const preview = padPreview({
+  body: find(panel, '.np-body'), area, preview: previewEl, bar: mdBar, rich,
+  markdown: () => !!activePage() && viewOn(NOTEPAD_ACTION.markdown), page: () => activePage(),
+  view: () => mdViewOf(activePage()),
+  setView: mdView => {
+    const page = activePage();
+    if (!page) return;
+    // Leaving Rich, the Markdown's caret goes where Rich's was, and into sight.
+    const caret = rich.sourceCaret();
+    setMdView(page, mdView);
+    if (caret !== null && mdView !== MD_VIEW.rich) keepCaret(page, caret);
+    persist();
+    applyView();
+    if (caret !== null && mdView !== MD_VIEW.rich) view.revealCaret();
+    focusPage();
+  },
+  openUrl: url => send(PAGE.openUrl, { url }),
+});
+/** The caret into the page shown: its text box, or the page as it reads when only that shows. */
+const focusPage = () => preview.focus();
+/** A Markdown page's formatting tools, at the start of its row (the view switch is at its end): for its Markdown, or
+ * for the page as it reads in Rich. */
+const format = formatRow(area, mdBar, () => !!activePage() && viewOn(NOTEPAD_ACTION.markdown), { target: rich, on: () => rich.active });
+
+/**
+ * A page's caret at a place in its text (from Rich), in the text box too.
+ * @param {NotepadPage} page @param {number} at
+ */
+function keepCaret(page, at) {
+  page.caret = at;
+  page.caretEnd = at;
+  area.setSelectionRange(at, at);
+}
 const button = byId('notepad-button');
 // Its title bar starts with the toolbar button's icon, as a window's does.
 find(panel, '.np-icon').innerHTML = /** @type {Element} */ (button.firstElementChild).outerHTML;
@@ -167,28 +223,30 @@ function render() {
   toolbar.hidden = !page;
   tabBar.hidden = !page;
   emptyEl.hidden = !!page;
+  if (page) area.setSelectionRange(page.caret ?? 0, page.caretEnd ?? page.caret ?? 0);
   applyView();
-  if (page) {
-    area.setSelectionRange(page.caret ?? 0, page.caretEnd ?? page.caret ?? 0);
-    area.scrollTop = page.scroll ?? 0;
-  }
   view.refresh();
   tabsEl.querySelector('.on')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
 }
 
 /**
- * The page's view as it's set (links or plain text, word wrap, line numbers, its caret's line): the switches pressed
- * or not, the page drawn again.
+ * The page's view as it's set (links or plain text, word wrap, line numbers, its caret's line, Source, Split or
+ * Preview): the switches pressed or not, the page drawn again, scrolled to where it was left.
  */
 function applyView() {
   editor.classList.toggle('with-links', linksOn());
   area.wrap = wrapOn() ? 'soft' : 'off';
   editor.classList.toggle('nowrap', !wrapOn());
+  editor.classList.toggle('markdown', viewOn(NOTEPAD_ACTION.markdown));
   for (const what of /** @type {ViewSwitch[]} */ (Object.keys(VIEW_DEFAULTS))) {
     find(panel, `[data-np="${what}"]`).setAttribute('aria-pressed', String(viewOn(what)));
   }
   links.refresh();
   view.refresh();
+  // Where the page was left, put back before Split follows it (the text box hidden in Preview kept no place of its own).
+  preview.refresh({ sourceScroll: activePage()?.scroll ?? 0 });
+  // After the row is shown, so what fits in it is measured.
+  format.refresh();
 }
 
 /**
@@ -201,7 +259,7 @@ function toggleView(what) {
   page[what] = !viewOn(what);
   persist();
   applyView();
-  area.focus();
+  focusPage();
 }
 
 /**
@@ -215,7 +273,7 @@ function show({ quiet = false, here = false } = {}) {
   dock.setOpen(true);
   render();
   if (reopens) return dock.reopenWindow();
-  if (!quiet) (activePage() ? area : find(panel, `.np-empty [data-np="${NOTEPAD_ACTION.newPage}"]`)).focus();
+  if (!quiet) (activePage() ? preview : find(panel, `.np-empty [data-np="${NOTEPAD_ACTION.newPage}"]`)).focus();
 }
 
 /** The Notepad on or off (the title bar's button, the palette); in a window of its own, that window to the front. */
@@ -226,7 +284,7 @@ const NOTEPAD_HANDLE = '.files-title';
 
 const dock = dockPanel({
   panel, head, key: WINDOW_KEY, name: NAME, icon: /** @type {Element} */ (button.firstElementChild).outerHTML, handle: NOTEPAD_HANDLE,
-  dockVar: NOTEPAD_DOCK, stored: () => state.notepad, button, show, render, focus: () => area.focus(),
+  dockVar: NOTEPAD_DOCK, stored: () => state.notepad, button, show, render, focus: focusPage,
 });
 
 /** The Notepad on or off from its shortcut (Ctrl+Shift+M): opened with no pages, it starts one to type into at once. */
@@ -251,7 +309,7 @@ function pick(id) {
   state.notepad.activeId = id;
   persist();
   render();
-  area.focus();
+  focusPage();
 }
 
 /**
@@ -269,14 +327,14 @@ async function closePage(id) {
   const at = pages().indexOf(page);
   // The last one's view switches stay: the next new page starts with them.
   if (pages().length === 1) {
-    for (const what of /** @type {ViewSwitch[]} */ (Object.keys(VIEW_DEFAULTS))) state.notepad[what] = viewOn(what);
+    for (const what of CARRIED_VIEWS) state.notepad[what] = viewOn(what);
   }
   pages().splice(at, 1);
   if (state.notepad.activeId === id) state.notepad.activeId = pages()[Math.min(at, pages().length - 1)]?.id ?? null;
   // The last one leaves the Notepad open with no page: New page and Open a file show instead.
   persist();
   render();
-  if (activePage()) area.focus();
+  if (activePage()) focusPage();
 }
 
 /**
@@ -302,8 +360,10 @@ onHost(HOST.notepadSaved, m => {
   page.path = m.path;
   page.name = fileName(m.path);
   page.saved = sent.text;
+  page.markdown = markdownForFile(page.markdown, m.path);
   persist();
   renderTabs();
+  if (page === activePage()) applyView();
   showToast({ text: `Saved ${page.name}`, state: TOAST.done });
 });
 
@@ -317,7 +377,7 @@ onHost(HOST.notepadOpened, m => {
   if (open) return pick(open.id);
   const text = m.text.replaceAll(CRLF, LF);
   const page = newPage(text);
-  Object.assign(page, { name: fileName(m.path), path: m.path, saved: text, crlf: m.text.includes(CRLF) });
+  Object.assign(page, { name: fileName(m.path), path: m.path, saved: text, crlf: m.text.includes(CRLF), markdown: markdownForFile(page.markdown, m.path) });
   persist();
   render();
   area.focus();
@@ -461,7 +521,8 @@ for (const kind of ['keyup', 'mouseup', 'select']) {
   });
 }
 
-area.addEventListener('input', () => {
+/** The page's text taken from the text box, after typing there or in Rich. */
+function textChanged() {
   const page = activePage();
   if (!page) return;
   const was = unsaved(page);
@@ -469,6 +530,16 @@ area.addEventListener('input', () => {
   persist();
   links.edited();
   if (unsaved(page) !== was) renderTabs();
+}
+
+area.addEventListener('input', textChanged);
+// Where Rich's caret was, kept with the page as the text box's is, once the focus leaves it (a tab picked, the app left).
+previewEl.addEventListener('focusout', () => {
+  const page = activePage();
+  const caret = rich.sourceCaret();
+  if (!page || caret === null || (page.caret === caret && page.caretEnd === caret)) return;
+  keepCaret(page, caret);
+  persist();
 });
 
 panel.addEventListener('click', e => {
@@ -486,7 +557,8 @@ panel.addEventListener('click', e => {
     case NOTEPAD_ACTION.links:
     case NOTEPAD_ACTION.wrap:
     case NOTEPAD_ACTION.numbers:
-    case NOTEPAD_ACTION.highlight: toggleView(/** @type {ViewSwitch} */ (action?.dataset.np)); break;
+    case NOTEPAD_ACTION.highlight:
+    case NOTEPAD_ACTION.markdown: toggleView(/** @type {ViewSwitch} */ (action?.dataset.np)); break;
     case NOTEPAD_ACTION.detach: dock.detach(); break;
     case NOTEPAD_ACTION.close: dock.hide(); break;
     default: break;
