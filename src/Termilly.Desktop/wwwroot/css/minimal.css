@@ -179,10 +179,12 @@ body[data-layout="minimal"][data-pane-names="hover"] .pane:not(.bar-near) > .pan
 
 /* Flush against the terminals with the same 1px line between them (the workspace showing through the gap), no frame. */
 body[data-layout="minimal"] :is(.notepad-panel, .clips-panel, .files-panel, .inbox-panel) { border: 0; border-radius: 0; background: var(--surface); }
-/* In use, the accent edge a terminal in use has (not Normal's ring), drawn over what fills the tool. */
-body[data-layout="minimal"] :is(.notepad-panel, .clips-panel, .files-panel, .inbox-panel):focus-within { box-shadow: none; }
-body[data-layout="minimal"] :is(.notepad-panel, .clips-panel, .files-panel, .inbox-panel)::after { content: ""; position: absolute; inset: 0; z-index: 2; pointer-events: none; }
-body[data-layout="minimal"] :is(.notepad-panel, .clips-panel, .files-panel, .inbox-panel):focus-within::after { box-shadow: var(--in-use-edge); }
+/* In use, the 1px line between the tool and what's before it turns accent (not Normal's ring): drawn outside the
+   tool, in the line's own place, never on the tool. The line is on the side the terminals are. */
+body[data-layout="minimal"] :is(.notepad-panel, .clips-panel, .files-panel, .inbox-panel):focus-within { box-shadow: -1px 0 0 var(--accent); }
+body[data-layout="minimal"] .notepad-panel[data-side="left"]:focus-within { box-shadow: 1px 0 0 var(--accent); }
+body[data-layout="minimal"] .notepad-panel[data-side="top"]:focus-within { box-shadow: 0 1px 0 var(--accent); }
+body[data-layout="minimal"] .notepad-panel[data-side="bottom"]:focus-within { box-shadow: 0 -1px 0 var(--accent); }
 /* Their title bar is a name line like a terminal's: 24px, the name dim until the tool is in use. */
 body[data-layout="minimal"] :is(.notepad-panel, .clips-panel, .files-panel, .inbox-panel) > .files-head {
   height: var(--name-line);
