@@ -18,7 +18,8 @@
 
 .gw-issue-bar { display: flex; flex: none; align-items: center; gap: 10px; padding: 10px 12px 6px; }
 .gw-issue-bar[hidden] { display: none; }
-.gw-issue-states button { padding: 3px 12px; font-size: 12px; }
+.gw-issue-states { --seg-gap: 14px; }
+.gw-issue-states button { padding: 3px 0 5px; font-size: 12px; }
 .gw-issue-count { margin-left: auto; color: var(--muted); font-size: 12px; white-space: nowrap; }
 .gh-label { flex: none; max-width: 160px; overflow: hidden; padding: 0 8px; border-radius: 10px; background: color-mix(in srgb, var(--label, var(--muted)) 22%, transparent); color: var(--text); font-size: 11px; line-height: 18px; text-overflow: ellipsis; white-space: nowrap; }
 

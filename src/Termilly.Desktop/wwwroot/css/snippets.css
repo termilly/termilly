@@ -94,7 +94,8 @@
 .sch-head { margin: 16px 0 4px; color: var(--text-strong); font-size: 12.5px; font-weight: 600; }
 .sch-row { display: flex; gap: 10px; }
 .sch-row .dialog-field { flex: 1; min-width: 0; }
-.sch-days button { padding: 4px 9px; }
+.sch-days { --seg-gap: 8px; }
+.sch-days button { padding: 5px 4px 7px; }
 .sch-foot { margin-top: auto; padding-top: 14px; }
 .sch-foot .dialog-actions { padding-top: 8px; }
 .sch-problem, .sch-warn, .sch-why { color: var(--attention); }

@@ -187,13 +187,20 @@ select.field { padding-right: 6px; }
 .btn.primary kbd { border-color: color-mix(in srgb, var(--on-accent) 30%, transparent); color: var(--on-accent); }
 .btn.danger { border-color: var(--danger); background: var(--danger); color: #fff; font-weight: 600; }
 
-.seg { display: inline-flex; gap: 3px; padding: 3px; border: 1px solid var(--border-strong); border-radius: 8px; background: var(--surface); }
-.seg button { padding: 4px 12px; border-radius: 6px; color: var(--muted); }
-.seg button.on { background: var(--raised-2); color: var(--text-strong); box-shadow: inset 0 0 0 1px var(--border-strong); }
+/* A choice of one, and tabs: words, an accent line under the picked one, a hairline under the row. Both lines are
+   shadows inside the row, so a choice takes no more room than its words. */
+.seg { display: inline-flex; gap: var(--seg-gap); box-shadow: inset 0 -1px 0 var(--border); --seg-gap: 18px; }
+.seg button { padding: 5px 0 7px; color: var(--muted); white-space: nowrap; box-shadow: inset 0 -2px 0 transparent; transition: color 0.15s, box-shadow 0.15s; }
+.seg button:hover { color: var(--text); }
+.seg button.on { color: var(--text-strong); box-shadow: inset 0 -2px 0 var(--accent); }
 .seg.wide { display: flex; }
 .seg.wide button { flex: 1; }
+/* Picked by sight, not by a word (colour swatches, icons): a frame, the picked one a box in it. */
+.seg:is(.swatch-choice, [data-icon-choice]) { gap: 3px; padding: 3px; border: 1px solid var(--border-strong); border-radius: 8px; background: var(--surface); box-shadow: none; }
+.seg:is(.swatch-choice, [data-icon-choice]) button { border-radius: 6px; box-shadow: none; }
+.seg[data-icon-choice] button.on { background: var(--raised-2); box-shadow: inset 0 0 0 1px var(--border-strong); }
 /* The theme picker (settings.js themeCards): a small window in each theme's colours, its name under it. */
-.seg.theme-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 8px; width: 100%; padding: 0; border: 0; background: none; }
+.seg.theme-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 8px; width: 100%; box-shadow: none; }
 /* min-width: 0, so a long name is cut short (…) instead of widening its column. */
 .seg.theme-cards button { display: flex; flex-direction: column; align-items: stretch; gap: 6px; min-width: 0; padding: 5px; border-radius: 9px; color: var(--muted); box-shadow: inset 0 0 0 1px var(--border); }
 .seg.theme-cards button:hover { background: var(--hover); color: var(--text); }

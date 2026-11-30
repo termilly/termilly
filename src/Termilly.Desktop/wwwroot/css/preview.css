@@ -112,9 +112,10 @@
 .pv-minus { color: var(--danger-text); }
 .preview-pane .pane-actions { align-items: center; gap: 4px; }
 .preview-pane .pane-btn { opacity: 1; }
-.pv-seg { padding: 2px; }
+/* Several choices sit side by side in the bar: room between them, so each reads as its own. */
+.pv-seg { margin: 0 6px; --seg-gap: 12px; }
 .pv-seg[hidden], .pv-btn[hidden] { display: none; }
-.pv-seg button { padding: 1px 8px; font-size: 11.5px; }
+.pv-seg button { padding: 2px 0 4px; font-size: 11.5px; }
 .pv-note { flex: none; padding: 6px 12px; border-bottom: 1px solid var(--border); background: color-mix(in srgb, var(--attention) 8%, transparent); color: var(--muted); font-size: 12px; }
 .pv-note[hidden] { display: none; }
 

@@ -40,8 +40,8 @@
 .gw-branch-name { overflow: hidden; text-overflow: clip; }
 .gw-ab { flex: none; color: var(--attention); font: 11px var(--mono); }
 .gw-tabbar { display: flex; flex: none; align-items: center; padding: 8px 10px; border-bottom: 1px solid var(--border); }
-.gw-tabs { padding: 2px; }
-.gw-tabs button { padding: 2px 12px; font-size: 12px; }
+.gw-tabs { --seg-gap: 14px; }
+.gw-tabs button { padding: 3px 0 5px; font-size: 12px; }
 .gw-tabs button[hidden] { display: none; }
 .gw-side { width: 380px; }
 .gw-list { flex: 1; min-height: 0; padding: 4px; overflow: auto; outline: none; }

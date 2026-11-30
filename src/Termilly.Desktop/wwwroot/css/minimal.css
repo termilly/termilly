@@ -48,6 +48,8 @@ body[data-layout="minimal"] .mini-needs:not([hidden])::after { content: ""; widt
 
 body[data-layout="minimal"] #workspace { background: var(--border); }
 body[data-layout="minimal"] .pane { border: 0; border-radius: 0; box-shadow: none; animation: none; }
+/* A team's page takes the terminals' place: square as they are. */
+body[data-layout="minimal"] .team-page { border-radius: 0; }
 /* Drawn over the terminal (its canvas would cover a shadow on the pane): the accent edge of the one in focus, and the
    amber or red frame of one that needs you or failed. */
 body[data-layout="minimal"] .pane::after { content: ""; position: absolute; inset: 0; z-index: 5; pointer-events: none; }
