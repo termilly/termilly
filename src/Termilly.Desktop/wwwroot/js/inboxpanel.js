@@ -77,11 +77,17 @@ function everyEntry() {
 /** The Terminals tab's entries, newest first: all but the team members', which are on the Teams tab with their run. */
 const entries = () => everyEntry().filter(e => !runOf(e));
 
+/**
+ * The team members' entries that still need you. One whose member went on by itself (its command was allowed for it,
+ * its error passed) is not listed: the Teams tab is what waits on you, and nothing could be done about it there.
+ */
+const memberEntries = () => everyEntry().filter(e => runOf(e) && (e.unread || e.waiting));
+
 /** A run's members' entries as rows, for the Teams tab. @param {string} run */
-const memberRowsHtml = run => everyEntry().filter(e => runOf(e) === run).map(e => e.html).join('');
+const memberRowsHtml = run => memberEntries().filter(e => runOf(e) === run).map(e => e.html).join('');
 
 /** How many team members' entries there are: they count on the Teams tab. */
-const memberCount = () => everyEntry().filter(runOf).length;
+const memberCount = () => memberEntries().length;
 
 /** What has the focus in the panel (a row, a button, a box and its caret), to give it back after a redraw. */
 function focusNow() {
