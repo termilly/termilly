@@ -24,8 +24,8 @@ const openRich = (app, text) => app.eval(async (t, name, text) => {
   await t.waitFor('.np-preview.md-editing');
 }, PAGE, text);
 
-/** The page's text, as Save would write it. */
-const pageText = app => app.eval(async (t, name) => (await t.import('notepad.js')).notepadPages().find(p => p.name === name)?.text, PAGE);
+/** The page's text, as Save would write it (the newest page of that name). */
+const pageText = app => app.eval(async (t, name) => (await t.import('notepad.js')).notepadPages().findLast(p => p.name === name)?.text, PAGE);
 
 /** The caret right after some words in Rich, or all of Rich selected (`words` null). */
 const caretAfter = (app, words) => app.eval((t, words) => {
