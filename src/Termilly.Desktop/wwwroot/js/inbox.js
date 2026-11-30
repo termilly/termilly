@@ -98,7 +98,14 @@ export function isLive(n) {
 export const notesForPhone = () => notes.map(n => ({ id: n.tabId, key: n.key, state: n.state, detail: n.detail, at: n.at, live: isLive(n) }));
 
 /** The notes now, newest first: the terminals', the schedules' and the agents' questions (js/questions.js). */
-export const allNotes = () => ({ notes, scheduleNotes, questions: allQuestions() });
+export const allNotes = () => ({ notes: notes.filter(hasTerminal), scheduleNotes, questions: allQuestions() });
+
+/**
+ * Whether a note's terminal is still there. One closing is gone from the terminals a moment before its note is dropped
+ * (EVENTS.tabClosed), and something drawn in between must not show a note with nothing behind it.
+ * @param {Note} n
+ */
+const hasTerminal = n => state.tabs.has(n.tabId);
 
 /**
  * Redraws `fn` whenever the notes change.
@@ -133,7 +140,7 @@ export function entryDetail(tab) {
  */
 function take(tab) {
   const key = keyOf(tab);
-  // Its terminal is gone already (closed as its agent said its last word): a note for it would have nothing to show.
+  // Its terminal is gone already (its agent said its last word as it closed): no note for it.
   if (!state.tabs.has(tab.id)) return;
   if (rank(tab) === null || cleared.has(key) || notes.some(n => n.key === key)) return;
   const a = /** @type {AgentInfo} */ (tab.agent);
