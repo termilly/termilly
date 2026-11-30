@@ -137,9 +137,10 @@ step('a workspace\'s row has a + in place of its shortcut, which is its tooltip;
   const plus = await app.eval((t, id) => {
     const button = t.$(`#ws-list .ws-row[data-ws="${id}"] [data-new-in]`).getBoundingClientRect();
     const icon = t.$(`#ws-list .ws-row[data-ws="${id}"] [data-new-in] path`).getBoundingClientRect();
-    return { dx: (icon.left + icon.right - button.left - button.right) / 2, dy: (icon.top + icon.bottom - button.top - button.bottom) / 2 };
+    return { size: button.width, drawn: icon.width, dx: (icon.left + icon.right - button.left - button.right) / 2, dy: (icon.top + icon.bottom - button.top - button.bottom) / 2 };
   }, second);
-  assert.deepEqual(plus, { dx: 0, dy: 0 }, 'the + is off the middle of its button');
+  assert.ok(plus.size > plus.drawn && plus.drawn > 0, `the + is not drawn inside its button: ${JSON.stringify(plus)}`);
+  assert.deepEqual({ dx: plus.dx, dy: plus.dy }, { dx: 0, dy: 0 }, 'the + is off the middle of its button');
   await app.click('#profile-items [data-profile]');
   const count = (/** @type {{ list: { id: string, tabs: number }[] }} */ w, /** @type {string} */ id) => w.list.find(x => x.id === id).tabs;
   const after = await until(workspaces, w => count(w, second) === count(before, second) + 1, 'no terminal opened in the second workspace');

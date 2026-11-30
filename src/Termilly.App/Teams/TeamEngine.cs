@@ -116,14 +116,25 @@ internal sealed partial class TeamEngine(
     public void MoveTo(string runId, string workspace) => Change(runId, run => run.Workspace = workspace);
 
     /// <summary>The page opened a member's terminal.</summary>
-    public void MemberOpened(string runId, string memberId, string pane) => Change(runId, run =>
+    public void MemberOpened(string runId, string memberId, string pane)
     {
-        if (Member(run, memberId) is { } member)
+        lock (_lock)
         {
-            member.Pane = pane;
-            member.State = MemberStates.Starting;
+            if (runs.Find(runId) is null)
+            {
+                terminals.Close(pane); // the run was deleted while its terminal was opening
+                return;
+            }
+            Change(runId, run =>
+            {
+                if (Member(run, memberId) is { } member)
+                {
+                    member.Pane = pane;
+                    member.State = MemberStates.Starting;
+                }
+            });
         }
-    });
+    }
 
     /// <summary>A member's terminal closed (you closed it, or Termilly did after its task).</summary>
     public void PaneClosed(string pane) => ForPane(pane, (run, member) =>

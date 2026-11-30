@@ -77,10 +77,9 @@ const TEAMS = {
 // The teams changed on the host (one saved or deleted here, or by another window): the team shown is read again as
 // it's saved now, unless it has changes of its own, which stay (and aren't drawn over while one is being typed in).
 on(EVENTS.teams, () => {
+  if (!hasChanges()) stopEditing(); // also while another section shows: it's read anew when this one opens
   const root = body.querySelector(ROOT);
-  if (!root) return;
-  if (!hasChanges()) stopEditing();
-  else if (root.contains(document.activeElement)) return;
+  if (!root || (hasChanges() && root.contains(document.activeElement))) return;
   redrawIfShowing(SECTION.teams);
 });
 // Codex's models came in: the team shown lists them in place, so nothing typed or open is drawn over.

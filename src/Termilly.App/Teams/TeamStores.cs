@@ -167,10 +167,12 @@ internal sealed class TeamRunsFile(Vault vault) : ITeamRuns
     {
         lock (_lock)
         {
-            var runs = Runs();
-            if (runs.RemoveAll(r => r.Id == id) > 0)
+            // Written before it's forgotten here: a write that fails leaves the run as it was.
+            var left = Runs().Where(r => r.Id != id).ToList();
+            if (left.Count < Runs().Count)
             {
-                vault.WriteSealed(Path, JsonSerializer.Serialize(runs, TeamJson.Options));
+                vault.WriteSealed(Path, JsonSerializer.Serialize(left, TeamJson.Options));
+                _runs = left;
             }
         }
     }

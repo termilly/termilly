@@ -145,6 +145,19 @@ public sealed class TeamEngineTests
     }
 
     [Fact]
+    public void A_terminal_that_opens_after_its_run_was_deleted_is_closed()
+    {
+        var run = Start();
+        var member = _terms.Opened[^1].Member;
+        _engine.Delete(run.Id);
+
+        _engine.MemberOpened(run.Id, member, "p-late");
+
+        Assert.Contains("p-late", _terms.Closed);
+        Assert.Empty(_engine.Runs());
+    }
+
+    [Fact]
     public void A_run_starts_with_only_the_Orchestrator_hidden_in_the_repository()
     {
         var run = Start();

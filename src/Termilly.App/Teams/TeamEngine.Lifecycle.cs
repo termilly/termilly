@@ -26,8 +26,8 @@ internal sealed partial class TeamEngine
         lock (_lock)
         {
             var run = runs.Find(runId) ?? throw new TeamRuleException("There's no such run.");
+            runs.Remove(run.Id); // first: if it can't be written, nothing has closed
             CloseTerminals(run);
-            runs.Remove(run.Id);
         }
     }
 

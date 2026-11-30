@@ -38,6 +38,8 @@ const ASKS = Object.freeze([['plan', 'The plan starts'], ['land', 'Each task lan
 let editing = null;
 /** Whether the team shown has changes that aren't saved: a new one always, till it's saved. */
 let changed = false;
+/** Whether the click being handled saved the team. */
+let saved = false;
 
 /**
  * Starts editing a team, or a new one (from Full team's members) when there's no id.
@@ -213,9 +215,11 @@ export async function clickForm(target) {
   if (!editing) return true;
   const was = editing;
   const done = await clickedForm(target);
+  if (!done) return false;
   // Saved, cancelled or deleted, nothing is left to save; anything else that drew is a change.
-  changed = editing === was ? changed || done : !!editing;
-  return done;
+  changed = !saved && (editing === was || !!editing);
+  saved = false;
+  return true;
 }
 
 /**
@@ -245,10 +249,11 @@ async function clickedForm(target) {
     }
     editing.buildersAtOnce = Math.max(1, editing.buildersAtOnce);
     saveTeam({ ...editing, builtIn: false });
-    editing = null;
+    saved = true; // it stays shown as it was saved, till the host's teams come back with it
   } else if (target.closest('[data-tm-delete]')) {
+    const { id } = editing; // the team asked about, whatever is shown once the question is answered
     if (!await confirmDialog({ title: `Delete ${editing.name}?`, body: 'Runs that used it keep going.', confirm: 'Delete team' })) return false;
-    deleteTeam(editing.id);
+    deleteTeam(id);
     editing = null;
   } else return false;
   return true;

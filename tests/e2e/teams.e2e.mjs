@@ -25,6 +25,8 @@ const FORM = '.set-teams';
 const HEAD_EDGE = 24;
 /** How long the form is left to settle after a save, in ms: the host's answer redraws it. */
 const SETTLE_MS = 500;
+/** The three built-in teams and the one the test saves. */
+const SAVED_TEAMS = 4;
 /** A window's Return button, in its title bar (js/windows.js RETURN_LABEL). */
 const RETURN = '.window-controls button[title="Back to the main window"]';
 /** The team page's window, when it's out in one (js/teampage.js). */
@@ -216,6 +218,13 @@ step('Edit teams opens Settings at Teams: the teams in a list that wraps, and th
   await until(goalAsk, a => a.saved === false, 'the change did not reach the host');
   await new Promise(resolve => setTimeout(resolve, SETTLE_MS));
   assert.deepEqual(await goalAsk(), { form: 'false', heading: 'Quick fix', saved: false }, 'saved, the form went back to what it was before');
+  // A new team, saved, is the one shown, not the first of the list.
+  await app.click(`${FORM} .tm-team-list [data-tm-edit=""]`);
+  await app.waitFor(`${FORM} .tm-templates`);
+  await app.type(`${FORM} .tm-team-name`, 'Night shift');
+  await press('Save team', FORM);
+  await until(() => app.text(`${FORM} .tm-form h2`), heading => heading === 'Night shift', 'the saved new team is not the one shown');
+  assert.equal(await count(`${FORM} .tm-team-list .tm-def`), SAVED_TEAMS);
   await app.screenshot('settings-teams');
   await app.eval(async t => (await t.import('settings.js')).toggleSettings());
 });

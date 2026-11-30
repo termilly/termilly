@@ -58,7 +58,7 @@ function render(changed = false) {
   if (!showing) return;
   const run = shownRun();
   const ws = startWorkspace();
-  if (!run && !ws) return leave(); // the run is gone, or the workspace closed
+  if (!run && !ws) return isAway() ? closeOwnWindow() : leave(); // the run is gone, or the workspace closed
   if (run) {
     top.innerHTML = runTopHtml(run, { away: isAway() });
     drawRun(main, run, { all: isAway() });
@@ -90,6 +90,12 @@ function show(what) {
   render();
   main.focus();
   emit(EVENTS.teamPage);
+}
+
+/** Ends the page in its own window: the window closes, and nothing is shown here. */
+function closeOwnWindow() {
+  showing = null;
+  closeWindow(WINDOW_KEY);
 }
 
 /** Back to the terminals: the page goes (in its own window it stays, the terminals were never covered). */
@@ -129,12 +135,8 @@ function toOwnWindow() {
   if (!run) return;
   // Its window's Close (its button, Alt+F4, the taskbar) ends the page, and the run goes on; its Return brings it back
   // here as it is.
-  const close = () => {
-    showing = null;
-    closeWindow(WINDOW_KEY);
-  };
   detach(WINDOW_KEY, {
-    el: page, title: run.name, header: bar, remember: true, onClosed: backHere, close, askClose: close,
+    el: page, title: run.name, header: bar, remember: true, onClosed: backHere, close: closeOwnWindow, askClose: closeOwnWindow,
     onMoved: () => {
       setFront(null);
       render();
