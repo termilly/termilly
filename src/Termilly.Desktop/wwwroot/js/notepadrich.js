@@ -502,8 +502,10 @@ export class RichEditor {
       if (!this.#on) return;
       e.preventDefault();
       const range = this.#doc.caretRangeFromPoint?.(e.clientX, e.clientY);
-      // Put in where it's dropped, not at the selection the view had; never into a block kept as written.
-      if (range && elementOf(range.startContainer)?.closest(`.${KEEP_CLASS}`)) return this.#refuse();
+      // Put in where it's dropped, not at the selection the view had; never into a block kept as written. The element
+      // under the pointer says so too: over a kept block macOS gives a caret outside it, which would let the drop in.
+      const over = this.#doc.elementFromPoint(e.clientX, e.clientY);
+      if ([over, range && elementOf(range.startContainer)].some(at => at?.closest(`.${KEEP_CLASS}`))) return this.#refuse();
       if (range && el.contains(range.startContainer)) {
         this.#doc.getSelection()?.removeAllRanges();
         this.#doc.getSelection()?.addRange(range);
