@@ -19,7 +19,8 @@ const SETTLE_MS = 400;
 
 const setting = app => app.eval(async t => (await t.import('store.js')).state.settings.session.restore);
 const picked = app => app.eval((t, sel) => t.$(`${sel} button.on`)?.dataset.value ?? null, CHOICE);
-const dialogs = app => app.eval((t, sel) => t.$$(sel).length, DIALOG);
+/** How many dialogs are on screen. */
+const dialogs = app => app.eval((t, sel) => t.$$(sel).filter(d => d.getClientRects().length).length, DIALOG);
 
 test('picking Fresh asks first and names the workspaces; Cancel keeps the setting, the other choices don\'t ask', async () => {
   let app, failed = true;
