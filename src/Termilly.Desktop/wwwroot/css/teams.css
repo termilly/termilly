@@ -289,8 +289,9 @@ button.tm-mem:hover { border-color: var(--hover-border); }
 .tm-now b { color: var(--team); }
 
 /* The notification center's Teams tab (js/teaminbox.js). */
-.inbox-tabs { margin: 0 12px 6px; --seg-gap: 14px; }
-.inbox-tabs button { padding: 3px 0 5px; }
+/* Room over and under the tabs: the title bar is above them and the filters or a run right below. */
+.inbox-tabs { margin: 8px 12px 10px; --seg-gap: 18px; }
+.inbox-tabs button { padding: 7px 0 8px; font-size: 12.5px; }
 .inbox-team { border: 1px solid var(--border-strong); border-radius: 10px; background: var(--raised); margin: 0 2px 8px; overflow: hidden; }
 .inbox-team-head { display: flex; align-items: center; gap: 7px; padding: 8px 10px; font-weight: 600; font-size: 13px; color: var(--text-strong); border-bottom: 1px solid var(--border); cursor: pointer; }
 .inbox-team-head .ic { color: var(--team); }
