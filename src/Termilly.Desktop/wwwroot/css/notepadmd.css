@@ -28,3 +28,13 @@
 .np-preview.gh-md code, .np-preview.gh-md .md-code { font-size: .92em; }
 .np-preview.gh-md table { font-size: .95em; }
 .np-preview.gh-md .md-task input { accent-color: var(--accent); }
+
+/* Rich: the page as it reads, written in (js/notepadrich.js). Each block sits in a box of its own, which takes no room. */
+.np-preview.md-editing { cursor: text; caret-color: var(--text-strong); }
+.np-preview.gh-md > [data-md-chunk]:first-child > :first-child { margin-top: 0; }
+.np-preview.gh-md > [data-md-chunk]:last-child > :last-child { margin-bottom: 0; }
+.np-preview.md-editing .md-link { cursor: text; }
+.np-preview.md-editing .md-task input { cursor: pointer; }
+/* A block Rich can't write back as it is: shown, edited in Source. */
+.np-preview .md-keep { border-radius: 4px; cursor: default; }
+.np-preview .md-keep:hover { outline: 1px dashed var(--border-strong); outline-offset: 2px; }

@@ -189,6 +189,14 @@ export function padView(area, statusEl, options) {
       layout(v);
       status(v);
     },
+    /** The caret's line scrolled into sight (the caret put there from another view), in the middle when it was out of it. */
+    revealCaret() {
+      layout(v);
+      const line = lineCol(area.value, area.selectionStart).line - 1;
+      const top = v.tops[line] ?? 0;
+      const bottom = top + (v.heights[line] ?? 0);
+      if (top < area.scrollTop || bottom > area.scrollTop + area.clientHeight) area.scrollTop = Math.max(0, top - area.clientHeight / 2);
+    },
     /**
      * Ctrl+= - 0 in the Notepad: true when the key was one of them (and the size changed).
      * @param {KeyboardEvent} e

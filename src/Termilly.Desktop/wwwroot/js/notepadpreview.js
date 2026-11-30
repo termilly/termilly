@@ -1,8 +1,9 @@
 // @ts-check
 // A Markdown page's views in the Notepad (js/notepad.js): Source (its Markdown in the text box), Split (the Markdown
 // beside the page as it reads, one over the other when there's no room side by side) and Rich (only the page as it
-// reads; for now a preview that can't be typed in). The page is drawn with markdownHtml (js/markdown.js) again a moment
-// after typing stops; in Split the two sides scroll roughly together. Links open in the browser on a click.
+// reads, written in there: js/notepadrich.js). The page is drawn with markdownHtml (js/markdown.js) again a moment
+// after typing stops; in Split the two sides scroll roughly together. Links open in the browser on a click (in Rich,
+// where a click places the caret, on a Ctrl+click).
 
 import { markdownHtml, LINK_HREF } from './markdown.js';
 import { MD_VIEW } from './notepadviews.js';
@@ -126,10 +127,26 @@ function showView(bar, body, view) {
 }
 
 /**
+ * Links in the page as it reads open in the browser on a click; while it's written in (Rich), on a Ctrl+click.
+ * @param {HTMLElement} preview @param {() => boolean} writtenIn @param {(url: string) => void} openUrl
+ */
+function openLinks(preview, writtenIn, openUrl) {
+  preview.addEventListener('click', e => {
+    const link = targetOf(e).closest(`[${LINK_HREF}]`);
+    if (!link || (writtenIn() && !e.ctrlKey && !e.metaKey)) return;
+    e.preventDefault();
+    openUrl(/** @type {string} */ (link.getAttribute(LINK_HREF)));
+  });
+}
+
+/**
  * The views around the Notepad's text box. `body` holds the editor and the preview, `bar` the view switch.
- * `markdown` says whether the page shown is Markdown, `view` and `setView` its view, `openUrl` opens a link.
+ * `markdown` says whether the page shown is Markdown, `view` and `setView` its view, `openUrl` opens a link; `rich`
+ * writes in the preview while Rich shows.
  * @param {{ body: HTMLElement, area: HTMLTextAreaElement, preview: HTMLElement, bar: HTMLElement,
- *   markdown: () => boolean, view: () => MdView, setView: (view: MdView) => void, openUrl: (url: string) => void }} o
+ *   markdown: () => boolean, view: () => MdView, setView: (view: MdView) => void, openUrl: (url: string) => void,
+ *   rich: { show: (text: string, caret: number, page: unknown) => void, off: () => void, focus: () => void },
+ *   page: () => unknown }} o
  */
 export function padPreview(o) {
   const { body, area, preview, bar } = o;
@@ -147,12 +164,7 @@ export function padPreview(o) {
     const view = /** @type {MdView | undefined} */ (button?.getAttribute(VIEW_ATTR) ?? undefined);
     if (view) o.setView(view);
   });
-  preview.addEventListener('click', e => {
-    const link = targetOf(e).closest(`[${LINK_HREF}]`);
-    if (!link) return;
-    e.preventDefault();
-    o.openUrl(/** @type {string} */ (link.getAttribute(LINK_HREF)));
-  });
+  openLinks(preview, () => shown() === MD_VIEW.rich, o.openUrl);
   area.addEventListener('input', () => { if (shown() !== MD_VIEW.source) drawer.soon(() => area.value); });
   new ResizeObserver(() => {
     body.classList.toggle(STACKED_CLASS, body.clientWidth < SPLIT_SIDE_BY_SIDE_PX);
@@ -170,13 +182,19 @@ export function padPreview(o) {
       bar.hidden = !o.markdown();
       showView(bar, body, view);
       preview.hidden = view === MD_VIEW.source;
-      if (preview.hidden) drawer.cancel();
-      else drawer.now(area.value);
+      if (view === MD_VIEW.rich) {
+        drawer.cancel();
+        o.rich.show(area.value, area.selectionStart, o.page());
+      } else {
+        o.rich.off();
+        if (preview.hidden) drawer.cancel();
+        else drawer.now(area.value);
+      }
       if (sourceScroll === undefined) return;
       together.restore(sourceScroll);
       together.align();
     },
-    /** What takes the caret in this view: the text box, or the page as it reads when only that shows. */
-    focusTarget: () => (shown() === MD_VIEW.rich ? preview : area),
+    /** The caret into this view: the text box, or the page as it reads (where it was left) when only that shows. */
+    focus: () => (shown() === MD_VIEW.rich ? o.rich.focus() : area.focus()),
   };
 }

@@ -2,8 +2,10 @@
 // A Markdown page's formatting tools in the Notepad (js/notepad.js), in its Markdown row before the view switch
 // (js/notepadpreview.js): the heading picker and the formatting buttons; when the row runs out of room the buttons at
 // their end go into More. Its keys: Ctrl+B, Ctrl+I and
-// Ctrl+K, and Enter carrying a list on. The edits are typed into the text box, so its Undo takes each back.
+// Ctrl+K, and Enter carrying a list on. The edits are typed into the text box, so its Undo takes each back. In the
+// Rich view (js/notepadrich.js) the same commands run on the page's Markdown at the places its selection maps to.
 
+import { wordsOnLines } from './richtext.js';
 import { applyCommand, setHeading, headingLevelOf, MIXED_HEADINGS, continueList, changeOf, MD_COMMAND, HEADING_LEVELS } from './markdownedit.js';
 import { dropdown, showMenu, SEPARATOR } from './popups.js';
 import { typeInto } from './dom.js';
@@ -11,6 +13,15 @@ import { ICONS } from './ui.js';
 
 /** @typedef {import('./markdownedit.js').MdCommand} MdCommand */
 /** @typedef {import('./markdownedit.js').Edit} Edit */
+/** The page's text and where the selection is in it. @typedef {{ text: string, start: number, end: number }} Selected */
+/**
+ * What the commands edit: the text box, or the Rich view. `selected` and `apply` read and change the Markdown,
+ * `headingLevel` is the selection's for the heading picker, and `link` (the Rich view's) asks for an address itself.
+ * With `lineWise` (the Rich view, whose selection can't see list markers) marks over several lines go on each line's
+ * words.
+ * @typedef {{ el: HTMLElement, selected: () => Selected | null, apply: (edit: Edit) => void, headingLevel: () => number,
+ *   link?: () => void, lineWise?: boolean }} EditTarget
+ */
 
 /** The new icons, 16px at a 1px line on the pixel grid, as the Notepad's others (research/mockups/notepad-markdown). */
 const FORMAT_ICONS = Object.freeze({
@@ -29,6 +40,8 @@ const FORMAT_ICONS = Object.freeze({
   more: '<svg viewBox="0 0 16 16"><rect class="f" x="3" y="7" width="2" height="2"/><rect class="f" x="7" y="7" width="2" height="2"/><rect class="f" x="11" y="7" width="2" height="2"/></svg>',
 });
 
+/** The Rich view's own bold, italic and strikethrough keys (Cmd+B on a Mac), run as the row's commands. */
+const FORMAT_INPUTS = Object.freeze({ formatBold: MD_COMMAND.bold, formatItalic: MD_COMMAND.italic, formatStrikeThrough: MD_COMMAND.strike });
 /** The keys with Ctrl that run a command (their codes: the key's place, whatever the layout types there). */
 const FORMAT_KEYS = Object.freeze({ KeyB: MD_COMMAND.bold, KeyI: MD_COMMAND.italic, KeyK: MD_COMMAND.link });
 const KEYS_OF = Object.freeze({ bold: 'Ctrl+B', italic: 'Ctrl+I', link: 'Ctrl+K' });
@@ -103,6 +116,79 @@ function keyEdit(e, area) {
 }
 
 /**
+ * The text box as what the commands edit.
+ * @param {HTMLTextAreaElement} area
+ * @returns {EditTarget}
+ */
+export const textTarget = area => ({
+  el: area,
+  selected: () => ({ text: area.value, start: area.selectionStart, end: area.selectionEnd }),
+  apply: edit => typeEdit(area, edit),
+  headingLevel: () => headingLevelOf(area.value, area.selectionStart, area.selectionEnd),
+});
+
+/**
+ * Runs a command on what it edits; Link in the Rich view asks for its address.
+ * @param {EditTarget} target @param {MdCommand} command
+ */
+export function runOn(target, command) {
+  if (command === MD_COMMAND.link && target.link) return target.link();
+  const sel = target.selected();
+  if (!sel) return;
+  const overLines = sel.text.slice(sel.start, sel.end).includes('\n');
+  target.apply(target.lineWise && overLines && INLINE_COMMANDS.has(command) ? onEachLine(sel, command) : applyCommand(sel.text, sel.start, sel.end, command));
+}
+
+/** The commands that mark words within a line. */
+const INLINE_COMMANDS = new Set(/** @type {MdCommand[]} */ ([MD_COMMAND.bold, MD_COMMAND.italic, MD_COMMAND.strike, MD_COMMAND.code]));
+
+/**
+ * A mark put on each line of a selection, within the line's words: past a list item's marker or a quote's marks, which
+ * the Rich view's selection takes in when it runs from one item to the next.
+ * @param {Selected} sel @param {MdCommand} command
+ * @returns {Edit}
+ */
+function onEachLine(sel, command) {
+  let { text, end } = sel;
+  for (const { from, to } of wordsOnLines(sel.text, sel.start, sel.end)) {
+    const edit = applyCommand(text, from, to, command);
+    end += edit.text.length - text.length;
+    text = edit.text;
+  }
+  return { text, selectionStart: sel.start, selectionEnd: end };
+}
+
+/**
+ * The heading picker's level set on the selection's lines.
+ * @param {EditTarget} target @param {number} level
+ */
+function headingTo(target, level) {
+  const sel = target.selected();
+  if (sel) target.apply(setHeading(sel.text, sel.start, sel.end, level));
+}
+
+/**
+ * The Rich view's keys: Ctrl+B, Ctrl+I and Ctrl+K run their commands (Enter is the view's own), and its own
+ * formatting input (Cmd+B) runs the row's command instead.
+ * @param {EditTarget} rich @param {() => boolean} on @param {(command: MdCommand) => void} run
+ */
+function richKeys(rich, on, run) {
+  rich.el.addEventListener('keydown', e => {
+    const command = FORMAT_KEYS[/** @type {keyof typeof FORMAT_KEYS} */ (e.code)];
+    if (!on() || !command || !e.ctrlKey || e.altKey || e.metaKey || e.shiftKey || e.isComposing) return;
+    e.preventDefault();
+    e.stopPropagation();
+    run(command);
+  });
+  rich.el.addEventListener('beforeinput', e => {
+    const command = FORMAT_INPUTS[/** @type {keyof typeof FORMAT_INPUTS} */ (e.inputType)];
+    if (!on() || !command) return;
+    e.preventDefault();
+    run(command);
+  });
+}
+
+/**
  * The row's overflow: `fit` shows every button that fits, hiding the rest from the end, and More then; `open` shows
  * the hidden ones in More's menu.
  * @param {HTMLElement} row
@@ -155,13 +241,14 @@ function showHeading(heading, level) {
 }
 
 /**
- * The formatting tools for the Notepad's text box, at the start of the Markdown row `bar` (its view switch at the end);
- * shown while `on` says the page is Markdown and its text box shows.
+ * The formatting tools for the Notepad's text box and its Rich view, at the start of the Markdown row `bar` (its view
+ * switch at the end); shown while `on` says the page is Markdown. They edit the Rich view while `richOn` says it shows.
  * @param {HTMLTextAreaElement} area
  * @param {Element} bar
  * @param {() => boolean} on
+ * @param {{ target: EditTarget, on: () => boolean }} rich
  */
-export function formatRow(area, bar, on) {
+export function formatRow(area, bar, on, rich) {
   const row = document.createElement('span');
   Object.assign(row, { className: `${ROW_CLASS} files-tools`, hidden: true, innerHTML: rowHtml() });
   bar.prepend(row);
@@ -171,10 +258,12 @@ export function formatRow(area, bar, on) {
   // The buttons and lines after the heading picker: what More takes from the end.
   const children = /** @type {HTMLElement[]} */ ([...row.children]);
   const tools = children.slice(children.findIndex(el => el.classList.contains(SEP_CLASS)) + 1).filter(el => el !== more);
+  const text = textTarget(area);
+  const target = () => (rich.on() ? rich.target : text);
   /** @param {MdCommand} command */
-  const run = command => typeEdit(area, applyCommand(area.value, area.selectionStart, area.selectionEnd, command));
+  const run = command => runOn(target(), command);
   const spill = overflow(row, tools, more, run);
-  const syncHeading = () => showHeading(heading, headingLevelOf(area.value, area.selectionStart, area.selectionEnd));
+  const syncHeading = () => showHeading(heading, target().headingLevel());
 
   // The buttons leave the focus (and the selection) in the text box.
   row.addEventListener('mousedown', e => { if (/** @type {Element} */ (e.target).closest('button[data-md]')) e.preventDefault(); });
@@ -183,8 +272,7 @@ export function formatRow(area, bar, on) {
     if (button === more) spill.open();
     else if (button) run(/** @type {MdCommand} */ (button.dataset.md));
   });
-  heading.addEventListener('change', () =>
-    typeEdit(area, setHeading(area.value, area.selectionStart, area.selectionEnd, Number(heading.value))));
+  heading.addEventListener('change', () => headingTo(target(), Number(heading.value)));
   area.addEventListener('keydown', e => {
     const edit = row.hidden ? null : keyEdit(e, area);
     if (!edit) return;
@@ -192,7 +280,10 @@ export function formatRow(area, bar, on) {
     e.stopPropagation();
     typeEdit(area, edit);
   });
-  for (const kind of ['keyup', 'mouseup', 'input', 'focus']) area.addEventListener(kind, () => { if (!row.hidden) syncHeading(); });
+  richKeys(rich.target, () => !row.hidden && rich.on(), run);
+  for (const kind of ['keyup', 'mouseup', 'input', 'focus']) {
+    for (const el of [area, rich.target.el]) el.addEventListener(kind, () => { if (!row.hidden) syncHeading(); });
+  }
   new ResizeObserver(spill.fit).observe(row);
 
   return {
