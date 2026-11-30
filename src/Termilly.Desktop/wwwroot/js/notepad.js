@@ -19,17 +19,16 @@ import { copyOut as copyFrom, textBoxMenu } from './textmenu.js';
 import { dockPanel, NOTEPAD_DOCK } from './dockpanel.js';
 import { padView, NP_FONT } from './notepadview.js';
 import { addToTodoItem } from './todomenu.js';
+import { VIEW_DEFAULTS, CARRIED_VIEWS, viewOf, markdownForFile } from './notepadviews.js';
 
 /** @typedef {import('./store.js').NotepadPage} NotepadPage */
+/** @typedef {import('./notepadviews.js').ViewSwitch} ViewSwitch */
 
 /** What the Notepad's buttons do (data-np). */
 const NOTEPAD_ACTION = Object.freeze({
   newPage: 'new', open: 'open', save: 'save', saveAs: 'saveAs',
-  links: 'links', wrap: 'wrap', numbers: 'numbers', highlight: 'highlight', detach: 'detach', close: 'close',
+  links: 'links', wrap: 'wrap', numbers: 'numbers', highlight: 'highlight', markdown: 'markdown', detach: 'detach', close: 'close',
 });
-/** A page's view switches (its toolbar), and what each is while the page has never set it. */
-const VIEW_DEFAULTS = Object.freeze({ links: true, wrap: true, numbers: false, highlight: false });
-/** @typedef {keyof typeof VIEW_DEFAULTS} ViewSwitch */
 /** The name a new page gets, numbered. */
 const PAGE_NAME = 'Note';
 const LF = '\n';
@@ -42,7 +41,8 @@ export const NOTEPAD_KEY = Object.freeze({ save: 'KeyS', open: 'KeyO' });
 /**
  * The header's tools, 16px at a 1px line on the pixel grid: a page with a +, an open folder, a disk (save), a disk
  * with a pen (save as), a chain (links on or off), a line that wraps (word wrap), numbered
- * lines (line numbers) and a marked line between two others (the caret's line).
+ * lines (line numbers), a marked line between two others (the caret's line) and an M with a down arrow in a frame
+ * (Markdown).
  */
 const TOOL_ICONS = Object.freeze({
   newPage: '<svg viewBox="0 0 16 16"><path d="M9.5 1.5h-6v13h9v-10z"/><path d="M9.5 1.5v3h3M7.5 7v5M5 9.5h5"/></svg>',
@@ -53,6 +53,7 @@ const TOOL_ICONS = Object.freeze({
   wrap: '<svg viewBox="0 0 16 16"><path d="M1.5 3.5h13M1.5 7.5h10a2 2 0 0 1 0 4h-3M1.5 11.5h4"/><path d="M10 9.5l-2 2 2 2"/></svg>',
   numbers: '<svg viewBox="0 0 16 16"><path d="M2.5 2.5h1v4M2 6.5h2M1.5 9.5h2v1.5h-2v1.5h2M6.5 4.5h8M6.5 8.5h8M6.5 12.5h8"/></svg>',
   highlight: '<svg viewBox="0 0 16 16"><path d="M1.5 2.5h13M1.5 13.5h13"/><rect x="1.5" y="6.5" width="13" height="3"/></svg>',
+  markdown: '<svg viewBox="0 0 16 16"><rect x="1.5" y="3.5" width="13" height="9"/><path d="M3.5 10.5v-4l2 2 2-2v4M11.5 6.5v4M9.5 8.5l2 2 2-2"/></svg>',
 });
 /** Its window when it's in one of its own (js/windows.js), and that window's title. */
 const WINDOW_KEY = 'notepad';
@@ -87,6 +88,8 @@ panel.innerHTML = `
     <button class="pane-btn np-toggle" data-np="${NOTEPAD_ACTION.wrap}" title="Word wrap">${TOOL_ICONS.wrap}</button>
     <button class="pane-btn np-toggle" data-np="${NOTEPAD_ACTION.numbers}" title="Line numbers">${TOOL_ICONS.numbers}</button>
     <button class="pane-btn np-toggle" data-np="${NOTEPAD_ACTION.highlight}" title="Highlight the caret's line">${TOOL_ICONS.highlight}</button>
+    <span class="np-sep"></span>
+    <button class="pane-btn np-toggle" data-np="${NOTEPAD_ACTION.markdown}" title="Markdown">${TOOL_ICONS.markdown}</button>
   </div>
   <div class="np-editor"><textarea class="np-text" spellcheck="false" autocomplete="off" autocapitalize="off" autocorrect="off"></textarea>
     <div class="np-empty" hidden><p>No pages</p><span class="np-empty-actions">
@@ -108,11 +111,11 @@ const editor = find(panel, '.np-editor');
 const toolbar = find(panel, '.np-toolbar');
 toolbar.before(tabBar);
 /**
- * One of the page's view switches (links, word wrap, line numbers, the caret's line): as the page set it, else as the
- * Notepad had it before pages had their own (links and wrap), else its default.
+ * One of the page's view switches (links, word wrap, line numbers, the caret's line, Markdown): as the page set it,
+ * else as the Notepad had it (js/notepadviews.js), else its default.
  * @param {ViewSwitch} what
  */
-const viewOn = what => activePage()?.[what] ?? state.notepad[what] ?? VIEW_DEFAULTS[what];
+const viewOn = what => viewOf(activePage(), state.notepad, what);
 const linksOn = () => viewOn(NOTEPAD_ACTION.links);
 const wrapOn = () => viewOn(NOTEPAD_ACTION.wrap);
 const links = padLinks(area, () => linksOn() && !panel.hidden);
@@ -184,6 +187,7 @@ function applyView() {
   editor.classList.toggle('with-links', linksOn());
   area.wrap = wrapOn() ? 'soft' : 'off';
   editor.classList.toggle('nowrap', !wrapOn());
+  editor.classList.toggle('markdown', viewOn(NOTEPAD_ACTION.markdown));
   for (const what of /** @type {ViewSwitch[]} */ (Object.keys(VIEW_DEFAULTS))) {
     find(panel, `[data-np="${what}"]`).setAttribute('aria-pressed', String(viewOn(what)));
   }
@@ -269,7 +273,7 @@ async function closePage(id) {
   const at = pages().indexOf(page);
   // The last one's view switches stay: the next new page starts with them.
   if (pages().length === 1) {
-    for (const what of /** @type {ViewSwitch[]} */ (Object.keys(VIEW_DEFAULTS))) state.notepad[what] = viewOn(what);
+    for (const what of CARRIED_VIEWS) state.notepad[what] = viewOn(what);
   }
   pages().splice(at, 1);
   if (state.notepad.activeId === id) state.notepad.activeId = pages()[Math.min(at, pages().length - 1)]?.id ?? null;
@@ -302,8 +306,10 @@ onHost(HOST.notepadSaved, m => {
   page.path = m.path;
   page.name = fileName(m.path);
   page.saved = sent.text;
+  page.markdown = markdownForFile(page.markdown, m.path);
   persist();
   renderTabs();
+  if (page === activePage()) applyView();
   showToast({ text: `Saved ${page.name}`, state: TOAST.done });
 });
 
@@ -317,7 +323,7 @@ onHost(HOST.notepadOpened, m => {
   if (open) return pick(open.id);
   const text = m.text.replaceAll(CRLF, LF);
   const page = newPage(text);
-  Object.assign(page, { name: fileName(m.path), path: m.path, saved: text, crlf: m.text.includes(CRLF) });
+  Object.assign(page, { name: fileName(m.path), path: m.path, saved: text, crlf: m.text.includes(CRLF), markdown: markdownForFile(page.markdown, m.path) });
   persist();
   render();
   area.focus();
@@ -486,7 +492,8 @@ panel.addEventListener('click', e => {
     case NOTEPAD_ACTION.links:
     case NOTEPAD_ACTION.wrap:
     case NOTEPAD_ACTION.numbers:
-    case NOTEPAD_ACTION.highlight: toggleView(/** @type {ViewSwitch} */ (action?.dataset.np)); break;
+    case NOTEPAD_ACTION.highlight:
+    case NOTEPAD_ACTION.markdown: toggleView(/** @type {ViewSwitch} */ (action?.dataset.np)); break;
     case NOTEPAD_ACTION.detach: dock.detach(); break;
     case NOTEPAD_ACTION.close: dock.hide(); break;
     default: break;

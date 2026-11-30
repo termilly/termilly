@@ -107,7 +107,7 @@ internal sealed class WindowsPlatform(MainWindow window) :
         {
             Title = "Save note",
             FileName = fileName,
-            Filter = TextFilter,
+            Filter = SaveTextFilter,
             DefaultExt = AppPaths.TextExtension,
         };
         if (folder is not null)
@@ -120,7 +120,7 @@ internal sealed class WindowsPlatform(MainWindow window) :
     public Task<string?> PickTextToOpenAsync()
     {
         // Any file: the Notepad says so when one isn't text (Features/Notepad.cs).
-        var dialog = new Microsoft.Win32.OpenFileDialog { Title = "Open in the Notepad", Filter = OpenFilter };
+        var dialog = new Microsoft.Win32.OpenFileDialog { Title = "Open in the Notepad", Filter = OpenTextFilter };
         return Task.FromResult(dialog.ShowDialog(window) == true ? dialog.FileName : null);
     }
 
@@ -145,10 +145,10 @@ internal sealed class WindowsPlatform(MainWindow window) :
 
     public string PictureBase => WindowBackdrop.PictureBase;
 
-    private const string TextFilter = "Text files (*.txt;*.md)|*.txt;*.md|All files (*.*)|*.*";
+    private static readonly string SaveTextFilter = NotepadFiles.WindowsFilter(NotepadFiles.ToSave);
     private static readonly string SchemePatterns = string.Join(';', SchemeFiles.Extensions.Select(e => "*" + e));
     private static readonly string SchemeFilter = $"Colour schemes ({SchemePatterns})|{SchemePatterns}|All files (*.*)|*.*";
-    private const string OpenFilter = "All files (*.*)|*.*|Text files (*.txt;*.md)|*.txt;*.md";
+    private static readonly string OpenTextFilter = NotepadFiles.WindowsFilter(NotepadFiles.ToOpen);
 
     /// <summary>Never asked on Windows: the page's file input gives the files' paths.</summary>
     public Task<IReadOnlyList<string>> PickFilesAsync(string title) => Task.FromResult<IReadOnlyList<string>>([]);
