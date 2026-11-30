@@ -51,6 +51,11 @@ internal sealed partial class TeamEngine
     /// <summary>Starts every ready task there's a free slot for, each in a new worktree from the team branch.</summary>
     private void StartReady(TeamRun run)
     {
+        if (run.State == RunStates.Running)
+        {
+            // Here too, not only after a landing: a task left waiting though what it waited on has landed starts.
+            TaskFlow.ReadyNext(run);
+        }
         foreach (var task in TeamScheduler.ToStart(run))
         {
             var role = task.Role == TeamRoles.Designer && Find(run, TeamRoles.Designer) is not null ? TeamRoles.Designer : TeamRoles.Builder;
@@ -288,6 +293,32 @@ internal sealed partial class TeamEngine
         Ask(run, InboxKinds.Stuck, task.Number, TeamParties.Termilly, $"#{task.Number} didn't land, and the team branch couldn't be put back ({why}). Fix it in {run.LandingFolder}, then Go on.");
     }
 
+    /// <summary>A Reviewer with nothing to review has its terminal closed: it sits in a task's folder, which is about to go.</summary>
+    private void CloseDoneReviewers(TeamRun run)
+    {
+        foreach (var reviewer in run.Members.Where(m => m.Role == TeamRoles.Reviewer && m.Task is null && m.Pane is not null))
+        {
+            terminals.Close(reviewer.Pane!);
+            reviewer.Pane = null;
+            reviewer.State = MemberStates.Off;
+        }
+    }
+
+    /// <summary>
+    /// A landed task's folder goes. One that can't be removed (on Windows, while a terminal that sat in it is still
+    /// closing) is left behind: the task has landed all the same, and the run goes on.
+    /// </summary>
+    private void RemoveFolder(TeamRun run, string folder)
+    {
+        try
+        {
+            git.RemoveWorktree(run.Folder, folder);
+        }
+        catch (Exception e) when (e is IOException or ProcessTimeoutException or InvalidOperationException)
+        {
+        }
+    }
+
     private void AfterLanding(TeamRun run, RunTask task, LandOutcome outcome)
     {
         TaskFlow.Landed(task, outcome.Ok, outcome.Why);
@@ -317,9 +348,10 @@ internal sealed partial class TeamEngine
             }
             builder.State = MemberStates.Off;
         }
+        CloseDoneReviewers(run);
         if (task.Folder is { } folder)
         {
-            git.RemoveWorktree(run.Folder, folder);
+            RemoveFolder(run, folder);
         }
         if (run.Todo is { } link)
         {

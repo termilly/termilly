@@ -39,7 +39,16 @@ public sealed class TeamEngineTests
             Worktrees.Add(branch);
             return $"{repo}.worktrees/{branch.Replace('/', '-')}";
         }
-        public void RemoveWorktree(string repo, string folder) => Removed.Add(folder);
+        /// <summary>Removing a task's folder fails with this, when set (Windows: a terminal still sits in it).</summary>
+        public Exception? RemoveThrows { get; set; }
+        public void RemoveWorktree(string repo, string folder)
+        {
+            if (RemoveThrows is { } e)
+            {
+                throw e;
+            }
+            Removed.Add(folder);
+        }
         /// <summary>Hashes are commits on the branch (a fake full id: the given one doubled); anything else isn't.</summary>
         public string? CommitOnBranch(string folder, string branch, string given) => given.All(Uri.IsHexDigit) && given.Length >= 7 ? given : null;
         public Task<LandOutcome> LandAsync(string landingFolder, string commit, string message, string check)
@@ -507,6 +516,42 @@ public sealed class TeamEngineTests
         _engine.MemberOpened(run.Id, "reviewer", "p-rev");
         _engine.Review("p-rev", commit, true, "");
         return run;
+    }
+
+    [Fact]
+    public async Task A_task_whose_folder_cannot_be_removed_still_lands_and_the_next_one_starts()
+    {
+        var run = Approved();
+        _git.RemoveThrows = new IOException("the folder is in use");
+
+        await _engine.LandAsync(run.Id, 1);
+
+        Assert.Equal(TeamTaskStates.Landed, run.Tasks[0].State);
+        Assert.Equal(TeamTaskStates.Working, run.Tasks[2].State); // it waited on #1 only
+    }
+
+    [Fact]
+    public async Task Landing_closes_the_terminal_of_the_Reviewer_that_is_done_so_the_folder_is_free()
+    {
+        var run = Approved();
+
+        await _engine.LandAsync(run.Id, 1);
+
+        Assert.Contains("p-rev", _terms.Closed);
+        Assert.Null(run.Members.Single(m => m.Role == TeamRoles.Reviewer).Pane);
+    }
+
+    [Fact]
+    public async Task Resume_starts_a_task_left_waiting_though_what_it_waited_on_has_landed()
+    {
+        var run = Approved();
+        _engine.CloseForNow(run.Id);
+        await _engine.LandAsync(run.Id, 1);
+        run.Tasks[2].State = TeamTaskStates.Planned; // as a landing that broke off half-way left it
+
+        _engine.Resume(run.Id);
+
+        Assert.Equal(TeamTaskStates.Working, run.Tasks[2].State);
     }
 
     [Fact]
