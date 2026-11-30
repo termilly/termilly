@@ -15,6 +15,7 @@ export const ROUTE = Object.freeze({ quiet: 'quiet', working: 'working', asking:
 /** @typedef {{ from: Point, to: Point, kind: string }} RouteLine */
 /** @typedef {{ left: number, right: number, task: number, bracket: boolean }} Review */
 /** @typedef {{ id: string, role: string, state: string, task: number | null }} Placed what the Map needs of a member */
+/** @typedef {{ number: number, member: string | null }} Held what the Map needs of a task: who holds it (its builder, while it's reviewed too) */
 
 /** The Orchestrator, when the team has one. @param {Placed[]} members */
 const orchestratorOf = members => members.find(m => m.role === TEAM_ROLE.orchestrator);
@@ -48,18 +49,21 @@ const routeTo = (hubX, x, kind) => [
   ...line([hubX, PLACE.top], [hubX, PLACE.bar], kind), ...line([hubX, PLACE.bar], [x, PLACE.bar], kind), ...line([x, PLACE.bar], [x, PLACE.row], kind)];
 
 /**
- * The reviews going on: each Reviewer at work with the builder whose task it holds.
+ * The reviews going on: each Reviewer at work with the builder of the task it reviews. The builder is who holds the
+ * task (the host keeps it theirs through the review), not who works on that number now: they may have moved on.
  * @param {Placed[]} row
  * @param {Map<string, Point>} at
+ * @param {Held[]} tasks
  * @returns {Review[]}
  */
-function reviewsOf(row, at) {
+function reviewsOf(row, at, tasks) {
   /** @type {Review[]} */
   const found = [];
   row.forEach((reviewer, i) => {
     if (reviewer.role !== TEAM_ROLE.reviewer || reviewer.state !== MEMBER_STATE.working || reviewer.task === null) return;
-    const built = row.findIndex(m => m.role !== TEAM_ROLE.reviewer && m.task === reviewer.task);
-    if (built < 0) return;
+    const builder = tasks.find(t => t.number === reviewer.task)?.member;
+    const built = row.findIndex(m => m.id === builder);
+    if (built < 0 || built === i) return;
     const ends = [at.get(row[built].id)?.[0] ?? 0, at.get(reviewer.id)?.[0] ?? 0].sort((a, b) => a - b);
     found.push({ left: ends[0], right: ends[1], task: reviewer.task, bracket: Math.abs(built - i) > 1 });
   });
@@ -71,9 +75,10 @@ function reviewsOf(row, at) {
  * @param {Placed[]} members
  * @param {Map<string, Point>} at
  * @param {boolean} youAsked something waits on you
+ * @param {Held[]} tasks the run's tasks
  * @returns {{ lines: RouteLine[], reviews: Review[] }}
  */
-export function routes(members, at, youAsked) {
+export function routes(members, at, youAsked, tasks) {
   const row = rowOf(members);
   const hub = at.get(hubOf(members)) ?? [PLACE.middle, PLACE.top];
   const you = at.get(TEAM_PARTY.you) ?? hub;
@@ -83,7 +88,7 @@ export function routes(members, at, youAsked) {
     ...line([Math.min(hub[0], ...xs), PLACE.bar], [Math.max(hub[0], ...xs), PLACE.bar], ROUTE.quiet),
     ...xs.flatMap(x => line([x, PLACE.bar], [x, PLACE.row], ROUTE.quiet))] : [];
   const inUse = (/** @type {string} */ state, /** @type {string} */ kind) => row.flatMap((m, i) => (m.state === state ? routeTo(hub[0], xs[i], kind) : []));
-  const reviews = reviewsOf(row, at);
+  const reviews = reviewsOf(row, at, tasks);
   return {
     lines: [...line(you, hub, youAsked ? ROUTE.asking : ROUTE.quiet), ...quiet, ...inUse(MEMBER_STATE.working, ROUTE.working), ...inUse(MEMBER_STATE.asking, ROUTE.asking),
       ...reviews.filter(r => !r.bracket).flatMap(r => line([r.left, PLACE.row], [r.right, PLACE.row], ROUTE.review))],

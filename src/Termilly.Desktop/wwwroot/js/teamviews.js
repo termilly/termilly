@@ -72,17 +72,20 @@ function card(m, at, width) {
 /** A fraction of the Map's size as CSS. @param {number} n */
 const pct = n => `${n * 100}%`;
 
+/** What a review's line or bracket says. @param {import('./teammap.js').Review} review */
+const reviewText = review => `reviewing #${escapeHtml(String(review.task))}`;
+
 /**
  * A review between two members that aren't neighbours: a bracket under the row, naming the task.
  * @param {import('./teammap.js').Review} review
  */
-const bracketHtml = review => `<div class="tm-bracket" style="left:${pct(review.left)};width:${pct(review.right - review.left)};top:calc(${pct(PLACE.row)} + ${CARD_HALF_PX}px)"><span>reviewing #${review.task}</span></div>`;
+const bracketHtml = review => `<div class="tm-bracket" style="left:${pct(review.left)};width:${pct(review.right - review.left)};top:calc(${pct(PLACE.row)} + ${CARD_HALF_PX}px)"><span>${reviewText(review)}</span></div>`;
 
 /**
  * A review between neighbours is a line between their cards (js/teammap.js); this names its task over the line.
  * @param {import('./teammap.js').Review} review
  */
-const reviewLabel = review => `<text class="tm-route-label" x="${pct((review.left + review.right) / 2)}" y="${pct(PLACE.row)}" dy="-8" text-anchor="middle">reviewing #${review.task}</text>`;
+const reviewLabel = review => `<text class="tm-route-label" x="${pct((review.left + review.right) / 2)}" y="${pct(PLACE.row)}" dy="-8" text-anchor="middle">${reviewText(review)}</text>`;
 
 /** Your card. @param {import('./teammap.js').Point} at @param {boolean} youAsked something waits on you */
 const youCard = (at, youAsked) => `<div class="tm-node you st-${youAsked ? MEMBER_STATE.asking : MEMBER_STATE.waiting}" style="left:${pct(at[0])};top:${pct(at[1])};width:min(${CARD_MAX_PX}px, ${pct(PLACE.you * 2)})"><span class="tm-sq big you">You</span><div class="tm-card-text"><div class="tm-card-name">You</div><div class="tm-card-doing">${youAsked ? 'Something needs you' : 'Nothing needs you'}</div></div></div>`;
@@ -97,7 +100,7 @@ const youCard = (at, youAsked) => `<div class="tm-node you st-${youAsked ? MEMBE
 export function drawMap(el, run, seen, youAsked) {
   const at = places(run.members);
   const hub = hubOf(run.members);
-  const drawn = routes(run.members, at, youAsked);
+  const drawn = routes(run.members, at, youAsked, run.tasks);
   const lines = drawn.lines.map(({ from, to, kind }) => `<line class="r-${kind}" x1="${pct(from[0])}" y1="${pct(from[1])}" x2="${pct(to[0])}" y2="${pct(to[1])}"/>`).join('');
   const near = drawn.reviews.filter(r => !r.bracket), apart = drawn.reviews.filter(r => r.bracket);
   // A row's cards share its width: everyone but the hub is in it.

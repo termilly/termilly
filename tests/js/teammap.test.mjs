@@ -12,6 +12,9 @@ const team = [orchestrator, member('b1', 'builder', 'working', 3), member('b2', 
 /** A route is straight: along the row or straight down, never slanted. */
 const straight = route => route.from[0] === route.to[0] || route.from[1] === route.to[1];
 const kinds = found => found.lines.map(line => line.kind);
+/** The run's tasks, as far as the Map looks: who holds each. */
+const NONE = [];
+const held = (number, by) => ({ number, member: by });
 
 test('you sit beside the Orchestrator on top, everyone else in one row under it', () => {
   const at = places(team);
@@ -26,14 +29,14 @@ test('without an Orchestrator you are on top in the middle, and the routes start
   const at = places(builders);
   assert.deepEqual(at.get(YOU), [PLACE.middle, PLACE.top]);
   assert.equal(hubOf(builders), YOU);
-  const found = routes(builders, at, false);
+  const found = routes(builders, at, false, NONE);
   // The trunk, the bar and a drop each; no line between you and an Orchestrator.
   assert.equal(found.lines.length, 4);
   assert.deepEqual(found.lines[0], { from: [PLACE.middle, PLACE.top], to: [PLACE.middle, PLACE.bar], kind: ROUTE.quiet });
 });
 
 test('every route is straight, and the bar reaches from the first member to the last', () => {
-  const found = routes(team, places(team), false);
+  const found = routes(team, places(team), false, [held(4, 'b2')]);
   assert.ok(found.lines.every(straight), JSON.stringify(found.lines.filter(line => !straight(line))));
   const bar = found.lines.find(line => line.kind === ROUTE.quiet && line.from[1] === PLACE.bar && line.to[1] === PLACE.bar);
   assert.deepEqual([bar.from[0], bar.to[0]], [0.25, 0.75]);
@@ -41,30 +44,48 @@ test('every route is straight, and the bar reaches from the first member to the 
 
 test('a lone member hangs straight under the hub: the bar has no length', () => {
   const pair = [orchestrator, member('b1', 'builder', 'working', 1)];
-  const found = routes(pair, places(pair), false);
+  const found = routes(pair, places(pair), false, NONE);
   assert.ok(found.lines.every(line => line.from[0] !== line.to[0] || line.from[1] !== line.to[1]), 'no line without length');
 });
 
 test('a working member\'s route is drawn over the quiet ones, an asking one\'s last, and yours turns with it', () => {
   const asking = [orchestrator, member('b1', 'builder', 'working', 1), member('b2', 'builder', 'asking', 2)];
-  const found = routes(asking, places(asking), true);
+  const found = routes(asking, places(asking), true, NONE);
   const order = kinds(found);
   assert.equal(order[0], ROUTE.asking, 'the line between you and the Orchestrator');
   assert.ok(order.lastIndexOf(ROUTE.quiet) < order.indexOf(ROUTE.working), 'quiet first');
   assert.ok(order.lastIndexOf(ROUTE.working) < order.lastIndexOf(ROUTE.asking), 'asking on top');
-  assert.equal(routes(asking, places(asking), false).lines[0].kind, ROUTE.quiet, 'nothing asked of you: your line is quiet');
+  assert.equal(routes(asking, places(asking), false, NONE).lines[0].kind, ROUTE.quiet, 'nothing asked of you: your line is quiet');
 });
 
 test('a review joins the Reviewer and the builder of its task: a line between neighbours, a bracket otherwise', () => {
-  const near = routes(team, places(team), false);
+  const near = routes(team, places(team), false, [held(3, 'b1'), held(4, 'b2')]);
   assert.deepEqual(near.lines.filter(line => line.kind === ROUTE.review), [{ from: [0.5, PLACE.row], to: [0.75, PLACE.row], kind: ROUTE.review }]);
   assert.deepEqual(near.reviews, [{ left: 0.5, right: 0.75, task: 4, bracket: false }]);
   const apart = [orchestrator, member('b1', 'builder', 'waiting', 4), member('b2', 'builder', 'working', 5), member('r', 'reviewer', 'working', 4)];
-  const far = routes(apart, places(apart), false);
+  const far = routes(apart, places(apart), false, [held(4, 'b1'), held(5, 'b2')]);
   assert.equal(far.lines.some(line => line.kind === ROUTE.review), false);
   assert.deepEqual(far.reviews, [{ left: 0.25, right: 0.75, task: 4, bracket: true }]);
   const idle = [orchestrator, member('b1', 'builder', 'waiting', 4), member('r', 'reviewer', 'waiting', 4)];
-  assert.deepEqual(routes(idle, places(idle), false).reviews, [], 'a Reviewer not at work reviews nothing');
+  assert.deepEqual(routes(idle, places(idle), false, [held(4, 'b1')]).reviews, [], 'a Reviewer not at work reviews nothing');
+});
+
+test('a review stays with the task\'s builder when that builder has moved on to other work, and goes when nobody holds the task', () => {
+  const movedOn = [orchestrator, member('b1', 'builder', 'working', 7), member('r', 'reviewer', 'working', 4)];
+  assert.deepEqual(routes(movedOn, places(movedOn), false, [held(4, 'b1'), held(7, 'b1')]).reviews, [{ left: 1 / 3, right: 2 / 3, task: 4, bracket: false }]);
+  assert.deepEqual(routes(movedOn, places(movedOn), false, [held(4, null)]).reviews, []);
+  assert.deepEqual(routes(movedOn, places(movedOn), false, NONE).reviews, []);
+});
+
+test('a team with nobody yet, or only an Orchestrator, has no trunk: just you, and your line to the Orchestrator', () => {
+  assert.deepEqual(routes([], places([]), false, NONE), { lines: [], reviews: [] });
+  assert.deepEqual([...places([]).keys()], [YOU]);
+  const alone = [orchestrator];
+  assert.deepEqual(routes(alone, places(alone), false, NONE).lines, [{ from: [PLACE.you, PLACE.top], to: [PLACE.middle, PLACE.top], kind: ROUTE.quiet }]);
+});
+
+test('a message from someone with no card has no trip', () => {
+  assert.deepEqual(trip(places(team), 'o', 'termilly', 'b1'), []);
 });
 
 test('a message travels along the routes: down the trunk, along the bar, down the drop', () => {
