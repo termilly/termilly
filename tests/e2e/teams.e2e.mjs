@@ -287,6 +287,29 @@ step('a member\'s eye shows its terminal on the page and hides it; unfolded in t
   await app.screenshot('members-in-sidebar');
 });
 
+step('mock-ups to pick from and a task with no report can be answered in the notification center too', async () => {
+  // Neither comes up with the fake members, so each is put in the run as the host would send it, and taken out again.
+  const rows = await app.eval(async t => {
+    const { teams } = await t.import('teamstate.js');
+    const { teamsFeedHtml } = await t.import('teaminbox.js');
+    const run = teams.runs.at(-1);
+    const ask = (kind, id) => ({ id, kind, task: 1, from: 'orchestrator', text: kind, choices: [], recommended: null, at: '', forYou: true, answer: null });
+    const kept = run.inbox;
+    run.inbox = [ask('design', 'ask-design'), ask('noReport', 'ask-quiet')];
+    const holder = t.$('body').ownerDocument.createElement('div');
+    holder.innerHTML = teamsFeedHtml();
+    run.inbox = kept;
+    return [...holder.querySelectorAll('.inbox-team-row')].map(row => ({
+      reply: row.querySelectorAll('input[data-team-text]').length,
+      buttons: [...row.querySelectorAll('button')].map(b => b.textContent.trim()),
+    }));
+  });
+  assert.deepEqual(rows, [
+    { reply: 1, buttons: ['Reply', 'Open run'] },
+    { reply: 1, buttons: ['Remind it', 'Reply', 'Open run'] },
+  ]);
+});
+
 step('approved, a task that waits for Land is answered in the notification center, not on the page', async () => {
   await press('Approve the plan');
   await app.waitFor(`${PAGE} .tm-ask`, { gone: true, ...WAIT });
