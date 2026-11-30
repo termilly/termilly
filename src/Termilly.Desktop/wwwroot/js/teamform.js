@@ -11,6 +11,8 @@ import { TEAM_ROLE, TEAM_AGENT, TEAM_STARTS } from './constants.js';
 import { teams, saveTeam, deleteTeam, TEAM_ID } from './teamstate.js';
 import { roleWord } from './teamstart.js';
 import { iconHtml } from './teamviews.js';
+import { CLAUDE_MODELS, CLAUDE_DEFAULT_ALIAS, DEFAULT_MODEL_LABEL } from './agentmodels.js';
+import { codexModels } from './codexmodels.js';
 
 /** When each role starts by default, when it's added. @type {Readonly<Record<string, string>>} */
 const DEFAULT_STARTS = Object.freeze({
@@ -41,6 +43,7 @@ let editing = null;
 export function editTeam(id) {
   const found = teams.list.find(t => t.id === id);
   startedFrom = teams.list[0]?.id ?? EMPTY;
+  codexModels(); // asked now, so Codex's models are in by the time a member's list opens
   editing = found ? structuredClone(found) : {
     id: newId(TEAM_ID), name: 'New team', members: structuredClone(teams.list[0]?.members ?? []),
     asks: { plan: true, land: true, goal: true }, buildersAtOnce: 2, costLimit: DEFAULT_LIMIT, sleepAfterMinutes: DEFAULT_SLEEP,
@@ -55,15 +58,32 @@ export const editedId = () => editing?.id ?? null;
 /** Going somewhere else in the Teams window leaves the team being edited, unsaved. */
 export const stopEditing = () => { editing = null; };
 
+/** A dropdown's options, the picked one selected; values escaped too, so a saved one comes back as it was. */
+const optionsHtml = (/** @type {Record<string, string>} */ options, /** @type {string} */ picked) => Object.entries(options).map(([v, w]) => `<option value="${escapeHtml(v)}"${v === picked ? ' selected' : ''}>${escapeHtml(w)}</option>`).join('');
 /** @param {Record<string, string>} options @param {string} picked @param {string} cls */
-const select = (options, picked, cls) => `<select class="field ${cls}" aria-label="${cls}">${Object.entries(options).map(([v, w]) => `<option value="${v}"${v === picked ? ' selected' : ''}>${escapeHtml(w)}</option>`).join('')}</select>`;
+const select = (options, picked, cls) => `<select class="field ${cls}" aria-label="${cls}">${optionsHtml(options, picked)}</select>`;
+
+/**
+ * The models a member's agent can run, by the value saved (none for the agent's default), with the one it has kept
+ * even when the agent doesn't list it (so opening a team never changes it).
+ * @param {import('./teamstate.js').TeamMemberSpec} m
+ * @returns {Record<string, string>}
+ */
+function modelChoices(m) {
+  const listed = m.agent === TEAM_AGENT.codex
+    ? codexModels().map(x => [x.slug, x.name])
+    : CLAUDE_MODELS.filter(x => x.alias !== CLAUDE_DEFAULT_ALIAS).map(x => [x.alias, x.label]);
+  const choices = Object.fromEntries([['', DEFAULT_MODEL_LABEL], ...listed]);
+  if (m.model && !(m.model in choices)) choices[m.model] = m.model;
+  return choices;
+}
 
 /** A member as a row of the table. @param {import('./teamstate.js').TeamMemberSpec} m @param {number} i */
 function memberRow(m, i) {
   const roles = Object.fromEntries(Object.values(TEAM_ROLE).map(r => [r, roleWord(r)]));
   const agents = { [TEAM_AGENT.claude]: 'Claude Code', [TEAM_AGENT.codex]: 'Codex' };
   return `<div class="tm-mem-row" data-row="${i}">${select(roles, m.role, 'tm-role')}${select(agents, m.agent, 'tm-agent')}
-    <input class="field tm-model" value="${escapeHtml(m.model)}" placeholder="Its default model" spellcheck="false" aria-label="Model">${select(STARTS_WORD, m.starts, 'tm-starts')}
+    ${select(modelChoices(m), m.model, 'tm-model')}${select(STARTS_WORD, m.starts, 'tm-starts')}
     <button class="pane-btn" data-tm-remove="${i}" title="Remove">${ICONS.close}</button></div>`;
 }
 
@@ -86,7 +106,7 @@ export function drawForm(main) {
   const t = editing;
   const saved = teams.list.some(x => x.id === t.id);
   const oks = ASKS.map(([key, words]) => `<button class="tm-check-line" role="switch" aria-checked="${t.asks[key]}" data-tm-ask="${key}"><span class="switch"><span></span></span>${words}</button>`).join('');
-  main.innerHTML = `<div class="tm-form tm-card"><div class="tm-form-head"><h2>${saved ? `Edit ${escapeHtml(t.name)}` : 'New team'}</h2>
+  main.innerHTML = `<div class="tm-form"><div class="tm-form-head"><h2>${saved ? `Edit ${escapeHtml(t.name)}` : 'New team'}</h2>
     <p class="tm-sub">A set of roles, not a fixed crew: each member starts when there's work for it and closes when its task lands.</p></div>
     <div class="tm-form-body">${saved ? '' : templatesHtml()}
     <label class="tm-label tm-name-field">Name<input class="field tm-team-name" value="${escapeHtml(t.name)}"></label>
@@ -126,6 +146,30 @@ function showStarts(row, starts) {
 }
 
 /**
+ * Lists a row's models anew in place (its agent changed, or Codex's models came in), so nothing else is drawn again.
+ * @param {Element | null} row
+ * @param {import('./teamstate.js').TeamMemberSpec} m
+ */
+function fillModels(row, m) {
+  const pick = /** @type {HTMLSelectElement | null} */ (row?.querySelector('select.tm-model') ?? null);
+  if (!pick) return;
+  pick.innerHTML = optionsHtml(modelChoices(m), m.model);
+  dropdown(pick);
+}
+
+/**
+ * Lists every row's models anew: Codex's models came in after the form was drawn.
+ * @param {HTMLElement} main
+ */
+export function refreshModels(main) {
+  if (!editing) return;
+  for (const row of main.querySelectorAll('.tm-mem-row[data-row]')) {
+    const member = editing.members[Number(/** @type {HTMLElement} */ (row).dataset.row)];
+    if (member) fillModels(row, member);
+  }
+}
+
+/**
  * Keeps what's changed in the form.
  * @param {HTMLElement} target
  */
@@ -139,8 +183,11 @@ export function inputForm(target) {
     member.role = value;
     member.starts = DEFAULT_STARTS[value] ?? member.starts;
     showStarts(row, member.starts);
-  } else if (member && target.classList.contains('tm-agent')) member.agent = value;
-  else if (member && target.classList.contains('tm-model')) member.model = value.trim();
+  } else if (member && target.classList.contains('tm-agent')) {
+    member.agent = value;
+    member.model = ''; // another agent's model means nothing to this one: its default until one is picked
+    fillModels(row, member);
+  } else if (member && target.classList.contains('tm-model')) member.model = value;
   else if (member && target.classList.contains('tm-starts')) member.starts = value;
   else if (target.dataset.tmNum) editing[/** @type {'buildersAtOnce' | 'costLimit' | 'sleepAfterMinutes'} */ (target.dataset.tmNum)] = Math.max(0, Number(value) || 0);
 }

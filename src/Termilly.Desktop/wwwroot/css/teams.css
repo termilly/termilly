@@ -1,14 +1,12 @@
 /* ---- The Teams window (js/teamspanel.js): docked like the Notepad, inside To do's room (--teams-dock), or in a window of
-   its own. Laid out as the main window is: a bar on top, then cards with the app's gap between them (teams and runs on
-   the left; a run, a new run or a team on the right). ---- */
+   its own. Laid out as the Schedules window is: one surface, its head over a line, the list of teams and runs on the
+   left and one line between it and what's on the right (a run, a new run or a team). ---- */
 .teams-panel {
   top: calc(var(--notepad-dock-top, 0px) + var(--todo-dock-top, 0px));
   right: calc(var(--notepad-dock, 0px) + var(--todo-dock, 0px));
   bottom: calc(var(--notepad-dock-bottom, 0px) + var(--todo-dock-bottom, 0px));
   width: 900px;
   max-width: 75%;
-  border: 0;
-  background: none;
   --team: #5ec4b6;
   --team-ring: rgba(94, 196, 182, 0.18);
   --ask-border: color-mix(in srgb, var(--attention) 55%, transparent);
@@ -18,20 +16,20 @@
 body.detached-window .teams-panel { max-width: none; }
 /* Darker on light surfaces, so the teal and the agents' letters stay readable. */
 :root[data-theme="light"] :is(.teams-panel, .inbox-team) { --team: #11756a; --team-ring: rgba(17, 117, 106, 0.16); --agent-cl: #9a4426; --agent-cx: #22639e; }
-.tm-card { border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
 .teams-panel .ic, .inbox-team .ic { display: inline-flex; flex: none; }
 .teams-panel .ic svg, .inbox-team .ic svg { width: 14px; height: 14px; }
 .tm-team-ic { color: var(--team); }
 
 /* The bar: the window's name, what runs and what waits, and where the window is. */
-.tm-top { gap: 10px; padding: 4px 4px 8px 6px; }
+.tm-top { flex: none; gap: 10px; height: 46px; padding: 0 10px 0 16px; border-bottom: 1px solid var(--border); }
 .tm-top .title-icon { margin-right: 0; color: var(--team); }
+.tm-top .files-title { font-size: 14px; color: var(--text-strong); }
 .tm-tag { display: block; min-width: 0; overflow: hidden; color: var(--muted); font-size: 12px; white-space: nowrap; }
 .tm-tag b { color: var(--team); font-weight: 600; }
-.tm-body { flex: 1; display: flex; gap: var(--gap); min-height: 0; }
+.tm-body { flex: 1; display: flex; min-height: 0; }
 
 /* The rail: teams, then runs, the open run's members under it. */
-.tm-rail { width: 236px; flex: none; padding: 10px 6px; overflow-y: auto; display: flex; flex-direction: column; gap: 1px; }
+.tm-rail { width: 236px; flex: none; padding: 8px 6px; border-right: 1px solid var(--border); overflow-y: auto; display: flex; flex-direction: column; gap: 1px; }
 .tm-rail-head { display: flex; align-items: center; justify-content: space-between; padding: 6px 4px 6px 8px; color: var(--muted); font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; }
 .tm-rail > * + .tm-rail-head { margin-top: 10px; }
 .tm-def { display: flex; align-items: center; gap: 8px; padding: 7px 8px; border-radius: 7px; font-size: 13px; color: var(--text); cursor: pointer; }
@@ -75,7 +73,7 @@ body.detached-window .teams-panel { max-width: none; }
 .tm-wait { display: inline-flex; gap: 3px; align-items: center; color: var(--faint); font-size: 11px; }
 
 /* The right side: cards in a column. */
-.tm-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: var(--gap); min-height: 0; }
+.tm-main { flex: 1; min-width: 0; display: flex; flex-direction: column; min-height: 0; }
 .tm-main:focus { outline: none; }
 .tm-section { display: flex; align-items: center; justify-content: space-between; color: var(--muted); font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
 .tm-sub { margin: 0; color: var(--muted); font-size: 13px; }
@@ -150,7 +148,7 @@ body.detached-window .teams-panel { max-width: none; }
 .tm-note .ic { color: var(--team); }
 
 /* A run: its head, what waits on you, the Map or the Line, its terminals. */
-.tm-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 8px 10px 8px 14px; flex: none; }
+.tm-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 10px 12px 10px 16px; border-bottom: 1px solid var(--border); flex: none; }
 .tm-head .tm-run-name { flex: none; font-size: 14px; font-weight: 600; color: var(--text-strong); }
 .tm-meta { order: 3; flex: 1 0 100%; min-width: 0; display: flex; gap: 12px; align-items: center; overflow: hidden; color: var(--muted); font-size: 12px; }
 .tm-meta > span { display: inline-flex; flex: 0 1 auto; gap: 5px; align-items: center; min-width: 0; overflow: hidden; white-space: nowrap; }
@@ -158,7 +156,7 @@ body.detached-window .teams-panel { max-width: none; }
 .tm-meta > span > b { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-weight: 400; }
 .tm-head-tools { margin-left: auto; display: flex; flex: none; gap: 6px; align-items: center; }
 .tm-head-tools .btn { height: 28px; }
-.tm-asks { display: flex; flex-direction: column; gap: var(--gap); flex: none; max-height: 40%; overflow-y: auto; }
+.tm-asks { display: flex; flex-direction: column; gap: 8px; flex: none; max-height: 40%; padding: 10px 12px; border-bottom: 1px solid var(--border); overflow-y: auto; }
 .tm-asks:empty { display: none; }
 .tm-ask { border: 1px solid var(--ask-border); border-radius: 12px; background: linear-gradient(var(--ask-fill), var(--ask-fill)), var(--surface); padding: 11px 14px 12px; display: flex; flex-direction: column; gap: 7px; }
 .tm-ask-head { display: flex; gap: 8px; align-items: center; font-weight: 600; font-size: 13.5px; color: var(--text-strong); }
@@ -171,14 +169,14 @@ body.detached-window .teams-panel { max-width: none; }
 .tm-ask-tools > .btn.primary { margin-left: auto; }
 .tm-reply { display: flex; gap: 6px; flex: 1; min-width: 200px; }
 .tm-reply .field { flex: 1; min-width: 0; }
-.tm-viewcard { position: relative; flex: 0 1 340px; min-height: 230px; display: flex; flex-direction: column; overflow: hidden; }
+.tm-viewcard { position: relative; flex: 0 1 340px; min-height: 230px; display: flex; flex-direction: column; overflow: hidden; border-bottom: 1px solid var(--border); }
 .tm-viewbar { display: flex; align-items: center; gap: 10px; padding: 8px 10px 0; }
 .tm-viewbar .seg button { padding: 2px 10px; font-size: 12px; }
 .tm-goal { color: var(--muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tm-view { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .tm-canvas { position: relative; flex: 1; min-height: 0; }
 .tm-mapfoot { display: flex; gap: 10px; align-items: flex-end; justify-content: space-between; padding: 4px 12px 8px; }
-.tm-terms { position: relative; flex: 1 1 220px; min-height: 140px; display: flex; }
+.tm-terms { position: relative; flex: 1 1 220px; min-height: 140px; margin: 6px; display: flex; }
 .tm-terms > .ws-layer { position: absolute; inset: 0; visibility: visible; }
 .tm-terms-empty { display: none; flex: 1; align-items: center; justify-content: center; padding: 14px; border: 1px dashed var(--border-strong); border-radius: var(--radius); color: var(--faint); font-size: 12.5px; text-align: center; }
 .tm-terms.none-shown > .tm-terms-empty { display: flex; }

@@ -14,21 +14,10 @@ import { isAgentWorking } from './agentline.js';
 import { agentKind } from './agentkinds.js';
 import { escapeHtml } from './ui.js';
 import { AGENT_KIND } from './constants.js';
+import { CLAUDE_MODELS } from './agentmodels.js';
 
 /** The agents' command that changes the model. */
 const MODEL_COMMAND = '/model';
-
-/**
- * Claude Code's model aliases: each is the newest model of its family (claude --model fable). "default" is the one
- * the account's plan recommends.
- */
-const CLAUDE_MODELS = Object.freeze([
-  { alias: 'default', label: 'Default', hint: 'The one your plan recommends' },
-  { alias: 'fable', label: 'Fable', hint: 'Newest Fable' },
-  { alias: 'opus', label: 'Opus', hint: 'Newest Opus' },
-  { alias: 'sonnet', label: 'Sonnet', hint: 'Newest Sonnet' },
-  { alias: 'haiku', label: 'Haiku', hint: 'Newest Haiku, the fastest' },
-]);
 
 /**
  * The model the session runs now (its id, "claude-opus-5-5" or "gpt-6.1-sol"), as its last reply said.

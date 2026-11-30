@@ -11,7 +11,7 @@ import { RUN_STATE, TEAM_TASK_STATE } from './constants.js';
 import { teams, loadTeams, runById, needsYou } from './teamstate.js';
 import { drawRun, clickRun, keepDraft, membersHtml } from './teamrun.js';
 import { drawStart, clickStart, inputStart } from './teamstart.js';
-import { editTeam, isEditing, editedId, stopEditing, drawForm, inputForm, clickForm } from './teamform.js';
+import { editTeam, isEditing, editedId, stopEditing, drawForm, inputForm, clickForm, refreshModels } from './teamform.js';
 import { agentBadge, iconHtml, TEAM_ICON } from './teamviews.js';
 import { showMember } from './teamterminals.js';
 
@@ -41,7 +41,7 @@ panel.innerHTML = `
       <button class="pane-btn" data-tm-panel="${PANEL_ACTION.close}" title="Close">${ICONS.close}</button>
     </span>
   </div>
-  <div class="tm-body"><nav class="tm-rail tm-card"></nav><section class="tm-main" tabindex="-1"></section></div>`;
+  <div class="tm-body"><nav class="tm-rail"></nav><section class="tm-main" tabindex="-1"></section></div>`;
 byId(WORKSPACE_ID).append(panel);
 const head = find(panel, PANEL_HEAD);
 const rail = find(panel, '.tm-rail');
@@ -172,7 +172,7 @@ panel.addEventListener('click', async e => {
   const target = targetOf(e);
   const panelAction = /** @type {HTMLElement | null} */ (target.closest('[data-tm-panel]'))?.dataset.tmPanel;
   if (panelAction === PANEL_ACTION.close) return dock.hide();
-  if (panelAction === PANEL_ACTION.detach) return void (dock.isDetached() ? dock.dockBack() : dock.detach());
+  if (panelAction === PANEL_ACTION.detach) return void dock.detach(); // in its window, the window's own Return docks it back
   const edit = /** @type {HTMLElement | null} */ (target.closest('[data-tm-edit]'));
   const runRow = /** @type {HTMLElement | null} */ (target.closest('.tm-rail [data-run], .tm-endeds [data-run]'));
   if (edit) {
@@ -219,6 +219,9 @@ on(EVENTS.teamTab, (/** @type {Tab} */ tab) => {
   const member = run?.members.find(m => m.id === tab.team?.member);
   if (member && !member.shown) showMember(tab.team.run, member.id, true);
 });
+
+// Codex's models came in: a team being edited lists them in place, so nothing typed or open is drawn over.
+on(EVENTS.planChanged, () => { if (isEditing()) refreshModels(main); });
 
 on(EVENTS.teams, () => {
   showCount();

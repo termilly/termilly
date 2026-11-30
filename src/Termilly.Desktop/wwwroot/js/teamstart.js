@@ -49,7 +49,7 @@ export function drawStart(main) {
   form.folder ||= folderNow();
   const ended = teams.runs.filter(r => r.state === RUN_STATE.done).slice(-ENDED_SHOWN).reverse()
     .map(r => `<div class="tm-ended" data-run="${escapeHtml(r.id)}">${escapeHtml(r.name)}<span>${escapeHtml(r.team.name)}</span><span>${r.tasks.length} tasks</span></div>`).join('');
-  main.innerHTML = `<div class="tm-start tm-card">
+  main.innerHTML = `<div class="tm-start">
     <h2>What should the team build?</h2><p class="tm-sub">The Orchestrator plans it first; nothing changes before you approve the plan.</p>
     <div class="tm-composer"><textarea class="tm-goal-box" rows="3" placeholder="The goal, and how to tell it's done">${escapeHtml(form.goal)}</textarea>
       <div class="tm-bar"><select class="field tm-team-pick" aria-label="Team">${teams.list.map(t => `<option value="${escapeHtml(t.id)}"${t.id === form.team ? ' selected' : ''}>${escapeHtml(t.name)}</option>`).join('')}</select>

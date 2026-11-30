@@ -102,6 +102,15 @@ const formLook = () => app.eval(t => ({
   plain: t.$$('.teams-panel input:not(.field), .teams-panel select:not([hidden])').length,
 }));
 
+/** Waits until a check on the page holds. @param {() => Promise<boolean>} ok @param {string} what */
+async function untilPage(ok, what) {
+  const end = Date.now() + WAIT.timeoutMs;
+  while (!(await ok())) {
+    if (Date.now() > end) throw new Error(what);
+    await new Promise(resolve => setTimeout(resolve, 100));
+  }
+}
+
 /** Waits until the team form shows `count` member rows. @param {number} count */
 async function untilRows(count) {
   const end = Date.now() + WAIT.timeoutMs;
@@ -114,7 +123,17 @@ async function untilRows(count) {
 step('a team opens in a form of the app\'s own fields, dropdowns and switches; Start from fills a new one', async () => {
   await app.click('.teams-panel .tm-rail [data-tm-edit="full"]');
   await app.waitFor('.teams-panel .tm-form .tm-mem-row .field.dropdown');
-  assert.deepEqual(await formLook(), { rows: 4, switches: 3, dropdowns: 12, plain: 0 });
+  assert.deepEqual(await formLook(), { rows: 4, switches: 3, dropdowns: 16, plain: 0 });
+  // The model is picked from the agent's own models, and a new agent starts on its default.
+  const models = (/** @type {string} */ row) => app.eval((t, r) => [...t.$(`.teams-panel .tm-mem-row[data-row="${r}"] select.tm-model`).options].map(o => o.textContent), row);
+  assert.ok((await models('0')).includes('Opus'), 'Claude Code offers its models');
+  await app.eval(t => {
+    const agent = t.$('.teams-panel .tm-mem-row[data-row="0"] select.tm-agent');
+    agent.value = 'codex';
+    agent.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+  await untilPage(async () => !(await models('0')).includes('Opus'), 'the model list did not follow the agent');
+  assert.equal(await app.eval(t => t.$('.teams-panel .tm-mem-row[data-row="0"] .tm-model.dropdown').textContent.trim()), 'Default');
   // A new role brings its own start, and the form shows the one that will be saved.
   const starts = await app.eval(t => {
     const role = t.$('.teams-panel .tm-mem-row[data-row="1"] select.tm-role');

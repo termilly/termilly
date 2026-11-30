@@ -45,7 +45,7 @@ const view = {
  */
 function parts(main, run) {
   if (view.run === run && main.contains(view.parts.terms)) return view.parts;
-  main.innerHTML = `<div class="tm-head tm-card"></div><div class="tm-asks"></div><div class="tm-viewcard tm-card"><div class="tm-viewbar"></div><div class="tm-view"></div></div>
+  main.innerHTML = `<div class="tm-head"></div><div class="tm-asks"></div><div class="tm-viewcard"><div class="tm-viewbar"></div><div class="tm-view"></div></div>
     <div class="tm-terms"><div class="tm-terms-empty">No terminals shown. Show a member's from the list on the left: they run either way.</div></div>`;
   const pick = (/** @type {string} */ c) => /** @type {HTMLElement} */ (main.querySelector(`.${c}`));
   view.parts = { head: pick('tm-head'), asks: pick('tm-asks'), viewbar: pick('tm-viewbar'), view: pick('tm-view'), terms: pick('tm-terms') };
