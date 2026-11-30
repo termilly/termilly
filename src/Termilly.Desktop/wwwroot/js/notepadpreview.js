@@ -140,7 +140,8 @@ export function padPreview(o) {
     preview.innerHTML = html;
     together.align();
   }, { set: (run, ms) => window.setTimeout(run, ms), clear: handle => window.clearTimeout(/** @type {number} */ (handle)) });
-  bar.innerHTML = viewSwitchHtml();
+  // Added at the row's end, leaving what else the row holds (its formatting tools) in place.
+  bar.insertAdjacentHTML('beforeend', viewSwitchHtml());
   bar.addEventListener('click', e => {
     const button = /** @type {HTMLElement | null} */ (targetOf(e).closest(`[${VIEW_ATTR}]`));
     const view = /** @type {MdView | undefined} */ (button?.getAttribute(VIEW_ATTR) ?? undefined);
@@ -160,17 +161,20 @@ export function padPreview(o) {
   return {
     /**
      * A page shown, or its view changed: the switch set, the views shown, the page drawn as it reads. A page shown
-     * gives `sourceScroll`, where its Markdown was left: put back first, so Split follows it rather than moving it.
+     * gives `sourceScroll`, where its Markdown was left: put back once the views are laid out as they'll show (a stacked
+     * Split gives the Markdown less room than Source), then Split follows it rather than moving it.
      * @param {{ sourceScroll?: number }} [options]
      */
     refresh({ sourceScroll } = {}) {
       const view = shown();
       bar.hidden = !o.markdown();
       showView(bar, body, view);
-      if (sourceScroll !== undefined) together.restore(sourceScroll);
       preview.hidden = view === MD_VIEW.source;
-      if (preview.hidden) return void drawer.cancel();
-      drawer.now(area.value);
+      if (preview.hidden) drawer.cancel();
+      else drawer.now(area.value);
+      if (sourceScroll === undefined) return;
+      together.restore(sourceScroll);
+      together.align();
     },
     /** What takes the caret in this view: the text box, or the page as it reads when only that shows. */
     focusTarget: () => (shown() === MD_VIEW.rich ? preview : area),

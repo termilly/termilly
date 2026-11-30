@@ -67,15 +67,22 @@ function fakeEl(extra = {}) {
     setAttribute(/** @type {string} */ k, /** @type {string} */ v) { this.attrs[k] = v; },
     getAttribute(/** @type {string} */ k) { return this.attrs[k] ?? null; },
     closest: () => null,
+    insertAdjacentHTML(/** @type {string} */ _where, /** @type {string} */ html) { this.innerHTML += html; },
   };
   return Object.assign(el, extra);
 }
 
-/** The Notepad's parts around a page, its views wired up; `page` is the page shown. */
-function notepad(page) {
+/**
+ * The Notepad's parts around a page, its views wired up; `page` is the page shown. `stacked`: Split one over the
+ * other, the Markdown with half the room it has alone.
+ */
+function notepad(page, { stacked = false } = {}) {
   const buttons = Object.values(MD_VIEW).map(view => fakeEl({ attrs: { 'data-md-view': view } }));
   for (const b of buttons) b.closest = () => b;
-  const parts = { body: fakeEl(), area: fakeEl(), preview: fakeEl(), bar: fakeEl({ querySelectorAll: () => buttons }) };
+  const preview = fakeEl();
+  const area = fakeEl();
+  if (stacked) Object.defineProperty(area, 'clientHeight', { get: () => (preview.hidden ? 200 : 100) });
+  const parts = { body: fakeEl(), area, preview, bar: fakeEl({ innerHTML: '<button>Bold</button>', querySelectorAll: () => buttons }) };
   /** @type {string[]} */
   const opened = [];
   const views = padPreview(/** @type {any} */ ({
@@ -273,4 +280,29 @@ test('after its own scrolls, the user scrolling the page as it reads still moves
   np.preview.scrollTop = 200;
   settle();
   assert.equal(np.area.scrollTop, 200);
+});
+
+test('the view switch goes at the end of the row, after what it already holds', () => {
+  const np = notepad({ markdown: true, text: '' });
+  assert.ok(np.bar.innerHTML.startsWith('<button>Bold</button>'));
+  assert.ok(np.bar.innerHTML.endsWith(viewSwitchHtml()));
+});
+
+test('back on a stacked Split page from a Source one, its Markdown goes where it was left near the end', () => {
+  const page = { markdown: true, mdView: MD_VIEW.source, text: 'x', scroll: 0 };
+  const np = notepad(page, { stacked: true });
+  np.area.addEventListener('scroll', () => { page.scroll = np.area.scrollTop; });
+  np.area.scrollHeight = 400;
+  Object.assign(np.preview, { scrollHeight: 700, clientHeight: 100 });
+  np.views.refresh({ sourceScroll: 0 });
+  assert.equal(np.preview.hidden, true);
+  // The Split page, left 280px down: more than the Markdown can scroll with the whole height to itself (200).
+  Object.assign(page, { mdView: MD_VIEW.split, scroll: 280 });
+  np.views.refresh({ sourceScroll: page.scroll });
+  assert.equal(np.area.scrollTop, 280);
+  assert.equal(np.preview.scrollTop, 560);
+  settle();
+  settle();
+  assert.equal(page.scroll, 280);
+  assert.equal(np.area.scrollTop, 280);
 });

@@ -92,7 +92,7 @@ panel.innerHTML = `
     <span class="np-sep"></span>
     <button class="pane-btn np-toggle" data-np="${NOTEPAD_ACTION.markdown}" title="Markdown">${TOOL_ICONS.markdown}</button>
   </div>
-  <div class="np-mdbar files-tools" hidden><span class="np-mdbar-gap"></span></div>
+  <div class="np-mdbar files-tools" hidden></div>
   <div class="np-body"><div class="np-editor"><textarea class="np-text" spellcheck="false" autocomplete="off" autocapitalize="off" autocorrect="off"></textarea>
     <div class="np-empty" hidden><p>No pages</p><span class="np-empty-actions">
       <button class="btn primary" data-np="${NOTEPAD_ACTION.newPage}">New page</button>
