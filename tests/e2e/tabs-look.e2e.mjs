@@ -28,6 +28,8 @@ const PICKED_BOX = inside('0px 0px 0px 1px');
 const drawn = (app, selector) => app.eval((t, sel) => {
   const row = t.$(sel);
   const css = el => globalThis.getComputedStyle(el);
+  // A colour on its way (the look's 0.15s change) is read at its end: the picked one may just have been marked.
+  for (const moving of row.ownerDocument.getAnimations()) moving.finish();
   // The accent as the browser writes a colour, to find it in a shadow.
   const probe = row.ownerDocument.createElement('i');
   probe.style.color = 'var(--accent)';
@@ -58,6 +60,7 @@ const PAGE_TAB = '.np-tabs .pv-tab.on';
 async function underlined(app, selector, where) {
   const tab = await app.eval((t, sel) => {
     const el = t.$(sel);
+    for (const moving of el.ownerDocument.getAnimations()) moving.finish();
     const css = globalThis.getComputedStyle(el);
     const probe = el.ownerDocument.createElement('i');
     probe.style.color = 'var(--accent)';
