@@ -115,10 +115,14 @@ export function codeBlocks(text) {
   return blocks;
 }
 
-/** Whether the line holding `at` is inside a fenced code block (its code, not a fence). @param {string} text @param {number} at */
+/**
+ * Whether the line holding `at` is a code block's: its opening fence or its code (a list or quote mark there is code,
+ * or the fence's line text).
+ * @param {string} text @param {number} at
+ */
 export function inCodeBlock(text, at) {
   const line = lineStart(text, at);
-  return codeBlocks(text).some(block => block.open < line && (block.close < 0 || line < block.close));
+  return codeBlocks(text).some(block => block.open <= line && (block.close < 0 || line < block.close));
 }
 
 /**
@@ -149,7 +153,7 @@ function unfence(text, block, start, end) {
 
 /**
  * The selected lines fenced as a code block, or the fences taken off a code block they're in (the fences selected, or
- * on the lines just around).
+ * the caret or selection anywhere in its code).
  * @param {string} text @param {number} start @param {number} end
  * @returns {Edit}
  */
@@ -159,7 +163,7 @@ export function toggleCodeBlock(text, start, end) {
   const blocks = codeBlocks(text).filter(block => block.fenced);
   const selected = lines.length >= 2 ? blocks.find(block => block.open === from && block.close === last) : undefined;
   if (selected) return unfence(text, selected, lineEnd(text, from) + 1, last - 1);
-  const around = blocks.find(block => block.open === (from > 0 ? lineStart(text, from - 1) : -1) && block.close === to + 1);
+  const around = blocks.find(block => block.open < from && to < block.close);
   if (around) return unfence(text, around, start, end);
   const body = lines.join(LF);
   if (lines.length === 1 && isBlank(body)) {

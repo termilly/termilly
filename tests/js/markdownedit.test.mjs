@@ -277,8 +277,8 @@ test('two code blocks with text between them are not one block', () => {
 test('backtick lines inside a ~~~ block are its text, not fences', () => {
   // The whole inside selected: the ~~~ block comes off, its backtick lines stay.
   assert.equal(run('~~~\n«```\nliteral backticks\n```»\n~~~', MD_COMMAND.codeBlock), '«```\nliteral backticks\n```»');
-  // Its middle line selected: the backtick lines around it aren't its fences, so nothing is taken off.
-  assert.equal(run('~~~\n```\n«literal backticks»\n```\n~~~', MD_COMMAND.codeBlock).includes('```\n\n```\n«literal backticks»\n```\n\n```'), true);
+  // Its middle line selected: the backtick lines around it aren't its fences; the ~~~ ones come off.
+  assert.equal(run('~~~\n```\n«literal backticks»\n```\n~~~', MD_COMMAND.codeBlock), '```\n«literal backticks»\n```');
 });
 
 test('taking the fences off with the body\'s last line feed selected keeps the selection on the body', () => {
@@ -297,6 +297,16 @@ test('taking off a fence on a list item\'s own line keeps the item', () => {
   assert.equal(run('«10. ```js\n    - literal\n    ```»', MD_COMMAND.codeBlock), '10.\n«    - literal»');
   assert.equal(run('> ```\n«> code»\n> ```\nafter', MD_COMMAND.codeBlock), '>\n«> code»\n>\nafter');
   assert.equal(run('- [ ] ```js\n«  - literal»\n  ```', MD_COMMAND.codeBlock), '- [ ]\n«  - literal»');
+});
+
+test('a caret or part of the code in a block takes its fences off', () => {
+  assert.equal(run('```\nfir«»st\nsecond\n```', MD_COMMAND.codeBlock), 'fir«»st\nsecond');
+  assert.equal(run('a\n\n```\nfirst\nsec«ond»\n```\n\nb', MD_COMMAND.codeBlock), 'a\n\nfirst\nsec«ond»\n\nb');
+});
+
+test('Enter on a fence line opening a block in a task item adds no item', () => {
+  assert.equal(enter('- [ ] ```js«»\n  code\n  ```'), null);
+  assert.equal(enter('- [ ] ```js«»'), null);
 });
 
 test('a code block on an empty line puts the caret inside it', () => {
