@@ -14,7 +14,7 @@ globalThis.localStorage = /** @type {any} */ ({ getItem: () => null, setItem() {
 globalThis.addEventListener = () => {};
 const { markdownChunks, markdownHtml } = await import('../../src/Termilly.Desktop/wwwroot/js/markdown.js');
 const { htmlMarkdown } = await import('../../src/Termilly.Desktop/wwwroot/js/htmlmarkdown.js');
-const { joinPieces, shownAt, sourceAt, writesBack, linkAround, unlink, addLink, insertMarkdown, keepsKept, wordsOnLines } =
+const { joinPieces, shownAt, sourceAt, writesBack, linkAround, unlink, addLink, insertMarkdown, keepsKept, wordsOnLines, othersUnchanged, editKeepsBlocks } =
   await import('../../src/Termilly.Desktop/wwwroot/js/richtext.js');
 const { editHistory, JOIN_TYPING_MS } = await import('../../src/Termilly.Desktop/wwwroot/js/edithistory.js');
 
@@ -228,4 +228,21 @@ test('a place after a long link\'s address is found, however long the address', 
   assert.equal(sourceAt(md, 'word '.length, textOfHtml, false), md.indexOf('tail'));
   assert.equal(shownAt(md, md.indexOf('tail'), textOfHtml), 'word '.length);
   assert.equal(sourceAt(md, 'word t'.length, textOfHtml, false), md.indexOf('tail') + 1);
+});
+
+test('an edit may change only the blocks it touches, on any page: opening a comment or fence over the rest is caught', () => {
+  const text = 'before\n\nafter\n\n- list';
+  assert.equal(othersUnchanged(text, text.replace('before', 'before<!--')), false);
+  assert.equal(othersUnchanged(text, text.replace('before', 'before\n\n```')), false);
+  assert.equal(othersUnchanged(text, text.replace('before', 'before\n\n~~~')), false);
+  // Typing, a new block, a block taken out, two blocks joined: only the blocks touched change.
+  assert.equal(othersUnchanged(text, text.replace('before', 'before!')), true);
+  assert.equal(othersUnchanged(text, text.replace('before', 'before <!-- note -->')), true);
+  assert.equal(othersUnchanged(text, text.replace('before', 'before\n\n## new')), true);
+  assert.equal(othersUnchanged(text, text.replace('before\n\n', '')), true);
+  assert.equal(othersUnchanged(text, text.replace('before\n\nafter', 'beforeafter')), true);
+  assert.equal(othersUnchanged(text, text.replace('- list', '- list\n- more')), true);
+  // With no kept blocks at all, the edit is still checked.
+  assert.equal(editKeepsBlocks([], text, text.replace('before', 'before<!--'), null), false);
+  assert.equal(editKeepsBlocks([], text, text.replace('before', 'before!'), null), true);
 });

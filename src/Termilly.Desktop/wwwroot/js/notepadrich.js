@@ -9,7 +9,7 @@
 
 import { markdownChunks } from './markdown.js';
 import { htmlMarkdown, htmlMarkdownPaste } from './htmlmarkdown.js';
-import { joinPieces, shownAt, sourceAt, writesBack, linkAround, unlink, addLink, linkable, insertMarkdown, keepsKept } from './richtext.js';
+import { joinPieces, shownAt, sourceAt, writesBack, linkAround, unlink, addLink, linkable, insertMarkdown, editKeepsBlocks } from './richtext.js';
 import { editHistory } from './edithistory.js';
 import { MIXED_HEADINGS } from './markdownedit.js';
 import { textBefore, pointAt, showRange } from './richcaret.js';
@@ -301,7 +301,7 @@ export class RichEditor {
    */
   apply(edit) {
     const read = this.#read();
-    if (!keepsKept(read.kept, read.text, edit.text, this.#selectionIn(read))) return this.#refuse();
+    if (!editKeepsBlocks(read.kept, read.text, edit.text, this.#selectionIn(read))) return this.#refuse();
     this.#draw(edit.text);
     this.#place(edit.selectionStart, edit.selectionEnd);
     this.focus();
@@ -325,9 +325,9 @@ export class RichEditor {
   #changed(typing) {
     const { text, kept } = this.#read();
     if (text === this.#text) return;
-    // Typed by the browser, so checked after the fact: an edit that would take a kept block in (a comment or a fence
-    // opened above it) is taken back before it reaches the page's text.
-    if (!keepsKept(this.#kept, this.#text, text, null)) return this.#takeBack();
+    // Typed by the browser, so checked after the fact: an edit that would take in blocks it didn't touch (a comment or
+    // a fence opened above them), kept ones or not, is taken back before it reaches the page's text.
+    if (!editKeepsBlocks(this.#kept, this.#text, text, null)) return this.#takeBack();
     this.#text = text;
     this.#kept = kept;
     this.#onEdit(text);

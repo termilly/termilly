@@ -95,11 +95,22 @@ function readBlock(lines, at) {
  * @returns {{ chunks: MdChunk[], tail: string }}
  */
 export function markdownChunks(text) {
+  const { blocks, tail } = markdownBlocks(text);
+  return { chunks: blocks.map(block => ({ ...block, html: markdownHtml(block.source) })), tail };
+}
+
+/**
+ * The text's blocks at the top, as markdownChunks reads them, without drawing each on its own: where each is, to see
+ * which an edit changed.
+ * @param {string} text
+ * @returns {{ blocks: Omit<MdChunk, 'html'>[], tail: string }}
+ */
+export function markdownBlocks(text) {
   const lines = text.split('\n');
   const starts = [0];
   for (const line of lines) starts.push(starts[starts.length - 1] + line.length + 1);
-  /** @type {MdChunk[]} */
-  const chunks = [];
+  /** @type {Omit<MdChunk, 'html'>[]} */
+  const blocks = [];
   let at = 0;
   let end = 0;
   while (at < lines.length) {
@@ -107,12 +118,11 @@ export function markdownChunks(text) {
     const next = closingComments(lines, at, Math.min(lines.length, readBlock(lines, at).next));
     const from = starts[at];
     const to = starts[next] - 1;
-    const source = text.slice(from, to);
-    chunks.push({ source, from, to, before: text.slice(end, from), html: markdownHtml(source) });
+    blocks.push({ source: text.slice(from, to), from, to, before: text.slice(end, from) });
     end = to;
     at = next;
   }
-  return { chunks, tail: text.slice(end) };
+  return { blocks, tail: text.slice(end) };
 }
 
 /**

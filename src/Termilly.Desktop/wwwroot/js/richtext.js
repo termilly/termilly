@@ -4,7 +4,7 @@
 // Markdown is in the text it shows and back, which blocks the view can write back unchanged, and links added or taken
 // off by where they are in the text.
 
-import { markdownHtml, markdownChunks, SAFE_ADDRESS } from './markdown.js';
+import { markdownHtml, markdownBlocks, SAFE_ADDRESS } from './markdown.js';
 import { htmlMarkdown } from './htmlmarkdown.js';
 import { changeOf } from './markdownedit.js';
 
@@ -142,6 +142,29 @@ function lineEnds(/** @type {string} */ text, /** @type {number} */ at, /** @typ
 }
 
 /**
+ * Whether a change stays within the blocks it touches: every other block reads the same after it, where it moved to.
+ * Typing a comment's or a fence's opening would otherwise take in all the blocks after it (Markdown can't hold them
+ * as text), so such an edit isn't made.
+ * @param {string} before @param {string} after the text before and after the change
+ */
+export function othersUnchanged(before, after) {
+  const { from, to } = changeOf(before, after);
+  const delta = after.length - before.length;
+  const now = new Set(markdownBlocks(after).blocks.map(b => `${b.from}:${b.source}`));
+  return markdownBlocks(before).blocks.every(b => (b.from <= to && b.to >= from)
+    || now.has(`${b.to < from ? b.from : b.from + delta}:${b.source}`));
+}
+
+/**
+ * Whether an edit can be made: it leaves the blocks kept as written as they were (keepsKept) and changes no block it
+ * doesn't touch.
+ * @param {{ from: number, to: number }[]} kept @param {string} before @param {string} after
+ * @param {{ start: number, end: number } | null} selection
+ */
+export const editKeepsBlocks = (kept, before, after, selection) =>
+  keepsKept(kept, before, after, selection) && othersUnchanged(before, after);
+
+/**
  * Whether a change leaves the blocks kept as written as they were: each still there, whole, and still a block of its
  * own (as far from the text either side as before, a blank line at most), and the selection it was made on didn't
  * take any in. A change that doesn't is left undone, or a kept block would be lost, or read as part of another.
@@ -156,7 +179,7 @@ export function keepsKept(kept, before, after, selection) {
   let blocks = null;
   // Still read as the same block of its own: not taken into a code block or a comment the change opened above it.
   const standsAlone = (/** @type {number} */ at, /** @type {string} */ source) => {
-    blocks ??= new Set(markdownChunks(after).chunks.map(c => `${c.from}:${c.source}`));
+    blocks ??= new Set(markdownBlocks(after).blocks.map(c => `${c.from}:${c.source}`));
     return blocks.has(`${at}:${source}`);
   };
   return kept.every(span => {

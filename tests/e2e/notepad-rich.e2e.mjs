@@ -207,3 +207,24 @@ test('Rich: typing <!-- above a part it can\'t write back is taken back; reopene
     await app?.stop({ failed });
   }
 });
+
+test('Rich: on an ordinary page, typing <!-- is taken back; reopened, the next paragraph still shows on its own', async () => {
+  let app, failed = true;
+  try {
+    app = await startApp({ name: 'notepad-rich-ordinary-comment' });
+    await app.waitFor('.xterm');
+    await openRich(app, 'before\n\nafter\n');
+    await clearToasts(app);
+    await caretAfter(app, 'before');
+    for (const c of '<!--') await typeText(app, c);
+    await app.waitFor('.toast', { text: REFUSED });
+    assert.equal(await pageText(app), 'before<!-\n\nafter\n');
+    await app.click('[data-md-view="source"]');
+    await app.click('[data-md-view="rich"]');
+    await app.waitFor('.np-preview.md-editing');
+    assert.deepEqual(await app.eval(t => t.$$('.np-preview p').map(p => p.textContent)), ['before<!-', 'after']);
+    failed = false;
+  } finally {
+    await app?.stop({ failed });
+  }
+});
