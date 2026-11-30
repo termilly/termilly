@@ -6,7 +6,7 @@ import { on, EVENTS } from '../store.js';
 import { escapeHtml, ICONS } from '../ui.js';
 import { targetOf } from '../dom.js';
 import { teams, loadTeams } from '../teamstate.js';
-import { editTeam, isEditing, editedId, drawForm, inputForm, clickForm, refreshModels } from '../teamform.js';
+import { editTeam, isEditing, editedId, hasChanges, stopEditing, drawForm, inputForm, clickForm, refreshModels } from '../teamform.js';
 import { agentBadge, iconHtml, TEAM_ICON } from '../teamviews.js';
 import { SECTION, body, redrawIfShowing } from './page.js';
 
@@ -21,9 +21,12 @@ let lastId = '';
 /** A team to pick. @param {import('../teamstate.js').TeamDefinition} t */
 const teamHtml = t => `<button class="tm-def${t.id === editedId() ? ' on' : ''}" data-tm-edit="${escapeHtml(t.id)}" title="Edit ${escapeHtml(t.name)}">${iconHtml(TEAM_ICON, 'tm-team-ic')}<span class="tm-def-name">${escapeHtml(t.name)}</span><span class="tm-sqs">${t.members.map(m => agentBadge(m.agent)).join('')}</span></button>`;
 
-/** A team is always being shown: the one being made or changed, else the one shown last, else the first. */
+/**
+ * A team is always being shown: the one being made or changed, else the one shown last, else the first. None until the
+ * host's teams are in, so the first thing shown isn't a new team.
+ */
 function pickOne() {
-  if (isEditing()) return;
+  if (isEditing() || !teams.loaded) return;
   editTeam(teams.list.some(t => t.id === lastId) ? lastId : teams.list[0]?.id ?? '');
 }
 
@@ -71,11 +74,14 @@ const TEAMS = {
   },
 };
 
-// The teams changed on the host (one saved or deleted here, or by another window): drawn again, unless one is being
-// typed in.
+// The teams changed on the host (one saved or deleted here, or by another window): the team shown is read again as
+// it's saved now, unless it has changes of its own, which stay (and aren't drawn over while one is being typed in).
 on(EVENTS.teams, () => {
   const root = body.querySelector(ROOT);
-  if (root && !root.contains(document.activeElement)) redrawIfShowing(SECTION.teams);
+  if (!root) return;
+  if (!hasChanges()) stopEditing();
+  else if (root.contains(document.activeElement)) return;
+  redrawIfShowing(SECTION.teams);
 });
 // Codex's models came in: the team shown lists them in place, so nothing typed or open is drawn over.
 on(EVENTS.planChanged, () => {

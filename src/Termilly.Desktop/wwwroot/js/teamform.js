@@ -36,6 +36,8 @@ const ASKS = Object.freeze([['plan', 'The plan starts'], ['land', 'Each task lan
 
 /** The team being edited: a copy, saved on Save. @type {import('./teamstate.js').TeamDefinition | null} */
 let editing = null;
+/** Whether the team shown has changes that aren't saved: a new one always, till it's saved. */
+let changed = false;
 
 /**
  * Starts editing a team, or a new one (from Full team's members) when there's no id.
@@ -49,9 +51,19 @@ export function editTeam(id) {
     id: newId(TEAM_ID), name: 'New team', members: structuredClone(teams.list[0]?.members ?? []),
     asks: { plan: true, land: true, goal: true }, buildersAtOnce: 2, costLimit: DEFAULT_LIMIT, sleepAfterMinutes: DEFAULT_SLEEP,
   };
+  changed = !found;
 }
 
 export const isEditing = () => editing !== null;
+
+/** Whether the team shown has changes that aren't saved. */
+export const hasChanges = () => changed;
+
+/** Shows no team: what was changed and not saved is dropped. */
+export function stopEditing() {
+  editing = null;
+  changed = false;
+}
 
 /** The id of the team being edited, or null. */
 export const editedId = () => editing?.id ?? null;
@@ -173,6 +185,7 @@ export function refreshModels(main) {
  */
 export function inputForm(target) {
   if (!editing) return;
+  changed = true;
   const row = /** @type {HTMLElement | null} */ (target.closest('[data-row]'));
   const member = row ? editing.members[Number(row.dataset.row)] : null;
   const value = /** @type {HTMLInputElement} */ (target).value;
@@ -197,6 +210,20 @@ export function inputForm(target) {
  * @returns {Promise<boolean>}
  */
 export async function clickForm(target) {
+  if (!editing) return true;
+  const was = editing;
+  const done = await clickedForm(target);
+  // Saved, cancelled or deleted, nothing is left to save; anything else that drew is a change.
+  changed = editing === was ? changed || done : !!editing;
+  return done;
+}
+
+/**
+ * What a click in the form does; true when there's something to draw.
+ * @param {HTMLElement} target
+ * @returns {Promise<boolean>}
+ */
+async function clickedForm(target) {
   if (!editing) return true;
   const ask = /** @type {HTMLElement | null} */ (target.closest('[data-tm-ask]'));
   const from = /** @type {HTMLElement | null} */ (target.closest('[data-tm-from-team]'));

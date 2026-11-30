@@ -5,15 +5,20 @@
 // page (js/teampage.js).
 
 import { state, on, emit, persist, EVENTS } from './store.js';
-import { escapeHtml } from './ui.js';
+import { escapeHtml, ICONS } from './ui.js';
+import { showMenu, SEPARATOR } from './popups.js';
+import { confirmDialog } from './dialogs.js';
+import { showToast, TOAST } from './toasts.js';
 import { targetOf } from './dom.js';
-import { TEAM_TASK_STATE, MEMBER_STATE } from './constants.js';
-import { teams, runsOf, asksOf, runById } from './teamstate.js';
+import { TEAM_TASK_STATE, MEMBER_STATE, RUN_STATE, TEAM_ACTION } from './constants.js';
+import { teams, runsOf, asksOf, runById, teamAction } from './teamstate.js';
 import { agentBadge, TEAM_ICON } from './teamviews.js';
 import { memberDoing } from './teamrun.js';
 import { memberTab, showMember } from './teamterminals.js';
 
 const PERCENT = 100;
+/** A run's row in the list, and the row of a run being started. */
+const RUN_ROW = '.run-row';
 const CHEVRON = '<svg viewBox="0 0 12 12"><path d="M4.5 3L7.5 6 4.5 9"/></svg>';
 
 /** Whether the team page covers the terminals now (not while it's out in a window of its own). */
@@ -89,10 +94,46 @@ export function onRunClick(e) {
     return true;
   }
   const row = /** @type {HTMLElement | null} */ (target.closest('[data-run]'));
-  if (!row?.dataset.run) return !!target.closest('.run-row');
+  if (!row?.dataset.run) return !!target.closest(RUN_ROW);
   emit(EVENTS.openRun, row.dataset.run);
   const member = runById(row.dataset.run)?.members.find(m => m.id === row.dataset.runMember);
   if (member && !member.shown) showMember(row.dataset.run, member.id, true);
+  return true;
+}
+
+/**
+ * Does something in a run from its row's menu, and says why not when the host refuses.
+ * @param {import('./teamstate.js').TeamRun} run
+ * @param {string} action
+ */
+const act = (run, action) => teamAction(run.id, action).catch(e => showToast({ text: /** @type {Error} */ (e).message, state: TOAST.failed }));
+
+/**
+ * Deletes a run once you've said so: its terminals close and it leaves the list.
+ * @param {import('./teamstate.js').TeamRun} run
+ */
+async function deleteRun(run) {
+  if (await confirmDialog({ title: `Delete ${run.name}?`, body: 'Its terminals close. The team branch and its worktrees stay.', confirm: DELETE_RUN_LABEL })) act(run, TEAM_ACTION.delete);
+}
+
+const DELETE_RUN_LABEL = 'Delete run';
+
+/**
+ * A right-click in the list on a run's row or one of its members: the run's own menu; true when it was one.
+ * @param {MouseEvent} e
+ */
+export function onRunMenu(e) {
+  const row = /** @type {HTMLElement | null} */ (targetOf(e).closest('[data-run]'));
+  const run = row?.dataset.run ? runById(row.dataset.run) : null;
+  if (!run) return !!targetOf(e).closest(RUN_ROW);
+  const closed = run.state === RUN_STATE.closed;
+  showMenu([
+    { label: 'Open run', icon: TEAM_ICON, action: () => emit(EVENTS.openRun, run.id) },
+    closed ? { label: 'Resume', icon: ICONS.play, action: () => act(run, TEAM_ACTION.resume) }
+      : { label: 'Close for now', icon: ICONS.close, action: () => act(run, TEAM_ACTION.closeForNow) },
+    SEPARATOR,
+    { label: DELETE_RUN_LABEL, icon: ICONS.trash, danger: true, action: () => deleteRun(run) },
+  ], { x: e.clientX, y: e.clientY });
   return true;
 }
 

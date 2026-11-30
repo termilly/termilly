@@ -374,7 +374,7 @@ step('the row of a run has a menu of its own on right-click: Delete run asks, th
   await app.eval((t, id) => t.contextmenu(`#ws-list .run-row[data-run="${id}"]`), run.id);
   await app.waitFor('.menu-row');
   const rows = await app.eval(t => t.$$('.menu-row').map(r => r.textContent.trim()));
-  assert.deepEqual(rows, ['Open', 'Resume', 'Delete run'], 'the menu of the run, not of its workspace');
+  assert.deepEqual(rows, ['Open run', 'Resume', 'Delete run'], 'the menu of the run, not of its workspace');
   await app.eval(t => t.$$('.menu-row').find(r => r.textContent.trim() === 'Delete run').click());
   await app.waitFor('.dialog-actions [data-ok]');
   await app.click('.dialog-actions [data-ok]');

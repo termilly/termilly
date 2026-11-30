@@ -33,8 +33,11 @@ import { TEAM_ICON } from './teamviews.js';
 import { byId, find, targetOf, dragPointer, showError, MOUSE_OVER, CRUMB_ID } from './dom.js';
 import { RENAME_INPUT_CLASS, RENAME_IN, shownName } from './rename.js';
 import { backgroundMenuItem } from './workspacebackground.js';
-import { runRowsHtml, waitingIn, onRunClick, pageInFront, runInFront } from './teamrows.js';
+import { runRowsHtml, waitingIn, onRunClick, onRunMenu, pageInFront, runInFront } from './teamrows.js';
 import { openNewMenu } from './newmenu.js';
+
+/** The + on a workspace's row: drawn at its own 13px, an odd size, so its lines are on whole pixels and in the middle. */
+const ROW_PLUS = '<svg viewBox="0 0 13 13"><path d="M6.5 2v9M2 6.5h9"/></svg>';
 
 /** The choices of the settings used here (C#'s SettingValues). */
 const { costDisplay } = SETTING_VALUES;
@@ -209,7 +212,7 @@ export function render() {
           <span class="ws-name">${escapeHtml(ws.name)}</span>${isMarked(workspaceList(ws)) ? markHtml('data-note-ws', ws.id, workspaceHover(ws), ws.tasks) : ''}
           ${!open ? wsActivityHtml(ws) : ''}${!open && hasAttention(ws) ? '<span class="attn"></span>' : ''}${waiting ? `<span class="tm-need" title="${waiting} in its team runs need${waiting === 1 ? 's' : ''} you">${waiting}</span>` : ''}
           ${costMode() === costDisplay.cost && workspaceCost(ws) >= 0.005 ? `<span class="ws-cost" title="What this workspace’s agents have cost so far">${dollars(workspaceCost(ws))}</span>` : ''}<span class="ws-count">${tabs.length}</span>
-          <button class="ws-new" data-new-in="${escapeHtml(ws.id)}" title="New terminal, agent or team run here" tabindex="-1">${ICONS.plus}</button>
+          <button class="ws-new" data-new-in="${escapeHtml(ws.id)}" title="New terminal, agent or team run here" tabindex="-1">${ROW_PLUS}</button>
         </div>
         ${open ? `<div class="tab-tree">${treeHtml(ws, tabs)}${runRowsHtml(ws)}</div>` : ''}
       </div>`;
@@ -462,6 +465,7 @@ list.addEventListener('contextmenu', e => {
   // A name being edited in its row gets the text menu (js/browsermenu.js), not the row's.
   if (targetOf(e).closest('input')) return;
   e.preventDefault();
+  if (onRunMenu(e)) return;
   const tabRow = /** @type {HTMLElement | null} */ (targetOf(e).closest('[data-tab]'));
   if (tabRow) return openTabMenu(/** @type {Tab} */ (state.tabs.get(/** @type {string} */ (tabRow.dataset.tab))),
     { x: e.clientX, y: e.clientY }, RENAME_IN.sidebar);

@@ -62,8 +62,8 @@ body.detached-window > .team-page { position: static; border: 0; border-radius: 
 .ws-row > .tm-need { margin-left: auto; }
 .ws-row > .tm-need ~ .ws-cost, .ws-row > .tm-need ~ .ws-count { margin-left: 0; }
 /* A workspace's +: a terminal, an agent or a team run made there (js/newmenu.js), in place of its count on hover. */
-.ws-new { display: none; flex: none; place-items: center; width: 18px; height: 18px; margin-left: auto; border-radius: 5px; color: var(--muted); }
-.ws-new svg { width: 12px; height: 12px; }
+.ws-new { display: none; flex: none; place-items: center; width: 17px; height: 17px; margin-left: auto; border-radius: 5px; color: var(--muted); }
+.ws-new svg { display: block; width: 13px; height: 13px; }
 .ws-new:hover, .ws-new.open { background: var(--hover); color: var(--text); }
 .ws-row:hover .ws-new, .ws-new.open { display: grid; }
 .ws-row:has(.ws-new.open) .ws-count { display: none; }
