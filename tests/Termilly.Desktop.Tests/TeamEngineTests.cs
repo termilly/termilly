@@ -555,6 +555,37 @@ public sealed class TeamEngineTests
     }
 
     [Fact]
+    public async Task A_restart_starts_a_task_left_waiting_though_what_it_waited_on_has_landed()
+    {
+        var run = Approved();
+        await _engine.LandAsync(run.Id, 1);
+        run.Tasks[2].State = TeamTaskStates.Planned; // as a landing that broke off half-way left it
+        run.Tasks[2].Member = null;
+        foreach (var member in run.Members.Where(m => m.Task == 3))
+        {
+            member.Task = null;
+        }
+
+        _engine.AfterRestart();
+
+        Assert.Equal(TeamTaskStates.Working, run.Tasks[2].State);
+    }
+
+    [Fact]
+    public void A_restart_in_the_middle_of_a_landing_asks_you_to_land_it_again()
+    {
+        var run = Approved();
+        run.Tasks[0].State = TeamTaskStates.Landing; // Termilly closed while git was merging
+        var asked = _view.Asked.Count;
+
+        _engine.AfterRestart();
+
+        Assert.Equal(TeamTaskStates.Approved, run.Tasks[0].State);
+        Assert.Equal(InboxKinds.Land, _view.Asked[^1].Kind);
+        Assert.True(_view.Asked.Count > asked);
+    }
+
+    [Fact]
     public async Task Land_merges_the_reviewed_commit_not_the_branch_tip()
     {
         var run = Approved("3f9c2d1aa");
