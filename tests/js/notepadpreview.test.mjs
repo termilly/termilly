@@ -43,6 +43,9 @@ const settle = () => {
   for (const el of due) el.fire('scroll');
 };
 
+/** What took the focus, in turn. @type {unknown[]} */
+const focused = [];
+
 /**
  * An element with just what padPreview uses: its events can be fired, and its scrollTop stays within what it can
  * scroll, as a browser keeps it.
@@ -67,6 +70,7 @@ function fakeEl(extra = {}) {
     setAttribute(/** @type {string} */ k, /** @type {string} */ v) { this.attrs[k] = v; },
     getAttribute(/** @type {string} */ k) { return this.attrs[k] ?? null; },
     closest: () => null,
+    focus() { focused.push(el); },
     insertAdjacentHTML(/** @type {string} */ _where, /** @type {string} */ html) { this.innerHTML += html; },
   };
   return Object.assign(el, extra);
@@ -85,14 +89,22 @@ function notepad(page, { stacked = false } = {}) {
   const parts = { body: fakeEl(), area, preview, bar: fakeEl({ innerHTML: '<button>Bold</button>', querySelectorAll: () => buttons }) };
   /** @type {string[]} */
   const opened = [];
+  /** The Rich view's editor (js/notepadrich.js): what it was asked to show, and whether it's on. */
+  const rich = {
+    /** @type {[string, number][]} */ shown: [], on: false,
+    show(/** @type {string} */ text, /** @type {number} */ caret) { this.shown.push([text, caret]); this.on = true; },
+    off() { this.on = false; },
+    focus() { focused.push(rich); },
+  };
   const views = padPreview(/** @type {any} */ ({
+    rich,
     ...parts,
     markdown: () => !!page.markdown, view: () => mdViewOf(page),
     setView: (/** @type {string} */ view) => { setMdView(page, view); views.refresh(); },
     openUrl: (/** @type {string} */ url) => opened.push(url),
   }));
   parts.area.value = page.text;
-  return { ...parts, buttons, views, opened };
+  return { ...parts, buttons, views, opened, rich };
 }
 
 test('a Markdown page keeps the view it was set to; unset or unknown, it shows its Markdown', () => {
@@ -160,7 +172,8 @@ test('a page that isn\'t Markdown has no switch and no preview', () => {
   np.views.refresh();
   assert.equal(np.bar.hidden, true);
   assert.equal(np.preview.hidden, true);
-  assert.equal(np.views.focusTarget(), np.area);
+  np.views.focus();
+  assert.equal(focused.at(-1), np.area);
 });
 
 test('picking Split on the switch keeps it with the page and draws the page beside its Markdown', () => {
@@ -174,7 +187,9 @@ test('picking Split on the switch keeps it with the page and draws the page besi
   assert.equal(np.preview.innerHTML, markdownHtml(page.text));
   assert.match(np.preview.innerHTML, /type="checkbox" disabled checked/);
   assert.ok(np.body.classList.contains('md-split'));
-  assert.equal(np.views.focusTarget(), np.area);
+  assert.equal(np.rich.on, false);
+  np.views.focus();
+  assert.equal(focused.at(-1), np.area);
 });
 
 test('typing in Split redraws the page a moment later', () => {
@@ -194,12 +209,22 @@ test('typing in Source doesn\'t draw anything', () => {
   assert.equal(timers.size, 0);
 });
 
-test('Preview: only the page as it reads shows, and it takes the caret', () => {
-  const np = notepad({ markdown: true, mdView: MD_VIEW.rich, text: 'x' });
+test('Rich: only the page as it reads shows, written in at the caret the Markdown had, and it takes the caret', () => {
+  const np = notepad({ markdown: true, mdView: MD_VIEW.rich, text: '# x' });
+  np.area.selectionStart = 2;
   np.views.refresh();
   assert.ok(np.body.classList.contains('md-rich'));
   assert.equal(np.preview.hidden, false);
-  assert.equal(np.views.focusTarget(), np.preview);
+  assert.deepEqual(np.rich.shown, [['# x', 2]]);
+  // Not drawn as a preview over what the editor drew.
+  runTimers();
+  assert.equal(np.preview.innerHTML, '');
+  np.views.focus();
+  assert.equal(focused.at(-1), np.rich);
+  // Split again: the page is only read there.
+  np.bar.fire('click', { target: np.buttons.find(b => b.getAttribute('data-md-view') === MD_VIEW.split) });
+  assert.equal(np.rich.on, false);
+  assert.equal(np.preview.innerHTML, '<h1>x</h1>');
 });
 
 test('in Split, scrolling the Markdown scrolls the page, without scrolling the Markdown back', () => {
@@ -214,14 +239,23 @@ test('in Split, scrolling the Markdown scrolls the page, without scrolling the M
   assert.equal(np.area.scrollTop, 50);
 });
 
-test('a link in the page as it reads opens in the browser', () => {
-  const np = notepad({ markdown: true, mdView: MD_VIEW.rich, text: '[docs](https://termilly.com)' });
+test('a link in the page as it reads opens in the browser; in Rich, where a click places the caret, on Ctrl+click', () => {
+  const page = { markdown: true, mdView: MD_VIEW.split, text: '[docs](https://termilly.com)' };
+  const np = notepad(page);
   np.views.refresh();
   const link = fakeEl({ attrs: { 'data-href': 'https://termilly.com' } });
-  let prevented = false;
-  np.preview.fire('click', { target: { closest: () => link }, preventDefault: () => { prevented = true; } });
+  let prevented = 0;
+  const click = (/** @type {object} */ keys) => np.preview.fire('click', { target: { closest: () => link }, preventDefault: () => { prevented++; }, ...keys });
+  click({});
   assert.deepEqual(np.opened, ['https://termilly.com']);
-  assert.ok(prevented);
+  assert.equal(prevented, 1);
+  setMdView(page, MD_VIEW.rich);
+  np.views.refresh();
+  click({});
+  assert.equal(np.opened.length, 1);
+  assert.equal(prevented, 1);
+  click({ ctrlKey: true });
+  assert.equal(np.opened.length, 2);
 });
 
 test('a redraw that makes the page taller or shorter puts it back in step, and never moves the Markdown', () => {

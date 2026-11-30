@@ -22,6 +22,7 @@ import { addToTodoItem } from './todomenu.js';
 import { VIEW_DEFAULTS, CARRIED_VIEWS, viewOf, markdownForFile, mdViewOf, setMdView, MD_VIEW } from './notepadviews.js';
 import { padPreview } from './notepadpreview.js';
 import { formatRow } from './notepadformat.js';
+import { RichEditor, askLinkAddress } from './notepadrich.js';
 
 /** @typedef {import('./store.js').NotepadPage} NotepadPage */
 /** @typedef {import('./notepadviews.js').ViewSwitch} ViewSwitch */
@@ -131,26 +132,49 @@ const view = padView(area, find(panel, '.np-status'), {
 });
 /** A Markdown page's row under the toolbar: its formatting tools, then its view switch. */
 const mdBar = find(panel, '.np-mdbar');
+const previewEl = find(panel, '.np-preview');
+/** The Rich view: the page as it reads, written in; each change becomes the page's text, as typing in the box does. */
+const rich = new RichEditor(previewEl, {
+  onEdit: text => {
+    area.value = text;
+    textChanged();
+  },
+  askAddress: askLinkAddress,
+  now: () => performance.now(),
+});
 const preview = padPreview({
-  body: find(panel, '.np-body'), area, preview: find(panel, '.np-preview'), bar: mdBar,
+  body: find(panel, '.np-body'), area, preview: previewEl, bar: mdBar, rich,
   markdown: () => !!activePage() && viewOn(NOTEPAD_ACTION.markdown),
   view: () => mdViewOf(activePage()),
   setView: mdView => {
     const page = activePage();
     if (!page) return;
+    // Leaving Rich, the Markdown's caret goes where Rich's was, and into sight.
+    const caret = rich.sourceCaret();
     setMdView(page, mdView);
+    if (caret !== null && mdView !== MD_VIEW.rich) keepCaret(page, caret);
     persist();
     applyView();
+    if (caret !== null && mdView !== MD_VIEW.rich) view.revealCaret();
     focusPage();
   },
   openUrl: url => send(PAGE.openUrl, { url }),
 });
 /** The caret into the page shown: its text box, or the page as it reads when only that shows. */
-const focusPage = () => preview.focusTarget().focus();
-/** A Markdown page's formatting tools, at the start of its row (the view switch is at its end); not in Preview, where
- * only the page as it reads shows. */
-const format = formatRow(area, mdBar,
-  () => !!activePage() && viewOn(NOTEPAD_ACTION.markdown) && mdViewOf(activePage()) !== MD_VIEW.rich);
+const focusPage = () => preview.focus();
+/** A Markdown page's formatting tools, at the start of its row (the view switch is at its end): for its Markdown, or
+ * for the page as it reads in Rich. */
+const format = formatRow(area, mdBar, () => !!activePage() && viewOn(NOTEPAD_ACTION.markdown), { target: rich, on: () => rich.active });
+
+/**
+ * A page's caret at a place in its text (from Rich), in the text box too.
+ * @param {NotepadPage} page @param {number} at
+ */
+function keepCaret(page, at) {
+  page.caret = at;
+  page.caretEnd = at;
+  area.setSelectionRange(at, at);
+}
 const button = byId('notepad-button');
 // Its title bar starts with the toolbar button's icon, as a window's does.
 find(panel, '.np-icon').innerHTML = /** @type {Element} */ (button.firstElementChild).outerHTML;
@@ -246,7 +270,7 @@ function show({ quiet = false, here = false } = {}) {
   dock.setOpen(true);
   render();
   if (reopens) return dock.reopenWindow();
-  if (!quiet) (activePage() ? preview.focusTarget() : find(panel, `.np-empty [data-np="${NOTEPAD_ACTION.newPage}"]`)).focus();
+  if (!quiet) (activePage() ? preview : find(panel, `.np-empty [data-np="${NOTEPAD_ACTION.newPage}"]`)).focus();
 }
 
 /** The Notepad on or off (the title bar's button, the palette); in a window of its own, that window to the front. */
@@ -494,7 +518,8 @@ for (const kind of ['keyup', 'mouseup', 'select']) {
   });
 }
 
-area.addEventListener('input', () => {
+/** The page's text taken from the text box, after typing there or in Rich. */
+function textChanged() {
   const page = activePage();
   if (!page) return;
   const was = unsaved(page);
@@ -502,6 +527,16 @@ area.addEventListener('input', () => {
   persist();
   links.edited();
   if (unsaved(page) !== was) renderTabs();
+}
+
+area.addEventListener('input', textChanged);
+// Where Rich's caret was, kept with the page as the text box's is, once the focus leaves it (a tab picked, the app left).
+previewEl.addEventListener('focusout', () => {
+  const page = activePage();
+  const caret = rich.sourceCaret();
+  if (!page || caret === null || (page.caret === caret && page.caretEnd === caret)) return;
+  keepCaret(page, caret);
+  persist();
 });
 
 panel.addEventListener('click', e => {

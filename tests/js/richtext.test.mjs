@@ -1,0 +1,149 @@
+// Tests for the Notepad's Rich view as pure steps (src/Termilly.Desktop/wwwroot/js/richtext.js, markdown.js's
+// blocks, edithistory.js): a page split into its blocks and put back together is the same text; an edited block comes
+// back in its normal form and the rest stays as written; a place maps between the Markdown and the text shown; blocks
+// the view can't write back are kept out of its reach; links go on and off; Undo steps.
+// Run with: node --test tests/js/richtext.test.mjs
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { parseHtml, textOfHtml } from './minidom.mjs';
+
+// Just enough of a page for the modules to load (ui.js loads host.js).
+globalThis.window = /** @type {any} */ ({ addEventListener() {}, external: { receiveMessage() {}, sendMessage() {} } });
+globalThis.document = /** @type {any} */ ({ documentElement: { dataset: {} }, addEventListener() {}, querySelector: () => null, querySelectorAll: () => [] });
+globalThis.localStorage = /** @type {any} */ ({ getItem: () => null, setItem() {} });
+globalThis.addEventListener = () => {};
+const { markdownChunks, markdownHtml } = await import('../../src/Termilly.Desktop/wwwroot/js/markdown.js');
+const { htmlMarkdown } = await import('../../src/Termilly.Desktop/wwwroot/js/htmlmarkdown.js');
+const { joinPieces, shownAt, sourceAt, writesBack, linkAround, unlink, addLink, insertMarkdown } =
+  await import('../../src/Termilly.Desktop/wwwroot/js/richtext.js');
+const { editHistory, JOIN_TYPING_MS } = await import('../../src/Termilly.Desktop/wwwroot/js/edithistory.js');
+
+const PAGE = '\n# Title\nIntro *line*\n\n\n- a\n- b\n\n```js\nx();\n\n```\n<!-- note -->\nTail para\n';
+
+/** The page's pieces as the view has them before any edit. @param {string} text */
+function keptPieces(text) {
+  const { chunks, tail } = markdownChunks(text);
+  return { chunks, tail, pieces: chunks.map((c, index) => ({ source: c.source, kept: true, index, before: c.before })) };
+}
+
+test('a page split into its blocks: each block drawn as the whole page draws it, the text between kept', () => {
+  const { chunks, tail } = markdownChunks(PAGE);
+  assert.deepEqual(chunks.map(c => c.source), ['# Title', 'Intro *line*', '- a\n- b', '```js\nx();\n\n```', '<!-- note -->\nTail para']);
+  assert.equal(chunks.map(c => c.html).join(''), markdownHtml(PAGE));
+  assert.equal(chunks.map(c => c.before + c.source).join('') + tail, PAGE);
+  for (const c of chunks) assert.equal(PAGE.slice(c.from, c.to), c.source);
+  assert.deepEqual(markdownChunks(''), { chunks: [], tail: '' });
+});
+
+test('nothing edited: the page comes back exactly, its first and last blank lines too', () => {
+  const { pieces, chunks, tail } = keptPieces(PAGE);
+  const joined = joinPieces(pieces, { count: chunks.length, tail });
+  assert.equal(joined.text, PAGE);
+  assert.deepEqual(joined.spans, chunks.map(c => ({ from: c.from, to: c.to })));
+});
+
+test('one block edited: it gets blank lines round it, the others keep what was between them', () => {
+  const { pieces, chunks, tail } = keptPieces(PAGE);
+  pieces[1] = { source: 'Intro *line* changed', kept: false };
+  assert.equal(joinPieces(pieces, { count: chunks.length, tail }).text,
+    '\n# Title\n\nIntro *line* changed\n\n- a\n- b\n\n```js\nx();\n\n```\n<!-- note -->\nTail para\n');
+  // The last block edited: the page still ends on a line end.
+  pieces[4] = { source: 'New end', kept: false };
+  assert.ok(joinPieces(pieces, { count: chunks.length, tail }).text.endsWith('```\n\nNew end\n'));
+});
+
+test('blocks taken out or emptied leave no gap; a block typed new goes in between', () => {
+  const { pieces, chunks, tail } = keptPieces('one\n\ntwo\n\nthree');
+  const joined = joinPieces([pieces[0], { source: '  ', kept: false }, { source: 'new', kept: false }, pieces[2]], { count: chunks.length, tail });
+  assert.equal(joined.text, 'one\n\nnew\n\nthree');
+  assert.equal(joined.spans[1], null);
+  assert.deepEqual(joined.spans[2], { from: 5, to: 8 });
+});
+
+test('a place in the Markdown is found in the text shown, and back', () => {
+  const md = 'Hello **world** and [a link](https://x.y) end';
+  assert.equal(shownAt(md, 0, textOfHtml), 0);
+  assert.equal(shownAt(md, md.indexOf('world'), textOfHtml), 6);
+  assert.equal(shownAt(md, md.indexOf(' and'), textOfHtml), 11);
+  assert.equal(shownAt(md, md.indexOf('link'), textOfHtml), 18);
+  // A start goes inside the marks, an end stays inside them too.
+  assert.equal(sourceAt(md, 6, textOfHtml, false), md.indexOf('world'));
+  assert.equal(sourceAt(md, 11, textOfHtml, true), md.indexOf('**', 9));
+  assert.equal(sourceAt(md, 18, textOfHtml, false), md.indexOf('link'));
+  const heading = '## Heading';
+  assert.equal(sourceAt(heading, 3, textOfHtml, false), 6);
+  assert.equal(shownAt(heading, 6, textOfHtml), 3);
+});
+
+test('a place in a list item, a task and a code block maps through their markers', () => {
+  const list = '- one\n- [x] two\n  - three';
+  assert.equal(sourceAt(list, 3, textOfHtml, false), list.indexOf('one') + 3);
+  // A task's box is followed by a space in the text shown.
+  assert.equal(sourceAt(list, 'one t'.length, textOfHtml, false), list.indexOf('two') + 1);
+  assert.equal(sourceAt(list, 'one twothr'.length, textOfHtml, false), list.indexOf('three') + 3);
+  assert.equal(shownAt(list, list.indexOf('[x]') + 1, textOfHtml), 'one'.length);
+  const code = '```js\nlet a;\nlet b;\n```';
+  assert.equal(sourceAt(code, 'let a;\nl'.length, textOfHtml, false), code.indexOf('let b') + 1);
+});
+
+test('blocks the view can write back, and those it keeps as written', () => {
+  const parse = parseHtml;
+  const chunk = (/** @type {string} */ source) => markdownChunks(source).chunks[0];
+  for (const md of ['# Title', 'Some **bold** and `code`', '- [ ] a\n- [x] b', '> quote', '```js\nx\n```',
+    '| a | b |\n| --- | :---: |\n| 1 | 2 |', '---', 'A https://bare.link here', '<https://angle.link>']) {
+    assert.equal(writesBack(chunk(md), parse), true, md);
+  }
+  for (const md of ['Text <!-- hidden --> here', 'A [relative](./docs/a.md) link', 'Raw <b>html</b>', '![img](local.png)']) {
+    assert.equal(writesBack(chunk(md), parse), false, md);
+  }
+});
+
+test('an edited block written back draws as the HTML it was edited into', () => {
+  const html = '<h2>Edited <strong>title</strong></h2><p>with <em>more</em><br>lines</p>';
+  assert.equal(markdownHtml(htmlMarkdown(parseHtml(html))), html);
+});
+
+test('links: the one around the selection is found and taken off, a new one goes round the words', () => {
+  const text = 'See [the docs](https://a.b/c) and [more](https://d.e).';
+  const words = text.indexOf('docs');
+  const link = linkAround(text, words, words + 2);
+  assert.deepEqual(link, { from: 4, to: 29, words: 'the docs' });
+  assert.equal(linkAround(text, 0, 3), null);
+  assert.equal(linkAround(text, words, text.indexOf('more')), null);
+  assert.deepEqual(unlink(text, /** @type {any} */ (link)), { text: 'See the docs and [more](https://d.e).', selectionStart: 4, selectionEnd: 12 });
+  const added = addLink('go here now', 3, 7, ' https://x.y/a b ');
+  assert.equal(added.text, 'go [here](https://x.y/a%20b) now');
+  assert.equal(added.selectionStart, 'go [here](https://x.y/a%20b)'.length);
+  assert.equal(addLink('a  b', 2, 2, 'https://x.y').text, 'a [https://x.y](https://x.y) b');
+});
+
+test('pasted Markdown: words go in the line, blocks on lines of their own', () => {
+  assert.equal(insertMarkdown('ab cd', 2, 2, '**x**').text, 'ab**x** cd');
+  const blocks = insertMarkdown('ab cd', 2, 3, '# T\n\npara');
+  assert.equal(blocks.text, 'ab\n\n# T\n\npara\n\ncd');
+  assert.equal(blocks.selectionStart, 'ab\n\n# T\n\npara'.length);
+  assert.equal(insertMarkdown('', 0, 0, '# T\n\npara').text, '# T\n\npara');
+});
+
+test('Undo: typing close together is one step, a command its own; Redo goes forward until a new change', () => {
+  let time = 0;
+  const history = editHistory(() => time);
+  history.reset('a');
+  history.record('ab', true);
+  time += JOIN_TYPING_MS / 2;
+  history.record('abc', true);
+  history.record('**abc**', false);
+  time += JOIN_TYPING_MS / 2;
+  history.record('**abc**d', true);
+  time += JOIN_TYPING_MS * 2;
+  history.record('**abc**de', true);
+  assert.equal(history.undo(), '**abc**d');
+  assert.equal(history.undo(), '**abc**');
+  assert.equal(history.undo(), 'abc');
+  assert.equal(history.undo(), 'a');
+  assert.equal(history.undo(), null);
+  assert.equal(history.redo(), 'abc');
+  history.record('abcX', true);
+  assert.equal(history.redo(), null);
+  assert.equal(history.undo(), 'abc');
+});

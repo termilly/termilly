@@ -7,7 +7,7 @@
         "click", "dblclick", "contextmenu", "input", "change", "keydown", "keyup", "focus", "blur",
         "focusin", "focusout", "mousedown", "mouseup", "mousemove", "mouseenter", "mouseleave",
         "pointerdown", "pointermove", "pointerup", "pointercancel", "wheel", "scroll", "resize",
-        "dragstart", "dragover", "dragleave", "dragend", "drop", "paste", "copy", "load",
+        "dragstart", "dragover", "dragleave", "dragend", "drop", "paste", "copy", "load", "beforeinput",
         "message", "submit", "transitionend", "animationend", "visibilitychange",
         "Enter", "Escape", "Tab", "Backspace", "Delete", "ArrowUp", "ArrowDown", "ArrowLeft",
         "ArrowRight", "Home", "End", "PageUp", "PageDown",
