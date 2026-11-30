@@ -4,7 +4,7 @@
 
 import { PAGE, HOST } from './protocol.js';
 import { send, onHost } from './host.js';
-import { state, emit, newId, EVENTS } from './store.js';
+import { state, on, emit, newId, EVENTS } from './store.js';
 import { RUN_STATE, TEAM_ACTION, TEAM_INBOX } from './constants.js';
 
 /**
@@ -80,6 +80,9 @@ export function loadTeams() {
   if (teams.loaded) return;
   send(PAGE.teamsLoad, {});
 }
+
+// A run's workspace was closed: the run is listed in another from now on.
+on(EVENTS.workspaces, () => { if (teams.loaded) teams.runs.forEach(keepWorkspace); });
 
 onHost(HOST.teamsState, m => {
   teams.list = /** @type {TeamDefinition[]} */ (m.teams);
