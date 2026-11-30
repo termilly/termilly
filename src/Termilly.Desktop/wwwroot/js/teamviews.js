@@ -1,10 +1,11 @@
 // @ts-check
-// The two ways a run's page draws it (the user picked them): Map, members as cards joined by the routes their
-// messages take, a new message travelling its route; and Line, tasks as cards moving through their stages, members
+// The two ways a run's page draws it (the user picked them): Map, members as cards joined like an org chart by the
+// routes their messages take (js/teammap.js places them), a new message travelling its route; and Line, tasks as cards moving through their stages, members
 // over the tasks they hold. Both only draw what the host sends (js/teamstate.js); nothing here changes a run.
 
 import { escapeHtml } from './ui.js';
-import { TEAM_ROLE, TEAM_TASK_STATE, MEMBER_STATE, TEAM_MESSAGE, TEAM_PARTY, TEAM_AGENT } from './constants.js';
+import { TEAM_TASK_STATE, MEMBER_STATE, TEAM_MESSAGE, TEAM_PARTY, TEAM_AGENT } from './constants.js';
+import { places, routes, trip, hubOf, PLACE } from './teammap.js';
 
 /** The colour of each kind of message, as the mockups have them. @type {Readonly<Record<string, string>>} */
 const KIND_COLOR = Object.freeze({
@@ -12,11 +13,13 @@ const KIND_COLOR = Object.freeze({
   [TEAM_MESSAGE.review]: '#5ec4b6', [TEAM_MESSAGE.sendBack]: '#ff8a8d', [TEAM_MESSAGE.landed]: '#7ee787', [TEAM_MESSAGE.note]: '#79c0ff',
 });
 const KIND_LABEL = Object.freeze({ task: 'Task', report: 'Report', question: 'Question', review: 'Review', sendback: 'Sent back' });
-/** Where cards sit on the Map, as fractions of its size. */
-const PLACE = Object.freeze({ middle: 0.5, top: 0.16, row: 0.5, bottom: 0.84, left: 0.25, right: 0.75 });
 /** How wide a card is at most, and the room kept between two cards in a row (px). */
 const CARD_MAX_PX = 190;
 const CARD_GAP_PX = 10;
+/** From a card's middle to its lower edge (px): where a review's bracket starts under the row. */
+const CARD_HALF_PX = 30;
+/** The fewest cards a row is sized for: one or two members don't get cards as wide as the Map. */
+const ROW_AT_LEAST = 2;
 /** What a member's card says it does, when its hook hasn't said more. */
 export const DOING = Object.freeze({ starting: 'Starting', notStarted: 'Not started', needsYou: 'Needs you', working: 'Working', waiting: 'Waiting' });
 /** Who a message is from when it isn't a member or you. */
@@ -54,24 +57,6 @@ export const iconHtml = (svg, cls = '') => `<span class="ic${cls ? ` ${cls}` : '
 export const agentBadge = (agent, big = false) => `<span class="tm-sq ${agent === TEAM_AGENT.codex ? 'cx' : 'cl'}${big ? ' big' : ''}">${agent === TEAM_AGENT.codex ? 'CX' : 'CC'}</span>`;
 
 /**
- * Where each card sits on the Map, as fractions of its width and height, on three rows so none overlaps: the
- * Orchestrator on top, builders and the Designer across the middle, the Reviewer and you at the bottom.
- * @param {import('./teamstate.js').RunMember[]} members
- * @returns {Map<string, [number, number]>}
- */
-function places(members) {
-  /** @type {Map<string, [number, number]>} */
-  const at = new Map();
-  const middle = members.filter(m => m.role === TEAM_ROLE.builder || m.role === TEAM_ROLE.designer);
-  middle.forEach((m, i) => at.set(m.id, [(i + 1) / (middle.length + 1), PLACE.row]));
-  for (const m of members.filter(x => x.role === TEAM_ROLE.orchestrator)) at.set(m.id, [PLACE.middle, PLACE.top]);
-  const reviewer = members.find(m => m.role === TEAM_ROLE.reviewer);
-  if (reviewer) at.set(reviewer.id, [PLACE.left, PLACE.bottom]);
-  at.set(TEAM_PARTY.you, [reviewer ? PLACE.right : PLACE.middle, PLACE.bottom]);
-  return at;
-}
-
-/**
  * One member's card: who it is, what it does now, its task.
  * @param {import('./teamstate.js').RunMember} m
  * @param {[number, number]} at
@@ -84,6 +69,24 @@ function card(m, at, width) {
     <div class="tm-card-doing">${escapeHtml(m.doing || doing)}</div></div>${barHtml()}</div>`;
 }
 
+/** A fraction of the Map's size as CSS. @param {number} n */
+const pct = n => `${n * 100}%`;
+
+/**
+ * A review between two members that aren't neighbours: a bracket under the row, naming the task.
+ * @param {import('./teammap.js').Review} review
+ */
+const bracketHtml = review => `<div class="tm-bracket" style="left:${pct(review.left)};width:${pct(review.right - review.left)};top:calc(${pct(PLACE.row)} + ${CARD_HALF_PX}px)"><span>reviewing #${review.task}</span></div>`;
+
+/**
+ * A review between neighbours is a line between their cards (js/teammap.js); this names its task over the line.
+ * @param {import('./teammap.js').Review} review
+ */
+const reviewLabel = review => `<text class="tm-route-label" x="${pct((review.left + review.right) / 2)}" y="${pct(PLACE.row)}" dy="-8" text-anchor="middle">reviewing #${review.task}</text>`;
+
+/** Your card. @param {import('./teammap.js').Point} at @param {boolean} youAsked something waits on you */
+const youCard = (at, youAsked) => `<div class="tm-node you st-${youAsked ? MEMBER_STATE.asking : MEMBER_STATE.waiting}" style="left:${pct(at[0])};top:${pct(at[1])};width:min(${CARD_MAX_PX}px, ${pct(PLACE.you * 2)})"><span class="tm-sq big you">You</span><div class="tm-card-text"><div class="tm-card-name">You</div><div class="tm-card-doing">${youAsked ? 'Something needs you' : 'Nothing needs you'}</div></div></div>`;
+
 /**
  * Draws the Map into `el`, and sends the messages that came since `seen` along their routes.
  * @param {HTMLElement} el
@@ -93,44 +96,53 @@ function card(m, at, width) {
  */
 export function drawMap(el, run, seen, youAsked) {
   const at = places(run.members);
-  const you = at.get(TEAM_PARTY.you) ?? [PLACE.middle, PLACE.bottom];
-  // Each card's route to the Orchestrator (or, with none, to you): straight, with one right-angled corner.
-  const hub = at.get(run.members.find(m => m.role === TEAM_ROLE.orchestrator)?.id ?? TEAM_PARTY.you) ?? you;
-  const pct = (/** @type {number} */ n) => `${n * 100}%`;
-  const routes = [...at.values()].filter(p => p !== hub).map(([x, y]) =>
-    `<line x1="${pct(x)}" y1="${pct(y)}" x2="${pct(x)}" y2="${pct(hub[1])}"/><line x1="${pct(x)}" y1="${pct(hub[1])}" x2="${pct(hub[0])}" y2="${pct(hub[1])}"/>`).join('');
-  // A row's cards share its width: the widest row (builders) sets how wide each may be.
-  const across = Math.max(2, run.members.filter(m => m.role === TEAM_ROLE.builder || m.role === TEAM_ROLE.designer).length);
+  const hub = hubOf(run.members);
+  const drawn = routes(run.members, at, youAsked);
+  const lines = drawn.lines.map(({ from, to, kind }) => `<line class="r-${kind}" x1="${pct(from[0])}" y1="${pct(from[1])}" x2="${pct(to[0])}" y2="${pct(to[1])}"/>`).join('');
+  const near = drawn.reviews.filter(r => !r.bracket), apart = drawn.reviews.filter(r => r.bracket);
+  // A row's cards share its width: everyone but the hub is in it.
+  const across = Math.max(ROW_AT_LEAST, run.members.length - (hub === TEAM_PARTY.you ? 0 : 1));
   const width = `min(${CARD_MAX_PX}px, calc(${100 / (across + 1)}% - ${CARD_GAP_PX}px))`;
-  el.innerHTML = `<div class="tm-canvas"><svg class="tm-routes">${routes}</svg>${run.members.map(m => card(m, at.get(m.id) ?? [PLACE.middle, PLACE.middle], width)).join('')}
-    <div class="tm-node you st-${youAsked ? MEMBER_STATE.asking : MEMBER_STATE.waiting}" style="left:${you[0] * 100}%;top:${you[1] * 100}%;width:${width}"><span class="tm-sq big you">You</span><div class="tm-card-text"><div class="tm-card-name">You</div><div class="tm-card-doing">${youAsked ? 'Something needs you' : 'Nothing needs you'}</div></div></div></div>
+  el.innerHTML = `<div class="tm-canvas"><svg class="tm-routes">${lines}${near.map(reviewLabel).join('')}</svg>${apart.map(bracketHtml).join('')}${run.members.map(m => card(m, at.get(m.id) ?? [PLACE.middle, PLACE.row], width)).join('')}
+    ${youCard(at.get(TEAM_PARTY.you) ?? [PLACE.middle, PLACE.top], youAsked)}</div>
     <div class="tm-mapfoot"><div class="tm-legend">${Object.entries(KIND_LABEL).map(([k, label]) => `<span><i style="background:${KIND_COLOR[k]}"></i>${label}</span>`).join('')}</div></div>`;
   const canvas = /** @type {HTMLElement} */ (el.querySelector('.tm-canvas'));
-  for (const msg of run.messages.slice(seen).slice(-RECENT)) travel(canvas, at, msg);
+  // Termilly's own messages have no card: they come from and go to yours.
+  const cardOf = (/** @type {string} */ id) => (at.has(id) ? id : TEAM_PARTY.you);
+  for (const msg of run.messages.slice(seen).slice(-RECENT)) travel(canvas, trip(at, hub, cardOf(msg.from), cardOf(msg.to)), msg);
 }
 
 /**
- * A message as a chip moving from its sender's card to its receiver's.
+ * When a chip is at each corner of its trip, from 0 to 1: by how far along the trip the corner is in the Map's own
+ * size (the routes are in fractions of a Map that is wider than it is tall).
  * @param {HTMLElement} el
- * @param {Map<string, [number, number]>} at
+ * @param {import('./teammap.js').Point[]} corners
+ */
+function timesOf(el, corners) {
+  const far = corners.map((p, i) => (i ? Math.hypot((p[0] - corners[i - 1][0]) * el.clientWidth, (p[1] - corners[i - 1][1]) * el.clientHeight) : 0));
+  const whole = far.reduce((sum, n) => sum + n, 0) || 1;
+  let gone = 0;
+  return far.map(n => { gone += n; return gone / whole; });
+}
+
+/**
+ * A message as a chip moving along the routes from its sender's card to its receiver's.
+ * @param {HTMLElement} el
+ * @param {import('./teammap.js').Point[]} corners the trip's corners, both ends included; none when there is no trip
  * @param {import('./teamstate.js').TeamMessage} msg
  */
-function travel(el, at, msg) {
-  const from = at.get(msg.from) ?? at.get(TEAM_PARTY.you);
-  const to = at.get(msg.to) ?? at.get(TEAM_PARTY.you);
-  if (!from || !to || from === to) return;
+function travel(el, corners, msg) {
+  const last = corners.at(-1);
+  if (!last || corners.length === 1) return;
   const chip = document.createElement('div');
   chip.className = 'tm-chip';
   chip.style.color = KIND_COLOR[msg.kind] ?? KIND_COLOR.note;
   chip.textContent = msg.text;
-  chip.style.left = `${from[0] * 100}%`;
-  chip.style.top = `${from[1] * 100}%`;
+  chip.style.left = pct(last[0]);
+  chip.style.top = pct(last[1]);
   el.append(chip);
-  requestAnimationFrame(() => requestAnimationFrame(() => {
-    chip.style.transition = `left ${TRAVEL_MS}ms ease-in-out, top ${TRAVEL_MS}ms ease-in-out`;
-    chip.style.left = `${to[0] * 100}%`;
-    chip.style.top = `${to[1] * 100}%`;
-  }));
+  const times = timesOf(el, corners);
+  chip.animate(corners.map((p, i) => ({ left: pct(p[0]), top: pct(p[1]), offset: times[i] })), { duration: TRAVEL_MS, easing: 'ease-in-out' });
   setTimeout(() => chip.remove(), TRAVEL_MS + CHIP_LINGER_MS);
 }
 

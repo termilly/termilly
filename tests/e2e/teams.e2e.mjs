@@ -302,6 +302,30 @@ step('on the Map a card hides the routes behind it, and its bar keeps its place 
   assert.ok(Math.min(apart, 1400 - apart) < 60, `drawn again, the bar jumped: ${phases}`);
 });
 
+step('the Map is an org chart: you beside the Orchestrator on top, the members in a row under it, joined by straight solid routes', async () => {
+  const map = await app.eval(t => {
+    const middle = (/** @type {Element} */ el) => { const r = el.getBoundingClientRect(); return { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2) }; };
+    const cards = t.$$('.team-page .tm-node').map(card => ({ you: card.classList.contains('you'), member: card.dataset.member ?? null, ...middle(card) }));
+    const lines = t.$$('.team-page .tm-routes line').map(line => ({
+      kind: line.getAttribute('class'), straight: line.getAttribute('x1') === line.getAttribute('x2') || line.getAttribute('y1') === line.getAttribute('y2'),
+      dashes: line.ownerDocument.defaultView.getComputedStyle(line).strokeDasharray }));
+    return { cards, lines };
+  });
+  const run = await theRun();
+  const you = map.cards.find(card => card.you);
+  const top = map.cards.filter(card => card.y === you.y);
+  const row = map.cards.filter(card => card.y > you.y);
+  assert.equal(top.length, 2, `you and the Orchestrator share the top line: ${JSON.stringify(map.cards)}`);
+  assert.ok(you.x < top.find(card => !card.you).x, 'you are to the left of the Orchestrator');
+  assert.equal(row.length, run.members.length - 1, 'everyone else is under them');
+  assert.equal(new Set(row.map(card => card.y)).size, 1, `the members are in one row: ${JSON.stringify(row)}`);
+  assert.ok(map.lines.length > row.length, 'a trunk and a drop to each member, and the line between you and the Orchestrator');
+  assert.ok(map.lines.every(line => line.straight), `every route is straight: ${JSON.stringify(map.lines)}`);
+  // Only a review is dashed (a Reviewer at work on a neighbour's task).
+  assert.ok(map.lines.filter(line => line.kind !== 'r-review').every(line => line.dashes === 'none'), `the routes are solid: ${JSON.stringify(map.lines)}`);
+  await app.screenshot('map');
+});
+
 step('a member\'s terminal has a bare title bar that can\'t be dragged, and a right-click on it only copies', async () => {
   await app.click(`${PAGE} .tm-strip [data-tm="show"]`);
   await app.waitFor(`${PAGE} .tm-terms .pane .pane-header`);
