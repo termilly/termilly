@@ -191,7 +191,8 @@ select.field { padding-right: 6px; }
    shadows inside the row, so a choice takes no more room than its words. */
 .seg { display: inline-flex; gap: var(--seg-gap); box-shadow: inset 0 -1px 0 var(--border); --seg-gap: 18px; }
 .seg button { padding: 5px 0 7px; color: var(--muted); white-space: nowrap; box-shadow: inset 0 -2px 0 transparent; transition: color 0.15s, box-shadow 0.15s; }
-.seg button:hover { color: var(--text); }
+/* Not where the picking is by sight: a swatch or an icon keeps its own colour under the mouse. */
+.seg:not(.swatch-choice, [data-icon-choice]) button:not(.on):hover { color: var(--text); }
 .seg button.on { color: var(--text-strong); box-shadow: inset 0 -2px 0 var(--accent); }
 .seg.wide { display: flex; }
 .seg.wide button { flex: 1; }
