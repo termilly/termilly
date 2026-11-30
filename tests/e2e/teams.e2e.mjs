@@ -368,6 +368,31 @@ step('what a member needs you for is in the Teams tab, not among the terminals; 
   assert.deepEqual(await rowsIn(false, 'needs-input'), { rows: 0, badge: 1 }, 'a member that needs you is listed among the terminals');
   assert.deepEqual(await rowsIn(true, 'needs-input'), { rows: 1, badge: 1 }, 'a member that needs you is not in the Teams tab');
   assert.deepEqual(await rowsIn(true, 'done'), { rows: 0, badge: 0 }, 'a member that finished a turn left a notification');
+  // A member that went on by itself (its command was allowed for it) needs nothing of you: its note leaves the Teams
+  // tab and the tab's count, where nothing could be done about it.
+  const wentOn = await app.eval(async t => {
+    const { state, emit, EVENTS } = await t.import('store.js');
+    const inbox = await t.import('inbox.js');
+    const { needsYou } = await t.import('teamstate.js');
+    const tab = [...state.tabs.values()].find(x => x.team);
+    const was = tab.agent;
+    const says = (/** @type {string} */ agentState) => {
+      tab.agent = { ...was, state: agentState, tool: 'Bash', unread: true, at: Date.now(), message: '' };
+      emit(EVENTS.agent, tab);
+      emit(EVENTS.tab, tab);
+    };
+    inbox.clear(null);
+    says('needs-input');
+    says('working');
+    emit(EVENTS.openInbox, { teams: true });
+    const rows = t.$$(`.inbox-panel .inbox-row[data-pane="${tab.id}"]`).length;
+    const counted = Number(t.$('.inbox-panel .inbox-tabs button:last-child .tm-need')?.textContent ?? 0);
+    tab.agent = was;
+    emit(EVENTS.agent, tab);
+    inbox.clear(null);
+    return { rows, beyondAsks: counted - needsYou().length };
+  });
+  assert.deepEqual(wentOn, { rows: 0, beyondAsks: 0 }, 'a member that went on by itself still has a note in the Teams tab');
 });
 
 step('a member\'s eye shows its terminal on the page and hides it; unfolded in the sidebar, the run lists its members', async () => {
