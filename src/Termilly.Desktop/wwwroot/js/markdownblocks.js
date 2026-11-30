@@ -16,6 +16,8 @@ import { LF, lineStart, lineEnd, linesOf, isBlank, runOf, listOf, insertBlock } 
 const FENCE = '```';
 const BACKTICK = '`';
 const SPACE = ' ';
+/** Where a task's box starts in its mark. */
+const TASK_BOX = '[';
 /** A fence line: three or more backticks or tildes, indented at most three spaces (four is indented code), captured. */
 const FENCE_LINE = /^ {0,3}(`{3,}|~{3,})/;
 /** One quote mark at a line's start, as Markdown reads it (indented at most three spaces). */
@@ -51,6 +53,15 @@ function goesOn(holders, line) {
   return { n, rest };
 }
 
+/** @typedef {NonNullable<ReturnType<typeof listOf>>} ListMark */
+
+/**
+ * Where a list item's lines go on from: past its bullet or number. A task's [ ] is the start of its text, not of its
+ * mark, so the lines under "- [ ] x" are indented two, not six.
+ * @param {ListMark} list
+ */
+const itemIndent = list => list.indent.length + (list.mark.includes(TASK_BOX) ? list.mark.indexOf(TASK_BOX) : list.mark.length);
+
 /**
  * The quotes and list items a line starts, from its start: each one's holder, and the rest of the line past them.
  * @param {string} rest
@@ -62,8 +73,8 @@ function opensHolders(rest) {
     const quote = QUOTE_PREFIX.exec(rest);
     const list = quote ? null : listOf(rest);
     if (!quote && !list) return { opened, rest };
-    opened.push(quote ? { quote: true, indent: 0 } : { quote: false, indent: /** @type {{ length: number }} */ (list).length });
-    rest = rest.slice(quote ? quote[0].length : /** @type {{ length: number }} */ (list).length);
+    opened.push(quote ? { quote: true, indent: 0 } : { quote: false, indent: itemIndent(/** @type {ListMark} */ (list)) });
+    rest = rest.slice(quote ? quote[0].length : /** @type {ListMark} */ (list).length);
   }
 }
 
