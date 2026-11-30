@@ -80,25 +80,49 @@ export function previewDrawer(draw, timer) {
 }
 
 /**
- * Keeps two scrolling boxes roughly together: scrolling one scrolls the other, and the scroll that causes isn't
- * passed back.
+ * Keeps two scrolling boxes roughly together: scrolling one scrolls the other. Where this code puts a box itself (to
+ * follow the other, after the page is drawn again, a page's place restored) is kept, and the scroll event that finds
+ * the box there is this code's own, not the user's, so it isn't passed back: a redraw never moves the Markdown.
  * @param {HTMLElement} a
  * @param {HTMLElement} b
  * @param {() => boolean} on
  */
 function scrollTogether(a, b, on) {
-  /** @type {HTMLElement | null} */
-  let steered = null;
+  /** @type {Map<HTMLElement, number>} */
+  const placed = new Map();
+  const put = (/** @type {HTMLElement} */ el, /** @type {number} */ top) => {
+    el.scrollTop = top;
+    placed.set(el, el.scrollTop);
+  };
   const follow = (/** @type {HTMLElement} */ from, /** @type {HTMLElement} */ to) => {
-    if (steered === from) return void (steered = null);
-    if (!on()) return;
-    const top = scrollInStep(from, to);
-    if (Math.abs(to.scrollTop - top) < 1) return;
-    steered = to;
-    to.scrollTop = top;
+    const ours = placed.get(from) === from.scrollTop;
+    placed.delete(from);
+    if (ours || !on()) return;
+    put(to, scrollInStep(from, to));
   };
   a.addEventListener('scroll', () => follow(a, b), { passive: true });
   b.addEventListener('scroll', () => follow(b, a), { passive: true });
+  return {
+    /** The second box brought in step with the first (when they're together). */
+    align: () => { if (on()) put(b, scrollInStep(a, b)); },
+    /** The first box put where it was left, as this code's own scroll. @param {number} top */
+    restore: top => put(a, top),
+  };
+}
+
+/**
+ * The view switch pressed on `view`, and the body showing it.
+ * @param {HTMLElement} bar
+ * @param {HTMLElement} body
+ * @param {MdView} view
+ */
+function showView(bar, body, view) {
+  for (const button of bar.querySelectorAll(`[${VIEW_ATTR}]`)) {
+    const on = button.getAttribute(VIEW_ATTR) === view;
+    button.classList.toggle('on', on);
+    button.setAttribute('aria-pressed', String(on));
+  }
+  for (const [v, cls] of Object.entries(VIEW_CLASS)) body.classList.toggle(cls, v === view);
 }
 
 /**
@@ -109,10 +133,13 @@ function scrollTogether(a, b, on) {
  */
 export function padPreview(o) {
   const { body, area, preview, bar } = o;
-  const drawer = previewDrawer(html => { preview.innerHTML = html; }, {
-    set: (run, ms) => window.setTimeout(run, ms), clear: handle => window.clearTimeout(/** @type {number} */ (handle)),
-  });
   const shown = () => (o.markdown() ? o.view() : MD_VIEW.source);
+  const together = scrollTogether(area, preview, () => shown() === MD_VIEW.split);
+  // Drawn again, the page may be taller or shorter: Split puts it back in step with the Markdown.
+  const drawer = previewDrawer(html => {
+    preview.innerHTML = html;
+    together.align();
+  }, { set: (run, ms) => window.setTimeout(run, ms), clear: handle => window.clearTimeout(/** @type {number} */ (handle)) });
   bar.innerHTML = viewSwitchHtml();
   bar.addEventListener('click', e => {
     const button = /** @type {HTMLElement | null} */ (targetOf(e).closest(`[${VIEW_ATTR}]`));
@@ -126,23 +153,24 @@ export function padPreview(o) {
     o.openUrl(/** @type {string} */ (link.getAttribute(LINK_HREF)));
   });
   area.addEventListener('input', () => { if (shown() !== MD_VIEW.source) drawer.soon(() => area.value); });
-  scrollTogether(area, preview, () => shown() === MD_VIEW.split);
-  new ResizeObserver(() => body.classList.toggle(STACKED_CLASS, body.clientWidth < SPLIT_SIDE_BY_SIDE_PX)).observe(body);
+  new ResizeObserver(() => {
+    body.classList.toggle(STACKED_CLASS, body.clientWidth < SPLIT_SIDE_BY_SIDE_PX);
+    together.align();
+  }).observe(body);
   return {
-    /** A page shown, or its view changed: the switch set, the views shown and the page drawn as it reads. */
-    refresh() {
+    /**
+     * A page shown, or its view changed: the switch set, the views shown, the page drawn as it reads. A page shown
+     * gives `sourceScroll`, where its Markdown was left: put back first, so Split follows it rather than moving it.
+     * @param {{ sourceScroll?: number }} [options]
+     */
+    refresh({ sourceScroll } = {}) {
       const view = shown();
       bar.hidden = !o.markdown();
-      for (const button of bar.querySelectorAll(`[${VIEW_ATTR}]`)) {
-        const on = button.getAttribute(VIEW_ATTR) === view;
-        button.classList.toggle('on', on);
-        button.setAttribute('aria-pressed', String(on));
-      }
-      for (const [v, cls] of Object.entries(VIEW_CLASS)) body.classList.toggle(cls, v === view);
+      showView(bar, body, view);
+      if (sourceScroll !== undefined) together.restore(sourceScroll);
       preview.hidden = view === MD_VIEW.source;
       if (preview.hidden) return void drawer.cancel();
       drawer.now(area.value);
-      if (view === MD_VIEW.split) preview.scrollTop = scrollInStep(area, preview);
     },
     /** What takes the caret in this view: the text box, or the page as it reads when only that shows. */
     focusTarget: () => (shown() === MD_VIEW.rich ? preview : area),

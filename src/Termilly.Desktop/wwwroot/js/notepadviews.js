@@ -60,3 +60,12 @@ export function mdViewOf(page) {
   const kept = /** @type {MdView} */ (page.mdView);
   return MD_VIEWS.includes(kept) ? kept : MD_VIEW.source;
 }
+
+/**
+ * Sets a page's Markdown view (the view switch); anything that isn't a view leaves it as it was.
+ * @param {NotepadPage} page
+ * @param {string} view
+ */
+export function setMdView(page, view) {
+  if (MD_VIEWS.includes(/** @type {MdView} */ (view))) page.mdView = view;
+}

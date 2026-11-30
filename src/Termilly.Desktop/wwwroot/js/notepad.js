@@ -19,7 +19,7 @@ import { copyOut as copyFrom, textBoxMenu } from './textmenu.js';
 import { dockPanel, NOTEPAD_DOCK } from './dockpanel.js';
 import { padView, NP_FONT } from './notepadview.js';
 import { addToTodoItem } from './todomenu.js';
-import { VIEW_DEFAULTS, CARRIED_VIEWS, viewOf, markdownForFile, mdViewOf } from './notepadviews.js';
+import { VIEW_DEFAULTS, CARRIED_VIEWS, viewOf, markdownForFile, mdViewOf, setMdView } from './notepadviews.js';
 import { padPreview } from './notepadpreview.js';
 
 /** @typedef {import('./store.js').NotepadPage} NotepadPage */
@@ -135,7 +135,7 @@ const preview = padPreview({
   setView: mdView => {
     const page = activePage();
     if (!page) return;
-    page.mdView = mdView;
+    setMdView(page, mdView);
     persist();
     applyView();
     focusPage();
@@ -189,18 +189,15 @@ function render() {
   toolbar.hidden = !page;
   tabBar.hidden = !page;
   emptyEl.hidden = !!page;
+  if (page) area.setSelectionRange(page.caret ?? 0, page.caretEnd ?? page.caret ?? 0);
   applyView();
-  if (page) {
-    area.setSelectionRange(page.caret ?? 0, page.caretEnd ?? page.caret ?? 0);
-    area.scrollTop = page.scroll ?? 0;
-  }
   view.refresh();
   tabsEl.querySelector('.on')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
 }
 
 /**
- * The page's view as it's set (links or plain text, word wrap, line numbers, its caret's line): the switches pressed
- * or not, the page drawn again.
+ * The page's view as it's set (links or plain text, word wrap, line numbers, its caret's line, Source, Split or
+ * Preview): the switches pressed or not, the page drawn again, scrolled to where it was left.
  */
 function applyView() {
   editor.classList.toggle('with-links', linksOn());
@@ -212,7 +209,8 @@ function applyView() {
   }
   links.refresh();
   view.refresh();
-  preview.refresh();
+  // Where the page was left, put back before Split follows it (the text box hidden in Preview kept no place of its own).
+  preview.refresh({ sourceScroll: activePage()?.scroll ?? 0 });
 }
 
 /**

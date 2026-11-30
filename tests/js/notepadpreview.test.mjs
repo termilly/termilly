@@ -29,17 +29,37 @@ const runTimers = () => {
   for (const run of due) run();
 };
 
-const { MD_VIEW, mdViewOf } = await import('../../src/Termilly.Desktop/wwwroot/js/notepadviews.js');
+const { MD_VIEW, mdViewOf, setMdView } = await import('../../src/Termilly.Desktop/wwwroot/js/notepadviews.js');
 const { padPreview, previewDrawer, scrollInStep, viewSwitchHtml, PREVIEW_DELAY_MS } = await import('../../src/Termilly.Desktop/wwwroot/js/notepadpreview.js');
 const { markdownHtml } = await import('../../src/Termilly.Desktop/wwwroot/js/markdown.js');
 
-/** An element with just what padPreview uses: its events can be fired. */
+/** Boxes scrolled since the browser last told: it tells them with a scroll event later, as a browser does (settle). */
+/** @type {Set<ReturnType<typeof fakeEl>>} */
+const scrolled = new Set();
+/** The scroll events a browser sends after the code that scrolled is done. */
+const settle = () => {
+  const due = [...scrolled];
+  scrolled.clear();
+  for (const el of due) el.fire('scroll');
+};
+
+/**
+ * An element with just what padPreview uses: its events can be fired, and its scrollTop stays within what it can
+ * scroll, as a browser keeps it.
+ */
 function fakeEl(extra = {}) {
   /** @type {Record<string, ((e: any) => void)[]>} */
   const listeners = {};
   const classes = new Set();
-  return {
-    hidden: false, innerHTML: '', value: '', scrollTop: 0, scrollHeight: 0, clientHeight: 0, clientWidth: 800,
+  let top = 0;
+  const el = {
+    get scrollTop() { return top; },
+    set scrollTop(v) {
+      const kept = Math.max(0, Math.min(v, this.scrollHeight - this.clientHeight));
+      if (kept !== top) scrolled.add(el);
+      top = kept;
+    },
+    hidden: false, innerHTML: '', value: '', scrollHeight: 0, clientHeight: 0, clientWidth: 800,
     /** @type {Record<string, string>} */ attrs: {},
     classList: { toggle: (/** @type {string} */ c, /** @type {boolean} */ on) => (on ? classes.add(c) : classes.delete(c)), contains: (/** @type {string} */ c) => classes.has(c) },
     addEventListener(/** @type {string} */ kind, /** @type {(e: any) => void} */ run) { (listeners[kind] ??= []).push(run); },
@@ -47,8 +67,8 @@ function fakeEl(extra = {}) {
     setAttribute(/** @type {string} */ k, /** @type {string} */ v) { this.attrs[k] = v; },
     getAttribute(/** @type {string} */ k) { return this.attrs[k] ?? null; },
     closest: () => null,
-    ...extra,
   };
+  return Object.assign(el, extra);
 }
 
 /** The Notepad's parts around a page, its views wired up; `page` is the page shown. */
@@ -61,7 +81,7 @@ function notepad(page) {
   const views = padPreview(/** @type {any} */ ({
     ...parts,
     markdown: () => !!page.markdown, view: () => mdViewOf(page),
-    setView: (/** @type {string} */ view) => { page.mdView = view; views.refresh(); },
+    setView: (/** @type {string} */ view) => { setMdView(page, view); views.refresh(); },
     openUrl: (/** @type {string} */ url) => opened.push(url),
   }));
   parts.area.value = page.text;
@@ -178,11 +198,12 @@ test('Preview: only the page as it reads shows, and it takes the caret', () => {
 test('in Split, scrolling the Markdown scrolls the page, without scrolling the Markdown back', () => {
   const np = notepad({ markdown: true, mdView: MD_VIEW.split, text: 'x' });
   np.views.refresh();
-  Object.assign(np.area, { scrollTop: 50, scrollHeight: 200, clientHeight: 100 });
+  Object.assign(np.area, { scrollHeight: 200, clientHeight: 100 });
   Object.assign(np.preview, { scrollHeight: 300, clientHeight: 100 });
-  np.area.fire('scroll');
+  np.area.scrollTop = 50;
+  settle();
   assert.equal(np.preview.scrollTop, 100);
-  np.preview.fire('scroll');
+  settle();
   assert.equal(np.area.scrollTop, 50);
 });
 
@@ -194,4 +215,62 @@ test('a link in the page as it reads opens in the browser', () => {
   np.preview.fire('click', { target: { closest: () => link }, preventDefault: () => { prevented = true; } });
   assert.deepEqual(np.opened, ['https://termilly.com']);
   assert.ok(prevented);
+});
+
+test('a redraw that makes the page taller or shorter puts it back in step, and never moves the Markdown', () => {
+  const np = notepad({ markdown: true, mdView: MD_VIEW.split, text: 'one' });
+  Object.assign(np.area, { scrollHeight: 400, clientHeight: 100 });
+  Object.assign(np.preview, { scrollHeight: 400, clientHeight: 100 });
+  np.views.refresh({ sourceScroll: 150 });
+  settle();
+  assert.equal(np.preview.scrollTop, 150);
+  // Typing makes the page as it reads shorter: the browser pulls it up, the redraw puts it in step again.
+  np.area.value = 'two';
+  np.area.fire('input');
+  np.preview.scrollHeight = 200;
+  np.preview.scrollTop = np.preview.scrollHeight - np.preview.clientHeight; // the browser pulls it up to the end it can scroll to now
+  runTimers();
+  assert.equal(np.preview.scrollTop, 50);
+  settle();
+  settle();
+  assert.equal(np.area.scrollTop, 150);
+  // Taller again: it follows down.
+  np.preview.scrollHeight = 700;
+  np.area.fire('input');
+  runTimers();
+  assert.equal(np.preview.scrollTop, 300);
+  settle();
+  assert.equal(np.area.scrollTop, 150);
+});
+
+test('back on a Split page, its Markdown goes where it was left and the page follows it there', () => {
+  const page = { markdown: true, mdView: MD_VIEW.split, text: 'x', scroll: 80 };
+  const np = notepad(page);
+  // Where the Notepad keeps the page's place (js/notepad.js): whatever the text box is scrolled to.
+  np.area.addEventListener('scroll', () => { page.scroll = np.area.scrollTop; });
+  Object.assign(np.area, { scrollHeight: 300, clientHeight: 100 });
+  Object.assign(np.preview, { scrollHeight: 500, clientHeight: 100 });
+  np.preview.scrollTop = 400; // where the last page left it
+  settle();
+  np.area.scrollTop = 0; // the last page's place
+  scrolled.clear();
+  np.views.refresh({ sourceScroll: page.scroll });
+  assert.equal(np.area.scrollTop, 80);
+  assert.equal(np.preview.scrollTop, 160);
+  settle();
+  settle();
+  assert.equal(np.area.scrollTop, 80);
+  assert.equal(page.scroll, 80);
+  assert.equal(np.preview.scrollTop, 160);
+});
+
+test('after its own scrolls, the user scrolling the page as it reads still moves the Markdown', () => {
+  const np = notepad({ markdown: true, mdView: MD_VIEW.split, text: 'x' });
+  Object.assign(np.area, { scrollHeight: 300, clientHeight: 100 });
+  Object.assign(np.preview, { scrollHeight: 300, clientHeight: 100 });
+  np.views.refresh({ sourceScroll: 100 });
+  settle();
+  np.preview.scrollTop = 200;
+  settle();
+  assert.equal(np.area.scrollTop, 200);
 });
