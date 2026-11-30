@@ -50,6 +50,28 @@ const sample = (app, kind) => app.eval((t, kind) => {
   return got;
 }, kind);
 
+/** The open tab of a Settings section that has tabs, and of the Notepad's pages. */
+const SECTION_TAB = '.set-tab.on';
+const PAGE_TAB = '.np-tabs .pv-tab.on';
+
+/** An open tab is drawn as the choices are: no filled box, no frame of its own, an accent line under it. */
+async function underlined(app, selector, where) {
+  const tab = await app.eval((t, sel) => {
+    const el = t.$(sel);
+    const css = globalThis.getComputedStyle(el);
+    const probe = el.ownerDocument.createElement('i');
+    probe.style.color = 'var(--accent)';
+    el.append(probe);
+    const accent = globalThis.getComputedStyle(probe).color;
+    probe.remove();
+    return { fill: css.backgroundColor, frame: css.borderTopWidth, shadow: css.boxShadow, accent };
+  }, selector);
+  assert.equal(tab.fill, CLEAR, `${where}: the open tab is not a filled box`);
+  assert.equal(tab.frame, NONE, `${where}: the open tab has no frame`);
+  assert.match(tab.shadow, PICKED_LINE, `${where}: the open tab has a line under it`);
+  assert.ok(tab.shadow.includes(tab.accent), `${where}: the line is the accent colour: ${tab.shadow}`);
+}
+
 const corners = app => app.eval((t, sel) => globalThis.getComputedStyle(t.$(sel)).borderTopLeftRadius, TEAM_PAGE);
 const layout = (app, value) => app.eval(async (t, v) => (await t.import('preferences.js')).updateSettings('interface', { layout: v }), value);
 
@@ -76,7 +98,18 @@ test('a choice is words with an accent line under the picked one; a team page is
     const icons = await sample(app, { attr: 'data-icon-choice' });
     assert.equal(icons.frame, FRAME, 'icons keep their frame');
     assert.match(icons.picked, PICKED_BOX, 'the picked icon keeps its box');
+
+    // Tabs that aren't a .seg take the same look: a Settings section's own (Appearance), and the Notepad's pages.
+    await app.eval(async t => (await t.import('settings.js')).openSettings('appearance'));
+    await app.waitFor(SECTION_TAB);
+    await underlined(app, SECTION_TAB, 'Appearance');
+    await app.screenshot('appearance-tabs');
     await app.eval(async t => (await t.import('settings.js')).toggleSettings());
+    await app.eval(async t => (await t.import('notepad.js')).toggleNotepadFromKeys());
+    await app.waitFor(PAGE_TAB);
+    await underlined(app, PAGE_TAB, 'Notepad');
+    await app.screenshot('notepad-tabs');
+    await app.eval(async t => (await t.import('notepad.js')).toggleNotepadFromKeys());
 
     await app.eval(async t => (await t.import('teampage.js')).openStart((await t.import('store.js')).state.activeId));
     await app.waitFor(`${TEAM_PAGE} .tm-start`);
