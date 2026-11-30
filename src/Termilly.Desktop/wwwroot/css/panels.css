@@ -155,7 +155,12 @@
 .notepad-panel[data-side="bottom"] > .files-grip { top: -3px; bottom: auto; }
 /* The tabs, with < and > when they don't fit (js/panes.js stripBar). */
 .np-tabbar { height: auto; padding: 0 4px; border-bottom: 1px solid var(--border); }
-.np-tabbar .np-tabs { flex: 1; min-width: 0; padding: 4px 2px 0; border-bottom: 0; }
+.np-tabbar .np-tabs { flex: 1; min-width: 0; gap: 16px; padding: 0 8px; border-bottom: 0; }
+/* The pages' tabs take the choices' look (base.css .seg), not the File Explorer's boxed tabs they borrow: a page's
+   name, an accent line under the open one, reaching down to the bar's own line. */
+.np-tabs .pv-tab { gap: 4px; height: 30px; padding: 0; border: 0; color: var(--muted); border-radius: 0; box-shadow: inset 0 -2px 0 transparent; transition: color 0.15s, box-shadow 0.15s; }
+.np-tabs .pv-tab:hover { background: none; color: var(--text); }
+.np-tabs .pv-tab.on { background: none; color: var(--text-strong); box-shadow: inset 0 -2px 0 var(--accent); }
 /* The page: a text box over a layer that draws its text with the links coloured (js/notepadlinks.js). Both have the
    same font, padding and wrapping, so each character sits in the same place; with links on, the box's own text is
    clear and its caret and selection show over the layer. While Ctrl is held the layer takes the mouse. */

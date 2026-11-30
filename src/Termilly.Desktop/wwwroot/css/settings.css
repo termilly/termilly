@@ -34,11 +34,12 @@
 /* A section’s own buttons (Settings › Actions), first on the left, last on the right; they don’t scroll. */
 .set-tools { display: flex; flex: none; justify-content: space-between; align-items: center; padding: 10px calc(24px + var(--set-scrollbar)) 10px 24px; border-bottom: 1px solid var(--border); }
 .set-tools[hidden] { display: none; }
-/* A section's tabs (Appearance: Theme, Text, Layout), in the bar above its body. */
-.set-tabs { display: flex; gap: 4px; }
-.set-tab { padding: 5px 12px; border-radius: 7px; color: var(--muted); font-size: 13px; }
-.set-tab:hover { background: var(--hover); color: var(--text); }
-.set-tab.on { background: var(--accent-fill); color: var(--text-strong); }
+/* A section's tabs (Appearance: Theme, Background, Text, Layout), in the bar above its body: words with an accent line
+   under the open one, as the choices have (base.css .seg). */
+.set-tabs { display: flex; gap: 20px; }
+.set-tab { padding: 6px 0 8px; color: var(--muted); font-size: 13px; box-shadow: inset 0 -2px 0 transparent; transition: color 0.15s, box-shadow 0.15s; }
+.set-tab:hover { color: var(--text); }
+.set-tab.on { color: var(--text-strong); box-shadow: inset 0 -2px 0 var(--accent); }
 
 /* Appearance › Theme: following the system, then the gallery with its search and filter. */
 .theme-follow { display: flex; align-items: center; gap: 10px; }
