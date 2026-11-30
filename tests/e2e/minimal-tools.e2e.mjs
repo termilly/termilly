@@ -65,6 +65,23 @@ const inUseEdge = (app, tool) => app.eval((t, sel) => {
   return { own: css('').boxShadow, over: over.content === 'none' ? 'none' : over.boxShadow, accent };
 }, tool.panel);
 
+/** How thick the line between two terminals is when it shows under the mouse, in Normal (css/panes.css .divider::after). */
+const DIVIDER_LINE = 2;
+
+/**
+ * The line a tool's edge is dragged by (it shows under the mouse): how thick it is, where it ends, and where the tool
+ * starts. No line at all reads as 0 thick, ending where the grip does.
+ */
+const dragLine = (app, tool) => app.eval((t, sel) => {
+  const panel = t.$(sel);
+  const grip = panel.querySelector(':scope > .files-grip');
+  const line = globalThis.getComputedStyle(grip, '::after');
+  const drawn = line.content !== 'none';
+  const left = grip.getBoundingClientRect().left + (drawn ? Number.parseFloat(line.left) : 0);
+  const wide = drawn ? Number.parseFloat(line.width) : 0;
+  return { wide, right: Math.round(drawn ? left + wide : grip.getBoundingClientRect().right), tool: Math.round(panel.getBoundingClientRect().left) };
+}, tool.panel);
+
 /** Each tool, opened alone, sits as `minimal` says it should there, or as in Normal; closed again after. */
 async function eachTool(app, minimal) {
   const gap = minimal ? MINIMAL_GAP : NORMAL_GAP;
@@ -84,6 +101,10 @@ async function eachTool(app, minimal) {
       assert.match(edge.own, LINE_BESIDE, `${tool.name}: the line beside it, 1px, outside`);
       assert.ok(!edge.own.includes('inset') && edge.own.includes(edge.accent), `${tool.name}: an accent line outside it: ${edge.own}`);
     }
+    // Its edge is dragged by a line as thin as the one between two terminals, in the gap beside it and not on it.
+    const drag = await dragLine(app, tool);
+    assert.equal(drag.wide, minimal ? MINIMAL_GAP : DIVIDER_LINE, `${tool.name}: the line to drag it by is as thin as a divider's`);
+    assert.ok(drag.right <= drag.tool, `${tool.name}: the line is outside the tool: ends at ${drag.right}, the tool starts at ${drag.tool}`);
     // A picture of each, in use and not, for the eye: the line between it and the terminals.
     await app.screenshot(`${minimal ? 'minimal' : 'normal'}-${tool.name.replace(/\W+/g, '-').toLowerCase()}-in-use`);
     await app.eval(t => t.$('.xterm textarea').focus());
