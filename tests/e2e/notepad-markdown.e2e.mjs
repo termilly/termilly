@@ -172,7 +172,7 @@ test('a Markdown file: formatted in Source, seen in Split, written in Preview, s
     await app.waitFor('.np-preview.md-editing');
     assert.deepEqual(await shownViews(app), { source: false, preview: true, editable: true, row: true, formatRow: true }, 'Preview alone, written in');
     await formatInRich(app);
-    assert.equal(await app.eval(t => t.$('.np-preview a')?.getAttribute('href')), LINK);
+    assert.equal(await app.eval(t => t.$('.np-preview a.md-link')?.dataset.href), LINK);
 
     await pickView(app, 'source');
     assert.equal(await app.eval(t => t.$('.np-text').value), AFTER_RICH, 'Source shows what Preview wrote');
