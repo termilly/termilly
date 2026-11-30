@@ -53,6 +53,13 @@ async function until(read, ok, what) {
 before(async () => {
   app = await startApp({ name: 'new-menu' });
   await app.waitFor('.pane .xterm');
+  // No welcome tour: offered a few seconds after a first start, its card would close a menu a step opens.
+  await app.eval(async t => {
+    const { GROUPS } = await t.import('store.js');
+    (await t.import('preferences.js')).updateSettings(GROUPS.uiState, { tourSeen: true });
+    const tour = await t.import('tour.js');
+    if (tour.tourActive()) tour.stopTour();
+  });
 });
 
 after(async () => { await app?.stop({ failed }); });
