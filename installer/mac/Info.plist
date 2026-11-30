@@ -23,6 +23,9 @@
     <string>15.0</string>
     <key>LSApplicationCategoryType</key>
     <string>public.app-category.developer-tools</string>
+    <!-- The fonts Termilly brings (Contents/Resources/fonts): macOS loads them for Termilly alone. -->
+    <key>ATSApplicationFontsPath</key>
+    <string>fonts</string>
     <key>NSHighResolutionCapable</key>
     <true/>
     <key>NSHumanReadableCopyright</key>

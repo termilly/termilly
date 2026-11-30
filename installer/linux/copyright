@@ -15,6 +15,16 @@ Copyright: 2017-2023 The xterm.js authors
            Microsoft Corporation (VS Code code inside xterm.js and addon-image.js)
 License: Expat
 
+Files: opt/termilly/fonts/Geist/* opt/termilly/fonts/Geist?Mono/*
+Copyright: 2026 The Geist Project Authors (https://github.com/vercel/geist-font)
+License: OFL-1.1
+ The SIL Open Font License 1.1, in full in OFL.txt beside the fonts.
+
+Files: opt/termilly/fonts/DM?Sans/*
+Copyright: 2014 The DM Sans Project Authors (https://github.com/googlefonts/dm-fonts)
+License: OFL-1.1
+ The SIL Open Font License 1.1, in full in OFL.txt beside the fonts.
+
 Files: opt/termilly/wwwroot/lib/highlight.min.js
 Copyright: 2006 Ivan Sagalaev
            2006-2024 Josh Goebel and other contributors

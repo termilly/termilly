@@ -88,6 +88,8 @@
     <None Include="Assets\termilly.ico" CopyToOutputDirectory="PreserveNewest" />
     <!-- The license, the notice and the third-party notices go next to the app, as Apache-2.0 and the components ask. -->
     <None Include="..\..\LICENSE;..\..\NOTICE;..\..\THIRD-PARTY-NOTICES.md" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <!-- The fonts Termilly brings (fonts/README.md): setup installs each family the computer lacks. -->
+    <None Include="..\..\fonts\**\*" LinkBase="fonts" CopyToOutputDirectory="PreserveNewest" />
     <!-- The icon Windows shows on Termilly's notifications (see Notifications.Register). -->
     <None Include="Assets\loader\mark-128.png" Link="Assets\toast.png" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>

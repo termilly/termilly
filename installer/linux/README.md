@@ -20,6 +20,8 @@ it together with the Windows setup (see "Release builds" in `installer/README.md
   commands. `agent/` itself stays off PATH, as on Windows.
 - `/usr/share/applications/termilly.desktop` and the icons in `/usr/share/icons/hicolor`: the app grid, the dock
   and Alt+Tab show Termilly with its icon, and folders get "Open With › Termilly" in the file manager.
+- The fonts Geist, Geist Mono and DM Sans (`fonts/README.md`): each family the computer lacks is linked into
+  `/usr/share/fonts/truetype/termilly`. Removing the package removes the links.
 - Depends on WebKitGTK 4.1, GTK 3, libnotify and libsecret; recommends OpenSSH, notify-send, xdg-utils, lspci
   and a keyring.
 

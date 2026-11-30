@@ -64,6 +64,8 @@ internal static class InstalledFiles
     public const string Shortcut = "Termilly.lnk";
     /// <summary>The folder Termilly's files are in, in setup's zip.</summary>
     public const string PayloadApp = "app/";
+    /// <summary>The folder in Termilly's own with the fonts it brings, one folder per family.</summary>
+    public const string Fonts = "fonts";
 }
 
 /// <summary>Names Windows defines: registry values and variables.</summary>

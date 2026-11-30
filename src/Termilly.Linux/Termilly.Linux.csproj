@@ -34,6 +34,9 @@
     <None Include="icons\**\*" CopyToOutputDirectory="PreserveNewest" />
     <None Include="termilly.desktop;install-desktop.sh" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\LICENSE;..\..\NOTICE;..\..\THIRD-PARTY-NOTICES.md" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <!-- The fonts Termilly brings (fonts/README.md): the package installs each family the computer lacks, and
+         Termilly.app loads them for itself. -->
+    <None Include="..\..\fonts\**\*" LinkBase="fonts" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <!-- The background host (termilly-host) goes in host/: it keeps shells running while the window is closed. -->

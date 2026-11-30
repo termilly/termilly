@@ -1,0 +1,38 @@
+#!/bin/sh
+# Termilly's package, after its files are in place: each font family Termilly brings (/opt/termilly/fonts, one folder
+# per family, named after it) that the computer lacks is linked into the system's fonts. The links are all of
+# Termilly's there, so postrm removes them and nothing else. The two folders can be given from outside for the tests.
+set -e
+fonts=${TERMILLY_FONTS:-/opt/termilly/fonts}
+links=${TERMILLY_FONT_LINKS:-/usr/share/fonts/truetype/termilly}
+
+# Whether fontconfig knows a family by this name (a font can list several, separated by commas).
+has_family() {
+    command -v fc-list >/dev/null 2>&1 || return 1
+    fc-list : family | tr ',' '\n' | grep -qixF "$1"
+}
+
+if [ "$1" = configure ]; then
+    changed=
+    # A family an earlier version brought and this one doesn't: its link points nowhere now.
+    for link in "$links"/*; do
+        if [ -L "$link" ] && [ ! -e "$link" ]; then
+            rm -f "$link"
+            changed=1
+        fi
+    done
+    for dir in "$fonts"/*/; do
+        [ -d "$dir" ] || continue
+        dir=${dir%/}
+        family=${dir##*/}
+        if [ -L "$links/$family" ] || has_family "$family"; then
+            continue
+        fi
+        mkdir -p "$links"
+        ln -s "$dir" "$links/$family"
+        changed=1
+    done
+    if [ -n "$changed" ] && command -v fc-cache >/dev/null 2>&1; then
+        fc-cache -f "$links" || true
+    fi
+fi

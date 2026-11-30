@@ -109,8 +109,12 @@ internal static class Shell
         key.SetValue(WindowsNames.Path, string.Join(";", edited), RegistryValueKind.ExpandString);
         Log.Write($"PATH updated ({(allUsers ? "all users" : "this user")})");
         // Tell Explorer, so terminals opened from now on see it.
-        SendMessageTimeout(BroadcastToAll, SettingChange, IntPtr.Zero, WindowsNames.Environment, AbortIfHung, BroadcastTimeoutMs, out _);
+        TellEveryWindow(SettingChange, WindowsNames.Environment);
     }
+
+    /// <summary>Sends every window a message (a setting or the fonts changed), not waiting on one that doesn't answer.</summary>
+    public static void TellEveryWindow(uint message, string? what = null) =>
+        SendMessageTimeout(BroadcastToAll, message, IntPtr.Zero, what, AbortIfHung, BroadcastTimeoutMs, out _);
 
     private static bool SamePath(string a, string b) =>
         string.Equals(Environment.ExpandEnvironmentVariables(a).TrimEnd('\\'), b.TrimEnd('\\'), StringComparison.OrdinalIgnoreCase);
@@ -157,5 +161,5 @@ internal static class Shell
     }
 
     [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
-    private static extern IntPtr SendMessageTimeout(IntPtr hWnd, uint msg, IntPtr wParam, string lParam, uint flags, uint timeout, out IntPtr result);
+    private static extern IntPtr SendMessageTimeout(IntPtr hWnd, uint msg, IntPtr wParam, string? lParam, uint flags, uint timeout, out IntPtr result);
 }

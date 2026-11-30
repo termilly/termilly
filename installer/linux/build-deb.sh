@@ -38,6 +38,8 @@ done
 install -Dm644 "$here/copyright" "$root/usr/share/doc/termilly/copyright"
 
 mkdir -p "$root/DEBIAN"
+# The fonts Termilly brings (/opt/termilly/fonts): postinst links the families the computer lacks, postrm removes them.
+install -m755 "$here/postinst" "$here/postrm" "$root/DEBIAN/"
 size=$(du -sk "$root" --exclude=DEBIAN | cut -f1)
 cat > "$root/DEBIAN/control" <<CONTROL
 Package: termilly
@@ -46,7 +48,7 @@ Architecture: amd64
 Maintainer: Termilly <hello@termilly.com>
 Installed-Size: $size
 Depends: dotnet-runtime-10.0, libwebkit2gtk-4.1-0, libgtk-3-0, libnotify4, libsecret-1-0
-Recommends: openssh-client, libnotify-bin, xdg-utils, pciutils, gnome-keyring | kwalletmanager
+Recommends: fontconfig, openssh-client, libnotify-bin, xdg-utils, pciutils, gnome-keyring | kwalletmanager
 Section: utils
 Priority: optional
 Homepage: https://termilly.com

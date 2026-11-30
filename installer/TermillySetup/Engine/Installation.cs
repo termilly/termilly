@@ -62,13 +62,16 @@ internal sealed class Installation
     private readonly SetupOptions _options;
     private readonly bool _integrate;
     private readonly bool _supervised;
+    private readonly BundledFonts? _fonts;
 
     /// <param name="supervised">
     /// An update at start (SupervisedUpdate): nothing is closed, only the files change, and the old ones stay as .old
     /// until the new version reports healthy.
     /// </param>
-    public Installation(Payload payload, SetupOptions options, bool integrate = true, bool supervised = false)
+    /// <param name="fonts">The computer's fonts, when not Windows' own (tests).</param>
+    public Installation(Payload payload, SetupOptions options, bool integrate = true, bool supervised = false, BundledFonts? fonts = null)
     {
+        _fonts = fonts;
         _payload = payload;
         _options = options;
         _integrate = integrate && !supervised;
@@ -99,6 +102,7 @@ internal sealed class Installation
             if (_integrate)
             {
                 RegisterWindows(dir, exe);
+                (_fonts ?? BundledFonts.OnWindows(_options.AllUsers)).InstallMissing(Path.Combine(dir, InstalledFiles.Fonts));
             }
             else
             {
