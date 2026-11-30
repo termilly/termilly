@@ -107,8 +107,11 @@ function chipsHtml() {
     `<button class="tm-goal-chip" data-tm-start="${ACT.unpick}" data-kind="${kind}" data-id="${escapeHtml(id)}" title="Take it out">${iconHtml(kind === SOURCE.todo ? ICONS.todo : ICONS.git)}<span>${escapeHtml(text)}</span>${iconHtml(ICONS.close)}</button>`;
   const tasks = [...form.picked].map(id => findTask(id)?.task).filter(t => !!t).map(t => chip(SOURCE.todo, /** @type {TodoTask} */ (t).id, /** @type {TodoTask} */ (t).text));
   const issues = [...form.issues.values()].map(i => chip(SOURCE.issues, String(i.number), `#${i.number} ${i.title}`));
-  return tasks.length + issues.length ? `<div class="tm-goal-chips">${tasks.join('')}${issues.join('')}</div>` : '';
+  return `${tasks.join('')}${issues.join('')}`;
 }
+
+/** How many tasks and issues are picked, in words; nothing when none are. */
+const pickedWord = () => (form.picked.size + form.issues.size ? `${form.picked.size + form.issues.size} picked` : '');
 
 /** A field in the goal's bar: an icon and what it holds. @param {string} field @param {string} icon @param {string} value @param {string} hint @param {string} title */
 const pill = (field, icon, value, hint, title) => `<label class="tm-pill${field === FIELD.folder ? ' wide' : ''}" title="${title}">${iconHtml(icon)}<input data-tm-field="${field}" value="${escapeHtml(value)}" placeholder="${hint}" spellcheck="false" aria-label="${title}"></label>`;
@@ -135,14 +138,14 @@ export function drawStart(main, ws) {
   main.innerHTML = `<div class="tm-start">
     <h2>What should the team build in <span class="tm-ws-name"><i class="tm-ws-dot" style="background:${cssColor(ws.color)}"></i>${escapeHtml(ws.name)}</span>?</h2>
     <p class="tm-sub">Write a goal, or pick from this workspace's To do and its GitHub issues. Nothing changes before you approve the plan.</p>
-    <div class="tm-composer">${chipsHtml()}<textarea class="tm-goal-box" rows="3" placeholder="${count ? 'Add anything the team should know' : 'The goal, and how to tell it\'s done'}">${escapeHtml(form.goal)}</textarea>
+    <div class="tm-composer"><div class="tm-goal-chips">${chipsHtml()}</div><textarea class="tm-goal-box" rows="3" placeholder="${count ? 'Add anything the team should know' : 'The goal, and how to tell it\'s done'}">${escapeHtml(form.goal)}</textarea>
       <div class="tm-bar"><select class="field tm-team-pick" aria-label="Team">${teams.list.map(t => `<option value="${escapeHtml(t.id)}"${t.id === form.team ? ' selected' : ''}>${escapeHtml(t.name)}</option>`).join('')}</select>
         <button class="pane-btn" data-tm-start="${ACT.editTeams}" title="Edit teams">${ICONS.rename}</button>
         ${pill(FIELD.folder, ICONS.folder, form.folder, 'Folder', 'Folder')}${pill(FIELD.branch, ICONS.git, form.branch, 'Its current branch', 'From branch')}${pill(FIELD.check, ICONS.tick, form.check, 'npm test', 'Check before landing')}
         <button class="btn primary tm-start-button" data-tm-start="${ACT.start}">Start</button></div></div>
     <div class="tm-picker"><div class="tm-picker-head"><span class="seg">${tab(SOURCE.todo, ICONS.todo, 'To do')}${tab(SOURCE.issues, ICONS.git, 'GitHub issues')}</span>
         <label class="tm-pick-search">${iconHtml(ICONS.search)}<input class="field" data-tm-field="${FIELD.search}" value="${escapeHtml(form.search)}" placeholder="${form.source === SOURCE.todo ? 'Search To do' : 'Search issues'}" spellcheck="false"></label>
-        <span class="tm-pick-count">${count ? `${count} picked` : ''}</span></div>
+        <span class="tm-pick-count">${pickedWord()}</span></div>
       <div class="tm-pick-list">${form.source === SOURCE.todo ? todoListHtml(ws) : issueListHtml()}</div></div>
     <button class="tm-check-line" role="switch" aria-checked="${form.show}" data-tm-field="${FIELD.show}"><span class="switch"><span></span></span>Show the members' terminals from the start</button></div>`;
   dropdown(/** @type {HTMLSelectElement} */ (main.querySelector('.tm-team-pick')));
@@ -168,8 +171,10 @@ export function inputStart(target, redrawList) {
   if (target.classList.contains('tm-goal-box')) form.goal = /** @type {HTMLTextAreaElement} */ (target).value;
   else if (target.classList.contains('tm-team-pick')) form.team = /** @type {HTMLSelectElement} */ (target).value;
   const field = target.dataset.tmField;
+  const was = form.folder;
   if (field === FIELD.folder || field === FIELD.branch || field === FIELD.check) form[field] = /** @type {HTMLInputElement} */ (target).value;
-  if (field === FIELD.folder) folderChanged(redrawList);
+  // Only when it's another folder: leaving the field says it changed too, with nothing typed.
+  if (field === FIELD.folder && form.folder.trim() !== was.trim()) folderChanged(redrawList);
   if (field !== FIELD.search) return;
   form.search = /** @type {HTMLInputElement} */ (target).value;
   if (form.source === SOURCE.issues) showIssues(redrawList);
@@ -178,23 +183,29 @@ export function inputStart(target, redrawList) {
 
 /**
  * The folder was typed over: issues picked from the repository it was in are no longer picked, and the list shows the
- * new folder's (a chip of one stays until the page is drawn again, so the folder's caret stays).
+ * new folder's. Only the list and what's picked are drawn again, so the folder keeps its caret.
  * @param {() => void} redrawList
  */
 function folderChanged(redrawList) {
   form.issues.clear();
   forgetPickIssues();
   if (form.source === SOURCE.issues) showIssues(redrawList);
+  redrawList();
 }
 
 /**
- * Draws only the picker's list again, so the search keeps its caret.
+ * Draws only the picker's list and what's picked again, so the field being typed in keeps its caret.
  * @param {HTMLElement} main
  * @param {Workspace} ws
  */
 export function drawPickList(main, ws) {
-  const list = main.querySelector('.tm-pick-list');
-  if (list) list.innerHTML = form.source === SOURCE.todo ? todoListHtml(ws) : issueListHtml();
+  const put = (/** @type {string} */ selector, /** @type {string} */ html) => {
+    const el = main.querySelector(selector);
+    if (el) el.innerHTML = html;
+  };
+  put('.tm-pick-list', form.source === SOURCE.todo ? todoListHtml(ws) : issueListHtml());
+  put('.tm-goal-chips', chipsHtml());
+  put('.tm-pick-count', pickedWord());
 }
 
 /**
@@ -252,16 +263,31 @@ function toggleOut(kind, id) {
  * @returns {Promise<{ task: TodoTask, owner: string }[]>}
  */
 async function pickedTasks(draft) {
+  // GitHub first: the tasks are looked at after it has answered, as they are then.
+  const fromIssues = await issueTasks(draft);
   const open = new Set(todoRows(draft.ws).map(row => row.task.id));
   if (draft.picked.some(id => !open.has(id))) throw new Error('a picked task is gone or taken; pick again');
-  const tasks = draft.picked.map(id => /** @type {NonNullable<ReturnType<typeof findTask>>} */ (findTask(id))).map(found => ({ task: found.task, owner: found.ref.id }));
-  if (!draft.issues.length) return tasks;
+  const busy = taken();
+  const stale = fromIssues.find(id => busy.has(id) || findTask(id)?.task.done);
+  if (stale) throw new Error(`“${findTask(stale)?.task.text ?? 'An issue'}” is done or has a team on it already`);
+  // A task picked, and picked again as its issue, goes in once.
+  return [...new Set([...draft.picked, ...fromIssues])].map(id => /** @type {NonNullable<ReturnType<typeof findTask>>} */ (findTask(id)))
+    .map(found => ({ task: found.task, owner: found.ref.id }));
+}
+
+/**
+ * The picked issues' To do tasks, by id: each issue read in full and added to To do, or the task it's linked to already.
+ * @param {Draft} draft
+ * @returns {Promise<string[]>}
+ */
+async function issueTasks(draft) {
+  if (!draft.issues.length) return [];
   const github = await gitHubOf(draft.root);
   if (!github.available) throw new Error(whyNoGitHub(github));
   const ctx = { root: draft.root, repo: github.repo ?? '', defaultBranch: github.defaultBranch ?? null, branch: null };
   /** @type {import('./github.js').Issue[]} */
   const issues = await Promise.all(draft.issues.map(number => askGitHub(PAGE.githubIssue, { root: draft.root, number })));
-  return [...tasks, ...issues.map(issue => addIssueTask(issue, ctx)).map(found => ({ task: found.task, owner: found.ref.id }))];
+  return issues.map(issue => addIssueTask(issue, ctx).task.id);
 }
 
 /** A start on its way: a second press of Start waits for it, so one goal makes one run. */

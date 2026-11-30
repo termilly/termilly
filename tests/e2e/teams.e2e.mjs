@@ -222,11 +222,11 @@ step('the run is a row of its workspace; a workspace click goes back to the term
   await app.click('#ws-list .run-row[data-run]');
   await until(area, a => a.page && a.inFront, 'the run row did not open its page');
   // The page covers the workspace's terminal: Close terminal's shortcut, pressed on the page, leaves it alone.
-  const terminals = () => app.eval(async t => [...(await t.import('store.js')).state.tabs.values()].filter(tab => !tab.team).length);
-  const had = await terminals();
+  const covered = await app.eval(async t => (await t.import('panes.js')).focusedTab()?.id ?? null);
+  assert.ok(covered, 'the workspace under the page has no focused terminal to check');
   await app.key(`${PAGE} .tm-main`, 'W', { ctrl: true, shift: true });
   await new Promise(resolve => setTimeout(resolve, 300));
-  assert.equal(await terminals(), had, 'a shortcut on the page closed the terminal it covers');
+  assert.equal(await app.eval(async (t, id) => (await t.import('store.js')).state.tabs.has(id), covered), true, 'a shortcut on the page closed the terminal it covers');
   // Folded, the workspace's row counts what waits on you in its runs.
   await app.click(`#ws-list [data-collapse="${ws}"]`);
   await app.waitFor(`#ws-list .ws-row[data-ws="${ws}"] .tm-need`, { text: '1' });

@@ -83,7 +83,14 @@ step('Agents and teams lists the worktree agent, a team run and a new team; Host
   await app.screenshot('hosts');
 });
 
+/** Whether the keys are in the menu: on one of its entries, or on the kind shown. */
+const keysInMenu = () => app.eval(t => {
+  const menu = t.$('#profile-menu');
+  return menu.contains(menu.ownerDocument.activeElement);
+});
+
 step('Left and Right go through the kinds, and the menu opens again on the kind it was left on', async () => {
+  assert.equal(await keysInMenu(), true, 'the keys left the menu when its kind changed');
   await app.key(MENU, 'ArrowRight');
   await until(menuNow, m => m.on === 'terminals', 'Right did not go on to Terminals');
   await app.key(MENU, 'ArrowLeft');
@@ -92,6 +99,7 @@ step('Left and Right go through the kinds, and the menu opens again on the kind 
   await until(menuNow, m => !m.shown, 'the menu did not close');
   await app.click('#new-button');
   await until(menuNow, m => m.shown && m.on === 'hosts', 'the menu did not open on Hosts again');
+  assert.equal(await keysInMenu(), true, 'opened on a kind, the menu did not take the keys');
   await app.key(MENU, 'ArrowRight');
   await until(menuNow, m => m.on === 'terminals', 'Right did not go on to Terminals');
 });

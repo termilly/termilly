@@ -53,7 +53,10 @@ internal sealed partial class TeamEngine
         run.ClosedFrom = null;
         foreach (var member in run.Members.Where(m => m.Task is not null || m.Role == TeamRoles.Orchestrator))
         {
-            Deliver(run, member, "Termilly: the team is back after a break. Carry on where you were; read_board shows where things are.");
+            // What waited for it while the run was closed goes with the prompt it resumes on.
+            var waited = run.Pending.Where(p => p.Member == member.Id).Select(p => p.Text).ToList();
+            run.Pending.RemoveAll(p => p.Member == member.Id);
+            Deliver(run, member, string.Join(' ', ["Termilly: the team is back after a break. Carry on where you were; read_board shows where things are.", .. waited]));
         }
         StartReady(run);
     });

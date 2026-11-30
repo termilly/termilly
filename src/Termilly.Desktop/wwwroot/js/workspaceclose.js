@@ -17,6 +17,11 @@ export const CLOSE_WORKSPACE_LABEL = 'Close workspace';
 /** How long after a workspace closes its history is erased: its terminals' last output is written as they close. */
 const ERASE_AFTER_MS = 1500;
 
+/** How many times closing a workspace closes the runs at work in it, as new ones start meanwhile, before it gives up. */
+const CLOSE_ROUNDS = 3;
+/** Workspaces being closed (their runs are closing for now): a second Close of one waits for the first. @type {Set<string>} */
+const closing = new Set();
+
 /** A workspace's team runs that are at work: not closed for now. @param {Workspace} ws */
 const runsAtWork = ws => runsOf(ws).filter(run => run.state !== RUN_STATE.closed);
 
@@ -27,8 +32,12 @@ const runsAtWork = ws => runsOf(ws).filter(run => run.state !== RUN_STATE.closed
  */
 async function closeRuns(ws) {
   try {
-    // Asked again now: a run may have started, or ended, while the question was open.
-    await Promise.all(runsAtWork(ws).map(run => teamAction(run.id, TEAM_ACTION.closeForNow)));
+    // Read now, and again after each round: a run may have started, or ended, while the question was open or the
+    // others were closing.
+    for (let round = 0; round < CLOSE_ROUNDS && runsAtWork(ws).length; round++) {
+      await Promise.all(runsAtWork(ws).map(run => teamAction(run.id, TEAM_ACTION.closeForNow)));
+    }
+    if (runsAtWork(ws).length) throw new Error('another run started');
     return true;
   } catch (e) {
     showToast({ text: `“${ws.name}” stays open: a team run couldn't be closed (${/** @type {Error} */ (e).message})`, state: TOAST.failed });
@@ -51,8 +60,13 @@ export async function askCloseWorkspace(ws) {
     confirm: CLOSE_WORKSPACE_LABEL,
     option: 'Also erase its history: these terminals, their output and their commands',
   }) : false;
-  if (erase === null) return;
-  if (!(await closeRuns(ws))) return;
+  if (erase === null || closing.has(ws.id)) return;
+  if (working.length) {
+    closing.add(ws.id);
+    const closed = await closeRuns(ws).finally(() => closing.delete(ws.id));
+    // Gone meanwhile (closed another way): there's nothing left to close.
+    if (!closed || !state.workspaces.includes(ws)) return;
+  }
   closeWorkspace(ws);
   if (erase) eraseWorkspaceHistory(ws.name);
 }

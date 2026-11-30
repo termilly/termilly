@@ -271,14 +271,29 @@ internal sealed partial class TeamEngine
         }
     }
 
+    /// <summary>
+    /// Nothing more lands until the team branch is put right: the run pauses, and it's on you. Closed for now
+    /// meanwhile, it stays closed and is paused when it's resumed.
+    /// </summary>
+    private void PauseStuck(TeamRun run, RunTask task, string why)
+    {
+        if (run.State == RunStates.Closed)
+        {
+            run.ClosedFrom = RunStates.Paused;
+        }
+        else
+        {
+            run.State = RunStates.Paused;
+        }
+        Ask(run, InboxKinds.Stuck, task.Number, TeamParties.Termilly, $"#{task.Number} didn't land, and the team branch couldn't be put back ({why}). Fix it in {run.LandingFolder}, then Go on.");
+    }
+
     private void AfterLanding(TeamRun run, RunTask task, LandOutcome outcome)
     {
         TaskFlow.Landed(task, outcome.Ok, outcome.Why);
         if (outcome.Stuck)
         {
-            // Nothing more lands until the team branch is put right: the run pauses, and it's on you.
-            run.State = RunStates.Paused;
-            Ask(run, InboxKinds.Stuck, task.Number, TeamParties.Termilly, $"#{task.Number} didn't land, and the team branch couldn't be put back ({outcome.Why}). Fix it in {run.LandingFolder}, then Go on.");
+            PauseStuck(run, task, outcome.Why);
         }
         var builder = run.Members.FirstOrDefault(m => m.Task == task.Number && m.Role != TeamRoles.Reviewer);
         if (!outcome.Ok)

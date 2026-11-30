@@ -70,10 +70,14 @@ export const runsOf = ws => liveRuns().filter(run => workspaceOfRun(run) === ws)
  */
 function keepWorkspace(run) {
   const ws = workspaceOfRun(run);
-  if (!ws || ws.id === run.workspace || run.state === RUN_STATE.done) return;
-  run.workspace = ws.id;
-  teamAction(run.id, TEAM_ACTION.moveTo, { text: ws.id }).catch(() => {});
+  if (!ws || ws.id === run.workspace || run.state === RUN_STATE.done || moving.get(run.id) === ws.id) return;
+  moving.set(run.id, ws.id);
+  // The host's answer is the run with its workspace; one that fails is asked again when something next changes.
+  teamAction(run.id, TEAM_ACTION.moveTo, { text: ws.id }).catch(() => {}).finally(() => moving.delete(run.id));
 }
+
+/** Runs being moved, and where to: the same move isn't asked twice while the host hasn't answered. @type {Map<string, string>} */
+const moving = new Map();
 
 /** Asks the host for the teams and runs (once; after that they come as they change). */
 export function loadTeams() {

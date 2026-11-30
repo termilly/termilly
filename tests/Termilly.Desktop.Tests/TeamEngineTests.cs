@@ -661,7 +661,28 @@ public sealed class TeamEngineTests
         Assert.Equal(RunStates.Closed, run.State);
         Assert.Empty(_terms.Opened);
         _engine.Resume(run.Id);
-        Assert.Contains(_terms.Opened, o => o.Member == "orchestrator");
-        Assert.Contains(run.Pending, line => line.Text.Contains("Every task has landed", StringComparison.Ordinal));
+        // What waited goes with the prompt it resumes on: said once, not left for a turn's end that may not come.
+        var resumed = Assert.Single(_terms.Opened, o => o.Member == "orchestrator");
+        Assert.Contains("Every task has landed", resumed.Prompt);
+        Assert.Empty(run.Pending);
+    }
+
+    [Fact]
+    public async Task A_landing_that_cannot_be_undone_after_Close_for_now_stays_closed_and_resumes_paused()
+    {
+        var run = Approved();
+        _git.Hold = new TaskCompletionSource<LandOutcome>();
+        var landing = _engine.LandAsync(run.Id, 1);
+
+        _engine.CloseForNow(run.Id);
+        _terms.Opened.Clear();
+        _git.Hold.SetResult(new LandOutcome(false, "reset failed", Stuck: true));
+        await landing;
+
+        Assert.Equal(RunStates.Closed, run.State);
+        Assert.Empty(_terms.Opened);
+        Assert.Equal(InboxKinds.Stuck, _view.Asked[^1].Kind);
+        _engine.Resume(run.Id);
+        Assert.Equal(RunStates.Paused, run.State);
     }
 }

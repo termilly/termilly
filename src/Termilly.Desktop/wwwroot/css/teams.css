@@ -120,6 +120,7 @@ body.detached-window > .team-page { position: static; border: 0; border-radius: 
 .tm-ws-name { display: inline-flex; align-items: center; gap: 7px; }
 .tm-ws-name .tm-ws-dot { width: 10px; height: 10px; }
 .tm-goal-chips { display: flex; flex-wrap: wrap; gap: 6px; padding: 12px 14px 0; }
+.tm-goal-chips:empty { display: none; }
 .tm-goal-chip { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; height: 26px; padding: 0 6px 0 8px; border: 1px solid var(--border-strong); border-radius: 7px; background: var(--raised-2); color: var(--text-strong); font-size: 12.5px; }
 .tm-goal-chip > span:not(.ic) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tm-goal-chip .ic { color: var(--muted); }
