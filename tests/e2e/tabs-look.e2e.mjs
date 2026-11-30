@@ -75,6 +75,14 @@ async function underlined(app, selector, where) {
   assert.ok(tab.shadow.includes(tab.accent), `${where}: the line is the accent colour: ${tab.shadow}`);
 }
 
+/** How long the window is given to draw what just changed before its picture is taken (ms): a picture is of the screen, not the page. */
+const PAINT_MS = 400;
+/** A picture for the eye, once the screen shows what the page has. */
+async function picture(app, name) {
+  await app.eval((t, ms) => new Promise(resolve => setTimeout(resolve, ms)), PAINT_MS);
+  await app.screenshot(name);
+}
+
 const corners = app => app.eval((t, sel) => globalThis.getComputedStyle(t.$(sel)).borderTopLeftRadius, TEAM_PAGE);
 const layout = (app, value) => app.eval(async (t, v) => (await t.import('preferences.js')).updateSettings('interface', { layout: v }), value);
 
@@ -94,7 +102,7 @@ test('a choice is words with an accent line under the picked one; a team page is
     assert.match(choice.picked.shadow, PICKED_LINE, 'the picked one has a line under it');
     assert.ok(choice.picked.shadow.includes(choice.accent), `the line is the accent colour: ${choice.picked.shadow}`);
     assert.ok(!choice.other.includes(choice.accent), `an unpicked one has no accent line: ${choice.other}`);
-    await app.screenshot('choice');
+    await picture(app, 'choice');
 
     // Picked by sight: colour swatches and icons keep their frame, and an icon its box.
     assert.equal((await sample(app, { cls: 'swatch-choice' })).frame, FRAME, 'colour swatches keep their frame');
@@ -106,12 +114,12 @@ test('a choice is words with an accent line under the picked one; a team page is
     await app.eval(async t => (await t.import('settings.js')).openSettings('appearance'));
     await app.waitFor(SECTION_TAB);
     await underlined(app, SECTION_TAB, 'Appearance');
-    await app.screenshot('appearance-tabs');
+    await picture(app, 'appearance-tabs');
     await app.eval(async t => (await t.import('settings.js')).toggleSettings());
     await app.eval(async t => (await t.import('notepad.js')).toggleNotepadFromKeys());
     await app.waitFor(PAGE_TAB);
     await underlined(app, PAGE_TAB, 'Notepad');
-    await app.screenshot('notepad-tabs');
+    await picture(app, 'notepad-tabs');
     await app.eval(async t => (await t.import('notepad.js')).toggleNotepadFromKeys());
 
     await app.eval(async t => (await t.import('teampage.js')).openStart((await t.import('store.js')).state.activeId));
@@ -120,7 +128,7 @@ test('a choice is words with an accent line under the picked one; a team page is
     assert.notEqual(normal, NONE, 'round corners in Normal');
     await layout(app, 'minimal');
     await until(async () => (await corners(app)) === NONE, 'the team page square in Minimal');
-    await app.screenshot('team-page-minimal');
+    await picture(app, 'team-page-minimal');
     await layout(app, 'normal');
     await until(async () => (await corners(app)) === normal, 'round again in Normal');
     failed = false;
