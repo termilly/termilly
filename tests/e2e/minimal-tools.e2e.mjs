@@ -48,6 +48,23 @@ const showExplorer = app => app.eval(async t => {
 });
 const closeExplorer = app => app.eval(async t => (await t.import('preview.js')).closePreview());
 
+/** A tool docked on the right, in use in Minimal: a shadow 1px to its left and no wider (the line's own place). */
+const LINE_BESIDE = /-1px 0px 0px 0px/;
+
+/** What marks a tool as in use once something in it has the keys: its own shadow, and what's drawn over it. */
+const inUseEdge = (app, tool) => app.eval((t, sel) => {
+  const panel = t.$(sel);
+  const css = (/** @type {string} */ pseudo) => globalThis.getComputedStyle(panel, pseudo || undefined);
+  panel.querySelector('button:not([disabled]), textarea, input')?.focus();
+  const probe = panel.ownerDocument.createElement('i');
+  probe.style.color = 'var(--accent)';
+  panel.append(probe);
+  const accent = globalThis.getComputedStyle(probe).color;
+  probe.remove();
+  const over = css('::after');
+  return { own: css('').boxShadow, over: over.content === 'none' ? 'none' : over.boxShadow, accent };
+}, tool.panel);
+
 /** Each tool, opened alone, sits as `minimal` says it should there, or as in Normal; closed again after. */
 async function eachTool(app, minimal) {
   const gap = minimal ? MINIMAL_GAP : NORMAL_GAP;
@@ -60,6 +77,13 @@ async function eachTool(app, minimal) {
     assert.equal(got.radius === '0px', minimal, `${tool.name}: corners ${got.radius}`);
     const head = minimal ? NAME_LINE : tool.normalHead;
     if (head) assert.equal(got.head, head, `${tool.name}: title bar`);
+    // In use: in Minimal the 1px line beside it turns accent, drawn outside the tool and never on it.
+    const edge = await inUseEdge(app, tool);
+    if (minimal) {
+      assert.equal(edge.over, 'none', `${tool.name}: nothing is drawn over the tool in use`);
+      assert.match(edge.own, LINE_BESIDE, `${tool.name}: the line beside it, 1px, outside`);
+      assert.ok(!edge.own.includes('inset') && edge.own.includes(edge.accent), `${tool.name}: an accent line outside it: ${edge.own}`);
+    }
     // A picture of each, in use and not, for the eye: the line between it and the terminals.
     await app.screenshot(`${minimal ? 'minimal' : 'normal'}-${tool.name.replace(/\W+/g, '-').toLowerCase()}-in-use`);
     await app.eval(t => t.$('.xterm textarea').focus());
