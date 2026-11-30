@@ -1,7 +1,7 @@
 // @ts-check
 // Only the opt-in host driver sends test:eval. Importing this module never evaluates test code.
 import * as screen from './testscreen.js';
-import { onHost, send } from './host.js';
+import { onHost, send, receiveFromHost } from './host.js';
 import { HOST, PAGE } from './protocol.js';
 import { openDocuments, hereDoc } from './windows.js';
 
@@ -141,6 +141,11 @@ const helpers = Object.freeze({
   /** @param {string} selector */
   fontSize: selector => screen.fontSize(required(selector)),
   click, dblclick, contextmenu, type, key: pressKey, waitFor,
+  /**
+   * The host's message, as if it sent it: what the system's file dialog leads to (a file picked and read).
+   * @param {string} messageType @param {object} message
+   */
+  fromHost: (messageType, message) => receiveFromHost({ ...message, type: messageType }),
   /** @param {string} path */
   import: path => bundled[path.replace(/^\.\//, '')] ?? import(new URL(path, import.meta.url).href),
 });
