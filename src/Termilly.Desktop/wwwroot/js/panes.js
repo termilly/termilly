@@ -134,11 +134,13 @@ const dragGhost = byId('drag-ghost');
 /** @type {Map<string, HTMLElement>} */
 const layers = new Map(); // workspace id -> layer element
 
-/** The terminal with the keys: none while a page covers the workspace (its shortcuts must not reach a terminal out of sight). */
 export const focusedTab = () => {
-  const ws = front ? null : activeWs();
+  const ws = activeWs();
   return ws ? state.tabs.get(/** @type {string} */ (ws.focusId)) ?? null : null;
 };
+
+/** Whether a page covers the active workspace: its focused terminal is out of sight then. */
+export const isCovered = () => !!front;
 
 /** @param {Workspace} ws */
 function layerOf(ws) {

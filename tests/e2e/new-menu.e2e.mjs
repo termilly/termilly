@@ -107,7 +107,8 @@ step('a shell picked from the title bar\'s + opens in the workspace in front', a
 step('a workspace\'s row has a + in place of its shortcut, which is its tooltip; its menu makes things in that workspace', async () => {
   const second = await app.eval(async t => (await t.import('workspaces.js')).createWorkspace({ name: 'second' }).id);
   const first = (await workspaces()).list[0].id;
-  await app.waitFor(`#ws-list .ws-row[data-ws="${second}"] [data-new-in]`);
+  await app.waitFor(`#ws-list .ws-row[data-ws="${second}"]`);
+  assert.equal(await app.eval((t, id) => t.$$(`#ws-list .ws-row[data-ws="${id}"] [data-new-in]`).length, second), 1);
   await app.click(`#ws-list .ws-row[data-ws="${first}"]`);
   assert.equal(await app.eval(t => t.$$('#ws-list .ws-key').length), 0, 'the shortcut is no longer drawn on the row');
   assert.equal(await app.eval((t, id) => t.$(`#ws-list .ws-row[data-ws="${id}"]`).title, first), 'Ctrl+Alt+1');

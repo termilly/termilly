@@ -133,6 +133,8 @@ export function entryDetail(tab) {
  */
 function take(tab) {
   const key = keyOf(tab);
+  // Its terminal is gone already (closed as its agent said its last word): a note for it would have nothing to show.
+  if (!state.tabs.has(tab.id)) return;
   if (rank(tab) === null || cleared.has(key) || notes.some(n => n.key === key)) return;
   const a = /** @type {AgentInfo} */ (tab.agent);
   const note = { key, tabId: tab.id, state: a.state, activity: activityOf(tab), detail: entryDetail(tab), at: a.at ?? Date.now() };

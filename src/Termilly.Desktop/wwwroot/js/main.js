@@ -15,7 +15,7 @@ import { scriptsLoaded } from './startuplog.js';
 import { setFocusRestorer } from './popups.js';
 import { setKeyHandler, scheduleFit, clearActivity, keptRunning, holdOpening, openHeld } from './terminals.js';
 import { consoleDefaults } from './consolecolors.js';
-import {
+import { isCovered,
   newTab, closeTab, focusedTab, splitFocused, moveFocus, renderAll, switchWorkspace, restoreFocus, noteOutput, agentReported,
   cycleGroupTab, moveAllToTabs, reopenWindows, setAsideTab, DIRECTION,
 } from './panes.js';
@@ -153,16 +153,22 @@ const changeShortcutOn = () => state.settings.changes.enabled && state.settings.
 
 // ---- Commands (buttons, shortcuts and the search palette) ----
 
+/**
+ * The focused terminal, for a command that changes it: none while a page covers it (a team run's), so a shortcut
+ * pressed there doesn't close or change a terminal out of sight.
+ */
+const terminalInSight = () => (isCovered() ? null : focusedTab());
+
 /** The app's commands, by name (a data-command button names one). */
 const commands = {
   newTerminal: () => newTab(),
   splitRight: () => splitFocused(SPLIT.row),
   splitDown: () => splitFocused(SPLIT.column),
-  closeTerminal: () => { const tab = focusedTab(); if (tab) closeTab(tab); },
-  setAsideTerminal: () => { const tab = focusedTab(); if (tab) setAsideTab(tab); },
-  renameTerminal: () => { const tab = focusedTab(); if (tab) beginRename(tab); },
+  closeTerminal: () => { const tab = terminalInSight(); if (tab) closeTab(tab); },
+  setAsideTerminal: () => { const tab = terminalInSight(); if (tab) setAsideTab(tab); },
+  renameTerminal: () => { const tab = terminalInSight(); if (tab) beginRename(tab); },
   tagTerminal: () => {
-    const tab = focusedTab();
+    const tab = terminalInSight();
     if (tab) {
       openTagPicker(tab, /** @type {Element} */ (/** @type {TabView} */ (tab.view).header.querySelector(TAG_BUTTON)));
     }

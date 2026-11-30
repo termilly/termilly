@@ -222,7 +222,8 @@ button.tm-mem:hover { border-color: var(--hover-border); }
 .tm-act-head:hover { background: var(--hover); }
 .tm-act-head .ic svg { width: 12px; height: 12px; fill: none; stroke: currentColor; transition: transform 0.15s; }
 .tm-acts { flex: 1; min-height: 0; overflow-y: auto; padding: 8px 10px; display: flex; flex-direction: column; gap: 5px; }
-.tm-act { display: flex; gap: 8px; color: var(--muted); font-size: 12px; line-height: 1.35; }
+.tm-act { display: flex; gap: 8px; color: var(--muted); font-size: 12px; line-height: 1.35; overflow-wrap: anywhere; }
+.tm-act > span { min-width: 0; }
 .tm-act time { flex: none; padding-top: 1px; color: var(--faint); font: 11px var(--mono); }
 .tm-act b { color: var(--text); font-weight: 600; }
 .tm-act.you, .tm-act.you b { color: var(--attention); }
