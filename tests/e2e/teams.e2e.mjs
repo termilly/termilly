@@ -295,7 +295,7 @@ step('mock-ups to pick from and a task with no report can be answered in the not
     const run = teams.runs.at(-1);
     const ask = (kind, id) => ({ id, kind, task: 1, from: 'orchestrator', text: kind, choices: [], recommended: null, at: '', forYou: true, answer: null });
     const kept = run.inbox;
-    run.inbox = [ask('design', 'ask-design'), ask('noReport', 'ask-quiet')];
+    run.inbox = [ask('design', 'ask-design'), ask('no-report', 'ask-quiet')];
     const holder = t.$('body').ownerDocument.createElement('div');
     holder.innerHTML = teamsFeedHtml();
     run.inbox = kept;
