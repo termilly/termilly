@@ -49,7 +49,7 @@ setSerialRerender(() => redrawIfShowing(SECTION.serial));
  */
 const DOCS = Object.freeze({
   [SECTION.appearance]: 'themes', [SECTION.appearanceBackground]: 'themes', [SECTION.appearanceText]: 'themes', [SECTION.appearanceLayout]: 'themes', [SECTION.terminal]: 'terminals', [SECTION.notifications]: 'notifications', [SECTION.ssh]: 'ssh', [SECTION.serial]: 'serial',
-  [SECTION.workspaces]: 'workspaces', [SECTION.actions]: 'actions', [SECTION.changes]: 'changes', [SECTION.privacy]: 'encryption', [SECTION.history]: 'encryption', [SECTION.phone]: 'phone',
+  [SECTION.workspaces]: 'workspaces', [SECTION.teams]: 'teams', [SECTION.actions]: 'actions', [SECTION.changes]: 'changes', [SECTION.privacy]: 'encryption', [SECTION.history]: 'encryption', [SECTION.phone]: 'phone',
   [SECTION.plugins]: 'plugins', [SECTION.keyboard]: 'shortcuts', [SECTION.about]: 'updates',
 });
 

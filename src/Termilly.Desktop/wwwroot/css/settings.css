@@ -30,7 +30,7 @@
 .set-close:hover { background: var(--hover); color: var(--text); }
 .set-close svg { width: 12px; height: 12px; stroke-width: 1.4; }
 /* Help sits before Close: it takes the push to the right, Close follows it. */
-.set-help + .set-close { margin-left: 2px; }
+.set-help:not([hidden]) + .set-close { margin-left: 2px; }
 /* A section’s own buttons (Settings › Actions), first on the left, last on the right; they don’t scroll. */
 .set-tools { display: flex; flex: none; justify-content: space-between; align-items: center; padding: 10px calc(24px + var(--set-scrollbar)) 10px 24px; border-bottom: 1px solid var(--border); }
 .set-tools[hidden] { display: none; }

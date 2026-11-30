@@ -155,7 +155,7 @@ body.detached-window > .team-page { position: static; border: 0; border-radius: 
 .tm-def.on { border-color: var(--accent); color: var(--text-strong); }
 .tm-def-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tm-team-list .tm-add-member { margin: 0 6px; }
-.set-teams .tm-form { border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
+.set-teams :is(.tm-form-head, .tm-form-body, .tm-form-foot) { padding-left: 0; padding-right: 0; }
 .set-teams .tm-form-body { overflow: visible; }
 
 /* A team made or changed: a head, the fields, and the buttons at the foot. */
