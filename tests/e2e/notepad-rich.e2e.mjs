@@ -181,3 +181,29 @@ test('Rich: a part it can\'t write back survives every edit that would take it i
     await app?.stop({ failed });
   }
 });
+
+test('Rich: typing <!-- above a part it can\'t write back is taken back; reopened, that part still shows on its own', async () => {
+  let app, failed = true;
+  try {
+    app = await startApp({ name: 'notepad-rich-typed-comment' });
+    await app.waitFor('.xterm');
+    await openRich(app, PROTECTED);
+    await clearToasts(app);
+    await caretAfter(app, 'before');
+    for (const c of '<!--') await typeText(app, c);
+    await app.waitFor('.toast', { text: REFUSED });
+    const text = await pageText(app);
+    assert.doesNotMatch(text, /<!--\n/);
+    assert.equal(text, PROTECTED.replace('before', 'before<!-'));
+    // Reopened through the view switch: Source, then Rich again, drawn from the page's text.
+    await app.click('[data-md-view="source"]');
+    await app.click('[data-md-view="rich"]');
+    await app.waitFor('.np-preview.md-editing');
+    const kept = await app.eval(t => t.$$('.np-preview .md-keep').map(k => k.textContent));
+    assert.ok(kept.some(words => words.includes('relative')), 'the relative link\'s paragraph is still a block of its own');
+    assert.match(await app.eval(t => t.$('.np-preview').textContent), /after/);
+    failed = false;
+  } finally {
+    await app?.stop({ failed });
+  }
+});

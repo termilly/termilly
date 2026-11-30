@@ -79,6 +79,7 @@ export class RichEditor {
   #text = '';
   /** @type {MdChunk[]} */ #chunks = [];
   #tail = '';
+  /** Where the blocks kept as written are in the page's text. @type {{ from: number, to: number }[]} */ #kept = [];
   /** Each block's HTML as drawn: a block that still has it isn't edited. @type {string[]} */ #drawn = [];
   /** The selection last made in the view, for commands and a focus coming back. @type {Range | null} */ #range = null;
   #history;
@@ -162,6 +163,7 @@ export class RichEditor {
     }).join('');
     for (const box of /** @type {NodeListOf<HTMLInputElement>} */ (this.el.querySelectorAll(`[${CHUNK_ATTR}]:not(.${KEEP_CLASS}) ${CHECKBOX}`))) box.disabled = false;
     this.#drawn = [...this.el.children].map(child => child.innerHTML);
+    this.#kept = chunks.filter((_, i) => isKept(this.el.children[i])).map(({ from, to }) => ({ from, to }));
     this.#chunks = chunks;
     this.#tail = tail;
     this.#text = text;
@@ -321,11 +323,27 @@ export class RichEditor {
 
   /** What was typed (or a task box ticked) read back into the page's text. @param {boolean} typing */
   #changed(typing) {
-    const { text } = this.#read();
+    const { text, kept } = this.#read();
     if (text === this.#text) return;
+    // Typed by the browser, so checked after the fact: an edit that would take a kept block in (a comment or a fence
+    // opened above it) is taken back before it reaches the page's text.
+    if (!keepsKept(this.#kept, this.#text, text, null)) return this.#takeBack();
     this.#text = text;
+    this.#kept = kept;
     this.#onEdit(text);
     this.#history.record({ text, caret: this.#caretCount() }, typing);
+  }
+
+  /** The view drawn again from the page's text as it was, the caret where it is now, and the edit refused. */
+  #takeBack() {
+    const caret = this.#caretCount();
+    this.#draw(this.#text);
+    const point = pointAt(this.el, caret, false);
+    const range = this.#doc.createRange();
+    range.setStart(point.node, point.offset);
+    this.#range = range;
+    this.focus();
+    this.#refuse();
   }
 
   /** Undo (or Redo): the page as it was, the caret where it was then. @param {boolean} back */
