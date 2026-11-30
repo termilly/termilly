@@ -20,7 +20,7 @@ export function quotePaths(paths, shell) {
 export function quotePath(path, shell) {
   switch (shell) {
     case PROFILE_ICON.powerShell:
-      return `'${path.replace(/'/g, "''")}'`;
+      return powerShellQuoted(path);
     case PROFILE_ICON.bash:
       return single(toPosix(path, ''));
     case PROFILE_ICON.wsl:
@@ -37,7 +37,7 @@ export function quotePath(path, shell) {
  */
 export function wslLinuxPath(path) {
   const m = /^\\\\wsl(?:\.localhost|\$)\\[^\\]+((?:\\.*)?)$/i.exec(path);
-  return m ? m[1].replace(/\\/g, '/').replace(/(.)\/$/, '$1') || '/' : null;
+  return m ? m[1].replace(/\\/g, '/').replace(/(?<=.)\/$/, '') || '/' : null;
 }
 
 /**
@@ -49,6 +49,15 @@ function toPosix(path, prefix) {
   const m = /^([A-Za-z]):[\\/](.*)$/.exec(path);
   return m ? `${prefix}/${m[1].toLowerCase()}/${m[2].replace(/\\/g, '/')}` : path.replace(/\\/g, '/');
 }
+
+/**
+ * The characters PowerShell reads as a single quote: the plain one and the four curly ones (a word processor's, or an
+ * agent's prose). Any of them ends a single-quoted string, so each is doubled inside one.
+ */
+const POWERSHELL_QUOTES = /[\u0027\u2018\u2019\u201A\u201B]/g;
+
+/** A word as one single-quoted PowerShell argument. @param {string} text */
+const powerShellQuoted = text => `'${text.replace(POWERSHELL_QUOTES, quote => quote + quote)}'`;
 
 /** @param {string} text */
 const single = text => `'${text.replace(/'/g, `'\\''`)}'`;
@@ -71,7 +80,7 @@ export function quoteArg(word, shell) {
   if (/^[\w@%+=:,./\\-]+$/.test(word)) return word;
   switch (shell) {
     case PROFILE_ICON.powerShell:
-      return `'${word.replace(/'/g, "''")}'`;
+      return powerShellQuoted(word);
     case PROFILE_ICON.bash:
     case PROFILE_ICON.wsl:
     case PROFILE_ICON.ssh:
