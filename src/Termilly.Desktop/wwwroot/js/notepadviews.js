@@ -41,3 +41,31 @@ export const isMarkdownFile = path => MARKDOWN_FILE.test(path.split(/[\\/]/).pop
  * @param {string} path
  */
 export const markdownForFile = (markdown, path) => isMarkdownFile(path) || markdown;
+
+/**
+ * How a Markdown page shows: its Markdown (Source), the Markdown beside the page as it reads (Split), or only the page
+ * as it reads (Rich: a preview until the page can be written in there).
+ */
+export const MD_VIEW = Object.freeze({ source: 'source', split: 'split', rich: 'rich' });
+/** @typedef {typeof MD_VIEW[keyof typeof MD_VIEW]} MdView */
+const MD_VIEWS = Object.freeze(Object.values(MD_VIEW));
+
+/**
+ * A page's Markdown view: as the page set it, else Source; a page that isn't Markdown always shows its text.
+ * @param {Partial<NotepadPage> | null | undefined} page
+ * @returns {MdView}
+ */
+export function mdViewOf(page) {
+  if (!page?.markdown) return MD_VIEW.source;
+  const kept = /** @type {MdView} */ (page.mdView);
+  return MD_VIEWS.includes(kept) ? kept : MD_VIEW.source;
+}
+
+/**
+ * Sets a page's Markdown view (the view switch); anything that isn't a view leaves it as it was.
+ * @param {NotepadPage} page
+ * @param {string} view
+ */
+export function setMdView(page, view) {
+  if (MD_VIEWS.includes(/** @type {MdView} */ (view))) page.mdView = view;
+}

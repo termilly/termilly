@@ -19,7 +19,8 @@ import { copyOut as copyFrom, textBoxMenu } from './textmenu.js';
 import { dockPanel, NOTEPAD_DOCK } from './dockpanel.js';
 import { padView, NP_FONT } from './notepadview.js';
 import { addToTodoItem } from './todomenu.js';
-import { VIEW_DEFAULTS, CARRIED_VIEWS, viewOf, markdownForFile } from './notepadviews.js';
+import { VIEW_DEFAULTS, CARRIED_VIEWS, viewOf, markdownForFile, mdViewOf, setMdView } from './notepadviews.js';
+import { padPreview } from './notepadpreview.js';
 
 /** @typedef {import('./store.js').NotepadPage} NotepadPage */
 /** @typedef {import('./notepadviews.js').ViewSwitch} ViewSwitch */
@@ -91,10 +92,12 @@ panel.innerHTML = `
     <span class="np-sep"></span>
     <button class="pane-btn np-toggle" data-np="${NOTEPAD_ACTION.markdown}" title="Markdown">${TOOL_ICONS.markdown}</button>
   </div>
-  <div class="np-editor"><textarea class="np-text" spellcheck="false" autocomplete="off" autocapitalize="off" autocorrect="off"></textarea>
+  <div class="np-mdbar files-tools" hidden></div>
+  <div class="np-body"><div class="np-editor"><textarea class="np-text" spellcheck="false" autocomplete="off" autocapitalize="off" autocorrect="off"></textarea>
     <div class="np-empty" hidden><p>No pages</p><span class="np-empty-actions">
       <button class="btn primary" data-np="${NOTEPAD_ACTION.newPage}">New page</button>
       <button class="btn" data-np="${NOTEPAD_ACTION.open}">Open a file</button></span></div></div>
+    <div class="np-preview gh-md" tabindex="0" hidden></div></div>
   <div class="np-status" hidden></div>`;
 byId(WORKSPACE_ID).append(panel);
 const tabsEl = find(panel, '.np-tabs');
@@ -125,6 +128,22 @@ const view = padView(area, find(panel, '.np-status'), {
   numbers: () => viewOn(NOTEPAD_ACTION.numbers),
   highlight: () => viewOn(NOTEPAD_ACTION.highlight),
 });
+const preview = padPreview({
+  body: find(panel, '.np-body'), area, preview: find(panel, '.np-preview'), bar: find(panel, '.np-mdbar'),
+  markdown: () => !!activePage() && viewOn(NOTEPAD_ACTION.markdown),
+  view: () => mdViewOf(activePage()),
+  setView: mdView => {
+    const page = activePage();
+    if (!page) return;
+    setMdView(page, mdView);
+    persist();
+    applyView();
+    focusPage();
+  },
+  openUrl: url => send(PAGE.openUrl, { url }),
+});
+/** The caret into the page shown: its text box, or the page as it reads when only that shows. */
+const focusPage = () => preview.focusTarget().focus();
 const button = byId('notepad-button');
 // Its title bar starts with the toolbar button's icon, as a window's does.
 find(panel, '.np-icon').innerHTML = /** @type {Element} */ (button.firstElementChild).outerHTML;
@@ -170,18 +189,15 @@ function render() {
   toolbar.hidden = !page;
   tabBar.hidden = !page;
   emptyEl.hidden = !!page;
+  if (page) area.setSelectionRange(page.caret ?? 0, page.caretEnd ?? page.caret ?? 0);
   applyView();
-  if (page) {
-    area.setSelectionRange(page.caret ?? 0, page.caretEnd ?? page.caret ?? 0);
-    area.scrollTop = page.scroll ?? 0;
-  }
   view.refresh();
   tabsEl.querySelector('.on')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
 }
 
 /**
- * The page's view as it's set (links or plain text, word wrap, line numbers, its caret's line): the switches pressed
- * or not, the page drawn again.
+ * The page's view as it's set (links or plain text, word wrap, line numbers, its caret's line, Source, Split or
+ * Preview): the switches pressed or not, the page drawn again, scrolled to where it was left.
  */
 function applyView() {
   editor.classList.toggle('with-links', linksOn());
@@ -193,6 +209,8 @@ function applyView() {
   }
   links.refresh();
   view.refresh();
+  // Where the page was left, put back before Split follows it (the text box hidden in Preview kept no place of its own).
+  preview.refresh({ sourceScroll: activePage()?.scroll ?? 0 });
 }
 
 /**
@@ -205,7 +223,7 @@ function toggleView(what) {
   page[what] = !viewOn(what);
   persist();
   applyView();
-  area.focus();
+  focusPage();
 }
 
 /**
@@ -219,7 +237,7 @@ function show({ quiet = false, here = false } = {}) {
   dock.setOpen(true);
   render();
   if (reopens) return dock.reopenWindow();
-  if (!quiet) (activePage() ? area : find(panel, `.np-empty [data-np="${NOTEPAD_ACTION.newPage}"]`)).focus();
+  if (!quiet) (activePage() ? preview.focusTarget() : find(panel, `.np-empty [data-np="${NOTEPAD_ACTION.newPage}"]`)).focus();
 }
 
 /** The Notepad on or off (the title bar's button, the palette); in a window of its own, that window to the front. */
@@ -230,7 +248,7 @@ const NOTEPAD_HANDLE = '.files-title';
 
 const dock = dockPanel({
   panel, head, key: WINDOW_KEY, name: NAME, icon: /** @type {Element} */ (button.firstElementChild).outerHTML, handle: NOTEPAD_HANDLE,
-  dockVar: NOTEPAD_DOCK, stored: () => state.notepad, button, show, render, focus: () => area.focus(),
+  dockVar: NOTEPAD_DOCK, stored: () => state.notepad, button, show, render, focus: focusPage,
 });
 
 /** The Notepad on or off from its shortcut (Ctrl+Shift+M): opened with no pages, it starts one to type into at once. */
@@ -255,7 +273,7 @@ function pick(id) {
   state.notepad.activeId = id;
   persist();
   render();
-  area.focus();
+  focusPage();
 }
 
 /**
@@ -280,7 +298,7 @@ async function closePage(id) {
   // The last one leaves the Notepad open with no page: New page and Open a file show instead.
   persist();
   render();
-  if (activePage()) area.focus();
+  if (activePage()) focusPage();
 }
 
 /**

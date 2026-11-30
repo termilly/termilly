@@ -1,0 +1,30 @@
+/* ---- A Markdown page in the Notepad (js/notepadpreview.js): its row under the toolbar, with the view switch on its
+   right, and the page as it reads beside the Markdown (Split) or in its place (Preview). ---- */
+.np-mdbar { container-type: inline-size; padding: 3px 6px; border-bottom: 1px solid var(--border); }
+.np-mdbar[hidden] { display: none; }
+/* The view switch: a small seg (base.css) on the row's right edge, words when there's room, its icons when narrow. */
+.np-views { flex: none; margin-left: auto; gap: 2px; padding: 2px; border-radius: 6px; }
+.np-views button { display: inline-flex; align-items: center; height: 20px; padding: 0 8px; border-radius: 4px; font-size: 11.5px; }
+.np-views svg { display: none; width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1; }
+@container (max-width: 300px) {
+  .np-views button { padding: 0 3px; }
+  .np-views svg { display: block; }
+  .np-view-word { display: none; }
+}
+
+/* The Markdown and the page side by side, or one over the other when too narrow for that (md-stacked). */
+.np-body { display: flex; flex: 1; min-height: 0; }
+.np-body.md-stacked { flex-direction: column; }
+.np-body.md-rich > .np-editor { display: none; }
+.np-preview[hidden] { display: none; }
+.np-preview.gh-md { flex: 1; min-width: 0; min-height: 0; padding: 8px 14px; overflow: auto; outline: none; font-size: var(--np-size, 13px); }
+.np-body.md-split > .np-preview { border-left: 1px solid var(--border); }
+.np-body.md-split.md-stacked > .np-preview { border-top: 1px solid var(--border); border-left: 0; }
+/* Its text in step with the Notepad's size (Ctrl+wheel): headings and code grow with it. */
+.np-preview.gh-md h1 { font-size: 1.6em; }
+.np-preview.gh-md h2 { font-size: 1.35em; }
+.np-preview.gh-md h3 { font-size: 1.15em; }
+.np-preview.gh-md h4, .np-preview.gh-md h5, .np-preview.gh-md h6 { font-size: 1em; }
+.np-preview.gh-md code, .np-preview.gh-md .md-code { font-size: .92em; }
+.np-preview.gh-md table { font-size: .95em; }
+.np-preview.gh-md .md-task input { accent-color: var(--accent); }
