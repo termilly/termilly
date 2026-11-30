@@ -124,6 +124,10 @@ internal sealed record TeamRun
     public string State { get; set; } = RunStates.Planning;
     public bool ShowTerminals { get; init; }
     public RunTodo? Todo { get; set; }
+    /// <summary>The other To do tasks picked for the run: in progress with it, done when its goal is closed.</summary>
+    public IReadOnlyList<string> AlsoTodo { get; init; } = [];
+    /// <summary>The workspace it was started in, where the sidebar lists it; none yet for a run an agent started.</summary>
+    public string? Workspace { get; set; }
     public List<RunTask> Tasks { get; init; } = [];
     public List<RunMember> Members { get; init; } = [];
     public List<InboxItem> Inbox { get; init; } = [];

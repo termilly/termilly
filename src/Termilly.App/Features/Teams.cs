@@ -70,7 +70,7 @@ internal sealed class TeamsHandler(PageChannel page, TeamEngine engine, ITeamDef
             try
             {
                 var todo = m.TodoTask is { Length: > 0 } t ? new RunTodo(t, m.TodoOwner) : null;
-                var run = engine.Start(new RunStart(m.TeamId, m.Goal, m.Folder, m.BaseBranch, m.Check, m.Show, todo));
+                var run = engine.Start(new RunStart(m.TeamId, m.Goal, m.Folder, m.BaseBranch, m.Check, m.Show, todo, Workspace: m.Workspace, Also: m.AlsoTasks));
                 page.Post(new ToPage.TeamStarted(m.RequestId, run.Id, null));
             }
             catch (Exception e) when (e is TeamRuleException or IOException)
@@ -116,6 +116,7 @@ internal sealed class TeamsHandler(PageChannel page, TeamEngine engine, ITeamDef
             case TeamActions.Resume: engine.Resume(m.Run); break;
             case TeamActions.Retry when m.Task is { } n: engine.Retry(m.Run, n); break;
             case TeamActions.Show: engine.Show(m.Run, m.Member ?? "", m.Shown); break;
+            case TeamActions.MoveTo when m.Text is { Length: > 0 } workspace: engine.MoveTo(m.Run, workspace); break;
             default: throw new TeamRuleException($"Unknown action {m.Action}.");
         }
     }

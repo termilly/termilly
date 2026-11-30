@@ -59,9 +59,19 @@ public sealed class TeamEngineTests
     private sealed class Todo : ITeamTodo
     {
         public List<string> Log { get; } = [];
+        /// <summary>Which task each call was for: "progress todo1", "done todo1".</summary>
+        public List<string> ByTask { get; } = [];
         public void SetSteps(string task, IReadOnlyList<RunTask> steps) => Log.Add($"steps {steps.Count}");
-        public void Done(string task) => Log.Add("done");
-        public void InProgress(string task) => Log.Add("progress");
+        public void Done(string task)
+        {
+            Log.Add("done");
+            ByTask.Add($"done {task}");
+        }
+        public void InProgress(string task)
+        {
+            Log.Add("progress");
+            ByTask.Add($"progress {task}");
+        }
         public string Add(string owner, string title, string details)
         {
             Log.Add($"add {owner}: {title}");
@@ -588,5 +598,44 @@ public sealed class TeamEngineTests
 
         Assert.Equal(RunStates.Done, run.State);
         Assert.Contains("done", _todo.Log);
+    }
+
+    [Fact]
+    public void A_run_keeps_the_workspace_it_was_started_in()
+    {
+        var run = _engine.Start(new RunStart(BuiltInTeams.FullId, "Export pages", "D:/repo", "", "", false, new RunTodo("todo1", "w1"), Workspace: "w1"));
+
+        Assert.Equal("w1", run.Workspace);
+    }
+
+    [Fact]
+    public void A_run_with_no_workspace_can_be_given_one()
+    {
+        var run = _engine.Start(new RunStart(BuiltInTeams.FullId, "Export pages", "D:/repo", "", "", false, null));
+        Assert.Null(run.Workspace);
+
+        _engine.MoveTo(run.Id, "w2");
+
+        Assert.Equal("w2", run.Workspace);
+    }
+
+    [Fact]
+    public void The_other_To_do_tasks_picked_for_a_run_go_in_progress_with_it_and_are_done_when_its_goal_is_closed()
+    {
+        var run = _engine.Start(new RunStart(BuiltInTeams.FullId, "Export pages", "D:/repo", "", "", false, new RunTodo("todo1", "w1"), Also: ["todo2", "todo3"]));
+
+        Assert.Equal(["progress todo1", "progress todo2", "progress todo3"], _todo.ByTask);
+        _engine.CloseGoal(run.Id);
+
+        Assert.Equal(["done todo1", "done todo2", "done todo3"], _todo.ByTask.Where(l => l.StartsWith("done", StringComparison.Ordinal)));
+    }
+
+    [Fact]
+    public void A_task_picked_along_for_one_run_cant_start_another()
+    {
+        _engine.Start(new RunStart(BuiltInTeams.FullId, "Export pages", "D:/repo", "", "", false, new RunTodo("todo1", "w1"), Also: ["todo2"]));
+
+        Assert.Throws<TeamRuleException>(() => _engine.Start(new RunStart(BuiltInTeams.FullId, "Print pages", "D:/repo", "", "", false, new RunTodo("todo2", "w1"))));
+        Assert.Throws<TeamRuleException>(() => _engine.Start(new RunStart(BuiltInTeams.FullId, "Print pages", "D:/repo", "", "", false, new RunTodo("todo9", "w1"), Also: ["todo1"])));
     }
 }

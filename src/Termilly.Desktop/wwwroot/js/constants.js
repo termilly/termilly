@@ -234,6 +234,7 @@ export const TEAM_ACTION = Object.freeze({
   resume: 'resume',
   retry: 'retry',
   show: 'show',
+  moveTo: 'moveTo',
 });
 
 /** C#: AgentSources (Messaging/Agents.cs). */

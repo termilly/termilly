@@ -18,9 +18,11 @@ internal static class TeamActions
     public const string CloseForNow = "closeForNow";
     public const string Resume = "resume";
     public const string Retry = "retry";
-    /// <summary>Show or hide a member's terminal in the Teams window.</summary>
+    /// <summary>Show or hide a member's terminal on the run's page.</summary>
     public const string Show = "show";
-    public static readonly string[] All = [Approve, AboutPlan, Land, Answer, CloseGoal, Pause, Unpause, CloseForNow, Resume, Retry, Show];
+    /// <summary>List the run in a workspace (its id as the text).</summary>
+    public const string MoveTo = "moveTo";
+    public static readonly string[] All = [Approve, AboutPlan, Land, Answer, CloseGoal, Pause, Unpause, CloseForNow, Resume, Retry, Show, MoveTo];
 }
 
 internal static partial class FromPage
@@ -43,10 +45,12 @@ internal static partial class FromPage
     }
 
     /// <summary>Starts a run; the answer is <see cref="ToPage.TeamStarted"/>.</summary>
-    /// <param name="TodoTask">The To do task the run belongs to (the page made one for a goal typed in the Teams window).</param>
+    /// <param name="TodoTask">The To do task the run belongs to (the page made one for a goal typed on the start page).</param>
+    /// <param name="Workspace">The workspace it's started in.</param>
+    /// <param name="AlsoTasks">The other To do tasks picked for it.</param>
     internal sealed record TeamStart(
         string RequestId = "", string TeamId = "", string Goal = "", string Folder = "", string BaseBranch = "", string Check = "", bool Show = false,
-        string? TodoTask = null, string? TodoOwner = null) : IPageMessage
+        string? TodoTask = null, string? TodoOwner = null, string? Workspace = null, IReadOnlyList<string>? AlsoTasks = null) : IPageMessage
     {
         public static string Type => "team:start";
     }

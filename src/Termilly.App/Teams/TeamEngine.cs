@@ -4,7 +4,15 @@ namespace Termilly.Desktop.Teams;
 /// <param name="Check">The command that must pass before a task lands (empty: none).</param>
 /// <param name="Show">Show the members' terminals from the start (hidden by default).</param>
 /// <param name="AskPlan">The plan waits for your OK whatever the team says (a run an agent started).</param>
-internal sealed record RunStart(string TeamId, string Goal, string Folder, string BaseBranch, string Check, bool Show, RunTodo? Todo, bool AskPlan = false);
+/// <param name="Workspace">The workspace it was started in.</param>
+/// <param name="Also">The other To do tasks picked for it, besides the one its plan shows in.</param>
+internal sealed record RunStart(
+    string TeamId, string Goal, string Folder, string BaseBranch, string Check, bool Show, RunTodo? Todo, bool AskPlan = false,
+    string? Workspace = null, IReadOnlyList<string>? Also = null)
+{
+    /// <summary>Every To do task the run takes: the one its plan shows in, then the others.</summary>
+    public IReadOnlyList<string> TodoTasks => [.. Todo is { } home ? new[] { home.Task } : [], .. Also ?? []];
+}
 
 /// <summary>
 /// Runs agent teams: starts members when there's work for them, passes reports, questions and reviews between them
@@ -41,17 +49,15 @@ internal sealed partial class TeamEngine(
         {
             team = team with { Asks = team.Asks with { Plan = true } };
         }
-        var reserved = start.Todo?.Task;
+        var reserved = start.TodoTasks;
         lock (_lock)
         {
-            if (reserved is not null && (_starting.Contains(reserved) || runs.All().Any(r => r.State is not RunStates.Done && r.Todo?.Task == reserved)))
+            var taken = runs.All().Where(r => r.State is not RunStates.Done).SelectMany(TodoTasksOf).Concat(_starting).ToHashSet(StringComparer.Ordinal);
+            if (reserved.Any(taken.Contains))
             {
                 throw new TeamRuleException("A team is already on that task.");
             }
-            if (reserved is not null)
-            {
-                _starting.Add(reserved);
-            }
+            _starting.UnionWith(reserved);
         }
         try
         {
@@ -61,10 +67,7 @@ internal sealed partial class TeamEngine(
         {
             lock (_lock)
             {
-                if (reserved is not null)
-                {
-                    _starting.Remove(reserved);
-                }
+                _starting.ExceptWith(reserved);
             }
         }
     }
@@ -79,6 +82,7 @@ internal sealed partial class TeamEngine(
         {
             Id = id, TeamId = team.Id, Team = team, Goal = start.Goal.Trim(), Name = name, Folder = start.Folder, BaseBranch = baseBranch,
             TeamBranch = teamBranch, Check = start.Check.Trim(), ShowTerminals = start.Show, Todo = start.Todo, Started = clock.GetUtcNow(),
+            AlsoTodo = [.. start.Also ?? []], Workspace = start.Workspace,
             Members = MembersOf(team, start.Show),
         };
         run.LandingFolder = git.StartTeamBranch(start.Folder, teamBranch, baseBranch);
@@ -96,14 +100,20 @@ internal sealed partial class TeamEngine(
                 run.State = RunStates.PlanReady;
                 AfterPlan(run);
             }
-            if (run.Todo is { } link)
+            foreach (var task in TodoTasksOf(run))
             {
-                todo.InProgress(link.Task);
+                todo.InProgress(task);
             }
             Save(run);
         }
         return run;
     }
+
+    /// <summary>Every To do task a run has: the one its plan shows in, then the others picked for it.</summary>
+    private static IEnumerable<string> TodoTasksOf(TeamRun run) => [.. run.Todo is { } home ? new[] { home.Task } : [], .. run.AlsoTodo];
+
+    /// <summary>The run is listed in this workspace from now on (one an agent started, or one whose workspace is gone).</summary>
+    public void MoveTo(string runId, string workspace) => Change(runId, run => run.Workspace = workspace);
 
     /// <summary>The page opened a member's terminal.</summary>
     public void MemberOpened(string runId, string memberId, string pane) => Change(runId, run =>

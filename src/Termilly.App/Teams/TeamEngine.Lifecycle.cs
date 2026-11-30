@@ -14,9 +14,9 @@ internal sealed partial class TeamEngine
     {
         run.State = RunStates.Done;
         CloseTerminals(run);
-        if (run.Todo is { } link)
+        foreach (var task in TodoTasksOf(run))
         {
-            todo.Done(link.Task);
+            todo.Done(task);
         }
     }
 
