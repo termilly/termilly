@@ -87,10 +87,11 @@ export const getSetting = path => {
  * A Notepad page (js/notepad.js): its name, text, the file it was opened from or saved to, and the text as that file
  * holds it (to tell unsaved changes), whether the file has Windows line ends, and where it was left: scrolled to and
  * the caret (or the selection), to come back there after a restart, and its view switches (js/notepad.js: links, word
- * wrap, line numbers, the caret's line marked; unset, the Notepad's own or their defaults).
+ * wrap, line numbers, the caret's line marked, Markdown; unset, the Notepad's own or their defaults). Markdown pages
+ * keep their Markdown source in text.
  * @typedef {{ id: string, name: string, text: string, path?: string | null, saved?: string | null, crlf?: boolean,
  *   scroll?: number, caret?: number, caretEnd?: number,
- *   links?: boolean, wrap?: boolean, numbers?: boolean, highlight?: boolean }} NotepadPage
+ *   links?: boolean, wrap?: boolean, numbers?: boolean, highlight?: boolean, markdown?: boolean }} NotepadPage
  */
 /**
  * The notification center (js/inboxpanel.js) as it was left: open or closed, its width, its filter and the groups

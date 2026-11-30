@@ -135,7 +135,7 @@ internal abstract class PhotinoPlatform(Action<string> send, string? startFolder
         {
             return null;
         }
-        var path = await _window.ShowSaveFileAsync("Save note", Path.Combine(folder ?? Home, fileName), [("Text files", ["*.txt", "*.md"]), ("All files", ["*"])]).ConfigureAwait(false);
+        var path = await _window.ShowSaveFileAsync("Save note", Path.Combine(folder ?? Home, fileName), PhotinoTypes(NotepadFiles.ToSave)).ConfigureAwait(false);
         return string.IsNullOrEmpty(path) ? null : path;
     }
 
@@ -143,7 +143,11 @@ internal abstract class PhotinoPlatform(Action<string> send, string? startFolder
         _window is null
             ? null
             : (await _window.ShowOpenFileAsync("Open in the Notepad", Home, false,
-                [("All files", ["*"]), ("Text files", ["*.txt", "*.md"])]).ConfigureAwait(false))?.FirstOrDefault(); // any file: the Notepad says when one isn't text
+                PhotinoTypes(NotepadFiles.ToOpen)).ConfigureAwait(false))?.FirstOrDefault();
+
+    /// <summary>File types as Photino's dialogs take them: a name and its patterns.</summary>
+    private static (string Name, string[] Extensions)[] PhotinoTypes(IReadOnlyList<FileType> types) =>
+        [.. types.Select(t => (t.Name, t.Patterns.ToArray()))];
 
     public async Task<IReadOnlyList<string>> PickSchemesToOpenAsync() =>
         _window is null
