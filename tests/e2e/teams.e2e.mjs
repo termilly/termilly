@@ -302,6 +302,50 @@ step('on the Map a card hides the routes behind it, and its bar keeps its place 
   assert.ok(Math.min(apart, 1400 - apart) < 60, `drawn again, the bar jumped: ${phases}`);
 });
 
+step('a member\'s terminal has a bare title bar that can\'t be dragged, and a right-click on it only copies', async () => {
+  await app.click(`${PAGE} .tm-strip [data-tm="show"]`);
+  await app.waitFor(`${PAGE} .tm-terms .pane .pane-header`);
+  const bar = await app.eval(t => {
+    const header = t.$('.team-page .tm-terms .pane .pane-header');
+    const shown = (/** @type {string} */ part) => (header.querySelector(part)?.getClientRects().length ?? 0) > 0;
+    return { tag: shown('.tag-btn'), aside: shown('.aside-btn'), menu: shown('.menu-btn'), draggable: header.draggable, name: shown('.pane-name') };
+  });
+  assert.deepEqual(bar, { tag: false, aside: false, menu: false, draggable: false, name: true });
+  const menuRows = () => app.eval(t => t.$$('.menu-row').map(r => r.textContent.trim()));
+  await app.eval(t => t.contextmenu('.team-page .tm-terms .pane .pane-header'));
+  await new Promise(resolve => setTimeout(resolve, SETTLE_MS));
+  assert.deepEqual(await menuRows(), [], 'the title bar of a member has no menu');
+  await app.eval(t => t.contextmenu('.team-page .tm-terms .pane .pane-body'));
+  const rows = await until(menuRows, r => r.length > 0, 'a right-click in the terminal opened no menu');
+  assert.equal(rows.length, 1, `more than Copy in a member's menu: ${rows}`);
+  assert.ok(rows[0].startsWith('Copy'));
+  await app.eval(async t => (await t.import('popups.js')).closeAll());
+  await app.click(`${PAGE} .tm-strip [data-tm="show"]`);
+  await app.waitFor(`${PAGE} .tm-terms.none-shown`);
+});
+
+step('what a member needs you for is in the Teams tab, not among the terminals; its finished turns are no news', async () => {
+  const rowsIn = (/** @type {boolean} */ teams, /** @type {string} */ state) => app.eval(async (t, teams, agentState) => {
+    const { state, emit, EVENTS } = await t.import('store.js');
+    const inbox = await t.import('inbox.js');
+    const tab = [...state.tabs.values()].find(x => x.team);
+    const was = tab.agent;
+    inbox.clear(null);
+    tab.agent = { ...was, state: agentState, tool: 'Bash', unread: true, at: Date.now(), message: '' };
+    emit(EVENTS.agent, tab);
+    emit(EVENTS.openInbox, { teams });
+    const rows = t.$$(`.inbox-panel .inbox-row[data-pane="${tab.id}"]`).length;
+    const badge = inbox.allNotes().notes.length;
+    tab.agent = was;
+    emit(EVENTS.agent, tab);
+    inbox.clear(null);
+    return { rows, badge };
+  }, teams, state);
+  assert.deepEqual(await rowsIn(false, 'needs-input'), { rows: 0, badge: 1 }, 'a member that needs you is listed among the terminals');
+  assert.deepEqual(await rowsIn(true, 'needs-input'), { rows: 1, badge: 1 }, 'a member that needs you is not in the Teams tab');
+  assert.deepEqual(await rowsIn(true, 'done'), { rows: 0, badge: 0 }, 'a member that finished a turn left a notification');
+});
+
 step('a member\'s eye shows its terminal on the page and hides it; unfolded in the sidebar, the run lists its members', async () => {
   await app.click(`${PAGE} .tm-strip [data-tm="show"]`);
   await app.waitFor(`${PAGE} .tm-terms .pane`);
