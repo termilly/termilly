@@ -128,12 +128,13 @@ internal static class Shim
             args.Add(ConfigOption);
             args.Add($"hooks.{name}=[{{{matcher}hooks=[{{type='command',command={Toml(command)},timeout={CodexHookTimeoutSeconds}}}]}}]");
         }
-        // Codex passes MCP servers only the variables named: these say which terminal and Termilly window it's in. Its tools
+        // Codex passes MCP servers only the variables named: these say which terminal and Termilly window it's in, and
+        // whether it's a team member's (without that one a Codex member got no team tools, and couldn't report). Its tools
         // are approved, as Claude Code uses them: they guard themselves (typing into a terminal or running something works
         // only when Termilly's Settings allow it), so Codex asking first on each was a question with no new answer.
         args.Add(ConfigOption);
         args.Add($"mcp_servers.{CodexMcpServer}={{command={Toml(cliExe)},args=['{AgentCommands.Mcp}']," +
-            $"env_vars=['{Protocol.PaneVariable}','{Protocol.PipeVariable}'],tool_timeout_sec={CodexToolTimeoutSeconds}," +
+            $"env_vars=['{Protocol.PaneVariable}','{Protocol.PipeVariable}','{TerminalEnvironment.TeamMember}'],tool_timeout_sec={CodexToolTimeoutSeconds}," +
             $"default_tools_approval_mode='{CodexApproveTools}'}}");
         // Inline, as Claude Code is, rather than on the alternate screen: there Codex takes the mouse, so Termilly's
         // right-click menu, its file and web links, selecting and the scrollback (searching it, history) didn't work.
