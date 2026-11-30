@@ -27,6 +27,14 @@ const CHIP_LINGER_MS = 200;
 const RECENT = 4;
 /** How long a message takes to travel its route (ms). */
 const TRAVEL_MS = 1400;
+/** How long a working member's bar takes to cross its card (ms). */
+const BAR_MS = 1400;
+
+/**
+ * A working member's bar, run by the clock: the Map is drawn again whenever the run changes, and a bar that started
+ * anew each time would jump back to the left.
+ */
+const barHtml = () => `<div class="tm-node-bar"><i style="animation-duration:${BAR_MS}ms;animation-delay:-${Math.round(Date.now() % BAR_MS)}ms"></i></div>`;
 
 /** The Line's stages, and the task states each holds. @type {readonly { name: string, states: string[] }[]} */
 const STAGES = Object.freeze([
@@ -73,7 +81,7 @@ function card(m, at, width) {
   const doing = m.state === MEMBER_STATE.off ? (m.task ? DOING.starting : DOING.notStarted) : m.state === MEMBER_STATE.asking ? DOING.needsYou : m.state === MEMBER_STATE.working ? DOING.working : DOING.waiting;
   return `<div class="tm-node st-${m.state}" data-member="${escapeHtml(m.id)}" style="left:${at[0] * 100}%;top:${at[1] * 100}%;width:${width}">
     ${agentBadge(m.agent, true)}<div class="tm-card-text"><div class="tm-card-name">${escapeHtml(m.name)}${m.task ? ` <span class="tm-tnum">#${m.task}</span>` : ''}</div>
-    <div class="tm-card-doing">${escapeHtml(m.doing || doing)}</div></div><div class="tm-node-bar"><i></i></div></div>`;
+    <div class="tm-card-doing">${escapeHtml(m.doing || doing)}</div></div>${barHtml()}</div>`;
 }
 
 /**

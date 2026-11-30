@@ -250,9 +250,11 @@ button.tm-mem:hover { border-color: var(--hover-border); }
 .tm-node-bar { grid-column: 1 / -1; height: 3px; border-radius: 2px; background: var(--border); overflow: hidden; }
 .tm-node-bar i { display: block; width: 35%; height: 100%; background: var(--team); opacity: 0; }
 .tm-node.st-working { border-color: color-mix(in srgb, var(--team) 70%, transparent); box-shadow: 0 0 0 3px var(--team-ring); }
-.tm-node.st-working .tm-node-bar i { opacity: 1; animation: tm-slide 1.4s linear infinite; }
+/* How long a trip takes and where it is now come with the card (js/teamviews.js barHtml). */
+.tm-node.st-working .tm-node-bar i { opacity: 1; animation-name: tm-slide; animation-timing-function: linear; animation-iteration-count: infinite; }
 .tm-node.st-asking { border-color: var(--ask-border); box-shadow: 0 0 0 3px color-mix(in srgb, var(--attention) 10%, transparent); }
-.tm-node.st-off, .tm-node.st-waiting { opacity: 0.7; }
+/* A member not at work is dimmed in what it shows, not as a whole: its card still hides the routes behind it. */
+:is(.tm-node.st-off, .tm-node.st-waiting) > * { opacity: 0.7; }
 @keyframes tm-slide { from { transform: translateX(-100%); } to { transform: translateX(300%); } }
 .tm-chip { position: absolute; z-index: 3; transform: translate(-50%, -50%); padding: 1px 8px; border: 1px solid currentColor; border-radius: 10px; background: var(--surface); font-size: 11px; white-space: nowrap; max-width: 220px; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
 .tm-legend { display: flex; gap: 10px; font-size: 10.5px; color: var(--muted); flex: none; flex-wrap: wrap; justify-content: flex-end; }
