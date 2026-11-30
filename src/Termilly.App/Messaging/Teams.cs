@@ -4,7 +4,7 @@ namespace Termilly.Desktop.Messaging;
 
 // Agent teams (js/teams*.js): teams, runs, and the members' terminals the page opens for the host (Features/Teams.cs).
 
-/// <summary>What you do in a run, from the Teams window or the notification center.</summary>
+/// <summary>What you do in a run, on its page or in the notification center.</summary>
 internal static class TeamActions
 {
     public const string Approve = "approve";
@@ -27,7 +27,7 @@ internal static class TeamActions
 
 internal static partial class FromPage
 {
-    /// <summary>The teams and runs, for the Teams window.</summary>
+    /// <summary>The teams and runs, for the page.</summary>
     internal sealed record TeamsLoad : IPageMessage
     {
         public static string Type => "teams:load";

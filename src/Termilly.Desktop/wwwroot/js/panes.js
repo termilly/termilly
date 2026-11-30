@@ -365,7 +365,7 @@ export function moveTab(tab, targetWsId, { follow = true } = {}) {
   to.focusId = tab.id;
   renderWorkspace(from);
   renderWorkspace(to);
-  // A team member shown or hidden in the Teams window stays out of the sidebar's workspaces (js/teamterminals.js).
+  // A team member shown or hidden on the run's page stays out of the sidebar's workspaces (js/teamterminals.js).
   if (follow) switchWorkspace(to.id);
   persist();
 }
@@ -612,7 +612,7 @@ function focusDetached(tab) {
 }
 
 /**
- * A team member's terminal is in the Teams window, never the main one: going to it goes there (js/teamspanel.js).
+ * A team member's terminal is on its run's page, never in a workspace: going to it goes there (js/teampage.js).
  * @param {Workspace} ws
  * @param {Tab} tab
  */
@@ -649,6 +649,7 @@ export function focusTab(tab) {
     return;
   }
   if (ws.team) return focusTeamTab(ws, tab);
+  front?.leave();
   const wsChanged = ws.id !== state.activeId;
   const focusChanged = ws.focusId !== tab.id;
   ws.focusId = tab.id;
@@ -680,8 +681,9 @@ export function focusTab(tab) {
 /** @param {string} id */
 export function switchWorkspace(id) {
   const ws = wsById(id);
-  // A team run's terminals are shown in the Teams window, never in the main one (js/teamspanel.js).
+  // A team run's terminals are shown on its page, never as a workspace (js/teampage.js).
   if (!ws || ws.team) return;
+  front?.leave();
   state.activeId = id;
   // Its terminals on screen now have had their new output seen, not just the focused one: not one set aside or in a
   // window of its own, nor a group's tab that isn't the one it shows.
@@ -705,8 +707,27 @@ export function switchWorkspace(id) {
   }
 }
 
-/** Gives keyboard focus back to where it belongs: the focused terminal, or an empty state's button. */
+/** The terminals' area while a page covers the active workspace. */
+const FRONT_CLASS = 'page-in-front';
+/**
+ * What covers the terminals' area in place of the active workspace (an agent team run's page, js/teampage.js), if
+ * anything: the focus goes back to it, and going to a workspace or one of its terminals leaves it.
+ * @type {{ focus: () => void, leave: () => void } | null}
+ */
+let front = null;
+
+/**
+ * Puts a page in front of the active workspace, or takes it away (null).
+ * @param {{ focus: () => void, leave: () => void } | null} page
+ */
+export function setFront(page) {
+  front = page;
+  byId(WORKSPACE_ID).classList.toggle(FRONT_CLASS, !!page);
+}
+
+/** Gives keyboard focus back to where it belongs: the page in front, the focused terminal, or an empty state's button. */
 export function restoreFocus() {
+  if (front) return front.focus();
   const tab = focusedTab();
   const ws = activeWs();
   if (tab?.view?.term) tab.view.term.focus();
@@ -836,14 +857,14 @@ function takeBackHeader(tab) {
 }
 
 /**
- * A terminal moved into another window's document (shown in the Teams window while it's a window of its own): told so.
+ * A terminal moved into another window's document (shown on a run's page while that's in a window of its own): told so.
  * @param {Tab} tab
  */
 export const rehomeTab = tab => rehome(tab);
 
 /**
  * Lends a workspace's terminals to another place on the page, or a window of its own (an agent team run's, in the
- * Teams window: js/teamspanel.js): its layer goes there, drawn as before, and its terminals are told where they are now.
+ * run's page: js/teampage.js): its layer goes there, drawn as before, and its terminals are told where they are now.
  * @param {Workspace} ws
  * @param {HTMLElement} place
  */

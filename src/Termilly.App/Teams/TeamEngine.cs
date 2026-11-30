@@ -152,7 +152,7 @@ internal sealed partial class TeamEngine(
         }
     });
 
-    /// <summary>Shows or hides a member's terminal in the Teams window.</summary>
+    /// <summary>Shows or hides a member's terminal on the run's page.</summary>
     public void Show(string runId, string memberId, bool shown) => Change(runId, run =>
     {
         if (Member(run, memberId) is { } member)

@@ -2,30 +2,39 @@
 
 A team is a set of roles, each with an agent and a model: an Orchestrator that plans, Builders that write code, a
 Reviewer that reads each commit and changes nothing, and a Designer for design tasks. A team isn't part of a
-workspace; a run gives it a goal and a git repository.
+workspace; a run gives it a goal and a git repository, in the workspace it's started in.
 
 ## Using it
 
-- **Teams window**: the title bar's Teams button (its count is what waits on you). It docks on an edge or goes out into
-  a window of its own. The left side lists your teams and runs; the right side shows a run, a new run, or a team being
-  edited.
-- **Start a run**: in the Teams window (the goal, the team, the folder, the branch to start from, the check that must
-  pass before anything lands), from To do's Implement card (Or a team), from a GitHub issue's Implement (Who does it),
-  or by asking an agent (`start_team`, behind Settings › Terminal › Let scripts and agents type). Every run belongs to a
-  To do task, where its plan shows as steps, ticked as tasks land.
+- **Runs live in their workspace**: a run is a row of the workspace it was started in, after that workspace's
+  terminals, with its progress or how much waits on you. Unfold the row to see its members and what each is at. A
+  folded workspace shows a yellow count while one of its runs waits on you. A finished run leaves the list.
+- **Start a run**: Start a team run in the + menu (the title bar's makes it in the workspace in front; the + on a
+  workspace's row in the sidebar, in that one), the workspace's right-click menu, To do's Implement card (Or a team),
+  a GitHub issue's Implement (Who does it), or by asking an agent (`start_team`, behind Settings › Terminal › Let
+  scripts and agents type). The start page takes the whole terminals' area: write a goal, or tick tasks from that
+  workspace's To do and issues from the folder's GitHub repository (several make one run), pick the team, the folder,
+  the branch to start from and the check that must pass before anything lands. Every run belongs to a To do task,
+  where its plan shows as steps, ticked as tasks land; the other tasks picked are done when the goal is closed.
+- **The run's page**: a click on the run's row puts its page in front of the workspace's terminals, which keep
+  running; a click on a workspace or a terminal goes back. The page has the Map (members as cards, messages travelling
+  between them) or the Line (tasks moving through Planned, Building, In review, Ready to land, Landed), the members
+  with an eye each that shows their terminal on the page or hides it, and Activity, what was said and when. Its bar
+  has Pause, Close for now, and a button that moves the page into a window of its own.
 - **A run**: the Orchestrator plans first; you approve the plan (or ask about it, or ask for a change). Each task then
   starts when what it waits on has landed, in a worktree and branch of its own off the team branch. A builder reports
   a commit; a fresh read-only Reviewer checks that commit; you press Land and Termilly merges exactly that commit into
   the team branch and runs the check. A failed check, or a merge that doesn't apply, goes back to the builder. When
   every task has landed the Orchestrator says the goal looks met, and you close it. Nothing is ever pushed.
-- **What you see**: the Map (members as cards, messages travelling between them) or the Line (tasks moving through
-  Planned, Building, In review, Ready to land, Landed). Members' terminals run hidden; Show puts one in the Teams window.
-- **What needs you** shows in the run, in the notification center's Teams tab, as a desktop notification while
-  Termilly isn't in front, and on the phone: the plan, a question the Orchestrator passed on (or one it didn't answer
-  within 10 minutes), Land, a design pick, closing the goal, a builder that stopped without a report, a failed task
-  (Retry), the cost limit, and a landing that couldn't be undone.
+- **What needs you** is answered in the notification center's Teams tab (the page's yellow chip opens it), and shows
+  as a desktop notification while Termilly isn't in front, and on the phone: the plan, a question the Orchestrator
+  passed on (or one it didn't answer within 10 minutes), Land, a design pick, closing the goal, a builder that stopped
+  without a report, a failed task (Retry), the cost limit, and a landing that couldn't be undone. The plan shows on the
+  page too; in a window of its own, the page shows everything that waits on you.
+- **Teams** are made and changed in Settings › Teams. A team is a set of roles and belongs to no workspace.
 - **Close for now** closes the run's terminals and keeps their sessions; Resume opens them again. After a restart,
-  members that were on something resume by themselves.
+  members that were on something resume by themselves. Closing a workspace with a run at work asks first, closes the
+  run for now, and lists it in the first workspace left.
 
 ## How it's built
 
@@ -39,7 +48,8 @@ workspace; a run gives it a goal and a git repository.
 - Members' tools (`src/Termilly.Agent/Mcp.Teams.cs`) are offered only in a member's terminal (`TERMILLY_TEAM`):
   read_board, propose_plan, report_task, answer_builder, pass_to_you, review_task, post_message, looks_done.
 - Page (`wwwroot/js/team*.js`): each run has two workspaces of its own in `state.teamSpaces`, never in the sidebar and
-  never saved: the shown terminals (lent to the Teams window) and the hidden ones.
+  never saved: the shown terminals (lent to the run's page, `teampage.js`) and the hidden ones. `teamrows.js` lists runs
+  in the sidebar, `teamstart.js` is the start page, `settings/teams.js` the teams in Settings.
 - Tests: `tests/Termilly.Desktop.Tests/Team*.cs`, `TodoListsTests.cs`, and `tests/e2e/teams.e2e.mjs`, whose fake
   members (`tests/e2e/fakes/teammember.mjs`) play their roles through the real pipe.
 

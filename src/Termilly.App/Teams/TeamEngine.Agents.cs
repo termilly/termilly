@@ -206,7 +206,7 @@ internal sealed partial class TeamEngine
                 todo.SetSteps(task, r.Tasks);
             });
         }
-        return $"Started {found.Name} on \"{run.Name}\" in {run.Folder}. The plan waits for the user's OK in Termilly's Teams window.";
+        return $"Started {found.Name} on \"{run.Name}\" in {run.Folder}. The plan waits for the user's OK on the run's page in Termilly.";
     }
 
     /// <summary>Your answer to something waiting on you (a question, a design pick, a builder that stopped without a report).</summary>

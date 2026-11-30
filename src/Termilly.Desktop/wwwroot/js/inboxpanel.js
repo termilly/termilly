@@ -338,8 +338,8 @@ watchNotes(draw);
 // on All with its group unfolded, scrolled to it.
 on(EVENTS.teams, () => draw());
 
-on(EVENTS.openInbox, ({ question } = {}) => {
-  state.inbox.tab = INBOX_TAB.terminals; // what's asked for is a terminal's
+on(EVENTS.openInbox, ({ question, teams = false } = {}) => {
+  state.inbox.tab = teams ? INBOX_TAB.teams : INBOX_TAB.terminals; // a question asked for is a terminal's
   state.inbox.filter = FILTER.all;
   const asked = question ? entries().find(e => e.key === question) : null;
   if (asked) state.inbox.folded = (state.inbox.folded ?? []).filter(g => g !== groupOf(asked));

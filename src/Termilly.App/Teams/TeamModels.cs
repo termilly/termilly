@@ -69,7 +69,7 @@ internal sealed record RunMember
     public string Doing { get; set; } = "";
     /// <summary>When its last turn ended, for reminders and sleep.</summary>
     public DateTimeOffset? QuietSince { get; set; }
-    /// <summary>Whether you show its terminal in the Teams window; hidden by default.</summary>
+    /// <summary>Whether you show its terminal on the run's page; hidden by default.</summary>
     public bool Shown { get; set; }
     /// <summary>Its Claude Code cost so far, across its sessions.</summary>
     public decimal Cost { get; set; }

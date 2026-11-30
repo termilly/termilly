@@ -4,8 +4,8 @@
 
 import { PAGE, HOST } from './protocol.js';
 import { send, onHost } from './host.js';
-import { emit, newId, EVENTS } from './store.js';
-import { RUN_STATE } from './constants.js';
+import { state, emit, newId, EVENTS } from './store.js';
+import { RUN_STATE, TEAM_ACTION, TEAM_INBOX } from './constants.js';
 
 /**
  * @typedef {{ role: string, agent: string, model: string, starts: string }} TeamMemberSpec
@@ -23,10 +23,10 @@ import { RUN_STATE } from './constants.js';
  * @typedef {{ id: string, teamId: string, team: TeamDefinition, goal: string, name: string, folder: string, baseBranch: string,
  *   teamBranch: string, check: string, state: string, showTerminals: boolean, tasks: RunTask[], members: RunMember[],
  *   inbox: InboxItem[], messages: TeamMessage[], planNote: string, cost: number, started: string,
- *   todo: { task: string, owner: string | null } | null }} TeamRun
+ *   todo: { task: string, owner: string | null } | null, alsoTodo: string[], workspace: string | null }} TeamRun
  */
 
-/** What the page knows of teams: filled from the host when the Teams window first opens, then kept up as runs change. */
+/** What the page knows of teams: filled from the host at the start, then kept up as runs change. */
 export const teams = {
   /** @type {TeamDefinition[]} */ list: [],
   /** @type {TeamRun[]} */ runs: [],
@@ -39,8 +39,41 @@ export const liveRuns = () => teams.runs.filter(r => r.state !== RUN_STATE.done)
 /** @param {string} id */
 export const runById = id => teams.runs.find(r => r.id === id) ?? null;
 
-/** What's open for you across runs (the Teams button's count, the notification center's Teams tab). */
-export const needsYou = () => liveRuns().flatMap(run => run.inbox.filter(i => i.forYou && !i.answer).map(item => ({ run, item })));
+/** What waits on you in a run. @param {TeamRun} run */
+export const asksOf = run => run.inbox.filter(i => i.forYou && !i.answer);
+
+/** What's open for you across runs (the notification center's Teams tab). */
+export const needsYou = () => liveRuns().flatMap(run => asksOf(run).map(item => ({ run, item })));
+
+/** The plan waiting for your OK in a run, if it does: the one thing shown on the run's page as well. @param {TeamRun} run */
+export const planAsk = run => asksOf(run).find(i => i.kind === TEAM_INBOX.plan) ?? null;
+
+/**
+ * The workspace a run is listed in: the one it was started in; for a run an agent started, the workspace of the
+ * terminal that asked; when that's gone, the first one.
+ * @param {TeamRun} run
+ * @returns {Workspace | null}
+ */
+export function workspaceOfRun(run) {
+  const own = (/** @type {string | null | undefined} */ id) => (id ? state.workspaces.find(w => w.id === id) ?? null : null);
+  const asker = run.todo?.owner ? state.tabs.get(run.todo.owner) : null;
+  return own(run.workspace) ?? own(run.todo?.owner) ?? own(asker?.wsId) ?? state.workspaces[0] ?? null;
+}
+
+/** A workspace's runs that aren't done, as the sidebar lists them under it. @param {Workspace} ws */
+export const runsOf = ws => liveRuns().filter(run => workspaceOfRun(run) === ws);
+
+/**
+ * Tells the host where a run is listed, when that isn't the workspace it has (an agent started it, or its workspace is
+ * gone), so it stays there.
+ * @param {TeamRun} run
+ */
+function keepWorkspace(run) {
+  const ws = workspaceOfRun(run);
+  if (!ws || ws.id === run.workspace || run.state === RUN_STATE.done) return;
+  run.workspace = ws.id;
+  teamAction(run.id, TEAM_ACTION.moveTo, { text: ws.id }).catch(() => {});
+}
 
 /** Asks the host for the teams and runs (once; after that they come as they change). */
 export function loadTeams() {
@@ -52,6 +85,7 @@ onHost(HOST.teamsState, m => {
   teams.list = /** @type {TeamDefinition[]} */ (m.teams);
   teams.runs = /** @type {TeamRun[]} */ (m.runs);
   teams.loaded = true;
+  teams.runs.forEach(keepWorkspace);
   emit(EVENTS.teams);
 });
 
@@ -60,6 +94,7 @@ onHost(HOST.teamRun, m => {
   const at = teams.runs.findIndex(r => r.id === run.id);
   if (at < 0) teams.runs.push(run);
   else teams.runs[at] = run;
+  keepWorkspace(run);
   emit(EVENTS.teams, run);
 });
 
@@ -93,7 +128,8 @@ onHost(HOST.teamDone, answered);
 
 /**
  * Starts a run; resolves with its id, or rejects with why not.
- * @param {{ teamId: string, goal: string, folder: string, baseBranch?: string, check?: string, show?: boolean, todoTask?: string | null, todoOwner?: string | null }} start
+ * @param {{ teamId: string, goal: string, folder: string, workspace: string | null, baseBranch?: string, check?: string, show?: boolean,
+ *   todoTask?: string | null, todoOwner?: string | null, alsoTasks?: string[] }} start alsoTasks: the other To do tasks picked for it
  */
 export const startRun = start => request(requestId => send(PAGE.teamStart, { requestId, baseBranch: '', check: '', show: false, ...start }));
 

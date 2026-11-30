@@ -81,7 +81,7 @@
 
 /* ---- The notification center (js/inboxpanel.js): docked like the Clipboard (css/panels.css), on the edge side of
    it. Design A: a filter, then a group per workspace (js/inboxgroups.js). ---- */
-.inbox-panel { right: calc(var(--notepad-dock, 0px) + var(--todo-dock, 0px) + var(--teams-dock, 0px)); width: 470px; }
+.inbox-panel { right: calc(var(--notepad-dock, 0px) + var(--todo-dock, 0px)); width: 470px; }
 .inbox-feed { flex: 1; min-width: 0; min-height: 0; padding: 4px 6px 8px; overflow-y: auto; }
 .inbox-filters { display: flex; margin: 2px 2px 6px; }
 .inbox-filters button { flex: 1; padding: 2px 9px; font-size: 12px; }
@@ -116,8 +116,8 @@
 .inbox-edge {
   position: absolute;
   /* Under the first terminal's name line, clear of its buttons. */
-  top: calc(var(--name-line, 24px) + 12px + var(--notepad-dock-top, 0px) + var(--todo-dock-top, 0px) + var(--teams-dock-top, 0px));
-  right: calc(var(--files-dock, 0px) + var(--notepad-dock, 0px) + var(--todo-dock, 0px) + var(--teams-dock, 0px) + var(--clips-dock, 0px));
+  top: calc(var(--name-line, 24px) + 12px + var(--notepad-dock-top, 0px) + var(--todo-dock-top, 0px));
+  right: calc(var(--files-dock, 0px) + var(--notepad-dock, 0px) + var(--todo-dock, 0px) + var(--clips-dock, 0px));
   z-index: 20;
   display: flex;
   align-items: flex-start;

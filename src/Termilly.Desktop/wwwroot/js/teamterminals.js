@@ -1,6 +1,6 @@
 // @ts-check
 // Agent team members' terminals, which the host asks the page to open, type into and close (Features/Teams.cs). Each run
-// has two workspaces of its own, never in the sidebar and never saved: the terminals you show in the Teams window, and
+// has two workspaces of its own, never in the sidebar and never saved: the terminals you show on the run's page, and
 // the hidden ones, which run all the same. Members start hidden unless the run was started with them shown.
 
 import { PAGE, HOST } from './protocol.js';
@@ -97,7 +97,7 @@ on(EVENTS.tabClosed, (/** @type {Tab} */ tab) => {
 });
 
 /**
- * Shows a member's terminal in the Teams window, or hides it (it keeps running either way).
+ * Shows a member's terminal on the run's page, or hides it (it keeps running either way).
  * @param {string} run
  * @param {string} member
  * @param {boolean} shown
@@ -106,14 +106,14 @@ export function showMember(run, member, shown) {
   const tab = memberTab(run, member);
   if (tab) {
     moveTab(tab, teamSpace(run, shown).id, { follow: false });
-    rehomeTab(tab); // the Teams window may be a window of its own
+    rehomeTab(tab); // the run's page may be in a window of its own
   }
   teamAction(run, TEAM_ACTION.show, { member, shown }).catch(() => {});
   emit(EVENTS.teams);
 }
 
 /**
- * Puts a run's shown terminals in a place in the Teams window.
+ * Puts a run's shown terminals in a place on the run's page.
  * @param {string} run
  * @param {HTMLElement} place
  */

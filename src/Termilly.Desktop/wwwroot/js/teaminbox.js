@@ -1,15 +1,15 @@
 // @ts-check
 // The notification center's Teams tab (js/inboxpanel.js): a group per run with what waits on you, answered right there
-// (Land, a question's choices, a reply), what its members said to each other below, and Open for the Teams window.
+// (Land, a question's choices, a reply), what its members said to each other below, and Open for the run's page.
 
 import { escapeHtml } from './ui.js';
+import { emit, EVENTS } from './store.js';
 import { showToast, TOAST } from './toasts.js';
 import { TEAM_INBOX, TEAM_ACTION, TEAM_TASK_STATE } from './constants.js';
 import { liveRuns, needsYou, teamAction, runById } from './teamstate.js';
 import { nameOf, iconHtml, TEAM_ICON } from './teamviews.js';
-import { openTeams } from './teamspanel.js';
 
-/** Open the Teams window at a run: a button's action besides TEAM_ACTION. */
+/** Open a run's page: a button's action besides TEAM_ACTION. */
 const OPEN = 'open';
 /** What members said to each other, shown under a run. */
 const BETWEEN = 3;
@@ -76,7 +76,7 @@ export function teamsFeedHtml() {
 export function teamFeedClick(el) {
   const runId = el.dataset.teamRun ?? '';
   const action = el.dataset.teamAct ?? '';
-  if (action === OPEN || !runById(runId)) return openTeams({ run: runId });
+  if (action === OPEN || !runById(runId)) return void (runById(runId) && emit(EVENTS.openRun, runId));
   const item = el.dataset.teamItem;
   const field = /** @type {HTMLInputElement | null} */ (item ? el.parentElement?.querySelector(`[data-team-text="${item}"]`) ?? null : null);
   const text = el.dataset.choice ?? field?.value.trim() ?? '';

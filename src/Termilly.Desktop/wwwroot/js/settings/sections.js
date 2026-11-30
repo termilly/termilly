@@ -14,6 +14,7 @@ import appearanceLayout from './appearancelayout.js';
 import terminal from './terminal.js';
 import notifications from './notifications.js';
 import workspaces from './workspaces.js';
+import teams from './teams.js';
 import actions from './actions.js';
 import changes from './changes.js';
 import privacy from './privacy.js';
@@ -54,4 +55,4 @@ const DOCS = Object.freeze({
 
 /** @type {Record<string, import('./page.js').Section>} by id, in the nav's order */
 export const SECTIONS = Object.fromEntries(
-  [appearance, appearanceBackground, appearanceText, appearanceLayout, workspaces, terminal, notifications, keyboard, changes, actions, phone, ssh, serial, plugins, privacy, history, about].map(s => [s.id, { ...s, docs: DOCS[s.id] }]));
+  [appearance, appearanceBackground, appearanceText, appearanceLayout, workspaces, teams, terminal, notifications, keyboard, changes, actions, phone, ssh, serial, plugins, privacy, history, about].map(s => [s.id, { ...s, docs: DOCS[s.id] }]));

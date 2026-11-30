@@ -1,7 +1,7 @@
 // @ts-check
 // What an agent team needs from you, told the way agents' news is: a desktop notification while Termilly isn't in front,
-// and the phones (Features/Phone.cs decides whether you're away). Answered anywhere, both go; a click opens the Teams
-// window at that run.
+// and the phones (Features/Phone.cs decides whether you're away). Answered anywhere, both go; a click opens that run's
+// page.
 
 import { PAGE, HOST } from './protocol.js';
 import { send, onHost } from './host.js';
@@ -10,7 +10,8 @@ import { windowInFront } from './windowshown.js';
 import { showToast } from './toasts.js';
 import { AGENT_STATE } from './constants.js';
 import { teams } from './teamstate.js';
-import { openTeams, showsRun } from './teamspanel.js';
+import { openRun, showsRun } from './teampage.js';
+import { inboxShown } from './inboxpanel.js';
 
 /** What a team's alert is called among the host's notifications: "team:" then the run and the item. */
 const PREFIX = 'team:';
@@ -26,9 +27,10 @@ onHost(HOST.teamNeedsYou, m => {
   const body = m.item.text;
   out.add(id);
   send(PAGE.phoneAlert, { id, state: AGENT_STATE.needsInput, title, body, inFront: windowInFront() });
-  // Away, a desktop notification; in front, a notice, unless the Teams window already shows that run's card.
+  // Away, a desktop notification; in front, a notice, unless it's on screen already: the run's page shows its chip, the
+  // notification center its card.
   if (!windowInFront()) send(PAGE.notify, { id, title, body });
-  else if (!showsRun(m.run)) showToast({ text: `${title}. ${body}` });
+  else if (!showsRun(m.run) && !inboxShown()) showToast({ text: `${title}. ${body}` });
 });
 
 // Answered (here, in the notification center, on the phone): its alert goes everywhere.
@@ -43,5 +45,6 @@ on(EVENTS.teams, () => {
 
 onHost(HOST.focusTerminal, m => {
   if (!m.id.startsWith(PREFIX)) return;
-  openTeams({ run: m.id.slice(PREFIX.length).split(':')[0] ?? null });
+  const run = m.id.slice(PREFIX.length).split(':')[0];
+  if (run) openRun(run);
 });

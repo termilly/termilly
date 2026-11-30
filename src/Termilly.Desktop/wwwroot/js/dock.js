@@ -16,6 +16,7 @@ import { targetOf, find, byId, nearestEdge, swallowNextClick, DOCK_SIDE, TITLEBA
 import { AGENT_STATE } from './constants.js';
 import { workspaceSwatch, stateWord } from './workspacelist.js';
 import { showsWorkspaceDots } from './workspacelook.js';
+import { runMenuRows, pageInFront } from './teamrows.js';
 
 /** @typedef {import('./popups.js').MenuEntry} MenuEntry */
 
@@ -248,13 +249,13 @@ export function setDockWorkspaces(rows) {
  */
 export function showWorkspaceList(anchor, side) {
   /** @type {MenuEntry[]} */
-  const items = state.workspaces.map(ws => ({
+  const items = state.workspaces.flatMap(ws => [{
     // Colour dots off: no swatch, so the list has no icon column (js/popups.js menuLayout).
-    label: ws.name, icon: showsWorkspaceDots() ? workspaceSwatch(ws.color) : undefined, hint: rowHint(ws), picked: ws.id === state.activeId,
+    label: ws.name, icon: showsWorkspaceDots() ? workspaceSwatch(ws.color) : undefined, hint: rowHint(ws), picked: ws.id === state.activeId && !pageInFront(),
     action: () => switchWorkspace(ws.id),
     // Right-click: as the sidebar's menu, which Minimal hides, closes it.
     more: () => [{ label: CLOSE_WORKSPACE_LABEL, icon: ICONS.trash, danger: true, action: () => askCloseWorkspace(ws) }],
-  }));
+  }, ...runMenuRows(ws)]); // its team runs after it, as the sidebar lists them
   const more = moreWorkspaces();
   if (more.length) items.push(SEPARATOR, ...more);
   items.push(SEPARATOR, { label: 'New workspace', hint: 'Ctrl+Shift+N', action: () => openNewWorkspace() });

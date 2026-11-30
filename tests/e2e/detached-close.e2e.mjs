@@ -59,22 +59,3 @@ step('detached Snippets shows one Close, and it closes the window', async () => 
   await app.eval(async t => (await t.import('snippetswindow.js')).openSnippetsWindow());
   await oneClose('.snippets-win:not(.schedules-win)', 'snippets');
 });
-
-step('detached Teams shows only the window Close, no Detach of its own, and that Close closes it', async () => {
-  await app.eval(async t => (await t.import('teamspanel.js')).toggleTeams());
-  await app.waitFor('.teams-panel .tm-rail');
-  await pause(500);
-  const look = await app.eval(t => {
-    const doc = t.$('.teams-panel').ownerDocument;
-    const shown = el => !!el.getClientRects().length && doc.defaultView.getComputedStyle(el).display !== 'none';
-    return {
-      detached: doc.body.classList.contains('detached-window'),
-      own: [...doc.querySelectorAll('.teams-panel [data-tm-panel]')].filter(shown).length,
-      closes: [...doc.querySelectorAll('.window-controls [data-window="close"]')].filter(shown).length,
-    };
-  });
-  assert.deepEqual(look, { detached: true, own: 0, closes: 1 });
-  await app.click('.detached-window :is(.detached-controls, .mac-lights) [data-window="close"]');
-  await pause(500);
-  assert.equal(await detached('teams'), false, "the window's Close closes it");
-});

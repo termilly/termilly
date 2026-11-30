@@ -1,6 +1,6 @@
 // @ts-check
 // The models each coding agent can run, for every picker that offers them: the status bar's model picker and a team
-// member's model in the Teams window. Claude Code's are its aliases; Codex's are its own list (js/codexmodels.js).
+// member's model in Settings. Claude Code's are its aliases; Codex's are its own list (js/codexmodels.js).
 
 /** What a picker calls an agent's own default model. */
 export const DEFAULT_MODEL_LABEL = 'Default';

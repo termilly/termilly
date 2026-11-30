@@ -1,0 +1,188 @@
+// @ts-check
+// An agent team run's page: it takes the whole terminals' area in place of the active workspace, with everything of
+// the run on it (js/teamrun.js), or a new run's start form for a workspace (js/teamstart.js). Runs are listed under
+// their workspace in the sidebar (js/teamrows.js); going to a workspace or one of its terminals leaves the page. It
+// goes out into a window of its own and back, where what waits on you shows on the page itself.
+
+import { state, on, emit, EVENTS } from './store.js';
+import { byId, find, targetOf, WORKSPACE_ID } from './dom.js';
+import { setFront, restoreFocus } from './panes.js';
+import { detach, closeWindow, focusWindow, isDetached, setWindowTitle } from './windows.js';
+import { loadTeams, runById, workspaceOfRun } from './teamstate.js';
+import { drawRun, clickRun, keepDraft, runTopHtml, PAGE_ACT } from './teamrun.js';
+import { drawStart, clickStart, inputStart, drawPickList, startTopHtml } from './teamstart.js';
+import { showMember } from './teamterminals.js';
+
+/** Its window, when it's out in one (js/windows.js). */
+const WINDOW_KEY = 'teamrun';
+const START_TITLE = 'New team run';
+
+const page = document.createElement('section');
+page.className = 'team-page';
+page.hidden = true;
+page.innerHTML = '<div class="files-head tm-top"></div><div class="tm-main" tabindex="-1"></div>';
+byId(WORKSPACE_ID).append(page);
+const top = find(page, '.tm-top');
+const main = find(page, '.tm-main');
+
+/**
+ * What the page shows: a run (its id), or a new run's form for a workspace (its id); nothing when it shows nothing.
+ * @type {{ run?: string, start?: string } | null}
+ */
+let showing = null;
+
+/** Out in a window of its own. */
+const isAway = () => isDetached(WINDOW_KEY);
+
+/** The run on the page, if it shows one. */
+const shownRun = () => (showing?.run ? runById(showing.run) : null);
+/** The workspace a new run is being started in, if the page shows that. */
+const startWorkspace = () => (showing?.start ? state.workspaces.find(w => w.id === showing?.start) ?? null : null);
+
+/**
+ * Whether the page shows a run now (the sidebar marks its row; no notice is shown for what's on screen).
+ * @param {string} run
+ */
+export const showsRun = run => showing?.run === run;
+
+
+/**
+ * Draws what the page shows.
+ * @param {boolean} [changed] a run or the teams changed on the host (not something done here)
+ */
+function render(changed = false) {
+  state.teamPage = showing ? { ...showing, away: isAway() } : null;
+  if (!showing) return;
+  const run = shownRun();
+  const ws = startWorkspace();
+  if (!run && !ws) return leave(); // the run is gone, or the workspace closed
+  if (run) {
+    top.innerHTML = runTopHtml(run, { away: isAway() });
+    drawRun(main, run, { all: isAway() });
+    setWindowTitle(WINDOW_KEY, run.name);
+    return;
+  }
+  // A form being typed in isn't drawn again under the caret when a run elsewhere changes.
+  if (changed && main.querySelector('.tm-start') && main.contains(main.ownerDocument.activeElement)) return;
+  top.innerHTML = startTopHtml(/** @type {Workspace} */ (ws));
+  drawStart(main, /** @type {Workspace} */ (ws));
+  setWindowTitle(WINDOW_KEY, START_TITLE);
+}
+
+/** The page in front of the active workspace, with the keys. */
+function putInFront() {
+  page.hidden = false;
+  setFront({ focus: () => main.focus(), leave });
+}
+
+/**
+ * Shows something on the page: in front of the terminals, or in its window when it's out in one.
+ * @param {NonNullable<typeof showing>} what
+ */
+function show(what) {
+  loadTeams();
+  showing = what;
+  if (isAway()) focusWindow(WINDOW_KEY);
+  else putInFront();
+  render();
+  main.focus();
+  emit(EVENTS.teamPage);
+}
+
+/** Back to the terminals: the page goes (in its own window it stays, the terminals were never covered). */
+function leave() {
+  if (isAway() || !showing) return;
+  showing = null;
+  page.hidden = true;
+  setFront(null);
+  render();
+  emit(EVENTS.teamPage);
+}
+
+/**
+ * Opens a run's page.
+ * @param {string} run
+ */
+export const openRun = run => show({ run });
+
+/**
+ * Opens the start page for a new run in a workspace.
+ * @param {string} workspace
+ */
+export const openStart = workspace => show({ start: workspace });
+
+/** Back from its window into the terminals' area: showing what it showed, or hidden when its window was closed. */
+function backHere() {
+  byId(WORKSPACE_ID).append(page);
+  if (showing) putInFront();
+  else page.hidden = true;
+  render();
+  emit(EVENTS.teamPage);
+}
+
+/** Out into a window of its own: the terminals show again here, and what waits on you is answered on the page there. */
+function toOwnWindow() {
+  const run = shownRun();
+  if (!run) return;
+  detach(WINDOW_KEY, {
+    el: page, title: run.name, header: top, remember: true, onClosed: backHere,
+    // Its window's Close ends the page (the run goes on); its Return brings it back here as it is.
+    close: () => {
+      showing = null;
+      closeWindow(WINDOW_KEY);
+    },
+    onMoved: () => {
+      setFront(null);
+      render();
+      emit(EVENTS.teamPage);
+      main.focus();
+    },
+  });
+}
+
+page.addEventListener('click', e => {
+  const target = targetOf(e);
+  const run = shownRun();
+  const ws = startWorkspace();
+  if (run && clickRun(run, target, render) === PAGE_ACT.ownWindow) toOwnWindow();
+  else if (ws) clickStart(target, { redraw: render, openRun, ws });
+});
+
+const typed = (/** @type {Event} */ e) => {
+  const target = targetOf(e);
+  const ws = startWorkspace();
+  if (ws) inputStart(target, () => drawPickList(main, ws));
+  else keepDraft(target);
+};
+page.addEventListener('input', typed);
+page.addEventListener('change', typed);
+page.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && !isAway() && !targetOf(e).closest('input, textarea')) {
+    leave();
+    restoreFocus();
+  }
+});
+
+// Going to a member's terminal from elsewhere (a notification, the palette): its run's page, the terminal shown there.
+on(EVENTS.teamTab, (/** @type {Tab} */ tab) => {
+  if (!tab.team) return;
+  if (!showsRun(tab.team.run)) openRun(tab.team.run);
+  const member = runById(tab.team.run)?.members.find(m => m.id === tab.team?.member);
+  if (member && !member.shown) showMember(tab.team.run, member.id, true);
+});
+
+on(EVENTS.openRun, (/** @type {string} */ run) => openRun(run));
+on(EVENTS.startRun, (/** @type {string | undefined} */ workspace) => {
+  const ws = workspace ?? state.activeId;
+  if (ws) openStart(ws);
+});
+on(EVENTS.teams, () => render(true));
+// A run's workspace was closed, or the one a run is being started in: the page has nothing to show.
+on(EVENTS.workspaces, () => {
+  const run = shownRun();
+  if (showing?.start && !startWorkspace()) leave();
+  else if (run && !workspaceOfRun(run)) leave();
+});
+
+/** Asks the host for the teams and runs, so the sidebar lists runs from the start (main.js, once the saved state is in). */
+export const initTeams = () => loadTeams();

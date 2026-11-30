@@ -8,11 +8,11 @@ import './browsermenu.js';
 import './workspacelook.js';
 import './menulook.js';
 import {
-  state, restore, newId, emit, saveNow, WORKSPACE_COLORS, PROFILE_SOURCES, agentChanged, markSeen, GROUPS, EVENTS, sourceOf, SPLIT, runsClaude,
+  state, restore, newId, emit, saveNow, WORKSPACE_COLORS, agentChanged, markSeen, GROUPS, EVENTS, SPLIT, runsClaude,
 } from './store.js';
 import { setWindowState } from './windowshown.js';
 import { scriptsLoaded } from './startuplog.js';
-import { setFocusRestorer, openPopover, closePopover } from './popups.js';
+import { setFocusRestorer } from './popups.js';
 import { setKeyHandler, scheduleFit, clearActivity, keptRunning, holdOpening, openHeld } from './terminals.js';
 import { consoleDefaults } from './consolecolors.js';
 import {
@@ -37,7 +37,10 @@ import { openGitWindow, openAgentChanges, GIT_BUTTON_ID, gitFolderOf, onServer, 
 import { toggleFiles, initFiles } from './filepanel.js';
 import { toggleNotepad, toggleNotepadFromKeys, initNotepad } from './notepad.js';
 import { toggleTodo, initTodo } from './todopanel.js';
-import { toggleTeams, openTeams, initTeams } from './teamspanel.js';
+import { initTeams } from './teampage.js';
+import { renderNewMenu, NUMBERED_SHORTCUTS } from './newmenu.js';
+import { editTeam } from './teamform.js';
+import { SECTION } from './settings/page.js';
 import './teamterminals.js';
 import './teamalerts.js';
 import './todoagent.js';
@@ -92,7 +95,7 @@ import './planrefresh.js';
 import { beginRename } from './rename.js';
 import { TAG_BUTTON } from './tabmenu.js';
 import { openTagPicker } from './tagpicker.js';
-import { badgeHtml, escapeHtml, keysHtml } from './ui.js';
+import { keysHtml } from './ui.js';
 import { updateSettings, DEFAULT_FONT_SIZE, DEFAULT_ZOOM, MIN_ZOOM, MAX_ZOOM, ZOOM_STEP } from './preferences.js';
 import { openNewWorkspace } from './newworkspace.js';
 import { remoteGit } from './remotehost.js';
@@ -113,10 +116,6 @@ const { restoreSession, theme } = SETTING_VALUES;
 /** The name of the first workspace, made when there is nothing to restore. */
 const FIRST_WORKSPACE_NAME = 'workspace';
 const LOADER_ID = 'loader';
-/** The rows of the shell menu. */
-const MENU_ITEM = '.menu-item';
-/** How many profiles (and workspaces) get a Ctrl+Shift+digit (Ctrl+Alt+digit) shortcut. */
-const NUMBERED_SHORTCUTS = 9;
 /** The start of a digit key's code (Digit1), before the digit. */
 const DIGIT_CODE = 'Digit';
 /** The keys that zoom in and out with Ctrl, and split with Alt+Shift (by their codes: = and -, and the keypad's). */
@@ -236,9 +235,11 @@ setCommands(() => [
   { label: 'Git: changes and history', keywords: 'git status diff log commits branches repository staged', hint: keyHint(KEY_ID.git), run: () => setTimeout(openGitHere) },
   { label: 'Move this workspace’s terminals to tabs', keywords: 'tabs group stack stacked accordion collapse panes too many', run: () => moveAllToTabs(state.workspaces.find(w => w.id === state.activeId)) },
   { label: 'Files of this terminal (on / off)', keywords: 'files folder explorer browse sftp upload download remote scp', hint: keyHint(KEY_ID.files), run: () => setTimeout(() => toggleFiles()) },
-  { label: 'Teams (on / off)', keywords: 'agent team teams orchestrator builder reviewer run', run: () => setTimeout(toggleTeams) },
-  { label: 'New team', keywords: 'agent team create make', run: () => setTimeout(() => openTeams({ newTeam: true })) },
-  { label: 'Start a team run', keywords: 'agent team run goal implement', run: () => setTimeout(() => openTeams()) },
+  { label: 'New team', keywords: 'agent team create make', run: () => setTimeout(() => {
+    editTeam('');
+    emit(EVENTS.openSettings, SECTION.teams);
+  }) },
+  { label: 'Start a team run', keywords: 'agent team run goal implement', run: () => setTimeout(() => emit(EVENTS.startRun)) },
   { label: 'Notepad (on / off)', keywords: 'notes notepad write jot scratch text memo pad', hint: keyHint(KEY_ID.notepad), run: () => setTimeout(toggleNotepad) },
   { label: 'To do (on / off)', keywords: 'todo tasks task list notes checklist work issue', hint: keyHint(KEY_ID.todo), run: () => setTimeout(toggleTodo) },
   { label: 'Take the tour', keywords: 'tour help guide introduction tutorial walkthrough start learn', run: () => setTimeout(startTour) },
@@ -284,72 +285,6 @@ document.addEventListener('click', e => {
   if (button) {
     /** @type {Record<string, () => unknown>} */ (commands)[/** @type {string} */ (button.dataset.command)]?.();
   }
-});
-
-// ---- Shell menu (+ button) ----
-
-const profileMenu = byId('profile-menu');
-const profileItems = byId('profile-items');
-const newButton = byId('new-button');
-
-/** Profiles grouped by where they come from (shells, WSL, yours, SSH); Ctrl+Shift+1–9 follow the overall order. */
-function renderProfileMenu() {
-  const groups = PROFILE_SOURCES
-    .map(([source, label]) =>
-      /** @type {[string, SessionProfile[]]} */ ([label, state.profiles.filter(p => sourceOf(p) === source)]))
-    .filter(([, profiles]) => profiles.length);
-  profileItems.innerHTML = groups.map(([label, profiles]) => `
-    ${groups.length > 1 ? `<div class="menu-group">${escapeHtml(label)}</div>` : ''}
-    ${profiles.map(p => {
-      const i = state.profiles.indexOf(p);
-      return `<button class="menu-item" role="menuitem" data-profile="${escapeHtml(p.id)}">
-        ${badgeHtml(p, '')}
-        <span class="label"><span class="name">${escapeHtml(p.name)}</span><span class="description">${escapeHtml(p.description)}</span></span>
-        ${i < NUMBERED_SHORTCUTS ? `<span class="keys">${keysHtml(`Ctrl Shift ${i + 1}`)}</span>` : ''}
-      </button>`;
-    }).join('')}`).join('')
-    + '<button class="menu-item" data-worktree><span class="label"><span class="name">New agent in worktree</span><span class="description">A new branch in its own folder, with an agent there</span></span></button>'
-    + '<button class="menu-item" data-new-team><span class="label"><span class="name">New team</span><span class="description">Agents that plan, build and review together</span></span></button>'
-    + '<button class="menu-item" data-team-run><span class="label"><span class="name">Start a team run</span><span class="description">Give a team a goal in a folder</span></span></button>'
-    + (state.settings.shells.dynamicSources !== false
-      ? '<button class="menu-item refresh-sources" data-refresh-sources><span class="label"><span class="name">Refresh containers and pods</span><span class="description">docker ps · kubectl get pods</span></span></button>'
-      : '');
-}
-
-newButton.addEventListener('click', () => {
-  if (closePopover(profileMenu)) return;
-  openPopover(profileMenu, newButton);
-  /** @type {HTMLElement | null} */ (profileItems.querySelector(MENU_ITEM))?.focus();
-});
-profileItems.addEventListener('click', e => {
-  if (targetOf(e).closest('[data-worktree]')) {
-    closePopover(profileMenu);
-    openNewWorktree();
-    return;
-  }
-  const team = /** @type {HTMLElement | null} */ (targetOf(e).closest('[data-new-team], [data-team-run]'));
-  if (team) {
-    closePopover(profileMenu);
-    openTeams({ newTeam: team.hasAttribute('data-new-team') });
-    return;
-  }
-  if (targetOf(e).closest('[data-refresh-sources]')) {
-    send(PAGE.profilesRefresh);
-    closePopover(profileMenu);
-    return;
-  }
-  const item = /** @type {HTMLElement | null} */ (targetOf(e).closest('[data-profile]'));
-  if (!item) return;
-  closePopover(profileMenu);
-  newTab({ profile: item.dataset.profile });
-});
-profileMenu.addEventListener('keydown', e => {
-  if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
-  e.preventDefault();
-  const items = [.../** @type {NodeListOf<HTMLElement>} */ (profileItems.querySelectorAll(MENU_ITEM))];
-  const step = e.key === 'ArrowDown' ? 1 : -1;
-  items[(items.indexOf(/** @type {HTMLElement} */ (document.activeElement)) + step + items.length)
-    % items.length]?.focus();
 });
 
 // ---- Keyboard shortcuts ----
@@ -688,7 +623,7 @@ onHost(HOST.securityLocked, signalReady);
 onHost(HOST.settings, m => {
   state.settings = m.settings;
   state.profiles = m.profiles ?? [];
-  renderProfileMenu();
+  renderNewMenu();
   if (booted) {
     for (const tab of state.tabs.values()) updateHeader(tab);
     emit(EVENTS.workspaces);
@@ -707,7 +642,7 @@ onHost(HOST.settings, m => {
 onHost(HOST.profiles, m => {
   // The host sends its profiles' summaries, which the page keeps as its profiles.
   state.profiles = /** @type {SessionProfile[]} */ (/** @type {unknown} */ (m.profiles ?? []));
-  renderProfileMenu();
+  renderNewMenu();
   for (const tab of state.tabs.values()) updateHeader(tab);
   emit(EVENTS.profiles);
   emit(EVENTS.workspaces);

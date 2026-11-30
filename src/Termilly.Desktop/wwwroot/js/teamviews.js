@@ -1,5 +1,5 @@
 // @ts-check
-// The two ways the Teams window draws a run (the user picked them): Map, members as cards joined by the routes their
+// The two ways a run's page draws it (the user picked them): Map, members as cards joined by the routes their
 // messages take, a new message travelling its route; and Line, tasks as cards moving through their stages, members
 // over the tasks they hold. Both only draw what the host sends (js/teamstate.js); nothing here changes a run.
 
@@ -23,7 +23,7 @@ export const DOING = Object.freeze({ starting: 'Starting', notStarted: 'Not star
 const TERMILLY = 'Termilly';
 /** After its trip, how long a chip stays before it goes (ms). */
 const CHIP_LINGER_MS = 200;
-/** How many messages the Map lists in its corner. */
+/** How many of the newest messages travel when the Map is drawn (the rest were seen on their way already). */
 const RECENT = 4;
 /** How long a message takes to travel its route (ms). */
 const TRAVEL_MS = 1400;
@@ -37,7 +37,7 @@ const STAGES = Object.freeze([
   { name: 'Landed', states: [TEAM_TASK_STATE.landed] },
 ]);
 
-/** The Teams icon, as the title bar's Teams button draws it. */
+/** The Teams icon, on a 16-unit grid. */
 export const TEAM_ICON = '<svg viewBox="0 0 16 16"><circle cx="6" cy="5.5" r="2"/><path d="M2.5 13.5c0-2 1.5-3.5 3.5-3.5s3.5 1.5 3.5 3.5"/><circle cx="11.5" cy="6.5" r="1.5"/><path d="M11 10c1.5 0 2.5 1.3 2.5 3.5"/></svg>';
 /** An icon in a line of text. @param {string} svg @param {string} [cls] */
 export const iconHtml = (svg, cls = '') => `<span class="ic${cls ? ` ${cls}` : ''}">${svg}</span>`;
@@ -91,14 +91,12 @@ export function drawMap(el, run, seen, youAsked) {
   const pct = (/** @type {number} */ n) => `${n * 100}%`;
   const routes = [...at.values()].filter(p => p !== hub).map(([x, y]) =>
     `<line x1="${pct(x)}" y1="${pct(y)}" x2="${pct(x)}" y2="${pct(hub[1])}"/><line x1="${pct(x)}" y1="${pct(hub[1])}" x2="${pct(hub[0])}" y2="${pct(hub[1])}"/>`).join('');
-  const recent = run.messages.slice(-RECENT).map(msg => `<div><b style="color:${KIND_COLOR[msg.kind] ?? KIND_COLOR.note}">${escapeHtml(nameOf(run, msg.from))} to ${escapeHtml(nameOf(run, msg.to))}</b>: ${escapeHtml(msg.text)}</div>`).join('');
   // A row's cards share its width: the widest row (builders) sets how wide each may be.
   const across = Math.max(2, run.members.filter(m => m.role === TEAM_ROLE.builder || m.role === TEAM_ROLE.designer).length);
   const width = `min(${CARD_MAX_PX}px, calc(${100 / (across + 1)}% - ${CARD_GAP_PX}px))`;
   el.innerHTML = `<div class="tm-canvas"><svg class="tm-routes">${routes}</svg>${run.members.map(m => card(m, at.get(m.id) ?? [PLACE.middle, PLACE.middle], width)).join('')}
     <div class="tm-node you st-${youAsked ? MEMBER_STATE.asking : MEMBER_STATE.waiting}" style="left:${you[0] * 100}%;top:${you[1] * 100}%;width:${width}"><span class="tm-sq big you">You</span><div class="tm-card-text"><div class="tm-card-name">You</div><div class="tm-card-doing">${youAsked ? 'Something needs you' : 'Nothing needs you'}</div></div></div></div>
-    <div class="tm-mapfoot"><div class="tm-recent">${recent}</div>
-    <div class="tm-legend">${Object.entries(KIND_LABEL).map(([k, label]) => `<span><i style="background:${KIND_COLOR[k]}"></i>${label}</span>`).join('')}</div></div>`;
+    <div class="tm-mapfoot"><div class="tm-legend">${Object.entries(KIND_LABEL).map(([k, label]) => `<span><i style="background:${KIND_COLOR[k]}"></i>${label}</span>`).join('')}</div></div>`;
   const canvas = /** @type {HTMLElement} */ (el.querySelector('.tm-canvas'));
   for (const msg of run.messages.slice(seen).slice(-RECENT)) travel(canvas, at, msg);
 }

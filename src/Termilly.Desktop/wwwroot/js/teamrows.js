@@ -1,0 +1,118 @@
+// @ts-check
+// Agent team runs in the sidebar's list (js/sidebar.js): each run is a row of the workspace it was started in, after
+// that workspace's terminals, with its progress or how much waits on you. Unfolded, its members that have started are
+// listed under it with what each is at, so several runs can be watched without opening them. A click opens the run's
+// page (js/teampage.js).
+
+import { state, on, emit, persist, EVENTS } from './store.js';
+import { escapeHtml } from './ui.js';
+import { targetOf } from './dom.js';
+import { TEAM_TASK_STATE, MEMBER_STATE } from './constants.js';
+import { teams, runsOf, asksOf, runById } from './teamstate.js';
+import { agentBadge, TEAM_ICON } from './teamviews.js';
+import { memberDoing } from './teamrun.js';
+import { memberTab, showMember } from './teamterminals.js';
+
+const PERCENT = 100;
+const CHEVRON = '<svg viewBox="0 0 12 12"><path d="M4.5 3L7.5 6 4.5 9"/></svg>';
+
+/** Whether the team page covers the terminals now (not while it's out in a window of its own). */
+export const pageInFront = () => !!state.teamPage && !state.teamPage.away;
+
+/**
+ * How much waits on you in a workspace's runs: shown on its row while it's folded.
+ * @param {Workspace} ws
+ */
+export const waitingIn = ws => runsOf(ws).reduce((n, run) => n + asksOf(run).length, 0);
+
+/** @param {string} run */
+const isUnfolded = run => state.teamRows.unfolded.includes(run);
+
+/**
+ * What a run's row shows on its right: how much waits on you, else how many of its tasks have landed.
+ * @param {import('./teamstate.js').TeamRun} run
+ */
+export function runProgressHtml(run) {
+  const asks = asksOf(run).length;
+  if (asks) return `<span class="tm-need" title="${asks} need${asks === 1 ? 's' : ''} you">${asks}</span>`;
+  if (!run.tasks.length) return '';
+  const landed = run.tasks.filter(t => t.state === TEAM_TASK_STATE.landed).length;
+  return `<span class="tm-progress" title="${landed} of ${run.tasks.length} tasks landed"><i><b style="width:${Math.round((landed / run.tasks.length) * PERCENT)}%"></b></i>${landed}/${run.tasks.length}</span>`;
+}
+
+/**
+ * A member under its run: who, and what it's at.
+ * @param {import('./teamstate.js').TeamRun} run
+ * @param {import('./teamstate.js').RunMember} m
+ */
+const memberRowHtml = (run, m) => `<button class="tab-row run-member st-${m.state}" data-run-member="${escapeHtml(m.id)}" data-run="${escapeHtml(run.id)}" title="${escapeHtml(`${m.name}: ${m.doing || memberDoing(run, m)}`)}">
+    ${agentBadge(m.agent)}<span class="name">${escapeHtml(m.name)}</span><span class="run-doing">${escapeHtml(m.doing || memberDoing(run, m))}</span></button>`;
+
+/**
+ * A run's row, and its started members under it when it's unfolded.
+ * @param {import('./teamstate.js').TeamRun} run
+ */
+function runRowHtml(run) {
+  const open = isUnfolded(run.id);
+  const shown = state.teamPage?.run === run.id;
+  const started = run.members.filter(m => m.state !== MEMBER_STATE.off && memberTab(run.id, m.id));
+  const id = escapeHtml(run.id);
+  return `<div class="tab-row run-row${shown ? ' focused' : ''}${open ? ' open' : ''}${asksOf(run).length ? ' asks' : ''}" data-run="${id}" role="button" tabindex="-1" title="${escapeHtml(`${run.name}: ${run.team.name}, in ${run.folder}`)}">
+      <button class="ws-chev run-chev" data-run-fold="${id}" title="${open ? 'Hide its members' : 'Show its members'}" tabindex="-1">${CHEVRON}</button>
+      <span class="run-ic">${TEAM_ICON}</span><span class="name">${escapeHtml(run.name)}</span><span class="chips">${runProgressHtml(run)}</span></div>
+    ${open ? `<div class="run-members">${started.map(m => memberRowHtml(run, m)).join('') || '<div class="tab-empty">No member has started</div>'}</div>` : ''}`;
+}
+
+/**
+ * A workspace's runs as rows, after its terminals; a new run being started in it shows as a row too.
+ * @param {Workspace} ws
+ */
+export function runRowsHtml(ws) {
+  const starting = state.teamPage?.start === ws.id ? `<div class="tab-row run-row new focused"><span class="run-ic">${TEAM_ICON}</span><span class="name">New team run</span></div>` : '';
+  return `${starting}${runsOf(ws).map(runRowHtml).join('')}`;
+}
+
+/**
+ * A click in the list on a run's row, its chevron or one of its members; true when it was one.
+ * @param {MouseEvent} e
+ */
+export function onRunClick(e) {
+  const target = targetOf(e);
+  const fold = /** @type {HTMLElement | null} */ (target.closest('[data-run-fold]'))?.dataset.runFold;
+  if (fold) {
+    state.teamRows.unfolded = isUnfolded(fold) ? state.teamRows.unfolded.filter(r => r !== fold) : [...state.teamRows.unfolded, fold];
+    persist();
+    emit(EVENTS.teamPage);
+    return true;
+  }
+  const row = /** @type {HTMLElement | null} */ (target.closest('[data-run]'));
+  if (!row?.dataset.run) return !!target.closest('.run-row');
+  emit(EVENTS.openRun, row.dataset.run);
+  const member = runById(row.dataset.run)?.members.find(m => m.id === row.dataset.runMember);
+  if (member && !member.shown) showMember(row.dataset.run, member.id, true);
+  return true;
+}
+
+/**
+ * A workspace's runs as rows of a menu (Minimal's workspace list, js/dock.js, where there's no sidebar): each opens
+ * its page, and says how much waits on you, else how far it is.
+ * @param {Workspace} ws
+ * @returns {import('./popups.js').MenuEntry[]}
+ */
+export const runMenuRows = ws => runsOf(ws).map(run => {
+  const asks = asksOf(run).length;
+  const landed = run.tasks.filter(t => t.state === TEAM_TASK_STATE.landed).length;
+  return {
+    label: run.name, icon: TEAM_ICON, picked: pageInFront() && state.teamPage?.run === run.id,
+    hint: asks ? `${asks} need${asks === 1 ? 's' : ''} you` : run.tasks.length ? `${landed}/${run.tasks.length}` : '',
+    title: `Team run in ${ws.name}`, action: () => emit(EVENTS.openRun, run.id),
+  };
+});
+
+// Runs that are gone from the host are forgotten as unfolded, once the host's runs are in.
+on(EVENTS.teams, () => {
+  const kept = state.teamRows.unfolded.filter(id => runById(id));
+  if (!teams.loaded || kept.length === state.teamRows.unfolded.length) return;
+  state.teamRows.unfolded = kept;
+  persist();
+});

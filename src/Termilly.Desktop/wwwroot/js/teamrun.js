@@ -1,22 +1,34 @@
 // @ts-check
-// A run in the Teams window: its header (state, cost, Pause, Close for now), what waits on you (the plan, questions,
-// Land, closing the goal), the Map or the Line, and the members' terminals that are shown. Its members, with Show and
-// Hide for their terminals, are listed under the run in the rail (membersHtml).
+// A run on its page (js/teampage.js): the page's bar (state, cost, Map or Line, Pause, Close for now), the Map or the
+// Line, the members with their terminals shown or hidden, and Activity, what was said and when. What waits on you is
+// answered in the notification center's Teams tab (js/teaminbox.js); only the plan shows here too, and in a window of
+// its own, which has no notification center, everything does.
 
 import { escapeHtml, ICONS } from './ui.js';
+import { emit, EVENTS } from './store.js';
 import { showToast, TOAST } from './toasts.js';
-import { TEAM_INBOX, TEAM_ACTION, RUN_STATE, MEMBER_STATE } from './constants.js';
-import { teamAction } from './teamstate.js';
+import { TEAM_INBOX, TEAM_ACTION, RUN_STATE, MEMBER_STATE, TEAM_PARTY } from './constants.js';
+import { teamAction, asksOf, planAsk } from './teamstate.js';
 import { drawMap, drawLine, agentBadge, nameOf, stateWord, iconHtml, DOING, TEAM_ICON } from './teamviews.js';
 import { showMember, memberTab, lendTerminals } from './teamterminals.js';
 
-/** The two views, as the run header's switch picks them. */
+/** The two views, as the bar's switch picks them. */
 export const RUN_VIEW = Object.freeze({ map: 'map', line: 'line' });
-/** How each run state reads in its header. @type {Readonly<Record<string, string>>} */
+/** What the page does itself with a click here (besides TEAM_ACTION, which the host does). */
+export const PAGE_ACT = Object.freeze({ ownWindow: 'ownWindow', needs: 'needs', fold: 'fold' });
+/** How each run state reads in the bar. @type {Readonly<Record<string, string>>} */
 const STATE_WORD = Object.freeze({
   [RUN_STATE.planning]: 'Planning', [RUN_STATE.planReady]: 'Plan waits for you', [RUN_STATE.running]: 'Building',
   [RUN_STATE.paused]: 'Paused', [RUN_STATE.closed]: 'Closed for now', [RUN_STATE.done]: 'Done',
 });
+/** A terminal shown or hidden, drawn on the pixel grid at 16 px. */
+const EYE_ICON = '<svg viewBox="0 0 16 16"><path d="M1.5 8.5c1.7-2.7 4-4 7-4s5.3 1.3 7 4c-1.7 2.7-4 4-7 4s-5.3-1.3-7-4z"/><circle cx="8.5" cy="8.5" r="2"/></svg>';
+/** How many of the run's messages Activity lists. */
+const ACTIVITY_SHOWN = 60;
+/** Activity counts as scrolled to its end within this many pixels of it: a new line then stays in view. */
+const AT_END_PX = 4;
+/** Activity folded to its heading. */
+const FOLDED = 'folded';
 
 /** Replies being typed, by the item they answer: a redraw puts them back. @type {Map<string, string>} */
 const drafts = new Map();
@@ -36,6 +48,8 @@ const view = {
   /** @type {Record<string, HTMLElement>} */ parts: {},
   seen: 0,
   /** @type {string} */ mode: RUN_VIEW.map,
+  /** Activity folded to its heading. */
+  folded: false,
 };
 
 /**
@@ -45,10 +59,12 @@ const view = {
  */
 function parts(main, run) {
   if (view.run === run && main.contains(view.parts.terms)) return view.parts;
-  main.innerHTML = `<div class="tm-head"></div><div class="tm-asks"></div><div class="tm-viewcard"><div class="tm-viewbar"></div><div class="tm-view"></div></div>
-    <div class="tm-terms"><div class="tm-terms-empty">No terminals shown. Show a member's from the list on the left: they run either way.</div></div>`;
+  main.innerHTML = `<div class="tm-asks"></div><div class="tm-viewcard"><div class="tm-view"></div></div>
+    <div class="tm-lower"><div class="tm-members"><div class="tm-strip"></div>
+      <div class="tm-terms"><div class="tm-terms-empty">No terminals shown. Show a member's with its eye: they run either way.</div></div></div>
+      <aside class="tm-activity"><button class="tm-act-head" data-tm="${PAGE_ACT.fold}">${iconHtml(ICONS.chevronDown)}Activity</button><div class="tm-acts"></div></aside></div>`;
   const pick = (/** @type {string} */ c) => /** @type {HTMLElement} */ (main.querySelector(`.${c}`));
-  view.parts = { head: pick('tm-head'), asks: pick('tm-asks'), viewbar: pick('tm-viewbar'), view: pick('tm-view'), terms: pick('tm-terms') };
+  view.parts = { asks: pick('tm-asks'), view: pick('tm-view'), strip: pick('tm-strip'), terms: pick('tm-terms'), activity: pick('tm-activity'), acts: pick('tm-acts') };
   view.run = run;
   view.seen = Number.MAX_SAFE_INTEGER; // the messages already there don't travel again
   lendTerminals(run, view.parts.terms);
@@ -59,41 +75,69 @@ function parts(main, run) {
  * Draws a run.
  * @param {HTMLElement} main
  * @param {import('./teamstate.js').TeamRun} run
+ * @param {{ all: boolean }} shows all: everything that waits on you is answered here (a window of its own); else only the plan
  */
-export function drawRun(main, run) {
+export function drawRun(main, run, { all }) {
   const p = parts(main, run.id);
-  const asks = run.inbox.filter(i => i.forYou && !i.answer);
+  const plan = planAsk(run);
+  const asks = all ? asksOf(run) : plan ? [plan] : [];
   // A reply being typed survives the redraw, with its caret.
   const typing = /** @type {HTMLInputElement | null} */ (p.asks.querySelector('[data-tm-text]:focus'));
   const caret = typing?.selectionStart ?? null;
-  p.head.innerHTML = headHtml(run);
   p.asks.innerHTML = asks.map(item => askHtml(run, item)).join('');
   const again = typing ? /** @type {HTMLInputElement | null} */ (p.asks.querySelector(`[data-tm-text="${typing.dataset.tmText}"]`)) : null;
   if (again) {
     again.focus();
     again.setSelectionRange(caret, caret);
   }
-  p.viewbar.innerHTML = `<span class="seg tm-switch"><button data-tm="${RUN_VIEW.map}" class="${view.mode === RUN_VIEW.map ? 'on' : ''}">Map</button><button data-tm="${RUN_VIEW.line}" class="${view.mode === RUN_VIEW.line ? 'on' : ''}">Line</button></span>
-    <span class="tm-goal">${escapeHtml(run.goal)}</span>`;
-  if (view.mode === RUN_VIEW.map) drawMap(p.view, run, Math.min(view.seen, run.messages.length), asks.length > 0);
+  if (view.mode === RUN_VIEW.map) drawMap(p.view, run, Math.min(view.seen, run.messages.length), asksOf(run).length > 0);
   else drawLine(p.view, run);
   view.seen = run.messages.length;
+  p.strip.innerHTML = run.members.map(m => memberHtml(run, m)).join('');
   p.terms.classList.toggle('none-shown', !run.members.some(m => m.shown && memberTab(run.id, m.id)));
+  drawActivity(p, run);
   lendTerminals(run.id, p.terms);
 }
 
-/** @param {import('./teamstate.js').TeamRun} run */
-function headHtml(run) {
+/**
+ * Activity: what members, you and Termilly said to each other, each line with its time, the newest last and in view.
+ * @param {Record<string, HTMLElement>} p
+ * @param {import('./teamstate.js').TeamRun} run
+ */
+function drawActivity(p, run) {
+  p.activity.classList.toggle(FOLDED, view.folded);
+  const atEnd = p.acts.scrollHeight - p.acts.scrollTop - p.acts.clientHeight < AT_END_PX;
+  p.acts.innerHTML = run.messages.slice(-ACTIVITY_SHOWN).map(m => `<div class="tm-act${m.to === TEAM_PARTY.you ? ' you' : ''}"><time>${timeOf(m.at)}</time>
+    <span><b>${escapeHtml(nameOf(run, m.from))}</b> to ${escapeHtml(nameOf(run, m.to))}: ${escapeHtml(m.text)}</span></div>`).join('')
+    || '<div class="tm-act-none">Nothing yet</div>';
+  if (atEnd) p.acts.scrollTop = p.acts.scrollHeight;
+}
+
+/** A message's time as the clock shows it here. @param {string} at */
+const timeOf = at => new Date(at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
+
+/**
+ * The page's bar for a run: what it is, what waits on you, the view, and what you can do with it.
+ * @param {import('./teamstate.js').TeamRun} run
+ * @param {{ away: boolean }} where away: the page is in a window of its own
+ */
+export function runTopHtml(run, { away }) {
   const limit = run.team.costLimit > 0 ? ` of $${run.team.costLimit.toFixed(0)}` : '';
   const live = run.state !== RUN_STATE.done;
+  const waiting = asksOf(run).length;
   const pause = run.state === RUN_STATE.running ? `<button class="btn" data-tm="${TEAM_ACTION.pause}">Pause</button>`
     : run.state === RUN_STATE.paused ? `<button class="btn" data-tm="${TEAM_ACTION.unpause}">Go on</button>` : '';
   const close = run.state === RUN_STATE.closed ? `<button class="btn primary" data-tm="${TEAM_ACTION.resume}">Resume</button>`
     : live ? `<button class="btn" data-tm="${TEAM_ACTION.closeForNow}">Close for now</button>` : '';
-  return `${iconHtml(TEAM_ICON, 'tm-team-ic')}<b class="tm-run-name">${escapeHtml(run.name)}</b>
+  const seg = (/** @type {string} */ mode, /** @type {string} */ label) => `<button data-tm="${mode}" class="${view.mode === mode ? 'on' : ''}">${label}</button>`;
+  // In its own window what waits on you is on the page; in the main one it's in the notification center.
+  const chip = waiting && !away ? `<button class="tm-chip-needs" data-tm="${PAGE_ACT.needs}" title="Answer in the notification center">${iconHtml(ICONS.bell)}${waiting} need${waiting === 1 ? 's' : ''} you</button>` : '';
+  return `<span class="title-icon">${TEAM_ICON}</span><span class="files-title tm-run-name">${escapeHtml(run.name)}</span>
     <span class="tm-meta"><span class="tm-keep">${escapeHtml(run.team.name)}</span><span title="${escapeHtml(run.folder)}">${iconHtml(ICONS.folder)}<b>${escapeHtml(baseName(run.folder))}</b></span>
     <span title="The team branch: landed tasks go here; nothing is pushed">${iconHtml(ICONS.git)}<b>${escapeHtml(run.teamBranch)}</b></span><span class="tm-keep">${STATE_WORD[run.state] ?? run.state}</span>
-    <span class="tm-keep">$${run.cost.toFixed(2)}${limit}</span></span><span class="tm-head-tools">${pause}${close}</span>`;
+    <span class="tm-keep">$${run.cost.toFixed(2)}${limit}</span></span>
+    <span class="files-tools tm-head-tools">${chip}<span class="seg tm-switch">${seg(RUN_VIEW.map, 'Map')}${seg(RUN_VIEW.line, 'Line')}</span>${pause}${close}
+      ${away ? '' : `<button class="pane-btn" data-tm="${PAGE_ACT.ownWindow}" title="Move to its own window">${ICONS.detach}</button>`}</span>`;
 }
 
 /** @param {string} folder */
@@ -137,48 +181,58 @@ function askHtml(run, item) {
 }
 
 /**
- * A run's members, as the rail lists them under it.
+ * What a member is at, in a few words: its task and that task's state, or its own state.
  * @param {import('./teamstate.js').TeamRun} run
+ * @param {import('./teamstate.js').RunMember} m
  */
-export const membersHtml = run => run.members.map(m => memberHtml(run, m)).join('');
+export function memberDoing(run, m) {
+  if (!memberTab(run.id, m.id)) return m.state === MEMBER_STATE.off ? 'Not running' : DOING.starting;
+  const task = m.task ? run.tasks.find(t => t.number === m.task) : null;
+  return task ? `#${task.number} ${stateWord(task.state)}` : m.state;
+}
 
 /**
- * A member in the rail: who, what it's on, and its terminal shown or hidden.
+ * A member over the terminals: who, what it's at, and its eye, which shows its terminal on the page or takes it off.
  * @param {import('./teamstate.js').TeamRun} run
  * @param {import('./teamstate.js').RunMember} m
  */
 function memberHtml(run, m) {
   const open = !!memberTab(run.id, m.id);
-  const task = m.task ? run.tasks.find(t => t.number === m.task) : null;
-  const what = !open ? (m.state === MEMBER_STATE.off ? 'Not running' : DOING.starting) : task ? `#${task.number} ${stateWord(task.state)}` : m.state;
-  const toggle = open ? `<button class="tm-eye${m.shown ? ' on' : ''}" data-tm="${TEAM_ACTION.show}" data-member="${escapeHtml(m.id)}" title="${m.shown ? 'Hide its terminal' : 'Show its terminal'}">${m.shown ? 'Hide' : 'Show'}</button>` : '';
-  return `<div class="tm-mem st-${open ? m.state : MEMBER_STATE.off}">${agentBadge(m.agent)}<span class="tm-mem-name">${escapeHtml(m.name)}</span><span class="tm-mem-what">${escapeHtml(what)}</span>${toggle}</div>`;
+  const inside = `${agentBadge(m.agent)}<span class="tm-mem-name">${escapeHtml(m.name)}</span><span class="tm-mem-what">${escapeHtml(memberDoing(run, m))}</span>`;
+  if (!open) return `<span class="tm-mem st-${MEMBER_STATE.off}">${inside}</span>`;
+  return `<button class="tm-mem st-${m.state}${m.shown ? ' on' : ''}" data-tm="${TEAM_ACTION.show}" data-member="${escapeHtml(m.id)}" aria-pressed="${m.shown}" title="${m.shown ? 'Hide its terminal' : 'Show its terminal'}">${inside}${iconHtml(EYE_ICON, 'tm-eye')}</button>`;
 }
 
 /**
- * A click in the run view: the view switch, or something you do in the run.
+ * A click on a run's page: the view switch, Activity folded, a member's eye, or something you do in the run. What the
+ * page itself must do (PAGE_ACT.ownWindow) is given back.
  * @param {import('./teamstate.js').TeamRun} run
  * @param {HTMLElement} target
  * @param {() => void} redraw
+ * @returns {string | null}
  */
 export function clickRun(run, target, redraw) {
   const button = /** @type {HTMLElement | null} */ (target.closest('[data-tm]'));
   const what = button?.dataset.tm;
-  if (!button || !what) return;
-  if (what === RUN_VIEW.map || what === RUN_VIEW.line) {
-    view.mode = what;
+  if (!button || !what) return null;
+  if (what === PAGE_ACT.ownWindow) return what;
+  if (what === PAGE_ACT.needs) return emit(EVENTS.openInbox, { teams: true }), null;
+  if (what === RUN_VIEW.map || what === RUN_VIEW.line || what === PAGE_ACT.fold) {
+    if (what === PAGE_ACT.fold) view.folded = !view.folded;
+    else view.mode = what;
     redraw();
-    return;
+    return null;
   }
   if (what === TEAM_ACTION.show) {
     const member = run.members.find(m => m.id === button.dataset.member);
     if (member) showMember(run.id, member.id, !member.shown);
-    return;
+    return null;
   }
   const item = button.dataset.item;
   const field = /** @type {HTMLInputElement | null} */ (item ? button.closest('.tm-ask')?.querySelector(`[data-tm-text="${item}"]`) ?? null : null);
   const text = button.dataset.choice ?? field?.value.trim() ?? '';
-  if ((what === TEAM_ACTION.aboutPlan || (what === TEAM_ACTION.answer && button.dataset.choice === undefined)) && !text) return field?.focus();
+  if ((what === TEAM_ACTION.aboutPlan || (what === TEAM_ACTION.answer && button.dataset.choice === undefined)) && !text) return field?.focus(), null;
   const task = button.dataset.task ? Number(button.dataset.task) : undefined;
   teamAction(run.id, what, { item, text, task }).then(() => { if (item) drafts.delete(item); }).catch((/** @type {Error} */ e) => showToast({ text: e.message, state: TOAST.failed }));
+  return null;
 }

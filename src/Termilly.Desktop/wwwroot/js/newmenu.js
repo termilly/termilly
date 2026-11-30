@@ -1,0 +1,159 @@
+// @ts-check
+// The + menu: what can be made in a workspace. One row of icons picks a kind (terminals, agents and teams, hosts and
+// serial ports), and only that kind's entries are listed, so the menu stays short however many shells and hosts there
+// are. The title bar's + makes things in the workspace in front; the + on a workspace's row in the sidebar, in that one.
+
+import { state, emit, PROFILE_SOURCES, sourceOf, wsById, EVENTS } from './store.js';
+import { PAGE } from './protocol.js';
+import { send } from './host.js';
+import { escapeHtml, badgeHtml, keysHtml, ICONS } from './ui.js';
+import { byId, find, targetOf } from './dom.js';
+import { openPopover, closePopover } from './popups.js';
+import { newTab, switchWorkspace } from './panes.js';
+import { openNewWorktree } from './worktree.js';
+import { PROFILE_SOURCE } from './constants.js';
+import { TEAM_ICON } from './teamviews.js';
+import { editTeam } from './teamform.js';
+import { SECTION } from './settings/page.js';
+
+/** The rows of the menu. */
+const MENU_ITEM = '.menu-item';
+/** The icon of the kind shown, in the icon row. */
+const SHOWN_KIND = '.new-kind.on';
+/** How many profiles get a Ctrl+Shift+digit shortcut. */
+export const NUMBERED_SHORTCUTS = 9;
+/** The kinds the icon row picks between. */
+const KIND = Object.freeze({ terminals: 'terminals', agents: 'agents', hosts: 'hosts' });
+/** What an entry that isn't a profile does, by its data-new. */
+const MAKE = Object.freeze({ worktree: 'worktree', teamRun: 'teamRun', team: 'team', refresh: 'refresh' });
+
+/**
+ * Each kind: its icon and name, and the profile sources it lists (none for agents and teams, whose entries are fixed).
+ * @type {readonly { id: string, label: string, icon: string, sources: string[] }[]}
+ */
+const KINDS = Object.freeze([
+  { id: KIND.terminals, label: 'Terminals', icon: ICONS.terminal, sources: [PROFILE_SOURCE.local, PROFILE_SOURCE.wsl, PROFILE_SOURCE.custom] },
+  { id: KIND.agents, label: 'Agents and teams', icon: TEAM_ICON, sources: [] },
+  { id: KIND.hosts, label: 'Hosts and serial', icon: ICONS.remote, sources: [PROFILE_SOURCE.ssh, PROFILE_SOURCE.docker, PROFILE_SOURCE.kubernetes, PROFILE_SOURCE.serial] },
+]);
+
+const menu = byId('profile-menu');
+const kinds = find(menu, '.new-kinds');
+const title = find(menu, '.new-title');
+const items = byId('profile-items');
+const newButton = byId('new-button');
+
+/** The kind listed now; the menu opens on the one it was left on. */
+let shown = /** @type {string} */ (KIND.terminals);
+/** The workspace things are made in: the one whose + opened the menu; none means the one in front. @type {string | null} */
+let target = null;
+
+/** An entry that isn't a profile. @param {string} make @param {string} name @param {string} description */
+const entry = (make, name, description) => `<button class="menu-item" role="menuitem" data-new="${make}"><span class="label"><span class="name">${name}</span><span class="description">${description}</span></span></button>`;
+
+/** A kind's profiles, under a heading per source when it has several. @param {string[]} sources */
+function profilesHtml(sources) {
+  const groups = PROFILE_SOURCES
+    .filter(([source]) => sources.includes(source))
+    .map(([source, label]) => /** @type {[string, SessionProfile[]]} */ ([label, state.profiles.filter(p => sourceOf(p) === source)]))
+    .filter(([, profiles]) => profiles.length);
+  return groups.map(([label, profiles]) => `
+    ${groups.length > 1 ? `<div class="menu-group">${escapeHtml(label)}</div>` : ''}
+    ${profiles.map(p => {
+      const i = state.profiles.indexOf(p);
+      return `<button class="menu-item" role="menuitem" data-profile="${escapeHtml(p.id)}">
+        ${badgeHtml(p, '')}
+        <span class="label"><span class="name">${escapeHtml(p.name)}</span><span class="description">${escapeHtml(p.description)}</span></span>
+        ${i < NUMBERED_SHORTCUTS ? `<span class="keys">${keysHtml(`Ctrl Shift ${i + 1}`)}</span>` : ''}
+      </button>`;
+    }).join('')}`).join('');
+}
+
+/** What the kind shown lists. */
+function entriesHtml() {
+  if (shown === KIND.agents) {
+    return entry(MAKE.worktree, 'New agent in worktree', 'A new branch in its own folder, with an agent there')
+      + entry(MAKE.teamRun, 'Start a team run', 'A team works on a goal in this workspace')
+      + entry(MAKE.team, 'New team', 'Agents that plan, build and review together');
+  }
+  const kind = KINDS.find(k => k.id === shown) ?? KINDS[0];
+  const refresh = shown === KIND.hosts && state.settings.shells.dynamicSources !== false
+    ? `<button class="menu-item refresh-sources" data-new="${MAKE.refresh}"><span class="label"><span class="name">Refresh containers and pods</span><span class="description">docker ps · kubectl get pods</span></span></button>` : '';
+  return (profilesHtml(kind.sources) || '<div class="menu-empty">No hosts or serial ports yet. Add SSH hosts in Settings.</div>') + refresh;
+}
+
+/** Draws the menu: the icon row, which workspace it makes things in, and the kind's entries (also as profiles change). */
+export function renderNewMenu() {
+  kinds.innerHTML = KINDS.map(k => `<button class="new-kind${k.id === shown ? ' on' : ''}" role="tab" aria-selected="${k.id === shown}" data-new-kind="${k.id}" title="${k.label}" aria-label="${k.label}">${k.icon}</button>`).join('');
+  const ws = target && target !== state.activeId ? wsById(target) : null;
+  title.innerHTML = `<span>${escapeHtml((KINDS.find(k => k.id === shown) ?? KINDS[0]).label)}</span>${ws ? `<span class="new-where">in ${escapeHtml(ws.name)}</span>` : ''}`;
+  items.innerHTML = entriesHtml();
+}
+
+/**
+ * Opens the menu at a button (closes it when it's open there), for a workspace.
+ * @param {HTMLElement} anchor
+ * @param {string | null} [workspace] the workspace things are made in; none means the one in front
+ */
+export function openNewMenu(anchor, workspace = null) {
+  const wasHere = anchor.classList.contains('open');
+  if (closePopover(menu) && wasHere) return;
+  target = workspace;
+  renderNewMenu();
+  openPopover(menu, anchor);
+  /** @type {HTMLElement | null} */ (items.querySelector(MENU_ITEM))?.focus();
+}
+
+/** The workspace to make something in: the menu's, while it's still there. */
+const targetId = () => (target && wsById(target) ? target : state.activeId) ?? undefined;
+
+/**
+ * Does what an entry that isn't a profile says.
+ * @param {string} make
+ */
+function makeOther(make) {
+  const wsId = targetId();
+  if (make === MAKE.refresh) return send(PAGE.profilesRefresh);
+  if (make === MAKE.teamRun) return emit(EVENTS.startRun, wsId);
+  if (make === MAKE.team) {
+    editTeam('');
+    return emit(EVENTS.openSettings, SECTION.teams);
+  }
+  // The worktree dialog is about the workspace in front.
+  if (wsId && wsId !== state.activeId) switchWorkspace(wsId);
+  openNewWorktree();
+}
+
+newButton.addEventListener('click', () => openNewMenu(newButton));
+
+menu.addEventListener('click', e => {
+  const kind = /** @type {HTMLElement | null} */ (targetOf(e).closest('[data-new-kind]'))?.dataset.newKind;
+  if (kind) {
+    shown = kind;
+    renderNewMenu();
+    /** @type {HTMLElement | null} */ (kinds.querySelector(SHOWN_KIND))?.focus();
+    return;
+  }
+  const make = /** @type {HTMLElement | null} */ (targetOf(e).closest('[data-new]'))?.dataset.new;
+  const profile = /** @type {HTMLElement | null} */ (targetOf(e).closest('[data-profile]'))?.dataset.profile;
+  if (!make && !profile) return;
+  closePopover(menu);
+  if (make) makeOther(make);
+  else newTab({ profile, wsId: targetId() });
+});
+
+menu.addEventListener('keydown', e => {
+  const sideways = e.key === 'ArrowLeft' ? -1 : e.key === 'ArrowRight' ? 1 : 0;
+  const along = e.key === 'ArrowDown' ? 1 : e.key === 'ArrowUp' ? -1 : 0;
+  if (!sideways && !along) return;
+  e.preventDefault();
+  if (sideways) {
+    // Left and Right go through the kinds, with the keys staying on the entries.
+    shown = KINDS[(KINDS.findIndex(k => k.id === shown) + sideways + KINDS.length) % KINDS.length].id;
+    renderNewMenu();
+    /** @type {HTMLElement | null} */ (items.querySelector(MENU_ITEM) ?? kinds.querySelector(SHOWN_KIND))?.focus();
+    return;
+  }
+  const rows = [.../** @type {NodeListOf<HTMLElement>} */ (items.querySelectorAll(MENU_ITEM))];
+  rows[(rows.indexOf(/** @type {HTMLElement} */ (menu.ownerDocument.activeElement)) + along + rows.length) % rows.length]?.focus();
+});

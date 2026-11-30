@@ -182,9 +182,6 @@ body[data-sidebar="rail"] .side-rail { opacity: 1; pointer-events: auto; }
 .ws-name { overflow: hidden; text-overflow: ellipsis; }
 .ws-count { margin-left: auto; color: var(--faint); font-size: 11.5px; font-variant-numeric: tabular-nums; }
 .ws-row.active .ws-count { color: var(--accent); }
-.ws-key { display: none; margin-left: auto; }
-.ws-key kbd { min-width: 0; padding: 0 3px; font-size: 9.5px; }
-.ws-row:hover .ws-key { display: inline-flex; gap: 2px; }
 .ws-row:hover .ws-count { display: none; }
 :is(.ws-row, .tab-row) .rename-input { flex: 1; min-width: 0; }
 .rename-error { padding: 2px 8px 6px 30px; color: var(--danger-text); font-size: 11.5px; white-space: normal; }

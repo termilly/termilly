@@ -152,7 +152,7 @@ export const state = {
   /** Other Termilly computers' terminals open here, a workspace per computer (js/remotepc.js): not listed, never saved. */
   /** @type {Workspace[]} */
   remoteSpaces: [],
-  /** Agent team runs' workspaces (js/teamterminals.js): shown in the Teams window, never in the sidebar, never saved. */
+  /** Agent team runs' workspaces (js/teamterminals.js): shown on the run's page, never in the sidebar, never saved. */
   /** @type {Workspace[]} */
   teamSpaces: [],
   /** @type {Map<string, Tab>} */
@@ -186,9 +186,15 @@ export const state = {
   schedules: { open: false, list: [], runs: [] },
   /** Whether the Snippets window is open (it opens again after a restart). */
   snippetsWindow: { open: false },
-  /** The Teams window (js/teamspanel.js): open or not, where it docks, or in a window of its own. */
-  /** @type {{ open: boolean, width?: number, height?: number, side?: string, detached?: boolean }} */
-  teamsWindow: { open: false, detached: true },
+  /** Team runs in the sidebar (js/teamrows.js): the ones unfolded to their members. */
+  /** @type {{ unfolded: string[] }} */
+  teamRows: { unfolded: [] },
+  /**
+   * What the team page shows (js/teampage.js), for the sidebar to mark: a run, or a new run being started in a
+   * workspace; away while the page is out in a window of its own. Not saved.
+   * @type {{ run?: string, start?: string, away: boolean } | null}
+   */
+  teamPage: null,
   /**
    * Where the Notepad's and the Snippets window's own windows were last, by window (js/windows.js), so they open there.
    * @type {Record<string, import('./windows.js').WindowPlace>}
@@ -286,8 +292,14 @@ export const EVENTS = Object.freeze({
   tabClosed: 'tabClosed',
   /** Agent teams or a run changed (js/teamstate.js): the run, when it's one. */
   teams: 'teams',
-  /** A team member's terminal was gone to (a notification, the palette, a click): the Teams window shows it (js/teamspanel.js). */
+  /** A team member's terminal was gone to (a notification, the palette, a click): its run's page shows it (js/teampage.js). */
   teamTab: 'teamTab',
+  /** A run's page is asked for (its id), from where the page can't be reached (js/teampage.js opens it). */
+  openRun: 'openRun',
+  /** A new run is asked for in a workspace (its id): the start page opens (js/teampage.js). */
+  startRun: 'startRun',
+  /** What the team page shows changed (a run, the start page, nothing): the sidebar marks its row. */
+  teamPage: 'teamPage',
   tags: 'tags',
   terminalOpened: 'terminalOpened',
   /** A To do list or a note changed: what shows it draws it again (js/todopanel.js). */
@@ -898,7 +910,7 @@ function serialize() {
     notepad: state.notepad,
     todo: state.todo,
     snippetsWindow: state.snippetsWindow,
-    teamsWindow: state.teamsWindow,
+    teamRows: state.teamRows,
     schedules: state.schedules,
     clips: state.clips,
     inbox: state.inbox,
@@ -947,7 +959,7 @@ function restorePanels(saved) {
   if (saved.inbox && typeof saved.inbox === 'object') state.inbox = { ...state.inbox, ...saved.inbox };
   if (saved.files && typeof saved.files === 'object') state.files = { ...state.files, ...saved.files };
   state.snippetsWindow = { open: saved.snippetsWindow?.open === true };
-  if (saved.teamsWindow && typeof saved.teamsWindow === 'object') state.teamsWindow = { ...state.teamsWindow, ...saved.teamsWindow };
+  if (Array.isArray(saved.teamRows?.unfolded)) state.teamRows = { unfolded: saved.teamRows.unfolded.filter((/** @type {unknown} */ id) => typeof id === 'string') };
   const schedules = saved.schedules;
   if (Array.isArray(schedules?.list)) state.schedules = { open: schedules.open === true, list: schedules.list, runs: schedules.runs ?? [] };
 }

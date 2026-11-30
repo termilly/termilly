@@ -6,9 +6,9 @@
    wider it stays at most half the terminals' area, also when the window shrinks later. */
 .files-panel {
   position: absolute;
-  top: calc(var(--notepad-dock-top, 0px) + var(--todo-dock-top, 0px) + var(--teams-dock-top, 0px));
-  right: calc(var(--notepad-dock, 0px) + var(--todo-dock, 0px) + var(--teams-dock, 0px) + var(--clips-dock, 0px) + var(--inbox-dock, 0px));
-  bottom: calc(var(--notepad-dock-bottom, 0px) + var(--todo-dock-bottom, 0px) + var(--teams-dock-bottom, 0px));
+  top: calc(var(--notepad-dock-top, 0px) + var(--todo-dock-top, 0px));
+  right: calc(var(--notepad-dock, 0px) + var(--todo-dock, 0px) + var(--clips-dock, 0px) + var(--inbox-dock, 0px));
+  bottom: calc(var(--notepad-dock-bottom, 0px) + var(--todo-dock-bottom, 0px));
   z-index: 5;
   display: flex;
   flex-direction: column;
@@ -65,11 +65,11 @@
 /* ---- Clipboard (js/clipboard.js): docked on the right, between the notification center and the Files panel
    (--clips-dock on #workspace). It borrows the Files panel's head, grip and search box. The notification center
    (css/inbox.css) is docked the same way, between the Notepad and To do and the Clipboard. ---- */
-.clips-panel { right: calc(var(--notepad-dock, 0px) + var(--todo-dock, 0px) + var(--teams-dock, 0px) + var(--inbox-dock, 0px)); width: 330px; }
+.clips-panel { right: calc(var(--notepad-dock, 0px) + var(--todo-dock, 0px) + var(--inbox-dock, 0px)); width: 330px; }
 .clips-panel, .inbox-panel {
   position: absolute;
-  top: calc(var(--notepad-dock-top, 0px) + var(--todo-dock-top, 0px) + var(--teams-dock-top, 0px));
-  bottom: calc(var(--notepad-dock-bottom, 0px) + var(--todo-dock-bottom, 0px) + var(--teams-dock-bottom, 0px));
+  top: calc(var(--notepad-dock-top, 0px) + var(--todo-dock-top, 0px));
+  bottom: calc(var(--notepad-dock-bottom, 0px) + var(--todo-dock-bottom, 0px));
   z-index: 5;
   display: flex;
   flex-direction: column;

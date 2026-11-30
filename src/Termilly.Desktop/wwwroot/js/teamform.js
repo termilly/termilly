@@ -1,6 +1,7 @@
 // @ts-check
-// A team made or changed in the Teams window: its name, its members (a role, the agent and model, when Termilly starts
-// it), what waits for your OK, and its limits. A team isn't part of a workspace: only a run's goal and folder change.
+// A team made or changed in Settings › Teams (js/settings/teams.js): its name, its members (a role, the agent and model,
+// when Termilly starts it), what waits for your OK, and its limits. A team isn't part of a workspace: only a run's
+// goal, folder and workspace change.
 
 import { escapeHtml, ICONS } from './ui.js';
 import { dropdown } from './popups.js';
@@ -9,8 +10,6 @@ import { showToast, TOAST } from './toasts.js';
 import { newId } from './store.js';
 import { TEAM_ROLE, TEAM_AGENT, TEAM_STARTS } from './constants.js';
 import { teams, saveTeam, deleteTeam, TEAM_ID } from './teamstate.js';
-import { roleWord } from './teamstart.js';
-import { iconHtml } from './teamviews.js';
 import { CLAUDE_MODELS, CLAUDE_DEFAULT_ALIAS, DEFAULT_MODEL_LABEL } from './agentmodels.js';
 import { codexModels } from './codexmodels.js';
 
@@ -22,6 +21,8 @@ const DEFAULT_STARTS = Object.freeze({
 const STARTS_WORD = Object.freeze({
   [TEAM_STARTS.everyRun]: 'Every run', [TEAM_STARTS.perTask]: 'One per task', [TEAM_STARTS.perCommit]: 'Each commit, read-only', [TEAM_STARTS.designTasks]: 'Design tasks only',
 });
+/** A role's name. @param {string} role */
+const roleWord = role => role.charAt(0).toUpperCase() + role.slice(1);
 const DEFAULT_LIMIT = 15;
 const DEFAULT_SLEEP = 60;
 /** "Start from" with no members. */
@@ -54,9 +55,6 @@ export const isEditing = () => editing !== null;
 
 /** The id of the team being edited, or null. */
 export const editedId = () => editing?.id ?? null;
-
-/** Going somewhere else in the Teams window leaves the team being edited, unsaved. */
-export const stopEditing = () => { editing = null; };
 
 /** A dropdown's options, the picked one selected; values escaped too, so a saved one comes back as it was. */
 const optionsHtml = (/** @type {Record<string, string>} */ options, /** @type {string} */ picked) => Object.entries(options).map(([v, w]) => `<option value="${escapeHtml(v)}"${v === picked ? ' selected' : ''}>${escapeHtml(w)}</option>`).join('');
@@ -106,7 +104,7 @@ export function drawForm(main) {
   const t = editing;
   const saved = teams.list.some(x => x.id === t.id);
   const oks = ASKS.map(([key, words]) => `<button class="tm-check-line" role="switch" aria-checked="${t.asks[key]}" data-tm-ask="${key}"><span class="switch"><span></span></span>${words}</button>`).join('');
-  main.innerHTML = `<div class="tm-form"><div class="tm-form-head"><h2>${saved ? `Edit ${escapeHtml(t.name)}` : 'New team'}</h2>
+  main.innerHTML = `<div class="tm-form"><div class="tm-form-head"><h2>${saved ? escapeHtml(t.name) : 'New team'}</h2>
     <p class="tm-sub">A set of roles, not a fixed crew: each member starts when there's work for it and closes when its task lands.</p></div>
     <div class="tm-form-body">${saved ? '' : templatesHtml()}
     <label class="tm-label tm-name-field">Name<input class="field tm-team-name" value="${escapeHtml(t.name)}"></label>
@@ -115,7 +113,7 @@ export function drawForm(main) {
     <div class="tm-label">Ask me before<div class="tm-oks">${oks}</div></div>
     <div class="tm-limits">${numberField('buildersAtOnce', 'Builders at once', '', 'How many builders work at the same time', 1)}
       ${numberField('costLimit', 'Pause at a cost of', '$', '0 for no limit', 0)}${numberField('sleepAfterMinutes', 'Idle members sleep after', 'min', '0 for never', 0)}</div>
-    <div class="tm-note">${iconHtml(ICONS.folder)}Not tied to a workspace. The folder, branch and check are picked when a run starts.</div></div>
+</div>
     <div class="tm-form-foot">${saved ? '<button class="btn" data-tm-duplicate>Duplicate</button><button class="btn" data-tm-delete>Delete</button>' : ''}
       <span class="tm-right"><button class="btn" data-tm-cancel>Cancel</button><button class="btn primary" data-tm-save>Save team</button></span></div></div>`;
   for (const s of main.querySelectorAll('select')) dropdown(/** @type {HTMLSelectElement} */ (s));

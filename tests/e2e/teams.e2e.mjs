@@ -1,9 +1,11 @@
-// Agent teams end to end (#teams): a goal started in the Teams window plans first with only the Orchestrator, its
-// terminal hidden until shown; the plan approved, a builder starts in a worktree of its own, a Reviewer checks its
-// commit read-only, and it lands on the team branch when you press Land; the last landing asks you to close the goal,
-// and the run's To do task gets its steps ticked. The members are fake agents that play their roles through the real
-// pipe (fakes/teammember.mjs). Run with: npm run e2e (on Linux, under Xvfb).
-// Covers: js/team*.js js/teamspanel.js js/inboxpanel.js src/Termilly.App/Teams/*.cs src/Termilly.App/Features/Teams.cs src/Termilly.App/Messaging/Teams.cs src/Termilly.App/TodoLists.cs src/Termilly.Agent/Mcp.Teams.cs tests/e2e/fakes/teammember.mjs
+// Agent teams end to end (#teams): a run is started in a workspace from the + menu, on a page that takes the whole
+// terminals' area; its goal is picked from that workspace's To do; it plans first with only the Orchestrator, its
+// terminal hidden until its eye shows it; the run is a row of its workspace in the sidebar; what waits on you is
+// answered in the notification center (in the main window only the plan is on the page), and on the page itself once
+// it's in a window of its own; each task is built in a worktree, reviewed, and lands when you press Land; closing the
+// goal finishes every To do task picked. Teams are edited in Settings. The members are fake agents that play their
+// roles through the real pipe (fakes/teammember.mjs). Run with: npm run e2e (on Linux, under Xvfb).
+// Covers: js/team*.js js/settings/teams.js js/newmenu.js js/workspaceclose.js js/inboxpanel.js src/Termilly.App/Teams/*.cs src/Termilly.App/Features/Teams.cs src/Termilly.App/Messaging/Teams.cs src/Termilly.App/TodoLists.cs src/Termilly.Agent/Mcp.Teams.cs tests/e2e/fakes/teammember.mjs
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
@@ -15,8 +17,12 @@ import { startApp } from './harness.mjs';
 let app;
 let repo;
 let failed = false;
-const GOAL = 'Write two small files';
 const WAIT = { timeoutMs: 60000 };
+const PAGE = '.team-page';
+const INBOX = '.inbox-panel';
+const FORM = '.set-teams';
+/** The team page's window, when it's out in one (js/teampage.js). */
+const OWN_WINDOW = 'teamrun';
 
 /** A test that marks the run failed (with a screenshot of the moment) when it throws. @param {string} name @param {() => Promise<void>} run */
 const step = (name, run) => test(name, async () => {
@@ -32,18 +38,19 @@ const step = (name, run) => test(name, async () => {
 /** @param {string} folder @param {string[]} args */
 const git = (folder, ...args) => execFileSync('git', args, { cwd: folder, encoding: 'utf8' }).trim();
 
-/** Clicks the button in the Teams window (or the notification center) whose text has `text`. @param {string} text */
-const press = text => app.eval((t, text) => {
-  const button = [...t.$$('.teams-panel button, .inbox-panel button')].find(b => b.textContent.trim().includes(text) && b.getClientRects().length);
-  if (!button) throw new Error(`No button "${text}"`);
+/** Clicks the button whose text has `text`, in a part of the app. @param {string} text @param {string} [inside] */
+const press = (text, inside = PAGE) => app.eval((t, text, inside) => {
+  const button = [...t.$$(`${inside} button`)].find(b => b.textContent.trim().includes(text) && b.getClientRects().length);
+  if (!button) throw new Error(`No button "${text}" in ${inside}`);
   button.click();
-}, text);
+}, text, inside);
 
-/** The run as the page has it: its state, tasks, members and landing folder. */
+/** The run as the page has it. */
 const theRun = () => app.eval(async t => {
   const { teams } = await t.import('teamstate.js');
   const run = teams.runs.at(-1);
-  return run && { state: run.state, tasks: run.tasks.map(x => x.state), members: run.members.map(m => ({ id: m.id, pane: m.pane, shown: m.shown })), todo: run.todo, teamBranch: run.teamBranch, folder: run.folder };
+  return run && { id: run.id, state: run.state, tasks: run.tasks.map(x => x.state), members: run.members.map(m => ({ id: m.id, pane: m.pane, shown: m.shown })),
+    todo: run.todo, alsoTodo: run.alsoTodo, workspace: run.workspace, goal: run.goal, teamBranch: run.teamBranch };
 });
 
 /** Where each team member's terminal is: its workspace is the run's shown one, its hidden one, or none of the sidebar's. */
@@ -54,17 +61,31 @@ const memberTerminals = () => app.eval(async t => {
   }));
 });
 
-/** Waits until a check on the run holds. @param {(run: any) => boolean} ok @param {string} what */
-async function until(ok, what) {
+/** What covers the terminals' area: the team page in front of the workspace, or the workspace itself. */
+const area = () => app.eval(t => {
+  const workspace = t.$('#workspace');
+  const layer = workspace.querySelector(':scope > .ws-layer.active');
+  return { page: !t.$('.team-page').hidden, inFront: workspace.classList.contains('page-in-front'), layer: layer ? layer.ownerDocument.defaultView.getComputedStyle(layer).visibility : 'none' };
+});
+
+/** Waits until a check holds. @template T @param {() => Promise<T>} read @param {(seen: T) => boolean} ok @param {string} what */
+async function until(read, ok, what) {
   const end = Date.now() + WAIT.timeoutMs;
   let seen;
   while (Date.now() < end) {
-    seen = await theRun();
-    if (seen && ok(seen)) return seen;
-    await new Promise(resolve => setTimeout(resolve, 250));
+    seen = await read();
+    if (seen !== null && seen !== undefined && ok(seen)) return seen;
+    await new Promise(resolve => setTimeout(resolve, 200));
   }
   throw new Error(`${what}: ${JSON.stringify(seen)}`);
 }
+/** Waits until a check on the run holds. @param {(run: any) => boolean} ok @param {string} what */
+const untilRun = (ok, what) => until(theRun, ok, what);
+
+/** The active workspace's id. */
+const activeWorkspace = () => app.eval(async t => (await t.import('store.js')).state.activeId);
+/** How many elements match. @param {string} selector */
+const count = selector => app.eval((t, s) => t.$$(s).length, selector);
 
 before(async () => {
   repo = await mkdtemp(path.join(tmpdir(), 'termilly-team-repo-'));
@@ -77,8 +98,6 @@ before(async () => {
   git(repo, '-c', 'user.email=t@example.com', '-c', 'user.name=T', 'commit', '-q', '-m', 'first');
   app = await startApp({ name: 'teams' });
   await app.waitFor('.pane .xterm');
-  // Docked in the main window for the test: the driver finds it there.
-  await app.eval(async t => { (await t.import('store.js')).state.teamsWindow.detached = false; });
 });
 
 after(async () => {
@@ -88,116 +107,208 @@ after(async () => {
   await rm(`${repo}.worktrees`, { recursive: true, force: true }).catch(() => {});
 });
 
-step('the Teams button opens the Teams window with the built-in teams', async () => {
-  await app.click('#teams-button');
-  await app.waitFor('.teams-panel .tm-team', { text: 'Build and review' });
-  await app.waitFor('.teams-panel .tm-team', { text: 'Full team' });
+step('the title bar has no Teams button, and a workspace with no runs has no row for them', async () => {
+  assert.equal(await count('#teams-button'), 0);
+  assert.equal(await count('#ws-list .run-row'), 0);
+});
+
+step('Start a team run in the + menu opens the start page over the whole terminals\' area, for the workspace in front', async () => {
+  // Two tasks in the workspace's To do, to pick as the goal.
+  await app.eval(async t => {
+    const { state } = await t.import('store.js');
+    const { addTasks, workspaceList } = await t.import('todo.js');
+    addTasks(workspaceList(state.workspaces.find(w => w.id === state.activeId)), [{ text: 'Write the first file', details: 'In the repository root' }, { text: 'Write the second file' }]);
+  });
+  await app.click('#new-button');
+  await app.waitFor('#profile-menu .new-kind');
+  await app.click('#profile-menu [data-new-kind="agents"]');
+  await app.click('#profile-menu [data-new="teamRun"]');
+  await app.waitFor(`${PAGE} .tm-start`);
+  assert.deepEqual(await area(), { page: true, inFront: true, layer: 'hidden' });
+  const name = await app.eval(async t => {
+    const { state } = await t.import('store.js');
+    return state.workspaces.find(w => w.id === state.activeId).name;
+  });
+  assert.ok((await app.text(`${PAGE} .tm-start h2`)).includes(name), 'the start page names its workspace');
+  assert.equal(await count('#ws-list .run-row.new'), 1, 'the new run shows as a row of its workspace');
+  await app.screenshot('start');
 });
 
 /** How the team form is drawn: its member rows, its switches, and any field not in the app's own look. */
 const formLook = () => app.eval(t => ({
-  rows: t.$$('.teams-panel .tm-mem-row:not(.head)').length,
-  switches: t.$$('.teams-panel .tm-check-line .switch').length,
-  dropdowns: t.$$('.teams-panel .tm-mem-row .field.dropdown').length,
-  plain: t.$$('.teams-panel input:not(.field), .teams-panel select:not([hidden])').length,
+  rows: t.$$('.set-teams .tm-mem-row:not(.head)').length,
+  switches: t.$$('.set-teams .tm-check-line .switch').length,
+  dropdowns: t.$$('.set-teams .tm-mem-row .field.dropdown').length,
+  plain: t.$$('.set-teams input:not(.field), .set-teams select:not([hidden])').length,
 }));
 
-/** Waits until a check on the page holds. @param {() => Promise<boolean>} ok @param {string} what */
-async function untilPage(ok, what) {
-  const end = Date.now() + WAIT.timeoutMs;
-  while (!(await ok())) {
-    if (Date.now() > end) throw new Error(what);
-    await new Promise(resolve => setTimeout(resolve, 100));
-  }
-}
-
-/** Waits until the team form shows `count` member rows. @param {number} count */
-async function untilRows(count) {
-  const end = Date.now() + WAIT.timeoutMs;
-  while ((await formLook()).rows !== count) {
-    if (Date.now() > end) throw new Error(`The form never showed ${count} members`);
-    await new Promise(resolve => setTimeout(resolve, 100));
-  }
-}
-
-step('a team opens in a form of the app\'s own fields, dropdowns and switches; Start from fills a new one', async () => {
-  await app.click('.teams-panel .tm-rail [data-tm-edit="full"]');
-  await app.waitFor('.teams-panel .tm-form .tm-mem-row .field.dropdown');
+step('Edit teams opens Settings at Teams: the teams in a list that wraps, and the picked one in the app\'s own fields', async () => {
+  await app.click(`${PAGE} [data-tm-start="editTeams"]`);
+  await app.waitFor(`${FORM} .tm-form .tm-mem-row .field.dropdown`);
+  assert.equal(await app.eval(t => t.$('.set-teams .tm-team-list').ownerDocument.defaultView.getComputedStyle(t.$('.set-teams .tm-team-list')).flexWrap), 'wrap');
+  assert.equal(await count(`${FORM} .tm-team-list .tm-def`), 3);
   assert.deepEqual(await formLook(), { rows: 4, switches: 3, dropdowns: 16, plain: 0 });
   // The model is picked from the agent's own models, and a new agent starts on its default.
-  const models = (/** @type {string} */ row) => app.eval((t, r) => [...t.$(`.teams-panel .tm-mem-row[data-row="${r}"] select.tm-model`).options].map(o => o.textContent), row);
+  const models = (/** @type {string} */ row) => app.eval((t, r) => [...t.$(`.set-teams .tm-mem-row[data-row="${r}"] select.tm-model`).options].map(o => o.textContent), row);
   assert.ok((await models('0')).includes('Opus'), 'Claude Code offers its models');
   await app.eval(t => {
-    const agent = t.$('.teams-panel .tm-mem-row[data-row="0"] select.tm-agent');
+    const agent = t.$('.set-teams .tm-mem-row[data-row="0"] select.tm-agent');
     agent.value = 'codex';
     agent.dispatchEvent(new Event('change', { bubbles: true }));
   });
-  await untilPage(async () => !(await models('0')).includes('Opus'), 'the model list did not follow the agent');
-  assert.equal(await app.eval(t => t.$('.teams-panel .tm-mem-row[data-row="0"] .tm-model.dropdown').textContent.trim()), 'Default');
+  await until(() => models('0'), m => !m.includes('Opus'), 'the model list did not follow the agent');
+  assert.equal(await app.eval(t => t.$('.set-teams .tm-mem-row[data-row="0"] .tm-model.dropdown').textContent.trim()), 'Default');
   // A new role brings its own start, and the form shows the one that will be saved.
   const starts = await app.eval(t => {
-    const role = t.$('.teams-panel .tm-mem-row[data-row="1"] select.tm-role');
+    const role = t.$('.set-teams .tm-mem-row[data-row="1"] select.tm-role');
     role.value = 'reviewer';
     role.dispatchEvent(new Event('change', { bubbles: true }));
-    return t.$('.teams-panel .tm-mem-row[data-row="1"] .tm-starts.dropdown').textContent.trim();
+    return t.$('.set-teams .tm-mem-row[data-row="1"] .tm-starts.dropdown').textContent.trim();
   });
   assert.equal(starts, 'Each commit, read-only');
   // A copy is a new team of its own: no "Start from" pick carried over to overwrite what it copied.
-  await press('Duplicate');
-  await app.waitFor('.teams-panel .tm-templates');
-  assert.equal(await app.eval(t => t.$$('.teams-panel .tm-templates button.on').length), 0);
-  assert.equal(await app.eval(t => t.$('.teams-panel .tm-team-name').value), 'Full team copy');
-  await press('Cancel');
-  await app.click('.teams-panel .tm-rail [data-tm-edit=""]');
-  await app.waitFor('.teams-panel .tm-templates');
-  await press('Empty');
-  await untilRows(0);
-  await press('Quick fix');
-  await untilRows(2);
-  await press('Cancel');
-  await app.waitFor('.teams-panel .tm-team', { text: 'Quick fix' });
+  await press('Duplicate', FORM);
+  await app.waitFor(`${FORM} .tm-templates`);
+  assert.equal(await count(`${FORM} .tm-templates button.on`), 0);
+  assert.equal(await app.eval(t => t.$('.set-teams .tm-team-name').value), 'Full team copy');
+  // Cancelled, the team shown before is shown again, as it's saved.
+  await press('Cancel', FORM);
+  await app.waitFor(`${FORM} .tm-templates`, { gone: true });
+  await until(formLook, look => look.rows === 4, 'the saved team did not come back');
+  await app.click(`${FORM} .tm-team-list [data-tm-edit=""]`);
+  await app.waitFor(`${FORM} .tm-templates`);
+  await press('Empty', FORM);
+  await until(formLook, look => look.rows === 0, 'Empty left members');
+  await press('Quick fix', FORM);
+  await until(formLook, look => look.rows === 2, 'Quick fix did not fill its two members');
+  await press('Cancel', FORM);
+  await app.screenshot('settings-teams');
+  await app.eval(async t => (await t.import('settings.js')).toggleSettings());
 });
 
-step('a goal plans first, with only the Orchestrator, whose terminal stays hidden and out of the sidebar', async () => {
-  await app.click('.teams-panel .tm-team[data-team="build-review"]');
-  await app.type('.teams-panel .tm-goal-box', GOAL);
-  await app.type('.teams-panel [data-tm-field="folder"]', repo);
+step('the picker lists the workspace\'s To do; two tasks ticked are one goal, and the run starts in that workspace', async () => {
+  await app.waitFor(`${PAGE} .tm-pick`, { text: 'Write the first file' });
+  for (const title of ['Write the first file', 'Write the second file']) {
+    await app.eval((t, title) => [...t.$$('.team-page .tm-pick')].find(r => r.textContent.includes(title)).click(), title);
+  }
+  await until(() => count(`${PAGE} .tm-goal-chip`), n => n === 2, 'the picked tasks did not show as chips');
+  assert.ok((await app.text(`${PAGE} .tm-pick-count`)).includes('2 picked'));
+  await app.eval(t => {
+    const pick = t.$('.team-page select.tm-team-pick');
+    pick.value = 'build-review';
+    pick.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+  await app.type(`${PAGE} .tm-goal-box`, 'Keep them short');
+  await app.type(`${PAGE} [data-tm-field="folder"]`, repo);
   await press('Start');
-  await app.waitFor('.teams-panel .tm-ask', { text: 'The plan for', ...WAIT });
+  await app.waitFor(`${PAGE} .tm-ask`, { text: 'The plan for', ...WAIT });
   const run = await theRun();
   assert.deepEqual(run.tasks, ['planned', 'planned']);
+  assert.equal(run.workspace, await activeWorkspace());
+  assert.equal(run.alsoTodo.length, 1, 'the second picked task goes along with the run');
+  assert.equal(run.goal, 'Write the first file\nIn the repository root\n\nWrite the second file\n\nKeep them short');
   assert.deepEqual(await memberTerminals(), [{ member: 'orchestrator', shown: false, inSidebar: false }]);
   await app.screenshot('plan');
 });
 
-step('a member\'s terminal shows in the Teams window when you show it, and goes when you hide it', async () => {
-  await press('Show');
-  await app.waitFor('.teams-panel .tm-terms .pane');
+step('the run is a row of its workspace; a workspace click goes back to the terminals, the row back to the page', async () => {
+  const ws = await activeWorkspace();
+  await app.waitFor(`#ws-list .ws-item[data-ws="${ws}"] .run-row.asks`);
+  assert.equal(await count('#ws-list .run-row.new'), 0);
+  await app.click(`#ws-list .ws-row[data-ws="${ws}"]`);
+  await until(area, a => !a.page && !a.inFront && a.layer === 'visible', 'the terminals did not come back');
+  await app.click('#ws-list .run-row[data-run]');
+  await until(area, a => a.page && a.inFront, 'the run row did not open its page');
+  // Folded, the workspace's row counts what waits on you in its runs.
+  await app.click(`#ws-list [data-collapse="${ws}"]`);
+  await app.waitFor(`#ws-list .ws-row[data-ws="${ws}"] .tm-need`, { text: '1' });
+  await app.click(`#ws-list [data-collapse="${ws}"]`);
+  await app.waitFor('#ws-list .run-row[data-run]');
+});
+
+step('a member\'s eye shows its terminal on the page and hides it; unfolded in the sidebar, the run lists its members', async () => {
+  await app.click(`${PAGE} .tm-strip [data-tm="show"]`);
+  await app.waitFor(`${PAGE} .tm-terms .pane`);
   assert.deepEqual(await memberTerminals(), [{ member: 'orchestrator', shown: true, inSidebar: false }]);
-  await press('Hide');
-  await app.waitFor('.teams-panel .tm-terms.none-shown');
+  await app.click(`${PAGE} .tm-strip [data-tm="show"]`);
+  await app.waitFor(`${PAGE} .tm-terms.none-shown`);
+  assert.equal(await count('#ws-list .run-member'), 0);
+  await app.click('#ws-list .run-row [data-run-fold]');
+  await app.waitFor('#ws-list .run-members .run-member', { text: 'Orchestrator' });
+  await app.screenshot('members-in-sidebar');
 });
 
-step('approved, each task is built in its own worktree, reviewed, and lands on your word', async () => {
+step('approved, a task that waits for Land is answered in the notification center, not on the page', async () => {
   await press('Approve the plan');
-  await app.waitFor('.teams-panel .tm-ask', { text: '#1 Write task one is approved', ...WAIT });
-  await press('Land');
-  await until(r => r.tasks[0] === 'landed', 'task 1 did not land');
-  await app.waitFor('.teams-panel .tm-ask', { text: '#2 Write task two is approved', ...WAIT });
-  await press('Land');
-  await until(r => r.tasks[1] === 'landed', 'task 2 did not land');
+  await app.waitFor(`${PAGE} .tm-chip-needs`, { text: '1 needs you', ...WAIT });
+  assert.equal(await count(`${PAGE} .tm-ask`), 0, 'in the main window only the plan shows on the page');
+  assert.ok(await count(`${PAGE} .tm-act`) > 0, 'Activity lists what was said');
+  await app.click(`${PAGE} .tm-chip-needs`);
+  await app.waitFor(`${INBOX} .inbox-team-row`, { text: '#1 Write task one is approved' });
+  await app.screenshot('needs-you');
+  await press('Land', INBOX);
+  await untilRun(r => r.tasks[0] === 'landed', 'task 1 did not land');
 });
 
-step('the last landing asks you to close the goal; the team branch has both and the To do task is done', async () => {
-  await app.waitFor('.teams-panel .tm-ask', { text: 'Both tasks landed', ...WAIT });
-  await press('Close the goal');
-  const run = await until(r => r.state === 'done', 'the goal did not close');
+step('in a window of its own the page shows what waits on you, and Land there lands it', async () => {
+  await app.click(`${PAGE} [data-tm="ownWindow"]`);
+  const away = () => app.eval(async (t, key) => (await t.import('windows.js')).isDetached(key), OWN_WINDOW);
+  await until(away, is => is === true, 'the page did not go out into its window');
+  await until(() => app.eval(t => t.$('.team-page').ownerDocument.body.classList.contains('detached-window')), is => is === true, 'the page is not in its window');
+  await until(area, a => !a.inFront && a.layer === 'visible', 'the terminals did not show again in the main window');
+  await app.waitFor(`${PAGE} .tm-ask`, { text: '#2 Write task two is approved', ...WAIT });
+  assert.equal(await count(`${PAGE} .tm-chip-needs, ${PAGE} [data-tm="ownWindow"]`), 0);
+  await app.screenshot('own-window');
+  await press('Land');
+  await untilRun(r => r.tasks[1] === 'landed', 'task 2 did not land');
+  // Back into the main window: the page is in front again, showing the run.
+  await app.eval(async (t, key) => (await t.import('windows.js')).closeWindow(key), OWN_WINDOW);
+  await until(area, a => a.page && a.inFront, 'the page did not come back');
+});
+
+step('closing the goal finishes the run: its row goes, the team branch has both tasks, both To do tasks are done', async () => {
+  await app.waitFor(`${INBOX} .inbox-team-row`, { text: 'Both tasks landed', ...WAIT });
+  await press('Close the goal', INBOX);
+  const run = await untilRun(r => r.state === 'done', 'the goal did not close');
+  await until(() => count('#ws-list .run-row'), n => n === 0, 'the finished run stayed in the sidebar');
   const log = git(repo, 'log', '--format=%s', run.teamBranch);
   assert.match(log, /Task 1 round 1/);
   assert.match(log, /Task 2 round 1/);
   assert.equal(git(repo, 'rev-parse', '--abbrev-ref', 'HEAD'), 'main', 'the repository stays on its branch');
-  const todo = await app.eval(async (t, id) => (await t.import('todo.js')).findTask(id)?.task, run.todo.task);
-  assert.equal(todo.done, true);
-  assert.match(todo.details, /\[x\] #1 Write task one\n\[x\] #2 Write task two/);
+  const todo = await app.eval(async (t, ids) => {
+    const { findTask } = await t.import('todo.js');
+    return ids.map(id => findTask(id)?.task);
+  }, [run.todo.task, ...run.alsoTodo]);
+  assert.deepEqual(todo.map(task => task.done), [true, true]);
+  assert.match(todo[0].details, /\[x\] #1 Write task one\n\[x\] #2 Write task two/);
   assert.deepEqual(await memberTerminals(), []);
+});
+
+step('closing a workspace with a run at work asks first, and the run closes for now', async () => {
+  const first = await activeWorkspace();
+  // A second workspace, and a run started in it from its own + in the sidebar while the first one is in front.
+  const second = await app.eval(async t => (await t.import('workspaces.js')).createWorkspace({ name: 'second' }).id);
+  await app.waitFor(`#ws-list .ws-row[data-ws="${second}"] [data-new-in]`);
+  await app.click(`#ws-list .ws-row[data-ws="${first}"]`);
+  await app.click(`#ws-list .ws-row[data-ws="${second}"] [data-new-in]`);
+  await app.waitFor('#profile-menu .new-where', { text: 'second' });
+  await app.click('#profile-menu [data-new-kind="agents"]');
+  await app.click('#profile-menu [data-new="teamRun"]');
+  await app.waitFor(`${PAGE} .tm-start h2`, { text: 'second' });
+  await app.type(`${PAGE} .tm-goal-box`, 'One more file');
+  await app.type(`${PAGE} [data-tm-field="folder"]`, repo);
+  await press('Start');
+  await untilRun(r => r.workspace === second && r.state !== 'done', 'the run did not start in the second workspace');
+  await app.waitFor(`#ws-list .ws-item[data-ws="${second}"] .run-row[data-run]`);
+  await app.eval(async (t, id) => {
+    const { state } = await t.import('store.js');
+    (await t.import('workspaceclose.js')).askCloseWorkspace(state.workspaces.find(w => w.id === id));
+  }, second);
+  await app.waitFor('.dialog-sub', { text: 'is still working here' });
+  await app.screenshot('close-workspace');
+  await app.click('.dialog-actions [data-ok]');
+  const run = await untilRun(r => r.state === 'closed', 'the run did not close for now');
+  // Its workspace gone, the run is listed in the first one, to resume there.
+  await untilRun(r => r.workspace === first, 'the run was not taken into the workspace left');
+  await app.waitFor(`#ws-list .ws-item[data-ws="${first}"] .run-row[data-run="${run.id}"]`);
 });

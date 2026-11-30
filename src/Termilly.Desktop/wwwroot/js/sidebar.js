@@ -29,9 +29,12 @@ import { tabProjectHtml, openPort, repoOf } from './gitstatus.js';
 import { remoteRailHtml, openRemoteMenu } from './remote.js';
 import { openNewWorkspace } from './newworkspace.js';
 import { SETTING_VALUES } from './constants.js';
+import { TEAM_ICON } from './teamviews.js';
 import { byId, find, targetOf, dragPointer, showError, MOUSE_OVER, CRUMB_ID } from './dom.js';
 import { RENAME_INPUT_CLASS, RENAME_IN, shownName } from './rename.js';
 import { backgroundMenuItem } from './workspacebackground.js';
+import { runRowsHtml, waitingIn, onRunClick, pageInFront } from './teamrows.js';
+import { openNewMenu } from './newmenu.js';
 
 /** The choices of the settings used here (C#'s SettingValues). */
 const { costDisplay } = SETTING_VALUES;
@@ -117,7 +120,7 @@ const markHtml = (attr, id, hover, tasks) => `<span class="note-mark" ${attr}="$
  * @param {Workspace} ws
  */
 function tabRowHtml(tab, ws) {
-  const focused = ws.id === state.activeId && ws.focusId === tab.id;
+  const focused = ws.id === state.activeId && ws.focusId === tab.id && !pageInFront();
   const env = environmentOf(tab);
   return `<button class="tab-row${focused ? ' focused' : ''}${isUnread(tab) ? ' unread' : ''}${env ? ' env' : ''}" data-tab="${escapeHtml(tab.id)}" title="${escapeHtml(tabTitle(tab))}${env ? ` · ${escapeHtml(env.label)}` : ''}"${env ? ` style="--env:${cssColor(env.color)}"` : ''}>
     ${tabBadgeHtml(tab)}<span class="name">${escapeHtml(shownName(tab))}</span>${markedList(tab) ? markHtml('data-note-tab', tab.id, tabHover(tab), tab.tasks) : ''}
@@ -198,16 +201,17 @@ export function render() {
     const open = !ws.collapsed;
     const tabs = tabsOf(ws);
     const unread = unreadCount(ws);
+    const waiting = open ? 0 : waitingIn(ws);
     return `<div class="ws-item" data-ws="${escapeHtml(ws.id)}">
-        <div class="ws-row${active ? ' active' : ''}${open ? ' open' : ''}${unread ? ' unread' : ''}" data-ws="${escapeHtml(ws.id)}" role="button" tabindex="-1">
+        <div class="ws-row${active ? ' active' : ''}${open ? ' open' : ''}${unread ? ' unread' : ''}" data-ws="${escapeHtml(ws.id)}" role="button" tabindex="-1"${i < 9 ? ` title="Ctrl+Alt+${i + 1}"` : ''}>
           <button class="ws-chev" data-collapse="${escapeHtml(ws.id)}" title="${open ? 'Hide tabs' : 'Show tabs'}" tabindex="-1">${CHEVRON}</button>
           <span class="ws-dot" style="background:${cssColor(ws.color)}"></span>
           <span class="ws-name">${escapeHtml(ws.name)}</span>${isMarked(workspaceList(ws)) ? markHtml('data-note-ws', ws.id, workspaceHover(ws), ws.tasks) : ''}
-          ${!open ? wsActivityHtml(ws) : ''}${!open && hasAttention(ws) ? '<span class="attn"></span>' : ''}
+          ${!open ? wsActivityHtml(ws) : ''}${!open && hasAttention(ws) ? '<span class="attn"></span>' : ''}${waiting ? `<span class="tm-need" title="${waiting} in its team runs need${waiting === 1 ? 's' : ''} you">${waiting}</span>` : ''}
           ${costMode() === costDisplay.cost && workspaceCost(ws) >= 0.005 ? `<span class="ws-cost" title="What this workspace’s agents have cost so far">${dollars(workspaceCost(ws))}</span>` : ''}<span class="ws-count">${tabs.length}</span>
-          ${i < 9 ? `<span class="ws-key"><kbd>Ctrl</kbd><kbd>Alt</kbd><kbd>${i + 1}</kbd></span>` : ''}
+          <button class="ws-new" data-new-in="${escapeHtml(ws.id)}" title="New terminal, agent or team run here" tabindex="-1">${ICONS.plus}</button>
         </div>
-        ${open ? `<div class="tab-tree">${treeHtml(ws, tabs)}</div>` : ''}
+        ${open ? `<div class="tab-tree">${treeHtml(ws, tabs)}${runRowsHtml(ws)}</div>` : ''}
       </div>`;
   }).join('');
 
@@ -244,7 +248,7 @@ const renderSoon = () => {
   cancelAnimationFrame(frame);
   frame = requestAnimationFrame(render);
 };
-for (const event of [EVENTS.workspaces, EVENTS.tab, EVENTS.tags, EVENTS.focus]) on(event, renderSoon);
+for (const event of [EVENTS.workspaces, EVENTS.tab, EVENTS.tags, EVENTS.focus, EVENTS.teams, EVENTS.teamPage]) on(event, renderSoon);
 
 /**
  * The settings the rows show, as one value to compare: agent cost, the activity line, background tasks, the spinner,
@@ -297,6 +301,7 @@ function hideFlyout() {
 function openWorkspaceMenu(ws, at) {
   showMenu([
     { label: 'New terminal here', icon: ICONS.plus, action: () => newTab({ wsId: ws.id }) },
+    { label: 'Start a team run here', icon: TEAM_ICON, action: () => emit(EVENTS.startRun, ws.id) },
     { label: RENAME_LABEL, icon: ICONS.rename, action: () => beginWorkspaceRename(ws) },
     { label: NOTE_LABEL, icon: ICONS.todo, action: () => openTodo(workspaceList(ws)) },
     ...(repoOf(ws.cwd) ? [{ label: GIT_LABEL, icon: ICONS.git, hint: '<kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>G</kbd>', action: () => emit(EVENTS.openGit, { folder: ws.cwd }) }] : []),
@@ -441,7 +446,9 @@ list.addEventListener('click', e => {
     }
     return;
   }
-  if (onAsideClick(e) || onNoteClick(e) || onMoreTagsClick(e) || onTabClick(e)) return;
+  const newIn = /** @type {HTMLElement | null} */ (targetOf(e).closest('[data-new-in]'));
+  if (newIn) return openNewMenu(newIn, newIn.dataset.newIn);
+  if (onRunClick(e) || onAsideClick(e) || onNoteClick(e) || onMoreTagsClick(e) || onTabClick(e)) return;
   const row = /** @type {HTMLElement | null} */ (targetOf(e).closest(WS_ROW));
   if (row && !targetOf(e).closest('input')) switchWorkspace(/** @type {string} */ (row.dataset.ws));
 });

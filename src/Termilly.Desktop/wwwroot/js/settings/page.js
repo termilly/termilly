@@ -43,6 +43,7 @@ export const SECTION = Object.freeze({
   ssh: 'ssh',
   serial: 'serial',
   workspaces: 'workspaces',
+  teams: 'teams',
   actions: 'actions',
   changes: 'changes',
   privacy: 'privacy',
