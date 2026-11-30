@@ -168,6 +168,14 @@
 .np-toolbar .pane-btn:last-child svg { width: 16px; height: 16px; stroke-width: 1; }
 .np-toolbar[hidden], .np-tabbar[hidden], .np-status[hidden] { display: none; }
 .np-sep { flex: none; width: 1px; height: 16px; margin: 0 4px; background: var(--border-strong); }
+/* A Markdown page's formatting tools (js/notepadformat.js), before the view switch in its row: what doesn't fit goes
+   into More, so nothing wraps or scrolls. */
+.np-format { flex: 1 1 0; min-width: 0; overflow: hidden; }
+.np-format[hidden], .np-format > [hidden] { display: none; }
+.np-format > * { flex: none; }
+.np-format .dropdown { width: 112px; }
+.np-format .pane-btn:last-child svg { width: 16px; height: 16px; stroke-width: 1; }
+:is(.np-format, .menu-icon) svg .f { fill: currentColor; stroke: none; }
 .np-status {
   display: flex; flex-wrap: wrap; gap: 2px 14px; padding: 4px 12px; border-top: 1px solid var(--border);
   border-radius: 0 0 var(--radius) var(--radius); color: var(--muted); font-size: 11.5px; font-variant-numeric: tabular-nums;
