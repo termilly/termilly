@@ -275,6 +275,37 @@ step('the run is a row of its workspace; a workspace click goes back to the term
   await app.waitFor('#ws-list .run-row[data-run]');
 });
 
+step('on the Map a card hides the routes behind it, and its bar keeps its place when the Map is drawn again', async () => {
+  await app.waitFor(`${PAGE} .tm-node .tm-node-bar i`);
+  const cards = await app.eval(t => t.$$('.team-page .tm-node').map(card => {
+    const style = (/** @type {Element} */ el) => el.ownerDocument.defaultView.getComputedStyle(el);
+    const bar = card.querySelector('.tm-node-bar i');
+    return { opacity: style(card).opacity, alpha: style(card).backgroundColor.startsWith('rgba') , bar: bar ? { every: style(bar).animationDuration, from: Number.parseFloat(style(bar).animationDelay) } : null };
+  }));
+  assert.ok(cards.length >= 2, 'the Map has the member and you');
+  for (const card of cards) {
+    assert.equal(card.opacity, '1', 'a card is see-through: the routes show through it');
+    assert.equal(card.alpha, false, 'a card has a see-through background');
+    // The bar runs by the clock (it starts part-way through its trip), not from the left each time the Map is drawn.
+    if (card.bar) assert.ok(card.bar.every === '1.4s' && card.bar.from <= 0 && card.bar.from > -1.4, `the bar starts anew when drawn: ${JSON.stringify(card.bar)}`);
+  }
+  const phases = await app.eval(async t => {
+    const { teams } = await t.import('teamstate.js');
+    const { emit, EVENTS } = await t.import('store.js');
+    const phase = () => {
+      const bar = t.$('.team-page .tm-node .tm-node-bar i');
+      const delay = Number.parseFloat(bar.ownerDocument.defaultView.getComputedStyle(bar).animationDelay) * 1000;
+      return (bar.ownerDocument.defaultView.performance.timeOrigin + bar.ownerDocument.defaultView.performance.now() + delay) % 1400;
+    };
+    const first = phase();
+    await new Promise(resolve => setTimeout(resolve, 333));
+    emit(EVENTS.teams, teams.runs.at(-1));
+    return [first, phase()];
+  });
+  const apart = Math.abs(phases[0] - phases[1]);
+  assert.ok(Math.min(apart, 1400 - apart) < 60, `drawn again, the bar jumped: ${phases}`);
+});
+
 step('a member\'s eye shows its terminal on the page and hides it; unfolded in the sidebar, the run lists its members', async () => {
   await app.click(`${PAGE} .tm-strip [data-tm="show"]`);
   await app.waitFor(`${PAGE} .tm-terms .pane`);
