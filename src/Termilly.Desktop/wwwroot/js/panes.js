@@ -1503,6 +1503,8 @@ const ZONE_LABELS = { left: 'Split left', right: 'Split right', top: 'Split up',
  * @param {HTMLElement} header
  */
 function wireDrag(tab, header) {
+  // A team member's terminal stays where its run's page puts it: resized, never moved.
+  if (tab.team) return;
   if (systemDrag) return wireSystemDrag(tab, header);
   header.addEventListener('pointerdown', e => {
     // A terminal in a window of its own has no layout to be dragged in.

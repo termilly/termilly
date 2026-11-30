@@ -6,7 +6,6 @@
 import { state } from './store.js';
 import { escapeHtml, cssColor, ICONS } from './ui.js';
 import { byId, titleIconHtml, SCHEDULES_BUTTON_ID } from './dom.js';
-import { runById } from './teamstate.js';
 
 /**
  * A row: when, its markup, what clearing it clears, where it's from, how its dot looks, whether it's still news
@@ -21,9 +20,7 @@ export const DOT = Object.freeze({ ask: 'ask', error: 'err', done: 'done', sched
 export const FILTER = Object.freeze({ all: 'all', unread: 'unread', errors: 'errors' });
 const FILTERS = [[FILTER.all, 'All'], [FILTER.unread, 'Unread'], [FILTER.errors, 'Errors']];
 /** The groups that aren't a workspace, and how a workspace's is named (a prefix and its id). */
-const GROUP = Object.freeze({ workspace: 'ws:', team: 'team:', agents: 'agents', schedules: 'schedules' });
-/** A team run's group, while the page doesn't know its name yet. */
-const TEAM_NAME = 'Agent team';
+const GROUP = Object.freeze({ workspace: 'ws:', agents: 'agents', schedules: 'schedules' });
 const NAME = Object.freeze({ agents: 'Agents', schedules: 'Schedules' });
 
 /**
@@ -51,10 +48,15 @@ export function shownFilter() {
 export function groupOf(e) {
   if (e.schedule) return GROUP.schedules;
   const tab = e.tabId ? state.tabs.get(e.tabId) : null;
-  // A team member's terminal is in none of the sidebar's workspaces: its run is its group.
-  if (tab?.team) return GROUP.team + tab.team.run;
   return tab?.wsId ? GROUP.workspace + tab.wsId : GROUP.agents;
 }
+
+/**
+ * The run of the team member an entry is from, if it's from one: those are shown with their run, on the Teams tab
+ * (js/teaminbox.js), not among the terminals.
+ * @param {Entry} e
+ */
+export const runOf = e => (e.tabId ? state.tabs.get(e.tabId)?.team?.run ?? null : null);
 
 /**
  * The groups with rows, in order: the workspaces as the sidebar has them, the agents with no terminal, Schedules.
@@ -68,12 +70,9 @@ export function groupsOf(entries) {
     id: GROUP.workspace + w.id, lead: `<span class="ws-dot" style="background:${cssColor(w.color)}"></span>`, name: w.name,
     rows: rowsOf(GROUP.workspace + w.id),
   }));
-  const runs = [...new Set(entries.map(groupOf).filter(g => g.startsWith(GROUP.team)))].map(id => ({
-    id, lead: '', name: runById(id.slice(GROUP.team.length))?.name ?? TEAM_NAME, rows: rowsOf(id),
-  }));
   const agents = { id: GROUP.agents, lead: '', name: NAME.agents, rows: rowsOf(GROUP.agents) };
   const schedules = { id: GROUP.schedules, lead: titleIconHtml(byId(SCHEDULES_BUTTON_ID)), name: NAME.schedules, rows: rowsOf(GROUP.schedules) };
-  return [...workspaces, ...runs, agents, schedules].filter(g => g.rows.length);
+  return [...workspaces, agents, schedules].filter(g => g.rows.length);
 }
 
 /** @param {string} shown */

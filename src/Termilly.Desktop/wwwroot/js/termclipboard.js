@@ -15,6 +15,9 @@ import { systemClipboard, readClipboardText } from './sysclipboard.js';
 export const PASTE_LABEL = 'Paste';
 /** Copy on a right-click menu, and the keys its entries show (the Notepad's menu too). */
 export const COPY_LABEL = 'Copy';
+/** A terminal's pane, and where it names its terminal (js/panes.js createView). */
+const PANE = '.pane';
+const PANE_TAB = 'data-tab';
 export const MENU_KEYS = Object.freeze({ copy: 'Ctrl+C', paste: 'Ctrl+V' });
 
 /** xterm's mouse mode while no program asks for the mouse; otherwise a right-click is the program's. */
@@ -132,10 +135,14 @@ function showTerminalMenu(e, body, { selection, link, paste }) {
     systemClipboard().writeText(text).catch(() => {});
     copied(text, body, isLink);
   };
+  /** @type {import('./popups.js').MenuEntry} */
+  const copyText = { label: COPY_LABEL, icon: ICONS.copy, hint: MENU_KEYS.copy, disabled: !selection, action: () => copy(selection, false) };
+  // A team member's terminal is its agent's: its text can be copied, and nothing is typed or run there by hand.
+  if (state.tabs.get(body.closest(PANE)?.getAttribute(PANE_TAB) ?? '')?.team) return void showMenu([copyText], { x: e.clientX, y: e.clientY });
   showMenu([
     !selection && link
       ? { label: 'Copy link', icon: ICONS.copy, action: () => { copy(link, true); showToast({ text: `Copied ${link}` }); } }
-      : { label: COPY_LABEL, icon: ICONS.copy, hint: MENU_KEYS.copy, disabled: !selection, action: () => copy(selection, false) },
+      : copyText,
     { label: PASTE_LABEL, icon: ICONS.paste, hint: MENU_KEYS.paste, action: () => readClipboardText().then(text => { if (text) paste(text); }).catch(() => {}) },
     ...clipEntries(body, paste),
     ...menuExtras(body, { selection: selection || null, link }),

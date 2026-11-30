@@ -34,6 +34,8 @@ const STOP_BUTTON = '.agent-stop-btn';
 const NOTE_BUTTON = '.note-btn';
 const PROMPTS_BUTTON = '.prompts-btn';
 
+/** A team member's title bar. */
+const MEMBER_CLASS = 'team-member';
 /** The pane's class while it receives a broadcast (its stripe). */
 const RECEIVING_CLASS = 'broadcast';
 
@@ -62,7 +64,8 @@ setHeaderBuilder(tab => buildHeader(tab));
 /** @param {Tab} tab */
 export function buildHeader(tab) {
   const header = document.createElement('div');
-  header.className = 'pane-header';
+  // A team member's terminal belongs to its run: no tags, notes, Set aside or menu on its title bar (css/teams.css).
+  header.className = tab.team ? `pane-header ${MEMBER_CLASS}` : 'pane-header';
   header.innerHTML = HEADER_HTML;
   wireHeader(tab, header);
   // Assigned before updateHeader so it can find the elements through the tab.
@@ -84,7 +87,7 @@ function wireHeader(tab, header) {
   // On the header, not the name: dragging it captures the pointer (panes.js), so the clicks land on the header.
   header.addEventListener('dblclick', e => {
     const name = header.ownerDocument.elementFromPoint(e.clientX, e.clientY)?.closest(PANE_NAME);
-    if (name && header.contains(name)) beginRename(tab);
+    if (name && header.contains(name) && !tab.team) beginRename(tab);
   });
   // The same menu as a right-click on the header.
   click('.menu-btn', e => openTabMenu(tab, /** @type {HTMLElement} */ (e.currentTarget)));
@@ -104,7 +107,7 @@ function wireHeader(tab, header) {
     // Its name being edited gets the text menu (js/browsermenu.js), not the tab's.
     if (targetOf(e).closest('input')) return;
     e.preventDefault();
-    openTabMenu(tab, { x: e.clientX, y: e.clientY });
+    if (!tab.team) openTabMenu(tab, { x: e.clientX, y: e.clientY });
   });
 }
 

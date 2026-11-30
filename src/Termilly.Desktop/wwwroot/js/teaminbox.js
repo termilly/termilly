@@ -66,8 +66,12 @@ function rowHtml(run, item) {
     <div class="inbox-team-text">${escapeHtml(item.text)}</div><div class="inbox-team-tools">${tools}</div></div>`;
 }
 
-/** The Teams tab's groups, or a line saying nothing waits. */
-export function teamsFeedHtml() {
+/**
+ * The Teams tab's groups, or a line saying nothing waits.
+ * @param {(run: string) => string} memberRows what a run's members need you for in their own terminals (a command to
+ *   allow, an error), as the notification center's rows
+ */
+export function teamsFeedHtml(memberRows = () => '') {
   const runs = liveRuns();
   if (!runs.length) return '<div class="inbox-empty">No team is running</div>';
   return runs.map(run => {
@@ -76,7 +80,7 @@ export function teamsFeedHtml() {
     const between = run.messages.slice(-BETWEEN).map(m => `<div><b>${escapeHtml(nameOf(run, m.from))}</b> to ${escapeHtml(nameOf(run, m.to))}: ${escapeHtml(m.text)}</div>`).join('');
     return `<div class="inbox-team"><div class="inbox-team-head" data-team-act="${OPEN}" data-team-run="${escapeHtml(run.id)}">${iconHtml(TEAM_ICON)}${escapeHtml(run.name)}
       <span class="inbox-team-meta">${escapeHtml(run.team.name)} · ${landed}/${run.tasks.length}</span>${items.length ? `<span class="tm-need">${items.length}</span>` : ''}</div>
-      ${items.map(i => rowHtml(run, i)).join('')}${between ? `<div class="inbox-team-between">${between}</div>` : ''}</div>`;
+      ${items.map(i => rowHtml(run, i)).join('')}${memberRows(run.id)}${between ? `<div class="inbox-team-between">${between}</div>` : ''}</div>`;
   }).join('');
 }
 

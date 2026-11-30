@@ -65,7 +65,8 @@ function rank(tab) {
   if (!a) return null;
   if (a.state === AGENT_STATE.needsInput || a.state === AGENT_STATE.attention) return 0;
   if (a.state === AGENT_STATE.error) return 1;
-  if (a.state === AGENT_STATE.done && a.unread) return 2;
+  // A team member's finished turn is its team's business (Termilly passes it on), not news for you.
+  if (a.state === AGENT_STATE.done && a.unread && !tab.team) return 2;
   return null;
 }
 

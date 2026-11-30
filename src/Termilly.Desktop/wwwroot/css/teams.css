@@ -240,6 +240,10 @@ button.tm-mem:hover { border-color: var(--hover-border); }
 .tm-terms.none-shown > .tm-terms-empty { display: flex; }
 .tm-terms.none-shown > .ws-layer { visibility: hidden; }
 
+/* A member's terminal on the run's page: its name, what it does, the agent view, Stop and Close; nothing that files it
+   elsewhere (tags, a note, Set aside) and no menu. */
+.pane-header.team-member :is(.pane-tags, .pane-note, .menu-btn, .prompts-btn, .note-btn, .tag-btn, .aside-btn) { display: none; }
+
 /* The Map: cards joined by dashed right-angled routes; a message travels as a chip. */
 .tm-routes { position: absolute; inset: 0; width: 100%; height: 100%; }
 .tm-routes line { stroke: var(--border-strong); stroke-width: 1.5; stroke-dasharray: 6 5; shape-rendering: crispEdges; }

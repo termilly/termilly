@@ -12,7 +12,7 @@ import { answerAgent, ANSWER } from './agentanswer.js';
 import { answerQuestion } from './questions.js';
 import { noteEntry, scheduleEntry } from './inboxrows.js';
 import { questionEntry, replyOf, toggleOpened, answerKey, noteKey, CARD_ACTION } from './questioncards.js';
-import { groupsOf, groupOf, groupHtml, filtersHtml, shownFilter, passes, FILTER } from './inboxgroups.js';
+import { groupsOf, groupOf, groupHtml, filtersHtml, shownFilter, passes, runOf, FILTER } from './inboxgroups.js';
 import { ICONS } from './ui.js';
 import { send } from './host.js';
 import { PAGE } from './protocol.js';
@@ -67,12 +67,21 @@ panel.hidden = true;
 panel.tabIndex = -1;
 byId(WORKSPACE_ID).append(panel);
 
-/** Every entry, newest first. */
-function entries() {
+/** Every entry, newest first: the terminals' and the team members' alike. */
+function everyEntry() {
   const { notes, scheduleNotes, questions } = allNotes();
   return [...notes.map(n => noteEntry(n, ctx)), ...scheduleNotes.map(scheduleEntry), ...questions.map(q => questionEntry(q, ctx))]
     .sort((a, b) => b.at - a.at);
 }
+
+/** The Terminals tab's entries, newest first: all but the team members', which are on the Teams tab with their run. */
+const entries = () => everyEntry().filter(e => !runOf(e));
+
+/** A run's members' entries as rows, for the Teams tab. @param {string} run */
+const memberRowsHtml = run => everyEntry().filter(e => runOf(e) === run).map(e => e.html).join('');
+
+/** How many team members' entries there are: they count on the Teams tab. */
+const memberCount = () => everyEntry().filter(runOf).length;
 
 /** What has the focus in the panel (a row, a button, a box and its caret), to give it back after a redraw. */
 function focusNow() {
@@ -108,7 +117,7 @@ function forgetGone(all) {
 function draw() {
   if (panel.hidden || composing) return;
   const all = entries();
-  forgetGone(all);
+  forgetGone(everyEntry());
   const was = focusNow();
   const scroll = /** @type {HTMLElement | null} */ (panel.querySelector(FEED))?.scrollTop ?? 0;
   const filter = shownFilter();
@@ -126,7 +135,7 @@ function draw() {
     </div>
     ${tabsHtml()}
     <div class="inbox-feed">
-      ${state.inbox.tab === INBOX_TAB.teams ? teamsFeedHtml() : `${filtersHtml(filter)}
+      ${state.inbox.tab === INBOX_TAB.teams ? teamsFeedHtml(memberRowsHtml) : `${filtersHtml(filter)}
       ${groups.map(g => groupHtml(g, folded.has(g.id))).join('') || `<div class="inbox-empty">${empty}</div>`}`}
     </div>`);
   /** @type {HTMLElement} */ (panel.querySelector(FEED)).scrollTop = scroll;
@@ -135,7 +144,7 @@ function draw() {
 
 /** The Terminals and Teams tabs, the Teams one with what waits on you there. */
 function tabsHtml() {
-  const waiting = teamsWaiting();
+  const waiting = teamsWaiting() + memberCount();
   const onTab = (/** @type {string} */ tab) => ((state.inbox.tab ?? INBOX_TAB.terminals) === tab ? ' on' : '');
   return `<div class="seg inbox-tabs"><button data-inbox-tab="${INBOX_TAB.terminals}" class="${onTab(INBOX_TAB.terminals)}">Terminals</button>
     <button data-inbox-tab="${INBOX_TAB.teams}" class="${onTab(INBOX_TAB.teams)}">Teams${waiting ? ` <span class="tm-need">${waiting}</span>` : ''}</button></div>`;
