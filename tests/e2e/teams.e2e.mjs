@@ -21,6 +21,8 @@ const WAIT = { timeoutMs: 60000 };
 const PAGE = '.team-page';
 const INBOX = '.inbox-panel';
 const FORM = '.set-teams';
+/** How far from the right edge of Settings' head its Close button may end, in px (the head's padding and a little). */
+const HEAD_EDGE = 24;
 /** A window's Return button, in its title bar (js/windows.js RETURN_LABEL). */
 const RETURN = '.window-controls button[title="Back to the main window"]';
 /** The team page's window, when it's out in one (js/teampage.js). */
@@ -157,6 +159,14 @@ step('Edit teams opens Settings at Teams: the teams in a list that wraps, and th
   assert.equal(await app.eval(t => t.$('.set-teams .tm-team-list').ownerDocument.defaultView.getComputedStyle(t.$('.set-teams .tm-team-list')).flexWrap), 'wrap');
   assert.equal(await count(`${FORM} .tm-team-list .tm-def`), 3);
   assert.deepEqual(await formLook(), { rows: 4, switches: 3, dropdowns: 16, plain: 0 });
+  const head = await app.eval(t => {
+    const right = (/** @type {string} */ sel) => t.$(sel).getBoundingClientRect().right;
+    const style = t.$('.set-teams .tm-form').ownerDocument.defaultView.getComputedStyle(t.$('.set-teams .tm-form'));
+    return { help: !t.$('#set-help').hidden, gap: right('.set-head') - right('#set-close'), frame: style.borderTopWidth };
+  });
+  assert.equal(head.help, true, 'no help button on the Teams page');
+  assert.ok(head.gap < HEAD_EDGE, `Close is not at the right of the page's head: ${head.gap}px from it`);
+  assert.equal(head.frame, '0px', 'the team\'s fields are in a box of their own');
   // The model is picked from the agent's own models, and a new agent starts on its default.
   const models = (/** @type {string} */ row) => app.eval((t, r) => [...t.$(`.set-teams .tm-mem-row[data-row="${r}"] select.tm-model`).options].map(o => o.textContent), row);
   assert.ok((await models('0')).includes('Opus'), 'Claude Code offers its models');
