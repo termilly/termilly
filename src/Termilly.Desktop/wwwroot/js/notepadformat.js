@@ -1,0 +1,207 @@
+// @ts-check
+// A Markdown page's formatting tools in the Notepad (js/notepad.js), in its Markdown row before the view switch
+// (js/notepadpreview.js): the heading picker and the formatting buttons; when the row runs out of room the buttons at
+// their end go into More. Its keys: Ctrl+B, Ctrl+I and
+// Ctrl+K, and Enter carrying a list on. The edits are typed into the text box, so its Undo takes each back.
+
+import { applyCommand, setHeading, headingLevelOf, MIXED_HEADINGS, continueList, changeOf, MD_COMMAND, HEADING_LEVELS } from './markdownedit.js';
+import { dropdown, showMenu, SEPARATOR } from './popups.js';
+import { typeInto } from './dom.js';
+import { ICONS } from './ui.js';
+
+/** @typedef {import('./markdownedit.js').MdCommand} MdCommand */
+/** @typedef {import('./markdownedit.js').Edit} Edit */
+
+/** The new icons, 16px at a 1px line on the pixel grid, as the Notepad's others (research/mockups/notepad-markdown). */
+const FORMAT_ICONS = Object.freeze({
+  bold: '<svg viewBox="0 0 16 16"><path d="M4.5 2.5h4a2.5 2.5 0 0 1 0 5h-4zM4.5 7.5h5a3 3 0 0 1 0 6h-5z"/></svg>',
+  italic: '<svg viewBox="0 0 16 16"><path d="M6.5 2.5h6M3.5 13.5h6M9.5 2.5l-3 11"/></svg>',
+  strike: '<svg viewBox="0 0 16 16"><path d="M1.5 8.5h13M11.5 4c-.6-1-1.8-1.5-3.5-1.5-2 0-3.5 1-3.5 2.5 0 .9.5 1.6 1.5 2M5 12c.6 1 1.6 1.5 3 1.5 2 0 3.5-1 3.5-2.5 0-.5-.1-.9-.4-1.2"/></svg>',
+  code: '<svg viewBox="0 0 16 16"><path d="M5.5 4.5L2 8l3.5 3.5M10.5 4.5L14 8l-3.5 3.5"/></svg>',
+  link: ICONS.link,
+  bullets: '<svg viewBox="0 0 16 16"><path d="M6.5 3.5h8M6.5 8.5h8M6.5 13.5h8"/><rect class="f" x="2" y="3" width="2" height="2"/><rect class="f" x="2" y="8" width="2" height="2"/><rect class="f" x="2" y="13" width="2" height="2"/></svg>',
+  numbered: '<svg viewBox="0 0 16 16"><path d="M2.5 1.5h1v4M2 5.5h2M1.5 9.5h2v1.5h-2v1.5h2M6.5 3.5h8M6.5 8.5h8M6.5 12.5h8"/></svg>',
+  tasks: '<svg viewBox="0 0 16 16"><rect x="1.5" y="1.5" width="5" height="5"/><path d="M2.5 4l1.5 1.5L7.5 2"/><rect x="1.5" y="9.5" width="5" height="5"/><path d="M9.5 4.5h5M9.5 12.5h5"/></svg>',
+  quote: '<svg viewBox="0 0 16 16"><path d="M2.5 2.5v11M5.5 4.5h8M5.5 8.5h8M5.5 12.5h5"/></svg>',
+  codeBlock: '<svg viewBox="0 0 16 16"><rect x="1.5" y="2.5" width="13" height="11"/><path d="M4.5 6.5l2 2-2 2M8.5 10.5h3"/></svg>',
+  table: '<svg viewBox="0 0 16 16"><rect x="1.5" y="2.5" width="13" height="11"/><path d="M1.5 6.5h13M1.5 10.5h13M5.5 2.5v11M10.5 2.5v11"/></svg>',
+  rule: '<svg viewBox="0 0 16 16"><path d="M1.5 8.5h13"/><path d="M4.5 4.5h7M4.5 12.5h7" opacity=".45"/></svg>',
+  more: '<svg viewBox="0 0 16 16"><rect class="f" x="3" y="7" width="2" height="2"/><rect class="f" x="7" y="7" width="2" height="2"/><rect class="f" x="11" y="7" width="2" height="2"/></svg>',
+});
+
+/** The keys with Ctrl that run a command (their codes: the key's place, whatever the layout types there). */
+const FORMAT_KEYS = Object.freeze({ KeyB: MD_COMMAND.bold, KeyI: MD_COMMAND.italic, KeyK: MD_COMMAND.link });
+const KEYS_OF = Object.freeze({ bold: 'Ctrl+B', italic: 'Ctrl+I', link: 'Ctrl+K' });
+const ENTER = 'Enter';
+
+/**
+ * The row's buttons in order, by group (a line between groups): [command, name].
+ * @type {ReadonlyArray<ReadonlyArray<readonly [MdCommand, string]>>}
+ */
+const GROUPS = Object.freeze([
+  [[MD_COMMAND.bold, 'Bold'], [MD_COMMAND.italic, 'Italic'], [MD_COMMAND.strike, 'Strikethrough'], [MD_COMMAND.code, 'Inline code']],
+  [[MD_COMMAND.link, 'Link']],
+  [[MD_COMMAND.bullets, 'Bulleted list'], [MD_COMMAND.numbered, 'Numbered list'], [MD_COMMAND.tasks, 'Task list']],
+  [[MD_COMMAND.quote, 'Quote'], [MD_COMMAND.codeBlock, 'Code block'], [MD_COMMAND.table, 'Table'], [MD_COMMAND.rule, 'Horizontal rule']],
+]);
+const HEADING_NAMES = Object.freeze(['Paragraph', 'Heading 1', 'Heading 2', 'Heading 3', 'Heading 4']);
+/** The row's own markup hooks. */
+const ROW_CLASS = 'np-format';
+const SEP_CLASS = 'np-sep';
+const MORE = 'more';
+
+/** @param {string} command @param {string} name */
+const titleOf = (command, name) => (command in KEYS_OF ? `${name} (${KEYS_OF[/** @type {keyof typeof KEYS_OF} */ (command)]})` : name);
+
+/** The row's markup: the heading picker, the buttons in their groups, More (shown when some don't fit). */
+function rowHtml() {
+  const groups = GROUPS.map(group => group.map(([command, name]) =>
+    `<button class="pane-btn" data-md="${command}" title="${titleOf(command, name)}" aria-label="${name}">${FORMAT_ICONS[command]}</button>`).join(''));
+  return `<select class="field small np-heading" aria-label="Heading">${HEADING_LEVELS.map(level =>
+    `<option value="${level}">${HEADING_NAMES[level]}</option>`).join('')}</select><span class="${SEP_CLASS}"></span>`
+    + groups.join(`<span class="${SEP_CLASS}"></span>`)
+    + `<button class="pane-btn" data-md="${MORE}" title="More" aria-label="More" hidden>${FORMAT_ICONS.more}</button>`;
+}
+
+/**
+ * Types an edit into the text box: only the part that changed, so Undo takes the command back in one step and the box's
+ * input event fires as for typing; then the edit's selection.
+ * @param {HTMLTextAreaElement} area
+ * @param {Edit} edit
+ */
+export function typeEdit(area, edit) {
+  const { from, to, insert } = changeOf(area.value, edit.text);
+  area.focus();
+  if (from !== to || insert) {
+    area.setSelectionRange(from, to);
+    if (insert) typeInto(area, insert);
+    else area.ownerDocument.execCommand('delete');
+    // Where the command can't type (no editing commands), the text is set straight, without Undo.
+    if (area.value !== edit.text) {
+      area.setRangeText(insert, from, to);
+      area.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+  }
+  area.setSelectionRange(edit.selectionStart, edit.selectionEnd);
+}
+
+/**
+ * What a key in the text box types on a Markdown page: Ctrl+B, Ctrl+I or Ctrl+K their command, Enter in a list the next
+ * item. Null for every other key, left to the box.
+ * @param {KeyboardEvent} e
+ * @param {HTMLTextAreaElement} area
+ * @returns {Edit | null}
+ */
+function keyEdit(e, area) {
+  if (e.altKey || e.metaKey || e.shiftKey || e.isComposing) return null;
+  const { value, selectionStart: start, selectionEnd: end } = area;
+  if (e.ctrlKey) {
+    const command = FORMAT_KEYS[/** @type {keyof typeof FORMAT_KEYS} */ (e.code)];
+    return command ? applyCommand(value, start, end, command) : null;
+  }
+  return e.key === ENTER ? continueList(value, start, end) : null;
+}
+
+/**
+ * The row's overflow: `fit` shows every button that fits, hiding the rest from the end, and More then; `open` shows
+ * the hidden ones in More's menu.
+ * @param {HTMLElement} row
+ * @param {HTMLElement[]} tools the buttons and lines that can go into More, in order
+ * @param {HTMLElement} more
+ * @param {(command: MdCommand) => void} run
+ */
+function overflow(row, tools, more, run) {
+  const tooWide = () => row.scrollWidth > row.clientWidth;
+  return {
+    fit() {
+      if (row.hidden) return;
+      for (const el of tools) el.hidden = false;
+      // Measured without More: it shows only when the whole row doesn't fit.
+      more.hidden = true;
+      more.hidden = !tooWide();
+      for (let i = tools.length - 1; i >= 0 && tooWide(); i--) tools[i].hidden = true;
+      // No line left hanging at the end of what shows.
+      for (let i = tools.length - 1; i >= 0 && (tools[i].hidden || tools[i].classList.contains(SEP_CLASS)); i--) tools[i].hidden = true;
+    },
+    open() {
+      /** @type {import('./popups.js').MenuEntry[]} */
+      const items = [];
+      for (const el of tools.filter(t => t.hidden)) {
+        if (el.classList.contains(SEP_CLASS)) {
+          if (items.length) items.push(SEPARATOR);
+          continue;
+        }
+        const command = /** @type {MdCommand} */ (el.dataset.md);
+        const hint = command in KEYS_OF ? KEYS_OF[/** @type {keyof typeof KEYS_OF} */ (command)] : undefined;
+        items.push({ label: el.getAttribute('aria-label') ?? '', icon: FORMAT_ICONS[command], hint, action: () => run(command) });
+      }
+      showMenu(items, more, { keepFocus: true });
+    },
+  };
+}
+
+/**
+ * The heading picker showing the selection's level. Lines of different levels show none picked, so any level picked
+ * then is a change, and applies to them all.
+ * @param {HTMLSelectElement} heading
+ * @param {number} level
+ */
+function showHeading(heading, level) {
+  const value = level === MIXED_HEADINGS ? '' : String(level);
+  if (heading.value === value) return;
+  if (value) heading.value = value;
+  else heading.selectedIndex = -1;
+  dropdown(heading);
+}
+
+/**
+ * The formatting tools for the Notepad's text box, at the start of the Markdown row `bar` (its view switch at the end);
+ * shown while `on` says the page is Markdown and its text box shows.
+ * @param {HTMLTextAreaElement} area
+ * @param {Element} bar
+ * @param {() => boolean} on
+ */
+export function formatRow(area, bar, on) {
+  const row = document.createElement('span');
+  Object.assign(row, { className: `${ROW_CLASS} files-tools`, hidden: true, innerHTML: rowHtml() });
+  bar.prepend(row);
+  const heading = /** @type {HTMLSelectElement} */ (row.querySelector('select'));
+  dropdown(heading);
+  const more = /** @type {HTMLButtonElement} */ (row.querySelector(`[data-md="${MORE}"]`));
+  // The buttons and lines after the heading picker: what More takes from the end.
+  const children = /** @type {HTMLElement[]} */ ([...row.children]);
+  const tools = children.slice(children.findIndex(el => el.classList.contains(SEP_CLASS)) + 1).filter(el => el !== more);
+  /** @param {MdCommand} command */
+  const run = command => typeEdit(area, applyCommand(area.value, area.selectionStart, area.selectionEnd, command));
+  const spill = overflow(row, tools, more, run);
+  const syncHeading = () => showHeading(heading, headingLevelOf(area.value, area.selectionStart, area.selectionEnd));
+
+  // The buttons leave the focus (and the selection) in the text box.
+  row.addEventListener('mousedown', e => { if (/** @type {Element} */ (e.target).closest('button[data-md]')) e.preventDefault(); });
+  row.addEventListener('click', e => {
+    const button = /** @type {HTMLElement | null} */ (/** @type {Element} */ (e.target).closest('[data-md]'));
+    if (button === more) spill.open();
+    else if (button) run(/** @type {MdCommand} */ (button.dataset.md));
+  });
+  heading.addEventListener('change', () =>
+    typeEdit(area, setHeading(area.value, area.selectionStart, area.selectionEnd, Number(heading.value))));
+  area.addEventListener('keydown', e => {
+    const edit = row.hidden ? null : keyEdit(e, area);
+    if (!edit) return;
+    e.preventDefault();
+    e.stopPropagation();
+    typeEdit(area, edit);
+  });
+  for (const kind of ['keyup', 'mouseup', 'input', 'focus']) area.addEventListener(kind, () => { if (!row.hidden) syncHeading(); });
+  new ResizeObserver(spill.fit).observe(row);
+
+  return {
+    /** Shown on a Markdown page, hidden on a plain one; drawn for the page's caret line. */
+    refresh() {
+      row.hidden = !on();
+      if (row.hidden) return;
+      syncHeading();
+      spill.fit();
+    },
+  };
+}

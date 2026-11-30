@@ -19,8 +19,9 @@ import { copyOut as copyFrom, textBoxMenu } from './textmenu.js';
 import { dockPanel, NOTEPAD_DOCK } from './dockpanel.js';
 import { padView, NP_FONT } from './notepadview.js';
 import { addToTodoItem } from './todomenu.js';
-import { VIEW_DEFAULTS, CARRIED_VIEWS, viewOf, markdownForFile, mdViewOf, setMdView } from './notepadviews.js';
+import { VIEW_DEFAULTS, CARRIED_VIEWS, viewOf, markdownForFile, mdViewOf, setMdView, MD_VIEW } from './notepadviews.js';
 import { padPreview } from './notepadpreview.js';
+import { formatRow } from './notepadformat.js';
 
 /** @typedef {import('./store.js').NotepadPage} NotepadPage */
 /** @typedef {import('./notepadviews.js').ViewSwitch} ViewSwitch */
@@ -128,8 +129,10 @@ const view = padView(area, find(panel, '.np-status'), {
   numbers: () => viewOn(NOTEPAD_ACTION.numbers),
   highlight: () => viewOn(NOTEPAD_ACTION.highlight),
 });
+/** A Markdown page's row under the toolbar: its formatting tools, then its view switch. */
+const mdBar = find(panel, '.np-mdbar');
 const preview = padPreview({
-  body: find(panel, '.np-body'), area, preview: find(panel, '.np-preview'), bar: find(panel, '.np-mdbar'),
+  body: find(panel, '.np-body'), area, preview: find(panel, '.np-preview'), bar: mdBar,
   markdown: () => !!activePage() && viewOn(NOTEPAD_ACTION.markdown),
   view: () => mdViewOf(activePage()),
   setView: mdView => {
@@ -144,6 +147,10 @@ const preview = padPreview({
 });
 /** The caret into the page shown: its text box, or the page as it reads when only that shows. */
 const focusPage = () => preview.focusTarget().focus();
+/** A Markdown page's formatting tools, at the start of its row (the view switch is at its end); not in Preview, where
+ * only the page as it reads shows. */
+const format = formatRow(area, mdBar,
+  () => !!activePage() && viewOn(NOTEPAD_ACTION.markdown) && mdViewOf(activePage()) !== MD_VIEW.rich);
 const button = byId('notepad-button');
 // Its title bar starts with the toolbar button's icon, as a window's does.
 find(panel, '.np-icon').innerHTML = /** @type {Element} */ (button.firstElementChild).outerHTML;
@@ -211,6 +218,8 @@ function applyView() {
   view.refresh();
   // Where the page was left, put back before Split follows it (the text box hidden in Preview kept no place of its own).
   preview.refresh({ sourceScroll: activePage()?.scroll ?? 0 });
+  // After the row is shown, so what fits in it is measured.
+  format.refresh();
 }
 
 /**
