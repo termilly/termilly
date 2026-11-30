@@ -342,6 +342,13 @@ test('Enter in a code block is a plain line feed, list or quote marks there bein
   assert.equal(enter('```\ncode\n```\n- item«»'), '```\ncode\n```\n- item\n- «»');
 });
 
+test('Enter in a code block inside a list item is a plain line feed', () => {
+  assert.equal(enter('10. item\n\n    ```js\n    - literal«»\n    ```'), null);
+  assert.equal(enter('- item\n  ```\n  > code«»\n  ```'), null);
+  // Out of the item again, four spaces are no fence: the list goes on.
+  assert.equal(enter('text\n    ```\n- item«»'), 'text\n    ```\n- item\n- «»');
+});
+
 test('Enter outside a list, or before its mark, is a plain line feed', () => {
   assert.equal(enter('plain«»'), null);
   assert.equal(enter('«»- one'), null);

@@ -312,11 +312,25 @@ function insertBlock(text, start, end, block, pickFrom, pickTo) {
 
 /**
  * A line's fence: its character (` or ~), how many (0: not a fence) and whether it's a bare one that can close a block.
+ * Inside a list item (`base`, where the item's text starts) a fence is indented from there.
  * @param {string} line
+ * @param {number} [base]
  */
-function fenceOf(line) {
-  const m = FENCE_LINE.exec(line);
-  return { mark: m ? m[1][0] : '', length: m ? m[1].length : 0, bare: !!m && line.trim() === m[1] };
+function fenceOf(line, base = 0) {
+  const own = runOf(line, 0, SPACE, 1) >= base ? line.slice(base) : line;
+  const m = FENCE_LINE.exec(own);
+  return { mark: m ? m[1][0] : '', length: m ? m[1].length : 0, bare: !!m && own.trim() === m[1] };
+}
+
+/**
+ * Where a line's text sits after the one before: a list item's text starts after its mark, and a line indented less
+ * than that (not blank) is out of the item.
+ * @param {string} line @param {number} base
+ */
+function itemBase(line, base) {
+  const list = listOf(line);
+  if (list) return list.length;
+  return !isBlank(line) && runOf(line, 0, SPACE, 1) < base ? 0 : base;
 }
 
 /**
@@ -337,12 +351,15 @@ function oneBlock(text, open, close) {
  */
 function codeBlocks(text) {
   const blocks = [];
-  /** @type {{ at: number, mark: string, length: number } | null} */
+  /** @type {{ at: number, mark: string, length: number, base: number } | null} */
   let opened = null;
+  let base = 0;
   for (let at = 0; at <= text.length; at = lineEnd(text, at) + 1) {
-    const fence = fenceOf(text.slice(at, lineEnd(text, at)));
+    const line = text.slice(at, lineEnd(text, at));
+    const fence = fenceOf(line, opened ? opened.base : base);
+    if (!opened && !fence.length) base = itemBase(line, base);
     if (!fence.length) continue;
-    if (!opened) opened = { at, mark: fence.mark, length: fence.length };
+    if (!opened) opened = { at, mark: fence.mark, length: fence.length, base };
     else if (fence.bare && fence.mark === opened.mark && fence.length >= opened.length) {
       blocks.push({ open: opened.at, close: at });
       opened = null;
@@ -363,7 +380,7 @@ function inCodeBlock(text, at) {
  * @param {string[]} lines
  */
 const fenceFor = lines => BACKTICK.repeat(Math.max(FENCE.length,
-  ...lines.map(fenceOf).filter(fence => fence.mark === BACKTICK).map(fence => fence.length + 1)));
+  ...lines.map(line => fenceOf(line)).filter(fence => fence.mark === BACKTICK).map(fence => fence.length + 1)));
 
 /**
  * The selected lines fenced as a code block, or the fences taken off a code block they're in (the fences selected, or
