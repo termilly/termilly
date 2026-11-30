@@ -292,6 +292,12 @@ test('backticks indented four spaces are no fence', () => {
   assert.equal(run('   ```\n«code»\n   ```', MD_COMMAND.codeBlock), '«code»');
 });
 
+test('taking off a fence on a list item\'s own line keeps the item', () => {
+  assert.equal(run('10. ```js\n«    - literal»\n    ```', MD_COMMAND.codeBlock), '10.\n«    - literal»');
+  assert.equal(run('«10. ```js\n    - literal\n    ```»', MD_COMMAND.codeBlock), '10.\n«    - literal»');
+  assert.equal(run('> ```\n«> code»\n> ```\nafter', MD_COMMAND.codeBlock), '>\n«> code»\n>\nafter');
+});
+
 test('a code block on an empty line puts the caret inside it', () => {
   assert.equal(run('«»', MD_COMMAND.codeBlock), '```\n«»\n```\n');
 });
@@ -360,6 +366,10 @@ test('a fence on a list item\'s own line opens a code block', () => {
 test('a fence inside a quote opens a code block there, ending with the quote', () => {
   assert.equal(enter('> ```js\n> - literal«»\n> ```'), null);
   assert.equal(enter('> ```js\n> code\n\n- item«»'), '> ```js\n> code\n\n- item\n- «»');
+});
+
+test('a fence in a quote inside a list item opens a code block there', () => {
+  assert.equal(enter('- > ```js\n  > - literal«»\n  > ```'), null);
 });
 
 test('Enter outside a list, or before its mark, is a plain line feed', () => {

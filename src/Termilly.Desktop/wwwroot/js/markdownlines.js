@@ -113,3 +113,36 @@ export function partsOf(text, start, end) {
   }
   return parts;
 }
+
+// ---- Lists and blocks ----
+
+/**
+ * A line's indent and list mark: a task (- [ ] or - [x]), a bullet (- * +) or a number (1. or 1)), each followed
+ * by one to four spaces, as Markdown allows.
+ */
+const LIST_LINE = /^(?<indent>\s*)(?:(?<task>[-*+] {1,4}\[[ xX]\] {1,4})|(?<bullet>[-*+] {1,4})|\d+[.)] {1,4})/;
+export const LIST_KIND = Object.freeze({ tasks: 'tasks', bullets: 'bullets', numbered: 'numbered' });
+
+/** A line's list kind and the length of its indent and mark, or null. @param {string} line */
+export function listOf(line) {
+  const m = LIST_LINE.exec(line);
+  if (!m) return null;
+  const { indent = '', task, bullet } = m.groups ?? {};
+  const kind = task ? LIST_KIND.tasks : bullet ? LIST_KIND.bullets : LIST_KIND.numbered;
+  return { kind, indent, mark: m[0].slice(indent.length), length: m[0].length };
+}
+
+/**
+ * A block put in place of the selection on lines of its own, a blank line from the text around it.
+ * @param {string} text @param {number} start @param {number} end @param {string} block
+ * @param {number} pickFrom where in the block to select from @param {number} pickTo
+ * @returns {Edit}
+ */
+export function insertBlock(text, start, end, block, pickFrom, pickTo) {
+  const before = text.slice(0, start);
+  const after = text.slice(end);
+  const lead = before === '' || before.endsWith(LF + LF) ? '' : before.endsWith(LF) ? LF : LF + LF;
+  const tail = after === '' ? LF : after.startsWith(LF + LF) ? '' : after.startsWith(LF) ? LF : LF + LF;
+  const at = start + lead.length;
+  return { text: before + lead + block + tail + after, selectionStart: at + pickFrom, selectionEnd: at + pickTo };
+}
