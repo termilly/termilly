@@ -22,7 +22,9 @@ internal static class TeamActions
     public const string Show = "show";
     /// <summary>List the run in a workspace (its id as the text).</summary>
     public const string MoveTo = "moveTo";
-    public static readonly string[] All = [Approve, AboutPlan, Land, Answer, CloseGoal, Pause, Unpause, CloseForNow, Resume, Retry, Show, MoveTo];
+    /// <summary>Delete the run: its terminals close and it is forgotten; its branch and worktrees stay.</summary>
+    public const string Delete = "delete";
+    public static readonly string[] All = [Approve, AboutPlan, Land, Answer, CloseGoal, Pause, Unpause, CloseForNow, Resume, Retry, Show, MoveTo, Delete];
 }
 
 internal static partial class FromPage

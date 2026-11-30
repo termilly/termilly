@@ -94,6 +94,10 @@ internal sealed class TeamsHandler(PageChannel page, TeamEngine engine, ITeamDef
                 TeamActions.Land when m.Task is { } n => engine.LandAsync(m.Run, n),
                 _ => Task.Run(() => Act(m)),
             }).ConfigureAwait(false);
+            if (m.Action == TeamActions.Delete)
+            {
+                SendState(); // the run is gone: the page gets the runs that are left
+            }
             page.Post(new ToPage.TeamDone(m.RequestId, null));
         }
         catch (Exception e) when (e is TeamRuleException or IOException)
@@ -117,6 +121,7 @@ internal sealed class TeamsHandler(PageChannel page, TeamEngine engine, ITeamDef
             case TeamActions.Retry when m.Task is { } n: engine.Retry(m.Run, n); break;
             case TeamActions.Show: engine.Show(m.Run, m.Member ?? "", m.Shown); break;
             case TeamActions.MoveTo when m.Text is { Length: > 0 } workspace: engine.MoveTo(m.Run, workspace); break;
+            case TeamActions.Delete: engine.Delete(m.Run); break;
             default: throw new TeamRuleException($"Unknown action {m.Action}.");
         }
     }

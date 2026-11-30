@@ -23,6 +23,8 @@ const INBOX = '.inbox-panel';
 const FORM = '.set-teams';
 /** How far from the right edge of Settings' head its Close button may end, in px (the head's padding and a little). */
 const HEAD_EDGE = 24;
+/** How long the form is left to settle after a save, in ms: the host's answer redraws it. */
+const SETTLE_MS = 500;
 /** A window's Return button, in its title bar (js/windows.js RETURN_LABEL). */
 const RETURN = '.window-controls button[title="Back to the main window"]';
 /** The team page's window, when it's out in one (js/teampage.js). */
@@ -201,6 +203,19 @@ step('Edit teams opens Settings at Teams: the teams in a list that wraps, and th
   await press('Quick fix', FORM);
   await until(formLook, look => look.rows === 2, 'Quick fix did not fill its two members');
   await press('Cancel', FORM);
+  // A change to a team there already is, saved, stays in its form and reaches the host.
+  await app.click(`${FORM} .tm-team-list [data-tm-edit="quick-fix"]`);
+  const goalAsk = () => app.eval(async t => ({
+    form: t.$('.set-teams [data-tm-ask="goal"]')?.getAttribute('aria-checked'),
+    heading: t.$('.set-teams .tm-form h2')?.textContent,
+    saved: (await t.import('teamstate.js')).teams.list.find(x => x.id === 'quick-fix')?.asks.goal,
+  }));
+  await until(goalAsk, a => a.heading === 'Quick fix' && a.form === 'true', 'Quick fix was not shown');
+  await app.click(`${FORM} [data-tm-ask="goal"]`);
+  await press('Save team', FORM);
+  await until(goalAsk, a => a.saved === false, 'the change did not reach the host');
+  await new Promise(resolve => setTimeout(resolve, SETTLE_MS));
+  assert.deepEqual(await goalAsk(), { form: 'false', heading: 'Quick fix', saved: false }, 'saved, the form went back to what it was before');
   await app.screenshot('settings-teams');
   await app.eval(async t => (await t.import('settings.js')).toggleSettings());
 });
@@ -352,4 +367,18 @@ step('closing a workspace with a run at work asks first, and the run closes for 
   // Its workspace gone, the run is listed in the first one, to resume there.
   await untilRun(r => r.workspace === first, 'the run was not taken into the workspace left');
   await app.waitFor(`#ws-list .ws-item[data-ws="${first}"] .run-row[data-run="${run.id}"]`);
+});
+
+step('the row of a run has a menu of its own on right-click: Delete run asks, then the run is gone', async () => {
+  const run = await theRun();
+  await app.eval((t, id) => t.contextmenu(`#ws-list .run-row[data-run="${id}"]`), run.id);
+  await app.waitFor('.menu-row');
+  const rows = await app.eval(t => t.$$('.menu-row').map(r => r.textContent.trim()));
+  assert.deepEqual(rows, ['Open', 'Resume', 'Delete run'], 'the menu of the run, not of its workspace');
+  await app.eval(t => t.$$('.menu-row').find(r => r.textContent.trim() === 'Delete run').click());
+  await app.waitFor('.dialog-actions [data-ok]');
+  await app.click('.dialog-actions [data-ok]');
+  await until(() => app.eval(async (t, id) => (await t.import('teamstate.js')).teams.runs.some(r => r.id === id), run.id), has => has === false, 'the run was not deleted');
+  await until(() => count(`#ws-list .run-row[data-run="${run.id}"]`), n => n === 0, 'the deleted run stayed in the sidebar');
+  assert.deepEqual(await memberTerminals(), []);
 });

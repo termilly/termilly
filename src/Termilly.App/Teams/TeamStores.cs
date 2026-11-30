@@ -20,6 +20,7 @@ internal interface ITeamRuns
     IReadOnlyList<TeamRun> All();
     TeamRun? Find(string id);
     void Save(TeamRun run);
+    void Remove(string id);
 }
 
 /// <summary>The built-in teams: Full team, Build and review, Quick fix. Claude builds and Codex reviews, as in Coral's and Herdr's pairings.</summary>
@@ -159,6 +160,18 @@ internal sealed class TeamRunsFile(Vault vault) : ITeamRuns
                 runs[at] = run;
             }
             vault.WriteSealed(Path, JsonSerializer.Serialize(runs, TeamJson.Options));
+        }
+    }
+
+    public void Remove(string id)
+    {
+        lock (_lock)
+        {
+            var runs = Runs();
+            if (runs.RemoveAll(r => r.Id == id) > 0)
+            {
+                vault.WriteSealed(Path, JsonSerializer.Serialize(runs, TeamJson.Options));
+            }
         }
     }
 

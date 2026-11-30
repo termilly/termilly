@@ -20,6 +20,17 @@ internal sealed partial class TeamEngine
         }
     }
 
+    /// <summary>You deleted the run: its terminals close and it is forgotten. Its To do tasks stay as they are, free for another run; its branch and worktrees stay for you.</summary>
+    public void Delete(string runId)
+    {
+        lock (_lock)
+        {
+            var run = runs.Find(runId) ?? throw new TeamRuleException("There's no such run.");
+            CloseTerminals(run);
+            runs.Remove(run.Id);
+        }
+    }
+
     private void CloseTerminals(TeamRun run)
     {
         foreach (var member in run.Members.Where(m => m.Pane is not null))

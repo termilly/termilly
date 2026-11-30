@@ -133,6 +133,13 @@ step('a workspace\'s row has a + in place of its shortcut, which is its tooltip;
   assert.equal(menu.on, 'terminals');
   assert.equal(await app.text(`${MENU} .new-where`), 'in second', 'the menu says which workspace it makes things in');
   await app.screenshot('in-workspace');
+  // Its + is drawn in the middle of its button, on whole pixels, so the hover's outline sits evenly around it.
+  const plus = await app.eval((t, id) => {
+    const button = t.$(`#ws-list .ws-row[data-ws="${id}"] [data-new-in]`).getBoundingClientRect();
+    const icon = t.$(`#ws-list .ws-row[data-ws="${id}"] [data-new-in] path`).getBoundingClientRect();
+    return { dx: (icon.left + icon.right - button.left - button.right) / 2, dy: (icon.top + icon.bottom - button.top - button.bottom) / 2 };
+  }, second);
+  assert.deepEqual(plus, { dx: 0, dy: 0 }, 'the + is off the middle of its button');
   await app.click('#profile-items [data-profile]');
   const count = (/** @type {{ list: { id: string, tabs: number }[] }} */ w, /** @type {string} */ id) => w.list.find(x => x.id === id).tabs;
   const after = await until(workspaces, w => count(w, second) === count(before, second) + 1, 'no terminal opened in the second workspace');

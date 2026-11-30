@@ -92,6 +92,7 @@ public sealed class TeamEngineTests
         private readonly List<TeamRun> _runs = [];
         public IReadOnlyList<TeamRun> All() => _runs;
         public TeamRun? Find(string id) => _runs.FirstOrDefault(r => r.Id == id);
+        public void Remove(string id) => _runs.RemoveAll(r => r.Id == id);
         public void Save(TeamRun run)
         {
             if (!_runs.Contains(run))
@@ -127,6 +128,20 @@ public sealed class TeamEngineTests
         var orch = Opened(run, "p-orch");
         _engine.ProposePlan(orch, [new("Export one page", "C# writer", [], false), new("Menu item", "", [], false), new("Export all", "", [1], false)], "");
         return run;
+    }
+
+    [Fact]
+    public void A_deleted_run_is_gone_with_its_terminals_and_its_To_do_task_is_free_and_not_done()
+    {
+        var run = Start();
+        var orch = Opened(run, "p-orch");
+
+        _engine.Delete(run.Id);
+
+        Assert.Empty(_engine.Runs());
+        Assert.Contains(orch, _terms.Closed);
+        Assert.DoesNotContain("done", _todo.Log);
+        Assert.NotEqual(run.Id, Start().Id); // its To do task can be given to a new run
     }
 
     [Fact]

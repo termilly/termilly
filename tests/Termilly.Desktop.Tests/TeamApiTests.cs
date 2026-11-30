@@ -48,6 +48,7 @@ public sealed class TeamApiTests
         private readonly List<TeamRun> _runs = [];
         public IReadOnlyList<TeamRun> All() => _runs;
         public TeamRun? Find(string id) => _runs.FirstOrDefault(r => r.Id == id);
+        public void Remove(string id) => _runs.RemoveAll(r => r.Id == id);
         public void Save(TeamRun run)
         {
             if (!_runs.Contains(run))
