@@ -148,11 +148,17 @@ function lineEnds(/** @type {string} */ text, /** @type {number} */ at, /** @typ
  * @param {string} before @param {string} after the text before and after the change
  */
 export function othersUnchanged(before, after) {
-  const { from, to } = changeOf(before, after);
+  const { from, to, insert } = changeOf(before, after);
   const delta = after.length - before.length;
   const now = new Set(markdownBlocks(after).blocks.map(b => `${b.from}:${b.source}`));
-  return markdownBlocks(before).blocks.every(b => (b.from <= to && b.to >= from)
-    || now.has(`${b.to < from ? b.from : b.from + delta}:${b.source}`));
+  // A block the change is inside, or only borders when what it puts in has no blank line (typing at its start or
+  // end, two blocks joined): that block may change. Blocks put in between must leave the blocks either side as they
+  // were, so the start of the block after them doesn't count as touched.
+  const touched = (/** @type {{ from: number, to: number }} */ b) => (from < b.to && to > b.from)
+    || (from === to && from > b.from && from < b.to)
+    || ((b.from === to || b.to === from) && !insert.includes(BLANK));
+  return markdownBlocks(before).blocks.every(b => touched(b)
+    || now.has(`${b.to <= from ? b.from : b.from + delta}:${b.source}`));
 }
 
 /**

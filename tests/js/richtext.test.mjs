@@ -246,3 +246,19 @@ test('an edit may change only the blocks it touches, on any page: opening a comm
   assert.equal(editKeepsBlocks([], text, text.replace('before', 'before<!--'), null), false);
   assert.equal(editKeepsBlocks([], text, text.replace('before', 'before!'), null), true);
 });
+
+test('blocks pasted in right where the next block starts can\'t take it in: an opened comment or fence is caught', () => {
+  const text = 'before\n\nafter';
+  // What a paste after "before" makes: the blocks on lines of their own, just ahead of "after".
+  const pasted = (/** @type {string} */ md) => insertMarkdown(text, 6, 6, md, true).text;
+  assert.equal(pasted('<!--'), 'before\n\n<!--\n\nafter');
+  assert.equal(othersUnchanged(text, pasted('<!--')), false);
+  assert.equal(othersUnchanged(text, pasted('~~~')), false);
+  assert.equal(othersUnchanged(text, pasted('```js')), false);
+  assert.equal(othersUnchanged(text, pasted('## Title')), true);
+  assert.equal(othersUnchanged(text, pasted('```\ncode\n```')), true);
+  // Typing at the start of "after", Shift+Enter there, and Enter splitting it still change only "after".
+  assert.equal(othersUnchanged(text, 'before\n\nXafter'), true);
+  assert.equal(othersUnchanged(text, 'before\n\n\nafter'), true);
+  assert.equal(othersUnchanged(text, 'before\n\naf\n\nter'), true);
+});
