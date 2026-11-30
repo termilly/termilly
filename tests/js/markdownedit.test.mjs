@@ -253,6 +253,11 @@ test('a quote on each line, blank lines inside it marked, and off again', () => 
   assert.equal(run('«> one\n>\n> two»', MD_COMMAND.quote), '«one\n\ntwo»');
 });
 
+test('a quote on a mixed selection keeps quoted lines at their depth', () => {
+  assert.equal(run('«> quoted\nplain»', MD_COMMAND.quote), '«> quoted\n> plain»');
+  assert.equal(run('«> > deep\nplain»', MD_COMMAND.quote), '«> > deep\n> plain»');
+});
+
 // ---- Blocks ----
 
 test('a code block fences the selected lines, and off again', () => {
@@ -329,6 +334,12 @@ test('Enter mid-item moves the rest to the next item', () => {
 test('Enter on an empty item ends the list', () => {
   assert.equal(enter('- one\n- «»'), '- one\n«»');
   assert.equal(enter('- one\n- [ ] «»'), '- one\n«»');
+});
+
+test('Enter in a code block is a plain line feed, list or quote marks there being code', () => {
+  assert.equal(enter('```js\n- literal«»\n```'), null);
+  assert.equal(enter('~~~\n> literal«»'), null);
+  assert.equal(enter('```\ncode\n```\n- item«»'), '```\ncode\n```\n- item\n- «»');
 });
 
 test('Enter outside a list, or before its mark, is a plain line feed', () => {

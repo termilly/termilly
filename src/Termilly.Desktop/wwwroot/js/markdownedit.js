@@ -286,8 +286,10 @@ function toggleList(text, start, end, kind) {
 function toggleQuote(text, start, end) {
   return changeLines(text, start, end, lines => {
     const off = lines.every(line => QUOTE_LINE.test(line) || (lines.length > 1 && isBlank(line)));
+    // Turning on leaves quoted lines at the depth they have.
     return lines.map(line => (off ? line.replace(QUOTE_LINE, (_, indent) => indent)
-      : isBlank(line) && lines.length > 1 ? QUOTE_MARK : `${QUOTE_MARK}${SPACE}${line}`));
+      : QUOTE_LINE.test(line) ? line
+        : isBlank(line) && lines.length > 1 ? QUOTE_MARK : `${QUOTE_MARK}${SPACE}${line}`));
   });
 }
 
@@ -324,6 +326,17 @@ function fenceOf(line) {
  * @param {string} text @param {number} open @param {number} close
  */
 function oneBlock(text, open, close) {
+  return codeBlocks(text).some(block => block.open === open && block.close === close);
+}
+
+/**
+ * The page's fenced code blocks, read from the top: where each opening fence line starts and its closing one (-1: open
+ * to the end of the page, as Markdown reads an unclosed one).
+ * @param {string} text
+ * @returns {{ open: number, close: number }[]}
+ */
+function codeBlocks(text) {
+  const blocks = [];
   /** @type {{ at: number, mark: string, length: number } | null} */
   let opened = null;
   for (let at = 0; at <= text.length; at = lineEnd(text, at) + 1) {
@@ -331,12 +344,18 @@ function oneBlock(text, open, close) {
     if (!fence.length) continue;
     if (!opened) opened = { at, mark: fence.mark, length: fence.length };
     else if (fence.bare && fence.mark === opened.mark && fence.length >= opened.length) {
-      if (opened.at === open) return at === close;
+      blocks.push({ open: opened.at, close: at });
       opened = null;
     }
-    if (at >= close) return false;
   }
-  return false;
+  if (opened) blocks.push({ open: opened.at, close: -1 });
+  return blocks;
+}
+
+/** Whether the line holding `at` is inside a fenced code block (its text, not a fence). @param {string} text @param {number} at */
+function inCodeBlock(text, at) {
+  const line = lineStart(text, at);
+  return codeBlocks(text).some(block => block.open < line && (block.close < 0 || line < block.close));
 }
 
 /**
@@ -428,7 +447,8 @@ export function continueList(text, start, end) {
   const list = listOf(line);
   const quote = list ? null : QUOTE_LINE.exec(line);
   const markLength = list?.length ?? quote?.[0].length ?? 0;
-  if (!markLength || start - from < markLength) return null;
+  // In a code block a - or > is code: Enter is a plain line feed there.
+  if (!markLength || start - from < markLength || inCodeBlock(text, start)) return null;
   if (isBlank(line.slice(markLength)) && start === end) {
     const out = text.slice(0, from) + text.slice(from + line.length);
     return { text: out, selectionStart: from, selectionEnd: from };
