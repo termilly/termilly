@@ -6,6 +6,7 @@
 
 import { markdownHtml, SAFE_ADDRESS } from './markdown.js';
 import { htmlMarkdown } from './htmlmarkdown.js';
+import { changeOf } from './markdownedit.js';
 
 /** @typedef {import('./markdown.js').MdChunk} MdChunk */
 /** @typedef {import('./htmlinline.js').HtmlNode} HtmlNode */
@@ -133,14 +134,35 @@ export function sourceAt(source, shown, textOf, isEnd) {
 const HIDDEN = [/<!--|-->/, /<\/?(?!https?:)[a-z][^>]*>/i, /\]\(\s*<?(?!https?:\/\/|mailto:)/i,
   /\]\(\s*<?[^\s)>]*>?\s+["'(]/, /^ {0,3}(?:`{3,}|~{3,})[ \t]*[\w+#.-]*[ \t]+\S/m];
 
+/** How many line ends run from a place in the text, going by `step` (-1 for those before it), up to a blank line's two. */
+function lineEnds(/** @type {string} */ text, /** @type {number} */ at, /** @type {number} */ step) {
+  let n = 0;
+  for (let i = step < 0 ? at - 1 : at; n < BLANK.length && text[i] === LF; i += step) n++;
+  return n;
+}
+
 /**
- * Whether a change to the text from..to (as markdownedit.js's changeOf finds it) reaches into a block kept as written:
- * it would be lost, so the Rich view doesn't make it.
+ * Whether a change leaves the blocks kept as written as they were: each still there, whole, and still a block of its
+ * own (as far from the text either side as before, a blank line at most), and the selection it was made on didn't
+ * take any in. A change that doesn't is left undone, or a kept block would be lost, or read as part of another.
  * @param {{ from: number, to: number }[]} kept the kept blocks' places in the text
- * @param {number} from @param {number} to
+ * @param {string} before @param {string} after the text before and after the change
+ * @param {{ start: number, end: number } | null} selection where it was made
  */
-export const touchesKept = (kept, from, to) => kept.some(span => (from === to ? from > span.from && from < span.to
-  : from < span.to && to > span.from));
+export function keepsKept(kept, before, after, selection) {
+  const { from, to } = changeOf(before, after);
+  const delta = after.length - before.length;
+  return kept.every(span => {
+    if (selection && selection.start < span.to && selection.end > span.from) return false;
+    if ((from < span.to && to > span.from) || (from > span.from && from < span.to)) return false;
+    const at = to <= span.from ? span.from + delta : span.from;
+    const end = at + span.to - span.from;
+    if (after.slice(at, end) !== before.slice(span.from, span.to)) return false;
+    const needBefore = span.from === 0 ? BLANK.length : lineEnds(before, span.from, -1);
+    const needAfter = span.to === before.length ? BLANK.length : lineEnds(before, span.to, 1);
+    return (at === 0 || lineEnds(after, at, -1) >= needBefore) && (end === after.length || lineEnds(after, end, 1) >= needAfter);
+  });
+}
 
 /**
  * The lines of a selection, each without what starts it as a block (a quote's marks, a list item's marker and task

@@ -9,9 +9,9 @@
 
 import { markdownChunks } from './markdown.js';
 import { htmlMarkdown, htmlMarkdownPaste } from './htmlmarkdown.js';
-import { joinPieces, shownAt, sourceAt, writesBack, linkAround, unlink, addLink, linkable, insertMarkdown, touchesKept } from './richtext.js';
+import { joinPieces, shownAt, sourceAt, writesBack, linkAround, unlink, addLink, linkable, insertMarkdown, keepsKept } from './richtext.js';
 import { editHistory } from './edithistory.js';
-import { MIXED_HEADINGS, changeOf } from './markdownedit.js';
+import { MIXED_HEADINGS } from './markdownedit.js';
 import { textBefore, pointAt, showRange } from './richcaret.js';
 import { modal, DIALOG_ERROR } from './dialogs.js';
 import { escapeHtml } from './ui.js';
@@ -40,6 +40,7 @@ const INPUT = Object.freeze({ undo: 'historyUndo', redo: 'historyRedo', paragrap
 const KEY = Object.freeze({ undo: 'KeyZ', redo: 'KeyY' });
 const LINK_DIALOG = 'np-link';
 const LF = '\n';
+const BLANK = `${LF}${LF}`;
 
 /** @param {Node | null | undefined} node */
 const elementOf = node => (node instanceof Element ? node : node?.parentElement ?? null);
@@ -227,12 +228,18 @@ export class RichEditor {
 
   /** The page's text and where the selection is in it: what the format row's commands work on. */
   selected() {
-    const range = this.#on ? this.#currentRange() : null;
+    const read = this.#on ? this.#read() : null;
+    const sel = read ? this.#selectionIn(read) : null;
+    return read && sel ? { text: read.text, ...sel } : null;
+  }
+
+  /** Where the selection is in the text read back, or null when there's none in the view. @param {{ text: string, parts: Part[] }} read */
+  #selectionIn(read) {
+    const range = this.#currentRange();
     if (!range) return null;
-    const read = this.#read();
     const start = this.#sourceOf(read, range.startContainer, range.startOffset, false);
     const end = range.collapsed ? start : Math.max(start, this.#sourceOf(read, range.endContainer, range.endOffset, true));
-    return { text: read.text, start, end };
+    return { start, end };
   }
 
   /** Where the caret is in the page's text, for Source to put its own there; null when the view isn't written in. */
@@ -292,8 +299,7 @@ export class RichEditor {
    */
   apply(edit) {
     const read = this.#read();
-    const change = changeOf(read.text, edit.text);
-    if (touchesKept(read.kept, change.from, change.to)) return this.#refuse();
+    if (!keepsKept(read.kept, read.text, edit.text, this.#selectionIn(read))) return this.#refuse();
     this.#draw(edit.text);
     this.#place(edit.selectionStart, edit.selectionEnd);
     this.focus();
@@ -347,8 +353,39 @@ export class RichEditor {
     // A heading or a list pasted is blocks of its own, as its HTML says; words go within the line.
     const { md, blocks } = html ? htmlMarkdownPaste(new DOMParser().parseFromString(html, HTML_TYPE).body.childNodes)
       : { md: plain, blocks: undefined };
-    const sel = md ? this.selected() : null;
-    if (sel) this.apply(insertMarkdown(sel.text, sel.start, sel.end, md, blocks));
+    if (!md) return;
+    const split = blocks ?? md.includes(BLANK) ? this.#splitAround(md) : null;
+    const sel = split ? null : this.selected();
+    if (split) this.apply(split);
+    else if (sel) this.apply(insertMarkdown(sel.text, sel.start, sel.end, md, blocks));
+  }
+
+  /**
+   * Blocks pasted into the middle of a block: the block split at the selection in the view, each side written from
+   * what it holds (so a bold or a link the selection was in closes before the blocks and opens again after them), the
+   * blocks between on lines of their own. Null where the selection isn't in the view's blocks.
+   * @param {string} md
+   * @returns {Edit | null}
+   */
+  #splitAround(md) {
+    const range = this.#currentRange();
+    const read = this.#read();
+    const holding = (/** @type {Node} */ node) => read.parts.find(p => p.span && p.nodes.some(n => n === node || n.contains(node)));
+    const first = range && holding(range.startContainer);
+    const last = range && holding(range.endContainer);
+    if (!range || !first?.span || !last?.span || first.nodes.some(isKept) || last.nodes.some(isKept)) return null;
+    const side = (/** @type {(r: Range) => void} */ set) => {
+      const piece = this.#doc.createRange();
+      set(piece);
+      return htmlMarkdown(piece.cloneContents().childNodes);
+    };
+    const before = side(r => { r.setStartBefore(first.nodes[0]); r.setEnd(range.startContainer, range.startOffset); });
+    const after = side(r => { r.setStart(range.endContainer, range.endOffset); r.setEndAfter(last.nodes[last.nodes.length - 1]); });
+    const lead = before.trim() ? before + BLANK : '';
+    const middle = lead + md + (after.trim() ? BLANK + after : '');
+    const caret = first.span.from + lead.length + md.length;
+    const text = read.text.slice(0, first.span.from) + middle + read.text.slice(last.span.to);
+    return { text, selectionStart: caret, selectionEnd: caret };
   }
 
   /** A new item after a task (Enter) gets a box of its own, the caret after it. */
@@ -447,7 +484,8 @@ export class RichEditor {
       if (!this.#on) return;
       e.preventDefault();
       const range = this.#doc.caretRangeFromPoint?.(e.clientX, e.clientY);
-      // Put in where it's dropped, not at the selection the view had.
+      // Put in where it's dropped, not at the selection the view had; never into a block kept as written.
+      if (range && elementOf(range.startContainer)?.closest(`.${KEEP_CLASS}`)) return this.#refuse();
       if (range && el.contains(range.startContainer)) {
         this.#doc.getSelection()?.removeAllRanges();
         this.#doc.getSelection()?.addRange(range);

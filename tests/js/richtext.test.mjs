@@ -14,7 +14,7 @@ globalThis.localStorage = /** @type {any} */ ({ getItem: () => null, setItem() {
 globalThis.addEventListener = () => {};
 const { markdownChunks, markdownHtml } = await import('../../src/Termilly.Desktop/wwwroot/js/markdown.js');
 const { htmlMarkdown } = await import('../../src/Termilly.Desktop/wwwroot/js/htmlmarkdown.js');
-const { joinPieces, shownAt, sourceAt, writesBack, linkAround, unlink, addLink, insertMarkdown, touchesKept, wordsOnLines } =
+const { joinPieces, shownAt, sourceAt, writesBack, linkAround, unlink, addLink, insertMarkdown, keepsKept, wordsOnLines } =
   await import('../../src/Termilly.Desktop/wwwroot/js/richtext.js');
 const { editHistory, JOIN_TYPING_MS } = await import('../../src/Termilly.Desktop/wwwroot/js/edithistory.js');
 
@@ -164,15 +164,28 @@ test('what a block\'s HTML doesn\'t show keeps it out of reach: a link\'s title,
   assert.equal(writesBack(chunk('```js\nx\n```'), parseHtml), true);
 });
 
-test('an edit reaching into a block kept as written is caught; one beside it isn\'t', () => {
-  const kept = [{ from: 10, to: 20 }];
-  assert.equal(touchesKept(kept, 0, 30), true);
-  assert.equal(touchesKept(kept, 15, 15), true);
-  assert.equal(touchesKept(kept, 19, 25), true);
-  assert.equal(touchesKept(kept, 0, 10), false);
-  assert.equal(touchesKept(kept, 20, 25), false);
-  assert.equal(touchesKept(kept, 10, 10), false);
-  assert.equal(touchesKept(kept, 20, 20), false);
+test('a change keeps the blocks kept as written only if each stays whole and a block of its own', () => {
+  const text = 'before\n\nA [relative](./a.md) link\n\nafter';
+  const from = text.indexOf('A [');
+  const kept = [{ from, to: from + 'A [relative](./a.md) link'.length }];
+  const keeps = (/** @type {string} */ after, /** @type {{ start: number, end: number } | null} */ sel = null) => keepsKept(kept, text, after, sel);
+  // Beside it, a blank line away: fine.
+  assert.equal(keeps(text.replace('before', 'before!')), true);
+  assert.equal(keeps(text.replace('after', '## after')), true);
+  assert.equal(keeps(text.replace('before\n\n', '')), true);
+  assert.equal(keeps(text.replace('\n\nafter', '\n\nnew\n\nafter')), true);
+  // A heading's marks put right at its start, words added at its end, a change inside it: refused.
+  assert.equal(keeps(text.replace('A [', '## A [')), false);
+  assert.equal(keeps(text.replace('link\n', 'linkX\n')), false);
+  assert.equal(keeps(text.replace('relative', 'other')), false);
+  assert.equal(keeps('replacement'), false);
+  // Joined to the text before or after it: it would read as part of that block.
+  assert.equal(keeps(text.replace('before\n\n', 'before\n')), false);
+  assert.equal(keeps(text.replace('link\n\nafter', 'link\nafter')), false);
+  // A selection taking it in, even when the change itself leaves it be.
+  assert.equal(keeps(text, { start: 0, end: text.length }), false);
+  assert.equal(keeps(text.replace('before', 'b'), { start: 0, end: from + 1 }), false);
+  assert.equal(keeps(text.replace('before', 'b'), { start: 0, end: 6 }), true);
 });
 
 test('pasted blocks get lines of their own even as one block; words stay in the line', () => {

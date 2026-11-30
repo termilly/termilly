@@ -120,3 +120,9 @@ test('a paste says whether it\'s blocks: a heading or list is, words in a paragr
   assert.deepEqual(paste('<b>bold</b> words'), { md: '**bold** words', blocks: false });
   assert.deepEqual(paste('<p>a <i>b</i></p>'), { md: 'a *b*', blocks: false });
 });
+
+test('a link or mark split in two keeps its spaces outside, so each half reads as a link or a mark', () => {
+  assert.equal(fromHtml('<p><a href="https://a.b"> link</a> end</p>'), '[link](https://a.b) end');
+  assert.equal(fromHtml('<p><strong> def</strong></p>'), '**def**');
+  assert.equal(fromHtml('<p>x<a href="https://a.b"> </a>y</p>'), 'x y');
+});

@@ -1,7 +1,9 @@
 // @ts-check
 // The Notepad's Rich view in the app: a Markdown page written in as it reads. Typing in a block changes only that
-// block's Markdown; a pasted heading gets lines of its own while pasted words stay in the line; a part Rich can't write
-// back (a comment, a relative link) survives a select-all paste or typing over it, and Rich says to edit it in Source.
+// block's Markdown; a pasted heading gets lines of its own, splitting a bold or a link it lands in into two that still
+// read so, while pasted words stay in the line; a part Rich can't write back (a comment, a relative link) survives a
+// select-all paste, the format row, a drop and the browser's own typing or deleting over it, and Rich says to edit it
+// in Source.
 // Run with: npm run e2e (on Linux, under Xvfb; see tests/e2e/harness.mjs).
 // Covers: js/notepadrich.js js/richtext.js js/htmlmarkdown.js js/htmlinline.js js/richcaret.js js/notepadpreview.js
 import test from 'node:test';
@@ -11,6 +13,7 @@ import { until } from './gitsteps.mjs';
 
 const PAGE = 'Rich test';
 const PROTECTED = 'before\n\n<!-- keep me -->\n\nA [relative](./a.md) link\n\nafter\n';
+const REFUSED = 'only be edited in Source';
 
 /** A Markdown page with this text, open in Rich. */
 const openRich = (app, text) => app.eval(async (t, name, text) => {
@@ -38,6 +41,25 @@ const caretAfter = (app, words) => app.eval((t, words) => {
   throw new Error(`not in Rich: ${words}`);
 }, words);
 
+/** The selection on Rich's second kept part (the relative link's paragraph), or from the first block into the last. */
+const selectKept = app => app.eval(t => {
+  const el = t.$('.np-preview');
+  const range = el.ownerDocument.createRange();
+  range.selectNode(el.querySelectorAll('.md-keep')[1]);
+  el.focus();
+  el.ownerDocument.getSelection().removeAllRanges();
+  el.ownerDocument.getSelection().addRange(range);
+});
+const selectAcross = app => app.eval(t => {
+  const el = t.$('.np-preview');
+  const range = el.ownerDocument.createRange();
+  range.setStart(el.firstElementChild.querySelector('p').firstChild, 2);
+  range.setEnd(el.lastElementChild.querySelector('p').firstChild, 2);
+  el.focus();
+  el.ownerDocument.getSelection().removeAllRanges();
+  el.ownerDocument.getSelection().addRange(range);
+});
+
 /** A paste into Rich, as the clipboard brings it. */
 const paste = (app, html, plain) => app.eval((t, html, plain) => {
   const data = new globalThis.DataTransfer();
@@ -46,8 +68,22 @@ const paste = (app, html, plain) => app.eval((t, html, plain) => {
   t.$('.np-preview').dispatchEvent(new globalThis.ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
 }, html, plain);
 
-/** Typing at the selection, as the keyboard does (the browser's own edit, with its beforeinput). */
+/** Text dropped onto Rich's second kept part. */
+const dropOnKept = app => app.eval(t => {
+  const box = t.$$('.np-preview .md-keep')[1].getBoundingClientRect();
+  const data = new globalThis.DataTransfer();
+  data.setData('text/plain', 'Z');
+  t.$('.np-preview').dispatchEvent(new globalThis.DragEvent('drop', {
+    dataTransfer: data, clientX: box.left + 5, clientY: box.top + box.height / 2, bubbles: true, cancelable: true,
+  }));
+});
+
+/** The browser's own edit at the selection: typing, or deleting it (with their beforeinput). */
 const typeText = (app, text) => app.eval((t, text) => { t.$('.np-preview').ownerDocument.execCommand('insertText', false, text); }, text);
+const deleteSelection = app => app.eval(t => { t.$('.np-preview').ownerDocument.execCommand('delete'); });
+
+/** The number of toasts saying a part can only be edited in Source. */
+const refusals = app => app.eval((t, text) => t.$$('.toast').filter(e => e.textContent.includes(text)).length, REFUSED);
 
 test('Rich: typing writes back only the block typed in; a pasted heading stands alone, pasted words stay in the line', async () => {
   let app, failed = true;
@@ -59,17 +95,38 @@ test('Rich: typing writes back only the block typed in; a pasted heading stands 
     await typeText(app, 'x');
     await until(async () => (await pageText(app)) === '* star item\n\nabcx def\n', 'typing written back, the list as written');
     await paste(app, '<h2>Title</h2>', 'Title');
-    assert.equal(await pageText(app), '* star item\n\nabcx\n\n## Title\n\n def\n');
+    assert.equal(await pageText(app), '* star item\n\nabcx\n\n## Title\n\ndef\n');
     await caretAfter(app, 'def');
     await paste(app, '<span>, <b>more</b></span>', ', more');
-    assert.equal(await pageText(app), '* star item\n\nabcx\n\n## Title\n\n def, **more**\n');
+    assert.equal(await pageText(app), '* star item\n\nabcx\n\n## Title\n\ndef, **more**\n');
     failed = false;
   } finally {
     await app?.stop({ failed });
   }
 });
 
-test('Rich: a part it can\'t write back survives a select-all paste and typing over it', async () => {
+test('Rich: a heading pasted into bold words or a link splits them into two that still read so', async () => {
+  let app, failed = true;
+  try {
+    app = await startApp({ name: 'notepad-rich-split' });
+    await app.waitFor('.xterm');
+    await openRich(app, '**abc def**\n');
+    await caretAfter(app, 'abc');
+    await paste(app, '<h2>Title</h2>', 'Title');
+    assert.equal(await pageText(app), '**abc**\n\n## Title\n\n**def**\n');
+    assert.equal(await app.eval(t => t.$('.np-preview').textContent.includes('**')), false);
+    await openRich(app, '[my link](https://a.b) end\n');
+    await caretAfter(app, 'my');
+    await paste(app, '<h2>Title</h2>', 'Title');
+    assert.equal(await pageText(app), '[my](https://a.b)\n\n## Title\n\n[link](https://a.b) end\n');
+    assert.equal(await app.eval(t => t.$$('.np-preview a.md-link').length), 2);
+    failed = false;
+  } finally {
+    await app?.stop({ failed });
+  }
+});
+
+test('Rich: a part it can\'t write back survives paste, the format row, a drop, and typing or deleting over it', async () => {
   let app, failed = true;
   try {
     app = await startApp({ name: 'notepad-rich-kept' });
@@ -78,12 +135,23 @@ test('Rich: a part it can\'t write back survives a select-all paste and typing o
     assert.equal(await app.eval(t => t.$$('.np-preview .md-keep').length), 2);
     await caretAfter(app, null);
     await paste(app, '', 'replacement');
-    await app.waitFor('.toast', { text: 'only be edited in Source' });
+    await app.waitFor('.toast', { text: REFUSED });
     assert.equal(await pageText(app), PROTECTED);
-    await caretAfter(app, null);
+    // The format row on the kept paragraph itself: a quote's mark would go right at its start.
+    await selectKept(app);
+    await app.click('[data-md="quote"]');
+    assert.equal(await pageText(app), PROTECTED);
+    await dropOnKept(app);
+    assert.equal(await pageText(app), PROTECTED);
+    // The browser's own edits, from the first block into the last.
+    await selectAcross(app);
     await typeText(app, 'x');
     assert.equal(await pageText(app), PROTECTED);
+    await selectAcross(app);
+    await deleteSelection(app);
+    assert.equal(await pageText(app), PROTECTED);
     assert.equal(await app.eval(t => t.$$('.np-preview .md-keep').length), 2);
+    assert.ok(await refusals(app) >= 1);
     // Beside it, typing still goes in.
     await caretAfter(app, 'after');
     await typeText(app, '!');

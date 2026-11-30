@@ -155,5 +155,7 @@ function linkOf(node, open) {
   const shown = rawText(node).trim();
   if ((attrOf(node, CLASS) ?? '').split(/\s+/).includes(IMAGE_CLASS)) return imageOf(href, shown.replace(IMAGE_WORDS, ''));
   if (shown === href && WEB.test(href)) return href;
-  return `[${words.replace(/\n/g, ' ')}](${addressOf(href)})`;
+  // Its words' spaces at either end outside the brackets, as a mark's are (a link split in two starts with one).
+  const [, lead, inner, trail] = /** @type {RegExpExecArray} */ (/^(\s*)([\s\S]*?)(\s*)$/.exec(words.replace(/\n/g, ' ')));
+  return inner ? `${lead}[${inner}](${addressOf(href)})${trail}` : words;
 }
