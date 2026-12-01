@@ -115,9 +115,10 @@ internal static partial class ToPage
     /// <summary>
     /// Claude plan limits: a terminal's, from its Claude's status line (<see cref="Id"/>), or, with no id, the ones the
     /// refresh read for the account signed in on this PC. Accounts differ between terminals (another machine, a switch
-    /// after one ran out), and the status line doesn't say which, so each terminal shows its own.
+    /// after one ran out), and the status line doesn't say which, so each terminal shows its own, for as long as
+    /// <see cref="Session"/> is the session it runs: the next may be signed in to another account.
     /// </summary>
-    internal sealed record LimitsReport(string? Id, PlanWindow? FiveHour, PlanWindow? SevenDay) : IHostMessage
+    internal sealed record LimitsReport(string? Id, string? Session, PlanWindow? FiveHour, PlanWindow? SevenDay) : IHostMessage
     {
         public static string Type => "claude:limits";
     }

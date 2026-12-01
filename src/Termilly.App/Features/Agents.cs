@@ -232,7 +232,7 @@ internal sealed class AgentMonitor : IStartable, IDisposable
         if (e.Status?.Limits is { } limits && limitsShown)
         {
             // This terminal's: another terminal's Claude may be signed in to another account.
-            _page.Post(new ToPage.LimitsReport(e.Pane, limits.FiveHour, limits.SevenDay));
+            _page.Post(new ToPage.LimitsReport(e.Pane, e.Session, limits.FiveHour, limits.SevenDay));
             RefreshPlan();
         }
         // Claude's own cost for the session (status line): per terminal, for the sidebar, header and day totals.

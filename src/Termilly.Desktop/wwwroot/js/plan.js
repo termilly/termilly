@@ -8,7 +8,7 @@ import { HOST } from './protocol.js';
 import { onHost } from './host.js';
 import { state, emit, EVENTS } from './store.js';
 import { AGENT_KIND } from './constants.js';
-import { claudeLimitsFor, subscribedFor, isRemoteAgent } from './planchoice.js';
+import { claudeLimitsFor, subscribedFor, isRemoteAgent, ownLimitsOf } from './planchoice.js';
 
 export { isRemoteAgent };
 
@@ -35,7 +35,7 @@ onHost(HOST.claudeLimits, m => {
   } else {
     const tab = state.tabs.get(m.id);
     if (!tab) return;
-    tab.planLimits = limitsOf(m);
+    tab.planLimits = { ...limitsOf(m), session: m.session ?? null };
   }
   emit(EVENTS.planChanged);
 });
@@ -62,7 +62,7 @@ export const planLimits = (kind, tab) => (kind === AGENT_KIND.codex ? codexLimit
  * Whether the limits a terminal shows are its own Claude's (kept fresh by its replies), not the refresh's.
  * @param {Tab | null} [tab]
  */
-export const ownLimits = tab => !!tab?.planLimits;
+export const ownLimits = tab => !!ownLimitsOf(tab);
 
 /** The limits the refresh read for this PC's account, or null: what the refresh keeps fresh. */
 export const localPlanLimits = () => localLimits;

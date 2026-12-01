@@ -284,6 +284,8 @@ interface Tab {
   planLimits?: import('../wwwroot/js/plan.js').PlanLimits | null;
   /** What its agent's session has cost, as Claude reported (js/cost.js). */
   cost?: { usd: number; durationMs: number | null; session: string | null } | null;
+  /** Each session's last cost total in it, so the day's totals add only what each grew by (js/sessioncost.js). */
+  costSeen?: Record<string, number>;
   /** The last notification sent for it (js/notify.js). */
   notified?: string | null;
   /** The last news sent to the phones for it (js/notify.js). */

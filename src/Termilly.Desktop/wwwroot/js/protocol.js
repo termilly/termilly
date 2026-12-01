@@ -615,7 +615,7 @@ export const HOST = Object.freeze({
 /** @typedef {{ requestId: string|null, path: string|null, line: number|null, error: string|null, folder?: boolean }} Host_changesResolved */
 /** @typedef {{ id: string, session: string|null, used: number, size: number, tokens: number|null, model?: string|null }} Host_claudeContext */
 /** @typedef {{ id: string, session: string|null, usd: number, durationMs: number|null }} Host_claudeCost */
-/** @typedef {{ id: string|null, fiveHour: any|null, sevenDay: any|null }} Host_claudeLimits */
+/** @typedef {{ id: string|null, session: string|null, fiveHour: any|null, sevenDay: any|null }} Host_claudeLimits */
 /** @typedef {{ subscription: string|null, authMethod: string|null }} Host_claudePlan */
 /** @typedef {{ id: string, usage: any }} Host_claudeUsage */
 /** @typedef {{ items: Array<ClipView>, keeping: boolean }} Host_clipClips */

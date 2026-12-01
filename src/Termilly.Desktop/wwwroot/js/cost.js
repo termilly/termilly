@@ -12,6 +12,7 @@ import { isSubscription } from './plan.js';
 import { debounce, formatTokens, DAY_MS, MINUTE_MS, WEEK_DAYS } from './util.js';
 import { updateSettings } from './preferences.js';
 import { SETTING_VALUES } from './constants.js';
+import { costIncrease } from './sessioncost.js';
 
 /** The choices of the settings used here (C#'s SettingValues). */
 const { costDisplay } = SETTING_VALUES;
@@ -135,9 +136,8 @@ addEventListener('beforeunload', flush);
 onHost(HOST.claudeCost, m => {
   const tab = state.tabs.get(m.id);
   if (!tab) return;
-  const before = tab.cost?.session === (m.session ?? null) ? tab.cost.usd : 0;
   tab.cost = { usd: m.usd, durationMs: m.durationMs ?? null, session: m.session ?? null };
-  addToLedger(tab, m.usd - before);
+  addToLedger(tab, costIncrease((tab.costSeen ??= {}), m.session, m.usd));
   emit(EVENTS.claudeUsage, tab);
   activityChanged(tab, true);
 });

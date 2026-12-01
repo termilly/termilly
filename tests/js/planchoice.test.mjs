@@ -36,3 +36,11 @@ test('costs are API value only where that terminal’s account is on a plan', ()
   assert.equal(subscribedFor(/** @type {any} */ ({ agent: {} }), 'max', null), true);
   assert.equal(subscribedFor(/** @type {any} */ ({ agent: {} }), null, null), false);
 });
+
+test('a new session in the same terminal may be another account: the last one’s limits stop counting', () => {
+  const own = { ...limits(90), session: 'old' };
+  const tab = /** @type {any} */ ({ planLimits: own, agent: { session: 'new', remote: true } });
+  assert.equal(claudeLimitsFor(tab, local), null);
+  tab.agent.session = 'old';
+  assert.equal(claudeLimitsFor(tab, local), own);
+});
