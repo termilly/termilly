@@ -191,3 +191,81 @@ test('the shown tab is marked by a line, an accent outline, one outline with its
     await app?.stop({ failed });
   }
 });
+
+/** A workspace's layout by the workspace's name, written as layout() writes it. */
+const layoutOf = (app, wsName) => app.eval(async (t, wsName) => {
+  const { state } = await t.import('store.js');
+  const ws = state.workspaces.find(w => w.name === wsName);
+  const name = id => state.tabs.get(id)?.name;
+  const words = node => (node.kind === 'leaf' ? name(node.tabId)
+    : node.kind === 'split' ? `[${words(node.a)}|${words(node.b)}]`
+      : `{${node.items.map(i => name(i.tabId) + (i.tabId === node.active ? '*' : '')).join(',')}}`);
+  return words(ws.root);
+}, wsName);
+
+test('as tabs: a terminal set aside is never the tab shown, a team\'s page keeps its own layout, and the Notepad\'s tabs keep theirs', async () => {
+  let app, failed = true;
+  try {
+    app = await startApp({ name: 'new-terminals-away' });
+    await app.waitFor('.pane .xterm');
+    const home = await app.eval(async t => {
+      const { state } = await t.import('store.js');
+      (await t.import('preferences.js')).updateSettings('terminal', { newTerminals: 'tab' });
+      (await t.import('preferences.js')).updateSettings('interface', { tabMark: 'joined' });
+      [...state.tabs.values()][0].name = 'one';
+      return state.workspaces.find(w => w.id === state.activeId).name;
+    });
+    await open(app, 'two');
+    assert.equal(await layoutOf(app, home), '{one,two*}');
+
+    // The terminal in use is set aside but its tabs still show another: the new one is a tab after that one.
+    await app.eval(async t => {
+      const { state } = await t.import('store.js');
+      const { setAsideTab } = await t.import('panes.js');
+      const two = [...state.tabs.values()].find(tab => tab.name === 'two');
+      setAsideTab(two);
+      // As after the terminal in use went to a window of its own while this one was set aside: it's the one left.
+      state.workspaces.find(w => w.id === state.activeId).focusId = two.id;
+    });
+    await open(app, 'three');
+    assert.equal(await layoutOf(app, home), '{one,three*,two}');
+
+    // A terminal set aside, moved in from another workspace, goes beside the tabs: it can't be the one shown.
+    await app.eval(async (t, home) => {
+      const { state } = await t.import('store.js');
+      const { createWorkspace } = await t.import('workspaces.js');
+      const { newTab, setAsideTab, moveTab } = await t.import('panes.js');
+      const other = createWorkspace({ name: 'other', startWith: 'empty', stay: true });
+      const four = newTab({ wsId: other.id, name: 'four' });
+      newTab({ wsId: other.id, name: 'five' });
+      setAsideTab(four);
+      moveTab(four, state.workspaces.find(w => w.name === home).id, { follow: false });
+    }, home);
+    assert.equal(await layoutOf(app, home), '[{one,three*,two}|four]');
+
+    // A team's page lays its members out itself: they open side by side whatever the setting.
+    await app.eval(async t => {
+      const { createWorkspace } = await t.import('workspaces.js');
+      const { newTab } = await t.import('panes.js');
+      const ws = createWorkspace({ name: 'crew', startWith: 'empty', stay: true });
+      ws.team = { run: 'r1' };
+      newTab({ wsId: ws.id, name: 'a', team: { run: 'r1', member: 'a' } });
+      newTab({ wsId: ws.id, name: 'b', team: { run: 'r1', member: 'b' } });
+    });
+    assert.equal(await layoutOf(app, 'crew'), '[a|b]');
+
+    // A tab bar that isn't a terminal group's (the Notepad's) isn't pulled over what's under it.
+    const pulled = await app.eval(t => {
+      const bar = t.$('body').ownerDocument.createElement('div');
+      bar.className = 'tab-strip-bar';
+      t.$('body').append(bar);
+      const got = { layout: t.$('body').dataset.layout, mark: t.$('body').dataset.tabMark, margin: globalThis.getComputedStyle(bar).marginBottom };
+      bar.remove();
+      return got;
+    });
+    assert.deepEqual(pulled, { layout: 'normal', mark: 'joined', margin: '0px' });
+    failed = false;
+  } finally {
+    await app?.stop({ failed });
+  }
+});
