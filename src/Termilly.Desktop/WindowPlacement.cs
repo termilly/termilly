@@ -132,7 +132,15 @@ internal static class WindowPlacement
             showCmd = SW_HIDE,
             rcNormalPosition = new RECT { Left = n.X, Top = n.Y, Right = n.X + n.Width, Bottom = n.Y + n.Height },
         };
-        SetWindowPlacement(new WindowInteropHelper(window).Handle, ref placement);
+        var hwnd = new WindowInteropHelper(window).Handle;
+        SetWindowPlacement(hwnd, ref placement);
+        // The window is made at the main monitor's scale. Moved to a monitor with another, Windows resizes it for the
+        // new scale, though the place was already in that monitor's pixels: put again, now that the scale is right.
+        var now = new WINDOWPLACEMENT { length = Marshal.SizeOf<WINDOWPLACEMENT>() };
+        if (GetWindowPlacement(hwnd, ref now) && !now.rcNormalPosition.Equals(placement.rcNormalPosition))
+        {
+            SetWindowPlacement(hwnd, ref placement);
+        }
         if (target.Maximized)
         {
             window.WindowState = WindowState.Maximized;
@@ -190,7 +198,7 @@ internal static class WindowPlacement
     }
 
     [StructLayout(LayoutKind.Sequential)]
-    private struct RECT
+    private record struct RECT
     {
         public int Left, Top, Right, Bottom;
     }

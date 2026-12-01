@@ -2,6 +2,7 @@
 <!--
   Termilly's Windows manifest: it runs as the user who starts it (as without one), and declares Windows 10 and 11, so
   a see-through (layered) window fades its browser too: a detached window dragged over the main window (WindowInterop).
+  It also follows each monitor's own scale.
 -->
 <assembly manifestVersion="1.0" xmlns="urn:schemas-microsoft-com:asm.v1">
   <assemblyIdentity version="1.0.0.0" name="Termilly.app" />
@@ -18,4 +19,13 @@
       <supportedOS Id="{8e0f7a12-bfb3-4fe8-b9a5-48fd50a15a9a}" />
     </application>
   </compatibility>
+  <application xmlns="urn:schemas-microsoft-com:asm.v3">
+    <windowsSettings>
+      <!-- Each monitor's own scale: without it Windows draws Termilly at the main monitor's scale and stretches the
+           picture on any other (blurred, and a restored window comes out the wrong size). The first line is for
+           Windows 10 before 1703. -->
+      <dpiAware xmlns="http://schemas.microsoft.com/SMI/2005/WindowsSettings">true/pm</dpiAware>
+      <dpiAwareness xmlns="http://schemas.microsoft.com/SMI/2016/WindowsSettings">PerMonitorV2, PerMonitor</dpiAwareness>
+    </windowsSettings>
+  </application>
 </assembly>
