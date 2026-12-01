@@ -4,7 +4,7 @@ Termilly includes the components below, each under its own license. Termilly its
 
 | Component | Version | License | Where |
 |---|---|---|---|
-| [xterm.js](https://github.com/xtermjs/xterm.js) (`@xterm/xterm`) | 6.0.0 | MIT | `wwwroot/lib/xterm.js`, `xterm.css` |
+| [xterm.js](https://github.com/xtermjs/xterm.js) (`@xterm/xterm`) | 6.0.0, patched (see below) | MIT | `wwwroot/lib/xterm.js`, `xterm.css` |
 | `@xterm/addon-fit` | 0.11.0 | MIT | `wwwroot/lib/addon-fit.js` |
 | `@xterm/addon-unicode11` | 0.8.0 | MIT | `wwwroot/lib/addon-unicode11.js` |
 | `@xterm/addon-webgl` | 0.19.0 | MIT | `wwwroot/lib/addon-webgl.js` |
@@ -18,6 +18,8 @@ Termilly includes the components below, each under its own license. Termilly its
 | Windows SDK projection (`Microsoft.Windows.SDK.NET.dll`, `WinRT.Runtime.dll`) | 10.0.19041 | Microsoft (CsWinRT: MIT) | Windows |
 | [Photino.NET](https://github.com/tryphotino/photino.NET) and Photino.Native | 4.0.16, 4.0.22 | Apache-2.0 | Linux: `Photino.NET.dll`, `Photino.Native.so` |
 | Notification sounds, from [Pixabay](https://pixabay.com) (below) | - | Pixabay Content License, **not** Apache-2.0 | `wwwroot/sounds/ping-1.mp3` to `ping-5.mp3` |
+
+**xterm.js patch.** `wwwroot/lib/xterm.js` is 6.0.0 with one change in mouse reporting: a drag that stays in the cell where the button was pressed is not reported, as XTerm specifies for button-event tracking. Without it, a click in tmux with mouse mode on often selects (and copies) the character under the mouse. Drop the patch when upgrading to an xterm.js release that has the fix upstream.
 
 **Installed alongside, not part of Termilly:** the full Windows setup carries Microsoft's own installers for the [.NET 10 Desktop Runtime](https://dotnet.microsoft.com) (MIT, with Microsoft's installer terms) and the [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/) (Microsoft Software License Terms), unchanged and signed by Microsoft, and runs them only if they're missing. On Linux, .NET and WebKitGTK come from the distribution's packages.
 
