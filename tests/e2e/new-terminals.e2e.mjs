@@ -76,13 +76,15 @@ test('new terminals open beside the one in use, or as a tab with it once the set
   }
 });
 
-/** The shown tab of a tab group, and where its accent line starts and ends along the tab's top edge (px). */
+/** How far into a tab's round corner its accent line reaches (px). */
+const INTO_CORNER = 2;
+/** The shown tab of a tab group, and where its accent line lies and starts and ends along the tab's top edge (px). */
 const SHOWN_TAB = '.strip-tab.active';
 const line = app => app.eval((t, sel) => {
   const tab = t.$(sel);
   const own = globalThis.getComputedStyle(tab);
   const edge = globalThis.getComputedStyle(tab, '::before');
-  return { left: edge.left, right: edge.right, corner: own.borderTopLeftRadius, frame: own.borderLeftWidth };
+  return { top: edge.top, left: edge.left, right: edge.right, corner: own.borderTopLeftRadius, frame: own.borderLeftWidth };
 }, SHOWN_TAB);
 
 test('in Normal a shown tab\'s accent line runs between its round corners; Minimal keeps the whole edge', async () => {
@@ -96,16 +98,17 @@ test('in Normal a shown tab\'s accent line runs between its round corners; Minim
     });
     await app.waitFor(SHOWN_TAB);
 
-    // The line is placed from the tab's inner edge, so the corner less the frame is where the curve ends.
+    // The line is placed from the tab's inner edge: it lies on the tab's top edge (over the frame, not under it) and
+    // reaches a little into each corner, where the curve has hardly begun.
     const normal = await line(app);
-    const inset = `${parseFloat(normal.corner) - parseFloat(normal.frame)}px`;
+    const inset = `${parseFloat(normal.corner) - parseFloat(normal.frame) - INTO_CORNER}px`;
     assert.ok(parseFloat(normal.corner) > 0, `the tab has round corners: ${normal.corner}`);
-    assert.deepEqual({ left: normal.left, right: normal.right }, { left: inset, right: inset });
+    assert.deepEqual({ top: normal.top, left: normal.left, right: normal.right }, { top: `-${normal.frame}`, left: inset, right: inset });
 
     await app.eval(async t => (await t.import('preferences.js')).updateSettings('interface', { layout: 'minimal' }));
     await until(async () => (await app.eval(t => t.$('body').dataset.layout)) === 'minimal', 'Minimal shown');
     const minimal = await line(app);
-    assert.deepEqual({ left: minimal.left, right: minimal.right }, { left: '0px', right: '0px' });
+    assert.deepEqual({ top: minimal.top, left: minimal.left, right: minimal.right }, { top: '0px', left: '0px', right: '0px' });
     failed = false;
   } finally {
     await app?.stop({ failed });
@@ -114,7 +117,11 @@ test('in Normal a shown tab\'s accent line runs between its round corners; Minim
 
 /** The choice in Settings, Appearance, Layout (C#'s SettingValues.TabMark). */
 const MARK = '.seg[data-setting="interface.tabMark"]';
-/** How the shown tab and its terminal are drawn, and the accent and soft ring as the browser writes them. */
+/**
+ * How the shown tab and its terminal are drawn, and the accent and soft ring as the browser writes them. The tab's
+ * edge is its own frame under the line, and otherwise the outline drawn over it: one frame of one colour on every
+ * side (so its corners are drawn as its terminal's are), cut off along the bottom, with the two sides carried down.
+ */
 const mark = app => app.eval((t, sel) => {
   const tab = t.$(sel);
   const doc = tab.ownerDocument;
@@ -129,9 +136,16 @@ const mark = app => app.eval((t, sel) => {
   };
   for (const moving of doc.getAnimations()) moving.finish();
   const pane = tab.closest('.tab-group').querySelector('.pane.focused');
+  const over = css(tab, '::before');
+  const line = over.backgroundColor === colour('var(--accent)');
+  const sides = new Set([over.borderTopColor, over.borderRightColor, over.borderBottomColor, over.borderLeftColor]);
   return {
-    line: css(tab, '::before').content !== 'none' && css(tab, '::before').display !== 'none',
-    tabEdge: css(tab).borderTopColor, paneEdge: css(pane).borderTopColor, paneRing: css(pane).boxShadow,
+    line,
+    tabEdge: line ? css(tab).borderTopColor : over.borderTopColor, tabRing: line ? 'none' : over.boxShadow,
+    oneFrame: !line && sides.size === 1 && over.borderBottomWidth === over.borderTopWidth && over.clipPath !== 'none',
+    sidesDown: css(tab, '::after').content !== 'none' ? css(tab, '::after').borderLeftColor : null,
+    indent: tab.getBoundingClientRect().left - pane.getBoundingClientRect().left,
+    paneEdge: css(pane).borderTopColor, paneRing: css(pane).boxShadow,
     joined: css(tab.closest('.tab-strip-bar')).marginBottom === '-1px',
     accent: colour('var(--accent)'), soft: colour('var(--accent-soft)'), strong: colour('var(--border-strong)'),
   };
@@ -159,21 +173,26 @@ test('the shown tab is marked by a line, an accent outline, one outline with its
     assert.equal(line.line, true);
     assert.notEqual(line.tabEdge, line.accent);
     assert.equal(line.joined, false);
+    assert.equal(line.indent, 0, 'the first tab starts where its terminal does');
     assert.ok(line.paneRing.includes(line.soft), `the terminal in use has its soft ring: ${line.paneRing}`);
 
     // Outline: the tab's edge is the accent, no line; its terminal as before.
     const outline = await pick('outline');
     assert.deepEqual({ line: outline.line, tabEdge: outline.tabEdge, joined: outline.joined }, { line: false, tabEdge: outline.accent, joined: false });
+    assert.deepEqual({ oneFrame: outline.oneFrame, sidesDown: outline.sidesDown, indent: outline.indent }, { oneFrame: true, sidesDown: outline.accent, indent: 0 });
     assert.deepEqual({ edge: outline.paneEdge, ring: outline.paneRing }, { edge: line.paneEdge, ring: line.paneRing });
 
     // Joined: one accent outline around the tab and its terminal, which loses the soft ring.
     const joined = await pick('joined');
     assert.deepEqual({ line: joined.line, tabEdge: joined.tabEdge, paneEdge: joined.paneEdge, ring: joined.paneRing, joined: joined.joined },
       { line: false, tabEdge: joined.accent, paneEdge: joined.accent, ring: 'none', joined: true });
+    assert.deepEqual({ oneFrame: joined.oneFrame, sidesDown: joined.sidesDown, indent: joined.indent }, { oneFrame: true, sidesDown: joined.accent, indent: 0 });
 
-    // Soft: the tab takes its terminal's soft ring; the terminal as before.
+    // Soft: the tab takes its terminal's edge and soft ring; the terminal as before.
     const soft = await pick('soft');
-    assert.deepEqual({ line: soft.line, tabEdge: soft.tabEdge, joined: soft.joined }, { line: false, tabEdge: soft.soft, joined: true });
+    assert.deepEqual({ line: soft.line, tabEdge: soft.tabEdge, joined: soft.joined }, { line: false, tabEdge: soft.strong, joined: true });
+    assert.ok(soft.tabRing.includes(soft.soft), `the tab has the soft ring: ${soft.tabRing}`);
+    assert.deepEqual({ oneFrame: soft.oneFrame, sidesDown: soft.sidesDown, indent: soft.indent }, { oneFrame: true, sidesDown: soft.strong, indent: 0 });
     assert.deepEqual({ edge: soft.paneEdge, ring: soft.paneRing }, { edge: line.paneEdge, ring: line.paneRing });
 
     // The choice is in Settings.
