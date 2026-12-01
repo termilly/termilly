@@ -2,7 +2,7 @@
 // Settings, Terminal, New terminals open: beside the terminal in use (as before), or as a tab with it. A split asked
 // for by name (Split right, Split down) is a split either way.
 // Run with: npm run e2e (on Linux, under Xvfb; see tests/e2e/harness.mjs).
-// Covers: js/panes.js js/settings/terminal.js src/Termilly.App/Settings/SettingGroups.cs src/Termilly.App/Settings/SettingValues.cs
+// Covers: js/panes.js js/settings/terminal.js css/terminals.css src/Termilly.App/Settings/SettingGroups.cs src/Termilly.App/Settings/SettingValues.cs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { startApp } from './harness.mjs';
@@ -70,6 +70,42 @@ test('new terminals open beside the one in use, or as a tab with it once the set
       [...state.tabs.values()].at(-1).name = 'five';
     });
     assert.deepEqual(await layout(app), { tree: '[one|[{two,four*,three}|five]]', inUse: 'five' });
+    failed = false;
+  } finally {
+    await app?.stop({ failed });
+  }
+});
+
+/** The shown tab of a tab group, and where its accent line starts and ends along the tab's top edge (px). */
+const SHOWN_TAB = '.strip-tab.active';
+const line = app => app.eval((t, sel) => {
+  const tab = t.$(sel);
+  const own = globalThis.getComputedStyle(tab);
+  const edge = globalThis.getComputedStyle(tab, '::before');
+  return { left: edge.left, right: edge.right, corner: own.borderTopLeftRadius, frame: own.borderLeftWidth };
+}, SHOWN_TAB);
+
+test('in Normal a shown tab\'s accent line runs between its round corners; Minimal keeps the whole edge', async () => {
+  let app, failed = true;
+  try {
+    app = await startApp({ name: 'tab-line' });
+    await app.waitFor('.pane .xterm');
+    await app.eval(async t => {
+      (await t.import('preferences.js')).updateSettings('terminal', { newTerminals: 'tab' });
+      (await t.import('panes.js')).newTab({ name: 'two' });
+    });
+    await app.waitFor(SHOWN_TAB);
+
+    // The line is placed from the tab's inner edge, so the corner less the frame is where the curve ends.
+    const normal = await line(app);
+    const inset = `${parseFloat(normal.corner) - parseFloat(normal.frame)}px`;
+    assert.ok(parseFloat(normal.corner) > 0, `the tab has round corners: ${normal.corner}`);
+    assert.deepEqual({ left: normal.left, right: normal.right }, { left: inset, right: inset });
+
+    await app.eval(async t => (await t.import('preferences.js')).updateSettings('interface', { layout: 'minimal' }));
+    await until(async () => (await app.eval(t => t.$('body').dataset.layout)) === 'minimal', 'Minimal shown');
+    const minimal = await line(app);
+    assert.deepEqual({ left: minimal.left, right: minimal.right }, { left: '0px', right: '0px' });
     failed = false;
   } finally {
     await app?.stop({ failed });
