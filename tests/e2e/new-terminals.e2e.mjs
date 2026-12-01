@@ -76,18 +76,16 @@ test('new terminals open beside the one in use, or as a tab with it once the set
   }
 });
 
-/** How far into a tab's round corner its accent line reaches (px). */
-const INTO_CORNER = 2;
-/** The shown tab of a tab group, and where its accent line lies and starts and ends along the tab's top edge (px). */
+/** The shown tab of a tab group, and where its accent line lies and starts and ends (px). */
 const SHOWN_TAB = '.strip-tab.active';
 const line = app => app.eval((t, sel) => {
   const tab = t.$(sel);
   const own = globalThis.getComputedStyle(tab);
   const edge = globalThis.getComputedStyle(tab, '::before');
-  return { top: edge.top, left: edge.left, right: edge.right, corner: own.borderTopLeftRadius, frame: own.borderLeftWidth };
+  return { top: edge.top, bottom: edge.bottom, left: edge.left, right: edge.right, corner: own.borderTopLeftRadius, frame: own.borderLeftWidth };
 }, SHOWN_TAB);
 
-test('in Normal a shown tab\'s accent line runs between its round corners; Minimal keeps the whole edge', async () => {
+test('in Normal a shown tab\'s accent line runs along its bottom, edge to edge; Minimal keeps it along the top', async () => {
   let app, failed = true;
   try {
     app = await startApp({ name: 'tab-line' });
@@ -98,12 +96,11 @@ test('in Normal a shown tab\'s accent line runs between its round corners; Minim
     });
     await app.waitFor(SHOWN_TAB);
 
-    // The line is placed from the tab's inner edge: it lies on the tab's top edge (over the frame, not under it) and
-    // reaches a little into each corner, where the curve has hardly begun.
+    // The line lies along the tab's bottom, from its one outer edge to the other (placed from inside the frame).
     const normal = await line(app);
-    const inset = `${parseFloat(normal.corner) - parseFloat(normal.frame) - INTO_CORNER}px`;
-    assert.ok(parseFloat(normal.corner) > 0, `the tab has round corners: ${normal.corner}`);
-    assert.deepEqual({ top: normal.top, left: normal.left, right: normal.right }, { top: `-${normal.frame}`, left: inset, right: inset });
+    const over = `-${normal.frame}`;
+    assert.notEqual(normal.frame, '0px');
+    assert.deepEqual({ bottom: normal.bottom, left: normal.left, right: normal.right }, { bottom: '0px', left: over, right: over });
 
     await app.eval(async t => (await t.import('preferences.js')).updateSettings('interface', { layout: 'minimal' }));
     await until(async () => (await app.eval(t => t.$('body').dataset.layout)) === 'minimal', 'Minimal shown');
