@@ -144,7 +144,7 @@ const mark = app => app.eval((t, sel) => {
     tabEdge: line ? css(tab).borderTopColor : over.borderTopColor, tabRing: line ? 'none' : over.boxShadow,
     oneFrame: !line && sides.size === 1 && over.borderBottomWidth === over.borderTopWidth && over.clipPath !== 'none',
     sidesDown: css(tab, '::after').content !== 'none' ? css(tab, '::after').borderLeftColor : null,
-    indent: tab.getBoundingClientRect().left - pane.getBoundingClientRect().left,
+    indent: tab.closest('.tab-strip').querySelector('.strip-tab').getBoundingClientRect().left - pane.getBoundingClientRect().left,
     paneEdge: css(pane).borderTopColor, paneRing: css(pane).boxShadow,
     joined: css(tab.closest('.tab-strip-bar')).marginBottom === '-1px',
     accent: colour('var(--accent)'), soft: colour('var(--accent-soft)'), strong: colour('var(--border-strong)'),
