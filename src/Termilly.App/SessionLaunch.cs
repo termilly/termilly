@@ -169,13 +169,12 @@ internal static class SessionLaunch
         $". ([scriptblock]::Create([IO.File]::ReadAllText('{script.Replace("'", "''")}')))";
 
     /// <summary>
-    /// The command line and variables that make a detected shell mark its prompts and commands (OSC 133), so
-    /// Termilly sees a command running even when it starts no process. PowerShell dot-sources shell\termilly.ps1
-    /// after the user's profile; bash (Git Bash, and WSL through WSLENV) reads PS0 and PROMPT_COMMAND from the
-    /// environment, unless the user's own startup files set them. cmd has no hooks, but its PROMPT can print the
-    /// marks around the prompt it shows (<see cref="CmdPrompt"/>), and a PowerShell started from it loads the script
-    /// too (<see cref="CmdWithPowerShell"/>). Custom profiles and SSH hosts run whatever they run, so they're left as
-    /// they are.
+    /// The command line and variables that make a detected shell mark its prompts and commands (OSC 133), so Termilly
+    /// sees a command running even when it starts no process. PowerShell dot-sources shell\termilly.ps1 after the
+    /// user's profile; bash (Git Bash, and WSL through WSLENV) reads PS0 and PROMPT_COMMAND from the environment,
+    /// unless the user's own startup files set them. cmd has no hooks, but its PROMPT can print the marks around the
+    /// prompt it shows (<see cref="CmdPrompt"/>), and a PowerShell started from it loads the script too
+    /// (<see cref="CmdWithPowerShell"/>). Custom profiles and SSH hosts run whatever they run, so they're left alone.
     /// </summary>
     public static (string CommandLine, IReadOnlyDictionary<string, string> Environment) WithShellIntegration(
         SessionProfile profile, IReadOnlyDictionary<string, string> vars, string? script = null)
