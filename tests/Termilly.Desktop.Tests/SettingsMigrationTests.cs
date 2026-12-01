@@ -159,6 +159,15 @@ public sealed class SettingsMigrationTests : IDisposable
     }
 
     [Theory]
+    [InlineData("""{ }""", SettingValues.TabMark.Line)]
+    [InlineData("""{ "tabMark": "joined" }""", SettingValues.TabMark.Joined)]
+    [InlineData("""{ "tabMark": "thick" }""", SettingValues.TabMark.Line)]
+    public void The_shown_tab_is_marked_by_a_line_unless_another_mark_is_picked(string saved, string mark)
+    {
+        Assert.Equal(mark, new AppSettings().WithGroup("interface", JsonElement.Parse(saved)).Interface.TabMark);
+    }
+
+    [Theory]
     [InlineData("""{ }""", SettingValues.NewTerminals.Split)]
     [InlineData("""{ "newTerminals": "tab" }""", SettingValues.NewTerminals.Tab)]
     [InlineData("""{ "newTerminals": "window" }""", SettingValues.NewTerminals.Split)]

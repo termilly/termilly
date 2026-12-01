@@ -35,6 +35,21 @@ internal static class SettingValues
     }
 
     /// <summary>
+    /// How Normal marks the shown tab of a tab group (css/terminals.css): an accent line on top, the tab's outline in
+    /// the accent, one accent outline around the tab and its terminal, or that in the soft ring a terminal in use has.
+    /// Minimal keeps the line.
+    /// </summary>
+    public static class TabMark
+    {
+        public const string Line = "line";
+        public const string Outline = "outline";
+        public const string Joined = "joined";
+        public const string Soft = "soft";
+        public const string Default = Line;
+        public static readonly IReadOnlyList<string> All = [Line, Outline, Joined, Soft];
+    }
+
+    /// <summary>
     /// How Minimal shows a terminal's name and buttons: on a quiet line over it, or on a bar that shows while the
     /// mouse is near its top.
     /// </summary>

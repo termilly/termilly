@@ -99,6 +99,8 @@ internal sealed record InterfaceSettings
     public string Layout { get; init; } = SettingValues.Layout.Default;
     /// <summary>In Minimal, a terminal's name on a line over it or on a bar shown on hover (<see cref="SettingValues.PaneNames"/>).</summary>
     public string PaneNames { get; init; } = SettingValues.PaneNames.Default;
+    /// <summary>In Normal, how a tab group marks its shown tab (<see cref="SettingValues.TabMark"/>).</summary>
+    public string TabMark { get; init; } = SettingValues.TabMark.Default;
     /// <summary>Each workspace's colour dot: in the sidebar (Normal) and on the dock's workspace button (Minimal).</summary>
     public bool WorkspaceDots { get; init; } = true;
     /// <summary>The line down the sidebar that ties a workspace's terminals to it (Normal).</summary>
@@ -153,6 +155,7 @@ internal sealed record InterfaceSettings
             .DistinctBy(t => t.Id).Take(CustomThemeLimits.MaxThemes).ToList(),
         Layout = SettingChecks.OneOf(Layout, SettingValues.Layout.All, SettingValues.Layout.Default),
         PaneNames = SettingChecks.OneOf(PaneNames, SettingValues.PaneNames.All, SettingValues.PaneNames.Default),
+        TabMark = SettingChecks.OneOf(TabMark, SettingValues.TabMark.All, SettingValues.TabMark.Default),
         MenuPick = SettingChecks.OneOf(MenuPick, SettingValues.MenuPick.All, SettingValues.MenuPick.Default),
         MinimizeTo = SettingChecks.OneOf(MinimizeTo, SettingValues.MinimizeTo.All, SettingValues.MinimizeTo.Default),
         CloseAction = SettingChecks.OneOf(CloseAction, SettingValues.CloseAction.All, SettingValues.CloseAction.Default),

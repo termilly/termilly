@@ -131,6 +131,21 @@
 .strip-tab.active::before { content: ""; position: absolute; top: 0; left: 0; right: 0; height: 2px; background: var(--accent); }
 /* In Normal it runs between the tab's round corners (placed from inside the 1px frame), not over them. */
 body:not([data-layout="minimal"]) .strip-tab.active::before { left: calc(var(--radius) - 1px); right: calc(var(--radius) - 1px); }
+/* Or, in Normal, no line (Settings, Appearance, Layout, Shown tab). Outline: the tab's own edge in the accent. */
+body:not([data-layout="minimal"]):is([data-tab-mark="outline"], [data-tab-mark="joined"], [data-tab-mark="soft"]) .strip-tab.active::before { display: none; }
+body:not([data-layout="minimal"]):is([data-tab-mark="outline"], [data-tab-mark="joined"]) .strip-tab.active { border-color: var(--accent); }
+/* Joined and Soft: the tab and its terminal are one shape. The strip lies 1px over the terminal's top edge, which the
+   shown tab covers and the others, a pixel shorter, leave in sight. */
+body:not([data-layout="minimal"]):is([data-tab-mark="joined"], [data-tab-mark="soft"]) .tab-strip-bar { position: relative; z-index: 1; margin-bottom: -1px; }
+body:not([data-layout="minimal"]):is([data-tab-mark="joined"], [data-tab-mark="soft"]) .tab-strip { align-items: flex-start; }
+body:not([data-layout="minimal"]):is([data-tab-mark="joined"], [data-tab-mark="soft"]) .strip-tab:not(.active) { height: 29px; }
+/* Joined: the terminal in use takes the accent edge too, in place of its soft ring (one waiting for you keeps its own). */
+body:not([data-layout="minimal"])[data-tab-mark="joined"] .tab-group-body > .pane.focused:not([data-activity="needs"]) { border-color: var(--accent); box-shadow: none; }
+/* Soft: the tab takes the ring a terminal in use has, soft outside and the stronger edge inside, open at the bottom. */
+body:not([data-layout="minimal"])[data-tab-mark="soft"] .strip-tab.active {
+  border-color: var(--accent-soft);
+  box-shadow: inset 0 1px 0 var(--border-strong), inset 1px 0 0 var(--border-strong), inset -1px 0 0 var(--border-strong);
+}
 .strip-name { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: clip; }
 .strip-badge, .strip-activity { display: flex; flex: none; align-items: center; }
 .strip-activity:empty { display: none; }

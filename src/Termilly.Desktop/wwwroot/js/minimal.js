@@ -28,7 +28,7 @@ const PREVIEW_PANE = 'preview-pane';
 const FILE_TAB = '.pv-tab';
 /** A terminal's class while its bar shows (app.css). */
 const BAR_NEAR = 'bar-near';
-const { paneNames, layout } = SETTING_VALUES;
+const { paneNames, layout, tabMark } = SETTING_VALUES;
 
 const body = document.body;
 const left = find(document, '#titlebar .tb-left');
@@ -75,6 +75,8 @@ function applyLayout() {
   const changed = body.dataset.layout !== now || body.dataset.paneNames !== names;
   body.dataset.layout = now;
   body.dataset.paneNames = names;
+  // How a tab group marks its shown tab (css/terminals.css draws it, in Normal only).
+  body.dataset.tabMark = state.settings.interface.tabMark ?? tabMark.default;
   for (const [name, value] of CRUMB_BUTTON) {
     if (minimal) crumb.setAttribute(name, value); else crumb.removeAttribute(name);
   }

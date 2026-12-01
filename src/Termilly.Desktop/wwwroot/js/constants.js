@@ -601,6 +601,14 @@ export const SETTING_VALUES = Object.freeze({
     default: 'normal',
     all: Object.freeze(['normal', 'minimal']),
   }),
+  tabMark: Object.freeze({
+    line: 'line',
+    outline: 'outline',
+    joined: 'joined',
+    soft: 'soft',
+    default: 'line',
+    all: Object.freeze(['line', 'outline', 'joined', 'soft']),
+  }),
   paneNames: Object.freeze({
     line: 'line',
     hover: 'hover',
