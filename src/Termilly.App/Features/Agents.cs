@@ -215,7 +215,7 @@ internal sealed class AgentMonitor : IStartable, IDisposable
             {
                 RefreshPlan(); // the plan's name shows before the first limits do
             }
-            var report = new ToPage.HookedAgent(e.Pane, state, e.Event, e.Tool, e.Message, e.Reason, e.Session, e.Target ?? e.File, e.Folder, e.Prompt, e.Agent);
+            var report = new ToPage.HookedAgent(e.Pane, state, e.Event, e.Tool, e.Message, e.Reason, e.Session, e.Target ?? e.File, e.Folder, e.Prompt, e.Agent, remote);
             // An agent started before the page was up may report before the page knows its terminal, which would drop it.
             if (remote || _early.Get(e.Pane)?.Keep(() => _page.Post(report)) != true)
             {
@@ -231,8 +231,8 @@ internal sealed class AgentMonitor : IStartable, IDisposable
     {
         if (e.Status?.Limits is { } limits && limitsShown)
         {
-            // The limits are the account's, not the terminal's: the page shows them on every Claude terminal.
-            _page.Post(new ToPage.LimitsReport(limits.FiveHour, limits.SevenDay));
+            // This terminal's: another terminal's Claude may be signed in to another account.
+            _page.Post(new ToPage.LimitsReport(e.Pane, limits.FiveHour, limits.SevenDay));
             RefreshPlan();
         }
         // Claude's own cost for the session (status line): per terminal, for the sidebar, header and day totals.
@@ -248,7 +248,7 @@ internal sealed class AgentMonitor : IStartable, IDisposable
         if (e.Status?.Context is { } context && settings.Agents.ClaudeUsage)
         {
             // Claude Code's own context figures for this terminal's session; the page prefers them to the transcript's.
-            _page.Post(new ToPage.ContextReport(e.Pane, e.Session, context.Used, context.Size, context.Tokens));
+            _page.Post(new ToPage.ContextReport(e.Pane, e.Session, context.Used, context.Size, context.Tokens, e.Status.Model));
         }
     }
 

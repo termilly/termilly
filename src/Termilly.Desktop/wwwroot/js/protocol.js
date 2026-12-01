@@ -597,7 +597,7 @@ export const HOST = Object.freeze({
 /** @typedef {{ actions: Array<any> }} Host_actionDefaults */
 /** @typedef {{ name: string, message: string }} Host_actionFailed */
 /** @typedef {{ id: string, state: string, message: string|null, session: string|null, source: string }} Host_agent_0 */
-/** @typedef {{ id: string, state: string, event: string, tool: string|null, message: string|null, reason: string|null, session: string|null, target: string|null, folder: string|null, prompt?: string|null, agent?: string, source: string }} Host_agent_1 */
+/** @typedef {{ id: string, state: string, event: string, tool: string|null, message: string|null, reason: string|null, session: string|null, target: string|null, folder: string|null, prompt?: string|null, agent?: string, remote?: boolean, source: string }} Host_agent_1 */
 /** @typedef {Host_agent_0|Host_agent_1} Host_agent */
 /** @typedef {{ id: string, tasks: Array<any>, gone?: boolean }} Host_agentTasks */
 /** @typedef {{ count: number, file: string|null, error?: string|null }} Host_agentRulesCopied */
@@ -613,9 +613,9 @@ export const HOST = Object.freeze({
 /** @typedef {{ requestId: string|null, hits: Array<any>, error: string|null }} Host_changesFound */
 /** @typedef {{ id: string, files: any }} Host_changesList */
 /** @typedef {{ requestId: string|null, path: string|null, line: number|null, error: string|null, folder?: boolean }} Host_changesResolved */
-/** @typedef {{ id: string, session: string|null, used: number, size: number, tokens: number|null }} Host_claudeContext */
+/** @typedef {{ id: string, session: string|null, used: number, size: number, tokens: number|null, model?: string|null }} Host_claudeContext */
 /** @typedef {{ id: string, session: string|null, usd: number, durationMs: number|null }} Host_claudeCost */
-/** @typedef {{ fiveHour: any|null, sevenDay: any|null }} Host_claudeLimits */
+/** @typedef {{ id: string|null, fiveHour: any|null, sevenDay: any|null }} Host_claudeLimits */
 /** @typedef {{ subscription: string|null, authMethod: string|null }} Host_claudePlan */
 /** @typedef {{ id: string, usage: any }} Host_claudeUsage */
 /** @typedef {{ items: Array<ClipView>, keeping: boolean }} Host_clipClips */

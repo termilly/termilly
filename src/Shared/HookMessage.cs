@@ -69,6 +69,7 @@ internal static class HookMessage
         public const string Cost = "cost";
         public const string Usd = "usd";
         public const string DurationMs = "durationMs";
+        public const string Model = "model";
 
         // An edit.
         public const string Edit = "edit";

@@ -73,10 +73,11 @@ export function costText(cost) {
 /**
  * Hover text: Claude's figure or an estimate, what it means on a plan, tokens and time.
  * @param {Cost | null} cost
+ * @param {Tab} tab whose account's plan says what the dollars mean
  */
-export function costTitle(cost) {
+export function costTitle(cost, tab) {
   if (!cost) return '';
-  const what = isSubscription() ? 'API value (what this would cost on the API; your plan covers it)' : COST_LABEL;
+  const what = isSubscription(tab) ? 'API value (what this would cost on the API; your plan covers it)' : COST_LABEL;
   return `${what}: ${dollars(cost.usd)}${cost.estimated ? ' (estimated from tokens)' : ' (Claude’s own figure, as /cost shows)'}`
     + (cost.tokens ? ` · ${formatTokens(cost.tokens)} tokens` : '')
     + (cost.durationMs ? ` · ${Math.round(cost.durationMs / MINUTE_MS)} min` : '');

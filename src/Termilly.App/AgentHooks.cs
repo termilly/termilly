@@ -35,7 +35,7 @@ internal sealed record ShellTask(string? ToolUseId, string? Command, string? Des
 }
 
 /// <summary>What Termilly's status line reports (Termilly.Agent/StatusLine.cs): the plan's limits, the context, Claude's cost.</summary>
-internal sealed record StatusReport(PlanLimits? Limits, ContextFigures? Context, ClaudeCost? Cost);
+internal sealed record StatusReport(PlanLimits? Limits, ContextFigures? Context, ClaudeCost? Cost, string? Model = null);
 
 /// <summary>Claude's own figure for a session's cost (what /cost shows), and how long it has run.</summary>
 internal sealed record ClaudeCost(double Usd, double? DurationMs);
@@ -103,12 +103,13 @@ internal sealed class AgentHooks : IDisposable
     private const string AgentFolder = "agent";
     /// <summary>The longest event name a remote hook may report.</summary>
     private const int MaxRemoteEvent = 40;
-    /// <summary>Percentages (context, plan limits) are kept within this.</summary>
-    private const double MaxPercent = 100;
     /// <summary>How long to wait before listening again when every pipe instance is busy.</summary>
     private static readonly TimeSpan ListenRetry = TimeSpan.FromSeconds(1);
-    /// <summary>What a remote hook's message loses: files, folders, limits and cost only mean something on this PC.</summary>
-    private static readonly string[] LocalOnly = [Fields.File, Fields.Cwd, Fields.Dirs, Fields.Limits, Fields.Context, Fields.Cost, Fields.Transcript];
+    /// <summary>
+    /// What a remote hook's message loses: files and folders only mean something on this PC. Its status line's limits,
+    /// context and cost are its own terminal's, and are kept.
+    /// </summary>
+    private static readonly string[] LocalOnly = [Fields.File, Fields.Cwd, Fields.Dirs, Fields.Transcript];
     /// <summary>An edit message carries whole files, up to the helper's 8M-character limit per text.</summary>
     private const int MaxEditLine = 40 * Kb * Kb;
 
@@ -214,7 +215,7 @@ internal sealed class AgentHooks : IDisposable
             }
             return new AgentEvent(pane, hookEvent, Text(message, Fields.Session), Text(message, Fields.Tool), Text(message, Fields.Message),
                 Text(message, Fields.Reason), Text(message, Fields.File), Text(message, Fields.Cwd), Folders(message),
-                Text(message, Fields.Target), SubagentOf(message), StatusOf(message), Text(message, Fields.Folder),
+                Text(message, Fields.Target), SubagentOf(message), AgentStatus.Of(message), Text(message, Fields.Folder),
                 Text(message, Fields.Prompt) is { } prompt && prompt.Length <= Termilly.Shared.HookMessage.MaxPrompt + 1 ? prompt : null,
                 Text(message, Fields.Agent) == AgentKinds.Codex ? AgentKinds.Codex : AgentKinds.Claude, ShellTask.Of(message, Text));
         }
@@ -256,29 +257,6 @@ internal sealed class AgentHooks : IDisposable
         }
     }
 
-    /// <summary>The context figures a status line message carries; null for other messages and older Claude Code.</summary>
-    private static ContextFigures? Context(JsonObject message)
-    {
-        static double? Num(JsonNode? n) => n is JsonValue v && v.TryGetValue<double>(out var d) && double.IsFinite(d) ? d : null;
-        return message[Fields.Context] is JsonObject c && Num(c[Fields.Used]) is { } used && Num(c[Fields.Size]) is { } size && size > 0
-            ? new ContextFigures(Math.Clamp(used, 0, MaxPercent), (long)size, Num(c[Fields.Tokens]) is { } t ? (long)t : null)
-            : null;
-    }
-
-    /// <summary>The plan limits a status line message carries; null for other messages.</summary>
-    private static PlanLimits? Limits(JsonObject message)
-    {
-        if (message[Fields.Limits] is not JsonObject limits)
-        {
-            return null;
-        }
-        static PlanWindow? Window(JsonNode? node) =>
-            node is JsonObject w && w[Fields.Used] is JsonValue u && u.TryGetValue<double>(out var used) && double.IsFinite(used)
-                ? new PlanWindow(Math.Clamp(used, 0, MaxPercent), w[Fields.ResetsAt] is JsonValue r && r.TryGetValue<double>(out var at) && double.IsFinite(at) ? (long)at : null)
-                : null;
-        return new PlanLimits(Window(limits[Fields.FiveHour]), Window(limits[Fields.SevenDay]));
-    }
-
     /// <summary>The folders a shell command names ("dirs"), at most ten; null when there are none.</summary>
     private static List<string>? Folders(JsonObject message)
     {
@@ -301,19 +279,6 @@ internal sealed class AgentHooks : IDisposable
     /// <summary>A message for this version of the hook (an older helper left running speaks another).</summary>
     private static bool IsThisVersion(JsonObject message) =>
         message[Fields.Version].AsInt() == Version;
-
-    /// <summary>A figure from a status line message's cost (Claude's own: dollars, duration), or null.</summary>
-    /// <summary>A status line's report; null for other messages.</summary>
-    private static StatusReport? StatusOf(JsonObject message)
-    {
-        var limits = Limits(message);
-        var context = Context(message);
-        var cost = CostOf(message, Fields.Usd) is { } usd ? new ClaudeCost(usd, CostOf(message, Fields.DurationMs)) : null;
-        return limits is null && context is null && cost is null ? null : new StatusReport(limits, context, cost);
-    }
-
-    private static double? CostOf(JsonObject message, string name) =>
-        message[Fields.Cost] is JsonObject cost && cost[name] is JsonValue v && v.TryGetValue<double>(out var n) && double.IsFinite(n) ? n : null;
 
     /// <summary>The subagent fields of a message (see Protocol.Message), or null when it has none.</summary>
     private static Subagent? SubagentOf(JsonObject message)

@@ -2,12 +2,13 @@
 // The agent session in a terminal's status bar (Claude Code's or Codex's): the model, how full the context is, the
 // plan's 5-hour limit and the cost, in a few small items; clicking one shows the rest. The host reads the numbers from
 // the session's own file (ClaudeUsage.cs, CodexUsage.cs), and Claude's plan limits from its status line
-// (Termilly.Agent/StatusLine.cs), Codex's from its session file.
+// (Termilly.Agent/StatusLine.cs), Codex's from its session file. On a server or in WSL there's no file on this PC: the
+// status line's figures (model, context, cost, limits; shell/remote/termilly-hook.sh) are all there is.
 
 import { HOST } from './protocol.js';
 import { onHost } from './host.js';
 import { state, on, emit, wsById, runningAgent, EVENTS } from './store.js';
-import { planLimits, anyLimits, currentPlan, isSubscription, PLAN_WINDOW } from './plan.js';
+import { planLimits, anyLimits, currentPlan, isSubscription, ownLimits, isRemoteAgent, PLAN_WINDOW } from './plan.js';
 import { formatTokens, SECOND_MS, MINUTE_MS, HOUR_MS, DAY_MS } from './util.js';
 import { costOf, costText, costTitle, costMode, dollars, workspaceCost, ledgerTotals, COST_LABEL } from './cost.js';
 import { openPopover, SIDE } from './popups.js';
@@ -46,8 +47,8 @@ const FULL_PERCENT = 90;
  * @typedef {{ session: string | null, used: number, size: number, tokens: number | null }} ClaudeContext
  */
 /**
- * Claude's figures for a terminal (tab.claude): from the transcript, and from the status line.
- * @typedef {{ usage: ClaudeUsage | null, context: ClaudeContext | null }} ClaudeFigures
+ * Claude's figures for a terminal (tab.claude): from the transcript, and from the status line (with its model).
+ * @typedef {{ usage: ClaudeUsage | null, context: ClaudeContext | null, model?: string | null }} ClaudeFigures
  */
 
 /**
@@ -55,7 +56,7 @@ const FULL_PERCENT = 90;
  * its status line reported ({ session, used, size, tokens }).
  * @param {Tab} tab
  */
-const claudeOf = tab => (tab.claude ??= { usage: null, context: null });
+const claudeOf = tab => (tab.claude ??= { usage: null, context: null, model: null });
 
 /**
  * Each model's context window as Claude Code's status line gave it, so a session without those figures yet (just
@@ -76,7 +77,7 @@ function learnWindow(tab) {
 }
 
 const redrawAll = () => {
-  for (const tab of state.tabs.values()) if (tab.claude?.usage) emit(EVENTS.claudeUsage, tab);
+  for (const tab of state.tabs.values()) if (tab.claude || tab.planLimits) emit(EVENTS.claudeUsage, tab);
   if (!pop.hidden && popTab) fillUsage(popTab);
 };
 
@@ -97,6 +98,7 @@ onHost(HOST.claudeContext, m => {
   const tab = state.tabs.get(m.id);
   if (!tab) return;
   claudeOf(tab).context = { session: m.session ?? null, used: m.used, size: m.size, tokens: m.tokens ?? null };
+  if (m.model) claudeOf(tab).model = m.model;
   learnWindow(tab);
   emit(EVENTS.claudeUsage, tab);
   if (!pop.hidden && popTab === tab) fillUsage(tab);
@@ -107,8 +109,11 @@ setInterval(() => { if (anyLimits()) redrawAll(); }, REDRAW_MS);
 
 /** Plan figures older than this are dimmed: use elsewhere (another terminal, claude.ai) isn't in them yet. */
 const STALE_MS = 15 * MINUTE_MS;
-/** @param {string} kind */
-const limitsStale = kind => !!planLimits(kind) && Date.now() - /** @type {PlanLimits} */ (planLimits(kind)).at > STALE_MS;
+/**
+ * @param {string} kind
+ * @param {Tab} tab
+ */
+const limitsStale = (kind, tab) => !!planLimits(kind, tab) && Date.now() - /** @type {PlanLimits} */ (planLimits(kind, tab)).at > STALE_MS;
 /** @param {number} ms */
 const clock = ms => new Date(ms).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
 
@@ -119,12 +124,13 @@ const clock = ms => new Date(ms).toLocaleTimeString(undefined, { hour: '2-digit'
 export const sessionKind = tab => runningAgent(tab) ?? tab.agent?.kind ?? AGENT_KIND.claude;
 
 /**
- * A limit window of an agent's plan still running (Claude Code drops one once it has reset), or null.
+ * A limit window of the plan a terminal's agent runs on, still running (Claude Code drops one once it has reset), or null.
  * @param {'fiveHour' | 'sevenDay'} name
- * @param {string} [kind] the agent (AGENT_KIND)
+ * @param {string} kind the agent (AGENT_KIND)
+ * @param {Tab} tab
  */
-export function windowOf(name, kind = AGENT_KIND.claude) {
-  const w = state.settings.agents.claudeLimits ? planLimits(kind)?.[name] : null;
+export function windowOf(name, kind, tab) {
+  const w = state.settings.agents.claudeLimits ? planLimits(kind, tab)?.[name] : null;
   return w && (!w.resetsAt || w.resetsAt * SECOND_MS > Date.now()) ? w : null;
 }
 
@@ -180,15 +186,19 @@ export function usageOf(tab) {
 
 /**
  * How full the context is: Claude Code's own figures when its status line has reported them for this session (they
- * match its /context), else the transcript's last reply (input and cache, as Claude Code counts it).
+ * match its /context), else the transcript's last reply (input and cache, as Claude Code counts it). Without a
+ * transcript (a server, WSL) the status line's figures or nothing.
  * @param {Tab} tab
- * @param {ClaudeUsage} u
+ * @param {ClaudeUsage | null} u
+ * @returns {{ percent: number, tokens: number, size: number, official: boolean } | null}
  */
 function contextOf(tab, u) {
   const c = tab.claude?.context;
-  if (c && (!c.session || c.session === u.session)) {
+  const session = u?.session ?? tab.agent?.session;
+  if (c && (!c.session || !session || c.session === session)) {
     return { percent: Math.min(PERCENT, Math.round(c.used)), tokens: c.tokens ?? Math.round((c.used / PERCENT) * c.size), size: c.size, official: true };
   }
+  if (!u) return null;
   // Codex names its model before its first token count, which brings the window's size. For Claude, the window its
   // status line gave for this model wins over the transcript's guess.
   const known = u.model ? knownWindows.get(u.model) : undefined;
@@ -217,12 +227,14 @@ export function statusUsageHtml(tab, meters) {
   const u = usageOf(tab);
   const kind = sessionKind(tab);
   const cost = kind === AGENT_KIND.claude ? costOf(tab) : null;
-  // The context once the session has figures; the plan's limits always (they're the account's, kept fresh: planrefresh.js).
-  const context = state.settings.terminal.statusContext !== false && u && (u.contextWindow || tab.claude?.context) ? contextOf(tab, u).percent : null;
-  return (context === null ? '' : `<button class="sb-item sb-usage ${meters ? '' : level(context)}" data-sb="usage" title="${escapeHtml(usageTitle(tab, /** @type {ClaudeUsage} */ (u)))}">${meters ? '' : 'ctx '}${meterHtml(context, meters)}<span>${context}%</span></button>`)
-    + (state.settings.terminal.statusFiveHour !== false ? planItemHtml(PLAN_WINDOW.fiveHour, kind, meters) : '')
-    + (state.settings.terminal.statusWeek !== false ? planItemHtml(PLAN_WINDOW.sevenDay, kind, meters) : '')
-    + (cost && costText(cost) ? `<span class="sb-item sb-cost" title="${escapeHtml(costTitle(cost))}">${escapeHtml(costText(cost))}</span>` : '');
+  // The context once the session has figures (on a server only the status line's); the plan's limits always (this
+  // terminal's account's: plan.js).
+  const shown = state.settings.terminal.statusContext !== false && (u ? !!(u.contextWindow || tab.claude?.context) : !!tab.claude?.context);
+  const context = shown ? contextOf(tab, u)?.percent ?? null : null;
+  return (context === null ? '' : `<button class="sb-item sb-usage ${meters ? '' : level(context)}" data-sb="usage" title="${escapeHtml(usageTitle(tab, u))}">${meters ? '' : 'ctx '}${meterHtml(context, meters)}<span>${context}%</span></button>`)
+    + (state.settings.terminal.statusFiveHour !== false ? planItemHtml(PLAN_WINDOW.fiveHour, kind, meters, tab) : '')
+    + (state.settings.terminal.statusWeek !== false ? planItemHtml(PLAN_WINDOW.sevenDay, kind, meters, tab) : '')
+    + (cost && costText(cost) ? `<span class="sb-item sb-cost" title="${escapeHtml(costTitle(cost, tab))}">${escapeHtml(costText(cost))}</span>` : '');
 }
 
 /** The status bar's short names for the plan's windows, and the words on hover. */
@@ -233,9 +245,10 @@ const WINDOW_LABEL = Object.freeze({ [PLAN_WINDOW.fiveHour]: ['5h', '5-hour limi
  * @param {'fiveHour' | 'sevenDay'} name
  * @param {string} kind the agent (AGENT_KIND)
  * @param {boolean} meters
+ * @param {Tab} tab
  */
-function planItemHtml(name, kind, meters) {
-  const w = windowOf(name, kind);
+function planItemHtml(name, kind, meters, tab) {
+  const w = windowOf(name, kind, tab);
   if (!w) return '';
   const [short, long] = WINDOW_LABEL[name];
   const title = `${agentKind(kind).short} plan, ${long.toLowerCase()}: ${Math.round(w.used)}% used${w.resetsAt ? `. ${resetText(w.resetsAt)}` : ''}. Click for details.`;
@@ -244,58 +257,62 @@ function planItemHtml(name, kind, meters) {
 
 /**
  * @param {Tab} tab
- * @param {ClaudeUsage} u
+ * @param {ClaudeUsage | null} u null on a server or in WSL, where only the status line's figures come
  */
 export function usageTitle(tab, u) {
   const kind = sessionKind(tab);
   const ctx = contextOf(tab, u);
-  const five = windowOf(PLAN_WINDOW.fiveHour, kind);
-  return `${modelName(u.model)} · context ${formatTokens(ctx.tokens)} of ${formatTokens(ctx.size)} · ${formatTokens(u.output)} tokens written`
-    + (five ? ` · ${Math.round(five.used)}% of the plan's 5-hour limit used, as of ${clock(/** @type {PlanLimits} */ (planLimits(kind)).at)}` : '') + '. Click for details.';
+  const five = windowOf(PLAN_WINDOW.fiveHour, kind, tab);
+  return modelName(u?.model ?? tab.claude?.model)
+    + (ctx ? ` · context ${formatTokens(ctx.tokens)} of ${formatTokens(ctx.size)}` : '')
+    + (u ? ` · ${formatTokens(u.output)} tokens written` : '')
+    + (five ? ` · ${Math.round(five.used)}% of the plan's 5-hour limit used, as of ${clock(/** @type {PlanLimits} */ (planLimits(kind, tab)).at)}` : '') + '. Click for details.';
 }
 
 /**
  * Cost in the details: this session (Claude's figure or an estimate), its workspace, today and this week.
  * @param {Tab} tab
- * @param {(label: string, value: string) => string} row
  */
-function costRowsHtml(tab, row) {
+function costRowsHtml(tab) {
   const cost = costOf(tab);
   if (!cost || costMode() === costDisplay.off) return '';
   const { today, week } = ledgerTotals();
-  const label = isSubscription() ? 'API value' : COST_LABEL;
-  return `<div class="cu-rows cu-cost-rows" title="${escapeHtml(costTitle(cost))}">
+  const label = isSubscription(tab) ? 'API value' : COST_LABEL;
+  return `<div class="cu-rows cu-cost-rows" title="${escapeHtml(costTitle(cost, tab))}">
       ${row(`${label}, this session${cost.estimated ? ' (est.)' : ''}`, dollars(cost.usd))}
       ${row('This workspace now', dollars(workspaceCost(/** @type {Workspace} */ (wsById(tab.wsId)))))}
       ${row('Today, all terminals', dollars(today))}
       ${row('Last 7 days', dollars(week))}
-      ${isSubscription() ? '<div class="cu-reset cu-note">On a Pro or Max plan this is what the work would cost on the API, not a bill.</div>' : ''}
+      ${isSubscription(tab) ? '<div class="cu-reset cu-note">On a Pro or Max plan this is what the work would cost on the API, not a bill.</div>' : ''}
     </div>`;
 }
 
 /**
  * The plan's limits in the details: a meter and reset time per window, under the plan's name.
  * @param {string} kind the agent (AGENT_KIND)
+ * @param {Tab} tab
  */
-function limitsHtml(kind) {
+function limitsHtml(kind, tab) {
   // Only the windows still running are kept.
   const windows = /** @type {[import('./plan.js').PlanWindow, string][]} */ (
     /** @type {['fiveHour' | 'sevenDay', string][]} */ ([[PLAN_WINDOW.fiveHour, 'Current session'], [PLAN_WINDOW.sevenDay, 'Current week (all models)']])
-      .map(([name, label]) => [windowOf(name, kind), label]).filter(([w]) => w));
+      .map(([name, label]) => [windowOf(name, kind, tab), label]).filter(([w]) => w));
   const codex = kind === AGENT_KIND.codex;
-  const name = codex ? null : planName(currentPlan());
+  const name = codex ? null : planName(currentPlan(tab));
+  // The terminal's own Claude's figures come with its replies; the refresh only stands in until they do (plan.js).
+  const refreshed = state.settings.agents.refreshLimits && (codex || !ownLimits(tab));
   const agent = agentKind(kind).short;
   if (!state.settings.agents.claudeLimits) return '';
   return `<div class="cu-plan">
       <div class="cu-plan-head">Plan usage${name ? `<b>${escapeHtml(name)}</b>` : ''}</div>
-      ${windows.length ? `<div class="cu-reset${limitsStale(kind) ? ' stale' : ''}">As of ${clock(/** @type {PlanLimits} */ (planLimits(kind)).at)} · ${state.settings.agents.refreshLimits ? 'kept up to date while Termilly is in front' : `updated with ${agent}’s replies`}</div>` : ''}
+      ${windows.length ? `<div class="cu-reset${limitsStale(kind, tab) ? ' stale' : ''}">As of ${clock(/** @type {PlanLimits} */ (planLimits(kind, tab)).at)} · ${refreshed ? 'kept up to date while Termilly is in front' : `updated with ${agent}’s replies`}</div>` : ''}
       ${windows.map(([w, label]) => `
         <div class="cu-limit-row"><span>${label}</span><b>${Math.round(w.used)}% used</b></div>
         <div class="cu-meter big ${level(w.used)}"><i style="width:${Math.min(PERCENT, w.used)}%"></i></div>
         <div class="cu-reset">${escapeHtml(resetText(w.resetsAt))}</div>`).join('')}
       ${windows.length
         ? `<div class="cu-reset cu-note">The very latest figures: <code>${codex ? '/status' : '/usage'}</code> in ${agent}.</div>`
-        : `<div class="cu-reset cu-note">${state.settings.agents.refreshLimits ? `Asking ${agent} for the 5-hour and weekly limits.` : `The 5-hour and weekly limits come with ${agent}’s next reply${codex ? '' : ' (Pro and Max plans)'}.`}</div>`}
+        : `<div class="cu-reset cu-note">${refreshed && !isRemoteAgent(tab) ? `Asking ${agent} for the 5-hour and weekly limits.` : `The 5-hour and weekly limits come with ${agent}’s next reply${codex ? '' : ' (Pro and Max plans)'}.`}</div>`}
     </div>`;
 }
 
@@ -318,29 +335,41 @@ export function openUsage(tab, anchor) {
 }
 
 /**
- * Before the session's first reply: the agent and its plan's limits only.
+ * One label and value in the details.
+ * @param {string} label
+ * @param {string} value
+ */
+const row = (label, value) => `<div class="cu-row"><span>${label}</span><b>${value}</b></div>`;
+
+/**
+ * Without the session's transcript: before its first reply, or on a server or in WSL, where its status line's figures
+ * (model, context, cost) are all there is. Then those, and the plan's limits.
  * @param {Tab} tab
  */
-function fillLimitsOnly(tab) {
+function fillWithoutTranscript(tab) {
   const kind = sessionKind(tab);
-  if (!state.settings.agents.claudeLimits) return false;
-  pop.innerHTML = `<div class="cu-head">${escapeHtml(agentKind(kind).name)}</div>${limitsHtml(kind)}`;
+  const ctx = contextOf(tab, null);
+  const cost = kind === AGENT_KIND.claude ? costRowsHtml(tab) : '';
+  const limits = limitsHtml(kind, tab);
+  if (!ctx && !cost && !limits) return false;
+  const model = tab.claude?.model;
+  pop.innerHTML = `<div class="cu-head">${escapeHtml(model ? modelName(model) : agentKind(kind).name)}${model ? `<span>${escapeHtml(model)}</span>` : ''}</div>
+    ${ctx ? `<div class="cu-ctx">
+      <div class="cu-meter big ${level(ctx.percent)}"><i style="width:${ctx.percent}%"></i></div>
+      <div class="cu-ctx-text" title="As Claude Code reports it (its status line, after the last reply)">Context <b>${formatTokens(ctx.tokens)}</b> of ${formatTokens(ctx.size)} · ${ctx.percent}%</div>
+    </div>` : ''}
+    ${cost}${limits}`;
   return true;
 }
 
 /** @param {Tab} tab */
 function fillUsage(tab) {
   const u = usageOf(tab);
-  if (!u) return fillLimitsOnly(tab);
-  const ctx = contextOf(tab, u);
+  if (!u) return fillWithoutTranscript(tab);
+  const ctx = /** @type {NonNullable<ReturnType<typeof contextOf>>} */ (contextOf(tab, u));
   const p = ctx.percent;
   const kind = sessionKind(tab);
   const claude = kind === AGENT_KIND.claude;
-  /**
-   * @param {string} label
-   * @param {string} value
-   */
-  const row = (label, value) => `<div class="cu-row"><span>${label}</span><b>${value}</b></div>`;
   pop.innerHTML = `
     <div class="cu-head">${escapeHtml(modelName(u.model))}<span>${escapeHtml(u.model ?? '')}</span></div>
     <div class="cu-ctx">
@@ -354,8 +383,8 @@ function fillUsage(tab) {
       ${row('Cache read', formatTokens(u.cacheRead))}
       ${row(claude ? 'Replies' : 'Requests', u.replies.toLocaleString())}
     </div>
-    ${claude ? costRowsHtml(tab, row) : ''}
-    ${limitsHtml(kind)}
+    ${claude ? costRowsHtml(tab) : ''}
+    ${limitsHtml(kind, tab)}
     <div class="cu-rows">
       ${u.started ? row('Started', escapeHtml(formatWhen(Date.parse(u.started)))) : ''}
       ${u.last ? row('Last reply', escapeHtml(formatWhen(Date.parse(u.last)))) : ''}

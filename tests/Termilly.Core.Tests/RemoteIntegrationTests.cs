@@ -467,4 +467,79 @@ public sealed class RemoteIntegrationTests : IDisposable
         Assert.Contains($"\e]633;P;TermillyRemote={RemoteIntegration.VersionIn(Scripts)}", output);
         Assert.DoesNotContain("Unsupported", output); // fish's error for the sh-only syntax the line once had
     }
+
+    // ---- The status line on a server ----
+
+    [Fact]
+    public void A_remote_status_line_keeps_its_figures_and_its_cost_is_bounded()
+    {
+        if (!OperatingSystem.IsLinux())
+        {
+            return; // the Windows build's own copy: Termilly.Desktop.Tests
+        }
+        // Limits, context and cost are this terminal's own Claude's, wherever it runs: they stay (files and folders don't).
+        var sent = Base64("""{"session":"s1","model":"claude-opus-5-5","limits":{"fiveHour":{"used":23.5,"resetsAt":1738425600}},"context":{"used":8,"size":200000,"tokens":15500},"cost":{"usd":0.5,"durationMs":45000},"cwd":"/srv"}""");
+        var e = AgentHooks.ParseRemote("tab-1", "StatusLine", sent)!;
+        Assert.Equal(new PlanWindow(23.5, 1738425600), e.Status!.Limits!.FiveHour);
+        Assert.Equal(new ContextFigures(8, 200_000, 15_500), e.Status.Context);
+        Assert.Equal(new ClaudeCost(0.5, 45000), e.Status.Cost);
+        Assert.Equal("claude-opus-5-5", e.Status.Model);
+        Assert.Null(e.Cwd);
+
+        // Anything printed in the terminal can send this: a cost goes into the day's totals, so it's kept in bounds.
+        var negative = AgentHooks.ParseRemote("t", "StatusLine", Base64("""{"cost":{"usd":-50,"durationMs":-1}}"""))!;
+        Assert.Equal(new ClaudeCost(0, 0), negative.Status!.Cost);
+        var huge = AgentHooks.ParseRemote("t", "StatusLine", Base64("""{"cost":{"usd":1e300}}"""))!;
+        Assert.True(huge.Status!.Cost!.Usd <= 100_000);
+    }
+
+    [Fact]
+    public void A_server_gets_the_status_line_and_a_file_without_it()
+    {
+        if (!OperatingSystem.IsLinux())
+        {
+            return;
+        }
+        var line = JsonNode.Parse(ClaudeHookSettings.ForRemote())!["statusLine"]!;
+        Assert.Equal($"\"$HOME/.termilly/termilly-hook.sh\" statusline {AgentHooks.Version}", line["command"]!.GetValue<string>());
+        var hooksOnly = JsonNode.Parse(ClaudeHookSettings.ForRemote(statusLine: false))!;
+        Assert.Null(hooksOnly["statusLine"]);
+        Assert.NotNull(hooksOnly["hooks"]?["Stop"]);
+
+        Assert.Equal(0, Run("/bin/sh", "-s", _home, RemoteIntegration.Installer(Scripts)).Code);
+        Assert.NotNull(JsonNode.Parse(File.ReadAllText(Path.Combine(_home, ".termilly", "claude-settings.json")))!["statusLine"]);
+        Assert.Null(JsonNode.Parse(File.ReadAllText(Path.Combine(_home, ".termilly", "claude-hooks.json")))!["statusLine"]);
+    }
+
+    [Fact]
+    public async Task The_remote_status_line_reports_through_the_terminal_and_shows_the_users_own()
+    {
+        if (!OperatingSystem.IsLinux() || !File.Exists("/usr/bin/python3"))
+        {
+            return;
+        }
+        // The user's own status line, which keeps showing: Termilly's runs it and prints what it prints.
+        var claude = Directory.CreateDirectory(Path.Combine(_home, ".claude")).FullName;
+        File.WriteAllText(Path.Combine(claude, "settings.json"), """{ "statusLine": { "type": "command", "command": "cat >/dev/null; echo my-line-$((40+2))" } }""");
+        const string payload = """
+            {"session_id":"abc","transcript_path":"/home/me/secret.jsonl","model":{"id":"claude-opus-5-5","display_name":"Opus"},
+             "rate_limits":{"five_hour":{"used_percentage":23.5,"resets_at":1738425600},"seven_day":{"used_percentage":41.2,"resets_at":1738857600}},
+             "context_window":{"used_percentage":8,"context_window_size":200000,"total_input_tokens":15500},
+             "cost":{"total_cost_usd":0.0123,"total_duration_ms":45000}}
+            """;
+        File.WriteAllText(Path.Combine(_home, "status.json"), payload.Replace("\n", " ", StringComparison.Ordinal));
+        var seen = await InTerminal(
+            "env -u CLAUDE_CONFIG_DIR TERMILLY_TTY=$(tty) \"$HOME/.termilly/termilly-hook.sh\" statusline 1 < \"$HOME/status.json\"; echo done-$((2+2))\n", "done-4");
+
+        Assert.Contains("my-line-42", seen);
+        var m = System.Text.RegularExpressions.Regex.Match(seen, "\e\\]1337;TermillyHook=1;StatusLine;([A-Za-z0-9+/=]+)\a");
+        Assert.True(m.Success, seen.Replace("\e", "<ESC>"));
+        Assert.DoesNotContain("secret", Encoding.UTF8.GetString(Convert.FromBase64String(m.Groups[1].Value)));
+        var e = AgentHooks.ParseRemote("tab", "StatusLine", m.Groups[1].Value)!;
+        Assert.Equal("abc", e.Session);
+        Assert.Equal(new PlanLimits(new PlanWindow(23.5, 1738425600), new PlanWindow(41.2, 1738857600)), e.Status!.Limits);
+        Assert.Equal(new ContextFigures(8, 200_000, 15_500), e.Status.Context);
+        Assert.Equal(0.0123, e.Status.Cost!.Usd);
+        Assert.Equal("claude-opus-5-5", e.Status.Model);
+    }
 }

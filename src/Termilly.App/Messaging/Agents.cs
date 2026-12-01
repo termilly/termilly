@@ -81,10 +81,12 @@ internal static partial class ToPage
     /// An agent's state from one of its hooks; <see cref="Target"/> is the file or command it works on, and
     /// <see cref="Folder"/> (SessionStart) the folder its session belongs to, where it resumes, and <see cref="Prompt"/>
     /// (UserPromptSubmit) what the user sent, for My prompts. <see cref="Agent"/> is which agent it is: claude or codex.
+    /// <see cref="Remote"/>: it reported through the terminal (a server, WSL), not on this PC, so it may be signed in to
+    /// another account than this PC's Claude Code.
     /// </summary>
     internal sealed record HookedAgent(
         string Id, string State, string Event, string? Tool, string? Message, string? Reason, string? Session, string? Target,
-        string? Folder, string? Prompt = null, string Agent = AgentKinds.Claude) : IHostMessage
+        string? Folder, string? Prompt = null, string Agent = AgentKinds.Claude, bool Remote = false) : IHostMessage
     {
         public static string Type => "agent";
 
@@ -110,8 +112,12 @@ internal static partial class ToPage
         public static string Type => "claude:usage";
     }
 
-    /// <summary>The account's plan limits (not the terminal's): the page shows them on every Claude terminal.</summary>
-    internal sealed record LimitsReport(PlanWindow? FiveHour, PlanWindow? SevenDay) : IHostMessage
+    /// <summary>
+    /// Claude plan limits: a terminal's, from its Claude's status line (<see cref="Id"/>), or, with no id, the ones the
+    /// refresh read for the account signed in on this PC. Accounts differ between terminals (another machine, a switch
+    /// after one ran out), and the status line doesn't say which, so each terminal shows its own.
+    /// </summary>
+    internal sealed record LimitsReport(string? Id, PlanWindow? FiveHour, PlanWindow? SevenDay) : IHostMessage
     {
         public static string Type => "claude:limits";
     }
@@ -140,8 +146,11 @@ internal static partial class ToPage
         public static string Type => "claude:cost";
     }
 
-    /// <summary>Claude Code's own context figures for this terminal's session; the page prefers them to the transcript's.</summary>
-    internal sealed record ContextReport(string Id, string? Session, double Used, long Size, long? Tokens) : IHostMessage
+    /// <summary>
+    /// Claude Code's own context figures for this terminal's session, and its model; the page prefers them to the
+    /// transcript's, and on a server they're all there is.
+    /// </summary>
+    internal sealed record ContextReport(string Id, string? Session, double Used, long Size, long? Tokens, string? Model = null) : IHostMessage
     {
         public static string Type => "claude:context";
     }

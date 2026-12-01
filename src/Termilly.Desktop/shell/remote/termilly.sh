@@ -7,7 +7,7 @@
 # It does nothing outside Termilly: only a terminal Termilly opened sets LC_TERMILLY, and ssh passes LC_* on.
 # A shell Termilly started on this machine (TERM_PROGRAM, which ssh doesn't pass) has its own integration.
 
-TERMILLY_REMOTE_VERSION=10
+TERMILLY_REMOTE_VERSION=11
 
 [ "${LC_TERMILLY-}" = 1 ] || return 0
 [ "${TERM_PROGRAM-}" != Termilly ] || return 0
@@ -118,8 +118,14 @@ function claude {
   __termilly_git
   # ConEmuANSI, as Termilly sets it for local shells (ssh doesn't pass it on): Claude Code then reports its progress
   # (OSC 9;4) and clears it whenever it stops, also when Esc or Ctrl+C interrupts a turn, which no hook reports.
-  if [ -f "$HOME/.termilly/claude-settings.json" ]; then
-    ConEmuANSI=ON TERMILLY_TTY=$tty command claude --settings "$HOME/.termilly/claude-settings.json" "$@"
+  # Termilly's status line (limits, context, cost) runs the user's own through python3; without it, the hooks alone,
+  # so their status line stays.
+  local settings="$HOME/.termilly/claude-settings.json"
+  if ! command -v python3 >/dev/null 2>&1 && [ -f "$HOME/.termilly/claude-hooks.json" ]; then
+    settings="$HOME/.termilly/claude-hooks.json"
+  fi
+  if [ -f "$settings" ]; then
+    ConEmuANSI=ON TERMILLY_TTY=$tty command claude --settings "$settings" "$@"
   else
     ConEmuANSI=ON command claude "$@" # removed from this host while the shell was open
   fi
