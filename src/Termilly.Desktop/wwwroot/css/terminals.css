@@ -129,6 +129,8 @@
 .strip-tab.active { background: var(--header); border-color: var(--border); color: var(--text); }
 /* The shown tab's straight accent line along its top edge. */
 .strip-tab.active::before { content: ""; position: absolute; top: 0; left: 0; right: 0; height: 2px; background: var(--accent); }
+/* In Normal it runs between the tab's round corners (placed from inside the 1px frame), not over them. */
+body:not([data-layout="minimal"]) .strip-tab.active::before { left: calc(var(--radius) - 1px); right: calc(var(--radius) - 1px); }
 .strip-name { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: clip; }
 .strip-badge, .strip-activity { display: flex; flex: none; align-items: center; }
 .strip-activity:empty { display: none; }
