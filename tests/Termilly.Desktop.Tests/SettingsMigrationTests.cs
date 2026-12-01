@@ -157,4 +157,13 @@ public sealed class SettingsMigrationTests : IDisposable
 
         Assert.Equal(SettingValues.AgentLine.On, new AppSettings().WithGroup("agents", values).Agents.Line);
     }
+
+    [Theory]
+    [InlineData("""{ }""", SettingValues.NewTerminals.Split)]
+    [InlineData("""{ "newTerminals": "tab" }""", SettingValues.NewTerminals.Tab)]
+    [InlineData("""{ "newTerminals": "window" }""", SettingValues.NewTerminals.Split)]
+    public void New_terminals_open_beside_the_one_in_use_unless_set_to_tabs(string saved, string opens)
+    {
+        Assert.Equal(opens, new AppSettings().WithGroup("terminal", JsonElement.Parse(saved)).Terminal.NewTerminals);
+    }
 }

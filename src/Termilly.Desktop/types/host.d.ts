@@ -68,6 +68,8 @@ interface TerminalSettings {
   autocompleteScreenWords: boolean;
   /** What opens a web address in a terminal’s output (js/weblinks.js): Ctrl+click, or a plain click. */
   linkClick: string;
+  /** Where a new terminal opens (js/panes.js): beside the terminal in use, or as a tab with it. */
+  newTerminals: string;
   /** The terminal colour scheme's id (js/themes.js); null: the theme's own. */
   colors: string | null;
   /** A terminal's row shows the ports its programs listen on. */

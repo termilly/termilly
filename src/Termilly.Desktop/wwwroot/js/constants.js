@@ -653,6 +653,12 @@ export const SETTING_VALUES = Object.freeze({
     max: 100,
     default: 60,
   }),
+  newTerminals: Object.freeze({
+    split: 'split',
+    tab: 'tab',
+    default: 'split',
+    all: Object.freeze(['split', 'tab']),
+  }),
   linkClick: Object.freeze({
     ctrl: 'ctrl',
     click: 'click',

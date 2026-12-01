@@ -15,7 +15,7 @@ import { SETTING_VALUES } from '../constants.js';
 import { targetOf } from '../dom.js';
 
 /** The choices of the settings used here (C#'s SettingValues). */
-const { hiddenScrollback, costDisplay, agentLine, agentLimit, prodPaste, logFormat, linkClick, clipLimit } = SETTING_VALUES;
+const { hiddenScrollback, costDisplay, agentLine, agentLimit, prodPaste, logFormat, linkClick, clipLimit, newTerminals } = SETTING_VALUES;
 
 /** Clipboard's rows: keeping copies, from other apps too, after a restart, how many. */
 const clipRows = () => row('Keep copies', 'Every copy kept, to paste again from a terminal’s right-click menu or the Clipboard panel (Ctrl+Shift+X).', toggle('clips.enabled'), { keywords: 'clipboard history copy paste' })
@@ -63,6 +63,8 @@ const TERMINAL = {
   label: 'Terminal', icon: ICONS.terminal,
   html: () => group('', row('Default shell', 'Used for new terminals and Ctrl Shift T.', `
       <select class="field" data-setting="shells.defaultProfile">${profileOptionsHtml()}</select>`)
+    + row('New terminals open', 'Beside the terminal in use, or as a tab with it.',
+      seg('terminal.newTerminals', [[newTerminals.split, 'Beside'], [newTerminals.tab, 'As a tab']]), { keywords: 'new terminal open tab tabs split pane dock docked window beside default' })
     + row('Scrollback', 'Lines each terminal keeps, and saves to history when closed.',
       seg('terminal.scrollback', [['1000', '1,000'], ['5000', '5,000'], ['10000', '10,000'], ['50000', '50,000']]))
     + row('Check before pasting several lines', 'Ask, with a preview, before pasting several lines at once.', toggle('safety.pasteWarning'))

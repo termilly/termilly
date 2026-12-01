@@ -3,6 +3,7 @@
 // stay laid out so their terminals keep the right size), the split layout inside it, and tab actions.
 
 import { PAGE } from './protocol.js';
+import { SETTING_VALUES } from './constants.js';
 import { send, request, platform, PLATFORM, mac } from './host.js';
 import {
   state, on, emit, persist, newId, activeWs, isAway, firstShown, wsById, tabsOf, tabTitle, defaultProfile, ensureTag, activityOf, leaves, runsClaude,
@@ -235,7 +236,27 @@ export function createTab({ wsId, profile = defaultProfile(), name = null, tags 
 }
 
 /**
- * Puts a tab's leaf into a workspace's tree, splitting the workspace's focused tab (or the tab group it's in).
+ * Makes a leaf a tab with another, shown: the two become a tab group, or it joins the other's group after its tab.
+ * @param {Workspace} ws
+ * @param {LeafNode} target
+ * @param {LeafNode} leaf
+ */
+function joinAsTab(ws, target, leaf) {
+  const group = groupOf(ws, target.tabId);
+  if (group) {
+    group.items.splice(group.items.findIndex(i => i.tabId === target.tabId) + 1, 0, leaf);
+    group.active = leaf.tabId;
+  } else {
+    ws.root = replaceNode(ws.root, target, { kind: NODE.tabs, items: [target, leaf], active: leaf.tabId });
+  }
+}
+
+/** Whether new terminals open as a tab with the one in use (Settings, Terminal, New terminals open). */
+const opensAsTab = () => state.settings.terminal.newTerminals === SETTING_VALUES.newTerminals.tab;
+
+/**
+ * Puts a tab's leaf into a workspace's tree, splitting the workspace's focused tab (or the tab group it's in), or
+ * joining it as a tab when new terminals open that way and no side is asked for.
  * @param {Workspace} ws
  * @param {Tab} tab
  * @param {'row' | 'column'} [dir]
@@ -247,6 +268,12 @@ function insertLeaf(ws, tab, dir) {
   if (!near) {
     // An empty workspace, or one with only the change preview left in it.
     ws.root = ws.root ? { kind: NODE.split, dir: SPLIT.row, ratio: SPLIT_EVEN, a: leaf, b: ws.root } : leaf;
+    return;
+  }
+  // No side asked for, and new terminals open as tabs (Settings, Terminal): a tab with the one in use, after it. One
+  // in a window of its own has no place in the workspace to share, so the new one goes beside it as before.
+  if (!dir && opensAsTab() && !isAway(state.tabs.get(near.tabId))) {
+    joinAsTab(ws, near, leaf);
     return;
   }
   const anchor = groupOf(ws, near.tabId) ?? near;
@@ -2115,14 +2142,7 @@ function movePane(source, target, zone) {
   if (zone === ZONE.center) {
     if (groupOf(ws, source.id) && groupOf(ws, source.id) === groupOf(ws, target.id)) return;
     detachLeaf(ws, source.id);
-    const group = groupOf(ws, target.id);
-    if (group) {
-      group.items.splice(group.items.findIndex(i => i.tabId === target.id) + 1, 0, leaf);
-      group.active = source.id;
-    } else {
-      const targetLeaf = /** @type {LeafNode} */ (findLeaf(ws, target.id));
-      ws.root = replaceNode(ws.root, targetLeaf, { kind: NODE.tabs, items: [targetLeaf, leaf], active: source.id });
-    }
+    joinAsTab(ws, /** @type {LeafNode} */ (findLeaf(ws, target.id)), leaf);
   } else {
     // Leaving its own group, the pane goes beside what's left of the group.
     const rest = detachLeaf(ws, source.id);

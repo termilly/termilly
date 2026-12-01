@@ -125,6 +125,18 @@ internal static class SettingValues
         public const int Default = 60;
     }
 
+    /// <summary>
+    /// Where a new terminal opens (js/panes.js): beside the terminal in use, or as a tab with it. A split asked for by
+    /// name (Split right, Split down) is a split either way.
+    /// </summary>
+    public static class NewTerminals
+    {
+        public const string Split = "split";
+        public const string Tab = "tab";
+        public const string Default = Split;
+        public static readonly IReadOnlyList<string> All = [Split, Tab];
+    }
+
     /// <summary>What opens a web address in a terminal: Ctrl+click (a plain click stays for selecting), or a click.</summary>
     public static class LinkClick
     {
