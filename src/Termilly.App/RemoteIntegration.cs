@@ -23,8 +23,12 @@ internal static partial class RemoteIntegration
     public static string ScriptFolder { get; } = Path.Combine(AppPaths.ShellScripts, RemoteFolder);
     /// <summary>The shell integration's scripts next to the app, and the remote ones among them.</summary>
     private const string RemoteFolder = "remote";
-    /// <summary>The script a server's shells load, the hook that reports through the terminal, and the uninstaller.</summary>
+    /// <summary>
+    /// The script a server's bash and zsh load, fish's (from fish's conf.d), the hook that reports through the terminal,
+    /// and the uninstaller.
+    /// </summary>
     private const string MainScript = "termilly.sh";
+    private const string FishScript = "termilly.fish";
     private const string HookScript = "termilly-hook.sh";
     private const string Uninstaller = "uninstall.sh";
     /// <summary>Claude Code's settings with Termilly's hooks, as installed in ~/.termilly.</summary>
@@ -43,7 +47,8 @@ internal static partial class RemoteIntegration
     /// The installer, a sh script: writes the scripts and Claude Code's hook settings into ~/.termilly, and adds the
     /// line that loads them to ~/.bashrc and ~/.zshrc (the ones the user has, or their login shell's), and to
     /// ~/.bash_profile when there is one: a login shell (WSL starts one) reads it instead of ~/.profile, which on most
-    /// systems is what reads ~/.bashrc. Loaded twice, the script returns the second time.
+    /// systems is what reads ~/.bashrc. Loaded twice, the script returns the second time. For fish (the login shell, or
+    /// one with a config folder) a file in its conf.d loads termilly.fish; the uninstaller takes it away again.
     /// </summary>
     public static string Installer(string? folder = null)
     {
@@ -59,7 +64,7 @@ internal static partial class RemoteIntegration
             text.Append(contents.Replace("\r\n", "\n").TrimEnd('\n')).Append('\n');
             text.Append("TERMILLY_FILE_END\n");
         }
-        foreach (var name in new[] { MainScript, HookScript, Uninstaller })
+        foreach (var name in new[] { MainScript, FishScript, HookScript, Uninstaller })
         {
             Add(name, File.ReadAllText(Path.Combine(folder, name)));
         }
@@ -77,6 +82,13 @@ internal static partial class RemoteIntegration
               [ -s "$rc" ] && [ -n "$(tail -c 1 "$rc")" ] && printf '\n' >> "$rc"
               printf '%s\n' "$line" >> "$rc"
             done
+            fish_conf="${XDG_CONFIG_HOME:-$HOME/.config}/fish"
+            case "${SHELL-}" in *fish) mkdir -p "$fish_conf" ;; esac
+            if [ -d "$fish_conf" ]; then
+              mkdir -p "$fish_conf/conf.d"
+              printf '%s\n' '# Termilly (~/.termilly/termilly.fish); "Remove Termilly from this host" takes this file away.' \
+                'test -f ~/.termilly/termilly.fish; and source ~/.termilly/termilly.fish' > "$fish_conf/conf.d/termilly.fish"
+            fi
             printf 'Termilly is set up on this host.\n'
 
             """);
@@ -85,18 +97,20 @@ internal static partial class RemoteIntegration
     }
 
     /// <summary>
-    /// The line typed into the terminal to install: it turns echo and line editing off (so the installer isn't shown
-    /// and isn't cut at the terminal's line limit), says it's ready (OSC 633;P;TermillyReady), reads
-    /// <paramref name="length"/> characters of base64, then runs them and loads the integration into this shell.
-    /// It starts with a space, which keeps it out of the shell's history (HISTCONTROL=ignorespace, zsh's
-    /// HIST_IGNORE_SPACE), and works in bash, zsh and sh.
+    /// The line typed into the terminal to install: in sh, whatever the shell, it turns echo and line editing off (so the
+    /// installer isn't shown and isn't cut at the terminal's line limit), says it's ready (OSC 633;P;TermillyReady),
+    /// reads <paramref name="length"/> characters of base64, then runs them. Then this shell loads the integration:
+    /// fish its own script, bash, zsh and sh termilly.sh, each in a line the other can run too (fish has no
+    /// FISH_VERSION in the environment, so a bash started from it isn't taken for fish). It starts with a space, which
+    /// keeps it out of the shell's history (HISTCONTROL=ignorespace, zsh's HIST_IGNORE_SPACE, fish).
     /// </summary>
     public static string InstallCommand(int length) =>
-        " __termilly_tty=$(stty -g); stty -echo -icanon min 1;"
-        + " printf '\\033]633;P;TermillyReady\\007';"
-        + $" head -c {length} | base64 -d > \"$HOME/.termilly-install.sh\"; stty \"$__termilly_tty\"; unset __termilly_tty;"
-        + " sh \"$HOME/.termilly-install.sh\"; rm -f \"$HOME/.termilly-install.sh\";"
-        + $" export {Variable}=1; [ -f \"$HOME/.termilly/termilly.sh\" ] && . \"$HOME/.termilly/termilly.sh\"";
+        " sh -c 't=$(stty -g); stty -echo -icanon min 1; printf \"\\033]633;P;TermillyReady\\007\";"
+        + $" head -c {length} | base64 -d > \"$HOME/.termilly-install.sh\"; stty \"$t\";"
+        + " sh \"$HOME/.termilly-install.sh\"; rm -f \"$HOME/.termilly-install.sh\"';"
+        + $" export {Variable}=1;"
+        + " test -n \"$FISH_VERSION\" && test -f ~/.termilly/termilly.fish && source ~/.termilly/termilly.fish;"
+        + " test -z \"$FISH_VERSION\" && test -f \"$HOME/.termilly/termilly.sh\" && . \"$HOME/.termilly/termilly.sh\"";
 
     /// <summary>The installer as it's sent after <see cref="InstallCommand"/>: base64, on one line.</summary>
     public static string Payload(string? folder = null) => Convert.ToBase64String(Encoding.UTF8.GetBytes(Installer(folder)));
