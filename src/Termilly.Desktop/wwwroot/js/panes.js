@@ -255,6 +255,23 @@ function joinAsTab(ws, target, leaf) {
 const opensAsTab = () => state.settings.terminal.newTerminals === SETTING_VALUES.newTerminals.tab;
 
 /**
+ * The terminal on screen a tab coming into a workspace becomes a tab with, when new terminals open as tabs: the one
+ * in use, or the one its tabs show while it's set aside or in a window of its own. None when there is nothing on
+ * screen to share a place with, when the tab coming in isn't on screen itself (a tab group shows one that is), and on
+ * a team's page, which lays its members out itself: the tab goes beside, as it always did.
+ * @param {Workspace} ws
+ * @param {Tab} tab
+ * @param {LeafNode} near
+ * @returns {LeafNode | null}
+ */
+function tabPlaceFor(ws, tab, near) {
+  if (!opensAsTab() || ws.team || isAway(tab)) return null;
+  const onScreen = (/** @type {LeafNode | undefined} */ leaf) => (leaf && !isAway(state.tabs.get(leaf.tabId)) ? leaf : null);
+  const group = groupOf(ws, near.tabId);
+  return onScreen(near) ?? onScreen(group?.items.find(i => i.tabId === group.active)) ?? group?.items.find(onScreen) ?? null;
+}
+
+/**
  * Puts a tab's leaf into a workspace's tree, splitting the workspace's focused tab (or the tab group it's in), or
  * joining it as a tab when new terminals open that way and no side is asked for.
  * @param {Workspace} ws
@@ -270,10 +287,10 @@ function insertLeaf(ws, tab, dir) {
     ws.root = ws.root ? { kind: NODE.split, dir: SPLIT.row, ratio: SPLIT_EVEN, a: leaf, b: ws.root } : leaf;
     return;
   }
-  // No side asked for, and new terminals open as tabs (Settings, Terminal): a tab with the one in use, after it. One
-  // in a window of its own has no place in the workspace to share, so the new one goes beside it as before.
-  if (!dir && opensAsTab() && !isAway(state.tabs.get(near.tabId))) {
-    joinAsTab(ws, near, leaf);
+  // No side asked for, and new terminals open as tabs (Settings, Terminal): a tab with the one in use, after it.
+  const shown = dir ? null : tabPlaceFor(ws, tab, near);
+  if (shown) {
+    joinAsTab(ws, shown, leaf);
     return;
   }
   const anchor = groupOf(ws, near.tabId) ?? near;
