@@ -2,7 +2,7 @@
 // Settings, Terminal, New terminals open: beside the terminal in use (as before), or as a tab with it. A split asked
 // for by name (Split right, Split down) is a split either way.
 // Run with: npm run e2e (on Linux, under Xvfb; see tests/e2e/harness.mjs).
-// Covers: js/panes.js js/settings/terminal.js css/terminals.css src/Termilly.App/Settings/SettingGroups.cs src/Termilly.App/Settings/SettingValues.cs
+// Covers: js/panes.js js/settings/terminal.js css/terminals.css js/minimal.js js/settings/appearancelayout.js src/Termilly.App/Settings/SettingGroups.cs src/Termilly.App/Settings/SettingValues.cs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { startApp } from './harness.mjs';
@@ -106,6 +106,86 @@ test('in Normal a shown tab\'s accent line runs between its round corners; Minim
     await until(async () => (await app.eval(t => t.$('body').dataset.layout)) === 'minimal', 'Minimal shown');
     const minimal = await line(app);
     assert.deepEqual({ left: minimal.left, right: minimal.right }, { left: '0px', right: '0px' });
+    failed = false;
+  } finally {
+    await app?.stop({ failed });
+  }
+});
+
+/** The choice in Settings, Appearance, Layout (C#'s SettingValues.TabMark). */
+const MARK = '.seg[data-setting="interface.tabMark"]';
+/** How the shown tab and its terminal are drawn, and the accent and soft ring as the browser writes them. */
+const mark = app => app.eval((t, sel) => {
+  const tab = t.$(sel);
+  const doc = tab.ownerDocument;
+  const css = (el, part) => globalThis.getComputedStyle(el, part);
+  const colour = value => {
+    const probe = doc.createElement('i');
+    probe.style.color = value;
+    doc.body.append(probe);
+    const got = css(probe).color;
+    probe.remove();
+    return got;
+  };
+  for (const moving of doc.getAnimations()) moving.finish();
+  const pane = tab.closest('.tab-group').querySelector('.pane.focused');
+  return {
+    line: css(tab, '::before').content !== 'none' && css(tab, '::before').display !== 'none',
+    tabEdge: css(tab).borderTopColor, paneEdge: css(pane).borderTopColor, paneRing: css(pane).boxShadow,
+    joined: css(tab.closest('.tab-strip-bar')).marginBottom === '-1px',
+    accent: colour('var(--accent)'), soft: colour('var(--accent-soft)'), strong: colour('var(--border-strong)'),
+  };
+}, SHOWN_TAB);
+
+test('the shown tab is marked by a line, an accent outline, one outline with its terminal, or a soft one; Minimal keeps the line', async () => {
+  let app, failed = true;
+  const pick = async value => {
+    await app.eval(async (t, v) => (await t.import('preferences.js')).updateSettings('interface', { tabMark: v }), value);
+    await until(async () => (await app.eval(t => t.$('body').dataset.tabMark)) === value, `${value} shown`);
+    return mark(app);
+  };
+  try {
+    app = await startApp({ name: 'tab-mark' });
+    await app.waitFor('.pane .xterm');
+    await app.eval(async t => {
+      (await t.import('preferences.js')).updateSettings('terminal', { newTerminals: 'tab' });
+      (await t.import('panes.js')).newTab({ name: 'two' });
+    });
+    await app.waitFor(SHOWN_TAB);
+
+    // As it was: the line, the tab's own grey edge, the terminal's soft ring.
+    const line = await mark(app);
+    assert.equal(await app.eval(t => t.$('body').dataset.tabMark), 'line');
+    assert.equal(line.line, true);
+    assert.notEqual(line.tabEdge, line.accent);
+    assert.equal(line.joined, false);
+    assert.ok(line.paneRing.includes(line.soft), `the terminal in use has its soft ring: ${line.paneRing}`);
+
+    // Outline: the tab's edge is the accent, no line; its terminal as before.
+    const outline = await pick('outline');
+    assert.deepEqual({ line: outline.line, tabEdge: outline.tabEdge, joined: outline.joined }, { line: false, tabEdge: outline.accent, joined: false });
+    assert.deepEqual({ edge: outline.paneEdge, ring: outline.paneRing }, { edge: line.paneEdge, ring: line.paneRing });
+
+    // Joined: one accent outline around the tab and its terminal, which loses the soft ring.
+    const joined = await pick('joined');
+    assert.deepEqual({ line: joined.line, tabEdge: joined.tabEdge, paneEdge: joined.paneEdge, ring: joined.paneRing, joined: joined.joined },
+      { line: false, tabEdge: joined.accent, paneEdge: joined.accent, ring: 'none', joined: true });
+
+    // Soft: the tab takes its terminal's soft ring; the terminal as before.
+    const soft = await pick('soft');
+    assert.deepEqual({ line: soft.line, tabEdge: soft.tabEdge, joined: soft.joined }, { line: false, tabEdge: soft.soft, joined: true });
+    assert.deepEqual({ edge: soft.paneEdge, ring: soft.paneRing }, { edge: line.paneEdge, ring: line.paneRing });
+
+    // The choice is in Settings.
+    await app.eval(async t => (await t.import('settings.js')).openSettings('appearance-layout'));
+    await app.waitFor(`${MARK} [data-value="joined"]`);
+    assert.equal(await app.eval((t, sel) => t.$(`${sel} button.on`).dataset.value, MARK), 'soft');
+
+    // Minimal: the line, whatever is picked.
+    await app.eval(async t => (await t.import('preferences.js')).updateSettings('interface', { layout: 'minimal', tabMark: 'joined' }));
+    await until(async () => (await app.eval(t => t.$('body').dataset.layout)) === 'minimal', 'Minimal shown');
+    const minimal = await mark(app);
+    assert.deepEqual({ line: minimal.line, joined: minimal.joined, accentEdge: minimal.tabEdge === minimal.accent }, { line: true, joined: false, accentEdge: false });
     failed = false;
   } finally {
     await app?.stop({ failed });
