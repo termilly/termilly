@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  accountKey, keepLimits, moveAccount, claudeLimitsFor, subscribedFor, refreshedHere, isRemoteAgent, BILLING,
+  accountKey, accountFromSession, keepLimits, moveAccount, claudeLimitsFor, subscribedFor, refreshedHere, isRemoteAgent, BILLING,
 } from '../../src/Termilly.Desktop/wwwroot/js/planchoice.js';
 
 /**
@@ -84,4 +84,14 @@ test('costs are API value per account: a plan, unless it pays per prompt', () =>
   assert.equal(subscribedFor(tab('3', { remote: true, account: { machine: 'me@box' } }), accounts, pc), true);
   assert.equal(subscribedFor(tab('4', { remote: true }), accounts, pc), false);
   assert.ok(isRemoteAgent(tab('4', { remote: true })));
+});
+
+test('a late account report from a session the terminal has left is ignored', () => {
+  // The server's hook reads the account in the background: a new session may start before the old one's comes.
+  const server = /** @type {any} */ ({ id: '2', agent: { remote: true, session: 's2' } });
+  assert.equal(accountFromSession(server, 's1'), false, 'the old session\'s account replaced the new one\'s');
+  assert.equal(accountFromSession(server, 's2'), true);
+  // Before any session is known, or a report without one (an older server), it's taken as it is today.
+  assert.equal(accountFromSession(/** @type {any} */ ({ id: '3', agent: { remote: true } }), 's1'), true);
+  assert.equal(accountFromSession(server, null), true);
 });
