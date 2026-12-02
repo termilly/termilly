@@ -19,7 +19,7 @@ const builders = [{ id: 't1', name: 'Builders' }];
 test('the team row lists the teams and Manage teams', () => {
   const html = teamRowHtml({ teams: builders, team, manageTeams });
   assert.match(html, /Or a team/);
-  assert.match(html, /data-team="t1">Builders</);
+  assert.match(html, /data-team="t1"[^>]*>Builders</);
   assert.match(html, new RegExp(`>${MANAGE}<`));
 });
 
