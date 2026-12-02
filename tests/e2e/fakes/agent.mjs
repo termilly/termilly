@@ -6,7 +6,9 @@ if (process.env.E2E_AGENT_LOG) appendFileSync(process.env.E2E_AGENT_LOG, JSON.st
 // An agent team member's terminal (TERMILLY_TEAM): it plays its role from its brief, its last argument (teammember.mjs).
 if (process.env.TERMILLY_TEAM && !(agent === 'codex' && args[0] === 'app-server')) {
   const { runMember } = await import('./teammember.mjs');
-  await runMember(String(args.at(-1) ?? ''));
+  // Claude resumes with `--resume <id>`, Codex with `resume <id>` (teamterminals.js).
+  const at = args.findIndex(arg => arg === '--resume' || arg === 'resume');
+  await runMember(String(args.at(-1) ?? ''), at >= 0 ? args[at + 1] ?? null : null);
   await new Promise(() => {}); // it lives as long as its terminal
 }
 const scripts = process.env.E2E_AGENTS ? JSON.parse(readFileSync(process.env.E2E_AGENTS, 'utf8')) : {};

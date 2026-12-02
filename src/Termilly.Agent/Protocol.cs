@@ -167,13 +167,19 @@ internal static partial class Protocol
 
     /// <summary>
     /// SessionStart: where `claude --resume` runs again after a restart, as the session starts or resumes (not after a
-    /// compaction or /clear: those say where Claude has cd-ed to). UserPromptSubmit: the prompt sent, for My prompts.
+    /// compaction or /clear: those say where Claude has cd-ed to), and why it started. UserPromptSubmit: the prompt sent,
+    /// for My prompts.
     /// </summary>
     private static void AddSessionFields(JsonObject message, JsonObject? payload, string hookEvent)
     {
-        if (hookEvent == HookEvents.SessionStart && Text(payload, Payload.Source, MaxId) is not ("compact" or "clear"))
+        if (hookEvent == HookEvents.SessionStart)
         {
-            message[HookMessage.Fields.Folder] = Text(payload, Payload.Cwd, MaxPath, cut: false);
+            var source = Text(payload, Payload.Source, MaxId);
+            message[HookMessage.Fields.Source] = source;
+            if (source is not (SessionSources.Compact or SessionSources.Clear))
+            {
+                message[HookMessage.Fields.Folder] = Text(payload, Payload.Cwd, MaxPath, cut: false);
+            }
         }
         else if (hookEvent == HookEvents.UserPromptSubmit)
         {

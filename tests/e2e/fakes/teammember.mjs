@@ -38,10 +38,12 @@ async function call(method, args = {}) {
   return reply;
 }
 
+/** Its session: the one it resumes (a real agent keeps its id on a resume), or one of its own. */
+let session = `fake-${pane}`;
 /** Its turn's end, as its Stop hook tells it. */
-const stop = () => send({ event: 'Stop', session: `fake-${pane}` });
+const stop = () => send({ event: 'Stop', session });
 /** A turn starts, as its UserPromptSubmit hook tells it. */
-const working = () => send({ event: 'UserPromptSubmit', session: `fake-${pane}` });
+const working = () => send({ event: 'UserPromptSubmit', session });
 
 /** @param {string[]} args */
 const git = (...args) => execFileSync('git', args, { encoding: 'utf8' }).trim();
@@ -76,8 +78,12 @@ async function turn(brief, first) {
 /** How many times each task was built here. @type {Map<number, number>} */
 const rounds = new Map();
 
-/** Runs the member: its brief is the first turn; each line typed into it, another. @param {string} brief */
-export async function runMember(brief) {
+/**
+ * Runs the member: its brief is the first turn; each line typed into it, another.
+ * @param {string} brief @param {string | null} [resume] the session it resumes
+ */
+export async function runMember(brief, resume = null) {
+  if (resume) session = resume;
   process.stdout.write(`Fake team member started\r\n`);
   await turn(brief, true);
   if (process.stdin.isTTY) process.stdin.setRawMode(true);

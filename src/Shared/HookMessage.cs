@@ -37,6 +37,8 @@ internal static class HookMessage
         public const string Dirs = "dirs";
         // SessionStart: the folder the session belongs to, as its shell sees it (also on a server), for resuming it.
         public const string Folder = "folder";
+        // SessionStart: why it started (SessionSources), so a session the agent switched to is told from another agent's.
+        public const string Source = "source";
         // UserPromptSubmit: what the user sent, for My prompts (kept in Termilly's own encrypted history).
         public const string Prompt = "prompt";
         // Which agent sent it (AgentKinds); a message without one is Claude Code's, as all were before Codex.

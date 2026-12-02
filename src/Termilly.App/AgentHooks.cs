@@ -12,12 +12,14 @@ namespace Termilly.Desktop;
 /// An agent event a terminal's hook reported (see Termilly.Agent/Protocol.cs). For PreToolUse and PostToolUse:
 /// <see cref="File"/> is the file an edit tool changes, <see cref="Cwd"/> Claude's folder (edit and shell tools), and
 /// <see cref="Dirs"/> the folders of the paths a shell command names. For SessionStart: <see cref="Folder"/> the folder
-/// the session belongs to, as its shell sees it (also on a server). <see cref="Agent"/> is which agent reported it
+/// the session belongs to, as its shell sees it (also on a server), and <see cref="Source"/> why it started
+/// (SessionSources). <see cref="Agent"/> is which agent reported it
 /// (AgentKinds: Claude Code or Codex).
 /// </summary>
 internal sealed record AgentEvent(string Pane, string Event, string? Session, string? Tool, string? Message, string? Reason,
     string? File = null, string? Cwd = null, IReadOnlyList<string>? Dirs = null, string? Target = null, Subagent? Subagent = null,
-    StatusReport? Status = null, string? Folder = null, string? Prompt = null, string Agent = AgentKinds.Claude, ShellTask? Task = null);
+    StatusReport? Status = null, string? Folder = null, string? Prompt = null, string Agent = AgentKinds.Claude, ShellTask? Task = null,
+    string? Source = null);
 
 /// <summary>
 /// A shell command an agent runs in the background: its call (ToolUseId), what it runs and why, and once started the
@@ -216,7 +218,8 @@ internal sealed class AgentHooks : IDisposable
                 Text(message, Fields.Reason), Text(message, Fields.File), Text(message, Fields.Cwd), Folders(message),
                 Text(message, Fields.Target), SubagentOf(message), StatusOf(message), Text(message, Fields.Folder),
                 Text(message, Fields.Prompt) is { } prompt && prompt.Length <= Termilly.Shared.HookMessage.MaxPrompt + 1 ? prompt : null,
-                Text(message, Fields.Agent) == AgentKinds.Codex ? AgentKinds.Codex : AgentKinds.Claude, ShellTask.Of(message, Text));
+                Text(message, Fields.Agent) == AgentKinds.Codex ? AgentKinds.Codex : AgentKinds.Claude, ShellTask.Of(message, Text),
+                Text(message, Fields.Source));
         }
         catch (Exception e) when (e is JsonException or FormatException or InvalidOperationException)
         {

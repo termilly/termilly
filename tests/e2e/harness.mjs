@@ -6,7 +6,7 @@ import { mkdtemp, mkdir, writeFile, readFile, rm, chmod, access, copyFile } from
 import { tmpdir, homedir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { run, until, terminate } from './process.mjs';
+import { run, until, terminate, testEnv } from './process.mjs';
 import { lendLogin, takeLoginBack } from './login.mjs';
 import { processesWith } from './procs.mjs';
 
@@ -125,7 +125,7 @@ export async function startApp({ folder, gh = {}, agents = {}, env = {}, name = 
   const home = path.join(dataDir, 'home');
   // The same first shell on every machine (it's the login shell, $SHELL: zsh on macOS, bash on most Linux), so a test
   // sees the same thing everywhere. A test of another shell says so in its env.
-  const appEnv = { ...process.env, SHELL: BASH, GIT_CONFIG_GLOBAL: gitConfig, GIT_CONFIG_NOSYSTEM: '1', ...env,
+  const appEnv = { ...testEnv(), SHELL: BASH, GIT_CONFIG_GLOBAL: gitConfig, GIT_CONFIG_NOSYSTEM: '1', ...env,
     HOME: home, XDG_CONFIG_HOME: path.join(home, '.config'), XDG_DATA_HOME: path.join(home, '.local', 'share'),
     XDG_CACHE_HOME: path.join(home, '.cache'), USERPROFILE: home,
     PATH: `${realAgents ? path.join(dataDir, 'fakes') : fakes}${path.delimiter}${env.PATH ?? process.env.PATH ?? ''}`,

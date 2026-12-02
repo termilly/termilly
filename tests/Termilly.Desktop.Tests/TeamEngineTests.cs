@@ -303,6 +303,78 @@ public sealed class TeamEngineTests
     }
 
     [Fact]
+    public void Another_sessions_cost_never_counts_against_the_team()
+    {
+        var run = Planned();
+        _engine.ApprovePlan(run.Id);
+        _engine.MemberOpened(run.Id, "b1", "p-b1");
+        _engine.AgentState("p-b1", "working", "s1", 0.5m);
+
+        _engine.AgentState("p-b1", "", "nested", 3m);
+
+        Assert.Equal(0.5m, run.Cost);
+    }
+
+    [Fact]
+    public void An_agent_started_again_by_hand_after_the_member_ended_is_the_members()
+    {
+        var run = Planned();
+        _engine.ApprovePlan(run.Id);
+        _engine.MemberOpened(run.Id, "b1", "p-b1");
+        _engine.AgentState("p-b1", "working", "s1", null);
+        _engine.AgentState("p-b1", "exited", "s1", null);
+
+        _engine.AgentState("p-b1", "working", "s2", null);
+
+        Assert.Equal("s2", run.Members.Single(m => m.Id == "b1").Session);
+        Assert.Equal(MemberStates.Working, run.Members.Single(m => m.Id == "b1").State);
+    }
+
+    [Fact]
+    public void After_the_member_ended_another_sessions_cost_alone_never_counts()
+    {
+        var run = Planned();
+        _engine.ApprovePlan(run.Id);
+        _engine.MemberOpened(run.Id, "b1", "p-b1");
+        _engine.AgentState("p-b1", "working", "s1", 1m);
+        _engine.AgentState("p-b1", "exited", "s1", null);
+
+        _engine.AgentState("p-b1", "", "nested", 3m);
+
+        Assert.Equal(1m, run.Cost);
+        Assert.Equal("s1", run.Members.Single(m => m.Id == "b1").Session);
+    }
+
+    [Fact]
+    public void A_new_sessions_cost_counts_from_nothing()
+    {
+        var run = Planned();
+        _engine.ApprovePlan(run.Id);
+        _engine.MemberOpened(run.Id, "b1", "p-b1");
+        _engine.AgentState("p-b1", "working", "s1", 2m);
+
+        _engine.SessionReplaced("p-b1", "s2");
+        _engine.AgentState("p-b1", "", "s2", 0.5m);
+
+        Assert.Equal(2.5m, run.Cost);
+    }
+
+    [Fact]
+    public void A_members_own_clear_moves_it_to_its_new_session()
+    {
+        var run = Planned();
+        _engine.ApprovePlan(run.Id);
+        _engine.MemberOpened(run.Id, "b1", "p-b1");
+        _engine.AgentState("p-b1", "working", "s1", null);
+
+        _engine.SessionReplaced("p-b1", "s2");
+        _engine.AgentState("p-b1", "done", "s2", null);
+
+        Assert.Contains(_terms.Typed, t => t.Pane == "p-b1" && t.Text.Contains("report_task"));
+        Assert.Equal("s2", run.Members.Single(m => m.Id == "b1").Session);
+    }
+
+    [Fact]
     public void A_builder_that_stops_without_a_report_is_reminded_once_then_you_are_asked()
     {
         var run = Planned();

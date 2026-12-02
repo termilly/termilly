@@ -377,6 +377,19 @@ public sealed class AgentHooksTests : IDisposable
     }
 
     [Theory]
+    [InlineData("startup", false)]
+    [InlineData("compact", false)]
+    [InlineData("clear", true)]
+    [InlineData("resume", false)]
+    public void Session_start_says_whether_the_agent_switched_sessions_itself(string source, bool replaces)
+    {
+        var payload = $$"""{"session_id":"abc","cwd":"D:/work","source":"{{source}}"}""";
+        var e = AgentHooks.Parse(Protocol.Message("pane-1", "SessionStart", payload))!;
+        Assert.Equal(source, e.Source);
+        Assert.Equal(replaces, Termilly.Shared.SessionSources.Replaces(e.Source));
+    }
+
+    [Theory]
     [InlineData("""{"session_id":"abc","cwd":"D:/work","source":"resume"}""")]
     [InlineData("""{"session_id":"abc","cwd":"D:/work"}""")]
     public void Session_start_on_a_resume_or_from_an_older_claude_names_the_folder(string payload) =>

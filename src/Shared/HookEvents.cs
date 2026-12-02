@@ -50,3 +50,18 @@ internal static class HookCommands
     public const string Hook = "hook";
     public const string StatusLine = "statusline";
 }
+
+/// <summary>Why a session started, as SessionStart says.</summary>
+internal static class SessionSources
+{
+    public const string Startup = "startup";
+    public const string Resume = "resume";
+    public const string Clear = "clear";
+    public const string Compact = "compact";
+
+    /// <summary>
+    /// Whether a running agent switched to this session itself (/clear) rather than another agent starting. Not a
+    /// resume: `claude --resume` keeps its session id, and one started by what the agent runs mustn't take its place.
+    /// </summary>
+    public static bool Replaces(string? source) => source is Clear;
+}

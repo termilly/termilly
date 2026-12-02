@@ -203,6 +203,10 @@ internal sealed class AgentMonitor : IStartable, IDisposable
             if (!remote)
             {
                 Track(e.Pane, e.Session, state, e.Agent);
+                if (e.Event == HookEvents.SessionStart && SessionSources.Replaces(e.Source) && e.Session is { Length: > 0 } session)
+                {
+                    _listener.SessionReplaced(e.Pane, session);
+                }
                 _listener.Changed(e.Pane, state, e.Session);
             }
             // A view picked in the session (/tui fullscreen) holds from the next start: Termilly's classic one, which
@@ -238,7 +242,7 @@ internal sealed class AgentMonitor : IStartable, IDisposable
         // Claude's own cost for the session (status line): per terminal, for the sidebar, header and day totals.
         if (e.Status?.Cost is { } cost)
         {
-            _listener.Spent(e.Pane, (decimal)cost.Usd);
+            _listener.Spent(e.Pane, (decimal)cost.Usd, e.Session);
             _page.Post(new ToPage.CostReport(e.Pane, e.Session, cost.Usd, cost.DurationMs));
         }
         if (e.Event == HookEvents.SubagentStop && e.Subagent is { AgentId: { } subagent, Transcript: { } transcript })

@@ -24,7 +24,9 @@ internal sealed class TeamAgentListener(TeamEngine engine) : IAgentListener
 {
     public void Changed(string pane, string state, string? session) => engine.AgentState(pane, state, session, null);
 
-    public void Spent(string pane, decimal usd) => engine.AgentState(pane, "", null, usd);
+    public void SessionReplaced(string pane, string session) => engine.SessionReplaced(pane, session);
+
+    public void Spent(string pane, decimal usd, string? session) => engine.AgentState(pane, "", session, usd);
 }
 
 /// <summary>

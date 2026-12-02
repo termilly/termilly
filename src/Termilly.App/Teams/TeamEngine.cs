@@ -180,6 +180,17 @@ internal sealed partial class TeamEngine(
     {
         if (session is { Length: > 0 })
         {
+            // What the member runs (a test starting a fake agent, a nested claude) inherits its terminal and reports
+            // as it: only the member's own session speaks for it. Its own /clear moves it (SessionReplaced); once it
+            // has ended, an agent started there again by hand (its state, not a cost alone) is the member's.
+            if (member.Session is { } own && own != session)
+            {
+                if (member.State != MemberStates.Off || state.Length == 0)
+                {
+                    return;
+                }
+                member.Cost = 0; // a new session's cost starts at nothing
+            }
             member.Session = session;
         }
         if (cost is { } spent && spent > member.Cost)
@@ -209,6 +220,13 @@ internal sealed partial class TeamEngine(
             default:
                 break;
         }
+    });
+
+    /// <summary>A member's own agent started another session in place of its own (/clear): it follows that one.</summary>
+    public void SessionReplaced(string pane, string session) => ForPane(pane, (_, member) =>
+    {
+        member.Session = session;
+        member.Cost = 0; // a new session's cost starts at nothing
     });
 
     /// <summary>Questions past their wait go to you; a quiet Orchestrator with something waiting is reminded; idle members sleep.</summary>
