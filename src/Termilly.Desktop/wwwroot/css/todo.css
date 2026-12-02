@@ -196,7 +196,8 @@ button.td-agent:hover { text-decoration: underline; }
 .tc-by { width: 100%; height: 28px; padding: 0 8px; text-align: left; cursor: pointer; }
 .tc-by .dropdown-chevron { display: inline-flex; margin-left: auto; color: var(--muted); }
 .tc-by .dropdown-chevron svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 1.5; }
-.tc-pick { display: flex; flex-wrap: wrap; gap: 6px; }
+.tc-pick, .tc-teams { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.tc-teams .link-btn { font-size: 12.5px; }
 .tc-chip { height: 26px; padding: 0 4px 0 7px; border: 1px solid var(--border-strong); border-radius: 7px; background: var(--raised-2); font-size: 12.5px; }
 .tc-chip button { width: 18px; height: 18px; padding: 0; border: 0; border-radius: 4px; background: none; color: var(--muted); font-size: 14px; line-height: 1; cursor: pointer; }
 .tc-chip button:hover { background: var(--hover); color: var(--text); }

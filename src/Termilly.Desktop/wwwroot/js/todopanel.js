@@ -15,7 +15,7 @@ import {
 } from './todoactions.js';
 import { stopRun } from './todorun.js';
 import { openImplementCard } from './todocard.js';
-import { teamChoices, implementWithTeam } from './teamtodo.js';
+import { teamChoices, implementWithTeam, manageTeams } from './teamtodo.js';
 import { confirmImplement, tasksWord } from './todobulk.js';
 import { agentKind } from './agentkinds.js';
 import { stageWords, verdictOf, planWords } from './todoplan.js';
@@ -1210,7 +1210,7 @@ function implementCard(at, task, step) {
     // A list with no plan of its own yet keeps its first one, unless that's unticked.
     keep: !hasOwnPlan(ref), where: implementPlace(ref)?.server ?? undefined,
     // A whole task can go to an agent team instead; a step stays one agent's.
-    teams: step ? [] : teamChoices(),
+    teams: step ? [] : teamChoices(), manageTeams: step ? undefined : manageTeams,
     team: id => {
       const place = implementPlace(ref);
       implementWithTeam({ team: id, task, owner: ref.id, folder: place?.folder, server: place?.server });

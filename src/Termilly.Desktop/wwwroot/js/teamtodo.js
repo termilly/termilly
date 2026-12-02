@@ -5,9 +5,13 @@
 import { showToast, TOAST } from './toasts.js';
 import { state, saveNow, emit, EVENTS } from './store.js';
 import { teams, startRun } from './teamstate.js';
+import { SECTION } from './settings/page.js';
 
 /** The teams Implement offers, by name. */
 export const teamChoices = () => teams.list.map(t => ({ id: t.id, name: t.name }));
+
+/** Opens Settings, Teams, where teams are made and changed. */
+export const manageTeams = () => emit(EVENTS.openSettings, SECTION.teams);
 
 /**
  * Starts a team run on a To do task, in the workspace the task's list is in, then shows its page.

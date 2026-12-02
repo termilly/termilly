@@ -12,7 +12,7 @@ import { planRowsHtml, planClicked } from './planrows.js';
 /** @typedef {import('./todoplan.js').ImplementPlan} ImplementPlan */
 
 /** What a control on the card does. */
-const CARD = Object.freeze({ run: 'run', keep: 'keep', start: 'start', team: 'team' });
+const CARD = Object.freeze({ run: 'run', keep: 'keep', start: 'start', team: 'team', manageTeams: 'manageTeams' });
 /**
  * What the card is opened with.
  * @typedef {object} CardOptions
@@ -25,7 +25,21 @@ const CARD = Object.freeze({ run: 'run', keep: 'keep', start: 'start', team: 'te
  * @property {(plan: ImplementPlan, keep: boolean) => void} start
  * @property {readonly { id: string, name: string }[]} [teams] agent teams that can take it instead (js/teamtodo.js)
  * @property {(team: string) => void} [team] starts a team run on it
+ * @property {() => void} [manageTeams] opens where teams are made and changed
  */
+
+/**
+ * The "Or a team" row: the teams that can take the task, and Manage teams. It shows before any team is made too, so teams
+ * can be found from here; a step, which no team takes, gets none.
+ * @param {Pick<CardOptions, 'teams' | 'team' | 'manageTeams'>} options
+ */
+export function teamRowHtml(options) {
+  const teams = options.teams ?? [];
+  if (!options.team || !(teams.length || options.manageTeams)) return '';
+  const buttons = teams.map(t => `<button type="button" class="btn small" data-card="${CARD.team}" data-team="${escapeHtml(t.id)}">${escapeHtml(t.name)}</button>`).join('');
+  const manage = options.manageTeams ? `<button type="button" class="link-btn" data-card="${CARD.manageTeams}">Manage teams</button>` : '';
+  return `<div class="tc-row"><span class="tc-label">Or a team</span><div class="tc-teams">${buttons}${manage}</div></div>`;
+}
 
 /**
  * The card's inside, for a plan.
@@ -37,7 +51,7 @@ function cardHtml(options, plan, keep) {
   return `<div class="tc-head"><b>Implement${options.where ? ` on ${escapeHtml(options.where)}` : ''}</b><span>${escapeHtml(options.title)}</span></div>
     ${planRowsHtml(plan, options)}
     <div class="tc-row"><span class="tc-label">Run</span><div><span class="seg">${RUN_NAMES.map(([run, label]) => `<button type="button" data-card="${CARD.run}" data-run="${run}" class="${plan.run === run ? 'on' : ''}" aria-pressed="${plan.run === run}">${label}</button>`).join('')}</span></div></div>
-    ${options.teams?.length && options.team ? `<div class="tc-row"><span class="tc-label">Or a team</span><div class="tc-teams">${options.teams.map(t => `<button type="button" class="btn small" data-card="${CARD.team}" data-team="${escapeHtml(t.id)}">${escapeHtml(t.name)}</button>`).join('')}</div></div>` : ''}
+    ${teamRowHtml(options)}
     <div class="tc-foot"><label class="tc-keep" title="Start then also keeps this as the list’s plan: the card opens with it next time. Without it, only this run uses it."><input type="checkbox" data-card="${CARD.keep}"${keep ? ' checked' : ''}> Use for this list from now on</label>
       <button type="button" class="btn small primary" data-card="${CARD.start}">Start</button></div>`;
 }
@@ -77,6 +91,9 @@ export function openImplementCard(at, options) {
     } else if (what === CARD.team && control.dataset.team) {
       closePopover(card);
       options.team?.(control.dataset.team);
+    } else if (what === CARD.manageTeams) {
+      closePopover(card);
+      options.manageTeams?.();
     }
   });
   openPopover(card, at, { dynamic: true, refocus: () => at.focus() });
