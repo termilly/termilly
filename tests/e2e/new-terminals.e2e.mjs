@@ -82,10 +82,11 @@ const line = app => app.eval((t, sel) => {
   const tab = t.$(sel);
   const own = globalThis.getComputedStyle(tab);
   const edge = globalThis.getComputedStyle(tab, '::before');
-  return { top: edge.top, bottom: edge.bottom, left: edge.left, right: edge.right, corner: own.borderTopLeftRadius, frame: own.borderLeftWidth };
+  const strip = globalThis.getComputedStyle(tab.closest('.tab-strip'));
+  return { top: edge.top, bottom: edge.bottom, left: edge.left, right: edge.right, corner: own.borderTopLeftRadius, frame: own.borderLeftWidth, indent: strip.paddingLeft };
 }, SHOWN_TAB);
 
-test('in Normal a shown tab\'s accent line runs along its bottom, edge to edge; Minimal keeps it along the top', async () => {
+test('a shown tab\'s accent line runs along its bottom: in Normal edge to edge, in Minimal inside its frame', async () => {
   let app, failed = true;
   try {
     app = await startApp({ name: 'tab-line' });
@@ -105,7 +106,9 @@ test('in Normal a shown tab\'s accent line runs along its bottom, edge to edge; 
     await app.eval(async t => (await t.import('preferences.js')).updateSettings('interface', { layout: 'minimal' }));
     await until(async () => (await app.eval(t => t.$('body').dataset.layout)) === 'minimal', 'Minimal shown');
     const minimal = await line(app);
-    assert.deepEqual({ top: minimal.top, left: minimal.left, right: minimal.right }, { top: '0px', left: '0px', right: '0px' });
+    // Under the tab's name; otherwise as it was: inside the frame, and the strip keeps its room before the first tab.
+    assert.deepEqual({ bottom: minimal.bottom, left: minimal.left, right: minimal.right }, { bottom: '0px', left: '0px', right: '0px' });
+    assert.notEqual(minimal.indent, '0px', 'Minimal\'s line keeps the strip as it was');
     failed = false;
   } finally {
     await app?.stop({ failed });
@@ -142,13 +145,13 @@ const mark = app => app.eval((t, sel) => {
     oneFrame: !line && sides.size === 1 && over.borderBottomWidth === over.borderTopWidth && over.clipPath !== 'none',
     sidesDown: css(tab, '::after').content !== 'none' ? css(tab, '::after').borderLeftColor : null,
     indent: tab.closest('.tab-strip').querySelector('.strip-tab').getBoundingClientRect().left - pane.getBoundingClientRect().left,
-    paneEdge: css(pane).borderTopColor, paneRing: css(pane).boxShadow,
+    paneEdge: css(pane).borderTopColor, paneRing: css(pane).boxShadow, overEdge: css(pane, '::after').boxShadow,
     joined: css(tab.closest('.tab-strip-bar')).marginBottom === '-1px',
     accent: colour('var(--accent)'), soft: colour('var(--accent-soft)'), strong: colour('var(--border-strong)'),
   };
 }, SHOWN_TAB);
 
-test('the shown tab is marked by a line, an accent outline, one outline with its terminal, or a soft one; Minimal keeps the line', async () => {
+test('the shown tab is marked by a line, an accent outline, one outline with its terminal, or a soft one; Minimal follows the pick', async () => {
   let app, failed = true;
   const pick = async value => {
     await app.eval(async (t, v) => (await t.import('preferences.js')).updateSettings('interface', { tabMark: v }), value);
@@ -197,11 +200,26 @@ test('the shown tab is marked by a line, an accent outline, one outline with its
     await app.waitFor(`${MARK} [data-value="joined"]`);
     assert.equal(await app.eval((t, sel) => t.$(`${sel} button.on`).dataset.value, MARK), 'soft');
 
-    // Minimal: the line, whatever is picked.
-    await app.eval(async t => (await t.import('preferences.js')).updateSettings('interface', { layout: 'minimal', tabMark: 'joined' }));
+    // Minimal draws the pick as Normal does. Its terminals have no frame: Joined's accent edge is drawn over the one in use.
+    await app.eval(async t => (await t.import('preferences.js')).updateSettings('interface', { layout: 'minimal' }));
     await until(async () => (await app.eval(t => t.$('body').dataset.layout)) === 'minimal', 'Minimal shown');
-    const minimal = await mark(app);
-    assert.deepEqual({ line: minimal.line, joined: minimal.joined, accentEdge: minimal.tabEdge === minimal.accent }, { line: true, joined: false, accentEdge: false });
+    const minSoft = await mark(app);
+    assert.deepEqual({ line: minSoft.line, tabEdge: minSoft.tabEdge, joined: minSoft.joined, oneFrame: minSoft.oneFrame, indent: minSoft.indent },
+      { line: false, tabEdge: minSoft.strong, joined: true, oneFrame: true, indent: 0 });
+    assert.ok(minSoft.tabRing.includes(minSoft.soft), `the tab has the soft ring: ${minSoft.tabRing}`);
+    // The shape carries on around the terminal in use: its edge drawn over it, the soft ring around it, and not
+    // Minimal's own in-use edge.
+    assert.ok(minSoft.overEdge.includes(minSoft.strong) && minSoft.overEdge.includes('inset') && !minSoft.overEdge.includes(minSoft.accent),
+      `the terminal in use has the tab's edge: ${minSoft.overEdge}`);
+    assert.ok(minSoft.paneRing.includes(minSoft.soft), `the terminal in use has the soft ring: ${minSoft.paneRing}`);
+    const minOutline = await pick('outline');
+    assert.deepEqual({ line: minOutline.line, tabEdge: minOutline.tabEdge, joined: minOutline.joined, sidesDown: minOutline.sidesDown, indent: minOutline.indent },
+      { line: false, tabEdge: minOutline.accent, joined: false, sidesDown: minOutline.accent, indent: 0 });
+    const minJoined = await pick('joined');
+    assert.deepEqual({ line: minJoined.line, tabEdge: minJoined.tabEdge, joined: minJoined.joined }, { line: false, tabEdge: minJoined.accent, joined: true });
+    assert.ok(minJoined.overEdge.includes(minJoined.accent) && minJoined.overEdge.includes('inset'), `the terminal in use has the accent edge: ${minJoined.overEdge}`);
+    const minLine = await pick('line');
+    assert.deepEqual({ line: minLine.line, joined: minLine.joined, accentEdge: minLine.tabEdge === minLine.accent }, { line: true, joined: false, accentEdge: false });
     failed = false;
   } finally {
     await app?.stop({ failed });
