@@ -43,7 +43,8 @@ export function teamRowHtml(options) {
     return `<button type="button" class="btn small${on ? ' on' : ''}" data-card="${CARD.team}" data-team="${escapeHtml(t.id)}" aria-pressed="${on}">${escapeHtml(t.name)}</button>`;
   }).join('');
   const manage = options.manageTeams ? `<button type="button" class="link-btn" data-card="${CARD.manageTeams}">Manage teams</button>` : '';
-  return `<div class="tc-row"><span class="tc-label">Or a team</span><div class="tc-teams">${buttons}${manage}</div></div>`;
+  // A line sets the teams apart from the plan above; the label sits on their first row when they wrap.
+  return `<div class="tc-row top tc-team-row"><span class="tc-label">Or a team</span><div class="tc-teams">${buttons}${manage}</div></div>`;
 }
 
 /**
