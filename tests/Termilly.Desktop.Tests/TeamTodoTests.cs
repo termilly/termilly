@@ -16,7 +16,7 @@ public sealed class TeamTodoTests : IDisposable
     {
         _lists = new TodoLists(Vault.Open(_dir));
         _lists.Load();
-        _lists.Keep(JsonDocument.Parse("""{"workspaces":[{"id":"w1","tasks":[{"id":"n","text":"Notepad export","details":"Pages as Markdown.\n[ ] #9 old step"}]}],"tabs":[]}""").RootElement);
+        _lists.Keep(JsonElement.Parse("""{"workspaces":[{"id":"w1","tasks":[{"id":"n","text":"Notepad export","details":"Pages as Markdown.\n[ ] #9 old step"}]}],"tabs":[]}"""));
         _todo = new TeamTodo(_lists);
     }
 
