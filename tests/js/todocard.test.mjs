@@ -62,3 +62,18 @@ test('Start starts the picked team, or the plan when no team is picked', () => {
   startPicked(options, plan, true, null);
   assert.deepEqual(calls, ['team t1', 'plan terminal true']);
 });
+
+test('the team row has a line above it and its label on the first row of teams', () => {
+  const html = teamRowHtml({ teams: builders, team, manageTeams });
+  assert.match(html, /class="tc-row top tc-team-row"/);
+});
+
+test('the card says nothing under Rounds about what the reviewers find; a schedule still says its own', async () => {
+  const { planRowsHtml } = await import('../../src/Termilly.Desktop/wwwroot/js/planrows.js');
+  const plan = /** @type {any} */ ({ by: 'claude', reviewers: ['codex'], rounds: 2, run: 'terminal' });
+  const agents = { agents: ['claude', 'codex'], reviewers: ['claude', 'codex'] };
+  const card = planRowsHtml(plan, agents);
+  assert.match(card, /Rounds/);
+  assert.doesNotMatch(card, /tc-hint|finds?/);
+  assert.match(planRowsHtml(plan, { ...agents, hint: () => 'Schedule words' }), /<p class="tc-hint">Schedule words<\/p>/);
+});
