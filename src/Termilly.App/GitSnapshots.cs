@@ -82,8 +82,10 @@ internal static class GitSnapshots
             var captured = CaptureTree(root, head, git, variables);
             var tree = captured.Tree;
             var skipped = captured.Skipped;
-            var previous = List(root, git);
-            if (previous.Count > 0 && tree == GitView.Text(git, root, GitCommands.RevParse, previous[0].Id + "^{tree}").Trim())
+            // Only the refs, newest first: reading each kept snapshot (two git runs apiece) held an agent's start for
+            // seconds, and their names already carry when they were taken.
+            var previous = Ids(root, git, Namespace(root)).OrderByDescending(TakenAt).ToList();
+            if (previous.Count > 0 && tree == GitView.Text(git, root, GitCommands.RevParse, previous[0] + "^{tree}").Trim())
             {
                 return null;
             }
@@ -97,7 +99,7 @@ internal static class GitSnapshots
             var hash = Encoding.UTF8.GetString(git.WithInput(root, args, JsonSerializer.Serialize(metadata))).Trim();
             var at = DateTimeOffset.UtcNow;
             var id = Namespace(root) + at.ToUnixTimeMilliseconds().ToString(CultureInfo.InvariantCulture);
-            while (previous.Any(s => s.Id == id))
+            while (previous.Contains(id))
             {
                 at = at.AddMilliseconds(1);
                 id = Namespace(root) + at.ToUnixTimeMilliseconds().ToString(CultureInfo.InvariantCulture);
@@ -134,13 +136,18 @@ internal static class GitSnapshots
         return new CapturedTree(tree, skipped.ToList());
     }
 
-    private static void Expire(string root, GitRunner git, IReadOnlyList<Snapshot> previous, DateTimeOffset now)
+    /// <param name="previous">The snapshots kept before this one, newest first.</param>
+    private static void Expire(string root, GitRunner git, IReadOnlyList<string> previous, DateTimeOffset now)
     {
-        foreach (var item in previous.Where((s, i) => i >= MaxSnapshots - 1 || DateTimeOffset.Parse(s.At, CultureInfo.InvariantCulture) < now.AddDays(-RetentionDays)))
+        var oldest = now.AddDays(-RetentionDays);
+        foreach (var id in previous.Where((id, i) => i >= MaxSnapshots - 1 || DateTimeOffset.FromUnixTimeMilliseconds(TakenAt(id)) < oldest))
         {
-            git.Run(root, [GitCommands.UpdateRef, GitCommands.DeleteRef, item.Id]);
+            git.Run(root, [GitCommands.UpdateRef, GitCommands.DeleteRef, id]);
         }
     }
+
+    /// <summary>When a snapshot was taken, in Unix milliseconds: the last part of its ref's name.</summary>
+    private static long TakenAt(string id) => long.Parse(id[(id.LastIndexOf('/') + 1)..], CultureInfo.InvariantCulture);
 
     internal static string? Head(string root, GitRunner git)
     {
@@ -176,7 +183,7 @@ internal static class GitSnapshots
     {
         var metadata = JsonSerializer.Deserialize<SnapshotMetadata>(GitView.Text(git, root, "show", GitCommands.Options.SizeOnly, "--format=%B", id))
             ?? throw new IOException("Invalid snapshot metadata.");
-        var at = long.Parse(id[(id.LastIndexOf('/') + 1)..], CultureInfo.InvariantCulture);
+        var at = TakenAt(id);
         var files = GitOutput.CommitFiles(GitView.Text(git, root, "diff-tree", GitCommands.RootCommit, GitCommands.Recursive, GitCommands.Options.NulTerminated, "--name-status", "--no-commit-id", id), "")
             .Select(f => new GitFile(f.Path, f.OldPath, f.Status)).ToList();
         return new Snapshot(id, DateTimeOffset.FromUnixTimeMilliseconds(at).ToString("O", CultureInfo.InvariantCulture), metadata.Reason, metadata.Branch, files, metadata.Skipped);

@@ -118,10 +118,11 @@ public sealed class GitSafetyTests : IDisposable
         var initial = Take();
         var prefix = initial.Id[..(initial.Id.LastIndexOf('/') + 1)];
         var hash = Git("rev-parse", initial.Id);
-        var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+        // Older than the first, so none replaces it: a full hundred is kept.
+        var first = long.Parse(initial.Id[prefix.Length..], System.Globalization.CultureInfo.InvariantCulture);
         for (var i = 1; i < GitSnapshots.MaxSnapshots; i++)
         {
-            Git("update-ref", prefix + (now - i), hash);
+            Git("update-ref", prefix + (first - i), hash);
         }
         File.WriteAllText(FilePath, "changed");
         var counting = new CountingProcessRunner(TestServices.Runner);
