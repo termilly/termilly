@@ -126,7 +126,10 @@ public sealed class RemoteIntegrationTests : IDisposable
 
     // ---- The scripts themselves (Linux) ----
 
-    private static (int Code, string Output) Run(string file, string arguments, string home, string? input = null, string? cwd = null)
+    private const string Fish = "/usr/bin/fish";
+
+    private static (int Code, string Output) Run(
+        string file, string arguments, string home, string? input = null, string? cwd = null, string shell = "/bin/bash")
     {
         var start = new ProcessStartInfo(file, arguments)
         {
@@ -136,7 +139,8 @@ public sealed class RemoteIntegrationTests : IDisposable
             WorkingDirectory = cwd ?? home,
         };
         start.Environment["HOME"] = home;
-        start.Environment["SHELL"] = "/bin/bash";
+        start.Environment["SHELL"] = shell;
+        start.Environment["XDG_CONFIG_HOME"] = null;
         using var process = Process.Start(start)!;
         process.StandardInput.Write(input ?? "");
         process.StandardInput.Close();
@@ -161,6 +165,10 @@ public sealed class RemoteIntegrationTests : IDisposable
         {
             Assert.Equal(0, Run("/usr/bin/zsh", $"-n \"{Path.Combine(Scripts, "termilly.sh")}\"", _home).Code);
         }
+        if (File.Exists(Fish))
+        {
+            Assert.Equal(0, Run(Fish, $"-n \"{Path.Combine(Scripts, "termilly.fish")}\"", _home).Code);
+        }
     }
 
     [Fact]
@@ -183,6 +191,7 @@ public sealed class RemoteIntegrationTests : IDisposable
         }
         Assert.Contains(".termilly/termilly.sh", File.ReadAllText(bashrc));
         Assert.False(File.Exists(Path.Combine(_home, ".zshrc"))); // bash user without one: left alone
+        Assert.False(Directory.Exists(Path.Combine(_home, ".config", "fish"))); // nor fish, without its folder
 
         // Twice is the same as once.
         Run("/bin/sh", "-s", _home, RemoteIntegration.Installer(Scripts));
@@ -213,21 +222,84 @@ public sealed class RemoteIntegrationTests : IDisposable
         Assert.Equal(original, File.ReadAllText(profile));
     }
 
+    [Fact]
+    public void A_fish_user_gets_a_conf_d_file_that_removing_takes_away()
+    {
+        if (!OperatingSystem.IsLinux())
+        {
+            return;
+        }
+        var loader = Path.Combine(_home, ".config", "fish", "conf.d", "termilly.fish");
+        Assert.Equal(0, Run("/bin/sh", "-s", _home, RemoteIntegration.Installer(Scripts), shell: Fish).Code);
+        Assert.True(File.Exists(Path.Combine(_home, ".termilly", "termilly.fish")));
+        Assert.Contains("source ~/.termilly/termilly.fish", File.ReadAllText(loader));
+
+        Assert.Equal(0, Run("/bin/sh", Path.Combine(_home, ".termilly", "uninstall.sh"), _home).Code);
+        Assert.False(File.Exists(loader));
+        Assert.True(Directory.Exists(Path.GetDirectoryName(loader))); // the user's conf.d stays
+    }
+
+    [Fact]
+    public void Removing_leaves_a_fish_file_of_the_users_own()
+    {
+        if (!OperatingSystem.IsLinux())
+        {
+            return;
+        }
+        Assert.Equal(0, Run("/bin/sh", "-s", _home, RemoteIntegration.Installer(Scripts), shell: Fish).Code);
+        var loader = Path.Combine(_home, ".config", "fish", "conf.d", "termilly.fish");
+        File.WriteAllText(loader, "set -g mine 1\n");
+        Assert.Equal(0, Run("/bin/sh", Path.Combine(_home, ".termilly", "uninstall.sh"), _home).Code);
+        Assert.Equal("set -g mine 1\n", File.ReadAllText(loader));
+    }
+
     /// <summary>Runs <paramref name="input"/> in an interactive bash with the integration installed, in a terminal.</summary>
     [System.Runtime.Versioning.SupportedOSPlatform("linux")]
-    private async Task<string> InTerminal(string input, string until, string? cwd = null, bool termilly = true)
+    private async Task<string> InTerminal(string input, string until, string? cwd = null, bool termilly = true, string shell = "/bin/bash")
     {
-        Run("/bin/sh", "-s", _home, RemoteIntegration.Installer(Scripts));
-        // As sshd starts it: no TERM_PROGRAM (ssh doesn't pass it), and LC_TERMILLY only from Termilly.
+        Run("/bin/sh", "-s", _home, RemoteIntegration.Installer(Scripts), shell: shell);
+        using var pty = StartShell(shell, cwd, termilly);
+        await Type(pty, input);
+        return await ReadUntil(pty, until);
+    }
+
+    /// <summary>
+    /// An interactive <paramref name="shell"/> in a terminal, as sshd starts it: no TERM_PROGRAM (ssh doesn't pass it),
+    /// and LC_TERMILLY only from Termilly.
+    /// </summary>
+    [System.Runtime.Versioning.SupportedOSPlatform("linux")]
+    private Termilly.Pty.IPty StartShell(string shell, string? cwd = null, bool termilly = true)
+    {
         var vars = new Dictionary<string, string>
         {
             ["HOME"] = _home, ["PATH"] = "/usr/local/bin:/usr/bin:/bin", ["TERM_PROGRAM"] = "", ["TMUX"] = "",
-            [RemoteIntegration.Variable] = termilly ? "1" : "",
+            [RemoteIntegration.Variable] = termilly ? "1" : "", ["SHELL"] = shell,
+            ["XDG_CONFIG_HOME"] = Path.Combine(_home, ".config"),
         };
-        using var pty = Termilly.Pty.PseudoTerminal.Start(new Termilly.Pty.PtyOptions("/bin/bash -i", 200, 24, cwd ?? _home, vars));
-        await pty.Input.WriteAsync(Encoding.UTF8.GetBytes(input));
+        return Termilly.Pty.PseudoTerminal.Start(new Termilly.Pty.PtyOptions($"{shell} -i", 200, 24, cwd ?? _home, vars));
+    }
+
+    private static async Task Type(Termilly.Pty.IPty pty, string text)
+    {
+        await pty.Input.WriteAsync(Encoding.UTF8.GetBytes(text));
         await pty.Input.FlushAsync();
-        var seen = new StringBuilder();
+    }
+
+    /// <summary>A stand-in claude in ~/.local/bin that shows what it was started with.</summary>
+    [System.Runtime.Versioning.SupportedOSPlatform("linux")]
+    private string FakeClaude()
+    {
+        var bin = Directory.CreateDirectory(Path.Combine(_home, ".local", "bin")).FullName;
+        var fake = Path.Combine(bin, "claude");
+        File.WriteAllText(fake, "#!/bin/sh\necho \"args=[$*] tty=[$TERMILLY_TTY]\"\n");
+        File.SetUnixFileMode(fake, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        return bin;
+    }
+
+    /// <summary>What <paramref name="pty"/> shows until <paramref name="until"/> (or 15 seconds).</summary>
+    private static async Task<string> ReadUntil(Termilly.Pty.IPty pty, string until, StringBuilder? seen = null)
+    {
+        seen ??= new StringBuilder();
         var buffer = new byte[4096];
         using var cancel = new CancellationTokenSource(TimeSpan.FromSeconds(15));
         try
@@ -288,11 +360,7 @@ public sealed class RemoteIntegrationTests : IDisposable
         {
             return;
         }
-        // A stand-in claude on PATH that shows what it was started with.
-        var bin = Directory.CreateDirectory(Path.Combine(_home, ".local", "bin")).FullName;
-        var fake = Path.Combine(bin, "claude");
-        File.WriteAllText(fake, "#!/bin/sh\necho \"args=[$*] tty=[$TERMILLY_TTY]\"\n");
-        File.SetUnixFileMode(fake, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        var bin = FakeClaude();
 
         // Its input a pipe, as in "git diff | claude -p review": the terminal is still found.
         var seen = await InTerminal($"PATH=\"{bin}:$PATH\"; echo x | claude -p hi; echo done-$((2+2))\n", "done-4");
@@ -331,5 +399,72 @@ public sealed class RemoteIntegrationTests : IDisposable
         Assert.Equal("git", e.Target);
         // Only the first word of a command leaves the server, never the command.
         Assert.DoesNotContain("status --short", Encoding.UTF8.GetString(Convert.FromBase64String(m.Groups[1].Value)));
+    }
+
+    // ---- fish ----
+
+    [Fact]
+    public async Task A_remote_fish_reports_its_version_folder_and_repository()
+    {
+        if (!OperatingSystem.IsLinux() || !File.Exists(Fish) || !File.Exists("/usr/bin/git"))
+        {
+            return;
+        }
+        var repo = Directory.CreateDirectory(Path.Combine(_home, "proj")).FullName;
+        Run("/usr/bin/git", "init -q -b main", _home, cwd: repo);
+        File.WriteAllText(Path.Combine(repo, "a.txt"), "x");
+
+        var seen = await InTerminal("echo done-(math 2 + 2)\n", "done-4", repo, shell: Fish);
+        Assert.Contains($"\e]633;P;TermillyRemote={RemoteIntegration.VersionIn(Scripts)}\a", seen);
+        Assert.Contains($"\e]633;P;TermillyGit=main|1|0|0||{repo}\a", seen);
+        Assert.Contains($"{repo}\a", seen[seen.IndexOf("\e]7;file://", StringComparison.Ordinal)..]);
+    }
+
+    [Fact]
+    public async Task Outside_Termilly_fish_stays_quiet()
+    {
+        if (!OperatingSystem.IsLinux() || !File.Exists(Fish))
+        {
+            return;
+        }
+        var seen = await InTerminal("echo done-(math 2 + 2); exit\n", "done-4", termilly: false, shell: Fish);
+        Assert.Contains("done-4", seen);
+        Assert.DoesNotContain("Termilly", seen);
+    }
+
+    [Fact]
+    public async Task Claude_in_fish_gets_the_hooks_and_the_terminal_to_report_to()
+    {
+        if (!OperatingSystem.IsLinux() || !File.Exists(Fish))
+        {
+            return;
+        }
+        var bin = FakeClaude();
+        var seen = await InTerminal($"set -gx PATH {bin} $PATH; echo x | claude -p hi; echo done-(math 2 + 2)\n", "done-4", shell: Fish);
+        Assert.Matches(@"args=\[--settings \S+/\.termilly/claude-settings\.json -p hi\] tty=\[/dev/pts/\d+\]", seen);
+    }
+
+    [Theory]
+    [InlineData("/bin/bash")]
+    [InlineData(Fish)]
+    public async Task The_install_line_installs_and_loads_the_integration_in_bash_and_fish(string shell)
+    {
+        if (!OperatingSystem.IsLinux() || !File.Exists(shell))
+        {
+            return;
+        }
+        // The shell's own startup files stay out of it: the line loads the integration into the shell it's typed in.
+        using var pty = StartShell(shell);
+        var payload = RemoteIntegration.Payload(Scripts);
+        await Type(pty, RemoteIntegration.InstallCommand(payload.Length) + "\n");
+        var seen = new StringBuilder();
+        await ReadUntil(pty, "\e]633;P;TermillyReady\a", seen); // the sequence, not the typed line's echo
+        await Type(pty, payload);
+        await Type(pty, $"echo done-{(shell == Fish ? "(math 2 + 2)" : "$((2+2))")}\n");
+        var output = await ReadUntil(pty, "done-4", seen);
+
+        Assert.Contains("Termilly is set up on this host.", output);
+        Assert.Contains($"\e]633;P;TermillyRemote={RemoteIntegration.VersionIn(Scripts)}", output);
+        Assert.DoesNotContain("Unsupported", output); // fish's error for the sh-only syntax the line once had
     }
 }
