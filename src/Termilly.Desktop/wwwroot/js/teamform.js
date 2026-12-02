@@ -10,6 +10,7 @@ import { showToast, TOAST } from './toasts.js';
 import { newId } from './store.js';
 import { TEAM_ROLE, TEAM_AGENT, TEAM_STARTS } from './constants.js';
 import { teams, saveTeam, deleteTeam, TEAM_ID } from './teamstate.js';
+import { teamChangeText, TEAM_CHANGE } from './teamnotes.js';
 import { CLAUDE_MODELS, CLAUDE_DEFAULT_ALIAS, DEFAULT_MODEL_LABEL } from './agentmodels.js';
 import { codexModels } from './codexmodels.js';
 
@@ -248,12 +249,16 @@ async function clickedForm(target) {
       return false;
     }
     editing.buildersAtOnce = Math.max(1, editing.buildersAtOnce);
+    const { id, name } = editing;
+    const change = teams.list.some(t => t.id === id) ? TEAM_CHANGE.saved : TEAM_CHANGE.added;
     saveTeam({ ...editing, builtIn: false });
+    showToast({ text: teamChangeText(change, name) });
     saved = true; // it stays shown as it was saved, till the host's teams come back with it
   } else if (target.closest('[data-tm-delete]')) {
-    const { id } = editing; // the team asked about, whatever is shown once the question is answered
-    if (!await confirmDialog({ title: `Delete ${editing.name}?`, body: 'Runs that used it keep going.', confirm: 'Delete team' })) return false;
+    const { id, name } = editing; // the team asked about, whatever is shown once the question is answered
+    if (!await confirmDialog({ title: `Delete ${name}?`, body: 'Runs that used it keep going.', confirm: 'Delete team' })) return false;
     deleteTeam(id);
+    showToast({ text: teamChangeText(TEAM_CHANGE.deleted, name) });
     editing = null;
   } else return false;
   return true;
