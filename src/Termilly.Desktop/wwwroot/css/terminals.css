@@ -127,18 +127,20 @@
 }
 .strip-tab:hover { background: var(--hover); color: var(--text); }
 .strip-tab.active { background: var(--header); border-color: var(--border); color: var(--text); }
-/* The shown tab's straight accent line along its top edge. */
-.strip-tab.active::before { content: ""; position: absolute; top: 0; left: 0; right: 0; height: 2px; background: var(--accent); }
-/* In Normal it runs along the tab's bottom instead, from the tab's one outer edge to the other (placed from inside the frame). */
-body:not([data-layout="minimal"]) .strip-tab.active::before { top: auto; bottom: 0; left: -1px; right: -1px; }
-/* In Normal a group's first tab starts where its terminal does. */
-body:not([data-layout="minimal"]) .tab-group .tab-strip { padding-left: 0; }
-/* Or, in Normal, no line (Settings, Appearance, Layout, Shown tab), for terminals' tabs alone (the Notepad's bar is a
+/* The shown tab's straight accent line along its bottom edge, under its name. */
+.strip-tab.active::before { content: ""; position: absolute; bottom: 0; left: 0; right: 0; height: 2px; background: var(--accent); }
+/* In Normal it runs from the tab's one outer edge to the other (placed from inside the frame). */
+body:not([data-layout="minimal"]) .strip-tab.active::before { left: -1px; right: -1px; }
+/* A group's first tab starts where its terminal does: in Normal, and in Minimal for the marks that frame the tab
+   (Minimal's line keeps its strip as it was). */
+body:not([data-layout="minimal"]) .tab-group .tab-strip,
+body:is([data-tab-mark="outline"], [data-tab-mark="joined"], [data-tab-mark="soft"]) .tab-group .tab-strip { padding-left: 0; }
+/* Or no line (Settings, Appearance, Layout, Shown tab), for terminals' tabs alone (the Notepad's bar is a
    strip too): an outline over the tab's own frame. It's one frame of one colour on every side, so its corners are
    drawn as a terminal's are (a frame with a side missing gets heavier corners); the bottom side is cut off and the two
    sides carried down the last pixel. Outline: in the accent. */
-body:not([data-layout="minimal"]):is([data-tab-mark="outline"], [data-tab-mark="joined"], [data-tab-mark="soft"]) .tab-group .strip-tab.active { border-color: transparent; }
-body:not([data-layout="minimal"]):is([data-tab-mark="outline"], [data-tab-mark="joined"], [data-tab-mark="soft"]) .tab-group .strip-tab.active::before {
+body:is([data-tab-mark="outline"], [data-tab-mark="joined"], [data-tab-mark="soft"]) .tab-group .strip-tab.active { border-color: transparent; }
+body:is([data-tab-mark="outline"], [data-tab-mark="joined"], [data-tab-mark="soft"]) .tab-group .strip-tab.active::before {
   inset: -1px -1px 0;
   height: auto;
   border: 1px solid var(--accent);
@@ -147,7 +149,7 @@ body:not([data-layout="minimal"]):is([data-tab-mark="outline"], [data-tab-mark="
   clip-path: inset(0 0 1px);
   pointer-events: none;
 }
-body:not([data-layout="minimal"]):is([data-tab-mark="outline"], [data-tab-mark="joined"], [data-tab-mark="soft"]) .tab-group .strip-tab.active::after {
+body:is([data-tab-mark="outline"], [data-tab-mark="joined"], [data-tab-mark="soft"]) .tab-group .strip-tab.active::after {
   content: "";
   position: absolute;
   inset: auto -1px 0;
@@ -158,17 +160,19 @@ body:not([data-layout="minimal"]):is([data-tab-mark="outline"], [data-tab-mark="
 }
 /* Joined and Soft: the tab and its terminal are one shape. The strip lies 1px over the terminal's top edge, which the
    shown tab covers and the others, a pixel shorter, leave in sight. */
-body:not([data-layout="minimal"]):is([data-tab-mark="joined"], [data-tab-mark="soft"]) .tab-group > .tab-strip-bar { position: relative; z-index: 1; margin-bottom: -1px; }
-body:not([data-layout="minimal"]):is([data-tab-mark="joined"], [data-tab-mark="soft"]) .tab-group .tab-strip { align-items: flex-start; }
-body:not([data-layout="minimal"]):is([data-tab-mark="joined"], [data-tab-mark="soft"]) .tab-group .strip-tab:not(.active) { height: 29px; }
+body:is([data-tab-mark="joined"], [data-tab-mark="soft"]) .tab-group > .tab-strip-bar { position: relative; z-index: 1; margin-bottom: -1px; }
+body:is([data-tab-mark="joined"], [data-tab-mark="soft"]) .tab-group .tab-strip { align-items: flex-start; }
+body:is([data-tab-mark="joined"], [data-tab-mark="soft"]) .tab-group .strip-tab:not(.active) { height: 29px; }
 /* Joined: the terminal in use takes the accent edge too, in place of its soft ring (one waiting for you keeps its own). */
-body:not([data-layout="minimal"])[data-tab-mark="joined"] .tab-group-body > .pane.focused:not([data-activity="needs"]) { border-color: var(--accent); box-shadow: none; }
+body[data-tab-mark="joined"] .tab-group-body > .pane.focused:not([data-activity="needs"]) { border-color: var(--accent); box-shadow: none; }
+/* Minimal's terminals have no frame: the accent edge is drawn over the terminal, in place of its in-use edge (one that needs you or failed keeps its own frame). */
+body[data-layout="minimal"][data-tab-mark="joined"] .tab-group-body > .pane.focused:not([data-activity="needs"], [data-activity="error"])::after { box-shadow: inset 0 0 0 1px var(--accent); }
 /* Soft: the tab takes the edge and the ring a terminal in use has. The ring lies a pixel outside the tab, so the strip
    (which cuts off what leaves it) starts a pixel earlier, above and to the left; it stops where the terminal's own
    ring takes over, a pixel above the terminal's edge. */
-body:not([data-layout="minimal"])[data-tab-mark="soft"] .tab-group .tab-strip { height: 31px; margin: -1px 0 0 -1px; padding: 1px 2px 0 1px; }
-body:not([data-layout="minimal"])[data-tab-mark="soft"] .tab-group .strip-tab.active::before { border-color: var(--border-strong); box-shadow: 0 0 0 1px var(--accent-soft); clip-path: inset(-1px -1px 2px); }
-body:not([data-layout="minimal"])[data-tab-mark="soft"] .tab-group .strip-tab.active::after { height: 2px; border-color: var(--border-strong); }
+body[data-tab-mark="soft"] .tab-group .tab-strip { height: 31px; margin: -1px 0 0 -1px; padding: 1px 2px 0 1px; }
+body[data-tab-mark="soft"] .tab-group .strip-tab.active::before { border-color: var(--border-strong); box-shadow: 0 0 0 1px var(--accent-soft); clip-path: inset(-1px -1px 2px); }
+body[data-tab-mark="soft"] .tab-group .strip-tab.active::after { height: 2px; border-color: var(--border-strong); }
 .strip-name { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: clip; }
 .strip-badge, .strip-activity { display: flex; flex: none; align-items: center; }
 .strip-activity:empty { display: none; }

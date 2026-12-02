@@ -35,9 +35,9 @@ internal static class SettingValues
     }
 
     /// <summary>
-    /// How Normal marks the shown tab of a tab group (css/terminals.css): an accent line on top, the tab's outline in
-    /// the accent, one accent outline around the tab and its terminal, or that in the soft ring a terminal in use has.
-    /// Minimal keeps the line.
+    /// How a tab group marks its shown tab (css/terminals.css), in Normal and Minimal: an accent line under its name,
+    /// the tab's outline in the accent, one accent outline around the tab and its terminal, or that in the soft ring a
+    /// terminal in use has.
     /// </summary>
     public static class TabMark
     {
