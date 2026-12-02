@@ -42,6 +42,7 @@ internal static class Composition
         .AddSingleton<FileSearch>()
         .AddSingleton<DynamicSources>()
         .AddSingleton<ClaudePlan>()
+        .AddSingleton<IInstalledAgents, InstalledAgents>()
         .AddSingleton(_ => new ChangeStore())
         .AddSingleton<ChangePreview>()
         // The page, and what the features share.

@@ -1,55 +1,88 @@
 using System.Text;
 using Termilly.Desktop.Features;
+using Termilly.Desktop.Messaging;
+using Termilly.Desktop.Platform;
+using Termilly.Desktop.Services;
+using Termilly.Shared;
 
 namespace Termilly.Desktop.Tests;
 
-public sealed class PlanRefreshTests
+/// <summary>Claude's limits are asked for with a tiny prompt only when the account has a plan that has limits.</summary>
+public class PlanRefreshTests
 {
+    private const string Claude = "/fake/claude";
+    private const string Subscribed = """{ "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "firstParty", "subscriptionType": "max" }""";
+    private const string ApiKey = """{ "loggedIn": true, "authMethod": "api_key", "apiProvider": "firstParty" }""";
+
     [Fact]
-    public void Codex_app_servers_answer_gives_both_windows()
+    public async Task With_an_API_key_no_prompt_is_paid_for()
     {
-        const string output = """
-            {"id":1,"result":{"userAgent":"x"}}
-            {"method":"account/rateLimits/updated","params":{}}
-            {"id":2,"result":{"rateLimits":{"primary":{"usedPercent":13,"windowDurationMins":300,"resetsAt":1794275366},"secondary":{"usedPercent":5,"windowDurationMins":10080,"resetsAt":1794821462},"planType":"plus"}}}
-            """;
-        var limits = PlanLimitReaders.Codex(output)!;
-        Assert.Equal(new PlanWindow(13, 1794275366), limits.FiveHour);
-        Assert.Equal(new PlanWindow(5, 1794821462), limits.SevenDay);
-        Assert.Null(PlanLimitReaders.Codex("""{"id":2,"error":{"message":"not signed in"}}"""));
+        var runner = new AuthStatusRunner(new ProcessResult(0, Encoding.UTF8.GetBytes(ApiKey), "", false));
+        await NewHandler(runner).RefreshAsync(AgentKinds.Claude);
+        Assert.Equal(0, runner.Prompts);
     }
 
     [Fact]
-    public void The_app_server_is_done_once_its_answer_line_is_whole()
+    public async Task On_a_plan_its_limits_are_asked_for()
     {
-        Assert.False(PlanLimitReaders.CodexAnswered(Encoding.UTF8.GetBytes("{\"id\":1,\"result\":{}}\n")));
-        Assert.False(PlanLimitReaders.CodexAnswered(Encoding.UTF8.GetBytes("{\"id\":2,\"result\":{\"rateLim")));
-        Assert.True(PlanLimitReaders.CodexAnswered(Encoding.UTF8.GetBytes("{\"id\":2,\"result\":{}}\n")));
-        Assert.EndsWith("\n", PlanLimitReaders.CodexRequest, StringComparison.Ordinal);
-        Assert.Contains("account/rateLimits/read", PlanLimitReaders.CodexRequest, StringComparison.Ordinal);
+        var runner = new AuthStatusRunner(new ProcessResult(0, Encoding.UTF8.GetBytes(Subscribed), "", false));
+        await NewHandler(runner).RefreshAsync(AgentKinds.Claude);
+        Assert.Equal(1, runner.Prompts);
     }
 
     [Fact]
-    public void Claudes_stream_gives_both_windows_in_percent()
+    public async Task When_the_sign_in_cant_be_read_they_are_asked_for_as_before()
     {
-        const string output = """
-            {"type":"system","subtype":"init"}
-            {"type":"rate_limit_event","rate_limit_info":{"status":"allowed","unifiedWindows":{"five_hour":{"utilization":0.57,"resetsAt":1794279600},"seven_day":{"utilization":0.16,"resetsAt":1794787200}}}}
-            {"type":"result","subtype":"success"}
-            """;
-        var limits = PlanLimitReaders.Claude(output)!;
-        Assert.Equal(57, limits.FiveHour!.Used, 3);
-        Assert.Equal(1794279600L, limits.FiveHour.ResetsAt);
-        Assert.Equal(16, limits.SevenDay!.Used, 3);
-        Assert.Null(PlanLimitReaders.Claude("not json\n{\"type\":\"result\"}"));
+        var runner = new AuthStatusRunner(new ProcessResult(1, [], "unknown command", false));
+        await NewHandler(runner).RefreshAsync(AgentKinds.Claude);
+        Assert.Equal(1, runner.Prompts);
     }
 
-    [Fact]
-    public void Claudes_ping_is_the_smallest_prompt_and_loads_none_of_the_users_settings()
+    private static PlanRefreshHandler NewHandler(IProcessRunner runner) =>
+        new(new PageChannel(new Sink()), runner, new Settings(), null!, new OnlyClaude());
+
+    /// <summary>Answers `claude auth status` with its result; counts every other run (the limits prompt).</summary>
+    private sealed class AuthStatusRunner(ProcessResult authStatus) : IProcessRunner
     {
-        var args = PlanLimitReaders.ClaudePing;
-        Assert.Equal("haiku", args[args.ToList().IndexOf("--model") + 1]);
-        Assert.Equal("", args[args.ToList().IndexOf("--setting-sources") + 1]); // so none of the user's hooks run
-        Assert.Contains("--no-session-persistence", args);
+        public int Prompts { get; private set; }
+
+        public ProcessResult Run(ProcessRequest request)
+        {
+            if (request.Arguments is ["auth", "status"])
+            {
+                return authStatus;
+            }
+            Prompts++;
+            return new ProcessResult(0, [], "", false);
+        }
+
+        public Task<ProcessResult> RunAsync(ProcessRequest request, CancellationToken cancel = default) => Task.FromResult(Run(request));
+    }
+
+    private sealed class OnlyClaude : IInstalledAgents
+    {
+        public string? Find(string agent) => agent == AgentKinds.Claude ? Claude : null;
+    }
+
+    private sealed class Settings : ISettingsStore
+    {
+        public AppSettings Current { get; } = new();
+
+        public event Action<SettingsSaved>? Saved
+        {
+            add { }
+            remove { }
+        }
+
+        public void Save(AppSettings settings)
+        {
+        }
+    }
+
+    private sealed class Sink : IPageSink
+    {
+        public void Send(string json)
+        {
+        }
     }
 }

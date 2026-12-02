@@ -12,7 +12,8 @@ namespace Termilly.Desktop.Features;
 /// Claude Code can be sent (Haiku, no tools, no session kept, none of the user's settings or hooks), whose answer
 /// carries them. The page asks (limits:refresh) while Termilly is in front and the figures are old.
 /// </summary>
-internal sealed class PlanRefreshHandler(PageChannel page, IProcessRunner runner, ISettingsStore settings, AgentMonitor agents) : IMessageHandler
+internal sealed class PlanRefreshHandler(
+    PageChannel page, IProcessRunner runner, ISettingsStore settings, AgentMonitor agents, IInstalledAgents installed) : IMessageHandler
 {
     private static readonly TimeSpan CodexTimeout = TimeSpan.FromSeconds(20);
     private static readonly TimeSpan ClaudeTimeout = TimeSpan.FromSeconds(60);
@@ -21,7 +22,7 @@ internal sealed class PlanRefreshHandler(PageChannel page, IProcessRunner runner
     public void Register(MessageRouter router) =>
         router.On<FromPage.LimitsRefresh>(m => Task.Run(() => RefreshAsync(m.Agent)));
 
-    private async Task RefreshAsync(string? agent)
+    internal async Task RefreshAsync(string? agent)
     {
         var s = settings.Current.Agents;
         var wanted = agent == AgentKinds.Codex ? s.CodexUsage : s.ClaudeUsage;
@@ -53,7 +54,7 @@ internal sealed class PlanRefreshHandler(PageChannel page, IProcessRunner runner
 
     private async Task RefreshCodexAsync()
     {
-        if (SessionProfiles.FindInstalledAgent(AgentKinds.Codex) is not { } codex)
+        if (installed.Find(AgentKinds.Codex) is not { } codex)
         {
             return;
         }
@@ -72,7 +73,7 @@ internal sealed class PlanRefreshHandler(PageChannel page, IProcessRunner runner
 
     private async Task RefreshClaudeAsync()
     {
-        if (SessionProfiles.FindInstalledAgent(AgentKinds.Claude) is not { } claude)
+        if (installed.Find(AgentKinds.Claude) is not { } claude)
         {
             return;
         }
