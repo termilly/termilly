@@ -8,7 +8,7 @@ import { HOST } from './protocol.js';
 import { onHost } from './host.js';
 import { state, emit, EVENTS } from './store.js';
 import { AGENT_KIND } from './constants.js';
-import { accountKey, accountState, keepLimits, moveAccount, claudeLimitsFor, subscribedFor, refreshedHere, isRemoteAgent } from './planchoice.js';
+import { accountKey, accountFromSession, accountState, keepLimits, moveAccount, claudeLimitsFor, subscribedFor, refreshedHere, isRemoteAgent } from './planchoice.js';
 
 export { isRemoteAgent };
 
@@ -61,7 +61,7 @@ onHost(HOST.claudePlan, m => {
 // The account a server's or WSL's Claude in a terminal runs on, once its session starts.
 onHost(HOST.claudeAccount, m => {
   const tab = state.tabs.get(m.id);
-  if (!tab) return;
+  if (!tab || !accountFromSession(tab, m.session)) return;
   const before = accountKey(tab, pc);
   tab.account = { org: m.org ?? null, billing: m.billing ?? null, plan: m.plan ?? null, machine: m.machine ?? null };
   const now = accountKey(tab, pc);

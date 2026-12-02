@@ -46,6 +46,15 @@ export function accountKey(tab, pc) {
 }
 
 /**
+ * Whether an account a server's Claude reported is for the session its terminal runs now. The hook reads the account
+ * in the background, so one session's may come after the next session started; a report without a session, or before
+ * the terminal's session is known, is taken.
+ * @param {Tab} tab
+ * @param {string | null | undefined} session the session the account was read for
+ */
+export const accountFromSession = (tab, session) => !session || !tab.agent?.session || tab.agent.session === session;
+
+/**
  * The entry for an account, made when missing.
  * @param {Map<string, AccountState>} accounts
  * @param {string} key
