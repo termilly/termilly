@@ -11,9 +11,8 @@
 /** @typedef {{ fiveHour: PlanWindow | null, sevenDay: PlanWindow | null, at: number }} PlanLimits */
 /**
  * An account as `claude auth status` tells it. org: its organization's id; billing: 'plan' (limits) or 'api' (pays per
- * prompt); plan: its name ("max"); machine: where a server's Claude runs ("user@host", a WSL distribution after a slash);
- * session: the session it was read for.
- * @typedef {{ org?: string | null, billing?: string | null, plan?: string | null, machine?: string | null, session?: string | null }} Account
+ * prompt); plan: its name ("max"); machine: where a server's Claude runs ("user@host", a WSL distribution after a slash).
+ * @typedef {{ org?: string | null, billing?: string | null, plan?: string | null, machine?: string | null }} Account
  */
 /**
  * What's known of one account: its limits and when they came, its plan's name and how it pays.
@@ -47,18 +46,13 @@ export function accountKey(tab, pc) {
 }
 
 /**
- * Whether an account a server's Claude reported is for the session its terminal runs now. The hook reads the account
- * in the background, so one session's may come after the next session started, or even ended. A report without a
- * session is taken, as is one before any session is known.
- * @param {Tab} tab
+ * Whether an account a server's Claude reported is for the terminal's last session. The hook reads the account in the
+ * background, so one session's may come after the next session started, or even ended. A report without a session is
+ * taken, as is one before the terminal reported any session.
+ * @param {string | null | undefined} latest the last session the terminal's agent reported, running or ended
  * @param {string | null | undefined} session the session the account was read for
  */
-export function accountFromSession(tab, session) {
-  if (!session) return true;
-  // The session running now; once it has ended, the one the terminal's account was reported for.
-  const latest = tab.agent?.session ?? tab.account?.session;
-  return !latest || latest === session;
-}
+export const accountFromSession = (latest, session) => !session || !latest || latest === session;
 
 /**
  * The entry for an account, made when missing.

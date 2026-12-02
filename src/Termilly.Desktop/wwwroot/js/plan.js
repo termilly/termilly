@@ -6,7 +6,7 @@
 
 import { HOST } from './protocol.js';
 import { onHost } from './host.js';
-import { state, emit, EVENTS } from './store.js';
+import { state, on, emit, EVENTS } from './store.js';
 import { AGENT_KIND } from './constants.js';
 import { accountKey, accountFromSession, accountState, keepLimits, moveAccount, claudeLimitsFor, subscribedFor, refreshedHere, isRemoteAgent } from './planchoice.js';
 
@@ -28,6 +28,8 @@ let pc = null;
 let authMethod = null;
 /** @type {PlanLimits | null} */
 let codexLimits = null;
+/** The last session each terminal's agent reported, kept after it ends (accountFromSession). @type {Map<string, string>} */
+const lastSession = new Map();
 
 /** @param {{ fiveHour?: PlanWindow | null, sevenDay?: PlanWindow | null }} m */
 const limitsOf = m => ({ fiveHour: m.fiveHour ?? null, sevenDay: m.sevenDay ?? null, at: Date.now() });
@@ -58,12 +60,17 @@ onHost(HOST.claudePlan, m => {
   emit(EVENTS.planChanged);
 });
 
+onHost(HOST.agent, m => {
+  if (m.session) lastSession.set(m.id, m.session);
+});
+on(EVENTS.tabClosed, tab => { if (tab) lastSession.delete(tab.id); });
+
 // The account a server's or WSL's Claude in a terminal runs on, once its session starts.
 onHost(HOST.claudeAccount, m => {
   const tab = state.tabs.get(m.id);
-  if (!tab || !accountFromSession(tab, m.session)) return;
+  if (!tab || !accountFromSession(lastSession.get(tab.id), m.session)) return;
   const before = accountKey(tab, pc);
-  tab.account = { org: m.org ?? null, billing: m.billing ?? null, plan: m.plan ?? null, machine: m.machine ?? null, session: m.session ?? null };
+  tab.account = { org: m.org ?? null, billing: m.billing ?? null, plan: m.plan ?? null, machine: m.machine ?? null };
   const now = accountKey(tab, pc);
   // Only a terminal's own limits follow it: a machine's may be another account's.
   if (before.startsWith('tab:')) moveAccount(accounts, before, now);
