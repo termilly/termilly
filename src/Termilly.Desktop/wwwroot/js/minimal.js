@@ -75,7 +75,7 @@ function applyLayout() {
   const changed = body.dataset.layout !== now || body.dataset.paneNames !== names;
   body.dataset.layout = now;
   body.dataset.paneNames = names;
-  // How a tab group marks its shown tab (css/terminals.css draws it, in Normal only).
+  // How a tab group marks its shown tab (css/terminals.css draws it, in both layouts).
   body.dataset.tabMark = state.settings.interface.tabMark ?? tabMark.default;
   for (const [name, value] of CRUMB_BUTTON) {
     if (minimal) crumb.setAttribute(name, value); else crumb.removeAttribute(name);

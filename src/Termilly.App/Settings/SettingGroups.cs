@@ -99,7 +99,7 @@ internal sealed record InterfaceSettings
     public string Layout { get; init; } = SettingValues.Layout.Default;
     /// <summary>In Minimal, a terminal's name on a line over it or on a bar shown on hover (<see cref="SettingValues.PaneNames"/>).</summary>
     public string PaneNames { get; init; } = SettingValues.PaneNames.Default;
-    /// <summary>In Normal, how a tab group marks its shown tab (<see cref="SettingValues.TabMark"/>).</summary>
+    /// <summary>How a tab group marks its shown tab (<see cref="SettingValues.TabMark"/>).</summary>
     public string TabMark { get; init; } = SettingValues.TabMark.Default;
     /// <summary>Each workspace's colour dot: in the sidebar (Normal) and on the dock's workspace button (Minimal).</summary>
     public bool WorkspaceDots { get; init; } = true;
