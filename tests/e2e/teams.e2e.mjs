@@ -407,6 +407,25 @@ step('a member\'s eye shows its terminal on the page and hides it; unfolded in t
   await app.screenshot('members-in-sidebar');
 });
 
+step('a server\'s cost printed in a member\'s terminal shows on that terminal but never counts against the run', async () => {
+  const seen = await app.eval(async (t, usd) => {
+    const { teams } = await t.import('teamstate.js');
+    const { state } = await t.import('store.js');
+    const run = teams.runs.at(-1);
+    const member = run.members.find(m => m.pane && state.tabs.get(m.pane)?.view?.term);
+    const tab = state.tabs.get(member.pane);
+    const before = run.cost;
+    // What termilly-hook.sh prints on a server: anything run in the terminal can print the same.
+    const report = btoa(JSON.stringify({ cost: { usd }, ...(member.session ? { session: member.session } : {}) }));
+    await new Promise(r => tab.view.term.write(`\x1b]1337;TermillyHook=1;StatusLine;${report}\x07`, r));
+    for (let i = 0; i < 50 && tab.cost?.usd !== usd; i++) await new Promise(r => setTimeout(r, 100));
+    await new Promise(r => setTimeout(r, 1500)); // the run's state comes back from the host after the report
+    return { before, after: teams.runs.at(-1).cost, shown: tab.cost?.usd ?? null };
+  }, 9);
+  assert.equal(seen.shown, 9, 'the terminal did not show the reported cost');
+  assert.equal(seen.after, seen.before, 'a cost printed in a member\'s terminal counted against the run');
+});
+
 step('mock-ups to pick from and a task with no report can be answered in the notification center too', async () => {
   // Neither comes up with the fake members, so each is put in the run as the host would send it, and taken out again.
   const rows = await app.eval(async t => {
