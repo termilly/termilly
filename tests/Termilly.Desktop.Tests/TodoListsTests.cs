@@ -24,11 +24,11 @@ public sealed class TodoListsTests : IDisposable
     }
 
     private static JsonElement PageState(string wsTasks, string tabTasks, int? tabRev = null) =>
-        JsonDocument.Parse($$"""
+        JsonElement.Parse($$"""
         { "version": 1,
           "workspaces": [ { "id": "w1", "name": "termilly", "tasks": {{wsTasks}} } ],
           "tabs": [ { "id": "t1", "wsId": "w1", "tasks": {{tabTasks}}{{(tabRev is { } r ? $", \"tasksRev\": {r}" : "")}} } ] }
-        """).RootElement.Clone();
+        """);
 
     [Fact]
     public void Before_anything_is_kept_the_saved_workspaces_are_used_as_they_are()

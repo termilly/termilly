@@ -49,7 +49,7 @@ public sealed class TeamSaveAnswerTests : IDisposable
     /// <summary>The page's answer to the request: its error, null when written.</summary>
     private string? Answer()
     {
-        var done = _sink.Sent.Select(json => JsonDocument.Parse(json).RootElement)
+        var done = _sink.Sent.Select(json => JsonElement.Parse(json))
             .Single(m => m.GetProperty(HostMessage.TypeProperty).GetString() == ToPage.TeamDone.Type);
         Assert.Equal(RequestId, done.GetProperty("requestId").GetString());
         var error = done.GetProperty("error");
