@@ -303,3 +303,35 @@ test('as tabs: a terminal set aside is never the tab shown, a team\'s page keeps
     await app?.stop({ failed });
   }
 });
+
+/** A tab in a group's strip, by its terminal's name. */
+const stripTabOf = (app, name) => app.eval(async (t, name) => {
+  const { state } = await t.import('store.js');
+  return `.strip-tab[data-tab="${[...state.tabs.values()].find(tab => tab.name === name)?.id}"]`;
+}, name);
+
+test('a click on a tab in a group shows its terminal (Linux drags tabs with the system\'s drag and drop)', async () => {
+  let app, failed = true;
+  try {
+    app = await startApp({ name: 'tab-click' });
+    await app.waitFor('.pane .xterm');
+    await app.eval(async t => {
+      [...(await t.import('store.js')).state.tabs.values()][0].name = 'one';
+      (await t.import('preferences.js')).updateSettings('terminal', { newTerminals: 'tab' });
+    });
+    await open(app, 'two');
+    await app.waitFor(SHOWN_TAB);
+    assert.deepEqual(await layout(app), { tree: '{one,two*}', inUse: 'two' });
+
+    await app.click(await stripTabOf(app, 'one'));
+    await until(async () => (await layout(app)).inUse === 'one', 'the clicked tab shown');
+    assert.deepEqual(await layout(app), { tree: '{one*,two}', inUse: 'one' });
+
+    // Its close button closes it, and doesn't show it first.
+    await app.click(`${await stripTabOf(app, 'two')} .strip-close`);
+    await until(async () => (await layout(app)).tree === 'one', 'the closed tab gone');
+    failed = false;
+  } finally {
+    await app?.stop({ failed });
+  }
+});

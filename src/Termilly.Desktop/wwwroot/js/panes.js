@@ -1349,6 +1349,13 @@ function wireSystemDrag(tab, header) {
     setTimeout(() => { if (systemDragged?.tab === tab && !tab.detached) enterMain(systemDragged); });
   });
   header.addEventListener('dragend', e => endSystemDrag(e));
+  // Shown and in use when clicked, as the pointer drag's press does elsewhere. On a click, not the press: changing the
+  // page as the press starts can cancel the system's drag, and a drag ends with no click.
+  header.addEventListener('click', e => {
+    const at = targetOf(e);
+    if (at.closest('button, input') || (header.classList.contains(STRIP_TAB) && at.closest(PANE_HEADER))) return;
+    focusTab(tab);
+  });
 }
 
 /**
