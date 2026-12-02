@@ -31,6 +31,8 @@ internal static partial class RemoteIntegration
     private const string FishScript = "termilly.fish";
     private const string HookScript = "termilly-hook.sh";
     private const string Uninstaller = "uninstall.sh";
+    /// <summary>Claude Code's settings with the hooks but not the status line, for a host without python3.</summary>
+    private const string HooksOnlySettings = "claude-hooks.json";
     /// <summary>Claude Code's settings with Termilly's hooks, as installed in ~/.termilly.</summary>
 
     [GeneratedRegex(@"^TERMILLY_REMOTE_VERSION=(\d+)", RegexOptions.Multiline)]
@@ -69,6 +71,7 @@ internal static partial class RemoteIntegration
             Add(name, File.ReadAllText(Path.Combine(folder, name)));
         }
         Add(AgentFiles.ClaudeSettings, ClaudeHookSettings.ForRemote());
+        Add(HooksOnlySettings, ClaudeHookSettings.ForRemote(statusLine: false));
         text.Append("chmod +x \"$d/termilly-hook.sh\" \"$d/uninstall.sh\"\n");
         text.Append("""
             line='[ -f "$HOME/.termilly/termilly.sh" ] && . "$HOME/.termilly/termilly.sh"'

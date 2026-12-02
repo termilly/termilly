@@ -146,6 +146,8 @@ interface AgentInfo {
   heldDone?: boolean;
   /** Which agent it is: one of AGENT_KIND (Claude Code when not said). */
   kind?: string;
+  /** It reports through the terminal (a server, WSL), not on this PC: it may be signed in to another account. */
+  remote?: boolean;
 }
 
 /** A terminal's pane: its element, header and body, and xterm with its fit add-on (js/panes.js, js/terminals.js). */
@@ -278,8 +280,12 @@ interface Tab {
   status?: string | null;
   /** The files Claude changed in it (js/changes.js). */
   changes?: import('../wwwroot/js/changes.js').ChangedFile[];
+  /** The Claude account a server's or WSL's Claude in it runs on, as it said when its session started (js/plan.js). */
+  account?: import('../wwwroot/js/planchoice.js').Account | null;
   /** What its agent's session has cost, as Claude reported (js/cost.js). */
   cost?: { usd: number; durationMs: number | null; session: string | null } | null;
+  /** Each session's last cost total in it, so the day's totals add only what each grew by (js/sessioncost.js). */
+  costSeen?: Record<string, number>;
   /** The last notification sent for it (js/notify.js). */
   notified?: string | null;
   /** The last news sent to the phones for it (js/notify.js). */

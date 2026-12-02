@@ -86,11 +86,21 @@ internal static class ClaudeHookSettings
 
     /// <summary>
     /// The settings file for Claude Code on a remote host (see RemoteIntegration): the same hooks, run by
-    /// ~/.termilly/termilly-hook.sh, which reports them through the terminal instead of the pipe.
+    /// ~/.termilly/termilly-hook.sh, which reports them through the terminal instead of the pipe. With
+    /// <paramref name="statusLine"/>, its status line too, which reports the session's limits, context and cost the same
+    /// way and runs the user's own status line. It needs python3 to read the user's, so a host without it gets the file
+    /// without (the claude function picks), and keeps the status line it had.
     /// </summary>
-    public static string ForRemote() =>
-        new JsonObject { [Keys.Hooks] = Hooks($"\"$HOME/.termilly/termilly-hook.sh\" {HookCommands.Hook} {AgentHooks.Version}") }
-            .ToJsonString(Indented);
+    public static string ForRemote(bool statusLine = true)
+    {
+        const string Script = "\"$HOME/.termilly/termilly-hook.sh\"";
+        var settings = new JsonObject { [Keys.Hooks] = Hooks($"{Script} {HookCommands.Hook} {AgentHooks.Version}") };
+        if (statusLine)
+        {
+            settings[Keys.StatusLine] = new JsonObject { [Keys.Type] = Keys.Command, [Keys.Command] = $"{Script} {HookCommands.StatusLine} {AgentHooks.Version}" };
+        }
+        return settings.ToJsonString(Indented);
+    }
 
     /// <summary>A hooks section with <paramref name="command"/> plus the event's name for every event Termilly listens to.</summary>
     private static JsonObject Hooks(string command)

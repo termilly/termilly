@@ -266,7 +266,39 @@ public sealed class AgentHooksTests : IDisposable
     public void The_plan_is_read_without_the_account_details()
     {
         var plan = ClaudePlan.Parse("""{ "loggedIn": true, "authMethod": "claude.ai", "email": "a@b.c", "orgName": "Org", "subscriptionType": "max" }""");
-        Assert.Equal(new ClaudePlan.Info("max", "claude.ai"), plan);
+        Assert.Equal(new ClaudePlan.Info("max", "claude.ai", null, ClaudeAccount.Billings.Plan), plan);
+    }
+
+    [Fact]
+    public void The_account_is_its_organization_and_how_it_pays_never_the_email()
+    {
+        const string org = "a95fb640-86c9-4af8-9432-a0e406a8cbfa";
+        var plan = ClaudePlan.Parse($$"""{ "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "firstParty", "email": "a@b.c", "orgId": "{{org}}", "subscriptionType": "max" }""");
+        Assert.Equal(new ClaudePlan.Info("max", "claude.ai", org, ClaudeAccount.Billings.Plan), plan);
+
+        var apiKey = ClaudePlan.Parse("""{ "loggedIn": true, "authMethod": "api_key", "apiProvider": "firstParty", "orgId": "not a guid" }""");
+        Assert.Equal(new ClaudePlan.Info(null, "api_key", null, ClaudeAccount.Billings.Api), apiKey);
+        var bedrock = ClaudePlan.Parse("""{ "loggedIn": true, "authMethod": "third_party", "apiProvider": "bedrock" }""");
+        Assert.Equal(ClaudeAccount.Billings.Api, bedrock!.Billing);
+        // A long-lived token names no plan: how it pays can't be told.
+        Assert.Null(ClaudePlan.Parse("""{ "loggedIn": true, "authMethod": "oauth_token", "apiProvider": "firstParty" }""")!.Billing);
+    }
+
+    [Fact]
+    public void A_servers_account_is_kept_only_where_it_is_what_it_should_be()
+    {
+        static string Base64(string text) => Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes(text));
+        var sent = Base64("""{"session":"s1","account":{"org":"A95FB640-86C9-4AF8-9432-A0E406A8CBFA","billing":"plan","plan":"max","machine":"me@box/Ubuntu"}}""");
+        var e = AgentHooks.ParseRemote("tab-1", "Account", sent)!;
+        Assert.Equal("Account", e.Event);
+        Assert.Equal("s1", e.Session);
+        Assert.Equal(new ClaudeAccount("a95fb640-86c9-4af8-9432-a0e406a8cbfa", "plan", "max", "me@box/Ubuntu"), e.Account);
+        Assert.Null(AgentHooks.StateFor(e)); // it changes nothing about what the agent does
+
+        // Anything printed in the terminal can send this: odd fields are dropped, the rest stays.
+        var odd = Base64("""{"account":{"org":"../../x","billing":"free","plan":"<b>max</b>","machine":"me\u001b]0;x\u0007"}}""");
+        Assert.Equal(new ClaudeAccount(null, null, null, null), AgentHooks.ParseRemote("t", "Account", odd)!.Account);
+        Assert.Null(AgentHooks.ParseRemote("t", "Stop", Base64("{}"))!.Account);
     }
 
     // ---- What reaches the app ----
