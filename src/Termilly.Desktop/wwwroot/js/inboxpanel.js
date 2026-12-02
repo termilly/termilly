@@ -24,9 +24,8 @@ import { isShortcut, KEY_ID } from './keymap.js';
 import { byId, targetOf, dockRight, fillDockedPanel, titleIconHtml, WORKSPACE_ID } from './dom.js';
 import { SECOND_MS } from './util.js';
 import { teamsFeedHtml, teamFeedClick, teamsWaiting, keepTeamDraft } from './teaminbox.js';
-
-/** The notification center's tabs: what terminals and agents said, and what agent teams need (js/teaminbox.js). */
-const INBOX_TAB = Object.freeze({ terminals: 'terminals', teams: 'teams' });
+import { liveRuns } from './teamstate.js';
+import { INBOX_TAB, shownTab, tabsShown } from './inboxtabs.js';
 
 const ACTION = Object.freeze({ clearAll: 'clearAll', close: 'close' });
 /** A row, its main button, a text box in it, and the list of groups. */
@@ -130,28 +129,30 @@ function draw() {
   const folded = new Set(state.inbox.folded ?? []);
   const groups = groupsOf(all.filter(e => passes(e, filter)));
   const empty = all.length ? EMPTY[/** @type {keyof typeof EMPTY} */ (filter)] : EMPTY.all;
+  const runs = liveRuns().length;
+  const onTeams = shownTab(state.inbox.tab, runs) === INBOX_TAB.teams;
   fillDockedPanel(panel, `
     <div class="files-head">
       ${titleIconHtml(button)}
       <span class="files-title">Notifications <span class="files-ws">${all.length}</span></span>
       <span class="files-tools">
-        <button class="pane-btn" data-inbox="${ACTION.clearAll}" data-f="${ACTION.clearAll}" title="Clear all"${all.some(e => !e.waiting) ? '' : ' disabled'}${state.inbox.tab === INBOX_TAB.teams ? ' hidden' : ''}>${ICONS.trash}</button>
+        <button class="pane-btn" data-inbox="${ACTION.clearAll}" data-f="${ACTION.clearAll}" title="Clear all"${all.some(e => !e.waiting) ? '' : ' disabled'}${onTeams ? ' hidden' : ''}>${ICONS.trash}</button>
         <button class="pane-btn" data-inbox="${ACTION.close}" data-f="${ACTION.close}" title="Close (${KEYS_TEXT})">${ICONS.close}</button>
       </span>
     </div>
-    ${tabsHtml()}
+    ${tabsShown(runs) ? tabsHtml(onTeams) : ''}
     <div class="inbox-feed">
-      ${state.inbox.tab === INBOX_TAB.teams ? teamsFeedHtml(memberRowsHtml) : `${filtersHtml(filter)}
+      ${onTeams ? teamsFeedHtml(memberRowsHtml) : `${filtersHtml(filter)}
       ${groups.map(g => groupHtml(g, folded.has(g.id))).join('') || `<div class="inbox-empty">${empty}</div>`}`}
     </div>`);
   /** @type {HTMLElement} */ (panel.querySelector(FEED)).scrollTop = scroll;
   giveFocusBack(was);
 }
 
-/** The Terminals and Teams tabs, the Teams one with what waits on you there. */
-function tabsHtml() {
+/** The Terminals and Teams tabs, the Teams one with what waits on you there. @param {boolean} onTeams */
+function tabsHtml(onTeams) {
   const waiting = teamsWaiting() + memberCount();
-  const onTab = (/** @type {string} */ tab) => ((state.inbox.tab ?? INBOX_TAB.terminals) === tab ? ' on' : '');
+  const onTab = (/** @type {string} */ tab) => ((onTeams ? INBOX_TAB.teams : INBOX_TAB.terminals) === tab ? ' on' : '');
   return `<div class="seg inbox-tabs"><button data-inbox-tab="${INBOX_TAB.terminals}" class="${onTab(INBOX_TAB.terminals)}">Terminals</button>
     <button data-inbox-tab="${INBOX_TAB.teams}" class="${onTab(INBOX_TAB.teams)}">Teams${waiting ? ` <span class="tm-need">${waiting}</span>` : ''}</button></div>`;
 }
