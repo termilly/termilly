@@ -25,8 +25,9 @@ const LINK_PATTERNS = [
   { re: /\b(?:Updated|Created|Wrote \d+ lines? to)\s+([^\s,]+)/g, group: 1 },
   // A relative path with a folder and an extension (src/a.ts, ..\b\c.cs:12), with an optional :line:column; before
   // the general path patterns, so it keeps its line number. Never from inside a word, a Windows short name's "~1"
-  // included (C:\Users\ALEKSA~1.MIL\...), or it would cut the absolute path it's part of.
-  { re: /(?<![\w/\\.:-]|\w~)((?:\.{1,2}[\\/])?(?:[\w.@-]+[\\/])+[\w.@-]+\.[A-Za-z0-9]{1,10}(?::\d+(?::\d+)?)?)/g, group: 1 },
+  // included (C:\Users\ALEKSA~1.MIL\..., ABC-~1), or it would cut the absolute path it's part of; a "~" after a space
+  // or another "~" (Markdown's ~~strikethrough~~) is left alone.
+  { re: /(?<![\w/\\.:-]|[^\s~]~)((?:\.{1,2}[\\/])?(?:[\w.@-]+[\\/])+[\w.@-]+\.[A-Za-z0-9]{1,10}(?::\d+(?::\d+)?)?)/g, group: 1 },
   ...PATH_PATTERNS,
 ];
 

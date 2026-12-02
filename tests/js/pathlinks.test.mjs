@@ -12,6 +12,12 @@ test('a Windows path with a short (8.3) folder name is found whole', () => {
   assert.deepEqual(texts(`Saved to ${path}.`), [path]);
 });
 
+test('a short name with punctuation before its "~" is found whole too', () => {
+  for (const path of [String.raw`C:\Users\ABC-~1.MIL\AppData\Local\Temp\netmon.csv`, String.raw`C:\$WIN_~1\logs\setup.log`]) {
+    assert.deepEqual(texts(path), [path]);
+  }
+});
+
 test('a relative path in Markdown strikethrough is still found', () => {
   assert.deepEqual(texts('~~src/app.ts~~'), ['src/app.ts']);
 });
