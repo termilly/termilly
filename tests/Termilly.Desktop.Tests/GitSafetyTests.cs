@@ -111,6 +111,50 @@ public sealed class GitSafetyTests : IDisposable
     }
 
     [Fact]
+    public void Snapshot_with_many_kept_does_not_read_each_one()
+    {
+        // Implement waits for this snapshot before typing the agent's command: reading every kept snapshot (two git
+        // runs each) held a new terminal's claude for seconds.
+        var initial = Take();
+        var prefix = initial.Id[..(initial.Id.LastIndexOf('/') + 1)];
+        var hash = Git("rev-parse", initial.Id);
+        var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+        for (var i = 1; i < GitSnapshots.MaxSnapshots; i++)
+        {
+            Git("update-ref", prefix + (now - i), hash);
+        }
+        File.WriteAllText(FilePath, "changed");
+        var counting = new CountingProcessRunner(TestServices.Runner);
+
+        var snapshot = GitSnapshots.Take(_root, SnapshotReasons.AgentStart, new LocalGitRunner(counting));
+
+        Assert.NotNull(snapshot);
+        Assert.InRange(counting.Runs, 1, MaxGitRunsPerSnapshot);
+        Assert.Equal(GitSnapshots.MaxSnapshots, GitSnapshots.List(_root, Runner).Count);
+        Assert.Equal(snapshot.Id, GitSnapshots.List(_root, Runner)[0].Id);
+    }
+
+    /// <summary>A snapshot's own git runs (tree, compare, commit, ref, expiry, read back), however many are kept.</summary>
+    private const int MaxGitRunsPerSnapshot = 20;
+
+    private sealed class CountingProcessRunner(IProcessRunner inner) : IProcessRunner
+    {
+        public int Runs { get; private set; }
+
+        public ProcessResult Run(ProcessRequest request)
+        {
+            Runs++;
+            return inner.Run(request);
+        }
+
+        public Task<ProcessResult> RunAsync(ProcessRequest request, CancellationToken cancel = default)
+        {
+            Runs++;
+            return inner.RunAsync(request, cancel);
+        }
+    }
+
+    [Fact]
     public void Snapshot_linked_worktree_has_its_own_namespace()
     {
         var linked = _root + "-linked";
