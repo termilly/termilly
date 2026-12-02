@@ -87,15 +87,11 @@ test('costs are API value per account: a plan, unless it pays per prompt', () =>
 });
 
 test('a late account report from a session the terminal has left is ignored', () => {
-  // The server's hook reads the account in the background: a new session may start before the old one's comes.
-  const server = /** @type {any} */ ({ id: '2', agent: { remote: true, session: 's2' } });
-  assert.equal(accountFromSession(server, 's1'), false, 'the old session\'s account replaced the new one\'s');
-  assert.equal(accountFromSession(server, 's2'), true);
+  // The server's hook reads the account in the background: a new session may start, and even end, before the old
+  // one's comes. What counts is the terminal's last session, running or not.
+  assert.equal(accountFromSession('s2', 's1'), false, 'the old session\'s account replaced the new one\'s');
+  assert.equal(accountFromSession('s2', 's2'), true, 'a session that ended before its account came lost it');
   // Before any session is known, or a report without one (an older server), it's taken as it is today.
-  assert.equal(accountFromSession(/** @type {any} */ ({ id: '3', agent: { remote: true } }), 's1'), true);
-  assert.equal(accountFromSession(server, null), true);
-  // After the newer session ended (no agent now), the older one's report still doesn't replace the newer one's account.
-  const ended = /** @type {any} */ ({ id: '4', agent: null, account: { org: 'B', session: 's2' } });
-  assert.equal(accountFromSession(ended, 's1'), false, 'an ended session\'s account was replaced by an older one\'s');
-  assert.equal(accountFromSession(/** @type {any} */ ({ id: '5', agent: null, account: null }), 's1'), true);
+  assert.equal(accountFromSession(null, 's1'), true);
+  assert.equal(accountFromSession('s2', null), true);
 });
