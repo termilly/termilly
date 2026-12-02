@@ -8,6 +8,7 @@ import { PAGE } from './protocol.js';
 import { focusedTab } from './panes.js';
 import { find, XTERM_SCREEN } from './dom.js';
 import { findWebLinks } from './webaddress.js';
+import { PATH_PATTERNS } from './pathlinks.js';
 import { systemClipboard } from './sysclipboard.js';
 
 /**
@@ -21,14 +22,11 @@ import { systemClipboard } from './sysclipboard.js';
 
 /** A web address's kind: its addresses come from webaddress.js, as the terminal's links do, Markdown markers dropped. */
 const URL_KIND = 'url';
+/** @type {Array<{ kind: string, re: RegExp, group?: number }>} */
 const KINDS = [
-  // C:\..., C:/... (as Node, Git and many tools print it) or \\server\...
-  { kind: 'path', re: /(?:\b[A-Za-z]:[\\/]|\\\\)[^\s"'<>|*?]+/g },
-  { kind: 'path', re: /(?:^|[\s(])((?:~|\.{1,2})?\/[\w.\-@+]+(?:\/[\w.\-@+]+)+)/g, group: 1 },
+  ...PATH_PATTERNS,
   { kind: 'hash', re: /\b[0-9a-f]{7,40}\b/g },
 ];
-/** The file path patterns, shared with the change preview's Ctrl+click links (js/changes.js). */
-export const PATH_PATTERNS = KINDS.filter(k => k.kind === 'path');
 const LETTERS = 'asdfghjklqwertyuiopzxcvbnm';
 /** The fewest characters a hint's text has (shorter matches aren't worth a label). */
 const MIN_HINT_LENGTH = 3;
