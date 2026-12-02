@@ -284,6 +284,25 @@ public sealed class TeamEngineTests
     }
 
     [Fact]
+    public void Another_session_in_a_members_terminal_never_speaks_for_it()
+    {
+        var run = Planned();
+        _engine.ApprovePlan(run.Id);
+        _engine.MemberOpened(run.Id, "b1", "p-b1");
+        _engine.AgentState("p-b1", "working", "s1", null);
+        _view.Asked.Clear();
+
+        // What the builder runs (a test starting a fake agent, a nested claude) inherits its terminal and reports as it.
+        _engine.AgentState("p-b1", "done", "nested", null);
+        _engine.AgentState("p-b1", "working", "nested", null);
+        _engine.AgentState("p-b1", "done", "nested", null);
+
+        Assert.DoesNotContain(_terms.Typed, t => t.Pane == "p-b1");
+        Assert.Empty(_view.Asked);
+        Assert.Equal("s1", run.Members.Single(m => m.Id == "b1").Session);
+    }
+
+    [Fact]
     public void A_builder_that_stops_without_a_report_is_reminded_once_then_you_are_asked()
     {
         var run = Planned();
