@@ -63,7 +63,7 @@ onHost(HOST.claudeAccount, m => {
   const tab = state.tabs.get(m.id);
   if (!tab || !accountFromSession(tab, m.session)) return;
   const before = accountKey(tab, pc);
-  tab.account = { org: m.org ?? null, billing: m.billing ?? null, plan: m.plan ?? null, machine: m.machine ?? null };
+  tab.account = { org: m.org ?? null, billing: m.billing ?? null, plan: m.plan ?? null, machine: m.machine ?? null, session: m.session ?? null };
   const now = accountKey(tab, pc);
   // Only a terminal's own limits follow it: a machine's may be another account's.
   if (before.startsWith('tab:')) moveAccount(accounts, before, now);
