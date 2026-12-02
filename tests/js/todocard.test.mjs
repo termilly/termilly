@@ -9,7 +9,7 @@ globalThis.window = /** @type {any} */ ({ addEventListener() {}, external: { rec
 globalThis.document = /** @type {any} */ ({ documentElement: { dataset: {} }, addEventListener() {}, querySelector: () => null, querySelectorAll: () => [] });
 globalThis.localStorage = /** @type {any} */ ({ getItem: () => null, setItem() {} });
 globalThis.addEventListener = () => {};
-const { teamRowHtml } = await import('../../src/Termilly.Desktop/wwwroot/js/todocard.js');
+const { teamRowHtml, pickTeam, startPicked } = await import('../../src/Termilly.Desktop/wwwroot/js/todocard.js');
 
 const MANAGE = 'Manage teams';
 const team = () => {};
@@ -38,4 +38,27 @@ test('without a way to manage teams, the row is as before', () => {
 test('a step, which no team takes, gets no team row', () => {
   assert.equal(teamRowHtml({ teams: [], team }), '');
   assert.equal(teamRowHtml({ teams: [], manageTeams }), '');
+});
+
+test('a team clicked is picked and shown pressed, not started', () => {
+  const two = [...builders, { id: 't2', name: 'Reviewers' }];
+  const html = teamRowHtml({ teams: two, team, manageTeams, picked: 't1' });
+  assert.match(html, /class="btn small on" data-card="team" data-team="t1" aria-pressed="true">Builders</);
+  assert.match(html, /class="btn small" data-card="team" data-team="t2" aria-pressed="false">Reviewers</);
+});
+
+test('clicking a team picks it, clicking it again lets it go, another takes its place', () => {
+  assert.equal(pickTeam(null, 't1'), 't1');
+  assert.equal(pickTeam('t1', 't1'), null);
+  assert.equal(pickTeam('t1', 't2'), 't2');
+});
+
+test('Start starts the picked team, or the plan when no team is picked', () => {
+  /** @type {string[]} */
+  const calls = [];
+  const options = { start: (/** @type {any} */ plan, /** @type {boolean} */ keep) => calls.push(`plan ${plan.run} ${keep}`), team: (/** @type {string} */ id) => calls.push(`team ${id}`) };
+  const plan = /** @type {any} */ ({ run: 'terminal' });
+  startPicked(options, plan, true, 't1');
+  startPicked(options, plan, true, null);
+  assert.deepEqual(calls, ['team t1', 'plan terminal true']);
 });
