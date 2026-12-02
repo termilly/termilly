@@ -1,15 +1,29 @@
 // @ts-check
-// Which Claude plan limits a terminal shows, and whether its account is on a plan (plan.js keeps the figures). One
-// person may use several accounts, on other machines or switching when one runs out, and Claude Code's status line
-// doesn't say which: so a terminal shows what its own Claude last reported. Until then a terminal on this PC shows
-// what the refresh read for the account signed in here; one whose Claude reports from a server or WSL shows none,
-// since that may be another account.
+// Which Claude account a terminal runs on, and so which plan limits it shows and whether its costs are "API value"
+// (plan.js keeps the figures). One person may use several accounts, on other machines or switching when one runs out,
+// and Claude Code's status line doesn't say which: so limits are kept per account, and every terminal on one shows
+// them, whichever of them reported last. A terminal on this PC runs on the account signed in here (`claude auth
+// status`, which the refresh also asks); a server's or WSL's Claude says its own once its session starts
+// (shell/remote/termilly-hook.sh). An account is its organization's id; when that can't be told, terminals on one
+// machine share (this PC, one SSH host, one WSL distribution), and a server terminal that said nothing yet keeps its own.
 
 /** @typedef {{ used: number, resetsAt: number | null }} PlanWindow */
+/** @typedef {{ fiveHour: PlanWindow | null, sevenDay: PlanWindow | null, at: number }} PlanLimits */
 /**
- * session: the session whose status line reported them (none for the refresh's).
- * @typedef {{ fiveHour: PlanWindow | null, sevenDay: PlanWindow | null, at: number, session?: string | null }} PlanLimits
+ * An account as `claude auth status` tells it. org: its organization's id; billing: 'plan' (limits) or 'api' (pays per
+ * prompt); plan: its name ("max"); machine: where a server's Claude runs ("user@host", a WSL distribution after a slash).
+ * @typedef {{ org?: string | null, billing?: string | null, plan?: string | null, machine?: string | null }} Account
  */
+/**
+ * What's known of one account: its limits and when they came, its plan's name and how it pays.
+ * @typedef {{ limits: PlanLimits | null, plan: string | null, billing: string | null }} AccountState
+ */
+
+/** How an account pays (ClaudeAccount.Billings). */
+export const BILLING = Object.freeze({ plan: 'plan', api: 'api' });
+
+/** The key of this PC's account while its organization isn't known yet. */
+const THIS_PC = 'machine:';
 
 /**
  * Whether a terminal's Claude reports from a server or WSL (through the terminal), not on this PC.
@@ -18,35 +32,84 @@
 export const isRemoteAgent = tab => !!tab?.agent?.remote;
 
 /**
- * The limits a terminal's own Claude reported, while it still runs that session: after it, the terminal may run another
- * Claude signed in to another account (a switch after one ran out), whose figures come with its first status line.
+ * The key of the account a terminal's Claude runs on: its organization's, else its machine's, else (a server that
+ * said nothing yet) its own. Without a terminal, or for one on this PC, the account signed in here.
  * @param {Tab | null | undefined} tab
- * @returns {PlanLimits | null}
+ * @param {Account | null} pc the account signed in on this PC, once known
  */
-export function ownLimitsOf(tab) {
-  const own = tab?.planLimits;
-  if (!own) return null;
-  const now = tab?.agent?.session;
-  return !own.session || !now || own.session === now ? own : null;
+export function accountKey(tab, pc) {
+  if (!tab || !isRemoteAgent(tab)) return pc?.org ? `org:${pc.org}` : THIS_PC;
+  const a = tab.account;
+  if (a?.org) return `org:${a.org}`;
+  if (a?.machine) return `machine:${a.machine}`;
+  return `tab:${tab.id}`;
 }
 
 /**
- * The Claude limits a terminal shows: its own Claude's, else on this PC the account signed in here, else none.
- * @param {Tab | null | undefined} tab
- * @param {PlanLimits | null} local what the refresh read for this PC's account
- * @returns {PlanLimits | null}
+ * The entry for an account, made when missing.
+ * @param {Map<string, AccountState>} accounts
+ * @param {string} key
  */
-export const claudeLimitsFor = (tab, local) => ownLimitsOf(tab) ?? (isRemoteAgent(tab) ? null : local);
+export const accountState = (accounts, key) => {
+  let a = accounts.get(key);
+  if (!a) accounts.set(key, a = { limits: null, plan: null, billing: null });
+  return a;
+};
 
 /**
- * Whether a terminal's account is on a Pro or Max plan, so its costs are "API value": its own limits came, or on this
- * PC, the plan's name or the refresh's limits did. Without a terminal, this PC's account.
- * @param {Tab | null | undefined} tab
- * @param {string | null | undefined} subscription this PC's plan ('claude auth status')
- * @param {PlanLimits | null} local
+ * Limits that came for an account: kept unless it has newer ones.
+ * @param {Map<string, AccountState>} accounts
+ * @param {string} key
+ * @param {PlanLimits | null} limits
  */
-export function subscribedFor(tab, subscription, local) {
-  const own = ownLimitsOf(tab);
-  if (own?.fiveHour || own?.sevenDay) return true;
-  return !isRemoteAgent(tab) && !!(subscription || local?.fiveHour || local?.sevenDay);
+export function keepLimits(accounts, key, limits) {
+  const a = accountState(accounts, key);
+  if (limits && (!a.limits || a.limits.at <= limits.at)) a.limits = limits;
 }
+
+/**
+ * What an account turned out to be: what was kept under the key it had (this PC before its organization came, a
+ * server terminal before its account did) goes to its own, unless that has newer limits.
+ * @param {Map<string, AccountState>} accounts
+ * @param {string} from
+ * @param {string} to
+ */
+export function moveAccount(accounts, from, to) {
+  const old = accounts.get(from);
+  if (from === to || !old) return;
+  keepLimits(accounts, to, old.limits);
+  const now = accountState(accounts, to);
+  now.plan ??= old.plan;
+  now.billing ??= old.billing;
+  accounts.delete(from);
+}
+
+/**
+ * The Claude limits a terminal shows: its account's.
+ * @param {Tab | null | undefined} tab
+ * @param {Map<string, AccountState>} accounts
+ * @param {Account | null} pc
+ * @returns {PlanLimits | null}
+ */
+export const claudeLimitsFor = (tab, accounts, pc) => accounts.get(accountKey(tab, pc))?.limits ?? null;
+
+/**
+ * Whether a terminal's account is on a Pro, Max or Team plan, so its costs are "API value": unless it pays per prompt,
+ * its plan's name or its limits came. Without a terminal, this PC's account.
+ * @param {Tab | null | undefined} tab
+ * @param {Map<string, AccountState>} accounts
+ * @param {Account | null} pc
+ */
+export function subscribedFor(tab, accounts, pc) {
+  const a = accounts.get(accountKey(tab, pc));
+  if (!a || a.billing === BILLING.api) return false;
+  return !!(a.plan || a.billing === BILLING.plan || a.limits?.fiveHour || a.limits?.sevenDay);
+}
+
+/**
+ * Whether the refresh (which asks the account signed in on this PC) keeps a terminal's limits fresh: it runs on that
+ * account, here or on a server signed in to the same one.
+ * @param {Tab | null | undefined} tab
+ * @param {Account | null} pc
+ */
+export const refreshedHere = (tab, pc) => accountKey(tab, pc) === accountKey(null, pc);

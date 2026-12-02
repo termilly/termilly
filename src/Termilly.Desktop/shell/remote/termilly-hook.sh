@@ -8,6 +8,7 @@
 # sent (UserPromptSubmit) is passed on for My prompts, cut shorter than the local hook's to fit the report.
 # As the status line (Termilly.Agent/StatusLine.cs does the same on this PC) it reports the session's model, plan
 # limits, context and cost, then runs the user's own status line and prints what that prints.
+# Once a session starts it also reports the account it runs on (account below), in the background.
 
 # Sends one report to Termilly: the event and its message (JSON), base64 in an escape sequence on the terminal.
 report() {
@@ -180,4 +181,49 @@ if [ -z "$message" ]; then
 fi
 
 report "$event" "$message"
+
+# The account the session runs on, from `claude auth status`: its organization's id, whether it's on a plan or pays
+# per prompt, and the plan's name (never the e-mail); and this machine, which Termilly goes by when the account can't
+# be told. Terminals on one account share its plan limits. Run in the background, with nothing of the hook's open, so
+# Claude doesn't wait for it.
+account() {
+  if command -v timeout >/dev/null 2>&1; then
+    status=$(timeout 20 claude auth status --json 2>/dev/null)
+  else
+    status=$(claude auth status --json 2>/dev/null)
+  fi
+  machine="$(id -un 2>/dev/null)@$(uname -n 2>/dev/null)${WSL_DISTRO_NAME:+/$WSL_DISTRO_NAME}"
+  found=$(printf '%s' "$status" | python3 -c '
+import json, sys
+
+def text(o, k, n):
+    v = o.get(k) if isinstance(o, dict) else None
+    return v if isinstance(v, str) and 0 < len(v) <= n else None
+
+try:
+    s = json.loads(sys.stdin.read())
+except Exception:
+    s = {}
+if not isinstance(s, dict):
+    s = {}
+a = {"machine": sys.argv[1][:200], "org": text(s, "orgId", 100), "plan": text(s, "subscriptionType", 40)}
+provider = (text(s, "apiProvider", 100) or "").strip()
+if s.get("loggedIn") is True and (s.get("authMethod") == "api_key" or provider not in ("", "firstParty")):
+    a["billing"] = "api"
+elif a["plan"]:
+    a["billing"] = "plan"
+m = {"account": {k: v for k, v in a.items() if v}}
+try:
+    session = text(json.loads(sys.argv[2]), "session", 100)
+except Exception:
+    session = None
+if session:
+    m["session"] = session
+print(json.dumps(m, separators=(",", ":")))
+' "$machine" "$message" 2>/dev/null)
+  [ -n "$found" ] && report Account "$found"
+}
+if [ "$event" = SessionStart ] && command -v python3 >/dev/null 2>&1; then
+  ( account ) </dev/null >/dev/null 2>&1 &
+fi
 exit 0

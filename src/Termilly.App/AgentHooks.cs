@@ -13,11 +13,12 @@ namespace Termilly.Desktop;
 /// <see cref="File"/> is the file an edit tool changes, <see cref="Cwd"/> Claude's folder (edit and shell tools), and
 /// <see cref="Dirs"/> the folders of the paths a shell command names. For SessionStart: <see cref="Folder"/> the folder
 /// the session belongs to, as its shell sees it (also on a server). <see cref="Agent"/> is which agent reported it
-/// (AgentKinds: Claude Code or Codex).
+/// (AgentKinds: Claude Code or Codex). For Account (a server's): the <see cref="Account"/> its session runs on.
 /// </summary>
 internal sealed record AgentEvent(string Pane, string Event, string? Session, string? Tool, string? Message, string? Reason,
     string? File = null, string? Cwd = null, IReadOnlyList<string>? Dirs = null, string? Target = null, Subagent? Subagent = null,
-    StatusReport? Status = null, string? Folder = null, string? Prompt = null, string Agent = AgentKinds.Claude, ShellTask? Task = null);
+    StatusReport? Status = null, string? Folder = null, string? Prompt = null, string Agent = AgentKinds.Claude, ShellTask? Task = null,
+    ClaudeAccount? Account = null);
 
 /// <summary>
 /// A shell command an agent runs in the background: its call (ToolUseId), what it runs and why, and once started the
@@ -154,8 +155,8 @@ internal sealed class AgentHooks : IDisposable
     /// <summary>
     /// An event a remote host's hook reported through the terminal (shell/remote/termilly-hook.sh: the event and its
     /// message in base64); null for anything else. Whatever runs in a terminal can print this, so it only ever speaks
-    /// for its own terminal: the pane is <paramref name="pane"/>, and it carries no file, folders, limits or cost,
-    /// which only mean something on this PC.
+    /// for its own terminal: the pane is <paramref name="pane"/>, and it carries no file, folders or transcript, which
+    /// only mean something on this PC. Its status line's figures and its account are kept within bounds where they're read.
     /// </summary>
     public static AgentEvent? ParseRemote(string pane, string? hookEvent, string? base64)
     {
@@ -217,7 +218,8 @@ internal sealed class AgentHooks : IDisposable
                 Text(message, Fields.Reason), Text(message, Fields.File), Text(message, Fields.Cwd), Folders(message),
                 Text(message, Fields.Target), SubagentOf(message), AgentStatus.Of(message), Text(message, Fields.Folder),
                 Text(message, Fields.Prompt) is { } prompt && prompt.Length <= Termilly.Shared.HookMessage.MaxPrompt + 1 ? prompt : null,
-                Text(message, Fields.Agent) == AgentKinds.Codex ? AgentKinds.Codex : AgentKinds.Claude, ShellTask.Of(message, Text));
+                Text(message, Fields.Agent) == AgentKinds.Codex ? AgentKinds.Codex : AgentKinds.Claude, ShellTask.Of(message, Text),
+                ClaudeAccount.Of(message));
         }
         catch (Exception e) when (e is JsonException or FormatException or InvalidOperationException)
         {

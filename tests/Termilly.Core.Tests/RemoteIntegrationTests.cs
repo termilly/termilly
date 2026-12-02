@@ -512,6 +512,37 @@ public sealed class RemoteIntegrationTests : IDisposable
     }
 
     [Fact]
+    public async Task A_started_session_reports_its_account_but_never_the_email()
+    {
+        if (!OperatingSystem.IsLinux() || !File.Exists("/usr/bin/python3"))
+        {
+            return;
+        }
+        // A stand-in claude answering `claude auth status --json` as Claude Code 2.x does.
+        var bin = Directory.CreateDirectory(Path.Combine(_home, "bin")).FullName;
+        var fake = Path.Combine(bin, "claude");
+        File.WriteAllText(fake, """
+            #!/bin/sh
+            [ "$1 $2 $3" = "auth status --json" ] || exit 1
+            echo '{"loggedIn":true,"authMethod":"claude.ai","apiProvider":"firstParty","email":"me@example.com","orgId":"a95fb640-86c9-4af8-9432-a0e406a8cbfa","orgName":"me@example.com Organization","subscriptionType":"max"}'
+            """.Replace("\r", "", StringComparison.Ordinal));
+        File.SetUnixFileMode(fake, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        File.WriteAllText(Path.Combine(_home, "start.json"), """{"session_id":"abc","source":"startup","cwd":"/srv/app"}""");
+        var seen = await InTerminal(
+            $"PATH=\"{bin}:$PATH\" TERMILLY_TTY=$(tty) \"$HOME/.termilly/termilly-hook.sh\" hook 1 SessionStart < \"$HOME/start.json\"; sleep 2; echo done-$((2+2))\n",
+            "done-4");
+
+        var m = System.Text.RegularExpressions.Regex.Match(seen, "\e\\]1337;TermillyHook=1;Account;([A-Za-z0-9+/=]+)\a");
+        Assert.True(m.Success, seen.Replace("\e", "<ESC>"));
+        Assert.DoesNotContain("example.com", Encoding.UTF8.GetString(Convert.FromBase64String(m.Groups[1].Value)));
+        var e = AgentHooks.ParseRemote("tab", "Account", m.Groups[1].Value)!;
+        Assert.Equal("abc", e.Session);
+        Assert.Equal("a95fb640-86c9-4af8-9432-a0e406a8cbfa", e.Account!.Org);
+        Assert.Equal(("plan", "max"), (e.Account.Billing, e.Account.Plan));
+        Assert.Contains($"@{Environment.MachineName}", e.Account.Machine, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
     public async Task The_remote_status_line_reports_through_the_terminal_and_shows_the_users_own()
     {
         if (!OperatingSystem.IsLinux() || !File.Exists("/usr/bin/python3"))

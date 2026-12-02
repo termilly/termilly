@@ -2,13 +2,13 @@
 // Keeps the plans' 5-hour and weekly limits fresh in the status bar (Settings › Terminal › Status bar › Keep limits
 // up to date): while Termilly is in front and a terminal runs the agent, its limits are asked for once they're old.
 // Codex's cost nothing (its app server says them); Claude's take a tiny Haiku prompt, so they're asked for at most every
-// 15 minutes (Features/PlanRefresh.cs). That asks the account signed in on this PC, which a terminal shows only until
-// its own Claude has reported (plan.js): so Claude's are asked for only while such a terminal waits for them.
+// 15 minutes (Features/PlanRefresh.cs). That asks the account signed in on this PC: so Claude's are asked for only while
+// a terminal runs Claude on it (on this PC, or a server signed in to the same account; plan.js).
 
 import { PAGE } from './protocol.js';
 import { send } from './host.js';
 import { state, runningAgent, on, EVENTS } from './store.js';
-import { planLimits, localPlanLimits, ownLimits, isRemoteAgent } from './plan.js';
+import { planLimits, localPlanLimits, refreshedByThisPc } from './plan.js';
 import { MINUTE_MS, SECOND_MS, debounce } from './util.js';
 import { AGENT_KIND } from './constants.js';
 
@@ -30,11 +30,11 @@ const wanted = kind => {
 };
 
 /**
- * The agents running in some terminal now whose limits the refresh would show: Codex in any; Claude in a terminal on
- * this PC that hasn't had its own Claude's yet.
+ * The agents running in some terminal now whose limits the refresh would show: Codex in any; Claude in one on the
+ * account signed in on this PC.
  */
 const agentsWaiting = () => new Set([...state.tabs.values()]
-  .filter(t => runningAgent(t) !== AGENT_KIND.claude || (!ownLimits(t) && !isRemoteAgent(t)))
+  .filter(t => runningAgent(t) !== AGENT_KIND.claude || refreshedByThisPc(t))
   .map(t => runningAgent(t)).filter(Boolean));
 
 function check() {

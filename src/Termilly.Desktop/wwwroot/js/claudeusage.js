@@ -8,7 +8,7 @@
 import { HOST } from './protocol.js';
 import { onHost } from './host.js';
 import { state, on, emit, wsById, runningAgent, EVENTS } from './store.js';
-import { planLimits, anyLimits, currentPlan, isSubscription, ownLimits, isRemoteAgent, PLAN_WINDOW } from './plan.js';
+import { planLimits, anyLimits, currentPlan, isSubscription, refreshedByThisPc, PLAN_WINDOW } from './plan.js';
 import { formatTokens, SECOND_MS, MINUTE_MS, HOUR_MS, DAY_MS } from './util.js';
 import { costOf, costText, costTitle, costMode, dollars, workspaceCost, ledgerTotals, COST_LABEL } from './cost.js';
 import { openPopover, SIDE } from './popups.js';
@@ -77,7 +77,7 @@ function learnWindow(tab) {
 }
 
 const redrawAll = () => {
-  for (const tab of state.tabs.values()) if (tab.claude || tab.planLimits) emit(EVENTS.claudeUsage, tab);
+  for (const tab of state.tabs.values()) if (tab.claude || tab.agent) emit(EVENTS.claudeUsage, tab);
   if (!pop.hidden && popTab) fillUsage(popTab);
 };
 
@@ -299,8 +299,8 @@ function limitsHtml(kind, tab) {
       .map(([name, label]) => [windowOf(name, kind, tab), label]).filter(([w]) => w));
   const codex = kind === AGENT_KIND.codex;
   const name = codex ? null : planName(currentPlan(tab));
-  // The terminal's own Claude's figures come with its replies; the refresh only stands in until they do (plan.js).
-  const refreshed = state.settings.agents.refreshLimits && (codex || !ownLimits(tab));
+  // An account's figures come with the replies of any terminal on it; the refresh also asks this PC's (plan.js).
+  const refreshed = state.settings.agents.refreshLimits && (codex || refreshedByThisPc(tab));
   const agent = agentKind(kind).short;
   if (!state.settings.agents.claudeLimits) return '';
   return `<div class="cu-plan">
@@ -312,7 +312,7 @@ function limitsHtml(kind, tab) {
         <div class="cu-reset">${escapeHtml(resetText(w.resetsAt))}</div>`).join('')}
       ${windows.length
         ? `<div class="cu-reset cu-note">The very latest figures: <code>${codex ? '/status' : '/usage'}</code> in ${agent}.</div>`
-        : `<div class="cu-reset cu-note">${refreshed && !isRemoteAgent(tab) ? `Asking ${agent} for the 5-hour and weekly limits.` : `The 5-hour and weekly limits come with ${agent}’s next reply${codex ? '' : ' (Pro and Max plans)'}.`}</div>`}
+        : `<div class="cu-reset cu-note">${refreshed ? `Asking ${agent} for the 5-hour and weekly limits.` : `The 5-hour and weekly limits come with ${agent}’s next reply${codex ? '' : ' (Pro and Max plans)'}.`}</div>`}
     </div>`;
 }
 

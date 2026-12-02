@@ -223,6 +223,10 @@ internal sealed class AgentMonitor : IStartable, IDisposable
             }
         }
         PostStatus(e, settings, limitsShown);
+        if (remote && e.Account is { } account)
+        {
+            _page.Post(new ToPage.AccountReport(e.Pane, e.Session, account.Org, account.Billing, account.Plan, account.Machine));
+        }
         return reply;
     }
 
@@ -279,7 +283,7 @@ internal sealed class AgentMonitor : IStartable, IDisposable
     {
         if (_plan is { } known)
         {
-            _page.Post(new ToPage.PlanReport(known.Subscription, known.AuthMethod));
+            _page.Post(new ToPage.PlanReport(known.Subscription, known.AuthMethod, known.Org, known.Billing));
         }
         if (DateTime.UtcNow - _planReadAt < PlanFresh || ClaudeAgentsPoller.FindClaude() is not { } claude)
         {
@@ -291,7 +295,7 @@ internal sealed class AgentMonitor : IStartable, IDisposable
             if (await _claudePlan.ReadAsync(claude).ConfigureAwait(false) is { } plan)
             {
                 _plan = plan;
-                _page.Post(new ToPage.PlanReport(plan.Subscription, plan.AuthMethod));
+                _page.Post(new ToPage.PlanReport(plan.Subscription, plan.AuthMethod, plan.Org, plan.Billing));
             }
         });
     }

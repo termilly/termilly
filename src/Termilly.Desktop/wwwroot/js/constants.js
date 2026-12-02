@@ -405,6 +405,7 @@ export const HOOK_EVENT = Object.freeze({
   interrupt: 'Interrupt',
   statusLine: 'StatusLine',
   edit: 'Edit',
+  account: 'Account',
 });
 
 /** C#: AgentKinds (../Shared/AgentLookup.cs). */

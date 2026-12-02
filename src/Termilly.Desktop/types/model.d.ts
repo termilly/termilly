@@ -280,8 +280,8 @@ interface Tab {
   status?: string | null;
   /** The files Claude changed in it (js/changes.js). */
   changes?: import('../wwwroot/js/changes.js').ChangedFile[];
-  /** The Claude plan limits its own Claude last reported (js/plan.js). */
-  planLimits?: import('../wwwroot/js/plan.js').PlanLimits | null;
+  /** The Claude account a server's or WSL's Claude in it runs on, as it said when its session started (js/plan.js). */
+  account?: import('../wwwroot/js/planchoice.js').Account | null;
   /** What its agent's session has cost, as Claude reported (js/cost.js). */
   cost?: { usd: number; durationMs: number | null; session: string | null } | null;
   /** Each session's last cost total in it, so the day's totals add only what each grew by (js/sessioncost.js). */

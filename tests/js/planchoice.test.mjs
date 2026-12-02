@@ -1,46 +1,87 @@
-// Tests for planchoice.js: which Claude plan limits a terminal shows when one person uses several accounts.
+// Tests for planchoice.js: which Claude account a terminal runs on, and so which plan limits it shows, when one
+// person uses several accounts (on this PC, servers and WSL).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { claudeLimitsFor, subscribedFor, isRemoteAgent } from '../../src/Termilly.Desktop/wwwroot/js/planchoice.js';
+import {
+  accountKey, keepLimits, moveAccount, claudeLimitsFor, subscribedFor, refreshedHere, isRemoteAgent, BILLING,
+} from '../../src/Termilly.Desktop/wwwroot/js/planchoice.js';
 
 /**
- * Plan limits with the 5-hour window used this much.
+ * Plan limits with the 5-hour window used this much, come at this time.
  * @param {number} used
+ * @param {number} [at]
  */
-const limits = used => ({ fiveHour: { used, resetsAt: null }, sevenDay: null, at: 1 });
+const limits = (used, at = 1) => ({ fiveHour: { used, resetsAt: null }, sevenDay: null, at });
 
-/** What the refresh read for the account signed in on this PC. */
-const local = limits(10);
+/** This PC's account, signed in to organization A on Max. */
+const pc = { org: 'A', billing: BILLING.plan, plan: 'max' };
 
-test('a terminal shows its own Claude’s limits, never another account’s', () => {
-  const own = limits(80);
-  assert.equal(claudeLimitsFor(/** @type {any} */ ({ planLimits: own }), local), own);
-  assert.equal(claudeLimitsFor(/** @type {any} */ ({ planLimits: own, agent: { remote: true } }), local), own);
+/**
+ * A terminal: on this PC, or with remote, a server's Claude that said its account (or not).
+ * @param {string} id
+ * @param {{ remote?: boolean, account?: any }} [o]
+ */
+const tab = (id, o = {}) => /** @type {any} */ ({ id, agent: { remote: !!o.remote }, account: o.account ?? null });
+
+test('terminals on one account share its limits, wherever they run', () => {
+  const accounts = new Map();
+  const local = tab('1');
+  const server = tab('2', { remote: true, account: { org: 'A', machine: 'me@box' } });
+  keepLimits(accounts, accountKey(server, pc), limits(40, 5)); // the server's Claude replied
+  assert.equal(claudeLimitsFor(local, accounts, pc)?.fiveHour?.used, 40);
+  keepLimits(accounts, accountKey(null, pc), limits(42, 6)); // the refresh, for this PC's account
+  assert.equal(claudeLimitsFor(server, accounts, pc)?.fiveHour?.used, 42);
+  assert.ok(refreshedHere(server, pc), 'the refresh keeps a server on the same account fresh');
 });
 
-test('until its Claude reports, a terminal on this PC shows this PC’s account', () => {
-  assert.equal(claudeLimitsFor(/** @type {any} */ ({ agent: { state: 'idle' } }), local), local);
-  assert.equal(claudeLimitsFor(null, local), local);
+test('another account keeps its own limits, and the refresh doesn’t stand in for it', () => {
+  const accounts = new Map();
+  const other = tab('2', { remote: true, account: { org: 'B', machine: 'me@box' } });
+  keepLimits(accounts, accountKey(null, pc), limits(10));
+  assert.equal(claudeLimitsFor(other, accounts, pc), null);
+  keepLimits(accounts, accountKey(other, pc), limits(90));
+  assert.equal(claudeLimitsFor(other, accounts, pc)?.fiveHour?.used, 90);
+  assert.equal(claudeLimitsFor(tab('1'), accounts, pc)?.fiveHour?.used, 10);
+  assert.ok(!refreshedHere(other, pc));
 });
 
-test('a server’s or WSL’s Claude may be another account: no stand-in from this PC', () => {
-  const remote = /** @type {any} */ ({ agent: { state: 'working', remote: true } });
-  assert.ok(isRemoteAgent(remote));
-  assert.equal(claudeLimitsFor(remote, local), null);
+test('when the account can’t be told, terminals on one machine share; one that said nothing keeps its own', () => {
+  const a = tab('2', { remote: true, account: { machine: 'me@box' } });
+  const b = tab('3', { remote: true, account: { machine: 'me@box' } });
+  assert.equal(accountKey(a, pc), accountKey(b, pc));
+  assert.notEqual(accountKey(a, pc), accountKey(tab('4', { remote: true, account: { machine: 'me@other' } }), pc));
+  const silent = tab('5', { remote: true });
+  assert.notEqual(accountKey(silent, pc), accountKey(null, pc), 'a server’s Claude may be another account than this PC’s');
+  assert.notEqual(accountKey(silent, pc), accountKey(tab('6', { remote: true }), pc));
 });
 
-test('costs are API value only where that terminal’s account is on a plan', () => {
-  const remote = /** @type {any} */ ({ agent: { remote: true } });
-  assert.equal(subscribedFor(remote, 'max', local), false); // this PC's plan says nothing about the server's account
-  assert.equal(subscribedFor(/** @type {any} */ ({ agent: { remote: true }, planLimits: limits(5) }), null, null), true);
-  assert.equal(subscribedFor(/** @type {any} */ ({ agent: {} }), 'max', null), true);
-  assert.equal(subscribedFor(/** @type {any} */ ({ agent: {} }), null, null), false);
+test('limits that came before this PC’s organization was known are its', () => {
+  const accounts = new Map();
+  keepLimits(accounts, accountKey(null, null), limits(30));
+  moveAccount(accounts, accountKey(null, null), accountKey(null, pc));
+  assert.equal(claudeLimitsFor(tab('1'), accounts, pc)?.fiveHour?.used, 30);
 });
 
-test('a new session in the same terminal may be another account: the last one’s limits stop counting', () => {
-  const own = { ...limits(90), session: 'old' };
-  const tab = /** @type {any} */ ({ planLimits: own, agent: { session: 'new', remote: true } });
-  assert.equal(claudeLimitsFor(tab, local), null);
-  tab.agent.session = 'old';
-  assert.equal(claudeLimitsFor(tab, local), own);
+test('older limits never replace newer ones', () => {
+  const accounts = new Map();
+  keepLimits(accounts, 'org:A', limits(50, 10));
+  keepLimits(accounts, 'org:A', limits(20, 5));
+  assert.equal(accounts.get('org:A').limits.fiveHour.used, 50);
+  keepLimits(accounts, 'tab:1', limits(5, 1));
+  moveAccount(accounts, 'tab:1', 'org:A');
+  assert.equal(accounts.get('org:A').limits.fiveHour.used, 50);
+  assert.ok(!accounts.has('tab:1'));
+});
+
+test('costs are API value per account: a plan, unless it pays per prompt', () => {
+  const accounts = new Map([
+    ['org:A', { limits: null, plan: 'max', billing: BILLING.plan }],
+    ['org:B', { limits: null, plan: null, billing: BILLING.api }],
+    ['machine:me@box', { limits: limits(5), plan: null, billing: null }],
+  ]);
+  assert.equal(subscribedFor(tab('1'), accounts, pc), true);
+  assert.equal(subscribedFor(tab('2', { remote: true, account: { org: 'B' } }), accounts, pc), false);
+  assert.equal(subscribedFor(tab('3', { remote: true, account: { machine: 'me@box' } }), accounts, pc), true);
+  assert.equal(subscribedFor(tab('4', { remote: true }), accounts, pc), false);
+  assert.ok(isRemoteAgent(tab('4', { remote: true })));
 });

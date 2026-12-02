@@ -24,6 +24,11 @@ internal static class HookEvents
     public const string StatusLine = "StatusLine";
     /// <summary>Claude's edit itself, sent after PostToolUse when the change preview asks for it.</summary>
     public const string Edit = "Edit";
+    /// <summary>
+    /// A server's Claude: the account its session runs on (shell/remote/termilly-hook.sh, after SessionStart), so
+    /// terminals on one account share its plan limits.
+    /// </summary>
+    public const string Account = "Account";
 
     /// <summary>The Claude Code events, with whether each is about a tool (a tool event's hook needs a matcher).</summary>
     public static readonly IReadOnlyList<(string Event, bool Tools)> Claude =

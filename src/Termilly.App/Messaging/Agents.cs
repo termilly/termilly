@@ -136,9 +136,23 @@ internal static partial class ToPage
         public static string Type => "codex:models";
     }
 
-    internal sealed record PlanReport(string? Subscription, string? AuthMethod) : IHostMessage
+    /// <summary>
+    /// The account signed in to Claude Code on this PC (`claude auth status`): its plan's name, how it signs in, its
+    /// organization's id and how it pays (<see cref="ClaudeAccount.Billings"/>). Terminals on this PC run on it.
+    /// </summary>
+    internal sealed record PlanReport(string? Subscription, string? AuthMethod, string? Org = null, string? Billing = null) : IHostMessage
     {
         public static string Type => "claude:plan";
+    }
+
+    /// <summary>
+    /// The account a server's or WSL's Claude in a terminal runs on, sent once its session starts: its organization's id,
+    /// how it pays, its plan's name, and the machine it runs on (what the terminal shares limits with when the
+    /// organization can't be told). Terminals on one organization share its plan limits (js/planchoice.js).
+    /// </summary>
+    internal sealed record AccountReport(string Id, string? Session, string? Org, string? Billing, string? Plan, string? Machine) : IHostMessage
+    {
+        public static string Type => "claude:account";
     }
 
     /// <summary>Claude's own cost for the session (its status line).</summary>
