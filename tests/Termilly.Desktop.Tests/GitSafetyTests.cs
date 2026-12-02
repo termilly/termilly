@@ -135,6 +135,29 @@ public sealed class GitSafetyTests : IDisposable
         Assert.Equal(snapshot.Id, GitSnapshots.List(_root, Runner)[0].Id);
     }
 
+    [Fact]
+    public void Snapshot_expires_old_history_in_one_git_run()
+    {
+        // The first snapshot after a month away expires every kept one: one git run per snapshot held the agent too.
+        var initial = Take();
+        var prefix = initial.Id[..(initial.Id.LastIndexOf('/') + 1)];
+        var hash = Git("rev-parse", initial.Id);
+        var expired = DateTimeOffset.UtcNow.AddDays(-GitSnapshots.RetentionDays - 1).ToUnixTimeMilliseconds();
+        Git("update-ref", "-d", initial.Id);
+        for (var i = 0; i < GitSnapshots.MaxSnapshots; i++)
+        {
+            Git("update-ref", prefix + (expired - i), hash);
+        }
+        File.WriteAllText(FilePath, "changed");
+        var counting = new CountingProcessRunner(TestServices.Runner);
+
+        var snapshot = GitSnapshots.Take(_root, SnapshotReasons.AgentStart, new LocalGitRunner(counting));
+
+        Assert.NotNull(snapshot);
+        Assert.InRange(counting.Runs, 1, MaxGitRunsPerSnapshot);
+        Assert.Equal(snapshot.Id, Assert.Single(GitSnapshots.List(_root, Runner)).Id);
+    }
+
     /// <summary>A snapshot's own git runs (tree, compare, commit, ref, expiry, read back), however many are kept.</summary>
     private const int MaxGitRunsPerSnapshot = 20;
 
