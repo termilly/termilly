@@ -36,6 +36,8 @@ internal sealed class TeamAgentListener(TeamEngine engine) : IAgentListener
 internal sealed class TeamsHandler(PageChannel page, TeamEngine engine, ITeamDefinitions teams) : IMessageHandler, IStartable, IDisposable
 {
     private static readonly TimeSpan TickEvery = TimeSpan.FromSeconds(30);
+    /// <summary>Why a save with no team in it wasn't written.</summary>
+    private const string NoTeam = "No team to save.";
     private Timer? _timer;
     /// <summary>Whether the runs carried on after this start yet: once, when the page first asks for them.</summary>
     private int _carriedOn;
@@ -54,19 +56,8 @@ internal sealed class TeamsHandler(PageChannel page, TeamEngine engine, ITeamDef
             }
             SendState();
         });
-        router.On<FromPage.TeamSave>(m =>
-        {
-            if (m.Team is { } team)
-            {
-                teams.Save(team);
-            }
-            SendState();
-        });
-        router.On<FromPage.TeamDelete>(m =>
-        {
-            teams.Delete(m.Id);
-            SendState();
-        });
+        router.On<FromPage.TeamSave>(m => WriteTeams(m.RequestId, () => teams.Save(m.Team ?? throw new TeamRuleException(NoTeam))));
+        router.On<FromPage.TeamDelete>(m => WriteTeams(m.RequestId, () => teams.Delete(m.Id)));
         router.On<FromPage.TeamStart>(m => Task.Run(() =>
         {
             try
@@ -86,6 +77,25 @@ internal sealed class TeamsHandler(PageChannel page, TeamEngine engine, ITeamDef
     }
 
     private void SendState() => page.Post(new ToPage.TeamsState(engine.Teams(), engine.Runs()));
+
+    /// <summary>
+    /// A team saved or deleted: the page gets the teams as they are, then whether the write went through, so it says
+    /// the team was saved only once it was.
+    /// </summary>
+    private void WriteTeams(string requestId, Action write)
+    {
+        string? error = null;
+        try
+        {
+            write();
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or TeamRuleException)
+        {
+            error = e.Message;
+        }
+        SendState();
+        page.Post(new ToPage.TeamDone(requestId, error));
+    }
 
     private async Task ActAsync(FromPage.TeamAction m)
     {

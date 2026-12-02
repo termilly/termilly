@@ -7,9 +7,11 @@ import { escapeHtml, ICONS } from './ui.js';
 import { dropdown } from './popups.js';
 import { confirmDialog } from './dialogs.js';
 import { showToast, TOAST } from './toasts.js';
-import { newId } from './store.js';
+import { newId, emit, EVENTS } from './store.js';
 import { TEAM_ROLE, TEAM_AGENT, TEAM_STARTS } from './constants.js';
 import { teams, saveTeam, deleteTeam, TEAM_ID } from './teamstate.js';
+import { noteTeamChange, TEAM_CHANGE } from './teamnotes.js';
+import { teamDraft } from './teamdraft.js';
 import { CLAUDE_MODELS, CLAUDE_DEFAULT_ALIAS, DEFAULT_MODEL_LABEL } from './agentmodels.js';
 import { codexModels } from './codexmodels.js';
 
@@ -34,10 +36,16 @@ let startedFrom = '';
 /** The three things a team can ask your OK for, in the form's order. @type {readonly ['plan' | 'land' | 'goal', string][]} */
 const ASKS = Object.freeze([['plan', 'The plan starts'], ['land', 'Each task lands'], ['goal', 'The goal is closed']]);
 
+/** How a team's write is reported: the usual note, or a failed one. */
+const NOTES = Object.freeze({
+  done: (/** @type {string} */ text) => { showToast({ text }); },
+  failed: (/** @type {string} */ text) => { showToast({ text, state: TOAST.failed }); },
+});
+
 /** The team being edited: a copy, saved on Save. @type {import('./teamstate.js').TeamDefinition | null} */
 let editing = null;
-/** Whether the team shown has changes that aren't saved: a new one always, till it's saved. */
-let changed = false;
+/** Whether the team shown has changes that aren't saved: a new one always, till it's saved and the host says it's written. */
+const draft = teamDraft();
 /** Whether the click being handled saved the team. */
 let saved = false;
 
@@ -53,18 +61,18 @@ export function editTeam(id) {
     id: newId(TEAM_ID), name: 'New team', members: structuredClone(teams.list[0]?.members ?? []),
     asks: { plan: true, land: true, goal: true }, buildersAtOnce: 2, costLimit: DEFAULT_LIMIT, sleepAfterMinutes: DEFAULT_SLEEP,
   };
-  changed = !found;
+  draft.reset(!found);
 }
 
 export const isEditing = () => editing !== null;
 
 /** Whether the team shown has changes that aren't saved. */
-export const hasChanges = () => changed;
+export const hasChanges = () => draft.hasChanges();
 
 /** Shows no team: what was changed and not saved is dropped. */
 export function stopEditing() {
   editing = null;
-  changed = false;
+  draft.reset(false);
 }
 
 /** The id of the team being edited, or null. */
@@ -187,7 +195,7 @@ export function refreshModels(main) {
  */
 export function inputForm(target) {
   if (!editing) return;
-  changed = true;
+  draft.edited();
   const row = /** @type {HTMLElement | null} */ (target.closest('[data-row]'));
   const member = row ? editing.members[Number(row.dataset.row)] : null;
   const value = /** @type {HTMLInputElement} */ (target).value;
@@ -213,12 +221,12 @@ export function inputForm(target) {
  */
 export async function clickForm(target) {
   if (!editing) return true;
-  const was = editing;
   const done = await clickedForm(target);
   if (!done) return false;
-  // Saved, cancelled or deleted, nothing is left to save; anything else that drew is a change.
-  changed = !saved && (editing === was || !!editing);
-  saved = false;
+  // Saved, it has changes till the host's answer; cancelled or deleted, nothing is left to save; anything else that drew is a change.
+  if (saved) saved = false;
+  else if (editing) draft.edited();
+  else draft.reset(false);
   return true;
 }
 
@@ -248,12 +256,18 @@ async function clickedForm(target) {
       return false;
     }
     editing.buildersAtOnce = Math.max(1, editing.buildersAtOnce);
-    saveTeam({ ...editing, builtIn: false });
+    const { id, name } = editing;
+    const change = teams.list.some(t => t.id === id) ? TEAM_CHANGE.saved : TEAM_CHANGE.added;
+    // Not waited for, so the form draws now. Once written, the teams are read again as when nothing is left to save.
+    const answered = draft.saving();
+    void noteTeamChange(saveTeam({ ...editing, builtIn: false }), change, name, NOTES).then(written => {
+      if (answered(written)) emit(EVENTS.teams);
+    });
     saved = true; // it stays shown as it was saved, till the host's teams come back with it
   } else if (target.closest('[data-tm-delete]')) {
-    const { id } = editing; // the team asked about, whatever is shown once the question is answered
-    if (!await confirmDialog({ title: `Delete ${editing.name}?`, body: 'Runs that used it keep going.', confirm: 'Delete team' })) return false;
-    deleteTeam(id);
+    const { id, name } = editing; // the team asked about, whatever is shown once the question is answered
+    if (!await confirmDialog({ title: `Delete ${name}?`, body: 'Runs that used it keep going.', confirm: 'Delete team' })) return false;
+    void noteTeamChange(deleteTeam(id), TEAM_CHANGE.deleted, name, NOTES);
     editing = null;
   } else return false;
   return true;

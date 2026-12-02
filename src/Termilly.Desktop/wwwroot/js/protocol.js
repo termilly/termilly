@@ -571,9 +571,9 @@ export const HOST = Object.freeze({
 /** @typedef {{ pane?: string }} Page_teamMemberClosed */
 /** @typedef {{ run?: string, member?: string, pane?: string }} Page_teamMemberOpened */
 /** @typedef {{ requestId?: string, teamId?: string, goal?: string, folder?: string, baseBranch?: string, check?: string, show?: boolean, todoTask?: string|null, todoOwner?: string|null, workspace?: string|null, alsoTasks?: Array<string>|null }} Page_teamStart */
-/** @typedef {{ id?: string }} Page_teamsDelete */
+/** @typedef {{ id?: string, requestId?: string }} Page_teamsDelete */
 /** @typedef {{  }} Page_teamsLoad */
-/** @typedef {{ team?: any|null }} Page_teamsSave */
+/** @typedef {{ team?: any|null, requestId?: string }} Page_teamsSave */
 /** @typedef {{  }} Page_testReady */
 /** @typedef {{ id?: string, value?: any|null, error?: string|null }} Page_testResult */
 /** @typedef {{ id?: string, command?: string|null }} Page_tmuxStart */
