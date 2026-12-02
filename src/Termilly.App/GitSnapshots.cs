@@ -140,10 +140,14 @@ internal static class GitSnapshots
     private static void Expire(string root, GitRunner git, IReadOnlyList<string> previous, DateTimeOffset now)
     {
         var oldest = now.AddDays(-RetentionDays);
-        foreach (var id in previous.Where((id, i) => i >= MaxSnapshots - 1 || DateTimeOffset.FromUnixTimeMilliseconds(TakenAt(id)) < oldest))
+        var expired = previous.Where((id, i) => i >= MaxSnapshots - 1 || DateTimeOffset.FromUnixTimeMilliseconds(TakenAt(id)) < oldest).ToList();
+        if (expired.Count == 0)
         {
-            git.Run(root, [GitCommands.UpdateRef, GitCommands.DeleteRef, id]);
+            return;
         }
+        // In one run: after a month away every kept snapshot expires, and a git run each held the agent's start.
+        var lines = string.Concat(expired.Select(id => GitCommands.DeleteRefLine + id + "\n"));
+        git.WithInput(root, [GitCommands.UpdateRef, GitCommands.RefChangesFromInput], lines);
     }
 
     /// <summary>When a snapshot was taken, in Unix milliseconds: the last part of its ref's name.</summary>

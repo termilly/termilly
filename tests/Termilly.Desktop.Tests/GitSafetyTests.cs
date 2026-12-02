@@ -155,6 +155,8 @@ public sealed class GitSafetyTests : IDisposable
 
         Assert.NotNull(snapshot);
         Assert.InRange(counting.Runs, 1, MaxGitRunsPerSnapshot);
+        // The new snapshot's own ref, then every expired one deleted together.
+        Assert.Equal(2, counting.RunsOf(GitCommands.UpdateRef));
         Assert.Equal(snapshot.Id, Assert.Single(GitSnapshots.List(_root, Runner)).Id);
     }
 
@@ -163,17 +165,22 @@ public sealed class GitSafetyTests : IDisposable
 
     private sealed class CountingProcessRunner(IProcessRunner inner) : IProcessRunner
     {
-        public int Runs { get; private set; }
+        private readonly List<ProcessRequest> _requests = [];
+
+        public int Runs => _requests.Count;
+
+        /// <summary>How many runs were git's <paramref name="subcommand"/>.</summary>
+        public int RunsOf(string subcommand) => _requests.Count(r => r.Arguments.Contains(subcommand));
 
         public ProcessResult Run(ProcessRequest request)
         {
-            Runs++;
+            _requests.Add(request);
             return inner.Run(request);
         }
 
         public Task<ProcessResult> RunAsync(ProcessRequest request, CancellationToken cancel = default)
         {
-            Runs++;
+            _requests.Add(request);
             return inner.RunAsync(request, cancel);
         }
     }

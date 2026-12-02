@@ -12,6 +12,10 @@ internal static class GitCommands
     public const string Stage = "--stage";
     public const string UpdateRef = "update-ref";
     public const string DeleteRef = "-d";
+    /// <summary>update-ref reads its changes from input, one per line, and makes them in one run.</summary>
+    public const string RefChangesFromInput = "--stdin";
+    /// <summary>The input line that deletes a ref, for <see cref="RefChangesFromInput"/>.</summary>
+    public const string DeleteRefLine = "delete ";
     public const string List = "list";
     public const string Porcelain = "--porcelain";
     public const string RemoveWorktree = "remove";
