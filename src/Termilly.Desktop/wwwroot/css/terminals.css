@@ -173,6 +173,11 @@ body[data-layout="minimal"][data-tab-mark="joined"] .tab-group-body > .pane.focu
 body[data-tab-mark="soft"] .tab-group .tab-strip { height: 31px; margin: -1px 0 0 -1px; padding: 1px 2px 0 1px; }
 body[data-tab-mark="soft"] .tab-group .strip-tab.active::before { border-color: var(--border-strong); box-shadow: 0 0 0 1px var(--accent-soft); clip-path: inset(-1px -1px 2px); }
 body[data-tab-mark="soft"] .tab-group .strip-tab.active::after { height: 2px; border-color: var(--border-strong); }
+/* Minimal's terminals have no frame: the edge Normal gives the terminal in use is drawn over it, in place of its
+   in-use edge, and the soft ring lies around it (in the gap between terminals), so the tab's shape carries on around
+   it. One that needs you or failed keeps its own frame. */
+body[data-layout="minimal"][data-tab-mark="soft"] .tab-group-body > .pane.focused:not([data-activity="needs"], [data-activity="error"]) { box-shadow: 0 0 0 1px var(--accent-soft); }
+body[data-layout="minimal"][data-tab-mark="soft"] .tab-group-body > .pane.focused:not([data-activity="needs"], [data-activity="error"])::after { box-shadow: inset 0 0 0 1px var(--border-strong); }
 .strip-name { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: clip; }
 .strip-badge, .strip-activity { display: flex; flex: none; align-items: center; }
 .strip-activity:empty { display: none; }

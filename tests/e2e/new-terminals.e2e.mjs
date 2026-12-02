@@ -207,6 +207,11 @@ test('the shown tab is marked by a line, an accent outline, one outline with its
     assert.deepEqual({ line: minSoft.line, tabEdge: minSoft.tabEdge, joined: minSoft.joined, oneFrame: minSoft.oneFrame, indent: minSoft.indent },
       { line: false, tabEdge: minSoft.strong, joined: true, oneFrame: true, indent: 0 });
     assert.ok(minSoft.tabRing.includes(minSoft.soft), `the tab has the soft ring: ${minSoft.tabRing}`);
+    // The shape carries on around the terminal in use: its edge drawn over it, the soft ring around it, and not
+    // Minimal's own in-use edge.
+    assert.ok(minSoft.overEdge.includes(minSoft.strong) && minSoft.overEdge.includes('inset') && !minSoft.overEdge.includes(minSoft.accent),
+      `the terminal in use has the tab's edge: ${minSoft.overEdge}`);
+    assert.ok(minSoft.paneRing.includes(minSoft.soft), `the terminal in use has the soft ring: ${minSoft.paneRing}`);
     const minOutline = await pick('outline');
     assert.deepEqual({ line: minOutline.line, tabEdge: minOutline.tabEdge, joined: minOutline.joined, sidesDown: minOutline.sidesDown, indent: minOutline.indent },
       { line: false, tabEdge: minOutline.accent, joined: false, sidesDown: minOutline.accent, indent: 0 });
