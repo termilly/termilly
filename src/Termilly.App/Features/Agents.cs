@@ -221,7 +221,7 @@ internal sealed class AgentMonitor : IStartable, IDisposable
                 _page.Post(report);
             }
         }
-        PostStatus(e, settings, limitsShown);
+        PostStatus(e, settings, limitsShown, remote);
         if (remote && e.Account is { } account)
         {
             _page.Post(new ToPage.AccountReport(e.Pane, e.Session, account.Org, account.Billing, account.Plan, account.Machine));
@@ -243,8 +243,12 @@ internal sealed class AgentMonitor : IStartable, IDisposable
         _listener.Changed(e.Pane, state, e.Session);
     }
 
-    /// <summary>What Claude Code's status line and a subagent's end report: limits, cost, context.</summary>
-    private void PostStatus(AgentEvent e, AppSettings settings, bool limitsShown)
+    /// <summary>
+    /// What Claude Code's status line and a subagent's end report: limits, cost, context. A cost reported through the
+    /// terminal (<paramref name="remote"/>) is shown but never reaches the listener: team members run on this PC, and
+    /// whatever runs in a member's terminal can print such a report.
+    /// </summary>
+    private void PostStatus(AgentEvent e, AppSettings settings, bool limitsShown, bool remote)
     {
         if (e.Status?.Limits is { } limits && limitsShown)
         {
@@ -255,7 +259,10 @@ internal sealed class AgentMonitor : IStartable, IDisposable
         // Claude's own cost for the session (status line): per terminal, for the sidebar, header and day totals.
         if (e.Status?.Cost is { } cost)
         {
-            _listener.Spent(e.Pane, (decimal)cost.Usd, e.Session);
+            if (!remote)
+            {
+                _listener.Spent(e.Pane, (decimal)cost.Usd, e.Session);
+            }
             _page.Post(new ToPage.CostReport(e.Pane, e.Session, cost.Usd, cost.DurationMs));
         }
         if (e.Event == HookEvents.SubagentStop && e.Subagent is { AgentId: { } subagent, Transcript: { } transcript })
