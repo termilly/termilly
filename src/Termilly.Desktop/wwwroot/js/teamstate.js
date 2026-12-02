@@ -148,8 +148,8 @@ export const startRun = start => request(requestId => send(PAGE.teamStart, { req
  */
 export const teamAction = (run, action, fields = {}) => request(requestId => send(PAGE.teamAction, { requestId, run, action, ...fields }));
 
-/** @param {TeamDefinition} team */
-export const saveTeam = team => send(PAGE.teamsSave, { team });
+/** Adds or saves a team; resolves once it's written, or rejects with why not. @param {TeamDefinition} team */
+export const saveTeam = team => request(requestId => send(PAGE.teamsSave, { requestId, team }));
 
-/** @param {string} id */
-export const deleteTeam = id => send(PAGE.teamsDelete, { id });
+/** Deletes a team; resolves once it's written, or rejects with why not. @param {string} id */
+export const deleteTeam = id => request(requestId => send(PAGE.teamsDelete, { requestId, id }));

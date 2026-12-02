@@ -10,7 +10,7 @@ import { showToast, TOAST } from './toasts.js';
 import { newId } from './store.js';
 import { TEAM_ROLE, TEAM_AGENT, TEAM_STARTS } from './constants.js';
 import { teams, saveTeam, deleteTeam, TEAM_ID } from './teamstate.js';
-import { teamChangeText, TEAM_CHANGE } from './teamnotes.js';
+import { noteTeamChange, TEAM_CHANGE } from './teamnotes.js';
 import { CLAUDE_MODELS, CLAUDE_DEFAULT_ALIAS, DEFAULT_MODEL_LABEL } from './agentmodels.js';
 import { codexModels } from './codexmodels.js';
 
@@ -34,6 +34,12 @@ const EMPTY_LABEL = 'Empty';
 let startedFrom = '';
 /** The three things a team can ask your OK for, in the form's order. @type {readonly ['plan' | 'land' | 'goal', string][]} */
 const ASKS = Object.freeze([['plan', 'The plan starts'], ['land', 'Each task lands'], ['goal', 'The goal is closed']]);
+
+/** How a team's write is reported: the usual note, or a failed one. */
+const NOTES = Object.freeze({
+  done: (/** @type {string} */ text) => { showToast({ text }); },
+  failed: (/** @type {string} */ text) => { showToast({ text, state: TOAST.failed }); },
+});
 
 /** The team being edited: a copy, saved on Save. @type {import('./teamstate.js').TeamDefinition | null} */
 let editing = null;
@@ -251,14 +257,15 @@ async function clickedForm(target) {
     editing.buildersAtOnce = Math.max(1, editing.buildersAtOnce);
     const { id, name } = editing;
     const change = teams.list.some(t => t.id === id) ? TEAM_CHANGE.saved : TEAM_CHANGE.added;
-    saveTeam({ ...editing, builtIn: false });
-    showToast({ text: teamChangeText(change, name) });
+    // Not waited for, so the form draws now; a save that wasn't written leaves the team shown as changed.
+    void noteTeamChange(saveTeam({ ...editing, builtIn: false }), change, name, NOTES).then(written => {
+      if (!written && editing?.id === id) changed = true;
+    });
     saved = true; // it stays shown as it was saved, till the host's teams come back with it
   } else if (target.closest('[data-tm-delete]')) {
     const { id, name } = editing; // the team asked about, whatever is shown once the question is answered
     if (!await confirmDialog({ title: `Delete ${name}?`, body: 'Runs that used it keep going.', confirm: 'Delete team' })) return false;
-    deleteTeam(id);
-    showToast({ text: teamChangeText(TEAM_CHANGE.deleted, name) });
+    void noteTeamChange(deleteTeam(id), TEAM_CHANGE.deleted, name, NOTES);
     editing = null;
   } else return false;
   return true;

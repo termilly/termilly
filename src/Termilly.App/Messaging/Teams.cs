@@ -35,13 +35,14 @@ internal static partial class FromPage
         public static string Type => "teams:load";
     }
 
-    /// <summary>Adds a team, or saves changes to one.</summary>
-    internal sealed record TeamSave(TeamDefinition? Team = null) : IPageMessage
+    /// <summary>Adds a team, or saves changes to one; the answer is <see cref="ToPage.TeamDone"/>.</summary>
+    internal sealed record TeamSave(TeamDefinition? Team = null, string RequestId = "") : IPageMessage
     {
         public static string Type => "teams:save";
     }
 
-    internal sealed record TeamDelete(string Id = "") : IPageMessage
+    /// <summary>Deletes a team; the answer is <see cref="ToPage.TeamDone"/>.</summary>
+    internal sealed record TeamDelete(string Id = "", string RequestId = "") : IPageMessage
     {
         public static string Type => "teams:delete";
     }
