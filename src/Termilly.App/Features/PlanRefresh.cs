@@ -91,7 +91,7 @@ internal sealed class PlanRefreshHandler(
         }).ConfigureAwait(false);
         if (PlanLimitReaders.Claude(result.Text) is { } limits)
         {
-            page.Post(new ToPage.LimitsReport(limits.FiveHour, limits.SevenDay));
+            page.Post(new ToPage.LimitsReport(null, null, limits.FiveHour, limits.SevenDay)); // this PC's account, no terminal's
             agents.RefreshPlan();
         }
     }

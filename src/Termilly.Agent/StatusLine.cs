@@ -58,6 +58,8 @@ internal static class StatusLine
         public const string ProjectDir = "project_dir";
         public const string CurrentDir = "current_dir";
         public const string Cwd = "cwd";
+        public const string Model = "model";
+        public const string Id = "id";
     }
 
     public static int Run(string version, Stream stdin, TextWriter stdout)
@@ -84,8 +86,9 @@ internal static class StatusLine
     }
 
     /// <summary>
-    /// The one-line message for Termilly: the session, its plan limits, its context figures and its cost. Nothing
-    /// else in the status line's input (folders, transcript path) is passed on.
+    /// The one-line message for Termilly: the session, its model, its plan limits, its context figures and its cost.
+    /// Nothing else in the status line's input (folders, transcript path) is passed on. termilly-hook.sh builds the same
+    /// message on a server.
     /// </summary>
     public static string Message(string paneId, string? payloadJson)
     {
@@ -97,17 +100,6 @@ internal static class StatusLine
         catch (JsonException)
         {
         }
-        var limits = new JsonObject();
-        if (payload?[Input.RateLimits] is JsonObject rates)
-        {
-            foreach (var (from, to) in new[] { (Input.FiveHour, HookMessage.Fields.FiveHour), (Input.SevenDay, HookMessage.Fields.SevenDay) })
-            {
-                if (rates[from] is JsonObject window && Number(window, Input.UsedPercentage) is { } used)
-                {
-                    limits[to] = new JsonObject { [HookMessage.Fields.Used] = Math.Clamp(used, 0, MaxPercent), [HookMessage.Fields.ResetsAt] = Number(window, Input.ResetsAt) };
-                }
-            }
-        }
         var session = payload?[Input.SessionId] is JsonValue id && id.TryGetValue<string>(out var text) && text.Length <= MaxSession ? text : null;
         var message = new JsonObject
         {
@@ -115,8 +107,12 @@ internal static class StatusLine
             [HookMessage.Fields.Pane] = paneId,
             [HookMessage.Fields.Event] = HookEvents.StatusLine,
             [HookMessage.Fields.Session] = session,
-            [HookMessage.Fields.Limits] = limits,
+            [HookMessage.Fields.Limits] = LimitsOf(payload),
         };
+        if (payload?[Input.Model]?[Input.Id] is JsonValue model && model.TryGetValue<string>(out var modelId) && modelId.Length is > 0 and <= MaxSession)
+        {
+            message[HookMessage.Fields.Model] = modelId;
+        }
         // Claude Code's own context figures (what its /context and status line go by): percent used, window size, and
         // the tokens in context after the last reply.
         if (payload?[Input.ContextWindow] is JsonObject context && Number(context, Input.UsedPercentage) is { } percent && Number(context, Input.ContextWindowSize) is { } size)
@@ -134,6 +130,23 @@ internal static class StatusLine
             message[HookMessage.Fields.Cost] = new JsonObject { [HookMessage.Fields.Usd] = Math.Max(0, usd), [HookMessage.Fields.DurationMs] = Number(cost, Input.TotalDurationMs) };
         }
         return message.ToJsonString();
+    }
+
+    /// <summary>The plan's 5-hour and weekly windows the status line's input has: how much is used, and when each resets.</summary>
+    private static JsonObject LimitsOf(JsonObject? payload)
+    {
+        var limits = new JsonObject();
+        if (payload?[Input.RateLimits] is JsonObject rates)
+        {
+            foreach (var (from, to) in new[] { (Input.FiveHour, HookMessage.Fields.FiveHour), (Input.SevenDay, HookMessage.Fields.SevenDay) })
+            {
+                if (rates[from] is JsonObject window && Number(window, Input.UsedPercentage) is { } used)
+                {
+                    limits[to] = new JsonObject { [HookMessage.Fields.Used] = Math.Clamp(used, 0, MaxPercent), [HookMessage.Fields.ResetsAt] = Number(window, Input.ResetsAt) };
+                }
+            }
+        }
+        return limits;
     }
 
     private static double? Number(JsonObject o, string name) =>

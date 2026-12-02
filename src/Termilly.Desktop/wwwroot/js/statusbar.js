@@ -56,10 +56,12 @@ function agentHtml(tab) {
   const kind = runningAgent(tab);
   if (!kind || !sessionShown(kind)) return '';
   const usage = usageOf(tab);
-  const name = pickedModel(tab) ?? (usage ? modelName(usage.model) : startName(kind));
+  // On a server or in WSL there's no transcript: the model its status line reported.
+  const model = usage?.model ?? tab.claude?.model;
+  const name = pickedModel(tab) ?? (model ? modelName(model) : startName(kind));
   const word = barState(tab);
   return (word ? `<span class="sb-item sb-state"><i></i>${STATE_WORDS[word]}</span>` : '')
-    + `<button class="sb-item sb-model" data-sb="model" title="${escapeHtml(`${agentKind(kind).name}${usage?.model ? `: ${usage.model}` : ''}. Click to change the model.`)}"><b>${escapeHtml(name)}</b>${CHEVRON_UP}</button>`
+    + `<button class="sb-item sb-model" data-sb="model" title="${escapeHtml(`${agentKind(kind).name}${model ? `: ${model}` : ''}. Click to change the model.`)}"><b>${escapeHtml(name)}</b>${CHEVRON_UP}</button>`
     + statusUsageHtml(tab, state.settings.terminal.statusMeters !== false);
 }
 

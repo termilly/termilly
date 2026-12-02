@@ -341,15 +341,16 @@ internal sealed partial class UsageTracker : IDisposable
 }
 
 /// <summary>
-/// The Claude plan the user is signed in with ("pro", "max", "team"...), from `claude auth status`. Only that and how
-/// they sign in are read; the e-mail and organization it also prints are not kept.
+/// The Claude plan the user is signed in with ("pro", "max", "team"...), from `claude auth status`: that, how they sign
+/// in, and the organization's id (so terminals on one account share its limits) are read; the e-mail is not.
 /// </summary>
 internal sealed class ClaudePlan(IProcessRunner runner)
 {
     /// <summary>How long `claude auth status` may take.</summary>
     private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(15);
 
-    public sealed record Info(string? Subscription, string? AuthMethod);
+    /// <summary>The plan's name, how Claude is signed in, and the account (<see cref="ClaudeAccount"/>).</summary>
+    public sealed record Info(string? Subscription, string? AuthMethod, string? Org = null, string? Billing = null);
 
     /// <summary>`claude auth status`: how Claude is signed in, as JSON.</summary>
     private static readonly string[] AuthStatus = ["auth", "status"];
@@ -369,13 +370,6 @@ internal sealed class ClaudePlan(IProcessRunner runner)
 
     /// <summary>The longest plan or sign-in name taken from `claude auth status`.</summary>
     private const int MaxPlanText = 40;
-    private const string LoggedIn = "loggedIn";
-    private const string AuthMethod = "authMethod";
-    private const string ApiProvider = "apiProvider";
-    /// <summary>The sign-in that bills each prompt to an API key.</summary>
-    private const string ApiKeyMethod = "api_key";
-    /// <summary>Anthropic's own API; any other provider (Bedrock, Vertex…) bills each prompt.</summary>
-    private const string FirstParty = "firstParty";
 
     /// <summary>
     /// Whether Claude, started in <paramref name="folder"/>, is surely signed in so that each prompt is billed (an API
@@ -401,14 +395,7 @@ internal sealed class ClaudePlan(IProcessRunner runner)
         try
         {
             using var doc = JsonDocument.Parse(json ?? "");
-            var root = doc.RootElement;
-            if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty(LoggedIn, out var signedIn) || signedIn.ValueKind != JsonValueKind.True)
-            {
-                return false;
-            }
-            static string? Str(JsonElement e, string name) =>
-                e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
-            return Str(root, AuthMethod) == ApiKeyMethod || Str(root, ApiProvider) is { } provider && !string.IsNullOrWhiteSpace(provider) && provider != FirstParty;
+            return ClaudeAccount.PaysPerPrompt(doc.RootElement);
         }
         catch (JsonException)
         {
@@ -428,7 +415,8 @@ internal sealed class ClaudePlan(IProcessRunner runner)
             }
             static string? Str(JsonElement e, string name) =>
                 e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String && v.GetString() is { Length: > 0 and <= MaxPlanText } s ? s : null;
-            return new Info(Str(root, "subscriptionType"), Str(root, "authMethod"));
+            var account = ClaudeAccount.FromStatus(root);
+            return new Info(Str(root, "subscriptionType"), Str(root, "authMethod"), account?.Org, account?.Billing);
         }
         catch (JsonException)
         {

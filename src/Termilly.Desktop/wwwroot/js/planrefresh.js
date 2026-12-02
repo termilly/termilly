@@ -2,12 +2,13 @@
 // Keeps the plans' 5-hour and weekly limits fresh in the status bar (Settings › Terminal › Status bar › Keep limits
 // up to date): while Termilly is in front and a terminal runs the agent, its limits are asked for once they're old.
 // Codex's cost nothing (its app server says them); Claude's take a tiny Haiku prompt, so they're asked for at most every
-// 15 minutes, and Claude's own replies keep them fresh for free meanwhile (Features/PlanRefresh.cs).
+// 15 minutes (Features/PlanRefresh.cs). That asks the account signed in on this PC: so Claude's are asked for only while
+// a terminal runs Claude on it (on this PC, or a server signed in to the same account; plan.js).
 
 import { PAGE } from './protocol.js';
 import { send } from './host.js';
 import { state, runningAgent, on, EVENTS } from './store.js';
-import { planLimits } from './plan.js';
+import { planLimits, localPlanLimits, refreshedByThisPc } from './plan.js';
 import { MINUTE_MS, SECOND_MS, debounce } from './util.js';
 import { AGENT_KIND } from './constants.js';
 
@@ -28,16 +29,21 @@ const wanted = kind => {
     && (kind === AGENT_KIND.codex ? a.codexUsage : a.claudeUsage));
 };
 
-/** The agents running in some terminal now. */
-const agentsRunning = () => new Set([...state.tabs.values()].map(t => runningAgent(t)).filter(Boolean));
+/**
+ * The agents running in some terminal now whose limits the refresh would show: Codex in any; Claude in one on the
+ * account signed in on this PC.
+ */
+const agentsWaiting = () => new Set([...state.tabs.values()]
+  .filter(t => runningAgent(t) !== AGENT_KIND.claude || refreshedByThisPc(t))
+  .map(t => runningAgent(t)).filter(Boolean));
 
 function check() {
   if (!document.hasFocus()) return;
   const now = Date.now();
-  for (const kind of agentsRunning()) {
+  for (const kind of agentsWaiting()) {
     if (!kind || !wanted(kind)) continue;
     const maxAge = MAX_AGE_MS[kind] ?? MAX_AGE_MS[AGENT_KIND.claude];
-    const came = planLimits(kind)?.at ?? 0;
+    const came = (kind === AGENT_KIND.claude ? localPlanLimits() : planLimits(kind))?.at ?? 0;
     if (now - came < maxAge || now - (asked.get(kind) ?? 0) < maxAge) continue;
     asked.set(kind, now);
     send(PAGE.limitsRefresh, { agent: kind });

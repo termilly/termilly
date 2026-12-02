@@ -533,6 +533,8 @@ onHost(HOST.agent, report => {
       folder: /** @type {Partial<Host_agent_1>} */ (m).folder ?? tab.agent?.folder ?? null,
       // Claude Code or Codex: what resumes it and its badge. The poll only knows Claude Code.
       kind: /** @type {Partial<Host_agent_1>} */ (m).agent ?? AGENT_KIND.claude,
+      // Reported from a server or WSL: its plan limits are its own account's, never this PC's (plan.js).
+      remote: /** @type {Partial<Host_agent_1>} */ (m).remote ?? tab.agent?.remote ?? false,
     };
   rememberSession(tab);
   recordPrompt(tab, /** @type {Partial<Host_agent_1>} */ (m));

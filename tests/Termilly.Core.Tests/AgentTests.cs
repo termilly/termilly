@@ -168,4 +168,11 @@ public sealed class AgentTests : IDisposable
         Assert.Equal("termilly-hook", Path.GetFileName(AgentHooks.HookExe));
         Assert.Equal("ssh", AppPaths.Exe("ssh"));
     }
+
+    [Fact]
+    public void The_status_line_passes_the_model_on()
+    {
+        var line = StatusLine.Message("p1", """{ "session_id": "s1", "model": { "id": "claude-opus-5-5", "display_name": "Opus" } }""");
+        Assert.Equal("claude-opus-5-5", AgentHooks.Parse(line)!.Status!.Model);
+    }
 }

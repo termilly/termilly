@@ -6,8 +6,13 @@ import { platform, PLATFORM } from './host.js';
 /** What waits on a password, a host key question or a passphrase rather than a command. */
 const NOT_A_PROMPT = /pass(word|phrase)|yes\/no|verification code|otp|login:|\(y\/n\)/i;
 
+/** What a prompt ends in: a shell's own $, #, % or >, or the arrow of a theme such as starship (❯ › ➜ λ »). */
+const PROMPT_END = '$#%>❯›➜λ»';
+const ENDS_A_PROMPT = new RegExp(`[${PROMPT_END}]$`);
+const PROMPT_THEN_COMMAND = new RegExp(`[${PROMPT_END}] \\S`);
+
 /**
- * Whether the cursor sits after what looks like a shell's prompt (a line ending in $, #, % or >), not a password,
+ * Whether the cursor sits after what looks like a shell's prompt (a line ending in PROMPT_END), not a password,
  * host key or passphrase question, nor a full-screen program. For shells that don't mark their prompt.
  * @param {any} term xterm
  */
@@ -15,7 +20,7 @@ export function atPrompt(term) {
   const buffer = term.buffer.active;
   if (buffer.type === 'alternate') return false;
   const line = (buffer.getLine(buffer.baseY + buffer.cursorY)?.translateToString(true) ?? '').trimEnd();
-  return /[$#%>]$/.test(line) && !NOT_A_PROMPT.test(line);
+  return ENDS_A_PROMPT.test(line) &&!NOT_A_PROMPT.test(line);
 }
 
 /**
@@ -28,7 +33,7 @@ export function onPromptLine(term) {
   const buffer = term.buffer.active;
   if (buffer.type === 'alternate') return false;
   const line = buffer.getLine(buffer.baseY + buffer.cursorY)?.translateToString(true) ?? '';
-  return /[$#%>] \S/.test(line) && !NOT_A_PROMPT.test(line);
+  return PROMPT_THEN_COMMAND.test(line) &&!NOT_A_PROMPT.test(line);
 }
 
 /**

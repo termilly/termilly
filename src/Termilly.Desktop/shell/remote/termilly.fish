@@ -112,8 +112,14 @@ function claude --description 'Claude Code, reporting to Termilly'
     # ConEmuANSI, as Termilly sets it for local shells: Claude Code then reports its progress (OSC 9;4) and clears it
     # whenever it stops, also when Esc or Ctrl+C interrupts a turn, which no hook reports. env runs the claude on
     # PATH, not this function.
-    if test -f ~/.termilly/claude-settings.json
-        env ConEmuANSI=ON TERMILLY_TTY=$tty claude --settings ~/.termilly/claude-settings.json $argv
+    # Termilly's status line (limits, context, cost) runs the user's own through python3; without it, the hooks alone,
+    # so their status line stays.
+    set -l settings ~/.termilly/claude-settings.json
+    if not type -q python3; and test -f ~/.termilly/claude-hooks.json
+        set settings ~/.termilly/claude-hooks.json
+    end
+    if test -f $settings
+        env ConEmuANSI=ON TERMILLY_TTY=$tty claude --settings $settings $argv
     else
         env ConEmuANSI=ON claude $argv # removed from this host while the shell was open
     end

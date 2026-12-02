@@ -12,6 +12,7 @@ import { isSubscription } from './plan.js';
 import { debounce, formatTokens, DAY_MS, MINUTE_MS, WEEK_DAYS } from './util.js';
 import { updateSettings } from './preferences.js';
 import { SETTING_VALUES } from './constants.js';
+import { costIncrease } from './sessioncost.js';
 
 /** The choices of the settings used here (C#'s SettingValues). */
 const { costDisplay } = SETTING_VALUES;
@@ -73,10 +74,11 @@ export function costText(cost) {
 /**
  * Hover text: Claude's figure or an estimate, what it means on a plan, tokens and time.
  * @param {Cost | null} cost
+ * @param {Tab} tab whose account's plan says what the dollars mean
  */
-export function costTitle(cost) {
+export function costTitle(cost, tab) {
   if (!cost) return '';
-  const what = isSubscription() ? 'API value (what this would cost on the API; your plan covers it)' : COST_LABEL;
+  const what = isSubscription(tab) ? 'API value (what this would cost on the API; your plan covers it)' : COST_LABEL;
   return `${what}: ${dollars(cost.usd)}${cost.estimated ? ' (estimated from tokens)' : ' (Claude’s own figure, as /cost shows)'}`
     + (cost.tokens ? ` · ${formatTokens(cost.tokens)} tokens` : '')
     + (cost.durationMs ? ` · ${Math.round(cost.durationMs / MINUTE_MS)} min` : '');
@@ -134,9 +136,8 @@ addEventListener('beforeunload', flush);
 onHost(HOST.claudeCost, m => {
   const tab = state.tabs.get(m.id);
   if (!tab) return;
-  const before = tab.cost?.session === (m.session ?? null) ? tab.cost.usd : 0;
   tab.cost = { usd: m.usd, durationMs: m.durationMs ?? null, session: m.session ?? null };
-  addToLedger(tab, m.usd - before);
+  addToLedger(tab, costIncrease((tab.costSeen ??= {}), m.session, m.usd));
   emit(EVENTS.claudeUsage, tab);
   activityChanged(tab, true);
 });

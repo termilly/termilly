@@ -202,12 +202,7 @@ internal sealed class AgentMonitor : IStartable, IDisposable
             // Token use is read from the agent's own files on this PC: Claude Code's transcripts, Codex's rollouts.
             if (!remote)
             {
-                Track(e.Pane, e.Session, state, e.Agent);
-                if (e.Event == HookEvents.SessionStart && SessionSources.Replaces(e.Source) && e.Session is { Length: > 0 } session)
-                {
-                    _listener.SessionReplaced(e.Pane, session);
-                }
-                _listener.Changed(e.Pane, state, e.Session);
+                TrackHere(e, state);
             }
             // A view picked in the session (/tui fullscreen) holds from the next start: Termilly's classic one, which
             // --settings would keep, is only for users who haven't picked one.
@@ -219,7 +214,7 @@ internal sealed class AgentMonitor : IStartable, IDisposable
             {
                 RefreshPlan(); // the plan's name shows before the first limits do
             }
-            var report = new ToPage.HookedAgent(e.Pane, state, e.Event, e.Tool, e.Message, e.Reason, e.Session, e.Target ?? e.File, e.Folder, e.Prompt, e.Agent);
+            var report = new ToPage.HookedAgent(e.Pane, state, e.Event, e.Tool, e.Message, e.Reason, e.Session, e.Target ?? e.File, e.Folder, e.Prompt, e.Agent, remote);
             // An agent started before the page was up may report before the page knows its terminal, which would drop it.
             if (remote || _early.Get(e.Pane)?.Keep(() => _page.Post(report)) != true)
             {
@@ -227,7 +222,25 @@ internal sealed class AgentMonitor : IStartable, IDisposable
             }
         }
         PostStatus(e, settings, limitsShown);
+        if (remote && e.Account is { } account)
+        {
+            _page.Post(new ToPage.AccountReport(e.Pane, e.Session, account.Org, account.Billing, account.Plan, account.Machine));
+        }
         return reply;
+    }
+
+    /// <summary>
+    /// An agent on this PC changed state: its token use is followed, and the listener (a team) hears of it, and of the
+    /// agent's own /clear moving it to a new session.
+    /// </summary>
+    private void TrackHere(AgentEvent e, string state)
+    {
+        Track(e.Pane, e.Session, state, e.Agent);
+        if (e.Event == HookEvents.SessionStart && SessionSources.Replaces(e.Source) && e.Session is { Length: > 0 } session)
+        {
+            _listener.SessionReplaced(e.Pane, session);
+        }
+        _listener.Changed(e.Pane, state, e.Session);
     }
 
     /// <summary>What Claude Code's status line and a subagent's end report: limits, cost, context.</summary>
@@ -235,8 +248,8 @@ internal sealed class AgentMonitor : IStartable, IDisposable
     {
         if (e.Status?.Limits is { } limits && limitsShown)
         {
-            // The limits are the account's, not the terminal's: the page shows them on every Claude terminal.
-            _page.Post(new ToPage.LimitsReport(limits.FiveHour, limits.SevenDay));
+            // This terminal's: another terminal's Claude may be signed in to another account.
+            _page.Post(new ToPage.LimitsReport(e.Pane, e.Session, limits.FiveHour, limits.SevenDay));
             RefreshPlan();
         }
         // Claude's own cost for the session (status line): per terminal, for the sidebar, header and day totals.
@@ -252,7 +265,7 @@ internal sealed class AgentMonitor : IStartable, IDisposable
         if (e.Status?.Context is { } context && settings.Agents.ClaudeUsage)
         {
             // Claude Code's own context figures for this terminal's session; the page prefers them to the transcript's.
-            _page.Post(new ToPage.ContextReport(e.Pane, e.Session, context.Used, context.Size, context.Tokens));
+            _page.Post(new ToPage.ContextReport(e.Pane, e.Session, context.Used, context.Size, context.Tokens, e.Status.Model));
         }
     }
 
@@ -283,7 +296,7 @@ internal sealed class AgentMonitor : IStartable, IDisposable
     {
         if (_plan is { } known)
         {
-            _page.Post(new ToPage.PlanReport(known.Subscription, known.AuthMethod));
+            _page.Post(new ToPage.PlanReport(known.Subscription, known.AuthMethod, known.Org, known.Billing));
         }
         if (DateTime.UtcNow - _planReadAt < PlanFresh || ClaudeAgentsPoller.FindClaude() is not { } claude)
         {
@@ -295,7 +308,7 @@ internal sealed class AgentMonitor : IStartable, IDisposable
             if (await _claudePlan.ReadAsync(claude).ConfigureAwait(false) is { } plan)
             {
                 _plan = plan;
-                _page.Post(new ToPage.PlanReport(plan.Subscription, plan.AuthMethod));
+                _page.Post(new ToPage.PlanReport(plan.Subscription, plan.AuthMethod, plan.Org, plan.Billing));
             }
         });
     }
