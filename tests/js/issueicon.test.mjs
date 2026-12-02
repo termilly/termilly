@@ -11,13 +11,19 @@ globalThis.document = /** @type {any} */ ({ documentElement: { dataset: {} }, ad
 globalThis.localStorage = /** @type {any} */ ({ getItem: () => null, setItem() {} });
 globalThis.addEventListener = () => {};
 const { ICONS } = await import('../../src/Termilly.Desktop/wwwroot/js/ui.js');
+const { stateIconHtml } = await import('../../src/Termilly.Desktop/wwwroot/js/gitissues.js');
 
 const TODO_PANEL = new URL('../../src/Termilly.Desktop/wwwroot/js/todopanel.js', import.meta.url);
 
-test('the issue icon is a circle with a dot inside, not the branch', () => {
+/** An icon's circles, by centre and radius, in order: the ring first, then the dot. */
+const circles = (/** @type {string} */ svg) => [...svg.matchAll(/<circle cx="([\d.]+)" cy="([\d.]+)" r="([\d.]+)"/g)].map(m => m.slice(1).join(' '));
+
+test('the issue icon is the Git window\'s open-issue glyph: a ring and a dot of the same size', () => {
   assert.ok(ICONS.issue, 'ICONS.issue exists');
-  assert.match(ICONS.issue, /<circle cx="8" cy="8" r="6\.5"/);
-  assert.match(ICONS.issue, /fill="currentColor"/);
+  const gitWindow = circles(stateIconHtml(false));
+  assert.equal(gitWindow.length, 2);
+  assert.deepEqual(circles(ICONS.issue), gitWindow);
+  assert.match(ICONS.issue, /r="1\.5" fill="currentColor"/);
   assert.notEqual(ICONS.issue, ICONS.git);
 });
 
