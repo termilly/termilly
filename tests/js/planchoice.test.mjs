@@ -94,4 +94,8 @@ test('a late account report from a session the terminal has left is ignored', ()
   // Before any session is known, or a report without one (an older server), it's taken as it is today.
   assert.equal(accountFromSession(/** @type {any} */ ({ id: '3', agent: { remote: true } }), 's1'), true);
   assert.equal(accountFromSession(server, null), true);
+  // After the newer session ended (no agent now), the older one's report still doesn't replace the newer one's account.
+  const ended = /** @type {any} */ ({ id: '4', agent: null, account: { org: 'B', session: 's2' } });
+  assert.equal(accountFromSession(ended, 's1'), false, 'an ended session\'s account was replaced by an older one\'s');
+  assert.equal(accountFromSession(/** @type {any} */ ({ id: '5', agent: null, account: null }), 's1'), true);
 });
