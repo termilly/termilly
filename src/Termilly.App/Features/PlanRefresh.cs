@@ -13,7 +13,8 @@ namespace Termilly.Desktop.Features;
 /// carries them. The page asks (limits:refresh) while Termilly is in front and the figures are old.
 /// </summary>
 internal sealed class PlanRefreshHandler(
-    PageChannel page, IProcessRunner runner, ISettingsStore settings, AgentMonitor agents, IInstalledAgents installed) : IMessageHandler
+    PageChannel page, IProcessRunner runner, ISettingsStore settings, AgentMonitor agents, IInstalledAgents installed, ClaudePlan plan)
+    : IMessageHandler
 {
     private static readonly TimeSpan CodexTimeout = TimeSpan.FromSeconds(20);
     private static readonly TimeSpan ClaudeTimeout = TimeSpan.FromSeconds(60);
@@ -74,6 +75,12 @@ internal sealed class PlanRefreshHandler(
     private async Task RefreshClaudeAsync()
     {
         if (installed.Find(AgentKinds.Claude) is not { } claude)
+        {
+            return;
+        }
+        // Only a plan (Pro, Max, Team) has these limits. Signed in with an API key, or through Bedrock or Vertex, there
+        // are none to show and every prompt is billed. Read where the prompt runs, so a project's settings don't count.
+        if (await plan.PaysPerPromptAsync(claude, Path.GetTempPath()).ConfigureAwait(false))
         {
             return;
         }

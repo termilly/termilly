@@ -13,19 +13,30 @@ public class PlanRefreshTests
     private const string Claude = "/fake/claude";
     private const string Subscribed = """{ "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "firstParty", "subscriptionType": "max" }""";
     private const string ApiKey = """{ "loggedIn": true, "authMethod": "api_key", "apiProvider": "firstParty" }""";
+    private const string Bedrock = """{ "loggedIn": true, "authMethod": "third_party", "apiProvider": "bedrock" }""";
+    /// <summary>`claude setup-token`'s token is a subscription's, but names no plan.</summary>
+    private const string LongLivedToken = """{ "loggedIn": true, "authMethod": "oauth_token", "apiProvider": "firstParty" }""";
+    private const string SignedOut = """{ "loggedIn": false }""";
+    private const string EmptyProvider = """{ "loggedIn": true, "authMethod": "oauth_token", "apiProvider": " " }""";
 
-    [Fact]
-    public async Task With_an_API_key_no_prompt_is_paid_for()
+    [Theory]
+    [InlineData(ApiKey)]
+    [InlineData(Bedrock)]
+    public async Task Billed_per_prompt_no_prompt_is_paid_for(string status)
     {
-        var runner = new AuthStatusRunner(new ProcessResult(0, Encoding.UTF8.GetBytes(ApiKey), "", false));
+        var runner = new AuthStatusRunner(new ProcessResult(0, Encoding.UTF8.GetBytes(status), "", false));
         await NewHandler(runner).RefreshAsync(AgentKinds.Claude);
         Assert.Equal(0, runner.Prompts);
     }
 
-    [Fact]
-    public async Task On_a_plan_its_limits_are_asked_for()
+    [Theory]
+    [InlineData(Subscribed)]
+    [InlineData(LongLivedToken)]
+    [InlineData(SignedOut)]
+    [InlineData("{}")]
+    public async Task Otherwise_the_limits_are_asked_for_as_before(string status)
     {
-        var runner = new AuthStatusRunner(new ProcessResult(0, Encoding.UTF8.GetBytes(Subscribed), "", false));
+        var runner = new AuthStatusRunner(new ProcessResult(0, Encoding.UTF8.GetBytes(status), "", false));
         await NewHandler(runner).RefreshAsync(AgentKinds.Claude);
         Assert.Equal(1, runner.Prompts);
     }
@@ -38,8 +49,24 @@ public class PlanRefreshTests
         Assert.Equal(1, runner.Prompts);
     }
 
+    [Fact]
+    public async Task A_failed_sign_in_check_is_never_taken_at_its_word()
+    {
+        var runner = new AuthStatusRunner(new ProcessResult(1, Encoding.UTF8.GetBytes(ApiKey), "failed", false));
+        await NewHandler(runner).RefreshAsync(AgentKinds.Claude);
+        Assert.Equal(1, runner.Prompts);
+    }
+
+    [Fact]
+    public async Task An_empty_provider_is_not_taken_for_another_one()
+    {
+        var runner = new AuthStatusRunner(new ProcessResult(0, Encoding.UTF8.GetBytes(EmptyProvider), "", false));
+        await NewHandler(runner).RefreshAsync(AgentKinds.Claude);
+        Assert.Equal(1, runner.Prompts);
+    }
+
     private static PlanRefreshHandler NewHandler(IProcessRunner runner) =>
-        new(new PageChannel(new Sink()), runner, new Settings(), null!, new OnlyClaude());
+        new(new PageChannel(new Sink()), runner, new Settings(), null!, new OnlyClaude(), new ClaudePlan(runner));
 
     /// <summary>Answers `claude auth status` with its result; counts every other run (the limits prompt).</summary>
     private sealed class AuthStatusRunner(ProcessResult authStatus) : IProcessRunner

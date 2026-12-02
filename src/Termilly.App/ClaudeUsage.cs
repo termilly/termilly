@@ -351,11 +351,14 @@ internal sealed class ClaudePlan(IProcessRunner runner)
 
     public sealed record Info(string? Subscription, string? AuthMethod);
 
+    /// <summary>`claude auth status`: how Claude is signed in, as JSON.</summary>
+    private static readonly string[] AuthStatus = ["auth", "status"];
+
     public async Task<Info?> ReadAsync(string claude)
     {
         try
         {
-            var result = await runner.RunAsync(new ProcessRequest(claude, ["auth", "status"]) { Timeout = Timeout }).ConfigureAwait(false);
+            var result = await runner.RunAsync(new ProcessRequest(claude, AuthStatus) { Timeout = Timeout }).ConfigureAwait(false);
             return Parse(result.Text);
         }
         catch (IOException)
@@ -366,6 +369,52 @@ internal sealed class ClaudePlan(IProcessRunner runner)
 
     /// <summary>The longest plan or sign-in name taken from `claude auth status`.</summary>
     private const int MaxPlanText = 40;
+    private const string LoggedIn = "loggedIn";
+    private const string AuthMethod = "authMethod";
+    private const string ApiProvider = "apiProvider";
+    /// <summary>The sign-in that bills each prompt to an API key.</summary>
+    private const string ApiKeyMethod = "api_key";
+    /// <summary>Anthropic's own API; any other provider (Bedrock, Vertex…) bills each prompt.</summary>
+    private const string FirstParty = "firstParty";
+
+    /// <summary>
+    /// Whether Claude, started in <paramref name="folder"/>, is surely signed in so that each prompt is billed (an API
+    /// key, or Bedrock or Vertex), so it has no plan limits. False when that can't be told: a long-lived subscription
+    /// token, for one, names no plan either.
+    /// </summary>
+    public async Task<bool> PaysPerPromptAsync(string claude, string folder)
+    {
+        try
+        {
+            var result = await runner.RunAsync(new ProcessRequest(claude, AuthStatus) { Timeout = Timeout, WorkingDirectory = folder })
+                .ConfigureAwait(false);
+            return result.Succeeded && !result.Truncated && PaysPerPrompt(result.Text);
+        }
+        catch (IOException)
+        {
+            return false;
+        }
+    }
+
+    public static bool PaysPerPrompt(string? json)
+    {
+        try
+        {
+            using var doc = JsonDocument.Parse(json ?? "");
+            var root = doc.RootElement;
+            if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty(LoggedIn, out var signedIn) || signedIn.ValueKind != JsonValueKind.True)
+            {
+                return false;
+            }
+            static string? Str(JsonElement e, string name) =>
+                e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
+            return Str(root, AuthMethod) == ApiKeyMethod || Str(root, ApiProvider) is { } provider && !string.IsNullOrWhiteSpace(provider) && provider != FirstParty;
+        }
+        catch (JsonException)
+        {
+            return false;
+        }
+    }
 
     public static Info? Parse(string? json)
     {
