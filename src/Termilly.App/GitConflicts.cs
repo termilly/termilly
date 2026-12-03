@@ -204,7 +204,7 @@ internal static class GitConflicts
     /// <summary>
     /// Writes the file as the Git window has it now: its lines joined with the line ending it had, in its own
     /// encoding. With <paramref name="stage"/> (every conflict settled) it's staged, so git counts it resolved;
-    /// without, it keeps the markers of what's left, and a file staged before is a conflict again (git checkout -m,
+    /// without, it keeps the markers of what's left, and a file staged before is a conflict again (git checkout --merge,
     /// from what git recorded when it was staged). Refused when the file changed since it was read at
     /// <paramref name="version"/>. Returns the version written.
     /// </summary>
@@ -220,7 +220,7 @@ internal static class GitConflicts
         var written = Blob.EncodeLike(current, (text ?? "").Replace("\r\n", "\n", StringComparison.Ordinal).Replace("\n", ending, StringComparison.Ordinal));
         if (!stage && !IsUnmerged(root, file, git))
         {
-            git.Write(root, [GitCommands.Checkout, "-m", GitCommands.Options.Paths, file], ProcessRunner.DefaultTimeout);
+            git.Write(root, [GitCommands.Checkout, "--merge", GitCommands.Options.Paths, file], ProcessRunner.DefaultTimeout);
         }
         git.WriteFile(root, file, written);
         if (stage)

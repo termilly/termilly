@@ -203,9 +203,9 @@ internal static partial class FromPage
         public static string Type => "gitview:conflict";
     }
 
-    /// <summary>A conflicted file settled: its whole text, written and staged while it's still the version that was read.</summary>
+    /// <summary>A conflicted file as settled so far: its whole text, written (and staged once every conflict is settled) while it's still the version that was read.</summary>
     internal sealed record GitViewResolve(string? RequestId = null, string? Remote = null, string? Root = null, string? Path = null,
-        string? Text = null, string? Version = null) : IPageMessage
+        string? Text = null, string? Version = null, bool Stage = true) : IPageMessage
     {
         public static string Type => "gitview:resolve";
     }

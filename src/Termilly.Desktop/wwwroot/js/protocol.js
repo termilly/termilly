@@ -458,7 +458,7 @@ export const HOST = Object.freeze({
 /** @typedef {{ requestId?: string|null, remote?: string|null, root?: string|null }} Page_gitviewPruneCandidates */
 /** @typedef {{ requestId?: string|null, remote?: string|null, root?: string|null }} Page_gitviewPush */
 /** @typedef {{ requestId?: string|null, remote?: string|null, root?: string|null }} Page_gitviewPushInfo */
-/** @typedef {{ requestId?: string|null, remote?: string|null, root?: string|null, path?: string|null, text?: string|null, version?: string|null }} Page_gitviewResolve */
+/** @typedef {{ requestId?: string|null, remote?: string|null, root?: string|null, path?: string|null, text?: string|null, version?: string|null, stage?: boolean }} Page_gitviewResolve */
 /** @typedef {{ requestId?: string|null, remote?: string|null, root?: string|null, query?: string|null }} Page_gitviewSearch */
 /** @typedef {{ requestId?: string|null, remote?: string|null, root?: string|null, query?: string|null, batch?: number }} Page_gitviewSearchcode */
 /** @typedef {{ requestId?: string|null, remote?: string|null, root?: string|null, reason?: string|null }} Page_gitviewSnapshot */

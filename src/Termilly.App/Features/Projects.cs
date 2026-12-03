@@ -189,7 +189,7 @@ internal sealed class GitHandler(
         router.On<FromPage.GitViewConflict>(m => Answer(m.RequestId, m.Remote, false,
             git => GitConflicts.Read(git.CheckRoot(m.Root), m.Path, settings.Current.Changes.MaxFileKb * (long)BytesPerKb, git)));
         router.On<FromPage.GitViewResolve>(m => Answer(m.RequestId, m.Remote, true,
-            git => GitConflicts.Resolve(git.CheckRoot(m.Root), m.Path, m.Text, m.Version, git)));
+            git => GitConflicts.Resolve(git.CheckRoot(m.Root), m.Path, m.Text, m.Version, git, m.Stage)));
         router.On<FromPage.GitViewMergeAbort>(m => Answer(m.RequestId, m.Remote, true,
             git => GitConflicts.Abort(git.CheckRoot(m.Root), git)));
     }
