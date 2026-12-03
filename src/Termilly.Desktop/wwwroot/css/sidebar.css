@@ -188,7 +188,8 @@ body[data-sidebar="rail"] .side-rail { opacity: 1; pointer-events: auto; }
 :is(.rename-input, .field).invalid { border-color: var(--danger); box-shadow: 0 0 0 3px color-mix(in srgb, var(--danger) 22%, transparent); }
 
 .tab-tree { margin: 2px 0 8px 17px; padding-left: 8px; border-left: 1px solid var(--border-strong); }
-:root.no-tree-lines .tab-tree { border-left-color: transparent; }
+/* Team members unfolded under a run (css/teams.css) hang from a line of the same kind. */
+:root.no-tree-lines :is(.tab-tree, .run-members) { border-left-color: transparent; }
 .tab-row {
   display: flex;
   align-items: center;
