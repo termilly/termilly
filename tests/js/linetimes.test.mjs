@@ -109,6 +109,73 @@ test('a cleared screen counts on, with new times for what comes after', async ()
   assert.equal(times.lineAt(0)?.at, LATER_MS);
 });
 
+/** Every row's number, down to the buffer's end. */
+function allNumbers(term, times) {
+  return Array.from({ length: term.buffer.normal.length }, (_, row) => times.lineAt(row)?.number ?? null);
+}
+
+test('lines written above a cursor that moved back up (as Claude Code redraws) are numbered, and stay so', async () => {
+  const { term, times } = terminal();
+  await write(term, `${lines(1, 3)}\x1b[2A`);
+  assert.deepEqual(allNumbers(term, times), [1, 2, 3, null]);
+  await write(term, '\r\x1b[2Bline 3 again\r\nline 4');
+  assert.deepEqual(allNumbers(term, times), [1, 2, 3, 4]);
+});
+
+test('a resize with the cursor moved back up keeps the lines below it numbered', async () => {
+  const { term, times } = terminal({ scrollback: 100 });
+  await write(term, lines(1, 3));
+  await write(term, '\x1b[2A');
+  term.resize(WIDE_COLS, ROWS); // narrower, xterm itself pulls the rows below the cursor into the cursor's line
+  assert.deepEqual(allNumbers(term, times).slice(0, 3), [1, 2, 3]);
+});
+
+test('erasing the scrollback (CSI 3J) leaves the screen\'s lines as they were', async () => {
+  const { term, clock, times } = terminal();
+  await write(term, lines(1, 6));
+  clock.ms = LATER_MS;
+  await write(term, '\x1b[3J');
+  assertNumbersMatchText(term, times);
+  assert.equal(rows(term, times)[0].text, 'line 3');
+  assert.equal(times.lineAt(0)?.at, START_MS);
+});
+
+test('a full-screen program clearing its own screen leaves the lines under it alone', async () => {
+  const { term, clock, times } = terminal();
+  await write(term, lines(1, 2));
+  clock.ms = LATER_MS;
+  await write(term, '\x1b[?1049h\x1b[2Jfull\x1b[?1049l');
+  await write(term, '\r\nline 3');
+  assertNumbersMatchText(term, times);
+  assert.equal(times.lineAt(0)?.at, START_MS);
+});
+
+test('rows the first output jumped over get no number', async () => {
+  const { term, times } = terminal();
+  await write(term, '\x1b[4;1Hx');
+  assert.deepEqual(allNumbers(term, times), [null, null, null, 1]);
+});
+
+test('a smaller scrollback drops lines off the top with no output after it', async () => {
+  const { term, times } = terminal();
+  await write(term, lines(1, 6));
+  term.options.scrollback = 0;
+  times.sync();
+  assertNumbersMatchText(term, times);
+  assert.equal(rows(term, times)[0].text, 'line 3');
+});
+
+test('a reset terminal (its shell started again) starts a new screen and counts on', async () => {
+  const { term, clock, times } = terminal();
+  await write(term, lines(1, 2));
+  term.reset();
+  times.reset();
+  clock.ms = LATER_MS;
+  await write(term, 'new');
+  assert.deepEqual(allNumbers(term, times), [3, null, null, null].slice(0, term.buffer.normal.length));
+  assert.equal(times.lineAt(0)?.at, LATER_MS);
+});
+
 test('nothing is counted while a full-screen program has the screen', async () => {
   const { term, times } = terminal();
   await write(term, lines(1, 2));

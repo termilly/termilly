@@ -24,13 +24,10 @@ const TWO_DIGITS = 2;
 /** The menu item's label. */
 export const LINE_INFO_LABEL = 'Time and line numbers';
 
-/**
- * Whether a terminal shows the column.
- * @param {Tab} tab
- */
+/** @param {Tab} tab */
 const shown = tab => tab.timeAndLineNumbers === true;
 
-/** @typedef {{ times: LineTimes, column: HTMLElement, fit: () => void, frame: number }} View */
+/** @typedef {{ times: LineTimes, column: HTMLElement, fit: () => void, frame: number, sizedFor: string }} View */
 /** @type {WeakMap<Tab, View>} */
 const views = new WeakMap();
 
@@ -56,10 +53,13 @@ export function wireLineInfo(tab, term, fit) {
   column.className = COLUMN;
   term.element.append(column);
   /** @type {View} */
-  const view = { times: new LineTimes(term, Date.now), column, fit, frame: 0 };
+  const view = { times: new LineTimes(term, Date.now), column, fit, frame: 0, sizedFor: '' };
   views.set(tab, view);
+  // Drawn by the frame of the window it's in (a detached terminal has its own), and not while it has no column.
   const later = () => {
-    if (!view.frame) view.frame = requestAnimationFrame(() => { view.frame = 0; draw(tab, term); });
+    if (view.frame || !shown(tab) || tab.phoneSize) return;
+    const win = term.element.ownerDocument.defaultView ?? window;
+    view.frame = win.requestAnimationFrame(() => { view.frame = 0; draw(tab, term); });
   };
   term.onRender(later);
   term.onScroll(later);
@@ -90,7 +90,10 @@ function show(tab, term) {
   const on = shown(tab);
   term.element.classList.toggle(SHOWN, on);
   if (on) draw(tab, term);
-  else term.element.style.removeProperty(WIDTH);
+  else {
+    term.element.style.removeProperty(WIDTH);
+    view.sizedFor = '';
+  }
   view.fit();
 }
 
@@ -101,7 +104,8 @@ function show(tab, term) {
  */
 function draw(tab, term) {
   const view = views.get(tab);
-  if (!view || !shown(tab) || !term.element) return;
+  if (!view || !shown(tab) || tab.phoneSize || !term.element) return;
+  view.times.sync(); // a smaller scrollback (a workspace out of sight) drops lines without any output
   const digits = Math.max(MIN_DIGITS, String(view.times.count).length);
   size(view, term, digits);
   const buffer = term.buffer.active;
@@ -116,19 +120,25 @@ function draw(tab, term) {
 
 /**
  * Lines the column up with the terminal's rows, in its font, and makes room for it (fitting the terminal again
- * when that changes).
+ * when that changes). Measuring lays the page out, so only when the font, the size or the digits changed, not on
+ * every frame of output.
  * @param {View} view
  * @param {any} term
  * @param {number} digits
  */
 function size(view, term, digits) {
+  const { fontFamily, fontSize, lineHeight } = term.options;
+  const sizedFor = [digits, fontFamily, fontSize, lineHeight, term.cols, term.rows].join('|');
+  if (view.sizedFor === sizedFor) return;
   const { column } = view;
   const screen = term.element.querySelector(XTERM_SCREEN);
-  column.style.fontFamily = term.options.fontFamily;
-  column.style.fontSize = `${term.options.fontSize * FONT_SCALE}px`;
+  column.style.fontFamily = fontFamily;
+  column.style.fontSize = `${fontSize * FONT_SCALE}px`;
   column.style.width = `${TIME_CHARS + digits}ch`;
   column.style.top = `${screen?.offsetTop ?? 0}px`;
   column.style.lineHeight = `${(screen?.clientHeight ?? 0) / term.rows}px`;
+  if (!column.offsetWidth) return; // not laid out (a hidden workspace): measured when it shows
+  view.sizedFor = sizedFor;
   const width = `${column.offsetWidth}px`;
   if (term.element.style.getPropertyValue(WIDTH) === width) return;
   term.element.style.setProperty(WIDTH, width);
@@ -141,3 +151,9 @@ function size(view, term, digits) {
  * @returns {import('./popups.js').MenuEntry[]}
  */
 export const lineInfoMenuItems = tab => (views.has(tab) ? [{ label: LINE_INFO_LABEL, checked: shown(tab), action: () => toggleLineInfo(tab) }] : []);
+
+/**
+ * The terminal was reset (its shell started again): its screen starts over.
+ * @param {Tab} tab
+ */
+export const resetLineInfo = tab => views.get(tab)?.times.reset();

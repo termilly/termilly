@@ -35,7 +35,7 @@ import { selectionKey } from './keyselect.js';
 import { hoverMarkedLink, COPY_HINT } from './termlinks.js';
 import { cleanWebAddress } from './webaddress.js';
 import { wireGpu, dropGpu, applyGpu } from './gpu.js';
-import { wireLineInfo } from './lineinfo.js';
+import { wireLineInfo, resetLineInfo } from './lineinfo.js';
 import { systemClipboard } from './sysclipboard.js';
 
 /**
@@ -796,6 +796,7 @@ export function restartShell(tab) {
   tab.exited = false;
   clearActivity(tab);
   /** @type {TabView} */ (tab.view).term.reset();
+  resetLineInfo(tab);
   startShell(tab);
 }
 

@@ -1,15 +1,19 @@
 // @ts-check
 // When each line of a terminal's output arrived and its number, counted from the terminal's start, for the column
-// left of its output (lineinfo.js). Kept per row of xterm's normal buffer: rows a long line wraps onto have none, as
-// in an editor. Lines dropped off the top of the scrollback, a resize (xterm rewraps the rows) and a cleared screen
-// keep the rest with their text. A full-screen program's screen (vim, less) isn't counted. More output at once than
-// the scrollback holds drops every row known: the lines that came are then counted by their line feeds.
+// left of its output (lineinfo.js). Kept per row of xterm's normal buffer, down to the last row with text on it (the
+// cursor may be above it: programs like Claude Code move it back up to redraw); rows a long line wraps onto have none,
+// as in an editor. A line keeps the time it first showed. Lines dropped off the top of the scrollback, a resize (xterm
+// rewraps the rows) and a cleared screen keep the rest with their text. A full-screen program's screen (vim, less)
+// isn't counted. More output at once than the scrollback holds drops every row known: the lines that came are then
+// counted by their line feeds.
+//
+// Not followed: a program scrolling part of the screen (a scroll region) or inserting and deleting rows moves text
+// without its times; those are full-screen programs' ways, on their own screen.
 
 /** @typedef {{ at: number, number: number }} LineTime */
 
-/** CSI J's erase modes that clear the screen or the scrollback: what comes after them is new. */
-const ERASE_ALL = 2;
-const ERASE_SCROLLBACK = 3;
+/** CSI J's mode that erases the whole screen: its rows start over. (3 erases the scrollback, which the anchor sees.) */
+const ERASE_SCREEN = 2;
 
 export class LineTimes {
   /**
@@ -21,23 +25,26 @@ export class LineTimes {
     this.now = now;
     /** @type {(LineTime | null)[]} One per buffer row, down to the last row written. */
     this.rows = [];
-    /** The last number given. */
+    /** The number of the line on the last row written. */
     this.count = 0;
-    /** The number of the line the cursor was on at the last look. */
+    /** The number of the line the output had got to at the last look: the cursor's, below the last row written. */
     this.cursorNumber = 1;
     /** Line feeds since the last look. */
     this.feeds = 0;
     this.cleared = false;
-    /** @type {any} xterm's marker on the cursor's row: it moves up as lines drop off the top, and with a rewrap. */
+    /** The rows known dropped off the top all at once (or the scrollback was resized below them). */
+    this.lost = false;
+    /** @type {any} xterm's marker on the start of the last line written: it moves up as lines drop off the top. */
     this.anchor = null;
-    /** The row the anchor was put on. */
+    /** The row the anchor was on at the last look. */
     this.anchorRow = 0;
+    const normal = () => term.buffer.active === term.buffer.normal;
     this.subscriptions = [
       term.onWriteParsed(() => this.written()),
       term.onResize(() => this.resized()),
-      term.onLineFeed(() => { if (term.buffer.active === term.buffer.normal) this.feeds++; }),
+      term.onLineFeed(() => { if (normal()) this.feeds++; }),
       term.parser.registerCsiHandler({ final: 'J' }, (/** @type {number[]} */ params) => {
-        if (params[0] === ERASE_ALL || params[0] === ERASE_SCROLLBACK) this.cleared = true;
+        if (params[0] === ERASE_SCREEN && normal()) this.cleared = true;
         return false; // xterm still erases
       }),
     ];
@@ -45,32 +52,62 @@ export class LineTimes {
 
   /**
    * The line at a row of the normal buffer: when it arrived and its number; null for a row a line wrapped onto, or
-   * one not written yet.
+   * one not written yet. Call sync() first when the scrollback may have changed since the last output.
    * @param {number} row
    */
   lineAt(row) {
     return this.rows[row] ?? null;
   }
 
-  /** Output was parsed: rows written since get their time and number; the cursor's row once something is on it. */
+  /** Drops the rows that dropped off the top of the scrollback since the last look (output, or a smaller scrollback). */
+  sync() {
+    if (!this.anchor || this.lost) return;
+    if (this.anchor.isDisposed) {
+      this.lost = true;
+      this.rows = [];
+      return;
+    }
+    const dropped = this.anchorRow - this.anchor.line;
+    if (dropped > 0) this.rows.splice(0, dropped);
+    this.anchorRow = this.anchor.line;
+  }
+
+  /** Output was parsed: rows written since get their time and number. */
   written() {
     const buffer = this.term.buffer.normal;
     if (this.term.buffer.active !== buffer) return; // a full-screen program's own screen
     const feeds = this.feeds;
     this.feeds = 0;
-    let lost = this.dropTrimmed();
+    this.sync();
+    let lost = this.lost || !this.anchor;
+    this.lost = false;
     if (this.cleared) {
-      // The screen's rows start over, counting on. Erasing the scrollback (CSI 3J) takes the anchor with it.
-      this.cleared = false;
+      // The screen's rows start over, counting on. Erasing can take the anchor with it.
       this.rows = lost ? [] : this.rows.slice(0, buffer.baseY);
+      this.cleared = false;
       lost = false;
     }
     const cursor = buffer.baseY + buffer.cursorY;
-    const last = buffer.cursorX > 0 || buffer.getLine(cursor)?.translateToString(true) ? cursor : cursor - 1;
-    if (lost) this.numberBack(last, this.cursorNumber + feeds - (cursor - last));
+    const last = this.lastWritten(this.rows.length);
+    // Line feeds end on the last row written, or above the cursor when blank rows follow it.
+    if (lost) this.numberBack(last, this.cursorNumber + feeds + Math.min(0, last - cursor));
     else this.numberOn(last);
-    this.cursorNumber = this.rows.length > cursor ? this.count : this.count + 1;
-    this.placeAnchor(cursor);
+    this.cursorNumber = this.count + Math.max(0, cursor - last);
+    this.placeAnchor(last);
+  }
+
+  /**
+   * The last row with text on it, or the cursor's when it has moved along it; looked for from `from` down. Below
+   * `from`, the row before it.
+   * @param {number} from
+   */
+  lastWritten(from) {
+    const buffer = this.term.buffer.normal;
+    const cursor = buffer.baseY + buffer.cursorY;
+    for (let row = buffer.length - 1; row >= from; row--) {
+      if ((row === cursor && buffer.cursorX > 0) || buffer.getLine(row)?.translateToString(true)) return row;
+    }
+    return from - 1;
   }
 
   /**
@@ -85,67 +122,63 @@ export class LineTimes {
   }
 
   /**
-   * Numbers every row from `last` up to the top, `number` being the last's line's.
+   * Numbers the rows from `last` up, `number` being the last's line's, down to the first number not given yet: rows
+   * above that weren't written since.
    * @param {number} last
    * @param {number} number
    */
   numberBack(last, number) {
     const at = this.now();
     const buffer = this.term.buffer.normal;
-    this.count = number;
+    const first = this.count + 1;
+    this.count = Math.max(this.count, number);
     this.rows = new Array(Math.max(0, last + 1)).fill(null);
-    for (let row = last; row >= 0; row--) {
+    for (let row = last; row >= 0 && number >= first; row--) {
       if (!buffer.getLine(row)?.isWrapped) this.rows[row] = { at, number: number-- };
     }
   }
 
   /**
-   * Puts the anchor on the row the cursor's line starts on: a row a line wraps onto goes when a wider terminal joins
-   * it back up, and its markers with it.
-   * @param {number} cursor The cursor's row.
+   * Puts the anchor on the row the last line written starts on: a row a line wraps onto goes when a wider terminal
+   * joins it back up, and its markers with it.
+   * @param {number} last
    */
-  placeAnchor(cursor) {
-    const start = this.lineStart(cursor);
+  placeAnchor(last) {
     this.anchor?.dispose();
-    this.anchor = this.term.registerMarker(start - cursor);
+    this.anchor = null;
+    if (last < 0) return;
+    const buffer = this.term.buffer.normal;
+    let start = last;
+    while (start > 0 && buffer.getLine(start)?.isWrapped) start--;
+    this.anchor = this.term.registerMarker(start - (buffer.baseY + buffer.cursorY));
     this.anchorRow = start;
   }
 
   /**
-   * The row a line starts on, from any of its rows.
-   * @param {number} row
+   * xterm rewrapped its rows for a new width: the lines are matched up again from the last one written up. (Not by
+   * the anchor: xterm misplaces markers when a narrower terminal also drops lines off the top.)
    */
-  lineStart(row) {
-    const buffer = this.term.buffer.normal;
-    let start = row;
-    while (start > 0 && buffer.getLine(start)?.isWrapped) start--;
-    return start;
-  }
-
-  /** xterm rewrapped its rows for a new width: the lines are matched up again, from the cursor's line up. */
   resized() {
-    if (!this.anchor || this.anchor.isDisposed) return;
+    if (!this.anchor || this.lost) return;
     const buffer = this.term.buffer.normal;
-    // From the cursor: xterm misplaces markers when a narrower terminal also drops lines off the top.
-    const cursor = buffer.baseY + buffer.cursorY;
-    const start = this.lineStart(cursor);
-    const lines = this.rows.slice(0, this.anchorRow + 1).filter(Boolean);
-    /** @type {(LineTime | null)[]} */
-    const rows = new Array(start + (this.rows.length > this.anchorRow ? 1 : 0)).fill(null);
-    for (let row = rows.length - 1; row >= 0 && lines.length; row--) {
-      if (!buffer.getLine(row)?.isWrapped) rows[row] = lines.pop() ?? null;
+    const lines = this.rows.filter(Boolean);
+    const last = this.lastWritten(0);
+    this.rows = new Array(last + 1).fill(null);
+    for (let row = last; row >= 0 && lines.length; row--) {
+      if (!buffer.getLine(row)?.isWrapped) this.rows[row] = lines.pop() ?? null;
     }
-    this.rows = rows; // the cursor's line's rows below its start are numbered at the next look
-    this.placeAnchor(cursor);
+    this.placeAnchor(last);
   }
 
-  /** Drops the rows that dropped off the top of the scrollback (or a cleared scrollback) since the last look. True: all did, or none were known. */
-  dropTrimmed() {
-    if (!this.anchor) return true; // the first output: it may hold more than the scrollback
-    if (this.anchor.isDisposed) return true;
-    const dropped = this.anchorRow - this.anchor.line;
-    if (dropped > 0) this.rows.splice(0, dropped);
-    return false;
+  /** The terminal was reset (its shell started again): its screen is new, and the count goes on. */
+  reset() {
+    this.anchor?.dispose();
+    this.anchor = null;
+    this.rows = [];
+    this.lost = false;
+    this.cleared = false;
+    this.feeds = 0;
+    this.cursorNumber = this.count + 1;
   }
 
   dispose() {
