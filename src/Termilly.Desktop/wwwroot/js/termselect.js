@@ -86,8 +86,8 @@ function charsInSight(text, box) {
   const seen = at => {
     range.setStart(text, at);
     range.setEnd(text, at + 1);
-    const r = range.getBoundingClientRect();
-    return (r.width > 0 || r.height > 0) && shows(r);
+    // Only boxes with width: WebKit adds an empty one at the end of the row before, for a character starting a row.
+    return [...range.getClientRects()].some(r => r.width > 0 && shows(r));
   };
   let first = 0;
   while (first < text.length && !seen(first)) first++;
