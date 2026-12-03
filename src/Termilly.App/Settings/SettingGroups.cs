@@ -7,7 +7,7 @@ namespace Termilly.Desktop;
 internal sealed record TerminalSettings
 {
     public const string DefaultFont = "Consolas";
-    public const double DefaultFontSize = 14;
+    public const double DefaultFontSize = 13;
     public const double MinFontSize = 8;
     public const double MaxFontSize = 32;
     public const double DefaultLineHeight = 1.2;
@@ -87,6 +87,11 @@ internal sealed record InterfaceSettings
     private const int MaxShortcutText = 40;
     /// <summary>The longest theme id js/themes.js uses.</summary>
     private const int MaxThemeId = 40;
+    /// <summary>
+    /// The app font a new installation starts with: setup installs it where it's missing (fonts/README.md); without it
+    /// the page falls back to the system's. Saved settings keep theirs, "system default" (null) too.
+    /// </summary>
+    public const string DefaultFont = "Geist";
 
     public string Theme { get; init; } = SettingValues.Theme.FirstStart;
     /// <summary>The theme "system" shows while the system is in dark mode.</summary>
@@ -108,7 +113,7 @@ internal sealed record InterfaceSettings
     /// <summary>How menus that pick one of several mark the chosen one (<see cref="SettingValues.MenuPick"/>).</summary>
     public string MenuPick { get; init; } = SettingValues.MenuPick.Default;
     /// <summary>The app's font; null: the system's.</summary>
-    public string? Font { get; init; }
+    public string? Font { get; init; } = DefaultFont;
     public bool ShowActivity { get; init; } = true;
     public bool ConfirmCloseWorkspace { get; init; } = true;
     public bool GitStatus { get; init; } = true;

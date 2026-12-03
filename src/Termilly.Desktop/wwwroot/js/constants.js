@@ -821,7 +821,7 @@ export const SETTING_VALUES = Object.freeze({
 /** C#: TerminalSettings (Settings/SettingGroups.cs). */
 export const TERMINAL_SETTINGS = Object.freeze({
   defaultFont: 'Consolas',
-  defaultFontSize: 14,
+  defaultFontSize: 13,
   minFontSize: 8,
   maxFontSize: 32,
   defaultLineHeight: 1.2,
@@ -831,6 +831,7 @@ export const TERMINAL_SETTINGS = Object.freeze({
 
 /** C#: InterfaceSettings (Settings/SettingGroups.cs). */
 export const INTERFACE_SETTINGS = Object.freeze({
+  defaultFont: 'Geist',
   defaultZoom: 100,
   minZoom: 50,
   maxZoom: 200,

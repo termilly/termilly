@@ -29,7 +29,14 @@ public sealed class SettingsMigrationTests : IDisposable
     {
         var settings = SettingsFile.Load(Copy("v1-default.json"));
 
-        Assert.Equal(Json(new AppSettings().Normalize()), Json(settings));
+        // With the fonts it saved: the system's for the app, 14px terminals (new installations start otherwise).
+        var defaults = new AppSettings().Normalize();
+        var then = defaults with
+        {
+            Interface = defaults.Interface with { Font = null },
+            Terminal = defaults.Terminal with { FontSize = 14 },
+        };
+        Assert.Equal(Json(then), Json(settings));
     }
 
     [Fact]
