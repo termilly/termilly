@@ -99,14 +99,156 @@ test('a narrower terminal with a full scrollback drops the top lines and keeps t
   assert.equal(rows(term, times).at(-2).number, 32);
 });
 
-test('a cleared screen counts on, with new times for what comes after', async () => {
+test('a cleared screen with its scrollback kept counts on, with new times for what comes after', async () => {
   const { term, clock, times } = terminal();
   await write(term, lines(1, 3));
   clock.ms = LATER_MS;
-  await write(term, '\x1b[H\x1b[2J\x1b[3Jline 4\r\nline 5');
+  await write(term, '\x1b[H\x1b[2Jline 4\r\nline 5');
   const shown = rows(term, times);
-  assert.deepEqual(shown.map(r => r.number), [4, 5]);
+  assert.deepEqual(shown.map(r => r.number).filter(n => n !== null), [4, 5]);
+  assert.equal(times.lineAt(term.buffer.normal.baseY)?.at, LATER_MS);
+});
+
+test('clear or cls (the screen and the scrollback wiped) starts the count again at 1', async () => {
+  const { term, clock, times } = terminal();
+  await write(term, lines(1, 9));
+  clock.ms = LATER_MS;
+  await write(term, '\x1b[H\x1b[2J\x1b[3J\x1b[1;1Hafter\r\nnext'); // what cmd's cls and PowerShell's Clear-Host send
+  assert.deepEqual(allNumbers(term, times).slice(0, 2), [1, 2]);
   assert.equal(times.lineAt(0)?.at, LATER_MS);
+  await write(term, '\r\nthird');
+  assert.equal(times.lineAt(2)?.number, 3);
+});
+
+test('a cleared screen keeps the lines in the scrollback their numbers and times, and counts on', async () => {
+  const { term, clock, times } = terminal();
+  await write(term, lines(1, 9));
+  clock.ms = LATER_MS;
+  await write(term, '\x1b[H\x1b[2Jafter');
+  const kept = term.buffer.normal.baseY;
+  assert.ok(kept > 0);
+  assertNumbersMatchText(term, times);
+  assert.equal(times.lineAt(0)?.at, START_MS);
+  assert.equal(times.lineAt(kept)?.number, 10);
+});
+
+test('after a clear, rows placed by moving the cursor (no line feeds) are numbered in order', async () => {
+  const cleared = terminal();
+  await write(cleared.term, lines(1, 3));
+  await write(cleared.term, '\x1b[H\x1b[2Jfirst\x1b[2;1Hsecond');
+  assert.deepEqual(allNumbers(cleared.term, cleared.times).slice(0, 2), [4, 5]);
+  const wiped = terminal();
+  await write(wiped.term, lines(1, 3));
+  await write(wiped.term, '\x1b[H\x1b[2J\x1b[3Jfirst\x1b[2;1Hsecond');
+  assert.deepEqual(allNumbers(wiped.term, wiped.times).slice(0, 2), [1, 2]);
+  const apart = terminal();
+  await write(apart.term, lines(1, 3));
+  await write(apart.term, '\x1b[H\x1b[2J\x1b[3J');
+  await write(apart.term, 'first\x1b[2;1Hsecond');
+  assert.deepEqual(allNumbers(apart.term, apart.times).slice(0, 2), [1, 2]);
+});
+
+test('a clear sent alone, the cursor along a line, numbers no blank row', async () => {
+  const { term, times } = terminal();
+  await write(term, `${lines(1, 3)}\r\nprompt> `);
+  await write(term, '\x1b[2J');
+  await write(term, '\x1b[Hline 5');
+  assertNumbersMatchText(term, times);
+  assert.deepEqual(allNumbers(term, times).filter(n => n !== null), [5]);
+});
+
+test('after clear, a jump down and more lines than the buffer holds are numbered by their line feeds', async () => {
+  const { term, times } = terminal();
+  await write(term, lines(1, 3));
+  await write(term, `\x1b[H\x1b[2J\x1b[3J\x1b[4;1H${lines(1, 9)}`);
+  assertNumbersMatchText(term, times);
+});
+
+test('a line written between a scrollback erase and a later screen clear keeps the count going', async () => {
+  const { term, times } = terminal();
+  await write(term, lines(1, 2));
+  await write(term, '\x1b[3J');
+  await write(term, '\r\nline 3');
+  await write(term, '\x1b[H\x1b[2Jline 4');
+  assertNumbersMatchText(term, times);
+});
+
+test('a clear sent alone, then more lines than the buffer holds, counts on from the last line', async () => {
+  const { term, times } = terminal();
+  await write(term, lines(1, 2));
+  await write(term, '\x1b[2J');
+  await write(term, `\x1b[H${lines(3, 17)}`);
+  assertNumbersMatchText(term, times);
+});
+
+test('the cursor moved along an empty row just before a clear marks no line', async () => {
+  const { term, times } = terminal();
+  await write(term, 'line 1');
+  await write(term, '\x1b[4;10H\x1b[2J\x1b[Hline 2');
+  assertNumbersMatchText(term, times);
+});
+
+test('erasing down from the top-left corner (tmux and screen clear so) is a cleared screen too', async () => {
+  const { term, clock, times } = terminal();
+  await write(term, lines(1, 9));
+  clock.ms = LATER_MS;
+  await write(term, '\x1b[H\x1b[Jafter');
+  assertNumbersMatchText(term, times);
+  assert.equal(times.lineAt(0)?.at, START_MS);
+  assert.equal(times.lineAt(term.buffer.normal.baseY)?.number, 10);
+});
+
+test('the scrollback wiped in a write of its own, then the screen, starts the count again', async () => {
+  const { term, times } = terminal();
+  await write(term, lines(1, 9));
+  await write(term, '\x1b[3J');
+  await write(term, '\x1b[H\x1b[2Jafter');
+  assert.equal(times.lineAt(0)?.number, 1);
+});
+
+test('lines that filled the scrollback again between the two keep the count going', async () => {
+  const { term, times } = terminal();
+  await write(term, lines(1, 9));
+  await write(term, `\x1b[3J\r\n${lines(10, 20)}\x1b[H\x1b[2Jafter`);
+  assertNumbersMatchText(term, times);
+  assert.equal(times.lineAt(term.buffer.normal.baseY)?.number, 21);
+});
+
+test('more output after clear than the scrollback holds is numbered from 1 by its line feeds', async () => {
+  const { term, times } = terminal();
+  await write(term, lines(1, 5));
+  await write(term, `\x1b[H\x1b[2J\x1b[3J${lines(1, 25)}`);
+  assertNumbersMatchText(term, times);
+});
+
+test('erasing the scrollback, then more output at once, keeps the lines still shown their numbers and times', async () => {
+  const { term, clock, times } = terminal();
+  await write(term, lines(1, 9));
+  clock.ms = LATER_MS;
+  await write(term, `\x1b[3J\r\n${lines(10, 16)}`);
+  assertNumbersMatchText(term, times);
+  const row = rows(term, times).findIndex(r => r.text === 'line 9');
+  assert.ok(row >= 0);
+  assert.equal(times.lineAt(row)?.at, START_MS);
+});
+
+test('erasing the scrollback under the start of a long line counts the next line on from it', async () => {
+  const { term, times } = terminal();
+  await write(term, 'x'.repeat(90));
+  await write(term, '\x1b[3J\r\nline 2');
+  assertNumbersMatchText(term, times);
+});
+
+test('the scrollback wiped first, or in a write of its own, starts the count again too', async () => {
+  const first = terminal();
+  await write(first.term, lines(1, 9));
+  await write(first.term, '\x1b[3J\x1b[H\x1b[2Jafter');
+  assert.equal(first.times.lineAt(0)?.number, 1);
+  const split = terminal();
+  await write(split.term, lines(1, 9));
+  await write(split.term, '\x1b[H\x1b[2J');
+  await write(split.term, '\x1b[3Jafter');
+  assert.equal(split.times.lineAt(0)?.number, 1);
 });
 
 /** Every row's number, down to the buffer's end. */
