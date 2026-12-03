@@ -18,7 +18,7 @@ function run(over = {}) {
     state: 'running', started: '2026-12-03T14:02:00Z', cost: 6.2, checkedAt: '2026-12-03T15:08:00Z',
     team: { name: 'Full team', costLimit: 15 }, todo: { task: 't1', owner: 'w1' }, alsoTodo: [],
     tasks: [{ number: 1, title: 'Export a page', state: 'landed', commit: 'c19a0021ff', rounds: 1, member: null, changes: { files: 3, added: 142, removed: 3 } }],
-    members: [{ id: 'orchestrator', name: 'Orchestrator', agent: 'claude', cost: 1.9 }],
+    members: [{ id: 'orchestrator', role: 'orchestrator', name: 'Orchestrator', agent: 'claude', cost: 1.9 }], inbox: [],
     summary: { met: true, text: 'All done', tasks: [{ number: 1, says: 'A page is written out.' }], noticed: ['Pictures aren\'t copied.'],
       total: { files: 3, added: 142, removed: 3 }, merge: { ok: true, why: '' }, at: '2026-12-03T15:10:00Z' },
     finish: null,

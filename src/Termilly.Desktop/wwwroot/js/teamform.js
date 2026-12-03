@@ -34,7 +34,7 @@ const EMPTY_LABEL = 'Empty';
 /** What a new team's members come from: a team's id, or EMPTY. */
 let startedFrom = '';
 /** The three things a team can ask your OK for, in the form's order. @type {readonly ['plan' | 'land' | 'goal', string][]} */
-const ASKS = Object.freeze([['plan', 'The plan starts'], ['land', 'Each task lands'], ['goal', 'The goal is closed']]);
+const ASKS = Object.freeze([['plan', 'The plan starts'], ['land', 'Each task is accepted'], ['goal', 'The run is finished']]);
 
 /** How a team's write is reported: the usual note, or a failed one. */
 const NOTES = Object.freeze({
@@ -127,7 +127,7 @@ export function drawForm(main) {
   const saved = teams.list.some(x => x.id === t.id);
   const oks = ASKS.map(([key, words]) => `<button class="tm-check-line" role="switch" aria-checked="${t.asks[key]}" data-tm-ask="${key}"><span class="switch"><span></span></span>${words}</button>`).join('');
   main.innerHTML = `<div class="tm-form"><div class="tm-form-head"><h2>${saved ? escapeHtml(t.name) : 'New team'}</h2>
-    <p class="tm-sub">A set of roles, not a fixed crew: each member starts when there's work for it and closes when its task lands.</p></div>
+    <p class="tm-sub">A set of roles, not a fixed crew: each member starts when there's work for it and closes when its task is accepted.</p></div>
     <div class="tm-form-body">${saved ? '' : templatesHtml()}
     <label class="tm-label tm-name-field">Name<input class="field tm-team-name" value="${escapeHtml(t.name)}"></label>
     <div class="tm-label">Members<div class="tm-mem-table"><div class="tm-mem-row head"><span>Role</span><span>Agent</span><span>Model</span><span>Starts</span><span></span></div>

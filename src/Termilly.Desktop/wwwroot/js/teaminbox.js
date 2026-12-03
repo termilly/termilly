@@ -1,6 +1,6 @@
 // @ts-check
 // The notification center's Teams tab (js/inboxpanel.js): a group per run with what waits on you, answered right there
-// (Land, a question's choices, a reply), what its members said to each other below, and Open for the run's page.
+// (Accept, a question's choices, a reply), what its members said to each other below, and Open for the run's page.
 
 import { escapeHtml } from './ui.js';
 import { emit, EVENTS } from './store.js';
@@ -8,9 +8,11 @@ import { showToast, TOAST } from './toasts.js';
 import { TEAM_INBOX, TEAM_ACTION, TEAM_TASK_STATE } from './constants.js';
 import { liveRuns, needsYou, teamAction, runById } from './teamstate.js';
 import { nameOf, iconHtml, TEAM_ICON } from './teamviews.js';
+import { showSummary } from './teamrun.js';
 
-/** Open a run's page: a button's action besides TEAM_ACTION. */
+/** Open a run's page, or its Summary: buttons' actions besides TEAM_ACTION. */
 const OPEN = 'open';
+const SUMMARY = 'summary';
 /** What members said to each other, shown under a run. */
 const BETWEEN = 3;
 
@@ -48,8 +50,8 @@ function rowHtml(run, item) {
   const reply = (/** @type {string} */ hint) => `<input class="field" data-team-text="${escapeHtml(item.id)}" data-f="team-reply-${escapeHtml(item.id)}" placeholder="${hint}" value="${escapeHtml(drafts.get(item.id) ?? '')}">${act(TEAM_ACTION.answer, REPLY)}`;
   const tools = (() => {
     switch (item.kind) {
-      case TEAM_INBOX.land: return act(TEAM_ACTION.land, 'Land', `data-task="${item.task}"`, true) + open;
-      case TEAM_INBOX.goal: return act(TEAM_ACTION.closeGoal, 'Close the goal', '', true) + open;
+      case TEAM_INBOX.land: return act(TEAM_ACTION.land, 'Accept', `data-task="${item.task}"`, true) + open;
+      case TEAM_INBOX.goal: return act(SUMMARY, 'Show the summary', '', true);
       case TEAM_INBOX.cost:
       case TEAM_INBOX.stuck: return act(TEAM_ACTION.unpause, 'Go on', '', true) + open;
       case TEAM_INBOX.failed: return act(TEAM_ACTION.retry, 'Retry', `data-task="${item.task}"`, true) + open;
@@ -91,7 +93,8 @@ export function teamsFeedHtml(memberRows = () => '') {
 export function teamFeedClick(el) {
   const runId = el.dataset.teamRun ?? '';
   const action = el.dataset.teamAct ?? '';
-  if (action === OPEN || !runById(runId)) return void (runById(runId) && emit(EVENTS.openRun, runId));
+  if (action === SUMMARY && runById(runId)) showSummary(runId);
+  if (action === OPEN || action === SUMMARY || !runById(runId)) return void (runById(runId) && emit(EVENTS.openRun, runId));
   const item = el.dataset.teamItem;
   const field = /** @type {HTMLInputElement | null} */ (item ? el.parentElement?.querySelector(`[data-team-text="${item}"]`) ?? null : null);
   const text = el.dataset.choice ?? field?.value.trim() ?? '';

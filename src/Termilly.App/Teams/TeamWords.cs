@@ -43,9 +43,47 @@ internal static class RunStates
     public const string Paused = "paused";
     /// <summary>Closed for now: its terminals are closed, their sessions kept to resume.</summary>
     public const string Closed = "closed";
-    /// <summary>You closed the goal.</summary>
+    /// <summary>You pressed Finish the run: its steps run, then its page stays, saying what was done, until you close it.</summary>
+    public const string Finished = "finished";
+    /// <summary>Closed for good: you closed the run (or the goal, before there was a summary).</summary>
     public const string Done = "done";
-    public static readonly string[] All = [Planning, PlanReady, Running, Paused, Closed, Done];
+    public static readonly string[] All = [Planning, PlanReady, Running, Paused, Closed, Finished, Done];
+}
+
+/// <summary>Where a finished run's changes go (the summary's Where the changes are).</summary>
+internal static class FinishChanges
+{
+    /// <summary>Merged into the branch the run started from, in your folder; nothing is pushed.</summary>
+    public const string Merge = "merge";
+    /// <summary>The team branch pushed and a pull request opened into yours, the summary as its description.</summary>
+    public const string PullRequest = "pr";
+    /// <summary>Left on the team branch, to merge later yourself.</summary>
+    public const string Keep = "keep";
+    public static readonly string[] All = [Merge, PullRequest, Keep];
+}
+
+/// <summary>The steps Finish the run takes, in this order; only those you ticked.</summary>
+internal static class FinishStepKinds
+{
+    public const string Save = "save";
+    public const string Merge = FinishChanges.Merge;
+    public const string PullRequest = FinishChanges.PullRequest;
+    public const string Keep = FinishChanges.Keep;
+    public const string Todo = "todo";
+    public const string Worktrees = "worktrees";
+    public static readonly string[] All = [Save, Merge, PullRequest, Keep, Todo, Worktrees];
+}
+
+/// <summary>Where a step of Finish the run is.</summary>
+internal static class FinishStepStates
+{
+    public const string Waiting = "waiting";
+    public const string Doing = "doing";
+    public const string Done = "done";
+    /// <summary>It failed: the steps after it are skipped.</summary>
+    public const string Failed = "failed";
+    public const string Skipped = "skipped";
+    public static readonly string[] All = [Waiting, Doing, Done, Failed, Skipped];
 }
 
 /// <summary>A task's state; only <see cref="TaskFlow"/> changes it.</summary>
@@ -58,7 +96,7 @@ internal static class TeamTaskStates
     public const string Blocked = "blocked";
     public const string InReview = "review";
     public const string SentBack = "sent-back";
-    /// <summary>Approved by the Reviewer: waits for your Land.</summary>
+    /// <summary>Approved by the Reviewer: waits for you to accept it into the team branch.</summary>
     public const string Approved = "approved";
     public const string Landing = "landing";
     public const string Landed = "landed";
@@ -79,7 +117,7 @@ internal static class InboxKinds
     public const string Cost = "cost";
     /// <summary>A design task's mock-ups: you pick one.</summary>
     public const string Design = "design";
-    /// <summary>A failed landing couldn't be undone: the team branch needs fixing by hand first.</summary>
+    /// <summary>A task that failed to be accepted couldn't be undone: the team branch needs fixing by hand first.</summary>
     public const string Stuck = "stuck";
     /// <summary>A task failed (its builder gave up, or its terminal was closed): Retry, or leave it.</summary>
     public const string Failed = "failed";

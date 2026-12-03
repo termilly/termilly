@@ -169,6 +169,10 @@ internal static class ApiFields
     public const string Team = "team";
     public const string Goal = "goal";
     public const string Folder = "folder";
+    /// <summary>looks_done: whether the goal is met, a sentence per task (its number and what it says), and what was noticed but left out.</summary>
+    public const string Met = "met";
+    public const string Says = "says";
+    public const string Noticed = "noticed";
 
     // Results.
     public const string Tasks = ApiMethods.Tasks;

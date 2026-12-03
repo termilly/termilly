@@ -44,8 +44,8 @@ const STAGES = Object.freeze([
   { name: 'Planned', states: [TEAM_TASK_STATE.planned, TEAM_TASK_STATE.ready] },
   { name: 'Building', states: [TEAM_TASK_STATE.working, TEAM_TASK_STATE.blocked, TEAM_TASK_STATE.sentBack, TEAM_TASK_STATE.failed] },
   { name: 'In review', states: [TEAM_TASK_STATE.inReview] },
-  { name: 'Ready to land', states: [TEAM_TASK_STATE.approved, TEAM_TASK_STATE.landing] },
-  { name: 'Landed', states: [TEAM_TASK_STATE.landed] },
+  { name: 'Ready to accept', states: [TEAM_TASK_STATE.approved, TEAM_TASK_STATE.landing] },
+  { name: 'Accepted', states: [TEAM_TASK_STATE.landed] },
 ]);
 
 /** The Teams icon, on a 16-unit grid. */
@@ -185,9 +185,9 @@ export function stateWord(state) {
     case TEAM_TASK_STATE.sentBack: return 'Sent back';
     case TEAM_TASK_STATE.failed: return 'Failed';
     case TEAM_TASK_STATE.inReview: return 'In review';
-    case TEAM_TASK_STATE.approved: return 'Ready to land';
-    case TEAM_TASK_STATE.landing: return 'Landing';
-    case TEAM_TASK_STATE.landed: return 'Landed';
+    case TEAM_TASK_STATE.approved: return 'Ready to accept';
+    case TEAM_TASK_STATE.landing: return 'Accepting';
+    case TEAM_TASK_STATE.landed: return 'Accepted';
     default: return 'Building';
   }
 }

@@ -91,7 +91,8 @@ internal sealed partial class TeamGit(LocalGit git, IProcessRunner runner) : ITe
                 return new LandOutcome(false, $"The check \"{check}\" failed after merging it: {failed}", Stuck: !IsBack(landingFolder, before, status));
             }
         }
-        return new LandOutcome(true, "", git.Text(landingFolder, GitCommands.RevParse, Head));
+        var merged = git.Text(landingFolder, GitCommands.RevParse, Head);
+        return new LandOutcome(true, "", merged, Changes: TeamDiff.Count(git, landingFolder, before, merged));
     }
 
     /// <summary>A new branch from <paramref name="start"/> in its own worktree next to the repository, with .worktreeinclude's files.</summary>

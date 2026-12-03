@@ -568,7 +568,7 @@ export const HOST = Object.freeze({
 /** @typedef {{ folder?: string|null }} Page_syncOn */
 /** @typedef {{  }} Page_syncRotate */
 /** @typedef {{  }} Page_syncStatus */
-/** @typedef {{ requestId?: string, run?: string, action?: string, task?: number|null, item?: string|null, text?: string|null, member?: string|null, shown?: boolean }} Page_teamAction */
+/** @typedef {{ requestId?: string, run?: string, action?: string, task?: number|null, item?: string|null, text?: string|null, member?: string|null, shown?: boolean, finish?: any|null }} Page_teamAction */
 /** @typedef {{ pane?: string }} Page_teamMemberClosed */
 /** @typedef {{ run?: string, member?: string, pane?: string }} Page_teamMemberOpened */
 /** @typedef {{ requestId?: string, teamId?: string, goal?: string, folder?: string, baseBranch?: string, check?: string, show?: boolean, todoTask?: string|null, todoOwner?: string|null, workspace?: string|null, alsoTasks?: Array<string>|null }} Page_teamStart */

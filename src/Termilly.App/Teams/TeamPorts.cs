@@ -20,7 +20,33 @@ internal interface ITeamTerminals
 
 /// <summary>What a landing did: merged and checked, or why not.</summary>
 /// <param name="Stuck">A failed landing couldn't be undone: the team branch needs you before anything else lands.</param>
-internal sealed record LandOutcome(bool Ok, string Why, string? Commit = null, bool Stuck = false);
+/// <param name="Changes">What it changed on the team branch, when it went in.</param>
+internal sealed record LandOutcome(bool Ok, string Why, string? Commit = null, bool Stuck = false, ChangeCount? Changes = null);
+
+/// <summary>A merge into your branch: where it was before, and the merge commit.</summary>
+internal sealed record MergeResult(string Before, string Commit);
+
+internal sealed record PullRequestMade(int Number, string Url);
+
+/// <summary>
+/// The git (and GitHub) Finish the run needs. Each throws TeamRuleException, IOException or a process error with
+/// what went wrong.
+/// </summary>
+internal interface ITeamFinish
+{
+    /// <summary>What <paramref name="to"/> changed since it left <paramref name="from"/>.</summary>
+    ChangeCount Changes(string folder, string from, string to);
+    /// <summary>Whether the team branch merges into your branch, checked out in your folder, without conflicts.</summary>
+    MergeCheck CanMerge(string repo, string baseBranch, string teamBranch);
+    /// <summary>Merges the team branch into your branch in your folder (a merge commit). Nothing is pushed.</summary>
+    MergeResult Merge(string repo, string baseBranch, string teamBranch, string message);
+    /// <summary>Puts your branch back as it was before the merge, while it's still at the merge and not pushed.</summary>
+    void UndoMerge(string repo, MergeResult merge);
+    /// <summary>Writes a file into a worktree (path from its top, with /) and commits it there; returns the commit.</summary>
+    string SaveFile(string worktree, string path, string text, string message);
+    /// <summary>Pushes the branch the worktree has checked out and opens a pull request from it into <paramref name="baseBranch"/>.</summary>
+    PullRequestMade PullRequest(string worktree, string baseBranch, string title, string body);
+}
 
 /// <summary>The git a run needs: its team branch, a worktree per task, and landing into the team branch.</summary>
 internal interface ITeamGit

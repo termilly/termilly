@@ -151,7 +151,34 @@ export const RUN_STATE = Object.freeze({
   running: 'running',
   paused: 'paused',
   closed: 'closed',
+  finished: 'finished',
   done: 'done',
+});
+
+/** C#: FinishChanges (Teams/TeamWords.cs). */
+export const FINISH_CHANGES = Object.freeze({
+  merge: 'merge',
+  pullRequest: 'pr',
+  keep: 'keep',
+});
+
+/** C#: FinishStepKinds (Teams/TeamWords.cs). */
+export const FINISH_STEP_KIND = Object.freeze({
+  save: 'save',
+  merge: 'merge',
+  pullRequest: 'pr',
+  keep: 'keep',
+  todo: 'todo',
+  worktrees: 'worktrees',
+});
+
+/** C#: FinishStepStates (Teams/TeamWords.cs). */
+export const FINISH_STEP_STATE = Object.freeze({
+  waiting: 'waiting',
+  doing: 'doing',
+  done: 'done',
+  failed: 'failed',
+  skipped: 'skipped',
 });
 
 /** C#: TeamTaskStates (Teams/TeamWords.cs). */
@@ -236,6 +263,9 @@ export const TEAM_ACTION = Object.freeze({
   show: 'show',
   moveTo: 'moveTo',
   delete: 'delete',
+  finish: 'finish',
+  undoMerge: 'undoMerge',
+  closeRun: 'closeRun',
 });
 
 /** C#: AgentSources (Messaging/Agents.cs). */

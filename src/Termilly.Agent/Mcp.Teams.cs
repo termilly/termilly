@@ -45,7 +45,7 @@ internal static partial class Mcp
     private static IEnumerable<JsonNode> StartTools()
     {
         yield return Tool(TeamToolNames.ListTeams, "Lists the user's agent teams in Termilly (a team plans, builds and reviews a goal together): name, id and members.", Properties());
-        yield return Tool(TeamToolNames.StartTeam, NeedsTyping + "Starts one of the user's agent teams on a goal, only when the user asks for it (\"use the Full team to build this\"). The plan (the Orchestrator's, or for a team without one the goal itself) waits for the user's OK on the run's page in Termilly; each task is built in its own worktree, reviewed, and landed on a team branch when the user says. Put everything you discussed that it needs into the goal.",
+        yield return Tool(TeamToolNames.StartTeam, NeedsTyping + "Starts one of the user's agent teams on a goal, only when the user asks for it (\"use the Full team to build this\"). The plan (the Orchestrator's, or for a team without one the goal itself) waits for the user's OK on the run's page in Termilly; each task is built in its own worktree, reviewed, and accepted into a team branch when the user says. Put everything you discussed that it needs into the goal.",
             Properties((ApiFields.Team, Types.String, "The team's name or id, from list_teams"), (ApiFields.Goal, Types.String, "What to build and how to tell it's done, with what you know"),
                 (ApiFields.Folder, Types.String, "The git repository it works in: usually your working folder, as a full path")), [ApiFields.Team, ApiFields.Goal, ApiFields.Folder]);
     }
@@ -56,13 +56,12 @@ internal static partial class Mcp
     /// </summary>
     private static IEnumerable<JsonNode> TeamTools()
     {
-        const string TaskNumber = "The task's number from read_board";
         yield return Tool(TeamToolNames.ReadBoard, "Shows your agent team: the goal, every task and its state, your task, what waits, and the latest messages.", Properties());
         var plan = Properties((ApiFields.Note, Types.String, "Anything the user should know about the plan, in a line"));
         plan[ApiFields.Plan] = new JsonObject
         {
             [Keys.Type] = Types.Array,
-            [Keys.Description] = "The tasks, in order. Each is built by one builder in its own worktree and reviewed before it lands.",
+            [Keys.Description] = "The tasks, in order. Each is built by one builder in its own worktree and reviewed before it's accepted.",
             [Keys.Items] = new JsonObject
             {
                 [Keys.Type] = Types.Object,
@@ -72,9 +71,9 @@ internal static partial class Mcp
         };
         ((JsonObject)((JsonObject)plan[ApiFields.Plan]!)[Keys.Items]![Keys.Properties]!)[ApiFields.After] = new JsonObject
         {
-            [Keys.Type] = Types.Array, [Keys.Description] = "Numbers of earlier tasks (from 1) that must land first", [Keys.Items] = new JsonObject { [Keys.Type] = Types.Integer },
+            [Keys.Type] = Types.Array, [Keys.Description] = "Numbers of earlier tasks (from 1) that must be accepted first", [Keys.Items] = new JsonObject { [Keys.Type] = Types.Integer },
         };
-        yield return Tool(TeamToolNames.ProposePlan, "Orchestrator: proposes the plan for the goal. The user approves it; then Termilly starts each task when what it waits on has landed.", plan, [ApiFields.Plan]);
+        yield return Tool(TeamToolNames.ProposePlan, "Orchestrator: proposes the plan for the goal. The user approves it; then Termilly starts each task when what it waits on is accepted.", plan, [ApiFields.Plan]);
         yield return Tool(TeamToolNames.ReportTask, "Builder or Designer: reports on your task. done (with the commit: it goes to review), blocked (with your question: you wait for the answer) or failed (why).",
             Properties((ApiFields.Outcome, Types.String, "done, blocked or failed"), (ApiFields.Commit, Types.String, "The commit hash, for done"),
                 (ApiFields.Summary, Types.String, "What you did, or why it failed, in a line"), (ApiFields.Question, Types.String, "Your question, for blocked")), [ApiFields.Outcome]);
@@ -87,7 +86,32 @@ internal static partial class Mcp
             Properties((ApiFields.Commit, Types.String, "The commit you reviewed"), (ApiFields.Verdict, Types.String, "approve or send_back"), (ApiFields.Findings, Types.String, "What must change, in short lines")), [ApiFields.Commit, ApiFields.Verdict]);
         yield return Tool(TeamToolNames.PostMessage, "A note to another member of your team, typed into its terminal when its turn ends.",
             Properties((ApiFields.To, Types.String, "The member: Orchestrator, Builder 1, Reviewer"), (ApiFields.Text, Types.String, "The note")), [ApiFields.To, ApiFields.Text]);
-        yield return Tool(TeamToolNames.LooksDone, "Orchestrator: says the goal is met, once every task has landed. The user closes it.",
-            Properties((ApiFields.Summary, Types.String, "What the team did, in a few lines")), [ApiFields.Summary]);
+        yield return Tool(TeamToolNames.LooksDone, "Orchestrator: sums the run up once every task is accepted. The user reads it and finishes the run.", LooksDoneProperties(), [ApiFields.Summary]);
+    }
+
+    /// <summary>How a task is named to a team tool.</summary>
+    private const string TaskNumber = "The task's number from read_board";
+
+    /// <summary>looks_done's summary: the verdict, whether the goal is met, a sentence per task, what was noticed.</summary>
+    private static JsonObject LooksDoneProperties()
+    {
+        var done = Properties((ApiFields.Summary, Types.String, "The result in a line or two, as the user should read it first"),
+            (ApiFields.Met, Types.Boolean, "Whether the goal is met; false says what isn't in summary"));
+        done[ApiFields.Tasks] = new JsonObject
+        {
+            [Keys.Type] = Types.Array,
+            [Keys.Description] = "What each task does now, for the user: one plain sentence each",
+            [Keys.Items] = new JsonObject
+            {
+                [Keys.Type] = Types.Object,
+                [Keys.Properties] = Properties((ApiFields.Number, Types.Integer, TaskNumber), (ApiFields.Says, Types.String, "What it does now, in a sentence")),
+            },
+        };
+        done[ApiFields.Noticed] = new JsonObject
+        {
+            [Keys.Type] = Types.Array, [Keys.Description] = "Things you noticed but left out on purpose, one line each (the user can add them to To do)",
+            [Keys.Items] = new JsonObject { [Keys.Type] = Types.String },
+        };
+        return done;
     }
 }

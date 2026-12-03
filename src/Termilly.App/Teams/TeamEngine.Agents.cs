@@ -166,16 +166,17 @@ internal sealed partial class TeamEngine
         return $"Sent to {target.Name}.";
     });
 
-    /// <summary>The Orchestrator says the goal is met.</summary>
-    public string Done(string pane, string summary) => AsMember(pane, TeamRoles.Orchestrator, (run, member) =>
+    /// <summary>The Orchestrator sums the run up: whether the goal is met, a sentence per task, what it noticed.</summary>
+    public string Done(string pane, string summary, bool met = true, IReadOnlyList<TaskNote>? tasks = null, IReadOnlyList<string>? noticed = null) =>
+        AsMember(pane, TeamRoles.Orchestrator, (run, member) =>
     {
         if (run.Tasks.Any(t => t.State != TeamTaskStates.Landed))
         {
-            throw new TeamRuleException("Not every task has landed yet.");
+            throw new TeamRuleException("Not every task is accepted yet.");
         }
         Say(run, member.Id, TeamParties.You, MessageKinds.Report, summary);
-        LooksDone(run, summary);
-        return "The user closes the goal.";
+        LooksDone(run, new LooksDoneSaid(summary, met, tasks ?? [], noticed ?? []));
+        return "The user reads the summary and finishes the run.";
     });
 
     /// <summary>The teams there are, for an agent asked to use one.</summary>

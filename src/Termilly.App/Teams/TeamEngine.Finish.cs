@@ -1,0 +1,226 @@
+using System.Globalization;
+using System.IO;
+using Termilly.Desktop.Services;
+
+namespace Termilly.Desktop.Teams;
+
+/// <summary>What the steps of Finish the run need, read under the lock when it starts.</summary>
+internal sealed record FinishPlan(string Repo, string Landing, string Base, string Team, string Name, string Markdown,
+    IReadOnlyList<string> Todo, IReadOnlyList<string> Folders, string SaveAs);
+
+/// <summary>What the Orchestrator said in looks_done (or Termilly, for a team without one).</summary>
+internal sealed record LooksDoneSaid(string Text, bool Met, IReadOnlyList<TaskNote> Tasks, IReadOnlyList<string> Noticed);
+
+/// <summary>
+/// Finish the run (research/mockups/team-finish, A then B): from the summary, what you ticked is done step by step,
+/// each shown as it happens; then the run's page says what was done, with Undo the merge, until you close the run.
+/// </summary>
+internal sealed partial class TeamEngine
+{
+    /// <summary>Where a saved summary goes in the repository, from its top.</summary>
+    internal const string SummaryFolder = "docs/team-runs";
+    private const string FileDate = "yyyy-MM-dd";
+    private const string MarkdownExtension = ".md";
+
+    /// <summary>Finish the run: its terminals close, then each step you ticked runs in turn; one that fails stops the rest.</summary>
+    public Task FinishAsync(string runId, FinishChoice choice) => Task.Run(() =>
+    {
+        FinishPlan? plan = null;
+        Change(runId, run => plan = StartFinish(run, choice));
+        var steps = runs.Find(runId)!.Finish!.Steps.Select(s => s.Kind).ToList();
+        foreach (var kind in steps)
+        {
+            if (!RunStep(runId, plan!, kind))
+            {
+                break;
+            }
+        }
+        Change(runId, run => run.Finish!.Ended = true);
+    });
+
+    private FinishPlan StartFinish(TeamRun run, FinishChoice choice)
+    {
+        if (run.Summary is null)
+        {
+            throw new TeamRuleException("There's no summary yet: every task must be accepted first.");
+        }
+        if (run.Finish is not null)
+        {
+            throw new TeamRuleException("The run is finished already.");
+        }
+        if (!FinishChanges.All.Contains(choice.Changes))
+        {
+            throw new TeamRuleException("Pick where the changes go.");
+        }
+        run.State = RunStates.Finished;
+        CloseTerminals(run);
+        Close(run, InboxKinds.Goal, null, "Finished");
+        var todo = TodoTasksOf(run).ToList();
+        var plan = new FinishPlan(run.Folder, run.LandingFolder, run.BaseBranch, run.TeamBranch, run.Name, SummaryMarkdown.Of(run), todo,
+            [run.LandingFolder, .. run.Tasks.Select(t => t.Folder).OfType<string>()],
+            $"{SummaryFolder}/{clock.GetUtcNow().ToString(FileDate, CultureInfo.InvariantCulture)}-{run.TeamBranch[(run.TeamBranch.LastIndexOf('/') + 1)..]}{MarkdownExtension}");
+        IEnumerable<string> kinds =
+        [
+            .. choice.SaveSummary ? [FinishStepKinds.Save] : Array.Empty<string>(),
+            choice.Changes,
+            .. choice.TickTodo && todo.Count > 0 ? [FinishStepKinds.Todo] : Array.Empty<string>(),
+            .. choice.RemoveWorktrees ? [FinishStepKinds.Worktrees] : Array.Empty<string>(),
+        ];
+        run.Finish = new RunFinish { Choice = choice, Steps = [.. kinds.Select(k => new FinishStep { Kind = k, Text = FinishWords.Waiting(k, plan) })] };
+        return plan;
+    }
+
+    /// <summary>One step: shown as doing, done, then shown done or failed (the steps after it skipped). False when it failed.</summary>
+    private bool RunStep(string runId, FinishPlan plan, string kind)
+    {
+        Change(runId, run => Step(run, kind).State = FinishStepStates.Doing);
+        try
+        {
+            var detail = Do(runId, plan, kind);
+            Change(runId, run =>
+            {
+                var step = Step(run, kind);
+                step.State = FinishStepStates.Done;
+                step.Text = FinishWords.Did(kind, plan, run.Finish!);
+                step.Detail = detail;
+            });
+            return true;
+        }
+        catch (Exception e) when (e is TeamRuleException or IOException or UnauthorizedAccessException or ProcessTimeoutException or ProgramMissingException or InvalidOperationException)
+        {
+            Change(runId, run =>
+            {
+                var step = Step(run, kind);
+                step.State = FinishStepStates.Failed;
+                step.Detail = e.Message;
+                foreach (var later in run.Finish!.Steps.Where(s => s.State == FinishStepStates.Waiting))
+                {
+                    later.State = FinishStepStates.Skipped;
+                }
+            });
+            return false;
+        }
+    }
+
+    private static FinishStep Step(TeamRun run, string kind) => run.Finish!.Steps.First(s => s.Kind == kind);
+
+    /// <summary>Does a step; returns the line shown under it.</summary>
+    private string Do(string runId, FinishPlan plan, string kind)
+    {
+        switch (kind)
+        {
+            case FinishStepKinds.Save:
+                finish.SaveFile(plan.Landing, plan.SaveAs, plan.Markdown, $"Team {plan.Name}: summary");
+                Change(runId, run => run.Finish!.SavedAs = plan.SaveAs);
+                return plan.SaveAs;
+            case FinishStepKinds.Merge:
+                var merged = finish.Merge(plan.Repo, plan.Base, plan.Team, $"Merge {plan.Team}: {plan.Name}");
+                Change(runId, run => (run.Finish!.MergedFrom, run.Finish.MergeCommit) = (merged.Before, merged.Commit));
+                return "Nothing is pushed.";
+            case FinishStepKinds.PullRequest:
+                var made = finish.PullRequest(plan.Landing, plan.Base, plan.Name, plan.Markdown);
+                Change(runId, run => (run.Finish!.PullRequest, run.Finish.PullRequestUrl) = (made.Number, made.Url));
+                return $"Pushed {plan.Team}";
+            case FinishStepKinds.Todo:
+                foreach (var task in plan.Todo)
+                {
+                    todo.Done(task);
+                }
+                return "";
+            case FinishStepKinds.Worktrees:
+                foreach (var folder in plan.Folders)
+                {
+                    git.RemoveWorktree(plan.Repo, folder);
+                }
+                return $"The branch {plan.Team} is kept";
+            default:
+                return "Merge it later yourself";
+        }
+    }
+
+    /// <summary>Undo the merge: your branch goes back to before it, while it's still at the merge and not pushed.</summary>
+    public void UndoMerge(string runId) => Change(runId, run =>
+    {
+        if (run.Finish is not { MergeCommit: { } commit, MergedFrom: { } before, Undone: false } done)
+        {
+            throw new TeamRuleException("There's no merge to undo.");
+        }
+        finish.UndoMerge(run.Folder, new MergeResult(before, commit));
+        done.Undone = true;
+        var step = Step(run, FinishStepKinds.Merge);
+        step.Text = $"Undid the merge into {run.BaseBranch}";
+        step.Detail = $"{run.BaseBranch} is back as it was; the changes are still on {run.TeamBranch}";
+    });
+
+    /// <summary>Close the run: its page and row go; its summary stays with it, read-only.</summary>
+    public void CloseRun(string runId) => Change(runId, run =>
+    {
+        if (run.State != RunStates.Finished || run.Finish is not { Ended: true })
+        {
+            throw new TeamRuleException("Finish the run first.");
+        }
+        run.State = RunStates.Done;
+    });
+
+    /// <summary>
+    /// After a restart a finished run left open is closed, as Close the run would. One the restart cut off while it
+    /// finished stays, its unfinished steps marked, for you to see what was done.
+    /// </summary>
+    private void CloseFinished()
+    {
+        foreach (var id in runs.All().Where(r => r.State == RunStates.Finished).Select(r => r.Id).ToList())
+        {
+            Change(id, run =>
+            {
+                if (run.Finish is not { Ended: false } cut)
+                {
+                    run.State = RunStates.Done;
+                    return;
+                }
+                foreach (var step in cut.Steps.Where(s => s.State is FinishStepStates.Doing or FinishStepStates.Waiting))
+                {
+                    step.Detail = step.State == FinishStepStates.Doing ? "Termilly closed while this ran: check it by hand." : "";
+                    step.State = step.State == FinishStepStates.Doing ? FinishStepStates.Failed : FinishStepStates.Skipped;
+                }
+                cut.Ended = true;
+            });
+        }
+    }
+
+    /// <summary>Something read for the summary that may not be there (git gone, a branch missing): null then.</summary>
+    private static T? Try<T>(Func<T> read) where T : class
+    {
+        try
+        {
+            return read();
+        }
+        catch (Exception e) when (e is IOException or ProcessTimeoutException or ProgramMissingException or InvalidOperationException or TeamRuleException)
+        {
+            return null;
+        }
+    }
+}
+
+/// <summary>How each step of Finish the run reads, before and once done.</summary>
+internal static class FinishWords
+{
+    public static string Waiting(string kind, FinishPlan plan) => kind switch
+    {
+        FinishStepKinds.Save => "Save the summary in the repository",
+        FinishStepKinds.Merge => $"Merge into {plan.Base}",
+        FinishStepKinds.PullRequest => $"Open a pull request into {plan.Base}",
+        FinishStepKinds.Keep => $"Keep {plan.Team}",
+        FinishStepKinds.Todo => "Mark the To do tasks done",
+        _ => "Remove the run's worktrees",
+    };
+
+    public static string Did(string kind, FinishPlan plan, RunFinish finish) => kind switch
+    {
+        FinishStepKinds.Save => "Saved the summary in the repository",
+        FinishStepKinds.Merge => $"Merged into {plan.Base}",
+        FinishStepKinds.PullRequest => $"Opened pull request #{finish.PullRequest}",
+        FinishStepKinds.Keep => $"Kept {plan.Team}",
+        FinishStepKinds.Todo => plan.Todo.Count == 1 ? "Marked the To do task done" : $"Marked {plan.Todo.Count} To do tasks done",
+        _ => "Removed the run's worktrees",
+    };
+}

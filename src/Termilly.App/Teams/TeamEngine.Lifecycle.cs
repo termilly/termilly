@@ -44,7 +44,7 @@ internal sealed partial class TeamEngine
     /// <summary>Close for now: the terminals close, their sessions are kept, and Resume opens them again where they were.</summary>
     public void CloseForNow(string runId) => Change(runId, run =>
     {
-        if (run.State is RunStates.Done or RunStates.Closed)
+        if (run.State is RunStates.Done or RunStates.Closed or RunStates.Finished)
         {
             return;
         }
@@ -78,7 +78,8 @@ internal sealed partial class TeamEngine
     /// </summary>
     public void AfterRestart()
     {
-        foreach (var id in runs.All().Where(r => r.State is not (RunStates.Done or RunStates.Closed)).Select(r => r.Id))
+        CloseFinished();
+        foreach (var id in runs.All().Where(r => r.State is not (RunStates.Done or RunStates.Closed or RunStates.Finished)).Select(r => r.Id).ToList())
         {
             Change(id, run =>
             {

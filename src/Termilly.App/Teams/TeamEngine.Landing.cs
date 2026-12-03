@@ -37,7 +37,7 @@ internal sealed partial class TeamEngine
             }
             catch (Exception e) when (e is IOException or ProcessTimeoutException or ProgramMissingException or InvalidOperationException)
             {
-                outcome = new LandOutcome(false, $"Landing failed: {e.Message}", Stuck: true);
+                outcome = new LandOutcome(false, $"Accepting it failed: {e.Message}", Stuck: true);
             }
             // Saved before the next landing may start.
             Change(runId, run => AfterLanding(run, TaskOf(run, number), outcome));
@@ -93,7 +93,7 @@ internal sealed partial class TeamEngine
         {
             run.State = RunStates.Paused;
         }
-        Ask(run, InboxKinds.Stuck, task.Number, TeamParties.Termilly, $"#{task.Number} didn't land, and the team branch couldn't be put back ({why}). Fix it in {run.LandingFolder}, then Go on.");
+        Ask(run, InboxKinds.Stuck, task.Number, TeamParties.Termilly, $"#{task.Number} wasn't accepted, and the team branch couldn't be put back ({why}). Fix it in {run.LandingFolder}, then Go on.");
     }
 
     /// <summary>A Reviewer with nothing to review has its terminal closed: it sits in a task's folder, which is about to go.</summary>
@@ -140,7 +140,12 @@ internal sealed partial class TeamEngine
             }
             return;
         }
-        Say(run, TeamParties.You, builder?.Id ?? TeamParties.Termilly, MessageKinds.Landed, $"#{task.Number} landed");
+        task.Changes = outcome.Changes;
+        if (run.Check.Length > 0)
+        {
+            run.CheckedAt = clock.GetUtcNow();
+        }
+        Say(run, TeamParties.You, builder?.Id ?? TeamParties.Termilly, MessageKinds.Landed, $"#{task.Number} accepted");
         if (builder is not null)
         {
             builder.Task = null;
@@ -163,13 +168,23 @@ internal sealed partial class TeamEngine
         }
         TaskFlow.ReadyNext(run);
         StartReady(run);
-        if (run.Tasks.All(t => t.State == TeamTaskStates.Landed) && Find(run, TeamRoles.Orchestrator) is { } orchestrator)
+        if (run.Tasks.All(t => t.State == TeamTaskStates.Landed))
         {
-            Deliver(run, orchestrator, "Every task has landed. Check the goal is met, then call looks_done.");
+            AllAccepted(run);
         }
-        else if (run.Tasks.All(t => t.State == TeamTaskStates.Landed))
+    }
+
+    /// <summary>Every task is accepted: the Orchestrator sums it up, or (with none) the tasks' own reports do.</summary>
+    private void AllAccepted(TeamRun run)
+    {
+        if (Find(run, TeamRoles.Orchestrator) is { } orchestrator)
         {
-            LooksDone(run, "Every task has landed.");
+            Deliver(run, orchestrator, "Every task is accepted. Check the goal is met, then call looks_done with the summary: a sentence per task, and what you noticed but left out.");
+        }
+        else
+        {
+            // No Orchestrator to sum it up (Quick fix): each task's own report says what it did.
+            LooksDone(run, new LooksDoneSaid("Every task is accepted.", true, [.. run.Tasks.Select(t => new TaskNote(t.Number, t.Summary ?? ""))], []));
         }
     }
 }

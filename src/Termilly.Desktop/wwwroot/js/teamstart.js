@@ -1,7 +1,7 @@
 // @ts-check
 // Starting a run in a workspace (the team page with no run on it, js/teampage.js): what the team should build, written
 // or picked from that workspace's To do lists and its folder's GitHub issues (several make one run), which team, the
-// folder, the branch and the check that must pass before anything lands. A goal only written becomes a To do task too,
+// folder, the branch and the check that must pass before a task is accepted. A goal only written becomes a To do task too,
 // so every run has one home, its plan shown there as steps.
 
 import { state, tabsOf, tabTitle, lastFolderOf, saveNow, emit, EVENTS } from './store.js';
@@ -141,7 +141,7 @@ export function drawStart(main, ws) {
     <div class="tm-composer"><div class="tm-goal-chips">${chipsHtml()}</div><textarea class="tm-goal-box" rows="3" placeholder="${count ? 'Add anything the team should know' : 'The goal, and how to tell it\'s done'}">${escapeHtml(form.goal)}</textarea>
       <div class="tm-bar"><select class="field tm-team-pick" aria-label="Team">${teams.list.map(t => `<option value="${escapeHtml(t.id)}"${t.id === form.team ? ' selected' : ''}>${escapeHtml(t.name)}</option>`).join('')}</select>
         <button class="pane-btn" data-tm-start="${ACT.editTeams}" title="Edit teams">${ICONS.rename}</button>
-        ${pill(FIELD.folder, ICONS.folder, form.folder, 'Folder', 'Folder')}${pill(FIELD.branch, ICONS.git, form.branch, 'Its current branch', 'From branch')}${pill(FIELD.check, ICONS.tick, form.check, 'npm test', 'Check before landing')}
+        ${pill(FIELD.folder, ICONS.folder, form.folder, 'Folder', 'Folder')}${pill(FIELD.branch, ICONS.git, form.branch, 'Its current branch', 'From branch')}${pill(FIELD.check, ICONS.tick, form.check, 'npm test', 'Check before accepting')}
         <button class="btn primary tm-start-button" data-tm-start="${ACT.start}">Start</button></div></div>
     <div class="tm-picker"><div class="tm-picker-head"><span class="seg">${tab(SOURCE.todo, ICONS.todo, 'To do')}${tab(SOURCE.issues, ICONS.git, 'GitHub issues')}</span>
         <label class="tm-pick-search">${iconHtml(ICONS.search)}<input class="field" data-tm-field="${FIELD.search}" value="${escapeHtml(form.search)}" placeholder="${form.source === SOURCE.todo ? 'Search To do' : 'Search issues'}" spellcheck="false"></label>

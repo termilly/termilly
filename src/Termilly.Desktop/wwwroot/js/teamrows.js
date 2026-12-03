@@ -37,7 +37,7 @@ export const waitingIn = ws => runsOf(ws).reduce((n, run) => n + asksOf(run).len
 const isUnfolded = run => state.teamRows.unfolded.includes(run);
 
 /**
- * What a run's row shows on its right: how much waits on you, else how many of its tasks have landed.
+ * What a run's row shows on its right: how much waits on you, else how many of its tasks are accepted.
  * @param {import('./teamstate.js').TeamRun} run
  */
 export function runProgressHtml(run) {
@@ -45,7 +45,7 @@ export function runProgressHtml(run) {
   if (asks) return `<span class="tm-need" title="${asks} need${asks === 1 ? 's' : ''} you">${asks}</span>`;
   if (!run.tasks.length) return '';
   const landed = run.tasks.filter(t => t.state === TEAM_TASK_STATE.landed).length;
-  return `<span class="tm-progress" title="${landed} of ${run.tasks.length} tasks landed"><i><b style="width:${Math.round((landed / run.tasks.length) * PERCENT)}%"></b></i>${landed}/${run.tasks.length}</span>`;
+  return `<span class="tm-progress" title="${landed} of ${run.tasks.length} tasks accepted"><i><b style="width:${Math.round((landed / run.tasks.length) * PERCENT)}%"></b></i>${landed}/${run.tasks.length}</span>`;
 }
 
 /**

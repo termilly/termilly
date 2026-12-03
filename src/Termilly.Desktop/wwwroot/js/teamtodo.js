@@ -1,6 +1,6 @@
 // @ts-check
 // Implement with a team (To do's Implement card, a GitHub issue's): the task's text is the run's goal, its folder the
-// run's, and the run belongs to the task, so its plan shows there as steps, ticked as they land.
+// run's, and the run belongs to the task, so its plan shows there as steps, ticked as they're accepted.
 
 import { showToast, TOAST } from './toasts.js';
 import { state, saveNow, emit, EVENTS } from './store.js';

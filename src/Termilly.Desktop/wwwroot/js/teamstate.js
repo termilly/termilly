@@ -8,13 +8,20 @@ import { state, on, emit, newId, EVENTS } from './store.js';
 import { RUN_STATE, TEAM_ACTION, TEAM_INBOX } from './constants.js';
 
 /**
+ * @typedef {{ files: number, added: number, removed: number }} ChangeCount
+ * @typedef {{ number: number, says: string }} TaskNote
+ * @typedef {{ met: boolean, text: string, tasks: TaskNote[], noticed: string[], total: ChangeCount | null,
+ *   merge: { ok: boolean, why: string } | null, at: string }} RunSummary
+ * @typedef {{ changes: string, removeWorktrees: boolean, tickTodo: boolean, saveSummary: boolean }} FinishChoice
+ * @typedef {{ kind: string, state: string, text: string, detail: string }} FinishStep
+ * @typedef {{ steps: FinishStep[], ended: boolean, undone: boolean, mergeCommit: string | null, pullRequestUrl?: string | null }} RunFinish
  * @typedef {{ role: string, agent: string, model: string, starts: string }} TeamMemberSpec
  * @typedef {{ plan: boolean, land: boolean, goal: boolean }} TeamAsks
  * @typedef {{ id: string, name: string, members: TeamMemberSpec[], asks: TeamAsks, buildersAtOnce: number, costLimit: number,
  *   sleepAfterMinutes: number, builtIn?: boolean }} TeamDefinition
  * @typedef {{ number: number, title: string, details: string, role: string, after: number[], state: string, member: string | null,
  *   folder: string | null, branch: string | null, commit: string | null, summary: string | null, findings: string | null,
- *   answers: string[], rounds: number }} RunTask
+ *   answers: string[], rounds: number, changes?: ChangeCount | null }} RunTask
  * @typedef {{ id: string, role: string, agent: string, model: string, name: string, pane: string | null, session: string | null,
  *   task: number | null, state: string, doing: string, shown: boolean, cost: number }} RunMember
  * @typedef {{ id: string, kind: string, task: number | null, from: string, text: string, choices: string[], recommended: string | null,
@@ -23,7 +30,8 @@ import { RUN_STATE, TEAM_ACTION, TEAM_INBOX } from './constants.js';
  * @typedef {{ id: string, teamId: string, team: TeamDefinition, goal: string, name: string, folder: string, baseBranch: string,
  *   teamBranch: string, check: string, state: string, showTerminals: boolean, tasks: RunTask[], members: RunMember[],
  *   inbox: InboxItem[], messages: TeamMessage[], planNote: string, cost: number, started: string,
- *   todo: { task: string, owner: string | null } | null, alsoTodo: string[], workspace: string | null }} TeamRun
+ *   todo: { task: string, owner: string | null } | null, alsoTodo: string[], workspace: string | null, checkedAt?: string | null,
+ *   summary?: RunSummary | null, finish?: RunFinish | null }} TeamRun
  */
 
 /** What the page knows of teams: filled from the host at the start, then kept up as runs change. */
@@ -144,7 +152,8 @@ export const startRun = start => request(requestId => send(PAGE.teamStart, { req
  * Something you do in a run (TEAM_ACTION); resolves once done, or rejects with why not.
  * @param {string} run
  * @param {string} action
- * @param {{ task?: number, item?: string, text?: string, member?: string, shown?: boolean }} [fields]
+ * @param {{ task?: number, item?: string, text?: string, member?: string, shown?: boolean,
+ *   finish?: FinishChoice }} [fields] finish: for Finish the run, what you picked
  */
 export const teamAction = (run, action, fields = {}) => request(requestId => send(PAGE.teamAction, { requestId, run, action, ...fields }));
 

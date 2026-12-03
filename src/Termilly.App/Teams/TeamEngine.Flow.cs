@@ -124,6 +124,10 @@ internal sealed partial class TeamEngine
     /// </summary>
     private void Deliver(TeamRun run, RunMember member, string text)
     {
+        if (run.State == RunStates.Finished)
+        {
+            return; // its members are gone for good
+        }
         if (member.Pane is null && run.State == RunStates.Closed)
         {
             // Closed for now (a landing finished after it): nothing opens until Resume, which gives it this then.
@@ -195,7 +199,7 @@ internal sealed partial class TeamEngine
     {
         if (run.Team.Asks.Land)
         {
-            Ask(run, InboxKinds.Land, task.Number, Find(run, TeamRoles.Reviewer)?.Id ?? TeamParties.Termilly, $"#{task.Number} {task.Title} is approved. Land it?");
+            Ask(run, InboxKinds.Land, task.Number, Find(run, TeamRoles.Reviewer)?.Id ?? TeamParties.Termilly, $"#{task.Number} {task.Title} is approved. Accept it into the team branch?");
         }
         else if (!IsStuck(run))
         {
@@ -203,12 +207,17 @@ internal sealed partial class TeamEngine
         }
     }
 
-    /// <summary>The goal looks met: you close it, or it closes when the team doesn't ask.</summary>
-    private void LooksDone(TeamRun run, string summary)
+    /// <summary>
+    /// Every task is accepted and the goal looks met: the summary is kept with Termilly's numbers, and you finish the
+    /// run from it; or it closes when the team doesn't ask.
+    /// </summary>
+    private void LooksDone(TeamRun run, LooksDoneSaid said)
     {
+        run.Summary = new RunSummary(said.Met, said.Text, said.Tasks, said.Noticed, Try(() => finish.Changes(run.LandingFolder, run.BaseBranch, run.TeamBranch)),
+            Try(() => finish.CanMerge(run.Folder, run.BaseBranch, run.TeamBranch)), clock.GetUtcNow());
         if (run.Team.Asks.Goal)
         {
-            Ask(run, InboxKinds.Goal, null, Find(run, TeamRoles.Orchestrator)?.Id ?? TeamParties.Termilly, summary);
+            Ask(run, InboxKinds.Goal, null, Find(run, TeamRoles.Orchestrator)?.Id ?? TeamParties.Termilly, said.Text);
         }
         else
         {

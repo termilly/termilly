@@ -20,7 +20,8 @@ internal sealed record RunStart(
 /// carries on; the rules come from <see cref="TaskFlow"/>, whatever an agent says.
 /// </summary>
 internal sealed partial class TeamEngine(
-    ITeamDefinitions teams, ITeamRuns runs, ITeamTerminals terminals, ITeamGit git, ITeamView view, ITeamTodo todo, TimeProvider clock)
+    ITeamDefinitions teams, ITeamRuns runs, ITeamTerminals terminals, ITeamGit git, ITeamView view, ITeamTodo todo, TimeProvider clock,
+    ITeamFinish finish)
 {
     /// <summary>A builder's question goes to you anyway when the Orchestrator hasn't answered it by then.</summary>
     public static readonly TimeSpan QuestionFallback = TimeSpan.FromMinutes(10);
@@ -120,9 +121,9 @@ internal sealed partial class TeamEngine(
     {
         lock (_lock)
         {
-            if (runs.Find(runId) is null)
+            if (runs.Find(runId) is null or { State: RunStates.Finished })
             {
-                terminals.Close(pane); // the run was deleted while its terminal was opening
+                terminals.Close(pane); // the run was deleted, or finished, while its terminal was opening
                 return;
             }
             Change(runId, run =>

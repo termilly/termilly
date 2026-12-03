@@ -1,26 +1,37 @@
 // @ts-check
-// A run on its page (js/teampage.js): the page's bar (state, cost, Map or Line, Pause, Close for now), the Map or the
-// Line, the members with their terminals shown or hidden, and Activity, what was said and when. What waits on you is
+// A run on its page (js/teampage.js): the page's bar (state, cost, Map, Line or Summary, Pause, Close for now), the
+// Map, the Line or the Summary (js/teamsummary.js), the members with their terminals shown or hidden, and Activity,
+// what was said and when. What waits on you is
 // answered in the notification center's Teams tab (js/teaminbox.js); only the plan shows here too, and in a window of
 // its own, which has no notification center, everything does.
 
 import { escapeHtml, ICONS } from './ui.js';
 import { emit, EVENTS } from './store.js';
+import { send } from './host.js';
+import { PAGE } from './protocol.js';
 import { showToast, TOAST } from './toasts.js';
 import { TEAM_INBOX, TEAM_ACTION, RUN_STATE, MEMBER_STATE, TEAM_PARTY } from './constants.js';
-import { teamAction, asksOf, planAsk } from './teamstate.js';
+import { teamAction, asksOf, planAsk, workspaceOfRun } from './teamstate.js';
+import { summaryHtml, defaultChoice, SUMMARY_ACT, FIN_FIELD } from './teamsummary.js';
+import { addTasks, workspaceList } from './todo.js';
 import { drawMap, drawLine, agentBadge, nameOf, stateWord, iconHtml, DOING, TEAM_ICON } from './teamviews.js';
 import { showMember, memberTab, lendTerminals } from './teamterminals.js';
 
-/** The two views, as the bar's switch picks them. */
-export const RUN_VIEW = Object.freeze({ map: 'map', line: 'line' });
+/** The views, as the bar's switch picks them; Summary once every task is accepted. */
+export const RUN_VIEW = Object.freeze({ map: 'map', line: 'line', summary: 'summary' });
 /** What the page does itself with a click here (besides TEAM_ACTION, which the host does). */
 export const PAGE_ACT = Object.freeze({ ownWindow: 'ownWindow', needs: 'needs', fold: 'fold' });
 /** How each run state reads in the bar. @type {Readonly<Record<string, string>>} */
 const STATE_WORD = Object.freeze({
   [RUN_STATE.planning]: 'Planning', [RUN_STATE.planReady]: 'Plan waits for you', [RUN_STATE.running]: 'Building',
-  [RUN_STATE.paused]: 'Paused', [RUN_STATE.closed]: 'Closed for now', [RUN_STATE.done]: 'Done',
+  [RUN_STATE.paused]: 'Paused', [RUN_STATE.closed]: 'Closed for now', [RUN_STATE.finished]: 'Finished', [RUN_STATE.done]: 'Done',
 });
+/** How a run with its summary in reads in the bar, until it's finished. */
+const READY_TO_FINISH = 'Ready to finish';
+/** The run page's look while it shows the Summary: the summary takes the room of the members and Activity. */
+const SUMMARY_MODE = 'tm-summary-mode';
+/** The part of the Summary that scrolls. */
+const SUMMARY_SCROLLS = '.tm-sum-main';
 /** A terminal shown or hidden, drawn on the pixel grid at 16 px. */
 const EYE_ICON = '<svg viewBox="0 0 16 16"><path d="M1.5 8.5c1.7-2.7 4-4 7-4s5.3 1.3 7 4c-1.7 2.7-4 4-7 4s-5.3-1.3-7-4z"/><circle cx="8.5" cy="8.5" r="2"/></svg>';
 /** How many of the run's messages Activity lists. */
@@ -32,6 +43,28 @@ const FOLDED = 'folded';
 
 /** Replies being typed, by the item they answer: a redraw puts them back. @type {Map<string, string>} */
 const drafts = new Map();
+/** What's picked in each run's summary before Finish the run. @type {Map<string, import('./teamstate.js').FinishChoice>} */
+const choices = new Map();
+/** Runs whose summary was put in front once, when it came (or when their page first opened with it). */
+const summaryShown = new Set();
+
+/** @param {import('./teamstate.js').TeamRun} run */
+const choiceOf = run => choices.get(run.id) ?? defaultChoice(run);
+
+/**
+ * A choice in the summary changed: where the changes go, or one of the ticks.
+ * @param {import('./teamstate.js').TeamRun} run
+ * @param {HTMLElement} target
+ * @param {() => void} redraw
+ */
+export function pickFinish(run, target, redraw) {
+  const field = target.dataset.tmFin;
+  if (!field) return;
+  const input = /** @type {HTMLInputElement} */ (target);
+  const value = field === FIN_FIELD.changes ? input.value : input.checked;
+  choices.set(run.id, { ...choiceOf(run), [field]: value });
+  redraw();
+}
 
 /**
  * Keeps a reply as it's typed.
@@ -90,13 +123,32 @@ export function drawRun(main, run, { all }) {
     again.focus();
     again.setSelectionRange(caret, caret);
   }
-  if (view.mode === RUN_VIEW.map) drawMap(p.view, run, Math.min(view.seen, run.messages.length), asksOf(run).length > 0);
-  else drawLine(p.view, run);
+  if (run.summary && !summaryShown.has(run.id)) {
+    summaryShown.add(run.id);
+    view.mode = RUN_VIEW.summary;
+  }
+  const summary = view.mode === RUN_VIEW.summary && !!run.summary;
+  main.classList.toggle(SUMMARY_MODE, summary);
+  if (summary) drawSummary(p.view, run);
+  else if (view.mode === RUN_VIEW.line) drawLine(p.view, run);
+  else drawMap(p.view, run, Math.min(view.seen, run.messages.length), asksOf(run).length > 0);
   view.seen = run.messages.length;
   p.strip.innerHTML = run.members.map(m => memberHtml(run, m)).join('');
   p.terms.classList.toggle('none-shown', !run.members.some(m => m.shown && memberTab(run.id, m.id)));
   drawActivity(p, run);
   lendTerminals(run.id, p.terms);
+}
+
+/**
+ * The Summary, drawn again as the run changes (Finish the run's steps), where it was scrolled to.
+ * @param {HTMLElement} el
+ * @param {import('./teamstate.js').TeamRun} run
+ */
+function drawSummary(el, run) {
+  const scrolled = el.querySelector(SUMMARY_SCROLLS)?.scrollTop ?? 0;
+  el.innerHTML = summaryHtml(run, choiceOf(run));
+  const again = el.querySelector(SUMMARY_SCROLLS);
+  if (again) again.scrollTop = scrolled;
 }
 
 /**
@@ -123,7 +175,7 @@ const timeOf = at => new Date(at).toLocaleTimeString([], { hour: '2-digit', minu
  */
 export function runTopHtml(run, { away }) {
   const limit = run.team.costLimit > 0 ? ` of $${run.team.costLimit.toFixed(0)}` : '';
-  const live = run.state !== RUN_STATE.done;
+  const live = run.state !== RUN_STATE.done && run.state !== RUN_STATE.finished;
   const waiting = asksOf(run).length;
   const pause = run.state === RUN_STATE.running ? `<button class="btn" data-tm="${TEAM_ACTION.pause}">Pause</button>`
     : run.state === RUN_STATE.paused ? `<button class="btn" data-tm="${TEAM_ACTION.unpause}">Go on</button>` : '';
@@ -134,9 +186,9 @@ export function runTopHtml(run, { away }) {
   const chip = waiting && !away ? `<button class="tm-chip-needs" data-tm="${PAGE_ACT.needs}" title="Answer in the notification center">${iconHtml(ICONS.bell)}${waiting} need${waiting === 1 ? 's' : ''} you</button>` : '';
   return `<span class="title-icon">${TEAM_ICON}</span><span class="files-title tm-run-name">${escapeHtml(run.name)}</span>
     <span class="tm-meta"><span class="tm-keep">${escapeHtml(run.team.name)}</span><span title="${escapeHtml(run.folder)}">${iconHtml(ICONS.folder)}<b>${escapeHtml(baseName(run.folder))}</b></span>
-    <span title="The team branch: landed tasks go here; nothing is pushed">${iconHtml(ICONS.git)}<b>${escapeHtml(run.teamBranch)}</b></span><span class="tm-keep">${STATE_WORD[run.state] ?? run.state}</span>
+    <span title="The team branch: accepted tasks go here; nothing is pushed">${iconHtml(ICONS.git)}<b>${escapeHtml(run.teamBranch)}</b></span><span class="tm-keep">${run.summary && live ? READY_TO_FINISH : STATE_WORD[run.state] ?? run.state}</span>
     <span class="tm-keep">$${run.cost.toFixed(2)}${limit}</span></span>
-    <span class="files-tools tm-head-tools">${chip}<span class="seg tm-switch">${seg(RUN_VIEW.map, 'Map')}${seg(RUN_VIEW.line, 'Line')}</span>${pause}${close}
+    <span class="files-tools tm-head-tools">${chip}<span class="seg tm-switch">${seg(RUN_VIEW.map, 'Map')}${seg(RUN_VIEW.line, 'Line')}${run.summary ? seg(RUN_VIEW.summary, 'Summary') : ''}</span>${pause}${close}
       ${away ? '' : `<button class="pane-btn" data-tm="${PAGE_ACT.ownWindow}" title="Move to its own window">${ICONS.detach}</button>`}</span>`;
 }
 
@@ -162,9 +214,9 @@ function askHtml(run, item) {
       case TEAM_INBOX.question:
         return `<div class="tm-ask-tools">${item.choices.map(c => `<button class="btn${c === item.recommended ? ' primary' : ''}" data-tm="${TEAM_ACTION.answer}" data-item="${id}" data-choice="${escapeHtml(c)}">${escapeHtml(c)}</button>`).join('')}${reply('Your answer')}</div>`;
       case TEAM_INBOX.land:
-        return `<div class="tm-ask-tools"><button class="btn primary" data-tm="${TEAM_ACTION.land}" data-task="${item.task}">Land</button></div>`;
+        return `<div class="tm-ask-tools"><button class="btn primary" data-tm="${TEAM_ACTION.land}" data-task="${item.task}">Accept</button></div>`;
       case TEAM_INBOX.goal:
-        return `<div class="tm-ask-tools"><button class="btn primary" data-tm="${TEAM_ACTION.closeGoal}">Close the goal</button></div>`;
+        return `<div class="tm-ask-tools"><button class="btn primary" data-tm="${RUN_VIEW.summary}">Show the summary</button></div>`;
       case TEAM_INBOX.cost:
       case TEAM_INBOX.stuck:
         return `<div class="tm-ask-tools"><button class="btn primary" data-tm="${TEAM_ACTION.unpause}">Go on</button></div>`;
@@ -217,7 +269,8 @@ export function clickRun(run, target, redraw) {
   if (!button || !what) return null;
   if (what === PAGE_ACT.ownWindow) return what;
   if (what === PAGE_ACT.needs) return emit(EVENTS.openInbox, { teams: true }), null;
-  if (what === RUN_VIEW.map || what === RUN_VIEW.line || what === PAGE_ACT.fold) {
+  if (clickSummary(run, button, what)) return null;
+  if (what === RUN_VIEW.map || what === RUN_VIEW.line || what === RUN_VIEW.summary || what === PAGE_ACT.fold) {
     if (what === PAGE_ACT.fold) view.folded = !view.folded;
     else view.mode = what;
     redraw();
@@ -235,4 +288,38 @@ export function clickRun(run, target, redraw) {
   const task = button.dataset.task ? Number(button.dataset.task) : undefined;
   teamAction(run.id, what, { item, text, task }).then(() => { if (item) drafts.delete(item); }).catch((/** @type {Error} */ e) => showToast({ text: e.message, state: TOAST.failed }));
   return null;
+}
+
+/**
+ * A click in the summary the page does itself: Finish the run with what's picked, something noticed added to To do,
+ * the pull request opened. True when it was one.
+ * @param {import('./teamstate.js').TeamRun} run
+ * @param {HTMLElement} button
+ * @param {string} what
+ */
+function clickSummary(run, button, what) {
+  const failed = (/** @type {Error} */ e) => showToast({ text: e.message, state: TOAST.failed });
+  if (what === TEAM_ACTION.finish) {
+    teamAction(run.id, what, { finish: choiceOf(run) }).catch(failed);
+    return true;
+  }
+  if (what === SUMMARY_ACT.openPr) {
+    send(PAGE.openUrl, { url: button.dataset.url });
+    return true;
+  }
+  if (what !== SUMMARY_ACT.addTodo) return false;
+  const ws = workspaceOfRun(run);
+  if (!ws) return true;
+  addTasks(workspaceList(ws), [{ text: button.dataset.text ?? '', details: `Noticed by the team run ${run.name}` }]);
+  showToast({ text: `Added to ${ws.name}'s To do`, state: TOAST.done });
+  return true;
+}
+
+/**
+ * Puts a run's Summary in front, for when its page opens next (the notification center's Show the summary).
+ * @param {string} run
+ */
+export function showSummary(run) {
+  summaryShown.add(run);
+  view.mode = RUN_VIEW.summary;
 }

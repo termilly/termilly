@@ -104,6 +104,7 @@ internal sealed class TeamsHandler(PageChannel page, TeamEngine engine, ITeamDef
             await (m.Action switch
             {
                 TeamActions.Land when m.Task is { } n => engine.LandAsync(m.Run, n),
+                TeamActions.Finish => engine.FinishAsync(m.Run, m.Finish ?? throw new TeamRuleException("Pick where the changes go.")),
                 _ => Task.Run(() => Act(m)),
             }).ConfigureAwait(false);
             if (m.Action == TeamActions.Delete)
@@ -134,6 +135,8 @@ internal sealed class TeamsHandler(PageChannel page, TeamEngine engine, ITeamDef
             case TeamActions.Show: engine.Show(m.Run, m.Member ?? "", m.Shown); break;
             case TeamActions.MoveTo when m.Text is { Length: > 0 } workspace: engine.MoveTo(m.Run, workspace); break;
             case TeamActions.Delete: engine.Delete(m.Run); break;
+            case TeamActions.UndoMerge: engine.UndoMerge(m.Run); break;
+            case TeamActions.CloseRun: engine.CloseRun(m.Run); break;
             default: throw new TeamRuleException($"Unknown action {m.Action}.");
         }
     }

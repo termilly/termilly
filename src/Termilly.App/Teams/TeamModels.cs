@@ -48,6 +48,70 @@ internal sealed record RunTask
     public bool Reminded { get; set; }
     /// <summary>Its Reviewer is on it now.</summary>
     public bool Reviewing { get; set; }
+    /// <summary>What accepting it changed on the team branch.</summary>
+    public ChangeCount? Changes { get; set; }
+}
+
+/// <summary>What a change does to files: how many, and the lines added and removed.</summary>
+internal sealed record ChangeCount(int Files, int Added, int Removed)
+{
+    /// <summary>From git diff --numstat: a line per file, "added removed path" ("-" for a binary file's lines).</summary>
+    public static ChangeCount FromNumstat(string numstat)
+    {
+        int files = 0, added = 0, removed = 0;
+        foreach (var line in numstat.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            var parts = line.Split('\t');
+            files++;
+            added += int.TryParse(parts[0], out var a) ? a : 0;
+            removed += parts.Length > 1 && int.TryParse(parts[1], out var r) ? r : 0;
+        }
+        return new ChangeCount(files, added, removed);
+    }
+}
+
+/// <summary>What the Orchestrator says a task does now, for the summary.</summary>
+internal sealed record TaskNote(int Number, string Says);
+
+/// <summary>Whether the team branch can be merged into yours as it is, and why not.</summary>
+internal sealed record MergeCheck(bool Ok, string Why);
+
+/// <summary>
+/// A run's summary, once every task is accepted: the Orchestrator's verdict, a sentence per task and what it noticed
+/// on the way, with Termilly's numbers (what the team branch changed, whether it merges into yours).
+/// </summary>
+internal sealed record RunSummary(
+    bool Met, string Text, IReadOnlyList<TaskNote> Tasks, IReadOnlyList<string> Noticed, ChangeCount? Total, MergeCheck? Merge, DateTimeOffset At);
+
+/// <summary>What you picked in the summary before Finish the run.</summary>
+/// <param name="Changes">One of FinishChanges.</param>
+internal sealed record FinishChoice(string Changes, bool RemoveWorktrees, bool TickTodo, bool SaveSummary);
+
+/// <summary>One step of Finish the run, as its column shows it.</summary>
+internal sealed record FinishStep
+{
+    public string Kind { get; init; } = "";
+    public string State { get; set; } = FinishStepStates.Waiting;
+    public string Text { get; set; } = "";
+    /// <summary>A line under it: what it did, or why it failed.</summary>
+    public string Detail { get; set; } = "";
+}
+
+/// <summary>Finish the run: what you picked, its steps, and what they left to undo or open.</summary>
+internal sealed record RunFinish
+{
+    public FinishChoice Choice { get; init; } = null!;
+    public List<FinishStep> Steps { get; init; } = [];
+    /// <summary>Every step ran, or one failed: the page says what was done.</summary>
+    public bool Ended { get; set; }
+    /// <summary>Your branch before the merge, and the merge: Undo the merge puts it back.</summary>
+    public string? MergedFrom { get; set; }
+    public string? MergeCommit { get; set; }
+    public bool Undone { get; set; }
+    public int? PullRequest { get; set; }
+    public string? PullRequestUrl { get; set; }
+    /// <summary>Where the summary was saved in the repository.</summary>
+    public string? SavedAs { get; set; }
 }
 
 /// <summary>A member of a run: a slot ("Builder 1") with the terminal it has now, if any.</summary>
@@ -139,4 +203,10 @@ internal sealed record TeamRun
     public DateTimeOffset Started { get; init; }
     /// <summary>The state before Close for now, to go back to on Resume.</summary>
     public string? ClosedFrom { get; set; }
+    /// <summary>When the check last passed on the team branch (after the last task accepted, it covers them all).</summary>
+    public DateTimeOffset? CheckedAt { get; set; }
+    /// <summary>Its summary, once every task is accepted.</summary>
+    public RunSummary? Summary { get; set; }
+    /// <summary>Finish the run, once you pressed it.</summary>
+    public RunFinish? Finish { get; set; }
 }

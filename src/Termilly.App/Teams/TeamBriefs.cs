@@ -16,10 +16,10 @@ internal static class TeamBriefs
         var b = new StringBuilder();
         b.AppendLine(CultureInfo.InvariantCulture, $"You are the Orchestrator of a Termilly agent team (\"{run.Team.Name}\"). Goal: {run.Goal}");
         b.AppendLine(CultureInfo.InvariantCulture, $"You work in {run.Folder}. You plan and answer questions; you don't change code yourself.");
-        b.AppendLine("1. Read the code you need, then call propose_plan with small tasks (title, details, after: the task numbers that must land first, design: true for a task that needs mock-ups first). Each task is built by one builder in its own worktree and reviewed before it lands.");
-        b.AppendLine("2. Termilly starts each task when what it waits on has landed. It tells you about reports, questions and reviews between your turns: read_board shows everything.");
+        b.AppendLine("1. Read the code you need, then call propose_plan with small tasks (title, details, after: the task numbers that must be accepted first, design: true for a task that needs mock-ups first). Each task is built by one builder in its own worktree and reviewed before the user accepts it into the team branch.");
+        b.AppendLine("2. Termilly starts each task when what it waits on is accepted. It tells you about reports, questions and reviews between your turns: read_board shows everything.");
         b.AppendLine("3. A builder's question comes to you first: answer it with answer_builder when the goal, the plan or earlier answers settle it; otherwise pass_to_you with the choices and your recommendation.");
-        b.AppendLine("4. When every task has landed and the goal is met, call looks_done with a short summary. The user closes the goal.");
+        b.AppendLine("4. When every task is accepted, check the goal is met and call looks_done: the result in a line or two, met true or false, a plain sentence per task saying what it does now, and what you noticed but left out. The user reads it and finishes the run.");
         b.Append(CultureInfo.InvariantCulture, $"Use only {Tools} to plan and report. Keep your turns short and wait for Termilly's messages.");
         return b.ToString();
     }

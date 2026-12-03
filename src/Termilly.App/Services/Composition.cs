@@ -76,6 +76,7 @@ internal static class Composition
         .AddSingleton<ITeamTerminals>(p => p.GetRequiredService<TeamPageBridge>())
         .AddSingleton<ITeamView>(p => p.GetRequiredService<TeamPageBridge>())
         .AddSingleton<ITeamGit, TeamGit>()
+        .AddSingleton<ITeamFinish, TeamFinishGit>()
         .AddSingleton<ITeamTodo, TeamTodo>()
         .AddSingleton<TeamEngine>()
         .AddSingleton<TeamApi>()

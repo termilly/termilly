@@ -24,7 +24,12 @@ internal static class TeamActions
     public const string MoveTo = "moveTo";
     /// <summary>Delete the run: its terminals close and it is forgotten; its branch and worktrees stay.</summary>
     public const string Delete = "delete";
-    public static readonly string[] All = [Approve, AboutPlan, Land, Answer, CloseGoal, Pause, Unpause, CloseForNow, Resume, Retry, Show, MoveTo, Delete];
+    /// <summary>Finish the run from its summary, with what you picked (TeamAction.Finish).</summary>
+    public const string Finish = "finish";
+    public const string UndoMerge = "undoMerge";
+    /// <summary>A finished run's page and row go.</summary>
+    public const string CloseRun = "closeRun";
+    public static readonly string[] All = [Approve, AboutPlan, Land, Answer, CloseGoal, Pause, Unpause, CloseForNow, Resume, Retry, Show, MoveTo, Delete, Finish, UndoMerge, CloseRun];
 }
 
 internal static partial class FromPage
@@ -59,8 +64,10 @@ internal static partial class FromPage
     }
 
     /// <summary>Something you do in a run (<see cref="TeamActions"/>); the answer is <see cref="ToPage.TeamDone"/>.</summary>
+    /// <param name="Finish">For Finish: where the changes go and what else to do.</param>
     internal sealed record TeamAction(
-        string RequestId = "", string Run = "", string Action = "", int? Task = null, string? Item = null, string? Text = null, string? Member = null, bool Shown = false) : IPageMessage
+        string RequestId = "", string Run = "", string Action = "", int? Task = null, string? Item = null, string? Text = null, string? Member = null, bool Shown = false,
+        FinishChoice? Finish = null) : IPageMessage
     {
         public static string Type => "team:action";
     }

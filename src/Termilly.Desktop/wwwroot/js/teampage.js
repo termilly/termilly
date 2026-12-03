@@ -9,7 +9,8 @@ import { byId, find, targetOf, WORKSPACE_ID } from './dom.js';
 import { setFront, restoreFocus } from './panes.js';
 import { detach, closeWindow, focusWindow, isDetached, setWindowTitle } from './windows.js';
 import { loadTeams, runById, workspaceOfRun } from './teamstate.js';
-import { drawRun, clickRun, keepDraft, runTopHtml, PAGE_ACT } from './teamrun.js';
+import { drawRun, clickRun, keepDraft, pickFinish, runTopHtml, PAGE_ACT } from './teamrun.js';
+import { RUN_STATE } from './constants.js';
 import { drawStart, clickStart, inputStart, drawPickList, startTopHtml } from './teamstart.js';
 import { showMember } from './teamterminals.js';
 
@@ -58,7 +59,8 @@ function render(changed = false) {
   if (!showing) return;
   const run = shownRun();
   const ws = startWorkspace();
-  if (!run && !ws) return isAway() ? closeOwnWindow() : leave(); // the run is gone, or the workspace closed
+  // The run is gone, or you closed it after finishing it (back to the workspace), or the workspace closed.
+  if ((!run || (run.finish && run.state === RUN_STATE.done)) && !ws) return isAway() ? closeOwnWindow() : leave();
   if (run) {
     top.innerHTML = runTopHtml(run, { away: isAway() });
     drawRun(main, run, { all: isAway() });
@@ -157,7 +159,9 @@ page.addEventListener('click', e => {
 const typed = (/** @type {Event} */ e) => {
   const target = targetOf(e);
   const ws = startWorkspace();
+  const run = shownRun();
   if (ws) inputStart(target, () => drawPickList(main, ws));
+  else if (run && target.dataset.tmFin) pickFinish(run, target, render);
   else keepDraft(target);
 };
 page.addEventListener('input', typed);

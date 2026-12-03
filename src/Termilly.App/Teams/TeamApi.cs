@@ -37,13 +37,33 @@ internal sealed class TeamApi(TeamEngine engine)
         ApiMethods.TeamPass => engine.PassToYou(pane, Number(r), Text(r, ApiFields.Question), List(r, ApiFields.Choices), Text(r, ApiFields.Recommended)),
         ApiMethods.TeamReview => engine.Review(pane, Text(r, ApiFields.Commit), Text(r, ApiFields.Verdict) == Approve, Text(r, ApiFields.Findings)),
         ApiMethods.TeamPost => engine.Post(pane, Text(r, ApiFields.To), Text(r, ApiFields.Text)),
-        ApiMethods.TeamDone => engine.Done(pane, Text(r, ApiFields.Summary)),
+        ApiMethods.TeamDone => Done(pane, SummaryOf(r)),
         ApiMethods.TeamList => engine.TeamList(),
         ApiMethods.TeamStart => engine.StartFromAgent(pane, Text(r, ApiFields.Team), Text(r, ApiFields.Goal), Text(r, ApiFields.Folder)),
         _ => throw new TeamRuleException($"Unknown team call {method}."),
     };
 
     private static string Text(JsonObject r, string field) => r[field].AsText()?.Trim() ?? "";
+
+    /// <summary>
+    /// looks_done's summary: the verdict line, whether the goal is met (unless it says not), a sentence per task
+    /// ([{number, says}]) and what was noticed (a list); lists may come as JSON text.
+    /// </summary>
+    internal static LooksDoneSaid SummaryOf(JsonObject r)
+    {
+        var notes = ListNode(r, ApiFields.Tasks) is JsonArray tasks
+            ? tasks.OfType<JsonObject>().Select(t => new TaskNote(t[ApiFields.Number].AsInt() ?? 0, Text(t, ApiFields.Says))).Where(n => n.Number > 0 && n.Says.Length > 0).ToList()
+            : [];
+        IReadOnlyList<string> noticed = ListNode(r, ApiFields.Noticed) is JsonArray list
+            ? [.. list.Select(n => n.AsText()?.Trim() ?? "").Where(s => s.Length > 0)]
+            : Text(r, ApiFields.Noticed) is { Length: > 0 } one ? [one] : [];
+        return new LooksDoneSaid(Text(r, ApiFields.Summary), r[ApiFields.Met].AsBool() ?? !string.Equals(Text(r, ApiFields.Met), bool.FalseString, StringComparison.OrdinalIgnoreCase), notes, noticed);
+    }
+
+    private string Done(string pane, LooksDoneSaid said) => engine.Done(pane, said.Text, said.Met, said.Tasks, said.Noticed);
+
+    /// <summary>A list field as given, or parsed from the JSON text an agent sent instead.</summary>
+    private static JsonNode? ListNode(JsonObject r, string field) => r[field] is JsonValue v && v.AsText() is { } text ? Parse(text) : r[field];
 
     private static int Number(JsonObject r) => r[ApiFields.Number].AsInt() ?? (int.TryParse(Text(r, ApiFields.Number).TrimStart('#'), out var n) ? n : throw new TeamRuleException("Which task: its number."));
 
