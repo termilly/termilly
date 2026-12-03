@@ -8,7 +8,7 @@ public sealed class TeamFinishGitTests : IDisposable
 {
     private readonly string _root = Path.Combine(Path.GetTempPath(), $"termilly-teamfinish-{Guid.NewGuid():N}");
     private readonly TeamGit _git = new(TestServices.Git, TestServices.Runner);
-    private readonly TeamFinishGit _finish = new(TestServices.Git, TestServices.GitRunner, null!);
+    private readonly TeamFinishGit _finish = new(TestServices.Git, TestServices.Runner, TestServices.GitRunner, null!);
     private string Repo => Path.Combine(_root, "app");
     private readonly string _landing;
 
@@ -116,5 +116,50 @@ public sealed class TeamFinishGitTests : IDisposable
         Assert.Equal("# x\n", File.ReadAllText(Path.Combine(_landing, "docs", "team-runs", "2026-12-03-x.md")).Replace("\r\n", "\n", StringComparison.Ordinal));
         Assert.Contains("docs/team-runs/2026-12-03-x.md", Git(_landing, "show", "--name-only", "--format=", "HEAD"), StringComparison.Ordinal);
         Assert.Empty(Git(_landing, "status", "--porcelain"));
+    }
+
+    [Fact]
+    public void A_merge_you_have_going_in_your_folder_is_left_alone()
+    {
+        Commit(_landing, "one.txt", "one");
+        Git(Repo, "checkout", "-q", "-b", "side");
+        Commit(Repo, "readme.md", "side");
+        Git(Repo, "checkout", "-q", "main");
+        Commit(Repo, "readme.md", "main");
+        Assert.Throws<IOException>(() => Git(Repo, "merge", "side")); // a conflict, yours, half way
+        var why = _finish.CanMerge(Repo, "main", "team/x");
+
+        Assert.False(why.Ok);
+        Assert.Throws<TeamRuleException>(() => _finish.Merge(Repo, "main", "team/x", "Merge team/x"));
+        Assert.NotEmpty(Git(Repo, "rev-parse", "-q", "--verify", "MERGE_HEAD")); // still yours to finish
+    }
+
+    [Fact]
+    public void Undo_is_refused_on_another_branch_at_the_merge()
+    {
+        Commit(_landing, "one.txt", "one");
+        var merged = _finish.Merge(Repo, "main", "team/x", "Merge team/x");
+        Git(Repo, "checkout", "-q", "-b", "copy");
+
+        Assert.Throws<TeamRuleException>(() => _finish.UndoMerge(Repo, merged));
+        Assert.Equal(merged.Commit, Git(Repo, "rev-parse", "main"));
+    }
+
+    [Fact]
+    public void A_conflict_is_told_apart_from_git_failing()
+    {
+        Commit(_landing, "readme.md", "team's");
+        Commit(Repo, "readme.md", "yours");
+        Assert.Contains("conflicts", _finish.CanMerge(Repo, "main", "team/x").Why, StringComparison.Ordinal);
+
+        Assert.DoesNotContain("conflicts", _finish.CanMerge(Repo, "main", "team/missing").Why, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_folder_with_changes_that_arent_committed_is_told()
+    {
+        Assert.False(_finish.HasChanges(_landing));
+        File.WriteAllText(Path.Combine(_landing, "draft.txt"), "draft");
+        Assert.True(_finish.HasChanges(_landing));
     }
 }

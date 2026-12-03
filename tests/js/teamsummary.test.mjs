@@ -26,6 +26,9 @@ function run(over = {}) {
   };
 }
 
+/** @param {string} kind @param {string} st @param {string} text */
+const step = (kind, st, text) => ({ kind, state: st, text, detail: '' });
+
 test('before finishing: the summary, the three places the changes can go, the ticks and Finish the run', () => {
   const r = run();
   const html = summaryHtml(r, defaultChoice(r));
@@ -42,7 +45,15 @@ test('when it can\'t merge, it says why and a pull request is picked instead', (
   assert.equal(choice.changes, FINISH_CHANGES.pullRequest);
   const html = summaryHtml(r, choice);
   assert.ok(html.includes('Your folder has other checked out'));
-  assert.match(html, new RegExp(`value="${FINISH_CHANGES.merge}" disabled`));
+  // Merge stays there: you may check out the branch meanwhile, and the merge itself says if it still can't.
+  assert.doesNotMatch(html, new RegExp(`value="${FINISH_CHANGES.merge}" disabled`));
+});
+
+test('a finish whose first step failed offers Try again; one past a step doesn\'t', () => {
+  const failedAt = (/** @type {string[]} */ states) => run({ state: 'finished', finish: { ended: true, undone: false, mergeCommit: null,
+    steps: states.map(st => step(FINISH_STEP_KIND.merge, st, 'Merge into main')) } });
+  assert.ok(summaryHtml(failedAt([FINISH_STEP_STATE.failed, FINISH_STEP_STATE.skipped]), defaultChoice(run())).includes('Try again'));
+  assert.ok(!summaryHtml(failedAt([FINISH_STEP_STATE.done, FINISH_STEP_STATE.failed]), defaultChoice(run())).includes('Try again'));
 });
 
 test('a goal that isn\'t met says so first', () => {
@@ -54,9 +65,6 @@ test('a run with no To do task has nothing to mark done', () => {
   assert.ok(!summaryHtml(r, defaultChoice(r)).includes('Mark the To do tasks done'));
   assert.equal(defaultChoice(r).tickTodo, false);
 });
-
-/** @param {string} kind @param {string} st @param {string} text */
-const step = (kind, st, text) => ({ kind, state: st, text, detail: '' });
 
 test('while it finishes, the same column shows each step as it happens', () => {
   const r = run({ state: 'finished', finish: { ended: false, undone: false, mergeCommit: null, steps: [

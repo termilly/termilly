@@ -18,11 +18,14 @@ public sealed partial class TeamEngineTests
         public Exception? MergeThrows { get; set; }
         public string? Saved { get; private set; }
         public ChangeCount Changes(string folder, string from, string to) => new(9, 300, 9);
+        /// <summary>Folders with changes that aren't committed.</summary>
+        public HashSet<string> Dirty { get; } = [];
+        public bool HasChanges(string folder) => Dirty.Contains(folder);
         public MergeCheck CanMerge(string repo, string baseBranch, string teamBranch) => Check;
         public MergeResult Merge(string repo, string baseBranch, string teamBranch, string message)
         {
             Log.Add($"merge {teamBranch} into {baseBranch} in {repo}");
-            return MergeThrows is { } e ? throw e : new MergeResult("before1", "merge1");
+            return MergeThrows is { } e ? throw e : new MergeResult(baseBranch, "before1", "merge1");
         }
         public void UndoMerge(string repo, MergeResult merge) => Log.Add($"undo {merge.Commit} to {merge.Before}");
         public string SaveFile(string worktree, string path, string text, string message)
@@ -237,5 +240,76 @@ public sealed partial class TeamEngineTests
         Assert.Contains("#1 Export a page: A page is written out. (3 files, +142 -3, c19a002)", text, StringComparison.Ordinal);
         Assert.Contains("- Pictures aren't copied.", text, StringComparison.Ordinal);
         Assert.Contains("`npm test`", text, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_worktree_with_changes_that_arent_committed_is_kept_and_named()
+    {
+        var run = await Summed();
+        _finish.Dirty.Add(run.LandingFolder);
+
+        await _engine.FinishAsync(run.Id, Choice(FinishChanges.Keep));
+
+        Assert.DoesNotContain(run.LandingFolder, _git.Removed);
+        var step = run.Finish!.Steps[^1];
+        Assert.Equal(FinishStepStates.Done, step.State);
+        Assert.Contains(run.LandingFolder, step.Detail, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_finish_whose_first_step_failed_can_be_tried_again_from_the_choices()
+    {
+        var run = await Summed();
+        _finish.MergeThrows = new IOException("Your local changes would be overwritten by merge");
+        await _engine.FinishAsync(run.Id, Choice());
+
+        _engine.FinishAgain(run.Id);
+
+        Assert.Null(run.Finish);
+        _finish.MergeThrows = null;
+        await _engine.FinishAsync(run.Id, Choice());
+        Assert.All(run.Finish!.Steps, s => Assert.Equal(FinishStepStates.Done, s.State));
+    }
+
+    [Fact]
+    public async Task A_finish_that_got_past_a_step_isnt_tried_again()
+    {
+        var run = await Summed();
+        _git.RemoveThrows = new IOException("in use");
+        await _engine.FinishAsync(run.Id, Choice());
+
+        Assert.Throws<TeamRuleException>(() => _engine.FinishAgain(run.Id));
+    }
+
+    [Fact]
+    public async Task A_failed_finish_stays_after_a_restart_until_you_close_it()
+    {
+        var run = await Summed();
+        _finish.MergeThrows = new IOException("conflict");
+        await _engine.FinishAsync(run.Id, Choice());
+
+        _engine.AfterRestart();
+
+        Assert.Equal(RunStates.Finished, run.State);
+    }
+
+    [Fact]
+    public async Task A_run_cant_be_deleted_while_it_finishes()
+    {
+        var run = await Summed();
+        run.Finish = new RunFinish { Choice = Choice(), Steps = [new FinishStep { Kind = FinishStepKinds.Merge }] };
+
+        Assert.Throws<TeamRuleException>(() => _engine.Delete(run.Id));
+    }
+
+    [Fact]
+    public async Task A_run_that_waited_to_close_its_goal_before_summaries_gets_one_when_Termilly_starts()
+    {
+        var run = await Summed();
+        run.Summary = null; // saved by a Termilly from before summaries, its Close the goal waiting
+
+        _engine.AfterRestart();
+
+        Assert.Equal("Pages export as Markdown", run.Summary?.Text);
     }
 }
