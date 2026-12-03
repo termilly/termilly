@@ -102,7 +102,9 @@ form .button { flex: none; }
 @media (prefers-reduced-motion: reduce) { .activity.spin { border-color: var(--c); animation: activity-pulse 1.6s ease-in-out infinite; } }
 
 /* ---- Shell badges, as in the desktop sidebar ---- */
-.badge { --tint: #c8c8c8; display: inline-grid; flex: none; place-items: center; width: 26px; height: 26px; border: 1px solid color-mix(in srgb, var(--tint) 40%, transparent); border-radius: 7px; background: color-mix(in srgb, var(--tint) 16%, transparent); color: var(--tint); font: 700 9.5px/1 ui-monospace, Menlo, Consolas, monospace; }
+.badge { --tint: #c8c8c8; display: inline-grid; flex: none; place-items: center; width: 26px; height: 26px; color: var(--tint); font: 700 9.5px/1 ui-monospace, Menlo, Consolas, monospace; }
+/* With no tile around it, a mark in its dark-theme tint is too faint on a light page: darkened, as the desktop does. */
+@media (prefers-color-scheme: light) { .badge { color: color-mix(in srgb, var(--tint) 58%, #000); } }
 .badge[data-icon="powershell"] { --tint: #5aa9ff; }
 .badge[data-icon="wsl"] { --tint: #f2a33a; }
 .badge[data-icon="ssh"] { --tint: #76e3ea; }

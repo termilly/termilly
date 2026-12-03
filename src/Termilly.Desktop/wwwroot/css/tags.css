@@ -22,7 +22,8 @@
 .tag.mini { height: 15px; padding: 0 5px; font-size: 9.5px; }
 .tag.mini::before { display: none; }
 
-/* Shell badge: a tinted tile with its icon's picture in whole pixels (js/badgeicons.js), or a short monospace mark. */
+/* Shell badge: its icon's picture in whole pixels (js/badgeicons.js) in its tint, with no tile around it, or a short
+   monospace mark. The box keeps its size, so rows and tabs line up as before. */
 .badge {
   --tint: #c8c8c8;
   display: grid;
@@ -30,13 +31,10 @@
   place-items: center;
   width: 28px;
   height: 28px;
-  border: 1px solid color-mix(in srgb, var(--tint) 35%, transparent);
-  border-radius: 7px;
-  background: color-mix(in srgb, var(--tint) 14%, transparent);
   color: var(--tint);
   font: 600 11px var(--mono);
 }
-.badge.small { width: 18px; height: 18px; border-radius: 5px; font-size: 8.5px; letter-spacing: -0.3px; }
+.badge.small { width: 18px; height: 18px; font-size: 8.5px; letter-spacing: -0.3px; }
 .badge.lg { width: 26px; height: 26px; font-size: 10.5px; }
 /* At the small size the font leaves a text badge's ink half a pixel right of the middle; a half-pixel move centres it.
    (The larger sizes snap such a move to a whole pixel, which overshoots, so they keep the font's own place.) */

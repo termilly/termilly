@@ -152,7 +152,7 @@ body[data-sidebar="rail"] .side-rail { opacity: 1; pointer-events: auto; }
 .rail-remote { display: grid; flex: none; place-items: center; width: 34px; height: 34px; border-radius: 9px; color: var(--muted); }
 .rail-remote:hover, .rail-remote.open { background: var(--hover); color: var(--text); }
 .rail-remote svg { width: 16px; height: 16px; stroke-width: 1; }
-.menu-icon .badge.small { width: 16px; height: 16px; border-radius: 4px; font-size: 7.5px; }
+.menu-icon .badge.small { width: 16px; height: 16px; font-size: 7.5px; }
 /* A pixel word (COM, SSH, WSL) or mark (Codex) keeps its own size: stretched to the menu's 16px icons, it outgrew its tile. */
 .menu-icon .badge-mark { width: auto; height: auto; }
 .side-list::-webkit-scrollbar { width: 6px; }

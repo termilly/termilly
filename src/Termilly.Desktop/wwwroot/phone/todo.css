@@ -67,7 +67,7 @@
 .td-top { inset: 0 0 auto; padding: calc(env(safe-area-inset-top) + 12px) 16px 16px; border-radius: 0 0 16px 16px; }
 .td-sheet .list { background: var(--bg); }
 .td-where { display: flex; gap: 6px; align-items: center; color: var(--muted); font-size: 13.5px; }
-.td-where .badge { width: 22px; height: 22px; border-radius: 5px; font-size: 7.5px; }
+.td-where .badge { width: 22px; height: 22px; font-size: 7.5px; }
 .td-title { margin: 4px 0 10px; font-size: 20px; overflow-wrap: anywhere; }
 .td-seg { display: flex; margin: 0 0 12px; padding: 2px; border-radius: 10px; background: var(--bg); }
 .td-seg button { flex: 1; padding: 7px 0; border: 0; border-radius: 8px; background: none; color: var(--muted); font-size: 13px; font-weight: 600; }
