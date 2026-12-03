@@ -32,7 +32,7 @@ const BUTTON_FLASH_MS = 1300;
 /** The most dots the tab shows; its count says the rest. */
 const MAX_DOTS = 8;
 const AGENT_NAME = 'An agent';
-const TAB_TITLE = 'Notification center (Ctrl+Shift+A)';
+const TAB_TITLE = 'Notification center (Ctrl+Alt+A)';
 
 const edge = document.createElement('div');
 edge.className = 'inbox-edge';

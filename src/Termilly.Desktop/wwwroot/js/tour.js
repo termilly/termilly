@@ -128,7 +128,7 @@ const STEPS = [
     text: `When Claude Code (or a build) waits for you, errors or finishes while you’re elsewhere, its terminal gets a ring and lands here. ${platform === PLATFORM.linux ? 'The desktop' : 'Windows'} notifies you too when Termilly isn’t in front.`,
     try: 'Open the notification center.',
     done: () => shown('#inbox'),
-    hint: `${keysHtml('Ctrl Shift A')} opens it · ${keysHtml('Ctrl Shift J')} jumps to the next one`,
+    hint: `${keysHtml('Ctrl Alt A')} opens it · ${keysHtml('Ctrl Shift J')} jumps to the next one`,
   },
   {
     target: '#settings-button', side: SIDE.below, pad: 4,

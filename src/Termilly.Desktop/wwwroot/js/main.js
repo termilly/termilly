@@ -26,6 +26,7 @@ import { initMinimal } from './minimal.js';
 import './remotepc.js';
 import { openPalette, setCommands, openGoTo, openCommandHistory, PALETTE_VIEW } from './palette.js';
 import { jumpToPrompt, copyLastOutput } from './commands.js';
+import { selectAllShown } from './compact.js';
 import { jumpToNext } from './inbox.js';
 import { toggleInbox, initInbox } from './inboxpanel.js';
 import './inboxalert.js';
@@ -322,7 +323,7 @@ const RUN = {
   [KEY_ID.previousPrompt]: commands.previousPrompt, [KEY_ID.nextPrompt]: commands.nextPrompt, [KEY_ID.goTo]: commands.goTo,
   [KEY_ID.settings]: commands.settings, [KEY_ID.hints]: toggleHints, [KEY_ID.scratch]: toggleScratch, [KEY_ID.notepad]: toggleNotepadFromKeys, [KEY_ID.todo]: toggleTodo,
   [KEY_ID.schedules]: toggleSchedules, [KEY_ID.clips]: toggleClips, [KEY_ID.snippets]: toggleSnippetPick, [KEY_ID.suggestions]: () => toggleSuggestions(focusedTab()),
-   [KEY_ID.files]: () => toggleFiles(), [KEY_ID.git]: openGitHere,
+   [KEY_ID.files]: () => toggleFiles(), [KEY_ID.git]: openGitHere, [KEY_ID.selectAll]: () => selectAllShown(focusedTab()),
   [KEY_ID.agentChanges]: () => {
     if (!changeShortcutOn()) return false;
     if (isPreviewOpen()) closePreview(); else openAgentChanges(focusedTab());
