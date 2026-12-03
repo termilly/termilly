@@ -47,3 +47,17 @@ export function runsClaudeModel(entry, model) {
   if (entry.alias === CLAUDE_DEFAULT_ALIAS) return id.includes(entry.alias);
   return claudeModelName(id) === entry.label;
 }
+
+/**
+ * A picker's choices with the model a member has kept added when the agent doesn't list it (so opening a team never
+ * changes it). Named like a listed one ("claude-opus-5-5" and "opus" are both Opus 5.5), it says its id too: picking
+ * the other row would switch a pinned model to one that moves.
+ * @param {Record<string, string>} choices by the value saved
+ * @param {string} model the kept value, '' for none
+ * @param {string} name how it reads
+ * @returns {Record<string, string>}
+ */
+export function keptModelChoices(choices, model, name) {
+  if (!model || model in choices) return choices;
+  return { ...choices, [model]: Object.values(choices).includes(name) ? `${name} (${model})` : name };
+}

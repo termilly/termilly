@@ -12,7 +12,7 @@ import { TEAM_ROLE, TEAM_AGENT, TEAM_STARTS } from './constants.js';
 import { teams, saveTeam, deleteTeam, TEAM_ID } from './teamstate.js';
 import { noteTeamChange, TEAM_CHANGE } from './teamnotes.js';
 import { teamDraft } from './teamdraft.js';
-import { CLAUDE_MODELS, CLAUDE_DEFAULT_ALIAS, DEFAULT_MODEL_LABEL, claudeModelName } from './agentmodels.js';
+import { CLAUDE_MODELS, CLAUDE_DEFAULT_ALIAS, DEFAULT_MODEL_LABEL, claudeModelName, keptModelChoices } from './agentmodels.js';
 import { codexModels } from './codexmodels.js';
 
 /** When each role starts by default, when it's added. @type {Readonly<Record<string, string>>} */
@@ -95,8 +95,7 @@ function modelChoices(m) {
     : CLAUDE_MODELS.filter(x => x.alias !== CLAUDE_DEFAULT_ALIAS).map(x => [x.alias, x.label]);
   const choices = Object.fromEntries([['', DEFAULT_MODEL_LABEL], ...listed]);
   // Named as the status bar names it ("claude-sonnet-4-5-20250929" → "Sonnet 4.5"); the id stays the value saved.
-  if (m.model && !(m.model in choices)) choices[m.model] = m.agent === TEAM_AGENT.claude ? claudeModelName(m.model) : m.model;
-  return choices;
+  return keptModelChoices(choices, m.model, m.agent === TEAM_AGENT.claude ? claudeModelName(m.model) : m.model);
 }
 
 /** A member as a row of the table. @param {import('./teamstate.js').TeamMemberSpec} m @param {number} i */
