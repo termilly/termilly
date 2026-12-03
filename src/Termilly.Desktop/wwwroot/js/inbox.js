@@ -14,7 +14,7 @@ import { arriveAt } from './arrived.js';
 import { AGENT_STATE } from './constants.js';
 import { byId, find, TOOL_COUNT } from './dom.js';
 import { allQuestions, clearQuestions, watchQuestions, QUESTION_STATUS } from './questions.js';
-import { asksPermission, noteKey, settledKey, withoutAnswered } from './inboxanswered.js';
+import { asksPermission, noteKey, withoutAnswered } from './inboxanswered.js';
 
 /**
  * A terminal that needs the user now, and how urgent it is (rank(): lower first).
@@ -164,12 +164,12 @@ export function clear(keys) {
 }
 
 /**
- * What a terminal says now, as its note's key; null while not sure, or when it's gone (EVENTS.tabClosed drops its notes).
+ * What a terminal says now, as its note's key; null when it's gone (EVENTS.tabClosed drops its notes).
  * @param {string} tabId
  */
 function keyNow(tabId) {
   const tab = state.tabs.get(tabId);
-  return tab ? settledKey(tab) : null;
+  return tab ? noteKey(tab) : null;
 }
 
 /** Drops the permission prompts already allowed or denied; true when there were any. */

@@ -134,13 +134,37 @@ step('a permission is answered with Allow, and its note goes', async () => {
   await app.waitFor(row, { gone: true });
 });
 
-step('a number the prompt may not have keeps the note; Esc (Deny) in the terminal takes it away', async () => {
+step('a number the prompt doesn\'t have keeps the note live with Allow and Deny; Deny takes it away', async () => {
   await agentSays('asks', { state: 'needs-input', tool: 'Bash', target: 'npm test' });
   const row = await rowOf('asks');
   await app.waitFor(`${row} [data-answer="approve"]`);
   await typeKey('asks', '9');
-  await app.waitFor(`${row} .inbox-answer`, { gone: true });
-  assert.equal(await app.eval((t, row) => !!t.$(row), row), true, 'the note stays after 9');
+  // Drawn again, as anything the agent says would be: the note must still be the same live news.
+  await app.eval(async (t, name) => {
+    const { state, emit, EVENTS } = await t.import('store.js');
+    emit(EVENTS.tab, [...state.tabs.values()].find(tab => tab.name === name));
+  }, 'asks');
+  const after9 = await app.eval(async (t, row) => {
+    const { state } = await t.import('store.js');
+    const { notesForPhone } = await t.import('inbox.js');
+    const tab = [...state.tabs.values()].find(x => x.name === 'asks');
+    return {
+      state: tab.agent.state,
+      unread: !!t.$(`${row} .inbox-item.unread`),
+      allow: !!t.$(`${row} [data-answer="approve"]`),
+      deny: !!t.$(`${row} [data-answer="reject"]`),
+      phoneLive: notesForPhone().find(n => n.id === tab.id)?.live,
+    };
+  }, row);
+  assert.deepEqual(after9, { state: 'needs-input', unread: true, allow: true, deny: true, phoneLive: true });
+  await app.click(`${row} [data-answer="reject"]`);
+  await app.waitFor(row, { gone: true });
+});
+
+step('Esc (Deny) in the terminal takes the note away', async () => {
+  await agentSays('asks', { state: 'needs-input', tool: 'Bash', target: 'npm test' });
+  const row = await rowOf('asks');
+  await app.waitFor(`${row} [data-answer="approve"]`);
   await typeKey('asks', '\x1b');
   await app.waitFor(row, { gone: true });
 });

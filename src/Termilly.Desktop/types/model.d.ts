@@ -144,8 +144,6 @@ interface AgentInfo {
   unread?: boolean;
   /** Its turn ended while background tasks ran: "done" waits for them (store.js tasksEnded). */
   heldDone?: boolean;
-  /** Sent back to work by a key that may not have answered its prompt (9 on Yes / No): only its next hook settles it (js/inboxanswered.js). */
-  unsure?: boolean;
   /** Which agent it is: one of AGENT_KIND (Claude Code when not said). */
   kind?: string;
   /** It reports through the terminal (a server, WSL), not on this PC: it may be signed in to another account. */
