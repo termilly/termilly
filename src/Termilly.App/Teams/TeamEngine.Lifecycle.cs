@@ -32,6 +32,14 @@ internal sealed partial class TeamEngine
             }
             runs.Remove(run.Id); // first: if it can't be written, nothing has closed
             CloseTerminals(run);
+            if (run.State is not (RunStates.Done or RunStates.Finished))
+            {
+                // Gone before it finished: its To do tasks are free again, as before the run.
+                foreach (var task in TodoTasksOf(run))
+                {
+                    todo.Release(task);
+                }
+            }
         }
     }
 

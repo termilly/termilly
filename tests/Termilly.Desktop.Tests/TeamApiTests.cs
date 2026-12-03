@@ -33,6 +33,7 @@ public sealed class TeamApiTests
         public void Done(string task) { }
         public void InProgress(string task) { }
         public string Add(string owner, string title, string details) => "t1";
+        public void Release(string task) { }
     }
 
     private sealed class Teams : ITeamDefinitions
