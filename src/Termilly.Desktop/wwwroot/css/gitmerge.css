@@ -3,7 +3,9 @@
 :root[data-theme="light"] { --mc-team: #0969da; }
 
 /* The bar under the tabs while a merge is under way (the line-pick bar's look). */
+.gw-merge-bar { display: flex; flex: none; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px 10px; border-bottom: 1px solid var(--border); background: var(--header); color: var(--muted); font-size: 12px; }
 .gw-merge-bar[hidden] { display: none; }
+.gw-merge-bar .btn.small { height: 22px; padding: 0 8px; font-size: 11.5px; }
 .mc-merging { display: inline-flex; align-items: center; gap: 6px; margin-right: auto; color: var(--text); }
 .mc-merging svg { width: 16px; height: 16px; fill: none; stroke: var(--attention); stroke-width: 1; }
 .mc-merging i { margin-left: 8px; color: var(--attention); font-style: normal; }

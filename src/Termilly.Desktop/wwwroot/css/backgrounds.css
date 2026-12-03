@@ -60,8 +60,8 @@
 /* Their list and the diff are the window's own tint; the title bar and the diff's bars, the header's. */
 :root:is([data-see-through], [data-window-backdrop]) body.detached-window > :is(.snippets-win, .git-win) :is(.cw-side, .gw-diff),
 :root:is([data-see-through], [data-backdrop]) body:not(.detached-window) .modal-layer > :is(.snippets-win, .git-win) :is(.cw-side, .gw-diff) { background: transparent; }
-:root:is([data-see-through], [data-window-backdrop]) body.detached-window > :is(.snippets-win, .git-win) :is(.set-head, .gw-diff-head, .gw-pick-bar),
-:root:is([data-see-through], [data-backdrop]) body:not(.detached-window) .modal-layer > :is(.snippets-win, .git-win) :is(.set-head, .gw-diff-head, .gw-pick-bar) {
+:root:is([data-see-through], [data-window-backdrop]) body.detached-window > :is(.snippets-win, .git-win) :is(.set-head, .gw-diff-head, .gw-pick-bar, .gw-merge-bar, .mc-pane-h),
+:root:is([data-see-through], [data-backdrop]) body:not(.detached-window) .modal-layer > :is(.snippets-win, .git-win) :is(.set-head, .gw-diff-head, .gw-pick-bar, .gw-merge-bar, .mc-pane-h) {
   background: color-mix(in srgb, var(--header) var(--see-header), transparent);
 }
 /* Minimal's bar that shows over a terminal on hover (minimal.css) floats like a menu: solid, as menus are. */

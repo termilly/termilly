@@ -67,7 +67,7 @@ layer.innerHTML = `
         <button data-gw-tab="${GIT_TAB.issues}" role="tab" title="The repository's issues on GitHub" hidden>Issues</button>
       </span>
     </div>
-    <div class="gw-merge-bar gw-pick-bar" hidden></div>
+    <div class="gw-merge-bar" hidden></div>
     <div class="cw-main">
       <div class="cw-side gw-side">
         <div class="cw-filter gw-search">
