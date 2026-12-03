@@ -4,7 +4,7 @@
 
 import { showToast, TOAST } from './toasts.js';
 import { state, saveNow, emit, EVENTS } from './store.js';
-import { teams, startRun } from './teamstate.js';
+import { teams, startRun, goalOfTask } from './teamstate.js';
 import { SECTION } from './settings/page.js';
 
 /** The teams Implement offers, by name. */
@@ -20,7 +20,7 @@ export const manageTeams = () => emit(EVENTS.openSettings, SECTION.teams);
 export async function implementWithTeam({ team, task, owner, folder, server }) {
   if (server) return showToast({ text: 'Teams work on this computer only for now', state: TOAST.failed });
   if (!folder) return showToast({ text: 'This list has no folder to work in', state: TOAST.failed });
-  const goal = task.details?.trim() ? `${task.text}\n${task.details.trim()}` : task.text;
+  const goal = goalOfTask(task);
   saveNow(); // the host keeps To do lists: it needs this task before the plan comes
   try {
     const workspace = state.workspaces.find(w => w.id === owner)?.id ?? state.tabs.get(owner)?.wsId ?? state.activeId;

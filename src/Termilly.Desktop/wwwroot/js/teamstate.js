@@ -48,6 +48,21 @@ export const liveRuns = () => teams.runs.filter(r => r.state !== RUN_STATE.done)
 /** @param {string} id */
 export const runById = id => teams.runs.find(r => r.id === id) ?? null;
 
+/** A title that ends in its own stop: no colon after it. */
+const ENDS_IN_STOP = /[.:?!]$/;
+
+/**
+ * A To do task as a run's goal: its title, a colon, then its description, so the two don't run together where the
+ * goal shows on one line.
+ * @param {{ text: string, details?: string }} task
+ */
+export function goalOfTask(task) {
+  const title = task.text.trim();
+  const details = task.details?.trim();
+  if (!details) return title;
+  return `${title}${ENDS_IN_STOP.test(title) ? '' : ':'} ${details}`;
+}
+
 /** What waits on you in a run. @param {TeamRun} run */
 export const asksOf = run => run.inbox.filter(i => i.forYou && !i.answer);
 

@@ -13,7 +13,7 @@ import { addTasks, findTask, listOf, terminalList, workspaceList } from './todo.
 import { repoOf } from './gitstatus.js';
 import { askGitHub, gitHubOf, whyNoGitHub } from './github.js';
 import { addIssueTask } from './issueimplement.js';
-import { teams, liveRuns, startRun } from './teamstate.js';
+import { teams, liveRuns, startRun, goalOfTask } from './teamstate.js';
 import { iconHtml, TEAM_ICON } from './teamviews.js';
 import { loadPickIssues, forgetPickIssues, pickIssues } from './teampick.js';
 import { SECTION } from './settings/page.js';
@@ -293,9 +293,6 @@ async function issueTasks(draft) {
 /** A start on its way: a second press of Start waits for it, so one goal makes one run. */
 let starting = false;
 
-/** A task as part of a goal: its text, then its details. @param {TodoTask} task */
-const goalPart = task => (task.details?.trim() ? `${task.text}\n${task.details.trim()}` : task.text);
-
 /**
  * Starts the run: what was picked and written is its goal; its plan shows in the first picked task (a new one in the
  * workspace's list when nothing was picked), and the other picked tasks go along with it.
@@ -327,7 +324,7 @@ async function start(ws, openRun) {
  */
 async function startDraft(draft) {
   const picked = await pickedTasks(draft);
-  const goal = [...picked.map(p => goalPart(p.task)), draft.goal].filter(Boolean).join('\n\n');
+  const goal = [...picked.map(p => goalOfTask(p.task)), draft.goal].filter(Boolean).join('\n\n');
   const [made] = picked.length ? [] : addTasks(workspaceList(draft.ws), [{ text: draft.goal.split('\n')[0].slice(0, TITLE_LENGTH), details: draft.goal }]);
   const home = picked[0] ?? { task: { id: made }, owner: draft.ws.id };
   saveNow(); // the host keeps To do lists: it needs these tasks before the plan comes
