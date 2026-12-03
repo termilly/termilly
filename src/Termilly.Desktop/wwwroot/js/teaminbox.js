@@ -9,6 +9,7 @@ import { TEAM_INBOX, TEAM_ACTION, TEAM_TASK_STATE } from './constants.js';
 import { liveRuns, needsYou, teamAction, runById } from './teamstate.js';
 import { nameOf, iconHtml, TEAM_ICON } from './teamviews.js';
 import { showSummary } from './teamrun.js';
+import { goalDetailsHtml } from './teamsummary.js';
 
 /** Open a run's page, or its Summary: buttons' actions besides TEAM_ACTION. */
 const OPEN = 'open';
@@ -65,7 +66,7 @@ function rowHtml(run, item) {
     }
   })();
   return `<div class="inbox-team-row"><div class="inbox-team-from">${escapeHtml(nameOf(run, item.from))}${item.task ? ` <span class="tm-tnum">#${item.task}</span>` : ''}</div>
-    <div class="inbox-team-text">${escapeHtml(item.text)}</div><div class="inbox-team-tools">${tools}</div></div>`;
+    ${item.kind === TEAM_INBOX.goal && run.summary ? goalDetailsHtml(run) : `<div class="inbox-team-text">${escapeHtml(item.text)}</div>`}<div class="inbox-team-tools">${tools}</div></div>`;
 }
 
 /**

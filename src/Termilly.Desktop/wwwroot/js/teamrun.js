@@ -10,9 +10,10 @@ import { emit, EVENTS } from './store.js';
 import { send } from './host.js';
 import { PAGE } from './protocol.js';
 import { showToast, TOAST } from './toasts.js';
-import { TEAM_INBOX, TEAM_ACTION, RUN_STATE, MEMBER_STATE, TEAM_PARTY } from './constants.js';
+import { TEAM_INBOX, TEAM_ACTION, RUN_STATE, MEMBER_STATE } from './constants.js';
 import { teamAction, asksOf, planAsk, workspaceOfRun } from './teamstate.js';
-import { summaryHtml, defaultChoice, SUMMARY_ACT, FIN_FIELD } from './teamsummary.js';
+import { summaryHtml, defaultChoice, goalDetailsHtml, SUMMARY_ACT, FIN_FIELD } from './teamsummary.js';
+import { activityLinesHtml, ACT_CLICK, ACT_FILTER } from './teamactivity.js';
 import { addTasks, workspaceList } from './todo.js';
 import { drawMap, drawLine, agentBadge, nameOf, stateWord, iconHtml, DOING, TEAM_ICON } from './teamviews.js';
 import { showMember, memberTab, lendTerminals } from './teamterminals.js';
@@ -30,12 +31,11 @@ const STATE_WORD = Object.freeze({
 const READY_TO_FINISH = 'Ready to finish';
 /** The run page's look while it shows the Summary: the summary takes the room of the members and Activity. */
 const SUMMARY_MODE = 'tm-summary-mode';
-/** The part of the Summary that scrolls. */
+/** The parts of the Summary that scroll: the summary, and Activity under it once opened. */
 const SUMMARY_SCROLLS = '.tm-sum-main';
+const SUMMARY_ACTIVITY = '.tm-sum-act .tm-acts';
 /** A terminal shown or hidden, drawn on the pixel grid at 16 px. */
 const EYE_ICON = '<svg viewBox="0 0 16 16"><path d="M1.5 8.5c1.7-2.7 4-4 7-4s5.3 1.3 7 4c-1.7 2.7-4 4-7 4s-5.3-1.3-7-4z"/><circle cx="8.5" cy="8.5" r="2"/></svg>';
-/** How many of the run's messages Activity lists. */
-const ACTIVITY_SHOWN = 60;
 /** Activity counts as scrolled to its end within this many pixels of it: a new line then stays in view. */
 const AT_END_PX = 4;
 /** Activity folded to its heading. */
@@ -83,6 +83,9 @@ const view = {
   /** @type {string} */ mode: RUN_VIEW.map,
   /** Activity folded to its heading. */
   folded: false,
+  /** Activity under the Summary (its own: folded until you open it there), and its filter. */
+  /** @type {{ folded: boolean, filter: string }} */
+  summaryActivity: { folded: true, filter: ACT_FILTER.all },
 };
 
 /**
@@ -146,9 +149,14 @@ export function drawRun(main, run, { all }) {
  */
 function drawSummary(el, run) {
   const scrolled = el.querySelector(SUMMARY_SCROLLS)?.scrollTop ?? 0;
-  el.innerHTML = summaryHtml(run, choiceOf(run));
+  const acts = el.querySelector(SUMMARY_ACTIVITY);
+  // Activity keeps its place, or stays at its end (the newest in view) when it was there or just opened.
+  const actsAt = acts && acts.scrollHeight - acts.scrollTop - acts.clientHeight >= AT_END_PX ? acts.scrollTop : null;
+  el.innerHTML = summaryHtml(run, choiceOf(run), view.summaryActivity);
   const again = el.querySelector(SUMMARY_SCROLLS);
   if (again) again.scrollTop = scrolled;
+  const actsAgain = el.querySelector(SUMMARY_ACTIVITY);
+  if (actsAgain) actsAgain.scrollTop = actsAt ?? actsAgain.scrollHeight;
 }
 
 /**
@@ -159,14 +167,9 @@ function drawSummary(el, run) {
 function drawActivity(p, run) {
   p.activity.classList.toggle(FOLDED, view.folded);
   const atEnd = p.acts.scrollHeight - p.acts.scrollTop - p.acts.clientHeight < AT_END_PX;
-  p.acts.innerHTML = run.messages.slice(-ACTIVITY_SHOWN).map(m => `<div class="tm-act${m.to === TEAM_PARTY.you ? ' you' : ''}"><time>${timeOf(m.at)}</time>
-    <span><b>${escapeHtml(nameOf(run, m.from))}</b> to ${escapeHtml(nameOf(run, m.to))}: ${escapeHtml(m.text)}</span></div>`).join('')
-    || '<div class="tm-act-none">Nothing yet</div>';
+  p.acts.innerHTML = activityLinesHtml(run, run.messages);
   if (atEnd) p.acts.scrollTop = p.acts.scrollHeight;
 }
-
-/** A message's time as the clock shows it here. @param {string} at */
-const timeOf = at => new Date(at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
 
 /**
  * The page's bar for a run: what it is, what waits on you, the view, and what you can do with it.
@@ -216,7 +219,7 @@ function askHtml(run, item) {
       case TEAM_INBOX.land:
         return `<div class="tm-ask-tools"><button class="btn primary" data-tm="${TEAM_ACTION.land}" data-task="${item.task}">Accept</button></div>`;
       case TEAM_INBOX.goal:
-        return `<div class="tm-ask-tools"><button class="btn primary" data-tm="${RUN_VIEW.summary}">Show the summary</button></div>`;
+        return `${goalDetailsHtml(run)}<div class="tm-ask-tools"><button class="btn primary" data-tm="${RUN_VIEW.summary}">Show the summary</button></div>`;
       case TEAM_INBOX.cost:
       case TEAM_INBOX.stuck:
         return `<div class="tm-ask-tools"><button class="btn primary" data-tm="${TEAM_ACTION.unpause}">Go on</button></div>`;
@@ -229,7 +232,7 @@ function askHtml(run, item) {
     }
   })();
   return `<div class="tm-ask"><div class="tm-ask-head">${escapeHtml(nameOf(run, item.from))}${item.task ? ` <span class="tm-tnum">#${item.task}</span>` : ''}<span class="tm-needs">Needs you</span></div>
-    <div class="tm-ask-text">${escapeHtml(item.text)}</div>${body}</div>`;
+    ${item.kind === TEAM_INBOX.goal && run.summary ? '' : `<div class="tm-ask-text">${escapeHtml(item.text)}</div>`}${body}</div>`;
 }
 
 /**
@@ -270,6 +273,12 @@ export function clickRun(run, target, redraw) {
   if (what === PAGE_ACT.ownWindow) return what;
   if (what === PAGE_ACT.needs) return emit(EVENTS.openInbox, { teams: true }), null;
   if (clickSummary(run, button, what)) return null;
+  if (what === ACT_CLICK.fold || what === ACT_CLICK.filter) {
+    const activity = view.summaryActivity;
+    view.summaryActivity = what === ACT_CLICK.fold ? { ...activity, folded: !activity.folded } : { ...activity, filter: button.dataset.filter ?? ACT_FILTER.all };
+    redraw();
+    return null;
+  }
   if (what === RUN_VIEW.map || what === RUN_VIEW.line || what === RUN_VIEW.summary || what === PAGE_ACT.fold) {
     if (what === PAGE_ACT.fold) view.folded = !view.folded;
     else view.mode = what;
