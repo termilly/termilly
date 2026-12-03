@@ -116,10 +116,12 @@ step('line times as well: the time, then the number', async () => {
   assert.deepEqual(await menuRows('first'), { [TIMES]: 'true', [NUMBERS]: 'true' });
 });
 
-step('line times alone once numbers are off', async () => {
+step('line times alone once numbers are off, and the terminal gets the numbers\' room back', async () => {
+  const both = (await columnOf('first')).cols;
   await menuRows('first', NUMBERS);
-  const { labels } = await labelsOfTwoLines('first');
+  const { view, labels } = await labelsOfTwoLines('first');
   assert.ok(labels.every(l => TIME_ONLY.test(l)), JSON.stringify(labels));
+  assert.ok(view.cols > both, `${view.cols} columns, ${both} with both`);
 });
 
 step('a full-screen program leaves the column empty, and the lines come back after it', async () => {
@@ -129,14 +131,29 @@ step('a full-screen program leaves the column empty, and the lines come back aft
   assert.ok(after.labels.some(l => TIME_ONLY.test(l)));
 });
 
-step('Settings turns each on for new terminals only; a terminal keeps its own choice', async () => {
+/** Opens a terminal with that name (the tab itself can't be sent back). @param {string} name */
+const openTerminal = async name => {
+  await app.eval(async (t, name) => { (await t.import('panes.js')).newTab({ name }); }, name);
+  await app.waitFor('.pane[data-tab] .xterm.with-line-info');
+};
+
+step('Settings turns line numbers on for new terminals only; a terminal keeps its own choice', async () => {
   await menuRows('first', TIMES); // both off again
   await flipSetting('terminal.lineNumbers');
-  await app.eval(async t => (await t.import('panes.js')).newTab({ name: 'second' }));
-  await app.waitFor('.pane[data-tab] .xterm.with-line-info');
+  await openTerminal('second');
   const second = await columnOf('second', 'hello\r\n');
   assert.equal(second.shown, true);
   assert.deepEqual(second.saved, { times: false, numbers: true });
   assert.ok(second.labels.some(l => NUMBER_ONLY.test(l)), JSON.stringify(second.labels));
   assert.equal((await columnOf('first')).shown, false);
+});
+
+step('Settings turns line times on for new terminals on its own', async () => {
+  await flipSetting('terminal.lineNumbers'); // off again
+  await flipSetting('terminal.lineTimes');
+  await openTerminal('third');
+  const third = await columnOf('third', 'hello\r\n');
+  assert.deepEqual(third.saved, { times: true, numbers: false });
+  assert.ok(third.labels.some(l => TIME_ONLY.test(l)), JSON.stringify(third.labels));
+  assert.deepEqual((await columnOf('second')).saved, { times: false, numbers: true });
 });
