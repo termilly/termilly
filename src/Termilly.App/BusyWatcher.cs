@@ -9,6 +9,32 @@ namespace Termilly.Desktop;
 /// <summary>A process in a snapshot: its id, its parent's id and its executable's file name.</summary>
 internal readonly record struct ProcessEntry(int Id, int ParentId, string Exe);
 
+/// <summary>When a process started, or null when it can't be read (it ended, or isn't ours to read).</summary>
+internal interface IProcessStarts
+{
+    DateTimeOffset? StartOf(int pid);
+}
+
+/// <summary>
+/// Start times from the system. Windows keeps a dead parent's id in its children, and gives that id to a new process
+/// later: a process older than its "parent" isn't its child. (Linux and macOS hand orphans to another parent.)
+/// </summary>
+internal sealed class ProcessStarts : IProcessStarts
+{
+    public DateTimeOffset? StartOf(int pid)
+    {
+        try
+        {
+            using var process = System.Diagnostics.Process.GetProcessById(pid);
+            return new DateTimeOffset(process.StartTime);
+        }
+        catch (Exception e) when (e is ArgumentException or InvalidOperationException or Win32Exception or NotSupportedException)
+        {
+            return null;
+        }
+    }
+}
+
 /// <summary>What a terminal is running: a command, or an interactive program waiting on the user (ssh, vim).</summary>
 internal readonly record struct ChildProgram(string Name, bool Interactive);
 
@@ -58,6 +84,7 @@ internal sealed class BusyWatcher : IDisposable
 
     private readonly Func<IReadOnlyDictionary<string, int>> _roots;
     private readonly Action<string, ChildProgram?> _changed;
+    private readonly IProcessStarts? _starts;
     private readonly Timer _timer;
     private readonly Dictionary<string, ChildProgram?> _reported = new();
     private readonly Dictionary<string, ChildProgram?> _pending = new();
@@ -71,10 +98,12 @@ internal sealed class BusyWatcher : IDisposable
 
     /// <param name="roots">The terminals to watch: id → the pseudo console's root process id.</param>
     /// <param name="changed">Called (on a pool thread) with a terminal's id and what it runs, or null when it went back to its prompt.</param>
-    public BusyWatcher(Func<IReadOnlyDictionary<string, int>> roots, Action<string, ChildProgram?> changed)
+    /// <param name="starts">When processes started (Windows, where a dead parent's id comes back); null: not checked.</param>
+    public BusyWatcher(Func<IReadOnlyDictionary<string, int>> roots, Action<string, ChildProgram?> changed, IProcessStarts? starts = null)
     {
         _roots = roots;
         _changed = changed;
+        _starts = starts;
         _timer = new Timer(_ => Tick(), null, Interval, Interval);
     }
 
@@ -165,18 +194,21 @@ internal sealed class BusyWatcher : IDisposable
     /// The program the root process is busy with, or null. The root itself never counts: it is the shell, or the
     /// profile's own command (an ssh profile is ssh).
     /// </summary>
-    public static string? BusyChild(IReadOnlyList<ProcessEntry> all, int rootPid) =>
-        Running(all, rootPid) is { Interactive: false } busy ? busy.Name : null;
+    /// <param name="starts">When processes started, to tell a real child from a dead parent's (null: don't check).</param>
+    public static string? BusyChild(IReadOnlyList<ProcessEntry> all, int rootPid, IProcessStarts? starts = null) =>
+        Running(all, rootPid, starts) is { Interactive: false } busy ? busy.Name : null;
 
     /// <summary>
     /// What the root process runs: a command (busy), else an interactive program (which, with everything it starts,
     /// isn't busy: it waits for the user), else null. Shell integration needs the interactive one, so `ssh host`
     /// doesn't show as a command running for as long as the session lasts.
     /// </summary>
-    public static ChildProgram? Running(IReadOnlyList<ProcessEntry> all, int rootPid)
+    /// <param name="starts">When processes started, to tell a real child from a dead parent's (null: don't check).</param>
+    public static ChildProgram? Running(IReadOnlyList<ProcessEntry> all, int rootPid, IProcessStarts? starts = null)
     {
-        var children = all.ToLookup(p => p.ParentId);
-        var stack = new Stack<ProcessEntry>(children[rootPid].Where(p => p.Id != rootPid));
+        var lookup = all.ToLookup(p => p.ParentId);
+        IEnumerable<ProcessEntry> ChildrenOf(int parent) => lookup[parent].Where(c => IsChild(starts, c.Id, parent));
+        var stack = new Stack<ProcessEntry>(ChildrenOf(rootPid).Where(p => p.Id != rootPid));
         var seen = new HashSet<int> { rootPid };
         // A copy of the terminal's own program is part of it, not something it runs: wsl.exe starts a second wsl.exe.
         var rootExe = all.FirstOrDefault(p => p.Id == rootPid).Exe;
@@ -201,18 +233,25 @@ internal sealed class BusyWatcher : IDisposable
             // prompt for the user until it runs something; the outer shell's marks would otherwise show it as a command
             // running. Not pwsh: it gets Termilly's integration there too, and marks its own commands.
             if (!OperatingSystem.IsWindows() && Shells.Contains(process.Exe) && process.Exe != Pwsh &&
-                !string.Equals(process.Exe, rootExe, StringComparison.Ordinal) && !children[process.Id].Any())
+                !string.Equals(process.Exe, rootExe, StringComparison.Ordinal) && !ChildrenOf(process.Id).Any())
             {
                 interactive ??= new ChildProgram(process.Exe, Interactive: true);
                 continue;
             }
-            foreach (var child in children[process.Id])
+            foreach (var child in ChildrenOf(process.Id))
             {
                 stack.Push(child);
             }
         }
         return interactive;
     }
+
+    /// <summary>
+    /// Whether a process names this parent truly: it didn't start before it. One older than its "parent" belonged to a
+    /// dead process whose id Windows gave to the parent later. A start that can't be read counts, as before.
+    /// </summary>
+    private static bool IsChild(IProcessStarts? starts, int child, int parent) =>
+        starts is null || starts.StartOf(child) is not { } born || starts.StartOf(parent) is not { } parentBorn || born >= parentBorn;
 
     private void Tick()
     {
@@ -230,7 +269,7 @@ internal sealed class BusyWatcher : IDisposable
 
             foreach (var (id, pid) in roots)
             {
-                var busy = Running(snapshot, pid);
+                var busy = Running(snapshot, pid, _starts);
                 _reported.TryGetValue(id, out var current);
                 if (busy == current)
                 {
