@@ -11,7 +11,8 @@ import { RUN_STATE, TEAM_ACTION, TEAM_INBOX } from './constants.js';
  * @typedef {{ files: number, added: number, removed: number }} ChangeCount
  * @typedef {{ number: number, says: string }} TaskNote
  * @typedef {{ met: boolean, text: string, tasks: TaskNote[], noticed: string[], total: ChangeCount | null,
- *   merge: { ok: boolean, why: string } | null, at: string }} RunSummary
+ *   merge: { ok: boolean, why: string, files?: string[] | null } | null, at: string }} RunSummary
+ * @typedef {{ before: string, commit: string | null, checking: boolean, checkFailed: string | null }} RunResolve
  * @typedef {{ changes: string, removeWorktrees: boolean, tickTodo: boolean, saveSummary: boolean }} FinishChoice
  * @typedef {{ kind: string, state: string, text: string, detail: string }} FinishStep
  * @typedef {{ steps: FinishStep[], ended: boolean, undone: boolean, mergeCommit: string | null, pullRequestUrl?: string | null }} RunFinish
@@ -32,7 +33,7 @@ import { RUN_STATE, TEAM_ACTION, TEAM_INBOX } from './constants.js';
  *   teamBranch: string, landingFolder: string, check: string, state: string, showTerminals: boolean, tasks: RunTask[], members: RunMember[],
  *   inbox: InboxItem[], messages: TeamMessage[], planNote: string, planLeftOut?: string[], planQuestions?: PlanQuestion[], cost: number, started: string,
  *   todo: { task: string, owner: string | null } | null, alsoTodo: string[], workspace: string | null, checkedAt?: string | null,
- *   summary?: RunSummary | null, finish?: RunFinish | null }} TeamRun
+ *   summary?: RunSummary | null, finish?: RunFinish | null, resolve?: RunResolve | null }} TeamRun
  */
 
 /** What the page knows of teams: filled from the host at the start, then kept up as runs change. */

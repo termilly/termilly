@@ -8,6 +8,7 @@ import { escapeHtml, ICONS } from './ui.js';
 import { FINISH_CHANGES, FINISH_STEP_STATE, TEAM_ACTION, TEAM_INBOX, TEAM_TASK_STATE, TEAM_ROLE } from './constants.js';
 import { agentBadge, iconHtml } from './teamviews.js';
 import { summaryActivityHtml, timeOf, ACT_FILTER } from './teamactivity.js';
+import { resolveHtml, mergeHeld } from './teamresolve.js';
 
 /** What a click in the summary does besides TEAM_ACTION: add something noticed to To do, open the pull request. */
 export const SUMMARY_ACT = Object.freeze({ addTodo: 'addTodo', openPr: 'openPr' });
@@ -137,14 +138,15 @@ function choiceHtml(run, choice) {
   const base = escapeHtml(run.baseBranch), team = escapeHtml(run.teamBranch);
   const commits = run.tasks.filter(t => t.state === TEAM_TASK_STATE.landed).length;
   // Merge stays pickable when it can't merge yet: you may check out the branch meanwhile; the merge says if it still can't.
-  const option = (/** @type {string} */ value, /** @type {string} */ title, /** @type {string} */ sub) =>
-    `<label class="tm-fin-opt${choice.changes === value ? ' on' : ''}"><input type="radio" name="tm-fin-changes" data-tm-fin="${FIN_FIELD.changes}" value="${value}"${choice.changes === value ? ' checked' : ''}>
+  const option = (/** @type {string} */ value, /** @type {string} */ title, /** @type {string} */ sub, off = false) =>
+    `<label class="tm-fin-opt${choice.changes === value ? ' on' : ''}${off ? ' off' : ''}"><input type="radio" name="tm-fin-changes" data-tm-fin="${FIN_FIELD.changes}" value="${value}"${choice.changes === value ? ' checked' : ''}${off ? ' disabled' : ''}>
       <span><b>${title}</b><i>${sub}</i></span></label>`;
   const tick = (/** @type {keyof import('./teamstate.js').FinishChoice} */ field, /** @type {string} */ text, sub = '') =>
     `<label class="dialog-check tm-fin-tick"><input type="checkbox" data-tm-fin="${field}"${choice[field] ? ' checked' : ''}><span>${text}${sub ? `<i>${sub}</i>` : ''}</span></label>`;
   return `<div class="tm-sum-lab">Where the changes are</div>
     <p class="tm-fin-where">On <b>${team}</b>, ${count(commits, 'task')}. Your branch <b>${base}</b> doesn't have them yet. Nothing is pushed.</p>
-    ${option(FINISH_CHANGES.merge, `Merge into ${base}`, merge && !merge.ok ? escapeHtml(merge.why) : 'No conflicts. Nothing is pushed.')}
+    ${option(FINISH_CHANGES.merge, `Merge into ${base}`, merge && !merge.ok ? escapeHtml(merge.why) : 'No conflicts. Nothing is pushed.', mergeHeld(run))}
+    ${resolveHtml(run)}
     ${option(FINISH_CHANGES.pullRequest, 'Open a pull request', `Pushes ${team} to GitHub, the summary as its description`)}
     ${option(FINISH_CHANGES.keep, 'Keep the branch', 'Merge it later yourself')}
     ${tick(FIN_FIELD.removeWorktrees, 'Remove the run\'s worktrees', 'The branch is kept')}

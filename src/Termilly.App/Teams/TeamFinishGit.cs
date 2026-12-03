@@ -40,6 +40,8 @@ internal sealed class TeamFinishGit(LocalGit git, IProcessRunner runner, LocalGi
     /// <summary>The number a summary file saved beside one already there starts from: "run-2.md".</summary>
     private const int FirstCopy = 2;
     private const string CantTell = "git couldn't tell whether it merges: ";
+    private const string MergeBase = "merge-base";
+    private const string IsAncestor = "--is-ancestor";
 
     public ChangeCount Changes(string folder, string from, string to) => TeamDiff.Count(git, folder, from, to);
 
@@ -60,7 +62,7 @@ internal sealed class TeamFinishGit(LocalGit git, IProcessRunner runner, LocalGi
         return tried.ExitCode switch
         {
             0 => new MergeCheck(true, ""),
-            Conflicts when tried.Text.Length > 0 => new MergeCheck(false, $"It conflicts with {baseBranch}: open a pull request, or merge it yourself."),
+            Conflicts when tried.Text.Length > 0 => new MergeCheck(false, $"It conflicts with {baseBranch}: resolve the conflicts, or open a pull request.", ConflictedFiles(tried.Text)),
             _ => new MergeCheck(false, $"{CantTell}{GitFailure.Reason(tried) ?? tried.ExitCode.ToString(System.Globalization.CultureInfo.InvariantCulture)}"),
         };
     }
@@ -90,6 +92,56 @@ internal sealed class TeamFinishGit(LocalGit git, IProcessRunner runner, LocalGi
             throw new IOException($"{baseBranch} moved while it merged: check it by hand.");
         }
         return new MergeResult(baseBranch, before, merged);
+    }
+
+    /// <summary>merge-tree --name-only's answer: the tree, then the files that conflict, one a line, until an empty line.</summary>
+    private static List<string> ConflictedFiles(string text) =>
+        [.. text.Split('\n').Skip(1).Select(l => l.TrimEnd('\r')).TakeWhile(l => l.Length > 0).Distinct()];
+
+    public TeamMergeStarted StartMerge(string landing, string baseBranch, string message)
+    {
+        if (Worktrees.InMerge(git, landing))
+        {
+            throw new TeamRuleException($"{landing} is in the middle of a merge already: settle it in the Git window, or abort it there.");
+        }
+        if (HasChanges(landing))
+        {
+            throw new TeamRuleException($"{landing} has changes that aren't committed: commit or remove them first.");
+        }
+        var before = Head(landing);
+        try
+        {
+            git.Text(landing, GitCommands.Merge, NoFastForward, Message, message, baseBranch);
+            return new TeamMergeStarted(before, Conflicts: false);
+        }
+        catch (IOException) when (Worktrees.InMerge(git, landing))
+        {
+            return new TeamMergeStarted(before, Conflicts: true); // stopped on its conflicts: the Git window settles them
+        }
+    }
+
+    public string? MergeCommitted(string landing, string before, string baseBranch)
+    {
+        if (Worktrees.InMerge(git, landing))
+        {
+            return null;
+        }
+        var head = Head(landing);
+        if (head == before || git.Text(landing, GitCommands.RevParse, head + FirstParent) != before)
+        {
+            return null;
+        }
+        var has = runner.Run(new ProcessRequest(GitCommands.Program, [MergeBase, IsAncestor, baseBranch, head]) { WorkingDirectory = landing });
+        return has.ExitCode == 0 ? head : null;
+    }
+
+    public void UndoMergeCommit(string landing, string before, string commit)
+    {
+        if (Head(landing) != commit)
+        {
+            throw new TeamRuleException("The team branch moved on since the merge commit: undo it yourself.");
+        }
+        git.Text(landing, GitCommands.Reset, Keep, before);
     }
 
     public void UndoMerge(string repo, MergeResult merge)

@@ -6,7 +6,7 @@
 
 import { PAGE } from './protocol.js';
 import { state, lastFolderOf, runningAgent, installedAgents, defaultProfile, sourceOf } from './store.js';
-import { PROFILE_SOURCE, AGENT_KIND } from './constants.js';
+import { PROFILE_SOURCE, AGENT_KIND, TEAM_ACTION } from './constants.js';
 import { agentKind } from './agentkinds.js';
 import { askOutOfSight } from './agentask.js';
 import { escapeHtml } from './ui.js';
@@ -15,7 +15,7 @@ import { searching } from './gitsearch.js';
 import { confirmDialog } from './dialogs.js';
 import { toastHere, TOAST } from './toasts.js';
 import { samePath } from './changetree.js';
-import { liveRuns } from './teamstate.js';
+import { liveRuns, teamAction } from './teamstate.js';
 import { commitFrom, fillMergeMessage } from './gitwrite.js';
 import { renderList } from './gitlist.js';
 import { gw, ui, ask, repoNow, GIT_TAB } from './gitwindowstate.js';
@@ -176,7 +176,12 @@ async function commitMerge() {
   if (!ctx) return;
   await saveNow();
   conflictView.file = null;
+  const run = teamRunAt(ctx.repo.root);
   await commitFrom(commitBoxEl, ctx);
+  // Committed in a team run's folder while resolving its conflicts with your branch: the check runs on it.
+  if (run?.resolve && !run.resolve.commit && !gw.repo?.merge) {
+    teamAction(run.id, TEAM_ACTION.mergeCommitted).catch((/** @type {Error} */ e) => showGitError(e.message));
+  }
 }
 
 // ---- Wiring ----

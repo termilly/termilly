@@ -106,6 +106,7 @@ internal sealed class TeamsHandler(PageChannel page, TeamEngine engine, ITeamDef
             {
                 TeamActions.Land when m.Task is { } n => engine.LandAsync(m.Run, n),
                 TeamActions.Finish => engine.FinishAsync(m.Run, m.Finish ?? throw new TeamRuleException("Pick where the changes go.")),
+                TeamActions.MergeCommitted => engine.MergeCommittedAsync(m.Run),
                 _ => Task.Run(() => Act(m)),
             }).ConfigureAwait(false);
         }
@@ -140,6 +141,8 @@ internal sealed class TeamsHandler(PageChannel page, TeamEngine engine, ITeamDef
             case TeamActions.UndoMerge: engine.UndoMerge(m.Run); break;
             case TeamActions.CloseRun: engine.CloseRun(m.Run); break;
             case TeamActions.FinishAgain: engine.FinishAgain(m.Run); break;
+            case TeamActions.ResolveConflicts: engine.ResolveConflicts(m.Run); break;
+            case TeamActions.UndoMergeCommit: engine.UndoMergeCommit(m.Run); break;
             default: throw new TeamRuleException($"Unknown action {m.Action}.");
         }
     }

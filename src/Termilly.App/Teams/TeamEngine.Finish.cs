@@ -76,6 +76,7 @@ internal sealed partial class TeamEngine
         {
             throw new TeamRuleException("Pick where the changes go.");
         }
+        CheckResolved(run, choice);
         run.State = RunStates.Finished;
         CloseTerminals(run);
         Close(run, InboxKinds.Goal, null, "Finished");

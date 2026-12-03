@@ -268,6 +268,9 @@ export const TEAM_ACTION = Object.freeze({
   undoMerge: 'undoMerge',
   closeRun: 'closeRun',
   finishAgain: 'finishAgain',
+  resolveConflicts: 'resolveConflicts',
+  mergeCommitted: 'mergeCommitted',
+  undoMergeCommit: 'undoMergeCommit',
 });
 
 /** C#: AgentSources (Messaging/Agents.cs). */

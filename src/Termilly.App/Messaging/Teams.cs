@@ -33,7 +33,14 @@ internal static class TeamActions
     public const string CloseRun = "closeRun";
     /// <summary>Try again: a finish that failed before doing anything goes back to the summary's choices.</summary>
     public const string FinishAgain = "finishAgain";
-    public static readonly string[] All = [Approve, AboutPlan, Land, Answer, CloseGoal, Pause, Unpause, CloseForNow, Resume, Retry, Show, MoveTo, Delete, Abort, Finish, UndoMerge, CloseRun, FinishAgain];
+    /// <summary>Resolve conflicts: your branch merged into the team branch in the team's folder, for the Git window to settle.</summary>
+    public const string ResolveConflicts = "resolveConflicts";
+    /// <summary>The Git window committed that merge: the check runs on it.</summary>
+    public const string MergeCommitted = "mergeCommitted";
+    /// <summary>Undo the merge commit of your branch into the team branch.</summary>
+    public const string UndoMergeCommit = "undoMergeCommit";
+    public static readonly string[] All = [Approve, AboutPlan, Land, Answer, CloseGoal, Pause, Unpause, CloseForNow, Resume, Retry, Show, MoveTo, Delete, Abort, Finish, UndoMerge, CloseRun, FinishAgain,
+        ResolveConflicts, MergeCommitted, UndoMergeCommit];
 }
 
 internal static partial class FromPage

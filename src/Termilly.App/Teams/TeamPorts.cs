@@ -28,6 +28,9 @@ internal sealed record MergeResult(string Branch, string Before, string Commit);
 
 internal sealed record PullRequestMade(int Number, string Url);
 
+/// <summary>Your branch merged into the team branch: where the team branch was, and whether git stopped on conflicts.</summary>
+internal sealed record TeamMergeStarted(string Before, bool Conflicts);
+
 /// <summary>
 /// The git (and GitHub) Finish the run needs. Each throws TeamRuleException, IOException or a process error with
 /// what went wrong.
@@ -42,6 +45,15 @@ internal interface ITeamFinish
     MergeResult Merge(string repo, string baseBranch, string teamBranch, string message);
     /// <summary>Puts your branch back as it was before the merge, while it's checked out, still at the merge and not pushed.</summary>
     void UndoMerge(string repo, MergeResult merge);
+    /// <summary>
+    /// Merges your branch into the team branch in the team's folder (nothing changed there, no merge under way), so
+    /// their conflicts are settled there; git stops on them, and the Git window settles them.
+    /// </summary>
+    TeamMergeStarted StartMerge(string landing, string baseBranch, string message);
+    /// <summary>The merge commit of your branch into the team branch, once it's committed on top of <paramref name="before"/>; else null.</summary>
+    string? MergeCommitted(string landing, string before, string baseBranch);
+    /// <summary>Puts the team branch back to before the merge commit, while it's still at it.</summary>
+    void UndoMergeCommit(string landing, string before, string commit);
     /// <summary>Whether a worktree has changes that aren't committed (removing it would lose them).</summary>
     bool HasChanges(string folder);
     /// <summary>Writes a file into a worktree (path from its top, with /) and commits it there. A file already at that path stays: it goes beside it as "name-2" (and on). Returns the path it went to.</summary>
@@ -69,6 +81,8 @@ internal interface ITeamGit
     bool IsUntouched(string folder);
     /// <summary>Merges a task's reviewed commit into the team branch in the landing worktree, then runs the check there.</summary>
     Task<LandOutcome> LandAsync(string landingFolder, string commit, string message, string check);
+    /// <summary>Runs the check in a folder: null when it passed, else what it said.</summary>
+    Task<string?> CheckAsync(string folder, string check);
 }
 
 /// <summary>What the page shows of teams: runs as they change, and what needs you (notification center, phone).</summary>

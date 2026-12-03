@@ -84,7 +84,23 @@ internal sealed record ChangeCount(int Files, int Added, int Removed)
 internal sealed record TaskNote(int Number, string Says);
 
 /// <summary>Whether the team branch can be merged into yours as it is, and why not.</summary>
-internal sealed record MergeCheck(bool Ok, string Why);
+/// <param name="Files">The files that conflict, when that's why it doesn't merge.</param>
+internal sealed record MergeCheck(bool Ok, string Why, IReadOnlyList<string>? Files = null);
+
+/// <summary>
+/// Resolve conflicts (#113): your branch merged into the team branch in the team's folder, its conflicts settled in the
+/// Git window, then the merge commit checked there.
+/// </summary>
+internal sealed class RunResolve
+{
+    /// <summary>The team branch before the merge, to undo it to.</summary>
+    public string Before { get; init; } = "";
+    /// <summary>The merge commit, once you committed it.</summary>
+    public string? Commit { get; set; }
+    public bool Checking { get; set; }
+    /// <summary>What the check said when it failed after the merge commit.</summary>
+    public string? CheckFailed { get; set; }
+}
 
 /// <summary>
 /// A run's summary, once every task is accepted: the Orchestrator's verdict, a sentence per task and what it noticed
@@ -223,4 +239,6 @@ internal sealed record TeamRun
     public RunSummary? Summary { get; set; }
     /// <summary>Finish the run, once you pressed it.</summary>
     public RunFinish? Finish { get; set; }
+    /// <summary>Your branch merged into the team branch to settle their conflicts, once you pressed Resolve conflicts.</summary>
+    public RunResolve? Resolve { get; set; }
 }

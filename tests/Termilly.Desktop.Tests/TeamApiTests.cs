@@ -25,6 +25,7 @@ public sealed class TeamApiTests
         public bool IsUntouched(string folder) => true;
         public string? CommitOnBranch(string folder, string branch, string given) => given;
         public Task<LandOutcome> LandAsync(string landingFolder, string commit, string message, string check) => Task.FromResult(new LandOutcome(true, ""));
+        public Task<string?> CheckAsync(string folder, string check) => Task.FromResult<string?>(null);
     }
 
     private sealed class Quiet : ITeamView, ITeamTodo

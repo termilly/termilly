@@ -194,7 +194,7 @@ internal sealed partial class TeamGit(LocalGit git, IProcessRunner runner) : ITe
     }
 
     /// <summary>Runs the check: null when it passed, else what it said (or that it took too long, or couldn't start).</summary>
-    private async Task<string?> CheckAsync(string folder, string check)
+    public async Task<string?> CheckAsync(string folder, string check)
     {
         try
         {

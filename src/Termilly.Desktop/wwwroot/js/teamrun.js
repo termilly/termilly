@@ -19,6 +19,7 @@ import { planViewHtml } from './teamplan.js';
 import { clickPlan } from './teamplanact.js';
 import { drawMap, drawLine, agentBadge, nameOf, stateWord, iconHtml, DOING, TEAM_ICON } from './teamviews.js';
 import { showMember, memberTab, lendTerminals } from './teamterminals.js';
+import { clickResolve } from './teamresolveact.js';
 
 /** The views, as the bar's switch picks them; Plan while one waits for you, Summary once every task is accepted. */
 export const RUN_VIEW = Object.freeze({ plan: 'plan', map: 'map', line: 'line', summary: 'summary' });
@@ -371,6 +372,7 @@ export function clickRun(run, target, redraw) {
  */
 function clickSummary(run, button, what) {
   const failed = (/** @type {Error} */ e) => showToast({ text: e.message, state: TOAST.failed });
+  if (clickResolve(run, what)) return true;
   if (what === TEAM_ACTION.finish) {
     teamAction(run.id, what, { finish: choiceOf(run) }).catch(failed);
     return true;
