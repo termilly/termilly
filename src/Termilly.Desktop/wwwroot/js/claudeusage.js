@@ -16,6 +16,7 @@ import { escapeHtml, formatWhen } from './ui.js';
 import { SETTING_VALUES, AGENT_KIND } from './constants.js';
 import { agentKind } from './agentkinds.js';
 import { codexModelName } from './codexmodels.js';
+import { claudeModelName } from './agentmodels.js';
 
 /**
  * A session's usage as the host read it from the transcript (ClaudeUsage.cs).
@@ -159,11 +160,7 @@ const planName = p => (p?.subscription ? `Claude ${p.subscription[0].toUpperCase
  */
 export function modelName(model) {
   if (!model) return 'Claude';
-  if (!model.startsWith(AGENT_KIND.claude)) return codexModelName(model);
-  const parts = model.replace(/^claude-/, '').replace(/-\d{8}$/, '').replace(/\[.*\]$/, '').split('-');
-  const family = parts.find(p => /^[a-z]+$/i.test(p));
-  const version = parts.filter(p => /^\d{1,2}$/.test(p)).join('.');
-  return family ? `${family[0].toUpperCase()}${family.slice(1)}${version ? ` ${version}` : ''}` : model;
+  return model.startsWith(AGENT_KIND.claude) ? claudeModelName(model) : codexModelName(model);
 }
 
 /**

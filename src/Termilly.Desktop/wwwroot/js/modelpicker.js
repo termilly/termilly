@@ -14,7 +14,7 @@ import { isAgentWorking } from './agentline.js';
 import { agentKind } from './agentkinds.js';
 import { escapeHtml } from './ui.js';
 import { AGENT_KIND } from './constants.js';
-import { CLAUDE_MODELS } from './agentmodels.js';
+import { CLAUDE_MODELS, runsClaudeModel } from './agentmodels.js';
 
 /** The agents' command that changes the model. */
 const MODEL_COMMAND = '/model';
@@ -64,15 +64,15 @@ async function typeModel(tab, model, name) {
 }
 
 /**
- * Claude Code's choices: an alias is ticked when the session's model is of its family.
+ * Claude Code's choices: an alias is ticked when the session runs its model (family and version) or it was just picked.
  * @param {Tab} tab
  * @param {{ disabled: boolean, title: string }} state
  * @returns {import('./popups.js').MenuEntry[]}
  */
 function claudeItems(tab, state) {
-  const model = tickedModel(tab, AGENT_KIND.claude).toLowerCase();
+  const model = tickedModel(tab, AGENT_KIND.claude);
   return CLAUDE_MODELS.map(m => ({
-    label: m.label, hint: escapeHtml(m.hint), picked: model.includes(m.alias), ...state,
+    label: m.label, hint: escapeHtml(m.hint), picked: runsClaudeModel(m, model), ...state,
     action: () => typeModel(tab, m.alias, m.label),
   }));
 }
