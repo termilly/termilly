@@ -18,48 +18,96 @@ export function selectVisible(term, from = 0) {
   return true;
 }
 
-/**
- * Whether an element shows at least partly in a box.
- * @param {DOMRect} box
- * @returns {(el: Element) => boolean}
- */
-const showsIn = box => el => {
-  const r = el.getBoundingClientRect();
-  return r.bottom > box.top && r.top < box.bottom;
-};
+/** The class that leaves an element out of a selection (css/statusbar.css): what Select all found out of sight. */
+const OUT_OF_SIGHT = 'out-of-sight';
+const STICKY = 'sticky';
+const SELECTION_CHANGE = 'selectionchange';
+const MOUSE_DOWN = 'mousedown';
+const LEFT_BUTTON = 0;
 
 /**
- * The first (or last) element in sight under `parent`: a row the box cuts gives its own first (or last) in sight, so a
- * tall card scrolled half out of sight doesn't bring its hidden lines.
- * @param {Element} parent
- * @param {DOMRect} box
- * @param {boolean} last
- * @returns {Element | null}
+ * A box: the part of the page, top to bottom, that shows through every scroll box around.
+ * @typedef {{ top: number, bottom: number }} Box
  */
-function edgeInSight(parent, box, last) {
-  const shown = [...parent.children].filter(showsIn(box));
-  const row = last ? shown[shown.length - 1] : shown[0];
-  if (!row) return null;
-  const r = row.getBoundingClientRect();
-  const cut = last ? r.bottom > box.bottom : r.top < box.top;
-  return (cut && edgeInSight(row, box, last)) || row;
+
+/**
+ * The part of `box` that `el` shows, when it scrolls its own content; else `box` as it is.
+ * @param {Element} el
+ * @param {Box} box
+ * @returns {Box}
+ */
+function insideOf(el, box) {
+  if (el.scrollHeight <= el.clientHeight) return box;
+  const r = el.getBoundingClientRect();
+  return { top: Math.max(box.top, r.top), bottom: Math.min(box.bottom, r.bottom) };
 }
 
 /**
- * Selects the lines a scrolling feed shows now, not those scrolled out of sight. False when it shows none.
+ * Marks what of `elements` is out of `box`: scrolled away in the feed, or in a scroll box of its own (a card's
+ * context), so a selection of the feed leaves it out. Returns whether any of it is in sight.
+ * @param {Element[]} elements
+ * @param {Box} box
+ * @param {Element[]} marked collects the marked elements
+ * @returns {boolean}
+ */
+function markOutOfSight(elements, box, marked) {
+  let shown = false;
+  for (const child of elements) {
+    const r = child.getBoundingClientRect();
+    const inner = insideOf(child, box);
+    if (r.bottom <= box.top || r.top >= box.bottom || inner.bottom <= inner.top) {
+      child.classList.add(OUT_OF_SIGHT);
+      marked.push(child);
+      continue;
+    }
+    // Down into it even when it's whole in sight: a scroll box inside it (a card's context) may hide some of its lines.
+    const inside = markOutOfSight([...child.children], inner, marked);
+    shown = inside || !child.children.length || (r.top >= inner.top && r.bottom <= inner.bottom) || shown;
+  }
+  return shown;
+}
+
+/** Takes the marks of the last Select all away. */
+let unmarkLast = () => {};
+
+/**
+ * Selects the lines a scrolling feed shows now: not those scrolled out of it, nor those its cards scroll out of their
+ * own boxes, nor those its last card covers while it stays at the foot (css/statusbar.css). One selection can't skip
+ * lines, so the ones out of sight are made unselectable until the user selects again. False when it shows none.
  * @param {HTMLElement} feed
  */
 export function selectInSight(feed) {
+  unmarkLast();
+  const doc = feed.ownerDocument;
+  /** @type {Element[]} */
+  const marked = [];
   const box = feed.getBoundingClientRect();
-  const first = edgeInSight(feed, box, false);
-  const last = edgeInSight(feed, box, true);
-  if (!first || !last) return false;
-  const range = feed.ownerDocument.createRange();
-  range.setStartBefore(first);
-  range.setEndAfter(last);
-  const selection = feed.ownerDocument.getSelection();
-  selection?.removeAllRanges();
-  selection?.addRange(range);
+  const foot = feed.lastElementChild;
+  const covers = foot && doc.defaultView?.getComputedStyle(foot).position === STICKY ? foot.getBoundingClientRect().top : box.bottom;
+  const shown = [...feed.children].map(child => {
+    const own = child === foot ? box : { top: box.top, bottom: Math.min(box.bottom, covers) };
+    return markOutOfSight([child], own, marked);
+  }).some(Boolean);
+  const unmark = () => {
+    for (const el of marked) el.classList.remove(OUT_OF_SIGHT);
+    doc.removeEventListener(SELECTION_CHANGE, changed);
+    doc.removeEventListener(MOUSE_DOWN, pressed, true);
+    unmarkLast = () => {};
+  };
+  // Not ours any more (a click, the keyboard, a redraw): everything is selectable again. A left press starts a new one.
+  const changed = () => {
+    const now = doc.getSelection();
+    if (!now || now.isCollapsed || now.anchorNode !== feed || now.focusNode !== feed) unmark();
+  };
+  const pressed = (/** @type {MouseEvent} */ e) => { if (e.button === LEFT_BUTTON) unmark(); };
+  unmarkLast = unmark;
+  if (!shown) {
+    unmark();
+    return false;
+  }
+  doc.addEventListener(SELECTION_CHANGE, changed);
+  doc.addEventListener(MOUSE_DOWN, pressed, true);
+  doc.getSelection()?.selectAllChildren(feed);
   return true;
 }
 
