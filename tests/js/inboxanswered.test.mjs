@@ -122,6 +122,22 @@ test('numbered output under a prompt already answered isn\'t a prompt either', (
   assert.equal(highestChoice([...YES_ALWAYS_NO, 'Plan:', '1. Read', '2. Fix', '9. Ship', '']), 2);
 });
 
+test('numbered output after a blank line under the prompt isn\'t one of its choices: 4 and 9 keep the note', () => {
+  const screen = [...YES_NO, '9. Ship', ''];
+  assert.equal(highestChoice(screen), 2);
+  for (const key of ['4', '9']) {
+    const { tab, note } = asking();
+    assert.deepEqual(typeThenNotes(tab, note, screen, key), [note], key);
+    assert.equal(tab.agent.state, AGENT_STATE.needsInput, key);
+  }
+  const { tab, note } = asking();
+  assert.deepEqual(typeThenNotes(tab, note, screen, '2'), [], 'its own No still answers');
+});
+
+test('a choice\'s wrapped words under it stay part of the prompt', () => {
+  assert.equal(highestChoice(['Do you want to proceed?', '❯ 1. Yes', '  2. Yes, and don\'t ask again for npm test', '     commands in this folder', '  3. No', '']), 3);
+});
+
 test('choices count only with the agent\'s pointer on one, wherever it was moved', () => {
   assert.equal(highestChoice(['Do you want to proceed?', '  1. Yes', '  2. Maybe', '  3. No', '']), 2);
   assert.equal(highestChoice(['Do you want to proceed?', '  1. Yes', '  2. Yes, and don\'t ask again', '❯ 3. No', '']), 3);

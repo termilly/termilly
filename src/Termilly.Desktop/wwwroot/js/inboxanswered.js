@@ -4,7 +4,7 @@
 // terminal, the notification center, the phone), is no longer news. Other notes stay until cleared.
 
 import { AGENT_STATE, CLAUDE_TOOL } from './constants.js';
-import { readMenu } from './compactcard.js';
+import { readMenu, firstChoiceLine } from './compactcard.js';
 
 /** Keys that answer a prompt whatever its choices: Enter picks the choice shown, Esc says no. */
 const PICK_OR_CANCEL = /^(\r|\x1b)$/;
@@ -12,6 +12,8 @@ const PICK_OR_CANCEL = /^(\r|\x1b)$/;
 const CHOICE_KEY = /^[1-9]$/;
 /** Every prompt has at least these choices, so their numbers answer even when its choices can't be read. */
 const FEWEST_CHOICES = 2;
+/** A blank line, or one with only the sides of the box a prompt may be drawn in: the end of the prompt's choices. */
+const BLANK = /^[\s│┃]*$/;
 /** States that typing deals with: the user has seen them. */
 const SEEN_BY_TYPING = new Set(/** @type {string[]} */ ([AGENT_STATE.done, AGENT_STATE.error, AGENT_STATE.attention]));
 
@@ -38,14 +40,24 @@ export function afterInput(agent, data, choices = FEWEST_CHOICES) {
 }
 
 /**
- * How many choices the prompt on screen has: its last choice's number. Only a prompt the agent draws counts (the
- * compact card's: choices numbered from 1 with its pointer on one), not numbered output near it ("9. Ship") while
- * the prompt isn't drawn yet; FEWEST_CHOICES when there's none.
+ * How many choices the prompt on screen has: its choices numbered 1, 2, 3 and on, in one block from its first to the
+ * first blank line under it. Only a prompt the agent draws counts (the compact card's: choices numbered from 1 with
+ * its pointer on one), not numbered output near it ("9. Ship" before the prompt is drawn, or under it after a blank
+ * line); FEWEST_CHOICES when there's none.
  * @param {string[]} lines the screen's lines (compactdrawer.js screenRows)
  */
 export function highestChoice(lines) {
-  const menu = readMenu(lines);
-  return menu ? Math.max(...menu.choices.map(c => Number(c.key))) : FEWEST_CHOICES;
+  const first = firstChoiceLine(lines);
+  if (first < 0) return FEWEST_CHOICES;
+  const gap = lines.findIndex((line, i) => i > first && BLANK.test(line));
+  const menu = readMenu(gap < 0 ? lines : lines.slice(0, gap));
+  if (!menu) return FEWEST_CHOICES;
+  let count = 0;
+  for (const choice of menu.choices) {
+    if (Number(choice.key) !== count + 1) break;
+    count++;
+  }
+  return count;
 }
 
 /**

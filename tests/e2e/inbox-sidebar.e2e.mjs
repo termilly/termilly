@@ -209,6 +209,16 @@ step('numbered output before the prompt is drawn isn\'t its choices: 9 keeps the
   await app.waitFor(row, { gone: true });
 });
 
+step('numbered output after a blank line under the prompt isn\'t its choice: 4 and 9 keep the note live, 2 (No) takes it away', async () => {
+  const row = await askWith([...YES_NO, '', '9. Ship']);
+  for (const key of ['4', '9']) {
+    await typeKey('asks', key);
+    assert.deepEqual(await noteNow('asks', row), ASKING, key);
+  }
+  await typeKey('asks', '2');
+  await app.waitFor(row, { gone: true });
+});
+
 step('Enter (Allow) in the terminal takes the note away', async () => {
   const row = await askWith(YES_NO);
   await typeKey('asks', '\r');
