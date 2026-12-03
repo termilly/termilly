@@ -2,7 +2,7 @@
 // research/mockups/menu-blend), on whichever edge the bar is docked, and stays a floating card where it can't.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { tabPlacement } from '../../src/Termilly.Desktop/wwwroot/js/menutab.js';
+import { tabPlacement, hangAsTab, followsBar, watchMenuSize, onBarMoved } from '../../src/Termilly.Desktop/wwwroot/js/menutab.js';
 import { SIDE } from '../../src/Termilly.Desktop/wwwroot/js/dom.js';
 
 /**
@@ -49,4 +49,81 @@ test('the tab reaches exactly to the menu, which sits on whole pixels, even from
   const placed = tabPlacement(rect(200.5, 7.25, 30, 28), rect(0, 0, 1600, 42.5), menu, view, SIDE.below);
   assert.equal(placed?.top, 42);
   assert.equal(placed.top + 1 - placed.reach, 35.25, 'the tab doesn\'t end at the menu\'s edge');
+});
+
+// ---- On the page: stand-ins for a window, the bar, its button and the menu ----
+
+/** A window with listeners and ResizeObservers the tests can fire. */
+function fakeWindow(width = 1600, height = 900) {
+  const listeners = {};
+  const observers = [];
+  class ResizeObserver {
+    constructor(callback) { this.callback = callback; this.watched = []; observers.push(this); }
+    observe(el) { this.watched.push(el); }
+    disconnect() { this.watched = []; }
+  }
+  const view = { innerWidth: width, innerHeight: height, ResizeObserver, addEventListener: (type, fn) => { listeners[type] = fn; } };
+  const doc = { defaultView: view, addEventListener: (type, fn) => { listeners[`doc:${type}`] = fn; } };
+  return { view, doc, listeners, observers };
+}
+
+/** An element as hangAsTab and the listeners see it: a box (rendered size, maybe between pixels), classes, style. */
+function fakeElement(box, doc, { tool = false, bar = null, holdsTab = false } = {}) {
+  const classes = new Set();
+  const props = {};
+  return {
+    classes, props, dataset: {}, ownerDocument: doc,
+    classList: { add: c => classes.add(c), remove: c => classes.delete(c), contains: c => classes.has(c) },
+    style: { setProperty: (k, v) => { props[k] = v; }, removeProperty: k => { delete props[k]; } },
+    getBoundingClientRect: () => box,
+    offsetWidth: Math.round(box.width), offsetHeight: Math.round(box.height),
+    matches: selector => tool && selector === '.tool',
+    closest: selector => (!tool ? null : selector === '.toolbar' ? {} : bar),
+    querySelector: () => (holdsTab ? {} : null),
+  };
+}
+
+test('a menu between whole pixels in size still meets its tab exactly', () => {
+  const { doc } = fakeWindow();
+  const bar = fakeElement(rect(0, 858, 1600, 36), doc);
+  const button = fakeElement(rect(200, 862, 30, 28), doc, { tool: true, bar });
+  const menuEl = fakeElement(rect(0, 0, 300, 400.5), doc);
+  assert.ok(hangAsTab(menuEl, button, SIDE.above));
+  // Its top on a whole pixel (459), its bottom at 859.5: the tab reaches from 862 up to 859.5 less the outline.
+  assert.equal(menuEl.style.top, '459px');
+  assert.equal(button.props['--tab-gap'], '2.5px');
+});
+
+test('a title bar button\'s menu follows the bar even while it floats as a card; other menus don\'t', () => {
+  const { doc } = fakeWindow();
+  const bar = fakeElement(rect(0, 0, 1600, 42), doc);
+  assert.equal(followsBar(fakeElement(rect(200, 7, 30, 28), doc, { tool: true, bar })), true);
+  assert.equal(followsBar(fakeElement(rect(200, 7, 30, 28), doc)), false);
+  assert.equal(followsBar(null), false);
+});
+
+test('a tab menu is placed again when its size changes, until it closes', () => {
+  const { doc, observers } = fakeWindow();
+  const menuEl = fakeElement(rect(0, 0, 300, 400), doc);
+  let placed = 0;
+  const stop = watchMenuSize(menuEl, () => { placed += 1; });
+  assert.deepEqual(observers[0].watched, [menuEl]);
+  observers[0].callback();
+  assert.equal(placed, 1);
+  stop();
+  assert.deepEqual(observers[0].watched, []);
+});
+
+test('a tab menu follows when the window resizes or the bar holding its tab slides, not on every fade', () => {
+  const { doc, listeners } = fakeWindow();
+  let follows = 0;
+  onBarMoved(doc, () => { follows += 1; });
+  const dock = fakeElement(rect(0, 0, 400, 40), doc, { holdsTab: true });
+  const other = fakeElement(rect(0, 0, 400, 40), doc);
+  listeners.resize();
+  listeners['doc:transitionend']({ target: dock, propertyName: 'opacity' });
+  listeners['doc:transitionend']({ target: other, propertyName: 'transform' });
+  assert.equal(follows, 1);
+  listeners['doc:transitionend']({ target: dock, propertyName: 'transform' });
+  assert.equal(follows, 2);
 });
