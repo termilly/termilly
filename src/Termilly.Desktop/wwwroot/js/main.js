@@ -7,6 +7,7 @@ import './macwindow.js';
 import './browsermenu.js';
 import './workspacelook.js';
 import './menulook.js';
+import './corners.js';
 import {
   state, restore, newId, emit, saveNow, WORKSPACE_COLORS, agentChanged, markSeen, GROUPS, EVENTS, SPLIT, runsClaude,
 } from './store.js';

@@ -28,7 +28,7 @@ body.detached-window .pane-header { cursor: default; }
 body.detached-window .pane-header .env-chip { display: none; }
 .detached-controls { display: flex; flex: none; gap: 2px; align-items: center; margin-left: -6px; padding-bottom: 1px; }
 /* As a terminal's buttons: 22px, so a hovered or lit one has the same room above and below in the 30px title bar. */
-.detached-controls > button { width: 22px; height: 22px; padding: 0; border-radius: 6px; }
+.detached-controls > button { width: 22px; height: 22px; padding: 0; border-radius: calc(6px * var(--corners)); }
 /* The Notepad's divider after New page, as the one before the window's buttons. */
 body.detached-window .files-head .np-sep { height: 18px; margin: 0 0 0 1px; background: var(--border-strong); }
 /* As far from the icon on each side: Return's reaches 2px nearer its button's edge than Minimize's. */
@@ -61,7 +61,7 @@ body.detached-window .files-head .np-sep { height: 18px; margin: 0 0 0 1px; back
 .notepad-panel > .files-head > .files-tools { padding-bottom: 1px; }
 .snippets-win > .set-head > .cw-sub, .git-win > .set-head > .cw-sub { font-size: 12px; }
 .snippets-win > .set-head > .btn.small, .git-win > .set-head > .gw-actions > .btn.small { height: 22px; }
-.snippets-win > .set-head > .set-close, .git-win > .set-head > .set-close { width: 22px; height: 22px; border-radius: 6px; }
+.snippets-win > .set-head > .set-close, .git-win > .set-head > .set-close { width: 22px; height: 22px; border-radius: calc(6px * var(--corners)); }
 .snippets-win > .set-head > .set-close svg, .git-win > .set-head > .set-close svg { width: 10px; height: 10px; }
 .snippets-win { background: var(--surface); }
 .detached-controls svg[viewBox="0 0 16 16"] { width: 16px; height: 16px; stroke-width: 1; }

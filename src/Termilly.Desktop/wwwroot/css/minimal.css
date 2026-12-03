@@ -18,7 +18,7 @@ body[data-layout="minimal"] #titlebar .brand { order: 1; margin-left: 4px; }
 body[data-layout="minimal"] #titlebar .mini-aside { order: 2; }
 /* The workspace on screen, always (Normal shows it only while the sidebar is closed). */
 /* It opens the list of all workspaces, as the dock's does (js/minimal.js); Normal's has no arrow and takes no clicks. */
-body[data-layout="minimal"] .crumb { gap: 6px; height: 22px; margin-left: 4px; padding: 0 6px; border: 0; border-radius: 6px; opacity: 1; transform: none; pointer-events: auto; }
+body[data-layout="minimal"] .crumb { gap: 6px; height: 22px; margin-left: 4px; padding: 0 6px; border: 0; border-radius: calc(6px * var(--corners)); opacity: 1; transform: none; pointer-events: auto; }
 body[data-layout="minimal"] .crumb-name { font-weight: 600; }
 .crumb .dock-chev { display: none; }
 body[data-layout="minimal"] .crumb:hover { background: var(--hover); }
@@ -31,7 +31,7 @@ body[data-layout="minimal"] :is(.mini-aside, .mini-needs):not([hidden]) {
   gap: 6px;
   height: 22px;
   padding: 0 8px;
-  border-radius: 6px;
+  border-radius: calc(6px * var(--corners));
   color: var(--muted);
   font-size: 12px;
   white-space: nowrap;
@@ -78,7 +78,7 @@ body[data-layout="minimal"][data-pane-names="hover"] .pane > .pane-header {
   height: 28px;
   padding: var(--name-line-pad);
   border: 1px solid var(--border-strong);
-  border-radius: 8px;
+  border-radius: calc(8px * var(--corners));
   background: var(--raised);
   box-shadow: var(--shadow-pop);
   opacity: 0;
@@ -114,7 +114,7 @@ body[data-layout="minimal"][data-pane-names="hover"] .pane:not(.bar-near) > .pan
   gap: 2px;
   padding: 4px;
   border: 1px solid var(--border-strong);
-  border-radius: 12px;
+  border-radius: calc(12px * var(--corners));
   background: var(--raised);
   box-shadow: var(--shadow-pop);
   transition: opacity 0.16s, transform 0.16s var(--ease);
@@ -143,18 +143,18 @@ body[data-layout="minimal"][data-pane-names="hover"] .pane:not(.bar-near) > .pan
   gap: 7px;
   height: 30px;
   padding: 0 8px 0 10px;
-  border-radius: 8px;
+  border-radius: calc(8px * var(--corners));
   color: var(--text);
   font-size: 12.5px;
   white-space: nowrap;
 }
 .dock-ws:hover { background: var(--hover); }
-.dock-ws-dot { width: 9px; height: 9px; border-radius: 3px; }
+.dock-ws-dot { width: 9px; height: 9px; border-radius: calc(3px * var(--corners)); }
 .dock-chev { width: 8px; height: 8px; fill: none; stroke: var(--muted); stroke-width: 1; }
 /* Standing on a side, the workspace button is its colour and first letters only. */
 .dock:is([data-side="left"], [data-side="right"]) .dock-ws { justify-content: center; width: 30px; padding: 0; }
 .dock:is([data-side="left"], [data-side="right"]) :is(.dock-ws-name, .dock-chev) { display: none; }
-.dock:is([data-side="left"], [data-side="right"]) .dock-ws-dot { width: 14px; height: 14px; border-radius: 4px; }
+.dock:is([data-side="left"], [data-side="right"]) .dock-ws-dot { width: 14px; height: 14px; border-radius: calc(4px * var(--corners)); }
 /* Dots off (js/workspacelook.js): gone beside the name; on a side, where it's all the button shows, plain. */
 :root.no-ws-dots .dock:not([data-side="left"], [data-side="right"]) .dock-ws-dot { display: none; }
 :root.no-ws-dots .dock:is([data-side="left"], [data-side="right"]) .dock-ws-dot { background: var(--muted) !important; }
@@ -164,7 +164,7 @@ body[data-layout="minimal"][data-pane-names="hover"] .pane:not(.bar-near) > .pan
 .dock-badge[hidden] { display: none; }
 
 /* Hidden, the dock is a short line on its edge. */
-.dock-line { position: fixed; z-index: 900; border-radius: 2px; background: var(--border-strong); pointer-events: none; }
+.dock-line { position: fixed; z-index: 900; border-radius: calc(2px * var(--corners)); background: var(--border-strong); pointer-events: none; }
 .dock-line[hidden] { display: none; }
 .dock-line.needs { background: var(--attention); box-shadow: 0 0 8px color-mix(in srgb, var(--attention) 60%, transparent); }
 .dock-line:is([data-side="top"], [data-side="bottom"]) { left: 50%; width: 120px; height: 3px; transform: translateX(-50%); }

@@ -26,7 +26,7 @@
 .cap-count { margin-left: auto; color: var(--attention); font-variant-numeric: tabular-nums; }
 .rail-captures { position: relative; }
 .rail-captures .cap-count { position: absolute; top: 4px; right: 8px; font-size: 9px; }
-.cap-item { display: flex; flex-direction: column; gap: 3px; width: 100%; padding: 7px 8px; border-radius: 8px; text-align: left; }
+.cap-item { display: flex; flex-direction: column; gap: 3px; width: 100%; padding: 7px 8px; border-radius: calc(8px * var(--corners)); text-align: left; }
 .cap-item:hover { background: var(--hover); }
 .cap-text { overflow: hidden; font-family: var(--mono); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
 .cap-meta { color: var(--faint); font-size: 11px; }
@@ -70,7 +70,7 @@
   min-width: 15px;
   height: 15px;
   padding: 0 4px;
-  border-radius: 8px;
+  border-radius: calc(8px * var(--corners));
   background: var(--attention);
   color: var(--on-accent);
   font: 700 9.5px/15px var(--ui-font);
@@ -88,14 +88,14 @@
 /* A workspace's group: its head folds it away; its Clear clears what it shows. */
 .inbox-group + .inbox-group { margin-top: 4px; }
 .inbox-group-head { display: flex; align-items: center; gap: 4px; height: 28px; }
-.inbox-group-fold { display: flex; flex: 1; align-items: center; gap: 6px; min-width: 0; height: 100%; padding: 0 6px 0 2px; border-radius: 6px; color: var(--text); font-size: 12.5px; font-weight: 700; text-align: left; white-space: nowrap; }
+.inbox-group-fold { display: flex; flex: 1; align-items: center; gap: 6px; min-width: 0; height: 100%; padding: 0 6px 0 2px; border-radius: calc(6px * var(--corners)); color: var(--text); font-size: 12.5px; font-weight: 700; text-align: left; white-space: nowrap; }
 .inbox-group-fold:hover, .inbox-group-fold:focus-visible { background: var(--hover); outline: none; }
 .inbox-group-fold .name { overflow: hidden; min-width: 0; text-overflow: ellipsis; }
 /* The chevron and Schedules' clock, at the size they're drawn for so they stay sharp. */
 .inbox-group-fold > svg, .inbox-group-fold .title-icon svg { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1; color: var(--muted); }
 .inbox-group-fold .title-icon { margin: 0; color: var(--muted); }
 .inbox-group-count { color: var(--faint); font-size: 11px; font-weight: 400; font-variant-numeric: tabular-nums; }
-.inbox-group-clear { flex: none; height: 22px; padding: 0 8px; border-radius: 6px; color: var(--muted); font-size: 11.5px; }
+.inbox-group-clear { flex: none; height: 22px; padding: 0 8px; border-radius: calc(6px * var(--corners)); color: var(--muted); font-size: 11.5px; }
 .inbox-group-clear:hover, .inbox-group-clear:focus-visible { background: var(--hover); color: var(--text); outline: none; }
 /* Normal, the center closed (js/inboxalert.js): the pane's flash (panes.css) kept within the button, a thin ring and a
    light fill, pulsing three times since one blink on a button this small goes unseen. */
@@ -134,7 +134,7 @@
   padding: 6px 0 8px;
   border: 1px solid var(--border-strong);
   border-right: 0;
-  border-radius: 8px 0 0 8px;
+  border-radius: calc(8px * var(--corners)) 0 0 calc(8px * var(--corners));
   background: var(--raised);
   color: var(--muted);
   pointer-events: auto;
@@ -150,7 +150,7 @@
   margin-top: 4px;
   padding: 10px 12px;
   border: 1px solid var(--border-strong);
-  border-radius: 10px;
+  border-radius: calc(10px * var(--corners));
   background: var(--raised);
   box-shadow: 0 14px 36px rgba(0, 0, 0, .5);
   cursor: pointer;
@@ -183,11 +183,11 @@
 .q-body .btn { height: 24px; padding: 0 10px; }
 .q-choice { gap: 6px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .q-recommended { color: inherit; font-size: 10.5px; opacity: .75; }
-.q-chip { border-radius: 12px; }
+.q-chip { border-radius: calc(12px * var(--corners)); }
 .q-body .q-link { padding: 0 4px; border-color: transparent; background: none; color: var(--muted); }
 .q-body .q-link:hover { color: var(--text); }
 .q-box { flex: 1; min-width: 0; height: 24px; font-size: 12px; }
-.q-details { max-height: 180px; overflow-y: auto; padding: 6px 8px; border-radius: 6px; background: var(--hover); color: var(--muted); font-size: 12px; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; }
+.q-details { max-height: 180px; overflow-y: auto; padding: 6px 8px; border-radius: calc(6px * var(--corners)); background: var(--hover); color: var(--muted); font-size: 12px; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; }
 .q-said { color: var(--muted); font-size: 12px; }
 .q-card.busy .q-body .btn { pointer-events: none; opacity: .6; }
 .inbox-answer { display: flex; gap: 6px; margin: 0 8px 8px 30px; }
@@ -207,7 +207,7 @@
   align-items: flex-start;
   width: 100%;
   padding: 8px;
-  border-radius: 8px;
+  border-radius: calc(8px * var(--corners));
   text-align: left;
 }
 .inbox-item:hover, .inbox-item:focus-visible { background: var(--hover); outline: none; }
@@ -217,7 +217,7 @@
 .inbox-title { display: flex; align-items: center; gap: 6px; min-width: 0; font-size: 13px; }
 .inbox-title .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .inbox-item.unread .inbox-title .name { color: var(--text-strong); font-weight: 600; }
-.inbox-tag { padding: 0 5px; border-radius: 4px; background: var(--hover); color: var(--muted); font-size: 10.5px; }
+.inbox-tag { padding: 0 5px; border-radius: calc(4px * var(--corners)); background: var(--hover); color: var(--muted); font-size: 10.5px; }
 .inbox-age { margin-left: auto; color: var(--faint); font-size: 11px; font-variant-numeric: tabular-nums; }
 .inbox-detail {
   display: -webkit-box;
