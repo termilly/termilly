@@ -194,4 +194,15 @@ public sealed class TeamFinishGitTests : IDisposable
         _git.RemoveWorktree(Repo, left);
         Assert.True(File.Exists(Path.Combine(left, "notes.txt")));
     }
+
+    [Fact]
+    public void An_ignored_file_counts_as_a_change_build_output_doesnt()
+    {
+        File.WriteAllText(Path.Combine(Repo, ".git", "info", "exclude"), "bin/\n.env\n");
+        Directory.CreateDirectory(Path.Combine(_landing, "bin"));
+        File.WriteAllText(Path.Combine(_landing, "bin", "app.dll"), "built");
+        Assert.False(_finish.HasChanges(_landing));
+        File.WriteAllText(Path.Combine(_landing, ".env"), "secret");
+        Assert.True(_finish.HasChanges(_landing));
+    }
 }

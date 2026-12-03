@@ -174,4 +174,29 @@ public sealed class TeamGitTests : IDisposable
         File.WriteAllText(Path.Combine(landing, "local.env"), "secret");
         Assert.False(_git.IsUntouched(landing));
     }
+
+    [Fact]
+    public void Build_output_in_an_ignored_folder_doesnt_count_but_an_ignored_file_does()
+    {
+        var landing = _git.StartTeamBranch(Repo, "team/x", "main");
+        File.WriteAllText(Path.Combine(Repo, ".git", "info", "exclude"), "bin/\n.env\n");
+        Directory.CreateDirectory(Path.Combine(landing, "bin"));
+        File.WriteAllText(Path.Combine(landing, "bin", "app.dll"), "built");
+        Assert.True(_git.IsUntouched(landing));
+        File.WriteAllText(Path.Combine(landing, ".env"), "secret");
+        Assert.False(_git.IsUntouched(landing));
+    }
+
+    [Fact]
+    public async Task A_failed_check_keeps_changes_someone_made_in_the_teams_folder()
+    {
+        var landing = _git.StartTeamBranch(Repo, "team/x", "main");
+        File.WriteAllText(Path.Combine(landing, "readme.md"), "edited by hand");
+        Task("team/x-1", "one.txt");
+
+        var outcome = await _git.LandAsync(landing, "team/x-1", "Team x: #1", "exit 1");
+
+        Assert.False(outcome.Ok);
+        Assert.Equal("edited by hand", File.ReadAllText(Path.Combine(landing, "readme.md")));
+    }
 }

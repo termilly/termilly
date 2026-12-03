@@ -120,4 +120,22 @@ public sealed partial class TeamEngineTests
         Assert.Contains("A test turns a page into the Markdown expected", TeamBriefs.Reviewer(run, run.Tasks[0]), StringComparison.Ordinal);
         Assert.Contains("Remember the last folder? Last folder", TeamBriefs.Designer(run, run.Tasks[0]), StringComparison.Ordinal);
     }
+
+    [Fact]
+    public async Task An_accepted_tasks_folder_with_someones_files_stays_and_you_are_told()
+    {
+        var run = Planned();
+        _engine.ApprovePlan(run.Id);
+        _engine.MemberOpened(run.Id, "b1", "p-b1");
+        _git.Touched.Add(run.Tasks[0].Folder!);
+        _engine.Report("p-b1", TeamEngine.Outcomes.Done, "3f9c2d1", "done", "");
+        _engine.MemberOpened(run.Id, "reviewer", "p-rev");
+        _engine.Review("p-rev", "3f9c2d1", approve: true, "");
+
+        await _engine.LandAsync(run.Id, 1);
+
+        Assert.Equal(TeamTaskStates.Landed, run.Tasks[0].State);
+        Assert.DoesNotContain(run.Tasks[0].Folder, _git.Removed);
+        Assert.Contains(run.Messages, m => m.To == TeamParties.You && m.Text.Contains(run.Tasks[0].Folder!, StringComparison.Ordinal));
+    }
 }
