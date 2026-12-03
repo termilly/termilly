@@ -312,10 +312,10 @@ internal sealed partial class TeamEngine(
         _ => "Builder",
     };
 
-    /// <summary>A run's name: the goal's first line, cut short.</summary>
+    /// <summary>A run's name: the goal's first line, cut short; without the colon a To do task's title has before its description.</summary>
     internal static string NameOf(string goal)
     {
-        var line = goal.Trim().Split('\n')[0].Trim().TrimEnd('.');
+        var line = goal.Trim().Split('\n')[0].Trim().TrimEnd('.', ':');
         return line.Length <= NameLength ? line : line[..NameLength].TrimEnd();
     }
 

@@ -52,15 +52,15 @@ export const runById = id => teams.runs.find(r => r.id === id) ?? null;
 const ENDS_IN_STOP = /[.:?!]$/;
 
 /**
- * A To do task as a run's goal: its title, a colon, then its description, so the two don't run together where the
- * goal shows on one line.
+ * A To do task as a run's goal: its title and a colon, then its description on the next line. Shown on one line it
+ * reads "Title: description"; the title keeps its own line because the host names the run (and its branch) from it.
  * @param {{ text: string, details?: string }} task
  */
 export function goalOfTask(task) {
   const title = task.text.trim();
   const details = task.details?.trim();
   if (!details) return title;
-  return `${title}${ENDS_IN_STOP.test(title) ? '' : ':'} ${details}`;
+  return `${title}${ENDS_IN_STOP.test(title) ? '' : ':'}\n${details}`;
 }
 
 /** What waits on you in a run. @param {TeamRun} run */
