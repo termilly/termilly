@@ -213,9 +213,36 @@ public sealed class GitMergeTests : IDisposable
     [Theory]
     [InlineData("<<<<<<< HEAD\na\n=======\nb\n")] // never closed
     [InlineData("<<<<<<< HEAD\na\n>>>>>>> x\n")] // no middle
+    [InlineData("<<<<<<< HEAD\nTitle\n=======\n=======\nb\n>>>>>>> x\n")] // a line like the middle marker: sides can't be told
     public void Broken_markers_are_not_taken_for_a_conflict(string text)
     {
         Assert.Throws<InvalidOperationException>(() => GitConflicts.Parse(text));
+    }
+
+    [Fact]
+    public void A_file_named_like_a_pattern_stages_only_itself()
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            return; // Windows file names can't hold "*"
+        }
+        Write("a*.css", "one\n");
+        Write("abc.css", "one\n");
+        Git("add", "-A");
+        Git("commit", "-q", "-m", "patterns");
+        Git("checkout", "-q", "-b", "feature");
+        Write("a*.css", "feature\n");
+        Write("abc.css", "feature\n");
+        Git("commit", "-q", "-am", "feature");
+        Git("checkout", "-q", "main");
+        Write("a*.css", "main\n");
+        Write("abc.css", "main\n");
+        Git("commit", "-q", "-am", "main");
+        Assert.ThrowsAny<IOException>(() => Git("merge", "feature"));
+
+        GitConflicts.Resolve(Repo, "a*.css", "both\n", GitConflicts.Read(Repo, "a*.css", MaxBytes, TestServices.GitRunner).Version, TestServices.GitRunner);
+
+        Assert.Contains(GitView.Status(Repo, TestServices.GitRunner).Conflicted, f => f.Path == "abc.css");
     }
 
     [Fact]

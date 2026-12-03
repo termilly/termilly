@@ -21,7 +21,7 @@ internal sealed partial class TeamEngine
             {
                 throw new TeamRuleException("There are no conflicts with your branch to resolve.");
             }
-            var started = finish.StartMerge(run.LandingFolder, run.BaseBranch, $"Merge {run.BaseBranch} into {run.TeamBranch}");
+            var started = finish.StartMerge(run.LandingFolder, run.BaseBranch, run.TeamBranch, $"Merge {run.BaseBranch} into {run.TeamBranch}");
             run.Resolve = new RunResolve { Before = started.Before };
             clean = !started.Conflicts;
         });
@@ -78,14 +78,23 @@ internal sealed partial class TeamEngine
         CheckMergeAgain(run);
     });
 
-    /// <summary>Whether Finish may merge into your branch: not while the check runs or failed after the merge commit.</summary>
+    /// <summary>
+    /// Whether Finish may merge into your branch: not while the conflicts are being settled (the merge not yet checked),
+    /// nor while the check runs or after it failed on the merge commit.
+    /// </summary>
     private static void CheckResolved(TeamRun run, FinishChoice choice)
     {
-        if (choice.Changes == FinishChanges.Merge && run.Resolve is { } resolve && (resolve.Checking || resolve.CheckFailed is not null))
+        if (choice.Changes != FinishChanges.Merge || run.Resolve is not { } resolve)
         {
-            throw new TeamRuleException(resolve.Checking
-                ? "The check is still running on the merge commit."
-                : "The check failed after the merge commit: undo it first.");
+            return;
+        }
+        if (resolve.Commit is null)
+        {
+            throw new TeamRuleException("Settle the conflicts and commit the merge first: the check runs on it.");
+        }
+        if (resolve.Checking || resolve.CheckFailed is not null)
+        {
+            throw new TeamRuleException(resolve.Checking ? "The check is still running on the merge commit." : "The check failed after the merge commit: undo it first.");
         }
     }
 

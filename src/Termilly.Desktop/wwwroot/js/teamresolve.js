@@ -14,8 +14,12 @@ export const RESOLVE_ACT = Object.freeze({ openGit: 'resolveOpenGit' });
 /** Conflicted files named before "and N more". */
 const FILES_NAMED = 4;
 
-/** Whether Merge into your branch is held: the check runs, or failed, on the merge commit. @param {TeamRun} run */
-export const mergeHeld = run => !!run.resolve && (run.resolve.checking || run.resolve.checkFailed != null);
+/**
+ * Whether Merge into your branch is held: the conflicts are being settled, or the check runs or failed on the merge
+ * commit.
+ * @param {TeamRun} run
+ */
+export const mergeHeld = run => !!run.resolve && (!run.resolve.commit || run.resolve.checking || run.resolve.checkFailed != null);
 
 /** @param {string[]} files */
 function filesText(files) {

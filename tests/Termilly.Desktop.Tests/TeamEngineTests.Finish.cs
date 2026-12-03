@@ -32,7 +32,7 @@ public sealed partial class TeamEngineTests
         public bool MergesClean { get; set; }
         /// <summary>The merge commit made in the team's folder once you committed it; null while it isn't.</summary>
         public string? Committed { get; set; }
-        public TeamMergeStarted StartMerge(string landing, string baseBranch, string message)
+        public TeamMergeStarted StartMerge(string landing, string baseBranch, string teamBranch, string message)
         {
             Log.Add($"merge {baseBranch} into the team branch in {landing}");
             return new TeamMergeStarted("team-before", Conflicts: !MergesClean);
@@ -97,8 +97,10 @@ public sealed partial class TeamEngineTests
         Assert.Equal(["merge main into the team branch in " + run.LandingFolder], _finish.Log);
         Assert.Equal("team-before", run.Resolve?.Before);
         Assert.Null(run.Resolve?.Commit);
-        // Not yet committed in the Git window: there's nothing to check.
+        // Not yet committed in the Git window: there's nothing to check, and it doesn't merge into yours unchecked.
         await Assert.ThrowsAsync<TeamRuleException>(() => _engine.MergeCommittedAsync(run.Id));
+        await Assert.ThrowsAsync<TeamRuleException>(() => _engine.FinishAsync(run.Id, Choice()));
+        Assert.Null(run.Finish);
     }
 
     [Fact]

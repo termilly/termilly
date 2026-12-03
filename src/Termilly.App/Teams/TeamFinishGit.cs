@@ -98,8 +98,12 @@ internal sealed class TeamFinishGit(LocalGit git, IProcessRunner runner, LocalGi
     private static List<string> ConflictedFiles(string text) =>
         [.. text.Split('\n').Skip(1).Select(l => l.TrimEnd('\r')).TakeWhile(l => l.Length > 0).Distinct()];
 
-    public TeamMergeStarted StartMerge(string landing, string baseBranch, string message)
+    public TeamMergeStarted StartMerge(string landing, string baseBranch, string teamBranch, string message)
     {
+        if (git.Text(landing, GitCommands.Branch, GitCommands.Options.ShowCurrent).Trim() != teamBranch)
+        {
+            throw new TeamRuleException($"{landing} doesn't have {teamBranch} checked out: switch back to it first.");
+        }
         if (Worktrees.InMerge(git, landing))
         {
             throw new TeamRuleException($"{landing} is in the middle of a merge already: settle it in the Git window, or abort it there.");

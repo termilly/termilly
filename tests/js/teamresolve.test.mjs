@@ -28,6 +28,8 @@ test('while it\'s being settled, the Git window opens again from here', () => {
   const html = resolveHtml(run({ resolve: { before: 'b', commit: null, checking: false, checkFailed: null } }));
   assert.match(html, /Open the Git window/);
   assert.match(html, /data-tm="mergeCommitted"/);
+  assert.equal(mergeHeld(run({ resolve: { before: 'b', commit: null, checking: false, checkFailed: null } })), true);
+  assert.equal(mergeHeld(run({ resolve: { before: 'b', commit: 'm', checking: false, checkFailed: null } })), false);
 });
 
 test('a failed check after the merge commit shows its output, holds Merge and offers Undo the merge commit', () => {

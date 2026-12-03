@@ -37,6 +37,8 @@ const BAR = Object.freeze({ ours: SIDE_TAKE.ours, theirs: SIDE_TAKE.theirs, both
 const MERGE_ICON = '<svg viewBox="0 0 16 16"><circle cx="4.5" cy="3.5" r="1.5"/><circle cx="4.5" cy="12.5" r="1.5"/><circle cx="11.5" cy="8.5" r="1.5"/><path d="M4.5 5v6M4.5 5.5c0 2.5 2 3 5.5 3"/></svg>';
 /** The longest the bar's Ask an agent label gets while it waits. */
 const ASKING = 'Asking';
+/** The commit box's class while it holds a merge's message (its own Commit is the bar's Commit the merge). */
+const MERGING_BOX = 'mc-merging';
 /** Lines of the file shown to the agent before and after the conflict. */
 const AROUND = 12;
 
@@ -58,11 +60,12 @@ export function showMergeBar() {
   mergeBarEl.hidden = !show;
   if (!merge) {
     conflictView.file = null;
+    commitBoxEl.classList.remove(MERGING_BOX);
     return;
   }
   if (show) mergeBarEl.innerHTML = barHtml(merge);
   if (merge.kind === KIND.merge) fillMergeMessage(commitBoxEl, repoNow().root, `Merge ${merge.from} into ${merge.into || 'HEAD'}`);
-  commitBoxEl.classList.toggle('mc-merging', merge.kind === KIND.merge);
+  commitBoxEl.classList.toggle(MERGING_BOX, merge.kind === KIND.merge);
 }
 
 /** @param {MergeState} merge */
@@ -119,12 +122,15 @@ async function askAgent() {
   const profile = state.profiles.find(p => p.id === defaultProfile() && sourceOf(p) === PROFILE_SOURCE.local);
   if (!kind || !profile || !conflictView.file) return;
   const conflict = conflictView.at;
+  const asked = conflictView.file;
   asking = true;
   showMergeBar();
   try {
     const { agent, answer } = await askOutOfSight({ kind, folder: repoNow().root, profile, prompt: promptFor(conflict) });
     const { why, lines } = readSuggestion(answer);
-    if (conflictView.file) suggest({ conflict, agent, why, lines });
+    // Shown only over the file it was asked about: another one opened meanwhile isn't changed by it.
+    if (conflictView.file === asked) suggest({ conflict, agent, why, lines });
+    else toastHere({ text: `${agent} answered about ${asked.path}: open it and ask again` });
   } catch (e) {
     await showGitError(/** @type {Error} */ (e).message);
   } finally {
@@ -174,7 +180,7 @@ async function abort() {
 async function commitMerge() {
   const ctx = writeContext();
   if (!ctx) return;
-  await saveNow();
+  if (!(await saveNow())) return; // the file changed meanwhile: what's staged isn't what's shown
   conflictView.file = null;
   const run = teamRunAt(ctx.repo.root);
   await commitFrom(commitBoxEl, ctx);
@@ -203,7 +209,7 @@ const showConflictHere = (item, last = false) => showConflict(item, { teamRun: !
 ui.showConflict = item => showConflictHere(item);
 conflictView.beyond = openBeyond;
 conflictView.written = staged => {
-  if (gw.selection) gw.selection.side = staged ? SIDE.staged : SIDE.unstaged;
+  if (staged !== null && gw.selection) gw.selection.side = staged ? SIDE.staged : SIDE.unstaged;
   ui.refresh();
 };
 
@@ -216,6 +222,14 @@ mergeBarEl.addEventListener('click', e => {
   else if (action === BAR.agent) askAgent();
   else takeForCurrent(action);
 });
+
+// Ctrl+Enter in the commit box during a merge is Commit the merge: what's settled is written first.
+commitBoxEl.addEventListener('keydown', e => {
+  if (e.key !== 'Enter' || !e.ctrlKey || mergeNow()?.kind !== KIND.merge) return;
+  e.preventDefault();
+  e.stopPropagation();
+  commitMerge();
+}, true);
 
 // Alt+Up and Alt+Down: the previous and next conflict, across files.
 box.addEventListener('keydown', e => {

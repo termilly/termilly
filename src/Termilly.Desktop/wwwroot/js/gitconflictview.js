@@ -10,8 +10,8 @@ import { toggleWrap } from './preview.js';
 import { escapeHtml, ICONS } from './ui.js';
 import { targetOf } from './dom.js';
 import { ITEM } from './gitsearch.js';
-import { gw, ask, repoNow } from './gitwindowstate.js';
-import { els, isOpen, useRight, SIDE, CONFLICT_LABEL } from './gitwindowparts.js';
+import { gw, ask, askOn, repoNow } from './gitwindowstate.js';
+import { els, isOpen, useRight, showGitError, SIDE, CONFLICT_LABEL } from './gitwindowparts.js';
 import {
   SIDE_TAKE, newChoices, conflictsOf, isSettled, allSettled, take, keepSide, toggleLine, chosenLines, fileText, sideNames,
 } from './gitconflict.js';
@@ -43,10 +43,14 @@ export const conflictView = {
   staged: false,
   teamRun: false,
   /** @type {Suggestion | null} */ suggestion: null,
+  /** The repository the file is in, and the server it's on (null: this PC): a write goes there, wherever the window is now. */
+  root: '',
+  /** @type {string | null} */ server: null,
   /** @type {ReturnType<typeof setTimeout> | null} */ timer: null,
-  /** @type {Promise<void> | null} */ saving: null,
-  /** Called after a write (the merge bar and list follow it). */
-  /** @type {(staged: boolean) => void} */ written: () => {},
+  /** @type {Promise<boolean> | null} */ saving: null,
+  /** The file being opened, so a refresh meanwhile doesn't open it twice. @type {string | null} */ loading: null,
+  /** Called after a write (the merge bar and list follow it): whether the file shown is staged now, or null for another file. */
+  /** @type {(staged: boolean | null) => void} */ written: () => {},
   /** Called to open another conflicted file (Alt+Down past this file's last conflict). */
   /** @type {(step: number) => void} */ beyond: () => {},
 };
@@ -63,17 +67,21 @@ export async function showConflict(item, { teamRun, last = false }) {
   useRight(false);
   gw.diffState = null;
   gw.selection = { kind: ITEM.file, side: SIDE.unstaged, path: item.path };
-  if (showsConflict(item.path)) return;
+  if (showsConflict(item.path) || conflictView.loading === item.path) return;
+  conflictView.loading = item.path;
   rightEl.innerHTML = '<div class="gw-message">Loading</div>';
   /** @type {ConflictFile} */
   let file;
   try {
+    await saveNow(); // what was settled in the file shown before is written first, to its own repository
     file = await ask(PAGE.gitviewConflict, { root: repoNow().root, path: item.path });
   } catch (e) {
     rightEl.innerHTML = `<div class="gw-message">${escapeHtml(/** @type {Error} */ (e).message)} Once it's settled, Mark as resolved from its menu.</div>`;
     return;
+  } finally {
+    conflictView.loading = null;
   }
-  Object.assign(conflictView, { file, choices: newChoices(file), staged: false, teamRun, suggestion: null });
+  Object.assign(conflictView, { file, choices: newChoices(file), staged: false, teamRun, suggestion: null, root: repoNow().root, server: gw.server });
   conflictView.at = last ? Math.max(0, conflictView.choices.length - 1) : 0;
   draw();
   scrollToConflict();
@@ -245,35 +253,47 @@ function saveSoon() {
   conflictView.timer = setTimeout(() => void saveNow(), SAVE_AFTER_MS);
 }
 
-/** Writes what's settled now (and waits for a write under way first); staged once every conflict is settled. */
+/**
+ * Writes what's settled now (and waits for a write under way first); staged once every conflict is settled. False
+ * when the write failed (the file changed meanwhile): then nothing may be committed.
+ */
 export async function saveNow() {
   if (conflictView.timer) clearTimeout(conflictView.timer);
   conflictView.timer = null;
   await conflictView.saving;
-  const file = conflictView.file;
-  if (!file) return;
-  const stage = allSettled(conflictView.choices);
-  if (stage === conflictView.staged && fileText(file, conflictView.choices) === lastWritten.get(file.version)) return;
-  conflictView.saving = write(file, stage);
-  await conflictView.saving;
+  const { file, choices, root, server } = conflictView;
+  if (!file) return true;
+  const stage = allSettled(choices);
+  const text = fileText(file, choices);
+  if (stage === conflictView.staged && text === lastWritten.get(file.version)) return true;
+  conflictView.saving = write({ file, root, server, text, stage });
+  const ok = await conflictView.saving;
   conflictView.saving = null;
+  return ok;
 }
 
 /** By version: the text each write left, so a write that changes nothing isn't sent. */
 /** @type {Map<string, string>} */
 const lastWritten = new Map();
 
-/** @param {ConflictFile} file @param {boolean} stage */
-async function write(file, stage) {
-  const text = fileText(file, conflictView.choices);
+/**
+ * @param {{ file: ConflictFile, root: string, server: string | null, text: string, stage: boolean }} what
+ * @returns {Promise<boolean>}
+ */
+async function write({ file, root, server, text, stage }) {
+  const shown = () => conflictView.file === file;
   try {
-    const done = await ask(PAGE.gitviewResolve, { root: repoNow().root, path: file.path, text, version: file.version, stage });
+    const done = await askOn(server, PAGE.gitviewResolve, { root, path: file.path, text, version: file.version, stage });
     file.version = done.version;
     lastWritten.set(done.version, text);
-    conflictView.staged = done.staged;
-    conflictView.written(done.staged);
+    if (shown()) conflictView.staged = done.staged;
+    conflictView.written(shown() ? done.staged : null);
+    return true;
   } catch (e) {
-    rightEl.insertAdjacentHTML('afterbegin', `<div class="pv-note">${escapeHtml(/** @type {Error} */ (e).message)}</div>`);
+    const why = `${file.path}: ${/** @type {Error} */ (e).message}`;
+    if (shown()) rightEl.insertAdjacentHTML('afterbegin', `<div class="pv-note">${escapeHtml(why)}</div>`);
+    else void showGitError(why);
+    return false;
   }
 }
 

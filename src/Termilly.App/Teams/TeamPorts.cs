@@ -46,10 +46,10 @@ internal interface ITeamFinish
     /// <summary>Puts your branch back as it was before the merge, while it's checked out, still at the merge and not pushed.</summary>
     void UndoMerge(string repo, MergeResult merge);
     /// <summary>
-    /// Merges your branch into the team branch in the team's folder (nothing changed there, no merge under way), so
+    /// Merges your branch into the team branch in the team's folder (the team branch checked out there, nothing changed, no merge under way), so
     /// their conflicts are settled there; git stops on them, and the Git window settles them.
     /// </summary>
-    TeamMergeStarted StartMerge(string landing, string baseBranch, string message);
+    TeamMergeStarted StartMerge(string landing, string baseBranch, string teamBranch, string message);
     /// <summary>The merge commit of your branch into the team branch, once it's committed on top of <paramref name="before"/>; else null.</summary>
     string? MergeCommitted(string landing, string before, string baseBranch);
     /// <summary>Puts the team branch back to before the merge commit, while it's still at it.</summary>

@@ -66,7 +66,7 @@ public sealed class TeamFinishGitTests : IDisposable
         Assert.False(check.Ok);
         Assert.Equal(["readme.md"], check.Files!);
 
-        var started = _finish.StartMerge(_landing, "main", "Merge main into team/x");
+        var started = _finish.StartMerge(_landing, "main", "team/x", "Merge main into team/x");
         Assert.True(started.Conflicts);
         Assert.Null(_finish.MergeCommitted(_landing, started.Before, "main")); // still merging
 
@@ -83,13 +83,24 @@ public sealed class TeamFinishGitTests : IDisposable
     }
 
     [Fact]
+    public void Your_branch_is_not_merged_into_another_branch_checked_out_in_the_teams_folder()
+    {
+        Commit(_landing, "readme.md", "team");
+        Commit(Repo, "readme.md", "yours");
+        Git(_landing, "switch", "-q", "-c", "scratch");
+
+        Assert.Throws<TeamRuleException>(() => _finish.StartMerge(_landing, "main", "team/x", "Merge main into team/x"));
+        Assert.Equal("team", File.ReadAllText(Path.Combine(_landing, "readme.md")));
+    }
+
+    [Fact]
     public void Your_branch_is_not_merged_into_the_team_branch_where_something_is_changed_or_merging()
     {
         Commit(_landing, "readme.md", "team");
         Commit(Repo, "readme.md", "yours");
         File.WriteAllText(Path.Combine(_landing, "loose.txt"), "not committed");
 
-        Assert.Throws<TeamRuleException>(() => _finish.StartMerge(_landing, "main", "Merge main into team/x"));
+        Assert.Throws<TeamRuleException>(() => _finish.StartMerge(_landing, "main", "team/x", "Merge main into team/x"));
         Assert.Equal("team", File.ReadAllText(Path.Combine(_landing, "readme.md")));
     }
 

@@ -49,6 +49,11 @@ internal static class GitConflicts
     private const string NoName = "undefined";
     private const string RemotesPrefix = "remotes/";
     private const string AbortOption = "--abort";
+    /// <summary>A path as itself, not a pattern: a file named "a*.txt" is that file only.</summary>
+    private const string LiteralPath = ":(literal)";
+    /// <summary>The biggest file settled here (an SSH server is asked for at most this much).</summary>
+    private const long LargestFile = 64L * 1024 * 1024;
+    private const string Ambiguous = "A line in a conflict looks like git's own ======= marker, so its sides can't be told apart here: settle it in an editor.";
 
     /// <summary>The ref git keeps while it's stopped, for each kind, in the order looked for.</summary>
     private static readonly (string Head, string Kind)[] Heads =
@@ -148,6 +153,10 @@ internal static class GitConflicts
             {
                 _where = Where.Theirs;
             }
+            else if (Is(line, SplitMark) && _where == Where.Theirs)
+            {
+                throw new InvalidOperationException(Ambiguous); // a second =======: which one git wrote can't be told
+            }
             else if (Is(line, TheirsMark) && _where == Where.Theirs)
             {
                 _parts.Add(new ConflictPart(null, _ours, _theirs));
@@ -211,7 +220,7 @@ internal static class GitConflicts
     public static GitResolved Resolve(string root, string? path, string? text, string? version, GitRunner git, bool stage = true)
     {
         var file = git.CheckPath(root, path);
-        var current = git.ReadFile(root, file, long.MaxValue).Bytes ?? throw new InvalidOperationException(Changed);
+        var current = git.ReadFile(root, file, LargestFile).Bytes ?? throw new InvalidOperationException(Changed);
         if (version is null || VersionOf(current) != version)
         {
             throw new InvalidOperationException(Changed);
@@ -220,19 +229,19 @@ internal static class GitConflicts
         var written = Blob.EncodeLike(current, (text ?? "").Replace("\r\n", "\n", StringComparison.Ordinal).Replace("\n", ending, StringComparison.Ordinal));
         if (!stage && !IsUnmerged(root, file, git))
         {
-            git.Write(root, [GitCommands.Checkout, "--merge", GitCommands.Options.Paths, file], ProcessRunner.DefaultTimeout);
+            git.Write(root, [GitCommands.Checkout, "--merge", GitCommands.Options.Paths, LiteralPath + file], ProcessRunner.DefaultTimeout);
         }
         git.WriteFile(root, file, written);
         if (stage)
         {
-            git.Write(root, [GitCommands.Add, GitCommands.Options.Paths, file], ProcessRunner.DefaultTimeout);
+            git.Write(root, [GitCommands.Add, GitCommands.Options.Paths, LiteralPath + file], ProcessRunner.DefaultTimeout);
         }
         return new GitResolved(VersionOf(written), stage);
     }
 
     /// <summary>Whether git still has the file as a conflict (its sides in the index, not one staged version).</summary>
     private static bool IsUnmerged(string root, string file, GitRunner git) =>
-        GitView.Text(git, root, GitCommands.ListFiles, "--unmerged", GitCommands.Options.Paths, file).Trim().Length > 0;
+        GitView.Text(git, root, GitCommands.ListFiles, "--unmerged", GitCommands.Options.Paths, LiteralPath + file).Trim().Length > 0;
 
     /// <summary>
     /// Abort: the branch and the files go back to before the merge (or rebase, cherry-pick, revert). What was settled
