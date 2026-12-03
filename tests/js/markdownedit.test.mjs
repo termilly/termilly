@@ -3,7 +3,7 @@
 // Run with: node --test tests/js/markdownedit.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { applyCommand, setHeading, headingLevelAt, headingLevelOf, MIXED_HEADINGS, continueList, changeOf, MD_COMMAND } from '../../src/Termilly.Desktop/wwwroot/js/markdownedit.js';
+import { applyCommand, setHeading, headingLevelAt, headingLevelOf, MIXED_HEADINGS, continueList, changeOf, MD_COMMAND, HEADING_LEVELS, PARAGRAPH, headingPicked } from '../../src/Termilly.Desktop/wwwroot/js/markdownedit.js';
 
 // A page written with its selection marked: « where it starts, » where it ends (both together: the caret).
 const OPEN = '«';
@@ -196,6 +196,14 @@ test('the heading level is read from the caret line', () => {
   assert.equal(headingLevelAt('a\n### b\nc', 4), 3);
   assert.equal(headingLevelAt('a\n### b\nc', 0), 0);
   assert.equal(headingLevelAt('#hashtag', 1), 0);
+});
+
+test('the heading buttons are H1 to H4; one pressed again turns its lines back to paragraphs', () => {
+  assert.deepEqual(HEADING_LEVELS, [1, 2, 3, 4]);
+  assert.equal(headingPicked(PARAGRAPH, 2), 2);
+  assert.equal(headingPicked(3, 2), 2);
+  assert.equal(headingPicked(MIXED_HEADINGS, 2), 2);
+  assert.equal(headingPicked(2, 2), PARAGRAPH);
 });
 
 test('the heading level of a selection is mixed when its lines differ', () => {

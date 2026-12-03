@@ -18,8 +18,10 @@ export const MD_COMMAND = Object.freeze({
 });
 /** @typedef {typeof MD_COMMAND[keyof typeof MD_COMMAND]} MdCommand */
 
-/** The heading picker's levels: Paragraph (0) to Heading 4. */
-export const HEADING_LEVELS = Object.freeze([0, 1, 2, 3, 4]);
+/** A line that isn't a heading. */
+export const PARAGRAPH = 0;
+/** The heading buttons' levels: Heading 1 to Heading 4. */
+export const HEADING_LEVELS = Object.freeze([1, 2, 3, 4]);
 
 const SPACE = ' ';
 const HEADING_MARK = '#';
@@ -206,7 +208,14 @@ function levelOf(line) {
   return m ? m[1].length : 0;
 }
 
-/** What the heading picker shows for a selection whose lines have different levels. */
+/**
+ * The level a heading button sets: its own, or back to paragraphs when the selection already is that level, so a
+ * button pressed again takes its heading off.
+ * @param {number} current the selection's level (MIXED_HEADINGS when its lines differ) @param {number} level the button's
+ */
+export const headingPicked = (current, level) => (current === level ? PARAGRAPH : level);
+
+/** The selection's level when its lines have different levels: no heading button shows pressed. */
 export const MIXED_HEADINGS = -1;
 
 /**

@@ -90,12 +90,8 @@ const caretBesideKept = (app, after) => app.eval((t, after) => {
   el.ownerDocument.getSelection().collapse(el, [...el.children].indexOf(kept) + (after ? 1 : 0));
 }, after);
 
-/** The heading picker set to a level, as picking it in its menu does. */
-const pickHeading = (app, level) => app.eval((t, level) => {
-  const picker = t.$('.np-heading');
-  picker.value = String(level);
-  picker.dispatchEvent(new globalThis.Event('change', { bubbles: true }));
-}, level);
+/** A heading button clicked, as the row does. */
+const pickHeading = (app, level) => app.click(`[data-heading="${level}"]`);
 
 /** The toasts gone, so the next refusal shows a toast of its own. */
 const clearToasts = app => app.eval(t => { for (const toast of t.$$('.toast')) toast.remove(); });
