@@ -2,7 +2,7 @@
 // research/mockups/menu-blend), on whichever edge the bar is docked, and stays a floating card where it can't.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { tabPlacement, hangAsTab, followsBar, watchMenuSize, onBarMoved } from '../../src/Termilly.Desktop/wwwroot/js/menutab.js';
+import { tabPlacement, hangAsTab, unhangTab, followsBar, watchMenuSize, onBarMoved } from '../../src/Termilly.Desktop/wwwroot/js/menutab.js';
 import { SIDE } from '../../src/Termilly.Desktop/wwwroot/js/dom.js';
 
 /**
@@ -67,11 +67,12 @@ function fakeWindow(width = 1600, height = 900) {
   }
   const view = { innerWidth: width, innerHeight: height, ResizeObserver, addEventListener: (type, fn) => { listeners[type] = fn; } };
   const doc = { defaultView: view, addEventListener: (type, fn) => { listeners[`doc:${type}`] = fn; } };
+  doc.createElement = () => fakeElement(rect(0, 0, 0, 0), doc);
   return { view, doc, listeners, observers };
 }
 
 /** An element as hangAsTab and the listeners see it: a box (rendered size, maybe between pixels), classes, style. */
-function fakeElement(box, doc, { tool = false, bar = null, holdsTab = false } = {}) {
+function fakeElement(box, doc, { tool = false, bar = null, holds = [] } = {}) {
   const classes = new Set();
   const props = {};
   return {
@@ -82,7 +83,10 @@ function fakeElement(box, doc, { tool = false, bar = null, holdsTab = false } = 
     offsetWidth: Math.round(box.width), offsetHeight: Math.round(box.height),
     matches: selector => tool && selector === '.tool',
     closest: selector => (!tool ? null : selector === '.toolbar' ? {} : bar),
-    querySelector: () => (holdsTab ? {} : null),
+    querySelector: selector => (holds.some(c => selector.includes(c)) ? {} : null),
+    siblings: [], removed: false,
+    after(node) { this.siblings.push(node); },
+    remove() { this.removed = true; },
   };
 }
 
@@ -117,11 +121,12 @@ test('a tab menu is placed again when its size changes, until it closes', () => 
   assert.deepEqual(observers[0].watched, []);
 });
 
-test('a tab menu follows when the window resizes or the bar holding its tab slides, not on every fade', () => {
+test("a title bar button's menu follows when the window resizes or its bar slides, not on every fade", () => {
   const { doc, listeners } = fakeWindow();
   let follows = 0;
   onBarMoved(doc, () => { follows += 1; });
-  const dock = fakeElement(rect(0, 0, 400, 40), doc, { holdsTab: true });
+  // The bar holds the open menu's button: a tab, or a card where there was no room for one.
+  const dock = fakeElement(rect(0, 0, 400, 40), doc, { holds: ['.open'] });
   const other = fakeElement(rect(0, 0, 400, 40), doc);
   listeners.resize();
   listeners['doc:transitionend']({ target: dock, propertyName: 'opacity' });
@@ -129,4 +134,16 @@ test('a tab menu follows when the window resizes or the bar holding its tab slid
   assert.equal(follows, 1);
   listeners['doc:transitionend']({ target: dock, propertyName: 'transform' });
   assert.equal(follows, 2);
+});
+
+test("the join is a piece of its own over the menu's outline, which a menu that scrolls can't clip, gone on close", () => {
+  const { doc } = fakeWindow();
+  const bar = fakeElement(rect(0, 0, 1600, 42), doc);
+  const button = fakeElement(rect(200, 7, 30, 28), doc, { tool: true, bar });
+  const menuEl = fakeElement(rect(0, 0, 300, 400), doc);
+  assert.ok(hangAsTab(menuEl, button, SIDE.below));
+  const [seam] = menuEl.siblings;
+  assert.deepEqual([seam?.style.left, seam?.style.top, seam?.style.width, seam?.style.height], ['201px', '41px', '28px', '1px']);
+  unhangTab(menuEl, button);
+  assert.equal(seam.removed, true);
 });
