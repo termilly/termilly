@@ -5,10 +5,9 @@ using static Termilly.Linux.MacObjC;
 namespace Termilly.Linux;
 
 /// <summary>
-/// Termilly's windows on macOS, past what Photino does: rounded corners with the system's shadow (the window is
-/// see-through and its content clipped round, square while maximized), maximize and restore (Photino fills the screen
-/// but never says it did, so Restore never came), and the page's own windows (js/windows.js), as DetachedWindows does
-/// on Linux. Photino's web view has no answer to window.open, so its UI delegate gets one: for an empty page (the page's
+/// Termilly's windows on macOS, past what Photino does: rounded corners with the system's shadow (MacCorners),
+/// maximize and restore (Photino fills the screen but never says it did, so Restore never came), and the page's own
+/// windows (js/windows.js), as DetachedWindows does on Linux. Photino's web view has no answer to window.open, so its UI delegate gets one: for an empty page (the page's
 /// own windows open about:blank) a web view of the same configuration (same process, so window.opener works) in a
 /// window with no title bar; the page then names it (<see cref="Named"/>) and asks for moves, sizes, minimize and
 /// maximize by that name (<see cref="Act"/>). window.close() in its page closes it. Everything here runs on the main
@@ -17,8 +16,6 @@ namespace Termilly.Linux;
 [SupportedOSPlatform("macos")]
 internal static class MacWindows
 {
-    /// <summary>The corners' radius, in points: app.css's --radius.</summary>
-    private const double CornerRadius = 10;
     /// <summary>NSWindowStyleMask: borderless, closable, miniaturizable, resizable.</summary>
     private const nuint DetachedStyle = 2 | 4 | 8;
     /// <summary>NSViewWidthSizable | NSViewHeightSizable.</summary>
@@ -104,7 +101,7 @@ internal static class MacWindows
                 _mainView = view;
                 Zoom(view, _zoom);
                 MacWindowDrag.TakeFirstClickOnTitleBar(() => _zoom);
-                Round(window, true);
+                MacCorners.Round(window, true);
                 MacBackdrop.Apply(window, view);
                 MacPlacement.Restore(window);
                 var preferences = Send(Send(view, "configuration"), "preferences");
@@ -147,22 +144,8 @@ internal static class MacWindows
         return IntPtr.Zero;
     }
 
-    /// <summary>
-    /// The window's corners round (or square, maximized): it's see-through, its content clipped to the rounded shape,
-    /// and its shadow follows that shape.
-    /// </summary>
-    private static void Round(IntPtr window, bool round)
-    {
-        var content = Send(window, Cocoa.ContentView);
-        Send(content, "setWantsLayer:", true);
-        var layer = Send(content, "layer");
-        Send(layer, "setCornerRadius:", round ? CornerRadius : 0);
-        Send(layer, "setMasksToBounds:", true);
-        Send(window, "setOpaque:", false);
-        Send(window, "setBackgroundColor:", Send(Class("NSColor"), "clearColor"));
-        Send(window, "setHasShadow:", true);
-        Send(window, "invalidateShadow");
-    }
+    /// <summary>Runs an action on the main thread, once <see cref="Hook"/> has run; before that, nothing.</summary>
+    public static void OnMain(Action action) => _onMain?.Invoke(action);
 
     /// <summary>Every window open and its web view: the main one, then the page's own.</summary>
     public static IEnumerable<(IntPtr Window, IntPtr View)> All => [(Main, _mainView), .. Open.Select(o => (o.Window, o.View))];
@@ -213,12 +196,12 @@ internal static class MacWindows
         if (Restore.Remove(window, out var before))
         {
             SetFrame(window, before);
-            Round(window, true);
+            MacCorners.Round(window, true);
             return;
         }
         Restore[window] = SendRect(window, Cocoa.Frame);
         SetFrame(window, MacPlacement.UsableArea(window));
-        Round(window, false);
+        MacCorners.Round(window, false);
     }
 
     /// <summary>
@@ -229,7 +212,7 @@ internal static class MacWindows
     {
         if (Restore.Remove(window))
         {
-            Round(window, true);
+            MacCorners.Round(window, true);
         }
     }
 
@@ -258,7 +241,7 @@ internal static class MacWindows
             Send(view, SetUIDelegate, self);
             Send(view, "setNavigationDelegate:", Send(webView, "navigationDelegate"));
             Zoom(view, _zoom);
-            Round(window, true);
+            MacCorners.Round(window, true);
             Open.Add(new Opened(window, view));
             MacBackdrop.Apply(window, view);
             Send(window, Cocoa.MakeKeyAndOrderFront, IntPtr.Zero);
