@@ -24,9 +24,7 @@ internal sealed partial class TeamGit(LocalGit git, IProcessRunner runner) : ITe
     /// <summary>Deletes a branch merged nowhere: only after rev-list said nothing is on it.</summary>
     private const string ForceDelete = "-D";
     private const string NoCommits = "0";
-    /// <summary>status that lists ignored and every untracked file too: a file in any of them is someone's.</summary>
-    private const string Ignored = "--ignored";
-    private const string AllUntracked = "--untracked-files=all";
+    private const string KeepChanges = "--keep";
 
     [System.Text.RegularExpressions.GeneratedRegex("^[0-9a-fA-F]{7,64}$")]
     private static partial System.Text.RegularExpressions.Regex CommitHash();
@@ -78,7 +76,7 @@ internal sealed partial class TeamGit(LocalGit git, IProcessRunner runner) : ITe
         }
     }
 
-    public bool IsUntouched(string folder) => git.Text(folder, GitCommands.Status, GitCommands.Options.Porcelain, Ignored, AllUntracked).Length == 0;
+    public bool IsUntouched(string folder) => !Worktrees.HasSomeonesFiles(git, folder);
 
     public void RemoveWorktree(string repo, string folder)
     {
@@ -127,7 +125,8 @@ internal sealed partial class TeamGit(LocalGit git, IProcessRunner runner) : ITe
             var failed = await CheckAsync(landingFolder, check).ConfigureAwait(false);
             if (failed is not null)
             {
-                TryUndo(landingFolder, GitCommands.Reset, "--hard", before);
+                // --keep, never --hard: changes someone made in the team's folder stay, or the undo stops and the run asks you.
+                TryUndo(landingFolder, GitCommands.Reset, KeepChanges, before);
                 return new LandOutcome(false, $"The check \"{check}\" failed after merging it: {failed}", Stuck: !IsBack(landingFolder, before, status));
             }
         }

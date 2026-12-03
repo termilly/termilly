@@ -18,6 +18,9 @@ internal sealed record WorktreeStatus(string Branch, string Base, bool Merged, i
 /// </summary>
 internal sealed partial class Worktrees(LocalGit git)
 {
+    /// <summary>status also lists ignored files; ignored folders as one line each, not their files.</summary>
+    private const string IgnoredToo = "--ignored";
+    private const string IgnoredMark = "!! ";
     /// <summary>The folder next to the repository the worktrees go in: "repo.worktrees".</summary>
     private const string WorktreesSuffix = ".worktrees";
     /// <summary>The end git reserves for its lock files: not part of a branch name.</summary>
@@ -62,6 +65,18 @@ internal sealed partial class Worktrees(LocalGit git)
             return true;
         }
     }
+
+    /// <summary>
+    /// Whether a worktree holds files that are someone's, so removing or resetting it would lose them: changed or
+    /// untracked files, and ignored single files (a .env). A whole ignored folder (bin/, node_modules/) is build
+    /// output and doesn't count, or no folder a check ran in could ever go.
+    /// </summary>
+    public static bool HasSomeonesFiles(LocalGit git, string folder) =>
+        git.Text(folder, GitCommands.Status, GitCommands.Options.Porcelain, IgnoredToo).Split('\n', StringSplitOptions.RemoveEmptyEntries)
+            .Select(l => l.TrimEnd('\r')).Any(l => !IsIgnoredFolder(l));
+
+    /// <summary>status --porcelain's line for an ignored folder: "!! bin/" (quoted when the path has spaces).</summary>
+    private static bool IsIgnoredFolder(string line) => line.StartsWith(IgnoredMark, StringComparison.Ordinal) && line.TrimEnd('"').EndsWith('/');
 
     public static string PathFor(string repoRoot, string branch)
     {

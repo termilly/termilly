@@ -115,6 +115,12 @@ internal sealed partial class TeamEngine
     {
         try
         {
+            if (!git.IsUntouched(folder))
+            {
+                // Its commits are on its branch; files nobody committed would go with the folder, so it stays.
+                Say(run, TeamParties.Termilly, TeamParties.You, MessageKinds.Note, $"{folder} is kept: it has files that aren't committed. Remove it once you've looked.");
+                return;
+            }
             git.RemoveWorktree(run.Folder, folder);
         }
         catch (Exception e) when (e is IOException or ProcessTimeoutException or InvalidOperationException)
