@@ -1,6 +1,7 @@
 // @ts-check
 // The Schedules window's command or prompt box keeps the height the user dragged it to, and a box made taller than the
-// form has room for makes the window taller (as much as the box grew, no more), so the form doesn't have to scroll.
+// form has room for makes the window as tall as the whole form needs (the host keeps it on the screen), so the form
+// doesn't have to scroll, though it may have before.
 // What it needs comes in (the heights kept, saving one, growing the window), so it holds no state but its boxes'.
 
 /** The boxes that keep their height (scheduleview.js names them so). */
@@ -22,12 +23,12 @@ const PX = 'px';
 const boxes = new WeakMap();
 
 /**
- * How much taller the window gets for a box: what the form overflows by, but no more than the box was made taller than
- * it is on its own; nothing when the form fits.
+ * How much taller the window gets for a box: all the form overflows by, once the box is taller than it is on its own;
+ * nothing for a box as it is, or a form that fits.
  * @param {{ overflow: number, boxHeight: number, ownHeight: number }} sizes
  */
 export function growthFor({ overflow, boxHeight, ownHeight }) {
-  return Math.max(0, Math.round(Math.min(overflow, boxHeight - ownHeight)));
+  return boxHeight > ownHeight ? Math.max(0, Math.round(overflow)) : 0;
 }
 
 /**

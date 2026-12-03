@@ -1,5 +1,5 @@
 // Tests for scheduleboxsize.js: the Schedules window's command or prompt box keeps the height it was dragged to, and a
-// box taller than the form has room for makes the window taller by as much as the box grew, no more.
+// box made taller makes the window as tall as the whole form needs (the host keeps it on the screen).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { growthFor, fitBox } from '../../src/Termilly.Desktop/wwwroot/js/scheduleboxsize.js';
@@ -61,9 +61,9 @@ function needsOf(kept = {}) {
   };
 }
 
-test('the window grows by what the form overflows by, but no more than the box grew', () => {
+test('a box made taller grows the window by all the form overflows by, though it scrolled before', () => {
   assert.equal(growthFor({ overflow: 80, boxHeight: 300, ownHeight: 100 }), 80);
-  assert.equal(growthFor({ overflow: 500, boxHeight: 300, ownHeight: 100 }), 200);
+  assert.equal(growthFor({ overflow: 500, boxHeight: 300, ownHeight: 100 }), 500);
 });
 
 test('a form that fits, or a box no taller than its own, grows nothing', () => {
@@ -104,6 +104,23 @@ test('dragging it within the room there is keeps its height, the window as it is
   box.drag(150);
   assert.deepEqual(heights, { command: 150 });
   assert.deepEqual(grown, []);
+});
+
+test('a form that already scrolled grows by all it overflows by when the box is dragged taller', () => {
+  // 200 over before the drag (500 + 80 in 380), and 100 more from it.
+  const { form, box } = fakeForm({ room: 380, rest: 500, own: 80 });
+  const { needs, grown } = needsOf();
+  fitBox(/** @type {any} */ (form), needs);
+  assert.deepEqual(grown, []); // the box as it is: the window too
+  box.drag(180);
+  assert.deepEqual(grown, [300]);
+});
+
+test('a tall box kept, drawn in a short window, grows it by all the form needs', () => {
+  const { form } = fakeForm({ room: 300, rest: 400, own: 80 });
+  const { needs, grown } = needsOf({ command: 260 });
+  fitBox(/** @type {any} */ (form), needs);
+  assert.deepEqual(grown, [360]);
 });
 
 test('fitted again (moved into its own window), the box is not wired twice', () => {
