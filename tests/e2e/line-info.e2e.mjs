@@ -53,7 +53,12 @@ const columnOf = (name, write = '') => app.eval(async (t, name, write) => {
   const column = term.element.querySelector('.line-info');
   const buffer = term.buffer.active;
   const rows = Array.from({ length: term.rows }, (_, i) => buffer.getLine(buffer.viewportY + i)?.translateToString(true) ?? '');
+  const screen = term.element.querySelector('.xterm-screen').getBoundingClientRect();
   return {
+    // How far the column's first row sits below the terminal's first row, in pixels (0 when they line up).
+    offset: column ? column.getBoundingClientRect().top - screen.top : null,
+    // How much taller the column's rows are than the terminal's (0 when every row lines up, the last as the first).
+    rowGap: column ? parseFloat(column.style.lineHeight) - screen.height / term.rows : null,
     shown: !!column && globalThis.getComputedStyle(column).display !== 'none',
     labels: (column?.textContent ?? '').split('\n'),
     rows, cols: term.cols, saved: { times: tab.lineTimes, numbers: tab.lineNumbers },
@@ -100,6 +105,7 @@ step('line numbers alone: each line its number, and the terminal makes room', as
   await menuRows('first', NUMBERS);
   const { view, labels } = await labelsOfTwoLines('first');
   assert.equal(view.shown, true);
+  assert.ok(Math.abs(view.offset) < 1, `the column is ${view.offset}px off the terminal's rows`);
   assert.deepEqual(view.saved, { times: false, numbers: true });
   assert.ok(view.cols < before.cols, `${view.cols} columns, ${before.cols} before`);
   const [first, second] = labels.map(l => NUMBER_ONLY.exec(l));
@@ -122,6 +128,23 @@ step('line times alone once numbers are off, and the terminal gets the numbers\'
   const { view, labels } = await labelsOfTwoLines('first');
   assert.ok(labels.every(l => TIME_ONLY.test(l)), JSON.stringify(labels));
   assert.ok(view.cols > both, `${view.cols} columns, ${both} with both`);
+});
+
+/** Sets the app's zoom, in percent. @param {number} zoom */
+const zoomTo = zoom => app.eval(async (t, zoom) => {
+  const { GROUPS } = await t.import('store.js');
+  (await t.import('preferences.js')).updateSettings(GROUPS.interface, { zoom });
+}, zoom);
+
+step('zoomed, the column still lines up with every row', async () => {
+  await zoomTo(150);
+  try {
+    const { view } = await labelsOfTwoLines('first');
+    assert.ok(Math.abs(view.offset) < 1, `the column is ${view.offset}px off the terminal's rows`);
+    assert.ok(Math.abs(view.rowGap) < 0.01, `the column's rows are ${view.rowGap}px taller than the terminal's`);
+  } finally {
+    await zoomTo(100);
+  }
 });
 
 step('a full-screen program leaves the column empty, and the lines come back after it', async () => {

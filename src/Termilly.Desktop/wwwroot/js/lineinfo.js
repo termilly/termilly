@@ -148,14 +148,19 @@ function draw(tab, term) {
  */
 function size(view, term, chars) {
   const { fontFamily, fontSize, lineHeight } = term.options;
-  const sizedFor = [chars, fontFamily, fontSize, lineHeight, term.cols, term.rows].join('|');
+  // The pixel ratio too: zoom or another screen changes the rows' height with the same font and size.
+  const pixels = term.element.ownerDocument.defaultView?.devicePixelRatio;
+  const sizedFor = [chars, fontFamily, fontSize, lineHeight, term.cols, term.rows, pixels].join('|');
   if (view.sizedFor === sizedFor) return;
   const { column } = view;
   const screen = term.element.querySelector(XTERM_SCREEN);
   column.style.fontFamily = fontFamily;
   column.style.fontSize = `${fontSize * FONT_SCALE}px`;
   column.style.width = `${chars}ch`;
-  column.style.top = `${screen?.offsetTop ?? 0}px`;
+  // From where the rows are drawn, not offsetTop: that counts from xterm's own wrapper around the screen and
+  // misses the terminal's top padding.
+  const rowsTop = screen ? screen.getBoundingClientRect().top - term.element.getBoundingClientRect().top - term.element.clientTop : 0;
+  column.style.top = `${rowsTop}px`;
   column.style.lineHeight = `${(screen?.clientHeight ?? 0) / term.rows}px`;
   if (!column.offsetWidth) return; // not laid out (a hidden workspace): measured when it shows
   view.sizedFor = sizedFor;
