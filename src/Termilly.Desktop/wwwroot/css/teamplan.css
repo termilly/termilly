@@ -1,0 +1,47 @@
+/* The plan before a run starts (js/teamplan.js, research/mockups/team-plan 2A): written out in place of the Map, with
+   a change to send, Abort and Approve the plan at its foot; and its short card in the notification center. */
+.tm-plan { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.tm-plan-main { flex: 1; min-height: 0; overflow-y: auto; padding: 16px 20px 20px; scrollbar-width: thin; }
+.tm-plan-main > .tm-sum-lab:first-child { margin-top: 0; }
+.tm-plan .ic svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.5; }
+.tm-plab-n { margin-left: 4px; color: var(--muted); font-weight: 400; letter-spacing: 0; text-transform: none; }
+.tm-pfrom { display: flex; align-items: center; gap: 6px; margin-top: 6px; color: var(--muted); font-size: 12px; }
+.tm-pfrom b { color: var(--text); font-weight: 500; }
+.tm-pappr { color: var(--text); font-size: 12.5px; line-height: 1.5; }
+.tm-pfacts { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 8px; margin-top: 14px; }
+.tm-pfacts .tm-stat { display: grid; grid-template-columns: auto 1fr; column-gap: 8px; align-items: center; }
+.tm-pfacts .tm-stat .ic { grid-row: span 2; color: var(--muted); }
+.tm-pfacts .tm-stat b { font-size: 13px; overflow-wrap: anywhere; }
+.tm-ptask { padding: 9px 0; border-bottom: 1px solid var(--border); }
+.tm-ptask-head { display: flex; align-items: center; gap: 8px; color: var(--text-strong); font-size: 13px; }
+.tm-ptask-head b { font-weight: 600; }
+.tm-pafter { padding: 0 7px; border-radius: 9px; background: var(--raised-2, var(--raised)); color: var(--muted); font-size: 11px; white-space: nowrap; }
+.tm-pafter.first { color: var(--ok); }
+.tm-prole { margin-left: auto; color: var(--muted); font-size: 11.5px; }
+.tm-pdid, .tm-pdone, .tm-pfiles { margin: 3px 0 0 30px; }
+.tm-pdid { color: var(--text); font-size: 12.5px; line-height: 1.45; }
+.tm-pdone, .tm-pfiles { display: flex; align-items: flex-start; gap: 6px; color: var(--muted); font-size: 12px; }
+.tm-pdone .ic { flex: none; color: var(--ok); }
+.tm-pdone b { color: var(--text); font-weight: 600; }
+.tm-pfiles { font-family: var(--mono); font-size: 11.5px; overflow-wrap: anywhere; }
+.tm-pfiles .ic { flex: none; }
+.tm-pout { display: flex; flex-direction: column; gap: 4px; color: var(--text); font-size: 12.5px; }
+.tm-pout div { display: flex; align-items: center; gap: 6px; }
+.tm-pout .ic { color: var(--muted); }
+.tm-pq { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 8px; padding: 9px 12px; border: 1px solid var(--ask-border); border-radius: 9px; background: linear-gradient(var(--ask-fill), var(--ask-fill)), var(--surface); }
+.tm-pq-text { flex: 1 1 260px; display: flex; flex-direction: column; gap: 2px; color: var(--text-strong); font-size: 12.5px; }
+.tm-psug { color: var(--muted); font-size: 11.5px; }
+.tm-pq-answers { display: flex; flex-wrap: wrap; gap: 6px; }
+.tm-pq-answers .btn.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 18%, transparent); color: var(--text-strong); }
+.tm-pq-answers .field { min-width: 220px; }
+.tm-plan-foot { flex: none; display: flex; align-items: center; gap: 8px; padding: 10px 14px; border-top: 1px solid var(--border); }
+.tm-plan-foot .tm-reply { flex: 0 1 460px; }
+.tm-plan-foot .tm-abort { margin-left: auto; }
+.tm-abort, .inbox-team-tools [data-danger] { color: var(--danger-text); }
+
+.tm-pcard { display: flex; flex-direction: column; gap: 5px; }
+.tm-pcard-sum { color: var(--muted); font-size: 11.5px; }
+.tm-pcard-tasks { display: flex; flex-direction: column; gap: 3px; font-size: 12px; color: var(--text); }
+.tm-pcard-tasks div { display: flex; gap: 6px; }
+.tm-pcard-tasks i { color: var(--muted); font-style: normal; }
+.tm-pcard-more { color: var(--muted); font-size: 11.5px; }

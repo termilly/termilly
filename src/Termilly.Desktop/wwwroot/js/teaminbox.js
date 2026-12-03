@@ -10,6 +10,8 @@ import { liveRuns, needsYou, teamAction, runById } from './teamstate.js';
 import { nameOf, iconHtml, TEAM_ICON } from './teamviews.js';
 import { showSummary } from './teamrun.js';
 import { goalDetailsHtml } from './teamsummary.js';
+import { planCardHtml } from './teamplan.js';
+import { abortRun } from './teamplanact.js';
 
 /** Open a run's page, or its Summary: buttons' actions besides TEAM_ACTION. */
 const OPEN = 'open';
@@ -56,7 +58,8 @@ function rowHtml(run, item) {
       case TEAM_INBOX.cost:
       case TEAM_INBOX.stuck: return act(TEAM_ACTION.unpause, 'Go on', '', true) + open;
       case TEAM_INBOX.failed: return act(TEAM_ACTION.retry, 'Retry', `data-task="${item.task}"`, true) + open;
-      case TEAM_INBOX.plan: return act(TEAM_ACTION.approve, 'Approve', '', true) + open;
+      // Approve here takes the Orchestrator's suggestions for its questions; Open the plan to answer them yourself.
+      case TEAM_INBOX.plan: return act(TEAM_ACTION.approve, 'Approve', '', true) + open + act(TEAM_ACTION.abort, 'Abort', 'data-danger');
       case TEAM_INBOX.question:
         return item.choices.map(c => act(TEAM_ACTION.answer, c, `data-choice="${escapeHtml(c)}"`, c === item.recommended)).join('') + reply(REPLY);
       // Mock-ups to pick from, and a task with no report: answered in words here, as on the run's page (js/teamrun.js).
@@ -66,7 +69,18 @@ function rowHtml(run, item) {
     }
   })();
   return `<div class="inbox-team-row"><div class="inbox-team-from">${escapeHtml(nameOf(run, item.from))}${item.task ? ` <span class="tm-tnum">#${item.task}</span>` : ''}</div>
-    ${item.kind === TEAM_INBOX.goal && run.summary ? goalDetailsHtml(run) : `<div class="inbox-team-text">${escapeHtml(item.text)}</div>`}<div class="inbox-team-tools">${tools}</div></div>`;
+    ${bodyHtml(run, item)}<div class="inbox-team-tools">${tools}</div></div>`;
+}
+
+/**
+ * What a row says: the goal's numbers, the plan in short, or the item's own words.
+ * @param {import('./teamstate.js').TeamRun} run
+ * @param {import('./teamstate.js').InboxItem} item
+ */
+function bodyHtml(run, item) {
+  if (item.kind === TEAM_INBOX.goal && run.summary) return goalDetailsHtml(run);
+  if (item.kind === TEAM_INBOX.plan) return planCardHtml(run);
+  return `<div class="inbox-team-text">${escapeHtml(item.text)}</div>`;
 }
 
 /**
@@ -95,6 +109,8 @@ export function teamFeedClick(el) {
   const runId = el.dataset.teamRun ?? '';
   const action = el.dataset.teamAct ?? '';
   if (action === SUMMARY && runById(runId)) showSummary(runId);
+  const run = runById(runId);
+  if (action === TEAM_ACTION.abort && run) return void abortRun(run);
   if (action === OPEN || action === SUMMARY || !runById(runId)) return void (runById(runId) && emit(EVENTS.openRun, runId));
   const item = el.dataset.teamItem;
   const field = /** @type {HTMLInputElement | null} */ (item ? el.parentElement?.querySelector(`[data-team-text="${item}"]`) ?? null : null);

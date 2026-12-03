@@ -19,7 +19,8 @@ import { RUN_STATE, TEAM_ACTION, TEAM_INBOX } from './constants.js';
  * @typedef {{ plan: boolean, land: boolean, goal: boolean }} TeamAsks
  * @typedef {{ id: string, name: string, members: TeamMemberSpec[], asks: TeamAsks, buildersAtOnce: number, costLimit: number,
  *   sleepAfterMinutes: number, builtIn?: boolean }} TeamDefinition
- * @typedef {{ number: number, title: string, details: string, role: string, after: number[], state: string, member: string | null,
+ * @typedef {{ question: string, choices: string[], recommended: string, answer: string | null }} PlanQuestion
+ * @typedef {{ number: number, title: string, details: string, doneWhen?: string, files?: string[], role: string, after: number[], state: string, member: string | null,
  *   folder: string | null, branch: string | null, commit: string | null, summary: string | null, findings: string | null,
  *   answers: string[], rounds: number, changes?: ChangeCount | null }} RunTask
  * @typedef {{ id: string, role: string, agent: string, model: string, name: string, pane: string | null, session: string | null,
@@ -29,7 +30,7 @@ import { RUN_STATE, TEAM_ACTION, TEAM_INBOX } from './constants.js';
  * @typedef {{ from: string, to: string, kind: string, text: string, at: string }} TeamMessage
  * @typedef {{ id: string, teamId: string, team: TeamDefinition, goal: string, name: string, folder: string, baseBranch: string,
  *   teamBranch: string, check: string, state: string, showTerminals: boolean, tasks: RunTask[], members: RunMember[],
- *   inbox: InboxItem[], messages: TeamMessage[], planNote: string, cost: number, started: string,
+ *   inbox: InboxItem[], messages: TeamMessage[], planNote: string, planLeftOut?: string[], planQuestions?: PlanQuestion[], cost: number, started: string,
  *   todo: { task: string, owner: string | null } | null, alsoTodo: string[], workspace: string | null, checkedAt?: string | null,
  *   summary?: RunSummary | null, finish?: RunFinish | null }} TeamRun
  */
@@ -153,7 +154,7 @@ export const startRun = start => request(requestId => send(PAGE.teamStart, { req
  * @param {string} run
  * @param {string} action
  * @param {{ task?: number, item?: string, text?: string, member?: string, shown?: boolean,
- *   finish?: FinishChoice }} [fields] finish: for Finish the run, what you picked
+ *   finish?: FinishChoice, answers?: string[] }} [fields] finish: for Finish the run, what you picked
  */
 export const teamAction = (run, action, fields = {}) => request(requestId => send(PAGE.teamAction, { requestId, run, action, ...fields }));
 

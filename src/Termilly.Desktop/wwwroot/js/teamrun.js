@@ -14,12 +14,14 @@ import { TEAM_INBOX, TEAM_ACTION, RUN_STATE, MEMBER_STATE } from './constants.js
 import { teamAction, asksOf, planAsk, workspaceOfRun } from './teamstate.js';
 import { summaryHtml, defaultChoice, goalDetailsHtml, SUMMARY_ACT, FIN_FIELD } from './teamsummary.js';
 import { activityLinesHtml, ACT_CLICK, ACT_FILTER } from './teamactivity.js';
-import { addTasks, workspaceList } from './todo.js';
+import { addTasks, workspaceList, findTask } from './todo.js';
+import { planViewHtml } from './teamplan.js';
+import { clickPlan } from './teamplanact.js';
 import { drawMap, drawLine, agentBadge, nameOf, stateWord, iconHtml, DOING, TEAM_ICON } from './teamviews.js';
 import { showMember, memberTab, lendTerminals } from './teamterminals.js';
 
-/** The views, as the bar's switch picks them; Summary once every task is accepted. */
-export const RUN_VIEW = Object.freeze({ map: 'map', line: 'line', summary: 'summary' });
+/** The views, as the bar's switch picks them; Plan while one waits for you, Summary once every task is accepted. */
+export const RUN_VIEW = Object.freeze({ plan: 'plan', map: 'map', line: 'line', summary: 'summary' });
 /** What the page does itself with a click here (besides TEAM_ACTION, which the host does). */
 export const PAGE_ACT = Object.freeze({ ownWindow: 'ownWindow', needs: 'needs', fold: 'fold' });
 /** How each run state reads in the bar. @type {Readonly<Record<string, string>>} */
@@ -31,6 +33,8 @@ const STATE_WORD = Object.freeze({
 const READY_TO_FINISH = 'Ready to finish';
 /** The run page's look while it shows the Summary: the summary takes the room of the members and Activity. */
 const SUMMARY_MODE = 'tm-summary-mode';
+/** The part of the plan that scrolls. */
+const PLAN_SCROLLS = '.tm-plan-main';
 /** The parts of the Summary that scroll: the summary, and Activity under it once opened. */
 const SUMMARY_SCROLLS = '.tm-sum-main';
 const SUMMARY_ACTIVITY = '.tm-sum-act .tm-acts';
@@ -47,6 +51,8 @@ const drafts = new Map();
 const choices = new Map();
 /** Runs whose summary was put in front once, when it came (or when their page first opened with it). */
 const summaryShown = new Set();
+/** Plans put in front once, when each came: a plan proposed again comes to the front again. */
+const planShown = new Set();
 
 /** @param {import('./teamstate.js').TeamRun} run */
 const choiceOf = run => choices.get(run.id) ?? defaultChoice(run);
@@ -111,6 +117,25 @@ function parts(main, run) {
 }
 
 /**
+ * Puts a plan that came, or the summary when it came, in front once; a plan approved goes back to the Map. The bar and
+ * the page both ask, whichever draws first. Returns the plan waiting on you, if one does.
+ * @param {import('./teamstate.js').TeamRun} run
+ */
+function frontView(run) {
+  const plan = planAsk(run);
+  if (plan && !planShown.has(plan.id)) {
+    planShown.add(plan.id);
+    view.mode = RUN_VIEW.plan;
+  }
+  if (!plan && view.mode === RUN_VIEW.plan) view.mode = RUN_VIEW.map;
+  if (run.summary && !summaryShown.has(run.id)) {
+    summaryShown.add(run.id);
+    view.mode = RUN_VIEW.summary;
+  }
+  return plan;
+}
+
+/**
  * Draws a run.
  * @param {HTMLElement} main
  * @param {import('./teamstate.js').TeamRun} run
@@ -118,8 +143,10 @@ function parts(main, run) {
  */
 export function drawRun(main, run, { all }) {
   const p = parts(main, run.id);
-  const plan = planAsk(run);
-  const asks = all ? asksOf(run) : plan ? [plan] : [];
+  const plan = frontView(run);
+  const planned = view.mode === RUN_VIEW.plan && !!plan;
+  // The plan in front is answered there; on Map or Line its card shows above, as before.
+  const asks = (all ? asksOf(run) : plan ? [plan] : []).filter(i => !(planned && i === plan));
   // A reply being typed survives the redraw, with its caret.
   const typing = /** @type {HTMLInputElement | null} */ (p.asks.querySelector('[data-tm-text]:focus'));
   const caret = typing?.selectionStart ?? null;
@@ -129,13 +156,10 @@ export function drawRun(main, run, { all }) {
     again.focus();
     again.setSelectionRange(caret, caret);
   }
-  if (run.summary && !summaryShown.has(run.id)) {
-    summaryShown.add(run.id);
-    view.mode = RUN_VIEW.summary;
-  }
   const summary = view.mode === RUN_VIEW.summary && !!run.summary;
-  main.classList.toggle(SUMMARY_MODE, summary);
-  if (summary) drawSummary(p.view, run);
+  main.classList.toggle(SUMMARY_MODE, summary || planned);
+  if (planned && plan) drawPlan(p.view, run, plan);
+  else if (summary) drawSummary(p.view, run);
   else if (view.mode === RUN_VIEW.line) drawLine(p.view, run);
   else drawMap(p.view, run, Math.min(view.seen, run.messages.length), asksOf(run).length > 0);
   view.seen = run.messages.length;
@@ -144,6 +168,29 @@ export function drawRun(main, run, { all }) {
   drawActivity(p, run);
   lendTerminals(run.id, p.terms);
 }
+
+/**
+ * The plan written out, drawn again where it was scrolled to, with what's typed and where.
+ * @param {HTMLElement} el
+ * @param {import('./teamstate.js').TeamRun} run
+ * @param {import('./teamstate.js').InboxItem} item
+ */
+function drawPlan(el, run, item) {
+  const scrolled = el.querySelector(PLAN_SCROLLS)?.scrollTop ?? 0;
+  const typing = /** @type {HTMLInputElement | null} */ (el.querySelector('[data-tm-text]:focus'));
+  const caret = typing?.selectionStart ?? null;
+  el.innerHTML = planViewHtml(run, item, draftOf, run.todo ? findTask(run.todo.task)?.task.text ?? null : null);
+  const again = el.querySelector(PLAN_SCROLLS);
+  if (again) again.scrollTop = scrolled;
+  const field = typing ? /** @type {HTMLInputElement | null} */ (el.querySelector(`[data-tm-text="${typing.dataset.tmText}"]`)) : null;
+  if (field) {
+    field.focus();
+    field.setSelectionRange(caret, caret);
+  }
+}
+
+/** What's typed in a field on the page, by its key. @param {string} key */
+const draftOf = key => drafts.get(key) ?? '';
 
 /**
  * The Summary, drawn again as the run changes (Finish the run's steps), where it was scrolled to.
@@ -189,11 +236,14 @@ function drawActivity(p, run) {
  * @param {{ away: boolean }} where away: the page is in a window of its own
  */
 export function runTopHtml(run, { away }) {
+  const plan = frontView(run);
   const limit = run.team.costLimit > 0 ? ` of $${run.team.costLimit.toFixed(0)}` : '';
   const live = run.state !== RUN_STATE.done && run.state !== RUN_STATE.finished;
   const waiting = asksOf(run).length;
   const pause = run.state === RUN_STATE.running ? `<button class="btn" data-tm="${TEAM_ACTION.pause}">Pause</button>`
     : run.state === RUN_STATE.paused ? `<button class="btn" data-tm="${TEAM_ACTION.unpause}">Go on</button>` : '';
+  // While the Orchestrator plans there's no plan to Abort beside yet: Abort is in the bar.
+  const abort = run.state === RUN_STATE.planning ? `<button class="btn" data-tm="${TEAM_ACTION.abort}">Abort</button>` : '';
   const close = run.state === RUN_STATE.closed ? `<button class="btn primary" data-tm="${TEAM_ACTION.resume}">Resume</button>`
     : live ? `<button class="btn" data-tm="${TEAM_ACTION.closeForNow}">Close for now</button>` : '';
   const seg = (/** @type {string} */ mode, /** @type {string} */ label) => `<button data-tm="${mode}" class="${view.mode === mode ? 'on' : ''}">${label}</button>`;
@@ -203,7 +253,7 @@ export function runTopHtml(run, { away }) {
     <span class="tm-meta"><span class="tm-keep">${escapeHtml(run.team.name)}</span><span title="${escapeHtml(run.folder)}">${iconHtml(ICONS.folder)}<b>${escapeHtml(baseName(run.folder))}</b></span>
     <span title="The team branch: accepted tasks go here; nothing is pushed">${iconHtml(ICONS.git)}<b>${escapeHtml(run.teamBranch)}</b></span><span class="tm-keep">${run.summary && live ? READY_TO_FINISH : STATE_WORD[run.state] ?? run.state}</span>
     <span class="tm-keep">$${run.cost.toFixed(2)}${limit}</span></span>
-    <span class="files-tools tm-head-tools">${chip}<span class="seg tm-switch">${seg(RUN_VIEW.map, 'Map')}${seg(RUN_VIEW.line, 'Line')}${run.summary ? seg(RUN_VIEW.summary, 'Summary') : ''}</span>${pause}${close}
+    <span class="files-tools tm-head-tools">${chip}<span class="seg tm-switch">${plan ? seg(RUN_VIEW.plan, 'Plan') : ''}${seg(RUN_VIEW.map, 'Map')}${seg(RUN_VIEW.line, 'Line')}${run.summary ? seg(RUN_VIEW.summary, 'Summary') : ''}</span>${pause}${abort}${close}
       ${away ? '' : `<button class="pane-btn" data-tm="${PAGE_ACT.ownWindow}" title="Move to its own window">${ICONS.detach}</button>`}</span>`;
 }
 
@@ -285,13 +335,14 @@ export function clickRun(run, target, redraw) {
   if (what === PAGE_ACT.ownWindow) return what;
   if (what === PAGE_ACT.needs) return emit(EVENTS.openInbox, { teams: true }), null;
   if (clickSummary(run, button, what)) return null;
+  if (clickPlan(run, button, what, { draftOf, redraw })) return null;
   if (what === ACT_CLICK.fold || what === ACT_CLICK.filter) {
     const activity = summaryActivityOf(run.id);
     summaryActivities.set(run.id, what === ACT_CLICK.fold ? { ...activity, folded: !activity.folded } : { ...activity, filter: button.dataset.filter ?? ACT_FILTER.all });
     redraw();
     return null;
   }
-  if (what === RUN_VIEW.map || what === RUN_VIEW.line || what === RUN_VIEW.summary || what === PAGE_ACT.fold) {
+  if (what === RUN_VIEW.plan || what === RUN_VIEW.map || what === RUN_VIEW.line || what === RUN_VIEW.summary || what === PAGE_ACT.fold) {
     if (what === PAGE_ACT.fold) view.folded = !view.folded;
     else view.mode = what;
     redraw();
@@ -303,7 +354,7 @@ export function clickRun(run, target, redraw) {
     return null;
   }
   const item = button.dataset.item;
-  const field = /** @type {HTMLInputElement | null} */ (item ? button.closest('.tm-ask')?.querySelector(`[data-tm-text="${item}"]`) ?? null : null);
+  const field = /** @type {HTMLInputElement | null} */ (item ? button.closest('.tm-ask, .tm-plan')?.querySelector(`[data-tm-text="${item}"]`) ?? null : null);
   const text = button.dataset.choice ?? field?.value.trim() ?? '';
   if ((what === TEAM_ACTION.aboutPlan || (what === TEAM_ACTION.answer && button.dataset.choice === undefined)) && !text) return field?.focus(), null;
   const task = button.dataset.task ? Number(button.dataset.task) : undefined;

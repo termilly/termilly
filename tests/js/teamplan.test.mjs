@@ -48,7 +48,7 @@ test('your answers: a picked choice, else what you typed, else empty for the Orc
   assert.deepEqual(answersOf(r, () => ''), ['', '']);
   pickAnswer(r, 0, 'Ask every time');
   assert.deepEqual(answersOf(r, key => (key.endsWith(':1') ? 'Yes' : '')), ['Ask every time', 'Yes']);
-  assert.match(planViewHtml(r, item, () => ''), /class="btn sm on"[^>]*>Ask every time/);
+  assert.match(planViewHtml(r, item, () => ''), /class="btn on"[^>]*>Ask every time/);
 });
 
 test('the notification center\'s card: how many tasks, the team and limit, the approach\'s first sentence, the titles, what it asks', () => {

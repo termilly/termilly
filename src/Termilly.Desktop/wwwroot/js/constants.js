@@ -263,6 +263,7 @@ export const TEAM_ACTION = Object.freeze({
   show: 'show',
   moveTo: 'moveTo',
   delete: 'delete',
+  abort: 'abort',
   finish: 'finish',
   undoMerge: 'undoMerge',
   closeRun: 'closeRun',
