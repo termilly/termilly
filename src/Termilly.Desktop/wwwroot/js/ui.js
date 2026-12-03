@@ -3,7 +3,7 @@
 
 import { BADGES, PROFILE_SOURCES, state, tagColor, profileOf, runningAgent, sourceOf } from './store.js';
 import { DAY_MS, WEEK_DAYS } from './util.js';
-import { PROFILE_ICON } from './constants.js';
+import { BADGE_PICTURES } from './badgeicons.js';
 import { agentKind } from './agentkinds.js';
 import { RETURN_ICON } from './windows.js';
 
@@ -93,111 +93,49 @@ export const keysHtml = keys => keys.split(' ').map(k => (k === '/' ? '<span cla
 export const ltrPath = path => `‎${path ?? ''}‎`;
 
 /**
- * A profile's badge: the short mark of its icon.
+ * A profile's badge: its icon's picture (badgeicons.js), or the short text of an icon without one.
  * @param {{ icon?: string } | null | undefined} profile
  * @param {string} [extraClass]
  * @param {string} [title] its tooltip
  */
 export function badgeHtml(profile, extraClass = BADGE_SIZE.small, title) {
   const icon = profile?.icon ?? '';
-  if (agentMarkHtml(icon, extraClass)) return agentBadge(icon, extraClass, title);
-  const word = /** @type {Record<string, string>} */ (PIXEL_WORDS)[icon];
-  return `<span class="badge ${extraClass}" data-icon="${escapeHtml(icon)}"${title ? ` title="${escapeHtml(title)}"` : ''}>${word ? pixelWord(word, extraClass === BADGE_SIZE.small)
-    : `<span class="badge-text">${escapeHtml(/** @type {Record<string, string>} */ (BADGES)[icon] ?? '>_')}</span>`}</span>`;
+  const picture = badgeMarkHtml(icon, extraClass)
+    || `<span class="badge-text">${escapeHtml(/** @type {Record<string, string>} */ (BADGES)[icon] ?? '>_')}</span>`;
+  return `<span class="badge ${extraClass}" data-icon="${escapeHtml(icon)}"${title ? ` title="${escapeHtml(title)}"` : ''}>${picture}</span>`;
 }
 
-/** Badges that are a word drawn in whole pixels, which a font can't keep sharp in an 18px badge. */
-const PIXEL_WORDS = { [PROFILE_ICON.serial]: 'COM', [PROFILE_ICON.ssh]: 'SSH', [PROFILE_ICON.wsl]: 'WSL' };
-/**
- * The pixel fonts for those words. A word's width and height must have the same evenness as the badge's inside to
- * sit exactly in its middle: 6 rows, and 3 or 4 columns a letter (every word 12 wide), in the small badge's 16px; 6 x 8
- * letters with two-pixel lines (20 x 8 words) in the others' 26px and 24px.
- */
-const SMALL_FONT = /** @type {Record<string, string[]>} */ ({
-  C: ['###', '#..', '#..', '#..', '#..', '###'], O: ['###', '#.#', '#.#', '#.#', '#.#', '###'],
-  M: ['#..#', '####', '####', '#..#', '#..#', '#..#'], S: ['###', '#..', '###', '..#', '..#', '###'],
-  H: ['#..#', '#..#', '####', '#..#', '#..#', '#..#'], W: ['#..#', '#..#', '#..#', '####', '####', '#..#'],
-  L: ['#..', '#..', '#..', '#..', '#..', '###'],
-});
-/** Rows of the large font: a full bar, the left side, the right side, both sides. */
-const [BAR, LEFT, RIGHT, SIDES] = ['######', '##....', '....##', '##..##'];
-const LARGE_FONT = /** @type {Record<string, string[]>} */ ({
-  C: [BAR, BAR, LEFT, LEFT, LEFT, LEFT, BAR, BAR], O: [BAR, BAR, SIDES, SIDES, SIDES, SIDES, BAR, BAR],
-  M: [SIDES, SIDES, BAR, BAR, BAR, SIDES, SIDES, SIDES], S: [BAR, BAR, LEFT, BAR, BAR, RIGHT, BAR, BAR],
-  H: [SIDES, SIDES, SIDES, BAR, BAR, SIDES, SIDES, SIDES], W: [SIDES, SIDES, SIDES, BAR, BAR, BAR, SIDES, SIDES],
-  L: [LEFT, LEFT, LEFT, LEFT, LEFT, LEFT, BAR, BAR],
-});
-/** The gap between letters, in pixels. */
-const GAP_PX = 1;
+/** The pixels of a badge picture: a full one, and one at half strength (HALF_TONE). */
+const PIXEL = Object.freeze({ full: '#', half: '+' });
+/** How strong a half-strength pixel is. */
+const HALF_TONE = 0.5;
 
 /**
- * A word in a pixel font, as one path of whole pixels.
- * @param {string} word
- * @param {boolean} small for a small badge
- */
-function pixelWord(word, small) {
-  const font = small ? SMALL_FONT : LARGE_FONT;
-  const rows = font.C.length;
-  let d = '';
-  let left = 0;
-  for (const ch of word) {
-    font[ch].forEach((row, y) => [...row].forEach((p, x) => {
-      if (p === '#') d += `M${left + x} ${y}h1v1h-1z`;
-    }));
-    left += font[ch][0].length + GAP_PX;
-  }
-  const width = left - GAP_PX;
-  return `<svg class="badge-word" viewBox="0 0 ${width} ${rows}" width="${width}" height="${rows}" shape-rendering="crispEdges" aria-label="${word}"><path fill="currentColor" stroke="none" d="${d}"/></svg>`;
-}
-
-/**
- * A picture of whole pixels ('#' for one), as an SVG at its own size, which keeps it sharp.
+ * A picture of whole pixels, as an SVG at its own size, which keeps it sharp.
  * @param {string[]} rows
  */
 function pixelPicture(rows) {
-  let d = '';
+  let full = '';
+  let half = '';
   rows.forEach((row, y) => [...row].forEach((p, x) => {
-    if (p === '#') d += `M${x} ${y}h1v1h-1z`;
+    if (p === PIXEL.full) full += `M${x} ${y}h1v1h-1z`;
+    else if (p === PIXEL.half) half += `M${x} ${y}h1v1h-1z`;
   }));
   const [w, h] = [rows[0].length, rows.length];
-  return `<svg class="badge-mark" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" shape-rendering="crispEdges"><path fill="currentColor" stroke="none" d="${d}"/></svg>`;
+  const halfPath = half ? `<path fill="currentColor" fill-opacity="${HALF_TONE}" stroke="none" d="${half}"/>` : '';
+  return `<svg class="badge-mark" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" shape-rendering="crispEdges"><path fill="currentColor" stroke="none" d="${full}"/>${halfPath}</svg>`;
 }
 
 /**
- * OpenAI's knot for Codex, drawn in whole pixels from its logo: 14 for the small badge's 16 inside, 18 for the
- * others' 24 and 26 (even sizes sit exactly in the middle).
- */
-const CODEX_SMALL = [
-  '....####......', '...##..#####..', '..##..##..###.', '.###.##..#..#.', '##.#.#.######.', '#..#.####..##.', '#..#.#..###.##',
-  '##.###..#.#..#', '.##..####.##.#', '.######.#.####', '.#..#..##.###.', '.##...##..##..', '..#####..##...', '......####....',
-];
-const CODEX_LARGE = [
-  '......####........', '.....##..#####....', '....##...######...', '...##..###....##..', '.####.##...#...##.',
-  '.#.##.#...####..#.', '##.##.#.##...####.', '#..##.##..##...##.', '#..##.#....###..##', '##..###....#.##.##',
-  '.##...##..##.##..#', '.####...##.#.##.##', '.#..####...#.##.#.', '.##...#...##.####.', '..#.....###..##...',
-  '...######....#....', '....#####...#.....', '........####......',
-];
-
-/**
- * Each agent's mark on its badge, by its icon (agentkinds.js): one the agent added there needs one here too.
- * @type {Record<string, (small: boolean) => string>}
- */
-const AGENT_MARKS = {
-  [PROFILE_ICON.claude]: () => CLAUDE_MARK,
-  [PROFILE_ICON.codex]: small => pixelPicture(small ? CODEX_SMALL : CODEX_LARGE),
-};
-
-/**
- * An agent's mark for a badge, or '' for an icon that isn't an agent's.
+ * An icon's picture for a badge, at the badge's size, or '' for an icon without one.
  * @param {string} icon
  * @param {string} [extraClass] the badge's size
  */
-export const agentMarkHtml = (icon, extraClass = BADGE_SIZE.small) => AGENT_MARKS[icon]?.(extraClass === BADGE_SIZE.small) ?? '';
-
-// A spark for Claude Code: straight bars on whole pixels (sharp at 12px), diagonal ones for the other rays.
-const CLAUDE_MARK = '<svg viewBox="0 0 12 12"><g fill="currentColor" stroke="none"><rect x="5" y="0" width="2" height="12" rx="1"/>'
-  + '<rect x="0" y="5" width="12" height="2" rx="1"/><rect x="5" y="0.5" width="2" height="11" rx="1" transform="rotate(45 6 6)"/>'
-  + '<rect x="5" y="0.5" width="2" height="11" rx="1" transform="rotate(-45 6 6)"/></g></svg>';
+export function badgeMarkHtml(icon, extraClass = BADGE_SIZE.small) {
+  // An icon from settings may be any text: only the pictures' own keys count, never one an object inherits.
+  const picture = Object.hasOwn(BADGE_PICTURES, icon) ? BADGE_PICTURES[icon] : null;
+  return picture ? pixelPicture(extraClass === BADGE_SIZE.small ? picture.small : picture.large) : '';
+}
 
 /**
  * A terminal's badge: its shell's, or the agent's while one runs in it, whatever terminal it started in (back to the
@@ -210,17 +148,7 @@ export function tabBadgeHtml(tab, extraClass = BADGE_SIZE.small) {
   const agent = runningAgent(tab);
   if (!agent) return badgeHtml(profileOf(tab), extraClass);
   const { icon, name } = agentKind(agent);
-  return agentBadge(icon, extraClass, `${name} is running here`);
-}
-
-/**
- * An agent's badge: its terminal profile's (Claude Code, Codex), or a terminal it runs in.
- * @param {string} icon
- * @param {string} extraClass
- * @param {string} [title]
- */
-function agentBadge(icon, extraClass, title) {
-  return `<span class="badge ${extraClass}" data-icon="${icon}"${title ? ` title="${escapeHtml(title)}"` : ''}>${agentMarkHtml(icon, extraClass)}</span>`;
+  return badgeHtml({ icon }, extraClass, `${name} is running here`);
 }
 
 /**

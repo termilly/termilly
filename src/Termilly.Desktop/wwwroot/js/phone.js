@@ -9,7 +9,7 @@ import { send, onHost } from './host.js';
 import { state, on, wsById, tabTitle, profileOf, activityOf, runningAgent, markSeen, isSsh, BADGES, EVENTS } from './store.js';
 import { entryDetail, notesForPhone } from './inbox.js';
 import { questionsForPhone, answerQuestion, clearQuestions } from './questions.js';
-import { AGENT_STATE, PROFILE_ICON } from './constants.js';
+import { AGENT_STATE } from './constants.js';
 import { answerAgent, awaitsPermission, alwaysKey } from './agentanswer.js';
 import { debounce } from './util.js';
 import { isProduction } from './environments.js';
@@ -29,19 +29,17 @@ import { hasPrompts } from './myprompts.js';
 import { platform } from './host.js';
 import { agentKind } from './agentkinds.js';
 import { resumingText } from './resuming.js';
-import { agentMarkHtml, BADGE_SIZE } from './ui.js';
+import { badgeMarkHtml, BADGE_SIZE } from './ui.js';
 
 /** How long changes settle before the phones hear of them. */
 const SEND_AFTER_MS = 300;
 /** What a waiting terminal waits for, as the phone shows it. */
 const WAITING = Object.freeze({ permission: 'permission', question: 'question', attention: 'attention', error: 'error' });
-/** The badge marks the phone draws: the desktop's pixel words as text. */
-const WORDS = { [PROFILE_ICON.serial]: 'COM', [PROFILE_ICON.ssh]: 'SSH', [PROFILE_ICON.wsl]: 'WSL' };
 /**
- * A badge's text for a profile's icon, as the PC's sidebar shows it.
+ * A badge's text for an icon without a picture (badgeicons.js).
  * @param {string} icon
  */
-const badgeOf = icon => /** @type {Record<string, string>} */ (WORDS)[icon] ?? /** @type {Record<string, string>} */ (BADGES)[icon] ?? '>_';
+const badgeOf = icon => /** @type {Record<string, string>} */ (BADGES)[icon] ?? '>_';
 
 /**
  * What a terminal waits for, or null.
@@ -69,8 +67,8 @@ function terminalOf(tab) {
     // A phone or another computer gives it its size: who (another computer showing it draws it the same).
     sizedBy: tab.sizedBy ?? null,
     badge: badgeOf(icon),
-    // An agent's mark (Claude's spark, OpenAI's knot for Codex), drawn as the PC draws it.
-    mark: agentMarkHtml(icon, BADGE_SIZE.large) || null,
+    // Its icon's picture, drawn as the PC draws it.
+    mark: badgeMarkHtml(icon, BADGE_SIZE.large) || null,
     // Another Termilly computer showing it may open its Prompt history (Settings › Remote › Prompt history).
     prompts: !!state.settings.phone?.sharePrompts && hasPrompts(tab),
     agent: tab.agent?.state ?? null,

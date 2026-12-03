@@ -12,7 +12,7 @@ import { connections, connectionError, IDENTITY } from './ssh.js';
 import { updateSettings } from './preferences.js';
 import { isProduction } from './environments.js';
 import { PROFILE_ID_PREFIX } from './constants.js';
-import { agentMarkHtml, BADGE_SIZE } from './ui.js';
+import { badgeMarkHtml, BADGE_SIZE } from './ui.js';
 import { setNote, NOTE_KIND } from './notes.js';
 import { clear } from './inbox.js';
 import { createWorkspace, closeWorkspace, START_WITH } from './workspaces.js';
@@ -34,7 +34,7 @@ const PINNED_FIRST = Number.MAX_SAFE_INTEGER;
 /**
  * The places a phone can open a terminal on, in the PC's order: its shells, then the remote ones (pinned, then
  * recently used, then by name, as the sidebar's Remote section has them).
- * @param {(icon: string) => string} badgeOf The badge's text for a profile's icon (js/phone.js).
+ * @param {(icon: string) => string} badgeOf The badge's text for an icon without a picture (js/phone.js).
  */
 export function placesForPhone(badgeOf) {
   const pinned = new Set(state.settings.uiState.remotePinned ?? []);
@@ -43,7 +43,7 @@ export function placesForPhone(badgeOf) {
   const shells = state.profiles.filter(p => !isRemoteProfile(p));
   const remote = state.profiles.filter(isRemoteProfile).sort((a, b) => rank(b) - rank(a) || a.name.localeCompare(b.name));
   return [...shells, ...remote].map(p => ({
-    id: p.id, name: p.name, description: p.description ?? '', icon: p.icon, badge: badgeOf(p.icon), mark: agentMarkHtml(p.icon, BADGE_SIZE.large) || null,
+    id: p.id, name: p.name, description: p.description ?? '', icon: p.icon, badge: badgeOf(p.icon), mark: badgeMarkHtml(p.icon, BADGE_SIZE.large) || null,
     source: p.source ?? '',
     remote: isRemoteProfile(p), production: isProduction(/** @type {Tab} */ ({ profile: p.id, tags: p.tags ?? [] })),
   }));

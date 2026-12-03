@@ -247,7 +247,7 @@ function profileEditorHtml(p, editing) {
     </label>
     <div class="dialog-field">Badge
       <span class="seg" data-icon-choice>${PROFILE_ICONS.map(icon =>
-        `<button data-value="${icon}" data-no-enter class="${icon === p.icon ? 'on' : ''}">${badgeHtml({ icon })}</button>`).join('')}</span>
+        `<button data-value="${icon}" data-no-enter aria-label="${icon}" class="${icon === p.icon ? 'on' : ''}">${badgeHtml({ icon })}</button>`).join('')}</span>
     </div>
     <p class="dialog-note">Saved in settings.json without encryption. Keep passwords and tokens out of the variables;
       ssh keys, kubeconfig and cloud logins already work through the commands themselves.</p>

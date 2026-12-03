@@ -22,7 +22,7 @@
 .tag.mini { height: 15px; padding: 0 5px; font-size: 9.5px; }
 .tag.mini::before { display: none; }
 
-/* Shell badge: a tinted tile with a short monospace mark. */
+/* Shell badge: a tinted tile with its icon's picture in whole pixels (js/badgeicons.js), or a short monospace mark. */
 .badge {
   --tint: #c8c8c8;
   display: grid;
@@ -42,15 +42,20 @@
    (The larger sizes snap such a move to a whole pixel, which overshoots, so they keep the font's own place.) */
 .badge.small .badge-text { translate: -0.5px 0; }
 .badge[data-icon="powershell"] { --tint: #5aa9ff; }
-/* Claude Code running in the terminal (ui.js tabBadgeHtml): its spark in Claude's colour. */
+/* Claude Code running in the terminal (ui.js tabBadgeHtml): its mascot in Claude's colour. */
 .badge[data-icon="claude"] { --tint: #d97757; }
-.badge[data-icon="claude"] svg { width: 12px; height: 12px; }
-.badge.lg[data-icon="claude"] svg { width: 16px; height: 16px; }
-/* Codex: OpenAI's knot, black or white as the text is (ui.js draws it in whole pixels at its own size). */
+/* Codex: OpenAI's knot, black or white as the text is. */
 .badge[data-icon="codex"] { --tint: var(--text); }
 .badge[data-icon="cmd"] { --tint: #c8c8c8; }
 .badge[data-icon="bash"] { --tint: #f1724f; }
 .badge[data-icon="wsl"] { --tint: #f2a33a; }
+/* The agents on the roadmap (badgeicons.js ROADMAP_ICON), ready for when they come. */
+.badge[data-icon="anthropic"] { --tint: #e3c6a8; }
+.badge[data-icon="gemini"] { --tint: #8ab4ff; }
+.badge[data-icon="copilot"] { --tint: #c9b6ff; }
+.badge[data-icon="opencode"] { --tint: var(--text); }
+.badge[data-icon="hermes"] { --tint: #f0c674; }
+.badge[data-icon="acp"] { --tint: #a8b0bd; }
 
 /* ---- Pane drag and drop ---- */
 

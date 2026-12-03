@@ -108,10 +108,8 @@ form .button { flex: none; }
 .badge[data-icon="ssh"] { --tint: #76e3ea; }
 .badge[data-icon="serial"] { --tint: #f2cc60; }
 .badge[data-icon="bash"] { --tint: #f1724f; }
-/* Agents: the PC draws their marks (js/ui.js); Claude's spark scales, Codex's knot is whole pixels at its own size. */
+/* Agents: the PC draws every badge's picture in whole pixels at its own size (js/ui.js). */
 .badge[data-icon="claude"] { --tint: #d97757; }
-.badge[data-icon="claude"] svg { width: 16px; height: 16px; }
-.td-where .badge[data-icon="claude"] svg { width: 12px; height: 12px; }
 .badge[data-icon="codex"] { --tint: var(--text); }
 
 /* ---- The answer sheet (design D) ---- */
