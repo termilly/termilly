@@ -171,6 +171,11 @@ export const DOCK_AWAY = 'dock-away';
 export const DOCK_SIDE = Object.freeze({ right: 'right', left: 'left', top: 'top', bottom: 'bottom' });
 /** @param {string} side */
 export const isAcross = side => side === DOCK_SIDE.top || side === DOCK_SIDE.bottom;
+/**
+ * Which side of its anchor a popover opens on: below it, or to its right (a submenu). Left and above are for the title
+ * bar's buttons docked on the right or the bottom edge (js/popups.js).
+ */
+export const SIDE = Object.freeze({ below: 'below', right: 'right', left: 'left', above: 'above' });
 
 /**
  * The window's edge nearest a point (a bar or dock dragged there).

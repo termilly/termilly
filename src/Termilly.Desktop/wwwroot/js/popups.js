@@ -4,8 +4,9 @@
 // for the moment opens in the window it's for: its anchor's, else the one the user is in (js/windows.js).
 
 import { hereDoc, inEachDocument } from './windows.js';
-import { barSideOf, DOCK_SIDE } from './dom.js';
+import { barSideOf, DOCK_SIDE, SIDE } from './dom.js';
 import { SETTING_VALUES } from './constants.js';
+import { hangAsTab, isHung, onBarMoved, unhangTab, WINDOW_EDGE } from './menutab.js';
 
 /**
  * Where a popover shows: next to an element, a rectangle, or a point.
@@ -28,11 +29,8 @@ export const SEPARATOR = 'separator';
 /** The class of a menu a dropdown button opens (its items' width follows the button). */
 export const DROPDOWN_MENU = 'dropdown-menu';
 
-/**
- * Which side of its anchor a popover opens on: below it, or to its right (a submenu). Left and above are for the title
- * bar's buttons docked on the right or the bottom edge (awayFromBar).
- */
-export const SIDE = Object.freeze({ below: 'below', right: 'right', left: 'left', above: 'above' });
+/** Which side of its anchor a popover opens on (js/dom.js). */
+export { SIDE };
 /**
  * A popover below one of the title bar's buttons opens away from the edge they're docked on instead.
  * @type {Readonly<Record<string, string>>}
@@ -49,7 +47,7 @@ let restoreFocus = () => {};
 const GAP_BESIDE = 4;
 const GAP_BELOW = 6;
 /** How close a popover may come to the window's edges. */
-const EDGE = 8;
+const EDGE = WINDOW_EDGE;
 /** The edge a rectangle has and a point { x, y } doesn't: how place() tells them apart. */
 const RECT_EDGE = 'left';
 
@@ -78,7 +76,8 @@ export function openPopover(el, anchor, { side = SIDE.below, nested = false, onC
   anchorEl?.classList.add('open');
   keepWheel(el);
   const where = anchorEl && side === SIDE.below ? AWAY_FROM_BAR[barSideOf(anchorEl)] ?? side : side;
-  place(el, anchorEl ? anchorEl.getBoundingClientRect() : /** @type {DOMRect | { x: number, y: number }} */ (anchor), where);
+  // A title bar button's menu hangs from the bar as its tab (js/menutab.js); any other, or one with no room there, floats.
+  if (!hangAsTab(el, anchorEl, where)) place(el, anchorEl ? anchorEl.getBoundingClientRect() : /** @type {DOMRect | { x: number, y: number }} */ (anchor), where);
   stack.push({ el, anchorEl, onClose, dynamic, refocus: refocus ?? focusBackIn(el.ownerDocument), side: where });
 }
 
@@ -102,7 +101,9 @@ function focusBackIn(doc) {
  */
 export function placeAgain(el) {
   const entry = stack.find(e => e.el === el);
-  if (entry?.anchorEl?.isConnected) place(el, entry.anchorEl.getBoundingClientRect(), entry.side ?? SIDE.below);
+  if (!entry?.anchorEl?.isConnected) return;
+  const side = entry.side ?? SIDE.below;
+  if (!hangAsTab(el, entry.anchorEl, side)) place(el, entry.anchorEl.getBoundingClientRect(), side);
 }
 
 /** The popovers whose wheel is kept to them (keepWheel). */
@@ -165,6 +166,7 @@ function closeFrom(index) {
   for (const entry of closing) {
     entry.el.hidden = true;
     entry.anchorEl?.classList.remove('open');
+    unhangTab(entry.el, entry.anchorEl);
     if (entry.dynamic) entry.el.remove();
     entry.onClose?.();
   }
@@ -208,7 +210,11 @@ function place(el, rect, side) {
  */
 const viewOf = el => /** @type {Window} */ (el.ownerDocument.defaultView ?? window);
 
+/** A tab menu follows its button when the bar moves under it (js/menutab.js). */
+const followTabs = () => { for (const { el } of stack) if (isHung(el)) placeAgain(el); };
+
 inEachDocument(doc => {
+  onBarMoved(doc, followTabs);
   doc.addEventListener('mousedown', e => {
     if (!stack.length) return;
     const top = stack[stack.length - 1];

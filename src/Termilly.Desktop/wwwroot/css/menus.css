@@ -330,3 +330,53 @@ details[open] > summary .wn-caret { transform: rotate(90deg); }
 .switch[aria-checked="true"] span { transform: translateX(14px); }
 /* Workspace colours off (js/workspacelook.js): a workspace's swatch in a menu goes; a tag's stays. */
 :root.no-ws-dots .workspace-swatch { display: none; }
+
+/* ---- A title bar button's menu, hung from the bar as the button's tab (js/menutab.js) ---- */
+
+/* The open button takes the menu's colour and outline, open on the menu's side; ::after carries it across the bar to the
+   menu's edge, and the menu's ::before opens its outline where the tab joins. Inset shadows, not a border, so the icon
+   and the count on the button stay where they are. */
+.toolbar .tool.menu-tab {
+  --tab-line: var(--border-strong);
+  position: relative;
+  z-index: 1;
+  background: var(--raised);
+  color: var(--text);
+}
+.toolbar .tool.menu-tab::after { content: ""; position: absolute; background: var(--raised); }
+.toolbar .tool.menu-tab:is([data-tab-side="below"], [data-tab-side="above"])::after {
+  left: 0;
+  right: 0;
+  height: var(--tab-gap);
+  box-shadow: inset 1px 0 0 var(--tab-line), inset -1px 0 0 var(--tab-line);
+}
+.toolbar .tool.menu-tab:is([data-tab-side="right"], [data-tab-side="left"])::after {
+  top: 0;
+  bottom: 0;
+  width: var(--tab-gap);
+  box-shadow: inset 0 1px 0 var(--tab-line), inset 0 -1px 0 var(--tab-line);
+}
+.toolbar .tool.menu-tab[data-tab-side="below"] { border-radius: 7px 7px 0 0; box-shadow: inset 0 1px 0 var(--tab-line), inset 1px 0 0 var(--tab-line), inset -1px 0 0 var(--tab-line); }
+.toolbar .tool.menu-tab[data-tab-side="below"]::after { top: 100%; }
+.toolbar .tool.menu-tab[data-tab-side="above"] { border-radius: 0 0 7px 7px; box-shadow: inset 0 -1px 0 var(--tab-line), inset 1px 0 0 var(--tab-line), inset -1px 0 0 var(--tab-line); }
+.toolbar .tool.menu-tab[data-tab-side="above"]::after { bottom: 100%; }
+.toolbar .tool.menu-tab[data-tab-side="right"] { border-radius: 7px 0 0 7px; box-shadow: inset 1px 0 0 var(--tab-line), inset 0 1px 0 var(--tab-line), inset 0 -1px 0 var(--tab-line); }
+.toolbar .tool.menu-tab[data-tab-side="right"]::after { left: 100%; }
+.toolbar .tool.menu-tab[data-tab-side="left"] { border-radius: 0 7px 7px 0; box-shadow: inset -1px 0 0 var(--tab-line), inset 0 1px 0 var(--tab-line), inset 0 -1px 0 var(--tab-line); }
+.toolbar .tool.menu-tab[data-tab-side="left"]::after { right: 100%; }
+
+/* It fades in where it is: sliding in would part it from its tab. */
+.popover.tab-menu { animation: tab-menu-in 0.12s ease-out; }
+@keyframes tab-menu-in { from { opacity: 0; } }
+.popover.tab-menu::before { content: ""; position: absolute; background: var(--raised); }
+.popover.tab-menu:is([data-tab-side="below"], [data-tab-side="above"])::before { left: var(--tab-offset); width: calc(var(--tab-size) - 2px); height: 1px; }
+.popover.tab-menu:is([data-tab-side="right"], [data-tab-side="left"])::before { top: var(--tab-offset); width: 1px; height: calc(var(--tab-size) - 2px); }
+.popover.tab-menu[data-tab-side="below"]::before { top: -1px; }
+.popover.tab-menu[data-tab-side="above"]::before { bottom: -1px; }
+.popover.tab-menu[data-tab-side="right"]::before { left: -1px; }
+.popover.tab-menu[data-tab-side="left"]::before { right: -1px; }
+/* Square where the tab joins it. */
+.popover.tab-menu:is([data-tab-side="below"][data-tab-align="start"], [data-tab-side="right"][data-tab-align="start"]) { border-top-left-radius: 0; }
+.popover.tab-menu:is([data-tab-side="below"][data-tab-align="end"], [data-tab-side="left"][data-tab-align="start"]) { border-top-right-radius: 0; }
+.popover.tab-menu:is([data-tab-side="above"][data-tab-align="start"], [data-tab-side="right"][data-tab-align="end"]) { border-bottom-left-radius: 0; }
+.popover.tab-menu:is([data-tab-side="above"][data-tab-align="end"], [data-tab-side="left"][data-tab-align="end"]) { border-bottom-right-radius: 0; }
