@@ -406,7 +406,7 @@ function actsHtml(task, issue, isStep) {
   return `<span class="td-acts">
     ${current && offersImplement(current) ? implementButton(current, task) : ''}
     ${isStep ? '' : `<button type="button" class="pane-btn" data-td="${ACTION.edit}" title="Edit">${ICONS.rename}</button>`}
-    ${canIssue ? `<button type="button" class="pane-btn" data-td="${ACTION.issue}" title="Create GitHub issue">${ICONS.git}</button>` : ''}
+    ${canIssue ? `<button type="button" class="pane-btn" data-td="${ACTION.issue}" title="Create GitHub issue">${ICONS.issue}</button>` : ''}
     ${isStep ? '' : `<button type="button" class="pane-btn" data-td="${ACTION.remove}" title="Delete">${ICONS.trash}</button>`}
   </span>`;
 }
@@ -1097,7 +1097,7 @@ function pickTags(at) {
 function issueItems(task) {
   if (!task.issue) {
     const folder = folderOfList();
-    return folder && isOnGitHub(folder) ? [{ label: 'Create GitHub issue', icon: ICONS.git, action: () => beginIssue(task) }] : [];
+    return folder && isOnGitHub(folder) ? [{ label: 'Create GitHub issue', icon: ICONS.issue, action: () => beginIssue(task) }] : [];
   }
   const { url, number } = task.issue;
   return [
