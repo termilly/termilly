@@ -16,6 +16,7 @@ import { textBefore, pointAt, showRange } from './richcaret.js';
 import { modal, DIALOG_ERROR } from './dialogs.js';
 import { escapeHtml } from './ui.js';
 import { find, field, showError } from './dom.js';
+import { fragmentOf } from './patchdom.js';
 
 /** @typedef {import('./markdown.js').MdChunk} MdChunk */
 /** @typedef {import('./markdownlines.js').Edit} Edit */
@@ -111,9 +112,7 @@ export class RichEditor {
   #parse = html => this.#template(html).childNodes;
   /** @param {string} html */
   #template(html) {
-    const template = this.#doc.createElement('template');
-    template.innerHTML = html;
-    return template.content;
+    return fragmentOf(this.#doc, html);
   }
 
   /**

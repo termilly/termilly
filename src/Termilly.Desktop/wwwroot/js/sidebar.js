@@ -35,6 +35,7 @@ import { RENAME_INPUT_CLASS, RENAME_IN, shownName } from './rename.js';
 import { backgroundMenuItem } from './workspacebackground.js';
 import { runRowsHtml, waitingIn, onRunClick, onRunMenu, pageInFront, runInFront } from './teamrows.js';
 import { openNewMenu } from './newmenu.js';
+import { patchHtml } from './patchdom.js';
 
 /** The + on a workspace's row: drawn at its own 13px, an odd size, so its lines are on whole pixels and in the middle. */
 const ROW_PLUS = '<svg viewBox="0 0 13 13"><path d="M6.5 2v9M2 6.5h9"/></svg>';
@@ -198,7 +199,8 @@ export function render() {
   // A name being typed in the list stays: finishing it draws the list again.
   if (list.contains(document.activeElement) && document.activeElement?.classList.contains(RENAME_INPUT_CLASS)) return;
   document.body.classList.toggle(NO_WORKSPACES, !state.workspaces.length);
-  list.innerHTML = state.workspaces.map((ws, i) => {
+  // Patched, not replaced: the row under the pointer keeps its hover while spinners elsewhere redraw the list.
+  patchHtml(list, state.workspaces.map((ws, i) => {
     const active = ws.id === state.activeId;
     // Each workspace stays open or closed as the user left it, active or not (saved with the workspace).
     const open = !ws.collapsed;
@@ -216,14 +218,14 @@ export function render() {
         </div>
         ${open ? `<div class="tab-tree">${treeHtml(ws, tabs)}${runRowsHtml(ws)}</div>` : ''}
       </div>`;
-  }).join('');
+  }).join(''));
 
-  rail.innerHTML = state.workspaces.map(ws => `
+  patchHtml(rail, state.workspaces.map(ws => `
     <button class="rail-tile${ws.id === state.activeId ? ' active' : ''}${unreadCount(ws) ? ' unread' : ''}" data-ws="${escapeHtml(ws.id)}" style="--c:${cssColor(ws.color)}" aria-label="${escapeHtml(ws.name)}${unreadCount(ws) ? `, ${unreadCount(ws)} unread` : ''}">
       ${escapeHtml([...ws.name][0]?.toUpperCase() ?? '?')}
       ${wsActivityHtml(ws, 'mini rail-activity')}${hasAttention(ws) ? '<span class="attn"></span>' : ''}
       <span class="rail-count">${tabsOf(ws).length}</span>
-    </button>`).join('') + `<div class="rail-sep"></div>${remoteRailHtml()}<button class="rail-add" title="New workspace (Ctrl+Shift+N)">${RAIL_PLUS}</button>`;
+    </button>`).join('') + `<div class="rail-sep"></div>${remoteRailHtml()}<button class="rail-add" title="New workspace (Ctrl+Shift+N)">${RAIL_PLUS}</button>`);
 
   const ws = wsById(state.activeId);
   if (ws) {
@@ -282,9 +284,9 @@ function showFlyout(tile) {
   const i = state.workspaces.indexOf(ws);
   const tabs = tabsOf(ws);
   flyout.dataset.ws = ws.id;
-  flyout.innerHTML = `<div class="fly-head"><span class="ws-dot" style="background:${cssColor(ws.color)}"></span>${escapeHtml(ws.name)}
+  patchHtml(flyout, `<div class="fly-head"><span class="ws-dot" style="background:${cssColor(ws.color)}"></span>${escapeHtml(ws.name)}
       ${i < 9 ? `<span class="fly-key"><kbd>Ctrl</kbd><kbd>Alt</kbd><kbd>${i + 1}</kbd></span>` : ''}</div>
-    ${treeHtml(ws, tabs)}`;
+    ${treeHtml(ws, tabs)}`);
   const r = tile.getBoundingClientRect();
   flyout.style.left = `${r.right + 10}px`;
   flyout.style.top = `${Math.min(r.top - 6, innerHeight - flyout.offsetHeight - 8)}px`;
