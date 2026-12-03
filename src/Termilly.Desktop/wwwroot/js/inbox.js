@@ -1,8 +1,8 @@
 // @ts-check
 // The notification center's notes: what an agent said out of sight (waiting for the user, failed, finished), and what
 // schedules said. An entry stays, seen or dealt with, until the user clears it (its ×, or Clear); a terminal closed
-// takes its own with it. One key (Ctrl+Shift+J) goes to the next terminal that still needs the user. The sidebar that
-// shows them is js/inboxpanel.js.
+// takes its own with it, and a permission prompt goes once it's allowed or denied (js/inboxanswered.js). One key
+// (Ctrl+Shift+J) goes to the next terminal that still needs the user. The sidebar that shows them is js/inboxpanel.js.
 
 import { HOST, PAGE } from './protocol.js';
 import { onHost, send } from './host.js';
@@ -11,9 +11,10 @@ import { countText } from './ui.js';
 import { activityOf } from './store.js';
 import { focusedTab } from './panes.js';
 import { arriveAt } from './arrived.js';
-import { AGENT_STATE, CLAUDE_TOOL } from './constants.js';
+import { AGENT_STATE } from './constants.js';
 import { byId, find, TOOL_COUNT } from './dom.js';
 import { allQuestions, clearQuestions, watchQuestions, QUESTION_STATUS } from './questions.js';
+import { asksPermission, noteKey, withoutAnswered } from './inboxanswered.js';
 
 /**
  * A terminal that needs the user now, and how urgent it is (rank(): lower first).
@@ -21,7 +22,7 @@ import { allQuestions, clearQuestions, watchQuestions, QUESTION_STATUS } from '.
  */
 /**
  * An entry in the notification center: what the agent said, as it was then (key: the terminal, the state and when).
- * @typedef {{ key: string, tabId: string, state: string, activity: import('./store.js').Activity | null, detail: string, at: number }} Note
+ * @typedef {{ key: string, tabId: string, state: string, activity: import('./store.js').Activity | null, detail: string, at: number, permission: boolean }} Note
  */
 /**
  * What schedules said (js/schedules.js): a run needs no terminal, so these have none. A click opens its report.
@@ -83,16 +84,13 @@ export function inboxEntries() {
       || (/** @type {AgentInfo} */ (x.tab.agent).at ?? 0) - (/** @type {AgentInfo} */ (y.tab.agent).at ?? 0));
 }
 
-/** @param {Tab} tab */
-const keyOf = tab => `${tab.id}:${tab.agent?.state}:${tab.agent?.at ?? 0}`;
-
 /**
  * Whether a note is still news: its terminal still needs the user for it.
  * @param {Note} n
  */
 export function isLive(n) {
   const tab = state.tabs.get(n.tabId);
-  return !!tab && rank(tab) !== null && keyOf(tab) === n.key;
+  return !!tab && rank(tab) !== null && noteKey(tab) === n.key;
 }
 
 /** The notification center for the phones (js/phone.js): each note's terminal, what it said, when, and whether it's still news. */
@@ -130,7 +128,7 @@ export function addScheduleNote(note) {
  */
 export function entryDetail(tab) {
   const a = /** @type {AgentInfo} */ (tab.agent);
-  if (a.state === AGENT_STATE.needsInput && a.tool && a.tool !== CLAUDE_TOOL.askUserQuestion) return `Allow ${a.tool}?`;
+  if (asksPermission(a)) return `Allow ${a.tool}?`;
   if (a.state === AGENT_STATE.error) return a.reason || a.message || 'Stopped with an error';
   return a.message || (a.state === AGENT_STATE.done ? 'Finished' : 'Waiting for you');
 }
@@ -140,12 +138,12 @@ export function entryDetail(tab) {
  * @param {Tab} tab
  */
 function take(tab) {
-  const key = keyOf(tab);
+  const key = noteKey(tab);
   // Its terminal is gone already (its agent said its last word as it closed): no note for it.
   if (!state.tabs.has(tab.id)) return;
   if (rank(tab) === null || cleared.has(key) || notes.some(n => n.key === key)) return;
   const a = /** @type {AgentInfo} */ (tab.agent);
-  const note = { key, tabId: tab.id, state: a.state, activity: activityOf(tab), detail: entryDetail(tab), at: a.at ?? Date.now() };
+  const note = { key, tabId: tab.id, state: a.state, activity: activityOf(tab), detail: entryDetail(tab), at: a.at ?? Date.now(), permission: asksPermission(a) };
   notes = [note, ...notes.filter(n => n.tabId !== tab.id)];
 }
 
@@ -165,8 +163,25 @@ export function clear(keys) {
   emit(EVENTS.inbox);
 }
 
+/**
+ * What a terminal says now, as its note's key; null when it's gone (EVENTS.tabClosed drops its notes).
+ * @param {string} tabId
+ */
+function keyNow(tabId) {
+  const tab = state.tabs.get(tabId);
+  return tab ? noteKey(tab) : null;
+}
+
+/** Drops the permission prompts already allowed or denied; true when there were any. */
+function dropAnswered() {
+  const before = notes.length;
+  notes = withoutAnswered(notes, keyNow);
+  return notes.length !== before;
+}
+
 /** Takes in what the terminals say now, and shows how many notes there are on the button and the taskbar. */
 function refresh() {
+  dropAnswered();
   for (const tab of state.tabs.values()) take(tab);
   const size = notes.length + scheduleNotes.length + allQuestions().length;
   count.textContent = countText(size);
@@ -193,7 +208,14 @@ export function jumpToNext() {
 onHost(HOST.agentsNext, () => jumpToNext());
 
 // Taken as the agent says it, before the user sees it and it's dealt with (markSeen).
-on(EVENTS.agent, take);
+on(EVENTS.agent, tab => {
+  // An answered permission goes at once, so the phone (also told of EVENTS.agent) doesn't still show it.
+  if (dropAnswered()) {
+    refresh();
+    emit(EVENTS.inbox);
+  }
+  take(tab);
+});
 on(EVENTS.tabClosed, tab => {
   notes = notes.filter(n => n.tabId !== tab.id);
   for (const key of cleared) if (key.startsWith(`${tab.id}:`)) cleared.delete(key);

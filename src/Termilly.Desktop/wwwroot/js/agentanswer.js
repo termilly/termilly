@@ -6,7 +6,8 @@
 import { PAGE } from './protocol.js';
 import { send } from './host.js';
 import { state } from './store.js';
-import { AGENT_STATE, CLAUDE_TOOL } from './constants.js';
+import { AGENT_STATE } from './constants.js';
+import { asksPermission } from './inboxanswered.js';
 import { agentInput } from './terminals.js';
 import { beforeEnter } from './api.js';
 
@@ -32,7 +33,7 @@ const WAITING_STATES = new Set([AGENT_STATE.needsInput, AGENT_STATE.attention, A
  * Waiting on a permission prompt (not a question, which needs typing).
  * @param {Tab} tab
  */
-export const awaitsPermission = tab => tab.agent?.state === AGENT_STATE.needsInput && !!tab.agent.tool && tab.agent.tool !== CLAUDE_TOOL.askUserQuestion;
+export const awaitsPermission = tab => asksPermission(tab.agent);
 
 /**
  * Whether its agent waits for the user: a permission, a question, its attention, or after an error.
