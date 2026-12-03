@@ -100,6 +100,12 @@ export function readMenu(lines, { screenTop = 0, startsAt = PROMPT_START.either 
   return { title, context, choices, whole, start: start < screenTop ? -1 : start - screenTop, prompt, shortened: prompt.some(line => SHORTENED.test(line.trim())) };
 }
 
+/**
+ * The line the last menu's first choice ("1.") is on, without the box it may be drawn in; -1 when there's none.
+ * @param {string[]} lines
+ */
+export const firstChoiceLine = lines => lastFirstChoice(lines.map(clean));
+
 /** The line Codex draws for the rows it left out of a prompt too tall for its terminal ("[… 12 lines] ctrl+a view all"). */
 const SHORTENED = /^\[… \d+ lines?\]/;
 
