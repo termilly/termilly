@@ -1,0 +1,120 @@
+using System.IO;
+using Termilly.Desktop.Teams;
+
+namespace Termilly.Desktop.Tests;
+
+/// <summary>Finishing a run on a real repository: what it changed, merging the team branch into yours and undoing it, the summary saved.</summary>
+public sealed class TeamFinishGitTests : IDisposable
+{
+    private readonly string _root = Path.Combine(Path.GetTempPath(), $"termilly-teamfinish-{Guid.NewGuid():N}");
+    private readonly TeamGit _git = new(TestServices.Git, TestServices.Runner);
+    private readonly TeamFinishGit _finish = new(TestServices.Git, TestServices.GitRunner, null!);
+    private string Repo => Path.Combine(_root, "app");
+    private readonly string _landing;
+
+    public TeamFinishGitTests()
+    {
+        Directory.CreateDirectory(Repo);
+        Git(Repo, "init", "-q", "-b", "main");
+        Git(Repo, "config", "user.email", "test@example.com");
+        Git(Repo, "config", "user.name", "Test");
+        Commit(Repo, "readme.md", "hi");
+        _landing = _git.StartTeamBranch(Repo, "team/x", "main");
+    }
+
+    private static string Git(string folder, params string[] args) => TestServices.Git.Text(folder, args);
+
+    private static void Commit(string folder, string file, string text)
+    {
+        File.WriteAllText(Path.Combine(folder, file), text);
+        Git(folder, "add", ".");
+        Git(folder, "commit", "-q", "-m", file);
+    }
+
+    public void Dispose()
+    {
+        try
+        {
+            foreach (var file in Directory.EnumerateFiles(_root, "*", SearchOption.AllDirectories))
+            {
+                File.SetAttributes(file, FileAttributes.Normal);
+            }
+            Directory.Delete(_root, recursive: true);
+        }
+        catch (IOException)
+        {
+        }
+    }
+
+    [Fact]
+    public async Task An_accepted_task_says_what_it_changed()
+    {
+        var task = _git.AddTaskWorktree(Repo, "team/x-1", "team/x");
+        Commit(task, "one.txt", "a\nb\n");
+
+        var outcome = await _git.LandAsync(_landing, "team/x-1", "#1", "");
+
+        Assert.Equal(new ChangeCount(1, 2, 0), outcome.Changes);
+    }
+
+    [Fact]
+    public void What_the_team_branch_changed_counts_from_where_it_left_your_branch()
+    {
+        Commit(_landing, "one.txt", "a\nb\n");
+        Commit(_landing, "readme.md", "hello");
+        Commit(Repo, "yours.txt", "moved on meanwhile");
+
+        Assert.Equal(new ChangeCount(2, 3, 1), _finish.Changes(Repo, "main", "team/x"));
+    }
+
+    [Fact]
+    public void The_team_branch_merges_into_your_branch_where_it_is_checked_out_and_undo_puts_it_back()
+    {
+        Commit(_landing, "one.txt", "one");
+        var before = Git(Repo, "rev-parse", "HEAD");
+        Assert.True(_finish.CanMerge(Repo, "main", "team/x").Ok);
+
+        var merged = _finish.Merge(Repo, "main", "team/x", "Merge team/x");
+
+        Assert.Equal(before, merged.Before);
+        Assert.True(File.Exists(Path.Combine(Repo, "one.txt")));
+        Assert.Equal(merged.Commit, Git(Repo, "rev-parse", "HEAD"));
+        _finish.UndoMerge(Repo, merged);
+        Assert.Equal(before, Git(Repo, "rev-parse", "HEAD"));
+        Assert.False(File.Exists(Path.Combine(Repo, "one.txt")));
+    }
+
+    [Fact]
+    public void Undo_is_refused_once_your_branch_moved_on()
+    {
+        Commit(_landing, "one.txt", "one");
+        var merged = _finish.Merge(Repo, "main", "team/x", "Merge team/x");
+        Commit(Repo, "later.txt", "later");
+
+        Assert.Throws<TeamRuleException>(() => _finish.UndoMerge(Repo, merged));
+    }
+
+    [Fact]
+    public void It_says_why_it_cant_merge_your_branch_isnt_checked_out_or_it_conflicts()
+    {
+        Commit(_landing, "readme.md", "team's");
+        Commit(Repo, "readme.md", "yours");
+        Assert.False(_finish.CanMerge(Repo, "main", "team/x").Ok);
+
+        Git(Repo, "checkout", "-q", "-b", "other");
+        var why = _finish.CanMerge(Repo, "main", "team/x");
+        Assert.False(why.Ok);
+        Assert.Contains("other", why.Why, StringComparison.Ordinal);
+        Assert.Throws<TeamRuleException>(() => _finish.Merge(Repo, "main", "team/x", "Merge team/x"));
+    }
+
+    [Fact]
+    public void The_summary_is_committed_on_the_team_branch_in_its_folder()
+    {
+        _finish.SaveFile(_landing, "docs/team-runs/2026-12-03-x.md", "# x\n", "Team x: summary");
+
+        Assert.Equal("# x\n", File.ReadAllText(Path.Combine(_landing, "docs", "team-runs", "2026-12-03-x.md")).Replace("\r\n", "\n", StringComparison.Ordinal));
+        Assert.Contains("docs/team-runs/2026-12-03-x.md", Git(_landing, "show", "--name-only", "--format=", "HEAD"), StringComparison.Ordinal);
+        Assert.Empty(Git(_landing, "status", "--porcelain"));
+    }
+}

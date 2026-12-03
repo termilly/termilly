@@ -65,7 +65,7 @@ public sealed class TeamApiTests
     public TeamApiTests()
     {
         var quiet = new Quiet();
-        _engine = new TeamEngine(new Teams(), new Runs(), new NoTerminals(), new Git(), quiet, quiet, TimeProvider.System);
+        _engine = new TeamEngine(new Teams(), new Runs(), new NoTerminals(), new Git(), quiet, quiet, TimeProvider.System, null!);
         _api = new TeamApi(_engine);
         _run = _engine.Start(new RunStart(BuiltInTeams.FullId, "Export pages", "D:/repo", "", "", false, null));
         _engine.MemberOpened(_run.Id, "orchestrator", "p1");
@@ -110,5 +110,22 @@ public sealed class TeamApiTests
         var stranger = _api.Handle(new JsonObject { [ApiFields.Method] = ApiMethods.TeamBoard, [ApiFields.From] = "p9" });
         Assert.Contains("isn't a member", stranger.Error);
         Assert.Contains("Export pages", Call(ApiMethods.TeamBoard, []).Text);
+    }
+    [Fact]
+    public void Looks_done_takes_whether_the_goal_is_met_a_sentence_per_task_and_what_was_noticed()
+    {
+        var said = TeamApi.SummaryOf(new JsonObject
+        {
+            [ApiFields.Summary] = "Pages export as Markdown",
+            [ApiFields.Met] = false,
+            [ApiFields.Tasks] = new JsonArray(new JsonObject { [ApiFields.Number] = 2, [ApiFields.Says] = "The menu has Save as Markdown." }),
+            [ApiFields.Noticed] = """["Pictures aren't copied."]""",
+        });
+
+        Assert.Equal("Pages export as Markdown", said.Text);
+        Assert.False(said.Met);
+        Assert.Equal([new TaskNote(2, "The menu has Save as Markdown.")], said.Tasks);
+        Assert.Equal(["Pictures aren't copied."], said.Noticed);
+        Assert.True(TeamApi.SummaryOf(new JsonObject { [ApiFields.Summary] = "Done" }).Met); // met unless it says not
     }
 }

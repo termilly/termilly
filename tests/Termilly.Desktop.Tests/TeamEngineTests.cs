@@ -5,7 +5,7 @@ using Xunit;
 namespace Termilly.Desktop.Tests;
 
 /// <summary>A team run end to end, with fake terminals, git and clock: who starts when, what's typed where, what waits on you.</summary>
-public sealed class TeamEngineTests
+public sealed partial class TeamEngineTests
 {
     private sealed class Clock : TimeProvider
     {
@@ -118,7 +118,7 @@ public sealed class TeamEngineTests
     private readonly Todo _todo = new();
     private readonly TeamEngine _engine;
 
-    public TeamEngineTests() => _engine = new TeamEngine(new Teams(), new Runs(), _terms, _git, _view, _todo, _clock);
+    public TeamEngineTests() => _engine = new TeamEngine(new Teams(), new Runs(), _terms, _git, _view, _todo, _clock, _finish);
 
     private TeamRun Start(string team = BuiltInTeams.FullId) =>
         _engine.Start(new RunStart(team, "Notepad pages can be saved as Markdown files", "D:/repo", "", "npm run check", Show: false, new RunTodo("todo1", "w1")));
@@ -858,7 +858,7 @@ public sealed class TeamEngineTests
         _engine.Resume(run.Id);
         // What waited goes with the prompt it resumes on: said once, not left for a turn's end that may not come.
         var resumed = Assert.Single(_terms.Opened, o => o.Member == "orchestrator");
-        Assert.Contains("Every task has landed", resumed.Prompt);
+        Assert.Contains("Every task is accepted", resumed.Prompt);
         Assert.Empty(run.Pending);
     }
 

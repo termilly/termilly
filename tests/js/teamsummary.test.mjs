@@ -1,0 +1,81 @@
+// Tests for a run's Summary view (src/Termilly.Desktop/wwwroot/js/teamsummary.js, research/mockups/team-finish): what
+// was done, then where the changes go and Finish the run; while it finishes the same column shows each step, then
+// what was done, with Undo the merge and Close the run.
+// Run with: node --test tests/js/teamsummary.test.mjs
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+
+globalThis.window = /** @type {any} */ ({ addEventListener() {}, external: { receiveMessage() {}, sendMessage() {} } });
+globalThis.document = /** @type {any} */ ({ documentElement: { dataset: {} }, addEventListener() {}, querySelector: () => null, querySelectorAll: () => [] });
+
+const { summaryHtml, defaultChoice } = await import('../../src/Termilly.Desktop/wwwroot/js/teamsummary.js');
+const { FINISH_CHANGES, FINISH_STEP_STATE, FINISH_STEP_KIND } = await import('../../src/Termilly.Desktop/wwwroot/js/constants.js');
+
+/** A run whose one task was accepted and whose summary is in. */
+function run(over = {}) {
+  return {
+    id: 'r1', name: 'Notepad export', goal: 'Pages export as Markdown', baseBranch: 'main', teamBranch: 'team/notepad-export', check: 'npm test',
+    state: 'running', started: '2026-12-03T14:02:00Z', cost: 6.2, checkedAt: '2026-12-03T15:08:00Z',
+    team: { name: 'Full team', costLimit: 15 }, todo: { task: 't1', owner: 'w1' }, alsoTodo: [],
+    tasks: [{ number: 1, title: 'Export a page', state: 'landed', commit: 'c19a0021ff', rounds: 1, member: null, changes: { files: 3, added: 142, removed: 3 } }],
+    members: [{ id: 'orchestrator', name: 'Orchestrator', agent: 'claude', cost: 1.9 }],
+    summary: { met: true, text: 'All done', tasks: [{ number: 1, says: 'A page is written out.' }], noticed: ['Pictures aren\'t copied.'],
+      total: { files: 3, added: 142, removed: 3 }, merge: { ok: true, why: '' }, at: '2026-12-03T15:10:00Z' },
+    finish: null,
+    ...over,
+  };
+}
+
+test('before finishing: the summary, the three places the changes can go, the ticks and Finish the run', () => {
+  const r = run();
+  const html = summaryHtml(r, defaultChoice(r));
+  for (const words of ['The goal is met', 'A page is written out.', 'Pictures aren', 'Merge into main', 'Open a pull request', 'Keep the branch',
+    'Remove the run\'s worktrees', 'Mark the To do tasks done', 'Save the summary in the repository', 'Finish the run']) {
+    assert.ok(html.includes(words), `missing: ${words}`);
+  }
+  assert.match(html, new RegExp(`value="${FINISH_CHANGES.merge}" checked`));
+});
+
+test('when it can\'t merge, it says why and a pull request is picked instead', () => {
+  const r = run({ summary: { ...run().summary, merge: { ok: false, why: 'Your folder has other checked out' } } });
+  const choice = defaultChoice(r);
+  assert.equal(choice.changes, FINISH_CHANGES.pullRequest);
+  const html = summaryHtml(r, choice);
+  assert.ok(html.includes('Your folder has other checked out'));
+  assert.match(html, new RegExp(`value="${FINISH_CHANGES.merge}" disabled`));
+});
+
+test('a goal that isn\'t met says so first', () => {
+  assert.ok(summaryHtml(run({ summary: { ...run().summary, met: false } }), defaultChoice(run())).includes('The goal isn\'t met'));
+});
+
+test('a run with no To do task has nothing to mark done', () => {
+  const r = run({ todo: null });
+  assert.ok(!summaryHtml(r, defaultChoice(r)).includes('Mark the To do tasks done'));
+  assert.equal(defaultChoice(r).tickTodo, false);
+});
+
+/** @param {string} kind @param {string} st @param {string} text */
+const step = (kind, st, text) => ({ kind, state: st, text, detail: '' });
+
+test('while it finishes, the same column shows each step as it happens', () => {
+  const r = run({ state: 'finished', finish: { ended: false, undone: false, mergeCommit: null, steps: [
+    step(FINISH_STEP_KIND.merge, FINISH_STEP_STATE.done, 'Merged into main'), step(FINISH_STEP_KIND.todo, FINISH_STEP_STATE.doing, 'Marking the To do tasks done'),
+    step(FINISH_STEP_KIND.worktrees, FINISH_STEP_STATE.waiting, 'Remove the run\'s worktrees')] } });
+  const html = summaryHtml(r, defaultChoice(r));
+  assert.ok(html.includes('Finishing'));
+  assert.ok(html.includes('Merged into main'));
+  assert.ok(html.includes(`sdo-${FINISH_STEP_STATE.doing}`));
+  assert.ok(!html.includes('Open a pull request'));
+});
+
+test('once finished: what was done, Undo the merge while it can be, and Close the run', () => {
+  const finished = (/** @type {boolean} */ undone) => run({ state: 'finished', finish: { ended: true, undone, mergeCommit: 'm1',
+    steps: [step(FINISH_STEP_KIND.merge, FINISH_STEP_STATE.done, 'Merged into main')] } });
+  const html = summaryHtml(finished(false), defaultChoice(run()));
+  assert.ok(html.includes('Done'));
+  assert.ok(html.includes('Undo the merge'));
+  assert.ok(html.includes('Close the run'));
+  assert.ok(!html.includes('Finish the run'));
+  assert.ok(!summaryHtml(finished(true), defaultChoice(run())).includes('Undo the merge'));
+});
