@@ -93,6 +93,27 @@ const caretBesideKept = (app, after) => app.eval((t, after) => {
 /** A heading button clicked, as the row does. */
 const pickHeading = (app, level) => app.click(`[data-heading="${level}"]`);
 
+/** Every block in Rich selected, from the first word's start to the last word's end, as dragging over them does. */
+const selectAllBlocks = app => app.eval(t => {
+  const el = t.$('.np-preview');
+  const walker = el.ownerDocument.createTreeWalker(el, globalThis.NodeFilter.SHOW_TEXT, {
+    acceptNode: n => (n.nodeValue.trim() ? globalThis.NodeFilter.FILTER_ACCEPT : globalThis.NodeFilter.FILTER_SKIP),
+  });
+  const first = walker.nextNode();
+  let last = first;
+  for (let node = first; node; node = walker.nextNode()) last = node;
+  const range = el.ownerDocument.createRange();
+  range.setStart(first, 0);
+  range.setEnd(last, last.nodeValue.length);
+  el.focus();
+  el.ownerDocument.getSelection().removeAllRanges();
+  el.ownerDocument.getSelection().addRange(range);
+  el.dispatchEvent(new globalThis.MouseEvent('mouseup', { bubbles: true }));
+});
+
+/** The heading buttons showing pressed, by level. */
+const pressedHeadings = app => app.eval(t => t.$$('[data-heading][aria-pressed="true"]').map(b => Number(b.dataset.heading)));
+
 /** The toasts gone, so the next refusal shows a toast of its own. */
 const clearToasts = app => app.eval(t => { for (const toast of t.$$('.toast')) toast.remove(); });
 
@@ -110,6 +131,26 @@ test('Rich: typing writes back only the block typed in; a pasted heading stands 
     await caretAfter(app, 'def');
     await paste(app, '<span>, <b>more</b></span>', ', more');
     assert.equal(await pageText(app), '* star item\n\nabcx\n\n## Title\n\ndef, **more**\n');
+    failed = false;
+  } finally {
+    await app?.stop({ failed });
+  }
+});
+
+test('Rich: a heading button reads the whole selection: H2, a paragraph, H2 shows none pressed, H2 sets all, again takes all off', async () => {
+  let app, failed = true;
+  try {
+    app = await startApp({ name: 'notepad-rich-headings' });
+    await app.waitFor('.xterm');
+    await openRich(app, '## one\n\ntwo\n\n## three\n');
+    await selectAllBlocks(app);
+    await until(async () => (await pressedHeadings(app)).length === 0, 'no heading pressed over mixed lines');
+    await pickHeading(app, 2);
+    await until(async () => (await pageText(app)) === '## one\n\n## two\n\n## three\n', 'Heading 2 set on every line');
+    await selectAllBlocks(app);
+    await until(async () => (await pressedHeadings(app)).join() === '2', 'H2 pressed once every line is Heading 2');
+    await pickHeading(app, 2);
+    await until(async () => (await pageText(app)) === 'one\n\ntwo\n\nthree\n', 'H2 again turns every line back to a paragraph');
     failed = false;
   } finally {
     await app?.stop({ failed });

@@ -11,7 +11,7 @@ import { markdownChunks } from './markdown.js';
 import { htmlMarkdown, htmlMarkdownPaste } from './htmlmarkdown.js';
 import { joinPieces, shownAt, sourceAt, writesBack, linkAround, unlink, addLink, linkable, insertMarkdown, editKeepsBlocks } from './richtext.js';
 import { editHistory } from './edithistory.js';
-import { MIXED_HEADINGS } from './markdownedit.js';
+import { headingLevelOf, PARAGRAPH } from './markdownedit.js';
 import { textBefore, pointAt, showRange } from './richcaret.js';
 import { modal, DIALOG_ERROR } from './dialogs.js';
 import { escapeHtml } from './ui.js';
@@ -31,7 +31,6 @@ const EDITING_CLASS = 'md-editing';
 const KEEP_TITLE = 'Edit this part in Source';
 const TASK_CLASS = 'md-task';
 const CHECKBOX = 'input[type="checkbox"]';
-const HEADINGS = 'h1, h2, h3, h4, h5, h6';
 const CODE_BLOCK = 'pre';
 const LIST_ITEM = 'li';
 const HTML_TYPE = 'text/html';
@@ -249,16 +248,13 @@ export class RichEditor {
     return this.selected()?.start ?? null;
   }
 
-  /** The heading level the selection is in: 0 for none, MIXED_HEADINGS when its ends differ. */
+  /**
+   * The heading level of the selected lines, read from the same Markdown a heading button changes: PARAGRAPH for none,
+   * MIXED_HEADINGS when they differ anywhere in the selection, not just at its ends.
+   */
   headingLevel() {
-    const range = this.#on ? this.#currentRange() : null;
-    if (!range) return 0;
-    const level = (/** @type {Node} */ node) => {
-      const heading = elementOf(node)?.closest(HEADINGS);
-      return heading && this.el.contains(heading) ? Number(heading.nodeName.slice(1)) : 0;
-    };
-    const start = level(range.startContainer);
-    return start === level(range.endContainer) ? start : MIXED_HEADINGS;
+    const sel = this.selected();
+    return sel ? headingLevelOf(sel.text, sel.start, sel.end) : PARAGRAPH;
   }
 
   /**
