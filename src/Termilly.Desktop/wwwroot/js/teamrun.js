@@ -83,10 +83,13 @@ const view = {
   /** @type {string} */ mode: RUN_VIEW.map,
   /** Activity folded to its heading. */
   folded: false,
-  /** Activity under the Summary (its own: folded until you open it there), and its filter. */
-  /** @type {{ folded: boolean, filter: string }} */
-  summaryActivity: { folded: true, filter: ACT_FILTER.all },
 };
+
+/** @typedef {{ folded: boolean, filter: string }} SummaryActivity */
+/** Activity under each run's Summary (folded until you open it there), and its filter. @type {Map<string, SummaryActivity>} */
+const summaryActivities = new Map();
+/** @param {string} run @returns {SummaryActivity} */
+const summaryActivityOf = run => summaryActivities.get(run) ?? { folded: true, filter: ACT_FILTER.all };
 
 /**
  * Builds the run view's parts in `main`, once per run shown; the terminals' place is made once and kept.
@@ -148,15 +151,24 @@ export function drawRun(main, run, { all }) {
  * @param {import('./teamstate.js').TeamRun} run
  */
 function drawSummary(el, run) {
+  const activity = summaryActivityOf(run.id);
   const scrolled = el.querySelector(SUMMARY_SCROLLS)?.scrollTop ?? 0;
-  const acts = el.querySelector(SUMMARY_ACTIVITY);
-  // Activity keeps its place, or stays at its end (the newest in view) when it was there or just opened.
-  const actsAt = acts && acts.scrollHeight - acts.scrollTop - acts.clientHeight >= AT_END_PX ? acts.scrollTop : null;
-  el.innerHTML = summaryHtml(run, choiceOf(run), view.summaryActivity);
+  const acts = /** @type {HTMLElement | null} */ (el.querySelector(SUMMARY_ACTIVITY));
+  // Activity keeps its place, or goes to its end (the newest in view): when it was there, just opened, or filtered anew.
+  const sameList = acts?.dataset.filter === activity.filter;
+  const actsAt = acts && sameList && acts.scrollHeight - acts.scrollTop - acts.clientHeight >= AT_END_PX ? acts.scrollTop : null;
+  const focused = /** @type {HTMLElement | null} */ (el.querySelector('[data-tm]:focus'));
+  el.innerHTML = summaryHtml(run, choiceOf(run), activity);
   const again = el.querySelector(SUMMARY_SCROLLS);
   if (again) again.scrollTop = scrolled;
-  const actsAgain = el.querySelector(SUMMARY_ACTIVITY);
-  if (actsAgain) actsAgain.scrollTop = actsAt ?? actsAgain.scrollHeight;
+  const actsAgain = /** @type {HTMLElement | null} */ (el.querySelector(SUMMARY_ACTIVITY));
+  if (actsAgain) {
+    actsAgain.dataset.filter = activity.filter;
+    actsAgain.scrollTop = actsAt ?? actsAgain.scrollHeight;
+  }
+  // The button you were on (Enter on Activity, a filter) keeps the keyboard.
+  const filter = focused?.dataset.filter ? `[data-filter="${focused.dataset.filter}"]` : '';
+  if (focused) /** @type {HTMLElement | null} */ (el.querySelector(`[data-tm="${focused.dataset.tm}"]${filter}`))?.focus();
 }
 
 /**
@@ -274,8 +286,8 @@ export function clickRun(run, target, redraw) {
   if (what === PAGE_ACT.needs) return emit(EVENTS.openInbox, { teams: true }), null;
   if (clickSummary(run, button, what)) return null;
   if (what === ACT_CLICK.fold || what === ACT_CLICK.filter) {
-    const activity = view.summaryActivity;
-    view.summaryActivity = what === ACT_CLICK.fold ? { ...activity, folded: !activity.folded } : { ...activity, filter: button.dataset.filter ?? ACT_FILTER.all };
+    const activity = summaryActivityOf(run.id);
+    summaryActivities.set(run.id, what === ACT_CLICK.fold ? { ...activity, folded: !activity.folded } : { ...activity, filter: button.dataset.filter ?? ACT_FILTER.all });
     redraw();
     return null;
   }
