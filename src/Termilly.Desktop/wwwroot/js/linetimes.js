@@ -38,6 +38,8 @@ export class LineTimes {
     this.anchor = null;
     /** The row the anchor was on at the last look. */
     this.anchorRow = 0;
+    /** @type {number | null} A row to put the anchor on once the normal screen is back (none can be put on it before). */
+    this.pendingAnchor = null;
     const normal = () => term.buffer.active === term.buffer.normal;
     this.subscriptions = [
       term.onWriteParsed(() => this.written()),
@@ -76,6 +78,7 @@ export class LineTimes {
   written() {
     const buffer = this.term.buffer.normal;
     if (this.term.buffer.active !== buffer) return; // a full-screen program's own screen
+    if (this.pendingAnchor !== null) this.placeAnchor(this.pendingAnchor);
     const feeds = this.feeds;
     this.feeds = 0;
     this.sync();
@@ -89,8 +92,9 @@ export class LineTimes {
     }
     const cursor = buffer.baseY + buffer.cursorY;
     const last = this.lastWritten(this.rows.length);
-    // Line feeds end on the last row written, or above the cursor when blank rows follow it.
-    if (lost) this.numberBack(last, this.cursorNumber + feeds + Math.min(0, last - cursor));
+    // Line feeds end on the last row written, or above the cursor when blank rows follow it. The cursor may also have
+    // moved down without any: the last row written is a line at least.
+    if (lost) this.numberBack(last, Math.max(this.count + 1, this.cursorNumber + feeds + Math.min(0, last - cursor)));
     else this.numberOn(last);
     this.cursorNumber = this.count + Math.max(0, cursor - last);
     this.placeAnchor(last);
@@ -128,6 +132,7 @@ export class LineTimes {
    * @param {number} number
    */
   numberBack(last, number) {
+    if (last < 0) return; // nothing written yet
     const at = this.now();
     const buffer = this.term.buffer.normal;
     const first = this.count + 1;
@@ -146,8 +151,13 @@ export class LineTimes {
   placeAnchor(last) {
     this.anchor?.dispose();
     this.anchor = null;
+    this.pendingAnchor = null;
     if (last < 0) return;
     const buffer = this.term.buffer.normal;
+    if (this.term.buffer.active !== buffer) {
+      this.pendingAnchor = last; // xterm puts markers on the screen in use: a full-screen program's
+      return;
+    }
     let start = last;
     while (start > 0 && buffer.getLine(start)?.isWrapped) start--;
     this.anchor = this.term.registerMarker(start - (buffer.baseY + buffer.cursorY));
@@ -159,7 +169,7 @@ export class LineTimes {
    * the anchor: xterm misplaces markers when a narrower terminal also drops lines off the top.)
    */
   resized() {
-    if (!this.anchor || this.lost) return;
+    if ((!this.anchor && this.pendingAnchor === null) || this.lost) return;
     const buffer = this.term.buffer.normal;
     const lines = this.rows.filter(Boolean);
     const last = this.lastWritten(0);
@@ -174,6 +184,7 @@ export class LineTimes {
   reset() {
     this.anchor?.dispose();
     this.anchor = null;
+    this.pendingAnchor = null;
     this.rows = [];
     this.lost = false;
     this.cleared = false;

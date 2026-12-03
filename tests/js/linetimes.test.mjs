@@ -156,6 +156,23 @@ test('rows the first output jumped over get no number', async () => {
   assert.deepEqual(allNumbers(term, times), [null, null, null, 1]);
 });
 
+test('text the cursor then jumped below (with no line feed) is numbered', async () => {
+  const { term, times } = terminal();
+  await write(term, 'hello\x1b[4;1H');
+  assert.deepEqual(allNumbers(term, times), [1, null, null, null]);
+});
+
+test('a resize while a full-screen program has the screen keeps the lines under it numbered', async () => {
+  const { term, times } = terminal({ scrollback: 100 });
+  await write(term, lines(1, 2));
+  await write(term, '\x1b[?1049hfull');
+  term.resize(WIDE_COLS, ROWS);
+  await write(term, '\x1b[?1049l');
+  await write(term, '\r\nline 3');
+  assertNumbersMatchText(term, times);
+  assert.deepEqual(allNumbers(term, times).slice(0, 3), [1, 2, 3]);
+});
+
 test('a smaller scrollback drops lines off the top with no output after it', async () => {
   const { term, times } = terminal();
   await write(term, lines(1, 6));

@@ -27,7 +27,7 @@ export const LINE_INFO_LABEL = 'Time and line numbers';
 /** @param {Tab} tab */
 const shown = tab => tab.timeAndLineNumbers === true;
 
-/** @typedef {{ times: LineTimes, column: HTMLElement, fit: () => void, frame: number, sizedFor: string }} View */
+/** @typedef {{ times: LineTimes, column: HTMLElement, fit: () => void, frame: number, frameWindow: Window | null, sizedFor: string }} View */
 /** @type {WeakMap<Tab, View>} */
 const views = new WeakMap();
 
@@ -53,12 +53,15 @@ export function wireLineInfo(tab, term, fit) {
   column.className = COLUMN;
   term.element.append(column);
   /** @type {View} */
-  const view = { times: new LineTimes(term, Date.now), column, fit, frame: 0, sizedFor: '' };
+  const view = { times: new LineTimes(term, Date.now), column, fit, frame: 0, frameWindow: null, sizedFor: '' };
   views.set(tab, view);
   // Drawn by the frame of the window it's in (a detached terminal has its own), and not while it has no column.
+  // A frame asked of a window the terminal has left (a detached window closed) may never come: ask the new one.
   const later = () => {
-    if (view.frame || !shown(tab) || tab.phoneSize) return;
     const win = term.element.ownerDocument.defaultView ?? window;
+    if ((view.frame && view.frameWindow === win) || !shown(tab) || tab.phoneSize) return;
+    if (view.frame) view.frameWindow?.cancelAnimationFrame(view.frame);
+    view.frameWindow = win;
     view.frame = win.requestAnimationFrame(() => { view.frame = 0; draw(tab, term); });
   };
   term.onRender(later);
