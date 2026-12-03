@@ -369,8 +369,8 @@ details[open] > summary .wn-caret { transform: rotate(90deg); }
 .popover.tab-menu { animation: tab-menu-in 0.12s ease-out; }
 @keyframes tab-menu-in { from { opacity: 0; } }
 /* Its shadow stays off the side it hangs from: it would fall on the tab (the menu lies over it) and shade it darker than
-   the menu. That side is against the bar, where no shadow is wanted. The room is more than the shadow reaches (base.css). */
-.popover.tab-menu { --shadow-room: 64px; }
+   the menu. That side is against the bar, where no shadow is wanted. The room is more than the shadow reaches (base.css; WebKit draws it further). */
+.popover.tab-menu { --shadow-room: 96px; }
 .popover.tab-menu[data-tab-side="below"] { clip-path: inset(0 calc(-1 * var(--shadow-room)) calc(-1 * var(--shadow-room))); }
 .popover.tab-menu[data-tab-side="above"] { clip-path: inset(calc(-1 * var(--shadow-room)) calc(-1 * var(--shadow-room)) 0); }
 .popover.tab-menu[data-tab-side="right"] { clip-path: inset(calc(-1 * var(--shadow-room)) calc(-1 * var(--shadow-room)) calc(-1 * var(--shadow-room)) 0); }
