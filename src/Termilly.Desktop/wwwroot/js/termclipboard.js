@@ -10,6 +10,8 @@ import { showToast } from './toasts.js';
 import { ICONS } from './ui.js';
 import { typeInto, selectionInside } from './dom.js';
 import { systemClipboard, readClipboardText } from './sysclipboard.js';
+import { selectVisible, selectViewText, SELECT_ALL_LABEL } from './termselect.js';
+import { keysOf, KEY_ID } from './keymap.js';
 
 /** The word for pasting, on the menu and on the production question (terminals.js). */
 export const PASTE_LABEL = 'Paste';
@@ -117,19 +119,21 @@ export function wireClipboard(term, body, paste, agentHere = () => false) {
   body.addEventListener('contextmenu', e => {
     e.preventDefault();
     if (term.modes.mouseTrackingMode !== NO_MOUSE_TRACKING && !agentHere()) return;
-    showTerminalMenu(e, body, { selection: term.getSelection(), link: term.hasSelection() ? null : linkUnderMouse(), paste });
+    showTerminalMenu(e, body, {
+      selection: term.getSelection(), link: term.hasSelection() ? null : linkUnderMouse(), paste, selectAll: () => selectVisible(term),
+    });
   });
 }
 
 /**
  * A terminal's right-click menu, the same in each of its views: Copy, or Copy link with nothing selected and a link under
- * the mouse (as Ctrl+C does over it), Paste, what Clipboard adds, then what features add (setMenuExtras).
+ * the mouse (as Ctrl+C does over it), Paste, Select all, what Clipboard adds, then what features add (setMenuExtras).
  * @param {MouseEvent} e
  * @param {HTMLElement} body the terminal's element
- * @param {{ selection: string, link: string | null, paste: (text: string) => void }} at what's selected, the link under
- *   the mouse, and how this view pastes
+ * @param {{ selection: string, link: string | null, paste: (text: string) => void, selectAll: () => unknown }} at what's
+ *   selected, the link under the mouse, how this view pastes, and how it selects all it shows
  */
-function showTerminalMenu(e, body, { selection, link, paste }) {
+function showTerminalMenu(e, body, { selection, link, paste, selectAll }) {
   /** @param {string} text @param {boolean} isLink */
   const copy = (text, isLink) => {
     systemClipboard().writeText(text).catch(() => {});
@@ -137,13 +141,18 @@ function showTerminalMenu(e, body, { selection, link, paste }) {
   };
   /** @type {import('./popups.js').MenuEntry} */
   const copyText = { label: COPY_LABEL, icon: ICONS.copy, hint: MENU_KEYS.copy, disabled: !selection, action: () => copy(selection, false) };
+  /** @type {import('./popups.js').MenuEntry} */
+  const selectAllEntry = { label: SELECT_ALL_LABEL, hint: keysOf(KEY_ID.selectAll), action: selectAll };
   // A team member's terminal is its agent's: its text can be copied, and nothing is typed or run there by hand.
-  if (state.tabs.get(body.closest(PANE)?.getAttribute(PANE_TAB) ?? '')?.team) return void showMenu([copyText], { x: e.clientX, y: e.clientY });
+  if (state.tabs.get(body.closest(PANE)?.getAttribute(PANE_TAB) ?? '')?.team) {
+    return void showMenu([copyText, selectAllEntry], { x: e.clientX, y: e.clientY });
+  }
   showMenu([
     !selection && link
       ? { label: 'Copy link', icon: ICONS.copy, action: () => { copy(link, true); showToast({ text: `Copied ${link}` }); } }
       : copyText,
     { label: PASTE_LABEL, icon: ICONS.paste, hint: MENU_KEYS.paste, action: () => readClipboardText().then(text => { if (text) paste(text); }).catch(() => {}) },
+    selectAllEntry,
     ...clipEntries(body, paste),
     ...menuExtras(body, { selection: selection || null, link }),
   ], { x: e.clientX, y: e.clientY });
@@ -164,7 +173,7 @@ export function wireViewMenu(el, body, input) {
     const target = /** @type {Element} */ (e.target);
     const selection = target === input ? input.value.slice(input.selectionStart, input.selectionEnd) : selectedIn(el);
     const link = selection ? null : target.closest?.('[data-link]')?.getAttribute('data-link') ?? null;
-    showTerminalMenu(e, body, { selection, link, paste: text => typeInto(input, text) });
+    showTerminalMenu(e, body, { selection, link, paste: text => typeInto(input, text), selectAll: () => selectViewText(el) });
   });
 }
 

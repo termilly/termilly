@@ -22,6 +22,7 @@ import { readMenu, questionMenu, cardHtml, menuKey, keyedByWhatShows, PROMPT_STA
 import { wireInput } from './compactinput.js';
 import { cardKey } from './compactcardkeys.js';
 import { wireViewMenu } from './termclipboard.js';
+import { selectVisible, selectViewText } from './termselect.js';
 import { liveRow, typedPrompt, suggestedPrompt, screenRows, rowsWithScrollback, drawerHolds, coverTerminal, NO_DRAWER } from './compactdrawer.js';
 import { showPreview } from './compactpreview.js';
 import { followKeys, exactText, forgetDraft, addToDraft } from './compacttyped.js';
@@ -122,6 +123,17 @@ const pickedView = tab => tab.compactView === COMPACT_VIEW.minimal ? COMPACT_VIE
  * @param {Tab} tab
  */
 export const isCompact = tab => !!tab.compactView && !!runningAgent(tab);
+
+/**
+ * Select all in the terminal (the keys): the text of its Compact or Minimal view while that shows, else the terminal's
+ * text in sight. False when there's no terminal, so the keys go on.
+ * @param {Tab | null} tab
+ */
+export function selectAllShown(tab) {
+  if (!tab) return false;
+  const el = isCompact(tab) ? compactOf(tab).el : null;
+  return el ? selectViewText(el) : selectVisible(tab.view?.term);
+}
 
 /**
  * Whether the view shows only the prompts and the final answers.
