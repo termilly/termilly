@@ -2,7 +2,7 @@
 // middle, so none is ever blurred by a half pixel.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { BADGE_PICTURES, ROADMAP_ICON } from '../../src/Termilly.Desktop/wwwroot/js/badgeicons.js';
+import { BADGE_PICTURES, BADGE_VECTORS, ROADMAP_ICON } from '../../src/Termilly.Desktop/wwwroot/js/badgeicons.js';
 import { PROFILE_ICON } from '../../src/Termilly.Desktop/wwwroot/js/constants.js';
 
 /** The sizes a picture may have: the small badge is 16 inside (14 in a menu), the others 24 and 26. */
@@ -20,7 +20,7 @@ function margins(rows) {
 
 test('every badge icon, and the agents on the roadmap, has a picture', () => {
   for (const icon of [...Object.values(PROFILE_ICON), ...Object.values(ROADMAP_ICON)]) {
-    assert.ok(BADGE_PICTURES[icon], `${icon} has no picture`);
+    assert.ok(BADGE_PICTURES[icon] ?? BADGE_VECTORS[icon], `${icon} has no picture`);
   }
 });
 
@@ -35,4 +35,9 @@ test('pictures are square, of whole pixels, and sit exactly in the middle', () =
       assert.equal(top, bottom, `${icon} ${kind} leans up or down`);
     }
   }
+});
+
+test('Codex is OpenAI\'s mark as a vector: its loops are too fine for a pixel grid at badge size', () => {
+  assert.ok(BADGE_VECTORS[PROFILE_ICON.codex]?.path, 'Codex has no vector');
+  assert.ok(!Object.hasOwn(BADGE_PICTURES, PROFILE_ICON.codex), 'Codex is still a pixel picture');
 });
