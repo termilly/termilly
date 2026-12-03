@@ -9,8 +9,9 @@ globalThis.document = /** @type {any} */ ({ documentElement: { dataset: {} }, ad
 
 const { goalOfTask } = await import('../../src/Termilly.Desktop/wwwroot/js/teamstate.js');
 
-test('a task with a description: title, colon, description', () => {
-  assert.equal(goalOfTask({ text: 'Notepad export', details: ' Pages save as Markdown.\n' }), 'Notepad export: Pages save as Markdown.');
+// The title keeps its own first line: the host names the run (and its branch) from it.
+test('a task with a description: title and a colon, then the description on the next line', () => {
+  assert.equal(goalOfTask({ text: 'Notepad export', details: ' Pages save as Markdown.\n' }), 'Notepad export:\nPages save as Markdown.');
 });
 
 test('a task without one is just its title', () => {
@@ -19,6 +20,6 @@ test('a task without one is just its title', () => {
 });
 
 test('a title that ends in its own colon or full stop gets no second one', () => {
-  assert.equal(goalOfTask({ text: 'Notepad export:', details: 'Pages' }), 'Notepad export: Pages');
-  assert.equal(goalOfTask({ text: 'Fix the dot.', details: 'Only on new output' }), 'Fix the dot. Only on new output');
+  assert.equal(goalOfTask({ text: 'Notepad export:', details: 'Pages' }), 'Notepad export:\nPages');
+  assert.equal(goalOfTask({ text: 'Fix the dot.', details: 'Only on new output' }), 'Fix the dot.\nOnly on new output');
 });

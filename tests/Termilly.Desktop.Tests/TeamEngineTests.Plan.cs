@@ -7,6 +7,12 @@ namespace Termilly.Desktop.Tests;
 /// <summary>The plan before a run starts (research/mockups/team-plan, 2A): what you read before you approve, your answers, and Abort.</summary>
 public sealed partial class TeamEngineTests
 {
+    [Fact]
+    public void A_To_do_tasks_run_is_named_by_its_title_without_the_colon_before_its_description()
+    {
+        Assert.Equal("Fix login", TeamEngine.NameOf("Fix login:\nCheck src/.config first"));
+    }
+
     private TeamRun PlannedWithDetails()
     {
         var run = Start();
