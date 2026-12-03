@@ -182,4 +182,16 @@ public sealed class TeamFinishGitTests : IDisposable
 
         Assert.False(Directory.Exists(left));
     }
+
+    [Fact]
+    public void A_leftover_task_folder_with_files_in_it_counts_as_changes_so_it_is_kept_and_named()
+    {
+        var left = Path.Combine(_root, "app.worktrees", "team-x-1");
+        Directory.CreateDirectory(left);
+        File.WriteAllText(Path.Combine(left, "notes.txt"), "mine");
+
+        Assert.True(_finish.HasChanges(left));
+        _git.RemoveWorktree(Repo, left);
+        Assert.True(File.Exists(Path.Combine(left, "notes.txt")));
+    }
 }
