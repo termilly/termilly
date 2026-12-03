@@ -115,12 +115,42 @@ step('Preview of a permission whose prompt can\'t be read shows the screen, with
   await app.waitFor('.cv-preview', { gone: true });
 });
 
-step('a permission is answered with Allow, and its buttons go', async () => {
+/**
+ * Types a key into a terminal's agent as the keyboard does (terminals.js agentInput).
+ * @param {string} name
+ * @param {string} data
+ */
+const typeKey = (name, data) => app.eval(async (t, name, data) => {
+  const { state } = await t.import('store.js');
+  const { agentInput } = await t.import('terminals.js');
+  agentInput([...state.tabs.values()].find(tab => tab.name === name), data);
+}, name, data);
+
+step('a permission is answered with Allow, and its note goes', async () => {
   const row = await rowOf('asks');
   await app.waitFor(`${row} [data-answer="approve"]`, { text: 'Allow' });
   await app.click(`${row} [data-answer="approve"]`);
   await until(() => app.eval(async t => [...(await t.import('store.js')).state.tabs.values()].find(x => x.name === 'asks').agent.state === 'working'), 'the agent works on');
+  await app.waitFor(row, { gone: true });
+});
+
+step('a number the prompt may not have keeps the note; Esc (Deny) in the terminal takes it away', async () => {
+  await agentSays('asks', { state: 'needs-input', tool: 'Bash', target: 'npm test' });
+  const row = await rowOf('asks');
+  await app.waitFor(`${row} [data-answer="approve"]`);
+  await typeKey('asks', '9');
   await app.waitFor(`${row} .inbox-answer`, { gone: true });
+  assert.equal(await app.eval((t, row) => !!t.$(row), row), true, 'the note stays after 9');
+  await typeKey('asks', '\x1b');
+  await app.waitFor(row, { gone: true });
+});
+
+step('Enter (Allow) in the terminal takes the note away', async () => {
+  await agentSays('asks', { state: 'needs-input', tool: 'Bash', target: 'npm test' });
+  const row = await rowOf('asks');
+  await app.waitFor(`${row} [data-answer="approve"]`);
+  await typeKey('asks', '\r');
+  await app.waitFor(row, { gone: true });
 });
 
 step('a question gets a reply typed into its terminal', async () => {

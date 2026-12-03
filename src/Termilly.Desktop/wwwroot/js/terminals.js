@@ -23,6 +23,7 @@ import { updateSettings } from './preferences.js';
 import { resumeCommand, attachFor } from './resume.js';
 import { noteRemotePrompt, noteRemoteCwd, leftRemote } from './remotecwd.js';
 import { AGENT_STATE, AGENT_SOURCE, PROFILE_ICON, PROMPT_TIMING } from './constants.js';
+import { afterInput } from './inboxanswered.js';
 import { find, field, PATH_DRAG, CLIP_DRAG } from './dom.js';
 import { continuesOnNextRow, atPrompt } from './buffer.js';
 import { isResuming, resumeTyped, cancelResume, keptAgent, wasResumed, CANCEL_KEY } from './resuming.js';
@@ -903,23 +904,18 @@ function linkHandler(tab) {
 /** A marked link to a web page, rather than a file. */
 const WEB_URI = /^https?:\/\//i;
 
-/** Keys that answer a permission prompt or question: Enter, Esc, or an option's number (not moving between options). */
-const ANSWER = /^(\r|\x1b|[1-9])$/;
-
 /**
- * What typing tells about an agent between its hooks. Answering a question or a permission prompt sends it back
- * to work (no hook reports that until the next tool; if the answer was "no", its progress report settles it).
- * Typing after "done" or an error means it's been seen.
+ * What typing tells about an agent between its hooks (js/inboxanswered.js afterInput).
  * @param {Tab} tab
  * @param {string} data
  */
 export function agentInput(tab, data) {
   const agent = tab.agent;
   if (!agent) return;
-  const before = agent.state;
-  if (before === AGENT_STATE.needsInput && ANSWER.test(data)) agent.state = AGENT_STATE.working;
-  else if (before === AGENT_STATE.done || before === AGENT_STATE.error || before === AGENT_STATE.attention) agent.state = AGENT_STATE.idle;
-  if (agent.state !== before) agentChanged(tab);
+  const changes = afterInput(agent, data);
+  if (!changes) return;
+  Object.assign(agent, changes);
+  agentChanged(tab);
 }
 
 /**

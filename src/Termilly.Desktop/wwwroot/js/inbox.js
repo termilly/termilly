@@ -1,8 +1,8 @@
 // @ts-check
 // The notification center's notes: what an agent said out of sight (waiting for the user, failed, finished), and what
 // schedules said. An entry stays, seen or dealt with, until the user clears it (its ×, or Clear); a terminal closed
-// takes its own with it, and a permission prompt goes once it's allowed or denied (js/inboxanswered.js). One key (Ctrl+Shift+J) goes to the next terminal that still needs the user. The sidebar that
-// shows them is js/inboxpanel.js.
+// takes its own with it, and a permission prompt goes once it's allowed or denied (js/inboxanswered.js). One key
+// (Ctrl+Shift+J) goes to the next terminal that still needs the user. The sidebar that shows them is js/inboxpanel.js.
 
 import { HOST, PAGE } from './protocol.js';
 import { onHost, send } from './host.js';
@@ -14,7 +14,7 @@ import { arriveAt } from './arrived.js';
 import { AGENT_STATE } from './constants.js';
 import { byId, find, TOOL_COUNT } from './dom.js';
 import { allQuestions, clearQuestions, watchQuestions, QUESTION_STATUS } from './questions.js';
-import { asksPermission, withoutAnswered } from './inboxanswered.js';
+import { asksPermission, noteKey, settledKey, withoutAnswered } from './inboxanswered.js';
 
 /**
  * A terminal that needs the user now, and how urgent it is (rank(): lower first).
@@ -84,16 +84,13 @@ export function inboxEntries() {
       || (/** @type {AgentInfo} */ (x.tab.agent).at ?? 0) - (/** @type {AgentInfo} */ (y.tab.agent).at ?? 0));
 }
 
-/** @param {Tab} tab */
-const keyOf = tab => `${tab.id}:${tab.agent?.state}:${tab.agent?.at ?? 0}`;
-
 /**
  * Whether a note is still news: its terminal still needs the user for it.
  * @param {Note} n
  */
 export function isLive(n) {
   const tab = state.tabs.get(n.tabId);
-  return !!tab && rank(tab) !== null && keyOf(tab) === n.key;
+  return !!tab && rank(tab) !== null && noteKey(tab) === n.key;
 }
 
 /** The notification center for the phones (js/phone.js): each note's terminal, what it said, when, and whether it's still news. */
@@ -141,7 +138,7 @@ export function entryDetail(tab) {
  * @param {Tab} tab
  */
 function take(tab) {
-  const key = keyOf(tab);
+  const key = noteKey(tab);
   // Its terminal is gone already (its agent said its last word as it closed): no note for it.
   if (!state.tabs.has(tab.id)) return;
   if (rank(tab) === null || cleared.has(key) || notes.some(n => n.key === key)) return;
@@ -166,10 +163,13 @@ export function clear(keys) {
   emit(EVENTS.inbox);
 }
 
-/** What a terminal says now, as its note's key would be (undefined: it's gone). @param {string} tabId */
+/**
+ * What a terminal says now, as its note's key; null while not sure, or when it's gone (EVENTS.tabClosed drops its notes).
+ * @param {string} tabId
+ */
 function keyNow(tabId) {
   const tab = state.tabs.get(tabId);
-  return tab && keyOf(tab);
+  return tab ? settledKey(tab) : null;
 }
 
 /** Drops the permission prompts already allowed or denied; true when there were any. */
