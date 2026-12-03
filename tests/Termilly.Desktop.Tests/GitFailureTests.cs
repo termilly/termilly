@@ -30,20 +30,11 @@ public sealed class GitFailureTests
     [Fact]
     public void Ssh_s_own_capitalised_warning_isnt_the_reason() =>
         Assert.Equal("fatal: Could not read from remote repository.",
-            GitFailure.Reason(Failed("", "Warning: Permanently added 'host' (ED25519) to the list of known hosts.
-fatal: Could not read from remote repository.
-")));
+            GitFailure.Reason(Failed("", "Warning: Permanently added 'host' (ED25519) to the list of known hosts.\nfatal: Could not read from remote repository.\n")));
 
     [Fact]
     public void A_long_list_of_files_is_cut_short() =>
         Assert.Equal("error: would be overwritten: a, b, c, and 2 more",
-            GitFailure.Reason(Failed("", "error: would be overwritten:
-	a
-	b
-	c
-	d
-	e
-Please commit your changes or stash them before you merge.
-Aborting
-")));
+            GitFailure.Reason(Failed("", "error: would be overwritten:\n\ta\n\tb\n\tc\n\td\n\te\nPlease commit your changes or stash them before you merge.\nAborting\n")));
 }
+
