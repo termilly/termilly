@@ -8,6 +8,8 @@ internal sealed record TerminalSettings
 {
     public const string DefaultFont = "Consolas";
     public const double DefaultFontSize = 13;
+    /// <summary>A Mac's terminals start as they did before 13px became the default (SettingsFile.DefaultsFor).</summary>
+    public const double MacDefaultFontSize = 14;
     public const double MinFontSize = 8;
     public const double MaxFontSize = 32;
     public const double DefaultLineHeight = 1.2;
