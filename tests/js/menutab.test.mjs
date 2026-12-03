@@ -39,3 +39,14 @@ test('docked at the bottom, the menu opens above the bar', () => {
 test('a menu with no room against the bar stays a floating card', () => {
   assert.equal(tabPlacement(rect(200, 7, 30, 28), titlebar, { width: 300, height: 880 }, view, SIDE.below), null);
 });
+
+test('a menu that would cross the window\'s margin along the bar stays a floating card', () => {
+  // Level with a button 2px from the top it would start inside the 8px margin; level with its end, above the window.
+  assert.equal(tabPlacement(rect(1566, 2, 30, 28), rect(1562, 0, 38, 900), menu, view, SIDE.left), null);
+});
+
+test('the tab reaches exactly to the menu, which sits on whole pixels, even from a button between pixels', () => {
+  const placed = tabPlacement(rect(200.5, 7.25, 30, 28), rect(0, 0, 1600, 42.5), menu, view, SIDE.below);
+  assert.equal(placed?.top, 42);
+  assert.equal(placed.top + 1 - placed.reach, 35.25, 'the tab doesn\'t end at the menu\'s edge');
+});
