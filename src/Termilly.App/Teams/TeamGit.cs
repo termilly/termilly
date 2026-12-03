@@ -71,7 +71,7 @@ internal sealed partial class TeamGit(LocalGit git, IProcessRunner runner) : ITe
         {
             git.Text(Root(repo), GitCommands.Worktree, "remove", GitCommands.Options.Force, folder);
         }
-        else if (!Directory.EnumerateFileSystemEntries(folder).Any())
+        else if (!Worktrees.HasAnything(folder))
         {
             DeleteEmpty(folder);
         }

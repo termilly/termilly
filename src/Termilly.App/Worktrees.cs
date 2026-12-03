@@ -46,6 +46,23 @@ internal sealed partial class Worktrees(LocalGit git)
     public static bool IsWorktree(string folder) =>
         File.Exists(Path.Combine(folder, GitCommands.DotGit)) || Directory.Exists(Path.Combine(folder, GitCommands.DotGit));
 
+    /// <summary>Whether a folder has anything in it; one gone or unreadable counts as having something (it isn't touched).</summary>
+    public static bool HasAnything(string folder)
+    {
+        try
+        {
+            return Directory.EnumerateFileSystemEntries(folder).Any();
+        }
+        catch (DirectoryNotFoundException)
+        {
+            return false;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return true;
+        }
+    }
+
     public static string PathFor(string repoRoot, string branch)
     {
         var root = repoRoot.TrimEnd('\\', '/');
