@@ -8,13 +8,14 @@ export const DEFAULT_MODEL_LABEL = 'Default';
 export const CLAUDE_DEFAULT_ALIAS = 'default';
 
 /**
- * Claude Code's model aliases: each is the newest model of its family (claude --model fable). "default" is the one
- * the account's plan recommends.
+ * Claude Code's model aliases: each is the newest model of its family (claude --model fable), named in full by the
+ * model it runs now, as the status bar names a session's model. "default" is the one the account's plan recommends.
+ * When a family gets a new model, its label here moves with it.
  */
 export const CLAUDE_MODELS = Object.freeze([
   { alias: CLAUDE_DEFAULT_ALIAS, label: DEFAULT_MODEL_LABEL, hint: 'The one your plan recommends' },
-  { alias: 'fable', label: 'Fable', hint: 'Newest Fable' },
-  { alias: 'opus', label: 'Opus', hint: 'Newest Opus' },
-  { alias: 'sonnet', label: 'Sonnet', hint: 'Newest Sonnet' },
-  { alias: 'haiku', label: 'Haiku', hint: 'Newest Haiku, the fastest' },
+  { alias: 'fable', label: 'Fable 5.2', hint: 'Newest Fable' },
+  { alias: 'opus', label: 'Opus 5.5', hint: 'Newest Opus' },
+  { alias: 'sonnet', label: 'Sonnet 5.5', hint: 'Newest Sonnet' },
+  { alias: 'haiku', label: 'Haiku 5.5', hint: 'Newest Haiku, the fastest' },
 ]);
