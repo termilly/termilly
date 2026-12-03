@@ -30,6 +30,9 @@ public sealed partial class TeamEngineTests
         public List<string> Landed { get; } = [];
         public List<string> Dropped { get; } = [];
         public void DropBranchIfEmpty(string repo, string branch, string baseBranch) => Dropped.Add(branch);
+        /// <summary>Worktrees with files git didn't put there.</summary>
+        public List<string> Touched { get; } = [];
+        public bool IsUntouched(string folder) => !Touched.Contains(folder);
         public LandOutcome Next { get; set; } = new(true, "");
         /// <summary>A landing waits on this, when set; a test lets it go.</summary>
         public TaskCompletionSource<LandOutcome>? Hold { get; set; }

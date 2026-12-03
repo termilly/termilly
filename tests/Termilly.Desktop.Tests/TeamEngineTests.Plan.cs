@@ -1,3 +1,4 @@
+using System.IO;
 using Termilly.Desktop.Teams;
 using Xunit;
 
@@ -73,5 +74,50 @@ public sealed partial class TeamEngineTests
 
         Assert.Throws<TeamRuleException>(() => _engine.Abort(run.Id));
         Assert.Single(_engine.Runs());
+    }
+
+    [Fact]
+    public void Abort_that_git_cant_finish_keeps_the_run_to_try_again_or_delete()
+    {
+        var run = Planned();
+        _git.RemoveThrows = new IOException("The folder is in use");
+
+        Assert.Throws<TeamRuleException>(() => _engine.Abort(run.Id));
+        Assert.Single(_engine.Runs());
+        Assert.DoesNotContain("release todo1", _todo.ByTask);
+    }
+
+    [Fact]
+    public void Abort_keeps_a_landing_worktree_someone_put_files_in()
+    {
+        var run = Planned();
+        _git.Touched.Add(run.LandingFolder);
+
+        _engine.Abort(run.Id);
+
+        Assert.DoesNotContain(run.LandingFolder, _git.Removed);
+        Assert.Empty(_git.Dropped); // its branch is checked out there
+    }
+
+    [Fact]
+    public void Approving_a_plan_that_was_replaced_meanwhile_is_refused()
+    {
+        var run = PlannedWithDetails();
+        var first = run.Inbox.First(i => i.Kind == InboxKinds.Plan && i.Answer is null).Id;
+        _engine.ProposePlan("p-orch", [new("Other", "", [], false)], "");
+
+        Assert.Throws<TeamRuleException>(() => _engine.ApprovePlan(run.Id, ["Ask every time"], first));
+        Assert.Equal(RunStates.PlanReady, run.State);
+    }
+
+    [Fact]
+    public void Done_when_reaches_the_builder_and_the_Reviewer()
+    {
+        var run = PlannedWithDetails();
+        _engine.ApprovePlan(run.Id, []);
+
+        Assert.Contains("A test turns a page into the Markdown expected", _terms.Opened[^1].Prompt, StringComparison.Ordinal);
+        Assert.Contains("A test turns a page into the Markdown expected", TeamBriefs.Reviewer(run, run.Tasks[0]), StringComparison.Ordinal);
+        Assert.Contains("Remember the last folder? Last folder", TeamBriefs.Designer(run, run.Tasks[0]), StringComparison.Ordinal);
     }
 }

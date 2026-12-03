@@ -45,9 +45,11 @@ test('a plan with nothing left out and no questions leaves those parts out', () 
 
 test('your answers: a picked choice, else what you typed, else empty for the Orchestrator\'s suggestion', () => {
   const r = run({ id: 'r2', planQuestions: [...run().planQuestions, { question: 'Dark mode too?', choices: [], recommended: '', answer: null }] });
-  assert.deepEqual(answersOf(r, () => ''), ['', '']);
-  pickAnswer(r, 0, 'Ask every time');
-  assert.deepEqual(answersOf(r, key => (key.endsWith(':1') ? 'Yes' : '')), ['Ask every time', 'Yes']);
+  assert.deepEqual(answersOf(r, item, () => ''), ['', '']);
+  pickAnswer(item, 0, 'Ask every time');
+  assert.deepEqual(answersOf(r, item, key => (key.endsWith(':1') ? 'Yes' : '')), ['Ask every time', 'Yes']);
+  // A plan proposed again is a new item: nothing picked for the old one carries over.
+  assert.deepEqual(answersOf(r, { id: 'i2', kind: 'plan' }, () => ''), ['', '']);
   assert.match(planViewHtml(r, item, () => ''), /class="btn on"[^>]*>Ask every time/);
 });
 

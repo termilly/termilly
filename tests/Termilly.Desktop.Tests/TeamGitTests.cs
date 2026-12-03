@@ -145,4 +145,33 @@ public sealed class TeamGitTests : IDisposable
         Assert.False(Directory.Exists(folder));
         Assert.Contains("team/x-1", Git(Repo, "branch", "--list", "team/x-1"));
     }
+
+    [Fact]
+    public void An_empty_team_branch_goes_one_with_a_commit_stays_even_with_a_tag_of_its_name_at_the_base()
+    {
+        var empty = _git.StartTeamBranch(Repo, "team/empty", "main");
+        var landing = _git.StartTeamBranch(Repo, "team/x", "main");
+        File.WriteAllText(Path.Combine(landing, "work.txt"), "work");
+        Git(landing, "add", ".");
+        Git(landing, "commit", "-q", "-m", "work");
+        Git(Repo, "tag", "team/x", "main");
+        Git(Repo, "worktree", "remove", "--force", landing);
+        Git(Repo, "worktree", "remove", "--force", empty);
+
+        _git.DropBranchIfEmpty(Repo, "team/empty", "main");
+        _git.DropBranchIfEmpty(Repo, "team/x", "main");
+
+        Assert.Equal("", Git(Repo, "branch", "--list", "team/empty"));
+        Assert.Contains("team/x", Git(Repo, "branch", "--list", "team/x"), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_worktree_with_an_ignored_or_untracked_file_is_not_untouched()
+    {
+        var landing = _git.StartTeamBranch(Repo, "team/x", "main");
+        Assert.True(_git.IsUntouched(landing));
+        File.WriteAllText(Path.Combine(Repo, ".git", "info", "exclude"), "local.env\n");
+        File.WriteAllText(Path.Combine(landing, "local.env"), "secret");
+        Assert.False(_git.IsUntouched(landing));
+    }
 }
