@@ -61,7 +61,7 @@ internal sealed class TeamFinishGit(LocalGit git, IProcessRunner runner, LocalGi
         {
             0 => new MergeCheck(true, ""),
             Conflicts when tried.Text.Length > 0 => new MergeCheck(false, $"It conflicts with {baseBranch}: open a pull request, or merge it yourself."),
-            _ => new MergeCheck(false, $"{CantTell}{tried.FirstErrorLine ?? tried.ExitCode.ToString(System.Globalization.CultureInfo.InvariantCulture)}"),
+            _ => new MergeCheck(false, $"{CantTell}{GitFailure.Reason(tried) ?? tried.ExitCode.ToString(System.Globalization.CultureInfo.InvariantCulture)}"),
         };
     }
 

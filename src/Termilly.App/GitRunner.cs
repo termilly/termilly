@@ -83,7 +83,7 @@ internal abstract class GitRunner(IProcessRunner runner)
         var output = result.Text + result.Error;
         if (!result.Succeeded)
         {
-            var message = result.FirstErrorLine ?? "Git failed.";
+            var message = GitFailure.Reason(result) ?? "Git failed.";
             throw new GitFailedException(result.ExitCode, message, string.IsNullOrWhiteSpace(output) ? message : output);
         }
         return output;
@@ -97,7 +97,7 @@ internal abstract class GitRunner(IProcessRunner runner)
             return result.Output;
         }
         var detail = result.Error.Replace("\r\n", "\n").Trim();
-        throw new GitFailedException(result.ExitCode, result.FirstErrorLine ?? $"{what} failed ({result.ExitCode}).",
+        throw new GitFailedException(result.ExitCode, GitFailure.Reason(result) ?? $"{what} failed ({result.ExitCode}).",
             detail.Length > 0 ? detail[..Math.Min(detail.Length, MaxDetail)] : null);
     }
 }

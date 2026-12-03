@@ -19,7 +19,7 @@ internal sealed class LocalGit(IProcessRunner runner)
         var result = runner.Run(new ProcessRequest(Git, args) { WorkingDirectory = directory, Timeout = Timeout });
         return result.Succeeded
             ? result.Text.TrimEnd()
-            : throw new IOException(result.FirstErrorLine ?? $"git failed ({result.ExitCode}).");
+            : throw new IOException(GitFailure.Reason(result) ?? $"git failed ({result.ExitCode}).");
     }
 
     /// <summary>
