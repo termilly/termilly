@@ -205,4 +205,31 @@ public sealed class TeamFinishGitTests : IDisposable
         File.WriteAllText(Path.Combine(_landing, ".env"), "secret");
         Assert.True(_finish.HasChanges(_landing));
     }
+
+    [Fact]
+    public void Saving_the_summary_never_writes_over_a_file_already_there()
+    {
+        Directory.CreateDirectory(Path.Combine(_landing, "docs"));
+        File.WriteAllText(Path.Combine(_landing, "docs", "run.md"), "mine");
+
+        var saved = _finish.SaveFile(_landing, "docs/run.md", "summary", "Team x: summary");
+
+        Assert.Equal("docs/run-2.md", saved);
+        Assert.Equal("mine", File.ReadAllText(Path.Combine(_landing, "docs", "run.md")));
+        Assert.Equal("summary", File.ReadAllText(Path.Combine(_landing, "docs", "run-2.md")));
+    }
+
+    [Fact]
+    public void The_merge_wont_write_over_an_ignored_file_of_yours()
+    {
+        File.WriteAllText(Path.Combine(_landing, ".env"), "theirs");
+        Git(_landing, "add", "-f", ".env");
+        Git(_landing, "commit", "-q", "-m", "env");
+        File.WriteAllText(Path.Combine(Repo, ".git", "info", "exclude"), ".env\n");
+        File.WriteAllText(Path.Combine(Repo, ".env"), "mine");
+
+        Assert.False(_finish.CanMerge(Repo, "main", "team/x").Ok);
+        Assert.Throws<TeamRuleException>(() => _finish.Merge(Repo, "main", "team/x", "Merge team/x"));
+        Assert.Equal("mine", File.ReadAllText(Path.Combine(Repo, ".env")));
+    }
 }

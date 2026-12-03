@@ -32,7 +32,7 @@ public sealed partial class TeamEngineTests
         {
             Log.Add($"save {path}");
             Saved = text;
-            return "saved1";
+            return path;
         }
         public PullRequestMade PullRequest(string worktree, string baseBranch, string title, string body)
         {

@@ -199,4 +199,16 @@ public sealed class TeamGitTests : IDisposable
         Assert.False(outcome.Ok);
         Assert.Equal("edited by hand", File.ReadAllText(Path.Combine(landing, "readme.md")));
     }
+
+    [Fact]
+    public async Task Accepting_a_task_leaves_a_merge_you_have_going_in_the_teams_folder_alone()
+    {
+        var landing = _git.StartTeamBranch(Repo, "team/x", "main");
+        Task("team/x-1", "one.txt");
+        var mergeHead = Path.Combine(landing, Git(landing, "rev-parse", "--git-path", "MERGE_HEAD"));
+        File.WriteAllText(mergeHead, Git(landing, "rev-parse", "HEAD") + "\n");
+
+        await Assert.ThrowsAsync<IOException>(() => _git.LandAsync(landing, "team/x-1", "Team x: #1", ""));
+        Assert.True(File.Exists(mergeHead));
+    }
 }
