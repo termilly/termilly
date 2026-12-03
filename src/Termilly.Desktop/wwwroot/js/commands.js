@@ -44,7 +44,7 @@ export const TENTHS_BELOW_MS = 10 * SECOND_MS;
  * xterm markers of its prompt and output and, once it has ended, its exit code, how long it took and where its output
  * ends.
  * @typedef {{ command: string, startedAt: number, cwd: string | null, promptMarker: any, outputMarker: any,
- *   outputOffset: number, exitCode?: number | null, durationMs?: number, endMarker?: any }} CommandRun
+ *   outputOffset: number, markMarker?: any, exitCode?: number | null, durationMs?: number, endMarker?: any }} CommandRun
  */
 
 /**
@@ -179,11 +179,32 @@ export function commandStarted(tab) {
     // Output starts on the next line when the shell marked the start at the end of the typed line (PowerShell).
     outputMarker: term.registerMarker(0),
     outputOffset: buffer.cursorX > 0 ? 1 : 0,
+    markMarker: markBelowBlankLines(term, commands),
   };
   commands.reported = null;
   emit(EVENTS.commandStarted, tab); // a session log marks it (logging.js)
   // What was typed isn't output: triggers start looking after the command line.
   scanFrom(tab, buffer.baseY + buffer.cursorY + (buffer.cursorX > 0 ? 1 : 0));
+}
+
+/**
+ * Where a prompt that starts with empty lines (Starship's add_newline) really begins: its first line with text, no
+ * further down than the cursor (on or after the command line when it starts). Null when the prompt's own line has
+ * text, so its mark stays on the prompt marker. Goes when the prompt's marker does (MAX_PROMPTS).
+ * @param {any} term
+ * @param {CommandsState} commands
+ */
+function markBelowBlankLines(term, { promptMarker }) {
+  const buffer = term.buffer.active;
+  if (!promptMarker || promptMarker.isDisposed || buffer.type !== NORMAL_BUFFER) return null;
+  const cursorRow = buffer.baseY + buffer.cursorY;
+  const blank = (/** @type {number} */ y) => !buffer.getLine(y)?.translateToString(true).trim();
+  let row = promptMarker.line;
+  while (row < cursorRow && blank(row)) row++;
+  if (row === promptMarker.line || blank(row)) return null;
+  const marker = term.registerMarker(row - cursorRow);
+  promptMarker.onDispose(() => marker?.dispose());
+  return marker;
 }
 
 /**
@@ -224,7 +245,8 @@ export function commandEnded(tab, exitCode) {
   log.push(tab.lastCommand);
   if (log.length > MAX_LOG) log.shift();
 
-  const anchor = run.promptMarker && !run.promptMarker.isDisposed ? run.promptMarker : run.outputMarker;
+  const prompt = run.markMarker && !run.markMarker.isDisposed ? run.markMarker : run.promptMarker;
+  const anchor = prompt && !prompt.isDisposed ? prompt : run.outputMarker;
   const decoration = anchor && term.registerDecoration({
     marker: anchor,
     overviewRulerOptions: { color: ok ? '#7ee787' : '#ff7b72', position: 'left' },
