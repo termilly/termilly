@@ -70,7 +70,8 @@ const TERMINAL = {
     + row('Check before pasting several lines', 'Ask, with a preview, before pasting several lines at once.', toggle('safety.pasteWarning'))
     + row('Inline images', 'Pictures programs print (Sixel, iTerm2). New terminals only.', toggle('terminal.inlineImages'))
     + row('Copy on select', 'Selecting text copies it, without Ctrl+C.', toggle('terminal.copyOnSelect'), { keywords: 'clipboard copy paste select mouse' })
-    + row('Time and line numbers', 'When each line arrived and its number, left of the output. For new terminals; a terminal’s menu turns it on or off.', toggle('terminal.timeAndLineNumbers'), { keywords: 'time timestamp clock line number count column gutter' })
+    + row('Line times', 'When each line arrived, left of the output. For new terminals; a terminal’s menu turns it on or off.', toggle('terminal.lineTimes'), { keywords: 'time timestamp clock line column gutter' })
+    + row('Line numbers', 'Each line’s number, left of the output. For new terminals; a terminal’s menu turns it on or off.', toggle('terminal.lineNumbers'), { keywords: 'line number count column gutter' })
     + row('Open web links', 'Ctrl+click leaves a plain click free for selecting text.', seg('terminal.linkClick', [[linkClick.ctrl, 'Ctrl+click'], [linkClick.click, 'Click']]), { keywords: 'link url web address browser open click hyperlink' })
     + row('Let programs copy to the clipboard', 'Programs may set the clipboard (OSC 52), never read it.', toggle('terminal.programClipboard'))
     + row('Scrollback out of sight', 'Fewer lines for terminals in other workspaces, to save memory.',

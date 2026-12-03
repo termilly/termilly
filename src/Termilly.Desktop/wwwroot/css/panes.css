@@ -254,7 +254,7 @@
    subtracts only .xterm's own padding, so padding on the parent makes the bottom row overflow. */
 .pane-body .xterm { --term-pad-left: 14px; padding: 8px 4px 8px var(--term-pad-left); }
 
-/* Time and line numbers (js/lineinfo.js): a column left of the output, in the room its padding makes. Not on a terminal
+/* Line times and line numbers (js/lineinfo.js): a column left of the output, in the room its padding makes. Not on a terminal
    a phone or another computer sizes. */
 .xterm > .line-info { display: none; position: absolute; left: 6px; z-index: 3; color: var(--faint); white-space: pre; pointer-events: none; -webkit-user-select: none; user-select: none; }
 .pane-body:not(.phone-sized) .xterm.with-line-info { padding-left: calc(var(--term-pad-left) + var(--line-info-width, 0px)); }

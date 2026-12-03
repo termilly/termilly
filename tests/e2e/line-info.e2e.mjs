@@ -1,12 +1,16 @@
-// Time and line numbers (js/lineinfo.js, js/linetimes.js): a column left of a terminal's output with the time each
-// line arrived and its number. Settings › Terminal turns it on for new terminals; a terminal's menu turns it on or off
-// for that terminal alone. Run with: npm run e2e (on Linux, under Xvfb).
+// Line times and line numbers (js/lineinfo.js, js/linetimes.js): a column left of a terminal's output with the time
+// each line arrived, its number, or both. Each is a setting of its own: Settings › Terminal turns it on for new
+// terminals; a terminal's menu turns it on or off for that terminal alone. Run with: npm run e2e (on Linux, under Xvfb).
 // Covers: js/lineinfo.js js/linetimes.js js/tabmenu.js js/settings/terminal.js css/panes.css
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { startApp } from './harness.mjs';
 
-const LABEL = 'Time and line numbers';
+const TIMES = 'Line times';
+const NUMBERS = 'Line numbers';
+const TIME_ONLY = /^\d\d:\d\d:\d\d$/;
+const NUMBER_ONLY = /^ *(\d+)$/;
+const BOTH = /^\d\d:\d\d:\d\d +(\d+)$/;
 
 let app;
 let failed = false;
@@ -22,17 +26,18 @@ const step = (name, run) => test(name, async () => {
   }
 });
 
-/** The menu row of a terminal (by name): whether it's ticked, and with `click`, clicks it. */
-const menuRow = (name, { click = false } = {}) => app.eval(async (t, name, label, click) => {
+/** A terminal's (by name) menu rows by label: whether each is ticked; with `click`, clicks that one. */
+const menuRows = (name, click = null) => app.eval(async (t, name, labels, click) => {
   const { state } = await t.import('store.js');
   const tab = [...state.tabs.values()].find(x => x.name === name);
   (await t.import('tabmenu.js')).openTabMenu(tab, { x: 40, y: 40 });
-  const row = t.$$('.context-menu .menu-row').find(r => r.querySelector('.menu-label').textContent.trim() === label);
-  const checked = row?.getAttribute('aria-checked') ?? null;
-  if (row && click) row.click();
+  const rows = t.$$('.context-menu .menu-row');
+  const byLabel = label => rows.find(r => r.querySelector('.menu-label').textContent.trim() === label);
+  const checked = Object.fromEntries(labels.map(label => [label, byLabel(label)?.getAttribute('aria-checked') ?? null]));
+  if (click) byLabel(click).click();
   else (await t.import('popups.js')).closeAll();
-  return { found: !!row, checked };
-}, name, LABEL, click);
+  return checked;
+}, name, [TIMES, NUMBERS], click);
 
 /**
  * A terminal's column as shown, its rows' text and its width in columns; with `write`, the text is written first.
@@ -51,9 +56,26 @@ const columnOf = (name, write = '') => app.eval(async (t, name, write) => {
   return {
     shown: !!column && globalThis.getComputedStyle(column).display !== 'none',
     labels: (column?.textContent ?? '').split('\n'),
-    rows, cols: term.cols, saved: tab.timeAndLineNumbers,
+    rows, cols: term.cols, saved: { times: tab.lineTimes, numbers: tab.lineNumbers },
   };
 }, name, write);
+
+/** The labels beside two lines written to a terminal, one under the other. @param {string} name */
+async function labelsOfTwoLines(name) {
+  const view = await columnOf(name, '\x1b[2J\x1b[3J\x1b[Hmarked one\r\nmarked two\r\n');
+  const one = view.rows.indexOf('marked one');
+  assert.ok(one >= 0 && view.rows[one + 1] === 'marked two', JSON.stringify(view.rows));
+  return { view, labels: [view.labels[one], view.labels[one + 1]] };
+}
+
+/** Turns a switch of Settings › Terminal on or off. @param {string} key */
+const flipSetting = key => app.eval(async (t, key) => {
+  (await t.import('settings.js')).openSettings('terminal');
+  await t.waitFor(`[data-setting="${key}"]`);
+  t.click(`[data-setting="${key}"]`);
+  await new Promise(r => setTimeout(r, 150));
+  (await t.import('settings/page.js')).closeSettings();
+}, key);
 
 before(async () => {
   app = await startApp({ name: 'line-info' });
@@ -66,47 +88,55 @@ before(async () => {
 
 after(async () => { await app?.stop({ failed }); });
 
-step('a terminal starts without the column; its menu has the switch, off', async () => {
-  assert.deepEqual(await menuRow('first'), { found: true, checked: 'false' });
+step('a terminal starts without the column; its menu has both switches, off', async () => {
+  assert.deepEqual(await menuRows('first'), { [TIMES]: 'false', [NUMBERS]: 'false' });
   const view = await columnOf('first');
   assert.equal(view.shown, false);
-  assert.equal(view.saved, false);
+  assert.deepEqual(view.saved, { times: false, numbers: false });
 });
 
-step('the menu turns it on: each line shows its time and number, and the terminal makes room', async () => {
+step('line numbers alone: each line its number, and the terminal makes room', async () => {
   const before = await columnOf('first');
-  await menuRow('first', { click: true });
-  const view = await columnOf('first', '\x1b[2J\x1b[3J\x1b[Hmarked one\r\nmarked two\r\n');
+  await menuRows('first', NUMBERS);
+  const { view, labels } = await labelsOfTwoLines('first');
   assert.equal(view.shown, true);
-  assert.equal(view.saved, true);
+  assert.deepEqual(view.saved, { times: false, numbers: true });
   assert.ok(view.cols < before.cols, `${view.cols} columns, ${before.cols} before`);
-  const one = view.rows.indexOf('marked one');
-  const two = view.rows.indexOf('marked two');
-  assert.ok(one >= 0 && two === one + 1, JSON.stringify(view.rows));
-  const [first, second] = [view.labels[one], view.labels[two]].map(l => /^(\d\d:\d\d:\d\d) +(\d+)$/.exec(l));
-  assert.ok(first && second, JSON.stringify(view.labels));
-  assert.equal(Number(second[2]), Number(first[2]) + 1);
-  assert.deepEqual(await menuRow('first'), { found: true, checked: 'true' });
+  const [first, second] = labels.map(l => NUMBER_ONLY.exec(l));
+  assert.ok(first && second, JSON.stringify(labels));
+  assert.equal(Number(second[1]), Number(first[1]) + 1);
+});
+
+step('line times as well: the time, then the number', async () => {
+  const narrower = (await columnOf('first')).cols;
+  await menuRows('first', TIMES);
+  const { view, labels } = await labelsOfTwoLines('first');
+  assert.ok(labels.every(l => BOTH.test(l)), JSON.stringify(labels));
+  assert.ok(view.cols < narrower, `${view.cols} columns, ${narrower} with numbers only`);
+  assert.deepEqual(await menuRows('first'), { [TIMES]: 'true', [NUMBERS]: 'true' });
+});
+
+step('line times alone once numbers are off', async () => {
+  await menuRows('first', NUMBERS);
+  const { labels } = await labelsOfTwoLines('first');
+  assert.ok(labels.every(l => TIME_ONLY.test(l)), JSON.stringify(labels));
 });
 
 step('a full-screen program leaves the column empty, and the lines come back after it', async () => {
   const inside = await columnOf('first', '\x1b[?1049hfull screen');
   assert.ok(inside.labels.every(l => l === ''), JSON.stringify(inside.labels));
   const after = await columnOf('first', '\x1b[?1049l');
-  assert.ok(after.labels.some(l => /\d+$/.test(l)));
+  assert.ok(after.labels.some(l => TIME_ONLY.test(l)));
 });
 
-step('Settings turns it on for new terminals only; one turned off keeps its choice', async () => {
-  await menuRow('first', { click: true }); // off again
-  await app.eval(async t => {
-    (await t.import('settings.js')).openSettings('terminal');
-    await t.waitFor('[data-setting="terminal.timeAndLineNumbers"]');
-    t.click('[data-setting="terminal.timeAndLineNumbers"]');
-    await new Promise(r => setTimeout(r, 150));
-    (await t.import('settings/page.js')).closeSettings();
-    (await t.import('panes.js')).newTab({ name: 'second' });
-  });
+step('Settings turns each on for new terminals only; a terminal keeps its own choice', async () => {
+  await menuRows('first', TIMES); // both off again
+  await flipSetting('terminal.lineNumbers');
+  await app.eval(async t => (await t.import('panes.js')).newTab({ name: 'second' }));
   await app.waitFor('.pane[data-tab] .xterm.with-line-info');
-  assert.equal((await columnOf('second', 'hello\r\n')).shown, true);
+  const second = await columnOf('second', 'hello\r\n');
+  assert.equal(second.shown, true);
+  assert.deepEqual(second.saved, { times: false, numbers: true });
+  assert.ok(second.labels.some(l => NUMBER_ONLY.test(l)), JSON.stringify(second.labels));
   assert.equal((await columnOf('first')).shown, false);
 });

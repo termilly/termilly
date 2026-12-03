@@ -1,31 +1,45 @@
 // @ts-check
-// Time and line numbers: a column left of a terminal's output with the time each line arrived and its number
-// (linetimes.js keeps them). Settings › Terminal turns it on for new terminals; a terminal's menu turns it on or off
-// for that terminal, which keeps its choice after a restart. Lines are kept either way, so turning it on shows the
-// lines already there. A full-screen program's screen (vim, less) leaves the column empty.
+// Line times and line numbers: a column left of a terminal's output with the time each line arrived, its number, or
+// both (linetimes.js keeps them). Each is a setting of its own: Settings › Terminal turns it on for new terminals, a
+// terminal's menu turns it on or off for that terminal, which keeps its choice after a restart. Lines are kept either
+// way, so turning one on shows the lines already there. A full-screen program's screen (vim, less) leaves the column
+// empty.
 
 import { state, emit, persist, EVENTS } from './store.js';
 import { LineTimes } from './linetimes.js';
 import { XTERM_SCREEN } from './dom.js';
+
+/**
+ * What the column can show: the name of its setting (Settings' terminal group) and of the terminal's own choice, and
+ * its menu label.
+ */
+export const LINE_PART = Object.freeze({
+  times: Object.freeze({ key: /** @type {'lineTimes'} */ ('lineTimes'), label: 'Line times' }),
+  numbers: Object.freeze({ key: /** @type {'lineNumbers'} */ ('lineNumbers'), label: 'Line numbers' }),
+});
+/** @typedef {typeof LINE_PART.times | typeof LINE_PART.numbers} LinePart */
+const PARTS = [LINE_PART.times, LINE_PART.numbers];
 
 /** The column's class, and the class on the terminal (xterm's element) that shows it. */
 const COLUMN = 'line-info';
 const SHOWN = 'with-line-info';
 /** The room the column takes, which the terminal's padding leaves (css/panes.css). */
 const WIDTH = '--line-info-width';
-/** The column's width in characters, besides the number's digits: the time, and the space after it. */
-const TIME_CHARS = 9;
+/** A time's characters ("14:05:09"). */
+const TIME_CHARS = 8;
 /** Numbers get room for this many digits at least, so the column doesn't widen in a terminal's first lines. */
 const MIN_DIGITS = 4;
 /** The column's text against the terminal's: a little smaller, so it reads as a margin. */
 const FONT_SCALE = 0.85;
 const TWO_DIGITS = 2;
 
-/** The menu item's label. */
-export const LINE_INFO_LABEL = 'Time and line numbers';
-
+/**
+ * @param {Tab} tab
+ * @param {LinePart} part
+ */
+const isOn = (tab, part) => tab[part.key] === true;
 /** @param {Tab} tab */
-const shown = tab => tab.timeAndLineNumbers === true;
+const shown = tab => PARTS.some(part => isOn(tab, part));
 
 /** @typedef {{ times: LineTimes, column: HTMLElement, fit: () => void, frame: number, frameWindow: Window | null, sizedFor: string }} View */
 /** @type {WeakMap<Tab, View>} */
@@ -42,13 +56,13 @@ const clockTime = ms => {
 
 /**
  * Starts keeping an opened terminal's lines, and adds its column. A terminal without a choice of its own (a new one,
- * or one from before this setting) takes Settings'.
+ * or one from before these settings) takes Settings'.
  * @param {Tab} tab
  * @param {any} term xterm, opened
  * @param {() => void} fit fits the terminal to its pane again
  */
 export function wireLineInfo(tab, term, fit) {
-  tab.timeAndLineNumbers ??= state.settings.terminal.timeAndLineNumbers === true;
+  for (const part of PARTS) tab[part.key] ??= state.settings.terminal[part.key] === true;
   const column = term.element.ownerDocument.createElement('div');
   column.className = COLUMN;
   term.element.append(column);
@@ -71,11 +85,12 @@ export function wireLineInfo(tab, term, fit) {
 }
 
 /**
- * Turns the column on or off for one terminal.
+ * Turns line times or line numbers on or off for one terminal.
  * @param {Tab} tab
+ * @param {LinePart} part
  */
-export function toggleLineInfo(tab) {
-  tab.timeAndLineNumbers = !shown(tab);
+export function toggleLinePart(tab, part) {
+  tab[part.key] = !isOn(tab, part);
   const term = tab.view?.term;
   if (term) show(tab, term);
   emit(EVENTS.tab, tab);
@@ -101,7 +116,8 @@ function show(tab, term) {
 }
 
 /**
- * Writes the time and number of each row in view; rows a line wraps onto, and rows not written yet, stay empty.
+ * Writes the time and number of each row in view, as the terminal has them on; rows a line wraps onto, and rows not
+ * written yet, stay empty.
  * @param {Tab} tab
  * @param {any} term
  */
@@ -109,35 +125,36 @@ function draw(tab, term) {
   const view = views.get(tab);
   if (!view || !shown(tab) || tab.phoneSize || !term.element) return;
   view.times.sync(); // a smaller scrollback (a workspace out of sight) drops lines without any output
-  const digits = Math.max(MIN_DIGITS, String(view.times.count).length);
-  size(view, term, digits);
+  const times = isOn(tab, LINE_PART.times);
+  const digits = isOn(tab, LINE_PART.numbers) ? Math.max(MIN_DIGITS, String(view.times.count).length) : 0;
+  size(view, term, (times ? TIME_CHARS : 0) + digits + (times && digits ? 1 : 0));
   const buffer = term.buffer.active;
   const own = buffer === term.buffer.normal;
   const lines = [];
   for (let i = 0; i < term.rows; i++) {
     const line = own ? view.times.lineAt(buffer.viewportY + i) : null;
-    lines.push(line ? `${clockTime(line.at)} ${String(line.number).padStart(digits)}` : '');
+    lines.push(line ? [times ? clockTime(line.at) : '', digits ? String(line.number).padStart(digits) : ''].filter(Boolean).join(' ') : '');
   }
   view.column.textContent = lines.join('\n');
 }
 
 /**
  * Lines the column up with the terminal's rows, in its font, and makes room for it (fitting the terminal again
- * when that changes). Measuring lays the page out, so only when the font, the size or the digits changed, not on
- * every frame of output.
+ * when that changes). Measuring lays the page out, so only when the font, the size or the column's characters
+ * changed, not on every frame of output.
  * @param {View} view
  * @param {any} term
- * @param {number} digits
+ * @param {number} chars
  */
-function size(view, term, digits) {
+function size(view, term, chars) {
   const { fontFamily, fontSize, lineHeight } = term.options;
-  const sizedFor = [digits, fontFamily, fontSize, lineHeight, term.cols, term.rows].join('|');
+  const sizedFor = [chars, fontFamily, fontSize, lineHeight, term.cols, term.rows].join('|');
   if (view.sizedFor === sizedFor) return;
   const { column } = view;
   const screen = term.element.querySelector(XTERM_SCREEN);
   column.style.fontFamily = fontFamily;
   column.style.fontSize = `${fontSize * FONT_SCALE}px`;
-  column.style.width = `${TIME_CHARS + digits}ch`;
+  column.style.width = `${chars}ch`;
   column.style.top = `${screen?.offsetTop ?? 0}px`;
   column.style.lineHeight = `${(screen?.clientHeight ?? 0) / term.rows}px`;
   if (!column.offsetWidth) return; // not laid out (a hidden workspace): measured when it shows
@@ -149,11 +166,13 @@ function size(view, term, digits) {
 }
 
 /**
- * The terminal menu's item, once the terminal is open.
+ * The terminal menu's items, once the terminal is open.
  * @param {Tab} tab
  * @returns {import('./popups.js').MenuEntry[]}
  */
-export const lineInfoMenuItems = tab => (views.has(tab) ? [{ label: LINE_INFO_LABEL, checked: shown(tab), action: () => toggleLineInfo(tab) }] : []);
+export const lineInfoMenuItems = tab => (views.has(tab)
+  ? PARTS.map(part => ({ label: part.label, checked: isOn(tab, part), action: () => toggleLinePart(tab, part) }))
+  : []);
 
 /**
  * The terminal was reset (its shell started again): its screen starts over.
