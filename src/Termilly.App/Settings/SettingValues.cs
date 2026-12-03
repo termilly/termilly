@@ -132,6 +132,19 @@ internal static class SettingValues
         public static readonly IReadOnlyList<string> All = [None, Ping1, Ping2, Ping3, Ping4, Ping5];
     }
 
+    /// <summary>
+    /// How round the app's corners are, in percent of the roundness each is drawn with (Settings › Appearance › Layout):
+    /// 0 is square. Circles and pill shapes keep their shape.
+    /// </summary>
+    public static class CornerRadius
+    {
+        public const int Min = 0;
+        public const int Max = 200;
+        public const int Default = 100;
+        /// <summary>A step of the setting's minus and plus buttons.</summary>
+        public const int Step = 10;
+    }
+
     /// <summary>How loud the sounds play, in percent (the slider in Settings › Notifications).</summary>
     public static class SoundVolume
     {

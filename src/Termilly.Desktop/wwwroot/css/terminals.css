@@ -6,12 +6,12 @@
 .xterm .cmd-mark {
   left: -10px !important;
   width: 4px !important;
-  border-radius: 2px;
+  border-radius: calc(2px * var(--corners));
   pointer-events: auto;
 }
 .xterm .cmd-mark.ok { background: color-mix(in srgb, var(--ok) 70%, transparent); }
 .xterm .cmd-mark.fail { background: var(--danger); }
-.ran-mark { flex: none; width: 4px; align-self: stretch; margin: 2px 6px 2px 2px; border-radius: 2px; }
+.ran-mark { flex: none; width: 4px; align-self: stretch; margin: 2px 6px 2px 2px; border-radius: calc(2px * var(--corners)); }
 .ran-mark.ok { background: color-mix(in srgb, var(--ok) 70%, transparent); }
 .ran-mark.fail { background: var(--danger); }
 .res-title.mono, .pv-title.mono { font-family: var(--mono); font-size: 12.5px; white-space: pre-wrap; word-break: break-all; }
@@ -26,7 +26,7 @@
   margin-left: 8px;
   padding: 0 4px 0 10px;
   border: 1px solid color-mix(in srgb, var(--danger) 55%, transparent);
-  border-radius: 13px;
+  border-radius: calc(13px * var(--corners));
   background: color-mix(in srgb, var(--danger) 14%, transparent);
   color: var(--text);
   font-size: 12px;
@@ -35,7 +35,7 @@
 }
 .broadcast-bar[hidden] { display: none; }
 .broadcast-bar svg { width: 14px; height: 14px; stroke: var(--danger-text); stroke-width: 1.4; fill: none; }
-.broadcast-bar button { padding: 2px 9px; border-radius: 10px; color: var(--text); }
+.broadcast-bar button { padding: 2px 9px; border-radius: calc(10px * var(--corners)); color: var(--text); }
 .broadcast-bar .bc-text { max-width: 170px; overflow: hidden; text-overflow: ellipsis; }
 .broadcast-bar button:hover { background: var(--hover); }
 /* A terminal that receives broadcast input: a red stripe along its top. */
@@ -51,7 +51,7 @@
   flex: none;
   padding: 1px 8px;
   border: 1px solid var(--border-strong);
-  border-radius: 9px;
+  border-radius: calc(9px * var(--corners));
   color: var(--muted);
   font-size: 11px;
 }
@@ -96,7 +96,7 @@
   height: 26px;
   margin-bottom: 2px;
   border: 0;
-  border-radius: 4px;
+  border-radius: calc(4px * var(--corners));
   background: none;
   color: var(--muted);
   cursor: pointer;
@@ -193,7 +193,7 @@ body[data-layout="minimal"][data-tab-mark="soft"] .tab-group-body > .pane.focuse
   width: 20px;
   height: 20px;
   border: 0;
-  border-radius: 4px;
+  border-radius: calc(4px * var(--corners));
   background: none;
   color: var(--faint);
   opacity: 0;

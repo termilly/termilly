@@ -13,6 +13,7 @@ import { updateSettings, setSetting, saveSoon, onApply } from './preferences.js'
 import { layer, body, button, page, setRedraw, closeSettings } from './settings/page.js';
 import { SECTIONS } from './settings/sections.js';
 import { setRange, needsUnmet, greyOut } from './settings/controls.js';
+import { syncSteppers, stepClicked, stepTyped } from './settings/steppers.js';
 import { SETTING_VALUES, PRODUCT } from './constants.js';
 import { send } from './host.js';
 import { PAGE } from './protocol.js';
@@ -445,6 +446,7 @@ function syncControls() {
   for (const range of /** @type {NodeListOf<HTMLInputElement>} */ (body.querySelectorAll(RANGE_SETTING))) {
     showRange(range, Number(getSetting(/** @type {string} */ (range.dataset.rangeSetting))));
   }
+  syncSteppers(body, getSetting);
   for (const select of /** @type {NodeListOf<HTMLSelectElement>} */ (body.querySelectorAll('select.field'))) {
     dropdown(select);
   }
@@ -502,6 +504,7 @@ body.addEventListener('click', e => {
   if (sections.some(s => s.click?.(e))) return;
   const action = /** @type {HTMLElement | null} */ (targetOf(e).closest('[data-action]'));
   if (action) return actions[/** @type {string} */ (action.dataset.action)]?.(action);
+  if (stepClicked(e, getSetting, saveSetting)) return;
 
   const option = /** @type {HTMLElement | null} */ (targetOf(e).closest('.seg[data-setting] [data-value]'));
   if (option) {
@@ -527,7 +530,7 @@ body.addEventListener('input', e => {
   for (const section of sections) section.input?.(e);
 });
 body.addEventListener('change', e => {
-  if (sections.some(s => s.change?.(e))) return;
+  if (sections.some(s => s.change?.(e)) || stepTyped(e, getSetting, saveSetting)) return;
   if (targetOf(e).matches('select[data-setting]')) saveSetting(/** @type {string} */ (targetOf(e).dataset.setting),
     /** @type {HTMLSelectElement} */ (e.target).value);
   if (targetOf(e).matches('input[data-setting-text]')) {

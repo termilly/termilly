@@ -109,6 +109,8 @@ interface InterfaceSettings {
   treeLines: boolean;
   /** How menus that pick one of several mark the chosen one (). */
   menuPick: string;
+  /** How round the app's corners are, in percent (). */
+  cornerRadius: number;
   /** The app's font; null: the system's. */
   font: string | null;
   showActivity: boolean;
