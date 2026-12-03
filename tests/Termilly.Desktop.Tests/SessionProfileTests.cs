@@ -240,6 +240,65 @@ public sealed class SessionProfileTests : IDisposable
         Assert.Equal(vars.OrderBy(v => v.Split('=')[0], StringComparer.OrdinalIgnoreCase), vars);
     }
 
+    // ---- PowerShell 7 and Windows PowerShell ----
+
+    [Fact]
+    public void PowerShell_7_and_Windows_PowerShell_are_both_listed_7_first()
+    {
+        var shells = SessionProfiles.WindowsPowerShells(new PwshFound("pwsh.exe", OnPath: true)).ToList();
+
+        Assert.Equal(["pwsh", "powershell"], shells.Select(s => s.Id));
+        Assert.Equal(["PowerShell", "Windows PowerShell"], shells.Select(s => s.Name));
+        Assert.Equal(["pwsh.exe -NoLogo", "powershell.exe -NoLogo"], shells.Select(s => s.CommandLine));
+    }
+
+    [Fact]
+    public void Without_PowerShell_7_only_Windows_PowerShell_is_listed()
+    {
+        Assert.Equal(["powershell"], SessionProfiles.WindowsPowerShells(null).Select(s => s.Id));
+    }
+
+    [Fact]
+    public void PowerShell_7_not_on_path_starts_from_where_it_is_installed()
+    {
+        var shell = SessionProfiles.WindowsPowerShells(new PwshFound(@"C:\Program Files\PowerShell\7\pwsh.exe", OnPath: false)).First();
+        Assert.Equal("\"C:\\Program Files\\PowerShell\\7\\pwsh.exe\" -NoLogo", shell.CommandLine);
+    }
+
+    [Fact]
+    public void PowerShell_7_is_found_on_path_first()
+    {
+        var bin = Directory.CreateDirectory(Path.Combine(_dir, "bin")).FullName;
+        File.WriteAllText(Path.Combine(bin, "pwsh.exe"), "");
+        var installed = Path.Combine(_dir, "installed", "pwsh.exe");
+
+        Assert.Equal(new PwshFound(Path.Combine(bin, "pwsh.exe"), OnPath: true), SessionProfiles.FindPwsh(bin, [installed]));
+    }
+
+    [Fact]
+    public void PowerShell_7_not_on_path_is_found_where_installers_put_it()
+    {
+        var installed = Path.Combine(Directory.CreateDirectory(Path.Combine(_dir, "installed")).FullName, "pwsh.exe");
+        File.WriteAllText(installed, "");
+
+        Assert.Equal(new PwshFound(installed, OnPath: false), SessionProfiles.FindPwsh(Path.Combine(_dir, "empty"), [Path.Combine(_dir, "nope", "pwsh.exe"), installed]));
+        Assert.Null(SessionProfiles.FindPwsh("", [Path.Combine(_dir, "nope", "pwsh.exe")]));
+    }
+
+    [Fact]
+    public void Program_files_versions_go_newest_first_and_previews_last()
+    {
+        var root = Path.Combine(_dir, "PowerShell");
+        foreach (var version in new[] { "6", "7", "7-preview", "10", "notes" })
+        {
+            Directory.CreateDirectory(Path.Combine(root, version));
+        }
+
+        Assert.Equal(
+            ["10", "7", "6", "7-preview"],
+            SessionProfiles.InstalledPwsh(root).Select(p => Path.GetFileName(Path.GetDirectoryName(p))));
+    }
+
     // ---- Shell integration ----
 
     [Fact]
