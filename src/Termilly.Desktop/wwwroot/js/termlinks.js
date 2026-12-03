@@ -185,7 +185,7 @@ const MAX_ROWS = 24;
  * @param {any} term xterm
  * @param {number} y
  */
-function logicalLine(term, y) {
+export function logicalLine(term, y) {
   const buffer = term.buffer.active;
   const cols = term.cols;
   const textOf = (/** @type {number} */ row) => buffer.getLine(row)?.translateToString(true) ?? '';
