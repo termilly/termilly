@@ -58,6 +58,42 @@ public sealed class TeamFinishGitTests : IDisposable
     }
 
     [Fact]
+    public void Your_branch_merged_into_the_team_branch_stops_on_its_conflicts_and_once_committed_can_be_undone()
+    {
+        Commit(_landing, "readme.md", "team");
+        Commit(Repo, "readme.md", "yours");
+        var check = _finish.CanMerge(Repo, "main", "team/x");
+        Assert.False(check.Ok);
+        Assert.Equal(["readme.md"], check.Files!);
+
+        var started = _finish.StartMerge(_landing, "main", "Merge main into team/x");
+        Assert.True(started.Conflicts);
+        Assert.Null(_finish.MergeCommitted(_landing, started.Before, "main")); // still merging
+
+        File.WriteAllText(Path.Combine(_landing, "readme.md"), "both");
+        Git(_landing, "add", "readme.md");
+        Git(_landing, "commit", "-q", "--no-edit");
+        var commit = _finish.MergeCommitted(_landing, started.Before, "main");
+        Assert.NotNull(commit);
+        Assert.True(_finish.CanMerge(Repo, "main", "team/x").Ok);
+
+        _finish.UndoMergeCommit(_landing, started.Before, commit!);
+        Assert.Equal(started.Before, Git(_landing, "rev-parse", "HEAD"));
+        Assert.Equal("team", File.ReadAllText(Path.Combine(_landing, "readme.md")));
+    }
+
+    [Fact]
+    public void Your_branch_is_not_merged_into_the_team_branch_where_something_is_changed_or_merging()
+    {
+        Commit(_landing, "readme.md", "team");
+        Commit(Repo, "readme.md", "yours");
+        File.WriteAllText(Path.Combine(_landing, "loose.txt"), "not committed");
+
+        Assert.Throws<TeamRuleException>(() => _finish.StartMerge(_landing, "main", "Merge main into team/x"));
+        Assert.Equal("team", File.ReadAllText(Path.Combine(_landing, "readme.md")));
+    }
+
+    [Fact]
     public void What_the_team_branch_changed_counts_from_where_it_left_your_branch()
     {
         Commit(_landing, "one.txt", "a\nb\n");

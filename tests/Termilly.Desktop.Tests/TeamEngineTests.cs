@@ -61,6 +61,14 @@ public sealed partial class TeamEngineTests
             Landed.Add(commit);
             return Throws is { } e ? Task.FromException<LandOutcome>(e) : Hold?.Task ?? Task.FromResult(Next);
         }
+        /// <summary>What the check says when it fails; null: it passes.</summary>
+        public string? CheckSays { get; set; }
+        public List<string> Checked { get; } = [];
+        public Task<string?> CheckAsync(string folder, string check)
+        {
+            Checked.Add($"{check} in {folder}");
+            return Task.FromResult(CheckSays);
+        }
     }
 
     private sealed class View : ITeamView

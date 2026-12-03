@@ -28,6 +28,17 @@ public sealed partial class TeamEngineTests
             return MergeThrows is { } e ? throw e : new MergeResult(baseBranch, "before1", "merge1");
         }
         public void UndoMerge(string repo, MergeResult merge) => Log.Add($"undo {merge.Commit} to {merge.Before}");
+        /// <summary>Your branch merged into the team branch stops on conflicts, unless this says it went in clean.</summary>
+        public bool MergesClean { get; set; }
+        /// <summary>The merge commit made in the team's folder once you committed it; null while it isn't.</summary>
+        public string? Committed { get; set; }
+        public TeamMergeStarted StartMerge(string landing, string baseBranch, string message)
+        {
+            Log.Add($"merge {baseBranch} into the team branch in {landing}");
+            return new TeamMergeStarted("team-before", Conflicts: !MergesClean);
+        }
+        public string? MergeCommitted(string landing, string before, string baseBranch) => Committed;
+        public void UndoMergeCommit(string landing, string before, string commit) => Log.Add($"undo {commit} to {before} in {landing}");
         public string SaveFile(string worktree, string path, string text, string message)
         {
             Log.Add($"save {path}");
@@ -59,6 +70,74 @@ public sealed partial class TeamEngineTests
         await _engine.LandAsync(run.Id, 1);
         _engine.Done(orch, "Pages export as Markdown", met, [new TaskNote(1, "A page is written out as a Markdown file.")], ["Pictures aren't copied."]);
         return run;
+    }
+
+    /// <summary>A summed run whose team branch conflicts with yours, merged into it in the team's folder and committed there.</summary>
+    private async Task<TeamRun> Resolved(string? checkSays)
+    {
+        _finish.Check = new MergeCheck(false, "It conflicts with main", ["a.css"]);
+        var run = await Summed();
+        _engine.ResolveConflicts(run.Id);
+        _finish.Committed = "merge2";
+        _git.CheckSays = checkSays;
+        _finish.Check = new MergeCheck(true, "");
+        await _engine.MergeCommittedAsync(run.Id);
+        return run;
+    }
+
+    [Fact]
+    public async Task Resolve_conflicts_merges_your_branch_into_the_team_branch_in_the_teams_folder()
+    {
+        _finish.Check = new MergeCheck(false, "It conflicts with main", ["a.css"]);
+        var run = await Summed();
+        Assert.Equal(["a.css"], run.Summary!.Merge!.Files!);
+
+        _engine.ResolveConflicts(run.Id);
+
+        Assert.Equal(["merge main into the team branch in " + run.LandingFolder], _finish.Log);
+        Assert.Equal("team-before", run.Resolve?.Before);
+        Assert.Null(run.Resolve?.Commit);
+        // Not yet committed in the Git window: there's nothing to check.
+        await Assert.ThrowsAsync<TeamRuleException>(() => _engine.MergeCommittedAsync(run.Id));
+    }
+
+    [Fact]
+    public async Task Resolve_conflicts_is_only_for_a_summary_whose_merge_conflicts()
+    {
+        var run = await Summed();
+        Assert.Throws<TeamRuleException>(() => _engine.ResolveConflicts(run.Id));
+        Assert.Empty(_finish.Log);
+    }
+
+    [Fact]
+    public async Task Once_the_merge_is_committed_the_check_runs_and_passing_it_merges_into_your_branch()
+    {
+        var run = await Resolved(checkSays: null);
+
+        Assert.Equal(["npm run check in " + run.LandingFolder], _git.Checked);
+        Assert.Equal("merge2", run.Resolve?.Commit);
+        Assert.Null(run.Resolve?.CheckFailed);
+        Assert.True(run.Summary!.Merge!.Ok);
+        await _engine.FinishAsync(run.Id, Choice());
+        Assert.Equal(FinishStepStates.Done, run.Finish!.Steps[0].State);
+    }
+
+    [Fact]
+    public async Task A_failed_check_after_the_merge_commit_keeps_Merge_off_until_the_merge_commit_is_undone()
+    {
+        var run = await Resolved(checkSays: "2 tests failed");
+
+        Assert.Equal("2 tests failed", run.Resolve?.CheckFailed);
+        Assert.False(run.Summary!.Merge!.Ok);
+        await Assert.ThrowsAsync<TeamRuleException>(() => _engine.FinishAsync(run.Id, Choice()));
+        Assert.Null(run.Finish);
+
+        _finish.Check = new MergeCheck(false, "It conflicts with main", ["a.css"]);
+        _engine.UndoMergeCommit(run.Id);
+
+        Assert.Contains("undo merge2 to team-before in " + run.LandingFolder, _finish.Log);
+        Assert.Null(run.Resolve);
+        Assert.Equal(["a.css"], run.Summary!.Merge!.Files!);
     }
 
     private static FinishChoice Choice(string changes = FinishChanges.Merge, bool worktrees = true, bool todo = true, bool save = false) =>
