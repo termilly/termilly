@@ -44,4 +44,17 @@ public sealed class TeamTodoTests : IDisposable
         Assert.True(_lists.Find("n")!["done"]!.GetValue<bool>());
         Assert.Null(_lists.Find("n")!["status"]);
     }
+
+    [Fact]
+    public void A_released_task_is_no_longer_in_progress_and_loses_the_plan_steps_but_keeps_what_it_said()
+    {
+        _todo.SetSteps("n", [new RunTask { Number = 1, Title = "Export one page" }]);
+        _todo.InProgress("n");
+
+        _todo.Release("n");
+
+        Assert.Equal("Pages as Markdown.", Details);
+        Assert.Null(_lists.Find("n")!["status"]);
+        Assert.Null(_lists.Find("n")!["done"]);
+    }
 }

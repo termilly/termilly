@@ -312,4 +312,25 @@ public sealed partial class TeamEngineTests
 
         Assert.Equal("Pages export as Markdown", run.Summary?.Text);
     }
+
+    [Fact]
+    public void Deleting_a_run_that_isnt_finished_gives_its_To_do_task_back()
+    {
+        var run = Start();
+
+        _engine.Delete(run.Id);
+
+        Assert.Contains("release todo1", _todo.ByTask);
+    }
+
+    [Fact]
+    public async Task Deleting_a_finished_run_leaves_its_To_do_task_as_the_finish_left_it()
+    {
+        var run = await Summed();
+        await _engine.FinishAsync(run.Id, Choice(todo: false));
+
+        _engine.Delete(run.Id);
+
+        Assert.DoesNotContain("release todo1", _todo.ByTask);
+    }
 }

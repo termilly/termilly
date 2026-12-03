@@ -86,6 +86,11 @@ public sealed partial class TeamEngineTests
             Log.Add($"add {owner}: {title}");
             return "new-task";
         }
+        public void Release(string task)
+        {
+            Log.Add("release");
+            ByTask.Add($"release {task}");
+        }
     }
 
     private sealed class Teams : ITeamDefinitions
