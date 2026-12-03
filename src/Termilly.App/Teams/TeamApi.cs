@@ -31,7 +31,7 @@ internal sealed class TeamApi(TeamEngine engine)
     private string Call(string method, string pane, JsonObject r) => method switch
     {
         ApiMethods.TeamBoard => engine.Board(pane),
-        ApiMethods.TeamPlan => engine.ProposePlan(pane, Plan(r), Text(r, ApiFields.Note)),
+        ApiMethods.TeamPlan => engine.ProposePlan(pane, Plan(r), Text(r, ApiFields.Note), new PlanExtras(Lines(r, ApiFields.LeftOut), Questions(r))),
         ApiMethods.TeamReport => engine.Report(pane, Text(r, ApiFields.Outcome), Text(r, ApiFields.Commit), Text(r, ApiFields.Summary), Text(r, ApiFields.Question)),
         ApiMethods.TeamAnswer => engine.AnswerBuilder(pane, Number(r), Text(r, ApiFields.Answer)),
         ApiMethods.TeamPass => engine.PassToYou(pane, Number(r), Text(r, ApiFields.Question), List(r, ApiFields.Choices), Text(r, ApiFields.Recommended)),
@@ -83,9 +83,21 @@ internal sealed class TeamApi(TeamEngine engine)
             throw new TeamRuleException("plan is a list of tasks: [{\"title\": ..., \"details\": ..., \"after\": [1], \"design\": false}].");
         }
         return [.. tasks.OfType<JsonObject>().Select(t => new PlannedTask(
-            Text(t, ApiFields.Title), Text(t, ApiFields.Details), After(t[ApiFields.After]), t[ApiFields.Design].AsBool() == true))
+            Text(t, ApiFields.Title), Text(t, ApiFields.Details), After(t[ApiFields.After]), t[ApiFields.Design].AsBool() == true,
+            Text(t, ApiFields.DoneWhen), Lines(t, ApiFields.Files)))
             .Where(t => t.Title.Length > 0)];
     }
+
+    /// <summary>A list given as an array, as JSON text, or as comma-separated text.</summary>
+    private static IReadOnlyList<string> Lines(JsonObject r, string field) => ListNode(r, field) is JsonArray a ? List(new JsonObject { [field] = a.DeepClone() }, field) : List(r, field);
+
+    /// <summary>The plan's questions for you: each {question, choices, recommended}, or just the question as text.</summary>
+    private static List<PlanQuestion> Questions(JsonObject r) => ListNode(r, ApiFields.Questions) is JsonArray a
+        ? [.. a.Select(n => n is JsonObject q
+                ? new PlanQuestion(Text(q, ApiFields.Question), Lines(q, ApiFields.Choices), Text(q, ApiFields.Recommended))
+                : new PlanQuestion(n.AsText()?.Trim() ?? "", [], ""))
+            .Where(q => q.Question.Length > 0)]
+        : [];
 
     private static IReadOnlyList<int> After(JsonNode? node) => node switch
     {

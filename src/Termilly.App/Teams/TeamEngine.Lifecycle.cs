@@ -1,3 +1,6 @@
+using System.IO;
+using Termilly.Desktop.Services;
+
 namespace Termilly.Desktop.Teams;
 
 /// <summary>A run's life besides its tasks: closing the goal, Close for now and Resume, a restart, Pause, the cost limit.</summary>
@@ -30,15 +33,49 @@ internal sealed partial class TeamEngine
             {
                 throw new TeamRuleException("The run is finishing: delete it once it's done.");
             }
-            runs.Remove(run.Id); // first: if it can't be written, nothing has closed
-            CloseTerminals(run);
-            if (run.State is not (RunStates.Done or RunStates.Finished))
+            Forget(run);
+        }
+    }
+
+    /// <summary>
+    /// Abort, while the plan is made or waits for you (research/mockups/team-plan, 4): the run goes as Delete does, and so
+    /// do its landing worktree and team branch, which nothing is built on yet.
+    /// </summary>
+    public void Abort(string runId)
+    {
+        lock (_lock)
+        {
+            var run = runs.Find(runId) ?? throw new TeamRuleException("There's no such run.");
+            if ((run.State == RunStates.Closed ? run.ClosedFrom : run.State) is not (RunStates.Planning or RunStates.PlanReady))
             {
-                // Gone before it finished: its To do tasks are free again, as before the run.
-                foreach (var task in TodoTasksOf(run))
+                throw new TeamRuleException("Tasks are being built: delete the run instead, which keeps the team branch.");
+            }
+            Forget(run);
+            try
+            {
+                if (run.LandingFolder.Length > 0 && !finish.HasChanges(run.LandingFolder))
                 {
-                    todo.Release(task);
+                    git.RemoveWorktree(run.Folder, run.LandingFolder);
                 }
+                git.DropBranchIfEmpty(run.Folder, run.TeamBranch, run.BaseBranch);
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException or ProcessTimeoutException or ProgramMissingException)
+            {
+                throw new TeamRuleException($"The run is gone, but {run.TeamBranch} or its worktree stays: {e.Message}");
+            }
+        }
+    }
+
+    /// <summary>The run is forgotten and its terminals close; one gone before it finished gives its To do tasks back.</summary>
+    private void Forget(TeamRun run)
+    {
+        runs.Remove(run.Id); // first: if it can't be written, nothing has closed
+        CloseTerminals(run);
+        if (run.State is not (RunStates.Done or RunStates.Finished))
+        {
+            foreach (var task in TodoTasksOf(run))
+            {
+                todo.Release(task);
             }
         }
     }

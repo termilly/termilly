@@ -157,6 +157,10 @@ internal static class ApiFields
     public const string After = "after";
     public const string Design = "design";
     public const string Note = "note";
+    public const string DoneWhen = "done_when";
+    public const string Files = "files";
+    public const string LeftOut = "left_out";
+    public const string Questions = "questions";
     public const string Outcome = "state";
     public const string Commit = "commit";
     public const string Number = "number";

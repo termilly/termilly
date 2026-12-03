@@ -99,6 +99,7 @@ internal sealed class TeamsHandler(PageChannel page, TeamEngine engine, ITeamDef
 
     private async Task ActAsync(FromPage.TeamAction m)
     {
+        string? error = null;
         try
         {
             await (m.Action switch
@@ -107,23 +108,23 @@ internal sealed class TeamsHandler(PageChannel page, TeamEngine engine, ITeamDef
                 TeamActions.Finish => engine.FinishAsync(m.Run, m.Finish ?? throw new TeamRuleException("Pick where the changes go.")),
                 _ => Task.Run(() => Act(m)),
             }).ConfigureAwait(false);
-            if (m.Action == TeamActions.Delete)
-            {
-                SendState(); // the run is gone: the page gets the runs that are left
-            }
-            page.Post(new ToPage.TeamDone(m.RequestId, null));
         }
         catch (Exception e) when (e is TeamRuleException or IOException)
         {
-            page.Post(new ToPage.TeamDone(m.RequestId, e.Message));
+            error = e.Message;
         }
+        if (m.Action is TeamActions.Delete or TeamActions.Abort)
+        {
+            SendState(); // the run is gone (an Abort can fail after it went): the page gets the runs that are left
+        }
+        page.Post(new ToPage.TeamDone(m.RequestId, error));
     }
 
     private void Act(FromPage.TeamAction m)
     {
         switch (m.Action)
         {
-            case TeamActions.Approve: engine.ApprovePlan(m.Run); break;
+            case TeamActions.Approve: engine.ApprovePlan(m.Run, m.Answers); break;
             case TeamActions.AboutPlan: engine.AboutPlan(m.Run, m.Text ?? ""); break;
             case TeamActions.Answer: engine.Answer(m.Run, m.Item ?? "", m.Text ?? ""); break;
             case TeamActions.CloseGoal: engine.CloseGoal(m.Run); break;
@@ -135,6 +136,7 @@ internal sealed class TeamsHandler(PageChannel page, TeamEngine engine, ITeamDef
             case TeamActions.Show: engine.Show(m.Run, m.Member ?? "", m.Shown); break;
             case TeamActions.MoveTo when m.Text is { Length: > 0 } workspace: engine.MoveTo(m.Run, workspace); break;
             case TeamActions.Delete: engine.Delete(m.Run); break;
+            case TeamActions.Abort: engine.Abort(m.Run); break;
             case TeamActions.UndoMerge: engine.UndoMerge(m.Run); break;
             case TeamActions.CloseRun: engine.CloseRun(m.Run); break;
             case TeamActions.FinishAgain: engine.FinishAgain(m.Run); break;

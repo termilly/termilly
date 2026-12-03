@@ -4,7 +4,15 @@ using System.Text;
 namespace Termilly.Desktop.Teams;
 
 /// <summary>A task in a proposed plan.</summary>
-internal sealed record PlannedTask(string Title, string Details, IReadOnlyList<int> After, bool Design);
+/// <param name="DoneWhen">How the Reviewer will know it's done.</param>
+/// <param name="Files">The files it expects to change.</param>
+internal sealed record PlannedTask(string Title, string Details, IReadOnlyList<int> After, bool Design, string DoneWhen = "", IReadOnlyList<string>? Files = null);
+
+/// <summary>What a plan says besides its tasks and approach: what it leaves out, and what it asks you first.</summary>
+internal sealed record PlanExtras(IReadOnlyList<string> LeftOut, IReadOnlyList<PlanQuestion> Questions)
+{
+    public static readonly PlanExtras None = new([], []);
+}
 
 /// <summary>
 /// What members call (Termilly's team tools) and what you answer. Each call is checked against the caller's role and
@@ -46,7 +54,7 @@ internal sealed partial class TeamEngine
     });
 
     /// <summary>The Orchestrator's plan: it replaces any plan not started yet, and waits for your OK.</summary>
-    public string ProposePlan(string pane, IReadOnlyList<PlannedTask> tasks, string note) => AsMember(pane, TeamRoles.Orchestrator, (run, member) =>
+    public string ProposePlan(string pane, IReadOnlyList<PlannedTask> tasks, string note, PlanExtras? extras = null) => AsMember(pane, TeamRoles.Orchestrator, (run, member) =>
     {
         if (run.State is not (RunStates.Planning or RunStates.PlanReady))
         {
@@ -62,9 +70,11 @@ internal sealed partial class TeamEngine
         {
             var t = tasks[i];
             var after = t.After.Where(a => numbers.Contains(a) && a < i + 1).Distinct().ToList();
-            run.Tasks.Add(new RunTask { Number = i + 1, Title = t.Title.Trim(), Details = t.Details.Trim(), After = after, Role = t.Design ? TeamRoles.Designer : TeamRoles.Builder });
+            run.Tasks.Add(new RunTask { Number = i + 1, Title = t.Title.Trim(), Details = t.Details.Trim(), DoneWhen = t.DoneWhen.Trim(), Files = t.Files ?? [], After = after, Role = t.Design ? TeamRoles.Designer : TeamRoles.Builder });
         }
         run.PlanNote = note.Trim();
+        run.PlanLeftOut = (extras ?? PlanExtras.None).LeftOut;
+        run.PlanQuestions = [.. (extras ?? PlanExtras.None).Questions.Select(q => q with { Answer = null })];
         run.State = RunStates.PlanReady;
         Close(run, InboxKinds.Plan, null, "Replaced");
         Say(run, member.Id, TeamParties.You, MessageKinds.Report, $"Plan: {tasks.Count} tasks");

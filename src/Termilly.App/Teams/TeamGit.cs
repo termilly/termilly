@@ -19,6 +19,11 @@ internal sealed partial class TeamGit(LocalGit git, IProcessRunner runner) : ITe
     /// <summary>Makes rev-parse name a commit, never a tree or a tag object.</summary>
     private const string CommitSuffix = "^{commit}";
     private const string BranchRef = "refs/heads/";
+    private const string RevList = "rev-list";
+    private const string Count = "--count";
+    /// <summary>Deletes a branch merged nowhere: only after rev-list said nothing is on it.</summary>
+    private const string ForceDelete = "-D";
+    private const string NoCommits = "0";
 
     [System.Text.RegularExpressions.GeneratedRegex("^[0-9a-fA-F]{7,64}$")]
     private static partial System.Text.RegularExpressions.Regex CommitHash();
@@ -58,6 +63,14 @@ internal sealed partial class TeamGit(LocalGit git, IProcessRunner runner) : ITe
         catch (IOException)
         {
             return null; // not a commit, or not on this branch
+        }
+    }
+
+    public void DropBranchIfEmpty(string repo, string branch, string baseBranch)
+    {
+        if (git.Text(Root(repo), RevList, Count, $"{baseBranch}..{branch}") == NoCommits)
+        {
+            git.Text(Root(repo), GitCommands.Branch, ForceDelete, branch);
         }
     }
 

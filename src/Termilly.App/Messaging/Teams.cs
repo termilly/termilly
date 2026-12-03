@@ -24,6 +24,8 @@ internal static class TeamActions
     public const string MoveTo = "moveTo";
     /// <summary>Delete the run: its terminals close and it is forgotten; its branch and worktrees stay.</summary>
     public const string Delete = "delete";
+    /// <summary>Abort while the plan is made or waits: the run, its team branch and its worktree go.</summary>
+    public const string Abort = "abort";
     /// <summary>Finish the run from its summary, with what you picked (TeamAction.Finish).</summary>
     public const string Finish = "finish";
     public const string UndoMerge = "undoMerge";
@@ -31,7 +33,7 @@ internal static class TeamActions
     public const string CloseRun = "closeRun";
     /// <summary>Try again: a finish that failed before doing anything goes back to the summary's choices.</summary>
     public const string FinishAgain = "finishAgain";
-    public static readonly string[] All = [Approve, AboutPlan, Land, Answer, CloseGoal, Pause, Unpause, CloseForNow, Resume, Retry, Show, MoveTo, Delete, Finish, UndoMerge, CloseRun, FinishAgain];
+    public static readonly string[] All = [Approve, AboutPlan, Land, Answer, CloseGoal, Pause, Unpause, CloseForNow, Resume, Retry, Show, MoveTo, Delete, Abort, Finish, UndoMerge, CloseRun, FinishAgain];
 }
 
 internal static partial class FromPage
@@ -67,9 +69,10 @@ internal static partial class FromPage
 
     /// <summary>Something you do in a run (<see cref="TeamActions"/>); the answer is <see cref="ToPage.TeamDone"/>.</summary>
     /// <param name="Finish">For Finish: where the changes go and what else to do.</param>
+    /// <param name="Answers">For Approve: your answers to the plan's questions, in order (empty: the Orchestrator's suggestion).</param>
     internal sealed record TeamAction(
         string RequestId = "", string Run = "", string Action = "", int? Task = null, string? Item = null, string? Text = null, string? Member = null, bool Shown = false,
-        FinishChoice? Finish = null) : IPageMessage
+        FinishChoice? Finish = null, IReadOnlyList<string>? Answers = null) : IPageMessage
     {
         public static string Type => "team:action";
     }

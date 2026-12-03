@@ -35,7 +35,9 @@ public sealed partial class TeamEngineTests
         _engine.ApprovePlan(run.Id, ["Ask every time"]);
 
         Assert.Equal("Ask every time", run.PlanQuestions[0].Answer);
-        Assert.Contains(_terms.Typed, t => t.Pane == "p-orch" && t.Text.Contains("Remember the last folder? Ask every time", StringComparison.Ordinal));
+        // Typed now, or kept until its turn ends.
+        var toOrchestrator = _terms.Typed.Where(t => t.Pane == "p-orch").Select(t => t.Text).Concat(run.Pending.Select(p => p.Text));
+        Assert.Contains(toOrchestrator, t => t.Contains("Remember the last folder? Ask every time", StringComparison.Ordinal));
         Assert.Contains("Remember the last folder? Ask every time", _terms.Opened[^1].Prompt, StringComparison.Ordinal);
     }
 

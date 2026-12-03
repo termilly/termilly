@@ -25,18 +25,36 @@ internal sealed partial class TeamEngine
     }
 
     /// <summary>You approved the plan: tasks that wait on nothing start.</summary>
-    public void ApprovePlan(string runId) => Change(runId, run =>
+    /// <param name="answers">Your answers to the plan's questions, in order; one left empty takes the Orchestrator's suggestion.</param>
+    public void ApprovePlan(string runId, IReadOnlyList<string>? answers = null) => Change(runId, run =>
     {
         TaskFlow.ApprovePlan(run);
+        AnswerPlan(run, answers ?? []);
         if (run.Todo is { } link)
         {
             todo.InProgress(link.Task);
             todo.SetSteps(link.Task, run.Tasks);
         }
         Close(run, InboxKinds.Plan, null, "Approved");
-        Say(run, TeamParties.You, Find(run, TeamRoles.Orchestrator)?.Id ?? TeamParties.Termilly, MessageKinds.Answer, "Plan approved");
+        var orchestrator = Find(run, TeamRoles.Orchestrator);
+        var answered = TeamBriefs.PlanAnswers(run);
+        Say(run, TeamParties.You, orchestrator?.Id ?? TeamParties.Termilly, MessageKinds.Answer, answered.Length > 0 ? $"Plan approved. {answered}" : "Plan approved");
+        if (orchestrator is not null && answered.Length > 0)
+        {
+            Deliver(run, orchestrator, $"The user approved the plan and answered your questions: {answered}");
+        }
         StartReady(run);
     });
+
+    private static void AnswerPlan(TeamRun run, IReadOnlyList<string> answers)
+    {
+        for (var i = 0; i < run.PlanQuestions.Count; i++)
+        {
+            var given = i < answers.Count ? answers[i].Trim() : "";
+            var question = run.PlanQuestions[i];
+            question.Answer = given.Length > 0 ? given : question.Recommended.Length > 0 ? question.Recommended : null;
+        }
+    }
 
     /// <summary>You asked for a change to the plan, or asked about it: it goes to the Orchestrator, which proposes again.</summary>
     public void AboutPlan(string runId, string text) => Change(runId, run =>

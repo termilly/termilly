@@ -18,6 +18,12 @@ internal sealed record TeamDefinition(
     string Id, string Name, IReadOnlyList<TeamMemberSpec> Members, TeamAsks Asks, int BuildersAtOnce, decimal CostLimit, int SleepAfterMinutes,
     bool BuiltIn = false);
 
+/// <summary>A question the plan asks you first: its choices, the Orchestrator's suggestion, and your answer once approved.</summary>
+internal sealed record PlanQuestion(string Question, IReadOnlyList<string> Choices, string Recommended)
+{
+    public string? Answer { get; set; }
+}
+
 /// <summary>One task in a run's plan.</summary>
 internal sealed record RunTask
 {
@@ -25,6 +31,10 @@ internal sealed record RunTask
     public string Title { get; init; } = "";
     /// <summary>What it must do, from the plan.</summary>
     public string Details { get; init; } = "";
+    /// <summary>How the Reviewer will know it's done, from the plan.</summary>
+    public string DoneWhen { get; init; } = "";
+    /// <summary>The files the plan expects it to change.</summary>
+    public IReadOnlyList<string> Files { get; init; } = [];
     /// <summary>Builder, or Designer for a design task.</summary>
     public string Role { get; init; } = TeamRoles.Builder;
     /// <summary>Tasks that must land first.</summary>
@@ -197,8 +207,12 @@ internal sealed record TeamRun
     public List<InboxItem> Inbox { get; init; } = [];
     public List<TeamMessage> Messages { get; init; } = [];
     public List<PendingLine> Pending { get; init; } = [];
-    /// <summary>What the plan said besides its tasks.</summary>
+    /// <summary>What the plan said besides its tasks: how the Orchestrator would do it.</summary>
     public string PlanNote { get; set; } = "";
+    /// <summary>What the plan leaves out on purpose.</summary>
+    public IReadOnlyList<string> PlanLeftOut { get; set; } = [];
+    /// <summary>What the Orchestrator asks you before it starts, answered when you approve.</summary>
+    public List<PlanQuestion> PlanQuestions { get; set; } = [];
     public decimal Cost { get; set; }
     public DateTimeOffset Started { get; init; }
     /// <summary>The state before Close for now, to go back to on Resume.</summary>

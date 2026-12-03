@@ -63,6 +63,8 @@ internal interface ITeamGit
     string? CommitOnBranch(string folder, string branch, string given);
     /// <summary>Removes a landed task's worktree (and keeps its branch).</summary>
     void RemoveWorktree(string repo, string folder);
+    /// <summary>Deletes the team branch when nothing was committed on it since the base (Abort); else it stays.</summary>
+    void DropBranchIfEmpty(string repo, string branch, string baseBranch);
     /// <summary>Merges a task's reviewed commit into the team branch in the landing worktree, then runs the check there.</summary>
     Task<LandOutcome> LandAsync(string landingFolder, string commit, string message, string check);
 }

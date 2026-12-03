@@ -41,6 +41,36 @@ internal static partial class Mcp
     private static IEnumerable<JsonNode> TeamToolsHere() =>
         Environment.GetEnvironmentVariable(TerminalEnvironment.TeamMember) is { Length: > 0 } ? TeamTools().Concat(StartTools()) : StartTools();
 
+    /// <summary>propose_plan's input: the tasks, how you'd do it, what's left out, and questions for the user first.</summary>
+    private static JsonObject PlanSchema()
+    {
+        var task = Properties((ApiFields.Title, Types.String, "The task, one line"), (ApiFields.Details, Types.String, "What it must do"),
+            (ApiFields.DoneWhen, Types.String, "How the Reviewer will know it's done, in a line"),
+            (ApiFields.Design, Types.Boolean, "True for a task that needs mock-ups first (the Designer makes three, the user picks one)"));
+        task[ApiFields.Files] = ListOf(Types.String, "The files it should change or add");
+        task[ApiFields.After] = ListOf(Types.Integer, "Numbers of earlier tasks (from 1) that must be accepted first");
+        var question = Properties((ApiFields.Question, Types.String, "The question"), (ApiFields.Recommended, Types.String, "Your recommendation, one of the choices"));
+        question[ApiFields.Choices] = ListOf(Types.String, "The answers to pick from");
+        var plan = Properties((ApiFields.Note, Types.String, "How you'd do it: the approach, in a few sentences"));
+        plan[ApiFields.Plan] = new JsonObject
+        {
+            [Keys.Type] = Types.Array,
+            [Keys.Description] = "The tasks, in order. Each is built by one builder in its own worktree and reviewed before it's accepted.",
+            [Keys.Items] = new JsonObject { [Keys.Type] = Types.Object, [Keys.Properties] = task },
+        };
+        plan[ApiFields.LeftOut] = ListOf(Types.String, "What the plan leaves out on purpose, a line each");
+        plan[ApiFields.Questions] = new JsonObject
+        {
+            [Keys.Type] = Types.Array,
+            [Keys.Description] = "What the user should decide before the work starts (else a builder would ask later)",
+            [Keys.Items] = new JsonObject { [Keys.Type] = Types.Object, [Keys.Properties] = question },
+        };
+        return plan;
+    }
+
+    private static JsonObject ListOf(string itemType, string description) =>
+        new() { [Keys.Type] = Types.Array, [Keys.Description] = description, [Keys.Items] = new JsonObject { [Keys.Type] = itemType } };
+
     /// <summary>For an agent asked to have one of the user's agent teams build something.</summary>
     private static IEnumerable<JsonNode> StartTools()
     {
@@ -57,23 +87,8 @@ internal static partial class Mcp
     private static IEnumerable<JsonNode> TeamTools()
     {
         yield return Tool(TeamToolNames.ReadBoard, "Shows your agent team: the goal, every task and its state, your task, what waits, and the latest messages.", Properties());
-        var plan = Properties((ApiFields.Note, Types.String, "Anything the user should know about the plan, in a line"));
-        plan[ApiFields.Plan] = new JsonObject
-        {
-            [Keys.Type] = Types.Array,
-            [Keys.Description] = "The tasks, in order. Each is built by one builder in its own worktree and reviewed before it's accepted.",
-            [Keys.Items] = new JsonObject
-            {
-                [Keys.Type] = Types.Object,
-                [Keys.Properties] = Properties((ApiFields.Title, Types.String, "The task, one line"), (ApiFields.Details, Types.String, "What it must do, and how to tell it's done"),
-                    (ApiFields.Design, Types.Boolean, "True for a task that needs mock-ups first (the Designer makes three, the user picks one)")),
-            },
-        };
-        ((JsonObject)((JsonObject)plan[ApiFields.Plan]!)[Keys.Items]![Keys.Properties]!)[ApiFields.After] = new JsonObject
-        {
-            [Keys.Type] = Types.Array, [Keys.Description] = "Numbers of earlier tasks (from 1) that must be accepted first", [Keys.Items] = new JsonObject { [Keys.Type] = Types.Integer },
-        };
-        yield return Tool(TeamToolNames.ProposePlan, "Orchestrator: proposes the plan for the goal. The user approves it; then Termilly starts each task when what it waits on is accepted.", plan, [ApiFields.Plan]);
+        var plan = PlanSchema();
+        yield return Tool(TeamToolNames.ProposePlan, "Orchestrator: proposes the plan for the goal. The user reads all of it and approves it (answering your questions); then Termilly starts each task when what it waits on is accepted.", plan, [ApiFields.Plan]);
         yield return Tool(TeamToolNames.ReportTask, "Builder or Designer: reports on your task. done (with the commit: it goes to review), blocked (with your question: you wait for the answer) or failed (why).",
             Properties((ApiFields.Outcome, Types.String, "done, blocked or failed"), (ApiFields.Commit, Types.String, "The commit hash, for done"),
                 (ApiFields.Summary, Types.String, "What you did, or why it failed, in a line"), (ApiFields.Question, Types.String, "Your question, for blocked")), [ApiFields.Outcome]);
