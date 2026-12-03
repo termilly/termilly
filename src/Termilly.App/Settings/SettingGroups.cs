@@ -45,6 +45,8 @@ internal sealed record TerminalSettings
     public bool Autocomplete { get; init; } = true;
     /// <summary>The autocomplete list also offers words on the screen.</summary>
     public bool AutocompleteScreenWords { get; init; } = true;
+    /// <summary>New terminals show the time each line arrived and its number, left of the output (js/lineinfo.js); each terminal can turn it on or off for itself.</summary>
+    public bool TimeAndLineNumbers { get; init; }
     /// <summary>What opens a web address in a terminal’s output (js/weblinks.js): Ctrl+click, or a plain click.</summary>
     public string LinkClick { get; init; } = SettingValues.LinkClick.Default;
     /// <summary>Where a new terminal opens (js/panes.js): beside the terminal in use, or as a tab with it.</summary>

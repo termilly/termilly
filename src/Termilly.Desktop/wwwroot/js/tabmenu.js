@@ -28,6 +28,7 @@ import { beginRename, RENAME_IN } from './rename.js';
 import { openTagPicker } from './tagpicker.js';
 import { systemClipboard } from './sysclipboard.js';
 import { isMinimal, paneBarItem } from './panebar.js';
+import { lineInfoMenuItems } from './lineinfo.js';
 /** How many of the last commands "Open output in viewer" lists, and how much of each it shows. */
 const RECENT_COMMANDS = 12;
 const COMMAND_LABEL = 60;
@@ -71,6 +72,7 @@ export function openTabMenu(tab, at, from = RENAME_IN.header) {
       : { label: DETACH_LABEL, icon: ICONS.detach, action: () => detachTab(tab) },
     ...replayMenuItems(tab),
     ...keepingItems(tab),
+    ...lineInfoMenuItems(tab),
     ...serialMenuItems(tab),
     ...toolItems(tab),
     ...commandItems(tab),

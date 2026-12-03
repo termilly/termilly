@@ -66,6 +66,8 @@ interface TerminalSettings {
   autocomplete: boolean;
   /** The autocomplete list also offers words on the screen. */
   autocompleteScreenWords: boolean;
+  /** New terminals show the time each line arrived and its number, left of the output (js/lineinfo.js); each terminal can turn it on or off for itself. */
+  timeAndLineNumbers: boolean;
   /** What opens a web address in a terminal’s output (js/weblinks.js): Ctrl+click, or a plain click. */
   linkClick: string;
   /** Where a new terminal opens (js/panes.js): beside the terminal in use, or as a tab with it. */

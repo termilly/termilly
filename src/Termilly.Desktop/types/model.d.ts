@@ -250,6 +250,8 @@ interface Tab {
   agentSeen?: boolean;
   /** It shows its agent's compact view (true) or minimal view ('minimal') instead of the terminal (js/compact.js); kept across restarts. */
   compactView?: boolean | 'minimal';
+  /** It shows the time each line arrived and its number, left of its output (js/lineinfo.js); kept across restarts. */
+  timeAndLineNumbers?: boolean;
   /** Set aside (js/panes.js setAsideTab): out of the layout, listed under its workspace until brought back; when. */
   setAside?: number;
   /** Its compact view's lines and elements (js/compact.js). */

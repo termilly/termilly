@@ -35,6 +35,7 @@ import { selectionKey } from './keyselect.js';
 import { hoverMarkedLink, COPY_HINT } from './termlinks.js';
 import { cleanWebAddress } from './webaddress.js';
 import { wireGpu, dropGpu, applyGpu } from './gpu.js';
+import { wireLineInfo } from './lineinfo.js';
 import { systemClipboard } from './sysclipboard.js';
 
 /**
@@ -399,6 +400,7 @@ function createTerminal(tab) {
   // Not while a phone or another computer gives it its size: fitting it to the pane would give the program its pane's
   // size again behind their back (a GPU context comes back after sleep or a lock), and they'd draw it garbled.
   wireGpu(tab, term, () => { if (!tab.phoneSize) fit.fit(); });
+  wireLineInfo(tab, term, () => { if (!tab.phoneSize) fit.fit(); });
   wireDropAndPaste(tab, term);
   /** @type {TabView} */ (tab.view).term = term;
   /** @type {TabView} */ (tab.view).fit = fit;
