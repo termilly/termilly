@@ -40,9 +40,12 @@ test('a menu with no room against the bar stays a floating card', () => {
   assert.equal(tabPlacement(rect(200, 7, 30, 28), titlebar, { width: 300, height: 880 }, view, SIDE.below), null);
 });
 
-test('a menu that would cross the window\'s margin along the bar stays a floating card', () => {
-  // Level with a button 2px from the top it would start inside the 8px margin; level with its end, above the window.
-  assert.equal(tabPlacement(rect(1566, 2, 30, 28), rect(1562, 0, 38, 900), menu, view, SIDE.left), null);
+test('along the bar a menu may come as close to the window\'s edge as its button, never past the window', () => {
+  // A docked bar's first button sits 6px from the edge (1px in Minimal): its menu lines up with it.
+  const first = tabPlacement(rect(6, 862, 30, 28), rect(6, 858, 1588, 36), menu, view, SIDE.above);
+  assert.deepEqual(first, { left: 6, top: 459, reach: 4, align: 'start' });
+  // A button partly out of the window: level with either end, the menu would be too.
+  assert.equal(tabPlacement(rect(1566, -10, 30, 28), rect(1562, 0, 38, 900), menu, view, SIDE.left), null);
 });
 
 test('the tab reaches exactly to the menu, which sits on whole pixels, even from a button between pixels', () => {
