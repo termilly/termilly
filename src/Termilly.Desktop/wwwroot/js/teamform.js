@@ -14,6 +14,7 @@ import { noteTeamChange, TEAM_CHANGE } from './teamnotes.js';
 import { teamDraft } from './teamdraft.js';
 import { CLAUDE_MODELS, CLAUDE_DEFAULT_ALIAS, DEFAULT_MODEL_LABEL, claudeModelName, keptModelChoices } from './agentmodels.js';
 import { codexModels } from './codexmodels.js';
+import { TEAM_AGENT_LOOK } from './teamviews.js';
 
 /** When each role starts by default, when it's added. @type {Readonly<Record<string, string>>} */
 const DEFAULT_STARTS = Object.freeze({
@@ -101,7 +102,7 @@ function modelChoices(m) {
 /** A member as a row of the table. @param {import('./teamstate.js').TeamMemberSpec} m @param {number} i */
 function memberRow(m, i) {
   const roles = Object.fromEntries(Object.values(TEAM_ROLE).map(r => [r, roleWord(r)]));
-  const agents = { [TEAM_AGENT.claude]: 'Claude Code', [TEAM_AGENT.codex]: 'Codex' };
+  const agents = Object.fromEntries(Object.entries(TEAM_AGENT_LOOK).map(([agent, look]) => [agent, look.name]));
   return `<div class="tm-mem-row" data-row="${i}">${select(roles, m.role, 'tm-role')}${select(agents, m.agent, 'tm-agent')}
     ${select(modelChoices(m), m.model, 'tm-model')}${select(STARTS_WORD, m.starts, 'tm-starts')}
     <button class="pane-btn" data-tm-remove="${i}" title="Remove">${ICONS.close}</button></div>`;

@@ -7,7 +7,7 @@
   --ask-fill: color-mix(in srgb, var(--attention) 6%, transparent);
 }
 /* Darker on light surfaces, so the teal and the agents' letters stay readable. */
-:root[data-theme="light"] { --team: #11756a; --team-ring: rgba(17, 117, 106, 0.16); --agent-cl: #9a4426; --agent-cx: #22639e; }
+:root[data-theme="light"] { --team: #11756a; --team-ring: rgba(17, 117, 106, 0.16); }
 .team-page {
   position: absolute;
   inset: calc(var(--notepad-dock-top, 0px) + var(--todo-dock-top, 0px)) calc(var(--files-dock, 0px) + var(--notepad-dock, 0px) + var(--todo-dock, 0px) + var(--clips-dock, 0px) + var(--inbox-dock, 0px)) calc(var(--notepad-dock-bottom, 0px) + var(--todo-dock-bottom, 0px)) calc(var(--notepad-dock-left, 0px) + var(--todo-dock-left, 0px));
@@ -81,12 +81,8 @@ body.detached-window > .team-page { position: static; border: 0; border-radius: 
 .new-where { overflow: hidden; color: var(--faint); font-weight: 400; letter-spacing: 0; text-overflow: ellipsis; text-transform: none; white-space: nowrap; }
 .menu-empty { max-width: 260px; padding: 8px 10px 10px; color: var(--faint); font-size: 12.5px; }
 
-/* Agents as small squares: Claude Code, Codex, and you. */
-.tm-sq { width: 16px; height: 16px; border-radius: calc(4px * var(--corners)); display: inline-grid; place-items: center; font: 700 7.5px var(--mono); flex: none; }
-.tm-sq.cl { background: #d9775733; color: var(--agent-cl, #e08b6b); }
-.tm-sq.cx { background: #79c0ff26; color: var(--agent-cx, #79c0ff); }
-.tm-sq.big { width: 30px; height: 30px; border-radius: calc(8px * var(--corners)); font-size: 9px; }
-.tm-sq.you { background: color-mix(in srgb, var(--attention) 16%, transparent); color: var(--attention); font: 700 9px var(--ui-font); }
+/* You on the Map, as a square beside the members' agent badges (js/teamviews.js agentBadge). */
+.tm-sq.you { display: inline-grid; place-items: center; flex: none; width: 26px; height: 26px; border-radius: calc(8px * var(--corners)); background: color-mix(in srgb, var(--attention) 16%, transparent); color: var(--attention); font: 700 9px var(--ui-font); }
 .tm-tnum { color: var(--accent); font: 700 11.5px var(--mono); }
 .tm-wait { display: inline-flex; gap: 3px; align-items: center; color: var(--faint); font-size: 11px; }
 
@@ -214,7 +210,7 @@ body.detached-window > .team-page { position: static; border: 0; border-radius: 
 button.tm-mem:hover { border-color: var(--hover-border); }
 .tm-mem.on { border-color: var(--border-strong); background: var(--raised-2); color: var(--text-strong); }
 .tm-mem.st-off { border-style: dashed; color: var(--faint); }
-.tm-mem.st-off .tm-sq { opacity: 0.45; }
+.tm-mem.st-off .tm-agent { opacity: 0.45; }
 .tm-mem.st-asking .tm-mem-what { color: var(--attention); }
 .tm-mem-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .tm-mem-what { color: var(--muted); font-size: 11px; }
