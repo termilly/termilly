@@ -81,7 +81,7 @@ step('Keep these lines settles the conflict: the file is written and staged', as
 });
 
 step('Alt+Down goes on to the next conflicted file; Take both keeps both lines', async () => {
-  await app.key('.gw-right', 'ArrowDown', { altKey: true });
+  await app.key('.gw-right', 'ArrowDown', { alt: true });
   await app.waitFor('.gw-diff-path', { text: 'b.css' });
   await app.waitFor('.mc-grid');
   await app.click('[data-merge="both"]');
