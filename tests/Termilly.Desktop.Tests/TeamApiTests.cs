@@ -21,6 +21,7 @@ public sealed class TeamApiTests
         public string StartTeamBranch(string repo, string teamBranch, string baseBranch) => repo;
         public string AddTaskWorktree(string repo, string branch, string teamBranch) => repo + "/" + branch;
         public void RemoveWorktree(string repo, string folder) { }
+        public void DropBranchIfEmpty(string repo, string branch, string baseBranch) { }
         public string? CommitOnBranch(string folder, string branch, string given) => given;
         public Task<LandOutcome> LandAsync(string landingFolder, string commit, string message, string check) => Task.FromResult(new LandOutcome(true, ""));
     }
@@ -128,5 +129,25 @@ public sealed class TeamApiTests
         Assert.Equal([new TaskNote(2, "The menu has Save as Markdown.")], said.Tasks);
         Assert.Equal(["Pictures aren't copied."], said.Noticed);
         Assert.True(TeamApi.SummaryOf(new JsonObject { [ApiFields.Summary] = "Done" }).Met); // met unless it says not
+    }
+
+    [Fact]
+    public void A_plan_takes_done_when_and_files_per_task_what_is_left_out_and_questions()
+    {
+        var reply = Call(ApiMethods.TeamPlan, new JsonObject
+        {
+            [ApiFields.Plan] = new JsonArray(new JsonObject { [ApiFields.Title] = "Writer", [ApiFields.DoneWhen] = "A test passes", [ApiFields.Files] = "js/a.js, js/b.js" }),
+            [ApiFields.Note] = "One writer",
+            [ApiFields.LeftOut] = """["Pictures"]""",
+            [ApiFields.Questions] = new JsonArray(new JsonObject { [ApiFields.Question] = "Which folder?", [ApiFields.Choices] = new JsonArray("Ask", "Last"), [ApiFields.Recommended] = "Last" }, "Dark mode too?"),
+        });
+
+        Assert.Null(reply.Error);
+        Assert.Equal("A test passes", _run.Tasks[0].DoneWhen);
+        Assert.Equal(["js/a.js", "js/b.js"], _run.Tasks[0].Files);
+        Assert.Equal(["Pictures"], _run.PlanLeftOut);
+        Assert.Equal(["Which folder?", "Dark mode too?"], _run.PlanQuestions.Select(q => q.Question));
+        Assert.Equal("Last", _run.PlanQuestions[0].Recommended);
+        Assert.Equal(["Ask", "Last"], _run.PlanQuestions[0].Choices);
     }
 }

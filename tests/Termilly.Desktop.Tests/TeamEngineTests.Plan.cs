@@ -1,0 +1,75 @@
+using Termilly.Desktop.Teams;
+using Xunit;
+
+namespace Termilly.Desktop.Tests;
+
+/// <summary>The plan before a run starts (research/mockups/team-plan, 2A): what you read before you approve, your answers, and Abort.</summary>
+public sealed partial class TeamEngineTests
+{
+    private TeamRun PlannedWithDetails()
+    {
+        var run = Start();
+        var orch = Opened(run, "p-orch");
+        _engine.ProposePlan(orch, [new("Export one page", "A writer", [], false, "A test turns a page into the Markdown expected", ["js/notepadexport.js"]), new("Menu item", "", [1], false)],
+            "One function both menu items use.", new PlanExtras(["Copying pictures"], [new PlanQuestion("Remember the last folder?", ["Ask every time", "Last folder"], "Last folder")]));
+        return run;
+    }
+
+    [Fact]
+    public void The_plan_keeps_how_each_task_is_checked_its_files_what_is_left_out_and_questions_for_you()
+    {
+        var run = PlannedWithDetails();
+
+        Assert.Equal("A test turns a page into the Markdown expected", run.Tasks[0].DoneWhen);
+        Assert.Equal(["js/notepadexport.js"], run.Tasks[0].Files);
+        Assert.Equal("One function both menu items use.", run.PlanNote);
+        Assert.Equal(["Copying pictures"], run.PlanLeftOut);
+        Assert.Equal("Remember the last folder?", Assert.Single(run.PlanQuestions).Question);
+    }
+
+    [Fact]
+    public void Your_answers_go_to_the_Orchestrator_and_into_each_builders_brief()
+    {
+        var run = PlannedWithDetails();
+
+        _engine.ApprovePlan(run.Id, ["Ask every time"]);
+
+        Assert.Equal("Ask every time", run.PlanQuestions[0].Answer);
+        Assert.Contains(_terms.Typed, t => t.Pane == "p-orch" && t.Text.Contains("Remember the last folder? Ask every time", StringComparison.Ordinal));
+        Assert.Contains("Remember the last folder? Ask every time", _terms.Opened[^1].Prompt, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Approving_without_answering_takes_the_Orchestrators_suggestion()
+    {
+        var run = PlannedWithDetails();
+
+        _engine.ApprovePlan(run.Id, []);
+
+        Assert.Equal("Last folder", run.PlanQuestions[0].Answer);
+    }
+
+    [Fact]
+    public void Abort_while_the_plan_waits_leaves_nothing_the_run_made()
+    {
+        var run = Planned();
+
+        _engine.Abort(run.Id);
+
+        Assert.Empty(_engine.Runs());
+        Assert.Contains("p-orch", _terms.Closed);
+        Assert.Contains(run.LandingFolder, _git.Removed);
+        Assert.Equal([run.TeamBranch], _git.Dropped);
+        Assert.Contains("release todo1", _todo.ByTask);
+    }
+
+    [Fact]
+    public void Abort_once_the_plan_is_approved_is_refused_delete_keeps_the_work()
+    {
+        var run = Planned();
+        _engine.ApprovePlan(run.Id);
+
+        Assert.Throws<TeamRuleException>(() => _engine.Abort(run.Id));
+        Assert.Single(_engine.Runs());
+    }
+}
