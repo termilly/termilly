@@ -1,0 +1,56 @@
+using System.IO;
+using System.Text.Json.Nodes;
+
+namespace Termilly.Desktop.Tests;
+
+/// <summary>
+/// A new installation starts without workspace colour dots and tree lines; settings saved before keep them, a file
+/// from before the two settings existed too (it has no value for them, and they were on then).
+/// </summary>
+public sealed class DefaultWorkspaceLookTests : IDisposable
+{
+    private readonly string _dir = Path.Combine(Path.GetTempPath(), "termilly-tests", Guid.NewGuid().ToString("N"));
+
+    public DefaultWorkspaceLookTests() => Directory.CreateDirectory(_dir);
+
+    public void Dispose() => Directory.Delete(_dir, recursive: true);
+
+    private string SettingsPath => Path.Combine(_dir, "settings.json");
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void A_new_installation_starts_without_colour_dots_and_tree_lines(bool mac)
+    {
+        var settings = SettingsFile.DefaultsFor(mac);
+        Assert.Equal((false, false), (settings.Interface.WorkspaceDots, settings.Interface.TreeLines));
+    }
+
+    [Fact]
+    public void A_first_start_has_no_file_and_starts_without_them()
+    {
+        var settings = SettingsFile.Load(SettingsPath);
+        Assert.Equal((false, false), (settings.Interface.WorkspaceDots, settings.Interface.TreeLines));
+    }
+
+    [Fact]
+    public void Saved_settings_keep_them_on()
+    {
+        SettingsFile.Save(new AppSettings { Interface = new() { WorkspaceDots = true, TreeLines = true } }, SettingsPath);
+        var settings = SettingsFile.Load(SettingsPath);
+        Assert.Equal((true, true), (settings.Interface.WorkspaceDots, settings.Interface.TreeLines));
+    }
+
+    [Fact]
+    public void A_file_from_before_the_settings_keeps_them_on()
+    {
+        var file = JsonNode.Parse(System.Text.Json.JsonSerializer.Serialize(new AppSettings(), AppSettings.Json))!.AsObject();
+        var group = file[AppSettings.GroupName(nameof(AppSettings.Interface))]!.AsObject();
+        group.Remove(AppSettings.GroupName(nameof(InterfaceSettings.WorkspaceDots)));
+        group.Remove(AppSettings.GroupName(nameof(InterfaceSettings.TreeLines)));
+        File.WriteAllText(SettingsPath, file.ToJsonString());
+
+        var settings = SettingsFile.Load(SettingsPath);
+        Assert.Equal((true, true), (settings.Interface.WorkspaceDots, settings.Interface.TreeLines));
+    }
+}

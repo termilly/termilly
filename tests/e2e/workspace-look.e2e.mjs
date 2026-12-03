@@ -69,7 +69,15 @@ before(async () => {
 
 after(async () => { await app?.stop({ failed }); });
 
-step('by default the colours and tree lines show', async () => {
+step('a new installation starts without the colours and tree lines', async () => {
+  const shown = await looks();
+  assert.deepEqual({ sidebarDot: shown.sidebarDot, crumbDot: shown.crumbDot, swatch: shown.swatch, treeLine: shown.treeLine },
+    { sidebarDot: false, crumbDot: false, swatch: false, treeLine: false });
+});
+
+step('switched on, the colours and tree lines show', async () => {
+  assert.equal(await flip('workspaceDots'), true);
+  assert.equal(await flip('treeLines'), true);
   const shown = await looks();
   assert.deepEqual({ sidebarDot: shown.sidebarDot, crumbDot: shown.crumbDot, swatch: shown.swatch, treeLine: shown.treeLine },
     { sidebarDot: true, crumbDot: true, swatch: true, treeLine: true });

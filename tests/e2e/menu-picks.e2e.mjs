@@ -122,6 +122,8 @@ before(async () => {
   await app.eval(async t => {
     const { GROUPS } = await t.import('store.js');
     (await t.import('preferences.js')).updateSettings(GROUPS.uiState, { tourSeen: true });
+    // Colour dots on (a new installation starts without them): the swatches are part of what's read.
+    (await t.import('preferences.js')).updateSettings(GROUPS.interface, { workspaceDots: true });
     // Already offered: ended (stopTour marks it seen too).
     const tour = await t.import('tour.js');
     if (tour.tourActive()) tour.stopTour();
