@@ -92,7 +92,7 @@ internal sealed partial class TeamGit(LocalGit git, IProcessRunner runner) : ITe
             }
         }
         var merged = git.Text(landingFolder, GitCommands.RevParse, Head);
-        return new LandOutcome(true, "", merged, Changes: TeamDiff.Count(git, landingFolder, before, merged));
+        return new LandOutcome(true, "", merged, Changes: CountOrNone(landingFolder, before, merged));
     }
 
     /// <summary>A new branch from <paramref name="start"/> in its own worktree next to the repository, with .worktreeinclude's files.</summary>
@@ -133,6 +133,19 @@ internal sealed partial class TeamGit(LocalGit git, IProcessRunner runner) : ITe
         catch (IOException)
         {
             // nothing to undo (no merge in progress)
+        }
+    }
+
+    /// <summary>What a task changed, for the summary: none when git can't say (it's in all the same).</summary>
+    private ChangeCount? CountOrNone(string folder, string from, string to)
+    {
+        try
+        {
+            return TeamDiff.Count(git, folder, from, to);
+        }
+        catch (Exception e) when (e is IOException or ProcessTimeoutException or ProgramMissingException)
+        {
+            return null;
         }
     }
 

@@ -49,7 +49,6 @@
 .tm-fin-opt { display: flex; gap: 10px; align-items: flex-start; margin-bottom: 8px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 9px; cursor: pointer; }
 .tm-fin-opt:hover { border-color: var(--hover-border); }
 .tm-fin-opt.on { border-color: color-mix(in srgb, var(--accent) 60%, transparent); background: var(--accent-soft); }
-.tm-fin-opt.off { cursor: default; opacity: 0.6; }
 .tm-fin-opt input { margin: 2px 0 0; accent-color: var(--accent); }
 .tm-fin-opt > span, .tm-fin-tick > span { display: flex; flex-direction: column; gap: 2px; }
 .tm-fin-opt b { color: var(--text-strong); font-size: 12.5px; font-weight: 600; }

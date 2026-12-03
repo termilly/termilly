@@ -134,14 +134,15 @@ function choiceHtml(run, choice) {
   const merge = run.summary?.merge;
   const base = escapeHtml(run.baseBranch), team = escapeHtml(run.teamBranch);
   const commits = run.tasks.filter(t => t.state === TEAM_TASK_STATE.landed).length;
-  const option = (/** @type {string} */ value, /** @type {string} */ title, /** @type {string} */ sub, disabled = false) =>
-    `<label class="tm-fin-opt${choice.changes === value ? ' on' : ''}${disabled ? ' off' : ''}"><input type="radio" name="tm-fin-changes" data-tm-fin="${FIN_FIELD.changes}" value="${value}"${disabled ? ' disabled' : choice.changes === value ? ' checked' : ''}>
+  // Merge stays pickable when it can't merge yet: you may check out the branch meanwhile; the merge says if it still can't.
+  const option = (/** @type {string} */ value, /** @type {string} */ title, /** @type {string} */ sub) =>
+    `<label class="tm-fin-opt${choice.changes === value ? ' on' : ''}"><input type="radio" name="tm-fin-changes" data-tm-fin="${FIN_FIELD.changes}" value="${value}"${choice.changes === value ? ' checked' : ''}>
       <span><b>${title}</b><i>${sub}</i></span></label>`;
   const tick = (/** @type {keyof import('./teamstate.js').FinishChoice} */ field, /** @type {string} */ text, sub = '') =>
     `<label class="dialog-check tm-fin-tick"><input type="checkbox" data-tm-fin="${field}"${choice[field] ? ' checked' : ''}><span>${text}${sub ? `<i>${sub}</i>` : ''}</span></label>`;
   return `<div class="tm-sum-lab">Where the changes are</div>
     <p class="tm-fin-where">On <b>${team}</b>, ${count(commits, 'task')}. Your branch <b>${base}</b> doesn't have them yet. Nothing is pushed.</p>
-    ${option(FINISH_CHANGES.merge, `Merge into ${base}`, merge && !merge.ok ? escapeHtml(merge.why) : 'No conflicts. Nothing is pushed.', merge?.ok === false)}
+    ${option(FINISH_CHANGES.merge, `Merge into ${base}`, merge && !merge.ok ? escapeHtml(merge.why) : 'No conflicts. Nothing is pushed.')}
     ${option(FINISH_CHANGES.pullRequest, 'Open a pull request', `Pushes ${team} to GitHub, the summary as its description`)}
     ${option(FINISH_CHANGES.keep, 'Keep the branch', 'Merge it later yourself')}
     ${tick(FIN_FIELD.removeWorktrees, 'Remove the run\'s worktrees', 'The branch is kept')}
@@ -161,8 +162,11 @@ function stepsHtml(finish) {
     ? `<p class="tm-fin-undo">Changed your mind? <button class="link-btn" data-tm="${TEAM_ACTION.undoMerge}">Undo the merge</button> works until you push.</p>` : '';
   const pr = finish.pullRequestUrl ? `<button class="btn small" data-tm="${SUMMARY_ACT.openPr}" data-url="${escapeHtml(finish.pullRequestUrl)}">Open on GitHub</button>` : '';
   const act = finish.ended ? `<button class="btn${failed ? '' : ' primary'}" data-tm="${TEAM_ACTION.closeRun}">Close the run</button>` : '<button class="btn primary" disabled>Finishing</button>';
+  // Nothing done yet (the first step failed): it can be tried again once you fixed what stopped it.
+  const again = finish.ended && failed && !finish.steps.some(s => s.state === FINISH_STEP_STATE.done)
+    ? `<button class="btn primary" data-tm="${TEAM_ACTION.finishAgain}">Try again</button>` : '';
   return `<div class="tm-sum-lab">${title}</div>${finish.steps.map(stepHtml).join('')}${undo}
-    <div class="tm-fin-acts">${pr}${act}</div>`;
+    <div class="tm-fin-acts">${pr}${act}${again}</div>`;
 }
 
 /** @param {import('./teamstate.js').FinishStep} s */

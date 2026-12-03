@@ -137,6 +137,7 @@ internal sealed class TeamsHandler(PageChannel page, TeamEngine engine, ITeamDef
             case TeamActions.Delete: engine.Delete(m.Run); break;
             case TeamActions.UndoMerge: engine.UndoMerge(m.Run); break;
             case TeamActions.CloseRun: engine.CloseRun(m.Run); break;
+            case TeamActions.FinishAgain: engine.FinishAgain(m.Run); break;
             default: throw new TeamRuleException($"Unknown action {m.Action}.");
         }
     }

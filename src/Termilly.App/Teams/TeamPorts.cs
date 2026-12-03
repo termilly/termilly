@@ -23,8 +23,8 @@ internal interface ITeamTerminals
 /// <param name="Changes">What it changed on the team branch, when it went in.</param>
 internal sealed record LandOutcome(bool Ok, string Why, string? Commit = null, bool Stuck = false, ChangeCount? Changes = null);
 
-/// <summary>A merge into your branch: where it was before, and the merge commit.</summary>
-internal sealed record MergeResult(string Before, string Commit);
+/// <summary>A merge into your branch: which branch, where it was before, and the merge commit.</summary>
+internal sealed record MergeResult(string Branch, string Before, string Commit);
 
 internal sealed record PullRequestMade(int Number, string Url);
 
@@ -40,8 +40,10 @@ internal interface ITeamFinish
     MergeCheck CanMerge(string repo, string baseBranch, string teamBranch);
     /// <summary>Merges the team branch into your branch in your folder (a merge commit). Nothing is pushed.</summary>
     MergeResult Merge(string repo, string baseBranch, string teamBranch, string message);
-    /// <summary>Puts your branch back as it was before the merge, while it's still at the merge and not pushed.</summary>
+    /// <summary>Puts your branch back as it was before the merge, while it's checked out, still at the merge and not pushed.</summary>
     void UndoMerge(string repo, MergeResult merge);
+    /// <summary>Whether a worktree has changes that aren't committed (removing it would lose them).</summary>
+    bool HasChanges(string folder);
     /// <summary>Writes a file into a worktree (path from its top, with /) and commits it there; returns the commit.</summary>
     string SaveFile(string worktree, string path, string text, string message);
     /// <summary>Pushes the branch the worktree has checked out and opens a pull request from it into <paramref name="baseBranch"/>.</summary>

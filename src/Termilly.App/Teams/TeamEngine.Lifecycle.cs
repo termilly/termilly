@@ -26,6 +26,10 @@ internal sealed partial class TeamEngine
         lock (_lock)
         {
             var run = runs.Find(runId) ?? throw new TeamRuleException("There's no such run.");
+            if (run.Finish is { Ended: false })
+            {
+                throw new TeamRuleException("The run is finishing: delete it once it's done.");
+            }
             runs.Remove(run.Id); // first: if it can't be written, nothing has closed
             CloseTerminals(run);
         }
@@ -79,6 +83,7 @@ internal sealed partial class TeamEngine
     public void AfterRestart()
     {
         CloseFinished();
+        SumUpOlderRuns();
         foreach (var id in runs.All().Where(r => r.State is not (RunStates.Done or RunStates.Closed or RunStates.Finished)).Select(r => r.Id).ToList())
         {
             Change(id, run =>
@@ -103,6 +108,21 @@ internal sealed partial class TeamEngine
             });
         }
     }
+
+    /// <summary>
+    /// A run saved by a Termilly from before summaries, its Close the goal waiting, gets its summary from what the
+    /// Orchestrator said then and each task's own report, so Show the summary and Finish the run work for it.
+    /// </summary>
+    private void SumUpOlderRuns()
+    {
+        foreach (var id in runs.All().Where(r => r.Summary is null && OpenGoal(r) is not null).Select(r => r.Id).ToList())
+        {
+            Change(id, run => run.Summary = Summary(run, new LooksDoneSaid(OpenGoal(run)!.Text, true,
+                [.. run.Tasks.Select(t => new TaskNote(t.Number, t.Summary ?? ""))], [])));
+        }
+    }
+
+    private static InboxItem? OpenGoal(TeamRun run) => run.Inbox.FirstOrDefault(i => i.Kind == InboxKinds.Goal && i.Answer is null);
 
     /// <summary>Pause: no new task starts; running ones go on. Again: tasks start as before.</summary>
     public void Pause(string runId, bool paused) => Change(runId, run =>

@@ -17,6 +17,8 @@ internal sealed record LooksDoneSaid(string Text, bool Met, IReadOnlyList<TaskNo
 /// </summary>
 internal sealed partial class TeamEngine
 {
+    /// <summary>One merge into (or undo in) your folder at a time, so each reads its own commits.</summary>
+    private readonly object _mergeLock = new();
     /// <summary>Where a saved summary goes in the repository, from its top.</summary>
     internal const string SummaryFolder = "docs/team-runs";
     private const string FileDate = "yyyy-MM-dd";
@@ -26,16 +28,38 @@ internal sealed partial class TeamEngine
     public Task FinishAsync(string runId, FinishChoice choice) => Task.Run(() =>
     {
         FinishPlan? plan = null;
-        Change(runId, run => plan = StartFinish(run, choice));
-        var steps = runs.Find(runId)!.Finish!.Steps.Select(s => s.Kind).ToList();
-        foreach (var kind in steps)
+        List<string> steps = [];
+        Change(runId, run =>
         {
-            if (!RunStep(runId, plan!, kind))
+            plan = StartFinish(run, choice);
+            steps = [.. run.Finish!.Steps.Select(s => s.Kind)];
+        });
+        try
+        {
+            foreach (var kind in steps)
             {
-                break;
+                if (!RunStep(runId, plan!, kind))
+                {
+                    break;
+                }
             }
         }
-        Change(runId, run => run.Finish!.Ended = true);
+        finally
+        {
+            // Even when a step threw something unforeseen: the page then shows what was done, and Close the run works.
+            Change(runId, run => run.Finish!.Ended = true);
+        }
+    });
+
+    /// <summary>Try again: a finish whose first step failed (nothing done yet) goes back to the summary's choices.</summary>
+    public void FinishAgain(string runId) => Change(runId, run =>
+    {
+        if (run.Finish is not { Ended: true } ended || ended.Steps.Any(s => s.State == FinishStepStates.Done) || !ended.Steps.Any(s => s.State == FinishStepStates.Failed))
+        {
+            throw new TeamRuleException("Only a finish that failed before doing anything can be tried again.");
+        }
+        run.Finish = null;
+        run.State = RunStates.Running;
     });
 
     private FinishPlan StartFinish(TeamRun run, FinishChoice choice)
@@ -86,7 +110,7 @@ internal sealed partial class TeamEngine
             });
             return true;
         }
-        catch (Exception e) when (e is TeamRuleException or IOException or UnauthorizedAccessException or ProcessTimeoutException or ProgramMissingException or InvalidOperationException)
+        catch (Exception e) when (e is TeamRuleException or IOException or UnauthorizedAccessException or ProcessTimeoutException or ProgramMissingException or InvalidOperationException or ArgumentException)
         {
             Change(runId, run =>
             {
@@ -114,7 +138,11 @@ internal sealed partial class TeamEngine
                 Change(runId, run => run.Finish!.SavedAs = plan.SaveAs);
                 return plan.SaveAs;
             case FinishStepKinds.Merge:
-                var merged = finish.Merge(plan.Repo, plan.Base, plan.Team, $"Merge {plan.Team}: {plan.Name}");
+                MergeResult merged;
+                lock (_mergeLock)
+                {
+                    merged = finish.Merge(plan.Repo, plan.Base, plan.Team, $"Merge {plan.Team}: {plan.Name}");
+                }
                 Change(runId, run => (run.Finish!.MergedFrom, run.Finish.MergeCommit) = (merged.Before, merged.Commit));
                 return "Nothing is pushed.";
             case FinishStepKinds.PullRequest:
@@ -128,14 +156,23 @@ internal sealed partial class TeamEngine
                 }
                 return "";
             case FinishStepKinds.Worktrees:
-                foreach (var folder in plan.Folders)
-                {
-                    git.RemoveWorktree(plan.Repo, folder);
-                }
-                return $"The branch {plan.Team} is kept";
+                return RemoveWorktrees(plan);
             default:
                 return "Merge it later yourself";
         }
+    }
+
+    /// <summary>The run's worktrees go, but one with changes that aren't committed stays (removing it would lose them).</summary>
+    private string RemoveWorktrees(FinishPlan plan)
+    {
+        var kept = plan.Folders.Where(finish.HasChanges).ToList();
+        foreach (var folder in plan.Folders.Except(kept))
+        {
+            git.RemoveWorktree(plan.Repo, folder);
+        }
+        return kept.Count == 0
+            ? $"The branch {plan.Team} is kept"
+            : $"The branch {plan.Team} is kept, and {string.Join(", ", kept)}: it has changes that aren't committed";
     }
 
     /// <summary>Undo the merge: your branch goes back to before it, while it's still at the merge and not pushed.</summary>
@@ -145,7 +182,10 @@ internal sealed partial class TeamEngine
         {
             throw new TeamRuleException("There's no merge to undo.");
         }
-        finish.UndoMerge(run.Folder, new MergeResult(before, commit));
+        lock (_mergeLock)
+        {
+            finish.UndoMerge(run.Folder, new MergeResult(run.BaseBranch, before, commit));
+        }
         done.Undone = true;
         var step = Step(run, FinishStepKinds.Merge);
         step.Text = $"Undid the merge into {run.BaseBranch}";
@@ -163,8 +203,8 @@ internal sealed partial class TeamEngine
     });
 
     /// <summary>
-    /// After a restart a finished run left open is closed, as Close the run would. One the restart cut off while it
-    /// finished stays, its unfinished steps marked, for you to see what was done.
+    /// After a restart a finished run left open is closed, as Close the run would. One where a step failed stays for you
+    /// to see, and so does one the restart cut off while it finished, its unfinished steps marked.
     /// </summary>
     private void CloseFinished()
     {
@@ -174,7 +214,10 @@ internal sealed partial class TeamEngine
             {
                 if (run.Finish is not { Ended: false } cut)
                 {
-                    run.State = RunStates.Done;
+                    if (run.Finish?.Steps.Any(s => s.State == FinishStepStates.Failed) != true)
+                    {
+                        run.State = RunStates.Done;
+                    }
                     return;
                 }
                 foreach (var step in cut.Steps.Where(s => s.State is FinishStepStates.Doing or FinishStepStates.Waiting))

@@ -29,7 +29,9 @@ internal static class TeamActions
     public const string UndoMerge = "undoMerge";
     /// <summary>A finished run's page and row go.</summary>
     public const string CloseRun = "closeRun";
-    public static readonly string[] All = [Approve, AboutPlan, Land, Answer, CloseGoal, Pause, Unpause, CloseForNow, Resume, Retry, Show, MoveTo, Delete, Finish, UndoMerge, CloseRun];
+    /// <summary>Try again: a finish that failed before doing anything goes back to the summary's choices.</summary>
+    public const string FinishAgain = "finishAgain";
+    public static readonly string[] All = [Approve, AboutPlan, Land, Answer, CloseGoal, Pause, Unpause, CloseForNow, Resume, Retry, Show, MoveTo, Delete, Finish, UndoMerge, CloseRun, FinishAgain];
 }
 
 internal static partial class FromPage

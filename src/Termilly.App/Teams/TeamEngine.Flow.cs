@@ -213,8 +213,7 @@ internal sealed partial class TeamEngine
     /// </summary>
     private void LooksDone(TeamRun run, LooksDoneSaid said)
     {
-        run.Summary = new RunSummary(said.Met, said.Text, said.Tasks, said.Noticed, Try(() => finish.Changes(run.LandingFolder, run.BaseBranch, run.TeamBranch)),
-            Try(() => finish.CanMerge(run.Folder, run.BaseBranch, run.TeamBranch)), clock.GetUtcNow());
+        run.Summary = Summary(run, said);
         if (run.Team.Asks.Goal)
         {
             Ask(run, InboxKinds.Goal, null, Find(run, TeamRoles.Orchestrator)?.Id ?? TeamParties.Termilly, said.Text);
@@ -224,6 +223,11 @@ internal sealed partial class TeamEngine
             Finish(run);
         }
     }
+
+    /// <summary>The summary: what was said, with Termilly's own numbers and whether it merges into your branch.</summary>
+    private RunSummary Summary(TeamRun run, LooksDoneSaid said) =>
+        new(said.Met, said.Text, said.Tasks, said.Noticed, Try(() => finish.Changes(run.LandingFolder, run.BaseBranch, run.TeamBranch)),
+            Try(() => finish.CanMerge(run.Folder, run.BaseBranch, run.TeamBranch)), clock.GetUtcNow());
 
     /// <summary>A failed task, tried again.</summary>
     public void Retry(string runId, int number) => Change(runId, run =>

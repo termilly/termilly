@@ -20,8 +20,13 @@ internal static class TeamDiff
 /// Finish the run with git and GitHub: the team branch merged into yours in your folder (a merge commit, nothing
 /// pushed) and undone while it's still there; the summary committed on the team branch; a pull request opened.
 /// </summary>
-internal sealed class TeamFinishGit(LocalGit git, LocalGitRunner gitRunner, IGitHub github) : ITeamFinish
+internal sealed class TeamFinishGit(LocalGit git, IProcessRunner runner, LocalGitRunner gitRunner, IGitHub github) : ITeamFinish
 {
+    /// <summary>merge-tree's answer when the branches conflict; git failing (a branch missing) gives it too, but writes no tree.</summary>
+    private const int Conflicts = 1;
+    private const string MergeHead = "MERGE_HEAD";
+    /// <summary>The merge's first parent: your branch as it was.</summary>
+    private const string FirstParent = "^1";
     private const string MergeTree = "merge-tree";
     private const string WriteTree = "--write-tree";
     private const string NoMessages = "--no-messages";
@@ -37,24 +42,22 @@ internal sealed class TeamFinishGit(LocalGit git, LocalGitRunner gitRunner, IGit
 
     public MergeCheck CanMerge(string repo, string baseBranch, string teamBranch)
     {
-        if (NotCheckedOut(repo, baseBranch) is { } why)
+        if (CantMergeHere(repo, baseBranch) is { } why)
         {
             return new MergeCheck(false, why);
         }
-        try
+        var tried = runner.Run(new ProcessRequest(GitCommands.Program, [MergeTree, WriteTree, GitCommands.NameOnly, NoMessages, baseBranch, teamBranch]) { WorkingDirectory = repo });
+        return tried.ExitCode switch
         {
-            git.Text(repo, MergeTree, WriteTree, GitCommands.NameOnly, NoMessages, baseBranch, teamBranch);
-            return new MergeCheck(true, "");
-        }
-        catch (IOException)
-        {
-            return new MergeCheck(false, $"It conflicts with {baseBranch}: open a pull request, or merge it yourself.");
-        }
+            0 => new MergeCheck(true, ""),
+            Conflicts when tried.Text.Length > 0 => new MergeCheck(false, $"It conflicts with {baseBranch}: open a pull request, or merge it yourself."),
+            _ => new MergeCheck(false, $"git couldn't tell whether it merges: {tried.FirstErrorLine ?? tried.ExitCode.ToString(System.Globalization.CultureInfo.InvariantCulture)}"),
+        };
     }
 
     public MergeResult Merge(string repo, string baseBranch, string teamBranch, string message)
     {
-        if (NotCheckedOut(repo, baseBranch) is { } why)
+        if (CantMergeHere(repo, baseBranch) is { } why)
         {
             throw new TeamRuleException(why);
         }
@@ -65,14 +68,26 @@ internal sealed class TeamFinishGit(LocalGit git, LocalGitRunner gitRunner, IGit
         }
         catch (IOException)
         {
-            TryAbort(repo);
+            if (InMerge(repo))
+            {
+                TryAbort(repo); // only the merge this started: one of yours was refused before it
+            }
             throw;
         }
-        return new MergeResult(before, Head(repo));
+        var merged = Head(repo);
+        if (merged != before && git.Text(repo, GitCommands.RevParse, merged + FirstParent) != before)
+        {
+            throw new IOException($"{baseBranch} moved while it merged: check it by hand.");
+        }
+        return new MergeResult(baseBranch, before, merged);
     }
 
     public void UndoMerge(string repo, MergeResult merge)
     {
+        if (NotCheckedOut(repo, merge.Branch) is { } why)
+        {
+            throw new TeamRuleException(why);
+        }
         if (Head(repo) != merge.Commit)
         {
             throw new TeamRuleException("Your branch moved on since the merge: undo it yourself.");
@@ -100,6 +115,26 @@ internal sealed class TeamFinishGit(LocalGit git, LocalGitRunner gitRunner, IGit
         GitWrites.Push(worktree, gitRunner);
         var made = github.PrCreate(worktree, new FromPage.GitHubPrCreate(Root: worktree, Base: baseBranch, Head: branch, Title: title, Body: body));
         return new PullRequestMade(made.Number, made.Url);
+    }
+
+    public bool HasChanges(string folder) =>
+        Directory.Exists(folder) && git.Text(folder, GitCommands.Status, GitCommands.Options.Porcelain).Length > 0;
+
+    /// <summary>Why the merge can't go into your folder now: another branch checked out, or a merge of yours under way.</summary>
+    private string? CantMergeHere(string repo, string baseBranch) =>
+        NotCheckedOut(repo, baseBranch) ?? (InMerge(repo) ? "Your folder is in the middle of a merge: finish it or abort it first." : null);
+
+    private bool InMerge(string repo)
+    {
+        try
+        {
+            git.Text(repo, GitCommands.RevParse, GitCommands.Options.Quiet, GitCommands.Verify, MergeHead);
+            return true;
+        }
+        catch (IOException)
+        {
+            return false;
+        }
     }
 
     /// <summary>Why your branch can't take the merge here: your folder has another branch checked out. Null when it can.</summary>
