@@ -50,19 +50,21 @@ internal sealed partial class TeamEngine
             {
                 throw new TeamRuleException("Tasks are being built: delete the run instead, which keeps the team branch.");
             }
-            Forget(run);
+            // Git first: if it fails, the run is still there to abort again or delete.
             try
             {
-                if (run.LandingFolder.Length > 0 && !finish.HasChanges(run.LandingFolder))
+                // A worktree someone put files in stays, and so does its branch, checked out there.
+                if (run.LandingFolder.Length == 0 || git.IsUntouched(run.LandingFolder))
                 {
                     git.RemoveWorktree(run.Folder, run.LandingFolder);
+                    git.DropBranchIfEmpty(run.Folder, run.TeamBranch, run.BaseBranch);
                 }
-                git.DropBranchIfEmpty(run.Folder, run.TeamBranch, run.BaseBranch);
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException or ProcessTimeoutException or ProgramMissingException)
             {
-                throw new TeamRuleException($"The run is gone, but {run.TeamBranch} or its worktree stays: {e.Message}");
+                throw new TeamRuleException($"Couldn't remove {run.TeamBranch} or its worktree, so the run stays: {e.Message}");
             }
+            Forget(run);
         }
     }
 

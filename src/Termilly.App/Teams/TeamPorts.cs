@@ -65,6 +65,8 @@ internal interface ITeamGit
     void RemoveWorktree(string repo, string folder);
     /// <summary>Deletes the team branch when nothing was committed on it since the base (Abort); else it stays.</summary>
     void DropBranchIfEmpty(string repo, string branch, string baseBranch);
+    /// <summary>A worktree holding only what git checked out: nothing changed, untracked or ignored (Abort removes only such).</summary>
+    bool IsUntouched(string folder);
     /// <summary>Merges a task's reviewed commit into the team branch in the landing worktree, then runs the check there.</summary>
     Task<LandOutcome> LandAsync(string landingFolder, string commit, string message, string check);
 }

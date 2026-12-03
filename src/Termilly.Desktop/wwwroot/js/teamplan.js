@@ -11,35 +11,36 @@ import { iconHtml, TEAM_ICON } from './teamviews.js';
 
 /** Clicks in the plan the page keeps itself: a choice picked for one of its questions. */
 export const PLAN_ACT = Object.freeze({ pick: 'planPick' });
-/** The choices picked for each run's questions, by question, until you approve. @type {Map<string, string[]>} */
+/** The choices picked for each plan's questions (by its item: a plan proposed again starts afresh), until you approve. @type {Map<string, string[]>} */
 const picks = new Map();
 
 /**
  * The typed answer's key, for a question with no choices: kept with the page's other drafts.
- * @param {string} run @param {number} index
+ * @param {string} plan the plan's item @param {number} index
  */
-export const answerKey = (run, index) => `${run}:${index}`;
+export const answerKey = (plan, index) => `${plan}:${index}`;
 
 /**
  * Your answers to the plan's questions, in order: the choice picked, else what was typed, else empty (the
  * Orchestrator's suggestion is taken).
  * @param {import('./teamstate.js').TeamRun} run
+ * @param {{ id: string }} plan the plan's item
  * @param {(key: string) => string} draftOf what's typed in a field, by its key
  */
-export const answersOf = (run, draftOf) => (run.planQuestions ?? []).map((_, i) => picks.get(run.id)?.[i] || draftOf(answerKey(run.id, i)).trim());
+export const answersOf = (run, plan, draftOf) => (run.planQuestions ?? []).map((_, i) => picks.get(plan.id)?.[i] || draftOf(answerKey(plan.id, i)).trim());
 
 /**
  * Picks a choice for one of the plan's questions.
- * @param {import('./teamstate.js').TeamRun} run @param {number} index @param {string} choice
+ * @param {{ id: string }} plan the plan's item @param {number} index @param {string} choice
  */
-export function pickAnswer(run, index, choice) {
-  const now = [...(picks.get(run.id) ?? [])];
+export function pickAnswer(plan, index, choice) {
+  const now = [...(picks.get(plan.id) ?? [])];
   now[index] = choice;
-  picks.set(run.id, now);
+  picks.set(plan.id, now);
 }
 
-/** Once approved, its picks go. @param {import('./teamstate.js').TeamRun} run */
-export const forgetPicks = run => void picks.delete(run.id);
+/** Once approved, its picks go. @param {{ id: string }} plan the plan's item */
+export const forgetPicks = plan => void picks.delete(plan.id);
 
 /** "4 tasks, 2 at a time". @param {import('./teamstate.js').TeamRun} run */
 function howMany(run) {
@@ -76,14 +77,15 @@ const taskHtml = t => `<div class="tm-ptask"><div class="tm-ptask-head"><span cl
 /**
  * The plan's questions, each with its choices (the one picked on) or a field for an answer.
  * @param {import('./teamstate.js').TeamRun} run
+ * @param {{ id: string }} plan the plan's item
  * @param {(key: string) => string} draftOf
  */
-function questionsHtml(run, draftOf) {
-  const picked = picks.get(run.id) ?? [];
+function questionsHtml(run, plan, draftOf) {
+  const picked = picks.get(plan.id) ?? [];
   return (run.planQuestions ?? []).map((q, i) => {
     const answer = q.choices.length
       ? q.choices.map(c => `<button class="btn${picked[i] === c ? ' on' : ''}" data-tm="${PLAN_ACT.pick}" data-q="${i}" data-choice="${escapeHtml(c)}"${c === q.recommended ? ' title="Suggested"' : ''}>${escapeHtml(c)}</button>`).join('')
-      : `<input class="field" data-tm-text="${escapeHtml(answerKey(run.id, i))}" placeholder="Your answer" value="${escapeHtml(draftOf(answerKey(run.id, i)))}">`;
+      : `<input class="field" data-tm-text="${escapeHtml(answerKey(plan.id, i))}" placeholder="Your answer" value="${escapeHtml(draftOf(answerKey(plan.id, i)))}">`;
     const suggested = q.recommended ? `<span class="tm-psug">Suggested: ${escapeHtml(q.recommended)}</span>` : '';
     return `<div class="tm-pq"><div class="tm-pq-text">${escapeHtml(q.question)}${suggested}</div><div class="tm-pq-answers">${answer}</div></div>`;
   }).join('');
@@ -106,7 +108,7 @@ export function planViewHtml(run, item, draftOf, from = null) {
     ${factsHtml(run)}
     ${labHtml('The tasks', howMany(run))}${run.tasks.map(taskHtml).join('')}
     ${leftOut.length ? `${labHtml('Not in this plan')}<div class="tm-pout">${leftOut.map(o => `<div>${iconHtml(ICONS.cross)}${escapeHtml(o)}</div>`).join('')}</div>` : ''}
-    ${run.planQuestions?.length ? `${labHtml('Asks you first')}${questionsHtml(run, draftOf)}` : ''}</div>
+    ${run.planQuestions?.length ? `${labHtml('Asks you first')}${questionsHtml(run, item, draftOf)}` : ''}</div>
   <div class="tm-plan-foot"><span class="tm-reply"><input class="field" data-tm-text="${id}" placeholder="A change, or a question about the plan" value="${escapeHtml(draftOf(item.id))}">
     <button class="btn" data-tm="${TEAM_ACTION.aboutPlan}" data-item="${id}">Send</button></span>
     <button class="btn tm-abort" data-tm="${TEAM_ACTION.abort}">Abort</button><button class="btn primary" data-tm="${TEAM_ACTION.approve}">Approve the plan</button></div></div>`;

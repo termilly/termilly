@@ -178,14 +178,14 @@ export function drawRun(main, run, { all }) {
 function drawPlan(el, run, item) {
   const scrolled = el.querySelector(PLAN_SCROLLS)?.scrollTop ?? 0;
   const typing = /** @type {HTMLInputElement | null} */ (el.querySelector('[data-tm-text]:focus'));
-  const caret = typing?.selectionStart ?? null;
+  const [start, end] = [typing?.selectionStart ?? null, typing?.selectionEnd ?? null];
   el.innerHTML = planViewHtml(run, item, draftOf, run.todo ? findTask(run.todo.task)?.task.text ?? null : null);
   const again = el.querySelector(PLAN_SCROLLS);
   if (again) again.scrollTop = scrolled;
   const field = typing ? /** @type {HTMLInputElement | null} */ (el.querySelector(`[data-tm-text="${typing.dataset.tmText}"]`)) : null;
   if (field) {
     field.focus();
-    field.setSelectionRange(caret, caret);
+    field.setSelectionRange(start, end);
   }
 }
 

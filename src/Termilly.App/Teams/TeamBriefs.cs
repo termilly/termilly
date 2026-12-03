@@ -28,6 +28,19 @@ internal static class TeamBriefs
     public static string PlanAnswers(TeamRun run) =>
         string.Join(" ", run.PlanQuestions.Where(q => q.Answer is { Length: > 0 }).Select(q => $"{q.Question} {q.Answer}."));
 
+    /// <summary>What the approved plan says for a task besides its details: how it's checked, and your answers.</summary>
+    private static void AppendPlanned(StringBuilder b, TeamRun run, RunTask task)
+    {
+        if (task.DoneWhen.Length > 0)
+        {
+            b.AppendLine(CultureInfo.InvariantCulture, $"Done when: {task.DoneWhen}");
+        }
+        if (PlanAnswers(run) is { Length: > 0 } answered)
+        {
+            b.AppendLine(CultureInfo.InvariantCulture, $"The user's answers on the plan: {answered}");
+        }
+    }
+
     public static string Builder(TeamRun run, RunTask task)
     {
         var b = new StringBuilder();
@@ -37,11 +50,8 @@ internal static class TeamBriefs
         {
             b.AppendLine(task.Details);
         }
+        AppendPlanned(b, run, task);
         AppendHistory(b, task);
-        if (PlanAnswers(run) is { Length: > 0 } answered)
-        {
-            b.AppendLine(CultureInfo.InvariantCulture, $"The user's answers on the plan: {answered}");
-        }
         b.AppendLine(CultureInfo.InvariantCulture, $"You work in this folder, a worktree on branch {task.Branch}. Change only what the task needs, with tests, and commit your work.");
         b.AppendLine("When it's done, call report_task with state done, the commit hash and a one-line summary. A Reviewer then checks that commit.");
         b.AppendLine("If you can't go on without a decision, call report_task with state blocked and your question, and wait: the answer is typed here.");
@@ -58,6 +68,7 @@ internal static class TeamBriefs
         {
             b.AppendLine(CultureInfo.InvariantCulture, $"What it had to do: {task.Details}");
         }
+        AppendPlanned(b, run, task);
         if (!string.IsNullOrWhiteSpace(task.Findings))
         {
             b.AppendLine(CultureInfo.InvariantCulture, $"Your last review found the following; check each one is fixed: {task.Findings}");
@@ -76,6 +87,7 @@ internal static class TeamBriefs
         {
             b.AppendLine(task.Details);
         }
+        AppendPlanned(b, run, task);
         AppendHistory(b, task);
         b.AppendLine(CultureInfo.InvariantCulture, $"Make three different mock-ups as HTML files in this folder (a worktree on branch {task.Branch}), commit them, and report_task with state done, the commit, and a summary naming the three files.");
         b.Append(CultureInfo.InvariantCulture, $"The user picks one; the builders follow it. Report with {Tools}.");

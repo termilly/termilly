@@ -5,7 +5,7 @@
 import { confirmDialog } from './dialogs.js';
 import { showToast, TOAST } from './toasts.js';
 import { TEAM_ACTION } from './constants.js';
-import { teamAction } from './teamstate.js';
+import { teamAction, planAsk } from './teamstate.js';
 import { PLAN_ACT, answersOf, pickAnswer, forgetPicks } from './teamplan.js';
 
 /** Abort's question, and its button. */
@@ -30,8 +30,9 @@ export async function abortRun(run) {
  * @param {{ draftOf: (key: string) => string, redraw: () => void }} page
  */
 export function clickPlan(run, button, what, { draftOf, redraw }) {
+  const plan = planAsk(run);
   if (what === PLAN_ACT.pick) {
-    pickAnswer(run, Number(button.dataset.q), button.dataset.choice ?? '');
+    if (plan) pickAnswer(plan, Number(button.dataset.q), button.dataset.choice ?? '');
     redraw();
     return true;
   }
@@ -39,7 +40,8 @@ export function clickPlan(run, button, what, { draftOf, redraw }) {
     abortRun(run);
     return true;
   }
-  if (what !== TEAM_ACTION.approve) return false;
-  teamAction(run.id, what, { answers: answersOf(run, draftOf) }).then(() => forgetPicks(run)).catch(failed);
+  if (what !== TEAM_ACTION.approve || !plan) return false;
+  // The plan you read goes with it: one the Orchestrator replaced meanwhile isn't approved with these answers.
+  teamAction(run.id, what, { item: plan.id, answers: answersOf(run, plan, draftOf) }).then(() => forgetPicks(plan)).catch(failed);
   return true;
 }

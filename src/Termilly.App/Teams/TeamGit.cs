@@ -24,6 +24,9 @@ internal sealed partial class TeamGit(LocalGit git, IProcessRunner runner) : ITe
     /// <summary>Deletes a branch merged nowhere: only after rev-list said nothing is on it.</summary>
     private const string ForceDelete = "-D";
     private const string NoCommits = "0";
+    /// <summary>status that lists ignored and every untracked file too: a file in any of them is someone's.</summary>
+    private const string Ignored = "--ignored";
+    private const string AllUntracked = "--untracked-files=all";
 
     [System.Text.RegularExpressions.GeneratedRegex("^[0-9a-fA-F]{7,64}$")]
     private static partial System.Text.RegularExpressions.Regex CommitHash();
@@ -68,11 +71,14 @@ internal sealed partial class TeamGit(LocalGit git, IProcessRunner runner) : ITe
 
     public void DropBranchIfEmpty(string repo, string branch, string baseBranch)
     {
-        if (git.Text(Root(repo), RevList, Count, $"{baseBranch}..{branch}") == NoCommits)
+        // Full ref names: a tag named like the branch must not answer for it.
+        if (git.Text(Root(repo), RevList, Count, $"{BranchRef}{baseBranch}..{BranchRef}{branch}") == NoCommits)
         {
             git.Text(Root(repo), GitCommands.Branch, ForceDelete, branch);
         }
     }
+
+    public bool IsUntouched(string folder) => git.Text(folder, GitCommands.Status, GitCommands.Options.Porcelain, Ignored, AllUntracked).Length == 0;
 
     public void RemoveWorktree(string repo, string folder)
     {

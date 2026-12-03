@@ -26,8 +26,13 @@ internal sealed partial class TeamEngine
 
     /// <summary>You approved the plan: tasks that wait on nothing start.</summary>
     /// <param name="answers">Your answers to the plan's questions, in order; one left empty takes the Orchestrator's suggestion.</param>
-    public void ApprovePlan(string runId, IReadOnlyList<string>? answers = null) => Change(runId, run =>
+    /// <param name="plan">The plan you read (its item): one replaced meanwhile isn't approved.</param>
+    public void ApprovePlan(string runId, IReadOnlyList<string>? answers = null, string? plan = null) => Change(runId, run =>
     {
+        if (plan is not null && !run.Inbox.Any(i => i.Id == plan && i.Kind == InboxKinds.Plan && i.Answer is null))
+        {
+            throw new TeamRuleException("The Orchestrator changed the plan meanwhile: read the new one.");
+        }
         TaskFlow.ApprovePlan(run);
         AnswerPlan(run, answers ?? []);
         if (run.Todo is { } link)
