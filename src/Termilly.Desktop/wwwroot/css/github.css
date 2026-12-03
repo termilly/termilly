@@ -21,7 +21,7 @@
 .gw-issue-states { --seg-gap: 14px; }
 .gw-issue-states button { padding: 3px 0 5px; font-size: 12px; }
 .gw-issue-count { margin-left: auto; color: var(--muted); font-size: 12px; white-space: nowrap; }
-.gh-label { flex: none; max-width: 160px; overflow: hidden; padding: 0 8px; border-radius: 10px; background: color-mix(in srgb, var(--label, var(--muted)) 22%, transparent); color: var(--text); font-size: 11px; line-height: 18px; text-overflow: ellipsis; white-space: nowrap; }
+.gh-label { flex: none; max-width: 160px; overflow: hidden; padding: 0 8px; border-radius: calc(10px * var(--corners)); background: color-mix(in srgb, var(--label, var(--muted)) 22%, transparent); color: var(--text); font-size: 11px; line-height: 18px; text-overflow: ellipsis; white-space: nowrap; }
 
 /* A row: the state's icon, then the title over the labels and who opened it when; the comments to the right. */
 .gw-issue-row { align-items: flex-start; gap: 10px; height: auto; margin-bottom: 2px; padding: 10px 12px; white-space: normal; }
@@ -37,7 +37,7 @@
 .gw-issue-pager { flex: none; padding: 8px 10px 10px; border-top: 1px solid var(--border); }
 .gw-issue-pager:empty, .gw-issue-pager[hidden] { display: none; }
 .gw-pages { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px; }
-.gw-page { min-width: 28px; height: 28px; padding: 0 6px; border: 1px solid transparent; border-radius: 6px; background: none; color: var(--text); font: inherit; font-size: 12.5px; cursor: pointer; }
+.gw-page { min-width: 28px; height: 28px; padding: 0 6px; border: 1px solid transparent; border-radius: calc(6px * var(--corners)); background: none; color: var(--text); font: inherit; font-size: 12.5px; cursor: pointer; }
 .gw-page:hover:not(:disabled) { border-color: var(--border); background: var(--hover); }
 .gw-page.on { border-color: var(--accent); background: var(--accent); color: var(--on-accent); font-weight: 600; }
 .gw-page:disabled { color: var(--faint); cursor: default; }
@@ -50,7 +50,7 @@
 .gh-issue-num { color: var(--muted); font-weight: 400; }
 .gh-issue-sub { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-top: 10px; color: var(--muted); font-size: 12.5px; }
 .gh-issue-sub b { color: var(--text); font-weight: 600; }
-.gh-state { display: inline-flex; align-items: center; gap: 5px; padding: 3px 12px 3px 9px; border-radius: 14px; background: var(--ok); color: var(--on-accent); font-size: 12.5px; font-weight: 600; }
+.gh-state { display: inline-flex; align-items: center; gap: 5px; padding: 3px 12px 3px 9px; border-radius: calc(14px * var(--corners)); background: var(--ok); color: var(--on-accent); font-size: 12.5px; font-weight: 600; }
 .gh-state[data-state="closed"] { background: var(--hover); color: var(--text); }
 .gh-labels { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
 .gh-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 14px; }
@@ -58,11 +58,11 @@
 .gh-thread { display: flex; flex: 1; flex-direction: column; gap: 16px; min-height: 0; padding: 18px 22px 28px; overflow: auto; }
 
 /* A post: the issue's text or a comment, its author and time over what they wrote. */
-.gh-post { flex: none; border: 1px solid var(--border); border-radius: 8px; background: var(--bg); }
-.gh-post-head { display: flex; align-items: center; gap: 8px; padding: 8px 14px; border-bottom: 1px solid var(--border); border-radius: 8px 8px 0 0; background: var(--surface); color: var(--muted); font-size: 12.5px; }
+.gh-post { flex: none; border: 1px solid var(--border); border-radius: calc(8px * var(--corners)); background: var(--bg); }
+.gh-post-head { display: flex; align-items: center; gap: 8px; padding: 8px 14px; border-bottom: 1px solid var(--border); border-radius: calc(8px * var(--corners)) calc(8px * var(--corners)) 0 0; background: var(--surface); color: var(--muted); font-size: 12.5px; }
 .gh-post-head b { color: var(--text-strong); font-weight: 600; }
 .gh-avatar { display: grid; flex: none; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: hsl(var(--hue) 45% 42%); color: #fff; font-size: 11px; font-weight: 600; }
-.gh-badge { margin-left: auto; padding: 0 8px; border: 1px solid var(--border); border-radius: 10px; font-size: 11px; line-height: 18px; }
+.gh-badge { margin-left: auto; padding: 0 8px; border: 1px solid var(--border); border-radius: calc(10px * var(--corners)); font-size: 11px; line-height: 18px; }
 .gh-none { color: var(--muted); font-style: italic; }
 
 /* What was written, drawn as GitHub draws it (js/markdown.js). */
@@ -82,8 +82,8 @@
 .gh-md .md-task input { margin: 0 6px 0 -20px; vertical-align: -2px; }
 .gh-md blockquote { padding: 0 12px; border-left: 3px solid var(--border-strong); color: var(--muted); }
 .gh-md hr { height: 1px; margin: 16px 0; border: 0; background: var(--border); }
-.gh-md code { padding: 1px 5px; border-radius: 4px; background: var(--hover); font: 12px var(--mono); }
-.gh-md .md-code { padding: 10px 12px; overflow: auto; border-radius: 6px; background: var(--term-bg); color: var(--term-text); font: 12px/1.5 var(--mono); white-space: pre; }
+.gh-md code { padding: 1px 5px; border-radius: calc(4px * var(--corners)); background: var(--hover); font: 12px var(--mono); }
+.gh-md .md-code { padding: 10px 12px; overflow: auto; border-radius: calc(6px * var(--corners)); background: var(--term-bg); color: var(--term-text); font: 12px/1.5 var(--mono); white-space: pre; }
 .gh-md .md-code code { padding: 0; background: none; font: inherit; }
 .gh-md .md-table { overflow: auto; }
 .gh-md table { border-collapse: collapse; font-size: 12.5px; }
@@ -98,11 +98,11 @@
 .dialog-check { display: flex; align-items: center; gap: 8px; margin: 10px 0; color: var(--text); font-size: 12.5px; cursor: pointer; }
 .gh-branch-fields { display: grid; grid-template-columns: 3fr 2fr; gap: 10px; }
 .gh-branch-fields[hidden] { display: none; }
-.gw-push-list { max-height: 180px; padding: 6px 8px; overflow: auto; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); }
+.gw-push-list { max-height: 180px; padding: 6px 8px; overflow: auto; border: 1px solid var(--border); border-radius: calc(6px * var(--corners)); background: var(--surface); }
 .gw-push-commit { display: flex; gap: 8px; overflow: hidden; font-size: 12.5px; line-height: 22px; text-overflow: ellipsis; white-space: nowrap; }
 .gw-push-checks { margin: 10px 0 0; padding-left: 18px; color: var(--muted); font-size: 12.5px; line-height: 1.6; }
 .gw-push-checks .gw-warn { color: var(--attention); }
-.gw-push-output { max-height: 50vh; margin: 0 0 12px; padding: 8px 10px; overflow: auto; border-radius: 6px; background: var(--surface); font: 12px/1.45 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+.gw-push-output { max-height: 50vh; margin: 0 0 12px; padding: 8px 10px; overflow: auto; border-radius: calc(6px * var(--corners)); background: var(--surface); font: 12px/1.45 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
 
 /* Checks (js/gitchecks.js): a dot per commit in History, and a commit's checks in its details. */
 .gw-check { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--faint); }
@@ -117,7 +117,7 @@
 .gw-check-name { flex: 1; min-width: 0; overflow: hidden; color: var(--muted); text-overflow: ellipsis; white-space: nowrap; }
 .gw-check-run .btn.small, .gw-check-job .btn.small { height: 22px; padding: 0 8px; font-size: 11.5px; }
 .git-log-dialog { width: min(900px, calc(100vw - 48px)); }
-.gw-check-log { max-height: 50vh; margin: 8px 0; padding: 10px; overflow: auto; border: 1px solid var(--border); border-radius: 8px; background: var(--term-bg); color: var(--term-text); font: 12px/1.45 var(--mono); white-space: pre-wrap; }
+.gw-check-log { max-height: 50vh; margin: 8px 0; padding: 10px; overflow: auto; border: 1px solid var(--border); border-radius: calc(8px * var(--corners)); background: var(--term-bg); color: var(--term-text); font: 12px/1.45 var(--mono); white-space: pre-wrap; }
 /* Clean up branches (js/gitcleanup.js). */
 .git-prune { width: min(640px, calc(100vw - 48px)); }
 .gw-prune-list { display: flex; flex-direction: column; max-height: 50vh; overflow: auto; }

@@ -37,7 +37,7 @@
 .divider::after {
   content: "";
   position: absolute;
-  border-radius: 2px;
+  border-radius: calc(2px * var(--corners));
   background: var(--accent);
   opacity: 0;
   transition: opacity 0.15s;
@@ -138,7 +138,7 @@
   overflow: hidden;
   max-width: 220px;
   padding: 0 7px;
-  border-radius: 8px;
+  border-radius: calc(8px * var(--corners));
   background: var(--accent-fill);
   color: var(--text);
   font-size: 11px;
@@ -166,7 +166,7 @@
   height: 22px;
   /* No default button padding: it leaves 10px inside, and a wider icon then sits off to the right. */
   padding: 0;
-  border-radius: 6px;
+  border-radius: calc(6px * var(--corners));
   color: var(--muted);
   opacity: 0.6;
   transition: background 0.12s, color 0.12s, opacity 0.12s;
@@ -192,17 +192,17 @@
 .prompts-cleared { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .prompts-count { color: var(--faint); font-size: 11.5px; font-variant-numeric: tabular-nums; }
 .prompts-filter { padding: 0 10px 8px; }
-.prompts-filter input { width: 100%; height: 26px; padding: 0 8px; border: 1px solid var(--border); border-radius: 6px; outline: none; background: var(--surface); color: var(--text); font: inherit; font-size: 12.5px; }
+.prompts-filter input { width: 100%; height: 26px; padding: 0 8px; border: 1px solid var(--border); border-radius: calc(6px * var(--corners)); outline: none; background: var(--surface); color: var(--text); font: inherit; font-size: 12.5px; }
 .prompts-filter input:focus { border-color: var(--accent); }
 .prompts-list { max-height: min(480px, 65vh); }
 .prompts-day { position: sticky; top: 0; z-index: 1; padding: 8px 8px 4px; background: var(--raised); color: var(--faint); font-size: 11px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; }
-.prompt-row { display: grid; grid-template-columns: auto minmax(0, 1fr) 20px; align-items: start; gap: 8px; padding: 6px 6px 6px 8px; border-radius: 8px; cursor: pointer; outline: none; }
+.prompt-row { display: grid; grid-template-columns: auto minmax(0, 1fr) 20px; align-items: start; gap: 8px; padding: 6px 6px 6px 8px; border-radius: calc(8px * var(--corners)); cursor: pointer; outline: none; }
 .prompt-row:hover, .prompt-row:focus { background: var(--hover); }
 .prompt-row.gone { cursor: pointer; }
 .prompt-row.gone .prompt-text { color: var(--faint); }
 .prompt-time { min-width: 34px; padding-top: 1px; color: var(--faint); white-space: nowrap; font-size: 11px; font-variant-numeric: tabular-nums; }
 .prompt-text { display: -webkit-box; overflow: hidden; color: var(--text); font-size: 12.5px; line-height: 1.4; white-space: pre-wrap; word-break: break-word; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
-.prompt-copy { display: grid; place-items: center; width: 20px; height: 20px; padding: 0; border-radius: 5px; color: var(--muted); opacity: 0; }
+.prompt-copy { display: grid; place-items: center; width: 20px; height: 20px; padding: 0; border-radius: calc(5px * var(--corners)); color: var(--muted); opacity: 0; }
 .prompt-copy svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1; }
 .prompt-row:hover .prompt-copy { opacity: 1; }
 .prompt-copy:hover { background: var(--hover); color: var(--text); }
@@ -212,7 +212,7 @@
   min-width: 120px;
   padding: 0 6px;
   border: 1px solid var(--accent);
-  border-radius: 5px;
+  border-radius: calc(5px * var(--corners));
   outline: none;
   background: var(--surface);
   color: var(--text-strong);
@@ -231,9 +231,9 @@
 /* A phone shows this terminal, at the phone's size (js/phone.js): the terminal drawn in a phone in the middle of the
    pane (its island, its home bar), with the phone's name and address under it. */
 .pane-body.phone-sized { display: flex; flex-direction: column; align-items: safe center; justify-content: safe center; gap: 12px; padding: 16px; overflow: auto; }
-.pane-body.phone-sized > .xterm { flex: none; overflow: hidden; padding: 34px 8px 24px; border: 9px solid #050506; border-radius: 44px; box-shadow: 0 0 0 2px #55555d, 0 0 0 3px #1c1c20, 0 16px 40px rgba(0, 0, 0, 0.45); }
-.pane-body.phone-sized > .xterm::before { content: ''; position: absolute; top: 8px; left: 50%; z-index: 10; width: 84px; height: 22px; border-radius: 11px; background: #000; transform: translateX(-50%); pointer-events: none; }
-.pane-body.phone-sized > .xterm::after { content: ''; position: absolute; bottom: 8px; left: 50%; z-index: 10; width: 30%; height: 4px; border-radius: 2px; background: var(--muted); opacity: 0.7; transform: translateX(-50%); pointer-events: none; }
+.pane-body.phone-sized > .xterm { flex: none; overflow: hidden; padding: 34px 8px 24px; border: 9px solid #050506; border-radius: calc(44px * var(--corners)); box-shadow: 0 0 0 2px #55555d, 0 0 0 3px #1c1c20, 0 16px 40px rgba(0, 0, 0, 0.45); }
+.pane-body.phone-sized > .xterm::before { content: ''; position: absolute; top: 8px; left: 50%; z-index: 10; width: 84px; height: 22px; border-radius: calc(11px * var(--corners)); background: #000; transform: translateX(-50%); pointer-events: none; }
+.pane-body.phone-sized > .xterm::after { content: ''; position: absolute; bottom: 8px; left: 50%; z-index: 10; width: 30%; height: 4px; border-radius: calc(2px * var(--corners)); background: var(--muted); opacity: 0.7; transform: translateX(-50%); pointer-events: none; }
 /* Another Termilly computer shows it: no phone around it, only what it is and "Open on" under it. */
 .pane-body.phone-sized.by-computer { padding: 0; }
 .pane-body.phone-sized.by-computer > .xterm { padding: 0; border: 0; border-radius: 0; box-shadow: none; }
@@ -245,7 +245,7 @@
 .size-who:not(:has(button)) { padding-right: 10px; }
 /* Fit here only while the remote terminal is drawn smaller than Settings' font, or doesn't fit (js/phone.js). */
 .pane-body:not(.shrunk) > .size-who.fit-offer { display: none; }
-.size-who button { height: 20px; padding: 0 8px; border-radius: 10px; background: rgba(0, 0, 0, 0.25); color: #fff; font-size: 11.5px; font-weight: 600; }
+.size-who button { height: 20px; padding: 0 8px; border-radius: calc(10px * var(--corners)); background: rgba(0, 0, 0, 0.25); color: #fff; font-size: 11.5px; font-weight: 600; }
 .size-who button:hover { background: rgba(0, 0, 0, 0.4); }
 .pc-paused, .pc-lost { position: absolute; inset: 0; z-index: 20; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; background: color-mix(in srgb, var(--bg) 70%, transparent); color: var(--text); font-size: 13px; text-align: center; }
 .pc-paused p, .pc-lost p { margin: 0; }

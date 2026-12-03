@@ -23,7 +23,7 @@
 /* A docked tool's edge is dragged as the divider between two terminals is (panes.css): the grip is the gap beside the
    tool (past its 1px frame), outside it, and shows the same 2px line under the mouse. Nothing is drawn on the tool. */
 .files-grip { --beside: calc(-1px - var(--gap)); position: absolute; top: 0; bottom: 0; left: var(--beside); z-index: 1; width: var(--gap); cursor: ew-resize; }
-.files-grip::after { content: ""; position: absolute; top: 0; bottom: 0; left: 2px; width: 2px; border-radius: 2px; background: var(--accent); opacity: 0; transition: opacity 0.15s; }
+.files-grip::after { content: ""; position: absolute; top: 0; bottom: 0; left: 2px; width: 2px; border-radius: calc(2px * var(--corners)); background: var(--accent); opacity: 0; transition: opacity 0.15s; }
 .files-grip:hover::after { opacity: 1; }
 .files-drive { width: 16px; height: 16px; margin-right: 6px; stroke-width: 1; vertical-align: -3px; }
 .files-panel.drop { outline: 2px dashed var(--accent); outline-offset: -6px; }
@@ -44,7 +44,7 @@
 .files-bar { display: flex; gap: 6px; align-items: center; padding: 4px 10px 6px; }
 .files-search { flex: 1; min-width: 0; height: 26px; }
 .files-list { flex: 1; overflow-y: auto; padding: 0 6px; }
-.files-item { display: flex; gap: 8px; align-items: center; height: 28px; padding: 0 6px; border-radius: 6px; font-size: 12.5px; }
+.files-item { display: flex; gap: 8px; align-items: center; height: 28px; padding: 0 6px; border-radius: calc(6px * var(--corners)); font-size: 12.5px; }
 .files-item:hover { background: var(--hover); }
 .files-item.selected { background: var(--accent-fill); }
 .files-name { overflow: hidden; flex: 1; text-overflow: ellipsis; white-space: nowrap; }
@@ -58,7 +58,7 @@
 .files-item.cwd > .files-name { color: var(--accent); font-weight: 600; }
 .files-item.drop-here { outline: 1px solid var(--accent); outline-offset: -1px; }
 .files-note { color: var(--faint); }
-.files-hint { margin: 2px 10px 6px 12px; padding: 6px 8px; border-radius: 6px; background: var(--surface); color: var(--muted); font-size: 12px; line-height: 1.4; }
+.files-hint { margin: 2px 10px 6px 12px; padding: 6px 8px; border-radius: calc(6px * var(--corners)); background: var(--surface); color: var(--muted); font-size: 12px; line-height: 1.4; }
 .files-none { margin: 24px 16px; color: var(--muted); font-size: 12.5px; line-height: 1.5; text-align: center; }
 .files-note:hover { background: none; }
 /* The search's line above what it found: one line, cut short; the folder's whole path is its tooltip. */
@@ -87,15 +87,15 @@
 .clips-list { flex: 1; overflow-y: auto; padding: 0 6px 8px; }
 .clips-group { margin: 8px 6px 4px; color: var(--faint); font-size: 10.5px; font-weight: 600; letter-spacing: .07em; text-transform: uppercase; }
 .clips-empty { margin: 16px 8px; color: var(--muted); font-size: 12.5px; }
-.clip-row { display: flex; gap: 9px; align-items: center; padding: 6px 6px; border-radius: 7px; cursor: pointer; -webkit-user-select: none; user-select: none; }
+.clip-row { display: flex; gap: 9px; align-items: center; padding: 6px 6px; border-radius: calc(7px * var(--corners)); cursor: pointer; -webkit-user-select: none; user-select: none; }
 .clip-row:hover { background: var(--hover); }
 .clip-row.selected { background: var(--accent-fill); }
 .clip-pic.selected { outline: 2px solid var(--accent); outline-offset: -1px; }
 /* The selected clip in full: a few lines high, scrolling; a long one says how much more pastes. */
 .clip-preview { margin: 2px 6px 6px 43px; }
-.clip-preview pre { max-height: 180px; margin: 0; padding: 6px 8px; overflow: auto; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); color: var(--text); font: 11.5px/1.45 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; -webkit-user-select: text; user-select: text; }
+.clip-preview pre { max-height: 180px; margin: 0; padding: 6px 8px; overflow: auto; border: 1px solid var(--border); border-radius: calc(6px * var(--corners)); background: var(--surface); color: var(--text); font: 11.5px/1.45 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; -webkit-user-select: text; user-select: text; }
 .clip-cut { margin-top: 4px; color: var(--faint); font-size: 11px; }
-.clip-kind { display: grid; flex: none; place-items: center; width: 28px; height: 28px; border-radius: 7px; background: var(--hover); color: var(--muted); }
+.clip-kind { display: grid; flex: none; place-items: center; width: 28px; height: 28px; border-radius: calc(7px * var(--corners)); background: var(--hover); color: var(--muted); }
 .clip-kind svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1; }
 .k-command { color: var(--ok, #7ee787); }
 .k-path { color: #e6b450; }
@@ -116,7 +116,7 @@
 .clip-acts .pane-btn svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1; }
 .clip-acts .pane-btn.on { color: var(--accent); }
 .clips-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 6px; padding: 0 4px; }
-.clip-pic { display: grid; place-items: center; height: 72px; overflow: hidden; border: 1px solid var(--border); border-radius: 7px; background: var(--hover); color: var(--muted); cursor: pointer; }
+.clip-pic { display: grid; place-items: center; height: 72px; overflow: hidden; border: 1px solid var(--border); border-radius: calc(7px * var(--corners)); background: var(--hover); color: var(--muted); cursor: pointer; }
 .clip-pic:hover { border-color: var(--accent); }
 .clip-pic.pinned { border-color: var(--accent); }
 .clip-pic img { width: 100%; height: 100%; object-fit: cover; }
@@ -124,10 +124,10 @@
 #clips-button.paused svg { opacity: .45; }
 
 /* ---- Settings › Phone (js/settings/phone.js): the setup page's QR code, and the pairing code to type ---- */
-.pair-qr { display: grid; place-items: center; width: 200px; height: 200px; margin: 4px 0 0; padding: 8px; border-radius: 10px; background: #fff; }
+.pair-qr { display: grid; place-items: center; width: 200px; height: 200px; margin: 4px 0 0; padding: 8px; border-radius: calc(10px * var(--corners)); background: #fff; }
 .pair-qr svg { width: 100%; height: 100%; }
 .pair-url { overflow-wrap: anywhere; font-size: 11px; }
-.pair-code { padding: 1px 6px; border-radius: 4px; background: var(--hover); color: var(--text-strong); font-size: 14px; letter-spacing: .12em; }
+.pair-code { padding: 1px 6px; border-radius: calc(4px * var(--corners)); background: var(--hover); color: var(--text-strong); font-size: 14px; letter-spacing: .12em; }
 
 /* ---- The Notepad (js/notepad.js): docked on an edge, the right one at first, the Files panel and the terminals beside it
    (--notepad-dock on #workspace, with -left, -top or -bottom). It borrows the Files panel's head and grip, the File Explorer's tabs and a tab group's < and >. ---- */
@@ -207,7 +207,7 @@
 /* macOS shows a box's own scroll bars only while it scrolls (overlay scroll bars): drawn ones stay, so a long line
    (no word wrap) shows there's more to the right, as on Windows and Linux. */
 :root[data-os="mac"] .np-text::-webkit-scrollbar { width: 10px; height: 10px; }
-:root[data-os="mac"] .np-text::-webkit-scrollbar-thumb { border: 2px solid var(--surface); border-radius: 5px; background: var(--scroll-thumb); }
+:root[data-os="mac"] .np-text::-webkit-scrollbar-thumb { border: 2px solid var(--surface); border-radius: calc(5px * var(--corners)); background: var(--scroll-thumb); }
 :root[data-os="mac"] .np-text::-webkit-scrollbar-thumb:hover { background: var(--faint); }
 :root[data-os="mac"] .np-text::-webkit-scrollbar-corner { background: var(--surface); }
 .np-text:disabled { opacity: .5; }
@@ -232,11 +232,11 @@
 /* Clipboard's header switches (js/clipboard.js): a short label and a small switch, the Settings one made smaller. */
 .clips-switch {
   display: inline-flex; align-items: center; gap: 5px; height: 22px; padding: 0 4px; margin-right: 2px;
-  border-radius: 4px; color: var(--muted); font-size: 11px; white-space: nowrap;
+  border-radius: calc(4px * var(--corners)); color: var(--muted); font-size: 11px; white-space: nowrap;
 }
 .clips-switch:hover:not(:disabled) { background: var(--hover); color: var(--text); }
 .clips-switch:disabled { opacity: 0.4; cursor: default; }
-.clips-switch .switch { width: 24px; height: 14px; border-radius: 7px; }
+.clips-switch .switch { width: 24px; height: 14px; border-radius: calc(7px * var(--corners)); }
 .clips-switch .switch span { top: 2px; left: 2px; width: 10px; height: 10px; }
 .clips-switch[aria-checked="true"] .switch { background: var(--accent); }
 .clips-switch[aria-checked="true"] .switch span { transform: translateX(10px); }
@@ -245,9 +245,9 @@
 .dialog.copyto-dialog { width: 920px; }
 .copyto { display: grid; grid-template-columns: 1fr 1.3fr; gap: 12px; margin-top: 12px; }
 .copyto-side { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
-.copyto-list { height: min(460px, 60vh); overflow-y: auto; padding: 4px; border: 1px solid var(--border); border-radius: 8px; background: var(--bg); }
+.copyto-list { height: min(460px, 60vh); overflow-y: auto; padding: 4px; border: 1px solid var(--border); border-radius: calc(8px * var(--corners)); background: var(--bg); }
 .copyto-ws { padding: 6px 6px 2px; color: var(--faint); font-size: 11px; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; }
-.copyto-term { display: flex; gap: 8px; align-items: center; height: 28px; padding: 0 6px; border-radius: 6px; font-size: 12.5px; cursor: pointer; }
+.copyto-term { display: flex; gap: 8px; align-items: center; height: 28px; padding: 0 6px; border-radius: calc(6px * var(--corners)); font-size: 12.5px; cursor: pointer; }
 .copyto-term:hover { background: var(--hover); }
 .copyto-term.on { background: var(--accent-fill); }
 .copyto-host { color: var(--faint); font-size: 11.5px; }
@@ -262,5 +262,5 @@
 .tree-twist:hover .tree-sign { stroke: var(--text); }
 .files-list .files-name > svg:not(.files-drive), .copyto-tree .files-name > svg:not(.files-drive) { width: 16px; height: 16px; margin-right: 4px; fill: none; stroke: currentColor; stroke-width: 1; vertical-align: -3px; }
 .copyto-target { overflow: hidden; flex: 1; margin-right: 8px; color: var(--muted); font: 12px var(--mono); text-overflow: ellipsis; white-space: nowrap; }
-.copyto-clashes { max-height: 180px; overflow-y: auto; margin: 0 0 10px; padding: 8px 12px; border-radius: 8px; background: var(--bg); font-size: 12.5px; line-height: 1.7; list-style: none; }
+.copyto-clashes { max-height: 180px; overflow-y: auto; margin: 0 0 10px; padding: 8px 12px; border-radius: calc(8px * var(--corners)); background: var(--bg); font-size: 12.5px; line-height: 1.7; list-style: none; }
 .copyto-more { color: var(--faint); }

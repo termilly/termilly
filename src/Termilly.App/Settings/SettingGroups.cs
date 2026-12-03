@@ -114,6 +114,8 @@ internal sealed record InterfaceSettings
     public bool TreeLines { get; init; } = true;
     /// <summary>How menus that pick one of several mark the chosen one (<see cref="SettingValues.MenuPick"/>).</summary>
     public string MenuPick { get; init; } = SettingValues.MenuPick.Default;
+    /// <summary>How round the app's corners are, in percent (<see cref="SettingValues.CornerRadius"/>).</summary>
+    public int CornerRadius { get; init; } = SettingValues.CornerRadius.Default;
     /// <summary>The app's font; null: the system's.</summary>
     public string? Font { get; init; } = DefaultFont;
     public bool ShowActivity { get; init; } = true;
@@ -164,6 +166,7 @@ internal sealed record InterfaceSettings
         PaneNames = SettingChecks.OneOf(PaneNames, SettingValues.PaneNames.All, SettingValues.PaneNames.Default),
         TabMark = SettingChecks.OneOf(TabMark, SettingValues.TabMark.All, SettingValues.TabMark.Default),
         MenuPick = SettingChecks.OneOf(MenuPick, SettingValues.MenuPick.All, SettingValues.MenuPick.Default),
+        CornerRadius = Math.Clamp(CornerRadius, SettingValues.CornerRadius.Min, SettingValues.CornerRadius.Max),
         MinimizeTo = SettingChecks.OneOf(MinimizeTo, SettingValues.MinimizeTo.All, SettingValues.MinimizeTo.Default),
         CloseAction = SettingChecks.OneOf(CloseAction, SettingValues.CloseAction.All, SettingValues.CloseAction.Default),
         Font = SettingChecks.Trimmed(Font),
