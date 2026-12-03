@@ -6,6 +6,7 @@
 import { PAGE, HOST } from './protocol.js';
 import { send, onHost, request, platform, PLATFORM } from './host.js';
 import { state, emit, persist, tabsOf, groupOf, defaultProfile, withoutPreview, EVENTS, NODE, SPLIT_EVEN } from './store.js';
+import { findProfile } from './profilematch.js';
 import { createWorkspace, freeName, DEFAULT_WORKSPACE_NAME, START_WITH } from './workspaces.js';
 import { createTab, closeTab, renderWorkspace, focusTab, switchWorkspace } from './panes.js';
 import { modal, CONFIRM_DIALOG } from './dialogs.js';
@@ -94,8 +95,7 @@ export const importLayout = () => send(PAGE.layoutImport);
  */
 function profileFor(wanted) {
   if (!wanted) return defaultProfile();
-  const key = String(wanted).toLowerCase();
-  return state.profiles.find(p => p.id.toLowerCase() === key || p.name.toLowerCase() === key)?.id ?? defaultProfile();
+  return findProfile(state.profiles, String(wanted))?.id ?? defaultProfile();
 }
 
 /**

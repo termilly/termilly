@@ -13,5 +13,5 @@
  */
 export function findProfile(profiles, wanted) {
   const key = wanted.toLowerCase();
-  return profiles.find(p => p.id.toLowerCase() === key || p.name.toLowerCase() === key); // as layouts.js and api.js had it
+  return profiles.find(p => p.id.toLowerCase() === key) ?? profiles.find(p => p.name.toLowerCase() === key);
 }

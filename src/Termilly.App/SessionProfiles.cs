@@ -104,9 +104,10 @@ internal static partial class SessionProfiles
             }
             yield break;
         }
-        yield return FindOnPath(Shells.PwshExe) is not null
-            ? new SessionProfile(Shells.Pwsh, Shells.PowerShellName, Shells.PwshExe, ProfileIcons.PowerShell, "pwsh.exe -NoLogo", ProfileSources.Local)
-            : new SessionProfile(Shells.WindowsPowerShell, "Windows PowerShell", Shells.WindowsPowerShellExe, ProfileIcons.PowerShell, "powershell.exe -NoLogo", ProfileSources.Local);
+        foreach (var powerShell in WindowsPowerShells(FindPwsh()))
+        {
+            yield return powerShell;
+        }
 
         yield return new SessionProfile(Shells.Cmd, "Command Prompt", Shells.CmdExe, ProfileIcons.Cmd, Shells.CmdExe, ProfileSources.Local);
 

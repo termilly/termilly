@@ -273,6 +273,16 @@ public sealed class SessionProfileTests : IDisposable
         var installed = Path.Combine(_dir, "installed", "pwsh.exe");
 
         Assert.Equal(new PwshFound(Path.Combine(bin, "pwsh.exe"), OnPath: true), SessionProfiles.FindPwsh(bin, [installed]));
+        // Found on PATH, the install folders aren't looked through at all (one may not be readable).
+        Assert.Equal(new PwshFound(Path.Combine(bin, "pwsh.exe"), OnPath: true), SessionProfiles.FindPwsh(bin, Unreadable()));
+
+        static IEnumerable<string> Unreadable()
+        {
+            throw new UnauthorizedAccessException();
+#pragma warning disable CS0162 // an iterator needs a yield
+            yield break;
+#pragma warning restore CS0162
+        }
     }
 
     [Fact]

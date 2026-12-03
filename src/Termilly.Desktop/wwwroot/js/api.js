@@ -6,6 +6,7 @@
 import { PAGE, HOST } from './protocol.js';
 import { send, onHost, platform, PLATFORM } from './host.js';
 import { state, emit, wsById, tabTitle, profileOf, defaultProfile, runningAgent, EVENTS } from './store.js';
+import { findProfile } from './profilematch.js';
 import { agentKind } from './agentkinds.js';
 import { newTab, focusedTab, focusTab, switchWorkspace } from './panes.js';
 import { createWorkspace, ensureActiveWorkspace } from './workspaces.js';
@@ -91,8 +92,7 @@ function tabFor(id) {
 /** @param {string | null | undefined} wanted */
 function profileFor(wanted) {
   if (!wanted) return defaultProfile();
-  const key = String(wanted).toLowerCase();
-  const profile = state.profiles.find(p => p.id.toLowerCase() === key || p.name.toLowerCase() === key);
+  const profile = findProfile(state.profiles, String(wanted));
   if (!profile) throw new Error(`No shell called "${wanted}". Shells: ${state.profiles.map(p => p.name).join(', ')}.`);
   return profile.id;
 }
