@@ -1,5 +1,5 @@
 // @ts-check
-// The notification center, docked on the right of the terminals (the title bar's button, Ctrl+Shift+A), as design A
+// The notification center, docked on the right of the terminals (the title bar's button, Ctrl+Alt+A), as design A
 // (By workspace): a filter (All, Unread, Errors), then a group per workspace, newest first, each folding away and
 // clearing on its own (js/inboxgroups.js). The rows are the notes of js/inbox.js (js/inboxrows.js) and the agents'
 // questions (js/questioncards.js). A permission is answered here (Allow, Deny), a question gets a reply, an agent's
@@ -42,7 +42,7 @@ const MIN_WIDTH_PX = 280;
 const EMPTY = Object.freeze({ all: 'No notifications.', unread: 'Nothing unread.', errors: 'No errors.' });
 /** Where design B kept its picked source in the saved state. */
 const OLD_SOURCE_KEY = 'source';
-const KEYS_TEXT = 'Ctrl+Shift+A';
+const KEYS_TEXT = 'Ctrl+Alt+A';
 /** The card parts a button opens or closes. @type {Set<string>} */
 const TOGGLES = new Set([CARD_ACTION.more, CARD_ACTION.note, CARD_ACTION.details]);
 

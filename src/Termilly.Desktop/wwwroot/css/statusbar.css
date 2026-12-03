@@ -162,6 +162,8 @@ button.sb-item:hover, button.sb-item.open { background: var(--hover); color: var
 .cv-feed > .cv-card:last-child > .cv-question { flex: 0 1 auto; min-height: 1.5em; overflow: auto; }
 .cv-feed > .cv-card:last-child > .cv-context { flex: 0 1 auto; min-height: 0; }
 .cv-feed > .cv-card:last-child > .cv-choices { flex: none; }
+/* What Select all found out of sight (js/termselect.js): left out of its selection. */
+.cv-feed .out-of-sight, .cv-feed .out-of-sight * { -webkit-user-select: none; user-select: none; }
 .cv-choice, .cv-card .cv-open-terminal, .cv-card .cv-preview-btn { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; min-height: 26px; padding: 3px 10px; border: 1px solid var(--border-strong); border-radius: calc(6px * var(--corners)); color: var(--text); font-size: .92em; text-align: left; }
 .cv-choice:hover, .cv-card .cv-open-terminal:hover, .cv-card .cv-preview-btn:hover { background: var(--hover); }
 .cv-card .cv-preview-btn { margin-left: auto; border-color: transparent; color: var(--muted); }

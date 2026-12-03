@@ -188,7 +188,7 @@ function refresh() {
   count.hidden = !size;
   updateBadge(size);
   button.classList.toggle('has-items', size > 0);
-  button.title = `Notification center: ${size} notification${size === 1 ? '' : 's'} (Ctrl+Shift+A)`;
+  button.title = `Notification center: ${size} notification${size === 1 ? '' : 's'} (Ctrl+Alt+A)`;
   for (const fn of watchers) fn();
 }
 

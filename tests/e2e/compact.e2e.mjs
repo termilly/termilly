@@ -1,11 +1,11 @@
-// Covers: js/compact*.js js/agentline.js js/agentturns.js css/compact*.css src/Termilly.App/Features/Compact*.cs src/Termilly.App/Compact*.cs
+// Covers: js/compact*.js js/termselect.js js/termclipboard.js js/agentline.js js/agentturns.js css/compact*.css src/Termilly.App/Features/Compact*.cs src/Termilly.App/Compact*.cs
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import { readFile } from 'node:fs/promises';
 import { startApp } from './harness.mjs';
 import { makeRepo } from './repo.mjs';
-import { until, clickText, skipTour } from './gitsteps.mjs';
+import { until, clickText, skipTour, menu } from './gitsteps.mjs';
 
 const question = 'Would you like to run the following command?';
 const choices = ['› 1. Yes, proceed (y)', "  2. Yes, and don't ask again for commands that start", '     with `git init` (p)', '  3. No, and tell Codex what to do differently (esc)'];
@@ -378,4 +378,39 @@ test('a right-click on selected text in the Compact and Minimal views shows the 
   await app.waitFor('.compact-view', { gone: true });
   assert.equal(await selectInTerminal(app, question), question);
   assert.deepEqual(await rightClickMenu(app, '.ws-layer.active .pane .xterm'), compact);
+}, { waiting: true }));
+
+/** Words for a card's text: each "x1 aaaaaaaa" is 11 characters, so a box 12 characters wide shows one per row. */
+const rowsOf = prefix => `${prefix}1 aaaaaaaa ${prefix}2 bbbbbbbb ${prefix}3 cccccccc ${prefix}4 dddddddd`;
+/** A question and one long context line, each wrapping to four rows in the card. */
+const wrapping = ['', '', `  ${rowsOf('q')}?`, '', `  ${rowsOf('c')}`, '', ...choices, '  Press enter to confirm or esc to cancel'];
+/** The height of a row in the card's scroll boxes, set on them (the context has its own font and line height). */
+const ROW_PX = 20;
+
+test("the card's menu Select all, then Copy, copies only the rows its question and context show", () => scenario('compact-select-all', wrapping, async app => {
+  assert.equal(await app.text('.cv-question'), `${rowsOf('q')}?`);
+  assert.deepEqual(await app.eval(t => t.$$('.cv-context > div').map(e => e.textContent)), [rowsOf('c')]);
+  await app.eval((t, rowPx) => {
+    const doc = globalThis.document;
+    // The question and context scroll boxes show two rows of four, scrolled down by one: a 16px monospace font with
+    // rows of rowPx set on both boxes, 12 characters wide, with no scroll bar to take width.
+    const style = doc.createElement('style');
+    style.textContent = `.cv-card > .cv-question, .cv-card > .cv-context { font: 16px/${rowPx}px monospace !important;
+        width: 12ch !important; max-height: ${2 * rowPx}px !important; flex: none !important; padding: 0 !important;
+        white-space: pre-wrap !important; scrollbar-width: none; }
+      .cv-card > .cv-question::-webkit-scrollbar, .cv-card > .cv-context::-webkit-scrollbar { display: none; }`;
+    doc.head.append(style);
+    for (const box of t.$$('.cv-card > .cv-question, .cv-card > .cv-context')) box.scrollTop = rowPx;
+    // What Copy writes to the clipboard.
+    globalThis.e2eCopied = null;
+    const record = text => { globalThis.e2eCopied = text; return Promise.resolve(); };
+    Object.defineProperty(globalThis.navigator.clipboard, 'writeText', { configurable: true, value: record });
+  }, ROW_PX);
+  assert.deepEqual(await app.eval(t => t.$$('.cv-card > .cv-question, .cv-card > .cv-context').map(box => box.scrollTop)), [ROW_PX, ROW_PX]);
+  await menu(app, '.cv-card', 'Select all');
+  await menu(app, '.cv-card', 'Copy');
+  const copied = await until(() => app.eval(() => globalThis.e2eCopied), 'Copy wrote the clipboard');
+  const shown = copied.split(/\s+/).filter(Boolean);
+  assert.deepEqual(shown.slice(0, 8), ['q2', 'bbbbbbbb', 'q3', 'cccccccc', 'c2', 'bbbbbbbb', 'c3', 'cccccccc'], copied);
+  for (const hidden of ['q1', 'q4', 'c1', 'c4', 'aaaaaaaa', 'dddddddd', 'dddddddd?']) assert.ok(!shown.includes(hidden), `${hidden} was copied: ${copied}`);
 }, { waiting: true }));
