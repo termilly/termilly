@@ -1,7 +1,7 @@
 // Tests for agentmodels.js: the Claude models every picker offers (status bar, Settings › Teams) are named in full.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { CLAUDE_MODELS, CLAUDE_DEFAULT_ALIAS, DEFAULT_MODEL_LABEL, claudeModelName, runsClaudeModel } from '../../src/Termilly.Desktop/wwwroot/js/agentmodels.js';
+import { CLAUDE_MODELS, CLAUDE_DEFAULT_ALIAS, DEFAULT_MODEL_LABEL, claudeModelName, runsClaudeModel, keptModelChoices } from '../../src/Termilly.Desktop/wwwroot/js/agentmodels.js';
 
 test('each Claude model is named by its family and version, as the status bar names it', () => {
   const named = Object.fromEntries(CLAUDE_MODELS.map(m => [m.alias, m.label]));
@@ -46,4 +46,11 @@ test('the alias just picked is ticked before the session names its model', () =>
 test('Default is ticked only when the session says so', () => {
   assert.equal(runsClaudeModel(entry(CLAUDE_DEFAULT_ALIAS), CLAUDE_DEFAULT_ALIAS), true);
   assert.equal(runsClaudeModel(entry(CLAUDE_DEFAULT_ALIAS), 'claude-opus-5-5'), false);
+});
+
+test('a kept model named like a listed one says its id, so two rows never read the same', () => {
+  const listed = { '': 'Default', opus: 'Opus 5.5' };
+  assert.deepEqual(keptModelChoices(listed, 'claude-opus-5-5', 'Opus 5.5'), { '': 'Default', opus: 'Opus 5.5', 'claude-opus-5-5': 'Opus 5.5 (claude-opus-5-5)' });
+  assert.deepEqual(keptModelChoices(listed, 'claude-sonnet-4-5', 'Sonnet 4.5'), { '': 'Default', opus: 'Opus 5.5', 'claude-sonnet-4-5': 'Sonnet 4.5' });
+  assert.deepEqual(keptModelChoices(listed, 'opus', 'Opus 5.5'), listed);
 });
