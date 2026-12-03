@@ -88,7 +88,10 @@ function feedOf(rows) {
     addEventListener: (type, fn) => listeners.set(type, (listeners.get(type) ?? new Set()).add(fn)),
     removeEventListener: (type, fn) => listeners.get(type)?.delete(fn),
   };
-  const feed = { ...box('feed', FEED_TOP, FEED_HEIGHT, rows), ownerDocument: doc, lastElementChild: rows[rows.length - 1] };
+  const feed = {
+    ...box('feed', FEED_TOP, FEED_HEIGHT, rows), ownerDocument: doc, lastElementChild: rows[rows.length - 1],
+    addEventListener: doc.addEventListener, removeEventListener: doc.removeEventListener,
+  };
   /** The mouse pressed somewhere on the page. @param {number} button */
   const press = button => [...(listeners.get('mousedown') ?? [])].forEach(fn => fn({ button }));
   return { feed, selection, press };

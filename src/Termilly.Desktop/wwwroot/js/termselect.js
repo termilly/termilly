@@ -178,10 +178,11 @@ export function selectInSight(feed) {
   const unmark = () => {
     for (const take of undo) take();
     doc.removeEventListener(SELECTION_CHANGE, changed);
-    doc.removeEventListener(MOUSE_DOWN, pressed, true);
+    feed.removeEventListener(MOUSE_DOWN, pressed, true);
     unmarkLast = () => {};
   };
-  // Not ours any more (a click, the keyboard, a redraw): everything is selectable again. A left press starts a new one.
+  // Not ours any more (a click, the keyboard, a redraw): everything is selectable again. A left press in the feed starts a
+  // new one there (not one on a menu: its Copy takes this selection).
   const changed = () => {
     const now = doc.getSelection();
     if (!now || now.isCollapsed || now.anchorNode !== feed || now.focusNode !== feed) unmark();
@@ -193,7 +194,7 @@ export function selectInSight(feed) {
     return false;
   }
   doc.addEventListener(SELECTION_CHANGE, changed);
-  doc.addEventListener(MOUSE_DOWN, pressed, true);
+  feed.addEventListener(MOUSE_DOWN, pressed, true);
   doc.getSelection()?.selectAllChildren(feed);
   return true;
 }
