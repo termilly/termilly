@@ -197,6 +197,25 @@ internal static partial class FromPage
         public static string Type => "gitview:undoCommit";
     }
 
+    /// <summary>A conflicted file, read as its parts (GitConflicts.Read).</summary>
+    internal sealed record GitViewConflict(string? RequestId = null, string? Remote = null, string? Root = null, string? Path = null) : IPageMessage
+    {
+        public static string Type => "gitview:conflict";
+    }
+
+    /// <summary>A conflicted file settled: its whole text, written and staged while it's still the version that was read.</summary>
+    internal sealed record GitViewResolve(string? RequestId = null, string? Remote = null, string? Root = null, string? Path = null,
+        string? Text = null, string? Version = null) : IPageMessage
+    {
+        public static string Type => "gitview:resolve";
+    }
+
+    /// <summary>Abort the merge (or rebase, cherry-pick, revert) under way.</summary>
+    internal sealed record GitViewMergeAbort(string? RequestId = null, string? Remote = null, string? Root = null) : IPageMessage
+    {
+        public static string Type => "gitview:mergeAbort";
+    }
+
     internal sealed record WorktreeCreate(string? RequestId = null, string? Folder = null, string? Branch = null, string? Base = null) : IPageMessage
     {
         public static string Type => "worktree:create";

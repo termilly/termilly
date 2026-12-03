@@ -180,6 +180,18 @@ internal sealed class GitHandler(
             git => GitWrites.Commit(git.CheckRoot(m.Root), m.Message, m.All, git)));
         router.On<FromPage.GitViewUndoCommit>(m => Answer(m.RequestId, m.Remote, true,
             git => GitWrites.Undo(git.CheckRoot(m.Root), git)));
+        RegisterConflicts(router);
+    }
+
+    /// <summary>Merge conflicts (#113): a conflicted file read, settled, and the merge aborted.</summary>
+    private void RegisterConflicts(MessageRouter router)
+    {
+        router.On<FromPage.GitViewConflict>(m => Answer(m.RequestId, m.Remote, false,
+            git => GitConflicts.Read(git.CheckRoot(m.Root), m.Path, settings.Current.Changes.MaxFileKb * (long)BytesPerKb, git)));
+        router.On<FromPage.GitViewResolve>(m => Answer(m.RequestId, m.Remote, true,
+            git => GitConflicts.Resolve(git.CheckRoot(m.Root), m.Path, m.Text, m.Version, git)));
+        router.On<FromPage.GitViewMergeAbort>(m => Answer(m.RequestId, m.Remote, true,
+            git => GitConflicts.Abort(git.CheckRoot(m.Root), git)));
     }
 
     /// <summary>The repositories these folders are in, for the sidebar.</summary>

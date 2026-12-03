@@ -7,11 +7,11 @@ namespace Termilly.Desktop;
 /// <summary>A file in the Git window's Changes tab: its path, its old path when renamed, and a status letter.</summary>
 internal sealed record GitFile(string Path, string? OldPath, string Status);
 
-/// <summary>What the Git window's Changes tab lists (js/gitwindow.js).</summary>
+/// <summary>What the Git window's Changes tab lists (js/gitwindow.js), and the merge under way, if one is.</summary>
 internal sealed record GitWorkingTree(
     string Root, string Name, string? Branch, bool Detached, string? Upstream, int Ahead, int Behind, bool HasCommits,
     IReadOnlyList<GitFile> Staged, IReadOnlyList<GitFile> Unstaged, IReadOnlyList<GitFile> Untracked, IReadOnlyList<GitFile> Conflicted,
-    string? Head = null);
+    string? Head = null, GitMergeState? Merge = null);
 
 /// <summary>A commit in the History tab.</summary>
 internal sealed record GitCommit(string Hash, string Short, IReadOnlyList<string> Parents, string Author, string Date, string Subject, IReadOnlyList<string> Refs);
@@ -87,8 +87,8 @@ internal static partial class GitView
     public static GitWorkingTree Status(string folder, GitRunner git)
     {
         var root = git.RootOf(folder) ?? throw new ArgumentException("Not in a git repository.");
-        var raw = Text(git, root, StatusCommand);
-        return GitOutput.Status(root, raw);
+        var tree = GitOutput.Status(root, Text(git, root, StatusCommand));
+        return tree with { Merge = GitConflicts.State(root, tree.Detached ? null : tree.Branch, git) };
     }
 
     // ---- Diffs ----
