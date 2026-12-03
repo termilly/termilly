@@ -222,27 +222,24 @@ public sealed class GitMergeTests : IDisposable
     [Fact]
     public void A_file_named_like_a_pattern_stages_only_itself()
     {
-        if (OperatingSystem.IsWindows())
-        {
-            return; // Windows file names can't hold "*"
-        }
-        Write("a*.css", "one\n");
-        Write("abc.css", "one\n");
+        Write("a[b].css", "one\n");
+        Write("ab.css", "one\n");
         Git("add", "-A");
         Git("commit", "-q", "-m", "patterns");
         Git("checkout", "-q", "-b", "feature");
-        Write("a*.css", "feature\n");
-        Write("abc.css", "feature\n");
+        Write("a[b].css", "feature\n");
+        Write("ab.css", "feature\n");
         Git("commit", "-q", "-am", "feature");
         Git("checkout", "-q", "main");
-        Write("a*.css", "main\n");
-        Write("abc.css", "main\n");
+        Write("a[b].css", "main\n");
+        Write("ab.css", "main\n");
         Git("commit", "-q", "-am", "main");
         Assert.ThrowsAny<IOException>(() => Git("merge", "feature"));
 
-        GitConflicts.Resolve(Repo, "a*.css", "both\n", GitConflicts.Read(Repo, "a*.css", MaxBytes, TestServices.GitRunner).Version, TestServices.GitRunner);
+        // As a pattern, "a[b].css" is ab.css: staging it must not settle ab.css, still full of markers.
+        GitConflicts.Resolve(Repo, "a[b].css", "both\n", GitConflicts.Read(Repo, "a[b].css", MaxBytes, TestServices.GitRunner).Version, TestServices.GitRunner);
 
-        Assert.Contains(GitView.Status(Repo, TestServices.GitRunner).Conflicted, f => f.Path == "abc.css");
+        Assert.Contains(GitView.Status(Repo, TestServices.GitRunner).Conflicted, f => f.Path == "ab.css");
     }
 
     [Fact]
