@@ -1,6 +1,6 @@
 // @ts-check
-// A Markdown file in the Notepad, as a user edits it: opened from disk, formatted with the row's buttons, its heading
-// picker and its keys (Ctrl+B, Ctrl+I, Ctrl+K, Enter in a list), seen in Source, Split and Preview (Rich) and written in
+// A Markdown file in the Notepad, as a user edits it: opened from disk, formatted with the row's buttons (H1 to H4 among
+// them) and its keys (Ctrl+B, Ctrl+I, Ctrl+K, Enter in a list), seen in Source, Split and Preview (Rich) and written in
 // there, then saved and read back from disk. The same in the Notepad's window of its own. A plain text file stays
 // plain: no Markdown row, its keys left to the text box, saved as it was with its own line ends.
 // The system's Open dialog can't be driven, so the test reads the file and hands the page what that dialog leads to
@@ -90,12 +90,11 @@ const typeAtCaret = (app, selector, text) => app.eval((t, selector, text) => {
   el.ownerDocument.execCommand('insertText', false, text);
 }, selector, text);
 
-/** The heading picker set to a level, as picking it in its menu does. */
-const pickHeading = (app, level) => app.eval((t, level) => {
-  const picker = t.$('.np-heading');
-  picker.value = String(level);
-  picker.dispatchEvent(new picker.ownerDocument.defaultView.Event('change', { bubbles: true }));
-}, level);
+/** A heading button clicked, and it showing pressed. */
+async function pickHeading(app, level) {
+  await app.click(`[data-heading="${level}"]`);
+  await app.waitFor(`[data-heading="${level}"][aria-pressed="true"]`);
+}
 
 /** A view picked in the view switch, and the switch showing it. */
 async function pickView(app, view) {
@@ -118,7 +117,7 @@ async function saveWithKeys(app, file, focus) {
   return readFile(file, 'utf8');
 }
 
-/** Source: bold from the row, italic with Ctrl+I, a bulleted list carried on with Enter, Heading 2 from the picker. */
+/** Source: bold from the row, italic with Ctrl+I, a bulleted list carried on with Enter, Heading 2 from its button. */
 async function formatInSource(app) {
   await selectInSource(app, 'hello');
   await app.click('[data-md="bold"]');
