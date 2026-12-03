@@ -82,7 +82,7 @@
 .tm-sum-act { flex: none; display: flex; flex-direction: column; border-top: 1px solid var(--border); }
 .tm-sum-act:not(.folded) { height: 34%; min-height: 160px; }
 .tm-sum-act-bar { display: flex; align-items: center; gap: 8px; padding-right: 12px; }
-.tm-sum-act-head { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 14px; color: var(--text-strong); font-size: 12.5px; text-align: left; }
+.tm-sum-act-head { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 14px; color: var(--text-strong); font-size: 12.5px; text-align: left; }
 .tm-sum-act-head:hover { background: var(--hover); }
 .tm-sum-act-head span { overflow: hidden; color: var(--muted); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
 .tm-sum-act-head .ic svg { width: 12px; height: 12px; transition: transform 0.15s; }
