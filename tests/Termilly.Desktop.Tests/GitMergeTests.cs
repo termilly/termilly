@@ -125,6 +125,36 @@ public sealed class GitMergeTests : IDisposable
     }
 
     [Fact]
+    public void A_file_partly_settled_is_written_with_markers_left_and_not_staged()
+    {
+        Conflict();
+        var file = GitConflicts.Read(Repo, "a.css", MaxBytes, TestServices.GitRunner);
+        var partly = "one\n<<<<<<< HEAD\ntwo (main)\n=======\ntwo (feature)\n>>>>>>> feature\nthree\nfour (edited)\n";
+
+        var version = GitConflicts.Resolve(Repo, "a.css", partly, file.Version, TestServices.GitRunner, stage: false).Version;
+
+        Assert.Equal(partly, Read("a.css"));
+        Assert.Contains(GitView.Status(Repo, TestServices.GitRunner).Conflicted, f => f.Path == "a.css");
+        Assert.Equal(GitConflicts.Read(Repo, "a.css", MaxBytes, TestServices.GitRunner).Version, version);
+    }
+
+    [Fact]
+    public void A_staged_file_unsettled_again_is_a_conflict_again()
+    {
+        Conflict();
+        var file = GitConflicts.Read(Repo, "a.css", MaxBytes, TestServices.GitRunner);
+        var settled = GitConflicts.Resolve(Repo, "a.css", "one\ntwo\nthree\nfour\n", file.Version, TestServices.GitRunner).Version;
+        Assert.Empty(GitView.Status(Repo, TestServices.GitRunner).Conflicted);
+
+        var again = "one\n<<<<<<< HEAD\ntwo (main)\n=======\ntwo (feature)\n>>>>>>> feature\nthree\nfour\n";
+        GitConflicts.Resolve(Repo, "a.css", again, settled, TestServices.GitRunner, stage: false);
+
+        Assert.Equal(again, Read("a.css"));
+        Assert.Contains(GitView.Status(Repo, TestServices.GitRunner).Conflicted, f => f.Path == "a.css");
+        Assert.Throws<IOException>(() => GitWrites.Commit(Repo, "too soon", all: false, TestServices.GitRunner));
+    }
+
+    [Fact]
     public void A_file_changed_since_it_was_read_is_not_written_over()
     {
         Conflict();
