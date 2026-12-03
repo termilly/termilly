@@ -11,6 +11,8 @@ const NUMBERS = 'Line numbers';
 const TIME_ONLY = /^\d\d:\d\d:\d\d$/;
 const NUMBER_ONLY = /^ *(\d+)$/;
 const BOTH = /^\d\d:\d\d:\d\d +(\d+)$/;
+/** A command's mark (css/terminals.css) sits this far left of the text. */
+const MARK_LEFT_PX = 10;
 
 let app;
 let failed = false;
@@ -57,6 +59,11 @@ const columnOf = (name, write = '') => app.eval(async (t, name, write) => {
   return {
     // How far the column's first row sits below the terminal's first row, in pixels (0 when they line up).
     offset: column ? column.getBoundingClientRect().top - screen.top : null,
+    // The room between the column's right edge and the text, in pixels.
+    room: column ? screen.left - column.getBoundingClientRect().right : null,
+    // The column's width, and where the text starts from the terminal's left edge, in pixels.
+    width: column ? column.getBoundingClientRect().width : null,
+    textLeft: screen.left - term.element.getBoundingClientRect().left,
     // How much taller the column's rows are than the terminal's (0 when every row lines up, the last as the first).
     rowGap: column ? parseFloat(column.style.lineHeight) - screen.height / term.rows : null,
     shown: !!column && globalThis.getComputedStyle(column).display !== 'none',
@@ -106,6 +113,8 @@ step('line numbers alone: each line its number, and the terminal makes room', as
   const { view, labels } = await labelsOfTwoLines('first');
   assert.equal(view.shown, true);
   assert.ok(Math.abs(view.offset) < 1, `the column is ${view.offset}px off the terminal's rows`);
+  // A command's mark sits between the column and the text, clear of the column.
+  assert.ok(view.room >= MARK_LEFT_PX + 2, `${view.room}px between the column and the text: the mark needs ${MARK_LEFT_PX + 2}`);
   assert.deepEqual(view.saved, { times: false, numbers: true });
   assert.ok(view.cols < before.cols, `${view.cols} columns, ${before.cols} before`);
   const [first, second] = labels.map(l => NUMBER_ONLY.exec(l));
@@ -144,6 +153,49 @@ step('zoomed, the column still lines up with every row', async () => {
     assert.ok(Math.abs(view.rowGap) < 0.01, `the column's rows are ${view.rowGap}px taller than the terminal's`);
   } finally {
     await zoomTo(100);
+  }
+});
+
+/**
+ * A terminal's column once its size has settled (a zoom or a wider column fits the terminal again a moment later).
+ * @param {string} name
+ * @param {string} [write]
+ */
+async function settled(name, write = '') {
+  let view = await columnOf(name, write);
+  for (let tries = 0; tries < 10; tries++) {
+    const again = await columnOf(name);
+    if (again.cols === view.cols && again.width === view.width) return again;
+    view = again;
+  }
+  return view;
+}
+
+/**
+ * Turns a terminal's line times and line numbers on or off, by its menu, whatever they are now.
+ * @param {string} name
+ * @param {{ times: boolean, numbers: boolean }} want
+ */
+async function setParts(name, want) {
+  const now = await menuRows(name);
+  if ((now[TIMES] === 'true') !== want.times) await menuRows(name, TIMES);
+  if ((now[NUMBERS] === 'true') !== want.numbers) await menuRows(name, NUMBERS);
+}
+
+step('a five-digit line number widens the column and moves the text right; clear or cls brings both back', async () => {
+  await setParts('first', { times: false, numbers: true });
+  try {
+    const four = await settled('first', '\x1b[H\x1b[2J\x1b[3Jline 1');
+    const five = await settled('first', '\r\nline'.repeat(10_000));
+    assert.ok(five.labels.some(l => /^\d{5}$/.test(l)), JSON.stringify(five.labels.slice(-3)));
+    assert.ok(five.width > four.width, `the column is ${five.width}px wide, ${four.width}px with four digits`);
+    assert.ok(five.textLeft > four.textLeft, `the text starts at ${five.textLeft}px, ${four.textLeft}px with four digits`);
+    const cleared = await settled('first', '\x1b[H\x1b[2J\x1b[3Jline 1');
+    assert.equal(cleared.labels[0].trim(), '1');
+    assert.equal(cleared.width, four.width);
+    assert.equal(cleared.textLeft, four.textLeft);
+  } finally {
+    await setParts('first', { times: true, numbers: false }); // as the steps before left it
   }
 });
 

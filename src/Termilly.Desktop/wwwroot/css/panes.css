@@ -257,7 +257,8 @@
 /* Line times and line numbers (js/lineinfo.js): a column left of the output, in the room its padding makes. Not on a terminal
    a phone or another computer sizes. */
 .xterm > .line-info { display: none; position: absolute; left: 6px; z-index: 3; color: var(--faint); white-space: pre; pointer-events: none; -webkit-user-select: none; user-select: none; }
-.pane-body:not(.phone-sized) .xterm.with-line-info { padding-left: calc(var(--term-pad-left) + var(--line-info-width, 0px)); }
+/* 6px more than the column: a command's mark (css/terminals.css, 10px left of the text) keeps clear of it. */
+.pane-body:not(.phone-sized) .xterm.with-line-info { padding-left: calc(var(--term-pad-left) + var(--line-info-width, 0px) + 6px); }
 .pane-body:not(.phone-sized) .xterm.with-line-info > .line-info { display: block; }
 
 /* Greyscale anti-aliasing for terminal text (Settings › Appearance › Text smoothing). Chromium smooths text
