@@ -29,6 +29,11 @@ internal static class WindowActions
     /// window.open gave it).
     /// </summary>
     public const string Opened = "opened";
+    /// <summary>
+    /// A detached window taller by the message's By, staying on its screen (WindowGrowth): what it shows was made
+    /// taller than it has room for (the Schedules window's command box).
+    /// </summary>
+    public const string Grow = "grow";
 }
 
 /// <summary>
@@ -69,7 +74,8 @@ internal static partial class FromPage
     /// A detached window's name (window.open's target, js/windows.js): the action is that window's (its title bar is the
     /// page's), not the main window's. Focus always names one.
     /// </param>
-    internal sealed record Window(string? Action = null, string? Edge = null, string? Name = null) : IPageMessage
+    /// <param name="By">For a grow, how much taller, in the page's pixels.</param>
+    internal sealed record Window(string? Action = null, string? Edge = null, string? Name = null, double? By = null) : IPageMessage
     {
         public static string Type => "window";
     }

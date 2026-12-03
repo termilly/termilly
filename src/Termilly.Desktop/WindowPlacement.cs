@@ -111,6 +111,29 @@ internal static class WindowPlacement
         SetWindowPlacement(hwnd, ref placement);
     }
 
+    /// <summary>
+    /// A window in its normal state made taller by <paramref name="by"/> WPF units, kept within its monitor's work area
+    /// (WindowGrowth): its top stays, unless the bottom would pass the work area's.
+    /// </summary>
+    public static void GrowTaller(Window window, double by)
+    {
+        var hwnd = new WindowInteropHelper(window).Handle;
+        var placement = new WINDOWPLACEMENT { length = Marshal.SizeOf<WINDOWPLACEMENT>() };
+        if (hwnd == IntPtr.Zero || !GetWindowPlacement(hwnd, ref placement))
+        {
+            return;
+        }
+        var r = placement.rcNormalPosition;
+        var (work, scale) = Monitor(MonitorFromRect(ref r, MONITOR_DEFAULTTONEAREST));
+        var grown = WindowGrowth.Taller(new VerticalSpan(r.Top, r.Bottom - r.Top), Math.Round(by * scale), new VerticalSpan(work.Y, work.Height));
+        placement.rcNormalPosition = r with { Top = (int)grown.Top, Bottom = (int)(grown.Top + grown.Height) };
+        if (placement.showCmd == SW_SHOWNORMAL)
+        {
+            placement.showCmd = SW_SHOWNOACTIVATE; // it grows; the focus stays where it is
+        }
+        SetWindowPlacement(hwnd, ref placement);
+    }
+
     /// <summary>Whether either end of a window's title bar is on a monitor.</summary>
     private static bool TitleBarShows(RECT r)
     {

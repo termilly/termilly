@@ -1,3 +1,5 @@
+using Termilly.Desktop;
+
 namespace Termilly.Linux;
 
 /// <summary>
@@ -35,6 +37,16 @@ internal static class WindowFit
     {
         double x = frame.X + frame.Width / 2, y = frame.Y + frame.Height - TitleBarDepth;
         return areas.Where(a => x >= a.X && x <= a.X + a.Width && y >= a.Y && y <= a.Y + a.Height).Cast<Rect?>().FirstOrDefault();
+    }
+
+    /// <summary>
+    /// The frame <paramref name="by"/> taller within the area (WindowGrowth, which counts from the top down: here the
+    /// bottom up, so its top is its Y plus its height).
+    /// </summary>
+    public static Rect Taller(Rect frame, double by, Rect area)
+    {
+        var grown = WindowGrowth.Taller(new VerticalSpan(-(frame.Y + frame.Height), frame.Height), by, new VerticalSpan(-(area.Y + area.Height), area.Height));
+        return frame with { Y = -grown.Top - grown.Height, Height = grown.Height };
     }
 
     private static double Overlap(Rect a, Rect b) =>

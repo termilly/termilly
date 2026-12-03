@@ -334,11 +334,11 @@ internal sealed class LinuxWindow
         {
             if (OperatingSystem.IsMacOS())
             {
-                MacWindows.Act(action.Name, action.Action, action.Edge);
+                MacWindows.Act(action.Name, action.Action, action.Edge, action.By);
             }
             else
             {
-                DetachedWindows.Act(action.Name, action.Action, action.Edge);
+                DetachedWindows.Act(action.Name, action.Action, action.Edge, action.By);
             }
             return;
         }

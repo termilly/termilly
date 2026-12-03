@@ -43,4 +43,19 @@ public sealed class WindowFitTests
     {
         Assert.Null(WindowFit.Placed(new Rect(4000, 100, 900, 500), [Laptop, Monitor])); // a display that's gone
     }
+
+    [Fact]
+    public void Grown_taller_its_top_stays_and_its_bottom_goes_down()
+    {
+        // Top at 700 (300 + 400): 100 taller puts the bottom at 200.
+        Assert.Equal(new Rect(100, 200, 900, 500), WindowFit.Taller(new Rect(100, 300, 900, 400), 100, Laptop));
+    }
+
+    [Fact]
+    public void Grown_past_the_Dock_it_moves_up_and_stops_under_the_menu_bar()
+    {
+        // Bottom at 100, near the Dock (60): 200 more lifts it to the menu bar (775), no further.
+        Assert.Equal(new Rect(100, 60, 900, 600), WindowFit.Taller(new Rect(100, 100, 900, 400), 200, Laptop));
+        Assert.Equal(new Rect(100, 60, 900, 715), WindowFit.Taller(new Rect(100, 100, 900, 400), 900, Laptop));
+    }
 }

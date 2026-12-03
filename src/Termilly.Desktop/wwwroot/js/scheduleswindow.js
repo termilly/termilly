@@ -14,7 +14,8 @@ import { fuzzyMatch } from './fuzzy.js';
 import { askValues, placeholders, unfilled, filled, NAME_WORDS } from './snippets.js';
 import { pickSnippet, endSnippetPick, groupsOf } from './snippetpick.js';
 import { byId, find, targetOf, TOOL_COUNT, SCHEDULES_BUTTON_ID } from './dom.js';
-import { detach, closeWindow, focusWindow, isDetached, windowName } from './windows.js';
+import { detach, closeWindow, focusWindow, isDetached, windowName, growWindow } from './windows.js';
+import { fitBox } from './scheduleboxsize.js';
 import { readReport, shownText } from './schedulereport.js';
 import { withPaths, openReportLink, LINK_CLASS } from './schedulelinks.js';
 import {
@@ -97,6 +98,18 @@ let view = VIEW.form;
 let openRunId = null;
 /** Whether "every" runs all day long; unticked, the form asks for From and To. */
 let allDay = true;
+
+/** The command or prompt box's kept height, and the window growing for it (scheduleboxsize.js). */
+const BOX_SIZE = Object.freeze({
+  heights: () => state.schedules.boxHeights,
+  /** @param {string} name @param {number} height */
+  saveHeight: (name, height) => {
+    state.schedules.boxHeights = { ...state.schedules.boxHeights, [name]: height };
+    persist();
+  },
+  /** @param {number} by */
+  grow: by => growWindow(WINDOW_KEY, by),
+});
 
 const isOpen = () => !layer.hidden || isDetached(WINDOW_KEY);
 const saved = () => (editing ? scheduleById(editing.id) : null);
@@ -234,6 +247,7 @@ function renderForm() {
   list.fields = fieldsOf(s);
   editEl.innerHTML = formHtml(s, list, problemOf(s), nextText(), { isNew, dirty: isDirty(), allDay });
   for (const select of editEl.querySelectorAll('select')) dropdown(/** @type {HTMLSelectElement} */ (select));
+  fitBox(editEl, BOX_SIZE);
 }
 
 /** What can change without redrawing the fields being typed in. */
@@ -669,6 +683,8 @@ function detachSchedules() {
       layer.hidden = true;
       layer.style.visibility = '';
       searchEl.focus();
+      // Measured in its own window now: a box kept taller than it has room for grows it.
+      if (editing && view === VIEW.form) fitBox(editEl, BOX_SIZE);
     },
   });
 }

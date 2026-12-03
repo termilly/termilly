@@ -1,0 +1,76 @@
+// @ts-check
+// The Schedules window's command or prompt box keeps the height the user dragged it to, and a box made taller than the
+// form has room for makes the window taller (as much as the box grew, no more), so the form doesn't have to scroll.
+// What it needs comes in (the heights kept, saving one, growing the window), so it holds no state but its boxes'.
+
+/** The boxes that keep their height (scheduleview.js names them so). */
+const BOXES = 'textarea[name="command"], textarea[name="prompt"]';
+const PX = 'px';
+
+/**
+ * @typedef {{
+ *   heights: () => Record<string, number>,
+ *   saveHeight: (name: string, height: number) => void,
+ *   grow: (by: number) => void,
+ * }} BoxSizeNeeds
+ */
+
+/**
+ * A box drawn: its height on its own (what it grew from) and its height as last kept (its style's).
+ * @type {WeakMap<HTMLTextAreaElement, { ownHeight: number, shown: string }>}
+ */
+const boxes = new WeakMap();
+
+/**
+ * How much taller the window gets for a box: what the form overflows by, but no more than the box was made taller than
+ * it is on its own; nothing when the form fits.
+ * @param {{ overflow: number, boxHeight: number, ownHeight: number }} sizes
+ */
+export function growthFor({ overflow, boxHeight, ownHeight }) {
+  return Math.max(0, Math.round(Math.min(overflow, boxHeight - ownHeight)));
+}
+
+/**
+ * The form just drawn: its box takes the height kept for it, and the window grows if the form no longer fits. Then,
+ * each time the user lets go of the box's grip, its new height is kept and the window grows the same way. Called again
+ * for the same form (it moved into a window of its own), it only grows the window if need be.
+ * @param {HTMLElement} form the form's scrolling element
+ * @param {BoxSizeNeeds} needs
+ */
+export function fitBox(form, needs) {
+  const box = /** @type {HTMLTextAreaElement | null} */ (form.querySelector(BOXES));
+  // Not laid out (the window hidden): nothing to measure.
+  if (!box?.offsetHeight) return;
+  if (!boxes.has(box)) {
+    const kept = needs.heights()[box.name];
+    boxes.set(box, { ownHeight: box.offsetHeight, shown: kept ? kept + PX : '' });
+    if (kept) box.style.height = kept + PX;
+    // The grip sets the box's own height (its style) as it's dragged; it may be let go anywhere in the window.
+    box.addEventListener('mousedown', () => box.ownerDocument.addEventListener('mouseup', () => letGo(form, box, needs), { once: true, capture: true }));
+  }
+  growFor(form, box, needs);
+}
+
+/**
+ * @param {HTMLElement} form
+ * @param {HTMLTextAreaElement} box
+ * @param {BoxSizeNeeds} needs
+ */
+function letGo(form, box, needs) {
+  const sizes = boxes.get(box);
+  if (!sizes || !box.isConnected || box.style.height === sizes.shown) return;
+  sizes.shown = box.style.height;
+  needs.saveHeight(box.name, parseFloat(sizes.shown));
+  growFor(form, box, needs);
+}
+
+/**
+ * @param {HTMLElement} form
+ * @param {HTMLTextAreaElement} box
+ * @param {BoxSizeNeeds} needs
+ */
+function growFor(form, box, needs) {
+  const ownHeight = boxes.get(box)?.ownHeight ?? box.offsetHeight;
+  const by = growthFor({ overflow: form.scrollHeight - form.clientHeight, boxHeight: box.offsetHeight, ownHeight });
+  if (by) needs.grow(by);
+}

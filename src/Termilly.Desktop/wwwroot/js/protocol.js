@@ -588,7 +588,7 @@ export const HOST = Object.freeze({
 /** @typedef {{  }} Page_updateDownload */
 /** @typedef {{  }} Page_updateInstall */
 /** @typedef {{  }} Page_updateStatus */
-/** @typedef {{ action?: string|null, edge?: string|null, name?: string|null }} Page_window */
+/** @typedef {{ action?: string|null, edge?: string|null, name?: string|null, by?: number|null }} Page_window */
 /** @typedef {{ requestId?: string|null }} Page_windowCapture */
 /** @typedef {{ image?: string|null, x?: number, y?: number, width?: number, height?: number }} Page_windowDragPicture */
 /** @typedef {{ requestId?: string|null, folder?: string|null, branch?: string|null, base?: string|null }} Page_worktreeCreate */
