@@ -172,6 +172,16 @@ export function closeWindow(key, { quiet = false } = {}) {
  */
 export const windowName = key => NAME_PREFIX + key;
 
+/**
+ * Makes a detached window taller by `by` of its page's pixels, within its screen (the host does). Nothing until what it
+ * shows is in it: measured before that, it was measured in the main page.
+ * @param {string} key
+ * @param {number} by
+ */
+export function growWindow(key, by) {
+  if (open.get(key)?.ready) send(PAGE.window, { action: WINDOW_ACTION.grow, name: NAME_PREFIX + key, by });
+}
+
 /** @param {string} key */
 export function focusWindow(key) {
   const d = open.get(key);

@@ -217,7 +217,7 @@ internal static class MacWindows
             return;
         }
         Restore[window] = SendRect(window, Cocoa.Frame);
-        SetFrame(window, UsableArea(window));
+        SetFrame(window, MacPlacement.UsableArea(window));
         Round(window, false);
     }
 
@@ -298,21 +298,13 @@ internal static class MacWindows
         {
             return frame;
         }
-        var screen = UsableArea(Main);
+        var screen = MacPlacement.UsableArea(Main);
         var width = Math.Min(frame.Width, screen.Width);
         var height = Math.Min(frame.Height, screen.Height);
         return new Rect(main.X + (main.Width - width) / 2, main.Y + (main.Height - height) / 2, width, height);
     }
 
-    private const string VisibleFrame = "visibleFrame";
     private const string SetUIDelegate = "setUIDelegate:";
-
-    /// <summary>The window's screen (else the main screen) but the Dock and the menu bar.</summary>
-    private static Rect UsableArea(IntPtr window)
-    {
-        var screen = Send(window, "screen");
-        return SendRect(screen != IntPtr.Zero ? screen : Send(Class(Cocoa.Screen), "mainScreen"), VisibleFrame);
-    }
 
     /// <summary>window.close() in a window's page (it has given back what it showed): the window goes.</summary>
     private static void Closed(IntPtr self, IntPtr selector, IntPtr webView)
@@ -358,9 +350,9 @@ internal static class MacWindows
 
     /// <summary>
     /// What a window's title bar (the page's header) asks for the window window.open named <paramref name="name"/>:
-    /// minimize, maximize or restore, move, resize from an edge, come to the front, stay on top or see-through.
+    /// minimize, maximize or restore, move, resize from an edge, come to the front, stay on top, see-through or grow.
     /// </summary>
-    public static void Act(string name, string? action, string? edge)
+    public static void Act(string name, string? action, string? edge, double? by)
     {
         if (action == WindowActions.Opened)
         {
@@ -399,6 +391,10 @@ internal static class MacWindows
             case WindowActions.Fade:
             case WindowActions.Solid:
                 Send(window, "setAlphaValue:", action == WindowActions.Fade ? FadedAlpha : SolidAlpha);
+                break;
+            case WindowActions.Grow when by is { } more && !IsMaximized(window):
+                SetFrame(window, WindowFit.Taller(SendRect(window, Cocoa.Frame), more * _zoom, MacPlacement.UsableArea(window)));
+                ReportPlace();
                 break;
         }
     }

@@ -45,6 +45,13 @@ internal static class MacPlacement
     /// <summary>Whether the middle of the frame's title bar is on one of the screens (their usable areas).</summary>
     internal static bool TitleBarShows(Rect frame) => WindowFit.TitleBarOn(frame, UsableAreas()) is not null;
 
+    /// <summary>The window's screen (else the main screen) but the Dock and the menu bar.</summary>
+    internal static Rect UsableArea(IntPtr window)
+    {
+        var screen = Send(window, "screen");
+        return SendRect(screen != IntPtr.Zero ? screen : Send(Class(Cocoa.Screen), "mainScreen"), VisibleFrame);
+    }
+
     /// <summary>Each screen but its menu bar and Dock.</summary>
     private static List<Rect> UsableAreas()
     {
