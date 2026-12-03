@@ -1,13 +1,12 @@
 // @ts-check
 // A Markdown page's formatting tools in the Notepad (js/notepad.js), in its Markdown row before the view switch
-// (js/notepadpreview.js): the heading picker and the formatting buttons; when the row runs out of room the buttons at
-// their end go into More. Its keys: Ctrl+B, Ctrl+I and
-// Ctrl+K, and Enter carrying a list on. The edits are typed into the text box, so its Undo takes each back. In the
+// (js/notepadpreview.js): the heading buttons (H1 to H4) and the formatting buttons; when the row runs out of room the
+// buttons at their end go into More. Its keys: Ctrl+B, Ctrl+I and Ctrl+K, and Enter carrying a list on. The edits are typed into the text box, so its Undo takes each back. In the
 // Rich view (js/notepadrich.js) the same commands run on the page's Markdown at the places its selection maps to.
 
 import { wordsOnLines } from './richtext.js';
-import { applyCommand, setHeading, headingLevelOf, MIXED_HEADINGS, continueList, changeOf, MD_COMMAND, HEADING_LEVELS } from './markdownedit.js';
-import { dropdown, showMenu, SEPARATOR } from './popups.js';
+import { applyCommand, setHeading, headingLevelOf, headingPicked, continueList, changeOf, MD_COMMAND, HEADING_LEVELS } from './markdownedit.js';
+import { showMenu, SEPARATOR } from './popups.js';
 import { typeInto } from './dom.js';
 import { ICONS } from './ui.js';
 
@@ -16,7 +15,7 @@ import { ICONS } from './ui.js';
 /** The page's text and where the selection is in it. @typedef {{ text: string, start: number, end: number }} Selected */
 /**
  * What the commands edit: the text box, or the Rich view. `selected` and `apply` read and change the Markdown,
- * `headingLevel` is the selection's for the heading picker, and `link` (the Rich view's) asks for an address itself.
+ * `headingLevel` is the selection's for the heading buttons, and `link` (the Rich view's) asks for an address itself.
  * With `lineWise` (the Rich view, whose selection can't see list markers) marks over several lines go on each line's
  * words.
  * @typedef {{ el: HTMLElement, selected: () => Selected | null, apply: (edit: Edit) => void, headingLevel: () => number,
@@ -40,6 +39,12 @@ const FORMAT_ICONS = Object.freeze({
   more: '<svg viewBox="0 0 16 16"><rect class="f" x="3" y="7" width="2" height="2"/><rect class="f" x="7" y="7" width="2" height="2"/><rect class="f" x="11" y="7" width="2" height="2"/></svg>',
 });
 
+/** The heading buttons' icons: an H and the level's number (Heading 1 first), drawn square on the pixel grid. */
+const HEADING_H = 'M2.5 3v10M7.5 3v10M3 7.5h4';
+const HEADING_DIGITS = Object.freeze(['M11 3.5h1.5v9M10 12.5h5', 'M10 3.5h4.5v4h-4v5H15', 'M10 3.5h4.5v9H10M11 7.5h3', 'M10.5 3v4.5H15M13.5 3v10']);
+/** @param {number} level */
+const headingIcon = level => `<svg viewBox="0 0 16 16"><path d="${HEADING_H}${HEADING_DIGITS[level - 1]}"/></svg>`;
+
 /** The Rich view's own bold, italic and strikethrough keys (Cmd+B on a Mac), run as the row's commands. */
 const FORMAT_INPUTS = Object.freeze({ formatBold: MD_COMMAND.bold, formatItalic: MD_COMMAND.italic, formatStrikeThrough: MD_COMMAND.strike });
 /** The keys with Ctrl that run a command (their codes: the key's place, whatever the layout types there). */
@@ -57,21 +62,25 @@ const GROUPS = Object.freeze([
   [[MD_COMMAND.bullets, 'Bulleted list'], [MD_COMMAND.numbered, 'Numbered list'], [MD_COMMAND.tasks, 'Task list']],
   [[MD_COMMAND.quote, 'Quote'], [MD_COMMAND.codeBlock, 'Code block'], [MD_COMMAND.table, 'Table'], [MD_COMMAND.rule, 'Horizontal rule']],
 ]);
-const HEADING_NAMES = Object.freeze(['Paragraph', 'Heading 1', 'Heading 2', 'Heading 3', 'Heading 4']);
+/** @param {number} level */
+const headingName = level => `Heading ${level}`;
 /** The row's own markup hooks. */
 const ROW_CLASS = 'np-format';
 const SEP_CLASS = 'np-sep';
 const MORE = 'more';
+/** The row's buttons: the formatting ones (More too) and the heading ones. */
+const BUTTONS = 'button[data-md], button[data-heading]';
 
 /** @param {string} command @param {string} name */
 const titleOf = (command, name) => (command in KEYS_OF ? `${name} (${KEYS_OF[/** @type {keyof typeof KEYS_OF} */ (command)]})` : name);
 
-/** The row's markup: the heading picker, the buttons in their groups, More (shown when some don't fit). */
+/** The row's markup: the heading buttons, the buttons in their groups, More (shown when some don't fit). */
 function rowHtml() {
   const groups = GROUPS.map(group => group.map(([command, name]) =>
     `<button class="pane-btn" data-md="${command}" title="${titleOf(command, name)}" aria-label="${name}">${FORMAT_ICONS[command]}</button>`).join(''));
-  return `<select class="field small np-heading" aria-label="Heading">${HEADING_LEVELS.map(level =>
-    `<option value="${level}">${HEADING_NAMES[level]}</option>`).join('')}</select><span class="${SEP_CLASS}"></span>`
+  return HEADING_LEVELS.map(level => `<button class="pane-btn np-toggle" data-heading="${level}" title="${headingName(level)}"`
+    + ` aria-label="${headingName(level)}" aria-pressed="false">${headingIcon(level)}</button>`).join('')
+    + `<span class="${SEP_CLASS}"></span>`
     + groups.join(`<span class="${SEP_CLASS}"></span>`)
     + `<button class="pane-btn" data-md="${MORE}" title="More" aria-label="More" hidden>${FORMAT_ICONS.more}</button>`;
 }
@@ -159,12 +168,12 @@ function onEachLine(sel, command) {
 }
 
 /**
- * The heading picker's level set on the selection's lines.
+ * A heading button's level set on the selection's lines, or taken off when they already are that level.
  * @param {EditTarget} target @param {number} level
  */
 function headingTo(target, level) {
   const sel = target.selected();
-  if (sel) target.apply(setHeading(sel.text, sel.start, sel.end, level));
+  if (sel) target.apply(setHeading(sel.text, sel.start, sel.end, headingPicked(target.headingLevel(), level)));
 }
 
 /**
@@ -227,17 +236,13 @@ function overflow(row, tools, more, run) {
 }
 
 /**
- * The heading picker showing the selection's level. Lines of different levels show none picked, so any level picked
- * then is a change, and applies to them all.
- * @param {HTMLSelectElement} heading
+ * The heading buttons showing the selection's level: its button pressed, none for paragraphs or lines of different
+ * levels.
+ * @param {HTMLElement[]} buttons
  * @param {number} level
  */
-function showHeading(heading, level) {
-  const value = level === MIXED_HEADINGS ? '' : String(level);
-  if (heading.value === value) return;
-  if (value) heading.value = value;
-  else heading.selectedIndex = -1;
-  dropdown(heading);
+function showHeading(buttons, level) {
+  for (const button of buttons) button.setAttribute('aria-pressed', String(Number(button.dataset.heading) === level));
 }
 
 /**
@@ -252,10 +257,9 @@ export function formatRow(area, bar, on, rich) {
   const row = document.createElement('span');
   Object.assign(row, { className: `${ROW_CLASS} files-tools`, hidden: true, innerHTML: rowHtml() });
   bar.prepend(row);
-  const heading = /** @type {HTMLSelectElement} */ (row.querySelector('select'));
-  dropdown(heading);
+  const headings = /** @type {HTMLElement[]} */ ([...row.querySelectorAll('[data-heading]')]);
   const more = /** @type {HTMLButtonElement} */ (row.querySelector(`[data-md="${MORE}"]`));
-  // The buttons and lines after the heading picker: what More takes from the end.
+  // The buttons and lines after the heading buttons: what More takes from the end.
   const children = /** @type {HTMLElement[]} */ ([...row.children]);
   const tools = children.slice(children.findIndex(el => el.classList.contains(SEP_CLASS)) + 1).filter(el => el !== more);
   const text = textTarget(area);
@@ -263,16 +267,19 @@ export function formatRow(area, bar, on, rich) {
   /** @param {MdCommand} command */
   const run = command => runOn(target(), command);
   const spill = overflow(row, tools, more, run);
-  const syncHeading = () => showHeading(heading, target().headingLevel());
+  const syncHeading = () => showHeading(headings, target().headingLevel());
 
   // The buttons leave the focus (and the selection) in the text box.
-  row.addEventListener('mousedown', e => { if (/** @type {Element} */ (e.target).closest('button[data-md]')) e.preventDefault(); });
+  row.addEventListener('mousedown', e => { if (/** @type {Element} */ (e.target).closest(BUTTONS)) e.preventDefault(); });
   row.addEventListener('click', e => {
-    const button = /** @type {HTMLElement | null} */ (/** @type {Element} */ (e.target).closest('[data-md]'));
+    const button = /** @type {HTMLElement | null} */ (/** @type {Element} */ (e.target).closest(BUTTONS));
+    if (!button) return;
     if (button === more) spill.open();
-    else if (button) run(/** @type {MdCommand} */ (button.dataset.md));
+    else if (button.dataset.heading) {
+      headingTo(target(), Number(button.dataset.heading));
+      syncHeading();
+    } else run(/** @type {MdCommand} */ (button.dataset.md));
   });
-  heading.addEventListener('change', () => headingTo(target(), Number(heading.value)));
   area.addEventListener('keydown', e => {
     const edit = row.hidden ? null : keyEdit(e, area);
     if (!edit) return;

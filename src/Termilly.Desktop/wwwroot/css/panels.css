@@ -182,7 +182,6 @@
 .np-format { flex: 1 1 0; min-width: 0; overflow: hidden; }
 .np-format[hidden], .np-format > [hidden] { display: none; }
 .np-format > * { flex: none; }
-.np-format .dropdown { width: 112px; }
 .np-format .pane-btn:last-child svg { width: 16px; height: 16px; stroke-width: 1; }
 :is(.np-format, .menu-icon) svg .f { fill: currentColor; stroke: none; }
 .np-status {
