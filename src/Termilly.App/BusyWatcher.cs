@@ -207,7 +207,10 @@ internal sealed class BusyWatcher : IDisposable
     public static ChildProgram? Running(IReadOnlyList<ProcessEntry> all, int rootPid, IProcessStarts? starts = null)
     {
         var lookup = all.ToLookup(p => p.ParentId);
-        IEnumerable<ProcessEntry> ChildrenOf(int parent) => lookup[parent].Where(c => IsChild(starts, c.Id, parent));
+        // Each start is read once a look: a shell's own is asked for each of its children.
+        var known = new Dictionary<int, DateTimeOffset?>();
+        DateTimeOffset? StartOf(int pid) => known.TryGetValue(pid, out var at) ? at : known[pid] = starts!.StartOf(pid);
+        IEnumerable<ProcessEntry> ChildrenOf(int parent) => lookup[parent].Where(c => starts is null || IsChild(StartOf, c.Id, parent));
         var stack = new Stack<ProcessEntry>(ChildrenOf(rootPid).Where(p => p.Id != rootPid));
         var seen = new HashSet<int> { rootPid };
         // A copy of the terminal's own program is part of it, not something it runs: wsl.exe starts a second wsl.exe.
@@ -250,8 +253,8 @@ internal sealed class BusyWatcher : IDisposable
     /// Whether a process names this parent truly: it didn't start before it. One older than its "parent" belonged to a
     /// dead process whose id Windows gave to the parent later. A start that can't be read counts, as before.
     /// </summary>
-    private static bool IsChild(IProcessStarts? starts, int child, int parent) =>
-        starts is null || starts.StartOf(child) is not { } born || starts.StartOf(parent) is not { } parentBorn || born >= parentBorn;
+    private static bool IsChild(Func<int, DateTimeOffset?> startOf, int child, int parent) =>
+        startOf(child) is not { } born || startOf(parent) is not { } parentBorn || born >= parentBorn;
 
     private void Tick()
     {
