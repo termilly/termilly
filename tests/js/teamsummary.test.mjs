@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 globalThis.window = /** @type {any} */ ({ addEventListener() {}, external: { receiveMessage() {}, sendMessage() {} } });
 globalThis.document = /** @type {any} */ ({ documentElement: { dataset: {} }, addEventListener() {}, querySelector: () => null, querySelectorAll: () => [] });
 
-const { summaryHtml, defaultChoice } = await import('../../src/Termilly.Desktop/wwwroot/js/teamsummary.js');
+const { summaryHtml, defaultChoice, goalDetailsHtml } = await import('../../src/Termilly.Desktop/wwwroot/js/teamsummary.js');
 const { FINISH_CHANGES, FINISH_STEP_STATE, FINISH_STEP_KIND } = await import('../../src/Termilly.Desktop/wwwroot/js/constants.js');
 
 /** A run whose one task was accepted and whose summary is in. */
@@ -18,7 +18,7 @@ function run(over = {}) {
     state: 'running', started: '2026-12-03T14:02:00Z', cost: 6.2, checkedAt: '2026-12-03T15:08:00Z',
     team: { name: 'Full team', costLimit: 15 }, todo: { task: 't1', owner: 'w1' }, alsoTodo: [],
     tasks: [{ number: 1, title: 'Export a page', state: 'landed', commit: 'c19a0021ff', rounds: 1, member: null, changes: { files: 3, added: 142, removed: 3 } }],
-    members: [{ id: 'orchestrator', role: 'orchestrator', name: 'Orchestrator', agent: 'claude', cost: 1.9 }], inbox: [],
+    members: [{ id: 'orchestrator', role: 'orchestrator', name: 'Orchestrator', agent: 'claude', cost: 1.9 }], inbox: [], messages: [],
     summary: { met: true, text: 'All done', tasks: [{ number: 1, says: 'A page is written out.' }], noticed: ['Pictures aren\'t copied.'],
       total: { files: 3, added: 142, removed: 3 }, merge: { ok: true, why: '' }, at: '2026-12-03T15:10:00Z' },
     finish: null,
@@ -86,4 +86,23 @@ test('once finished: what was done, Undo the merge while it can be, and Close th
   assert.ok(html.includes('Close the run'));
   assert.ok(!html.includes('Finish the run'));
   assert.ok(!summaryHtml(finished(true), defaultChoice(run())).includes('Undo the merge'));
+});
+
+test('the summary keeps Activity under it, folded until you open it', () => {
+  const r = run({ messages: [{ from: 'orchestrator', to: 'you', kind: 'note', text: 'Looks done', at: '2026-12-03T15:10:00Z' }] });
+  const html = summaryHtml(r, defaultChoice(r));
+  assert.match(html, /1 message,/);
+  assert.doesNotMatch(html, /Looks done/);
+  assert.match(summaryHtml(r, defaultChoice(r), { folded: false, filter: 'all' }), /Looks done/);
+});
+
+test('the goal card says what was done in numbers, and where the changes are', () => {
+  const html = goalDetailsHtml(run());
+  assert.match(html, /The goal looks met/);
+  assert.match(html, /1 of 1<\/b> accepted/);
+  assert.match(html, /3<\/b> files/);
+  assert.match(html, /npm test<\/b> passed 1\d:08/);
+  assert.match(html, /\$6\.20<\/b> of \$15/);
+  assert.match(html, /Merges into main without conflicts\. Nothing is pushed\./);
+  assert.match(goalDetailsHtml(run({ summary: { ...run().summary, met: false, merge: { ok: false, why: 'It conflicts with main.' } } })), /The goal isn't met[\s\S]*It conflicts with main\./);
 });
