@@ -11,6 +11,7 @@ Termilly includes the components below, each under its own license. Termilly its
 | `@xterm/addon-image`, with node-sixel, inwasm and xterm-wasm-parts inside | 0.9.0 | MIT | `wwwroot/lib/addon-image.js` |
 | [highlight.js](https://highlightjs.org) | 11.10.0 | BSD-3-Clause | `wwwroot/lib/highlight.min.js` |
 | [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) | 1.4.4 | MIT | `wwwroot/lib/qrcode.js` |
+| Codex badge: OpenAI's mark as an SVG path, from [Orca](https://github.com/stablyai/orca) | - | MIT | `wwwroot/js/badgeicons.js` (`BADGE_VECTORS`) |
 | [YamlDotNet](https://github.com/aaubry/YamlDotNet) | 16.3.0 | MIT | `YamlDotNet.dll` |
 | System.IO.Ports, Microsoft.Extensions.DependencyInjection ([.NET](https://github.com/dotnet/runtime)) | 10.0 | MIT | `System.IO.Ports.dll`, `Microsoft.Extensions.DependencyInjection*.dll` |
 | [Windows Terminal's ConPTY](https://github.com/microsoft/terminal) (`Microsoft.Windows.Console.ConPTY`) | 1.25.260930003 | MIT | Windows: `conpty\conpty.dll`, `conpty\x64\OpenConsole.exe` |
@@ -33,6 +34,7 @@ Used by the components marked MIT above, under these copyright notices:
 - node-sixel, inwasm and xterm-wasm-parts (inside addon-image): Copyright (c) 2019, 2021 Joerg Breitbart
 - Code from VS Code inside xterm.js and addon-image: Copyright (c) Microsoft Corporation
 - qrcode-generator: Copyright (c) 2009 Kazuhiko Arase. The word "QR Code" is a registered trademark of DENSO WAVE INCORPORATED.
+- Orca (the Codex badge's path): Copyright (c) 2026 Lovecast Inc. The OpenAI logo is a trademark of OpenAI.
 - YamlDotNet: Copyright (c) 2008, 2009, 2010, 2011, 2012, 2013, 2014 Antoine Aubry and contributors
 - .NET libraries, ConPTY and CsWinRT: Copyright (c) Microsoft Corporation and contributors
 

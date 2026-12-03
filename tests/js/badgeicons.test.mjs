@@ -1,4 +1,4 @@
-// Tests for badgeicons.js: every badge has a picture in whole pixels at both sizes, sitting exactly in the badge's
+// Tests for badgeicons.js: every badge has a picture, in whole pixels at both sizes (Codex's a vector), sitting in the badge's
 // middle, so none is ever blurred by a half pixel.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

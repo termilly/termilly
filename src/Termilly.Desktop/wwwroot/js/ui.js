@@ -3,7 +3,7 @@
 
 import { BADGES, PROFILE_SOURCES, state, tagColor, profileOf, runningAgent, sourceOf } from './store.js';
 import { DAY_MS, WEEK_DAYS } from './util.js';
-import { BADGE_PICTURES } from './badgeicons.js';
+import { BADGE_PICTURES, BADGE_VECTORS } from './badgeicons.js';
 import { agentKind } from './agentkinds.js';
 import { RETURN_ICON } from './windows.js';
 
@@ -132,10 +132,23 @@ function pixelPicture(rows) {
  * @param {string} [extraClass] the badge's size
  */
 export function badgeMarkHtml(icon, extraClass = BADGE_SIZE.small) {
+  const small = extraClass === BADGE_SIZE.small;
   // An icon from settings may be any text: only the pictures' own keys count, never one an object inherits.
+  if (Object.hasOwn(BADGE_VECTORS, icon)) return vectorPicture(BADGE_VECTORS[icon], small ? VECTOR_PX.small : VECTOR_PX.large);
   const picture = Object.hasOwn(BADGE_PICTURES, icon) ? BADGE_PICTURES[icon] : null;
-  return picture ? pixelPicture(extraClass === BADGE_SIZE.small ? picture.small : picture.large) : '';
+  return picture ? pixelPicture(small ? picture.small : picture.large) : '';
 }
+
+/** A vector mark's size in pixels: even, like the badges' insides, so it sits in their middle. */
+const VECTOR_PX = Object.freeze({ small: 14, large: 18 });
+
+/**
+ * A vector mark (badgeicons.js BADGE_VECTORS) at a size.
+ * @param {import('./badgeicons.js').BadgeVector} vector
+ * @param {number} px
+ */
+const vectorPicture = (vector, px) => `<svg class="badge-mark" viewBox="${vector.viewBox}" width="${px}" height="${px}">`
+  + `<path fill="currentColor" fill-rule="evenodd" stroke="none" d="${vector.path}"/></svg>`;
 
 /**
  * A terminal's badge: its shell's, or the agent's while one runs in it, whatever terminal it started in (back to the
