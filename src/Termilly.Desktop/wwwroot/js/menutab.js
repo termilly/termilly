@@ -15,13 +15,16 @@ const OUTLINE = 1;
 /** A title bar button, and the bars it can sit on: the title bar, a docked strip, Minimal's dock. */
 const TOOL = '.tool';
 const BAR = '.dock, .bar-dock, #titlebar';
-/** The classes of a menu hung from its tab, and of its button (menus.css). */
+/** The classes of a menu hung from its tab, of its button, and of the join between them (menus.css). */
 const TAB_MENU = 'tab-menu';
 const TAB = 'menu-tab';
-/** The CSS variables the tab and the join are drawn from. */
+const SEAM = 'menu-tab-seam';
+/** The CSS variable the tab's reach to the menu is drawn from. */
 const TAB_GAP = '--tab-gap';
-const TAB_OFFSET = '--tab-offset';
-const TAB_SIZE = '--tab-size';
+/** A title bar button whose menu is open (js/popups.js marks it): a tab, or a card where there was no room for one. */
+const OPEN_BUTTON = `${TOOL}.open`;
+/** Each tab menu's join (seamBox). */
+const seams = new WeakMap();
 
 /**
  * @typedef {{ left: number, top: number, right: number, bottom: number }} Box
@@ -137,18 +140,49 @@ export function hangAsTab(el, anchor, side) {
   const { width, height } = el.getBoundingClientRect();
   const placed = tabPlacement(button, bar.getBoundingClientRect(), { width, height }, { width: view.innerWidth, height: view.innerHeight }, side);
   if (!placed) return false;
-  const across = side === SIDE.below || side === SIDE.above;
   el.classList.add(TAB_MENU);
   Object.assign(el.dataset, { tabSide: side, tabAlign: placed.align });
   el.style.left = `${placed.left}px`;
   el.style.top = `${placed.top}px`;
-  el.style.setProperty(TAB_OFFSET, `${across ? button.left - placed.left : button.top - placed.top}px`);
-  el.style.setProperty(TAB_SIZE, `${across ? button.width : button.height}px`);
+  drawSeam(el, seamBox(button, placed, { width, height }, side));
   const tab = /** @type {HTMLElement} */ (anchor);
   tab.classList.add(TAB);
   tab.dataset.tabSide = side;
   tab.style.setProperty(TAB_GAP, `${Math.max(0, placed.reach - OUTLINE)}px`);
   return true;
+}
+
+/**
+ * Where the join goes: over the menu's outline, as wide as the inside of the tab.
+ * @param {DOMRect} button
+ * @param {TabPlace} placed
+ * @param {Size} menu
+ * @param {string} side
+ */
+function seamBox(button, placed, menu, side) {
+  if (side === SIDE.below || side === SIDE.above) {
+    const top = side === SIDE.below ? placed.top : placed.top + menu.height - OUTLINE;
+    return { left: button.left + OUTLINE, top, width: button.width - 2 * OUTLINE, height: OUTLINE };
+  }
+  const left = side === SIDE.right ? placed.left : placed.left + menu.width - OUTLINE;
+  return { left, top: button.top + OUTLINE, width: OUTLINE, height: button.height - 2 * OUTLINE };
+}
+
+/**
+ * Draws the join as a piece of its own just over the menu: drawn on the menu, a menu that scrolls or clips would cut
+ * it off.
+ * @param {HTMLElement} el
+ * @param {{ left: number, top: number, width: number, height: number }} box
+ */
+function drawSeam(el, box) {
+  const seam = /** @type {HTMLElement} */ (el.ownerDocument.createElement('div'));
+  seam.classList.add(SEAM);
+  for (const [key, value] of Object.entries(box)) seam.style[/** @type {'left' | 'top' | 'width' | 'height'} */ (key)] = `${value}px`;
+  // On its menu's layer (the Git menu's is higher than other popovers'); after it, so on top.
+  const layer = el.ownerDocument.defaultView?.getComputedStyle?.(el).zIndex;
+  if (layer) seam.style.zIndex = layer;
+  el.after(seam);
+  seams.set(el, seam);
 }
 
 /**
@@ -161,8 +195,8 @@ const isHung = el => el.classList.contains(TAB_MENU);
 const MOVING = 'transform';
 
 /**
- * Calls `follow` when a bar may have moved under an open tab menu: the window was resized, or something holding a tab
- * finished moving (Minimal's dock sliding in). A menu placed once would otherwise part from its tab.
+ * Calls `follow` when a bar may have moved under a title bar button's open menu: the window was resized, or something
+ * holding the button finished moving (Minimal's dock sliding in). A menu placed once would otherwise part from its tab.
  * @param {Document} doc
  * @param {() => void} follow
  */
@@ -170,7 +204,7 @@ export function onBarMoved(doc, follow) {
   doc.defaultView?.addEventListener('resize', follow);
   doc.addEventListener('transitionend', e => {
     const target = /** @type {Element} */ (e.target);
-    if (e.propertyName === MOVING && 'querySelector' in target && target.querySelector(`.${TAB}`)) follow();
+    if (e.propertyName === MOVING && 'querySelector' in target && target.querySelector(OPEN_BUTTON)) follow();
   });
 }
 
@@ -200,8 +234,8 @@ export function unhangTab(el, anchor) {
   el.classList.remove(TAB_MENU);
   delete el.dataset.tabSide;
   delete el.dataset.tabAlign;
-  el.style.removeProperty(TAB_OFFSET);
-  el.style.removeProperty(TAB_SIZE);
+  seams.get(el)?.remove();
+  seams.delete(el);
   if (!anchor) return;
   const tab = /** @type {HTMLElement} */ (anchor);
   tab.classList.remove(TAB);

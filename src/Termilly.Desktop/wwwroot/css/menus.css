@@ -334,8 +334,8 @@ details[open] > summary .wn-caret { transform: rotate(90deg); }
 /* ---- A title bar button's menu, hung from the bar as the button's tab (js/menutab.js) ---- */
 
 /* The open button takes the menu's colour and outline, open on the menu's side; ::after carries it across the bar to the
-   menu's edge, and the menu's ::before opens its outline where the tab joins. Inset shadows, not a border, so the icon
-   and the count on the button stay where they are. */
+   menu's edge, and the join (.menu-tab-seam, js/menutab.js) opens the menu's outline where the tab meets it. Inset
+   shadows, not a border, so the icon and the count on the button stay where they are. */
 .toolbar .tool.menu-tab {
   --tab-line: var(--border-strong);
   position: relative;
@@ -368,13 +368,8 @@ details[open] > summary .wn-caret { transform: rotate(90deg); }
 /* It fades in where it is: sliding in would part it from its tab. */
 .popover.tab-menu { animation: tab-menu-in 0.12s ease-out; }
 @keyframes tab-menu-in { from { opacity: 0; } }
-.popover.tab-menu::before { content: ""; position: absolute; background: var(--raised); }
-.popover.tab-menu:is([data-tab-side="below"], [data-tab-side="above"])::before { left: var(--tab-offset); width: calc(var(--tab-size) - 2px); height: 1px; }
-.popover.tab-menu:is([data-tab-side="right"], [data-tab-side="left"])::before { top: var(--tab-offset); width: 1px; height: calc(var(--tab-size) - 2px); }
-.popover.tab-menu[data-tab-side="below"]::before { top: -1px; }
-.popover.tab-menu[data-tab-side="above"]::before { bottom: -1px; }
-.popover.tab-menu[data-tab-side="right"]::before { left: -1px; }
-.popover.tab-menu[data-tab-side="left"]::before { right: -1px; }
+/* Right after its menu and on its layer (js/menutab.js), so it lies on it, and under what opens later (a submenu). */
+.menu-tab-seam { position: fixed; z-index: 1800; background: var(--raised); pointer-events: none; animation: tab-menu-in 0.12s ease-out; }
 /* Square where the tab joins it. */
 .popover.tab-menu:is([data-tab-side="below"][data-tab-align="start"], [data-tab-side="right"][data-tab-align="start"]) { border-top-left-radius: 0; }
 .popover.tab-menu:is([data-tab-side="below"][data-tab-align="end"], [data-tab-side="left"][data-tab-align="start"]) { border-top-right-radius: 0; }
