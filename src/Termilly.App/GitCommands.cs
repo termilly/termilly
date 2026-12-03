@@ -60,6 +60,7 @@ internal static class GitCommands
     public const string Worktree = "worktree";
     public const string Branch = "branch";
     public const string Merge = "merge";
+    public const string Checkout = "checkout";
     public const string Reset = "reset";
     public const string Remote = "remote";
     /// <summary>The remote a clone starts with.</summary>

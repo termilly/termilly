@@ -21,6 +21,9 @@ internal sealed record GitMergeState(string Kind, string Into, string From);
 /// <summary>A piece of a conflicted file: lines both sides agree on (<see cref="Same"/>), or a conflict with each side's lines.</summary>
 internal sealed record ConflictPart(IReadOnlyList<string>? Same, IReadOnlyList<string>? Ours = null, IReadOnlyList<string>? Theirs = null);
 
+/// <summary>A conflicted file written: the version it is now, and whether it was staged (every conflict settled).</summary>
+internal sealed record GitResolved(string Version, bool Staged);
+
 /// <summary>
 /// A conflicted file as the Git window shows it: its parts, the names git gave each side, and a version that a
 /// resolution must still match (so what an editor wrote meanwhile isn't written over).
@@ -199,10 +202,13 @@ internal static class GitConflicts
     // ---- Settling and aborting ----
 
     /// <summary>
-    /// Writes the settled file (its lines joined with the line ending it had, in its own encoding) and stages it, so
-    /// git counts it resolved. Refused when the file changed since it was read at <paramref name="version"/>.
+    /// Writes the file as the Git window has it now: its lines joined with the line ending it had, in its own
+    /// encoding. With <paramref name="stage"/> (every conflict settled) it's staged, so git counts it resolved;
+    /// without, it keeps the markers of what's left, and a file staged before is a conflict again (git checkout -m,
+    /// from what git recorded when it was staged). Refused when the file changed since it was read at
+    /// <paramref name="version"/>. Returns the version written.
     /// </summary>
-    public static GitActionDone Resolve(string root, string? path, string? text, string? version, GitRunner git)
+    public static GitResolved Resolve(string root, string? path, string? text, string? version, GitRunner git, bool stage = true)
     {
         var file = git.CheckPath(root, path);
         var current = git.ReadFile(root, file, long.MaxValue).Bytes ?? throw new InvalidOperationException(Changed);
@@ -211,11 +217,22 @@ internal static class GitConflicts
             throw new InvalidOperationException(Changed);
         }
         var ending = Encoding.UTF8.GetString(current).Contains("\r\n", StringComparison.Ordinal) ? "\r\n" : "\n";
-        var settled = (text ?? "").Replace("\r\n", "\n", StringComparison.Ordinal).Replace("\n", ending, StringComparison.Ordinal);
-        git.WriteFile(root, file, Blob.EncodeLike(current, settled));
-        git.Write(root, [GitCommands.Add, GitCommands.Options.Paths, file], ProcessRunner.DefaultTimeout);
-        return new GitActionDone(true);
+        var written = Blob.EncodeLike(current, (text ?? "").Replace("\r\n", "\n", StringComparison.Ordinal).Replace("\n", ending, StringComparison.Ordinal));
+        if (!stage && !IsUnmerged(root, file, git))
+        {
+            git.Write(root, [GitCommands.Checkout, "-m", GitCommands.Options.Paths, file], ProcessRunner.DefaultTimeout);
+        }
+        git.WriteFile(root, file, written);
+        if (stage)
+        {
+            git.Write(root, [GitCommands.Add, GitCommands.Options.Paths, file], ProcessRunner.DefaultTimeout);
+        }
+        return new GitResolved(VersionOf(written), stage);
     }
+
+    /// <summary>Whether git still has the file as a conflict (its sides in the index, not one staged version).</summary>
+    private static bool IsUnmerged(string root, string file, GitRunner git) =>
+        GitView.Text(git, root, GitCommands.ListFiles, "--unmerged", GitCommands.Options.Paths, file).Trim().Length > 0;
 
     /// <summary>
     /// Abort: the branch and the files go back to before the merge (or rebase, cherry-pick, revert). What was settled

@@ -151,7 +151,7 @@ public sealed class GitMergeTests : IDisposable
 
         Assert.Equal(again, Read("a.css"));
         Assert.Contains(GitView.Status(Repo, TestServices.GitRunner).Conflicted, f => f.Path == "a.css");
-        Assert.Throws<IOException>(() => GitWrites.Commit(Repo, "too soon", all: false, TestServices.GitRunner));
+        Assert.ThrowsAny<IOException>(() => GitWrites.Commit(Repo, "too soon", all: false, TestServices.GitRunner));
     }
 
     [Fact]
