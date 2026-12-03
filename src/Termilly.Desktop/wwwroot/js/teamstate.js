@@ -29,7 +29,7 @@ import { RUN_STATE, TEAM_ACTION, TEAM_INBOX } from './constants.js';
  *   at: string, forYou: boolean, answer: string | null }} InboxItem
  * @typedef {{ from: string, to: string, kind: string, text: string, at: string }} TeamMessage
  * @typedef {{ id: string, teamId: string, team: TeamDefinition, goal: string, name: string, folder: string, baseBranch: string,
- *   teamBranch: string, check: string, state: string, showTerminals: boolean, tasks: RunTask[], members: RunMember[],
+ *   teamBranch: string, landingFolder: string, check: string, state: string, showTerminals: boolean, tasks: RunTask[], members: RunMember[],
  *   inbox: InboxItem[], messages: TeamMessage[], planNote: string, planLeftOut?: string[], planQuestions?: PlanQuestion[], cost: number, started: string,
  *   todo: { task: string, owner: string | null } | null, alsoTodo: string[], workspace: string | null, checkedAt?: string | null,
  *   summary?: RunSummary | null, finish?: RunFinish | null }} TeamRun

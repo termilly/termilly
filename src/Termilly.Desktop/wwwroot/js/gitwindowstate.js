@@ -119,6 +119,8 @@ export const ui = {
   closed: () => {},
   /** Reads the working tree again a moment later, when Changes shows. @type {() => void} */
   refreshSoon: () => {},
+  /** Shows a conflicted file in the merge conflict resolver (gitmerge.js). @type {(item: { path: string }) => Promise<void>} */
+  showConflict: later,
 };
 
 /**

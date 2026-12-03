@@ -85,3 +85,10 @@ test('the sides are named for a team run\'s folder (the team\'s branch is checke
   assert.deepEqual(sideNames(true), { ours: 'The team\'s', theirs: 'Yours' });
   assert.deepEqual(sideNames(false), { ours: 'Yours', theirs: 'Incoming' });
 });
+
+test('an agent\'s answer reads as its reason, then the lines after the --- line, without code fences', async () => {
+  const { readSuggestion } = await import('../../src/Termilly.Desktop/wwwroot/js/gitconflict.js');
+  assert.deepEqual(readSuggestion('Keep both: the squares need the old rule.\n---\n```css\n.you { r: 8px }\n.sq { r: 4px }\n```\n'),
+    { why: 'Keep both: the squares need the old rule.', lines: ['.you { r: 8px }', '.sq { r: 4px }'] });
+  assert.deepEqual(readSuggestion('.only { lines }'), { why: '', lines: ['.only { lines }'] });
+});

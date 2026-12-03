@@ -13,7 +13,7 @@ import { SETTING_VALUES, CHANGE_KIND } from './constants.js';
 import { find, targetOf } from './dom.js';
 import { ITEM, searching, markInDiff } from './gitsearch.js';
 import { canStageParts, setUpStaging, stagingClicked } from './gitstage.js';
-import { gw, ask, repoNow } from './gitwindowstate.js';
+import { gw, ui, ask, repoNow } from './gitwindowstate.js';
 import { els, isOpen, useRight, SIDE, CONFLICT_LABEL } from './gitwindowparts.js';
 import { stageContext } from './gitcontexts.js';
 
@@ -44,6 +44,8 @@ const sideLabel = item => (item.conflict ? CONFLICT_LABEL : /** @type {Record<st
  * @param {{ keepScroll?: boolean, inCommit?: string | null, find?: import('./gitwindowstate.js').Find | null }} [options]
  */
 export async function showFile(item, { keepScroll = false, inCommit = null, find: hit = null } = {}) {
+  // A conflicted file opens in the merge conflict resolver, unless it's a search's hit to show at its line.
+  if (item.conflict && !inCommit && !hit) return ui.showConflict(item);
   if (!inCommit) useRight(false);
   gw.selection = inCommit ? gw.selection : { kind: ITEM.file, side: item.side, path: item.path };
   const request = { root: repoNow().root, path: item.path, oldPath: item.oldPath ?? null, side: inCommit ? SIDE.commit : item.side, hash: inCommit };

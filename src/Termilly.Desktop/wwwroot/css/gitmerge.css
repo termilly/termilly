@@ -1,0 +1,56 @@
+/* Merge conflicts in the Git window (#113, js/gitmerge.js and js/gitconflictview.js; research/mockups/merge-conflicts). */
+:root { --mc-team: #79c0ff; }
+:root[data-theme="light"] { --mc-team: #0969da; }
+
+/* The bar under the tabs while a merge is under way (the line-pick bar's look). */
+.gw-merge-bar[hidden] { display: none; }
+.mc-merging { display: inline-flex; align-items: center; gap: 6px; margin-right: auto; color: var(--text); }
+.mc-merging svg { width: 16px; height: 16px; fill: none; stroke: var(--attention); stroke-width: 1; }
+.mc-merging i { margin-left: 8px; color: var(--attention); font-style: normal; }
+.mc-note { color: var(--muted); }
+.mc-sep { width: 1px; height: 18px; margin: 0 4px; background: var(--border-strong); }
+.gw-merge-bar .btn[disabled] { opacity: .45; }
+.gw-commitbox.mc-merging .gw-commit-row { display: none; }
+
+/* The right side's header. */
+.gw-side-label.mc-label { background: color-mix(in srgb, var(--danger) 18%, transparent); color: var(--danger-text); }
+.mc-pos { margin-left: auto; color: var(--muted); font-size: 12px; white-space: nowrap; }
+.gw-diff-head .pane-btn svg { width: 16px; height: 16px; }
+
+/* Each side next to the other, the result under them; each scrolls both ways. */
+.mc-grid { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) minmax(0, 1fr); }
+.mc-pane { display: flex; flex-direction: column; min-width: 0; min-height: 0; border-bottom: 1px solid var(--border); }
+.mc-ours { border-right: 1px solid var(--border); }
+.mc-result { grid-column: 1 / -1; border-bottom: 0; }
+.mc-pane-h { flex: none; display: flex; align-items: center; gap: 8px; height: 28px; padding: 0 10px; border-bottom: 1px solid var(--border); background: var(--header); font-size: 12px; color: var(--text); }
+.mc-tag { flex: none; padding: 0 6px; border-radius: calc(4px * var(--corners)); font-size: 11px; font-weight: 600; }
+.mc-ours .mc-tag { background: color-mix(in srgb, var(--mc-team) 16%, transparent); color: var(--mc-team); }
+.mc-theirs .mc-tag { background: color-mix(in srgb, var(--ok) 16%, transparent); color: var(--ok); }
+.mc-result .mc-tag { background: var(--accent-fill); color: var(--accent); }
+.mc-where { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mc-pane .pv-scroll { overflow: scroll; container-type: inline-size; }
+.mc-pane .pv-rows { min-width: max-content; }
+.mc-pane .pv-scroll::-webkit-scrollbar { width: 10px; height: 10px; }
+.mc-pane .pv-scroll::-webkit-scrollbar-thumb { border: 2px solid var(--term-surface, var(--term-bg)); border-radius: calc(5px * var(--corners)); background: var(--scroll-thumb); }
+.mc-pane .pv-scroll::-webkit-scrollbar-corner { background: transparent; }
+
+/* A side's conflicting lines, and the bar above them (the Stage/Discard bar's look). */
+.mc-ours .pv-row.mc-c { background: color-mix(in srgb, var(--mc-team) 12%, transparent); box-shadow: inset 3px 0 0 var(--mc-team); }
+.mc-theirs .pv-row.mc-c { background: color-mix(in srgb, var(--ok) 11%, transparent); box-shadow: inset 3px 0 0 var(--ok); }
+.mc-pane .pv-row.mc-c.picked { background: var(--accent-fill); box-shadow: inset 3px 0 0 var(--accent); }
+.mc-pane .pv-row.mc-none { color: var(--faint); font-style: italic; }
+.mc-block-bar { position: sticky; left: 0; width: min(100%, 100cqw); justify-content: flex-start; align-items: center; color: var(--muted); font-size: 11.5px; }
+.mc-block-bar > span { margin-right: 4px; }
+.mc-block-bar.mc-at > span { color: var(--text); font-weight: 600; }
+
+/* The result: the hole to fill, what's in it, an agent's suggestion. */
+.pv-row.mc-block { align-items: flex-start; }
+.pv-row.mc-hole { background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--attention) 12%, transparent) 0 6px, transparent 6px 12px); box-shadow: inset 3px 0 0 var(--attention); }
+.pv-row.mc-s { background: var(--accent-fill); box-shadow: inset 3px 0 0 var(--accent); }
+.mc-edit { display: block; min-width: 0; height: 1.5em; margin: 0; padding: 0; border: 0; outline: 0; resize: none; overflow: hidden; background: transparent; color: inherit; font: inherit; line-height: inherit; white-space: pre; }
+.mc-edit::placeholder { color: var(--attention); opacity: 1; }
+.mc-pane .gw-diff.wrap .mc-edit { white-space: pre-wrap; }
+.mc-sug { position: sticky; left: 0; width: calc(100cqw - 16px); margin: 6px 8px; border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent); border-radius: var(--radius); background: var(--surface); overflow: hidden; }
+.mc-sug-h { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-bottom: 1px solid var(--border); font: 600 12px var(--ui-font); color: var(--text); }
+.mc-sug-btns { margin-left: auto; display: flex; gap: 4px; }
+.mc-sug-why { padding: 6px 10px 8px; font: 12px/1.5 var(--ui-font); color: var(--text); white-space: normal; border-bottom: 1px solid var(--border); }

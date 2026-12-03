@@ -67,6 +67,7 @@ layer.innerHTML = `
         <button data-gw-tab="${GIT_TAB.issues}" role="tab" title="The repository's issues on GitHub" hidden>Issues</button>
       </span>
     </div>
+    <div class="gw-merge-bar gw-pick-bar" hidden></div>
     <div class="cw-main">
       <div class="cw-side gw-side">
         <div class="cw-filter gw-search">
@@ -108,6 +109,7 @@ export const els = Object.freeze({
   issuePagerEl: find(layer, '.gw-issue-pager'),
   historyBarEl: find(layer, '.gw-history-bar'),
   commitBoxEl: find(layer, '.gw-commitbox'),
+  mergeBarEl: find(layer, '.gw-merge-bar'),
 });
 
 resizeByGrip(find(box, GRIP), els.sideEl, SIDE_MIN_PX, SIDE_MAX_PX);

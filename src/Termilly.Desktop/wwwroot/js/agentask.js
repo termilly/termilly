@@ -24,7 +24,7 @@ const LEAD = 'Another coding agent working in this folder asks you this. Nobody 
 
 /**
  * The asks going, by run: what settles each.
- * @type {Map<string, { kind: string, at: number, resolve: (answer: object) => void, reject: (why: Error) => void }>}
+ * @type {Map<string, { kind: string, at: number, resolve: (answer: { agent: string, answer: string, seconds: number }) => void, reject: (why: Error) => void }>}
  */
 const asking = new Map();
 
@@ -66,9 +66,20 @@ function askAgent({ agent, question, from }) {
   if (!text) throw new Error('ask_agent needs a question.');
   const kind = agentNamed(agent);
   const { tab, folder, profile } = placeOf(from);
-  const id = newId('q');
-  const command = agentCommand(`${LEAD} ${text}`, { kind, shell: profile.shellIcon ?? profile.icon, json: true });
   showToast({ text: `${tabTitle(tab)} asks ${agentKind(kind).name}` });
+  return askOutOfSight({ kind, folder, profile, prompt: `${LEAD} ${text}` })
+    .then(answer => ({ ...answer, note: NOTE }));
+}
+
+/**
+ * Runs an agent once out of sight in a folder, read-only and with no session, and gives its answer (the Git
+ * window's Ask an agent asks this way too).
+ * @param {{ kind: string, folder: string, profile: SessionProfile, prompt: string }} ask
+ * @returns {Promise<{ agent: string, answer: string, seconds: number }>}
+ */
+export function askOutOfSight({ kind, folder, profile, prompt }) {
+  const id = newId('q');
+  const command = agentCommand(prompt, { kind, shell: profile.shellIcon ?? profile.icon, json: true });
   return new Promise((resolve, reject) => {
     asking.set(id, { kind, at: Date.now(), resolve, reject });
     send(PAGE.scheduleRun, { runId: id, profile: profile.id, cwd: folder, command, limitSeconds: LIMIT_SECONDS, ask: false });
@@ -89,7 +100,7 @@ onHost(HOST.scheduleEnded, async m => {
     const last = text.split(/\r?\n/).map(line => line.trim()).filter(Boolean).at(-1) ?? '';
     return void ask.reject(new Error(`${name} gave no answer. ${m.error || result?.why || last || 'It didn’t say why.'}`));
   }
-  ask.resolve({ agent: name, answer: result.reply.trim(), note: NOTE, seconds: Math.round((Date.now() - ask.at) / SECOND_MS) });
+  ask.resolve({ agent: name, answer: result.reply.trim(), seconds: Math.round((Date.now() - ask.at) / SECOND_MS) });
 });
 
 addApiMethods({ agent_ask: args => askAgent(args) });

@@ -109,3 +109,29 @@ export function fileText(file, choices) {
  * @param {boolean} teamRun
  */
 export const sideNames = teamRun => (teamRun ? { ours: 'The team\'s', theirs: YOURS } : { ours: YOURS, theirs: 'Incoming' });
+
+/**
+ * The agent's answer as a reason and the lines: what comes before the --- line, and after it.
+ * @param {string} answer
+ */
+export function readSuggestion(answer) {
+  const lines = answer.replace(/\r\n/g, '\n').split('\n');
+  const split = lines.findIndex(line => line.trim() === '---');
+  if (split < 0) return { why: '', lines: trimFences(lines) };
+  return { why: lines.slice(0, split).join(' ').trim(), lines: trimFences(lines.slice(split + 1)) };
+}
+
+/** A code fence's mark, which an agent may wrap the lines in. */
+const CODE_FENCE = '```';
+
+/** @param {string[]} lines without code fences or empty lines around them */
+function trimFences(lines) {
+  const kept = [...lines];
+  const blank = (/** @type {string | undefined} */ line) => !line?.trim();
+  const fence = (/** @type {string | undefined} */ line) => !!line?.trim().startsWith(CODE_FENCE);
+  while (kept.length && blank(kept[0])) kept.shift();
+  while (kept.length && blank(kept.at(-1))) kept.pop();
+  if (fence(kept[0])) kept.shift();
+  if (fence(kept.at(-1))) kept.pop();
+  return kept;
+}

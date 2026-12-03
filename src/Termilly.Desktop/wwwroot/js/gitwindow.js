@@ -34,6 +34,8 @@ import {
 } from './gitwindowparts.js';
 import { writeContext } from './gitcontexts.js';
 import { showFile } from './gitdiffview.js';
+import { showMergeBar } from './gitmerge.js';
+import { showsConflict } from './gitconflictview.js';
 import { changeItems, renderList, selectFirst, searchChanged, cursorOnAgentFile } from './gitlist.js';
 import { loadHistory, loadBranches, showIssuesTab, showLocalTab } from './gitloaders.js';
 import { searchScope, endSearch } from './gitsearchui.js';
@@ -207,6 +209,8 @@ function noRepository(e) {
 function refreshChanges() {
   renderList();
   const sel = gw.selection;
+  // The conflicted file being settled stays as it is, also once it's settled and staged, while the merge goes on.
+  if (sel?.kind === ITEM.file && gw.repo?.merge && showsConflict(sel.path ?? '')) return;
   if (sel?.kind === ITEM.file) {
     const still = /** @type {FileItem | undefined} */ (changeItems().find(i => i.kind === ITEM.file && i.side === sel.side && i.path === sel.path));
     if (still) showFile(still, { keepScroll: true }); else showNothing();
@@ -292,6 +296,7 @@ function renderTabs() {
   historyBarEl.hidden = searching() || !(tab === GIT_TAB.history || (tab === GIT_TAB.branches && !gw.server));
   if (!historyBarEl.hidden) historyBarEl.innerHTML = tab === GIT_TAB.history ? historyBarHtml() : PRUNE_BUTTON;
   showCommitBox();
+  showMergeBar();
 }
 
 /**
@@ -300,7 +305,7 @@ function renderTabs() {
  */
 function showCommitBox() {
   const { repo } = gw;
-  const show = gw.tab === GIT_TAB.changes && !searching() && !!repo && changeCount() > repo.conflicted.length;
+  const show = gw.tab === GIT_TAB.changes && !searching() && !!repo && (changeCount() > repo.conflicted.length || !!repo.merge);
   if (show && !commitBoxEl.firstElementChild) commitBoxEl.innerHTML = commitBoxHtml(repoNow());
   if (show) followStaged(commitBoxEl, repoNow());
   commitBoxEl.hidden = !show;
