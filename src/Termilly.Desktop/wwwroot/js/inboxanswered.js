@@ -4,17 +4,14 @@
 // terminal, the notification center, the phone), is no longer news. Other notes stay until cleared.
 
 import { AGENT_STATE, CLAUDE_TOOL } from './constants.js';
+import { readMenu } from './compactcard.js';
 
 /** Keys that answer a prompt whatever its choices: Enter picks the choice shown, Esc says no. */
 const PICK_OR_CANCEL = /^(\r|\x1b)$/;
 /** A choice's number typed: it answers only if the prompt has that choice (9 on Yes / No doesn't, and it asks on). */
 const CHOICE_KEY = /^[1-9]$/;
-/** A prompt's choice as the agent draws it ("❯ 1. Yes", "  3. No"): its number. */
-const CHOICE_LINE = /^\W*([1-9])\.\s+\S/;
 /** Every prompt has at least these choices, so their numbers answer even when its choices can't be read. */
 const FEWEST_CHOICES = 2;
-/** How far above the cursor a prompt's last choice is looked for (lines). */
-const PROMPT_LINES = 20;
 /** States that typing deals with: the user has seen them. */
 const SEEN_BY_TYPING = new Set(/** @type {string[]} */ ([AGENT_STATE.done, AGENT_STATE.error, AGENT_STATE.attention]));
 
@@ -41,30 +38,14 @@ export function afterInput(agent, data, choices = FEWEST_CHOICES) {
 }
 
 /**
- * How many choices the prompt on screen has: the number of its last choice, the first one found going up from the
- * cursor; FEWEST_CHOICES when none is there.
- * @param {string[]} lines the screen's lines, the cursor's last
+ * How many choices the prompt on screen has: its last choice's number. Only a prompt the agent draws counts (the
+ * compact card's: choices numbered from 1 with its pointer on one), not numbered output near it ("9. Ship") while
+ * the prompt isn't drawn yet; FEWEST_CHOICES when there's none.
+ * @param {string[]} lines the screen's lines (compactdrawer.js screenRows)
  */
 export function highestChoice(lines) {
-  for (const line of lines.slice(-PROMPT_LINES).reverse()) {
-    const found = CHOICE_LINE.exec(line);
-    if (found) return Number(found[1]);
-  }
-  return FEWEST_CHOICES;
-}
-
-/**
- * A terminal's lines up to its cursor, as text (none before its xterm is there).
- * @param {{ view?: { term: any } | null }} tab
- * @returns {string[]}
- */
-export function linesToCursor(tab) {
-  const buffer = tab.view?.term?.buffer.active;
-  if (!buffer) return [];
-  const last = buffer.baseY + buffer.cursorY;
-  const lines = [];
-  for (let y = Math.max(0, last - PROMPT_LINES); y <= last; y++) lines.push(buffer.getLine(y)?.translateToString(true) ?? '');
-  return lines;
+  const menu = readMenu(lines);
+  return menu ? Math.max(...menu.choices.map(c => Number(c.key))) : FEWEST_CHOICES;
 }
 
 /**

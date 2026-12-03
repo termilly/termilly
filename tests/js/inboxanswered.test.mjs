@@ -4,6 +4,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
+// Just enough of a page for the modules to load (compactcard.js reads prompts; ui.js loads host.js).
+globalThis.window = /** @type {any} */ ({ addEventListener() {}, external: { receiveMessage() {}, sendMessage() {} } });
+globalThis.document = /** @type {any} */ ({ documentElement: { dataset: {} }, addEventListener() {}, querySelector: () => null, querySelectorAll: () => [] });
+globalThis.localStorage = /** @type {any} */ ({ getItem: () => null, setItem() {} });
+globalThis.addEventListener = () => {};
+
 const { asksPermission, afterInput, highestChoice, noteKey, withoutAnswered } = await import('../../src/Termilly.Desktop/wwwroot/js/inboxanswered.js');
 const { AGENT_STATE, CLAUDE_TOOL } = await import('../../src/Termilly.Desktop/wwwroot/js/constants.js');
 
@@ -102,6 +108,23 @@ test('a prompt\'s choices are counted from its last one, under the reply above i
   assert.equal(highestChoice(YES_ALWAYS_NO), 3);
   assert.equal(highestChoice(YES_NO), 2);
   assert.equal(highestChoice(['Plan:', '1. Read', '2. Fix', '7. Ship', 'Done.', '', ...YES_NO]), 2);
+});
+
+test('numbered output before the prompt is drawn (the hook came first) isn\'t its choices: 9 keeps the note', () => {
+  const output = ['Plan:', '1. Read', '2. Fix', '9. Ship', ''];
+  assert.equal(highestChoice(output), 2);
+  const { tab, note } = asking();
+  assert.deepEqual(typeThenNotes(tab, note, output, '9'), [note]);
+  assert.equal(tab.agent.state, AGENT_STATE.needsInput);
+});
+
+test('numbered output under a prompt already answered isn\'t a prompt either', () => {
+  assert.equal(highestChoice([...YES_ALWAYS_NO, 'Plan:', '1. Read', '2. Fix', '9. Ship', '']), 2);
+});
+
+test('choices count only with the agent\'s pointer on one, wherever it was moved', () => {
+  assert.equal(highestChoice(['Do you want to proceed?', '  1. Yes', '  2. Maybe', '  3. No', '']), 2);
+  assert.equal(highestChoice(['Do you want to proceed?', '  1. Yes', '  2. Yes, and don\'t ask again', '❯ 3. No', '']), 3);
 });
 
 test('with no choices on screen only 1 and 2 count', () => {

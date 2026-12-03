@@ -126,6 +126,59 @@ const typeKey = (name, data) => app.eval(async (t, name, data) => {
   agentInput([...state.tabs.values()].find(tab => tab.name === name), data);
 }, name, data);
 
+/** A Bash permission prompt as Claude Code draws it: Yes / No. */
+const YES_NO = ['Bash command', '  npm test', 'Do you want to proceed?', '❯ 1. Yes', '  2. No'];
+/** The same with "don't ask again": three choices. */
+const YES_ALWAYS_NO = ['Bash command', '  npm test', 'Do you want to proceed?', '❯ 1. Yes', '  2. Yes, and don\'t ask again for npm test commands', '  3. No'];
+/** A reply with a numbered list, before its prompt is drawn (the hook came first). */
+const NUMBERED_OUTPUT = ['Plan:', '1. Read', '2. Fix', '9. Ship'];
+
+/**
+ * Clears a terminal's screen and draws these lines on it, as the agent would.
+ * @param {string} name
+ * @param {string[]} lines
+ */
+const screenShows = (name, lines) => app.eval(async (t, name, text) => {
+  const { state } = await t.import('store.js');
+  const term = [...state.tabs.values()].find(tab => tab.name === name).view.term;
+  await new Promise(done => term.write(text, done));
+}, name, `\x1b[2J\x1b[3J\x1b[H${lines.join('\r\n')}\r\n`);
+
+/** A permission note that asks: the agent waits, the note is unread with Allow and Deny, the phone sees it live. */
+const ASKING = Object.freeze({ state: 'needs-input', unread: true, allow: true, deny: true, phoneLive: true });
+
+/**
+ * How a terminal's note is after it's drawn again (as anything the agent says would draw it).
+ * @param {string} name
+ * @param {string} row the note's row, as a selector
+ */
+const noteNow = (name, row) => app.eval(async (t, name, row) => {
+  const { state, emit, EVENTS } = await t.import('store.js');
+  const { notesForPhone } = await t.import('inbox.js');
+  const tab = [...state.tabs.values()].find(x => x.name === name);
+  emit(EVENTS.tab, tab);
+  await new Promise(done => globalThis.requestAnimationFrame(done));
+  return {
+    state: tab.agent.state,
+    unread: !!t.$(`${row} .inbox-item.unread`),
+    allow: !!t.$(`${row} [data-answer="approve"]`),
+    deny: !!t.$(`${row} [data-answer="reject"]`),
+    phoneLive: notesForPhone().find(n => n.id === tab.id)?.live,
+  };
+}, name, row);
+
+/**
+ * The asking terminal's agent asks for Bash with this on its screen; its note's row, once it shows Allow.
+ * @param {string[]} screen
+ */
+async function askWith(screen) {
+  await screenShows('asks', screen);
+  await agentSays('asks', { state: 'needs-input', tool: 'Bash', target: 'npm test' });
+  const row = await rowOf('asks');
+  await app.waitFor(`${row} [data-answer="approve"]`);
+  return row;
+}
+
 step('a permission is answered with Allow, and its note goes', async () => {
   const row = await rowOf('asks');
   await app.waitFor(`${row} [data-answer="approve"]`, { text: 'Allow' });
@@ -134,45 +187,30 @@ step('a permission is answered with Allow, and its note goes', async () => {
   await app.waitFor(row, { gone: true });
 });
 
-step('a number the prompt doesn\'t have keeps the note live with Allow and Deny; Deny takes it away', async () => {
-  await agentSays('asks', { state: 'needs-input', tool: 'Bash', target: 'npm test' });
-  const row = await rowOf('asks');
-  await app.waitFor(`${row} [data-answer="approve"]`);
+step('9 on a Yes / No prompt keeps the note live with Allow and Deny; Deny takes it away', async () => {
+  const row = await askWith(YES_NO);
   await typeKey('asks', '9');
-  // Drawn again, as anything the agent says would be: the note must still be the same live news.
-  await app.eval(async (t, name) => {
-    const { state, emit, EVENTS } = await t.import('store.js');
-    emit(EVENTS.tab, [...state.tabs.values()].find(tab => tab.name === name));
-  }, 'asks');
-  const after9 = await app.eval(async (t, row) => {
-    const { state } = await t.import('store.js');
-    const { notesForPhone } = await t.import('inbox.js');
-    const tab = [...state.tabs.values()].find(x => x.name === 'asks');
-    return {
-      state: tab.agent.state,
-      unread: !!t.$(`${row} .inbox-item.unread`),
-      allow: !!t.$(`${row} [data-answer="approve"]`),
-      deny: !!t.$(`${row} [data-answer="reject"]`),
-      phoneLive: notesForPhone().find(n => n.id === tab.id)?.live,
-    };
-  }, row);
-  assert.deepEqual(after9, { state: 'needs-input', unread: true, allow: true, deny: true, phoneLive: true });
+  assert.deepEqual(await noteNow('asks', row), ASKING);
   await app.click(`${row} [data-answer="reject"]`);
   await app.waitFor(row, { gone: true });
 });
 
-step('Esc (Deny) in the terminal takes the note away', async () => {
-  await agentSays('asks', { state: 'needs-input', tool: 'Bash', target: 'npm test' });
-  const row = await rowOf('asks');
-  await app.waitFor(`${row} [data-answer="approve"]`);
+step('3 on a three-choice prompt (3. No) answers it, and the note goes', async () => {
+  const row = await askWith(YES_ALWAYS_NO);
+  await typeKey('asks', '3');
+  await app.waitFor(row, { gone: true });
+});
+
+step('numbered output before the prompt is drawn isn\'t its choices: 9 keeps the note live, Esc takes it away', async () => {
+  const row = await askWith(NUMBERED_OUTPUT);
+  await typeKey('asks', '9');
+  assert.deepEqual(await noteNow('asks', row), ASKING);
   await typeKey('asks', '\x1b');
   await app.waitFor(row, { gone: true });
 });
 
 step('Enter (Allow) in the terminal takes the note away', async () => {
-  await agentSays('asks', { state: 'needs-input', tool: 'Bash', target: 'npm test' });
-  const row = await rowOf('asks');
-  await app.waitFor(`${row} [data-answer="approve"]`);
+  const row = await askWith(YES_NO);
   await typeKey('asks', '\r');
   await app.waitFor(row, { gone: true });
 });

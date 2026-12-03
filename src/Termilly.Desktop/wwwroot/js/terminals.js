@@ -23,7 +23,8 @@ import { updateSettings } from './preferences.js';
 import { resumeCommand, attachFor } from './resume.js';
 import { noteRemotePrompt, noteRemoteCwd, leftRemote } from './remotecwd.js';
 import { AGENT_STATE, AGENT_SOURCE, PROFILE_ICON, PROMPT_TIMING } from './constants.js';
-import { afterInput, highestChoice, linesToCursor } from './inboxanswered.js';
+import { afterInput, highestChoice } from './inboxanswered.js';
+import { screenRows } from './compactdrawer.js';
 import { find, field, PATH_DRAG, CLIP_DRAG } from './dom.js';
 import { continuesOnNextRow, atPrompt } from './buffer.js';
 import { isResuming, resumeTyped, cancelResume, keptAgent, wasResumed, CANCEL_KEY } from './resuming.js';
@@ -913,7 +914,7 @@ export function agentInput(tab, data) {
   const agent = tab.agent;
   if (!agent) return;
   // A prompt's choices are read off the screen only while it asks: a number it doesn't have answers nothing.
-  const choices = agent.state === AGENT_STATE.needsInput ? highestChoice(linesToCursor(tab)) : undefined;
+  const choices = agent.state === AGENT_STATE.needsInput && tab.view?.term ? highestChoice(screenRows(tab.view.term)) : undefined;
   const changes = afterInput(agent, data, choices);
   if (!changes) return;
   Object.assign(agent, changes);
