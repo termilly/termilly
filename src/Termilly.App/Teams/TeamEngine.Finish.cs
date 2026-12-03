@@ -134,9 +134,9 @@ internal sealed partial class TeamEngine
         switch (kind)
         {
             case FinishStepKinds.Save:
-                finish.SaveFile(plan.Landing, plan.SaveAs, plan.Markdown, $"Team {plan.Name}: summary");
-                Change(runId, run => run.Finish!.SavedAs = plan.SaveAs);
-                return plan.SaveAs;
+                var saved = finish.SaveFile(plan.Landing, plan.SaveAs, plan.Markdown, $"Team {plan.Name}: summary");
+                Change(runId, run => run.Finish!.SavedAs = saved);
+                return saved;
             case FinishStepKinds.Merge:
                 MergeResult merged;
                 lock (_mergeLock)

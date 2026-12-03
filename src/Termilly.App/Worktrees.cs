@@ -21,6 +21,7 @@ internal sealed partial class Worktrees(LocalGit git)
     /// <summary>status also lists ignored files; ignored folders as one line each, not their files.</summary>
     private const string IgnoredToo = "--ignored";
     private const string IgnoredMark = "!! ";
+    private const string MergeHead = "MERGE_HEAD";
     /// <summary>The folder next to the repository the worktrees go in: "repo.worktrees".</summary>
     private const string WorktreesSuffix = ".worktrees";
     /// <summary>The end git reserves for its lock files: not part of a branch name.</summary>
@@ -74,6 +75,20 @@ internal sealed partial class Worktrees(LocalGit git)
     public static bool HasSomeonesFiles(LocalGit git, string folder) =>
         git.Text(folder, GitCommands.Status, GitCommands.Options.Porcelain, IgnoredToo).Split('\n', StringSplitOptions.RemoveEmptyEntries)
             .Select(l => l.TrimEnd('\r')).Any(l => !IsIgnoredFolder(l));
+
+    /// <summary>Whether a folder is in the middle of a merge (git keeps MERGE_HEAD until it's finished or aborted).</summary>
+    public static bool InMerge(LocalGit git, string folder)
+    {
+        try
+        {
+            git.Text(folder, GitCommands.RevParse, GitCommands.Options.Quiet, GitCommands.Verify, MergeHead);
+            return true;
+        }
+        catch (IOException)
+        {
+            return false;
+        }
+    }
 
     /// <summary>status --porcelain's line for an ignored folder: "!! bin/" (quoted when the path has spaces).</summary>
     private static bool IsIgnoredFolder(string line) => line.StartsWith(IgnoredMark, StringComparison.Ordinal) && line.TrimEnd('"').EndsWith('/');

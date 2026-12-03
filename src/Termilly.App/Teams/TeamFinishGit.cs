@@ -7,10 +7,10 @@ namespace Termilly.Desktop.Teams;
 /// <summary>What a change between two commits did to files, from git diff.</summary>
 internal static class TeamDiff
 {
-    private const string Diff = "diff";
+    internal const string Diff = "diff";
     private const string Numstat = "--numstat";
     /// <summary>from...to: since <c>to</c> left <c>from</c>, so what <c>from</c> did meanwhile doesn't count.</summary>
-    private const string SinceFork = "...";
+    internal const string SinceFork = "...";
 
     public static ChangeCount Count(LocalGit git, string folder, string from, string to) =>
         ChangeCount.FromNumstat(git.Text(folder, Diff, Numstat, from + SinceFork + to, GitCommands.Options.Paths));
@@ -24,7 +24,6 @@ internal sealed class TeamFinishGit(LocalGit git, IProcessRunner runner, LocalGi
 {
     /// <summary>merge-tree's answer when the branches conflict; git failing (a branch missing) gives it too, but writes no tree.</summary>
     private const int Conflicts = 1;
-    private const string MergeHead = "MERGE_HEAD";
     /// <summary>The merge's first parent: your branch as it was.</summary>
     private const string FirstParent = "^1";
     private const string MergeTree = "merge-tree";
@@ -37,27 +36,38 @@ internal sealed class TeamFinishGit(LocalGit git, IProcessRunner runner, LocalGi
     private const string Keep = "--keep";
     private const string Contains = "--contains";
     private const string Commit = "commit";
+    private const string AddedOnly = "--diff-filter=A";
+    /// <summary>The number a summary file saved beside one already there starts from: "run-2.md".</summary>
+    private const int FirstCopy = 2;
+    private const string CantTell = "git couldn't tell whether it merges: ";
 
     public ChangeCount Changes(string folder, string from, string to) => TeamDiff.Count(git, folder, from, to);
 
     public MergeCheck CanMerge(string repo, string baseBranch, string teamBranch)
     {
-        if (CantMergeHere(repo, baseBranch) is { } why)
+        try
         {
-            return new MergeCheck(false, why);
+            if (CantMergeHere(repo, baseBranch, teamBranch) is { } why)
+            {
+                return new MergeCheck(false, why);
+            }
+        }
+        catch (IOException e)
+        {
+            return new MergeCheck(false, $"{CantTell}{e.Message}");
         }
         var tried = runner.Run(new ProcessRequest(GitCommands.Program, [MergeTree, WriteTree, GitCommands.NameOnly, NoMessages, baseBranch, teamBranch]) { WorkingDirectory = repo });
         return tried.ExitCode switch
         {
             0 => new MergeCheck(true, ""),
             Conflicts when tried.Text.Length > 0 => new MergeCheck(false, $"It conflicts with {baseBranch}: open a pull request, or merge it yourself."),
-            _ => new MergeCheck(false, $"git couldn't tell whether it merges: {tried.FirstErrorLine ?? tried.ExitCode.ToString(System.Globalization.CultureInfo.InvariantCulture)}"),
+            _ => new MergeCheck(false, $"{CantTell}{tried.FirstErrorLine ?? tried.ExitCode.ToString(System.Globalization.CultureInfo.InvariantCulture)}"),
         };
     }
 
     public MergeResult Merge(string repo, string baseBranch, string teamBranch, string message)
     {
-        if (CantMergeHere(repo, baseBranch) is { } why)
+        if (CantMergeHere(repo, baseBranch, teamBranch) is { } why)
         {
             throw new TeamRuleException(why);
         }
@@ -68,7 +78,7 @@ internal sealed class TeamFinishGit(LocalGit git, IProcessRunner runner, LocalGi
         }
         catch (IOException)
         {
-            if (InMerge(repo))
+            if (Worktrees.InMerge(git, repo))
             {
                 TryAbort(repo); // only the merge this started: one of yours was refused before it
             }
@@ -101,13 +111,34 @@ internal sealed class TeamFinishGit(LocalGit git, IProcessRunner runner, LocalGi
 
     public string SaveFile(string worktree, string path, string text, string message)
     {
-        var full = Path.Combine(worktree, path.Replace('/', Path.DirectorySeparatorChar));
+        var free = FreePath(worktree, path);
+        var full = Full(worktree, free);
         Directory.CreateDirectory(Path.GetDirectoryName(full)!);
-        File.WriteAllText(full, text);
-        git.Text(worktree, GitCommands.Add, GitCommands.Options.Paths, path);
-        git.Text(worktree, Commit, Message, message, GitCommands.Options.Paths, path);
-        return Head(worktree);
+        // CreateNew: if a file got there meanwhile, this fails instead of writing over it.
+        using (var file = new FileStream(full, FileMode.CreateNew, FileAccess.Write))
+        using (var writer = new StreamWriter(file))
+        {
+            writer.Write(text);
+        }
+        git.Text(worktree, GitCommands.Add, GitCommands.Options.Paths, free);
+        git.Text(worktree, Commit, Message, message, GitCommands.Options.Paths, free);
+        return free;
     }
+
+    /// <summary>The path, or "name-2.md" (and on) beside it when something is there already.</summary>
+    private static string FreePath(string worktree, string path)
+    {
+        var extension = Path.GetExtension(path);
+        var stem = path[..^extension.Length];
+        var free = path;
+        for (var n = FirstCopy; File.Exists(Full(worktree, free)) || Directory.Exists(Full(worktree, free)); n++)
+        {
+            free = $"{stem}-{n}{extension}";
+        }
+        return free;
+    }
+
+    private static string Full(string worktree, string path) => Path.Combine(worktree, path.Replace('/', Path.DirectorySeparatorChar));
 
     public PullRequestMade PullRequest(string worktree, string baseBranch, string title, string body)
     {
@@ -122,22 +153,20 @@ internal sealed class TeamFinishGit(LocalGit git, IProcessRunner runner, LocalGi
         ? Worktrees.HasSomeonesFiles(git, folder)
         : Worktrees.HasAnything(folder);
 
-    /// <summary>Why the merge can't go into your folder now: another branch checked out, or a merge of yours under way.</summary>
-    private string? CantMergeHere(string repo, string baseBranch) =>
-        NotCheckedOut(repo, baseBranch) ?? (InMerge(repo) ? "Your folder is in the middle of a merge: finish it or abort it first." : null);
+    /// <summary>
+    /// Why the merge can't go into your folder now: another branch checked out, a merge of yours under way, or a file
+    /// the team added that your folder has as an ignored file (git would write over it without asking).
+    /// </summary>
+    private string? CantMergeHere(string repo, string baseBranch, string teamBranch) =>
+        NotCheckedOut(repo, baseBranch)
+        ?? (Worktrees.InMerge(git, repo) ? "Your folder is in the middle of a merge: finish it or abort it first." : null)
+        ?? (WouldOverwrite(repo, baseBranch, teamBranch) is { } file ? $"The team added {file}, and your folder has its own {file}, which git ignores: move yours away to merge, or open a pull request." : null);
 
-    private bool InMerge(string repo)
-    {
-        try
-        {
-            git.Text(repo, GitCommands.RevParse, GitCommands.Options.Quiet, GitCommands.Verify, MergeHead);
-            return true;
-        }
-        catch (IOException)
-        {
-            return false;
-        }
-    }
+    /// <summary>The first file the team branch adds that's already in your folder (untracked or ignored), if one is.</summary>
+    private string? WouldOverwrite(string repo, string baseBranch, string teamBranch) =>
+        git.Text(repo, TeamDiff.Diff, GitCommands.NameOnly, AddedOnly, baseBranch + TeamDiff.SinceFork + teamBranch, GitCommands.Options.Paths)
+            .Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .FirstOrDefault(f => File.Exists(Full(repo, f)));
 
     /// <summary>Why your branch can't take the merge here: your folder has another branch checked out. Null when it can.</summary>
     private string? NotCheckedOut(string repo, string baseBranch)

@@ -44,7 +44,7 @@ internal interface ITeamFinish
     void UndoMerge(string repo, MergeResult merge);
     /// <summary>Whether a worktree has changes that aren't committed (removing it would lose them).</summary>
     bool HasChanges(string folder);
-    /// <summary>Writes a file into a worktree (path from its top, with /) and commits it there; returns the commit.</summary>
+    /// <summary>Writes a file into a worktree (path from its top, with /) and commits it there. A file already at that path stays: it goes beside it as "name-2" (and on). Returns the path it went to.</summary>
     string SaveFile(string worktree, string path, string text, string message);
     /// <summary>Pushes the branch the worktree has checked out and opens a pull request from it into <paramref name="baseBranch"/>.</summary>
     PullRequestMade PullRequest(string worktree, string baseBranch, string title, string body);

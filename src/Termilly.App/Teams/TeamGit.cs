@@ -109,6 +109,11 @@ internal sealed partial class TeamGit(LocalGit git, IProcessRunner runner) : ITe
 
     public async Task<LandOutcome> LandAsync(string landingFolder, string commit, string message, string check)
     {
+        if (Worktrees.InMerge(git, landingFolder))
+        {
+            // Someone's merge there: a failed merge of ours would be undone with merge --abort, which would end theirs.
+            throw new IOException($"{landingFolder} is in the middle of a merge: finish or abort it there, then Go on.");
+        }
         var before = git.Text(landingFolder, GitCommands.RevParse, Head);
         var status = git.Text(landingFolder, GitCommands.Status, GitCommands.Options.Porcelain);
         try
