@@ -162,4 +162,24 @@ public sealed class TeamFinishGitTests : IDisposable
         File.WriteAllText(Path.Combine(_landing, "draft.txt"), "draft");
         Assert.True(_finish.HasChanges(_landing));
     }
+
+    [Fact]
+    public void A_task_folder_left_empty_after_its_worktree_went_has_nothing_to_lose()
+    {
+        var left = Path.Combine(_root, "app.worktrees", "team-x-1"); // Windows keeps the folder while a terminal is in it
+        Directory.CreateDirectory(left);
+
+        Assert.False(_finish.HasChanges(left));
+    }
+
+    [Fact]
+    public void Removing_a_task_folder_left_empty_after_its_worktree_went_just_deletes_it()
+    {
+        var left = Path.Combine(_root, "app.worktrees", "team-x-1");
+        Directory.CreateDirectory(left);
+
+        _git.RemoveWorktree(Repo, left);
+
+        Assert.False(Directory.Exists(left));
+    }
 }
