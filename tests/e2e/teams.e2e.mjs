@@ -407,6 +407,20 @@ step('a member\'s eye shows its terminal on the page and hides it; unfolded in t
   await app.screenshot('members-in-sidebar');
 });
 
+step('the members\' line in the sidebar goes with the Tree lines switch, as a workspace\'s does', async () => {
+  /** Turns Tree lines on or off and says whether the members' line shows. @param {boolean} on */
+  const lineWith = on => app.eval(async (t, on) => {
+    const { GROUPS } = await t.import('store.js');
+    (await t.import('preferences.js')).updateSettings(GROUPS.interface, { treeLines: on });
+    await new Promise(r => setTimeout(r, 150));
+    const members = t.$('#ws-list .run-members');
+    return members.ownerDocument.defaultView.getComputedStyle(members).borderLeftColor !== 'rgba(0, 0, 0, 0)';
+  }, on);
+  assert.equal(await lineWith(false), false, 'with Tree lines off the members still have a line');
+  assert.equal(await lineWith(true), true, 'with Tree lines on the members have no line');
+  await lineWith(false);
+});
+
 step('a server\'s cost printed in a member\'s terminal shows on that terminal but never counts against the run', async () => {
   const seen = await app.eval(async (t, usd) => {
     const { teams } = await t.import('teamstate.js');
