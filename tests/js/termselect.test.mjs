@@ -65,7 +65,7 @@ const RIGHT_BUTTON = 2;
 function box(name, top, height, children = [], { holds = height, sticky = false } = {}) {
   const classes = new Set();
   return {
-    name, children, sticky, scrollHeight: holds, clientHeight: height,
+    name, children, childNodes: children, nodeType: 1, sticky, scrollHeight: holds, clientHeight: height,
     classList: { add: c => classes.add(c), remove: c => classes.delete(c), contains: c => classes.has(c) },
     getBoundingClientRect: () => ({ top, bottom: top + height }),
   };

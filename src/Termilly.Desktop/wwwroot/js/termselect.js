@@ -24,11 +24,16 @@ const STICKY = 'sticky';
 const SELECTION_CHANGE = 'selectionchange';
 const MOUSE_DOWN = 'mousedown';
 const LEFT_BUTTON = 0;
+/** The DOM's node types (Node.ELEMENT_NODE, Node.TEXT_NODE). */
+const NODE = Object.freeze({ element: 1, text: 3 });
 
 /**
  * A box: the part of the page, top to bottom, that shows through every scroll box around.
  * @typedef {{ top: number, bottom: number }} Box
  */
+
+/** @param {Box} box @returns {(r: { top: number, bottom: number }) => boolean} whether a rectangle shows in it */
+const showsIn = box => r => r.bottom > box.top && r.top < box.bottom;
 
 /**
  * The part of `box` that `el` shows, when it scrolls its own content; else `box` as it is.
@@ -43,26 +48,108 @@ function insideOf(el, box) {
 }
 
 /**
- * Marks what of `elements` is out of `box`: scrolled away in the feed, or in a scroll box of its own (a card's
- * context), so a selection of the feed leaves it out. Returns whether any of it is in sight.
- * @param {Element[]} elements
+ * Marks an element out of sight. Returns how to take the mark off.
+ * @param {Element} el
+ */
+function markElement(el) {
+  el.classList.add(OUT_OF_SIGHT);
+  return () => el.classList.remove(OUT_OF_SIGHT);
+}
+
+/**
+ * Wraps a piece of text in a marked span. Returns how to take it back out, joined to the text around it again.
+ * @param {Text} text
+ */
+function markText(text) {
+  const span = /** @type {HTMLElement} */ (text.ownerDocument.createElement('span'));
+  span.className = OUT_OF_SIGHT;
+  text.replaceWith(span);
+  span.append(text);
+  return () => {
+    const parent = span.parentNode;
+    if (!parent) return; // drawn again meanwhile
+    span.replaceWith(...span.childNodes);
+    parent.normalize();
+  };
+}
+
+/**
+ * Where a text's characters stop showing in `box`, at its rendered lines: the first and last in sight, or null for none.
+ * @param {Text} text
  * @param {Box} box
- * @param {Element[]} marked collects the marked elements
+ * @returns {{ first: number, last: number } | null}
+ */
+function charsInSight(text, box) {
+  const range = text.ownerDocument.createRange();
+  const shows = showsIn(box);
+  /** @param {number} at */
+  const seen = at => {
+    range.setStart(text, at);
+    range.setEnd(text, at + 1);
+    const r = range.getBoundingClientRect();
+    return (r.width > 0 || r.height > 0) && shows(r);
+  };
+  let first = 0;
+  while (first < text.length && !seen(first)) first++;
+  if (first === text.length) return null;
+  let last = text.length - 1;
+  while (last > first && !seen(last)) last--;
+  return { first, last };
+}
+
+/**
+ * Marks the lines of a text out of `box`: a long line wrapped across a scroll box's edge keeps only its lines in sight.
+ * Returns whether any of it is in sight.
+ * @param {Text} text
+ * @param {Box} box
+ * @param {(() => void)[]} undo collects how to take the marks off
+ */
+function markTextOutOfSight(text, box, undo) {
+  if (!text.data.trim()) return false;
+  const range = text.ownerDocument.createRange();
+  range.selectNodeContents(text);
+  const lines = [...range.getClientRects()];
+  if (lines.every(showsIn(box))) return true;
+  const seen = charsInSight(text, box);
+  if (!seen) {
+    undo.push(markText(text));
+    return false;
+  }
+  if (seen.last + 1 < text.length) undo.push(markText(text.splitText(seen.last + 1)));
+  if (seen.first > 0) {
+    text.splitText(seen.first);
+    undo.push(markText(text));
+  }
+  return true;
+}
+
+/**
+ * Marks what of `nodes` is out of `box`: scrolled away in the feed, or in a scroll box of its own (a card's context, its
+ * question), down to the rendered lines of a text, so a selection of the feed leaves it out. Returns whether any of it
+ * is in sight.
+ * @param {Node[]} nodes
+ * @param {Box} box
+ * @param {(() => void)[]} undo collects how to take the marks off
  * @returns {boolean}
  */
-function markOutOfSight(elements, box, marked) {
+function markOutOfSight(nodes, box, undo) {
   let shown = false;
-  for (const child of elements) {
+  for (const node of nodes) {
+    if (node.nodeType === NODE.text) {
+      shown = markTextOutOfSight(/** @type {Text} */ (node), box, undo) || shown;
+      continue;
+    }
+    if (node.nodeType !== NODE.element) continue;
+    const child = /** @type {Element} */ (node);
     const r = child.getBoundingClientRect();
     const inner = insideOf(child, box);
-    if (r.bottom <= box.top || r.top >= box.bottom || inner.bottom <= inner.top) {
-      child.classList.add(OUT_OF_SIGHT);
-      marked.push(child);
+    if (!showsIn(box)(r) || inner.bottom <= inner.top) {
+      undo.push(markElement(child));
       continue;
     }
     // Down into it even when it's whole in sight: a scroll box inside it (a card's context) may hide some of its lines.
-    const inside = markOutOfSight([...child.children], inner, marked);
-    shown = inside || !child.children.length || (r.top >= inner.top && r.bottom <= inner.bottom) || shown;
+    const inside = markOutOfSight([...child.childNodes], inner, undo);
+    shown = inside || !child.childNodes.length || shown;
   }
   return shown;
 }
@@ -79,17 +166,17 @@ let unmarkLast = () => {};
 export function selectInSight(feed) {
   unmarkLast();
   const doc = feed.ownerDocument;
-  /** @type {Element[]} */
-  const marked = [];
+  /** @type {(() => void)[]} */
+  const undo = [];
   const box = feed.getBoundingClientRect();
   const foot = feed.lastElementChild;
   const covers = foot && doc.defaultView?.getComputedStyle(foot).position === STICKY ? foot.getBoundingClientRect().top : box.bottom;
-  const shown = [...feed.children].map(child => {
+  const shown = [...feed.childNodes].map(child => {
     const own = child === foot ? box : { top: box.top, bottom: Math.min(box.bottom, covers) };
-    return markOutOfSight([child], own, marked);
+    return markOutOfSight([child], own, undo);
   }).some(Boolean);
   const unmark = () => {
-    for (const el of marked) el.classList.remove(OUT_OF_SIGHT);
+    for (const take of undo) take();
     doc.removeEventListener(SELECTION_CHANGE, changed);
     doc.removeEventListener(MOUSE_DOWN, pressed, true);
     unmarkLast = () => {};
