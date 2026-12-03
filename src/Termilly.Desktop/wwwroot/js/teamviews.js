@@ -3,8 +3,8 @@
 // routes their messages take (js/teammap.js places them), a new message travelling its route; and Line, tasks as cards moving through their stages, members
 // over the tasks they hold. Both only draw what the host sends (js/teamstate.js); nothing here changes a run.
 
-import { escapeHtml } from './ui.js';
-import { TEAM_TASK_STATE, MEMBER_STATE, TEAM_MESSAGE, TEAM_PARTY, TEAM_AGENT } from './constants.js';
+import { escapeHtml, badgeHtml, BADGE_SIZE } from './ui.js';
+import { TEAM_TASK_STATE, MEMBER_STATE, TEAM_MESSAGE, TEAM_PARTY, TEAM_AGENT, AGENT_KIND, PROFILE_ICON } from './constants.js';
 import { places, routes, trip, hubOf, PLACE } from './teammap.js';
 
 /** The colour of each kind of message, as the mockups have them. @type {Readonly<Record<string, string>>} */
@@ -53,8 +53,19 @@ export const TEAM_ICON = '<svg viewBox="0 0 16 16"><circle cx="6" cy="5.5" r="2"
 /** An icon in a line of text. @param {string} svg @param {string} [cls] */
 export const iconHtml = (svg, cls = '') => `<span class="ic${cls ? ` ${cls}` : ''}">${svg}</span>`;
 
-/** An agent as a small square (big on the Map). @param {string} agent @param {boolean} [big] */
-export const agentBadge = (agent, big = false) => `<span class="tm-sq ${agent === TEAM_AGENT.codex ? 'cx' : 'cl'}${big ? ' big' : ''}">${agent === TEAM_AGENT.codex ? 'CX' : 'CC'}</span>`;
+/** Each agent a member can be: its name, and the badge picture its terminals have (js/badgeicons.js). */
+export const TEAM_AGENT_LOOK = Object.freeze({
+  [TEAM_AGENT.claude]: Object.freeze({ name: AGENT_KIND.claudeName, icon: PROFILE_ICON.claude }),
+  [TEAM_AGENT.codex]: Object.freeze({ name: AGENT_KIND.codexName, icon: PROFILE_ICON.codex }),
+});
+/** The class every member's agent badge has, beside its size. */
+const AGENT_BADGE_CLASS = 'tm-agent';
+
+/** An agent as its badge, as its terminals show it (large on the Map). @param {string} agent @param {boolean} [big] */
+export function agentBadge(agent, big = false) {
+  const look = TEAM_AGENT_LOOK[agent === TEAM_AGENT.codex ? TEAM_AGENT.codex : TEAM_AGENT.claude];
+  return badgeHtml({ icon: look.icon }, `${big ? BADGE_SIZE.large : BADGE_SIZE.small} ${AGENT_BADGE_CLASS}`, look.name);
+}
 
 /**
  * One member's card: who it is, what it does now, its task.
@@ -88,7 +99,7 @@ const bracketHtml = review => `<div class="tm-bracket" style="left:${pct(review.
 const reviewLabel = review => `<text class="tm-route-label" x="${pct((review.left + review.right) / 2)}" y="${pct(PLACE.row)}" dy="-8" text-anchor="middle">${reviewText(review)}</text>`;
 
 /** Your card. @param {import('./teammap.js').Point} at @param {boolean} youAsked something waits on you */
-const youCard = (at, youAsked) => `<div class="tm-node you st-${youAsked ? MEMBER_STATE.asking : MEMBER_STATE.waiting}" style="left:${pct(at[0])};top:${pct(at[1])};width:min(${CARD_MAX_PX}px, ${pct(PLACE.you * 2)})"><span class="tm-sq big you">You</span><div class="tm-card-text"><div class="tm-card-name">You</div><div class="tm-card-doing">${youAsked ? 'Something needs you' : 'Nothing needs you'}</div></div></div>`;
+const youCard = (at, youAsked) => `<div class="tm-node you st-${youAsked ? MEMBER_STATE.asking : MEMBER_STATE.waiting}" style="left:${pct(at[0])};top:${pct(at[1])};width:min(${CARD_MAX_PX}px, ${pct(PLACE.you * 2)})"><span class="tm-sq you">You</span><div class="tm-card-text"><div class="tm-card-name">You</div><div class="tm-card-doing">${youAsked ? 'Something needs you' : 'Nothing needs you'}</div></div></div>`;
 
 /**
  * Draws the Map into `el`, and sends the messages that came since `seen` along their routes.
