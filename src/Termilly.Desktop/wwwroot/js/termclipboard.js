@@ -10,7 +10,7 @@ import { showToast } from './toasts.js';
 import { ICONS } from './ui.js';
 import { typeInto, selectionInside } from './dom.js';
 import { systemClipboard, readClipboardText } from './sysclipboard.js';
-import { selectVisible, selectViewText, SELECT_ALL_LABEL } from './termselect.js';
+import { selectVisible, SELECT_ALL_LABEL } from './termselect.js';
 import { keysOf, KEY_ID } from './keymap.js';
 
 /** The word for pasting, on the menu and on the production question (terminals.js). */
@@ -57,6 +57,28 @@ export function setClipHooks(entries, onCopy) {
   clipEntries = entries;
   copied = onCopy;
 }
+
+/**
+ * Select all on a terminal's own right-click menu: the rows in sight, unless a view over it says otherwise (compact.js:
+ * only the rows its drawer leaves uncovered).
+ * @type {(term: any, tab: Tab | null) => unknown}
+ */
+let selectAllIn = term => selectVisible(term);
+
+/**
+ * Sets what Select all on a terminal's own right-click menu selects.
+ * @param {typeof selectAllIn} fn
+ */
+export function setSelectAll(fn) {
+  selectAllIn = fn;
+}
+
+/**
+ * The terminal a pane's element is for, or null.
+ * @param {HTMLElement} body
+ * @returns {Tab | null}
+ */
+const tabOf = body => state.tabs.get(body.closest(PANE)?.getAttribute(PANE_TAB) ?? '') ?? null;
 
 /**
  * Sets what the right-click menu adds after Copy and Paste.
@@ -120,7 +142,7 @@ export function wireClipboard(term, body, paste, agentHere = () => false) {
     e.preventDefault();
     if (term.modes.mouseTrackingMode !== NO_MOUSE_TRACKING && !agentHere()) return;
     showTerminalMenu(e, body, {
-      selection: term.getSelection(), link: term.hasSelection() ? null : linkUnderMouse(), paste, selectAll: () => selectVisible(term),
+      selection: term.getSelection(), link: term.hasSelection() ? null : linkUnderMouse(), paste, selectAll: () => selectAllIn(term, tabOf(body)),
     });
   });
 }
@@ -144,7 +166,7 @@ function showTerminalMenu(e, body, { selection, link, paste, selectAll }) {
   /** @type {import('./popups.js').MenuEntry} */
   const selectAllEntry = { label: SELECT_ALL_LABEL, hint: keysOf(KEY_ID.selectAll), action: selectAll };
   // A team member's terminal is its agent's: its text can be copied, and nothing is typed or run there by hand.
-  if (state.tabs.get(body.closest(PANE)?.getAttribute(PANE_TAB) ?? '')?.team) {
+  if (tabOf(body)?.team) {
     return void showMenu([copyText, selectAllEntry], { x: e.clientX, y: e.clientY });
   }
   showMenu([
@@ -165,15 +187,16 @@ function showTerminalMenu(e, body, { selection, link, paste, selectAll }) {
  * @param {HTMLElement} el the view
  * @param {HTMLElement} body the terminal's element, which the view sits in
  * @param {HTMLTextAreaElement} input the view's prompt box
+ * @param {() => unknown} selectAll selects what the view shows
  */
-export function wireViewMenu(el, body, input) {
+export function wireViewMenu(el, body, input, selectAll) {
   el.addEventListener('contextmenu', e => {
     e.preventDefault();
     e.stopPropagation();
     const target = /** @type {Element} */ (e.target);
     const selection = target === input ? input.value.slice(input.selectionStart, input.selectionEnd) : selectedIn(el);
     const link = selection ? null : target.closest?.('[data-link]')?.getAttribute('data-link') ?? null;
-    showTerminalMenu(e, body, { selection, link, paste: text => typeInto(input, text), selectAll: () => selectViewText(el) });
+    showTerminalMenu(e, body, { selection, link, paste: text => typeInto(input, text), selectAll });
   });
 }
 

@@ -21,8 +21,8 @@ import { lineLinks, clickLink, wireCtrl } from './compactlinks.js';
 import { readMenu, questionMenu, cardHtml, menuKey, keyedByWhatShows, PROMPT_START } from './compactcard.js';
 import { wireInput } from './compactinput.js';
 import { cardKey } from './compactcardkeys.js';
-import { wireViewMenu } from './termclipboard.js';
-import { selectVisible, selectViewText } from './termselect.js';
+import { wireViewMenu, setSelectAll } from './termclipboard.js';
+import { selectVisible, selectInSight, selectInView } from './termselect.js';
 import { liveRow, typedPrompt, suggestedPrompt, screenRows, rowsWithScrollback, drawerHolds, coverTerminal, NO_DRAWER } from './compactdrawer.js';
 import { showPreview } from './compactpreview.js';
 import { followKeys, exactText, forgetDraft, addToDraft } from './compacttyped.js';
@@ -125,15 +125,18 @@ const pickedView = tab => tab.compactView === COMPACT_VIEW.minimal ? COMPACT_VIE
 export const isCompact = tab => !!tab.compactView && !!runningAgent(tab);
 
 /**
- * Select all in the terminal (the keys): the text of its Compact or Minimal view while that shows, else the terminal's
- * text in sight. False when there's no terminal, so the keys go on.
+ * Select all in the terminal (the keys, and its own right-click menu): while its Compact or Minimal view shows, the
+ * terminal rows its drawer leaves uncovered, or with the drawer shut the feed's lines in sight; else the terminal's rows
+ * in sight. False when there's no terminal, so the keys go on.
  * @param {Tab | null} tab
  */
 export function selectAllShown(tab) {
   if (!tab) return false;
-  const el = isCompact(tab) ? compactOf(tab).el : null;
-  return el ? selectViewText(el) : selectVisible(tab.view?.term);
+  const c = isCompact(tab) ? compactOf(tab) : null;
+  if (!c?.el || c.el.hidden) return selectVisible(tab.view?.term);
+  return selectInView({ term: tab.view?.term, feed: find(c.el, FEED), drawerRow: c.drawer ? c.drawerRow ?? 0 : null });
 }
+setSelectAll((term, tab) => (tab ? selectAllShown(tab) : selectVisible(term)));
 
 /**
  * Whether the view shows only the prompts and the final answers.
@@ -473,7 +476,7 @@ function build(tab) {
   // Copy-on-select is the terminal's (termclipboard.js); the right-click menu is the terminal's too, with the view's
   // selection and links, and pasting into the prompt box.
   el.addEventListener('mouseup', e => e.stopPropagation());
-  wireViewMenu(el, view.body, input);
+  wireViewMenu(el, view.body, input, () => selectInSight(find(el, FEED)));
   // The terminal underneath still takes the focus when its pane is clicked or focused (panes.js): the prompt box
   // takes it instead while the view shows.
   view.body.addEventListener('focusin', e => {
