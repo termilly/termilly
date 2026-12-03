@@ -1,0 +1,29 @@
+using System.Text;
+using Termilly.Desktop.Services;
+using Xunit;
+
+namespace Termilly.Desktop.Tests;
+
+/// <summary>Why git failed, as Termilly says it: git's own reason, not a warning it wrote first, nor a bare exit code.</summary>
+public sealed class GitFailureTests
+{
+    private static ProcessResult Failed(string stdout, string stderr) => new(1, Encoding.UTF8.GetBytes(stdout), stderr, false);
+
+    [Fact]
+    public void A_line_ending_warning_before_the_error_isnt_the_reason() =>
+        Assert.Equal("error: Your local changes to the following files would be overwritten by merge:",
+            GitFailure.Reason(Failed("", "warning: in the working copy of 'a.ts', LF will be replaced by CRLF the next time Git touches it\nhint: x\nerror: Your local changes to the following files would be overwritten by merge:\n\ta.ts\n")));
+
+    [Fact]
+    public void A_merge_conflict_says_where_though_git_writes_it_to_stdout() =>
+        Assert.Equal("CONFLICT (content): Merge conflict in src/teams.css",
+            GitFailure.Reason(Failed("Auto-merging src/teams.css\nCONFLICT (content): Merge conflict in src/teams.css\nAutomatic merge failed; fix conflicts and then commit the result.\n", "")));
+
+    [Fact]
+    public void Only_warnings_and_nothing_else_keeps_the_last_resort() =>
+        Assert.Null(GitFailure.Reason(Failed("Already up to date.", "warning: in the working copy of 'a.ts', LF will be replaced by CRLF\n")));
+
+    [Fact]
+    public void A_plain_error_is_said_as_before() =>
+        Assert.Equal("fatal: not a git repository", GitFailure.Reason(Failed("", "fatal: not a git repository\n")));
+}
