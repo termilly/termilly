@@ -24,6 +24,8 @@ internal static class WindowPlacement
     private const int MONITOR_DEFAULTTONULL = 0;
     private const int MONITOR_DEFAULTTONEAREST = 2;
     private const int MONITOR_DEFAULTTOPRIMARY = 1;
+    private const uint SWP_NOZORDER = 0x0004;
+    private const uint SWP_NOACTIVATE = 0x0010;
     /// <summary>A first start's size, in pixels at 100%.</summary>
     private const int FirstWidth = 1180;
     private const int FirstHeight = 720;
@@ -109,6 +111,34 @@ internal static class WindowPlacement
             placement.showCmd = SW_SHOWNOACTIVATE; // it moves; the focus stays where it is
         }
         SetWindowPlacement(hwnd, ref placement);
+    }
+
+    /// <summary>
+    /// A window in its normal state made taller by <paramref name="by"/> WPF units, kept within its monitor's work area
+    /// (<see cref="Taller"/>). In screen pixels throughout: GetWindowPlacement's place is in workspace coordinates,
+    /// which a taskbar on top or on the left shifts from the monitor's.
+    /// </summary>
+    public static void GrowTaller(Window window, double by)
+    {
+        var hwnd = new WindowInteropHelper(window).Handle;
+        if (hwnd == IntPtr.Zero || !GetWindowRect(hwnd, out var r))
+        {
+            return;
+        }
+        var (work, scale) = Monitor(MonitorFromRect(ref r, MONITOR_DEFAULTTONEAREST));
+        var grown = Taller(new Int32Rect(r.Left, r.Top, r.Right - r.Left, r.Bottom - r.Top), (int)Math.Round(by * scale), work);
+        // It grows; the focus stays where it is.
+        SetWindowPos(hwnd, IntPtr.Zero, grown.X, grown.Y, grown.Width, grown.Height, SWP_NOZORDER | SWP_NOACTIVATE);
+    }
+
+    /// <summary>
+    /// A place <paramref name="by"/> taller within the work area, both in screen pixels (WindowGrowth): its top stays,
+    /// unless the bottom would pass the work area's.
+    /// </summary>
+    internal static Int32Rect Taller(Int32Rect place, int by, Int32Rect work)
+    {
+        var grown = WindowGrowth.Taller(new VerticalSpan(place.Y, place.Height), by, new VerticalSpan(work.Y, work.Height));
+        return new Int32Rect(place.X, (int)grown.Top, place.Width, (int)grown.Height);
     }
 
     /// <summary>Whether either end of a window's title bar is on a monitor.</summary>
@@ -234,6 +264,12 @@ internal static class WindowPlacement
 
     [DllImport("user32.dll", SetLastError = true)]
     private static extern bool SetWindowPlacement(IntPtr hWnd, ref WINDOWPLACEMENT lpwndpl);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    private static extern bool GetWindowRect(IntPtr hWnd, out RECT rect);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    private static extern bool SetWindowPos(IntPtr hWnd, IntPtr insertAfter, int x, int y, int width, int height, uint flags);
 
     [DllImport("user32.dll")]
     private static extern IntPtr MonitorFromRect(ref RECT rect, int flags);

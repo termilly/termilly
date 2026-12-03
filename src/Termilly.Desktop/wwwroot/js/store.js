@@ -184,7 +184,7 @@ export const state = {
    * Schedules, their runs, and whether their window is open (js/schedules.js).
    * @type {SchedulesState}
    */
-  schedules: { open: false, list: [], runs: [] },
+  schedules: { open: false, list: [], runs: [], boxHeights: {} },
   /** Whether the Snippets window is open (it opens again after a restart). */
   snippetsWindow: { open: false },
   /** Team runs in the sidebar (js/teamrows.js): the ones unfolded to their members. */
@@ -962,7 +962,19 @@ function restorePanels(saved) {
   state.snippetsWindow = { open: saved.snippetsWindow?.open === true };
   if (Array.isArray(saved.teamRows?.unfolded)) state.teamRows = { unfolded: saved.teamRows.unfolded.filter((/** @type {unknown} */ id) => typeof id === 'string') };
   const schedules = saved.schedules;
-  if (Array.isArray(schedules?.list)) state.schedules = { open: schedules.open === true, list: schedules.list, runs: schedules.runs ?? [] };
+  if (Array.isArray(schedules?.list)) {
+    state.schedules = { open: schedules.open === true, list: schedules.list, runs: schedules.runs ?? [], boxHeights: savedBoxHeights(schedules.boxHeights) };
+  }
+}
+
+/**
+ * The Schedules window's box heights as saved: only heights that are numbers above nothing.
+ * @param {unknown} saved
+ * @returns {Record<string, number>}
+ */
+function savedBoxHeights(saved) {
+  if (!saved || typeof saved !== 'object') return {};
+  return Object.fromEntries(Object.entries(saved).filter(([, h]) => typeof h === 'number' && Number.isFinite(h) && h > 0));
 }
 
 /**

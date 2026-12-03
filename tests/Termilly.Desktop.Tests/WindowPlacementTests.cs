@@ -32,6 +32,21 @@ public sealed class WindowPlacementTests : IDisposable
     }
 
     [Theory]
+    // The taskbar on top: the work area starts 48 down, all in screen pixels.
+    [InlineData(300, 600, 100, 300, 700)] // room below: it grows down
+    [InlineData(400, 600, 200, 280, 800)] // no room below: up as far as it needs, its bottom on the screen's
+    [InlineData(300, 600, 2000, 48, 1032)] // no taller than the work area, top under the taskbar
+    public void Grown_taller_it_stays_within_a_work_area_under_a_top_taskbar(int top, int height, int by, int toTop, int toHeight)
+    {
+        var work = new System.Windows.Int32Rect(0, 48, 1920, 1032);
+
+        var grown = WindowPlacement.Taller(new System.Windows.Int32Rect(100, top, 800, height), by, work);
+
+        Assert.Equal(new System.Windows.Int32Rect(100, toTop, 800, toHeight), grown);
+        Assert.True(grown.Y + grown.Height <= work.Y + work.Height);
+    }
+
+    [Theory]
     [InlineData("")]
     [InlineData("not json")]
     [InlineData("""{"Left":10,"Top":10,"Right":60,"Bottom":40,"Maximized":false}""")]

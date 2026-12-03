@@ -428,6 +428,8 @@ interface SchedulesState {
   open: boolean;
   list: Schedule[];
   runs: ScheduleRunRecord[];
+  /** The command and prompt boxes' heights as the user dragged them, in pixels, by the box's name (js/scheduleboxsize.js). */
+  boxHeights: Record<string, number>;
 }
 
 /** A run going on: its record, its schedule, and its terminal if it has one. */
