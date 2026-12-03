@@ -98,10 +98,12 @@ const fits = (start, size, room) => start >= WINDOW_EDGE && start + size <= room
  * @param {number} room the window's size along the bar
  */
 function alongButton([first, last], size, room) {
+  // On the button's side the menu goes as near the window's edge as the button (a docked bar's first one sits nearer
+  // than the margin), never past it; on the other it keeps the margin.
   const level = Math.round(first);
-  if (fits(level, size, room)) return { start: level, align: TAB_ALIGN.start };
+  if (level >= 0 && level + size <= room - WINDOW_EDGE) return { start: level, align: TAB_ALIGN.start };
   const end = Math.round(last - size);
-  if (fits(end, size, room)) return { start: end, align: TAB_ALIGN.end };
+  if (end >= WINDOW_EDGE && end + size <= room) return { start: end, align: TAB_ALIGN.end };
   return null;
 }
 
@@ -111,6 +113,12 @@ function alongButton([first, last], size, room) {
  * @returns {Element | null}
  */
 const barOf = anchor => (anchor?.matches(TOOL) && anchor.closest(TOOLBAR) ? anchor.closest(BAR) : null);
+
+/**
+ * Whether a popover from `anchor` goes with the bar: a title bar button's menu, a tab or (no room for one) a card.
+ * @param {Element | null} anchor
+ */
+export const followsBar = anchor => barOf(anchor) !== null;
 
 /**
  * Hangs `el` from the bar as `anchor`'s tab. False where `anchor` isn't a title bar button or the menu has no room
@@ -125,8 +133,9 @@ export function hangAsTab(el, anchor, side) {
   const view = el.ownerDocument.defaultView;
   if (!anchor || !bar || !view) return false;
   const button = anchor.getBoundingClientRect();
-  const placed = tabPlacement(button, bar.getBoundingClientRect(), { width: el.offsetWidth, height: el.offsetHeight },
-    { width: view.innerWidth, height: view.innerHeight }, side);
+  // Its size as drawn, between pixels too: offsetWidth and offsetHeight round it, which leaves a seam at the join.
+  const { width, height } = el.getBoundingClientRect();
+  const placed = tabPlacement(button, bar.getBoundingClientRect(), { width, height }, { width: view.innerWidth, height: view.innerHeight }, side);
   if (!placed) return false;
   const across = side === SIDE.below || side === SIDE.above;
   el.classList.add(TAB_MENU);
@@ -146,7 +155,10 @@ export function hangAsTab(el, anchor, side) {
  * Whether `el` hangs from the bar as a tab now.
  * @param {HTMLElement} el
  */
-export const isHung = el => el.classList.contains(TAB_MENU);
+const isHung = el => el.classList.contains(TAB_MENU);
+
+/** What a bar's slide changes (Minimal's dock, a docked strip): its fades don't move it. */
+const MOVING = 'transform';
 
 /**
  * Calls `follow` when a bar may have moved under an open tab menu: the window was resized, or something holding a tab
@@ -158,8 +170,24 @@ export function onBarMoved(doc, follow) {
   doc.defaultView?.addEventListener('resize', follow);
   doc.addEventListener('transitionend', e => {
     const target = /** @type {Element} */ (e.target);
-    if ('querySelector' in target && target.querySelector(`.${TAB}`)) follow();
+    if (e.propertyName === MOVING && 'querySelector' in target && target.querySelector(`.${TAB}`)) follow();
   });
+}
+
+/**
+ * Calls `follow` whenever `el`'s size changes (what's in it changed: one opening upwards would part from its tab).
+ * Returns what stops it, for when it closes.
+ * @param {HTMLElement} el
+ * @param {() => void} follow
+ * @returns {() => void}
+ */
+export function watchMenuSize(el, follow) {
+  // The menu's own window's observer: a detached window's menu is of that window.
+  const Observer = el.ownerDocument.defaultView?.ResizeObserver;
+  if (!Observer) return () => {};
+  const observer = new Observer(() => follow());
+  observer.observe(el);
+  return () => observer.disconnect();
 }
 
 /**

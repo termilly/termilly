@@ -6,7 +6,7 @@
 import { hereDoc, inEachDocument } from './windows.js';
 import { barSideOf, DOCK_SIDE, SIDE } from './dom.js';
 import { SETTING_VALUES } from './constants.js';
-import { hangAsTab, isHung, onBarMoved, unhangTab, WINDOW_EDGE } from './menutab.js';
+import { followsBar, hangAsTab, onBarMoved, unhangTab, watchMenuSize, WINDOW_EDGE } from './menutab.js';
 
 /**
  * Where a popover shows: next to an element, a rectangle, or a point.
@@ -39,7 +39,7 @@ const AWAY_FROM_BAR = Object.freeze({
   [DOCK_SIDE.top]: SIDE.below, [DOCK_SIDE.left]: SIDE.right, [DOCK_SIDE.right]: SIDE.left, [DOCK_SIDE.bottom]: SIDE.above,
 });
 
-/** @type {Array<{ el: HTMLElement, anchorEl: Element | null, onClose?: () => void, dynamic: boolean, refocus?: () => void, side?: string }>} */
+/** @type {Array<{ el: HTMLElement, anchorEl: Element | null, onClose?: () => void, dynamic: boolean, refocus?: () => void, side?: string, unwatch?: () => void }>} */
 const stack = [];
 let restoreFocus = () => {};
 
@@ -78,7 +78,9 @@ export function openPopover(el, anchor, { side = SIDE.below, nested = false, onC
   const where = anchorEl && side === SIDE.below ? AWAY_FROM_BAR[barSideOf(anchorEl)] ?? side : side;
   // A title bar button's menu hangs from the bar as its tab (js/menutab.js); any other, or one with no room there, floats.
   if (!hangAsTab(el, anchorEl, where)) place(el, anchorEl ? anchorEl.getBoundingClientRect() : /** @type {DOMRect | { x: number, y: number }} */ (anchor), where);
-  stack.push({ el, anchorEl, onClose, dynamic, refocus: refocus ?? focusBackIn(el.ownerDocument), side: where });
+  // It stays against its button as what's in it changes size (js/menutab.js).
+  const unwatch = followsBar(anchorEl) ? watchMenuSize(el, () => placeAgain(el)) : undefined;
+  stack.push({ el, anchorEl, onClose, dynamic, refocus: refocus ?? focusBackIn(el.ownerDocument), side: where, unwatch });
 }
 
 /**
@@ -166,6 +168,7 @@ function closeFrom(index) {
   for (const entry of closing) {
     entry.el.hidden = true;
     entry.anchorEl?.classList.remove('open');
+    entry.unwatch?.();
     unhangTab(entry.el, entry.anchorEl);
     if (entry.dynamic) entry.el.remove();
     entry.onClose?.();
@@ -210,11 +213,15 @@ function place(el, rect, side) {
  */
 const viewOf = el => /** @type {Window} */ (el.ownerDocument.defaultView ?? window);
 
-/** A tab menu follows its button when the bar moves under it (js/menutab.js). */
-const followTabs = () => { for (const { el } of stack) if (isHung(el)) placeAgain(el); };
+/**
+ * A title bar button's menu follows the bar when it moves under it (js/menutab.js), a card too: it turns back into a
+ * tab where there's room again.
+ * @param {Document} doc the window the bar moved in
+ */
+const followBar = doc => { for (const { el, anchorEl } of stack) if (el.ownerDocument === doc && followsBar(anchorEl)) placeAgain(el); };
 
 inEachDocument(doc => {
-  onBarMoved(doc, followTabs);
+  onBarMoved(doc, () => followBar(doc));
   doc.addEventListener('mousedown', e => {
     if (!stack.length) return;
     const top = stack[stack.length - 1];
