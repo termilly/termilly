@@ -118,7 +118,7 @@ internal sealed class TeamFinishGit(LocalGit git, IProcessRunner runner, LocalGi
     }
 
     public bool HasChanges(string folder) =>
-        Directory.Exists(folder) && git.Text(folder, GitCommands.Status, GitCommands.Options.Porcelain).Length > 0;
+        Worktrees.IsWorktree(folder) && git.Text(folder, GitCommands.Status, GitCommands.Options.Porcelain).Length > 0;
 
     /// <summary>Why the merge can't go into your folder now: another branch checked out, or a merge of yours under way.</summary>
     private string? CantMergeHere(string repo, string baseBranch) =>

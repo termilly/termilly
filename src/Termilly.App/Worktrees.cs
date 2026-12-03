@@ -39,6 +39,13 @@ internal sealed partial class Worktrees(LocalGit git)
     private static partial Regex BranchJunk();
 
     /// <summary>Where a branch's worktree goes: next to the repository, in "repo.worktrees\feature-x".</summary>
+    /// <summary>
+    /// Whether a folder is still a worktree: its top has git's .git entry (a file in a worktree). A worktree removed
+    /// while a terminal was in it leaves its folder behind, empty, on Windows.
+    /// </summary>
+    public static bool IsWorktree(string folder) =>
+        File.Exists(Path.Combine(folder, GitCommands.DotGit)) || Directory.Exists(Path.Combine(folder, GitCommands.DotGit));
+
     public static string PathFor(string repoRoot, string branch)
     {
         var root = repoRoot.TrimEnd('\\', '/');

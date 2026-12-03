@@ -63,9 +63,30 @@ internal sealed partial class TeamGit(LocalGit git, IProcessRunner runner) : ITe
 
     public void RemoveWorktree(string repo, string folder)
     {
-        if (Directory.Exists(folder))
+        if (!Directory.Exists(folder))
+        {
+            return;
+        }
+        if (Worktrees.IsWorktree(folder))
         {
             git.Text(Root(repo), GitCommands.Worktree, "remove", GitCommands.Options.Force, folder);
+        }
+        else if (!Directory.EnumerateFileSystemEntries(folder).Any())
+        {
+            DeleteEmpty(folder);
+        }
+    }
+
+    /// <summary>A folder left empty when its worktree went (a terminal was in it); still in use, it stays, holding nothing.</summary>
+    private static void DeleteEmpty(string folder)
+    {
+        try
+        {
+            Directory.Delete(folder);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            // in use: nothing in it to lose
         }
     }
 
