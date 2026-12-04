@@ -1,7 +1,8 @@
-// The notification center as a sidebar (js/inboxpanel.js), design A: the title bar's button docks it on the right and
-// takes it away again; a group per workspace, newest first, then Schedules; All, Unread and Errors filter every group;
-// a group folds away and clears on its own; a permission is answered with Allow, a question with a reply; one column at
-// any width, and its grip survives a redraw.
+// The notification center as a sidebar (js/inboxpanel.js): the title bar's button docks it on the right and takes it
+// away again; tabs All, Needs you, Done and Errors, All showing the groups by status (Needs you, Errors, Done,
+// Schedules); Done keeps a finish after its agent goes on, seen or not; a group folds away and clears on its own; a
+// permission is answered with Allow, a question with a reply, a bell only looked at with Acknowledge; the bell counts
+// what needs you; one column at any width, and its grip survives a redraw.
 // Run with: npm run e2e (on Linux, under Xvfb).
 // Covers: js/inbox*.js css/inbox*.css
 import { test, before, after } from 'node:test';
@@ -45,11 +46,20 @@ const agentSays = (name, agent) => app.eval(async (t, name, agent) => {
   emit(EVENTS.tab, tab);
 }, name, agent);
 
-/** A row of the feed by its terminal's name, as a selector. @param {string} name */
+/** A row of the feed by its terminal's name, as a selector: the first, the newest of its group. @param {string} name */
 const rowOf = name => app.eval(async (t, name) => {
   const { state } = await t.import('store.js');
   return `.inbox-feed .inbox-row[data-pane="${[...state.tabs.values()].find(x => x.name === name).id}"]`;
 }, name);
+
+/** The tabs' counts, by tab, and the bell's. */
+const counts = () => app.eval(t => ({
+  tabs: Object.fromEntries([...t.$$('.inbox-tabs [data-inbox-tab]')].map(b => [b.dataset.inboxTab, b.querySelector('span')?.textContent ?? ''])),
+  bell: t.$('#inbox-button .tool-count').hidden ? '' : t.$('#inbox-button .tool-count').textContent,
+}));
+
+/** @param {string} tab */
+const pickTab = tab => app.click(`[data-inbox-tab="${tab}"]`);
 
 before(async () => {
   app = await startApp({ name: 'inbox-sidebar' });
@@ -74,37 +84,53 @@ step('the button docks the notification center on the right, and no dropdown ope
   assert.equal(await app.eval(async t => (await t.import('store.js')).state.inbox.open), true);
 });
 
-step('each note is in its workspace\'s group, newest first, and Schedules come last', async () => {
+step('each note is in its status\'s group: Needs you, Errors, Done, then Schedules', async () => {
   await agentSays('asks', { state: 'needs-input', tool: 'Bash', target: 'npm test' });
   await agentSays('fails', { state: 'error', reason: 'Connection refused' });
   await agentSays('ends', { state: 'done', message: 'All done', unread: true });
   await app.eval(async t => (await t.import('inbox.js')).addScheduleNote({ id: 'r1', title: 'Nightly', detail: 'Worked', failed: false, at: Date.now() }));
   await until(async () => (await feed()).names.length === 4, 'four rows');
   const { groups, names } = await feed();
-  assert.deepEqual(names, ['ends', 'fails', 'asks', 'Nightly']);
-  assert.equal(groups.length, 2);
-  assert.equal(groups[1], 'Schedules');
-  assert.equal(await app.eval(t => t.$('.inbox-filters .on').textContent), 'All');
+  assert.deepEqual(groups, ['Needs you', 'Errors', 'Done', 'Schedules']);
+  assert.deepEqual(names, ['asks', 'fails', 'ends', 'Nightly']);
+  assert.match(await app.eval(t => t.$('.inbox-tabs .on').textContent), /^All/);
+  assert.deepEqual(await counts(), { tabs: { all: '', needs: '1', done: '1', errors: '1' }, bell: '1' });
 });
 
-step('Unread and Errors filter every group, and the filter is remembered', async () => {
+step('Done keeps a finish after its agent goes on, and each tab shows its group, remembered', async () => {
   await agentSays('ends', { state: 'idle' });
-  await app.click('[data-filter="unread"]');
-  await until(async () => (await feed()).names.join() === 'fails,asks,Nightly', 'only what is still news');
-  await app.click('[data-filter="errors"]');
+  await until(async () => (await feed()).names.join() === 'asks,fails,ends,Nightly', 'the finish is kept');
+  await pickTab('errors');
   await until(async () => (await feed()).names.join() === 'fails', 'only the error');
-  assert.equal(await app.eval(async t => (await t.import('store.js')).state.inbox.filter), 'errors');
-  await app.click('[data-filter="all"]');
+  assert.equal(await app.text('.inbox-day'), 'Today');
+  assert.equal(await app.eval(async t => (await t.import('store.js')).state.inbox.tab), 'errors');
+  await pickTab('done');
+  await until(async () => (await feed()).names.join() === 'ends', 'only the finish');
+  await pickTab('needs');
+  await until(async () => (await feed()).names.join() === 'asks', 'only what needs you');
+  await pickTab('all');
   await until(async () => (await feed()).names.length === 4, 'all again');
+  const saved = await app.eval(async t => (await t.import('store.js')).state.inbox.history.map(r => r.status).sort());
+  assert.deepEqual(saved, ['done', 'error'], 'Done and Errors are saved');
+});
+
+step('a finish watched as it happens is in Done, seen, and isn\'t counted', async () => {
+  await agentSays('ends', { state: 'done', message: 'Watched', unread: false });
+  await app.waitFor('.inbox-feed .inbox-row.seen', { text: 'Seen: you were looking' });
+  assert.equal((await counts()).tabs.done, '1');
+  // Opening an unread one makes it seen too.
+  await app.click(`${await rowOf('fails')} .inbox-item`);
+  await until(async () => (await counts()).tabs.errors === '', 'the error is seen once opened');
 });
 
 step('a group folds away and back, and stays folded', async () => {
   const group = await app.eval(t => t.$('.inbox-group-fold').dataset.fold);
+  assert.equal(group, 'needs');
   await app.click(`[data-fold="${group}"]`);
-  await until(async () => (await feed()).names.join() === 'Nightly', 'the workspace folded');
+  await until(async () => !(await feed()).names.includes('asks'), 'Needs you folded');
   assert.deepEqual(await app.eval(async t => (await t.import('store.js')).state.inbox.folded), [group]);
   await app.click(`[data-fold="${group}"]`);
-  await until(async () => (await feed()).names.length === 4, 'unfolded');
+  await until(async () => (await feed()).names.includes('asks'), 'unfolded');
 });
 
 step('Preview of a permission whose prompt can\'t be read shows the screen, with no choices', async () => {
@@ -225,6 +251,18 @@ step('Enter (Allow) in the terminal takes the note away', async () => {
   await app.waitFor(row, { gone: true });
 });
 
+step('a bell only looked at stays with Acknowledge, which takes it away; the bell counts it until then', async () => {
+  await agentSays('asks', { state: 'attention', message: 'Have a look' });
+  const row = await rowOf('asks');
+  await app.waitFor(`${row} .inbox-reply`);
+  await agentSays('asks', { state: 'idle' });
+  await app.waitFor(`${row} [data-clear]`, { text: 'Acknowledge' });
+  assert.equal((await counts()).bell, '1');
+  await app.click(`${row} [data-clear]`);
+  await app.waitFor(row, { gone: true });
+  await until(async () => (await counts()).bell === '', 'the bell has nothing to count');
+});
+
 step('a question gets a reply typed into its terminal', async () => {
   await agentSays('asks', { state: 'attention', message: 'Which port?' });
   const row = await rowOf('asks');
@@ -243,7 +281,7 @@ step('one column at any width, and a redraw keeps the grip', async () => {
     (await t.import('inbox.js')).addScheduleNote({ id: 'r2', title: 'Hourly', detail: 'Worked', failed: false, at: Date.now() });
   });
   await until(async () => (await feed()).names.includes('Hourly'), 'redrawn');
-  assert.equal((await feed()).groups.length, 2);
+  assert.deepEqual((await feed()).groups, ['Errors', 'Done', 'Schedules']);
   // Drawn anew mid-drag, a new grip would lose the pointer and the drag would stop.
   assert.equal(await app.eval(t => t.$('#inbox > .files-grip') === globalThis.inboxGrip), true, 'the grip outlives the redraw');
   await app.eval(async t => {
@@ -256,9 +294,9 @@ step('a row\'s ×, a group\'s Clear, and Clear all the rest', async () => {
   await app.click('.inbox-feed [data-clear="r1"]');
   await until(async () => !(await feed()).names.includes('Nightly'), 'Nightly gone');
   await app.eval(async t => (await t.import('inbox.js')).addScheduleNote({ id: 'r3', title: 'Weekly', detail: 'Worked', failed: false, at: Date.now() }));
-  await until(async () => (await feed()).groups.length === 2, 'two groups');
-  await app.click('[data-clear-group="schedules"]');
-  await until(async () => (await feed()).groups.length === 1, 'Schedules cleared');
+  await until(async () => (await feed()).groups.includes('Schedules'), 'Schedules back');
+  await app.click('[data-clear-group="schedule"]');
+  await until(async () => !(await feed()).groups.includes('Schedules'), 'Schedules cleared');
   await app.click('[data-inbox="clearAll"]');
   await app.waitFor('#inbox .inbox-empty', { text: 'No notifications.' });
 });

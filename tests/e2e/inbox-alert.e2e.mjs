@@ -103,16 +103,16 @@ step('a click on the peek opens the center, and the tab goes while it\'s open', 
   await until(async () => !(await edge()).shown, 'gone in Normal');
 });
 
-step('closing a terminal takes its notifications away', async () => {
-  const count = () => app.eval(async t => (await t.import('inbox.js')).allNotes().notes.length);
+step('closing a terminal takes what it asked away, and keeps what it failed in Errors', async () => {
+  const says = detail => app.eval(async (t, d) => (await t.import('inbox.js')).allNotes().notes.some(n => n.detail === d), detail);
   await agentSays('fails', { state: 'error', reason: 'Disk full' });
-  const before = await count();
-  assert.ok(before > 0);
+  await agentSays('fails', { state: 'needs-input', tool: 'Write', target: 'b.txt' });
+  await until(() => says('Allow Write?'), 'it asks');
   await app.eval(async t => {
     const { state } = await t.import('store.js');
     const { closeTab } = await t.import('panes.js');
     closeTab([...state.tabs.values()].find(x => x.name === 'fails'));
   });
-  await until(async () => (await count()) === before - 1, 'its note went with it');
-  assert.equal(await app.eval(async t => (await t.import('inbox.js')).allNotes().notes.some(n => n.detail === 'Disk full')), false);
+  await until(async () => !(await says('Allow Write?')), 'what it asked went with it');
+  assert.equal(await says('Disk full'), true, 'its error is kept until cleared');
 });
