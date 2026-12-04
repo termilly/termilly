@@ -166,3 +166,9 @@ test('typing after done or an error makes the agent idle; other typing changes n
   assert.equal(afterInput({ state: AGENT_STATE.working, at: 1 }, ENTER), null);
   assert.equal(afterInput({ state: AGENT_STATE.needsInput, at: 1 }, 'x'), null);
 });
+
+test('typing at a bell answers it: idle, and its Needs you row goes', () => {
+  const asked = { key: 't3:attention:100', tabId: 't3', permission: false, status: 'needs' };
+  assert.deepEqual(afterInput({ state: AGENT_STATE.attention, at: 100 }, 'x'), { state: AGENT_STATE.idle, replied: true });
+  assert.deepEqual(withoutAnswered([asked], () => 't3:idle:100', () => true), []);
+});

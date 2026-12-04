@@ -59,6 +59,8 @@ function items() {
 }
 
 /** The keys already seen, so only new ones alert. */
+/** Only what comes in from now alerts: rows restored from before (saved errors, a run's past) don't. */
+const startedAt = Date.now();
 let known = new Set(items().map(i => i.key));
 /** The notification peeking now, and when its peek goes. */
 let peeking = /** @type {Item | null} */ (null);
@@ -124,7 +126,7 @@ function alertOf(item) {
 
 watchNotes(() => {
   const all = items();
-  const fresh = all.filter(i => !known.has(i.key) && ALERTS.has(i.dot));
+  const fresh = all.filter(i => !known.has(i.key) && ALERTS.has(i.dot) && i.at >= startedAt);
   known = new Set(all.map(i => i.key));
   drawEdge();
   if (fresh.length && !inboxShown()) alertOf(fresh[0]);

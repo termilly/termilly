@@ -10,7 +10,7 @@ export const STATUS = Object.freeze({ needs: 'needs', error: 'error', done: 'don
 /** How many Done and Errors rows are kept, newest first. */
 export const HISTORY_MAX = 200;
 /** How many cleared rows are remembered, so what still says the same isn't taken in again. */
-export const CLEARED_MAX = 400;
+export const CLEARED_MAX = 1000;
 /** The rows that are saved and kept until cleared. @type {Set<string>} */
 const KEPT = new Set([STATUS.error, STATUS.done]);
 const DAY_NAME = Object.freeze({ today: 'Today', yesterday: 'Yesterday' });

@@ -16,12 +16,12 @@ import { planCardHtml } from './teamplan.js';
 import { abortRun } from './teamplanact.js';
 import { teamAsks } from './inbox.js';
 import { STATUS } from './inboxhistory.js';
-import { whoOf, teamAskKey } from './teamevents.js';
+import { whoOf, teamAskKey, TEAM_OPEN } from './teamevents.js';
 import { ageHtml, dotHtml, teamFromHtml } from './inboxrows.js';
 import { DOT } from './inboxgroups.js';
 
 /** Open a run's page, or its Summary: buttons' actions besides TEAM_ACTION. */
-export const OPEN = 'open';
+const OPEN = TEAM_OPEN;
 const SUMMARY = 'summary';
 
 /** A reply's button, and its field's hint where nothing more is to say. */
@@ -50,7 +50,7 @@ export function keepTeamDraft(box) {
  */
 function toolsHtml(run, item) {
   const at = `data-team-run="${escapeHtml(run.id)}" data-team-item="${escapeHtml(item.id)}"`;
-  const act = (/** @type {string} */ action, /** @type {string} */ label, extra = '', primary = false) => `<button class="btn small${primary ? ' primary' : ''}" data-team-act="${action}" ${at} ${extra}>${escapeHtml(label)}</button>`;
+  const act = (/** @type {string} */ action, /** @type {string} */ label, extra = '', primary = false) => `<button class="btn small${primary ? ' primary' : ''}" data-team-act="${action}" ${at} data-f="team-${escapeHtml(action)}-${escapeHtml(item.id)}-${escapeHtml(label)}" ${extra}>${escapeHtml(label)}</button>`;
   const open = act(OPEN, item.kind === TEAM_INBOX.plan ? 'Open the plan' : 'Open run');
   const reply = (/** @type {string} */ hint) => `<input class="field inbox-reply" data-team-text="${escapeHtml(item.id)}" data-f="team-reply-${escapeHtml(item.id)}" placeholder="${hint}" value="${escapeHtml(drafts.get(item.id) ?? '')}">${act(TEAM_ACTION.answer, REPLY)}`;
   switch (item.kind) {

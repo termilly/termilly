@@ -31,7 +31,7 @@ const ACTION = Object.freeze({ clearAll: 'clearAll', close: 'close' });
 /** A row, its main button, a text box in it, and the list of groups. */
 const ITEM = '.inbox-item';
 const ROW = '.inbox-row';
-const BOX = '[data-draft]';
+const BOX = '[data-draft], [data-team-text]';
 const DETAIL = '.inbox-detail';
 const FEED = '.inbox-feed';
 /** How often the open panel is redrawn, so the ages move on. */

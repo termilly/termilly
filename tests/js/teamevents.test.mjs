@@ -52,11 +52,17 @@ test('a failed check is an Error, once per check', () => {
   const failed = run({ resolve: { checkFailed: 'FAIL tests/a.test.mjs\nmore', checking: false }, checkedAt: '2026-12-04T11:30:00Z' });
   const [e] = teamEvents(failed, nameOf, NOW);
   assert.equal(e.status, STATUS.error);
-  assert.equal(e.key, 'team:r1:check:2026-12-04T11:30:00Z');
+  assert.match(e.key, /^team:r1:check:/);
   assert.equal(e.detail, 'The check failed: FAIL tests/a.test.mjs');
   assert.equal(e.who, 'npm test');
 });
 
 test('what was meant for the team, not for you, adds nothing', () => {
   assert.deepEqual(teamEvents(run({ inbox: [ask('f1', 'failed', { forYou: false })] }), nameOf, NOW), []);
+});
+
+test('a second failed check is a row of its own, though no task landed in between', () => {
+  const failing = text => teamEvents(run({ resolve: { checkFailed: text, before: 'abc' }, checkedAt: 'same' }), nameOf, NOW)[0].key;
+  assert.notEqual(failing('FAIL one'), failing('FAIL two'));
+  assert.equal(failing('FAIL one'), failing('FAIL one'));
 });

@@ -28,6 +28,14 @@ export const whoOf = (run, item, nameOf) => `${nameOf(run, item.from)}${item.tas
  */
 export const teamAskKey = (run, item) => `team-ask:${run}:${item}`;
 
+/** What a click on a run's row does: open the run's page (js/teaminbox.js). */
+export const TEAM_OPEN = 'open';
+
+/** A short fingerprint of a text, for a key that tells one check's failure from the next. @param {string} text */
+const fingerprint = text => [...text].reduce((h, c) => (Math.imul(h, HASH_STEP) + c.charCodeAt(0)) | 0, 0).toString(HASH_BASE);
+const HASH_STEP = 31;
+const HASH_BASE = 36;
+
 /** Whether a run's ask is history (Done or Errors) rather than something waiting under Needs you. @param {string} kind */
 export const isHistoryAsk = kind => ASK_STATUS.has(kind);
 
@@ -59,7 +67,7 @@ export function teamEvents(run, nameOf, now) {
   const failed = run.resolve?.checkFailed;
   if (failed != null) {
     const line = failed.split('\n').find(l => l.trim())?.trim();
-    events.push({ ...from, key: `${PREFIX}${run.id}:check:${run.checkedAt ?? ''}`, status: STATUS.error, at: now,
+    events.push({ ...from, key: `${PREFIX}${run.id}:check:${run.resolve?.before ?? ''}:${fingerprint(failed)}`, status: STATUS.error, at: now,
       detail: line ? `${CHECK_FAILED}: ${line}` : CHECK_FAILED, who: run.check });
   }
   return events;

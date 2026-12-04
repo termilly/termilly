@@ -11,6 +11,7 @@ import { tabBadgeHtml, escapeHtml, cssColor, ICONS } from './ui.js';
 import { AGENT_STATE } from './constants.js';
 import { DOT } from './inboxgroups.js';
 import { STATUS } from './inboxhistory.js';
+import { TEAM_OPEN } from './teamevents.js';
 import { iconHtml, TEAM_ICON } from './teamviews.js';
 import { SECOND_MS, DAY_S, MINUTE_S, HOUR_S } from './util.js';
 
@@ -118,7 +119,7 @@ export const statusDot = status => (status === STATUS.error ? DOT.error : status
  * @param {Tab | null} tab
  */
 function opensHtml(n, tab) {
-  if (n.team) return ` data-team-act="open" data-team-run="${escapeHtml(n.team.run)}"`;
+  if (n.team) return ` data-team-act="${TEAM_OPEN}" data-team-run="${escapeHtml(n.team.run)}"`;
   return tab ? ` data-tab="${tab.id}"` : '';
 }
 

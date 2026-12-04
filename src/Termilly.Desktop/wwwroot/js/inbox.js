@@ -17,7 +17,7 @@ import { allQuestions, clearQuestions, watchQuestions, waitingQuestions, QUESTIO
 import { asksPermission, noteKey, withoutAnswered } from './inboxanswered.js';
 import { STATUS, statusOf, addRow, seenWhere, unreadCount, keepCleared, savedRows } from './inboxhistory.js';
 import { teamEvents, isHistoryAsk } from './teamevents.js';
-import { liveRuns, needsYou, runById } from './teamstate.js';
+import { liveRuns, needsYou, runById, teams } from './teamstate.js';
 import { nameOf } from './teamviews.js';
 
 /**
@@ -215,7 +215,8 @@ function takeTeamEvents() {
         team: { run: e.run, runName: e.runName, who: e.who, item: e.item } });
     }
   }
-  quietTeams = false;
+  // What runs did before the first teams came in is old news; from then on it's new.
+  if (teams.loaded) quietTeams = false;
   if (rows !== history) keep(rows);
 }
 
@@ -224,6 +225,9 @@ function takeTeamEvents() {
  * @param {Note[]} rows
  */
 function keep(rows) {
+  // Rows the cap pushed out are remembered as cleared: a run that still says the same doesn't bring them back.
+  const kept = new Set(rows.map(r => r.key));
+  forget(history.filter(r => !kept.has(r.key) && !cleared.has(r.key)).map(r => r.key));
   history = rows;
   if (!restored) return;
   state.inbox.history = history;
@@ -271,8 +275,8 @@ export function restoreHistory() {
   quietTeams = state.inbox.history === undefined;
   const early = history; // what came in before (a terminal's agent that spoke while Termilly started)
   history = savedRows(state.inbox.history);
-  for (const row of [...early].reverse()) history = addRow(history, row);
   cleared = new Set(Array.isArray(state.inbox.cleared) ? state.inbox.cleared.filter((/** @type {unknown} */ k) => typeof k === 'string') : []);
+  for (const row of [...early].reverse()) if (!cleared.has(row.key)) history = addRow(history, row);
   restored = true;
   keep(history);
   takeTeamEvents();
@@ -291,7 +295,7 @@ function keyNow(tabId) {
 /** Drops what needed the user and was answered; true when there was any. */
 function dropAnswered() {
   const before = asks.length;
-  asks = withoutAnswered(asks, keyNow);
+  asks = withoutAnswered(asks, keyNow, tabId => !!state.tabs.get(tabId)?.agent?.replied);
   return asks.length !== before;
 }
 

@@ -37,6 +37,8 @@ export const asksPermission = agent => agent?.state === AGENT_STATE.needsInput &
 export function afterInput(agent, data, choices = FEWEST_CHOICES) {
   const answers = PICK_OR_CANCEL.test(data) || (CHOICE_KEY.test(data) && Number(data) <= Math.max(choices, FEWEST_CHOICES));
   if (agent.state === AGENT_STATE.needsInput && answers) return { state: AGENT_STATE.working };
+  // Typing at its bell answers it: idle as when it's only looked at, but its Needs you row goes (withoutAnswered).
+  if (agent.state === AGENT_STATE.attention) return { state: AGENT_STATE.idle, replied: true };
   if (SEEN_BY_TYPING.has(agent.state)) return { state: AGENT_STATE.idle };
   return null;
 }
@@ -79,10 +81,12 @@ const stateOfKey = (/** @type {string} */ key) => STATE_IN_KEY.exec(key)?.[1];
  * @template {{ key: string, tabId: string | null, permission?: boolean, status?: string }} N
  * @param {N[]} notes
  * @param {(tabId: string) => string | null} keyNow what each terminal says now (noteKey), null when it's gone
+ * @param {(tabId: string) => boolean} [replied] whether typing answered the terminal's bell (afterInput)
  * @returns {N[]}
  */
-export const withoutAnswered = (notes, keyNow) => notes.filter(n => {
+export const withoutAnswered = (notes, keyNow, replied = () => false) => notes.filter(n => {
   if (!n.permission && n.status !== STATUS.needs) return true;
   const now = n.tabId ? keyNow(n.tabId) : null;
-  return now === null || now === n.key || (!n.permission && stateOfKey(now) === AGENT_STATE.idle);
+  if (now === null || now === n.key) return true;
+  return !n.permission && stateOfKey(now) === AGENT_STATE.idle && !replied(/** @type {string} */ (n.tabId));
 });
