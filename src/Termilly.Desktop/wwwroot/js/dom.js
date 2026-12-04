@@ -343,3 +343,17 @@ export function typeInto(box, text) {
   box.focus();
   box.ownerDocument.execCommand('insertText', false, text);
 }
+
+/**
+ * Shows a name's whole text on hover, but only while it's cut short (its ellipsis shows): a short name needs no tooltip.
+ * Checked as the pointer comes over it, since a pane's width, and so where the name is cut, changes all the time.
+ * @param {HTMLElement} name the element whose text may be cut
+ * @param {HTMLElement} [hovered] what the pointer comes over and gets the tooltip: the name itself by default
+ */
+export function fullNameWhenCut(name, hovered = name) {
+  hovered.addEventListener('mouseenter', () => {
+    // An empty title would hide an outer element's own tooltip (the header's "Opened from"), so it's taken away.
+    if (name.scrollWidth > name.clientWidth) hovered.title = name.textContent ?? '';
+    else hovered.removeAttribute('title');
+  });
+}
