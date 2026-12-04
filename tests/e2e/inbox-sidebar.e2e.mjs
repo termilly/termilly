@@ -114,10 +114,15 @@ step('Done keeps a finish after its agent goes on, and each tab shows its group,
   assert.deepEqual(saved, ['done', 'error'], 'Done and Errors are saved');
 });
 
-step('a finish watched as it happens is in Done, seen, and isn\'t counted', async () => {
+step('a finish watched as it happens is in Done, seen, isn\'t counted, and stays bright until clicked', async () => {
   await agentSays('ends', { state: 'done', message: 'Watched', unread: false });
-  await app.waitFor('.inbox-feed .inbox-row.seen', { text: 'Seen: you were looking' });
+  await app.waitFor('.inbox-feed .inbox-row', { text: 'Watched' });
   assert.equal((await counts()).tabs.done, '1');
+  const key = await app.eval(t => [...t.$$('.inbox-feed .inbox-row')].find(r => r.textContent.includes('Watched'))?.dataset.key);
+  const watched = `.inbox-feed .inbox-row[data-key="${key}"]`;
+  await app.waitFor(`${watched}:not(.seen)`, { text: 'Watched' });
+  await app.click(`${watched} .inbox-item`);
+  await app.waitFor('.inbox-feed .inbox-row.seen', { text: 'Seen: you were looking' });
   // Opening an unread one makes it seen too.
   await app.click(`${await rowOf('fails')} .inbox-item`);
   await until(async () => (await counts()).tabs.errors === '', 'the error is seen once opened');

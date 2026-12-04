@@ -1,7 +1,7 @@
 // @ts-check
 // The notification center's rows: a dot for what it is, where it's from (a terminal's badge, name and workspace, or a
 // team run and who in it), how old it is and what it says. What needs the user gets its answer under it (Allow, Deny,
-// a reply box, Preview), or Acknowledge when nothing is left to answer; a finish or an error its × and, once seen,
+// a reply box, Preview), or Acknowledge when nothing is left to answer; a finish or an error its × and, once clicked,
 // dimmed. Agents' questions are js/questioncards.js, team runs' asks js/teaminbox.js.
 
 import { state, tabTitle, wsById } from './store.js';
@@ -137,9 +137,11 @@ export function noteEntry(n, ctx) {
   const unread = needs || !n.seen;
   const dot = statusDot(n.status);
   const from = n.team ? teamFromHtml(n.team.runName, n.team.who) : terminalFromHtml(tab, n.name ?? '', n.wsId);
-  const seen = unread ? '' : ` <span class="inbox-seen-note">${n.watched ? SEEN.watched : SEEN.opened}</span>`;
+  // Dimmed only once clicked: a finish the user saw happen, or whose terminal they went to, stays bright here.
+  const dimmed = !needs && n.opened === true;
+  const seen = dimmed ? ` <span class="inbox-seen-note">${n.watched ? SEEN.watched : SEEN.opened}</span>` : '';
   const below = needs && tab ? answerHtml(n, tab, ctx) : n.team && !needs ? ctx.teamExtra(n.team) : '';
-  const html = `<div class="inbox-row${unread ? '' : ' seen'}" data-key="${escapeHtml(n.key)}"${tab ? ` data-pane="${tab.id}"` : ''}><button class="inbox-item${unread ? ' unread' : ''}"${opensHtml(n, tab)} data-opened="${escapeHtml(n.key)}" data-f="${escapeHtml(n.key)}:i">
+  const html = `<div class="inbox-row${dimmed ? ' seen' : ''}" data-key="${escapeHtml(n.key)}"${tab ? ` data-pane="${tab.id}"` : ''}><button class="inbox-item${unread ? ' unread' : ''}"${opensHtml(n, tab)} data-opened="${escapeHtml(n.key)}" data-f="${escapeHtml(n.key)}:i">
       ${dotHtml(dot)}
       <span class="inbox-text"><span class="inbox-title">${from}${ageHtml(n.at)}</span><span class="inbox-detail">${escapeHtml(n.detail)}${seen}</span></span>
     </button>${needs ? '' : clearHtml(n.key)}${below}</div>`;

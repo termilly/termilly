@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-const { STATUS, statusOf, addRow, seenWhere, unreadCount, dayLabel, byDay, keepCleared, savedRows, HISTORY_MAX } =
+const { STATUS, statusOf, addRow, seenWhere, openedWhere, unreadCount, dayLabel, byDay, keepCleared, savedRows, HISTORY_MAX } =
   await import('../../src/Termilly.Desktop/wwwroot/js/inboxhistory.js');
 const { AGENT_STATE } = await import('../../src/Termilly.Desktop/wwwroot/js/constants.js');
 
@@ -57,6 +57,30 @@ test('focusing a terminal marks its rows seen, and says so', () => {
   assert.equal(changed, true);
   assert.deepEqual(after.map(r => r.seen), [true, false]);
   assert.equal(seenWhere(after, r => r.tabId === 't1').changed, false);
+});
+
+test('focusing a terminal leaves its rows unopened, so they are not dimmed', () => {
+  const { rows } = seenWhere([row('a', STATUS.done, 1)], r => r.tabId === 't1');
+  assert.equal(rows[0].opened, undefined);
+});
+
+test('clicking a row opens it and makes it seen, once', () => {
+  const rows = [row('a', STATUS.done, 1), row('b', STATUS.error, 2)];
+  const { rows: after, changed } = openedWhere(rows, r => r.key === 'a');
+  assert.equal(changed, true);
+  assert.deepEqual(after.map(r => [r.seen, r.opened === true]), [[true, true], [false, false]]);
+  assert.equal(openedWhere(after, r => r.key === 'a').changed, false);
+});
+
+test('a row seen by looking is opened by its click', () => {
+  const { rows, changed } = openedWhere([row('a', STATUS.done, 1, true)], () => true);
+  assert.equal(changed, true);
+  assert.equal(rows[0].opened, true);
+});
+
+test('saved rows keep whether they were opened', () => {
+  const saved = [{ ...row('a', STATUS.done, 1, true), opened: true }, row('b', STATUS.done, 2, true), { ...row('c', STATUS.done, 3), opened: 'yes' }];
+  assert.deepEqual(savedRows(saved).map(r => r.opened), [true, false, false]);
 });
 
 test('the Done and Errors tabs count what is unread', () => {

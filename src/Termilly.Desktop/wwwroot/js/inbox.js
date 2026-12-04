@@ -15,7 +15,7 @@ import { AGENT_STATE, TEAM_INBOX } from './constants.js';
 import { byId, find, TOOL_COUNT } from './dom.js';
 import { allQuestions, clearQuestions, watchQuestions, waitingQuestions, QUESTION_STATUS } from './questions.js';
 import { asksPermission, noteKey, withoutAnswered } from './inboxanswered.js';
-import { STATUS, statusOf, addRow, seenWhere, unreadCount, keepCleared, savedRows } from './inboxhistory.js';
+import { STATUS, statusOf, addRow, seenWhere, openedWhere, unreadCount, keepCleared, savedRows } from './inboxhistory.js';
 import { teamEvents, isHistoryAsk } from './teamevents.js';
 import { liveRuns, needsYou, runById, goalAsk, teams } from './teamstate.js';
 import { nameOf } from './teamviews.js';
@@ -281,12 +281,12 @@ export function clear(keys) {
 }
 
 /**
- * A row was opened (clicked): a finish or an error is seen now, an update read.
+ * A row was opened (clicked): a finish or an error is seen now, and dimmed, an update read.
  * @param {string} key
  */
 export function markOpened(key) {
   openedQuestions.add(key);
-  const { rows, changed } = seenWhere(history, n => n.key === key && !goalWaiting(n));
+  const { rows, changed } = openedWhere(history, n => n.key === key && !goalWaiting(n));
   if (changed) keep(rows);
   refresh();
 }

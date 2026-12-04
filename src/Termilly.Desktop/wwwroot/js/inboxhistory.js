@@ -19,9 +19,10 @@ const DATE_FORMAT = Object.freeze({ weekday: 'short', day: 'numeric', month: 'sh
 
 /**
  * A row as it's kept: its key, where it's from (a terminal, or a team run with who in it said it), what it said and
- * when, and whether the user has seen it (watched: it happened in front of them).
+ * when, and whether the user has seen it (watched: it happened in front of them). Seen counts for the tabs, the phone
+ * and the alerts; only opened (its row clicked) dims it, so a finish stays bright until the user goes to it from here.
  * @typedef {{ key: string, tabId: string | null, status: string, detail: string, at: number, seen: boolean,
- *   watched?: boolean, state?: string, name?: string, wsId?: string | null, permission?: boolean,
+ *   opened?: boolean, watched?: boolean, state?: string, name?: string, wsId?: string | null, permission?: boolean,
  *   team?: { run: string, runName: string, who: string, item?: string } | null }} HistoryRow
  */
 
@@ -56,12 +57,30 @@ export const addRow = (rows, row, max = HISTORY_MAX) => (rows.some(r => r.key ==
  * @param {(row: R) => boolean} match
  * @returns {{ rows: R[], changed: boolean }}
  */
-export function seenWhere(rows, match) {
+export const seenWhere = (rows, match) => updateWhere(rows, r => !r.seen && match(r), r => ({ ...r, seen: true }));
+
+/**
+ * Marks the rows that match as opened (their row clicked), and so seen too: only these are dimmed.
+ * @template {{ seen: boolean, opened?: boolean }} R
+ * @param {R[]} rows
+ * @param {(row: R) => boolean} match
+ * @returns {{ rows: R[], changed: boolean }}
+ */
+export const openedWhere = (rows, match) => updateWhere(rows, r => !r.opened && match(r), r => ({ ...r, seen: true, opened: true }));
+
+/**
+ * The rows with `change` applied to those `due` picks, and whether there were any.
+ * @template R
+ * @param {R[]} rows
+ * @param {(row: R) => boolean} due
+ * @param {(row: R) => R} change
+ */
+function updateWhere(rows, due, change) {
   let changed = false;
   const after = rows.map(r => {
-    if (r.seen || !match(r)) return r;
+    if (!due(r)) return r;
     changed = true;
-    return { ...r, seen: true };
+    return change(r);
   });
   return { rows: after, changed };
 }
@@ -127,5 +146,5 @@ export function savedRows(saved) {
   if (!Array.isArray(saved)) return [];
   return saved.filter(r => !!r && typeof r === 'object' && typeof r.key === 'string' && typeof r.at === 'number' && KEPT.has(r.status))
     .slice(0, HISTORY_MAX)
-    .map(r => ({ ...r, detail: String(r.detail ?? ''), seen: r.seen === true, tabId: typeof r.tabId === 'string' ? r.tabId : null }));
+    .map(r => ({ ...r, detail: String(r.detail ?? ''), seen: r.seen === true, opened: r.opened === true, tabId: typeof r.tabId === 'string' ? r.tabId : null }));
 }
