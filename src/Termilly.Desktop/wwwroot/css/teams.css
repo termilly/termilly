@@ -209,6 +209,9 @@ body.detached-window > .team-page { position: static; border: 0; border-radius: 
 .tm-viewcard { position: relative; flex: 0 1 340px; min-height: 230px; display: flex; flex-direction: column; overflow: hidden; border-bottom: 1px solid var(--border); }
 .tm-view { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .tm-canvas { position: relative; flex: 1; min-height: 0; }
+.tm-intro { flex: none; padding: 8px 12px 6px; min-width: 0; }
+.tm-intro-title { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tm-intro-goal { margin-top: 2px; font-size: 11.5px; color: var(--muted); white-space: pre-wrap; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .tm-mapfoot { display: flex; justify-content: flex-end; padding: 4px 12px 8px; }
 .tm-lower { flex: 1 1 220px; min-height: 160px; display: flex; }
 .tm-members { flex: 1; min-width: 0; display: flex; flex-direction: column; }
