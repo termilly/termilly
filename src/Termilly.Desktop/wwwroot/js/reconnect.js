@@ -15,6 +15,7 @@ import { updateSettings } from './preferences.js';
 import { resumeCommand, attachFor } from './resume.js';
 import { find, field, targetOf } from './dom.js';
 import { SECOND_MS, MINUTE_MS } from './util.js';
+import { agentOfProgram } from './agentkinds.js';
 
 /** The waits before each attempt to reconnect, in seconds (the last one repeats). */
 const DELAYS = [3, 6, 12, 24, 30];
@@ -134,10 +135,15 @@ const LEAVE_PROGRAM = '\x1b[?1049l\x1b[?1000l\x1b[?1002l\x1b[?1003l\x1b[?1006l\x
 /**
  * Whether a terminal can be started over in place: not a tmux pane or another computer's terminal (their shells run
  * there), nor a team member's (its run looks after its agent), nor a serial port or network console (a new start would
- * drop the line ending and hex mode picked for it).
+ * drop the line ending and hex mode picked for it), nor one an agent runs in (it would end the agent's session and
+ * leave the shell it was started from).
  * @param {Tab} tab
  */
-export const canStartOver = tab => !tab.virtual && !tab.team && profileOf(tab)?.source !== PROFILE_SOURCE.serial;
+export const canStartOver = tab =>
+  !tab.virtual && !tab.team && !runsAgent(tab) && profileOf(tab)?.source !== PROFILE_SOURCE.serial;
+
+/** Whether an agent runs in a terminal: its hooks said so, or the host saw its program running. @param {Tab} tab */
+const runsAgent = tab => !!tab.agent || !!agentOfProgram(tab.interactive);
 
 /** The menu's word for starting it over: Reconnect for an SSH terminal, Restart for the rest. @param {Tab} tab */
 export const startOverLabel = tab => (isSsh(tab) ? 'Reconnect' : 'Restart');
