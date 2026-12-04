@@ -11,6 +11,8 @@ export const XTERM_SCREEN = '.xterm-screen';
 export const CANVAS_2D = '2d';
 /** The mouse coming over an element (it bubbles, unlike mouseenter). */
 export const MOUSE_OVER = 'mouseover';
+/** A tooltip's bold first line (js/tooltips.js), above its title's text: a row's whole name, say, when the row cuts it. */
+export const TIP_HEAD_ATTR = 'data-tip-head';
 /** What a file or folder dragged from the Files panel carries: its path (a terminal types it where it's dropped). */
 export const PATH_DRAG = 'application/x-termilly-path';
 /** What a clip dragged from Clipboard carries: its id. */
