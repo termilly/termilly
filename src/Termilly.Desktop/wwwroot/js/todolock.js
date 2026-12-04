@@ -1,6 +1,7 @@
 // @ts-check
 // A To do task a team run took is locked while the run goes: the run writes its plan into the task and closes it when it's
 // done, so nobody edits, deletes, moves or restarts it meanwhile (in the panel, from the phone, or by an agent's tools).
+// Once the run has closed it (done), it's free again.
 
 import { RUN_STATE } from './constants.js';
 
@@ -24,12 +25,22 @@ export function runHolding(runs, taskId) {
 }
 
 /**
+ * The run that holds this task, or null. A done one is free: the run closed it, so it can be reopened or deleted while
+ * the run waits to be finished.
+ * @template {LockingRun} R
+ * @param {readonly R[]} runs
+ * @param {{ id: string, done?: boolean }} task
+ * @returns {R | null}
+ */
+export const runHoldingTask = (runs, task) => (task.done ? null : runHolding(runs, task.id));
+
+/**
  * Throws when a run holds the task: for the ways to change one that answer with an error (an agent's tools, the phone).
  * @param {readonly LockingRun[]} runs
- * @param {{ id: string, text: string }} task
+ * @param {{ id: string, text: string, done?: boolean }} task
  */
 export function refuseLocked(runs, task) {
-  const run = runHolding(runs, task.id);
+  const run = runHoldingTask(runs, task);
   if (run) throw new Error(`"${task.text}" is locked: the team run "${run.name}" is working on it. It unlocks when the run is done.`);
 }
 

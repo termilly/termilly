@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   parseTask, tasksFromLines, tasksFromNote, tagOfHeading, selectedLines, withoutLines, openCount, tagsIn, allTags, withTags, moveBefore,
-  labelsForTags, retag, retagTasks, splitNote, hoverLines, treeRows, detailLines, tickSub, tickByNumber, linkSub, subProgress, implementPrompt, statusOf, TASK_STATUS, HOVER_TASKS,
+  labelsForTags, retag, retagTasks, splitNote, hoverLines, treeRows, detailLines, tickSub, tickByNumber, linkSub, subProgress, implementPrompt, statusOf, TASK_STATUS, HOVER_TASKS, taskButtons, TASK_BUTTON,
   taskMatches, inPlace, silentPrompt, remotePrompt, tagTypedAt, tagSuggestions, TAG_SUGGESTIONS, takeTags,
 } from '../../src/Termilly.Desktop/wwwroot/js/todolist.js';
 
@@ -316,4 +316,17 @@ test('a tag renamed or taken off everywhere leaves the tasks a team run holds as
   assert.deepEqual(retagTasks(tasks, 'ui', null, held).map(t => t.tags), [['x'], ['ui'], undefined]);
   const onlyHeld = [tasks[1]];
   assert.equal(retagTasks(onlyHeld, 'ui', null, held), onlyHeld);
+});
+
+test('a done task offers Reopen and Delete only; its steps offer nothing', () => {
+  const all = { implement: true, issue: true };
+  assert.deepEqual(taskButtons({ done: true, step: false, ...all }), [TASK_BUTTON.reopen, TASK_BUTTON.remove]);
+  assert.deepEqual(taskButtons({ done: true, step: true, ...all }), []);
+});
+
+test('an active task offers Implement and Create GitHub issue when they can run, Edit and Delete always; a step Implement and the issue', () => {
+  assert.deepEqual(taskButtons({ done: false, step: false, implement: true, issue: true }),
+    [TASK_BUTTON.implement, TASK_BUTTON.edit, TASK_BUTTON.issue, TASK_BUTTON.remove]);
+  assert.deepEqual(taskButtons({ done: false, step: false, implement: false, issue: false }), [TASK_BUTTON.edit, TASK_BUTTON.remove]);
+  assert.deepEqual(taskButtons({ done: false, step: true, implement: true, issue: true }), [TASK_BUTTON.implement, TASK_BUTTON.issue]);
 });

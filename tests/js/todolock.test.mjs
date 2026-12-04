@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { runHolding, refuseLocked, holdsKey } from '../../src/Termilly.Desktop/wwwroot/js/todolock.js';
+import { runHolding, runHoldingTask, refuseLocked, holdsKey } from '../../src/Termilly.Desktop/wwwroot/js/todolock.js';
 
 const run = (/** @type {Record<string, any>} */ over) => ({ id: 'r1', name: 'Fix login', state: 'running', todo: { task: 't1' }, alsoTodo: ['t2'], ...over });
 
@@ -26,6 +26,12 @@ test('a run with no To do task holds none', () => {
 test('a locked task is refused with the run named; an unlocked one passes', () => {
   assert.throws(() => refuseLocked([run({})], { id: 't1', text: 'Fix login' }), /locked: the team run "Fix login"/);
   assert.doesNotThrow(() => refuseLocked([run({ state: 'done' })], { id: 't1', text: 'Fix login' }));
+});
+
+test('a done task is no longer held: the run closed it, so it can be reopened or deleted', () => {
+  assert.equal(runHoldingTask([run({ state: 'closed' })], { id: 't1', done: true }), null);
+  assert.equal(runHoldingTask([run({ state: 'closed' })], { id: 't1' })?.id, 'r1');
+  assert.doesNotThrow(() => refuseLocked([run({ state: 'finished' })], { id: 't1', text: 'Fix login', done: true }));
 });
 
 test('the holds stay the same while a run only works on; they change when it takes, frees or ends', () => {
