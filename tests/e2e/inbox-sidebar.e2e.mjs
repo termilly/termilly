@@ -122,10 +122,13 @@ step('a finish watched as it happens is in Done, seen, isn\'t counted, and stays
   const watched = `.inbox-feed .inbox-row[data-key="${key}"]`;
   await app.waitFor(`${watched}:not(.seen)`, { text: 'Watched' });
   await app.click(`${watched} .inbox-item`);
-  await app.waitFor('.inbox-feed .inbox-row.seen', { text: 'Seen: you were looking' });
-  // Opening an unread one makes it seen too.
-  await app.click(`${await rowOf('fails')} .inbox-item`);
+  await app.waitFor(`${watched}.seen`, { text: 'Seen: you were looking' });
+  // Opening an unread one makes it seen, and dims it, too.
+  const fails = await rowOf('fails');
+  assert.equal(await app.eval((t, s) => t.$(s).classList.contains('seen'), fails), false, 'the error is bright before');
+  await app.click(`${fails} .inbox-item`);
   await until(async () => (await counts()).tabs.errors === '', 'the error is seen once opened');
+  await app.waitFor(`${fails}.seen`);
 });
 
 step('a group folds away and back, and stays folded', async () => {

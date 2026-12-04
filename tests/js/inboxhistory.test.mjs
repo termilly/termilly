@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-const { STATUS, statusOf, addRow, seenWhere, openedWhere, unreadCount, dayLabel, byDay, keepCleared, savedRows, HISTORY_MAX } =
+const { STATUS, statusOf, addRow, seenWhere, openedWhere, isDimmed, unreadCount, dayLabel, byDay, keepCleared, savedRows, HISTORY_MAX } =
   await import('../../src/Termilly.Desktop/wwwroot/js/inboxhistory.js');
 const { AGENT_STATE } = await import('../../src/Termilly.Desktop/wwwroot/js/constants.js');
 
@@ -64,18 +64,21 @@ test('focusing a terminal leaves its rows unopened, so they are not dimmed', () 
   assert.equal(rows[0].opened, undefined);
 });
 
-test('clicking a row opens it and makes it seen, once', () => {
+test('clicking a row opens it, once', () => {
   const rows = [row('a', STATUS.done, 1), row('b', STATUS.error, 2)];
   const { rows: after, changed } = openedWhere(rows, r => r.key === 'a');
   assert.equal(changed, true);
-  assert.deepEqual(after.map(r => [r.seen, r.opened === true]), [[true, true], [false, false]]);
+  assert.deepEqual(after.map(r => r.opened === true), [true, false]);
   assert.equal(openedWhere(after, r => r.key === 'a').changed, false);
 });
 
-test('a row seen by looking is opened by its click', () => {
-  const { rows, changed } = openedWhere([row('a', STATUS.done, 1, true)], () => true);
-  assert.equal(changed, true);
-  assert.equal(rows[0].opened, true);
+test('a Done or Errors row dims only once both opened and seen', () => {
+  const seenOnly = row('a', STATUS.done, 1, true);
+  assert.equal(isDimmed(seenOnly), false, 'watched or its terminal focused: bright');
+  assert.equal(isDimmed({ ...row('g', STATUS.done, 1), opened: true }), false, 'a goal clicked while it waits: bright');
+  assert.equal(isDimmed({ ...seenOnly, opened: true }), true);
+  assert.equal(isDimmed({ ...row('e', STATUS.error, 1, true), opened: true }), true);
+  assert.equal(isDimmed({ ...row('n', STATUS.needs, 1, true), opened: true }), false, 'Needs you never dims');
 });
 
 test('saved rows keep whether they were opened', () => {

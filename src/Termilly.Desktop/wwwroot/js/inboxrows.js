@@ -10,7 +10,7 @@ import { awaitsPermission, isWaiting, ANSWER } from './agentanswer.js';
 import { tabBadgeHtml, escapeHtml, cssColor, ICONS } from './ui.js';
 import { AGENT_STATE } from './constants.js';
 import { DOT } from './inboxgroups.js';
-import { STATUS } from './inboxhistory.js';
+import { STATUS, isDimmed } from './inboxhistory.js';
 import { TEAM_OPEN, TEAM_SUMMARY } from './teamevents.js';
 import { iconHtml, TEAM_ICON } from './teamviews.js';
 import { SECOND_MS, DAY_S, MINUTE_S, HOUR_S } from './util.js';
@@ -138,7 +138,7 @@ export function noteEntry(n, ctx) {
   const dot = statusDot(n.status);
   const from = n.team ? teamFromHtml(n.team.runName, n.team.who) : terminalFromHtml(tab, n.name ?? '', n.wsId);
   // Dimmed only once clicked: a finish the user saw happen, or whose terminal they went to, stays bright here.
-  const dimmed = !needs && n.opened === true;
+  const dimmed = isDimmed(n);
   const seen = dimmed ? ` <span class="inbox-seen-note">${n.watched ? SEEN.watched : SEEN.opened}</span>` : '';
   const below = needs && tab ? answerHtml(n, tab, ctx) : n.team && !needs ? ctx.teamExtra(n.team) : '';
   const html = `<div class="inbox-row${dimmed ? ' seen' : ''}" data-key="${escapeHtml(n.key)}"${tab ? ` data-pane="${tab.id}"` : ''}><button class="inbox-item${unread ? ' unread' : ''}"${opensHtml(n, tab)} data-opened="${escapeHtml(n.key)}" data-f="${escapeHtml(n.key)}:i">

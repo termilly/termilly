@@ -286,8 +286,10 @@ export function clear(keys) {
  */
 export function markOpened(key) {
   openedQuestions.add(key);
-  const { rows, changed } = openedWhere(history, n => n.key === key && !goalWaiting(n));
-  if (changed) keep(rows);
+  // A run's goal waiting for Finish the run is opened but stays unread (and so bright) until it's finished.
+  const opened = openedWhere(history, n => n.key === key);
+  const seen = seenWhere(opened.rows, n => n.key === key && !goalWaiting(n));
+  if (opened.changed || seen.changed) keep(seen.rows);
   refresh();
 }
 

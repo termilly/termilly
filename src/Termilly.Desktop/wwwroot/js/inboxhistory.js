@@ -60,13 +60,20 @@ export const addRow = (rows, row, max = HISTORY_MAX) => (rows.some(r => r.key ==
 export const seenWhere = (rows, match) => updateWhere(rows, r => !r.seen && match(r), r => ({ ...r, seen: true }));
 
 /**
- * Marks the rows that match as opened (their row clicked), and so seen too: only these are dimmed.
- * @template {{ seen: boolean, opened?: boolean }} R
+ * Marks the rows that match as opened (their row clicked): dimmed once they're seen too (isDimmed).
+ * @template {{ opened?: boolean }} R
  * @param {R[]} rows
  * @param {(row: R) => boolean} match
  * @returns {{ rows: R[], changed: boolean }}
  */
-export const openedWhere = (rows, match) => updateWhere(rows, r => !r.opened && match(r), r => ({ ...r, seen: true, opened: true }));
+export const openedWhere = (rows, match) => updateWhere(rows, r => !r.opened && match(r), r => ({ ...r, opened: true }));
+
+/**
+ * Whether a row is dimmed: clicked, and seen. A run's goal clicked while it waits for Finish the run stays bright, and
+ * dims once it's finished.
+ * @param {{ status: string, seen: boolean, opened?: boolean }} row
+ */
+export const isDimmed = row => KEPT.has(row.status) && row.seen && row.opened === true;
 
 /**
  * The rows with `change` applied to those `due` picks, and whether there were any.
