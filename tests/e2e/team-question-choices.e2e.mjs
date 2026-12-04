@@ -11,7 +11,8 @@ let app;
 let failed = false;
 const RUN = 'rq1';
 const QUESTION = 'Removing it is the right behaviour, and the code already does it: Approve closes the plan\'s ask on the host, '
-  + 'and its Needs you row is drawn only while the ask is open. So I can\'t tell from the code which row stays after you approve. Which one is it?';
+  + 'and its Needs you row is drawn only while the ask is open. So I can\'t tell from the code which row stays after you approve. Which one is it? '
+  + 'See https://example.com/termilly/teams/notification-center/needs-you/plan-approval-row-after-approve-with-a-long-path';
 const CHOICES = [
   'The plan\'s own row ("The plan for X: N tasks"), with Approve, Open the plan and Abort, stays after you approve',
   'A row for the Orchestrator\'s terminal, like "Orchestrator: Finished" or "Waiting for you", stays after you approve',
@@ -94,7 +95,7 @@ step('the run\'s page in its own window shows the same question and choices in f
   await app.click('.team-page [data-tm="ownWindow"]');
   const seen = await until(async () => withChoices(await shown('.team-page .tm-ask', '.tm-ask-text')), 'the run page shows the choices');
   assert.equal(seen.text, QUESTION);
-  assert.ok(seen.drawn, 'the question is drawn');
+  assert.equal(seen.textCut, false, 'the question is not cut, a long link in it included');
   assert.deepEqual(seen.choices, CHOICES);
   assert.deepEqual(seen.choicesCut, [], 'no choice is cut or runs past its card');
   await app.screenshot('question-run-page');

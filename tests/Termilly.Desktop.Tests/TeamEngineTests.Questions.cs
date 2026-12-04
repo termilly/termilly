@@ -70,4 +70,19 @@ public sealed partial class TeamEngineTests
 
         Assert.Equal(SaveChoices, Assert.Single(_view.Asked).Choices);
     }
+
+    [Fact]
+    public void The_Orchestrators_recommendation_wins_over_the_builders_when_it_keeps_the_builders_choices()
+    {
+        var run = Planned();
+        _engine.AgentState("p-orch", "done", "o1", null);
+        _engine.ApprovePlan(run.Id);
+        _engine.MemberOpened(run.Id, "b2", "p-b2");
+        _view.Asked.Clear();
+        _engine.Report("p-b2", TeamEngine.Outcomes.Blocked, "", "", "Where should it save?", SaveChoices, SaveChoices[0]);
+
+        _engine.PassToYou("p-orch", 2, "Where should the export save?", [], SaveChoices[1]);
+
+        Assert.Equal(SaveChoices[1], Assert.Single(_view.Asked).Recommended);
+    }
 }

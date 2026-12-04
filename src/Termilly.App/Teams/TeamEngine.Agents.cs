@@ -143,8 +143,9 @@ internal sealed partial class TeamEngine
         var open = run.Inbox.LastOrDefault(i => i.Kind == InboxKinds.Question && i.Task == number && i.Answer is null)
             ?? throw new TeamRuleException($"#{number} has no open question.");
         open.Answer = "Passed on";
-        // Passed on without choices of its own, the builder's stay: you'd have only the question otherwise.
-        var offered = choices.Count > 0 ? Offered(choices, recommended) : new OfferedAnswers(open.Choices, open.Recommended);
+        // Passed on without choices of its own, the builder's stay (you'd have only the question otherwise), with the
+        // Orchestrator's recommendation when it gives one.
+        var offered = choices.Count > 0 ? Offered(choices, recommended) : Offered(open.Choices, recommended.Length > 0 ? recommended : open.Recommended ?? "");
         Ask(run, InboxKinds.Question, number, member.Id, question.Length > 0 ? question : open.Text, offered.Choices, offered.Recommended);
         Say(run, member.Id, TeamParties.You, MessageKinds.Question, $"#{number}: {question}");
         return "It's with the user; their answer goes straight to the builder.";
