@@ -139,7 +139,7 @@ function draw() {
       ${titleIconHtml(button)}
       <span class="files-title">Notifications <span class="files-ws">${all.length}</span></span>
       <span class="files-tools">
-        ${autoOpenButtonHtml(Boolean(getSetting(OPEN_SETTING)), ICONS.pin)}
+        ${autoOpenButtonHtml(Boolean(getSetting(OPEN_SETTING)), ICONS.sidePanelOpen)}
         <button class="pane-btn" data-inbox="${ACTION.clearAll}" data-f="${ACTION.clearAll}" title="Clear all"${all.some(e => !e.waiting) ? '' : ' disabled'}>${ICONS.trash}</button>
         <button class="pane-btn" data-inbox="${ACTION.close}" data-f="${ACTION.close}" title="Close (${KEYS_TEXT})">${ICONS.close}</button>
       </span>
