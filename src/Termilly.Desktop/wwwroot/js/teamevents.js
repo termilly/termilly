@@ -30,6 +30,8 @@ export const teamAskKey = (run, item) => `team-ask:${run}:${item}`;
 
 /** What a click on a run's row does: open the run's page (js/teaminbox.js). */
 export const TEAM_OPEN = 'open';
+/** What a click on a run's finished row does: open the run's page on its Summary (js/teaminbox.js). */
+export const TEAM_SUMMARY = 'summary';
 
 /** A short fingerprint of a text, for a key that tells one check's failure from the next. @param {string} text */
 const fingerprint = text => [...text].reduce((h, c) => (Math.imul(h, HASH_STEP) + c.charCodeAt(0)) | 0, 0).toString(HASH_BASE);

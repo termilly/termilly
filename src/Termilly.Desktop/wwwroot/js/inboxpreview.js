@@ -1,7 +1,7 @@
 // @ts-check
-// The notification center's Preview (js/inboxpanel.js): why a terminal needs the user, in the Compact view's preview
-// dialog (js/compactpreview.js). The question its agent waits on as Compact reads it (the whole command, the diff, the
-// plan, with its choices to pick), else what its screen shows now.
+// The notification center's dialogs (js/inboxpanel.js). Preview: why a terminal needs the user, in the Compact view's
+// preview dialog (js/compactpreview.js), the question its agent waits on as Compact reads it (the whole command, the
+// diff, the plan, with its choices to pick), else what its screen shows now. And a finished agent's last reply.
 
 import { runningAgent, tabTitle } from './store.js';
 import { menuOf, pick } from './compact.js';
@@ -10,6 +10,8 @@ import { showPreview } from './compactpreview.js';
 import { screenRows } from './compactdrawer.js';
 import { agentKind } from './agentkinds.js';
 import { AGENT_STATE } from './constants.js';
+import { modal } from './dialogs.js';
+import { finishedHtml, FINISHED_DIALOG } from './inboxfinished.js';
 
 /**
  * What the terminal's screen shows, without the blank rows around it; else what the note said.
@@ -38,5 +40,20 @@ export function previewWaiting(tab, detail) {
   const report = tab.agent;
   showPreview(menu, agent ? agentKind(agent).short : tabTitle(tab), key => {
     if (tab.agent === report) pick(tab, key, shown);
+  });
+}
+
+/**
+ * Shows a finished agent's last reply (js/inboxfinished.js); go, when given, takes the user to its terminal.
+ * @param {import('./inbox.js').Note} note
+ * @param {(() => void) | null} go
+ */
+export function showFinished(note, go) {
+  modal(FINISHED_DIALOG, finishedHtml(note.name ?? '', note.detail, !!go), (_dialog, close) => {
+    const goThere = () => {
+      close(null);
+      go?.();
+    };
+    return { submit: goThere, ok: goThere };
   });
 }
