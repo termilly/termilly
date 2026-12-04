@@ -462,9 +462,18 @@ step('mock-ups to pick from and a task with no report can be answered in the not
   ]);
 });
 
-step('approved, a task that waits for Land is answered in the notification center, not on the page', async () => {
-  await press('Approve the plan');
+/** The notification center's rows for a run's plan. */
+const planRows = () => app.eval(t => t.$$('.inbox-panel .inbox-team-row').filter(r => r.textContent.includes('The plan for')).length);
+
+step('approved in the notification center, the plan leaves it and the page; a task that waits for Land is answered there', async () => {
+  await app.eval(async t => {
+    const { emit, EVENTS } = await t.import('store.js');
+    emit(EVENTS.openInbox, { teams: true });
+  });
+  await until(planRows, n => n === 1, 'the plan is not under Needs you');
+  await press('Approve', INBOX);
   await app.waitFor(`${PAGE} .tm-ask`, { gone: true, ...WAIT });
+  await until(planRows, n => n === 0, 'the approved plan stayed in the notification center');
   // Land waits on you: the page says so in its chip, and shows no card for it in the main window.
   await untilRun(r => r.tasks[0] === 'approved', 'task 1 was not approved');
   await app.waitFor(`${PAGE} .tm-chip-needs`, { text: '1 needs you', ...WAIT });
