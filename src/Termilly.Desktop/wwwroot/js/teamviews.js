@@ -149,7 +149,7 @@ export function drawMap(el, run, seen, youAsked) {
 function introHtml(run) {
   const title = run.title?.trim() || run.name;
   const note = run.planNote?.trim();
-  return `<div class="tm-intro"><div class="tm-intro-title">${escapeHtml(title)}</div>${note ? `<div class="${INTRO_GOAL}" data-run="${escapeHtml(run.id)}">${escapeHtml(note)}</div>` : ''}</div>`;
+  return `<div class='tm-intro'><div class='tm-intro-title'>${escapeHtml(title)}</div>${note ? `<div class='${INTRO_GOAL}' data-run='${escapeHtml(run.id)}'>${escapeHtml(note)}</div>` : ''}</div>`;
 }
 
 /**

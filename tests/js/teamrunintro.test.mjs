@@ -49,7 +49,7 @@ for (const [view, draw] of views) {
   test(`${view} shows the title alone, without the task's description, until the Orchestrator has planned`, () => {
     const el = host();
     draw(el, runOf('Show the title', 'Show the title:\nThe original description', { title: 'Show the title' }));
-    assert.match(el.innerHTML, /<div class="tm-intro"><div class="tm-intro-title">Show the title<\/div><\/div>/);
+    assert.match(el.innerHTML, /<div class='tm-intro'><div class='tm-intro-title'>Show the title<\/div><\/div>/);
     assert.doesNotMatch(el.innerHTML, /tm-intro-goal|original description/);
   });
 
