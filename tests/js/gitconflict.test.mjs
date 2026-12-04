@@ -67,8 +67,8 @@ test('text typed in the result wins over what was picked, till a side is taken a
   const f = file();
   const [choice] = newChoices(f);
   take(choice, f.parts[1], SIDE_TAKE.ours);
-  edit(choice, '/* you */\n.you { r: calc(8px * var(--corners)) }');
-  assert.deepEqual(chosenLines(f.parts[1], choice), ['/* you */', '.you { r: calc(8px * var(--corners)) }']);
+  edit(choice, '/* you */\n.you { r: 8px }');
+  assert.deepEqual(chosenLines(f.parts[1], choice), ['/* you */', '.you { r: 8px }']);
   take(choice, f.parts[1], SIDE_TAKE.theirs);
   assert.equal(chosenLines(f.parts[1], choice).length, 3);
 });
