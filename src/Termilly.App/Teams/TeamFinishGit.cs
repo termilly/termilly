@@ -37,13 +37,10 @@ internal sealed class TeamFinishGit(LocalGit git, IProcessRunner runner, LocalGi
     private const string Contains = "--contains";
     private const string Commit = "commit";
     private const string AddedOnly = "--diff-filter=A";
-    private const string TrackedOnly = "--untracked-files=no";
-    /// <summary>A porcelain status line's column for the index; a space when nothing is added there.</summary>
-    private const int IndexColumn = 0;
-    /// <summary>The working tree's column: "A" there is a file added with git add -N, which stops a merge too.</summary>
-    private const int FolderColumn = 1;
-    /// <summary>Where a porcelain status line's path starts, after both columns and a space.</summary>
-    private const int PathStart = 3;
+    /// <summary>Lists files added with git add -N too (even deleted since), as git merge counts them.</summary>
+    private const string WithIntentToAdd = "--ita-visible-in-index";
+    /// <summary>Makes the merge itself refuse to write over an ignored file of yours, whatever the check before it missed.</summary>
+    private const string KeepIgnored = "--no-overwrite-ignore";
     /// <summary>The number a summary file saved beside one already there starts from: "run-2.md".</summary>
     private const int FirstCopy = 2;
     private const string CantTell = "git couldn't tell whether it merges: ";
@@ -83,7 +80,7 @@ internal sealed class TeamFinishGit(LocalGit git, IProcessRunner runner, LocalGi
         var before = Head(repo);
         try
         {
-            git.Text(repo, GitCommands.Merge, NoFastForward, Message, message, teamBranch);
+            git.Text(repo, GitCommands.Merge, NoFastForward, KeepIgnored, Message, message, teamBranch);
         }
         catch (IOException)
         {
@@ -232,17 +229,16 @@ internal sealed class TeamFinishGit(LocalGit git, IProcessRunner runner, LocalGi
     /// ("not uptodate. Cannot merge"). Files changed but not added don't stop it, so they don't count.
     /// </summary>
     private string? AddedNotCommitted(string repo) =>
-        git.Text(repo, GitCommands.Status, GitCommands.Options.Porcelain, TrackedOnly)
-            .Split('\n', StringSplitOptions.RemoveEmptyEntries)
-            .Where(l => l.Length > PathStart && (l[IndexColumn] != ' ' || l[FolderColumn] == 'A'))
-            .Select(l => l[PathStart..].TrimEnd('\r'))
-            .FirstOrDefault();
+        Files(repo, TeamDiff.Diff, GitCommands.Cached, WithIntentToAdd, GitCommands.NameOnly).FirstOrDefault();
 
     /// <summary>The first file the team branch adds that's already in your folder (untracked or ignored), if one is.</summary>
     private string? WouldOverwrite(string repo, string baseBranch, string teamBranch) =>
-        git.Text(repo, TeamDiff.Diff, GitCommands.NameOnly, AddedOnly, baseBranch + TeamDiff.SinceFork + teamBranch, GitCommands.Options.Paths)
-            .Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+        Files(repo, TeamDiff.Diff, GitCommands.NameOnly, AddedOnly, baseBranch + TeamDiff.SinceFork + teamBranch, GitCommands.Options.Paths)
             .FirstOrDefault(f => File.Exists(Full(repo, f)));
+
+    /// <summary>The paths git lists, as they are: -z leaves a name like café.txt unquoted.</summary>
+    private string[] Files(string repo, string command, params string[] args) =>
+        git.Text(repo, [command, GitCommands.Options.NulTerminated, .. args]).Split('\0', StringSplitOptions.RemoveEmptyEntries);
 
     /// <summary>Why your branch can't take the merge here: your folder has another branch checked out. Null when it can.</summary>
     private string? NotCheckedOut(string repo, string baseBranch)

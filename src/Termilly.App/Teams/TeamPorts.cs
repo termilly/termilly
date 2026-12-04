@@ -88,6 +88,8 @@ internal interface ITeamGit
     string? CommitOnBranch(string folder, string branch, string given);
     /// <summary>Removes a landed task's worktree (and keeps its branch).</summary>
     void RemoveWorktree(string repo, string folder);
+    /// <summary>Deletes a folder its worktree left behind, only when it is empty and no worktree any more; else it stays.</summary>
+    void RemoveLeftover(string folder);
     /// <summary>Deletes the team branch when nothing was committed on it since the base (Abort); else it stays.</summary>
     void DropBranchIfEmpty(string repo, string branch, string baseBranch);
     /// <summary>A worktree holding only what git checked out: nothing changed, untracked or ignored (Abort removes only such).</summary>

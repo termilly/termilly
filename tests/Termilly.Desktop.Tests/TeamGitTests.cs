@@ -167,9 +167,31 @@ public sealed class TeamGitTests : IDisposable
             inIt.WaitForExit();
         }
 
-        _git.RemoveWorktree(Repo, folder);
+        _git.RemoveLeftover(folder);
 
         Assert.False(Directory.Exists(folder));
+    }
+
+    [Fact]
+    public void A_leftover_is_only_a_folder_left_empty_a_worktree_or_a_folder_with_files_stays()
+    {
+        _git.StartTeamBranch(Repo, "team/x", "main");
+        var worktree = Task("team/x-1", "one.txt");
+        Directory.CreateDirectory(Path.Combine(worktree, "bin"));
+        File.WriteAllText(Path.Combine(worktree, "bin", "private.txt"), "kept"); // ignored or not, it's someone's
+        var withFiles = Path.Combine(_root, "left-with-files");
+        Directory.CreateDirectory(withFiles);
+        File.WriteAllText(Path.Combine(withFiles, "notes.txt"), "mine");
+        var empty = Path.Combine(_root, "left-empty");
+        Directory.CreateDirectory(empty);
+
+        _git.RemoveLeftover(worktree);
+        _git.RemoveLeftover(withFiles);
+        _git.RemoveLeftover(empty);
+
+        Assert.True(File.Exists(Path.Combine(worktree, "bin", "private.txt")));
+        Assert.True(File.Exists(Path.Combine(withFiles, "notes.txt")));
+        Assert.False(Directory.Exists(empty));
     }
 
     /// <summary>A quiet process (no window) sitting in a folder until it's killed.</summary>

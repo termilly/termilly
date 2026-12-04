@@ -266,33 +266,40 @@ public sealed class TeamFinishGitTests : IDisposable
         Assert.Equal("summary", File.ReadAllText(Path.Combine(_landing, "docs", "run-2.md")));
     }
 
-    [Fact]
-    public void The_merge_wont_write_over_an_ignored_file_of_yours()
+    [Theory]
+    [InlineData(".env")]
+    [InlineData("café.env")] // git quotes such a name unless asked not to
+    public void The_merge_wont_write_over_an_ignored_file_of_yours(string name)
     {
-        File.WriteAllText(Path.Combine(_landing, ".env"), "theirs");
-        Git(_landing, "add", "-f", ".env");
+        File.WriteAllText(Path.Combine(_landing, name), "theirs");
+        Git(_landing, "add", "-f", name);
         Git(_landing, "commit", "-q", "-m", "env");
-        File.WriteAllText(Path.Combine(Repo, ".git", "info", "exclude"), ".env\n");
-        File.WriteAllText(Path.Combine(Repo, ".env"), "mine");
+        File.WriteAllText(Path.Combine(Repo, ".git", "info", "exclude"), "*.env\n");
+        File.WriteAllText(Path.Combine(Repo, name), "mine");
 
         Assert.False(_finish.CanMerge(Repo, "main", "team/x").Ok);
         Assert.Throws<TeamRuleException>(() => _finish.Merge(Repo, "main", "team/x", "Merge team/x"));
-        Assert.Equal("mine", File.ReadAllText(Path.Combine(Repo, ".env")));
+        Assert.Equal("mine", File.ReadAllText(Path.Combine(Repo, name)));
     }
 
     [Theory]
-    [InlineData("add")]
-    [InlineData("add -N")]
-    public void Changes_added_to_git_in_your_folder_but_not_committed_are_named_before_the_merge(string add)
+    [InlineData("add", false)]
+    [InlineData("add -N", false)]
+    [InlineData("add -N", true)] // added with -N, then deleted: git still won't merge
+    public void Changes_added_to_git_in_your_folder_but_not_committed_are_named_before_the_merge(string add, bool deleted)
     {
         Commit(_landing, "team.txt", "team's");
-        File.WriteAllText(Path.Combine(Repo, "mine.txt"), "mine");
-        Git(Repo, [.. add.Split(' '), "mine.txt"]);
+        File.WriteAllText(Path.Combine(Repo, "café.txt"), "mine");
+        Git(Repo, [.. add.Split(' '), "café.txt"]);
+        if (deleted)
+        {
+            File.Delete(Path.Combine(Repo, "café.txt"));
+        }
 
         var why = _finish.CanMerge(Repo, "main", "team/x");
 
         Assert.False(why.Ok);
-        Assert.Contains("aren't committed", why.Why, StringComparison.Ordinal);
+        Assert.Contains("aren't committed (café.txt)", why.Why, StringComparison.Ordinal);
         Assert.Throws<TeamRuleException>(() => _finish.Merge(Repo, "main", "team/x", "Merge team/x"));
     }
 

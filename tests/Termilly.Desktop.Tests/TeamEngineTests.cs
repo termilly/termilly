@@ -27,6 +27,8 @@ public sealed partial class TeamEngineTests
     {
         public List<string> Worktrees { get; } = [];
         public List<string> Removed { get; } = [];
+        /// <summary>Folders Close the run (or a restart) asked to delete if their worktree left them behind empty.</summary>
+        public List<string> Leftovers { get; } = [];
         public List<string> Landed { get; } = [];
         public List<string> Dropped { get; } = [];
         public void DropBranchIfEmpty(string repo, string branch, string baseBranch) => Dropped.Add(branch);
@@ -53,6 +55,14 @@ public sealed partial class TeamEngineTests
                 throw e;
             }
             Removed.Add(folder);
+        }
+        public void RemoveLeftover(string folder)
+        {
+            if (RemoveThrows is { } e)
+            {
+                throw e;
+            }
+            Leftovers.Add(folder);
         }
         /// <summary>Hashes are commits on the branch (a fake full id: the given one doubled); anything else isn't.</summary>
         public string? CommitOnBranch(string folder, string branch, string given) => given.All(Uri.IsHexDigit) && given.Length >= 7 ? given : null;

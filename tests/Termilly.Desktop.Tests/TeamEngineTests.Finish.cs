@@ -363,12 +363,30 @@ public sealed partial class TeamEngineTests
 
         _engine.CloseRun(run.Id);
 
-        Assert.Contains(run.LandingFolder, _git.Removed);
+        // Only folders left behind empty: a worktree the finish kept (changes in it) is never removed here.
+        Assert.Contains(run.LandingFolder, _git.Leftovers);
+        Assert.Empty(_git.Removed);
 
         var kept = await Summed();
         await _engine.FinishAsync(kept.Id, Choice(FinishChanges.Keep, worktrees: false, todo: false));
+        _git.Leftovers.Clear();
         _git.Removed.Clear();
         _engine.CloseRun(kept.Id);
+        Assert.Empty(_git.Leftovers);
+        Assert.Empty(_git.Removed);
+    }
+
+    [Fact]
+    public async Task A_finished_run_closed_by_a_restart_tries_its_leftover_folders_too()
+    {
+        var run = await Summed();
+        await _engine.FinishAsync(run.Id, Choice());
+        _git.Removed.Clear();
+
+        _engine.AfterRestart();
+
+        Assert.Equal(RunStates.Done, run.State);
+        Assert.Contains(run.LandingFolder, _git.Leftovers);
         Assert.Empty(_git.Removed);
     }
 

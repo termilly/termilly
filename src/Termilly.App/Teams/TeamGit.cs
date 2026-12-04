@@ -96,7 +96,15 @@ internal sealed partial class TeamGit(LocalGit git, IProcessRunner runner) : ITe
                 // Empty, it holds nothing to lose; it goes the next time (Close the run).
             }
         }
-        else if (!Worktrees.HasAnything(folder))
+        else
+        {
+            RemoveLeftover(folder);
+        }
+    }
+
+    public void RemoveLeftover(string folder)
+    {
+        if (Directory.Exists(folder) && !Worktrees.IsWorktree(folder) && !Worktrees.HasAnything(folder))
         {
             DeleteEmpty(folder);
         }

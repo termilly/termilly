@@ -213,23 +213,30 @@ internal sealed partial class TeamEngine
         {
             throw new TeamRuleException("Finish the run first.");
         }
-        if (finished.Steps.Any(s => s.Kind == FinishStepKinds.Worktrees && s.State == FinishStepStates.Done))
-        {
-            RemoveLeftovers(run);
-        }
+        RemoveLeftovers(run);
         run.State = RunStates.Done;
     });
 
-    /// <summary>What's left of the run's worktrees goes; a folder still in use stays, and the run closes all the same.</summary>
+    /// <summary>
+    /// Folders the finish's worktree removal left behind empty go; a worktree it kept (changes in it) is never touched, and
+    /// a folder still in use stays, the run closing all the same.
+    /// </summary>
     private void RemoveLeftovers(TeamRun run)
     {
-        try
+        if (run.Finish?.Steps.Any(s => s.Kind == FinishStepKinds.Worktrees && s.State == FinishStepStates.Done) != true)
         {
-            RemoveUnchanged(run.Folder, FoldersOf(run));
+            return;
         }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException or ProcessTimeoutException or ProgramMissingException)
+        foreach (var folder in FoldersOf(run))
         {
-            // nothing in it is lost: a kept folder had its changes looked at first
+            try
+            {
+                git.RemoveLeftover(folder);
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                // still in use: empty, it holds nothing to lose
+            }
         }
     }
 
@@ -247,6 +254,7 @@ internal sealed partial class TeamEngine
                 {
                     if (run.Finish?.Steps.Any(s => s.State == FinishStepStates.Failed) != true)
                     {
+                        RemoveLeftovers(run);
                         run.State = RunStates.Done;
                     }
                     return;

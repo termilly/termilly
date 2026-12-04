@@ -21,6 +21,7 @@ public sealed class TeamApiTests
         public string StartTeamBranch(string repo, string teamBranch, string baseBranch) => repo;
         public string AddTaskWorktree(string repo, string branch, string teamBranch) => repo + "/" + branch;
         public void RemoveWorktree(string repo, string folder) { }
+        public void RemoveLeftover(string folder) { }
         public void DropBranchIfEmpty(string repo, string branch, string baseBranch) { }
         public bool IsUntouched(string folder) => true;
         public string? CommitOnBranch(string folder, string branch, string given) => given;
