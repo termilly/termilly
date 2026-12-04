@@ -37,7 +37,7 @@ const CHANGES = {
         + row('Files changed by shell commands',
           'Also list files the agent changes with a command.',
           toggle('changes.shellFiles')))
-      + group('View', row('Compare', 'All of the agent’s edits since the first, or the last one (the Git window’s Agent changes).',
+      + group('View', row('Compare', 'All of the agent’s edits, or only the last one.',
           seg('changes.compare', [[changeCompare.session, 'All edits'], [changeCompare.lastEdit, 'Last edit']]))
         + row('New files open as', 'The file itself, or a diff with every line added.',
           seg('changes.newFile', [[changeNewFile.file, 'The file'], [changeNewFile.diff, 'A diff']]))

@@ -19,23 +19,23 @@ const LAYOUT = {
   id: SECTION.appearanceLayout,
   label: 'Layout', tab: 'Layout', parent: SECTION.appearance, icon: ICONS.appearance,
   html: () => group('Layout',
-    row('Layout', 'Minimal: a thin strip and a floating dock, and the terminals take the rest. Right-click the dock to move or hide it.',
+    row('Layout', 'Minimal: a thin strip and a floating dock. Right-click the dock to move or hide it.',
       seg('interface.layout', [[layout.normal, 'Normal'], [layout.minimal, 'Minimal']]), { keywords: 'minimal compact clean dock sidebar title bar toolbar' })
-    + row('Terminal names', 'In Minimal: on a line over each terminal, or on a bar when the mouse is near its top. Right-click either to pick what it shows.',
+    + row('Terminal names', 'In Minimal: always, or when the mouse is near a terminal’s top.',
       seg('interface.paneNames', [[paneNames.line, 'Line'], [paneNames.hover, 'On hover']]), { keywords: 'header name bar hover line minimal' })
     + row('Tabbed terminals', 'How terminals in tabs mark the one on screen.',
       seg('interface.tabMark', [[tabMark.line, 'Line'], [tabMark.outline, 'Outline'], [tabMark.joined, 'Joined'], [tabMark.soft, 'Soft']]), { keywords: 'tab tabs shown active selected accent line outline border joined soft' })
     + row('Corner radius', 'How round corners are across the app. 0% is square.',
       stepper('interface.cornerRadius', cornerRadius, '%', 'Corner radius'), { keywords: 'corner corners radius round rounded square sharp border' }))
     + group('Workspaces',
-      row('Colour dots', 'Each workspace’s colour: in the sidebar, the title bar, menus and the Minimal dock.', toggle('interface.workspaceDots'), { keywords: 'workspace color colour dot square sidebar dock minimal' })
+      row('Colour dots', 'Each workspace’s colour, in the sidebar, menus and dock.', toggle('interface.workspaceDots'), { keywords: 'workspace color colour dot square sidebar dock minimal' })
       + row('Tree lines', 'The line in the sidebar from a workspace to its terminals.', toggle('interface.treeLines'), { keywords: 'workspace tree line vertical sidebar terminals' }))
     + group('Menus',
-      row('Chosen item', 'How a list that picks one, like a dropdown or the workspace list, marks the one you’re on.',
+      row('Chosen item', 'How a list marks the item you’re on.',
         seg('interface.menuPick', [[menuPick.check, 'Checkbox'], [menuPick.soft, 'Soft'], [menuPick.solid, 'Solid']]), { keywords: 'menu dropdown selected chosen current tick check highlight accent background' }))
     // Linux only (not macOS, which runs the same build): Wayland lets no app place its windows.
     + (onLinux ? group('Windows',
-      row('Windowing system', 'On (X11): windows open where dropped, softer text when scaled. Off (Wayland): sharp text, the desktop places windows.',
+      row('Windowing system', 'On: X11, windows open where dropped. Off: Wayland, sharper text.',
         toggle('interface.runAsX11'), { keywords: 'x11 xwayland wayland window place drop detach position' })) : ''),
 };
 
