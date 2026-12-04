@@ -90,6 +90,7 @@ internal static class Composition
         .AddSingleton<ITaskProcesses, TaskProcesses>()
         .AddSingleton<ISavedTasks, SavedTasksFile>()
         .AddHandler<BackgroundTasks>()
+        .AddSingleton<ITeamBackgroundWork>(p => p.GetRequiredService<BackgroundTasks>())
         .AddStartable<EarlyAgents>()
         .AddStartable<RetiredAssistantKey>()
         .AddStartable<RetiredPhonePairings>()

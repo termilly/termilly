@@ -1,5 +1,6 @@
 using Termilly.Desktop.Messaging;
 using Termilly.Desktop.Services;
+using Termilly.Desktop.Teams;
 
 namespace Termilly.Desktop.Features;
 
@@ -13,7 +14,7 @@ namespace Termilly.Desktop.Features;
 /// shows up. The tasks are saved as they come and go: a window opened again over shells the background host kept
 /// follows their tasks on, as no hook says again that they started.
 /// </summary>
-internal sealed class BackgroundTasks : IMessageHandler, IDisposable
+internal sealed class BackgroundTasks : IMessageHandler, ITeamBackgroundWork, IDisposable
 {
     /// <summary>How often running tasks' files are read.</summary>
     private static readonly TimeSpan Every = TimeSpan.FromSeconds(1);
@@ -332,6 +333,14 @@ internal sealed class BackgroundTasks : IMessageHandler, IDisposable
                 (task.StopAsked, task.StopFailed) = (null, _clock.GetUtcNow());
                 Post(pane);
             }
+        }
+    }
+
+    public bool Runs(string pane)
+    {
+        lock (_gate)
+        {
+            return _tasks.GetValueOrDefault(pane)?.Exists(t => t.Ended is null) == true;
         }
     }
 

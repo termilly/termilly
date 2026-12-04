@@ -26,7 +26,7 @@ public sealed class TeamSaveAnswerTests : IDisposable
     private void Start(string path)
     {
         var teams = new TeamDefinitionsFile(path);
-        var engine = new TeamEngine(teams, new NoRuns(), null!, null!, null!, null!, TimeProvider.System, null!);
+        var engine = new TeamEngine(teams, new NoRuns(), null!, null!, null!, null!, TimeProvider.System, null!, null!);
         new TeamsHandler(new PageChannel(_sink), engine, teams).Register(_router);
     }
 

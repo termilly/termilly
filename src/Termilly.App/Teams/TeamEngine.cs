@@ -21,8 +21,14 @@ internal sealed record RunStart(
 /// </summary>
 internal sealed partial class TeamEngine(
     ITeamDefinitions teams, ITeamRuns runs, ITeamTerminals terminals, ITeamGit git, ITeamView view, ITeamTodo todo, TimeProvider clock,
-    ITeamFinish finish)
+    ITeamFinish finish, ITeamBackgroundWork background)
 {
+    /// <summary>
+    /// A builder whose turn ended while a background command ran is woken when it ends; one still quiet this long after
+    /// is taken as stopped (reminded, then you're asked).
+    /// </summary>
+    public static readonly TimeSpan WakeAfterBackground = TimeSpan.FromMinutes(1);
+    private readonly ITeamBackgroundWork _background = background;
     /// <summary>A builder's question goes to you anyway when the Orchestrator hasn't answered it by then.</summary>
     public static readonly TimeSpan QuestionFallback = TimeSpan.FromMinutes(10);
     /// <summary>A quiet Orchestrator with something waiting is reminded after this, twice at most.</summary>

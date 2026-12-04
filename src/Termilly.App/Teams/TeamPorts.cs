@@ -18,6 +18,16 @@ internal interface ITeamTerminals
     void Close(string pane);
 }
 
+/// <summary>
+/// The commands members' agents run in the background: an agent whose turn ends while one runs is woken when it ends,
+/// so it hasn't stopped.
+/// </summary>
+internal interface ITeamBackgroundWork
+{
+    /// <summary>Whether the agent in this terminal has a background command running.</summary>
+    bool Runs(string pane);
+}
+
 /// <summary>What a landing did: merged and checked, or why not.</summary>
 /// <param name="Stuck">A failed landing couldn't be undone: the team branch needs you before anything else lands.</param>
 /// <param name="Changes">What it changed on the team branch, when it went in.</param>

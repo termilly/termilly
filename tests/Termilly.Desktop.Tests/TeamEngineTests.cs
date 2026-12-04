@@ -129,14 +129,22 @@ public sealed partial class TeamEngineTests
         }
     }
 
+    /// <summary>The panes whose agent has a background command running.</summary>
+    private sealed class Background : ITeamBackgroundWork
+    {
+        public HashSet<string> Running { get; } = [];
+        public bool Runs(string pane) => Running.Contains(pane);
+    }
+
     private readonly Clock _clock = new();
+    private readonly Background _background = new();
     private readonly Terminals _terms = new();
     private readonly Git _git = new();
     private readonly View _view = new();
     private readonly Todo _todo = new();
     private readonly TeamEngine _engine;
 
-    public TeamEngineTests() => _engine = new TeamEngine(new Teams(), new Runs(), _terms, _git, _view, _todo, _clock, _finish);
+    public TeamEngineTests() => _engine = new TeamEngine(new Teams(), new Runs(), _terms, _git, _view, _todo, _clock, _finish, _background);
 
     private TeamRun Start(string team = BuiltInTeams.FullId) =>
         _engine.Start(new RunStart(team, "Notepad pages can be saved as Markdown files", "D:/repo", "", "npm run check", Show: false, new RunTodo("todo1", "w1")));
@@ -406,6 +414,62 @@ public sealed partial class TeamEngineTests
         _engine.AgentState("p-b1", "done", "s1", null);
 
         Assert.Equal(InboxKinds.NoReport, Assert.Single(_view.Asked).Kind);
+    }
+
+    [Fact]
+    public void A_builder_whose_turn_ends_while_its_background_command_runs_is_left_to_wait()
+    {
+        var run = Planned();
+        _engine.ApprovePlan(run.Id);
+        _engine.MemberOpened(run.Id, "b1", "p-b1");
+        _view.Asked.Clear();
+        _background.Running.Add("p-b1");
+
+        _engine.AgentState("p-b1", "done", "s1", null);
+        _engine.AgentState("p-b1", "working", "s1", null);
+        _engine.AgentState("p-b1", "done", "s1", null);
+        _clock.Now += TimeSpan.FromHours(1);
+        _engine.Tick();
+
+        Assert.DoesNotContain(_terms.Typed, t => t.Pane == "p-b1" && t.Text.Contains("report_task"));
+        Assert.Empty(_view.Asked);
+    }
+
+    [Fact]
+    public void A_builder_that_doesnt_wake_after_its_background_command_ended_is_reminded()
+    {
+        var run = Planned();
+        _engine.ApprovePlan(run.Id);
+        _engine.MemberOpened(run.Id, "b1", "p-b1");
+        _background.Running.Add("p-b1");
+        _engine.AgentState("p-b1", "done", "s1", null);
+
+        _background.Running.Clear();
+        _engine.Tick();
+        Assert.DoesNotContain(_terms.Typed, t => t.Pane == "p-b1" && t.Text.Contains("report_task")); // it may be waking now
+        _clock.Now += TeamEngine.WakeAfterBackground;
+        _engine.Tick();
+
+        Assert.Contains(_terms.Typed, t => t.Pane == "p-b1" && t.Text.Contains("report_task"));
+    }
+
+    [Fact]
+    public void A_builder_that_wakes_after_its_background_command_is_reminded_only_when_that_turn_ends()
+    {
+        var run = Planned();
+        _engine.ApprovePlan(run.Id);
+        _engine.MemberOpened(run.Id, "b1", "p-b1");
+        _background.Running.Add("p-b1");
+        _engine.AgentState("p-b1", "done", "s1", null);
+        _background.Running.Clear();
+
+        _engine.AgentState("p-b1", "working", "s1", null);
+        _clock.Now += TeamEngine.WakeAfterBackground;
+        _engine.Tick();
+        Assert.DoesNotContain(_terms.Typed, t => t.Pane == "p-b1" && t.Text.Contains("report_task"));
+        _engine.AgentState("p-b1", "done", "s1", null);
+
+        Assert.Single(_terms.Typed, t => t.Pane == "p-b1" && t.Text.Contains("report_task"));
     }
 
     [Fact]
