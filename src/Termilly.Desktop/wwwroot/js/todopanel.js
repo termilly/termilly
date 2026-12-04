@@ -1552,6 +1552,19 @@ function toggleSelected(id) {
 }
 
 /**
+ * Selects this task alone (a plain click), drawn again only when that changes the selection.
+ * @param {string} id
+ */
+function selectOnly(id) {
+  if (!selected.only(id)) return;
+  render();
+  focusTask(id);
+}
+
+/** Whether a drag picked out text, which drawing the list again on its click would lose. */
+const pickedText = () => !(window.getSelection()?.isCollapsed ?? true);
+
+/**
  * Selects every task shown from where the selection started to this one (Ctrl+Shift+click), on top of those already
  * selected. With nothing started, from the first task shown.
  * @param {string} id
@@ -1892,17 +1905,19 @@ panel.addEventListener('click', e => {
   const away = /** @type {HTMLElement | null} */ (targetOf(e).closest(ELSEWHERE));
   const found = away && findTask(/** @type {string} */ (away.dataset.task));
   if (found) return openList(found.ref);
-  // Ctrl+click (Cmd+click on a Mac) on a task selects it, or takes it out; with Shift too, it selects every task from
-  // where the selection started to it. A plain click on one ends the selection.
+  // A click on a task selects it alone, so Ctrl+click (Cmd+click on a Mac) and Ctrl+Shift+click go on from it: Ctrl+click
+  // adds a task or takes it out, with Shift too every task from where the selection started to it goes in. A click on
+  // the list's empty space ends the selection.
   const row = /** @type {HTMLElement | null} */ (targetOf(e).closest(TASK));
   if (row && !targetOf(e).closest(ROW_CONTROL)) {
+    const id = /** @type {string} */ (row.dataset.task);
     if (e.ctrlKey || e.metaKey) {
       e.preventDefault();
-      const id = /** @type {string} */ (row.dataset.task);
       return e.shiftKey ? selectRange(id) : toggleSelected(id);
     }
-    if (clearSelection()) return undefined;
+    return pickedText() ? undefined : selectOnly(id);
   }
+  if (targetOf(e) === listEl && clearSelection()) return undefined;
   const control = /** @type {HTMLElement | null} */ (targetOf(e).closest('[data-td]'));
   if (control) act(control);
   return undefined;
