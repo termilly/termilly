@@ -141,14 +141,15 @@ export function drawMap(el, run, seen, youAsked) {
 }
 
 /**
- * What the run is about, over its Map and Line: its title, and its goal when that says more than the title (the host
- * names a run by its goal's first line).
+ * What the run is about, over its Map and Line: its To do task's title word for word (the run's name, from the goal,
+ * may be cut short), then how the Orchestrator sees it and would do it once it has planned. The task's description
+ * isn't shown: the page is about the Orchestrator's reading of it.
  * @param {import('./teamstate.js').TeamRun} run
  */
 function introHtml(run) {
-  const goal = run.goal.trim();
-  const more = goal.replace(/[.:]+$/, '') !== run.name;
-  return `<div class="tm-intro"><div class="tm-intro-title">${escapeHtml(run.name)}</div>${more ? `<div class="${INTRO_GOAL}" data-run="${escapeHtml(run.id)}">${escapeHtml(goal)}</div>` : ''}</div>`;
+  const title = run.title?.trim() || run.name;
+  const note = run.planNote?.trim();
+  return `<div class="tm-intro"><div class="tm-intro-title">${escapeHtml(title)}</div>${note ? `<div class="${INTRO_GOAL}" data-run="${escapeHtml(run.id)}">${escapeHtml(note)}</div>` : ''}</div>`;
 }
 
 /**
