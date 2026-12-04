@@ -21,6 +21,8 @@
 
 /* Subagents under their terminal (js/subagents.js). */
 .sub-rows { margin: 0 0 4px 22px; padding-left: 8px; border-left: 1px dashed var(--border-strong); }
+/* A terminal's background tasks (js/taskrows.js) sit under it without the line: they are not subagents. */
+.sub-rows.task-rows { padding-left: 9px; border-left: 0; }
 .sub-row { display: flex; align-items: center; gap: 6px; min-width: 0; height: 20px; padding: 0 6px 0 2px; border-radius: 5px; color: var(--muted); font-size: 11.5px; cursor: pointer; }
 .sub-row:hover { background: var(--hover); color: var(--text); }
 .sub-icon { display: grid; flex: none; place-items: center; width: 12px; font-size: 10px; }
