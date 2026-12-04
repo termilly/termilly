@@ -75,3 +75,27 @@ test('a start no longer shown gives way to the first task selected that is', () 
   selection.extendTo(shown, 'e');
   assert.deepEqual([...selection].sort(), ['c', 'd', 'e', 'gone']);
 });
+
+test('a plain click selects that task alone, and the next Ctrl+Shift+click runs from it', () => {
+  const selection = new TaskSelection();
+  selection.toggle('a');
+  selection.toggle('e');
+  assert.equal(selection.only('b'), true);
+  assert.deepEqual([...selection], ['b']);
+  selection.extendTo(shown, 'd');
+  assert.deepEqual([...selection].sort(), ['b', 'c', 'd']);
+});
+
+test('a plain click on the task already selected alone changes nothing', () => {
+  const selection = new TaskSelection();
+  selection.only('c');
+  assert.equal(selection.only('c'), false);
+  assert.deepEqual([...selection], ['c']);
+});
+
+test('after a plain click, Ctrl+click adds another task', () => {
+  const selection = new TaskSelection();
+  selection.only('b');
+  selection.toggle('d');
+  assert.deepEqual([...selection].sort(), ['b', 'd']);
+});
