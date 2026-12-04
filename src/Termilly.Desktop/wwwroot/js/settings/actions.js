@@ -138,7 +138,8 @@ const ACTIONS = {
   // Above the list, outside what scrolls: Add on the left, Restore on the right.
   tools: () => `<button class="btn small" data-action="addAction">${ICONS.plus}<span>Add action</span></button>
     <button class="btn small" data-action="resetActions">Restore Termilly’s actions</button>`,
-  html: () => `<p class="set-desc act-vars">In the address or the arguments: <span class="mono">${escapeHtml(VARIABLES)}</span>. An action with {url} shows only for a link, with {image} only for an image.</p>`
+  html: () => `<p class="set-desc act-vars">Variables for the address or arguments:</p><p class="set-desc mono">${escapeHtml(VARIABLES)}</p>
+    <p class="set-desc">With {url}, an action shows only on links; with {image}, only on images.</p>`
     + group('', shown().map(actionRow).join('')),
   actions: {
     addAction: () => {

@@ -126,3 +126,6 @@ export const toggle = key => `<button class="switch" role="switch" data-setting=
  * @param {string} rows
  */
 export const group = (heading, rows) => `<section class="set-group">${heading ? `<h4>${heading}</h4>` : ''}${rows}</section>`;
+
+/** The label of the choice that turns something off. */
+export const OFF_LABEL = 'Off';
