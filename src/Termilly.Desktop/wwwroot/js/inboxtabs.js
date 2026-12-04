@@ -1,15 +1,26 @@
 // @ts-check
 // The notification center's tabs (js/inboxpanel.js): All shows the groups (Needs you, Errors, Done, Schedules), each
-// other tab one of them on its own. Needs you always shows how many wait; Done and Errors how many are unread.
+// other tab one of them on its own. Each shows how many rows it lists, read or not, so a tab with rows never looks empty.
+import { STATUS } from './inboxhistory.js';
 
 /** The notification center's tabs. */
 export const INBOX_TAB = Object.freeze({ all: 'all', needs: 'needs', done: 'done', errors: 'errors' });
 const LABEL = Object.freeze({ [INBOX_TAB.all]: 'All', [INBOX_TAB.needs]: 'Needs you', [INBOX_TAB.done]: 'Done', [INBOX_TAB.errors]: 'Errors' });
 
 /**
- * What the tabs count: what needs the user, and what's unread in Done and in Errors.
+ * What the tabs count: the rows each lists.
  * @typedef {{ needs: number, done: number, errors: number }} TabCounts
  */
+
+/**
+ * How many rows each tab lists.
+ * @param {{ status: string }[]} rows the notification center's rows
+ * @returns {TabCounts}
+ */
+export const tabCountsOf = rows => {
+  const count = (/** @type {string} */ status) => rows.filter(r => r.status === status).length;
+  return { needs: count(STATUS.needs), done: count(STATUS.done), errors: count(STATUS.error) };
+};
 
 /**
  * The tab the panel shows: the one picked, or All (nothing picked yet, or a tab from before: Terminals, Teams).
@@ -18,7 +29,7 @@ const LABEL = Object.freeze({ [INBOX_TAB.all]: 'All', [INBOX_TAB.needs]: 'Needs 
 export const shownTab = picked => (/** @type {string[]} */ (Object.values(INBOX_TAB)).includes(picked ?? '') ? /** @type {string} */ (picked) : INBOX_TAB.all);
 
 /**
- * A tab's count: amber for what needs the user, grey for what's unread; none at 0.
+ * A tab's count: amber for what needs the user, grey for the others; none at 0.
  * @param {string} tab
  * @param {TabCounts} counts
  */

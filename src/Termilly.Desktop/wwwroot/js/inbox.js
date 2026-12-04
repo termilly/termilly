@@ -15,7 +15,7 @@ import { AGENT_STATE, TEAM_INBOX } from './constants.js';
 import { byId, find, TOOL_COUNT } from './dom.js';
 import { allQuestions, clearQuestions, watchQuestions, waitingQuestions, QUESTION_STATUS } from './questions.js';
 import { asksPermission, noteKey, withoutAnswered } from './inboxanswered.js';
-import { STATUS, statusOf, addRow, seenWhere, openedWhere, unreadCount, keepCleared, savedRows } from './inboxhistory.js';
+import { STATUS, statusOf, addRow, seenWhere, openedWhere, keepCleared, savedRows } from './inboxhistory.js';
 import { teamEvents, isHistoryAsk } from './teamevents.js';
 import { liveRuns, needsYou, runById, goalAsk, teams } from './teamstate.js';
 import { nameOf } from './teamviews.js';
@@ -130,13 +130,6 @@ export const questionUnread = q => q.status === QUESTION_STATUS.waiting || (q.st
 
 /** What needs the user: the bell's count and the Needs you tab's. */
 export const needsCount = () => asks.filter(hasTerminal).length + waitingQuestions().length + teamAsks().length;
-
-/** What the tabs count. @returns {import('./inboxtabs.js').TabCounts} */
-export const tabCounts = () => ({
-  needs: needsCount(),
-  done: unreadCount(history, STATUS.done) + allQuestions().filter(q => q.status === QUESTION_STATUS.delivered && questionUnread(q)).length,
-  errors: unreadCount(history, STATUS.error),
-});
 
 /**
  * Redraws `fn` whenever the notes change.

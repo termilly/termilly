@@ -83,7 +83,7 @@
    it. Tabs, then the groups by status (js/inboxgroups.js). ---- */
 .inbox-panel { right: calc(var(--notepad-dock, 0px) + var(--todo-dock, 0px)); width: 470px; }
 .inbox-feed { flex: 1; min-width: 0; min-height: 0; padding: 4px 6px 8px; overflow-y: auto; }
-/* The tabs (js/inboxtabs.js): Needs you's count in amber, Done's and Errors' unread in grey. */
+/* The tabs (js/inboxtabs.js): Needs you's count in amber, Done's and Errors' in grey. */
 .inbox-tabs { margin: 2px 12px 6px; --seg-gap: 18px; }
 .inbox-tabs button { padding: 7px 0 8px; font-size: 12.5px; }
 /* Needs you's count, up 1px to sit centred on the label's letters. */

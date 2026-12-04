@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-const { STATUS, statusOf, addRow, seenWhere, openedWhere, isDimmed, unreadCount, dayLabel, byDay, keepCleared, savedRows, HISTORY_MAX } =
+const { STATUS, statusOf, addRow, seenWhere, openedWhere, isDimmed, dayLabel, byDay, keepCleared, savedRows, HISTORY_MAX } =
   await import('../../src/Termilly.Desktop/wwwroot/js/inboxhistory.js');
 const { AGENT_STATE } = await import('../../src/Termilly.Desktop/wwwroot/js/constants.js');
 
@@ -84,12 +84,6 @@ test('a Done or Errors row dims only once both opened and seen', () => {
 test('saved rows keep whether they were opened', () => {
   const saved = [{ ...row('a', STATUS.done, 1, true), opened: true }, row('b', STATUS.done, 2, true), { ...row('c', STATUS.done, 3), opened: 'yes' }];
   assert.deepEqual(savedRows(saved).map(r => r.opened), [true, false, false]);
-});
-
-test('the Done and Errors tabs count what is unread', () => {
-  const rows = [row('a', STATUS.done, 1), row('b', STATUS.done, 2, true), row('c', STATUS.error, 3)];
-  assert.equal(unreadCount(rows, STATUS.done), 1);
-  assert.equal(unreadCount(rows, STATUS.error), 1);
 });
 
 test('days read Today and Yesterday, then the date', () => {

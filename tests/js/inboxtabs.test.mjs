@@ -22,9 +22,17 @@ test('the tabs in order, the one shown marked', () => {
   assert.doesNotMatch(html, /tm-need|inbox-tab-n/);
 });
 
-test('Needs you shows its count in amber; Done and Errors their unread in grey', () => {
+test('Needs you shows its count in amber; Done and Errors theirs in grey', () => {
   const html = tabsHtml(INBOX_TAB.all, { needs: 4, done: 3, errors: 1 });
   assert.match(html, /Needs you <span class="tm-need">4<\/span>/);
   assert.match(html, /Done <span class="inbox-tab-n">3<\/span>/);
   assert.match(html, /Errors <span class="inbox-tab-n">1<\/span>/);
+});
+
+test('each tab counts every row it lists, read or not', async () => {
+  const { tabCountsOf } = await import('../../src/Termilly.Desktop/wwwroot/js/inboxtabs.js');
+  const { STATUS } = await import('../../src/Termilly.Desktop/wwwroot/js/inboxhistory.js');
+  const rows = [STATUS.needs, STATUS.done, STATUS.done, STATUS.error, STATUS.schedule].map(status => ({ status }));
+  assert.deepEqual(tabCountsOf(rows), { needs: 1, done: 2, errors: 1 });
+  assert.deepEqual(tabCountsOf([]), { needs: 0, done: 0, errors: 0 });
 });

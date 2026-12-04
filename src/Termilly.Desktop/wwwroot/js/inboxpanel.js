@@ -6,7 +6,7 @@
 // a reply, a run's ask its button; a click on a row goes to its terminal or run, and the panel stays. One column at any width, so a resize never redraws it.
 
 import { state, persist, on, emit, getSetting, EVENTS } from './store.js';
-import { allNotes, watchNotes, clear, markOpened, restoreHistory, tabCounts, button } from './inbox.js';
+import { allNotes, watchNotes, clear, markOpened, restoreHistory, button } from './inbox.js';
 import { answerAgent, ANSWER } from './agentanswer.js';
 import { answerQuestion } from './questions.js';
 import { noteEntry, scheduleEntry } from './inboxrows.js';
@@ -24,7 +24,7 @@ import { isShortcut, KEY_ID } from './keymap.js';
 import { byId, targetOf, dockRight, fillDockedPanel, titleIconHtml, WORKSPACE_ID } from './dom.js';
 import { SECOND_MS } from './util.js';
 import { teamAskEntries, teamRowExtraHtml, teamFeedClick, keepTeamDraft } from './teaminbox.js';
-import { INBOX_TAB, shownTab, tabsHtml } from './inboxtabs.js';
+import { INBOX_TAB, shownTab, tabsHtml, tabCountsOf } from './inboxtabs.js';
 import { OPEN_SETTING, AUTO_OPEN_ACTION, autoOpenButtonHtml } from './inboxautoopen.js';
 import { setSetting } from './preferences.js';
 
@@ -143,7 +143,7 @@ function draw() {
         <button class="pane-btn" data-inbox="${ACTION.close}" data-f="${ACTION.close}" title="Close (${KEYS_TEXT})">${ICONS.close}</button>
       </span>
     </div>
-    ${tabsHtml(tab, tabCounts())}
+    ${tabsHtml(tab, tabCountsOf(all))}
     <div class="inbox-feed">${feedHtml(tab, all)}</div>`);
   /** @type {HTMLElement} */ (panel.querySelector(FEED)).scrollTop = scroll;
   giveFocusBack(was);

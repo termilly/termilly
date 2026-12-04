@@ -92,13 +92,6 @@ function updateWhere(rows, due, change) {
   return { rows: after, changed };
 }
 
-/**
- * How many rows of a group aren't seen yet: the count on the Done and Errors tabs.
- * @param {{ status: string, seen: boolean }[]} rows
- * @param {string} status
- */
-export const unreadCount = (rows, status) => rows.filter(r => r.status === status && !r.seen).length;
-
 /** @param {number} at */
 const startOfDay = at => {
   const d = new Date(at);
