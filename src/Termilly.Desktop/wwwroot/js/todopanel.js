@@ -15,7 +15,8 @@ import {
 } from './todoactions.js';
 import { stopRun } from './todorun.js';
 import { openImplementCard } from './todocard.js';
-import { teamChoices, implementWithTeam, manageTeams } from './teamtodo.js';
+import { teamChoices, implementWithTeam, implementAllWithTeam, manageTeams } from './teamtodo.js';
+import { menuTargets, TaskSelection } from './todoselect.js';
 import { confirmImplement, tasksWord } from './todobulk.js';
 import { agentKind } from './agentkinds.js';
 import { stageWords, verdictOf, planWords } from './todoplan.js';
@@ -36,7 +37,7 @@ import { dockPanel, NOTEPAD_DOCK } from './dockpanel.js';
 import { TAG_LIST, swatchesHtml } from './tagpicker.js';
 import {
   parseTask, takeTags, tasksFromLines, splitNote, tagOfHeading, openCount, tagsIn, withTags, retag, moveBefore, labelsForTags, issueBody, treeRows, found,
-  detailLines, subProgress, statusOf, taskMatches, inPlace, TASK_STATUS, STATUS_NAME,
+  detailLines, subProgress, statusOf, taskMatches, inPlace, TASK_STATUS, STATUS_NAME, IMPLEMENT_LABEL,
 } from './todolist.js';
 import {
   LIST_KIND, listOf, noteTarget, sameList, listInFront, openInFront, terminalList, workspaceList, addTasks, updateTask,
@@ -88,6 +89,8 @@ const ACTION = Object.freeze({
   changes: 'changes', allow: 'allow', allowAll: 'allowAll', deny: 'deny', filter: 'filter', foldActive: 'foldActive', clearActive: 'clearActive', clearDone: 'clearDone', settings: 'settings',
   implementAll: 'implementAll',
 });
+/** Why Implement on many selected tasks is off. */
+const NO_OPEN_SELECTED = 'No open task is selected';
 /** How long after the last key a note is saved. */
 const NOTE_SAVE_MS = 400;
 /** The most a note's box grows to before it scrolls (rows). */
@@ -192,9 +195,11 @@ let settled = new Set();
 /** @type {Set<string>} */
 const expanded = new Set();
 /** The tasks Ctrl+click selected, by id: the groups' Implement and Delete act on them instead of all that's shown. Only
- * tasks shown stay selected. */
-/** @type {Set<string>} */
-const selected = new Set();
+ * tasks shown stay selected. Ctrl+Shift+click selects from where the selection started to the task clicked. */
+const selected = new TaskSelection();
+/** The tasks still to make GitHub issues from after the one in the form (Create GitHub issue on many), and how many in all. */
+/** @type {{ next: string[], total: number }} */
+let issueQueue = { next: [], total: 0 };
 
 const shown = () => listOf(current);
 
@@ -728,7 +733,7 @@ function openList(ref) {
     writingNote = false;
     hidingNote = false;
     editing = null;
-    issue = null;
+    endIssues();
     settled = new Set();
     selected.clear();
   }
@@ -1108,27 +1113,66 @@ function issueItems(task) {
 }
 
 /**
- * Where a task can move: the other lists of the workspace, and the other workspaces.
- * @param {TodoTask} task
+ * Where tasks can move: the other lists of the workspace, and the other workspaces.
+ * @param {TodoTask[]} tasks
  */
-function moveItems(task) {
+function moveItems(tasks) {
   const from = /** @type {ListRef} */ (current);
-  return listItems(to => moveTask(from, task.id, to), from);
+  return listItems(to => {
+    for (const task of tasks) moveTask(from, task.id, to);
+  }, from);
+}
+
+/** A task as Copy puts it on the clipboard: its text, then its details. @param {TodoTask} task */
+const taskCopy = task => (task.details ? `${task.text}\n${task.details}` : task.text);
+
+/**
+ * Implement in a task's right-click menu: the card its own Implement button opens, or for many, Active's Implement card.
+ * Greyed out when it can't run here or none of them is open.
+ * @param {TodoTask[]} tasks
+ * @param {HTMLElement} near what the card opens under
+ * @returns {import('./popups.js').MenuItem[]}
+ */
+function implementItems(tasks, near) {
+  if (!current || !offersImplement(current)) return [];
+  const one = tasks.length === 1;
+  // One task goes as its own button takes it; many, only those open, as Active's Implement takes them.
+  const busy = one ? implementing(tasks[0]) : !tasks.some(task => statusOf(task) === TASK_STATUS.open);
+  const why = cantImplement(current) || (busy ? (one ? ALREADY_IMPLEMENTING : NO_OPEN_SELECTED) : '');
+  const action = one ? () => implementCard(near, tasks[0]) : () => implementTasks(near, () => stillOpen(tasks), () => tasks.length);
+  return [{ label: IMPLEMENT_LABEL, icon: ICONS.play, disabled: !!why, title: why || undefined, action }];
 }
 
 /**
+ * Create GitHub issue for many tasks: the form for each of those with no issue yet, one after the other.
+ * @param {TodoTask[]} tasks
+ * @returns {import('./popups.js').MenuItem[]}
+ */
+function manyIssueItems(tasks) {
+  const folder = folderOfList();
+  if (!folder || !isOnGitHub(folder)) return [];
+  const fresh = tasks.filter(task => !task.issue);
+  return [{ label: 'Create GitHub issue', icon: ICONS.issue, hint: fresh.length ? String(fresh.length) : '', disabled: !fresh.length, action: () => beginIssues(fresh) }];
+}
+
+/**
+ * A task's right-click menu, or its More button's. On one of the tasks selected, it acts on all of them.
  * @param {TodoTask} task
  * @param {import('./popups.js').Anchor} at
+ * @param {HTMLElement} near what Implement's card opens under
  */
-function taskMenu(task, at) {
+function taskMenu(task, at, near) {
+  const tasks = menuTargets(selectedTasks(), task);
+  const many = tasks.length > 1;
   showMenu([
-    { label: 'Edit', icon: ICONS.rename, action: () => beginEdit(task.id) },
-    { label: 'Move to', icon: ICONS.move, submenu: () => moveItems(task) },
-    { label: COPY_LABEL, icon: ICONS.copy, action: () => copyOut(task.details ? `${task.text}\n${task.details}` : task.text, NAME) },
+    ...(many ? [] : [{ label: 'Edit', icon: ICONS.rename, action: () => beginEdit(task.id) }]),
+    ...implementItems(tasks, near),
+    { label: 'Move to', icon: ICONS.move, hint: many ? String(tasks.length) : '', submenu: () => moveItems(tasks) },
+    { label: COPY_LABEL, icon: ICONS.copy, hint: many ? String(tasks.length) : '', action: () => copyOut(tasks.map(taskCopy).join('\n\n'), NAME) },
     SEPARATOR,
-    ...issueItems(task),
+    ...(many ? manyIssueItems(tasks) : issueItems(task)),
     SEPARATOR,
-    { label: 'Delete', icon: ICONS.trash, action: () => deleteTask(task) },
+    many ? { label: 'Delete', icon: ICONS.trash, hint: String(tasks.length), action: deleteSelected } : { label: 'Delete', icon: ICONS.trash, action: () => deleteTask(task) },
     SEPARATOR,
     ...clearItems(),
   ], at);
@@ -1152,6 +1196,41 @@ function beginIssue(task, sub) {
   };
   render();
   if (folder) send(PAGE.todoIssueInfo, { requestId: issue.requestId, folder });
+}
+
+/**
+ * Starts the form for each of these tasks in turn: the next opens once the issue before it is created; Cancel ends them all.
+ * @param {TodoTask[]} tasks
+ */
+function beginIssues(tasks) {
+  const [first, ...rest] = tasks;
+  if (!first) return;
+  issueQueue = { next: rest.map(task => task.id), total: tasks.length };
+  beginIssue(first);
+}
+
+/** The next task's issue form, after one was created; false when there's none left. */
+function nextIssue() {
+  while (issueQueue.next.length) {
+    const task = taskById(/** @type {string} */ (issueQueue.next.shift()));
+    if (task && !task.issue) {
+      beginIssue(task);
+      return true;
+    }
+  }
+  return false;
+}
+
+/** No issue form, and none waiting after it. */
+function endIssues() {
+  issue = null;
+  issueQueue = { next: [], total: 0 };
+}
+
+/** The form's heading: which of many it is, when there are many. */
+function issueHeading() {
+  const { next, total } = issueQueue;
+  return total > 1 ? `Create a GitHub issue, ${total - next.length} of ${total}` : 'Create a GitHub issue';
 }
 
 /**
@@ -1344,21 +1423,51 @@ function clearItems() {
  * @param {HTMLElement} at
  */
 function implementAll(at) {
+  implementTasks(at, toImplement, () => clearable(false).length);
+}
+
+/**
+ * Of these tasks, those open now: they can change while a card or a question is up.
+ * @param {TodoTask[]} tasks
+ */
+const stillOpen = tasks => tasks.flatMap(task => findTask(task.id)?.task ?? []).filter(task => statusOf(task) === TASK_STATUS.open);
+
+/**
+ * The Implement card for many tasks, as a task's own Implement button has it, teams too: then the open tasks listed with
+ * their tags to confirm, and an agent on each, or a run of the team picked on each.
+ * @param {HTMLElement} at
+ * @param {() => TodoTask[]} pick the open tasks it starts on, as they are when it starts
+ * @param {() => number} asked how many were asked for, open or not: the rest are said to be left out
+ */
+function implementTasks(at, pick, asked) {
   const ref = current;
-  if (!ref || !toImplement().length) return;
+  if (!ref || !pick().length) return;
+  /** @param {string} by @returns {Promise<TodoTask[] | null>} the tasks to start on; null when it's cancelled */
+  const confirmed = async by => {
+    const tasks = pick();
+    return tasks.length && await confirmImplement({ tasks, by, left: asked() - tasks.length }) ? stillOpen(tasks) : null;
+  };
+  const done = () => {
+    selected.clear();
+    render();
+  };
   openImplementCard(at, {
-    title: tasksWord(toImplement().length), plan: planOf(ref), agents: agentsFor(ref), reviewers: reviewersAt(ref),
+    title: tasksWord(pick().length), plan: planOf(ref), agents: agentsFor(ref), reviewers: reviewersAt(ref),
     keep: !hasOwnPlan(ref), where: implementPlace(ref)?.server ?? undefined,
+    teams: teamChoices(), manageTeams,
+    team: async id => {
+      const tasks = await confirmed(teamChoices().find(t => t.id === id)?.name ?? 'The team');
+      if (!tasks) return;
+      done();
+      const place = implementPlace(ref);
+      await implementAllWithTeam({ team: id, tasks, owner: ref.id, folder: place?.folder, server: place?.server });
+    },
     start: async (plan, keep) => {
-      const tasks = toImplement();
-      const left = clearable(false).length - tasks.length;
-      if (!tasks.length || !await confirmImplement({ tasks, by: agentKind(plan.by).name, left })) return;
+      const now = await confirmed(agentKind(plan.by).name);
+      if (!now) return;
       if (keep) keepPlan(ref, plan);
-      // As they are now: they can change while the question is up.
-      const now = tasks.flatMap(task => findTask(task.id)?.task ?? []).filter(task => statusOf(task) === TASK_STATUS.open);
       const failed = now.filter(task => !implement(ref, task, undefined, plan).started).length;
-      selected.clear();
-      render();
+      done();
       if (failed) showToast({ text: `${agentKind(plan.by).name} couldn’t start on ${tasksWord(failed)}. ${cantImplement(ref)}`, state: TOAST.failed });
     },
   });
@@ -1369,17 +1478,32 @@ function implementAll(at) {
  * @param {string} id
  */
 function toggleSelected(id) {
-  if (!selected.delete(id)) selected.add(id);
+  selected.toggle(id);
   render();
-  /** @type {HTMLElement | null} */ (listEl.querySelector(`[data-task="${CSS.escape(id)}"]`))?.focus();
+  focusTask(id);
 }
+
+/**
+ * Selects every task shown from where the selection started to this one (Ctrl+Shift+click), on top of those already
+ * selected. With nothing started, from the first task shown.
+ * @param {string} id
+ */
+function selectRange(id) {
+  const shownIds = [...listEl.querySelectorAll(TASK)].filter(row => !row.matches(ELSEWHERE)).map(row => /** @type {HTMLElement} */ (row).dataset.task ?? '');
+  selected.extendTo(shownIds, id);
+  render();
+  focusTask(id);
+}
+
+/** @param {string} id */
+const focusTask = id => /** @type {HTMLElement | null} */ (listEl.querySelector(`[data-task="${CSS.escape(id)}"]`))?.focus();
 
 /** Nothing selected any more. Whether there was something. */
 function clearSelection() {
-  if (!selected.size) return false;
-  selected.clear();
-  render();
-  return true;
+  const had = selected.size > 0;
+  selected.clear(); // where it started goes too, even with nothing in it
+  if (had) render();
+  return had;
 }
 
 /** Deletes every task selected, active and done, with Undo (the Delete key on one of them). */
@@ -1475,12 +1599,12 @@ function dropTasks(ref, chosen, text) {
 function renderIssue(list) {
   const task = list.tasks.find(t => t.id === issue?.taskId);
   if (!task || !issue) {
-    issue = null;
+    endIssues();
     return void render();
   }
   const ready = !!issue.repo && !issue.busy;
   issueForm.innerHTML = `
-    <h3>Create a GitHub issue</h3>
+    <h3>${issueHeading()}</h3>
     <p class="td-issue-repo">${issue.repo ? escapeHtml(issue.repo) : issue.error ? '' : 'Finding the repository'}</p>
     ${issue.error ? `<p class="td-issue-error">${escapeHtml(issue.error)}</p>` : ''}
     <input class="field td-issue-title" value="${escapeHtml(issue.title)}" spellcheck="false" autocomplete="off" aria-label="Title">
@@ -1535,6 +1659,7 @@ onHost(HOST.todoIssueCreated, m => {
   const made = taskById(taskId);
   if (made) keepIssue(/** @type {ListRef} */ (current), made, line, { repo: repo ?? '', number: m.number, url: m.url });
   showToast({ text: `Issue #${m.number} created in ${repo}`, state: TOAST.done });
+  if (!nextIssue()) endIssues();
 });
 
 // ---- Wiring ----
@@ -1576,7 +1701,7 @@ const ON_TASK = Object.freeze({
   [ACTION.allow]: (_control, task) => answerAsk(task, ASK.allow),
   [ACTION.allowAll]: (_control, task) => answerAsk(task, ASK.all),
   [ACTION.deny]: (_control, task) => answerAsk(task, ASK.deny),
-  [ACTION.more]: (control, task) => taskMenu(task, control),
+  [ACTION.more]: (control, task) => taskMenu(task, control, control),
   [ACTION.expand]: (_control, task) => toggleExpanded(task),
 });
 
@@ -1678,7 +1803,7 @@ function issueAct(control) {
     case ACTION.label: return toggleLabel(/** @type {string} */ (control.dataset.label));
     case ACTION.create: return createIssue();
     case ACTION.backToList:
-      issue = null;
+      endIssues();
       return render();
     default: return undefined;
   }
@@ -1689,12 +1814,14 @@ panel.addEventListener('click', e => {
   const away = /** @type {HTMLElement | null} */ (targetOf(e).closest(ELSEWHERE));
   const found = away && findTask(/** @type {string} */ (away.dataset.task));
   if (found) return openList(found.ref);
-  // Ctrl+click (Cmd+click on a Mac) on a task selects it, or takes it out; a plain click on one ends the selection.
+  // Ctrl+click (Cmd+click on a Mac) on a task selects it, or takes it out; with Shift too, it selects every task from
+  // where the selection started to it. A plain click on one ends the selection.
   const row = /** @type {HTMLElement | null} */ (targetOf(e).closest(TASK));
   if (row && !targetOf(e).closest(ROW_CONTROL)) {
     if (e.ctrlKey || e.metaKey) {
       e.preventDefault();
-      return toggleSelected(/** @type {string} */ (row.dataset.task));
+      const id = /** @type {string} */ (row.dataset.task);
+      return e.shiftKey ? selectRange(id) : toggleSelected(id);
     }
     if (clearSelection()) return undefined;
   }
@@ -1728,7 +1855,7 @@ listEl.addEventListener('contextmenu', e => {
     return void showMenu(clearItems(), { x: e.clientX, y: e.clientY });
   }
   e.preventDefault();
-  taskMenu(task, { x: e.clientX, y: e.clientY });
+  taskMenu(task, { x: e.clientX, y: e.clientY }, /** @type {HTMLElement} */ (row));
 });
 
 /** The task being dragged to another place in its list. */
