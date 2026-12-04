@@ -87,32 +87,33 @@ body:not([data-sidebar="open"]) .crumb { opacity: 1; transform: none; }
   margin: 0 8px;
   background: var(--border-strong);
 }
-/* Between the terminal buttons (new, splits) and the rest. */
-.toolbar .separator { align-self: center; margin: 0 6px; }
+/* The groups (js/toolbar.js) side by side: the single buttons (New terminal, the splits) as close as in one bar, a
+   divider between them and the rest. */
+.tool-group + .tool-group { margin-left: 2px; }
+:is(.tool-group + .toolbar:not(.tool-group), .toolbar:not(.tool-group) + .tool-group)::before { content: ""; flex: none; align-self: center; width: 1px; height: 18px; margin: 0 6px 0 8px; background: var(--border-strong); }
 
 /* The title bar's buttons docked on another edge of the window (js/toolbar.js): a strip of their own there, beside the
    sidebar and the terminals or under them. They slide along it (a transform, so the layout doesn't move). */
 .bar-dock { display: none; flex: none; align-items: center; min-width: 0; min-height: 0; }
-body[data-bar="left"] .bar-dock[data-side="left"],
-body[data-bar="right"] .bar-dock[data-side="right"],
-body[data-bar="bottom"] .bar-dock[data-side="bottom"] { display: flex; }
+.bar-dock:has(> .toolbar) { display: flex; }
 .bar-dock[data-side="left"], .bar-dock[data-side="right"] { flex-direction: column; }
 .bar-dock[data-side="left"] { margin-right: var(--gap); }
 .bar-dock[data-side="right"] { margin-left: var(--gap); }
 .bar-dock[data-side="bottom"] { height: 28px; margin: 0 var(--gap) var(--gap); }
 .bar-dock .toolbar { flex: none; }
 .toolbar[data-side="left"], .toolbar[data-side="right"] { flex-direction: column; }
-.toolbar[data-side="left"] .separator, .toolbar[data-side="right"] .separator { width: 18px; height: 1px; margin: 6px 0; }
-/* Out of the title bar, or left of its search box, the divider between them and the window's buttons has nothing to divide. */
-body[data-bar]:not([data-bar="top"]) #titlebar .tb-right > .separator,
-body[data-bar-beside="left"] #titlebar .tb-right > .separator { display: none; }
+:is(.toolbar[data-side="left"], .toolbar[data-side="right"]) + .toolbar::before { width: 18px; height: 1px; margin: 8px 0 6px; }
+:is(.toolbar[data-side="left"], .toolbar[data-side="right"]).tool-group + .tool-group { margin: 2px 0 0; }
+/* With none of them right of the search box, the divider between them and the window's buttons has nothing to divide. */
+#titlebar .tb-right:not(:has(> .toolbar)) > .separator { display: none; }
 /* Left of the search box, the left column keeps their room and the search box moves right, as it moves left for them on
    the right. */
-body[data-bar-beside="left"] #titlebar { grid-template-columns: minmax(max-content, 1fr) auto minmax(max-content, 1fr); }
-#titlebar .tb-left > .toolbar { flex: none; margin-left: 12px; }
+#titlebar:has(> .tb-left > .toolbar) { grid-template-columns: minmax(max-content, 1fr) auto minmax(max-content, 1fr); }
+#titlebar .tb-left > .brand + .toolbar { flex: none; margin-left: 12px; }
+#titlebar .tb-left > .toolbar { flex: none; }
 /* There the workspace's name takes no room while it's hidden (the sidebar is open), and in a narrow window the app's name
    goes (js/toolbar.js). */
-body[data-bar-beside="left"][data-sidebar="open"] .crumb { display: none; }
+body[data-sidebar="open"] #titlebar:has(> .tb-left > .toolbar) .crumb { display: none; }
 /* The brand goes in a narrow window, in Minimal's strip and on macOS (the Finder names the app), but not the update
    notice in it (js/update.js): a new version always shows. The brand takes no room while the notice is hidden too. */
 :is(#titlebar.tight, body[data-layout="minimal"] #titlebar, :root[data-os="mac"] #titlebar) .brand > :not(.update-chip),
@@ -120,8 +121,8 @@ body[data-bar-beside="left"][data-sidebar="open"] .crumb { display: none; }
 body.moving-bar, body.moving-bar * { cursor: grabbing !important; -webkit-user-select: none; user-select: none; }
 /* While it's dragged the whole bar lights up, so it's plain what's moving and where it lands; no single button looks
    hovered. A shadow, not a border, so nothing in the layout moves. */
-body.moving-bar .toolbar { border-radius: calc(8px * var(--corners)); background: var(--accent-fill); box-shadow: 0 0 0 1px var(--accent); }
-body.moving-bar .toolbar .tool { background: none; color: var(--text); }
+body.moving-bar .toolbar.moving { border-radius: calc(8px * var(--corners)); background: var(--accent-fill); box-shadow: 0 0 0 1px var(--accent); }
+body.moving-bar .toolbar.moving .tool { background: none; color: var(--text); }
 
 .tool, .window-controls button {
   display: grid;
