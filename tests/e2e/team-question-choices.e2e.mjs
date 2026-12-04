@@ -42,7 +42,7 @@ const shown = (where, text) => app.eval((t, where, text) => {
   const cut = (/** @type {HTMLElement} */ el) => el.scrollHeight > el.clientHeight + 1 || el.scrollWidth > el.clientWidth + 1;
   const choices = [...box.querySelectorAll('[data-choice]')];
   return {
-    text: said?.textContent ?? null, textCut: said ? cut(said) : null,
+    text: said?.textContent ?? null, textCut: said ? cut(said) : null, drawn: !!said && said.clientHeight > 0,
     choices: choices.map(c => c.textContent), choicesCut: choices.filter(c => cut(c) || c.getBoundingClientRect().right > right + 1).map(c => c.textContent),
     recommended: choices.filter(c => c.classList.contains('primary')).map(c => c.textContent),
     reply: !!box.querySelector('input'),
@@ -78,6 +78,7 @@ after(async () => { await app?.stop({ failed }); });
 step('the Needs you row shows the whole question and each choice in full, the recommended one marked', async () => {
   const seen = await until(async () => withChoices(await shown('.inbox-feed .inbox-team-row', '.inbox-detail')), 'the question row shows its choices');
   assert.equal(seen.text, QUESTION);
+  assert.ok(seen.drawn, 'the question is drawn');
   assert.equal(seen.textCut, false, 'the question is not cut');
   assert.deepEqual(seen.choices, CHOICES);
   assert.deepEqual(seen.choicesCut, [], 'no choice is cut or runs past the row');
@@ -93,6 +94,7 @@ step('the run\'s page in its own window shows the same question and choices in f
   await app.click('.team-page [data-tm="ownWindow"]');
   const seen = await until(async () => withChoices(await shown('.team-page .tm-ask', '.tm-ask-text')), 'the run page shows the choices');
   assert.equal(seen.text, QUESTION);
+  assert.ok(seen.drawn, 'the question is drawn');
   assert.deepEqual(seen.choices, CHOICES);
   assert.deepEqual(seen.choicesCut, [], 'no choice is cut or runs past its card');
   await app.screenshot('question-run-page');
