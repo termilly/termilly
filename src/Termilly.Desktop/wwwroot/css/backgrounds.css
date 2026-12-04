@@ -23,9 +23,9 @@
 
 /* ---- Regions over a see-through window or a background: a light tint of their own colour, the rest shows through ---- */
 
-:root[data-see-through] :is(#sidebar, .pane, .strip-tab),
-:root[data-backdrop] body:not(.detached-window) :is(#sidebar, .pane, .strip-tab),
-:root[data-window-backdrop] body.detached-window > .pane,
+:root[data-see-through] :is(#sidebar, .pane, .strip-tab, .team-page),
+:root[data-backdrop] body:not(.detached-window) :is(#sidebar, .pane, .strip-tab, .team-page),
+:root[data-window-backdrop] body.detached-window > :is(.pane, .team-page),
 :root[data-see-through] :is(.notepad-panel, .clips-panel, .files-panel, .inbox-panel),
 :root[data-backdrop] body:not(.detached-window) :is(.notepad-panel, .clips-panel, .files-panel, .inbox-panel),
 :root[data-window-backdrop] body.detached-window :is(.notepad-panel, .clips-panel, .files-panel, .inbox-panel),
