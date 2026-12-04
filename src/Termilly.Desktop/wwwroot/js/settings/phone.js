@@ -132,7 +132,7 @@ const alertRows = () => row('Alerts', 'When I’m away: Termilly isn’t in fron
     '<button class="btn small" data-action="testPhone">Send</button>', { keywords: 'phone alert push notification test' });
 
 /** What paired phones and computers may do here. */
-const permissionRows = () => row('Allow typing', 'Type into terminals, and copy files from computers. Answering agents always works.', toggle('phone.allowTyping'), { keywords: 'phone computer type keyboard input remote copy files' })
+const permissionRows = () => row('Allow typing', 'Type into the terminals they show. Paired computers can also copy files into them.', toggle('phone.allowTyping'), { keywords: 'phone computer type keyboard input remote copy files' })
   + row('Allow creating', 'Create workspaces and terminals here.', toggle('phone.allowOpening'), { keywords: 'phone computer remote open new terminal workspace control' })
   + row('Allow closing', 'Close workspaces and terminals here.', toggle('phone.allowClosing'), { keywords: 'phone computer remote close terminal workspace control' })
   + row('Clipboard on the phone', 'Phones can paste your recent clips. Needs typing. Secrets masked.', toggle('phone.clips'), { keywords: 'phone clipboard paste' })
@@ -156,7 +156,7 @@ const PHONE = {
     + (status.error ? `<p class="set-status">${escapeHtml(status.error)}</p>` : ''))
     + (status.running ? computerHtml() + setupHtml() + devicesHtml() : '')
     + group('Remote terminals', row('Size of remote terminals',
-      'Terminals opened here from another computer. Fit resizes them to this window.',
+      'Fit resizes the other computer’s terminal while you view it here.',
       seg('phone.pcSize', [[SETTING_VALUES.pcSize.keep, 'Keep remote size'], [SETTING_VALUES.pcSize.fit, 'Fit local window']]), { keywords: 'remote local computer terminal size resolution columns rows fit keep' })),
   refresh: () => send(PAGE.phoneStatus),
   opened: () => send(PAGE.phoneStatus),

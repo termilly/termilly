@@ -21,8 +21,7 @@ const CHANGES = {
     return group('', row('Change preview',
       'See the agent’s whole edit, coloured for the file’s language.',
       toggle('changes.enabled'))
-      + (s.agents.integration ? '' : `<p class="set-desc set-note">Agent integration is off (Terminal), so Termilly doesn’t hear about agents’ edits.
-        Ctrl+click on a path still works, comparing the file with the last commit.</p>`))
+      + (s.agents.integration ? '' : '<p class="set-desc set-note">Agent integration is off (Terminal). Ctrl+click a path to compare with the last commit.</p>'))
       + `<div class="${s.changes.enabled ? '' : 'set-off'}">`
       + group('Open it from', row('Ctrl+click a path', 'Paths in a terminal’s output open the preview.', toggle('changes.links'))
         + row('Changed files list', 'The files the agent changed, in the terminal’s status bar.', toggle('changes.button'), { needs: 'terminal.statusBar' })
