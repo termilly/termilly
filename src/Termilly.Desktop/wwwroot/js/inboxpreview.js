@@ -34,9 +34,10 @@ export function previewWaiting(tab, detail) {
   const menu = asked ?? { title: detail, context: [], choices: [], whole: null, prompt: screenText(tab, detail) };
   const agent = runningAgent(tab);
   const shown = menuKey(menu);
-  // Only for the very report it was opened on: a newer question can look the same, and pick can't tell them apart.
-  const report = tab.agent;
+  // Only for the question it was opened on: a newer one can look the same, and pick can't tell them apart. Not the
+  // report itself: the agent reports again while it asks (Claude Code's Notification), and the question stays.
+  const askedAt = tab.agent?.askedAt;
   showPreview(menu, agent ? agentKind(agent).short : tabTitle(tab), key => {
-    if (tab.agent === report) pick(tab, key, shown);
+    if (askedAt && tab.agent?.askedAt === askedAt) pick(tab, key, shown);
   });
 }
