@@ -621,7 +621,8 @@ public sealed class SessionProfileTests : IDisposable
         Assert.Equal("/bin/zsh -l", profiles[0].CommandLine); // the login shell stays the one it is
         Assert.Equal("/opt/homebrew/bin/bash -l", profiles[1].CommandLine); // Homebrew's bash 5 over macOS's 3.2
         Assert.Equal("/usr/local/bin/pwsh -Login -NoLogo", profiles[4].CommandLine);
-        Assert.Equal("powershell", profiles[4].Icon);
+        Assert.Equal(ProfileIcons.Pwsh, profiles[4].Icon); // PowerShell 7's own badge
+        Assert.Equal(ProfileIcons.PowerShell, profiles[4].Shell); // and it runs as PowerShell
         Assert.Equal("/opt/homebrew/bin/elvish", profiles[6].CommandLine); // elvish has no -l
     }
 

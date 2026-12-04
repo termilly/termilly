@@ -237,7 +237,7 @@ internal static partial class SessionProfiles
             var name = Path.GetFileName(path);
             // PowerShell gets its own integration (shell/termilly.ps1); its -Login must come first.
             yield return name == Shells.Pwsh
-                ? new SessionProfile(name, Shells.PowerShellName, path, ProfileIcons.PowerShell, $"{path} -Login -NoLogo", ProfileSources.Local)
+                ? new SessionProfile(name, Shells.PowerShellName, path, ProfileIcons.Pwsh, $"{path} -Login -NoLogo", ProfileSources.Local, ShellIcon: ProfileIcons.PowerShell)
                 : new SessionProfile(name, name, path, ProfileIcons.Bash, NoLoginFlag.Contains(name) ? path : $"{path} -l", ProfileSources.Local);
         }
     }

@@ -216,11 +216,14 @@ export const BADGE_PICTURES = Object.freeze({
 });
 
 /** @typedef {{ viewBox: string, path: string }} BadgeVector */
+/** @typedef {{ small: BadgeVector, large: BadgeVector }} SizedBadgeVector A vector drawn for each size, so its edges fall on whole pixels in both. */
 
 /**
  * Marks drawn as vectors, by their icon: Codex is OpenAI's, whose interlaced loops no pixel grid keeps at 14 or 18
  * pixels. The path is the one Orca uses (github.com/stablyai/orca, MIT; THIRD-PARTY-NOTICES.md has its notice).
- * @type {Readonly<Record<string, BadgeVector>>}
+ * PowerShell 7 is its logo (a leaning panel, the prompt cut out of it), drawn for each size so the panel's top and
+ * bottom and the underscore lie on whole pixels; termilly-site research/mockups/icon-set/_pwsh.mjs makes the paths.
+ * @type {Readonly<Record<string, BadgeVector | SizedBadgeVector>>}
  */
 export const BADGE_VECTORS = Object.freeze({
   [PROFILE_ICON.codex]: {
@@ -243,5 +246,15 @@ export const BADGE_VECTORS = Object.freeze({
       + 'A5.962 5.962 0 0010.205 0a5.947 5.947 0 00-5.827 4.757C1.713 5.447 0 7.945 0 10.49'
       + 'c0 1.666.713 3.283 1.998 4.448-.119.5-.19 1-.19 1.499 0 3.401 2.759 5.946 5.946 5.946.642 0 1.26-.095 1.88-.309'
       + 'a5.96 5.96 0 004.162 1.713z',
+  },
+  [PROFILE_ICON.pwsh]: {
+    small: {
+      viewBox: '0 0 14 14',
+      path: 'M2.245 2L13.769 2L11.476 12L0.231 12ZM5.458 3.206L8.487 6.428A0.625 0.625 0 0 0 8.398 7.362L3.759 10.727A0.625 0.625 0 0 0 3.025 9.715L7.09 6.767L4.547 4.063A0.625 0.625 0 0 0 5.458 3.206ZM6 10H10V11H6Z',
+    },
+    large: {
+      viewBox: '0 0 18 18',
+      path: 'M3.294 3L17.123 3L14.371 15L0.877 15ZM7.24 4.362L10.875 8.228A0.875 0.875 0 0 0 10.751 9.535L5.184 13.574A0.875 0.875 0 0 0 4.156 12.157L8.919 8.702L5.965 5.561A0.875 0.875 0 0 0 7.24 4.362ZM8 12H13V14H8Z',
+    },
   },
 });

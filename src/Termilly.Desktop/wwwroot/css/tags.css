@@ -39,7 +39,7 @@
 /* At the small size the font leaves a text badge's ink half a pixel right of the middle; a half-pixel move centres it.
    (The larger sizes snap such a move to a whole pixel, which overshoots, so they keep the font's own place.) */
 .badge.small .badge-text { translate: -0.5px 0; }
-.badge[data-icon="powershell"] { --tint: #5aa9ff; }
+.badge[data-icon="powershell"], .badge[data-icon="pwsh"] { --tint: #5aa9ff; }
 /* Claude Code running in the terminal (ui.js tabBadgeHtml): its mascot in Claude's colour. */
 .badge[data-icon="claude"] { --tint: #d97757; }
 /* Codex: OpenAI's knot, black or white as the text is. */

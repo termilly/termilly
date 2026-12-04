@@ -21,7 +21,7 @@ export const SHELL_KIND = Object.freeze({ cmd: 'cmd', powerShell: 'powershell', 
 const KIND_OF_SHELL = Object.freeze({ cmd: SHELL_KIND.cmd, powershell: SHELL_KIND.powerShell, pwsh: SHELL_KIND.powerShell, bash: SHELL_KIND.posix, zsh: SHELL_KIND.posix, fish: SHELL_KIND.posix, sh: SHELL_KIND.posix });
 /** A profile's icon, as the kind of shell it starts when its prompt doesn't say. */
 const KIND_OF_ICON = Object.freeze({
-  [PROFILE_ICON.cmd]: SHELL_KIND.cmd, [PROFILE_ICON.powerShell]: SHELL_KIND.powerShell, [PROFILE_ICON.bash]: SHELL_KIND.posix,
+  [PROFILE_ICON.cmd]: SHELL_KIND.cmd, [PROFILE_ICON.powerShell]: SHELL_KIND.powerShell, [PROFILE_ICON.pwsh]: SHELL_KIND.powerShell, [PROFILE_ICON.bash]: SHELL_KIND.posix,
   [PROFILE_ICON.wsl]: SHELL_KIND.posix, [PROFILE_ICON.ssh]: SHELL_KIND.posix, [PROFILE_ICON.docker]: SHELL_KIND.posix, [PROFILE_ICON.kubernetes]: SHELL_KIND.posix,
 });
 const SHELL_OPTION = 'shell=';

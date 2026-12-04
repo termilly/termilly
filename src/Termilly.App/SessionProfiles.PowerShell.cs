@@ -29,7 +29,8 @@ internal static partial class SessionProfiles
         if (pwsh is not null)
         {
             var start = pwsh.OnPath ? Shells.PwshExe : $"\"{pwsh.Path}\"";
-            yield return new SessionProfile(Shells.Pwsh, Shells.PowerShellName, Shells.PwshExe, ProfileIcons.PowerShell, start + NoLogo, ProfileSources.Local);
+            yield return new SessionProfile(Shells.Pwsh, Shells.PowerShellName, Shells.PwshExe, ProfileIcons.Pwsh, start + NoLogo, ProfileSources.Local,
+                ShellIcon: ProfileIcons.PowerShell);
         }
         yield return new SessionProfile(Shells.WindowsPowerShell, "Windows PowerShell", Shells.WindowsPowerShellExe, ProfileIcons.PowerShell, Shells.WindowsPowerShellExe + NoLogo, ProfileSources.Local);
     }

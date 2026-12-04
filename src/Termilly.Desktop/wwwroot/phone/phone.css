@@ -105,7 +105,7 @@ form .button { flex: none; }
 .badge { --tint: #c8c8c8; display: inline-grid; flex: none; place-items: center; width: 26px; height: 26px; color: var(--tint); font: 700 9.5px/1 ui-monospace, Menlo, Consolas, monospace; }
 /* With no tile around it, a mark in its dark-theme tint is too faint on a light page: darkened, as the desktop does. */
 @media (prefers-color-scheme: light) { .badge { color: color-mix(in srgb, var(--tint) 58%, #000); } }
-.badge[data-icon="powershell"] { --tint: #5aa9ff; }
+.badge[data-icon="powershell"], .badge[data-icon="pwsh"] { --tint: #5aa9ff; }
 .badge[data-icon="wsl"] { --tint: #f2a33a; }
 .badge[data-icon="ssh"] { --tint: #76e3ea; }
 .badge[data-icon="serial"] { --tint: #f2cc60; }

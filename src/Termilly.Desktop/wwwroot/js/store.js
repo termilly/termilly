@@ -30,7 +30,7 @@ const SUGGESTED_TAGS = [['prod', '#ff7b72'], ['staging', '#f2cc60'], ['dev', '#7
 
 /** Short marks drawn in each shell profile's badge. */
 export const BADGES = {
-  [PROFILE_ICON.powerShell]: 'PS', [PROFILE_ICON.cmd]: 'C:\\', [PROFILE_ICON.bash]: '$_', [PROFILE_ICON.wsl]: '~$', [PROFILE_ICON.ssh]: '@',
+  [PROFILE_ICON.powerShell]: 'PS', [PROFILE_ICON.pwsh]: 'PS', [PROFILE_ICON.cmd]: 'C:\\', [PROFILE_ICON.bash]: '$_', [PROFILE_ICON.wsl]: '~$', [PROFILE_ICON.ssh]: '@',
   [PROFILE_ICON.custom]: '>_', [PROFILE_ICON.docker]: 'Dk', [PROFILE_ICON.kubernetes]: 'K8', [PROFILE_ICON.serial]: 'IO',
 };
 

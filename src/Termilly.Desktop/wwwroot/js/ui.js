@@ -134,7 +134,12 @@ function pixelPicture(rows) {
 export function badgeMarkHtml(icon, extraClass = BADGE_SIZE.small) {
   const small = extraClass === BADGE_SIZE.small;
   // An icon from settings may be any text: only the pictures' own keys count, never one an object inherits.
-  if (Object.hasOwn(BADGE_VECTORS, icon)) return vectorPicture(BADGE_VECTORS[icon], small ? VECTOR_PX.small : VECTOR_PX.large);
+  if (Object.hasOwn(BADGE_VECTORS, icon)) {
+    const vector = BADGE_VECTORS[icon];
+    // One drawn for each size has its own; one for both is scaled.
+    const drawn = 'small' in vector ? (small ? vector.small : vector.large) : vector;
+    return vectorPicture(drawn, small ? VECTOR_PX.small : VECTOR_PX.large);
+  }
   const picture = Object.hasOwn(BADGE_PICTURES, icon) ? BADGE_PICTURES[icon] : null;
   return picture ? pixelPicture(small ? picture.small : picture.large) : '';
 }
