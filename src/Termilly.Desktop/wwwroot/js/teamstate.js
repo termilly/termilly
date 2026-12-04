@@ -68,8 +68,15 @@ export function goalOfTask(task) {
   return `${title}${ENDS_IN_STOP.test(title) ? '' : ':'}\n${details}`;
 }
 
+/**
+ * Plans approved here that the host hasn't answered yet, by item: it starts the first tasks (their worktrees and
+ * terminals) before it sends the run again, and meanwhile the plan would still wait on you everywhere.
+ * @type {Set<string>}
+ */
+const approving = new Set();
+
 /** Whether a run's ask is still open for you. @param {InboxItem} i */
-const openForYou = i => i.forYou && !i.answer;
+const openForYou = i => i.forYou && !i.answer && !approving.has(i.id);
 
 /**
  * What waits on you in a run: what blocks it. A goal that looks done isn't among them: the run's work is done and only
@@ -186,7 +193,20 @@ export const startRun = start => request(requestId => send(PAGE.teamStart, { req
  * @param {{ task?: number, item?: string, text?: string, member?: string, shown?: boolean,
  *   finish?: FinishChoice, answers?: string[] }} [fields] finish: for Finish the run, what you picked
  */
-export const teamAction = (run, action, fields = {}) => request(requestId => send(PAGE.teamAction, { requestId, run, action, ...fields }));
+export function teamAction(run, action, fields = {}) {
+  const sent = request(requestId => send(PAGE.teamAction, { requestId, run, action, ...fields }));
+  const plan = action === TEAM_ACTION.approve ? fields.item : undefined;
+  if (!plan) return sent;
+  approving.add(plan);
+  emit(EVENTS.teams);
+  // Approved, the run the host sent before its answer says so already; refused, the plan waits on you again.
+  const settle = () => {
+    approving.delete(plan);
+    emit(EVENTS.teams);
+  };
+  sent.then(settle, settle);
+  return sent;
+}
 
 /** Adds or saves a team; resolves once it's written, or rejects with why not. @param {TeamDefinition} team */
 export const saveTeam = team => request(requestId => send(PAGE.teamsSave, { requestId, team }));
