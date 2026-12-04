@@ -56,3 +56,15 @@ step('Ctrl+Shift+A selects in the terminal the key was pressed in, though its wo
   await until(async () => (await selected()).member, 'the member\'s terminal has its text selected');
   assert.equal((await selected()).mine, false, 'the other terminal is left alone');
 });
+
+step('a split pressed in a terminal its workspace doesn\'t have in front makes no split beside another', async () => {
+  const panes = () => app.eval(t => t.$$('.pane .xterm').length);
+  const before = await panes();
+  await app.eval(async t => {
+    const { state } = await t.import('store.js');
+    const member = [...state.tabs.values()].find(x => x.name === 'member');
+    member.view.term.textarea.dispatchEvent(new globalThis.KeyboardEvent('keydown', { key: '+', code: 'Equal', altKey: true, shiftKey: true, bubbles: true, cancelable: true }));
+  });
+  await new Promise(resolve => setTimeout(resolve, 500));
+  assert.equal(await panes(), before);
+});

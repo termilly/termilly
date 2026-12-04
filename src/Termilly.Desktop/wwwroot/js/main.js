@@ -9,7 +9,7 @@ import './workspacelook.js';
 import './menulook.js';
 import './corners.js';
 import {
-  state, restore, newId, emit, saveNow, WORKSPACE_COLORS, agentChanged, markSeen, GROUPS, EVENTS, SPLIT, runsClaude,
+  state, restore, newId, emit, saveNow, WORKSPACE_COLORS, agentChanged, markSeen, GROUPS, EVENTS, SPLIT, runsClaude, wsById,
 } from './store.js';
 import { setWindowState } from './windowshown.js';
 import { scriptsLoaded } from './startuplog.js';
@@ -313,7 +313,8 @@ document.addEventListener('click', e => {
  * @param {Tab | null} [tab] the focused terminal by default
  */
 function openGitHere(tab = focusedTab()) {
-  const ws = state.workspaces.find(w => w.id === state.activeId);
+  // The terminal's own workspace: a team member's can be shown while another workspace is active.
+  const ws = (tab && wsById(tab.wsId)) ?? wsById(state.activeId);
   // Git on the server, over ssh (a remote repository means a terminal).
   const git = remoteGit(tab);
   if (git) openGitWindow(git.root, { remote: /** @type {Tab} */ (tab).id, agent: tab });
@@ -342,14 +343,30 @@ function terminalOfKey(e) {
 }
 
 /**
- * The terminal a key was pressed in, for a shortcut that changes it (closes, renames, tags): a team member's belongs
- * to its run, which closes and names it.
+ * The terminal to show hints in: only one in this window, where the hints read their keys.
+ * @param {KeyboardEvent} e
+ */
+const hintsTerminal = e => {
+  const tab = terminalOfKey(e);
+  return tab?.view?.body.ownerDocument === document ? tab : null;
+};
+
+/**
+ * The terminal a key was pressed in, for a shortcut that changes it (closes, renames, broadcasts from it): one of a
+ * workspace's own. A team member's belongs to its run, which closes and names it; Scratch has no workspace.
  * @param {KeyboardEvent} e
  */
 const terminalToChange = e => {
   const tab = terminalOfKey(e);
-  return tab && !tab.team ? tab : null;
+  return tab && !tab.team && wsById(tab.wsId) ? tab : null;
 };
+
+/**
+ * Whether a key was pressed in the terminal its workspace has in front (or outside any), for a shortcut that works
+ * beside it: a split beside a team member's would land beside another terminal.
+ * @param {KeyboardEvent} e
+ */
+const keyOnFocused = e => terminalOfKey(e) === focusedTab();
 
 /**
  * What each shortcut of the keymap does (keymap.js; its keys are Settings › Keyboard's), given the key pressed. One
@@ -360,15 +377,15 @@ const terminalToChange = e => {
 const RUN = {
   [KEY_ID.newTerminal]: commands.newTerminal,
   [KEY_ID.closeTerminal]: e => closeIfAny(terminalToChange(e)), [KEY_ID.renameTerminal]: e => renameIfAny(terminalToChange(e)),
-  [KEY_ID.splitRight]: commands.splitRight, [KEY_ID.splitDown]: commands.splitDown,
+  [KEY_ID.splitRight]: e => void (keyOnFocused(e) && commands.splitRight()), [KEY_ID.splitDown]: e => void (keyOnFocused(e) && commands.splitDown()),
   [KEY_ID.broadcastWorkspace]: e => toggleBroadcast(terminalToChange(e)),
   [KEY_ID.newWorkspace]: commands.newWorkspace, [KEY_ID.toggleSidebar]: commands.toggleSidebar, [KEY_ID.nextNeedingMe]: commands.nextNeedingMe,
   [KEY_ID.inbox]: commands.inbox, [KEY_ID.search]: commands.search, [KEY_ID.commandHistory]: commands.commandHistory,
   [KEY_ID.previousPrompt]: e => jumpToPrompt(terminalOfKey(e), -1), [KEY_ID.nextPrompt]: e => jumpToPrompt(terminalOfKey(e), 1),
   [KEY_ID.goTo]: commands.goTo,
-  [KEY_ID.settings]: commands.settings, [KEY_ID.hints]: e => toggleHints(terminalOfKey(e)), [KEY_ID.scratch]: toggleScratch, [KEY_ID.notepad]: toggleNotepadFromKeys, [KEY_ID.todo]: toggleTodo,
+  [KEY_ID.settings]: commands.settings, [KEY_ID.hints]: e => toggleHints(hintsTerminal(e)), [KEY_ID.scratch]: toggleScratch, [KEY_ID.notepad]: toggleNotepadFromKeys, [KEY_ID.todo]: toggleTodo,
   [KEY_ID.schedules]: toggleSchedules, [KEY_ID.clips]: toggleClips, [KEY_ID.snippets]: toggleSnippetPick, [KEY_ID.suggestions]: e => toggleSuggestions(terminalOfKey(e)),
-   [KEY_ID.files]: () => toggleFiles(), [KEY_ID.git]: e => openGitHere(terminalOfKey(e)),
+   [KEY_ID.files]: e => toggleFiles(terminalOfKey(e) ?? undefined), [KEY_ID.git]: e => openGitHere(terminalOfKey(e)),
   [KEY_ID.selectAll]: e => selectAllShown(terminalOfKey(e)),
   [KEY_ID.agentChanges]: e => {
     if (!changeShortcutOn()) return false;
