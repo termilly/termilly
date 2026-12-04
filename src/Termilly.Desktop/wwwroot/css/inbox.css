@@ -267,3 +267,7 @@ body.maximized .icon-maximize { display: none; }
 .edge.ne { top: 0; right: 0; cursor: nesw-resize; }
 .edge.sw { bottom: 0; left: 0; cursor: nesw-resize; }
 body.maximized .edge { display: none; }
+/* A finished agent's last reply (js/inboxfinished.js). */
+.dialog.inbox-finished { display: flex; flex-direction: column; width: 620px; max-height: calc(100vh - 48px); }
+.inbox-finished-text { flex: 0 1 auto; min-height: 0; margin: 12px 0 0; padding: 10px 12px; overflow: auto; border: 1px solid var(--border); border-radius: calc(6px * var(--corners)); -webkit-user-select: text; user-select: text; }
+.dialog.inbox-finished .dialog-actions { margin-top: 14px; }

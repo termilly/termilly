@@ -2,7 +2,7 @@
 // Agent teams in the notification center (js/inboxpanel.js): what waits on the user in a run (a plan, a question, a
 // task to accept, a member that stopped without a report) is a Needs you row, answered right there; a run's history
 // rows (js/teamevents.js) keep their buttons (Show the summary, Retry, Go on) while their ask is open. A row names its
-// run and who in it said it; a click on it opens the run's page.
+// run and who in it said it; a click on it opens the run's page, on its Summary for what finished.
 
 import { escapeHtml } from './ui.js';
 import { emit, EVENTS } from './store.js';
@@ -16,13 +16,13 @@ import { planCardHtml } from './teamplan.js';
 import { abortRun } from './teamplanact.js';
 import { teamAsks } from './inbox.js';
 import { STATUS } from './inboxhistory.js';
-import { whoOf, teamAskKey, TEAM_OPEN } from './teamevents.js';
+import { whoOf, teamAskKey, TEAM_OPEN, TEAM_SUMMARY } from './teamevents.js';
 import { ageHtml, dotHtml, teamFromHtml } from './inboxrows.js';
 import { DOT } from './inboxgroups.js';
 
 /** Open a run's page, or its Summary: buttons' actions besides TEAM_ACTION. */
 const OPEN = TEAM_OPEN;
-const SUMMARY = 'summary';
+const SUMMARY = TEAM_SUMMARY;
 
 /** A reply's button, and its field's hint where nothing more is to say. */
 const REPLY = 'Reply';
