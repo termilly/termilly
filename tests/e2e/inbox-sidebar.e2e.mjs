@@ -114,10 +114,12 @@ step('Done keeps a finish after its agent goes on, and each tab shows its group,
   assert.deepEqual(saved, ['done', 'error'], 'Done and Errors are saved');
 });
 
-step('a finish watched as it happens is in Done, seen, isn\'t counted, and stays bright until clicked', async () => {
+step('a finish watched as it happens is in Done, seen, counted with the rest, and stays bright until clicked', async () => {
   await agentSays('ends', { state: 'done', message: 'Watched', unread: false });
   await app.waitFor('.inbox-feed .inbox-row', { text: 'Watched' });
-  assert.equal((await counts()).tabs.done, '1');
+  // A tab counts every row it lists, read or not.
+  const doneRows = await app.eval(async t => (await t.import('store.js')).state.inbox.history.filter(r => r.status === 'done').length);
+  assert.equal((await counts()).tabs.done, String(doneRows));
   const key = await app.eval(t => [...t.$$('.inbox-feed .inbox-row')].find(r => r.textContent.includes('Watched'))?.dataset.key);
   const watched = `.inbox-feed .inbox-row[data-key="${key}"]`;
   await app.waitFor(`${watched}:not(.seen)`, { text: 'Watched' });
@@ -127,8 +129,8 @@ step('a finish watched as it happens is in Done, seen, isn\'t counted, and stays
   const fails = await rowOf('fails');
   assert.equal(await app.eval((t, s) => t.$(s).classList.contains('seen'), fails), false, 'the error is bright before');
   await app.click(`${fails} .inbox-item`);
-  await until(async () => (await counts()).tabs.errors === '', 'the error is seen once opened');
   await app.waitFor(`${fails}.seen`);
+  assert.equal((await counts()).tabs.errors, '1', 'an opened error is still counted: the tab lists it');
 });
 
 step('a group folds away and back, and stays folded', async () => {
