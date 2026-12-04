@@ -13,7 +13,7 @@ import {
 import { ICONS, tabBadgeHtml, activityHtml } from './ui.js';
 import { openTerminal, disposeTerminal, bufferLines, scheduleFit, prepareStart, holdBack, isHeld } from './terminals.js';
 import { wake, restAside } from './hibernate.js';
-import { byId, find, targetOf, WORKSPACE_ID, CANVAS_2D, dragPointer, onMiddleClick, opensMenu, keepingSelectionIn } from './dom.js';
+import { byId, find, targetOf, WORKSPACE_ID, CANVAS_2D, dragPointer, onMiddleClick, opensMenu, keepingSelectionIn, fullNameWhenCut } from './dom.js';
 import { ENV_CLASS, ENV_COLOR } from './environments.js';
 import { detach, closeWindow, focusWindow, setWindowTitle, OFFSET_PX, MIN_WIDTH_PX } from './windows.js';
 import { followGpu } from './gpu.js';
@@ -31,6 +31,8 @@ export const NO_WORKSPACES = 'workspaceless';
 const TAB_HIDDEN = 'tab-hidden';
 /** A tab in a group's strip. */
 const STRIP_TAB = 'strip-tab';
+/** A strip tab's name (cut with an ellipsis when it's long). */
+const STRIP_NAME = '.strip-name';
 /** The body's class while a pane is dragged, and the dragged pane's own. */
 const DRAGGING_PANE = 'dragging-pane';
 const DRAG_SOURCE = 'drag-source';
@@ -1139,6 +1141,7 @@ function stripTab(tab) {
   onMiddleClick(el, () => closeTab(tab));
   el.addEventListener('mousedown', e => { if (e.button === 1) e.preventDefault(); });
   wireDrag(tab, el);
+  fullNameWhenCut(find(el, STRIP_NAME), el);
   updateStripTab(tab, el);
   return el;
 }
@@ -1148,8 +1151,7 @@ function stripTab(tab) {
  * @param {HTMLElement} el
  */
 function updateStripTab(tab, el) {
-  find(el, '.strip-name').textContent = tabTitle(tab);
-  el.title = tabTitle(tab);
+  find(el, STRIP_NAME).textContent = tabTitle(tab);
   const activity = activityOf(tab);
   if (activity) el.dataset.activity = activity.kind; else delete el.dataset.activity;
   // Only touched when they change, so a spinner isn't restarted by every update.
