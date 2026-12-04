@@ -3,8 +3,8 @@
 // flashes once, as a pane does when a notification takes the user to it (js/arrived.js). Minimal: a tab on the right
 // edge of the terminals has a dot per notification, coloured by kind; one that needs the user or failed peeks out of it
 // for a few seconds. A click on the tab opens the center, on the peek opens it at that notification. Only what needs
-// the user or failed alerts; the rest only adds a dot. With Settings › Notifications › Open the center on, an alert
-// opens the center instead, leaving the keys where the user types.
+// the user or failed alerts; the rest only adds a dot. With the center's own switch on (js/inboxautoopen.js), an
+// alert opens the center instead, leaving the keys where the user types.
 
 import { state, on, emit, wsById, tabTitle, getSetting, EVENTS } from './store.js';
 import { allNotes, watchNotes, teamAsks, questionUnread, button } from './inbox.js';
@@ -16,6 +16,7 @@ import { nameOf } from './teamviews.js';
 import { DOT } from './inboxgroups.js';
 import { toggleInbox, watchInboxOpen, inboxShown } from './inboxpanel.js';
 import { flash } from './arrived.js';
+import { OPEN_SETTING } from './inboxautoopen.js';
 import { isMinimal } from './panebar.js';
 import { byId, WORKSPACE_ID } from './dom.js';
 import { escapeHtml, tabBadgeHtml, cssColor, ICONS } from './ui.js';
@@ -37,8 +38,6 @@ const BUTTON_FLASH_MS = 1300;
 const MAX_DOTS = 8;
 const AGENT_NAME = 'An agent';
 const TAB_TITLE = 'Notification center (Ctrl+Alt+A)';
-/** On: an alert opens the center (Settings › Notifications). */
-const OPEN_SETTING = 'notifications.openCenter';
 
 const edge = document.createElement('div');
 edge.className = 'inbox-edge';
