@@ -36,10 +36,11 @@ const MOVING = 'moving-bar';
 const DRAGGED = 'moving';
 /** The title bar's class when it has no room for the app's name beside a group (app.css). */
 const TIGHT = 'tight';
-/** The buttons that move on their own, by their names in the saved places (store.js toolPlaces) and their groups' ids. */
-const TOOLS = Object.freeze([
-  ['newTerminal', '#new-terminal-tools'], ['splitRight', '#split-right-tools'], ['splitDown', '#split-down-tools'],
-]);
+/**
+ * The groups besides the rest, by their names in the saved places (store.js toolPlaces) and their ids: New terminal
+ * with the two splits, which always move together.
+ */
+const TOOLS = Object.freeze([['terminal', '#terminal-tools']]);
 
 /** The rest's name in the saved order of the groups (store.js toolOrder). */
 const REST = 'rest';
@@ -48,7 +49,7 @@ const REST = 'rest';
 class Bar {
   /**
    * @param {HTMLElement} el
-   * @param {string | null} tool the button's name in the saved places of single buttons, null for the rest
+   * @param {string | null} tool the group's name in the saved places of groups besides the rest, null for the rest
    */
   constructor(el, tool) {
     this.el = el;

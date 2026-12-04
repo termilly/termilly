@@ -177,7 +177,7 @@ export const state = {
   files: { open: false },
   /** @type {ToolbarState} */
   toolbar: {},
-  /** New terminal and the two splits, which dock one by one, by name: where the rest were until moved (js/toolbar.js). @type {Record<string, ToolbarState>} */
+  /** New terminal with the two splits, which dock together on their own, by name: where the rest were until moved (js/toolbar.js). @type {Record<string, ToolbarState>} */
   toolPlaces: {},
   /** The groups of the title bar's buttons by name, in the order they sit when kept at the same place (js/toolbar.js). @type {string[]} */
   toolOrder: [],
