@@ -6,7 +6,7 @@
 // a reply, a run's ask its button; a click on a row goes to its terminal or run, and the panel stays. One column at
 // any width, so a resize never redraws it.
 
-import { state, persist, on, emit, EVENTS } from './store.js';
+import { state, persist, on, emit, getSetting, EVENTS } from './store.js';
 import { allNotes, watchNotes, clear, markOpened, restoreHistory, tabCounts, button } from './inbox.js';
 import { answerAgent, ANSWER } from './agentanswer.js';
 import { answerQuestion } from './questions.js';
@@ -26,6 +26,8 @@ import { byId, targetOf, dockRight, fillDockedPanel, titleIconHtml, WORKSPACE_ID
 import { SECOND_MS } from './util.js';
 import { teamAskEntries, teamRowExtraHtml, teamFeedClick, keepTeamDraft } from './teaminbox.js';
 import { INBOX_TAB, shownTab, tabsHtml } from './inboxtabs.js';
+import { OPEN_SETTING, AUTO_OPEN_ACTION, autoOpenButtonHtml } from './inboxautoopen.js';
+import { setSetting } from './preferences.js';
 
 const ACTION = Object.freeze({ clearAll: 'clearAll', close: 'close' });
 /** A row, its main button, a text box in it, and the list of groups. */
@@ -137,6 +139,7 @@ function draw() {
       ${titleIconHtml(button)}
       <span class="files-title">Notifications <span class="files-ws">${all.length}</span></span>
       <span class="files-tools">
+        ${autoOpenButtonHtml(Boolean(getSetting(OPEN_SETTING)), ICONS.pin)}
         <button class="pane-btn" data-inbox="${ACTION.clearAll}" data-f="${ACTION.clearAll}" title="Clear all"${all.some(e => !e.waiting) ? '' : ' disabled'}>${ICONS.trash}</button>
         <button class="pane-btn" data-inbox="${ACTION.close}" data-f="${ACTION.close}" title="Close (${KEYS_TEXT})">${ICONS.close}</button>
       </span>
@@ -279,6 +282,7 @@ function onAction(el) {
   else if (el.dataset.clearGroup) clearGroup(el.dataset.clearGroup);
   else if (el.dataset.inbox === ACTION.clearAll) clear(null);
   else if (el.dataset.inbox === ACTION.close) toggleInbox();
+  else if (el.dataset.inbox === AUTO_OPEN_ACTION) setSetting(OPEN_SETTING, !getSetting(OPEN_SETTING));
   else if (el.dataset.run) emit(EVENTS.openSchedules, { runId: el.dataset.run });
   else if (el.dataset.tab) {
     const tab = state.tabs.get(el.dataset.tab);
@@ -348,6 +352,7 @@ panel.addEventListener('keydown', e => {
 button.addEventListener('click', () => toggleInbox());
 watchNotes(draw);
 on(EVENTS.teams, () => draw());
+on(EVENTS.settings, () => draw());
 
 // A question's desktop notification or Minimal's peek was clicked (js/questions.js, js/inboxalert.js): the panel opens
 // on All with its group unfolded, scrolled to it. A run's page asks for what waits on you (js/teamrun.js): Needs you.
