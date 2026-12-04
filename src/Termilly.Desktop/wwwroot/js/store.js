@@ -127,7 +127,7 @@ export const getSetting = path => {
  */
 
 /**
- * The title bar's buttons (js/toolbar.js): the edge of the window they're docked on (top unless moved), and where along
+ * A group of the title bar's buttons (js/toolbar.js): the edge of the window it's docked on (top unless moved), and where along
  * it, from 0 at its start (left or top) to 1 at its end; on the top edge, which side of the search box (right unless moved).
  * @typedef {{ side?: string, at?: number, beside?: string }} ToolbarState
  */
@@ -177,6 +177,10 @@ export const state = {
   files: { open: false },
   /** @type {ToolbarState} */
   toolbar: {},
+  /** New terminal and the two splits, which dock one by one, by name: where the rest were until moved (js/toolbar.js). @type {Record<string, ToolbarState>} */
+  toolPlaces: {},
+  /** The groups of the title bar's buttons by name, in the order they sit when kept at the same place (js/toolbar.js). @type {string[]} */
+  toolOrder: [],
   /** @type {DockState} */
   dock: {},
   /** @type {PaneBarState} */
@@ -918,6 +922,8 @@ function serialize() {
     inbox: state.inbox,
     files: state.files,
     toolbar: state.toolbar,
+    toolPlaces: state.toolPlaces,
+    toolOrder: state.toolOrder,
     dock: state.dock,
     paneBar: state.paneBar,
     windowPlaces: state.windowPlaces,
@@ -954,6 +960,8 @@ export function lastFolderOf(tab) {
  */
 function restorePanels(saved) {
   if (saved.toolbar && typeof saved.toolbar === 'object') state.toolbar = { ...saved.toolbar };
+  if (saved.toolPlaces && typeof saved.toolPlaces === 'object') state.toolPlaces = { ...saved.toolPlaces };
+  if (Array.isArray(saved.toolOrder)) state.toolOrder = saved.toolOrder.filter((/** @type {unknown} */ name) => typeof name === 'string');
   if (saved.dock && typeof saved.dock === 'object') state.dock = { ...saved.dock };
   if (saved.paneBar && typeof saved.paneBar === 'object') state.paneBar = { ...saved.paneBar };
   if (saved.todo && typeof saved.todo === 'object') state.todo = { ...state.todo, ...saved.todo };
