@@ -12,9 +12,10 @@ import { state, persist } from './store.js';
 import { showMenu, closeAll } from './popups.js';
 import { scheduleFit } from './terminals.js';
 import { find, targetOf, isAcross, nearestEdge, swallowNextClick, DOCK_SIDE } from './dom.js';
-import { BESIDE, DEFAULT_AT, LEFT_AT, fraction, placeOf, ownOrFollow, sameSpot, inOrder, passing } from './barplace.js';
+import { BESIDE, DEFAULT_AT, LEFT_AT, fraction, placeOf, seeded, sameSpot, inOrder, passing } from './barplace.js';
 
 /** @typedef {import('./barplace.js').BarPlace} BarPlace */
+/** @typedef {import('./store.js').ToolbarState} ToolbarState */
 /** @typedef {{ across: boolean, start: number, room: number, natural: number, length: number }} Track */
 
 /** How far the pointer goes with a button held before it drags the group instead of clicking the button (px). */
@@ -34,27 +35,32 @@ const MOVING = 'moving-bar';
 const DRAGGED = 'moving';
 /** The title bar's class when it has no room for the app's name beside a group (app.css). */
 const TIGHT = 'tight';
-/** Where each group's place is kept in the saved state. */
-const KEY = Object.freeze({ terminal: 'terminalBar', main: 'toolbar' });
+/** The buttons that move on their own, by their names in the saved places (store.js toolPlaces) and their groups' ids. */
+const TOOLS = Object.freeze([
+  ['newTerminal', '#new-terminal-tools'], ['splitRight', '#split-right-tools'], ['splitDown', '#split-down-tools'],
+]);
 
 /** A group of the title bar's buttons, and where it's kept. */
 class Bar {
   /**
    * @param {HTMLElement} el
-   * @param {'terminalBar' | 'toolbar'} key
+   * @param {string | null} tool the button's name in the saved places of single buttons, null for the rest
    */
-  constructor(el, key) {
+  constructor(el, tool) {
     this.el = el;
-    this.key = key;
+    this.tool = tool;
     /** How far it's moved along its edge from where the layout puts it (px). */
     this.shift = 0;
   }
 
   /** Its saved place, as kept. */
-  get saved() { return state[this.key]; }
+  get saved() { return this.tool === null ? state.toolbar : state.toolPlaces[this.tool]; }
 
-  /** @param {import('./store.js').ToolbarState} to */
-  set saved(to) { state[this.key] = to; }
+  /** @param {ToolbarState} to */
+  set saved(to) {
+    if (this.tool === null) state.toolbar = to;
+    else state.toolPlaces = { ...state.toolPlaces, [this.tool]: to };
+  }
 
   /** Its place, with what's missing made the default. */
   get place() { return placeOf(this.saved); }
@@ -78,8 +84,8 @@ const strips = /** @type {Record<string, HTMLElement>} */ (Object.fromEntries(
   [.../** @type {NodeListOf<HTMLElement>} */ (document.querySelectorAll('.bar-dock'))].map(el => [el.dataset.side, el])));
 /** The groups, in the order they sit in when kept in the same spot at the same place. */
 const bars = Object.freeze([
-  new Bar(find(document, '#terminal-tools'), KEY.terminal),
-  new Bar(find(document, '#main-tools'), KEY.main),
+  ...TOOLS.map(([tool, id]) => new Bar(find(document, id), tool)),
+  new Bar(find(document, '#main-tools'), null),
 ]);
 /**
  * Where they live instead of their edges, and the edge that place is on: Minimal's floating dock (js/dock.js), or
@@ -103,8 +109,13 @@ const barsIn = parent => bars.filter(b => b.el.parentElement === parent);
 /** Whether one group is ahead of another in the page. @param {Element} a @param {Element} b */
 const comesFirst = (a, b) => !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
 
-/** The groups in the order they're in the page now, so groups kept at the same place stay as they are. */
-const asInPage = () => [...bars].sort((a, b) => (comesFirst(a.el, b.el) ? -1 : 1));
+/**
+ * The groups going into a place, for ties at the same place: those already there as they are, newcomers after them.
+ * @param {HTMLElement} parent
+ */
+const arriving = parent => [...bars].sort((a, b) => (a.el.parentElement === parent) === (b.el.parentElement === parent)
+  ? (comesFirst(a.el, b.el) ? -1 : 1) : (a.el.parentElement === parent ? -1 : 1))
+  .filter(b => parentFor(b.place) === parent);
 
 /**
  * Puts the groups for one spot in it, in their order there; nothing moves that's already right.
@@ -133,7 +144,7 @@ function put() {
   }
   for (const b of bars) b.el.dataset.side = b.place.side;
   for (const parent of new Set(bars.map(b => parentFor(b.place)))) {
-    fill(parent, inOrder(asInPage().filter(b => parentFor(b.place) === parent), b => b.place.at));
+    fill(parent, inOrder(arriving(parent), b => b.place.at));
   }
 }
 
@@ -241,23 +252,30 @@ function follow(bar, ev, grab) {
     put();
   }
   bar.saved = { ...bar.saved, at: atFor(bar, ev, grab) };
-  const other = barsIn(/** @type {HTMLElement} */ (bar.el.parentElement)).find(b => b !== bar);
-  if (other) settle(bar, other);
+  settle(bar);
   slide();
 }
 
 /**
- * A dragged group meeting another on its edge: past it, it goes to its other side; partway, it stays on its own side
- * pressed against it, so it neither covers it nor jumps back and forth.
+ * A dragged group meeting others on its edge: past one, it goes to its other side and on to the next; partway, it
+ * stays on its own side pressed against it, so it neither covers it nor jumps back and forth.
  * @param {Bar} bar
- * @param {Bar} other
  */
-function settle(bar, other) {
-  const t = track(bar);
-  const box = other.el.getBoundingClientRect();
-  const step = t.room ? (t.across ? box.width : box.height) / t.room : 0;
-  bar.saved = { ...bar.saved, at: passing(bar.place.at, other.place.at, step, comesFirst(bar.el, other.el)) };
-  put();
+function settle(bar) {
+  for (;;) {
+    const group = barsIn(/** @type {HTMLElement} */ (bar.el.parentElement));
+    const i = group.indexOf(bar);
+    const ahead = group[i - 1], behind = group[i + 1];
+    const at = bar.place.at;
+    const other = ahead && at < ahead.place.at ? ahead : behind && at > behind.place.at ? behind : null;
+    if (!other) return;
+    const t = track(bar);
+    const box = other.el.getBoundingClientRect();
+    const step = t.room ? (t.across ? box.width : box.height) / t.room : 0;
+    bar.saved = { ...bar.saved, at: passing(at, other.place.at, step, other === behind) };
+    put();
+    if (barsIn(/** @type {HTMLElement} */ (bar.el.parentElement)).indexOf(bar) === i) return;
+  }
 }
 
 /**
@@ -335,11 +353,13 @@ export function setToolbarHost(to) {
 }
 
 /**
- * Puts them where they were left (main.js, once the saved state is in). The terminal buttons, never moved on their
- * own yet, start where the rest are kept, as they were part of them.
+ * Puts them where they were left (main.js, once the saved state is in). A button with no place of its own yet
+ * (settings from before it could move alone) starts where the rest are, and that's saved as its own.
  */
 export function initToolbar() {
-  state.terminalBar = { ...ownOrFollow(state.terminalBar, state.toolbar) };
+  const unplaced = bars.filter(b => b.tool !== null && !b.saved?.side);
+  for (const b of unplaced) b.saved = seeded(b.saved, state.toolbar);
   put();
   slide();
+  if (unplaced.length) persist();
 }

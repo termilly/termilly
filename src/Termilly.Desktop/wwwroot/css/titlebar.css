@@ -87,8 +87,10 @@ body:not([data-sidebar="open"]) .crumb { opacity: 1; transform: none; }
   margin: 0 8px;
   background: var(--border-strong);
 }
-/* Between the two groups (js/toolbar.js), terminal buttons and the rest, where one follows the other. */
-.toolbar + .toolbar::before { content: ""; flex: none; align-self: center; width: 1px; height: 18px; margin: 0 6px 0 8px; background: var(--border-strong); }
+/* The groups (js/toolbar.js) side by side: the single buttons (New terminal, the splits) as close as in one bar, a
+   divider between them and the rest. */
+.tool-group + .tool-group { margin-left: 2px; }
+:is(.tool-group + .toolbar:not(.tool-group), .toolbar:not(.tool-group) + .tool-group)::before { content: ""; flex: none; align-self: center; width: 1px; height: 18px; margin: 0 6px 0 8px; background: var(--border-strong); }
 
 /* The title bar's buttons docked on another edge of the window (js/toolbar.js): a strip of their own there, beside the
    sidebar and the terminals or under them. They slide along it (a transform, so the layout doesn't move). */
@@ -101,6 +103,7 @@ body:not([data-sidebar="open"]) .crumb { opacity: 1; transform: none; }
 .bar-dock .toolbar { flex: none; }
 .toolbar[data-side="left"], .toolbar[data-side="right"] { flex-direction: column; }
 :is(.toolbar[data-side="left"], .toolbar[data-side="right"]) + .toolbar::before { width: 18px; height: 1px; margin: 8px 0 6px; }
+:is(.toolbar[data-side="left"], .toolbar[data-side="right"]).tool-group + .tool-group { margin: 2px 0 0; }
 /* With none of them right of the search box, the divider between them and the window's buttons has nothing to divide. */
 #titlebar .tb-right:not(:has(> .toolbar)) > .separator { display: none; }
 /* Left of the search box, the left column keeps their room and the search box moves right, as it moves left for them on

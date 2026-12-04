@@ -177,8 +177,8 @@ export const state = {
   files: { open: false },
   /** @type {ToolbarState} */
   toolbar: {},
-  /** New terminal and the splits, which dock on their own: where the rest are until moved (js/toolbar.js). @type {ToolbarState} */
-  terminalBar: {},
+  /** New terminal and the two splits, which dock one by one, by name: where the rest were until moved (js/toolbar.js). @type {Record<string, ToolbarState>} */
+  toolPlaces: {},
   /** @type {DockState} */
   dock: {},
   /** @type {PaneBarState} */
@@ -920,7 +920,7 @@ function serialize() {
     inbox: state.inbox,
     files: state.files,
     toolbar: state.toolbar,
-    terminalBar: state.terminalBar,
+    toolPlaces: state.toolPlaces,
     dock: state.dock,
     paneBar: state.paneBar,
     windowPlaces: state.windowPlaces,
@@ -957,7 +957,7 @@ export function lastFolderOf(tab) {
  */
 function restorePanels(saved) {
   if (saved.toolbar && typeof saved.toolbar === 'object') state.toolbar = { ...saved.toolbar };
-  if (saved.terminalBar && typeof saved.terminalBar === 'object') state.terminalBar = { ...saved.terminalBar };
+  if (saved.toolPlaces && typeof saved.toolPlaces === 'object') state.toolPlaces = { ...saved.toolPlaces };
   if (saved.dock && typeof saved.dock === 'object') state.dock = { ...saved.dock };
   if (saved.paneBar && typeof saved.paneBar === 'object') state.paneBar = { ...saved.paneBar };
   if (saved.todo && typeof saved.todo === 'object') state.todo = { ...state.todo, ...saved.todo };

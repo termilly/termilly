@@ -2,7 +2,7 @@
 // (src/Termilly.Desktop/wwwroot/js/barplace.js). Run with: node --test tests/js/barplace.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { placeOf, ownOrFollow, sameSpot, inOrder, passing } from '../../src/Termilly.Desktop/wwwroot/js/barplace.js';
+import { placeOf, seeded, sameSpot, inOrder, passing } from '../../src/Termilly.Desktop/wwwroot/js/barplace.js';
 
 test('a group never moved is at the top, right of the search box, at its end', () => {
   assert.deepEqual(placeOf({}), { side: 'top', beside: 'right', at: 1 });
@@ -17,13 +17,21 @@ test('a saved place is kept, and a broken one made the default', () => {
   assert.deepEqual(placeOf({ side: 'right', at: Number.NaN }), { side: 'right', beside: 'right', at: 0 });
 });
 
-test('the terminal buttons start where the rest were kept, until moved on their own', () => {
+test('a button with no place of its own starts where the rest are, spelled out', () => {
   const rest = { side: 'left', at: 0.4 };
-  assert.deepEqual(ownOrFollow({}, rest), rest);
-  assert.deepEqual(ownOrFollow(undefined, rest), rest);
-  assert.notEqual(ownOrFollow({}, rest), rest, 'a copy, so moving the rest later leaves them');
+  assert.deepEqual(seeded({}, rest), { side: 'left', beside: 'right', at: 0.4 });
+  assert.deepEqual(seeded(undefined, rest), { side: 'left', beside: 'right', at: 0.4 });
   const own = { side: 'bottom', at: 0.1 };
-  assert.equal(ownOrFollow(own, rest), own);
+  assert.equal(seeded(own, rest), own);
+});
+
+test('on a fresh profile the seeded place stays its own after the rest move and the app restarts', () => {
+  // First start: nothing saved for either.
+  const button = seeded({}, {});
+  assert.deepEqual(button, { side: 'top', beside: 'right', at: 1 });
+  // The rest are docked on the left, then the app starts again with what was saved.
+  const rest = { side: 'left', beside: undefined, at: 0 };
+  assert.deepEqual(seeded(button, rest), { side: 'top', beside: 'right', at: 1 });
 });
 
 test('on the top edge each side of the search box is its own spot', () => {

@@ -35,13 +35,17 @@ export function placeOf(saved) {
 }
 
 /**
- * The state a group was never moved from: where another is kept, so the terminal buttons stay beside the rest
- * until they're dragged off on their own (settings from before they could be).
+ * A group's saved state, or for one that has none yet (settings from before it could move on its own) where the rest
+ * are now, spelled out in full: saved like that, it's its own from then on, and moving the rest later leaves it.
  * @param {ToolbarState | undefined} own
- * @param {ToolbarState} other
+ * @param {ToolbarState | undefined} rest
  * @returns {ToolbarState}
  */
-export const ownOrFollow = (own, other) => (own?.side ? own : { ...other });
+export function seeded(own, rest) {
+  if (own?.side) return own;
+  const { side, beside, at } = placeOf(rest);
+  return { side, beside, at };
+}
 
 /**
  * Two places that are the same spot: the same edge, and on the top edge the same side of the search box.
