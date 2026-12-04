@@ -200,6 +200,8 @@ interface NotificationSettings {
   error: boolean;
   done: boolean;
   jumpHotkey: boolean;
+  /** The notification center opens when something needs the user or fails; off, only its button flashes. */
+  openCenter: boolean;
   /** The sound (wwwroot/sounds, js/sounds.js) when an agent needs the user or wants attention; Off by choosing none. */
   soundNeedsInput: string;
   soundError: string;

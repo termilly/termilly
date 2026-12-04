@@ -102,6 +102,8 @@ const NOTIFICATIONS = {
         ? '<span class="warn">Another app uses Ctrl Alt J. Inside Termilly, Ctrl Shift J works.</span>'
         : 'Ctrl Alt J, bringing Termilly forward. Inside it: Ctrl Shift J.',
       toggle('notifications.jumpHotkey'), { keywords: 'global shortcut hotkey jump ctrl alt j' }))
+    + group('Notification center', row('Open it when an agent needs you or fails', '',
+      toggle('notifications.openCenter'), { keywords: 'notification center sidebar open show automatically new' }))
     + group('Sounds', row('Agent needs you', '', soundPicker('notifications.soundNeedsInput'), { keywords: 'sound ping beep audio agent waits' })
       + row('Agent stopped with an error', '', soundPicker('notifications.soundError'), { keywords: 'sound ping audio error' })
       + row('Agent finished', '', soundPicker('notifications.soundDone'), { keywords: 'sound ping audio done finished' })

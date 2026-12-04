@@ -173,6 +173,11 @@ export function toggleInbox() {
   /** @type {HTMLElement | null} */ (panel.querySelector(ITEM))?.focus();
 }
 
+/** Opens the notification center without taking the keys from where the user types (js/inboxalert.js). */
+export function showInbox() {
+  if (panel.hidden) setOpen(true);
+}
+
 /**
  * The panel as it was left when Termilly closed: open or not, its width, its tab and what's kept (main.js, once the
  * saved state is in).
