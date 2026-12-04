@@ -26,6 +26,8 @@ export const DOING = Object.freeze({ starting: 'Starting', notStarted: 'Not star
 const TERMILLY = 'Termilly';
 /** After its trip, how long a chip stays before it goes (ms). */
 const CHIP_LINGER_MS = 200;
+/** The run's goal over its Map and Line: it scrolls, and keeps its place through a redraw. */
+const INTRO_GOAL = 'tm-intro-goal';
 /** How many of the newest messages travel when the Map is drawn (the rest were seen on their way already). */
 const RECENT = 4;
 /** How long a message takes to travel its route (ms). */
@@ -127,13 +129,42 @@ export function drawMap(el, run, seen, youAsked) {
   // A row's cards share its width: everyone but the hub is in it.
   const across = Math.max(ROW_AT_LEAST, run.members.length - (hub === TEAM_PARTY.you ? 0 : 1));
   const width = `min(${CARD_MAX_PX}px, calc(${100 / (across + 1)}% - ${CARD_GAP_PX}px))`;
-  el.innerHTML = `<div class="tm-canvas"><svg class="tm-routes">${lines}${near.map(reviewLabel).join('')}</svg>${apart.map(bracketHtml).join('')}${run.members.map(m => card(m, at.get(m.id) ?? [PLACE.middle, PLACE.row], width)).join('')}
+  const goalAt = goalScrolled(el, run);
+  el.innerHTML = `${introHtml(run)}<div class="tm-canvas"><svg class="tm-routes">${lines}${near.map(reviewLabel).join('')}</svg>${apart.map(bracketHtml).join('')}${run.members.map(m => card(m, at.get(m.id) ?? [PLACE.middle, PLACE.row], width)).join('')}
     ${youCard(at.get(TEAM_PARTY.you) ?? [PLACE.middle, PLACE.top], youAsked)}</div>
     <div class="tm-mapfoot"><div class="tm-legend">${Object.entries(KIND_LABEL).map(([k, label]) => `<span><i style="background:${KIND_COLOR[k]}"></i>${label}</span>`).join('')}</div></div>`;
+  scrollGoal(el, goalAt);
   const canvas = /** @type {HTMLElement} */ (el.querySelector('.tm-canvas'));
   // Termilly's own messages have no card: they come from and go to yours.
   const cardOf = (/** @type {string} */ id) => (at.has(id) ? id : TEAM_PARTY.you);
   for (const msg of run.messages.slice(seen).slice(-RECENT)) travel(canvas, trip(at, hub, cardOf(msg.from), cardOf(msg.to)), msg);
+}
+
+/**
+ * What the run is about, over its Map and Line: its title, and its goal when that says more than the title (the host
+ * names a run by its goal's first line).
+ * @param {import('./teamstate.js').TeamRun} run
+ */
+function introHtml(run) {
+  const goal = run.goal.trim();
+  const more = goal.replace(/[.:]+$/, '') !== run.name;
+  return `<div class="tm-intro"><div class="tm-intro-title">${escapeHtml(run.name)}</div>${more ? `<div class="${INTRO_GOAL}" data-run="${escapeHtml(run.id)}">${escapeHtml(goal)}</div>` : ''}</div>`;
+}
+
+/**
+ * How far the goal was scrolled, when it's the same run's: a redraw as the run moves on keeps your place in it.
+ * @param {HTMLElement} el
+ * @param {import('./teamstate.js').TeamRun} run
+ */
+function goalScrolled(el, run) {
+  const goal = /** @type {HTMLElement | null} */ (el.querySelector(`.${INTRO_GOAL}`));
+  return goal?.dataset.run === run.id ? goal.scrollTop : 0;
+}
+
+/** @param {HTMLElement} el @param {number} top */
+function scrollGoal(el, top) {
+  const goal = el.querySelector(`.${INTRO_GOAL}`);
+  if (goal) goal.scrollTop = top;
 }
 
 /**
@@ -194,7 +225,9 @@ export function drawLine(el, run) {
     return `<div class="tm-col"><div class="tm-col-head">${stage.name} <span class="tm-count">${tasks.length}</span></div>${cards}</div>`;
   }).join('');
   const last = run.messages.at(-1);
-  el.innerHTML = `<div class="tm-line">${columns}</div>${last ? `<div class="tm-now"><b>Now</b> ${escapeHtml(nameOf(run, last.from))} to ${escapeHtml(nameOf(run, last.to))}: ${escapeHtml(last.text)}</div>` : ''}`;
+  const goalAt = goalScrolled(el, run);
+  el.innerHTML = `${introHtml(run)}<div class="tm-line">${columns}</div>${last ? `<div class="tm-now"><b>Now</b> ${escapeHtml(nameOf(run, last.from))} to ${escapeHtml(nameOf(run, last.to))}: ${escapeHtml(last.text)}</div>` : ''}`;
+  scrollGoal(el, goalAt);
 }
 
 /** What a task's state reads as. @param {string} state */
