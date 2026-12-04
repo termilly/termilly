@@ -93,3 +93,24 @@ step('Restart starts a new shell in the same terminal, the output kept and the s
   assert.ok(all.includes(KEPT), 'the output before it is kept');
   assert.ok(!all.includes('process exited'), 'the old shell\'s end isn\'t told');
 });
+
+step('an agent waiting to resume after the background host is typed after a restart too, and a serial port has no Restart', async () => {
+  await app.eval(async t => {
+    const { state } = await t.import('store.js');
+    const tab = [...state.tabs.values()][0];
+    tab.start = { ...tab.start, afterHost: 'echo RESUMED-$((40+2))' };
+  });
+  await menu('Restart');
+  await until(async () => /^RESUMED-42/m.test(await text()), 'the agent\'s command is typed in the new shell');
+  const serial = await app.eval(async t => {
+    const { state } = await t.import('store.js');
+    const { canStartOver } = await t.import('reconnect.js');
+    const tab = [...state.tabs.values()][0];
+    const real = state.profiles;
+    state.profiles = [...real, { id: 'serial-x', name: 'COM9', source: 'serial' }];
+    const can = canStartOver({ ...tab, profile: 'serial-x' });
+    state.profiles = real;
+    return can;
+  });
+  assert.equal(serial, false);
+});

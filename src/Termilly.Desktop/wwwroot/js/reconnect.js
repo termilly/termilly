@@ -7,6 +7,7 @@
 // A process that died with the connection can't come back: that's what tmux or screen on the server is for.
 
 import { state, profileOf, tabTitle, lastFolderOf, GROUPS, isSsh } from './store.js';
+import { PROFILE_SOURCE } from './constants.js';
 import { bufferLines, startShell, clearActivity, prepareStart } from './terminals.js';
 import { modal } from './dialogs.js';
 import { escapeHtml } from './ui.js';
@@ -100,14 +101,7 @@ export function reconnect(tab) {
   r.attempt++;
   hideBar(tab);
   /** @type {TabView} */ (tab.view).term.write(`\x1b[90m[reconnecting, attempt ${r.attempt}…]\x1b[0m\r\n`);
-  tab.exited = false;
-  clearActivity(tab);
-  // An agent whose shell ended with the background host resumes after it (snapshot.js resumeAfterHost).
-  // Kept until it's typed, so a reconnect that fails before a prompt doesn't lose it.
-  const agent = tab.start?.afterHost ?? null;
-  const back = resumeCommand(r.cwd, attachFor(tab));
-  prepareStart(tab, { command: back && agent ? `${back}; ${agent}` : back ?? agent });
-  startShell(tab);
+  startAgain(tab, resumeCommand(r.cwd, attachFor(tab)));
   // Connected for a minute: the next drop starts the backoff over.
   clearTimeout(r.reset);
   r.reset = setTimeout(() => { if (tab.reconnect === r && !tab.exited) tab.reconnect = null; }, STABLE_MS);
@@ -139,10 +133,11 @@ const LEAVE_PROGRAM = '\x1b[?1049l\x1b[?1000l\x1b[?1002l\x1b[?1003l\x1b[?1006l\x
 
 /**
  * Whether a terminal can be started over in place: not a tmux pane or another computer's terminal (their shells run
- * there), nor a team member's (its run looks after its agent).
+ * there), nor a team member's (its run looks after its agent), nor a serial port or network console (a new start would
+ * drop the line ending and hex mode picked for it).
  * @param {Tab} tab
  */
-export const canStartOver = tab => !tab.virtual && !tab.team;
+export const canStartOver = tab => !tab.virtual && !tab.team && profileOf(tab)?.source !== PROFILE_SOURCE.serial;
 
 /** The menu's word for starting it over: Reconnect for an SSH terminal, Restart for the rest. @param {Tab} tab */
 export const startOverLabel = tab => (isSsh(tab) ? 'Reconnect' : 'Restart');
@@ -159,10 +154,22 @@ export function startOver(tab) {
   const ssh = isSsh(tab);
   const cwd = lastFolderOf(tab);
   /** @type {TabView} */ (tab.view).term.write(`${LEAVE_PROGRAM}\r\n\x1b[90m[${ssh ? 'reconnecting' : 'restarting'}…]\x1b[0m\r\n`);
+  startAgain(tab, ssh ? resumeCommand(cwd, attachFor(tab)) : null);
+}
+
+/**
+ * Starts the terminal's profile again, its output kept: first `back` (to the folder it was in, and attached), then an
+ * agent whose shell ended with the background host (snapshot.js resumeAfterHost). That one is kept until it's typed,
+ * so a start that fails before a prompt doesn't lose it.
+ * @param {Tab} tab
+ * @param {string | null} back
+ */
+function startAgain(tab, back) {
   tab.exited = false;
   clearActivity(tab);
-  const back = ssh ? resumeCommand(cwd, attachFor(tab)) : null;
-  if (back) prepareStart(tab, { command: back });
+  const agent = tab.start?.afterHost ?? null;
+  const command = back && agent ? `${back}; ${agent}` : back ?? agent;
+  prepareStart(tab, { command });
   startShell(tab);
 }
 
