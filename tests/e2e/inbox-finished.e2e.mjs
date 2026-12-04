@@ -110,14 +110,14 @@ step('a run\'s finished row redraws its own window on the Summary', async () => 
     } });
     (await t.import('teamrunwindows.js')).openRunWindow(id);
   }, RUN);
-  await until(windowOnSummary, on => on === true, 'the window opens on its Summary');
+  await until(async () => (await windowOnSummary()) === true, 'the window opens on its Summary');
   // The user picks Map there.
   await app.eval(async (t, id) => {
     (await t.import('teamrunview.js')).viewOf(id).mode = 'map';
     const { emit, EVENTS } = await t.import('store.js');
     emit(EVENTS.teams);
   }, RUN);
-  await until(windowOnSummary, on => on === false, 'the window shows Map');
+  await until(async () => (await windowOnSummary()) === false, 'the window shows Map');
   await app.click(`.inbox-feed [data-team-act="summary"][data-team-run="${RUN}"]`);
-  await until(windowOnSummary, on => on === true, 'the window is on its Summary again');
+  await until(async () => (await windowOnSummary()) === true, 'the window is on its Summary again');
 });
