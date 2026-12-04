@@ -84,3 +84,33 @@ step('the workspace rows keep their elements while a run changes', async () => {
   await new Promise(resolve => setTimeout(resolve, 500));
   assert.deepEqual(await app.eval(() => globalThis.churn), []);
 });
+
+step('a member\'s finished turn and idle ping send no notification or phone alert; what it asks does', async () => {
+  const sent = () => app.eval(() => globalThis.alertsSent);
+  await app.eval(async t => {
+    const { state, emit, EVENTS } = await t.import('store.js');
+    const { newTab } = await t.import('panes.js');
+    newTab({ name: 'member' });
+    const tab = [...state.tabs.values()].find(x => x.name === 'member');
+    tab.team = { run: 'r1', member: 'b1' };
+    globalThis.alertsSent = [];
+    const real = globalThis.external.sendMessage.bind(globalThis.external);
+    globalThis.external.sendMessage = text => {
+      const { type } = JSON.parse(text);
+      if (type === 'notify' || type === 'phone:alert') globalThis.alertsSent.push(type);
+      real(text);
+    };
+    globalThis.memberSays = agent => {
+      tab.agent = { at: Date.now(), ...agent };
+      emit(EVENTS.agent, tab);
+      emit(EVENTS.tab, tab);
+    };
+  });
+  await app.eval(() => {
+    globalThis.memberSays({ state: 'done', message: 'Turn over', unread: true });
+    globalThis.memberSays({ state: 'attention', message: 'Claude is waiting for your input' });
+  });
+  assert.deepEqual(await sent(), []);
+  await app.eval(() => globalThis.memberSays({ state: 'needs-input', tool: 'Bash', target: 'rm -rf build' }));
+  await until(async () => (await sent()).includes('phone:alert'), 'what it asks goes to the phone');
+});

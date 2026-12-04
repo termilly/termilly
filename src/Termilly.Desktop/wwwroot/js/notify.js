@@ -9,6 +9,7 @@ import { state, on, wsById, tabTitle, isInView, getSetting, EVENTS } from './sto
 import { arriveAt } from './arrived.js';
 import { entryDetail } from './inbox.js';
 import { AGENT_STATE } from './constants.js';
+import { statusOf } from './inboxhistory.js';
 import { windowInFront } from './windowshown.js';
 
 /**
@@ -68,7 +69,7 @@ export const alertReview = (task, summary, tab) => alertTask(task, AGENT_STATE.d
 
 on(EVENTS.agent, tab => {
   const agent = tab.agent;
-  const kind = agent && KINDS[agent.state];
+  const kind = agent && statusOf(agent.state, !!tab.team) !== null && KINDS[agent.state];
   if (!kind) {
     withdraw(tab); // answered, working again, or gone: an old toast would only mislead
     // Nor does an alert held for the phone until the user leaves the PC go now.

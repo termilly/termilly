@@ -26,8 +26,10 @@ test('working, idle and exited are no news', () => {
   for (const s of [AGENT_STATE.working, AGENT_STATE.idle, AGENT_STATE.exited]) assert.equal(statusOf(s, false), null);
 });
 
-test('a team member\'s finished turn is its team\'s business, but its asks and errors are yours', () => {
+test('a team member\'s finished turn and idle ping are its team\'s business, but its asks and errors are yours', () => {
   assert.equal(statusOf(AGENT_STATE.done, true), null);
+  assert.equal(statusOf(AGENT_STATE.attention, true), null);
+  assert.equal(statusOf(AGENT_STATE.attention, false), STATUS.needs);
   assert.equal(statusOf(AGENT_STATE.needsInput, true), STATUS.needs);
   assert.equal(statusOf(AGENT_STATE.error, true), STATUS.error);
 });
