@@ -1131,7 +1131,7 @@ function issueItems(task) {
   return [
     { label: `Open issue #${number} on GitHub`, icon: ICONS.link, action: () => send(PAGE.openUrl, { url }) },
     { label: 'Copy the link', icon: ICONS.copy, action: () => copyOut(url, NAME) },
-    { label: 'Unlink the issue', icon: ICONS.close, title: 'The issue itself stays on GitHub', action: () => updateTask(/** @type {ListRef} */ (current), task.id, { issue: undefined }) },
+    { label: 'Unlink the issue', icon: ICONS.close, title: 'The issue itself stays on GitHub', action: () => void (!locked(task) && updateTask(/** @type {ListRef} */ (current), task.id, { issue: undefined })) },
   ];
 }
 
@@ -1227,6 +1227,7 @@ const folderOfList = () => folderOf(/** @type {ListRef} */ (current));
  * @param {import('./todolist.js').DetailLine} [sub]
  */
 function beginIssue(task, sub) {
+  if (locked(task)) return;
   const folder = folderOfList();
   issue = {
     taskId: task.id, line: sub?.at, title: sub?.text ?? task.text, body: sub ? `Part of: ${task.text}` : issueBody(task),
@@ -1241,9 +1242,10 @@ function beginIssue(task, sub) {
  * @param {TodoTask[]} tasks
  */
 function beginIssues(tasks) {
-  const [first, ...rest] = tasks;
+  const free = tasks.filter(task => !locked(task));
+  const [first, ...rest] = free;
   if (!first) return;
-  issueQueue = { next: rest.map(task => task.id), total: tasks.length };
+  issueQueue = { next: rest.map(task => task.id), total: free.length };
   beginIssue(first);
 }
 
@@ -1251,7 +1253,7 @@ function beginIssues(tasks) {
 function nextIssue() {
   while (issueQueue.next.length) {
     const task = taskById(/** @type {string} */ (issueQueue.next.shift()));
-    if (task && !task.issue) {
+    if (task && !task.issue && !locked(task)) {
       beginIssue(task);
       return true;
     }
@@ -1290,7 +1292,7 @@ function statusMenu(task, at) {
  */
 function acceptTask(task) {
   const ref = current;
-  if (!ref) return;
+  if (!ref || locked(task)) return;
   expanded.delete(task.id);
   setStatus(ref, task.id, TASK_STATUS.done, { review: task.review });
   showToast({
@@ -1306,7 +1308,7 @@ function acceptTask(task) {
  * @param {string} status
  */
 function changeStatus(task, status) {
-  if (!current) return;
+  if (!current || locked(task)) return;
   if (status === TASK_STATUS.done) settled.add(task.id);
   if (status !== TASK_STATUS.progress && task.run) stopRun(task);
   setStatus(current, task.id, status, { review: task.review, terminal: task.terminal, run: task.run });
@@ -1321,7 +1323,7 @@ function changeStatus(task, status) {
  */
 function implementCard(at, task, step) {
   const ref = current;
-  if (!ref) return;
+  if (!ref || locked(task)) return;
   openImplementCard(at, {
     title: step?.text ?? task.text, plan: planOf(ref), agents: agentsFor(ref), reviewers: reviewersAt(ref),
     // A list with no plan of its own yet keeps its first one, unless that's unticked.
@@ -1350,7 +1352,7 @@ function implementCard(at, task, step) {
  * @param {TodoTask} task
  */
 function moreRounds(task) {
-  if (current && !anotherRound(current, task)) showToast({ text: `It can’t go another round here. ${cantImplement(current)}`, state: TOAST.failed });
+  if (current && !locked(task) && !anotherRound(current, task)) showToast({ text: `It can’t go another round here. ${cantImplement(current)}`, state: TOAST.failed });
 }
 
 /**
