@@ -198,8 +198,12 @@ export function logicalLine(term, y) {
     const t = textOf(end);
     const next = textOf(end + 1).trimStart();
     if (!/\S$/.test(t) || !next) return GOES_ON.no;
-    if (t.length >= cols - EDGE) return GOES_ON.word;
-    return t.length + 1 + next.split(' ')[0].length > cols - EDGE ? GOES_ON.space : GOES_ON.no;
+    const word = next.split(' ')[0].length;
+    // A program cuts a word mid-way only when it's longer than a whole row: this row's last word and the next row's
+    // first, taken as one, would be. Shorter, they're two words, the second moved down whole because it didn't fit.
+    const cut = (t.split(' ').pop() ?? '').length + word > cols - EDGE;
+    if (t.length >= cols - EDGE && cut) return GOES_ON.word;
+    return t.length + 1 + word > cols - EDGE ? GOES_ON.space : GOES_ON.no;
   };
   /** @type {Map<number, string>} the rows that went on at a space */
   const spaced = new Map();
