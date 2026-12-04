@@ -157,6 +157,23 @@ public sealed class BackgroundTasksTests : IDisposable
     }
 
     [Fact]
+    public void A_terminal_runs_its_sessions_task_until_it_ends()
+    {
+        _tasks.OnEvent(Event("PostToolUse", TaskId));
+        _output.Reading = new TaskReading("x.output", "Reading files", null);
+        _tasks.Tick();
+
+        Assert.True(_tasks.Runs(Pane, Session));
+        Assert.True(_tasks.Runs(Pane, null));
+        Assert.False(_tasks.Runs(Pane, "another session"));
+        Assert.False(_tasks.Runs("another pane", null));
+
+        _output.Reading = new TaskReading("x.output", "all good", 0);
+        _tasks.Tick();
+        Assert.False(_tasks.Runs(Pane, Session)); // shown a minute more, but over
+    }
+
+    [Fact]
     public void An_ended_task_goes_a_minute_later()
     {
         _tasks.OnEvent(Event("PostToolUse", TaskId));

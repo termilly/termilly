@@ -30,7 +30,7 @@ public sealed class TeamApiTests
 
     private sealed class Quiet : ITeamView, ITeamTodo, ITeamBackgroundWork
     {
-        public bool Runs(string pane) => false;
+        public bool Runs(string pane, string? session) => false;
         public void RunChanged(TeamRun run) { }
         public void NeedsYou(TeamRun run, InboxItem item) { }
         public void SetSteps(string task, IReadOnlyList<RunTask> steps) { }

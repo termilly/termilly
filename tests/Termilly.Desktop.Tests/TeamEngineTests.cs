@@ -132,8 +132,10 @@ public sealed partial class TeamEngineTests
     /// <summary>The panes whose agent has a background command running.</summary>
     private sealed class Background : ITeamBackgroundWork
     {
+        /// <summary>Running commands, as "pane" (any session's) or "pane/session".</summary>
         public HashSet<string> Running { get; } = [];
-        public bool Runs(string pane) => Running.Contains(pane);
+        public bool Runs(string pane, string? session) =>
+            Running.Contains(pane) || Running.Any(r => session is null ? r.StartsWith($"{pane}/", StringComparison.Ordinal) : r == $"{pane}/{session}");
     }
 
     private readonly Clock _clock = new();
@@ -451,6 +453,38 @@ public sealed partial class TeamEngineTests
         _engine.Tick();
 
         Assert.Contains(_terms.Typed, t => t.Pane == "p-b1" && t.Text.Contains("report_task"));
+    }
+
+    [Fact]
+    public void Only_the_builders_own_sessions_background_command_keeps_it_waiting()
+    {
+        var run = Planned();
+        _engine.ApprovePlan(run.Id);
+        _engine.MemberOpened(run.Id, "b1", "p-b1");
+        _background.Running.Add("p-b1/nested"); // an agent the builder started, in its terminal
+
+        _engine.AgentState("p-b1", "done", "s1", null);
+
+        Assert.Contains(_terms.Typed, t => t.Pane == "p-b1" && t.Text.Contains("report_task"));
+    }
+
+    [Fact]
+    public void A_builder_in_a_new_terminal_waits_on_nothing_its_old_one_ran()
+    {
+        var run = Planned();
+        _engine.ApprovePlan(run.Id);
+        _engine.MemberOpened(run.Id, "b1", "p-b1");
+        _background.Running.Add("p-b1");
+        _engine.AgentState("p-b1", "done", "s1", null);
+
+        _engine.MemberOpened(run.Id, "b1", "p-b1-again"); // after a restart
+        _engine.AgentState("p-b1-again", "working", "s1", null);
+        _clock.Now += TeamEngine.WakeAfterBackground;
+        _engine.Tick();
+        _engine.Tick();
+
+        Assert.False(run.Members.Single(m => m.Id == "b1").WaitsOnBackground);
+        Assert.DoesNotContain(_terms.Typed, t => t.Text.Contains("report_task"));
     }
 
     [Fact]

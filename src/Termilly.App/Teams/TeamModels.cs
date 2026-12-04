@@ -165,6 +165,13 @@ internal sealed record RunMember
     public decimal Cost { get; set; }
     /// <summary>How many reminders it got while quiet, since it last worked.</summary>
     public int Reminders { get; set; }
+    /// <summary>Its turn ended while a background command ran: it's woken when that ends, so it hasn't stopped.</summary>
+    public bool WaitsOnBackground { get; set; }
+    /// <summary>Since when nothing runs in the background while it still waits on it (null while something runs).</summary>
+    public DateTimeOffset? BackgroundEnded { get; set; }
+
+    /// <summary>It worked again, or its agent or terminal went: it waits on no background command now.</summary>
+    public void StopWaitingOnBackground() => (WaitsOnBackground, BackgroundEnded) = (false, null);
 }
 
 /// <summary>Something waiting on you, answered once.</summary>

@@ -28,7 +28,6 @@ internal sealed partial class TeamEngine(
     /// is taken as stopped (reminded, then you're asked).
     /// </summary>
     public static readonly TimeSpan WakeAfterBackground = TimeSpan.FromMinutes(1);
-    private readonly ITeamBackgroundWork _background = background;
     /// <summary>A builder's question goes to you anyway when the Orchestrator hasn't answered it by then.</summary>
     public static readonly TimeSpan QuestionFallback = TimeSpan.FromMinutes(10);
     /// <summary>A quiet Orchestrator with something waiting is reminded after this, twice at most.</summary>
@@ -138,6 +137,7 @@ internal sealed partial class TeamEngine(
                 {
                     member.Pane = pane;
                     member.State = MemberStates.Starting;
+                    member.StopWaitingOnBackground(); // a new terminal: what the old one waited on is gone
                 }
             });
         }
@@ -212,6 +212,7 @@ internal sealed partial class TeamEngine(
                 member.State = MemberStates.Working;
                 member.QuietSince = null;
                 member.Reminders = 0;
+                member.StopWaitingOnBackground();
                 break;
             case AgentStates.NeedsInput:
                 member.State = MemberStates.Asking;
@@ -223,6 +224,7 @@ internal sealed partial class TeamEngine(
                 break;
             case AgentStates.Exited:
                 member.State = MemberStates.Off;
+                member.StopWaitingOnBackground();
                 break;
             default:
                 break;
@@ -250,6 +252,7 @@ internal sealed partial class TeamEngine(
                     view.NeedsYou(run, item);
                 }
                 RemindOrchestrator(run, now);
+                WokenAfterBackground(run, now);
                 Sleep(run, now);
             });
         }

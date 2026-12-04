@@ -24,8 +24,11 @@ internal interface ITeamTerminals
 /// </summary>
 internal interface ITeamBackgroundWork
 {
-    /// <summary>Whether the agent in this terminal has a background command running.</summary>
-    bool Runs(string pane);
+    /// <summary>
+    /// Whether the agent in this terminal has a background command running: only its own session's, when given (a
+    /// nested agent's don't wake it).
+    /// </summary>
+    bool Runs(string pane, string? session);
 }
 
 /// <summary>What a landing did: merged and checked, or why not.</summary>

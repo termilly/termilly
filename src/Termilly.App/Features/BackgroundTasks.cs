@@ -336,11 +336,11 @@ internal sealed class BackgroundTasks : IMessageHandler, ITeamBackgroundWork, ID
         }
     }
 
-    public bool Runs(string pane)
+    public bool Runs(string pane, string? session)
     {
         lock (_gate)
         {
-            return _tasks.GetValueOrDefault(pane)?.Exists(t => t.Ended is null) == true;
+            return _tasks.GetValueOrDefault(pane)?.Exists(t => t.Ended is null && (session is null || t.Session == session)) == true;
         }
     }
 

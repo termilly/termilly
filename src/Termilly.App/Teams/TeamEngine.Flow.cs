@@ -105,7 +105,10 @@ internal sealed partial class TeamEngine
         }
     }
 
-    /// <summary>A member's turn ended: lines waiting for it are typed, and a builder that didn't report hears it.</summary>
+    /// <summary>
+    /// A member's turn ended: lines waiting for it are typed, and a builder that didn't report hears it, unless a
+    /// background command it started still runs (it's woken when that ends).
+    /// </summary>
     private void TurnEnded(TeamRun run, RunMember member)
     {
         if (TypePending(run, member))
@@ -117,6 +120,11 @@ internal sealed partial class TeamEngine
         {
             return;
         }
+        if (background.Runs(member.Pane!, member.Session))
+        {
+            (member.WaitsOnBackground, member.BackgroundEnded) = (true, null);
+            return;
+        }
         if (!task.Reminded)
         {
             task.Reminded = true;
@@ -125,6 +133,28 @@ internal sealed partial class TeamEngine
         else if (run.Inbox.All(i => i.Kind != InboxKinds.NoReport || i.Task != number || i.Answer is not null))
         {
             Ask(run, InboxKinds.NoReport, number, member.Id, $"{member.Name} stopped on #{number} without a report");
+        }
+    }
+
+    /// <summary>
+    /// A member whose turn ended while a background command ran is woken when it ends; one still quiet
+    /// <see cref="WakeAfterBackground"/> after it ended has stopped after all, and its turn's end counts now.
+    /// </summary>
+    private void WokenAfterBackground(TeamRun run, DateTimeOffset now)
+    {
+        foreach (var member in run.Members.Where(m => m is { WaitsOnBackground: true, State: MemberStates.Waiting, Pane: not null }))
+        {
+            if (background.Runs(member.Pane!, member.Session))
+            {
+                member.BackgroundEnded = null;
+                continue;
+            }
+            member.BackgroundEnded ??= now;
+            if (now - member.BackgroundEnded >= WakeAfterBackground)
+            {
+                member.StopWaitingOnBackground();
+                TurnEnded(run, member);
+            }
         }
     }
 
