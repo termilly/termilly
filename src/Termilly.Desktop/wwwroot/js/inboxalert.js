@@ -14,7 +14,7 @@ import { STATUS } from './inboxhistory.js';
 import { whoOf, teamAskKey } from './teamevents.js';
 import { nameOf } from './teamviews.js';
 import { DOT } from './inboxgroups.js';
-import { toggleInbox, watchInboxOpen, inboxShown, showInbox } from './inboxpanel.js';
+import { toggleInbox, watchInboxOpen, inboxShown } from './inboxpanel.js';
 import { flash } from './arrived.js';
 import { isMinimal } from './panebar.js';
 import { byId, WORKSPACE_ID } from './dom.js';
@@ -123,7 +123,7 @@ function hidePeek() {
  * @param {Item} item
  */
 function alertOf(item) {
-  if (getSetting(OPEN_SETTING)) showInbox();
+  if (getSetting(OPEN_SETTING)) emit(EVENTS.openInbox, { question: item.key });
   else if (isMinimal()) showPeek(item);
   else flash(button, BUTTON_FLASH_MS);
 }

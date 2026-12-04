@@ -108,9 +108,15 @@ step('with Open on new notifications, something that needs you opens the center,
     (await t.import('preferences.js')).updateSettings('notifications', { openCenter: true });
     t.$('.pane .xterm textarea').focus();
   });
+  // Left on Done, it opens where the error shows.
+  await app.click('#inbox-button');
+  await app.click('[data-inbox-tab="done"]');
+  await app.click('[data-inbox="close"]');
+  await app.eval(t => t.$('.pane .xterm textarea').focus());
   await agentSays('ends', { state: 'error', reason: 'Out of memory', unread: true });
   await app.waitFor('#inbox.inbox-panel:not([hidden])');
-  assert.equal(await app.eval(t => t.$("#inbox").contains(globalThis.document.activeElement)), false, 'the terminal keeps the keys');
+  assert.match(await app.eval(t => t.$('#inbox').textContent), /Out of memory/);
+  assert.equal(await app.eval(t => globalThis.document.activeElement === t.$('.pane .xterm textarea')), true, 'the terminal keeps the keys');
   await app.click('[data-inbox="close"]');
   await app.eval(async t => (await t.import('preferences.js')).updateSettings('notifications', { openCenter: false }));
 });
