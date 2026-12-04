@@ -1,0 +1,86 @@
+// A team run's changes come often (each member's cost and state from its hooks). They must not take the keys from what
+// the user is doing elsewhere, nor redraw what the mouse is on: a To do task being edited keeps its caret and text, and
+// the workspace rows keep their elements. Run with: npm run e2e (on Linux, under Xvfb).
+// Covers: js/todopanel.js js/teamstate.js js/sidebar.js
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { startApp } from './harness.mjs';
+import { until } from './gitsteps.mjs';
+
+let app;
+let failed = false;
+/** How many changes of the run come in. */
+const CHANGES = 10;
+
+/** A test that marks the run failed (with a screenshot of the moment) when it throws. @param {string} name @param {() => Promise<void>} run */
+const step = (name, run) => test(name, async () => {
+  try {
+    await run();
+  } catch (e) {
+    failed = true;
+    await app?.screenshot(name.replace(/\W+/g, '-')).catch(() => null);
+    throw e;
+  }
+});
+
+/** The host saying a run in the active workspace changed, its cost now this. @param {number} cost */
+const runChanged = cost => app.eval(async (t, cost) => {
+  const { state } = await t.import('store.js');
+  t.fromHost('team:run', { run: {
+    id: 'r1', teamId: 'quick', name: 'Busy run', goal: 'Keep busy', folder: '', baseBranch: 'main', teamBranch: 'team/busy', check: '',
+    state: 'running', started: '2026-12-04T10:00:00Z', cost, workspace: state.activeId, showTerminals: false,
+    team: { id: 'quick', name: 'Quick fix', costLimit: 15, members: [] }, todo: null, alsoTodo: [],
+    tasks: [{ number: 1, title: 'Work', state: 'working', commit: null, rounds: 0, member: 'b1', changes: null }],
+    members: [{ id: 'b1', role: 'builder', name: 'Builder', agent: 'claude', cost, state: 'working', pane: null }],
+    inbox: [], messages: [], pending: [], planNote: '', planLeftOut: [], planQuestions: [], summary: null, finish: null,
+  } });
+}, cost);
+
+before(async () => {
+  app = await startApp({ name: 'team-churn' });
+  await app.waitFor('.pane .xterm');
+  await app.eval(async t => {
+    const { GROUPS } = await t.import('store.js');
+    (await t.import('preferences.js')).updateSettings(GROUPS.uiState, { tourSeen: true });
+    const tour = await t.import('tour.js');
+    if (tour.tourActive()) tour.stopTour();
+  });
+  await runChanged(0.1);
+});
+
+after(async () => { await app?.stop({ failed }); });
+
+step('a To do task being edited keeps its caret and what was typed while a run changes', async () => {
+  await app.eval(async t => {
+    const todo = await t.import('todo.js');
+    todo.addTasks(todo.listInFront(), [{ text: 'Edit me' }]);
+    (await t.import('todopanel.js')).toggleTodo();
+  });
+  await app.waitFor('.todo-panel [data-task]');
+  await app.eval(t => t.$('.todo-panel [data-task]').dispatchEvent(new globalThis.MouseEvent('dblclick', { bubbles: true })));
+  await app.waitFor('.td-edit-text');
+  await app.eval(t => {
+    const field = t.$('.td-edit-text');
+    field.focus();
+    field.value = 'Edit me more';
+  });
+  for (let i = 1; i <= CHANGES; i++) await runChanged(0.1 + i);
+  await until(() => app.eval(async (t, n) => (await t.import('teamstate.js')).teams.runs[0]?.cost > n, CHANGES), 'the changes came in');
+  const now = await app.eval(t => ({ focused: globalThis.document.activeElement?.className ?? '', value: t.$('.td-edit-text')?.value ?? null }));
+  assert.equal(now.value, 'Edit me more', 'what was typed stays');
+  assert.match(now.focused, /td-edit-text/, 'the caret stays in it');
+});
+
+step('the workspace rows keep their elements while a run changes', async () => {
+  await app.eval(t => {
+    globalThis.churn = [];
+    new globalThis.MutationObserver(records => {
+      for (const r of records) {
+        for (const n of r.removedNodes) if (n.nodeType === 1) globalThis.churn.push(`${r.target.className} -${n.className || n.nodeName}`);
+      }
+    }).observe(t.$('#ws-list'), { childList: true, subtree: true });
+  });
+  for (let i = 1; i <= CHANGES; i++) await runChanged(20 + i);
+  await new Promise(resolve => setTimeout(resolve, 500));
+  assert.deepEqual(await app.eval(() => globalThis.churn), []);
+});

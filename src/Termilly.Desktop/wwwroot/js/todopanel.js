@@ -16,9 +16,9 @@ import {
 import { stopRun } from './todorun.js';
 import { openImplementCard } from './todocard.js';
 import { teamChoices, implementWithTeam, implementAllWithTeam, manageTeams } from './teamtodo.js';
-import { teamRunOn } from './teamstate.js';
+import { teamRunOn, teams } from './teamstate.js';
 import { TEAM_ICON } from './teamviews.js';
-import { LOCKED_WHY } from './todolock.js';
+import { LOCKED_WHY, holdsKey } from './todolock.js';
 import { menuTargets, TaskSelection } from './todoselect.js';
 import { confirmImplement, tasksWord } from './todobulk.js';
 import { agentKind } from './agentkinds.js';
@@ -597,11 +597,38 @@ function render() {
   picked = picked.filter(t => tags.some(([tag]) => tag === t));
   keepSelectedShown(list);
   showFilter();
+  const typing = editorNow();
   listEl.innerHTML = listHtml(list);
+  giveEditorBack(typing);
   fitDetails();
   showSearch();
   find(panel, `[data-td="${ACTION.pick}"]`).title = `Pick a list. This one has ${openCount(list.tasks)} open`;
   if (issue) renderIssue(list);
+}
+
+/**
+ * The task being edited as it is now: what's typed in its boxes, and which has the caret where. A redraw while it's
+ * edited (a run or the phone changing another task) draws the task's saved text.
+ */
+function editorNow() {
+  const row = listEl.querySelector(EDIT_ROW);
+  if (!row || !editing) return null;
+  const boxes = [EDIT_TEXT, EDIT_DETAILS].map(s => /** @type {HTMLInputElement | HTMLTextAreaElement} */ (find(row, s)));
+  const focused = boxes.findIndex(b => b === b.ownerDocument.activeElement);
+  const at = boxes[focused];
+  return { id: editing, values: boxes.map(b => b.value), focused, start: at?.selectionStart ?? null, end: at?.selectionEnd ?? null };
+}
+
+/** @param {ReturnType<typeof editorNow>} was */
+function giveEditorBack(was) {
+  const row = listEl.querySelector(EDIT_ROW);
+  if (!was || !row || editing !== was.id) return;
+  const boxes = [EDIT_TEXT, EDIT_DETAILS].map(s => /** @type {HTMLInputElement | HTMLTextAreaElement} */ (find(row, s)));
+  boxes.forEach((b, i) => { b.value = was.values[i]; });
+  const at = boxes[was.focused];
+  if (!at) return;
+  at.focus();
+  if (was.start !== null) at.setSelectionRange(was.start, was.end);
 }
 
 /** The search as it is: dropped down or not, its clear button while there's something in it, and whether it's searching every list. */
@@ -2129,7 +2156,12 @@ button.addEventListener('click', toggleTodo);
 
 on(EVENTS.openTodo, openList);
 // A team run started or ended: the tasks it holds lock or unlock. One being edited when its run started stops being edited.
+// Runs change all the time as their members work: only a change in which run holds which task draws the list again.
+let holdsBefore = '';
 on(EVENTS.teams, () => {
+  const holds = holdsKey(teams.runs);
+  if (holds === holdsBefore) return;
+  holdsBefore = holds;
   const task = editing ? taskById(editing) : null;
   if (task && locked(task)) editing = null;
   if (!panel.hidden) render();

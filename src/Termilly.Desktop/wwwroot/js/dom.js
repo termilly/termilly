@@ -3,6 +3,8 @@
 // is a bug in the markup, so nothing checks for it here (using it fails, as it would without these). Where an element
 // may well be missing, query for it and check. Also dragging with the pointer, which several panels do the same way.
 
+import { patchChildren, fragmentOf } from './patchdom.js';
+
 /** The id of index.html's element the workspace's panes are in. */
 export const WORKSPACE_ID = 'workspace';
 /** xterm's element the cells are drawn in: its size over the terminal's columns and rows is a cell's. */
@@ -146,7 +148,8 @@ const DOCK_GRIP_TITLE = 'Drag to resize';
 
 /**
  * Fills a docked panel that redraws while it's resized (its layout changes with its width), keeping its grip: a grip
- * drawn anew mid-drag loses the pointer it holds, and the drag stops.
+ * drawn anew mid-drag loses the pointer it holds, and the drag stops. The rest is patched (js/patchdom.js), not drawn
+ * anew: it redraws as often as what it shows changes, and the row under the pointer would blink each time.
  * @param {HTMLElement} panel
  * @param {string} html everything but the grip
  */
@@ -158,8 +161,10 @@ export function fillDockedPanel(panel, html) {
     grip.title = DOCK_GRIP_TITLE;
     panel.prepend(grip);
   }
-  for (const node of [...panel.childNodes]) if (node !== grip) node.remove();
-  grip.insertAdjacentHTML('afterend', html);
+  const now = fragmentOf(panel.ownerDocument, html);
+  // The grip as it is, first, so the patch keeps it.
+  now.prepend(grip.cloneNode(true));
+  patchChildren(panel, now);
 }
 
 /** A docked panel's header, and the count on a title bar button. */

@@ -1,3 +1,5 @@
+using System.Text.Json;
+
 namespace Termilly.Desktop.Teams;
 
 /// <summary>What starts a run: the team, the goal, where, and the To do task it belongs to.</summary>
@@ -347,14 +349,30 @@ internal sealed partial class TeamEngine(
         view.RunChanged(run);
     }
 
-    /// <summary>Changes a run under the lock, then saves it; a rule broken throws to the caller with nothing saved.</summary>
+    /// <summary>A run as it's written, to tell whether a change changed anything.</summary>
+    private static string Snapshot(TeamRun run) => JsonSerializer.Serialize(run, TeamJson.Options);
+
+    /// <summary>
+    /// Saves the run and tells the page, unless it's as it was: members' hooks and the tick repeat what's known, and
+    /// each message redraws what shows the run.
+    /// </summary>
+    private void SaveIfChanged(TeamRun run, string before)
+    {
+        if (Snapshot(run) != before)
+        {
+            Save(run);
+        }
+    }
+
+    /// <summary>Changes a run under the lock, then saves it if it changed; a rule broken throws to the caller with nothing saved.</summary>
     private void Change(string runId, Action<TeamRun> change)
     {
         lock (_lock)
         {
             var run = runs.Find(runId) ?? throw new TeamRuleException("There's no such run.");
+            var before = Snapshot(run);
             change(run);
-            Save(run);
+            SaveIfChanged(run, before);
         }
     }
 
@@ -366,8 +384,9 @@ internal sealed partial class TeamEngine(
             {
                 if (run.Members.FirstOrDefault(m => m.Pane == pane) is { } member)
                 {
+                    var before = Snapshot(run);
                     change(run, member);
-                    Save(run);
+                    SaveIfChanged(run, before);
                     return;
                 }
             }

@@ -32,3 +32,11 @@ export function refuseLocked(runs, task) {
   const run = runHolding(runs, task.id);
   if (run) throw new Error(`"${task.text}" is locked: the team run "${run.name}" is working on it. It unlocks when the run is done.`);
 }
+
+/**
+ * Which runs hold which tasks, as one value to compare: a run's other changes (its members working, its cost) leave it
+ * the same, so what shows the locks needn't be drawn again for them.
+ * @param {readonly LockingRun[]} runs
+ */
+export const holdsKey = runs => JSON.stringify(runs.filter(run => run.state !== RUN_STATE.done)
+  .map(run => [run.id, run.name, run.todo?.task ?? null, run.alsoTodo ?? []]));

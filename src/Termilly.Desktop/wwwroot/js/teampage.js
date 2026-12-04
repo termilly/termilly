@@ -6,6 +6,7 @@
 
 import { state, on, emit, EVENTS } from './store.js';
 import { byId, targetOf, WORKSPACE_ID } from './dom.js';
+import { patchHtml } from './patchdom.js';
 import { setFront, restoreFocus } from './panes.js';
 import { detach, closeWindow, focusWindow, isDetached, setWindowTitle } from './windows.js';
 import { loadTeams, runById, workspaceOfRun } from './teamstate.js';
@@ -60,7 +61,7 @@ function render(changed = false) {
   // The run is gone, or you closed it after finishing it (back to the workspace), or the workspace closed.
   if ((!run || (run.finish && run.state === RUN_STATE.done)) && !ws) return isAway() ? closeOwnWindow() : leave();
   if (run) {
-    top.innerHTML = runTopHtml(run, { away: isAway() });
+    patchHtml(top, runTopHtml(run, { away: isAway() }));
     drawRun(main, run, { all: isAway() });
     setWindowTitle(WINDOW_KEY, run.name);
     return;

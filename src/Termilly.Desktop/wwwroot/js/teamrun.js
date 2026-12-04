@@ -21,6 +21,7 @@ import { drawMap, drawLine, agentBadge, nameOf, stateWord, iconHtml, DOING, TEAM
 import { showMember, memberTab, lendTerminals } from './teamterminals.js';
 import { clickResolve } from './teamresolveact.js';
 import { RUN_VIEW, viewOf } from './teamrunview.js';
+import { patchHtml } from './patchdom.js';
 
 export { RUN_VIEW, ownView } from './teamrunview.js';
 /** What the page does itself with a click here (besides TEAM_ACTION, which the host does). */
@@ -157,7 +158,7 @@ export function drawRun(main, run, { all }) {
   else if (view.mode === RUN_VIEW.line) drawLine(p.view, run);
   else drawMap(p.view, run, Math.min(view.seen, run.messages.length), asksOf(run).length > 0);
   view.seen = run.messages.length;
-  p.strip.innerHTML = run.members.map(m => memberHtml(run, m)).join('');
+  patchHtml(p.strip, run.members.map(m => memberHtml(run, m)).join(''));
   p.terms.classList.toggle('none-shown', !run.members.some(m => m.shown && memberTab(run.id, m.id)));
   drawActivity(p, run);
   lendTerminals(run.id, p.terms);
@@ -220,7 +221,7 @@ function drawSummary(el, run) {
 function drawActivity(p, run) {
   p.activity.classList.toggle(FOLDED, viewOf(run.id).folded);
   const atEnd = p.acts.scrollHeight - p.acts.scrollTop - p.acts.clientHeight < AT_END_PX;
-  p.acts.innerHTML = activityLinesHtml(run, run.messages);
+  patchHtml(p.acts, activityLinesHtml(run, run.messages));
   if (atEnd) p.acts.scrollTop = p.acts.scrollHeight;
 }
 

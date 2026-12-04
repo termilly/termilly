@@ -74,7 +74,9 @@ public sealed partial class TeamEngineTests
     private sealed class View : ITeamView
     {
         public List<InboxItem> Asked { get; } = [];
-        public void RunChanged(TeamRun run) { }
+        /// <summary>How many times the page was told a run changed.</summary>
+        public int Changes { get; private set; }
+        public void RunChanged(TeamRun run) => Changes++;
         public void NeedsYou(TeamRun run, InboxItem item) => Asked.Add(item);
     }
 

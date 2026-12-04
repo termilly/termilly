@@ -6,6 +6,7 @@
 
 import { on, EVENTS } from './store.js';
 import { byId, targetOf, WORKSPACE_ID } from './dom.js';
+import { patchHtml } from './patchdom.js';
 import { detach, closeWindow, focusWindow, isDetached, setWindowTitle } from './windows.js';
 import { runById } from './teamstate.js';
 import { drawRun, clickRun, keepDraft, pickFinish, runTopHtml, ownView } from './teamrun.js';
@@ -100,7 +101,7 @@ function draw(run) {
   const found = runById(run);
   if (!found || (found.finish && found.state === RUN_STATE.done)) return void closeWindow(keyOf(run));
   shown.page.hidden = false;
-  shown.top.innerHTML = runTopHtml(found, { away: true });
+  patchHtml(shown.top, runTopHtml(found, { away: true }));
   drawRun(shown.main, found, { all: true });
   setWindowTitle(keyOf(run), found.name);
 }
