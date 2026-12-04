@@ -1,5 +1,5 @@
 // Tests for a run's title and description over its Map and Line (src/Termilly.Desktop/wwwroot/js/teamviews.js):
-// both views say what the run is about, the goal only when it says more than the title.
+// both views say what the run is about: the To do title, then how the Orchestrator sees it and would do it.
 // Run with: node --test tests/js/teamrunintro.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -10,7 +10,7 @@ globalThis.document = /** @type {any} */ ({ documentElement: { dataset: {} }, ad
 const { drawMap, drawLine } = await import('../../src/Termilly.Desktop/wwwroot/js/teamviews.js');
 
 /** @param {string} name @param {string} goal @param {string} [id] */
-const runOf = (name, goal, id = 'r1') => /** @type {any} */ ({ id, name, goal, members: [], tasks: [], messages: [] });
+const runOf = (name, goal, id = 'r1', planNote = '') => /** @type {any} */ ({ id, name, goal, planNote, members: [], tasks: [], messages: [] });
 const canvasEl = () => ({ clientWidth: 800, clientHeight: 400, appendChild() {} });
 /** An element that keeps what's drawn in it and, as a browser does, makes a new goal box, scrolled to its top, each time. */
 const host = () => {
@@ -41,11 +41,26 @@ for (const [view, draw] of views) {
     assert.equal(el.querySelector('.tm-intro-goal').scrollTop, 0);
   });
 
-  test(`${view} shows the run's title and its goal`, () => {
+  test(`${view} shows the run's title, and the rest of its goal until there's a plan`, () => {
     const el = host();
-    draw(el, runOf('Show the title', 'Show the title.\nAnd the <goal> under it'));
+    draw(el, runOf('Show the title', 'Show the title:\nAnd the <goal> under it'));
     assert.match(el.innerHTML, /<div class="tm-intro"><div class="tm-intro-title">Show the title<\/div>/);
-    assert.match(el.innerHTML, /<div class="tm-intro-goal" data-run="r1">Show the title.\nAnd the &lt;goal&gt; under it<\/div>/);
+    assert.match(el.innerHTML, /<div class="tm-intro-goal" data-run="r1">And the &lt;goal&gt; under it<\/div>/);
+  });
+
+  test(`${view} shows how the Orchestrator sees it and would do it, not the description, once it has planned`, () => {
+    const el = host();
+    draw(el, runOf('Show the title', 'Show the title:\nThe original description', 'r1', 'The page shows the title, then my <plan>.'));
+    assert.match(el.innerHTML, /<div class="tm-intro-title">Show the title<\/div>/);
+    assert.match(el.innerHTML, /<div class="tm-intro-goal" data-run="r1">The page shows the title, then my &lt;plan&gt;.<\/div>/);
+    assert.doesNotMatch(el.innerHTML, /original description/);
+  });
+
+  test(`${view} shows the To do title in full, though the run's name is cut short`, () => {
+    const el = host();
+    const title = 'A To do title long enough that the host cuts the run name short of its end';
+    draw(el, runOf(title.slice(0, 30), `${title}:\nDetails`));
+    assert.match(el.innerHTML, new RegExp(`<div class="tm-intro-title">${title}</div>`));
   });
 
   test(`${view} shows the title alone when the goal says no more`, () => {
