@@ -82,7 +82,7 @@ internal sealed partial class TeamEngine
         Close(run, InboxKinds.Goal, null, "Finished");
         var todo = TodoTasksOf(run).ToList();
         var plan = new FinishPlan(run.Folder, run.LandingFolder, run.BaseBranch, run.TeamBranch, run.Name, SummaryMarkdown.Of(run), todo,
-            [run.LandingFolder, .. run.Tasks.Select(t => t.Folder).OfType<string>()],
+            FoldersOf(run),
             $"{SummaryFolder}/{clock.GetUtcNow().ToString(FileDate, CultureInfo.InvariantCulture)}-{run.TeamBranch[(run.TeamBranch.LastIndexOf('/') + 1)..]}{MarkdownExtension}");
         IEnumerable<string> kinds =
         [
@@ -163,14 +163,13 @@ internal sealed partial class TeamEngine
         }
     }
 
+    /// <summary>The run's worktrees: its landing one and its tasks'.</summary>
+    private static IReadOnlyList<string> FoldersOf(TeamRun run) => [run.LandingFolder, .. run.Tasks.Select(t => t.Folder).OfType<string>()];
+
     /// <summary>The run's worktrees go, but one with changes that aren't committed stays (removing it would lose them).</summary>
     private string RemoveWorktrees(FinishPlan plan)
     {
-        var kept = plan.Folders.Where(finish.HasChanges).ToList();
-        foreach (var folder in plan.Folders.Except(kept))
-        {
-            git.RemoveWorktree(plan.Repo, folder);
-        }
+        var kept = RemoveUnchanged(plan.Repo, plan.Folders);
         return kept.Count == 0
             ? $"The branch {plan.Team} is kept"
             : $"The branch {plan.Team} is kept, and {string.Join(", ", kept)}: it has changes that aren't committed";
@@ -193,15 +192,46 @@ internal sealed partial class TeamEngine
         step.Detail = $"{run.BaseBranch} is back as it was; the changes are still on {run.TeamBranch}";
     });
 
-    /// <summary>Close the run: its page and row go; its summary stays with it, read-only.</summary>
+    /// <summary>Removes the worktrees with nothing uncommitted in them; returns the ones kept.</summary>
+    private List<string> RemoveUnchanged(string repo, IReadOnlyList<string> folders)
+    {
+        var kept = folders.Where(finish.HasChanges).ToList();
+        foreach (var folder in folders.Except(kept))
+        {
+            git.RemoveWorktree(repo, folder);
+        }
+        return kept;
+    }
+
+    /// <summary>
+    /// Close the run: its page and row go; its summary stays with it, read-only. Worktrees the finish removed are tried
+    /// again: on Windows a folder a member's closing terminal was still in is left behind, empty.
+    /// </summary>
     public void CloseRun(string runId) => Change(runId, run =>
     {
-        if (run.State != RunStates.Finished || run.Finish is not { Ended: true })
+        if (run.State != RunStates.Finished || run.Finish is not { Ended: true } finished)
         {
             throw new TeamRuleException("Finish the run first.");
         }
+        if (finished.Steps.Any(s => s.Kind == FinishStepKinds.Worktrees && s.State == FinishStepStates.Done))
+        {
+            RemoveLeftovers(run);
+        }
         run.State = RunStates.Done;
     });
+
+    /// <summary>What's left of the run's worktrees goes; a folder still in use stays, and the run closes all the same.</summary>
+    private void RemoveLeftovers(TeamRun run)
+    {
+        try
+        {
+            RemoveUnchanged(run.Folder, FoldersOf(run));
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or ProcessTimeoutException or ProgramMissingException)
+        {
+            // nothing in it is lost: a kept folder had its changes looked at first
+        }
+    }
 
     /// <summary>
     /// After a restart a finished run left open is closed, as Close the run would. One where a step failed stays for you

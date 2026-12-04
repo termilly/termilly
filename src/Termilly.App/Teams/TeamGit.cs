@@ -86,7 +86,15 @@ internal sealed partial class TeamGit(LocalGit git, IProcessRunner runner) : ITe
         }
         if (Worktrees.IsWorktree(folder))
         {
-            git.Text(Root(repo), GitCommands.Worktree, "remove", GitCommands.Options.Force, folder);
+            try
+            {
+                git.Text(Root(repo), GitCommands.Worktree, "remove", GitCommands.Options.Force, folder);
+            }
+            catch (IOException) when (!Worktrees.IsWorktree(folder) && !Worktrees.HasAnything(folder))
+            {
+                // Windows: git removed the worktree but not its folder, which a member's closing terminal is still in.
+                // Empty, it holds nothing to lose; it goes the next time (Close the run).
+            }
         }
         else if (!Worktrees.HasAnything(folder))
         {

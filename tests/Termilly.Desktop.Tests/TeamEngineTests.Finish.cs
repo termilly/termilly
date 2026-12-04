@@ -353,6 +353,38 @@ public sealed partial class TeamEngineTests
     }
 
     [Fact]
+    public async Task Close_the_run_tries_its_worktrees_again_when_the_finish_removed_them_and_leaves_them_when_it_didnt()
+    {
+        // The finish removes them right after closing the members' terminals; a folder one of them was still in is left
+        // empty, and goes once you close the run, its terminals long gone.
+        var run = await Summed();
+        await _engine.FinishAsync(run.Id, Choice());
+        _git.Removed.Clear();
+
+        _engine.CloseRun(run.Id);
+
+        Assert.Contains(run.LandingFolder, _git.Removed);
+
+        var kept = await Summed();
+        await _engine.FinishAsync(kept.Id, Choice(FinishChanges.Keep, worktrees: false, todo: false));
+        _git.Removed.Clear();
+        _engine.CloseRun(kept.Id);
+        Assert.Empty(_git.Removed);
+    }
+
+    [Fact]
+    public async Task Close_the_run_still_closes_it_when_a_worktree_folder_is_still_in_use()
+    {
+        var run = await Summed();
+        await _engine.FinishAsync(run.Id, Choice());
+        _git.RemoveThrows = new IOException("in use");
+
+        _engine.CloseRun(run.Id);
+
+        Assert.Equal(RunStates.Done, run.State);
+    }
+
+    [Fact]
     public async Task A_finish_that_got_past_a_step_isnt_tried_again()
     {
         var run = await Summed();

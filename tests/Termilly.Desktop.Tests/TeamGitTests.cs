@@ -147,6 +147,48 @@ public sealed class TeamGitTests : IDisposable
     }
 
     [Fact]
+    public void A_worktree_a_closing_terminal_is_still_in_goes_without_an_error_and_its_empty_folder_goes_on_the_next_try()
+    {
+        _git.StartTeamBranch(Repo, "team/x", "main");
+        var folder = Task("team/x-1", "one.txt");
+        // A process whose folder is the worktree, as a member's shell is for a moment after its terminal closes. Windows
+        // won't delete a folder a process is in; elsewhere it will, and the folder simply goes the first time.
+        using var inIt = InFolder(folder);
+        try
+        {
+            _git.RemoveWorktree(Repo, folder);
+
+            Assert.DoesNotContain(folder.Replace('\\', '/'), Git(Repo, "worktree", "list").Replace('\\', '/'), StringComparison.OrdinalIgnoreCase);
+            Assert.False(File.Exists(Path.Combine(folder, "one.txt")));
+        }
+        finally
+        {
+            inIt.Kill(entireProcessTree: true);
+            inIt.WaitForExit();
+        }
+
+        _git.RemoveWorktree(Repo, folder);
+
+        Assert.False(Directory.Exists(folder));
+    }
+
+    /// <summary>A quiet process (no window) sitting in a folder until it's killed.</summary>
+    private static System.Diagnostics.Process InFolder(string folder)
+    {
+        var windows = OperatingSystem.IsWindows();
+        var start = new System.Diagnostics.ProcessStartInfo(windows ? "cmd.exe" : "sleep")
+        {
+            WorkingDirectory = folder, UseShellExecute = false, CreateNoWindow = true,
+            RedirectStandardOutput = true, RedirectStandardError = true, RedirectStandardInput = true,
+        };
+        foreach (var arg in windows ? ["/c", "ping -n 60 127.0.0.1 >nul"] : new[] { "60" })
+        {
+            start.ArgumentList.Add(arg);
+        }
+        return System.Diagnostics.Process.Start(start) ?? throw new InvalidOperationException("The process didn't start.");
+    }
+
+    [Fact]
     public void An_empty_team_branch_goes_one_with_a_commit_stays_even_with_a_tag_of_its_name_at_the_base()
     {
         var empty = _git.StartTeamBranch(Repo, "team/empty", "main");
