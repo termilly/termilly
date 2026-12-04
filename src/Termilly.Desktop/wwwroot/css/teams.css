@@ -55,6 +55,10 @@ body.detached-window > .team-page { position: static; border: 0; border-radius: 
 .run-ic { display: inline-flex; flex: none; color: var(--team); }
 .run-ic svg { width: 14px; height: 14px; }
 .run-row.asks .run-ic { color: var(--attention); }
+/* A building run's icon fades between the team colour and a faint one (js/teamviews.js runIconHtml): the team at work. */
+.run-ic.pulse { animation: run-ic-pulse 1.6s ease-in-out infinite; }
+@keyframes run-ic-pulse { 50% { color: color-mix(in srgb, var(--team) 25%, transparent); } }
+@media (prefers-reduced-motion: reduce) { .run-ic.pulse { animation-duration: 3.2s; } }
 .run-row.new { cursor: default; }
 .run-members { margin-left: 13px; padding-left: 6px; border-left: 1px solid var(--border); }
 .run-member .run-doing { margin-left: auto; min-width: 0; overflow: hidden; color: var(--faint); font-size: 11px; text-overflow: ellipsis; }
