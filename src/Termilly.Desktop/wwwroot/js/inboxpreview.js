@@ -13,6 +13,9 @@ import { AGENT_STATE } from './constants.js';
 import { modal } from './dialogs.js';
 import { finishedHtml, FINISHED_DIALOG } from './inboxfinished.js';
 
+/** The finished dialog's Close button. */
+const CLOSE_BUTTON = '[data-cancel]';
+
 /**
  * What the terminal's screen shows, without the blank rows around it; else what the note said.
  * @param {Tab} tab
@@ -49,11 +52,13 @@ export function previewWaiting(tab, detail) {
  * @param {(() => void) | null} go
  */
 export function showFinished(note, go) {
-  modal(FINISHED_DIALOG, finishedHtml(note.name ?? '', note.detail, !!go), (_dialog, close) => {
+  modal(FINISHED_DIALOG, finishedHtml(note.name ?? '', note.detail, !!go), (dialog, close) => {
     const goThere = () => {
       close(null);
       go?.();
     };
-    return { submit: goThere, ok: goThere };
+    // Enter does what the focused button says: Close when Close has the focus, else Go to terminal.
+    const onClose = () => dialog.ownerDocument.activeElement?.matches(CLOSE_BUTTON);
+    return { submit: () => (onClose() ? close(null) : goThere()), ok: goThere };
   });
 }

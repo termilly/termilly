@@ -29,11 +29,13 @@ const windows = new Map();
 const keyOf = run => KEY_PREFIX + run;
 
 /**
- * Brings a run's own window to the front; false when it has none.
+ * Brings a run's own window to the front, drawn as its view is now (a notification's Summary picks it); false when it
+ * has none.
  * @param {string} run
  */
 export function focusRunWindow(run) {
   if (!windows.has(run) || !isDetached(keyOf(run))) return false;
+  draw(run);
   focusWindow(keyOf(run));
   return true;
 }

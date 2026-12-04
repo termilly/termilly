@@ -18,7 +18,7 @@ const GO = 'Go to terminal';
  * @param {boolean} canGo
  */
 export function finishedHtml(name, text, canGo) {
-  // Enter goes to the terminal when there's one; else it closes.
+  // Go to terminal has the focus when there's one, so Enter takes the user there; on Close, Enter closes.
   const go = canGo ? `<button class="btn primary" data-ok autofocus>${GO}</button>` : '';
   return `<h3>${escapeHtml(name)} finished</h3>
     <div class="gh-md inbox-finished-text">${markdownHtml(text)}</div>
