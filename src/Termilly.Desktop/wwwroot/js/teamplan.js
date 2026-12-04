@@ -60,7 +60,7 @@ function factsHtml(run) {
   const limit = run.team.costLimit > 0;
   const facts = [
     [TEAM_ICON, run.team.name, run.members.map(m => m.name).join(', ')],
-    [ICONS.git, run.teamBranch, `from ${run.baseBranch}; your branch isn't touched`],
+    [ICONS.git, run.teamBranch, `from ${run.baseBranch}`],
     [ICONS.tick, run.check || 'No check', run.check ? 'after each task is accepted' : 'the Reviewer checks each task'],
     [ICONS.info, limit ? `$${run.team.costLimit.toFixed(0)} limit` : 'No cost limit', limit ? 'it pauses there and asks you' : 'it runs until done'],
   ];
