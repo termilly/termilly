@@ -1,0 +1,58 @@
+// A terminal shortcut acts on the terminal the key was pressed in, not on the one its workspace has in front: a team
+// member's terminal on its run's page or window holds the keys while the workspace remembers another (js/main.js).
+// Run with: npm run e2e (on Linux, under Xvfb).
+// Covers: js/main.js js/hints.js
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { startApp } from './harness.mjs';
+import { until } from './gitsteps.mjs';
+
+let app;
+let failed = false;
+
+/** A test that marks the run failed (with a screenshot of the moment) when it throws. @param {string} name @param {() => Promise<void>} run */
+const step = (name, run) => test(name, async () => {
+  try {
+    await run();
+  } catch (e) {
+    failed = true;
+    await app?.screenshot(name.replace(/\W+/g, '-')).catch(() => null);
+    throw e;
+  }
+});
+
+/** Whether each terminal, by name, has text selected. */
+const selected = () => app.eval(async t => {
+  const { state } = await t.import('store.js');
+  return Object.fromEntries([...state.tabs.values()].map(tab => [tab.name, !!tab.view?.term.hasSelection()]));
+});
+
+before(async () => {
+  app = await startApp({ name: 'keys-target' });
+  await app.waitFor('.pane .xterm');
+  await app.eval(async t => {
+    const { state } = await t.import('store.js');
+    const { newTab } = await t.import('panes.js');
+    [...state.tabs.values()][0].name = 'mine';
+    newTab({ name: 'member' });
+  });
+  await until(() => app.eval(t => t.$$('.pane .xterm').length === 2), 'two terminals');
+});
+
+after(async () => { await app?.stop({ failed }); });
+
+step('Ctrl+Shift+A selects in the terminal the key was pressed in, though its workspace has another in front', async () => {
+  await app.eval(async t => {
+    const { state, wsById } = await t.import('store.js');
+    const tabs = [...state.tabs.values()];
+    const mine = tabs.find(x => x.name === 'mine');
+    const member = tabs.find(x => x.name === 'member');
+    for (const tab of tabs) tab.view.term.write('some text to select\r\n');
+    // As on a run's page: the member's terminal has the keys, the workspace still remembers the user's own.
+    member.view.term.focus();
+    wsById(mine.wsId).focusId = mine.id;
+    member.view.term.textarea.dispatchEvent(new globalThis.KeyboardEvent('keydown', { key: 'A', code: 'KeyA', ctrlKey: true, shiftKey: true, bubbles: true, cancelable: true }));
+  });
+  await until(async () => (await selected()).member, 'the member\'s terminal has its text selected');
+  assert.equal((await selected()).mine, false, 'the other terminal is left alone');
+});

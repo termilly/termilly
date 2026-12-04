@@ -79,9 +79,9 @@ export function findHints(rows) {
   return found;
 }
 
-export function toggleHints() {
+/** @param {Tab | null} [tab] the terminal to show hints in: the focused one by default */
+export function toggleHints(tab = focusedTab()) {
   if (active) return closeHints();
-  const tab = focusedTab();
   const term = tab?.view?.term;
   if (!term) return;
   const buffer = term.buffer.active;
