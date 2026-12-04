@@ -41,4 +41,3 @@ export function previewWaiting(tab, detail) {
     if (askedAt && tab.agent?.askedAt === askedAt) pick(tab, key, shown);
   });
 }
-

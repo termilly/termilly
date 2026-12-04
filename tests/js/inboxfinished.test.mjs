@@ -48,4 +48,3 @@ test("a run's finished row opens its Summary", () => {
 test("a run's error row still opens its page", () => {
   assert.equal(opensHtml(note(STATUS.error, { team }), null), ` data-team-act="${TEAM_OPEN}" data-team-run="r1"`);
 });
-
