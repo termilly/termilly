@@ -929,6 +929,15 @@ public sealed partial class TeamEngineTests
     }
 
     [Fact]
+    public void A_run_keeps_its_To_do_title_word_for_word()
+    {
+        var run = _engine.Start(new RunStart(BuiltInTeams.FullId, "Ask first:\nThen export", "D:/repo", "", "", false, new RunTodo("todo1", "w1"), Title: "Ask first:"));
+
+        Assert.Equal("Ask first:", run.Title);
+        Assert.Equal("Ask first", run.Name);
+    }
+
+    [Fact]
     public void A_run_with_no_workspace_can_be_given_one()
     {
         var run = _engine.Start(new RunStart(BuiltInTeams.FullId, "Export pages", "D:/repo", "", "", false, null));

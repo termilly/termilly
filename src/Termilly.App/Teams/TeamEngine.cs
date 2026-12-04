@@ -10,7 +10,7 @@ namespace Termilly.Desktop.Teams;
 /// <param name="Also">The other To do tasks picked for it, besides the one its plan shows in.</param>
 internal sealed record RunStart(
     string TeamId, string Goal, string Folder, string BaseBranch, string Check, bool Show, RunTodo? Todo, bool AskPlan = false,
-    string? Workspace = null, IReadOnlyList<string>? Also = null)
+    string? Workspace = null, IReadOnlyList<string>? Also = null, string Title = "")
 {
     /// <summary>Every To do task the run takes: the one its plan shows in, then the others.</summary>
     public IReadOnlyList<string> TodoTasks => [.. Todo is { } home ? new[] { home.Task } : [], .. Also ?? []];
@@ -90,7 +90,7 @@ internal sealed partial class TeamEngine(
         var teamBranch = $"{TeamBranchPrefix}{Worktrees.BranchName(name).ToLowerInvariant()}-{id[..4]}";
         var run = new TeamRun
         {
-            Id = id, TeamId = team.Id, Team = team, Goal = start.Goal.Trim(), Name = name, Folder = start.Folder, BaseBranch = baseBranch,
+            Id = id, TeamId = team.Id, Team = team, Goal = start.Goal.Trim(), Title = start.Title.Trim(), Name = name, Folder = start.Folder, BaseBranch = baseBranch,
             TeamBranch = teamBranch, Check = start.Check.Trim(), ShowTerminals = start.Show, Todo = start.Todo, Started = clock.GetUtcNow(),
             AlsoTodo = [.. start.Also ?? []], Workspace = start.Workspace,
             Members = MembersOf(team, start.Show),

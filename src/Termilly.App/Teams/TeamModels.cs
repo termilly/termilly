@@ -207,6 +207,8 @@ internal sealed record TeamRun
     /// <summary>The team as it was when the run started; editing the team later doesn't change a running one.</summary>
     public TeamDefinition Team { get; init; } = null!;
     public string Goal { get; init; } = "";
+    /// <summary>The To do task's own title, word for word, when the page started the run from one; empty otherwise.</summary>
+    public string Title { get; init; } = "";
     /// <summary>A short name for the run, from the goal.</summary>
     public string Name { get; init; } = "";
     /// <summary>The repository the run works in.</summary>

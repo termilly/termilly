@@ -62,7 +62,7 @@ async function startTeamRun({ team, task, owner, folder, server }) {
   saveNow(); // the host keeps To do lists: it needs this task before the plan comes
   try {
     const workspace = state.workspaces.find(w => w.id === owner)?.id ?? state.tabs.get(owner)?.wsId ?? state.activeId;
-    return (await startRun({ teamId: team, goal, folder, workspace, todoTask: task.id, todoOwner: owner })) || null;
+    return (await startRun({ teamId: team, goal, folder, workspace, todoTask: task.id, todoOwner: owner, todoTitle: task.text })) || null;
   } catch (e) {
     showToast({ text: `Not started: ${/** @type {Error} */ (e).message}`, state: TOAST.failed });
     return null;

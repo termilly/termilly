@@ -33,7 +33,7 @@ import { runHolding } from './todolock.js';
  * @typedef {{ id: string, teamId: string, team: TeamDefinition, goal: string, name: string, folder: string, baseBranch: string,
  *   teamBranch: string, landingFolder: string, check: string, state: string, showTerminals: boolean, tasks: RunTask[], members: RunMember[],
  *   inbox: InboxItem[], messages: TeamMessage[], planNote: string, planLeftOut?: string[], planQuestions?: PlanQuestion[], cost: number, started: string,
- *   todo: { task: string, owner: string | null } | null, alsoTodo: string[], workspace: string | null, checkedAt?: string | null,
+ *   todo: { task: string, owner: string | null } | null, title?: string, alsoTodo: string[], workspace: string | null, checkedAt?: string | null,
  *   summary?: RunSummary | null, finish?: RunFinish | null, resolve?: RunResolve | null }} TeamRun
  */
 
@@ -182,7 +182,8 @@ onHost(HOST.teamDone, answered);
 /**
  * Starts a run; resolves with its id, or rejects with why not.
  * @param {{ teamId: string, goal: string, folder: string, workspace: string | null, baseBranch?: string, check?: string, show?: boolean,
- *   todoTask?: string | null, todoOwner?: string | null, alsoTasks?: string[] }} start alsoTasks: the other To do tasks picked for it
+ *   todoTask?: string | null, todoOwner?: string | null, todoTitle?: string, alsoTasks?: string[] }} start alsoTasks: the other To do
+ *   tasks picked for it; todoTitle: todoTask's title, shown word for word on the run's page
  */
 export const startRun = start => request(requestId => send(PAGE.teamStart, { requestId, baseBranch: '', check: '', show: false, ...start }));
 

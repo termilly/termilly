@@ -141,26 +141,15 @@ export function drawMap(el, run, seen, youAsked) {
 }
 
 /**
- * What the run is about, over its Map and Line: the goal's first line in full (a To do task's own title; the run's
- * name may be cut short), then how the Orchestrator sees it and would do it once it has planned; until then, the rest
- * of the goal.
+ * What the run is about, over its Map and Line: its To do task's title word for word (the run's name, from the goal,
+ * may be cut short), then how the Orchestrator sees it and would do it once it has planned. The task's description
+ * isn't shown: the page is about the Orchestrator's reading of it.
  * @param {import('./teamstate.js').TeamRun} run
  */
 function introHtml(run) {
-  const { title, rest } = goalParts(run.goal);
-  const more = run.planNote?.trim() || rest;
-  return `<div class="tm-intro"><div class="tm-intro-title">${escapeHtml(title || run.name)}</div>${more ? `<div class="${INTRO_GOAL}" data-run="${escapeHtml(run.id)}">${escapeHtml(more)}</div>` : ''}</div>`;
-}
-
-/**
- * A goal's title, its first line without the colon or full stop a To do task's title gets before its description, and
- * the lines after it.
- * @param {string} goal
- * @returns {{ title: string, rest: string }}
- */
-export function goalParts(goal) {
-  const [first, ...after] = goal.trim().split('\n');
-  return { title: first.trim().replace(/[.:]+$/, ''), rest: after.join('\n').trim() };
+  const title = run.title?.trim() || run.name;
+  const note = run.planNote?.trim();
+  return `<div class="tm-intro"><div class="tm-intro-title">${escapeHtml(title)}</div>${note ? `<div class="${INTRO_GOAL}" data-run="${escapeHtml(run.id)}">${escapeHtml(note)}</div>` : ''}</div>`;
 }
 
 /**
