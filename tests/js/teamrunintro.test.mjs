@@ -32,3 +32,11 @@ for (const [view, draw] of views) {
     assert.doesNotMatch(el.innerHTML, /tm-intro-goal/);
   });
 }
+
+test('a long goal scrolls in its place: none of it is cut off', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const css = await readFile(new URL('../../src/Termilly.Desktop/wwwroot/css/teams.css', import.meta.url), 'utf8');
+  const rule = css.match(/\.tm-intro-goal \{([^}]*)\}/)?.[1] ?? '';
+  assert.match(rule, /overflow-y: auto/);
+  assert.doesNotMatch(rule, /line-clamp|overflow: hidden|text-overflow/);
+});
