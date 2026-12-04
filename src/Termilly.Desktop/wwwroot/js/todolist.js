@@ -234,6 +234,24 @@ export function retag(tags, from, to) {
 }
 
 /**
+ * Tasks with a tag changed on each that has it, or taken off; those kept (a team run's, js/todolock.js) stay as they are.
+ * The same list when none changed.
+ * @param {TodoTask[]} tasks
+ * @param {string} from
+ * @param {string | null} to null takes it off
+ * @param {(task: TodoTask) => boolean} kept
+ */
+export function retagTasks(tasks, from, to, kept) {
+  if (!tasks.some(task => task.tags?.includes(from) && !kept(task))) return tasks;
+  return tasks.map(task => {
+    if (!task.tags?.includes(from) || kept(task)) return task;
+    const { tags, ...rest } = task;
+    const left = retag(tags ?? [], from, to);
+    return left.length ? { ...rest, tags: left } : rest;
+  });
+}
+
+/**
  * A number from a tag's name: a tag nobody coloured looks the same in every list.
  * @param {string} tag
  */

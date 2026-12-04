@@ -22,6 +22,7 @@ import { remoteGit } from './remotehost.js';
 import { KNOWN_AGENTS, RUN, STAGE, fitPlan } from './todoplan.js';
 import { implementSilently, watchWork, workDone, oneMoreRound } from './todoreview.js';
 import { alertReview } from './notify.js';
+import { teamRunOn } from './teamstate.js';
 import { LIST_KIND, findTask, setStatus, updateTask, workedIn } from './todo.js';
 import { implementPrompt, remotePrompt, linkSub, statusOf, tickSub, TASK_STATUS } from './todolist.js';
 
@@ -336,12 +337,15 @@ on(EVENTS.agent, /** @param {Tab} tab */ tab => {
 });
 
 /**
- * Keeps the issue made from a task, or from a sub-item of it.
+ * Keeps the issue made from a task, or from a sub-item of it; not on one a team run took while it was being made
+ * (js/todolock.js). Whether it was kept.
  * @param {ListRef} ref
  * @param {TodoTask} task
  * @param {number | undefined} line the sub-item's line
  * @param {{ repo: string, number: number, url: string }} issue
  */
 export function keepIssue(ref, task, line, issue) {
+  if (teamRunOn(task.id)) return false;
   updateTask(ref, task.id, line === undefined ? { issue } : { details: linkSub(task.details ?? '', line, issue.url) });
+  return true;
 }

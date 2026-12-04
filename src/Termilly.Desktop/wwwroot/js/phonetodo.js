@@ -14,7 +14,7 @@ import {
 } from './todoactions.js';
 import { stopRun } from './todorun.js';
 import { teams } from './teamstate.js';
-import { refuseLocked } from './todolock.js';
+import { refuseLocked, LOCKED_WHY } from './todolock.js';
 import { agentKind } from './agentkinds.js';
 import { RUN, fitPlan, stageWords } from './todoplan.js';
 import { parseTask, detailLines, statusOf, splitNote, tickSub, issueBody, labelsForTags, TASK_STATUS } from './todolist.js';
@@ -242,11 +242,12 @@ async function issueInfo(m) {
 
 /** @param {Record<string, any>} m */
 async function issueCreate(m) {
-  const { ref, task } = taskOf(m);
+  const { ref, task } = changeableOf(m);
   const folder = folderFor(ref);
   const made = await askHost(requestId => send(PAGE.todoIssueCreate, { requestId, folder, title: String(m.title ?? ''), body: String(m.body ?? ''), labels: m.labels ?? [] }));
   if (made.error || !made.url || !made.number) throw new Error(made.error ?? 'GitHub didn’t say where the issue is.');
-  keepIssue(ref, task, undefined, { repo: String(m.repo ?? ''), number: made.number, url: made.url });
+  // A team run can take the task while the issue is made: the issue stays on GitHub, unlinked.
+  if (!keepIssue(ref, task, undefined, { repo: String(m.repo ?? ''), number: made.number, url: made.url })) throw new Error(`Issue #${made.number} was created but not linked: ${LOCKED_WHY.toLowerCase()}.`);
   return { number: made.number };
 }
 

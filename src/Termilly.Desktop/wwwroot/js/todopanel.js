@@ -1654,6 +1654,12 @@ function renderIssue(list) {
 
 function createIssue() {
   if (!issue?.repo || issue.busy || !issue.folder) return;
+  // A team run can take the task while its form is up.
+  const task = taskById(issue.taskId);
+  if (task && locked(task)) {
+    issue = { ...issue, error: LOCKED_WHY };
+    return redrawIssue();
+  }
   const title = /** @type {HTMLInputElement} */ (find(issueForm, ISSUE_TITLE)).value.trim();
   if (!title) return;
   const body = /** @type {HTMLTextAreaElement} */ (find(issueForm, ISSUE_BODY)).value;
@@ -1696,8 +1702,10 @@ onHost(HOST.todoIssueCreated, m => {
   const { taskId, line, repo } = issue;
   issue = null;
   const made = taskById(taskId);
-  if (made) keepIssue(/** @type {ListRef} */ (current), made, line, { repo: repo ?? '', number: m.number, url: m.url });
-  showToast({ text: `Issue #${m.number} created in ${repo}`, state: TOAST.done });
+  const kept = !!made && keepIssue(/** @type {ListRef} */ (current), made, line, { repo: repo ?? '', number: m.number, url: m.url });
+  // A team run took the task while the issue was being made: the issue stays on GitHub, unlinked.
+  const unlinked = !!made && !kept;
+  showToast({ text: `Issue #${m.number} created in ${repo}${unlinked ? `, not linked: ${LOCKED_WHY.toLowerCase()}` : ''}`, state: TOAST.done });
   if (!nextIssue()) endIssues();
 });
 
@@ -1918,6 +1926,9 @@ listEl.addEventListener('drop', e => {
   e.preventDefault();
   const id = dragged;
   dragged = null;
+  // A team run can take the task while it's dragged.
+  const task = taskById(id);
+  if (task && locked(task)) return;
   reorderTasks(current, tasks => moveBefore(tasks, id, /** @type {string} */ (over.dataset.task)));
 });
 

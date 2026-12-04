@@ -7,7 +7,8 @@ import { state, emit, persist, newId, wsById, tabTitle, EVENTS, TAG_COLORS } fro
 import { PAGE, HOST } from './protocol.js';
 import { send, onHost } from './host.js';
 import { NOTE_KIND, noteTitle, notesFor } from './notes.js';
-import { openCount, hoverLines, allTags, tagHash, retag, TASK_STATUS } from './todolist.js';
+import { openCount, hoverLines, allTags, tagHash, retagTasks, TASK_STATUS } from './todolist.js';
+import { teamRunOn } from './teamstate.js';
 
 /** Which list: a terminal's or a workspace's, by its id. */
 export const LIST_KIND = Object.freeze({ terminal: NOTE_KIND.terminal, workspace: NOTE_KIND.workspace });
@@ -208,20 +209,16 @@ export function addTag(tag, color) {
 }
 
 /**
- * Changes a tag on every task.
+ * Changes a tag on every task, but a team run's tasks: they stay as they are until it's done (js/todolock.js).
  * @param {string} from
  * @param {string | null} to null takes it off
  */
 function retagEverywhere(from, to) {
   for (const ref of allLists()) {
     const tasks = tasksOf(ref);
-    if (!tasks.some(task => task.tags?.includes(from))) continue;
-    setTasks(ref, tasks.map(task => {
-      if (!task.tags?.includes(from)) return task;
-      const { tags, ...rest } = task;
-      const left = retag(tags ?? [], from, to);
-      return left.length ? { ...rest, tags: left } : rest;
-    }));
+    const changedTasks = retagTasks(tasks, from, to, task => !!teamRunOn(task.id));
+    if (changedTasks === tasks) continue;
+    setTasks(ref, changedTasks);
     changed(ref);
   }
 }

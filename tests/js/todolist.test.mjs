@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   parseTask, tasksFromLines, tasksFromNote, tagOfHeading, selectedLines, withoutLines, openCount, tagsIn, allTags, withTags, moveBefore,
-  labelsForTags, retag, splitNote, hoverLines, treeRows, detailLines, tickSub, tickByNumber, linkSub, subProgress, implementPrompt, statusOf, TASK_STATUS, HOVER_TASKS,
+  labelsForTags, retag, retagTasks, splitNote, hoverLines, treeRows, detailLines, tickSub, tickByNumber, linkSub, subProgress, implementPrompt, statusOf, TASK_STATUS, HOVER_TASKS,
   taskMatches, inPlace, silentPrompt, remotePrompt, tagTypedAt, tagSuggestions, TAG_SUGGESTIONS, takeTags,
 } from '../../src/Termilly.Desktop/wwwroot/js/todolist.js';
 
@@ -307,4 +307,13 @@ test('a tag finished in the add field leaves the text for a chip, the caret stay
   assert.deepEqual(takeTags('Fix #bu', 7), { text: 'Fix #bu', tags: [], caret: 7 });
   assert.deepEqual(takeTags('Fix :bu', 7), { text: 'Fix :bu', tags: [], caret: 7 });
   assert.deepEqual(takeTags('12:30 a#b x', 11), { text: '12:30 a#b x', tags: [], caret: 11 });
+});
+
+test('a tag renamed or taken off everywhere leaves the tasks a team run holds as they are', () => {
+  const tasks = /** @type {any[]} */ ([{ id: 'a', text: 'A', tags: ['ui', 'x'] }, { id: 'b', text: 'B', tags: ['ui'] }, { id: 'c', text: 'C', tags: ['ui'] }]);
+  const held = (/** @type {any} */ task) => task.id === 'b';
+  assert.deepEqual(retagTasks(tasks, 'ui', 'front', held).map(t => t.tags), [['front', 'x'], ['ui'], ['front']]);
+  assert.deepEqual(retagTasks(tasks, 'ui', null, held).map(t => t.tags), [['x'], ['ui'], undefined]);
+  const onlyHeld = [tasks[1]];
+  assert.equal(retagTasks(onlyHeld, 'ui', null, held), onlyHeld);
 });
