@@ -149,8 +149,10 @@ function install(doc) {
     t.win.addEventListener(type, () => {
       const el = t.target;
       hide(t);
-      // Still over it: no tooltip again until the mouse leaves it.
+      // Still over it: no tooltip again until the mouse leaves it. A title it's given again (a redraw) still moves to
+      // data-tip, or the browser's own would show.
       t.target = el;
+      if (el) t.watcher.observe(el, { attributes: true, attributeFilter: [TIP_ATTR] });
     }, true);
   }
   t.win.addEventListener('blur', () => hide(t));

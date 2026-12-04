@@ -122,8 +122,14 @@ public sealed partial class TeamEngineTests
         public IReadOnlyList<TeamRun> All() => _runs;
         public TeamRun? Find(string id) => _runs.FirstOrDefault(r => r.Id == id);
         public void Remove(string id) => _runs.RemoveAll(r => r.Id == id);
+        /// <summary>Writing fails while set (a full disk, say).</summary>
+        public bool Fails { get; set; }
         public void Save(TeamRun run)
         {
+            if (Fails)
+            {
+                throw new IOException("The disk is full.");
+            }
             if (!_runs.Contains(run))
             {
                 _runs.Add(run);
@@ -146,9 +152,10 @@ public sealed partial class TeamEngineTests
     private readonly Git _git = new();
     private readonly View _view = new();
     private readonly Todo _todo = new();
+    private readonly Runs _runs = new();
     private readonly TeamEngine _engine;
 
-    public TeamEngineTests() => _engine = new TeamEngine(new Teams(), new Runs(), _terms, _git, _view, _todo, _clock, _finish, _background);
+    public TeamEngineTests() => _engine = new TeamEngine(new Teams(), _runs, _terms, _git, _view, _todo, _clock, _finish, _background);
 
     private TeamRun Start(string team = BuiltInTeams.FullId) =>
         _engine.Start(new RunStart(team, "Notepad pages can be saved as Markdown files", "D:/repo", "", "npm run check", Show: false, new RunTodo("todo1", "w1")));

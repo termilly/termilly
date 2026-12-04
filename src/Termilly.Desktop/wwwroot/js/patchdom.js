@@ -7,6 +7,8 @@
 const IDENTITY = ['data-ws', 'data-tab'];
 /** Node.ELEMENT_NODE, named here so the module also runs where there's no DOM (its tests). */
 const ELEMENT_NODE = 1;
+/** Boxes the user types in: what's typed is their value, not an attribute, so one is kept only when nothing about it changed. */
+const TYPED_IN = new Set(['INPUT', 'TEXTAREA', 'SELECT']);
 
 /**
  * Whether `now` can be patched into `before`: the same kind of node, and for an element the same tag and thing.
@@ -18,6 +20,7 @@ function sameThing(before, now) {
   if (before.nodeType !== ELEMENT_NODE) return true;
   const a = /** @type {Element} */ (before);
   const b = /** @type {Element} */ (now);
+  if (TYPED_IN.has(a.nodeName)) return a.attributes.length === b.attributes.length && [...b.attributes].every(({ name, value }) => a.getAttribute(name) === value);
   return IDENTITY.every(name => a.getAttribute(name) === b.getAttribute(name));
 }
 

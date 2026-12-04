@@ -93,3 +93,12 @@ test('rows added are appended and rows gone are removed', () => {
   patchChildren(list, page('<div class="ws-row" data-ws="w1"></div>'));
   assert.equal(markup(list), markup(page('<div class="ws-row" data-ws="w1"></div>')));
 });
+
+test('a box that is typed in is kept only as it was: one standing for something else now is a new box', () => {
+  const list = page('<div><input data-team-text="q1" value=""></div>');
+  const box = list.childNodes[0].childNodes[0];
+  patchChildren(list, page('<div><input data-team-text="q1" value=""></div>'));
+  assert.equal(list.childNodes[0].childNodes[0], box, 'the same box stays');
+  patchChildren(list, page('<div><input data-team-text="q2" value=""></div>'));
+  assert.notEqual(list.childNodes[0].childNodes[0], box, 'what was typed for q1 does not go to q2');
+});

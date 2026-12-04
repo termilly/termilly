@@ -42,6 +42,8 @@ internal sealed partial class TeamEngine(
     private readonly Lock _lock = new();
     /// <summary>To do tasks with a run starting on them now: a second start waits for none, it's refused.</summary>
     private readonly HashSet<string> _starting = [];
+    /// <summary>Runs changed in memory whose save failed: the next change saves them, even one that changes nothing.</summary>
+    private readonly HashSet<string> _unsaved = new(StringComparer.Ordinal);
     /// <summary>Each run's landings, one at a time.</summary>
     private readonly System.Collections.Concurrent.ConcurrentDictionary<string, SemaphoreSlim> _landings = new();
 
@@ -345,7 +347,16 @@ internal sealed partial class TeamEngine(
         {
             run.Messages.RemoveRange(0, run.Messages.Count - MaxMessages);
         }
-        runs.Save(run);
+        try
+        {
+            runs.Save(run);
+        }
+        catch
+        {
+            _unsaved.Add(run.Id);
+            throw;
+        }
+        _unsaved.Remove(run.Id);
         view.RunChanged(run);
     }
 
@@ -358,7 +369,7 @@ internal sealed partial class TeamEngine(
     /// </summary>
     private void SaveIfChanged(TeamRun run, string before)
     {
-        if (Snapshot(run) != before)
+        if (Snapshot(run) != before || _unsaved.Contains(run.Id))
         {
             Save(run);
         }
