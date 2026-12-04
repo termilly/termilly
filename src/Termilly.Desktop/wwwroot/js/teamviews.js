@@ -3,7 +3,7 @@
 // routes their messages take (js/teammap.js places them), a new message travelling its route; and Line, tasks as cards moving through their stages, members
 // over the tasks they hold. Both only draw what the host sends (js/teamstate.js); nothing here changes a run.
 
-import { escapeHtml, badgeHtml, BADGE_SIZE } from './ui.js';
+import { escapeHtml, badgeHtml, BADGE_SIZE, ICONS } from './ui.js';
 import { TEAM_TASK_STATE, MEMBER_STATE, TEAM_MESSAGE, TEAM_PARTY, TEAM_AGENT, AGENT_KIND, PROFILE_ICON, RUN_STATE } from './constants.js';
 import { places, routes, trip, hubOf, PLACE } from './teammap.js';
 
@@ -149,7 +149,21 @@ export function drawMap(el, run, seen, youAsked) {
 function introHtml(run) {
   const title = run.title?.trim() || run.name;
   const note = run.planNote?.trim();
-  return `<div class='tm-intro'><div class='tm-intro-title'>${escapeHtml(title)}</div>${note ? `<div class='${INTRO_GOAL}' data-run='${escapeHtml(run.id)}'>${escapeHtml(note)}</div>` : ''}</div>`;
+  return `<div class="tm-intro"><div class="tm-intro-title">${escapeHtml(title)}</div>${note ? `<div class="${INTRO_GOAL}" data-run="${escapeHtml(run.id)}">${escapeHtml(note)}</div>` : ''}</div>`;
+}
+
+/** The last part of a folder's path: its name. @param {string} folder */
+const baseName = folder => folder.replace(/[\\/]+$/, '').split(/[\\/]/).pop() ?? folder;
+
+/**
+ * Where a run works, for its bar: its team, folder and branch. Over the plan they're left out: the plan shows them.
+ * @param {import('./teamstate.js').TeamRun} run
+ * @param {boolean} planned the plan is in front
+ */
+export function runPlaceHtml(run, planned) {
+  if (planned) return '';
+  return `<span class="tm-keep">${escapeHtml(run.team.name)}</span><span title="${escapeHtml(run.folder)}">${iconHtml(ICONS.folder)}<b>${escapeHtml(baseName(run.folder))}</b></span>
+    <span title="The team branch: accepted tasks go here; nothing is pushed">${iconHtml(ICONS.git)}<b>${escapeHtml(run.teamBranch)}</b></span>`;
 }
 
 /**

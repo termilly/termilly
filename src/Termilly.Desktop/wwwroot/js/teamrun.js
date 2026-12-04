@@ -17,7 +17,7 @@ import { activityLinesHtml, ACT_CLICK, ACT_FILTER } from './teamactivity.js';
 import { addTasks, workspaceList, findTask } from './todo.js';
 import { planViewHtml } from './teamplan.js';
 import { clickPlan } from './teamplanact.js';
-import { drawMap, drawLine, agentBadge, nameOf, stateWord, iconHtml, DOING, TEAM_ICON } from './teamviews.js';
+import { drawMap, drawLine, agentBadge, nameOf, stateWord, iconHtml, runPlaceHtml, DOING, TEAM_ICON } from './teamviews.js';
 import { showMember, memberTab, lendTerminals } from './teamterminals.js';
 import { clickResolve } from './teamresolveact.js';
 import { RUN_VIEW, viewOf } from './teamrunview.js';
@@ -155,7 +155,7 @@ export function drawRun(main, run, { all }) {
   }
   const summary = view.mode === RUN_VIEW.summary && !!run.summary;
   main.classList.toggle(SUMMARY_MODE, summary || planned);
-  if (planned && plan) drawPlan(p.view, run, plan);
+  if (planned && plan) drawPlan(p.view, run, plan, all);
   else if (summary) drawSummary(p.view, run);
   else if (view.mode === RUN_VIEW.line) drawLine(p.view, run);
   else drawMap(p.view, run, Math.min(view.seen, run.messages.length), asksOf(run).length > 0);
@@ -171,12 +171,13 @@ export function drawRun(main, run, { all }) {
  * @param {HTMLElement} el
  * @param {import('./teamstate.js').TeamRun} run
  * @param {import('./teamstate.js').InboxItem} item
+ * @param {boolean} away in a window of its own, where there's no To do to open
  */
-function drawPlan(el, run, item) {
+function drawPlan(el, run, item, away) {
   const scrolled = el.querySelector(PLAN_SCROLLS)?.scrollTop ?? 0;
   const typing = /** @type {HTMLInputElement | null} */ (el.querySelector('[data-tm-text]:focus'));
   const [start, end] = [typing?.selectionStart ?? null, typing?.selectionEnd ?? null];
-  el.innerHTML = planViewHtml(run, item, draftOf, run.todo ? findTask(run.todo.task)?.task.text ?? null : null);
+  el.innerHTML = planViewHtml(run, item, draftOf, run.todo && findTask(run.todo.task) ? { link: !away } : null);
   const again = el.querySelector(PLAN_SCROLLS);
   if (again) again.scrollTop = scrolled;
   const field = typing ? /** @type {HTMLInputElement | null} */ (el.querySelector(`[data-tm-text="${typing.dataset.tmText}"]`)) : null;
@@ -234,6 +235,7 @@ function drawActivity(p, run) {
  */
 export function runTopHtml(run, { away }) {
   const plan = frontView(run);
+  const planned = !!plan && viewOf(run.id).mode === RUN_VIEW.plan;
   const limit = run.team.costLimit > 0 ? ` of $${run.team.costLimit.toFixed(0)}` : '';
   const live = run.state !== RUN_STATE.done && run.state !== RUN_STATE.finished;
   const waiting = asksOf(run).length;
@@ -247,15 +249,12 @@ export function runTopHtml(run, { away }) {
   // In its own window what waits on you is on the page; in the main one it's in the notification center.
   const chip = waiting && !away ? `<button class="tm-chip-needs" data-tm="${PAGE_ACT.needs}" title="Answer in the notification center">${iconHtml(ICONS.bell)}${waiting} need${waiting === 1 ? 's' : ''} you</button>` : '';
   return `<span class="title-icon">${TEAM_ICON}</span><span class="files-title tm-run-name">${escapeHtml(run.name)}</span>
-    <span class="tm-meta"><span class="tm-keep">${escapeHtml(run.team.name)}</span><span title="${escapeHtml(run.folder)}">${iconHtml(ICONS.folder)}<b>${escapeHtml(baseName(run.folder))}</b></span>
-    <span title="The team branch: accepted tasks go here; nothing is pushed">${iconHtml(ICONS.git)}<b>${escapeHtml(run.teamBranch)}</b></span><span class="tm-keep">${run.summary && live ? READY_TO_FINISH : STATE_WORD[run.state] ?? run.state}</span>
+    <span class="tm-meta">${runPlaceHtml(run, planned)}<span class="tm-keep">${run.summary && live ? READY_TO_FINISH : STATE_WORD[run.state] ?? run.state}</span>
     <span class="tm-keep">$${run.cost.toFixed(2)}${limit}</span></span>
     <span class="files-tools tm-head-tools">${chip}<span class="seg tm-switch">${plan ? seg(RUN_VIEW.plan, 'Plan') : ''}${seg(RUN_VIEW.map, 'Map')}${seg(RUN_VIEW.line, 'Line')}${run.summary ? seg(RUN_VIEW.summary, 'Summary') : ''}</span>${pause}${abort}${close}
       ${away ? '' : `<button class="pane-btn" data-tm="${PAGE_ACT.ownWindow}" title="Move to its own window">${ICONS.detach}</button>`}</span>`;
 }
 
-/** @param {string} folder */
-const baseName = folder => folder.replace(/[\\/]+$/, '').split(/[\\/]/).pop() ?? folder;
 
 /**
  * Something waiting on you, as a card: what it is, and what you can do.

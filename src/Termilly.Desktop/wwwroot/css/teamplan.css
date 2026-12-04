@@ -7,6 +7,14 @@
 .tm-plab-n { margin-left: 4px; color: var(--muted); font-weight: 400; letter-spacing: 0; text-transform: none; }
 .tm-pfrom { display: flex; align-items: center; gap: 6px; margin-top: 6px; color: var(--muted); font-size: 12px; }
 .tm-pfrom b { color: var(--text); font-weight: 500; }
+.tm-pfrom-link { padding: 0; border: 0; background: none; font: inherit; cursor: pointer; }
+.tm-pfrom-link:hover { color: var(--text); }
+/* A plan of one task that is the goal: one line, not the goal again (research/mockups/team-plan-tidy A). */
+.tm-pone { display: flex; align-items: flex-start; gap: 10px; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius); }
+.tm-pone > .ic { margin-top: 2px; color: var(--ok); }
+.tm-pone b { color: var(--text-strong); font-size: 13px; font-weight: 600; }
+.tm-pone-who { margin-top: 2px; color: var(--muted); font-size: 12.5px; }
+.tm-pone :is(.tm-pdone, .tm-pfiles) { margin-left: 0; }
 .tm-pappr { color: var(--text); font-size: 12.5px; line-height: 1.5; }
 .tm-pfacts { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 8px; margin-top: 14px; }
 .tm-pfacts .tm-stat { display: grid; grid-template-columns: auto 1fr; column-gap: 8px; align-items: center; }

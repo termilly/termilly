@@ -61,3 +61,62 @@ test('the notification center\'s card: how many tasks, the team and limit, the a
   assert.match(html, /#2<\/span><span>Menu item <i>after #1<\/i>/);
   assert.match(html, /It asks you 1 thing first · 1 thing left out/);
 });
+
+// research/mockups/team-plan-tidy A: each thing said once.
+const iconsRun = (over = {}) => run({
+  name: 'three icons relocation', goal: 'three icons relocation:\n+, split horizontally and split vertically icons are grouped',
+  team: { name: 'Simple team', costLimit: 0, buildersAtOnce: 1 }, planNote: '', planLeftOut: [], planQuestions: [],
+  members: [{ id: 'orchestrator', role: 'orchestrator', name: 'Orchestrator' }, { id: 'b1', role: 'builder', name: 'Builder 1' }, { id: 'rv', role: 'reviewer', name: 'Reviewer' }],
+  tasks: [{ number: 1, title: 'three icons relocation', details: 'three icons relocation: +, split horizontally and split vertically icons are grouped', doneWhen: '', files: [], role: 'builder', after: [], state: 'planned' }],
+  ...over,
+});
+
+test('the run\'s title, which its bar shows, isn\'t said again: not in the goal, not in From To do, not as the one task', () => {
+  const html = planViewHtml(iconsRun(), item, () => '', { link: true });
+  assert.ok(!html.includes('three icons relocation'), html);
+  assert.ok(html.includes('+, split horizontally and split vertically icons are grouped'));
+});
+
+test('a plan whose one task is the goal says so in a line, who builds it and who checks it', () => {
+  const html = planViewHtml(iconsRun(), item, () => '');
+  assert.match(html, /One task: the goal as written/);
+  assert.match(html, /Builder 1 builds it in one go, then the Reviewer checks it\./);
+  assert.ok(!html.includes('tm-ptask-head'));
+});
+
+test('the one task keeps its Done when and files', () => {
+  const t = { ...iconsRun().tasks[0], doneWhen: 'They move together', files: ['js/toolbar.js'] };
+  const html = planViewHtml(iconsRun({ tasks: [t], members: [{ id: 'b1', role: 'builder', name: 'Builder 1' }] }), item, () => '');
+  assert.match(html, /Builder 1 builds it in one go\./);
+  assert.ok(html.includes('They move together') && html.includes('js/toolbar.js'));
+});
+
+test('a title longer than the bar\'s name stays in the goal, so none of it is lost', () => {
+  const long = 'Group the plus and both split icons on the main toolbar when moved';
+  const html = planViewHtml(iconsRun({ name: long.slice(0, 48).trimEnd(), goal: `${long}:\nThey move as one`, tasks: [] }), item, () => '');
+  assert.ok(html.includes(`${long}:\nThey move as one`));
+});
+
+test('a single task named for the goal but without its text is a task, not the goal as written', () => {
+  const t = { ...iconsRun().tasks[0], details: '', doneWhen: 'Only the plus moves' };
+  const html = planViewHtml(iconsRun({ tasks: [t] }), item, () => '');
+  assert.doesNotMatch(html, /One task: the goal as written/);
+  assert.match(html, /Only the plus moves/);
+});
+
+test('the one task names who its role gives it to, and a design isn\'t sent to the Reviewer', () => {
+  const members = [{ id: 'b1', role: 'builder', name: 'Builder 1' }, { id: 'd1', role: 'designer', name: 'Designer' }, { id: 'rv', role: 'reviewer', name: 'Reviewer' }];
+  const design = { ...iconsRun().tasks[0], role: 'designer' };
+  assert.match(planViewHtml(iconsRun({ members, tasks: [design] }), item, () => ''), /Designer builds it in one go\.</);
+  assert.match(planViewHtml(iconsRun({ members }), item, () => ''), /Builder 1 builds it in one go, then the Reviewer checks it\./);
+  const noDesigner = members.filter(m => m.role !== 'designer');
+  assert.match(planViewHtml(iconsRun({ members: noDesigner, tasks: [design] }), item, () => ''), /Builder 1 builds it in one go\.</);
+});
+
+test('From To do opens the list where it can, and is only words in a window of its own', () => {
+  assert.match(planViewHtml(iconsRun(), item, () => '', { link: true }), /<button[^>]*data-tm="fromTodo"[^>]*>.*From To do<\/button>/);
+  const away = planViewHtml(iconsRun(), item, () => '', { link: false });
+  assert.match(away, /From To do/);
+  assert.doesNotMatch(away, /data-tm="fromTodo"/);
+  assert.doesNotMatch(planViewHtml(iconsRun(), item, () => ''), /From To do/);
+});

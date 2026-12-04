@@ -10,7 +10,7 @@ import { TEAM_ACTION, TEAM_ROLE } from './constants.js';
 import { iconHtml, TEAM_ICON } from './teamviews.js';
 
 /** Clicks in the plan the page keeps itself: a choice picked for one of its questions. */
-export const PLAN_ACT = Object.freeze({ pick: 'planPick' });
+export const PLAN_ACT = Object.freeze({ pick: 'planPick', fromTodo: 'fromTodo' });
 /** The choices picked for each plan's questions (by its item: a plan proposed again starts afresh), until you approve. @type {Map<string, string[]>} */
 const picks = new Map();
 
@@ -67,12 +67,62 @@ function factsHtml(run) {
   return `<div class="tm-pfacts">${facts.map(([icon, big, small]) => `<div class="tm-stat">${iconHtml(icon)}<b>${escapeHtml(big)}</b><span>${escapeHtml(small)}</span></div>`).join('')}</div>`;
 }
 
+/** A task's Done when and the files it expects. @param {import('./teamstate.js').RunTask} t */
+const doneAndFilesHtml = t => `${t.doneWhen ? `<div class="tm-pdone">${iconHtml(ICONS.tick)}<span><b>Done when</b> ${escapeHtml(t.doneWhen)}</span></div>` : ''}
+  ${t.files?.length ? `<div class="tm-pfiles">${iconHtml(ICONS.diff)}${escapeHtml(t.files.join(', '))}</div>` : ''}`;
+
 /** @param {import('./teamstate.js').RunTask} t */
 const taskHtml = t => `<div class="tm-ptask"><div class="tm-ptask-head"><span class="tm-tnum">#${t.number}</span><b>${escapeHtml(t.title)}</b>${afterHtml(t)}
     <span class="tm-prole">${t.role === TEAM_ROLE.designer ? 'Designer' : 'Builder'}</span></div>
   ${t.details ? `<div class="tm-pdid">${escapeHtml(t.details)}</div>` : ''}
-  ${t.doneWhen ? `<div class="tm-pdone">${iconHtml(ICONS.tick)}<span><b>Done when</b> ${escapeHtml(t.doneWhen)}</span></div>` : ''}
-  ${t.files?.length ? `<div class="tm-pfiles">${iconHtml(ICONS.diff)}${escapeHtml(t.files.join(', '))}</div>` : ''}</div>`;
+  ${doneAndFilesHtml(t)}</div>`;
+
+/**
+ * The goal under the run's title, which the bar shows: the host names the run from the goal's first line, so that line
+ * is left out (a To do task's description follows it) when the name says all of it. A goal of one line, or a first
+ * line the name had to cut short, is shown whole.
+ * @param {import('./teamstate.js').TeamRun} run
+ */
+export function goalBesidesTitle(run) {
+  const [first, ...rest] = run.goal.trim().split('\n');
+  const said = first.trim().replace(/[.:]+$/, '') === run.name;
+  return (said && rest.join('\n').trim()) || run.goal.trim();
+}
+
+/** Text compared without its spacing: the host may put a task's title and description on one line. @param {string} s */
+const flat = s => s.replace(/\s+/g, ' ').trim();
+
+/**
+ * Whether the plan is one task that is the goal itself, as the host makes it when there's nothing to split: named for
+ * the run, and its text the goal.
+ * @param {import('./teamstate.js').TeamRun} run
+ */
+function wholeGoalTask(run) {
+  if (run.tasks.length !== 1) return false;
+  const [t] = run.tasks;
+  const details = flat(t.details);
+  return t.title === run.name && (details === flat(run.goal) || details === flat(goalBesidesTitle(run)));
+}
+
+/**
+ * Who the one task goes to, as the host gives it: a design to the Designer when the team has one, else a builder. Only a
+ * builder's work goes to the Reviewer.
+ * @param {import('./teamstate.js').TeamRun} run
+ * @param {import('./teamstate.js').RunTask} t
+ */
+function whoDoesIt(run, t) {
+  const design = t.role === TEAM_ROLE.designer && run.members.some(m => m.role === TEAM_ROLE.designer);
+  const doer = run.members.find(m => m.role === (design ? TEAM_ROLE.designer : TEAM_ROLE.builder))?.name ?? 'A builder';
+  const reviewer = t.role === TEAM_ROLE.designer ? null : run.members.find(m => m.role === TEAM_ROLE.reviewer);
+  return `${doer} builds it in one go${reviewer ? `, then the ${reviewer.name} checks it` : ''}.`;
+}
+
+/** That one task in a line: who builds it and who checks it, with its Done when and files. @param {import('./teamstate.js').TeamRun} run */
+function oneTaskHtml(run) {
+  const who = whoDoesIt(run, run.tasks[0]);
+  return `<div class="tm-pone">${iconHtml(ICONS.tick)}<div><b>One task: the goal as written</b><div class="tm-pone-who">${escapeHtml(who)}</div>
+    ${doneAndFilesHtml(run.tasks[0])}</div></div>`;
+}
 
 /**
  * The plan's questions, each with its choices (the one picked on) or a field for an answer.
@@ -91,22 +141,27 @@ function questionsHtml(run, plan, draftOf) {
   }).join('');
 }
 
+/** From To do: a link to its list, or only words where there's no To do panel. @param {boolean} link */
+const fromHtml = link => (link
+  ? `<button class="tm-pfrom tm-pfrom-link" data-tm="${PLAN_ACT.fromTodo}" title="Show the task in To do">${iconHtml(ICONS.todo)}From To do</button>`
+  : `<div class="tm-pfrom">${iconHtml(ICONS.todo)}From To do</div>`);
+
 /**
  * The plan written out, as the run's page shows it while it waits for you.
  * @param {import('./teamstate.js').TeamRun} run
  * @param {import('./teamstate.js').InboxItem} item the plan waiting on you
  * @param {(key: string) => string} draftOf what's typed in a field, by its key
- * @param {string | null} [from] the To do task it came from
+ * @param {{ link: boolean } | null} [from] it came from a To do task; link: the To do panel is here to open it in
  */
 export function planViewHtml(run, item, draftOf, from = null) {
   const leftOut = run.planLeftOut ?? [];
   const id = escapeHtml(item.id);
   return `<div class="tm-plan"><div class="tm-plan-main">
-    ${labHtml('The goal')}<div class="tm-sum-goal">${escapeHtml(run.goal)}</div>
-    ${from ? `<div class="tm-pfrom">${iconHtml(ICONS.todo)}From To do: <b>${escapeHtml(from)}</b></div>` : ''}
+    ${labHtml('The goal')}<div class="tm-sum-goal">${escapeHtml(goalBesidesTitle(run))}</div>
+    ${from ? fromHtml(from.link) : ''}
     ${run.planNote ? `${labHtml('How the Orchestrator would do it')}<div class="tm-pappr">${escapeHtml(run.planNote)}</div>` : ''}
     ${factsHtml(run)}
-    ${labHtml('The tasks', howMany(run))}${run.tasks.map(taskHtml).join('')}
+    ${labHtml('The tasks', howMany(run))}${wholeGoalTask(run) ? oneTaskHtml(run) : run.tasks.map(taskHtml).join('')}
     ${leftOut.length ? `${labHtml('Not in this plan')}<div class="tm-pout">${leftOut.map(o => `<div>${iconHtml(ICONS.cross)}${escapeHtml(o)}</div>`).join('')}</div>` : ''}
     ${run.planQuestions?.length ? `${labHtml('Asks you first')}${questionsHtml(run, item, draftOf)}` : ''}</div>
   <div class="tm-plan-foot"><span class="tm-reply"><input class="field" data-tm-text="${id}" placeholder="A change, or a question about the plan" value="${escapeHtml(draftOf(item.id))}">

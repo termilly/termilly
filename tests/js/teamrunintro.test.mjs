@@ -49,7 +49,7 @@ for (const [view, draw] of views) {
   test(`${view} shows the title alone, without the task's description, until the Orchestrator has planned`, () => {
     const el = host();
     draw(el, runOf('Show the title', 'Show the title:\nThe original description', { title: 'Show the title' }));
-    assert.match(el.innerHTML, /<div class='tm-intro'><div class='tm-intro-title'>Show the title<\/div><\/div>/);
+    assert.match(el.innerHTML, /<div class="tm-intro"><div class="tm-intro-title">Show the title<\/div><\/div>/);
     assert.doesNotMatch(el.innerHTML, /tm-intro-goal|original description/);
   });
 
@@ -99,4 +99,12 @@ test('a long title wraps rather than hiding its end', async () => {
   const rule = css.match(/\.tm-intro-title \{([^}]*)\}/)?.[1] ?? '';
   assert.match(rule, /overflow-wrap: anywhere/);
   assert.doesNotMatch(rule, /nowrap|overflow: hidden|text-overflow/);
+});
+
+test('the bar names the team, folder and branch, except over the plan, which shows them itself', async () => {
+  const { runPlaceHtml } = await import('../../src/Termilly.Desktop/wwwroot/js/teamviews.js');
+  const r = /** @type {any} */ ({ team: { name: 'Simple team' }, folder: 'D:/Development/termilly/', teamBranch: 'team/x-1' });
+  const html = runPlaceHtml(r, false);
+  for (const words of ['Simple team', '<b>termilly</b>', 'team/x-1']) assert.ok(html.includes(words), words);
+  assert.equal(runPlaceHtml(r, true), '');
 });

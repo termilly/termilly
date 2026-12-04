@@ -6,6 +6,7 @@ import { confirmDialog } from './dialogs.js';
 import { showToast, TOAST } from './toasts.js';
 import { TEAM_ACTION } from './constants.js';
 import { teamAction, planAsk } from './teamstate.js';
+import { findTask, openTodo } from './todo.js';
 import { PLAN_ACT, answersOf, pickAnswer, forgetPicks } from './teamplan.js';
 
 /** Abort's question, and its button. */
@@ -23,7 +24,8 @@ export async function abortRun(run) {
 }
 
 /**
- * A click in the plan the page handles: a choice picked, Approve with your answers, Abort. True when it was one.
+ * A click in the plan the page handles: a choice picked, From To do, Approve with your answers, Abort. True when it
+ * was one.
  * @param {import('./teamstate.js').TeamRun} run
  * @param {HTMLElement} button
  * @param {string} what
@@ -34,6 +36,11 @@ export function clickPlan(run, button, what, { draftOf, redraw }) {
   if (what === PLAN_ACT.pick) {
     if (plan) pickAnswer(plan, Number(button.dataset.q), button.dataset.choice ?? '');
     redraw();
+    return true;
+  }
+  if (what === PLAN_ACT.fromTodo) {
+    const found = run.todo ? findTask(run.todo.task) : null;
+    if (found) openTodo(found.ref);
     return true;
   }
   if (what === TEAM_ACTION.abort) {
