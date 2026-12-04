@@ -1,6 +1,6 @@
 // @ts-check
-// Selecting tasks in To do (js/todopanel.js): Ctrl+Shift+click selects every task from where the selection started to the
-// one clicked, and a right-click on a task that's one of those selected acts on all of them.
+// Selecting tasks in To do (js/todopanel.js): a click selects a task alone, Ctrl+click adds one or takes it out,
+// Ctrl+Shift+click selects every task from where the selection started to the one clicked, and a right-click on a task that's one of those selected acts on all of them.
 
 /**
  * The tasks from where the selection started to the one clicked, both in, in the order they're shown. With no start (or
@@ -30,13 +30,25 @@ export function menuTargets(selected, clicked) {
 }
 
 /**
- * The tasks selected, by id, and where the selection started: the task last Ctrl+clicked. Cleared, it forgets where it
- * started too, so the next Ctrl+Shift+click runs from the first task shown.
+ * The tasks selected, by id, and where the selection started: the task last clicked or Ctrl+clicked. Cleared, it forgets
+ * where it started too, so the next Ctrl+Shift+click runs from the first task shown.
  * @extends {Set<string>}
  */
 export class TaskSelection extends Set {
   /** @type {string | null} */
   anchor = null;
+
+  /**
+   * A plain click: that task alone is selected, and the selection starts from it. Whether anything changed.
+   * @param {string} id
+   */
+  only(id) {
+    const same = this.size === 1 && this.has(id) && this.anchor === id;
+    super.clear();
+    this.add(id);
+    this.anchor = id;
+    return !same;
+  }
 
   /** Ctrl+click: the task goes in, or out, and the selection starts from it. @param {string} id */
   toggle(id) {
@@ -46,8 +58,8 @@ export class TaskSelection extends Set {
 
   /**
    * Ctrl+Shift+click: every task shown from where the selection started to this one goes in, on top of those already in.
-   * The start is the task last Ctrl+clicked; gone from view, the first one selected that's shown; with none, the first
-   * task shown.
+   * The start is the task last clicked or Ctrl+clicked; gone from view, the first one selected that's shown; with none, the
+   * first task shown.
    * @param {readonly string[]} shown the tasks' ids, as shown
    * @param {string} id
    */
