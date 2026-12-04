@@ -1,83 +1,56 @@
 // @ts-check
-// The notification center's groups (design A, By workspace): one per workspace with something to say, in the
-// sidebar's order, then the agents with no terminal and Schedules. Each folds away and clears on its own; the filter
-// above them (All, Unread, Errors) narrows every group at once (js/inboxpanel.js draws them).
+// The notification center's groups by status (js/inboxpanel.js draws them): All shows Needs you, Errors, Done and
+// Schedules, each folding away on its own, Needs you first and never cleared (it goes as it's answered). The Done and
+// Errors tabs show their rows by day, under a bar with their Clear.
 
-import { state } from './store.js';
-import { escapeHtml, cssColor, ICONS } from './ui.js';
+import { escapeHtml, ICONS } from './ui.js';
 import { byId, titleIconHtml, SCHEDULES_BUTTON_ID } from './dom.js';
+import { STATUS, byDay } from './inboxhistory.js';
 
 /**
- * A row: when, its markup, what clearing it clears, where it's from, how its dot looks, whether it's still news
- * (Unread), and whether it's a question still waiting (Clear leaves those: only their own × puts one away).
- * @typedef {{ at: number, html: string, key: string, tabId: string | null, schedule: boolean, dot: string,
+ * A row: when, its markup, what clearing it clears, its group, its terminal, how its dot looks, whether it's unread,
+ * and whether it waits on the user (Clear leaves those: they go once answered).
+ * @typedef {{ at: number, html: string, key: string, status: string, tabId: string | null, dot: string,
  *   unread: boolean, waiting: boolean }} Entry
  */
 
 /** The dots: waiting for the user, an error, finished or answered, a schedule's run, an update. */
 export const DOT = Object.freeze({ ask: 'ask', error: 'err', done: 'done', schedule: 'sched', info: 'info' });
-/** The filters above the groups. */
-export const FILTER = Object.freeze({ all: 'all', unread: 'unread', errors: 'errors' });
-const FILTERS = [[FILTER.all, 'All'], [FILTER.unread, 'Unread'], [FILTER.errors, 'Errors']];
-/** The groups that aren't a workspace, and how a workspace's is named (a prefix and its id). */
-const GROUP = Object.freeze({ workspace: 'ws:', agents: 'agents', schedules: 'schedules' });
-const NAME = Object.freeze({ agents: 'Agents', schedules: 'Schedules' });
+/** The groups in All, in order: their status, their name, and the class that colours it. */
+const GROUPS = Object.freeze([
+  { status: STATUS.needs, name: 'Needs you', cls: 'needs' },
+  { status: STATUS.error, name: 'Errors', cls: 'errors' },
+  { status: STATUS.done, name: 'Done', cls: 'done' },
+  { status: STATUS.schedule, name: 'Schedules', cls: '' },
+]);
+/** What a single group's bar says it holds. @type {Readonly<Record<string, string[]>>} */
+const HOLDS = Object.freeze({ [STATUS.done]: ['finished', 'finished'], [STATUS.error]: ['error', 'errors'] });
 
 /**
- * A group: its id, what shows before its name, its name, and its rows.
- * @typedef {{ id: string, lead: string, name: string, rows: Entry[] }} Group
+ * A group: its status, what shows before its name, its name, its colour, and its rows.
+ * @typedef {{ status: string, lead: string, name: string, cls: string, rows: Entry[] }} Group
  */
 
 /**
- * Whether an entry passes a filter.
- * @param {Entry} e
- * @param {string} filter
+ * A group's rows in their order: what needs the user waiting longest first, the rest newest first.
+ * @param {Entry[]} entries newest first
+ * @param {string} status
  */
-export const passes = (e, filter) => filter === FILTER.unread ? e.unread : filter === FILTER.errors ? e.dot === DOT.error : true;
-
-/** The filter to use: the one picked, if it's still one. */
-export function shownFilter() {
-  const picked = state.inbox.filter ?? '';
-  return /** @type {string[]} */ (Object.values(FILTER)).includes(picked) ? picked : FILTER.all;
+export function rowsOf(entries, status) {
+  const rows = entries.filter(e => e.status === status);
+  return status === STATUS.needs ? rows.reverse() : rows;
 }
 
 /**
- * The group an entry is in: its terminal's workspace, Schedules, or the agents with no terminal.
- * @param {Entry} e
- */
-export function groupOf(e) {
-  if (e.schedule) return GROUP.schedules;
-  const tab = e.tabId ? state.tabs.get(e.tabId) : null;
-  return tab?.wsId ? GROUP.workspace + tab.wsId : GROUP.agents;
-}
-
-/**
- * The run of the team member an entry is from, if it's from one: those are shown with their run, on the Teams tab
- * (js/teaminbox.js), not among the terminals.
- * @param {Entry} e
- */
-export const runOf = e => (e.tabId ? state.tabs.get(e.tabId)?.team?.run ?? null : null);
-
-/**
- * The groups with rows, in order: the workspaces as the sidebar has them, the agents with no terminal, Schedules.
- * @param {Entry[]} entries newest first, already filtered
+ * The groups with rows, in order.
+ * @param {Entry[]} entries newest first
  * @returns {Group[]}
  */
 export function groupsOf(entries) {
-  /** @param {string} id */
-  const rowsOf = id => entries.filter(e => groupOf(e) === id);
-  const workspaces = state.workspaces.map(w => ({
-    id: GROUP.workspace + w.id, lead: `<span class="ws-dot" style="background:${cssColor(w.color)}"></span>`, name: w.name,
-    rows: rowsOf(GROUP.workspace + w.id),
-  }));
-  const agents = { id: GROUP.agents, lead: '', name: NAME.agents, rows: rowsOf(GROUP.agents) };
-  const schedules = { id: GROUP.schedules, lead: titleIconHtml(byId(SCHEDULES_BUTTON_ID)), name: NAME.schedules, rows: rowsOf(GROUP.schedules) };
-  return [...workspaces, agents, schedules].filter(g => g.rows.length);
+  return GROUPS.map(g => ({
+    ...g, lead: g.status === STATUS.schedule ? titleIconHtml(byId(SCHEDULES_BUTTON_ID)) : '', rows: rowsOf(entries, g.status),
+  })).filter(g => g.rows.length);
 }
-
-/** @param {string} shown */
-export const filtersHtml = shown => `<div class="seg inbox-filters" role="group" aria-label="Filter">${FILTERS.map(([id, label]) =>
-  `<button class="${id === shown ? 'on' : ''}" data-filter="${id}" data-f="filter:${id}"${id === shown ? ' aria-pressed="true"' : ' aria-pressed="false"'}>${label}</button>`).join('')}</div>`;
 
 /**
  * A group's head (a click folds it; its Clear clears what it shows) and, unless folded, its rows.
@@ -85,13 +58,26 @@ export const filtersHtml = shown => `<div class="seg inbox-filters" role="group"
  * @param {boolean} folded
  */
 export function groupHtml(g, folded) {
-  const id = escapeHtml(g.id);
+  const id = escapeHtml(g.status);
   const clears = g.rows.some(e => !e.waiting);
-  return `<section class="inbox-group${folded ? ' folded' : ''}" data-group="${id}">
+  return `<section class="inbox-group${g.cls ? ` ${g.cls}` : ''}${folded ? ' folded' : ''}" data-group="${id}">
     <div class="inbox-group-head">
       <button class="inbox-group-fold" data-fold="${id}" data-f="fold:${id}" aria-expanded="${!folded}">${folded ? ICONS.chevronRight : ICONS.chevronDown}${g.lead}<span class="name">${escapeHtml(g.name)}</span><span class="inbox-group-count">${g.rows.length}</span></button>
       ${clears ? `<button class="inbox-group-clear" data-clear-group="${id}" data-f="clear:${id}">Clear</button>` : ''}
     </div>
     ${folded ? '' : g.rows.map(r => r.html).join('')}
   </section>`;
+}
+
+/**
+ * Done or Errors on its own tab: a bar with how many and its Clear, then the rows under their days.
+ * @param {string} status
+ * @param {Entry[]} rows newest first
+ * @param {number} now
+ */
+export function historyHtml(status, rows, now) {
+  const [one, many] = HOLDS[status] ?? ['', ''];
+  const id = escapeHtml(status);
+  const bar = `<div class="inbox-tabbar"><span>${rows.length} ${rows.length === 1 ? one : many}</span><button class="inbox-group-clear" data-clear-group="${id}" data-f="clear:${id}">Clear</button></div>`;
+  return bar + byDay(rows, now).map(d => `<div class="inbox-day">${escapeHtml(d.label)}</div>${d.rows.map(r => r.html).join('')}`).join('');
 }

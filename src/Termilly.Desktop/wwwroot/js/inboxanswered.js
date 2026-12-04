@@ -1,10 +1,12 @@
 // @ts-check
 // What typing tells about an agent between its hooks (js/terminals.js agentInput), and the notification center notes
 // that go by themselves for it (js/inbox.js): a permission prompt allowed or denied, wherever it was answered (its
-// terminal, the notification center, the phone), is no longer news. Other notes stay until cleared.
+// terminal, the notification center, the phone), is no longer news, nor is anything else that needed the user and was
+// answered. Done and Errors notes stay until cleared.
 
 import { AGENT_STATE, CLAUDE_TOOL } from './constants.js';
 import { readMenu, firstChoiceLine } from './compactcard.js';
+import { STATUS } from './inboxhistory.js';
 
 /** Keys that answer a prompt whatever its choices: Enter picks the choice shown, Esc says no. */
 const PICK_OR_CANCEL = /^(\r|\x1b)$/;
@@ -66,14 +68,21 @@ export function highestChoice(lines) {
  */
 export const noteKey = tab => `${tab.id}:${tab.agent?.state}:${tab.agent?.at ?? 0}`;
 
+/** A note's key says what its agent was doing: the state between the terminal and the time (noteKey). */
+const STATE_IN_KEY = /:([^:]*):[^:]*$/;
+const stateOfKey = (/** @type {string} */ key) => STATE_IN_KEY.exec(key)?.[1];
+
 /**
- * The notes without the permission prompts already answered: their terminal says something else now.
- * @template {{ key: string, tabId: string, permission: boolean }} N
+ * The notes without what needed the user and was answered: its agent went on (allowed, denied, replied to, wherever).
+ * An agent left idle was only looked at (its bell seen, its terminal focused): its note stays until answered or
+ * acknowledged. Done and Errors notes are history and always stay.
+ * @template {{ key: string, tabId: string | null, permission?: boolean, status?: string }} N
  * @param {N[]} notes
  * @param {(tabId: string) => string | null} keyNow what each terminal says now (noteKey), null when it's gone
  * @returns {N[]}
  */
 export const withoutAnswered = (notes, keyNow) => notes.filter(n => {
-  const now = keyNow(n.tabId);
-  return !n.permission || now === null || now === n.key;
+  if (!n.permission && n.status !== STATUS.needs) return true;
+  const now = n.tabId ? keyNow(n.tabId) : null;
+  return now === null || now === n.key || (!n.permission && stateOfKey(now) === AGENT_STATE.idle);
 });

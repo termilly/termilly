@@ -1,44 +1,53 @@
 // @ts-check
-// The notification center's notes: what an agent said out of sight (waiting for the user, failed, finished), and what
-// schedules said. An entry stays, seen or dealt with, until the user clears it (its ×, or Clear); a terminal closed
-// takes its own with it, and a permission prompt goes once it's allowed or denied (js/inboxanswered.js). One key
+// The notification center's notes, a row per event (js/inboxhistory.js): what needs the user (an agent waiting, its
+// bell), what failed and what finished, from terminals and team runs (js/teamevents.js), and what schedules said.
+// A Needs you row goes once it's answered, wherever (js/inboxanswered.js), or acknowledged; a click only opens it.
+// Done and Errors rows are kept, seen or not, and saved, until the user clears them. The bell counts Needs you. One key
 // (Ctrl+Shift+J) goes to the next terminal that still needs the user. The sidebar that shows them is js/inboxpanel.js.
 
 import { HOST, PAGE } from './protocol.js';
 import { onHost, send } from './host.js';
-import { state, on, emit, EVENTS } from './store.js';
+import { state, on, emit, persist, tabTitle, EVENTS } from './store.js';
 import { countText } from './ui.js';
-import { activityOf } from './store.js';
 import { focusedTab } from './panes.js';
 import { arriveAt } from './arrived.js';
 import { AGENT_STATE } from './constants.js';
 import { byId, find, TOOL_COUNT } from './dom.js';
-import { allQuestions, clearQuestions, watchQuestions, QUESTION_STATUS } from './questions.js';
+import { allQuestions, clearQuestions, watchQuestions, waitingQuestions, QUESTION_STATUS } from './questions.js';
 import { asksPermission, noteKey, withoutAnswered } from './inboxanswered.js';
+import { STATUS, statusOf, addRow, seenWhere, unreadCount, keepCleared, savedRows } from './inboxhistory.js';
+import { teamEvents, isHistoryAsk } from './teamevents.js';
+import { liveRuns, needsYou, runById } from './teamstate.js';
+import { nameOf } from './teamviews.js';
 
 /**
  * A terminal that needs the user now, and how urgent it is (rank(): lower first).
  * @typedef {{ tab: Tab, rank: number | null }} InboxEntry
  */
-/**
- * An entry in the notification center: what the agent said, as it was then (key: the terminal, the state and when).
- * @typedef {{ key: string, tabId: string, state: string, activity: import('./store.js').Activity | null, detail: string, at: number, permission: boolean }} Note
- */
+/** An entry in the notification center: one event, as it was then. @typedef {import('./inboxhistory.js').HistoryRow} Note */
 /**
  * What schedules said (js/schedules.js): a run needs no terminal, so these have none. A click opens its report.
  * @typedef {{ id: string, title: string, detail: string, failed: boolean, at: number }} ScheduleNote
  */
 
-/** @type {Note[]} */
-let notes = [];
+/** What needs the user from terminals, newest first: kept in memory, as the agents say it again after a restart. @type {Note[]} */
+let asks = [];
+/** Done and Errors, newest first: saved. @type {Note[]} */
+let history = [];
 /** @type {ScheduleNote[]} */
 let scheduleNotes = [];
 /** How many of them are kept. */
 const MAX_SCHEDULE_NOTES = 30;
-/** Notes the user cleared (their keys): a terminal that still says the same isn't taken in again. */
-const cleared = new Set();
+/** Notes the user cleared (their keys): a terminal or a run that still says the same isn't taken in again. */
+let cleared = new Set();
+/** Updates from agents (js/questions.js) the user has opened: Done counts the others. @type {Set<string>} */
+const openedQuestions = new Set();
 /** Who redraws when the notes change (the sidebar). @type {Set<() => void>} */
 const watchers = new Set();
+/** Set while the first teams come in after an update from before the history: what runs did then isn't news. */
+let quietTeams = false;
+/** Whether the saved history is in (restoreHistory): until then nothing is saved, so it isn't written over. */
+let restored = false;
 
 /** The count the taskbar button shows (0: none). */
 let badge = 0;
@@ -58,7 +67,7 @@ export const button = byId('inbox-button');
 const count = find(button, TOOL_COUNT);
 
 /**
- * How urgent an agent's state is (lower first); null when it isn't inbox material.
+ * How urgent an agent's state is (lower first); null when it isn't something to go to next.
  * @param {Tab} tab
  */
 function rank(tab) {
@@ -72,7 +81,7 @@ function rank(tab) {
 }
 
 /**
- * Inbox entries, most urgent first and, within that, waiting longest first.
+ * Terminals that need the user, most urgent first and, within that, waiting longest first.
  * @returns {InboxEntry[]}
  */
 export function inboxEntries() {
@@ -85,26 +94,46 @@ export function inboxEntries() {
 }
 
 /**
- * Whether a note is still news: its terminal still needs the user for it.
+ * Whether a note is what its terminal says now: an answer typed for it reaches the agent.
  * @param {Note} n
  */
 export function isLive(n) {
-  const tab = state.tabs.get(n.tabId);
-  return !!tab && rank(tab) !== null && noteKey(tab) === n.key;
+  const tab = n.tabId ? state.tabs.get(n.tabId) : null;
+  return !!tab && statusOf(tab.agent?.state, !!tab.team) !== null && noteKey(tab) === n.key;
 }
 
-/** The notification center for the phones (js/phone.js): each note's terminal, what it said, when, and whether it's still news. */
-export const notesForPhone = () => notes.map(n => ({ id: n.tabId, key: n.key, state: n.state, detail: n.detail, at: n.at, live: isLive(n) }));
+/** The terminals' notes, newest first: what needs the user, then the history. */
+const terminalNotes = () => [...asks, ...history].filter(n => n.tabId !== null);
 
-/** The notes now, newest first: the terminals', the schedules' and the agents' questions (js/questions.js). */
-export const allNotes = () => ({ notes: notes.filter(hasTerminal), scheduleNotes, questions: allQuestions() });
+/** The notification center for the phones (js/phone.js): each note's terminal, what it said, when, and whether it's still news. */
+export const notesForPhone = () => terminalNotes().filter(hasTerminal)
+  .map(n => ({ id: /** @type {string} */ (n.tabId), key: n.key, state: n.state ?? '', detail: n.detail, at: n.at, live: isLive(n) }));
+
+/** The notes now: the terminals' and the runs', the schedules' and the agents' questions (js/questions.js). */
+export const allNotes = () => ({ notes: [...asks.filter(hasTerminal), ...history], scheduleNotes, questions: allQuestions() });
 
 /**
- * Whether a note's terminal is still there. One closing is gone from the terminals a moment before its note is dropped
- * (EVENTS.tabClosed), and something drawn in between must not show a note with nothing behind it.
+ * Whether a note's terminal is still there. One closing is gone from the terminals a moment before its asks are
+ * dropped (EVENTS.tabClosed), and something drawn in between must not show an answer with nothing behind it.
  * @param {Note} n
  */
-const hasTerminal = n => state.tabs.has(n.tabId);
+const hasTerminal = n => !!n.tabId && state.tabs.has(n.tabId);
+
+/** The run's asks that wait on the user under Needs you (the others are history: js/teamevents.js). */
+export const teamAsks = () => needsYou().filter(({ item }) => !isHistoryAsk(item.kind));
+
+/** Whether an agent's question or update is still news: waiting, or an update not opened yet. @param {import('./questions.js').Question} q */
+export const questionUnread = q => q.status === QUESTION_STATUS.waiting || (q.status === QUESTION_STATUS.delivered && !openedQuestions.has(q.id));
+
+/** What needs the user: the bell's count and the Needs you tab's. */
+export const needsCount = () => asks.filter(hasTerminal).length + waitingQuestions().length + teamAsks().length;
+
+/** What the tabs count. @returns {import('./inboxtabs.js').TabCounts} */
+export const tabCounts = () => ({
+  needs: needsCount(),
+  done: unreadCount(history, STATUS.done) + allQuestions().filter(q => q.status === QUESTION_STATUS.delivered && questionUnread(q)).length,
+  errors: unreadCount(history, STATUS.error),
+});
 
 /**
  * Redraws `fn` whenever the notes change.
@@ -134,33 +163,117 @@ export function entryDetail(tab) {
 }
 
 /**
- * Takes in what a terminal's agent says now, if it's inbox material: a terminal's newer note replaces its older.
+ * The run and the member a team member's terminal is, for its rows; null for other terminals.
+ * @param {Tab} tab
+ */
+function memberOf(tab) {
+  const run = tab.team ? runById(tab.team.run) : null;
+  return run && tab.team ? { run: run.id, runName: run.name, who: nameOf(run, tab.team.member) } : null;
+}
+
+/**
+ * What a terminal's agent says now, as a note: unread unless it happened in front of the user.
+ * @param {Tab} tab
+ * @param {string} status
+ * @returns {Note}
+ */
+function noteOf(tab, status) {
+  const a = /** @type {AgentInfo} */ (tab.agent);
+  const watched = status !== STATUS.needs && !a.unread;
+  return { key: noteKey(tab), tabId: tab.id, status, state: a.state, detail: entryDetail(tab), at: a.at ?? Date.now(), permission: asksPermission(a),
+    seen: watched, watched, name: tabTitle(tab), wsId: tab.wsId ?? null, team: memberOf(tab) };
+}
+
+/**
+ * Takes in what a terminal's agent says now, if it's news. What it asks replaces what it asked before (it waits on one
+ * thing at a time); what failed or finished is kept beside the rest.
  * @param {Tab} tab
  */
 function take(tab) {
-  const key = noteKey(tab);
   // Its terminal is gone already (its agent said its last word as it closed): no note for it.
-  if (!state.tabs.has(tab.id)) return;
-  if (rank(tab) === null || cleared.has(key) || notes.some(n => n.key === key)) return;
-  const a = /** @type {AgentInfo} */ (tab.agent);
-  const note = { key, tabId: tab.id, state: a.state, activity: activityOf(tab), detail: entryDetail(tab), at: a.at ?? Date.now(), permission: asksPermission(a) };
-  notes = [note, ...notes.filter(n => n.tabId !== tab.id)];
+  // A finish held back for background tasks isn't news yet (store.js tasksEnded).
+  if (!state.tabs.has(tab.id) || !tab.agent || tab.agent.heldDone) return;
+  const status = statusOf(tab.agent.state, !!tab.team);
+  const key = noteKey(tab);
+  if (!status || cleared.has(key) || asks.some(n => n.key === key) || history.some(n => n.key === key)) return;
+  const note = noteOf(tab, status);
+  if (status === STATUS.needs) asks = [note, ...asks.filter(n => n.tabId !== tab.id)];
+  else keep(addRow(history, note));
+}
+
+/** What the team runs have to tell (an accepted task, a failure, a run that looks done), once each. */
+function takeTeamEvents() {
+  const now = Date.now();
+  let rows = history;
+  for (const run of liveRuns()) {
+    for (const e of teamEvents(run, nameOf, now)) {
+      if (cleared.has(e.key)) continue;
+      rows = addRow(rows, { key: e.key, tabId: null, status: e.status, detail: e.detail, at: e.at, seen: quietTeams, watched: false,
+        team: { run: e.run, runName: e.runName, who: e.who, item: e.item } });
+    }
+  }
+  quietTeams = false;
+  if (rows !== history) keep(rows);
+}
+
+/**
+ * Saves the history as it is now.
+ * @param {Note[]} rows
+ */
+function keep(rows) {
+  history = rows;
+  if (!restored) return;
+  state.inbox.history = history;
+  persist();
+}
+
+/** @param {string[]} keys */
+function forget(keys) {
+  if (!keys.length) return;
+  cleared = new Set(keepCleared([...cleared], keys));
+  if (restored) state.inbox.cleared = [...cleared];
 }
 
 /**
  * Clears these notes, schedule notes and agents' questions (their keys and ids), or all of them (null). Clear all
- * leaves the questions that still wait for an answer: only their own × puts one away.
+ * leaves what needs the user (it goes once answered) and the questions that still wait: only their own × puts one away.
  * @param {string | string[] | null} keys
  */
 export function clear(keys) {
   const these = keys === null ? null : new Set(Array.isArray(keys) ? keys : [keys]);
-  for (const n of notes) if (!these || these.has(n.key)) cleared.add(n.key);
-  notes = notes.filter(n => !cleared.has(n.key));
+  const gone = [...(these ? asks.filter(n => these.has(n.key)) : []), ...history.filter(n => !these || these.has(n.key))].map(n => n.key);
+  forget(gone);
+  asks = asks.filter(n => !cleared.has(n.key));
+  keep(history.filter(n => !cleared.has(n.key)));
   scheduleNotes = these ? scheduleNotes.filter(n => !these.has(n.id)) : [];
   const asked = allQuestions().filter(q => (these ? these.has(q.id) : q.status !== QUESTION_STATUS.waiting));
   if (asked.length) clearQuestions(asked.map(q => q.id));
   refresh();
   emit(EVENTS.inbox);
+}
+
+/**
+ * A row was opened (clicked): a finish or an error is seen now, an update read.
+ * @param {string} key
+ */
+export function markOpened(key) {
+  openedQuestions.add(key);
+  const { rows, changed } = seenWhere(history, n => n.key === key);
+  if (changed) keep(rows);
+  refresh();
+}
+
+/** The history as it was saved, and what was cleared (main.js, once the saved state is in, by way of initInbox). */
+export function restoreHistory() {
+  quietTeams = state.inbox.history === undefined;
+  const early = history; // what came in before (a terminal's agent that spoke while Termilly started)
+  history = savedRows(state.inbox.history);
+  for (const row of [...early].reverse()) history = addRow(history, row);
+  cleared = new Set(Array.isArray(state.inbox.cleared) ? state.inbox.cleared.filter((/** @type {unknown} */ k) => typeof k === 'string') : []);
+  restored = true;
+  keep(history);
+  takeTeamEvents();
+  refresh();
 }
 
 /**
@@ -172,23 +285,23 @@ function keyNow(tabId) {
   return tab ? noteKey(tab) : null;
 }
 
-/** Drops the permission prompts already allowed or denied; true when there were any. */
+/** Drops what needed the user and was answered; true when there was any. */
 function dropAnswered() {
-  const before = notes.length;
-  notes = withoutAnswered(notes, keyNow);
-  return notes.length !== before;
+  const before = asks.length;
+  asks = withoutAnswered(asks, keyNow);
+  return asks.length !== before;
 }
 
-/** Takes in what the terminals say now, and shows how many notes there are on the button and the taskbar. */
+/** Takes in what the terminals say now, and shows how many need the user on the button and the taskbar. */
 function refresh() {
   dropAnswered();
   for (const tab of state.tabs.values()) take(tab);
-  const size = notes.length + scheduleNotes.length + allQuestions().length;
+  const size = needsCount();
   count.textContent = countText(size);
   count.hidden = !size;
   updateBadge(size);
   button.classList.toggle('has-items', size > 0);
-  button.title = `Notification center: ${size} notification${size === 1 ? '' : 's'} (Ctrl+Alt+A)`;
+  button.title = `Notification center: ${size} need${size === 1 ? 's' : ''} you (Ctrl+Alt+A)`;
   for (const fn of watchers) fn();
 }
 
@@ -216,9 +329,19 @@ on(EVENTS.agent, tab => {
   }
   take(tab);
 });
+// The user looked at the terminal: what it finished or failed is seen.
+on(EVENTS.seen, tab => {
+  const { rows, changed } = seenWhere(history, n => n.tabId === tab.id);
+  if (!changed) return;
+  keep(rows);
+  refresh();
+});
 on(EVENTS.tabClosed, tab => {
-  notes = notes.filter(n => n.tabId !== tab.id);
-  for (const key of cleared) if (key.startsWith(`${tab.id}:`)) cleared.delete(key);
+  asks = asks.filter(n => n.tabId !== tab.id);
+  refresh();
+});
+on(EVENTS.teams, () => {
+  takeTeamEvents();
   refresh();
 });
 on(EVENTS.tab, refresh);

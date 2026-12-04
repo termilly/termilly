@@ -23,8 +23,8 @@
 /* The page covers the workspace in front: its terminals keep their size, out of sight. */
 #workspace.page-in-front > .ws-layer.active { visibility: hidden; }
 body.detached-window > .team-page { position: static; border: 0; border-radius: 0; }
-:is(.team-page, .set-teams, .inbox-team) .ic { display: inline-flex; flex: none; }
-:is(.team-page, .set-teams, .inbox-team) .ic svg { width: 14px; height: 14px; }
+:is(.team-page, .set-teams, .inbox-panel) .ic { display: inline-flex; flex: none; }
+:is(.team-page, .set-teams, .inbox-panel) .ic svg { width: 14px; height: 14px; }
 .tm-team-ic { color: var(--team); }
 
 /* The page's bar: what it shows, then its buttons. In a window of its own it's that window's title bar. */
@@ -284,22 +284,14 @@ button.tm-mem:hover { border-color: var(--hover-border); }
 .tm-now { padding: 6px 12px 8px; border-top: 1px solid var(--border); font-size: 11.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tm-now b { color: var(--team); }
 
-/* The notification center's Teams tab (js/teaminbox.js). */
-/* Room over and under the tabs: the title bar is above them and the filters or a run right below. */
-.inbox-tabs { margin: 8px 12px 10px; --seg-gap: 18px; }
-.inbox-tabs button { padding: 7px 0 8px; font-size: 12.5px; }
-.inbox-team { border: 1px solid var(--border-strong); border-radius: calc(10px * var(--corners)); background: var(--raised); margin: 0 2px 8px; overflow: hidden; }
-.inbox-team-head { display: flex; align-items: center; gap: 7px; padding: 8px 10px; font-weight: 600; font-size: 13px; color: var(--text-strong); border-bottom: 1px solid var(--border); cursor: pointer; }
-.inbox-team-head .ic { color: var(--team); }
-.inbox-team-meta { color: var(--muted); font-weight: 400; font-size: 11.5px; }
-.inbox-team-head .tm-need { margin-left: auto; }
-.inbox-team-row { padding: 8px 10px; border-bottom: 1px solid var(--border); display: flex; flex-direction: column; gap: 5px; background: var(--ask-fill); }
-.inbox-team-from { display: flex; align-items: center; gap: 7px; font-size: 12.5px; color: var(--text); }
+/* A run's rows in the notification center (js/teaminbox.js): the team's icon before the run's name, the plan in short
+   or the goal's numbers under it, and its buttons. */
+.inbox-team-ic { color: var(--team); }
 .inbox-team-text { font-size: 12.5px; color: var(--text); }
-.inbox-team-tools { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
-.inbox-team-tools .field { flex: 1; min-width: 120px; height: 26px; font-size: 12px; }
-.inbox-team-between { padding: 6px 10px 8px; display: flex; flex-direction: column; gap: 3px; font-size: 11.5px; color: var(--muted); }
-.inbox-team-between div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.inbox-team-tools { flex-wrap: wrap; align-items: center; }
+.inbox-team-tools .field { flex: 1; min-width: 120px; height: 24px; font-size: 12px; }
+.inbox-team-body, .inbox-team-goal { margin: 0 8px 8px 30px; }
+.inbox-team-goal { color: var(--muted); font-size: 12px; line-height: 1.45; }
 .dialog-check[hidden] { display: none; }
 /* What the page draws in its bar, laid out as the bar's own: a window's buttons come after it (js/windows.js). */
 .tm-top-own { display: flex; flex: 1; gap: 10px; align-items: center; min-width: 0; }

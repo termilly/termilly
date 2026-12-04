@@ -1,23 +1,28 @@
 // @ts-check
-// The notification center's Teams tab (js/inboxpanel.js): a group per run with what waits on you, answered right there
-// (Accept, a question's choices, a reply), what its members said to each other below, and Open for the run's page.
+// Agent teams in the notification center (js/inboxpanel.js): what waits on the user in a run (a plan, a question, a
+// task to accept, a member that stopped without a report) is a Needs you row, answered right there; a run's history
+// rows (js/teamevents.js) keep their buttons (Show the summary, Retry, Go on) while their ask is open. A row names its
+// run and who in it said it; a click on it opens the run's page.
 
 import { escapeHtml } from './ui.js';
 import { emit, EVENTS } from './store.js';
 import { showToast, TOAST } from './toasts.js';
-import { TEAM_INBOX, TEAM_ACTION, TEAM_TASK_STATE } from './constants.js';
-import { liveRuns, needsYou, teamAction, runById } from './teamstate.js';
-import { nameOf, iconHtml, TEAM_ICON } from './teamviews.js';
+import { TEAM_INBOX, TEAM_ACTION } from './constants.js';
+import { teamAction, runById } from './teamstate.js';
+import { nameOf } from './teamviews.js';
 import { showSummary } from './teamrun.js';
 import { goalDetailsHtml } from './teamsummary.js';
 import { planCardHtml } from './teamplan.js';
 import { abortRun } from './teamplanact.js';
+import { teamAsks } from './inbox.js';
+import { STATUS } from './inboxhistory.js';
+import { whoOf, teamAskKey } from './teamevents.js';
+import { ageHtml, dotHtml, teamFromHtml } from './inboxrows.js';
+import { DOT } from './inboxgroups.js';
 
 /** Open a run's page, or its Summary: buttons' actions besides TEAM_ACTION. */
-const OPEN = 'open';
+export const OPEN = 'open';
 const SUMMARY = 'summary';
-/** What members said to each other, shown under a run. */
-const BETWEEN = 3;
 
 /** A reply's button, and its field's hint where nothing more is to say. */
 const REPLY = 'Reply';
@@ -38,80 +43,81 @@ export function keepTeamDraft(box) {
   if (box.dataset.teamText) drafts.set(box.dataset.teamText, /** @type {HTMLInputElement} */ (box).value);
 }
 
-/** How many things wait on you in teams: the tab's count. */
-export const teamsWaiting = () => needsYou().length;
-
 /**
- * One thing waiting on you, with what you can do about it here.
+ * What you can do about an ask here.
  * @param {import('./teamstate.js').TeamRun} run
  * @param {import('./teamstate.js').InboxItem} item
  */
-function rowHtml(run, item) {
+function toolsHtml(run, item) {
   const at = `data-team-run="${escapeHtml(run.id)}" data-team-item="${escapeHtml(item.id)}"`;
-  const act = (/** @type {string} */ action, /** @type {string} */ label, extra = '', primary = false) => `<button class="btn${primary ? ' primary' : ''}" data-team-act="${action}" ${at} ${extra}>${escapeHtml(label)}</button>`;
+  const act = (/** @type {string} */ action, /** @type {string} */ label, extra = '', primary = false) => `<button class="btn small${primary ? ' primary' : ''}" data-team-act="${action}" ${at} ${extra}>${escapeHtml(label)}</button>`;
   const open = act(OPEN, item.kind === TEAM_INBOX.plan ? 'Open the plan' : 'Open run');
-  const reply = (/** @type {string} */ hint) => `<input class="field" data-team-text="${escapeHtml(item.id)}" data-f="team-reply-${escapeHtml(item.id)}" placeholder="${hint}" value="${escapeHtml(drafts.get(item.id) ?? '')}">${act(TEAM_ACTION.answer, REPLY)}`;
-  const tools = (() => {
-    switch (item.kind) {
-      case TEAM_INBOX.land: return act(TEAM_ACTION.land, 'Accept', `data-task="${item.task}"`, true) + open;
-      case TEAM_INBOX.goal: return act(SUMMARY, 'Show the summary', '', true);
-      case TEAM_INBOX.cost:
-      case TEAM_INBOX.stuck: return act(TEAM_ACTION.unpause, 'Go on', '', true) + open;
-      case TEAM_INBOX.failed: return act(TEAM_ACTION.retry, 'Retry', `data-task="${item.task}"`, true) + open;
-      // Approve here takes the Orchestrator's suggestions for its questions; Open the plan to answer them yourself.
-      case TEAM_INBOX.plan: return act(TEAM_ACTION.approve, 'Approve', '', true) + open + act(TEAM_ACTION.abort, 'Abort', 'data-danger');
-      case TEAM_INBOX.question:
-        return item.choices.map(c => act(TEAM_ACTION.answer, c, `data-choice="${escapeHtml(c)}"`, c === item.recommended)).join('') + reply(REPLY);
-      // Mock-ups to pick from, and a task with no report: answered in words here, as on the run's page (js/teamrun.js).
-      case TEAM_INBOX.design: return reply(HINT.design) + open;
-      case TEAM_INBOX.noReport: return act(TEAM_ACTION.answer, REMIND, REMIND_AS) + reply(HINT.noReport) + open;
-      default: return open;
-    }
-  })();
-  return `<div class="inbox-team-row"><div class="inbox-team-from">${escapeHtml(nameOf(run, item.from))}${item.task ? ` <span class="tm-tnum">#${item.task}</span>` : ''}</div>
-    ${bodyHtml(run, item)}<div class="inbox-team-tools">${tools}</div></div>`;
+  const reply = (/** @type {string} */ hint) => `<input class="field inbox-reply" data-team-text="${escapeHtml(item.id)}" data-f="team-reply-${escapeHtml(item.id)}" placeholder="${hint}" value="${escapeHtml(drafts.get(item.id) ?? '')}">${act(TEAM_ACTION.answer, REPLY)}`;
+  switch (item.kind) {
+    case TEAM_INBOX.land: return act(TEAM_ACTION.land, 'Accept', `data-task="${item.task}"`, true) + open;
+    case TEAM_INBOX.goal: return act(SUMMARY, 'Show the summary', '', true);
+    case TEAM_INBOX.cost:
+    case TEAM_INBOX.stuck: return act(TEAM_ACTION.unpause, 'Go on', '', true) + open;
+    case TEAM_INBOX.failed: return act(TEAM_ACTION.retry, 'Retry', `data-task="${item.task}"`, true) + open;
+    // Approve here takes the Orchestrator's suggestions for its questions; Open the plan to answer them yourself.
+    case TEAM_INBOX.plan: return act(TEAM_ACTION.approve, 'Approve', '', true) + open + act(TEAM_ACTION.abort, 'Abort', 'data-danger');
+    case TEAM_INBOX.question:
+      return item.choices.map(c => act(TEAM_ACTION.answer, c, `data-choice="${escapeHtml(c)}"`, c === item.recommended)).join('') + reply(REPLY);
+    // Mock-ups to pick from, and a task with no report: answered in words here, as on the run's page (js/teamrun.js).
+    case TEAM_INBOX.design: return reply(HINT.design) + open;
+    case TEAM_INBOX.noReport: return act(TEAM_ACTION.answer, REMIND, REMIND_AS) + reply(HINT.noReport) + open;
+    default: return open;
+  }
 }
 
 /**
- * What a row says: the goal's numbers, the plan in short, or the item's own words.
+ * The plan in short under a plan's row (js/teamplan.js), as the run's page shows it.
  * @param {import('./teamstate.js').TeamRun} run
  * @param {import('./teamstate.js').InboxItem} item
  */
-function bodyHtml(run, item) {
-  if (item.kind === TEAM_INBOX.goal && run.summary) return goalDetailsHtml(run);
-  if (item.kind === TEAM_INBOX.plan) return planCardHtml(run);
-  return `<div class="inbox-team-text">${escapeHtml(item.text)}</div>`;
-}
+const planHtml = (run, item) => (item.kind === TEAM_INBOX.plan ? `<div class="inbox-team-body">${planCardHtml(run)}</div>` : '');
+
 
 /**
- * The Teams tab's groups, or a line saying nothing waits.
- * @param {(run: string) => string} memberRows what a run's members need you for in their own terminals (a command to
- *   allow, an error), as the notification center's rows
+ * What waits on the user in team runs, as Needs you rows: a click opens the run, its buttons answer it.
+ * @returns {import('./inboxgroups.js').Entry[]}
  */
-export function teamsFeedHtml(memberRows = () => '') {
-  const runs = liveRuns();
-  if (!runs.length) return '<div class="inbox-empty">No team is running</div>';
-  return runs.map(run => {
-    const items = run.inbox.filter(i => i.forYou && !i.answer);
-    const landed = run.tasks.filter(t => t.state === TEAM_TASK_STATE.landed).length;
-    const between = run.messages.slice(-BETWEEN).map(m => `<div><b>${escapeHtml(nameOf(run, m.from))}</b> to ${escapeHtml(nameOf(run, m.to))}: ${escapeHtml(m.text)}</div>`).join('');
-    return `<div class="inbox-team"><div class="inbox-team-head" data-team-act="${OPEN}" data-team-run="${escapeHtml(run.id)}">${iconHtml(TEAM_ICON)}${escapeHtml(run.name)}
-      <span class="inbox-team-meta">${escapeHtml(run.team.name)} · ${landed}/${run.tasks.length}</span>${items.length ? `<span class="tm-need">${items.length}</span>` : ''}</div>
-      ${items.map(i => rowHtml(run, i)).join('')}${memberRows(run.id)}${between ? `<div class="inbox-team-between">${between}</div>` : ''}</div>`;
-  }).join('');
+export function teamAskEntries() {
+  return teamAsks().map(({ run, item }) => {
+    const at = Date.parse(item.at) || 0;
+    const key = teamAskKey(run.id, item.id);
+    const html = `<div class="inbox-row inbox-team-row" data-key="${escapeHtml(key)}"><button class="inbox-item unread" data-team-act="${OPEN}" data-team-run="${escapeHtml(run.id)}" data-f="${escapeHtml(key)}:i">
+      ${dotHtml(DOT.ask)}
+      <span class="inbox-text"><span class="inbox-title">${teamFromHtml(run.name, whoOf(run, item, nameOf))}${ageHtml(at)}</span><span class="inbox-detail">${escapeHtml(item.text)}</span></span>
+    </button>${planHtml(run, item)}<div class="inbox-answer inbox-team-tools">${toolsHtml(run, item)}</div></div>`;
+    return { at, html, key, status: STATUS.needs, tabId: null, dot: DOT.ask, unread: true, waiting: true };
+  });
 }
 
 /**
- * A click on one of the Teams tab's buttons.
+ * A run's history row's buttons while its ask is still open, and the goal's numbers for a run that looks done.
+ * @param {{ run: string, item?: string }} team
+ */
+export function teamRowExtraHtml(team) {
+  const run = runById(team.run);
+  const item = run && team.item ? run.inbox.find(i => i.id === team.item && i.forYou && !i.answer) : null;
+  if (!run || !item) return '';
+  const goal = item.kind === TEAM_INBOX.goal && run.summary ? goalDetailsHtml(run) : '';
+  return `${goal ? `<div class="inbox-team-goal">${goal}</div>` : ''}<div class="inbox-answer inbox-team-tools">${toolsHtml(run, item)}</div>`;
+}
+
+/**
+ * A click on a team row or one of its buttons.
  * @param {HTMLElement} el
  */
 export function teamFeedClick(el) {
   const runId = el.dataset.teamRun ?? '';
   const action = el.dataset.teamAct ?? '';
-  if (action === SUMMARY && runById(runId)) showSummary(runId);
   const run = runById(runId);
-  if (action === TEAM_ACTION.abort && run) return void abortRun(run);
-  if (action === OPEN || action === SUMMARY || !runById(runId)) return void (runById(runId) && emit(EVENTS.openRun, runId));
+  if (!run) return;
+  if (action === SUMMARY) showSummary(runId);
+  if (action === TEAM_ACTION.abort) return void abortRun(run);
+  if (action === OPEN || action === SUMMARY) return void emit(EVENTS.openRun, runId);
   const item = el.dataset.teamItem;
   const field = /** @type {HTMLInputElement | null} */ (item ? el.parentElement?.querySelector(`[data-team-text="${item}"]`) ?? null : null);
   const text = el.dataset.choice ?? field?.value.trim() ?? '';

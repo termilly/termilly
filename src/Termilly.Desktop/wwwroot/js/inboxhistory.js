@@ -1,0 +1,130 @@
+// @ts-check
+// The notification center's history (js/inbox.js keeps it): a row per thing an agent or a team said, sorted by what it
+// needs. Needs you rows go once answered; Done and Errors rows are kept, read or not, until the user clears them, and
+// are saved so a restart keeps them. Only rules here, no page, so they can be tested on their own.
+
+import { AGENT_STATE } from './constants.js';
+
+/** What a row needs: the user, or nothing (an error, a finish), or it's a schedule's run. */
+export const STATUS = Object.freeze({ needs: 'needs', error: 'error', done: 'done', schedule: 'schedule' });
+/** How many Done and Errors rows are kept, newest first. */
+export const HISTORY_MAX = 200;
+/** How many cleared rows are remembered, so what still says the same isn't taken in again. */
+export const CLEARED_MAX = 400;
+/** The rows that are saved and kept until cleared. @type {Set<string>} */
+const KEPT = new Set([STATUS.error, STATUS.done]);
+const DAY_NAME = Object.freeze({ today: 'Today', yesterday: 'Yesterday' });
+/** How an older day reads, e.g. "Tue 2 Dec". */
+const DATE_FORMAT = Object.freeze({ weekday: 'short', day: 'numeric', month: 'short' });
+
+/**
+ * A row as it's kept: its key, where it's from (a terminal, or a team run with who in it said it), what it said and
+ * when, and whether the user has seen it (watched: it happened in front of them).
+ * @typedef {{ key: string, tabId: string | null, status: string, detail: string, at: number, seen: boolean,
+ *   watched?: boolean, state?: string, name?: string, wsId?: string | null, permission?: boolean,
+ *   team?: { run: string, runName: string, who: string, item?: string } | null }} HistoryRow
+ */
+
+/**
+ * The group an agent's state goes in; null when it's no news. A team member's finished turn is its team's business
+ * (the run adds a row when a task is accepted), but what it asks and its errors are the user's.
+ * @param {string | undefined} state
+ * @param {boolean} teamMember
+ */
+export function statusOf(state, teamMember) {
+  if (state === AGENT_STATE.needsInput || state === AGENT_STATE.attention) return STATUS.needs;
+  if (state === AGENT_STATE.error) return STATUS.error;
+  if (state === AGENT_STATE.done && !teamMember) return STATUS.done;
+  return null;
+}
+
+/**
+ * The rows with this one first, once; the oldest go past the cap.
+ * @template {{ key: string }} R
+ * @param {R[]} rows newest first
+ * @param {R} row
+ * @param {number} [max]
+ * @returns {R[]}
+ */
+export const addRow = (rows, row, max = HISTORY_MAX) => (rows.some(r => r.key === row.key) ? rows : [row, ...rows].slice(0, max));
+
+/**
+ * Marks the rows that match as seen.
+ * @template {{ seen: boolean }} R
+ * @param {R[]} rows
+ * @param {(row: R) => boolean} match
+ * @returns {{ rows: R[], changed: boolean }}
+ */
+export function seenWhere(rows, match) {
+  let changed = false;
+  const after = rows.map(r => {
+    if (r.seen || !match(r)) return r;
+    changed = true;
+    return { ...r, seen: true };
+  });
+  return { rows: after, changed };
+}
+
+/**
+ * How many rows of a group aren't seen yet: the count on the Done and Errors tabs.
+ * @param {{ status: string, seen: boolean }[]} rows
+ * @param {string} status
+ */
+export const unreadCount = (rows, status) => rows.filter(r => r.status === status && !r.seen).length;
+
+/** @param {number} at */
+const startOfDay = at => {
+  const d = new Date(at);
+  return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+};
+
+/**
+ * The day a row is shown under: Today, Yesterday, or its date.
+ * @param {number} at
+ * @param {number} now
+ */
+export function dayLabel(at, now) {
+  const today = startOfDay(now);
+  if (at >= today) return DAY_NAME.today;
+  if (at >= startOfDay(today - 1)) return DAY_NAME.yesterday;
+  return new Date(at).toLocaleDateString(undefined, DATE_FORMAT);
+}
+
+/**
+ * The rows under their days, in the order given.
+ * @template {{ at: number }} R
+ * @param {R[]} rows newest first
+ * @param {number} now
+ * @returns {{ label: string, rows: R[] }[]}
+ */
+export function byDay(rows, now) {
+  /** @type {{ label: string, rows: R[] }[]} */
+  const days = [];
+  for (const r of rows) {
+    const label = dayLabel(r.at, now);
+    const last = days.at(-1);
+    if (last?.label === label) last.rows.push(r);
+    else days.push({ label, rows: [r] });
+  }
+  return days;
+}
+
+/**
+ * The cleared keys with these added, the newest kept.
+ * @param {string[]} kept
+ * @param {string[]} keys
+ * @param {number} [max]
+ */
+export const keepCleared = (kept, keys, max = CLEARED_MAX) => [...kept.filter(k => !keys.includes(k)), ...keys].slice(-max);
+
+/**
+ * The Done and Errors rows as saved, without anything that isn't one (the saved state is a file the user may edit).
+ * @param {unknown} saved
+ * @returns {HistoryRow[]}
+ */
+export function savedRows(saved) {
+  if (!Array.isArray(saved)) return [];
+  return saved.filter(r => !!r && typeof r === 'object' && typeof r.key === 'string' && typeof r.at === 'number' && KEPT.has(r.status))
+    .slice(0, HISTORY_MAX)
+    .map(r => ({ ...r, detail: String(r.detail ?? ''), seen: r.seen === true, tabId: typeof r.tabId === 'string' ? r.tabId : null }));
+}

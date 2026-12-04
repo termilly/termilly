@@ -6,9 +6,12 @@
 // the user or failed alerts; the rest only adds a dot.
 
 import { state, on, emit, wsById, tabTitle, EVENTS } from './store.js';
-import { allNotes, watchNotes, button } from './inbox.js';
-import { noteDot } from './inboxrows.js';
+import { allNotes, watchNotes, teamAsks, questionUnread, button } from './inbox.js';
+import { statusDot } from './inboxrows.js';
 import { questionDot } from './questioncards.js';
+import { STATUS } from './inboxhistory.js';
+import { whoOf, teamAskKey } from './teamevents.js';
+import { nameOf } from './teamviews.js';
 import { DOT } from './inboxgroups.js';
 import { toggleInbox, watchInboxOpen, inboxShown } from './inboxpanel.js';
 import { flash } from './arrived.js';
@@ -42,13 +45,16 @@ byId(WORKSPACE_ID).append(edge);
 const peekEl = /** @type {HTMLElement} */ (edge.querySelector('.inbox-peek'));
 const tabEl = /** @type {HTMLElement} */ (edge.querySelector('.inbox-edge-tab'));
 
-/** Every notification, newest first. @returns {Item[]} */
+/** Every notification still news (what needs the user, what's unread), newest first. @returns {Item[]} */
 function items() {
   const { notes, scheduleNotes, questions } = allNotes();
   return [
-    ...notes.map(n => ({ key: n.key, dot: noteDot(n.state), tabId: n.tabId, name: '', text: n.detail, at: n.at })),
+    ...notes.filter(n => n.status === STATUS.needs || !n.seen).map(n => ({ key: n.key, dot: statusDot(n.status), tabId: n.tabId,
+      name: n.team ? `${n.team.runName} · ${n.team.who}` : n.name ?? '', text: n.detail, at: n.at })),
     ...scheduleNotes.map(n => ({ key: n.id, dot: n.failed ? DOT.error : DOT.schedule, tabId: null, name: n.title, text: n.detail, at: n.at })),
-    ...questions.map(q => ({ key: q.id, dot: questionDot(q), tabId: q.tabId, name: AGENT_NAME, text: q.title, at: q.at })),
+    ...questions.filter(questionUnread).map(q => ({ key: q.id, dot: questionDot(q), tabId: q.tabId, name: AGENT_NAME, text: q.title, at: q.at })),
+    ...teamAsks().map(({ run, item }) => ({ key: teamAskKey(run.id, item.id), dot: DOT.ask, tabId: null, name: `${run.name} · ${whoOf(run, item, nameOf)}`,
+      text: item.text, at: Date.parse(item.at) || 0 })),
   ].sort((a, b) => b.at - a.at);
 }
 

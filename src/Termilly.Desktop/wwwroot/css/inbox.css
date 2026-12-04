@@ -80,12 +80,25 @@
 .tool-count[hidden] { display: none; }
 
 /* ---- The notification center (js/inboxpanel.js): docked like the Clipboard (css/panels.css), on the edge side of
-   it. Design A: a filter, then a group per workspace (js/inboxgroups.js). ---- */
+   it. Tabs, then the groups by status (js/inboxgroups.js). ---- */
 .inbox-panel { right: calc(var(--notepad-dock, 0px) + var(--todo-dock, 0px)); width: 470px; }
 .inbox-feed { flex: 1; min-width: 0; min-height: 0; padding: 4px 6px 8px; overflow-y: auto; }
-.inbox-filters { display: flex; margin: 2px 2px 6px; }
-.inbox-filters button { flex: 1; padding: 3px 0 5px; font-size: 12px; }
-/* A workspace's group: its head folds it away; its Clear clears what it shows. */
+/* The tabs (js/inboxtabs.js): Needs you's count in amber, Done's and Errors' unread in grey. */
+.inbox-tabs { margin: 2px 12px 6px; --seg-gap: 18px; }
+.inbox-tabs button { padding: 7px 0 8px; font-size: 12.5px; }
+.inbox-tab-n { color: var(--faint); font-size: 11px; font-variant-numeric: tabular-nums; }
+/* A group by status: its name in its colour; its head folds it away; its Clear clears what it shows. */
+.inbox-group.needs .inbox-group-fold .name { color: var(--attention); }
+.inbox-group.errors .inbox-group-fold .name { color: var(--danger-text); }
+.inbox-group.done .inbox-group-fold .name { color: var(--ok); }
+/* Done or Errors on its own tab: how many and its Clear, then the rows under their days. */
+.inbox-tabbar { display: flex; align-items: center; justify-content: space-between; height: 28px; padding: 0 2px 0 8px; color: var(--muted); font-size: 12px; }
+.inbox-day { padding: 6px 8px 2px 28px; color: var(--faint); font-size: 10.5px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; }
+/* Where a row is from, after its name: a terminal's workspace, or who in a run. A seen finish or error is dimmed. */
+.inbox-where { display: inline-flex; flex: none; align-items: center; gap: 5px; color: var(--muted); font-size: 11.5px; font-weight: 400; white-space: nowrap; }
+.inbox-where .ws-dot { width: 8px; height: 8px; }
+.inbox-row.seen .inbox-item { opacity: .62; }
+.inbox-seen-note { color: var(--faint); font-size: 11px; }
 .inbox-group + .inbox-group { margin-top: 4px; }
 .inbox-group-head { display: flex; align-items: center; gap: 4px; height: 28px; }
 .inbox-group-fold { display: flex; flex: 1; align-items: center; gap: 6px; min-width: 0; height: 100%; padding: 0 6px 0 2px; border-radius: calc(6px * var(--corners)); color: var(--text); font-size: 12.5px; font-weight: 700; text-align: left; white-space: nowrap; }
