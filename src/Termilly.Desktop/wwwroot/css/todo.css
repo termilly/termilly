@@ -83,6 +83,9 @@
 .td-status { display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 20px; padding: 0; border: 0; border-radius: calc(4px * var(--corners)); background: none; color: var(--muted); cursor: pointer; }
 .td-status:hover { background: color-mix(in srgb, currentColor 16%, transparent); }
 .td-status svg { width: 16px; height: 16px; fill: none; stroke: currentColor; }
+/* A team run holds the task: its status is the run's to change. */
+.td-status:disabled { cursor: default; }
+.td-status:disabled:hover { background: none; }
 /* An agent at work on the task: In progress's mark turns into a spinner (js/todopanel.js WORKING_ICON). */
 .td-spinner { stroke-width: 1.5; stroke-linecap: round; animation: activity-spin 0.9s linear infinite; }
 .td-spin-track { opacity: 0.3; }
@@ -109,6 +112,8 @@
 .td-agent { display: inline-flex; align-items: center; gap: 6px; padding: 0; border: 0; background: none; color: var(--accent); font: inherit; font-size: 11.5px; text-align: left; cursor: pointer; }
 button.td-agent:hover { text-decoration: underline; }
 .td-hidden-run { cursor: default; }
+.td-team-run { gap: 4px; color: var(--team); }
+.td-team-run svg { flex: none; width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1; }
 .td-stop { height: 16px; padding: 0 6px; border: 1px solid var(--border); border-radius: calc(4px * var(--corners)); background: none; color: var(--muted); font: inherit; font-size: 10.5px; cursor: pointer; }
 .td-stop:hover { border-color: var(--danger); color: var(--text); }
 .td-review { grid-column: 2 / -1; display: flex; min-width: 0; margin-top: 4px; }

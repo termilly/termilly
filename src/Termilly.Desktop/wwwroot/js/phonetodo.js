@@ -13,6 +13,8 @@ import {
   implement as startImplement, implementing, ALREADY_IMPLEMENTING, planOf, agentsFor, reviewersAt,
 } from './todoactions.js';
 import { stopRun } from './todorun.js';
+import { teams } from './teamstate.js';
+import { refuseLocked } from './todolock.js';
 import { agentKind } from './agentkinds.js';
 import { RUN, fitPlan, stageWords } from './todoplan.js';
 import { parseTask, detailLines, statusOf, splitNote, tickSub, issueBody, labelsForTags, TASK_STATUS } from './todolist.js';
@@ -68,6 +70,16 @@ function taskOf(m) {
 }
 
 /**
+ * A task the phone may change: none a team run holds.
+ * @param {Record<string, any>} m
+ */
+function changeableOf(m) {
+  const found = taskOf(m);
+  refuseLocked(teams.runs, found.task);
+  return found;
+}
+
+/**
  * @param {unknown} kind
  * @param {unknown} id
  * @returns {ListRef}
@@ -99,7 +111,7 @@ function add(m) {
 
 /** @param {Record<string, any>} m */
 function status(m) {
-  const { ref, task } = taskOf(m);
+  const { ref, task } = changeableOf(m);
   if (!Object.values(TASK_STATUS).includes(m.status)) throw new Error('That isn’t a status.');
   // Taken off In progress while it runs silently: its run stops, as on the PC.
   if (m.status !== TASK_STATUS.progress && task.run) stopRun(task);
@@ -109,14 +121,14 @@ function status(m) {
 
 /** @param {Record<string, any>} m */
 function tick(m) {
-  const { ref, task } = taskOf(m);
+  const { ref, task } = changeableOf(m);
   updateTask(ref, task.id, { details: tickSub(task.details ?? '', Number(m.at), !!m.done) });
   return {};
 }
 
 /** @param {Record<string, any>} m the task's new text and details, or its tags */
 function edit(m) {
-  const { ref, task } = taskOf(m);
+  const { ref, task } = changeableOf(m);
   if (Array.isArray(m.tags)) {
     updateTask(ref, task.id, { tags: m.tags.length ? m.tags.map(String) : undefined });
     return {};
@@ -129,14 +141,14 @@ function edit(m) {
 
 /** @param {Record<string, any>} m */
 function move(m) {
-  const { ref, task } = taskOf(m);
+  const { ref, task } = changeableOf(m);
   moveTask(ref, task.id, listNamed(m.toKind, m.toId));
   return {};
 }
 
 /** @param {Record<string, any>} m */
 function remove(m) {
-  const { ref, task } = taskOf(m);
+  const { ref, task } = changeableOf(m);
   removeTask(ref, task.id);
   return {};
 }
@@ -162,7 +174,7 @@ function phonePlan(ref, m) {
 
 /** @param {Record<string, any>} m */
 function implement(m) {
-  const { ref, task } = taskOf(m);
+  const { ref, task } = changeableOf(m);
   const sub = m.at === undefined ? undefined : detailLines(task.details).find(line => line.sub && line.at === Number(m.at));
   if (implementing(task)) throw new Error(`${ALREADY_IMPLEMENTING}.`);
   const { started, tab } = startImplement(ref, task, sub, phonePlan(ref, m));

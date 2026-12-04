@@ -7,7 +7,7 @@
 
 import { PAGE, HOST } from './protocol.js';
 import { send, onHost } from './host.js';
-import { state, on, persist, newId, wsById, tabsOf, tabTitle, EVENTS } from './store.js';
+import { state, on, emit, persist, newId, wsById, tabsOf, tabTitle, EVENTS } from './store.js';
 import { focusTab } from './panes.js';
 import {
   AGENT_COMMAND, agentWorking, folderOfList as folderOf, implementPlace, cantImplement, offersImplement, implementing, ALREADY_IMPLEMENTING, isOnGitHub, checkRepo, keepIssue,
@@ -16,6 +16,9 @@ import {
 import { stopRun } from './todorun.js';
 import { openImplementCard } from './todocard.js';
 import { teamChoices, implementWithTeam, implementAllWithTeam, manageTeams } from './teamtodo.js';
+import { teamRunOn } from './teamstate.js';
+import { TEAM_ICON } from './teamviews.js';
+import { LOCKED_WHY } from './todolock.js';
 import { menuTargets, TaskSelection } from './todoselect.js';
 import { confirmImplement, tasksWord } from './todobulk.js';
 import { agentKind } from './agentkinds.js';
@@ -87,8 +90,12 @@ const ACTION = Object.freeze({
   implement: 'implement', issue: 'issue', openIssue: 'openIssue', status: 'status', agentTerminal: 'agentTerminal', accept: 'accept', reopen: 'reopen', round: 'round',
   edit: 'edit', remove: 'remove', expand: 'expand', stopRun: 'stopRun', scope: 'scope', clearSearch: 'clearSearch', searchToggle: 'searchToggle',
   changes: 'changes', allow: 'allow', allowAll: 'allowAll', deny: 'deny', filter: 'filter', foldActive: 'foldActive', clearActive: 'clearActive', clearDone: 'clearDone', settings: 'settings',
-  implementAll: 'implementAll',
+  implementAll: 'implementAll', openTeamRun: 'openTeamRun',
 });
+/** What changes a task: refused while a team run holds it (js/todolock.js). */
+const CHANGES = new Set(/** @type {string[]} */ ([ACTION.edit, ACTION.remove, ACTION.implement, ACTION.round, ACTION.issue, ACTION.status, ACTION.accept, ACTION.reopen]));
+/** Whether a team run holds a task, so it can't be changed. @param {TodoTask} task */
+const locked = task => !!teamRunOn(task.id);
 /** Why Implement on many selected tasks is off. */
 const NO_OPEN_SELECTED = 'No open task is selected';
 /** How long after the last key a note is saved. */
@@ -222,7 +229,9 @@ function statusButtonHtml(task) {
   const status = statusOf(task);
   const working = agentWorking(task);
   const name = working ? `${STATUS_NAME[status]}: ${agentWord(task)} is working on it` : STATUS_NAME[status];
-  return `<button type="button" class="td-status st-${status}${working ? ' working' : ''}" data-td="${ACTION.status}" title="${name}. Click to change" aria-label="Status: ${name}">${working ? WORKING_ICON : STATUS_ICON[status]}</button>`;
+  const fixed = locked(task);
+  const title = fixed ? `${name}. ${LOCKED_WHY}` : `${name}. Click to change`;
+  return `<button type="button" class="td-status st-${status}${working ? ' working' : ''}" data-td="${ACTION.status}" title="${title}" aria-label="Status: ${name}"${fixed ? ' disabled' : ''}>${working ? WORKING_ICON : STATUS_ICON[status]}</button>`;
 }
 
 /**
@@ -249,6 +258,7 @@ function metaHtml(task) {
   const parts = [
     status === TASK_STATUS.progress || status === TASK_STATUS.review ? `<span class="td-st-name st-${status}">${STATUS_NAME[status]}</span>` : '',
     agentHtml(task),
+    teamRunHtml(task),
     subs ? `<span class="td-progress" title="Steps done">${doneSubs}/${subs}</span>` : '',
     ...(task.tags ?? []).map(t => chip(t, picked.includes(t))),
     issueChip(task.issue),
@@ -257,18 +267,29 @@ function metaHtml(task) {
 }
 
 /**
- * A task's row: its status, its text with the line under it, the buttons that show on hover, and Review's choices.
+ * The team run that holds a task, under its title: it leads to the run's page.
+ * @param {TodoTask} task
+ */
+function teamRunHtml(task) {
+  const run = teamRunOn(task.id);
+  return run ? `<button type="button" class="td-agent td-team-run" data-td="${ACTION.openTeamRun}" data-run="${escapeHtml(run.id)}" title="${LOCKED_WHY}. Click to open the run">${TEAM_ICON}<span>${escapeHtml(run.name)}</span></button>` : '';
+}
+
+/**
+ * A task's row: its status, its text with the line under it, the buttons that show on hover, and Review's choices. One a
+ * team run holds has no buttons and can't be dragged.
  * @param {TodoTask} task
  * @param {string} [elsewhere] the list it's in, when searching every list finds it in another
  */
 function rowHtml(task, elsewhere) {
   if (task.id === editing) return editorHtml(task);
-  const there = elsewhere ? ` data-elsewhere title="In ${escapeHtml(elsewhere)}. Click to open it there"` : ' draggable="true"';
+  const fixed = locked(task);
+  const there = elsewhere ? ` data-elsewhere title="In ${escapeHtml(elsewhere)}. Click to open it there"` : fixed ? '' : ' draggable="true"';
   const chosen = !elsewhere && selected.has(task.id);
-  return `<div class="td-task st-${statusOf(task)}${task.done ? ' done' : ''}${chosen ? ' selected' : ''}" data-task="${escapeHtml(task.id)}" tabindex="0"${chosen ? ' aria-selected="true"' : ''}${there}>
+  return `<div class="td-task st-${statusOf(task)}${task.done ? ' done' : ''}${chosen ? ' selected' : ''}${fixed ? ' locked' : ''}" data-task="${escapeHtml(task.id)}" tabindex="0"${chosen ? ' aria-selected="true"' : ''}${there}>
     ${statusButtonHtml(task)}
     <div class="td-body"><div class="td-text">${escapeHtml(task.text)}</div>${elsewhere ? '' : aboutHtml(task)}${elsewhere ? `<div class="td-meta"><span class="td-where">${escapeHtml(elsewhere)}</span></div>` : metaHtml(task)}</div>
-    ${elsewhere ? '' : actsHtml(task, task.issue, false)}
+    ${elsewhere || fixed ? '' : actsHtml(task, task.issue, false)}
     ${elsewhere ? '' : reviewHtml(task)}
     ${elsewhere ? '' : askHtml(task)}
   </div>`;
@@ -382,7 +403,7 @@ const STEP_MARK = Object.freeze({
 function stepHtml(task, line) {
   return `<div class="td-step${line.done ? ' done' : ''}" data-sub="${line.at}">
     <span class="td-step-mark">${line.done ? STEP_MARK.done : STEP_MARK.open}</span>
-    <span class="td-step-text">${escapeHtml(line.text)}${issueChip(line.issue)}</span>${actsHtml(task, line.issue, true)}
+    <span class="td-step-text">${escapeHtml(line.text)}${issueChip(line.issue)}</span>${locked(task) ? '' : actsHtml(task, line.issue, true)}
   </div>`;
 }
 
@@ -950,6 +971,8 @@ function saveEdit() {
  * @param {boolean} [toDetails] the caret goes in the details box instead of the title
  */
 function beginEdit(id, toDetails = false) {
+  const task = taskById(id);
+  if (task && locked(task)) return;
   editing = id;
   editTags = [...(taskById(id)?.tags ?? [])];
   render();
@@ -1119,7 +1142,7 @@ function issueItems(task) {
 function moveItems(tasks) {
   const from = /** @type {ListRef} */ (current);
   return listItems(to => {
-    for (const task of tasks) moveTask(from, task.id, to);
+    for (const task of tasks) if (!locked(task)) moveTask(from, task.id, to);
   }, from);
 }
 
@@ -1162,7 +1185,8 @@ function manyIssueItems(tasks) {
  * @param {HTMLElement} near what Implement's card opens under
  */
 function taskMenu(task, at, near) {
-  const tasks = menuTargets(selectedTasks(), task);
+  if (locked(task)) return lockedMenu(task, at);
+  const tasks = menuTargets(selectedTasks(), task).filter(t => !locked(t));
   const many = tasks.length > 1;
   showMenu([
     ...(many ? [] : [{ label: 'Edit', icon: ICONS.rename, action: () => beginEdit(task.id) }]),
@@ -1175,6 +1199,20 @@ function taskMenu(task, at, near) {
     many ? { label: 'Delete', icon: ICONS.trash, hint: String(tasks.length), action: deleteSelected } : { label: 'Delete', icon: ICONS.trash, action: () => deleteTask(task) },
     SEPARATOR,
     ...clearItems(),
+  ], at);
+}
+
+/**
+ * The menu of a task a team run holds: its run, and Copy; nothing that changes it.
+ * @param {TodoTask} task
+ * @param {import('./popups.js').Anchor} at
+ */
+function lockedMenu(task, at) {
+  const run = teamRunOn(task.id);
+  showMenu([
+    ...(run ? [{ label: 'Open team run', icon: TEAM_ICON, title: LOCKED_WHY, action: () => emit(EVENTS.openRun, run.id) }] : []),
+    { label: COPY_LABEL, icon: ICONS.copy, action: () => copyOut(taskCopy(task), NAME) },
+    ...(task.issue ? [{ label: `Open issue #${task.issue.number} on GitHub`, icon: ICONS.link, action: () => send(PAGE.openUrl, { url: task.issue?.url }) }] : []),
   ], at);
 }
 
@@ -1348,7 +1386,7 @@ function settingsMenu(at) {
 function deleteTask(task) {
   const ref = current;
   const list = shown();
-  if (!ref || !list) return;
+  if (!ref || !list || locked(task)) return;
   const at = list.tasks.findIndex(t => t.id === task.id);
   if (task.run) stopRun(task);
   removeTask(ref, task.id);
@@ -1390,7 +1428,7 @@ function selectedTasks() {
 function clearable(done) {
   const list = shown();
   if (!list) return [];
-  return (selected.size ? selectedTasks() : visibleTasks(list)).filter(task => !!task.done === done);
+  return (selected.size ? selectedTasks() : visibleTasks(list)).filter(task => !!task.done === done && !locked(task));
 }
 
 /** The open tasks Implement all starts an agent on: those selected, or with none selected, all those shown. */
@@ -1577,7 +1615,8 @@ function dropTasks(ref, chosen, text) {
   // The list as it is now: it can change while a question is up.
   const list = listOf(ref);
   if (!list) return;
-  const gone = new Set(chosen.map(task => task.id));
+  // A team run's tasks stay, whatever was picked (js/todolock.js).
+  const gone = new Set(chosen.filter(task => !locked(task)).map(task => task.id));
   if (!gone.size) return;
   for (const id of gone) selected.delete(id);
   // Each with where it was, to put it back there; one that was running comes back Open: its run is gone.
@@ -1733,7 +1772,7 @@ function act(control) {
   const onTask = ON_TASK[control.dataset.td ?? ''];
   if (!onTask) return panelAct(control);
   const task = taskOfControl(control);
-  if (task) onTask(control, task);
+  if (task && !(CHANGES.has(control.dataset.td ?? '') && locked(task))) onTask(control, task);
   return undefined;
 }
 
@@ -1782,6 +1821,7 @@ function panelAct(control) {
     case ACTION.searchToggle:
     case ACTION.clearSearch: return searchAct(control);
     case ACTION.agentTerminal: return goToAgent(control);
+    case ACTION.openTeamRun: return emit(EVENTS.openRun, control.dataset.run);
     case ACTION.openIssue: return send(PAGE.openUrl, { url: control.dataset.url });
     case ACTION.filter: return openFilter(control);
     case ACTION.tag: return filterBy(/** @type {string} */ (control.dataset.tag));
@@ -2074,6 +2114,12 @@ panel.addEventListener('keydown', e => {
 button.addEventListener('click', toggleTodo);
 
 on(EVENTS.openTodo, openList);
+// A team run started or ended: the tasks it holds lock or unlock. One being edited when its run started stops being edited.
+on(EVENTS.teams, () => {
+  const task = editing ? taskById(editing) : null;
+  if (task && locked(task)) editing = null;
+  if (!panel.hidden) render();
+});
 on(EVENTS.todo, () => {
   showCount();
   if (!panel.hidden) render();

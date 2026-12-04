@@ -1,0 +1,29 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { runHolding, refuseLocked } from '../../src/Termilly.Desktop/wwwroot/js/todolock.js';
+
+const run = (/** @type {Record<string, any>} */ over) => ({ id: 'r1', name: 'Fix login', state: 'running', todo: { task: 't1' }, alsoTodo: ['t2'], ...over });
+
+test('a run that is not done holds its own task and the others it took', () => {
+  const runs = [run({})];
+  assert.equal(runHolding(runs, 't1')?.id, 'r1');
+  assert.equal(runHolding(runs, 't2')?.id, 'r1');
+  assert.equal(runHolding(runs, 't3'), null);
+});
+
+test('every state before done locks; done unlocks', () => {
+  for (const state of ['planning', 'plan-ready', 'running', 'paused', 'closed', 'finished']) {
+    assert.ok(runHolding([run({ state })], 't1'), state);
+  }
+  assert.equal(runHolding([run({ state: 'done' })], 't1'), null);
+});
+
+test('a run with no To do task holds none', () => {
+  assert.equal(runHolding([run({ todo: null, alsoTodo: [] })], 't1'), null);
+  assert.equal(runHolding([run({ todo: null, alsoTodo: undefined })], 't1'), null);
+});
+
+test('a locked task is refused with the run named; an unlocked one passes', () => {
+  assert.throws(() => refuseLocked([run({})], { id: 't1', text: 'Fix login' }), /locked: the team run "Fix login"/);
+  assert.doesNotThrow(() => refuseLocked([run({ state: 'done' })], { id: 't1', text: 'Fix login' }));
+});
