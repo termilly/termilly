@@ -73,11 +73,13 @@ function apart(w, ids) {
 
 /**
  * Drags a group by its button with the pointer, through the given points (page pixels), and lets go. The page can't
- * capture a pointer no real mouse pressed, so capturing does nothing here.
+ * capture a pointer no real mouse pressed, so capturing does nothing here. It first goes `first` (x, y) away, past
+ * the few pixels that keep a click a click.
  * @param {string} group
  * @param {[number, number][]} points
+ * @param {[number, number]} [first]
  */
-const drag = (group, points) => app.eval((t, group, points, past) => {
+const drag = (group, points, first = [DRAG_PAST_PX, DRAG_PAST_PX]) => app.eval((t, group, points, first) => {
   const doc = globalThis.document;
   doc.body.setPointerCapture = () => {};
   const button = t.$(`#${group} button`);
@@ -85,11 +87,11 @@ const drag = (group, points) => app.eval((t, group, points, past) => {
   const from = [box.left + box.width / 2, box.top + box.height / 2];
   const at = ([x, y]) => ({ bubbles: true, cancelable: true, pointerId: 1, button: 0, buttons: 1, clientX: x, clientY: y });
   button.dispatchEvent(new globalThis.PointerEvent('pointerdown', at(from)));
-  for (const point of [[from[0] + past, from[1] + past], ...points]) {
+  for (const point of [[from[0] + first[0], from[1] + first[1]], ...points]) {
     globalThis.dispatchEvent(new globalThis.PointerEvent('pointermove', at(point)));
   }
   globalThis.dispatchEvent(new globalThis.PointerEvent('pointerup', at(points[points.length - 1])));
-}, group, points, DRAG_PAST_PX);
+}, group, points, first);
 
 /** The window's size. */
 const windowSize = () => app.eval(() => ({ w: globalThis.innerWidth, h: globalThis.innerHeight }));
@@ -100,11 +102,14 @@ const middle = g => (g.left + g.right) / 2;
 /**
  * Drags New terminal along the title bar, right of the search box, past Split right (all kept at the end there on a
  * fresh profile), but not past Split down.
+ * @param {{ jump?: boolean }} [how]
  */
-async function dragNewPastSplitRight() {
+async function dragNewPastSplitRight({ jump = false } = {}) {
   const g = await where();
   const y = Math.round((g[NEW].top + g[NEW].bottom) / 2);
-  await drag(NEW, [[Math.round(g[RIGHT].right - 2), y]]);
+  // A jump goes across the row first, then straight past, as a quick hand does: no step along the way presses it
+  // against Split right first.
+  await drag(NEW, [[Math.round(g[RIGHT].right - 2), y]], jump ? [0, DRAG_PAST_PX] : undefined);
 }
 
 /** Whether the groups sit one after another in the given order, along a row or down a column. @param {Record<string, any>} w @param {string[]} ids @param {boolean} [down] */
@@ -144,6 +149,26 @@ step('on a fresh profile, New terminal dragged right passes Split right, all kep
   const w = await where();
   for (const id of GROUPS) assert.equal(w[id].in, TITLE_RIGHT, id);
   assert.ok(inRow(w, [RIGHT, NEW, DOWN, MAIN]), JSON.stringify(w));
+});
+
+step('with no free room, a group saved short of the end passes one at the end, and that is kept after a restart', async () => {
+  const columnLeft = await app.eval(t => t.$('#titlebar .tb-right').getBoundingClientRect().left);
+  await app.eval(async (t, name) => {
+    const { state } = await t.import('store.js');
+    state.toolPlaces = { ...state.toolPlaces, [name]: { ...state.toolPlaces[name], at: 0.5 } };
+    (await t.import('toolbar.js')).initToolbar();
+  }, 'newTerminal');
+  let w = await where();
+  assert.ok(w[NEW].left - columnLeft < 1, `no free room before them: ${w[NEW].left - columnLeft}px`);
+  assert.ok(inRow(w, [NEW, RIGHT, DOWN, MAIN]), 'saved at 0.5, it sits first');
+  await dragNewPastSplitRight({ jump: true });
+  w = await where();
+  assert.ok(inRow(w, [RIGHT, NEW, DOWN, MAIN]), JSON.stringify(w));
+  await saveNow();
+  const { dataDir } = app;
+  await app.stop({ keepData: true });
+  await start(dataDir);
+  assert.ok(inRow(await where(), [RIGHT, NEW, DOWN, MAIN]), 'kept after a restart');
 });
 
 step('a group dragged toward the start passes one kept at the start', async () => {

@@ -2,7 +2,7 @@
 // (src/Termilly.Desktop/wwwroot/js/barplace.js). Run with: node --test tests/js/barplace.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { placeOf, seeded, sameSpot, inOrder, passing, sequenceOf, besideIn, lastIn } from '../../src/Termilly.Desktop/wwwroot/js/barplace.js';
+import { placeOf, seeded, sameSpot, inOrder, passing, sequenceOf, besideIn, lastIn, pastAt } from '../../src/Termilly.Desktop/wwwroot/js/barplace.js';
 
 test('a group never moved is at the top, right of the search box, at its end', () => {
   assert.deepEqual(placeOf({}), { side: 'top', beside: 'right', at: 1 });
@@ -84,4 +84,12 @@ test('a group wanted past the end of the room passes one kept at the end', () =>
   assert.equal(passing(1.25, 1, 0.125, true), 1.125);
   assert.equal(passing(-0.25, 0, 0.125, false), -0.125);
   assert.equal(passing(1.0625, 1, 0.125, true), 1);
+});
+
+test('a group that passed another is kept on its far side, or level with it when nothing tells them apart', () => {
+  // No room: it's still where it was saved (0.5), short of the one it passed (1).
+  assert.equal(pastAt(0.5, 1, true), 1);
+  assert.equal(pastAt(0.75, 0.25, false), 0.25);
+  assert.equal(pastAt(0.75, 0.5, true), 0.75);
+  assert.equal(pastAt(0.25, 0.5, false), 0.25);
 });

@@ -13,7 +13,7 @@ import { showMenu, closeAll } from './popups.js';
 import { scheduleFit } from './terminals.js';
 import { find, targetOf, isAcross, nearestEdge, swallowNextClick, DOCK_SIDE } from './dom.js';
 import { BESIDE, DEFAULT_AT, LEFT_AT, fraction, placeOf, seeded, sameSpot, inOrder, passing, sequenceOf,
-  besideIn, lastIn } from './barplace.js';
+  besideIn, lastIn, pastAt } from './barplace.js';
 
 /** @typedef {import('./barplace.js').BarPlace} BarPlace */
 /** @typedef {import('./store.js').ToolbarState} ToolbarState */
@@ -286,7 +286,7 @@ function settle(bar, offset) {
     const pressed = px === otherPx;
     // Kept level with it, or past it: either way the saved order says which side of it it's on.
     state.toolOrder = besideIn(sequence(), bar.name, other.name, toEnd !== pressed);
-    bar.saved = { ...bar.saved, at: pressed ? other.place.at : atOf(bar, px, room) };
+    bar.saved = { ...bar.saved, at: pressed ? other.place.at : pastAt(atOf(bar, px, room), other.place.at, toEnd) };
     put();
     if (pressed) return;
   }
@@ -301,6 +301,7 @@ function settle(bar, offset) {
  * @param {number} room
  */
 const atOf = (bar, px, room) => (room ? fraction(px / room) : bar.place.at);
+
 
 /**
  * Lets a group be dragged by its buttons, and docked from its menu.

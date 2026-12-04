@@ -115,3 +115,12 @@ export function besideIn(order, name, other, after) {
  * @returns {string[]}
  */
 export const lastIn = (order, name) => [...order.filter(n => n !== name), name];
+
+/**
+ * Where a group that's passed another is kept: on that one's far side, or level with it (where it's held to an end, or
+ * there's no room to tell them apart), the saved order then putting it there.
+ * @param {number} at
+ * @param {number} otherAt
+ * @param {boolean} toEnd
+ */
+export const pastAt = (at, otherAt, toEnd) => (toEnd ? Math.max(at, otherAt) : Math.min(at, otherAt));
