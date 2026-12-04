@@ -77,7 +77,7 @@ step('in Minimal, the tab has a dot per notification, and an error peeks out', a
   await setLayout('minimal');
   await until(async () => (await edge()).shown, 'the tab shows');
   assert.deepEqual((await edge()).dots, ['ask']);
-  await agentSays('fails', { state: 'error', reason: 'Connection refused' });
+  await agentSays('fails', { state: 'error', reason: 'Connection refused', unread: true });
   await until(async () => (await edge()).peek.includes('Connection refused'), 'the error peeks out');
   const now = await edge();
   assert.deepEqual(now.dots, ['err', 'ask']);
@@ -105,7 +105,7 @@ step('a click on the peek opens the center, and the tab goes while it\'s open', 
 
 step('closing a terminal takes what it asked away, and keeps what it failed in Errors', async () => {
   const says = detail => app.eval(async (t, d) => (await t.import('inbox.js')).allNotes().notes.some(n => n.detail === d), detail);
-  await agentSays('fails', { state: 'error', reason: 'Disk full' });
+  await agentSays('fails', { state: 'error', reason: 'Disk full', unread: true });
   await agentSays('fails', { state: 'needs-input', tool: 'Write', target: 'b.txt' });
   await until(() => says('Allow Write?'), 'it asks');
   await app.eval(async t => {

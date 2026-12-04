@@ -86,7 +86,7 @@ step('the button docks the notification center on the right, and no dropdown ope
 
 step('each note is in its status\'s group: Needs you, Errors, Done, then Schedules', async () => {
   await agentSays('asks', { state: 'needs-input', tool: 'Bash', target: 'npm test' });
-  await agentSays('fails', { state: 'error', reason: 'Connection refused' });
+  await agentSays('fails', { state: 'error', reason: 'Connection refused', unread: true });
   await agentSays('ends', { state: 'done', message: 'All done', unread: true });
   await app.eval(async t => (await t.import('inbox.js')).addScheduleNote({ id: 'r1', title: 'Nightly', detail: 'Worked', failed: false, at: Date.now() }));
   await until(async () => (await feed()).names.length === 4, 'four rows');
