@@ -15,9 +15,11 @@ let app;
 let repo;
 let failed = false;
 const WAIT = { timeoutMs: 60000 };
+/** How long one wait in the page may take: less than the test driver gives one evaluation. */
+const PAGE_WAIT = { timeoutMs: 30000 };
 const PANEL = '.todo-panel';
 const CARD = '.td-card';
-const TEAM = 'Simple team';
+const TEAM = 'Quick fix';
 /** How long the windows are left before they're looked at again, to see they stay open together, in ms. */
 const STAY_MS = 3000;
 
@@ -65,11 +67,10 @@ const runWindows = () => app.eval(async t => {
   });
 });
 
-/** Adds tasks to the workspace's To do; their ids. @param {string[]} texts */
+/** Adds tasks to the To do of the terminal in front, the one in the repository (a list with a folder); their ids. @param {string[]} texts */
 const addTasks = texts => app.eval(async (t, texts) => {
-  const { state } = await t.import('store.js');
   const todo = await t.import('todo.js');
-  return todo.addTasks(todo.workspaceList(state.workspaces.find(w => w.id === state.activeId)), texts.map(text => ({ text })));
+  return todo.addTasks(todo.listInFront(), texts.map(text => ({ text })));
 }, texts);
 
 /** On Implement's card: the team, then Start, then Implement in the question that lists the tasks. */
@@ -133,8 +134,10 @@ after(async () => {
 step('Active\'s Implement with a team opens a window for each task\'s run; both stay open, each showing its run', async () => {
   const tasks = await addTasks(['Write the first file', 'Write the second file']);
   await app.eval(async t => (await t.import('todopanel.js')).toggleTodo());
-  await app.waitFor(`${PANEL} [data-td="implementAll"]:not([disabled])`, WAIT);
-  await app.click(`${PANEL} [data-td="implementAll"]`);
+  // Active's buttons show as the pointer is over its header: it's clicked once it's on, as the pointer would.
+  const implementAll = `${PANEL} [data-td="implementAll"]`;
+  await until(() => app.eval((t, s) => !!t.$(s) && !t.$(s).disabled, implementAll), on => on, 'Active\'s Implement stayed off');
+  await app.eval((t, s) => t.$(s).click(), implementAll);
   await startTeamOnCard();
   const runs = await expectWindowsFor(tasks);
   await closeWindows(runs);
@@ -144,7 +147,7 @@ step('Active\'s Implement with a team opens a window for each task\'s run; both 
 step('Implement in the right-click menu of tasks selected opens a window for each of their runs', async () => {
   const tasks = await addTasks(['Write the third file', 'Write the fourth file', 'Write the fifth file']);
   const row = (/** @type {string} */ id) => `${PANEL} .td-task[data-task="${id}"]`;
-  await app.waitFor(row(tasks[2]), WAIT);
+  await app.waitFor(row(tasks[2]), PAGE_WAIT);
   // The third and the fifth: one Ctrl+click, then Ctrl+Shift+click takes the ones between too; Ctrl+click lets the fourth go.
   await app.click(row(tasks[0]), { ctrl: true });
   await app.click(row(tasks[2]), { ctrl: true, shift: true });
