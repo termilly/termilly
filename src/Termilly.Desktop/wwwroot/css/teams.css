@@ -35,16 +35,16 @@ body.detached-window > .team-page { position: static; border: 0; border-radius: 
 .tm-meta > span { display: inline-flex; flex: 0 1 auto; gap: 5px; align-items: center; min-width: 0; overflow: hidden; white-space: nowrap; }
 .tm-meta > .tm-keep { flex: none; }
 .tm-meta > span > b { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-weight: 400; }
-.tm-ws-dot { display: inline-block; width: 8px; height: 8px; border-radius: calc(3px * var(--corners)); flex: none; }
+.tm-ws-dot { display: inline-block; width: 8px; height: 8px; border-radius: 3px; flex: none; }
 .tm-head-tools { gap: 6px; }
 .tm-head-tools .btn { height: 28px; }
 .tm-head-tools .seg { --seg-gap: 14px; }
 .tm-head-tools .seg button { padding: 3px 0 5px; font-size: 12px; }
-.tm-chip-needs { display: inline-flex; align-items: center; gap: 5px; height: 24px; padding: 0 9px; border-radius: calc(12px * var(--corners)); background: var(--attention); color: #000; font-size: 11.5px; font-weight: 700; white-space: nowrap; }
+.tm-chip-needs { display: inline-flex; align-items: center; gap: 5px; height: 24px; padding: 0 9px; border-radius: 12px; background: var(--attention); color: #000; font-size: 11.5px; font-weight: 700; white-space: nowrap; }
 .tm-chip-needs:hover { filter: brightness(1.08); }
-.tm-need { min-width: 16px; height: 16px; padding: 0 4px; border-radius: calc(8px * var(--corners)); background: var(--attention); color: #000; font-size: 10px; font-weight: 700; display: inline-grid; place-items: center; flex: none; }
+.tm-need { min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; background: var(--attention); color: #000; font-size: 10px; font-weight: 700; display: inline-grid; place-items: center; flex: none; }
 .tm-progress { display: inline-flex; align-items: center; gap: 5px; color: var(--muted); font-size: 11px; flex: none; }
-.tm-progress i { width: 26px; height: 3px; border-radius: calc(2px * var(--corners)); background: var(--border-strong); overflow: hidden; }
+.tm-progress i { width: 26px; height: 3px; border-radius: 2px; background: var(--border-strong); overflow: hidden; }
 .tm-progress b { display: block; height: 100%; background: var(--team); }
 .tm-sqs { display: flex; gap: 2px; flex: none; }
 
@@ -68,7 +68,7 @@ body.detached-window > .team-page { position: static; border: 0; border-radius: 
 .ws-row > .tm-need ~ .ws-cost, .ws-row > .tm-need ~ .ws-count { margin-left: 0; }
 /* A workspace's +: a terminal, an agent or a team run made there (js/newmenu.js), in place of its count on hover. */
 /* No padding of its own: a button's default one left the icon less room than it needs, and pushed it to the right. */
-.ws-new { display: none; flex: none; place-items: center; width: 17px; height: 17px; margin-left: auto; padding: 0; border-radius: calc(5px * var(--corners)); color: var(--muted); }
+.ws-new { display: none; flex: none; place-items: center; width: 17px; height: 17px; margin-left: auto; padding: 0; border-radius: 5px; color: var(--muted); }
 .ws-new svg { display: block; width: 13px; height: 13px; }
 .ws-new:hover, .ws-new.open { background: var(--hover); color: var(--text); }
 .ws-row:hover .ws-new, .ws-new.open { display: grid; }
@@ -77,7 +77,7 @@ body.detached-window > .team-page { position: static; border: 0; border-radius: 
 
 /* The + menu's row of kinds (js/newmenu.js): one icon each, the kind shown lit. */
 .new-kinds { display: flex; gap: 2px; padding: 4px 4px 2px; }
-.new-kind { display: grid; flex: 1; place-items: center; height: 30px; border-radius: calc(7px * var(--corners)); color: var(--muted); }
+.new-kind { display: grid; flex: 1; place-items: center; height: 30px; border-radius: 7px; color: var(--muted); }
 .new-kind svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1; }
 .new-kind:hover { background: var(--hover); color: var(--text); }
 .new-kind.on { background: var(--accent-fill); color: var(--accent); }
@@ -86,7 +86,7 @@ body.detached-window > .team-page { position: static; border: 0; border-radius: 
 .menu-empty { max-width: 260px; padding: 8px 10px 10px; color: var(--faint); font-size: 12.5px; }
 
 /* You on the Map, as a square beside the members' agent badges (js/teamviews.js agentBadge). */
-.tm-sq.you { display: inline-grid; place-items: center; flex: none; width: 26px; height: 26px; border-radius: calc(8px * var(--corners)); background: color-mix(in srgb, var(--attention) 16%, transparent); color: var(--attention); font: 700 9px var(--ui-font); }
+.tm-sq.you { display: inline-grid; place-items: center; flex: none; width: 26px; height: 26px; border-radius: 8px; background: color-mix(in srgb, var(--attention) 16%, transparent); color: var(--attention); font: 700 9px var(--ui-font); }
 .tm-tnum { color: var(--accent); font: 700 11.5px var(--mono); }
 .tm-wait { display: inline-flex; gap: 3px; align-items: center; color: var(--faint); font-size: 11px; }
 
@@ -107,12 +107,12 @@ body.detached-window > .team-page { position: static; border: 0; border-radius: 
 .tm-start { flex: 1; padding: 26px 34px; display: flex; flex-direction: column; gap: 16px; overflow-y: auto; }
 .tm-start h2, .tm-form h2 { margin: 0; font-size: 20px; font-weight: 600; color: var(--text-strong); }
 .tm-start .tm-sub { margin-top: -10px; }
-.tm-composer { border: 1px solid var(--border-strong); border-radius: calc(12px * var(--corners)); background: var(--bg); }
+.tm-composer { border: 1px solid var(--border-strong); border-radius: 12px; background: var(--bg); }
 .tm-composer:focus-within { border-color: var(--accent); }
 .tm-goal-box { display: block; width: 100%; min-height: 92px; padding: 14px 16px; border: 0; outline: none; resize: vertical; background: none; color: var(--text-strong); font: 14px/1.5 var(--ui-font); }
 .tm-goal-box::placeholder { color: var(--faint); }
 .tm-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 8px 10px; border-top: 1px solid var(--border); }
-.tm-pill { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 0 0 10px; border: 1px solid var(--border-strong); border-radius: calc(7px * var(--corners)); background: var(--raised-2); color: var(--muted); font-size: 12.5px; }
+.tm-pill { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 0 0 10px; border: 1px solid var(--border-strong); border-radius: 7px; background: var(--raised-2); color: var(--muted); font-size: 12.5px; }
 .tm-pill:focus-within { border-color: var(--accent); }
 .tm-pill input { width: 130px; height: 100%; padding: 0 10px 0 0; border: 0; outline: none; background: none; color: var(--text); font: inherit; }
 .tm-pill input::placeholder { color: var(--faint); }
@@ -123,7 +123,7 @@ body.detached-window > .team-page { position: static; border: 0; border-radius: 
 .tm-ws-name .tm-ws-dot { width: 10px; height: 10px; }
 .tm-goal-chips { display: flex; flex-wrap: wrap; gap: 6px; padding: 12px 14px 0; }
 .tm-goal-chips:empty { display: none; }
-.tm-goal-chip { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; height: 26px; padding: 0 6px 0 8px; border: 1px solid var(--border-strong); border-radius: calc(7px * var(--corners)); background: var(--raised-2); color: var(--text-strong); font-size: 12.5px; }
+.tm-goal-chip { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; height: 26px; padding: 0 6px 0 8px; border: 1px solid var(--border-strong); border-radius: 7px; background: var(--raised-2); color: var(--text-strong); font-size: 12.5px; }
 .tm-goal-chip > span:not(.ic) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tm-goal-chip .ic { color: var(--muted); }
 .tm-goal-chip .ic svg { width: 12px; height: 12px; }
@@ -141,7 +141,7 @@ body.detached-window > .team-page { position: static; border: 0; border-radius: 
 .tm-pick:last-child { border-bottom: 0; }
 .tm-pick:hover { background: var(--hover); }
 .tm-pick.on { background: var(--accent-fill); }
-.tm-pick-box { display: grid; flex: none; place-items: center; width: 16px; height: 16px; margin-top: 1px; border: 1px solid var(--border-strong); border-radius: calc(4px * var(--corners)); }
+.tm-pick-box { display: grid; flex: none; place-items: center; width: 16px; height: 16px; margin-top: 1px; border: 1px solid var(--border-strong); border-radius: 4px; }
 .tm-pick.on .tm-pick-box { border-color: var(--accent); background: var(--accent); color: var(--surface); }
 .tm-pick-box svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 1.5; }
 .tm-pick-text { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
@@ -173,7 +173,7 @@ body.detached-window > .team-page { position: static; border: 0; border-radius: 
 /* Teams are named by the user: many or long names go to a next row, and one name never outgrows the form. */
 .tm-templates { align-self: flex-start; flex-wrap: wrap; max-width: 100%; }
 .tm-templates button { max-width: 100%; overflow: hidden; font-size: 12.5px; text-overflow: ellipsis; }
-.tm-mem-table { border: 1px solid var(--border-strong); border-radius: calc(10px * var(--corners)); background: var(--raised); }
+.tm-mem-table { border: 1px solid var(--border-strong); border-radius: 10px; background: var(--raised); }
 .tm-mem-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr) minmax(0, 1fr) minmax(0, 1.5fr) 22px; gap: 8px; align-items: center; padding: 6px 12px; border-bottom: 1px solid var(--border); }
 .tm-mem-row.head { padding: 8px 12px; color: var(--muted); font-size: 10.5px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; }
 .tm-mem-row .field { width: 100%; height: 28px; font-size: 12.5px; }
@@ -185,19 +185,19 @@ body.detached-window > .team-page { position: static; border: 0; border-radius: 
 .tm-unit { position: relative; display: flex; align-items: center; }
 .tm-unit .field { width: 100%; }
 .tm-unit > span { position: absolute; right: 10px; color: var(--muted); font-size: 12px; pointer-events: none; }
-.tm-note { display: flex; gap: 8px; align-items: center; padding: 8px 12px; border: 1px solid var(--border); border-radius: calc(9px * var(--corners)); background: var(--raised); color: var(--text); font-size: 12.5px; }
+.tm-note { display: flex; gap: 8px; align-items: center; padding: 8px 12px; border: 1px solid var(--border); border-radius: 9px; background: var(--raised); color: var(--text); font-size: 12.5px; }
 .tm-note .ic { color: var(--team); }
 
 /* A run: what waits on you (the plan; everything in a window of its own), the Map or the Line, then its members over
    their terminals with Activity beside them. */
 .tm-asks { display: flex; flex-direction: column; gap: 8px; flex: none; max-height: 40%; padding: 10px 12px; border-bottom: 1px solid var(--border); overflow-y: auto; }
 .tm-asks:empty { display: none; }
-.tm-ask { border: 1px solid var(--ask-border); border-radius: calc(12px * var(--corners)); background: linear-gradient(var(--ask-fill), var(--ask-fill)), var(--surface); padding: 11px 14px 12px; display: flex; flex-direction: column; gap: 7px; }
+.tm-ask { border: 1px solid var(--ask-border); border-radius: 12px; background: linear-gradient(var(--ask-fill), var(--ask-fill)), var(--surface); padding: 11px 14px 12px; display: flex; flex-direction: column; gap: 7px; }
 .tm-ask-head { display: flex; gap: 8px; align-items: center; font-weight: 600; font-size: 13.5px; color: var(--text-strong); }
 .tm-needs.done { background: color-mix(in srgb, var(--ok) 18%, transparent); color: var(--ok); }
-.tm-needs { margin-left: auto; padding: 1px 8px; border-radius: calc(6px * var(--corners)); background: color-mix(in srgb, var(--attention) 18%, transparent); color: var(--attention); font-size: 11px; font-weight: 600; }
+.tm-needs { margin-left: auto; padding: 1px 8px; border-radius: 6px; background: color-mix(in srgb, var(--attention) 18%, transparent); color: var(--attention); font-size: 11px; font-weight: 600; }
 .tm-ask-text { font-size: 12.5px; color: var(--text); }
-.tm-plan-task { display: flex; gap: 9px; align-items: center; padding: 5px 8px; border-radius: calc(7px * var(--corners)); background: var(--raised); font-size: 12.5px; color: var(--text); }
+.tm-plan-task { display: flex; gap: 9px; align-items: center; padding: 5px 8px; border-radius: 7px; background: var(--raised); font-size: 12.5px; color: var(--text); }
 .tm-plan-title { flex: 1; min-width: 0; }
 .tm-plan-note { color: var(--muted); font-size: 12px; }
 .tm-ask-tools { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; padding-top: 4px; }
@@ -211,7 +211,7 @@ body.detached-window > .team-page { position: static; border: 0; border-radius: 
 .tm-lower { flex: 1 1 220px; min-height: 160px; display: flex; }
 .tm-members { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .tm-strip { display: flex; flex: none; flex-wrap: wrap; gap: 4px; padding: 6px 6px 0; }
-.tm-mem { display: inline-flex; align-items: center; gap: 7px; max-width: 100%; height: 28px; padding: 0 8px; border: 1px solid var(--border); border-radius: calc(7px * var(--corners)); color: var(--text); font-size: 12.5px; white-space: nowrap; }
+.tm-mem { display: inline-flex; align-items: center; gap: 7px; max-width: 100%; height: 28px; padding: 0 8px; border: 1px solid var(--border); border-radius: 7px; color: var(--text); font-size: 12.5px; white-space: nowrap; }
 button.tm-mem:hover { border-color: var(--hover-border); }
 .tm-mem.on { border-color: var(--border-strong); background: var(--raised-2); color: var(--text-strong); }
 .tm-mem.st-off { border-style: dashed; color: var(--faint); }
@@ -258,11 +258,11 @@ button.tm-mem:hover { border-color: var(--hover-border); }
 .tm-route-label { fill: var(--muted); font-size: 11px; }
 .tm-bracket { position: absolute; height: 18px; border: 1.5px dashed color-mix(in srgb, var(--team) 65%, transparent); border-top: 0; pointer-events: none; }
 .tm-bracket span { position: absolute; left: 50%; bottom: 3px; transform: translateX(-50%); color: var(--muted); font-size: 11px; white-space: nowrap; }
-.tm-node { position: absolute; transform: translate(-50%, -50%); display: grid; grid-template-columns: auto 1fr; gap: 6px 10px; align-items: center; padding: 10px 12px 8px; border: 1px solid var(--border-strong); border-radius: calc(12px * var(--corners)); background: var(--raised); transition: border-color 0.3s, opacity 0.3s, box-shadow 0.3s; }
+.tm-node { position: absolute; transform: translate(-50%, -50%); display: grid; grid-template-columns: auto 1fr; gap: 6px 10px; align-items: center; padding: 10px 12px 8px; border: 1px solid var(--border-strong); border-radius: 12px; background: var(--raised); transition: border-color 0.3s, opacity 0.3s, box-shadow 0.3s; }
 .tm-card-text { min-width: 0; }
 .tm-card-name { overflow: hidden; font-size: 13px; color: var(--text-strong); white-space: nowrap; text-overflow: ellipsis; }
 .tm-card-doing { font-size: 11.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.tm-node-bar { grid-column: 1 / -1; height: 3px; border-radius: calc(2px * var(--corners)); background: var(--border); overflow: hidden; }
+.tm-node-bar { grid-column: 1 / -1; height: 3px; border-radius: 2px; background: var(--border); overflow: hidden; }
 .tm-node-bar i { display: block; width: 35%; height: 100%; background: var(--team); opacity: 0; }
 .tm-node.st-working { border-color: color-mix(in srgb, var(--team) 70%, transparent); box-shadow: 0 0 0 3px var(--team-ring); }
 /* How long a trip takes and where it is now come with the card (js/teamviews.js barHtml). */
@@ -271,7 +271,7 @@ button.tm-mem:hover { border-color: var(--hover-border); }
 /* A member not at work is dimmed in what it shows, not as a whole: its card still hides the routes behind it. */
 :is(.tm-node.st-off, .tm-node.st-waiting) > * { opacity: 0.7; }
 @keyframes tm-slide { from { transform: translateX(-100%); } to { transform: translateX(300%); } }
-.tm-chip { position: absolute; z-index: 3; transform: translate(-50%, -50%); padding: 1px 8px; border: 1px solid currentColor; border-radius: calc(10px * var(--corners)); background: var(--surface); font-size: 11px; white-space: nowrap; max-width: 220px; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
+.tm-chip { position: absolute; z-index: 3; transform: translate(-50%, -50%); padding: 1px 8px; border: 1px solid currentColor; border-radius: 10px; background: var(--surface); font-size: 11px; white-space: nowrap; max-width: 220px; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
 .tm-legend { display: flex; gap: 10px; font-size: 10.5px; color: var(--muted); flex: none; flex-wrap: wrap; justify-content: flex-end; }
 .tm-legend i { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 4px; }
 
@@ -280,7 +280,7 @@ button.tm-mem:hover { border-color: var(--hover-border); }
 .tm-col { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .tm-col-head { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: 10.5px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; }
 .tm-count { color: var(--faint); }
-.tm-task { border: 1px solid var(--border-strong); border-radius: calc(9px * var(--corners)); background: var(--raised); padding: 7px 9px; display: flex; flex-direction: column; gap: 4px; }
+.tm-task { border: 1px solid var(--border-strong); border-radius: 9px; background: var(--raised); padding: 7px 9px; display: flex; flex-direction: column; gap: 4px; }
 .tm-task.s-review, .tm-task.s-approved { border-color: var(--ask-border); }
 .tm-task.s-landed { opacity: 0.7; }
 .tm-task.s-sent-back, .tm-task.s-failed { border-color: var(--danger); }

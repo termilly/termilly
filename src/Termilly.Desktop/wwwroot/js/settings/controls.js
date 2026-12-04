@@ -103,20 +103,6 @@ export const slider = (key, { min, max }, unit, label) => `<div class="size-cont
     <span class="set-range-value"></span>
   </div>`;
 
-/**
- * A number box with minus and plus buttons bound to a setting (data-step-setting: steppers.js shows it and saves it).
- * @param {string} key
- * @param {{ min: number, max: number, step: number }} range
- * @param {string} unit what the value is shown with, as '%'
- * @param {string} label
- */
-export const stepper = (key, { min, max, step }, unit, label) => `<span class="size-control stepper">
-    <button data-step="-1" title="Decrease" aria-label="Decrease"><svg viewBox="0 0 12 12"><path d="M2.5 6h7"/></svg></button>
-    <input class="field" type="number" min="${min}" max="${max}" step="${step}" data-step-setting="${key}" aria-label="${label}">
-    <span class="muted">${unit}</span>
-    <button data-step="1" title="Increase" aria-label="Increase"><svg viewBox="0 0 12 12"><path d="M6 2.5v7M2.5 6h7"/></svg></button>
-  </span>`;
-
 /** An on/off switch bound to a setting. @param {string} key */
 export const toggle = key => `<button class="switch" role="switch" data-setting="${key}" aria-label="${key}"><span></span></button>`;
 

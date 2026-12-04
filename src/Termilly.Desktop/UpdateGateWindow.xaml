@@ -13,11 +13,6 @@
         <WindowChrome CaptionHeight="0" ResizeBorderThickness="0" GlassFrameThickness="0,0,0,1"
                       CornerRadius="0" UseAeroCaptionButtons="False" />
     </WindowChrome.WindowChrome>
-    <!-- The corners as drawn; the code scales them by Settings' Corner radius (UpdateGateWindow.RoundCorners). -->
-    <Window.Resources>
-        <CornerRadius x:Key="BarCorners">1.5</CornerRadius>
-        <CornerRadius x:Key="ButtonCorners">6</CornerRadius>
-    </Window.Resources>
     <Grid x:Name="Loader" Background="#000000">
         <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
             <Image x:Name="LoaderMark" Width="48" Height="48" Stretch="Fill" HorizontalAlignment="Center" Margin="0,0,0,14" />
@@ -37,13 +32,13 @@
                        MinHeight="18" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" MaxWidth="460"
                        TextOptions.TextFormattingMode="Display" />
             <Grid x:Name="Bar" Width="220" Height="3" Margin="0,14,0,0" Visibility="Hidden" ClipToBounds="True">
-                <Border x:Name="BarTrack" CornerRadius="{DynamicResource BarCorners}" Background="#1C1C22" />
-                <Border x:Name="BarFill" CornerRadius="{DynamicResource BarCorners}" Background="#8B7BFF" HorizontalAlignment="Left" Width="0" />
+                <Border x:Name="BarTrack" CornerRadius="1.5" Background="#1C1C22" />
+                <Border x:Name="BarFill" CornerRadius="1.5" Background="#8B7BFF" HorizontalAlignment="Left" Width="0" />
             </Grid>
             <Button x:Name="NotNowButton" Content="Not now" Margin="0,14,0,0" HorizontalAlignment="Center" Visibility="Hidden" Cursor="Hand">
                 <Button.Template>
                     <ControlTemplate TargetType="Button">
-                        <Border x:Name="Box" Padding="12,4" CornerRadius="{DynamicResource ButtonCorners}" BorderThickness="1"
+                        <Border x:Name="Box" Padding="12,4" CornerRadius="6" BorderThickness="1"
                                 BorderBrush="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}" Background="Transparent">
                             <TextBlock Text="{TemplateBinding Content}" FontFamily="Segoe UI" FontSize="12.5"
                                        Foreground="{TemplateBinding Foreground}" TextOptions.TextFormattingMode="Display" />

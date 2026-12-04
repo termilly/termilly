@@ -11,8 +11,8 @@
 .agent-line.working { color: color-mix(in srgb, var(--accent) 55%, var(--muted)); }
 .agent-line.needs-input { color: var(--attention); }
 .agent-line.error { color: var(--danger, #ff7b72); }
-.agent-stop { display: none; flex: none; width: 16px; height: 16px; margin-left: 4px; border-radius: calc(4px * var(--corners)); background: color-mix(in srgb, var(--danger, #ff7b72) 18%, transparent); position: relative; }
-.agent-stop::after { content: ''; position: absolute; inset: 5px; border-radius: calc(1px * var(--corners)); background: var(--danger, #ff7b72); }
+.agent-stop { display: none; flex: none; width: 16px; height: 16px; margin-left: 4px; border-radius: 4px; background: color-mix(in srgb, var(--danger, #ff7b72) 18%, transparent); position: relative; }
+.agent-stop::after { content: ''; position: absolute; inset: 5px; border-radius: 1px; background: var(--danger, #ff7b72); }
 .tab-row:hover .agent-stop { display: inline-block; }
 .agent-stop:hover { background: color-mix(in srgb, var(--danger, #ff7b72) 35%, transparent); }
 .pane-btn.agent-stop-btn { display: inline-flex; align-items: center; gap: 4px; width: auto; padding: 0 7px; border: 1px solid color-mix(in srgb, var(--danger, #ff7b72) 45%, transparent); color: var(--danger, #ff7b72); font-size: 11px; font-weight: 600; opacity: 1; }
@@ -21,7 +21,7 @@
 
 /* Subagents under their terminal (js/subagents.js). */
 .sub-rows { margin: 0 0 4px 22px; padding-left: 8px; border-left: 1px dashed var(--border-strong); }
-.sub-row { display: flex; align-items: center; gap: 6px; min-width: 0; height: 20px; padding: 0 6px 0 2px; border-radius: calc(5px * var(--corners)); color: var(--muted); font-size: 11.5px; cursor: pointer; }
+.sub-row { display: flex; align-items: center; gap: 6px; min-width: 0; height: 20px; padding: 0 6px 0 2px; border-radius: 5px; color: var(--muted); font-size: 11.5px; cursor: pointer; }
 .sub-row:hover { background: var(--hover); color: var(--text); }
 .sub-icon { display: grid; flex: none; place-items: center; width: 12px; font-size: 10px; }
 .sub-row.done .sub-icon { color: var(--ok, #7ee787); }
@@ -33,14 +33,14 @@
 .sub-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sub-name b { color: var(--text); font-weight: 500; }
 .sub-row.done .sub-name b, .sub-row.unknown .sub-name b { color: var(--muted); }
-.sub-bg { padding: 0 4px; border-radius: calc(3px * var(--corners)); background: var(--hover); font-size: 10px; }
-.sub-tool { flex: none; padding: 0 5px; border-radius: calc(4px * var(--corners)); background: var(--accent-fill); color: var(--text); font-size: 10.5px; }
+.sub-bg { padding: 0 4px; border-radius: 3px; background: var(--hover); font-size: 10px; }
+.sub-tool { flex: none; padding: 0 5px; border-radius: 4px; background: var(--accent-fill); color: var(--text); font-size: 10.5px; }
 .sub-tool.needs, .sub-row.needs .sub-icon { background: color-mix(in srgb, var(--attention) 22%, transparent); color: var(--attention); }
 .sub-time { flex: none; font-variant-numeric: tabular-nums; font-size: 10.5px; }
-.sub-badge { padding: 0 5px; border-radius: calc(8px * var(--corners)); background: var(--accent-fill); color: var(--accent); font-size: 10px; font-weight: 600; line-height: 15px; white-space: nowrap; }
+.sub-badge { padding: 0 5px; border-radius: 8px; background: var(--accent-fill); color: var(--accent); font-size: 10px; font-weight: 600; line-height: 15px; white-space: nowrap; }
 
 /* Agent cost (js/cost.js). */
-.cost-chip { padding: 0 4px; border-radius: calc(4px * var(--corners)); color: var(--muted); font-size: 10.5px; font-variant-numeric: tabular-nums; }
+.cost-chip { padding: 0 4px; border-radius: 4px; color: var(--muted); font-size: 10.5px; font-variant-numeric: tabular-nums; }
 .tab-row:hover .cost-chip, .tab-row.focused .cost-chip { color: var(--text); }
 .ws-cost { margin-left: auto; margin-right: 6px; color: var(--muted); font-size: 10.5px; font-variant-numeric: tabular-nums; }
 .ws-cost + .ws-count { margin-left: 0; }
@@ -49,7 +49,7 @@
 .cu-cost-rows { border-top: 1px solid var(--border); }
 
 .results-all { display: flex; flex-direction: column; gap: 2px; max-height: 420px; overflow-y: auto; }
-.res-all-row { display: flex; align-items: center; gap: 10px; padding: 7px 10px; border-radius: calc(7px * var(--corners)); text-align: left; }
+.res-all-row { display: flex; align-items: center; gap: 10px; padding: 7px 10px; border-radius: 7px; text-align: left; }
 .res-all-row:hover { background: var(--hover); }
 .res-kind { flex: none; width: 92px; color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; }
 .res-kind.pr { color: var(--accent); }
@@ -58,7 +58,7 @@
 .res-where { flex: none; color: var(--muted); font-size: 11.5px; }
 
 /* Project status (js/gitstatus.js): listening ports in the sidebar. */
-.port-chip { flex: none; padding: 0 4px; border-radius: calc(4px * var(--corners)); background: color-mix(in srgb, var(--ok, #7ee787) 14%, transparent); color: var(--ok, #7ee787); font-size: 10.5px; font-variant-numeric: tabular-nums; line-height: 16px; cursor: pointer; }
+.port-chip { flex: none; padding: 0 4px; border-radius: 4px; background: color-mix(in srgb, var(--ok, #7ee787) 14%, transparent); color: var(--ok, #7ee787); font-size: 10.5px; font-variant-numeric: tabular-nums; line-height: 16px; cursor: pointer; }
 .port-chip:hover { background: color-mix(in srgb, var(--ok, #7ee787) 28%, transparent); }
 .ws-row { min-width: 0; overflow: hidden; }
 .ws-row .ws-name { flex: 0 1 auto; min-width: 48px; }
@@ -69,14 +69,14 @@
 .viewer { flex: 1; border-color: var(--border-strong); }
 .vw-icon svg { width: 13px; height: 13px; color: var(--accent); }
 .vw-name { max-width: 380px; font-family: var(--mono); font-size: 12px; }
-.vw-live { padding: 0 6px; border-radius: calc(8px * var(--corners)); background: color-mix(in srgb, var(--ok, #7ee787) 18%, transparent); color: var(--ok, #7ee787); font-size: 10px; font-weight: 700; text-transform: uppercase; }
+.vw-live { padding: 0 6px; border-radius: 8px; background: color-mix(in srgb, var(--ok, #7ee787) 18%, transparent); color: var(--ok, #7ee787); font-size: 10px; font-weight: 700; text-transform: uppercase; }
 .vw-live[hidden] { display: none; }
 .vw-count { margin-left: auto; color: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
 .vw-bar { display: flex; flex: none; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px 8px; border-bottom: 1px solid var(--border); background: var(--surface); }
 .vw-filter { flex: 1; min-width: 160px; height: 26px; font-family: var(--mono); font-size: 12px; }
 .vw-context { width: auto; height: 26px; }
-.vw-levels, .vw-toggles { display: inline-flex; gap: 3px; padding: 2px; border: 1px solid var(--border-strong); border-radius: calc(7px * var(--corners)); }
-.vw-levels button, .vw-toggles button { padding: 2px 8px; border-radius: calc(5px * var(--corners)); color: var(--muted); font-size: 11.5px; }
+.vw-levels, .vw-toggles { display: inline-flex; gap: 3px; padding: 2px; border: 1px solid var(--border-strong); border-radius: 7px; }
+.vw-levels button, .vw-toggles button { padding: 2px 8px; border-radius: 5px; color: var(--muted); font-size: 11.5px; }
 .vw-levels button:hover, .vw-toggles button:hover { color: var(--text); }
 .vw-levels button.on, .vw-toggles button.on { background: var(--accent-fill); color: var(--text-strong); }
 .vw-levels [data-level="error"].on { background: color-mix(in srgb, var(--danger, #ff7b72) 22%, transparent); }
@@ -93,7 +93,7 @@
 .vw-row.error .vw-text { color: var(--danger, #ff7b72); }
 .vw-row.warn .vw-text { color: var(--attention); }
 .vw-row.hit { background: color-mix(in srgb, var(--accent) 7%, transparent); }
-.vw-row mark { border-radius: calc(2px * var(--corners)); background: var(--accent-soft); color: inherit; }
+.vw-row mark { border-radius: 2px; background: var(--accent-soft); color: inherit; }
 .vw-gap { padding-left: 52px; color: var(--faint, #555); line-height: 1.1; -webkit-user-select: none; user-select: none; }
 .vw-empty { padding: 24px; color: var(--muted); font-family: var(--ui-font, sans-serif); font-size: 13px; }
 .vw-json summary { cursor: pointer; }
@@ -107,7 +107,7 @@
 [data-theme="light"] .vw-n { color: #8250df; }
 
 /* Terminals working together (js/together.js): who's reading or typing here just now. */
-.access-mark { flex: none; padding: 0 7px; border-radius: calc(8px * var(--corners)); background: color-mix(in srgb, var(--accent) 18%, transparent); color: var(--text); font-size: 10.5px; line-height: 17px; white-space: nowrap; animation: access-in 0.3s ease-out; }
+.access-mark { flex: none; padding: 0 7px; border-radius: 8px; background: color-mix(in srgb, var(--accent) 18%, transparent); color: var(--text); font-size: 10.5px; line-height: 17px; white-space: nowrap; animation: access-in 0.3s ease-out; }
 .access-mark[hidden] { display: none; }
 @keyframes access-in { from { opacity: 0; transform: translateY(-2px); } }
 .pane-btn.vw-send { width: auto; padding: 0 8px; border: 1px solid var(--accent-soft); color: var(--accent); font-size: 11px; font-weight: 600; opacity: 1; }
@@ -124,16 +124,16 @@
 .rp-track { position: relative; flex: 1; min-width: 160px; }
 .rp-seek { width: 100%; accent-color: var(--accent); }
 .rp-marks { position: absolute; inset: 0 7px; pointer-events: none; }
-.rp-marks i { position: absolute; top: -3px; width: 2px; height: 7px; margin-left: -1px; border-radius: calc(1px * var(--corners)); background: var(--ok, #7ee787); pointer-events: auto; }
+.rp-marks i { position: absolute; top: -3px; width: 2px; height: 7px; margin-left: -1px; border-radius: 1px; background: var(--ok, #7ee787); pointer-events: auto; }
 .rp-idle { display: inline-flex; align-items: center; gap: 5px; color: var(--muted); font-size: 11.5px; white-space: nowrap; }
 .log-chip { color: var(--accent); }
 
 /* SSH reconnect (js/reconnect.js): the bar over a terminal whose connection dropped. */
-.reconnect-bar { position: absolute; top: 38px; left: 50%; z-index: 6; display: flex; align-items: center; gap: 10px; max-width: calc(100% - 24px); padding: 7px 8px 7px 12px; transform: translateX(-50%); border: 1px solid color-mix(in srgb, var(--attention) 50%, transparent); border-radius: calc(9px * var(--corners)); background: color-mix(in srgb, var(--attention) 12%, var(--surface)); box-shadow: var(--shadow-pop); font-size: 12.5px; white-space: nowrap; }
+.reconnect-bar { position: absolute; top: 38px; left: 50%; z-index: 6; display: flex; align-items: center; gap: 10px; max-width: calc(100% - 24px); padding: 7px 8px 7px 12px; transform: translateX(-50%); border: 1px solid color-mix(in srgb, var(--attention) 50%, transparent); border-radius: 9px; background: color-mix(in srgb, var(--attention) 12%, var(--surface)); box-shadow: var(--shadow-pop); font-size: 12.5px; white-space: nowrap; }
 .rc-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--attention); animation: rec-blink 1.2s ease-in-out infinite; }
 .rc-text { overflow: hidden; text-overflow: ellipsis; }
 /* "Set up Termilly on this host" (js/remotehost.js): an offer, not a problem, so in the accent rather than yellow. */
-.remote-bar, .ssh-save-bar { position: absolute; top: 38px; left: 50%; z-index: 6; display: flex; align-items: center; gap: 10px; max-width: calc(100% - 24px); padding: 7px 8px 7px 12px; transform: translateX(-50%); border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent); border-radius: calc(9px * var(--corners)); background: color-mix(in srgb, var(--accent) 10%, var(--surface)); box-shadow: var(--shadow-pop); font-size: 12.5px; white-space: nowrap; }
+.remote-bar, .ssh-save-bar { position: absolute; top: 38px; left: 50%; z-index: 6; display: flex; align-items: center; gap: 10px; max-width: calc(100% - 24px); padding: 7px 8px 7px 12px; transform: translateX(-50%); border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent); border-radius: 9px; background: color-mix(in srgb, var(--accent) 10%, var(--surface)); box-shadow: var(--shadow-pop); font-size: 12.5px; white-space: nowrap; }
 .remote-bar .rb-text, .ssh-save-bar .rb-text { overflow: hidden; text-overflow: ellipsis; }
 /* Both bars at once (the password asked, the host not set up yet): the second sits under the first. */
 .remote-bar ~ .ssh-save-bar, .ssh-save-bar ~ .remote-bar { top: 84px; }
@@ -146,8 +146,8 @@
 .dialog-field[hidden] { display: none; }
 
 /* An agent's background tasks (js/backgroundtasks.js): rows under its terminal, a chip in its bar and the chip's list. */
-.task-stop { position: relative; display: none; flex: none; width: 14px; height: 14px; border-radius: calc(3px * var(--corners)); background: color-mix(in srgb, var(--danger, #ff7b72) 18%, transparent); cursor: pointer; }
-.task-stop::after { content: ''; position: absolute; inset: 4px; border-radius: calc(1px * var(--corners)); background: var(--danger, #ff7b72); }
+.task-stop { position: relative; display: none; flex: none; width: 14px; height: 14px; border-radius: 3px; background: color-mix(in srgb, var(--danger, #ff7b72) 18%, transparent); cursor: pointer; }
+.task-stop::after { content: ''; position: absolute; inset: 4px; border-radius: 1px; background: var(--danger, #ff7b72); }
 .task-stop:hover { background: color-mix(in srgb, var(--danger, #ff7b72) 35%, transparent); }
 .task-row:hover .task-stop, .task-item .task-stop, .task-note.failed + .task-stop { display: inline-block; }
 /* After Stop: shown without hovering, in place of Stop while it stops. */
@@ -156,7 +156,7 @@
 .task-item .task-note { margin-top: 2px; }
 .task-row.failed .sub-icon, .task-item.failed .sub-icon { color: var(--danger, #ff7b72); }
 .task-row.done .sub-icon, .task-item.done .sub-icon { color: var(--ok, #7ee787); }
-.tasks-chip { display: inline-flex; flex: none; align-items: center; gap: 5px; height: 18px; padding: 0 7px; border: 1px solid color-mix(in srgb, var(--accent) 40%, transparent); border-radius: calc(9px * var(--corners)); background: var(--accent-fill); color: var(--text); font-size: 11px; line-height: 16px; cursor: pointer; }
+.tasks-chip { display: inline-flex; flex: none; align-items: center; gap: 5px; height: 18px; padding: 0 7px; border: 1px solid color-mix(in srgb, var(--accent) 40%, transparent); border-radius: 9px; background: var(--accent-fill); color: var(--text); font-size: 11px; line-height: 16px; cursor: pointer; }
 .tasks-chip[hidden] { display: none; }
 .tasks-chip:hover { border-color: var(--accent); }
 .tasks-pop { width: 460px; max-width: calc(100vw - 16px); padding: 4px 6px 6px; }
@@ -164,7 +164,7 @@
 .tasks-count { color: var(--muted); font-weight: 400; }
 .tasks-ended { margin-top: 4px; padding: 6px 4px 2px; border-top: 1px solid var(--border); color: var(--muted); font-size: 11px; }
 .tasks-none { padding: 4px; color: var(--muted); }
-.task-item { display: flex; align-items: flex-start; gap: 8px; padding: 6px 4px; border-radius: calc(6px * var(--corners)); }
+.task-item { display: flex; align-items: flex-start; gap: 8px; padding: 6px 4px; border-radius: 6px; }
 .task-item:hover { background: var(--hover); }
 .task-item .sub-icon { margin-top: 2px; }
 .task-item .task-stop { margin-top: 2px; }

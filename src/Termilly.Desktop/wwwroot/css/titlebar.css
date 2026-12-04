@@ -42,7 +42,7 @@
   margin-left: 10px;
   padding: 0 10px;
   border: 1px solid var(--border-strong);
-  border-radius: calc(7px * var(--corners));
+  border-radius: 7px;
   color: var(--text);
   white-space: nowrap;
   opacity: 0;
@@ -51,7 +51,7 @@
   pointer-events: none;
 }
 body:not([data-sidebar="open"]) .crumb { opacity: 1; transform: none; }
-.crumb-dot { width: 9px; height: 9px; border-radius: calc(3px * var(--corners)); }
+.crumb-dot { width: 9px; height: 9px; border-radius: 3px; }
 :root.no-ws-dots .crumb-dot { display: none; }
 .crumb-count { color: var(--faint); font-size: 11.5px; }
 
@@ -64,7 +64,7 @@ body:not([data-sidebar="open"]) .crumb { opacity: 1; transform: none; }
   height: 28px;
   padding: 0 8px 0 10px;
   border: 1px solid var(--border-strong);
-  border-radius: calc(8px * var(--corners));
+  border-radius: 8px;
   background: var(--surface);
   color: var(--faint);
   text-align: left;
@@ -121,7 +121,7 @@ body[data-sidebar="open"] #titlebar:has(> .tb-left > .toolbar) .crumb { display:
 body.moving-bar, body.moving-bar * { cursor: grabbing !important; -webkit-user-select: none; user-select: none; }
 /* While it's dragged the whole bar lights up, so it's plain what's moving and where it lands; no single button looks
    hovered. A shadow, not a border, so nothing in the layout moves. */
-body.moving-bar .toolbar.moving { border-radius: calc(8px * var(--corners)); background: var(--accent-fill); box-shadow: 0 0 0 1px var(--accent); }
+body.moving-bar .toolbar.moving { border-radius: 8px; background: var(--accent-fill); box-shadow: 0 0 0 1px var(--accent); }
 body.moving-bar .toolbar.moving .tool { background: none; color: var(--text); }
 
 .tool, .window-controls button {
@@ -130,7 +130,7 @@ body.moving-bar .toolbar.moving .tool { background: none; color: var(--text); }
   width: 30px;
   height: 28px;
   flex: none;
-  border-radius: calc(7px * var(--corners));
+  border-radius: 7px;
   color: var(--muted);
   transition: background 0.12s, color 0.12s;
 }

@@ -18,9 +18,6 @@ internal sealed partial class UpdateGateWindow : Window, IStartupUpdateView
     private const double BusyShare = 0.3;
     private static readonly Duration BusyCrossing = new(TimeSpan.FromSeconds(1.2));
     private const double AllOfIt = 100;
-    /// <summary>The corners' resources in the XAML, by name.</summary>
-    internal const string BarCorners = "BarCorners";
-    internal const string ButtonCorners = "ButtonCorners";
 
     private readonly StartupLoader _loader;
     private readonly TranslateTransform _busyMove = new();
@@ -35,7 +32,6 @@ internal sealed partial class UpdateGateWindow : Window, IStartupUpdateView
         WindowInterop.UseCustomChrome(this);
         SourceInitialized += (_, _) => WindowPlacement.Restore(this, WindowPlacement.Plan(MainMinimum));
         Colour(new WindowTheme(settings, new SystemTheme()).Palette);
-        RoundCorners(Resources, settings.Current.Interface.CornerRadius);
         _loader = StartupLoader.StartIn(this, Loader, LoaderMark, LoaderText, LoaderCaret);
         BarFill.RenderTransform = _busyMove;
         NotNowButton.Click += (_, _) =>
@@ -103,18 +99,6 @@ internal sealed partial class UpdateGateWindow : Window, IStartupUpdateView
         BarTrack.Background = frame;
         NotNowButton.Foreground = text;
         NotNowButton.Tag = frame;
-    }
-
-    /// <summary>
-    /// The bar's and the button's corners (resources the XAML gives as drawn) at Settings' Corner radius, as the page's.
-    /// </summary>
-    internal static void RoundCorners(ResourceDictionary resources, int percent)
-    {
-        foreach (var key in (string[])[BarCorners, ButtonCorners])
-        {
-            var drawn = (CornerRadius)resources[key];
-            resources[key] = new CornerRadius(CornerSizes.Scaled(drawn.TopLeft, percent));
-        }
     }
 
     private static SolidColorBrush Brush(string hex) => (SolidColorBrush)new BrushConverter().ConvertFromString(hex)!;

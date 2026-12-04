@@ -694,12 +694,6 @@ export const SETTING_VALUES = Object.freeze({
     ping5: 'ping-5',
     all: Object.freeze(['none', 'ping-1', 'ping-2', 'ping-3', 'ping-4', 'ping-5']),
   }),
-  cornerRadius: Object.freeze({
-    min: 0,
-    max: 200,
-    default: 100,
-    step: 10,
-  }),
   soundVolume: Object.freeze({
     min: 0,
     max: 100,

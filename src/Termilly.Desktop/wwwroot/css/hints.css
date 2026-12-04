@@ -6,7 +6,7 @@
 .hint {
   position: absolute;
   padding: 0 3px;
-  border-radius: calc(3px * var(--corners));
+  border-radius: 3px;
   background: var(--attention);
   color: #0b0b0b;
   font: 700 11px/14px var(--mono);
@@ -18,7 +18,7 @@
 .hint.dim { opacity: 0.25; }
 .pane-body.file-over { outline: 2px dashed var(--accent); outline-offset: -4px; }
 .dialog.paste-check { width: 560px; }
-.paste-preview { max-height: 200px; margin: 8px 0 10px; padding: 8px 10px; overflow: auto; border-radius: calc(8px * var(--corners)); background: var(--term-bg); color: var(--term-text); font: 12px/1.45 var(--mono); white-space: pre; }
+.paste-preview { max-height: 200px; margin: 8px 0 10px; padding: 8px 10px; overflow: auto; border-radius: 8px; background: var(--term-bg); color: var(--term-text); font: 12px/1.45 var(--mono); white-space: pre; }
 .paste-never { display: flex; gap: 8px; align-items: center; color: var(--muted); font-size: 12.5px; }
 
 /* ---- Guided tour (js/tour.js) ---- */
@@ -27,7 +27,7 @@
 .tour-light {
   position: fixed;
   z-index: 2990;
-  border-radius: calc(8px * var(--corners));
+  border-radius: 8px;
   box-shadow: 0 0 0 2px var(--accent), 0 0 0 9999px rgba(0, 0, 0, 0.42);
   pointer-events: none;
   transition: left .18s ease, top .18s ease, width .18s ease, height .18s ease;
@@ -40,7 +40,7 @@
   width: 340px;
   padding: 14px 16px 12px;
   border: 1px solid var(--border-strong);
-  border-radius: calc(12px * var(--corners));
+  border-radius: 12px;
   background: var(--raised);
   box-shadow: var(--shadow-pop);
   color: var(--text);
@@ -69,7 +69,7 @@
 .tour-card h3 { margin: 4px 0 6px; font-size: 15px; }
 .tour-card p { margin: 0 0 8px; color: var(--muted); }
 .tour-card p b, .tour-card code { color: var(--text); }
-.tour-try { display: flex; gap: 8px; align-items: baseline; padding: 7px 9px; border-radius: calc(8px * var(--corners)); background: var(--accent-fill); color: var(--text) !important; }
+.tour-try { display: flex; gap: 8px; align-items: baseline; padding: 7px 9px; border-radius: 8px; background: var(--accent-fill); color: var(--text) !important; }
 .tour-try-mark { flex: none; width: 8px; height: 8px; border: 2px solid var(--accent); border-radius: 50%; }
 .tour-card[data-done="true"] .tour-try-mark { border-color: var(--success, #3fb950); background: var(--success, #3fb950); }
 .tour-hint { font-size: 12px; }

@@ -12,7 +12,7 @@
 .tm-sum-goal { color: var(--text-strong); font-size: 13.5px; line-height: 1.45; }
 .tm-sum .ic svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.5; }
 
-.tm-verdict { display: flex; gap: 11px; align-items: flex-start; padding: 12px 14px; border: 1px solid; border-radius: calc(10px * var(--corners)); }
+.tm-verdict { display: flex; gap: 11px; align-items: flex-start; padding: 12px 14px; border: 1px solid; border-radius: 10px; }
 .tm-verdict.ok { border-color: color-mix(in srgb, var(--ok) 40%, transparent); background: color-mix(in srgb, var(--ok) 8%, transparent); color: var(--ok); }
 .tm-verdict.warn { border-color: color-mix(in srgb, var(--attention) 45%, transparent); background: color-mix(in srgb, var(--attention) 9%, transparent); color: var(--attention); }
 .tm-verdict > div { display: flex; flex-direction: column; gap: 3px; }
@@ -20,7 +20,7 @@
 .tm-verdict span { color: var(--text); font-size: 12.5px; line-height: 1.45; }
 
 .tm-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; margin-top: 14px; }
-.tm-stat { display: flex; flex-direction: column; gap: 2px; padding: 9px 12px; border: 1px solid var(--border); border-radius: calc(9px * var(--corners)); background: var(--raised); }
+.tm-stat { display: flex; flex-direction: column; gap: 2px; padding: 9px 12px; border: 1px solid var(--border); border-radius: 9px; background: var(--raised); }
 .tm-stat b { color: var(--text-strong); font-size: 15px; font-weight: 600; }
 .tm-stat span { color: var(--muted); font-size: 11.5px; }
 .tm-add { color: var(--ok); font-family: var(--mono); }
@@ -31,7 +31,7 @@
 .tm-sum-task > div { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
 .tm-sum-th { display: flex; gap: 8px; align-items: baseline; color: var(--text-strong); font-size: 13px; }
 .tm-sum-num { margin-left: auto; color: var(--muted); font-size: 11.5px; white-space: nowrap; }
-.tm-sum-num code { padding: 0 5px; border-radius: calc(5px * var(--corners)); background: var(--raised-2); color: var(--text); font: 11px var(--mono); }
+.tm-sum-num code { padding: 0 5px; border-radius: 5px; background: var(--raised-2); color: var(--text); font: 11px var(--mono); }
 .tm-sum-says { color: var(--text); font-size: 12.5px; line-height: 1.45; }
 .tm-sum-meta { color: var(--faint); font-size: 11.5px; }
 .tm-sum-checks { display: flex; flex-direction: column; gap: 6px; }
@@ -47,16 +47,16 @@
 /* Where the changes are: three places as cards, then the ticks and Finish the run. */
 .tm-fin-where { margin: 0 0 10px; color: var(--muted); font-size: 12.5px; line-height: 1.45; }
 .tm-fin-where b { color: var(--text-strong); font-weight: 500; }
-.tm-fin-opt { display: flex; gap: 10px; align-items: flex-start; margin-bottom: 8px; padding: 10px 12px; border: 1px solid var(--border); border-radius: calc(9px * var(--corners)); cursor: pointer; }
+.tm-fin-opt { display: flex; gap: 10px; align-items: flex-start; margin-bottom: 8px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 9px; cursor: pointer; }
 .tm-fin-opt:hover { border-color: var(--hover-border); }
 .tm-fin-opt.on { border-color: color-mix(in srgb, var(--accent) 60%, transparent); background: var(--accent-soft); }
 .tm-fin-opt input { margin: 2px 0 0; accent-color: var(--accent); }
 .tm-fin-opt.off { opacity: .55; cursor: default; }
 /* Resolve conflicts under Merge into your branch (js/teamresolve.js). */
-.tm-resolve { margin: -2px 0 10px; padding: 8px 12px; border: 1px dashed var(--border-strong); border-radius: calc(9px * var(--corners)); font-size: 12.5px; }
+.tm-resolve { margin: -2px 0 10px; padding: 8px 12px; border: 1px dashed var(--border-strong); border-radius: 9px; font-size: 12.5px; }
 .tm-resolve p { margin: 0 0 6px; }
 .tm-resolve.failed { border-color: color-mix(in srgb, var(--danger) 55%, transparent); }
-.tm-resolve-out { max-height: 160px; margin: 0 0 6px; padding: 6px 8px; overflow: auto; border-radius: calc(6px * var(--corners)); background: var(--term-surface, var(--term-bg)); color: var(--term-text); font: 12px/1.45 var(--mono); white-space: pre-wrap; }
+.tm-resolve-out { max-height: 160px; margin: 0 0 6px; padding: 6px 8px; overflow: auto; border-radius: 6px; background: var(--term-surface, var(--term-bg)); color: var(--term-text); font: 12px/1.45 var(--mono); white-space: pre-wrap; }
 .tm-resolve .tm-fin-acts { justify-content: flex-start; gap: 6px; }
 .tm-fin-opt > span, .tm-fin-tick > span { display: flex; flex-direction: column; gap: 2px; }
 .tm-fin-opt b { color: var(--text-strong); font-size: 12.5px; font-weight: 600; }
@@ -95,7 +95,7 @@
 .tm-sum-act-head .ic svg { width: 12px; height: 12px; transition: transform 0.15s; }
 .tm-sum-act.folded .tm-sum-act-head .ic svg { transform: rotate(-90deg); }
 .tm-act-fils { display: flex; flex: none; gap: 4px; }
-.tm-act-fil { padding: 1px 8px; border: 1px solid var(--border); border-radius: calc(10px * var(--corners)); color: var(--muted); font-size: 11.5px; }
+.tm-act-fil { padding: 1px 8px; border: 1px solid var(--border); border-radius: 10px; color: var(--muted); font-size: 11.5px; }
 .tm-act-fil i { font-style: normal; opacity: 0.8; }
 .tm-act-fil:hover { color: var(--text); }
 .tm-act-fil.on { border-color: color-mix(in srgb, var(--accent) 45%, transparent); background: color-mix(in srgb, var(--accent) 12%, transparent); color: var(--accent); }
