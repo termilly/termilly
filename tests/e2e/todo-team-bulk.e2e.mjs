@@ -1,8 +1,8 @@
-// Many To do tasks implemented with a team at once: each run gets a window of its own, and the windows stay open
-// together, each showing its own run. Both ways in are checked: Active's Implement (every open task shown) and
+// Many To do tasks implemented with a team at once: each task gets a run, all in the main window (none in a window of
+// its own), its run page showing one of them. Both ways in are checked: Active's Implement (every open task shown) and
 // Implement in the right-click menu of tasks selected with Ctrl+click and Ctrl+Shift+click. The team's members are
 // fake agents (fakes/teammember.mjs). Run with: npm run e2e (on Linux, under Xvfb).
-// Covers: js/todopanel.js js/todoselect.js js/teamtodo.js js/teamrunwindows.js js/teamrunview.js js/teamrun.js js/teampage.js
+// Covers: js/todopanel.js js/todoselect.js js/teamtodo.js js/teamrun.js js/teampage.js
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
@@ -20,7 +20,7 @@ const PAGE_WAIT = { timeoutMs: 30000 };
 const PANEL = '.todo-panel';
 const CARD = '.td-card';
 const TEAM = 'Quick fix';
-/** How long the windows are left before they're looked at again, to see they stay open together, in ms. */
+/** How long the runs are left before they're looked at again, to see no window opens late, in ms. */
 const STAY_MS = 3000;
 
 /** A test that marks the run failed (with a screenshot of the moment) when it throws. @param {string} name @param {() => Promise<void>} run */
@@ -50,21 +50,19 @@ async function until(read, ok, what) {
 }
 
 /**
- * Each run started from To do, with whether it has a window of its own open, and what that window shows: the run named
- * in its bar, whether its page is in a window (not the main one) and is shown.
+ * Each run started from To do: whether any window of its own is open (a run's, or the run page's), and whether the
+ * main window's run page shows it.
  */
-const runWindows = () => app.eval(async t => {
+const runsNow = () => app.eval(async t => {
   const { teams } = await t.import('teamstate.js');
   const { isDetached } = await t.import('windows.js');
-  const pages = t.$$('.team-page').filter(page => page.ownerDocument.body.classList.contains('detached-window'));
-  return teams.runs.filter(run => run.todo).map(run => {
-    const page = pages.find(p => p.ownerDocument.title.includes(run.name) || p.querySelector('.tm-run-name')?.textContent === run.name);
-    return {
-      id: run.id, task: run.todo.task, open: isDetached(`teamrun-${run.id}`), name: run.name,
-      shows: page?.querySelector('.tm-run-name')?.textContent ?? null, shown: !!page && !page.hidden,
-      doc: page ? page.ownerDocument.defaultView.name : null,
-    };
-  });
+  const { showsRun } = await t.import('teampage.js');
+  const pages = t.$$('.team-page').filter(page => !page.ownerDocument.body.classList.contains('detached-window'));
+  const shown = pages.some(page => !page.hidden);
+  return teams.runs.filter(run => run.todo).map(run => ({
+    id: run.id, task: run.todo.task, name: run.name, ownWindow: isDetached(`teamrun-${run.id}`) || isDetached('teamrun'),
+    onMainPage: shown && showsRun(run.id),
+  }));
 });
 
 /** Adds tasks to the To do of the terminal in front, the one in the repository (a list with a folder); their ids. @param {string[]} texts */
@@ -83,38 +81,30 @@ async function startTeamOnCard() {
 }
 
 /**
- * Waits until these tasks each have a run in a window of its own, then checks the windows are still open together a
- * moment later, each showing its own run. @param {string[]} tasks
+ * Waits until these tasks each have a run, the main window's run page showing one of them, then checks a moment later
+ * that none opened in a window of its own. @param {string[]} tasks
  */
-async function expectWindowsFor(tasks) {
+async function expectAttached(tasks) {
   const mine = (/** @type {any[]} */ seen) => seen.filter(r => tasks.includes(r.task));
-  const ready = (/** @type {any[]} */ seen) => mine(seen).length === tasks.length && mine(seen).every(r => r.open && r.shown && r.shows === r.name);
-  await until(runWindows, ready, 'not every run opened in a window of its own');
+  const ready = (/** @type {any[]} */ seen) => mine(seen).length === tasks.length && mine(seen).some(r => r.onMainPage);
+  await until(runsNow, ready, 'not every task got a run shown in the main window');
   await new Promise(resolve => setTimeout(resolve, STAY_MS));
-  const runs = mine(await runWindows());
-  assert.ok(ready(runs), `the windows did not stay open together: ${JSON.stringify(runs)}`);
+  const runs = mine(await runsNow());
   assert.equal(new Set(runs.map(r => r.id)).size, tasks.length, 'one run for each task');
-  assert.equal(new Set(runs.map(r => r.shows)).size, tasks.length, 'each window shows a run of its own');
-  assert.equal(new Set(runs.map(r => r.doc)).size, tasks.length, 'each run is in a window of its own');
-  await app.screenshot(`windows-${tasks.length}`);
-  return runs;
+  assert.deepEqual(runs.filter(r => r.ownWindow).map(r => r.name), [], 'no run opened in a window of its own');
+  assert.equal(runs.filter(r => r.onMainPage).length, 1, 'the main window shows one of the runs');
+  await app.screenshot(`attached-${tasks.length}`);
 }
 
-/** Closes the runs' windows, as their Close would. @param {{ id: string }[]} runs */
-const closeWindows = runs => app.eval(async (t, ids) => {
-  const { closeWindow } = await t.import('windows.js');
-  for (const id of ids) closeWindow(`teamrun-${id}`);
-}, runs.map(r => r.id));
-
 before(async () => {
-  repo = await mkdtemp(path.join(tmpdir(), 'termilly-team-windows-'));
+  repo = await mkdtemp(path.join(tmpdir(), 'termilly-team-bulk-'));
   git(repo, 'init', '-q', '-b', 'main');
   git(repo, 'config', 'user.email', 't@example.com');
   git(repo, 'config', 'user.name', 'T');
   await writeFile(path.join(repo, 'readme.md'), 'hi\n');
   git(repo, 'add', '.');
   git(repo, 'commit', '-q', '-m', 'first');
-  app = await startApp({ name: 'todo-team-windows', folder: repo });
+  app = await startApp({ name: 'todo-team-bulk', folder: repo });
   await app.waitFor('.pane .xterm');
   await app.eval(async t => {
     const { GROUPS } = await t.import('store.js');
@@ -131,7 +121,7 @@ after(async () => {
   await rm(`${repo}.worktrees`, { recursive: true, force: true }).catch(() => {});
 });
 
-step('Active\'s Implement with a team opens a window for each task\'s run; both stay open, each showing its run', async () => {
+step('Active\'s Implement with a team opens each task\'s run in the main window', async () => {
   const tasks = await addTasks(['Write the first file', 'Write the second file']);
   await app.eval(async t => (await t.import('todopanel.js')).toggleTodo());
   // Active's buttons show as the pointer is over its header: it's clicked once it's on, as the pointer would.
@@ -139,12 +129,10 @@ step('Active\'s Implement with a team opens a window for each task\'s run; both 
   await until(() => app.eval((t, s) => !!t.$(s) && !t.$(s).disabled, implementAll), on => on, 'Active\'s Implement stayed off');
   await app.eval((t, s) => t.$(s).click(), implementAll);
   await startTeamOnCard();
-  const runs = await expectWindowsFor(tasks);
-  await closeWindows(runs);
-  await until(runWindows, seen => seen.every(r => !r.open), 'the windows did not close');
+  await expectAttached(tasks);
 });
 
-step('Implement in the right-click menu of tasks selected opens a window for each of their runs', async () => {
+step('Implement in the right-click menu of tasks selected opens their runs in the main window', async () => {
   const tasks = await addTasks(['Write the third file', 'Write the fourth file', 'Write the fifth file']);
   const row = (/** @type {string} */ id) => `${PANEL} .td-task[data-task="${id}"]`;
   await app.waitFor(row(tasks[2]), PAGE_WAIT);
@@ -159,6 +147,5 @@ step('Implement in the right-click menu of tasks selected opens a window for eac
   await app.waitFor('.context-menu .menu-row', { text: 'Implement' });
   await app.eval(t => [...t.$$('.context-menu .menu-row')].find(i => i.querySelector('.menu-label')?.textContent === 'Implement').click());
   await startTeamOnCard();
-  const runs = await expectWindowsFor(picked);
-  await closeWindows(runs);
+  await expectAttached(picked);
 });

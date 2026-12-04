@@ -7,7 +7,6 @@ import { showToast, TOAST } from './toasts.js';
 import { state, saveNow, emit, EVENTS } from './store.js';
 import { teams, startRun, goalOfTask } from './teamstate.js';
 import { SECTION } from './settings/page.js';
-import { openRunWindow } from './teamrunwindows.js';
 
 /** The teams Implement offers, by name. */
 export const teamChoices = () => teams.list.map(t => ({ id: t.id, name: t.name }));
@@ -30,16 +29,15 @@ export async function implementWithTeam(start) {
 }
 
 /**
- * Starts a team run on each of these tasks, one run each, and opens each run that starts in a window of its own, so
- * they're all in view at once (where no window can open, on the main window's page). A place no team can work in says
- * so once.
+ * Starts a team run on each of these tasks, one run each, each shown on the main window's run page as it starts (the
+ * last one stays there; its own window is the user's pick). A place no team can work in says so once.
  * @param {TeamPlace & { tasks: readonly TodoTask[] }} start
  */
 export async function implementAllWithTeam({ tasks, ...place }) {
   if (!tasks.length || !canStart(place)) return;
   for (const task of tasks) {
     const run = await startTeamRun({ ...place, task });
-    if (run && !openRunWindow(run)) emit(EVENTS.openRun, run);
+    if (run) emit(EVENTS.openRun, run);
   }
 }
 

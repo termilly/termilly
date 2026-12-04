@@ -1,7 +1,7 @@
 // @ts-check
-// Team runs each in a window of their own, side by side: many To do tasks implemented with a team at once open one
-// window per run (js/teamtodo.js). Each window is the run's page as the main window's run page has it (js/teamrun.js), in
-// its own view, with what waits on you answered there. A run in a window of its own opened from elsewhere (the sidebar,
+// Team runs each in a window of their own, side by side. Nothing in the app opens these now: To do's many runs open in
+// the main window (js/teamtodo.js). Each window is the run's page as the main window's run page has it (js/teamrun.js),
+// in its own view, with what waits on you answered there. A run in a window of its own opened from elsewhere (the sidebar,
 // a notification) brings that window to the front instead of showing on the main window's page too.
 
 import { on, EVENTS } from './store.js';
