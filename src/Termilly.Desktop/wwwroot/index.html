@@ -39,7 +39,8 @@
     </button>
 
     <div class="tb-side tb-right">
-    <div class="toolbar">
+    <!-- The title bar's buttons, in two groups that dock on their own (js/toolbar.js). -->
+    <div class="toolbar" id="terminal-tools">
       <button class="tool" id="new-button" title="New terminal">
         <svg viewBox="0 0 16 16"><path d="M8.5 3.5v10M3.5 8.5h10"/></svg>
       </button>
@@ -49,7 +50,8 @@
       <button class="tool" data-command="splitDown" title="Split down (Alt+Shift+-)">
         <svg viewBox="0 0 16 16"><rect x="1.5" y="2.5" width="13" height="10" rx="2"/><path d="M1.5 7.5h13"/></svg>
       </button>
-      <div class="separator"></div>
+    </div>
+    <div class="toolbar" id="main-tools">
       <button class="tool inbox-button" id="inbox-button" title="Notification center: 0 notifications (Ctrl+Alt+A)">
         <svg viewBox="0 0 16 16"><path d="M2.5 9.5l1.5-5a1.5 1.5 0 0 1 1.4-1h5.2a1.5 1.5 0 0 1 1.4 1l1.5 5v2.5a1.5 1.5 0 0 1-1.5 1.5h-8a1.5 1.5 0 0 1-1.5-1.5z"/><path d="M2.5 9.5h3l1 1h3l1-1h3"/></svg>
         <span class="tool-count" hidden></span>
