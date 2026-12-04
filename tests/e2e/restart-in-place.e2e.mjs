@@ -114,3 +114,17 @@ step('an agent waiting to resume after the background host is typed after a rest
   });
   assert.equal(serial, false);
 });
+
+step('a terminal with an agent running has neither Restart nor Reconnect: it would end the agent\'s session', async () => {
+  const [byHooks, byProgram, after] = await app.eval(async t => {
+    const { state } = await t.import('store.js');
+    const { canStartOver } = await t.import('reconnect.js');
+    const tab = [...state.tabs.values()][0];
+    return [
+      canStartOver({ ...tab, agent: { state: 'idle' } }),
+      canStartOver({ ...tab, agent: null, interactive: 'codex' }),
+      canStartOver({ ...tab, agent: null, interactive: null }),
+    ];
+  });
+  assert.deepEqual({ byHooks, byProgram, after }, { byHooks: false, byProgram: false, after: true });
+});
