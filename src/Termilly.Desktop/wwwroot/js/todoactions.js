@@ -283,7 +283,8 @@ const startingSilently = new Set();
  * @returns {{ started: boolean, tab: Tab | null }} tab: its terminal, when it has one
  */
 export function implement(ref, task, sub, plan = planOf(ref), place = implementPlace(ref)) {
-  if (!place || implementing(task) || startingSilently.has(task.id)) return { started: false, tab: null };
+  // A task a team run holds is the run's (js/todolock.js), whoever asks.
+  if (!place || implementing(task) || startingSilently.has(task.id) || teamRunOn(task.id)) return { started: false, tab: null };
   // What's uncommitted there is kept first (the Git window's Local history), so whatever the agent does to it can be
   // undone: the agent starts once it's kept. On a server there's nothing kept here.
   const kept = place.server ? null : keepBeforeAgent(place.folder);
@@ -293,6 +294,8 @@ export function implement(ref, task, sub, plan = planOf(ref), place = implementP
       startingSilently.add(task.id);
       kept.then(() => {
         startingSilently.delete(task.id);
+        // A team run may have taken the task while its folder was kept.
+        if (teamRunOn(task.id)) return;
         implementSilently(ref, task, sub, plan, place);
       });
     }
@@ -312,7 +315,7 @@ export function anotherRound(ref, task) {
   // In the folder the work was done in (a worktree made for it, say), not wherever the list is now.
   const worked = task.workedIn;
   const place = worked && !worked.server ? implementPlaceIn(ref, worked.folder) : implementPlace(ref);
-  return !!place && oneMoreRound(ref, task, place);
+  return !!place && !teamRunOn(task.id) && oneMoreRound(ref, task, place);
 }
 
 /**
