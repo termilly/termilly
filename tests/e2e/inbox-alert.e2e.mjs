@@ -103,13 +103,13 @@ step('a click on the peek opens the center, and the tab goes while it\'s open', 
   await until(async () => !(await edge()).shown, 'gone in Normal');
 });
 
-step('with Open on new notifications, something that needs you opens the center, leaving the keys where they were', async () => {
-  await app.eval(async t => {
-    (await t.import('preferences.js')).updateSettings('notifications', { openCenter: true });
-    t.$('.pane .xterm textarea').focus();
-  });
+step('with the center\'s Open switch on, something that needs you opens the center, leaving the keys where they were', async () => {
+  const openSetting = () => app.eval(async t => (await t.import('store.js')).getSetting('notifications.openCenter'));
   // Left on Done, it opens where the error shows.
   await app.click('#inbox-button');
+  await app.click('[data-inbox="autoOpen"]');
+  await app.waitFor('[data-inbox="autoOpen"][aria-pressed="true"]');
+  assert.equal(await openSetting(), true);
   await app.click('[data-inbox-tab="done"]');
   await app.click('[data-inbox="close"]');
   await app.eval(t => t.$('.pane .xterm textarea').focus());
@@ -117,8 +117,18 @@ step('with Open on new notifications, something that needs you opens the center,
   await app.waitFor('#inbox.inbox-panel:not([hidden])');
   assert.match(await app.eval(t => t.$('#inbox').textContent), /Out of memory/);
   assert.equal(await app.eval(t => globalThis.document.activeElement === t.$('.pane .xterm textarea')), true, 'the terminal keeps the keys');
+  await app.click('[data-inbox="autoOpen"]');
+  await app.waitFor('[data-inbox="autoOpen"][aria-pressed="false"]');
+  assert.equal(await openSetting(), false);
   await app.click('[data-inbox="close"]');
-  await app.eval(async t => (await t.import('preferences.js')).updateSettings('notifications', { openCenter: false }));
+});
+
+step('the Open switch is in the center, not in Settings', async () => {
+  const inSettings = await app.eval(async t => {
+    const { default: section } = await t.import('settings/notifications.js');
+    return section.html().includes('openCenter');
+  });
+  assert.equal(inSettings, false);
 });
 
 step('closing a terminal takes what it asked away, and keeps what it failed in Errors', async () => {
