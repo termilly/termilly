@@ -23,7 +23,7 @@ import { openCount, hoverLines } from './todolist.js';
 import { environmentOf } from './environments.js';
 import { showsLine, isAgentWorking, stopAgent, stopAllAgents } from './agentline.js';
 import { subagentRowsHtml, runningSubagents } from './subagents.js';
-import { taskRowsHtml } from './backgroundtasks.js';
+import { taskRowsHtml } from './taskrows.js';
 import { costOf, costText, costTitle, workspaceCost, dollars, costMode } from './cost.js';
 import { tabProjectHtml, openPort, repoOf } from './gitstatus.js';
 import { remoteRailHtml, openRemoteMenu } from './remote.js';

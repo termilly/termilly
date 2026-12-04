@@ -2,82 +2,20 @@
 // An agent's background tasks (Features/BackgroundTasks.cs): the commands it started in the background, a Codex
 // review, a test run, a server. Its spinner stays while any runs and its "done" waits for them (store.js). They show
 // as rows under its terminal in the sidebar, and as a chip in its bar that lists them with their output and Stop;
-// Settings › Terminal turns either off.
+// Settings › Terminal turns either off. The rows are taskrows.js.
 
 import { PAGE, HOST } from './protocol.js';
 import { send, onHost } from './host.js';
 import { state, activityChanged, runningTasks, tasksEnded, on, EVENTS } from './store.js';
 import { escapeHtml } from './ui.js';
-import { clock } from './subagents.js';
+import { ICON, STOP_ATTR, STOP_TAB_ATTR, nameOf, stopHtml, timeHtml } from './taskrows.js';
 import { openPopover, isOpen } from './popups.js';
 import { showChange } from './preview.js';
 import { TASK_STATE } from './constants.js';
 
-/** The marks a task's row starts with: a spinner while it runs, then how it ended. @type {Record<string, string>} */
-const ICON = { [TASK_STATE.running]: '<span class="sub-spin"></span>', [TASK_STATE.done]: '✓', [TASK_STATE.failed]: '✗' };
-/** The Stop on a running task's row, and the terminal it belongs to (a delegated click, see below). */
-const STOP_ATTR = 'data-task-stop';
-const STOP_TAB_ATTR = 'data-task-tab';
 const OUTPUT_ATTR = 'data-task-output';
 
-const sidebarShown = () => state.settings.agents.tasksInSidebar !== false;
 const barShown = () => state.settings.agents.tasksInBar !== false;
-
-/**
- * A task's name: why the agent started it, else what it runs.
- * @param {TaskView} task
- */
-const nameOf = task => task.description || task.command || 'Background task';
-
-/**
- * How long it has run, or ran.
- * @param {TaskView} task
- */
-const ranFor = task => clock((task.endedAt ?? Date.now()) - task.startedAt);
-
-/**
- * What a task's hover says: its command and its output's last line.
- * @param {TaskView} task
- */
-const hoverOf = task => [task.command, task.lastLine, task.state === TASK_STATE.failed ? `Exited with code ${task.exitCode}` : '']
-  .filter(Boolean).join('\n');
-
-/** What a running task says after Stop: on its way to its end, or nothing found to end. */
-const STOPPING_TEXT = 'Stopping…';
-const STOP_FAILED_TEXT = "Couldn't stop";
-
-/**
- * Its Stop, while it runs; while it stops, that it does instead (clicking again did nothing), and briefly after a Stop
- * that found nothing to end, that it couldn't.
- * @param {Tab} tab
- * @param {TaskView} task
- */
-const stopHtml = (tab, task) => {
-  if (task.state !== TASK_STATE.running) return '';
-  if (task.stopping) return `<span class="task-note">${STOPPING_TEXT}</span>`;
-  const failed = task.stopFailed ? `<span class="task-note failed">${STOP_FAILED_TEXT}</span>` : '';
-  return `${failed}<span class="task-stop" ${STOP_ATTR}="${escapeHtml(task.id)}" ${STOP_TAB_ATTR}="${escapeHtml(tab.id)}" title="Stop" role="button"></span>`;
-};
-
-/**
- * How long it has run: ticking while it runs (subagents.js ticks every .sub-time[data-since]).
- * @param {TaskView} task
- */
-const timeHtml = task => `<span class="sub-time" data-since="${task.state === TASK_STATE.running ? task.startedAt : ''}">${ranFor(task)}</span>`;
-
-/**
- * The rows under a terminal in the sidebar, as subagents have.
- * @param {Tab} tab
- */
-export function taskRowsHtml(tab) {
-  const tasks = tab.shellTasks ?? [];
-  if (!tasks.length || !sidebarShown()) return '';
-  /** @param {TaskView} task */
-  const row = task => `<div class="sub-row task-row ${escapeHtml(task.state)}" data-tab="${escapeHtml(tab.id)}" title="${escapeHtml(hoverOf(task))}">
-      <span class="sub-icon">${ICON[task.state] ?? ''}</span><span class="sub-name"><b>${escapeHtml(nameOf(task))}</b></span>
-      ${timeHtml(task)}${stopHtml(tab, task)}</div>`;
-  return `<div class="sub-rows task-rows">${tasks.map(row).join('')}</div>`;
-}
 
 /**
  * The chip in a terminal's bar while its tasks run (header.js): their count, and a click lists them.

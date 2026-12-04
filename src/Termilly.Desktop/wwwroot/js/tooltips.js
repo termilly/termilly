@@ -5,7 +5,7 @@
 // data-tip, so the browser's never shows; a title set again later is taken the next time. Right after one shows, the
 // next shows at once, as moving along a toolbar expects.
 
-import { MOUSE_OVER, DOCK_SIDE, barSideOf } from './dom.js';
+import { MOUSE_OVER, DOCK_SIDE, TIP_HEAD_ATTR, barSideOf } from './dom.js';
 import { inEachDocument } from './windows.js';
 
 /** How long the mouse rests before a tooltip shows, and how soon after one hid the next shows at once (ms). */
@@ -15,7 +15,7 @@ const WARM_MS = 700;
 const GAP = 6;
 const EDGE = 8;
 const TIP_ATTR = 'title';
-const TITLED = '[title], [data-tip]';
+const TITLED = `[title], [data-tip], [${TIP_HEAD_ATTR}]`;
 
 /**
  * One window's tooltips: its document and window, its tooltip element, the element the mouse rests on, the timer that
@@ -38,6 +38,26 @@ function textOf(el) {
     if (title && !el.textContent?.trim() && !el.hasAttribute('aria-label')) el.setAttribute('aria-label', title);
   }
   return el.dataset.tip ?? '';
+}
+
+/**
+ * Fills the tooltip: an element's bold head (when it has one) above its text. False when there's nothing to show.
+ * @param {HTMLElement} tip
+ * @param {HTMLElement} el
+ */
+function fill(tip, el) {
+  const text = textOf(el);
+  const head = el.getAttribute(TIP_HEAD_ATTR) ?? '';
+  if (!text && !head) return false;
+  tip.textContent = '';
+  if (head) {
+    const b = tip.ownerDocument.createElement('b');
+    b.className = 'tip-head';
+    b.textContent = head;
+    tip.append(b);
+  }
+  if (text) tip.append(text);
+  return true;
 }
 
 /** @param {Tips} t */
@@ -72,9 +92,7 @@ function show(t) {
     if (now) t.watcher.observe(now, { attributes: true, attributeFilter: [TIP_ATTR] });
   }
   if (!t.target) return hide(t);
-  const text = textOf(t.target);
-  if (!text) return;
-  t.tip.textContent = text;
+  if (!fill(t.tip, t.target)) return;
   t.tip.hidden = false;
   place(t);
 }
@@ -99,7 +117,7 @@ function over(t, e) {
   const el = /** @type {HTMLElement | null} */ (/** @type {Element} */ (e.target).closest?.(TITLED) ?? null);
   if (el === t.target) return;
   hide(t);
-  if (!el || !textOf(el)) return;
+  if (!el || !(textOf(el) || el.hasAttribute(TIP_HEAD_ATTR))) return;
   t.target = el;
   t.watcher.observe(el, { attributes: true, attributeFilter: [TIP_ATTR] });
   t.timer = t.win.setTimeout(() => show(t), Date.now() - t.hiddenAt < WARM_MS ? 0 : SHOW_MS);
@@ -120,10 +138,7 @@ function install(doc) {
     doc, win: /** @type {Window} */ (doc.defaultView), tip, target: null, timer: 0, hiddenAt: 0, mouseX: -1, mouseY: -1,
     // A title set while its tooltip shows: the tooltip follows it.
     watcher: new MutationObserver(() => {
-      if (!t.target) return;
-      const text = textOf(t.target);
-      if (text) t.tip.textContent = text;
-      else hide(t);
+      if (t.target && !fill(t.tip, t.target)) hide(t);
     }),
   };
   doc.addEventListener('mousemove', e => { t.mouseX = e.clientX; t.mouseY = e.clientY; }, { capture: true, passive: true });

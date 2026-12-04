@@ -94,3 +94,4 @@
   -webkit-user-select: none; user-select: none;
 }
 .tip[hidden] { display: none; }
+.tip-head { display: block; font-weight: 600; }
