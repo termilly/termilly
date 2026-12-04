@@ -3,7 +3,7 @@
 // Run with: node --test tests/js/todoselect.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { rangeOf, menuTargets } from '../../src/Termilly.Desktop/wwwroot/js/todoselect.js';
+import { rangeOf, menuTargets, TaskSelection } from '../../src/Termilly.Desktop/wwwroot/js/todoselect.js';
 
 const shown = ['a', 'b', 'c', 'd', 'e'];
 
@@ -40,4 +40,38 @@ test('a right-click on a task not selected acts on that one alone', () => {
   const clicked = { id: 'b' };
   assert.deepEqual(menuTargets([{ id: 'a' }, { id: 'c' }], clicked), [clicked]);
   assert.deepEqual(menuTargets([], clicked), [clicked]);
+});
+
+test('Ctrl+Shift+click runs from the task last Ctrl+clicked', () => {
+  const selection = new TaskSelection();
+  selection.toggle('b');
+  selection.extendTo(shown, 'd');
+  assert.deepEqual([...selection].sort(), ['b', 'c', 'd']);
+});
+
+test('once the selection is cleared (bulk Implement, a plain click), the next range runs from the first task shown', () => {
+  const selection = new TaskSelection();
+  selection.toggle('d');
+  selection.clear();
+  assert.equal(selection.anchor, null);
+  selection.extendTo(shown, 'b');
+  assert.deepEqual([...selection].sort(), ['a', 'b']);
+});
+
+test('a range adds to what is selected, and the next range runs from the same start', () => {
+  const selection = new TaskSelection();
+  selection.toggle('a');
+  selection.toggle('c');
+  selection.extendTo(shown, 'e');
+  assert.deepEqual([...selection].sort(), ['a', 'c', 'd', 'e']);
+  selection.extendTo(shown, 'b');
+  assert.deepEqual([...selection].sort(), ['a', 'b', 'c', 'd', 'e']);
+});
+
+test('a start no longer shown gives way to the first task selected that is', () => {
+  const selection = new TaskSelection();
+  selection.toggle('c');
+  selection.toggle('gone');
+  selection.extendTo(shown, 'e');
+  assert.deepEqual([...selection].sort(), ['c', 'd', 'e', 'gone']);
 });

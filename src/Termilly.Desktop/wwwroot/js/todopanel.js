@@ -16,7 +16,7 @@ import {
 import { stopRun } from './todorun.js';
 import { openImplementCard } from './todocard.js';
 import { teamChoices, implementWithTeam, implementAllWithTeam, manageTeams } from './teamtodo.js';
-import { rangeOf, menuTargets } from './todoselect.js';
+import { menuTargets, TaskSelection } from './todoselect.js';
 import { confirmImplement, tasksWord } from './todobulk.js';
 import { agentKind } from './agentkinds.js';
 import { stageWords, verdictOf, planWords } from './todoplan.js';
@@ -195,12 +195,8 @@ let settled = new Set();
 /** @type {Set<string>} */
 const expanded = new Set();
 /** The tasks Ctrl+click selected, by id: the groups' Implement and Delete act on them instead of all that's shown. Only
- * tasks shown stay selected. */
-/** @type {Set<string>} */
-const selected = new Set();
-/** Where the selection started: the task last Ctrl+clicked. Ctrl+Shift+click selects from there to the task clicked. */
-/** @type {string | null} */
-let anchor = null;
+ * tasks shown stay selected. Ctrl+Shift+click selects from where the selection started to the task clicked. */
+const selected = new TaskSelection();
 /** The tasks still to make GitHub issues from after the one in the form (Create GitHub issue on many), and how many in all. */
 /** @type {{ next: string[], total: number }} */
 let issueQueue = { next: [], total: 0 };
@@ -740,7 +736,6 @@ function openList(ref) {
     endIssues();
     settled = new Set();
     selected.clear();
-    anchor = null;
   }
   current = ref;
   state.todo.list = ref;
@@ -1483,8 +1478,7 @@ function implementTasks(at, pick, asked) {
  * @param {string} id
  */
 function toggleSelected(id) {
-  if (!selected.delete(id)) selected.add(id);
-  anchor = id;
+  selected.toggle(id);
   render();
   focusTask(id);
 }
@@ -1496,11 +1490,7 @@ function toggleSelected(id) {
  */
 function selectRange(id) {
   const shownIds = [...listEl.querySelectorAll(TASK)].filter(row => !row.matches(ELSEWHERE)).map(row => /** @type {HTMLElement} */ (row).dataset.task ?? '');
-  // The task last Ctrl+clicked; gone from view, the first selected that's shown.
-  const from = anchor !== null && shownIds.includes(anchor) ? anchor : shownIds.find(task => selected.has(task)) ?? null;
-  const range = rangeOf(shownIds, from, id);
-  for (const task of range) selected.add(task);
-  anchor = from ?? range[0] ?? null;
+  selected.extendTo(shownIds, id);
   render();
   focusTask(id);
 }
@@ -1510,11 +1500,10 @@ const focusTask = id => /** @type {HTMLElement | null} */ (listEl.querySelector(
 
 /** Nothing selected any more. Whether there was something. */
 function clearSelection() {
-  anchor = null;
-  if (!selected.size) return false;
-  selected.clear();
-  render();
-  return true;
+  const had = selected.size > 0;
+  selected.clear(); // where it started goes too, even with nothing in it
+  if (had) render();
+  return had;
 }
 
 /** Deletes every task selected, active and done, with Undo (the Delete key on one of them). */

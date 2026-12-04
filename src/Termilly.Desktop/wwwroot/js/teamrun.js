@@ -20,9 +20,9 @@ import { clickPlan } from './teamplanact.js';
 import { drawMap, drawLine, agentBadge, nameOf, stateWord, iconHtml, DOING, TEAM_ICON } from './teamviews.js';
 import { showMember, memberTab, lendTerminals } from './teamterminals.js';
 import { clickResolve } from './teamresolveact.js';
+import { RUN_VIEW, viewOf } from './teamrunview.js';
 
-/** The views, as the bar's switch picks them; Plan while one waits for you, Summary once every task is accepted. */
-export const RUN_VIEW = Object.freeze({ plan: 'plan', map: 'map', line: 'line', summary: 'summary' });
+export { RUN_VIEW, ownView } from './teamrunview.js';
 /** What the page does itself with a click here (besides TEAM_ACTION, which the host does). */
 export const PAGE_ACT = Object.freeze({ ownWindow: 'ownWindow', needs: 'needs', fold: 'fold' });
 /** How each run state reads in the bar. @type {Readonly<Record<string, string>>} */
@@ -82,16 +82,6 @@ export function keepDraft(target) {
   if (item) drafts.set(item, /** @type {HTMLInputElement} */ (target).value);
 }
 
-/** What the run view keeps between draws: its parts (the terminals' place stays, with them in it), and what it drew. */
-const view = {
-  /** @type {string | null} */ run: null,
-  /** @type {Record<string, HTMLElement>} */ parts: {},
-  seen: 0,
-  /** @type {string} */ mode: RUN_VIEW.map,
-  /** Activity folded to its heading. */
-  folded: false,
-};
-
 /** @typedef {{ folded: boolean, filter: string }} SummaryActivity */
 /** Activity under each run's Summary (folded until you open it there), and its filter. @type {Map<string, SummaryActivity>} */
 const summaryActivities = new Map();
@@ -104,6 +94,7 @@ const summaryActivityOf = run => summaryActivities.get(run) ?? { folded: true, f
  * @param {string} run
  */
 function parts(main, run) {
+  const view = viewOf(run);
   if (view.run === run && main.contains(view.parts.terms)) return view.parts;
   main.innerHTML = `<div class="tm-asks"></div><div class="tm-viewcard"><div class="tm-view"></div></div>
     <div class="tm-lower"><div class="tm-members"><div class="tm-strip"></div>
@@ -123,6 +114,7 @@ function parts(main, run) {
  * @param {import('./teamstate.js').TeamRun} run
  */
 function frontView(run) {
+  const view = viewOf(run.id);
   const plan = planAsk(run);
   if (plan && !planShown.has(plan.id)) {
     planShown.add(plan.id);
@@ -143,6 +135,7 @@ function frontView(run) {
  * @param {{ all: boolean }} shows all: everything that waits on you is answered here (a window of its own); else only the plan
  */
 export function drawRun(main, run, { all }) {
+  const view = viewOf(run.id);
   const p = parts(main, run.id);
   const plan = frontView(run);
   const planned = view.mode === RUN_VIEW.plan && !!plan;
@@ -225,7 +218,7 @@ function drawSummary(el, run) {
  * @param {import('./teamstate.js').TeamRun} run
  */
 function drawActivity(p, run) {
-  p.activity.classList.toggle(FOLDED, view.folded);
+  p.activity.classList.toggle(FOLDED, viewOf(run.id).folded);
   const atEnd = p.acts.scrollHeight - p.acts.scrollTop - p.acts.clientHeight < AT_END_PX;
   p.acts.innerHTML = activityLinesHtml(run, run.messages);
   if (atEnd) p.acts.scrollTop = p.acts.scrollHeight;
@@ -247,7 +240,7 @@ export function runTopHtml(run, { away }) {
   const abort = run.state === RUN_STATE.planning ? `<button class="btn" data-tm="${TEAM_ACTION.abort}">Abort</button>` : '';
   const close = run.state === RUN_STATE.closed ? `<button class="btn primary" data-tm="${TEAM_ACTION.resume}">Resume</button>`
     : live ? `<button class="btn" data-tm="${TEAM_ACTION.closeForNow}">Close for now</button>` : '';
-  const seg = (/** @type {string} */ mode, /** @type {string} */ label) => `<button data-tm="${mode}" class="${view.mode === mode ? 'on' : ''}">${label}</button>`;
+  const seg = (/** @type {string} */ mode, /** @type {string} */ label) => `<button data-tm="${mode}" class="${viewOf(run.id).mode === mode ? 'on' : ''}">${label}</button>`;
   // In its own window what waits on you is on the page; in the main one it's in the notification center.
   const chip = waiting && !away ? `<button class="tm-chip-needs" data-tm="${PAGE_ACT.needs}" title="Answer in the notification center">${iconHtml(ICONS.bell)}${waiting} need${waiting === 1 ? 's' : ''} you</button>` : '';
   return `<span class="title-icon">${TEAM_ICON}</span><span class="files-title tm-run-name">${escapeHtml(run.name)}</span>
@@ -344,6 +337,7 @@ export function clickRun(run, target, redraw) {
     return null;
   }
   if (what === RUN_VIEW.plan || what === RUN_VIEW.map || what === RUN_VIEW.line || what === RUN_VIEW.summary || what === PAGE_ACT.fold) {
+    const view = viewOf(run.id);
     if (what === PAGE_ACT.fold) view.folded = !view.folded;
     else view.mode = what;
     redraw();
@@ -395,5 +389,5 @@ function clickSummary(run, button, what) {
  */
 export function showSummary(run) {
   summaryShown.add(run);
-  view.mode = RUN_VIEW.summary;
+  viewOf(run).mode = RUN_VIEW.summary;
 }

@@ -1,0 +1,53 @@
+// @ts-check
+// What a run's view keeps between draws (js/teamrun.js): the main window's run page has one, which shows one run after
+// another; a run in a window of its own (js/teamrunwindows.js) has its own, so windows side by side each show their run
+// as picked there.
+
+/** The views, as the bar's switch picks them; Plan while one waits for you, Summary once every task is accepted. */
+export const RUN_VIEW = Object.freeze({ plan: 'plan', map: 'map', line: 'line', summary: 'summary' });
+
+/**
+ * What a run view keeps between draws: its parts (the terminals' place stays, with them in it), and what it drew.
+ * @typedef {{ run: string | null, parts: Record<string, HTMLElement>, seen: number, mode: string, folded: boolean }} RunViewState
+ *   folded: Activity folded to its heading
+ */
+
+/** @returns {RunViewState} */
+const newView = () => ({ run: null, parts: {}, seen: 0, mode: RUN_VIEW.map, folded: false });
+/** The main window's run page's view. */
+const pageView = newView();
+/** The views of runs each in a window of their own, by run: a run there isn't on the page too. */
+/** @type {Map<string, RunViewState>} */
+const ownViews = new Map();
+
+/** The view a run is drawn in: its own window's, or the page's. @param {string} run */
+export const viewOf = run => ownViews.get(run) ?? pageView;
+
+/**
+ * A run gets a view of its own, for its own window; or gives it up when that window goes.
+ * @param {string} run
+ * @param {boolean} own
+ */
+export function ownView(run, own) {
+  if (own) ownViews.set(run, ownViews.get(run) ?? newView());
+  else ownViews.delete(run);
+}
+
+/**
+ * A run's page, for the main window or a window of its own: its bar (with what the page draws in it) and its main part.
+ * @typedef {{ page: HTMLElement, bar: HTMLElement, top: HTMLElement, main: HTMLElement }} RunPage
+ */
+
+/**
+ * Makes a run's page, hidden.
+ * @param {Document} doc
+ * @returns {RunPage}
+ */
+export function makeRunPage(doc) {
+  const page = doc.createElement('section');
+  page.className = 'team-page';
+  page.hidden = true;
+  page.innerHTML = '<div class="files-head tm-top"><div class="tm-top-own"></div></div><div class="tm-main" tabindex="-1"></div>';
+  const part = (/** @type {string} */ selector) => /** @type {HTMLElement} */ (page.querySelector(selector));
+  return { page, bar: part('.tm-top'), top: part('.tm-top-own'), main: part('.tm-main') };
+}
