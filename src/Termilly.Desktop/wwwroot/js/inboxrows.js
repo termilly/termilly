@@ -114,15 +114,14 @@ function answerHtml(n, tab, ctx) {
 export const statusDot = status => (status === STATUS.error ? DOT.error : status === STATUS.done ? DOT.done : DOT.ask);
 
 /**
- * What a click on a row opens: a finish what it says (the agent's last reply, even once its terminal is gone, or its
- * run's Summary), anything else its terminal or its run's page; nothing once both are gone.
+ * What a click on a row opens: its terminal; a run's finish its Summary, its other rows its page; nothing once both
+ * are gone.
  * @param {import('./inbox.js').Note} n
  * @param {Tab | null} tab
  */
 export function opensHtml(n, tab) {
   const done = n.status === STATUS.done;
   if (n.team) return ` data-team-act="${done ? TEAM_SUMMARY : TEAM_OPEN}" data-team-run="${escapeHtml(n.team.run)}"`;
-  if (done) return ` data-finished="${escapeHtml(n.key)}"`;
   return tab ? ` data-tab="${tab.id}"` : '';
 }
 

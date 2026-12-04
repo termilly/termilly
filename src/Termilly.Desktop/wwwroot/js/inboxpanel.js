@@ -3,8 +3,7 @@
 // you, Done and Errors (js/inboxtabs.js); All shows the groups by status, each folding away (js/inboxgroups.js). The
 // rows are the notes of js/inbox.js (js/inboxrows.js), the agents' questions (js/questioncards.js) and what team runs
 // ask (js/teaminbox.js), terminals and runs in one list. A permission is answered here (Allow, Deny), a question gets
-// a reply, a run's ask its button; a click on a finished row shows what it said (js/inboxfinished.js), on another goes
-// to its terminal or run, and the panel stays. One column at any width, so a resize never redraws it.
+// a reply, a run's ask its button; a click on a row goes to its terminal or run, and the panel stays. One column at any width, so a resize never redraws it.
 
 import { state, persist, on, emit, getSetting, EVENTS } from './store.js';
 import { allNotes, watchNotes, clear, markOpened, restoreHistory, tabCounts, button } from './inbox.js';
@@ -19,7 +18,7 @@ import { send } from './host.js';
 import { PAGE } from './protocol.js';
 import { restoreFocus } from './panes.js';
 import { arriveAt } from './arrived.js';
-import { previewWaiting, showFinished } from './inboxpreview.js';
+import { previewWaiting } from './inboxpreview.js';
 import { scheduleFit } from './terminals.js';
 import { isShortcut, KEY_ID } from './keymap.js';
 import { byId, targetOf, dockRight, fillDockedPanel, titleIconHtml, WORKSPACE_ID } from './dom.js';
@@ -271,16 +270,6 @@ function preview(row) {
   if (tab) previewWaiting(tab, row.querySelector(DETAIL)?.textContent ?? '');
 }
 
-/**
- * A finished row's reply, with Go to terminal while its terminal is open.
- * @param {string} key
- */
-function finished(key) {
-  const note = allNotes().notes.find(n => n.key === key);
-  const tab = note?.tabId ? state.tabs.get(note.tabId) : undefined;
-  if (note) showFinished(note, tab ? () => { if (state.tabs.has(tab.id)) arriveAt(tab); } : null);
-}
-
 /** @param {HTMLElement} el */
 function onAction(el) {
   const row = /** @type {HTMLElement | null} */ (el.closest(ROW));
@@ -294,7 +283,6 @@ function onAction(el) {
   else if (el.dataset.inbox === ACTION.close) toggleInbox();
   else if (el.dataset.inbox === AUTO_OPEN_ACTION) setSetting(OPEN_SETTING, !getSetting(OPEN_SETTING));
   else if (el.dataset.run) emit(EVENTS.openSchedules, { runId: el.dataset.run });
-  else if (el.dataset.finished) finished(el.dataset.finished);
   else if (el.dataset.tab) {
     const tab = state.tabs.get(el.dataset.tab);
     if (tab) arriveAt(tab);
@@ -311,7 +299,7 @@ panel.addEventListener('click', e => {
     if (teamButton.dataset.opened) markOpened(teamButton.dataset.opened);
     return teamFeedClick(teamButton);
   }
-  const el = /** @type {HTMLElement | null} */ (targetOf(e).closest('[data-q], [data-answer], [data-preview], [data-clear], [data-fold], [data-clear-group], [data-inbox], [data-run], [data-finished], [data-tab], [data-opened]'));
+  const el = /** @type {HTMLElement | null} */ (targetOf(e).closest('[data-q], [data-answer], [data-preview], [data-clear], [data-fold], [data-clear-group], [data-inbox], [data-run], [data-tab], [data-opened]'));
   if (el) onAction(el);
 });
 panel.addEventListener('compositionstart', () => { composing = true; });

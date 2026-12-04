@@ -1,8 +1,7 @@
-// A finished row in the notification center (js/inboxpanel.js): a terminal's opens its agent's last reply in a dialog
-// (js/inboxpreview.js showFinished), where Enter does what the focused button says (Close closes, Go to terminal goes);
-// a team run's opens the run on its Summary, its own window redrawn too when the run has one (js/teamrunwindows.js).
+// A finished row in the notification center (js/inboxpanel.js): a terminal's goes to its terminal, no dialog; a team
+// run's opens the run on its Summary, its own window redrawn too when the run has one (js/teamrunwindows.js).
 // Run with: npm run e2e (on Linux, under Xvfb).
-// Covers: js/inboxfinished.js js/inboxpreview.js js/inboxrows.js js/inboxpanel.js js/teaminbox.js js/teamrunwindows.js
+// Covers: js/inboxrows.js js/inboxpanel.js js/teaminbox.js js/teamrunwindows.js
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { startApp } from './harness.mjs';
@@ -10,7 +9,6 @@ import { until } from './gitsteps.mjs';
 
 let app;
 let failed = false;
-const DIALOG = '.dialog.inbox-finished';
 const RUN = 'r1';
 
 /** A test that marks the run failed (with a screenshot of the moment) when it throws. @param {string} name @param {() => Promise<void>} run */
@@ -37,7 +35,7 @@ const activate = name => app.eval(async (t, name) => {
 /** The finished terminal's row's main button, as a selector. */
 const finishedRow = () => app.eval(async t => {
   const { state } = await t.import('store.js');
-  return `.inbox-feed .inbox-row[data-pane="${[...state.tabs.values()].find(x => x.name === 'ends').id}"] [data-finished]`;
+  return `.inbox-feed .inbox-row[data-pane="${[...state.tabs.values()].find(x => x.name === 'ends').id}"] .inbox-item`;
 });
 
 /** Whether the run's own window shows its Summary now. */
@@ -67,31 +65,11 @@ before(async () => {
 
 after(async () => { await app?.stop({ failed }); });
 
-step('a finished row opens its reply, Go to terminal in focus', async () => {
+step('a finished row goes to its terminal, no dialog', async () => {
   await activate('other');
   await app.click(await finishedRow());
-  await app.waitFor(DIALOG, { text: 'done here' });
-  const shown = await app.eval((t, d) => ({
-    bold: t.$(`${d} .inbox-finished-text strong`)?.textContent ?? null,
-    focused: t.$(d).ownerDocument.activeElement?.textContent ?? null,
-  }), DIALOG);
-  assert.deepEqual(shown, { bold: 'done', focused: 'Go to terminal' });
-  assert.equal(await activeName(), 'other', 'the click alone stays where the user is');
-});
-
-step('Enter on Close closes it and stays put', async () => {
-  await app.eval((t, d) => t.$(`${d} [data-cancel]`).focus(), DIALOG);
-  await app.key(null, 'Enter');
-  await app.waitFor(DIALOG, { gone: true });
-  assert.equal(await activeName(), 'other');
-});
-
-step('Enter on Go to terminal goes to the terminal', async () => {
-  await app.click(await finishedRow());
-  await app.waitFor(DIALOG);
-  await app.key(null, 'Enter');
-  await app.waitFor(DIALOG, { gone: true });
   await until(async () => (await activeName()) === 'ends', 'the finished terminal is active');
+  assert.equal(await app.eval(t => t.$$('.dialog').length), 0, 'no dialog opens');
 });
 
 step('a run\'s finished row redraws its own window on the Summary', async () => {
