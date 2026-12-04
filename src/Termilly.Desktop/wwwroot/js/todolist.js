@@ -320,6 +320,25 @@ export function detailLines(details) {
 /** @param {TodoTask} task */
 export const statusOf = task => (task.done ? TASK_STATUS.done : task.status ?? TASK_STATUS.open);
 
+/** The buttons a task shows on hover. */
+export const TASK_BUTTON = Object.freeze({ implement: 'implement', edit: 'edit', issue: 'issue', reopen: 'reopen', remove: 'remove' });
+
+/**
+ * A task's hover buttons, in order. A done task has Reopen and Delete only, and its steps none. Otherwise Implement and
+ * Create GitHub issue when they can run, then Edit and Delete; a step has Implement and Create GitHub issue only.
+ * @param {{ done: boolean, step: boolean, implement: boolean, issue: boolean }} task
+ * @returns {string[]}
+ */
+export function taskButtons({ done, step, implement, issue }) {
+  if (done) return step ? [] : [TASK_BUTTON.reopen, TASK_BUTTON.remove];
+  return [
+    ...(implement ? [TASK_BUTTON.implement] : []),
+    ...(step ? [] : [TASK_BUTTON.edit]),
+    ...(issue ? [TASK_BUTTON.issue] : []),
+    ...(step ? [] : [TASK_BUTTON.remove]),
+  ];
+}
+
 /**
  * The details with a sub-item ticked, by its number among the sub-items, from 1. Unchanged when there's no such one.
  * @param {string} details

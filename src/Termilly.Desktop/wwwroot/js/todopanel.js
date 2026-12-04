@@ -16,7 +16,7 @@ import {
 import { stopRun } from './todorun.js';
 import { openImplementCard } from './todocard.js';
 import { teamChoices, implementWithTeam, implementAllWithTeam, manageTeams } from './teamtodo.js';
-import { teamRunOn, teams } from './teamstate.js';
+import { teamRunHolding, teams } from './teamstate.js';
 import { TEAM_ICON } from './teamviews.js';
 import { LOCKED_WHY, holdsKey } from './todolock.js';
 import { menuTargets, TaskSelection } from './todoselect.js';
@@ -40,7 +40,7 @@ import { dockPanel, NOTEPAD_DOCK } from './dockpanel.js';
 import { TAG_LIST, swatchesHtml } from './tagpicker.js';
 import {
   parseTask, takeTags, tasksFromLines, splitNote, tagOfHeading, openCount, tagsIn, withTags, retag, moveBefore, labelsForTags, issueBody, treeRows, found,
-  detailLines, subProgress, statusOf, taskMatches, inPlace, TASK_STATUS, STATUS_NAME, IMPLEMENT_LABEL,
+  detailLines, subProgress, statusOf, taskMatches, inPlace, taskButtons, TASK_BUTTON, TASK_STATUS, STATUS_NAME, IMPLEMENT_LABEL,
 } from './todolist.js';
 import {
   LIST_KIND, listOf, noteTarget, sameList, listInFront, openInFront, terminalList, workspaceList, addTasks, updateTask,
@@ -95,7 +95,7 @@ const ACTION = Object.freeze({
 /** What changes a task: refused while a team run holds it (js/todolock.js). */
 const CHANGES = new Set(/** @type {string[]} */ ([ACTION.edit, ACTION.remove, ACTION.implement, ACTION.round, ACTION.issue, ACTION.status, ACTION.accept, ACTION.reopen]));
 /** Whether a team run holds a task, so it can't be changed. @param {TodoTask} task */
-const locked = task => !!teamRunOn(task.id);
+const locked = task => !!teamRunHolding(task);
 /** Why Implement on many selected tasks is off. */
 const NO_OPEN_SELECTED = 'No open task is selected';
 /** How long after the last key a note is saved. */
@@ -271,7 +271,7 @@ function metaHtml(task) {
  * @param {TodoTask} task
  */
 function teamRunHtml(task) {
-  const run = teamRunOn(task.id);
+  const run = teamRunHolding(task);
   return run ? `<button type="button" class="td-agent td-team-run" data-td="${ACTION.openTeamRun}" data-run="${escapeHtml(run.id)}" title="${LOCKED_WHY}. Click to open the run">${TEAM_ICON}<span>${escapeHtml(run.name)}</span></button>` : '';
 }
 
@@ -419,22 +419,34 @@ function implementButton(ref, task) {
   return `<button type="button" class="pane-btn" data-td="${ACTION.implement}" ${why ? 'disabled' : ''} title="${escapeHtml(title)}">${ICONS.play}</button>`;
 }
 
+/** @param {string} action @param {string} title @param {string} icon */
+const actHtml = (action, title, icon) => `<button type="button" class="pane-btn" data-td="${action}" title="${title}">${icon}</button>`;
+
 /**
- * A task's buttons: Implement when Claude Code is installed or the list's terminal is on an SSH host, Edit, Create GitHub issue when the folder's repository is on
- * GitHub and there's no issue yet, and Delete. A step has Implement and Create GitHub issue only.
+ * Each hover button's look (js/todolist.js taskButtons picks which show).
+ * @type {Readonly<Record<string, (task: TodoTask) => string>>}
+ */
+const TASK_BUTTON_HTML = Object.freeze({
+  [TASK_BUTTON.implement]: task => implementButton(/** @type {ListRef} */ (current), task),
+  [TASK_BUTTON.edit]: () => actHtml(ACTION.edit, 'Edit', ICONS.rename),
+  [TASK_BUTTON.issue]: () => actHtml(ACTION.issue, 'Create GitHub issue', ICONS.issue),
+  [TASK_BUTTON.reopen]: () => actHtml(ACTION.reopen, 'Reopen', STATUS_ICON[TASK_STATUS.open]),
+  [TASK_BUTTON.remove]: () => actHtml(ACTION.remove, 'Delete', ICONS.trash),
+});
+
+/**
+ * A task's buttons (js/todolist.js taskButtons): Implement when Claude Code is installed or the list's terminal is on an SSH
+ * host, and Create GitHub issue when the folder's repository is on GitHub and there's no issue yet.
  * @param {TodoTask} task the task, or the step's
  * @param {{ url: string, number: number } | undefined} issue
  * @param {boolean} isStep
  */
 function actsHtml(task, issue, isStep) {
   const folder = folderOfList();
-  const canIssue = !issue && !!folder && isOnGitHub(folder);
-  return `<span class="td-acts">
-    ${current && offersImplement(current) ? implementButton(current, task) : ''}
-    ${isStep ? '' : `<button type="button" class="pane-btn" data-td="${ACTION.edit}" title="Edit">${ICONS.rename}</button>`}
-    ${canIssue ? `<button type="button" class="pane-btn" data-td="${ACTION.issue}" title="Create GitHub issue">${ICONS.issue}</button>` : ''}
-    ${isStep ? '' : `<button type="button" class="pane-btn" data-td="${ACTION.remove}" title="Delete">${ICONS.trash}</button>`}
-  </span>`;
+  const buttons = taskButtons({
+    done: !!task.done, step: isStep, implement: !!current && offersImplement(current), issue: !issue && !!folder && isOnGitHub(folder),
+  });
+  return buttons.length ? `<span class="td-acts">${buttons.map(button => TASK_BUTTON_HTML[button](task)).join('')}</span>` : '';
 }
 
 /** @param {TodoTask} task */
@@ -1235,7 +1247,7 @@ function taskMenu(task, at, near) {
  * @param {import('./popups.js').Anchor} at
  */
 function lockedMenu(task, at) {
-  const run = teamRunOn(task.id);
+  const run = teamRunHolding(task);
   showMenu([
     ...(run ? [{ label: 'Open team run', icon: TEAM_ICON, title: LOCKED_WHY, action: () => emit(EVENTS.openRun, run.id) }] : []),
     { label: COPY_LABEL, icon: ICONS.copy, action: () => copyOut(taskCopy(task), NAME) },

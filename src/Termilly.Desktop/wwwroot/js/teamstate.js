@@ -6,7 +6,7 @@ import { PAGE, HOST } from './protocol.js';
 import { send, onHost } from './host.js';
 import { state, on, emit, newId, EVENTS } from './store.js';
 import { RUN_STATE, TEAM_ACTION, TEAM_INBOX } from './constants.js';
-import { runHolding } from './todolock.js';
+import { runHolding, runHoldingTask } from './todolock.js';
 
 /**
  * @typedef {{ files: number, added: number, removed: number }} ChangeCount
@@ -49,6 +49,9 @@ export const liveRuns = () => teams.runs.filter(r => r.state !== RUN_STATE.done)
 
 /** The run that isn't done yet and took this To do task, which locks it (js/todolock.js); or null. @param {string} taskId */
 export const teamRunOn = taskId => runHolding(teams.runs, taskId);
+
+/** The run that locks this To do task, as teamRunOn, but a done task is free (js/todolock.js). @param {{ id: string, done?: boolean }} task */
+export const teamRunHolding = task => runHoldingTask(teams.runs, task);
 
 /** @param {string} id */
 export const runById = id => teams.runs.find(r => r.id === id) ?? null;
