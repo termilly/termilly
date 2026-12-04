@@ -257,7 +257,8 @@ button.tm-mem:hover { border-color: var(--hover-border); }
 .tm-routes :is(.r-working, .r-review) { stroke: color-mix(in srgb, var(--team) 65%, transparent); stroke-width: 1.5; }
 .tm-routes .r-asking { stroke: color-mix(in srgb, var(--attention) 70%, transparent); stroke-width: 1.5; }
 .tm-routes .r-review { stroke-dasharray: 3 4; }
-.tm-route-label { fill: var(--muted); font-size: 11px; }
+/* No stroke: the page's svg rule (base.css) outlines everything for icons, and on text that smudges it. */
+.tm-route-label { fill: var(--muted); stroke: none; font-size: 11px; }
 .tm-bracket { position: absolute; height: 18px; border: 1.5px dashed color-mix(in srgb, var(--team) 65%, transparent); border-top: 0; pointer-events: none; }
 .tm-bracket span { position: absolute; left: 50%; bottom: 3px; transform: translateX(-50%); color: var(--muted); font-size: 11px; white-space: nowrap; }
 .tm-node { position: absolute; transform: translate(-50%, -50%); display: grid; grid-template-columns: auto 1fr; gap: 6px 10px; align-items: center; padding: 10px 12px 8px; border: 1px solid var(--border-strong); border-radius: 12px; background: var(--raised); transition: border-color 0.3s, opacity 0.3s, box-shadow 0.3s; }
