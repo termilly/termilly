@@ -12,7 +12,7 @@ import { showToast, TOAST } from './toasts.js';
 import { targetOf } from './dom.js';
 import { TEAM_TASK_STATE, MEMBER_STATE, RUN_STATE, TEAM_ACTION } from './constants.js';
 import { teams, runsOf, asksOf, runById, teamAction } from './teamstate.js';
-import { agentBadge, TEAM_ICON } from './teamviews.js';
+import { agentBadge, runIconHtml, TEAM_ICON } from './teamviews.js';
 import { memberDoing } from './teamrun.js';
 import { memberTab, showMember } from './teamterminals.js';
 
@@ -65,9 +65,10 @@ function runRowHtml(run) {
   const shown = state.teamPage?.run === run.id;
   const started = run.members.filter(m => m.state !== MEMBER_STATE.off && memberTab(run.id, m.id));
   const id = escapeHtml(run.id);
-  return `<div class="tab-row run-row${shown ? ' focused' : ''}${open ? ' open' : ''}${asksOf(run).length ? ' asks' : ''}" data-run="${id}" role="button" tabindex="-1" title="${escapeHtml(`${run.name}: ${run.team.name}, in ${run.folder}`)}">
+  const asks = asksOf(run).length > 0;
+  return `<div class="tab-row run-row${shown ? ' focused' : ''}${open ? ' open' : ''}${asks ? ' asks' : ''}" data-run="${id}" role="button" tabindex="-1" title="${escapeHtml(`${run.name}: ${run.team.name}, in ${run.folder}`)}">
       <button class="ws-chev run-chev" data-run-fold="${id}" title="${open ? 'Hide its members' : 'Show its members'}" tabindex="-1">${CHEVRON}</button>
-      <span class="run-ic">${TEAM_ICON}</span><span class="name">${escapeHtml(run.name)}</span><span class="chips">${runProgressHtml(run)}</span></div>
+      ${runIconHtml(run, asks)}<span class="name">${escapeHtml(run.name)}</span><span class="chips">${runProgressHtml(run)}</span></div>
     ${open ? `<div class="run-members">${started.map(m => memberRowHtml(run, m)).join('') || '<div class="tab-empty">No member has started</div>'}</div>` : ''}`;
 }
 
@@ -76,7 +77,7 @@ function runRowHtml(run) {
  * @param {Workspace} ws
  */
 export function runRowsHtml(ws) {
-  const starting = state.teamPage?.start === ws.id ? `<div class="tab-row run-row new focused"><span class="run-ic">${TEAM_ICON}</span><span class="name">New team run</span></div>` : '';
+  const starting = state.teamPage?.start === ws.id ? `<div class="tab-row run-row new focused">${runIconHtml(null)}<span class="name">New team run</span></div>` : '';
   return `${starting}${runsOf(ws).map(runRowHtml).join('')}`;
 }
 
