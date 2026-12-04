@@ -31,7 +31,7 @@ const mb = (/** @type {number} */ bytes) =>
  * Updates are off without checking for them, so it waits for that setting.
  */
 const installAtStartRow = () => (platform === PLATFORM.windows
-  ? row('Install updates when Termilly starts', 'A newer version is downloaded and installed before Termilly opens. Not while shells are kept running.',
+  ? row('Install updates when Termilly starts', 'Before Termilly opens. Not while shells are kept running.',
     toggle('interface.installUpdatesOnStart'), { keywords: 'update automatic auto install start' })
   : '');
 

@@ -6,7 +6,7 @@
 import { HOST, PAGE } from '../protocol.js';
 import { onHost, send } from '../host.js';
 import { escapeHtml, ICONS } from '../ui.js';
-import { row, toggle, group, seg } from './controls.js';
+import { row, toggle, group, seg, OFF_LABEL } from './controls.js';
 import { SETTING_VALUES } from '../constants.js';
 import { SECTION, redrawIfShowing } from './page.js';
 import { modal, confirmDialog } from '../dialogs.js';
@@ -70,14 +70,14 @@ function computerHtml() {
   const address = `${url?.hostname ?? ''}${port}`;
   const named = status.computer ? `<span class="mono">${escapeHtml(status.computer + port)}</span> (or <span class="mono">${escapeHtml(address)}</span>)` : `<span class="mono">${escapeHtml(address)}</span>`;
   return group('Pair a computer',
-    row('1. Add this PC there', `On the other Termilly computer, open Remote › Termilly computers › Add a computer and type ${named}.`, '',
+    row('1. Add this PC there', `On the other computer: Remote › Termilly computers › Add a computer, then type ${named}.`, '',
       { stack: true, keywords: 'computer laptop pc attach remote address' })
     + codeRow('In the same window'));
 }
 
 function setupHtml() {
   return group('Set up a phone',
-    row('1. Get the app', 'Scan with the phone’s camera, on the same Wi-Fi. The page walks you through installing Termilly’s certificate and adding the app to the Home Screen.',
+    row('1. Get the app', 'Scan with the phone’s camera, on the same Wi-Fi, and follow the steps.',
       '', { stack: true, keywords: 'phone qr setup certificate install' })
     + qrSlot(/** @type {string} */ (status.setupUrl))
     + codeRow('Open Termilly from the phone’s Home Screen'));
@@ -123,22 +123,27 @@ function openPhones() {
 /** @param {number} count */
 const phonesCount = count => (count === 1 ? 'One device' : `${count} devices`);
 
+/** When paired phones get an agent's news, and what the alert shows. */
+const alertRows = () => row('Alerts', 'When I’m away: Termilly isn’t in front, or the PC is idle a minute.',
+  seg('phone.alerts', [[SETTING_VALUES.phoneAlerts.always, 'Always'], [SETTING_VALUES.phoneAlerts.away, 'When I’m away'], [SETTING_VALUES.phoneAlerts.off, OFF_LABEL]]),
+  { keywords: 'phone alert push notification away idle' })
+  + row('Hide details in alerts', 'No terminal, workspace or message on the lock screen.', toggle('phone.hideDetails'), { keywords: 'phone alert privacy lock screen' })
+  + row('Test alert', tested ? escapeHtml(tested) : 'To each phone with alerts on.',
+    '<button class="btn small" data-action="testPhone">Send</button>', { keywords: 'phone alert push notification test' });
+
+/** What paired phones and computers may do here. */
+const permissionRows = () => row('Allow typing', 'Type into the terminals they show. Paired computers can also copy files into them.', toggle('phone.allowTyping'), { keywords: 'phone computer type keyboard input remote copy files' })
+  + row('Allow creating', 'Create workspaces and terminals here.', toggle('phone.allowOpening'), { keywords: 'phone computer remote open new terminal workspace control' })
+  + row('Allow closing', 'Close workspaces and terminals here.', toggle('phone.allowClosing'), { keywords: 'phone computer remote close terminal workspace control' })
+  + row('Clipboard on the phone', 'Phones can paste your recent clips. Needs typing. Secrets masked.', toggle('phone.clips'), { keywords: 'phone clipboard paste' })
+  + row('Prompt history', 'Computers can see what you asked the agents they show.', toggle('phone.sharePrompts'), { keywords: 'computer prompts history agent claude codex remote' });
+
 function devicesHtml() {
-  return group('Paired devices', status.devices.length
-    ? row('Paired devices', `${phonesCount(status.devices.length)}: ${escapeHtml(status.devices.map(d => d.name).join(', '))}.`,
-      '<button class="btn small" data-action="managePhones">Manage</button>', { keywords: 'phone computer paired devices remove' })
-    + row('Alerts', 'An agent’s news, as Settings › Notifications picks it, also for the terminal in front of you here. Not while the phone app is open: it shows the news itself. When I’m away: once Termilly isn’t in front or the PC has been untouched for a minute, even if that’s after the news came.',
-      seg('phone.alerts', [[SETTING_VALUES.phoneAlerts.always, 'Always'], [SETTING_VALUES.phoneAlerts.away, 'When I’m away'], [SETTING_VALUES.phoneAlerts.off, 'Off']]),
-      { keywords: 'phone alert push notification away idle' })
-    + row('Allow typing', 'Paired phones and computers can type into the terminals they show, and computers can copy files into them. Answers to an agent work either way.', toggle('phone.allowTyping'), { keywords: 'phone computer type keyboard input remote copy files' })
-    + row('Allow creating', 'Paired phones and computers can create workspaces and terminals here. A new terminal runs whatever its shell runs.', toggle('phone.allowOpening'), { keywords: 'phone computer remote open new terminal workspace control' })
-    + row('Allow closing', 'Paired phones and computers can close workspaces and terminals here, with what runs in them.', toggle('phone.allowClosing'), { keywords: 'phone computer remote close terminal workspace control' })
-    + row('Clipboard on the phone', 'With typing allowed, phones can paste your recent text clips. They get only each one’s first line, secrets masked; this PC pastes it.', toggle('phone.clips'), { keywords: 'phone clipboard paste' })
-    + row('Prompt history', 'Paired computers can open Prompt history for the terminals they show: what you asked the agent there, with times.', toggle('phone.sharePrompts'), { keywords: 'computer prompts history agent claude codex remote' })
-    + row('Hide details in alerts', 'Only “An agent needs you” or “An agent finished”: no terminal, workspace or message on the lock screen.', toggle('phone.hideDetails'), { keywords: 'phone alert privacy lock screen' })
-    + row('Test alert', tested ? escapeHtml(tested) : 'Sends an alert to each phone that has alerts on, even when it’s locked.',
-      '<button class="btn small" data-action="testPhone">Send</button>', { keywords: 'phone alert push notification test' })
-    : '<p class="set-desc">None yet. A removed device can’t connect again until it’s paired anew.</p>');
+  if (!status.devices.length) return group('Paired devices', '<p class="set-desc">None yet. A removed device can’t connect again until it’s paired anew.</p>');
+  return group('Paired devices', row('Paired devices', `${phonesCount(status.devices.length)}: ${escapeHtml(status.devices.map(d => d.name).join(', '))}.`,
+    '<button class="btn small" data-action="managePhones">Manage</button>', { keywords: 'phone computer paired devices remove' }))
+    + group('What paired devices can do', permissionRows())
+    + group('Phone alerts', alertRows());
 }
 
 /** @type {import('./page.js').Section} */
@@ -146,12 +151,12 @@ const PHONE = {
   id: SECTION.phone,
   label: 'Remote', icon: ICONS.remote,
   html: () => group('', row('Remote access',
-    'Your terminals and agents on your phone or another Termilly computer, served by this PC on your own network over HTTPS. Off by default: nothing listens while it’s off.',
+    'Your terminals on your phone or another Termilly computer, over your own network.',
     toggle('phone.enabled'), { keywords: 'remote phone mobile iphone android computer laptop lan wifi' })
     + (status.error ? `<p class="set-status">${escapeHtml(status.error)}</p>` : ''))
     + (status.running ? computerHtml() + setupHtml() + devicesHtml() : '')
     + group('Remote terminals', row('Size of remote terminals',
-      'A remote terminal is one you open on this computer from another Termilly computer, where it’s a local terminal. Set this on each computer you open remote terminals on. Keep remote size: the local terminal is never resized, and this computer draws it smaller when its window is smaller. Fit local window: the remote terminal follows this window at your font size, and the local terminal takes that size while you have it in front.',
+      'Fit resizes the other computer’s terminal while you view it here.',
       seg('phone.pcSize', [[SETTING_VALUES.pcSize.keep, 'Keep remote size'], [SETTING_VALUES.pcSize.fit, 'Fit local window']]), { keywords: 'remote local computer terminal size resolution columns rows fit keep' })),
   refresh: () => send(PAGE.phoneStatus),
   opened: () => send(PAGE.phoneStatus),
