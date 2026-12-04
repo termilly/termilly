@@ -9,20 +9,43 @@ globalThis.document = /** @type {any} */ ({ documentElement: { dataset: {} }, ad
 
 const { drawMap, drawLine } = await import('../../src/Termilly.Desktop/wwwroot/js/teamviews.js');
 
-/** @param {string} name @param {string} goal */
-const runOf = (name, goal) => /** @type {any} */ ({ name, goal, members: [], tasks: [], messages: [] });
+/** @param {string} name @param {string} goal @param {string} [id] */
+const runOf = (name, goal, id = 'r1') => /** @type {any} */ ({ id, name, goal, members: [], tasks: [], messages: [] });
 const canvasEl = () => ({ clientWidth: 800, clientHeight: 400, appendChild() {} });
-/** An element that keeps what's drawn in it. */
-const host = () => /** @type {any} */ ({ innerHTML: '', querySelector: () => canvasEl() });
+/** An element that keeps what's drawn in it and, as a browser does, makes a new goal box, scrolled to its top, each time. */
+const host = () => {
+  /** @type {any} */ let goal = null;
+  let html = '';
+  return /** @type {any} */ ({
+    get innerHTML() { return html; },
+    set innerHTML(drawn) {
+      html = drawn;
+      const run = /tm-intro-goal" data-run="([^"]*)"/.exec(drawn)?.[1];
+      goal = run === undefined ? null : { scrollTop: 0, dataset: { run } };
+    },
+    querySelector: (/** @type {string} */ s) => (s === '.tm-intro-goal' ? goal : canvasEl()),
+  });
+};
 
 const views = [['Map', (/** @type {any} */ el, /** @type {any} */ run) => drawMap(el, run, 0, false)], ['Line', drawLine]];
 
 for (const [view, draw] of views) {
+  test(`${view} keeps where the goal was scrolled through a redraw of the same run, not another's`, () => {
+    const el = host();
+    const long = `Do it\n${'and more\n'.repeat(20)}`;
+    draw(el, runOf('Do it', long));
+    el.querySelector('.tm-intro-goal').scrollTop = 40;
+    draw(el, runOf('Do it', long));
+    assert.equal(el.querySelector('.tm-intro-goal').scrollTop, 40);
+    draw(el, runOf('Do it', long, 'r2'));
+    assert.equal(el.querySelector('.tm-intro-goal').scrollTop, 0);
+  });
+
   test(`${view} shows the run's title and its goal`, () => {
     const el = host();
     draw(el, runOf('Show the title', 'Show the title.\nAnd the <goal> under it'));
     assert.match(el.innerHTML, /<div class="tm-intro"><div class="tm-intro-title">Show the title<\/div>/);
-    assert.match(el.innerHTML, /<div class="tm-intro-goal">Show the title.\nAnd the &lt;goal&gt; under it<\/div>/);
+    assert.match(el.innerHTML, /<div class="tm-intro-goal" data-run="r1">Show the title.\nAnd the &lt;goal&gt; under it<\/div>/);
   });
 
   test(`${view} shows the title alone when the goal says no more`, () => {
@@ -39,4 +62,12 @@ test('a long goal scrolls in its place: none of it is cut off', async () => {
   const rule = css.match(/\.tm-intro-goal \{([^}]*)\}/)?.[1] ?? '';
   assert.match(rule, /overflow-y: auto/);
   assert.doesNotMatch(rule, /line-clamp|overflow: hidden|text-overflow/);
+});
+
+test('a long title wraps rather than hiding its end', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const css = await readFile(new URL('../../src/Termilly.Desktop/wwwroot/css/teams.css', import.meta.url), 'utf8');
+  const rule = css.match(/\.tm-intro-title \{([^}]*)\}/)?.[1] ?? '';
+  assert.match(rule, /overflow-wrap: anywhere/);
+  assert.doesNotMatch(rule, /nowrap|overflow: hidden|text-overflow/);
 });
