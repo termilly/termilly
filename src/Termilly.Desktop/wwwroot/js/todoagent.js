@@ -7,6 +7,8 @@
 import { state, on, tabTitle, runningAgent, wsById, EVENTS } from './store.js';
 import { agentKind } from './agentkinds.js';
 import { addApiMethods } from './api.js';
+import { teams } from './teamstate.js';
+import { refuseLocked } from './todolock.js';
 import { findTask, listsOfAsker, updateTask, removeTask, reorderTasks, listOf, sameList, setStatus, releaseClosed, addTasks, terminalList, workspaceList, nameOf, LIST_KIND } from './todo.js';
 import { showToast, TOAST, UNDO } from './toasts.js';
 
@@ -39,13 +41,23 @@ function taskFor(args) {
 }
 
 /**
+ * A task an agent may change: none a team run holds.
+ * @param {any} args
+ */
+function changeableTask(args) {
+  const found = taskFor(args);
+  refuseLocked(teams.runs, found.task);
+  return found;
+}
+
+/**
  * A task the asking agent may change: one in its terminal's or its workspace's list. It must ask from a terminal that's
  * open: without one, the lists it sees would be every list.
  * @param {any} args
  */
 function ownTask(args) {
   if (!args.from || !state.tabs.has(args.from)) throw new Error('Editing and deleting tasks works from a Termilly terminal: run it from one.');
-  const found = taskFor(args);
+  const found = changeableTask(args);
   if (!listsOfAsker(args.from).some(list => sameList(list.ref, found.ref))) {
     throw new Error(`Task ${args.task} is in another terminal's list. You can change only your terminal's and its workspace's tasks.`);
   }
@@ -139,13 +151,13 @@ addApiMethods({
     return { ...describeTask(task), details: detailLines(task.details).filter(line => !line.sub).map(line => line.text).join('\n').trim() };
   },
   task_tick: ({ tick: numbers, ...args }) => {
-    const { ref, task } = taskFor(args);
+    const { ref, task } = changeableTask(args);
     tick(ref, task, String(numbers ?? '').split(',').map(Number).filter(n => n > 0));
     return describeTask(/** @type {TodoTask} */ (findTask(task.id)?.task));
   },
   // A finished step ticks it; its task waits in Review once every step is done, and until then it stays In progress.
   task_done: ({ summary, step, from, ...args }) => {
-    const { ref, task } = taskFor(args);
+    const { ref, task } = changeableTask(args);
     if (step) tick(ref, task, [Number(step)]);
     const now = /** @type {TodoTask} */ (findTask(task.id)?.task);
     const [done, all] = subProgress(now.details);
