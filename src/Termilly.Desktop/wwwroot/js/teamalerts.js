@@ -29,10 +29,10 @@ onHost(HOST.teamNeedsYou, m => {
   const id = alertId(m.run, m.item.id);
   const { title, state, setting } = teamAlertOf(m.item.kind, m.runName);
   const body = m.item.text;
-  out.add(id);
-  send(PAGE.phoneAlert, { id, state, title, body, inFront: windowInFront() });
   // A finished run is told as a finished agent is: by its setting, with its sound.
   if (setting && !getSetting(setting)) return;
+  out.add(id);
+  send(PAGE.phoneAlert, { id, state, title, body, inFront: windowInFront() });
   if (state === AGENT_STATE.done) playSound(getSetting(FINISHED_SOUND));
   // Away, a desktop notification; in front, a notice, unless it's on screen already: the run's page shows its chip, the
   // notification center its card.

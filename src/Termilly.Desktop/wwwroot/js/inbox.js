@@ -227,7 +227,9 @@ function takeTeamEvents() {
   for (const run of liveRuns()) {
     for (const e of teamEvents(run, nameOf, now)) {
       if (cleared.has(e.key)) continue;
-      rows = addRow(rows, { key: e.key, tabId: null, status: e.status, detail: e.detail, at: e.at, seen: quietTeams, watched: false,
+      // A goal still waiting for Finish the run is news even when the run was there before the history.
+      const waits = !!e.item && goalAsk(run)?.id === e.item;
+      rows = addRow(rows, { key: e.key, tabId: null, status: e.status, detail: e.detail, at: e.at, seen: quietTeams && !waits, watched: false,
         team: { run: e.run, runName: e.runName, who: e.who, item: e.item } });
     }
   }
@@ -261,12 +263,13 @@ function forget(keys) {
 
 /**
  * Clears these notes, schedule notes and agents' questions (their keys and ids), or all of them (null). Clear all
- * leaves what needs the user (it goes once answered) and the questions that still wait: only their own × puts one away.
+ * leaves what needs the user (it goes once answered), a run's goal still waiting for Finish the run, and the questions
+ * that still wait: only their own × puts one away.
  * @param {string | string[] | null} keys
  */
 export function clear(keys) {
   const these = keys === null ? null : new Set(Array.isArray(keys) ? keys : [keys]);
-  const gone = [...(these ? asks.filter(n => these.has(n.key)) : []), ...history.filter(n => !these || these.has(n.key))].map(n => n.key);
+  const gone = [...(these ? asks.filter(n => these.has(n.key)) : []), ...history.filter(n => (these ? these.has(n.key) : !goalWaiting(n)))].map(n => n.key);
   forget(gone);
   asks = asks.filter(n => !cleared.has(n.key));
   keep(history.filter(n => !cleared.has(n.key)));

@@ -143,6 +143,8 @@ step('a run whose goal looks done is done, not needing you: alerted as finished,
   assert.deepEqual(await counts(), { asks: 0, sidebarAsks: 0, chip: 0 });
   await app.eval(async t => (await t.import('inbox.js')).markOpened('team:r1:g1'));
   assert.equal((await row()).seen, false, 'opened, it stays unread while the run waits to be finished');
+  await app.eval(async t => (await t.import('inbox.js')).clear(null));
+  assert.ok(await row(), 'Clear all leaves it while the run waits to be finished');
   await runChanged(61, [{ ...goal, answer: 'Finished' }]);
   await until(async () => (await row())?.seen, 'finished, it is read');
 });
