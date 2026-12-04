@@ -86,6 +86,8 @@
 /* The tabs (js/inboxtabs.js): Needs you's count in amber, Done's and Errors' unread in grey. */
 .inbox-tabs { margin: 2px 12px 6px; --seg-gap: 18px; }
 .inbox-tabs button { padding: 7px 0 8px; font-size: 12.5px; }
+/* Needs you's count, up 1px to sit centred on the label's letters. */
+.inbox-tabs .tm-need { position: relative; top: -1px; }
 .inbox-tab-n { color: var(--faint); font-size: 11px; font-variant-numeric: tabular-nums; }
 /* A group by status: its name in its colour; its head folds it away; its Clear clears what it shows. */
 .inbox-group.needs .inbox-group-fold .name { color: var(--attention); }
