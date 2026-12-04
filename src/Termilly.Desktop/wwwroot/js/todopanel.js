@@ -1296,8 +1296,9 @@ function acceptTask(task) {
   expanded.delete(task.id);
   setStatus(ref, task.id, TASK_STATUS.done, { review: task.review });
   showToast({
+    // Undo comes later: a team run may have taken the task by then.
     text: `“${task.text}” moved to Done`, state: TOAST.done,
-    action: { label: UNDO, run: () => void (listOf(ref) && setStatus(ref, task.id, TASK_STATUS.review, { review: task.review, terminal: task.terminal, workedIn: task.workedIn })) },
+    action: { label: UNDO, run: () => void (listOf(ref) && !locked(task) && setStatus(ref, task.id, TASK_STATUS.review, { review: task.review, terminal: task.terminal, workedIn: task.workedIn })) },
   });
 }
 
