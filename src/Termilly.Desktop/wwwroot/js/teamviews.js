@@ -141,17 +141,15 @@ export function drawMap(el, run, seen, youAsked) {
 }
 
 /**
- * What the run is about, over its Map and Line: its title, and under it what its goal says besides. The host names a
- * run by its goal's first line, cut short (TeamEngine.NameOf), so the title is that line in full and it isn't repeated.
+ * What the run is about, over its Map and Line: its To do task's title word for word (the run's name, from the goal,
+ * may be cut short), then how the Orchestrator sees it and would do it once it has planned. The task's description
+ * isn't shown: the page is about the Orchestrator's reading of it.
  * @param {import('./teamstate.js').TeamRun} run
  */
 function introHtml(run) {
-  const [first, ...rest] = run.goal.trim().split('\n');
-  const line = first.trim().replace(/[.:]+$/, '');
-  const named = line.startsWith(run.name);
-  const title = named ? line : run.name;
-  const goal = (named ? rest.join('\n') : run.goal).trim();
-  return `<div class="tm-intro"><div class="tm-intro-title">${escapeHtml(title)}</div>${goal ? `<div class="${INTRO_GOAL}" data-run="${escapeHtml(run.id)}">${escapeHtml(goal)}</div>` : ''}</div>`;
+  const title = run.title?.trim() || run.name;
+  const note = run.planNote?.trim();
+  return `<div class='tm-intro'><div class='tm-intro-title'>${escapeHtml(title)}</div>${note ? `<div class='${INTRO_GOAL}' data-run='${escapeHtml(run.id)}'>${escapeHtml(note)}</div>` : ''}</div>`;
 }
 
 /**

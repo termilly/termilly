@@ -325,11 +325,12 @@ async function start(ws, openRun) {
 async function startDraft(draft) {
   const picked = await pickedTasks(draft);
   const goal = [...picked.map(p => goalOfTask(p.task)), draft.goal].filter(Boolean).join('\n\n');
-  const [made] = picked.length ? [] : addTasks(workspaceList(draft.ws), [{ text: draft.goal.split('\n')[0].slice(0, TITLE_LENGTH), details: draft.goal }]);
+  const title = picked[0]?.task.text ?? draft.goal.split('\n')[0].slice(0, TITLE_LENGTH);
+  const [made] = picked.length ? [] : addTasks(workspaceList(draft.ws), [{ text: title, details: draft.goal }]);
   const home = picked[0] ?? { task: { id: made }, owner: draft.ws.id };
   saveNow(); // the host keeps To do lists: it needs these tasks before the plan comes
   return startRun({
     teamId: draft.team, goal, folder: draft.folder, workspace: draft.ws.id, baseBranch: draft.branch, check: draft.check, show: draft.show,
-    todoTask: home.task.id, todoOwner: home.owner, alsoTasks: picked.slice(1).map(p => p.task.id),
+    todoTask: home.task.id, todoOwner: home.owner, todoTitle: title, alsoTasks: picked.slice(1).map(p => p.task.id),
   });
 }
