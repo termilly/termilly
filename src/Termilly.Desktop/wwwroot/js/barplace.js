@@ -48,6 +48,17 @@ export function seeded(own, rest) {
 }
 
 /**
+ * Where a group was before it took its buttons together: the first of their old places (as they moved alone) that names
+ * an edge, in the given order, so differing old places settle the same way every time.
+ * @param {Record<string, ToolbarState> | undefined} places
+ * @param {readonly string[]} names
+ * @returns {ToolbarState | undefined}
+ */
+export function formerPlace(places, names) {
+  return names.map(name => places?.[name]).find(p => typeof p?.side === 'string' && EDGES.includes(p.side));
+}
+
+/**
  * Two places that are the same spot: the same edge, and on the top edge the same side of the search box.
  * @param {BarPlace} a
  * @param {BarPlace} b
