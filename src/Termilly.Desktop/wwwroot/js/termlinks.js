@@ -177,6 +177,27 @@ const EDGE = 4;
 const GOES_ON = Object.freeze({ no: '', word: 'word', space: 'space' });
 /** How many rows a line is looked for in, each way. */
 const MAX_ROWS = 24;
+/** What a link starts with: a web address's scheme, a drive, a share, a folder from the root, home or here. */
+const LINK_START = /^(?:[a-z][\w+.-]*:\/\/|[a-z]:[\\/]|\\\\|~?\/|\.{1,2}[\\/])/i;
+
+/**
+ * How a row's text goes on in the next row's, both as a program wrote them (GOES_ON).
+ * @param {string} row the row, its trailing spaces left out
+ * @param {string} next the next row, its indent left out
+ * @param {number} cols
+ */
+function goesOnIn(row, next, cols) {
+  if (!/\S$/.test(row) || !next) return GOES_ON.no;
+  // Filled to the last column: a program that cuts at the edge, whatever the words, cut there.
+  if (row.length >= cols) return GOES_ON.word;
+  const word = next.split(' ')[0].length;
+  // A program that breaks at spaces cuts a word mid-way only when it's longer than a whole row: this row's last word
+  // and the next row's first, taken as one, would be. Shorter, or the next row starting a link of its own (an address,
+  // a path), they're two words, the second moved down whole because it didn't fit.
+  const cut = (row.split(' ').pop() ?? '').length + word > cols - EDGE && !LINK_START.test(next);
+  if (row.length >= cols - EDGE && cut) return GOES_ON.word;
+  return row.length + 1 + word > cols - EDGE ? GOES_ON.space : GOES_ON.no;
+}
 
 /**
  * The whole line row y (1-based) is part of, and where each of its characters is on screen (1-based): the rows the
@@ -193,18 +214,8 @@ export function logicalLine(term, y) {
   const groupStart = (/** @type {number} */ row) => { while (row > 0 && wrapped(row)) row--; return row; };
   const groupEnd = (/** @type {number} */ row) => { while (wrapped(row + 1)) row++; return row; };
   // Row end (the last of its group) goes on in row end + 1, which starts a group of its own.
-  const goesOn = (/** @type {number} */ end) => {
-    if (!buffer.getLine(end + 1)) return GOES_ON.no;
-    const t = textOf(end);
-    const next = textOf(end + 1).trimStart();
-    if (!/\S$/.test(t) || !next) return GOES_ON.no;
-    const word = next.split(' ')[0].length;
-    // A program cuts a word mid-way only when it's longer than a whole row: this row's last word and the next row's
-    // first, taken as one, would be. Shorter, they're two words, the second moved down whole because it didn't fit.
-    const cut = (t.split(' ').pop() ?? '').length + word > cols - EDGE;
-    if (t.length >= cols - EDGE && cut) return GOES_ON.word;
-    return t.length + 1 + word > cols - EDGE ? GOES_ON.space : GOES_ON.no;
-  };
+  const goesOn = (/** @type {number} */ end) =>
+    (buffer.getLine(end + 1) ? goesOnIn(textOf(end), textOf(end + 1).trimStart(), cols) : GOES_ON.no);
   /** @type {Map<number, string>} the rows that went on at a space */
   const spaced = new Map();
   /** @param {number} end */
