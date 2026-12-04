@@ -35,6 +35,17 @@ test('a path longer than a row, broken mid-word by a program, joins without a sp
   assert.equal(logicalLine(t, 1).text, `  ${long}`);
 });
 
+test('a row filled to the last column was cut there: it joins without a space, even before a short rest', () => {
+  const t = term(40, ['Documentation:  https://example.com/docs', '/setup']);
+  assert.equal(logicalLine(t, 1).text, 'Documentation:  https://example.com/docs/setup');
+});
+
+test('an address moved whole after a long word joins at a space', () => {
+  const first = 'Read the full installation documentation';
+  const t = term(first.length + 2, [first, 'https://example.com/docs/setup/install']);
+  assert.equal(logicalLine(t, 2).text, `${first} https://example.com/docs/setup/install`);
+});
+
 test('a row that ends well before the edge is a line of its own', () => {
   const t = term(80, ['Done.', '  next line']);
   assert.equal(logicalLine(t, 1).text, 'Done.');
