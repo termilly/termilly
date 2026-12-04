@@ -19,6 +19,10 @@ const GROUPS = [NEW, RIGHT, DOWN, MAIN];
 const TITLE_RIGHT = 'tb-side tb-right';
 const TITLE_LEFT = 'tb-side tb-left';
 const STRIP = 'bar-dock';
+/** How far the pointer goes first, past the few pixels that keep a click a click (js/toolbar.js). */
+const DRAG_PAST_PX = 12;
+/** How near an edge the pointer goes to dock there. */
+const NEAR_EDGE_PX = 6;
 /** The file the page's saved state goes to (WorkspaceStore.cs). */
 const SAVED_FILE = 'workspaces.tmw';
 
@@ -67,6 +71,32 @@ function apart(w, ids) {
   return true;
 }
 
+/**
+ * Drags a group by its button with the pointer, through the given points (page pixels), and lets go. The page can't
+ * capture a pointer no real mouse pressed, so capturing does nothing here.
+ * @param {string} group
+ * @param {[number, number][]} points
+ */
+const drag = (group, points) => app.eval((t, group, points, past) => {
+  const doc = globalThis.document;
+  doc.body.setPointerCapture = () => {};
+  const button = t.$(`#${group} button`);
+  const box = button.getBoundingClientRect();
+  const from = [box.left + box.width / 2, box.top + box.height / 2];
+  const at = ([x, y]) => ({ bubbles: true, cancelable: true, pointerId: 1, button: 0, buttons: 1, clientX: x, clientY: y });
+  button.dispatchEvent(new globalThis.PointerEvent('pointerdown', at(from)));
+  for (const point of [[from[0] + past, from[1] + past], ...points]) {
+    globalThis.dispatchEvent(new globalThis.PointerEvent('pointermove', at(point)));
+  }
+  globalThis.dispatchEvent(new globalThis.PointerEvent('pointerup', at(points[points.length - 1])));
+}, group, points, DRAG_PAST_PX);
+
+/** The window's size. */
+const windowSize = () => app.eval(() => ({ w: globalThis.innerWidth, h: globalThis.innerHeight }));
+
+/** The middle of a group along a row (x). @param {{ left: number, right: number }} g */
+const middle = g => (g.left + g.right) / 2;
+
 /** Saves the page's state now and waits until it's on disk. */
 async function saveNow() {
   const file = path.join(app.dataDir, SAVED_FILE);
@@ -104,6 +134,48 @@ step('each of the three moves alone, and the others stay where they were', async
     assert.equal(now[id], `${STRIP}/${side}`, id);
     for (const other of GROUPS.filter(g => g !== id)) assert.equal(now[other], was[other], `${other} stayed when ${id} moved`);
   }
+});
+
+step('each of the three is dragged alone, and the others stay where they were', async () => {
+  const { w, h } = await windowSize();
+  for (const [id, point, spot] of [
+    [NEW, [Math.round(w * 0.2), h - NEAR_EDGE_PX], `${STRIP}/bottom`],
+    [RIGHT, [NEAR_EDGE_PX, Math.round(h / 2)], `${STRIP}/left`],
+    [DOWN, [w - NEAR_EDGE_PX, Math.round(h / 2)], `${STRIP}/right`],
+  ]) {
+    const was = spots(await where());
+    await drag(id, [[Math.round(w / 2), Math.round(h / 2)], point]);
+    const now = spots(await where());
+    assert.equal(now[id], spot, id);
+    for (const other of GROUPS.filter(g => g !== id)) assert.equal(now[other], was[other], `${other} stayed when ${id} was dragged`);
+  }
+});
+
+step('a dragged button presses against another on its edge, and passes it once past', async () => {
+  const { w, h } = await windowSize();
+  const y = h - NEAR_EDGE_PX;
+  await drag(DOWN, [[Math.round(w / 2), y], [Math.round(w * 0.8), y]]);
+  let g = await where();
+  assert.equal(g[DOWN].side, 'bottom');
+  assert.ok(g[NEW].right <= g[DOWN].left, 'New terminal first, Split down after it');
+
+  // Past New terminal to its far side: Split down goes first.
+  await drag(DOWN, [[middle(g[NEW]), y], [Math.round(g[NEW].left - (g[NEW].right - g[NEW].left) * 2), y]]);
+  g = await where();
+  assert.ok(g[DOWN].right <= g[NEW].left, `Split down passed New terminal: ${JSON.stringify(g)}`);
+
+  // Partway over it: pressed against it, still on its own side.
+  const newLeft = g[NEW].left;
+  await drag(DOWN, [[Math.round(newLeft + 4), y]]);
+  g = await where();
+  assert.ok(g[DOWN].right <= g[NEW].left + 1, 'not over it');
+  assert.ok(Math.abs(g[NEW].left - newLeft) <= 1, 'the other stayed put');
+  assert.ok(g[NEW].left - g[DOWN].right < 4, `pressed against it: ${JSON.stringify(g)}`);
+
+  // And back past it the other way.
+  await drag(DOWN, [[Math.round(g[NEW].right + (g[NEW].right - g[NEW].left) * 2), y]]);
+  g = await where();
+  assert.ok(g[NEW].right <= g[DOWN].left, `Split down passed back: ${JSON.stringify(g)}`);
 });
 
 step('the rest move without the three', async () => {

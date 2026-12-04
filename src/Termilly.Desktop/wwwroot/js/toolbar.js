@@ -103,8 +103,12 @@ function parentFor(p) {
   return p.beside === BESIDE.left ? leftHome : home;
 }
 
-/** @param {Element} parent */
-const barsIn = parent => bars.filter(b => b.el.parentElement === parent);
+/**
+ * The groups in a place, in the order they sit there.
+ * @param {Element} parent
+ * @returns {Bar[]}
+ */
+const barsIn = parent => [...parent.children].flatMap(el => bars.filter(b => b.el === el));
 
 /** Whether one group is ahead of another in the page. @param {Element} a @param {Element} b */
 const comesFirst = (a, b) => !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
