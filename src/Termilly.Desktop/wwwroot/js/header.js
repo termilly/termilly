@@ -18,7 +18,7 @@ import { isRecording, toggleRecording, recordingFile } from './replay.js';
 import { beginRename, shownName, PANE_NAME } from './rename.js';
 import { openTagPicker } from './tagpicker.js';
 import { openTabMenu, TAG_BUTTON } from './tabmenu.js';
-import { find, setHtmlIfChanged, targetOf } from './dom.js';
+import { find, setHtmlIfChanged, targetOf, fullNameWhenCut } from './dom.js';
 import { openPrompts, hasPrompts, PROMPTS_TITLE } from './myprompts.js';
 import { updateSwitch, openViewMenu, VIEW_BUTTON } from './compact.js';
 import { markBarParts } from './panebar.js';
@@ -84,6 +84,7 @@ function wireHeader(tab, header) {
    * @param {(e: MouseEvent) => unknown} fn
    */
   const click = (selector, fn) => find(header, selector).addEventListener('click', fn);
+  fullNameWhenCut(find(header, PANE_NAME));
   // On the header, not the name: dragging it captures the pointer (panes.js), so the clicks land on the header.
   header.addEventListener('dblclick', e => {
     const name = header.ownerDocument.elementFromPoint(e.clientX, e.clientY)?.closest(PANE_NAME);
