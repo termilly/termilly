@@ -56,7 +56,7 @@ export const clearHtml = (key, label = CLEAR_LABEL) => `<button class="pane-btn 
  */
 function whereHtml(wsId) {
   const ws = wsId ? wsById(wsId) : null;
-  return ws ? `<span class="inbox-where"><span class="ws-dot" style="background:${cssColor(ws.color)}"></span>${escapeHtml(ws.name)}</span>` : '';
+  return ws ? `<span class="inbox-where"><span class="ws-dot" style="background:${cssColor(ws.color)}"></span><span class="inbox-where-name">${escapeHtml(ws.name)}</span></span>` : '';
 }
 
 /**
@@ -64,7 +64,7 @@ function whereHtml(wsId) {
  * @param {string} runName
  * @param {string} who
  */
-export const teamFromHtml = (runName, who) => `${iconHtml(TEAM_ICON, "inbox-team-ic")}<span class="name">${escapeHtml(runName)}</span><span class="inbox-where">${escapeHtml(who)}</span>`;
+export const teamFromHtml = (runName, who) => `${iconHtml(TEAM_ICON, "inbox-team-ic")}<span class="name">${escapeHtml(runName)}</span><span class="inbox-where"><span class="inbox-where-name">${escapeHtml(who)}</span></span>`;
 
 /**
  * Where a terminal's row is from: its badge, name and workspace; the name it had, once it's closed.
