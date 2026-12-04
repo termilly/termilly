@@ -12,7 +12,8 @@ import { state, persist } from './store.js';
 import { showMenu, closeAll } from './popups.js';
 import { scheduleFit } from './terminals.js';
 import { find, targetOf, isAcross, nearestEdge, swallowNextClick, DOCK_SIDE } from './dom.js';
-import { BESIDE, DEFAULT_AT, LEFT_AT, fraction, placeOf, seeded, sameSpot, inOrder, passing } from './barplace.js';
+import { BESIDE, DEFAULT_AT, LEFT_AT, fraction, placeOf, seeded, sameSpot, inOrder, passing, sequenceOf,
+  besideIn, lastIn } from './barplace.js';
 
 /** @typedef {import('./barplace.js').BarPlace} BarPlace */
 /** @typedef {import('./store.js').ToolbarState} ToolbarState */
@@ -40,6 +41,9 @@ const TOOLS = Object.freeze([
   ['newTerminal', '#new-terminal-tools'], ['splitRight', '#split-right-tools'], ['splitDown', '#split-down-tools'],
 ]);
 
+/** The rest's name in the saved order of the groups (store.js toolOrder). */
+const REST = 'rest';
+
 /** A group of the title bar's buttons, and where it's kept. */
 class Bar {
   /**
@@ -64,6 +68,9 @@ class Bar {
 
   /** Its place, with what's missing made the default. */
   get place() { return placeOf(this.saved); }
+
+  /** Its name in the saved order of the groups. */
+  get name() { return this.tool ?? REST; }
 
   /** @param {number} px */
   moveBy(px) {
@@ -110,16 +117,11 @@ function parentFor(p) {
  */
 const barsIn = parent => [...parent.children].flatMap(el => bars.filter(b => b.el === el));
 
-/** Whether one group is ahead of another in the page. @param {Element} a @param {Element} b */
-const comesFirst = (a, b) => !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+/** The saved order of the groups, made whole. */
+const sequence = () => sequenceOf(state.toolOrder, bars.map(b => b.name));
 
-/**
- * The groups going into a place, for ties at the same place: those already there as they are, newcomers after them.
- * @param {HTMLElement} parent
- */
-const arriving = parent => [...bars].sort((a, b) => (a.el.parentElement === parent) === (b.el.parentElement === parent)
-  ? (comesFirst(a.el, b.el) ? -1 : 1) : (a.el.parentElement === parent ? -1 : 1))
-  .filter(b => parentFor(b.place) === parent);
+/** The groups in their saved order, which settles who's first among those kept at the same place. */
+const inSequence = () => sequence().flatMap(name => bars.filter(b => b.name === name));
 
 /**
  * Puts the groups for one spot in it, in their order there; nothing moves that's already right.
@@ -148,7 +150,7 @@ function put() {
   }
   for (const b of bars) b.el.dataset.side = b.place.side;
   for (const parent of new Set(bars.map(b => parentFor(b.place)))) {
-    fill(parent, inOrder(arriving(parent), b => b.place.at));
+    fill(parent, inOrder(inSequence().filter(b => parentFor(b.place) === parent), b => b.place.at));
   }
 }
 
@@ -220,6 +222,7 @@ function slide() {
  * @param {string} [beside] on the top edge, which side of the search box
  */
 function dockBar(bar, side, beside) {
+  state.toolOrder = lastIn(sequence(), bar.name);
   bar.saved = { side, beside, at: beside === BESIDE.left ? LEFT_AT : DEFAULT_AT[side] };
   put();
   slide();
@@ -227,15 +230,15 @@ function dockBar(bar, side, beside) {
 }
 
 /**
- * Where along its edge the pointer puts a group, the grabbed point under it as far as the room there allows.
+ * How far from the start of its room the pointer puts a group, the grabbed point under it (page pixels). Not held to
+ * the room, so past its ends it can pass a group kept at an end, also where there's no room at all.
  * @param {Bar} bar
  * @param {PointerEvent} ev
  * @param {number} grab
  */
-function atFor(bar, ev, grab) {
+function offsetFor(bar, ev, grab) {
   const t = track(bar);
-  const wanted = (t.across ? ev.clientX : ev.clientY) - grab * t.length;
-  return t.room ? fraction((wanted - t.start) / t.room) : DEFAULT_AT[bar.place.side];
+  return (t.across ? ev.clientX : ev.clientY) - grab * t.length - t.start;
 }
 
 /**
@@ -252,35 +255,52 @@ function follow(bar, ev, grab) {
   const beside = ev.clientX < box.left + box.width / 2 ? BESIDE.left : BESIDE.right;
   const was = bar.place;
   if (!sameSpot(was, { side, beside, at: was.at })) {
+    state.toolOrder = lastIn(sequence(), bar.name);
     bar.saved = { side, beside: side === DOCK_SIDE.top ? beside : was.beside };
     put();
   }
-  bar.saved = { ...bar.saved, at: atFor(bar, ev, grab) };
-  settle(bar);
+  settle(bar, offsetFor(bar, ev, grab));
   slide();
 }
 
 /**
- * A dragged group meeting others on its edge: past one, it goes to its other side and on to the next; partway, it
- * stays on its own side pressed against it, so it neither covers it nor jumps back and forth.
+ * A dragged group meeting others on its edge, the pointer putting it `offset` pixels from the start of its room:
+ * past one by its length, it goes to its other side and on to the next, and the saved order says so, kept at the same
+ * place or not; partway, it stays on its own side pressed against it, so it neither covers it nor jumps back and forth.
  * @param {Bar} bar
+ * @param {number} offset
  */
-function settle(bar) {
+function settle(bar, offset) {
+  let px = offset;
   for (;;) {
     const group = barsIn(/** @type {HTMLElement} */ (bar.el.parentElement));
     const i = group.indexOf(bar);
+    const room = track(bar).room;
     const ahead = group[i - 1], behind = group[i + 1];
-    const at = bar.place.at;
-    const other = ahead && at < ahead.place.at ? ahead : behind && at > behind.place.at ? behind : null;
-    if (!other) return;
-    const t = track(bar);
+    const other = ahead && px < ahead.place.at * room ? ahead : behind && px > behind.place.at * room ? behind : null;
+    if (!other) break;
     const box = other.el.getBoundingClientRect();
-    const step = t.room ? (t.across ? box.width : box.height) / t.room : 0;
-    bar.saved = { ...bar.saved, at: passing(at, other.place.at, step, other === behind) };
+    const toEnd = other === behind;
+    const otherPx = other.place.at * room;
+    px = passing(px, otherPx, isAcross(other.place.side) ? box.width : box.height, toEnd);
+    const pressed = px === otherPx;
+    // Kept level with it, or past it: either way the saved order says which side of it it's on.
+    state.toolOrder = besideIn(sequence(), bar.name, other.name, toEnd !== pressed);
+    bar.saved = { ...bar.saved, at: pressed ? other.place.at : atOf(bar, px, room) };
     put();
-    if (barsIn(/** @type {HTMLElement} */ (bar.el.parentElement)).indexOf(bar) === i) return;
+    if (pressed) return;
   }
+  bar.saved = { ...bar.saved, at: atOf(bar, px, track(bar).room) };
+  put();
 }
+
+/**
+ * Where along its edge a group is kept, from where in its room it is (px); with no room, where it was.
+ * @param {Bar} bar
+ * @param {number} px
+ * @param {number} room
+ */
+const atOf = (bar, px, room) => (room ? fraction(px / room) : bar.place.at);
 
 /**
  * Lets a group be dragged by its buttons, and docked from its menu.
@@ -363,6 +383,7 @@ export function setToolbarHost(to) {
 export function initToolbar() {
   const unplaced = bars.filter(b => b.tool !== null && !b.saved?.side);
   for (const b of unplaced) b.saved = seeded(b.saved, state.toolbar);
+  state.toolOrder = sequence();
   put();
   slide();
   if (unplaced.length) persist();

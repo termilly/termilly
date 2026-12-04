@@ -69,8 +69,8 @@ export const inOrder = (bars, atOf) => bars.map((bar, i) => ({ bar, i }))
 /**
  * Where along its edge a dragged group goes, the pointer putting it at `at`, when another group on the same edge is
  * kept at `otherAt`. Ahead of it (`first`) it stays ahead up to its place, and goes behind it only once it's past it
- * by the other's length (`step`, as a share of the room); as much the other way round. Between the two it's pressed
- * against it, level with it, so it neither covers it nor jumps back and forth.
+ * by the other's length (`step`, in the same measure: a share of the room, or pixels); as much the other way round.
+ * Between the two it's pressed against it, level with it, so it neither covers it nor jumps back and forth.
  * @param {number} at
  * @param {number} otherAt
  * @param {number} step
@@ -81,3 +81,37 @@ export function passing(at, otherAt, step, first) {
   const past = first ? at - step : at + step;
   return (first ? past > otherAt : past < otherAt) ? past : otherAt;
 }
+
+/**
+ * The saved order of the groups, which settles ties: groups kept at the same place on one edge sit in it. Names it
+ * doesn't know go; names it's missing (a new profile, older settings) follow in their given order.
+ * @param {unknown} saved
+ * @param {readonly string[]} names
+ * @returns {string[]}
+ */
+export function sequenceOf(saved, names) {
+  const kept = Array.isArray(saved) ? saved.filter((n, i) => names.includes(n) && saved.indexOf(n) === i) : [];
+  return [...kept, ...names.filter(n => !kept.includes(n))];
+}
+
+/**
+ * The order with one group taken out and put right beside another: after it, or before it.
+ * @param {readonly string[]} order
+ * @param {string} name
+ * @param {string} other
+ * @param {boolean} after
+ * @returns {string[]}
+ */
+export function besideIn(order, name, other, after) {
+  const rest = order.filter(n => n !== name);
+  const i = rest.indexOf(other) + (after ? 1 : 0);
+  return [...rest.slice(0, i), name, ...rest.slice(i)];
+}
+
+/**
+ * The order with one group moved to its end: a group arriving at a place goes after those already there.
+ * @param {readonly string[]} order
+ * @param {string} name
+ * @returns {string[]}
+ */
+export const lastIn = (order, name) => [...order.filter(n => n !== name), name];

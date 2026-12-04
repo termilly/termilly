@@ -2,7 +2,7 @@
 // (src/Termilly.Desktop/wwwroot/js/barplace.js). Run with: node --test tests/js/barplace.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { placeOf, seeded, sameSpot, inOrder, passing } from '../../src/Termilly.Desktop/wwwroot/js/barplace.js';
+import { placeOf, seeded, sameSpot, inOrder, passing, sequenceOf, besideIn, lastIn } from '../../src/Termilly.Desktop/wwwroot/js/barplace.js';
 
 test('a group never moved is at the top, right of the search box, at its end', () => {
   assert.deepEqual(placeOf({}), { side: 'top', beside: 'right', at: 1 });
@@ -60,4 +60,28 @@ test('partway over another it is pressed against it, on its own side', () => {
 test('past another by its length it goes to its other side', () => {
   assert.equal(passing(0.75, 0.5, 0.125, true), 0.625);
   assert.equal(passing(0.25, 0.5, 0.125, false), 0.375);
+});
+
+test('the saved order of the groups keeps what it knows and adds what it lacks', () => {
+  const names = ['a', 'b', 'c'];
+  assert.deepEqual(sequenceOf(undefined, names), ['a', 'b', 'c']);
+  assert.deepEqual(sequenceOf(['c', 'a'], names), ['c', 'a', 'b']);
+  assert.deepEqual(sequenceOf(['x', 'b', 'b', 7], names), ['b', 'a', 'c']);
+});
+
+test('a group put beside another goes right after or right before it', () => {
+  assert.deepEqual(besideIn(['a', 'b', 'c', 'd'], 'a', 'b', true), ['b', 'a', 'c', 'd']);
+  assert.deepEqual(besideIn(['a', 'b', 'c', 'd'], 'd', 'b', false), ['a', 'd', 'b', 'c']);
+  assert.deepEqual(besideIn(['a', 'b'], 'a', 'b', false), ['a', 'b']);
+});
+
+test('a group arriving goes last', () => {
+  assert.deepEqual(lastIn(['a', 'b', 'c'], 'a'), ['b', 'c', 'a']);
+});
+
+test('a group wanted past the end of the room passes one kept at the end', () => {
+  // Both at 1 (the top right on a fresh profile): the pointer wants it beyond, by more than the other's length.
+  assert.equal(passing(1.25, 1, 0.125, true), 1.125);
+  assert.equal(passing(-0.25, 0, 0.125, false), -0.125);
+  assert.equal(passing(1.0625, 1, 0.125, true), 1);
 });

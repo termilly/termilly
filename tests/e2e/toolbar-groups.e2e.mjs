@@ -97,6 +97,19 @@ const windowSize = () => app.eval(() => ({ w: globalThis.innerWidth, h: globalTh
 /** The middle of a group along a row (x). @param {{ left: number, right: number }} g */
 const middle = g => (g.left + g.right) / 2;
 
+/**
+ * Drags New terminal along the title bar, right of the search box, past Split right (all kept at the end there on a
+ * fresh profile), but not past Split down.
+ */
+async function dragNewPastSplitRight() {
+  const g = await where();
+  const y = Math.round((g[NEW].top + g[NEW].bottom) / 2);
+  await drag(NEW, [[Math.round(g[RIGHT].right - 2), y]]);
+}
+
+/** Whether the groups sit one after another in the given order, along a row or down a column. @param {Record<string, any>} w @param {string[]} ids @param {boolean} [down] */
+const inRow = (w, ids, down = false) => ids.every((id, i) => i === 0 || (down ? w[ids[i - 1]].bottom <= w[id].top : w[ids[i - 1]].right <= w[id].left));
+
 /** Saves the page's state now and waits until it's on disk. */
 async function saveNow() {
   const file = path.join(app.dataDir, SAVED_FILE);
@@ -124,6 +137,24 @@ step('New terminal and the splits start right beside the rest, as one bar', asyn
     const gap = w[b].left - w[a].right;
     assert.ok(gap >= 0 && gap < 24, `${a} and ${b} touch (gap ${gap})`);
   }
+});
+
+step('on a fresh profile, New terminal dragged right passes Split right, all kept at the end', async () => {
+  await dragNewPastSplitRight();
+  const w = await where();
+  for (const id of GROUPS) assert.equal(w[id].in, TITLE_RIGHT, id);
+  assert.ok(inRow(w, [RIGHT, NEW, DOWN, MAIN]), JSON.stringify(w));
+});
+
+step('a group dragged toward the start passes one kept at the start', async () => {
+  await dockFromMenu(NEW, 'Dock on the left');
+  await dockFromMenu(RIGHT, 'Dock on the left');
+  let w = await where();
+  assert.ok(inRow(w, [NEW, RIGHT], true), 'the one docked last goes after');
+  await drag(RIGHT, [[Math.round((w[NEW].left + w[NEW].right) / 2), Math.round(w[NEW].top + 2)]]);
+  w = await where();
+  assert.equal(w[RIGHT].side, 'left');
+  assert.ok(inRow(w, [RIGHT, NEW], true), JSON.stringify(w));
 });
 
 step('each of the three moves alone, and the others stay where they were', async () => {
@@ -211,6 +242,7 @@ step('on a fresh profile, moving the rest first leaves the three where they were
   await app.stop({ failed });
   await start();
   await dockFromMenu(MAIN, 'Dock on the left');
+  await dragNewPastSplitRight();
   await saveNow();
   const { dataDir } = app;
   await app.stop({ keepData: true });
@@ -218,4 +250,5 @@ step('on a fresh profile, moving the rest first leaves the three where they were
   const now = spots(await where());
   assert.equal(now[MAIN], `${STRIP}/left`);
   for (const id of [NEW, RIGHT, DOWN]) assert.equal(now[id], `${TITLE_RIGHT}/top`, id);
+  assert.ok(inRow(await where(), [RIGHT, NEW, DOWN]), 'the order they were dragged into is kept');
 });
