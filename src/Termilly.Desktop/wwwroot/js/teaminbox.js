@@ -62,7 +62,8 @@ function toolsHtml(run, item) {
     // Approve here takes the Orchestrator's suggestions for its questions; Open the plan to answer them yourself.
     case TEAM_INBOX.plan: return act(TEAM_ACTION.approve, 'Approve', '', true) + open + act(TEAM_ACTION.abort, 'Abort', 'data-danger');
     case TEAM_INBOX.question:
-      return item.choices.map(c => act(TEAM_ACTION.answer, c, `data-choice="${escapeHtml(c)}"`, c === item.recommended)).join('') + reply(REPLY);
+      // Each choice in full, one under another: an agent's choices are sentences, read without the terminal.
+      return (item.choices.length ? `<div class="team-choices">${item.choices.map(c => act(TEAM_ACTION.answer, c, `data-choice="${escapeHtml(c)}"`, c === item.recommended)).join('')}</div>` : '') + reply(REPLY);
     // Mock-ups to pick from, and a task with no report: answered in words here, as on the run's page (js/teamrun.js).
     case TEAM_INBOX.design: return reply(HINT.design) + open;
     case TEAM_INBOX.noReport: return act(TEAM_ACTION.answer, REMIND, REMIND_AS) + reply(HINT.noReport) + open;
@@ -86,7 +87,7 @@ export function teamAskEntries() {
   return teamAsks().map(({ run, item }) => {
     const at = Date.parse(item.at) || 0;
     const key = teamAskKey(run.id, item.id);
-    const html = `<div class="inbox-row inbox-team-row" data-key="${escapeHtml(key)}"><button class="inbox-item unread" data-team-act="${OPEN}" data-team-run="${escapeHtml(run.id)}" data-f="${escapeHtml(key)}:i">
+    const html = `<div class="inbox-row inbox-team-row${item.kind === TEAM_INBOX.question ? ' inbox-team-question' : ''}" data-key="${escapeHtml(key)}"><button class="inbox-item unread" data-team-act="${OPEN}" data-team-run="${escapeHtml(run.id)}" data-f="${escapeHtml(key)}:i">
       ${dotHtml(DOT.ask)}
       <span class="inbox-text"><span class="inbox-title">${teamFromHtml(run.name, whoOf(run, item, nameOf))}${ageHtml(at)}</span><span class="inbox-detail">${escapeHtml(item.text)}</span></span>
     </button>${planHtml(run, item)}<div class="inbox-answer inbox-team-tools">${toolsHtml(run, item)}</div></div>`;

@@ -82,8 +82,11 @@ internal sealed partial class TeamEngine
         return run.Team.Asks.Plan ? "The plan is with the user. Wait: Termilly tells you when it's approved or what they ask." : "The plan started.";
     });
 
-    /// <summary>A builder's report on its task: done (to review), blocked (a question), or failed.</summary>
-    public string Report(string pane, string outcome, string commit, string summary, string question) => AsMember(pane, null, (run, member) =>
+    /// <summary>
+    /// A builder's report on its task: done (to review), blocked (a question, with the answers it offers and the one it
+    /// recommends), or failed.
+    /// </summary>
+    public string Report(string pane, string outcome, string commit, string summary, string question, IReadOnlyList<string>? choices = null, string recommended = "") => AsMember(pane, null, (run, member) =>
     {
         var task = OwnTask(run, member);
         var orchestrator = Find(run, TeamRoles.Orchestrator);
@@ -108,10 +111,11 @@ internal sealed partial class TeamEngine
                 }
                 TaskFlow.Block(task, question);
                 Say(run, member.Id, orchestrator?.Id ?? TeamParties.You, MessageKinds.Question, $"#{task.Number}: {question}");
-                Ask(run, InboxKinds.Question, task.Number, member.Id, question, forYou: orchestrator is null);
+                var offered = Offered(choices, recommended);
+                Ask(run, InboxKinds.Question, task.Number, member.Id, question, offered.Choices, offered.Recommended, forYou: orchestrator is null);
                 if (orchestrator is not null)
                 {
-                    Deliver(run, orchestrator, $"{member.Name} asks on #{task.Number}: {question} Answer with answer_builder, or pass_to_you.");
+                    Deliver(run, orchestrator, $"{member.Name} asks on #{task.Number}: {question}{TeamBriefs.ChoicesLine(offered.Choices, offered.Recommended)} Answer with answer_builder, or pass_to_you.");
                 }
                 return "Your question is asked. Wait: the answer is typed here.";
             case Outcomes.Failed:
@@ -139,7 +143,9 @@ internal sealed partial class TeamEngine
         var open = run.Inbox.LastOrDefault(i => i.Kind == InboxKinds.Question && i.Task == number && i.Answer is null)
             ?? throw new TeamRuleException($"#{number} has no open question.");
         open.Answer = "Passed on";
-        Ask(run, InboxKinds.Question, number, member.Id, question.Length > 0 ? question : open.Text, choices, recommended.Length > 0 ? recommended : null);
+        // Passed on without choices of its own, the builder's stay: you'd have only the question otherwise.
+        var offered = choices.Count > 0 ? Offered(choices, recommended) : new OfferedAnswers(open.Choices, open.Recommended);
+        Ask(run, InboxKinds.Question, number, member.Id, question.Length > 0 ? question : open.Text, offered.Choices, offered.Recommended);
         Say(run, member.Id, TeamParties.You, MessageKinds.Question, $"#{number}: {question}");
         return "It's with the user; their answer goes straight to the builder.";
     });
@@ -246,6 +252,17 @@ internal sealed partial class TeamEngine
                 break;
         }
     });
+
+    /// <summary>The answers a question offers, and the recommended one when it's one of them.</summary>
+    private sealed record OfferedAnswers(IReadOnlyList<string> Choices, string? Recommended);
+
+    /// <summary>The choices given, blank ones left out; a recommendation that isn't one of them is dropped.</summary>
+    private static OfferedAnswers Offered(IReadOnlyList<string>? choices, string recommended)
+    {
+        IReadOnlyList<string> kept = [.. (choices ?? []).Select(c => c.Trim()).Where(c => c.Length > 0)];
+        var trimmed = recommended.Trim();
+        return new OfferedAnswers(kept, kept.Contains(trimmed) ? trimmed : null);
+    }
 
     private void AnswerQuestion(TeamRun run, RunTask task, string answer, string by)
     {

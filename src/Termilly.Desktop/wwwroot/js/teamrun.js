@@ -274,7 +274,7 @@ function askHtml(run, item) {
           <div class="tm-ask-tools"><span class="tm-reply"><input class="field" data-tm-text="${id}" placeholder="A change, or a question about it" value="${draft}"><button class="btn" data-tm="${TEAM_ACTION.aboutPlan}" data-item="${id}">Send</button></span>
           <button class="btn primary" data-tm="${TEAM_ACTION.approve}">Approve the plan</button></div>`;
       case TEAM_INBOX.question:
-        return `<div class="tm-ask-tools">${item.choices.map(c => `<button class="btn${c === item.recommended ? ' primary' : ''}" data-tm="${TEAM_ACTION.answer}" data-item="${id}" data-choice="${escapeHtml(c)}">${escapeHtml(c)}</button>`).join('')}${reply('Your answer')}</div>`;
+        return `<div class="tm-ask-tools">${item.choices.length ? `<div class="team-choices">${item.choices.map(c => `<button class="btn${c === item.recommended ? ' primary' : ''}" data-tm="${TEAM_ACTION.answer}" data-item="${id}" data-choice="${escapeHtml(c)}">${escapeHtml(c)}</button>`).join('')}</div>` : ''}${reply('Your answer')}</div>`;
       case TEAM_INBOX.land:
         return `<div class="tm-ask-tools"><button class="btn primary" data-tm="${TEAM_ACTION.land}" data-task="${item.task}">Accept</button></div>`;
       case TEAM_INBOX.goal:

@@ -153,4 +153,29 @@ public sealed class TeamApiTests
         Assert.Equal("Last", _run.PlanQuestions[0].Recommended);
         Assert.Equal(["Ask", "Last"], _run.PlanQuestions[0].Choices);
     }
+
+    [Fact]
+    public void A_builders_choices_and_the_Orchestrators_come_whole_even_with_commas_in_them()
+    {
+        Call(ApiMethods.TeamPlan, new JsonObject { [ApiFields.Plan] = new JsonArray(new JsonObject { [ApiFields.Title] = "Writer" }) });
+        _engine.ApprovePlan(_run.Id);
+        _engine.MemberOpened(_run.Id, "b1", "p2");
+        string[] choices = ["Save next to the page, as page.md", "Ask for a folder, every time"];
+
+        var reply = _api.Handle(new JsonObject
+        {
+            [ApiFields.Method] = ApiMethods.TeamReport, [ApiFields.From] = "p2", [ApiFields.Outcome] = TeamEngine.Outcomes.Blocked,
+            [ApiFields.Question] = "Where should it save?", [ApiFields.Choices] = new JsonArray([.. choices.Select(c => JsonValue.Create(c))]),
+            [ApiFields.Recommended] = choices[1],
+        });
+        Assert.Null(reply.Error);
+        Assert.Equal(choices, _run.Inbox.Single(i => i.Answer is null).Choices);
+
+        Call(ApiMethods.TeamPass, new JsonObject
+        {
+            [ApiFields.Number] = 1, [ApiFields.Question] = "Where should the export save?",
+            [ApiFields.Choices] = """["In the page's folder, next to it", "Somewhere else, picked each time"]""",
+        });
+        Assert.Equal(["In the page's folder, next to it", "Somewhere else, picked each time"], _run.Inbox.Single(i => i.Answer is null).Choices);
+    }
 }

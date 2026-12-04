@@ -32,9 +32,9 @@ internal sealed class TeamApi(TeamEngine engine)
     {
         ApiMethods.TeamBoard => engine.Board(pane),
         ApiMethods.TeamPlan => engine.ProposePlan(pane, Plan(r), Text(r, ApiFields.Note), new PlanExtras(Lines(r, ApiFields.LeftOut), Questions(r))),
-        ApiMethods.TeamReport => engine.Report(pane, Text(r, ApiFields.Outcome), Text(r, ApiFields.Commit), Text(r, ApiFields.Summary), Text(r, ApiFields.Question)),
+        ApiMethods.TeamReport => engine.Report(pane, Text(r, ApiFields.Outcome), Text(r, ApiFields.Commit), Text(r, ApiFields.Summary), Text(r, ApiFields.Question), Lines(r, ApiFields.Choices), Text(r, ApiFields.Recommended)),
         ApiMethods.TeamAnswer => engine.AnswerBuilder(pane, Number(r), Text(r, ApiFields.Answer)),
-        ApiMethods.TeamPass => engine.PassToYou(pane, Number(r), Text(r, ApiFields.Question), List(r, ApiFields.Choices), Text(r, ApiFields.Recommended)),
+        ApiMethods.TeamPass => engine.PassToYou(pane, Number(r), Text(r, ApiFields.Question), Lines(r, ApiFields.Choices), Text(r, ApiFields.Recommended)),
         ApiMethods.TeamReview => engine.Review(pane, Text(r, ApiFields.Commit), Text(r, ApiFields.Verdict) == Approve, Text(r, ApiFields.Findings)),
         ApiMethods.TeamPost => engine.Post(pane, Text(r, ApiFields.To), Text(r, ApiFields.Text)),
         ApiMethods.TeamDone => Done(pane, SummaryOf(r)),

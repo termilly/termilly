@@ -89,14 +89,19 @@ internal static partial class Mcp
         yield return Tool(TeamToolNames.ReadBoard, "Shows your agent team: the goal, every task and its state, your task, what waits, and the latest messages.", Properties());
         var plan = PlanSchema();
         yield return Tool(TeamToolNames.ProposePlan, "Orchestrator: proposes the plan for the goal. The user reads all of it and approves it (answering your questions); then Termilly starts each task when what it waits on is accepted.", plan, [ApiFields.Plan]);
-        yield return Tool(TeamToolNames.ReportTask, "Builder or Designer: reports on your task. done (with the commit: it goes to review), blocked (with your question: you wait for the answer) or failed (why).",
-            Properties((ApiFields.Outcome, Types.String, "done, blocked or failed"), (ApiFields.Commit, Types.String, "The commit hash, for done"),
-                (ApiFields.Summary, Types.String, "What you did, or why it failed, in a line"), (ApiFields.Question, Types.String, "Your question, for blocked")), [ApiFields.Outcome]);
+        var report = Properties((ApiFields.Outcome, Types.String, "done, blocked or failed"), (ApiFields.Commit, Types.String, "The commit hash, for done"),
+            (ApiFields.Summary, Types.String, "What you did, or why it failed, in a line"), (ApiFields.Question, Types.String, "Your question, for blocked"),
+            (ApiFields.Recommended, Types.String, "For blocked: the choice you recommend, word for word"));
+        report[ApiFields.Choices] = ListOf(Types.String, WholeChoices);
+        yield return Tool(TeamToolNames.ReportTask, "Builder or Designer: reports on your task. done (with the commit: it goes to review), blocked (with your question, the answers you'd offer and the one you recommend: you wait for the answer) or failed (why).",
+            report, [ApiFields.Outcome]);
         yield return Tool(TeamToolNames.AnswerBuilder, "Orchestrator: answers a builder's question, when the goal, the plan or earlier answers settle it.",
             Properties((ApiFields.Number, Types.Integer, TaskNumber), (ApiFields.Answer, Types.String, "The answer")), [ApiFields.Number, ApiFields.Answer]);
+        var pass = Properties((ApiFields.Number, Types.Integer, TaskNumber), (ApiFields.Question, Types.String, "The question, as the user should read it"),
+            (ApiFields.Recommended, Types.String, "The choice you recommend, word for word"));
+        pass[ApiFields.Choices] = ListOf(Types.String, PassedChoices);
         yield return Tool(TeamToolNames.PassToYou, "Orchestrator: passes a builder's question to the user, with choices and your recommendation. Their answer goes straight to the builder.",
-            Properties((ApiFields.Number, Types.Integer, TaskNumber), (ApiFields.Question, Types.String, "The question, as the user should read it"),
-                (ApiFields.Choices, Types.String, "Choices, comma-separated"), (ApiFields.Recommended, Types.String, "The choice you recommend")), [ApiFields.Number, ApiFields.Question]);
+            pass, [ApiFields.Number, ApiFields.Question]);
         yield return Tool(TeamToolNames.ReviewTask, "Reviewer: your verdict on the commit you were given: approve, or send_back with what must change.",
             Properties((ApiFields.Commit, Types.String, "The commit you reviewed"), (ApiFields.Verdict, Types.String, "approve or send_back"), (ApiFields.Findings, Types.String, "What must change, in short lines")), [ApiFields.Commit, ApiFields.Verdict]);
         yield return Tool(TeamToolNames.PostMessage, "A note to another member of your team, typed into its terminal when its turn ends.",
@@ -106,6 +111,8 @@ internal static partial class Mcp
 
     /// <summary>How a task is named to a team tool.</summary>
     private const string TaskNumber = "The task's number from read_board";
+    private const string WholeChoices = "For blocked: the answers to pick from, each a whole sentence that reads right without the question (not a letter)";
+    private const string PassedChoices = "The answers to pick from, each a whole sentence; leave it out to keep the builder's";
 
     /// <summary>looks_done's summary: the verdict, whether the goal is met, a sentence per task, what was noticed.</summary>
     private static JsonObject LooksDoneProperties()
