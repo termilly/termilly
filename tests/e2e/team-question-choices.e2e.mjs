@@ -49,8 +49,8 @@ const shown = (where, text) => app.eval((t, where, text) => {
   };
 }, where, text);
 
-/** What's shown, once every choice is there; null until then. @param {any} seen */
-const withChoices = seen => (seen?.choices.length === CHOICES.length ? seen : null);
+/** What's shown, once the question is drawn with every choice; null until then. @param {any} seen */
+const withChoices = seen => (seen?.drawn && seen.choices.length === CHOICES.length ? seen : null);
 
 before(async () => {
   app = await startApp({ name: 'team-question-choices' });
