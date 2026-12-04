@@ -2,7 +2,7 @@
 // (src/Termilly.Desktop/wwwroot/js/barplace.js). Run with: node --test tests/js/barplace.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { placeOf, seeded, sameSpot, inOrder, passing, sequenceOf, besideIn, lastIn, pastAt } from '../../src/Termilly.Desktop/wwwroot/js/barplace.js';
+import { placeOf, seeded, formerPlace, sameSpot, inOrder, passing, sequenceOf, besideIn, lastIn, pastAt } from '../../src/Termilly.Desktop/wwwroot/js/barplace.js';
 
 test('a group never moved is at the top, right of the search box, at its end', () => {
   assert.deepEqual(placeOf({}), { side: 'top', beside: 'right', at: 1 });
@@ -25,6 +25,18 @@ test('a button with no place of its own starts where the rest are, spelled out',
   assert.equal(seeded(own, rest), own);
 });
 
+
+test('a group with no place yet takes the first valid place its buttons had when they moved alone', () => {
+  const places = { newTerminal: { side: 'nowhere' }, splitRight: { side: 'left', at: 0.2 }, splitDown: { side: 'bottom' } };
+  assert.deepEqual(formerPlace(places, ['newTerminal', 'splitRight', 'splitDown']), { side: 'left', at: 0.2 });
+  assert.deepEqual(formerPlace({ ...places, newTerminal: { side: 'right' } }, ['newTerminal', 'splitRight', 'splitDown']), { side: 'right' });
+  assert.equal(formerPlace({}, ['newTerminal']), undefined);
+  assert.equal(formerPlace(undefined, ['newTerminal']), undefined);
+  const former = formerPlace(places, ['newTerminal', 'splitRight', 'splitDown']);
+  assert.deepEqual(seeded({}, former ?? { side: 'top' }), { side: 'left', beside: 'right', at: 0.2 });
+  const own = { side: 'bottom', at: 0.1 };
+  assert.equal(seeded(own, former), own);
+});
 test('on a fresh profile the seeded place stays its own after the rest move and the app restarts', () => {
   // First start: nothing saved for either.
   const button = seeded({}, {});

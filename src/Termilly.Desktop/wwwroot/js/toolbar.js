@@ -12,7 +12,7 @@ import { state, persist } from './store.js';
 import { showMenu, closeAll } from './popups.js';
 import { scheduleFit } from './terminals.js';
 import { find, targetOf, isAcross, nearestEdge, swallowNextClick, DOCK_SIDE } from './dom.js';
-import { BESIDE, DEFAULT_AT, LEFT_AT, fraction, placeOf, seeded, sameSpot, inOrder, passing, sequenceOf,
+import { BESIDE, DEFAULT_AT, LEFT_AT, fraction, placeOf, seeded, formerPlace, sameSpot, inOrder, passing, sequenceOf,
   besideIn, lastIn, pastAt } from './barplace.js';
 
 /** @typedef {import('./barplace.js').BarPlace} BarPlace */
@@ -40,7 +40,14 @@ const TIGHT = 'tight';
  * The groups besides the rest, by their names in the saved places (store.js toolPlaces) and their ids: New terminal
  * with the two splits, which always move together.
  */
-const TOOLS = Object.freeze([['terminal', '#terminal-tools']]);
+const TERMINAL = 'terminal';
+const TOOLS = Object.freeze([[TERMINAL, '#terminal-tools']]);
+/**
+ * The names its buttons' places were saved under when each moved alone, the one to start from first: an upgraded
+ * profile's group starts where they were, not where the rest are.
+ * @type {Readonly<Record<string, readonly string[]>>}
+ */
+const FORMER_NAMES = Object.freeze({ [TERMINAL]: Object.freeze(['newTerminal', 'splitRight', 'splitDown']) });
 
 /** The rest's name in the saved order of the groups (store.js toolOrder). */
 const REST = 'rest';
@@ -379,12 +386,15 @@ export function setToolbarHost(to) {
 }
 
 /**
- * Puts them where they were left (main.js, once the saved state is in). A button with no place of its own yet
- * (settings from before it could move alone) starts where the rest are, and that's saved as its own.
+ * Puts them where they were left (main.js, once the saved state is in). A group with no place of its own yet (settings
+ * from before it could move alone) starts where its buttons were when they moved alone, or else where the rest are, and
+ * that's saved as its own.
  */
 export function initToolbar() {
   const unplaced = bars.filter(b => b.tool !== null && !b.saved?.side);
-  for (const b of unplaced) b.saved = seeded(b.saved, state.toolbar);
+  for (const b of unplaced) {
+    b.saved = seeded(b.saved, formerPlace(state.toolPlaces, FORMER_NAMES[b.name] ?? []) ?? state.toolbar);
+  }
   state.toolOrder = sequence();
   put();
   slide();

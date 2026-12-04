@@ -190,6 +190,47 @@ step('Minimal takes both groups into its dock and Normal gives them back', async
   assert.deepEqual(spots(await where()), was);
 });
 
+/**
+ * Starts over as a profile saved before the three moved together: their old places and the rest's, but none for the
+ * group; then saved and the app restarted.
+ * @param {Record<string, any>} toolPlaces
+ * @param {Record<string, any>} toolbar
+ */
+async function upgradeFrom(toolPlaces, toolbar) {
+  await app.eval(async (t, toolPlaces, toolbar) => {
+    const { state } = await t.import('store.js');
+    state.toolPlaces = toolPlaces;
+    state.toolbar = toolbar;
+    state.toolOrder = [];
+    (await t.import('toolbar.js')).initToolbar();
+  }, toolPlaces, toolbar);
+  await saveNow();
+  const { dataDir } = app;
+  await app.stop({ keepData: true });
+  await start(dataDir);
+}
+
+step('upgraded, the three start where they were docked, not where the rest are, and stay there', async () => {
+  const left = { side: 'left', at: 0 };
+  await upgradeFrom({ newTerminal: left, splitRight: left, splitDown: left }, { side: 'top', beside: 'right', at: 1 });
+  const now = spots(await where());
+  assert.equal(now[TERM], `${STRIP}/left`);
+  assert.equal(now[MAIN], `${TITLE_RIGHT}/top`);
+});
+
+step('upgraded from differing old places, New terminal\'s wins, or the first split\'s with a valid one', async () => {
+  await upgradeFrom({ newTerminal: { side: 'bottom' }, splitRight: { side: 'left' }, splitDown: { side: 'right' } }, { side: 'top' });
+  assert.equal(spots(await where())[TERM], `${STRIP}/bottom`);
+  await upgradeFrom({ newTerminal: { side: 'nowhere' }, splitRight: { side: 'right' }, splitDown: { side: 'left' } }, { side: 'top' });
+  assert.equal(spots(await where())[TERM], `${STRIP}/right`);
+});
+
+step('a place saved for the group itself wins over the old ones', async () => {
+  const left = { side: 'left', at: 0 };
+  await upgradeFrom({ terminal: { side: 'bottom', at: 0.5 }, newTerminal: left, splitRight: left, splitDown: left }, { side: 'top' });
+  assert.equal(spots(await where())[TERM], `${STRIP}/bottom`);
+});
+
 step('on a fresh profile, moving the rest first leaves the three where they were after a restart', async () => {
   await app.stop({ failed });
   await start();
