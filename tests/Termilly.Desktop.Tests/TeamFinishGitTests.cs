@@ -279,4 +279,32 @@ public sealed class TeamFinishGitTests : IDisposable
         Assert.Throws<TeamRuleException>(() => _finish.Merge(Repo, "main", "team/x", "Merge team/x"));
         Assert.Equal("mine", File.ReadAllText(Path.Combine(Repo, ".env")));
     }
+
+    [Theory]
+    [InlineData("add")]
+    [InlineData("add -N")]
+    public void Changes_added_to_git_in_your_folder_but_not_committed_are_named_before_the_merge(string add)
+    {
+        Commit(_landing, "team.txt", "team's");
+        File.WriteAllText(Path.Combine(Repo, "mine.txt"), "mine");
+        Git(Repo, [.. add.Split(' '), "mine.txt"]);
+
+        var why = _finish.CanMerge(Repo, "main", "team/x");
+
+        Assert.False(why.Ok);
+        Assert.Contains("aren't committed", why.Why, StringComparison.Ordinal);
+        Assert.Throws<TeamRuleException>(() => _finish.Merge(Repo, "main", "team/x", "Merge team/x"));
+    }
+
+    [Fact]
+    public void A_file_you_changed_but_didnt_add_doesnt_stop_the_merge()
+    {
+        Commit(_landing, "team.txt", "team's");
+        File.WriteAllText(Path.Combine(Repo, "readme.md"), "edited");
+
+        Assert.True(_finish.CanMerge(Repo, "main", "team/x").Ok);
+        _finish.Merge(Repo, "main", "team/x", "Merge team/x");
+
+        Assert.Equal("edited", File.ReadAllText(Path.Combine(Repo, "readme.md")));
+    }
 }
