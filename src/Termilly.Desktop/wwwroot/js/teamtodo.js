@@ -1,11 +1,13 @@
 // @ts-check
 // Implement with a team (To do's Implement card, a GitHub issue's): the task's text is the run's goal, its folder the
-// run's, and the run belongs to the task, so its plan shows there as steps, ticked as they're accepted.
+// run's, and the run belongs to the task, so its plan shows there as steps, ticked as they're accepted. Many tasks
+// implemented with a team get a run each.
 
 import { showToast, TOAST } from './toasts.js';
 import { state, saveNow, emit, EVENTS } from './store.js';
 import { teams, startRun, goalOfTask } from './teamstate.js';
 import { SECTION } from './settings/page.js';
+import { openRunWindow } from './teamrunwindows.js';
 
 /** The teams Implement offers, by name. */
 export const teamChoices = () => teams.list.map(t => ({ id: t.id, name: t.name }));
@@ -14,19 +16,57 @@ export const teamChoices = () => teams.list.map(t => ({ id: t.id, name: t.name }
 export const manageTeams = () => emit(EVENTS.openSettings, SECTION.teams);
 
 /**
- * Starts a team run on a To do task, in the workspace the task's list is in, then shows its page.
- * @param {{ team: string, task: TodoTask, owner: string, folder: string | null | undefined, server?: string | null }} start
+ * Where a team run on To do tasks starts: the team, the list's owner (a workspace or terminal), its folder and SSH host.
+ * @typedef {{ team: string, owner: string, folder: string | null | undefined, server?: string | null }} TeamPlace
  */
-export async function implementWithTeam({ team, task, owner, folder, server }) {
-  if (server) return showToast({ text: 'Teams work on this computer only for now', state: TOAST.failed });
-  if (!folder) return showToast({ text: 'This list has no folder to work in', state: TOAST.failed });
+
+/**
+ * Starts a team run on a To do task, in the workspace the task's list is in, then shows its page.
+ * @param {TeamPlace & { task: TodoTask }} start
+ */
+export async function implementWithTeam(start) {
+  const run = await startTeamRun(start);
+  if (run) emit(EVENTS.openRun, run);
+}
+
+/**
+ * Starts a team run on each of these tasks, one run each, and opens each run that starts in a window of its own, so
+ * they're all in view at once (where no window can open, on the main window's page). A place no team can work in says
+ * so once.
+ * @param {TeamPlace & { tasks: readonly TodoTask[] }} start
+ */
+export async function implementAllWithTeam({ tasks, ...place }) {
+  if (!tasks.length || !canStart(place)) return;
+  for (const task of tasks) {
+    const run = await startTeamRun({ ...place, task });
+    if (run && !openRunWindow(run)) emit(EVENTS.openRun, run);
+  }
+}
+
+/**
+ * Whether a team can work where a list is; if not, it says why.
+ * @param {TeamPlace} place
+ */
+function canStart({ folder, server }) {
+  if (server) showToast({ text: 'Teams work on this computer only for now', state: TOAST.failed });
+  else if (!folder) showToast({ text: 'This list has no folder to work in', state: TOAST.failed });
+  return !server && !!folder;
+}
+
+/**
+ * Starts a team run on a To do task; its id, or null when it didn't start (saying why).
+ * @param {TeamPlace & { task: TodoTask }} start
+ * @returns {Promise<string | null>}
+ */
+async function startTeamRun({ team, task, owner, folder, server }) {
+  if (!canStart({ team, owner, folder, server }) || !folder) return null;
   const goal = goalOfTask(task);
   saveNow(); // the host keeps To do lists: it needs this task before the plan comes
   try {
     const workspace = state.workspaces.find(w => w.id === owner)?.id ?? state.tabs.get(owner)?.wsId ?? state.activeId;
-    const run = await startRun({ teamId: team, goal, folder, workspace, todoTask: task.id, todoOwner: owner });
-    if (run) emit(EVENTS.openRun, run);
+    return (await startRun({ teamId: team, goal, folder, workspace, todoTask: task.id, todoOwner: owner })) || null;
   } catch (e) {
     showToast({ text: `Not started: ${/** @type {Error} */ (e).message}`, state: TOAST.failed });
+    return null;
   }
 }

@@ -404,6 +404,9 @@ function replyPrompt(task, sub, end) {
   return `Work on this task from my To do list: '${oneLine(task.text)}'.${notes ? ` Details: ${notes}` : ''}${steps.length ? ` Steps: ${steps.join(' ')}.` : ''}${end}`;
 }
 
+/** Implement's name, on its buttons and in the menus. */
+export const IMPLEMENT_LABEL = 'Implement';
+
 /**
  * What a status is called.
  * @type {Readonly<Record<string, string>>}

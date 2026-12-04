@@ -5,7 +5,7 @@
 // goes out into a window of its own and back, where what waits on you shows on the page itself.
 
 import { state, on, emit, EVENTS } from './store.js';
-import { byId, find, targetOf, WORKSPACE_ID } from './dom.js';
+import { byId, targetOf, WORKSPACE_ID } from './dom.js';
 import { setFront, restoreFocus } from './panes.js';
 import { detach, closeWindow, focusWindow, isDetached, setWindowTitle } from './windows.js';
 import { loadTeams, runById, workspaceOfRun } from './teamstate.js';
@@ -13,21 +13,19 @@ import { drawRun, clickRun, keepDraft, pickFinish, runTopHtml, PAGE_ACT } from '
 import { RUN_STATE } from './constants.js';
 import { drawStart, clickStart, inputStart, drawPickList, startTopHtml } from './teamstart.js';
 import { showMember } from './teamterminals.js';
+import { focusRunWindow } from './teamrunwindows.js';
+import { makeRunPage } from './teamrunview.js';
 
 /** Its window, when it's out in one (js/windows.js). */
 const WINDOW_KEY = 'teamrun';
 const START_TITLE = 'New team run';
 
-const page = document.createElement('section');
-page.className = 'team-page';
-page.hidden = true;
-page.innerHTML = '<div class="files-head tm-top"><div class="tm-top-own"></div></div><div class="tm-main" tabindex="-1"></div>';
+/**
+ * The page; its bar, in a window of its own that window's title bar, with its buttons added at its end (js/windows.js);
+ * what the page itself draws in its bar; and its main part.
+ */
+const { page, bar, top, main } = makeRunPage(document);
 byId(WORKSPACE_ID).append(page);
-/** The page's bar: in a window of its own, that window's title bar, with its buttons added at its end (js/windows.js). */
-const bar = find(page, '.tm-top');
-/** What the page itself draws in its bar. */
-const top = find(bar, '.tm-top-own');
-const main = find(page, '.tm-main');
 
 /**
  * What the page shows: a run (its id), or a new run's form for a workspace (its id); nothing when it shows nothing.
@@ -111,10 +109,10 @@ function leave() {
 }
 
 /**
- * Opens a run's page.
+ * Opens a run's page; a run in a window of its own (js/teamrunwindows.js) has its window brought to the front instead.
  * @param {string} run
  */
-export const openRun = run => show({ run });
+export const openRun = run => void (focusRunWindow(run) || show({ run }));
 
 /**
  * Opens the start page for a new run in a workspace.
