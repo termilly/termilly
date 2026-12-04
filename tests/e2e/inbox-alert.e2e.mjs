@@ -103,6 +103,18 @@ step('a click on the peek opens the center, and the tab goes while it\'s open', 
   await until(async () => !(await edge()).shown, 'gone in Normal');
 });
 
+step('with Open on new notifications, something that needs you opens the center, leaving the keys where they were', async () => {
+  await app.eval(async t => {
+    (await t.import('preferences.js')).updateSettings('notifications', { openCenter: true });
+    t.$('.pane .xterm textarea').focus();
+  });
+  await agentSays('ends', { state: 'error', reason: 'Out of memory', unread: true });
+  await app.waitFor('#inbox.inbox-panel:not([hidden])');
+  assert.equal(await app.eval(t => t.$("#inbox").contains(globalThis.document.activeElement)), false, 'the terminal keeps the keys');
+  await app.click('[data-inbox="close"]');
+  await app.eval(async t => (await t.import('preferences.js')).updateSettings('notifications', { openCenter: false }));
+});
+
 step('closing a terminal takes what it asked away, and keeps what it failed in Errors', async () => {
   const says = detail => app.eval(async (t, d) => (await t.import('inbox.js')).allNotes().notes.some(n => n.detail === d), detail);
   await agentSays('fails', { state: 'error', reason: 'Disk full', unread: true });
