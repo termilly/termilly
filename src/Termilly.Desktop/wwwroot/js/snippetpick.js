@@ -16,6 +16,7 @@ import { byId, find, field, targetOf } from './dom.js';
 import { globalSnippets, editSnippet, THIS_COMPUTER } from './snippets.js';
 import { SOURCE, REPO_FILE, LAYOUT_FILE, taskFiles, repoOfTab, folderOfTab, loadRepo } from './reposnippets.js';
 import { runAny, RUN_MODE } from './taskrun.js';
+import { cursorAfterKey, markRow } from './listcursor.js';
 
 /** @typedef {import('./reposnippets.js').ListedSnippet} ListedSnippet */
 /** @typedef {{ key: string, title: string, file: string, rows: ListedSnippet[], empty?: string }} Group */
@@ -192,10 +193,12 @@ input.addEventListener('input', () => {
 });
 
 input.addEventListener('keydown', e => {
-  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+  const next = cursorAfterKey(pick.cursor, pick.shown.length, e.key);
+  if (next !== null) {
     e.preventDefault();
-    pick.cursor = Math.max(0, Math.min(pick.shown.length - 1, pick.cursor + (e.key === 'ArrowDown' ? 1 : -1)));
-    render();
+    // Only the mark moves: drawing the list again and placing it again on every key made it flash.
+    pick.cursor = next;
+    markRow(/** @type {NodeListOf<HTMLElement>} */ (listEl.querySelectorAll(ROW)), next, SELECTED);
   } else if (e.key === 'Enter') {
     e.preventDefault();
     const q = input.value.trim();
