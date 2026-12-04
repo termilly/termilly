@@ -45,7 +45,29 @@ for (const [view, draw] of views) {
     const el = host();
     draw(el, runOf('Show the title', 'Show the title.\nAnd the <goal> under it'));
     assert.match(el.innerHTML, /<div class="tm-intro"><div class="tm-intro-title">Show the title<\/div>/);
-    assert.match(el.innerHTML, /<div class="tm-intro-goal" data-run="r1">Show the title.\nAnd the &lt;goal&gt; under it<\/div>/);
+    assert.match(el.innerHTML, /<div class="tm-intro-goal" data-run="r1">And the &lt;goal&gt; under it<\/div>/);
+  });
+
+  test(`${view} says the title once: the goal's first line, when it is the title, is not repeated`, () => {
+    const el = host();
+    draw(el, runOf('The Goal Page - Teams', 'The Goal Page - Teams:\nShow the original title'));
+    assert.match(el.innerHTML, /<div class="tm-intro-goal" data-run="r1">Show the original title<\/div>/);
+    assert.equal(el.innerHTML.split('The Goal Page - Teams').length, 2);
+  });
+
+  test(`${view} shows a long title in full, once, though the run's name is cut short`, () => {
+    const long = 'Show the whole title of a To do task that is longer than a run name';
+    const el = host();
+    draw(el, runOf(long.slice(0, 48).trimEnd(), `${long}:\nAnd what to do`));
+    assert.match(el.innerHTML, new RegExp(`<div class="tm-intro-title">${long}</div>`));
+    assert.match(el.innerHTML, /data-run="r1">And what to do<\/div>/);
+  });
+
+  test(`${view} shows the whole goal under a title it doesn't start with`, () => {
+    const el = host();
+    draw(el, runOf('Other', 'Fix the bar\nand the menu'));
+    assert.match(el.innerHTML, /<div class="tm-intro-title">Other<\/div>/);
+    assert.match(el.innerHTML, /data-run="r1">Fix the bar\nand the menu<\/div>/);
   });
 
   test(`${view} shows the title alone when the goal says no more`, () => {

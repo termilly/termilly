@@ -141,14 +141,17 @@ export function drawMap(el, run, seen, youAsked) {
 }
 
 /**
- * What the run is about, over its Map and Line: its title, and its goal when that says more than the title (the host
- * names a run by its goal's first line).
+ * What the run is about, over its Map and Line: its title, and under it what its goal says besides. The host names a
+ * run by its goal's first line, cut short (TeamEngine.NameOf), so the title is that line in full and it isn't repeated.
  * @param {import('./teamstate.js').TeamRun} run
  */
 function introHtml(run) {
-  const goal = run.goal.trim();
-  const more = goal.replace(/[.:]+$/, '') !== run.name;
-  return `<div class="tm-intro"><div class="tm-intro-title">${escapeHtml(run.name)}</div>${more ? `<div class="${INTRO_GOAL}" data-run="${escapeHtml(run.id)}">${escapeHtml(goal)}</div>` : ''}</div>`;
+  const [first, ...rest] = run.goal.trim().split('\n');
+  const line = first.trim().replace(/[.:]+$/, '');
+  const named = line.startsWith(run.name);
+  const title = named ? line : run.name;
+  const goal = (named ? rest.join('\n') : run.goal).trim();
+  return `<div class="tm-intro"><div class="tm-intro-title">${escapeHtml(title)}</div>${goal ? `<div class="${INTRO_GOAL}" data-run="${escapeHtml(run.id)}">${escapeHtml(goal)}</div>` : ''}</div>`;
 }
 
 /**
