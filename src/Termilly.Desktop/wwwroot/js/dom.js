@@ -352,8 +352,8 @@ export function typeInto(box, text) {
  */
 export function fullNameWhenCut(name, hovered = name) {
   hovered.addEventListener('mouseenter', () => {
-    // An empty title would hide an outer element's own tooltip (the header's "Opened from"), so it's taken away.
-    if (name.scrollWidth > name.clientWidth) hovered.title = name.textContent ?? '';
-    else hovered.removeAttribute('title');
+    // An empty title, not none: none would let an outer element's tooltip (the header's "Opened from") show over a
+    // name that fits. The rest of the header still shows that one.
+    hovered.title = name.scrollWidth > name.clientWidth ? name.textContent ?? '' : '';
   });
 }
