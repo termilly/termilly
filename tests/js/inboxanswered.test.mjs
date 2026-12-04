@@ -104,6 +104,16 @@ test('other notes stay after their agent moved on', () => {
   assert.deepEqual(withoutAnswered([done], () => 't2:working:300'), [done]);
 });
 
+test('a Needs you row leaves once its agent goes on, however it was answered', () => {
+  const asked = { key: 't3:attention:100', tabId: 't3', permission: false, status: 'needs' };
+  assert.deepEqual(withoutAnswered([asked], () => 't3:working:200'), []);
+});
+
+test('a Needs you row stays when its terminal is only looked at (the bell seen, the agent idle)', () => {
+  const asked = { key: 't3:attention:100', tabId: 't3', permission: false, status: 'needs' };
+  assert.deepEqual(withoutAnswered([asked], () => 't3:idle:100'), [asked]);
+});
+
 test('a prompt\'s choices are counted from its last one, under the reply above it', () => {
   assert.equal(highestChoice(YES_ALWAYS_NO), 3);
   assert.equal(highestChoice(YES_NO), 2);

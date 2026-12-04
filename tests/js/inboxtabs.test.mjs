@@ -1,28 +1,30 @@
-// Tests for which tabs the notification center shows (src/Termilly.Desktop/wwwroot/js/inboxtabs.js).
-// Run with: node --test tests/js/inboxtabs.test.mjs
+// Tests for the notification center's tabs (src/Termilly.Desktop/wwwroot/js/inboxtabs.js): All, Needs you, Done and
+// Errors, and what each counts. Run with: node --test tests/js/inboxtabs.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-const { INBOX_TAB, tabsShown, shownTab } = await import('../../src/Termilly.Desktop/wwwroot/js/inboxtabs.js');
+const { INBOX_TAB, shownTab, tabsHtml } = await import('../../src/Termilly.Desktop/wwwroot/js/inboxtabs.js');
 
-test('with no team run live there are no tabs, so no Teams tab', () => {
-  assert.equal(tabsShown(0), false);
+test('the tab picked is shown', () => {
+  for (const tab of Object.values(INBOX_TAB)) assert.equal(shownTab(tab), tab);
 });
 
-test('a live team run brings the tabs back', () => {
-  assert.equal(tabsShown(1), true);
+test('nothing picked yet, or the old Terminals and Teams tabs, show All', () => {
+  assert.equal(shownTab(undefined), INBOX_TAB.all);
+  assert.equal(shownTab('terminals'), INBOX_TAB.all);
+  assert.equal(shownTab('teams'), INBOX_TAB.all);
 });
 
-test('Teams picked while no run is live shows Terminals', () => {
-  assert.equal(shownTab(INBOX_TAB.teams, 0), INBOX_TAB.terminals);
+test('the tabs in order, the one shown marked', () => {
+  const html = tabsHtml(INBOX_TAB.done, { needs: 0, done: 0, errors: 0 });
+  assert.deepEqual([...html.matchAll(/data-inbox-tab="([^"]+)"/g)].map(m => m[1]), [INBOX_TAB.all, INBOX_TAB.needs, INBOX_TAB.done, INBOX_TAB.errors]);
+  assert.match(html, /class="on" data-inbox-tab="done"/);
+  assert.doesNotMatch(html, /tm-need|inbox-tab-n/);
 });
 
-test('Teams picked while a run is live shows Teams', () => {
-  assert.equal(shownTab(INBOX_TAB.teams, 2), INBOX_TAB.teams);
-});
-
-test('Terminals, or nothing picked yet, shows Terminals', () => {
-  assert.equal(shownTab(INBOX_TAB.terminals, 1), INBOX_TAB.terminals);
-  assert.equal(shownTab(undefined, 1), INBOX_TAB.terminals);
-  assert.equal(shownTab(undefined, 0), INBOX_TAB.terminals);
+test('Needs you shows its count in amber; Done and Errors their unread in grey', () => {
+  const html = tabsHtml(INBOX_TAB.all, { needs: 4, done: 3, errors: 1 });
+  assert.match(html, /Needs you <span class="tm-need">4<\/span>/);
+  assert.match(html, /Done <span class="inbox-tab-n">3<\/span>/);
+  assert.match(html, /Errors <span class="inbox-tab-n">1<\/span>/);
 });
