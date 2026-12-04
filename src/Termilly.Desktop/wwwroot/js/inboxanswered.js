@@ -65,6 +65,19 @@ export function highestChoice(lines) {
 }
 
 /**
+ * When the agent began asking what it asks now: a report that still needs input (Claude Code's Notification after its
+ * PermissionRequest, the poll's) asks the same question, so keeps the time; one after anything else asks anew.
+ * @param {{ state: string, askedAt?: number | null } | null | undefined} before what the agent said last
+ * @param {string} state what it says now
+ * @param {number} now
+ * @returns {number | null} null while it doesn't need input
+ */
+export function askedSince(before, state, now) {
+  if (state !== AGENT_STATE.needsInput) return null;
+  return before?.state === AGENT_STATE.needsInput && before.askedAt ? before.askedAt : now;
+}
+
+/**
  * A note's key: the terminal, its agent's state and when it said it.
  * @param {{ id: string, agent?: AgentInfo | null }} tab
  */

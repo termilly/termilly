@@ -10,7 +10,7 @@ globalThis.document = /** @type {any} */ ({ documentElement: { dataset: {} }, ad
 globalThis.localStorage = /** @type {any} */ ({ getItem: () => null, setItem() {} });
 globalThis.addEventListener = () => {};
 
-const { asksPermission, afterInput, highestChoice, noteKey, withoutAnswered } = await import('../../src/Termilly.Desktop/wwwroot/js/inboxanswered.js');
+const { asksPermission, afterInput, askedSince, highestChoice, noteKey, withoutAnswered } = await import('../../src/Termilly.Desktop/wwwroot/js/inboxanswered.js');
 const { AGENT_STATE, CLAUDE_TOOL } = await import('../../src/Termilly.Desktop/wwwroot/js/constants.js');
 
 const ENTER = '\r';
@@ -171,4 +171,15 @@ test('typing at a bell answers it: idle, and its Needs you row goes', () => {
   const asked = { key: 't3:attention:100', tabId: 't3', permission: false, status: 'needs' };
   assert.deepEqual(afterInput({ state: AGENT_STATE.attention, at: 100 }, 'x'), { state: AGENT_STATE.idle, replied: true });
   assert.deepEqual(withoutAnswered([asked], () => 't3:idle:100', () => true), []);
+});
+
+test('a question keeps when it was asked through the reports that follow it, so its Preview can still answer it', () => {
+  const LATER = ASKED_AT + 5;
+  const asked = { state: AGENT_STATE.needsInput, askedAt: askedSince(null, AGENT_STATE.needsInput, ASKED_AT) };
+  assert.equal(asked.askedAt, ASKED_AT);
+  // Claude Code's Notification hook reports needs input again a moment after its PermissionRequest: the same question.
+  assert.equal(askedSince(asked, AGENT_STATE.needsInput, LATER), ASKED_AT);
+  // Answered, then asked again: a new question.
+  assert.equal(askedSince(asked, AGENT_STATE.working, LATER), null);
+  assert.equal(askedSince({ state: AGENT_STATE.working, askedAt: null }, AGENT_STATE.needsInput, LATER), LATER);
 });
