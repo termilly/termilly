@@ -85,7 +85,7 @@ step('the workspace rows keep their elements while a run changes', async () => {
   assert.deepEqual(await app.eval(() => globalThis.churn), []);
 });
 
-step('a member\'s finished turn and idle ping send no notification or phone alert; what it asks does', async () => {
+step('a member\'s finished turn sends no notification or phone alert; what it asks does', async () => {
   const sent = () => app.eval(() => globalThis.alertsSent);
   await app.eval(async t => {
     const { state, emit, EVENTS } = await t.import('store.js');
@@ -106,10 +106,7 @@ step('a member\'s finished turn and idle ping send no notification or phone aler
       emit(EVENTS.tab, tab);
     };
   });
-  await app.eval(() => {
-    globalThis.memberSays({ state: 'done', message: 'Turn over', unread: true });
-    globalThis.memberSays({ state: 'attention', message: 'Claude is waiting for your input' });
-  });
+  await app.eval(() => globalThis.memberSays({ state: 'done', message: 'Turn over', unread: true }));
   assert.deepEqual(await sent(), []);
   await app.eval(() => globalThis.memberSays({ state: 'needs-input', tool: 'Bash', target: 'rm -rf build' }));
   await until(async () => (await sent()).includes('phone:alert'), 'what it asks goes to the phone');

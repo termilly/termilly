@@ -57,7 +57,7 @@ export const playQuitSound = () => playSound(state.settings.notifications.soundQ
 
 on(EVENTS.agent, tab => {
   const agent = tab.agent;
-  // A team member's finished turn or idle ping is its team's business: no sound, as no notification.
+  // A team member's finished turn is its team's business: no sound, as no notification.
   const setting = agent && statusOf(agent.state, !!tab.team) !== null ? FOR_STATE[agent.state] : undefined;
   if (!setting || isInView(tab) || Date.now() - startedAt < QUIET_AT_START_MS) return;
   const news = `${agent.state}@${agent.at}`;

@@ -26,14 +26,14 @@ const DATE_FORMAT = Object.freeze({ weekday: 'short', day: 'numeric', month: 'sh
  */
 
 /**
- * The group an agent's state goes in; null when it's no news. A team member's finished turn and its idle ping are its
- * team's business (the run adds a row when a task is accepted, and wakes or reminds its members), but what it asks
- * and its errors are the user's. Desktop notifications, the phones and sounds go by the same (js/notify.js, js/sounds.js).
+ * The group an agent's state goes in; null when it's no news. A team member's finished turn is its team's business
+ * (the run adds a row when a task is accepted, and says when its goal looks done), but what it asks, its alerts and its
+ * errors are the user's. Desktop notifications, the phones and sounds go by the same (js/notify.js, js/sounds.js).
  * @param {string | undefined} state
  * @param {boolean} teamMember
  */
 export function statusOf(state, teamMember) {
-  if (state === AGENT_STATE.needsInput || (state === AGENT_STATE.attention && !teamMember)) return STATUS.needs;
+  if (state === AGENT_STATE.needsInput || state === AGENT_STATE.attention) return STATUS.needs;
   if (state === AGENT_STATE.error) return STATUS.error;
   if (state === AGENT_STATE.done && !teamMember) return STATUS.done;
   return null;
