@@ -105,8 +105,11 @@ export function isLive(n) {
 /** The terminals' notes, newest first: what needs the user, then the history. */
 const terminalNotes = () => [...asks, ...history].filter(n => n.tabId !== null);
 
-/** The notification center for the phones (js/phone.js): each note's terminal, what it said, when, and whether it's still news. */
-export const notesForPhone = () => terminalNotes().filter(hasTerminal)
+/**
+ * The notification center for the phones (js/phone.js): each note's terminal, what it said, when, and whether it's
+ * still news. Only what needs the user and what's unread: the phone counts them, and the history is kept here.
+ */
+export const notesForPhone = () => terminalNotes().filter(n => hasTerminal(n) && (n.status === STATUS.needs || !n.seen))
   .map(n => ({ id: /** @type {string} */ (n.tabId), key: n.key, state: n.state ?? '', detail: n.detail, at: n.at, live: isLive(n) }));
 
 /** The notes now: the terminals' and the runs', the schedules' and the agents' questions (js/questions.js). */
