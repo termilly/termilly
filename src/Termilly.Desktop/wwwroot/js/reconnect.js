@@ -6,7 +6,7 @@
 // folder it was in (OSC 7 from the remote shell) and runs the profile's attach command (tmux attach, screen -r).
 // A process that died with the connection can't come back: that's what tmux or screen on the server is for.
 
-import { state, profileOf, tabTitle, lastFolderOf, GROUPS, isSsh } from './store.js';
+import { state, profileOf, tabTitle, lastFolderOf, GROUPS, isSsh, runningAgent } from './store.js';
 import { PROFILE_SOURCE } from './constants.js';
 import { bufferLines, startShell, clearActivity, prepareStart } from './terminals.js';
 import { modal } from './dialogs.js';
@@ -15,7 +15,6 @@ import { updateSettings } from './preferences.js';
 import { resumeCommand, attachFor } from './resume.js';
 import { find, field, targetOf } from './dom.js';
 import { SECOND_MS, MINUTE_MS } from './util.js';
-import { agentOfProgram } from './agentkinds.js';
 
 /** The waits before each attempt to reconnect, in seconds (the last one repeats). */
 const DELAYS = [3, 6, 12, 24, 30];
@@ -140,10 +139,7 @@ const LEAVE_PROGRAM = '\x1b[?1049l\x1b[?1000l\x1b[?1002l\x1b[?1003l\x1b[?1006l\x
  * @param {Tab} tab
  */
 export const canStartOver = tab =>
-  !tab.virtual && !tab.team && !runsAgent(tab) && profileOf(tab)?.source !== PROFILE_SOURCE.serial;
-
-/** Whether an agent runs in a terminal: its hooks said so, or the host saw its program running. @param {Tab} tab */
-const runsAgent = tab => !!tab.agent || !!agentOfProgram(tab.interactive);
+  !tab.virtual && !tab.team && !runningAgent(tab) && profileOf(tab)?.source !== PROFILE_SOURCE.serial;
 
 /** The menu's word for starting it over: Reconnect for an SSH terminal, Restart for the rest. @param {Tab} tab */
 export const startOverLabel = tab => (isSsh(tab) ? 'Reconnect' : 'Restart');

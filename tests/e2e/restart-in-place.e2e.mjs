@@ -116,15 +116,18 @@ step('an agent waiting to resume after the background host is typed after a rest
 });
 
 step('a terminal with an agent running has neither Restart nor Reconnect: it would end the agent\'s session', async () => {
-  const [byHooks, byProgram, after] = await app.eval(async t => {
+  const [byHooks, byProgram, alertOnly, after] = await app.eval(async t => {
     const { state } = await t.import('store.js');
     const { canStartOver } = await t.import('reconnect.js');
+    const { AGENT_SOURCE, AGENT_STATE } = await t.import('constants.js');
     const tab = [...state.tabs.values()][0];
     return [
-      canStartOver({ ...tab, agent: { state: 'idle' } }),
+      canStartOver({ ...tab, agent: { state: AGENT_STATE.idle, source: AGENT_SOURCE.hooks } }),
       canStartOver({ ...tab, agent: null, interactive: 'codex' }),
+      // A plain shell's output alert isn't an agent.
+      canStartOver({ ...tab, agent: { state: AGENT_STATE.attention, source: AGENT_SOURCE.alert }, interactive: null }),
       canStartOver({ ...tab, agent: null, interactive: null }),
     ];
   });
-  assert.deepEqual({ byHooks, byProgram, after }, { byHooks: false, byProgram: false, after: true });
+  assert.deepEqual({ byHooks, byProgram, alertOnly, after }, { byHooks: false, byProgram: false, alertOnly: true, after: true });
 });
