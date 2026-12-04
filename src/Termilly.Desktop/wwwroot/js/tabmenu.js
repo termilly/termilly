@@ -21,7 +21,7 @@ import { portsOf, openPort, repoOf } from './gitstatus.js';
 import { openViewer } from './viewer.js';
 import { togetherMenuItems } from './together.js';
 import { replayMenuItems } from './replay.js';
-import { editAttach } from './reconnect.js';
+import { editAttach, canStartOver, startOverLabel, startOver } from './reconnect.js';
 import { remoteMenuItems, remoteGit } from './remotehost.js';
 import { openNewWorkspace } from './newworkspace.js';
 import { beginRename, RENAME_IN } from './rename.js';
@@ -91,6 +91,8 @@ export function openTabMenu(tab, at, from = RENAME_IN.header) {
     // Minimal's name line or bar picks its parts here (a terminal in a window of its own keeps the Normal header).
     ...(isMinimal() && !tab.detached ? [paneBarItem()] : []),
     SEPARATOR,
+    // A session that stalled with its connection up (a frozen btop): the same profile again, here (issue #114).
+    ...(canStartOver(tab) ? [{ label: startOverLabel(tab), title: 'End what runs here and start it again, the output kept', action: () => startOver(tab) }] : []),
     { label: SET_ASIDE_LABEL, icon: ICONS.setAside, title: SET_ASIDE_TITLE, action: () => setAsideTab(tab) },
     { label: 'Close', icon: ICONS.cross, hint: keysHtml('Ctrl Shift W'), action: () => closeTab(tab) },
   ], at);

@@ -10,6 +10,8 @@ namespace Termilly.Desktop.Features;
 internal sealed class TerminalSessions : IDisposable
 {
     private readonly ConcurrentDictionary<string, IShellSession> _sessions = new();
+    // How many times each terminal's shell was started: a shell's end counts only if no start came after it.
+    private readonly ConcurrentDictionary<string, int> _starts = new();
     /// <summary>Terminal id → its root process, for the busy watcher's thread (only live processes).</summary>
     private readonly ConcurrentDictionary<string, int> _pids = new();
     /// <summary>Terminal id → the profile it was opened with (SFTP and remote git need its SSH arguments).</summary>
@@ -48,9 +50,13 @@ internal sealed class TerminalSessions : IDisposable
     /// <summary>The terminals whose shells the background host runs and haven't ended.</summary>
     public IReadOnlyList<string> LiveHosted() => [.. Hosted().Where(_pids.ContainsKey)];
 
-    /// <summary>A terminal is starting (again): the shell it had ends, and it's opened with <paramref name="profile"/>.</summary>
-    public void Starting(string id, SessionProfile profile)
+    /// <summary>
+    /// A terminal is starting (again): the shell it had ends, and it's opened with <paramref name="profile"/>. Returns
+    /// this start, to ask later whether it's still the terminal's (<see cref="IsLatest"/>).
+    /// </summary>
+    public ShellStart Starting(string id, SessionProfile profile)
     {
+        var start = new ShellStart(id, _starts.AddOrUpdate(id, 1, (_, count) => count + 1));
         _pids.TryRemove(id, out _);
         Restarting?.Invoke(id);
         if (_sessions.TryRemove(id, out var previous))
@@ -58,7 +64,11 @@ internal sealed class TerminalSessions : IDisposable
             previous.Dispose();
         }
         _profiles[id] = profile;
+        return start;
     }
+
+    /// <summary>Whether no shell was started in the terminal since this one: a replaced shell's late end isn't its.</summary>
+    public bool IsLatest(ShellStart start) => _starts.TryGetValue(start.Id, out var count) && count == start.Number;
 
     /// <param name="pid">Its root process; 0 when not known (a serial port, a network console).</param>
     public void Started(string id, IShellSession session, int pid)
@@ -120,3 +130,6 @@ internal sealed class TerminalSessions : IDisposable
         _sessions.Clear();
     }
 }
+
+/// <summary>One start of a terminal's shell: the terminal, and which of its starts it was.</summary>
+internal readonly record struct ShellStart(string Id, int Number);

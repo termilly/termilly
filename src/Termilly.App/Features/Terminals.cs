@@ -132,7 +132,7 @@ internal sealed class TerminalHandler(
     private void Launch(string id, string? profileId, string? cwd, int cols, int rows, Dictionary<string, string>? variables, string? fallbackCwd, EarlyShell? early)
     {
         var profile = profiles.Find(profileId);
-        terminals.Starting(id, profile);
+        var start = terminals.Starting(id, profile);
         // A profile's own folder wins over the workspace's. A folder deleted since (outside Termilly) gives way to the
         // next one, else the home folder, and the page says so above the prompt.
         // A WSL terminal's Linux folder goes to wsl.exe (--cd), not to Windows (WslFolders).
@@ -162,7 +162,11 @@ internal sealed class TerminalHandler(
         var (session, pid) = StartShell(id, new PtyOptions(commandLine, cols, rows, folder, environment), output, data => Replayed(id, data), (code, exitedPid) =>
         {
             terminals.Exited(id, exitedPid);
-            ended(code);
+            // A shell started over in place (Restart, Reconnect) ends after its successor began: not news to the page.
+            if (terminals.IsLatest(start))
+            {
+                ended(code);
+            }
         });
         early?.Session = session;
         StartupLog.Mark($"shell {id} ({profile.Name}, {session.GetType().Name}{(early is null ? "" : ", early")}) in {took.ElapsedMilliseconds} ms");

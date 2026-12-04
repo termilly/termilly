@@ -115,13 +115,55 @@ export function reconnect(tab) {
 
 /** @param {Tab} tab */
 export function stopReconnecting(tab) {
+  if (!tab.reconnect) return;
+  forgetReconnect(tab);
+  /** @type {TabView} */ (tab.view).term.write('\x1b[90m[not reconnecting - press any key to start it again]\x1b[0m\r\n');
+}
+
+/** Stops waiting to reconnect, quietly: its timers and its bar go. @param {Tab} tab */
+function forgetReconnect(tab) {
   const r = tab.reconnect;
   if (!r) return;
   clearTimeout(r.timer);
   clearInterval(r.tick);
+  clearTimeout(r.reset);
   tab.reconnect = null;
   hideBar(tab);
-  /** @type {TabView} */ (tab.view).term.write('\x1b[90m[not reconnecting - press any key to start it again]\x1b[0m\r\n');
+}
+
+/**
+ * What a full-screen program left set when it stalled (btop, htop): its own screen, the mouse reports, then a soft
+ * reset for the rest (cursor shown, colours and margins back). The output before it stays.
+ */
+const LEAVE_PROGRAM = '\x1b[?1049l\x1b[?1000l\x1b[?1002l\x1b[?1003l\x1b[?1006l\x1b[!p';
+
+/**
+ * Whether a terminal can be started over in place: not a tmux pane or another computer's terminal (their shells run
+ * there), nor a team member's (its run looks after its agent).
+ * @param {Tab} tab
+ */
+export const canStartOver = tab => !tab.virtual && !tab.team;
+
+/** The menu's word for starting it over: Reconnect for an SSH terminal, Restart for the rest. @param {Tab} tab */
+export const startOverLabel = tab => (isSsh(tab) ? 'Reconnect' : 'Restart');
+
+/**
+ * Starts a terminal over in place, for a session that stalled with its connection up (issue #114): what runs there
+ * ends, and the same profile starts again in the same terminal, its output kept. An SSH terminal goes back to the
+ * folder it was in and runs the profile's attach command, as after a dropped connection.
+ * @param {Tab} tab
+ */
+export function startOver(tab) {
+  if (!canStartOver(tab)) return;
+  forgetReconnect(tab);
+  const ssh = isSsh(tab);
+  const cwd = lastFolderOf(tab);
+  /** @type {TabView} */ (tab.view).term.write(`${LEAVE_PROGRAM}\r\n\x1b[90m[${ssh ? 'reconnecting' : 'restarting'}…]\x1b[0m\r\n`);
+  tab.exited = false;
+  clearActivity(tab);
+  const back = ssh ? resumeCommand(cwd, attachFor(tab)) : null;
+  if (back) prepareStart(tab, { command: back });
+  startShell(tab);
 }
 
 /** @param {Tab} tab */
