@@ -73,54 +73,70 @@ function argumentEnd(src, start) {
 
 /**
  * The texts an expression can show, each as it reads: every string literal at its top level (each branch of a
- * ternary, say), with a template's ${...} filled by the longest text the expression in it can show. Tags don't count.
- * An expression without a literal of its own shows the file's string constants it names.
+ * ternary, say), a template once for each way its ${...} can be filled. Tags don't count. An expression without a
+ * literal of its own shows the values it names: the file's string constants and the page's per-system words (sys.*).
  * @param {string} expr
- * @param {Map<string, string>} constants the file's string constants, by name
+ * @param {Map<string, string[]>} values what each such name can show
  * @returns {string[]}
  */
-function texts(expr, constants) {
+function texts(expr, values) {
   const found = [];
   for (let i = 0; i < expr.length;) {
     if (!QUOTES.includes(expr[i])) { i++; continue; }
     const end = stringEnd(expr, i);
-    found.push(templateText(expr.slice(i + 1, end - 1), expr[i] === '`', constants));
+    found.push(...templateTexts(expr.slice(i + 1, end - 1), expr[i] === '`', values));
     i = end;
   }
-  return found.length ? found : (expr.match(/\b[A-Z][A-Z0-9_]*\b/g) ?? []).flatMap(name => constants.get(name) ?? []);
+  return found.length ? found : (expr.match(/\b(?:sys\.\w+|[A-Z][A-Z0-9_]*)\b/g) ?? []).flatMap(name => values.get(name) ?? []);
 }
 
 /**
- * A literal's text as it reads, its ${...} (in a template) filled by the longest text each can show.
+ * A literal's texts as they read: in a template, one for each way its ${...} can be filled (each with every text the
+ * expression in it can show).
  * @param {string} body
  * @param {boolean} template
- * @param {Map<string, string>} constants the file's string constants, by name
+ * @param {Map<string, string[]>} values what each name a ${...} may use can show
+ * @returns {string[]}
  */
-function templateText(body, template, constants) {
-  let text = '';
+function templateTexts(body, template, values) {
+  let variants = [''];
   for (let i = 0; i < body.length;) {
     if (template && body.startsWith('${', i)) {
       const end = groupEnd(body, i + 1);
-      text += texts(body.slice(i + 2, end - 1), constants).reduce((a, b) => (b.length > a.length ? b : a), '');
+      const fills = texts(body.slice(i + 2, end - 1), values);
+      variants = variants.flatMap(v => (fills.length ? fills : ['']).map(fill => v + fill));
       i = end;
-    } else text += body[i++];
+    } else {
+      const ch = body[i++];
+      variants = variants.map(v => v + ch);
+    }
   }
-  return text.replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim();
+  return [...new Set(variants.map(v => v.replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim()))];
+}
+
+/** What each of the page's per-system words (host.js's sys) can be, by its name as written: sys.unlocks, say. */
+function systemWords() {
+  const host = fs.readFileSync(path.join(jsDir, 'host.js'), 'utf8');
+  const body = /export const sys = \{([\s\S]*?)\n\};/.exec(host);
+  assert.ok(body, 'host.js’s sys');
+  return [...body[1].matchAll(/^\s+(\w+): (.+),\r?$/gm)].map(m => [`sys.${m[1]}`, texts(m[2], new Map())]);
 }
 
 /** Every description in the Settings sections: row()'s second argument and set-desc paragraphs, with file and text. */
 function descriptions() {
+  const system = systemWords();
   return SECTION_FILES.flatMap(([file, full]) => {
     const src = fs.readFileSync(full, 'utf8');
-    const constants = new Map([...src.matchAll(/^const ([A-Z][A-Z0-9_]*) = '([^'\n]*)';/gm)].map(m => [m[1], m[2]]));
+    const values = new Map([...system,
+      ...[...src.matchAll(/^const ([A-Z][A-Z0-9_]*) = '([^'\n]*)';/gm)].map(m => [m[1], [m[2]]])]);
     const rows = [...src.matchAll(/\brow\(/g)].flatMap(m => {
       const first = argumentEnd(src, m.index + m[0].length);
       if (src[first] !== ',') return [];
-      return texts(src.slice(first + 1, argumentEnd(src, first + 1)), constants);
+      return texts(src.slice(first + 1, argumentEnd(src, first + 1)), values);
     });
-    const paragraphs = [...src.matchAll(/<(\w+) class="set-desc[^"]*">/g)].map(m => {
+    const paragraphs = [...src.matchAll(/<(\w+) class="set-desc[^"]*">/g)].flatMap(m => {
       const start = m.index + m[0].length;
-      return templateText(src.slice(start, src.indexOf(`</${m[1]}>`, start)), true, constants);
+      return templateTexts(src.slice(start, src.indexOf(`</${m[1]}>`, start)), true, values);
     });
     return [...rows, ...paragraphs].map(text => ({ file, text }));
   });
@@ -152,6 +168,14 @@ test('descriptions are found, written out and filled in', () => {
   assert.ok(all.some(t => t.startsWith('Opens your history if your Windows password is reset')), 'a template, filled in');
   assert.ok(all.some(t => t.startsWith('With {url}, an action shows only on links')), 'a set-desc paragraph');
   assert.ok(all.includes('{selection} {url} {image} {file} {line} {folder} {repo} {branch} {port}'), 'a constant, filled in');
+  assert.ok(all.some(t => t.startsWith('Opens your history if its key file is lost')), 'each branch of a template’s ternary');
+});
+
+test('a per-system word is measured in each of its variants', () => {
+  const unlocks = new Map(systemWords()).get('sys.unlocks') ?? [];
+  assert.deepEqual(unlocks, ['with a key file only your user can read', 'with your Windows account']);
+  const privacy = descriptions().filter(d => d.file === 'privacy.js').map(d => d.text);
+  for (const variant of unlocks) assert.ok(privacy.some(t => t.includes(`unlocked ${variant}.`)), variant);
 });
 
 test(`no description is longer than ${MAX_DESCRIPTION} characters`, () => {

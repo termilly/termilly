@@ -83,7 +83,7 @@ const PRIVACY = {
     <div class="secure-card">
       <div class="secure-icon">${ICONS.lock}</div>
       <div><div class="set-name">Encrypted on this PC</div>
-      <div class="set-desc">Encrypted (AES-256), unlocked ${sys.unlocks}. Nothing leaves this PC unless you turn on sync.</div></div>
+      <div class="set-desc">AES-256, unlocked ${sys.unlocks}. Stays here unless sync is on.</div></div>
     </div>`
     + group('Recovery code', row('Recovery code',
       `Opens your history if ${sys.name === SYSTEM_NAME.linux ? 'its key file is lost' : 'your Windows password is reset'}.`, `
