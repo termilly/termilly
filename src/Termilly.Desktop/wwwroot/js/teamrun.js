@@ -11,7 +11,7 @@ import { send } from './host.js';
 import { PAGE } from './protocol.js';
 import { showToast, TOAST } from './toasts.js';
 import { TEAM_INBOX, TEAM_ACTION, RUN_STATE, MEMBER_STATE } from './constants.js';
-import { teamAction, asksOf, planAsk, workspaceOfRun } from './teamstate.js';
+import { teamAction, asksOf, goalAsk, planAsk, workspaceOfRun } from './teamstate.js';
 import { summaryHtml, defaultChoice, goalDetailsHtml, SUMMARY_ACT, FIN_FIELD } from './teamsummary.js';
 import { activityLinesHtml, ACT_CLICK, ACT_FILTER } from './teamactivity.js';
 import { addTasks, workspaceList, findTask } from './todo.js';
@@ -141,7 +141,9 @@ export function drawRun(main, run, { all }) {
   const plan = frontView(run);
   const planned = view.mode === RUN_VIEW.plan && !!plan;
   // The plan in front is answered there; on Map or Line its card shows above, as before.
-  const asks = (all ? asksOf(run) : plan ? [plan] : []).filter(i => !(planned && i === plan));
+  // In its own window the goal that looks done shows too, as done: it waits only for Finish the run.
+  const goal = all ? goalAsk(run) : null;
+  const asks = [...(all ? asksOf(run) : plan ? [plan] : []), ...(goal ? [goal] : [])].filter(i => !(planned && i === plan));
   // A reply being typed survives the redraw, with its caret.
   const typing = /** @type {HTMLInputElement | null} */ (p.asks.querySelector('[data-tm-text]:focus'));
   const caret = typing?.selectionStart ?? null;
@@ -288,7 +290,7 @@ function askHtml(run, item) {
         return `<div class="tm-ask-tools">${reply('Which one, and why')}</div>`;
     }
   })();
-  return `<div class="tm-ask"><div class="tm-ask-head">${escapeHtml(nameOf(run, item.from))}${item.task ? ` <span class="tm-tnum">#${item.task}</span>` : ''}<span class="tm-needs">Needs you</span></div>
+  return `<div class="tm-ask"><div class="tm-ask-head">${escapeHtml(nameOf(run, item.from))}${item.task ? ` <span class="tm-tnum">#${item.task}</span>` : ''}${item.kind === TEAM_INBOX.goal ? '<span class="tm-needs done">Done</span>' : '<span class="tm-needs">Needs you</span>'}</div>
     ${item.kind === TEAM_INBOX.goal && run.summary ? '' : `<div class="tm-ask-text">${escapeHtml(item.text)}</div>`}${body}</div>`;
 }
 

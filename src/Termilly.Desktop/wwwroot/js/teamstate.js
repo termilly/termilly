@@ -68,8 +68,18 @@ export function goalOfTask(task) {
   return `${title}${ENDS_IN_STOP.test(title) ? '' : ':'}\n${details}`;
 }
 
-/** What waits on you in a run. @param {TeamRun} run */
-export const asksOf = run => run.inbox.filter(i => i.forYou && !i.answer);
+/** Whether a run's ask is still open for you. @param {InboxItem} i */
+const openForYou = i => i.forYou && !i.answer;
+
+/**
+ * What waits on you in a run: what blocks it. A goal that looks done isn't among them: the run's work is done and only
+ * Finish the run is left, so it shows as done (goalAsk), not as something that needs you.
+ * @param {TeamRun} run
+ */
+export const asksOf = run => run.inbox.filter(i => openForYou(i) && i.kind !== TEAM_INBOX.goal);
+
+/** The run's goal that looks done, while the run isn't finished yet. @param {TeamRun} run */
+export const goalAsk = run => run.inbox.find(i => openForYou(i) && i.kind === TEAM_INBOX.goal) ?? null;
 
 /** What's open for you across runs (the notification center's Teams tab). */
 export const needsYou = () => liveRuns().flatMap(run => asksOf(run).map(item => ({ run, item })));

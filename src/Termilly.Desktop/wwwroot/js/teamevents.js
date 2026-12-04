@@ -3,7 +3,7 @@
 // go to Done; a failed task, a stuck landing and a failed check to Errors. What waits on the user in a run (a plan, a
 // question, a task to accept) is live, not history: js/teaminbox.js shows it under Needs you until it's answered.
 
-import { TEAM_INBOX, TEAM_TASK_STATE } from './constants.js';
+import { TEAM_INBOX, TEAM_TASK_STATE, AGENT_STATE } from './constants.js';
 import { STATUS } from './inboxhistory.js';
 
 /** The key a run's events start with. */
@@ -37,6 +37,20 @@ export const TEAM_SUMMARY = 'summary';
 const fingerprint = text => [...text].reduce((h, c) => (Math.imul(h, HASH_STEP) + c.charCodeAt(0)) | 0, 0).toString(HASH_BASE);
 const HASH_STEP = 31;
 const HASH_BASE = 36;
+
+/** The setting that allows a finished run's desktop notification: the one for agents that finish. */
+const FINISHED_SETTING = 'notifications.done';
+
+/**
+ * How a run's ask is told on the desktop and the phones: a goal that looks done as the run finished (by the setting for
+ * finished agents), the rest as needing you, always.
+ * @param {string} kind
+ * @param {string} runName
+ * @returns {{ title: string, state: string, setting: string | null }}
+ */
+export const teamAlertOf = (kind, runName) => (kind === TEAM_INBOX.goal
+  ? { title: `${runName}: finished`, state: AGENT_STATE.done, setting: FINISHED_SETTING }
+  : { title: `${runName}: needs you`, state: AGENT_STATE.needsInput, setting: null });
 
 /** Whether a run's ask is history (Done or Errors) rather than something waiting under Needs you. @param {string} kind */
 export const isHistoryAsk = kind => ASK_STATUS.has(kind);

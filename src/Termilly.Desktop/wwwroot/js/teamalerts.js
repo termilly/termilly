@@ -5,16 +5,20 @@
 
 import { PAGE, HOST } from './protocol.js';
 import { send, onHost } from './host.js';
-import { on, EVENTS } from './store.js';
+import { on, getSetting, EVENTS } from './store.js';
 import { windowInFront } from './windowshown.js';
 import { showToast } from './toasts.js';
 import { AGENT_STATE } from './constants.js';
+import { playSound } from './sounds.js';
+import { teamAlertOf } from './teamevents.js';
 import { teams } from './teamstate.js';
 import { openRun, showsRun } from './teampage.js';
 import { inboxShown } from './inboxpanel.js';
 
 /** What a team's alert is called among the host's notifications: "team:" then the run and the item. */
 const PREFIX = 'team:';
+/** The sound a finished run plays: the one for agents that finish. */
+const FINISHED_SOUND = 'notifications.soundDone';
 /** Alerts out now, by their id. @type {Set<string>} */
 const out = new Set();
 
@@ -23,10 +27,13 @@ const alertId = (run, item) => `${PREFIX}${run}:${item}`;
 
 onHost(HOST.teamNeedsYou, m => {
   const id = alertId(m.run, m.item.id);
-  const title = `${m.runName}: needs you`;
+  const { title, state, setting } = teamAlertOf(m.item.kind, m.runName);
   const body = m.item.text;
   out.add(id);
-  send(PAGE.phoneAlert, { id, state: AGENT_STATE.needsInput, title, body, inFront: windowInFront() });
+  send(PAGE.phoneAlert, { id, state, title, body, inFront: windowInFront() });
+  // A finished run is told as a finished agent is: by its setting, with its sound.
+  if (setting && !getSetting(setting)) return;
+  if (state === AGENT_STATE.done) playSound(getSetting(FINISHED_SOUND));
   // Away, a desktop notification; in front, a notice, unless it's on screen already: the run's page shows its chip, the
   // notification center its card.
   if (!windowInFront()) send(PAGE.notify, { id, title, body });

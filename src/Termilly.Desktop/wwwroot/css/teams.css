@@ -194,6 +194,7 @@ body.detached-window > .team-page { position: static; border: 0; border-radius: 
 .tm-asks:empty { display: none; }
 .tm-ask { border: 1px solid var(--ask-border); border-radius: calc(12px * var(--corners)); background: linear-gradient(var(--ask-fill), var(--ask-fill)), var(--surface); padding: 11px 14px 12px; display: flex; flex-direction: column; gap: 7px; }
 .tm-ask-head { display: flex; gap: 8px; align-items: center; font-weight: 600; font-size: 13.5px; color: var(--text-strong); }
+.tm-needs.done { background: color-mix(in srgb, var(--ok) 18%, transparent); color: var(--ok); }
 .tm-needs { margin-left: auto; padding: 1px 8px; border-radius: calc(6px * var(--corners)); background: color-mix(in srgb, var(--attention) 18%, transparent); color: var(--attention); font-size: 11px; font-weight: 600; }
 .tm-ask-text { font-size: 12.5px; color: var(--text); }
 .tm-plan-task { display: flex; gap: 9px; align-items: center; padding: 5px 8px; border-radius: calc(7px * var(--corners)); background: var(--raised); font-size: 12.5px; color: var(--text); }

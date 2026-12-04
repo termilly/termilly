@@ -23,8 +23,12 @@ const step = (name, run) => test(name, async () => {
   }
 });
 
-/** The host saying a run in the active workspace changed, its cost now this. @param {number} cost */
-const runChanged = cost => app.eval(async (t, cost) => {
+/**
+ * The host saying a run in the active workspace changed, its cost now this.
+ * @param {number} cost
+ * @param {object[]} [inbox] what the run asks
+ */
+const runChanged = (cost, inbox = []) => app.eval(async (t, cost, inbox) => {
   const { state } = await t.import('store.js');
   t.fromHost('team:run', { run: {
     id: 'r1', teamId: 'quick', name: 'Busy run', goal: 'Keep busy', folder: '', baseBranch: 'main', teamBranch: 'team/busy', check: '',
@@ -32,9 +36,9 @@ const runChanged = cost => app.eval(async (t, cost) => {
     team: { id: 'quick', name: 'Quick fix', costLimit: 15, members: [] }, todo: null, alsoTodo: [],
     tasks: [{ number: 1, title: 'Work', state: 'working', commit: null, rounds: 0, member: 'b1', changes: null }],
     members: [{ id: 'b1', role: 'builder', name: 'Builder', agent: 'claude', cost, state: 'working', pane: null }],
-    inbox: [], messages: [], pending: [], planNote: '', planLeftOut: [], planQuestions: [], summary: null, finish: null,
+    inbox, messages: [], pending: [], planNote: '', planLeftOut: [], planQuestions: [], summary: null, finish: null,
   } });
-}, cost);
+}, cost, inbox);
 
 before(async () => {
   app = await startApp({ name: 'team-churn' });
@@ -110,4 +114,35 @@ step('a member\'s finished turn sends no notification or phone alert; what it as
   assert.deepEqual(await sent(), []);
   await app.eval(() => globalThis.memberSays({ state: 'needs-input', tool: 'Bash', target: 'rm -rf build' }));
   await until(async () => (await sent()).includes('phone:alert'), 'what it asks goes to the phone');
+});
+
+step('a run whose goal looks done is done, not needing you: alerted as finished, its row unread until the run is finished', async () => {
+  const goal = { id: 'g1', kind: 'goal', forYou: true, answer: null, text: 'The goal looks met', from: 'orchestrator', task: null,
+    at: new Date().toISOString(), choices: [], recommended: null };
+  await app.eval(() => {
+    globalThis.phoneAlerts = [];
+    const real = globalThis.external.sendMessage.bind(globalThis.external);
+    globalThis.external.sendMessage = text => {
+      const m = JSON.parse(text);
+      if (m.type === 'phone:alert') globalThis.phoneAlerts.push({ title: m.title, state: m.state });
+      real(text);
+    };
+  });
+  await runChanged(60, [goal]);
+  await app.eval((t, item) => t.fromHost('team:needsYou', { run: 'r1', runName: 'Busy run', item }), goal);
+  await until(() => app.eval(() => globalThis.phoneAlerts.length > 0), 'the phone is told');
+  assert.deepEqual(await app.eval(() => globalThis.phoneAlerts), [{ title: 'Busy run: finished', state: 'done' }]);
+  const row = () => app.eval(async t => (await t.import('inbox.js')).allNotes().notes.find(n => n.key === 'team:r1:g1') ?? null);
+  const counts = () => app.eval(async t => {
+    const { teams, asksOf } = await t.import('teamstate.js');
+    const run = teams.runs.find(r => r.id === 'r1');
+    return { asks: asksOf(run).length, sidebarAsks: t.$$('.run-row.asks').length, chip: t.$$('.tm-chip-needs').length };
+  });
+  await until(row, 'the Done row');
+  assert.equal((await row()).status, 'done');
+  assert.deepEqual(await counts(), { asks: 0, sidebarAsks: 0, chip: 0 });
+  await app.eval(async t => (await t.import('inbox.js')).markOpened('team:r1:g1'));
+  assert.equal((await row()).seen, false, 'opened, it stays unread while the run waits to be finished');
+  await runChanged(61, [{ ...goal, answer: 'Finished' }]);
+  await until(async () => (await row())?.seen, 'finished, it is read');
 });

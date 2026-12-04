@@ -11,13 +11,13 @@ import { state, on, emit, persist, tabTitle, EVENTS } from './store.js';
 import { countText } from './ui.js';
 import { focusedTab } from './panes.js';
 import { arriveAt } from './arrived.js';
-import { AGENT_STATE } from './constants.js';
+import { AGENT_STATE, TEAM_INBOX } from './constants.js';
 import { byId, find, TOOL_COUNT } from './dom.js';
 import { allQuestions, clearQuestions, watchQuestions, waitingQuestions, QUESTION_STATUS } from './questions.js';
 import { asksPermission, noteKey, withoutAnswered } from './inboxanswered.js';
 import { STATUS, statusOf, addRow, seenWhere, unreadCount, keepCleared, savedRows } from './inboxhistory.js';
 import { teamEvents, isHistoryAsk } from './teamevents.js';
-import { liveRuns, needsYou, runById, teams } from './teamstate.js';
+import { liveRuns, needsYou, runById, goalAsk, teams } from './teamstate.js';
 import { nameOf } from './teamviews.js';
 
 /**
@@ -205,6 +205,22 @@ function take(tab) {
 }
 
 /** What the team runs have to tell (an accepted task, a failure, a run that looks done), once each. */
+/**
+ * Whether a history row is a run's goal that looks done and still waits for Finish the run: it stays unread until then,
+ * so a finished run doesn't fade out with the other finishes before it's wrapped up.
+ * @param {Note} n
+ */
+function goalWaiting(n) {
+  const run = n.team?.item ? runById(n.team.run) : null;
+  return !!run && goalAsk(run)?.id === n.team?.item;
+}
+
+/** Whether a history row is a run's goal that was finished (answered): it's read then. @param {Note} n */
+function goalFinished(n) {
+  const item = n.team?.item ? runById(n.team.run)?.inbox.find(i => i.id === n.team?.item) : null;
+  return item?.kind === TEAM_INBOX.goal && !!item.answer;
+}
+
 function takeTeamEvents() {
   const now = Date.now();
   let rows = history;
@@ -215,6 +231,8 @@ function takeTeamEvents() {
         team: { run: e.run, runName: e.runName, who: e.who, item: e.item } });
     }
   }
+  const finished = seenWhere(rows, goalFinished);
+  if (finished.changed) rows = finished.rows;
   // What runs did before the first teams came in is old news; from then on it's new.
   if (teams.loaded) quietTeams = false;
   if (rows !== history) keep(rows);
@@ -265,7 +283,7 @@ export function clear(keys) {
  */
 export function markOpened(key) {
   openedQuestions.add(key);
-  const { rows, changed } = seenWhere(history, n => n.key === key);
+  const { rows, changed } = seenWhere(history, n => n.key === key && !goalWaiting(n));
   if (changed) keep(rows);
   refresh();
 }

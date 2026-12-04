@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-const { teamEvents } = await import('../../src/Termilly.Desktop/wwwroot/js/teamevents.js');
+const { teamEvents, teamAlertOf } = await import('../../src/Termilly.Desktop/wwwroot/js/teamevents.js');
 const { STATUS } = await import('../../src/Termilly.Desktop/wwwroot/js/inboxhistory.js');
 
 const NOW = Date.UTC(2026, 11, 4, 12);
@@ -65,4 +65,9 @@ test('a second failed check is a row of its own, though no task landed in betwee
   const failing = text => teamEvents(run({ resolve: { checkFailed: text, before: 'abc' }, checkedAt: 'same' }), nameOf, NOW)[0].key;
   assert.notEqual(failing('FAIL one'), failing('FAIL two'));
   assert.equal(failing('FAIL one'), failing('FAIL one'));
+});
+
+test('a run that looks done alerts as finished, by the finished setting; what blocks it alerts as needing you, always', () => {
+  assert.deepEqual(teamAlertOf('goal', 'Notepad export'), { title: 'Notepad export: finished', state: 'done', setting: 'notifications.done' });
+  assert.deepEqual(teamAlertOf('question', 'Notepad export'), { title: 'Notepad export: needs you', state: 'needs-input', setting: null });
 });
