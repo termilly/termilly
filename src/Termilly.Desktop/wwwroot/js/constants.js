@@ -88,6 +88,7 @@ export const PROFILE_SOURCE = Object.freeze({
 /** C#: ProfileIcons (ProfileKinds.cs). */
 export const PROFILE_ICON = Object.freeze({
   powerShell: 'powershell',
+  pwsh: 'pwsh',
   cmd: 'cmd',
   bash: 'bash',
   wsl: 'wsl',

@@ -250,6 +250,9 @@ public sealed class SessionProfileTests : IDisposable
         Assert.Equal(["pwsh", "powershell"], shells.Select(s => s.Id));
         Assert.Equal(["PowerShell", "Windows PowerShell"], shells.Select(s => s.Name));
         Assert.Equal(["pwsh.exe -NoLogo", "powershell.exe -NoLogo"], shells.Select(s => s.CommandLine));
+        // PowerShell 7 has its own badge, and runs as PowerShell: its integration and quoting are PowerShell's.
+        Assert.Equal([ProfileIcons.Pwsh, ProfileIcons.PowerShell], shells.Select(s => s.Icon));
+        Assert.All(shells, s => Assert.Equal(ProfileIcons.PowerShell, s.Shell));
     }
 
     [Fact]

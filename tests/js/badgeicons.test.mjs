@@ -37,6 +37,18 @@ test('pictures are square, of whole pixels, and sit exactly in the middle', () =
   }
 });
 
+test('PowerShell 7 is its logo as a vector drawn for each size, its edges on whole pixels', () => {
+  const pwsh = BADGE_VECTORS[PROFILE_ICON.pwsh];
+  assert.ok(pwsh, 'PowerShell 7 has no vector');
+  for (const [kind, px] of [['small', 14], ['large', 18]]) {
+    assert.equal(pwsh[kind]?.viewBox, `0 0 ${px} ${px}`, `${kind} isn't drawn at ${px} pixels`);
+    // The panel's top and bottom edges and the underscore lie on whole pixels: no blurred half rows.
+    const [top, bottom] = [...pwsh[kind].path.matchAll(/L?[\d.]+ ([\d.]+)/g)].slice(0, 3).map(m => Number(m[1])).filter((y, i) => i !== 1);
+    assert.ok(Number.isInteger(top) && Number.isInteger(bottom), `${kind}'s panel edges are between pixels`);
+    assert.match(pwsh[kind].path, /M\d+ \d+H\d+V\d+H\d+Z$/, `${kind}'s underscore isn't on whole pixels`);
+  }
+});
+
 test('Codex is OpenAI\'s mark as a vector: its loops are too fine for a pixel grid at badge size', () => {
   assert.ok(BADGE_VECTORS[PROFILE_ICON.codex]?.path, 'Codex has no vector');
   assert.ok(!Object.hasOwn(BADGE_PICTURES, PROFILE_ICON.codex), 'Codex is still a pixel picture');

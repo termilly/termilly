@@ -22,6 +22,8 @@ internal static class ProfileSources
 internal static class ProfileIcons
 {
     public const string PowerShell = "powershell";
+    /// <summary>PowerShell 7: its own badge, its logo; it runs as <see cref="PowerShell"/> (SessionProfile.ShellIcon).</summary>
+    public const string Pwsh = "pwsh";
     public const string Cmd = "cmd";
     public const string Bash = "bash";
     public const string Wsl = ProfileSources.Wsl;
