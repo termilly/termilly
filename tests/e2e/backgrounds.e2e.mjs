@@ -1,5 +1,5 @@
 // @ts-check
-// Covers: js/backgrounds.js js/workspacebackground.js js/settings/appearancebackground.js css/backgrounds*.css
+// Covers: js/backgrounds.js js/workspacebackground.js js/settings/appearancebackground.js css/backgrounds*.css css/teams.css
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdir, writeFile } from 'node:fs/promises';
@@ -137,4 +137,23 @@ test('Theme gradient paints the accent, background and magenta until its colours
   assert.equal(saved.gradientGlow, 'background');
   assert.equal(saved.gradientSecondGlow, 'text');
   await app.screenshot('gradient-picked');
+}));
+
+/** The team page's own colour as the browser draws it. */
+const teamPageFill = app => app.eval(t => globalThis.getComputedStyle(t.$('.team-page')).backgroundColor);
+/** Whether a computed colour lets what's behind show through: an alpha below 1. @param {string} color */
+const seeThrough = color => /rgba\(.*, 0?\.\d+\)$|\/ 0?\.\d+\)$/.test(color);
+
+test('a team’s page shows the background through it, as the terminals and panels do', () => withApp('background-team-page', async app => {
+  await app.eval(async t => (await t.import('teampage.js')).openStart((await t.import('store.js')).state.activeId));
+  await app.waitFor('.team-page .tm-start');
+  assert.ok(!seeThrough(await teamPageFill(app)), 'solid without a background, as before');
+  await setBackground(app, { picture: PICTURE });
+  await until(async () => seeThrough(await teamPageFill(app)), 'the picture shows through the team page');
+  await setBackground(app, { picture: null, themeGradient: true });
+  await until(async () => seeThrough(await teamPageFill(app)), 'Theme gradient shows through it');
+  await setBackground(app, { themeGradient: false, opacity: 70 });
+  await until(async () => seeThrough(await teamPageFill(app)), 'and the desktop, see-through');
+  await setBackground(app, { opacity: 100 });
+  await until(async () => !seeThrough(await teamPageFill(app)), 'solid again');
 }));
