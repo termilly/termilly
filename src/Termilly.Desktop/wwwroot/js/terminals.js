@@ -18,6 +18,7 @@ import { modal } from './dialogs.js';
 import { escapeHtml } from './ui.js';
 import { pasteNeedsConfirm, confirmProduction } from './environments.js';
 import { currentTheme, themeId, themeById, THEME_BASE } from './themes.js';
+import { scrollbarVars } from './scrollvars.js';
 import { clearTerminals } from './backgrounds.js';
 import { updateSettings } from './preferences.js';
 import { resumeCommand, attachFor } from './resume.js';
@@ -59,10 +60,17 @@ let pluginTheme = { key: null, theme: null };
 const chosenColors = () => state.settings.terminal.colors && state.pluginThemes.find(t => t.id === state.settings.terminal.colors);
 export const termTheme = () => {
   const chosen = chosenColors();
-  const key = chosen ? `${chosen.id}|${themeId()}` : null;
   document.documentElement.style.setProperty('--term-surface',
     (chosen || undefined)?.colors.background ?? '');
-  if (!chosen) return currentTheme().terminal;
+  const theme = chosen ? pluginTerminalTheme(chosen) : currentTheme().terminal;
+  // The compact view sits on the app's surface, not a plugin's terminal colour: there the stylesheet's own thumb shows.
+  for (const [name, value] of Object.entries(scrollbarVars(chosen ? {} : theme, RULER_WIDTH_PX))) document.documentElement.style.setProperty(name, value);
+  return theme;
+};
+
+/** The chosen theme plugin's terminal colours over its base theme's, made once per plugin and app theme. @param {any} chosen */
+function pluginTerminalTheme(chosen) {
+  const key = `${chosen.id}|${themeId()}`;
   if (pluginTheme.key !== key) {
     pluginTheme = {
       key,
@@ -70,7 +78,7 @@ export const termTheme = () => {
     };
   }
   return pluginTheme.theme;
-};
+}
 
 /**
  * Monospace fonts with a real bold face (from the host; null until it has looked). In a font without one,
