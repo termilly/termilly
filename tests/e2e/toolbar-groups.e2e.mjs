@@ -179,7 +179,7 @@ step('on one edge the groups sit side by side, and a dragged one passes the othe
 step('Minimal takes both groups into its dock and Normal gives them back', async () => {
   await dockFromMenu(TERM, 'Dock on the right');
   const setLayout = layout => app.eval(async (t, layout) => {
-    (await t.import('preferences.js')).updateSettings('interface', { layout });
+    (await t.import('preferences.js')).updateSettings('interface', { layout, minimalButtons: 'dock' });
   }, layout);
   const was = spots(await where());
   await setLayout('minimal');

@@ -112,12 +112,16 @@ const bars = Object.freeze([
   ...TOOLS.map(([tool, id]) => new Bar(find(document, id), tool)),
   new Bar(find(document, '#main-tools'), null),
 ]);
+/** @typedef {{ el: HTMLElement, side: string }} ToolbarHost */
 /**
- * Where they live instead of their edges, and the edge that place is on: Minimal's floating dock (js/dock.js), or
- * null for their own places. The dock then moves them; their drags and edge menus here stand aside.
- * @type {{ el: HTMLElement, side: string } | null}
+ * Where they live instead of their edges, and the edge that place is on: Minimal's floating dock (js/dock.js) or its
+ * strip (js/stripbuttons.js), or null for their own places. The host then moves them; their drags and edge menus here
+ * stand aside. The dock, while shown, comes before the strip.
+ * @type {ToolbarHost | null}
  */
 let host = null;
+/** What the dock and the strip each ask for. */
+const hosts = { dock: /** @type {ToolbarHost | null} */ (null), strip: /** @type {ToolbarHost | null} */ (null) };
 
 /**
  * Where a group goes in the page for a place: the title bar, either side of the search box, or a strip.
@@ -427,7 +431,21 @@ for (const el of [home, leftHome, ...bars.map(b => b.el), ...Object.values(strip
  * @param {{ el: HTMLElement, side: string } | null} to
  */
 export function setToolbarHost(to) {
-  host = to;
+  hosts.dock = to;
+  rehost();
+}
+
+/**
+ * Hands them to Minimal's strip, or back with null; the dock, while it's shown, keeps them.
+ * @param {ToolbarHost | null} to
+ */
+export function setStripHost(to) {
+  hosts.strip = to;
+  rehost();
+}
+
+function rehost() {
+  host = hosts.dock ?? hosts.strip;
   put();
   if (!host) slide();
 }

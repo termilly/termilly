@@ -214,3 +214,19 @@ body[data-layout="minimal"] .preview-pane .pv-name { font-weight: 500; }
 body[data-layout="minimal"][data-pane-names="hover"] .preview-pane { --preview-corner: 40px; }
 body[data-layout="minimal"][data-pane-names="hover"] .preview-pane .pv-tabs::after { content: ''; flex: none; width: var(--preview-corner); }
 body[data-layout="minimal"][data-pane-names="hover"] .preview-pane .pv-tabs { scroll-padding-inline-end: var(--preview-corner); }
+
+/* ---- Buttons in the strip (js/stripbuttons.js) ---- */
+
+/* The Quick bar after the workspace's name: only in Minimal, only when on, and only with buttons in it. */
+.title-quick { display: none; }
+body[data-layout="minimal"][data-mini-quick="true"] .title-quick:not(:empty) {
+  display: inline-flex; flex: none; align-items: center; gap: 2px; margin-left: 6px; padding-left: 8px; border-left: 1px solid var(--border);
+  -webkit-app-region: no-drag;
+}
+.title-quick .qb-btn { width: 26px; height: 22px; }
+/* The title bar's buttons, their groups in a row, before the window's buttons; the last ones go into More when crowded. */
+.mini-tools { display: none; }
+body[data-layout="minimal"][data-mini-buttons="strip"] .mini-tools { display: flex; flex: none; align-items: center; gap: 2px; }
+.mini-tools .toolbar { display: flex; flex: none; align-items: center; }
+.mini-tools .toolbar + .toolbar { margin-left: 4px; padding-left: 6px; border-left: 1px solid var(--border); }
+.mini-tools .tool.in-more, .mini-more[hidden] { display: none; }

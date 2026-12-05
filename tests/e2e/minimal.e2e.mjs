@@ -53,7 +53,7 @@ after(async () => { await app?.stop({ failed }); });
 
 step('Minimal moves the toolbar into a hidden dock and the sidebar away', async () => {
   await app.screenshot('01-normal');
-  await setInterface({ layout: 'minimal' });
+  await setInterface({ layout: 'minimal', minimalButtons: 'dock' });
   await app.waitFor('#dock:not([hidden])');
   const shown = await app.eval(() => ({
     toolbarInDock: !!globalThis.document.querySelector('#dock .toolbar'),

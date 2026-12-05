@@ -49,6 +49,16 @@ internal static class SettingValues
         public static readonly IReadOnlyList<string> All = [Line, Outline, Joined, Soft];
     }
 
+    /// <summary>Where Minimal keeps the title bar's buttons: in its strip, or a floating dock (js/stripbuttons.js, js/dock.js).</summary>
+    public static class MinimalButtons
+    {
+        public const string Strip = "strip";
+        public const string Dock = "dock";
+        public static readonly IReadOnlyList<string> All = [Strip, Dock];
+        /// <summary>Minimal had only the dock before: whoever is on Minimal keeps it, a new Minimal setup gets the strip.</summary>
+        public static string For(string layout) => layout == Layout.Minimal ? Dock : Strip;
+    }
+
     /// <summary>
     /// How Minimal shows a terminal's name and buttons: on a quiet line over it, or on a bar that shows while the
     /// mouse is near its top.

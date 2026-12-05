@@ -33,7 +33,7 @@ const agentSays = (name, agent) => app.eval(async (t, name, agent) => {
 
 const setLayout = layout => app.eval(async (t, layout) => {
   const prefs = await t.import('preferences.js');
-  prefs.updateSettings('interface', { layout });
+  prefs.updateSettings('interface', { layout, minimalButtons: 'dock' });
 }, layout);
 
 /** The edge tab as it is: shown or not, its dots' kinds, its count, and the peek's text. */

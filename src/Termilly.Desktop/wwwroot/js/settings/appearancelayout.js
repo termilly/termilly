@@ -9,7 +9,7 @@ import { SECTION } from './page.js';
 import { SETTING_VALUES } from '../constants.js';
 
 /** The choices of the settings used here (C#'s SettingValues). */
-const { layout, paneNames, menuPick, tabMark } = SETTING_VALUES;
+const { layout, paneNames, menuPick, tabMark, minimalButtons } = SETTING_VALUES;
 
 /** Linux, not macOS (the same build, and the same page's 'linux'). */
 const onLinux = sys.name === SYSTEM_NAME.linux && !/Mac/.test(navigator.platform);
@@ -19,8 +19,11 @@ const LAYOUT = {
   id: SECTION.appearanceLayout,
   label: 'Layout', tab: 'Layout', parent: SECTION.appearance, icon: ICONS.appearance,
   html: () => group('Layout',
-    row('Layout', 'Minimal: a thin strip and a floating dock. Right-click the dock to move or hide it.',
+    row('Layout', 'Minimal: a thin strip, no sidebar.',
       seg('interface.layout', [[layout.normal, 'Normal'], [layout.minimal, 'Minimal']]), { keywords: 'minimal compact clean dock sidebar title bar toolbar' })
+    + row('Minimal’s buttons', 'In the strip, or in a floating dock. Right-click the dock to move or hide it.',
+      seg('interface.minimalButtons', [[minimalButtons.strip, 'In the strip'], [minimalButtons.dock, 'In a floating dock']]), { keywords: 'minimal dock strip toolbar buttons floating title bar' })
+    + row('Quick bar in Minimal', 'Its buttons in the strip, after the workspace.', toggle('interface.minimalQuickBar'), { keywords: 'quick bar shortcuts minimal strip' })
     + row('Terminal names', 'In Minimal: always, or when the mouse is near a terminal’s top.',
       seg('interface.paneNames', [[paneNames.line, 'Line'], [paneNames.hover, 'On hover']]), { keywords: 'header name bar hover line minimal' })
     + row('Tabbed terminals', 'How terminals in tabs mark the one on screen.',

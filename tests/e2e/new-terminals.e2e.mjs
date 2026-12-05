@@ -103,7 +103,7 @@ test('a shown tab\'s accent line runs along its bottom: in Normal edge to edge, 
     assert.notEqual(normal.frame, '0px');
     assert.deepEqual({ bottom: normal.bottom, left: normal.left, right: normal.right }, { bottom: '0px', left: over, right: over });
 
-    await app.eval(async t => (await t.import('preferences.js')).updateSettings('interface', { layout: 'minimal' }));
+    await app.eval(async t => (await t.import('preferences.js')).updateSettings('interface', { layout: 'minimal', minimalButtons: 'dock' }));
     await until(async () => (await app.eval(t => t.$('body').dataset.layout)) === 'minimal', 'Minimal shown');
     const minimal = await line(app);
     // Under the tab's name; otherwise as it was: inside the frame, and the strip keeps its room before the first tab.
@@ -201,7 +201,7 @@ test('the shown tab is marked by a line, an accent outline, one outline with its
     assert.equal(await app.eval((t, sel) => t.$(`${sel} button.on`).dataset.value, MARK), 'soft');
 
     // Minimal draws the pick as Normal does. Its terminals have no frame: Joined's accent edge is drawn over the one in use.
-    await app.eval(async t => (await t.import('preferences.js')).updateSettings('interface', { layout: 'minimal' }));
+    await app.eval(async t => (await t.import('preferences.js')).updateSettings('interface', { layout: 'minimal', minimalButtons: 'dock' }));
     await until(async () => (await app.eval(t => t.$('body').dataset.layout)) === 'minimal', 'Minimal shown');
     const minSoft = await mark(app);
     assert.deepEqual({ line: minSoft.line, tabEdge: minSoft.tabEdge, joined: minSoft.joined, oneFrame: minSoft.oneFrame, indent: minSoft.indent },

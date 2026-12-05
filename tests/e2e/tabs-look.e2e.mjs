@@ -84,7 +84,7 @@ async function picture(app, name) {
 }
 
 const corners = app => app.eval((t, sel) => globalThis.getComputedStyle(t.$(sel)).borderTopLeftRadius, TEAM_PAGE);
-const layout = (app, value) => app.eval(async (t, v) => (await t.import('preferences.js')).updateSettings('interface', { layout: v }), value);
+const layout = (app, value) => app.eval(async (t, v) => (await t.import('preferences.js')).updateSettings('interface', { layout: v, minimalButtons: 'dock' }), value);
 
 test('a choice is words with an accent line under the picked one; a team page is square in Minimal', async () => {
   let app, failed = true;

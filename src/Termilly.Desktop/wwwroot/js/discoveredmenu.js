@@ -101,7 +101,7 @@ function render() {
 /**
  * Shows the list over its button. Add a computer is passed in, as it pairs another Termilly (js/remotepc.js).
  * @param {HTMLElement} anchor
- * @param {{ side: 'above' | 'right', addComputer: () => void }} options
+ * @param {{ side: 'above' | 'below' | 'right', addComputer: () => void }} options
  */
 export function openDiscovered(anchor, { side, addComputer }) {
   if (isOpen(pop)) return closePopover(pop);

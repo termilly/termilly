@@ -105,6 +105,10 @@ interface InterfaceSettings {
   layout: string;
   /** In Minimal, a terminal's name on a line over it or on a bar shown on hover (). */
   paneNames: string;
+  /** In Minimal, the title bar's buttons in the strip or in a floating dock (); null in settings saved before the choice, when it follows the layout then (). */
+  minimalButtons: string | null;
+  /** In Minimal, the Quick bar's buttons in the strip, after the workspace's name. */
+  minimalQuickBar: boolean;
   /** How a tab group marks its shown tab (). */
   tabMark: string;
   /** Each workspace's colour dot: in the sidebar (Normal) and on the dock's workspace button (Minimal). */

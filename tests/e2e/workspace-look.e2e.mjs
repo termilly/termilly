@@ -111,7 +111,7 @@ step('Tree lines off takes only the lines away', async () => {
 });
 
 step("in Minimal the dock's dot beside the name goes with Colour dots", async () => {
-  await setInterface({ layout: 'minimal' });
+  await setInterface({ layout: 'minimal', minimalButtons: 'dock' });
   await app.waitFor('.dock-ws-dot');
   const dock = () => app.eval(t => {
     const dot = t.$('.dock-ws-dot');

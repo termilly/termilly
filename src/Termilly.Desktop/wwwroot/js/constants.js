@@ -657,6 +657,11 @@ export const SETTING_VALUES = Object.freeze({
     default: 'line',
     all: Object.freeze(['line', 'outline', 'joined', 'soft']),
   }),
+  minimalButtons: Object.freeze({
+    strip: 'strip',
+    dock: 'dock',
+    all: Object.freeze(['strip', 'dock']),
+  }),
   paneNames: Object.freeze({
     line: 'line',
     hover: 'hover',

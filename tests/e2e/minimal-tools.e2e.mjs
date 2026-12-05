@@ -38,7 +38,7 @@ const measure = (app, tool) => app.eval((t, sel) => {
 
 /** Sets a group of settings as the Settings window does. */
 const setting = (app, group, patch) => app.eval(async (t, g, p) => (await t.import('preferences.js')).updateSettings(g, p), group, patch);
-const layout = (app, value) => setting(app, 'interface', { layout: value });
+const layout = (app, value) => setting(app, 'interface', { layout: value, minimalButtons: 'dock' });
 
 /** Opens the File Explorer with a message, on the first terminal. */
 const showExplorer = app => app.eval(async t => {

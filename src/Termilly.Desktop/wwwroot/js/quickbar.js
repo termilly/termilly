@@ -28,9 +28,10 @@ export { QUICK_KIND };
 /** A title bar button's key when it has a command rather than an id (the splits). */
 const COMMAND_KEY = 'command:';
 
-/** The row at the sidebar's foot, and the rail's stack of the same buttons (index.html). */
+/** The row at the sidebar's foot, the rail's stack of the same buttons, and Minimal's in its strip (index.html). */
 export const strip = byId('quick-bar');
 export const railStrip = byId('rail-quick-bar');
+const titleStrip = byId('title-quick-bar');
 
 /** Where a dragged title bar button would go, while it's over the row (js/quickbardrag.js): its place, and what to say. */
 /** @type {{ at: number, label: string } | null} */
@@ -76,11 +77,12 @@ function viewOf(sc) {
 }
 
 /**
- * Discovered's list, by its button: above it in the row, beside it in the rail.
+ * Discovered's list, by its button: above it in the row, beside it in the rail, under it in Minimal's strip.
  * @param {HTMLElement} button
  */
 function showDiscovered(button) {
-  openDiscovered(button, { side: railStrip.contains(button) ? SIDE.right : SIDE.above, addComputer });
+  const side = railStrip.contains(button) ? SIDE.right : titleStrip.contains(button) ? SIDE.below : SIDE.above;
+  openDiscovered(button, { side, addComputer });
 }
 
 /**
@@ -112,7 +114,9 @@ function stripHtml() {
 export function renderQuickBar() {
   strip.classList.toggle('drop', !!slot);
   patchHtml(strip, stripHtml());
-  patchHtml(railStrip, state.quickBar.map(buttonHtml).join(''));
+  const buttons = state.quickBar.map(buttonHtml).join('');
+  patchHtml(railStrip, buttons);
+  patchHtml(titleStrip, buttons);
 }
 
 /**
@@ -230,7 +234,7 @@ function onClick(e) {
   if (button && sc) viewOf(sc)?.run(button);
 }
 
-for (const el of [strip, railStrip]) {
+for (const el of [strip, railStrip, titleStrip]) {
   el.addEventListener('click', onClick);
   el.addEventListener('contextmenu', e => {
     const at = /** @type {HTMLElement | null} */ (targetOf(e).closest('[data-quick]'))?.dataset.quick;

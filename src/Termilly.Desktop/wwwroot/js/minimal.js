@@ -11,6 +11,7 @@ import { arriveAt } from './arrived.js';
 import { shownName } from './rename.js';
 import { scheduleFit } from './terminals.js';
 import { showDock, needsYou, showWorkspaceList, CHEVRON } from './dock.js';
+import { showStripButtons, buttonsInStrip } from './stripbuttons.js';
 import { isMinimal, PANE_HEADER } from './panebar.js';
 import { find, byId, targetOf, refreshDockedPanels, CRUMB_ID } from './dom.js';
 import { SIDE } from './popups.js';
@@ -28,7 +29,7 @@ const PREVIEW_PANE = 'preview-pane';
 const FILE_TAB = '.pv-tab';
 /** A terminal's class while its bar shows (app.css). */
 const BAR_NEAR = 'bar-near';
-const { paneNames, layout, tabMark } = SETTING_VALUES;
+const { paneNames, layout, tabMark, minimalButtons } = SETTING_VALUES;
 
 const body = document.body;
 const left = find(document, '#titlebar .tb-left');
@@ -80,7 +81,13 @@ function applyLayout() {
   for (const [name, value] of CRUMB_BUTTON) {
     if (minimal) crumb.setAttribute(name, value); else crumb.removeAttribute(name);
   }
-  showDock(minimal);
+  // The buttons in the strip or the dock: the one giving them up first, so the other ends up with them.
+  const inStrip = minimal && buttonsInStrip();
+  body.dataset.miniButtons = inStrip ? minimalButtons.strip : minimalButtons.dock;
+  body.dataset.miniQuick = String(state.settings.interface.minimalQuickBar !== false);
+  if (inStrip) showDock(false);
+  showStripButtons(inStrip);
+  if (!inStrip) showDock(minimal);
   drawStrip();
   // The terminals' room changes with the title bar, sidebar and headers, and the docked tools' with the gap beside them.
   if (!changed) return;
