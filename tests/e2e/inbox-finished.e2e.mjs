@@ -1,7 +1,7 @@
 // A finished row in the notification center (js/inboxpanel.js): a terminal's goes to its terminal, no dialog; a team
 // run's opens the run on its Summary, its own window redrawn too when the run has one (js/teamrunwindows.js).
 // Run with: npm run e2e (on Linux, under Xvfb).
-// Covers: js/inboxrows.js js/inboxpanel.js js/teaminbox.js js/teamrunwindows.js
+// Covers: js/inboxrows.js js/inboxpanel.js js/teaminbox.js js/teamrunwindows.js js/teamrun.js
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { startApp } from './harness.mjs';
@@ -98,4 +98,19 @@ step('a run\'s finished row redraws its own window on the Summary', async () => 
   await until(async () => (await windowOnSummary()) === false, 'the window shows Map');
   await app.click(`.inbox-feed [data-team-act="summary"][data-team-run="${RUN}"]`);
   await until(async () => (await windowOnSummary()) === true, 'the window is on its Summary again');
+});
+
+step('on its Summary a run shows no Map, Line or Summary switch; on Map it does, Summary there too', async () => {
+  const views = () => app.eval(t => {
+    const page = t.$$('.team-page').find(p => p.ownerDocument.body.classList.contains('detached-window'));
+    return [...page.querySelectorAll('.tm-switch button')].map(b => b.textContent);
+  });
+  assert.deepEqual(await views(), []);
+  await app.eval(async (t, id) => {
+    (await t.import('teamrunview.js')).viewOf(id).mode = 'map';
+    const { emit, EVENTS } = await t.import('store.js');
+    emit(EVENTS.teams);
+  }, RUN);
+  await until(async () => (await windowOnSummary()) === false, 'the window shows Map');
+  assert.deepEqual(await views(), ['Map', 'Line', 'Summary']);
 });

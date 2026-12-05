@@ -247,11 +247,14 @@ export function runTopHtml(run, { away }) {
     : live ? `<button class="btn" data-tm="${TEAM_ACTION.closeForNow}">Close for now</button>` : '';
   const seg = (/** @type {string} */ mode, /** @type {string} */ label) => `<button data-tm="${mode}" class="${viewOf(run.id).mode === mode ? 'on' : ''}">${label}</button>`;
   // In its own window what waits on you is on the page; in the main one it's in the notification center.
+  // On its Summary only finishing the run is left: no switch to how it ran.
+  const onSummary = !!run.summary && viewOf(run.id).mode === RUN_VIEW.summary;
+  const views = onSummary ? '' : `<span class="seg tm-switch">${plan ? seg(RUN_VIEW.plan, 'Plan') : ''}${seg(RUN_VIEW.map, 'Map')}${seg(RUN_VIEW.line, 'Line')}${run.summary ? seg(RUN_VIEW.summary, 'Summary') : ''}</span>`;
   const chip = waiting && !away ? `<button class="tm-chip-needs" data-tm="${PAGE_ACT.needs}" title="Answer in the notification center">${iconHtml(ICONS.bell)}${waiting} need${waiting === 1 ? 's' : ''} you</button>` : '';
   return `<span class="title-icon">${TEAM_ICON}</span><span class="files-title tm-run-name">${escapeHtml(run.name)}</span>
     <span class="tm-meta">${runPlaceHtml(run, planned)}<span class="tm-keep">${run.summary && live ? READY_TO_FINISH : STATE_WORD[run.state] ?? run.state}</span>
     <span class="tm-keep">$${run.cost.toFixed(2)}${limit}</span></span>
-    <span class="files-tools tm-head-tools">${chip}<span class="seg tm-switch">${plan ? seg(RUN_VIEW.plan, 'Plan') : ''}${seg(RUN_VIEW.map, 'Map')}${seg(RUN_VIEW.line, 'Line')}${run.summary ? seg(RUN_VIEW.summary, 'Summary') : ''}</span>${pause}${abort}${close}
+    <span class="files-tools tm-head-tools">${chip}${views}${pause}${abort}${close}
       ${away ? '' : `<button class="pane-btn" data-tm="${PAGE_ACT.ownWindow}" title="Move to its own window">${ICONS.detach}</button>`}</span>`;
 }
 
