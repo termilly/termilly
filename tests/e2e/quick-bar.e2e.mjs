@@ -263,6 +263,27 @@ const dragAlong = (row, from, past) => app.eval((t, row, from, past, start) => {
   globalThis.dispatchEvent(new globalThis.PointerEvent('pointerup', at(up)));
 }, row, from, past, DRAG_PAST_PX);
 
+step('a button dragged along the row takes its new place while still held, and is saved there when let go', async () => {
+  const before = (await buttons()).saved;
+  const held = await app.eval((t, row, start) => {
+    const button = t.$(`${row} [data-quick="0"]`);
+    const target = t.$(`${row} [data-quick="1"]`).getBoundingClientRect();
+    const b = button.getBoundingClientRect();
+    const down = [b.left + b.width / 2, b.top + b.height / 2];
+    const past = [target.right - 1, target.top + target.height / 2];
+    const at = ([x, y]) => ({ bubbles: true, cancelable: true, pointerId: 1, button: 0, buttons: 1, clientX: x, clientY: y });
+    button.dispatchEvent(new globalThis.PointerEvent('pointerdown', at(down)));
+    for (const p of [[down[0] + start, down[1]], past]) globalThis.dispatchEvent(new globalThis.PointerEvent('pointermove', at(p)));
+    const order = [...t.$$(`${row} [data-quick]`)].map(el => el.dataset.quick);
+    globalThis.dispatchEvent(new globalThis.PointerEvent('pointerup', at(past)));
+    return order;
+  }, ROW, DRAG_PAST_PX);
+  assert.deepEqual(held.slice(0, 2), ['1', '0'], 'the held button already sits after the one it passed');
+  assert.deepEqual((await buttons()).saved.slice(0, 2), [before[1], before[0]]);
+  await dragAlong(ROW, 0, 1);
+  assert.deepEqual((await buttons()).saved, before, 'and back');
+});
+
 /** The labels of a button's right-click menu, the menu closed again. @param {string} row @param {number} i */
 const buttonMenuLabels = (row, i) => app.eval(async (t, row, i) => {
   t.$(`${row} [data-quick="${i}"]`).dispatchEvent(new globalThis.MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
