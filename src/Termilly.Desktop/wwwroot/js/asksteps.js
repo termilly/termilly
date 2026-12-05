@@ -1,8 +1,10 @@
 // @ts-check
 // A shell command read out as steps for the permission dialog (js/compactpreview.js): a chain (&&, ||, ;, new lines)
-// split into what each part does in plain words, a file written from a heredoc shown as that file, what runs on another
-// computer over ssh read out as its own steps. A command that can't be read with certainty (an open quote, a subshell)
-// gives null, and the dialog shows the command as it is. Pure: a command in, steps out.
+// split into what each part does in plain words, each with its own text exactly as written, a file written from a
+// heredoc shown as that file, what runs on another computer over ssh read out as its own steps. Only what it can
+// account for whole is read out: a comment, a subshell, && and || in one chain, an option that runs something else
+// (ssh -o) or output sent somewhere a step's words don't say gives null, and the dialog shows the command as it is.
+// Pure: a command in, steps out.
 
 /** What a part of a step's words is: plain words, a command, path or value, another computer, or a file it writes. */
 export const PART = Object.freeze({ text: 'text', code: 'code', host: 'host', file: 'file' });
@@ -13,25 +15,28 @@ export const STEP_AFTER = Object.freeze({ always: '', worked: 'worked', failed: 
 
 /**
  * @typedef {{ kind: string, value: string }} StepPart a PART and its words
- * @typedef {{ says: StepPart[], note: string, after: string, body: string | null, nested: Step[] | null, deletes: boolean }} Step
- *   says: what it does; note: how (a limit, a filter); after: a STEP_AFTER; body: the file it writes or the input it
- *   gets; nested: the steps it runs on another computer; deletes: it removes files
+ * @typedef {{ says: StepPart[], raw: string, note: string, after: string, body: string | null, nested: Step[] | null, deletes: boolean }} Step
+ *   says: what it does; raw: its text exactly as written; note: how (a limit, a filter); after: a STEP_AFTER; body:
+ *   the file it writes or the input it gets; nested: the steps it runs on another computer; deletes: it removes files
  */
 
 /** The operators that end a command or join two. */
 const JOINS = Object.freeze({ and: '&&', or: '||', pipe: '|', then: ';', background: '&', line: '\n' });
 /** A shell's escape character: bash's backslash, PowerShell's backtick (a backslash is a path's there). */
 const ESCAPES = Object.freeze({ [SHELL.bash]: '\\', [SHELL.powershell]: '`' });
+/** What starts a comment at a word's start, in both shells. */
+const COMMENT = '#';
 /** Programs read out by what they do. */
 const PROGRAM = Object.freeze({ timeout: 'timeout', sudo: 'sudo', ssh: 'ssh', scp: 'scp' });
-/** Commands that write their input to a file. */
-const WRITERS = new Set(['cat', 'tee']);
+/** Commands that write their input to a file; tee also takes the file as its word. */
+const TEE = 'tee';
+const WRITERS = new Set(['cat', TEE]);
 /** Commands that change the folder. */
 const GOES = new Set(['cd', 'set-location', 'pushd']);
 /** Commands that delete files. */
 const DELETES = new Set(['rm', 'rmdir', 'del', 'erase', 'rd', 'remove-item', 'ri', 'unlink', 'shred']);
 /** Commands that only pass the output on, shown as a note on the step before. */
-const FILTERS = new Set(['tail', 'head', 'grep', 'sort', 'uniq', 'wc', 'cut', 'less', 'more', 'cat', 'tee', 'select-object', 'out-null']);
+const FILTERS = new Set(['tail', 'head', 'grep', 'sort', 'uniq', 'wc', 'cut', 'less', 'more', 'cat', 'select-object', 'out-null']);
 /** A word that sets a variable. */
 const ASSIGNMENT = /^[A-Za-z_][A-Za-z0-9_]*=/;
 /** A remote path: host:path, not a Windows drive (C:/...). */
@@ -45,16 +50,21 @@ const HEREDOC = '<<';
 const HERESTRING = '<<<';
 /** The word after which nothing is an option. */
 const END_OF_OPTIONS = '--';
-/** Options of ssh and scp that take a value. */
-const SSH_VALUE_OPTIONS = new Set(['-p', '-P', '-i', '-l', '-o', '-F', '-J', '-c', '-b', '-D', '-L', '-R', '-W', '-S', '-E', '-m', '-Q', '-w', '-B']);
+/**
+ * The ssh and scp options read out: ones that change nothing about what runs where (quiet, verbose, a port, a key, a
+ * user, a tty, compression, recursion) and those of them that take a value. Any other (-o ProxyCommand, -F, -J) can
+ * run something else, so the command isn't read out.
+ */
+const SSH_PLAIN_OPTIONS = new Set(['-q', '-v', '-t', '-T', '-4', '-6', '-C', '-r', '-p', '-P', '-i', '-l']);
+const SSH_VALUE_OPTIONS = new Set(['-p', '-P', '-i', '-l']);
 /** The home folder, where cd with nothing goes and scp's host: copies to. */
 const HOME = '~';
 const NOTE_JOIN = '; ';
 
 /**
  * @typedef {{ value: string, raw: string }} Word a word as the shell reads it (quotes taken off) and as written
- * @typedef {{ words: Word[], redirects: { op: string, target: string }[], heredoc: { body: string[] } | null, join: string }} Simple
- *   one command; join: the operator after it ('' at the end)
+ * @typedef {{ words: Word[], redirects: { op: string, target: string }[], heredoc: { body: string[] } | null, join: string, start: number, end: number }} Simple
+ *   one command; join: the operator after it ('' at the end); start, end: where its text is in the command
  */
 
 /** @param {string} value */
@@ -81,7 +91,7 @@ function say(words, ...parts) {
 const notes = (...notes) => notes.filter(Boolean).join(NOTE_JOIN);
 
 /**
- * The command's steps, or null when it can't be read with certainty.
+ * The command's steps, or null when it can't be read out whole.
  * @param {string} command
  * @param {string} [shell] a SHELL
  * @returns {Step[] | null}
@@ -89,6 +99,9 @@ const notes = (...notes) => notes.filter(Boolean).join(NOTE_JOIN);
 export function commandSteps(command, shell = SHELL.bash) {
   const simples = split(command, shell === SHELL.powershell ? ESCAPES[SHELL.powershell] : ESCAPES[SHELL.bash]);
   if (!simples || !simples.length) return null;
+  // With both, "only if the step before worked" isn't true of a step after one that was skipped.
+  const joins = new Set(simples.map(s => s.join));
+  if (joins.has(JOINS.and) && joins.has(JOINS.or)) return null;
   /** @type {Step[]} */
   const steps = [];
   /** @type {string} */
@@ -96,7 +109,7 @@ export function commandSteps(command, shell = SHELL.bash) {
   for (let i = 0; i < simples.length; i++) {
     const pipeline = [simples[i]];
     while (simples[i].join === JOINS.pipe && i + 1 < simples.length) pipeline.push(simples[++i]);
-    const step = pipelineStep(pipeline, shell);
+    const step = pipelineStep(pipeline, command, shell);
     if (!step) return null;
     steps.push({ ...step, after });
     const join = simples[i].join;
@@ -106,48 +119,58 @@ export function commandSteps(command, shell = SHELL.bash) {
 }
 
 /**
- * A command as written.
- * @param {Simple} simple
- */
-const written = simple => simple.words.map(w => w.raw).join(' ');
-
-/**
- * A pipeline as one step: what its first command does, and the commands its output goes through as a note.
+ * A pipeline as one step: what its first command does, and the filters its output goes through as a note; a
+ * pipeline into anything else runs as written.
  * @param {Simple[]} pipeline
+ * @param {string} command the whole command, which the pipeline's text is part of
  * @param {string} shell
  * @returns {Step | null}
  */
-function pipelineStep(pipeline, shell) {
-  const step = simpleStep(pipeline[0], shell);
+function pipelineStep(pipeline, command, shell) {
+  const raw = command.slice(pipeline[0].start, pipeline[pipeline.length - 1].end).trim();
+  const first = { ...pipeline[0], raw: command.slice(pipeline[0].start, pipeline[0].end).trim() };
+  const step = simpleStep(first, raw, shell);
   if (!step) return null;
   const through = pipeline.slice(1);
   if (!through.length) return step;
-  return through.every(s => FILTERS.has(s.words[0]?.value.toLowerCase() ?? ''))
-    ? { ...step, note: notes(step.note, `output through ${through.map(written).join(` ${JOINS.pipe} `)}`) }
-    : { ...step, says: say`Runs ${code(pipeline.map(written).join(` ${JOINS.pipe} `))}` };
+  const filters = through.every(s => !s.redirects.length && FILTERS.has(s.words[0]?.value.toLowerCase() ?? ''));
+  return filters
+    ? { ...step, note: notes(step.note, `output through ${command.slice(through[0].start, through[through.length - 1].end).trim()}`) }
+    : { ...step, says: say`Runs ${code(raw)}`, nested: null, deletes: false };
 }
 
 /**
  * One command's step.
- * @param {Simple} simple
+ * @param {Simple & { raw: string }} simple
+ * @param {string} raw the pipeline's text, which the step carries
  * @param {string} shell
  * @returns {Step | null}
  */
-function simpleStep(simple, shell) {
+function simpleStep(simple, raw, shell) {
   const words = simple.words.slice();
   const sets = [];
   while (words.length && ASSIGNMENT.test(words[0].value)) sets.push(/** @type {Word} */ (words.shift()));
   /** @type {Step} */
-  const base = { says: [], note: '', after: STEP_AFTER.always, body: simple.heredoc ? simple.heredoc.body.join('\n') : null, nested: null, deletes: false };
-  if (words.length) return commandStep(words, simple, base, shell);
-  if (!sets.length) return null;
+  const base = { says: [], raw, note: '', after: STEP_AFTER.always, body: simple.heredoc ? simple.heredoc.body.join('\n') : null, nested: null, deletes: false };
+  if (words.length) return commandStep(words, simple, base, shell) ?? runs(simple, base);
+  if (!sets.length || simple.redirects.length || simple.heredoc) return null;
   return { ...base, says: sets.flatMap((w, i) => (i ? say`and ${code(name(w))} to ${code(value(w))}` : say`Sets ${code(name(w))} to ${code(value(w))}`)) };
 }
 
 /**
- * What a command does, by its program.
+ * A command read out as running what it says, exactly as written.
+ * @param {Simple & { raw: string }} simple
+ * @param {Step} base
+ * @returns {Step}
+ */
+function runs(simple, base) {
+  return { ...base, says: simple.heredoc ? say`Runs ${code(simple.raw)} with the input below` : say`Runs ${code(simple.raw)}` };
+}
+
+/**
+ * What a command does, by its program; null for one read out as running what it says.
  * @param {Word[]} words
- * @param {Simple} simple
+ * @param {Simple & { raw: string }} simple
  * @param {Step} base
  * @param {string} shell
  * @returns {Step | null}
@@ -155,7 +178,6 @@ function simpleStep(simple, shell) {
 function commandStep(words, simple, base, shell) {
   const program = words[0].value.toLowerCase();
   const args = words.slice(1);
-  const out = simple.redirects.find(r => r.op === TO_FILE.write || r.op === TO_FILE.add);
   if (program === PROGRAM.timeout && args.length > 1) {
     const inner = commandStep(args.slice(1), simple, base, shell);
     return inner && { ...inner, note: notes(`stops after ${args[0].value}${/^\d+$/.test(args[0].value) ? ' s' : ''}`, inner.note) };
@@ -164,23 +186,37 @@ function commandStep(words, simple, base, shell) {
     const inner = commandStep(args, simple, base, shell);
     return inner && { ...inner, note: notes('as root (sudo)', inner.note) };
   }
-  if (simple.heredoc && WRITERS.has(program) && (out || args.length)) {
-    const target = file(out?.target ?? args[args.length - 1].value);
-    return { ...base, says: out?.op === TO_FILE.add ? say`Adds to the file ${target}` : say`Writes the file ${target}` };
-  }
-  if (GOES.has(program)) return { ...base, says: say`Goes to ${code(args.map(w => w.value).join(' ') || HOME)}` };
+  if (simple.heredoc) return writesStep(program, args, simple, base);
+  // Its output going to a file is something its words wouldn't say.
+  if (simple.redirects.length) return null;
+  if (GOES.has(program) && args.length <= 1) return { ...base, says: say`Goes to ${code(args[0]?.value ?? HOME)}` };
   if (program === PROGRAM.ssh) return sshStep(args, base, shell);
   if (program === PROGRAM.scp) return scpStep(args, base);
-  if (DELETES.has(program)) return { ...base, deletes: true, says: say`Deletes ${code(operands(args).join(' '))}` };
-  const redirects = simple.redirects.map(r => (r.target ? `${r.op} ${r.target}` : r.op));
-  // Variables set for it show with it; timeout and sudo are notes, so they don't.
-  const own = words[0] === simple.words.find(w => !ASSIGNMENT.test(w.value));
-  const shown = code([...(own ? simple.words : words).map(w => w.raw), ...redirects].join(' '));
-  return { ...base, note: out ? `output to ${out.target}` : '', says: simple.heredoc ? say`Runs ${shown} with the input below` : say`Runs ${shown}` };
+  const targets = operands(args);
+  if (DELETES.has(program) && targets.length) return { ...base, deletes: true, says: say`Deletes ${code(targets.join(' '))}` };
+  return null;
 }
 
 /**
- * ssh: on which computer, and what runs there as steps of their own.
+ * cat or tee writing its heredoc to one file, and nothing else; null for anything else.
+ * @param {string} program
+ * @param {Word[]} args
+ * @param {Simple} simple
+ * @param {Step} base
+ * @returns {Step | null}
+ */
+function writesStep(program, args, simple, base) {
+  if (!WRITERS.has(program)) return null;
+  const [out, ...more] = simple.redirects;
+  const toFile = out && !more.length && (out.op === TO_FILE.write || out.op === TO_FILE.add) && !args.length;
+  const teeOne = !out && program === TEE && args.length === 1 && !args[0].value.startsWith('-');
+  if (!toFile && !teeOne) return null;
+  const target = file(toFile ? out.target : args[0].value);
+  return { ...base, says: out?.op === TO_FILE.add ? say`Adds to the file ${target}` : say`Writes the file ${target}` };
+}
+
+/**
+ * ssh: on which computer, and what runs there as steps of their own; null with an option it can't account for.
  * @param {Word[]} args
  * @param {Step} base
  * @param {string} shell
@@ -188,7 +224,7 @@ function commandStep(words, simple, base, shell) {
  */
 function sshStep(args, base, shell) {
   const rest = afterOptions(args);
-  if (!rest.length) return null;
+  if (!rest?.length) return null;
   const there = host(rest[0].value);
   const remote = rest.slice(1).map(w => (rest.length === 2 ? w.value : w.raw)).join(' ');
   if (!remote) return { ...base, says: say`Opens a shell on ${there}` };
@@ -198,14 +234,14 @@ function sshStep(args, base, shell) {
 }
 
 /**
- * scp: what it copies, from where to where.
+ * scp: what it copies, from where to where; null with an option it can't account for.
  * @param {Word[]} args
  * @param {Step} base
  * @returns {Step | null}
  */
 function scpStep(args, base) {
-  const paths = afterOptions(args).map(w => w.value);
-  if (paths.length < 2) return null;
+  const paths = afterOptions(args)?.map(w => w.value);
+  if (!paths || paths.length < 2) return null;
   const to = paths[paths.length - 1];
   const from = paths.slice(0, -1);
   const remoteTo = REMOTE.exec(to);
@@ -216,21 +252,28 @@ function scpStep(args, base) {
 }
 
 /**
- * The words after a command's options (and the values of those that take one).
+ * The words after a command's options (and the values of those that take one); null for an option it doesn't know.
  * @param {Word[]} args
  */
 function afterOptions(args) {
   let i = 0;
-  while (i < args.length && args[i].value.startsWith('-') && args[i].value !== END_OF_OPTIONS) i += SSH_VALUE_OPTIONS.has(args[i].value) ? 2 : 1;
+  while (i < args.length && args[i].value.startsWith('-') && args[i].value !== END_OF_OPTIONS) {
+    if (!SSH_PLAIN_OPTIONS.has(args[i].value)) return null;
+    i += SSH_VALUE_OPTIONS.has(args[i].value) ? 2 : 1;
+  }
   if (args[i]?.value === END_OF_OPTIONS) i++;
   return args.slice(i);
 }
 
 /**
- * A command's words that aren't options.
+ * A command's words that aren't options: all of them after "--".
  * @param {Word[]} args
  */
-const operands = args => args.filter(w => !w.value.startsWith('-')).map(w => w.value);
+function operands(args) {
+  const end = args.findIndex(w => w.value === END_OF_OPTIONS);
+  const before = end < 0 ? args : args.slice(0, end);
+  return [...before.filter(w => !w.value.startsWith('-')), ...(end < 0 ? [] : args.slice(end + 1))].map(w => w.value);
+}
 /** @param {Word} w */
 const name = w => w.value.slice(0, w.value.indexOf('='));
 /** @param {Word} w */
@@ -238,7 +281,7 @@ const value = w => w.value.slice(w.value.indexOf('=') + 1);
 
 /**
  * The command cut into simple commands with what joins them; null when it can't be cut with certainty: an open
- * quote, a heredoc that never ends, a subshell or group, a nested command it can't follow.
+ * quote, a comment, a heredoc that never ends, a subshell or group, a nested command it can't follow.
  * @param {string} text
  * @param {string} escape the shell's escape character
  * @returns {Simple[] | null}
@@ -251,6 +294,8 @@ function split(text, escape) {
   while (!reader.done()) {
     reader.skipBlanks();
     if (reader.done()) break;
+    const at = reader.at;
+    if (reader.text[at] === COMMENT) return null;
     const op = reader.operator();
     if (op === null) return null;
     if (op) {
@@ -258,30 +303,39 @@ function split(text, escape) {
         if (op === JOINS.line || op === JOINS.then) continue;
         return null;
       }
-      current.join = op === JOINS.background ? JOINS.then : op;
-      simples.push(current);
+      simples.push({ ...current, end: at, join: op === JOINS.background ? JOINS.then : op });
       current = newSimple();
       continue;
     }
-    const redirect = reader.redirect();
-    if (redirect === null) return null;
-    if (redirect) {
-      if (redirect.heredoc) current.heredoc = redirect.heredoc;
-      else current.redirects.push({ op: redirect.op, target: redirect.target });
-      continue;
-    }
-    const word = reader.word();
-    if (!word) return null;
-    current.words.push(word);
+    if (current.start < 0) current.start = at;
+    if (!readToken(reader, current)) return null;
   }
   // A heredoc whose line never ended, or whose delimiter never came.
   if (reader.pending.length || reader.unclosed) return null;
-  if (current.words.length || current.redirects.length) simples.push(current);
+  if (current.words.length || current.redirects.length) simples.push({ ...current, end: reader.at });
   return simples;
 }
 
+/**
+ * A redirection or a word, onto the command; false for one that can't be read.
+ * @param {Reader} reader
+ * @param {Simple} current
+ */
+function readToken(reader, current) {
+  const redirect = reader.redirect();
+  if (redirect === null) return false;
+  if (redirect) {
+    if (redirect.heredoc) current.heredoc = redirect.heredoc;
+    else current.redirects.push({ op: redirect.op, target: redirect.target });
+    return true;
+  }
+  const word = reader.word();
+  if (word) current.words.push(word);
+  return !!word;
+}
+
 /** @returns {Simple} */
-const newSimple = () => ({ words: [], redirects: [], heredoc: null, join: '' });
+const newSimple = () => ({ words: [], redirects: [], heredoc: null, join: '', start: -1, end: -1 });
 
 /** Reads a command's text a token at a time. */
 class Reader {

@@ -1,5 +1,7 @@
 // Tests for a permission prompt sorted for the preview dialog (src/Termilly.Desktop/wwwroot/js/askprompt.js) and its
-// command read out as steps (asksteps.js), with prompts as Claude Code 2.1 and Codex draw them.
+// command read out as steps (asksteps.js), with prompts as Claude Code 2.1 and Codex draw them. The dialog decides
+// whether to allow a command, so it must never show one that differs from what runs: what can't be read for certain
+// shows as drawn, and isn't read out as steps.
 // Run with: node --test tests/js/askprompt.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -10,80 +12,76 @@ globalThis.document = /** @type {any} */ ({ documentElement: { dataset: {} }, ad
 globalThis.localStorage = /** @type {any} */ ({ getItem: () => null, setItem() {} });
 globalThis.addEventListener = () => {};
 const { readMenu } = await import('../../src/Termilly.Desktop/wwwroot/js/compactcard.js');
-const { readAsk, unwrap } = await import('../../src/Termilly.Desktop/wwwroot/js/askprompt.js');
+const { readAsk, mayBeBroken } = await import('../../src/Termilly.Desktop/wwwroot/js/askprompt.js');
 const { commandSteps, STEP_AFTER, PART } = await import('../../src/Termilly.Desktop/wwwroot/js/asksteps.js');
 
 const DASHES = '╌'.repeat(80);
-/** The prompt from the 2026-12-05 screenshot, as an 80-column terminal draws it. */
-const SCREEN = [
-  '─'.repeat(80),
-  ' Bash command',
-  ' Poll the page after opening the Files panel',
-  DASHES,
+const RULE = '─'.repeat(80);
+const CHOICES = [' Do you want to proceed?', ' ❯ 1. Yes', '   2. No'];
+/** The command of the 2026-12-05 screenshot, as an 80-column terminal broke it. */
+const DRAWN = [
   'S=C:/Users/milic/AppData/Local/Temp/claude/s/015035987070/scratchpad; cat >',
   "$S/dbg4.mjs <<'EOF'",
   'import { startApp } from',
   "'/home/aleksandar/Development/termilly-fileicons/tests/e2e/harness.mjs';",
-  "const app = await startApp({ folder: '/tmp', name: 'dbg4' });",
   'try {',
   "  await app.waitFor('.xterm');",
   '} finally { await app.stop({ failed: false }); }',
   'EOF',
-  'scp -q $S/dbg4.mjs optiplex:/tmp/fileicons-dbg4.mjs && ssh optiplex \'cd',
-  "~/Development/termilly-fileicons && timeout 300 node /tmp/fileicons-dbg4.mjs",
-  "2>&1 | tail -8'",
-  DASHES,
+];
+const SCREEN = [
+  RULE, ' Bash command', ' Poll the page after opening the Files panel', DASHES, ...DRAWN, DASHES,
   "Claude Code can't be sure it read this command the way the shell will, so it",
   "can't rule out a dangerous removal.",
-  ' ⚠ Claude Code will automatically block this request in 1:13, to avoid holding',
-  ' up an unattended session',
-  '',
-  '',
-  ' Do you want to proceed?',
-  ' ❯ 1. Yes',
-  '   2. No',
+  ' ⚠ Claude Code will automatically block this request in 1:13, to avoid holding', ' up an unattended session', '', '',
+  ...CHOICES,
 ];
 
-const COMMAND = [
-  "S=C:/Users/milic/AppData/Local/Temp/claude/s/015035987070/scratchpad; cat > $S/dbg4.mjs <<'EOF'",
-  "import { startApp } from '/home/aleksandar/Development/termilly-fileicons/tests/e2e/harness.mjs';",
-  "const app = await startApp({ folder: '/tmp', name: 'dbg4' });",
-  'try {',
-  "  await app.waitFor('.xterm');",
-  '} finally { await app.stop({ failed: false }); }',
-  'EOF',
-  "scp -q $S/dbg4.mjs optiplex:/tmp/fileicons-dbg4.mjs && ssh optiplex 'cd ~/Development/termilly-fileicons && timeout 300 node /tmp/fileicons-dbg4.mjs 2>&1 | tail -8'",
-].join('\n');
+/** A Claude Code command prompt around these lines. @param {string[]} command */
+const prompt = command => readAsk(/** @type {any} */ (readMenu([RULE, ' Bash command', ' Do it', DASHES, ...command, DASHES, ...CHOICES])));
 
-test("Claude Code's command prompt: heading, description, the command whole again, warning and countdown apart", () => {
+test("Claude Code's command prompt: heading, description, the command as drawn, warning and countdown apart", () => {
   const ask = readAsk(/** @type {any} */ (readMenu(SCREEN)));
-  assert.equal(ask.heading, 'Bash command');
-  assert.equal(ask.description, 'Poll the page after opening the Files panel');
-  assert.equal(ask.language, 'bash');
-  assert.equal(ask.command, COMMAND);
+  assert.deepEqual([ask.heading, ask.description, ask.language], ['Bash command', 'Poll the page after opening the Files panel', 'bash']);
+  assert.equal(ask.command, DRAWN.join('\n'), 'never joined: a broken line looks like one of its own');
+  assert.equal(ask.exact, false);
+  assert.deepEqual(ask.broken, [1, 3], 'the lines whose first word did not fit after the line above');
   assert.equal(ask.warning, "Claude Code can't be sure it read this command the way the shell will, so it can't rule out a dangerous removal.");
   assert.equal(ask.blockIn, 73);
 });
 
-test('a command prompt with no warning has none, and no countdown', () => {
-  const ask = readAsk(/** @type {any} */ (readMenu(['─'.repeat(40), ' PowerShell command', ' List files', '╌'.repeat(40), 'Get-ChildItem', '╌'.repeat(40), ' Do you want to proceed?', ' ❯ 1. Yes', '   2. No'])));
-  assert.deepEqual([ask.command, ask.language, ask.warning, ask.blockIn], ['Get-ChildItem', 'powershell', '', null]);
+test('a command no line of which can have been broken is exact; one with no warning has none, and no countdown', () => {
+  const ask = readAsk(/** @type {any} */ (readMenu([RULE.slice(40), ' PowerShell command', ' List files', DASHES.slice(40), 'Get-ChildItem', DASHES.slice(40), ...CHOICES])));
+  assert.deepEqual([ask.command, ask.language, ask.exact, ask.warning, ask.blockIn], ['Get-ChildItem', 'powershell', true, '', null]);
 });
 
-test('lines of their own stay apart: indented ones, and ones the next word would have fitted after', () => {
-  assert.deepEqual(unwrap(['echo aaaaaaaa', 'ls', 'if x; then', '  y', 'fi'], 40), ['echo aaaaaaaa', 'ls', 'if x; then', '  y', 'fi']);
-  assert.deepEqual(unwrap(['abcdefghij', 'klm'], 10), ['abcdefghijklm'], 'a full row was cut inside a word');
-  assert.deepEqual(unwrap(['abc def ghij', 'klm'], 12), ['abc def ghij klm'], 'a full row of words was broken between two');
-  assert.deepEqual(unwrap(['echo one two', 'three'], 15), ['echo one two three']);
+test("a line that may have been broken can't be told from a line of its own", () => {
+  assert.deepEqual(mayBeBroken(['echo aaaaaaaa', 'ls', 'if x; then', '  y', 'fi'], 40), []);
+  // Codex's example: a comment that fills the row, then a command of its own. Joining would hide `touch marker`.
+  assert.deepEqual(mayBeBroken([`echo ok # ${'x'.repeat(27)}`, 'touch marker'], 38), [1]);
+  assert.deepEqual(prompt([`echo ok # ${'x'.repeat(70)}`, 'touch marker']).command, `echo ok # ${'x'.repeat(70)}\ntouch marker`);
 });
 
-test("Codex's command: from its $ line to the blank line after it", () => {
-  const ask = readAsk(/** @type {any} */ ({ title: 'Allow?', context: [], choices: [], prompt: ['Would you like to run the following command?', '', '$ npm test', '  -- --watch', '', 'Reason: run the tests'] }));
-  assert.deepEqual([ask.heading, ask.command, ask.description], ['Would you like to run the following command?', 'npm test\n  -- --watch', 'Reason: run the tests']);
+test('a dashed line inside a heredoc is the command, not its rule', () => {
+  const ask = prompt(["cat > notes.md <<'EOF'", '--------', 'EOF']);
+  assert.equal(ask.command, "cat > notes.md <<'EOF'\n--------\nEOF");
+});
+
+test("Codex's prompts and plans show as drawn: a $ line in them isn't taken for the command", () => {
+  const ask = readAsk(/** @type {any} */ ({ title: 'Allow?', context: [], choices: [{ key: '1', label: 'Yes', detail: '', picked: true }], prompt: ['Would you like to run the following command?', '', '$ echo first', '', 'echo second'] }));
+  assert.equal(ask.command, null);
+  assert.deepEqual(ask.lines, ['Would you like to run the following command?', '', '$ echo first', '', 'echo second']);
+});
+
+test("a prompt cut at the top shows as it is; with no choices, its question stays in the text", () => {
+  const menu = /** @type {any} */ (readMenu(SCREEN));
+  assert.equal(readAsk({ ...menu, cut: true }).command, null);
+  const screen = readAsk(/** @type {any} */ ({ title: 'Claude needs your permission', context: [], choices: [], whole: null, prompt: ['Claude needs your permission'] }));
+  assert.deepEqual(screen.lines, ['Claude needs your permission']);
 });
 
 test('any other prompt: its lines without rules or the question', () => {
-  const ask = readAsk(/** @type {any} */ (readMenu(['─'.repeat(40), ' Edit file', ' a.js', '╌'.repeat(40), ' -old', ' +new', '╌'.repeat(40), ' Do you want to make this edit?', ' ❯ 1. Yes', '   2. No'])));
+  const ask = readAsk(/** @type {any} */ (readMenu([RULE.slice(40), ' Edit file', ' a.js', DASHES.slice(40), ' -old', ' +new', DASHES.slice(40), ' Do you want to make this edit?', ' ❯ 1. Yes', '   2. No'])));
   assert.equal(ask.command, null);
   assert.deepEqual(ask.lines, ['Edit file', 'a.js', '-old', '+new']);
 });
@@ -94,26 +92,41 @@ test('any other prompt: its lines without rules or the question', () => {
  */
 const said = step => step.says.map(p => (p.kind === PART.code ? `\`${p.value}\`` : p.kind === PART.host ? `[${p.value}]` : p.kind === PART.file ? `<${p.value}>` : p.value)).join(' ');
 
-test("the screenshot's command as steps: sets, writes a file, copies, then runs on the other computer", () => {
+const COMMAND = [
+  "S=/tmp/scratch; cat > $S/dbg4.mjs <<'EOF'",
+  "import { startApp } from './harness.mjs';",
+  'try {',
+  "  await app.waitFor('.xterm');",
+  '} finally { await app.stop({ failed: false }); }',
+  'EOF',
+  "scp -q $S/dbg4.mjs optiplex:/tmp/fileicons-dbg4.mjs && ssh optiplex 'cd ~/Development/termilly-fileicons && timeout 300 node /tmp/fileicons-dbg4.mjs 2>&1 | tail -8'",
+].join('\n');
+
+test('a command as steps: sets, writes a file, copies, then runs on the other computer, each with its text', () => {
   const steps = /** @type {any[]} */ (commandSteps(COMMAND));
   assert.deepEqual(steps.map(said), [
-    'Sets `S` to `C:/Users/milic/AppData/Local/Temp/claude/s/015035987070/scratchpad`',
+    'Sets `S` to `/tmp/scratch`',
     'Writes the file <$S/dbg4.mjs>',
     'Copies `$S/dbg4.mjs` to [optiplex] as `/tmp/fileicons-dbg4.mjs`',
     'On [optiplex] runs',
   ]);
-  assert.equal(steps[1].body?.split('\n').length, 5);
+  assert.deepEqual(steps.map(s => s.raw), [
+    'S=/tmp/scratch', "cat > $S/dbg4.mjs <<'EOF'", 'scp -q $S/dbg4.mjs optiplex:/tmp/fileicons-dbg4.mjs',
+    "ssh optiplex 'cd ~/Development/termilly-fileicons && timeout 300 node /tmp/fileicons-dbg4.mjs 2>&1 | tail -8'",
+  ]);
+  assert.equal(steps[1].body?.split('\n').length, 4);
   assert.equal(steps[3].after, STEP_AFTER.worked);
   const there = steps[3].nested;
-  assert.deepEqual(there.map(said), ['Goes to `~/Development/termilly-fileicons`', 'Runs `node /tmp/fileicons-dbg4.mjs 2>&1`']);
-  assert.equal(there[1].note, 'stops after 300 s; output through tail -8');
+  assert.deepEqual(there.map(said), ['Goes to `~/Development/termilly-fileicons`', 'Runs `timeout 300 node /tmp/fileicons-dbg4.mjs 2>&1`']);
+  assert.equal(there[1].note, 'output through tail -8');
 });
 
-test('a delete is marked; || runs only when the step before failed', () => {
+test('a delete is marked, operands after -- too; || runs only when the step before failed', () => {
   const steps = /** @type {any[]} */ (commandSteps('rm -rf build || echo gone'));
   assert.equal(steps[0].deletes, true);
-  assert.equal(said(steps[0]), 'Deletes `build`');
+  assert.deepEqual(steps.map(said), ['Deletes `build`', 'Runs `echo gone`']);
   assert.equal(steps[1].after, STEP_AFTER.failed);
+  assert.equal(said(/** @type {any[]} */ (commandSteps('rm -- -draft'))[0]), 'Deletes `-draft`');
 });
 
 test('PowerShell paths keep their backslashes; ; splits', () => {
@@ -121,16 +134,20 @@ test('PowerShell paths keep their backslashes; ; splits', () => {
   assert.deepEqual(steps.map(said), ['Deletes `C:\\temp\\a.txt`', 'Runs `Get-ChildItem`']);
 });
 
-test("what can't be read with certainty gives no steps", () => {
+test("what can't be read out whole gives no steps: open quotes, subshells, comments, && with ||", () => {
   assert.equal(commandSteps("echo 'open"), null);
   assert.equal(commandSteps('(cd a && make)'), null);
   assert.equal(commandSteps("cat > a <<'EOF'\nnever ends"), null);
   assert.equal(commandSteps('&& ls'), null);
+  assert.equal(commandSteps('echo ok # ; rm example'), null);
+  assert.equal(commandSteps('false && echo first || echo fallback'), null);
 });
 
-test('a plain command is one step, with its redirect and the variables set for it', () => {
-  const steps = /** @type {any[]} */ (commandSteps('npm test > out.txt'));
-  assert.deepEqual(steps.map(s => [said(s), s.note]), [['Runs `npm test > out.txt`', 'output to out.txt']]);
-  assert.equal(said(/** @type {any[]} */ (commandSteps('CI=1 npm test'))[0]), 'Runs `CI=1 npm test`');
-  assert.equal(said(/** @type {any[]} */ (commandSteps('ls | wc -l | sort'))[0]), 'Runs `ls`');
+test("output sent to a file, or an option that runs something else, runs as written, quotes and all", () => {
+  assert.deepEqual(/** @type {any[]} */ (commandSteps('printf ok > "a b"')).map(said), ['Runs `printf ok > "a b"`']);
+  assert.deepEqual(/** @type {any[]} */ (commandSteps('printf ok | tee report.txt > audit.txt')).map(said), ['Runs `printf ok | tee report.txt > audit.txt`']);
+  assert.deepEqual(/** @type {any[]} */ (commandSteps('rm -- -draft > audit.txt')).map(said), ['Runs `rm -- -draft > audit.txt`']);
+  assert.deepEqual(/** @type {any[]} */ (commandSteps('ssh -o ProxyCommand=helper machine uptime')).map(said), ['Runs `ssh -o ProxyCommand=helper machine uptime`']);
+  assert.deepEqual(/** @type {any[]} */ (commandSteps('CI=1 npm test')).map(said), ['Runs `CI=1 npm test`']);
+  assert.deepEqual(/** @type {any[]} */ (commandSteps('ls | wc -l | sort')).map(s => [said(s), s.note]), [['Runs `ls`', 'output through wc -l | sort']]);
 });

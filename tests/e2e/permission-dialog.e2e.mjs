@@ -1,6 +1,7 @@
-// The permission dialog (js/compactpreview.js, js/askhtml.js), on a Claude Code prompt read off a screen: the warning
-// comes first and makes No the lit choice, the command shows whole again, the Command / Steps switch reads it out as
-// steps and is the setting Settings shows, and a choice's key picks it. Screenshots light and dark for the look check.
+// The permission dialog (js/compactpreview.js, js/askhtml.js), on Claude Code prompts read off a screen: the warning
+// comes first and makes No the lit and focused choice, the command shows as drawn, the Command / Steps switch reads it
+// out as steps and is the setting Settings shows, a command the terminal broke isn't read out, a choice's key picks it,
+// and Enter without a warning never answers. Screenshots light and dark for the look check.
 // Run with: npm run e2e (on Linux, under Xvfb).
 // Covers: js/compactpreview.js js/askhtml.js js/askprompt.js js/asksteps.js css/askdialog.css
 import { test, before, after } from 'node:test';
@@ -23,31 +24,39 @@ const step = (name, run) => test(name, async () => {
 });
 
 const DASHES = '╌'.repeat(80);
-/** Claude Code's prompt as an 80-column terminal draws it, its command broken where the screen ran out. */
-const SCREEN = [
-  '─'.repeat(80), ' Bash command', ' Copy the build to the server and run it', DASHES,
-  'scp -q build/app.tar.gz optiplex:/tmp/app.tar.gz && ssh optiplex \'cd /tmp && tar',
-  "xzf app.tar.gz && rm -rf /tmp/old'", DASHES,
-  "Claude Code can't be sure it read this command the way the shell will, so it",
-  "can't rule out a dangerous removal.",
+const RULE = '─'.repeat(80);
+const WARNING = [
+  "Claude Code can't be sure it read this command the way the shell will, so it", "can't rule out a dangerous removal.",
   ' ⚠ Claude Code will automatically block this request in 1:13, to avoid holding', ' up an unattended session', '',
-  ' Do you want to proceed?', ' ❯ 1. Yes', "   2. Yes, and don't ask again for scp commands in /work", '   3. No, and tell Claude what to do differently (esc)',
 ];
-const COMMAND = "scp -q build/app.tar.gz optiplex:/tmp/app.tar.gz && ssh optiplex 'cd /tmp && tar xzf app.tar.gz && rm -rf /tmp/old'";
+const CHOICES = [' Do you want to proceed?', ' ❯ 1. Yes', "   2. Yes, and don't ask again for scp commands in /work", '   3. No, and tell Claude what to do differently (esc)'];
+/** A command no line of which was broken by the terminal: two lines of their own. */
+const COMMAND = ['scp -q build/app.tar.gz optiplex:/tmp/app.tar.gz', "ssh optiplex 'cd /tmp && tar xzf app.tar.gz && rm -rf /tmp/old'"];
+/** One the terminal broke: its second line didn't fit after the first. */
+const BROKEN = ["scp -q build/app.tar.gz optiplex:/tmp/app.tar.gz && ssh optiplex 'cd /tmp && tar", "xzf app.tar.gz && rm -rf /tmp/old'"];
 
-/** Opens the dialog on the screen above; the choice picked lands in globalThis.__picked. */
-const open = () => app.eval(async (t, screen) => {
+/** @param {string[]} command @param {boolean} warned */
+const screen = (command, warned) => [RULE, ' Bash command', ' Copy the build to the server and unpack it', DASHES, ...command, DASHES, ...(warned ? WARNING : []), ...CHOICES];
+
+/** Opens the dialog on a screen; the choice picked lands in globalThis.__picked. @param {string[]} lines */
+const open = lines => app.eval(async (t, lines) => {
   const { readMenu } = await t.import('compactcard.js');
   const { showPreview } = await t.import('compactpreview.js');
   globalThis.__picked = null;
-  showPreview(readMenu(screen), 'Claude', key => { globalThis.__picked = key; });
-}, SCREEN);
+  showPreview(readMenu(lines), 'Claude', key => { globalThis.__picked = key; });
+}, lines);
 
-/** Lights the theme. @param {string} theme */
+/** Lights the theme. @param {string} name */
 const theme = name => app.eval(async (t, name) => {
   const { GROUPS } = await t.import('store.js');
   (await t.import('preferences.js')).updateSettings(GROUPS.interface, { theme: name });
 }, name);
+
+/** Closes the dialog with ×, which picks nothing. */
+const close = async () => {
+  await app.click('.cv-preview [data-cancel]');
+  await app.waitFor('.cv-preview', { gone: true });
+};
 
 before(async () => {
   app = await startApp({ name: 'permission-dialog' });
@@ -56,12 +65,12 @@ before(async () => {
 });
 after(async () => { await app?.stop({ failed }); });
 
-step('the warning comes first, the command whole again, and No is the lit choice', async () => {
-  await open();
+step('the warning comes first, the command as drawn, and No is lit and has the focus', async () => {
+  await open(screen(COMMAND, true));
   await app.waitFor('.cv-preview .ask-warning');
-  assert.match(await app.text('.cv-preview .ask-warning p'), /^Claude Code can't be sure it read this command/);
   assert.equal(await app.text('.cv-preview .ask-warning h3'), 'Read this command before you allow it');
-  assert.equal(await app.text('.cv-preview [data-shows="command"] .cv-preview-text'), COMMAND);
+  assert.match(await app.text('.cv-preview .ask-warning p'), /^Claude Code can't be sure it read this command/);
+  assert.deepEqual(await app.eval(t => t.$$('.cv-preview [data-shows="command"] .ask-line').map(l => l.textContent)), COMMAND);
   assert.equal(await app.eval(t => t.$('.cv-preview .ask-choices .primary').dataset.choice), '3');
   assert.equal(await app.eval(t => t.$('.cv-preview :focus')?.dataset.choice), '3', 'Enter picks No');
   assert.match(await app.text('.cv-preview [data-left]'), /^1:1\d$/);
@@ -71,11 +80,13 @@ step('the warning comes first, the command whole again, and No is the lit choice
   await app.screenshot('permission-command-dark');
 });
 
-step('Steps reads the command out, and is the setting', async () => {
+step('Steps reads the command out, each step with its text, and is the setting', async () => {
   await app.click('.cv-preview [data-view="steps"]');
   await until(() => app.eval(t => !t.$('.cv-preview [data-shows="steps"]').hidden), 'the steps show');
-  const says = await app.eval(t => t.$$('.cv-preview [data-shows="steps"] > .ask-steps > li > div > .ask-says').map(s => s.textContent.replace(/\s+/g, ' ').trim()));
-  assert.deepEqual(says, ['Copies build/app.tar.gz to optiplex as /tmp/app.tar.gz', 'On optiplex runs']);
+  const top = '.cv-preview [data-shows="steps"] > .ask-steps > li > div';
+  assert.deepEqual(await app.eval((t, s) => t.$$(`${s} > .ask-says`).map(e => e.textContent.replace(/\s+/g, ' ').trim()), top),
+    ['Copies build/app.tar.gz to optiplex as /tmp/app.tar.gz', 'On optiplex runs']);
+  assert.deepEqual(await app.eval((t, s) => t.$$(`${s} > .ask-raw`).map(e => e.textContent), top), COMMAND);
   assert.deepEqual(await app.eval(t => t.$$('.cv-preview .ask-steps .ask-steps .ask-says').map(s => s.textContent.trim())),
     ['Goes to /tmp', 'Runs tar xzf app.tar.gz', 'Deletes /tmp/old']);
   assert.equal(await app.eval(async t => (await t.import('store.js')).state.settings.agents.askView), 'steps');
@@ -90,11 +101,27 @@ step("a choice's key picks it and closes the dialog", async () => {
   assert.equal(await app.eval(() => globalThis.__picked), '2');
 });
 
-step('opened again, it shows the steps, as the setting says', async () => {
-  await open();
-  await app.waitFor('.cv-preview .ask-steps');
-  assert.equal(await app.eval(t => t.$('.cv-preview [data-shows="command"]').hidden), true);
-  await app.click('.cv-preview [data-cancel]');
+step("a command the terminal broke shows as drawn, the broken line marked, and isn't read out", async () => {
+  await open(screen(BROKEN, false));
+  await app.waitFor('.cv-preview [data-shows="steps"] .ask-note');
+  assert.equal(await app.text('.cv-preview [data-shows="steps"] .ask-note'), "Can't split this command into steps: the terminal broke its long lines.");
+  assert.deepEqual(await app.eval(t => t.$$('.cv-preview [data-shows="command"] .ask-line.broken').map(l => l.textContent)), [BROKEN[1]]);
+  await app.screenshot('permission-broken-light');
+});
+
+step('without a warning, Close has the focus: Enter closes and answers nothing', async () => {
+  assert.equal(await app.eval(t => t.$('.cv-preview :focus')?.hasAttribute('data-cancel')), true);
+  assert.equal(await app.eval(t => t.$('.cv-preview .ask-choices .primary').dataset.choice), '1', "the agent's own pointer is lit");
+  await app.key('.cv-preview [data-cancel]', 'Enter');
   await app.waitFor('.cv-preview', { gone: true });
+  assert.equal(await app.eval(() => globalThis.__picked), null);
+});
+
+step("Enter on the switch is the switch's, not the dialog's: it stays open", async () => {
+  await open(screen(COMMAND, false));
+  await app.waitFor('.cv-preview .ask-steps');
+  await app.key('.cv-preview [data-view="command"]', 'Enter');
+  assert.equal(await app.eval(t => !!t.$('.cv-preview')), true);
+  await close();
   assert.equal(await app.eval(() => globalThis.__picked), null, 'Close picks nothing');
 });

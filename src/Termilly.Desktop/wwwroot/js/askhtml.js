@@ -31,7 +31,11 @@ export const clockText = seconds => `${Math.floor(seconds / SECONDS_PER_MINUTE)}
 const timerHtml = blockIn => (blockIn === null ? ''
   : `<span class="ask-timer" title="Claude Code blocks this request by itself when it runs out">${ICONS.clock}<span data-left>${clockText(blockIn)}</span></span>`);
 
-const closeHtml = '<button class="ask-close" data-cancel title="Close (Esc)">' + ICONS.close + '</button>';
+/**
+ * Close: what has the focus when opened, unless refusing is the default (Enter must never answer yes by itself).
+ * @param {boolean} focused
+ */
+const closeHtml = focused => `<button class="ask-close" data-cancel title="Close (Esc)"${focused ? ' autofocus' : ''}>${ICONS.close}</button>`;
 
 /**
  * The dialog's head: Claude Code's warning as a head of its own above it when it has one, then who asks what, the
@@ -42,35 +46,43 @@ const closeHtml = '<button class="ask-close" data-cancel title="Close (Esc)">' +
 export function headHtml(ask, name) {
   const warned = !!ask.warning;
   const warning = warned ? `<div class="ask-warning">${ICONS.warning}<div class="ask-title"><h3>Read this command before you allow it</h3>`
-    + `<p>${escapeHtml(ask.warning)}</p></div>${timerHtml(ask.blockIn)}${closeHtml}</div>` : '';
+    + `<p>${escapeHtml(ask.warning)}</p></div>${timerHtml(ask.blockIn)}${closeHtml(false)}</div>` : '';
   const command = ask.command !== null;
   const title = command ? `${escapeHtml(name)} wants to run a command` : `${escapeHtml(name)} asks`;
   const under = command ? ask.description || ask.heading : '';
-  const views = command ? `<span class="seg ask-views">${[[askView.command, 'Command'], [askView.steps, 'Steps']]
+  const views = command ? `<span class="seg ask-views" data-no-enter>${[[askView.command, 'Command'], [askView.steps, 'Steps']]
     .map(([view, label]) => `<button data-view="${view}">${label}</button>`).join('')}</span>` : '';
   return `${warning}<div class="ask-head">${command ? ICONS.terminal : ''}<div class="ask-title"><h3>${title}</h3>`
-    + `${under ? `<p>${escapeHtml(under)}</p>` : ''}</div>${views}${warned ? '' : `${timerHtml(ask.blockIn)}${closeHtml}`}</div>`;
+    + `${under ? `<p>${escapeHtml(under)}</p>` : ''}</div>${views}${warned ? '' : `${timerHtml(ask.blockIn)}${closeHtml(true)}`}</div>`;
 }
 
 /**
- * What the prompt is about: the command in both views (the switch shows one), or the prompt's lines.
+ * What the prompt is about: the command in both views (the switch shows one), or the prompt's lines. A command the
+ * terminal may have broken isn't read out as steps: its lines can't be put back together for certain.
  * @param {import('./askprompt.js').AskPrompt} ask
  */
 export function bodyHtml(ask) {
   const notes = ask.notes.map(note => `<p class="ask-note">${escapeHtml(note)}</p>`).join('');
   if (ask.command === null && !ask.lines.length) return notes;
   if (ask.command === null) return `${notes}<div class="cv-preview-text ask-code">${linesHtml(ask.lines.map(escapeHtml))}</div>`;
-  const code = `<div class="cv-preview-text ask-code">${linesHtml(highlightLines(ask.command, ask.language).lines)}</div>`;
-  const steps = commandSteps(ask.command, ask.language ?? undefined);
-  const stepsView = steps ? stepsHtml(steps) : `<p class="ask-note">Can't split this command into steps.</p>${code}`;
+  const code = `<div class="cv-preview-text ask-code">${linesHtml(highlightLines(ask.command, ask.language).lines, ask.broken)}</div>`;
+  const steps = ask.exact ? commandSteps(ask.command, ask.language ?? undefined) : null;
+  const why = ask.exact ? "Can't split this command into steps." : "Can't split this command into steps: the terminal broke its long lines.";
+  const stepsView = steps ? stepsHtml(steps) : `<p class="ask-note">${why}</p>${code}`;
   return `${notes}<div data-shows="${askView.command}">${code}</div><div data-shows="${askView.steps}">${stepsView}</div>`;
 }
 
+/** What a line the terminal may have broken off the one above says, on hover. */
+const BROKEN_TITLE = 'The terminal may have broken this line off the one above';
+
 /**
- * Lines, each wrapped on its own with its later rows indented under its start.
+ * Lines, each wrapped on its own with its later rows indented under its start; the ones the terminal may have broken
+ * off the line above marked.
  * @param {string[]} html the lines as HTML
+ * @param {number[]} [broken]
  */
-const linesHtml = html => html.map(line => `<span class="ask-line">${line || ' '}</span>`).join('');
+const linesHtml = (html, broken = []) => html.map((line, i) => (broken.includes(i)
+  ? `<span class="ask-line broken" title="${BROKEN_TITLE}">${line || ' '}</span>` : `<span class="ask-line">${line || ' '}</span>`)).join('');
 
 /**
  * The steps, numbered; a file written shows under its step on a click, steps on another computer under theirs.
@@ -84,9 +96,16 @@ function stepsHtml(steps) {
     const body = step.body === null ? ''
       : `<details><summary>${file ? 'Show the file' : 'Show the input'}</summary><div class="ask-code">${linesHtml(highlightLines(step.body, languageOf(file?.value)).lines)}</div></details>`;
     return `<li${step.deletes ? ' class="deletes"' : ''}><span class="ask-n">${i + 1}</span><div><div class="ask-says">${step.says.map(partHtml).join(' ')}</div>`
-      + `${note ? `<div class="ask-sub">${escapeHtml(note)}</div>` : ''}${body}${step.nested ? stepsHtml(step.nested) : ''}</div></li>`;
+      + `${rawHtml(step)}${note ? `<div class="ask-sub">${escapeHtml(note)}</div>` : ''}${body}${step.nested ? stepsHtml(step.nested) : ''}</div></li>`;
   }).join('')}</ol>`;
 }
+
+/**
+ * The step's text as written, under its words, unless they already show all of it.
+ * @param {import('./asksteps.js').Step} step
+ */
+const rawHtml = step => (step.says.some(part => part.kind === PART.code && part.value === step.raw) ? ''
+  : `<div class="ask-raw">${escapeHtml(step.raw)}</div>`);
 
 /**
  * A part of what a step says.
@@ -101,23 +120,26 @@ function partHtml(part) {
 }
 
 /**
- * The choice Enter picks: with Claude Code's warning the one that refuses, else the first.
+ * The choice lit, and whether it has the focus: with Claude Code's warning the one that refuses, focused so Enter
+ * picks it; else the one the agent's pointer is on, lit only (Enter never answers yes by itself).
  * @param {import('./askprompt.js').AskPrompt} ask
  * @param {import('./compactcard.js').MenuChoice[]} choices
+ * @returns {{ key: string, focused: boolean }}
  */
 export function defaultChoice(ask, choices) {
   const refuses = ask.warning ? choices.find(c => REFUSES.test(c.label)) : undefined;
-  return (refuses ?? choices[0])?.key ?? '';
+  if (refuses) return { key: refuses.key, focused: true };
+  return { key: (choices.find(c => c.picked) ?? choices[0])?.key ?? '', focused: false };
 }
 
 /**
  * The question and its choices, stacked, each with its key; the default lit.
  * @param {string} question
  * @param {import('./compactcard.js').MenuChoice[]} choices
- * @param {string} picked the default choice's key
+ * @param {{ key: string, focused: boolean }} lit the default choice (defaultChoice)
  */
-export function choicesHtml(question, choices, picked) {
-  const buttons = choices.map(c => `<button class="btn cv-choice${c.key === picked ? ' primary' : ''}" data-choice="${c.key}"${c.key === picked ? ' autofocus' : ''}>`
+export function choicesHtml(question, choices, lit) {
+  const buttons = choices.map(c => `<button class="btn cv-choice${c.key === lit.key ? ' primary' : ''}" data-choice="${c.key}"${c.key === lit.key && lit.focused ? ' autofocus' : ''}>`
     + `<span class="ask-label">${escapeHtml(c.label)}${c.detail ? `<small>${escapeHtml(c.detail)}</small>` : ''}</span><kbd>${c.key}</kbd></button>`).join('');
   return `${question ? `<div class="ask-question">${escapeHtml(question)}</div>` : ''}<div class="ask-choices" data-no-enter>${buttons}</div>`;
 }

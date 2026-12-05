@@ -33,7 +33,7 @@ const askView = () => (SETTING_VALUES.askView.all.includes(state.settings.agents
 export function showPreview(menu, name, pick) {
   const ask = readAsk(menu);
   const choices = menuKey(menu) ? menu.choices : [];
-  const html = `${headHtml(ask, name)}<div class="ask-body">${bodyHtml(ask)}</div>`
+  const html = `${headHtml(ask, name)}<div class="ask-body" data-no-enter>${bodyHtml(ask)}</div>`
     + (choices.length ? choicesHtml(menu.title, choices, defaultChoice(ask, choices)) : '');
   /** @type {ReturnType<typeof setInterval> | undefined} */
   let timer;

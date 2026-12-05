@@ -28,7 +28,7 @@
 .ask-body { flex: 0 1 auto; min-height: 60px; margin-top: 12px; overflow: auto; }
 .ask-body [hidden] { display: none; }
 .ask-note { margin: 0 0 8px; color: var(--muted); font-size: 12.5px; }
-.ask-code { padding: 8px 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--term-bg); color: var(--term-text);
+.ask-code { padding: 8px 12px 8px 18px; border: 1px solid var(--border); border-radius: 8px; background: var(--term-bg); color: var(--term-text);
   font: 12px/1.5 var(--mono); -webkit-user-select: text; user-select: text; }
 /* A long line wraps, its later rows indented under its start, so the command's own lines stay apart. */
 .ask-line { display: block; padding-left: 3ch; text-indent: -3ch; white-space: pre-wrap; overflow-wrap: anywhere; }
@@ -50,11 +50,17 @@
 
 /* The question and its choices, stacked full width, each with its key on the right. */
 .ask-question { flex: none; margin-top: 14px; color: var(--text); }
-.ask-choices { display: flex; flex: none; flex-direction: column; gap: 6px; margin-top: 8px; }
-.ask-choices .btn { justify-content: space-between; gap: 12px; font-size: inherit; height: auto; min-height: 34px; padding: 6px 12px; white-space: normal; text-align: left; }
+/* They scroll on their own in a short window, so the last one is never out of reach. */
+.ask-choices { display: flex; flex: 0 1 auto; flex-direction: column; gap: 6px; min-height: 40px; margin-top: 8px; overflow-y: auto; }
+.ask-choices .btn { flex: none; justify-content: space-between; gap: 12px; font-size: inherit; height: auto; min-height: 34px; padding: 6px 12px; white-space: normal; text-align: left; }
 .ask-label { min-width: 0; overflow-wrap: anywhere; }
 .ask-label small { display: block; color: var(--faint); font-size: 12px; font-weight: 400; }
 .ask-choices .btn.primary .ask-label small { color: inherit; opacity: 0.75; }
 .ask-choices kbd { flex: none; min-width: 18px; padding: 0 4px; border: 1px solid var(--border-strong); border-radius: 4px; color: var(--muted); font: 11px var(--mono); text-align: center; }
 .ask-choices .btn.primary:hover { background: var(--accent); }
 .ask-body:empty { display: none; }
+/* A line the terminal may have broken off the one above: marked in the gutter, as it can't be told for certain. */
+.ask-line.broken { position: relative; }
+.ask-line.broken::before { content: '↪'; position: absolute; left: -11px; color: var(--faint); text-indent: 0; }
+/* A step's text as written, under its words. */
+.ask-raw { margin-top: 2px; color: var(--muted); font: 11.5px/1.45 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; -webkit-user-select: text; user-select: text; }
