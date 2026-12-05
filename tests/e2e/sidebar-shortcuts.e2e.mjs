@@ -94,6 +94,28 @@ step('a title bar button dragged onto the row is added where it was let go, and 
   assert.equal(await app.eval(t => !!t.$('.sc-ghost')), false, 'nothing left under the pointer');
 });
 
+step('let go at the window\'s very edge, the group docks there as before instead of going into the row', async () => {
+  const before = (await shortcuts()).saved;
+  await app.eval((t, past) => {
+    const button = t.$('#notepad-button');
+    const b = button.getBoundingClientRect();
+    const from = [b.left + b.width / 2, b.top + b.height / 2];
+    const row = t.$('#shortcuts').getBoundingClientRect();
+    // Over the row, but at the window's bottom edge.
+    const to = [row.left + 40, globalThis.innerHeight - 4];
+    const at = ([x, y]) => ({ bubbles: true, cancelable: true, pointerId: 1, button: 0, buttons: 1, clientX: x, clientY: y });
+    button.dispatchEvent(new globalThis.PointerEvent('pointerdown', at(from)));
+    for (const p of [[from[0] + past, from[1] + past], to]) globalThis.dispatchEvent(new globalThis.PointerEvent('pointermove', at(p)));
+    globalThis.dispatchEvent(new globalThis.PointerEvent('pointerup', at(to)));
+  }, DRAG_PAST_PX);
+  assert.deepEqual((await shortcuts()).saved, before, 'nothing added');
+  assert.equal(await app.eval(t => t.$('#main-tools').dataset.side), 'bottom', 'the group docked at the bottom');
+  // Back to the title bar, where the next steps find it.
+  await app.eval(t => t.$('#notepad-button').dispatchEvent(new globalThis.MouseEvent('contextmenu', { bubbles: true, cancelable: true })));
+  await pickMenu(['Dock at the top, right of the search box']);
+  assert.equal(await app.eval(t => t.$('#main-tools').dataset.side), 'top');
+});
+
 step('a shortcut\'s right-click moves it and removes it', async () => {
   await app.eval((t, row) => t.$(`${row} [data-shortcut="0"]`).dispatchEvent(new globalThis.MouseEvent('contextmenu', { bubbles: true, cancelable: true })), ROW);
   await pickMenu(['Move right']);

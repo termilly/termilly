@@ -12,6 +12,11 @@ import { strip, railStrip, toolIcon, showSlot, renderShortcuts, addShortcut, mov
 const DRAG_START_PX = 5;
 /** How far around the row the pointer still counts as on it, so a drop needn't be aimed exactly (px). */
 const REACH_PX = 16;
+/**
+ * How close to the window's edge a dragged title bar button still docks its group there rather than going into the row
+ * (px): the row sits in the window's bottom-left corner, where a group is also docked at the bottom or on the left.
+ */
+const DOCK_BAND_PX = 16;
 /** The copy of a dragged button under the pointer, a little off it so it doesn't hide where it goes (px). */
 const GHOST_OFFSET_PX = 10;
 /** The classes a drag draws with (css/sidebar.css). */
@@ -28,6 +33,14 @@ function onRow(row, x, y) {
   const r = row.getBoundingClientRect();
   return r.width > 0 && x >= r.left - REACH_PX && x <= r.right + REACH_PX && y >= r.top - REACH_PX && y <= r.bottom + REACH_PX;
 }
+
+/**
+ * Whether a title bar button dragged there goes into the row: on it, and not so near the window's edge that it docks.
+ * @param {HTMLElement} row
+ * @param {number} x
+ * @param {number} y
+ */
+const dropsIn = (row, x, y) => onRow(row, x, y) && x > DOCK_BAND_PX && y < globalThis.innerHeight - DOCK_BAND_PX;
 
 /**
  * The place in the row under the pointer: before the first shortcut whose middle is past it, or at the end.
@@ -67,7 +80,7 @@ setButtonDrop({
   over(button, x, y) {
     const row = shownRow();
     const key = toolKey(button);
-    if (!key || !onRow(row, x, y)) {
+    if (!key || !dropsIn(row, x, y)) {
       endDrop();
       return false;
     }
@@ -78,7 +91,7 @@ setButtonDrop({
   },
   drop(button, x, y) {
     const row = shownRow();
-    if (!onRow(row, x, y)) return endDrop();
+    if (!dropsIn(row, x, y)) return endDrop();
     const at = placeAt(row, x, y);
     endDrop();
     addShortcut({ kind: SHORTCUT_KIND.tool, id: toolKey(button) }, at);
