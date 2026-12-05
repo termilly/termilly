@@ -121,25 +121,12 @@
           </div>
         </div>
         <div class="side-list" id="ws-list"></div>
-        <section class="remote" id="remote" aria-label="Remote" hidden>
-          <div class="rm-grip" title="Drag to resize. Double-click: as tall as it needs"></div>
-          <div class="rm-head">
-            <button class="rm-fold" data-rm-fold title="Show or hide the remote places">
-              <svg class="rm-chev" viewBox="0 0 12 12"><path d="M4.5 3L7.5 6 4.5 9"/></svg><span>Remote</span><span class="rm-count"></span>
-            </button>
-            <button class="side-btn" data-rm-filter title="Find a host, distro, container or port">
-              <svg viewBox="0 0 14 14"><circle cx="6" cy="6" r="3.5"/><path d="M8.5 8.5l3 3"/></svg>
-            </button>
-          </div>
-          <input class="field rm-filter" placeholder="Find a host, container or pod" spellcheck="false" aria-label="Find a remote place" hidden>
-          <div class="rm-body"></div>
-        </section>
         <button class="side-foot" data-open-captures hidden>
           <svg viewBox="0 0 16 16"><path d="M3 3.5h10M3 6.5h10M3 9.5h6M3 12.5h4"/></svg>
           Captured lines <span class="cap-count"></span>
         </button>
-        <!-- Shortcuts the user picks, Recently closed to start with (js/shortcuts.js). -->
-        <div class="sc-strip" id="shortcuts" role="toolbar" aria-label="Shortcuts"></div>
+        <!-- The Quick bar: buttons the user picks, Recently closed to start with (js/quickbar.js). -->
+        <div class="qb-row" id="quick-bar" role="toolbar" aria-label="Quick bar"></div>
       </div>
       <div class="side-rail">
         <button class="side-btn sidebar-toggle rail-toggle" aria-pressed="false" title="Show workspaces (Ctrl+Shift+B)">
@@ -149,7 +136,7 @@
         <button class="rail-foot rail-captures" data-open-captures title="Captured lines" hidden>
           <svg viewBox="0 0 16 16"><path d="M3 3.5h10M3 6.5h10M3 9.5h6M3 12.5h4"/></svg><span class="cap-count"></span>
         </button>
-        <div class="rail-shortcuts" id="rail-shortcuts" role="toolbar" aria-label="Shortcuts"></div>
+        <div class="rail-quick" id="rail-quick-bar" role="toolbar" aria-label="Quick bar"></div>
       </div>
     </aside>
     <!-- The space between the sidebar and the terminals: drag it to resize the sidebar, double-click to reset. -->

@@ -80,78 +80,11 @@ body[data-sidebar="rail"] .side-rail { opacity: 1; pointer-events: auto; }
 
 .side-list { flex: 1; padding: 0 6px 6px; overflow-y: auto; }
 
-/* ---- Remote (js/remote.js): SSH hosts, WSL, containers, pods and serial ports below the workspaces ---- */
-.remote { position: relative; display: flex; flex: 0 1 auto; flex-direction: column; min-height: 0; max-height: 45%; border-top: 1px solid var(--border); }
-/* Its top edge: drag to make it taller or shorter (js/remote.js); its list scrolls inside. */
-.remote.sized { flex: none; max-height: none; }
-.rm-grip { position: absolute; top: -3px; right: 0; left: 0; z-index: 2; height: 6px; cursor: row-resize; }
-.rm-grip:hover, .rm-grip.dragging { background: color-mix(in srgb, var(--accent) 45%, transparent); }
-.remote.folded .rm-grip { display: none; }
-.remote[hidden] { display: none; }
-.rm-head { display: flex; align-items: center; justify-content: space-between; padding: 8px 8px 4px; }
-.rm-fold {
-  display: flex; align-items: center; gap: 6px; height: 24px; padding: 0 6px; border-radius: 6px;
-  color: var(--muted); font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase;
-}
-.rm-fold:hover { color: var(--text); }
-.rm-chev { width: 12px; height: 12px; stroke-width: 1.2; transform: rotate(90deg); transition: transform 0.15s; }
-.remote.folded .rm-chev { transform: none; }
-.rm-count { color: var(--faint); font-weight: 500; letter-spacing: 0; }
-.rm-filter { flex: none; height: 26px; margin: 2px 8px 6px; font-size: 12px; }
-.rm-filter[hidden] { display: none; }
-.rm-body { min-height: 0; padding: 0 6px 6px; overflow-y: auto; }
-.rm-body::-webkit-scrollbar { width: 6px; }
-.rm-body::-webkit-scrollbar-thumb { border-radius: 3px; background: var(--scroll-thumb); }
-/* Other Termilly computers (js/remotepc.js): a tree of each computer, its workspaces and their terminals. */
-.pc-chev { display: grid; flex: none; place-items: center; width: 12px; color: var(--faint); }
-.pc-chev svg { width: 12px; height: 12px; transition: transform 0.15s; }
-.pc-chev.open svg { transform: rotate(90deg); }
-.pc-icon { display: grid; place-items: center; color: var(--muted); }
-.pc-icon svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1; }
-.pc-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--faint); }
-.pc-dot.on { background: #3fb950; }
-.rm-row.pc-ws { padding-left: 22px; }
-.pc-wsdot { width: 8px; height: 8px; border-radius: 3px; }
-.rm-row.pc-term { padding-left: 44px; }
-/* The computer's terminal in front here: selected, as this PC's terminal in focus is in the sidebar. */
-.rm-row.pc-term.on { background: var(--hover); color: var(--text); }
-.pc-add { color: var(--muted); }
-.pc-add svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.2; }
-/* The section's own groups (Termilly computers, Discovered): headings that fold; what's inside sits a little in. */
-.rm-group-fold { display: flex; gap: 6px; align-items: center; width: 100%; border: 0; background: none; cursor: pointer; text-align: left; }
-.rm-group-fold:hover { color: var(--muted); }
-.rm-group-fold .rm-count { margin-left: auto; font-weight: 500; letter-spacing: 0; }
-.rm-sub { padding-left: 8px; }
-.rm-sub .rm-group { padding-top: 6px; font-size: 10px; }
-.rm-group { padding: 8px 8px 3px; color: var(--faint); font-size: 10.5px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; }
-.rm-row {
-  display: flex; align-items: center; gap: 7px; width: 100%; padding: 4px 6px; border-radius: 6px;
-  color: var(--muted); font-size: 12.5px; text-align: left; white-space: nowrap;
-}
-.rm-row:hover { background: var(--hover); color: var(--text); }
-.rm-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.rm-row.env .rm-name { color: color-mix(in srgb, var(--env) 70%, var(--text)); }
-.rm-chips { display: flex; flex: none; align-items: center; gap: 4px; margin-left: auto; }
+/* A place's environment (prod, staging) in Discovered's menu (js/discovered.js). */
 .rm-env {
   padding: 0 5px; border-radius: 4px; font-size: 10.5px; line-height: 16px;
   background: color-mix(in srgb, var(--env) 18%, transparent); color: color-mix(in srgb, var(--env) 80%, var(--text));
 }
-/* How many terminals are open on it; a click goes to the next one. */
-.rm-open {
-  min-width: 18px; padding: 0 5px; border-radius: 9px; text-align: center;
-  background: var(--accent-fill); color: var(--accent); font-size: 10.5px; line-height: 16px;
-}
-.rm-open:hover { background: var(--accent); color: #fff; }
-/* The pin shows on hover, and stays when the place is pinned. Drawn at 16px, centred in 18px: whole pixels. */
-.rm-pin { display: grid; place-items: center; width: 18px; height: 18px; border-radius: 4px; color: var(--faint); opacity: 0; }
-.rm-row:hover .rm-pin, .rm-pin.on { opacity: 1; }
-.rm-pin.on { color: var(--accent); }
-.rm-pin:hover { background: var(--hover); color: var(--text); }
-.rm-pin svg { width: 16px; height: 16px; stroke-width: 1; }
-.rm-empty { padding: 6px 8px; color: var(--faint); font-size: 12px; }
-.rail-remote { display: grid; flex: none; place-items: center; width: 34px; height: 34px; border-radius: 9px; color: var(--muted); }
-.rail-remote:hover, .rail-remote.open { background: var(--hover); color: var(--text); }
-.rail-remote svg { width: 16px; height: 16px; stroke-width: 1; }
 .menu-icon .badge.small { width: 16px; height: 16px; font-size: 7.5px; }
 /* A pixel word (COM, SSH, WSL) or mark (Codex) keeps its own size: stretched to the menu's 16px icons, it outgrew its tile. */
 .menu-icon .badge-mark { width: auto; height: auto; }
@@ -307,31 +240,31 @@ button:is(.mc-row, .mc-ws) { width: 100%; text-align: left; }
 .rail-foot:hover { color: var(--text); }
 .rail-foot svg { width: 15px; height: 15px; stroke-width: 1.5; }
 
-/* Shortcuts at the foot (js/shortcuts.js): a row of icon buttons, + at its end; the rail stacks them. Icons from the
+/* The Quick bar at the foot (js/quickbar.js): a row of icon buttons, + at its end; the rail stacks them. Icons from the
    title bar are drawn on 16 units at 16px. */
-.sc-strip { display: flex; flex: none; flex-wrap: wrap; align-items: center; gap: 2px; min-width: 0; padding: 6px 8px; border-top: 1px solid var(--border); }
-.sc-btn { position: relative; display: grid; flex: none; place-items: center; width: 30px; height: 28px; border-radius: 6px; color: var(--muted); }
-.sc-btn:hover { background: var(--hover); color: var(--text); }
-.sc-btn > svg { width: 16px; height: 16px; stroke-width: 1; }
-.sc-grow { flex: 1; }
-.sc-add { display: grid; flex: none; place-items: center; width: 26px; height: 26px; border: 1px dashed var(--border-strong); border-radius: 6px; color: var(--muted); }
-.sc-add:hover { border-style: solid; color: var(--text); }
-.sc-add svg { width: 16px; height: 16px; stroke-width: 1; }
-.rail-shortcuts { display: flex; flex: 0 1 auto; flex-direction: column; align-items: center; gap: 2px; min-height: 0; overflow-y: auto; padding: 6px 0; border-top: 1px solid var(--border); }
-.rail-shortcuts:empty { display: none; }
-/* A title bar button dragged onto the row (js/shortcutdrag.js): the row lights up, with a place opened where it goes. */
-.sc-strip.drop { margin: 4px 6px; padding: 5px 6px; border: 1px dashed var(--accent); border-radius: 8px; background: color-mix(in srgb, var(--accent) 8%, transparent); }
-.sc-slot { width: 30px; height: 28px; flex: none; border-radius: 6px; background: color-mix(in srgb, var(--accent) 22%, transparent); box-shadow: inset 0 0 0 1px var(--accent); }
-.sc-drop-label { min-width: 0; margin-left: 6px; overflow: hidden; color: var(--accent); font-size: 11.5px; text-overflow: ellipsis; white-space: nowrap; }
-.sc-strip.drop .sc-add { display: none; }
-.sc-ghost {
+.qb-row { display: flex; flex: none; flex-wrap: wrap; align-items: center; gap: 2px; min-width: 0; padding: 6px 8px; border-top: 1px solid var(--border); }
+.qb-btn { position: relative; display: grid; flex: none; place-items: center; width: 30px; height: 28px; border-radius: 6px; color: var(--muted); }
+.qb-btn:hover { background: var(--hover); color: var(--text); }
+.qb-btn > svg { width: 16px; height: 16px; stroke-width: 1; }
+.qb-grow { flex: 1; }
+.qb-add { display: grid; flex: none; place-items: center; width: 26px; height: 26px; border: 1px dashed var(--border-strong); border-radius: 6px; color: var(--muted); }
+.qb-add:hover { border-style: solid; color: var(--text); }
+.qb-add svg { width: 16px; height: 16px; stroke-width: 1; }
+.rail-quick { display: flex; flex: 0 1 auto; flex-direction: column; align-items: center; gap: 2px; min-height: 0; overflow-y: auto; padding: 6px 0; border-top: 1px solid var(--border); }
+.rail-quick:empty { display: none; }
+/* A title bar button dragged onto the row (js/quickbardrag.js): the row lights up, with a place opened where it goes. */
+.qb-row.drop { margin: 4px 6px; padding: 5px 6px; border: 1px dashed var(--accent); border-radius: 8px; background: color-mix(in srgb, var(--accent) 8%, transparent); }
+.qb-slot { width: 30px; height: 28px; flex: none; border-radius: 6px; background: color-mix(in srgb, var(--accent) 22%, transparent); box-shadow: inset 0 0 0 1px var(--accent); }
+.qb-drop-label { min-width: 0; margin-left: 6px; overflow: hidden; color: var(--accent); font-size: 11.5px; text-overflow: ellipsis; white-space: nowrap; }
+.qb-row.drop .qb-add { display: none; }
+.qb-ghost {
   position: fixed; z-index: 3000; display: grid; place-items: center; width: 32px; height: 30px; pointer-events: none;
   border: 1px solid var(--accent); border-radius: 7px; background: var(--raised-2); color: var(--text); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
 }
-.sc-ghost svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1; stroke-linecap: round; stroke-linejoin: round; }
-/* A shortcut dragged along the row; off it, it shows it will go. */
-.sc-btn.sc-dragged { background: var(--hover); color: var(--text); }
-.sc-btn.sc-leaving { opacity: 0.35; }
+.qb-ghost svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1; stroke-linecap: round; stroke-linejoin: round; }
+/* A button dragged along the row; off it, it shows it will go. */
+.qb-btn.qb-dragged { background: var(--hover); color: var(--text); }
+.qb-btn.qb-leaving { opacity: 0.35; }
 
 /* Rail flyout: a workspace's tabs, shown when hovering its tile. */
 .ws-flyout {

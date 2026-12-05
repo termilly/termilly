@@ -26,7 +26,6 @@ import { subagentRowsHtml, runningSubagents } from './subagents.js';
 import { taskRowsHtml } from './taskrows.js';
 import { costOf, costText, costTitle, workspaceCost, dollars, costMode } from './cost.js';
 import { tabProjectHtml, openPort, repoOf } from './gitstatus.js';
-import { remoteRailHtml, openRemoteMenu } from './remote.js';
 import { openNewWorkspace } from './newworkspace.js';
 import { SETTING_VALUES } from './constants.js';
 import { TEAM_ICON } from './teamviews.js';
@@ -256,7 +255,7 @@ function renderRail() {
       ${escapeHtml([...ws.name][0]?.toUpperCase() ?? '?')}
       ${wsActivityHtml(ws, 'mini rail-activity')}${hasAttention(ws) ? '<span class="attn"></span>' : ''}
       <span class="rail-count">${tabsOf(ws).length}</span>
-    </button>`).join('') + `<div class="rail-sep"></div>${remoteRailHtml()}<button class="rail-add" title="New workspace (Ctrl+Shift+N)">${RAIL_PLUS}</button>`);
+    </button>`).join('') + `<div class="rail-sep"></div><button class="rail-add" title="New workspace (Ctrl+Shift+N)">${RAIL_PLUS}</button>`);
 }
 
 /** The title bar's crumb: the workspace (or team run) on screen, while the sidebar is closed. */
@@ -515,11 +514,6 @@ list.addEventListener('contextmenu', e => {
 
 rail.addEventListener('click', e => {
   if (targetOf(e).closest('.rail-add')) return openNewWorkspace();
-  const remote = targetOf(e).closest('.rail-remote');
-  if (remote) {
-    hideFlyout();
-    return openRemoteMenu(remote);
-  }
   const tile = /** @type {HTMLElement | null} */ (targetOf(e).closest(RAIL_TILE));
   if (tile) {
     switchWorkspace(/** @type {string} */ (tile.dataset.ws));

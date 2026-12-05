@@ -32,7 +32,7 @@ const PLACES = Object.freeze([
   [DOCK_SIDE.bottom, undefined, 'Dock at the bottom'],
 ]);
 /**
- * Somewhere else a dragged button can be dropped, apart from its group (js/shortcutdrag.js: the sidebar's shortcuts).
+ * Somewhere else a dragged button can be dropped, apart from its group (js/quickbardrag.js: the Quick bar).
  * over says whether the pointer is on it now, and shows where it would go; while it is, the group stays where it was.
  * @typedef {{ over: (button: HTMLElement, x: number, y: number) => boolean, drop: (button: HTMLElement, x: number, y: number) => void, leave: () => void }} ButtonDrop
  */

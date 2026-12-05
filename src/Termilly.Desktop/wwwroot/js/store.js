@@ -82,20 +82,19 @@ export const getSetting = path => {
  * @typedef {{ picks: Record<string, string>, seen: Record<string, string> }} MachinesState
  */
 
-/** What one of the sidebar's shortcuts can be (js/shortcuts.js). */
-export const SHORTCUT_KIND = Object.freeze({ tool: 'tool', profile: 'profile', snippet: 'snippet', history: 'history' });
+/** What a Quick bar button can be (js/quickbar.js). */
+export const QUICK_KIND = Object.freeze({ tool: 'tool', profile: 'profile', snippet: 'snippet', history: 'history', discovered: 'discovered' });
 
 /**
- * One of the sidebar's shortcuts (js/shortcuts.js): what it is (SHORTCUT_KIND), which one (a profile's id, a snippet's
+ * One of the Quick bar's buttons (js/quickbar.js): what it is (QUICK_KIND), which one (a profile's id, a snippet's
  * name, a title bar button's key), for a snippet whose it is (this computer's or the repository's: its scope), and for
  * a new terminal the workspace it always opens in.
- * @typedef {{ kind: string, id?: string, scope?: string, ws?: string }} Shortcut
+ * @typedef {{ kind: string, id?: string, scope?: string, ws?: string }} QuickButton
  */
 
 /**
- * The sidebar: open or closed (and what it shows then), its width, and whether its Remote section is folded.
- * and which of the Remote section's groups (Termilly computers, Discovered) are folded.
- * @typedef {{ open: boolean, width?: number, remoteFolded?: boolean, remoteHeight?: number, remoteGroups?: Record<string, boolean>, localFolded?: boolean }} SidebarState
+ * The sidebar: open or closed (and what it shows then), its width, and whether This PC is folded in it.
+ * @typedef {{ open: boolean, width?: number, localFolded?: boolean }} SidebarState
  */
 
 /**
@@ -194,8 +193,8 @@ export const state = {
   toolbar: {},
   /** What kind each computer is (js/machines.js): the kinds picked by hand, and the last each paired one said, by id. @type {MachinesState} */
   machines: { picks: {}, seen: {} },
-  /** The sidebar's shortcuts, in order (js/shortcuts.js): Recently closed until the user picks others. @type {Shortcut[]} */
-  shortcuts: [{ kind: SHORTCUT_KIND.history }],
+  /** The Quick bar's buttons, in order (js/quickbar.js): Recently closed and Discovered until the user picks others. @type {QuickButton[]} */
+  quickBar: [{ kind: QUICK_KIND.history }, { kind: QUICK_KIND.discovered }],
   /** New terminal with the two splits, which dock together on their own, by name: where the rest were until moved (js/toolbar.js). @type {Record<string, ToolbarState>} */
   toolPlaces: {},
   /** The groups of the title bar's buttons by name, in the order they sit when kept at the same place (js/toolbar.js). @type {string[]} */
@@ -948,7 +947,7 @@ function serialize() {
     toolPlaces: state.toolPlaces,
     toolOrder: state.toolOrder,
     machines: state.machines,
-    shortcuts: state.shortcuts,
+    quickBar: state.quickBar,
     dock: state.dock,
     paneBar: state.paneBar,
     windowPlaces: state.windowPlaces,
@@ -997,8 +996,8 @@ function restorePanels(saved) {
   if (Array.isArray(saved.toolOrder)) state.toolOrder = saved.toolOrder.filter((/** @type {unknown} */ name) => typeof name === 'string');
   if (saved.dock && typeof saved.dock === 'object') state.dock = { ...saved.dock };
   state.machines = { picks: textsIn(saved.machines?.picks), seen: textsIn(saved.machines?.seen) };
-  if (Array.isArray(saved.shortcuts)) {
-    state.shortcuts = saved.shortcuts.filter((/** @type {any} */ s) => typeof s?.kind === 'string')
+  if (Array.isArray(saved.quickBar)) {
+    state.quickBar = saved.quickBar.filter((/** @type {any} */ s) => typeof s?.kind === 'string')
       .map((/** @type {any} */ s) => ({ kind: s.kind, ...textsIn({ id: s.id, scope: s.scope, ws: s.ws }) }));
   }
   if (saved.paneBar && typeof saved.paneBar === 'object') state.paneBar = { ...saved.paneBar };

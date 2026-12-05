@@ -14,7 +14,6 @@ import { escapeHtml, cssColor, ICONS, activityHtml, MINI_ACTIVITY, badgeHtml } f
 import { modal, FORM_DIALOG, DIALOG_ERROR, confirmDialog } from './dialogs.js';
 import { showMenu, SEPARATOR } from './popups.js';
 import { byId, targetOf } from './dom.js';
-import { renderRemote, setRemoteExtra, REMOTE_ID, REMOTE_GROUP, groupHead, isGroupFolded } from './remote.js';
 import { showToast, TOAST } from './toasts.js';
 import { FOLDER_PATH, SETTING_VALUES } from './constants.js';
 import { showAtSize } from './phone.js';
@@ -181,17 +180,8 @@ export const pairedCount = () => pcs.length;
 export const computersHtml = () => pcs.map(computerHtml).join('')
   + `<button class="tab-row mc-add" data-pc-add>${ICONS.plus}<span class="name">Add a computer</span></button>`;
 
-/** Remote offers Add a computer until one is paired; then the computers are in the sidebar's list. */
-const groupHtml = () => (pcs.length ? '' : groupHead(REMOTE_GROUP.computers, 'Termilly computers', 0) + (isGroupFolded(REMOTE_GROUP.computers) ? ''
-  : `<div class="rm-sub"><button class="rm-row pc-add" data-pc-add>${ICONS.plus}<span class="rm-name">Add a computer</span></button></div>`));
-
-/** Draws the computers again: in the sidebar's list, and Remote's Add a computer. */
-function redraw() {
-  renderRemote();
-  emit(EVENTS.computers);
-}
-
-setRemoteExtra(groupHtml);
+/** Draws the computers again, in the sidebar's list. */
+const redraw = () => emit(EVENTS.computers);
 
 // Minimal hides the sidebar, so its dock lists the computers' workspaces too, with what the tree's rows and menus do.
 setDockWorkspaces(() => computerRows(pcs, {
@@ -455,9 +445,9 @@ function closedHere() {
   renderAll();
   if (empty.some(w => w.id === state.activeId)) switchWorkspace(lastLocal && state.workspaces.some(w => w.id === lastLocal) ? lastLocal : state.workspaces[0]?.id ?? '');
 }
-on(EVENTS.workspaces, () => { closedHere(); renderRemote(); });
+on(EVENTS.workspaces, closedHere);
 // Which of its terminals is in front here: the tree marks it.
-on(EVENTS.focus, () => renderRemote());
+on(EVENTS.focus, redraw);
 
 /**
  * What a terminal sends by itself, not typed: answers to the shell's questions (where the cursor is, what terminal it
@@ -624,10 +614,9 @@ function onTreeMenu(e) {
   }
 }
 
-// The tree is in the sidebar's list once a computer is paired; Add a computer is in Remote before.
-for (const el of [byId(REMOTE_ID), byId('ws-list')]) {
-  el.addEventListener('click', onTreeClick, true);
-  el.addEventListener('contextmenu', onTreeMenu, true);
-}
+// The tree is in the sidebar's list once a computer is paired (before, Add a computer is in Discovered's menu).
+const list = byId('ws-list');
+list.addEventListener('click', onTreeClick, true);
+list.addEventListener('contextmenu', onTreeMenu, true);
 
 send(PAGE.pcList);

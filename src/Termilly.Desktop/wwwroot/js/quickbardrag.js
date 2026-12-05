@@ -1,14 +1,14 @@
 // @ts-check
-// Dragging onto and along the sidebar's shortcuts (js/shortcuts.js). A title bar button dragged down onto the row is
+// Dragging onto and along the Quick bar (js/quickbar.js). A title bar button dragged down onto the row is
 // added there: js/toolbar.js hands the drag over while the pointer is on the row, its group staying where it was, and a
-// copy of the button follows the pointer. A shortcut dragged along the row moves; dragged off it and let go, it goes.
+// copy of the button follows the pointer. A button dragged along the row moves; dragged off it and let go, it goes.
 
 import { state } from './store.js';
 import { targetOf, swallowNextClick } from './dom.js';
 import { setButtonDrop } from './toolbar.js';
-import { strip, railStrip, toolIcon, showSlot, renderShortcuts, addShortcut, moveShortcut, removeShortcut, toolKey, toolName, hasShortcut, SHORTCUT_KIND } from './shortcuts.js';
+import { strip, railStrip, toolIcon, showSlot, renderQuickBar, addToQuickBar, moveInQuickBar, removeFromQuickBar, toolKey, toolName, inQuickBar, QUICK_KIND } from './quickbar.js';
 
-/** How far the pointer goes with a shortcut held before it drags it instead of clicking it (px). */
+/** How far the pointer goes with a button held before it drags it instead of clicking it (px). */
 const DRAG_START_PX = 5;
 /** How far around the row the pointer still counts as on it, so a drop needn't be aimed exactly (px). */
 const REACH_PX = 16;
@@ -20,7 +20,7 @@ const DOCK_BAND_PX = 16;
 /** The copy of a dragged button under the pointer, a little off it so it doesn't hide where it goes (px). */
 const GHOST_OFFSET_PX = 10;
 /** The classes a drag draws with (css/sidebar.css). */
-const DRAG_CLASS = Object.freeze({ ghost: 'sc-ghost', dragged: 'sc-dragged', leaving: 'sc-leaving' });
+const DRAG_CLASS = Object.freeze({ ghost: 'qb-ghost', dragged: 'qb-dragged', leaving: 'qb-leaving' });
 
 /** @type {HTMLElement | null} */
 let ghost = null;
@@ -43,19 +43,19 @@ function onRow(row, x, y) {
 const dropsIn = (row, x, y) => onRow(row, x, y) && x > DOCK_BAND_PX && y < globalThis.innerHeight - DOCK_BAND_PX;
 
 /**
- * The place in the row under the pointer: before the first shortcut whose middle is past it, or at the end.
+ * The place in the row under the pointer: before the first button whose middle is past it, or at the end.
  * @param {HTMLElement} row
  * @param {number} x
  * @param {number} y
  */
 function placeAt(row, x, y) {
   const across = row === strip;
-  const buttons = [.../** @type {NodeListOf<HTMLElement>} */ (row.querySelectorAll('[data-shortcut]'))];
+  const buttons = [.../** @type {NodeListOf<HTMLElement>} */ (row.querySelectorAll('[data-quick]'))];
   const next = buttons.find(b => {
     const r = b.getBoundingClientRect();
     return across ? x < r.left + r.width / 2 : y < r.top + r.height / 2;
   });
-  return next ? Number(next.dataset.shortcut) : state.shortcuts.length;
+  return next ? Number(next.dataset.quick) : state.quickBar.length;
 }
 
 /** The dragged button's copy, at the pointer. @param {HTMLElement} button @param {number} x @param {number} y */
@@ -86,7 +86,7 @@ setButtonDrop({
     }
     moveGhost(button, x, y);
     const name = toolName(button);
-    showSlot(row === strip ? { at: placeAt(row, x, y), label: `${hasShortcut({ kind: SHORTCUT_KIND.tool, id: key }) ? 'Move' : 'Add'} ${name} here` } : null);
+    showSlot(row === strip ? { at: placeAt(row, x, y), label: `${inQuickBar({ kind: QUICK_KIND.tool, id: key }) ? 'Move' : 'Add'} ${name} here` } : null);
     return true;
   },
   drop(button, x, y) {
@@ -94,20 +94,20 @@ setButtonDrop({
     if (!dropsIn(row, x, y)) return endDrop();
     const at = placeAt(row, x, y);
     endDrop();
-    addShortcut({ kind: SHORTCUT_KIND.tool, id: toolKey(button) }, at);
+    addToQuickBar({ kind: QUICK_KIND.tool, id: toolKey(button) }, at);
   },
   leave: endDrop,
 });
 
 /**
- * A shortcut held and dragged: along the row it moves there, off the row it goes. A short move stays a click.
+ * A button held and dragged: along the row it moves there, off the row it goes. A short move stays a click.
  * @param {HTMLElement} row
  * @param {PointerEvent} e
  */
-function dragShortcut(row, e) {
-  const button = /** @type {HTMLElement | null} */ (targetOf(e).closest('[data-shortcut]'));
+function dragQuickButton(row, e) {
+  const button = /** @type {HTMLElement | null} */ (targetOf(e).closest('[data-quick]'));
   if (!button || e.button !== 0) return;
-  const from = Number(button.dataset.shortcut);
+  const from = Number(button.dataset.quick);
   let dragging = false;
   /** @param {PointerEvent} ev */
   const move = ev => {
@@ -123,15 +123,15 @@ function dragShortcut(row, e) {
     window.removeEventListener('pointercancel', up);
     if (!dragging) return;
     // The system took the pointer away: nothing moves.
-    if (ev.type === 'pointercancel') return renderShortcuts();
+    if (ev.type === 'pointercancel') return renderQuickBar();
     swallowNextClick();
-    if (!onRow(row, ev.clientX, ev.clientY)) return removeShortcut(from);
+    if (!onRow(row, ev.clientX, ev.clientY)) return removeFromQuickBar(from);
     const to = placeAt(row, ev.clientX, ev.clientY);
-    moveShortcut(from, to > from ? to - 1 : to);
+    moveInQuickBar(from, to > from ? to - 1 : to);
   };
   window.addEventListener('pointermove', move);
   window.addEventListener('pointerup', up);
   window.addEventListener('pointercancel', up);
 }
 
-for (const row of [strip, railStrip]) row.addEventListener('pointerdown', e => dragShortcut(row, e));
+for (const row of [strip, railStrip]) row.addEventListener('pointerdown', e => dragQuickButton(row, e));
