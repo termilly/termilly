@@ -263,19 +263,20 @@ const dragAlong = (row, from, past) => app.eval((t, row, from, past, start) => {
   globalThis.dispatchEvent(new globalThis.PointerEvent('pointerup', at(up)));
 }, row, from, past, DRAG_PAST_PX);
 
-step('a button dragged along the row takes its new place while still held, and is saved there when let go', async () => {
+step('a button dragged along the row takes its new place while still held, as soon as it goes into the next one, and is saved there when let go', async () => {
   const before = (await buttons()).saved;
   const held = await app.eval((t, row, start) => {
     const button = t.$(`${row} [data-quick="0"]`);
     const target = t.$(`${row} [data-quick="1"]`).getBoundingClientRect();
     const b = button.getBoundingClientRect();
     const down = [b.left + b.width / 2, b.top + b.height / 2];
-    const past = [target.right - 1, target.top + target.height / 2];
+    // Just into the next button's place: a few pixels past the gap between them, far short of its middle.
+    const into = [down[0] + (target.left - b.right) + start, down[1]];
     const at = ([x, y]) => ({ bubbles: true, cancelable: true, pointerId: 1, button: 0, buttons: 1, clientX: x, clientY: y });
     button.dispatchEvent(new globalThis.PointerEvent('pointerdown', at(down)));
-    for (const p of [[down[0] + start, down[1]], past]) globalThis.dispatchEvent(new globalThis.PointerEvent('pointermove', at(p)));
+    globalThis.dispatchEvent(new globalThis.PointerEvent('pointermove', at(into)));
     const order = [...t.$$(`${row} [data-quick]`)].map(el => el.dataset.quick);
-    globalThis.dispatchEvent(new globalThis.PointerEvent('pointerup', at(past)));
+    globalThis.dispatchEvent(new globalThis.PointerEvent('pointerup', at(into)));
     return order;
   }, ROW, DRAG_PAST_PX);
   assert.deepEqual(held.slice(0, 2), ['1', '0'], 'the held button already sits after the one it passed');
