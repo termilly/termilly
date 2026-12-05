@@ -23,20 +23,6 @@ const SEAM = 'menu-tab-seam';
 const TAB_GAP = '--tab-gap';
 /** A title bar button whose menu is open (js/popups.js marks it): a tab, or a card where there was no room for one. */
 const OPEN_BUTTON = `${TOOL}.open`;
-/**
- * The Quick bar's buttons and its bars (the sidebar's row, the rail, Minimal's strip): their menus hang as tabs too.
- */
-const QUICK_BUTTON = '.qb-btn, .qb-add';
-// Not the rail: it scrolls, and would cut off the tab's reach to the menu.
-const QUICK_BAR = '#quick-bar, #title-quick-bar';
-/** A menu whose submenus hang from it as its rows' tabs (the Quick bar's + menu), and a row of it. */
-export const BLEND_SUBMENUS = 'blend-subs';
-/** A menu taller than the window, which scrolls (js/popups.js). */
-const SCROLLS = 'scrolls';
-const MENU_ROW = '.menu-row';
-/** @type {Record<string, string>} */
-const OTHER_SIDE = { [SIDE.right]: SIDE.left, [SIDE.left]: SIDE.right };
-
 /** Each tab menu's join (seamBox). */
 const seams = new WeakMap();
 
@@ -125,18 +111,11 @@ function alongButton([first, last], size, room) {
 }
 
 /**
- * What `anchor`'s menu hangs from as its tab: the bar, for a title bar button or a Quick bar button; the menu, for a
- * row of a menu whose submenus blend with it; null for any other anchor.
+ * The bar `anchor` is a button on, when it's one of the title bar's; null for any other anchor.
  * @param {Element | null} anchor
  * @returns {Element | null}
  */
-function barOf(anchor) {
-  if (!anchor) return null;
-  if (anchor.matches(TOOL) && anchor.closest(TOOLBAR)) return anchor.closest(BAR);
-  if (anchor.matches(QUICK_BUTTON)) return anchor.closest(QUICK_BAR);
-  // Not from a menu that scrolls: the row would move away from its submenu, and the menu cut off the tab's reach.
-  return anchor.matches(MENU_ROW) ? anchor.closest(`.${BLEND_SUBMENUS}:not(.${SCROLLS})`) : null;
-}
+const barOf = anchor => (anchor?.matches(TOOL) && anchor.closest(TOOLBAR) ? anchor.closest(BAR) : null);
 
 /**
  * Whether a popover from `anchor` goes with the bar: a title bar button's menu, a tab or (no room for one) a card.
@@ -159,15 +138,7 @@ export function hangAsTab(el, anchor, side) {
   const button = anchor.getBoundingClientRect();
   // Its size as drawn, between pixels too: offsetWidth and offsetHeight round it, which leaves a seam at the join.
   const { width, height } = el.getBoundingClientRect();
-  const box = bar.getBoundingClientRect();
-  const size = { width, height };
-  const room = { width: view.innerWidth, height: view.innerHeight };
-  let placed = tabPlacement(button, box, size, room, side);
-  // A submenu with no room on its side goes to the other, still joined to its row, as a card would.
-  if (!placed && anchor.matches(MENU_ROW) && OTHER_SIDE[side]) {
-    side = OTHER_SIDE[side];
-    placed = tabPlacement(button, box, size, room, side);
-  }
+  const placed = tabPlacement(button, bar.getBoundingClientRect(), { width, height }, { width: view.innerWidth, height: view.innerHeight }, side);
   if (!placed) return false;
   el.classList.add(TAB_MENU);
   Object.assign(el.dataset, { tabSide: side, tabAlign: placed.align });

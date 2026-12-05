@@ -6,7 +6,7 @@
 // the same ones.
 
 import { state, persist, on, EVENTS, wsById, QUICK_KIND } from './store.js';
-import { showMenu, SEPARATOR, SIDE, HINT_CHECK, anchorsRedrawn } from './popups.js';
+import { showMenu, SEPARATOR, SIDE, HINT_CHECK } from './popups.js';
 import { escapeHtml, badgeHtml, ICONS } from './ui.js';
 import { byId, targetOf } from './dom.js';
 import { newTab } from './panes.js';
@@ -18,7 +18,6 @@ import { discoveredCount, DISCOVERED_ICON, DISCOVERED } from './discovered.js';
 import { openDiscovered } from './discoveredmenu.js';
 import { addComputer } from './remotepc.js';
 import { patchHtml } from './patchdom.js';
-import { BLEND_SUBMENUS } from './menutab.js';
 
 /** @typedef {import('./store.js').QuickButton} QuickButton */
 /** @typedef {import('./popups.js').MenuEntry} MenuEntry */
@@ -125,8 +124,6 @@ export function renderQuickBar() {
   const buttons = state.quickBar.map(buttonHtml).join('');
   patchHtml(railStrip, buttons);
   patchHtml(titleStrip, buttons);
-  // A menu open from one of them (+, Discovered) stays its tab.
-  for (const bar of [strip, railStrip, titleStrip]) anchorsRedrawn(bar);
 }
 
 /**
@@ -249,7 +246,7 @@ function buttonMenu(i, bar, e) {
 /** @param {MouseEvent} e */
 function onClick(e) {
   const add = /** @type {HTMLElement | null} */ (targetOf(e).closest('[data-quick-add]'));
-  if (add) return showMenu(addItems(), add, { side: SIDE.above, className: BLEND_SUBMENUS });
+  if (add) return showMenu(addItems(), add, { side: SIDE.above });
   const button = /** @type {HTMLElement | null} */ (targetOf(e).closest('[data-quick]'));
   const sc = button ? state.quickBar[Number(button.dataset.quick)] : undefined;
   if (button && sc) viewOf(sc)?.run(button);
@@ -260,7 +257,7 @@ for (const el of [strip, railStrip, titleStrip]) {
   el.addEventListener('contextmenu', e => {
     const at = /** @type {HTMLElement | null} */ (targetOf(e).closest('[data-quick]'))?.dataset.quick;
     e.preventDefault();
-    if (at === undefined) showMenu(addItems(), { x: e.clientX, y: e.clientY }, { className: BLEND_SUBMENUS });
+    if (at === undefined) showMenu(addItems(), { x: e.clientX, y: e.clientY });
     else buttonMenu(Number(at), el, e);
   });
   // A click mustn't take the keyboard from the terminal, as the title bar's buttons don't.

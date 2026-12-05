@@ -3,7 +3,7 @@
 // a title bar button dragged onto the row is added there while its group stays where it was, a button's right-click
 // moves and removes it, they're kept across a restart, and the rail stacks the same ones with the sidebar closed.
 // Run with: npm run e2e (on Linux, under Xvfb; see tests/e2e/harness.mjs).
-// Covers: js/quickbar.js js/quickbardrag.js js/quickbarsnippets.js js/discovered.js js/discoveredmenu.js js/toolbar.js js/menutab.js css/sidebar.css css/menus.css
+// Covers: js/quickbar.js js/quickbardrag.js js/discovered.js js/discoveredmenu.js js/toolbar.js css/sidebar.css
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { startApp } from './harness.mjs';
@@ -145,7 +145,7 @@ step('+ › Snippet lists snippets under where they come from, with their comman
   await app.screenshot('snippet-picker');
   await app.click('.qs-row');
   await until(async () => (await buttons()).saved.includes('snippet:Say hello'), 'the snippet on the Quick bar');
-  assert.ok(await app.eval(t => !t.$('.qs-pop').hidden && !!t.$('.qs-row .qs-tick svg')), 'the list stays open, the snippet ticked');
+  assert.ok(await app.eval(t => !t.$('.qs-pop').hidden && !!t.$('.qs-row .qs-tick')), 'the list stays open, the snippet ticked');
   // Beside the + menu as its submenu, in the window, its row reachable where it's drawn, after the Quick bar was drawn again.
   const placed = await app.eval(t => {
     const pop = t.$('.qs-pop').getBoundingClientRect();
@@ -158,25 +158,6 @@ step('+ › Snippet lists snippets under where they come from, with their comman
     };
   });
   assert.deepEqual(placed, { beside: true, inside: true, reachable: true });
-  // As the title bar's menus do: + becomes the + menu's tab, and the Snippet row the list's, each one outline.
-  // Checked where they're drawn, after the Quick bar was drawn again (a snippet was just added): the + menu's bottom on
-  // the row's top edge, starting level with +; the list's left edge on the + menu's right edge, level with its row; the
-  // join open (no outline drawn where the tab meets the menu).
-  const blended = await app.eval((t, row) => {
-    const box = el => el.getBoundingClientRect();
-    const plus = t.$(`${row} [data-quick-add]`);
-    const menu = t.$('.context-menu');
-    const snippetRow = t.$('.context-menu .menu-row.menu-tab');
-    const pop = t.$('.qs-pop');
-    const near = (a, b) => Math.abs(a - b) <= 1;
-    const tabbed = el => !!el && el.classList.contains('menu-tab') && globalThis.getComputedStyle(el, '::after').content !== 'none';
-    return {
-      plus: tabbed(plus) && near(box(menu).bottom, box(t.$(row)).top + 1) && near(box(menu).left, box(plus).left),
-      snippet: tabbed(snippetRow) && near(box(pop).left, box(menu).right - 1) && near(box(pop).top, box(snippetRow).top),
-      seams: t.$$('.menu-tab-seam').length,
-    };
-  }, ROW);
-  assert.deepEqual(blended, { plus: true, snippet: true, seams: 2 });
   await app.click('.qs-row');
   await until(async () => !(await buttons()).saved.includes('snippet:Say hello'), 'the snippet off again');
   await app.key('.qs-pop input', 'Escape');

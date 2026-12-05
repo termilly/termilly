@@ -276,8 +276,6 @@ button:is(.mc-row, .mc-ws) { width: 100%; text-align: left; }
 .qb-grow { flex: 1; }
 .qb-add { display: grid; flex: none; place-items: center; width: 26px; height: 26px; border: 1px dashed var(--border-strong); border-radius: 6px; color: var(--muted); }
 .qb-add:hover { border-style: solid; color: var(--text); }
-/* Its menu's tab (js/menutab.js): the tab's own lines, open towards the menu, not the dashed outline. */
-.qb-add.menu-tab { border-color: transparent; }
 .qb-add svg { width: 16px; height: 16px; stroke-width: 1; }
 .rail-quick { display: flex; flex: 0 1 auto; flex-direction: column; align-items: center; gap: 2px; min-height: 0; overflow-y: auto; padding: 6px 0; border-top: 1px solid var(--border); }
 .rail-quick:empty { display: none; }
