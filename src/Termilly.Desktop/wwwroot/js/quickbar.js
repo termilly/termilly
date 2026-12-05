@@ -6,7 +6,7 @@
 // the same ones.
 
 import { state, persist, on, EVENTS, wsById, QUICK_KIND } from './store.js';
-import { showMenu, SEPARATOR, SIDE } from './popups.js';
+import { showMenu, SEPARATOR, SIDE, HINT_CHECK } from './popups.js';
 import { escapeHtml, badgeHtml, ICONS } from './ui.js';
 import { byId, targetOf } from './dom.js';
 import { newTab } from './panes.js';
@@ -82,25 +82,15 @@ function viewOf(sc) {
  * @param {HTMLElement} button
  */
 function showDiscovered(button) {
-  openDiscovered(button, { side: besideBar(button).side, addComputer });
+  openDiscovered(button, { side: besideBar(button), addComputer });
 }
 
 /**
- * Where a list opens by the Quick bar it came from: above the row, beside the rail, under Minimal's strip; by what
- * always shows there, as the buttons are drawn again (and may all go) while the list is open.
- * @param {HTMLElement} from a button of it, or the bar itself
- * @returns {{ anchor: HTMLElement, side: 'above' | 'below' | 'right' }}
+ * Where a list opens by a Quick bar button: above the row, beside the rail, under Minimal's strip.
+ * @param {HTMLElement} from
+ * @returns {'above' | 'below' | 'right'}
  */
-function besideBar(from) {
-  if (railStrip.contains(from)) return { anchor: railStrip.parentElement ?? railStrip, side: SIDE.right };
-  if (titleStrip.contains(from)) return { anchor: titleStrip.parentElement ?? titleStrip, side: SIDE.below };
-  return { anchor: strip, side: SIDE.above };
-}
-
-/** The snippets' list, by the Quick bar + or the right-click was on. @param {HTMLElement} from */
-function showSnippetPicker(from) {
-  openSnippetPicker(besideBar(from).anchor, { side: besideBar(from).side, isOn: inQuickBar, toggle });
-}
+const besideBar = from => (railStrip.contains(from) ? SIDE.right : titleStrip.contains(from) ? SIDE.below : SIDE.above);
 
 /**
  * Runs the snippet a button stands for: this computer's, or the repository's of that name where the terminal in
@@ -193,19 +183,21 @@ export const inQuickBar = sc => indexOf(sc) >= 0;
 
 // ---- Menus ----
 
-/** @param {QuickButton} sc @param {string} label @param {string} icon @returns {MenuEntry} */
-const choice = (sc, label, icon) => ({ label, icon, picked: inQuickBar(sc), action: () => toggle(sc) });
+/**
+ * One that's on the Quick bar or not: its own icon always, a tick at its end when it's on.
+ * @param {QuickButton} sc @param {string} label @param {string} icon @returns {MenuEntry}
+ */
+const choice = (sc, label, icon) => ({ label, icon, picked: inQuickBar(sc), pickHint: HINT_CHECK, action: () => toggle(sc) });
 
 /**
- * What + offers: a new terminal with any profile, a snippet (in a list of its own, as there may be many), any title bar
- * button, Recently closed and Discovered.
- * @param {HTMLElement} from the + it opened from, or the Quick bar right-clicked: the snippets' list opens by it
+ * What + offers: a new terminal with any profile, a snippet (in a list of its own beside it, as there may be many),
+ * any title bar button, Recently closed and Discovered.
  * @returns {MenuEntry[]}
  */
-function addItems(from) {
+function addItems() {
   return [
-    { label: 'New terminal', icon: ICONS.terminal, submenu: () => state.profiles.map(p => choice({ kind: QUICK_KIND.profile, id: p.id }, p.name, badgeHtml(p, ''))) },
-    { label: 'Snippet', icon: ICONS.snippet, action: () => showSnippetPicker(from) },
+    { label: 'New terminal', icon: ICONS.terminal, submenu: () => state.profiles.map(p => choice({ kind: QUICK_KIND.profile, id: p.id }, p.name, badgeHtml(p))) },
+    { label: 'Snippet', icon: ICONS.snippet, opens: (row, side) => openSnippetPicker(row, { side, isOn: inQuickBar, toggle }) },
     { label: 'Title bar button', icon: ICONS.titleBar, submenu: () => titleBarButtons().map(el => choice({ kind: QUICK_KIND.tool, id: toolKey(el) }, toolName(el), toolIcon(el))) },
     SEPARATOR,
     choice({ kind: QUICK_KIND.history }, 'Recently closed', ICONS.history),
@@ -244,7 +236,7 @@ function buttonMenu(i, bar, e) {
     { label: down ? 'Move up' : 'Move left', icon: down ? ICONS.chevronUp : ICONS.chevronLeft, disabled: i === 0, action: () => moveInQuickBar(i, i - 1) },
     { label: down ? 'Move down' : 'Move right', icon: down ? ICONS.chevronDown : ICONS.chevronRight, disabled: i === last, action: () => moveInQuickBar(i, i + 1) },
     SEPARATOR,
-    { label: 'Add to the Quick bar', icon: ICONS.plus, submenu: () => addItems(bar) },
+    { label: 'Add to the Quick bar', icon: ICONS.plus, submenu: addItems },
     { label: 'Remove from the Quick bar', icon: ICONS.trash, danger: true, action: () => removeFromQuickBar(i) },
   ], { x: e.clientX, y: e.clientY });
 }
@@ -254,7 +246,7 @@ function buttonMenu(i, bar, e) {
 /** @param {MouseEvent} e */
 function onClick(e) {
   const add = /** @type {HTMLElement | null} */ (targetOf(e).closest('[data-quick-add]'));
-  if (add) return showMenu(addItems(add), add, { side: SIDE.above });
+  if (add) return showMenu(addItems(), add, { side: SIDE.above });
   const button = /** @type {HTMLElement | null} */ (targetOf(e).closest('[data-quick]'));
   const sc = button ? state.quickBar[Number(button.dataset.quick)] : undefined;
   if (button && sc) viewOf(sc)?.run(button);
@@ -265,7 +257,7 @@ for (const el of [strip, railStrip, titleStrip]) {
   el.addEventListener('contextmenu', e => {
     const at = /** @type {HTMLElement | null} */ (targetOf(e).closest('[data-quick]'))?.dataset.quick;
     e.preventDefault();
-    if (at === undefined) showMenu(addItems(el), { x: e.clientX, y: e.clientY });
+    if (at === undefined) showMenu(addItems(), { x: e.clientX, y: e.clientY });
     else buttonMenu(Number(at), el, e);
   });
   // A click mustn't take the keyboard from the terminal, as the title bar's buttons don't.

@@ -81,16 +81,16 @@ function render() {
 }
 
 /**
- * Shows the picker by the Quick bar's +. Whether a snippet is on the Quick bar, and adding or taking it off, are the
- * Quick bar's, passed in.
- * @param {HTMLElement} anchor
- * @param {{ side: 'above' | 'below' | 'right', isOn: (s: SnippetButton) => boolean, toggle: (s: SnippetButton) => void }} options
+ * Shows the picker beside the + menu's Snippet row, as its submenu. Whether a snippet is on the Quick bar, and adding
+ * or taking it off, are the Quick bar's, passed in.
+ * @param {HTMLElement} row
+ * @param {{ side: 'left' | 'right', isOn: (s: SnippetButton) => boolean, toggle: (s: SnippetButton) => void }} options
  */
-export function openSnippetPicker(anchor, { side, isOn, toggle }) {
-  if (isOpen(pop)) return closePopover(pop);
+export function openSnippetPicker(row, { side, isOn, toggle }) {
+  if (isOpen(pop)) closePopover(pop);
   Object.assign(list, { cursor: 0, isOn, toggle });
   input.value = '';
-  openPopover(pop, anchor, { side, dynamic: true });
+  openPopover(pop, row, { side, dynamic: true, nested: true });
   render();
   input.focus();
 }

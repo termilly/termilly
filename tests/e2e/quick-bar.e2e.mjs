@@ -109,6 +109,23 @@ step('+ adds a new terminal with a profile, which opens one with it', async () =
   await until(async () => (await app.eval(async t => (await t.import('store.js')).state.tabs.size)) === before + 1, 'a new terminal');
 });
 
+step('+ menu\'s New terminal and Title bar button rows each show their own icon, picked or not', async () => {
+  /** Opens + › label and says, for each row of its submenu, whether it shows its own icon. @param {string} label */
+  const icons = async label => {
+    await app.click(`${ROW} [data-quick-add]`);
+    await pickMenu([label]);
+    const shown = await app.eval(t => [...[...t.$$('.context-menu')].at(-1).querySelectorAll('.menu-row')]
+      .map(r => !!r.querySelector('.menu-icon .badge, .menu-icon svg')));
+    await app.key('.context-menu .menu-row', 'Escape');
+    await app.key('.context-menu .menu-row', 'Escape');
+    return shown;
+  };
+  const terminals = await icons('New terminal');
+  assert.ok(terminals.length > 0 && terminals.every(Boolean), `every profile has its badge: ${terminals}`);
+  const tools = await icons('Title bar button');
+  assert.ok(tools.length > 0 && tools.every(Boolean), `every title bar button has its icon: ${tools}`);
+});
+
 step('+ › Snippet lists snippets under where they come from, with their commands; a click adds one and the list stays, a second takes it off', async () => {
   await app.eval(async t => {
     const { GROUPS } = await t.import('store.js');
@@ -129,15 +146,18 @@ step('+ › Snippet lists snippets under where they come from, with their comman
   await app.click('.qs-row');
   await until(async () => (await buttons()).saved.includes('snippet:Say hello'), 'the snippet on the Quick bar');
   assert.ok(await app.eval(t => !t.$('.qs-pop').hidden && !!t.$('.qs-row .qs-tick')), 'the list stays open, the snippet ticked');
-  // Still over the row, in the window, with its row reachable where it's drawn, after the Quick bar was drawn again.
-  const placed = await app.eval((t, row) => {
+  // Beside the + menu as its submenu, in the window, its row reachable where it's drawn, after the Quick bar was drawn again.
+  const placed = await app.eval(t => {
     const pop = t.$('.qs-pop').getBoundingClientRect();
-    const bar = t.$(row).getBoundingClientRect();
+    const snippetRow = [...t.$$('.context-menu .menu-row')].find(r => r.querySelector('.menu-label')?.textContent === 'Snippet');
     const r = t.$('.qs-row').getBoundingClientRect();
     const hit = globalThis.document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
-    return { above: pop.bottom <= bar.top + 1, inside: pop.top >= 0 && pop.bottom <= globalThis.innerHeight, reachable: !!hit?.closest('.qs-row') };
-  }, ROW);
-  assert.deepEqual(placed, { above: true, inside: true, reachable: true });
+    return {
+      beside: !!snippetRow && pop.left >= snippetRow.getBoundingClientRect().right - 2,
+      inside: pop.top >= 0 && pop.bottom <= globalThis.innerHeight, reachable: !!hit?.closest('.qs-row'),
+    };
+  });
+  assert.deepEqual(placed, { beside: true, inside: true, reachable: true });
   await app.click('.qs-row');
   await until(async () => !(await buttons()).saved.includes('snippet:Say hello'), 'the snippet off again');
   await app.key('.qs-pop input', 'Escape');

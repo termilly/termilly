@@ -20,7 +20,8 @@ import { followsBar, hangAsTab, onBarMoved, unhangTab, watchMenuSize, WINDOW_EDG
  * as its hint. `submenu` opens more entries beside it. `key` picks it while its menu has the focus (a digit, shown as
  * its hint). `more` is what a right-click on it offers, in a menu of its own over this one.
  * @typedef {{ label: string, icon?: string, hint?: string, checked?: boolean, picked?: boolean, pickHint?: string, danger?: boolean, disabled?: boolean,
- *   title?: string, action?: () => unknown, submenu?: () => MenuEntry[], key?: string, more?: () => MenuEntry[] }} MenuItem
+ *   title?: string, action?: () => unknown, submenu?: () => MenuEntry[], key?: string, more?: () => MenuEntry[],
+ *   opens?: (row: HTMLElement, side: 'left' | 'right') => void }} MenuItem
  * @typedef {MenuItem | typeof SEPARATOR} MenuEntry
  */
 
@@ -242,6 +243,8 @@ inEachDocument(doc => {
 
 // Drawn at the size the menu shows them (16px and 12px), so they stay sharp.
 const CHECK = '<svg viewBox="0 0 16 16"><path d="M4 8.5l2.5 2.5L12 5.5"/></svg>';
+/** The tick at the end of a chosen row that keeps its icon (its pickHint). */
+export const HINT_CHECK = '<svg class="pick-tick" viewBox="0 0 12 12"><path d="M2.5 6.5l2.5 2.5 4.5-5"/></svg>';
 const CHEVRON = '<svg viewBox="0 0 12 12"><path d="M4.5 3L7.5 6 4.5 9"/></svg>';
 
 /**
@@ -391,7 +394,7 @@ function menuRow(menu, item, ticksAtEnd) {
   button.innerHTML = `
       <span class="menu-icon${ticksAtEnd ? '' : tick}">${ticksAtEnd ? '' : kind.icon}</span>
       <span class="menu-label"></span>
-      <span class="menu-hint">${item.submenu ? CHEVRON : kind.hint}</span>
+      <span class="menu-hint">${item.submenu || item.opens ? CHEVRON : kind.hint}</span>
       ${ticksAtEnd ? `<span class="menu-end${tick}">${tick ? CHECK : ''}</span>` : ''}`;
   /** @type {HTMLElement} */ (button.querySelector('.menu-label')).textContent = item.label;
   // Shown but greyed out and not clickable (a disabled button gets no clicks); title says why.
@@ -399,14 +402,15 @@ function menuRow(menu, item, ticksAtEnd) {
   if (item.title) button.title = item.title;
   if (item.key) button.dataset.key = item.key;
   const closeSubmenus = () => { for (const other of menu.querySelectorAll('.menu-row.open')) closePopoverAt(other); };
-  const { submenu } = item;
-  if (submenu) {
+  const { submenu, opens } = item;
+  if (submenu || opens) {
     const openSub = () => {
       if (button.classList.contains('open')) return;
       closeSubmenus();
       // A menu opened leftwards (from a dock on the window's right edge) goes on that way, not back over itself.
       const side = stack.find(entry => entry.el === menu)?.side === SIDE.left ? SIDE.left : SIDE.right;
-      showMenu(submenu(), button, { side, nested: true });
+      if (opens) opens(button, side);
+      else if (submenu) showMenu(submenu(), button, { side, nested: true });
     };
     button.addEventListener('mouseenter', openSub);
     button.addEventListener('click', openSub);
