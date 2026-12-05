@@ -54,10 +54,13 @@ const buttonOf = s => ({ kind: QUICK_KIND.snippet, id: s.name, scope: s.scope })
 function rowHtml(s, q) {
   const i = list.shown.indexOf(s);
   const ticked = list.isOn(buttonOf(s));
-  return `<div class="menu-row qs-row${i === list.cursor ? ` ${SELECTED}` : ''}" data-i="${i}" role="option" aria-selected="${ticked}" title="${escapeHtml(s.description || s.command)}">
-    <span class="menu-icon">${snippetIcon(s.scope)}</span>
-    <span class="menu-label"><span class="qs-name">${markMatch(s.name, q, escapeHtml)}</span><span class="qs-cmd">${escapeHtml(s.command)}</span></span>
-    <span class="menu-hint">${ticked ? `<span class="qs-tick">${ICONS.tick}</span>` : ''}</span></div>`;
+  // As the Snippets list in the title bar has it (css/statusbar.css): the name, then the command, cut short; the whole
+  // command and the description in the tooltip.
+  const tip = `${s.command}${s.description ? `
+${s.description}` : ''}`;
+  return `<div class="menu-row qs-row${i === list.cursor ? ` ${SELECTED}` : ''}" data-i="${i}" role="option" aria-selected="${ticked}" title="${escapeHtml(tip)}">
+    <span class="sp-text"><span class="sp-name">${markMatch(s.name, q, escapeHtml)}</span><code class="sp-cmd">${markMatch(s.command, q, escapeHtml)}</code></span>
+    <span class="qs-tick">${ticked ? ICONS.tick : ''}</span></div>`;
 }
 
 /** The snippets that match, under a heading for each source (a repository's by its folder). @param {string} q */

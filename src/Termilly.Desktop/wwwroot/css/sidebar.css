@@ -314,16 +314,13 @@ button:is(.mc-row, .mc-ws) { width: 100%; text-align: left; }
 .fly-key kbd { min-width: 0; padding: 0 3px; font-size: 9.5px; }
 
 /* The Quick bar's snippet picker (js/quickbarsnippets.js): Discovered's find box and headings, two lines a row. */
-.qs-pop { display: flex; flex-direction: column; width: 300px; max-height: min(520px, calc(100vh - 64px)); padding: 0 5px 5px; }
+.qs-pop { display: flex; flex-direction: column; width: 380px; max-height: min(520px, calc(100vh - 64px)); padding: 0 5px 5px; }
 .qs-pop[hidden] { display: none; }
 .qs-pop .bp-search { flex: none; margin: 6px 1px 4px; }
 .qs-list { flex: 1 1 auto; min-height: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--border-strong) transparent; }
 .qs-head { position: sticky; top: 0; z-index: 1; background: var(--raised); }
-.qs-row { align-items: flex-start; height: auto; padding-top: 5px; padding-bottom: 5px; cursor: default; }
+.qs-row { gap: 8px; padding-left: 10px; cursor: default; }
 .qs-row.sel { background: var(--hover); }
-.qs-row .menu-icon { margin-top: 1px; }
-.qs-row .menu-label { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
-.qs-name, .qs-cmd { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.qs-cmd { color: var(--faint); font: 11px var(--mono); }
-.qs-tick { display: grid; place-items: center; margin-top: 2px; color: var(--accent); }
+.qs-row mark { border-radius: 2px; background: var(--mark-bg); color: inherit; }
+.qs-tick { display: grid; flex: none; place-items: center; width: 12px; color: var(--accent); }
 .qs-tick svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 1.5; }

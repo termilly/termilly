@@ -137,7 +137,7 @@ step('+ › Snippet lists snippets under where they come from, with their comman
   const shown = await app.eval(t => ({
     focused: t.$('.qs-pop input') === globalThis.document.activeElement,
     heads: [...t.$$('.qs-head')].map(el => el.textContent),
-    row: (r => r && { name: r.querySelector('.qs-name').textContent, cmd: r.querySelector('.qs-cmd').textContent })(t.$('.qs-row')),
+    row: (r => r && { name: r.querySelector('.sp-name').textContent, cmd: r.querySelector('.sp-cmd').textContent })(t.$('.qs-row')),
   }));
   assert.ok(shown.focused, 'the find box has the keyboard');
   assert.ok(shown.heads[0]?.startsWith('This computer'), 'this computer\'s snippets under their heading');
