@@ -6,7 +6,7 @@
 // the same ones.
 
 import { state, persist, on, EVENTS, wsById, QUICK_KIND } from './store.js';
-import { showMenu, SEPARATOR, SIDE, HINT_CHECK } from './popups.js';
+import { showMenu, openFrom, SEPARATOR, SIDE, HINT_CHECK } from './popups.js';
 import { escapeHtml, badgeHtml, ICONS } from './ui.js';
 import { byId, targetOf } from './dom.js';
 import { newTab } from './panes.js';
@@ -74,7 +74,8 @@ function viewOf(sc) {
     } : null;
   }
   const el = toolByKey(sc.id);
-  return el ? { name: toolName(el), icon: toolIcon(el), run: () => el.click() } : null;
+  // What the title bar's button opens (its menu, a panel) hangs from this copy, where the click was.
+  return el ? { name: toolName(el), icon: toolIcon(el), run: from => openFrom(el, from, besideBar(from), () => el.click()) } : null;
 }
 
 /**
@@ -110,12 +111,12 @@ function buttonHtml(sc, i) {
   return view ? `<button class="qb-btn" data-quick="${i}" title="${escapeHtml(view.name)}">${view.icon}</button>` : '';
 }
 
-/** The row: the buttons, the place a dragged button would go, and + at the end. */
+/** The row: the buttons, the place a dragged button would go, and the empty square that adds one, right after them. */
 function stripHtml() {
   const buttons = state.quickBar.map(buttonHtml);
   if (slot) buttons.splice(slot.at, 0, '<span class="qb-slot"></span>');
   const said = slot ? `<span class="qb-drop-label">${escapeHtml(slot.label)}</span>` : '';
-  return `${buttons.join('')}${said}<span class="qb-grow"></span><button class="qb-add" data-quick-add title="Add to the Quick bar">${ICONS.plus}</button>`;
+  return `${buttons.join('')}${said}<button class="qb-add" data-quick-add title="Add to the Quick bar" aria-label="Add to the Quick bar"></button>`;
 }
 
 export function renderQuickBar() {

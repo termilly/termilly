@@ -3,7 +3,7 @@
 // a title bar button dragged onto the row is added there while its group stays where it was, a button's right-click
 // moves and removes it, they're kept across a restart, and the rail stacks the same ones with the sidebar closed.
 // Run with: npm run e2e (on Linux, under Xvfb; see tests/e2e/harness.mjs).
-// Covers: js/quickbar.js js/quickbardrag.js js/discovered.js js/discoveredmenu.js js/toolbar.js css/sidebar.css
+// Covers: js/quickbar.js js/quickbardrag.js js/discovered.js js/discoveredmenu.js js/toolbar.js js/popups.js css/sidebar.css
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { startApp } from './harness.mjs';
@@ -124,6 +124,42 @@ step('+ menu\'s New terminal and Title bar button rows each show their own icon,
   assert.ok(terminals.length > 0 && terminals.every(Boolean), `every profile has its badge: ${terminals}`);
   const tools = await icons('Title bar button');
   assert.ok(tools.length > 0 && tools.every(Boolean), `every title bar button has its icon: ${tools}`);
+});
+
+step('the add slot is an empty square, after the last button, shown only with the pointer or the keyboard on the row', async () => {
+  const slot = () => app.eval((t, row) => {
+    const add = t.$(`${row} [data-quick-add]`);
+    const last = [...t.$$(`${row} [data-quick]`)].at(-1);
+    return { opacity: globalThis.getComputedStyle(add).opacity, empty: !add.querySelector('svg') && !add.textContent.trim(),
+      next: add.previousElementSibling === last, gap: Math.round(add.getBoundingClientRect().left - last.getBoundingClientRect().right) };
+  }, ROW);
+  const rest = await slot();
+  assert.equal(rest.opacity, '0', 'hidden at rest');
+  assert.ok(rest.empty, 'no + in it: the title bar\'s + opens terminals');
+  assert.ok(rest.next && rest.gap < 8, `right after the last button: ${JSON.stringify(rest)}`);
+  await app.eval((t, row) => t.$(`${row} [data-quick-add]`).focus(), ROW);
+  await until(async () => (await slot()).opacity === '1', 'shown with the keyboard on it');
+  await app.eval(() => globalThis.document.activeElement.blur());
+});
+
+step('a title bar button added to the Quick bar opens its menu from there, not from the title bar', async () => {
+  await app.click(`${ROW} [data-quick-add]`);
+  await pickMenu(['Title bar button']);
+  await app.eval(t => [...[...t.$$('.context-menu')].at(-1).querySelectorAll('.menu-row')].find(r => r.querySelector('.menu-label').textContent === 'New terminal').click());
+  await app.key('.context-menu .menu-row', 'Escape');
+  await until(async () => (await buttons()).saved.includes('tool:new-button'), 'the title bar\'s + on the Quick bar');
+  const at = (await buttons()).saved.indexOf('tool:new-button');
+  await app.click(`${ROW} [data-quick="${at}"]`);
+  await until(() => app.eval(t => t.visible('#profile-menu')), 'the new terminal menu open');
+  const where = await app.eval((t, row, at) => {
+    const menu = t.$('#profile-menu').getBoundingClientRect();
+    const copy = t.$(`${row} [data-quick="${at}"]`).getBoundingClientRect();
+    return { gap: Math.round(copy.top - menu.bottom), copyOpen: t.$(`${row} [data-quick="${at}"]`).classList.contains('open'), barOpen: t.$('#new-button').classList.contains('open') };
+  }, ROW, at);
+  assert.ok(where.gap >= 0 && where.gap < 12, `above the Quick bar's copy: ${JSON.stringify(where)}`);
+  assert.deepEqual([where.copyOpen, where.barOpen], [true, false], 'the copy is lit, not the title bar\'s button');
+  await app.key('#profile-menu', 'Escape');
+  await app.eval(async (t, at) => (await t.import('quickbar.js')).removeFromQuickBar(at), at);
 });
 
 step('+ › Snippet lists snippets under where they come from, with their commands; a click adds one and the list stays, a second takes it off', async () => {

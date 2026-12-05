@@ -61,6 +61,30 @@ export function setFocusRestorer(fn) {
 }
 
 /**
+ * A button clicked through a copy of it elsewhere (the Quick bar's): what it opens next hangs from the copy instead.
+ * @type {{ button: Element, by: HTMLElement, side: 'below' | 'right' | 'left' | 'above' } | null}
+ */
+let standIn = null;
+
+/**
+ * Runs `act` (which clicks `button`) so that what the button opens is placed against `by`, on `side`, instead of
+ * against the button: a title bar button on the Quick bar opens its menu there. Only the next popover the button
+ * anchors is moved; one opened later (after a wait) or by something else is left alone.
+ * @param {Element} button
+ * @param {HTMLElement} by
+ * @param {'below' | 'right' | 'left' | 'above'} side
+ * @param {() => void} act
+ */
+export function openFrom(button, by, side, act) {
+  standIn = { button, by, side };
+  try {
+    act();
+  } finally {
+    standIn = null;
+  }
+}
+
+/**
  * Shows `el` (position: fixed) next to `anchor`: an element, a DOMRect, or a point { x, y }.
  * Options: side ('below' | 'right'), nested (keep the popovers under it open), onClose, dynamic (remove on close),
  * refocus (where the keyboard focus goes when it closes, instead of the terminal).
@@ -69,6 +93,10 @@ export function setFocusRestorer(fn) {
  * @param {{ side?: 'below' | 'right' | 'left' | 'above', nested?: boolean, onClose?: () => void, dynamic?: boolean, refocus?: () => void }} [options]
  */
 export function openPopover(el, anchor, { side = SIDE.below, nested = false, onClose, dynamic = false, refocus } = {}) {
+  if (standIn && anchor === standIn.button) {
+    ({ by: anchor, side } = standIn);
+    standIn = null;
+  }
   if (!nested) closeAll();
   // Not instanceof: an element made in a detached window is of that window's Element.
   const anchorEl = 'nodeType' in anchor ? /** @type {Element} */ (anchor) : null;
