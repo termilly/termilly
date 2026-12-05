@@ -2,8 +2,8 @@
 // A Markdown page's views in the Notepad (js/notepad.js): Source (its Markdown in the text box), Split (the Markdown
 // beside the page as it reads, one over the other when there's no room side by side) and Rich (only the page as it
 // reads, written in there: js/notepadrich.js). The page is drawn with markdownHtml (js/markdown.js) again a moment
-// after typing stops; in Split the two sides scroll roughly together. Links open in the browser on a click (in Rich,
-// where a click places the caret, on a Ctrl+click).
+// after typing stops; in Split the two sides scroll roughly together. Links open in the browser on a click, in Rich
+// too (its words are changed with Ctrl+K, the arrows, or by dragging over them).
 
 import { markdownHtml, LINK_HREF } from './markdown.js';
 import { MD_VIEW } from './notepadviews.js';
@@ -127,13 +127,14 @@ function showView(bar, body, view) {
 }
 
 /**
- * Links in the page as it reads open in the browser on a click; while it's written in (Rich), on a Ctrl+click.
- * @param {HTMLElement} preview @param {() => boolean} writtenIn @param {(url: string) => void} openUrl
+ * Links in the page as it reads open in the browser on a click, in Split and in Rich alike; a click that ends a drag
+ * over words (to change them) leaves the link alone.
+ * @param {HTMLElement} preview @param {(url: string) => void} openUrl
  */
-function openLinks(preview, writtenIn, openUrl) {
+function openLinks(preview, openUrl) {
   preview.addEventListener('click', e => {
     const link = targetOf(e).closest(`[${LINK_HREF}]`);
-    if (!link || (writtenIn() && !e.ctrlKey && !e.metaKey)) return;
+    if (!link || preview.ownerDocument.getSelection()?.isCollapsed === false) return;
     e.preventDefault();
     openUrl(/** @type {string} */ (link.getAttribute(LINK_HREF)));
   });
@@ -164,7 +165,7 @@ export function padPreview(o) {
     const view = /** @type {MdView | undefined} */ (button?.getAttribute(VIEW_ATTR) ?? undefined);
     if (view) o.setView(view);
   });
-  openLinks(preview, () => shown() === MD_VIEW.rich, o.openUrl);
+  openLinks(preview, o.openUrl);
   area.addEventListener('input', () => { if (shown() !== MD_VIEW.source) drawer.soon(() => area.value); });
   new ResizeObserver(() => {
     body.classList.toggle(STACKED_CLASS, body.clientWidth < SPLIT_SIDE_BY_SIDE_PX);

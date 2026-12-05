@@ -83,7 +83,9 @@ function fakeEl(extra = {}) {
 function notepad(page, { stacked = false } = {}) {
   const buttons = Object.values(MD_VIEW).map(view => fakeEl({ attrs: { 'data-md-view': view } }));
   for (const b of buttons) b.closest = () => b;
-  const preview = fakeEl();
+  /** What's selected on the page: collapsed is a caret, not words dragged over. */
+  const selection = { isCollapsed: true };
+  const preview = fakeEl({ ownerDocument: { getSelection: () => selection } });
   const area = fakeEl();
   if (stacked) Object.defineProperty(area, 'clientHeight', { get: () => (preview.hidden ? 200 : 100) });
   const parts = { body: fakeEl(), area, preview, bar: fakeEl({ innerHTML: '<button>Bold</button>', querySelectorAll: () => buttons }) };
@@ -105,7 +107,7 @@ function notepad(page, { stacked = false } = {}) {
     openUrl: (/** @type {string} */ url) => opened.push(url),
   }));
   parts.area.value = page.text;
-  return { ...parts, buttons, views, opened, rich };
+  return { ...parts, buttons, views, opened, rich, selection };
 }
 
 test('a Markdown page keeps the view it was set to; unset or unknown, it shows its Markdown', () => {
@@ -240,7 +242,7 @@ test('in Split, scrolling the Markdown scrolls the page, without scrolling the M
   assert.equal(np.area.scrollTop, 50);
 });
 
-test('a link in the page as it reads opens in the browser; in Rich, where a click places the caret, on Ctrl+click', () => {
+test('a link in the page as it reads opens in the browser on a click, in Split and in Preview (Rich), not when words were dragged over', () => {
   const page = { markdown: true, mdView: MD_VIEW.split, text: '[docs](https://termilly.com)' };
   const np = notepad(page);
   np.views.refresh();
@@ -253,10 +255,14 @@ test('a link in the page as it reads opens in the browser; in Rich, where a clic
   setMdView(page, MD_VIEW.rich);
   np.views.refresh();
   click({});
-  assert.equal(np.opened.length, 1);
-  assert.equal(prevented, 1);
+  assert.deepEqual(np.opened, ['https://termilly.com', 'https://termilly.com'], 'Preview opens it on a plain click too');
+  assert.equal(prevented, 2);
   click({ ctrlKey: true });
-  assert.equal(np.opened.length, 2);
+  assert.equal(np.opened.length, 3, 'Ctrl+click still does');
+  // A drag that selects the link's words to change them ends in a click on it: that one doesn't open it.
+  np.selection.isCollapsed = false;
+  click({});
+  assert.equal(np.opened.length, 3);
 });
 
 test('a redraw that makes the page taller or shorter puts it back in step, and never moves the Markdown', () => {

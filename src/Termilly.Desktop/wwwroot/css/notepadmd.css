@@ -33,7 +33,7 @@
 .np-preview.md-editing { cursor: text; caret-color: var(--text-strong); }
 .np-preview.gh-md > [data-md-chunk]:first-child > :first-child { margin-top: 0; }
 .np-preview.gh-md > [data-md-chunk]:last-child > :last-child { margin-bottom: 0; }
-.np-preview.md-editing .md-link { cursor: text; }
+.np-preview.md-editing .md-link { cursor: pointer; }
 .np-preview.md-editing .md-task input { cursor: pointer; }
 /* A block Rich can't write back as it is: shown, edited in Source. */
 .np-preview .md-keep { border-radius: 4px; cursor: default; }
