@@ -94,7 +94,7 @@
 .inbox-group.errors .inbox-group-fold .name { color: var(--danger-text); }
 .inbox-group.done .inbox-group-fold .name { color: var(--ok); }
 /* Done or Errors on its own tab: how many and its Clear, then the rows under their days. */
-.inbox-tabbar { display: flex; align-items: center; justify-content: space-between; height: 28px; padding: 0 2px 0 8px; color: var(--muted); font-size: 12px; }
+.inbox-tabbar { display: flex; align-items: center; justify-content: flex-end; height: 28px; padding: 0 2px 0 8px; color: var(--muted); font-size: 12px; }
 .inbox-day { padding: 6px 8px 2px 28px; color: var(--faint); font-size: 10.5px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; }
 /* Where a row is from, after its name: a terminal's workspace, or who in a run. It gives way to the name first and
    ends in "…", so it stays clear of the row's ×. A seen finish or error is dimmed. */

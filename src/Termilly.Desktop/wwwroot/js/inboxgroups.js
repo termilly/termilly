@@ -23,8 +23,6 @@ const GROUPS = Object.freeze([
   { status: STATUS.done, name: 'Done', cls: 'done' },
   { status: STATUS.schedule, name: 'Schedules', cls: '' },
 ]);
-/** What a single group's bar says it holds. @type {Readonly<Record<string, string[]>>} */
-const HOLDS = Object.freeze({ [STATUS.done]: ['finished', 'finished'], [STATUS.error]: ['error', 'errors'] });
 
 /**
  * A group: its status, what shows before its name, its name, its colour, and its rows.
@@ -70,14 +68,13 @@ export function groupHtml(g, folded) {
 }
 
 /**
- * Done or Errors on its own tab: a bar with how many and its Clear, then the rows under their days.
+ * Done or Errors on its own tab: a bar with its Clear (the tab says how many), then the rows under their days.
  * @param {string} status
  * @param {Entry[]} rows newest first
  * @param {number} now
  */
 export function historyHtml(status, rows, now) {
-  const [one, many] = HOLDS[status] ?? ['', ''];
   const id = escapeHtml(status);
-  const bar = `<div class="inbox-tabbar"><span>${rows.length} ${rows.length === 1 ? one : many}</span><button class="inbox-group-clear" data-clear-group="${id}" data-f="clear:${id}">Clear</button></div>`;
+  const bar = `<div class="inbox-tabbar"><button class="inbox-group-clear" data-clear-group="${id}" data-f="clear:${id}">Clear</button></div>`;
   return bar + byDay(rows, now).map(d => `<div class="inbox-day">${escapeHtml(d.label)}</div>${d.rows.map(r => r.html).join('')}`).join('');
 }
