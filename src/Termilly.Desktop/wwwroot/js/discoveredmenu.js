@@ -8,9 +8,9 @@
 import { on, EVENTS } from './store.js';
 import { openPopover, closePopover, isOpen, placeAgain, showMenu } from './popups.js';
 import { escapeHtml, badgeHtml, cssColor, ICONS } from './ui.js';
-import { fuzzyMatch, highlightPositions } from './fuzzy.js';
+import { fuzzyMatch, markMatch } from './fuzzy.js';
 import { find, field, targetOf } from './dom.js';
-import { cursorAfterKey, markRow } from './listcursor.js';
+import { walkList, markRow } from './listcursor.js';
 import { places, isPinned, togglePin, sessionsOf, environmentOfPlace, openOn, placeMenu, PLACE_KINDS, PIN_ICON, DISCOVERED } from './discovered.js';
 
 /** @typedef {import('./popups.js').Anchor} Anchor */
@@ -48,12 +48,6 @@ const restList = find(pop, '.dc-rest');
  */
 const list = { shown: [], cursor: 0, pickedId: '', addComputer: () => {} };
 
-/** @param {string} text @param {string} q */
-function marked(text, q) {
-  const m = q ? fuzzyMatch(q, text) : null;
-  return m ? highlightPositions(text, m.positions, escapeHtml) : escapeHtml(text);
-}
-
 /** @param {SessionProfile} p @param {string} q */
 function rowHtml(p, q) {
   const i = list.shown.indexOf(p);
@@ -62,7 +56,7 @@ function rowHtml(p, q) {
   const pinned = isPinned(p.id);
   const tip = `${p.name}${p.description ? `\n${p.description}` : ''}\nClick to open a terminal on it here. Right-click for more`;
   return `<div class="menu-row dc-row${i === list.cursor ? ` ${SELECTED}` : ''}" data-i="${i}" role="option" title="${escapeHtml(tip)}">
-    <span class="menu-icon">${badgeHtml(p)}</span><span class="menu-label">${marked(p.name, q)}</span>
+    <span class="menu-icon">${badgeHtml(p)}</span><span class="menu-label">${markMatch(p.name, q, escapeHtml)}</span>
     <span class="menu-hint">${env ? `<span class="rm-env" style="--env:${cssColor(env.color)}">${escapeHtml(env.label.toLowerCase())}</span>` : ''}${open
       ? `<span class="menu-current">${open} open</span>` : ''}<span class="dc-pin${pinned ? ' on' : ''}" data-dc="${ACT.pin}" role="button" title="${pinned ? 'Unpin' : 'Pin to the top'}">${PIN_ICON}</span></span>
   </div>`;
@@ -143,15 +137,9 @@ input.addEventListener('input', () => {
   render();
 });
 
+walkList({ input, list: pop, row: ROW, cursor: () => list.cursor, count: () => list.shown.length, pick, enter: openAt });
 input.addEventListener('keydown', e => {
-  const next = cursorAfterKey(list.cursor, list.shown.length, e.key);
-  if (next !== null) {
-    e.preventDefault();
-    pick(next);
-  } else if (e.key === 'Enter') {
-    e.preventDefault();
-    openAt(list.cursor);
-  } else if (e.key === MENU_KEY || (e.shiftKey && e.key === 'F10')) {
+  if (e.key === MENU_KEY || (e.shiftKey && e.key === 'F10')) {
     e.preventDefault();
     const row = pop.querySelector(`${ROW}.${SELECTED}`);
     if (row) menuAt(list.cursor, row);
@@ -180,11 +168,6 @@ pop.addEventListener('contextmenu', e => {
   const row = /** @type {HTMLElement | null} */ (targetOf(e).closest(ROW));
   e.preventDefault();
   if (row) menuAt(Number(row.dataset.i), { x: e.clientX, y: e.clientY });
-});
-
-pop.addEventListener('mousemove', e => {
-  const row = /** @type {HTMLElement | null} */ (targetOf(e).closest(ROW));
-  if (row && Number(row.dataset.i) !== list.cursor) pick(Number(row.dataset.i));
 });
 
 // A pin, a place found or gone, a terminal opened or closed on one: the open list shows it at once.

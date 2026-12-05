@@ -12,6 +12,7 @@ import { byId, targetOf } from './dom.js';
 import { newTab } from './panes.js';
 import { openPalette, PALETTE_VIEW } from './palette.js';
 import { allSnippets, runSnippet } from './snippets.js';
+import { openSnippetPicker, snippetIcon } from './quickbarsnippets.js';
 import { workspaceSwatch } from './workspacelist.js';
 import { discoveredCount, DISCOVERED_ICON, DISCOVERED } from './discovered.js';
 import { openDiscovered } from './discoveredmenu.js';
@@ -63,7 +64,7 @@ export const toolIcon = el => el.querySelector('svg')?.outerHTML ?? '';
 function viewOf(sc) {
   if (sc.kind === QUICK_KIND.history) return { name: 'Recently closed', icon: ICONS.history, run: () => openPalette({ filter: PALETTE_VIEW.closed }) };
   if (sc.kind === QUICK_KIND.discovered) return { name: `${DISCOVERED}: ${discoveredCount()} places`, icon: DISCOVERED_ICON, run: showDiscovered };
-  if (sc.kind === QUICK_KIND.snippet) return { name: `Run ${sc.id}`, icon: ICONS.play, run: () => runPinned(sc) };
+  if (sc.kind === QUICK_KIND.snippet) return { name: `Run ${sc.id}`, icon: snippetIcon(sc.scope), run: () => runPinned(sc) };
   if (sc.kind === QUICK_KIND.profile) {
     const profile = state.profiles.find(p => p.id === sc.id);
     const ws = sc.ws ? wsById(sc.ws) : undefined;
@@ -83,6 +84,15 @@ function viewOf(sc) {
 function showDiscovered(button) {
   const side = railStrip.contains(button) ? SIDE.right : titleStrip.contains(button) ? SIDE.below : SIDE.above;
   openDiscovered(button, { side, addComputer });
+}
+
+/**
+ * The snippets' list, by what + was in: above it in the row, beside it in the rail, under it in Minimal's strip.
+ * @param {HTMLElement} from
+ */
+function showSnippetPicker(from) {
+  const side = railStrip.contains(from) ? SIDE.right : titleStrip.contains(from) ? SIDE.below : SIDE.above;
+  openSnippetPicker(from, { side, isOn: inQuickBar, toggle });
 }
 
 /**
@@ -179,13 +189,16 @@ export const inQuickBar = sc => indexOf(sc) >= 0;
 /** @param {QuickButton} sc @param {string} label @param {string} icon @returns {MenuEntry} */
 const choice = (sc, label, icon) => ({ label, icon, picked: inQuickBar(sc), action: () => toggle(sc) });
 
-/** What + offers: a new terminal with any profile, a snippet, any title bar button, Recently closed and Discovered. @returns {MenuEntry[]} */
-function addItems() {
-  const snippets = allSnippets();
+/**
+ * What + offers: a new terminal with any profile, a snippet (in a list of its own, as there may be many), any title bar
+ * button, Recently closed and Discovered.
+ * @param {HTMLElement} from the + it opened from, or the Quick bar right-clicked: the snippets' list opens by it
+ * @returns {MenuEntry[]}
+ */
+function addItems(from) {
   return [
     { label: 'New terminal', icon: ICONS.terminal, submenu: () => state.profiles.map(p => choice({ kind: QUICK_KIND.profile, id: p.id }, p.name, badgeHtml(p, ''))) },
-    { label: 'Snippet', icon: ICONS.snippet, submenu: () => (snippets.length ? snippets.map(s => choice({ kind: QUICK_KIND.snippet, id: s.name, scope: s.scope }, s.name, ICONS.play))
-      : [{ label: 'No snippets yet', disabled: true }]) },
+    { label: 'Snippet', icon: ICONS.snippet, action: () => showSnippetPicker(from) },
     { label: 'Title bar button', icon: ICONS.titleBar, submenu: () => titleBarButtons().map(el => choice({ kind: QUICK_KIND.tool, id: toolKey(el) }, toolName(el), toolIcon(el))) },
     SEPARATOR,
     choice({ kind: QUICK_KIND.history }, 'Recently closed', ICONS.history),
@@ -210,15 +223,21 @@ function opensInItem(i) {
   };
 }
 
-/** A button's right-click. @param {number} i @param {boolean} down in the rail, where the row stands upright @param {MouseEvent} e */
-function buttonMenu(i, down, e) {
+/**
+ * A button's right-click.
+ * @param {number} i
+ * @param {HTMLElement} bar the row, the rail (where it stands upright) or Minimal's strip
+ * @param {MouseEvent} e
+ */
+function buttonMenu(i, bar, e) {
+  const down = bar === railStrip;
   const last = state.quickBar.length - 1;
   showMenu([
     ...(state.quickBar[i].kind === QUICK_KIND.profile ? /** @type {MenuEntry[]} */ ([opensInItem(i), SEPARATOR]) : []),
     { label: down ? 'Move up' : 'Move left', icon: down ? ICONS.chevronUp : ICONS.chevronLeft, disabled: i === 0, action: () => moveInQuickBar(i, i - 1) },
     { label: down ? 'Move down' : 'Move right', icon: down ? ICONS.chevronDown : ICONS.chevronRight, disabled: i === last, action: () => moveInQuickBar(i, i + 1) },
     SEPARATOR,
-    { label: 'Add to the Quick bar', icon: ICONS.plus, submenu: addItems },
+    { label: 'Add to the Quick bar', icon: ICONS.plus, submenu: () => addItems(bar) },
     { label: 'Remove from the Quick bar', icon: ICONS.trash, danger: true, action: () => removeFromQuickBar(i) },
   ], { x: e.clientX, y: e.clientY });
 }
@@ -228,7 +247,7 @@ function buttonMenu(i, down, e) {
 /** @param {MouseEvent} e */
 function onClick(e) {
   const add = /** @type {HTMLElement | null} */ (targetOf(e).closest('[data-quick-add]'));
-  if (add) return showMenu(addItems(), add, { side: SIDE.above });
+  if (add) return showMenu(addItems(add), add, { side: SIDE.above });
   const button = /** @type {HTMLElement | null} */ (targetOf(e).closest('[data-quick]'));
   const sc = button ? state.quickBar[Number(button.dataset.quick)] : undefined;
   if (button && sc) viewOf(sc)?.run(button);
@@ -239,8 +258,8 @@ for (const el of [strip, railStrip, titleStrip]) {
   el.addEventListener('contextmenu', e => {
     const at = /** @type {HTMLElement | null} */ (targetOf(e).closest('[data-quick]'))?.dataset.quick;
     e.preventDefault();
-    if (at === undefined) showMenu(addItems(), { x: e.clientX, y: e.clientY });
-    else buttonMenu(Number(at), el === railStrip, e);
+    if (at === undefined) showMenu(addItems(el), { x: e.clientX, y: e.clientY });
+    else buttonMenu(Number(at), el, e);
   });
   // A click mustn't take the keyboard from the terminal, as the title bar's buttons don't.
   el.addEventListener('mousedown', e => {

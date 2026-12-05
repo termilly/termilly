@@ -109,6 +109,28 @@ step('+ adds a new terminal with a profile, which opens one with it', async () =
   await until(async () => (await app.eval(async t => (await t.import('store.js')).state.tabs.size)) === before + 1, 'a new terminal');
 });
 
+step('+ › Snippet lists snippets under where they come from, with their commands; a click adds one and the list stays, a second takes it off', async () => {
+  await app.eval(async t => (await t.import('preferences.js')).updateSettings('commands', { snippets: [{ name: 'Say hello', command: 'echo hello-quick-bar' }] }));
+  await app.click(`${ROW} [data-quick-add]`);
+  await pickMenu(['Snippet']);
+  await app.waitFor('.qs-pop:not([hidden])');
+  const shown = await app.eval(t => ({
+    focused: t.$('.qs-pop input') === globalThis.document.activeElement,
+    heads: [...t.$$('.qs-head')].map(el => el.textContent),
+    row: (r => r && { name: r.querySelector('.qs-name').textContent, cmd: r.querySelector('.qs-cmd').textContent })(t.$('.qs-row')),
+  }));
+  assert.ok(shown.focused, 'the find box has the keyboard');
+  assert.ok(shown.heads[0]?.startsWith('This computer'), 'this computer\'s snippets under their heading');
+  assert.deepEqual(shown.row, { name: 'Say hello', cmd: 'echo hello-quick-bar' });
+  await app.screenshot('snippet-picker');
+  await app.click('.qs-row');
+  await until(async () => (await buttons()).saved.includes('snippet:Say hello'), 'the snippet on the Quick bar');
+  assert.ok(await app.eval(t => !t.$('.qs-pop').hidden && !!t.$('.qs-row .qs-tick')), 'the list stays open, the snippet ticked');
+  await app.click('.qs-row');
+  await until(async () => !(await buttons()).saved.includes('snippet:Say hello'), 'the snippet off again');
+  await app.key('.qs-pop input', 'Escape');
+});
+
 step('a title bar button dragged onto the row is added where it was let go, and its group stays where it was', async () => {
   const where = () => app.eval(t => JSON.stringify(t.$('#main-tools').getBoundingClientRect()));
   const groupBefore = await where();
