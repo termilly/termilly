@@ -190,6 +190,7 @@ body[data-sidebar="rail"] .side-rail { opacity: 1; pointer-events: auto; }
 /* The tree by computer (js/sidebar.js, js/remotepc.js): with a computer paired, This PC and each paired one hold their
    workspaces, under a row with the computer's kind (js/machines.js). An offline one is greyed, with nothing under it. */
 .mc-row { color: var(--text); font-weight: 600; }
+button:is(.mc-row, .mc-ws) { width: 100%; text-align: left; }
 .mc-name { min-width: 0; }
 .mc-icon { display: grid; flex: none; place-items: center; width: 16px; height: 16px; color: var(--muted); }
 .mc-icon svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1; }
@@ -308,7 +309,7 @@ body[data-sidebar="rail"] .side-rail { opacity: 1; pointer-events: auto; }
 
 /* Shortcuts at the foot (js/shortcuts.js): a row of icon buttons, + at its end; the rail stacks them. Icons from the
    title bar are drawn on 16 units at 16px. */
-.sc-strip { display: flex; flex: none; align-items: center; gap: 2px; min-width: 0; padding: 6px 8px; border-top: 1px solid var(--border); }
+.sc-strip { display: flex; flex: none; flex-wrap: wrap; align-items: center; gap: 2px; min-width: 0; padding: 6px 8px; border-top: 1px solid var(--border); }
 .sc-btn { position: relative; display: grid; flex: none; place-items: center; width: 30px; height: 28px; border-radius: 6px; color: var(--muted); }
 .sc-btn:hover { background: var(--hover); color: var(--text); }
 .sc-btn > svg { width: 16px; height: 16px; stroke-width: 1; }
@@ -316,7 +317,7 @@ body[data-sidebar="rail"] .side-rail { opacity: 1; pointer-events: auto; }
 .sc-add { display: grid; flex: none; place-items: center; width: 26px; height: 26px; border: 1px dashed var(--border-strong); border-radius: 6px; color: var(--muted); }
 .sc-add:hover { border-style: solid; color: var(--text); }
 .sc-add svg { width: 16px; height: 16px; stroke-width: 1; }
-.rail-shortcuts { display: flex; flex: none; flex-direction: column; align-items: center; gap: 2px; padding: 6px 0; border-top: 1px solid var(--border); }
+.rail-shortcuts { display: flex; flex: 0 1 auto; flex-direction: column; align-items: center; gap: 2px; min-height: 0; overflow-y: auto; padding: 6px 0; border-top: 1px solid var(--border); }
 .rail-shortcuts:empty { display: none; }
 /* A title bar button dragged onto the row (js/shortcutdrag.js): the row lights up, with a place opened where it goes. */
 .sc-strip.drop { margin: 4px 6px; padding: 5px 6px; border: 1px dashed var(--accent); border-radius: 8px; background: color-mix(in srgb, var(--accent) 8%, transparent); }

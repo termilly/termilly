@@ -60,8 +60,9 @@ function saidOf(id, said) {
  * @param {unknown} [said]
  */
 export function kindOf(id, said) {
+  const auto = saidOf(id, said);
   const picked = state.machines.picks[id];
-  return isKind(picked) ? picked : saidOf(id, said);
+  return isKind(picked) ? picked : auto;
 }
 
 /** This computer's kind, as the computers paired with it show it. */

@@ -219,9 +219,9 @@ function listHtml() {
   const workspaces = state.workspaces.map(workspaceHtml).join('');
   if (!pairedCount()) return workspaces;
   const open = !state.sidebar.localFolded;
-  return `<div class="mc-item"><div class="ws-row mc-row${open ? ' open' : ''}" data-machine="${THIS_PC}" role="button">
+  return `<div class="mc-item"><button class="ws-row mc-row${open ? ' open' : ''}" data-machine="${THIS_PC}" aria-expanded="${open}">
       <span class="ws-chev">${CHEVRON}</span><span class="mc-icon">${machineIcon(thisKind())}</span><span class="mc-name">This PC</span><span class="mc-count">${state.workspaces.length}</span>
-    </div>${open ? `<div class="mc-tree">${workspaces}</div>` : ''}</div>${computersHtml()}`;
+    </button>${open ? `<div class="mc-tree">${workspaces}</div>` : ''}</div>${computersHtml()}`;
 }
 
 /**
@@ -284,7 +284,7 @@ const renderSoon = () => {
   cancelAnimationFrame(frame);
   frame = requestAnimationFrame(render);
 };
-for (const event of [EVENTS.workspaces, EVENTS.tab, EVENTS.tags, EVENTS.focus, EVENTS.teams, EVENTS.teamPage, EVENTS.machines]) on(event, renderSoon);
+for (const event of [EVENTS.workspaces, EVENTS.tab, EVENTS.tags, EVENTS.focus, EVENTS.teams, EVENTS.teamPage, EVENTS.machines, EVENTS.computers]) on(event, renderSoon);
 
 /**
  * The settings the rows show, as one value to compare: agent cost, the activity line, background tasks, the spinner,
@@ -362,6 +362,7 @@ function openWorkspaceMenu(ws, at) {
 /** @param {Workspace} ws */
 function beginWorkspaceRename(ws) {
   if (!state.sidebar.open) setSidebarOpen(true);
+  delete state.sidebar.localFolded;
   render();
   const label = list.querySelector(`.ws-row[data-ws="${ws.id}"] .ws-name`);
   if (!label) return;

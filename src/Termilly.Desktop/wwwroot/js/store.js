@@ -82,10 +82,14 @@ export const getSetting = path => {
  * @typedef {{ picks: Record<string, string>, seen: Record<string, string> }} MachinesState
  */
 
+/** What one of the sidebar's shortcuts can be (js/shortcuts.js). */
+export const SHORTCUT_KIND = Object.freeze({ tool: 'tool', profile: 'profile', snippet: 'snippet', history: 'history' });
+
 /**
  * One of the sidebar's shortcuts (js/shortcuts.js): what it is (SHORTCUT_KIND), which one (a profile's id, a snippet's
- * name, a title bar button's key), and for a new terminal the workspace it always opens in.
- * @typedef {{ kind: string, id?: string, ws?: string }} Shortcut
+ * name, a title bar button's key), for a snippet whose it is (this computer's or the repository's: its scope), and for
+ * a new terminal the workspace it always opens in.
+ * @typedef {{ kind: string, id?: string, scope?: string, ws?: string }} Shortcut
  */
 
 /**
@@ -191,7 +195,7 @@ export const state = {
   /** What kind each computer is (js/machines.js): the kinds picked by hand, and the last each paired one said, by id. @type {MachinesState} */
   machines: { picks: {}, seen: {} },
   /** The sidebar's shortcuts, in order (js/shortcuts.js): Recently closed until the user picks others. @type {Shortcut[]} */
-  shortcuts: [{ kind: 'history' }],
+  shortcuts: [{ kind: SHORTCUT_KIND.history }],
   /** New terminal with the two splits, which dock together on their own, by name: where the rest were until moved (js/toolbar.js). @type {Record<string, ToolbarState>} */
   toolPlaces: {},
   /** The groups of the title bar's buttons by name, in the order they sit when kept at the same place (js/toolbar.js). @type {string[]} */
@@ -290,6 +294,8 @@ export const EVENTS = Object.freeze({
   schedules: 'schedules',
   /** A computer's kind changed (js/machines.js): its icon is drawn again, and the paired computers told. */
   machines: 'machines',
+  /** The paired computers or what they show changed, or one was folded (js/remotepc.js): the sidebar draws them again. */
+  computers: 'computers',
   /** The schedules' clock ticked: when things run next reads differently, though nothing changed. */
   scheduleClock: 'scheduleClock',
   openSchedules: 'openSchedules',
@@ -993,7 +999,7 @@ function restorePanels(saved) {
   state.machines = { picks: textsIn(saved.machines?.picks), seen: textsIn(saved.machines?.seen) };
   if (Array.isArray(saved.shortcuts)) {
     state.shortcuts = saved.shortcuts.filter((/** @type {any} */ s) => typeof s?.kind === 'string')
-      .map((/** @type {any} */ s) => ({ kind: s.kind, id: typeof s.id === 'string' ? s.id : undefined, ws: typeof s.ws === 'string' ? s.ws : undefined }));
+      .map((/** @type {any} */ s) => ({ kind: s.kind, ...textsIn({ id: s.id, scope: s.scope, ws: s.ws }) }));
   }
   if (saved.paneBar && typeof saved.paneBar === 'object') state.paneBar = { ...saved.paneBar };
   if (saved.todo && typeof saved.todo === 'object') state.todo = { ...state.todo, ...saved.todo };

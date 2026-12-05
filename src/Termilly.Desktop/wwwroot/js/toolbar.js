@@ -397,8 +397,10 @@ function dragGroup(bar, e) {
     window.removeEventListener('pointerup', up);
     window.removeEventListener('pointercancel', up);
     if (!body.classList.contains(MOVING)) return;
-    if (dropping && ev.type === 'pointerup') buttonDrop?.drop(grabbed, ev.clientX, ev.clientY);
-    else if (dropping) buttonDrop?.leave();
+    // Dropped where it was let go: the last move may have been on the row and the release off it, or the other way round.
+    const dropped = ev.type === 'pointerup' && (buttonDrop?.over(grabbed, ev.clientX, ev.clientY) ?? false);
+    dropping = holdFor(bar, start, dropping, dropped);
+    if (dropped) buttonDrop?.drop(grabbed, ev.clientX, ev.clientY);
     body.classList.remove(MOVING);
     bar.el.classList.remove(DRAGGED);
     swallowNextClick();

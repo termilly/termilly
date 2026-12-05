@@ -31,6 +31,12 @@ test('a kind picked by hand wins over what it says', () => {
   assert.equal(kindOf('pc1', DEVICE_KIND.laptop), DEVICE_KIND.server);
 });
 
+test('what a computer says is still kept while a kind picked by hand is shown, for Automatic to go back to', () => {
+  state.machines = { picks: { pc1: DEVICE_KIND.server }, seen: { pc1: DEVICE_KIND.desktop } };
+  assert.equal(kindOf('pc1', DEVICE_KIND.laptop), DEVICE_KIND.server);
+  assert.equal(state.machines.seen.pc1, DEVICE_KIND.laptop);
+});
+
 test('Show as offers Automatic with what it said, then each kind, the picked one ticked', () => {
   state.machines = { picks: { pc1: DEVICE_KIND.desktop }, seen: {} };
   const rows = /** @type {any[]} */ (/** @type {any} */ (kindMenu('pc1', DEVICE_KIND.laptop)).submenu());

@@ -73,11 +73,13 @@ setButtonDrop({
     }
     moveGhost(button, x, y);
     const name = toolName(button);
-    showSlot(row === strip ? { at: placeAt(row, x, y), label: `${hasShortcut(SHORTCUT_KIND.tool, key) ? 'Move' : 'Add'} ${name} here` } : null);
+    showSlot(row === strip ? { at: placeAt(row, x, y), label: `${hasShortcut({ kind: SHORTCUT_KIND.tool, id: key }) ? 'Move' : 'Add'} ${name} here` } : null);
     return true;
   },
   drop(button, x, y) {
-    const at = placeAt(shownRow(), x, y);
+    const row = shownRow();
+    if (!onRow(row, x, y)) return endDrop();
+    const at = placeAt(row, x, y);
     endDrop();
     addShortcut({ kind: SHORTCUT_KIND.tool, id: toolKey(button) }, at);
   },

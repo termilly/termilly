@@ -5,13 +5,13 @@
 // js/shortcutdrag.js); each one's right-click moves, changes or removes it. With the sidebar closed, the rail stacks
 // the same ones.
 
-import { state, persist, on, EVENTS, wsById } from './store.js';
+import { state, persist, on, EVENTS, wsById, SHORTCUT_KIND } from './store.js';
 import { showMenu, SEPARATOR } from './popups.js';
 import { escapeHtml, badgeHtml, ICONS } from './ui.js';
 import { byId, targetOf } from './dom.js';
 import { newTab } from './panes.js';
 import { openPalette, PALETTE_VIEW } from './palette.js';
-import { allSnippets, findSnippet, runSnippet } from './snippets.js';
+import { allSnippets, runSnippet } from './snippets.js';
 import { workspaceSwatch } from './workspacelist.js';
 import { patchHtml } from './patchdom.js';
 
@@ -20,8 +20,8 @@ import { patchHtml } from './patchdom.js';
 /** What a shortcut shows and does: its name (its tooltip), its icon, and its click. */
 /** @typedef {{ name: string, icon: string, run: () => unknown }} ShortcutView */
 
-/** What a shortcut can be. */
-export const SHORTCUT_KIND = Object.freeze({ tool: 'tool', profile: 'profile', snippet: 'snippet', history: 'history' });
+/** What a shortcut can be (store.js, which starts the row with Recently closed). */
+export { SHORTCUT_KIND };
 /** A title bar button's key when it has a command rather than an id (the splits). */
 const COMMAND_KEY = 'command:';
 
@@ -58,7 +58,7 @@ export const toolIcon = el => el.querySelector('svg')?.outerHTML ?? '';
 /** @param {Shortcut} sc @returns {ShortcutView | null} null when what it stands for is gone (a profile removed) */
 function viewOf(sc) {
   if (sc.kind === SHORTCUT_KIND.history) return { name: 'Recently closed', icon: ICONS.history, run: () => openPalette({ filter: PALETTE_VIEW.closed }) };
-  if (sc.kind === SHORTCUT_KIND.snippet) return { name: `Run ${sc.id}`, icon: ICONS.play, run: () => runNamed(sc.id ?? '') };
+  if (sc.kind === SHORTCUT_KIND.snippet) return { name: `Run ${sc.id}`, icon: ICONS.play, run: () => runPinned(sc) };
   if (sc.kind === SHORTCUT_KIND.profile) {
     const profile = state.profiles.find(p => p.id === sc.id);
     const ws = sc.ws ? wsById(sc.ws) : undefined;
@@ -71,9 +71,13 @@ function viewOf(sc) {
   return el ? { name: toolName(el), icon: toolIcon(el), run: () => el.click() } : null;
 }
 
-/** Runs a snippet by its name, the workspace's own first (as the Snippets menu finds it). @param {string} name */
-function runNamed(name) {
-  const snippet = findSnippet(name);
+/**
+ * Runs the snippet a shortcut stands for: this computer's, or the repository's of that name where the terminal in
+ * front works, never one of the other kind that happens to share its name.
+ * @param {Shortcut} sc
+ */
+function runPinned(sc) {
+  const snippet = allSnippets().find(s => s.name === sc.id && (!sc.scope || s.scope === sc.scope));
   if (snippet) void runSnippet(snippet);
 }
 
@@ -116,8 +120,8 @@ function save() {
 
 // ---- Changing them ----
 
-/** @param {string} kind @param {string} [id] */
-const indexOf = (kind, id) => state.shortcuts.findIndex(s => s.kind === kind && s.id === id);
+/** Where one like it is in the row: the same kind, the same one and of the same scope. @param {Shortcut} sc */
+const indexOf = sc => state.shortcuts.findIndex(s => s.kind === sc.kind && s.id === sc.id && s.scope === sc.scope);
 
 /**
  * Adds a shortcut at a place (the end by default); one already there moves there instead of coming twice.
@@ -125,17 +129,17 @@ const indexOf = (kind, id) => state.shortcuts.findIndex(s => s.kind === kind && 
  * @param {number} [at]
  */
 export function addShortcut(sc, at = state.shortcuts.length) {
-  const was = indexOf(sc.kind, sc.id);
+  const was = indexOf(sc);
   if (was >= 0) state.shortcuts.splice(was, 1);
   state.shortcuts.splice(Math.min(was >= 0 && was < at ? at - 1 : at, state.shortcuts.length), 0, sc);
   save();
 }
 
-/** Adds it, or takes it away when it's there already (a ticked row in the + menu). @param {string} kind @param {string} [id] */
-function toggle(kind, id) {
-  const i = indexOf(kind, id);
+/** Adds it, or takes it away when it's there already (a ticked row in the + menu). @param {Shortcut} sc */
+function toggle(sc) {
+  const i = indexOf(sc);
   if (i >= 0) removeShortcut(i);
-  else addShortcut(id === undefined ? { kind } : { kind, id });
+  else addShortcut(sc);
 }
 
 /** @param {number} i */
@@ -151,24 +155,24 @@ export function moveShortcut(from, to) {
   save();
 }
 
-/** Whether one is there, for the + menu's ticks. @param {string} kind @param {string} [id] */
-export const hasShortcut = (kind, id) => indexOf(kind, id) >= 0;
+/** Whether one like it is there, for the + menu's ticks. @param {Shortcut} sc */
+export const hasShortcut = sc => indexOf(sc) >= 0;
 
 // ---- Menus ----
 
-/** @param {string} kind @param {string} label @param {string} icon @param {string} [id] @returns {MenuEntry} */
-const choice = (kind, label, icon, id) => ({ label, icon, picked: hasShortcut(kind, id), action: () => toggle(kind, id) });
+/** @param {Shortcut} sc @param {string} label @param {string} icon @returns {MenuEntry} */
+const choice = (sc, label, icon) => ({ label, icon, picked: hasShortcut(sc), action: () => toggle(sc) });
 
 /** What + offers: a new terminal with any profile, a snippet, any title bar button, and Recently closed. @returns {MenuEntry[]} */
 function addItems() {
   const snippets = allSnippets();
   return [
-    { label: 'New terminal', icon: ICONS.terminal, submenu: () => state.profiles.map(p => choice(SHORTCUT_KIND.profile, p.name, badgeHtml(p, ''), p.id)) },
-    { label: 'Snippet', icon: ICONS.play, submenu: () => (snippets.length ? snippets.map(s => choice(SHORTCUT_KIND.snippet, s.name, ICONS.play, s.name))
+    { label: 'New terminal', icon: ICONS.terminal, submenu: () => state.profiles.map(p => choice({ kind: SHORTCUT_KIND.profile, id: p.id }, p.name, badgeHtml(p, ''))) },
+    { label: 'Snippet', icon: ICONS.play, submenu: () => (snippets.length ? snippets.map(s => choice({ kind: SHORTCUT_KIND.snippet, id: s.name, scope: s.scope }, s.name, ICONS.play))
       : [{ label: 'No snippets yet', disabled: true }]) },
-    { label: 'Title bar button', icon: ICONS.plus, submenu: () => titleBarButtons().map(el => choice(SHORTCUT_KIND.tool, toolName(el), toolIcon(el), toolKey(el))) },
+    { label: 'Title bar button', icon: ICONS.plus, submenu: () => titleBarButtons().map(el => choice({ kind: SHORTCUT_KIND.tool, id: toolKey(el) }, toolName(el), toolIcon(el))) },
     SEPARATOR,
-    choice(SHORTCUT_KIND.history, 'Recently closed', ICONS.history),
+    choice({ kind: SHORTCUT_KIND.history }, 'Recently closed', ICONS.history),
   ];
 }
 

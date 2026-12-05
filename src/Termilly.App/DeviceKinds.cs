@@ -60,6 +60,8 @@ internal static class DeviceKind
     /// <summary>Apple's model names: a MacBook is a laptop; these are desktops.</summary>
     private const string MacLaptop = "MacBook";
     private static readonly string[] MacDesktops = ["Macmini", "iMac", "MacPro", "MacStudio", "Mac mini", "Mac Pro", "Mac Studio"];
+    /** Apple silicon's newer models all say "Mac" and a number (Mac14,3 is a Mac mini, Mac14,2 a MacBook Air). */
+    private const string AppleModel = "Mac";
 
     public static string Of(DeviceFacts facts)
     {
@@ -79,6 +81,11 @@ internal static class DeviceKind
         if (Says(facts.Model ?? "", MacDesktops))
         {
             return DeviceKinds.Desktop;
+        }
+        // A Mac of those says nothing more: with a battery of its own it's a MacBook, without one a mini, Studio, iMac or Pro.
+        if (facts.Model?.StartsWith(AppleModel, StringComparison.Ordinal) == true && facts.Battery is { } battery)
+        {
+            return battery ? DeviceKinds.Laptop : DeviceKinds.Desktop;
         }
         return OfCase(facts.Chassis) ?? OfRole(facts.PowerRole) ?? (facts.Battery == true ? DeviceKinds.Laptop : DeviceKinds.Unknown);
     }

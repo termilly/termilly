@@ -156,8 +156,8 @@ const workspacesHtml = (pc, s) => s.workspaces.map(w => {
   const key = `${pc.id}/${w.id}`;
   const terms = s.terminals.filter(t => t.ws === w.id);
   const open = !folded.has(key);
-  return `<div class="ws-row mc-ws${open ? ' open' : ''}" data-pc-workspace="${escapeHtml(key)}" role="button">${CHEV_HTML}<span class="ws-dot" style="background:${cssColor(w.color)}"></span>
-    <span class="mc-name">${escapeHtml(w.name)}</span><span class="mc-count">${terms.length}</span></div>${open && terms.length ? `<div class="tab-tree">${terminalsHtml(pc, terms)}</div>` : ''}`;
+  return `<button class="ws-row mc-ws${open ? ' open' : ''}" data-pc-workspace="${escapeHtml(key)}" aria-expanded="${open}">${CHEV_HTML}<span class="ws-dot" style="background:${cssColor(w.color)}"></span>
+    <span class="mc-name">${escapeHtml(w.name)}</span><span class="mc-count">${terms.length}</span></button>${open && terms.length ? `<div class="tab-tree">${terminalsHtml(pc, terms)}</div>` : ''}`;
 }).join('');
 
 /**
@@ -168,9 +168,9 @@ const workspacesHtml = (pc, s) => s.workspaces.map(w => {
 function computerHtml(pc) {
   const s = stateOf(pc);
   const open = pc.online && !folded.has(pc.id);
-  const head = `<div class="ws-row mc-row${open ? ' open' : ''}${pc.online ? '' : ' offline'}" data-pc-computer="${escapeHtml(pc.id)}" role="button" title="${escapeHtml(`${pc.name} · ${pc.address}${pc.online ? '' : ` · ${pc.error ?? 'offline'}`}`)}">
+  const head = `<button class="ws-row mc-row${open ? ' open' : ''}${pc.online ? '' : ' offline'}" data-pc-computer="${escapeHtml(pc.id)}" aria-expanded="${open}" title="${escapeHtml(`${pc.name} · ${pc.address}${pc.online ? '' : ` · ${pc.error ?? 'offline'}`}`)}">
     ${CHEV_HTML}<span class="mc-icon">${iconOf(pc)}</span><span class="mc-name">${escapeHtml(pc.name)}</span>
-    ${pc.online ? `<span class="mc-count">${s.workspaces.length}</span>` : '<span class="mc-off">offline</span>'}</div>`;
+    ${pc.online ? `<span class="mc-count">${s.workspaces.length}</span>` : '<span class="mc-off">offline</span>'}</button>`;
   return `<div class="mc-item">${head}${open ? `<div class="mc-tree">${workspacesHtml(pc, s)}</div>` : ''}</div>`;
 }
 
@@ -188,7 +188,7 @@ const groupHtml = () => (pcs.length ? '' : groupHead(REMOTE_GROUP.computers, 'Te
 /** Draws the computers again: in the sidebar's list, and Remote's Add a computer. */
 function redraw() {
   renderRemote();
-  emit(EVENTS.machines);
+  emit(EVENTS.computers);
 }
 
 setRemoteExtra(groupHtml);

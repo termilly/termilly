@@ -15,8 +15,14 @@ internal sealed class SystemDeviceFacts(IProcessRunner processes) : IDeviceFacts
     private const string BiosKey = @"HARDWARE\DESCRIPTION\System\BIOS";
     private const string DmiFolder = "/sys/class/dmi/id";
     private const string PowerSupplies = "/sys/class/power_supply";
-    /// <summary>A battery's folder name under <see cref="PowerSupplies"/> (BAT0, BAT1); a UPS or a mouse is named otherwise.</summary>
-    private const string BatteryPrefix = "BAT";
+    /// <summary>
+    /// A power supply's type file, and what a battery's says. Most are BAT0 or BAT1, some CMB0; a wireless mouse's or a
+    /// UPS's battery says so too, but its scope says Device: it doesn't power this computer.
+    /// </summary>
+    private const string TypeFile = "type";
+    private const string ScopeFile = "scope";
+    private const string BatteryType = "Battery";
+    private const string DeviceScope = "Device";
     /// <summary>What pmset -g batt says of a Mac's own battery.</summary>
     private const string MacBattery = "InternalBattery";
     /// <summary>A Mac's model (MacBookPro18,3; Apple silicon's newer ones only Mac14,2), and its power sources.</summary>
@@ -72,7 +78,7 @@ internal sealed class SystemDeviceFacts(IProcessRunner processes) : IDeviceFacts
         try
         {
             return Directory.Exists(PowerSupplies)
-                ? Directory.EnumerateDirectories(PowerSupplies).Any(d => Path.GetFileName(d).StartsWith(BatteryPrefix, StringComparison.Ordinal))
+                ? Directory.EnumerateDirectories(PowerSupplies).Any(d => ReadLine(Path.Combine(d, TypeFile)) == BatteryType && ReadLine(Path.Combine(d, ScopeFile)) != DeviceScope)
                 : null;
         }
         catch (Exception e) when (Storage.IsFileError(e))
