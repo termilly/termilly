@@ -100,11 +100,14 @@ step('a run\'s finished row redraws its own window on the Summary', async () => 
   await until(async () => (await windowOnSummary()) === true, 'the window is on its Summary again');
 });
 
-step('on its Summary a run shows no Map, Line or Summary switch; on Map it does, Summary there too', async () => {
-  const views = () => app.eval(t => {
+step('on its Summary a run shows no Map, Line or Summary switch; on Map it does, and its Summary goes back', async () => {
+  /** The run window's switch: each view's name, the one shown marked with *; or a click on the one named. */
+  const views = (/** @type {string} */ click = '') => app.eval((t, name) => {
     const page = t.$$('.team-page').find(p => p.ownerDocument.body.classList.contains('detached-window'));
-    return [...page.querySelectorAll('.tm-switch button')].map(b => b.textContent);
-  });
+    const buttons = [...page.querySelectorAll('.tm-switch button')];
+    buttons.find(b => b.textContent === name)?.click();
+    return buttons.map(b => `${b.textContent}${b.classList.contains('on') ? '*' : ''}`);
+  }, click);
   assert.deepEqual(await views(), []);
   await app.eval(async (t, id) => {
     (await t.import('teamrunview.js')).viewOf(id).mode = 'map';
@@ -112,5 +115,8 @@ step('on its Summary a run shows no Map, Line or Summary switch; on Map it does,
     emit(EVENTS.teams);
   }, RUN);
   await until(async () => (await windowOnSummary()) === false, 'the window shows Map');
-  assert.deepEqual(await views(), ['Map', 'Line', 'Summary']);
+  assert.deepEqual(await views(), ['Map*', 'Line', 'Summary']);
+  await views('Summary');
+  await until(async () => (await windowOnSummary()) === true, 'Summary picked, the window shows it');
+  assert.deepEqual(await views(), [], 'and the switch is gone');
 });
