@@ -13,9 +13,26 @@ export const SELECT_ALL_LABEL = 'Select all';
  */
 export function selectVisible(term, from = 0) {
   if (!term) return false;
-  const top = term.buffer.active.viewportY;
-  term.selectLines(top + Math.max(0, from), top + term.rows - 1);
+  const buffer = term.buffer.active;
+  const top = buffer.viewportY;
+  const start = top + Math.max(0, from);
+  term.selectLines(start, Math.max(start, lastUsedRow(buffer, start, top + term.rows - 1)));
   return true;
+}
+
+/**
+ * The last row from start to end with text on it, or the cursor's: the screen's empty rows under the prompt are no
+ * part of what's in sight (-1 when there's neither).
+ * @param {any} buffer xterm's active buffer
+ * @param {number} start
+ * @param {number} end
+ */
+function lastUsedRow(buffer, start, end) {
+  const cursor = buffer.baseY + buffer.cursorY;
+  for (let row = end; row >= start; row--) {
+    if (row === cursor || buffer.getLine(row)?.translateToString(true).trim()) return row;
+  }
+  return -1;
 }
 
 /** The class that leaves an element out of a selection (css/statusbar.css): what Select all found out of sight. */

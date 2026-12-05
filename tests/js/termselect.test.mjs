@@ -21,13 +21,13 @@ globalThis.requestAnimationFrame = () => 0;
 globalThis.addEventListener = () => {};
 const { commandOf, defaultKeysOf, KEY_ID } = await import('../../src/Termilly.Desktop/wwwroot/js/keymap.js');
 
-/** A terminal of ROWS rows with LINES numbered lines written to it, loaded without a browser. */
-async function terminalWithLines() {
+/** A terminal of ROWS rows with numbered lines written to it (LINES of them), then end, loaded without a browser. */
+async function terminalWithLines(count = LINES, end = '') {
   const module = { exports: {} };
   // The bundle is UMD: given a CommonJS module, it puts Terminal on module.exports.
   new Function('module', 'exports', readFileSync(BUNDLE, 'utf8'))(module, module.exports);
   const term = new module.exports.Terminal({ cols: COLS, rows: ROWS });
-  const text = Array.from({ length: LINES }, (_, i) => `line ${i + 1}`).join('\r\n');
+  const text = Array.from({ length: count }, (_, i) => `line ${i + 1}`).join('\r\n') + end;
   await new Promise(resolve => term.write(text, resolve));
   return term;
 }
@@ -127,6 +127,16 @@ test('scrolled back, Select all takes the lines shown there', async () => {
   const term = await terminalWithLines();
   term.scrollToLine(2);
   assert.deepEqual(selectedLines(term), ['line 3', 'line 4', 'line 5']);
+});
+
+test('Select all stops at the last line written, not the empty rows under the prompt', async () => {
+  const term = await terminalWithLines(1);
+  assert.deepEqual(selectedLines(term), ['line 1']);
+});
+
+test('Select all keeps the cursor\'s line, empty as it may be, and nothing under it', async () => {
+  const term = await terminalWithLines(1, '\r\n');
+  assert.deepEqual(selectedLines(term), ['line 1', '']);
 });
 
 test('with no terminal, Select all does nothing, so the keys go on', () => {
