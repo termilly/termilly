@@ -242,7 +242,7 @@ test('in Split, scrolling the Markdown scrolls the page, without scrolling the M
   assert.equal(np.area.scrollTop, 50);
 });
 
-test('a link in the page as it reads opens in the browser on a click, in Split and in Preview (Rich), not when words were dragged over', () => {
+test('a link in the page as it reads opens in the browser on a click, in Split and in Preview (Rich), not when its words are being selected', () => {
   const page = { markdown: true, mdView: MD_VIEW.split, text: '[docs](https://termilly.com)' };
   const np = notepad(page);
   np.views.refresh();
@@ -254,14 +254,23 @@ test('a link in the page as it reads opens in the browser on a click, in Split a
   assert.equal(prevented, 1);
   setMdView(page, MD_VIEW.rich);
   np.views.refresh();
-  click({});
+  // In Preview a click opens it a moment later, once it's clear it isn't the first of a double-click.
+  click({ detail: 1 });
+  assert.equal(np.opened.length, 1);
+  runTimers();
   assert.deepEqual(np.opened, ['https://termilly.com', 'https://termilly.com'], 'Preview opens it on a plain click too');
-  assert.equal(prevented, 2);
-  click({ ctrlKey: true });
-  assert.equal(np.opened.length, 3, 'Ctrl+click still does');
-  // A drag that selects the link's words to change them ends in a click on it: that one doesn't open it.
+  click({ ctrlKey: true, detail: 1 });
+  assert.equal(np.opened.length, 3, 'Ctrl+click does at once');
+  // A double-click selects a word in it: its second click stops the first one's opening.
+  click({ detail: 1 });
+  click({ detail: 2 });
+  runTimers();
+  assert.equal(np.opened.length, 3);
+  // Shift+click extends a selection, and a drag over its words ends in a click on it: neither opens it.
+  click({ detail: 1, shiftKey: true });
   np.selection.isCollapsed = false;
-  click({});
+  click({ detail: 1 });
+  runTimers();
   assert.equal(np.opened.length, 3);
 });
 

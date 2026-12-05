@@ -126,17 +126,28 @@ function showView(bar, body, view) {
   for (const [v, cls] of Object.entries(VIEW_CLASS)) body.classList.toggle(cls, v === view);
 }
 
+/** How long Rich waits before opening a clicked link, for a second click that makes it a double-click (ms). */
+const DOUBLE_CLICK_MS = 300;
+
 /**
- * Links in the page as it reads open in the browser on a click, in Split and in Rich alike; a click that ends a drag
- * over words (to change them) leaves the link alone.
- * @param {HTMLElement} preview @param {(url: string) => void} openUrl
+ * Links in the page as it reads open in the browser on a click, in Split and in Rich alike. In Rich, where the words
+ * can be changed, a double-click (selecting a word), Shift+click (extending a selection) and a drag over them don't
+ * open it; so a click there opens it a moment later, unless a second click came. Ctrl+click opens it at once.
+ * @param {HTMLElement} preview @param {() => boolean} writtenIn @param {(url: string) => void} openUrl
  */
-function openLinks(preview, openUrl) {
+function openLinks(preview, writtenIn, openUrl) {
+  let pending = 0;
   preview.addEventListener('click', e => {
     const link = targetOf(e).closest(`[${LINK_HREF}]`);
-    if (!link || preview.ownerDocument.getSelection()?.isCollapsed === false) return;
+    window.clearTimeout(pending);
+    if (!link) return;
     e.preventDefault();
-    openUrl(/** @type {string} */ (link.getAttribute(LINK_HREF)));
+    const open = () => {
+      if (preview.ownerDocument.getSelection()?.isCollapsed !== false) openUrl(/** @type {string} */ (link.getAttribute(LINK_HREF)));
+    };
+    if (!writtenIn() || e.ctrlKey || e.metaKey) return open();
+    if (e.shiftKey || e.detail > 1) return;
+    pending = window.setTimeout(open, DOUBLE_CLICK_MS);
   });
 }
 
@@ -165,7 +176,7 @@ export function padPreview(o) {
     const view = /** @type {MdView | undefined} */ (button?.getAttribute(VIEW_ATTR) ?? undefined);
     if (view) o.setView(view);
   });
-  openLinks(preview, o.openUrl);
+  openLinks(preview, () => shown() === MD_VIEW.rich, o.openUrl);
   area.addEventListener('input', () => { if (shown() !== MD_VIEW.source) drawer.soon(() => area.value); });
   new ResizeObserver(() => {
     body.classList.toggle(STACKED_CLASS, body.clientWidth < SPLIT_SIDE_BY_SIDE_PX);
