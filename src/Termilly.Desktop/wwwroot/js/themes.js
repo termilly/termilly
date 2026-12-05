@@ -6,6 +6,8 @@
 
 import { state } from './store.js';
 import { SETTING_VALUES } from './constants.js';
+import { ANSI_INDEX, HEX, rgb, luminance } from './colour.js';
+import { faintFileMarks, FILE_MARK_VARIABLES } from './fileicons.js';
 
 /** The theme setting's choices (C#'s SettingValues): Dark, Light, and System for whichever Windows' app mode says. */
 const THEME = SETTING_VALUES.theme;
@@ -161,18 +163,8 @@ export const POPULAR_THEME_IDS = Object.freeze(['midnight', 'catppuccin-mocha', 
 
 const BLACK = '#000000';
 const WHITE = '#ffffff';
-/** A #rrggbb colour's digits are hexadecimal, and each channel goes up to 255. */
-const HEX = 16;
-const CHANNEL_MAX = 255;
-/** sRGB's transfer curve (WCAG's relative luminance): linear below the knee, else a gamma curve. */
-const SRGB = Object.freeze({ knee: 0.03928, linearSlope: 12.92, offset: 0.055, scale: 1.055, gamma: 2.4 });
-/** How much red, green and blue each add to luminance. */
-const LUMA = Object.freeze({ red: 0.2126, green: 0.7152, blue: 0.0722 });
 /** Above this luminance black text reads better on a colour than white. */
 const LIGHT_LUMINANCE = 0.4;
-
-/** Where the colours a theme's variables are worked out from sit in its 16 ANSI colours. */
-const ANSI_INDEX = Object.freeze({ red: 1, green: 2, yellow: 3, blue: 4, magenta: 5, cyan: 6, brightBlue: 12 });
 
 /** How much of the first colour each mixed variable keeps, in percent (the rest is the second colour). */
 const MIX = Object.freeze({
@@ -195,8 +187,6 @@ const ALPHA = Object.freeze({
   scrollbarActive: 0.28,
 });
 
-/** @param {string} hex #rrggbb */
-const rgb = hex => (hex.match(/[0-9a-f]{2}/gi) ?? []).map(h => parseInt(h, HEX));
 /** @param {string} hex @param {number} a */
 const alpha = (hex, a) => `rgba(${rgb(hex).join(', ')}, ${a})`;
 /** @param {string} a @param {string} b @param {number} share */
@@ -205,13 +195,7 @@ const mix = (a, b, share) => `color-mix(in srgb, ${a} ${share}%, ${b})`;
  * Black or white, whichever reads better on the colour.
  * @param {string} hex
  */
-const onColour = hex => {
-  const [r, g, b] = rgb(hex).map(v => {
-    v /= CHANNEL_MAX;
-    return v <= SRGB.knee ? v / SRGB.linearSlope : ((v + SRGB.offset) / SRGB.scale) ** SRGB.gamma;
-  });
-  return LUMA.red * r + LUMA.green * g + LUMA.blue * b > LIGHT_LUMINANCE ? BLACK : WHITE;
-};
+const onColour = hex => (luminance(hex) > LIGHT_LUMINANCE ? BLACK : WHITE);
 
 /**
  * app.css's colour variables for a theme.
@@ -245,6 +229,7 @@ function variables({ base, ui, term, over }) {
     '--hl-comment': ui.muted,
     '--hl-number': a[ANSI_INDEX.blue], '--hl-title': a[ANSI_INDEX.magenta], '--hl-type': a[ANSI_INDEX.yellow],
     '--hl-attr': a[ANSI_INDEX.cyan], '--hl-tag': a[ANSI_INDEX.green], '--hl-meta': ui.muted,
+    ...faintFileMarks(ui, a),
     ...over,
   };
 }
@@ -353,8 +338,11 @@ export function importedThemes() {
 /** Every theme: the imported ones first, then the built-in ones. */
 export const allThemes = () => [...importedThemes(), ...THEMES];
 
-/** Every variable any theme sets, so switching away from one takes its colours off again. */
-export const THEME_VARIABLES = [...new Set(THEMES.flatMap(t => Object.keys(t.vars)))];
+/**
+ * Every variable any theme sets, so switching away from one takes its colours off again; the file marks too, which
+ * only themes whose colours would hardly show set, imported ones among them.
+ */
+export const THEME_VARIABLES = [...new Set([...THEMES.flatMap(t => Object.keys(t.vars)), ...FILE_MARK_VARIABLES])];
 
 const systemLight = matchMedia('(prefers-color-scheme: light)');
 

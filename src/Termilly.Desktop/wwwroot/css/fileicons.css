@@ -1,0 +1,31 @@
+/* ---- File icons (js/fileicons.js): the Files panel's and the Copy to tree's ---- */
+
+/*
+ * Coloured from the theme, so imported themes get theirs too. Line: folders in the accent, pages grey, each kind's
+ * mark in a colour of the terminal palette (the --hl-* syntax colours are those, css/preview.css). A theme whose
+ * colour would hardly show on its panels sets --file-<kind> instead (js/themes.js). Quiet: all grey, the marks of
+ * files the Notepad opens in the accent.
+ */
+.file-icon { --fi-line: var(--muted); --fi-mark: var(--muted); flex: none; }
+.file-icon path { stroke: none; }
+.file-icon .fi-line { fill: var(--fi-line); }
+.file-icon .fi-body { fill: transparent; }
+.file-icon .fi-front { fill: color-mix(in srgb, var(--fi-line) 40%, transparent); }
+.file-icon .fi-mark { fill: var(--fi-mark); }
+
+.file-icon:is([data-kind="folder"], [data-kind="folderOpen"]) { --fi-line: var(--accent); }
+.file-icon:is([data-kind="folder"], [data-kind="folderOpen"]) .fi-body { fill: color-mix(in srgb, var(--fi-line) 14%, transparent); }
+.file-icon:is([data-kind="folder"], [data-kind="folderOpen"]) .fi-front { fill: color-mix(in srgb, var(--fi-line) 30%, transparent); }
+
+.file-icon[data-kind="markdown"] { --fi-mark: var(--file-markdown, var(--hl-number)); }
+.file-icon[data-kind="text"] { --fi-mark: var(--text); }
+.file-icon[data-kind="json"] { --fi-mark: var(--file-json, var(--hl-type)); }
+.file-icon[data-kind="config"] { --fi-mark: var(--file-config, var(--hl-title)); }
+.file-icon[data-kind="table"] { --fi-mark: var(--file-table, var(--hl-tag)); }
+.file-icon[data-kind="code"] { --fi-mark: var(--file-code, var(--hl-attr)); }
+.file-icon[data-kind="picture"] { --fi-mark: var(--file-picture, var(--hl-keyword)); }
+
+body[data-file-icons="quiet"] .file-icon { --fi-line: var(--muted); --fi-mark: var(--muted); }
+body[data-file-icons="quiet"] .file-icon.opens-in-notepad { --fi-mark: var(--accent); }
+body[data-file-icons="quiet"] .file-icon:is([data-kind="folder"], [data-kind="folderOpen"]) .fi-body { fill: color-mix(in srgb, var(--fi-line) 12%, transparent); }
+body[data-file-icons="quiet"] .file-icon:is([data-kind="folder"], [data-kind="folderOpen"]) .fi-front { fill: color-mix(in srgb, var(--fi-line) 25%, transparent); }

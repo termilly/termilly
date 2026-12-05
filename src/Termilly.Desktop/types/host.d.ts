@@ -111,6 +111,8 @@ interface InterfaceSettings {
   minimalQuickBar: boolean;
   /** How a tab group marks its shown tab (). */
   tabMark: string;
+  /** The Files panel's icons in colour or grey (). */
+  fileIcons: string;
   /** Each workspace's colour dot: in the sidebar (Normal) and on the dock's workspace button (Minimal). */
   workspaceDots: boolean;
   /** The line down the sidebar that ties a workspace's terminals to it (Normal). */

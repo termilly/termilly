@@ -14,7 +14,7 @@ internal sealed class NotepadHandler(PageChannel page, IFileDialogs dialogs) : I
     public void Register(MessageRouter router)
     {
         router.On<FromPage.NotepadSave>(SaveAsync);
-        router.On<FromPage.NotepadOpen>(m => OpenAsync(m.RequestId));
+        router.On<FromPage.NotepadOpen>(m => OpenAsync(m.RequestId, m.Path));
     }
 
     private async Task SaveAsync(FromPage.NotepadSave message)
@@ -40,9 +40,10 @@ internal sealed class NotepadHandler(PageChannel page, IFileDialogs dialogs) : I
         }
     }
 
-    private async Task OpenAsync(string? requestId)
+    /// <summary>Opens <paramref name="path"/>, or with none the file picked in the open dialog.</summary>
+    internal async Task OpenAsync(string? requestId, string? path = null)
     {
-        if (await dialogs.PickTextToOpenAsync().ConfigureAwait(false) is not { } file)
+        if ((string.IsNullOrEmpty(path) ? await dialogs.PickTextToOpenAsync().ConfigureAwait(false) : path) is not { } file)
         {
             page.Post(new ToPage.NotepadOpened(requestId, null));
             return;

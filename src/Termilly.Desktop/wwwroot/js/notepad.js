@@ -370,11 +370,41 @@ onHost(HOST.notepadSaved, m => {
 /** Asks the host for a text file to open in a new page. */
 const openFile = () => send(PAGE.notepadOpen, { requestId: newId(REQUEST) });
 
+/**
+ * Shows a page, the Notepad opened first if it's closed.
+ * @param {string} id
+ */
+function showPage(id) {
+  if (panel.hidden) show({ quiet: true });
+  pick(id);
+}
+
+/** What to do instead when a file asked for by its path can't be opened, by request id. */
+const otherwise = new Map();
+
+/**
+ * Opens a file in a page, the Notepad shown (the Files panel's double click); a page that has it already is shown.
+ * When the Notepad can't open it (too big, not text, gone), `instead` runs in place of a message.
+ * @param {string} path
+ * @param {() => void} instead
+ */
+export function openInNotepad(path, instead) {
+  const open = pages().find(p => p.path === path);
+  if (open) return showPage(open.id);
+  const requestId = newId(REQUEST);
+  otherwise.set(requestId, instead);
+  send(PAGE.notepadOpen, { requestId, path });
+}
+
 onHost(HOST.notepadOpened, m => {
-  if (m.error) return showToast({ text: m.error, state: TOAST.failed });
+  const instead = m.requestId ? otherwise.get(m.requestId) : undefined;
+  if (m.requestId) otherwise.delete(m.requestId);
+  if (m.error) return instead ? instead() : showToast({ text: m.error, state: TOAST.failed });
   if (!m.path || m.text == null) return;
   const open = pages().find(p => p.path === m.path);
-  if (open) return pick(open.id);
+  if (open) return showPage(open.id);
+  // Asked for from the Files panel, the Notepad may be closed (from its own Open it's on screen already).
+  if (panel.hidden) show({ quiet: true });
   const text = m.text.replaceAll(CRLF, LF);
   const page = newPage(text);
   Object.assign(page, { name: fileName(m.path), path: m.path, saved: text, crlf: m.text.includes(CRLF), markdown: markdownForFile(page.markdown, m.path) });

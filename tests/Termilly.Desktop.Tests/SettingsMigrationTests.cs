@@ -175,6 +175,15 @@ public sealed class SettingsMigrationTests : IDisposable
     }
 
     [Theory]
+    [InlineData("""{ }""", SettingValues.FileIcons.Line)]
+    [InlineData("""{ "fileIcons": "quiet" }""", SettingValues.FileIcons.Quiet)]
+    [InlineData("""{ "fileIcons": "loud" }""", SettingValues.FileIcons.Line)]
+    public void File_icons_are_in_colour_unless_quiet_is_picked(string saved, string look)
+    {
+        Assert.Equal(look, new AppSettings().WithGroup("interface", JsonElement.Parse(saved)).Interface.FileIcons);
+    }
+
+    [Theory]
     [InlineData("""{ }""", SettingValues.NewTerminals.Split)]
     [InlineData("""{ "newTerminals": "tab" }""", SettingValues.NewTerminals.Tab)]
     [InlineData("""{ "newTerminals": "window" }""", SettingValues.NewTerminals.Split)]

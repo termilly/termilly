@@ -119,6 +119,8 @@ internal sealed record InterfaceSettings
     public bool MinimalQuickBar { get; init; } = true;
     /// <summary>How a tab group marks its shown tab (<see cref="SettingValues.TabMark"/>).</summary>
     public string TabMark { get; init; } = SettingValues.TabMark.Default;
+    /// <summary>The Files panel's icons in colour or grey (<see cref="SettingValues.FileIcons"/>).</summary>
+    public string FileIcons { get; init; } = SettingValues.FileIcons.Default;
     /// <summary>Each workspace's colour dot: in the sidebar (Normal) and on the dock's workspace button (Minimal).</summary>
     public bool WorkspaceDots { get; init; } = true;
     /// <summary>The line down the sidebar that ties a workspace's terminals to it (Normal).</summary>
@@ -176,6 +178,7 @@ internal sealed record InterfaceSettings
             SettingValues.MinimalButtons.For(SettingChecks.OneOf(Layout, SettingValues.Layout.All, SettingValues.Layout.Default))),
         PaneNames = SettingChecks.OneOf(PaneNames, SettingValues.PaneNames.All, SettingValues.PaneNames.Default),
         TabMark = SettingChecks.OneOf(TabMark, SettingValues.TabMark.All, SettingValues.TabMark.Default),
+        FileIcons = SettingChecks.OneOf(FileIcons, SettingValues.FileIcons.All, SettingValues.FileIcons.Default),
         MenuPick = SettingChecks.OneOf(MenuPick, SettingValues.MenuPick.All, SettingValues.MenuPick.Default),
         MinimizeTo = SettingChecks.OneOf(MinimizeTo, SettingValues.MinimizeTo.All, SettingValues.MinimizeTo.Default),
         CloseAction = SettingChecks.OneOf(CloseAction, SettingValues.CloseAction.All, SettingValues.CloseAction.Default),

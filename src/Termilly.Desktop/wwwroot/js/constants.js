@@ -635,7 +635,7 @@ export const UPDATE_STATE = Object.freeze({
   byHand: 'byHand',
 });
 
-/** C#: SettingValues (Settings/SettingValues.cs). */
+/** C#: SettingValues (Settings/SettingValues.cs, Settings/SettingValues.Changes.cs). */
 export const SETTING_VALUES = Object.freeze({
   theme: Object.freeze({
     dark: 'dark',
@@ -656,6 +656,12 @@ export const SETTING_VALUES = Object.freeze({
     soft: 'soft',
     default: 'line',
     all: Object.freeze(['line', 'outline', 'joined', 'soft']),
+  }),
+  fileIcons: Object.freeze({
+    line: 'line',
+    quiet: 'quiet',
+    default: 'line',
+    all: Object.freeze(['line', 'quiet']),
   }),
   minimalButtons: Object.freeze({
     strip: 'strip',
@@ -794,6 +800,24 @@ export const SETTING_VALUES = Object.freeze({
     off: 'off',
     default: 'cost',
   }),
+  triggerAction: Object.freeze({
+    highlight: 'highlight',
+    capture: 'capture',
+    notify: 'notify',
+    attention: 'attention',
+    default: 'highlight',
+    all: Object.freeze(['highlight', 'capture', 'notify', 'attention']),
+  }),
+  triggerScope: Object.freeze({
+    all: 'all',
+    tagPrefix: 'tag:',
+    profilePrefix: 'profile:',
+    default: 'all',
+  }),
+  profileIcon: Object.freeze({
+    default: 'custom',
+    all: Object.freeze(['custom', 'powershell', 'cmd', 'bash', 'wsl', 'ssh']),
+  }),
   changePlacement: Object.freeze({
     split: 'split',
     panel: 'panel',
@@ -849,24 +873,6 @@ export const SETTING_VALUES = Object.freeze({
     sideBySide: 'sideBySide',
     default: 'inline',
     all: Object.freeze(['inline', 'sideBySide']),
-  }),
-  triggerAction: Object.freeze({
-    highlight: 'highlight',
-    capture: 'capture',
-    notify: 'notify',
-    attention: 'attention',
-    default: 'highlight',
-    all: Object.freeze(['highlight', 'capture', 'notify', 'attention']),
-  }),
-  triggerScope: Object.freeze({
-    all: 'all',
-    tagPrefix: 'tag:',
-    profilePrefix: 'profile:',
-    default: 'all',
-  }),
-  profileIcon: Object.freeze({
-    default: 'custom',
-    all: Object.freeze(['custom', 'powershell', 'cmd', 'bash', 'wsl', 'ssh']),
   }),
 });
 

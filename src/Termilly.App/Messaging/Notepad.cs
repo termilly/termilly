@@ -13,8 +13,11 @@ internal static partial class FromPage
         public static string Type => "notepad:save";
     }
 
-    /// <summary>A text file to open in a new page, picked in the open dialog.</summary>
-    internal sealed record NotepadOpen(string? RequestId = null) : IPageMessage
+    /// <summary>
+    /// A text file to open in a new page: <paramref name="Path"/> (a double click in the Files panel), or without one
+    /// the file picked in the open dialog.
+    /// </summary>
+    internal sealed record NotepadOpen(string? RequestId = null, string? Path = null) : IPageMessage
     {
         public static string Type => "notepad:open";
     }
