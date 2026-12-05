@@ -3,7 +3,7 @@
 // Run with: node --test tests/js/scrolltoend.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { inCorner, scrolledUp, wireScrollToEnd, CORNER_PX } from '../../src/Termilly.Desktop/wwwroot/js/scrolltoend.js';
+import { inCorner, scrolledUp, wireScrollToEnd, CORNER_PX, SCROLL_TO_END_ICON } from '../../src/Termilly.Desktop/wwwroot/js/scrolltoend.js';
 
 const BOX = { left: 0, top: 0, right: 800, bottom: 600 };
 
@@ -80,4 +80,12 @@ test('a click scrolls to the end, gives the terminal focus and hides the button'
   assert.equal(term.buffer.active.viewportY, term.buffer.active.baseY);
   assert.equal(term.focused, true);
   assert.equal(button.classList.contains(SHOWN), false);
+});
+
+test('the icon is an arrow down onto a line, no circle (the button is round already), on whole pixels', () => {
+  assert.doesNotMatch(SCROLL_TO_END_ICON, /<circle/);
+  // The line at the end, nine pixels wide, along a pixel row's middle.
+  assert.match(SCROLL_TO_END_ICON, /M3 12\.5h9/);
+  // Square ends, so no stroke spills half a pixel past its run.
+  assert.match(SCROLL_TO_END_ICON, /stroke-linecap="butt"/);
 });
