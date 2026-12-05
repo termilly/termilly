@@ -226,6 +226,9 @@ export const ICONS = {
   disk: '<svg viewBox="0 0 16 16"><rect x="2.5" y="3.5" width="11" height="10" rx="1.5"/><path d="M2.5 9.5h11"/><rect x="10" y="11" width="2" height="1" fill="currentColor" stroke="none"/></svg>',
   stop: '<svg viewBox="0 0 16 16"><rect x="4.5" y="4.5" width="7" height="7" rx="1.5"/></svg>',
   chevronDown: '<svg viewBox="0 0 16 16"><path d="M3.5 6L8 10.5 12.5 6"/></svg>',
+  chevronUp: '<svg viewBox="0 0 16 16"><path d="M3.5 10L8 5.5 12.5 10"/></svg>',
+  // A window with its title bar: the title bar's buttons, as a kind of thing to add.
+  titleBar: '<svg viewBox="0 0 16 16"><rect x="1.5" y="2.5" width="13" height="11" rx="2"/><path d="M1.5 5.5h13"/></svg>',
   pin: '<svg viewBox="0 0 16 16"><path d="M5.5 2.5h5M6.5 2.5v5l-2 2v1h7v-1l-2-2v-5M8 10.5v4"/></svg>',
   // Notification center Auto-open: a side panel with chevrons sliding out of it.
   sidePanelOpen: '<svg viewBox="0 0 16 16"><rect x="1.5" y="2.5" width="13" height="11" rx="1.25"/><path d="M10.5 2.5v11M5.5 6L3.5 8l2 2M8 6L6 8l2 2"/></svg>',

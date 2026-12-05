@@ -184,9 +184,9 @@ function addItems() {
   const snippets = allSnippets();
   return [
     { label: 'New terminal', icon: ICONS.terminal, submenu: () => state.profiles.map(p => choice({ kind: QUICK_KIND.profile, id: p.id }, p.name, badgeHtml(p, ''))) },
-    { label: 'Snippet', icon: ICONS.play, submenu: () => (snippets.length ? snippets.map(s => choice({ kind: QUICK_KIND.snippet, id: s.name, scope: s.scope }, s.name, ICONS.play))
+    { label: 'Snippet', icon: ICONS.snippet, submenu: () => (snippets.length ? snippets.map(s => choice({ kind: QUICK_KIND.snippet, id: s.name, scope: s.scope }, s.name, ICONS.play))
       : [{ label: 'No snippets yet', disabled: true }]) },
-    { label: 'Title bar button', icon: ICONS.plus, submenu: () => titleBarButtons().map(el => choice({ kind: QUICK_KIND.tool, id: toolKey(el) }, toolName(el), toolIcon(el))) },
+    { label: 'Title bar button', icon: ICONS.titleBar, submenu: () => titleBarButtons().map(el => choice({ kind: QUICK_KIND.tool, id: toolKey(el) }, toolName(el), toolIcon(el))) },
     SEPARATOR,
     choice({ kind: QUICK_KIND.history }, 'Recently closed', ICONS.history),
     choice({ kind: QUICK_KIND.discovered }, DISCOVERED, DISCOVERED_ICON),
@@ -215,8 +215,8 @@ function buttonMenu(i, down, e) {
   const last = state.quickBar.length - 1;
   showMenu([
     ...(state.quickBar[i].kind === QUICK_KIND.profile ? /** @type {MenuEntry[]} */ ([opensInItem(i), SEPARATOR]) : []),
-    { label: down ? 'Move up' : 'Move left', disabled: i === 0, action: () => moveInQuickBar(i, i - 1) },
-    { label: down ? 'Move down' : 'Move right', disabled: i === last, action: () => moveInQuickBar(i, i + 1) },
+    { label: down ? 'Move up' : 'Move left', icon: down ? ICONS.chevronUp : ICONS.chevronLeft, disabled: i === 0, action: () => moveInQuickBar(i, i - 1) },
+    { label: down ? 'Move down' : 'Move right', icon: down ? ICONS.chevronDown : ICONS.chevronRight, disabled: i === last, action: () => moveInQuickBar(i, i + 1) },
     SEPARATOR,
     { label: 'Add to the Quick bar', icon: ICONS.plus, submenu: addItems },
     { label: 'Remove from the Quick bar', icon: ICONS.trash, danger: true, action: () => removeFromQuickBar(i) },
