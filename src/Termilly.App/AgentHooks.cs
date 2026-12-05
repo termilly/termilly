@@ -15,11 +15,12 @@ namespace Termilly.Desktop;
 /// the session belongs to, as its shell sees it (also on a server), and <see cref="Source"/> why it started
 /// (SessionSources). <see cref="Agent"/> is which agent reported it
 /// (AgentKinds: Claude Code or Codex). For Account (a server's): the <see cref="Account"/> its session runs on.
+/// For PermissionRequest of a shell tool: the <see cref="Command"/> it asks the user to allow, exactly.
 /// </summary>
 internal sealed record AgentEvent(string Pane, string Event, string? Session, string? Tool, string? Message, string? Reason,
     string? File = null, string? Cwd = null, IReadOnlyList<string>? Dirs = null, string? Target = null, Subagent? Subagent = null,
     StatusReport? Status = null, string? Folder = null, string? Prompt = null, string Agent = AgentKinds.Claude, ShellTask? Task = null,
-    string? Source = null, ClaudeAccount? Account = null);
+    string? Source = null, ClaudeAccount? Account = null, string? Command = null);
 
 /// <summary>
 /// A shell command an agent runs in the background: its call (ToolUseId), what it runs and why, and once started the
@@ -220,7 +221,8 @@ internal sealed class AgentHooks : IDisposable
                 Text(message, Fields.Target), SubagentOf(message), AgentStatus.Of(message), Text(message, Fields.Folder),
                 Text(message, Fields.Prompt) is { } prompt && prompt.Length <= Termilly.Shared.HookMessage.MaxPrompt + 1 ? prompt : null,
                 Text(message, Fields.Agent) == AgentKinds.Codex ? AgentKinds.Codex : AgentKinds.Claude, ShellTask.Of(message, Text),
-                Text(message, Fields.Source), ClaudeAccount.Of(message));
+                Text(message, Fields.Source), ClaudeAccount.Of(message),
+                Text(message, Fields.Command) is { } command && command.Length <= Termilly.Shared.HookMessage.MaxAskedCommand ? command : null);
         }
         catch (Exception e) when (e is JsonException or FormatException or InvalidOperationException)
         {

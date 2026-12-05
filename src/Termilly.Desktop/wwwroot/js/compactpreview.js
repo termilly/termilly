@@ -29,15 +29,19 @@ const askView = () => (SETTING_VALUES.askView.all.includes(state.settings.agents
  * @param {import('./compactcard.js').Menu} menu
  * @param {string} name the agent's short name
  * @param {(key: string) => void} pick
+ * @param {string | null} [asked] the command the agent's hook says it asks to run, exactly
  */
-export function showPreview(menu, name, pick) {
-  const ask = readAsk(menu);
+export function showPreview(menu, name, pick, asked = null) {
+  const ask = readAsk(menu, asked);
   const choices = menuKey(menu) ? menu.choices : [];
   const html = `${headHtml(ask, name)}<div class="ask-body" data-no-enter>${bodyHtml(ask)}</div>`
     + (choices.length ? choicesHtml(menu.title, choices, defaultChoice(ask, choices)) : '');
   /** @type {ReturnType<typeof setInterval> | undefined} */
   let timer;
+  /** @type {Document | undefined} */
+  let doc;
   const shown = modal(DIALOG_CLASS, html, (dialog, close) => {
+    doc = dialog.ownerDocument;
     dialog.classList.toggle('warned', !!ask.warning);
     showView(dialog, askView());
     timer = countdown(dialog, ask.blockIn);
@@ -55,8 +59,31 @@ export function showPreview(menu, name, pick) {
     });
     return { submit: () => close(null), key: e => pickByKey(e, choices, key => { close(null); pick(key); }) };
   });
-  shown.finally(() => clearInterval(timer));
+  shown.finally(() => {
+    clearInterval(timer);
+    if (doc) holdBackRepeats(doc);
+  });
   return shown;
+}
+
+/**
+ * The key that closed the dialog, held down, repeats into what has the focus next (the terminal, where Enter would
+ * answer the agent): its repeats are held back until a key is let go or pressed anew.
+ * @param {Document} doc
+ */
+function holdBackRepeats(doc) {
+  /** @param {KeyboardEvent} e */
+  const onKey = e => {
+    if (e.type === 'keydown' && e.repeat) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      return;
+    }
+    doc.removeEventListener('keydown', onKey, true);
+    doc.removeEventListener('keyup', onKey, true);
+  };
+  doc.addEventListener('keydown', onKey, true);
+  doc.addEventListener('keyup', onKey, true);
 }
 
 /**

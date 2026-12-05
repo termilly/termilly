@@ -50,6 +50,14 @@ const HEREDOC = '<<';
 const HERESTRING = '<<<';
 /** The word after which nothing is an option. */
 const END_OF_OPTIONS = '--';
+/** Words that start a block of the shell's own (if, for, a function): its steps don't run one after another. */
+const KEYWORDS = new Set(['if', 'then', 'else', 'elif', 'fi', 'for', 'while', 'until', 'do', 'done', 'case', 'esac', 'select', 'function', 'time', 'coproc', '!', '[[', 'foreach', 'switch', 'trap']);
+/** PowerShell's switch that only says what a command would do. */
+const SIMULATES = /^-whatif(:|$)/i;
+/** What the local shell expands even in double quotes, before ssh sends the text on. */
+const EXPANDS = /[$`]/;
+/** A word in single quotes, as written: nothing in it is expanded. */
+const SINGLE_QUOTED = /^'[^']*'$/;
 /**
  * The ssh and scp options read out: ones that change nothing about what runs where (quiet, verbose, a port, a key, a
  * user, a tty, compression, recursion) and those of them that take a value. Any other (-o ProxyCommand, -F, -J) can
@@ -102,6 +110,7 @@ export function commandSteps(command, shell = SHELL.bash) {
   // With both, "only if the step before worked" isn't true of a step after one that was skipped.
   const joins = new Set(simples.map(s => s.join));
   if (joins.has(JOINS.and) && joins.has(JOINS.or)) return null;
+  if (simples.some(s => KEYWORDS.has(s.words[0]?.raw ?? ''))) return null;
   /** @type {Step[]} */
   const steps = [];
   /** @type {string} */
@@ -133,6 +142,8 @@ function pipelineStep(pipeline, command, shell) {
   if (!step) return null;
   const through = pipeline.slice(1);
   if (!through.length) return step;
+  // Its input below wouldn't show.
+  if (through.some(s => s.heredoc)) return null;
   const filters = through.every(s => !s.redirects.length && FILTERS.has(s.words[0]?.value.toLowerCase() ?? ''));
   return filters
     ? { ...step, note: notes(step.note, `output through ${command.slice(through[0].start, through[through.length - 1].end).trim()}`) }
@@ -178,6 +189,7 @@ function runs(simple, base) {
 function commandStep(words, simple, base, shell) {
   const program = words[0].value.toLowerCase();
   const args = words.slice(1);
+  if (args.some(a => SIMULATES.test(a.value))) return null;
   if (program === PROGRAM.timeout && args.length > 1) {
     const inner = commandStep(args.slice(1), simple, base, shell);
     return inner && { ...inner, note: notes(`stops after ${args[0].value}${/^\d+$/.test(args[0].value) ? ' s' : ''}`, inner.note) };
@@ -225,8 +237,12 @@ function writesStep(program, args, simple, base) {
 function sshStep(args, base, shell) {
   const rest = afterOptions(args);
   if (!rest?.length) return null;
-  const there = host(rest[0].value);
-  const remote = rest.slice(1).map(w => (rest.length === 2 ? w.value : w.raw)).join(' ');
+  // ssh joins its words with spaces, and the other computer's shell reads them again: only one word, which this
+  // shell didn't expand, is what runs there.
+  const [at, word, ...more] = rest;
+  if (more.length || (word && EXPANDS.test(word.value) && !SINGLE_QUOTED.test(word.raw))) return null;
+  const there = host(at.value);
+  const remote = word?.value ?? '';
   if (!remote) return { ...base, says: say`Opens a shell on ${there}` };
   // The other computer's shell is bash-like, whatever this one's is.
   const nested = commandSteps(remote, shell === SHELL.powershell ? SHELL.bash : shell);
@@ -295,7 +311,7 @@ function split(text, escape) {
     reader.skipBlanks();
     if (reader.done()) break;
     const at = reader.at;
-    if (reader.text[at] === COMMENT) return null;
+    if (reader.atComment()) return null;
     const op = reader.operator();
     if (op === null) return null;
     if (op) {
@@ -303,7 +319,9 @@ function split(text, escape) {
         if (op === JOINS.line || op === JOINS.then) continue;
         return null;
       }
-      simples.push({ ...current, end: at, join: op === JOINS.background ? JOINS.then : op });
+      // In the background, it runs alongside the steps after it: not a step before them.
+      if (op === JOINS.background) return null;
+      simples.push({ ...current, end: at, join: op });
       current = newSimple();
       continue;
     }
@@ -325,6 +343,8 @@ function readToken(reader, current) {
   const redirect = reader.redirect();
   if (redirect === null) return false;
   if (redirect) {
+    // A second heredoc's body wouldn't show: only one is read out.
+    if (redirect.heredoc && (current.heredoc || reader.heredocs++)) return false;
     if (redirect.heredoc) current.heredoc = redirect.heredoc;
     else current.redirects.push({ op: redirect.op, target: redirect.target });
     return true;
@@ -351,6 +371,8 @@ class Reader {
     this.pending = [];
     /** A heredoc ran to the end of the text without its delimiter. */
     this.unclosed = false;
+    /** The heredocs read so far. */
+    this.heredocs = 0;
   }
 
   done() {
@@ -394,8 +416,9 @@ class Reader {
       const tabs = this.text[this.at] === '-';
       if (tabs) this.at++;
       this.skipBlanks();
-      const word = this.word();
-      if (!word) return null;
+      const word = this.atComment() ? null : this.word();
+      // Only a quoted delimiter keeps the body as written: else the shell expands $ and ` in it.
+      if (!word || tabs || word.raw === word.value) return null;
       const target = { body: /** @type {string[]} */ ([]) };
       this.pending.push({ delimiter: word.value, tabs, target });
       return { op: HEREDOC, target: word.value, heredoc: target };
@@ -405,8 +428,13 @@ class Reader {
     this.at += op.length;
     if (op === BOTH_OUTPUTS) return { op, target: '' };
     this.skipBlanks();
-    const word = this.word();
+    const word = this.atComment() ? null : this.word();
     return word ? { op, target: word.value } : null;
+  }
+
+  /** A comment starts here: the rest of the line isn't the shell's. */
+  atComment() {
+    return this.text[this.at] === COMMENT;
   }
 
   /** At a line's end with heredocs waiting: their bodies, up to each one's delimiter. */

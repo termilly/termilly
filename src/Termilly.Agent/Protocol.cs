@@ -98,9 +98,10 @@ internal static partial class Protocol
     /// <summary>
     /// The one-line message for an agent event: the pane, the event and the few payload fields Termilly shows.
     /// Transcripts and tool input are never passed on, apart from the path of the file an edit tool changes, and the
-    /// folder Claude works in for edit and shell tools, which the change preview needs. The prompt the user sent
-    /// (UserPromptSubmit) is, for My prompts; a subagent's prompt never is. Codex's payloads have the same fields as
-    /// Claude Code's; its message says it's Codex's (<paramref name="agent"/>), Claude Code's says nothing, as before.
+    /// folder Claude works in for edit and shell tools (the change preview), and a shell command it asks the user to
+    /// allow (the permission dialog). The prompt the user sent (UserPromptSubmit) is, for My prompts; a subagent's prompt
+    /// never is. Codex's payloads have the same fields as Claude Code's; its message says it's Codex's
+    /// (<paramref name="agent"/>), Claude Code's says nothing, as before.
     /// </summary>
     public static string Message(string paneId, string hookEvent, string? payloadJson, string agent = AgentKinds.Claude)
     {
@@ -136,6 +137,7 @@ internal static partial class Protocol
             }
         }
         AddToolFields(message, payload, hookEvent, tool, agent);
+        AddAskedCommand(message, payload, hookEvent, tool);
         AddSessionFields(message, payload, hookEvent);
         return message.ToJsonString();
     }

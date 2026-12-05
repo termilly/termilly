@@ -67,7 +67,9 @@ export function bodyHtml(ask) {
   if (ask.command === null) return `${notes}<div class="cv-preview-text ask-code">${linesHtml(ask.lines.map(escapeHtml))}</div>`;
   const code = `<div class="cv-preview-text ask-code">${linesHtml(highlightLines(ask.command, ask.language).lines, ask.broken)}</div>`;
   const steps = ask.exact ? commandSteps(ask.command, ask.language ?? undefined) : null;
-  const why = ask.exact ? "Can't split this command into steps." : "Can't split this command into steps: the terminal broke its long lines.";
+  const why = ask.exact ? "Can't split this command into steps."
+    : ask.broken.length ? "Can't split this command into steps: the terminal broke its long lines."
+      : "Can't split this command into steps: Claude Code didn't pass it on.";
   const stepsView = steps ? stepsHtml(steps) : `<p class="ask-note">${why}</p>${code}`;
   return `${notes}<div data-shows="${askView.command}">${code}</div><div data-shows="${askView.steps}">${stepsView}</div>`;
 }

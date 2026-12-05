@@ -136,6 +136,8 @@ interface AgentInfo {
   at: number;
   /** While it needs input: when it began asking, kept through the reports that follow (js/inboxanswered.js askedSince). */
   askedAt?: number | null;
+  /** The shell command it asks the user to allow, exactly as its hook passed it, while it asks (js/inboxanswered.js askedCommand). */
+  asked?: string | null;
   /** The sidebar's activity line (js/agentline.js). */
   line?: string | null;
   /** The session has had a turn, so there's a conversation to resume (js/hibernate.js). */

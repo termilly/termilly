@@ -10,7 +10,7 @@ globalThis.document = /** @type {any} */ ({ documentElement: { dataset: {} }, ad
 globalThis.localStorage = /** @type {any} */ ({ getItem: () => null, setItem() {} });
 globalThis.addEventListener = () => {};
 
-const { asksPermission, afterInput, askedSince, highestChoice, noteKey, withoutAnswered } = await import('../../src/Termilly.Desktop/wwwroot/js/inboxanswered.js');
+const { asksPermission, afterInput, askedSince, askedCommand, highestChoice, noteKey, withoutAnswered } = await import('../../src/Termilly.Desktop/wwwroot/js/inboxanswered.js');
 const { AGENT_STATE, CLAUDE_TOOL } = await import('../../src/Termilly.Desktop/wwwroot/js/constants.js');
 
 const ENTER = '\r';
@@ -182,4 +182,13 @@ test('a question keeps when it was asked through the reports that follow it, so 
   // Answered, then asked again: a new question.
   assert.equal(askedSince(asked, AGENT_STATE.working, LATER), null);
   assert.equal(askedSince({ state: AGENT_STATE.working, askedAt: null }, AGENT_STATE.needsInput, LATER), LATER);
+});
+
+test('the command asked to run comes with PermissionRequest, stays while it still asks, and goes after', () => {
+  const asking = { state: AGENT_STATE.needsInput, asked: askedCommand(null, { state: AGENT_STATE.needsInput, event: 'PermissionRequest', command: 'ls -la' }) };
+  assert.equal(asking.asked, 'ls -la');
+  assert.equal(askedCommand(asking, { state: AGENT_STATE.needsInput, event: 'Notification' }), 'ls -la');
+  assert.equal(askedCommand(asking, { state: AGENT_STATE.working, event: 'PostToolUse' }), null);
+  assert.equal(askedCommand(asking, { state: AGENT_STATE.needsInput, event: 'PermissionRequest' }), null, 'a newer request of another tool');
+  assert.equal(askedCommand({ state: AGENT_STATE.working, asked: 'ls -la' }, { state: AGENT_STATE.needsInput }), null);
 });

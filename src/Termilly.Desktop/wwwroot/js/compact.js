@@ -914,7 +914,7 @@ function preview(tab, shown) {
     render(tab);
     return;
   }
-  showPreview(menu, agentKind(runningAgent(tab)).short, key => pick(tab, key, shown));
+  showPreview(menu, agentKind(runningAgent(tab)).short, key => pick(tab, key, shown), tab.agent?.asked);
 }
 
 /**

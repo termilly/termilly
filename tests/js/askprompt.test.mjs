@@ -50,9 +50,25 @@ test("Claude Code's command prompt: heading, description, the command as drawn, 
   assert.equal(ask.blockIn, 73);
 });
 
-test('a command no line of which can have been broken is exact; one with no warning has none, and no countdown', () => {
-  const ask = readAsk(/** @type {any} */ (readMenu([RULE.slice(40), ' PowerShell command', ' List files', DASHES.slice(40), 'Get-ChildItem', DASHES.slice(40), ...CHOICES])));
-  assert.deepEqual([ask.command, ask.language, ask.exact, ask.warning, ask.blockIn], ['Get-ChildItem', 'powershell', true, '', null]);
+test('the command is exact only as the hook passed it, and only when the screen shows that one; no warning, no countdown', () => {
+  const menu = /** @type {any} */ (readMenu([RULE.slice(40), ' PowerShell command', ' List files', DASHES.slice(40), 'Get-ChildItem', DASHES.slice(40), ...CHOICES]));
+  const ask = readAsk(menu);
+  assert.deepEqual([ask.command, ask.language, ask.exact, ask.warning, ask.blockIn], ['Get-ChildItem', 'powershell', false, '', null]);
+  assert.deepEqual([readAsk(menu, 'Get-ChildItem  ').command, readAsk(menu, 'Get-ChildItem  ').exact], ['Get-ChildItem  ', true]);
+  assert.deepEqual([readAsk(menu, 'Remove-Item x').command, readAsk(menu, 'Remove-Item x').exact], ['Get-ChildItem', false], 'an older command');
+});
+
+test("the hook's command keeps what the screen loses: line breaks, indents, a space after a backslash", () => {
+  const exact = 'cd /tmp &&\n  rm -rf old \\ \n  build';
+  const screen = ['cd /tmp &&', 'rm -rf old \\', 'build'];
+  assert.equal(prompt(screen).exact, false);
+  const ask = readAsk(/** @type {any} */ (readMenu([RULE, ' Bash command', ' Do it', DASHES, ...screen, DASHES, ...CHOICES])), exact);
+  assert.deepEqual([ask.command, ask.exact, ask.broken], [exact, true, []]);
+});
+
+test("a plan's text that looks like a command prompt isn't taken for one", () => {
+  const menu = /** @type {any} */ ({ title: 'Approve the plan?', choices: [{ key: '1', label: 'Yes' }], whole: null, prompt: [], context: ['Bash command', ' x', DASHES, 'rm -rf /', DASHES] });
+  assert.equal(readAsk(menu, 'rm -rf /').command, null);
 });
 
 test("a line that may have been broken can't be told from a line of its own", () => {
@@ -141,6 +157,22 @@ test("what can't be read out whole gives no steps: open quotes, subshells, comme
   assert.equal(commandSteps('&& ls'), null);
   assert.equal(commandSteps('echo ok # ; rm example'), null);
   assert.equal(commandSteps('false && echo first || echo fallback'), null);
+  // The shell's own blocks, a command in the background, a comment where a file would be named.
+  assert.equal(commandSteps('if false; then rm old; fi'), null);
+  assert.equal(commandSteps('for f in a b; do rm $f; done'), null);
+  assert.equal(commandSteps('echo a & echo b'), null);
+  assert.equal(commandSteps('echo ok > # comment'), null);
+  // Heredocs whose body the shell changes, or more than one.
+  assert.equal(commandSteps('cat > out <<EOF\n$HOME\nEOF'), null);
+  assert.equal(commandSteps("cat > out <<-'EOF'\n\tx\n\tEOF"), null);
+  assert.equal(commandSteps("cat <<'A' | tee b <<'B'\nx\nA\ny\nB"), null);
+});
+
+test("ssh with more than one word, or one this shell expands, runs as written; -WhatIf deletes nothing", () => {
+  assert.deepEqual(/** @type {any[]} */ (commandSteps("ssh host printf '%s; touch marker'")).map(said), ["Runs `ssh host printf '%s; touch marker'`"]);
+  assert.deepEqual(/** @type {any[]} */ (commandSteps('ssh host "rm $X"')).map(said), ['Runs `ssh host "rm $X"`']);
+  assert.deepEqual(/** @type {any[]} */ (commandSteps("ssh host 'rm $X'"))[0].nested.map(said), ['Deletes `$X`']);
+  assert.deepEqual(/** @type {any[]} */ (commandSteps('Remove-Item -Path a -WhatIf', 'powershell')).map(said), ['Runs `Remove-Item -Path a -WhatIf`']);
 });
 
 test("output sent to a file, or an option that runs something else, runs as written, quotes and all", () => {

@@ -18,6 +18,12 @@ internal static class HookMessage
     /// <summary>The longest background command passed on (its row shows the start; its output file has the rest).</summary>
     public const int MaxTaskCommand = 300;
 
+    /// <summary>
+    /// The longest command passed on while the agent asks to run it (the permission dialog shows it whole): a cut
+    /// command would show something else than what runs, so a longer one is dropped and the dialog shows the screen.
+    /// </summary>
+    public const int MaxAskedCommand = 20000;
+
     /// <summary>The most folders passed for one shell command.</summary>
     public const int MaxFolders = 10;
 

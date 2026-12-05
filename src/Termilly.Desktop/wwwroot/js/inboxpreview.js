@@ -39,5 +39,5 @@ export function previewWaiting(tab, detail) {
   const askedAt = tab.agent?.askedAt;
   showPreview(menu, agent ? agentKind(agent).short : tabTitle(tab), key => {
     if (askedAt && tab.agent?.askedAt === askedAt) pick(tab, key, shown);
-  });
+  }, tab.agent?.asked);
 }

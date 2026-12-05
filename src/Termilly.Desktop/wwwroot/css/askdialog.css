@@ -39,7 +39,7 @@
 .ask-steps .ask-steps { margin-top: 8px; }
 .ask-n { padding-top: 1px; color: var(--faint); font: 12px var(--mono); }
 .ask-says { color: var(--text); line-height: 1.6; overflow-wrap: anywhere; }
-.ask-says code { color: var(--text-strong); font: 12px var(--mono); }
+.ask-says code { color: var(--text-strong); font: 12px var(--mono); white-space: pre-wrap; }
 .ask-steps > li.deletes > div > .ask-says { color: var(--danger-text); }
 .ask-chip { display: inline-flex; align-items: center; gap: 4px; padding: 0 6px; border: 1px solid var(--border-strong); border-radius: 5px; font: 12px var(--mono); vertical-align: 1px; }
 .ask-chip svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 1.2; color: var(--muted); }

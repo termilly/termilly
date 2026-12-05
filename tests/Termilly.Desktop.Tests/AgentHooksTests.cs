@@ -444,6 +444,36 @@ public sealed class AgentHooksTests : IDisposable
         Assert.DoesNotContain("Verbose", message);
     }
 
+    [Theory]
+    [InlineData("Bash")]
+    [InlineData("PowerShell")]
+    public void A_shell_command_the_agent_asks_to_run_passes_whole_only_while_it_asks(string tool)
+    {
+        // Its line breaks, indents and a backslash before a space all kept: the screen loses them.
+        const string command = "cd /tmp &&\n  rm -rf old \\ \n  build";
+        var payload = Asking(tool, command);
+
+        Assert.Equal(command, AgentHooks.Parse(Protocol.Message("p", "PermissionRequest", payload))!.Command);
+        Assert.Null(AgentHooks.Parse(Protocol.Message("p", "PreToolUse", payload))!.Command);
+        Assert.Null(AgentHooks.Parse(Protocol.Message("p", "PostToolUse", payload))!.Command);
+        Assert.Null(AgentHooks.Parse(Protocol.Message("p", "PermissionRequest", Asking("Read", command)))!.Command);
+    }
+
+    [Fact]
+    public void An_asked_command_too_long_to_pass_whole_is_not_passed_at_all()
+    {
+        var command = new string('x', Termilly.Shared.HookMessage.MaxAskedCommand + 1);
+
+        var message = Protocol.Message("p", "PermissionRequest", Asking("Bash", command));
+
+        Assert.Null(AgentHooks.Parse(message)!.Command);
+        Assert.DoesNotContain(command[..100], message);
+    }
+
+    /// <summary>A PermissionRequest payload of a tool with this command.</summary>
+    private static string Asking(string tool, string command) =>
+        new JsonObject { ["tool_name"] = tool, ["tool_input"] = new JsonObject { ["command"] = command } }.ToJsonString();
+
     [Fact]
     public void A_codex_patch_passes_only_the_folders_of_its_files()
     {

@@ -30,7 +30,7 @@ import { jumpToPrompt, copyLastOutput } from './commands.js';
 import { selectAllShown } from './compact.js';
 import { jumpToNext } from './inbox.js';
 import { toggleInbox, initInbox } from './inboxpanel.js';
-import { askedSince } from './inboxanswered.js';
+import { askedSince, askedCommand } from './inboxanswered.js';
 import './inboxalert.js';
 import { applySnapshot, resumeAfterHost } from './snapshot.js';
 import { keepEarlierOfOpen } from './earlier.js';
@@ -593,6 +593,8 @@ onHost(HOST.agent, report => {
       session: m.session ?? tab.agent?.session, at: Date.now(),
       // Which question it asks: the notification center's Preview answers only the one it showed (inboxpreview.js).
       askedAt: askedSince(tab.agent, m.state, Date.now()),
+      // The command it asks to run, exactly: the permission dialog shows it and reads it out as steps.
+      asked: askedCommand(tab.agent, /** @type {Partial<Host_agent_1> & { state: string }} */ (m)),
       // The sidebar's activity line (agentline.js): kept until an event says something new.
       line: refused ?? activityLine(m) ?? tab.agent?.line ?? null,
       // Whether this session has had a turn: only then is there a conversation to resume (hibernate.js).

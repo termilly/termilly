@@ -4,7 +4,7 @@
 // terminal, the notification center, the phone), is no longer news, nor is anything else that needed the user and was
 // answered. Done and Errors notes stay until cleared.
 
-import { AGENT_STATE, CLAUDE_TOOL } from './constants.js';
+import { AGENT_STATE, CLAUDE_TOOL, HOOK_EVENT } from './constants.js';
 import { readMenu, firstChoiceLine } from './compactcard.js';
 import { STATUS } from './inboxhistory.js';
 
@@ -75,6 +75,18 @@ export function highestChoice(lines) {
 export function askedSince(before, state, now) {
   if (state !== AGENT_STATE.needsInput) return null;
   return before?.state === AGENT_STATE.needsInput && before.askedAt ? before.askedAt : now;
+}
+
+/**
+ * The shell command the agent asks to run, exactly, for the permission dialog: its PermissionRequest passes it, the
+ * reports that still need input after it keep it, and anything else ends it.
+ * @param {{ state: string, asked?: string | null } | null | undefined} before what the agent said last
+ * @param {{ state: string, event?: string, command?: string | null }} report what it says now
+ * @returns {string | null}
+ */
+export function askedCommand(before, report) {
+  if (report.event === HOOK_EVENT.permissionRequest) return report.command ?? null;
+  return report.state === AGENT_STATE.needsInput && before?.state === AGENT_STATE.needsInput ? before.asked ?? null : null;
 }
 
 /**
