@@ -32,7 +32,7 @@ const COMMAND_KEY = 'command:';
 /** The row at the sidebar's foot, the rail's stack of the same buttons, and Minimal's in its strip (index.html). */
 export const strip = byId('quick-bar');
 export const railStrip = byId('rail-quick-bar');
-const titleStrip = byId('title-quick-bar');
+export const titleStrip = byId('title-quick-bar');
 
 /** Where a dragged title bar button would go, while it's over the row (js/quickbardrag.js): its place, and what to say. */
 /** @type {{ at: number, label: string } | null} */
@@ -224,20 +224,14 @@ function opensInItem(i) {
 }
 
 /**
- * A button's right-click.
+ * A button's right-click: where a terminal button opens, and taking it off. Buttons are rearranged by dragging them
+ * (js/quickbardrag.js), and added with the row's +.
  * @param {number} i
- * @param {HTMLElement} bar the row, the rail (where it stands upright) or Minimal's strip
  * @param {MouseEvent} e
  */
-function buttonMenu(i, bar, e) {
-  const down = bar === railStrip;
-  const last = state.quickBar.length - 1;
+function buttonMenu(i, e) {
   showMenu([
     ...(state.quickBar[i].kind === QUICK_KIND.profile ? /** @type {MenuEntry[]} */ ([opensInItem(i), SEPARATOR]) : []),
-    { label: down ? 'Move up' : 'Move left', icon: down ? ICONS.chevronUp : ICONS.chevronLeft, disabled: i === 0, action: () => moveInQuickBar(i, i - 1) },
-    { label: down ? 'Move down' : 'Move right', icon: down ? ICONS.chevronDown : ICONS.chevronRight, disabled: i === last, action: () => moveInQuickBar(i, i + 1) },
-    SEPARATOR,
-    { label: 'Add to the Quick bar', icon: ICONS.plus, submenu: addItems },
     { label: 'Remove from the Quick bar', icon: ICONS.trash, danger: true, action: () => removeFromQuickBar(i) },
   ], { x: e.clientX, y: e.clientY });
 }
@@ -259,7 +253,7 @@ for (const el of [strip, railStrip, titleStrip]) {
     const at = /** @type {HTMLElement | null} */ (targetOf(e).closest('[data-quick]'))?.dataset.quick;
     e.preventDefault();
     if (at === undefined) showMenu(addItems(), { x: e.clientX, y: e.clientY });
-    else buttonMenu(Number(at), el, e);
+    else buttonMenu(Number(at), e);
   });
   // A click mustn't take the keyboard from the terminal, as the title bar's buttons don't.
   el.addEventListener('mousedown', e => {

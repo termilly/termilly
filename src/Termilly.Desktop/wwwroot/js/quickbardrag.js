@@ -1,12 +1,13 @@
 // @ts-check
 // Dragging onto and along the Quick bar (js/quickbar.js). A title bar button dragged down onto the row is
 // added there: js/toolbar.js hands the drag over while the pointer is on the row, its group staying where it was, and a
-// copy of the button follows the pointer. A button dragged along the row moves; dragged off it and let go, it goes.
+// copy of the button follows the pointer. A button dragged along the row (the rail's stack, Minimal's strip) moves;
+// dragged off it and let go, it goes.
 
 import { state } from './store.js';
 import { targetOf, swallowNextClick } from './dom.js';
 import { setButtonDrop } from './toolbar.js';
-import { strip, railStrip, toolIcon, showSlot, renderQuickBar, addToQuickBar, moveInQuickBar, removeFromQuickBar, toolKey, toolName, inQuickBar, QUICK_KIND } from './quickbar.js';
+import { strip, railStrip, titleStrip, toolIcon, showSlot, renderQuickBar, addToQuickBar, moveInQuickBar, removeFromQuickBar, toolKey, toolName, inQuickBar, QUICK_KIND } from './quickbar.js';
 
 /** How far the pointer goes with a button held before it drags it instead of clicking it (px). */
 const DRAG_START_PX = 5;
@@ -49,7 +50,8 @@ const dropsIn = (row, x, y) => onRow(row, x, y) && x > DOCK_BAND_PX && y < globa
  * @param {number} y
  */
 function placeAt(row, x, y) {
-  const across = row === strip;
+  // The rail stacks its buttons; the row and Minimal's strip line them up.
+  const across = row !== railStrip;
   const buttons = [.../** @type {NodeListOf<HTMLElement>} */ (row.querySelectorAll('[data-quick]'))];
   const next = buttons.find(b => {
     const r = b.getBoundingClientRect();
@@ -134,4 +136,4 @@ function dragQuickButton(row, e) {
   window.addEventListener('pointercancel', up);
 }
 
-for (const row of [strip, railStrip]) row.addEventListener('pointerdown', e => dragQuickButton(row, e));
+for (const row of [strip, railStrip, titleStrip]) row.addEventListener('pointerdown', e => dragQuickButton(row, e));

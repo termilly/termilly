@@ -1,7 +1,8 @@
 // The Quick bar, where Recently closed was: it and Discovered are there to start with (Discovered's menu holds what the
 // Remote section did, with Add a computer), + adds a new terminal with a profile,
-// a title bar button dragged onto the row is added there while its group stays where it was, a button's right-click
-// moves and removes it, they're kept across a restart, and the rail stacks the same ones with the sidebar closed.
+// a title bar button dragged onto the row is added there while its group stays where it was, a button dragged along the
+// row (or Minimal's strip) moves, its right-click removes it, they're kept across a restart, and the rail stacks the
+// same ones with the sidebar closed.
 // Run with: npm run e2e (on Linux, under Xvfb; see tests/e2e/harness.mjs).
 // Covers: js/quickbar.js js/quickbardrag.js js/discovered.js js/discoveredmenu.js js/toolbar.js js/popups.js css/sidebar.css
 import { test, before, after } from 'node:test';
@@ -245,13 +246,56 @@ step('let go at the window\'s very edge, the group docks there as before instead
   assert.equal(await app.eval(t => t.$('#main-tools').dataset.side), 'top');
 });
 
-step('a button\'s right-click moves it and removes it', async () => {
-  await app.eval((t, row) => t.$(`${row} [data-quick="0"]`).dispatchEvent(new globalThis.MouseEvent('contextmenu', { bubbles: true, cancelable: true })), ROW);
-  await pickMenu(['Move right']);
+/**
+ * Drags a button along a row and lets it go just past another (by their places), as a user rearranges them.
+ * @param {string} row @param {number} from @param {number} past
+ */
+const dragAlong = (row, from, past) => app.eval((t, row, from, past, start) => {
+  const button = t.$(`${row} [data-quick="${from}"]`);
+  const target = t.$(`${row} [data-quick="${past}"]`).getBoundingClientRect();
+  const b = button.getBoundingClientRect();
+  const down = [b.left + b.width / 2, b.top + b.height / 2];
+  // Past the other button's middle, on the row.
+  const up = [target.right - 1, target.top + target.height / 2];
+  const at = ([x, y]) => ({ bubbles: true, cancelable: true, pointerId: 1, button: 0, buttons: 1, clientX: x, clientY: y });
+  button.dispatchEvent(new globalThis.PointerEvent('pointerdown', at(down)));
+  for (const p of [[down[0] + start, down[1]], up]) globalThis.dispatchEvent(new globalThis.PointerEvent('pointermove', at(p)));
+  globalThis.dispatchEvent(new globalThis.PointerEvent('pointerup', at(up)));
+}, row, from, past, DRAG_PAST_PX);
+
+/** The labels of a button's right-click menu, the menu closed again. @param {string} row @param {number} i */
+const buttonMenuLabels = (row, i) => app.eval(async (t, row, i) => {
+  t.$(`${row} [data-quick="${i}"]`).dispatchEvent(new globalThis.MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+  const labels = [...t.$$('.context-menu .menu-row .menu-label')].map(l => l.textContent);
+  (await t.import('popups.js')).closeAll();
+  return labels;
+}, row, i);
+
+step('a button dragged along the row moves there; its right-click only removes it', async () => {
+  await dragAlong(ROW, 0, 1);
   assert.deepEqual((await buttons()).saved.slice(0, 2), ['history', 'tool:todo-button']);
+  const labels = await buttonMenuLabels(ROW, 1);
+  for (const gone of ['Move left', 'Move right', 'Add to the Quick bar']) assert.ok(!labels.includes(gone), `no ${gone}`);
+  assert.ok(labels.includes('Remove from the Quick bar'));
   await app.eval((t, row) => t.$(`${row} [data-quick="1"]`).dispatchEvent(new globalThis.MouseEvent('contextmenu', { bubbles: true, cancelable: true })), ROW);
   await pickMenu(['Remove from the Quick bar']);
   assert.equal((await buttons()).saved.includes('tool:todo-button'), false);
+});
+
+step('in Minimal, a button dragged along the strip\'s Quick bar moves there', async () => {
+  const STRIP = '#title-quick-bar';
+  const setting = patch => app.eval(async (t, p) => (await t.import('preferences.js')).updateSettings('interface', p), patch);
+  await setting({ layout: 'minimal', minimalButtons: 'strip', minimalQuickBar: true });
+  try {
+    await until(() => app.eval((t, s) => t.$$(`${s} [data-quick]`).length > 1 && t.visible(`${s} [data-quick="1"]`), STRIP), 'the strip shows the Quick bar');
+    const before = (await buttons()).saved;
+    await dragAlong(STRIP, 0, 1);
+    assert.deepEqual((await buttons()).saved.slice(0, 2), [before[1], before[0]]);
+    await dragAlong(STRIP, 0, 1);
+    assert.deepEqual((await buttons()).saved, before, 'and back');
+  } finally {
+    await setting({ layout: 'normal' });
+  }
 });
 
 step('with the sidebar closed, the rail stacks the same buttons', async () => {
