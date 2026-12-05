@@ -6,7 +6,7 @@
 // the same ones.
 
 import { state, persist, on, EVENTS, wsById, QUICK_KIND } from './store.js';
-import { showMenu, SEPARATOR, SIDE, HINT_CHECK } from './popups.js';
+import { showMenu, SEPARATOR, SIDE, HINT_CHECK, anchorsRedrawn } from './popups.js';
 import { escapeHtml, badgeHtml, ICONS } from './ui.js';
 import { byId, targetOf } from './dom.js';
 import { newTab } from './panes.js';
@@ -125,6 +125,8 @@ export function renderQuickBar() {
   const buttons = state.quickBar.map(buttonHtml).join('');
   patchHtml(railStrip, buttons);
   patchHtml(titleStrip, buttons);
+  // A menu open from one of them (+, Discovered) stays its tab.
+  for (const bar of [strip, railStrip, titleStrip]) anchorsRedrawn(bar);
 }
 
 /**

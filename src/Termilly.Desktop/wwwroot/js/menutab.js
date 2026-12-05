@@ -27,10 +27,15 @@ const OPEN_BUTTON = `${TOOL}.open`;
  * The Quick bar's buttons and its bars (the sidebar's row, the rail, Minimal's strip): their menus hang as tabs too.
  */
 const QUICK_BUTTON = '.qb-btn, .qb-add';
-const QUICK_BAR = '#quick-bar, #rail-quick-bar, #title-quick-bar';
+// Not the rail: it scrolls, and would cut off the tab's reach to the menu.
+const QUICK_BAR = '#quick-bar, #title-quick-bar';
 /** A menu whose submenus hang from it as its rows' tabs (the Quick bar's + menu), and a row of it. */
 export const BLEND_SUBMENUS = 'blend-subs';
+/** A menu taller than the window, which scrolls (js/popups.js). */
+const SCROLLS = 'scrolls';
 const MENU_ROW = '.menu-row';
+/** @type {Record<string, string>} */
+const OTHER_SIDE = { [SIDE.right]: SIDE.left, [SIDE.left]: SIDE.right };
 
 /** Each tab menu's join (seamBox). */
 const seams = new WeakMap();
@@ -129,7 +134,8 @@ function barOf(anchor) {
   if (!anchor) return null;
   if (anchor.matches(TOOL) && anchor.closest(TOOLBAR)) return anchor.closest(BAR);
   if (anchor.matches(QUICK_BUTTON)) return anchor.closest(QUICK_BAR);
-  return anchor.matches(MENU_ROW) ? anchor.closest(`.${BLEND_SUBMENUS}`) : null;
+  // Not from a menu that scrolls: the row would move away from its submenu, and the menu cut off the tab's reach.
+  return anchor.matches(MENU_ROW) ? anchor.closest(`.${BLEND_SUBMENUS}:not(.${SCROLLS})`) : null;
 }
 
 /**
@@ -153,7 +159,15 @@ export function hangAsTab(el, anchor, side) {
   const button = anchor.getBoundingClientRect();
   // Its size as drawn, between pixels too: offsetWidth and offsetHeight round it, which leaves a seam at the join.
   const { width, height } = el.getBoundingClientRect();
-  const placed = tabPlacement(button, bar.getBoundingClientRect(), { width, height }, { width: view.innerWidth, height: view.innerHeight }, side);
+  const box = bar.getBoundingClientRect();
+  const size = { width, height };
+  const room = { width: view.innerWidth, height: view.innerHeight };
+  let placed = tabPlacement(button, box, size, room, side);
+  // A submenu with no room on its side goes to the other, still joined to its row, as a card would.
+  if (!placed && anchor.matches(MENU_ROW) && OTHER_SIDE[side]) {
+    side = OTHER_SIDE[side];
+    placed = tabPlacement(button, box, size, room, side);
+  }
   if (!placed) return false;
   el.classList.add(TAB_MENU);
   Object.assign(el.dataset, { tabSide: side, tabAlign: placed.align });

@@ -109,6 +109,19 @@ export function placeAgain(el) {
   if (!hangAsTab(el, entry.anchorEl, side)) place(el, entry.anchorEl.getBoundingClientRect(), side);
 }
 
+/**
+ * Puts back what an open popover's button had once it was drawn again in place (js/patchdom.js keeps the element but
+ * gives it the new markup's attributes): marked open, and its menu hung from it again as its tab.
+ * @param {Element} root what was drawn again
+ */
+export function anchorsRedrawn(root) {
+  for (const entry of stack) {
+    if (!entry.anchorEl || !root.contains(entry.anchorEl)) continue;
+    entry.anchorEl.classList.add('open');
+    placeAgain(entry.el);
+  }
+}
+
 /** The popovers whose wheel is kept to them (keepWheel). */
 const wheelKept = new WeakSet();
 
