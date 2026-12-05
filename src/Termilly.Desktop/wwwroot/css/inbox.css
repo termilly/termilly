@@ -79,9 +79,9 @@
 }
 .tool-count[hidden] { display: none; }
 
-/* ---- The notification center (js/inboxpanel.js): docked like the Clipboard (css/panels.css), on the edge side of
-   it. Tabs, then the groups by status (js/inboxgroups.js). ---- */
-.inbox-panel { right: calc(var(--notepad-dock, 0px) + var(--todo-dock, 0px)); width: 470px; }
+/* ---- The notification center (js/inboxpanel.js): a sidebar, docked like the Clipboard (css/panels.css), on the
+   window's edge. Tabs, then the groups by status (js/inboxgroups.js). ---- */
+.inbox-panel { right: 0; width: 470px; }
 .inbox-feed { flex: 1; min-width: 0; min-height: 0; padding: 4px 6px 8px; overflow-y: auto; }
 /* The tabs (js/inboxtabs.js): Needs you's count in amber, Done's and Errors' in grey. */
 .inbox-tabs { margin: 2px 12px 6px; --seg-gap: 18px; }

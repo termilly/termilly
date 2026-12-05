@@ -27,6 +27,7 @@ import { teamAskEntries, teamRowExtraHtml, teamFeedClick, keepTeamDraft } from '
 import { INBOX_TAB, shownTab, tabsHtml, tabCountsOf } from './inboxtabs.js';
 import { OPEN_SETTING, AUTO_OPEN_ACTION, autoOpenButtonHtml } from './inboxautoopen.js';
 import { setSetting } from './preferences.js';
+import { SIDEBAR_DOCK } from './sidebardock.js';
 
 const ACTION = Object.freeze({ clearAll: 'clearAll', close: 'close' });
 /** A row, its main button, a text box in it, and the list of groups. */
@@ -363,7 +364,7 @@ on(EVENTS.openInbox, ({ question, teams = false } = {}) => {
   if (asked) [...panel.querySelectorAll(`${ROW}[data-key]`)].find(r => /** @type {HTMLElement} */ (r).dataset.key === asked.key)?.scrollIntoView({ block: 'nearest' });
 });
 dockRight(panel, {
-  dockVar: '--inbox-dock', minWidth: MIN_WIDTH_PX,
+  dockVar: SIDEBAR_DOCK.inbox, minWidth: MIN_WIDTH_PX,
   resized: scheduleFit,
   dragged: width => { state.inbox.width = width; persist(); },
 });

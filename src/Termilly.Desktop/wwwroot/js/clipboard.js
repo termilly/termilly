@@ -26,6 +26,7 @@ import { copyToNotepadItem, PASTE_TO_NOTEPAD } from './notepad.js';
 import { parentOf } from './filepaths.js';
 import { inEachDocument } from './windows.js';
 import { systemClipboard } from './sysclipboard.js';
+import { SIDEBAR_DOCK } from './sidebardock.js';
 
 /** @typedef {import('./protocol.js').ClipView} Clip */
 
@@ -602,7 +603,7 @@ onHost(HOST.clipClips, m => {
 button.addEventListener('click', () => toggleClips());
 
 dockRight(panel, {
-  dockVar: '--clips-dock', minWidth: MIN_WIDTH_PX, resized: scheduleFit,
+  dockVar: SIDEBAR_DOCK.clips, minWidth: MIN_WIDTH_PX, resized: scheduleFit,
   dragged: width => { state.clips.width = width; persist(); },
 });
 
