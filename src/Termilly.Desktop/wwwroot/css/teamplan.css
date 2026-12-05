@@ -1,5 +1,5 @@
 /* The plan before a run starts (js/teamplan.js, research/mockups/team-plan 2A): written out in place of the Map, with
-   a change to send, Abort and Approve the plan at its foot; and its short card in the notification center. */
+   a change to send, Abort and Approve the plan right below its tasks; and its short card in the notification center. */
 .tm-plan { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .tm-plan-main { flex: 1; min-height: 0; overflow-y: auto; padding: 16px 20px 20px; scrollbar-width: thin; }
 .tm-plan-main > .tm-sum-lab:first-child { margin-top: 0; }
@@ -42,7 +42,7 @@
 .tm-pq-answers { display: flex; flex-wrap: wrap; gap: 6px; }
 .tm-pq-answers .btn.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 18%, transparent); color: var(--text-strong); }
 .tm-pq-answers .field { min-width: 220px; }
-.tm-plan-foot { flex: none; display: flex; align-items: center; gap: 8px; padding: 10px 14px; border-top: 1px solid var(--border); }
+.tm-plan-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
 .tm-plan-foot .tm-reply { flex: 0 1 460px; }
 .tm-plan-foot .tm-abort { margin-left: auto; }
 .tm-abort, .inbox-team-tools [data-danger] { color: var(--danger-text); }

@@ -162,12 +162,19 @@ export function planViewHtml(run, item, draftOf, from = null) {
     ${run.planNote ? `${labHtml('How the Orchestrator would do it')}<div class="tm-pappr">${escapeHtml(run.planNote)}</div>` : ''}
     ${factsHtml(run)}
     ${labHtml('The tasks', howMany(run))}${wholeGoalTask(run) ? oneTaskHtml(run) : run.tasks.map(taskHtml).join('')}
+    ${footHtml(id, draftOf(item.id))}
     ${leftOut.length ? `${labHtml('Not in this plan')}<div class="tm-pout">${leftOut.map(o => `<div>${iconHtml(ICONS.cross)}${escapeHtml(o)}</div>`).join('')}</div>` : ''}
-    ${run.planQuestions?.length ? `${labHtml('Asks you first')}${questionsHtml(run, item, draftOf)}` : ''}</div>
-  <div class="tm-plan-foot"><span class="tm-reply"><input class="field" data-tm-text="${id}" placeholder="A change, or a question about the plan" value="${escapeHtml(draftOf(item.id))}">
-    <button class="btn" data-tm="${TEAM_ACTION.aboutPlan}" data-item="${id}">Send</button></span>
-    <button class="btn tm-abort" data-tm="${TEAM_ACTION.abort}">Abort</button><button class="btn primary" data-tm="${TEAM_ACTION.approve}">Approve the plan</button></div></div>`;
+    ${run.planQuestions?.length ? `${labHtml('Asks you first')}${questionsHtml(run, item, draftOf)}` : ''}</div></div>`;
 }
+
+/**
+ * A change to send, Abort and Approve the plan: right below the tasks, where they're seen, not at the page's foot.
+ * @param {string} id the plan's item, escaped
+ * @param {string} draft what's typed in the change field
+ */
+const footHtml = (id, draft) => `<div class="tm-plan-foot"><span class="tm-reply"><input class="field" data-tm-text="${id}" placeholder="A change, or a question about the plan" value="${escapeHtml(draft)}">
+    <button class="btn" data-tm="${TEAM_ACTION.aboutPlan}" data-item="${id}">Send</button></span>
+    <button class="btn tm-abort" data-tm="${TEAM_ACTION.abort}">Abort</button><button class="btn primary" data-tm="${TEAM_ACTION.approve}">Approve the plan</button></div>`;
 
 /**
  * The plan as the notification center's card shows it: enough to approve from there.

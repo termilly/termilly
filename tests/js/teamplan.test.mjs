@@ -120,3 +120,11 @@ test('From To do opens the list where it can, and is only words in a window of i
   assert.doesNotMatch(away, /data-tm="fromTodo"/);
   assert.doesNotMatch(planViewHtml(iconsRun(), item, () => ''), /From To do/);
 });
+
+test('the change field, Send, Abort and Approve the plan come right below the tasks', () => {
+  const html = planViewHtml(run(), item, () => '');
+  const tasksEnd = html.indexOf('js/notepadexport.js');
+  const foot = html.indexOf('tm-plan-foot');
+  assert.ok(tasksEnd > 0 && foot > tasksEnd, 'after the tasks');
+  assert.ok(foot < html.indexOf('Not in this plan'), 'before what is left out');
+});
