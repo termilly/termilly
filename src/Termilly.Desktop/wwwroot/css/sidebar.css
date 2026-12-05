@@ -273,6 +273,8 @@ button:is(.mc-row, .mc-ws) { width: 100%; text-align: left; }
 .qb-row { display: flex; flex: none; flex-wrap: wrap; align-items: center; gap: 2px; min-width: 0; padding: 6px 8px; border-top: 1px solid var(--border); }
 .qb-btn { position: relative; display: grid; flex: none; place-items: center; width: 30px; height: 28px; border-radius: 6px; color: var(--muted); }
 .qb-btn:hover, .qb-btn.open { background: var(--hover); color: var(--text); }
+/* While a button is dragged along the row, the ones under the pointer stay as they are (js/quickbardrag.js). */
+.qb-dragging .qb-btn:not(.qb-dragged):hover { background: none; color: var(--muted); }
 .qb-btn > svg { width: 16px; height: 16px; stroke-width: 1; }
 .qb-add { flex: none; width: 30px; height: 28px; border: 1px dashed var(--border-strong); border-radius: 6px; opacity: 0; transition: opacity 0.12s; }
 .qb-row:hover .qb-add, .qb-row:focus-within .qb-add, .qb-add.open, .qb-row:not(:has(.qb-btn)) .qb-add { opacity: 1; }

@@ -27,7 +27,7 @@ const ENTER_PX = 6;
 /** A slide's end: the button where the row now puts it. */
 const IN_PLACE = 'none';
 /** The classes a drag draws with (css/sidebar.css). */
-const DRAG_CLASS = Object.freeze({ ghost: 'qb-ghost', dragged: 'qb-dragged', leaving: 'qb-leaving' });
+const DRAG_CLASS = Object.freeze({ ghost: 'qb-ghost', dragged: 'qb-dragged', leaving: 'qb-leaving', dragging: 'qb-dragging' });
 
 /** @type {HTMLElement | null} */
 let ghost = null;
@@ -233,9 +233,12 @@ function dragQuickButton(row, e) {
   /** @param {PointerEvent} ev */
   const move = ev => {
     if (!dragging && Math.hypot(ev.clientX - e.clientX, ev.clientY - e.clientY) < DRAG_START_PX) return;
-    if (!stillHeld()) return;
+    // The row was drawn again under it: the drag is over, the buttons light up again.
+    if (!stillHeld()) return row.classList.remove(DRAG_CLASS.dragging);
     dragging = true;
     button.classList.add(DRAG_CLASS.dragged);
+    // The buttons the pointer passes over don't light up as if it were on them.
+    row.classList.add(DRAG_CLASS.dragging);
     const on = onRow(row, ev.clientX, ev.clientY);
     button.classList.toggle(DRAG_CLASS.leaving, !on);
     if (on) placeHeld(row, button, wouldBe(ev), last);
@@ -246,6 +249,7 @@ function dragQuickButton(row, e) {
     window.removeEventListener('pointerup', up);
     window.removeEventListener('pointercancel', up);
     if (!dragging) return;
+    row.classList.remove(DRAG_CLASS.dragging);
     // The system took the pointer away, or the row changed under it: nothing moves.
     if (ev.type === 'pointercancel' || !stillHeld()) return renderQuickBar();
     swallowNextClick();

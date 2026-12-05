@@ -276,10 +276,13 @@ step('a button dragged along the row takes its new place while still held, as so
     button.dispatchEvent(new globalThis.PointerEvent('pointerdown', at(down)));
     globalThis.dispatchEvent(new globalThis.PointerEvent('pointermove', at(into)));
     const order = [...t.$$(`${row} [data-quick]`)].map(el => el.dataset.quick);
+    // The buttons it passes over don't light up (css/sidebar.css .qb-dragging), only while it's held.
+    const quiet = t.$(row).classList.contains('qb-dragging');
     globalThis.dispatchEvent(new globalThis.PointerEvent('pointerup', at(into)));
-    return order;
+    return { order, quiet, after: t.$(row).classList.contains('qb-dragging') };
   }, ROW, DRAG_PAST_PX);
-  assert.deepEqual(held.slice(0, 2), ['1', '0'], 'the held button already sits after the one it passed');
+  assert.deepEqual(held.order.slice(0, 2), ['1', '0'], 'the held button already sits after the one it passed');
+  assert.deepEqual([held.quiet, held.after], [true, false], 'the others stay unlit while it is held');
   assert.deepEqual((await buttons()).saved.slice(0, 2), [before[1], before[0]]);
   await dragAlong(ROW, 0, 1);
   assert.deepEqual((await buttons()).saved, before, 'and back');
