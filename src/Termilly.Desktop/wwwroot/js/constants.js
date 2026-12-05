@@ -794,6 +794,12 @@ export const SETTING_VALUES = Object.freeze({
     default: 'on',
     all: Object.freeze(['on', 'off']),
   }),
+  askView: Object.freeze({
+    command: 'command',
+    steps: 'steps',
+    default: 'command',
+    all: Object.freeze(['command', 'steps']),
+  }),
   costDisplay: Object.freeze({
     cost: 'cost',
     tokens: 'tokens',

@@ -15,7 +15,7 @@ import { SETTING_VALUES } from '../constants.js';
 import { targetOf } from '../dom.js';
 
 /** The choices of the settings used here (C#'s SettingValues). */
-const { hiddenScrollback, costDisplay, agentLine, agentLimit, prodPaste, logFormat, linkClick, clipLimit, newTerminals } = SETTING_VALUES;
+const { hiddenScrollback, costDisplay, agentLine, askView, agentLimit, prodPaste, logFormat, linkClick, clipLimit, newTerminals } = SETTING_VALUES;
 
 /** Clipboard's rows: keeping copies, from other apps too, after a restart, how many. */
 const clipRows = () => row('Keep copies', 'Paste them again from the Clipboard panel (Ctrl+Shift+X).', toggle('clips.enabled'), { keywords: 'clipboard history copy paste' })
@@ -80,6 +80,8 @@ const agentRows = () => row('Agent integration', 'Claude Code and Codex report w
     seg('agents.costDisplay', [[costDisplay.cost, 'Dollars'], [costDisplay.tokens, 'Tokens'], [costDisplay.off, OFF_LABEL]]), { keywords: 'agent claude cost price dollars tokens spend usage budget' })
   + row('Agent activity line', 'What the agent is doing, under its row in the sidebar.',
     seg('agents.line', [[agentLine.on, 'On'], [agentLine.off, OFF_LABEL]]), { keywords: 'agent claude activity status line sidebar' })
+  + row('Show a command as', 'Steps reads a chain out step by step. Also on the dialog’s switch.',
+    seg('agents.askView', [[askView.command, 'Command'], [askView.steps, 'Steps']]), { keywords: 'agent claude permission ask command steps dialog preview' })
   + row('Where to show background tasks', '',
     flags([['agents.tasksInSidebar', 'Workspace'], ['agents.tasksInBar', 'Terminal bar']]), { keywords: 'background task agent command running review test server sidebar chip bar' })
   + row('Live agents', 'Above this many, idle agents in other workspaces sleep.',

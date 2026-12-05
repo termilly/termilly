@@ -284,6 +284,15 @@ internal static partial class SettingValues
         public static readonly IReadOnlyList<string> All = [On, Off];
     }
 
+    /// <summary>How the permission dialog shows a command an agent asks to run: as written, or read out as steps.</summary>
+    public static class AskView
+    {
+        public const string Command = "command";
+        public const string Steps = "steps";
+        public const string Default = Command;
+        public static readonly IReadOnlyList<string> All = [Command, Steps];
+    }
+
     /// <summary>What an agent's use shows as: dollars, tokens, or nothing.</summary>
     public static class CostDisplay
     {

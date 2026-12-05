@@ -1,0 +1,60 @@
+/* ---- The permission dialog (js/compactpreview.js, js/askhtml.js): Claude Code's warning first when it has one, the
+   command as written or as steps, and the choices stacked with their keys. ---- */
+
+.dialog.cv-preview { --cv-font: var(--mono); display: flex; flex-direction: column; width: 760px; max-height: calc(100vh - 48px); }
+.dialog.cv-preview.warned { border-color: color-mix(in srgb, var(--attention) 45%, var(--border-strong)); }
+
+/* Claude Code's warning: a head of its own, tinted, over the dialog's own head. */
+.ask-warning { display: flex; flex: none; align-items: flex-start; gap: 10px; margin: -18px -20px 12px; padding: 14px 20px;
+  border-bottom: 1px solid color-mix(in srgb, var(--attention) 30%, var(--border)); border-radius: 14px 14px 0 0;
+  background: color-mix(in srgb, var(--attention) 9%, var(--raised)); }
+.ask-warning > svg { flex: none; margin-top: 2px; color: var(--attention); }
+
+.ask-head { display: flex; flex: none; align-items: center; gap: 10px; }
+.ask-head > svg { flex: none; color: var(--muted); }
+.ask-title { flex: 1; min-width: 0; }
+.ask-title h3 { color: var(--text-strong); font-size: 15px; font-weight: 600; }
+.ask-title p { margin: 2px 0 0; color: var(--muted); font-size: 12.5px; line-height: 1.45; overflow-wrap: anywhere; }
+.ask-warning svg, .ask-head svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1; }
+.ask-views { flex: none; --seg-gap: 14px; font-size: 12.5px; }
+.ask-timer { display: inline-flex; flex: none; align-items: center; gap: 5px; padding: 2px 8px; border-radius: 999px;
+  background: color-mix(in srgb, var(--attention) 14%, transparent); color: var(--attention); font: 12px var(--mono); font-variant-numeric: tabular-nums; }
+.ask-timer svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 1.2; }
+.ask-close { display: grid; flex: none; place-items: center; width: 26px; height: 26px; border-radius: 6px; color: var(--muted); }
+.ask-close:hover { background: var(--hover); color: var(--text); }
+.ask-close svg { width: 10px; height: 10px; fill: none; stroke: currentColor; stroke-width: 1.2; }
+
+/* The command or the steps: they scroll, the head and the choices stay. */
+.ask-body { flex: 0 1 auto; min-height: 60px; margin-top: 12px; overflow: auto; }
+.ask-body [hidden] { display: none; }
+.ask-note { margin: 0 0 8px; color: var(--muted); font-size: 12.5px; }
+.ask-code { padding: 8px 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--term-bg); color: var(--term-text);
+  font: 12px/1.5 var(--mono); -webkit-user-select: text; user-select: text; }
+/* A long line wraps, its later rows indented under its start, so the command's own lines stay apart. */
+.ask-line { display: block; padding-left: 3ch; text-indent: -3ch; white-space: pre-wrap; overflow-wrap: anywhere; }
+
+.ask-steps { margin: 0; padding: 0; border: 1px solid var(--border); border-radius: 8px; list-style: none; }
+.ask-steps > li { display: grid; grid-template-columns: 18px 1fr; gap: 10px; padding: 9px 12px; border-top: 1px solid var(--border); }
+.ask-steps > li:first-child { border-top: 0; }
+.ask-steps .ask-steps { margin-top: 8px; }
+.ask-n { padding-top: 1px; color: var(--faint); font: 12px var(--mono); }
+.ask-says { color: var(--text); line-height: 1.6; overflow-wrap: anywhere; }
+.ask-says code { color: var(--text-strong); font: 12px var(--mono); }
+.ask-steps > li.deletes > div > .ask-says { color: var(--danger-text); }
+.ask-chip { display: inline-flex; align-items: center; gap: 4px; padding: 0 6px; border: 1px solid var(--border-strong); border-radius: 5px; font: 12px var(--mono); vertical-align: 1px; }
+.ask-chip svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 1.2; color: var(--muted); }
+.ask-sub { margin-top: 2px; color: var(--muted); font-size: 12px; }
+.ask-steps details { margin-top: 4px; }
+.ask-steps summary { width: fit-content; color: var(--accent); font-size: 12px; cursor: pointer; }
+.ask-steps details .ask-code { margin-top: 6px; }
+
+/* The question and its choices, stacked full width, each with its key on the right. */
+.ask-question { flex: none; margin-top: 14px; color: var(--text); }
+.ask-choices { display: flex; flex: none; flex-direction: column; gap: 6px; margin-top: 8px; }
+.ask-choices .btn { justify-content: space-between; gap: 12px; font-size: inherit; height: auto; min-height: 34px; padding: 6px 12px; white-space: normal; text-align: left; }
+.ask-label { min-width: 0; overflow-wrap: anywhere; }
+.ask-label small { display: block; color: var(--faint); font-size: 12px; font-weight: 400; }
+.ask-choices .btn.primary .ask-label small { color: inherit; opacity: 0.75; }
+.ask-choices kbd { flex: none; min-width: 18px; padding: 0 4px; border: 1px solid var(--border-strong); border-radius: 4px; color: var(--muted); font: 11px var(--mono); text-align: center; }
+.ask-choices .btn.primary:hover { background: var(--accent); }
+.ask-body:empty { display: none; }

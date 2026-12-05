@@ -113,7 +113,7 @@ const SHORTENED = /^\[… \d+ lines?\]/;
  * Lines without the blank ones at either end, and without the indent they all share.
  * @param {string[]} lines
  */
-function dedent(lines) {
+export function dedent(lines) {
   const from = lines.findIndex(line => line.trim());
   if (from < 0) return [];
   const kept = lines.slice(from, lines.findLastIndex(line => line.trim()) + 1);
@@ -146,9 +146,15 @@ const SHORTENED_NOTE = '(The agent left lines out of this prompt. Its terminal c
  */
 export function previewLines(menu) {
   const lines = menu.prompt?.length ? menu.prompt : [menu.title, ...(menu.context.length ? ['', ...menu.context] : [])];
-  const notes = [...(menu.cut ? [CUT_NOTE] : []), ...(menu.shortened ? [SHORTENED_NOTE] : [])];
+  const notes = previewNotes(menu);
   return notes.length ? [...notes, '', ...lines] : lines;
 }
+
+/**
+ * What the menu's prompt lacks, said first in its preview: its start, or lines the agent left out.
+ * @param {Menu} menu
+ */
+export const previewNotes = menu => [...(menu.cut ? [CUT_NOTE] : []), ...(menu.shortened ? [SHORTENED_NOTE] : [])];
 
 /**
  * Where the prompt above a menu starts: the line after its rule (Claude Code draws one; blank lines inside the

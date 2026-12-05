@@ -1,37 +1,96 @@
 // @ts-check
-// A compact view card's preview (js/compact.js): all the question the agent waits on says (the whole command, the
-// diff, the plan), in a dialog with its choices, where the card shows only the lines nearest its question.
+// A compact view card's preview (js/compact.js), also the notification center's (js/inboxpreview.js): all the
+// question the agent waits on says, in a dialog with its choices. A command is shown whole again, or read out as steps
+// (the Command / Steps switch, which is Settings › Terminal › Agents' "Show a command as"); Claude Code's warning comes
+// first and makes refusing the default; its countdown runs on. Other prompts show their lines.
 
 import { modal } from './dialogs.js';
-import { escapeHtml } from './ui.js';
 import { targetOf } from './dom.js';
-import { previewLines, choiceHtml, menuKey } from './compactcard.js';
+import { state } from './store.js';
+import { updateSettings } from './preferences.js';
+import { SETTING_VALUES } from './constants.js';
+import { menuKey } from './compactcard.js';
+import { readAsk } from './askprompt.js';
+import { headHtml, bodyHtml, choicesHtml, defaultChoice, clockText } from './askhtml.js';
 
-/** The dialog's class (statusbar.css styles it). */
+/** The dialog's class (askdialog.css styles it). */
 const DIALOG_CLASS = 'cv-preview';
 /** Its choice buttons: data-choice holds the key that picks it. */
 const CHOICE = '[data-choice]';
+const SETTINGS_GROUP = 'agents';
+const TICK_MS = 1000;
+
+/** How commands show now: as written, or as steps. */
+const askView = () => (SETTING_VALUES.askView.all.includes(state.settings.agents.askView) ? state.settings.agents.askView : SETTING_VALUES.askView.default);
 
 /**
- * Shows the preview; a choice picked in it (a click, or Enter on it: data-no-enter keeps the dialog's Enter off it)
- * closes it and is passed on (the caller checks the agent still waits on this question).
+ * Shows the preview; a choice picked in it (a click, Enter on the lit one, or its key) closes it and is passed on
+ * (the caller checks the agent still waits on this question).
  * @param {import('./compactcard.js').Menu} menu
  * @param {string} name the agent's short name
  * @param {(key: string) => void} pick
  */
 export function showPreview(menu, name, pick) {
-  const choices = menuKey(menu) ? menu.choices.map(choiceHtml).join('') : '';
-  return modal(DIALOG_CLASS, `
-    <h3>${escapeHtml(name)} asks</h3>
-    <pre class="cv-preview-text">${escapeHtml(previewLines(menu).join('\n'))}</pre>
-    ${choices ? `<div class="cv-choices" data-no-enter>${choices}</div>` : ''}
-    <div class="dialog-actions"><button class="btn" data-cancel autofocus>Close</button></div>`, (dialog, close) => {
+  const ask = readAsk(menu);
+  const choices = menuKey(menu) ? menu.choices : [];
+  const html = `${headHtml(ask, name)}<div class="ask-body">${bodyHtml(ask)}</div>`
+    + (choices.length ? choicesHtml(menu.title, choices, defaultChoice(ask, choices)) : '');
+  /** @type {ReturnType<typeof setInterval> | undefined} */
+  let timer;
+  const shown = modal(DIALOG_CLASS, html, (dialog, close) => {
+    dialog.classList.toggle('warned', !!ask.warning);
+    showView(dialog, askView());
+    timer = countdown(dialog, ask.blockIn);
     dialog.addEventListener('click', e => {
+      const view = /** @type {HTMLElement | null} */ (targetOf(e).closest('[data-view]'));
+      if (view) {
+        updateSettings(SETTINGS_GROUP, { askView: view.dataset.view });
+        showView(dialog, askView());
+        return;
+      }
       const choice = /** @type {HTMLElement | null} */ (targetOf(e).closest(CHOICE));
       if (!choice) return;
       close(null);
       pick(choice.dataset.choice ?? '');
     });
-    return { submit: () => close(null) };
+    return { submit: () => close(null), key: e => pickByKey(e, choices, key => { close(null); pick(key); }) };
   });
+  shown.finally(() => clearInterval(timer));
+  return shown;
+}
+
+/**
+ * A choice's key pressed in the dialog picks it.
+ * @param {KeyboardEvent} e
+ * @param {import('./compactcard.js').MenuChoice[]} choices
+ * @param {(key: string) => void} picked
+ */
+function pickByKey(e, choices, picked) {
+  if (e.ctrlKey || e.altKey || e.metaKey || !choices.some(c => c.key === e.key)) return false;
+  picked(e.key);
+  return true;
+}
+
+/**
+ * Shows the command as written or as steps, and lights that one on the switch.
+ * @param {HTMLElement} dialog
+ * @param {string} view
+ */
+function showView(dialog, view) {
+  for (const part of dialog.querySelectorAll('[data-shows]')) /** @type {HTMLElement} */ (part).hidden = /** @type {HTMLElement} */ (part).dataset.shows !== view;
+  for (const button of dialog.querySelectorAll('[data-view]')) button.classList.toggle('on', /** @type {HTMLElement} */ (button).dataset.view === view);
+}
+
+/**
+ * Counts the time left down, from what the prompt said when it was read.
+ * @param {HTMLElement} dialog
+ * @param {number | null} blockIn
+ */
+function countdown(dialog, blockIn) {
+  if (blockIn === null) return undefined;
+  const ends = Date.now() + blockIn * TICK_MS;
+  return setInterval(() => {
+    const left = Math.max(0, Math.round((ends - Date.now()) / TICK_MS));
+    for (const el of dialog.querySelectorAll('[data-left]')) el.textContent = clockText(left);
+  }, TICK_MS);
 }

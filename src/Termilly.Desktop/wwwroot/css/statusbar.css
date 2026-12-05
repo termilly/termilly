@@ -175,10 +175,6 @@ button.sb-item:hover, button.sb-item.open { background: var(--hover); color: var
 .cv-choice, .cv-card .cv-open-terminal, .cv-card .cv-preview-btn { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; min-height: 26px; padding: 3px 10px; border: 1px solid var(--border-strong); border-radius: 6px; color: var(--text); font-size: .92em; text-align: left; }
 .cv-choice:hover, .cv-card .cv-open-terminal:hover, .cv-card .cv-preview-btn:hover { background: var(--hover); }
 .cv-card .cv-preview-btn { margin-left: auto; border-color: transparent; color: var(--muted); }
-/* The card's preview (js/compactpreview.js): all the prompt says, as the terminal draws it. */
-.dialog.cv-preview { --cv-font: var(--mono); display: flex; flex-direction: column; width: 760px; max-height: calc(100vh - 48px); }
-.cv-preview-text { flex: 0 1 auto; min-height: 60px; margin: 12px 0; padding: 8px 10px; overflow: auto; border-radius: 6px; background: var(--term-bg); color: var(--term-text); font: 12px/1.45 var(--mono); white-space: pre; -webkit-user-select: text; user-select: text; }
-.dialog.cv-preview .dialog-actions { margin-top: 14px; }
 .cv-choice.picked { border-color: var(--accent); }
 /* The choice the arrow keys are on (compactcardkeys.js): it alone is lit, over the agent's own pointer. */
 .cv-choice.keyed { border-color: var(--accent); background: var(--accent-fill); }

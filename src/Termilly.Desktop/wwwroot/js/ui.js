@@ -304,6 +304,10 @@ export const ICONS = {
   // A box with an arrow out of its corner: open something outside Termilly.
   launch: '<svg viewBox="0 0 16 16"><path d="M7.5 3.5h-4v9h9v-4M9.5 3.5h3v3M12.5 3.5l-5 5"/></svg>',
   monitor: '<svg viewBox="0 0 16 16"><rect x="1.5" y="2.5" width="13" height="8.5" rx="1.5"/><path d="M5.5 13.5h5M8 11v2.5"/></svg>',
+  /** A triangle with "!": the agent itself warns about what it asks. */
+  warning: '<svg viewBox="0 0 16 16"><path d="M8.5 2.5l6 11h-12z"/><path d="M8.5 6.5v3.5"/><rect x="8" y="11" width="1" height="1" fill="currentColor" stroke="none"/></svg>',
+  /** A clock: time left. */
+  clock: '<svg viewBox="0 0 16 16"><circle cx="8.5" cy="8.5" r="5.5"/><path d="M8.5 5.5v3.5h2.5"/></svg>',
 };
 
 /**

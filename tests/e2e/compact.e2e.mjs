@@ -261,9 +261,10 @@ test('a prompt taller than the screen keeps its choices, and Preview shows all o
   assert.ok(rows < tall.length, 'the prompt is taller than the terminal');
   await app.click('.cv-preview-btn');
   await app.waitFor('.cv-preview .cv-preview-text');
-  const text = await app.text('.cv-preview-text');
-  assert.ok(text.startsWith(question), text.slice(0, 80));
-  assert.ok(text.includes('$ step 0') && text.trimEnd().endsWith('$ step 69'));
+  // Codex's title under the dialog's own, and its whole command, from its "$ " on.
+  assert.equal(await app.text('.cv-preview .ask-title p'), question);
+  const text = await app.text('.cv-preview [data-shows="command"] .cv-preview-text');
+  assert.ok(text.startsWith('step 0') && text.trimEnd().endsWith('$ step 69'), text.slice(0, 80));
   await app.click('.cv-preview .cv-choice[data-choice="3"]');
   await app.waitFor('.cv-preview', { gone: true });
   await received(app, '3');

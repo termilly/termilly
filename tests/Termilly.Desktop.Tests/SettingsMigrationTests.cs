@@ -166,6 +166,18 @@ public sealed class SettingsMigrationTests : IDisposable
     }
 
     [Theory]
+    [InlineData("steps", "steps")]
+    [InlineData("command", "command")]
+    [InlineData("diagram", "command")]
+    public void The_permission_dialog_shows_a_command_as_written_unless_steps_is_picked(string saved, string expected)
+    {
+        var values = JsonElement.Parse($$"""{ "askView": "{{saved}}" }""");
+
+        Assert.Equal(expected, new AppSettings().WithGroup("agents", values).Agents.AskView);
+        Assert.Equal(SettingValues.AskView.Command, new AppSettings().Agents.AskView);
+    }
+
+    [Theory]
     [InlineData("""{ }""", SettingValues.TabMark.Line)]
     [InlineData("""{ "tabMark": "joined" }""", SettingValues.TabMark.Joined)]
     [InlineData("""{ "tabMark": "thick" }""", SettingValues.TabMark.Line)]

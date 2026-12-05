@@ -301,6 +301,8 @@ interface AgentSettings {
   tasksInSidebar: boolean;
   /** An agent's background tasks as a chip in its terminal's bar, which lists them. */
   tasksInBar: boolean;
+  /** The permission dialog shows a command as written, or as steps (js/compactpreview.js). */
+  askView: string;
 }
 
 /** The change preview (Changes/, js/preview.js): where it opens, what it compares, and how it shows a change. */
