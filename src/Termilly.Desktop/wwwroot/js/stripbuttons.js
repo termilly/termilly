@@ -32,8 +32,8 @@ const left = find(titlebar, '.tb-left');
 const right = find(titlebar, '.tb-right');
 const holder = document.createElement('div');
 holder.className = 'mini-tools';
-// After "needs you", before the window's buttons (on macOS they're on the left).
-find(right, '.mini-needs').after(holder);
+// Before the window's buttons (on macOS they're on the left); js/minimal.js puts "needs you" before it afterwards.
+right.prepend(holder);
 const more = document.createElement('button');
 more.className = 'tool mini-more';
 more.title = 'More';
@@ -55,6 +55,8 @@ export function showStripButtons(on) {
   if (on === strip.on) return fit();
   strip.on = on;
   setStripHost(on ? { el: holder, side: DOCK_SIDE.top } : null);
+  // What js/minimal.js added to the strip after this module ran is watched from here on.
+  if (on) for (const el of [...left.children, ...right.children]) resized.observe(el);
   // Given back, none stays in More (fit puts back only those still in the strip).
   for (const el of document.querySelectorAll(`.${IN_MORE}`)) el.classList.remove(IN_MORE);
   fit();
@@ -63,17 +65,22 @@ export function showStripButtons(on) {
 /** The buttons that can go into More, last first: the main group's, not one showing a count. */
 function candidates() {
   const tools = /** @type {HTMLElement[]} */ ([...byId(MAIN_TOOLS).querySelectorAll(':scope > .tool:not(.mini-more)')]);
-  return tools.reverse().filter(el => el !== strip.kept && !el.querySelector('.tool-count:not([hidden])'));
+  return tools.reverse().filter(el => !el.hidden && el !== strip.kept && !el.querySelector('.tool-count:not([hidden])'));
 }
 
-/** Whether the strip's two sides need more room than it has. */
-const crowded = () => left.scrollWidth + right.scrollWidth + SLACK_PX > titlebar.clientWidth;
+/** Whether the strip's two sides need more room than it has, inside its padding and the gap between them. */
+function crowded() {
+  const style = getComputedStyle(titlebar);
+  const room = titlebar.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight) - (parseFloat(style.columnGap) || 0);
+  return left.scrollWidth + right.scrollWidth + SLACK_PX > room;
+}
 
 /** Puts back every button, then sends the last ones into More until the strip has room. */
 function fit() {
   for (const el of holder.querySelectorAll(`.${IN_MORE}`)) el.classList.remove(IN_MORE);
   more.hidden = true;
-  if (!strip.on) return;
+  // Out of the strip, More goes too, so nothing else counts it as a title bar button.
+  if (!strip.on) return more.remove();
   const main = byId(MAIN_TOOLS);
   if (more.parentElement !== main) main.append(more);
   for (const el of candidates()) {
@@ -86,17 +93,19 @@ function fit() {
 /** What went into More, in the strip's order, each as its own button would act. @returns {MenuEntry[]} */
 function moreItems() {
   const gone = /** @type {HTMLElement[]} */ ([...holder.querySelectorAll(`.tool.${IN_MORE}`)]);
-  return gone.map(el => ({
-    label: toolName(el), icon: toolIcon(el), action: () => {
-      // Picked, it comes back into the strip in place of another, so what it opens hangs from it.
-      strip.kept = el;
-      fit();
-      el.click();
-    },
-  }));
+  return gone.map(el => ({ label: toolName(el), icon: toolIcon(el), action: () => el.click() }));
 }
 
-more.addEventListener('click', () => showMenu(moreItems(), more));
+more.addEventListener('click', () => showMenu(moreItems(), more, { refocus: () => more.focus() }));
+
+// A button in More that's clicked (from More, or by the Quick bar's copy of it) comes back into the strip first, in
+// place of another, so what it opens hangs from it rather than from nothing.
+holder.addEventListener('click', e => {
+  const el = /** @type {HTMLElement | null} */ (targetOf(e).closest(`.tool.${IN_MORE}`));
+  if (!el) return;
+  strip.kept = el;
+  fit();
+}, true);
 
 /** @param {Record<string, unknown>} change */
 const setInterface = change => updateSettings(INTERFACE, change);
@@ -116,6 +125,10 @@ titlebar.addEventListener('contextmenu', e => {
   showMenu(stripMenu(), { x: e.clientX, y: e.clientY });
 });
 
-new ResizeObserver(() => fit()).observe(titlebar);
-// A count that shows or goes changes which buttons may go into More.
-new MutationObserver(() => fit()).observe(holder, { subtree: true, attributes: true, attributeFilter: ['hidden'] });
+// The window's width, and what else in the strip grows or shrinks (the Quick bar, "needs you", Set aside, the name).
+const resized = new ResizeObserver(() => fit());
+for (const el of [titlebar, ...left.children, ...right.children]) resized.observe(el);
+// A count or a button that shows or goes changes which buttons may go into More; More's own showing (fit's) doesn't.
+new MutationObserver(records => {
+  if (records.some(r => r.target !== more)) fit();
+}).observe(holder, { subtree: true, attributes: true, attributeFilter: ['hidden'] });

@@ -76,6 +76,16 @@ step('a narrow window sends the last buttons into More, and a wide one brings th
   assert.equal(items.length, tight.inMore.length, 'More lists each one gone into it');
   await app.screenshot('03-more');
   await app.key('.context-menu', 'Escape');
+  assert.ok(await app.eval(() => globalThis.document.activeElement?.classList.contains('mini-more')), 'Escape puts the keyboard back on More');
+  // One picked from More comes back into the strip, in place of another, and acts.
+  const picked = tight.inMore[0];
+  await app.click('#titlebar .mini-more');
+  await app.waitFor('.context-menu');
+  await app.click('.context-menu .menu-row');
+  await until(async () => !(await strip()).inMore.includes(picked), 'the one picked back in the strip');
+  assert.ok((await strip()).fits, 'still fits');
+  await app.screenshot('04-picked');
+  await app.eval(() => globalThis.document.dispatchEvent(new globalThis.KeyboardEvent('keydown', { key: 'Escape', bubbles: true })));
   await narrow(null);
   await until(async () => !(await strip()).more, 'More goes');
   assert.deepEqual((await strip()).inMore, [], 'all came back');
