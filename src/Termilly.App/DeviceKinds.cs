@@ -2,7 +2,7 @@ namespace Termilly.Desktop;
 
 /// <summary>
 /// What kind of computer one is, for its icon in the sidebar (js/machines.js): found by each computer itself
-/// (<see cref="DeviceKind.Of"/>) and sent to the computers paired with it. The user can pick another by hand.
+/// (<see cref="DeviceKind.Of"/>) and sent to the computers paired with it. One that found none can be picked by hand.
 /// </summary>
 internal static class DeviceKinds
 {
@@ -12,7 +12,7 @@ internal static class DeviceKinds
     public const string Server = "server";
     /// <summary>A machine rented from a cloud (its maker says so: Amazon EC2, Hetzner, Google…).</summary>
     public const string Cloud = "cloud";
-    /// <summary>Nothing said which: the plain computer icon.</summary>
+    /// <summary>Nothing said which: shown as a desktop, and the only kind the user can pick another for.</summary>
     public const string Unknown = "unknown";
 
     public static readonly IReadOnlyList<string> All = [Desktop, Laptop, Server, Cloud, Unknown];

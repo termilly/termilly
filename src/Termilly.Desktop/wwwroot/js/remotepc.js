@@ -578,7 +578,7 @@ function closeItem(pc, what, action) {
 function computerMenu(pc, e) {
   showMenu([
     ...(pc.online ? /** @type {MenuEntry[]} */ ([newWorkspaceItem(pc), SEPARATOR]) : []),
-    kindMenu(pc.id, stateOf(pc).device), SEPARATOR,
+    ...kindMenu(pc.id, stateOf(pc).device),
     { label: 'Forget this computer', icon: ICONS.trash, danger: true, action: async () => {
       if (await confirmDialog({ title: `Forget ${pc.name}?`, body: 'Its terminals open here close. Pair it again with a new code.', confirm: 'Forget' })) send(PAGE.pcRemove, { id: pc.id });
     } },

@@ -503,7 +503,7 @@ list.addEventListener('contextmenu', e => {
   e.preventDefault();
   if (onRunMenu(e)) return;
   if (targetOf(e).closest('[data-machine]')) {
-    showMenu([kindMenu(THIS_PC), SEPARATOR, { label: 'Add a computer', icon: ICONS.plus, action: addComputer }], { x: e.clientX, y: e.clientY });
+    showMenu([...kindMenu(THIS_PC), { label: 'Add a computer', icon: ICONS.plus, action: addComputer }], { x: e.clientX, y: e.clientY });
     return;
   }
   const tabRow = /** @type {HTMLElement | null} */ (targetOf(e).closest('[data-tab]'));
