@@ -158,6 +158,12 @@ step('+ › Snippet lists snippets under where they come from, with their comman
     };
   });
   assert.deepEqual(placed, { beside: true, inside: true, reachable: true });
+  // As the title bar's menus do: + becomes the + menu's tab, and the Snippet row the list's, each one outline.
+  const blended = await app.eval((t, row) => ({
+    plus: !!t.$(`${row} [data-quick-add].menu-tab`) && !!t.$('.context-menu.tab-menu'),
+    snippet: !!t.$('.context-menu .menu-row.menu-tab') && t.$('.qs-pop').classList.contains('tab-menu'),
+  }), ROW);
+  assert.deepEqual(blended, { plus: true, snippet: true });
   await app.click('.qs-row');
   await until(async () => !(await buttons()).saved.includes('snippet:Say hello'), 'the snippet off again');
   await app.key('.qs-pop input', 'Escape');
