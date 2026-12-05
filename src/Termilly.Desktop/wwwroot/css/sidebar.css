@@ -80,7 +80,33 @@ body[data-sidebar="rail"] .side-rail { opacity: 1; pointer-events: auto; }
 
 .side-list { flex: 1; padding: 0 6px 6px; overflow-y: auto; }
 
-/* A place's environment (prod, staging) in Discovered's menu (js/discovered.js). */
+/*
+ * Discovered's list (js/discoveredmenu.js): the find box and Add a computer stay put; Pinned and the rest scroll each on
+ * their own. Never taller than the window: the rest gives up room first, Pinned keeps two rows and the rest three.
+ */
+.dc-pop { display: flex; flex-direction: column; width: 260px; max-height: calc(100vh - 64px); padding: 0 5px 5px; }
+.dc-pop[hidden] { display: none; }
+.dc-pop .bp-search { flex: none; margin: 6px 1px 4px; }
+.dc-head { display: flex; flex: none; align-items: center; justify-content: space-between; padding: 7px 8px 3px; color: var(--faint); font-size: 10.5px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; }
+.dc-head[hidden] { display: none; }
+.dc-count { font-weight: 500; letter-spacing: 0; }
+.dc-list { min-height: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--border-strong) transparent; }
+.dc-list[hidden] { display: none; }
+.dc-pinned { flex: 0 1 auto; min-height: 60px; max-height: 150px; }
+.dc-rest { flex: 1 1 auto; min-height: 90px; }
+/* A kind's heading stays at the top of the rest while its places scroll under it. */
+.dc-kind { position: sticky; top: 0; z-index: 1; background: var(--raised); }
+.dc-row { cursor: default; }
+.dc-row.sel { background: var(--hover); }
+.dc-row .menu-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dc-empty { padding: 8px; color: var(--faint); font-size: 12px; }
+/* The pin shows on the row under the pointer, and stays lit on a pinned place. Drawn at 12px in a 16px box. */
+.dc-pin { display: grid; place-items: center; width: 16px; height: 16px; border-radius: 4px; color: var(--muted); opacity: 0; }
+.dc-row.sel .dc-pin, .dc-pin.on { opacity: 1; }
+.dc-pin.on { color: var(--accent); }
+.dc-pin:hover { background: var(--border); color: var(--text); }
+.dc-pin svg { width: 12px; height: 12px; stroke-width: 1.2; }
+/* A place's environment (prod, staging) in Discovered's list. */
 .rm-env {
   padding: 0 5px; border-radius: 4px; font-size: 10.5px; line-height: 16px;
   background: color-mix(in srgb, var(--env) 18%, transparent); color: color-mix(in srgb, var(--env) 80%, var(--text));

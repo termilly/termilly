@@ -13,7 +13,8 @@ import { newTab } from './panes.js';
 import { openPalette, PALETTE_VIEW } from './palette.js';
 import { allSnippets, runSnippet } from './snippets.js';
 import { workspaceSwatch } from './workspacelist.js';
-import { discoveredItems, discoveredCount, DISCOVERED_ICON } from './discovered.js';
+import { discoveredCount, DISCOVERED_ICON, DISCOVERED } from './discovered.js';
+import { openDiscovered } from './discoveredmenu.js';
 import { addComputer } from './remotepc.js';
 import { patchHtml } from './patchdom.js';
 
@@ -60,7 +61,7 @@ export const toolIcon = el => el.querySelector('svg')?.outerHTML ?? '';
 /** @param {QuickButton} sc @returns {QuickView | null} null when what it stands for is gone (a profile removed) */
 function viewOf(sc) {
   if (sc.kind === QUICK_KIND.history) return { name: 'Recently closed', icon: ICONS.history, run: () => openPalette({ filter: PALETTE_VIEW.closed }) };
-  if (sc.kind === QUICK_KIND.discovered) return { name: `Discovered: ${discoveredCount()} places`, icon: DISCOVERED_ICON, run: openDiscovered };
+  if (sc.kind === QUICK_KIND.discovered) return { name: `${DISCOVERED}: ${discoveredCount()} places`, icon: DISCOVERED_ICON, run: showDiscovered };
   if (sc.kind === QUICK_KIND.snippet) return { name: `Run ${sc.id}`, icon: ICONS.play, run: () => runPinned(sc) };
   if (sc.kind === QUICK_KIND.profile) {
     const profile = state.profiles.find(p => p.id === sc.id);
@@ -75,11 +76,11 @@ function viewOf(sc) {
 }
 
 /**
- * Discovered's menu, by its button: the places found, then Add a computer (another Termilly, paired).
+ * Discovered's list, by its button: above it in the row, beside it in the rail.
  * @param {HTMLElement} button
  */
-function openDiscovered(button) {
-  showMenu(discoveredItems([{ label: 'Add a computer', icon: ICONS.plus, action: addComputer }]), button, { side: button.closest(`#${railStrip.id}`) ? SIDE.right : SIDE.above });
+function showDiscovered(button) {
+  openDiscovered(button, { side: railStrip.contains(button) ? SIDE.right : SIDE.above, addComputer });
 }
 
 /**
@@ -184,7 +185,7 @@ function addItems() {
     { label: 'Title bar button', icon: ICONS.plus, submenu: () => titleBarButtons().map(el => choice({ kind: QUICK_KIND.tool, id: toolKey(el) }, toolName(el), toolIcon(el))) },
     SEPARATOR,
     choice({ kind: QUICK_KIND.history }, 'Recently closed', ICONS.history),
-    choice({ kind: QUICK_KIND.discovered }, 'Discovered', DISCOVERED_ICON),
+    choice({ kind: QUICK_KIND.discovered }, DISCOVERED, DISCOVERED_ICON),
   ];
 }
 

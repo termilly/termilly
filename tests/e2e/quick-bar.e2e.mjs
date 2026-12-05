@@ -3,7 +3,7 @@
 // a title bar button dragged onto the row is added there while its group stays where it was, a button's right-click
 // moves and removes it, they're kept across a restart, and the rail stacks the same ones with the sidebar closed.
 // Run with: npm run e2e (on Linux, under Xvfb; see tests/e2e/harness.mjs).
-// Covers: js/quickbar.js js/quickbardrag.js js/discovered.js js/toolbar.js css/sidebar.css
+// Covers: js/quickbar.js js/quickbardrag.js js/discovered.js js/discoveredmenu.js js/toolbar.js css/sidebar.css
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { startApp } from './harness.mjs';
@@ -63,10 +63,39 @@ step('Recently closed and Discovered are there to start with, in the row at the 
   await app.key('.palette input', 'Escape');
 });
 
-step('Discovered opens a menu of the places found, ending with Add a computer', async () => {
+/** What Discovered's list shows: its pinned places and the rest, by name. */
+const discovered = () => app.eval(t => ({
+  pinned: [...t.$$('.dc-pinned .dc-row .menu-label')].map(l => l.textContent),
+  rest: [...t.$$('.dc-rest .dc-row .menu-label')].map(l => l.textContent),
+  kinds: [...t.$$('.dc-rest .dc-kind')].map(h => h.firstChild?.textContent),
+}));
+
+step('Discovered lists every place found once, by kind, with the find box ready and Add a computer at the end', async () => {
+  await app.eval(async t => {
+    const { state, emit, EVENTS } = await t.import('store.js');
+    for (const name of ['optiplex', 'mac', 'mac-intel']) state.profiles.push({ id: `e2e-ssh-${name}`, name, source: 'ssh', tags: [] });
+    state.profiles.push({ id: 'e2e-serial-com1', name: 'COM1', source: 'serial', tags: [] });
+    emit(EVENTS.profiles);
+  });
   await app.click(`${ROW} [data-quick="1"]`);
-  await until(() => app.eval(t => [...t.$$('.context-menu .menu-label')].some(l => l.textContent === 'Add a computer')), 'Add a computer in the menu');
-  await app.key('.context-menu', 'Escape');
+  await until(() => app.eval(t => t.visible('.dc-pop')), 'the list open');
+  assert.deepEqual(await discovered(), { pinned: [], rest: ['mac', 'mac-intel', 'optiplex', 'COM1'], kinds: ['SSH hosts', 'Serial & consoles'] });
+  assert.equal(await app.eval(t => globalThis.document.activeElement === t.$('.dc-pop input')), true, 'the find box has the keyboard');
+  assert.equal(await app.eval(t => t.reachable('.dc-pop [data-dc="add"]')), true, 'Add a computer can be reached');
+});
+
+step('a row\'s pin moves it to Pinned, and typing finds a place in either group', async () => {
+  await app.eval(t => [...t.$$('.dc-rest .dc-row')].find(r => r.querySelector('.menu-label').textContent === 'optiplex').querySelector('[data-dc="pin"]').click());
+  await until(async () => (await discovered()).pinned.includes('optiplex'), 'optiplex pinned');
+  assert.deepEqual((await discovered()).rest, ['mac', 'mac-intel', 'COM1']);
+  await app.eval(t => {
+    const input = t.$('.dc-pop input');
+    input.value = 'intel';
+    input.dispatchEvent(new globalThis.Event('input'));
+  });
+  assert.deepEqual(await discovered(), { pinned: [], rest: ['mac-intel'], kinds: ['SSH hosts'] });
+  await app.key('.dc-pop input', 'Escape');
+  await until(() => app.eval(t => !t.visible('.dc-pop')), 'the list closed');
 });
 
 step('+ adds a new terminal with a profile, which opens one with it', async () => {
