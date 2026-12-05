@@ -126,6 +126,21 @@ export function inCodeBlock(text, at) {
 }
 
 /**
+ * The fenced code block Code block takes off here: the one selected with its fences (whole), or the one the selection
+ * lies inside, between them. Null elsewhere: Code block then puts one in.
+ * @param {string} text @param {number} start @param {number} end
+ */
+export function fencedAt(text, start, end) {
+  const { from, to, lines } = linesOf(text, start, end);
+  const last = lineStart(text, to);
+  const blocks = codeBlocks(text).filter(block => block.fenced);
+  const selected = lines.length >= 2 ? blocks.find(block => block.open === from && block.close === last) : undefined;
+  if (selected) return { block: selected, whole: true };
+  const around = blocks.find(block => block.open < from && to < block.close);
+  return around ? { block: around, whole: false } : null;
+}
+
+/**
  * A fence for a block holding these lines: longer than any backtick fence in them, so theirs stay code.
  * @param {string[]} lines
  */
@@ -160,11 +175,9 @@ function unfence(text, block, start, end) {
 export function toggleCodeBlock(text, start, end) {
   const { from, to, lines } = linesOf(text, start, end);
   const last = lineStart(text, to);
-  const blocks = codeBlocks(text).filter(block => block.fenced);
-  const selected = lines.length >= 2 ? blocks.find(block => block.open === from && block.close === last) : undefined;
-  if (selected) return unfence(text, selected, lineEnd(text, from) + 1, last - 1);
-  const around = blocks.find(block => block.open < from && to < block.close);
-  if (around) return unfence(text, around, start, end);
+  const fenced = fencedAt(text, start, end);
+  if (fenced?.whole) return unfence(text, fenced.block, lineEnd(text, from) + 1, last - 1);
+  if (fenced) return unfence(text, fenced.block, start, end);
   const body = lines.join(LF);
   if (lines.length === 1 && isBlank(body)) {
     return insertBlock(text, from, to, FENCE + LF + LF + FENCE, FENCE.length + 1, FENCE.length + 1);

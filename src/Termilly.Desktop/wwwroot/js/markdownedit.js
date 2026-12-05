@@ -8,7 +8,7 @@
 
 import { LF, lineStart, lineEnd, linesOf, isBlank, runOf, partsOf, marksOnLine, listOf, LIST_KIND, insertBlock } from './markdownlines.js';
 import { toggleCodeBlock, inCodeBlock } from './markdownblocks.js';
-import { toggleCode } from './markdowncode.js';
+import { toggleCode, spansIn } from './markdowncode.js';
 
 /** The format row's commands (each a button, a More item or a key). */
 export const MD_COMMAND = Object.freeze({
@@ -84,12 +84,39 @@ function marked(mark, run) {
  * @param {string} text @param {number} open @param {number} close @param {string} mark
  */
 function paired(text, open, close, mark) {
-  // A list's own mark (the * of "* item") is no emphasis.
-  const from = lineStart(text, open);
-  const body = from + (listOf(text.slice(from, lineEnd(text, open)))?.length ?? 0);
-  const runs = marksOnLine(text, open, mark[0]).filter(run => run.start >= body && marked(mark, run.length));
+  const runs = lineMarks(text, open, mark);
   const at = runs.findIndex(run => run.start === open);
   return at >= 0 && at % 2 === 0 && runs[at + 1]?.start === close;
+}
+
+/**
+ * The runs on the line holding `at` that make `mark`, in order: they pair up first with second, third with fourth.
+ * @param {string} text @param {number} at @param {string} mark
+ */
+function lineMarks(text, at, mark) {
+  // A list's own mark (the * of "* item") is no emphasis.
+  const from = lineStart(text, at);
+  const body = from + (listOf(text.slice(from, lineEnd(text, at)))?.length ?? 0);
+  // Inside inline code they're code, not marks.
+  const code = spansIn(text, at);
+  return marksOnLine(text, at, mark[0]).filter(run => run.start >= body && marked(mark, run.length)
+    && !code.some(span => span.start <= run.start && run.start < span.end));
+}
+
+/**
+ * The marks of the span a part lies in, away from its ends (the caret in a bold word), in marksOf's shape: how far
+ * each run starts before the part's ends. Null when it isn't in one.
+ * @param {string} text @param {{ start: number, end: number }} p @param {string} mark
+ */
+function marksAround(text, p, mark) {
+  const runs = lineMarks(text, p.start, mark);
+  for (let i = 0; i + 1 < runs.length; i += 2) {
+    const [open, close] = [runs[i], runs[i + 1]];
+    if (open.start + open.length <= p.start && p.end <= close.start) {
+      return { left: { before: p.start - open.start, length: open.length }, right: { before: p.end - close.start, length: close.length } };
+    }
+  }
+  return null;
 }
 
 /**
@@ -116,8 +143,8 @@ function marksOf(text, p, mark) {
   if (p.start === p.end && left.before === n && left.length === 2 * n) {
     return { left: { before: n, length: n }, right: { before: 0, length: n } };
   }
-  if (open + left.length > close || !marked(mark, Math.min(left.length, right.length))) return null;
-  return paired(text, open, close, mark) ? { left, right } : null;
+  if (open + left.length > close || !marked(mark, Math.min(left.length, right.length))) return marksAround(text, p, mark);
+  return paired(text, open, close, mark) ? { left, right } : marksAround(text, p, mark);
 }
 
 /**
@@ -154,7 +181,8 @@ function toggleInline(text, start, end, mark) {
       const cutRight = e - n - has.right.before;
       out = out.slice(0, cutRight) + out.slice(cutRight + n);
       s -= Math.min(n, has.left.before);
-      e -= n + Math.min(n, has.right.before);
+      // A part away from the closing run (before it, as marksAround gives) only moves with the opening one.
+      e -= n + Math.min(n, Math.max(0, has.right.before));
       shift -= 2 * n;
     } else if (!has) {
       // On, for the lines without it; those with it stay as they are.
@@ -167,7 +195,34 @@ function toggleInline(text, start, end, mark) {
   return { text: out, selectionStart: (ends[0] ?? start) + inside, selectionEnd: (ends.at(-1) ?? end) - inside };
 }
 
+/**
+ * Whether every line's part of a selection has bold, italic or strikethrough (its button shows pressed).
+ * @param {string} text @param {number} start @param {number} end @param {'bold' | 'italic' | 'strike'} command
+ */
+export function hasMark(text, start, end, command) {
+  const parts = inlineParts(text, start, end);
+  return parts.length > 0 && parts.every(p => marksOf(text, p, INLINE_MARK[command]) !== null);
+}
+
 // ---- Links ----
+
+/** A link on a line (an image's, after a !, left out): its words and address, which can hold one level of brackets. */
+const LINK_ON_LINE = /(?<!!)\[([^\]\n]*)\]\((?:[^()\n]|\([^()\n]*\))*\)/g;
+
+/**
+ * The link a selection lies in (the caret in its words or address): where it starts and ends, its words. Null outside one.
+ * @param {string} text @param {number} start @param {number} end
+ */
+export function linkAround(text, start, end) {
+  const from = lineStart(text, start);
+  for (const m of text.slice(from, lineEnd(text, start)).matchAll(LINK_ON_LINE)) {
+    const at = from + m.index;
+    const stop = at + m[0].length;
+    // Selected whole, or the caret or selection within it (the caret at either end is outside).
+    if (at <= start && end <= stop && (start < end || (at < start && end < stop))) return { start: at, end: stop, words: m[1] };
+  }
+  return null;
+}
 
 /**
  * A link: the selection becomes its text with the address selected to type, an address selected becomes its address
@@ -181,6 +236,12 @@ function toggleLink(text, start, end) {
   if (whole) {
     const out = text.slice(0, start) + whole[1] + text.slice(end);
     return { text: out, selectionStart: start, selectionEnd: start + whole[1].length };
+  }
+  // The caret in a link (Link shows pressed) takes the link off too.
+  const around = linkAround(text, start, end);
+  if (around) {
+    const out = text.slice(0, around.start) + around.words + text.slice(around.end);
+    return { text: out, selectionStart: around.start, selectionEnd: around.start + around.words.length };
   }
   if (ADDRESS.test(picked)) {
     const out = text.slice(0, start) + LINK_OPEN + LINK_MIDDLE + picked + LINK_CLOSE + text.slice(end);
@@ -253,8 +314,8 @@ const listMark = (kind, n) => (kind === LIST_KIND.tasks ? TASK : kind === LIST_K
  */
 function toggleList(text, start, end, kind) {
   return changeLines(text, start, end, lines => {
-    const used = lines.filter(line => lines.length === 1 || !isBlank(line));
-    const off = used.every(line => listOf(line)?.kind === kind);
+    const used = usedLines(lines);
+    const off = allListed(lines, kind);
     let n = 0;
     return lines.map(line => {
       if (!used.includes(line)) return line;
@@ -269,6 +330,15 @@ function toggleList(text, start, end, kind) {
   });
 }
 
+/** The selected lines a command counts: blank ones among several left out. @param {string[]} lines */
+const usedLines = lines => lines.filter(line => lines.length === 1 || !isBlank(line));
+
+/** Whether the lines are all a kind of list's items (its button shows pressed). @param {string[]} lines @param {string} kind */
+export const allListed = (lines, kind) => usedLines(lines).every(line => listOf(line)?.kind === kind);
+
+/** Whether the lines are all quoted (Quote shows pressed). @param {string[]} lines */
+export const allQuoted = lines => usedLines(lines).every(line => QUOTE_LINE.test(line));
+
 /**
  * The selected lines quoted, or unquoted when all are quoted already.
  * @param {string} text @param {number} start @param {number} end
@@ -276,7 +346,7 @@ function toggleList(text, start, end, kind) {
  */
 function toggleQuote(text, start, end) {
   return changeLines(text, start, end, lines => {
-    const off = lines.every(line => QUOTE_LINE.test(line) || (lines.length > 1 && isBlank(line)));
+    const off = allQuoted(lines);
     // Turning on leaves quoted lines at the depth they have.
     return lines.map(line => (off ? line.replace(QUOTE_LINE, (_, indent) => indent)
       : QUOTE_LINE.test(line) ? line

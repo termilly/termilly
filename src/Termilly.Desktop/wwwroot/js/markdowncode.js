@@ -80,6 +80,51 @@ function spanOf(text, { start, end }) {
 }
 
 /**
+ * The code spans of the paragraph holding `at`, as Markdown pairs their backticks (see opens).
+ * @param {string} text @param {number} at
+ * @returns {Span[]}
+ */
+export function spansIn(text, at) {
+  const { from, to } = paragraphOf(text, at);
+  const runs = runsIn(text, from, to, BACKTICK);
+  /** @type {Span[]} */
+  const spans = [];
+  for (let i = 0; i < runs.length; i++) {
+    const run = unescaped(runs[i]);
+    if (!run) continue;
+    let close = i + 1;
+    while (close < runs.length && runs[close].length !== run.length) close++;
+    if (close === runs.length) continue;
+    const n = run.length;
+    const end = runs[close].start + n;
+    const pad = runs[close].start - run.start - n >= 2 && text[run.start + n] === SPACE && text[end - n - 1] === SPACE ? 1 : 0;
+    spans.push({ start: run.start, end, codeStart: run.start + n + pad, codeEnd: end - n - pad });
+    i = close;
+  }
+  return spans;
+}
+
+/**
+ * The code span a part lies in, past its backticks, or null.
+ * @param {string} text @param {Part} p
+ */
+const spanAround = (text, { start, end }) => spansIn(text, start).find(span => span.start < start && end < span.end) ?? null;
+
+/**
+ * The code span a selection on one line is, or is in; null over several lines or outside code.
+ * @param {string} text @param {number} start @param {number} end
+ */
+function codeOf(text, start, end) {
+  if (text.slice(start, end).includes(LF)) return null;
+  const part = start === end ? { start, end } : trimmed(text, start, end);
+  // The span around it first: backticks the caret is next to may be code inside a longer span.
+  return spanAround(text, part) ?? spanOf(text, part);
+}
+
+/** Whether a selection on one line is inline code (Inline code shows pressed). @param {string} text @param {number} start @param {number} end */
+export const inCode = (text, start, end) => codeOf(text, start, end) !== null;
+
+/**
  * A part made code: backticks one longer than the longest run in it.
  * @param {string} text @param {Part} p
  * @returns {Edit}
@@ -107,9 +152,9 @@ function removeCode(text, span) {
  */
 export function toggleCode(text, start, end) {
   if (!text.slice(start, end).includes(LF)) {
-    const part = start === end ? { start, end } : trimmed(text, start, end);
-    const span = spanOf(text, part);
-    return span ? removeCode(text, span) : addCode(text, part);
+    // The caret anywhere in code takes the code off, as it shows Inline code pressed.
+    const span = codeOf(text, start, end);
+    return span ? removeCode(text, span) : addCode(text, start === end ? { start, end } : trimmed(text, start, end));
   }
   // One code span over the lines (`one↵two`): its backticks come off as a whole.
   const whole = spanOf(text, trimmed(text, start, end));

@@ -5,9 +5,10 @@
 // Rich view (js/notepadrich.js) the same commands run on the page's Markdown at the places its selection maps to.
 
 import { wordsOnLines } from './richtext.js';
-import { applyCommand, setHeading, headingLevelOf, headingPicked, continueList, changeOf, MD_COMMAND, HEADING_LEVELS } from './markdownedit.js';
+import { applyCommand, setHeading, headingLevelOf, headingPicked, continueList, changeOf, MD_COMMAND, HEADING_LEVELS, PARAGRAPH } from './markdownedit.js';
 import { showMenu, SEPARATOR } from './popups.js';
 import { typeInto } from './dom.js';
+import { activeCommands } from './markdownactive.js';
 import { ICONS } from './ui.js';
 
 /** @typedef {import('./markdownedit.js').MdCommand} MdCommand */
@@ -71,13 +72,18 @@ const MORE = 'more';
 /** The row's buttons: the formatting ones (More too) and the heading ones. */
 const BUTTONS = 'button[data-md], button[data-heading]';
 
+/** The commands that put something in (not a format the caret can be in): their buttons never show pressed. */
+const INSERTS = new Set(/** @type {MdCommand[]} */ ([MD_COMMAND.table, MD_COMMAND.rule]));
+/** @param {MdCommand} command */
+const pressable = command => (INSERTS.has(command) ? '' : ' np-toggle" aria-pressed="false');
+
 /** @param {string} command @param {string} name */
 const titleOf = (command, name) => (command in KEYS_OF ? `${name} (${KEYS_OF[/** @type {keyof typeof KEYS_OF} */ (command)]})` : name);
 
 /** The row's markup: the heading buttons, the buttons in their groups, More (shown when some don't fit). */
 function rowHtml() {
   const groups = GROUPS.map(group => group.map(([command, name]) =>
-    `<button class="pane-btn" data-md="${command}" title="${titleOf(command, name)}" aria-label="${name}">${FORMAT_ICONS[command]}</button>`).join(''));
+    `<button class="pane-btn${pressable(command)}" data-md="${command}" title="${titleOf(command, name)}" aria-label="${name}">${FORMAT_ICONS[command]}</button>`).join(''));
   return HEADING_LEVELS.map(level => `<button class="pane-btn np-toggle" data-heading="${level}" title="${headingName(level)}"`
     + ` aria-label="${headingName(level)}" aria-pressed="false">${headingIcon(level)}</button>`).join('')
     + `<span class="${SEP_CLASS}"></span>`
@@ -236,13 +242,36 @@ function overflow(row, tools, more, run) {
 }
 
 /**
- * The heading buttons showing the selection's level: its button pressed, none for paragraphs or lines of different
- * levels.
- * @param {HTMLElement[]} buttons
- * @param {number} level
+ * The buttons showing where the selection is: the heading button of its level (none for paragraphs or lines of
+ * different levels), and those of the formats it's in.
+ * @param {HTMLElement[]} buttons the heading buttons and the formatting ones that show pressed
+ * @param {EditTarget} target
  */
-function showHeading(buttons, level) {
-  for (const button of buttons) button.setAttribute('aria-pressed', String(Number(button.dataset.heading) === level));
+function showPressed(buttons, target) {
+  // Read once: in Rich, finding the selection's place in the Markdown is the costly part.
+  const sel = target.selected();
+  const level = sel ? headingLevelOf(sel.text, sel.start, sel.end) : PARAGRAPH;
+  const on = sel ? activeCommands(sel.text, sel.start, sel.end) : new Set();
+  for (const button of buttons) {
+    const pressed = button.dataset.heading ? Number(button.dataset.heading) === level : on.has(/** @type {MdCommand} */ (button.dataset.md));
+    button.setAttribute('aria-pressed', String(pressed));
+  }
+}
+
+/**
+ * `draw` run at the next frame, however often it's asked for before then: typing fires input and keyup.
+ * @param {() => void} draw
+ */
+function onceAFrame(draw) {
+  let asked = false;
+  return () => {
+    if (asked) return;
+    asked = true;
+    requestAnimationFrame(() => {
+      asked = false;
+      draw();
+    });
+  };
 }
 
 /**
@@ -257,7 +286,7 @@ export function formatRow(area, bar, on, rich) {
   const row = document.createElement('span');
   Object.assign(row, { className: `${ROW_CLASS} files-tools`, hidden: true, innerHTML: rowHtml() });
   bar.prepend(row);
-  const headings = /** @type {HTMLElement[]} */ ([...row.querySelectorAll('[data-heading]')]);
+  const pressables = /** @type {HTMLElement[]} */ ([...row.querySelectorAll('[aria-pressed]')]);
   const more = /** @type {HTMLButtonElement} */ (row.querySelector(`[data-md="${MORE}"]`));
   // The buttons and lines after the heading buttons: what More takes from the end.
   const children = /** @type {HTMLElement[]} */ ([...row.children]);
@@ -267,18 +296,17 @@ export function formatRow(area, bar, on, rich) {
   /** @param {MdCommand} command */
   const run = command => runOn(target(), command);
   const spill = overflow(row, tools, more, run);
-  const syncHeading = () => showHeading(headings, target().headingLevel());
+  const syncPressed = onceAFrame(() => { if (!row.hidden) showPressed(pressables, target()); });
 
   // The buttons leave the focus (and the selection) in the text box.
   row.addEventListener('mousedown', e => { if (/** @type {Element} */ (e.target).closest(BUTTONS)) e.preventDefault(); });
   row.addEventListener('click', e => {
     const button = /** @type {HTMLElement | null} */ (/** @type {Element} */ (e.target).closest(BUTTONS));
     if (!button) return;
-    if (button === more) spill.open();
-    else if (button.dataset.heading) {
-      headingTo(target(), Number(button.dataset.heading));
-      syncHeading();
-    } else run(/** @type {MdCommand} */ (button.dataset.md));
+    if (button === more) return spill.open();
+    if (button.dataset.heading) headingTo(target(), Number(button.dataset.heading));
+    else run(/** @type {MdCommand} */ (button.dataset.md));
+    syncPressed();
   });
   area.addEventListener('keydown', e => {
     const edit = row.hidden ? null : keyEdit(e, area);
@@ -289,7 +317,7 @@ export function formatRow(area, bar, on, rich) {
   });
   richKeys(rich.target, () => !row.hidden && rich.on(), run);
   for (const kind of ['keyup', 'mouseup', 'input', 'focus']) {
-    for (const el of [area, rich.target.el]) el.addEventListener(kind, () => { if (!row.hidden) syncHeading(); });
+    for (const el of [area, rich.target.el]) el.addEventListener(kind, () => { if (!row.hidden) syncPressed(); });
   }
   new ResizeObserver(spill.fit).observe(row);
 
@@ -298,7 +326,7 @@ export function formatRow(area, bar, on, rich) {
     refresh() {
       row.hidden = !on();
       if (row.hidden) return;
-      syncHeading();
+      syncPressed();
       spill.fit();
     },
   };
