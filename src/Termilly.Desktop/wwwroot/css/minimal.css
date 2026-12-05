@@ -229,3 +229,5 @@ body[data-layout="minimal"][data-mini-quick="true"] .title-quick:not(:empty) {
 body[data-layout="minimal"][data-mini-buttons="strip"] .mini-tools { display: flex; flex: none; align-items: center; gap: 2px; }
 .mini-tools .toolbar { display: flex; flex: none; align-items: center; }
 .mini-tools .tool.in-more, .mini-more[hidden] { display: none; }
+/* Before the window's buttons, as Normal has it (macOS has them on the left, with no divider). */
+:root:not([data-os="mac"]) body[data-layout="minimal"][data-mini-buttons="strip"] #titlebar .tb-right > .separator { display: block; }
