@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 
 globalThis.document = /** @type {any} */ ({ documentElement: { dataset: {} }, addEventListener() {} });
 globalThis.window = /** @type {any} */ ({ addEventListener() {} });
-const { roomPast, SIDEBAR_DOCK } = await import('../../src/Termilly.Desktop/wwwroot/js/sidebardock.js');
+const { roomPast, dockEdgeAt, SIDEBAR_DOCK } = await import('../../src/Termilly.Desktop/wwwroot/js/sidebardock.js');
 
 const CSS_DIR = new URL('../../src/Termilly.Desktop/wwwroot/css/', import.meta.url);
 const css = ['panels.css', 'inbox.css', 'todo.css', 'panes.css'].map(f => readFileSync(new URL(f, CSS_DIR), 'utf8')).join('\n')
@@ -54,4 +54,19 @@ test('the Notepad and To do dock inside all the sidebars', () => {
   assert.equal(rule('.notepad-panel').right, 'var(--sidebars-dock, 0px)');
   assert.match(rule('.todo-panel').right, /var\(--sidebars-dock, 0px\)/);
   assert.match(rule('.todo-panel[data-side="top"], .todo-panel[data-side="bottom"]').right, /var\(--sidebars-dock, 0px\)/);
+});
+
+test('with a sidebar open, dragging to the right edge of the terminals docks on the right', () => {
+  const workspace = { left: 0, top: 0, right: 1600, bottom: 900 };
+  const band = 120;
+  /** @param {string} cssVar */
+  const clipsOpen = cssVar => (cssVar === SIDEBAR_DOCK.clips ? 330 : 0);
+  // The terminals end at 1270; mid-height near there is the right edge, not a window of its own.
+  assert.equal(dockEdgeAt(workspace, 1250, 450, band, clipsOpen), 'right');
+  // Over the sidebar itself it's no edge, and the other edges stay where they were.
+  assert.equal(dockEdgeAt(workspace, 1550, 450, band, clipsOpen), null);
+  assert.equal(dockEdgeAt(workspace, 600, 20, band, clipsOpen), 'top');
+  assert.equal(dockEdgeAt(workspace, 20, 450, band, clipsOpen), 'left');
+  // No sidebar open: the window's right edge, as before.
+  assert.equal(dockEdgeAt(workspace, 1550, 450, band, () => 0), 'right');
 });

@@ -6,10 +6,10 @@
 import { persist } from './store.js';
 import { wireDragOut, systemDrag, dockDrop, restoreFocus } from './panes.js';
 import { scheduleFit } from './terminals.js';
-import { byId, dockRight, isAcross, edgeAt, DOCK_AWAY, DOCK_SIDE, WORKSPACE_ID } from './dom.js';
+import { byId, dockRight, isAcross, DOCK_AWAY, DOCK_SIDE, WORKSPACE_ID } from './dom.js';
 import { detach, closeWindow, focusWindow, isDetached } from './windows.js';
 import { isShortcut } from './keymap.js';
-import { roomPast } from './sidebardock.js';
+import { roomPast, dockEdgeAt } from './sidebardock.js';
 
 /** The room the Notepad takes: To do docks just inside it. */
 export const NOTEPAD_DOCK = '--notepad-dock';
@@ -19,6 +19,12 @@ const DEFAULT_WIDTH_PX = 360;
 /** On the top or bottom edge: its lowest height, and its height until it's dragged (app.css). */
 const MIN_HEIGHT_PX = 180;
 const DEFAULT_HEIGHT_PX = 260;
+
+/**
+ * The room in pixels a docked panel takes, as its CSS variable on the workspace says (dockRight); 0 when unset.
+ * @param {string} cssVar
+ */
+const workspaceRoom = cssVar => parseFloat(byId(WORKSPACE_ID).style.getPropertyValue(cssVar)) || 0;
 /** How near an edge of the terminals' area a drag docks it there. */
 const EDGE_BAND_PX = 120;
 
@@ -115,10 +121,8 @@ class DockPanel {
   dockArea() {
     const workspace = byId(WORKSPACE_ID);
     const { left, top, right, bottom } = workspace.getBoundingClientRect();
-    /** @param {string} cssVar */
-    const roomOf = cssVar => parseFloat(workspace.style.getPropertyValue(cssVar)) || 0;
     /** @param {string} [edge] */
-    const room = edge => roomPast(edge, this.o.inside, roomOf);
+    const room = edge => roomPast(edge, this.o.inside, workspaceRoom);
     const [x, y] = [left + room(DOCK_SIDE.left), top + room(DOCK_SIDE.top)];
     return new DOMRect(x, y, right - room() - x, bottom - room(DOCK_SIDE.bottom) - y);
   }
@@ -151,7 +155,7 @@ class DockPanel {
     // Docked, its dock is where it is: another panel can be between it and the edge.
     const zone = this.isDetached() ? this.dockZone(now) : this.o.panel.getBoundingClientRect();
     const inZone = x >= zone.left && x <= zone.right && y >= zone.top && y <= zone.bottom;
-    const side = inZone ? now : edgeAt(byId(WORKSPACE_ID).getBoundingClientRect(), x, y, EDGE_BAND_PX);
+    const side = inZone ? now : dockEdgeAt(byId(WORKSPACE_ID).getBoundingClientRect(), x, y, EDGE_BAND_PX, workspaceRoom);
     return side ? { side, zone: this.dockZone(side), label: `Dock ${isAcross(side) ? 'at' : 'on'} the ${side}` } : null;
   }
 
