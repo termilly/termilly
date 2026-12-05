@@ -25,6 +25,7 @@ import { rootOf, childPath, signHtml, indentRows, readFolders, pathDown } from '
 import { planCopy, planInto } from './copyto.js';
 import { JOB_KIND, FILE_MANAGER, BIN, newRequestId, startJob, expectJob } from './filejobs.js';
 import { systemClipboard } from './sysclipboard.js';
+import { SIDEBAR_DOCK } from './sidebardock.js';
 
 /** @typedef {import('./foldertree.js').FileEntry} FileEntry */
 /** @typedef {import('./foldertree.js').TreeNode} TreeNode */
@@ -998,7 +999,7 @@ panel.addEventListener('drop', e => {
 // ---- Docked on the right: the terminals end where it starts; the grip on its left edge resizes it ----
 
 dockRight(panel, {
-  dockVar: '--files-dock', minWidth: MIN_WIDTH_PX, resized: scheduleFit,
+  dockVar: SIDEBAR_DOCK.files, minWidth: MIN_WIDTH_PX, resized: scheduleFit,
   dragged: width => { state.files.width = width; persist(); },
 });
 

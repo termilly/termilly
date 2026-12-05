@@ -2,13 +2,14 @@
 
 /* ---- The Files side panel (js/filepanel.js) ---- */
 
-/* Docked on the right: the terminals end where it starts (--files-dock on #workspace, set by js/filepanel.js). Dragged
-   wider it stays at most half the terminals' area, also when the window shrinks later. */
+/* A sidebar, docked on the far right, inside the Clipboard and the notification center: the terminals, and a Notepad or
+   To do docked on the right, end where it starts (--files-dock on #workspace, set by js/filepanel.js). Dragged wider it stays at most
+   half the terminals' area, also when the window shrinks later. */
 .files-panel {
   position: absolute;
-  top: calc(var(--notepad-dock-top, 0px) + var(--todo-dock-top, 0px));
-  right: calc(var(--notepad-dock, 0px) + var(--todo-dock, 0px) + var(--clips-dock, 0px) + var(--inbox-dock, 0px));
-  bottom: calc(var(--notepad-dock-bottom, 0px) + var(--todo-dock-bottom, 0px));
+  top: 0;
+  right: calc(var(--clips-dock, 0px) + var(--inbox-dock, 0px));
+  bottom: 0;
   z-index: 5;
   display: flex;
   flex-direction: column;
@@ -65,14 +66,14 @@
 .files-status { display: flex; gap: 8px; align-items: center; height: 26px; padding: 0 6px; overflow: hidden; color: var(--muted); font-size: 12px; white-space: nowrap; text-overflow: ellipsis; }
 .files-panel:focus { outline: none; }
 
-/* ---- Clipboard (js/clipboard.js): docked on the right, between the notification center and the Files panel
-   (--clips-dock on #workspace). It borrows the Files panel's head, grip and search box. The notification center
-   (css/inbox.css) is docked the same way, between the Notepad and To do and the Clipboard. ---- */
-.clips-panel { right: calc(var(--notepad-dock, 0px) + var(--todo-dock, 0px) + var(--inbox-dock, 0px)); width: 330px; }
+/* ---- Clipboard (js/clipboard.js): a sidebar, docked on the far right, between the notification center and the Files
+   panel (--clips-dock on #workspace). It borrows the Files panel's head, grip and search box. The notification center
+   (css/inbox.css) is docked the same way, on the window's edge. ---- */
+.clips-panel { right: var(--inbox-dock, 0px); width: 330px; }
 .clips-panel, .inbox-panel {
   position: absolute;
-  top: calc(var(--notepad-dock-top, 0px) + var(--todo-dock-top, 0px));
-  bottom: calc(var(--notepad-dock-bottom, 0px) + var(--todo-dock-bottom, 0px));
+  top: 0;
+  bottom: 0;
   z-index: 5;
   display: flex;
   flex-direction: column;
@@ -129,12 +130,12 @@
 .pair-url { overflow-wrap: anywhere; font-size: 11px; }
 .pair-code { padding: 1px 6px; border-radius: 4px; background: var(--hover); color: var(--text-strong); font-size: 14px; letter-spacing: .12em; }
 
-/* ---- The Notepad (js/notepad.js): docked on an edge, the right one at first, the Files panel and the terminals beside it
+/* ---- The Notepad (js/notepad.js): docked on an edge, the right one at first (inside the sidebars), the terminals beside it
    (--notepad-dock on #workspace, with -left, -top or -bottom). It borrows the Files panel's head and grip, the File Explorer's tabs and a tab group's < and >. ---- */
 .notepad-panel {
   position: absolute;
   top: 0;
-  right: 0;
+  right: var(--sidebars-dock, 0px);
   bottom: 0;
   z-index: 5;
   display: flex;

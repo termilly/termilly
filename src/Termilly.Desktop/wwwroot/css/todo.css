@@ -1,9 +1,9 @@
 /* To do, a schedule's agent, copying rules to Codex, and Implement's card. */
 
 /* ---- To do (js/todopanel.js): built like the Notepad, and docked just inside it on the same edge. ---- */
-.todo-panel { top: var(--notepad-dock-top, 0px); right: var(--notepad-dock, 0px); bottom: var(--notepad-dock-bottom, 0px); }
+.todo-panel { top: var(--notepad-dock-top, 0px); right: calc(var(--notepad-dock, 0px) + var(--sidebars-dock, 0px)); bottom: var(--notepad-dock-bottom, 0px); }
 .todo-panel[data-side="left"] { right: auto; left: var(--notepad-dock-left, 0px); }
-.todo-panel[data-side="top"], .todo-panel[data-side="bottom"] { right: var(--notepad-dock, 0px); left: var(--notepad-dock-left, 0px); }
+.todo-panel[data-side="top"], .todo-panel[data-side="bottom"] { right: calc(var(--notepad-dock, 0px) + var(--sidebars-dock, 0px)); left: var(--notepad-dock-left, 0px); }
 .todo-panel[data-side="top"] { bottom: auto; }
 .todo-panel[data-side="bottom"] { top: auto; }
 .todo-panel .files-title { flex: none; }
