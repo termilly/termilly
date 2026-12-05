@@ -44,7 +44,8 @@ export function walkList({ input, list, row, cursor, count, pick, enter }) {
     if (next !== null) {
       e.preventDefault();
       pick(next);
-    } else if (e.key === 'Enter') {
+    } else if (e.key === 'Enter' && !e.isComposing) {
+      // Not while an input method is putting a word together: that Enter is the word's.
       e.preventDefault();
       enter(cursor());
     }

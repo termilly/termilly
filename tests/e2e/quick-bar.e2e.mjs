@@ -110,7 +110,10 @@ step('+ adds a new terminal with a profile, which opens one with it', async () =
 });
 
 step('+ › Snippet lists snippets under where they come from, with their commands; a click adds one and the list stays, a second takes it off', async () => {
-  await app.eval(async t => (await t.import('preferences.js')).updateSettings('commands', { snippets: [{ name: 'Say hello', command: 'echo hello-quick-bar' }] }));
+  await app.eval(async t => {
+    const { GROUPS } = await t.import('store.js');
+    (await t.import('preferences.js')).updateSettings(GROUPS.commands, { snippets: [{ name: 'Say hello', command: 'echo hello-quick-bar' }] });
+  });
   await app.click(`${ROW} [data-quick-add]`);
   await pickMenu(['Snippet']);
   await app.waitFor('.qs-pop:not([hidden])');
@@ -126,6 +129,15 @@ step('+ › Snippet lists snippets under where they come from, with their comman
   await app.click('.qs-row');
   await until(async () => (await buttons()).saved.includes('snippet:Say hello'), 'the snippet on the Quick bar');
   assert.ok(await app.eval(t => !t.$('.qs-pop').hidden && !!t.$('.qs-row .qs-tick')), 'the list stays open, the snippet ticked');
+  // Still over the row, in the window, with its row reachable where it's drawn, after the Quick bar was drawn again.
+  const placed = await app.eval((t, row) => {
+    const pop = t.$('.qs-pop').getBoundingClientRect();
+    const bar = t.$(row).getBoundingClientRect();
+    const r = t.$('.qs-row').getBoundingClientRect();
+    const hit = globalThis.document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+    return { above: pop.bottom <= bar.top + 1, inside: pop.top >= 0 && pop.bottom <= globalThis.innerHeight, reachable: !!hit?.closest('.qs-row') };
+  }, ROW);
+  assert.deepEqual(placed, { above: true, inside: true, reachable: true });
   await app.click('.qs-row');
   await until(async () => !(await buttons()).saved.includes('snippet:Say hello'), 'the snippet off again');
   await app.key('.qs-pop input', 'Escape');

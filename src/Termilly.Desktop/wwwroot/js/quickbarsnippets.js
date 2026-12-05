@@ -124,6 +124,7 @@ pop.addEventListener('click', e => {
   if (row) toggleAt(Number(row.dataset.i));
 });
 
-// A snippet saved, removed or renamed, or another terminal in front (its repository's): the open list shows it.
-for (const event of [EVENTS.settings, EVENTS.tab, EVENTS.snippets]) on(event, render);
+// A snippet saved, removed or renamed, or another terminal in front or another folder (its repository's): the open
+// list shows it.
+for (const event of [EVENTS.settings, EVENTS.tab, EVENTS.snippets, EVENTS.focus, EVENTS.cwd]) on(event, render);
 globalThis.addEventListener('resize', () => { if (isOpen(pop)) placeAgain(pop); });

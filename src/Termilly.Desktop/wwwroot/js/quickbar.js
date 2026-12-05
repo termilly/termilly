@@ -82,17 +82,24 @@ function viewOf(sc) {
  * @param {HTMLElement} button
  */
 function showDiscovered(button) {
-  const side = railStrip.contains(button) ? SIDE.right : titleStrip.contains(button) ? SIDE.below : SIDE.above;
-  openDiscovered(button, { side, addComputer });
+  openDiscovered(button, { side: besideBar(button).side, addComputer });
 }
 
 /**
- * The snippets' list, by what + was in: above it in the row, beside it in the rail, under it in Minimal's strip.
- * @param {HTMLElement} from
+ * Where a list opens by the Quick bar it came from: above the row, beside the rail, under Minimal's strip; by what
+ * always shows there, as the buttons are drawn again (and may all go) while the list is open.
+ * @param {HTMLElement} from a button of it, or the bar itself
+ * @returns {{ anchor: HTMLElement, side: 'above' | 'below' | 'right' }}
  */
+function besideBar(from) {
+  if (railStrip.contains(from)) return { anchor: railStrip.parentElement ?? railStrip, side: SIDE.right };
+  if (titleStrip.contains(from)) return { anchor: titleStrip.parentElement ?? titleStrip, side: SIDE.below };
+  return { anchor: strip, side: SIDE.above };
+}
+
+/** The snippets' list, by the Quick bar + or the right-click was on. @param {HTMLElement} from */
 function showSnippetPicker(from) {
-  const side = railStrip.contains(from) ? SIDE.right : titleStrip.contains(from) ? SIDE.below : SIDE.above;
-  openSnippetPicker(from, { side, isOn: inQuickBar, toggle });
+  openSnippetPicker(besideBar(from).anchor, { side: besideBar(from).side, isOn: inQuickBar, toggle });
 }
 
 /**
