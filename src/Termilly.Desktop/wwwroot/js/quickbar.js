@@ -172,6 +172,12 @@ export function removeFromQuickBar(i) {
   save();
 }
 
+/** Takes every button off the row; + adds them back. */
+export function clearQuickBar() {
+  state.quickBar.splice(0);
+  save();
+}
+
 /** Moves one to another place in the row. @param {number} from @param {number} to */
 export function moveInQuickBar(from, to) {
   const [sc] = state.quickBar.splice(from, 1);
@@ -206,6 +212,9 @@ function addItems() {
   ];
 }
 
+/** The right-click's last row, on a button or the row's empty space. @returns {MenuEntry} */
+const clearItem = () => ({ label: 'Clear the Quick bar', icon: ICONS.trash, danger: true, disabled: !state.quickBar.length, action: clearQuickBar });
+
 /**
  * Where a new terminal button opens: the workspace in front, or always the same one.
  * @param {number} i
@@ -224,7 +233,7 @@ function opensInItem(i) {
 }
 
 /**
- * A button's right-click: where a terminal button opens, and taking it off. Buttons are rearranged by dragging them
+ * A button's right-click: where a terminal button opens, taking it off, and clearing the row. Buttons are rearranged by dragging them
  * (js/quickbardrag.js), and added with the row's +.
  * @param {number} i
  * @param {MouseEvent} e
@@ -233,6 +242,7 @@ function buttonMenu(i, e) {
   showMenu([
     ...(state.quickBar[i].kind === QUICK_KIND.profile ? /** @type {MenuEntry[]} */ ([opensInItem(i), SEPARATOR]) : []),
     { label: 'Remove from the Quick bar', icon: ICONS.trash, danger: true, action: () => removeFromQuickBar(i) },
+    clearItem(),
   ], { x: e.clientX, y: e.clientY });
 }
 
@@ -252,7 +262,7 @@ for (const el of [strip, railStrip, titleStrip]) {
   el.addEventListener('contextmenu', e => {
     const at = /** @type {HTMLElement | null} */ (targetOf(e).closest('[data-quick]'))?.dataset.quick;
     e.preventDefault();
-    if (at === undefined) showMenu(addItems(), { x: e.clientX, y: e.clientY });
+    if (at === undefined) showMenu([...addItems(), SEPARATOR, clearItem()], { x: e.clientX, y: e.clientY });
     else buttonMenu(Number(at), e);
   });
   // A click mustn't take the keyboard from the terminal, as the title bar's buttons don't.

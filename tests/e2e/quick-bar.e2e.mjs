@@ -330,3 +330,25 @@ step('with the sidebar closed, the rail stacks the same buttons', async () => {
   assert.equal(inRail, (await buttons()).saved.length);
   await app.eval(async t => (await t.import('sidebar.js')).toggleSidebar());
 });
+
+/** The open menu's Clear row: whether it's there and greyed out, the menu closed again. @param {string} target */
+const clearRow = target => app.eval(async (t, target) => {
+  t.$(target).dispatchEvent(new globalThis.MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+  const row = [...t.$$('.context-menu .menu-row')].find(r => r.querySelector('.menu-label')?.textContent === 'Clear the Quick bar');
+  const seen = { there: !!row, disabled: !!row?.disabled };
+  (await t.import('popups.js')).closeAll();
+  return seen;
+}, target);
+
+step('Clear the Quick bar, in a button\'s right-click and the row\'s, takes every button off; with none left it is greyed out', async () => {
+  assert.ok((await buttons()).saved.length > 1, 'some buttons to clear');
+  assert.deepEqual(await clearRow(ROW), { there: true, disabled: false }, 'in the row\'s own right-click');
+  await app.eval((t, row) => t.$(`${row} [data-quick="1"]`).dispatchEvent(new globalThis.MouseEvent('contextmenu', { bubbles: true, cancelable: true })), ROW);
+  await pickMenu(['Clear the Quick bar']);
+  assert.deepEqual(await buttons(), { saved: [], names: [] });
+  assert.equal(await app.eval((t, row) => !!t.$(`${row} [data-quick-add]`), ROW), true, 'the add slot stays');
+  assert.deepEqual(await clearRow(ROW), { there: true, disabled: true });
+  await app.click(`${ROW} [data-quick-add]`);
+  await pickMenu(['Recently closed']);
+  assert.deepEqual((await buttons()).saved, ['history'], '+ adds them back');
+});
