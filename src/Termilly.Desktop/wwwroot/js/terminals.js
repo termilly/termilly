@@ -37,6 +37,7 @@ import { hoverMarkedLink, COPY_HINT } from './termlinks.js';
 import { cleanWebAddress } from './webaddress.js';
 import { wireGpu, dropGpu, applyGpu } from './gpu.js';
 import { wireLineInfo, resetLineInfo } from './lineinfo.js';
+import { wireScrollToEnd } from './scrolltoend.js';
 import { systemClipboard } from './sysclipboard.js';
 
 /**
@@ -410,6 +411,7 @@ function createTerminal(tab) {
   wireGpu(tab, term, () => { if (!tab.phoneSize) fit.fit(); });
   wireLineInfo(tab, term, () => { if (!tab.phoneSize) fit.fit(); });
   wireDropAndPaste(tab, term);
+  wireScrollToEnd(term);
   /** @type {TabView} */ (tab.view).term = term;
   /** @type {TabView} */ (tab.view).fit = fit;
   // No scrollbar while everything fits on screen (a new terminal): xterm would show a full-height slider.
