@@ -78,9 +78,14 @@ export const getSetting = path => {
 };
 
 /**
+ * What kind each computer is (js/machines.js), by its id: the kinds picked by hand, and the last each paired one said.
+ * @typedef {{ picks: Record<string, string>, seen: Record<string, string> }} MachinesState
+ */
+
+/**
  * The sidebar: open or closed (and what it shows then), its width, and whether its Remote section is folded.
  * and which of the Remote section's groups (Termilly computers, Discovered) are folded.
- * @typedef {{ open: boolean, width?: number, remoteFolded?: boolean, remoteHeight?: number, remoteGroups?: Record<string, boolean> }} SidebarState
+ * @typedef {{ open: boolean, width?: number, remoteFolded?: boolean, remoteHeight?: number, remoteGroups?: Record<string, boolean>, localFolded?: boolean }} SidebarState
  */
 
 /**
@@ -177,6 +182,8 @@ export const state = {
   files: { open: false },
   /** @type {ToolbarState} */
   toolbar: {},
+  /** What kind each computer is (js/machines.js): the kinds picked by hand, and the last each paired one said, by id. @type {MachinesState} */
+  machines: { picks: {}, seen: {} },
   /** New terminal with the two splits, which dock together on their own, by name: where the rest were until moved (js/toolbar.js). @type {Record<string, ToolbarState>} */
   toolPlaces: {},
   /** The groups of the title bar's buttons by name, in the order they sit when kept at the same place (js/toolbar.js). @type {string[]} */
@@ -273,6 +280,8 @@ export const EVENTS = Object.freeze({
   openGit: 'openGit',
   openSettings: 'openSettings',
   schedules: 'schedules',
+  /** A computer's kind changed (js/machines.js): its icon is drawn again, and the paired computers told. */
+  machines: 'machines',
   /** The schedules' clock ticked: when things run next reads differently, though nothing changed. */
   scheduleClock: 'scheduleClock',
   openSchedules: 'openSchedules',
@@ -924,6 +933,7 @@ function serialize() {
     toolbar: state.toolbar,
     toolPlaces: state.toolPlaces,
     toolOrder: state.toolOrder,
+    machines: state.machines,
     dock: state.dock,
     paneBar: state.paneBar,
     windowPlaces: state.windowPlaces,
@@ -954,6 +964,14 @@ export function lastFolderOf(tab) {
 }
 
 /**
+ * The text values of a saved object, by key: anything else in it (an older or hand-edited file) is left out.
+ * @param {unknown} saved
+ * @returns {Record<string, string>}
+ */
+const textsIn = saved => (saved && typeof saved === 'object'
+  ? Object.fromEntries(Object.entries(saved).filter(([, v]) => typeof v === 'string')) : {});
+
+/**
  * To do, the Clipboard, the Files panel, the Snippets window, schedules and the title bar's buttons, as serialize wrote
  * them; an older file may have none.
  * @param {any} saved
@@ -963,6 +981,7 @@ function restorePanels(saved) {
   if (saved.toolPlaces && typeof saved.toolPlaces === 'object') state.toolPlaces = { ...saved.toolPlaces };
   if (Array.isArray(saved.toolOrder)) state.toolOrder = saved.toolOrder.filter((/** @type {unknown} */ name) => typeof name === 'string');
   if (saved.dock && typeof saved.dock === 'object') state.dock = { ...saved.dock };
+  state.machines = { picks: textsIn(saved.machines?.picks), seen: textsIn(saved.machines?.seen) };
   if (saved.paneBar && typeof saved.paneBar === 'object') state.paneBar = { ...saved.paneBar };
   if (saved.todo && typeof saved.todo === 'object') state.todo = { ...state.todo, ...saved.todo };
   if (saved.clips && typeof saved.clips === 'object') state.clips = { ...state.clips, ...saved.clips };

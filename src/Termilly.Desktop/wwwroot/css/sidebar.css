@@ -179,13 +179,27 @@ body[data-sidebar="rail"] .side-rail { opacity: 1; pointer-events: auto; }
 .ws-dot { width: 9px; height: 9px; flex: none; border-radius: 3px; }
 /* Settings › Appearance › Layout can turn the dots off (js/workspacelook.js). */
 :root.no-ws-dots .ws-dot { display: none; }
-.ws-name { overflow: hidden; text-overflow: ellipsis; }
-.ws-count { margin-left: auto; color: var(--faint); font-size: 11.5px; font-variant-numeric: tabular-nums; }
+.ws-name, .mc-name { overflow: hidden; text-overflow: ellipsis; }
+.ws-count, .mc-count { margin-left: auto; color: var(--faint); font-size: 11.5px; font-variant-numeric: tabular-nums; }
 .ws-row.active .ws-count { color: var(--accent); }
 .ws-row:hover .ws-count { display: none; }
 :is(.ws-row, .tab-row) .rename-input { flex: 1; min-width: 0; }
 .rename-error { padding: 2px 8px 6px 30px; color: var(--danger-text); font-size: 11.5px; white-space: normal; }
 :is(.rename-input, .field).invalid { border-color: var(--danger); box-shadow: 0 0 0 3px color-mix(in srgb, var(--danger) 22%, transparent); }
+
+/* The tree by computer (js/sidebar.js, js/remotepc.js): with a computer paired, This PC and each paired one hold their
+   workspaces, under a row with the computer's kind (js/machines.js). An offline one is greyed, with nothing under it. */
+.mc-row { color: var(--text); font-weight: 600; }
+.mc-name { min-width: 0; }
+.mc-icon { display: grid; flex: none; place-items: center; width: 16px; height: 16px; color: var(--muted); }
+.mc-icon svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1; }
+.mc-row.offline { color: var(--faint); font-weight: 500; }
+.mc-row.offline .ws-chev { visibility: hidden; }
+.mc-off { margin-left: auto; color: var(--faint); font-size: 11px; font-weight: 400; }
+.mc-tree { margin-left: 13px; }
+.mc-item + .mc-item { margin-top: 4px; }
+.mc-add { margin-top: 4px; color: var(--faint); }
+.mc-add svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.2; }
 
 .tab-tree { margin: 2px 0 8px 17px; padding-left: 8px; border-left: 1px solid var(--border-strong); }
 /* Team members unfolded under a run (css/teams.css) hang from a line of the same kind. */

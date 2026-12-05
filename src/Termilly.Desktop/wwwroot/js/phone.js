@@ -30,6 +30,7 @@ import { platform } from './host.js';
 import { agentKind } from './agentkinds.js';
 import { resumingText } from './resuming.js';
 import { badgeMarkHtml, BADGE_SIZE } from './ui.js';
+import { thisKind } from './machines.js';
 
 /** How long changes settle before the phones hear of them. */
 const SEND_AFTER_MS = 300;
@@ -120,6 +121,8 @@ function snapshot() {
     opening, closing: !!state.settings.phone?.allowClosing,
     // Which system it runs on: another computer's Copy to draws its folders from drives (Windows) or from /.
     os: platform,
+    // Its kind (laptop, desktop, server): the icon another computer's sidebar shows it with (js/machines.js).
+    device: thisKind(),
     snippets: typing ? snippetsForPhone() : [],
     // Clipboard's text clips to paste (their first lines; the PC pastes the whole one): Settings › Phone.
     clips: typing && state.settings.phone?.clips !== false ? clipsForPhone() : [],
@@ -143,7 +146,7 @@ const publish = debounce(() => {
   if (state.settings.phone?.enabled) send(PAGE.phoneState, { state: snapshot() });
 }, SEND_AFTER_MS);
 
-for (const event of [EVENTS.agent, EVENTS.tab, EVENTS.tabClosed, EVENTS.workspaces, EVENTS.settings, EVENTS.profiles, EVENTS.clips, EVENTS.inbox, EVENTS.todo, EVENTS.schedules]) on(event, publish);
+for (const event of [EVENTS.agent, EVENTS.tab, EVENTS.tabClosed, EVENTS.workspaces, EVENTS.machines, EVENTS.settings, EVENTS.profiles, EVENTS.clips, EVENTS.inbox, EVENTS.todo, EVENTS.schedules]) on(event, publish);
 // Windows switched light and dark: the "system" theme is the other one now.
 onSystemThemeChange(publish);
 // A terminal resized on the PC: the phones draw it at its new size.

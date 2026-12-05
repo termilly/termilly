@@ -32,7 +32,7 @@ function actions(now = [laptop, away]) {
     now,
     computer: id => now.find(pc => pc.id === id),
     stateOf: () => there,
-    icon: '<svg></svg>',
+    iconOf: () => '<svg></svg>',
     open: (pc, pane) => asked.push(['open', pc.id, pane]),
     inFront: (_, pane) => pane === 't3',
     newWorkspace: pc => ({ label: `New workspace on ${pc.name}` }),

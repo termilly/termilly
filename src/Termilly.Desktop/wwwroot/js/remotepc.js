@@ -1,15 +1,16 @@
 // @ts-check
-// Other Termilly computers, under Remote › Termilly computers (Features/RemotePcs.cs): each paired computer, its
-// workspaces and their terminals, as a tree. A terminal opened from it is a pane here that shows the one there live
+// Other Termilly computers (Features/RemotePcs.cs): each paired computer, its workspaces and their terminals, as a
+// tree in the sidebar's list under This PC (js/sidebar.js draws it there; until one is paired, Remote offers Add a
+// computer), each with its kind's icon (js/machines.js). A terminal opened from it is a pane here that shows the one there live
 // (what it shows, then what it prints) and types into it, with the computer's name in its title. Pairing takes the
 // other computer's address and the code its Settings › Remote › Pair a computer shows; what may be typed is up to it.
 
 import { PAGE, HOST } from './protocol.js';
 import { send, request, onHost } from './host.js';
-import { state, on, EVENTS, ACTIVITY, WORKSPACE_COLORS, tabsOf, activityChanged } from './store.js';
+import { state, on, emit, EVENTS, ACTIVITY, WORKSPACE_COLORS, tabsOf, activityChanged } from './store.js';
 import { newTab, focusTab, closeTab, switchWorkspace, renderWorkspace, renderAll } from './panes.js';
 import { setVirtualInput } from './terminals.js';
-import { escapeHtml, ICONS, activityHtml, MINI_ACTIVITY, badgeHtml } from './ui.js';
+import { escapeHtml, cssColor, ICONS, activityHtml, MINI_ACTIVITY, badgeHtml } from './ui.js';
 import { modal, FORM_DIALOG, DIALOG_ERROR, confirmDialog } from './dialogs.js';
 import { showMenu, SEPARATOR } from './popups.js';
 import { byId, targetOf } from './dom.js';
@@ -19,18 +20,19 @@ import { FOLDER_PATH, SETTING_VALUES } from './constants.js';
 import { showAtSize } from './phone.js';
 import { setDockWorkspaces } from './dock.js';
 import { computerRows, offlineRow } from './workspacelist.js';
+import { kindOf, kindMenu, machineIcon } from './machines.js';
 
 /** @typedef {import('./protocol.js').PcView} Pc */
 /** @typedef {import('./popups.js').MenuEntry} MenuEntry */
 /** A computer's state, as its phone app gets it (js/phone.js snapshot): what the tree shows of it. */
 /** Where a terminal's files are there: an SSH host it reaches (by name) or its own disk, and its shell's folder. */
 /** @typedef {{ ssh: boolean, place: string | null, cwd: string }} PcFiles */
-/** @typedef {{ opening?: boolean, closing?: boolean, places?: { id: string, name: string }[], os?: string, workspaces: { id: string, name: string, color: string }[], terminals: { id: string, ws: string, title: string, badge?: string, icon?: string, prompts?: boolean, sizedBy?: { label: string, computer: boolean } | null, cols?: number | null, rows?: number | null, activity?: string | null, hint?: string | null, files?: PcFiles | null }[] }} PcState */
+/** @typedef {{ opening?: boolean, closing?: boolean, places?: { id: string, name: string }[], os?: string, device?: string, workspaces: { id: string, name: string, color: string }[], terminals: { id: string, ws: string, title: string, badge?: string, icon?: string, prompts?: boolean, sizedBy?: { label: string, computer: boolean } | null, cols?: number | null, rows?: number | null, activity?: string | null, hint?: string | null, files?: PcFiles | null }[] }} PcState */
 
 /** A virtual terminal's kind (tab.virtual): another computer's. */
 export const PC_KIND = 'pc';
-/** A computer, on the 16px grid: a screen on a stand. */
-const COMPUTER_ICON = '<svg viewBox="0 0 16 16"><rect x="1.5" y="2.5" width="13" height="9" rx="1.5"/><path d="M5.5 14.5h5M8.5 11.5v3"/></svg>';
+/** A computer's icon: its kind's (desktop, laptop, server, cloud). @param {Pc} pc */
+const iconOf = pc => machineIcon(kindOf(pc.id, stateOf(pc).device));
 /** What the tree's rows do (data-pc-*). */
 const ROW = Object.freeze({ computer: 'pcComputer', workspace: 'pcWorkspace', terminal: 'pcTerminal', add: 'pcAdd' });
 /** What's asked of a computer (js/phonemanage.js there). */
@@ -142,41 +144,63 @@ function inFront(pc, pane) {
 const activityOfRemote = t => (t.activity && Object.values(ACTIVITY).includes(/** @type {any} */ (t.activity))
   ? activityHtml({ kind: /** @type {any} */ (t.activity === ACTIVITY.percent ? ACTIVITY.spin : t.activity), title: t.hint ?? '' }, MINI_ACTIVITY) : '');
 
-/** @param {string} key @param {string} html */
-const chev = (key, html) => `<span class="pc-chev${folded.has(key) ? '' : ' open'}">${ICONS.chevronRight}</span>${html}`;
+/** A row's chevron: turned down while the rows below it show (css/sidebar.css). */
+const CHEV_HTML = `<span class="ws-chev">${ICONS.rowChevron}</span>`;
 
-/** @param {Pc} pc */
+/** A workspace's terminals there, as this PC's terminals are listed. @param {Pc} pc @param {PcState['terminals']} terms */
+const terminalsHtml = (pc, terms) => terms.map(t => `<button class="tab-row${inFront(pc, t.id) ? ' focused' : ''}" data-pc-terminal="${escapeHtml(pc.id)}" data-pane="${escapeHtml(t.id)}" title="Open ${escapeHtml(t.title)} from ${escapeHtml(pc.name)} here">
+  ${badgeHtml({ icon: t.icon ?? '' })}<span class="name">${escapeHtml(t.title)}</span><span class="chips">${activityOfRemote(t)}</span></button>`).join('');
+
+/** A computer's workspaces, each with its terminals unless folded. @param {Pc} pc @param {PcState} s */
+const workspacesHtml = (pc, s) => s.workspaces.map(w => {
+  const key = `${pc.id}/${w.id}`;
+  const terms = s.terminals.filter(t => t.ws === w.id);
+  const open = !folded.has(key);
+  return `<div class="ws-row mc-ws${open ? ' open' : ''}" data-pc-workspace="${escapeHtml(key)}" role="button">${CHEV_HTML}<span class="ws-dot" style="background:${cssColor(w.color)}"></span>
+    <span class="mc-name">${escapeHtml(w.name)}</span><span class="mc-count">${terms.length}</span></div>${open && terms.length ? `<div class="tab-tree">${terminalsHtml(pc, terms)}</div>` : ''}`;
+}).join('');
+
+/**
+ * A paired computer in the sidebar's tree: its row (its kind's icon, offline greyed), then its workspaces while it's
+ * reachable and unfolded.
+ * @param {Pc} pc
+ */
 function computerHtml(pc) {
   const s = stateOf(pc);
-  const head = `<button class="rm-row pc-row" data-pc-computer="${escapeHtml(pc.id)}" title="${escapeHtml(`${pc.name} · ${pc.address}${pc.online ? '' : ` · ${pc.error ?? 'offline'}`}`)}">
-    ${chev(pc.id, `<span class="pc-icon">${COMPUTER_ICON}</span>`)}<span class="rm-name">${escapeHtml(pc.name)}</span>
-    <span class="rm-chips"><span class="pc-dot${pc.online ? ' on' : ''}"></span></span></button>`;
-  if (folded.has(pc.id) || !pc.online) return head;
-  return head + s.workspaces.map(w => {
-    const key = `${pc.id}/${w.id}`;
-    const terms = s.terminals.filter(t => t.ws === w.id);
-    return `<button class="rm-row pc-ws" data-pc-workspace="${escapeHtml(key)}">${chev(key, `<span class="pc-wsdot" style="background:${escapeHtml(w.color)}"></span>`)}
-      <span class="rm-name">${escapeHtml(w.name)}</span><span class="rm-chips"><span class="rm-count">${terms.length}</span></span></button>`
-      + (folded.has(key) ? '' : terms.map(t => `<button class="rm-row pc-term${inFront(pc, t.id) ? ' on' : ''}" data-pc-terminal="${escapeHtml(pc.id)}" data-pane="${escapeHtml(t.id)}" title="Open ${escapeHtml(t.title)} from ${escapeHtml(pc.name)} here">
-        ${badgeHtml({ icon: t.icon ?? '' })}<span class="rm-name">${escapeHtml(t.title)}</span><span class="rm-chips">${activityOfRemote(t)}</span></button>`).join(''));
-  }).join('');
+  const open = pc.online && !folded.has(pc.id);
+  const head = `<div class="ws-row mc-row${open ? ' open' : ''}${pc.online ? '' : ' offline'}" data-pc-computer="${escapeHtml(pc.id)}" role="button" title="${escapeHtml(`${pc.name} · ${pc.address}${pc.online ? '' : ` · ${pc.error ?? 'offline'}`}`)}">
+    ${CHEV_HTML}<span class="mc-icon">${iconOf(pc)}</span><span class="mc-name">${escapeHtml(pc.name)}</span>
+    ${pc.online ? `<span class="mc-count">${s.workspaces.length}</span>` : '<span class="mc-off">offline</span>'}</div>`;
+  return `<div class="mc-item">${head}${open ? `<div class="mc-tree">${workspacesHtml(pc, s)}</div>` : ''}</div>`;
 }
 
-/** The group in Remote: each computer's tree, and adding one. */
-const groupHtml = () => groupHead(REMOTE_GROUP.computers, 'Termilly computers', pcs.length) + (isGroupFolded(REMOTE_GROUP.computers) ? ''
-  : `<div class="rm-sub">${pcs.map(computerHtml).join('')}
-  <button class="rm-row pc-add" data-pc-add>${ICONS.plus}<span class="rm-name">Add a computer</span></button></div>`);
+/** How many computers are paired: with any, the sidebar lists workspaces by computer. */
+export const pairedCount = () => pcs.length;
+
+/** The paired computers' trees, and adding another, for the sidebar's list under This PC. */
+export const computersHtml = () => pcs.map(computerHtml).join('')
+  + `<button class="tab-row mc-add" data-pc-add>${ICONS.plus}<span class="name">Add a computer</span></button>`;
+
+/** Remote offers Add a computer until one is paired; then the computers are in the sidebar's list. */
+const groupHtml = () => (pcs.length ? '' : groupHead(REMOTE_GROUP.computers, 'Termilly computers', 0) + (isGroupFolded(REMOTE_GROUP.computers) ? ''
+  : `<div class="rm-sub"><button class="rm-row pc-add" data-pc-add>${ICONS.plus}<span class="rm-name">Add a computer</span></button></div>`));
+
+/** Draws the computers again: in the sidebar's list, and Remote's Add a computer. */
+function redraw() {
+  renderRemote();
+  emit(EVENTS.machines);
+}
 
 setRemoteExtra(groupHtml);
 
 // Minimal hides the sidebar, so its dock lists the computers' workspaces too, with what the tree's rows and menus do.
 setDockWorkspaces(() => computerRows(pcs, {
-  computer: id => pcs.find(pc => pc.id === id), stateOf, icon: COMPUTER_ICON, open: openTerminal, inFront,
+  computer: id => pcs.find(pc => pc.id === id), stateOf, iconOf, open: openTerminal, inFront,
   newWorkspace: newWorkspaceItem, newTerminal: newTerminalItem,
 }));
 
 /** Pairs with another computer: its address and the code it shows. */
-function addComputer() {
+export function addComputer() {
   modal(FORM_DIALOG, `
     <h3>Add a Termilly computer</h3>
     <p class="dialog-sub">On the other computer, turn on Settings › Remote › Remote access. Pair a computer there shows what to type here.</p>
@@ -452,7 +476,7 @@ onHost(HOST.pcRefused, m => showToast({ text: m.error, state: TOAST.failed }));
 onHost(HOST.pcList, m => {
   pcs = m.items;
   followTerminals();
-  renderRemote();
+  redraw();
 });
 onHost(HOST.pcAdded, () => {});
 
@@ -524,7 +548,7 @@ function newTerminalItem(pc, wsId) {
  */
 function placesNow(pc, wsId) {
   const now = pcs.find(p => p.id === pc.id);
-  if (!now?.online) return [offlineRow(now ?? pc, COMPUTER_ICON)];
+  if (!now?.online) return [offlineRow(now ?? pc, iconOf(now ?? pc))];
   return (stateOf(now).places ?? []).map(p => ({ label: p.name, action: () => { manage(now, { action: MANAGE.open, profile: p.id, ws: wsId }); } }));
 }
 
@@ -554,14 +578,15 @@ function closeItem(pc, what, action) {
 function computerMenu(pc, e) {
   showMenu([
     ...(pc.online ? /** @type {MenuEntry[]} */ ([newWorkspaceItem(pc), SEPARATOR]) : []),
+    kindMenu(pc.id, stateOf(pc).device), SEPARATOR,
     { label: 'Forget this computer', icon: ICONS.trash, danger: true, action: async () => {
       if (await confirmDialog({ title: `Forget ${pc.name}?`, body: 'Its terminals open here close. Pair it again with a new code.', confirm: 'Forget' })) send(PAGE.pcRemove, { id: pc.id });
     } },
   ], { x: e.clientX, y: e.clientY });
 }
 
-const section = byId(REMOTE_ID);
-section.addEventListener('click', e => {
+/** Opens, folds or adds from a row of the computers' tree. @param {MouseEvent} e */
+function onTreeClick(e) {
   const el = /** @type {HTMLElement | null} */ (targetOf(e).closest('[data-pc-computer], [data-pc-workspace], [data-pc-terminal], [data-pc-add]'));
   if (!el) return;
   e.stopPropagation();
@@ -570,13 +595,15 @@ section.addEventListener('click', e => {
   if (el.dataset[ROW.add] !== undefined) addComputer();
   else if (key) {
     if (!folded.delete(key)) folded.add(key);
-    renderRemote();
+    redraw();
   } else if (pcTerminal && pane) {
     const pc = pcs.find(p => p.id === pcTerminal);
     if (pc) openTerminal(pc, pane);
   }
-}, true);
-section.addEventListener('contextmenu', e => {
+}
+
+/** A row's menu in the computers' tree. @param {MouseEvent} e */
+function onTreeMenu(e) {
   const el = /** @type {HTMLElement | null} */ (targetOf(e).closest('[data-pc-computer], [data-pc-workspace], [data-pc-terminal]'));
   if (!el) return;
   const { pcComputer, pcWorkspace, pcTerminal, pane } = el.dataset;
@@ -595,6 +622,12 @@ section.addEventListener('contextmenu', e => {
     const t = s.terminals.find(x => x.id === pane);
     if (t) showMenu([closeItem(pc, 'terminal', () => closeThere(pc, t.title, [t], { action: MANAGE.close, pane: t.id }))], at);
   }
-}, true);
+}
+
+// The tree is in the sidebar's list once a computer is paired; Add a computer is in Remote before.
+for (const el of [byId(REMOTE_ID), byId('ws-list')]) {
+  el.addEventListener('click', onTreeClick, true);
+  el.addEventListener('contextmenu', onTreeMenu, true);
+}
 
 send(PAGE.pcList);

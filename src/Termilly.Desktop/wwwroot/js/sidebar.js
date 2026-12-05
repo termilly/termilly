@@ -36,6 +36,8 @@ import { backgroundMenuItem } from './workspacebackground.js';
 import { runRowsHtml, waitingIn, onRunClick, onRunMenu, pageInFront, runInFront } from './teamrows.js';
 import { openNewMenu } from './newmenu.js';
 import { patchHtml } from './patchdom.js';
+import { pairedCount, computersHtml, addComputer } from './remotepc.js';
+import { THIS_PC, thisKind, machineIcon, kindMenu } from './machines.js';
 
 /** The + on a workspace's row: drawn at its own 13px, an odd size, so its lines are on whole pixels and in the middle. */
 const ROW_PLUS = '<svg viewBox="0 0 13 13"><path d="M6.5 2v9M2 6.5h9"/></svg>';
@@ -63,7 +65,7 @@ const crumb = byId(CRUMB_ID);
 /** The rail's "+", on a 14-unit grid drawn at 14 px so its lines land on whole pixels (as in the sidebar header). */
 const RAIL_PLUS = '<svg viewBox="0 0 14 14"><path d="M7.5 3v9M3 7.5h9"/></svg>';
 
-const CHEVRON = '<svg viewBox="0 0 12 12"><path d="M4.5 3L7.5 6 4.5 9"/></svg>';
+const CHEVRON = ICONS.rowChevron;
 /** Names for WORKSPACE_COLORS, in the same order. */
 const COLOR_NAMES = ['Violet', 'Red', 'Amber', 'Green', 'Blue', 'Pink', 'Cyan', 'Grey'];
 const hasAttention = (/** @type {Workspace} */ ws) => tabsOf(ws).some(t => t.attention);
@@ -200,33 +202,65 @@ export function render() {
   if (list.contains(document.activeElement) && document.activeElement?.classList.contains(RENAME_INPUT_CLASS)) return;
   document.body.classList.toggle(NO_WORKSPACES, !state.workspaces.length);
   // Patched, not replaced: the row under the pointer keeps its hover while spinners elsewhere redraw the list.
-  patchHtml(list, state.workspaces.map((ws, i) => {
-    const active = ws.id === state.activeId;
-    // Each workspace stays open or closed as the user left it, active or not (saved with the workspace).
-    const open = !ws.collapsed;
-    const tabs = tabsOf(ws);
-    const unread = unreadCount(ws);
-    const waiting = open ? 0 : waitingIn(ws);
-    return `<div class="ws-item" data-ws="${escapeHtml(ws.id)}">
-        <div class="ws-row${active ? ' active' : ''}${open ? ' open' : ''}${unread ? ' unread' : ''}" data-ws="${escapeHtml(ws.id)}" role="button" tabindex="-1"${i < 9 ? ` title="Ctrl+Alt+${i + 1}"` : ''}>
-          <button class="ws-chev" data-collapse="${escapeHtml(ws.id)}" title="${open ? 'Hide tabs' : 'Show tabs'}" tabindex="-1">${CHEVRON}</button>
-          <span class="ws-dot" style="background:${cssColor(ws.color)}"></span>
-          <span class="ws-name">${escapeHtml(ws.name)}</span>${isMarked(workspaceList(ws)) ? markHtml('data-note-ws', ws.id, workspaceHover(ws), ws.tasks) : ''}
-          ${!open ? wsActivityHtml(ws) : ''}${!open && hasAttention(ws) ? '<span class="attn"></span>' : ''}${waiting ? `<span class="tm-need" title="${waiting} in its team runs need${waiting === 1 ? 's' : ''} you">${waiting}</span>` : ''}
-          ${costMode() === costDisplay.cost && workspaceCost(ws) >= 0.005 ? `<span class="ws-cost" title="What this workspace’s agents have cost so far">${dollars(workspaceCost(ws))}</span>` : ''}<span class="ws-count">${tabs.length}</span>
-          <button class="ws-new" data-new-in="${escapeHtml(ws.id)}" title="New terminal, agent or team run here" tabindex="-1">${ROW_PLUS}</button>
-        </div>
-        ${open ? `<div class="tab-tree">${treeHtml(ws, tabs)}${runRowsHtml(ws)}</div>` : ''}
-      </div>`;
-  }).join(''));
+  patchHtml(list, listHtml());
+  renderRail();
+  renderCrumb();
+  fitTags(list);
+  if (flyout.classList.contains(SHOWN)) {
+    showFlyout(/** @type {HTMLElement | null} */ (rail.querySelector(`[data-ws="${flyout.dataset.ws}"]`)));
+  }
+}
 
+/**
+ * The list: this PC's workspaces, or with paired computers a tree by computer, This PC first (each computer's
+ * workspaces under it: js/remotepc.js).
+ */
+function listHtml() {
+  const workspaces = state.workspaces.map(workspaceHtml).join('');
+  if (!pairedCount()) return workspaces;
+  const open = !state.sidebar.localFolded;
+  return `<div class="mc-item"><div class="ws-row mc-row${open ? ' open' : ''}" data-machine="${THIS_PC}" role="button">
+      <span class="ws-chev">${CHEVRON}</span><span class="mc-icon">${machineIcon(thisKind())}</span><span class="mc-name">This PC</span><span class="mc-count">${state.workspaces.length}</span>
+    </div>${open ? `<div class="mc-tree">${workspaces}</div>` : ''}</div>${computersHtml()}`;
+}
+
+/**
+ * A workspace's row, and its terminals and team runs under it while it's open.
+ * @param {Workspace} ws
+ * @param {number} i its place in the list (the first nine have keys)
+ */
+function workspaceHtml(ws, i) {
+  const active = ws.id === state.activeId;
+  // Each workspace stays open or closed as the user left it, active or not (saved with the workspace).
+  const open = !ws.collapsed;
+  const tabs = tabsOf(ws);
+  const unread = unreadCount(ws);
+  const waiting = open ? 0 : waitingIn(ws);
+  return `<div class="ws-item" data-ws="${escapeHtml(ws.id)}">
+      <div class="ws-row${active ? ' active' : ''}${open ? ' open' : ''}${unread ? ' unread' : ''}" data-ws="${escapeHtml(ws.id)}" role="button" tabindex="-1"${i < 9 ? ` title="Ctrl+Alt+${i + 1}"` : ''}>
+        <button class="ws-chev" data-collapse="${escapeHtml(ws.id)}" title="${open ? 'Hide tabs' : 'Show tabs'}" tabindex="-1">${CHEVRON}</button>
+        <span class="ws-dot" style="background:${cssColor(ws.color)}"></span>
+        <span class="ws-name">${escapeHtml(ws.name)}</span>${isMarked(workspaceList(ws)) ? markHtml('data-note-ws', ws.id, workspaceHover(ws), ws.tasks) : ''}
+        ${!open ? wsActivityHtml(ws) : ''}${!open && hasAttention(ws) ? '<span class="attn"></span>' : ''}${waiting ? `<span class="tm-need" title="${waiting} in its team runs need${waiting === 1 ? 's' : ''} you">${waiting}</span>` : ''}
+        ${costMode() === costDisplay.cost && workspaceCost(ws) >= 0.005 ? `<span class="ws-cost" title="What this workspace’s agents have cost so far">${dollars(workspaceCost(ws))}</span>` : ''}<span class="ws-count">${tabs.length}</span>
+        <button class="ws-new" data-new-in="${escapeHtml(ws.id)}" title="New terminal, agent or team run here" tabindex="-1">${ROW_PLUS}</button>
+      </div>
+      ${open ? `<div class="tab-tree">${treeHtml(ws, tabs)}${runRowsHtml(ws)}</div>` : ''}
+    </div>`;
+}
+
+/** The rail: a tile for each workspace, then the remote places and New workspace. */
+function renderRail() {
   patchHtml(rail, state.workspaces.map(ws => `
     <button class="rail-tile${ws.id === state.activeId ? ' active' : ''}${unreadCount(ws) ? ' unread' : ''}" data-ws="${escapeHtml(ws.id)}" style="--c:${cssColor(ws.color)}" aria-label="${escapeHtml(ws.name)}${unreadCount(ws) ? `, ${unreadCount(ws)} unread` : ''}">
       ${escapeHtml([...ws.name][0]?.toUpperCase() ?? '?')}
       ${wsActivityHtml(ws, 'mini rail-activity')}${hasAttention(ws) ? '<span class="attn"></span>' : ''}
       <span class="rail-count">${tabsOf(ws).length}</span>
     </button>`).join('') + `<div class="rail-sep"></div>${remoteRailHtml()}<button class="rail-add" title="New workspace (Ctrl+Shift+N)">${RAIL_PLUS}</button>`);
+}
 
+/** The title bar's crumb: the workspace (or team run) on screen, while the sidebar is closed. */
+function renderCrumb() {
   const ws = wsById(state.activeId);
   if (ws) {
     find(crumb, '.crumb-dot').style.background = ws.color;
@@ -234,10 +268,6 @@ export function render() {
     find(crumb, '.crumb-name').textContent = run?.name ?? ws.name;
     const n = tabsOf(ws).length;
     find(crumb, '.crumb-count').textContent = run ? 'Team run' : `${n} tab${n === 1 ? '' : 's'}`;
-  }
-  fitTags(list);
-  if (flyout.classList.contains(SHOWN)) {
-    showFlyout(/** @type {HTMLElement | null} */ (rail.querySelector(`[data-ws="${flyout.dataset.ws}"]`)));
   }
 }
 
@@ -254,7 +284,7 @@ const renderSoon = () => {
   cancelAnimationFrame(frame);
   frame = requestAnimationFrame(render);
 };
-for (const event of [EVENTS.workspaces, EVENTS.tab, EVENTS.tags, EVENTS.focus, EVENTS.teams, EVENTS.teamPage]) on(event, renderSoon);
+for (const event of [EVENTS.workspaces, EVENTS.tab, EVENTS.tags, EVENTS.focus, EVENTS.teams, EVENTS.teamPage, EVENTS.machines]) on(event, renderSoon);
 
 /**
  * The settings the rows show, as one value to compare: agent cost, the activity line, background tasks, the spinner,
@@ -442,6 +472,12 @@ function onTabClick(e) {
 }
 
 list.addEventListener('click', e => {
+  if (targetOf(e).closest('[data-machine]')) {
+    state.sidebar.localFolded = !state.sidebar.localFolded || undefined;
+    render();
+    persist();
+    return;
+  }
   const chev = /** @type {HTMLElement | null} */ (targetOf(e).closest('[data-collapse]'));
   if (chev) {
     const ws = wsById(chev.dataset.collapse);
@@ -468,6 +504,10 @@ list.addEventListener('contextmenu', e => {
   if (targetOf(e).closest('input')) return;
   e.preventDefault();
   if (onRunMenu(e)) return;
+  if (targetOf(e).closest('[data-machine]')) {
+    showMenu([kindMenu(THIS_PC), SEPARATOR, { label: 'Add a computer', icon: ICONS.plus, action: addComputer }], { x: e.clientX, y: e.clientY });
+    return;
+  }
   const tabRow = /** @type {HTMLElement | null} */ (targetOf(e).closest('[data-tab]'));
   if (tabRow) return openTabMenu(/** @type {Tab} */ (state.tabs.get(/** @type {string} */ (tabRow.dataset.tab))),
     { x: e.clientX, y: e.clientY }, RENAME_IN.sidebar);

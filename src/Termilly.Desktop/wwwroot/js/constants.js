@@ -74,6 +74,16 @@ export const GITHUB_ISSUE_ACTION = Object.freeze({
   reopen: 'reopen',
 });
 
+/** C#: DeviceKinds (DeviceKinds.cs). */
+export const DEVICE_KIND = Object.freeze({
+  desktop: 'desktop',
+  laptop: 'laptop',
+  server: 'server',
+  cloud: 'cloud',
+  unknown: 'unknown',
+  all: Object.freeze(['desktop', 'laptop', 'server', 'cloud', 'unknown']),
+});
+
 /** C#: ProfileSources (ProfileKinds.cs). */
 export const PROFILE_SOURCE = Object.freeze({
   local: 'local',
