@@ -9,7 +9,6 @@ import { applyCommand, setHeading, headingLevelOf, headingPicked, continueList, 
 import { showMenu, SEPARATOR } from './popups.js';
 import { typeInto } from './dom.js';
 import { activeCommands } from './markdownactive.js';
-import { ICONS } from './ui.js';
 
 /** @typedef {import('./markdownedit.js').MdCommand} MdCommand */
 /** @typedef {import('./markdownedit.js').Edit} Edit */
@@ -23,28 +22,40 @@ import { ICONS } from './ui.js';
  *   link?: () => void, lineWise?: boolean }} EditTarget
  */
 
-/** The new icons, 16px at a 1px line on the pixel grid, as the Notepad's others (research/mockups/notepad-markdown). */
+/**
+ * An icon drawn pixel by pixel on the 16px grid (set B, research/mockups/notepad-md-icons): each row's run of pixels a
+ * 1px stroke on the half pixel, its ends square so none spills into the next pixel; `faint` the dimmed pixels.
+ * @param {string} on @param {string} [faint]
+ */
+const pixels = (on, faint) => `<svg viewBox="0 0 16 16"><path stroke-linecap="butt" d="${on}"/>`
+  + (faint ? `<path stroke-linecap="butt" opacity=".3" d="${faint}"/>` : '') + '</svg>';
+
+/** The row's icons, set B of the mockups: letters for the marks, lines for the blocks. */
 const FORMAT_ICONS = Object.freeze({
-  bold: '<svg viewBox="0 0 16 16"><path d="M4.5 2.5h4a2.5 2.5 0 0 1 0 5h-4zM4.5 7.5h5a3 3 0 0 1 0 6h-5z"/></svg>',
-  italic: '<svg viewBox="0 0 16 16"><path d="M6.5 2.5h6M3.5 13.5h6M9.5 2.5l-3 11"/></svg>',
-  strike: '<svg viewBox="0 0 16 16"><path d="M1.5 8.5h13M11.5 4c-.6-1-1.8-1.5-3.5-1.5-2 0-3.5 1-3.5 2.5 0 .9.5 1.6 1.5 2M5 12c.6 1 1.6 1.5 3 1.5 2 0 3.5-1 3.5-2.5 0-.5-.1-.9-.4-1.2"/></svg>',
-  code: '<svg viewBox="0 0 16 16"><path d="M5.5 4.5L2 8l3.5 3.5M10.5 4.5L14 8l-3.5 3.5"/></svg>',
-  link: ICONS.link,
-  bullets: '<svg viewBox="0 0 16 16"><path d="M6.5 3.5h8M6.5 8.5h8M6.5 13.5h8"/><rect class="f" x="2" y="3" width="2" height="2"/><rect class="f" x="2" y="8" width="2" height="2"/><rect class="f" x="2" y="13" width="2" height="2"/></svg>',
-  numbered: '<svg viewBox="0 0 16 16"><path d="M2.5 1.5h1v4M2 5.5h2M1.5 9.5h2v1.5h-2v1.5h2M6.5 3.5h8M6.5 8.5h8M6.5 12.5h8"/></svg>',
-  tasks: '<svg viewBox="0 0 16 16"><rect x="1.5" y="1.5" width="5" height="5"/><path d="M2.5 4l1.5 1.5L7.5 2"/><rect x="1.5" y="9.5" width="5" height="5"/><path d="M9.5 4.5h5M9.5 12.5h5"/></svg>',
-  quote: '<svg viewBox="0 0 16 16"><path d="M2.5 2.5v11M5.5 4.5h8M5.5 8.5h8M5.5 12.5h5"/></svg>',
-  codeBlock: '<svg viewBox="0 0 16 16"><rect x="1.5" y="2.5" width="13" height="11"/><path d="M4.5 6.5l2 2-2 2M8.5 10.5h3"/></svg>',
-  table: '<svg viewBox="0 0 16 16"><rect x="1.5" y="2.5" width="13" height="11"/><path d="M1.5 6.5h13M1.5 10.5h13M5.5 2.5v11M10.5 2.5v11"/></svg>',
-  rule: '<svg viewBox="0 0 16 16"><path d="M1.5 8.5h13"/><path d="M4.5 4.5h7M4.5 12.5h7" opacity=".45"/></svg>',
-  more: '<svg viewBox="0 0 16 16"><rect class="f" x="3" y="7" width="2" height="2"/><rect class="f" x="7" y="7" width="2" height="2"/><rect class="f" x="11" y="7" width="2" height="2"/></svg>',
+  bold: pixels('M5 4.5h5M5 5.5h2M9 5.5h2M5 6.5h2M9 6.5h2M5 7.5h5M5 8.5h2M9 8.5h2M5 9.5h2M9 9.5h2M5 10.5h2M9 10.5h2M5 11.5h5'),
+  italic: pixels('M7 4.5h3M8 5.5h1M8 6.5h1M7 7.5h1M6 8.5h1M6 9.5h1M5 10.5h3'),
+  strike: pixels('M6 4.5h3M5 5.5h1M9 5.5h1M5 6.5h1M3 7.5h10M9 8.5h1M5 9.5h1M9 9.5h1M6 10.5h3'),
+  code: pixels('M4 4.5h1M8 4.5h1M10 4.5h1M3 5.5h1M8 5.5h1M11 5.5h1M2 6.5h1M7 6.5h1M12 6.5h1M1 7.5h1M7 7.5h1M13 7.5h1M2 8.5h1M7 8.5h1M12 8.5h1M3 9.5h1M6 9.5h1M11 9.5h1M4 10.5h1M6 10.5h1M10 10.5h1'),
+  link: pixels('M2 4.5h4M10 4.5h4M1 5.5h1M14 5.5h1M1 6.5h1M14 6.5h1M1 7.5h1M5 7.5h6M14 7.5h1M1 8.5h1M14 8.5h1M1 9.5h1M14 9.5h1M2 10.5h4M10 10.5h4'),
+  bullets: pixels('M2 3.5h2M6 3.5h8M2 4.5h2M2 7.5h2M6 7.5h8M2 8.5h2M2 11.5h2M6 11.5h8M2 12.5h2'),
+  numbered: pixels('M2 2.5h1M1 3.5h2M2 4.5h1M6 4.5h8M2 5.5h1M1 6.5h3M1 9.5h2M3 10.5h1M2 11.5h1M6 11.5h8M1 12.5h1M1 13.5h3'),
+  tasks: pixels('M1 2.5h5M1 3.5h1M4 3.5h2M1 4.5h2M5 4.5h1M8 4.5h7M1 5.5h1M3 5.5h1M5 5.5h1M1 6.5h5M1 9.5h5M1 10.5h1M5 10.5h1M1 11.5h1M5 11.5h1M8 11.5h7M1 12.5h1M5 12.5h1M1 13.5h5'),
+  quote: pixels('M2 2.5h2M2 3.5h2M2 4.5h2M6 4.5h8M2 5.5h2M2 6.5h2M2 7.5h2M2 8.5h2M6 8.5h8M2 9.5h2M2 10.5h2M2 11.5h2M2 12.5h2M6 12.5h5M2 13.5h2'),
+  codeBlock: pixels('M1 2.5h14M1 3.5h1M14 3.5h1M1 4.5h1M14 4.5h1M1 5.5h1M14 5.5h1M1 6.5h1M4 6.5h1M14 6.5h1M1 7.5h1M5 7.5h1M14 7.5h1M1 8.5h1M4 8.5h1M14 8.5h1M1 9.5h1M7 9.5h4M14 9.5h1M1 10.5h1M14 10.5h1M1 11.5h1M14 11.5h1M1 12.5h1M14 12.5h1M1 13.5h14'),
+  table: pixels('M1 2.5h14M1 3.5h1M6 3.5h1M10 3.5h1M14 3.5h1M1 4.5h1M6 4.5h1M10 4.5h1M14 4.5h1M1 5.5h1M6 5.5h1M10 5.5h1M14 5.5h1M1 6.5h14M1 7.5h1M6 7.5h1M10 7.5h1M14 7.5h1M1 8.5h1M6 8.5h1M10 8.5h1M14 8.5h1M1 9.5h1M6 9.5h1M10 9.5h1M14 9.5h1M1 10.5h14M1 11.5h1M6 11.5h1M10 11.5h1M14 11.5h1M1 12.5h1M6 12.5h1M10 12.5h1M14 12.5h1M1 13.5h14'),
+  rule: pixels('M1 8.5h14', 'M4 4.5h8M4 12.5h8'),
+  more: pixels('M3 7.5h2M7 7.5h2M11 7.5h2M3 8.5h2M7 8.5h2M11 8.5h2'),
 });
 
-/** The heading buttons' icons: an H and the level's number (Heading 1 first), drawn square on the pixel grid. */
-const HEADING_H = 'M2.5 3v10M7.5 3v10M3 7.5h4';
-const HEADING_DIGITS = Object.freeze(['M11 3.5h1.5v9M10 12.5h5', 'M10 3.5h4.5v4h-4v5H15', 'M10 3.5h4.5v9H10M11 7.5h3', 'M10.5 3v4.5H15M13.5 3v10']);
+/** The heading buttons' icons: an H and the level's number (Heading 1 first). */
+const HEADING_ICONS = Object.freeze([
+  pixels('M3 4.5h1M7 4.5h1M3 5.5h1M7 5.5h1M3 6.5h1M7 6.5h1M10 6.5h1M3 7.5h5M9 7.5h2M3 8.5h1M7 8.5h1M10 8.5h1M3 9.5h1M7 9.5h1M10 9.5h1M3 10.5h1M7 10.5h1M9 10.5h3'),
+  pixels('M3 4.5h1M7 4.5h1M3 5.5h1M7 5.5h1M3 6.5h1M7 6.5h1M9 6.5h2M3 7.5h5M11 7.5h1M3 8.5h1M7 8.5h1M10 8.5h1M3 9.5h1M7 9.5h1M9 9.5h1M3 10.5h1M7 10.5h1M9 10.5h3'),
+  pixels('M3 4.5h1M7 4.5h1M3 5.5h1M7 5.5h1M3 6.5h1M7 6.5h1M9 6.5h2M3 7.5h5M11 7.5h1M3 8.5h1M7 8.5h1M10 8.5h1M3 9.5h1M7 9.5h1M11 9.5h1M3 10.5h1M7 10.5h1M9 10.5h2'),
+  pixels('M3 4.5h1M7 4.5h1M3 5.5h1M7 5.5h1M3 6.5h1M7 6.5h1M9 6.5h1M11 6.5h1M3 7.5h5M9 7.5h1M11 7.5h1M3 8.5h1M7 8.5h1M9 8.5h3M3 9.5h1M7 9.5h1M11 9.5h1M3 10.5h1M7 10.5h1M11 10.5h1'),
+]);
 /** @param {number} level */
-const headingIcon = level => `<svg viewBox="0 0 16 16"><path d="${HEADING_H}${HEADING_DIGITS[level - 1]}"/></svg>`;
+const headingIcon = level => HEADING_ICONS[level - 1];
 
 /** The Rich view's own bold, italic and strikethrough keys (Cmd+B on a Mac), run as the row's commands. */
 const FORMAT_INPUTS = Object.freeze({ formatBold: MD_COMMAND.bold, formatItalic: MD_COMMAND.italic, formatStrikeThrough: MD_COMMAND.strike });
