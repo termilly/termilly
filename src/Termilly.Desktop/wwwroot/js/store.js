@@ -83,6 +83,12 @@ export const getSetting = path => {
  */
 
 /**
+ * One of the sidebar's shortcuts (js/shortcuts.js): what it is (SHORTCUT_KIND), which one (a profile's id, a snippet's
+ * name, a title bar button's key), and for a new terminal the workspace it always opens in.
+ * @typedef {{ kind: string, id?: string, ws?: string }} Shortcut
+ */
+
+/**
  * The sidebar: open or closed (and what it shows then), its width, and whether its Remote section is folded.
  * and which of the Remote section's groups (Termilly computers, Discovered) are folded.
  * @typedef {{ open: boolean, width?: number, remoteFolded?: boolean, remoteHeight?: number, remoteGroups?: Record<string, boolean>, localFolded?: boolean }} SidebarState
@@ -184,6 +190,8 @@ export const state = {
   toolbar: {},
   /** What kind each computer is (js/machines.js): the kinds picked by hand, and the last each paired one said, by id. @type {MachinesState} */
   machines: { picks: {}, seen: {} },
+  /** The sidebar's shortcuts, in order (js/shortcuts.js): Recently closed until the user picks others. @type {Shortcut[]} */
+  shortcuts: [{ kind: 'history' }],
   /** New terminal with the two splits, which dock together on their own, by name: where the rest were until moved (js/toolbar.js). @type {Record<string, ToolbarState>} */
   toolPlaces: {},
   /** The groups of the title bar's buttons by name, in the order they sit when kept at the same place (js/toolbar.js). @type {string[]} */
@@ -934,6 +942,7 @@ function serialize() {
     toolPlaces: state.toolPlaces,
     toolOrder: state.toolOrder,
     machines: state.machines,
+    shortcuts: state.shortcuts,
     dock: state.dock,
     paneBar: state.paneBar,
     windowPlaces: state.windowPlaces,
@@ -982,6 +991,10 @@ function restorePanels(saved) {
   if (Array.isArray(saved.toolOrder)) state.toolOrder = saved.toolOrder.filter((/** @type {unknown} */ name) => typeof name === 'string');
   if (saved.dock && typeof saved.dock === 'object') state.dock = { ...saved.dock };
   state.machines = { picks: textsIn(saved.machines?.picks), seen: textsIn(saved.machines?.seen) };
+  if (Array.isArray(saved.shortcuts)) {
+    state.shortcuts = saved.shortcuts.filter((/** @type {any} */ s) => typeof s?.kind === 'string')
+      .map((/** @type {any} */ s) => ({ kind: s.kind, id: typeof s.id === 'string' ? s.id : undefined, ws: typeof s.ws === 'string' ? s.ws : undefined }));
+  }
   if (saved.paneBar && typeof saved.paneBar === 'object') state.paneBar = { ...saved.paneBar };
   if (saved.todo && typeof saved.todo === 'object') state.todo = { ...state.todo, ...saved.todo };
   if (saved.clips && typeof saved.clips === 'object') state.clips = { ...state.clips, ...saved.clips };

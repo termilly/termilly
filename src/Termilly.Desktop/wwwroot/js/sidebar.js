@@ -16,7 +16,7 @@ import {
   renameWorkspace, setWorkspaceColor, nameTakenMessage, MAX_WORKSPACE_NAME,
 } from './workspaces.js';
 import { askCloseWorkspace, CLOSE_WORKSPACE_LABEL } from './workspaceclose.js';
-import { openPalette, PALETTE_VIEW } from './palette.js';
+import { openPalette } from './palette.js';
 import { firstLine } from './notes.js';
 import { openTodo, isMarked, markedList, tabHover, workspaceList } from './todo.js';
 import { openCount, hoverLines } from './todolist.js';
@@ -412,9 +412,6 @@ function beginWorkspaceRename(ws) {
 
 for (const toggle of toggles) toggle.addEventListener('click', toggleSidebar);
 byId('ws-add').addEventListener('click', () => openNewWorkspace());
-for (const el of document.querySelectorAll('[data-open-history]')) {
-  el.addEventListener('click', () => openPalette({ filter: PALETTE_VIEW.closed }));
-}
 
 /**
  * The hover of a workspace's mark: its note's first line, then its open tasks.

@@ -1,7 +1,7 @@
 // Termilly computers (#99): two apps on one machine, paired through the real flow (the other computer's code, its
 // address), the way a laptop pairs with a desktop. A's pane shows B's terminal and types into it; B's size is kept,
 // readable, in A's pane; closing the pane there leaves nothing watching. Run with: npm run e2e (on Linux, under Xvfb).
-// Covers: js/remotepc.js js/phone.js js/settings/phone.js src/Termilly.App/Features/RemotePcs.cs src/Termilly.App/Features/RemoteWatches.cs src/Termilly.App/Features/PcWire.cs src/Termilly.App/RemotePcs.cs src/Termilly.App/Phone/** src/Termilly.App/Features/Phone.cs
+// Covers: js/remotepc.js js/machines.js js/sidebar.js src/Termilly.App/Features/DeviceHandler.cs src/Termilly.App/SystemDeviceFacts.cs js/phone.js js/settings/phone.js src/Termilly.App/Features/RemotePcs.cs src/Termilly.App/Features/RemoteWatches.cs src/Termilly.App/Features/PcWire.cs src/Termilly.App/RemotePcs.cs src/Termilly.App/Phone/** src/Termilly.App/Features/Phone.cs
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:net';
@@ -66,6 +66,18 @@ step('A pairs with B by its address and code, and lists its terminals', async ()
   }, `127.0.0.1:${port}`, code);
   assert.equal(answer?.error ?? null, null, `paired (${JSON.stringify(answer)})`);
   await until(() => here.eval(t => !!t.$('[data-pc-terminal]')), "B's terminal listed under Termilly computers");
+});
+
+step('with B paired, the sidebar lists by computer: This PC first, then B, shown as the kind B says it is', async () => {
+  const names = await here.eval(t => [...t.$$('#ws-list .mc-row .mc-name')].map(el => el.textContent));
+  assert.equal(names.length, 2, `two computers listed (${names.join(', ')})`);
+  assert.equal(names[0], 'This PC');
+  const theirs = await there.eval(async t => (await t.import('machines.js')).thisKind());
+  await until(() => here.eval(async (t, kind) => {
+    const { state } = await t.import('store.js');
+    return Object.values(state.machines.seen).includes(kind);
+  }, theirs), `B shown as what it says it is (${theirs})`);
+  assert.equal(await here.eval(t => t.reachable('#ws-list [data-pc-terminal]')), true, "B's terminal can be reached in the list");
 });
 
 step("A's pane shows B's terminal, and what's typed there runs there", async () => {

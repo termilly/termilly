@@ -138,10 +138,8 @@
           <svg viewBox="0 0 16 16"><path d="M3 3.5h10M3 6.5h10M3 9.5h6M3 12.5h4"/></svg>
           Captured lines <span class="cap-count"></span>
         </button>
-        <button class="side-foot" data-open-history>
-          <svg viewBox="0 0 16 16"><path d="M2.5 8a5.5 5.5 0 1 0 1.6-3.9M2.5 3v2.5H5"/><path d="M8 5.5V8l2 1.5"/></svg>
-          Recently closed
-        </button>
+        <!-- Shortcuts the user picks, Recently closed to start with (js/shortcuts.js). -->
+        <div class="sc-strip" id="shortcuts" role="toolbar" aria-label="Shortcuts"></div>
       </div>
       <div class="side-rail">
         <button class="side-btn sidebar-toggle rail-toggle" aria-pressed="false" title="Show workspaces (Ctrl+Shift+B)">
@@ -151,9 +149,7 @@
         <button class="rail-foot rail-captures" data-open-captures title="Captured lines" hidden>
           <svg viewBox="0 0 16 16"><path d="M3 3.5h10M3 6.5h10M3 9.5h6M3 12.5h4"/></svg><span class="cap-count"></span>
         </button>
-        <button class="rail-foot" data-open-history title="Recently closed">
-          <svg viewBox="0 0 16 16"><path d="M2.5 8a5.5 5.5 0 1 0 1.6-3.9M2.5 3v2.5H5"/><path d="M8 5.5V8l2 1.5"/></svg>
-        </button>
+        <div class="rail-shortcuts" id="rail-shortcuts" role="toolbar" aria-label="Shortcuts"></div>
       </div>
     </aside>
     <!-- The space between the sidebar and the terminals: drag it to resize the sidebar, double-click to reset. -->

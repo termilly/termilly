@@ -306,6 +306,32 @@ body[data-sidebar="rail"] .side-rail { opacity: 1; pointer-events: auto; }
 .rail-foot:hover { color: var(--text); }
 .rail-foot svg { width: 15px; height: 15px; stroke-width: 1.5; }
 
+/* Shortcuts at the foot (js/shortcuts.js): a row of icon buttons, + at its end; the rail stacks them. Icons from the
+   title bar are drawn on 16 units at 16px. */
+.sc-strip { display: flex; flex: none; align-items: center; gap: 2px; min-width: 0; padding: 6px 8px; border-top: 1px solid var(--border); }
+.sc-btn { position: relative; display: grid; flex: none; place-items: center; width: 30px; height: 28px; border-radius: 6px; color: var(--muted); }
+.sc-btn:hover { background: var(--hover); color: var(--text); }
+.sc-btn > svg { width: 16px; height: 16px; stroke-width: 1; }
+.sc-grow { flex: 1; }
+.sc-add { display: grid; flex: none; place-items: center; width: 26px; height: 26px; border: 1px dashed var(--border-strong); border-radius: 6px; color: var(--muted); }
+.sc-add:hover { border-style: solid; color: var(--text); }
+.sc-add svg { width: 16px; height: 16px; stroke-width: 1; }
+.rail-shortcuts { display: flex; flex: none; flex-direction: column; align-items: center; gap: 2px; padding: 6px 0; border-top: 1px solid var(--border); }
+.rail-shortcuts:empty { display: none; }
+/* A title bar button dragged onto the row (js/shortcutdrag.js): the row lights up, with a place opened where it goes. */
+.sc-strip.drop { margin: 4px 6px; padding: 5px 6px; border: 1px dashed var(--accent); border-radius: 8px; background: color-mix(in srgb, var(--accent) 8%, transparent); }
+.sc-slot { width: 30px; height: 28px; flex: none; border-radius: 6px; background: color-mix(in srgb, var(--accent) 22%, transparent); box-shadow: inset 0 0 0 1px var(--accent); }
+.sc-drop-label { min-width: 0; margin-left: 6px; overflow: hidden; color: var(--accent); font-size: 11.5px; text-overflow: ellipsis; white-space: nowrap; }
+.sc-strip.drop .sc-add { display: none; }
+.sc-ghost {
+  position: fixed; z-index: 3000; display: grid; place-items: center; width: 32px; height: 30px; pointer-events: none;
+  border: 1px solid var(--accent); border-radius: 7px; background: var(--raised-2); color: var(--text); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+}
+.sc-ghost svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1; stroke-linecap: round; stroke-linejoin: round; }
+/* A shortcut dragged along the row; off it, it shows it will go. */
+.sc-btn.sc-dragged { background: var(--hover); color: var(--text); }
+.sc-btn.sc-leaving { opacity: 0.35; }
+
 /* Rail flyout: a workspace's tabs, shown when hovering its tile. */
 .ws-flyout {
   position: fixed;

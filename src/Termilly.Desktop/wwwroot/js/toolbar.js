@@ -31,6 +31,16 @@ const PLACES = Object.freeze([
   [DOCK_SIDE.left, undefined, 'Dock on the left'], [DOCK_SIDE.right, undefined, 'Dock on the right'],
   [DOCK_SIDE.bottom, undefined, 'Dock at the bottom'],
 ]);
+/**
+ * Somewhere else a dragged button can be dropped, apart from its group (js/shortcutdrag.js: the sidebar's shortcuts).
+ * over says whether the pointer is on it now, and shows where it would go; while it is, the group stays where it was.
+ * @typedef {{ over: (button: HTMLElement, x: number, y: number) => boolean, drop: (button: HTMLElement, x: number, y: number) => void, leave: () => void }} ButtonDrop
+ */
+/** @type {ButtonDrop | null} */
+let buttonDrop = null;
+/** Lets a dragged button be dropped somewhere of its own. @param {ButtonDrop} drop */
+export const setButtonDrop = drop => { buttonDrop = drop; };
+
 /** The body's class while a group is dragged, and the dragged group's (app.css). */
 const MOVING = 'moving-bar';
 const DRAGGED = 'moving';
@@ -312,41 +322,31 @@ const atOf = (bar, px, room) => (room ? fraction(px / room) : bar.place.at);
 
 
 /**
+ * A group dragged onto somewhere a button can be dropped (over): back where it was when the drag began, and kept
+ * there while the pointer stays; moving off, it follows the pointer again. Returns whether it's held now.
+ * @param {Bar} bar
+ * @param {{ saved: ToolbarState, order: string[] }} start
+ * @param {boolean} held
+ * @param {boolean} over
+ */
+function holdFor(bar, start, held, over) {
+  if (over && !held) {
+    bar.saved = start.saved;
+    state.toolOrder = start.order;
+    put();
+    slide();
+  }
+  if (!over && held) buttonDrop?.leave();
+  return over;
+}
+
+/**
  * Lets a group be dragged by its buttons, and docked from its menu.
  * @param {Bar} bar
  */
 function wire(bar) {
   bar.el.addEventListener('pointerdown', e => {
-    if (host || e.button !== 0 || !targetOf(e).closest('button')) return;
-    const from = { x: e.clientX, y: e.clientY };
-    const t = track(bar);
-    const grab = t.length ? ((t.across ? e.clientX : e.clientY) - (t.natural + bar.shift)) / t.length : 0;
-    const body = document.body;
-    /** @param {PointerEvent} ev */
-    const move = ev => {
-      if (!body.classList.contains(MOVING)) {
-        if (Math.hypot(ev.clientX - from.x, ev.clientY - from.y) < DRAG_START_PX) return;
-        // Captured by the page, not the group: the group leaves its place in the page as it changes edge.
-        body.setPointerCapture(e.pointerId);
-        body.classList.add(MOVING);
-        bar.el.classList.add(DRAGGED);
-        closeAll();
-      }
-      follow(bar, ev, grab);
-    };
-    const up = () => {
-      window.removeEventListener('pointermove', move);
-      window.removeEventListener('pointerup', up);
-      window.removeEventListener('pointercancel', up);
-      if (!body.classList.contains(MOVING)) return;
-      body.classList.remove(MOVING);
-      bar.el.classList.remove(DRAGGED);
-      swallowNextClick();
-      persist();
-    };
-    window.addEventListener('pointermove', move);
-    window.addEventListener('pointerup', up);
-    window.addEventListener('pointercancel', up);
+    if (!host && e.button === 0 && targetOf(e).closest('button')) dragGroup(bar, e);
   });
 
   // Out of the title bar its buttons still mustn't take the keyboard focus from the terminal.
@@ -362,6 +362,51 @@ function wire(bar) {
     showMenu(PLACES.map(([side, beside, label]) => ({ label, picked: side === now.side && beside === nowBeside, action: () => dockBar(bar, side, beside) })),
       { x: e.clientX, y: e.clientY });
   });
+}
+
+/**
+ * A group held by one of its buttons: past a few pixels it follows the pointer from edge to edge, or the button is
+ * dropped somewhere of its own (buttonDrop) while the group waits where it was.
+ * @param {Bar} bar
+ * @param {PointerEvent} e
+ */
+function dragGroup(bar, e) {
+  const from = { x: e.clientX, y: e.clientY };
+  const grabbed = /** @type {HTMLElement} */ (targetOf(e).closest('button'));
+  const start = { saved: { ...bar.saved }, order: [...state.toolOrder] };
+  let dropping = false;
+  const t = track(bar);
+  const grab = t.length ? ((t.across ? e.clientX : e.clientY) - (t.natural + bar.shift)) / t.length : 0;
+  const body = document.body;
+  /** @param {PointerEvent} ev */
+  const move = ev => {
+    if (!body.classList.contains(MOVING)) {
+      if (Math.hypot(ev.clientX - from.x, ev.clientY - from.y) < DRAG_START_PX) return;
+      // Captured by the page, not the group: the group leaves its place in the page as it changes edge.
+      body.setPointerCapture(e.pointerId);
+      body.classList.add(MOVING);
+      bar.el.classList.add(DRAGGED);
+      closeAll();
+    }
+    dropping = holdFor(bar, start, dropping, buttonDrop?.over(grabbed, ev.clientX, ev.clientY) ?? false);
+    if (!dropping) follow(bar, ev, grab);
+  };
+  /** @param {PointerEvent} ev */
+  const up = ev => {
+    window.removeEventListener('pointermove', move);
+    window.removeEventListener('pointerup', up);
+    window.removeEventListener('pointercancel', up);
+    if (!body.classList.contains(MOVING)) return;
+    if (dropping && ev.type === 'pointerup') buttonDrop?.drop(grabbed, ev.clientX, ev.clientY);
+    else if (dropping) buttonDrop?.leave();
+    body.classList.remove(MOVING);
+    bar.el.classList.remove(DRAGGED);
+    swallowNextClick();
+    persist();
+  };
+  window.addEventListener('pointermove', move);
+  window.addEventListener('pointerup', up);
+  window.addEventListener('pointercancel', up);
 }
 
 for (const b of bars) wire(b);

@@ -21,6 +21,8 @@ import { isCovered,
 } from './panes.js';
 import { initSidebar, toggleSidebar } from './sidebar.js';
 import { initToolbar } from './toolbar.js';
+import { initShortcuts } from './shortcuts.js';
+import './shortcutdrag.js';
 import { initMinimal } from './minimal.js';
 import './remotepc.js';
 import { openPalette, setCommands, openGoTo, openCommandHistory, PALETTE_VIEW } from './palette.js';
@@ -666,6 +668,7 @@ function boot(saved, snapshot, liveSessions = [], earlyStarted = []) {
   renderAll();
   initSidebar();
   initToolbar();
+  initShortcuts();
   initNotepad();
   initTeams();
   initTodo();
