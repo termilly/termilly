@@ -228,5 +228,4 @@ body[data-layout="minimal"][data-mini-quick="true"] .title-quick:not(:empty) {
 .mini-tools { display: none; }
 body[data-layout="minimal"][data-mini-buttons="strip"] .mini-tools { display: flex; flex: none; align-items: center; gap: 2px; }
 .mini-tools .toolbar { display: flex; flex: none; align-items: center; }
-.mini-tools .toolbar + .toolbar { margin-left: 4px; padding-left: 6px; border-left: 1px solid var(--border); }
 .mini-tools .tool.in-more, .mini-more[hidden] { display: none; }
