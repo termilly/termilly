@@ -28,13 +28,9 @@ async function makeFolder() {
   return folder;
 }
 
-/** The Files panel open on the first terminal, its rows for the folder's files drawn. */
+/** The Files panel open on the terminal in use (the one started in the test's folder), its files drawn. */
 async function openFiles(app) {
-  await app.eval(async t => {
-    const { state } = await t.import('store.js');
-    const tab = [...state.tabs.values()].find(x => x.view?.term);
-    (await t.import('filepanel.js')).toggleFiles(tab);
-  });
+  await app.eval(async t => (await t.import('filepanel.js')).toggleFiles());
   await until(() => app.eval(t => t.$$('.files-item .files-name').some(n => n.textContent.trim() === 'notes.md')), 'the folder\'s files in the panel');
 }
 
