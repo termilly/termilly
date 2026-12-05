@@ -100,12 +100,13 @@ body[data-sidebar="rail"] .side-rail { opacity: 1; pointer-events: auto; }
 .dc-row.sel { background: var(--hover); }
 .dc-row .menu-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dc-empty { padding: 8px; color: var(--faint); font-size: 12px; }
-/* The pin shows on the row under the pointer, and stays lit on a pinned place. Drawn at 12px in a 16px box. */
-.dc-pin { display: grid; place-items: center; width: 16px; height: 16px; border-radius: 4px; color: var(--muted); opacity: 0; }
+/* The pin shows on the row under the pointer, and stays lit on a pinned place. Drawn at 16px, as its grid is. */
+.dc-pin { display: grid; place-items: center; width: 18px; height: 18px; border-radius: 4px; color: var(--muted); opacity: 0; }
 .dc-row.sel .dc-pin, .dc-pin.on { opacity: 1; }
 .dc-pin.on { color: var(--accent); }
 .dc-pin:hover { background: var(--border); color: var(--text); }
-.dc-pin svg { width: 12px; height: 12px; stroke-width: 1.2; }
+.dc-pin svg { width: 16px; height: 16px; stroke-width: 1; }
+@media (max-height: 360px) { .dc-pinned, .dc-rest { min-height: 30px; } }
 /* A place's environment (prod, staging) in Discovered's list. */
 .rm-env {
   padding: 0 5px; border-radius: 4px; font-size: 10.5px; line-height: 16px;

@@ -996,8 +996,10 @@ function restorePanels(saved) {
   if (Array.isArray(saved.toolOrder)) state.toolOrder = saved.toolOrder.filter((/** @type {unknown} */ name) => typeof name === 'string');
   if (saved.dock && typeof saved.dock === 'object') state.dock = { ...saved.dock };
   state.machines = { picks: textsIn(saved.machines?.picks), seen: textsIn(saved.machines?.seen) };
-  if (Array.isArray(saved.quickBar)) {
-    state.quickBar = saved.quickBar.filter((/** @type {any} */ s) => typeof s?.kind === 'string')
+  // Builds of this branch before the rename saved it as "shortcuts".
+  const quickBar = saved.quickBar ?? saved.shortcuts;
+  if (Array.isArray(quickBar)) {
+    state.quickBar = quickBar.filter((/** @type {any} */ s) => typeof s?.kind === 'string')
       .map((/** @type {any} */ s) => ({ kind: s.kind, ...textsIn({ id: s.id, scope: s.scope, ws: s.ws }) }));
   }
   if (saved.paneBar && typeof saved.paneBar === 'object') state.paneBar = { ...saved.paneBar };
