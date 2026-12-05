@@ -222,8 +222,7 @@ function dragQuickButton(row, e) {
   // Where on the button it was grabbed: the button's place follows the pointer less this.
   const grab = button.getBoundingClientRect();
   const startedAt = rowButtons(row).indexOf(button);
-  /** @type {Swap} */
-  const last = { at: 0, by: 0 };
+  const last = /** @type {Swap} */ ({ at: 0, by: 0 });
   /** The line of a wrapped row the button is taken to be on: its middle, set once it's dragged. */
   const line = { middle: /** @type {number | null} */ (null) };
   let dragging = false;
