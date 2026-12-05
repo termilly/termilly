@@ -106,3 +106,19 @@ test('the goal card says what was done in numbers, and where the changes are', (
   assert.match(html, /Merges into main without conflicts\. Nothing is pushed\./);
   assert.match(goalDetailsHtml(run({ summary: { ...run().summary, met: false, merge: { ok: false, why: 'It conflicts with main.' } } })), /The goal isn't met[\s\S]*It conflicts with main\./);
 });
+
+test('Delete the run\'s branches is ticked by default; it says what stays, and needs the worktrees removed', () => {
+  const r = run();
+  const choice = defaultChoice(r);
+  assert.equal(choice.deleteBranches, true);
+  const tickOf = html => html.match(/<input type="checkbox" data-tm-fin="deleteBranches"[^>]*>/)?.[0] ?? '';
+  const merged = summaryHtml(r, choice);
+  assert.match(tickOf(merged), / checked/);
+  assert.ok(merged.includes('Delete the run\'s branches'));
+  assert.ok(!merged.includes('The branch is kept'), 'the worktrees tick no longer says the branch is kept');
+  // Not merged: the team branch stays, and it says so.
+  const kept = summaryHtml(r, { ...choice, changes: FINISH_CHANGES.keep });
+  assert.ok(kept.includes(`${r.teamBranch} is kept`));
+  // A branch checked out in a worktree can't go: without removing the worktrees the tick is off.
+  assert.match(tickOf(summaryHtml(r, { ...choice, removeWorktrees: false })), / disabled/);
+});

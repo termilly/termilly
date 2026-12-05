@@ -111,7 +111,8 @@ internal sealed record RunSummary(
 
 /// <summary>What you picked in the summary before Finish the run.</summary>
 /// <param name="Changes">One of FinishChanges.</param>
-internal sealed record FinishChoice(string Changes, bool RemoveWorktrees, bool TickTodo, bool SaveSummary);
+/// <summary>What Finish the run does. DeleteBranches: the run's branches go once their work is merged (with RemoveWorktrees only).</summary>
+internal sealed record FinishChoice(string Changes, bool RemoveWorktrees, bool TickTodo, bool SaveSummary, bool DeleteBranches = false);
 
 /// <summary>One step of Finish the run, as its column shows it.</summary>
 internal sealed record FinishStep
@@ -138,6 +139,10 @@ internal sealed record RunFinish
     public string? PullRequestUrl { get; set; }
     /// <summary>Where the summary was saved in the repository.</summary>
     public string? SavedAs { get; set; }
+    /// <summary>Where the team branch was when it was deleted after the merge: Undo the merge makes it again there.</summary>
+    public string? DeletedTeamTip { get; set; }
+    /// <summary>Every folder the worktree removal left behind (a terminal still in it) has gone: the tick stops trying.</summary>
+    public bool LeftoversGone { get; set; }
 }
 
 /// <summary>A member of a run: a slot ("Builder 1") with the terminal it has now, if any.</summary>

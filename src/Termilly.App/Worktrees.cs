@@ -222,8 +222,13 @@ internal sealed partial class Worktrees(LocalGit git)
         {
             git.Text(repo, GitCommands.Branch, force ? "-D" : "-d", branch);
         }
-        // The last worktree out takes "repo.worktrees" with it.
-        var parent = System.IO.Path.GetDirectoryName(path.TrimEnd('\\'));
+        RemoveEmptyParent(path);
+    }
+
+    /// <summary>The last worktree out takes "repo.worktrees" with it: the folder a worktree was in, when it's left empty.</summary>
+    public static void RemoveEmptyParent(string worktree)
+    {
+        var parent = System.IO.Path.GetDirectoryName(worktree.TrimEnd('\\', '/'));
         if (parent is not null && parent.EndsWith(WorktreesSuffix, StringComparison.OrdinalIgnoreCase) &&
             Directory.Exists(parent) && !Directory.EnumerateFileSystemEntries(parent).Any())
         {

@@ -6,7 +6,10 @@ namespace Termilly.Desktop.Teams;
 
 /// <summary>What the steps of Finish the run need, read under the lock when it starts.</summary>
 internal sealed record FinishPlan(string Repo, string Landing, string Base, string Team, string Name, string Markdown,
-    IReadOnlyList<string> Todo, IReadOnlyList<string> Folders, string SaveAs);
+    IReadOnlyList<string> Todo, IReadOnlyList<string> Folders, string SaveAs, IReadOnlyList<TaskBranch> Branches, bool Merged);
+
+/// <summary>A task's branch and the worktree it was checked out in.</summary>
+internal sealed record TaskBranch(string Branch, string Folder);
 
 /// <summary>What the Orchestrator said in looks_done (or Termilly, for a team without one).</summary>
 internal sealed record LooksDoneSaid(string Text, bool Met, IReadOnlyList<TaskNote> Tasks, IReadOnlyList<string> Noticed);
@@ -83,13 +86,17 @@ internal sealed partial class TeamEngine
         var todo = TodoTasksOf(run).ToList();
         var plan = new FinishPlan(run.Folder, run.LandingFolder, run.BaseBranch, run.TeamBranch, run.Name, SummaryMarkdown.Of(run), todo,
             FoldersOf(run),
-            $"{SummaryFolder}/{clock.GetUtcNow().ToString(FileDate, CultureInfo.InvariantCulture)}-{run.TeamBranch[(run.TeamBranch.LastIndexOf('/') + 1)..]}{MarkdownExtension}");
+            $"{SummaryFolder}/{clock.GetUtcNow().ToString(FileDate, CultureInfo.InvariantCulture)}-{run.TeamBranch[(run.TeamBranch.LastIndexOf('/') + 1)..]}{MarkdownExtension}",
+            [.. run.Tasks.Where(t => t.Branch is not null && t.Folder is not null).Select(t => new TaskBranch(t.Branch!, t.Folder!))],
+            choice.Changes == FinishChanges.Merge);
         IEnumerable<string> kinds =
         [
             .. choice.SaveSummary ? [FinishStepKinds.Save] : Array.Empty<string>(),
             choice.Changes,
             .. choice.TickTodo && todo.Count > 0 ? [FinishStepKinds.Todo] : Array.Empty<string>(),
             .. choice.RemoveWorktrees ? [FinishStepKinds.Worktrees] : Array.Empty<string>(),
+            // A branch checked out in a worktree can't go: only after the worktrees do.
+            .. choice.RemoveWorktrees && choice.DeleteBranches ? [FinishStepKinds.Branches] : Array.Empty<string>(),
         ];
         run.Finish = new RunFinish { Choice = choice, Steps = [.. kinds.Select(k => new FinishStep { Kind = k, Text = FinishWords.Waiting(k, plan) })] };
         return plan;
@@ -158,6 +165,8 @@ internal sealed partial class TeamEngine
                 return "";
             case FinishStepKinds.Worktrees:
                 return RemoveWorktrees(plan);
+            case FinishStepKinds.Branches:
+                return DeleteBranches(runId, plan);
             default:
                 return "Merge it later yourself";
         }
@@ -175,6 +184,34 @@ internal sealed partial class TeamEngine
             : $"The branch {plan.Team} is kept, and {string.Join(", ", kept)}: it has changes that aren't committed";
     }
 
+    /// <summary>
+    /// The run's branches go once their work is merged: each task's into the team branch, and the team branch into yours
+    /// when the changes were merged. One whose worktree was kept (changes in it), or with work merged nowhere, stays.
+    /// </summary>
+    private string DeleteBranches(string runId, FinishPlan plan)
+    {
+        var keptFolders = plan.Folders.Where(finish.HasChanges).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var kept = plan.Branches.Where(b => keptFolders.Contains(b.Folder) || git.DeleteMergedBranch(plan.Repo, b.Branch, plan.Team) is null)
+            .Select(b => b.Branch).ToList();
+        if (!plan.Merged)
+        {
+            return string.Join(" ", [$"{plan.Team} is kept: its changes aren't merged into {plan.Base}.", .. KeptLine(kept)]);
+        }
+        if (!keptFolders.Contains(plan.Landing) && git.DeleteMergedBranch(plan.Repo, plan.Team, plan.Base) is { } tip)
+        {
+            Change(runId, run => run.Finish!.DeletedTeamTip = tip);
+        }
+        else
+        {
+            kept.Insert(0, plan.Team);
+        }
+        return string.Join(" ", KeptLine(kept));
+    }
+
+    /// <summary>The branches that stayed, as a line under the step; none when every one went.</summary>
+    private static IEnumerable<string> KeptLine(List<string> kept) =>
+        kept.Count == 0 ? [] : [$"Kept {string.Join(", ", kept)}: work on it isn't merged, or its worktree has changes."];
+
     /// <summary>Undo the merge: your branch goes back to before it, while it's still at the merge and not pushed.</summary>
     public void UndoMerge(string runId) => Change(runId, run =>
     {
@@ -182,10 +219,26 @@ internal sealed partial class TeamEngine
         {
             throw new TeamRuleException("There's no merge to undo.");
         }
-        lock (_mergeLock)
+        // The deleted team branch first, where it was: if it can't be made, your branch isn't touched either.
+        var tip = done.DeletedTeamTip;
+        if (tip is not null)
         {
-            finish.UndoMerge(run.Folder, new MergeResult(run.BaseBranch, before, commit));
+            git.MakeBranch(run.Folder, run.TeamBranch, tip);
         }
+        try
+        {
+            lock (_mergeLock)
+            {
+                finish.UndoMerge(run.Folder, new MergeResult(run.BaseBranch, before, commit));
+            }
+        }
+        catch (Exception) when (tip is not null)
+        {
+            // Still merged: it goes again, so Undo can be tried again as it was.
+            git.DeleteMergedBranch(run.Folder, run.TeamBranch, run.BaseBranch);
+            throw;
+        }
+        done.DeletedTeamTip = null;
         done.Undone = true;
         var step = Step(run, FinishStepKinds.Merge);
         step.Text = $"Undid the merge into {run.BaseBranch}";
@@ -213,29 +266,47 @@ internal sealed partial class TeamEngine
         {
             throw new TeamRuleException("Finish the run first.");
         }
-        RemoveLeftovers(run);
+        finished.LeftoversGone = !RemoveLeftovers(run);
         run.State = RunStates.Done;
     });
 
     /// <summary>
     /// Folders the finish's worktree removal left behind empty go; a worktree it kept (changes in it) is never touched, and
-    /// a folder still in use stays, the run closing all the same.
+    /// a folder still in use stays, the run closing all the same. True when one is still there, to try again later.
     /// </summary>
-    private void RemoveLeftovers(TeamRun run)
+    private bool RemoveLeftovers(TeamRun run)
     {
-        if (run.Finish?.Steps.Any(s => s.Kind == FinishStepKinds.Worktrees && s.State == FinishStepStates.Done) != true)
+        // Failed part way, the folders it did remove may have been left behind too.
+        if (run.Finish?.Steps.Any(s => s.Kind == FinishStepKinds.Worktrees && s.State is FinishStepStates.Done or FinishStepStates.Failed) != true)
         {
-            return;
+            return false;
         }
+        var stays = false;
         foreach (var folder in FoldersOf(run))
         {
             try
             {
-                git.RemoveLeftover(folder);
+                stays |= git.RemoveLeftover(folder);
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException)
             {
-                // still in use: empty, it holds nothing to lose
+                stays = true; // still in use: empty, it holds nothing to lose
+            }
+        }
+        return stays;
+    }
+
+    /// <summary>
+    /// Tick: a folder left behind when the worktrees went (a member's terminal still closing in it) goes once it's free,
+    /// whether or not the run was closed; a run whose folders have all gone isn't tried again.
+    /// </summary>
+    private void SweepLeftovers()
+    {
+        foreach (var run in runs.All().Where(r => r.Finish is { Ended: true, LeftoversGone: false }).ToList())
+        {
+            if (!RemoveLeftovers(run))
+            {
+                Change(run.Id, r => r.Finish!.LeftoversGone = true);
             }
         }
     }
@@ -254,7 +325,11 @@ internal sealed partial class TeamEngine
                 {
                     if (run.Finish?.Steps.Any(s => s.State == FinishStepStates.Failed) != true)
                     {
-                        RemoveLeftovers(run);
+                        var stays = RemoveLeftovers(run);
+                        if (run.Finish is { } ended)
+                        {
+                            ended.LeftoversGone = !stays;
+                        }
                         run.State = RunStates.Done;
                     }
                     return;
@@ -293,6 +368,7 @@ internal static class FinishWords
         FinishStepKinds.PullRequest => $"Open a pull request into {plan.Base}",
         FinishStepKinds.Keep => $"Keep {plan.Team}",
         FinishStepKinds.Todo => "Mark the To do tasks done",
+        FinishStepKinds.Branches => "Delete the run's branches",
         _ => "Remove the run's worktrees",
     };
 
@@ -303,6 +379,7 @@ internal static class FinishWords
         FinishStepKinds.PullRequest => $"Opened pull request #{finish.PullRequest}",
         FinishStepKinds.Keep => $"Kept {plan.Team}",
         FinishStepKinds.Todo => plan.Todo.Count == 1 ? "Marked the To do task done" : $"Marked {plan.Todo.Count} To do tasks done",
+        FinishStepKinds.Branches => finish.DeletedTeamTip is not null ? "Deleted the run's branches" : "Deleted the members' branches",
         _ => "Removed the run's worktrees",
     };
 }

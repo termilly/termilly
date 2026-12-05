@@ -13,7 +13,7 @@ import { resolveHtml, mergeHeld } from './teamresolve.js';
 /** What a click in the summary does besides TEAM_ACTION: add something noticed to To do, open the pull request. */
 export const SUMMARY_ACT = Object.freeze({ addTodo: 'addTodo', openPr: 'openPr' });
 /** The choice inputs' data-tm-fin names, as FinishChoice's fields. */
-export const FIN_FIELD = Object.freeze({ changes: 'changes', removeWorktrees: 'removeWorktrees', tickTodo: 'tickTodo', saveSummary: 'saveSummary' });
+export const FIN_FIELD = Object.freeze({ changes: 'changes', removeWorktrees: 'removeWorktrees', deleteBranches: 'deleteBranches', tickTodo: 'tickTodo', saveSummary: 'saveSummary' });
 /** Where a saved summary goes (C#: TeamEngine.SummaryFolder). */
 const SUMMARY_FOLDER = 'docs/team-runs';
 /** How much of a commit's id is shown. */
@@ -24,14 +24,14 @@ const STEPS_TITLE = Object.freeze({ finishing: 'Finishing', stopped: 'Stopped', 
 const HOUR_MINUTES = 60;
 
 /**
- * What's picked before you change anything: merge when it can, else a pull request; worktrees removed, To do ticked,
- * the summary not saved in the repository.
+ * What's picked before you change anything: merge when it can, else a pull request; worktrees and branches removed, To do
+ * ticked, the summary not saved in the repository.
  * @param {import('./teamstate.js').TeamRun} run
  * @returns {import('./teamstate.js').FinishChoice}
  */
 export const defaultChoice = run => ({
   changes: run.summary?.merge?.ok === false ? FINISH_CHANGES.pullRequest : FINISH_CHANGES.merge,
-  removeWorktrees: true, tickTodo: hasTodo(run), saveSummary: false,
+  removeWorktrees: true, deleteBranches: true, tickTodo: hasTodo(run), saveSummary: false,
 });
 
 /** @param {import('./teamstate.js').TeamRun} run */
@@ -141,15 +141,18 @@ function choiceHtml(run, choice) {
   const option = (/** @type {string} */ value, /** @type {string} */ title, /** @type {string} */ sub, off = false) =>
     `<label class="tm-fin-opt${choice.changes === value ? ' on' : ''}${off ? ' off' : ''}"><input type="radio" name="tm-fin-changes" data-tm-fin="${FIN_FIELD.changes}" value="${value}"${choice.changes === value ? ' checked' : ''}${off ? ' disabled' : ''}>
       <span><b>${title}</b><i>${sub}</i></span></label>`;
-  const tick = (/** @type {keyof import('./teamstate.js').FinishChoice} */ field, /** @type {string} */ text, sub = '') =>
-    `<label class="dialog-check tm-fin-tick"><input type="checkbox" data-tm-fin="${field}"${choice[field] ? ' checked' : ''}><span>${text}${sub ? `<i>${sub}</i>` : ''}</span></label>`;
+  const tick = (/** @type {keyof import('./teamstate.js').FinishChoice} */ field, /** @type {string} */ text, sub = '', off = false) =>
+    `<label class="dialog-check tm-fin-tick${off ? ' off' : ''}"><input type="checkbox" data-tm-fin="${field}"${choice[field] && !off ? ' checked' : ''}${off ? ' disabled' : ''}><span>${text}${sub ? `<i>${sub}</i>` : ''}</span></label>`;
+  // A branch checked out in a worktree can't go: the branches only with the worktrees. Not merged, the team branch stays.
+  const branchesSub = choice.changes === FINISH_CHANGES.merge ? 'Once their work is merged' : `Only the members': ${team} is kept`;
   return `<div class="tm-sum-lab">Where the changes are</div>
     <p class="tm-fin-where">On <b>${team}</b>, ${count(commits, 'task')}. Your branch <b>${base}</b> doesn't have them yet. Nothing is pushed.</p>
     ${option(FINISH_CHANGES.merge, `Merge into ${base}`, merge && !merge.ok ? escapeHtml(merge.why) : 'No conflicts. Nothing is pushed.', mergeHeld(run))}
     ${resolveHtml(run)}
     ${option(FINISH_CHANGES.pullRequest, 'Open a pull request', `Pushes ${team} to GitHub, the summary as its description`)}
     ${option(FINISH_CHANGES.keep, 'Keep the branch', 'Merge it later yourself')}
-    ${tick(FIN_FIELD.removeWorktrees, 'Remove the run\'s worktrees', 'The branch is kept')}
+    ${tick(FIN_FIELD.removeWorktrees, 'Remove the run\'s worktrees')}
+    ${tick(FIN_FIELD.deleteBranches, 'Delete the run\'s branches', branchesSub, !choice.removeWorktrees)}
     ${hasTodo(run) ? tick(FIN_FIELD.tickTodo, 'Mark the To do tasks done') : ''}
     ${tick(FIN_FIELD.saveSummary, 'Save the summary in the repository', `As a file in ${SUMMARY_FOLDER}, committed on ${team}`)}
     <div class="tm-fin-acts"><button class="btn primary" data-tm="${TEAM_ACTION.finish}">Finish the run</button></div>`;

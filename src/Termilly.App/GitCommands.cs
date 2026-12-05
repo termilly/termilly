@@ -21,6 +21,9 @@ internal static class GitCommands
     public const string RemoveWorktree = "remove";
     public const string SymbolicRef = "symbolic-ref";
     public const string DeleteBranch = "-D";
+    public const string MergeBase = "merge-base";
+    /// <summary>merge-base: exits 0 when the first commit is in the second's history (merged into it).</summary>
+    public const string IsAncestor = "--is-ancestor";
     public const string Parent = "-p";
     public const string ListFiles = "ls-files";
     public const string Cached = "--cached";

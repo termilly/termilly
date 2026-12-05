@@ -23,6 +23,8 @@ internal sealed partial class TeamGit(LocalGit git, IProcessRunner runner) : ITe
     private const string Count = "--count";
     /// <summary>Deletes a branch merged nowhere: only after rev-list said nothing is on it.</summary>
     private const string ForceDelete = "-D";
+    /// <summary>worktree list --porcelain's line naming the branch a worktree has checked out.</summary>
+    private const string WorktreeBranchLine = "branch ";
     private const string NoCommits = "0";
     private const string KeepChanges = "--keep";
 
@@ -58,7 +60,7 @@ internal sealed partial class TeamGit(LocalGit git, IProcessRunner runner) : ITe
             {
                 return null; // a branch or tag named like a hash
             }
-            git.Text(folder, "merge-base", "--is-ancestor", full, BranchRef + branch);
+            git.Text(folder, GitCommands.MergeBase, GitCommands.IsAncestor, full, BranchRef + branch);
             return full;
         }
         catch (IOException)
@@ -89,6 +91,7 @@ internal sealed partial class TeamGit(LocalGit git, IProcessRunner runner) : ITe
             try
             {
                 git.Text(Root(repo), GitCommands.Worktree, "remove", GitCommands.Options.Force, folder);
+                ParentGone(folder);
             }
             catch (IOException) when (!Worktrees.IsWorktree(folder) && !Worktrees.HasAnything(folder))
             {
@@ -102,26 +105,76 @@ internal sealed partial class TeamGit(LocalGit git, IProcessRunner runner) : ITe
         }
     }
 
-    public void RemoveLeftover(string folder)
+    public bool RemoveLeftover(string folder)
     {
-        if (Directory.Exists(folder) && !Worktrees.IsWorktree(folder) && !Worktrees.HasAnything(folder))
+        if (!Directory.Exists(folder))
         {
-            DeleteEmpty(folder);
+            return !ParentGone(folder); // the folder went; "repo.worktrees" may still be waiting
         }
+        if (Worktrees.IsWorktree(folder) || Worktrees.HasAnything(folder))
+        {
+            return false;
+        }
+        return !(DeleteEmpty(folder) && ParentGone(folder));
     }
 
-    /// <summary>A folder left empty when its worktree went (a terminal was in it); still in use, it stays, holding nothing.</summary>
-    private static void DeleteEmpty(string folder)
+    /// <summary>A folder left empty when its worktree went (a terminal was in it); still in use, it stays. True when it went.</summary>
+    private static bool DeleteEmpty(string folder)
     {
         try
         {
             Directory.Delete(folder);
+            return true;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            // in use: nothing in it to lose
+            return false; // in use: nothing in it to lose
         }
     }
+
+    /// <summary>The last worktree out takes "repo.worktrees" with it; false when it's empty but still in use.</summary>
+    private static bool ParentGone(string folder)
+    {
+        try
+        {
+            Worktrees.RemoveEmptyParent(folder);
+            return true;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
+    }
+
+    public string? DeleteMergedBranch(string repo, string branch, string into)
+    {
+        var root = Root(repo);
+        try
+        {
+            if (CheckedOut(root).Contains(BranchRef + branch))
+            {
+                return null;
+            }
+            // Full ref names: a tag named like the branch must not answer for it.
+            var tip = git.Text(root, GitCommands.RevParse, GitCommands.Verify, GitCommands.Options.Quiet, BranchRef + branch);
+            git.Text(root, GitCommands.MergeBase, GitCommands.IsAncestor, tip, BranchRef + into);
+            // Deleted only at the tip checked: a commit added meanwhile makes it fail, and the branch stays.
+            git.Text(root, GitCommands.UpdateRef, GitCommands.DeleteRef, BranchRef + branch, tip);
+            return tip;
+        }
+        catch (IOException)
+        {
+            return null; // work on it isn't merged, it moved, or it's gone
+        }
+    }
+
+    /// <summary>The branches checked out in the repository's worktrees, as full ref names.</summary>
+    private HashSet<string> CheckedOut(string root) =>
+        git.Text(root, GitCommands.Worktree, GitCommands.List, GitCommands.Porcelain).Split('\n')
+            .Select(l => l.TrimEnd('\r')).Where(l => l.StartsWith(WorktreeBranchLine, StringComparison.Ordinal))
+            .Select(l => l[WorktreeBranchLine.Length..]).ToHashSet(StringComparer.Ordinal);
+
+    public void MakeBranch(string repo, string branch, string at) => git.Text(Root(repo), GitCommands.Branch, branch, at);
 
     public async Task<LandOutcome> LandAsync(string landingFolder, string commit, string message, string check)
     {

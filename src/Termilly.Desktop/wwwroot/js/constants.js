@@ -181,6 +181,7 @@ export const FINISH_STEP_KIND = Object.freeze({
   keep: 'keep',
   todo: 'todo',
   worktrees: 'worktrees',
+  branches: 'branches',
 });
 
 /** C#: FinishStepStates (Teams/TeamWords.cs). */

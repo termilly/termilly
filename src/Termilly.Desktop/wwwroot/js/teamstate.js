@@ -14,7 +14,7 @@ import { runHolding, runHoldingTask } from './todolock.js';
  * @typedef {{ met: boolean, text: string, tasks: TaskNote[], noticed: string[], total: ChangeCount | null,
  *   merge: { ok: boolean, why: string, files?: string[] | null } | null, at: string }} RunSummary
  * @typedef {{ before: string, commit: string | null, checking: boolean, checkFailed: string | null }} RunResolve
- * @typedef {{ changes: string, removeWorktrees: boolean, tickTodo: boolean, saveSummary: boolean }} FinishChoice
+ * @typedef {{ changes: string, removeWorktrees: boolean, deleteBranches: boolean, tickTodo: boolean, saveSummary: boolean }} FinishChoice
  * @typedef {{ kind: string, state: string, text: string, detail: string }} FinishStep
  * @typedef {{ steps: FinishStep[], ended: boolean, undone: boolean, mergeCommit: string | null, pullRequestUrl?: string | null }} RunFinish
  * @typedef {{ role: string, agent: string, model: string, starts: string }} TeamMemberSpec

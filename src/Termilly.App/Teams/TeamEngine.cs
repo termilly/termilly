@@ -260,6 +260,7 @@ internal sealed partial class TeamEngine(
                 Sleep(run, now);
             });
         }
+        SweepLeftovers();
     }
 
     private void RemindOrchestrator(TeamRun run, DateTimeOffset now)

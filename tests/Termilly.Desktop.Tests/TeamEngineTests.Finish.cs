@@ -27,7 +27,15 @@ public sealed partial class TeamEngineTests
             Log.Add($"merge {teamBranch} into {baseBranch} in {repo}");
             return MergeThrows is { } e ? throw e : new MergeResult(baseBranch, "before1", "merge1");
         }
-        public void UndoMerge(string repo, MergeResult merge) => Log.Add($"undo {merge.Commit} to {merge.Before}");
+        public Exception? UndoThrows { get; set; }
+        public void UndoMerge(string repo, MergeResult merge)
+        {
+            if (UndoThrows is { } e)
+            {
+                throw e;
+            }
+            Log.Add($"undo {merge.Commit} to {merge.Before}");
+        }
         /// <summary>Your branch merged into the team branch stops on conflicts, unless this says it went in clean.</summary>
         public bool MergesClean { get; set; }
         /// <summary>The merge commit made in the team's folder once you committed it; null while it isn't.</summary>
@@ -142,8 +150,8 @@ public sealed partial class TeamEngineTests
         Assert.Equal(["a.css"], run.Summary!.Merge!.Files!);
     }
 
-    private static FinishChoice Choice(string changes = FinishChanges.Merge, bool worktrees = true, bool todo = true, bool save = false) =>
-        new(changes, worktrees, todo, save);
+    private static FinishChoice Choice(string changes = FinishChanges.Merge, bool worktrees = true, bool todo = true, bool save = false, bool branches = false) =>
+        new(changes, worktrees, todo, save, branches);
 
     [Fact]
     public async Task An_accepted_task_keeps_what_it_changed_and_says_accepted()
@@ -463,5 +471,147 @@ public sealed partial class TeamEngineTests
         _engine.Delete(run.Id);
 
         Assert.DoesNotContain("release todo1", _todo.ByTask);
+    }
+
+    [Fact]
+    public async Task Merged_and_ticked_the_finish_deletes_the_members_branches_and_the_team_branch_after_the_worktrees()
+    {
+        var run = await Summed();
+
+        await _engine.FinishAsync(run.Id, Choice(branches: true));
+
+        var task = run.Tasks[0].Branch;
+        // Each only once it's merged: a member's into the team branch, the team branch into yours.
+        Assert.Equal([$"{task} into {run.TeamBranch}", $"{run.TeamBranch} into main"], _git.DeletedBranches);
+        Assert.Equal([FinishStepKinds.Merge, FinishStepKinds.Todo, FinishStepKinds.Worktrees, FinishStepKinds.Branches], run.Finish!.Steps.Select(s => s.Kind));
+        Assert.All(run.Finish.Steps, s => Assert.Equal(FinishStepStates.Done, s.State));
+        Assert.Equal($"tip of {run.TeamBranch}", run.Finish.DeletedTeamTip);
+    }
+
+    [Theory]
+    [InlineData(FinishChanges.PullRequest)]
+    [InlineData(FinishChanges.Keep)]
+    public async Task Not_merged_the_team_branch_stays_and_only_the_members_branches_go(string changes)
+    {
+        var run = await Summed();
+
+        await _engine.FinishAsync(run.Id, Choice(changes, branches: true));
+
+        Assert.Equal([$"{run.Tasks[0].Branch} into {run.TeamBranch}"], _git.DeletedBranches);
+        Assert.Contains(run.TeamBranch, run.Finish!.Steps.Single(s => s.Kind == FinishStepKinds.Branches).Detail);
+        Assert.Null(run.Finish.DeletedTeamTip);
+    }
+
+    [Fact]
+    public async Task A_branch_with_work_not_merged_or_a_worktree_kept_for_its_changes_stays()
+    {
+        var run = await Summed();
+        _git.Unmerged.Add(run.Tasks[0].Branch!);
+
+        await _engine.FinishAsync(run.Id, Choice(branches: true));
+
+        Assert.Equal([$"{run.TeamBranch} into main"], _git.DeletedBranches);
+        Assert.Contains(run.Tasks[0].Branch!, run.Finish!.Steps.Single(s => s.Kind == FinishStepKinds.Branches).Detail);
+
+        // Another run on the same task, once this one is closed.
+        _engine.CloseRun(run.Id);
+        var dirty = await Summed();
+        _finish.Dirty.Add(dirty.LandingFolder);
+        _git.DeletedBranches.Clear();
+        await _engine.FinishAsync(dirty.Id, Choice(branches: true));
+        Assert.DoesNotContain(_git.DeletedBranches, d => d.StartsWith(dirty.TeamBranch + " ", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task Without_the_tick_or_without_removing_the_worktrees_no_branch_goes()
+    {
+        var run = await Summed();
+        await _engine.FinishAsync(run.Id, Choice());
+        _engine.CloseRun(run.Id);
+        var other = await Summed();
+        await _engine.FinishAsync(other.Id, Choice(worktrees: false, branches: true));
+
+        Assert.Empty(_git.DeletedBranches);
+        Assert.DoesNotContain(run.Finish!.Steps, s => s.Kind == FinishStepKinds.Branches);
+        Assert.DoesNotContain(other.Finish!.Steps, s => s.Kind == FinishStepKinds.Branches);
+    }
+
+    [Fact]
+    public async Task Undo_the_merge_makes_the_deleted_team_branch_again_where_its_work_was()
+    {
+        var run = await Summed();
+        await _engine.FinishAsync(run.Id, Choice(branches: true));
+
+        _engine.UndoMerge(run.Id);
+
+        // Where it was when it went (an up-to-date merge has no second parent to find it by).
+        Assert.Equal([$"{run.TeamBranch} at tip of {run.TeamBranch}"], _git.MadeBranches);
+        Assert.Null(run.Finish!.DeletedTeamTip);
+    }
+
+    [Fact]
+    public async Task When_the_team_branch_cant_be_made_again_undo_changes_nothing_and_can_be_tried_again()
+    {
+        var run = await Summed();
+        await _engine.FinishAsync(run.Id, Choice(branches: true));
+        _git.MakeThrows = new IOException("a branch of that name is there");
+
+        Assert.ThrowsAny<Exception>(() => _engine.UndoMerge(run.Id));
+
+        Assert.DoesNotContain(_finish.Log, l => l.StartsWith("undo ", StringComparison.Ordinal));
+        Assert.False(run.Finish!.Undone);
+        _git.MakeThrows = null;
+        _engine.UndoMerge(run.Id);
+        Assert.True(run.Finish.Undone);
+    }
+
+    [Fact]
+    public async Task When_the_merge_cant_be_undone_the_team_branch_made_again_goes_again_so_undo_can_be_tried_again()
+    {
+        var run = await Summed();
+        await _engine.FinishAsync(run.Id, Choice(branches: true));
+        _git.DeletedBranches.Clear();
+        _finish.UndoThrows = new IOException("main was pushed");
+
+        Assert.ThrowsAny<Exception>(() => _engine.UndoMerge(run.Id));
+
+        Assert.Equal([$"{run.TeamBranch} into main"], _git.DeletedBranches);
+        Assert.Equal($"tip of {run.TeamBranch}", run.Finish!.DeletedTeamTip);
+        Assert.False(run.Finish.Undone);
+    }
+
+    [Fact]
+    public async Task A_folder_left_before_a_worktree_removal_failed_is_still_tried_on_the_tick()
+    {
+        var run = await Summed();
+        _git.RemoveThrows = new IOException("in use");
+        await _engine.FinishAsync(run.Id, Choice());
+        _git.RemoveThrows = null;
+        Assert.Equal(FinishStepStates.Failed, run.Finish!.Steps.Single(s => s.Kind == FinishStepKinds.Worktrees).State);
+
+        _engine.Tick();
+
+        Assert.Contains(run.LandingFolder, _git.Leftovers);
+    }
+
+    [Fact]
+    public async Task A_folder_still_in_use_when_the_worktrees_went_is_tried_again_on_each_tick_until_it_goes()
+    {
+        var run = await Summed();
+        _git.InUse.Add(run.LandingFolder);
+        await _engine.FinishAsync(run.Id, Choice());
+        _git.Leftovers.Clear();
+
+        _engine.Tick();
+        Assert.Contains(run.LandingFolder, _git.Leftovers);
+        Assert.False(run.Finish!.LeftoversGone);
+
+        // The member's terminal has gone: the folder goes, and the run isn't tried any more.
+        _git.InUse.Clear();
+        _engine.Tick();
+        Assert.True(run.Finish.LeftoversGone);
+        _git.Leftovers.Clear();
+        _engine.Tick();
+        Assert.Empty(_git.Leftovers);
     }
 }

@@ -71,7 +71,8 @@ internal static class FinishStepKinds
     public const string Keep = FinishChanges.Keep;
     public const string Todo = "todo";
     public const string Worktrees = "worktrees";
-    public static readonly string[] All = [Save, Merge, PullRequest, Keep, Todo, Worktrees];
+    public const string Branches = "branches";
+    public static readonly string[] All = [Save, Merge, PullRequest, Keep, Todo, Worktrees, Branches];
 }
 
 /// <summary>Where a step of Finish the run is.</summary>

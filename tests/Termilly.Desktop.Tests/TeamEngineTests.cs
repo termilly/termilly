@@ -56,13 +56,40 @@ public sealed partial class TeamEngineTests
             }
             Removed.Add(folder);
         }
-        public void RemoveLeftover(string folder)
+        /// <summary>Leftover folders still in use (a terminal still in them): they stay.</summary>
+        public HashSet<string> InUse { get; } = [];
+        public bool RemoveLeftover(string folder)
         {
             if (RemoveThrows is { } e)
             {
                 throw e;
             }
             Leftovers.Add(folder);
+            return InUse.Contains(folder);
+        }
+        /// <summary>Branches deleted, each "branch into the branch it was merged into".</summary>
+        public List<string> DeletedBranches { get; } = [];
+        /// <summary>Branches with work that isn't merged: they stay.</summary>
+        public HashSet<string> Unmerged { get; } = [];
+        /// <summary>The deleted branch's tip, as the fake gives it: "tip of" the branch.</summary>
+        public string? DeleteMergedBranch(string repo, string branch, string into)
+        {
+            if (Unmerged.Contains(branch))
+            {
+                return null;
+            }
+            DeletedBranches.Add($"{branch} into {into}");
+            return $"tip of {branch}";
+        }
+        public List<string> MadeBranches { get; } = [];
+        public Exception? MakeThrows { get; set; }
+        public void MakeBranch(string repo, string branch, string at)
+        {
+            if (MakeThrows is { } e)
+            {
+                throw e;
+            }
+            MadeBranches.Add($"{branch} at {at}");
         }
         /// <summary>Hashes are commits on the branch (a fake full id: the given one doubled); anything else isn't.</summary>
         public string? CommitOnBranch(string folder, string branch, string given) => given.All(Uri.IsHexDigit) && given.Length >= 7 ? given : null;

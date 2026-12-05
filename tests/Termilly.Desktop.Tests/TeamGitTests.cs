@@ -275,4 +275,51 @@ public sealed class TeamGitTests : IDisposable
         await Assert.ThrowsAsync<IOException>(() => _git.LandAsync(landing, "team/x-1", "Team x: #1", ""));
         Assert.True(File.Exists(mergeHead));
     }
+
+    [Fact]
+    public void A_branch_goes_only_once_its_work_is_merged_and_it_isnt_checked_out_and_can_be_made_again()
+    {
+        var landing = _git.StartTeamBranch(Repo, "team/x", "main");
+        var merged = Task("team/x-1", "one.txt");
+        var unmerged = Task("team/x-2", "two.txt");
+        Git(landing, "merge", "-q", "--no-ff", "-m", "land 1", "team/x-1");
+        var tip = Git(Repo, "rev-parse", "team/x-1");
+
+        // Still checked out in its worktree: it stays.
+        Assert.Null(_git.DeleteMergedBranch(Repo, "team/x-1", "team/x"));
+        Git(Repo, "worktree", "remove", "--force", merged);
+        Git(Repo, "worktree", "remove", "--force", unmerged);
+
+        Assert.Equal(tip, _git.DeleteMergedBranch(Repo, "team/x-1", "team/x"));
+        Assert.Null(_git.DeleteMergedBranch(Repo, "team/x-2", "team/x"));
+        Assert.Equal("", Git(Repo, "branch", "--list", "team/x-1"));
+        Assert.Contains("team/x-2", Git(Repo, "branch", "--list", "team/x-2"), StringComparison.Ordinal);
+
+        _git.MakeBranch(Repo, "team/x-1", tip);
+        Assert.Equal(tip, Git(Repo, "rev-parse", "team/x-1"));
+    }
+
+    [Fact]
+    public void A_leftover_still_in_use_says_so_and_the_last_one_out_takes_the_worktrees_folder_with_it()
+    {
+        var landing = _git.StartTeamBranch(Repo, "team/x", "main");
+        Git(Repo, "worktree", "remove", "--force", landing);
+        Directory.CreateDirectory(landing);
+        var parent = Path.GetDirectoryName(landing)!;
+
+        Assert.False(_git.RemoveLeftover(landing), "an empty leftover goes");
+        Assert.False(Directory.Exists(landing));
+        Assert.False(Directory.Exists(parent), "and repo.worktrees, empty, with it");
+        Assert.False(_git.RemoveLeftover(landing), "nothing left: nothing to try again");
+    }
+
+    [Fact]
+    public void The_last_worktree_removed_takes_the_worktrees_folder_with_it()
+    {
+        var landing = _git.StartTeamBranch(Repo, "team/x", "main");
+
+        _git.RemoveWorktree(Repo, landing);
+
+        Assert.False(Directory.Exists(Path.GetDirectoryName(landing)));
+    }
 }

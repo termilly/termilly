@@ -44,8 +44,6 @@ internal sealed class TeamFinishGit(LocalGit git, IProcessRunner runner, LocalGi
     /// <summary>The number a summary file saved beside one already there starts from: "run-2.md".</summary>
     private const int FirstCopy = 2;
     private const string CantTell = "git couldn't tell whether it merges: ";
-    private const string MergeBase = "merge-base";
-    private const string IsAncestor = "--is-ancestor";
 
     public ChangeCount Changes(string folder, string from, string to) => TeamDiff.Count(git, folder, from, to);
 
@@ -139,7 +137,7 @@ internal sealed class TeamFinishGit(LocalGit git, IProcessRunner runner, LocalGi
         {
             return null;
         }
-        var has = runner.Run(new ProcessRequest(GitCommands.Program, [MergeBase, IsAncestor, baseBranch, head]) { WorkingDirectory = landing });
+        var has = runner.Run(new ProcessRequest(GitCommands.Program, [GitCommands.MergeBase, GitCommands.IsAncestor, baseBranch, head]) { WorkingDirectory = landing });
         return has.ExitCode == 0 ? head : null;
     }
 
