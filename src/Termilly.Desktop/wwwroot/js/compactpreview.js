@@ -40,8 +40,13 @@ export function showPreview(menu, name, pick, asked = null) {
   let timer;
   /** @type {Document | undefined} */
   let doc;
+  /** The key pressed last in the dialog: the one that closed it, when a key did. */
+  let pressed = '';
+  /** @param {KeyboardEvent} e */
+  const notePressed = e => { pressed = e.key; };
   const shown = modal(DIALOG_CLASS, html, (dialog, close) => {
     doc = dialog.ownerDocument;
+    doc.addEventListener('keydown', notePressed, true);
     dialog.classList.toggle('warned', !!ask.warning);
     showView(dialog, askView());
     timer = countdown(dialog, ask.blockIn);
@@ -61,19 +66,22 @@ export function showPreview(menu, name, pick, asked = null) {
   });
   shown.finally(() => {
     clearInterval(timer);
-    if (doc) holdBackRepeats(doc);
+    doc?.removeEventListener('keydown', notePressed, true);
+    if (doc && pressed) holdBackRepeats(doc, pressed);
   });
   return shown;
 }
 
 /**
  * The key that closed the dialog, held down, repeats into what has the focus next (the terminal, where Enter would
- * answer the agent): its repeats are held back until a key is let go or pressed anew.
+ * answer the agent): its repeats are held back until it is let go or pressed anew; other keys go on as ever.
  * @param {Document} doc
+ * @param {string} key
  */
-function holdBackRepeats(doc) {
+function holdBackRepeats(doc, key) {
   /** @param {KeyboardEvent} e */
   const onKey = e => {
+    if (e.key !== key) return;
     if (e.type === 'keydown' && e.repeat) {
       e.preventDefault();
       e.stopImmediatePropagation();

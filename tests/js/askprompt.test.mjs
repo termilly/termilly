@@ -183,3 +183,12 @@ test("output sent to a file, or an option that runs something else, runs as writ
   assert.deepEqual(/** @type {any[]} */ (commandSteps('CI=1 npm test')).map(said), ['Runs `CI=1 npm test`']);
   assert.deepEqual(/** @type {any[]} */ (commandSteps('ls | wc -l | sort')).map(s => [said(s), s.note]), [['Runs `ls`', 'output through wc -l | sort']]);
 });
+
+test("Codex's third round: -WhatIf by any start of its name, return and exit, globs sent to ssh, a heredoc anywhere in a pipeline", () => {
+  assert.deepEqual(/** @type {any[]} */ (commandSteps('Remove-Item a -Wh', 'powershell')).map(said), ['Runs `Remove-Item a -Wh`']);
+  assert.equal(commandSteps('Write-Output a; RETURN; Remove-Item b', 'powershell'), null);
+  assert.equal(commandSteps('exit 1; rm b'), null);
+  assert.deepEqual(/** @type {any[]} */ (commandSteps('ssh host *')).map(said), ['Runs `ssh host *`']);
+  assert.deepEqual(/** @type {any[]} */ (commandSteps('ssh host ~/run.sh')).map(said), ['Runs `ssh host ~/run.sh`']);
+  assert.equal(commandSteps("cat <<'EOF' | sh\nrm -rf x\nEOF"), null);
+});

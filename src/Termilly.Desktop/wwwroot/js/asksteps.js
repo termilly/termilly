@@ -50,12 +50,16 @@ const HEREDOC = '<<';
 const HERESTRING = '<<<';
 /** The word after which nothing is an option. */
 const END_OF_OPTIONS = '--';
-/** Words that start a block of the shell's own (if, for, a function): its steps don't run one after another. */
-const KEYWORDS = new Set(['if', 'then', 'else', 'elif', 'fi', 'for', 'while', 'until', 'do', 'done', 'case', 'esac', 'select', 'function', 'time', 'coproc', '!', '[[', 'foreach', 'switch', 'trap']);
-/** PowerShell's switch that only says what a command would do. */
-const SIMULATES = /^-whatif(:|$)/i;
-/** What the local shell expands even in double quotes, before ssh sends the text on. */
-const EXPANDS = /[$`]/;
+/**
+ * Words that start a block of the shell's own (if, for, a function) or end the run early (return, exit): its steps
+ * don't simply run one after another.
+ */
+const KEYWORDS = new Set(['if', 'then', 'else', 'elif', 'fi', 'for', 'while', 'until', 'do', 'done', 'case', 'esac', 'select',
+  'function', 'time', 'coproc', '!', '[[', 'foreach', 'switch', 'trap', 'return', 'exit', 'break', 'continue', 'throw', 'exec']);
+/** PowerShell's switch that only says what a command would do, or any start of its name, which PowerShell takes too. */
+const SIMULATES = /^-w(h(a(t(i(f)?)?)?)?)?(:|$)/i;
+/** What the local shell may expand (variables, commands, file names, ~) before ssh sends the text on. */
+const EXPANDS = /[$`*?[~{]/;
 /** A word in single quotes, as written: nothing in it is expanded. */
 const SINGLE_QUOTED = /^'[^']*'$/;
 /**
@@ -110,7 +114,7 @@ export function commandSteps(command, shell = SHELL.bash) {
   // With both, "only if the step before worked" isn't true of a step after one that was skipped.
   const joins = new Set(simples.map(s => s.join));
   if (joins.has(JOINS.and) && joins.has(JOINS.or)) return null;
-  if (simples.some(s => KEYWORDS.has(s.words[0]?.raw ?? ''))) return null;
+  if (simples.some(s => KEYWORDS.has((s.words[0]?.raw ?? '').toLowerCase()))) return null;
   /** @type {Step[]} */
   const steps = [];
   /** @type {string} */
@@ -143,7 +147,7 @@ function pipelineStep(pipeline, command, shell) {
   const through = pipeline.slice(1);
   if (!through.length) return step;
   // Its input below wouldn't show.
-  if (through.some(s => s.heredoc)) return null;
+  if (pipeline.some(s => s.heredoc)) return null;
   const filters = through.every(s => !s.redirects.length && FILTERS.has(s.words[0]?.value.toLowerCase() ?? ''));
   return filters
     ? { ...step, note: notes(step.note, `output through ${command.slice(through[0].start, through[through.length - 1].end).trim()}`) }
