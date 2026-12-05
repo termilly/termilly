@@ -1,5 +1,5 @@
 /* The plan before a run starts (js/teamplan.js, research/mockups/team-plan 2A): written out in place of the Map, with
-   a change to send, Abort and Approve the plan right below its tasks; and its short card in the notification center. */
+   a change to send, Abort and Approve the plan below the plan's last part, not docked; and its short card in the notification center. */
 .tm-plan { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .tm-plan-main { flex: 1; min-height: 0; overflow-y: auto; padding: 16px 20px 20px; scrollbar-width: thin; }
 .tm-plan-main > .tm-sum-lab:first-child { margin-top: 0; }

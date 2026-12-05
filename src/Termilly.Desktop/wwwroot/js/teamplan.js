@@ -162,13 +162,14 @@ export function planViewHtml(run, item, draftOf, from = null) {
     ${run.planNote ? `${labHtml('How the Orchestrator would do it')}<div class="tm-pappr">${escapeHtml(run.planNote)}</div>` : ''}
     ${factsHtml(run)}
     ${labHtml('The tasks', howMany(run))}${wholeGoalTask(run) ? oneTaskHtml(run) : run.tasks.map(taskHtml).join('')}
-    ${footHtml(id, draftOf(item.id))}
     ${leftOut.length ? `${labHtml('Not in this plan')}<div class="tm-pout">${leftOut.map(o => `<div>${iconHtml(ICONS.cross)}${escapeHtml(o)}</div>`).join('')}</div>` : ''}
-    ${run.planQuestions?.length ? `${labHtml('Asks you first')}${questionsHtml(run, item, draftOf)}` : ''}</div></div>`;
+    ${run.planQuestions?.length ? `${labHtml('Asks you first')}${questionsHtml(run, item, draftOf)}` : ''}
+    ${footHtml(id, draftOf(item.id))}</div></div>`;
 }
 
 /**
- * A change to send, Abort and Approve the plan: right below the tasks, where they're seen, not at the page's foot.
+ * A change to send, Abort and Approve the plan: right below the last part the plan shows, where they're seen, not
+ * docked at the page's foot.
  * @param {string} id the plan's item, escaped
  * @param {string} draft what's typed in the change field
  */

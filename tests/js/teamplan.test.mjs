@@ -121,10 +121,10 @@ test('From To do opens the list where it can, and is only words in a window of i
   assert.doesNotMatch(planViewHtml(iconsRun(), item, () => ''), /From To do/);
 });
 
-test('the change field, Send, Abort and Approve the plan come right below the tasks', () => {
-  const html = planViewHtml(run(), item, () => '');
-  const tasksEnd = html.indexOf('js/notepadexport.js');
-  const foot = html.indexOf('tm-plan-foot');
-  assert.ok(tasksEnd > 0 && foot > tasksEnd, 'after the tasks');
-  assert.ok(foot < html.indexOf('Not in this plan'), 'before what is left out');
+test('the change field, Send, Abort and Approve the plan come right below the last part the plan shows, not docked', () => {
+  const full = planViewHtml(run(), item, () => '');
+  assert.ok(full.indexOf('tm-plan-foot') > full.indexOf('Remember the last folder?'), 'after the questions');
+  assert.match(full, /tm-plan-foot[\s\S]*<\/div><\/div><\/div>$/, 'inside the plan, which scrolls');
+  const bare = planViewHtml(run({ planLeftOut: [], planQuestions: [] }), item, () => '');
+  assert.ok(bare.indexOf('tm-plan-foot') > bare.indexOf('js/notepadexport.js'), 'after the tasks when nothing follows them');
 });
