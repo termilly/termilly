@@ -68,11 +68,21 @@ function candidates() {
   return tools.reverse().filter(el => !el.hidden && el !== strip.kept && !el.querySelector('.tool-count:not([hidden])'));
 }
 
+/**
+ * How wide the left side's contents are: the side itself stretches over all the room the right side leaves (its grid
+ * column is 1fr), so its own width says nothing; its last shown part's far edge does.
+ */
+function leftUsed() {
+  const start = left.getBoundingClientRect().left;
+  const ends = [...left.children].map(el => el.getBoundingClientRect()).filter(box => box.width > 0).map(box => box.right - start);
+  return Math.max(0, ...ends);
+}
+
 /** Whether the strip's two sides need more room than it has, inside its padding and the gap between them. */
 function crowded() {
   const style = getComputedStyle(titlebar);
   const room = titlebar.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight) - (parseFloat(style.columnGap) || 0);
-  return left.scrollWidth + right.scrollWidth + SLACK_PX > room;
+  return leftUsed() + right.scrollWidth + SLACK_PX > room;
 }
 
 /** Puts back every button, then sends the last ones into More until the strip has room. */
