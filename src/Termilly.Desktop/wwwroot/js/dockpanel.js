@@ -9,6 +9,7 @@ import { scheduleFit } from './terminals.js';
 import { byId, dockRight, isAcross, edgeAt, DOCK_AWAY, DOCK_SIDE, WORKSPACE_ID } from './dom.js';
 import { detach, closeWindow, focusWindow, isDetached } from './windows.js';
 import { isShortcut } from './keymap.js';
+import { roomPast } from './sidebardock.js';
 
 /** The room the Notepad takes: To do docks just inside it. */
 export const NOTEPAD_DOCK = '--notepad-dock';
@@ -110,15 +111,14 @@ class DockPanel {
     if (!this.o.panel.hidden) this.o.render();
   }
 
-  /** The terminals' area, less the room of a panel it docks inside of. */
+  /** The terminals' area, less the room of a panel it docks inside of and, on the right, the sidebars'. */
   dockArea() {
     const workspace = byId(WORKSPACE_ID);
     const { left, top, right, bottom } = workspace.getBoundingClientRect();
+    /** @param {string} cssVar */
+    const roomOf = cssVar => parseFloat(workspace.style.getPropertyValue(cssVar)) || 0;
     /** @param {string} [edge] */
-    const room = edge => {
-      const { inside } = this.o;
-      return inside ? parseFloat(workspace.style.getPropertyValue(edge ? `${inside}-${edge}` : inside)) || 0 : 0;
-    };
+    const room = edge => roomPast(edge, this.o.inside, roomOf);
     const [x, y] = [left + room(DOCK_SIDE.left), top + room(DOCK_SIDE.top)];
     return new DOMRect(x, y, right - room() - x, bottom - room(DOCK_SIDE.bottom) - y);
   }
