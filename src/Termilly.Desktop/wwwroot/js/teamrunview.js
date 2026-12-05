@@ -3,6 +3,8 @@
 // another; a run in a window of its own (js/teamrunwindows.js) has its own, so windows side by side each show their run
 // as picked there.
 
+import { RUN_STATE } from './constants.js';
+
 /** The views, as the bar's switch picks them; Plan while one waits for you, Summary once every task is accepted. */
 export const RUN_VIEW = Object.freeze({ plan: 'plan', map: 'map', line: 'line', summary: 'summary' });
 
@@ -50,4 +52,15 @@ export function makeRunPage(doc) {
   page.innerHTML = '<div class="files-head tm-top"><div class="tm-top-own"></div></div><div class="tm-main" tabindex="-1"></div>';
   const part = (/** @type {string} */ selector) => /** @type {HTMLElement} */ (page.querySelector(selector));
   return { page, bar: part('.tm-top'), top: part('.tm-top-own'), main: part('.tm-main') };
+}
+
+/**
+ * The one view a run has before it starts, with no switch: Line while the Orchestrator plans (the only sign it works;
+ * there's nothing on a Map yet), the plan while it waits for you. Null once it has started: Map, Line and Summary.
+ * @param {{ state: string }} run
+ * @param {boolean} planWaits a plan waits for your approval
+ */
+export function viewBeforeStart(run, planWaits) {
+  if (planWaits) return RUN_VIEW.plan;
+  return run.state === RUN_STATE.planning ? RUN_VIEW.line : null;
 }

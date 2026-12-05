@@ -20,7 +20,7 @@ import { clickPlan } from './teamplanact.js';
 import { drawMap, drawLine, agentBadge, nameOf, stateWord, iconHtml, runPlaceHtml, DOING, TEAM_ICON } from './teamviews.js';
 import { showMember, memberTab, lendTerminals } from './teamterminals.js';
 import { clickResolve } from './teamresolveact.js';
-import { RUN_VIEW, viewOf } from './teamrunview.js';
+import { RUN_VIEW, viewOf, viewBeforeStart } from './teamrunview.js';
 import { patchHtml } from './patchdom.js';
 
 export { RUN_VIEW, ownView } from './teamrunview.js';
@@ -53,8 +53,6 @@ const drafts = new Map();
 const choices = new Map();
 /** Runs whose summary was put in front once, when it came (or when their page first opened with it). */
 const summaryShown = new Set();
-/** Plans put in front once, when each came: a plan proposed again comes to the front again. */
-const planShown = new Set();
 
 /** @param {import('./teamstate.js').TeamRun} run */
 const choiceOf = run => choices.get(run.id) ?? defaultChoice(run);
@@ -110,17 +108,16 @@ function parts(main, run) {
 }
 
 /**
- * Puts a plan that came, or the summary when it came, in front once; a plan approved goes back to the Map. The bar and
- * the page both ask, whichever draws first. Returns the plan waiting on you, if one does.
+ * Before the run starts, its one view (Line while it plans, the plan while that waits on you); a plan approved goes
+ * back to the Map; the summary when it came, in front once. The bar and the page both ask, whichever draws first.
+ * Returns the plan waiting on you, if one does.
  * @param {import('./teamstate.js').TeamRun} run
  */
 function frontView(run) {
   const view = viewOf(run.id);
   const plan = planAsk(run);
-  if (plan && !planShown.has(plan.id)) {
-    planShown.add(plan.id);
-    view.mode = RUN_VIEW.plan;
-  }
+  const before = viewBeforeStart(run, !!plan);
+  if (before) view.mode = before;
   if (!plan && view.mode === RUN_VIEW.plan) view.mode = RUN_VIEW.map;
   if (run.summary && !summaryShown.has(run.id)) {
     summaryShown.add(run.id);
@@ -249,7 +246,8 @@ export function runTopHtml(run, { away }) {
   // In its own window what waits on you is on the page; in the main one it's in the notification center.
   // On its Summary only finishing the run is left: no switch to how it ran.
   const onSummary = !!run.summary && viewOf(run.id).mode === RUN_VIEW.summary;
-  const views = onSummary ? '' : `<span class="seg tm-switch">${plan ? seg(RUN_VIEW.plan, 'Plan') : ''}${seg(RUN_VIEW.map, 'Map')}${seg(RUN_VIEW.line, 'Line')}${run.summary ? seg(RUN_VIEW.summary, 'Summary') : ''}</span>`;
+  // Before it starts there's one view: no switch.
+  const views = onSummary || viewBeforeStart(run, !!plan) ? '' : `<span class="seg tm-switch">${plan ? seg(RUN_VIEW.plan, 'Plan') : ''}${seg(RUN_VIEW.map, 'Map')}${seg(RUN_VIEW.line, 'Line')}${run.summary ? seg(RUN_VIEW.summary, 'Summary') : ''}</span>`;
   const chip = waiting && !away ? `<button class="tm-chip-needs" data-tm="${PAGE_ACT.needs}" title="Answer in the notification center">${iconHtml(ICONS.bell)}${waiting} need${waiting === 1 ? 's' : ''} you</button>` : '';
   return `<span class="title-icon">${TEAM_ICON}</span><span class="files-title tm-run-name">${escapeHtml(run.name)}</span>
     <span class="tm-meta">${runPlaceHtml(run, planned)}<span class="tm-keep">${run.summary && live ? READY_TO_FINISH : STATE_WORD[run.state] ?? run.state}</span>
