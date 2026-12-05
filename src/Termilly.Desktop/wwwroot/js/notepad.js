@@ -370,12 +370,18 @@ onHost(HOST.notepadSaved, m => {
 /** Asks the host for a text file to open in a new page. */
 const openFile = () => send(PAGE.notepadOpen, { requestId: newId(REQUEST) });
 
+/** The Notepad on screen: opened if it's closed, its window to the front if it has one. */
+function bringUp() {
+  if (dock.isDetached()) dock.toFront();
+  else if (panel.hidden) show({ quiet: true });
+}
+
 /**
- * Shows a page, the Notepad opened first if it's closed.
+ * Shows a page, the Notepad brought up first.
  * @param {string} id
  */
 function showPage(id) {
-  if (panel.hidden) show({ quiet: true });
+  bringUp();
   pick(id);
 }
 
@@ -403,8 +409,8 @@ onHost(HOST.notepadOpened, m => {
   if (!m.path || m.text == null) return;
   const open = pages().find(p => p.path === m.path);
   if (open) return showPage(open.id);
-  // Asked for from the Files panel, the Notepad may be closed (from its own Open it's on screen already).
-  if (panel.hidden) show({ quiet: true });
+  // Asked for from the Files panel, the Notepad may be closed or behind (from its own Open it's on screen already).
+  bringUp();
   const text = m.text.replaceAll(CRLF, LF);
   const page = newPage(text);
   Object.assign(page, { name: fileName(m.path), path: m.path, saved: text, crlf: m.text.includes(CRLF), markdown: markdownForFile(page.markdown, m.path) });

@@ -696,14 +696,22 @@ function terminalItems(tab, items) {
 const copyText = text => systemClipboard().writeText(text);
 
 /**
- * Opens a file here: a text file in the Notepad (the preview when the Notepad can't take it), others in the preview.
- * @param {Tab} tab
+ * Whether the Notepad can open the view's files: this computer's (WSL's too, reached from here), not a server's or a
+ * paired computer's, whose paths would name a file here.
+ * @param {FilesView} v
+ */
+const notepadReaches = v => !v.server && !v.tab.pcFiles;
+
+/**
+ * Opens a file: a text file in the Notepad when it can reach it (the preview when it can't take it), others in the
+ * preview.
+ * @param {FilesView} v
  * @param {string} path
  * @param {string} name
  */
-function openFile(tab, path, name) {
-  const preview = () => showChange(tab, path);
-  if (opensInNotepad(name)) openInNotepad(path, preview);
+function openFile(v, path, name) {
+  const preview = () => showChange(v.tab, path);
+  if (notepadReaches(v) && opensInNotepad(name)) openInNotepad(path, preview);
   else preview();
 }
 
@@ -714,7 +722,7 @@ function openFile(tab, path, name) {
 function openRow(r) {
   if (!view) return;
   if (!r.entry || r.entry.isDirectory) toggle(r.path);
-  else if (!view.server) openFile(view.tab, r.path, r.entry.name);
+  else if (!view.server) openFile(view, r.path, r.entry.name);
 }
 
 /** The row an event is on, and its index. @param {Event} e */
@@ -832,7 +840,7 @@ function itemMenu(v, r) {
   const e = /** @type {FileEntry} */ (r.entry);
   const open = e.isDirectory ? [{ label: v.open.has(r.path) ? 'Close folder' : 'Open', icon: ICONS.folder, action: () => toggle(r.path) }]
     : v.server ? [] : [
-      ...(opensInNotepad(e.name) ? [{ label: 'Open in Notepad', action: () => openInNotepad(r.path, () => showChange(v.tab, r.path)) }] : []),
+      ...(notepadReaches(v) && opensInNotepad(e.name) ? [{ label: 'Open in Notepad', action: () => openFile(v, r.path, e.name) }] : []),
       { label: 'Preview', action: () => showChange(v.tab, r.path) },
       { label: 'Open in its app', action: () => operate(JOB_KIND.open, [{ name: e.name, fields: { op: FILE_OP.open, path: r.path } }]) },
     ];

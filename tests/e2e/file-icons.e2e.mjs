@@ -8,8 +8,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtemp, mkdir, writeFile, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { startApp } from './harness.mjs';
 import { until } from './gitsteps.mjs';
 
@@ -17,9 +17,16 @@ const NOTES = '# Notes\n\nfrom the Files panel\n';
 /** Over the Notepad's 2 MB (Features/Notepad.cs). */
 const TOO_BIG = 2 * 1024 * 1024 + 1;
 
+/**
+ * Where the test's folders go: not the system's temp folder, which the tree would draw on the way down and which can
+ * hold far too many entries on a busy machine (130,000 on the OptiPlex).
+ */
+const OUT = path.join(path.dirname(fileURLToPath(import.meta.url)), 'out');
+
 /** A folder with a sub-folder, a Markdown file, JSON, code and a log too big for the Notepad. */
 async function makeFolder() {
-  const folder = await mkdtemp(path.join(tmpdir(), 'termilly-e2e-fileicons-'));
+  await mkdir(OUT, { recursive: true });
+  const folder = await mkdtemp(path.join(OUT, 'fileicons-'));
   await mkdir(path.join(folder, 'docs'));
   await writeFile(path.join(folder, 'notes.md'), NOTES);
   await writeFile(path.join(folder, 'settings.json'), '{ "a": 1 }\n');
@@ -28,9 +35,26 @@ async function makeFolder() {
   return folder;
 }
 
-/** The Files panel open on the terminal in use (the one started in the test's folder), its files drawn. */
-async function openFiles(app) {
-  await app.eval(async t => (await t.import('filepanel.js')).toggleFiles());
+/**
+ * The Files panel open on the terminal in use, at the test's folder, its files drawn. The terminal says where it is
+ * as its shell would (bash under the harness has no prompt hook to tell it).
+ */
+async function openFiles(app, folder) {
+  // No welcome tour: offered a few seconds after a first start, its card would close the menus the tests open.
+  await app.eval(async t => {
+    const { GROUPS } = await t.import('store.js');
+    (await t.import('preferences.js')).updateSettings(GROUPS.uiState, { tourSeen: true });
+    const tour = await t.import('tour.js');
+    if (tour.tourActive()) tour.stopTour();
+  });
+  await app.eval(async (t, folder) => {
+    const { focusedTab } = await t.import('panes.js');
+    const { emit, EVENTS } = await t.import('store.js');
+    const tab = focusedTab();
+    (await t.import('filepanel.js')).toggleFiles(tab);
+    tab.cwd = folder;
+    emit(EVENTS.cwd, tab);
+  }, folder);
   await until(() => app.eval(t => t.$$('.files-item .files-name').some(n => n.textContent.trim() === 'notes.md')), 'the folder\'s files in the panel');
 }
 
@@ -74,7 +98,7 @@ test('the Files panel draws an icon for each kind, in colour or grey as Settings
   try {
     app = await startApp({ folder, name: 'file-icons' });
     await app.waitFor('.xterm');
-    await openFiles(app);
+    await openFiles(app, folder);
     const kinds = await iconKinds(app);
     assert.equal(kinds.docs, 'folder');
     assert.equal(kinds['notes.md'], 'markdown');
@@ -103,7 +127,7 @@ test('a double click opens a text file in the Notepad, code in the preview, a fi
   try {
     app = await startApp({ folder, name: 'file-icons-open' });
     await app.waitFor('.xterm');
-    await openFiles(app);
+    await openFiles(app, folder);
 
     await onRow(app, 'notes.md', 'dblclick');
     await until(async () => (await notepadFiles(app)).some(p => p.path === notes), 'notes.md in the Notepad');
@@ -133,7 +157,7 @@ test('right-click offers Open in Notepad on text files, not on code', async () =
   try {
     app = await startApp({ folder, name: 'file-icons-menu' });
     await app.waitFor('.xterm');
-    await openFiles(app);
+    await openFiles(app, folder);
     const entries = async name => {
       await onRow(app, name, 'contextmenu');
       await app.waitFor('.menu-row');

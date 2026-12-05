@@ -263,11 +263,15 @@ class DockPanel {
 
   /** The panel on or off; in a window of its own, that window to the front. */
   toggle() {
-    if (this.isDetached()) {
-      focusWindow(this.o.key);
-      this.o.focus();
-    } else if (!this.o.panel.hidden) this.hide();
+    if (this.isDetached()) this.toFront();
+    else if (!this.o.panel.hidden) this.hide();
     else this.o.show();
+  }
+
+  /** In a window of its own: that window to the front, the panel focused. */
+  toFront() {
+    focusWindow(this.o.key);
+    this.o.focus();
   }
 }
 
