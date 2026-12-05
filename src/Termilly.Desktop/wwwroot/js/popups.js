@@ -76,6 +76,8 @@ let standIn = null;
  * @param {() => void} act
  */
 export function openFrom(button, by, side, act) {
+  // Clicked again while what it opened is open: that closes, as the button's own second click would.
+  if (stack.some(entry => entry.anchorEl === by)) return closeAll();
   standIn = { button, by, side };
   try {
     act();

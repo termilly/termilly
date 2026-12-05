@@ -136,7 +136,7 @@ step('the add slot is an empty square, after the last button, shown only with th
   const rest = await slot();
   assert.equal(rest.opacity, '0', 'hidden at rest');
   assert.ok(rest.empty, 'no + in it: the title bar\'s + opens terminals');
-  assert.ok(rest.next && rest.gap < 8, `right after the last button: ${JSON.stringify(rest)}`);
+  assert.ok(rest.next && rest.gap >= 0 && rest.gap < 8, `right after the last button, on its line: ${JSON.stringify(rest)}`);
   await app.eval((t, row) => t.$(`${row} [data-quick-add]`).focus(), ROW);
   await until(async () => (await slot()).opacity === '1', 'shown with the keyboard on it');
   await app.eval(() => globalThis.document.activeElement.blur());
@@ -146,7 +146,8 @@ step('a title bar button added to the Quick bar opens its menu from there, not f
   await app.click(`${ROW} [data-quick-add]`);
   await pickMenu(['Title bar button']);
   await app.eval(t => [...[...t.$$('.context-menu')].at(-1).querySelectorAll('.menu-row')].find(r => r.querySelector('.menu-label').textContent === 'New terminal').click());
-  await app.key('.context-menu .menu-row', 'Escape');
+  // Picking it closes the menus; one left open is closed here.
+  await app.eval(t => t.$('.context-menu .menu-row')?.dispatchEvent(new globalThis.KeyboardEvent('keydown', { key: 'Escape', bubbles: true })));
   await until(async () => (await buttons()).saved.includes('tool:new-button'), 'the title bar\'s + on the Quick bar');
   const at = (await buttons()).saved.indexOf('tool:new-button');
   await app.click(`${ROW} [data-quick="${at}"]`);
@@ -158,7 +159,8 @@ step('a title bar button added to the Quick bar opens its menu from there, not f
   }, ROW, at);
   assert.ok(where.gap >= 0 && where.gap < 12, `above the Quick bar's copy: ${JSON.stringify(where)}`);
   assert.deepEqual([where.copyOpen, where.barOpen], [true, false], 'the copy is lit, not the title bar\'s button');
-  await app.key('#profile-menu', 'Escape');
+  await app.click(`${ROW} [data-quick="${at}"]`);
+  await until(() => app.eval(t => !t.visible('#profile-menu')), 'a second click on the copy closes it, as on the title bar');
   await app.eval(async (t, at) => (await t.import('quickbar.js')).removeFromQuickBar(at), at);
 });
 
