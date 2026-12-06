@@ -38,6 +38,7 @@ import { patchHtml } from './patchdom.js';
 import { pairedCount, computersHtml, addComputer } from './remotepc.js';
 import { THIS_PC, thisKind, machineIcon, kindMenu } from './machines.js';
 import { openTaskViewer } from './taskviewer.js';
+import { unclear } from './tasklist.js';
 import { TASK_KEY_ATTR } from './taskkeys.js';
 
 /** The + on a workspace's row: drawn at its own 13px, an odd size, so its lines are on whole pixels and in the middle. */
@@ -451,7 +452,10 @@ function onTabClick(e) {
   focusTab(tab);
   // A subagent's or background task's row: the task viewer shows it.
   const key = row.getAttribute(TASK_KEY_ATTR);
-  if (tab && key) openTaskViewer(tab, key);
+  if (tab && key) {
+    unclear(tab, key);
+    openTaskViewer(tab, key);
+  }
   return true;
 }
 

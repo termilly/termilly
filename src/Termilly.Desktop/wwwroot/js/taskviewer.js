@@ -64,8 +64,15 @@ export function openTaskViewer(tab, key) {
     openTaskWindow(tab, key);
     return;
   }
-  const shown = key ?? viewers.get(tab.id)?.key ?? firstKey(tab);
-  if (!shown || !taskItem(tab, shown)) return;
+  const current = viewers.get(tab.id)?.key;
+  const shown = key ?? (current && taskItem(tab, current) ? current : firstKey(tab));
+  if (!shown) {
+    // Every one is in a window of its own: the chip brings a running one's to the front.
+    const inWindow = taskLists(tab).running.find(item => tab.taskWindows?.has(item.key));
+    if (inWindow) openTaskWindow(tab, inWindow.key);
+    return;
+  }
+  if (!taskItem(tab, shown)) return;
   const viewer = viewers.get(tab.id) ?? create(tab);
   show(viewer, shown);
 }
@@ -272,9 +279,15 @@ on(EVENTS.tab, tab => {
   const viewer = tab && viewers.get(tab.id);
   if (!viewer) return;
   const item = taskItem(tab, viewer.key);
-  if (!item) return;
-  drawBar(viewer);
-  viewer.body?.update(item);
+  if (item) {
+    drawBar(viewer);
+    viewer.body?.update(item);
+    return;
+  }
+  // What it showed went without finishing (or was let go): the next one shows, or the viewer closes.
+  const next = firstKey(tab);
+  if (next) show(viewer, next);
+  else closeTaskViewer(tab);
 });
 
 // Settings › Terminal › Background tasks › Show a task: open viewers move.

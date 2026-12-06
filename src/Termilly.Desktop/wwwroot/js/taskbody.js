@@ -4,7 +4,7 @@
 // each of its tool calls as it makes them, then its reply.
 
 import { escapeHtml } from './ui.js';
-import { followOutput } from './taskfeed.js';
+import { followOutput, MAX_TEXT } from './taskfeed.js';
 import { clock } from './subagents.js';
 import { TASK_STATE } from './constants.js';
 import { TASK_KIND } from './tasklist.js';
@@ -31,7 +31,19 @@ const AT_BOTTOM_PX = 8;
  */
 export function mountTaskBody(el, item) {
   el.classList.add('task-body');
-  return item.kind === TASK_KIND.subagent ? subagentBody(el, item) : taskBody(el, item);
+  if (item.kind === TASK_KIND.subagent) return subagentBody(el, item);
+  // A Claude Code task's file may be found after it's shown: it then follows the file from there.
+  let file = item.task?.outputFile;
+  let body = taskBody(el, item);
+  return {
+    update: next => {
+      if (next.task?.outputFile === file) return body.update(next);
+      body.dispose();
+      file = next.task?.outputFile;
+      body = taskBody(el, next);
+    },
+    dispose: () => body.dispose(),
+  };
 }
 
 /**
@@ -54,11 +66,15 @@ function taskBody(el, item) {
   }
   out.textContent = NO_OUTPUT_YET;
   out.classList.add('empty');
+  let shown = 0;
   const stop = followOutput(file, (text, added, reset) => {
     const follow = out.scrollHeight - out.scrollTop - out.clientHeight <= AT_BOTTOM_PX || out.classList.contains('empty');
+    const whole = reset || out.classList.contains('empty') || shown + added.length > MAX_TEXT;
     out.classList.remove('empty');
-    if (reset || out.textContent === NO_OUTPUT_YET) out.textContent = text;
+    // Past the feed's limit it's drawn again from the feed's text, its end: the page never holds more.
+    if (whole) out.textContent = text;
     else if (added) out.append(added);
+    shown = whole ? text.length : shown + added.length;
     if (follow) out.scrollTop = out.scrollHeight;
   });
   return { update: () => {}, dispose: stop };

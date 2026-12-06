@@ -7,6 +7,7 @@ import { TASK_STATE } from './constants.js';
 import { ROW_STATE } from './subagents.js';
 import { nameOf } from './taskrows.js';
 import { taskKey, subagentKey } from './taskkeys.js';
+import { on, EVENTS } from './store.js';
 
 /** How many finished ones a terminal keeps: the latest. */
 export const MAX_FINISHED = 100;
@@ -100,6 +101,15 @@ export function clearFinished(tab, key) {
 }
 
 /**
+ * Brings a cleared one back, as its row in the sidebar is clicked.
+ * @param {Tab} tab
+ * @param {string} key
+ */
+export function unclear(tab, key) {
+  tab.taskCleared?.delete(key);
+}
+
+/**
  * The terminal's list is gone with it.
  * @param {Tab} tab
  */
@@ -107,3 +117,8 @@ export function forgetTasks(tab) {
   tab.taskHistory?.clear();
   tab.taskCleared?.clear();
 }
+
+// Each finished one is kept as it finishes, before the host or the sidebar lets it go, whether or not the list is open.
+on(EVENTS.tab, tab => {
+  if (tab?.shellTasks?.length || tab?.subagents?.rows.size) taskLists(tab);
+});

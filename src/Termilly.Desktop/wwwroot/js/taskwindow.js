@@ -93,10 +93,14 @@ export function openTaskWindow(tab, key) {
   el.className = 'task-window';
   const head = document.createElement('div');
   head.className = 'task-window-head';
+  // Its own part of the title bar, drawn again as the item changes; the window adds its buttons after it.
+  const own = document.createElement('div');
+  own.className = 'task-window-own';
+  head.append(own);
   const bodyEl = document.createElement('div');
   el.append(head, bodyEl);
   /** @type {TaskWindow} */
-  const win = { tab, key, el, head, body: null, tick: 0 };
+  const win = { tab, key, el, head: own, body: null, tick: 0 };
   drawHead(win, item);
   head.addEventListener('click', e => {
     if (!/** @type {HTMLElement} */ (e.target).closest(STOP_BUTTON)) return;

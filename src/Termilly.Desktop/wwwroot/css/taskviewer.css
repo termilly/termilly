@@ -6,6 +6,8 @@
 .pane.task-open > * { grid-column: 1 / -1; }
 .pane.task-open > .pane-header { grid-row: 1; }
 .pane.task-open > .pane-body { grid-row: 2; grid-column: 1; }
+/* Its status bar stays last, also when the header is out of the grid (Minimal's floating bar, a tab group's strip). */
+.pane.task-open > .pane-statusbar { grid-row: -2; }
 .pane.task-open[data-task-place="beside"] { grid-template-columns: minmax(0, 1fr) var(--task-size, 45%); }
 .pane.task-open[data-task-place="beside"] > .task-viewer { grid-row: 2; grid-column: 2; border-left: 1px solid var(--border-strong); }
 .pane.task-open[data-task-place="below"] { grid-template-rows: auto minmax(0, 1fr) var(--task-size, 40%) auto; }
@@ -73,6 +75,7 @@ body[data-layout="minimal"][data-pane-names="hover"] .pane.task-open[data-task-p
 /* A task in a window of its own: its title bar, then what the viewer would show. */
 .task-window { display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--surface); }
 .task-window-head { height: 34px; padding-left: 10px; cursor: default; }
+.task-window-own { display: flex; flex: 1; align-items: center; gap: 6px; min-width: 0; }
 .task-window-title { display: flex; flex: 1; align-items: center; gap: 7px; min-width: 0; color: var(--text-strong); font-weight: 600; }
 .task-window > :last-child { display: flex; flex: 1; flex-direction: column; min-height: 0; }
 

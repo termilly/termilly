@@ -104,13 +104,38 @@ internal sealed partial class ClaudeTaskOutput : ITaskOutput, ITaskFiles
             var claude = file.Directory?.Parent?.Parent?.Parent;
             return FilePaths.Comparer.Equals(file.Extension, Extension) && file.Directory?.Name == TasksFolder
                 && claude?.Parent is { } root && FileSystemName.MatchesSimpleExpression(_folderPattern, claude.Name, ignoreCase: false)
-                && FilePaths.Comparer.Equals(Path.TrimEndingDirectorySeparator(root.FullName), Path.TrimEndingDirectorySeparator(Path.GetFullPath(_tempRoot)));
+                && FilePaths.Comparer.Equals(Path.TrimEndingDirectorySeparator(root.FullName), Path.TrimEndingDirectorySeparator(Path.GetFullPath(_tempRoot)))
+                && !Linked(file, claude);
         }
-        catch (Exception e) when (e is ArgumentException or NotSupportedException or PathTooLongException)
+        catch (Exception e) when (e is ArgumentException or NotSupportedException or PathTooLongException or IOException or UnauthorizedAccessException)
         {
             return false;
         }
     }
+
+    /// <summary>Whether the file, or a folder from it up to Claude Code's, is a link or junction: it could lead anywhere.</summary>
+    private static bool Linked(FileInfo file, DirectoryInfo claude)
+    {
+        if (IsLink(file))
+        {
+            return true;
+        }
+        // The folders under the temp folder: tasks, session, project, claude*. The temp folder itself may be a link (macOS's /tmp).
+        for (var folder = file.Directory; folder is not null; folder = folder.Parent)
+        {
+            if (IsLink(folder))
+            {
+                return true;
+            }
+            if (FilePaths.Comparer.Equals(folder.FullName, claude.FullName))
+            {
+                return false;
+            }
+        }
+        return false;
+    }
+
+    private static bool IsLink(FileSystemInfo entry) => entry.Exists && entry.Attributes.HasFlag(FileAttributes.ReparsePoint);
 
     public void Forget(string session)
     {

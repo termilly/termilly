@@ -16,12 +16,13 @@ mock.timers.enable({ apis: ['setTimeout', 'setInterval'] });
 
 const js = '../../src/Termilly.Desktop/wwwroot/js/';
 const { state } = await import(`${js}store.js`);
-const { taskLists, taskItem, clearFinished, MAX_FINISHED, TASK_KIND } = await import(`${js}tasklist.js`);
+const { taskLists, taskItem, clearFinished, unclear, MAX_FINISHED, TASK_KIND } = await import(`${js}tasklist.js`);
 const { taskKey, subagentKey } = await import(`${js}taskkeys.js`);
 const { taskRowsHtml } = await import(`${js}taskrows.js`);
 const { addStep } = await import(`${js}subagents.js`);
 const { appended, MAX_TEXT } = await import(`${js}taskfeed.js`);
 const { TASK_STATE, HOOK_EVENT } = await import(`${js}constants.js`);
+const { emit, EVENTS } = await import(`${js}store.js`);
 
 state.settings.agents ??= {};
 
@@ -101,4 +102,20 @@ test("a long output keeps only its end", () => {
   const text = appended('a'.repeat(MAX_TEXT), 'tail');
   assert.equal(text.length, MAX_TEXT);
   assert.ok(text.endsWith('tail'));
+});
+
+test('a task that finishes is kept even if the list was never looked at', () => {
+  const tab = tabWith([task('a', TASK_STATE.running, 1)]);
+  tab.shellTasks = [task('a', TASK_STATE.done, 1, 2)];
+  emit(EVENTS.tab, tab);
+  tab.shellTasks = [];
+  assert.equal(taskItem(tab, taskKey('a'))?.state, TASK_STATE.done);
+});
+
+test('a cleared one comes back when its sidebar row is clicked', () => {
+  const tab = tabWith([task('a', TASK_STATE.done, 1, 2)]);
+  taskLists(tab);
+  clearFinished(tab, taskKey('a'));
+  unclear(tab, taskKey('a'));
+  assert.equal(taskItem(tab, taskKey('a'))?.state, TASK_STATE.done);
 });

@@ -157,4 +157,21 @@ public sealed class ClaudeTaskFilesTests : IDisposable
         Assert.False(output.Knows(Path.Combine(_root, "claude", "proj", "sess", "tasks", "..", "..", "..", "..", "x.output")));
         Assert.False(output.Knows(Path.Combine(Path.GetTempPath(), "elsewhere", "claude", "p", "s", "tasks", "b1.output")));
     }
+
+    [Fact]
+    public void A_task_file_behind_a_link_does_not_count()
+    {
+        var elsewhere = Directory.CreateDirectory(Path.Combine(_root, "elsewhere")).FullName;
+        var session = Directory.CreateDirectory(Path.Combine(_root, "claude", "proj", "sess")).FullName;
+        try
+        {
+            Directory.CreateSymbolicLink(Path.Combine(session, "tasks"), elsewhere);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            // Windows without the right to make links: nothing to check here.
+            return;
+        }
+        Assert.False(new ClaudeTaskOutput(_root).Knows(Path.Combine(session, "tasks", "b1.output")));
+    }
 }
