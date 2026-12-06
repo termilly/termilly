@@ -162,11 +162,19 @@ async function addRowToTodo(row, ctx) {
 function issueRowMenu(e, row, issue) {
   e.preventDefault();
   openItem(Number(row.dataset.i));
+  showMenu(issueRowEntries(issue), { x: e.clientX, y: e.clientY }, MENU_LOOK);
+}
+
+/**
+ * What an issue row's menu offers, in the workspace the repository is in.
+ * @param {import('./github.js').IssueRow} issue
+ */
+export function issueRowEntries(issue) {
   const ctx = issueContext();
-  showMenu(issueMenuItems(issue, workspaceFor(ctx.root).id, {
+  return issueMenuItems(issue, workspaceFor(ctx.root).id, {
     openOnGitHub: i => send(PAGE.openUrl, { url: i.url }),
     addToTodo: i => addRowToTodo(i, ctx),
-  }), { x: e.clientX, y: e.clientY }, MENU_LOOK);
+  });
 }
 
 listEl.addEventListener('contextmenu', e => {

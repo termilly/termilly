@@ -895,12 +895,12 @@ panel.addEventListener('keydown', e => {
  * @param {Row} r
  * @returns {import('./popups.js').MenuEntry[]}
  */
-function itemMenu(v, r) {
+export function itemMenu(v, r) {
   const e = /** @type {FileEntry} */ (r.entry);
   const open = e.isDirectory ? [{ label: v.open.has(r.path) ? 'Close folder' : 'Open', icon: ICONS.folder, action: () => toggle(r.path) }]
     : v.server ? [] : [
       ...(notepadReaches(v) && opensInNotepad(e.name) ? [{ label: 'Open in Notepad', action: () => openFile(v, r.path, e.name) }] : []),
-      ...fileStartItems(r.path, v.tab.wsId),
+      ...(notepadReaches(v) ? fileStartItems(r.path, v.tab.wsId) : []),
       { label: 'Preview', action: () => showChange(v.tab, r.path) },
       { label: 'Open in its app', action: () => operate(JOB_KIND.open, [{ name: e.name, fields: { op: FILE_OP.open, path: r.path } }]) },
     ];

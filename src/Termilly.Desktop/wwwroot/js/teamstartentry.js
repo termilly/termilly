@@ -7,6 +7,7 @@ import { emit, state, EVENTS } from './store.js';
 import { TEAM_ICON } from './teamviews.js';
 import { ICONS } from './ui.js';
 import { fileKind, FILE_KIND } from './fileicons.js';
+import { isInside } from './filepaths.js';
 
 export const START_LABEL = 'Start team run';
 export const START_FILE_LABEL = 'Start team run with this file';
@@ -16,6 +17,15 @@ export const START_FILE_LABEL = 'Start team run with this file';
  * @param {string | null | undefined} owner
  */
 export const workspaceOfOwner = owner => state.workspaces.find(w => w.id === owner)?.id ?? state.tabs.get(owner ?? '')?.wsId ?? state.activeId;
+
+/**
+ * The workspace a local file belongs to: the one whose folder holds it (the deepest, when several do), else the one in front.
+ * @param {string} path
+ */
+export function workspaceOfPath(path) {
+  const holding = state.workspaces.filter(w => w.cwd && isInside(path, w.cwd)).sort((a, b) => (b.cwd ?? '').length - (a.cwd ?? '').length);
+  return holding[0]?.id ?? state.activeId;
+}
 
 /**
  * @param {string} label
