@@ -7,18 +7,19 @@
 
 import { HOST, PAGE } from './protocol.js';
 import { onHost, send } from './host.js';
-import { state, on, emit, persist, tabTitle, isInView, getSetting, EVENTS } from './store.js';
+import { state, on, emit, persist, tabTitle, isInView, getSetting, wsById, groupOf, EVENTS } from './store.js';
 import { countText } from './ui.js';
-import { focusedTab } from './panes.js';
+import { focusedTab, isCovered } from './panes.js';
 import { arriveAt } from './arrived.js';
 import { AGENT_STATE, TEAM_INBOX } from './constants.js';
 import { byId, find, TOOL_COUNT } from './dom.js';
 import { allQuestions, clearQuestions, watchQuestions, waitingQuestions, QUESTION_STATUS } from './questions.js';
 import { asksPermission, noteKey, withoutAnswered } from './inboxanswered.js';
-import { STATUS, statusOf, inViewSkipped, addRow, seenWhere, openedWhere, keepCleared, savedRows } from './inboxhistory.js';
+import { STATUS, statusOf, addRow, seenWhere, openedWhere, keepCleared, savedRows } from './inboxhistory.js';
 import { teamEvents, isHistoryAsk } from './teamevents.js';
 import { liveRuns, needsYou, runById, goalAsk, teams } from './teamstate.js';
 import { nameOf } from './teamviews.js';
+import { inViewSkips, shownInLayout } from './inboxskip.js';
 
 /**
  * A terminal that needs the user now, and how urgent it is (rank(): lower first).
@@ -51,6 +52,7 @@ let restored = false;
 
 /** On: news from a terminal the user is looking at stays out (Settings › Notifications). */
 const SKIP_IN_VIEW_SETTING = 'notifications.skipInView';
+const skipped = inViewSkips();
 
 /** The count the taskbar button shows (0: none). */
 let badge = 0;
@@ -184,6 +186,18 @@ function noteOf(tab, status) {
 }
 
 /**
+ * Whether the user can see a terminal now: in view (store.js isInView), and in its workspace not a group's hidden tab
+ * nor under a page in front (a team run's).
+ * @param {Tab} tab
+ */
+function onScreen(tab) {
+  if (!isInView(tab)) return false;
+  if (tab.detached) return true;
+  const ws = wsById(tab.wsId);
+  return !isCovered() && shownInLayout(ws ? groupOf(ws, tab.id) : null, tab.id);
+}
+
+/**
  * Takes in what a terminal's agent says now, if it's news. What it asks replaces what it asked before (it waits on one
  * thing at a time); what failed or finished is kept beside the rest.
  * @param {Tab} tab
@@ -195,7 +209,7 @@ function take(tab) {
   const status = statusOf(tab.agent.state, !!tab.team);
   const key = noteKey(tab);
   if (!status || cleared.has(key) || asks.some(n => n.key === key) || history.some(n => n.key === key)) return;
-  if (getSetting(SKIP_IN_VIEW_SETTING) && inViewSkipped(status, { inView: isInView(tab), unread: !!tab.agent.unread })) return;
+  if (getSetting(SKIP_IN_VIEW_SETTING) && skipped.skips({ tabId: tab.id, key, status, onScreen: onScreen(tab) })) return;
   const note = noteOf(tab, status);
   if (status === STATUS.needs) asks = [note, ...asks.filter(n => n.tabId !== tab.id)];
   else keep(addRow(history, note));
@@ -365,6 +379,7 @@ on(EVENTS.seen, tab => {
 });
 on(EVENTS.tabClosed, tab => {
   asks = asks.filter(n => n.tabId !== tab.id);
+  skipped.forget(tab.id);
   refresh();
 });
 on(EVENTS.teams, () => {
@@ -374,3 +389,11 @@ on(EVENTS.teams, () => {
 on(EVENTS.tab, refresh);
 watchQuestions(refresh);
 on(EVENTS.workspaces, refresh);
+// With Skip terminals in view on, a request left unanswered comes in once its terminal is off screen: another tab
+// shown, the window left or minimized (HOST.windowState), or the setting turned on.
+on(EVENTS.focus, refresh);
+on(EVENTS.settings, refresh);
+// After the handlers that note the window's state (js/windowshown.js), so isInView reads the new one.
+const refreshSoon = () => queueMicrotask(refresh);
+onHost(HOST.windowState, refreshSoon);
+window.addEventListener('blur', refreshSoon);

@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-const { STATUS, statusOf, inViewSkipped, addRow, seenWhere, openedWhere, isDimmed, dayLabel, byDay, keepCleared, savedRows, HISTORY_MAX } =
+const { STATUS, statusOf, addRow, seenWhere, openedWhere, isDimmed, dayLabel, byDay, keepCleared, savedRows, HISTORY_MAX } =
   await import('../../src/Termilly.Desktop/wwwroot/js/inboxhistory.js');
 const { AGENT_STATE } = await import('../../src/Termilly.Desktop/wwwroot/js/constants.js');
 
@@ -107,15 +107,4 @@ test('saved rows come back only as Done or Errors rows with a key and a time', (
   const saved = [row('a', STATUS.done, 1), row('b', STATUS.needs, 2), { key: 'c' }, null, 'x', row('d', STATUS.error, 3, true)];
   assert.deepEqual(savedRows(saved).map(r => r.key), ['a', 'd']);
   assert.deepEqual(savedRows(undefined), []);
-});
-
-test('with Skip terminals in view on, what a terminal says in front of the user stays out of the center', () => {
-  // What needs the user stays out while they look at it; it comes in if they look away without answering.
-  assert.equal(inViewSkipped(STATUS.needs, { inView: true, unread: false }), true);
-  assert.equal(inViewSkipped(STATUS.needs, { inView: false, unread: false }), false);
-  // A finish or an error goes by where it happened: in view, it's never taken in, even after the user looks away.
-  assert.equal(inViewSkipped(STATUS.done, { inView: false, unread: false }), true);
-  assert.equal(inViewSkipped(STATUS.error, { inView: true, unread: false }), true);
-  assert.equal(inViewSkipped(STATUS.done, { inView: false, unread: true }), false);
-  assert.equal(inViewSkipped(STATUS.error, { inView: true, unread: true }), false);
 });

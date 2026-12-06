@@ -41,15 +41,6 @@ export function statusOf(state, teamMember) {
 }
 
 /**
- * Whether Skip terminals in view keeps a terminal's news out of the center. What needs the user stays out while they
- * look at it, and comes in if they look away unanswered; a finish or an error goes by where it happened (unread: out of
- * sight), so one seen as it happened never comes in.
- * @param {string} status
- * @param {{ inView: boolean, unread: boolean }} terminal
- */
-export const inViewSkipped = (status, terminal) => (status === STATUS.needs ? terminal.inView : !terminal.unread);
-
-/**
  * The rows with this one first, once; the oldest go past the cap.
  * @template {{ key: string }} R
  * @param {R[]} rows newest first
