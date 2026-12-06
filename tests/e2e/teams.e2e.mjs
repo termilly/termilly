@@ -538,9 +538,9 @@ step('Finish the run from its summary, then Close the run: its row goes, the tea
   await app.click(`${PAGE} input[name="tm-fin-changes"][value="keep"]`);
   await press('Finish the run');
   await until(() => offers('Close the run'), shown => shown, 'the run did not finish');
-  // Close the run is offered after a finish that failed too.
+  // Close the run is offered after a finish that stopped part-way too.
   const steps = await app.eval(async t => (await t.import('teamstate.js')).teams.runs.at(-1).finish.steps.map(s => s.state));
-  assert.ok(steps.length && !steps.includes('failed'), `a step of Finish the run failed: ${steps}`);
+  assert.ok(steps.length && steps.every(s => s === 'done'), `a step of Finish the run was not done: ${steps}`);
   const run = await theRun();
   await press('Close the run');
   await until(() => count('#ws-list .run-row'), n => n === 0, 'the finished run stayed in the sidebar');
