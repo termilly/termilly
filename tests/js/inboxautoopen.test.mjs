@@ -12,6 +12,6 @@ test('the switch keeps the setting it had in Settings', () => {
 test('the switch says what it does and shows whether it is on', () => {
   assert.match(autoOpenButtonHtml(true, ''), /aria-pressed="true"/);
   assert.match(autoOpenButtonHtml(false, ''), /aria-pressed="false"/);
-  assert.match(autoOpenButtonHtml(false, ''), /title="Open it when an agent needs you or fails"/);
+  assert.match(autoOpenButtonHtml(false, ''), /title="Show this window automatically when something lands here"/);
   assert.match(autoOpenButtonHtml(false, ''), new RegExp(`data-inbox="${AUTO_OPEN_ACTION}"`));
 });

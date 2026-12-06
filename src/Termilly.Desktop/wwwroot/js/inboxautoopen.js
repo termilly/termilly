@@ -6,7 +6,7 @@
 export const OPEN_SETTING = 'notifications.openCenter';
 /** The header button's data-inbox action. */
 export const AUTO_OPEN_ACTION = 'autoOpen';
-const TITLE = 'Open it when an agent needs you or fails';
+const TITLE = 'Show this window automatically when something lands here';
 
 /**
  * The header's switch, pressed while it's on.
