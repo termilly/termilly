@@ -73,12 +73,14 @@ globalThis.CSS = { escape: s => s };
 globalThis.ResizeObserver = class { observe() {} disconnect() {} };
 
 const js = '../../src/Termilly.Desktop/wwwroot/js/';
-const { state, emit, on, EVENTS } = await import(`${js}store.js`);
+const { state, on, EVENTS } = await import(`${js}store.js`);
 const { teams } = await import(`${js}teamstate.js`);
 const { beginStart, inputStart, clickStart, drawPickList } = await import(`${js}teamstart.js`);
 const { runRowsHtml } = await import(`${js}teamrows.js`);
-const { makeOther, MAKE, renderNewMenu } = await import(`${js}newmenu.js`);
+const { MAKE, renderNewMenu } = await import(`${js}newmenu.js`);
 const { pageHtml } = await import(`${js}emptyworkspace.js`);
+const { workspaceMenuItems } = await import(`${js}sidebar.js`);
+const { START_RUN_COMMAND } = await import(`${js}teamcommands.js`);
 
 const TEAM = 'full';
 const ws = { id: 'w1', name: 'Termilly', color: 0, cwd: FOLDER, tasks: [] };
@@ -158,7 +160,28 @@ test('a long first line is cut to 120 characters for the title', async () => {
   assert.equal(startBody()[0].todoTitle, 'x'.repeat(120));
 });
 
-test('a picked issue is read in full and goes along as its linked To do task; picked twice it goes in once', async () => {
+const ISSUE_GOAL = '#7 Bug:\nhttps://github.com/o/r/issues/7\nBody';
+
+test('an issue only picked is read in full, added to To do, and starts the run with its words as the goal', async () => {
+  freshForm();
+  ws.tasks = ws.tasks.filter(t => t.id !== 'k3'); // no task is linked to it yet
+  press(sourceOf('issues'));
+  await settle();
+  press(rowOf('issues', '7'));
+  press(actOf('start'));
+  await settle();
+
+  assert.deepEqual(sent.filter(m => m.type === 'github:issue').map(m => [m.root, m.number]), [[FOLDER, 7]]);
+  const made = ws.tasks.find(t => t.text === '#7 Bug');
+  assert.deepEqual(made.issue, { repo: 'o/r', number: 7, url: ISSUE.url });
+  assert.equal(made.details, 'https://github.com/o/r/issues/7\nBody');
+  assert.deepEqual(startBody(), [{
+    teamId: TEAM, goal: ISSUE_GOAL, folder: FOLDER, workspace: 'w1', baseBranch: '', check: '', show: false,
+    todoTask: made.id, todoOwner: 'w1', todoTitle: '#7 Bug', alsoTasks: [],
+  }]);
+});
+
+test('an issue that has a To do task already goes along as that task; picked twice it goes in once', async () => {
   freshForm();
   press(sourceOf('issues'));
   await settle();
@@ -168,7 +191,11 @@ test('a picked issue is read in full and goes along as its linked To do task; pi
   await settle();
 
   assert.ok(sent.some(m => m.type === 'github:issue' && m.number === 7));
-  assert.deepEqual(startBody().map(b => [b.todoTask, b.alsoTasks, b.goal]), [['k3', [], '#7 Bug']]);
+  assert.equal(ws.tasks.filter(t => t.text === '#7 Bug').length, 1);
+  assert.deepEqual(startBody(), [{
+    teamId: TEAM, goal: '#7 Bug', folder: FOLDER, workspace: 'w1', baseBranch: '', check: '', show: false,
+    todoTask: 'k3', todoOwner: 'w1', todoTitle: '#7 Bug', alsoTasks: [],
+  }]);
 });
 
 test('Start with nothing to build, or no folder, sends nothing', async () => {
@@ -205,32 +232,64 @@ test('the sidebar lists a New team run row in the workspace whose start page sho
   assert.doesNotMatch(runRowsHtml({ ...ws, id: 'w2' }), /New team run/);
 });
 
-test('every way in asks for the start page with EVENTS.startRun, with the workspace or none for the one in front', () => {
-  resetWorkspace();
+/** What the page was asked to start a run in, by the entries that ask. */
+function listenForStarts() {
   /** @type {any[]} */
   const asked = [];
   on(EVENTS.startRun, workspace => asked.push(workspace));
-  makeOther(MAKE.teamRun, 'w1');
-  makeOther(MAKE.teamRun, undefined);
-  assert.deepEqual(asked, ['w1', 'w1']); // none: the menu's workspace, else the one in front
-  emit(EVENTS.startRun);
-  assert.deepEqual(asked, ['w1', 'w1', undefined]); // the palette's and the sidebar's emit as they always did
-});
+  return asked;
+}
 
-test('the + menu lists Start a team run among Agents and teams, after the worktree and before New team', () => {
+test("a click on the + menu's Start a team run starts one in the workspace in front, through the menu's own handler", () => {
   resetWorkspace();
+  const asked = listenForStarts();
   const menu = byId['profile-menu'];
-  const click = menu.listeners.click[0];
-  click({ target: target({ '[data-new-kind]': { dataset: { newKind: 'agents' } } }) });
+  menu.listeners.click[0]({ target: target({ '[data-new-kind]': { dataset: { newKind: 'agents' } } }) });
   renderNewMenu();
   const html = byId['profile-items'].innerHTML;
-  const names = [...html.matchAll(/data-new="(\w+)"/g)].map(m => m[1]);
-  assert.deepEqual(names, [MAKE.worktree, MAKE.teamRun, MAKE.team]);
-  assert.match(html, /<span class="name">Start a team run<\/span>/);
+  assert.deepEqual([...html.matchAll(/data-new="(\w+)"/g)].map(m => m[1]), [MAKE.worktree, MAKE.teamRun, MAKE.team]);
+  assert.ok(html.includes('<span class="name">Start a team run</span>'));
+
+  menu.listeners.click[0]({ target: target({ '[data-new]': { dataset: { new: MAKE.teamRun } } }) });
+  assert.deepEqual(asked, ['w1']);
 });
 
-test('the empty workspace page has a Start a team run chip that makes the same entry', () => {
+test("the empty workspace page's chip starts a run in the workspace whose page it is", () => {
   resetWorkspace();
-  assert.match(pageHtml(ws), /<button class="ew-chip" data-ew-make="teamRun">[\s\S]*<span class="ew-name">Start a team run<\/span>/);
-  assert.match(pageHtml(ws), /data-ew-make="worktree"/);
+  state.workspaces.push({ id: 'w2', name: 'Other', color: 0, cwd: '', tasks: [] });
+  const asked = listenForStarts();
+  assert.ok(pageHtml(ws).includes('<button class="ew-chip" data-ew-make="teamRun">'));
+  assert.ok(pageHtml(ws).includes('<span class="ew-name">Start a team run</span>'));
+  const chip = { dataset: { ewMake: MAKE.teamRun }, closest: selector => (selector === '.ws-layer' ? { dataset: { ws: 'w2' } } : null) };
+  const click = { target: { closest: selector => (selector === '.ew-page button' ? chip : null) } };
+  // The workspace's layer has other listeners too, which don't know this click.
+  for (const listener of byId.workspace.listeners.click) { try { listener(click); } catch { /* not this page's */ } }
+  assert.deepEqual(asked, ['w2']);
+  state.workspaces.pop();
+});
+
+test("the sidebar workspace menu's Start a team run here asks for that workspace, not the one in front", () => {
+  resetWorkspace();
+  const asked = listenForStarts();
+  workspaceMenuItems({ ...ws, id: 'w2' }).find(entry => entry.label === 'Start a team run here').action();
+  assert.deepEqual(asked, ['w2']);
+});
+
+test("the palette's Start a team run asks for the workspace in front, once the palette has closed", () => {
+  resetWorkspace();
+  const asked = listenForStarts();
+  /** @type {(() => void)[]} */
+  const later = [];
+  const was = globalThis.setTimeout;
+  // Only this command's own timer is caught: the modules' intervals keep their fake clock.
+  globalThis.setTimeout = /** @type {any} */ (fn => later.push(fn));
+  try {
+    assert.equal(START_RUN_COMMAND.label, 'Start a team run');
+    START_RUN_COMMAND.run();
+  } finally {
+    globalThis.setTimeout = was;
+  }
+  assert.deepEqual(asked, []);
+  later[0]();
+  assert.deepEqual(asked, [undefined]);
 });
