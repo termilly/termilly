@@ -28,12 +28,14 @@ const MISS_UP_DOWN = 0.5;
 const MISS_ACROSS = 0.75;
 const FONTS = [null, 'DejaVu Sans'];
 const THEMES = ['dark', 'light'];
-/** How the cap height is read: as the engine has it, or by the canvas, as where the cap unit is missing. */
+/** How the cap height is read: by the cap unit, or with the cap unit switched off, by the canvas fallback. */
 const CAP_PATHS = ['engine', 'canvas'];
+/** The CSS unit the canvas path stands in for. */
+const CAP = 'cap';
 
 /** Puts every count, in both kinds, on a board in the window's corner; returns the circles' and the board's boxes. */
-const showBoard = (app, theme, font, capPath) => app.eval(async (t, id, counts, kinds, boardCss, themeName, fontName, path) => {
-  const { applyCountCentre, capByCanvas, capMeasureFor, countCircleHtml, COUNT_KIND } = await t.import('countcircles.js');
+const showBoard = (app, theme, font, capPath) => app.eval(async (t, id, counts, kinds, boardCss, themeName, fontName, path, capWord) => {
+  const { applyCountCentre, countCircleHtml, COUNT_KIND } = await t.import('countcircles.js');
   const document = globalThis.document, frame = globalThis.requestAnimationFrame;
   document.getElementById(id)?.remove();
   document.documentElement.dataset.theme = themeName;
@@ -45,14 +47,25 @@ const showBoard = (app, theme, font, capPath) => app.eval(async (t, id, counts, 
   board.style.cssText = `position:fixed;left:24px;top:24px;z-index:2147483647;padding:6px;background:${boardCss};display:grid;gap:6px`;
   board.innerHTML = kinds.map(k => `<div style="display:flex;gap:6px">${counts.map(n => countCircleHtml(COUNT_KIND[k], n)).join('')}</div>`).join('');
   document.body.append(board);
-  applyCountCentre(document, path === 'canvas' ? capByCanvas : capMeasureFor(document));
+  // Without the cap unit: the engine is made to say it has none, and the page's own entry point picks the fallback.
+  // A canvas measuring a capital is the fallback at work: counted, to tell which way the cap height was read.
+  const css = globalThis.CSS, supports = css.supports, engineHasCap = supports.call(css, 'height', '1' + capWord);
+  const canvasText = globalThis.CanvasRenderingContext2D.prototype, measureText = canvasText.measureText;
+  let capitals = 0;
+  canvasText.measureText = function (text) { if (/^[A-Z]$/.test(text)) capitals++; return measureText.call(this, text); };
+  if (path === 'canvas') css.supports = (...args) => (args.join(' ').includes(capWord) ? false : supports.apply(css, args));
+  try {
+    if (path === 'canvas' && css.supports('height', '1' + capWord)) throw new Error('The cap unit could not be turned off');
+    applyCountCentre(document);
+  } finally { css.supports = supports; canvasText.measureText = measureText; }
   await new Promise(r => frame(() => frame(r)));
   const box = e => { const b = e.getBoundingClientRect(); return { left: b.left, top: b.top, width: b.width, height: b.height }; };
   return {
     ratio: globalThis.devicePixelRatio, board: box(board), measured: document.documentElement.dataset.countCentre ?? null,
+    readByCanvas: capitals > 0, engineHasCap,
     circles: [...board.querySelectorAll('span')].map(e => ({ kind: e.className, count: e.textContent, ...box(e) })),
   };
-}, BOARD_ID, COUNTS, KINDS, BOARD_CSS, theme, font, capPath);
+}, BOARD_ID, COUNTS, KINDS, BOARD_CSS, theme, font, capPath, CAP);
 
 const isBoard = c => c[0] === BOARD[0] && c[1] === BOARD[1] && c[2] === BOARD[2];
 
@@ -108,6 +121,8 @@ test('the numbers sit in the middle of the Needs you and Done circles, with and 
       const shown = await showBoard(app, theme, font, capPath);
       const where = `${capPath} cap, ${theme}, ${font ?? 'default font'}`;
       assert.equal(shown.measured, 'measured', `${where}: the circles take the worked-out line height`);
+      // Without the cap unit the canvas reads the cap height; with it, the canvas isn't asked.
+      assert.equal(shown.readByCanvas, capPath === 'canvas' || !shown.engineHasCap, `${where}: the cap height is read the right way`);
       const file = await app.screenshot(`count-circles-${capPath}-${theme}-${font ?? 'default'}`.replace(/\s+/g, '-'));
       assert.ok(file, 'a screenshot is taken');
       const picture = await readPng(file);

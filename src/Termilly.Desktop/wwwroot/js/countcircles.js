@@ -69,8 +69,8 @@ export function nearestLine(tries, baselineFor, target) {
 
 /**
  * Reads the cap height of the circles' font, px. The cap unit gives the engine's own figure; where it's missing
- * (older WebKitGTK) a canvas measures a capital. Canvas text ignores the page's lining-figure setting, so it measures
- * a letter, not digits: lining digits stand as tall as capitals.
+ * (older WebKitGTK) a canvas measures a capital: lining digits stand as tall as capitals, and a capital is the same
+ * whether or not the engine passes the page's lining-figure setting to canvas text.
  * @typedef {(doc: Document, circle: HTMLElement) => number | null} CapMeasure
  */
 
@@ -85,21 +85,30 @@ export function capByUnit(doc, circle) {
 }
 
 /**
- * A canvas drawing in `circle`'s font at CANVAS_FONT_PX, and the factor back to its real size; null without canvas text.
- * @param {Document} doc @param {HTMLElement} circle
+ * Measures text with `measure` on a canvas drawing in `circle`'s font at CANVAS_FONT_PX, scaled back to its real size.
+ * The canvas sits inside the circle for that while: there it takes the page's font features too (the lining figures
+ * base.css asks for, which Corbel doesn't draw by default), where the engine passes them to canvas text.
+ * @template T @param {Document} doc @param {HTMLElement} circle
+ * @param {(context: CanvasRenderingContext2D, scale: number) => T} measure @returns {T | null} null without canvas text
  */
-function canvasFor(doc, circle) {
-  const style = doc.defaultView?.getComputedStyle(circle);
-  const context = doc.createElement('canvas').getContext(CANVAS_2D);
-  if (!style || !context) return null;
-  context.font = `${style.fontStyle} ${style.fontWeight} ${CANVAS_FONT_PX}px ${style.fontFamily}`;
-  return { context, scale: parseFloat(style.fontSize) / CANVAS_FONT_PX };
+function measureOnCanvas(doc, circle, measure) {
+  const canvas = doc.createElement('canvas');
+  canvas.style.cssText = 'position:absolute;width:0;height:0;';
+  circle.append(canvas);
+  try {
+    const style = doc.defaultView?.getComputedStyle(canvas);
+    const context = canvas.getContext(CANVAS_2D);
+    if (!style || !context) return null;
+    context.font = `${style.fontStyle} ${style.fontWeight} ${CANVAS_FONT_PX}px ${style.fontFamily}`;
+    return measure(context, parseFloat(style.fontSize) / CANVAS_FONT_PX);
+  } finally {
+    canvas.remove();
+  }
 }
 
 /** @type {CapMeasure} */
 export function capByCanvas(doc, circle) {
-  const canvas = canvasFor(doc, circle);
-  return canvas ? canvas.context.measureText(CAPITAL).actualBoundingBoxAscent * canvas.scale : null;
+  return measureOnCanvas(doc, circle, (context, scale) => context.measureText(CAPITAL).actualBoundingBoxAscent * scale);
 }
 
 /** How this engine's cap height is read. @param {Document} doc @returns {CapMeasure} */
@@ -110,12 +119,10 @@ export const capMeasureFor = doc => (doc.defaultView?.CSS?.supports('height', CA
  * @param {Document} doc @param {HTMLElement} circle @returns {{ left: number, right: number }[] | null}
  */
 export function digitBearings(doc, circle) {
-  const canvas = canvasFor(doc, circle);
-  if (!canvas) return null;
-  return [...DIGITS].map(digit => {
-    const m = canvas.context.measureText(digit);
-    return { left: m.actualBoundingBoxLeft * -canvas.scale, right: (m.width - m.actualBoundingBoxRight) * canvas.scale };
-  });
+  return measureOnCanvas(doc, circle, (context, scale) => [...DIGITS].map(digit => {
+    const m = context.measureText(digit);
+    return { left: m.actualBoundingBoxLeft * -scale, right: (m.width - m.actualBoundingBoxRight) * scale };
+  }));
 }
 
 /** A hidden circle in `doc`, laid out like the real ones, with a mark on its baseline. @param {Document} doc */
