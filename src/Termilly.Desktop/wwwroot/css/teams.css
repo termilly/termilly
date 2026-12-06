@@ -188,6 +188,10 @@ body.detached-window > .team-page { position: static; border: 0; border-radius: 
 .tm-def.on { border-color: var(--accent); color: var(--text-strong); }
 .tm-def-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tm-team-list .tm-add-member { margin: 0 6px; }
+.tm-saved-head { margin: 18px 0 8px; font-size: 13px; font-weight: 600; color: var(--text-strong); }
+.tm-saved-list .tm-def { cursor: default; }
+.tm-saved-team { color: var(--muted); font-size: 12px; white-space: nowrap; }
+.tm-saved .field { min-width: 200px; }
 .set-teams :is(.tm-form-head, .tm-form-body, .tm-form-foot) { padding-left: 0; padding-right: 0; }
 .set-teams .tm-form-body { overflow: visible; }
 
