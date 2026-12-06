@@ -184,7 +184,7 @@
 .inbox-peek-ws .ws-dot { width: 7px; height: 7px; }
 .inbox-peek-says { display: -webkit-box; overflow: hidden; color: var(--text); font-size: 12.5px; line-height: 1.4; -webkit-line-clamp: 3; -webkit-box-orient: vertical; }
 /* A row's dot: waiting for the user, an error, finished or answered, a schedule's run, an update. */
-.inbox-dot { width: 8px; height: 8px; flex: none; margin-top: 5px; border-radius: 50%; background: var(--faint); }
+.inbox-dot { width: 8px; height: 8px; flex: none; margin-top: 6px; border-radius: 50%; background: var(--faint); }
 .inbox-dot.ask { background: var(--attention); box-shadow: 0 0 0 3px color-mix(in srgb, var(--attention) 18%, transparent); }
 .inbox-dot.err { background: var(--danger); }
 .inbox-dot.done { background: var(--ok); }
