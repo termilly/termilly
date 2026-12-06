@@ -38,6 +38,6 @@ export function previewWaiting(tab, detail) {
   // report itself: the agent reports again while it asks (Claude Code's Notification), and the question stays.
   const askedAt = tab.agent?.askedAt;
   showPreview(menu, agent ? agentKind(agent).short : tabTitle(tab), key => {
-    if (askedAt && tab.agent?.askedAt === askedAt) pick(tab, key, shown);
+    if (askedAt && tab.agent?.askedAt === askedAt) pick(tab, key, shown, menu);
   }, tab.agent?.asked);
 }

@@ -18,7 +18,7 @@ import { beforeEnter } from './api.js';
 import { showsInput } from './together.js';
 import { linesHtml, OPEN_TERMINAL } from './compactlines.js';
 import { lineLinks, clickLink, wireCtrl } from './compactlinks.js';
-import { readMenu, questionMenu, cardHtml, menuKey, keyedByWhatShows, PROMPT_START } from './compactcard.js';
+import { readMenu, questionMenu, cardHtml, menuKey, stillAsks, keyedByWhatShows, PROMPT_START } from './compactcard.js';
 import { wireInput } from './compactinput.js';
 import { cardKey } from './compactcardkeys.js';
 import { wireViewMenu, setSelectAll } from './termclipboard.js';
@@ -875,17 +875,20 @@ function questionOf(tab) {
 /**
  * Picks a choice of the question the agent waits on (or the menu it shows as it starts), by pressing its number as
  * the user would: only while the agent still waits on the very menu the card showed (the screen may have moved on to another question with a "1. Yes" of
- * its own), and once per menu (its number pressed twice would answer the next question too).
+ * its own), and once per menu (its number pressed twice would answer the next question too). From a Preview, the menu it
+ * showed: the same question, the rest of its choices drawn since it opened, is still the one it answers (stillAsks).
  * @param {Tab} tab
  * @param {string} key
  * @param {string} shown the card's menu, by menuKey
+ * @param {import('./compactcard.js').Menu | null} [opened] the menu a Preview showed
  */
-export function pick(tab, key, shown) {
+export function pick(tab, key, shown, opened = null) {
   if (!(waitsForAnswer(tab) || !atPrompt(tab)) || tab.exited) return;
   const menu = menuOf(tab);
   const c = compactOf(tab);
   const now = menu ? menuKey(menu) : '';
-  if (!menu || !now || now !== shown || !menu.choices.some(choice => choice.key === key)
+  const same = opened ? stillAsks(menu, opened, key) : now === shown && menu?.choices.some(choice => choice.key === key);
+  if (!menu || !now || !same
       || (c.picked?.menu === now && Date.now() - c.picked.at < REPICK_MS)) {
     render(tab);
     return;
@@ -914,7 +917,7 @@ function preview(tab, shown) {
     render(tab);
     return;
   }
-  showPreview(menu, agentKind(runningAgent(tab)).short, key => pick(tab, key, shown), tab.agent?.asked);
+  showPreview(menu, agentKind(runningAgent(tab)).short, key => pick(tab, key, shown, menu), tab.agent?.asked);
 }
 
 /**

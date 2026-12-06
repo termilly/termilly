@@ -137,6 +137,17 @@ test('a menu keeps its key while the pointer moves, and another question gets an
   assert.equal(menuKey({ ...menu, asked: 1 }), menuKey({ ...at(2), asked: 1 }));
 });
 
+test('a menu keeps its key while Claude Code counts down to blocking it (auto mode), so a Preview open meanwhile still answers', () => {
+  const at = time => readMenu(['──────────', ' Bash command', ' rm -rf build', '',
+    ` ⚠ Claude Code will automatically block this request in ${time}, to avoid holding`, ' up an unattended session', '',
+    'Do you want to proceed?', '> 1. Yes', '  2. No']);
+  assert.equal(menuKey(/** @type {any} */ (at('1:13'))), menuKey(/** @type {any} */ (at('1:12'))));
+  assert.equal(menuKey(/** @type {any} */ (keyedByWhatShows({ .../** @type {any} */ (at('0:59')), whole: null }, ['Bash', null]))),
+    menuKey(/** @type {any} */ (keyedByWhatShows({ .../** @type {any} */ (at('0:58')), whole: null }, ['Bash', null]))), 'a prompt cut at the top too');
+  const other = readMenu(['──────────', ' Bash command', ' rm -rf dist', '', 'Do you want to proceed?', '> 1. Yes', '  2. No']);
+  assert.notEqual(menuKey(/** @type {any} */ (at('1:13'))), menuKey(/** @type {any} */ (other)));
+});
+
 test('a menu is known by all its prompt says, not only the lines the card shows; one whose start is off the screen has no key', () => {
   const prompt = command => ['────────────────────', 'Bash command', command, ...Array.from({ length: 13 }, (_, i) => `# line ${i}`), '', 'Do you want to proceed?', '> 1. Yes', '  2. No'];
   assert.notEqual(menuKey(readMenu(prompt('rm -rf a'))), menuKey(readMenu(prompt('rm -rf b'))));
@@ -251,4 +262,39 @@ test('a prompt with its question above a gap still says what it asks: the neares
   ]);
   assert.equal(menu?.title, 'Allow the termilly MCP server to run tool "list_tasks"?');
   assert.deepEqual(menu?.choices.map(c => c.label), ['Allow', 'Allow for this session', 'Cancel']);
+});
+
+test('the countdown keeps the key steady when the terminal wraps its time onto the next line', () => {
+  const at = time => readMenu(['──────────', ' Bash command', ' rm -rf build', '',
+    ' ⚠ Claude Code will automatically block this request in', ` ${time}, to avoid holding up an unattended session`, '',
+    'Do you want to proceed?', '> 1. Yes', '  2. No']);
+  assert.equal(menuKey(/** @type {any} */ (at('1:13'))), menuKey(/** @type {any} */ (at('1:12'))));
+});
+
+test('a choice picked in a Preview opened while the agent still drew its menu answers the same question, not another', async () => {
+  const { stillAsks } = await import('../../src/Termilly.Desktop/wwwroot/js/compactcard.js');
+  const menu = (/** @type {string[]} */ choices, asked = 1) => /** @type {any} */ ({ ...readMenu(['──────────', 'Do you want to proceed?',
+    ...choices.map((c, i) => `${i ? ' ' : '>'} ${i + 1}. ${c}`)]), asked });
+  const drawing = menu(['Yes', 'Yes, and always allow', 'Yes, and switch to auto mode']);
+  const drawn = menu(['Yes', 'Yes, and always allow', 'Yes, and switch to auto mode', 'No']);
+  assert.ok(stillAsks(drawn, drawing, '1'), 'the rest of its choices drawn since');
+  assert.ok(stillAsks(drawn, drawn, '4'), 'the very menu');
+  assert.ok(!stillAsks(menu(['Yes', 'No'], 2), drawing, '1'), 'the next question, though Yes is 1 there too');
+  assert.ok(!stillAsks(menu(['No', 'Yes']), drawing, '1'), 'its 1 says something else now');
+  assert.ok(!stillAsks(drawn, drawing, '4'), 'a choice the Preview didn\'t show');
+  assert.ok(!stillAsks(null, drawing, '1'), 'no question any more');
+});
+
+test('a command that itself says "request in" and a time is another question when that time differs', () => {
+  const asks = time => readMenu(['──────────', ' Bash command', ` echo "retry the request in ${time}"`, '',
+    'Do you want to proceed?', '> 1. Yes', '  2. No']);
+  assert.notEqual(menuKey(/** @type {any} */ (asks('1:13'))), menuKey(/** @type {any} */ (asks('1:12'))));
+});
+
+test('a Preview\'s choice doesn\'t answer the next question of the same call, though its choices read the same', async () => {
+  const { stillAsks } = await import('../../src/Termilly.Desktop/wwwroot/js/compactcard.js');
+  const question = (/** @type {string} */ title, /** @type {string[]} */ choices) => /** @type {any} */ ({ ...readMenu(['──────────',
+    title, ...choices.map((c, i) => `${i ? ' ' : '>'} ${i + 1}. ${c}`)]), asked: 1 });
+  const first = question('Which database?', ['Yes', 'No']);
+  assert.ok(!stillAsks(question('Run the migrations?', ['Yes', 'No', 'Type something']), first, '1'));
 });

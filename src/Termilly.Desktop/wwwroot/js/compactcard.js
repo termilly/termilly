@@ -46,6 +46,14 @@ const GAP = 2;
 /** At most this many lines say what the question is about (a long plan is cut; the terminal has it all). */
 const MAX_CONTEXT = 12;
 /** A menu's key is a 32-bit FNV-1a hash of what it says (and its length), written in base 36. */
+/** The words before Claude Code's countdown to blocking a request by itself (auto mode), its time after them: "in 1:13". */
+export const BLOCK_COUNTDOWN = 'Claude Code will automatically block this request in ';
+/**
+ * The countdown's time, which ticks each second: not part of which question it is. Read in the key's text, where the
+ * terminal may have wrapped any of its words onto the next row (rows are kept apart there as ","). Only after all its
+ * words: a command may say "request in 1:12" itself.
+ */
+const TICKING = new RegExp(`(?<=${BLOCK_COUNTDOWN.trim().split(' ').join('(?: |",")')}(?: |","))\\d+:\\d{2}`, 'g');
 const HASH_SEED = 0x811c9dc5;
 const HASH_PRIME = 0x01000193;
 const HASH_BASE = 36;
@@ -379,16 +387,40 @@ export const choiceHtml = choice => `<button class="cv-choice${choice.picked ? '
   + `<kbd>${choice.key}</kbd>${escapeHtml(choice.label)}${choice.detail ? `<small>${escapeHtml(choice.detail)}</small>` : ''}</button>`;
 
 /**
+ * Whether the agent still asks what a Preview showed, so its choice there may be pressed: the very menu, or the same
+ * question (the same count of questions asked, the same prompt) whose choice still says the same. A Preview opened while the agent
+ * still drew its menu showed only some of its choices; the rest drawn since make it another menu by its key.
+ * @param {Menu | null} now the menu the agent waits on now
+ * @param {Menu} opened the menu the Preview showed
+ * @param {string} key the choice picked there
+ */
+export function stillAsks(now, opened, key) {
+  const is = now?.choices.find(c => c.key === key);
+  const was = opened.choices.find(c => c.key === key);
+  if (!now || !is || !was) return false;
+  if (menuKey(now) === menuKey(opened)) return true;
+  return opened.asked !== undefined && now.asked === opened.asked && asking(now) === asking(opened)
+    && is.label === was.label && is.detail === was.detail;
+}
+
+/**
+ * What a menu asks, without its choices: its question and prompt (one tool call may ask a few questions in a row).
+ * @param {Menu} menu
+ */
+const asking = menu => JSON.stringify([menu.title, menu.prompt ?? menu.context]).replace(TICKING, '');
+
+/**
  * What tells one menu from another: all its prompt says and its choices (not which one the pointer is on, which the
- * user moves with the keys); empty for one whose start is off the screen. A card's buttons press only while the
- * screen shows the menu with its key.
+ * user moves with the keys, nor the time left on Claude Code's countdown, which ticks while a Preview is open); empty
+ * for one whose start is off the screen. A card's buttons press only while the screen shows the menu with its key.
  * @param {Menu} menu
  */
 export function menuKey(menu) {
   if (menu.whole === null) return '';
   const said = menu.whole ?? JSON.stringify([menu.title, menu.context, menu.choices.map(c => [c.key, c.label, c.detail])]);
   // Which question it is, where that's known: the next one may say the same, and a card left over mustn't answer it.
-  const text = menu.asked === undefined ? said : `${menu.asked}#${said}`;
+  const steady = said.replace(TICKING, '');
+  const text = menu.asked === undefined ? steady : `${menu.asked}#${steady}`;
   let hash = HASH_SEED;
   for (let i = 0; i < text.length; i++) hash = (Math.imul(hash, HASH_PRIME) ^ text.charCodeAt(i)) >>> 0;
   return `${hash.toString(HASH_BASE)}:${text.length}`;

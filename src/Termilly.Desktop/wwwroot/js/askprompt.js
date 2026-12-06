@@ -8,7 +8,7 @@
 // command shows as drawn, the lines that may be broken marked, and isn't read out as steps.
 // Codex's prompts and anything else show as their lines, tidied. Pure: a menu in, a prompt out.
 
-import { previewNotes, dedent } from './compactcard.js';
+import { previewNotes, dedent, BLOCK_COUNTDOWN } from './compactcard.js';
 import { SHELL } from './asksteps.js';
 
 /**
@@ -30,7 +30,7 @@ const RULE = /^[─━]{8,}$/;
 /** Claude Code's command headings, and the language each command is in. */
 const HEADINGS = Object.freeze({ 'Bash command': SHELL.bash, 'PowerShell command': SHELL.powershell });
 /** Claude Code's countdown, from where it starts to the end of the text after the command. */
-const COUNTDOWN = /(?:\u26a0\s*)?Claude Code will automatically block this request in (\d+):(\d{2})\b.*$/s;
+const COUNTDOWN = new RegExp(`(?:\\u26a0\\s*)?${BLOCK_COUNTDOWN}(\\d+):(\\d{2})\\b.*$`, 's');
 const SECONDS_PER_MINUTE = 60;
 /** Any run of white space: the screen breaks lines, indents and drops spaces at a line's end. */
 const SPACES = /\s+/g;
