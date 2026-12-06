@@ -13,7 +13,7 @@ import { openPopover, closePopover, isOpen } from './popups.js';
 import { scheduleFit } from './terminals.js';
 import { taskLists, taskItem, clearFinished, forgetTasks } from './tasklist.js';
 import { mountTaskBody } from './taskbody.js';
-import { openTaskWindow, itemLabelHtml, stopButtonHtml, stopItem, tickTimes, STOP_BUTTON } from './taskwindow.js';
+import { openTaskWindow, closeTaskWindow, itemLabelHtml, stopButtonHtml, stopItem, tickTimes, STOP_BUTTON } from './taskwindow.js';
 import { listHtml } from './taskviewerlist.js';
 import { newPart, partsOf, splitPart, removePart, SPLIT } from './taskparts.js';
 import { SETTING_VALUES } from './constants.js';
@@ -121,7 +121,9 @@ function create(tab) {
  */
 function wirePart(viewer, part) {
   part.bar.addEventListener('click', e => onBarClick(viewer, part, /** @type {HTMLElement} */ (e.target)));
+  // By mouse or by keyboard.
   part.el.addEventListener('pointerdown', () => setActive(viewer, part));
+  part.el.addEventListener('focusin', () => setActive(viewer, part));
 }
 
 /**
@@ -218,12 +220,13 @@ function onBarClick(viewer, part, target) {
  * @param {HTMLElement} anchor
  */
 function openList(viewer, part, anchor) {
+  if (part.list) closePopover(part.list);
   const list = document.createElement('div');
   list.className = 'popover task-list';
   list.innerHTML = listHtml(viewer.tab, part.key);
   list.addEventListener('click', e => onListClick(viewer, part, /** @type {HTMLElement} */ (e.target)));
   part.list = list;
-  openPopover(list, anchor, { dynamic: true, onClose: () => { part.list = null; } });
+  openPopover(list, anchor, { dynamic: true, onClose: () => { if (part.list === list) part.list = null; } });
 }
 
 /**
@@ -233,6 +236,9 @@ function openList(viewer, part, anchor) {
  */
 function onListClick(viewer, part, target) {
   const { tab } = viewer;
+  // A part closed while its list was still open: the list answers no more.
+  if (viewers.get(tab.id) !== viewer || !partsOf(viewer.root).includes(part)) return void (part.list && closePopover(part.list));
+  setActive(viewer, part);
   if (target.closest('[data-clear-all]')) return cleared(viewer, () => clearFinished(tab));
   const line = /** @type {HTMLElement | null} */ (target.closest('[data-key]'));
   const key = line?.dataset.key;
@@ -255,6 +261,7 @@ function onListClick(viewer, part, target) {
  */
 function splitInto(viewer, part, dir, key) {
   if (key === part.key || !(/** @type {string[]} */ (Object.values(SPLIT))).includes(dir)) return;
+  if (viewer.tab.taskWindows?.has(key)) closeTaskWindow(viewer.tab, key);
   const { added, root } = splitPart(viewer.root, part, dir);
   viewer.root = root;
   wirePart(viewer, added);
