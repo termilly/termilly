@@ -511,7 +511,9 @@ export function computerOffer(pcId) {
 export async function openThere(pcId, placeId) {
   const pc = pcs.find(p => p.id === pcId);
   if (!pc) return;
-  const opened = (await manage(pc, { action: MANAGE.open, profile: placeId }))?.opened;
+  // In the workspace there it was shown for, else the one in front there.
+  const there = state.remoteSpaces.find(w => w.remote === pc.id)?.remoteWs;
+  const opened = (await manage(pc, { action: MANAGE.open, profile: placeId, ...(there ? { ws: there } : {}) }))?.opened;
   if (!opened) return;
   waits.add(pc.id, opened);
   showAwaited(); // its new state may have come before its answer
@@ -593,6 +595,22 @@ function placesNow(pc, wsId) {
 }
 
 /**
+ * Show here: the computer's workspace in front here, its empty page offering what the computer can open (in that
+ * workspace there) when none of its terminals is open here yet.
+ * @param {Pc} pc
+ * @param {string} wsId its workspace there
+ * @returns {MenuEntry}
+ */
+function showHereItem(pc, wsId) {
+  return { label: 'Show here', icon: ICONS.monitor, action: () => {
+    const ws = spaceOf(pc);
+    ws.remoteWs = wsId;
+    showSpace(ws);
+    renderWorkspace(ws);
+  } };
+}
+
+/**
  * New workspace on a computer: greyed, saying why, when it doesn't allow it.
  * @param {Pc} pc
  * @returns {MenuEntry}
@@ -657,7 +675,7 @@ function onTreeMenu(e) {
   else if (pcWorkspace) {
     const id = pcWorkspace.slice(pc.id.length + 1);
     const ws = s.workspaces.find(w => w.id === id);
-    if (ws) showMenu([newTerminalItem(pc, id), SEPARATOR, closeItem(pc, 'workspace', () => closeThere(pc, ws.name, s.terminals.filter(t => t.ws === id), { action: MANAGE.closeWorkspace, ws: id }))], at);
+    if (ws) showMenu([showHereItem(pc, id), newTerminalItem(pc, id), SEPARATOR, closeItem(pc, 'workspace', () => closeThere(pc, ws.name, s.terminals.filter(t => t.ws === id), { action: MANAGE.closeWorkspace, ws: id }))], at);
   } else {
     const t = s.terminals.find(x => x.id === pane);
     if (t) showMenu([closeItem(pc, 'terminal', () => closeThere(pc, t.title, [t], { action: MANAGE.close, pane: t.id }))], at);

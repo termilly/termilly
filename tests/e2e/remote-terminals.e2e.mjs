@@ -164,33 +164,48 @@ const terminalsThere = () => there.eval(async t => {
   return [...state.tabs.values()].filter(tab => !tab.virtual).map(tab => ({ id: tab.id, profile: tab.profile }));
 });
 
-/** B's empty workspace as shown here: the rows of chips (B's places) and the terminals open here from B. */
+/** B's empty workspace as shown here: its chips (B's places) by row heading, and the terminals open here from B. */
 const emptyThereShown = () => here.eval(async t => {
   const { state } = await t.import('store.js');
   const el = t.$('.ws-layer.active .ew-page');
+  const rows = {};
+  for (const cap of el?.querySelectorAll('.ew-cap') ?? []) {
+    rows[cap.textContent.trim()] = [...cap.nextElementSibling.querySelectorAll('[data-ew-place]')].map(c => c.dataset.ewPlace);
+  }
   return {
     shown: !!el,
-    caps: [...(el?.querySelectorAll('.ew-cap') ?? [])].map(c => c.textContent.trim()),
-    rows: [...(el?.querySelectorAll('.ew-chips') ?? [])].map(row => [...row.querySelectorAll('[data-ew-place]')].map(c => c.dataset.ewPlace)),
+    rows,
     local: !!el?.querySelector('[data-ew-profile], [data-ew-make]'),
     panes: [...state.tabs.values()].filter(tab => tab.virtual?.kind === 'pc').map(tab => tab.virtual.pane),
   };
 });
 
-/** Shows B's workspace here with no terminal in it, as its empty page. */
-const showEmptyThere = () => here.eval(async t => {
-  const { state } = await t.import('store.js');
-  const { closeTab, renderWorkspace, switchWorkspace } = await t.import('panes.js');
-  for (const tab of [...state.tabs.values()].filter(x => x.virtual?.kind === 'pc')) closeTab(tab);
-  await new Promise(r => setTimeout(r, 200));
-  const pc = t.$('[data-pc-terminal]').dataset.pcTerminal;
-  const ws = state.remoteSpaces.find(w => w.remote === pc) ?? { id: `pc-${pc}`, name: 'B', color: '#58a6ff', cwd: null, focusId: null, root: null, remote: pc };
-  if (!state.remoteSpaces.includes(ws)) state.remoteSpaces.push(ws);
-  renderWorkspace(ws);
-  switchWorkspace(ws.id);
-});
+/** Waits until B's empty workspace here is as wanted, and gives it. @param {(s: any) => boolean} ok @param {string} what */
+const untilThere = (ok, what) => until(async () => {
+  const s = await emptyThereShown();
+  return ok(s) ? s : null;
+}, what);
 
-step("B's empty workspace here lists B's shells, agents and hosts, none of A's", async () => {
+/**
+ * Shows B's workspace here as a user does, from its row's menu in the sidebar (Show here), with none of B's terminals
+ * open here: its empty page.
+ */
+async function showEmptyThere() {
+  await here.eval(async t => {
+    const { state } = await t.import('store.js');
+    const { closeTab } = await t.import('panes.js');
+    for (const tab of [...state.tabs.values()].filter(x => x.virtual?.kind === 'pc')) closeTab(tab);
+  });
+  await untilThere(s => s.panes.length === 0, "none of B's terminals open here");
+  await here.eval(async t => {
+    const row = t.$('[data-pc-workspace]');
+    row.dispatchEvent(new row.ownerDocument.defaultView.MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 40, clientY: 40 }));
+    await new Promise(r => setTimeout(r, 100));
+    t.$$('.context-menu .menu-row').find(m => m.querySelector('.menu-label')?.textContent.trim() === 'Show here').click();
+  });
+}
+
+step("B's workspace row shows it here: its empty page lists B's shells, agents and hosts, none of A's", async () => {
   // B allows opening terminals from elsewhere, and has an SSH host (to a port nothing listens on).
   const port = await freePort();
   await there.eval(async (t, port) => {
@@ -201,28 +216,36 @@ step("B's empty workspace here lists B's shells, agents and hosts, none of A's",
     updateSettings(GROUPS.ssh, { connections: [{ id: 'e2e', name: 'e2e-host', host: '127.0.0.1', user: null, port, jump: null, identity: IDENTITY.agent, keyPath: null, secretRef: null, tags: [] }] });
   }, port);
   await showEmptyThere();
-  const seen = await until(emptyThereShown, s => s.shown && ['Terminals', 'Agents', 'Hosts'].every(c => s.caps.includes(c)), "B's shells, agents and hosts listed");
+  const seen = await untilThere(s => s.shown && ['Terminals', 'Agents', 'Hosts'].every(c => s.rows[c]?.length > 0), "B's shells, agents and hosts listed");
   assert.equal(seen.local, false, "no chip of A's own");
   const theirs = await there.eval(async t => (await t.import('store.js')).state.profiles.map(p => p.id));
-  for (const id of seen.rows.flat()) assert.ok(theirs.includes(id), `${id} is one of B's`);
+  for (const id of Object.values(seen.rows).flat()) assert.ok(theirs.includes(id), `${id} is one of B's`);
+});
+
+/** The workspaces of B's terminals, by id. */
+const workspacesThere = () => there.eval(async t => {
+  const { state } = await t.import('store.js');
+  return Object.fromEntries([...state.tabs.values()].filter(tab => !tab.virtual).map(tab => [tab.id, tab.wsId]));
 });
 
 /**
- * Clicks one of B's chips here: B opens a terminal on it, and A shows that one.
- * @param {number} row 0 Terminals, 1 Agents, 2 Hosts
+ * Clicks one of B's chips here: B opens a terminal on it, in the workspace shown here, and A shows that one.
+ * @param {string} row Terminals, Agents or Hosts
  */
 async function opensThere(row) {
   await showEmptyThere();
-  const seen = await until(emptyThereShown, s => s.shown && s.rows[row]?.length > 0, 'the chips listed');
+  const seen = await untilThere(s => s.shown && s.rows[row]?.length > 0, `B's ${row} listed`);
   const place = seen.rows[row][0];
   const before = new Set((await terminalsThere()).map(x => x.id));
   await here.click(`.ws-layer.active .ew-page [data-ew-place="${place}"]`);
   const made = await until(async () => (await terminalsThere()).find(x => !before.has(x.id)), `B opened a terminal on ${place}`);
   assert.equal(made.profile, place);
-  const shown = await until(emptyThereShown, s => !s.shown && s.panes.includes(made.id), `A shows B's new terminal ${made.id}`);
+  const shownWs = await here.eval(t => t.$('[data-pc-workspace]').dataset.pcWorkspace.split('/').slice(1).join('/'));
+  assert.equal((await workspacesThere())[made.id], shownWs, 'in the workspace shown here');
+  const shown = await untilThere(s => !s.shown && s.panes.includes(made.id), `A shows B's new terminal ${made.id}`);
   assert.deepEqual(shown.panes, [made.id], 'only that one');
 }
 
-step("a shell chip opens that shell on B, and A shows it", () => opensThere(0));
-step("an agent chip opens that agent on B, and A shows it", () => opensThere(1));
-step("a host chip opens that host on B, and A shows it", () => opensThere(2));
+step('a shell chip opens that shell on B, and A shows it', () => opensThere('Terminals'));
+step('an agent chip opens that agent on B, and A shows it', () => opensThere('Agents'));
+step('a host chip opens that host on B, and A shows it', () => opensThere('Hosts'));
