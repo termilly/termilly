@@ -24,8 +24,8 @@
 .ask-close:hover { background: var(--hover); color: var(--text); }
 .ask-close svg { width: 10px; height: 10px; fill: none; stroke: currentColor; stroke-width: 1.2; }
 
-/* The command or the steps: they scroll, the head and the choices stay. */
-.ask-body { flex: 0 1 auto; min-height: 60px; margin-top: 12px; overflow: auto; }
+/* The command or the steps: they take the room the head and the choices leave, and scroll in it. */
+.ask-body { flex: 1 1 auto; min-height: 0; margin-top: 12px; overflow: auto; }
 .ask-body [hidden] { display: none; }
 .ask-note { margin: 0 0 8px; color: var(--muted); font-size: 12.5px; }
 .ask-code { padding: 8px 12px 8px 18px; border: 1px solid var(--border); border-radius: 8px; background: var(--term-bg); color: var(--term-text);
@@ -50,8 +50,8 @@
 
 /* The question and its choices, stacked full width, each with its key on the right. */
 .ask-question { flex: none; margin-top: 14px; color: var(--text); }
-/* They scroll on their own in a short window, so the last one is never out of reach. */
-.ask-choices { display: flex; flex: 0 1 auto; flex-direction: column; gap: 6px; min-height: 40px; margin-top: 8px; overflow-y: auto; }
+/* Always drawn whole, in a short window too: the command or steps above give way. */
+.ask-choices { display: flex; flex: none; flex-direction: column; gap: 6px; margin-top: 8px; }
 .ask-choices .btn { flex: none; justify-content: space-between; gap: 12px; font-size: inherit; height: auto; min-height: 34px; padding: 6px 12px; white-space: normal; text-align: left; }
 .ask-label { min-width: 0; overflow-wrap: anywhere; }
 .ask-label small { display: block; color: var(--faint); font-size: 12px; font-weight: 400; }
