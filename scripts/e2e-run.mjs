@@ -4,11 +4,13 @@
 // checkout someone works in, one run at a time. Results come back as JUnit, exit codes, screenshots and app logs; the
 // page goes to the reports folder with a page listing the runs.
 //
-// Run:  node scripts/e2e-run.mjs [--all | --release] [--base <commit>] [--head <commit>]
-//       (--release: all, with the real agents; --head: the commit to test, HEAD when not given)
+// Run:  node scripts/e2e-run.mjs [--all | --release] [--base <commit>] [--head <commit>] [--branch <name>]
+//       (--release: all, with the real agents; --head: the commit to test, HEAD when not given; --branch: the hooks'
+//       runs, that give way to a newer one of the branch while they wait, scripts/e2e-queue.mjs)
 // Env:  E2E_HOST     the test machine: a git remote and ssh name (default optiplex)
 //       E2E_REPORTS  where report pages go (default tests/e2e/runs, ignored by git)
-// Exit: 0 all passed or nothing to run, 1 a test failed, 2 the run itself failed (build, connection).
+// Exit: 0 all passed or nothing to run, 1 a test failed, 2 the run itself failed (build, connection), 3 a newer run of
+//       the branch took its place.
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync, existsSync, readdirSync, copyFileSync, mkdtempSync, rmSync, renameSync } from 'node:fs';
 import { randomBytes } from 'node:crypto';
@@ -16,6 +18,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { pickBetween, testFilesAt } from './e2e-pick.mjs';
+import { queueScripts, REPLACED_STATUS } from './e2e-queue.mjs';
 import { readJunit, reportHtml, indexHtml, failedCount, testCount, skippedCount, withExit } from './e2e-report.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -41,7 +44,7 @@ const PAGE_LOCK_WAIT_MS = 100;
 const RUN_ID_BYTES = 4;
 /** How long a run waits on the test machine for the one before it, in seconds: past this something is stuck. */
 const MACHINE_WAIT_S = 4 * 60 * 60;
-const EXIT = Object.freeze({ passed: 0, failed: 1, broken: 2 });
+const EXIT = Object.freeze({ passed: 0, failed: 1, broken: 2, replaced: 3 });
 const E2E = 'tests/e2e/';
 
 /** @param {string[]} args */
@@ -67,6 +70,20 @@ function lastTested() {
 function baseCommit(head) {
   const last = lastTested();
   return last && isAncestor(last, head) ? last : git('rev-parse', `${head}~1`);
+}
+
+/**
+ * Where a hook's run starts from: what the commit tested last has in common with this one. The runs it replaced never
+ * tested their changes, so the commit before isn't enough.
+ * @param {string} head
+ */
+function branchBase(head) {
+  const last = lastTested();
+  try {
+    return last ? git('merge-base', last, head) : baseCommit(head);
+  } catch {
+    return baseCommit(head); // the commit tested last is gone, or has nothing in common with this one
+  }
 }
 
 /** How often a run waiting on the test machine tries the lock again, in seconds. */
@@ -96,10 +113,10 @@ got=$(cat "$ready"); rm -f "$ready"
 /**
  * The script the test machine runs: its copy at the commit, built, then each test file with its results kept. Each
  * step stands alone, so set -e stops the run at the first that fails.
- * @param {{ files: string[], realAgents: boolean, ref: string, commit: string, out: string }} run
+ * @param {{ files: string[], realAgents: boolean, ref: string, commit: string, out: string, queue: { enter: string, giveWay: string } }} run
  *   realAgents: with the real agents too (a release), the machine's own claude on PATH; out: the run's results folder
  */
-function remoteScript({ files, realAgents, ref, commit, out }) {
+function remoteScript({ files, realAgents, ref, commit, out, queue }) {
   // .NET where it's installed for the user. ~/.dotnet alone isn't an install: the .NET CLI keeps its first-run marks
   // there wherever .NET is installed.
   return `set -e
@@ -107,7 +124,9 @@ export PATH="$HOME/.dotnet:$HOME/.local/node/bin:$HOME/.local/bin:$PATH"
 export E2E_REAL_AGENTS=${realAgents ? 1 : 0}
 if [ -x "$HOME/.dotnet/dotnet" ]; then export DOTNET_ROOT="$HOME/.dotnet"; fi
 mkdir -p ~/e2e-runs
+${queue.enter}
 ${LOCK_SCRIPT}
+${queue.giveWay}
 R=~/e2e-runs/repo; OUT=~/e2e-runs/${out}
 if [ ! -d "$R/.git" ]; then git clone -q ~/Development/termilly "$R"; fi
 cd "$R"
@@ -239,19 +258,20 @@ function options(args) {
   const value = (/** @type {string} */ flag) => (args.includes(flag) ? git('rev-parse', `${args[args.indexOf(flag) + 1]}^{commit}`) : null);
   const head = value('--head') ?? git('rev-parse', 'HEAD');
   const release = args.includes('--release');
-  return { head, base: value('--base') ?? baseCommit(head), release, all: release || args.includes('--all') };
+  const branch = args.includes('--branch') ? args[args.indexOf('--branch') + 1] : null;
+  return { head, branch, base: value('--base') ?? (branch ? branchBase(head) : baseCommit(head)), release, all: release || args.includes('--all') };
 }
 
 /**
  * Sends the commit, runs the tests there and brings their results back to a folder of its own.
- * @param {{ head: string, files: string[], release: boolean, runId: string }} run
+ * @param {{ head: string, branch: string | null, files: string[], release: boolean, runId: string }} run
  * @returns {string} the results folder here
  */
-function runThere({ head, files, release, runId }) {
+function runThere({ head, branch, files, release, runId }) {
   const ref = `${RUN_REF}${runId}`, out = `out/${runId}`;
   execFileSync('git', ['push', '-q', '-f', host, `${head}:${ref}`], { cwd: root, stdio: 'inherit' });
   try {
-    execFileSync('ssh', [host, 'bash -s'], { input: remoteScript({ files, realAgents: release, ref, commit: head, out }), stdio: ['pipe', 'inherit', 'inherit'] });
+    execFileSync('ssh', [host, 'bash -s'], { input: remoteScript({ files, realAgents: release, ref, commit: head, out, queue: queueScripts({ branch, runId }) }), stdio: ['pipe', 'inherit', 'inherit'] });
   } catch (error) {
     // Stopped before it took the ref, or after it wrote some results: neither is left behind on the machine.
     try {
@@ -266,7 +286,7 @@ function runThere({ head, files, release, runId }) {
 }
 
 function main() {
-  const { head, base, release, all } = options(process.argv.slice(2));
+  const { head, branch, base, release, all } = options(process.argv.slice(2));
   const choice = pickBetween(base, head);
   const files = all ? testFilesAt(head) : choice.tests.map(t => `${E2E}${t}`);
   mkdirSync(reports, { recursive: true });
@@ -281,8 +301,12 @@ function main() {
   const runId = `run-${new Date().toISOString().replace(/[-:]/g, '').slice(0, 15)}-${head.slice(0, 8)}-${randomBytes(RUN_ID_BYTES).toString('hex')}`;
   let back;
   try {
-    back = runThere({ head, files, release, runId });
+    back = runThere({ head, branch, files, release, runId });
   } catch (error) {
+    if (/** @type {{ status?: number }} */ (error).status === REPLACED_STATUS) {
+      console.log(`Not run: ${branch} has a newer run, which tests ${head.slice(0, 8)}'s changes too.`);
+      return EXIT.replaced;
+    }
     console.error(`The run itself failed: ${/** @type {Error} */ (error).message.split('\n')[0]}`);
     return EXIT.broken;
   }
