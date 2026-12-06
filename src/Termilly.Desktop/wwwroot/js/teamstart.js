@@ -4,114 +4,77 @@
 // folder, the branch and the check that must pass before a task is accepted. A goal only written becomes a To do task too,
 // so every run has one home, its plan shown there as steps.
 
-import { state, tabsOf, tabTitle, lastFolderOf, saveNow, emit, EVENTS } from './store.js';
-import { PAGE } from './protocol.js';
+import { emit, on, EVENTS } from './store.js';
 import { escapeHtml, cssColor, ICONS } from './ui.js';
-import { dropdown } from './popups.js';
-import { showToast, TOAST } from './toasts.js';
-import { addTasks, findTask, listOf, terminalList, workspaceList } from './todo.js';
-import { repoOf } from './gitstatus.js';
-import { askGitHub, gitHubOf, whyNoGitHub } from './github.js';
-import { addIssueTask } from './issueimplement.js';
-import { teams, liveRuns, startRun, goalOfTask } from './teamstate.js';
+import { dropdown, isOpen } from './popups.js';
+import { findTask } from './todo.js';
+import { teams } from './teamstate.js';
 import { iconHtml, TEAM_ICON } from './teamviews.js';
 import { loadPickIssues, forgetPickIssues, pickIssues } from './teampick.js';
 import { SECTION } from './settings/page.js';
+import { savedGoals, loadSavedGoals } from './savedgoals.js';
+import { addMenuItems, ADD_KIND, FILE_CHIP_KIND, fileChipHtml, teamLineHtml } from './teamstartadd.js';
+import { pickMarkdown, readMarkdown, readDropped } from './teamstartfiles.js';
+import { form, issueRoot, beginStart, openStart as openForm, startFormOf, START_SOURCE } from './teamstartform.js';
+import { todoListHtml, issueListHtml, todoRows, taken } from './teamstartlist.js';
+import { start } from './teamstartrun.js';
+import { openSavePopover } from './teamstartsavepop.js';
+import { leaveOutGone, goneNote, uncheckedNote, checkSavedIssues } from './teamstartsave.js';
 
-/** How long a goal's first line may be as its To do task's title. */
-const TITLE_LENGTH = 120;
+export { beginStart, startFormOf, START_SOURCE };
+
+/**
+ * Opens the form for a workspace (js/teamstartform.js); a prefill's Markdown files are counted by the host, and redraw runs
+ * when their lines are known. Files that are gone stay: the run's start puts a note in the goal for them.
+ * @param {string} wsId
+ * @param {import('./teamstartform.js').StartPrefill} [prefill]
+ * @param {() => void} [redraw]
+ */
+export function openStart(wsId, prefill, redraw = () => {}) {
+  openForm(wsId, prefill);
+  if (!prefill || !form.files.length) return;
+  const draft = form.draft;
+  void readMarkdown(form.files).then(files => {
+    if (draft !== form.draft) return;
+    for (const { path, lines } of files) if (form.files.includes(path)) form.lines.set(path, lines);
+    if (files.length) drawNow(redraw);
+  });
+}
+
+/** What redraws the Add menu's open pick list; set while it's open (js/teamstartpick.js). @type {(() => void) | null} */
+let listOpen = null;
+/** @param {(() => void) | null} redraw */
+export const onPickListChanged = redraw => { listOpen = redraw; };
+/** The list that drew with `redraw` closed: a newer list opened meanwhile keeps its own. @param {() => void} redraw */
+export const pickListClosed = redraw => { if (listOpen === redraw) listOpen = null; };
+
+/**
+ * Draws what an answer from the host changed: in place while the pick list is open (drawing the page would replace the Add
+ * button it hangs from), else the page.
+ * @param {() => void} redraw
+ */
+const drawNow = redraw => (listOpen ? listOpen() : redraw());
+
 /** The start form's fields, by their data-tm-field. */
 const FIELD = Object.freeze({ folder: 'folder', branch: 'branch', check: 'check', show: 'show', search: 'search' });
-/** Where the work is picked from. */
-const SOURCE = Object.freeze({ todo: 'todo', issues: 'issues' });
 /** What a click on the start page asks for, by its data-tm-start. */
-const ACT = Object.freeze({ start: 'start', editTeams: 'editTeams', unpick: 'unpick' });
-
-/**
- * What the start form keeps while the page redraws: the workspace it's for, what was typed and picked.
- * picked: To do tasks by id; issues: GitHub issues by number, added to To do when the run starts.
- */
-const form = {
-  ws: '', goal: '', team: '', folder: '', branch: '', check: '', show: false,
-  /** @type {string} */ source: SOURCE.todo,
-  search: '',
-  /** @type {Set<string>} */ picked: new Set(),
-  /** @type {Map<number, import('./github.js').IssueRow>} */ issues: new Map(),
-};
-
-/**
- * The folder a run starts in by default: the workspace's focused terminal's, else the workspace's own.
- * @param {Workspace} ws
- */
-function folderOf(ws) {
-  const tab = ws.focusId ? state.tabs.get(ws.focusId) : null;
-  return (tab ? lastFolderOf(tab) : null) ?? ws.cwd ?? '';
-}
-
-/**
- * Begins a new run's form for a workspace: another workspace than last time starts it empty.
- * @param {Workspace} ws
- */
-export function beginStart(ws) {
-  if (form.ws === ws.id) return;
-  Object.assign(form, { ws: ws.id, goal: '', folder: folderOf(ws), branch: '', check: '', search: '', source: SOURCE.todo });
-  form.picked.clear();
-  form.issues.clear();
-}
-
-/** To do tasks a run that isn't done already has: they can't be picked again. */
-const taken = () => new Set(liveRuns().flatMap(r => [...(r.todo ? [r.todo.task] : []), ...r.alsoTodo]));
-
-/**
- * The workspace's open To do tasks that no run has: its own list's, then each of its terminals'.
- * @param {Workspace} ws
- * @returns {{ task: TodoTask, from: string }[]}
- */
-function todoRows(ws) {
-  const busy = taken();
-  const open = (/** @type {import('./todo.js').ListRef} */ ref, /** @type {string} */ from) =>
-    (listOf(ref)?.tasks ?? []).filter(t => !t.done && !busy.has(t.id)).map(task => ({ task, from }));
-  return [...open(workspaceList(ws), ''), ...tabsOf(ws).flatMap(tab => open(terminalList(tab), tabTitle(tab)))];
-}
-
-/** Whether a row's words have what's searched for. @param {string} text */
-const matches = text => !form.search.trim() || text.toLowerCase().includes(form.search.trim().toLowerCase());
-
-/** A row to tick. @param {{ id: string, on: boolean, title: string, sub: string, kind: string }} row */
-const pickRow = ({ id, on, title, sub, kind }) => `<button class="tm-pick${on ? ' on' : ''}" role="checkbox" aria-checked="${on}" data-tm-pick="${kind}" data-id="${escapeHtml(id)}">
-    <span class="tm-pick-box">${on ? ICONS.tick : ''}</span><span class="tm-pick-text"><span class="tm-pick-title">${escapeHtml(title)}</span>${sub ? `<span class="tm-pick-sub">${escapeHtml(sub)}</span>` : ''}</span></button>`;
-
-/** @param {Workspace} ws */
-function todoListHtml(ws) {
-  const rows = todoRows(ws).filter(r => matches(`${r.task.text} ${r.task.details ?? ''}`));
-  if (!rows.length) return `<div class="tm-pick-none">${form.search.trim() ? 'No task matches the search.' : 'No open tasks in this workspace.'}</div>`;
-  return rows.map(({ task, from }) => pickRow({
-    id: task.id, on: form.picked.has(task.id), title: task.text, kind: SOURCE.todo,
-    sub: [from, (task.details ?? '').split('\n').find(l => l.trim()) ?? ''].filter(Boolean).join(' · '),
-  })).join('');
-}
-
-function issueListHtml() {
-  if (pickIssues.error) return `<div class="tm-pick-none">${escapeHtml(pickIssues.error)}</div>`;
-  if (!pickIssues.loaded) return '<div class="tm-pick-none">Loading</div>';
-  if (!pickIssues.list.length) return `<div class="tm-pick-none">${form.search.trim() ? 'No issue matches the search.' : 'No open issues.'}</div>`;
-  return pickIssues.list.map(issue => pickRow({
-    id: String(issue.number), on: form.issues.has(issue.number), title: `#${issue.number} ${issue.title}`, kind: SOURCE.issues,
-    sub: issue.labels.map(l => l.name).join(', '),
-  })).join('');
-}
+const ACT = Object.freeze({ start: 'start', editTeams: 'editTeams', unpick: 'unpick', add: 'add', save: 'save' });
+/** The Add button in the goal's bar. */
+const ADD_BUTTON = '.tm-add-button';
+/** Said in the Saved goal menu until the host has sent the goals. */
+const LOADING = 'Loading';
+/** Said in the Add menu when nothing is saved yet. */
+const NO_SAVED_GOALS = 'No saved goals';
 
 /** What's picked, as chips over the goal: a click takes one out. */
 function chipsHtml() {
   const chip = (/** @type {string} */ kind, /** @type {string} */ id, /** @type {string} */ text) =>
-    `<button class="tm-goal-chip" data-tm-start="${ACT.unpick}" data-kind="${kind}" data-id="${escapeHtml(id)}" title="Take it out">${iconHtml(kind === SOURCE.todo ? ICONS.todo : ICONS.git)}<span>${escapeHtml(text)}</span>${iconHtml(ICONS.close)}</button>`;
-  const tasks = [...form.picked].map(id => findTask(id)?.task).filter(t => !!t).map(t => chip(SOURCE.todo, /** @type {TodoTask} */ (t).id, /** @type {TodoTask} */ (t).text));
-  const issues = [...form.issues.values()].map(i => chip(SOURCE.issues, String(i.number), `#${i.number} ${i.title}`));
-  return `${tasks.join('')}${issues.join('')}`;
+    `<button class="tm-goal-chip" data-tm-start="${ACT.unpick}" data-kind="${kind}" data-id="${escapeHtml(id)}" title="Take it out">${iconHtml(kind === START_SOURCE.todo ? ICONS.todo : ICONS.git)}<span>${escapeHtml(text)}</span>${iconHtml(ICONS.close)}</button>`;
+  const tasks = [...form.picked].map(id => findTask(id)?.task).filter(t => !!t).map(t => chip(START_SOURCE.todo, /** @type {TodoTask} */ (t).id, /** @type {TodoTask} */ (t).text));
+  const issues = [...form.issues.values()].map(i => chip(START_SOURCE.issues, String(i.number), `#${i.number} ${i.title}`));
+  const files = form.files.map(path => fileChipHtml(path, form.folder, form.lines.get(path)));
+  return `${files.join('')}${tasks.join('')}${issues.join('')}`;
 }
-
-/** How many tasks and issues are picked, in words; nothing when none are. */
-const pickedWord = () => (form.picked.size + form.issues.size ? `${form.picked.size + form.issues.size} picked` : '');
 
 /** A field in the goal's bar: an icon and what it holds. @param {string} field @param {string} icon @param {string} value @param {string} hint @param {string} title */
 const pill = (field, icon, value, hint, title) => `<label class="tm-pill${field === FIELD.folder ? ' wide' : ''}" title="${title}">${iconHtml(icon)}<input data-tm-field="${field}" value="${escapeHtml(value)}" placeholder="${hint}" spellcheck="false" aria-label="${title}"></label>`;
@@ -124,6 +87,16 @@ export const startTopHtml = ws => `<div class="tm-bar-row"><span class="title-ic
   <span class="tm-meta"><span class="tm-keep"><i class="tm-ws-dot" style="background:${cssColor(ws.color)}"></i>${escapeHtml(ws.name)}</span></span></div>`;
 
 /**
+ * What the Add menu's To do task and GitHub issue open in its place: the search and the list of the kind added.
+ * @param {Workspace} ws
+ */
+export const pickListHtml = ws => (form.source === START_SOURCE.todo ? todoListHtml(ws) : issueListHtml());
+
+/** The Add menu's pick list: the search, then the list. @param {Workspace} ws */
+export const pickPanelHtml = ws => `<div class="tm-picker-head"><label class="tm-pick-search">${iconHtml(ICONS.search)}<input class="field" data-tm-field="${FIELD.search}" value="${escapeHtml(form.search)}" placeholder="${form.source === START_SOURCE.todo ? 'Search To do' : 'Search issues'}" spellcheck="false"></label></div>
+  <div class="tm-pick-list">${pickListHtml(ws)}</div>`;
+
+/**
  * Draws the start page in `main`.
  * @param {HTMLElement} main
  * @param {Workspace} ws
@@ -133,33 +106,34 @@ export function drawStart(main, ws) {
   const open = new Set(todoRows(ws).map(row => row.task.id));
   for (const id of [...form.picked].filter(picked => !open.has(picked))) form.picked.delete(id);
   form.team = teams.list.some(t => t.id === form.team) ? form.team : teams.list[0]?.id ?? '';
-  const count = form.picked.size + form.issues.size;
-  const tab = (/** @type {string} */ source, /** @type {string} */ icon, /** @type {string} */ label) => `<button data-tm-source="${source}" class="${form.source === source ? 'on' : ''}">${iconHtml(icon)}${label}</button>`;
+  const count = form.picked.size + form.issues.size + form.files.length;
+  // The Add button is kept through a redraw (the teams changing, say): its menu or pick list hangs from it, outside the page.
+  const add = main.querySelector(ADD_BUTTON);
   main.innerHTML = `<div class="tm-start">
     <h2>What should the team build in <span class="tm-ws-name"><i class="tm-ws-dot" style="background:${cssColor(ws.color)}"></i>${escapeHtml(ws.name)}</span>?</h2>
-    <p class="tm-sub">Write a goal, or pick from this workspace's To do and its GitHub issues. Nothing changes before you approve the plan.</p>
+    <p class="tm-sub">Write the goal, or add a Markdown file, To do tasks, GitHub issues or a saved goal. Nothing changes before you approve the plan.</p>
+    ${form.note ? `<div class="tm-note">${escapeHtml(form.note)}</div>` : ''}
     <div class="tm-composer"><div class="tm-goal-chips">${chipsHtml()}</div><textarea class="tm-goal-box" rows="3" placeholder="${count ? 'Add anything the team should know' : 'The goal, and how to tell it\'s done'}">${escapeHtml(form.goal)}</textarea>
-      <div class="tm-bar"><select class="field tm-team-pick" aria-label="Team">${teams.list.map(t => `<option value="${escapeHtml(t.id)}"${t.id === form.team ? ' selected' : ''}>${escapeHtml(t.name)}</option>`).join('')}</select>
+      <div class="tm-bar"><button class="btn ${ADD_BUTTON.slice(1)}" data-tm-start="${ACT.add}">${iconHtml(ICONS.plus)}Add</button><select class="field tm-team-pick" aria-label="Team">${teams.list.map(t => `<option value="${escapeHtml(t.id)}"${t.id === form.team ? ' selected' : ''}>${escapeHtml(t.name)}</option>`).join('')}</select>
         <button class="pane-btn" data-tm-start="${ACT.editTeams}" title="Edit teams">${ICONS.rename}</button>
         ${pill(FIELD.folder, ICONS.folder, form.folder, 'Folder', 'Folder')}${pill(FIELD.branch, ICONS.git, form.branch, 'Its current branch', 'From branch')}${pill(FIELD.check, ICONS.tick, form.check, 'npm test', 'Check before accepting')}
-        <button class="btn primary tm-start-button" data-tm-start="${ACT.start}">Start</button></div></div>
-    <div class="tm-picker"><div class="tm-picker-head"><span class="seg">${tab(SOURCE.todo, ICONS.todo, 'To do')}${tab(SOURCE.issues, ICONS.git, 'GitHub issues')}</span>
-        <label class="tm-pick-search">${iconHtml(ICONS.search)}<input class="field" data-tm-field="${FIELD.search}" value="${escapeHtml(form.search)}" placeholder="${form.source === SOURCE.todo ? 'Search To do' : 'Search issues'}" spellcheck="false"></label>
-        <span class="tm-pick-count">${pickedWord()}</span></div>
-      <div class="tm-pick-list">${form.source === SOURCE.todo ? todoListHtml(ws) : issueListHtml()}</div></div>
+        <button class="btn tm-save-button" data-tm-start="${ACT.save}" title="Save as a goal to start again later">${iconHtml(ICONS.star)}Save goal</button><button class="btn primary tm-start-button" data-tm-start="${ACT.start}">Start</button></div>
+      <div class="tm-team-line-slot">${teamLineHtml(teams.list.find(t => t.id === form.team))}</div></div>
     <button class="tm-check-line" role="switch" aria-checked="${form.show}" data-tm-field="${FIELD.show}"><span class="switch"><span></span></span>Show the members' terminals from the start</button></div>`;
+  if (add) main.querySelector(ADD_BUTTON)?.replaceWith(add);
   dropdown(/** @type {HTMLSelectElement} */ (main.querySelector('.tm-team-pick')));
 }
 
-/** The repository the picked folder is in, for its issues: its root when it's been looked at, else the folder. */
-const issueRoot = () => repoOf(form.folder.trim())?.root ?? form.folder.trim();
 
 /**
  * Loads the folder's open issues that match the search, then draws them.
  * @param {() => void} redraw
  */
 function showIssues(redraw) {
-  loadPickIssues(issueRoot(), form.search).then(fresh => { if (fresh) redraw(); });
+  loadPickIssues(issueRoot(), form.search).then(fresh => {
+    if (!fresh) return;
+    drawNow(redraw);
+  });
 }
 
 /**
@@ -169,7 +143,10 @@ function showIssues(redraw) {
  */
 export function inputStart(target, redrawList) {
   if (target.classList.contains('tm-goal-box')) form.goal = /** @type {HTMLTextAreaElement} */ (target).value;
-  else if (target.classList.contains('tm-team-pick')) form.team = /** @type {HTMLSelectElement} */ (target).value;
+  else if (target.classList.contains('tm-team-pick')) {
+    form.team = /** @type {HTMLSelectElement} */ (target).value;
+    redrawList(); // the line under the bar names the team
+  }
   const field = target.dataset.tmField;
   const was = form.folder;
   if (field === FIELD.folder || field === FIELD.branch || field === FIELD.check) form[field] = /** @type {HTMLInputElement} */ (target).value;
@@ -177,7 +154,7 @@ export function inputStart(target, redrawList) {
   if (field === FIELD.folder && form.folder.trim() !== was.trim()) folderChanged(redrawList);
   if (field !== FIELD.search) return;
   form.search = /** @type {HTMLInputElement} */ (target).value;
-  if (form.source === SOURCE.issues) showIssues(redrawList);
+  if (form.source === START_SOURCE.issues) showIssues(redrawList);
   else redrawList();
 }
 
@@ -189,23 +166,21 @@ export function inputStart(target, redrawList) {
 function folderChanged(redrawList) {
   form.issues.clear();
   forgetPickIssues();
-  if (form.source === SOURCE.issues) showIssues(redrawList);
+  if (form.source === START_SOURCE.issues) showIssues(redrawList);
   redrawList();
 }
 
 /**
- * Draws only the picker's list and what's picked again, so the field being typed in keeps its caret.
+ * Draws only what's picked and the team line again, so the field being typed in keeps its caret.
  * @param {HTMLElement} main
- * @param {Workspace} ws
  */
-export function drawPickList(main, ws) {
+export function drawPickList(main) {
   const put = (/** @type {string} */ selector, /** @type {string} */ html) => {
     const el = main.querySelector(selector);
     if (el) el.innerHTML = html;
   };
-  put('.tm-pick-list', form.source === SOURCE.todo ? todoListHtml(ws) : issueListHtml());
   put('.tm-goal-chips', chipsHtml());
-  put('.tm-pick-count', pickedWord());
+  put('.tm-team-line-slot', teamLineHtml(teams.list.find(t => t.id === form.team)));
 }
 
 /**
@@ -214,7 +189,7 @@ export function drawPickList(main, ws) {
  * @param {string} id
  */
 function toggle(kind, id) {
-  if (kind === SOURCE.todo) {
+  if (kind === START_SOURCE.todo) {
     if (!form.picked.delete(id)) form.picked.add(id);
     return;
   }
@@ -223,9 +198,11 @@ function toggle(kind, id) {
 }
 
 /**
- * A click on the start page: a row ticked, the source switched, Edit teams, or Start.
+ * A click on the start page: a row ticked, the source switched, Add, Edit teams, or Start. openMenu shows a menu at an
+ * element, openPick the To do or issue list in the Add menu's place.
  * @param {HTMLElement} target
- * @param {{ redraw: () => void, openRun: (id: string) => void, ws: Workspace }} then
+ * @param {{ redraw: () => void, openRun: (id: string) => void, ws: Workspace,
+ *   openMenu: (items: import('./popups.js').MenuEntry[], anchor: HTMLElement) => HTMLElement | void, openPick: (anchor: HTMLElement) => void }} then
  */
 export function clickStart(target, then) {
   const row = /** @type {HTMLElement | null} */ (target.closest('[data-tm-pick]'));
@@ -235,102 +212,161 @@ export function clickStart(target, then) {
   else if (source) {
     form.source = source;
     form.search = '';
-    if (source === SOURCE.issues) showIssues(then.redraw);
+    if (source === START_SOURCE.issues) showIssues(then.redraw);
   } else if (target.closest(`[data-tm-field="${FIELD.show}"]`)) form.show = !form.show;
   else if (act?.dataset.tmStart === ACT.unpick) toggleOut(act.dataset.kind ?? '', act.dataset.id ?? '');
+  else if (act?.dataset.tmStart === ACT.add) return openAdd(act, then);
+  else if (act?.dataset.tmStart === ACT.save) return openSavePopover(act);
   else if (act?.dataset.tmStart === ACT.editTeams) return emit(EVENTS.openSettings, SECTION.teams);
   else if (act?.dataset.tmStart === ACT.start) return void start(then.ws, then.openRun);
   else return;
   then.redraw();
 }
 
-/** Takes a picked task or issue out. @param {string} kind @param {string} id */
+/** Takes a picked task, issue or file out. @param {string} kind @param {string} id */
 function toggleOut(kind, id) {
-  if (kind === SOURCE.todo) form.picked.delete(id);
+  if (kind === START_SOURCE.todo) form.picked.delete(id);
+  else if (kind === FILE_CHIP_KIND) form.files = form.files.filter(path => path !== id);
   else form.issues.delete(Number(id));
 }
 
 /**
- * What a run is started with, as it was when Start was pressed: the form may change while GitHub is asked.
- * @typedef {{ ws: Workspace, goal: string, team: string, folder: string, branch: string, check: string, show: boolean,
- *   picked: string[], issues: number[], root: string }} Draft
+ * The Add menu: each entry adds its kind to the goal; the To do and issue lists open in its place.
+ * @param {HTMLElement} anchor
+ * @param {Parameters<typeof clickStart>[1]} then
  */
-
-/**
- * The picked tasks, and the picked issues as To do tasks (each read in full and added to To do first, as an issue's
- * Implement does). A picked task that's gone, done or taken by a run meanwhile stops the start.
- * @param {Draft} draft
- * @returns {Promise<{ task: TodoTask, owner: string }[]>}
- */
-async function pickedTasks(draft) {
-  // GitHub first: the tasks are looked at after it has answered, as they are then.
-  const fromIssues = await issueTasks(draft);
-  const open = new Set(todoRows(draft.ws).map(row => row.task.id));
-  if (draft.picked.some(id => !open.has(id))) throw new Error('a picked task is gone or taken; pick again');
-  const busy = taken();
-  const stale = fromIssues.find(id => busy.has(id) || findTask(id)?.task.done);
-  if (stale) throw new Error(`“${findTask(stale)?.task.text ?? 'An issue'}” is done or has a team on it already`);
-  // A task picked, and picked again as its issue, goes in once.
-  return [...new Set([...draft.picked, ...fromIssues])].map(id => /** @type {NonNullable<ReturnType<typeof findTask>>} */ (findTask(id)))
-    .map(found => ({ task: found.task, owner: found.ref.id }));
+function openAdd(anchor, then) {
+  loadSavedGoals();
+  then.openMenu(addMenuItems(addHandlers(anchor, then)), anchor);
 }
 
 /**
- * The picked issues' To do tasks, by id: each issue read in full and added to To do, or the task it's linked to already.
- * @param {Draft} draft
- * @returns {Promise<string[]>}
+ * What each entry of the Add menu does, by ADD_KIND.
+ * @param {HTMLElement} anchor
+ * @param {Parameters<typeof clickStart>[1]} then
+ * @returns {Record<string, () => void>}
  */
-async function issueTasks(draft) {
-  if (!draft.issues.length) return [];
-  const github = await gitHubOf(draft.root);
-  if (!github.available) throw new Error(whyNoGitHub(github));
-  const ctx = { root: draft.root, repo: github.repo ?? '', defaultBranch: github.defaultBranch ?? null, branch: null };
-  /** @type {import('./github.js').Issue[]} */
-  const issues = await Promise.all(draft.issues.map(number => askGitHub(PAGE.githubIssue, { root: draft.root, number })));
-  return issues.map(issue => addIssueTask(issue, ctx).task.id);
+function addHandlers(anchor, then) {
+  const pick = (/** @type {string} */ source) => () => {
+    form.source = source;
+    form.search = '';
+    if (source === START_SOURCE.issues) showIssues(then.redraw);
+    then.openPick(anchor);
+  };
+  return {
+    [ADD_KIND.file]: () => void forDraft(pickMarkdown(), then.redraw),
+    [ADD_KIND.todo]: pick(START_SOURCE.todo),
+    [ADD_KIND.issues]: pick(START_SOURCE.issues),
+    [ADD_KIND.saved]: () => openSaved(anchor, then),
+  };
 }
 
-/** A start on its way: a second press of Start waits for it, so one goal makes one run. */
-let starting = false;
+/**
+ * Does what an Add menu entry does without the menu: the + menu's submenu asks for a Markdown file, or the To do or issue list.
+ * @param {string} kind an ADD_KIND
+ * @param {HTMLElement} main the page, where the Add button is
+ * @param {Parameters<typeof clickStart>[1]} then
+ */
+export function addFrom(kind, main, then) {
+  const anchor = /** @type {HTMLElement | null} */ (main.querySelector(ADD_BUTTON));
+  if (anchor) addHandlers(anchor, then)[kind]?.();
+}
+
+/** What shows the saved goals once the host has sent them, when Saved goal was picked before it had. @type {(() => void) | null} */
+let savedWaiting = null;
+on(EVENTS.savedGoals, () => {
+  const show = savedWaiting;
+  savedWaiting = null;
+  show?.();
+});
 
 /**
- * Starts the run: what was picked and written is its goal; its plan shows in the first picked task (a new one in the
- * workspace's list when nothing was picked), and the other picked tasks go along with it.
+ * The Saved goal entry: its menu, or a waiting one that becomes the menu when the host sends the goals (a cold start).
+ * @param {HTMLElement} anchor
+ * @param {Parameters<typeof clickStart>[1]} then
+ */
+function openSaved(anchor, then) {
+  if (savedGoals.loaded) return void then.openMenu(savedGoalItems(then), anchor);
+  const waiting = then.openMenu([{ label: LOADING, icon: ICONS.star, disabled: true }], anchor);
+  // Only while that menu is still the one open: it may have been closed for something else.
+  savedWaiting = () => { if (!waiting || isOpen(waiting)) then.openMenu(savedGoalItems(then), anchor); };
+}
+
+/** The saved goals as menu entries: one opens the start page filled in. @param {Parameters<typeof clickStart>[1]} then */
+function savedGoalItems(then) {
+  if (!savedGoals.list.length) return [{ label: NO_SAVED_GOALS, icon: ICONS.star, disabled: true }];
+  return savedGoals.list.map(goal => ({ label: goal.name, icon: ICONS.star, action: () => { reopenGoal(goal, then.ws, then.redraw); then.redraw(); } }));
+}
+
+/**
+ * Opens the start page filled in from a saved goal, without the tasks that are done or gone. Its issues are asked of
+ * GitHub one by one and come in when they are known to be open; Start waits for that.
+ * Every way of opening a saved goal comes here (the Add menu, the + menu), so each leaves out the same things.
+ * @param {import('./savedgoals.js').SavedGoal} goal
  * @param {Workspace} ws
- * @param {(id: string) => void} openRun
+ * @param {() => void} redraw draws the page again, when GitHub has answered
  */
-async function start(ws, openRun) {
-  /** @type {Draft} */
-  const draft = { ws, goal: form.goal.trim(), team: form.team, folder: form.folder.trim(), branch: form.branch.trim(), check: form.check.trim(), show: form.show,
-    picked: [...form.picked], issues: [...form.issues.keys()], root: issueRoot() };
-  if (starting) return;
-  if (!draft.goal && !draft.picked.length && !draft.issues.length) return showToast({ text: 'Say what the team should build, or pick it below', state: TOAST.failed });
-  if (!draft.folder) return showToast({ text: 'Pick the folder it works in', state: TOAST.failed });
-  starting = true;
-  try {
-    const run = await startDraft(draft);
-    if (form.ws === ws.id) form.ws = ''; // the next run's form starts empty
-    if (run) openRun(run);
-  } catch (e) {
-    showToast({ text: `Not started: ${/** @type {Error} */ (e).message}`, state: TOAST.failed });
-  } finally {
-    starting = false;
-  }
+export function reopenGoal(goal, ws, redraw) {
+  const openTasks = new Set(todoRows(ws).map(row => row.task.id));
+  // Held: the task still exists, is open, and a team has it. A deleted task a run still lists is gone, not held.
+  const heldByTeam = (/** @type {string} */ id) => { const found = findTask(id); return !!found && !found.task.done && taken().has(id); };
+  const busyTasks = new Set(goal.tasks.filter(id => !openTasks.has(id) && heldByTeam(id)));
+  const { fill, left } = leaveOutGone(goal, openTasks, busyTasks);
+  openStart(ws.id, { saved: fill }, redraw);
+  form.note = goneNote({ ...left, issues: 0 });
+  form.checking = goal.issues.length ? addSavedIssues(goal.issues, redraw, left) : Promise.resolve();
 }
 
 /**
- * Starts the run a draft describes; its id.
- * @param {Draft} draft
+ * Adds the saved goal's issues that are still open, and says in the note how many were left out. An answer that comes after
+ * the form moved on (another workspace, another goal, another folder) is dropped.
+ * @param {string[]} refs
+ * @param {() => void} redraw
+ * @param {{ tasks: number, busy: number }} left what the note already counts
  */
-async function startDraft(draft) {
-  const picked = await pickedTasks(draft);
-  const goal = [...picked.map(p => goalOfTask(p.task)), draft.goal].filter(Boolean).join('\n\n');
-  const title = picked[0]?.task.text ?? draft.goal.split('\n')[0].slice(0, TITLE_LENGTH);
-  const [made] = picked.length ? [] : addTasks(workspaceList(draft.ws), [{ text: title, details: draft.goal }]);
-  const home = picked[0] ?? { task: { id: made }, owner: draft.ws.id };
-  saveNow(); // the host keeps To do lists: it needs these tasks before the plan comes
-  return startRun({
-    teamId: draft.team, goal, folder: draft.folder, workspace: draft.ws.id, baseBranch: draft.branch, check: draft.check, show: draft.show,
-    todoTask: home.task.id, todoOwner: home.owner, todoTitle: title, alsoTasks: picked.slice(1).map(p => p.task.id),
-  });
+async function addSavedIssues(refs, redraw, left) {
+  const draft = form.draft;
+  const root = issueRoot();
+  const { kept, gone, unchecked } = await checkSavedIssues(refs, root);
+  if (draft !== form.draft || root !== issueRoot()) return;
+  for (const issue of kept) form.issues.set(issue.number, issue);
+  form.note = [goneNote({ ...left, issues: gone }), uncheckedNote(unchecked)].filter(Boolean).join(' ');
+  drawNow(redraw);
 }
+
+/**
+ * Adds the files the host answers with to the goal of the draft that asked, each once, and draws the page again. An answer
+ * that comes after the form moved on (another workspace, a saved goal opened) is dropped.
+ * @param {Promise<import('./teamstartfiles.js').StartFile[]>} answer
+ * @param {() => void} redraw
+ */
+function forDraft(answer, redraw) {
+  const draft = form.draft;
+  return answer.then(files => { if (draft === form.draft) addFiles(files, redraw); });
+}
+
+/**
+ * @param {import('./teamstartfiles.js').StartFile[]} files
+ * @param {() => void} redraw
+ */
+function addFiles(files, redraw) {
+  for (const { path, lines } of files) {
+    if (!form.files.includes(path)) form.files.push(path);
+    form.lines.set(path, lines);
+  }
+  if (files.length) drawNow(redraw);
+}
+
+/**
+ * Files dropped on the page, as paths: the Markdown ones join the goal.
+ * @param {string[]} paths
+ * @param {() => void} redraw
+ */
+export const dropStart = (paths, redraw) => forDraft(readMarkdown(paths), redraw);
+
+/**
+ * Files dropped on the page from a file manager: the Markdown ones join the goal.
+ * @param {DataTransfer} dataTransfer
+ * @param {() => void} redraw
+ */
+export const dropFilesStart = (dataTransfer, redraw) => forDraft(readDropped(dataTransfer), redraw);

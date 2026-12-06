@@ -110,6 +110,24 @@ export function request(type, payload) {
 }
 
 /**
+ * Like request, with files the user dropped (Windows: the host gets their paths, see sendWithFiles). Resolves with the
+ * answer; with no web view to carry the files, with nothing.
+ * @template {keyof PageMessages} K
+ * @param {K} type
+ * @param {PageMessages[K]} payload
+ * @param {FileList | File[]} files
+ * @returns {Promise<any>}
+ */
+export function requestWithFiles(type, payload, files) {
+  if (!webview) return Promise.resolve(null);
+  const requestId = `r${++requests}`;
+  return new Promise(resolve => {
+    pending.set(requestId, resolve);
+    sendWithFiles(type, /** @type {PageMessages[K]} */ ({ ...payload, requestId }), files);
+  });
+}
+
+/**
  * Registers a handler for one of the host's messages (HOST).
  * @template {keyof HostMessages} K
  * @param {K} type

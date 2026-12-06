@@ -19,8 +19,8 @@ import { followsBar, hangAsTab, onBarMoved, unhangTab, watchMenuSize, WINDOW_EDG
  * ticks, the chosen row's tick takes its icon's place, unless it has a `pickHint`: then it keeps its icon and shows that
  * as its hint. `submenu` opens more entries beside it. `key` picks it while its menu has the focus (a digit, shown as
  * its hint). `more` is what a right-click on it offers, in a menu of its own over this one. `detail` is a line under its
- * label, in smaller text (up to two lines).
- * @typedef {{ label: string, icon?: string, hint?: string, checked?: boolean, picked?: boolean, pickHint?: string, danger?: boolean, disabled?: boolean,
+ * label, in smaller text (up to two lines). `heading` makes it a small title over the entries after it, not a choice.
+ * @typedef {{ label: string, icon?: string, hint?: string, checked?: boolean, picked?: boolean, pickHint?: string, danger?: boolean, disabled?: boolean, heading?: boolean,
  *   title?: string, action?: () => unknown, submenu?: () => MenuEntry[], key?: string, more?: () => MenuEntry[], detail?: string,
  *   opens?: (row: HTMLElement, side: 'left' | 'right') => void }} MenuItem
  * @typedef {MenuItem | typeof SEPARATOR} MenuEntry
@@ -340,7 +340,7 @@ export function showMenu(items, anchor, { side = SIDE.below, nested = false, alo
   menu.hidden = true;
   for (const item of items) {
     if (item === SEPARATOR) menu.insertAdjacentHTML('beforeend', '<div class="menu-separator"></div>');
-    else menu.append(menuRow(menu, item, ticksAtEnd));
+    else menu.append(item.heading ? headingRow(item.label) : menuRow(menu, item, ticksAtEnd));
   }
 
   // Picking from a menu that leaves the focus where it is doesn't take it either: a name being edited would lose it,
@@ -410,6 +410,14 @@ function fitAndScroll(menu) {
   };
   menu.addEventListener('scroll', ends);
   ends();
+}
+
+/** A heading over the entries after it. @param {string} text */
+function headingRow(text) {
+  const row = document.createElement('div');
+  row.className = 'menu-group';
+  row.textContent = text;
+  return row;
 }
 
 /**

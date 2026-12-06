@@ -18,6 +18,7 @@ import { openImplementCard } from './todocard.js';
 import { teamChoices, implementWithTeam, implementAllWithTeam, manageTeams } from './teamtodo.js';
 import { teamRunHolding, teams } from './teamstate.js';
 import { TEAM_ICON } from './teamviews.js';
+import { taskStartItems, workspaceOfOwner } from './teamstartentry.js';
 import { LOCKED_WHY, holdsKey } from './todolock.js';
 import { menuTargets, TaskSelection } from './todoselect.js';
 import { revealSteps, RevealFocus } from './todoreveal.js';
@@ -1258,10 +1259,21 @@ function manyIssueItems(tasks) {
  */
 function taskMenu(task, at, near) {
   if (locked(task)) return lockedMenu(task, at);
+  showMenu(taskMenuEntries(task, near), at);
+}
+
+/**
+ * What a task's menu offers (not a task a team run holds).
+ * @param {TodoTask} task
+ * @param {HTMLElement} near what Implement's card opens under
+ * @returns {import('./popups.js').MenuEntry[]}
+ */
+export function taskMenuEntries(task, near) {
   const tasks = menuTargets(selectedTasks(), task).filter(t => !locked(t));
   const many = tasks.length > 1;
-  showMenu([
+  return [
     ...(many ? [] : [{ label: 'Edit', icon: ICONS.rename, action: () => beginEdit(task.id) }]),
+    ...taskStartItems(tasks.filter(t => !t.done), workspaceOfOwner(current?.id)),
     ...implementItems(tasks, near),
     { label: 'Move to', icon: ICONS.move, hint: many ? String(tasks.length) : '', submenu: () => moveItems(tasks) },
     { label: COPY_LABEL, icon: ICONS.copy, hint: many ? String(tasks.length) : '', action: () => copyOut(tasks.map(taskCopy).join('\n\n'), NAME) },
@@ -1271,7 +1283,7 @@ function taskMenu(task, at, near) {
     many ? { label: 'Delete', icon: ICONS.trash, hint: String(tasks.length), action: deleteSelected } : { label: 'Delete', icon: ICONS.trash, action: () => deleteTask(task) },
     SEPARATOR,
     ...clearItems(),
-  ], at);
+  ];
 }
 
 /**

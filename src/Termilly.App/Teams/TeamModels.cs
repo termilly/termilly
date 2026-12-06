@@ -212,6 +212,10 @@ internal sealed record TeamRun
     /// <summary>The team as it was when the run started; editing the team later doesn't change a running one.</summary>
     public TeamDefinition Team { get; init; } = null!;
     public string Goal { get; init; } = "";
+    /// <summary>What you wrote, when files were added to the goal; empty otherwise.</summary>
+    public string Asked { get; init; } = "";
+    /// <summary>The Markdown files picked for the run; the summary links back to them.</summary>
+    public IReadOnlyList<string> Files { get; init; } = [];
     /// <summary>The To do task's own title, word for word, when the page started the run from one; empty otherwise.</summary>
     public string Title { get; init; } = "";
     /// <summary>A short name for the run, from the goal.</summary>

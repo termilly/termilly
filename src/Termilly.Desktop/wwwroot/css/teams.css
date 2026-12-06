@@ -149,6 +149,14 @@ body.detached-window > .team-page { position: static; border: 0; border-radius: 
 .tm-pill.wide input { width: 210px; }
 .tm-bar .field.dropdown { height: 28px; background: var(--raised-2); font-size: 12.5px; }
 .tm-bar .tm-start-button { margin-left: auto; height: 28px; }
+.tm-bar .tm-save-button { margin-left: auto; height: 28px; }
+.tm-bar .tm-save-button .ic svg { width: 14px; height: 14px; }
+.tm-bar .tm-save-button + .tm-start-button { margin-left: 0; }
+/* The Save goal popover. */
+.popover.tm-save-pop { width: 300px; padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+.tm-save-head { padding: 0 0 2px; color: var(--muted); font-size: 11.5px; font-weight: 600; }
+.tm-save-what { margin: 0; color: var(--muted); font-size: 12px; }
+.tm-save-btns { display: flex; gap: 8px; justify-content: flex-end; }
 .tm-ws-name { display: inline-flex; align-items: center; gap: 7px; }
 .tm-ws-name .tm-ws-dot { width: 10px; height: 10px; }
 .tm-goal-chips { display: flex; flex-wrap: wrap; gap: 6px; padding: 12px 14px 0; }
@@ -158,14 +166,18 @@ body.detached-window > .team-page { position: static; border: 0; border-radius: 
 .tm-goal-chip .ic { color: var(--muted); }
 .tm-goal-chip .ic svg { width: 12px; height: 12px; }
 .tm-goal-chip:hover { border-color: var(--hover-border); }
-.tm-picker { flex: 1 1 200px; min-height: 160px; display: flex; flex-direction: column; overflow: hidden; border: 1px solid var(--border); border-radius: var(--radius); }
+.tm-chip-sub { color: var(--muted); font-size: 11.5px; }
+.tm-bar .tm-add-button { height: 28px; }
+.tm-bar .tm-add-button .ic svg { width: 14px; height: 14px; }
+.tm-team-line-slot:empty { display: none; }
+.tm-team-line { display: flex; gap: 6px; align-items: center; padding: 6px 12px 8px; border-top: 1px solid var(--border); color: var(--muted); font-size: 12px; }
+.tm-team-line .ic { color: var(--team); }
+/* The To do and issue lists the Add menu opens. */
+.popover.tm-add-pick { display: flex; flex-direction: column; width: 360px; max-height: min(420px, calc(100vh - 32px)); padding: 0; overflow: hidden; }
 .tm-picker-head { display: flex; flex: none; gap: 10px; align-items: center; padding: 8px 10px; border-bottom: 1px solid var(--border); }
-.tm-picker-head .seg { --seg-gap: 14px; }
-.tm-picker-head .seg button { display: inline-flex; gap: 6px; align-items: center; padding: 3px 0 5px; font-size: 12px; }
 .tm-pick-search { position: relative; flex: 1; min-width: 0; display: flex; align-items: center; color: var(--faint); }
 .tm-pick-search .ic { position: absolute; left: 8px; pointer-events: none; }
 .tm-pick-search .field { width: 100%; height: 28px; padding-left: 28px; font-size: 12.5px; }
-.tm-pick-count { flex: none; color: var(--muted); font-size: 12px; }
 .tm-pick-list { flex: 1; min-height: 0; overflow-y: auto; }
 .tm-pick { display: flex; gap: 10px; align-items: flex-start; width: 100%; padding: 8px 12px; border-bottom: 1px solid var(--border); color: var(--text); font-size: 13px; text-align: left; }
 .tm-pick:last-child { border-bottom: 0; }
@@ -188,6 +200,10 @@ body.detached-window > .team-page { position: static; border: 0; border-radius: 
 .tm-def.on { border-color: var(--accent); color: var(--text-strong); }
 .tm-def-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tm-team-list .tm-add-member { margin: 0 6px; }
+.tm-saved-head { margin: 18px 0 8px; font-size: 13px; font-weight: 600; color: var(--text-strong); }
+.tm-saved-list .tm-def { cursor: default; }
+.tm-saved-team { color: var(--muted); font-size: 12px; white-space: nowrap; }
+.tm-saved .field { min-width: 200px; }
 .set-teams :is(.tm-form-head, .tm-form-body, .tm-form-foot) { padding-left: 0; padding-right: 0; }
 .set-teams .tm-form-body { overflow: visible; }
 
@@ -344,3 +360,11 @@ button.tm-mem:hover { border-color: var(--hover-border); }
 .dialog-check[hidden] { display: none; }
 /* What the page draws in its bar, laid out as the bar's own: a window's buttons come after it (js/windows.js). */
 .tm-top-own { display: contents; }
+/* The + menu's rows have their picture first, as the profiles' badges do. */
+#profile-items .menu-item > .ic { display: inline-flex; flex: none; color: var(--muted); }
+#profile-items .menu-item > .ic svg { width: 16px; height: 16px; }
+/* The + menu's Start a team run entry opens a submenu: its arrow sits at the entry's end. */
+/* The entry whose submenu is open stays lit. */
+#profile-items .menu-item.open { background: var(--accent-fill); }
+/* After the title, on its first line: the submenu lies over the row's end. */
+#profile-items .menu-item .sub-arrow { margin-left: 8px; color: var(--muted); }

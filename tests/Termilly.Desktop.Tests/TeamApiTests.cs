@@ -66,6 +66,11 @@ public sealed class TeamApiTests
         }
     }
 
+    private sealed class Files : ITeamFiles
+    {
+        public string? Read(string path) => path == "D:/repo/spec.md" ? "Spec" : null;
+    }
+
     private readonly TeamEngine _engine;
     private readonly TeamApi _api;
     private readonly TeamRun _run;
@@ -73,7 +78,7 @@ public sealed class TeamApiTests
     public TeamApiTests()
     {
         var quiet = new Quiet();
-        _engine = new TeamEngine(new Teams(), new Runs(), new NoTerminals(), new Git(), quiet, quiet, TimeProvider.System, null!, quiet);
+        _engine = new TeamEngine(new Teams(), new Runs(), new NoTerminals(), new Git(), quiet, quiet, TimeProvider.System, null!, quiet, new Files());
         _api = new TeamApi(_engine);
         _run = _engine.Start(new RunStart(BuiltInTeams.FullId, "Export pages", "D:/repo", "", "", false, null));
         _engine.MemberOpened(_run.Id, "orchestrator", "p1");
@@ -84,6 +89,31 @@ public sealed class TeamApiTests
         args[ApiFields.Method] = method;
         args[ApiFields.From] = "p1";
         return _api.Handle(args);
+    }
+
+    private TeamRun StartedBy(JsonObject args)
+    {
+        args[ApiFields.Team] = BuiltInTeams.FullId;
+        args[ApiFields.Folder] = "D:/repo";
+        var reply = Call(ApiMethods.TeamStart, args);
+        Assert.Null(reply.Error);
+        return _engine.Runs()[^1];
+    }
+
+    [Fact]
+    public void Start_team_takes_files_as_a_list_or_as_JSON_text_and_without_them_changes_nothing()
+    {
+        var listed = StartedBy(new JsonObject { [ApiFields.Goal] = "Listed", [ApiFields.Files] = new JsonArray("D:/repo/spec.md") });
+        Assert.Equal(["D:/repo/spec.md"], listed.Files);
+        Assert.Contains("## spec.md\n\nSpec", listed.Goal);
+
+        var texted = StartedBy(new JsonObject { [ApiFields.Goal] = "Texted", [ApiFields.Files] = """["D:/repo/spec.md","D:/repo/gone.md"]""" });
+        Assert.Equal(2, texted.Files.Count);
+        Assert.Contains("## gone.md\n\nThis file could not be read when the run started.", texted.Goal);
+
+        var plain = StartedBy(new JsonObject { [ApiFields.Goal] = "Plain" });
+        Assert.Equal("Plain", plain.Goal);
+        Assert.Empty(plain.Files);
     }
 
     [Fact]

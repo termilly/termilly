@@ -10,6 +10,7 @@
 .tm-sum-lab { margin: 18px 0 8px; color: var(--muted); font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; }
 .tm-sum-side > .tm-sum-lab:first-child { margin-top: 0; }
 .tm-sum-goal { color: var(--text-strong); font-size: 13.5px; line-height: 1.45; }
+.tm-sum-picked { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 .tm-sum .ic svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.5; }
 
 .tm-verdict { display: flex; gap: 11px; align-items: flex-start; padding: 12px 14px; border: 1px solid; border-radius: 10px; }

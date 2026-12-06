@@ -69,6 +69,9 @@ internal interface IFileDialogs
     /// <summary>A text file to open in the Notepad.</summary>
     Task<string?> PickTextToOpenAsync();
 
+    /// <summary>A Markdown file for a team run's goal (the start page's Add menu).</summary>
+    Task<string?> PickMarkdownToOpenAsync();
+
     /// <summary>Other terminals' colour scheme files to import (Settings › Appearance › Theme); none when cancelled.</summary>
     Task<IReadOnlyList<string>> PickSchemesToOpenAsync();
 

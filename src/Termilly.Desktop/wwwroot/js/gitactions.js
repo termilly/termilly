@@ -19,6 +19,15 @@ import { switchLabel } from './gitdetails.js';
 import { openItem } from './gitlist.js';
 import { showPathHistory } from './gitloaders.js';
 import { systemClipboard } from './sysclipboard.js';
+import { ISSUE_ITEM } from './gitissues.js';
+import { issueContext } from './gitcontexts.js';
+import { addIssueTask, workspaceFor } from './issueimplement.js';
+import { issueMenuItems } from './teamstartentry.js';
+import { send } from './host.js';
+import { askGitHub } from './github.js';
+
+/** What the Git window's right-click menus look like. */
+const MENU_LOOK = { className: 'git-menu' };
 
 /** @typedef {import('./gitwindowstate.js').FileItem} FileItem */
 /** @typedef {import('./gitwindowstate.js').Branch} Branch */
@@ -131,14 +140,52 @@ function fileMenu(item) {
  */
 const branchMenu = b => [{ label: switchLabel(b), action: () => act(GIT_ACTION.switch, { ref: b.ref }) }];
 
+/**
+ * Add to To do for a row: the task takes the issue's text, which the list doesn't carry, so the issue is asked for first.
+ * @param {import('./github.js').IssueRow} row
+ * @param {import('./github.js').IssueContext} ctx
+ */
+async function addRowToTodo(row, ctx) {
+  try {
+    addIssueTask(await askGitHub(PAGE.githubIssue, { root: ctx.root, number: row.number }), ctx);
+  } catch (e) {
+    toastHere({ text: /** @type {Error} */ (e).message, state: TOAST.failed });
+  }
+}
+
+/**
+ * An issue row's menu: its GitHub page, a team run on it, and a To do task for it.
+ * @param {MouseEvent} e
+ * @param {HTMLElement} row
+ * @param {import('./github.js').IssueRow} issue
+ */
+function issueRowMenu(e, row, issue) {
+  e.preventDefault();
+  openItem(Number(row.dataset.i));
+  showMenu(issueRowEntries(issue), { x: e.clientX, y: e.clientY }, MENU_LOOK);
+}
+
+/**
+ * What an issue row's menu offers, in the workspace the repository is in.
+ * @param {import('./github.js').IssueRow} issue
+ */
+export function issueRowEntries(issue) {
+  const ctx = issueContext();
+  return issueMenuItems(issue, workspaceFor(ctx.root).id, ctx.root, {
+    openOnGitHub: i => send(PAGE.openUrl, { url: i.url }),
+    addToTodo: i => addRowToTodo(i, ctx),
+  });
+}
+
 listEl.addEventListener('contextmenu', e => {
   const row = /** @type {HTMLElement | null} */ (targetOf(e).closest(ROW));
   const item = row && gw.items[Number(row.dataset.i)];
+  if (item?.kind === ISSUE_ITEM.issue) return issueRowMenu(e, /** @type {HTMLElement} */ (row), item.issue);
   if (!item || (item.kind !== ITEM.file && item.kind !== ITEM.branch)
     || /** @type {{ branch?: Branch }} */ (item).branch?.current) return;
   e.preventDefault();
   openItem(Number(/** @type {HTMLElement} */ (row).dataset.i));
-  showMenu(item.kind === ITEM.file ? fileMenu(item) : branchMenu(item.branch), { x: e.clientX, y: e.clientY }, { className: 'git-menu' });
+  showMenu(item.kind === ITEM.file ? fileMenu(item) : branchMenu(item.branch), { x: e.clientX, y: e.clientY }, MENU_LOOK);
 });
 
 // A branch's Switch button on the right.

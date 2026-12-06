@@ -51,9 +51,14 @@ const inRepository = (folder, root) => folderKey(folder) === folderKey(root) || 
  * The To do list an issue's task goes in: the workspace whose folder is in the repository, else the one in front.
  * @param {string} root
  */
-export function listFor(root) {
-  const ws = state.workspaces.find(w => w.cwd && inRepository(w.cwd, root)) ?? activeWs() ?? state.workspaces[0];
-  return workspaceList(ws);
+export const listFor = root => workspaceList(workspaceFor(root));
+
+/**
+ * The workspace a repository's issues belong to: the one whose folder is in the repository, else the one in front.
+ * @param {string} root
+ */
+export function workspaceFor(root) {
+  return state.workspaces.find(w => w.cwd && inRepository(w.cwd, root)) ?? activeWs() ?? state.workspaces[0];
 }
 
 /**

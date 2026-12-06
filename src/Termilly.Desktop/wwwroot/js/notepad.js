@@ -19,6 +19,7 @@ import { copyOut as copyFrom, textBoxMenu } from './textmenu.js';
 import { dockPanel, NOTEPAD_DOCK } from './dockpanel.js';
 import { padView, NP_FONT } from './notepadview.js';
 import { addToTodoItem } from './todomenu.js';
+import { fileStartItems, workspaceOfPath } from './teamstartentry.js';
 import { VIEW_DEFAULTS, CARRIED_VIEWS, viewOf, markdownForFile, mdViewOf, setMdView, MD_VIEW, previewWhenMarkdown } from './notepadviews.js';
 import { padPreview } from './notepadpreview.js';
 import { formatRow } from './notepadformat.js';
@@ -614,8 +615,18 @@ tabsEl.addEventListener('contextmenu', e => {
   const page = tab && pages().find(p => p.id === tab.dataset.page);
   if (!page) return;
   e.preventDefault();
+  showMenu(pageMenu(page), { x: e.clientX, y: e.clientY });
+});
+
+/**
+ * A tab's menu: a team run on its Markdown file (in the workspace the file is in), and its path.
+ * @param {NotepadPage} page
+ * @returns {import('./popups.js').MenuEntry[]}
+ */
+export function pageMenu(page) {
   const path = page.path;
-  showMenu([
+  return [
+    ...fileStartItems(path, path ? workspaceOfPath(path) : null),
     {
       label: 'Copy path', icon: ICONS.copy, disabled: !path, title: path ? path : 'Not saved to a file yet',
       action: () => {
@@ -623,8 +634,8 @@ tabsEl.addEventListener('contextmenu', e => {
         showToast({ text: `Copied ${path}` });
       },
     },
-  ], { x: e.clientX, y: e.clientY });
-});
+  ];
+}
 
 // Its own keys while it has the focus (Termilly's shortcuts leave text boxes alone): save, open, back to the terminal.
 panel.addEventListener('keydown', e => {

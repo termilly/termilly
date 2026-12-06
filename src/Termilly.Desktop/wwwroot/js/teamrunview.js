@@ -5,6 +5,9 @@
 
 import { RUN_STATE } from './constants.js';
 
+/** The team page's main part, where a run or the start form is drawn. */
+export const MAIN_SELECTOR = '.tm-main';
+
 /** The views, as the bar's switch picks them; Plan while one waits for you, Summary once every task is accepted. */
 export const RUN_VIEW = Object.freeze({ plan: 'plan', map: 'map', line: 'line', summary: 'summary' });
 
@@ -49,9 +52,9 @@ export function makeRunPage(doc) {
   const page = doc.createElement('section');
   page.className = 'team-page';
   page.hidden = true;
-  page.innerHTML = '<div class="files-head tm-top"><div class="tm-top-own"></div></div><div class="tm-main" tabindex="-1"></div>';
+  page.innerHTML = '<div class="files-head tm-top"><div class="tm-top-own"></div></div><div class="' + MAIN_SELECTOR.slice(1) + '" tabindex="-1"></div>';
   const part = (/** @type {string} */ selector) => /** @type {HTMLElement} */ (page.querySelector(selector));
-  return { page, bar: part('.tm-top'), top: part('.tm-top-own'), main: part('.tm-main') };
+  return { page, bar: part('.tm-top'), top: part('.tm-top-own'), main: part(MAIN_SELECTOR) };
 }
 
 /**
