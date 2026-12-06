@@ -7,6 +7,7 @@ import { ICONS } from '../ui.js';
 import { row, seg, toggle, group } from './controls.js';
 import { SECTION } from './page.js';
 import { SETTING_VALUES } from '../constants.js';
+import { LAYOUT_SETTING } from '../panebar.js';
 
 /** The choices of the settings used here (C#'s SettingValues). */
 const { layout, paneNames, menuPick, tabMark, minimalButtons, fileIcons } = SETTING_VALUES;
@@ -20,7 +21,7 @@ const LAYOUT = {
   label: 'Layout', tab: 'Layout', parent: SECTION.appearance, icon: ICONS.appearance,
   html: () => group('Layout',
     row('Layout', 'Minimal: a thin strip, no sidebar.',
-      seg('interface.layout', [[layout.normal, 'Normal'], [layout.minimal, 'Minimal']]), { keywords: 'minimal compact clean dock sidebar title bar toolbar' })
+      seg(LAYOUT_SETTING, [[layout.normal, 'Normal'], [layout.minimal, 'Minimal']]), { keywords: 'minimal compact clean dock sidebar title bar toolbar' })
     + row('Minimal’s buttons', 'In the strip, or in a floating dock. Right-click the dock to move or hide it.',
       seg('interface.minimalButtons', [[minimalButtons.strip, 'In the strip'], [minimalButtons.dock, 'In a floating dock']]), { keywords: 'minimal dock strip toolbar buttons floating title bar' })
     + row('Quick bar in Minimal', 'Its buttons in the strip, after the workspace.', toggle('interface.minimalQuickBar'), { keywords: 'quick bar shortcuts minimal strip' })

@@ -18,7 +18,7 @@ import { discoveredCount, DISCOVERED_ICON, DISCOVERED } from './discovered.js';
 import { openDiscovered } from './discoveredmenu.js';
 import { addComputer } from './remotepc.js';
 import { patchHtml } from './patchdom.js';
-import { isMinimal } from './panebar.js';
+import { isMinimal, LAYOUT_SETTING } from './panebar.js';
 import { setSetting } from './preferences.js';
 import { SETTING_VALUES } from './constants.js';
 
@@ -31,9 +31,8 @@ import { SETTING_VALUES } from './constants.js';
 export { QUICK_KIND };
 /** A title bar button's key when it has a command rather than an id (the splits). */
 const COMMAND_KEY = 'command:';
-/** The layout switch's name in the + menu, and the setting it flips (Settings › Appearance › Layout). */
+/** The layout switch's name in the + menu. */
 const LAYOUT_SWITCH = 'Normal/Minimal layout';
-const LAYOUT_SETTING = 'interface.layout';
 const { layout } = SETTING_VALUES;
 
 /** The row at the sidebar's foot, the rail's stack of the same buttons, and Minimal's in its strip (index.html). */

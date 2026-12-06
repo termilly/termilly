@@ -16,6 +16,9 @@ const OFF = 'bar-off';
 export const PANE_HEADER = '.pane-header';
 const { paneNames, layout } = SETTING_VALUES;
 
+/** The layout's setting, by its path (Settings › Appearance › Layout, the Quick bar's layout switch). */
+export const LAYOUT_SETTING = 'interface.layout';
+
 /** Whether the window is in Minimal (Settings › Appearance › Layout). */
 export const isMinimal = () => state.settings.interface.layout === layout.minimal;
 
