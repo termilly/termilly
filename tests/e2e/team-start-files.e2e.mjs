@@ -14,6 +14,7 @@ import { makeRepo } from './repo.mjs';
 import { noTour, clickText, until } from './gitsteps.mjs';
 import { menuSteps, START_FILE, MENU_ROW } from './startmenus.mjs';
 
+const SEARCH = '[data-files-search]';
 let repo;
 let app;
 let scratch = '';
@@ -57,7 +58,7 @@ before(async () => {
     const tab = [...state.tabs.values()].find(x => x.view?.term && x.cwd === folder);
     (await t.import('filepanel.js')).toggleFiles(tab);
   }, repo.path);
-  await app.waitFor('.files-item', { text: 'notes.txt' });
+  await app.waitFor(SEARCH);
 });
 
 after(async () => {
@@ -68,13 +69,14 @@ after(async () => {
 
 test('a Markdown file has Start team run with this file after Open in Notepad, a text file has none, and it opens the start page', async () => {
   try {
+    // Found with the panel's search, which looks in the terminal's folder: the tree itself doesn't open down to it here.
+    await app.type(SEARCH, 'notes.txt');
     await onRow('notes.txt', true);
     await app.waitFor(MENU_ROW);
     assert.ok(!(await rows()).includes(START_FILE), 'a .txt file has no Start entry');
     await app.key('.context-menu', 'Escape');
     await until(() => app.eval(t => !t.$('.context-menu:not([hidden])')), 'the menu to close');
-    await onRow('docs', false);
-    await app.waitFor('.files-item', { text: 'plan.md' });
+    await app.type(SEARCH, 'plan.md');
     await onRow('plan.md', true);
     await app.waitFor(MENU_ROW);
     assert.deepEqual((await rows()).slice(0, 2), ['Open in Notepad', START_FILE]);
