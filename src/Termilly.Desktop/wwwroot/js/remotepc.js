@@ -20,6 +20,7 @@ import { showAtSize } from './phone.js';
 import { setDockWorkspaces } from './dock.js';
 import { computerRows, offlineRow } from './workspacelist.js';
 import { kindOf, kindMenu, machineIcon } from './machines.js';
+import { openWaits } from './remoteopens.js';
 
 /** @typedef {import('./protocol.js').PcView} Pc */
 /** @typedef {import('./popups.js').MenuEntry} MenuEntry */
@@ -481,12 +482,11 @@ onHost(HOST.pcAdded, () => {});
 async function manage(pc, args) {
   const answer = await request(PAGE.pcManage, { id: pc.id, args });
   if (answer?.error) showToast({ text: answer.error, state: TOAST.failed });
-  return !answer?.error;
+  return answer;
 }
 
-/** A terminal asked for on a computer from its empty workspace here, shown here once that computer lists it. */
-/** @type {{ pc: string, known: Set<string> } | null} */
-let awaited = null;
+/** Terminals asked for on computers from their empty workspaces here, shown here once each computer lists its own. */
+const waits = openWaits();
 
 /**
  * What a computer's workspace here offers to open (js/emptyworkspace.js): its shells, agents and hosts, or why none.
@@ -511,17 +511,23 @@ export function computerOffer(pcId) {
 export async function openThere(pcId, placeId) {
   const pc = pcs.find(p => p.id === pcId);
   if (!pc) return;
-  awaited = { pc: pc.id, known: new Set(stateOf(pc).terminals.map(t => t.id)) };
-  if (!await manage(pc, { action: MANAGE.open, profile: placeId })) awaited = null;
+  const opened = (await manage(pc, { action: MANAGE.open, profile: placeId }))?.opened;
+  if (!opened) return;
+  waits.add(pc.id, opened);
+  showAwaited(); // its new state may have come before its answer
 }
 
-/** Shows the terminal asked for there, once the computer lists it. */
+/** Shows each terminal asked for there once its computer lists it. */
 function showAwaited() {
-  const pc = awaited && pcs.find(p => p.id === awaited?.pc);
-  const fresh = pc && stateOf(pc).terminals.find(t => !awaited?.known.has(t.id));
-  if (!pc || !fresh) return;
-  awaited = null;
-  openTerminal(pc, fresh.id);
+  /** @param {string} id */
+  const listed = id => {
+    const pc = pcs.find(p => p.id === id);
+    return pc?.online ? stateOf(pc).terminals.map(t => t.id) : [];
+  };
+  for (const w of waits.take(listed)) {
+    const pc = pcs.find(p => p.id === w.pc);
+    if (pc) openTerminal(pc, w.pane);
+  }
 }
 
 /**

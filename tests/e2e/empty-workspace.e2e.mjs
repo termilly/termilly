@@ -2,10 +2,16 @@
 // chips in rows Terminals / Agents / Hosts with the default shell first and its Ctrl+Shift+T, links at the foot, the
 // keys on the default chip; a chip opens a terminal there and the page goes. Screenshots in light and dark, Normal and
 // Minimal. Run with: npm run e2e (on Linux, under Xvfb).
-// Covers: js/emptyworkspace.js js/newkinds.js js/newmenu.js js/panes.js css/emptyworkspace.css
+// Covers: js/emptyworkspace.js js/newkinds.js js/newmenu.js js/panes.js js/filepanel.js css/emptyworkspace.css
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
+import { mkdtemp, mkdir, rm } from 'node:fs/promises';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { startApp } from './harness.mjs';
+
+/** Where the test's folders go: not the system's temp folder, which can hold far too many entries to draw. */
+const OUT = path.join(path.dirname(fileURLToPath(import.meta.url)), 'out');
 
 let app;
 let failed = false;
@@ -33,9 +39,11 @@ const page = () => app.eval(async t => {
     caps: [...(el?.querySelectorAll('.ew-cap') ?? [])].map(c => c.textContent.trim()),
     chips: [...(el?.querySelectorAll('.ew-chip') ?? [])].map(c => c.dataset.ewProfile ?? c.dataset.ewMake),
     first: first?.dataset.ewProfile ?? null,
-    firstKeys: first ? [...first.querySelectorAll('kbd')].map(k => k.textContent) : [],
-    firstKeysShown: shown(first?.querySelector('.ew-keys')),
-    otherKeysShown: [...(el?.querySelectorAll('.ew-chip:not([data-ew-first]) .ew-keys') ?? [])].some(shown),
+    firstKeys: [...(first?.querySelectorAll('.ew-always kbd') ?? [])].map(k => k.textContent),
+    firstKeysShown: shown(first?.querySelector('.ew-always')),
+    firstDigit: [...(first?.querySelectorAll('.ew-keys:not(.ew-always) kbd') ?? [])].map(k => k.textContent),
+    defaultDigit: state.profiles.findIndex(p => p.id === defaultProfile()) + 1,
+    hoverKeysShown: [...(el?.querySelectorAll('.ew-chip:not(:focus) .ew-keys:not(.ew-always)') ?? [])].some(shown),
     links: [...(el?.querySelectorAll('.ew-link') ?? [])].map(l => l.textContent.trim()),
     focused: el?.contains(el.ownerDocument.activeElement) ? el.ownerDocument.activeElement.dataset.ewProfile ?? null : null,
     defaultId: defaultProfile(),
@@ -87,13 +95,14 @@ step('a workspace with no terminals shows its name, the rows of chips and the li
   assert.equal(seen.tabs, 0);
 });
 
-step('the default shell comes first, with its Ctrl+Shift+T always shown; the others only on hover', async () => {
+step('the default shell comes first, with its Ctrl+Shift+T always shown; every digit, its own too, only on hover', async () => {
   const seen = await page();
   assert.equal(seen.first, seen.defaultId);
   assert.equal(seen.chips[0], seen.defaultId);
   assert.deepEqual(seen.firstKeys, ['Ctrl', 'Shift', 'T']);
   assert.equal(seen.firstKeysShown, true);
-  assert.equal(seen.otherKeysShown, false);
+  assert.deepEqual(seen.firstDigit, ['Ctrl', 'Shift', String(seen.defaultDigit)], 'its own digit too, for hover');
+  assert.equal(seen.hoverKeysShown, false, 'digits only on hover');
 });
 
 step('the keys are on the default shell\'s chip once the workspace is in front', async () => {
@@ -111,6 +120,52 @@ step('screenshots: dark and light, Normal and Minimal', async () => {
     await app.screenshot(`empty-${theme}-minimal`);
   }
   await setInterface({ theme: 'dark', layout: 'normal' });
+});
+
+/** The names the Files panel lists now, and whether it's open. */
+const filesNow = () => app.eval(t => ({
+  open: !t.$('.files-panel').hidden,
+  names: t.$$('.files-panel .files-name').map(n => n.textContent.trim()),
+}));
+
+/** Sets the empty workspace's folder, as editing it does. @param {string} folder */
+const setFolder = folder => app.eval(async (t, folder) => {
+  const { state, emit, EVENTS } = await t.import('store.js');
+  state.workspaces.find(w => w.id === state.activeId).cwd = folder;
+  emit(EVENTS.workspaces);
+}, folder);
+
+step('Files shows this computer\'s files at the workspace\'s folder, even with an SSH host as the default, and follows a new folder', async () => {
+  await mkdir(OUT, { recursive: true });
+  const first = await mkdtemp(path.join(OUT, 'empty-ws-'));
+  const second = await mkdtemp(path.join(OUT, 'empty-ws-'));
+  await mkdir(path.join(first, 'alpha-marker'));
+  await mkdir(path.join(second, 'beta-marker'));
+  try {
+    // An SSH host first and the default: a terminal with no profile of its own would count as it, and as a server.
+    await app.eval(async t => {
+      const { state } = await t.import('store.js');
+      state.profiles.unshift({ id: 'fake-ssh', name: 'fake server', description: '', icon: 'ssh', source: 'ssh', tags: [] });
+      state.settings.shells.defaultProfile = 'fake-ssh';
+    });
+    await setFolder(first);
+    await app.click('.ws-layer.active .ew-page [data-ew-link="files"]');
+    await until(filesNow, f => f.open && f.names.includes('alpha-marker'), 'Files did not show the workspace\'s folder');
+    await setFolder(second);
+    await until(filesNow, f => f.open && f.names.includes('beta-marker') && !f.names.includes('alpha-marker'), 'Files did not follow the new folder');
+    await app.screenshot('empty-files');
+    await app.click('.ws-layer.active .ew-page [data-ew-link="files"]');
+    await until(filesNow, f => !f.open, 'Files did not close');
+  } finally {
+    await app.eval(async t => {
+      const { state } = await t.import('store.js');
+      state.profiles.splice(state.profiles.findIndex(p => p.id === 'fake-ssh'), 1);
+      state.settings.shells.defaultProfile = state.profiles[0].id;
+      state.workspaces.find(w => w.id === state.activeId).cwd = null;
+    });
+    await rm(first, { recursive: true, force: true });
+    await rm(second, { recursive: true, force: true });
+  }
 });
 
 step('a chip opens its shell in this workspace, and the page goes', async () => {

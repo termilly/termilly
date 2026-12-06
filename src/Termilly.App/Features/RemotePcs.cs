@@ -190,8 +190,14 @@ internal sealed class RemotePcsHandler(PageChannel page, RemotePcStore store, Ph
     /// <summary>Asks a computer to open or close something there. It says whether it may (its Settings › Remote).</summary>
     private async Task ManageAsync(FromPage.PcManage m)
     {
-        page.Post(new ToPage.PcManaged(m.RequestId, await AskAsync(m).ConfigureAwait(false)));
+        page.Post(await AskAsync(m).ConfigureAwait(false));
     }
+
+    /// <summary>
+    /// The terminal a computer's answer says it opened (js/phonemanage.js open answers with its id), so the asker shows
+    /// that one and no other; null when it opened none, or isn't done.
+    /// </summary>
+    internal static string? OpenedOf(JsonObject answer) => ErrorOf(answer) is null ? answer[Fields.Id].AsText() : null;
 
     /// <summary>
     /// What a computer's answer says went wrong, or null when it's done: done only when it says so (ok is true; every
@@ -200,13 +206,13 @@ internal sealed class RemotePcsHandler(PageChannel page, RemotePcStore store, Ph
     internal static string? ErrorOf(JsonObject answer) =>
         answer[Fields.Ok].AsBool() == true ? null : answer[Fields.Error].AsText() ?? "That didn’t go through.";
 
-    /// <summary>The computer's error, or null when it's done.</summary>
-    private async Task<string?> AskAsync(FromPage.PcManage m)
+    /// <summary>How it went: the computer's error, or none and the terminal it opened, if any.</summary>
+    private async Task<ToPage.PcManaged> AskAsync(FromPage.PcManage m)
     {
         var name = store.List().FirstOrDefault(p => p.Id == m.Id)?.Name ?? "That computer";
         if (!_live.TryGetValue(m.Id, out var live) || live.Socket is not { } socket || JsonNode.Parse(m.Args.GetRawText()) is not JsonObject message)
         {
-            return $"{name} can’t be reached now.";
+            return new(m.RequestId, $"{name} can’t be reached now.");
         }
         message[Fields.Op] = Kinds.Manage;
         await live.Asking.WaitAsync(_stop.Token).ConfigureAwait(false);
@@ -216,11 +222,11 @@ internal sealed class RemotePcsHandler(PageChannel page, RemotePcStore store, Ph
         {
             await PcConnection.SendAsync(socket, live.Gate, message, _stop.Token).ConfigureAwait(false);
             var done = await answer.Task.WaitAsync(AskFor, _stop.Token).ConfigureAwait(false);
-            return ErrorOf(done);
+            return new(m.RequestId, ErrorOf(done), OpenedOf(done));
         }
         catch (Exception e) when (e is WebSocketException or IOException or OperationCanceledException or TimeoutException or ObjectDisposedException)
         {
-            return $"{name} didn’t answer.";
+            return new(m.RequestId, $"{name} didn’t answer.");
         }
         finally
         {

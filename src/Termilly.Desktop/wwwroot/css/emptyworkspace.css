@@ -30,9 +30,9 @@
 .ew-chip:hover, .ew-chip:focus-visible, .ew-chip.ew-default { border-color: color-mix(in srgb, var(--accent) 60%, var(--border)); }
 .ew-chip:hover { background: color-mix(in srgb, var(--accent) 6%, var(--surface)); }
 .ew-chip:focus-visible { outline-offset: 1px; }
-/* Its own keys only while it's hovered or has the keys; the default shell's always. */
+/* A chip's own Ctrl+Shift+digit only while it's hovered or has the keys; the default shell's Ctrl+Shift+T always. */
 .ew-keys { display: none; gap: 2px; margin-left: 2px; }
-.ew-chip:hover .ew-keys, .ew-chip:focus-visible .ew-keys, .ew-default .ew-keys { display: inline-flex; }
+.ew-chip:hover .ew-keys, .ew-chip:focus-visible .ew-keys, .ew-keys.ew-always { display: inline-flex; }
 .ew-keys kbd { margin: 0; }
 .ew-glyph { display: grid; place-items: center; width: 18px; height: 18px; color: var(--muted); }
 .ew-glyph svg, .ew-link svg { width: 16px; height: 16px; stroke-width: 1; }

@@ -36,11 +36,11 @@ const container = byId(WORKSPACE_ID);
  * A chip that opens a profile (or a computer's place): its badge and name, and its keys.
  * @param {Openable} p
  * @param {string} attr data-ew-profile here, data-ew-place on another computer
- * @param {string} keys the keys shown on hover (or always, on the default)
+ * @param {{ always?: string, hover?: string }} keys shown always (the default's Ctrl+Shift+T), and on hover (its digit)
  * @param {boolean} first
  */
 const profileChip = (p, attr, keys, first) => `<button class="ew-chip${first ? ' ew-default' : ''}" ${attr}="${escapeHtml(p.id)}"${first ? ` ${FIRST}` : ''}>
-  ${badgeHtml({ icon: p.icon ?? '' })}<span class="ew-name">${escapeHtml(p.name)}</span>${keys ? `<span class="ew-keys">${keys}</span>` : ''}</button>`;
+  ${badgeHtml({ icon: p.icon ?? '' })}<span class="ew-name">${escapeHtml(p.name)}</span>${keys.always ? `<span class="ew-keys ew-always">${keys.always}</span>` : ''}${keys.hover ? `<span class="ew-keys">${keys.hover}</span>` : ''}</button>`;
 
 /** A chip that does what one of the + menu's entries does. @param {string} make @param {string} icon @param {string} name */
 const makeChip = (make, icon, name) => `<button class="ew-chip" data-ew-make="${make}"><span class="ew-glyph">${icon}</span><span class="ew-name">${escapeHtml(name)}</span></button>`;
@@ -55,7 +55,7 @@ const ROW_HEADINGS = Object.freeze([[KIND.terminals, 'Terminals'], [KIND.agents,
 const rowsHtml = chips => ROW_HEADINGS.map(([kind, heading]) => rowHtml(heading, chips[kind])).join('');
 
 /**
- * This PC's chips, by row: the default shell first with Ctrl+Shift+T, the others with their digit.
+ * This PC's chips, by row: the default shell first with Ctrl+Shift+T, each with its own digit on hover.
  * @param {Workspace} ws
  */
 function localRows(ws) {
@@ -64,7 +64,8 @@ function localRows(ws) {
   /** @param {SessionProfile} p */
   const chip = p => {
     const digit = shortcutDigit(state.profiles, p);
-    return profileChip(p, 'data-ew-profile', p.id === def ? keyHint(KEY_ID.newTerminal) : digit ? keysHtml(`Ctrl Shift ${digit}`) : '', p.id === def);
+    const always = p.id === def ? keyHint(KEY_ID.newTerminal) : '';
+    return profileChip(p, 'data-ew-profile', { always, hover: digit ? keysHtml(`Ctrl Shift ${digit}`) : '' }, p.id === def);
   };
   const agents = [...rows.agents.map(chip), makeChip(MAKE.teamRun, TEAM_ICON, 'Start a team run')];
   if (ws.cwd) agents.push(makeChip(MAKE.worktree, ICONS.git, 'Agent in worktree'));
@@ -79,7 +80,7 @@ function computerRows(pcId) {
   const offer = computerOffer(pcId);
   if (offer.why) return `<p class="ew-why">${escapeHtml(offer.why)}</p>`;
   const rows = launcherRows(offer.places, null);
-  const chip = (/** @type {Openable} */ p) => profileChip(p, 'data-ew-place', '', false);
+  const chip = (/** @type {Openable} */ p) => profileChip(p, 'data-ew-place', {}, false);
   return rowsHtml({ terminals: rows.terminals.map(chip), agents: rows.agents.map(chip), hosts: rows.hosts.map(chip) });
 }
 
