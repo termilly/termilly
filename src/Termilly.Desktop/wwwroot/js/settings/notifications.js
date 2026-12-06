@@ -98,6 +98,7 @@ const NOTIFICATIONS = {
   html: () => group('Show notifications when', row('Agent needs you', '', toggle('notifications.needsInput'), { keywords: 'notification toast agent waits permission input attention' })
       + row('Agent stopped with an error', '', toggle('notifications.error'), { keywords: 'notification toast error' })
       + row('Agent finished', '', toggle('notifications.done'), { keywords: 'notification toast done finished' }))
+    + group('Notification center', row('Skip terminals in view', 'Nothing from a terminal you’re looking at.', toggle('notifications.skipInView'), { keywords: 'notification center inbox visible selected focused terminal in view skip' }))
     + group('Shortcut', row('Next terminal that needs you, from any app', takenChords.has(JUMP_CHORD)
         ? '<span class="warn">Another app uses Ctrl Alt J. Inside Termilly, Ctrl Shift J works.</span>'
         : 'Ctrl Alt J, bringing Termilly forward. Inside it: Ctrl Shift J.',

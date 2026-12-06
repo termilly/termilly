@@ -378,6 +378,8 @@ internal sealed record NotificationSettings
     public bool JumpHotkey { get; init; }
     /// <summary>The notification center opens when something needs the user or fails; off, only its button flashes.</summary>
     public bool OpenCenter { get; init; }
+    /// <summary>News from a terminal the user is looking at stays out of the notification center (js/inbox.js).</summary>
+    public bool SkipInView { get; init; }
     /// <summary>The sound (wwwroot/sounds, js/sounds.js) when an agent needs the user or wants attention; Off by choosing none.</summary>
     public string SoundNeedsInput { get; init; } = SettingValues.Sound.Ping1;
     public string SoundError { get; init; } = SettingValues.Sound.None;

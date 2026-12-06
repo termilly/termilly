@@ -7,7 +7,7 @@
 
 import { HOST, PAGE } from './protocol.js';
 import { onHost, send } from './host.js';
-import { state, on, emit, persist, tabTitle, EVENTS } from './store.js';
+import { state, on, emit, persist, tabTitle, isInView, getSetting, EVENTS } from './store.js';
 import { countText } from './ui.js';
 import { focusedTab } from './panes.js';
 import { arriveAt } from './arrived.js';
@@ -15,7 +15,7 @@ import { AGENT_STATE, TEAM_INBOX } from './constants.js';
 import { byId, find, TOOL_COUNT } from './dom.js';
 import { allQuestions, clearQuestions, watchQuestions, waitingQuestions, QUESTION_STATUS } from './questions.js';
 import { asksPermission, noteKey, withoutAnswered } from './inboxanswered.js';
-import { STATUS, statusOf, addRow, seenWhere, openedWhere, keepCleared, savedRows } from './inboxhistory.js';
+import { STATUS, statusOf, inViewSkipped, addRow, seenWhere, openedWhere, keepCleared, savedRows } from './inboxhistory.js';
 import { teamEvents, isHistoryAsk } from './teamevents.js';
 import { liveRuns, needsYou, runById, goalAsk, teams } from './teamstate.js';
 import { nameOf } from './teamviews.js';
@@ -48,6 +48,9 @@ const watchers = new Set();
 let quietTeams = false;
 /** Whether the saved history is in (restoreHistory): until then nothing is saved, so it isn't written over. */
 let restored = false;
+
+/** On: news from a terminal the user is looking at stays out (Settings › Notifications). */
+const SKIP_IN_VIEW_SETTING = 'notifications.skipInView';
 
 /** The count the taskbar button shows (0: none). */
 let badge = 0;
@@ -192,6 +195,7 @@ function take(tab) {
   const status = statusOf(tab.agent.state, !!tab.team);
   const key = noteKey(tab);
   if (!status || cleared.has(key) || asks.some(n => n.key === key) || history.some(n => n.key === key)) return;
+  if (getSetting(SKIP_IN_VIEW_SETTING) && inViewSkipped(status, { inView: isInView(tab), unread: !!tab.agent.unread })) return;
   const note = noteOf(tab, status);
   if (status === STATUS.needs) asks = [note, ...asks.filter(n => n.tabId !== tab.id)];
   else keep(addRow(history, note));
