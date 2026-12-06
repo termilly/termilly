@@ -55,6 +55,17 @@ test('once measured, the circles take the worked-out line height; the tick keeps
   assert.match(rule, /text-align: center;/);
 });
 
+test('a circle leans back by half its first digit\'s left bearing less its last digit\'s right one', async () => {
+  const { countCircleHtml, COUNT_KIND } = await import('../../src/Termilly.Desktop/wwwroot/js/countcircles.js');
+  assert.equal(countCircleHtml(COUNT_KIND.needs, 12, '12 need you'),
+    '<span class="tm-need" style="--count-shift: calc((var(--count-lsb-1, 0px) - var(--count-rsb-2, 0px)) / 2)" title="12 need you">12</span>');
+  assert.equal(countCircleHtml(COUNT_KIND.done, 7), '<span class="tm-done" style="--count-shift: calc((var(--count-lsb-7, 0px) - var(--count-rsb-7, 0px)) / 2)">7</span>');
+  const teams = await cssOf('teams.css');
+  const rule = ruleOf(teams, ':root[data-count-centre="measured"] :is(.tm-need, .tm-done:not([role="img"]))');
+  // Ink right of the middle (a positive shift) takes padding from the left and gives it to the right.
+  assert.match(rule, /padding: 0 calc\(4px \+ var\(--count-shift, 0px\)\) 0 calc\(4px - var\(--count-shift, 0px\)\);/);
+});
+
 test('without a page to measure, nothing is switched', async () => {
   const { applyCountCentre, COUNT_CENTRE_ATTR } = await import('../../src/Termilly.Desktop/wwwroot/js/countcircles.js');
   const attrs = new Map();

@@ -68,10 +68,11 @@ body.detached-window > .team-page { position: static; border: 0; border-radius: 
 /* What's done: a count (the notification center's Done tab) or a done run's tick, as needs you's but green. */
 .tm-done { background: var(--ok); color: var(--on-ok); }
 .tm-done[role="img"] { width: 16px; padding: 0; }
-/* A number centred by its line box sits off by the font's ascent and descent: js/countcircles.js works out, from the
-   font, the line height that puts the digits' ink in the middle. Until it has, the grid's centring above stays; the
-   tick (role=img) is a drawing, centred by the grid. */
-:root[data-count-centre="measured"] :is(.tm-need, .tm-done:not([role="img"])) { display: inline-block; box-sizing: border-box; line-height: var(--count-line); text-align: center; }
+/* A number centred by its line box sits off by the font's ascent and descent, and by its digits' side bearings:
+   js/countcircles.js works out, from the font, the line height that puts the digits' ink in the middle, and how far
+   each circle's ink leans (--count-shift), which the padding takes back. Until it has, the grid's centring above
+   stays; the tick (role=img) is a drawing, centred by the grid. */
+:root[data-count-centre="measured"] :is(.tm-need, .tm-done:not([role="img"])) { display: inline-block; box-sizing: border-box; line-height: var(--count-line); text-align: center; padding: 0 calc(4px + var(--count-shift, 0px)) 0 calc(4px - var(--count-shift, 0px)); }
 .tm-done svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
 .tm-progress { display: inline-flex; align-items: center; gap: 5px; color: var(--muted); font-size: 11px; flex: none; }
 .tm-progress i { width: 26px; height: 3px; border-radius: 2px; background: var(--border-strong); overflow: hidden; }

@@ -1,22 +1,46 @@
 // @ts-check
-// Centres the numbers in the yellow Needs you and green Done circles (css/teams.css) on their digits. A number
-// centred by its line box sits off by the font's ascent and descent, so the line height that puts the digits (lining
-// figures: one cap high, on the baseline) in the middle is found here, in the font the circles use, by letting the
-// engine lay out a hidden circle: its own rounding of the baseline is then the one the circles get. The same in every
-// engine; text-box trimming would do it in CSS alone, but older WebKitGTK lacks it.
+// The numbers in the yellow Needs you and green Done circles (css/teams.css), centred on their digits' ink rather
+// than on the font's box.
+// Up and down: a number centred by its line box sits off by the font's ascent and descent, so the line height that
+// puts the digits (lining figures: one cap high, on the baseline) in the middle is found by letting the engine lay out
+// a hidden circle: its own rounding of the baseline is then the one the circles get.
+// Across: a digit's ink sits off-centre in its advance (a "1" leans left), so each circle shifts by half the difference
+// between its first digit's left side bearing and its last digit's right one, read from a canvas per font.
+
+import { CANVAS_2D } from './dom.js';
 
 /** The root attribute that switches the circles to the found line height, and the variable that carries it. */
 export const COUNT_CENTRE_ATTR = 'data-count-centre';
 export const COUNT_CENTRE_MEASURED = 'measured';
 export const COUNT_LINE_VAR = '--count-line';
+/** Per digit, on the root: its left and right side bearings in px (the variable's name ends in the digit). */
+export const COUNT_LEFT_VAR = '--count-lsb-';
+export const COUNT_RIGHT_VAR = '--count-rsb-';
+/** Per circle: how far its digits' ink sits right of the middle (css/teams.css pads it back). */
+export const COUNT_SHIFT_VAR = '--count-shift';
 /** The circles' height in px (css/teams.css .tm-need, .tm-done). */
 export const COUNT_CIRCLE_PX = 16;
+/** The two kinds of circle: what needs the user, in yellow, and what's done, in green. */
+export const COUNT_KIND = Object.freeze({ needs: 'tm-need', done: 'tm-done' });
 
-const COUNT_CLASS = 'tm-need';
+const DIGITS = '0123456789';
 const CAP_UNIT = '1cap';
+/** The capital a canvas measures for the cap height, and how large a canvas draws text to measure it precisely. */
+const CAPITAL = 'H';
+const CANVAS_FONT_PX = 100;
 /** Line heights tried either side of the worked-out one, a quarter pixel apart: the engines snap the baseline. */
 const TRY_STEP_PX = 0.25;
 const TRY_STEPS = 6;
+
+/**
+ * A count circle: `count` in a circle of `kind`, its ink centred across by the measured bearings (none until measured).
+ * @param {string} kind a COUNT_KIND @param {number | string} count @param {string} [title] plain text, no markup
+ */
+export function countCircleHtml(kind, count, title = '') {
+  const text = String(count);
+  const shift = `calc((var(${COUNT_LEFT_VAR}${text[0]}, 0px) - var(${COUNT_RIGHT_VAR}${text.at(-1)}, 0px)) / 2)`;
+  return `<span class="${kind}" style="${COUNT_SHIFT_VAR}: ${shift}"${title ? ` title="${title}"` : ''}>${text}</span>`;
+}
 
 /**
  * The line height that would put digits `capHeight` high in the middle of the circle, for an engine whose baseline
@@ -44,50 +68,107 @@ export function nearestLine(tries, baselineFor, target) {
 }
 
 /**
- * A hidden circle in `doc`, laid out like the real ones, that reports its cap height and where its baseline falls.
- * @param {Document} doc
+ * Reads the cap height of the circles' font, px. The cap unit gives the engine's own figure; where it's missing
+ * (older WebKitGTK) a canvas measures a capital. Canvas text ignores the page's lining-figure setting, so it measures
+ * a letter, not digits: lining digits stand as tall as capitals.
+ * @typedef {(doc: Document, circle: HTMLElement) => number | null} CapMeasure
  */
+
+/** @type {CapMeasure} */
+export function capByUnit(doc, circle) {
+  const cap = doc.createElement('i');
+  cap.style.cssText = `display:inline-block;width:0;height:${CAP_UNIT};`;
+  circle.append(cap);
+  const height = cap.getBoundingClientRect().height;
+  cap.remove();
+  return height;
+}
+
+/**
+ * A canvas drawing in `circle`'s font at CANVAS_FONT_PX, and the factor back to its real size; null without canvas text.
+ * @param {Document} doc @param {HTMLElement} circle
+ */
+function canvasFor(doc, circle) {
+  const style = doc.defaultView?.getComputedStyle(circle);
+  const context = doc.createElement('canvas').getContext(CANVAS_2D);
+  if (!style || !context) return null;
+  context.font = `${style.fontStyle} ${style.fontWeight} ${CANVAS_FONT_PX}px ${style.fontFamily}`;
+  return { context, scale: parseFloat(style.fontSize) / CANVAS_FONT_PX };
+}
+
+/** @type {CapMeasure} */
+export function capByCanvas(doc, circle) {
+  const canvas = canvasFor(doc, circle);
+  return canvas ? canvas.context.measureText(CAPITAL).actualBoundingBoxAscent * canvas.scale : null;
+}
+
+/** How this engine's cap height is read. @param {Document} doc @returns {CapMeasure} */
+export const capMeasureFor = doc => (doc.defaultView?.CSS?.supports('height', CAP_UNIT) ? capByUnit : capByCanvas);
+
+/**
+ * Each digit's side bearings in `circle`'s font, px: the room between its ink and its advance on the left and right.
+ * @param {Document} doc @param {HTMLElement} circle @returns {{ left: number, right: number }[] | null}
+ */
+export function digitBearings(doc, circle) {
+  const canvas = canvasFor(doc, circle);
+  if (!canvas) return null;
+  return [...DIGITS].map(digit => {
+    const m = canvas.context.measureText(digit);
+    return { left: m.actualBoundingBoxLeft * -canvas.scale, right: (m.width - m.actualBoundingBoxRight) * canvas.scale };
+  });
+}
+
+/** A hidden circle in `doc`, laid out like the real ones, with a mark on its baseline. @param {Document} doc */
 function makeProbe(doc) {
   const circle = doc.createElement('span');
-  circle.className = COUNT_CLASS;
+  circle.className = COUNT_KIND.needs;
   circle.style.cssText = 'position:absolute;left:-9999px;top:0;visibility:hidden;display:inline-block;box-sizing:border-box;padding:0;';
-  const cap = doc.createElement('i');
-  cap.style.cssText = `display:inline-block;width:0;height:${CAP_UNIT};vertical-align:baseline;`;
-  circle.append('0', cap);
+  const mark = doc.createElement('i');
+  mark.style.cssText = 'display:inline-block;width:0;height:0;vertical-align:baseline;';
+  circle.append('0', mark);
   doc.body.append(circle);
   return {
-    capHeight: () => cap.getBoundingClientRect().height,
+    circle,
     /** @param {number} line */
     baselineAt(line) {
       circle.style.lineHeight = `${line}px`;
-      return cap.getBoundingClientRect().bottom - circle.getBoundingClientRect().top;
+      return mark.getBoundingClientRect().bottom - circle.getBoundingClientRect().top;
     },
-    remove: () => circle.remove(),
   };
 }
 
-/** The line height that centres the circles' digits in `doc`, or null where the engine has no cap unit. @param {Document} doc */
-export function findCountLine(doc) {
-  if (!doc.defaultView?.CSS?.supports('height', CAP_UNIT)) return null;
-  const probe = makeProbe(doc);
-  try {
-    const capHeight = probe.capHeight();
-    const first = countLineHeight(capHeight, probe.baselineAt(COUNT_CIRCLE_PX));
-    const tries = Array.from({ length: 2 * TRY_STEPS + 1 }, (_, i) => first + (i - TRY_STEPS) * TRY_STEP_PX);
-    return nearestLine(tries, line => probe.baselineAt(line), targetBaseline(capHeight));
-  } finally {
-    probe.remove();
-  }
+/**
+ * The line height that centres digits `capHeight` high in `probe`'s circle, as the engine snaps its baseline.
+ * @param {ReturnType<typeof makeProbe>} probe @param {number} capHeight
+ */
+function findLine(probe, capHeight) {
+  const first = countLineHeight(capHeight, probe.baselineAt(COUNT_CIRCLE_PX));
+  const tries = Array.from({ length: 2 * TRY_STEPS + 1 }, (_, i) => first + (i - TRY_STEPS) * TRY_STEP_PX);
+  return nearestLine(tries, line => probe.baselineAt(line), targetBaseline(capHeight));
 }
 
-/** Switches the circles in `doc` to the line height that centres their digits (or back to the grid's centring). @param {Document} doc */
-export function applyCountCentre(doc) {
+/**
+ * Centres the circles' digits in `doc`: up and down by the line height, across by the digits' bearings. When the cap
+ * height can't be read the circles keep the grid's centring.
+ * @param {Document} doc @param {CapMeasure} [measureCap]
+ */
+export function applyCountCentre(doc, measureCap = capMeasureFor(doc)) {
   if (!doc.body) return;
-  const line = findCountLine(doc);
   const root = doc.documentElement;
-  if (line === null) { root.removeAttribute(COUNT_CENTRE_ATTR); root.style.removeProperty(COUNT_LINE_VAR); return; }
-  root.style.setProperty(COUNT_LINE_VAR, `${line}px`);
-  root.setAttribute(COUNT_CENTRE_ATTR, COUNT_CENTRE_MEASURED);
+  const probe = makeProbe(doc);
+  try {
+    const capHeight = measureCap(doc, probe.circle);
+    const bearings = digitBearings(doc, probe.circle);
+    for (const [digit, sides] of (bearings ?? []).entries()) {
+      root.style.setProperty(`${COUNT_LEFT_VAR}${digit}`, `${sides.left}px`);
+      root.style.setProperty(`${COUNT_RIGHT_VAR}${digit}`, `${sides.right}px`);
+    }
+    if (!capHeight) { root.removeAttribute(COUNT_CENTRE_ATTR); root.style.removeProperty(COUNT_LINE_VAR); return; }
+    root.style.setProperty(COUNT_LINE_VAR, `${findLine(probe, capHeight)}px`);
+    root.setAttribute(COUNT_CENTRE_ATTR, COUNT_CENTRE_MEASURED);
+  } finally {
+    probe.circle.remove();
+  }
 }
 
 /** Centres the circles now and again whenever a font finishes loading (the app font may arrive after the page). @param {Document} doc */
