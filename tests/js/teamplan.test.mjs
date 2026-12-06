@@ -128,3 +128,11 @@ test('the change field, Send, Abort and Approve the plan come right below the la
   const bare = planViewHtml(run({ planLeftOut: [], planQuestions: [] }), item, () => '');
   assert.ok(bare.indexOf('tm-plan-foot') > bare.indexOf('js/notepadexport.js'), 'after the tasks when nothing follows them');
 });
+
+test('a team without an Orchestrator has no one to send a change to: no change field or Send, Abort and Approve stay', () => {
+  const html = planViewHtml(run({ members: [{ id: 'b1', role: 'builder', name: 'Builder 1' }] }), item, () => '');
+  assert.doesNotMatch(html, /data-tm="aboutPlan"/);
+  assert.doesNotMatch(html, /A change, or a question/);
+  for (const words of ['Abort', 'Approve the plan']) assert.ok(html.includes(words), `missing: ${words}`);
+  assert.match(planViewHtml(run(), item, () => ''), /data-tm="aboutPlan"/, 'with an Orchestrator the field stays');
+});
