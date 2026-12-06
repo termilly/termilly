@@ -22,6 +22,7 @@ internal static class TeamDiff
 /// </summary>
 internal sealed class TeamFinishGit(LocalGit git, IProcessRunner runner, LocalGitRunner gitRunner, IGitHub github) : ITeamFinish
 {
+    private readonly MergeSetAside _setAside = new(git);
     /// <summary>merge-tree's answer when the branches conflict; git failing (a branch missing) gives it too, but writes no tree.</summary>
     private const int Conflicts = 1;
     /// <summary>The merge's first parent: your branch as it was.</summary>
@@ -63,7 +64,7 @@ internal sealed class TeamFinishGit(LocalGit git, IProcessRunner runner, LocalGi
         var tried = runner.Run(new ProcessRequest(GitCommands.Program, [MergeTree, WriteTree, GitCommands.NameOnly, NoMessages, baseBranch, teamBranch]) { WorkingDirectory = repo });
         return tried.ExitCode switch
         {
-            0 => new MergeCheck(true, ""),
+            0 => new MergeCheck(true, _setAside.Clashing(repo, baseBranch, teamBranch) is { Count: > 0 } aside ? MergeSetAside.Note(aside) : ""),
             Conflicts when tried.Text.Length > 0 => new MergeCheck(false, $"It conflicts with {baseBranch}: resolve the conflicts, or open a pull request.", ConflictedFiles(tried.Text)),
             _ => new MergeCheck(false, $"{CantTell}{GitFailure.Reason(tried) ?? tried.ExitCode.ToString(System.Globalization.CultureInfo.InvariantCulture)}"),
         };
@@ -76,24 +77,35 @@ internal sealed class TeamFinishGit(LocalGit git, IProcessRunner runner, LocalGi
             throw new TeamRuleException(why);
         }
         var before = Head(repo);
-        try
-        {
-            git.Text(repo, GitCommands.Merge, NoFastForward, KeepIgnored, Message, message, teamBranch);
-        }
-        catch (IOException)
-        {
-            if (Worktrees.InMerge(git, repo))
-            {
-                TryAbort(repo); // only the merge this started: one of yours was refused before it
-            }
-            throw;
-        }
+        _setAside.Around(repo, before, _setAside.Clashing(repo, baseBranch, teamBranch), $"Termilly: set aside to merge {teamBranch}",
+            () => MergeNow(repo, teamBranch, message));
         var merged = Head(repo);
         if (merged != before && git.Text(repo, GitCommands.RevParse, merged + FirstParent) != before)
         {
             throw new IOException($"{baseBranch} moved while it merged: check it by hand.");
         }
         return new MergeResult(baseBranch, before, merged);
+    }
+
+    /// <summary>The merge itself; a merge it started and git stopped is aborted, and git's refusal told in our words.</summary>
+    private void MergeNow(string repo, string teamBranch, string message)
+    {
+        try
+        {
+            git.Text(repo, GitCommands.Merge, NoFastForward, KeepIgnored, Message, message, teamBranch);
+        }
+        catch (IOException e)
+        {
+            if (Worktrees.InMerge(git, repo))
+            {
+                TryAbort(repo); // only the merge this started: one of yours was refused before it
+            }
+            if (MergeRefusals.Words(e.Message) is { } words)
+            {
+                throw new TeamRuleException(words);
+            }
+            throw;
+        }
     }
 
     /// <summary>merge-tree --name-only's answer: the tree, then the files that conflict, one a line, until an empty line.</summary>
@@ -220,6 +232,7 @@ internal sealed class TeamFinishGit(LocalGit git, IProcessRunner runner, LocalGi
         NotCheckedOut(repo, baseBranch)
         ?? (Worktrees.InMerge(git, repo) ? "Your folder is in the middle of a merge: finish it or abort it first." : null)
         ?? (AddedNotCommitted(repo) is { } added ? $"Your folder has changes added to git that aren't committed ({added}): commit or stash them to merge." : null)
+        ?? (_setAside.DeletedByTeam(repo, baseBranch, teamBranch) is { } gone ? $"The team deletes {gone}, which you changed and haven't committed: commit yours to merge, or open a pull request." : null)
         ?? (WouldOverwrite(repo, baseBranch, teamBranch) is { } file ? $"The team added {file}, and your folder has its own {file}, which git ignores: move yours away to merge, or open a pull request." : null);
 
     /// <summary>

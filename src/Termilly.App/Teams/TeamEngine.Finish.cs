@@ -37,11 +37,17 @@ internal sealed partial class TeamEngine
             plan = StartFinish(run, choice);
             steps = [.. run.Finish!.Steps.Select(s => s.Kind)];
         });
+        RunSteps(runId, plan!, steps);
+    });
+
+    /// <summary>The steps in turn until one fails; then the finish has ended.</summary>
+    private void RunSteps(string runId, FinishPlan plan, List<string> steps)
+    {
         try
         {
             foreach (var kind in steps)
             {
-                if (!RunStep(runId, plan!, kind))
+                if (!RunStep(runId, plan, kind))
                 {
                     break;
                 }
@@ -52,18 +58,55 @@ internal sealed partial class TeamEngine
             // Even when a step threw something unforeseen: the page then shows what was done, and Close the run works.
             Change(runId, run => run.Finish!.Ended = true);
         }
+    }
+
+    /// <summary>
+    /// Try again, once you fixed what stopped it: a finish whose first step failed goes back to the summary's choices;
+    /// one that got past a step runs again from the step that failed, the steps done before it left done.
+    /// </summary>
+    public Task FinishAgainAsync(string runId) => Task.Run(() =>
+    {
+        FinishPlan? plan = null;
+        List<string> steps = [];
+        Change(runId, run =>
+        {
+            if (run.Finish is not { Ended: true } ended || !ended.Steps.Any(s => s.State == FinishStepStates.Failed))
+            {
+                throw new TeamRuleException("Only a finish that failed can be tried again.");
+            }
+            if (ended.Undone)
+            {
+                throw new TeamRuleException("The merge was undone, so the rest of the finish doesn't run: close the run.");
+            }
+            if (!ended.Steps.Any(s => s.State == FinishStepStates.Done))
+            {
+                run.Finish = null;
+                run.State = RunStates.Running;
+                return;
+            }
+            plan = PlanOf(run, ended.Choice);
+            foreach (var step in ended.Steps.Where(s => s.State is FinishStepStates.Failed or FinishStepStates.Skipped))
+            {
+                step.State = FinishStepStates.Waiting;
+                step.Text = FinishWords.Waiting(step.Kind, plan);
+                step.Detail = "";
+                steps.Add(step.Kind);
+            }
+            ended.Ended = false;
+        });
+        if (plan is not null)
+        {
+            RunSteps(runId, plan, steps);
+        }
     });
 
-    /// <summary>Try again: a finish whose first step failed (nothing done yet) goes back to the summary's choices.</summary>
-    public void FinishAgain(string runId) => Change(runId, run =>
-    {
-        if (run.Finish is not { Ended: true } ended || ended.Steps.Any(s => s.State == FinishStepStates.Done) || !ended.Steps.Any(s => s.State == FinishStepStates.Failed))
-        {
-            throw new TeamRuleException("Only a finish that failed before doing anything can be tried again.");
-        }
-        run.Finish = null;
-        run.State = RunStates.Running;
-    });
+    /// <summary>What finishing the run works with: where things are, what it says and which branches and folders are its.</summary>
+    private FinishPlan PlanOf(TeamRun run, FinishChoice choice) => new(
+        run.Folder, run.LandingFolder, run.BaseBranch, run.TeamBranch, run.Name, SummaryMarkdown.Of(run), [.. TodoTasksOf(run)],
+        FoldersOf(run),
+        $"{SummaryFolder}/{clock.GetUtcNow().ToString(FileDate, CultureInfo.InvariantCulture)}-{run.TeamBranch[(run.TeamBranch.LastIndexOf('/') + 1)..]}{MarkdownExtension}",
+        [.. run.Tasks.Where(t => t.Branch is not null && t.Folder is not null).Select(t => new TaskBranch(t.Branch!, t.Folder!))],
+        choice.Changes == FinishChanges.Merge);
 
     private FinishPlan StartFinish(TeamRun run, FinishChoice choice)
     {
@@ -83,17 +126,12 @@ internal sealed partial class TeamEngine
         run.State = RunStates.Finished;
         CloseTerminals(run);
         Close(run, InboxKinds.Goal, null, "Finished");
-        var todo = TodoTasksOf(run).ToList();
-        var plan = new FinishPlan(run.Folder, run.LandingFolder, run.BaseBranch, run.TeamBranch, run.Name, SummaryMarkdown.Of(run), todo,
-            FoldersOf(run),
-            $"{SummaryFolder}/{clock.GetUtcNow().ToString(FileDate, CultureInfo.InvariantCulture)}-{run.TeamBranch[(run.TeamBranch.LastIndexOf('/') + 1)..]}{MarkdownExtension}",
-            [.. run.Tasks.Where(t => t.Branch is not null && t.Folder is not null).Select(t => new TaskBranch(t.Branch!, t.Folder!))],
-            choice.Changes == FinishChanges.Merge);
+        var plan = PlanOf(run, choice);
         IEnumerable<string> kinds =
         [
             .. choice.SaveSummary ? [FinishStepKinds.Save] : Array.Empty<string>(),
             choice.Changes,
-            .. choice.TickTodo && todo.Count > 0 ? [FinishStepKinds.Todo] : Array.Empty<string>(),
+            .. choice.TickTodo && plan.Todo.Count > 0 ? [FinishStepKinds.Todo] : Array.Empty<string>(),
             .. choice.RemoveWorktrees ? [FinishStepKinds.Worktrees] : Array.Empty<string>(),
             // A branch checked out in a worktree can't go: only after the worktrees do.
             .. choice.RemoveWorktrees && choice.DeleteBranches ? [FinishStepKinds.Branches] : Array.Empty<string>(),

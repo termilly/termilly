@@ -352,7 +352,7 @@ public sealed partial class TeamEngineTests
         _finish.MergeThrows = new IOException("Your local changes would be overwritten by merge");
         await _engine.FinishAsync(run.Id, Choice());
 
-        _engine.FinishAgain(run.Id);
+        await _engine.FinishAgainAsync(run.Id);
 
         Assert.Null(run.Finish);
         _finish.MergeThrows = null;
@@ -411,13 +411,42 @@ public sealed partial class TeamEngineTests
     }
 
     [Fact]
-    public async Task A_finish_that_got_past_a_step_isnt_tried_again()
+    public async Task A_finish_that_failed_after_a_step_tries_again_from_the_step_that_failed()
+    {
+        var run = await Summed();
+        _finish.MergeThrows = new IOException("Your local changes would be overwritten by merge");
+        await _engine.FinishAsync(run.Id, Choice(save: true));
+        _finish.MergeThrows = null;
+        _finish.Log.Clear();
+
+        await _engine.FinishAgainAsync(run.Id);
+
+        // The summary was saved already: only the merge and what came after it run again.
+        Assert.DoesNotContain(_finish.Log, l => l.StartsWith("save", StringComparison.Ordinal));
+        Assert.Contains(_finish.Log, l => l.StartsWith("merge", StringComparison.Ordinal));
+        Assert.All(run.Finish!.Steps, s => Assert.Equal(FinishStepStates.Done, s.State));
+        Assert.True(run.Finish.Ended);
+        Assert.Equal("merge1", run.Finish.MergeCommit);
+    }
+
+    [Fact]
+    public async Task A_finish_whose_merge_you_undid_isnt_tried_again()
     {
         var run = await Summed();
         _git.RemoveThrows = new IOException("in use");
         await _engine.FinishAsync(run.Id, Choice());
+        _engine.UndoMerge(run.Id);
 
-        Assert.Throws<TeamRuleException>(() => _engine.FinishAgain(run.Id));
+        await Assert.ThrowsAsync<TeamRuleException>(() => _engine.FinishAgainAsync(run.Id));
+    }
+
+    [Fact]
+    public async Task A_finish_that_did_all_it_could_isnt_tried_again()
+    {
+        var run = await Summed();
+        await _engine.FinishAsync(run.Id, Choice());
+
+        await Assert.ThrowsAsync<TeamRuleException>(() => _engine.FinishAgainAsync(run.Id));
     }
 
     [Fact]

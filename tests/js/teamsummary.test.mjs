@@ -49,11 +49,22 @@ test('when it can\'t merge, it says why and a pull request is picked instead', (
   assert.doesNotMatch(html, new RegExp(`value="${FINISH_CHANGES.merge}" disabled`));
 });
 
-test('a finish whose first step failed offers Try again; one past a step doesn\'t', () => {
+test('a finish that failed offers Try again, at its first step or past one; one that did all it could doesn\'t', () => {
   const failedAt = (/** @type {string[]} */ states) => run({ state: 'finished', finish: { ended: true, undone: false, mergeCommit: null,
     steps: states.map(st => step(FINISH_STEP_KIND.merge, st, 'Merge into main')) } });
   assert.ok(summaryHtml(failedAt([FINISH_STEP_STATE.failed, FINISH_STEP_STATE.skipped]), defaultChoice(run())).includes('Try again'));
-  assert.ok(!summaryHtml(failedAt([FINISH_STEP_STATE.done, FINISH_STEP_STATE.failed]), defaultChoice(run())).includes('Try again'));
+  assert.ok(summaryHtml(failedAt([FINISH_STEP_STATE.done, FINISH_STEP_STATE.failed]), defaultChoice(run())).includes('Try again'));
+  assert.ok(!summaryHtml(failedAt([FINISH_STEP_STATE.done, FINISH_STEP_STATE.done]), defaultChoice(run())).includes('Try again'));
+  const undone = failedAt([FINISH_STEP_STATE.done, FINISH_STEP_STATE.failed]);
+  undone.finish = { ...undone.finish, undone: true };
+  assert.ok(!summaryHtml(undone, defaultChoice(run())).includes('Try again'));
+});
+
+test('a merge that sets your changes aside says so under Merge and on the goal card', () => {
+  const note = 'Your changes that aren\'t committed in base.css are set aside for the merge and put back.';
+  const r = run({ summary: { ...run().summary, merge: { ok: true, why: note } } });
+  assert.ok(summaryHtml(r, defaultChoice(r)).includes('set aside for the merge'));
+  assert.ok(goalDetailsHtml(r).includes('set aside for the merge'));
 });
 
 test('a goal that isn\'t met says so first', () => {

@@ -147,7 +147,7 @@ function choiceHtml(run, choice) {
   const branchesSub = choice.changes === FINISH_CHANGES.merge ? 'Once their work is merged' : `Only the members': ${team} is kept`;
   return `<div class="tm-sum-lab">Where the changes are</div>
     <p class="tm-fin-where">On <b>${team}</b>, ${count(commits, 'task')}. Your branch <b>${base}</b> doesn't have them yet. Nothing is pushed.</p>
-    ${option(FINISH_CHANGES.merge, `Merge into ${base}`, merge && !merge.ok ? escapeHtml(merge.why) : 'No conflicts. Nothing is pushed.', mergeHeld(run))}
+    ${option(FINISH_CHANGES.merge, `Merge into ${base}`, merge?.why ? escapeHtml(merge.why) : 'No conflicts. Nothing is pushed.', mergeHeld(run))}
     ${resolveHtml(run)}
     ${option(FINISH_CHANGES.pullRequest, 'Open a pull request', `Pushes ${team} to GitHub, the summary as its description`)}
     ${option(FINISH_CHANGES.keep, 'Keep the branch', 'Merge it later yourself')}
@@ -169,8 +169,8 @@ function stepsHtml(finish) {
     ? `<p class="tm-fin-undo">Changed your mind? <button class="link-btn" data-tm="${TEAM_ACTION.undoMerge}">Undo the merge</button> works until you push.</p>` : '';
   const pr = finish.pullRequestUrl ? `<button class="btn small" data-tm="${SUMMARY_ACT.openPr}" data-url="${escapeHtml(finish.pullRequestUrl)}">Open on GitHub</button>` : '';
   const act = finish.ended ? `<button class="btn${failed ? '' : ' primary'}" data-tm="${TEAM_ACTION.closeRun}">Close the run</button>` : '<button class="btn primary" disabled>Finishing</button>';
-  // Nothing done yet (the first step failed): it can be tried again once you fixed what stopped it.
-  const again = finish.ended && failed && !finish.steps.some(s => s.state === FINISH_STEP_STATE.done)
+  // Once you fixed what stopped it: nothing done yet, back to the choices; past a step, on from the one that failed.
+  const again = finish.ended && failed && !finish.undone
     ? `<button class="btn primary" data-tm="${TEAM_ACTION.finishAgain}">Try again</button>` : '';
   return `<div class="tm-sum-lab">${title}</div>${finish.steps.map(stepHtml).join('')}${undo}
     <div class="tm-fin-acts">${pr}${act}${again}</div>`;
@@ -195,7 +195,7 @@ export function goalDetailsHtml(run) {
     run.check && run.checkedAt ? `<b>${escapeHtml(run.check)}</b> passed ${timeOf(run.checkedAt)}` : '',
     `<b>$${run.cost.toFixed(2)}</b>${limit}`].filter(Boolean);
   // Unchecked (git couldn't say): nothing claimed about conflicts.
-  const merges = !summary.merge ? '' : summary.merge.ok ? `Merges into ${escapeHtml(run.baseBranch)} without conflicts. ` : `${escapeHtml(summary.merge.why)} `;
+  const merges = !summary.merge ? '' : summary.merge.ok ? `Merges into ${escapeHtml(run.baseBranch)} without conflicts. ${summary.merge.why ? `${escapeHtml(summary.merge.why)} ` : ''}` : `${escapeHtml(summary.merge.why)} `;
   return `<div class="tm-goal ${summary.met ? 'ok' : 'warn'}">${iconHtml(summary.met ? ICONS.tick : ICONS.info)}<b>${summary.met ? 'The goal looks met' : 'The goal isn\'t met'}</b>
     <span class="tm-goal-sub">Read the summary, then finish the run</span></div>
     ${summary.text ? `<div class="tm-goal-text">${escapeHtml(summary.text)}</div>` : ''}<div class="tm-goal-nums">${numbers.map(n => `<span>${n}</span>`).join('')}</div>

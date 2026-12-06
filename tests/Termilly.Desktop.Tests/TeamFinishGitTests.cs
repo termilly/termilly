@@ -314,4 +314,74 @@ public sealed class TeamFinishGitTests : IDisposable
 
         Assert.Equal("edited", File.ReadAllText(Path.Combine(Repo, "readme.md")));
     }
+
+    /// <summary>notes.txt on both branches; the team changes its first line, committed.</summary>
+    private void TeamChangesTheFirstLine()
+    {
+        Commit(Repo, "notes.txt", "one\ntwo\nthree\nfour\nfive\nsix\n");
+        Git(_landing, "merge", "-q", "main");
+        Commit(_landing, "notes.txt", "ONE\ntwo\nthree\nfour\nfive\nsix\n");
+    }
+
+    [Fact]
+    public void Your_uncommitted_changes_in_a_file_the_merge_changes_are_set_aside_and_put_back()
+    {
+        TeamChangesTheFirstLine();
+        File.WriteAllText(Path.Combine(Repo, "notes.txt"), "one\ntwo\nthree\nfour\nfive\nSIX\n");
+
+        var check = _finish.CanMerge(Repo, "main", "team/x");
+        Assert.True(check.Ok);
+        Assert.Contains("notes.txt", check.Why, StringComparison.Ordinal);
+
+        _finish.Merge(Repo, "main", "team/x", "Merge team/x");
+
+        Assert.Equal("ONE\ntwo\nthree\nfour\nfive\nSIX\n", File.ReadAllText(Path.Combine(Repo, "notes.txt")).ReplaceLineEndings("\n"));
+        Assert.Equal("", Git(Repo, "stash", "list").Trim());
+        Assert.Equal("", Git(Repo, "diff", "--cached", "--name-only").Trim());
+    }
+
+    [Fact]
+    public void Your_uncommitted_changes_that_clash_with_the_merge_undo_it_and_stay_yours()
+    {
+        TeamChangesTheFirstLine();
+        var before = Git(Repo, "rev-parse", "HEAD").Trim();
+        File.WriteAllText(Path.Combine(Repo, "notes.txt"), "uno\ntwo\nthree\nfour\nfive\nsix\n");
+
+        var refused = Assert.Throws<TeamRuleException>(() => _finish.Merge(Repo, "main", "team/x", "Merge team/x"));
+
+        Assert.Contains("notes.txt", refused.Message, StringComparison.Ordinal);
+        Assert.Equal(before, Git(Repo, "rev-parse", "HEAD").Trim());
+        Assert.Equal("uno\ntwo\nthree\nfour\nfive\nsix\n", File.ReadAllText(Path.Combine(Repo, "notes.txt")).ReplaceLineEndings("\n"));
+        Assert.Equal("", Git(Repo, "stash", "list").Trim());
+    }
+
+    [Fact]
+    public void A_file_you_changed_that_the_team_deletes_stops_the_merge_before_it_starts()
+    {
+        TeamChangesTheFirstLine();
+        Git(_landing, "rm", "-q", "notes.txt");
+        Git(_landing, "commit", "-q", "-m", "gone");
+        var before = Git(Repo, "rev-parse", "HEAD").Trim();
+        File.WriteAllText(Path.Combine(Repo, "notes.txt"), "mine\n");
+
+        var check = _finish.CanMerge(Repo, "main", "team/x");
+
+        Assert.False(check.Ok);
+        Assert.Contains("deletes notes.txt", check.Why, StringComparison.Ordinal);
+        Assert.Throws<TeamRuleException>(() => _finish.Merge(Repo, "main", "team/x", "Merge team/x"));
+        Assert.Equal(before, Git(Repo, "rev-parse", "HEAD").Trim());
+        Assert.Equal("mine\n", File.ReadAllText(Path.Combine(Repo, "notes.txt")).ReplaceLineEndings("\n"));
+    }
+
+    [Fact]
+    public void Gits_refusals_are_told_in_our_words_with_the_files()
+    {
+        // As GitFailure.Reason gives them: the first line, with the files listed under it.
+        const string local = "error: Your local changes to the following files would be overwritten by merge: src/a.css, src/b.js";
+        const string untracked = "error: The following untracked working tree files would be overwritten by merge: docs/new.md";
+
+        Assert.Equal("Your folder has changes that aren't committed in src/a.css, src/b.js, which the merge changes too: commit them, then Try again.", MergeRefusals.Words(local));
+        Assert.Equal("Your folder has files git doesn't track that the merge adds (docs/new.md): move them away, then Try again.", MergeRefusals.Words(untracked));
+        Assert.Null(MergeRefusals.Words("fatal: something else"));
+    }
 }
