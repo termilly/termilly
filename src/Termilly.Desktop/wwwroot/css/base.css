@@ -22,6 +22,8 @@
   --danger: #e5484d;
   --danger-text: #ff8a8d;
   --ok: #7ee787;
+  /* Words and icons on an ok fill, as --on-attention: black on dark themes' light green, white on light themes'. */
+  --on-ok: #000;
   --text-strong: #ffffff;
   --on-accent: #0b0b0b;
   --hover-border: #3c3c3c;
@@ -70,6 +72,7 @@
   --danger: #d93a40;
   --danger-text: #c4282e;
   --ok: #1f9d3a;
+  --on-ok: #fff;
   --text-strong: #111114;
   --on-accent: #ffffff;
   --hover-border: #b4b4bf;
