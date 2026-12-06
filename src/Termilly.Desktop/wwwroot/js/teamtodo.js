@@ -4,8 +4,9 @@
 // implemented with a team get a run each.
 
 import { showToast, TOAST } from './toasts.js';
-import { state, saveNow, emit, EVENTS } from './store.js';
+import { saveNow, emit, EVENTS } from './store.js';
 import { teams, startRun, goalOfTask } from './teamstate.js';
+import { workspaceOfOwner } from './teamstartentry.js';
 import { SECTION } from './settings/page.js';
 
 /** The teams Implement offers, by name. */
@@ -61,7 +62,7 @@ async function startTeamRun({ team, task, owner, folder, server }) {
   const goal = goalOfTask(task);
   saveNow(); // the host keeps To do lists: it needs this task before the plan comes
   try {
-    const workspace = state.workspaces.find(w => w.id === owner)?.id ?? state.tabs.get(owner)?.wsId ?? state.activeId;
+    const workspace = workspaceOfOwner(owner);
     return (await startRun({ teamId: team, goal, folder, workspace, todoTask: task.id, todoOwner: owner, todoTitle: task.text })) || null;
   } catch (e) {
     showToast({ text: `Not started: ${/** @type {Error} */ (e).message}`, state: TOAST.failed });

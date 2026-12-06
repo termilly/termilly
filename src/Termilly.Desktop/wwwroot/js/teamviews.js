@@ -6,6 +6,7 @@
 import { escapeHtml, badgeHtml, BADGE_SIZE, ICONS } from './ui.js';
 import { TEAM_ROLE, TEAM_TASK_STATE, MEMBER_STATE, TEAM_MESSAGE, TEAM_PARTY, TEAM_AGENT, AGENT_KIND, PROFILE_ICON, RUN_STATE } from './constants.js';
 import { places, routes, trip, hubOf, PLACE } from './teammap.js';
+import { TEAM_ICON } from './teamicon.js';
 
 /** The colour of each kind of message, as the mockups have them. @type {Readonly<Record<string, string>>} */
 const KIND_COLOR = Object.freeze({
@@ -53,7 +54,7 @@ const STAGES = Object.freeze([
 ]);
 
 /** The Teams icon, on a 16-unit grid. */
-export const TEAM_ICON = '<svg viewBox="0 0 16 16"><circle cx="6" cy="5.5" r="2"/><path d="M2.5 13.5c0-2 1.5-3.5 3.5-3.5s3.5 1.5 3.5 3.5"/><circle cx="11.5" cy="6.5" r="1.5"/><path d="M11 10c1.5 0 2.5 1.3 2.5 3.5"/></svg>';
+export { TEAM_ICON } from './teamicon.js';
 /** The class that fades a run's Teams icon in and out (css/teams.css). */
 export const RUN_ICON_PULSE = 'pulse';
 /**
