@@ -124,6 +124,14 @@ internal sealed class WindowsPlatform(MainWindow window) :
         return Task.FromResult(dialog.ShowDialog(window) == true ? dialog.FileName : null);
     }
 
+    public Task<string?> PickMarkdownToOpenAsync()
+    {
+        var dialog = new Microsoft.Win32.OpenFileDialog { Title = "Markdown file for the goal", Filter = MarkdownFilter };
+        return Task.FromResult(dialog.ShowDialog(window) == true ? dialog.FileName : null);
+    }
+
+    private static readonly string MarkdownFilter = NotepadFiles.WindowsFilter([NotepadFiles.Markdown]);
+
     public Task<IReadOnlyList<string>> PickSchemesToOpenAsync()
     {
         var dialog = new Microsoft.Win32.OpenFileDialog { Title = "Import colour schemes", Filter = SchemeFilter, Multiselect = true };
