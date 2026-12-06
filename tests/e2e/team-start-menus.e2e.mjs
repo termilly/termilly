@@ -7,7 +7,7 @@ import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { startApp } from './harness.mjs';
 import { makeRepo } from './repo.mjs';
-import { noTour, clickText } from './gitsteps.mjs';
+import { noTour, clickText, openGit } from './gitsteps.mjs';
 import { menuSteps, START, START_FILE, MENU_ROW } from './startmenus.mjs';
 
 let repo;
@@ -89,8 +89,7 @@ step('a Markdown page in the Notepad has Start team run with this file in its ta
 });
 
 step('a GitHub issue row in the Git window has Open on GitHub, Start team run, Add to To do', async () => {
-  await app.click('#git-button');
-  await app.waitFor('.git-win .gw-list > .cw-row');
+  await openGit(app);
   await clickText(app, '[data-gw-tab="issues"]', 'Issues');
   await app.waitFor('.gw-list .gw-issue-row', { text: 'Issue number 7' });
   await rightClickText('.gw-list .gw-issue-row', 'Issue number 7');
