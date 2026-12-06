@@ -316,7 +316,7 @@ test('openStart with a prefill resets the form for the workspace and fills each 
   emit(EVENTS.startRun, { workspace: ws.id, prefill: { goal: 'New words', files: ['D:/b.md'], tasks: ['k2'], issues: [ISSUE], team: 'other' } });
   assert.equal(state.teamPage?.start, ws.id);
   assert.match(runRowsHtml(ws), /New team run/);
-  assert.deepEqual(startFormOf(), { ws: ws.id, goal: 'New words', team: 'other', folder: FOLDER, branch: '', check: '', files: ['D:/b.md'], tasks: ['k2'], issues: [7] });
+  assert.deepEqual(startFormOf(), { ws: ws.id, goal: 'New words', team: 'other', folder: FOLDER, branch: '', check: '', show: false, files: ['D:/b.md'], tasks: ['k2'], issues: [7] });
 });
 
 test('a prefill without a field leaves that field empty, not what the form had', () => {
@@ -331,7 +331,7 @@ test('a prefill without a field leaves that field empty, not what the form had',
 test('a saved goal fills the words, the team, folder, branch, check and every source', () => {
   freshForm();
   emit(EVENTS.startRun, { workspace: ws.id, prefill: { saved: SAVED } });
-  assert.deepEqual(startFormOf(), { ws: ws.id, goal: 'Saved words', team: 'other', folder: 'D:/saved', branch: 'dev', check: 'make', files: ['D:/a.md'], tasks: ['k2'], issues: [7] });
+  assert.deepEqual(startFormOf(), { ws: ws.id, goal: 'Saved words', team: 'other', folder: 'D:/saved', branch: 'dev', check: 'make', show: false, files: ['D:/a.md'], tasks: ['k2'], issues: [7] });
 });
 
 test('explicit prefill fields win over the saved goal under them', () => {
@@ -346,4 +346,14 @@ test('openStart called directly fills the form for the workspace id and names it
   openStart(ws.id, { tasks: ['k3'] });
   assert.deepEqual(startFormOf().tasks, ['k3']);
   assert.deepEqual(Object.keys(START_SOURCE).sort(), ['files', 'issues', 'saved', 'todo']);
+});
+
+test('a prefilled open drops the earlier team and terminals switch, but a bare open keeps them', () => {
+  freshForm();
+  press(target({ '[data-tm-field="show"]': {} }));
+  assert.deepEqual([startFormOf().team, startFormOf().show], [TEAM, true]);
+  emit(EVENTS.startRun, ws.id);
+  assert.deepEqual([startFormOf().team, startFormOf().show], [TEAM, true]);
+  emit(EVENTS.startRun, { workspace: ws.id, prefill: { files: ['D:/d.md'] } });
+  assert.deepEqual([startFormOf().team, startFormOf().show], ['', false]);
 });

@@ -82,8 +82,8 @@ export function openStart(wsId, prefill) {
   beginStart(ws);
   const { saved, ...own } = prefill;
   const fill = { ...saved, ...own };
-  Object.assign(form, { goal: fill.goal ?? '', branch: fill.branch ?? '', check: fill.check ?? '' });
-  if (fill.team) form.team = fill.team;
+  // The team and the terminals switch are the draft's too: an unrelated earlier one must not carry over.
+  Object.assign(form, { goal: fill.goal ?? '', branch: fill.branch ?? '', check: fill.check ?? '', team: fill.team ?? '', show: false });
   if (fill.folder) form.folder = fill.folder;
   for (const id of fill.tasks ?? []) form.picked.add(id);
   for (const issue of fill.issues ?? []) form.issues.set(issue.number, issue);
@@ -91,7 +91,7 @@ export function openStart(wsId, prefill) {
 }
 
 /** What the form holds now, as plain values. */
-export const startFormOf = () => ({ ws: form.ws, goal: form.goal, team: form.team, folder: form.folder, branch: form.branch, check: form.check,
+export const startFormOf = () => ({ ws: form.ws, goal: form.goal, team: form.team, folder: form.folder, branch: form.branch, check: form.check, show: form.show,
   files: [...form.files], tasks: [...form.picked], issues: [...form.issues.keys()] });
 
 /** To do tasks a run that isn't done already has: they can't be picked again. */
