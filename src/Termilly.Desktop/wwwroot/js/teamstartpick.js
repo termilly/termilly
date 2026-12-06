@@ -2,7 +2,7 @@
 // The To do task and GitHub issue lists the start page's Add menu opens in its own place (js/teamstart.js): a popover with
 // a search box and the rows to tick, drawn again as rows are ticked and the search is typed.
 
-import { openPopover } from './popups.js';
+import { openPopover, SIDE } from './popups.js';
 import { targetOf } from './dom.js';
 import { clickStart, inputStart, pickPanelHtml, pickListHtml } from './teamstart.js';
 
@@ -20,6 +20,6 @@ export function openPickList(anchor, ws, then) {
   const refill = () => { list().innerHTML = pickListHtml(ws); };
   el.addEventListener('click', e => clickStart(targetOf(e), { ...then, redraw: () => { then.redraw(); refill(); } }));
   el.addEventListener('input', e => inputStart(targetOf(e), () => { then.redraw(); refill(); }));
-  openPopover(el, anchor, { dynamic: true });
+  openPopover(el, anchor, { dynamic: true, side: SIDE.above });
   /** @type {HTMLInputElement | null} */ (el.querySelector('input'))?.focus();
 }

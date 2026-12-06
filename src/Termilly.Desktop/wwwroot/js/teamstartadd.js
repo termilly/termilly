@@ -4,7 +4,7 @@
 
 import { escapeHtml, ICONS } from './ui.js';
 import { SEPARATOR } from './popups.js';
-import { iconHtml, TEAM_AGENT_LOOK } from './teamviews.js';
+import { iconHtml, TEAM_AGENT_LOOK, TEAM_ICON } from './teamviews.js';
 import { TEAM_AGENT } from './constants.js';
 
 /** What the Add menu can add; each has a handler in addMenuItems. */
@@ -96,5 +96,5 @@ export function teamLineHtml(team) {
     const other = members.length === 1 && members[0].agent !== TEAM_AGENT.claude ? /** @type {Record<string, { name: string }>} */ (TEAM_AGENT_LOOK)[members[0].agent]?.name : '';
     return other ? `${word} (${other})` : word;
   });
-  return `<div class="tm-team-line">${escapeHtml(`${team.name}: ${parts.join(', ')}`)}</div>`;
+  return `<div class="tm-team-line">${iconHtml(TEAM_ICON)}${escapeHtml(`${team.name}: ${parts.join(', ')}`)}</div>`;
 }

@@ -63,7 +63,7 @@ const TEAM = { id: 't', name: 'Full team', members: [
 
 test('the team line names the team and its members by role, with an agent that is not Claude', () => {
   assert.match(teamLineHtml(TEAM), /Full team: Orchestrator, 2 builders, Reviewer \(Codex\)<\/div>$/);
-  assert.match(teamLineHtml(TEAM), /^<div class="tm-team-line">/);
+  assert.match(teamLineHtml(TEAM), /^<div class="tm-team-line"><span class="ic"><svg viewBox="0 0 16 16">/);
 });
 
 test('a saved goal fills every field, its issues as numbers', () => {

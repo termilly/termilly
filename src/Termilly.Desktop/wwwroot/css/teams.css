@@ -162,7 +162,8 @@ body.detached-window > .team-page { position: static; border: 0; border-radius: 
 .tm-bar .tm-add-button { height: 28px; }
 .tm-bar .tm-add-button .ic svg { width: 14px; height: 14px; }
 .tm-team-line-slot:empty { display: none; }
-.tm-team-line { padding: 6px 12px 8px; border-top: 1px solid var(--border); color: var(--muted); font-size: 12px; }
+.tm-team-line { display: flex; gap: 6px; align-items: center; padding: 6px 12px 8px; border-top: 1px solid var(--border); color: var(--muted); font-size: 12px; }
+.tm-team-line .ic { color: var(--team); }
 /* The To do and issue lists the Add menu opens. */
 .popover.tm-add-pick { display: flex; flex-direction: column; width: 360px; max-height: min(420px, calc(100vh - 32px)); padding: 0; overflow: hidden; }
 .tm-picker-head { display: flex; flex: none; gap: 10px; align-items: center; padding: 8px 10px; border-bottom: 1px solid var(--border); }

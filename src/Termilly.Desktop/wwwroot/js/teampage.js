@@ -14,7 +14,7 @@ import { drawRun, clickRun, keepDraft, pickFinish, runTopHtml, PAGE_ACT } from '
 import { RUN_STATE } from './constants.js';
 import { drawStart, clickStart, inputStart, drawPickList, startTopHtml, dropFilesStart, openStart as fillStart } from './teamstart.js';
 import { openPickList } from './teamstartpick.js';
-import { showMenu } from './popups.js';
+import { showMenu, SIDE } from './popups.js';
 import { showMember } from './teamterminals.js';
 import { focusRunWindow } from './teamrunwindows.js';
 import { makeRunPage } from './teamrunview.js';
@@ -164,7 +164,8 @@ page.addEventListener('click', e => {
  */
 const startThen = ws => ({
   redraw: render, openRun, ws,
-  openMenu: (items, anchor) => showMenu(items, anchor),
+  // Above the bar, over the goal, as the Add button's menu is drawn: the team line under the bar stays in view.
+  openMenu: (items, anchor) => showMenu(items, anchor, { side: SIDE.above }),
   openPick: anchor => openPickList(anchor, ws, startThen(ws)),
 });
 
