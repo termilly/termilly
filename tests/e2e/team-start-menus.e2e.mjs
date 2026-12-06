@@ -1,6 +1,6 @@
 // Start team run in the menus of a To do task, a Markdown page in the Notepad and a GitHub issue (Git window): each
 // right-click menu is opened in the app, shot in both themes, and its Start entry clicked through to the start page with
-// the thing in the goal. The Files menu is in team-start-files.e2e.mjs (Files opened beside these panels can hang the app).
+// the thing in the goal. The Files menu is in team-start-files.e2e.mjs (its fixture must live outside /tmp, see there).
 // Run with: npm run e2e (on Linux, under Xvfb).
 // Covers: js/teamstartentry.js js/todopanel.js js/notepad.js js/gitactions.js
 import { test, before, after } from 'node:test';
