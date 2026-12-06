@@ -269,10 +269,11 @@ export function moveHostTasks() {
 }
 
 /**
- * Asks for a list to be shown, in the panel.
+ * Asks for a list to be shown, in the panel; with a task, that task picked out in it, whatever hid it.
  * @param {ListRef} ref
+ * @param {string} [taskId]
  */
-export const openTodo = ref => emit(EVENTS.openTodo, ref);
+export const openTodo = (ref, taskId) => emit(EVENTS.openTodo, { ref, taskId });
 
 /**
  * A list changed: what shows it is told, and it's saved.

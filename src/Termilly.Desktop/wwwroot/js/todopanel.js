@@ -20,6 +20,7 @@ import { teamRunHolding, teams } from './teamstate.js';
 import { TEAM_ICON } from './teamviews.js';
 import { LOCKED_WHY, holdsKey } from './todolock.js';
 import { menuTargets, TaskSelection } from './todoselect.js';
+import { revealSteps } from './todoreveal.js';
 import { confirmImplement, tasksWord } from './todobulk.js';
 import { agentKind } from './agentkinds.js';
 import { stageWords, verdictOf, planWords } from './todoplan.js';
@@ -805,6 +806,27 @@ function openList(ref) {
     render();
     if (dock.isDetached()) dock.toggle();
   }
+}
+
+/**
+ * Picks out a task of the list shown, as the only one selected, and scrolls to it: the search, the tag filter or a folded
+ * Active or Done that hid it gives way.
+ * @param {string} id
+ */
+function revealTask(id) {
+  const task = shown()?.tasks.find(t => t.id === id);
+  if (!task) return;
+  const steps = revealSteps(task, { query, picked, settled, showDone: !!state.todo.showDone, hideActive: !!state.todo.hideActive });
+  if (steps.clearTags) picked = [];
+  if (steps.openActive) state.todo.hideActive = false;
+  if (steps.openDone) state.todo.showDone = true;
+  if (steps.openActive || steps.openDone) persist();
+  selected.only(id);
+  if (steps.clearSearch) closeSearch();
+  else render();
+  const row = /** @type {HTMLElement | null} */ (listEl.querySelector(`[data-task="${CSS.escape(id)}"]`));
+  row?.scrollIntoView({ block: 'center' });
+  row?.focus({ preventScroll: true });
 }
 
 /** To do on or off (its button, its keys, the palette): opened, it's on the list in front. */
@@ -2181,7 +2203,10 @@ panel.addEventListener('keydown', e => {
 
 button.addEventListener('click', toggleTodo);
 
-on(EVENTS.openTodo, openList);
+on(EVENTS.openTodo, (/** @type {{ ref: ListRef, taskId?: string }} */ { ref, taskId }) => {
+  openList(ref);
+  if (taskId) revealTask(taskId);
+});
 // A team run started or ended: the tasks it holds lock or unlock. One being edited when its run started stops being edited.
 // Runs change all the time as their members work: only a change in which run holds which task draws the list again.
 let holdsBefore = '';
