@@ -89,7 +89,7 @@ public sealed partial class TeamEngineTests
     {
         var run = StartWith("", "  ");
 
-        Assert.Equal(2, run.Files.Count);
+        Assert.Empty(run.Files);
         Assert.Contains("This file could not be read when the run started.", run.Goal);
         Assert.NotNull(_engine.Runs().SingleOrDefault(r => r.Id == run.Id));
     }
