@@ -46,9 +46,10 @@ const step = (name, run) => test(name, async () => {
 /** @param {string} folder @param {string[]} args */
 const git = (folder, ...args) => execFileSync('git', args, { cwd: folder, encoding: 'utf8' }).trim();
 
-/** Clicks the button whose text has `text`, in a part of the app. @param {string} text @param {string} [inside] */
+/** Clicks the button labelled `text`, else the first whose text has it (a notification's row is a button too, with its whole sentence), in a part of the app. @param {string} text @param {string} [inside] */
 const press = (text, inside = PAGE) => app.eval((t, text, inside) => {
-  const button = [...t.$$(`${inside} button`)].find(b => b.textContent.trim().includes(text) && b.getClientRects().length);
+  const buttons = [...t.$$(`${inside} button`)].filter(b => b.getClientRects().length);
+  const button = buttons.find(b => b.textContent.trim() === text) ?? buttons.find(b => b.textContent.includes(text));
   if (!button) throw new Error(`No button "${text}" in ${inside}`);
   button.click();
 }, text, inside);
@@ -446,7 +447,7 @@ step('the Map is an org chart: you beside the Orchestrator on top, the members i
   await app.screenshot('map');
 });
 
-step('a member\'s terminal has a bare title bar that can\'t be dragged, and a right-click on it only copies', async () => {
+step('a member\'s terminal has a bare title bar that can\'t be dragged, and a right-click in it only copies and selects', async () => {
   await app.click(`${PAGE} .tm-strip [data-tm="show"]`);
   await app.waitFor(`${PAGE} .tm-terms .pane .pane-header`);
   const bar = await app.eval(t => {
@@ -461,8 +462,8 @@ step('a member\'s terminal has a bare title bar that can\'t be dragged, and a ri
   assert.deepEqual(await menuRows(), [], 'the title bar of a member has no menu');
   await app.eval(t => t.contextmenu('.team-page .tm-terms .pane .pane-body'));
   const rows = await until(menuRows, r => r.length > 0, 'a right-click in the terminal opened no menu');
-  assert.equal(rows.length, 1, `more than Copy in a member's menu: ${rows}`);
-  assert.ok(rows[0].startsWith('Copy'));
+  assert.equal(rows.length, 2, `more than Copy and Select all in a member's menu: ${rows}`);
+  assert.ok(rows[0].startsWith('Copy') && rows[1].startsWith('Select all'), `${rows}`);
   await app.eval(async t => (await t.import('popups.js')).closeAll());
   await app.click(`${PAGE} .tm-strip [data-tm="show"]`);
   await app.waitFor(`${PAGE} .tm-terms.none-shown`);
@@ -537,6 +538,9 @@ step('Finish the run from its summary, then Close the run: its row goes, the tea
   await app.click(`${PAGE} input[name="tm-fin-changes"][value="keep"]`);
   await press('Finish the run');
   await until(() => offers('Close the run'), shown => shown, 'the run did not finish');
+  // Close the run is offered after a finish that failed too.
+  const steps = await app.eval(async t => (await t.import('teamstate.js')).teams.runs.at(-1).finish.steps.map(s => s.state));
+  assert.ok(steps.length && !steps.includes('failed'), `a step of Finish the run failed: ${steps}`);
   const run = await theRun();
   await press('Close the run');
   await until(() => count('#ws-list .run-row'), n => n === 0, 'the finished run stayed in the sidebar');

@@ -254,6 +254,8 @@ public sealed partial class TeamEngineTests
 
     [Theory]
     [InlineData("", "---\ntitle: x\n---\n# Notepad export\n\nDo it.", "Notepad export")]
+    [InlineData("", "#tag\r\n## Notepad export\r\n", "Notepad export")]
+    [InlineData("", "# ...\nDo it.", "notepad-plan")]
     [InlineData("", "Do it, with no heading.", "notepad-plan")]
     [InlineData("", null, "notepad-plan")]
     [InlineData("Keep it short", "# Notepad export", "Keep it short")]
