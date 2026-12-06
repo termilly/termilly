@@ -14,7 +14,8 @@ const nameOf = (_run, id) => names[id] ?? 'Termilly';
 
 /** A run with nothing to tell yet. */
 const run = (over = {}) => ({
-  id: 'r1', name: 'Notepad export', state: 'running', check: 'npm test', tasks: [], inbox: [], resolve: null, checkedAt: null, ...over,
+  id: 'r1', name: 'Notepad export', state: 'running', check: 'npm test', team: { asks: { plan: true, land: false, goal: true } },
+  tasks: [], inbox: [], resolve: null, checkedAt: null, ...over,
 });
 const task = (number, state) => ({ number, title: `Task ${number}`, state });
 const ask = (id, kind, over = {}) => ({ id, kind, task: null, from: 'orchestrator', text: `${kind} text`, at: ASKED, forYou: true, answer: null, ...over });
@@ -24,13 +25,23 @@ test('a run with nothing accepted, failed or done adds nothing', () => {
 });
 
 test('an accepted task is Done, from the run and the task', () => {
-  const [e] = teamEvents(run({ tasks: [task(2, 'landed')] }), nameOf, NOW);
+  const [e] = teamEvents(run({ tasks: [task(2, 'landed'), task(3, 'working')] }), nameOf, NOW);
   assert.equal(e.status, STATUS.done);
   assert.equal(e.key, 'team:r1:landed:2');
   assert.equal(e.runName, 'Notepad export');
   assert.equal(e.who, '#2 Task 2');
   assert.equal(e.detail, 'Reviewed and accepted into the team branch');
   assert.equal(e.at, NOW);
+});
+
+test('the last task accepted adds no row of its own: the run looking done tells it', () => {
+  assert.deepEqual(teamEvents(run({ tasks: [task(1, 'landed')] }), nameOf, NOW), []);
+  assert.deepEqual(teamEvents(run({ tasks: [task(1, 'landed'), task(2, 'landed')] }), nameOf, NOW), []);
+});
+
+test('a team that does not ask about the goal keeps the last task row: no goal row comes', () => {
+  const noGoal = { team: { asks: { plan: true, land: false, goal: false } } };
+  assert.equal(teamEvents(run({ ...noGoal, tasks: [task(1, 'landed')] }), nameOf, NOW).length, 1);
 });
 
 test('the run looking done is Done, with the item it answers', () => {

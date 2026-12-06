@@ -71,8 +71,12 @@ export const isHistoryAsk = kind => ASK_STATUS.has(kind);
  */
 export function teamEvents(run, nameOf, now) {
   const from = { run: run.id, runName: run.name };
+  const landed = run.tasks.filter(t => t.state === TEAM_TASK_STATE.landed);
+  // Once every task is in, the run's "goal looks met" row says so: a row for the last task would say it twice. A team
+  // that doesn't ask about the goal finishes without that row, so its tasks keep theirs.
+  const goalSaysIt = !!run.team?.asks?.goal && landed.length === run.tasks.length;
   /** @type {TeamEvent[]} */
-  const events = run.tasks.filter(t => t.state === TEAM_TASK_STATE.landed).map(t => ({
+  const events = (goalSaysIt ? [] : landed).map(t => ({
     ...from, key: `${PREFIX}${run.id}:landed:${t.number}`, status: STATUS.done, at: now, detail: ACCEPTED, who: `#${t.number} ${t.title}`,
   }));
   for (const item of run.inbox) {
