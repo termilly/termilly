@@ -10,7 +10,7 @@
 
 import { PAGE, HOST } from './protocol.js';
 import { send, sendWithFiles, onHost, platform, droppedPaths, PLATFORM } from './host.js';
-import { state, on, persist, tabTitle, wsById, isSsh, isRemote, profileOf, EVENTS } from './store.js';
+import { state, on, persist, tabTitle, wsById, isSsh, isRemote, profileOf, defaultProfile, EVENTS } from './store.js';
 import { focusedTab, newTab } from './panes.js';
 import { scheduleFit, typePaths } from './terminals.js';
 import { escapeHtml, ICONS } from './ui.js';
@@ -228,6 +228,23 @@ export function toggleFiles(tab = focusedTab()) {
   if (!tab || !hasFiles(tab)) return;
   panel.hidden = false;
   show(tab);
+}
+
+/** What starts the id of a workspace's stand-in: the host reads an id it doesn't know as this computer's files. */
+const WORKSPACE_FILES = 'ws-files:';
+
+/** A workspace's stand-in for a terminal: Files on a workspace that has none shows its folder. @param {Tab} tab */
+const isWorkspaceFiles = tab => tab.id.startsWith(WORKSPACE_FILES);
+
+/**
+ * Files for a workspace with no terminal (its empty page's Files link): its folder, until a terminal is focused.
+ * @param {Workspace} ws
+ */
+export function toggleWorkspaceFiles(ws) {
+  const tab = /** @type {Tab} */ (/** @type {unknown} */ ({
+    id: `${WORKSPACE_FILES}${ws.id}`, wsId: ws.id, profile: defaultProfile(), name: ws.name, tags: [], cwd: ws.cwd, startCwd: ws.cwd,
+  }));
+  toggleFiles(view && view.tab.id === tab.id ? view.tab : tab);
 }
 
 /** The terminal the open panel shows without files (it has none to show), else null. */
@@ -683,6 +700,7 @@ function pasteNames(tab, paths) {
  * @returns {import('./popups.js').MenuEntry[]}
  */
 function terminalItems(tab, items) {
+  if (isWorkspaceFiles(tab)) return []; // a workspace with no terminal has none to copy into or type in
   const here = shellFolderOf(tab);
   const inPlace = items.every(r => r.dir && isInside(r.dir, here) && isInside(here, r.dir));
   const many = items.length > 1;
@@ -1071,6 +1089,8 @@ function toFront() {
   const shown = view?.tab ?? without;
   const front = focusedTab();
   if (front === shown && (!shown || state.tabs.has(shown.id))) return;
+  // A workspace's folder stays while that workspace is in front with no terminal.
+  if (!front && shown && isWorkspaceFiles(shown) && shown.wsId === state.activeId) return;
   follow(front && state.tabs.has(front.id) ? front : null);
 }
 on(EVENTS.workspaces, () => setTimeout(toFront)); // once focus has moved

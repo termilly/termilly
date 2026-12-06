@@ -26,7 +26,9 @@ import { kindOf, kindMenu, machineIcon } from './machines.js';
 /** A computer's state, as its phone app gets it (js/phone.js snapshot): what the tree shows of it. */
 /** Where a terminal's files are there: an SSH host it reaches (by name) or its own disk, and its shell's folder. */
 /** @typedef {{ ssh: boolean, place: string | null, cwd: string }} PcFiles */
-/** @typedef {{ opening?: boolean, closing?: boolean, places?: { id: string, name: string }[], os?: string, device?: string, workspaces: { id: string, name: string, color: string }[], terminals: { id: string, ws: string, title: string, badge?: string, icon?: string, prompts?: boolean, sizedBy?: { label: string, computer: boolean } | null, cols?: number | null, rows?: number | null, activity?: string | null, hint?: string | null, files?: PcFiles | null }[] }} PcState */
+/** A shell, agent or host a computer offers to open a terminal on (js/phonemanage.js placesForPhone there). */
+/** @typedef {{ id: string, name: string, source?: string | null, icon?: string | null }} PcPlace */
+/** @typedef {{ opening?: boolean, closing?: boolean, places?: PcPlace[], os?: string, device?: string, workspaces: { id: string, name: string, color: string }[], terminals: { id: string, ws: string, title: string, badge?: string, icon?: string, prompts?: boolean, sizedBy?: { label: string, computer: boolean } | null, cols?: number | null, rows?: number | null, activity?: string | null, hint?: string | null, files?: PcFiles | null }[] }} PcState */
 
 /** A virtual terminal's kind (tab.virtual): another computer's. */
 export const PC_KIND = 'pc';
@@ -466,6 +468,7 @@ onHost(HOST.pcRefused, m => showToast({ text: m.error, state: TOAST.failed }));
 onHost(HOST.pcList, m => {
   pcs = m.items;
   followTerminals();
+  showAwaited();
   redraw();
 });
 onHost(HOST.pcAdded, () => {});
@@ -478,6 +481,47 @@ onHost(HOST.pcAdded, () => {});
 async function manage(pc, args) {
   const answer = await request(PAGE.pcManage, { id: pc.id, args });
   if (answer?.error) showToast({ text: answer.error, state: TOAST.failed });
+  return !answer?.error;
+}
+
+/** A terminal asked for on a computer from its empty workspace here, shown here once that computer lists it. */
+/** @type {{ pc: string, known: Set<string> } | null} */
+let awaited = null;
+
+/**
+ * What a computer's workspace here offers to open (js/emptyworkspace.js): its shells, agents and hosts, or why none.
+ * A shell the computer found says no source, as this PC's do.
+ * @param {string} pcId
+ * @returns {{ name: string, places: PcPlace[], why: string | null }}
+ */
+export function computerOffer(pcId) {
+  const pc = pcs.find(p => p.id === pcId);
+  if (!pc) return { name: '', places: [], why: null };
+  if (!pc.online) return { name: pc.name, places: [], why: `${pc.name} is offline.` };
+  const s = stateOf(pc);
+  const why = refusal(pc, s.opening) ?? null;
+  return { name: pc.name, places: why ? [] : (s.places ?? []).map(p => ({ ...p, source: p.source || null })), why };
+}
+
+/**
+ * Opens a terminal on a computer, on one of its places (in its workspace in front there), then shows it here.
+ * @param {string} pcId
+ * @param {string} placeId
+ */
+export async function openThere(pcId, placeId) {
+  const pc = pcs.find(p => p.id === pcId);
+  if (!pc) return;
+  awaited = { pc: pc.id, known: new Set(stateOf(pc).terminals.map(t => t.id)) };
+  if (!await manage(pc, { action: MANAGE.open, profile: placeId })) awaited = null;
+}
+
+/** Shows the terminal asked for there, once the computer lists it. */
+function showAwaited() {
+  const pc = awaited && pcs.find(p => p.id === awaited?.pc);
+  const fresh = pc && stateOf(pc).terminals.find(t => !awaited?.known.has(t.id));
+  if (!pc || !fresh) return;
+  awaited = null;
+  openTerminal(pc, fresh.id);
 }
 
 /**

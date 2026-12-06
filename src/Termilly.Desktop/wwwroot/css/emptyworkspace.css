@@ -1,0 +1,51 @@
+/* ---- Empty workspace page (js/emptyworkspace.js): the workspace, chips to open what the + menu has, and links ---- */
+
+.ew-page { flex: 1; min-width: 0; overflow: auto; }
+.ew-body { max-width: 640px; margin: 48px auto; padding: 0 24px; }
+.ew-title { margin: 0; color: var(--text); font-size: 16px; font-weight: 600; }
+.ew-sub { margin: 2px 0 0; color: var(--muted); font-size: 12.5px; overflow-wrap: anywhere; }
+.ew-cap {
+  margin: 18px 0 6px;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.ew-why { margin: 18px 0 0; color: var(--muted); }
+
+.ew-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.ew-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 30px;
+  padding: 0 12px 0 8px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 12.5px;
+}
+.ew-chip:hover, .ew-chip:focus-visible, .ew-chip.ew-default { border-color: color-mix(in srgb, var(--accent) 60%, var(--border)); }
+.ew-chip:hover { background: color-mix(in srgb, var(--accent) 6%, var(--surface)); }
+.ew-chip:focus-visible { outline-offset: 1px; }
+/* Its own keys only while it's hovered or has the keys; the default shell's always. */
+.ew-keys { display: none; gap: 2px; margin-left: 2px; }
+.ew-chip:hover .ew-keys, .ew-chip:focus-visible .ew-keys, .ew-default .ew-keys { display: inline-flex; }
+.ew-keys kbd { margin: 0; }
+.ew-glyph { display: grid; place-items: center; width: 18px; height: 18px; color: var(--muted); }
+.ew-glyph svg, .ew-link svg { width: 16px; height: 16px; stroke-width: 1; }
+
+.ew-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px;
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+}
+.ew-gap { flex: 1; }
+.ew-link { display: inline-flex; align-items: center; gap: 6px; padding: 2px 0; color: var(--muted); font-size: 12px; }
+.ew-link:hover { color: var(--text); }

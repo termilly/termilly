@@ -332,7 +332,7 @@ function hideFlyout() {
  * @param {Workspace} ws
  * @param {import('./popups.js').Anchor} at
  */
-function openWorkspaceMenu(ws, at) {
+export function openWorkspaceMenu(ws, at) {
   showMenu([
     { label: 'New terminal here', icon: ICONS.plus, action: () => newTab({ wsId: ws.id }) },
     { label: 'Start a team run here', icon: TEAM_ICON, action: () => emit(EVENTS.startRun, ws.id) },

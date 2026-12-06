@@ -1,6 +1,8 @@
-// What a workspace with no terminals shows, and that opening one from it puts a terminal there and the page goes.
-// Run with: npm run e2e (on Linux, under Xvfb).
-// Covers: js/panes.js css/settings.css
+// The page a workspace with no terminals shows (js/emptyworkspace.js, research/mockups/empty-workspace A): its name,
+// chips in rows Terminals / Agents / Hosts with the default shell first and its Ctrl+Shift+T, links at the foot, the
+// keys on the default chip; a chip opens a terminal there and the page goes. Screenshots in light and dark, Normal and
+// Minimal. Run with: npm run e2e (on Linux, under Xvfb).
+// Covers: js/emptyworkspace.js js/newkinds.js js/newmenu.js js/panes.js css/emptyworkspace.css
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { startApp } from './harness.mjs';
@@ -19,13 +21,24 @@ const step = (name, run) => test(name, async () => {
   }
 });
 
-/** The empty workspace's page: its text and buttons, and how many terminals the workspace has. */
+/** The empty workspace's page as a user sees it, the default profile, and how many terminals the workspace has. */
 const page = () => app.eval(async t => {
-  const { state, tabsOf, wsById } = await t.import('store.js');
-  const empty = t.$('.ws-layer.active .empty');
+  const { state, tabsOf, wsById, defaultProfile } = await t.import('store.js');
+  const el = t.$('.ws-layer.active .ew-page');
+  const shown = node => !!node && node.ownerDocument.defaultView.getComputedStyle(node).display !== 'none';
+  const first = el?.querySelector('[data-ew-first]');
   return {
-    text: empty?.querySelector('p')?.textContent.trim() ?? null,
-    buttons: [...(empty?.querySelectorAll('button') ?? [])].map(b => b.textContent.trim()),
+    shown: !!el && t.visible('.ws-layer.active .ew-page'),
+    title: el?.querySelector('.ew-title')?.textContent.trim() ?? null,
+    caps: [...(el?.querySelectorAll('.ew-cap') ?? [])].map(c => c.textContent.trim()),
+    chips: [...(el?.querySelectorAll('.ew-chip') ?? [])].map(c => c.dataset.ewProfile ?? c.dataset.ewMake),
+    first: first?.dataset.ewProfile ?? null,
+    firstKeys: first ? [...first.querySelectorAll('kbd')].map(k => k.textContent) : [],
+    firstKeysShown: shown(first?.querySelector('.ew-keys')),
+    otherKeysShown: [...(el?.querySelectorAll('.ew-chip:not([data-ew-first]) .ew-keys') ?? [])].some(shown),
+    links: [...(el?.querySelectorAll('.ew-link') ?? [])].map(l => l.textContent.trim()),
+    focused: el?.contains(el.ownerDocument.activeElement) ? el.ownerDocument.activeElement.dataset.ewProfile ?? null : null,
+    defaultId: defaultProfile(),
     tabs: tabsOf(wsById(state.activeId)).length,
   };
 });
@@ -42,6 +55,13 @@ async function until(read, ok, what) {
   throw new Error(`${what}: ${JSON.stringify(seen)}`);
 }
 
+/** Saves interface settings (the theme, the layout). @param {Record<string, unknown>} values */
+const setInterface = values => app.eval(async (t, values) => {
+  const { GROUPS } = await t.import('store.js');
+  (await t.import('preferences.js')).updateSettings(GROUPS.interface, values);
+  await new Promise(r => setTimeout(r, 200));
+}, values);
+
 before(async () => {
   app = await startApp({ name: 'empty-workspace' });
   await app.waitFor('.pane .xterm');
@@ -57,16 +77,45 @@ before(async () => {
 
 after(async () => { await app?.stop({ failed }); });
 
-step('a workspace with no terminals says so, with New terminal', async () => {
-  const seen = await until(page, p => p.text !== null, 'no empty page');
-  assert.equal(seen.text, 'No terminals in this workspace');
-  assert.deepEqual(seen.buttons, ['New terminal']);
+step('a workspace with no terminals shows its name, the rows of chips and the links', async () => {
+  const seen = await until(page, p => p.shown, 'no empty page');
+  assert.equal(seen.title, 'empty');
+  assert.equal(seen.caps[0], 'Terminals');
+  assert.ok(seen.caps.includes('Agents'), 'an Agents row: Start a team run is always there');
+  assert.ok(seen.chips.includes('teamRun'));
+  assert.deepEqual(seen.links, ['Snippets', 'Files', 'Workspace settings'], 'no Git: the workspace has no folder in a repository');
   assert.equal(seen.tabs, 0);
-  await app.screenshot('empty');
 });
 
-step('New terminal opens one there, and the page goes', async () => {
-  await app.click('.ws-layer.active .empty button');
-  const seen = await until(page, p => p.tabs === 1 && p.text === null, 'no terminal opened');
+step('the default shell comes first, with its Ctrl+Shift+T always shown; the others only on hover', async () => {
+  const seen = await page();
+  assert.equal(seen.first, seen.defaultId);
+  assert.equal(seen.chips[0], seen.defaultId);
+  assert.deepEqual(seen.firstKeys, ['Ctrl', 'Shift', 'T']);
+  assert.equal(seen.firstKeysShown, true);
+  assert.equal(seen.otherKeysShown, false);
+});
+
+step('the keys are on the default shell\'s chip once the workspace is in front', async () => {
+  await app.eval(async t => (await t.import('panes.js')).restoreFocus());
+  const seen = await until(page, p => p.focused !== null, 'no chip has the keys');
+  assert.equal(seen.focused, seen.defaultId);
+});
+
+step('screenshots: dark and light, Normal and Minimal', async () => {
+  for (const theme of ['dark', 'light']) {
+    await setInterface({ theme, layout: 'normal' });
+    await app.screenshot(`empty-${theme}-normal`);
+    await setInterface({ theme, layout: 'minimal' });
+    assert.equal((await page()).shown, true, `the page shows in Minimal, ${theme}`);
+    await app.screenshot(`empty-${theme}-minimal`);
+  }
+  await setInterface({ theme: 'dark', layout: 'normal' });
+});
+
+step('a chip opens its shell in this workspace, and the page goes', async () => {
+  await app.click('.ws-layer.active .ew-page [data-ew-first]');
+  const seen = await until(page, p => p.tabs === 1 && !p.shown, 'no terminal opened');
   assert.equal(seen.tabs, 1);
+  await app.waitFor('.ws-layer.active .pane .xterm');
 });
