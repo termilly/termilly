@@ -24,8 +24,8 @@ test('the tabs in order, the one shown marked', () => {
 
 test('Needs you shows its count in amber, Done in green; Errors its in grey', () => {
   const html = tabsHtml(INBOX_TAB.all, { needs: 4, done: 3, errors: 1 });
-  assert.match(html, /Needs you <span class="tm-need">4<\/span>/);
-  assert.match(html, /Done <span class="tm-done">3<\/span>/);
+  assert.match(html, /Needs you <span class="tm-need" style="[^"]*">4<\/span>/);
+  assert.match(html, /Done <span class="tm-done" style="[^"]*">3<\/span>/);
   assert.match(html, /Errors <span class="inbox-tab-n">1<\/span>/);
 });
 

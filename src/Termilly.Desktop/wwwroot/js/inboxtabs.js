@@ -2,6 +2,7 @@
 // The notification center's tabs (js/inboxpanel.js): All shows the groups (Needs you, Errors, Done, Schedules), each
 // other tab one of them on its own. Each shows how many rows it lists, read or not, so a tab with rows never looks empty.
 import { STATUS } from './inboxhistory.js';
+import { countCircleHtml, COUNT_KIND } from './countcircles.js';
 
 /** The notification center's tabs. */
 export const INBOX_TAB = Object.freeze({ all: 'all', needs: 'needs', done: 'done', errors: 'errors' });
@@ -34,8 +35,8 @@ export const shownTab = picked => (/** @type {string[]} */ (Object.values(INBOX_
  * @param {TabCounts} counts
  */
 function countHtml(tab, counts) {
-  if (tab === INBOX_TAB.needs) return counts.needs ? ` <span class="tm-need">${counts.needs}</span>` : '';
-  if (tab === INBOX_TAB.done) return counts.done ? ` <span class="tm-done">${counts.done}</span>` : '';
+  if (tab === INBOX_TAB.needs) return counts.needs ? ` ${countCircleHtml(COUNT_KIND.needs, counts.needs)}` : '';
+  if (tab === INBOX_TAB.done) return counts.done ? ` ${countCircleHtml(COUNT_KIND.done, counts.done)}` : '';
   const n = tab === INBOX_TAB.errors ? counts.errors : 0;
   return n ? ` <span class="inbox-tab-n">${n}</span>` : '';
 }

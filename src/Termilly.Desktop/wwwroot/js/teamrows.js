@@ -16,6 +16,7 @@ import { agentBadge, runIconHtml, TEAM_ICON } from './teamviews.js';
 import { memberDoing } from './teamrun.js';
 import { runDoneHtml, runMembersHtml } from './teamrundone.js';
 import { memberTab, showMember } from './teamterminals.js';
+import { countCircleHtml, COUNT_KIND } from './countcircles.js';
 
 const PERCENT = 100;
 /** A run's row in the list, and the row of a run being started. */
@@ -43,7 +44,7 @@ const isUnfolded = run => state.teamRows.unfolded.includes(run);
  */
 export function runProgressHtml(run) {
   const asks = asksOf(run).length;
-  if (asks) return `<span class="tm-need" title="${asks} need${asks === 1 ? 's' : ''} you">${asks}</span>`;
+  if (asks) return countCircleHtml(COUNT_KIND.needs, asks, `${asks} need${asks === 1 ? 's' : ''} you`);
   if (!run.tasks.length) return '';
   const landed = run.tasks.filter(t => t.state === TEAM_TASK_STATE.landed).length;
   return `<span class="tm-progress" title="${landed} of ${run.tasks.length} tasks accepted"><i><b style="width:${Math.round((landed / run.tasks.length) * PERCENT)}%"></b></i>${landed}/${run.tasks.length}</span>`;

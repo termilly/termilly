@@ -64,10 +64,15 @@ body.detached-window > .team-page { position: static; border: 0; border-radius: 
    whose drawing sits low in its box, lines up with them. */
 .tm-chip-needs { display: inline-flex; align-items: center; gap: 5px; height: 24px; padding: 0 9px 2px; border-radius: 12px; background: var(--attention); color: var(--on-attention); font-size: 11.5px; font-weight: 700; white-space: nowrap; }
 .tm-chip-needs:hover { filter: brightness(1.08); }
-.tm-need, .tm-done { min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; background: var(--attention); color: #000; font-size: 10px; font-weight: 700; display: inline-grid; place-items: center; flex: none; }
+.tm-need, .tm-done { min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; background: var(--attention); color: var(--on-attention); font-size: 10px; font-weight: 700; display: inline-grid; place-items: center; flex: none; }
 /* What's done: a count (the notification center's Done tab) or a done run's tick, as needs you's but green. */
-.tm-done { background: var(--ok); }
+.tm-done { background: var(--ok); color: var(--on-ok); }
 .tm-done[role="img"] { width: 16px; padding: 0; }
+/* A number centred by its line box sits off by the font's ascent and descent, and by its digits' side bearings:
+   js/countcircles.js works out, from the font, the line height that puts the digits' ink in the middle, and how far
+   each circle's ink leans (--count-shift), which the padding takes back. Until it has, the grid's centring above
+   stays; the tick (role=img) is a drawing, centred by the grid. */
+:root[data-count-centre="measured"] :is(.tm-need, .tm-done:not([role="img"])) { display: inline-block; box-sizing: border-box; line-height: var(--count-line); text-align: center; padding: 0 calc(4px + var(--count-shift, 0px)) 0 calc(4px - var(--count-shift, 0px)); }
 .tm-done svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
 .tm-progress { display: inline-flex; align-items: center; gap: 5px; color: var(--muted); font-size: 11px; flex: none; }
 .tm-progress i { width: 26px; height: 3px; border-radius: 2px; background: var(--border-strong); overflow: hidden; }

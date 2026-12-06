@@ -1,0 +1,75 @@
+// Tests for the count circles (css/teams.css): Needs you's yellow .tm-need and Done's green .tm-done.
+// Their numbers are black on dark themes and white on light ones, and sit centred in the circle.
+// Run with: node --test tests/js/countcircles.test.mjs
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+
+const cssOf = (name) => readFile(new URL(`../../src/Termilly.Desktop/wwwroot/css/${name}`, import.meta.url), 'utf8');
+const escape = (selector) => selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+/** The body of the first rule whose selector list is exactly `selector`. */
+const ruleOf = (css, selector) => css.match(new RegExp(`(?:^|\\n)\\s*${escape(selector)} \\{([^}]*)\\}`))?.[1] ?? '';
+
+test('dark themes write black on the yellow and green fills, light themes white', async () => {
+  const base = await cssOf('base.css');
+  const dark = ruleOf(base, ':root');
+  const light = ruleOf(base, ':root[data-theme="light"]');
+  assert.match(dark, /--on-attention: #000;/);
+  assert.match(dark, /--on-ok: #000;/);
+  assert.match(light, /--on-attention: #fff;/);
+  assert.match(light, /--on-ok: #fff;/);
+});
+
+test('Needs you numbers use the attention ink, Done numbers the ok ink', async () => {
+  const teams = await cssOf('teams.css');
+  assert.match(ruleOf(teams, '.tm-need, .tm-done'), /color: var\(--on-attention\);/);
+  assert.doesNotMatch(ruleOf(teams, '.tm-need, .tm-done'), /color: #000/);
+  assert.match(ruleOf(teams, '.tm-done'), /color: var\(--on-ok\);/);
+});
+
+// Where the pixels land is checked on the real engines by tests/e2e/count-circles.e2e.mjs.
+test('the line height puts digits one cap high in the middle of the circle', async () => {
+  const { countLineHeight, COUNT_CIRCLE_PX } = await import('../../src/Termilly.Desktop/wwwroot/js/countcircles.js');
+  // An engine that centres the font's box: the baseline sits `low` px below the line's middle, whatever its height.
+  for (const [cap, low] of [[7, 2.5], [6.4, 1], [7.3, -0.5]]) {
+    const baselineAt = line => line / 2 + low;
+    const line = countLineHeight(cap, baselineAt(COUNT_CIRCLE_PX));
+    const digitsMiddle = baselineAt(line) - cap / 2;
+    assert.equal(Math.round(digitsMiddle * 1000) / 1000, COUNT_CIRCLE_PX / 2);
+  }
+});
+
+test('of the line heights tried, the one whose snapped baseline lands nearest wins', async () => {
+  const { nearestLine } = await import('../../src/Termilly.Desktop/wwwroot/js/countcircles.js');
+  // An engine that floors the half-leading to whole pixels (Chromium does, for a 10px font 13px tall).
+  const baselineFor = line => Math.floor((line - 13) / 2) + 10;
+  assert.equal(nearestLine([14, 14.5, 15, 15.5, 16], baselineFor, 11.5), 15);
+  assert.equal(nearestLine([14, 14.5, 15], baselineFor, 10), 14);
+});
+
+test('once measured, the circles take the worked-out line height; the tick keeps the grid', async () => {
+  const teams = await cssOf('teams.css');
+  const rule = ruleOf(teams, ':root[data-count-centre="measured"] :is(.tm-need, .tm-done:not([role="img"]))');
+  assert.match(rule, /line-height: var\(--count-line\);/);
+  assert.match(rule, /display: inline-block;/);
+  assert.match(rule, /text-align: center;/);
+});
+
+test('a circle leans back by half its first digit\'s left bearing less its last digit\'s right one', async () => {
+  const { countCircleHtml, COUNT_KIND } = await import('../../src/Termilly.Desktop/wwwroot/js/countcircles.js');
+  assert.equal(countCircleHtml(COUNT_KIND.needs, 12, '12 need you'),
+    '<span class="tm-need" style="--count-shift: calc((var(--count-lsb-1, 0px) - var(--count-rsb-2, 0px)) / 2)" title="12 need you">12</span>');
+  assert.equal(countCircleHtml(COUNT_KIND.done, 7), '<span class="tm-done" style="--count-shift: calc((var(--count-lsb-7, 0px) - var(--count-rsb-7, 0px)) / 2)">7</span>');
+  const teams = await cssOf('teams.css');
+  const rule = ruleOf(teams, ':root[data-count-centre="measured"] :is(.tm-need, .tm-done:not([role="img"]))');
+  // Ink right of the middle (a positive shift) takes padding from the left and gives it to the right.
+  assert.match(rule, /padding: 0 calc\(4px \+ var\(--count-shift, 0px\)\) 0 calc\(4px - var\(--count-shift, 0px\)\);/);
+});
+
+test('without a page to measure, nothing is switched', async () => {
+  const { applyCountCentre, COUNT_CENTRE_ATTR } = await import('../../src/Termilly.Desktop/wwwroot/js/countcircles.js');
+  const attrs = new Map();
+  const doc = /** @type {any} */ ({ body: null, documentElement: { setAttribute: (k, v) => attrs.set(k, v) } });
+  applyCountCentre(doc);
+  assert.equal(attrs.has(COUNT_CENTRE_ATTR), false);
+});
