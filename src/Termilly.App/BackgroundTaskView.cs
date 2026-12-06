@@ -8,14 +8,21 @@ internal static class TaskStates
     public const string Failed = "failed";
 }
 
-/// <summary>How much of a background task's output its preview keeps (Features/TaskOutputFeed.cs, js/taskfeed.js).</summary>
+/// <summary>
+/// How a background task's output reaches its preview (Features/TaskOutputFeed.cs, js/taskfeed.js): its end first, and
+/// earlier parts as they're asked for, so a log of any size can be read from its first line without all of it in memory.
+/// </summary>
 internal static class TaskOutputLimits
 {
     /// <summary>
-    /// Its whole output, up to this: the host reads at most these bytes, the page keeps at most these characters, the
-    /// end of a longer one. Big enough for a long day's dev server log, small enough to draw.
+    /// The most the preview holds at once: the host sends at most these bytes of a file's end, the page keeps at most
+    /// these characters, dropping the far side of what it shows. Big enough for a long day's dev server log.
     /// </summary>
     public const int KeptOutput = 16_777_216;
+    /// <summary>The most one message carries: a long end goes in pieces, so no one message is huge.</summary>
+    public const int PieceBytes = 1_048_576;
+    /// <summary>How much earlier output one ask for it brings.</summary>
+    public const int EarlierBytes = 4_194_304;
 }
 
 /// <summary>

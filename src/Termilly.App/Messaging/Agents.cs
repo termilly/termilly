@@ -32,6 +32,18 @@ internal static partial class FromPage
         public static string Type => "agent:taskOutputWatch";
     }
 
+    /// <summary>A followed output file's text just before byte <paramref name="Before"/>, for its preview (TaskOutputFeed).</summary>
+    internal sealed record TaskOutputEarlier(string? Path = null, long Before = 0) : IPageMessage
+    {
+        public static string Type => "agent:taskOutputEarlier";
+    }
+
+    /// <summary>A followed output file's end again, then each piece added (TaskOutputFeed).</summary>
+    internal sealed record TaskOutputLatest(string? Path = null) : IPageMessage
+    {
+        public static string Type => "agent:taskOutputLatest";
+    }
+
     /// <summary>Claude Code's hook on a server, reported through the terminal (shell/remote/termilly-hook.sh).</summary>
     /// <param name="Payload">The hook's JSON, base64.</param>
     internal sealed record RemoteHook(string Id = "", string? Event = null, string? Payload = null) : IPageMessage
@@ -79,12 +91,22 @@ internal static partial class ToPage
     }
 
     /// <summary>
-    /// What a followed task output file says (TaskOutputFeed): its end when it's first followed or was rewritten
-    /// (Reset: the page drops what it had), then each piece added to it.
+    /// What a followed task output file says (TaskOutputFeed): its end when it's first followed, was rewritten or was
+    /// asked for again (Reset: the page drops what it had), then each piece added to it. At: the byte in the file the
+    /// text starts at.
     /// </summary>
-    internal sealed record TaskOutput(string Path, string Text, bool Reset) : IHostMessage
+    internal sealed record TaskOutput(string Path, string Text, bool Reset, long At) : IHostMessage
     {
         public static string Type => "agent:taskOutput";
+    }
+
+    /// <summary>
+    /// A followed output file's text before what the page has (TaskOutputEarlier): from byte At, a line's start, up to
+    /// byte Before. At 0 is the file's start.
+    /// </summary>
+    internal sealed record TaskOutputEarlier(string Path, string Text, long At, long Before) : IHostMessage
+    {
+        public static string Type => "agent:taskOutputEarlier";
     }
 
     /// <summary>An agent's state from polling `claude agents` (no hooks in that terminal).</summary>
