@@ -11,8 +11,8 @@ import { noTour, clickText, until } from './gitsteps.mjs';
 import { menuSteps, START_FILE, MENU_ROW } from './startmenus.mjs';
 
 const PAGE = '.team-page';
-const PLAN = `${PAGE} .tm-ask`;
-const PLAN_WORDS = 'The plan for';
+const PLAN = `${PAGE} button`;
+const PLAN_WORDS = 'Approve the plan';
 /** How long the plan may take to come, and how often it is looked for (ms): one driver call may last 35 s, so it is polled. */
 const PLAN_WAIT_MS = 90000;
 const POLL_MS = 500;
@@ -62,7 +62,7 @@ async function startRun() {
 /** The newest run's goal, as the page has it. */
 const lastGoal = () => app.eval(async t => (await t.import('teamstate.js')).teams.runs.at(-1)?.goal ?? '');
 
-/** Waits for the plan to approve to show on the page. */
+/** Waits for the plan page to show, with its button to approve. */
 async function planShown() {
   const end = Date.now() + PLAN_WAIT_MS;
   while (Date.now() < end) {
