@@ -38,6 +38,7 @@ import { patchHtml } from './patchdom.js';
 import { pairedCount, computersHtml, addComputer } from './remotepc.js';
 import { THIS_PC, thisKind, machineIcon, kindMenu } from './machines.js';
 import { openTaskViewer } from './taskviewer.js';
+import { countCircleHtml, COUNT_KIND } from './countcircles.js';
 import { unclear } from './tasklist.js';
 import { TASK_KEY_ATTR } from './taskkeys.js';
 
@@ -239,7 +240,7 @@ function workspaceHtml(ws, i) {
         <button class="ws-chev" data-collapse="${escapeHtml(ws.id)}" title="${open ? 'Hide tabs' : 'Show tabs'}" tabindex="-1">${CHEVRON}</button>
         <span class="ws-dot" style="background:${cssColor(ws.color)}"></span>
         <span class="ws-name">${escapeHtml(ws.name)}</span>${isMarked(workspaceList(ws)) ? markHtml('data-note-ws', ws.id, workspaceHover(ws), ws.tasks) : ''}
-        ${!open ? wsActivityHtml(ws) : ''}${!open && hasAttention(ws) ? '<span class="attn"></span>' : ''}${waiting ? `<span class="tm-need" title="${waiting} in its team runs need${waiting === 1 ? 's' : ''} you">${waiting}</span>` : ''}
+        ${!open ? wsActivityHtml(ws) : ''}${!open && hasAttention(ws) ? '<span class="attn"></span>' : ''}${waiting ? countCircleHtml(COUNT_KIND.needs, waiting, `${waiting} in its team runs need${waiting === 1 ? 's' : ''} you`) : ''}
         ${costMode() === costDisplay.cost && workspaceCost(ws) >= 0.005 ? `<span class="ws-cost" title="What this workspace’s agents have cost so far">${dollars(workspaceCost(ws))}</span>` : ''}
         <button class="ws-new" data-new-in="${escapeHtml(ws.id)}" title="New terminal, agent or team run here" tabindex="-1">${ROW_PLUS}</button>
       </div>

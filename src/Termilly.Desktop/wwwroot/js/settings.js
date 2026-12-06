@@ -9,6 +9,7 @@ import { THEME_VARIABLES, currentTheme, TERM_FONT_VAR } from './themes.js';
 import { cssString, escapeHtml } from './ui.js';
 import { compileTriggers } from './triggers.js';
 import { applyBackdrop } from './backgrounds.js';
+import { applyCountCentre, watchCountCircles } from './countcircles.js';
 import { updateSettings, setSetting, saveSoon, onApply } from './preferences.js';
 import { layer, body, button, page, setRedraw, closeSettings } from './settings/page.js';
 import { SECTIONS } from './settings/sections.js';
@@ -67,6 +68,7 @@ export function applySettings() {
   // The change preview shows code in the terminals' font and size.
   root.style.setProperty(TERM_FONT_VAR, `"${cssString(state.settings.terminal.fontFamily)}", var(--mono)`);
   root.style.setProperty('--term-font-size', `${state.settings.terminal.fontSize}px`);
+  applyCountCentre(document); // the circles' numbers, centred in the app font just set
   applyBackdrop(); // before the terminals: whether they draw a background of their own
   applyTerminalSettings();
   compileTriggers();
@@ -77,6 +79,7 @@ export function applySettings() {
 export const toggleTheme = () => updateSettings(GROUPS.interface, { theme: isLight() ? theme.dark : theme.light });
 
 onSystemThemeChange(applySettings);
+watchCountCircles(document);
 onApply(applySettings);
 
 // ---- Page ----
