@@ -19,13 +19,13 @@ test('the tabs in order, the one shown marked', () => {
   const html = tabsHtml(INBOX_TAB.done, { needs: 0, done: 0, errors: 0 });
   assert.deepEqual([...html.matchAll(/data-inbox-tab="([^"]+)"/g)].map(m => m[1]), [INBOX_TAB.all, INBOX_TAB.needs, INBOX_TAB.done, INBOX_TAB.errors]);
   assert.match(html, /class="on" data-inbox-tab="done"/);
-  assert.doesNotMatch(html, /tm-need|inbox-tab-n/);
+  assert.doesNotMatch(html, /tm-need|tm-done|inbox-tab-n/);
 });
 
-test('Needs you shows its count in amber; Done and Errors theirs in grey', () => {
+test('Needs you shows its count in amber, Done in green; Errors its in grey', () => {
   const html = tabsHtml(INBOX_TAB.all, { needs: 4, done: 3, errors: 1 });
   assert.match(html, /Needs you <span class="tm-need">4<\/span>/);
-  assert.match(html, /Done <span class="inbox-tab-n">3<\/span>/);
+  assert.match(html, /Done <span class="tm-done">3<\/span>/);
   assert.match(html, /Errors <span class="inbox-tab-n">1<\/span>/);
 });
 

@@ -29,13 +29,14 @@ export const tabCountsOf = rows => {
 export const shownTab = picked => (/** @type {string[]} */ (Object.values(INBOX_TAB)).includes(picked ?? '') ? /** @type {string} */ (picked) : INBOX_TAB.all);
 
 /**
- * A tab's count: amber for what needs the user, grey for the others; none at 0.
+ * A tab's count: amber for what needs the user, green for what's done, grey for errors; none at 0.
  * @param {string} tab
  * @param {TabCounts} counts
  */
 function countHtml(tab, counts) {
   if (tab === INBOX_TAB.needs) return counts.needs ? ` <span class="tm-need">${counts.needs}</span>` : '';
-  const n = tab === INBOX_TAB.done ? counts.done : tab === INBOX_TAB.errors ? counts.errors : 0;
+  if (tab === INBOX_TAB.done) return counts.done ? ` <span class="tm-done">${counts.done}</span>` : '';
+  const n = tab === INBOX_TAB.errors ? counts.errors : 0;
   return n ? ` <span class="inbox-tab-n">${n}</span>` : '';
 }
 

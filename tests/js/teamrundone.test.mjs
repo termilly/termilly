@@ -13,7 +13,7 @@ const { RUN_STATE, TEAM_INBOX } = await import('../../src/Termilly.Desktop/wwwro
 
 const item = (id, kind, over = {}) => ({ id, kind, forYou: true, answer: null, text: '', from: 'orchestrator', task: null, at: '', choices: [], ...over });
 const run = (state, inbox = []) => /** @type {any} */ ({ state, inbox });
-const ticks = (/** @type {string} */ html) => html.includes('activity done') && html.includes(RUN_DONE_TITLE);
+const ticks = (/** @type {string} */ html) => html.includes('class="tm-done"') && html.includes('<svg') && html.includes(RUN_DONE_TITLE);
 const goalMet = () => run(RUN_STATE.running, [item('g1', TEAM_INBOX.goal)]);
 
 test('a run whose goal looks met (Show the summary in Done) is done, with the green tick', () => {
