@@ -90,6 +90,7 @@ const { savedGoals } = await import(`${js}savedgoals.js`);
 const { openPickList } = await import(`${js}teamstartpick.js`);
 const { forgetPickIssues } = await import(`${js}teampick.js`);
 const { addFrom, drawStart, beginStart, inputStart, clickStart, drawPickList, openStart, startFormOf, dropStart, onPickListChanged, START_SOURCE } = await import(`${js}teamstart.js`);
+const { forgetGitHub } = await import(`${js}github.js`);
 await import(`${js}teampage.js`);
 const { runRowsHtml } = await import(`${js}teamrows.js`);
 const { isOpen, closePopover } = await import(`${js}popups.js`);
@@ -884,4 +885,177 @@ test('saved goals that arrive while the submenu is open replace its Loading, in 
   rowOf1(later, 5)();
   assert.deepEqual(asked.at(-1), { workspace: 'w1', prefill: { saved: savedFill(GOAL) } });
   delete globalThis.document.activeElement;
+});
+
+// Opening a saved goal asks GitHub about each of its issues, by repository and number (not the picker's first page).
+const issueAnswers = { 5: { state: 'open', title: 'Moved here', url: 'https://github.com/x/y/issues/5' }, 8: { state: 'open', title: 'Redirected', number: 5 }, 7: { state: 'open', title: 'Bug' }, 42: { state: 'open', title: 'Far down the list' }, 9: { state: 'closed', title: 'Done' } };
+/** Reopens a saved goal with these issues, GitHub answering from issueAnswers (a number not there is gone). */
+async function reopenWith(refs, { tasks = [] } = {}) {
+  const plain = ANSWERS['github:issue'];
+  ANSWERS['github:issue'] = m => (issueAnswers[m.number] ? { data: { ...ISSUE, number: m.number, url: `https://github.com/o/r/issues/${m.number}`, ...issueAnswers[m.number] } } : { error: 'Could not resolve to an Issue' });
+  freshForm();
+  savedGoals.loaded = true;
+  savedGoals.list = [{ id: 's9', name: 'Mixed', goal: 'Words', files: [], tasks, issues: refs, teamId: TEAM, folder: FOLDER, branch: '', check: '' }];
+  menus.length = 0;
+  press(actOf('add'));
+  itemNamed('Saved goal').action();
+  menuOf()[0].action();
+  return () => { ANSWERS['github:issue'] = plain; };
+}
+
+test('a reopened saved goal keeps an open issue that is not on the first page of the folder\'s issues, with its title', async () => {
+  const restore = await reopenWith(['o/r#7', 'o/r#42']);
+  await settle();
+  restore();
+  assert.deepEqual(startFormOf().issues, [7, 42]);
+  assert.match(chipsAfter()['.tm-goal-chips'], /#42 Far down the list/);
+});
+
+test('a reopened saved goal leaves out a closed, deleted or other repository\'s issue and says so in one line', async () => {
+  const restore = await reopenWith(['o/r#7', 'o/r#9', 'o/r#404', 'x/y#7'], { tasks: ['k1', 'gone'] });
+  await settle();
+  restore();
+  assert.deepEqual(startFormOf().issues, [7]);
+  assert.deepEqual(startFormOf().tasks, ['k1']);
+  const html = []; drawStart({ querySelector: () => element(), set innerHTML(v) { html.push(v); } }, ws);
+  assert.match(html[0], /Left out, as they are done or gone: 1 task, 3 issues\./);
+});
+
+test('Start waits for the issues of a reopened saved goal to be checked, so a closed one is never started from', async () => {
+  held = [];
+  const restore = await reopenWith(['o/r#7', 'o/r#9']);
+  press(actOf('start'));
+  await settle();
+  assert.equal(startBody().length, 0);
+  release();
+  await settle();
+  restore();
+  assert.equal(startBody().length, 1);
+  assert.deepEqual(startBody()[0].alsoTasks, []);
+  assert.equal(startBody()[0].todoTask, 'k3'); // issue 7's task; issue 9 was closed and is not in the run
+  assert.ok(!sent.some(m => m.type === 'github:issue' && m.number === 9 && sent.findIndex(x => x.type === 'team:start') < sent.indexOf(m)));
+});
+
+test('opening the issue picker while a reopened goal\'s issues are checked does not cancel the check', async () => {
+  held = [];
+  const restore = await reopenWith(['o/r#7', 'o/r#42']);
+  press(sourceOf('issues'));
+  typed('search', 'bug');
+  release();
+  await settle();
+  restore();
+  assert.deepEqual(startFormOf().issues, [7, 42]);
+});
+
+test('an issue GitHub answers with from another repository or another number is not the saved one, and is left out', async () => {
+  const restore = await reopenWith(['o/r#5', 'o/r#8', 'o/r#7']);
+  await settle();
+  restore();
+  assert.deepEqual(startFormOf().issues, [7]);
+});
+
+test('Start pressed while a reopened goal is checked starts nothing when another goal has been opened meanwhile', async () => {
+  held = [];
+  const restore = await reopenWith(['o/r#7']);
+  press(actOf('start'));
+  openStart('w1', { goal: 'Another goal', team: TEAM, folder: FOLDER });
+  release();
+  await settle();
+  restore();
+  assert.equal(startBody().length, 0);
+  assert.deepEqual(opened, []);
+});
+
+/** Presses Save goal, as the real button does; the popover it opens, so its Save button can be pressed. */
+function pressSave(name) {
+  const made = [];
+  const create = globalThis.document.createElement;
+  globalThis.document.createElement = () => { const el = element(); made.push(el); return el; };
+  const anchor = { nodeType: 1, closest: () => null, matches: () => false, parentElement: null, dataset: { tmStart: 'save' }, classList: { add() {}, remove() {} }, ownerDocument: globalThis.document, isConnected: true, getBoundingClientRect: () => ({ left: 0, top: 0, right: 10, bottom: 10, width: 10, height: 10, x: 0, y: 0 }) };
+  press(target({ '[data-tm-start]': anchor }));
+  globalThis.document.createElement = create;
+  const pop = made[0];
+  pop.querySelector = selector => (selector === '[data-save-name]' ? { value: name, select() {}, focus() {} } : null);
+  return () => pop.listeners.click[0]({ target: { closest: () => ({ dataset: { save: 'save' } }) } });
+}
+
+test('Save goal pressed while a reopened goal is checked keeps the issues that are still open', async () => {
+  held = [];
+  ANSWERS['savedGoals:save'] = () => ({ type: 'team:done', error: null });
+  const restore = await reopenWith(['o/r#7', 'o/r#9']);
+  const save = pressSave('Again');
+  save();
+  await settle();
+  assert.equal(sent.filter(m => m.type === 'savedGoals:save').length, 0);
+  release();
+  await settle();
+  restore();
+  delete ANSWERS['savedGoals:save'];
+  assert.deepEqual(sent.filter(m => m.type === 'savedGoals:save').map(m => [m.goal.name, m.goal.issues]), [['Again', ['o/r#7']]]);
+});
+
+test('a replacement draft starts at once while the old one still waits for GitHub, and the old one starts nothing', async () => {
+  held = [];
+  const restore = await reopenWith(['o/r#7']);
+  press(actOf('start')); // the old draft, waiting for its issue check
+  openStart('w1', { goal: 'Replacement', team: TEAM, folder: FOLDER });
+  press(actOf('start'));
+  await settle();
+  assert.deepEqual(startBody().map(b => b.goal), ['Replacement']);
+  release();
+  await settle();
+  restore();
+  assert.equal(startBody().length, 1);
+});
+
+test('with GitHub not available the saved issues are not added, the note says why, and saving again keeps no half reference', async () => {
+  const status = ANSWERS['github:status'];
+  ANSWERS['github:status'] = () => ({ data: { available: false, reason: null } });
+  forgetGitHub();
+  ANSWERS['savedGoals:save'] = () => ({ type: 'team:done', error: null });
+  const restore = await reopenWith(['o/r#7']);
+  await settle();
+  const html = []; drawStart({ querySelector: () => element(), set innerHTML(v) { html.push(v); } }, ws);
+  pressSave('Again')();
+  await settle();
+  restore();
+  ANSWERS['github:status'] = status;
+  forgetGitHub();
+  delete ANSWERS['savedGoals:save'];
+  assert.deepEqual(startFormOf().issues, []);
+  assert.match(html[0], /Left out, GitHub is not available: 1 issue./);
+  assert.deepEqual(sent.filter(m => m.type === 'savedGoals:save').map(m => m.goal.issues), [[]]);
+});
+
+test('Save goal keeps a picked issue with its own repository, whatever repository a refreshed GitHub status reports', async () => {
+  freshForm();
+  press(sourceOf('issues'));
+  await settle();
+  press(rowOf('issues', '7'));
+  const status = ANSWERS['github:status'];
+  ANSWERS['github:status'] = () => ({ data: { available: true, repo: 'x/y', defaultBranch: 'main' } }); // refreshed: another repository
+  forgetGitHub();
+  ANSWERS['savedGoals:save'] = () => ({ type: 'team:done', error: null });
+  pressSave('Again')();
+  await settle();
+  ANSWERS['github:status'] = status;
+  forgetGitHub();
+  delete ANSWERS['savedGoals:save'];
+  assert.deepEqual(sent.filter(m => m.type === 'savedGoals:save').map(m => m.goal.issues), [['o/r#7']]);
+});
+
+test('a Start whose answer comes after a replacement draft opened does not clear it or open its run', async () => {
+  freshForm();
+  typed('folder', FOLDER);
+  inputStart({ classList: { contains: c => c === 'tm-goal-box' }, value: 'First goal', dataset: {} }, () => {});
+  held = [];
+  press(actOf('start'));
+  await settle();
+  assert.equal(startBody().length, 1); // sent, its answer held
+  openStart('w1', { goal: 'Replacement', team: TEAM, folder: FOLDER });
+  release();
+  await settle();
+  assert.deepEqual(opened, []);
+  assert.equal(startFormOf().goal, 'Replacement');
+  assert.equal(startFormOf().ws, 'w1');
 });

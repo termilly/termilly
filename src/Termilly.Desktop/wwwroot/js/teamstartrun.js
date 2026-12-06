@@ -55,8 +55,8 @@ async function issueTasks(draft) {
   return issues.map(issue => addIssueTask(issue, ctx).task.id);
 }
 
-/** A start on its way: a second press of Start waits for it, so one goal makes one run. */
-let starting = false;
+/** The draft a start is on its way for: a second press of Start for it is dropped, so one goal makes one run. */
+let startingDraft = -1;
 
 /**
  * Starts the run: what was picked and written is its goal; its plan shows in the first picked task (a new one in the
@@ -65,21 +65,37 @@ let starting = false;
  * @param {(id: string) => void} openRun
  */
 export async function start(ws, openRun) {
+  const draft = form.draft;
+  if (startingDraft === draft) return;
+  startingDraft = draft;
+  try {
+    await form.checking; // a saved goal's issues are still being asked of GitHub: they are in or out before the draft is taken
+    // The form moved on meanwhile (another workspace, another goal): what is in it now is not what Start was pressed for.
+    if (draft === form.draft) await startFrom(ws, openRun, draft);
+  } finally {
+    if (startingDraft === draft) startingDraft = -1;
+  }
+}
+
+/**
+ * @param {Workspace} ws
+ * @param {(id: string) => void} openRun
+ * @param {number} formDraft the form's draft when Start was pressed
+ */
+async function startFrom(ws, openRun, formDraft) {
   /** @type {Draft} */
   const draft = { ws, goal: form.goal.trim(), team: form.team, folder: form.folder.trim(), branch: form.branch.trim(), check: form.check.trim(), show: form.show,
     picked: [...form.picked], issues: [...form.issues.keys()], files: [...form.files], root: issueRoot() };
-  if (starting) return;
   if (!draft.goal && !draft.picked.length && !draft.issues.length && !draft.files.length) return showToast({ text: 'Say what the team should build, or pick it below', state: TOAST.failed });
   if (!draft.folder) return showToast({ text: 'Pick the folder it works in', state: TOAST.failed });
-  starting = true;
   try {
     const run = await startDraft(draft);
+    // Only while the form is still the one Start was pressed for: a replacement opened meanwhile keeps its words and its page.
+    if (formDraft !== form.draft) return;
     if (form.ws === ws.id) form.ws = ''; // the next run's form starts empty
     if (run) openRun(run);
   } catch (e) {
     showToast({ text: `Not started: ${/** @type {Error} */ (e).message}`, state: TOAST.failed });
-  } finally {
-    starting = false;
   }
 }
 
