@@ -47,7 +47,6 @@
 .cost-chip { padding: 0 4px; border-radius: 4px; color: var(--muted); font-size: 10.5px; font-variant-numeric: tabular-nums; }
 .tab-row:hover .cost-chip, .tab-row.focused .cost-chip { color: var(--text); }
 .ws-cost { margin-left: auto; margin-right: 6px; color: var(--muted); font-size: 10.5px; font-variant-numeric: tabular-nums; }
-.ws-cost + .ws-count { margin-left: 0; }
 .sub-cost { flex: none; color: var(--muted); font-size: 10.5px; font-variant-numeric: tabular-nums; }
 .cu-cost { margin-right: 6px; color: var(--ok, #7ee787); font-weight: 600; font-variant-numeric: tabular-nums; }
 .cu-cost-rows { border-top: 1px solid var(--border); }

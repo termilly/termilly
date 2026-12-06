@@ -209,9 +209,8 @@ export const ICONS = {
   // Drawn on the pixel grid for 16px at a 1px stroke (menus show them that way): straight lines sit on .5, dots
   // are whole-pixel squares, so they stay sharp instead of smearing across two pixels.
   cross: '<svg viewBox="0 0 16 16"><path d="M4.5 4.5l7 7M11.5 4.5l-7 7"/></svg>',
-  // Set aside (js/panes.js setAsideTab): a line low down, as a window's minimize, into the workspace's list. On the
-  // bottom row of the 10px-tall box the terminal header's icons share (rows 3 to 12), as are close, tag and prompts.
-  setAside: '<svg viewBox="0 0 16 16"><path d="M3.5 12.5h9"/></svg>',
+  // Hide (js/panes.js setAsideTab): a crossed eye; the terminal stays in its workspace's list, dimmed, with this eye.
+  setAside: '<svg viewBox="0 0 16 16"><path d="M1.5 8.5c1.5-3 3.8-4.5 6.5-4.5s5 1.5 6.5 4.5c-1.5 3-3.8 4.5-6.5 4.5s-5-1.5-6.5-4.5z"/><circle cx="8" cy="8.5" r="2"/><path d="M2.5 2.5l11 12"/></svg>',
   /** Closing a terminal, from its header: as tall as the header's other icons (ICONS.close is the 10px one panels use). */
   closeTerminal: '<svg viewBox="0 0 16 16"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9"/></svg>',
   more: '<svg viewBox="0 0 16 16"><rect x="3" y="7" width="2" height="2" rx=".5" fill="currentColor" stroke="none"/><rect x="7" y="7" width="2" height="2" rx=".5" fill="currentColor" stroke="none"/><rect x="11" y="7" width="2" height="2" rx=".5" fill="currentColor" stroke="none"/></svg>',

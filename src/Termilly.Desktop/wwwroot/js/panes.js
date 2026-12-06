@@ -537,9 +537,9 @@ function allAwayNote(ws) {
   const el = document.createElement('div');
   el.className = 'empty';
   const tabs = tabsOf(ws);
-  const where = tabs.every(t => t.setAside) ? 'are set aside'
-    : tabs.some(t => t.setAside) ? 'are set aside or in windows of their own' : 'are in windows of their own';
-  el.innerHTML = `<p>This workspace’s terminals ${where}</p><button>Bring them back</button>`;
+  const where = tabs.every(t => t.setAside) ? 'are hidden'
+    : tabs.some(t => t.setAside) ? 'are hidden or in windows of their own' : 'are in windows of their own';
+  el.innerHTML = `<p>This workspace’s terminals ${where}</p><button>Show them</button>`;
   find(el, 'button').addEventListener('click', () => {
     for (const tab of tabsOf(ws)) {
       if (tab.setAside) bringBack(tab, false); else attachTab(tab);
@@ -549,11 +549,11 @@ function allAwayNote(ws) {
   return el;
 }
 
-// ---- Set aside ----
+// ---- Hide (set aside) ----
 
-/** The menu entry that sets a terminal aside, and the pane's button for it (js/tabmenu.js, js/header.js). */
-export const SET_ASIDE_LABEL = 'Set aside';
-export const SET_ASIDE_TITLE = 'Set aside: out of the layout, kept in the workspace’s list';
+/** The menu entry that hides a terminal, and the pane's button for it (js/tabmenu.js, js/header.js). */
+export const SET_ASIDE_LABEL = 'Hide';
+export const SET_ASIDE_TITLE = 'Hide: out of the layout, still in the workspace’s list, dimmed. Click it there to show it';
 
 /**
  * Sets a terminal aside: out of its workspace's layout (it keeps its place there), listed under the workspace until

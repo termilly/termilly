@@ -226,7 +226,7 @@ setCommands(() => [
   { label: 'Rename terminal', keywords: 'tab name title', hint: keyHint(KEY_ID.renameTerminal), run: commands.renameTerminal },
   { label: 'Tag terminal', keywords: 'label tags', run: commands.tagTerminal },
   { label: 'Close terminal', keywords: 'tab kill', hint: keyHint(KEY_ID.closeTerminal), run: commands.closeTerminal },
-  { label: 'Set aside terminal', keywords: 'hide park keep later pause minimize', run: commands.setAsideTerminal },
+  { label: 'Hide terminal', keywords: 'set aside park keep later pause minimize', run: commands.setAsideTerminal },
   { label: 'New workspace', keywords: 'project group', hint: keyHint(KEY_ID.newWorkspace), run: commands.newWorkspace },
   { label: 'Toggle workspace sidebar', keywords: 'navigator hide show rail', hint: keyHint(KEY_ID.toggleSidebar), run: commands.toggleSidebar },
   { label: 'Agents: next terminal that needs me', keywords: 'inbox waiting attention jump claude', hint: keyHint(KEY_ID.nextNeedingMe), run: () => setTimeout(commands.nextNeedingMe) },

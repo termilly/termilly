@@ -87,14 +87,13 @@ body.detached-window > .team-page { position: static; border: 0; border-radius: 
 .run-member.st-asking .run-doing { color: var(--attention); }
 .run-member.st-working .run-doing { color: var(--team); }
 .ws-row > .tm-need { margin-left: auto; }
-.ws-row > .tm-need ~ .ws-cost, .ws-row > .tm-need ~ .ws-count { margin-left: 0; }
+.ws-row > .tm-need ~ .ws-cost { margin-left: 0; }
 /* A workspace's +: a terminal, an agent or a team run made there (js/newmenu.js), in place of its count on hover. */
 /* No padding of its own: a button's default one left the icon less room than it needs, and pushed it to the right. */
 .ws-new { display: none; flex: none; place-items: center; width: 17px; height: 17px; margin-left: auto; padding: 0; border-radius: 5px; color: var(--muted); }
 .ws-new svg { display: block; width: 13px; height: 13px; }
 .ws-new:hover, .ws-new.open { background: var(--hover); color: var(--text); }
 .ws-row:hover .ws-new, .ws-new.open { display: grid; }
-.ws-row:has(.ws-new.open) .ws-count { display: none; }
 .ws-row > .tm-need ~ .ws-new { margin-left: 0; }
 
 /* The + menu's row of kinds (js/newmenu.js): one icon each, the kind shown lit. */

@@ -953,7 +953,7 @@ function serialize() {
     windowPlaces: state.windowPlaces,
     windowsOnTop: state.windowsOnTop,
     // tmux windows aren't saved: they're tmux's, and attaching again brings them back (tmux.js).
-    workspaces: state.workspaces.filter(w => !w.tmux).map(({ id, name, color, cwd, focusId, root, note, tasks, tasksRev, snippets, collapsed, asideCollapsed, copyTo, background }) => ({ id, name, color, cwd, focusId, tasks, tasksRev, root: withoutPreview(root), note, snippets, collapsed: collapsed || undefined, asideCollapsed: asideCollapsed || undefined, copyTo, background })),
+    workspaces: state.workspaces.filter(w => !w.tmux).map(({ id, name, color, cwd, focusId, root, note, tasks, tasksRev, snippets, collapsed, copyTo, background }) => ({ id, name, color, cwd, focusId, tasks, tasksRev, root: withoutPreview(root), note, snippets, collapsed: collapsed || undefined, copyTo, background })),
     // A team member's terminal isn't saved: its run opens it again, resuming its session (Teams/TeamEngine.cs).
     tabs: [...state.tabs.values()].filter(t => !t.virtual && !t.team).map(t => {
       const { id, wsId, profile, name, tags, noHistory, startCwd, env, startCommand, worktree, note, tasks, tasksRev, agentRead, agentType, openedBy, agentSessions, promptsClearedAt, stepsClearedAt, compactView, setAside, lineTimes, lineNumbers } = t;

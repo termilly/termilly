@@ -140,9 +140,7 @@ body[data-sidebar="rail"] .side-rail { opacity: 1; pointer-events: auto; }
 /* Settings › Appearance › Layout can turn the dots off (js/workspacelook.js). */
 :root.no-ws-dots .ws-dot { display: none; }
 .ws-name, .mc-name { overflow: hidden; text-overflow: ellipsis; }
-.ws-count, .mc-count { margin-left: auto; color: var(--faint); font-size: 11.5px; font-variant-numeric: tabular-nums; }
-.ws-row.active .ws-count { color: var(--accent); }
-.ws-row:hover .ws-count { display: none; }
+.mc-count { margin-left: auto; color: var(--faint); font-size: 11.5px; font-variant-numeric: tabular-nums; }
 :is(.ws-row, .tab-row) .rename-input { flex: 1; min-width: 0; }
 .rename-error { padding: 2px 8px 6px 30px; color: var(--danger-text); font-size: 11.5px; white-space: normal; }
 :is(.rename-input, .field).invalid { border-color: var(--danger); box-shadow: 0 0 0 3px color-mix(in srgb, var(--danger) 22%, transparent); }
@@ -189,13 +187,11 @@ button:is(.mc-row, .mc-ws) { width: 100%; text-align: left; }
 .menu.tags-menu { width: auto; min-width: 170px; max-width: 260px; }
 .tab-empty { padding: 4px 6px; color: var(--faint); font-size: 12px; }
 /* Terminals set aside (js/panes.js setAsideTab): under a heading of their own that folds, dimmed until hovered. */
-.aside-head { display: flex; align-items: center; gap: 5px; width: 100%; margin-top: 4px; padding: 3px 6px 3px 2px; border-radius: 6px; color: var(--faint); font-size: 11px; letter-spacing: .03em; text-transform: uppercase; }
-.aside-head:hover { background: var(--hover); color: var(--text); }
-.aside-head svg { flex: none; width: 11px; height: 11px; stroke-width: 1.7; transition: transform 0.15s; }
-.aside-head.open svg { transform: rotate(90deg); }
-.aside-head .ws-count { text-transform: none; }
-.aside-rows .tab-row { opacity: .6; }
-.aside-rows .tab-row:hover { opacity: 1; }
+/* A hidden terminal (js/sidebar.js treeHtml): in its place, dimmed, with a crossed eye at its end. */
+.tab-row.hidden-tab { opacity: .55; }
+.tab-row.hidden-tab:hover { opacity: 1; }
+.tab-eye { display: grid; flex: none; color: var(--muted); }
+.tab-eye svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1; }
 
 /* New output out of sight: grey, so yellow only ever means "needs you". */
 .attn {

@@ -65,6 +65,8 @@ const crumb = byId(CRUMB_ID);
 const RAIL_PLUS = '<svg viewBox="0 0 14 14"><path d="M7.5 3v9M3 7.5h9"/></svg>';
 
 const CHEVRON = ICONS.rowChevron;
+/** A hidden terminal's row says so, before its name. */
+const HIDDEN_TITLE = 'Hidden. Click to show · ';
 /** Names for WORKSPACE_COLORS, in the same order. */
 const COLOR_NAMES = ['Violet', 'Red', 'Amber', 'Green', 'Blue', 'Pink', 'Cyan', 'Grey'];
 const hasAttention = (/** @type {Workspace} */ ws) => tabsOf(ws).some(t => t.attention);
@@ -127,29 +129,23 @@ const markHtml = (attr, id, hover, tasks) => `<span class="note-mark" ${attr}="$
 function tabRowHtml(tab, ws) {
   const focused = ws.id === state.activeId && ws.focusId === tab.id && !pageInFront();
   const env = environmentOf(tab);
-  return `<button class="tab-row${focused ? ' focused' : ''}${isUnread(tab) ? ' unread' : ''}${env ? ' env' : ''}" data-tab="${escapeHtml(tab.id)}" title="${escapeHtml(tabTitle(tab))}${env ? ` · ${escapeHtml(env.label)}` : ''}"${env ? ` style="--env:${cssColor(env.color)}"` : ''}>
+  return `<button class="tab-row${focused ? ' focused' : ''}${isUnread(tab) ? ' unread' : ''}${env ? ' env' : ''}${tab.setAside ? ' hidden-tab' : ''}" data-tab="${escapeHtml(tab.id)}" title="${tab.setAside ? HIDDEN_TITLE : ''}${escapeHtml(tabTitle(tab))}${env ? ` · ${escapeHtml(env.label)}` : ''}"${env ? ` style="--env:${cssColor(env.color)}"` : ''}>
     ${tabBadgeHtml(tab)}<span class="name">${escapeHtml(shownName(tab))}</span>${markedList(tab) ? markHtml('data-note-tab', tab.id, tabHover(tab), tab.tasks) : ''}
     <span class="chips">${tabProjectHtml(tab)}${tab.tags.map(t => tagChipHtml(t, { mini: true })).join('')}${tab.tags.length > 1
       ? `<span class="tag mini more-tags" data-more-tags title="Show all tags">+${tab.tags.length - 1}</span>` : ''}${activityHtml(activityOf(tab), MINI_ACTIVITY)}${tab.attention ? '<span class="attn"></span>' : ''}${costText(costOf(tab)) ? `<span class="cost-chip" title="${escapeHtml(costTitle(costOf(tab), tab))}">${escapeHtml(costText(costOf(tab)))}</span>` : ''}${runningSubagents(tab) ? `<span class="sub-badge" title="Subagents running">${runningSubagents(tab)} agent${runningSubagents(tab) === 1 ? '' : 's'}</span>` : ''}</span>
-    ${isAgentWorking(tab) ? `<span class="agent-stop" data-stop="${escapeHtml(tab.id)}" title="Stop the agent (Esc)" role="button"></span>` : ''}
+    ${tab.setAside ? `<span class="tab-eye">${ICONS.setAside}</span>` : ''}${isAgentWorking(tab) ? `<span class="agent-stop" data-stop="${escapeHtml(tab.id)}" title="Stop the agent (Esc)" role="button"></span>` : ''}
   </button>${showsLine(tab) ? `<div class="agent-line ${escapeHtml(/** @type {AgentInfo} */ (tab.agent).state)}" data-tab="${escapeHtml(tab.id)}" title="${escapeHtml(/** @type {AgentInfo} */ (tab.agent).line)}">${escapeHtml(/** @type {AgentInfo} */ (tab.agent).line)}</div>` : ''}${subagentRowsHtml(tab)}${taskRowsHtml(tab)}`;
 }
 
 /**
- * A workspace's terminals in the list: those in its layout, then those set aside (panes.js setAsideTab) under a heading
- * of their own that folds; a click on one brings it back.
+ * A workspace's terminals in the list, in their order: a hidden one (panes.js setAsideTab) stays in its place, dimmed,
+ * with a crossed eye; a click on it shows it again (research/mockups/hide-terminal A).
  * @param {Workspace} ws
  * @param {Tab[]} tabs
  */
 function treeHtml(ws, tabs) {
   if (!tabs.length) return '<div class="tab-empty">No terminals</div>';
-  const shown = tabs.filter(t => !t.setAside);
-  const aside = tabs.filter(t => t.setAside);
-  if (!aside.length) return shown.map(t => tabRowHtml(t, ws)).join('');
-  const open = !ws.asideCollapsed;
-  return `${shown.map(t => tabRowHtml(t, ws)).join('')}
-    <button class="aside-head${open ? ' open' : ''}" data-aside="${escapeHtml(ws.id)}" title="${open ? 'Hide' : 'Show'} the terminals set aside. Click one to bring it back" tabindex="-1">${CHEVRON}<span>Set aside</span><span class="ws-count">${aside.length}</span></button>
-    ${open ? `<div class="aside-rows">${aside.map(t => tabRowHtml(t, ws)).join('')}</div>` : ''}`;
+  return tabs.map(t => tabRowHtml(t, ws)).join('');
 }
 
 /** A tab name keeps at least this much room before its tags collapse to the first one and "+N". */
@@ -241,7 +237,7 @@ function workspaceHtml(ws, i) {
         <span class="ws-dot" style="background:${cssColor(ws.color)}"></span>
         <span class="ws-name">${escapeHtml(ws.name)}</span>${isMarked(workspaceList(ws)) ? markHtml('data-note-ws', ws.id, workspaceHover(ws), ws.tasks) : ''}
         ${!open ? wsActivityHtml(ws) : ''}${!open && hasAttention(ws) ? '<span class="attn"></span>' : ''}${waiting ? `<span class="tm-need" title="${waiting} in its team runs need${waiting === 1 ? 's' : ''} you">${waiting}</span>` : ''}
-        ${costMode() === costDisplay.cost && workspaceCost(ws) >= 0.005 ? `<span class="ws-cost" title="What this workspace’s agents have cost so far">${dollars(workspaceCost(ws))}</span>` : ''}<span class="ws-count">${tabs.length}</span>
+        ${costMode() === costDisplay.cost && workspaceCost(ws) >= 0.005 ? `<span class="ws-cost" title="What this workspace’s agents have cost so far">${dollars(workspaceCost(ws))}</span>` : ''}
         <button class="ws-new" data-new-in="${escapeHtml(ws.id)}" title="New terminal, agent or team run here" tabindex="-1">${ROW_PLUS}</button>
       </div>
       ${open ? `<div class="tab-tree">${treeHtml(ws, tabs)}${runRowsHtml(ws)}</div>` : ''}
@@ -436,20 +432,6 @@ function onNoteClick(e) {
   return true;
 }
 
-/**
- * Folds or unfolds a workspace's terminals set aside; true when the click was on their heading.
- * @param {MouseEvent} e
- */
-function onAsideClick(e) {
-  const head = /** @type {HTMLElement | null} */ (targetOf(e).closest('[data-aside]'));
-  const ws = head ? wsById(head.dataset.aside) : undefined;
-  if (!ws) return false;
-  ws.asideCollapsed = !ws.asideCollapsed || undefined;
-  render();
-  persist();
-  return true;
-}
-
 /** @param {MouseEvent} e */
 function onTabClick(e) {
   const port = /** @type {HTMLElement | null} */ (targetOf(e).closest('[data-port]'));
@@ -487,7 +469,7 @@ list.addEventListener('click', e => {
   }
   const newIn = /** @type {HTMLElement | null} */ (targetOf(e).closest('[data-new-in]'));
   if (newIn) return openNewMenu(newIn, newIn.dataset.newIn);
-  if (onRunClick(e) || onAsideClick(e) || onNoteClick(e) || onMoreTagsClick(e) || onTabClick(e)) return;
+  if (onRunClick(e) || onNoteClick(e) || onMoreTagsClick(e) || onTabClick(e)) return;
   const row = /** @type {HTMLElement | null} */ (targetOf(e).closest(WS_ROW));
   if (row && !targetOf(e).closest('input')) switchWorkspace(/** @type {string} */ (row.dataset.ws));
 });
@@ -539,7 +521,7 @@ flyout.addEventListener('mouseleave', e => {
   if (!sidebar.contains(/** @type {Node | null} */ (e.relatedTarget))) hideFlyout();
 });
 flyout.addEventListener('click', e => {
-  if (onMoreTagsClick(e) || onAsideClick(e)) return;
+  if (onMoreTagsClick(e)) return;
   if (onNoteClick(e) || onTabClick(e)) hideFlyout();
 });
 

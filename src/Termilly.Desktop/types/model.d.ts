@@ -100,8 +100,6 @@ interface Workspace {
   snippets?: SnippetSetting[];
   /** Folded in the sidebar. */
   collapsed?: boolean;
-  /** Its set-aside terminals folded in the sidebar. */
-  asideCollapsed?: boolean;
   /** Where "Copy to" last copied from here (js/copyto.js): the terminal picked, and the folder picked in each. */
   copyTo?: { tab: string | null; dirs: Record<string, string> };
   /** Its own background (js/backgrounds.js): none means the window's (Settings › Appearance › Background). */

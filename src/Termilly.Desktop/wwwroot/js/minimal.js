@@ -16,6 +16,7 @@ import { isMinimal, PANE_HEADER } from './panebar.js';
 import { find, byId, targetOf, refreshDockedPanels, CRUMB_ID } from './dom.js';
 import { SIDE } from './popups.js';
 import { SETTING_VALUES } from './constants.js';
+import { ICONS } from './ui.js';
 
 /** How near a terminal's top the mouse has to be for its bar to show, on hover (px). */
 const BAR_NEAR_PX = 36;
@@ -33,7 +34,7 @@ const { paneNames, layout, tabMark, minimalButtons } = SETTING_VALUES;
 
 const body = document.body;
 const left = find(document, '#titlebar .tb-left');
-left.insertAdjacentHTML('beforeend', `<button class="mini-aside" hidden><svg viewBox="0 0 16 16"><path d="M3.5 12.5h9"/><path d="M8 3.5v6M5.5 7l2.5 2.5L10.5 7"/></svg><span></span></button>`);
+left.insertAdjacentHTML('beforeend', `<button class="mini-aside" hidden>${ICONS.setAside}<span></span></button>`);
 // Who needs you: on the right, before the window's buttons (at the start of their side: on macOS they've moved left).
 find(document, '#titlebar .tb-right').insertAdjacentHTML('afterbegin', '<button class="mini-needs" hidden><span class="mini-needs-dot"></span><span></span></button>');
 // The workspace on screen (js/sidebar.js fills it in) opens the list of them all, as the dock's does; a button only in
@@ -42,6 +43,8 @@ const crumb = byId(CRUMB_ID);
 crumb.insertAdjacentHTML('beforeend', CHEVRON);
 /** What makes the crumb a button that opens a menu, in Minimal. */
 const CRUMB_BUTTON = /** @type {const} */ ([['role', 'button'], ['tabindex', '0'], ['aria-haspopup', 'menu'], ['title', 'Workspaces']]);
+/** What picking a hidden terminal from the strip's list does. */
+const SHOW_HINT = 'Show';
 const asideButton = find(left, '.mini-aside');
 const needsButton = find(document, '#titlebar .mini-needs');
 /** The terminal "needs you" names, which a click on it goes to. @type {Tab | null} */
@@ -57,7 +60,7 @@ const asideTabs = () => {
 function drawStrip() {
   const aside = asideTabs();
   asideButton.hidden = !aside.length;
-  find(asideButton, 'span').textContent = `${aside.length} set aside`;
+  find(asideButton, 'span').textContent = `${aside.length} hidden`;
   const needing = [...state.tabs.values()].filter(needsYou);
   needsShown = needing[0] ?? null;
   needsButton.hidden = !needsShown;
@@ -106,7 +109,7 @@ crumb.addEventListener('keydown', e => {
 });
 
 asideButton.addEventListener('click', () => {
-  showMenu(asideTabs().map(tab => ({ label: shownName(tab), hint: 'Bring back', action: () => bringBack(tab) })), asideButton);
+  showMenu(asideTabs().map(tab => ({ label: shownName(tab), hint: SHOW_HINT, action: () => bringBack(tab) })), asideButton);
 });
 // To the terminal it names (not the inbox's next, which counts finished and failed ones too).
 needsButton.addEventListener('click', () => {
