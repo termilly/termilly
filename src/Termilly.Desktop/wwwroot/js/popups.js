@@ -18,8 +18,8 @@ import { followsBar, hangAsTab, onBarMoved, unhangTab, watchMenuSize, WINDOW_EDG
  * group that picks one (true on the chosen one), marked as Settings › Appearance › Layout says (MENU_PICK). With
  * ticks, the chosen row's tick takes its icon's place, unless it has a `pickHint`: then it keeps its icon and shows that
  * as its hint. `submenu` opens more entries beside it. `key` picks it while its menu has the focus (a digit, shown as
- * its hint). `more` is what a right-click on it offers, in a menu of its own over this one.
- * @typedef {{ label: string, icon?: string, hint?: string, checked?: boolean, picked?: boolean, pickHint?: string, danger?: boolean, disabled?: boolean,
+ * its hint). `detail` is a second, smaller line under the label (text). `heading` makes it a small title over the entries after it, not a choice. `more` is what a right-click on it offers, in a menu of its own over this one.
+ * @typedef {{ label: string, icon?: string, hint?: string, checked?: boolean, picked?: boolean, pickHint?: string, danger?: boolean, disabled?: boolean, heading?: boolean, detail?: string,
  *   title?: string, action?: () => unknown, submenu?: () => MenuEntry[], key?: string, more?: () => MenuEntry[],
  *   opens?: (row: HTMLElement, side: 'left' | 'right') => void }} MenuItem
  * @typedef {MenuItem | typeof SEPARATOR} MenuEntry
@@ -336,7 +336,7 @@ export function showMenu(items, anchor, { side = SIDE.below, nested = false, alo
   menu.hidden = true;
   for (const item of items) {
     if (item === SEPARATOR) menu.insertAdjacentHTML('beforeend', '<div class="menu-separator"></div>');
-    else menu.append(menuRow(menu, item, ticksAtEnd));
+    else menu.append(item.heading ? headingRow(item.label) : menuRow(menu, item, ticksAtEnd));
   }
 
   // Picking from a menu that leaves the focus where it is doesn't take it either: a name being edited would lose it,
@@ -408,6 +408,22 @@ function fitAndScroll(menu) {
   ends();
 }
 
+/** The second line of a row. @param {string} text */
+function detailLine(text) {
+  const line = document.createElement('span');
+  line.className = 'menu-detail';
+  line.textContent = text;
+  return line;
+}
+
+/** A heading over the entries after it. @param {string} text */
+function headingRow(text) {
+  const row = document.createElement('div');
+  row.className = 'menu-group';
+  row.textContent = text;
+  return row;
+}
+
 /**
  * One of a menu's rows: its icon (or tick), label and hint (or a submenu's chevron), and what choosing it does.
  * @param {HTMLElement} menu
@@ -426,7 +442,9 @@ function menuRow(menu, item, ticksAtEnd) {
       <span class="menu-label"></span>
       <span class="menu-hint">${item.submenu || item.opens ? CHEVRON : kind.hint}</span>
       ${ticksAtEnd ? `<span class="menu-end${tick}">${tick ? CHECK : ''}</span>` : ''}`;
-  /** @type {HTMLElement} */ (button.querySelector('.menu-label')).textContent = item.label;
+  const label = /** @type {HTMLElement} */ (button.querySelector('.menu-label'));
+  label.textContent = item.label;
+  if (item.detail) label.append(detailLine(item.detail));
   // Shown but greyed out and not clickable (a disabled button gets no clicks); title says why.
   if (item.disabled) button.disabled = true;
   if (item.title) button.title = item.title;

@@ -147,6 +147,33 @@ step('a workspace\'s row has a + in place of its shortcut, which is its tooltip;
   assert.equal(count(after, first), count(before, first), 'the workspace in front got it instead');
 });
 
+step('Start a team run opens a submenu of ways in and the saved goals, its entry lit while it is open', async () => {
+  await app.eval(async t => {
+    const { savedGoals } = await t.import('savedgoals.js');
+    const { teams } = await t.import('teamstate.js');
+    const { emit, EVENTS } = await t.import('store.js');
+    savedGoals.list = [{ id: 's1', name: 'Bump dependencies', goal: '', files: [], tasks: [], issues: [], teamId: teams.list[0]?.id ?? '', folder: '', branch: '', check: '' }];
+    savedGoals.loaded = true;
+    emit(EVENTS.savedGoals);
+  });
+  await app.click('#new-button');
+  await until(menuNow, m => m.shown, 'the menu did not open');
+  await app.click(`${MENU} [data-new-kind="agents"]`);
+  await app.click(`${MENU} [data-new="teamRun"]`);
+  const rows = () => app.eval(t => t.$$('.popover.context-menu .menu-row').map(r => r.querySelector('.menu-label').firstChild.textContent));
+  const seen = await until(rows, r => r.length >= 5, 'the submenu did not open');
+  assert.deepEqual(seen, ['Write a goal', 'From a Markdown file', 'From a To do task', 'From a GitHub issue', 'Bump dependencies']);
+  assert.equal(await app.eval(t => t.$(`${'#profile-menu'} [data-new="teamRun"]`).classList.contains('open')), true, 'the entry is not lit');
+  assert.equal(await app.eval(t => t.$$('.popover.context-menu').length), 1, 'more than one submenu');
+  // The submenu fades in, and the picture is taken in each theme once it has.
+  for (const theme of ['dark', 'light']) {
+    await app.eval((t, name) => { t.$('html').dataset.theme = name; }, theme);
+    await new Promise(resolve => setTimeout(resolve, 600));
+    await app.screenshot(`submenu-${theme}`);
+  }
+  await app.eval(async t => { (await t.import('popups.js')).closeAll(); });
+});
+
 step('New team opens Settings at Teams, on a new team to fill in', async () => {
   await app.click('#new-button');
   await until(menuNow, m => m.shown, 'the menu did not open');

@@ -89,10 +89,13 @@ const { teams } = await import(`${js}teamstate.js`);
 const { savedGoals } = await import(`${js}savedgoals.js`);
 const { openPickList } = await import(`${js}teamstartpick.js`);
 const { forgetPickIssues } = await import(`${js}teampick.js`);
-const { drawStart, beginStart, inputStart, clickStart, drawPickList, openStart, startFormOf, dropStart, onPickListChanged, START_SOURCE } = await import(`${js}teamstart.js`);
+const { addFrom, drawStart, beginStart, inputStart, clickStart, drawPickList, openStart, startFormOf, dropStart, onPickListChanged, START_SOURCE } = await import(`${js}teamstart.js`);
 await import(`${js}teampage.js`);
 const { runRowsHtml } = await import(`${js}teamrows.js`);
+const { isOpen, closePopover } = await import(`${js}popups.js`);
 const { MAKE, renderNewMenu } = await import(`${js}newmenu.js`);
+const { teamRunMenuItems } = await import(`${js}teamrunmenu.js`);
+const { savedFill } = await import(`${js}teamstartadd.js`);
 const { pageHtml } = await import(`${js}emptyworkspace.js`);
 const { workspaceMenuItems } = await import(`${js}sidebar.js`);
 const { START_RUN_COMMAND } = await import(`${js}teamcommands.js`);
@@ -266,9 +269,12 @@ test("a click on the + menu's Start a team run starts one in the workspace in fr
   renderNewMenu();
   const html = byId['profile-items'].innerHTML;
   assert.deepEqual([...html.matchAll(/data-new="(\w+)"/g)].map(m => m[1]), [MAKE.worktree, MAKE.teamRun, MAKE.team]);
-  assert.ok(html.includes('<span class="name">Start a team run</span>'));
+  assert.ok(html.includes('<span class="name">Start a team run<span class="sub-arrow">›</span></span>'));
 
-  menu.listeners.click[0]({ target: target({ '[data-new]': { dataset: { new: MAKE.teamRun } } }) });
+  // The entry opens a submenu now; its Write a goal is today's start, asked the same way.
+  menu.listeners.click[0]({ target: target({ '[data-new]': { dataset: { new: MAKE.teamRun }, focus() {} } }) });
+  assert.deepEqual(asked, []);
+  teamRunMenuItems('w1')[0].action();
   assert.deepEqual(asked, ['w1']);
 });
 
@@ -712,4 +718,170 @@ test('Saved goal picked before the host has sent the goals shows Loading, then t
   savedGoals.loaded = true;
   emit(EVENTS.savedGoals);
   assert.deepEqual(menuOf().map(e => e.label), ['Late goal']);
+});
+
+// + menu B: Start a team run opens a submenu of ways in.
+const GOAL = { id: 's1', name: 'Bump dependencies', goal: 'Saved words', files: ['D:/a.md'], tasks: ['k2'], issues: [], teamId: 'other', folder: 'D:/saved', branch: 'dev', check: 'make' };
+/** What each event asked for, whole. */
+const listenForDetails = () => {
+  const asked = [];
+  on(EVENTS.startRun, detail => asked.push(detail));
+  return asked;
+};
+
+test('the Start a team run submenu lists the four ways in, then a Saved goals heading with each goal and its team', () => {
+  resetWorkspace();
+  savedGoals.loaded = true;
+  savedGoals.list = [GOAL];
+  const items = teamRunMenuItems('w1');
+  assert.deepEqual(items.map(e => e.label), ['Write a goal', 'From a Markdown file', 'From a To do task', 'From a GitHub issue', 'Saved goals', 'Bump dependencies']);
+  assert.equal(items[4].heading, true);
+  assert.equal(items[5].detail, 'Other');
+  assert.ok(items[0].icon.includes('circle'), 'the team icon');
+});
+
+test('the submenu entries start the run page: Write a goal as today, the others with what to add or fill in', () => {
+  resetWorkspace();
+  savedGoals.loaded = true;
+  savedGoals.list = [GOAL];
+  const asked = listenForDetails();
+  const items = teamRunMenuItems('w1');
+  for (const i of [0, 1, 2, 3, 5]) items[i].action();
+  assert.deepEqual(asked.slice(-5), ['w1', { workspace: 'w1', add: 'file' }, { workspace: 'w1', add: 'todo' }, { workspace: 'w1', add: 'issues' },
+    { workspace: 'w1', prefill: { saved: savedFill(GOAL) } }]);
+});
+
+test('with no saved goal the submenu says so under its heading, and before the host answers it says Loading', () => {
+  resetWorkspace();
+  savedGoals.list = [];
+  savedGoals.loaded = true;
+  assert.deepEqual(teamRunMenuItems('w1').slice(4).map(e => [e.label, e.disabled]), [['Saved goals', undefined], ['No saved goals', true]]);
+  savedGoals.loaded = false;
+  assert.deepEqual(teamRunMenuItems('w1').slice(5).map(e => [e.label, e.disabled]), [['Loading', true]]);
+});
+
+test('the + menu entry keeps its name and data-new, and says it opens more', () => {
+  resetWorkspace();
+  byId['profile-menu'].listeners.click[0]({ target: target({ '[data-new-kind]': { dataset: { newKind: 'agents' } } }) });
+  renderNewMenu();
+  assert.match(byId['profile-items'].innerHTML, /data-new="teamRun"[\s\S]*<span class="name">Start a team run<span class="sub-arrow">›<\/span><\/span>/);
+});
+
+test('addFrom opens the Add menu on a source: the file asks first, a task or issue opens its list', async () => {
+  freshForm();
+  const anchor = { id: 'add' };
+  const main = { querySelector: () => anchor };
+  pickOpened = 0;
+  const then = { redraw() {}, openRun() {}, ws, openMenu() {}, openPick: a => { assert.equal(a, anchor); pickOpened++; } };
+  addFrom('todo', main, then);
+  assert.equal(pickOpened, 1);
+  addFrom('issues', main, then);
+  assert.equal(pickOpened, 2);
+  await settle();
+  assert.ok(sent.some(m => m.type === 'github:issues'));
+  sent.length = 0;
+  addFrom('file', main, then);
+  await settle();
+  assert.ok(sent.some(m => m.type === 'startFiles:pick'));
+  assert.deepEqual(startFormOf().files, [`${FOLDER}/docs/plan.md`]);
+});
+
+// The submenu as the page builds it: its rows are the elements popups.js makes, clicked and keyed as a user would.
+/** Runs fn while the elements the page creates are collected, the menu first, then a row for each entry. */
+function collecting(fn) {
+  const made = [];
+  const make = globalThis.document.createElement;
+  globalThis.document.createElement = () => {
+    const el = element();
+    el.focused = 0;
+    el.focus = function () { this.focused++; };
+    // The menu finds its rows as the page does: the buttons the page made in it.
+    if (!made.length) el.querySelectorAll = () => rowsOf(made);
+    made.push(el);
+    return el;
+  };
+  try { fn(); } finally { globalThis.document.createElement = make; }
+  return made;
+}
+/** The rows of a submenu made while collecting: its buttons, not its heading or detail lines. */
+const rowsOf = made => made.slice(1).filter(el => String(el.className).startsWith('menu-row'));
+/** An entry of the + menu as a click or key finds it. */
+const teamRunEntry = () => ({ dataset: { new: MAKE.teamRun }, focused: 0, focus() { this.focused++; } });
+const openFlyout = entry => collecting(() => byId['profile-menu'].listeners.click[0]({ target: target({ '[data-new]': entry }) }));
+const rowOf1 = (made, i) => made[1 + i].listeners.click[0];
+
+test('each submenu row, clicked in the real submenu, does what its entry says', () => {
+  resetWorkspace();
+  savedGoals.loaded = true;
+  savedGoals.list = [GOAL];
+  const asked = listenForDetails();
+  for (const i of [0, 1, 2, 3, 5]) rowOf1(openFlyout(teamRunEntry()), i)();
+  assert.deepEqual(asked.slice(-5), ['w1', { workspace: 'w1', add: 'file' }, { workspace: 'w1', add: 'todo' }, { workspace: 'w1', add: 'issues' },
+    { workspace: 'w1', prefill: { saved: savedFill(GOAL) } }]);
+});
+
+test('Left and Escape close the submenu and give the keys back to Start a team run, the + menu staying open', () => {
+  resetWorkspace();
+  byId['profile-menu'].hidden = false;
+  const entry = teamRunEntry();
+  const made = openFlyout(entry);
+  assert.ok(isOpen(made[0]));
+  made[0].listeners.keydown[0]({ key: 'ArrowLeft', preventDefault() {} });
+  assert.deepEqual([isOpen(made[0]), entry.focused], [false, 1]);
+  const again = openFlyout(entry);
+  closePopover(again[0]); // what Escape does: the top popover closes
+  assert.equal(entry.focused, 2);
+});
+
+test('one submenu is open at a time, and changing + menu tab closes it', () => {
+  resetWorkspace();
+  const entry = teamRunEntry();
+  const first = openFlyout(entry);
+  const second = openFlyout(entry);
+  assert.deepEqual([isOpen(first[0]), isOpen(second[0])], [false, true]);
+  byId['profile-menu'].listeners.click[0]({ target: target({ '[data-new-kind]': { dataset: { newKind: 'terminals' } } }) });
+  assert.equal(isOpen(second[0]), false);
+  const third = openFlyout(entry);
+  byId['profile-menu'].listeners.keydown[0]({ key: 'ArrowRight', preventDefault() {}, target: target() });
+  assert.equal(isOpen(third[0]), false);
+  byId['profile-menu'].listeners.click[0]({ target: target({ '[data-new-kind]': { dataset: { newKind: 'agents' } } }) });
+});
+
+test('the + menu drawn again (profiles or settings changed) closes the submenu, so no key goes to a button that is gone', () => {
+  resetWorkspace();
+  byId['profile-menu'].hidden = false;
+  const entry = teamRunEntry();
+  const made = openFlyout(entry);
+  assert.ok(isOpen(made[0]));
+  renderNewMenu();
+  assert.equal(isOpen(made[0]), false);
+});
+
+test('Right on the entry opens the submenu, not the next kind', () => {
+  resetWorkspace();
+  const entry = teamRunEntry();
+  const made = collecting(() => byId['profile-menu'].listeners.keydown[0]({ key: 'ArrowRight', preventDefault() {}, target: target({ '[data-new="teamRun"]': entry }) }));
+  assert.ok(isOpen(made[0]));
+});
+
+test('saved goals that arrive while the submenu is open replace its Loading, in the one submenu, the keys staying on their row', () => {
+  resetWorkspace();
+  savedGoals.loaded = false;
+  savedGoals.list = [];
+  const entry = teamRunEntry();
+  const first = openFlyout(entry);
+  assert.ok(isOpen(first[0]));
+  // The keys are on From a GitHub issue (the fourth row) when the goals arrive.
+  globalThis.document.activeElement = rowsOf(first)[3];
+  const asked = listenForDetails();
+  const later = collecting(() => {
+    savedGoals.list = [GOAL];
+    savedGoals.loaded = true;
+    emit(EVENTS.savedGoals);
+  });
+  assert.deepEqual([isOpen(first[0]), isOpen(later[0])], [false, true]);
+  assert.deepEqual(rowsOf(later).map(row => row.focused), [0, 0, 0, 1, 0]);
+  rowOf1(later, 5)();
+  assert.deepEqual(asked.at(-1), { workspace: 'w1', prefill: { saved: savedFill(GOAL) } });
+  delete globalThis.document.activeElement;
 });
