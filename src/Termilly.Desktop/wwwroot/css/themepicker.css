@@ -1,0 +1,41 @@
+/* The Quick bar's theme picker (js/themepicker.js): a list by its button that stays open while themes are tried. Under
+   the popovers (menus.css), which may open over it. */
+.theme-picker {
+  position: fixed;
+  z-index: 1700;
+  display: flex;
+  flex-direction: column;
+  width: 300px;
+  height: min(470px, calc(100vh - 16px));
+  border: 1px solid var(--border-strong);
+  border-radius: 12px;
+  background: var(--raised);
+  box-shadow: var(--shadow-pop);
+  animation: pop-in 0.12s ease-out;
+}
+.theme-picker[hidden] { display: none; }
+.thp-head { display: flex; align-items: center; gap: 8px; padding: 6px 6px 6px 12px; border-bottom: 1px solid var(--border); }
+.thp-title { color: var(--text-strong); font-weight: 600; }
+.thp-now { min-width: 0; overflow: hidden; color: var(--muted); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+.thp-close { margin-left: auto; }
+.thp-tools { display: flex; align-items: center; gap: 12px; padding: 8px 10px 0; }
+.thp-tools .thp-search { flex: 1; min-width: 0; }
+.thp-tools .seg { --seg-gap: 10px; }
+.thp-list { flex: 1; min-height: 0; overflow-y: auto; padding: 6px; }
+.thp-row { display: flex; align-items: center; gap: 10px; width: 100%; padding: 5px 6px; border-radius: 7px; color: var(--text); text-align: left; }
+.thp-row:hover { background: var(--hover); }
+.thp-row.on { background: var(--accent-fill); }
+.thp-row .tc-win { flex: none; gap: 2px; width: 56px; height: 34px; padding: 2px; }
+.thp-row .tc-side { gap: 2px; width: 13px; padding: 2px; }
+.thp-row .tc-term { gap: 3px; padding: 3px; }
+.thp-row .tc-side i, .thp-row .tc-term i { height: 2px; }
+.thp-name { flex: 1; min-width: 0; }
+.thp-name b { display: block; overflow: hidden; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
+.thp-name span { display: block; color: var(--muted); font-size: 11px; }
+.thp-row .pick-tick { flex: none; width: 12px; height: 12px; fill: none; stroke: var(--accent); stroke-width: 1.5; visibility: hidden; }
+.thp-row.on .pick-tick { visibility: visible; }
+.thp-none { margin: 12px 8px; color: var(--muted); }
+.thp-foot { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-top: 1px solid var(--border); }
+.thp-back[hidden] { display: none; }
+.thp-more { margin-left: auto; color: var(--accent); font-size: 12px; }
+.thp-more:hover { text-decoration: underline; }

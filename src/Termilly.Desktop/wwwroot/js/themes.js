@@ -12,6 +12,8 @@ import { faintFileMarks, FILE_MARK_VARIABLES } from './fileicons.js';
 /** The theme setting's choices (C#'s SettingValues): Dark, Light, and System for whichever Windows' app mode says. */
 const THEME = SETTING_VALUES.theme;
 
+/** The setting that holds the theme picked: a theme's id, or System. */
+export const THEME_SETTING = 'interface.theme';
 /** What a theme is built on: app.css's dark colours or its light ones. */
 export const THEME_BASE = Object.freeze({ dark: 'dark', light: 'light' });
 /** The CSS variable with the terminals' font, which the change preview and the player use too. */
@@ -337,6 +339,11 @@ export function importedThemes() {
 
 /** Every theme: the imported ones first, then the built-in ones. */
 export const allThemes = () => [...importedThemes(), ...THEMES];
+
+/** The built-in themes in the gallery's order: the well-known schemes (most-starred first), then Termilly's own. */
+const ORDERED = [...POPULAR_THEME_IDS.flatMap(id => THEMES.filter(t => t.id === id)), ...THEMES.filter(t => !POPULAR_THEME_IDS.includes(t.id))];
+/** Every theme in the gallery's order (Settings, the Quick bar's picker): imported ones first. */
+export const galleryThemes = () => [...importedThemes(), ...ORDERED];
 
 /**
  * Every variable any theme sets, so switching away from one takes its colours off again; the file marks too, which

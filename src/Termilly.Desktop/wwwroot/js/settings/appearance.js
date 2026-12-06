@@ -4,8 +4,9 @@
 // Appearance's other tabs are Text (appearancetext.js) and Layout (appearancelayout.js).
 
 import { getSetting, GROUPS } from '../store.js';
-import { THEMES, THEME_BASE, POPULAR_THEME_IDS, themeId, systemPick, importedThemes, themeById } from '../themes.js';
-import { cssColor, escapeHtml, ICONS } from '../ui.js';
+import { THEMES, THEME_BASE, THEME_SETTING, themeId, systemPick, importedThemes, themeById, galleryThemes } from '../themes.js';
+import { themeWindowHtml } from '../themepreview.js';
+import { escapeHtml, ICONS } from '../ui.js';
 import { updateSettings } from '../preferences.js';
 import { row, group } from './controls.js';
 import { SECTION, body, redraw } from './page.js';
@@ -17,7 +18,6 @@ import { removeImported, manageImported, SEARCH_LABEL } from './thememanage.js';
 
 /** The theme setting's choices (C#'s SettingValues): a theme's id, or System. */
 const { theme } = SETTING_VALUES;
-const THEME_SETTING = 'interface.theme';
 /** The themes following the system shows in dark mode and in light mode. */
 const DARK_PICK = 'interface.themeDark';
 const LIGHT_PICK = 'interface.themeLight';
@@ -26,8 +26,6 @@ const THEME_CARD = '.theme-card';
 const THEME_SEARCH = 'theme-search';
 const THEME_NONE = '.theme-none';
 const PICKS_UNUSED = 'unused';
-/** How long each line of "output" is in a theme card's small terminal, in percent. */
-const INK_WIDTHS = [70, 45, 58];
 
 /** Which themes the gallery shows: all, only dark or light ones, or only imported ones. */
 const FILTER = Object.freeze({ all: 'all', dark: THEME_BASE.dark, light: THEME_BASE.light, imported: 'imported' });
@@ -47,16 +45,6 @@ function filters() {
 /** The search typed, kept while the page is drawn again (after an import). */
 let query = '';
 
-/** The built-in themes in the gallery's order: the well-known schemes (most-starred first), then Termilly's own. */
-const ORDERED = [...POPULAR_THEME_IDS.flatMap(id => THEMES.filter(t => t.id === id)), ...THEMES.filter(t => !POPULAR_THEME_IDS.includes(t.id))];
-/** Every theme in the gallery's order: imported ones first. */
-const gallery = () => [...importedThemes(), ...ORDERED];
-
-/** @param {import('../themes.js').Theme['preview']} p a theme's small window, in its colours */
-const mini = p => `<span class="tc-win" style="--p-bg:${cssColor(p.bg)};--p-side:${cssColor(p.side)};--p-line:${cssColor(p.line)};--p-text:${cssColor(p.text)};--p-accent:${cssColor(p.accent)};--p-term:${cssColor(p.term)}">
-    <span class="tc-side"><i></i><i class="on"></i><i></i></span>
-    <span class="tc-term">${p.ink.map((c, i) => `<i style="background:${cssColor(c)};width:${INK_WIDTHS[i]}%"></i>`).join('')}</span>
-  </span>`;
 
 /**
  * A theme's card: its small window, its name, and that it's imported. Found by its name or the well-known scheme it
@@ -65,7 +53,7 @@ const mini = p => `<span class="tc-win" style="--p-bg:${cssColor(p.bg)};--p-side
  */
 const card = t => {
   const note = t.imported ? IMPORTED_NOTE : '';
-  return `<button class="theme-card" data-theme-id="${t.id}" data-base="${t.base}" data-hay="${escapeHtml(`${t.name} ${t.like ?? ''}`.toLowerCase())}" title="${escapeHtml(t.imported ? `${t.name}. ${REMOVE_HINT}` : t.name)}"${t.imported ? ' data-imported' : ''}>${mini(t.preview)}<span class="tc-name">${escapeHtml(t.name)}</span>${note ? `<span class="tc-like">${escapeHtml(note)}</span>` : ''}</button>`;
+  return `<button class="theme-card" data-theme-id="${t.id}" data-base="${t.base}" data-hay="${escapeHtml(`${t.name} ${t.like ?? ''}`.toLowerCase())}" title="${escapeHtml(t.imported ? `${t.name}. ${REMOVE_HINT}` : t.name)}"${t.imported ? ' data-imported' : ''}>${themeWindowHtml(t.preview)}<span class="tc-name">${escapeHtml(t.name)}</span>${note ? `<span class="tc-like">${escapeHtml(note)}</span>` : ''}</button>`;
 };
 const IMPORTED_NOTE = 'Imported';
 const REMOVE_HINT = 'Imported. Right-click to remove it.';
@@ -96,7 +84,7 @@ const afterDialog = button => (/** @type {unknown} */ changed) => {
  * @param {string} label
  */
 const picker = (key, base, label) => `<label class="theme-pick"><span>${label}</span><select class="field" data-setting="${key}" aria-label="${label} theme">
-    ${gallery().filter(t => t.base === base).map(t => `<option value="${t.id}">${escapeHtml(t.name)}</option>`).join('')}</select></label>`;
+    ${galleryThemes().filter(t => t.base === base).map(t => `<option value="${t.id}">${escapeHtml(t.name)}</option>`).join('')}</select></label>`;
 
 const following = () => getSetting(THEME_SETTING) === theme.system;
 
@@ -146,7 +134,7 @@ const APPEARANCE = {
         <input class="field ${THEME_SEARCH}" type="search" placeholder="${SEARCH_LABEL}" spellcheck="false" autocomplete="off" aria-label="${SEARCH_LABEL}" value="${escapeHtml(query)}">
         <span class="seg theme-filter">${filters().map(f => `<button data-theme-filter="${f}">${FILTER_LABEL[f]}</button>`).join('')}</span>
         <button class="btn" data-theme-import>Import</button>${importedThemes().length ? '<button class="btn" data-theme-manage>Manage</button>' : ''}
-      </div><span class="seg theme-cards">${gallery().map(card).join('')}</span><p class="set-desc theme-none" hidden>No themes match.</p>`,
+      </div><span class="seg theme-cards">${galleryThemes().map(card).join('')}</span><p class="set-desc theme-none" hidden>No themes match.</p>`,
     { stack: true, keywords: `colour color look palette scheme ${THEMES.map(t => `${t.name} ${t.like ?? ''}`).join(' ').toLowerCase()}` })),
   drawn: root => { applyFilter(root); sync(root); },
   sync,

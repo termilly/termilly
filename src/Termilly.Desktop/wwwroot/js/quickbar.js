@@ -21,6 +21,7 @@ import { patchHtml } from './patchdom.js';
 import { isMinimal, LAYOUT_SETTING } from './panebar.js';
 import { setSetting } from './preferences.js';
 import { SETTING_VALUES } from './constants.js';
+import { openThemePicker } from './themepicker.js';
 
 /** @typedef {import('./store.js').QuickButton} QuickButton */
 /** @typedef {import('./popups.js').MenuEntry} MenuEntry */
@@ -33,6 +34,8 @@ export { QUICK_KIND };
 const COMMAND_KEY = 'command:';
 /** The layout switch's name in the + menu. */
 const LAYOUT_SWITCH = 'Normal/Minimal layout';
+/** The theme picker's name, on its button and in the + menu. */
+const THEMES_LABEL = 'Themes';
 const { layout } = SETTING_VALUES;
 
 /** The row at the sidebar's foot, the rail's stack of the same buttons, and Minimal's in its strip (index.html). */
@@ -71,6 +74,7 @@ function viewOf(sc) {
   if (sc.kind === QUICK_KIND.history) return { name: 'Recently closed', icon: ICONS.history, run: () => openPalette({ filter: PALETTE_VIEW.closed }) };
   if (sc.kind === QUICK_KIND.discovered) return { name: `${DISCOVERED}: ${discoveredCount()} places`, icon: DISCOVERED_ICON, run: showDiscovered };
   if (sc.kind === QUICK_KIND.layout) return layoutSwitch();
+  if (sc.kind === QUICK_KIND.theme) return { name: THEMES_LABEL, icon: ICONS.appearance, run: from => openThemePicker(from, besideBar(from)) };
   if (sc.kind === QUICK_KIND.snippet) return { name: `Run ${sc.id}`, icon: snippetIcon(sc.scope), run: () => runPinned(sc) };
   if (sc.kind === QUICK_KIND.profile) {
     const profile = state.profiles.find(p => p.id === sc.id);
@@ -211,7 +215,7 @@ const choice = (sc, label, icon) => ({ label, icon, picked: inQuickBar(sc), pick
 
 /**
  * What + offers: a new terminal with any profile, a snippet (in a list of its own beside it, as there may be many),
- * any title bar button, and the built-in items: Recently closed, Discovered and the layout switch.
+ * any title bar button, and the built-in items: Recently closed, Discovered, the layout switch and the theme picker.
  * @returns {MenuEntry[]}
  */
 function addItems() {
@@ -223,6 +227,7 @@ function addItems() {
     choice({ kind: QUICK_KIND.history }, 'Recently closed', ICONS.history),
     choice({ kind: QUICK_KIND.discovered }, DISCOVERED, DISCOVERED_ICON),
     choice({ kind: QUICK_KIND.layout }, LAYOUT_SWITCH, ICONS.layout),
+    choice({ kind: QUICK_KIND.theme }, THEMES_LABEL, ICONS.appearance),
   ];
 }
 

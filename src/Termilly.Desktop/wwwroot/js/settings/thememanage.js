@@ -9,6 +9,7 @@ import { updateSettings } from '../preferences.js';
 import { modal, REMOVE_LABEL } from '../dialogs.js';
 import { SETTING_VALUES } from '../constants.js';
 import { find, field, targetOf } from '../dom.js';
+import { SEARCH_LABEL } from '../themelist.js';
 
 const { theme } = SETTING_VALUES;
 
@@ -33,7 +34,7 @@ const removeLabel = n => (n ? `${REMOVE_LABEL} ${n} ${n === 1 ? 'theme' : 'theme
 /** The parts of the dialog it reads. */
 const PART = Object.freeze({ all: '[data-tm-all]', tick: '[data-tm-id]', ok: '[data-ok]', search: '.tm-search', none: '.tm-none' });
 /** The search box's label, here and in the gallery (appearance.js). */
-export const SEARCH_LABEL = 'Search themes';
+export { SEARCH_LABEL };
 
 /** @param {import('../themes.js').Theme} t a row: its tick, its colours and its name */
 const row = t => `<label class="dialog-check tm-row" data-tm-name="${escapeHtml(t.name.toLowerCase())}"><input type="checkbox" data-tm-id="${t.id}" data-no-enter>`
