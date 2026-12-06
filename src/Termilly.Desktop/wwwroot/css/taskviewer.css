@@ -76,9 +76,11 @@ body[data-layout="minimal"][data-pane-names="hover"] .pane.task-open[data-task-p
 .task-window { display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--surface); }
 .task-window-head { height: 34px; padding-left: 10px; cursor: default; }
 .task-window-own { display: flex; flex: 1; align-items: center; gap: 6px; min-width: 0; }
+/* Its Stop sits a pixel up and left of the window's own buttons' line, as its square reads lower and right of the pin. */
+.task-window-own .task-stop-btn { position: relative; top: -1px; left: -1px; }
 .task-window-title { display: flex; flex: 1; align-items: center; gap: 7px; min-width: 0; color: var(--text-strong); font-weight: 600; }
 .task-window > :last-child { display: flex; flex: 1; flex-direction: column; min-height: 0; }
 
 /* Its sidebar row while the viewer shows it, and the window mark while it's in a window of its own. */
-.sub-row.shown { background: var(--hover); color: var(--text); box-shadow: inset 2px 0 0 var(--accent); }
+.sub-row.shown { background: var(--hover); color: var(--text); }
 .sub-row.in-window .sub-time::before { content: ''; display: inline-block; width: 9px; height: 9px; margin-right: 4px; vertical-align: -1px; border: 1px solid var(--accent); border-radius: 1px; }

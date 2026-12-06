@@ -6,6 +6,7 @@
 
 import { state, on, activityChanged, EVENTS } from './store.js';
 import { ICONS } from './ui.js';
+import { patchHtml } from './patchdom.js';
 import { openPopover, closePopover, isOpen } from './popups.js';
 import { scheduleFit } from './terminals.js';
 import { taskLists, taskItem, clearFinished, forgetTasks } from './tasklist.js';
@@ -141,12 +142,12 @@ function drawBar(viewer) {
   const many = running.length + finished.length > 1;
   const count = running.length ? `<span class="task-count">${running.length}</span>` : '';
   const label = itemLabelHtml(item);
-  viewer.bar.innerHTML = `${many
+  patchHtml(viewer.bar, `${many
     ? `<button class="task-picker many" title="Show another">${label}${count}${ICONS.chevronDown}</button>`
     : `<span class="task-picker">${label}</span>`}
     <span class="task-actions">${stopButtonHtml(item)}<button class="pane-btn task-window-btn" title="Own window">${ICONS.detach}</button>
-    <button class="pane-btn task-close-btn" title="Close">${ICONS.close}</button></span>`;
-  if (viewer.list && isOpen(viewer.list)) viewer.list.innerHTML = listHtml(viewer.tab, viewer.key);
+    <button class="pane-btn task-close-btn" title="Close">${ICONS.close}</button></span>`);
+  if (viewer.list && isOpen(viewer.list)) patchHtml(viewer.list, listHtml(viewer.tab, viewer.key));
 }
 
 /**

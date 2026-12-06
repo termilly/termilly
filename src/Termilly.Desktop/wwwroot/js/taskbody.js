@@ -4,6 +4,7 @@
 // each of its tool calls as it makes them, then its reply.
 
 import { escapeHtml } from './ui.js';
+import { patchHtml } from './patchdom.js';
 import { followOutput, MAX_TEXT } from './taskfeed.js';
 import { clock } from './subagents.js';
 import { TASK_STATE } from './constants.js';
@@ -92,16 +93,16 @@ function subagentBody(el, item) {
     const row = /** @type {import('./subagents.js').SubagentRow} */ (next.row);
     const list = el.querySelector(STEPS);
     const follow = !list || list.scrollHeight - list.scrollTop - list.clientHeight <= AT_BOTTOM_PX;
-    const was = list?.scrollTop ?? 0;
     const steps = (row.steps ?? []).map(step => `<div class="task-step${step.done ? ' done' : ''}">
         <span class="task-step-mark">${step.done || next.state !== TASK_STATE.running ? '✓' : '<span class="sub-spin"></span>'}</span>
         <span class="task-step-tool">${escapeHtml(step.tool)}</span><span class="task-step-what">${escapeHtml(step.line)}</span>
         <span class="task-step-at">${clock(step.at - row.startedAt)}</span></div>`).join('');
     const reply = row.reply ? `<div class="task-reply">${escapeHtml(row.reply)}</div>` : `<div class="task-reply empty">${REPLY_AT_END}</div>`;
-    el.innerHTML = `${row.description ? `<div class="task-asked"><b>Asked:</b> ${escapeHtml(row.description)}</div>` : ''}
-      <div class="task-steps">${steps}</div>${next.state === TASK_STATE.running || row.reply ? reply : ''}`;
+    patchHtml(el, `${row.description ? `<div class="task-asked"><b>Asked:</b> ${escapeHtml(row.description)}</div>` : ''}
+      <div class="task-steps">${steps}</div>${next.state === TASK_STATE.running || row.reply ? reply : ''}`);
+    // Patched, not replaced: what's there stays put, so nothing blinks and the list keeps its place.
     const fresh = /** @type {HTMLElement} */ (el.querySelector(STEPS));
-    fresh.scrollTop = follow ? fresh.scrollHeight : was;
+    if (follow) fresh.scrollTop = fresh.scrollHeight;
   };
   draw(item);
   return { update: draw, dispose: () => {} };

@@ -5,6 +5,7 @@
 
 import { detach, closeWindow, focusWindow, isDetached } from './windows.js';
 import { on, activityChanged, EVENTS } from './store.js';
+import { patchHtml } from './patchdom.js';
 import { escapeHtml, ICONS } from './ui.js';
 import { taskItem, KIND_LABEL, TASK_KIND } from './tasklist.js';
 import { mountTaskBody } from './taskbody.js';
@@ -127,7 +128,7 @@ export function openTaskWindow(tab, key) {
  * @param {import('./tasklist.js').TaskItem} item
  */
 function drawHead(win, item) {
-  win.head.innerHTML = `<span class="task-window-title">${itemLabelHtml(item)}</span>${stopButtonHtml(item)}`;
+  patchHtml(win.head, `<span class="task-window-title">${itemLabelHtml(item)}</span>${stopButtonHtml(item)}`);
 }
 
 /**
