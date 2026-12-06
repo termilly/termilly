@@ -37,8 +37,8 @@ test('a goal answered isn\'t done by itself; the run\'s state then says', () => 
   assert.equal(runDoneHtml(run(RUN_STATE.running, [item('g1', TEAM_INBOX.goal, { answer: 'Finished' })])), '');
 });
 
-test('a done run that still has something for you has no tick: what needs you shows', () => {
-  assert.equal(runDoneHtml(run(RUN_STATE.running, [item('g1', TEAM_INBOX.goal), item('q1', TEAM_INBOX.question)])), '');
+test('a run whose goal looks met keeps its tick while something else in it is still open for you', () => {
+  assert.ok(ticks(runDoneHtml(run(RUN_STATE.running, [item('g1', TEAM_INBOX.goal), item('q1', TEAM_INBOX.question)]))));
 });
 
 test('an unfolded done run with no member started says nothing under it', () => {
