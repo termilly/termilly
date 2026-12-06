@@ -19,6 +19,8 @@ internal static class PcWire
         public const string Error = "error";
         /// <summary>The terminal a manage answer opened (js/phonemanage.js open).</summary>
         public const string Id = "id";
+        /// <summary>What an ask of a computer is called, sent back with its answer (<see cref="ManageAnswers"/>).</summary>
+        public const string Ask = "ask";
     }
 
     public static class Kinds

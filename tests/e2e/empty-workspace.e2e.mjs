@@ -135,32 +135,44 @@ const setFolder = folder => app.eval(async (t, folder) => {
   emit(EVENTS.workspaces);
 }, folder);
 
-step('Files shows this computer\'s files at the workspace\'s folder, even with an SSH host as the default, and follows a new folder', async () => {
+step('Files shows this computer\'s files at the workspace\'s folder: with an SSH host as the default, after a new folder, and with no shell of this computer at all', async () => {
   await mkdir(OUT, { recursive: true });
   const first = await mkdtemp(path.join(OUT, 'empty-ws-'));
   const second = await mkdtemp(path.join(OUT, 'empty-ws-'));
   await mkdir(path.join(first, 'alpha-marker'));
   await mkdir(path.join(second, 'beta-marker'));
+  const filesLink = '.ws-layer.active .ew-page [data-ew-link="files"]';
   try {
     // An SSH host first and the default: a terminal with no profile of its own would count as it, and as a server.
     await app.eval(async t => {
       const { state } = await t.import('store.js');
+      globalThis.__profiles = [...state.profiles];
+      globalThis.__default = state.settings.shells.defaultProfile;
       state.profiles.unshift({ id: 'fake-ssh', name: 'fake server', description: '', icon: 'ssh', source: 'ssh', tags: [] });
       state.settings.shells.defaultProfile = 'fake-ssh';
     });
     await setFolder(first);
-    await app.click('.ws-layer.active .ew-page [data-ew-link="files"]');
+    await app.click(filesLink);
     await until(filesNow, f => f.open && f.names.includes('alpha-marker'), 'Files did not show the workspace\'s folder');
     await setFolder(second);
     await until(filesNow, f => f.open && f.names.includes('beta-marker') && !f.names.includes('alpha-marker'), 'Files did not follow the new folder');
     await app.screenshot('empty-files');
-    await app.click('.ws-layer.active .ew-page [data-ew-link="files"]');
+    await app.click(filesLink);
+    await until(filesNow, f => !f.open, 'Files did not close');
+    // Only the SSH host left: Files still shows this computer's folder.
+    await app.eval(async t => {
+      const { state } = await t.import('store.js');
+      state.profiles.splice(0, state.profiles.length, ...state.profiles.filter(p => p.id === 'fake-ssh'));
+    });
+    await app.click(filesLink);
+    await until(filesNow, f => f.open && f.names.includes('beta-marker'), 'Files did nothing with no shell of this computer');
+    await app.click(filesLink);
     await until(filesNow, f => !f.open, 'Files did not close');
   } finally {
     await app.eval(async t => {
       const { state } = await t.import('store.js');
-      state.profiles.splice(state.profiles.findIndex(p => p.id === 'fake-ssh'), 1);
-      state.settings.shells.defaultProfile = state.profiles[0].id;
+      state.profiles.splice(0, state.profiles.length, ...globalThis.__profiles);
+      state.settings.shells.defaultProfile = globalThis.__default;
       state.workspaces.find(w => w.id === state.activeId).cwd = null;
     });
     await rm(first, { recursive: true, force: true });

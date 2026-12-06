@@ -233,7 +233,10 @@ internal sealed class PhoneHandler : IMessageHandler, IStartable, IDisposable
     /// closing), renames or moves a terminal or adds an SSH host (Allow typing). The page does it and says how it went
     /// (js/phonemanage.js).
     /// </summary>
-    private async Task<JsonObject> ManageAsync(string device, JsonObject message)
+    private async Task<JsonObject> ManageAsync(string device, JsonObject message) =>
+        ManageAnswers.WithAsk(await DoManageAsync(device, message).ConfigureAwait(false), message);
+
+    private async Task<JsonObject> DoManageAsync(string device, JsonObject message)
     {
         var action = message[ActionField].AsText();
         if (PhoneManage.Refused(action, _settings.Current.Phone) is { } setting)

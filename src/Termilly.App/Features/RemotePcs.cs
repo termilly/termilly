@@ -34,7 +34,7 @@ internal sealed class RemotePcsHandler(PageChannel page, RemotePcStore store, Ph
         public SemaphoreSlim Gate { get; } = new(1, 1);
         /// <summary>One thing asked of the computer at a time, and its answer when it comes on the state connection.</summary>
         public SemaphoreSlim Asking { get; } = new(1, 1);
-        public volatile TaskCompletionSource<JsonObject>? Answer;
+        public ManageAnswers Answers { get; } = new();
     }
 
     private readonly ConcurrentDictionary<string, Live> _live = new();
@@ -148,6 +148,7 @@ internal sealed class RemotePcsHandler(PageChannel page, RemotePcStore store, Ph
         {
             using var socket = await PcConnection.ConnectAsync(pc, stop).ConfigureAwait(false);
             live.Socket = socket;
+            live.Answers.Connected();
             live.Online = true;
             live.Error = null;
             Post();
@@ -156,7 +157,7 @@ internal sealed class RemotePcsHandler(PageChannel page, RemotePcStore store, Ph
                 var type = message[Fields.Type].AsText();
                 if (type == Kinds.Answered && message[Fields.Op].AsText() == Kinds.Manage)
                 {
-                    live.Answer?.TrySetResult(message);
+                    live.Answers.Received(message);
                 }
                 else if (type == Kinds.State && message[Fields.State] is { } state)
                 {
@@ -214,14 +215,17 @@ internal sealed class RemotePcsHandler(PageChannel page, RemotePcStore store, Ph
         {
             return new(m.RequestId, $"{name} can’t be reached now.");
         }
+        var ask = Guid.NewGuid().ToString("N");
         message[Fields.Op] = Kinds.Manage;
+        message[Fields.Ask] = ask;
         await live.Asking.WaitAsync(_stop.Token).ConfigureAwait(false);
-        var answer = new TaskCompletionSource<JsonObject>(TaskCreationOptions.RunContinuationsAsynchronously);
-        live.Answer = answer;
+        var answer = live.Answers.Expect(ask);
+        var sent = false;
         try
         {
             await PcConnection.SendAsync(socket, live.Gate, message, _stop.Token).ConfigureAwait(false);
-            var done = await answer.Task.WaitAsync(AskFor, _stop.Token).ConfigureAwait(false);
+            sent = true;
+            var done = await answer.WaitAsync(AskFor, _stop.Token).ConfigureAwait(false);
             return new(m.RequestId, ErrorOf(done), OpenedOf(done));
         }
         catch (Exception e) when (e is WebSocketException or IOException or OperationCanceledException or TimeoutException or ObjectDisposedException)
@@ -230,7 +234,7 @@ internal sealed class RemotePcsHandler(PageChannel page, RemotePcStore store, Ph
         }
         finally
         {
-            live.Answer = null;
+            live.Answers.Done(ask, sent);
             live.Asking.Release();
         }
     }

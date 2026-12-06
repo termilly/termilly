@@ -10,7 +10,7 @@
 
 import { PAGE, HOST } from './protocol.js';
 import { send, sendWithFiles, onHost, platform, droppedPaths, PLATFORM } from './host.js';
-import { state, on, persist, tabTitle, wsById, isSsh, isRemote, profileOf, isRemoteProfile, EVENTS } from './store.js';
+import { state, on, persist, tabTitle, wsById, isSsh, isRemote, profileOf, LOCAL_FILES_PROFILE, EVENTS } from './store.js';
 import { focusedTab, newTab } from './panes.js';
 import { scheduleFit, typePaths } from './terminals.js';
 import { escapeHtml, ICONS } from './ui.js';
@@ -237,18 +237,14 @@ const WORKSPACE_FILES = 'ws-files:';
 const isWorkspaceFiles = tab => tab.id.startsWith(WORKSPACE_FILES);
 
 /**
- * A workspace's stand-in, as the workspace is now: this computer's files at its folder. It names one of this
- * computer's shells, as a terminal with no profile would count as the first one (which may be an SSH host's); none
- * when there is no such shell.
+ * A workspace's stand-in, as the workspace is now: this computer's files at its folder, whatever shells there are
+ * (LOCAL_FILES_PROFILE names none, so it never counts as an SSH host's or a WSL distro's).
  * @param {Workspace} ws
- * @returns {Tab | null}
+ * @returns {Tab}
  */
-function workspaceStandIn(ws) {
-  const local = state.profiles.find(p => !isRemoteProfile(p));
-  return local ? /** @type {Tab} */ (/** @type {unknown} */ ({
-    id: `${WORKSPACE_FILES}${ws.id}`, wsId: ws.id, profile: local.id, name: ws.name, tags: [], cwd: ws.cwd, startCwd: ws.cwd,
-  })) : null;
-}
+const workspaceStandIn = ws => /** @type {Tab} */ (/** @type {unknown} */ ({
+  id: `${WORKSPACE_FILES}${ws.id}`, wsId: ws.id, profile: LOCAL_FILES_PROFILE, name: ws.name, tags: [], cwd: ws.cwd, startCwd: ws.cwd,
+}));
 
 /**
  * Files for a workspace with no terminal (its empty page's Files link): its folder, until a terminal is focused.
@@ -256,23 +252,21 @@ function workspaceStandIn(ws) {
  */
 export function toggleWorkspaceFiles(ws) {
   const tab = workspaceStandIn(ws);
-  if (!tab) return;
   if (!panel.hidden && view?.tab.id === tab.id) return toggleFiles(view.tab);
   views.delete(tab.id); // a tree kept from an earlier look may be of another folder
   toggleFiles(tab);
 }
 
 /**
- * The workspace's folder shown again when it changed (or its shells did): a tree read for the old one is dropped.
+ * The workspace's folder shown again when it changed: a tree read for the old one is dropped.
  * @param {Tab} shown its stand-in shown now
  */
 function keepWorkspaceFiles(shown) {
   const ws = wsById(shown.wsId);
-  const now = ws && workspaceStandIn(ws);
-  if (!now) return toggleFiles(shown);
-  if (now.cwd === shown.cwd && now.profile === shown.profile) return;
+  if (!ws) return toggleFiles(shown);
+  if (ws.cwd === shown.cwd) return;
   views.delete(shown.id);
-  show(now);
+  show(workspaceStandIn(ws));
 }
 
 /** The terminal the open panel shows without files (it has none to show), else null. */
@@ -891,7 +885,7 @@ function itemMenu(v, r) {
       { label: 'Open in its app', action: () => operate(JOB_KIND.open, [{ name: e.name, fields: { op: FILE_OP.open, path: r.path } }]) },
     ];
   const here = v.server ? [] : [
-    ...(e.isDirectory ? [{ label: 'Open a terminal here', icon: ICONS.terminal, action: () => newTab({ profile: v.tab.profile, wsId: v.tab.wsId, cwd: r.path }) }] : []),
+    ...(e.isDirectory ? [{ label: 'Open a terminal here', icon: ICONS.terminal, action: () => newTab({ profile: isWorkspaceFiles(v.tab) ? undefined : v.tab.profile, wsId: v.tab.wsId, cwd: r.path }) }] : []),
     { label: `Show in ${FILE_MANAGER}`, action: () => send(PAGE.openPath, { path: r.path }) },
   ];
   const actions = v.server ? [] : pathActions(v.tab, r.path, e.isDirectory ? r.path : /** @type {string} */ (r.dir));
@@ -1125,7 +1119,6 @@ function toFront() {
   follow(front && state.tabs.has(front.id) ? front : null);
 }
 on(EVENTS.workspaces, () => setTimeout(toFront)); // once focus has moved
-on(EVENTS.profiles, toFront); // a workspace's folder is shown with one of this computer's shells
 
 // The panel follows the focused terminal: its files, or why it has none.
 on(EVENTS.focus, toFront);
