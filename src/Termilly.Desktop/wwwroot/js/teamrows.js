@@ -14,6 +14,7 @@ import { TEAM_TASK_STATE, MEMBER_STATE, RUN_STATE, TEAM_ACTION } from './constan
 import { teams, runsOf, asksOf, runById, teamAction } from './teamstate.js';
 import { agentBadge, runIconHtml, TEAM_ICON } from './teamviews.js';
 import { memberDoing } from './teamrun.js';
+import { runDoneHtml, runMembersHtml } from './teamrundone.js';
 import { memberTab, showMember } from './teamterminals.js';
 
 const PERCENT = 100;
@@ -66,10 +67,11 @@ function runRowHtml(run) {
   const started = run.members.filter(m => m.state !== MEMBER_STATE.off && memberTab(run.id, m.id));
   const id = escapeHtml(run.id);
   const asks = asksOf(run).length > 0;
+  const members = open ? runMembersHtml(run, started.map(m => memberRowHtml(run, m)).join('')) : '';
   return `<div class="tab-row run-row${shown ? ' focused' : ''}${open ? ' open' : ''}${asks ? ' asks' : ''}" data-run="${id}" role="button" tabindex="-1" title="${escapeHtml(`${run.name}: ${run.team.name}, in ${run.folder}`)}">
       <button class="ws-chev run-chev" data-run-fold="${id}" title="${open ? 'Hide its members' : 'Show its members'}" tabindex="-1">${CHEVRON}</button>
-      ${runIconHtml(run, asks)}<span class="name">${escapeHtml(run.name)}</span><span class="chips">${runProgressHtml(run)}</span></div>
-    ${open ? `<div class="run-members">${started.map(m => memberRowHtml(run, m)).join('') || '<div class="tab-empty">No member has started</div>'}</div>` : ''}`;
+      ${runIconHtml(run, asks)}<span class="name">${escapeHtml(run.name)}</span><span class="chips">${runProgressHtml(run)}${runDoneHtml(run)}</span></div>
+    ${members ? `<div class="run-members">${members}</div>` : ''}`;
 }
 
 /**

@@ -91,6 +91,12 @@ export const asksOf = run => run.inbox.filter(i => openForYou(i) && i.kind !== T
 /** The run's goal that looks done, while the run isn't finished yet. @param {TeamRun} run */
 export const goalAsk = run => run.inbox.find(i => openForYou(i) && i.kind === TEAM_INBOX.goal) ?? null;
 
+/** The states of a run you finished or closed for good. */
+const OVER = new Set(/** @type {string[]} */ ([RUN_STATE.finished, RUN_STATE.done]));
+
+/** Whether a run's work is done: its goal looks met (Show the summary is in Done), or you finished it. @param {TeamRun} run */
+export const runIsDone = run => !!goalAsk(run) || OVER.has(run.state);
+
 /** What's open for you across runs (the notification center's Teams tab). */
 export const needsYou = () => liveRuns().flatMap(run => asksOf(run).map(item => ({ run, item })));
 
