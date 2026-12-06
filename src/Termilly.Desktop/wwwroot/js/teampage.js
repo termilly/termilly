@@ -12,7 +12,9 @@ import { detach, closeWindow, focusWindow, isDetached, setWindowTitle } from './
 import { loadTeams, runById, workspaceOfRun } from './teamstate.js';
 import { drawRun, clickRun, keepDraft, pickFinish, runTopHtml, PAGE_ACT } from './teamrun.js';
 import { RUN_STATE } from './constants.js';
-import { drawStart, clickStart, inputStart, drawPickList, startTopHtml, openStart as fillStart } from './teamstart.js';
+import { drawStart, clickStart, inputStart, drawPickList, startTopHtml, dropFilesStart, openStart as fillStart } from './teamstart.js';
+import { openPickList } from './teamstartpick.js';
+import { showMenu, SIDE } from './popups.js';
 import { showMember } from './teamterminals.js';
 import { focusRunWindow } from './teamrunwindows.js';
 import { makeRunPage } from './teamrunview.js';
@@ -152,14 +154,36 @@ page.addEventListener('click', e => {
   const run = shownRun();
   const ws = startWorkspace();
   if (run && clickRun(run, target, render) === PAGE_ACT.ownWindow) toOwnWindow();
-  else if (ws) clickStart(target, { redraw: render, openRun, ws });
+  else if (ws) clickStart(target, startThen(ws));
+});
+
+/**
+ * What the start page's clicks need from this page: drawing it again, opening the run, and the menus the Add button opens.
+ * @param {Workspace} ws
+ * @returns {Parameters<typeof clickStart>[1]}
+ */
+const startThen = ws => ({
+  redraw: render, openRun, ws,
+  // Above the bar, over the goal, as the Add button's menu is drawn: the team line under the bar stays in view.
+  openMenu: (items, anchor) => showMenu(items, anchor, { side: SIDE.above }),
+  openPick: anchor => openPickList(anchor, ws, startThen(ws)),
+});
+
+// Markdown files dropped on the start page join the goal.
+page.addEventListener('dragover', e => {
+  if (startWorkspace() && e.dataTransfer?.types.includes('Files')) e.preventDefault();
+});
+page.addEventListener('drop', e => {
+  if (!startWorkspace() || !e.dataTransfer?.files.length) return;
+  e.preventDefault();
+  void dropFilesStart(e.dataTransfer, render);
 });
 
 const typed = (/** @type {Event} */ e) => {
   const target = targetOf(e);
   const ws = startWorkspace();
   const run = shownRun();
-  if (ws) inputStart(target, () => drawPickList(main, ws));
+  if (ws) inputStart(target, () => drawPickList(main));
   else if (run && target.dataset.tmFin) pickFinish(run, target, render);
   else keepDraft(target);
 };
@@ -182,11 +206,11 @@ on(EVENTS.teamTab, (/** @type {Tab} */ tab) => {
 
 on(EVENTS.openRun, (/** @type {string} */ run) => openRun(run));
 // A bare workspace id (or none: the one in front) opens the page as it was; { workspace, prefill } opens it filled in.
-on(EVENTS.startRun, (/** @type {string | { workspace?: string, prefill?: import('./teamstart.js').StartPrefill } | undefined} */ detail) => {
+on(EVENTS.startRun, (/** @type {string | { workspace?: string, prefill?: import('./teamstartform.js').StartPrefill } | undefined} */ detail) => {
   const { workspace, prefill } = typeof detail === 'object' ? detail : { workspace: detail, prefill: undefined };
   const ws = workspace ?? state.activeId;
   if (!ws) return;
-  fillStart(ws, prefill);
+  fillStart(ws, prefill, render);
   openStart(ws);
 });
 on(EVENTS.teams, () => render(true));

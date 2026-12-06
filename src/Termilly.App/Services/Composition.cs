@@ -128,6 +128,7 @@ internal static class Composition
         .AddHandler<WorktreeHandler>()
         .AddHandler<LayoutHandler>()
         .AddHandler<NotepadHandler>()
+        .AddHandler<StartFilesHandler>()
         .AddHandler<SchemeFileHandler>()
         .AddHandler<BackgroundHandler>()
         .AddHandler<ScheduleHandler>()

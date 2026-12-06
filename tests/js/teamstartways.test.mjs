@@ -20,12 +20,23 @@ const ANSWERS = {
   'github:issues': () => ({ data: { issues: [ISSUE] } }),
   'github:issue': () => ({ data: ISSUE }),
   'team:start': () => ({ type: 'team:started', run: 'run1', error: null }),
+  'startFiles:pick': () => ({ type: 'startFiles:found', files: [{ path: `${FOLDER}/docs/plan.md`, lines: 42 }] }),
+  // A file that is gone is left out, as the host does.
+  'startFiles:read': m => ({ type: 'startFiles:found', files: (m.paths ?? []).filter(path => !path.includes('missing')).map(path => ({ path, lines: 3 })) }),
 };
+/** @type {(() => void)[] | null} */
+let held = null;
+const release = () => { const replies = held ?? []; held = null; for (const reply of replies) reply(); };
 const fromPage = text => {
   const message = JSON.parse(text);
   sent.push(message);
-  const answer = ANSWERS[message.type]?.();
-  if (answer) queueMicrotask(() => deliver(JSON.stringify({ type: 'github:result', error: null, ...answer, requestId: message.requestId })));
+  const answer = ANSWERS[message.type]?.(message);
+  if (answer) {
+    const reply = () => deliver(JSON.stringify({ type: 'github:result', error: null, ...answer, requestId: message.requestId }));
+    // While held, answers wait for release(): the host being slow.
+    if (held) held.push(reply);
+    else queueMicrotask(reply);
+  }
 };
 
 const loose = () => new Proxy({}, { get: (t, p) => (p in t || typeof p === 'symbol' ? t[p] : () => {}), set: (t, p, v) => { t[p] = v; return true; } });
@@ -75,7 +86,10 @@ globalThis.ResizeObserver = class { observe() {} disconnect() {} };
 const js = '../../src/Termilly.Desktop/wwwroot/js/';
 const { state, on, emit, EVENTS } = await import(`${js}store.js`);
 const { teams } = await import(`${js}teamstate.js`);
-const { beginStart, inputStart, clickStart, drawPickList, openStart, startFormOf, START_SOURCE } = await import(`${js}teamstart.js`);
+const { savedGoals } = await import(`${js}savedgoals.js`);
+const { openPickList } = await import(`${js}teamstartpick.js`);
+const { forgetPickIssues } = await import(`${js}teampick.js`);
+const { drawStart, beginStart, inputStart, clickStart, drawPickList, openStart, startFormOf, dropStart, onPickListChanged, START_SOURCE } = await import(`${js}teamstart.js`);
 await import(`${js}teampage.js`);
 const { runRowsHtml } = await import(`${js}teamrows.js`);
 const { MAKE, renderNewMenu } = await import(`${js}newmenu.js`);
@@ -102,7 +116,10 @@ const input = (cls, value, field) => ({ classList: { contains: c => c === cls },
 const sourceOf = source => target({ '[data-tm-source]': { dataset: { tmSource: source } } });
 
 const typed = (field, value) => inputStart(input('', value, field), () => {});
-const press = (what) => clickStart(what, { redraw() {}, openRun: id => opened.push(id), ws });
+/** What the page's menu openers were asked to show. @type {{ menu: any[], anchor: any }[]} */
+const menus = [];
+let pickOpened = 0;
+const press = (what) => clickStart(what, { redraw() {}, openRun: id => opened.push(id), ws, openMenu: (items, anchor) => { menus.push({ menu: items, anchor }); }, openPick: () => { pickOpened++; } });
 /** @type {string[]} */
 const opened = [];
 const settle = async () => { for (let i = 0; i < 20; i++) await new Promise(r => setImmediate(r)); };
@@ -110,6 +127,8 @@ const startBody = () => sent.filter(m => m.type === 'team:start').map(m => Objec
 
 /** A fresh form for the workspace, with a team, the folder, a branch and a check typed. */
 function freshForm() {
+  onPickListChanged(null); // no pick list is open on a new form
+  forgetPickIssues(); // the first issue answer is fetched again
   resetWorkspace();
   opened.length = 0;
   beginStart({ ...ws, id: 'other-ws' }); // another workspace's form is dropped
@@ -215,14 +234,12 @@ test('a picked task and picked issue show as chips over the goal, and a click on
   press(rowOf('todo', 'k1'));
   const html = {};
   const main = { querySelector: selector => ({ set innerHTML(v) { html[selector] = v; } }) };
-  drawPickList(main, ws);
+  drawPickList(main);
   assert.match(html['.tm-goal-chips'], /class="tm-goal-chip"[^>]*data-kind="todo" data-id="k1"[\s\S]*<span>First task<\/span>/);
-  assert.equal(html['.tm-pick-count'], '1 picked');
 
   press(target({ '[data-tm-start]': { dataset: { tmStart: 'unpick', kind: 'todo', id: 'k1' } } }));
-  drawPickList(main, ws);
+  drawPickList(main);
   assert.equal(html['.tm-goal-chips'], '');
-  assert.equal(html['.tm-pick-count'], '');
 });
 
 test('the sidebar lists a New team run row in the workspace whose start page shows, and in no other', () => {
@@ -358,4 +375,341 @@ test('a prefilled open drops the earlier team and terminals switch, but a bare o
   emit(EVENTS.startRun, { workspace: ws.id, prefill: { files: ['D:/d.md'] } });
   // The page shows the first team when none is set: the default.
   assert.deepEqual([startFormOf().team, startFormOf().show], [TEAM, false]);
+});
+
+// Start page A: the Add menu, a Markdown file's chip, dropping files, and the team line.
+const menuOf = () => menus.at(-1).menu.filter(entry => entry !== 'separator');
+const itemNamed = label => menuOf().find(entry => entry.label === label);
+const chipsAfter = () => {
+  const html = {};
+  drawPickList({ querySelector: selector => ({ set innerHTML(v) { html[selector] = v; } }) });
+  return html;
+};
+
+test('the Add button opens the menu of ways to add, at the button', () => {
+  freshForm();
+  menus.length = 0;
+  press(actOf('add'));
+  assert.deepEqual(menuOf().map(e => e.label), ['A Markdown file', 'To do task', 'GitHub issue', 'Saved goal', 'Jira', 'Linear']);
+  assert.ok(menus[0].anchor);
+});
+
+test('Add > To do task and GitHub issue open the pick list in the menu place, on their own list', async () => {
+  freshForm();
+  menus.length = 0;
+  pickOpened = 0;
+  press(actOf('add'));
+  itemNamed('GitHub issue').action();
+  await settle();
+  assert.equal(pickOpened, 1);
+  assert.ok(sent.some(m => m.type === 'github:issues'));
+  press(rowOf('issues', '7'));
+  assert.deepEqual(startFormOf().issues, [7]);
+  press(actOf('add'));
+  itemNamed('To do task').action();
+  assert.equal(pickOpened, 2);
+  press(rowOf('todo', 'k1'));
+  assert.deepEqual(startFormOf().tasks, ['k1']);
+});
+
+test('Add > A Markdown file picks in the host, and the file is a chip with its path from the folder and its lines', async () => {
+  freshForm();
+  menus.length = 0;
+  press(actOf('add'));
+  itemNamed('A Markdown file').action();
+  await settle();
+  assert.ok(sent.some(m => m.type === 'startFiles:pick'));
+  assert.deepEqual(startFormOf().files, [`${FOLDER}/docs/plan.md`]);
+  assert.match(chipsAfter()['.tm-goal-chips'], /data-kind="files"[\s\S]*<span>docs\/plan\.md<\/span><span class="tm-chip-sub">42 lines<\/span>/);
+});
+
+test('a file picked twice is one chip, and a click on its chip takes it out', async () => {
+  freshForm();
+  menus.length = 0;
+  for (let i = 0; i < 2; i++) {
+    press(actOf('add'));
+    itemNamed('A Markdown file').action();
+    await settle();
+  }
+  assert.equal(startFormOf().files.length, 1);
+  press(target({ '[data-tm-start]': { dataset: { tmStart: 'unpick', kind: 'files', id: `${FOLDER}/docs/plan.md` } } }));
+  assert.deepEqual(startFormOf().files, []);
+  assert.equal(chipsAfter()['.tm-goal-chips'], '');
+});
+
+test('dropping files on the page asks the host for the Markdown ones only, and they become chips', async () => {
+  freshForm();
+  await dropStart([`${FOLDER}/a.md`, `${FOLDER}/b.txt`], () => {});
+  await settle();
+  const reads = sent.filter(m => m.type === 'startFiles:read');
+  assert.deepEqual(reads.map(m => m.paths), [[`${FOLDER}/a.md`]]);
+  assert.deepEqual(startFormOf().files, [`${FOLDER}/a.md`]);
+  assert.match(chipsAfter()['.tm-goal-chips'], /<span>a\.md<\/span><span class="tm-chip-sub">3 lines<\/span>/);
+});
+
+test('dropping nothing Markdown asks nothing', async () => {
+  freshForm();
+  await dropStart([`${FOLDER}/b.txt`], () => {});
+  assert.deepEqual(sent.filter(m => m.type === 'startFiles:read'), []);
+});
+
+test('Start sends the picked files in files, in the order they were added, and the words and tasks as before', async () => {
+  freshForm();
+  menus.length = 0;
+  press(actOf('add'));
+  itemNamed('A Markdown file').action();
+  await settle();
+  await dropStart([`${FOLDER}/z.md`], () => {});
+  press(rowOf('todo', 'k2'));
+  inputStart(input('tm-goal-box', 'Words'), () => {});
+  press(actOf('start'));
+  await settle();
+  const [body] = startBody();
+  assert.deepEqual(body.files, [`${FOLDER}/docs/plan.md`, `${FOLDER}/z.md`]);
+  assert.equal(body.goal, 'Second.\n\nWords');
+  assert.equal(body.todoTask, 'k2');
+});
+
+test('a run of only a file starts with its title from the file name, and makes its To do task', async () => {
+  freshForm();
+  menus.length = 0;
+  press(actOf('add'));
+  itemNamed('A Markdown file').action();
+  await settle();
+  press(actOf('start'));
+  await settle();
+  const [body] = startBody();
+  assert.equal(body.goal, '');
+  assert.equal(body.todoTitle, 'docs/plan.md');
+  assert.ok(ws.tasks.some(t => t.id === body.todoTask));
+});
+
+test('Add > Saved goal lists the saved goals, and one opens the start page filled in', () => {
+  freshForm();
+  savedGoals.loaded = true;
+  savedGoals.list = [{ id: 's1', name: 'Bump dependencies', goal: 'Saved words', files: ['D:/a.md'], tasks: ['k2'], issues: [], teamId: 'other', folder: 'D:/saved', branch: 'dev', check: 'make' }];
+  menus.length = 0;
+  press(actOf('add'));
+  itemNamed('Saved goal').action();
+  assert.deepEqual(menuOf().map(e => e.label), ['Bump dependencies']);
+  menuOf()[0].action();
+  assert.deepEqual([startFormOf().goal, startFormOf().team, startFormOf().files, startFormOf().tasks], ['Saved words', 'other', ['D:/a.md'], ['k2']]);
+});
+
+test('with no saved goal the Saved goal entry says so', () => {
+  freshForm();
+  savedGoals.list = [];
+  savedGoals.loaded = true;
+  menus.length = 0;
+  press(actOf('add'));
+  itemNamed('Saved goal').action();
+  assert.deepEqual(menuOf().map(e => [e.label, e.disabled]), [['No saved goals', true]]);
+});
+
+test('a Markdown answer that comes after the form moved to another workspace is not added there', async () => {
+  freshForm();
+  menus.length = 0;
+  held = [];
+  press(actOf('add'));
+  itemNamed('A Markdown file').action();
+  beginStart({ ...ws, id: 'other-ws' });
+  release();
+  await settle();
+  assert.equal(startFormOf().ws, 'other-ws');
+  assert.deepEqual(startFormOf().files, []);
+});
+
+test('a Markdown answer that comes after a saved goal was opened is not added to it, and a dropped one neither', async () => {
+  freshForm();
+  menus.length = 0;
+  held = [];
+  press(actOf('add'));
+  itemNamed('A Markdown file').action();
+  void dropStart([`${FOLDER}/late.md`], () => {});
+  openStart(ws.id, { saved: { files: ['D:/a.md'] } });
+  release();
+  await settle();
+  assert.deepEqual(startFormOf().files, ['D:/a.md']);
+});
+
+test('the files of a saved or prefilled goal get their lines, and one that is gone stays with none', async () => {
+  freshForm();
+  let redrawn = 0;
+  openStart(ws.id, { files: [`${FOLDER}/docs/plan.md`, `${FOLDER}/missing.md`] }, () => redrawn++);
+  await settle();
+  assert.deepEqual(startFormOf().files, [`${FOLDER}/docs/plan.md`, `${FOLDER}/missing.md`]);
+  assert.equal(redrawn, 1);
+  const html = chipsAfter()['.tm-goal-chips'];
+  assert.ok(html.includes('<span>docs/plan.md</span><span class="tm-chip-sub">3 lines</span>'));
+  assert.ok(html.includes('<span>missing.md</span><span class="ic">'), 'the missing file is a chip without a count');
+});
+
+test('lines that arrive after the form moved on are not put on the new form', async () => {
+  freshForm();
+  held = [];
+  openStart(ws.id, { files: [`${FOLDER}/a.md`] }, () => {});
+  openStart(ws.id, { files: [`${FOLDER}/b.md`] }, () => {});
+  release();
+  await settle();
+  assert.deepEqual(startFormOf().files, [`${FOLDER}/b.md`]);
+});
+
+test('the open issue list is drawn again when a slow first answer arrives, in the popup the Add menu opened', async () => {
+  freshForm();
+  const list = { innerHTML: '' };
+  const popup = element('popup');
+  popup.querySelector = selector => (selector === '.tm-pick-list' ? list : element());
+  const make = globalThis.document.createElement;
+  globalThis.document.createElement = () => popup;
+  try {
+    held = [];
+    // The page's redraw replaces main, and the Add button with it: the open list must not cause one.
+    const anchor = { isConnected: true, closest: () => null };
+    let pageDrawn = 0;
+    const then = { redraw() { pageDrawn++; anchor.isConnected = false; }, openRun() {}, ws, openMenu: (items, at) => { menus.push({ menu: items, anchor: at }); }, openPick: at => openPickList(at, ws, then) };
+    menus.length = 0;
+    clickStart({ closest: selector => (selector === '[data-tm-start]' ? { dataset: { tmStart: 'add' }, ...anchor, closest: () => null } : null), dataset: {} }, then);
+    menus.at(-1).anchor.isConnected = true;
+    itemNamed('GitHub issue').action();
+    assert.match(popup.innerHTML, /Loading/);
+    release();
+    await settle();
+    assert.match(list.innerHTML, /#7 Bug/);
+    assert.equal(pageDrawn, 0);
+    assert.equal(menus.at(-1).anchor.isConnected, true);
+  } finally {
+    globalThis.document.createElement = make;
+  }
+});
+
+test('Add > Saved goal draws the page again when its files lines arrive, and keeps a file that is gone', async () => {
+  freshForm();
+  savedGoals.loaded = true;
+  savedGoals.list = [{ id: 's2', name: 'With files', goal: 'G', files: [`${FOLDER}/docs/plan.md`, `${FOLDER}/missing.md`], tasks: [], issues: [], teamId: 'other', folder: FOLDER, branch: '', check: '' }];
+  let drawn = 0;
+  const then = { redraw() { drawn++; }, openRun() {}, ws, openMenu: (items, anchor) => { menus.push({ menu: items, anchor }); }, openPick() {} };
+  menus.length = 0;
+  held = [];
+  clickStart(actOf('add'), then);
+  itemNamed('Saved goal').action();
+  menuOf()[0].action();
+  const before = drawn;
+  assert.ok(!chipsAfter()['.tm-goal-chips'].includes('3 lines'));
+  release();
+  await settle();
+  assert.equal(drawn, before + 1);
+  assert.ok(chipsAfter()['.tm-goal-chips'].includes('<span>docs/plan.md</span><span class="tm-chip-sub">3 lines</span>'));
+  assert.deepEqual(startFormOf().files, [`${FOLDER}/docs/plan.md`, `${FOLDER}/missing.md`]);
+});
+
+/**
+ * The page as mounted: its main part draws the start page through the real drawStart. Setting innerHTML takes the old Add
+ * button out and puts a new one in, as in the app; drawStart puts the old one back. The button is an element to
+ * openPopover (nodeType), and counts how often a popup is placed against it.
+ */
+function mountedPage() {
+  const page = { draws: 0, chips: '', add: null, placed: 0 };
+  const newAdd = () => {
+    const button = {
+      nodeType: 1, isConnected: true, dataset: { tmStart: 'add' }, ownerDocument: globalThis.document, classList: { add() {}, remove() {}, contains: () => false }, matches: () => false,
+      getBoundingClientRect: () => { page.placed++; return { top: 300, bottom: 328, left: 40, right: 100, width: 60, height: 28 }; },
+      closest: selector => (selector === '[data-tm-start]' ? button : selector === '.tm-main' ? main : null),
+      replaceWith: kept => { kept.isConnected = true; page.add = kept; },
+    };
+    return button;
+  };
+  const main = {
+    set innerHTML(html) { page.draws++; if (page.add) page.add.isConnected = false; page.add = newAdd(); },
+    querySelector: selector => (selector === '.tm-add-button' ? page.add : selector === '.tm-goal-chips' ? { set innerHTML(html) { page.chips = html; } } : element()),
+  };
+  page.main = main;
+  page.redraw = () => drawStart(main, ws);
+  page.redraw();
+  return page;
+}
+
+/** An Add click on the mounted page's button, with the real render and the real pick popup; its list element is returned. */
+function openIssueListOn(page) {
+  const popup = element('popup');
+  const list = { innerHTML: '' };
+  popup.querySelector = selector => (selector === '.tm-pick-list' ? list : element());
+  const make = globalThis.document.createElement;
+  globalThis.document.createElement = () => popup;
+  const then = { redraw: page.redraw, openRun() {}, ws, openMenu: (items, anchor) => { menus.push({ menu: items, anchor }); }, openPick: anchor => openPickList(anchor, ws, then) };
+  menus.length = 0;
+  clickStart(page.add, then);
+  itemNamed('GitHub issue').action();
+  return { list, then, restore: () => { globalThis.document.createElement = make; } };
+}
+
+test('with the issue list open, the first issue answer, a file drop, a saved goal count and a teams change keep the same Add button and place the list against it', async () => {
+  freshForm();
+  const page = mountedPage();
+  const anchor = page.add;
+  held = [];
+  // A saved goal opened, its files being counted; then the issue list is opened and a file dropped, all still on their way.
+  openStart(ws.id, { files: [`${FOLDER}/docs/plan.md`, `${FOLDER}/missing.md`] }, page.redraw);
+  const open = openIssueListOn(page);
+  try {
+    void dropStart([`${FOLDER}/docs/other.md`], page.redraw);
+    // The teams changed while the host's answers are still on their way: the page is drawn again, the button kept.
+    const drawsBefore = page.draws;
+    page.redraw();
+    assert.equal(page.draws, drawsBefore + 1);
+    assert.equal(page.add, anchor);
+    assert.equal(anchor.isConnected, true);
+    const placedOpen = page.placed;
+    release();
+    await settle();
+    assert.match(open.list.innerHTML, /#7 Bug/);
+    assert.ok(page.placed > placedOpen, 'the list was placed against the retained button again');
+    const chips = page.chips;
+    assert.ok(chips.includes('<span>docs/plan.md</span><span class="tm-chip-sub">3 lines</span>'), chips);
+    assert.ok(chips.includes('<span>docs/other.md</span><span class="tm-chip-sub">3 lines</span>'), chips);
+    assert.ok(chips.includes('<span>missing.md</span><span class="ic">'), 'the missing file stays, with no count');
+
+    assert.equal(page.add, anchor);
+    assert.equal(anchor.isConnected, true);
+    assert.equal(page.draws, drawsBefore + 1, 'the answers drew nothing of the page');
+  } finally {
+    open.restore();
+  }
+});
+
+test('a second pick list replaces the first, and the first one closing leaves the second updating', async () => {
+  freshForm();
+  const page = mountedPage();
+  const first = openIssueListOn(page);
+  first.restore();
+  held = [];
+  const second = openIssueListOn(page);
+  try {
+    release();
+    await settle();
+    assert.match(second.list.innerHTML, /#7 Bug/);
+  } finally {
+    second.restore();
+  }
+});
+
+test('with no list open, an answer from the host draws the page', async () => {
+  freshForm();
+  const page = mountedPage();
+  const before = page.draws;
+  await dropStart([`${FOLDER}/a.md`], page.redraw);
+  assert.equal(page.draws, before + 1);
+});
+
+test('Saved goal picked before the host has sent the goals shows Loading, then the goals when they arrive', () => {
+  freshForm();
+  savedGoals.loaded = false;
+  savedGoals.list = [];
+  menus.length = 0;
+  press(actOf('add'));
+  itemNamed('Saved goal').action();
+  assert.deepEqual(menuOf().map(e => [e.label, e.disabled]), [['Loading', true]]);
+  savedGoals.list = [{ id: 's3', name: 'Late goal', goal: 'G', files: [], tasks: [], issues: [], teamId: 'other', folder: FOLDER, branch: '', check: '' }];
+  savedGoals.loaded = true;
+  emit(EVENTS.savedGoals);
+  assert.deepEqual(menuOf().map(e => e.label), ['Late goal']);
 });
