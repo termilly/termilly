@@ -15,11 +15,34 @@ import { SECTION } from './settings/page.js';
 import { savedGoals, loadSavedGoals } from './savedgoals.js';
 import { addMenuItems, ADD_KIND, FILE_CHIP_KIND, fileChipHtml, teamLineHtml, savedFill } from './teamstartadd.js';
 import { pickMarkdown, readMarkdown, readDropped } from './teamstartfiles.js';
-import { form, issueRoot, beginStart, openStart, startFormOf, START_SOURCE } from './teamstartform.js';
+import { form, issueRoot, beginStart, openStart as openForm, startFormOf, START_SOURCE } from './teamstartform.js';
 import { todoListHtml, issueListHtml, todoRows } from './teamstartlist.js';
 import { start } from './teamstartrun.js';
 
-export { beginStart, openStart, startFormOf, START_SOURCE };
+export { beginStart, startFormOf, START_SOURCE };
+
+/**
+ * Opens the form for a workspace (js/teamstartform.js); a prefill's Markdown files are counted by the host, and redraw runs
+ * when their lines are known. Files that are gone stay: the run's start puts a note in the goal for them.
+ * @param {string} wsId
+ * @param {import('./teamstartform.js').StartPrefill} [prefill]
+ * @param {() => void} [redraw]
+ */
+export function openStart(wsId, prefill, redraw = () => {}) {
+  openForm(wsId, prefill);
+  if (!prefill || !form.files.length) return;
+  const draft = form.draft;
+  void readMarkdown(form.files).then(files => {
+    if (draft !== form.draft) return;
+    for (const { path, lines } of files) if (form.files.includes(path)) form.lines.set(path, lines);
+    if (files.length) redraw();
+  });
+}
+
+/** What redraws the Add menu's open pick list; set while it's open (js/teamstartpick.js). */
+let listChanged = () => {};
+/** @param {() => void} redraw */
+export const onPickListChanged = redraw => { listChanged = redraw; };
 
 /** The start form's fields, by their data-tm-field. */
 const FIELD = Object.freeze({ folder: 'folder', branch: 'branch', check: 'check', show: 'show', search: 'search' });
@@ -88,7 +111,11 @@ export function drawStart(main, ws) {
  * @param {() => void} redraw
  */
 function showIssues(redraw) {
-  loadPickIssues(issueRoot(), form.search).then(fresh => { if (fresh) redraw(); });
+  loadPickIssues(issueRoot(), form.search).then(fresh => {
+    if (!fresh) return;
+    redraw();
+    listChanged(); // the open pick list shows Loading until it does
+  });
 }
 
 /**
@@ -198,7 +225,7 @@ function openAdd(anchor, then) {
   };
   loadSavedGoals();
   then.openMenu(addMenuItems({
-    [ADD_KIND.file]: () => void pickMarkdown().then(files => addFiles(files, then.redraw)),
+    [ADD_KIND.file]: () => void forDraft(pickMarkdown(), then.redraw),
     [ADD_KIND.todo]: pick(START_SOURCE.todo),
     [ADD_KIND.issues]: pick(START_SOURCE.issues),
     [ADD_KIND.saved]: () => then.openMenu(savedGoalItems(then), anchor),
@@ -212,7 +239,17 @@ function savedGoalItems(then) {
 }
 
 /**
- * Adds files the host read to the goal, each once, and draws the page again.
+ * Adds the files the host answers with to the goal of the draft that asked, each once, and draws the page again. An answer
+ * that comes after the form moved on (another workspace, a saved goal opened) is dropped.
+ * @param {Promise<import('./teamstartfiles.js').StartFile[]>} answer
+ * @param {() => void} redraw
+ */
+function forDraft(answer, redraw) {
+  const draft = form.draft;
+  return answer.then(files => { if (draft === form.draft) addFiles(files, redraw); });
+}
+
+/**
  * @param {import('./teamstartfiles.js').StartFile[]} files
  * @param {() => void} redraw
  */
@@ -229,11 +266,11 @@ function addFiles(files, redraw) {
  * @param {string[]} paths
  * @param {() => void} redraw
  */
-export const dropStart = (paths, redraw) => readMarkdown(paths).then(files => addFiles(files, redraw));
+export const dropStart = (paths, redraw) => forDraft(readMarkdown(paths), redraw);
 
 /**
  * Files dropped on the page from a file manager: the Markdown ones join the goal.
  * @param {DataTransfer} dataTransfer
  * @param {() => void} redraw
  */
-export const dropFilesStart = (dataTransfer, redraw) => readDropped(dataTransfer).then(files => addFiles(files, redraw));
+export const dropFilesStart = (dataTransfer, redraw) => forDraft(readDropped(dataTransfer), redraw);

@@ -210,7 +210,7 @@ on(EVENTS.startRun, (/** @type {string | { workspace?: string, prefill?: import(
   const { workspace, prefill } = typeof detail === 'object' ? detail : { workspace: detail, prefill: undefined };
   const ws = workspace ?? state.activeId;
   if (!ws) return;
-  fillStart(ws, prefill);
+  fillStart(ws, prefill, render);
   openStart(ws);
 });
 on(EVENTS.teams, () => render(true));

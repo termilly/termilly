@@ -21,13 +21,22 @@ const ANSWERS = {
   'github:issue': () => ({ data: ISSUE }),
   'team:start': () => ({ type: 'team:started', run: 'run1', error: null }),
   'startFiles:pick': () => ({ type: 'startFiles:found', files: [{ path: `${FOLDER}/docs/plan.md`, lines: 42 }] }),
-  'startFiles:read': m => ({ type: 'startFiles:found', files: (m.paths ?? []).map(path => ({ path, lines: 3 })) }),
+  // A file that is gone is left out, as the host does.
+  'startFiles:read': m => ({ type: 'startFiles:found', files: (m.paths ?? []).filter(path => !path.includes('missing')).map(path => ({ path, lines: 3 })) }),
 };
+/** @type {(() => void)[] | null} */
+let held = null;
+const release = () => { const replies = held ?? []; held = null; for (const reply of replies) reply(); };
 const fromPage = text => {
   const message = JSON.parse(text);
   sent.push(message);
   const answer = ANSWERS[message.type]?.(message);
-  if (answer) queueMicrotask(() => deliver(JSON.stringify({ type: 'github:result', error: null, ...answer, requestId: message.requestId })));
+  if (answer) {
+    const reply = () => deliver(JSON.stringify({ type: 'github:result', error: null, ...answer, requestId: message.requestId }));
+    // While held, answers wait for release(): the host being slow.
+    if (held) held.push(reply);
+    else queueMicrotask(reply);
+  }
 };
 
 const loose = () => new Proxy({}, { get: (t, p) => (p in t || typeof p === 'symbol' ? t[p] : () => {}), set: (t, p, v) => { t[p] = v; return true; } });
@@ -78,6 +87,7 @@ const js = '../../src/Termilly.Desktop/wwwroot/js/';
 const { state, on, emit, EVENTS } = await import(`${js}store.js`);
 const { teams } = await import(`${js}teamstate.js`);
 const { savedGoals } = await import(`${js}savedgoals.js`);
+const { openPickList } = await import(`${js}teamstartpick.js`);
 const { beginStart, inputStart, clickStart, drawPickList, openStart, startFormOf, dropStart, START_SOURCE } = await import(`${js}teamstart.js`);
 await import(`${js}teampage.js`);
 const { runRowsHtml } = await import(`${js}teamrows.js`);
@@ -489,4 +499,74 @@ test('with no saved goal the Saved goal entry says so', () => {
   press(actOf('add'));
   itemNamed('Saved goal').action();
   assert.deepEqual(menuOf().map(e => [e.label, e.disabled]), [['No saved goals', true]]);
+});
+
+test('a Markdown answer that comes after the form moved to another workspace is not added there', async () => {
+  freshForm();
+  menus.length = 0;
+  held = [];
+  press(actOf('add'));
+  itemNamed('A Markdown file').action();
+  beginStart({ ...ws, id: 'other-ws' });
+  release();
+  await settle();
+  assert.equal(startFormOf().ws, 'other-ws');
+  assert.deepEqual(startFormOf().files, []);
+});
+
+test('a Markdown answer that comes after a saved goal was opened is not added to it, and a dropped one neither', async () => {
+  freshForm();
+  menus.length = 0;
+  held = [];
+  press(actOf('add'));
+  itemNamed('A Markdown file').action();
+  void dropStart([`${FOLDER}/late.md`], () => {});
+  openStart(ws.id, { saved: { files: ['D:/a.md'] } });
+  release();
+  await settle();
+  assert.deepEqual(startFormOf().files, ['D:/a.md']);
+});
+
+test('the files of a saved or prefilled goal get their lines, and one that is gone stays with none', async () => {
+  freshForm();
+  let redrawn = 0;
+  openStart(ws.id, { files: [`${FOLDER}/docs/plan.md`, `${FOLDER}/missing.md`] }, () => redrawn++);
+  await settle();
+  assert.deepEqual(startFormOf().files, [`${FOLDER}/docs/plan.md`, `${FOLDER}/missing.md`]);
+  assert.equal(redrawn, 1);
+  const html = chipsAfter()['.tm-goal-chips'];
+  assert.ok(html.includes('<span>docs/plan.md</span><span class="tm-chip-sub">3 lines</span>'));
+  assert.ok(html.includes('<span>missing.md</span><span class="ic">'), 'the missing file is a chip without a count');
+});
+
+test('lines that arrive after the form moved on are not put on the new form', async () => {
+  freshForm();
+  held = [];
+  openStart(ws.id, { files: [`${FOLDER}/a.md`] }, () => {});
+  openStart(ws.id, { files: [`${FOLDER}/b.md`] }, () => {});
+  release();
+  await settle();
+  assert.deepEqual(startFormOf().files, [`${FOLDER}/b.md`]);
+});
+
+test('the open issue list is drawn again when a slow first answer arrives, in the popup the Add menu opened', async () => {
+  freshForm();
+  const list = { innerHTML: '' };
+  const popup = element('popup');
+  popup.querySelector = selector => (selector === '.tm-pick-list' ? list : element());
+  const make = globalThis.document.createElement;
+  globalThis.document.createElement = () => popup;
+  try {
+    held = [];
+    const then = { redraw() {}, openRun() {}, ws, openMenu: (items, anchor) => menus.push({ menu: items, anchor }), openPick: anchor => openPickList(anchor, ws, then) };
+    menus.length = 0;
+    clickStart(actOf('add'), then);
+    itemNamed('GitHub issue').action();
+    assert.match(popup.innerHTML, /Loading/);
+    release();
+    await settle();
+    assert.match(list.innerHTML, /#7 Bug/);
+  } finally {
+    globalThis.document.createElement = make;
+  }
 });

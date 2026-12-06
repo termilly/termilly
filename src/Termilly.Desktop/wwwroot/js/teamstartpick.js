@@ -4,7 +4,7 @@
 
 import { openPopover, SIDE } from './popups.js';
 import { targetOf } from './dom.js';
-import { clickStart, inputStart, pickPanelHtml, pickListHtml } from './teamstart.js';
+import { clickStart, inputStart, pickPanelHtml, pickListHtml, onPickListChanged } from './teamstart.js';
 
 /**
  * Opens the pick list under `anchor`. `then` is what the page's own clicks get (js/teampage.js).
@@ -20,6 +20,8 @@ export function openPickList(anchor, ws, then) {
   const refill = () => { list().innerHTML = pickListHtml(ws); };
   el.addEventListener('click', e => clickStart(targetOf(e), { ...then, redraw: () => { then.redraw(); refill(); } }));
   el.addEventListener('input', e => inputStart(targetOf(e), () => { then.redraw(); refill(); }));
-  openPopover(el, anchor, { dynamic: true, side: SIDE.above });
+  // Issues arrive after the list opens: it is drawn again then, in the same place.
+  onPickListChanged(refill);
+  openPopover(el, anchor, { dynamic: true, side: SIDE.above, onClose: () => onPickListChanged(() => {}) });
   /** @type {HTMLInputElement | null} */ (el.querySelector('input'))?.focus();
 }

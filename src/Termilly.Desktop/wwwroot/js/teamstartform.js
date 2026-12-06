@@ -19,6 +19,7 @@ export const form = {
   /** @type {Set<string>} */ picked: new Set(),
   /** @type {Map<number, import('./github.js').IssueRow>} */ issues: new Map(),
   /** Markdown files, by path: read when the run starts. @type {string[]} */ files: [],
+  /** Which draft this is: it changes when the form starts over, so an answer to an earlier one can be told apart. */ draft: 0,
   /** How long each file was when it was added, by path (a saved goal's files are counted when they are next added). @type {Map<string, number>} */ lines: new Map(),
 };
 
@@ -37,6 +38,7 @@ function folderOf(ws) {
  */
 export function beginStart(ws) {
   if (form.ws === ws.id) return;
+  form.draft++;
   Object.assign(form, { ws: ws.id, goal: '', folder: folderOf(ws), branch: '', check: '', search: '', source: START_SOURCE.todo });
   form.picked.clear();
   form.issues.clear();
