@@ -93,3 +93,31 @@ test('a view scrolled up stays on what it showed once the copy is gone', () => {
   assert.equal(rowAfterCut(25, copy), 10);
   assert.equal(rowAfterCut(50, copy), 20);
 });
+
+// Claude Code's diffs: a row too long for the width goes on under its + or - gutter, so the copy at one width has
+// gutter marks where the redraw at the other width has none.
+const DIFF_NARROW = ['  308 -              for (var', '      - i = 1; i <= Math.Max(1,', '      - team.BuildersAtOnce); i', '      -++)',
+  '  310 +              for (var', '      + i = 1; i <= builders; i', '      +++)', '  311                {', '  312                    members.Add(new RunMember {'];
+const DIFF_WIDE = ['  308 -              for (var i = 1; i <= Math.Max(1, team.BuildersAtOnce); i++)', '  310 +              for (var i = 1; i <= builders; i++)',
+  '  311                {', '  312                    members.Add(new RunMember {'];
+
+test('a diff\'s copy is found though its wrapped rows repeat the gutter mark', () => {
+  const rows = ['● Update(TeamEngine.cs)', '', ...DIFF_NARROW, ...DIFF_WIDE];
+  const top = 2 + DIFF_NARROW.length;
+  assert.deepEqual(staleCopy(bufferOf(rows), top, ALL_ON_SCREEN), { from: 2, to: top });
+});
+
+test('lines that differ in their punctuation are not a copy of each other', () => {
+  const old = ['  if (team.Members.Count == builders && team.BuildersAtOnce == 2 && run.State == RunStates.Running) return;'];
+  const redraw = ['  if (team.Members.Count != builders && team.BuildersAtOnce != 2 && run.State != RunStates.Running) return;'];
+  assert.equal(staleCopy(bufferOf([...old, ...redraw]), 1, ALL_ON_SCREEN), null);
+});
+
+test('a diff a command prints, marks in the first column, is not taken for a copy of its other side', () => {
+  const body = 'return team.Members.Where(member => member.Role == TeamRoles.Builder).Select(member => member.Name).ToList();';
+  assert.equal(staleCopy(bufferOf([`-${body}`, `+${body}`]), 1, ALL_ON_SCREEN), null);
+});
+
+test('a row xterm wrapped keeps its sign, also at the start of the rows read', () => {
+  assert.deepEqual(linesOf(bufferOf(['x', '~  -1 apples']), 1, 2), [{ row: 1, rows: 1, text: '-1apples' }]);
+});

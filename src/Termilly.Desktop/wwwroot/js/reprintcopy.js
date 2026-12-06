@@ -1,7 +1,9 @@
 // @ts-check
 // Finding the copy a program's redraw left behind, and the rewrite that takes it out (reprint.js does the when).
 // The copy was drawn at the old width and xterm may have wrapped it again, so lines are compared without their
-// whitespace, as earlier.js compares a redraw with what it kept.
+// whitespace, as earlier.js compares a redraw with what it kept. Claude Code's diffs go on a row too long for the width
+// under its + or - gutter mark, a row it starts itself: that mark isn't compared, the copy at the other width has it
+// in other places.
 
 /**
  * Less than this many characters repeated isn't taken for a copy: a line or two can come again for real. What's cut
@@ -23,10 +25,15 @@ const WIPE = '\x1b7\x1b[0m\x1b[3J\x1b[H\x1b[2J';
  */
 const restore = screenRow => `\x1b8\x1b[${screenRow + 1}d`;
 const NEXT_ROW = '\r\n';
+/**
+ * A diff's gutter mark, indented, at the start of a row the program started (not one xterm wrapped). A diff a command
+ * prints (git diff) has its marks in the first column: those are compared.
+ */
+const GUTTER_MARK = /^\s{2,}[+-]/;
 
 /**
  * The lines of rows [from, to), a wrapped line read as one (never past `to`): the row it starts on, how many rows it
- * takes, and its text without whitespace.
+ * takes, and its text without whitespace or the gutter mark it starts with.
  * @param {any} buffer xterm's buffer
  * @param {number} from
  * @param {number} to
@@ -37,7 +44,9 @@ export function linesOf(buffer, from, to) {
   let y = from;
   while (y < to) {
     const row = y;
-    let text = buffer.getLine(y)?.translateToString(true) ?? '';
+    const first = buffer.getLine(y);
+    let text = first?.translateToString(true) ?? '';
+    if (!first?.isWrapped) text = text.replace(GUTTER_MARK, '');
     y++;
     while (y < to && buffer.getLine(y)?.isWrapped) text += buffer.getLine(y++)?.translateToString(true) ?? '';
     out.push({ row, rows: y - row, text: text.replace(/\s+/g, '') });
