@@ -350,10 +350,12 @@ test('openStart called directly fills the form for the workspace id and names it
 
 test('a prefilled open drops the earlier team and terminals switch, but a bare open keeps them', () => {
   freshForm();
+  inputStart({ classList: { contains: c => c === 'tm-team-pick' }, value: 'other', dataset: {} }, () => {});
   press(target({ '[data-tm-field="show"]': {} }));
-  assert.deepEqual([startFormOf().team, startFormOf().show], [TEAM, true]);
+  assert.deepEqual([startFormOf().team, startFormOf().show], ['other', true]);
   emit(EVENTS.startRun, ws.id);
-  assert.deepEqual([startFormOf().team, startFormOf().show], [TEAM, true]);
+  assert.deepEqual([startFormOf().team, startFormOf().show], ['other', true]);
   emit(EVENTS.startRun, { workspace: ws.id, prefill: { files: ['D:/d.md'] } });
-  assert.deepEqual([startFormOf().team, startFormOf().show], ['', false]);
+  // The page shows the first team when none is set: the default.
+  assert.deepEqual([startFormOf().team, startFormOf().show], [TEAM, false]);
 });
