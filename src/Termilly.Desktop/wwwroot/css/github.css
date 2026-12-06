@@ -96,7 +96,12 @@
 /* ---- Dialogs: push, pull request, Implement ---- */
 
 .dialog-check { display: flex; align-items: center; gap: 8px; margin: 10px 0; color: var(--text); font-size: 12.5px; cursor: pointer; }
-.gh-branch-fields { display: grid; grid-template-columns: 3fr 2fr; gap: 10px; }
+/* Implement (js/issueimplement.js): the worktree switch on its own line, then Branch and From a row each, so a branch name fits. */
+.ii-worktree { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 14px; color: var(--text); font-size: 12.5px; cursor: pointer; }
+.ii-worktree[hidden] { display: none; }
+.ii-team-note { margin: 8px 0 0; }
+.ii-team-note[hidden] { display: none; }
+.gh-branch-fields { display: flex; flex-direction: column; }
 .gh-branch-fields[hidden] { display: none; }
 .gw-push-list { max-height: 180px; padding: 6px 8px; overflow: auto; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); }
 .gw-push-commit { display: flex; gap: 8px; overflow: hidden; font-size: 12.5px; line-height: 22px; text-overflow: ellipsis; white-space: nowrap; }

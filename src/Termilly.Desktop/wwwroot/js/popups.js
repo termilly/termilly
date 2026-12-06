@@ -18,15 +18,19 @@ import { followsBar, hangAsTab, onBarMoved, unhangTab, watchMenuSize, WINDOW_EDG
  * group that picks one (true on the chosen one), marked as Settings › Appearance › Layout says (MENU_PICK). With
  * ticks, the chosen row's tick takes its icon's place, unless it has a `pickHint`: then it keeps its icon and shows that
  * as its hint. `submenu` opens more entries beside it. `key` picks it while its menu has the focus (a digit, shown as
- * its hint). `more` is what a right-click on it offers, in a menu of its own over this one.
+ * its hint). `more` is what a right-click on it offers, in a menu of its own over this one. `detail` is a line under its
+ * label, in smaller text (up to two lines).
  * @typedef {{ label: string, icon?: string, hint?: string, checked?: boolean, picked?: boolean, pickHint?: string, danger?: boolean, disabled?: boolean,
- *   title?: string, action?: () => unknown, submenu?: () => MenuEntry[], key?: string, more?: () => MenuEntry[],
+ *   title?: string, action?: () => unknown, submenu?: () => MenuEntry[], key?: string, more?: () => MenuEntry[], detail?: string,
  *   opens?: (row: HTMLElement, side: 'left' | 'right') => void }} MenuItem
  * @typedef {MenuItem | typeof SEPARATOR} MenuEntry
  */
 
 /** A menu entry that draws a line between groups of entries. */
 export const SEPARATOR = 'separator';
+/** A menu row's label, and a dropdown button's. */
+const MENU_LABEL = '.menu-label';
+const DROPDOWN_LABEL = '.dropdown-label';
 /** The class of a menu a dropdown button opens (its items' width follows the button). */
 export const DROPDOWN_MENU = 'dropdown-menu';
 
@@ -273,7 +277,7 @@ inEachDocument(doc => {
 
 // Drawn at the size the menu shows them (16px and 12px), so they stay sharp.
 const CHECK = '<svg viewBox="0 0 16 16"><path d="M4 8.5l2.5 2.5L12 5.5"/></svg>';
-/** The tick at the end of a chosen row that keeps its icon (its pickHint). */
+/** The tick a row that keeps its icon shows at its end instead (a hint's size, 12px). */
 export const HINT_CHECK = '<svg class="pick-tick" viewBox="0 0 12 12"><path d="M2.5 6.5l2.5 2.5 4.5-5"/></svg>';
 const CHEVRON = '<svg viewBox="0 0 12 12"><path d="M4.5 3L7.5 6 4.5 9"/></svg>';
 
@@ -426,7 +430,8 @@ function menuRow(menu, item, ticksAtEnd) {
       <span class="menu-label"></span>
       <span class="menu-hint">${item.submenu || item.opens ? CHEVRON : kind.hint}</span>
       ${ticksAtEnd ? `<span class="menu-end${tick}">${tick ? CHECK : ''}</span>` : ''}`;
-  /** @type {HTMLElement} */ (button.querySelector('.menu-label')).textContent = item.label;
+  /** @type {HTMLElement} */ (button.querySelector(MENU_LABEL)).textContent = item.label;
+  if (item.detail) withDetail(button, item.detail);
   // Shown but greyed out and not clickable (a disabled button gets no clicks); title says why.
   if (item.disabled) button.disabled = true;
   if (item.title) button.title = item.title;
@@ -494,16 +499,45 @@ function closePopoverAt(row) {
   if (i >= 0) closeFrom(i);
 }
 
+/**
+ * Puts a line under a menu row's label (MenuItem.detail).
+ * @param {HTMLElement} button
+ * @param {string} detail
+ */
+function withDetail(button, detail) {
+  const label = /** @type {HTMLElement} */ (button.querySelector(MENU_LABEL));
+  const name = document.createElement('span');
+  name.className = 'menu-name';
+  name.textContent = label.textContent;
+  const more = document.createElement('span');
+  more.className = 'menu-detail';
+  more.textContent = detail;
+  label.replaceChildren(name, more);
+  button.classList.add('two-line');
+}
+
 // ---- Dropdowns ----
+
+/**
+ * How a dropdown shows one of its options, besides its text: an icon (svg markup), a dimmer line after it (on the
+ * button) or under it (in the menu, where `listDetail` takes its place when given: it has two lines there), and a tooltip.
+ * @typedef {{ icon?: string, detail?: string, listDetail?: string, title?: string }} OptionLook
+ */
+
+/** The dropdowns given a look (dropdown's second argument), and that look. */
+const looks = new WeakMap();
 
 
 /**
  * Shows `select` as a button that opens the app's own menu instead of Windows' list. The <select> stays in the page,
  * hidden, and keeps the value: picking sets it and fires its change event. Optgroups become separated sections.
- * Safe to call again after the value changed in code; it just refreshes the button's label.
+ * Safe to call again after the value changed in code; it just refreshes the button's label. `look`, given once, says
+ * how each option shows (an icon, a detail, a tooltip); without one an option shows its text alone.
  * @param {HTMLSelectElement} select
+ * @param {(option: HTMLOptionElement) => OptionLook} [look]
  */
-export function dropdown(select) {
+export function dropdown(select, look) {
+  if (look) looks.set(select, look);
   const next = select.nextElementSibling;
   // By tag, not instanceof: a select in a detached window is of that window's elements.
   let button = next?.tagName === 'BUTTON' && next.classList.contains('dropdown') ? /** @type {HTMLButtonElement} */ (next) : null;
@@ -521,7 +555,39 @@ export function dropdown(select) {
     select.addEventListener('change', () => dropdown(select));
     made.addEventListener('click', () => openDropdown(select, made));
   }
-  /** @type {HTMLElement} */ (button.querySelector('.dropdown-label')).textContent = select.selectedOptions[0]?.textContent ?? '';
+  /** @type {HTMLElement} */ (button.querySelector(DROPDOWN_LABEL)).textContent = select.selectedOptions[0]?.textContent ?? '';
+  const lookOf = looks.get(select);
+  if (lookOf) showLook(button, select.selectedOptions[0] ? lookOf(select.selectedOptions[0]) : {});
+}
+
+/**
+ * What a menu row takes of an option's look; a row with an icon keeps it when picked, its tick at its end.
+ * @param {OptionLook | undefined} look
+ * @returns {Partial<MenuItem>}
+ */
+const menuLook = look => (look ? { icon: look.icon, detail: look.listDetail ?? look.detail, title: look.title, ...(look.icon ? { pickHint: HINT_CHECK } : {}) } : {});
+
+/**
+ * A dropdown button showing its option's look: the icon before the text, the detail after it, the tooltip.
+ * @param {HTMLButtonElement} button
+ * @param {OptionLook} look
+ */
+function showLook(button, look) {
+  const label = /** @type {HTMLElement} */ (button.querySelector(DROPDOWN_LABEL));
+  let icon = button.querySelector('.dropdown-icon');
+  if (!icon) {
+    icon = document.createElement('span');
+    icon.className = 'dropdown-icon';
+    button.prepend(icon);
+  }
+  icon.innerHTML = look.icon ?? '';
+  if (look.detail) {
+    const detail = document.createElement('span');
+    detail.className = 'dropdown-detail';
+    detail.textContent = look.detail;
+    label.append(' ', detail);
+  }
+  button.title = look.title ?? '';
 }
 
 /**
@@ -531,11 +597,14 @@ export function dropdown(select) {
  */
 function openDropdown(select, button) {
   if (button.classList.contains('open')) return closeAll();
+  /** @type {((option: HTMLOptionElement) => OptionLook) | undefined} */
+  const lookOf = looks.get(select);
   /** @type {ParentNode[]} */
   const groups = select.querySelector('optgroup') ? [...select.querySelectorAll('optgroup')] : [select];
   const items = groups.filter(g => g.querySelector('option')).flatMap((group, i) => [
     ...(i ? /** @type {MenuEntry[]} */ ([SEPARATOR]) : []),
     ...[...group.querySelectorAll('option')].map(option => ({
+      ...menuLook(lookOf?.(option)),
       label: option.textContent ?? '',
       picked: option.value === select.value,
       action: () => {
@@ -547,6 +616,8 @@ function openDropdown(select, button) {
   ]);
   const menu = showMenu(items, button, { className: DROPDOWN_MENU });
   menu.style.minWidth = `${button.offsetWidth}px`;
+  // Details wrap within the button's width; the menu would otherwise widen to fit each on one line.
+  if (lookOf) menu.style.width = `${button.offsetWidth}px`;
   /** @type {HTMLElement | null} */
   const current = menu.querySelector('[aria-checked="true"]');
   current?.focus();

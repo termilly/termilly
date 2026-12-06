@@ -6,10 +6,15 @@
 import { showToast, TOAST } from './toasts.js';
 import { state, saveNow, emit, EVENTS } from './store.js';
 import { teams, startRun, goalOfTask } from './teamstate.js';
+import { membersInWords } from './teammembers.js';
 import { SECTION } from './settings/page.js';
 
-/** The teams Implement offers, by name. */
-export const teamChoices = () => teams.list.map(t => ({ id: t.id, name: t.name }));
+/**
+ * The teams Implement offers: by name, with their members in words (js/teammembers.js), the short form at most `room`
+ * characters with the name.
+ * @param {number} [room]
+ */
+export const teamChoices = (room = Infinity) => teams.list.map(t => ({ id: t.id, name: t.name, members: membersInWords(t, room - t.name.length - 1) }));
 
 /** Opens Settings, Teams, where teams are made and changed. */
 export const manageTeams = () => emit(EVENTS.openSettings, SECTION.teams);

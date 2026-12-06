@@ -189,6 +189,11 @@
 /* There an empty hint takes no room either. */
 .context-menu.no-icons .menu-hint:empty { display: none; }
 .menu-label { flex: 1; }
+/* A row with a line under its label (MenuItem.detail): as tall as its text, up to two lines of detail. */
+.menu-row.two-line { align-items: flex-start; height: auto; min-height: 30px; padding-top: 6px; padding-bottom: 6px; white-space: normal; }
+.menu-name { display: block; }
+.menu-detail { display: -webkit-box; margin-top: 1px; overflow: hidden; color: var(--muted); font-size: 11.5px; line-height: 1.45; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+:root[data-menu-pick="solid"] .menu-row.picked .menu-detail { color: var(--on-accent); opacity: 0.75; }
 .menu-hint { display: flex; gap: 3px; margin-left: 18px; color: var(--faint); }
 .menu-hint svg { width: 12px; height: 12px; stroke-width: 1; }
 .menu-hint .pick-tick { color: var(--accent); }

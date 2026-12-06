@@ -58,8 +58,13 @@ export function namesOf(kinds) {
  * A plan in a few words, for a tooltip: "Claude Code, reviewed by Codex, silently".
  * @param {ImplementPlan} plan
  */
-export const planWords = plan => [
-  agentKind(plan.by).name,
+export const planWords = plan => `${agentKind(plan.by).name}, ${planHow(plan)}`;
+
+/**
+ * How a plan runs, its agent left out: "reviewed by Codex, silently".
+ * @param {ImplementPlan} plan
+ */
+export const planHow = plan => [
   plan.reviewers.length ? `reviewed by ${namesOf(plan.reviewers)}` : '',
   plan.run === RUN.silent ? 'silently' : 'in a new terminal',
 ].filter(Boolean).join(', ');
