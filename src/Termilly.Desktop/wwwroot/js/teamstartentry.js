@@ -36,7 +36,8 @@ export function workspaceOfPath(path) {
 const startItem = (label, workspace, prefill) => !workspace ? [] : [{ label, icon: TEAM_ICON, action: () => emit(EVENTS.startRun, { workspace, prefill }) }];
 
 /**
- * A To do task's entry: the start page with the tasks in the goal. None when there are no tasks.
+ * A To do task's entry: the start page with the tasks in the goal. None when there are no tasks; the caller leaves out the
+ * done ones, which a run can't take.
  * @param {{ id: string }[]} tasks
  * @param {string | null | undefined} workspace the one the task's list is in
  */
@@ -55,11 +56,12 @@ export const fileStartItems = (path, workspace) =>
  * An issue row's menu: its GitHub page, a team run on it, and a To do task for it (what the issue's own buttons do).
  * @param {import('./github.js').IssueRow} issue
  * @param {string} workspace the repository's
+ * @param {string} root the repository's folder: the start page looks the issue's number up there, not in whatever folder it defaults to
  * @param {{ openOnGitHub: (issue: import('./github.js').IssueRow) => void, addToTodo: (issue: import('./github.js').IssueRow) => void }} actions
  * @returns {import('./popups.js').MenuItem[]}
  */
-export const issueMenuItems = (issue, workspace, actions) => [
+export const issueMenuItems = (issue, workspace, root, actions) => [
   { label: 'Open on GitHub', icon: ICONS.link, action: () => actions.openOnGitHub(issue) },
-  ...startItem(START_LABEL, workspace, { issues: [issue] }),
+  ...startItem(START_LABEL, workspace, { issues: [issue], folder: root }),
   { label: 'Add to To do', icon: ICONS.todo, action: () => actions.addToTodo(issue) },
 ];

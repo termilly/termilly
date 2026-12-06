@@ -171,7 +171,7 @@ function issueRowMenu(e, row, issue) {
  */
 export function issueRowEntries(issue) {
   const ctx = issueContext();
-  return issueMenuItems(issue, workspaceFor(ctx.root).id, {
+  return issueMenuItems(issue, workspaceFor(ctx.root).id, ctx.root, {
     openOnGitHub: i => send(PAGE.openUrl, { url: i.url }),
     addToTodo: i => addRowToTodo(i, ctx),
   });

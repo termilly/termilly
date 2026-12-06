@@ -1273,7 +1273,7 @@ export function taskMenuEntries(task, near) {
   const many = tasks.length > 1;
   return [
     ...(many ? [] : [{ label: 'Edit', icon: ICONS.rename, action: () => beginEdit(task.id) }]),
-    ...taskStartItems(tasks, workspaceOfOwner(current?.id)),
+    ...taskStartItems(tasks.filter(t => !t.done), workspaceOfOwner(current?.id)),
     ...implementItems(tasks, near),
     { label: 'Move to', icon: ICONS.move, hint: many ? String(tasks.length) : '', submenu: () => moveItems(tasks) },
     { label: COPY_LABEL, icon: ICONS.copy, hint: many ? String(tasks.length) : '', action: () => copyOut(tasks.map(taskCopy).join('\n\n'), NAME) },

@@ -42,14 +42,14 @@ test('a .md file offers Start team run with this file; other files do not', () =
 test('an issue row menu: Open on GitHub, Start team run, Add to To do, each calling what it is given', () => {
   asked.length = 0;
   const calls = [];
-  const items = issueMenuItems(ISSUE, 'ws1', { openOnGitHub: i => calls.push(['open', i.number]), addToTodo: i => calls.push(['todo', i.number]) });
+  const items = issueMenuItems(ISSUE, 'ws1', 'D:/repo', { openOnGitHub: i => calls.push(['open', i.number]), addToTodo: i => calls.push(['todo', i.number]) });
   assert.deepEqual(items.map(i => i.label), ['Open on GitHub', START_LABEL, 'Add to To do']);
   for (const i of items) i.action();
   assert.deepEqual(calls, [['open', 7], ['todo', 7]]);
-  assert.deepEqual(asked, [{ workspace: 'ws1', prefill: { issues: [ISSUE] } }]);
+  assert.deepEqual(asked, [{ workspace: 'ws1', prefill: { issues: [ISSUE], folder: 'D:/repo' } }]);
 });
 
 test('no entry ends in an ellipsis or has an em dash', () => {
-  const all = [...taskStartItems([{ id: 't' }], 'w'), ...fileStartItems('a.md', 'w'), ...issueMenuItems(ISSUE, 'w', { openOnGitHub() {}, addToTodo() {} })];
+  const all = [...taskStartItems([{ id: 't' }], 'w'), ...fileStartItems('a.md', 'w'), ...issueMenuItems(ISSUE, 'w', 'D:/repo', { openOnGitHub() {}, addToTodo() {} })];
   for (const i of all) assert.doesNotMatch(i.label, /…|\.\.\.|—/);
 });
