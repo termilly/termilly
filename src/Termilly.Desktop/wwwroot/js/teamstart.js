@@ -22,8 +22,8 @@ import { SECTION } from './settings/page.js';
 const TITLE_LENGTH = 120;
 /** The start form's fields, by their data-tm-field. */
 const FIELD = Object.freeze({ folder: 'folder', branch: 'branch', check: 'check', show: 'show', search: 'search' });
-/** Where the work is picked from. */
-const SOURCE = Object.freeze({ todo: 'todo', issues: 'issues' });
+/** Where a run's work comes from: To do tasks and issues are picked on the page, files and a saved goal come in prefilled. */
+export const START_SOURCE = Object.freeze({ todo: 'todo', issues: 'issues', files: 'files', saved: 'saved' });
 /** What a click on the start page asks for, by its data-tm-start. */
 const ACT = Object.freeze({ start: 'start', editTeams: 'editTeams', unpick: 'unpick' });
 
@@ -33,10 +33,11 @@ const ACT = Object.freeze({ start: 'start', editTeams: 'editTeams', unpick: 'unp
  */
 const form = {
   ws: '', goal: '', team: '', folder: '', branch: '', check: '', show: false,
-  /** @type {string} */ source: SOURCE.todo,
+  /** @type {string} */ source: START_SOURCE.todo,
   search: '',
   /** @type {Set<string>} */ picked: new Set(),
   /** @type {Map<number, import('./github.js').IssueRow>} */ issues: new Map(),
+  /** Markdown files, by path: read when the run starts. @type {string[]} */ files: [],
 };
 
 /**
@@ -54,10 +55,44 @@ function folderOf(ws) {
  */
 export function beginStart(ws) {
   if (form.ws === ws.id) return;
-  Object.assign(form, { ws: ws.id, goal: '', folder: folderOf(ws), branch: '', check: '', search: '', source: SOURCE.todo });
+  Object.assign(form, { ws: ws.id, goal: '', folder: folderOf(ws), branch: '', check: '', search: '', source: START_SOURCE.todo });
   form.picked.clear();
   form.issues.clear();
+  form.files = [];
 }
+
+/**
+ * What a way in fills the start page with: each field is optional; a saved goal fills what the others leave out.
+ * @typedef {{ goal?: string, team?: string, folder?: string, branch?: string, check?: string, tasks?: string[], files?: string[],
+ *   issues?: import('./github.js').IssueRow[] }} StartFill
+ * @typedef {StartFill & { saved?: StartFill }} StartPrefill
+ */
+
+/**
+ * Opens the start page's form for a workspace. With a prefill the form starts over and takes it; with none it stays as it
+ * was when it's the same workspace's.
+ * @param {string} wsId
+ * @param {StartPrefill} [prefill]
+ */
+export function openStart(wsId, prefill) {
+  const ws = state.workspaces.find(w => w.id === wsId);
+  if (!ws) return;
+  if (!prefill) return beginStart(ws);
+  form.ws = '';
+  beginStart(ws);
+  const { saved, ...own } = prefill;
+  const fill = { ...saved, ...own };
+  Object.assign(form, { goal: fill.goal ?? '', branch: fill.branch ?? '', check: fill.check ?? '' });
+  if (fill.team) form.team = fill.team;
+  if (fill.folder) form.folder = fill.folder;
+  for (const id of fill.tasks ?? []) form.picked.add(id);
+  for (const issue of fill.issues ?? []) form.issues.set(issue.number, issue);
+  form.files = [...(fill.files ?? [])];
+}
+
+/** What the form holds now, as plain values. */
+export const startFormOf = () => ({ ws: form.ws, goal: form.goal, team: form.team, folder: form.folder, branch: form.branch, check: form.check,
+  files: [...form.files], tasks: [...form.picked], issues: [...form.issues.keys()] });
 
 /** To do tasks a run that isn't done already has: they can't be picked again. */
 const taken = () => new Set(liveRuns().flatMap(r => [...(r.todo ? [r.todo.task] : []), ...r.alsoTodo]));
@@ -86,7 +121,7 @@ function todoListHtml(ws) {
   const rows = todoRows(ws).filter(r => matches(`${r.task.text} ${r.task.details ?? ''}`));
   if (!rows.length) return `<div class="tm-pick-none">${form.search.trim() ? 'No task matches the search.' : 'No open tasks in this workspace.'}</div>`;
   return rows.map(({ task, from }) => pickRow({
-    id: task.id, on: form.picked.has(task.id), title: task.text, kind: SOURCE.todo,
+    id: task.id, on: form.picked.has(task.id), title: task.text, kind: START_SOURCE.todo,
     sub: [from, (task.details ?? '').split('\n').find(l => l.trim()) ?? ''].filter(Boolean).join(' · '),
   })).join('');
 }
@@ -96,7 +131,7 @@ function issueListHtml() {
   if (!pickIssues.loaded) return '<div class="tm-pick-none">Loading</div>';
   if (!pickIssues.list.length) return `<div class="tm-pick-none">${form.search.trim() ? 'No issue matches the search.' : 'No open issues.'}</div>`;
   return pickIssues.list.map(issue => pickRow({
-    id: String(issue.number), on: form.issues.has(issue.number), title: `#${issue.number} ${issue.title}`, kind: SOURCE.issues,
+    id: String(issue.number), on: form.issues.has(issue.number), title: `#${issue.number} ${issue.title}`, kind: START_SOURCE.issues,
     sub: issue.labels.map(l => l.name).join(', '),
   })).join('');
 }
@@ -104,9 +139,9 @@ function issueListHtml() {
 /** What's picked, as chips over the goal: a click takes one out. */
 function chipsHtml() {
   const chip = (/** @type {string} */ kind, /** @type {string} */ id, /** @type {string} */ text) =>
-    `<button class="tm-goal-chip" data-tm-start="${ACT.unpick}" data-kind="${kind}" data-id="${escapeHtml(id)}" title="Take it out">${iconHtml(kind === SOURCE.todo ? ICONS.todo : ICONS.git)}<span>${escapeHtml(text)}</span>${iconHtml(ICONS.close)}</button>`;
-  const tasks = [...form.picked].map(id => findTask(id)?.task).filter(t => !!t).map(t => chip(SOURCE.todo, /** @type {TodoTask} */ (t).id, /** @type {TodoTask} */ (t).text));
-  const issues = [...form.issues.values()].map(i => chip(SOURCE.issues, String(i.number), `#${i.number} ${i.title}`));
+    `<button class="tm-goal-chip" data-tm-start="${ACT.unpick}" data-kind="${kind}" data-id="${escapeHtml(id)}" title="Take it out">${iconHtml(kind === START_SOURCE.todo ? ICONS.todo : ICONS.git)}<span>${escapeHtml(text)}</span>${iconHtml(ICONS.close)}</button>`;
+  const tasks = [...form.picked].map(id => findTask(id)?.task).filter(t => !!t).map(t => chip(START_SOURCE.todo, /** @type {TodoTask} */ (t).id, /** @type {TodoTask} */ (t).text));
+  const issues = [...form.issues.values()].map(i => chip(START_SOURCE.issues, String(i.number), `#${i.number} ${i.title}`));
   return `${tasks.join('')}${issues.join('')}`;
 }
 
@@ -143,10 +178,10 @@ export function drawStart(main, ws) {
         <button class="pane-btn" data-tm-start="${ACT.editTeams}" title="Edit teams">${ICONS.rename}</button>
         ${pill(FIELD.folder, ICONS.folder, form.folder, 'Folder', 'Folder')}${pill(FIELD.branch, ICONS.git, form.branch, 'Its current branch', 'From branch')}${pill(FIELD.check, ICONS.tick, form.check, 'npm test', 'Check before accepting')}
         <button class="btn primary tm-start-button" data-tm-start="${ACT.start}">Start</button></div></div>
-    <div class="tm-picker"><div class="tm-picker-head"><span class="seg">${tab(SOURCE.todo, ICONS.todo, 'To do')}${tab(SOURCE.issues, ICONS.git, 'GitHub issues')}</span>
-        <label class="tm-pick-search">${iconHtml(ICONS.search)}<input class="field" data-tm-field="${FIELD.search}" value="${escapeHtml(form.search)}" placeholder="${form.source === SOURCE.todo ? 'Search To do' : 'Search issues'}" spellcheck="false"></label>
+    <div class="tm-picker"><div class="tm-picker-head"><span class="seg">${tab(START_SOURCE.todo, ICONS.todo, 'To do')}${tab(START_SOURCE.issues, ICONS.git, 'GitHub issues')}</span>
+        <label class="tm-pick-search">${iconHtml(ICONS.search)}<input class="field" data-tm-field="${FIELD.search}" value="${escapeHtml(form.search)}" placeholder="${form.source === START_SOURCE.todo ? 'Search To do' : 'Search issues'}" spellcheck="false"></label>
         <span class="tm-pick-count">${pickedWord()}</span></div>
-      <div class="tm-pick-list">${form.source === SOURCE.todo ? todoListHtml(ws) : issueListHtml()}</div></div>
+      <div class="tm-pick-list">${form.source === START_SOURCE.todo ? todoListHtml(ws) : issueListHtml()}</div></div>
     <button class="tm-check-line" role="switch" aria-checked="${form.show}" data-tm-field="${FIELD.show}"><span class="switch"><span></span></span>Show the members' terminals from the start</button></div>`;
   dropdown(/** @type {HTMLSelectElement} */ (main.querySelector('.tm-team-pick')));
 }
@@ -177,7 +212,7 @@ export function inputStart(target, redrawList) {
   if (field === FIELD.folder && form.folder.trim() !== was.trim()) folderChanged(redrawList);
   if (field !== FIELD.search) return;
   form.search = /** @type {HTMLInputElement} */ (target).value;
-  if (form.source === SOURCE.issues) showIssues(redrawList);
+  if (form.source === START_SOURCE.issues) showIssues(redrawList);
   else redrawList();
 }
 
@@ -189,7 +224,7 @@ export function inputStart(target, redrawList) {
 function folderChanged(redrawList) {
   form.issues.clear();
   forgetPickIssues();
-  if (form.source === SOURCE.issues) showIssues(redrawList);
+  if (form.source === START_SOURCE.issues) showIssues(redrawList);
   redrawList();
 }
 
@@ -203,7 +238,7 @@ export function drawPickList(main, ws) {
     const el = main.querySelector(selector);
     if (el) el.innerHTML = html;
   };
-  put('.tm-pick-list', form.source === SOURCE.todo ? todoListHtml(ws) : issueListHtml());
+  put('.tm-pick-list', form.source === START_SOURCE.todo ? todoListHtml(ws) : issueListHtml());
   put('.tm-goal-chips', chipsHtml());
   put('.tm-pick-count', pickedWord());
 }
@@ -214,7 +249,7 @@ export function drawPickList(main, ws) {
  * @param {string} id
  */
 function toggle(kind, id) {
-  if (kind === SOURCE.todo) {
+  if (kind === START_SOURCE.todo) {
     if (!form.picked.delete(id)) form.picked.add(id);
     return;
   }
@@ -235,7 +270,7 @@ export function clickStart(target, then) {
   else if (source) {
     form.source = source;
     form.search = '';
-    if (source === SOURCE.issues) showIssues(then.redraw);
+    if (source === START_SOURCE.issues) showIssues(then.redraw);
   } else if (target.closest(`[data-tm-field="${FIELD.show}"]`)) form.show = !form.show;
   else if (act?.dataset.tmStart === ACT.unpick) toggleOut(act.dataset.kind ?? '', act.dataset.id ?? '');
   else if (act?.dataset.tmStart === ACT.editTeams) return emit(EVENTS.openSettings, SECTION.teams);
@@ -246,7 +281,7 @@ export function clickStart(target, then) {
 
 /** Takes a picked task or issue out. @param {string} kind @param {string} id */
 function toggleOut(kind, id) {
-  if (kind === SOURCE.todo) form.picked.delete(id);
+  if (kind === START_SOURCE.todo) form.picked.delete(id);
   else form.issues.delete(Number(id));
 }
 
