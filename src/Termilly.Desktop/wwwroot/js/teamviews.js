@@ -4,7 +4,7 @@
 // over the tasks they hold. Both only draw what the host sends (js/teamstate.js); nothing here changes a run.
 
 import { escapeHtml, badgeHtml, BADGE_SIZE, ICONS } from './ui.js';
-import { TEAM_TASK_STATE, MEMBER_STATE, TEAM_MESSAGE, TEAM_PARTY, TEAM_AGENT, AGENT_KIND, PROFILE_ICON, RUN_STATE } from './constants.js';
+import { TEAM_ROLE, TEAM_TASK_STATE, MEMBER_STATE, TEAM_MESSAGE, TEAM_PARTY, TEAM_AGENT, AGENT_KIND, PROFILE_ICON, RUN_STATE } from './constants.js';
 import { places, routes, trip, hubOf, PLACE } from './teammap.js';
 
 /** The colour of each kind of message, as the mockups have them. @type {Readonly<Record<string, string>>} */
@@ -64,6 +64,12 @@ export const RUN_ICON_PULSE = 'pulse';
  */
 export const runIconHtml = (run, waitsOnYou = false) =>
   `<span class="run-ic${run?.state === RUN_STATE.running && !waitsOnYou ? ` ${RUN_ICON_PULSE}` : ''}">${TEAM_ICON}</span>`;
+/**
+ * Whether a team splits its goal into tasks: only an Orchestrator does. Without one the goal is a single task
+ * (TeamEngine's Quick fix path), so Builders at once can't put a second builder to work.
+ * @param {{ role: string }[]} members
+ */
+export const splitsIntoTasks = members => members.some(m => m.role === TEAM_ROLE.orchestrator);
 /** An icon in a line of text. @param {string} svg @param {string} [cls] */
 export const iconHtml = (svg, cls = '') => `<span class="ic${cls ? ` ${cls}` : ''}">${svg}</span>`;
 

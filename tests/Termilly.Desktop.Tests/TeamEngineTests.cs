@@ -147,8 +147,10 @@ public sealed partial class TeamEngineTests
 
     private sealed class Teams : ITeamDefinitions
     {
-        public IReadOnlyList<TeamDefinition> All() => BuiltInTeams.All;
-        public TeamDefinition? Find(string id) => BuiltInTeams.All.FirstOrDefault(t => t.Id == id);
+        /// <summary>Teams of your own, besides the built-in ones.</summary>
+        public List<TeamDefinition> Mine { get; } = [];
+        public IReadOnlyList<TeamDefinition> All() => [.. BuiltInTeams.All, .. Mine];
+        public TeamDefinition? Find(string id) => All().FirstOrDefault(t => t.Id == id);
         public void Save(TeamDefinition team) { }
         public void Delete(string id) { }
     }
@@ -192,7 +194,9 @@ public sealed partial class TeamEngineTests
     private readonly Runs _runs = new();
     private readonly TeamEngine _engine;
 
-    public TeamEngineTests() => _engine = new TeamEngine(new Teams(), _runs, _terms, _git, _view, _todo, _clock, _finish, _background);
+    private readonly Teams _teams = new();
+
+    public TeamEngineTests() => _engine = new TeamEngine(_teams, _runs, _terms, _git, _view, _todo, _clock, _finish, _background);
 
     private TeamRun Start(string team = BuiltInTeams.FullId) =>
         _engine.Start(new RunStart(team, "Notepad pages can be saved as Markdown files", "D:/repo", "", "npm run check", Show: false, new RunTodo("todo1", "w1")));
@@ -735,6 +739,17 @@ public sealed partial class TeamEngineTests
         Assert.Equal("b1", launch.Member);
         Assert.Contains("Notepad pages can be saved", launch.Prompt);
         Assert.Equal(RunStates.Running, run.State);
+    }
+
+    [Fact]
+    public void A_team_without_an_Orchestrator_has_one_builder_whatever_builders_at_once_says()
+    {
+        var quick = BuiltInTeams.All.First(t => t.Id == BuiltInTeams.QuickFixId);
+        _teams.Mine.Add(quick with { Id = "mine", BuiltIn = false, BuildersAtOnce = 3 });
+
+        var run = Start("mine");
+
+        Assert.Equal(["b1"], run.Members.Where(m => m.Role == TeamRoles.Builder).Select(m => m.Id));
     }
 
     [Fact]

@@ -215,6 +215,9 @@ body.detached-window > .team-page { position: static; border: 0; border-radius: 
 .tm-unit { position: relative; display: flex; align-items: center; }
 .tm-unit .field { width: 100%; }
 .tm-unit > span { position: absolute; right: 10px; color: var(--muted); font-size: 12px; pointer-events: none; }
+/* A number that can't matter for this team (Builders at once with no Orchestrator): dimmed, with why under it. */
+.tm-label.off .field { opacity: 0.5; }
+.tm-num-note { color: var(--faint); font-size: 11.5px; font-style: normal; }
 .tm-note { display: flex; gap: 8px; align-items: center; padding: 8px 12px; border: 1px solid var(--border); border-radius: 9px; background: var(--raised); color: var(--text); font-size: 12.5px; }
 .tm-note .ic { color: var(--team); }
 

@@ -14,7 +14,7 @@ import { noteTeamChange, TEAM_CHANGE } from './teamnotes.js';
 import { teamDraft } from './teamdraft.js';
 import { CLAUDE_MODELS, CLAUDE_DEFAULT_ALIAS, DEFAULT_MODEL_LABEL, claudeModelName, keptModelChoices } from './agentmodels.js';
 import { codexModels } from './codexmodels.js';
-import { TEAM_AGENT_LOOK } from './teamviews.js';
+import { TEAM_AGENT_LOOK, splitsIntoTasks } from './teamviews.js';
 
 /** When each role starts by default, when it's added. @type {Readonly<Record<string, string>>} */
 const DEFAULT_STARTS = Object.freeze({
@@ -112,6 +112,20 @@ function memberRow(m, i) {
 const numberField = (key, label, unit, title, min) => `<label class="tm-label" title="${title}">${label}<span class="tm-unit">
   <input class="field" data-tm-num="${key}" type="number" min="${min}" value="${editing?.[key] ?? 0}">${unit ? `<span>${unit}</span>` : ''}</span></label>`;
 
+/** Builders at once's field. */
+const BUILDERS_FIELD = '[data-tm-builders]';
+
+/**
+ * Builders at once: off without an Orchestrator, whose split of the goal into tasks is what gives a second builder
+ * work. What was set is kept for when one is added.
+ * @param {{ members: { role: string }[] }} t
+ */
+const buildersHtml = t => (splitsIntoTasks(t.members)
+  ? numberField('buildersAtOnce', 'Builders at once', '', 'How many builders work at the same time', 1)
+  : `<label class="tm-label off" title="Without an Orchestrator the goal is one task">Builders at once<span class="tm-unit">
+  <input class="field" type="number" value="1" disabled></span><i class="tm-num-note">Needs an Orchestrator</i></label>`)
+  .replace('<label class="tm-label', '<label data-tm-builders class="tm-label');
+
 /** "Start from" for a new team: the teams there are, or none. */
 function templatesHtml() {
   const options = [...teams.list.map(t => [t.id, t.name]), [EMPTY, EMPTY_LABEL]];
@@ -134,7 +148,7 @@ export function drawForm(main) {
     <div class="tm-label">Members<div class="tm-mem-table"><div class="tm-mem-row head"><span>Role</span><span>Agent</span><span>Model</span><span>Starts</span><span></span></div>
       ${t.members.map(memberRow).join('')}<button class="tm-add-member" data-tm-add>${ICONS.plus}Add member</button></div></div>
     <div class="tm-label">Ask me before<div class="tm-oks">${oks}</div></div>
-    <div class="tm-limits">${numberField('buildersAtOnce', 'Builders at once', '', 'How many builders work at the same time', 1)}
+    <div class="tm-limits">${buildersHtml(t)}
       ${numberField('costLimit', 'Pause at a cost of', '$', '0 for no limit', 0)}${numberField('sleepAfterMinutes', 'Idle members sleep after', 'min', '0 for never', 0)}</div>
 </div>
     <div class="tm-form-foot">${saved ? '<button class="btn" data-tm-duplicate>Duplicate</button><button class="btn" data-tm-delete>Delete</button>' : ''}
@@ -205,6 +219,9 @@ export function inputForm(target) {
     member.role = value;
     member.starts = DEFAULT_STARTS[value] ?? member.starts;
     showStarts(row, member.starts);
+    // An Orchestrator added or taken away turns Builders at once on or off, in place so the caret stays put.
+    const builders = row?.closest('.tm-form')?.querySelector(BUILDERS_FIELD);
+    if (builders) builders.outerHTML = buildersHtml(editing);
   } else if (member && target.classList.contains('tm-agent')) {
     member.agent = value;
     member.model = ''; // another agent's model means nothing to this one: its default until one is picked

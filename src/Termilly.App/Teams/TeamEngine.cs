@@ -301,11 +301,13 @@ internal sealed partial class TeamEngine(
     private static List<RunMember> MembersOf(TeamDefinition team, bool shown)
     {
         var members = new List<RunMember>();
+        // Without an Orchestrator the goal is one task: a second builder would never get work.
+        var builders = team.Members.Any(m => m.Role == TeamRoles.Orchestrator) ? Math.Max(1, team.BuildersAtOnce) : 1;
         foreach (var spec in team.Members)
         {
             if (spec.Role == TeamRoles.Builder)
             {
-                for (var i = 1; i <= Math.Max(1, team.BuildersAtOnce); i++)
+                for (var i = 1; i <= builders; i++)
                 {
                     members.Add(new RunMember { Id = $"b{i}", Role = spec.Role, Agent = spec.Agent, Model = spec.Model, Name = $"Builder {i}", Shown = shown });
                 }
