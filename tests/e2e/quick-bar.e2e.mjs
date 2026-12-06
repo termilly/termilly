@@ -364,7 +364,13 @@ step('+ adds the Layout switch, which goes to Minimal and, from Minimal\'s strip
   await app.click(`${ROW} [data-quick="1"]`);
   await until(async () => (await layoutNow()) === 'minimal', 'Minimal');
   assert.equal(await app.eval(t => t.$('#title-quick-bar [data-quick="1"]').title), 'Switch to Normal');
-  assert.equal(await app.eval(t => t.reachable('#title-quick-bar [data-quick="1"]')), true, 'the switch can be clicked in Minimal\'s strip');
+  assert.equal(await app.eval(t => t.visible('#title-quick-bar [data-quick="1"]')), true, 'the switch shows in Minimal\'s strip');
+  // What a click at its middle would land on: the switch itself, not something over it.
+  assert.equal(await app.eval(t => {
+    const button = t.$('#title-quick-bar [data-quick="1"]');
+    const r = button.getBoundingClientRect();
+    return r.width > 0 && r.height > 0 && button.contains(globalThis.document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
+  }), true, 'a click there reaches the switch');
   await app.click('#title-quick-bar [data-quick="1"]');
   await until(async () => (await layoutNow()) === 'normal', 'Normal again');
 });
