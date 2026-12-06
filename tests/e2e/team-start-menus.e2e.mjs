@@ -111,7 +111,10 @@ step('a To do task\'s menu has Start team run after Edit, and it opens the start
 });
 
 step('a Markdown file in Files has Start team run with this file after Open in Notepad; a text file has none', async () => {
-  await app.eval(async t => { (await t.import('filepanel.js')).toggleFiles(); });
+  await app.eval(async t => {
+    const { state } = await t.import('store.js');
+    (await t.import('filepanel.js')).toggleWorkspaceFiles(state.workspaces.find(w => w.id === state.activeId));
+  });
   await app.waitFor('.files-item', { text: 'notes.txt' });
   await rightClickText('.files-item', 'notes.txt');
   await app.waitFor(MENU_ROW);
