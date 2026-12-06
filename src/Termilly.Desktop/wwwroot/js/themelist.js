@@ -46,3 +46,17 @@ export function backgroundChanged(opened, now) {
   const keys = new Set([...Object.keys(was), ...Object.keys(is)]);
   return [...keys].some(key => was[key] !== is[key]);
 }
+
+/**
+ * The theme Up (-1) or Down (1) goes to in the list shown: the next one from the theme on, staying put at an end; with
+ * the theme on not in the list (filtered or searched out), the first, or the last for Up. Null for an empty list.
+ * @param {string[]} ids the themes shown, in order
+ * @param {string} on the theme on screen
+ * @param {number} step
+ */
+export function stepTheme(ids, on, step) {
+  if (!ids.length) return null;
+  const at = ids.indexOf(on);
+  if (at < 0) return step < 0 ? ids[ids.length - 1] : ids[0];
+  return ids[Math.max(0, Math.min(ids.length - 1, at + step))];
+}

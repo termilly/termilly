@@ -1,10 +1,10 @@
 // @ts-check
 // The theme picker's Theme tab (js/themepicker.js): the themes in a list, each with its small window. A click puts a
-// theme on at once; Back to puts back the theme the picker opened on.
+// theme on at once, and so do Up and Down; Back to puts back the theme the picker opened on.
 
 import { getSetting, GROUPS } from './store.js';
 import { galleryThemes, importedThemes, themeById, themeId, THEME_SETTING } from './themes.js';
-import { THEME_FILTER, THEME_FILTER_LABEL, SEARCH_LABEL, shownThemes, themeNote } from './themelist.js';
+import { THEME_FILTER, THEME_FILTER_LABEL, SEARCH_LABEL, shownThemes, themeNote, stepTheme } from './themelist.js';
 import { themeWindowHtml } from './themepreview.js';
 import { updateSettings } from './preferences.js';
 import { escapeHtml } from './ui.js';
@@ -17,6 +17,8 @@ const SYSTEM_NAME = 'System';
 const ROW = '[data-theme-id]';
 const BACK = '.thp-back';
 const FILTER = '[data-thp-filter]';
+/** The keys that step through the list, and which way. */
+const KEY_STEP = /** @type {Readonly<Record<string, number>>} */ (Object.freeze({ ArrowUp: -1, ArrowDown: 1 }));
 
 /** Its parts, once the picker is on the page (mount), the filter, and the theme setting the picker opened on. */
 const tab = {
@@ -76,9 +78,26 @@ export const THEMES_TAB = {
     tab.search.addEventListener('input', fill);
   },
   opened() { tab.opened = getSetting(THEME_SETTING); },
+  // The theme on gets the keyboard, so Up and Down try the next ones straight away.
   shown() {
     fill();
-    tab.list?.querySelector('.thp-row.on')?.scrollIntoView({ block: 'center' });
+    // With the theme on filtered out, the first row takes it, so the keys still reach the list.
+    const on = /** @type {HTMLElement | null} */ (tab.list?.querySelector('.thp-row.on') ?? tab.list?.querySelector(ROW) ?? null);
+    on?.scrollIntoView({ block: 'center' });
+    on?.focus({ preventScroll: true });
+  },
+  key(e) {
+    const step = KEY_STEP[e.key];
+    if (!step || !tab.list || e.isComposing || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return false;
+    const rows = /** @type {HTMLElement[]} */ ([...tab.list.querySelectorAll(ROW)]);
+    const next = stepTheme(rows.map(r => /** @type {string} */ (r.dataset.themeId)), themeId(), step);
+    const row = rows.find(r => r.dataset.themeId === next);
+    if (!row) return false;
+    if (next !== themeId()) updateSettings(GROUPS.interface, { theme: next });
+    row.scrollIntoView({ block: 'nearest' });
+    // In the search box the keyboard stays, to go on typing.
+    if (document.activeElement !== tab.search) row.focus({ preventScroll: true });
+    return true;
   },
   click(target) {
     const row = /** @type {HTMLElement | null} */ (target.closest(ROW));

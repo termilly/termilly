@@ -1,6 +1,6 @@
 // @ts-check
 // The Quick bar's theme picker (research/mockups/theme-picker A): + adds it; its button opens the themes by it, a click
-// on one puts it on and the list stays, a click elsewhere leaves it open, Back to puts back the theme it opened on,
+// on one puts it on and the list stays, Up and Down step through it, a click elsewhere leaves it open, Back to puts back the theme it opened on,
 // and only its close button closes it. Its Background tab has Settings' background options; Undo changes puts them back.
 // Run with: npm run e2e (on Linux, under Xvfb; see tests/e2e/harness.mjs).
 // Covers: js/themepicker.js js/themepickerthemes.js js/themepickerbg.js js/themelist.js js/themepreview.js js/quickbar.js
@@ -42,6 +42,26 @@ test('the theme picker stays open while themes are tried, and Back to puts back 
     await app.eval(t => t.$('.theme-picker .thp-back').click());
     await until(async () => (await theme(app)) === started, 'back to the theme it opened on');
     assert.ok(await app.eval(t => t.$('.theme-picker .thp-back').hidden), 'Back to gone once back');
+
+    // Down and Up put on the next theme in the list and the one before it.
+    // The row marked on, not the setting: System shows as Dark or Light. The keys go where the keyboard is.
+    const ids = await app.eval(t => [...t.$$('.theme-picker [data-theme-id]')].map(r => r.dataset.themeId));
+    const marked = () => app.eval(t => t.$('.theme-picker .thp-row.on')?.dataset.themeId);
+    const focused = () => app.eval(() => globalThis.document.activeElement?.closest('.theme-picker .thp-row.on') != null);
+    const press = key => app.eval((_t, k) => globalThis.document.activeElement.dispatchEvent(new globalThis.KeyboardEvent('keydown', { key: k, bubbles: true })), key);
+    await app.eval(t => t.$('.theme-picker [data-thp-tab="background"]').click());
+    await app.eval(t => t.$('.theme-picker [data-thp-tab="theme"]').click());
+    assert.ok(await focused(), 'shown, the theme on has the keyboard');
+    const first = await marked();
+    const at = ids.indexOf(first);
+    const [away, back] = at === ids.length - 1 ? ['ArrowUp', 'ArrowDown'] : ['ArrowDown', 'ArrowUp'];
+    await press(away);
+    await until(async () => (await marked()) === ids[at === ids.length - 1 ? at - 1 : at + 1], 'a key puts on the theme beside it');
+    assert.ok(await focused(), 'the keyboard follows it');
+    await press(back);
+    await until(async () => (await marked()) === first, 'the other key puts it back');
+    assert.ok(await focused(), 'and stays on it');
+    await app.eval((t, s) => t.import('preferences.js').then(p => p.updateSettings('interface', { theme: s })), started);
 
     // Background: Settings' options, one line each; a change shows at once, Undo changes puts back what it opened on.
     await app.eval(t => t.$('.theme-picker [data-thp-tab="background"]').click());

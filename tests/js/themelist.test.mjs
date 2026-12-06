@@ -34,3 +34,15 @@ test('the background changed since the picker opened when any of its settings di
   assert.equal(backgroundChanged(opened, { ...opened, picture: 'sunset.jpg' }), true);
   assert.equal(backgroundChanged(opened, { ...opened, blur: 4 }), true, 'one it did not have');
 });
+
+test('Up and Down step through the themes shown, from the one on; at an end they stay', async () => {
+  const { stepTheme } = await import('../../src/Termilly.Desktop/wwwroot/js/themelist.js');
+  const ids = ['dark', 'light', 'midnight'];
+  assert.equal(stepTheme(ids, 'light', 1), 'midnight');
+  assert.equal(stepTheme(ids, 'light', -1), 'dark');
+  assert.equal(stepTheme(ids, 'midnight', 1), 'midnight');
+  assert.equal(stepTheme(ids, 'dark', -1), 'dark');
+  assert.equal(stepTheme(ids, 'paper', 1), 'dark', 'the theme on is filtered out: the first');
+  assert.equal(stepTheme(ids, 'paper', -1), 'midnight', 'the theme on is filtered out: Up gives the last');
+  assert.equal(stepTheme([], 'dark', 1), null);
+});

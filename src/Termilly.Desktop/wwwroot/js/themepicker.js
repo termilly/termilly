@@ -86,5 +86,11 @@ panel.addEventListener('click', e => {
   else view.tab.click(target);
 });
 panel.addEventListener('input', e => view.tab.input?.(targetOf(e)));
+// Taken here, a key goes no further: the app's own shortcuts don't see it too.
+panel.addEventListener('keydown', e => {
+  if (!view.tab.key?.(e)) return;
+  e.preventDefault();
+  e.stopPropagation();
+});
 on(EVENTS.settings, () => { if (!panel.hidden) view.tab.settingsChanged(); });
 addEventListener('resize', () => { if (!panel.hidden) place(); });
