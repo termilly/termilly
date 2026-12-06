@@ -1,6 +1,7 @@
 // The Quick bar, where Recently closed was: it and Discovered are there to start with (Discovered's menu holds what the
 // Remote section did, with Add a computer), + adds a new terminal with a profile,
-// a title bar button dragged onto the row is added there while its group stays where it was, a button dragged along the
+// a title bar button dragged onto the row is added there while its group stays where it was, a title bar button's
+// right-click pins it there or unpins it, a button dragged along the
 // row (or Minimal's strip) moves, its right-click removes it, they're kept across a restart, and the rail stacks the
 // same ones with the sidebar closed.
 // Run with: npm run e2e (on Linux, under Xvfb; see tests/e2e/harness.mjs).
@@ -241,9 +242,26 @@ step('let go at the window\'s very edge, the group docks there as before instead
   assert.deepEqual((await buttons()).saved, before, 'nothing added');
   assert.equal(await app.eval(t => t.$('#main-tools').dataset.side), 'bottom', 'the group docked at the bottom');
   // Back to the title bar, where the next steps find it.
-  await app.eval(t => t.$('#notepad-button').dispatchEvent(new globalThis.MouseEvent('contextmenu', { bubbles: true, cancelable: true })));
-  await pickMenu(['Dock at the top, right of the search box']);
+  await app.eval(async t => {
+    (await t.import('store.js')).state.toolbar = { side: 'top', beside: 'right', at: 1 };
+    (await t.import('toolbar.js')).initToolbar();
+  });
   assert.equal(await app.eval(t => t.$('#main-tools').dataset.side), 'top');
+});
+
+step('a title bar button\'s right-click pins it to the Quick bar, and unpins it once it\'s there', async () => {
+  const before = (await buttons()).saved;
+  /** Right-clicks Notepad's button and says what its menu offers. */
+  const offered = () => app.eval(t => {
+    t.contextmenu('#notepad-button');
+    return [...t.$$('.context-menu .menu-row')].map(r => r.querySelector('.menu-label')?.textContent);
+  });
+  assert.deepEqual(await offered(), ['Pin to the Quick bar']);
+  await pickMenu(['Pin to the Quick bar']);
+  assert.deepEqual((await buttons()).saved, [...before, 'tool:notepad-button']);
+  assert.deepEqual(await offered(), ['Unpin from the Quick bar']);
+  await pickMenu(['Unpin from the Quick bar']);
+  assert.deepEqual((await buttons()).saved, before);
 });
 
 /**

@@ -6,8 +6,8 @@
 
 import { state } from './store.js';
 import { targetOf, swallowNextClick } from './dom.js';
-import { setButtonDrop } from './toolbar.js';
-import { strip, railStrip, titleStrip, toolIcon, showSlot, renderQuickBar, addToQuickBar, moveInQuickBar, removeFromQuickBar, toolKey, toolName, inQuickBar, QUICK_KIND } from './quickbar.js';
+import { setButtonDrop, setButtonMenu } from './toolbar.js';
+import { strip, railStrip, titleStrip, toolIcon, showSlot, renderQuickBar, addToQuickBar, moveInQuickBar, removeFromQuickBar, toolKey, toolName, inQuickBar, quickBarItemFor, QUICK_KIND } from './quickbar.js';
 
 /** How far the pointer goes with a button held before it drags it instead of clicking it (px). */
 const DRAG_START_PX = 5;
@@ -83,6 +83,9 @@ function endDrop() {
   ghost = null;
   showSlot(null);
 }
+
+// A title bar button's right-click pins it to the Quick bar too, or unpins it.
+setButtonMenu(quickBarItemFor);
 
 setButtonDrop({
   over(button, x, y) {

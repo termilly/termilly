@@ -1,8 +1,8 @@
 // @ts-check
 // The title bar's buttons dock on any edge of the window, in two groups that move on their own: New terminal with the
 // two splits, and Notification center to Settings. Dragged by any of its buttons (past a few pixels, so a click stays
-// a click) a group follows the pointer to the nearest edge and slides along the free room there; right-click picks an
-// edge. On the top edge they stay in the title bar, either side of the search box: on its right sliding between it and
+// a click) a group follows the pointer to the nearest edge and slides along the free room there; a button's
+// right-click pins it to the Quick bar, or unpins it. On the top edge they stay in the title bar, either side of the search box: on its right sliding between it and
 // the window's buttons, on its left between the app's name and it, and the search box moves over to make room for them
 // (app.css). On another edge they get a strip of their own beside the sidebar and the terminals. Groups on the same
 // edge share its room and keep out of each other's way (js/barplace.js). What opens from one of them opens away from
@@ -12,7 +12,7 @@ import { state, persist } from './store.js';
 import { showMenu, closeAll } from './popups.js';
 import { scheduleFit } from './terminals.js';
 import { find, targetOf, isAcross, nearestEdge, swallowNextClick, DOCK_SIDE } from './dom.js';
-import { BESIDE, DEFAULT_AT, LEFT_AT, fraction, placeOf, seeded, formerPlace, sameSpot, inOrder, passing, sequenceOf,
+import { BESIDE, fraction, placeOf, seeded, formerPlace, sameSpot, inOrder, passing, sequenceOf,
   besideIn, lastIn, pastAt } from './barplace.js';
 
 /** @typedef {import('./barplace.js').BarPlace} BarPlace */
@@ -22,16 +22,6 @@ import { BESIDE, DEFAULT_AT, LEFT_AT, fraction, placeOf, seeded, formerPlace, sa
 /** How far the pointer goes with a button held before it drags the group instead of clicking the button (px). */
 const DRAG_START_PX = 5;
 /**
- * The places its menu offers: an edge, which side of the search box on the top one, and what each is called there.
- * @type {readonly [string, string | undefined, string][]}
- */
-const PLACES = Object.freeze([
-  [DOCK_SIDE.top, BESIDE.left, 'Dock at the top, left of the search box'],
-  [DOCK_SIDE.top, BESIDE.right, 'Dock at the top, right of the search box'],
-  [DOCK_SIDE.left, undefined, 'Dock on the left'], [DOCK_SIDE.right, undefined, 'Dock on the right'],
-  [DOCK_SIDE.bottom, undefined, 'Dock at the bottom'],
-]);
-/**
  * Somewhere else a dragged button can be dropped, apart from its group (js/quickbardrag.js: the Quick bar).
  * over says whether the pointer is on it now, and shows where it would go; while it is, the group stays where it was.
  * @typedef {{ over: (button: HTMLElement, x: number, y: number) => boolean, drop: (button: HTMLElement, x: number, y: number) => void, leave: () => void }} ButtonDrop
@@ -40,6 +30,16 @@ const PLACES = Object.freeze([
 let buttonDrop = null;
 /** Lets a dragged button be dropped somewhere of its own. @param {ButtonDrop} drop */
 export const setButtonDrop = drop => { buttonDrop = drop; };
+
+/**
+ * What a button's right-click offers (js/quickbar.js: pinning it to the Quick bar), or null for nothing. Handed in, as
+ * the Quick bar's modules already lead here.
+ * @typedef {(button: HTMLElement) => import('./popups.js').MenuEntry | null} ButtonMenu
+ */
+/** @type {ButtonMenu | null} */
+let buttonMenu = null;
+/** Says what a button's right-click offers. @param {ButtonMenu} menu */
+export const setButtonMenu = menu => { buttonMenu = menu; };
 
 /** The body's class while a group is dragged, and the dragged group's (app.css). */
 const MOVING = 'moving-bar';
@@ -115,7 +115,7 @@ const bars = Object.freeze([
 /** @typedef {{ el: HTMLElement, side: string }} ToolbarHost */
 /**
  * Where they live instead of their edges, and the edge that place is on: Minimal's floating dock (js/dock.js) or its
- * strip (js/stripbuttons.js), or null for their own places. The host then moves them; their drags and edge menus here
+ * strip (js/stripbuttons.js), or null for their own places. The host then moves them; their drags and right-click menus here
  * stand aside. The dock, while shown, comes before the strip.
  * @type {ToolbarHost | null}
  */
@@ -238,20 +238,6 @@ function slide() {
 }
 
 /**
- * Docks a group on an edge, where its menu puts it there, and keeps that.
- * @param {Bar} bar
- * @param {string} side
- * @param {string} [beside] on the top edge, which side of the search box
- */
-function dockBar(bar, side, beside) {
-  state.toolOrder = lastIn(sequence(), bar.name);
-  bar.saved = { side, beside, at: beside === BESIDE.left ? LEFT_AT : DEFAULT_AT[side] };
-  put();
-  slide();
-  persist();
-}
-
-/**
  * How far from the start of its room the pointer puts a group, the grabbed point under it (page pixels). Not held to
  * the room, so past its ends it can pass a group kept at an end, also where there's no room at all.
  * @param {Bar} bar
@@ -345,7 +331,8 @@ function holdFor(bar, start, held, over) {
 }
 
 /**
- * Lets a group be dragged by its buttons, and docked from its menu.
+ * Lets a group be dragged by its buttons, and each button show its own right-click menu; on the group's empty space
+ * a right-click shows nothing.
  * @param {Bar} bar
  */
 function wire(bar) {
@@ -361,10 +348,9 @@ function wire(bar) {
   bar.el.addEventListener('contextmenu', e => {
     if (host) return;
     e.preventDefault();
-    const now = bar.place;
-    const nowBeside = now.side === DOCK_SIDE.top ? now.beside : undefined;
-    showMenu(PLACES.map(([side, beside, label]) => ({ label, picked: side === now.side && beside === nowBeside, action: () => dockBar(bar, side, beside) })),
-      { x: e.clientX, y: e.clientY });
+    const button = /** @type {HTMLElement | null} */ (targetOf(e).closest('.tool'));
+    const entry = button ? buttonMenu?.(button) : null;
+    if (entry) showMenu([entry], { x: e.clientX, y: e.clientY });
   });
 }
 
