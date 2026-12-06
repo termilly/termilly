@@ -8,6 +8,10 @@ import { targetOf } from '../dom.js';
 import { teams, loadTeams } from '../teamstate.js';
 import { editTeam, isEditing, editedId, hasChanges, stopEditing, drawForm, inputForm, clickForm, refreshModels } from '../teamform.js';
 import { agentBadge, iconHtml, TEAM_ICON } from '../teamviews.js';
+import { savedGoals, loadSavedGoals, deleteSavedGoal } from '../savedgoals.js';
+import { savedGoalsHtml, savedGoalsClick, deleteClicked, isRenaming, NAME_FIELD } from '../savedgoalslist.js';
+import { confirmDialog } from '../dialogs.js';
+import { showToast, TOAST } from '../toasts.js';
 import { SECTION, body, redrawIfShowing } from './page.js';
 
 /** The section's own part of the page. */
@@ -39,6 +43,22 @@ function drawPicked(root) {
   drawForm(place);
 }
 
+/** The teams and the saved goals under them. */
+function loadAll() {
+  loadTeams();
+  loadSavedGoals();
+}
+
+/** The note when a saved goal couldn't be changed. @param {string} why */
+const failed = why => showToast({ text: `Couldn't change the saved goal: ${why}`, state: TOAST.failed });
+
+/** Asks, then deletes the saved goal whose Delete was clicked. @param {string} id */
+async function confirmDelete(id) {
+  const goal = savedGoals.list.find(g => g.id === id);
+  if (!goal || !await confirmDialog({ title: `Delete ${goal.name}?`, body: 'Runs started from it keep going.', confirm: 'Delete goal' })) return;
+  deleteSavedGoal(id).catch(e => failed(e.message));
+}
+
 /** @type {import('./page.js').Section} */
 const TEAMS = {
   id: SECTION.teams,
@@ -47,14 +67,23 @@ const TEAMS = {
     pickOne();
     return `<div class="set-teams"><p class="set-desc">A team is a set of roles. You pick one when a run starts.</p>
       <div class="tm-team-list">${teams.list.map(teamHtml).join('')}<button class="tm-add-member" data-tm-edit="">${ICONS.plus}New team</button></div>
+      ${savedGoalsHtml(savedGoals.list, teams.list)}
       <div class="tm-form-place"></div></div>`;
   },
-  refresh: loadTeams,
-  opened: loadTeams,
-  drawn: drawPicked,
+  refresh: loadAll,
+  opened: loadAll,
+  drawn(root) {
+    drawPicked(root);
+    /** @type {HTMLInputElement | null} */ (root.querySelector(NAME_FIELD))?.select();
+  },
   click(e) {
     const target = targetOf(e);
     if (!target.closest(ROOT)) return false;
+    const nameField = /** @type {HTMLInputElement | null} */ (body.querySelector(NAME_FIELD));
+    const redraw = () => redrawIfShowing(SECTION.teams);
+    const goalId = deleteClicked(target);
+    if (goalId) void confirmDelete(goalId);
+    if (goalId || savedGoalsClick(target, { name: nameField?.value ?? '' }, { redraw, failed })) return true;
     const pick = /** @type {HTMLElement | null} */ (target.closest('.tm-team-list [data-tm-edit]'));
     if (pick) {
       editTeam(pick.dataset.tmEdit ?? '');
@@ -76,6 +105,10 @@ const TEAMS = {
 
 // The teams changed on the host (one saved or deleted here, or by another window): the team shown is read again as
 // it's saved now, unless it has changes of its own, which stay (and aren't drawn over while one is being typed in).
+// The saved goals came or changed: the list is drawn again, unless a name is being typed.
+on(EVENTS.savedGoals, () => {
+  if (!isRenaming() && body.querySelector(ROOT)) redrawIfShowing(SECTION.teams);
+});
 on(EVENTS.teams, () => {
   if (!hasChanges()) stopEditing(); // also while another section shows: it's read anew when this one opens
   const root = body.querySelector(ROOT);
