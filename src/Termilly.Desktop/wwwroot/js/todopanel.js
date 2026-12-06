@@ -20,7 +20,7 @@ import { teamRunHolding, teams } from './teamstate.js';
 import { TEAM_ICON } from './teamviews.js';
 import { LOCKED_WHY, holdsKey } from './todolock.js';
 import { menuTargets, TaskSelection } from './todoselect.js';
-import { revealSteps } from './todoreveal.js';
+import { revealSteps, RevealFocus } from './todoreveal.js';
 import { confirmImplement, tasksWord } from './todobulk.js';
 import { agentKind } from './agentkinds.js';
 import { stageWords, verdictOf, planWords } from './todoplan.js';
@@ -29,7 +29,7 @@ import { openTagManager } from './todotags.js';
 import { listItems, dotHtml } from './todomenu.js';
 import { tagCompletion } from './todotagcomplete.js';
 import { escapeHtml, cssColor, tabBadgeHtml, badgeHtml, ICONS } from './ui.js';
-import { byId, find, targetOf, WORKSPACE_ID, DOCK_GRIP, PANEL_HEAD } from './dom.js';
+import { byId, find, targetOf, WORKSPACE_ID, DOCK_GRIP, PANEL_HEAD, DOCK_AWAY } from './dom.js';
 import { showMenu, openPopover, closePopover, isOpen, closeAll, SEPARATOR } from './popups.js';
 import { showToast, TOAST, UNDO } from './toasts.js';
 import { setNote } from './notes.js';
@@ -780,7 +780,7 @@ const HANDLE = '.files-title';
 
 const dock = dockPanel({
   panel, head, key: WINDOW_KEY, name: NAME, icon: /** @type {Element} */ (button.firstElementChild).outerHTML, handle: HANDLE,
-  dockVar: '--todo-dock', inside: NOTEPAD_DOCK, stored: () => state.todo, button, showCount, show, render, focus: () => addField.focus(),
+  dockVar: '--todo-dock', inside: NOTEPAD_DOCK, stored: () => state.todo, button, showCount, show, render, focus: () => revealFocus.focus(),
 });
 
 /**
@@ -809,14 +809,15 @@ function openList(ref) {
 }
 
 /**
- * Picks out a task of the list shown, as the only one selected, and scrolls to it: the search, the tag filter or a folded
- * Active or Done that hid it gives way.
+ * Picks out a task of the list shown, as the only one selected, and scrolls to it: the issue form, the search, the tag
+ * filter or a folded Active or Done that hid it gives way.
  * @param {string} id
  */
 function revealTask(id) {
   const task = shown()?.tasks.find(t => t.id === id);
   if (!task) return;
-  const steps = revealSteps(task, { query, picked, settled, showDone: !!state.todo.showDone, hideActive: !!state.todo.hideActive });
+  const steps = revealSteps(task, { query, picked, settled, showDone: !!state.todo.showDone, hideActive: !!state.todo.hideActive, issueOpen: !!issue });
+  if (steps.closeIssue) endIssues();
   if (steps.clearTags) picked = [];
   if (steps.openActive) state.todo.hideActive = false;
   if (steps.openDone) state.todo.showDone = true;
@@ -824,10 +825,20 @@ function revealTask(id) {
   selected.only(id);
   if (steps.clearSearch) closeSearch();
   else render();
+  revealFocus.reveal(id, panel.classList.contains(DOCK_AWAY));
+}
+
+/**
+ * Scrolls to a task's row and focuses it.
+ * @param {string} id
+ */
+function focusRow(id) {
   const row = /** @type {HTMLElement | null} */ (listEl.querySelector(`[data-task="${CSS.escape(id)}"]`));
   row?.scrollIntoView({ block: 'center' });
   row?.focus({ preventScroll: true });
 }
+
+const revealFocus = new RevealFocus(focusRow, () => addField.focus());
 
 /** To do on or off (its button, its keys, the palette): opened, it's on the list in front. */
 export function toggleTodo() {
