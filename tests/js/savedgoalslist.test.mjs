@@ -26,7 +26,7 @@ globalThis.localStorage = { getItem: () => null, setItem: nothing };
 
 const js = '../../src/Termilly.Desktop/wwwroot/js/';
 const { savedGoals, loadSavedGoals, renameSavedGoal, deleteSavedGoal } = await import(`${js}savedgoals.js`);
-const { savedGoalsHtml, savedGoalsClick, renaming } = await import(`${js}savedgoalslist.js`);
+const { savedGoalsHtml, savedGoalsClick, savedGoalsTyped, renaming } = await import(`${js}savedgoalslist.js`);
 
 const GOALS = [
   { id: 'g1', name: 'Bump dependencies', goal: 'Update packages', files: [], tasks: [], issues: [], teamId: 'full' },
@@ -86,27 +86,40 @@ test('delete sends the id; a write the host fails rejects with why', async () =>
 
 test('Rename turns the goal\'s name into a field; Save sends it, Cancel drops it', async () => {
   sent.length = 0;
-  assert.equal(savedGoalsClick(target(withId('[data-sg-rename]', 'g1')), { name: '' }), true);
+  assert.equal(savedGoalsClick(target(withId('[data-sg-rename]', 'g1'))), true);
   assert.equal(renaming(), 'g1');
   assert.match(savedGoalsHtml(savedGoals.list, TEAMS), /<input class="field"[^>]*data-sg-name/);
-  const saved = savedGoalsClick(target({ ...withId('[data-sg-save]', 'g1') }), { name: 'New name' });
+  savedGoalsTyped('New name');
+  const saved = savedGoalsClick(target({ ...withId('[data-sg-save]', 'g1') }));
   await settle();
   assert.equal(saved, true);
   assert.deepEqual(sent.map(m => [m.type, m.id, m.name]), [['savedGoals:rename', 'g1', 'New name']]);
   assert.equal(renaming(), null);
-  savedGoalsClick(target(withId('[data-sg-rename]', 'g2')), { name: '' });
-  savedGoalsClick(target({ '[data-sg-cancel]': { dataset: {} } }), { name: '' });
+  savedGoalsClick(target(withId('[data-sg-rename]', 'g2')));
+  savedGoalsClick(target({ '[data-sg-cancel]': { dataset: {} } }));
   assert.equal(renaming(), null);
 });
 
 test('an empty name is not sent', async () => {
   sent.length = 0;
-  savedGoalsClick(target(withId('[data-sg-rename]', 'g1')), { name: '' });
-  savedGoalsClick(target(withId('[data-sg-save]', 'g1')), { name: '   ' });
+  savedGoalsClick(target(withId('[data-sg-rename]', 'g1')));
+  savedGoalsTyped('   ');
+  savedGoalsClick(target(withId('[data-sg-save]', 'g1')));
   await settle();
   assert.equal(sent.length, 0);
 });
 
 test('clicks outside the list are not taken', () => {
-  assert.equal(savedGoalsClick(target(), { name: '' }), false);
+  assert.equal(savedGoalsClick(target()), false);
+});
+
+test('a name typed is kept when the list is drawn again, and Save sends it', async () => {
+  sent.length = 0;
+  savedGoalsClick(target(withId('[data-sg-rename]', 'g1')));
+  savedGoalsTyped('Typed name');
+  const redrawn = savedGoalsHtml(savedGoals.list, TEAMS); // a team was selected: the section is drawn again
+  assert.match(redrawn, /data-sg-name value="Typed name"/);
+  savedGoalsClick(target(withId('[data-sg-save]', 'g1')));
+  await settle();
+  assert.deepEqual(sent.map(m => [m.type, m.id, m.name]), [['savedGoals:rename', 'g1', 'Typed name']]);
 });

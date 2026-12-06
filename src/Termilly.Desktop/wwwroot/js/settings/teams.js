@@ -9,7 +9,7 @@ import { teams, loadTeams } from '../teamstate.js';
 import { editTeam, isEditing, editedId, hasChanges, stopEditing, drawForm, inputForm, clickForm, refreshModels } from '../teamform.js';
 import { agentBadge, iconHtml, TEAM_ICON } from '../teamviews.js';
 import { savedGoals, loadSavedGoals, deleteSavedGoal } from '../savedgoals.js';
-import { savedGoalsHtml, savedGoalsClick, deleteClicked, isRenaming, NAME_FIELD } from '../savedgoalslist.js';
+import { savedGoalsHtml, savedGoalsClick, deleteClicked, isRenaming, savedGoalsTyped, NAME_FIELD } from '../savedgoalslist.js';
 import { confirmDialog } from '../dialogs.js';
 import { showToast, TOAST } from '../toasts.js';
 import { SECTION, body, redrawIfShowing } from './page.js';
@@ -79,11 +79,10 @@ const TEAMS = {
   click(e) {
     const target = targetOf(e);
     if (!target.closest(ROOT)) return false;
-    const nameField = /** @type {HTMLInputElement | null} */ (body.querySelector(NAME_FIELD));
     const redraw = () => redrawIfShowing(SECTION.teams);
     const goalId = deleteClicked(target);
     if (goalId) void confirmDelete(goalId);
-    if (goalId || savedGoalsClick(target, { name: nameField?.value ?? '' }, { redraw, failed })) return true;
+    if (goalId || savedGoalsClick(target, { redraw, failed })) return true;
     const pick = /** @type {HTMLElement | null} */ (target.closest('.tm-team-list [data-tm-edit]'));
     if (pick) {
       editTeam(pick.dataset.tmEdit ?? '');
@@ -94,7 +93,9 @@ const TEAMS = {
     return true;
   },
   input(e) {
-    if (targetOf(e).closest(ROOT)) inputForm(targetOf(e));
+    const field = targetOf(e);
+    if (field.matches(NAME_FIELD)) savedGoalsTyped(/** @type {HTMLInputElement} */ (field).value);
+    else if (field.closest(ROOT)) inputForm(field);
   },
   change(e) {
     if (!targetOf(e).closest(ROOT)) return false;

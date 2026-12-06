@@ -4,12 +4,15 @@
 
 import { escapeHtml, ICONS } from './ui.js';
 import { iconHtml, TEAM_ICON } from './teamviews.js';
-import { renameSavedGoal } from './savedgoals.js';
+import { savedGoals, renameSavedGoal } from './savedgoals.js';
 
 /** @typedef {import('./savedgoals.js').SavedGoal} SavedGoal */
 
 /** The goal being renamed, or null. @type {string | null} */
 let renamingId = null;
+
+/** What is typed in the name's field: kept here, as the list is drawn again when the teams or goals change. */
+let draft = '';
 
 /** The goal being renamed. */
 export const renaming = () => renamingId;
@@ -17,11 +20,14 @@ export const renaming = () => renamingId;
 /** Whether a goal's name is being typed. */
 export const isRenaming = () => renamingId !== null;
 
+/** Keeps what is typed in the name's field. @param {string} text */
+export const savedGoalsTyped = text => { draft = text; };
+
 /** The field a name is typed in. */
 export const NAME_FIELD = '[data-sg-name]';
 
 /** A name's field, with its Save and Cancel. @param {SavedGoal} g */
-const editHtml = g => `<div class="tm-def tm-saved on"><span class="tm-def-name"><input class="field" data-sg-name value="${escapeHtml(g.name)}" aria-label="Name" spellcheck="false"></span>
+const editHtml = g => `<div class="tm-def tm-saved on"><span class="tm-def-name"><input class="field" data-sg-name value="${escapeHtml(draft)}" aria-label="Name" spellcheck="false"></span>
   <button class="btn primary" data-sg-save="" data-sg-id="${escapeHtml(g.id)}">Save</button><button class="btn" data-sg-cancel>Cancel</button></div>`;
 
 /** One goal: its name and its team, with Rename and Delete. @param {SavedGoal} g @param {string} team */
@@ -50,16 +56,18 @@ export const deleteClicked = target => idOf(target, '[data-sg-delete]');
  * Takes a click in the list: Rename, Save or Cancel. Save sends the new name (not an empty one) and shows the list
  * again at once; the host's state follows.
  * @param {{ closest: (selector: string) => any }} target
- * @param {{ name: string }} field what is typed in the name's field
  * @param {{ redraw?: () => void, failed?: (why: string) => void }} [then] redraw: the list shows something else; failed: the host couldn't write the new name
  * @returns {boolean} whether it was a click in the list
  */
-export function savedGoalsClick(target, field, { redraw = () => {}, failed = () => {} } = {}) {
+export function savedGoalsClick(target, { redraw = () => {}, failed = () => {} } = {}) {
   const rename = idOf(target, '[data-sg-rename]');
   const save = idOf(target, '[data-sg-save]');
-  if (rename !== null) renamingId = rename;
+  if (rename !== null) {
+    renamingId = rename;
+    draft = savedGoals.list.find(g => g.id === rename)?.name ?? '';
+  }
   else if (save !== null) {
-    const name = field.name.trim();
+    const name = draft.trim();
     if (!name) return true; // the field stays: a goal needs a name
     renamingId = null;
     renameSavedGoal(save, name).catch(e => failed(e.message));
