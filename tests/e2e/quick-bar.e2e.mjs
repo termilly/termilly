@@ -352,3 +352,18 @@ step('Clear the Quick bar, in a button\'s right-click and the row\'s, takes ever
   await pickMenu(['Recently closed']);
   assert.deepEqual((await buttons()).saved, ['history'], '+ adds them back');
 });
+
+/** The window's layout, as minimal.js marks it on the page. */
+const layoutNow = () => app.eval(() => globalThis.document.body.dataset.layout);
+
+step('+ adds the Layout switch, which goes to Minimal and, from Minimal\'s strip, back to Normal', async () => {
+  await app.click(`${ROW} [data-quick-add]`);
+  await pickMenu(['Normal/Minimal layout']);
+  assert.deepEqual((await buttons()).saved, ['history', 'layout']);
+  assert.equal((await buttons()).names[1], 'Switch to Minimal');
+  await app.click(`${ROW} [data-quick="1"]`);
+  await until(async () => (await layoutNow()) === 'minimal', 'Minimal');
+  assert.equal(await app.eval(t => t.$('#title-quick-bar [data-quick="1"]').title), 'Switch to Normal');
+  await app.eval(t => t.$('#title-quick-bar [data-quick="1"]').click());
+  await until(async () => (await layoutNow()) === 'normal', 'Normal again');
+});

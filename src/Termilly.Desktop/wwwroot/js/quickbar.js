@@ -18,6 +18,9 @@ import { discoveredCount, DISCOVERED_ICON, DISCOVERED } from './discovered.js';
 import { openDiscovered } from './discoveredmenu.js';
 import { addComputer } from './remotepc.js';
 import { patchHtml } from './patchdom.js';
+import { isMinimal } from './panebar.js';
+import { setSetting } from './preferences.js';
+import { SETTING_VALUES } from './constants.js';
 
 /** @typedef {import('./store.js').QuickButton} QuickButton */
 /** @typedef {import('./popups.js').MenuEntry} MenuEntry */
@@ -28,6 +31,10 @@ import { patchHtml } from './patchdom.js';
 export { QUICK_KIND };
 /** A title bar button's key when it has a command rather than an id (the splits). */
 const COMMAND_KEY = 'command:';
+/** The layout switch's name in the + menu, and the setting it flips (Settings › Appearance › Layout). */
+const LAYOUT_SWITCH = 'Normal/Minimal layout';
+const LAYOUT_SETTING = 'interface.layout';
+const { layout } = SETTING_VALUES;
 
 /** The row at the sidebar's foot, the rail's stack of the same buttons, and Minimal's in its strip (index.html). */
 export const strip = byId('quick-bar');
@@ -64,6 +71,7 @@ export const toolIcon = el => el.querySelector('svg')?.outerHTML ?? '';
 function viewOf(sc) {
   if (sc.kind === QUICK_KIND.history) return { name: 'Recently closed', icon: ICONS.history, run: () => openPalette({ filter: PALETTE_VIEW.closed }) };
   if (sc.kind === QUICK_KIND.discovered) return { name: `${DISCOVERED}: ${discoveredCount()} places`, icon: DISCOVERED_ICON, run: showDiscovered };
+  if (sc.kind === QUICK_KIND.layout) return layoutSwitch();
   if (sc.kind === QUICK_KIND.snippet) return { name: `Run ${sc.id}`, icon: snippetIcon(sc.scope), run: () => runPinned(sc) };
   if (sc.kind === QUICK_KIND.profile) {
     const profile = state.profiles.find(p => p.id === sc.id);
@@ -76,6 +84,12 @@ function viewOf(sc) {
   const el = toolByKey(sc.id);
   // What the title bar's button opens (its menu, a panel) hangs from this copy, where the click was.
   return el ? { name: toolName(el), icon: toolIcon(el), run: from => openFrom(el, from, besideBar(from), () => el.click()) } : null;
+}
+
+/** The layout switch: it goes to the other layout, and says which. @returns {QuickView} */
+function layoutSwitch() {
+  const to = isMinimal() ? layout.normal : layout.minimal;
+  return { name: `Switch to ${to === layout.minimal ? 'Minimal' : 'Normal'}`, icon: ICONS.layout, run: () => setSetting(LAYOUT_SETTING, to) };
 }
 
 /**
@@ -198,7 +212,7 @@ const choice = (sc, label, icon) => ({ label, icon, picked: inQuickBar(sc), pick
 
 /**
  * What + offers: a new terminal with any profile, a snippet (in a list of its own beside it, as there may be many),
- * any title bar button, Recently closed and Discovered.
+ * any title bar button, and the built-in items: Recently closed, Discovered and the layout switch.
  * @returns {MenuEntry[]}
  */
 function addItems() {
@@ -209,6 +223,7 @@ function addItems() {
     SEPARATOR,
     choice({ kind: QUICK_KIND.history }, 'Recently closed', ICONS.history),
     choice({ kind: QUICK_KIND.discovered }, DISCOVERED, DISCOVERED_ICON),
+    choice({ kind: QUICK_KIND.layout }, LAYOUT_SWITCH, ICONS.layout),
   ];
 }
 

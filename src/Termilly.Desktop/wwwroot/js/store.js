@@ -83,7 +83,7 @@ export const getSetting = path => {
  */
 
 /** What a Quick bar button can be (js/quickbar.js). */
-export const QUICK_KIND = Object.freeze({ tool: 'tool', profile: 'profile', snippet: 'snippet', history: 'history', discovered: 'discovered' });
+export const QUICK_KIND = Object.freeze({ tool: 'tool', profile: 'profile', snippet: 'snippet', history: 'history', discovered: 'discovered', layout: 'layout' });
 
 /**
  * One of the Quick bar's buttons (js/quickbar.js): what it is (QUICK_KIND), which one (a profile's id, a snippet's

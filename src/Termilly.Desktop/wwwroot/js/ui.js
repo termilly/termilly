@@ -230,6 +230,8 @@ export const ICONS = {
   chevronDown: '<svg viewBox="0 0 16 16"><path d="M3.5 6L8 10.5 12.5 6"/></svg>',
   // A window with its title bar: the title bar's buttons, as a kind of thing to add.
   titleBar: '<svg viewBox="0 0 16 16"><rect x="1.5" y="2.5" width="13" height="11" rx="2"/><path d="M1.5 5.5h13"/></svg>',
+  // A window with its title bar and sidebar: the layout, Normal or Minimal.
+  layout: '<svg viewBox="0 0 16 16"><rect x="1.5" y="2.5" width="13" height="11" rx="2"/><path d="M1.5 5.5h13M5.5 5.5v8"/></svg>',
   pin: '<svg viewBox="0 0 16 16"><path d="M5.5 2.5h5M6.5 2.5v5l-2 2v1h7v-1l-2-2v-5M8 10.5v4"/></svg>',
   // Notification center Auto-open: a side panel with chevrons sliding out of it.
   sidePanelOpen: '<svg viewBox="0 0 16 16"><rect x="1.5" y="2.5" width="13" height="11" rx="1.25"/><path d="M10.5 2.5v11M5.5 6L3.5 8l2 2M8 6L6 8l2 2"/></svg>',
