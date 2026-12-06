@@ -11,7 +11,7 @@ import { showToast } from './toasts.js';
 import { AGENT_STATE } from './constants.js';
 import { playSound } from './sounds.js';
 import { teamAlertOf } from './teamevents.js';
-import { teams } from './teamstate.js';
+import { teams, isAnswered } from './teamstate.js';
 import { openRun, showsRun } from './teampage.js';
 import { inboxShown } from './inboxpanel.js';
 
@@ -42,7 +42,7 @@ onHost(HOST.teamNeedsYou, m => {
 
 // Answered (here, in the notification center, on the phone): its alert goes everywhere.
 on(EVENTS.teams, () => {
-  const open = new Set(teams.runs.flatMap(r => r.inbox.filter(i => i.forYou && !i.answer).map(i => alertId(r.id, i.id))));
+  const open = new Set(teams.runs.flatMap(r => r.inbox.filter(i => i.forYou && !isAnswered(i)).map(i => alertId(r.id, i.id))));
   for (const id of [...out].filter(i => !open.has(i))) {
     out.delete(id);
     send(PAGE.phoneWithdraw, { id });

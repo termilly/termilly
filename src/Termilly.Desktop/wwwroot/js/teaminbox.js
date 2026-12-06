@@ -8,7 +8,7 @@ import { escapeHtml } from './ui.js';
 import { emit, EVENTS } from './store.js';
 import { showToast, TOAST } from './toasts.js';
 import { TEAM_INBOX, TEAM_ACTION } from './constants.js';
-import { teamAction, runById } from './teamstate.js';
+import { teamAction, runById, isAnswered } from './teamstate.js';
 import { nameOf } from './teamviews.js';
 import { showSummary } from './teamrun.js';
 import { goalDetailsHtml } from './teamsummary.js';
@@ -101,7 +101,7 @@ export function teamAskEntries() {
  */
 export function teamRowExtraHtml(team) {
   const run = runById(team.run);
-  const item = run && team.item ? run.inbox.find(i => i.id === team.item && i.forYou && !i.answer) : null;
+  const item = run && team.item ? run.inbox.find(i => i.id === team.item && i.forYou && !isAnswered(i)) : null;
   if (!run || !item) return '';
   const goal = item.kind === TEAM_INBOX.goal && run.summary ? goalDetailsHtml(run) : '';
   return `${goal ? `<div class="inbox-team-goal">${goal}</div>` : ''}<div class="inbox-answer inbox-team-tools">${toolsHtml(run, item)}</div>`;

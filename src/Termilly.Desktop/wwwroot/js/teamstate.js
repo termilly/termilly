@@ -78,8 +78,14 @@ export function goalOfTask(task) {
  */
 const approving = new Set();
 
+/**
+ * Whether an ask has its answer. Remind it answers with no words, so an empty answer counts: only none (null) is open.
+ * @param {InboxItem} i
+ */
+export const isAnswered = i => i.answer != null;
+
 /** Whether a run's ask is still open for you. @param {InboxItem} i */
-const openForYou = i => i.forYou && !i.answer && !approving.has(i.id);
+const openForYou = i => i.forYou && !isAnswered(i) && !approving.has(i.id);
 
 /**
  * What waits on you in a run: what blocks it. A goal that looks done isn't among them: the run's work is done and only

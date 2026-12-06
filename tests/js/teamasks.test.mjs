@@ -14,7 +14,7 @@ globalThis.window = /** @type {any} */ ({ addEventListener() {}, external: {
 } });
 globalThis.document = /** @type {any} */ ({ documentElement: { dataset: {} }, addEventListener() {}, querySelector: () => null, querySelectorAll: () => [] });
 
-const { asksOf, goalAsk, planAsk, teamAction } = await import('../../src/Termilly.Desktop/wwwroot/js/teamstate.js');
+const { asksOf, goalAsk, planAsk, teamAction, isAnswered } = await import('../../src/Termilly.Desktop/wwwroot/js/teamstate.js');
 
 const item = (id, kind, over = {}) => ({ id, kind, forYou: true, answer: null, text: '', from: 'orchestrator', task: null, at: '', choices: [], ...over });
 const run = inbox => /** @type {any} */ ({ inbox });
@@ -23,6 +23,13 @@ test('a goal that looks done isn\'t one of the asks; what blocks the run is', ()
   const r = run([item('q1', 'question'), item('g1', 'goal'), item('l1', 'land')]);
   assert.deepEqual(asksOf(r).map(i => i.id), ['q1', 'l1']);
   assert.equal(goalAsk(r)?.id, 'g1');
+});
+
+test('an ask answered with no words (Remind it) waits on you no more', () => {
+  assert.deepEqual(asksOf(run([item('n1', 'no-report', { answer: '' }), item('q1', 'question')])).map(i => i.id), ['q1']);
+  assert.equal(isAnswered(item('n1', 'no-report', { answer: '' })), true);
+  assert.equal(isAnswered(item('n1', 'no-report')), false);
+  assert.equal(isAnswered(item('n1', 'no-report', { answer: undefined })), false);
 });
 
 test('a goal answered (the run finished) or not for you is no goal waiting', () => {
