@@ -15,7 +15,7 @@ import { teamAction, asksOf, goalAsk, planAsk, workspaceOfRun } from './teamstat
 import { summaryHtml, defaultChoice, goalDetailsHtml, SUMMARY_ACT, FIN_FIELD } from './teamsummary.js';
 import { activityLinesHtml, ACT_CLICK, ACT_FILTER } from './teamactivity.js';
 import { addTasks, workspaceList, findTask } from './todo.js';
-import { planViewHtml } from './teamplan.js';
+import { planViewHtml, hasOrchestrator, changeFieldHtml } from './teamplan.js';
 import { clickPlan } from './teamplanact.js';
 import { drawMap, drawLine, agentBadge, nameOf, stateWord, iconHtml, DOING } from './teamviews.js';
 import { showMember, memberTab, lendTerminals } from './teamterminals.js';
@@ -241,7 +241,7 @@ function askHtml(run, item) {
       case TEAM_INBOX.plan:
         return `${run.tasks.map(t => `<div class="tm-plan-task"><span class="tm-tnum">#${t.number}</span><span class="tm-plan-title">${escapeHtml(t.title)}</span>${t.after.length ? `<span class="tm-wait">after ${t.after.map(n => `#${n}`).join(', ')}</span>` : ''}${t.role === 'designer' ? '<span class="tm-wait">design</span>' : ''}</div>`).join('')}
           ${run.planNote ? `<div class="tm-plan-note">${escapeHtml(run.planNote)}</div>` : ''}
-          <div class="tm-ask-tools"><span class="tm-reply"><input class="field" data-tm-text="${id}" placeholder="A change, or a question about it" value="${draft}"><button class="btn" data-tm="${TEAM_ACTION.aboutPlan}" data-item="${id}">Send</button></span>
+          <div class="tm-ask-tools">${hasOrchestrator(run) ? changeFieldHtml(id, draft, 'A change, or a question about it') : ''}
           <button class="btn primary" data-tm="${TEAM_ACTION.approve}">Approve the plan</button></div>`;
       case TEAM_INBOX.question:
         return `<div class="tm-ask-tools">${item.choices.length ? `<div class="team-choices">${item.choices.map(c => `<button class="btn${c === item.recommended ? ' primary' : ''}" data-tm="${TEAM_ACTION.answer}" data-item="${id}" data-choice="${escapeHtml(c)}">${escapeHtml(c)}</button>`).join('')}</div>` : ''}${reply('Your answer')}</div>`;

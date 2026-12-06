@@ -164,17 +164,33 @@ export function planViewHtml(run, item, draftOf, from = null) {
     ${labHtml('The tasks', howMany(run))}${wholeGoalTask(run) ? oneTaskHtml(run) : run.tasks.map(taskHtml).join('')}
     ${leftOut.length ? `${labHtml('Not in this plan')}<div class="tm-pout">${leftOut.map(o => `<div>${iconHtml(ICONS.cross)}${escapeHtml(o)}</div>`).join('')}</div>` : ''}
     ${run.planQuestions?.length ? `${labHtml('Asks you first')}${questionsHtml(run, item, draftOf)}` : ''}
-    ${footHtml(id, draftOf(item.id))}</div></div>`;
+    ${footHtml(id, draftOf(item.id), hasOrchestrator(run))}</div></div>`;
 }
+
+/**
+ * Whether the run has an Orchestrator to take a change to the plan: a team without one (Quick fix) has the goal as its
+ * one task, and only Abort or Approve.
+ * @param {import('./teamstate.js').TeamRun} run
+ */
+export const hasOrchestrator = run => run.members.some(m => m.role === TEAM_ROLE.orchestrator);
+
+/**
+ * The field for a change to the plan, with its Send.
+ * @param {string} id the plan's item, escaped
+ * @param {string} draft what's typed in the field, escaped
+ * @param {string} hint the field's placeholder
+ */
+export const changeFieldHtml = (id, draft, hint) => `<span class="tm-reply"><input class="field" data-tm-text="${id}" placeholder="${hint}" value="${draft}">
+    <button class="btn" data-tm="${TEAM_ACTION.aboutPlan}" data-item="${id}">Send</button></span>`;
 
 /**
  * A change to send, Abort and Approve the plan: right below the last part the plan shows, where they're seen, not
  * docked at the page's foot.
  * @param {string} id the plan's item, escaped
  * @param {string} draft what's typed in the change field
+ * @param {boolean} change there's an Orchestrator to send a change to
  */
-const footHtml = (id, draft) => `<div class="tm-plan-foot"><span class="tm-reply"><input class="field" data-tm-text="${id}" placeholder="A change, or a question about the plan" value="${escapeHtml(draft)}">
-    <button class="btn" data-tm="${TEAM_ACTION.aboutPlan}" data-item="${id}">Send</button></span>
+const footHtml = (id, draft, change) => `<div class="tm-plan-foot">${change ? changeFieldHtml(id, escapeHtml(draft), 'A change, or a question about the plan') : ''}
     <button class="btn tm-abort" data-tm="${TEAM_ACTION.abort}">Abort</button><button class="btn primary" data-tm="${TEAM_ACTION.approve}">Approve the plan</button></div>`;
 
 /**
