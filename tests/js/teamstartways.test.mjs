@@ -1097,3 +1097,17 @@ test('Enter on the focused Save button, which then clicks, writes the goal once;
   delete ANSWERS['savedGoals:save'];
   assert.deepEqual(sent.filter(m => m.type === 'savedGoals:save').map(m => m.goal.name), ['Again', 'Named']);
 });
+
+test('a goal being saved is not saved again from another Save goal popover for the same draft, even before the host has answered', async () => {
+  freshForm();
+  held = []; // a slow host
+  ANSWERS['savedGoals:save'] = () => ({ type: 'team:done', error: null });
+  pressSave('First')();
+  await settle();
+  pressSave('Second')(); // dismissed with Escape, opened again, submitted before the first answer
+  await settle();
+  release();
+  await settle();
+  delete ANSWERS['savedGoals:save'];
+  assert.deepEqual(sent.filter(m => m.type === 'savedGoals:save').map(m => m.goal.name), ['First']);
+});

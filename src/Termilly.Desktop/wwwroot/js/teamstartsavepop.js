@@ -13,6 +13,8 @@ import { savedGoalOf, defaultGoalName, writeSavedGoal, issueRefOf } from './team
 const ID_PREFIX = 'sg';
 /** Said when a picked issue doesn't say which repository it is from: it would be saved without it. */
 const NO_REPO = 'An issue does not say which repository it is from';
+/** No draft is being saved: drafts count up from 0. */
+const NO_DRAFT = -1;
 /** What a goal with no name says. */
 const NAME_FIRST = 'Name the goal first';
 
@@ -31,17 +33,18 @@ function pickedIssueRefs() {
   });
 }
 
-/** The popovers whose goal is being written: a second press meanwhile would write it again, under another id. @type {WeakSet<HTMLElement>} */
-const saving = new WeakSet();
+/** The draft whose goal is being written, or none: a second press meanwhile, in this popover or one opened after Escape, would write it again under another id. */
+let savingDraft = NO_DRAFT;
 
 /** @param {HTMLElement} el */
 async function save(el) {
-  if (saving.has(el)) return;
-  saving.add(el);
+  const draft = form.draft;
+  if (savingDraft === draft) return;
+  savingDraft = draft;
   try {
     await saveGoal(el);
   } finally {
-    saving.delete(el);
+    if (savingDraft === draft) savingDraft = NO_DRAFT;
   }
 }
 
