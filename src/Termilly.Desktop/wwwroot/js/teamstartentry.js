@@ -4,7 +4,7 @@
 // the thing already in the goal.
 
 import { emit, state, EVENTS } from './store.js';
-import { TEAM_ICON } from './teamviews.js';
+import { TEAM_ICON } from './teamicon.js';
 import { ICONS } from './ui.js';
 import { fileKind, FILE_KIND } from './fileicons.js';
 import { isInside } from './filepaths.js';
