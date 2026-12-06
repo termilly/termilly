@@ -17,6 +17,8 @@
   --accent-soft: rgba(139, 123, 255, 0.35);
   --accent-fill: rgba(139, 123, 255, 0.16);
   --attention: #f2cc60;
+  /* Words and icons on an attention fill: black on dark themes' light yellow, white on light themes' deep yellow. */
+  --on-attention: #000;
   --danger: #e5484d;
   --danger-text: #ff8a8d;
   --ok: #7ee787;
@@ -64,6 +66,7 @@
   --accent-soft: rgba(109, 92, 240, 0.35);
   --accent-fill: rgba(109, 92, 240, 0.12);
   --attention: #c98a00;
+  --on-attention: #fff;
   --danger: #d93a40;
   --danger-text: #c4282e;
   --ok: #1f9d3a;
