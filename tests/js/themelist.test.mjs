@@ -1,7 +1,7 @@
 // @ts-check
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { THEME_FILTER, shownThemes, themeNote } from '../../src/Termilly.Desktop/wwwroot/js/themelist.js';
+import { THEME_FILTER, shownThemes, themeNote, backgroundChanged } from '../../src/Termilly.Desktop/wwwroot/js/themelist.js';
 
 const THEMES = [
   { id: 'dark', name: 'Dark', base: 'dark' },
@@ -25,4 +25,12 @@ test('the search finds a theme by its name or the scheme it is like, whatever th
 
 test('under its name a theme says what it is like, that it is imported, or dark or light', () => {
   assert.deepEqual(THEMES.map(themeNote), ['Dark', 'like Dracula', 'like Solarized Light', 'Imported']);
+});
+
+test('the background changed since the picker opened when any of its settings differs, in whatever order they are', () => {
+  const opened = { opacity: 100, picture: null, themeGradient: false };
+  assert.equal(backgroundChanged(opened, { themeGradient: false, opacity: 100, picture: null }), false);
+  assert.equal(backgroundChanged(opened, { ...opened, opacity: 80 }), true);
+  assert.equal(backgroundChanged(opened, { ...opened, picture: 'sunset.jpg' }), true);
+  assert.equal(backgroundChanged(opened, { ...opened, blur: 4 }), true, 'one it did not have');
 });

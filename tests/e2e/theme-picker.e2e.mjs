@@ -1,9 +1,10 @@
 // @ts-check
 // The Quick bar's theme picker (research/mockups/theme-picker A): + adds it; its button opens the themes by it, a click
 // on one puts it on and the list stays, a click elsewhere leaves it open, Back to puts back the theme it opened on,
-// and only its close button closes it.
+// and only its close button closes it. Its Background tab has Settings' background options; Undo changes puts them back.
 // Run with: npm run e2e (on Linux, under Xvfb; see tests/e2e/harness.mjs).
-// Covers: js/themepicker.js js/themelist.js js/themepreview.js js/quickbar.js css/themepicker.css
+// Covers: js/themepicker.js js/themepickerthemes.js js/themepickerbg.js js/themelist.js js/themepreview.js js/quickbar.js
+// js/settings/bound.js js/settings/appearancebackground.js css/themepicker.css
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { startApp } from './harness.mjs';
@@ -41,6 +42,20 @@ test('the theme picker stays open while themes are tried, and Back to puts back 
     await app.eval(t => t.$('.theme-picker .thp-back').click());
     await until(async () => (await theme(app)) === started, 'back to the theme it opened on');
     assert.ok(await app.eval(t => t.$('.theme-picker .thp-back').hidden), 'Back to gone once back');
+
+    // Background: Settings' options, one line each; a change shows at once, Undo changes puts back what it opened on.
+    await app.eval(t => t.$('.theme-picker [data-thp-tab="background"]').click());
+    const names = await app.eval(t => [...t.$$('.theme-picker .thp-opt-name')].map(n => n.textContent));
+    for (const name of ['Theme gradient', 'Opacity', 'Solid terminals', 'Picture', 'Fit', 'Dim', 'Blur', 'Show behind']) assert.ok(names.includes(name), name);
+    assert.ok(await app.eval(t => t.$('.theme-picker .thp-undo').hidden), 'nothing to undo yet');
+    const solid = () => app.eval(async t => (await t.import('store.js')).state.settings.background.solidTerminals);
+    const before = await solid();
+    await app.eval(t => t.$('.theme-picker .switch[data-setting="background.solidTerminals"]').click());
+    await until(async () => (await solid()) === !before, 'Solid terminals switched');
+    assert.equal(await app.eval(t => t.$('.theme-picker .thp-undo').hidden), false, 'Undo changes offered');
+    await app.eval(t => t.$('.theme-picker .thp-undo').click());
+    await until(async () => (await solid()) === before, 'undone');
+    assert.ok(await app.eval(t => t.$('.theme-picker .thp-undo').hidden), 'nothing left to undo');
 
     await app.eval(t => t.$('.theme-picker .thp-close').click());
     assert.equal(await open(app), false, 'closed by its close button');

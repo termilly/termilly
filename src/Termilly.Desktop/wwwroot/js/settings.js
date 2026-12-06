@@ -12,7 +12,7 @@ import { applyBackdrop } from './backgrounds.js';
 import { updateSettings, setSetting, saveSoon, onApply } from './preferences.js';
 import { layer, body, button, page, setRedraw, closeSettings } from './settings/page.js';
 import { SECTIONS } from './settings/sections.js';
-import { setRange, needsUnmet, greyOut } from './settings/controls.js';
+import { syncBound, greyByNeeds, boundClick, boundInput } from './settings/bound.js';
 import { SETTING_VALUES, PRODUCT } from './constants.js';
 import { send } from './host.js';
 import { PAGE } from './protocol.js';
@@ -407,51 +407,19 @@ export function openSetting(section, name) {
   revealSetting(section, name);
 }
 
-/** The sliders bound to a setting (controls.js slider). */
-const RANGE_SETTING = 'input[data-range-setting]';
-
-/**
- * A slider at a value: its fill, and the value beside it with its unit.
- * @param {HTMLInputElement} range
- * @param {number} value
- */
-function showRange(range, value) {
-  setRange(range, value);
-  const shown = range.nextElementSibling;
-  if (shown) shown.textContent = `${value}${range.dataset.unit ?? ''}`;
-}
-
 /** Reflects the current settings in the visible controls. */
 function syncControls() {
-  for (const el of /** @type {NodeListOf<HTMLElement>} */ (body.querySelectorAll('[data-setting]'))) {
+  syncBound(body);
+  for (const el of /** @type {NodeListOf<HTMLSelectElement>} */ (body.querySelectorAll('select[data-setting]'))) {
     const value = getSetting(/** @type {string} */ (el.dataset.setting));
-    if (el.classList.contains('seg')) {
-      const options = [.../** @type {NodeListOf<HTMLElement>} */ (el.querySelectorAll('[data-value]'))];
-      const known = options.some(b => String(value) === b.dataset.value);
-      options.forEach((b, i) => b.classList.toggle('on', known ? String(value) === b.dataset.value
-        : i === 0 && el.dataset.firstIfNone !== undefined));
-    } else if (el.classList.contains('switch')) {
-      el.setAttribute('aria-checked', String(!!value));
-    } else if (el.tagName === 'SELECT') {
-      // Its own setting; the default shell, when none is chosen yet, is the first one, and other unset ones the empty choice.
-      /** @type {HTMLSelectElement} */ (el).value = String(value ?? (el.dataset.setting === DEFAULT_SHELL ? state.profiles[0]?.id : null) ?? '');
-    }
-  }
-  for (const flag of /** @type {NodeListOf<HTMLElement>} */ (body.querySelectorAll('[data-flag]'))) {
-    const on = !!getSetting(/** @type {string} */ (flag.dataset.flag));
-    flag.classList.toggle('on', on);
-    flag.setAttribute('aria-pressed', String(on));
-  }
-  for (const range of /** @type {NodeListOf<HTMLInputElement>} */ (body.querySelectorAll(RANGE_SETTING))) {
-    showRange(range, Number(getSetting(/** @type {string} */ (range.dataset.rangeSetting))));
+    // Its own setting; the default shell, when none is chosen yet, is the first one, and other unset ones the empty choice.
+    el.value = String(value ?? (el.dataset.setting === DEFAULT_SHELL ? state.profiles[0]?.id : null) ?? '');
   }
   for (const select of /** @type {NodeListOf<HTMLSelectElement>} */ (body.querySelectorAll('select.field'))) {
     dropdown(select);
   }
   // A row whose needs aren't met is greyed out (a section's sync may grey out more).
-  for (const row of /** @type {NodeListOf<HTMLElement>} */ (body.querySelectorAll('[data-needs]'))) {
-    greyOut(row, needsUnmet(/** @type {string} */ (row.dataset.needs), getSetting));
-  }
+  greyByNeeds(body);
   for (const section of sections) section.sync?.(body);
 }
 
@@ -503,27 +471,11 @@ body.addEventListener('click', e => {
   const action = /** @type {HTMLElement | null} */ (targetOf(e).closest('[data-action]'));
   if (action) return actions[/** @type {string} */ (action.dataset.action)]?.(action);
 
-  const option = /** @type {HTMLElement | null} */ (targetOf(e).closest('.seg[data-setting] [data-value]'));
-  if (option) {
-    const key = /** @type {string} */ (/** @type {HTMLElement} */ (option.closest('[data-setting]')).dataset.setting);
-    const raw = option.dataset.value;
-    return saveSetting(key, typeof getSetting(key) === 'number' ? Number(raw) : raw);
-  }
-  const flag = /** @type {HTMLElement | null} */ (targetOf(e).closest('[data-flag]'));
-  if (flag) return saveSetting(/** @type {string} */ (flag.dataset.flag), !getSetting(/** @type {string} */ (flag.dataset.flag)));
-  const sw = /** @type {HTMLElement | null} */ (targetOf(e).closest('.switch[data-setting]'));
-  if (sw) {
-    saveSetting(/** @type {string} */ (sw.dataset.setting), !getSetting(/** @type {string} */ (sw.dataset.setting)));
-  }
+  boundClick(targetOf(e), saveSetting);
 });
 
 body.addEventListener('input', e => {
-  // A slider bound to a setting saves as it moves, so what it changes shows at once.
-  const range = /** @type {HTMLInputElement} */ (targetOf(e));
-  if (range.matches(RANGE_SETTING)) {
-    showRange(range, Number(range.value));
-    saveSetting(/** @type {string} */ (range.dataset.rangeSetting), Number(range.value));
-  }
+  boundInput(targetOf(e), saveSetting);
   for (const section of sections) section.input?.(e);
 });
 body.addEventListener('change', e => {

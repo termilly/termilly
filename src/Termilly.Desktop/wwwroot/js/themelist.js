@@ -1,6 +1,7 @@
 // @ts-check
-// Which themes the Quick bar's theme picker lists (js/themepicker.js) and what each says under its name: no page parts
-// here, so it's tested on its own.
+// Which themes the Quick bar's theme picker lists (js/themepicker.js), what each says under its name, and whether its
+// Background tab changed anything: no page parts here, so it's tested on
+// its own.
 
 /** @typedef {{ id: string, name: string, base: string, like?: string, imported?: boolean }} ListedTheme */
 
@@ -33,4 +34,15 @@ export function themeNote(t) {
   if (t.like) return `like ${t.like}`;
   if (t.imported) return IMPORTED_NOTE;
   return /** @type {Record<string, string>} */ (THEME_FILTER_LABEL)[t.base] ?? '';
+}
+
+/**
+ * Whether the background settings differ from those the picker opened on: any setting, in whatever order they're kept.
+ * @param {object} opened
+ * @param {object} now
+ */
+export function backgroundChanged(opened, now) {
+  const was = /** @type {Record<string, unknown>} */ (opened), is = /** @type {Record<string, unknown>} */ (now);
+  const keys = new Set([...Object.keys(was), ...Object.keys(is)]);
+  return [...keys].some(key => was[key] !== is[key]);
 }
