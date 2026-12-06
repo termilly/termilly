@@ -217,7 +217,7 @@ export function quickBarItemFor(el) {
   if (!key) return null;
   /** @type {QuickButton} */
   const sc = { kind: QUICK_KIND.tool, id: key };
-  return pinEntry({ pinned: inQuickBar(sc), icon: ICONS.pin, pin: () => addToQuickBar(sc), unpin: () => removeFromQuickBar(indexOf(sc)) });
+  return pinEntry({ pinned: inQuickBar(sc), icon: ICONS.pin, pin: () => addToQuickBar(sc), placeNow: () => indexOf(sc), removeAt: removeFromQuickBar });
 }
 
 // ---- Menus ----
