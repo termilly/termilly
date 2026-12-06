@@ -70,14 +70,20 @@ export const isMarkdown = name => MARKDOWN.test(name);
 export const markdownOnly = paths => [...new Set(paths.filter(isMarkdown))];
 
 /**
- * What a saved goal fills the start page with. Its issues are kept as owner/repo#number: the page needs their numbers
- * (it shows the title once the folder's issues are loaded).
+ * A saved goal's issues, as the page holds them before GitHub has answered: it keeps owner/repo#number, and the page needs
+ * the numbers (the title comes when the issue has been read).
+ * @param {string[]} refs
+ * @returns {import('./github.js').IssueRow[]}
+ */
+export const issueStubs = refs => refs.map(ref => ({ number: Number(ref.split('#').pop()), title: '', state: '', labels: [], author: '', createdAt: '', updatedAt: '', comments: 0, url: '' })).filter(issue => issue.number > 0);
+
+/**
+ * What a saved goal fills the start page with.
  * @param {import('./savedgoals.js').SavedGoal} goal
  * @returns {import('./teamstartform.js').StartFill}
  */
 export const savedFill = goal => ({
-  goal: goal.goal, team: goal.teamId, folder: goal.folder, branch: goal.branch, check: goal.check, files: goal.files, tasks: goal.tasks,
-  issues: goal.issues.map(ref => ({ number: Number(ref.split('#').pop()), title: '', state: '', labels: [], author: '', createdAt: '', updatedAt: '', comments: 0, url: '' })).filter(issue => issue.number > 0),
+  goal: goal.goal, team: goal.teamId, folder: goal.folder, branch: goal.branch, check: goal.check, files: goal.files, tasks: goal.tasks, issues: issueStubs(goal.issues),
 });
 
 const ROLE_WORD = (/** @type {string} */ role) => role[0].toUpperCase() + role.slice(1);

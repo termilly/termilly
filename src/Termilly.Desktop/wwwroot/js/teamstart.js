@@ -13,11 +13,13 @@ import { iconHtml, TEAM_ICON } from './teamviews.js';
 import { loadPickIssues, forgetPickIssues, pickIssues } from './teampick.js';
 import { SECTION } from './settings/page.js';
 import { savedGoals, loadSavedGoals } from './savedgoals.js';
-import { addMenuItems, ADD_KIND, FILE_CHIP_KIND, fileChipHtml, teamLineHtml, savedFill } from './teamstartadd.js';
+import { addMenuItems, ADD_KIND, FILE_CHIP_KIND, fileChipHtml, teamLineHtml } from './teamstartadd.js';
 import { pickMarkdown, readMarkdown, readDropped } from './teamstartfiles.js';
 import { form, issueRoot, beginStart, openStart as openForm, startFormOf, START_SOURCE } from './teamstartform.js';
-import { todoListHtml, issueListHtml, todoRows } from './teamstartlist.js';
+import { todoListHtml, issueListHtml, todoRows, taken } from './teamstartlist.js';
 import { start } from './teamstartrun.js';
+import { openSavePopover } from './teamstartsavepop.js';
+import { leaveOutGone, goneNote, uncheckedNote, checkSavedIssues } from './teamstartsave.js';
 
 export { beginStart, startFormOf, START_SOURCE };
 
@@ -56,7 +58,7 @@ const drawNow = redraw => (listOpen ? listOpen() : redraw());
 /** The start form's fields, by their data-tm-field. */
 const FIELD = Object.freeze({ folder: 'folder', branch: 'branch', check: 'check', show: 'show', search: 'search' });
 /** What a click on the start page asks for, by its data-tm-start. */
-const ACT = Object.freeze({ start: 'start', editTeams: 'editTeams', unpick: 'unpick', add: 'add' });
+const ACT = Object.freeze({ start: 'start', editTeams: 'editTeams', unpick: 'unpick', add: 'add', save: 'save' });
 /** The Add button in the goal's bar. */
 const ADD_BUTTON = '.tm-add-button';
 /** Said in the Saved goal menu until the host has sent the goals. */
@@ -110,11 +112,12 @@ export function drawStart(main, ws) {
   main.innerHTML = `<div class="tm-start">
     <h2>What should the team build in <span class="tm-ws-name"><i class="tm-ws-dot" style="background:${cssColor(ws.color)}"></i>${escapeHtml(ws.name)}</span>?</h2>
     <p class="tm-sub">Write the goal, or add a Markdown file, To do tasks, GitHub issues or a saved goal. Nothing changes before you approve the plan.</p>
+    ${form.note ? `<div class="tm-note">${escapeHtml(form.note)}</div>` : ''}
     <div class="tm-composer"><div class="tm-goal-chips">${chipsHtml()}</div><textarea class="tm-goal-box" rows="3" placeholder="${count ? 'Add anything the team should know' : 'The goal, and how to tell it\'s done'}">${escapeHtml(form.goal)}</textarea>
       <div class="tm-bar"><button class="btn ${ADD_BUTTON.slice(1)}" data-tm-start="${ACT.add}">${iconHtml(ICONS.plus)}Add</button><select class="field tm-team-pick" aria-label="Team">${teams.list.map(t => `<option value="${escapeHtml(t.id)}"${t.id === form.team ? ' selected' : ''}>${escapeHtml(t.name)}</option>`).join('')}</select>
         <button class="pane-btn" data-tm-start="${ACT.editTeams}" title="Edit teams">${ICONS.rename}</button>
         ${pill(FIELD.folder, ICONS.folder, form.folder, 'Folder', 'Folder')}${pill(FIELD.branch, ICONS.git, form.branch, 'Its current branch', 'From branch')}${pill(FIELD.check, ICONS.tick, form.check, 'npm test', 'Check before accepting')}
-        <button class="btn primary tm-start-button" data-tm-start="${ACT.start}">Start</button></div>
+        <button class="btn tm-save-button" data-tm-start="${ACT.save}" title="Save as a goal to start again later">${iconHtml(ICONS.star)}Save goal</button><button class="btn primary tm-start-button" data-tm-start="${ACT.start}">Start</button></div>
       <div class="tm-team-line-slot">${teamLineHtml(teams.list.find(t => t.id === form.team))}</div></div>
     <button class="tm-check-line" role="switch" aria-checked="${form.show}" data-tm-field="${FIELD.show}"><span class="switch"><span></span></span>Show the members' terminals from the start</button></div>`;
   if (add) main.querySelector(ADD_BUTTON)?.replaceWith(add);
@@ -213,6 +216,7 @@ export function clickStart(target, then) {
   } else if (target.closest(`[data-tm-field="${FIELD.show}"]`)) form.show = !form.show;
   else if (act?.dataset.tmStart === ACT.unpick) toggleOut(act.dataset.kind ?? '', act.dataset.id ?? '');
   else if (act?.dataset.tmStart === ACT.add) return openAdd(act, then);
+  else if (act?.dataset.tmStart === ACT.save) return openSavePopover(act);
   else if (act?.dataset.tmStart === ACT.editTeams) return emit(EVENTS.openSettings, SECTION.teams);
   else if (act?.dataset.tmStart === ACT.start) return void start(then.ws, then.openRun);
   else return;
@@ -291,7 +295,43 @@ function openSaved(anchor, then) {
 /** The saved goals as menu entries: one opens the start page filled in. @param {Parameters<typeof clickStart>[1]} then */
 function savedGoalItems(then) {
   if (!savedGoals.list.length) return [{ label: NO_SAVED_GOALS, icon: ICONS.star, disabled: true }];
-  return savedGoals.list.map(goal => ({ label: goal.name, icon: ICONS.star, action: () => { openStart(then.ws.id, { saved: savedFill(goal) }, then.redraw); then.redraw(); } }));
+  return savedGoals.list.map(goal => ({ label: goal.name, icon: ICONS.star, action: () => { reopenGoal(goal, then.ws, then.redraw); then.redraw(); } }));
+}
+
+/**
+ * Opens the start page filled in from a saved goal, without the tasks that are done or gone. Its issues are asked of
+ * GitHub one by one and come in when they are known to be open; Start waits for that.
+ * Every way of opening a saved goal comes here (the Add menu, the + menu), so each leaves out the same things.
+ * @param {import('./savedgoals.js').SavedGoal} goal
+ * @param {Workspace} ws
+ * @param {() => void} redraw draws the page again, when GitHub has answered
+ */
+export function reopenGoal(goal, ws, redraw) {
+  const openTasks = new Set(todoRows(ws).map(row => row.task.id));
+  // Held: the task still exists, is open, and a team has it. A deleted task a run still lists is gone, not held.
+  const heldByTeam = (/** @type {string} */ id) => { const found = findTask(id); return !!found && !found.task.done && taken().has(id); };
+  const busyTasks = new Set(goal.tasks.filter(id => !openTasks.has(id) && heldByTeam(id)));
+  const { fill, left } = leaveOutGone(goal, openTasks, busyTasks);
+  openStart(ws.id, { saved: fill }, redraw);
+  form.note = goneNote({ ...left, issues: 0 });
+  form.checking = goal.issues.length ? addSavedIssues(goal.issues, redraw, left) : Promise.resolve();
+}
+
+/**
+ * Adds the saved goal's issues that are still open, and says in the note how many were left out. An answer that comes after
+ * the form moved on (another workspace, another goal, another folder) is dropped.
+ * @param {string[]} refs
+ * @param {() => void} redraw
+ * @param {{ tasks: number, busy: number }} left what the note already counts
+ */
+async function addSavedIssues(refs, redraw, left) {
+  const draft = form.draft;
+  const root = issueRoot();
+  const { kept, gone, unchecked } = await checkSavedIssues(refs, root);
+  if (draft !== form.draft || root !== issueRoot()) return;
+  for (const issue of kept) form.issues.set(issue.number, issue);
+  form.note = [goneNote({ ...left, issues: gone }), uncheckedNote(unchecked)].filter(Boolean).join(' ');
+  drawNow(redraw);
 }
 
 /**
