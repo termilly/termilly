@@ -69,3 +69,11 @@ export function mdViewOf(page) {
 export function setMdView(page, view) {
   if (MD_VIEWS.includes(/** @type {MdView} */ (view))) page.mdView = view;
 }
+
+/**
+ * Shows a Markdown page as Preview (a file opened from the Files panel is there to be read); other pages keep theirs.
+ * @param {NotepadPage} page
+ */
+export function previewWhenMarkdown(page) {
+  if (page.markdown) setMdView(page, MD_VIEW.rich);
+}

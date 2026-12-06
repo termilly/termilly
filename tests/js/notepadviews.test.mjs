@@ -3,7 +3,7 @@
 // Run with: node --test tests/js/notepadviews.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { VIEW_DEFAULTS, viewOf, isMarkdownFile, markdownForFile } from '../../src/Termilly.Desktop/wwwroot/js/notepadviews.js';
+import { VIEW_DEFAULTS, viewOf, isMarkdownFile, markdownForFile, previewWhenMarkdown, mdViewOf, MD_VIEW } from '../../src/Termilly.Desktop/wwwroot/js/notepadviews.js';
 
 test('a page that never set Markdown is plain text', () => {
   assert.equal(VIEW_DEFAULTS.markdown, false);
@@ -33,4 +33,13 @@ test('opening or saving to a Markdown file turns Markdown on; any other file lea
   assert.equal(markdownForFile(false, 'a.markdown'), true);
   assert.equal(markdownForFile(undefined, 'a.txt'), undefined);
   assert.equal(markdownForFile(true, 'a.txt'), true);
+});
+
+test('a Markdown page opened from the Files panel shows as Preview; any other page keeps its view', () => {
+  const md = { markdown: true };
+  previewWhenMarkdown(md);
+  assert.equal(mdViewOf(md), MD_VIEW.rich);
+  const text = { markdown: undefined };
+  previewWhenMarkdown(text);
+  assert.equal(text.mdView, undefined);
 });

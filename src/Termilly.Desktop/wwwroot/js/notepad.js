@@ -19,7 +19,7 @@ import { copyOut as copyFrom, textBoxMenu } from './textmenu.js';
 import { dockPanel, NOTEPAD_DOCK } from './dockpanel.js';
 import { padView, NP_FONT } from './notepadview.js';
 import { addToTodoItem } from './todomenu.js';
-import { VIEW_DEFAULTS, CARRIED_VIEWS, viewOf, markdownForFile, mdViewOf, setMdView, MD_VIEW } from './notepadviews.js';
+import { VIEW_DEFAULTS, CARRIED_VIEWS, viewOf, markdownForFile, mdViewOf, setMdView, MD_VIEW, previewWhenMarkdown } from './notepadviews.js';
 import { padPreview } from './notepadpreview.js';
 import { formatRow } from './notepadformat.js';
 import { RichEditor, askLinkAddress } from './notepadrich.js';
@@ -414,9 +414,11 @@ onHost(HOST.notepadOpened, m => {
   const text = m.text.replaceAll(CRLF, LF);
   const page = newPage(text);
   Object.assign(page, { name: fileName(m.path), path: m.path, saved: text, crlf: m.text.includes(CRLF), markdown: markdownForFile(page.markdown, m.path) });
+  // Only the Files panel's opens have an `instead`: the Notepad's own Open keeps the page's usual view.
+  if (instead) previewWhenMarkdown(page);
   persist();
   render();
-  area.focus();
+  focusPage();
 });
 
 /** @param {string} text */
