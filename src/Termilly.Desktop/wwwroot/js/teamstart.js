@@ -35,7 +35,7 @@ export function openStart(wsId, prefill, redraw = () => {}) {
   void readMarkdown(form.files).then(files => {
     if (draft !== form.draft) return;
     for (const { path, lines } of files) if (form.files.includes(path)) form.lines.set(path, lines);
-    if (files.length) redraw();
+    if (files.length) drawNow(redraw);
   });
 }
 
@@ -43,6 +43,15 @@ export function openStart(wsId, prefill, redraw = () => {}) {
 let listOpen = null;
 /** @param {(() => void) | null} redraw */
 export const onPickListChanged = redraw => { listOpen = redraw; };
+/** The list that drew with `redraw` closed: a newer list opened meanwhile keeps its own. @param {() => void} redraw */
+export const pickListClosed = redraw => { if (listOpen === redraw) listOpen = null; };
+
+/**
+ * Draws what an answer from the host changed: in place while the pick list is open (drawing the page would replace the Add
+ * button it hangs from), else the page.
+ * @param {() => void} redraw
+ */
+const drawNow = redraw => (listOpen ? listOpen() : redraw());
 
 /** The start form's fields, by their data-tm-field. */
 const FIELD = Object.freeze({ folder: 'folder', branch: 'branch', check: 'check', show: 'show', search: 'search' });
@@ -113,9 +122,7 @@ export function drawStart(main, ws) {
 function showIssues(redraw) {
   loadPickIssues(issueRoot(), form.search).then(fresh => {
     if (!fresh) return;
-    // The open pick list is drawn in place: drawing the page would replace the Add button it hangs from.
-    if (listOpen) listOpen();
-    else redraw();
+    drawNow(redraw);
   });
 }
 
@@ -259,7 +266,7 @@ function addFiles(files, redraw) {
     if (!form.files.includes(path)) form.files.push(path);
     form.lines.set(path, lines);
   }
-  if (files.length) redraw();
+  if (files.length) drawNow(redraw);
 }
 
 /**

@@ -88,7 +88,8 @@ const { state, on, emit, EVENTS } = await import(`${js}store.js`);
 const { teams } = await import(`${js}teamstate.js`);
 const { savedGoals } = await import(`${js}savedgoals.js`);
 const { openPickList } = await import(`${js}teamstartpick.js`);
-const { beginStart, inputStart, clickStart, drawPickList, openStart, startFormOf, dropStart, START_SOURCE } = await import(`${js}teamstart.js`);
+const { forgetPickIssues } = await import(`${js}teampick.js`);
+const { drawStart, beginStart, inputStart, clickStart, drawPickList, openStart, startFormOf, dropStart, onPickListChanged, START_SOURCE } = await import(`${js}teamstart.js`);
 await import(`${js}teampage.js`);
 const { runRowsHtml } = await import(`${js}teamrows.js`);
 const { MAKE, renderNewMenu } = await import(`${js}newmenu.js`);
@@ -126,6 +127,8 @@ const startBody = () => sent.filter(m => m.type === 'team:start').map(m => Objec
 
 /** A fresh form for the workspace, with a team, the folder, a branch and a check typed. */
 function freshForm() {
+  onPickListChanged(null); // no pick list is open on a new form
+  forgetPickIssues(); // the first issue answer is fetched again
   resetWorkspace();
   opened.length = 0;
   beginStart({ ...ws, id: 'other-ws' }); // another workspace's form is dropped
@@ -594,4 +597,68 @@ test('Add > Saved goal draws the page again when its files lines arrive, and kee
   assert.equal(drawn, before + 1);
   assert.ok(chipsAfter()['.tm-goal-chips'].includes('<span>docs/plan.md</span><span class="tm-chip-sub">3 lines</span>'));
   assert.deepEqual(startFormOf().files, [`${FOLDER}/docs/plan.md`, `${FOLDER}/missing.md`]);
+});
+
+/**
+ * The page as mounted: its main part draws the start page through the real drawStart, and each draw replaces the Add
+ * button, as setting innerHTML does in the app.
+ */
+function mountedPage() {
+  const page = { draws: 0, chips: '', add: null };
+  const newAdd = () => {
+    const button = { isConnected: true, dataset: { tmStart: 'add' }, closest: selector => (selector === '[data-tm-start]' ? button : selector === '.tm-main' ? main : null) };
+    return button;
+  };
+  const main = {
+    set innerHTML(html) { page.draws++; if (page.add) page.add.isConnected = false; page.add = newAdd(); },
+    querySelector: selector => (selector === '.tm-goal-chips' ? { set innerHTML(html) { page.chips = html; } } : element()),
+  };
+  page.main = main;
+  page.redraw = () => drawStart(main, ws);
+  page.redraw();
+  return page;
+}
+
+/** An Add click on the mounted page's button, with the real render and the real pick popup. */
+function openIssueListOn(page) {
+  const popup = element('popup');
+  const list = { innerHTML: '' };
+  popup.querySelector = selector => (selector === '.tm-pick-list' ? list : element());
+  const make = globalThis.document.createElement;
+  globalThis.document.createElement = () => popup;
+  const then = { redraw: page.redraw, openRun() {}, ws, openMenu: (items, anchor) => menus.push({ menu: items, anchor }), openPick: anchor => openPickList(anchor, ws, then) };
+  menus.length = 0;
+  clickStart(page.add, then);
+  itemNamed('GitHub issue').action();
+  return { list, then, restore: () => { globalThis.document.createElement = make; } };
+}
+
+test('with the issue list open, the first issue answer, a file drop and a saved goal count all draw in place and keep the Add button', async () => {
+  freshForm();
+  const page = mountedPage();
+  const drawsBefore = page.draws;
+  const anchor = page.add;
+  held = [];
+  // A saved goal opened, its files being counted; then the issue list is opened and a file dropped, all still on their way.
+  openStart(ws.id, { files: [`${FOLDER}/docs/plan.md`, `${FOLDER}/missing.md`] }, page.redraw);
+  const open = openIssueListOn(page);
+  try {
+    void dropStart([`${FOLDER}/docs/other.md`], page.redraw);
+    release();
+    await settle();
+    assert.match(open.list.innerHTML, /#7 Bug/);
+    assert.equal(page.draws, drawsBefore, 'the page was not drawn again');
+    assert.equal(anchor.isConnected, true);
+    assert.equal(page.add, anchor);
+  } finally {
+    open.restore();
+  }
+});
+
+test('with no list open, an answer from the host draws the page', async () => {
+  freshForm();
+  const page = mountedPage();
+  const before = page.draws;
+  await dropStart([`${FOLDER}/a.md`], page.redraw);
+  assert.equal(page.draws, before + 1);
 });

@@ -5,7 +5,7 @@
 import { openPopover, placeAgain, SIDE } from './popups.js';
 import { targetOf } from './dom.js';
 import { MAIN_SELECTOR } from './teamrunview.js';
-import { clickStart, inputStart, pickPanelHtml, pickListHtml, drawPickList, onPickListChanged } from './teamstart.js';
+import { clickStart, inputStart, pickPanelHtml, pickListHtml, drawPickList, onPickListChanged, pickListClosed } from './teamstart.js';
 
 /**
  * Opens the pick list under `anchor`. `then` is what the page's own clicks get (js/teampage.js).
@@ -29,6 +29,6 @@ export function openPickList(anchor, ws, then) {
   el.addEventListener('input', e => inputStart(targetOf(e), refill));
   // Issues arrive after the list opens: it is drawn again then, in the same place.
   onPickListChanged(refill);
-  openPopover(el, anchor, { dynamic: true, side: SIDE.above, onClose: () => onPickListChanged(null) });
+  openPopover(el, anchor, { dynamic: true, side: SIDE.above, onClose: () => pickListClosed(refill) });
   /** @type {HTMLInputElement | null} */ (el.querySelector('input'))?.focus();
 }
