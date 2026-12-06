@@ -75,9 +75,10 @@ function localRows(ws) {
 /**
  * A paired computer's chips: its own shells, agents and hosts (they have no shortcuts here), or why there are none.
  * @param {string} pcId
+ * @param {string} [wsId] its workspace there
  */
-function computerRows(pcId) {
-  const offer = computerOffer(pcId);
+function computerRows(pcId, wsId) {
+  const offer = computerOffer(pcId, wsId);
   if (offer.why) return `<p class="ew-why">${escapeHtml(offer.why)}</p>`;
   const rows = launcherRows(offer.places, null);
   const chip = (/** @type {Openable} */ p) => profileChip(p, 'data-ew-place', {}, false);
@@ -110,7 +111,7 @@ export function pageHtml(ws) {
   const sub = subHtml(ws);
   return `<div class="${PAGE_CLASS}"><div class="ew-body">
     <h3 class="ew-title">${escapeHtml(ws.name)}</h3>${sub ? `<div class="ew-sub">${sub}</div>` : ''}
-    ${ws.remote ? computerRows(ws.remote) : localRows(ws)}
+    ${ws.remote ? computerRows(ws.remote, ws.remoteWs) : localRows(ws)}
     ${footHtml(ws)}
   </div></div>`;
 }
