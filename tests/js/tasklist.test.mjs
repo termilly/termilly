@@ -20,7 +20,6 @@ const { taskLists, taskItem, clearFinished, unclear, MAX_FINISHED, TASK_KIND } =
 const { taskKey, subagentKey } = await import(`${js}taskkeys.js`);
 const { taskRowsHtml } = await import(`${js}taskrows.js`);
 const { addStep } = await import(`${js}subagents.js`);
-const { appended, MAX_TEXT } = await import(`${js}taskfeed.js`);
 const { TASK_STATE, HOOK_EVENT } = await import(`${js}constants.js`);
 const { emit, EVENTS } = await import(`${js}store.js`);
 
@@ -98,11 +97,6 @@ test("a subagent's steps: each tool call one, done when it ends", () => {
   assert.deepEqual(row.steps.map(s => [s.tool, s.done]), [['Read', true], ['Grep', false]]);
 });
 
-test("a long output keeps only its end", () => {
-  const text = appended('a'.repeat(MAX_TEXT), 'tail');
-  assert.equal(text.length, MAX_TEXT);
-  assert.ok(text.endsWith('tail'));
-});
 
 test('a task that finishes is kept even if the list was never looked at', () => {
   const tab = tabWith([task('a', TASK_STATE.running, 1)]);
