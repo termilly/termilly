@@ -89,7 +89,7 @@ internal sealed class SavedGoalsFile(string path) : ISavedGoals
         try
         {
             var read = File.Exists(path) ? JsonSerializer.Deserialize<List<SavedGoal>>(File.ReadAllText(path), TeamJson.Options) : null;
-            return [.. (read ?? []).Select(g => g.Whole())];
+            return [.. (read ?? []).OfType<SavedGoal>().Select(g => g.Whole())];
         }
         catch (JsonException)
         {

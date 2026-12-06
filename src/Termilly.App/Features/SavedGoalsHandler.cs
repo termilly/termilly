@@ -31,7 +31,14 @@ internal sealed class SavedGoalsHandler(PageChannel page, ISavedGoals goals) : I
         {
             error = e.Message;
         }
-        SendState();
+        try
+        {
+            SendState();
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            error ??= e.Message; // an unreadable file must not swallow the answer the page waits for
+        }
         page.Post(new ToPage.TeamDone(requestId, error));
     }
 }

@@ -162,6 +162,38 @@ public sealed class SavedGoalsTests : IDisposable
         Assert.False(string.IsNullOrEmpty(Sent(ToPage.TeamDone.Type).Single().GetProperty("error").GetString()));
     }
 
+    [Fact]
+    public void A_store_that_cannot_be_read_still_answers_every_request()
+    {
+        Start(new Unreadable());
+
+        Page(new { type = FromPage.SavedGoalSave.Type, requestId = "a", goal = Goal("g1", "One") });
+        Page(new { type = FromPage.SavedGoalRename.Type, requestId = "b", id = "g1", name = "X" });
+        Page(new { type = FromPage.SavedGoalDelete.Type, requestId = "c", id = "g1" });
+
+        var done = Sent(ToPage.TeamDone.Type);
+        Assert.Equal(["a", "b", "c"], done.Select(d => d.GetProperty("requestId").GetString()));
+        Assert.All(done, d => Assert.False(string.IsNullOrEmpty(d.GetProperty("error").GetString())));
+    }
+
+    [Fact]
+    public void Null_entries_in_the_file_are_skipped()
+    {
+        File.WriteAllText(FilePath, """[null,{"id":"g1","name":"One"},null]""");
+
+        Assert.Equal(["One"], Store().All().Select(g => g.Name));
+        Store().Save(Goal("g2", "Two"));
+        Assert.Equal(["One", "Two"], Store().All().Select(g => g.Name));
+    }
+
+    private sealed class Unreadable : ISavedGoals
+    {
+        public IReadOnlyList<SavedGoal> All() => throw new IOException("Can't read saved goals.");
+        public void Save(SavedGoal goal) { }
+        public void Rename(string id, string name) { }
+        public void Delete(string id) { }
+    }
+
     private sealed class Sink : IPageSink
     {
         public List<string> Sent { get; } = [];
