@@ -1063,9 +1063,9 @@ test('the rendered + submenu opens a saved goal as Add does: chips without the c
   const plain = ANSWERS['github:issue'];
   ANSWERS['github:issue'] = m => (issueAnswers[m.number] ? { data: { ...ISSUE, number: m.number, url: `https://github.com/o/r/issues/${m.number}`, ...issueAnswers[m.number] } } : { error: 'Could not resolve to an Issue' });
   freshForm();
-  Object.assign(teams, { runs: [{ id: 'run9', state: 'running', members: [], inbox: [], todo: { task: 'k1' }, alsoTodo: [] }] }); // a team has k1
+  Object.assign(teams, { runs: [{ id: 'run9', state: 'running', members: [], inbox: [], todo: { task: 'k1' }, alsoTodo: ['deleted'] }] }); // a team has k1, and still lists a task that is deleted
   savedGoals.loaded = true;
-  savedGoals.list = [{ ...GOAL, tasks: ['k2', 'gone', 'k1'], issues: ['o/r#7', 'o/r#9', 'o/r#404'] }];
+  savedGoals.list = [{ ...GOAL, tasks: ['k2', 'gone', 'k1', 'deleted'], issues: ['o/r#7', 'o/r#9', 'o/r#404'] }];
   const made = openFlyout(teamRunEntry());
   rowOf1(made, 5)(); // the saved goal, in the rendered submenu
   await settle();
@@ -1075,5 +1075,5 @@ test('the rendered + submenu opens a saved goal as Add does: chips without the c
   assert.match(chips, /#7 Bug/);
   assert.doesNotMatch(chips, /First task|#9|#404/);
   const html = []; drawStart({ querySelector: () => element(), set innerHTML(v) { html.push(v); } }, ws);
-  assert.match(html[0], /Left out, as they are done or gone: 1 task, 2 issues. Left out, as a team has it already: 1 task./);
+  assert.match(html[0], /Left out, as they are done or gone: 2 tasks, 2 issues. Left out, as a team has it already: 1 task./);
 });

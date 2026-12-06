@@ -308,7 +308,9 @@ function savedGoalItems(then) {
  */
 export function reopenGoal(goal, ws, redraw) {
   const openTasks = new Set(todoRows(ws).map(row => row.task.id));
-  const busyTasks = new Set(goal.tasks.filter(id => !openTasks.has(id) && taken().has(id) && !findTask(id)?.task.done));
+  // Held: the task still exists, is open, and a team has it. A deleted task a run still lists is gone, not held.
+  const heldByTeam = (/** @type {string} */ id) => { const found = findTask(id); return !!found && !found.task.done && taken().has(id); };
+  const busyTasks = new Set(goal.tasks.filter(id => !openTasks.has(id) && heldByTeam(id)));
   const { fill, left } = leaveOutGone(goal, openTasks, busyTasks);
   openStart(ws.id, { saved: fill }, redraw);
   form.note = goneNote({ ...left, issues: 0 });
