@@ -25,7 +25,7 @@ const FADE_MS = 500;
 let repo;
 let app;
 let failed = false;
-const { rightClickText, shoot, startPage } = menuSteps(() => app);
+const { rightClickText, startPage } = menuSteps(() => app);
 
 /** A test that marks the run failed (with a screenshot of the moment) when it throws. @param {string} name @param {() => Promise<void>} run */
 const step = (name, run) => test(name, async () => {
@@ -66,7 +66,7 @@ const lastGoal = () => app.eval(async t => (await t.import('teamstate.js')).team
 async function planShown() {
   const end = Date.now() + PLAN_WAIT_MS;
   while (Date.now() < end) {
-    if (await app.eval((t, sel, words) => t.$(sel).some(e => e.textContent.includes(words)), PLAN, PLAN_WORDS)) return;
+    if (await app.eval((t, sel, words) => t.$$(sel).some(e => e.textContent.includes(words)), PLAN, PLAN_WORDS)) return;
     await new Promise(resolve => setTimeout(resolve, POLL_MS));
   }
   throw new Error(`No plan to approve after ${PLAN_WAIT_MS} ms`);
