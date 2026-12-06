@@ -49,7 +49,7 @@ const HEADER_HTML = `
     <button class="bc-toggle" hidden></button>
     <button class="tasks-chip" title="Background tasks: what they run, their output, Stop" hidden></button>
     <span class="pane-actions">
-      <button class="pane-btn agent-stop-btn" title="Stop the agent (Esc)" hidden>${ICONS.stop}<span>Stop</span></button>
+      <button class="pane-btn agent-stop-btn" title="Stop the agent (Esc)" aria-label="Stop" hidden>${ICONS.stopSquare}</button>
       <button class="pane-btn menu-btn" title="Terminal menu">${ICONS.more}</button>
       <button class="pane-btn view-btn" aria-haspopup="menu" hidden></button>
       <button class="pane-btn prompts-btn" title="${PROMPTS_TITLE}" hidden>${ICONS.prompts}</button>

@@ -15,9 +15,11 @@
 .agent-stop::after { content: ''; position: absolute; inset: 5px; border-radius: 1px; background: var(--danger, #ff7b72); }
 .tab-row:hover .agent-stop { display: inline-block; }
 .agent-stop:hover { background: color-mix(in srgb, var(--danger, #ff7b72) 35%, transparent); }
-.pane-btn.agent-stop-btn { display: inline-flex; align-items: center; gap: 4px; width: auto; padding: 0 7px; border: 1px solid color-mix(in srgb, var(--danger, #ff7b72) 45%, transparent); color: var(--danger, #ff7b72); font-size: 11px; font-weight: 600; opacity: 1; }
+/* A quiet square like the other buttons, tinted red; solid red when pointed at (research/mockups/terminal-titlebar-stop A). */
+.pane-btn.agent-stop-btn { background: color-mix(in srgb, var(--danger) 14%, transparent); color: var(--danger-text); opacity: 1; }
+.pane-btn.agent-stop-btn:hover { background: var(--danger); color: #fff; }
 .pane-btn.agent-stop-btn[hidden] { display: none; }
-.pane-btn.agent-stop-btn svg { width: 11px; height: 11px; fill: currentColor; }
+.pane-btn.agent-stop-btn svg { width: 16px; height: 16px; }
 
 /* Subagents under their terminal (js/subagents.js). */
 .sub-rows { margin: 0 0 4px 22px; padding-left: 8px; border-left: 1px dashed var(--border-strong); }
