@@ -156,7 +156,7 @@ const workspacesHtml = (pc, s) => s.workspaces.map(w => {
   const terms = s.terminals.filter(t => t.ws === w.id);
   const open = !folded.has(key);
   return `<button class="ws-row mc-ws${open ? ' open' : ''}" data-pc-workspace="${escapeHtml(key)}" aria-expanded="${open}">${CHEV_HTML}<span class="ws-dot" style="background:${cssColor(w.color)}"></span>
-    <span class="mc-name">${escapeHtml(w.name)}</span><span class="mc-count">${terms.length}</span></button>${open && terms.length ? `<div class="tab-tree">${terminalsHtml(pc, terms)}</div>` : ''}`;
+    <span class="mc-name">${escapeHtml(w.name)}</span></button>${open && terms.length ? `<div class="tab-tree">${terminalsHtml(pc, terms)}</div>` : ''}`;
 }).join('');
 
 /**
@@ -169,7 +169,7 @@ function computerHtml(pc) {
   const open = pc.online && !folded.has(pc.id);
   const head = `<button class="ws-row mc-row${open ? ' open' : ''}${pc.online ? '' : ' offline'}" data-pc-computer="${escapeHtml(pc.id)}" aria-expanded="${open}" title="${escapeHtml(`${pc.name} · ${pc.address}${pc.online ? '' : ` · ${pc.error ?? 'offline'}`}`)}">
     ${CHEV_HTML}<span class="mc-icon">${iconOf(pc)}</span><span class="mc-name">${escapeHtml(pc.name)}</span>
-    ${pc.online ? `<span class="mc-count">${s.workspaces.length}</span>` : '<span class="mc-off">offline</span>'}</button>`;
+    ${pc.online ? '' : '<span class="mc-off">offline</span>'}</button>`;
   return `<div class="mc-item">${head}${open ? `<div class="mc-tree">${workspacesHtml(pc, s)}</div>` : ''}</div>`;
 }
 

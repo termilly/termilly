@@ -140,7 +140,6 @@ body[data-sidebar="rail"] .side-rail { opacity: 1; pointer-events: auto; }
 /* Settings › Appearance › Layout can turn the dots off (js/workspacelook.js). */
 :root.no-ws-dots .ws-dot { display: none; }
 .ws-name, .mc-name { overflow: hidden; text-overflow: ellipsis; }
-.mc-count { margin-left: auto; color: var(--faint); font-size: 11.5px; font-variant-numeric: tabular-nums; }
 :is(.ws-row, .tab-row) .rename-input { flex: 1; min-width: 0; }
 .rename-error { padding: 2px 8px 6px 30px; color: var(--danger-text); font-size: 11.5px; white-space: normal; }
 :is(.rename-input, .field).invalid { border-color: var(--danger); box-shadow: 0 0 0 3px color-mix(in srgb, var(--danger) 22%, transparent); }
@@ -242,19 +241,6 @@ button:is(.mc-row, .mc-ws) { width: 100%; text-align: left; }
 /* Agent news nobody has looked at: bold in the sidebar, and a ring on the rail tile. */
 .tab-row.unread .name, .ws-row.unread .ws-name { color: var(--text-strong); font-weight: 600; }
 .rail-tile.unread, .rail-tile.active.unread { border-color: var(--attention); }
-.rail-count {
-  position: absolute;
-  right: -5px;
-  bottom: -4px;
-  min-width: 15px;
-  height: 15px;
-  padding: 0 3px;
-  border: 1px solid var(--border-strong);
-  border-radius: 8px;
-  background: var(--raised-2);
-  color: var(--muted);
-  font: 600 9px/13px var(--ui-font);
-}
 .rail-sep { width: 22px; height: 1px; margin: 2px 0; background: var(--border-strong); }
 .rail-add { display: grid; place-items: center; width: 34px; height: 34px; flex: none; border: 1px dashed var(--border-strong); border-radius: 9px; color: var(--muted); }
 .rail-add:hover { color: var(--text); border-color: var(--hover-border); }

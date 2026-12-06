@@ -1,6 +1,6 @@
 // @ts-check
 // Hide (was Set aside): the title bar's crossed eye hides a terminal; it stays in its workspace's list in its place,
-// dimmed, with the eye, and a click on it there shows it again. No "Set aside" group, and no counts on workspace rows
+// dimmed, with the eye, and a click on it there shows it again. No "Set aside" group, and no counts in the sidebar
 // (research/mockups/hide-terminal A).
 // Run with: npm run e2e (on Linux, under Xvfb; see tests/e2e/harness.mjs).
 // Covers: js/sidebar.js js/panes.js js/header.js js/minimal.js css/sidebar.css
@@ -34,7 +34,7 @@ test('a hidden terminal stays in its place in the list, dimmed with an eye, and 
     });
     await until(async () => (await rows(app)).join() === 'one,two (hidden),three', 'two hidden, in its place');
     assert.equal(await app.eval(t => t.$('.aside-btn').title), 'Hide');
-    assert.equal(await app.eval(t => t.$$('.aside-head, .ws-count').length), 0, 'no Set aside group, no counts');
+    assert.equal(await app.eval(t => t.$$('.aside-head, .ws-count, .mc-count, .rail-count').length), 0, 'no Set aside group, no counts');
 
     await app.eval(t => t.$$('.tab-row.hidden-tab')[0].click());
     await until(async () => (await rows(app)).join() === 'one,two,three', 'two shown again');

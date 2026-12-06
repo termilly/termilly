@@ -215,7 +215,7 @@ function listHtml() {
   if (!pairedCount()) return workspaces;
   const open = !state.sidebar.localFolded;
   return `<div class="mc-item"><button class="ws-row mc-row${open ? ' open' : ''}" data-machine="${THIS_PC}" aria-expanded="${open}">
-      <span class="ws-chev">${CHEVRON}</span><span class="mc-icon">${machineIcon(thisKind())}</span><span class="mc-name">This PC</span><span class="mc-count">${state.workspaces.length}</span>
+      <span class="ws-chev">${CHEVRON}</span><span class="mc-icon">${machineIcon(thisKind())}</span><span class="mc-name">This PC</span>
     </button>${open ? `<div class="mc-tree">${workspaces}</div>` : ''}</div>${computersHtml()}`;
 }
 
@@ -250,7 +250,6 @@ function renderRail() {
     <button class="rail-tile${ws.id === state.activeId ? ' active' : ''}${unreadCount(ws) ? ' unread' : ''}" data-ws="${escapeHtml(ws.id)}" style="--c:${cssColor(ws.color)}" aria-label="${escapeHtml(ws.name)}${unreadCount(ws) ? `, ${unreadCount(ws)} unread` : ''}">
       ${escapeHtml([...ws.name][0]?.toUpperCase() ?? '?')}
       ${wsActivityHtml(ws, 'mini rail-activity')}${hasAttention(ws) ? '<span class="attn"></span>' : ''}
-      <span class="rail-count">${tabsOf(ws).length}</span>
     </button>`).join('') + `<div class="rail-sep"></div><button class="rail-add" title="New workspace (Ctrl+Shift+N)">${RAIL_PLUS}</button>`);
 }
 

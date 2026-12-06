@@ -16,7 +16,7 @@ import { isMinimal, PANE_HEADER } from './panebar.js';
 import { find, byId, targetOf, refreshDockedPanels, CRUMB_ID } from './dom.js';
 import { SIDE } from './popups.js';
 import { SETTING_VALUES } from './constants.js';
-import { ICONS } from './ui.js';
+import { ICONS, tabBadgeHtml } from './ui.js';
 
 /** How near a terminal's top the mouse has to be for its bar to show, on hover (px). */
 const BAR_NEAR_PX = 36;
@@ -109,7 +109,7 @@ crumb.addEventListener('keydown', e => {
 });
 
 asideButton.addEventListener('click', () => {
-  showMenu(asideTabs().map(tab => ({ label: shownName(tab), hint: SHOW_HINT, action: () => bringBack(tab) })), asideButton);
+  showMenu(asideTabs().map(tab => ({ label: shownName(tab), icon: tabBadgeHtml(tab), hint: SHOW_HINT, action: () => bringBack(tab) })), asideButton);
 });
 // To the terminal it names (not the inbox's next, which counts finished and failed ones too).
 needsButton.addEventListener('click', () => {
