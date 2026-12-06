@@ -31,7 +31,9 @@ internal static class TeamGoal
 {
     private const string Unreadable = "This file could not be read when the run started.";
     private const string NoPath = "(no path)";
-    private const string Separator ="\n\n";
+    private const string Separator = "\n\n";
+    /// <summary>A Markdown title line starts with it.</summary>
+    private const string HeadingMark = "# ";
 
     public static string WithFiles(string written, string folder, IReadOnlyList<string?> files, ITeamFiles reader)
     {
@@ -41,6 +43,17 @@ internal static class TeamGoal
             text.Append(Separator).Append("## ").Append(Heading(folder, path)).Append(Separator).Append(Content(path, reader));
         }
         return text.ToString();
+    }
+
+    /// <summary>What a run is named from: what you wrote; with nothing written, the first file's first heading, else its file name.</summary>
+    public static string Subject(string written, IReadOnlyList<string?>? files, ITeamFiles reader)
+    {
+        if (!string.IsNullOrWhiteSpace(written) || Paths(files) is not [var first, ..])
+        {
+            return written;
+        }
+        var heading = reader.Read(first)?.Split('\n').FirstOrDefault(line => line.StartsWith(HeadingMark, StringComparison.Ordinal))?.TrimStart(HeadingMark[0]).Trim();
+        return string.IsNullOrEmpty(heading) ? Path.GetFileNameWithoutExtension(Slashes(first)) : heading;
     }
 
     /// <summary>The paths that can be linked to: a null or blank entry from the page stays a note in the goal only.</summary>

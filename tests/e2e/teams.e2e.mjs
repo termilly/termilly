@@ -178,13 +178,14 @@ step('Edit teams opens Settings at Teams: the teams in a list that wraps, and th
   assert.equal(head.frame, '0px', 'the team\'s fields are in a box of their own');
   // The model is picked from the agent's own models, and a new agent starts on its default.
   const models = (/** @type {string} */ row) => app.eval((t, r) => [...t.$(`.set-teams .tm-mem-row[data-row="${r}"] select.tm-model`).options].map(o => o.textContent), row);
-  assert.ok((await models('0')).includes('Opus'), 'Claude Code offers its models');
+  const hasOpus = (/** @type {string[]} */ list) => list.some(m => m.startsWith('Opus'));
+  assert.ok(hasOpus(await models('0')), 'Claude Code offers its models');
   await app.eval(t => {
     const agent = t.$('.set-teams .tm-mem-row[data-row="0"] select.tm-agent');
     agent.value = 'codex';
     agent.dispatchEvent(new Event('change', { bubbles: true }));
   });
-  await until(() => models('0'), m => !m.includes('Opus'), 'the model list did not follow the agent');
+  await until(() => models('0'), m => !hasOpus(m), 'the model list did not follow the agent');
   assert.equal(await app.eval(t => t.$('.set-teams .tm-mem-row[data-row="0"] .tm-model.dropdown').textContent.trim()), 'Default');
   // A new role brings its own start, and the form shows the one that will be saved.
   const starts = await app.eval(t => {
@@ -258,7 +259,7 @@ step('the picker lists the workspace\'s To do; two tasks ticked are one goal, an
   assert.deepEqual(run.tasks, ['planned', 'planned']);
   assert.equal(run.workspace, await activeWorkspace());
   assert.equal(run.alsoTodo.length, 1, 'the second picked task goes along with the run');
-  assert.equal(run.goal, 'Write the first file\nIn the repository root\n\nWrite the second file\n\nKeep them short');
+  assert.equal(run.goal, 'Write the first file:\nIn the repository root\n\nWrite the second file\n\nKeep them short');
   assert.deepEqual(await memberTerminals(), [{ member: 'orchestrator', shown: false, inSidebar: false }]);
   await app.screenshot('plan');
 });
@@ -282,6 +283,116 @@ step('the run is a row of its workspace; a workspace click goes back to the term
   await app.waitFor(`#ws-list .ws-row[data-ws="${ws}"] .tm-need`, { text: '1' });
   await app.click(`#ws-list [data-collapse="${ws}"]`);
   await app.waitFor('#ws-list .run-row[data-run]');
+});
+
+step('what a member needs you for is under Needs you, named by its run; its finished turns are no news', async () => {
+  const rowsIn = (/** @type {string} */ state) => app.eval(async (t, agentState) => {
+    const { state, emit, EVENTS } = await t.import('store.js');
+    const inbox = await t.import('inbox.js');
+    const tab = [...state.tabs.values()].find(x => x.team);
+    const was = tab.agent;
+    inbox.clear(null);
+    tab.agent = { ...was, state: agentState, tool: 'Bash', unread: true, at: Date.now(), message: '' };
+    emit(EVENTS.agent, tab);
+    emit(EVENTS.openInbox, { teams: true });
+    const row = `.inbox-panel .inbox-row[data-pane="${tab.id}"]`;
+    const found = { rows: t.$$(row).length, run: t.$(`${row} .name`)?.textContent ?? '', notes: inbox.allNotes().notes.filter(n => n.tabId === tab.id).length };
+    tab.agent = was;
+    emit(EVENTS.agent, tab);
+    inbox.clear(null);
+    return found;
+  }, state);
+  const runName = await app.eval(async t => (await t.import('teamstate.js')).teams.runs.at(-1).name);
+  assert.deepEqual(await rowsIn('needs-input'), { rows: 1, run: runName, notes: 1 }, 'a member that needs you is not under Needs you, named by its run');
+  assert.deepEqual(await rowsIn('done'), { rows: 0, run: '', notes: 0 }, 'a member that finished a turn left a notification');
+  // A member that went on by itself (its command was allowed for it) needs nothing of you: its row leaves Needs you
+  // and the bell's count.
+  const wentOn = await app.eval(async t => {
+    const { state, emit, EVENTS } = await t.import('store.js');
+    const inbox = await t.import('inbox.js');
+    const tab = [...state.tabs.values()].find(x => x.team);
+    const was = tab.agent;
+    const says = (/** @type {string} */ agentState) => {
+      tab.agent = { ...was, state: agentState, tool: 'Bash', unread: true, at: Date.now(), message: '' };
+      emit(EVENTS.agent, tab);
+      emit(EVENTS.tab, tab);
+    };
+    inbox.clear(null);
+    says('needs-input');
+    says('working');
+    emit(EVENTS.openInbox, { teams: true });
+    const rows = t.$$(`.inbox-panel .inbox-row[data-pane="${tab.id}"]`).length;
+    const beyondAsks = inbox.needsCount() - inbox.teamAsks().length;
+    tab.agent = was;
+    emit(EVENTS.agent, tab);
+    inbox.clear(null);
+    return { rows, beyondAsks };
+  });
+  assert.deepEqual(wentOn, { rows: 0, beyondAsks: 0 }, 'a member that went on by itself still needs you');
+});
+
+step('a server\'s cost printed in a member\'s terminal shows on that terminal but never counts against the run', async () => {
+  const seen = await app.eval(async (t, usd) => {
+    const { teams } = await t.import('teamstate.js');
+    const { state } = await t.import('store.js');
+    const run = teams.runs.at(-1);
+    const member = run.members.find(m => m.pane && state.tabs.get(m.pane)?.view?.term);
+    const tab = state.tabs.get(member.pane);
+    const before = run.cost;
+    // What termilly-hook.sh prints on a server: anything run in the terminal can print the same.
+    const report = btoa(JSON.stringify({ cost: { usd }, ...(member.session ? { session: member.session } : {}) }));
+    await new Promise(r => tab.view.term.write(`\x1b]1337;TermillyHook=1;StatusLine;${report}\x07`, r));
+    for (let i = 0; i < 50 && tab.cost?.usd !== usd; i++) await new Promise(r => setTimeout(r, 100));
+    await new Promise(r => setTimeout(r, 1500)); // the run's state comes back from the host after the report
+    return { before, after: teams.runs.at(-1).cost, shown: tab.cost?.usd ?? null };
+  }, 9);
+  assert.equal(seen.shown, 9, 'the terminal did not show the reported cost');
+  assert.equal(seen.after, seen.before, 'a cost printed in a member\'s terminal counted against the run');
+});
+
+step('mock-ups to pick from and a task with no report can be answered in the notification center too', async () => {
+  // Neither comes up with the fake members, so each is put in the run as the host would send it, and taken out again.
+  const rows = await app.eval(async t => {
+    const { teams } = await t.import('teamstate.js');
+    const { teamAskEntries } = await t.import('teaminbox.js');
+    const run = teams.runs.at(-1);
+    const ask = (kind, id) => ({ id, kind, task: 1, from: 'orchestrator', text: kind, choices: [], recommended: null, at: '', forYou: true, answer: null });
+    const kept = run.inbox;
+    run.inbox = [ask('design', 'ask-design'), ask('no-report', 'ask-quiet')];
+    const holder = t.$('body').ownerDocument.createElement('div');
+    holder.innerHTML = teamAskEntries().map(e => e.html).join('');
+    run.inbox = kept;
+    return [...holder.querySelectorAll('.inbox-team-row')].map(row => ({
+      reply: row.querySelectorAll('input[data-team-text]').length,
+      buttons: [...row.querySelectorAll('.inbox-team-tools button')].map(b => b.textContent.trim()),
+    }));
+  });
+  assert.deepEqual(rows, [
+    { reply: 1, buttons: ['Reply', 'Open run'] },
+    { reply: 1, buttons: ['Remind it', 'Reply', 'Open run'] },
+  ]);
+});
+
+/** The notification center's rows for a run's plan. */
+const planRows = () => app.eval(t => t.$$('.inbox-panel .inbox-team-row').filter(r => r.textContent.includes('The plan for')).length);
+
+step('approved in the notification center, the plan leaves it and the page; a task that waits to be accepted needs you', async () => {
+  await app.eval(async t => {
+    const { emit, EVENTS } = await t.import('store.js');
+    emit(EVENTS.openInbox, { teams: true });
+  });
+  await until(planRows, n => n === 1, 'the plan is not under Needs you');
+  await press('Approve', INBOX);
+  await app.waitFor(`${PAGE} .tm-ask`, { gone: true, ...WAIT });
+  await until(planRows, n => n === 0, 'the approved plan stayed in the notification center');
+  // Accept waits on you: the page says so in its chip, and shows no card for it in the main window.
+  await untilRun(r => r.tasks[0] === 'approved', 'task 1 was not approved');
+  await app.waitFor(`${PAGE} .tm-chip-needs`, { text: '1 needs you', ...WAIT });
+  assert.equal(await count(`${PAGE} .tm-ask`), 0, 'in the main window only the plan shows on the page');
+  assert.ok(await count(`${PAGE} .tm-act`) > 0, 'Activity lists what was said');
+  await app.click(`${PAGE} .tm-chip-needs`);
+  await app.waitFor(`${INBOX} .inbox-team-row`, { text: '#1 Write task one is approved' });
+  await app.screenshot('needs-you');
 });
 
 step('on the Map a card hides the routes behind it, and its bar keeps its place when the Map is drawn again', async () => {
@@ -357,56 +468,12 @@ step('a member\'s terminal has a bare title bar that can\'t be dragged, and a ri
   await app.waitFor(`${PAGE} .tm-terms.none-shown`);
 });
 
-step('what a member needs you for is under Needs you, named by its run; its finished turns are no news', async () => {
-  const rowsIn = (/** @type {string} */ state) => app.eval(async (t, agentState) => {
-    const { state, emit, EVENTS } = await t.import('store.js');
-    const inbox = await t.import('inbox.js');
-    const tab = [...state.tabs.values()].find(x => x.team);
-    const was = tab.agent;
-    inbox.clear(null);
-    tab.agent = { ...was, state: agentState, tool: 'Bash', unread: true, at: Date.now(), message: '' };
-    emit(EVENTS.agent, tab);
-    emit(EVENTS.openInbox, { teams: true });
-    const row = `.inbox-panel .inbox-row[data-pane="${tab.id}"]`;
-    const found = { rows: t.$$(row).length, run: t.$(`${row} .name`)?.textContent ?? '', notes: inbox.allNotes().notes.filter(n => n.tabId === tab.id).length };
-    tab.agent = was;
-    emit(EVENTS.agent, tab);
-    inbox.clear(null);
-    return found;
-  }, state);
-  const runName = await app.eval(async t => (await t.import('teamstate.js')).teams.runs.at(-1).name);
-  assert.deepEqual(await rowsIn('needs-input'), { rows: 1, run: runName, notes: 1 }, 'a member that needs you is not under Needs you, named by its run');
-  assert.deepEqual(await rowsIn('done'), { rows: 0, run: '', notes: 0 }, 'a member that finished a turn left a notification');
-  // A member that went on by itself (its command was allowed for it) needs nothing of you: its row leaves Needs you
-  // and the bell's count.
-  const wentOn = await app.eval(async t => {
-    const { state, emit, EVENTS } = await t.import('store.js');
-    const inbox = await t.import('inbox.js');
-    const tab = [...state.tabs.values()].find(x => x.team);
-    const was = tab.agent;
-    const says = (/** @type {string} */ agentState) => {
-      tab.agent = { ...was, state: agentState, tool: 'Bash', unread: true, at: Date.now(), message: '' };
-      emit(EVENTS.agent, tab);
-      emit(EVENTS.tab, tab);
-    };
-    inbox.clear(null);
-    says('needs-input');
-    says('working');
-    emit(EVENTS.openInbox, { teams: true });
-    const rows = t.$$(`.inbox-panel .inbox-row[data-pane="${tab.id}"]`).length;
-    const beyondAsks = inbox.needsCount() - inbox.teamAsks().length;
-    tab.agent = was;
-    emit(EVENTS.agent, tab);
-    inbox.clear(null);
-    return { rows, beyondAsks };
-  });
-  assert.deepEqual(wentOn, { rows: 0, beyondAsks: 0 }, 'a member that went on by itself still needs you');
-});
-
 step('a member\'s eye shows its terminal on the page and hides it; unfolded in the sidebar, the run lists its members', async () => {
   await app.click(`${PAGE} .tm-strip [data-tm="show"]`);
   await app.waitFor(`${PAGE} .tm-terms .pane`);
-  assert.deepEqual(await memberTerminals(), [{ member: 'orchestrator', shown: true, inSidebar: false }]);
+  const members = await memberTerminals();
+  assert.deepEqual(members.filter(m => m.shown).map(m => m.member), ['orchestrator'], 'only the member whose eye was clicked shows');
+  assert.ok(members.every(m => !m.inSidebar), `a member's terminal is a tab of a workspace: ${JSON.stringify(members)}`);
   await app.click(`${PAGE} .tm-strip [data-tm="show"]`);
   await app.waitFor(`${PAGE} .tm-terms.none-shown`);
   assert.equal(await count('#ws-list .run-member'), 0);
@@ -429,73 +496,12 @@ step('the members\' line in the sidebar goes with the Tree lines switch, as a wo
   await lineWith(false);
 });
 
-step('a server\'s cost printed in a member\'s terminal shows on that terminal but never counts against the run', async () => {
-  const seen = await app.eval(async (t, usd) => {
-    const { teams } = await t.import('teamstate.js');
-    const { state } = await t.import('store.js');
-    const run = teams.runs.at(-1);
-    const member = run.members.find(m => m.pane && state.tabs.get(m.pane)?.view?.term);
-    const tab = state.tabs.get(member.pane);
-    const before = run.cost;
-    // What termilly-hook.sh prints on a server: anything run in the terminal can print the same.
-    const report = btoa(JSON.stringify({ cost: { usd }, ...(member.session ? { session: member.session } : {}) }));
-    await new Promise(r => tab.view.term.write(`\x1b]1337;TermillyHook=1;StatusLine;${report}\x07`, r));
-    for (let i = 0; i < 50 && tab.cost?.usd !== usd; i++) await new Promise(r => setTimeout(r, 100));
-    await new Promise(r => setTimeout(r, 1500)); // the run's state comes back from the host after the report
-    return { before, after: teams.runs.at(-1).cost, shown: tab.cost?.usd ?? null };
-  }, 9);
-  assert.equal(seen.shown, 9, 'the terminal did not show the reported cost');
-  assert.equal(seen.after, seen.before, 'a cost printed in a member\'s terminal counted against the run');
+step('Accept in the notification center puts the task in the team branch', async () => {
+  await press('Accept', INBOX);
+  await untilRun(r => r.tasks[0] === 'landed', 'task 1 was not accepted');
 });
 
-step('mock-ups to pick from and a task with no report can be answered in the notification center too', async () => {
-  // Neither comes up with the fake members, so each is put in the run as the host would send it, and taken out again.
-  const rows = await app.eval(async t => {
-    const { teams } = await t.import('teamstate.js');
-    const { teamAskEntries } = await t.import('teaminbox.js');
-    const run = teams.runs.at(-1);
-    const ask = (kind, id) => ({ id, kind, task: 1, from: 'orchestrator', text: kind, choices: [], recommended: null, at: '', forYou: true, answer: null });
-    const kept = run.inbox;
-    run.inbox = [ask('design', 'ask-design'), ask('no-report', 'ask-quiet')];
-    const holder = t.$('body').ownerDocument.createElement('div');
-    holder.innerHTML = teamAskEntries().map(e => e.html).join('');
-    run.inbox = kept;
-    return [...holder.querySelectorAll('.inbox-team-row')].map(row => ({
-      reply: row.querySelectorAll('input[data-team-text]').length,
-      buttons: [...row.querySelectorAll('.inbox-team-tools button')].map(b => b.textContent.trim()),
-    }));
-  });
-  assert.deepEqual(rows, [
-    { reply: 1, buttons: ['Reply', 'Open run'] },
-    { reply: 1, buttons: ['Remind it', 'Reply', 'Open run'] },
-  ]);
-});
-
-/** The notification center's rows for a run's plan. */
-const planRows = () => app.eval(t => t.$$('.inbox-panel .inbox-team-row').filter(r => r.textContent.includes('The plan for')).length);
-
-step('approved in the notification center, the plan leaves it and the page; a task that waits for Land is answered there', async () => {
-  await app.eval(async t => {
-    const { emit, EVENTS } = await t.import('store.js');
-    emit(EVENTS.openInbox, { teams: true });
-  });
-  await until(planRows, n => n === 1, 'the plan is not under Needs you');
-  await press('Approve', INBOX);
-  await app.waitFor(`${PAGE} .tm-ask`, { gone: true, ...WAIT });
-  await until(planRows, n => n === 0, 'the approved plan stayed in the notification center');
-  // Land waits on you: the page says so in its chip, and shows no card for it in the main window.
-  await untilRun(r => r.tasks[0] === 'approved', 'task 1 was not approved');
-  await app.waitFor(`${PAGE} .tm-chip-needs`, { text: '1 needs you', ...WAIT });
-  assert.equal(await count(`${PAGE} .tm-ask`), 0, 'in the main window only the plan shows on the page');
-  assert.ok(await count(`${PAGE} .tm-act`) > 0, 'Activity lists what was said');
-  await app.click(`${PAGE} .tm-chip-needs`);
-  await app.waitFor(`${INBOX} .inbox-team-row`, { text: '#1 Write task one is approved' });
-  await app.screenshot('needs-you');
-  await press('Land', INBOX);
-  await untilRun(r => r.tasks[0] === 'landed', 'task 1 did not land');
-});
-
-step('in a window of its own the page shows what waits on you, and Land there lands it', async () => {
+step('in a window of its own the page shows what waits on you, and Accept there accepts it', async () => {
   await app.click(`${PAGE} [data-tm="ownWindow"]`);
   const away = () => app.eval(async (t, key) => (await t.import('windows.js')).isDetached(key), OWN_WINDOW);
   await until(away, is => is === true, 'the page did not go out into its window');
@@ -504,8 +510,8 @@ step('in a window of its own the page shows what waits on you, and Land there la
   await app.waitFor(`${PAGE} .tm-ask`, { text: '#2 Write task two is approved', ...WAIT });
   assert.equal(await count(`${PAGE} .tm-chip-needs, ${PAGE} [data-tm="ownWindow"]`), 0);
   await app.screenshot('own-window');
-  await press('Land');
-  await untilRun(r => r.tasks[1] === 'landed', 'task 2 did not land');
+  await press('Accept');
+  await untilRun(r => r.tasks[1] === 'landed', 'task 2 was not accepted');
   // Its bar is the window's title bar: drawn again as the run changes, it keeps the window's own buttons.
   assert.equal(await count(`${PAGE} .tm-top .window-controls [data-window="close"]`), 1, 'the window lost its Close');
   assert.equal(await count(`${PAGE} .tm-top ${RETURN}`), 1, 'the window lost its Return');
@@ -524,10 +530,15 @@ step('in a window of its own the page shows what waits on you, and Land there la
   await until(area, a => a.page && a.inFront, 'the run row did not open its page again');
 });
 
-step('closing the goal finishes the run: its row goes, the team branch has both tasks, both To do tasks are done', async () => {
-  await app.waitFor(`${INBOX} .inbox-team-row`, { text: 'Both tasks landed', ...WAIT });
-  await press('Close the goal', INBOX);
-  const run = await untilRun(r => r.state === 'done', 'the goal did not close');
+step('Finish the run from its summary, then Close the run: its row goes, the team branch has both tasks, both To do tasks are done', async () => {
+  const offers = (/** @type {string} */ label) => app.eval((t, label) => t.$$('.team-page button').some(b => b.textContent.trim() === label && !b.disabled), label);
+  await until(() => offers('Finish the run'), shown => shown, 'the summary did not show');
+  await app.screenshot('summary');
+  await app.click(`${PAGE} input[name="tm-fin-changes"][value="keep"]`);
+  await press('Finish the run');
+  await until(() => offers('Close the run'), shown => shown, 'the run did not finish');
+  const run = await theRun();
+  await press('Close the run');
   await until(() => count('#ws-list .run-row'), n => n === 0, 'the finished run stayed in the sidebar');
   const log = git(repo, 'log', '--format=%s', run.teamBranch);
   assert.match(log, /Task 1 round 1/);

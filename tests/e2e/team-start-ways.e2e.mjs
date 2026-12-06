@@ -113,6 +113,7 @@ step('a Markdown file started from the Notepad menu reaches the plan, its text i
   const goal = await lastGoal();
   assert.ok(goal.includes('plan.md'), `the path is not in the goal: ${goal}`);
   assert.ok(goal.includes('Do it.'), `the file's text is not in the goal: ${goal}`);
+  assert.equal(await app.eval(async t => (await t.import('teamstate.js')).teams.runs.at(-1).name), 'Plan', 'a run with nothing written is named by its file');
   await app.screenshot('plan-from-file');
 });
 

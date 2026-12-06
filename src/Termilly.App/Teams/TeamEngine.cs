@@ -86,7 +86,7 @@ internal sealed partial class TeamEngine(
     private TeamRun StartReserved(RunStart start, TeamDefinition team)
     {
         var baseBranch = start.BaseBranch.Length > 0 ? start.BaseBranch : git.CurrentBranch(start.Folder) ?? throw new TeamRuleException("The folder isn't a git repository.");
-        var name = NameOf(start.Goal);
+        var name = NameOf(TeamGoal.Subject(start.Goal, start.Files, files));
         var id = Guid.NewGuid().ToString("N")[..8];
         var teamBranch = $"{TeamBranchPrefix}{Worktrees.BranchName(name).ToLowerInvariant()}-{id[..4]}";
         var run = new TeamRun

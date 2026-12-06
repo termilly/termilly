@@ -252,6 +252,25 @@ public sealed partial class TeamEngineTests
         Assert.Empty(_engine.Runs());
     }
 
+    [Theory]
+    [InlineData("", "---\ntitle: x\n---\n# Notepad export\n\nDo it.", "Notepad export")]
+    [InlineData("", "Do it, with no heading.", "notepad-plan")]
+    [InlineData("", null, "notepad-plan")]
+    [InlineData("Keep it short", "# Notepad export", "Keep it short")]
+    public void A_run_is_named_by_what_you_wrote_else_by_its_first_files_heading_or_file_name(string written, string? text, string name)
+    {
+        const string file = "D:/repo/docs/notepad-plan.md";
+        if (text is not null)
+        {
+            _files.Texts[file] = text;
+        }
+
+        var run = _engine.Start(new RunStart(BuiltInTeams.FullId, written, "D:/repo", "", "", Show: false, null, Files: [file]));
+
+        Assert.Equal(name, run.Name);
+        Assert.StartsWith($"team/{name.Replace(' ', '-').ToLowerInvariant()}-", run.TeamBranch);
+    }
+
     [Fact]
     public void A_run_starts_with_only_the_Orchestrator_hidden_in_the_repository()
     {
