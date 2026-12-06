@@ -61,7 +61,7 @@ test('the theme picker stays open while themes are tried, and Back to puts back 
     await press(back);
     await until(async () => (await marked()) === first, 'the other key puts it back');
     assert.ok(await focused(), 'and stays on it');
-    await app.eval((t, s) => t.import('preferences.js').then(p => p.updateSettings('interface', { theme: s })), started);
+    await app.eval(async (t, s) => (await t.import('preferences.js')).updateSettings('interface', { theme: s }), started);
 
     // Background: Settings' options, one line each; a change shows at once, Undo changes puts back what it opened on.
     await app.eval(t => t.$('.theme-picker [data-thp-tab="background"]').click());

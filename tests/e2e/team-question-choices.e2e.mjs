@@ -93,9 +93,12 @@ step('the run\'s page in its own window shows the same question and choices in f
   await app.eval(async (t, id) => (await t.import('teampage.js')).openRun(id), RUN);
   await app.waitFor('.team-page [data-tm="ownWindow"]');
   await app.click('.team-page [data-tm="ownWindow"]');
-  const seen = await until(async () => withChoices(await shown('.team-page .tm-ask', '.tm-ask-text')), 'the run page shows the choices');
+  // The window still takes its size as it opens: what counts is how the question is once it has.
+  const seen = await until(async () => {
+    const now = withChoices(await shown('.team-page .tm-ask', '.tm-ask-text'));
+    return now && !now.textCut ? now : null;
+  }, 'the run page shows the choices, the question not cut, a long link in it included');
   assert.equal(seen.text, QUESTION);
-  assert.equal(seen.textCut, false, 'the question is not cut, a long link in it included');
   assert.deepEqual(seen.choices, CHOICES);
   assert.deepEqual(seen.choicesCut, [], 'no choice is cut or runs past its card');
   await app.screenshot('question-run-page');

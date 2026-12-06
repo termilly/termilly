@@ -135,8 +135,10 @@ step('the add slot is an empty square, after the last button, shown only with th
     return { opacity: globalThis.getComputedStyle(add).opacity, empty: !add.querySelector('svg') && !add.textContent.trim(),
       next: add.previousElementSibling === last, gap: Math.round(add.getBoundingClientRect().left - last.getBoundingClientRect().right) };
   }, ROW);
+  // The menus the steps before closed gave the keyboard back to the row: off it, the slot fades out.
+  await app.eval(() => globalThis.document.activeElement?.blur());
+  await until(async () => (await slot()).opacity === '0', 'hidden at rest');
   const rest = await slot();
-  assert.equal(rest.opacity, '0', 'hidden at rest');
   assert.ok(rest.empty, 'no + in it: the title bar\'s + opens terminals');
   assert.ok(rest.next && rest.gap >= 0 && rest.gap < 8, `right after the last button, on its line: ${JSON.stringify(rest)}`);
   await app.eval((t, row) => t.$(`${row} [data-quick-add]`).focus(), ROW);
@@ -273,8 +275,8 @@ const dragAlong = (row, from, past) => app.eval((t, row, from, past, start) => {
   const target = t.$(`${row} [data-quick="${past}"]`).getBoundingClientRect();
   const b = button.getBoundingClientRect();
   const down = [b.left + b.width / 2, b.top + b.height / 2];
-  // Past the other button's middle, on the row.
-  const up = [target.right - 1, target.top + target.height / 2];
+  // Right over the other button: further, it would go into the one after it and pass that too.
+  const up = [target.left + target.width / 2, target.top + target.height / 2];
   const at = ([x, y]) => ({ bubbles: true, cancelable: true, pointerId: 1, button: 0, buttons: 1, clientX: x, clientY: y });
   button.dispatchEvent(new globalThis.PointerEvent('pointerdown', at(down)));
   for (const p of [[down[0] + start, down[1]], up]) globalThis.dispatchEvent(new globalThis.PointerEvent('pointermove', at(p)));

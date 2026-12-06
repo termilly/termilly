@@ -280,7 +280,7 @@ step('an agent chip opens that agent in that workspace on B, and A shows it', ()
 step('a host chip opens that host in that workspace on B, and A shows it', () => opensThere('Hosts'));
 
 step("with the sidebar hidden (Minimal), the dock's workspace list shows B's second workspace here", async () => {
-  const name = await here.eval(t => t.$('#ws-list .mc-row .mc-name')[1].textContent);
+  const name = await here.eval(t => t.$$('#ws-list .mc-row .mc-name')[1].textContent);
   await closeSecondHere();
   await here.eval(async t => {
     const { state, GROUPS } = await t.import('store.js');
@@ -308,11 +308,15 @@ step("B's workspace closed there while its page is open here: its chips go, and 
   await showSecondFromSidebar();
   const seen = await untilHere(s => s.shown && s.remoteWs === second.id && s.rows.Terminals?.length > 0, "B's second workspace's page");
   const place = seen.rows.Terminals[0];
-  const before = (await terminalsThere()).length;
   await there.eval(async (t, ws) => {
     const { wsById } = await t.import('store.js');
     (await t.import('workspaces.js')).closeWorkspace(wsById(ws));
   }, second.id);
+  // Its own terminals close with it.
+  const before = (await until(async () => {
+    const left = await terminalsThere();
+    return left.some(x => x.ws === second.id) ? null : left;
+  }, "B's workspace closed with its terminals")).length;
   // A click that left before A heard of it: B says the workspace is gone, and opens nothing in the one in front there.
   const answer = await here.eval(async (t, ws, profile) => {
     const { request } = await t.import('host.js');
