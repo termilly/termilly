@@ -43,6 +43,7 @@ import { toggleNotepad, toggleNotepadFromKeys, initNotepad } from './notepad.js'
 import { toggleTodo, initTodo } from './todopanel.js';
 import { initTeams } from './teampage.js';
 import { renderNewMenu } from './newmenu.js';
+import { START_RUN_COMMAND } from './teamcommands.js';
 import { NUMBERED_SHORTCUTS } from './newkinds.js';
 import './emptyworkspace.js';
 import { editTeam } from './teamform.js';
@@ -260,7 +261,7 @@ setCommands(() => [
     editTeam('');
     emit(EVENTS.openSettings, SECTION.teams);
   }) },
-  { label: 'Start a team run', keywords: 'agent team run goal implement', run: () => setTimeout(() => emit(EVENTS.startRun)) },
+  START_RUN_COMMAND,
   { label: 'Notepad (on / off)', keywords: 'notes notepad write jot scratch text memo pad', hint: keyHint(KEY_ID.notepad), run: () => setTimeout(toggleNotepad) },
   { label: 'To do (on / off)', keywords: 'todo tasks task list notes checklist work issue', hint: keyHint(KEY_ID.todo), run: () => setTimeout(toggleTodo) },
   { label: 'Take the tour', keywords: 'tour help guide introduction tutorial walkthrough start learn', run: () => setTimeout(startTour) },
