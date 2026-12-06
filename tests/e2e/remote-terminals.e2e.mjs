@@ -2,8 +2,8 @@
 // address), the way a laptop pairs with a desktop. A's pane shows B's terminal and types into it; B's size is kept,
 // readable, in A's pane; closing the pane there leaves nothing watching. B's second workspace, shown here from its row
 // (sidebar or Minimal's dock), offers B's shells, agents and hosts, each opened in that workspace
-// there. Run with: npm run e2e (on Linux, under Xvfb).
-// Covers: js/workspacelist.js js/dock.js js/remotepc.js js/machines.js js/sidebar.js src/Termilly.App/Features/DeviceHandler.cs src/Termilly.App/SystemDeviceFacts.cs js/phone.js js/settings/phone.js src/Termilly.App/Features/RemotePcs.cs src/Termilly.App/Features/RemoteWatches.cs src/Termilly.App/Features/PcWire.cs src/Termilly.App/RemotePcs.cs src/Termilly.App/Phone/** src/Termilly.App/Features/Phone.cs js/emptyworkspace.js js/remoteopens.js js/newkinds.js src/Termilly.App/Features/ManageAnswers.cs
+// there, and nothing once it's closed there. Run with: npm run e2e (on Linux, under Xvfb).
+// Covers: js/phonemanage.js js/workspacelist.js js/dock.js js/remotepc.js js/machines.js js/sidebar.js src/Termilly.App/Features/DeviceHandler.cs src/Termilly.App/SystemDeviceFacts.cs js/phone.js js/settings/phone.js src/Termilly.App/Features/RemotePcs.cs src/Termilly.App/Features/RemoteWatches.cs src/Termilly.App/Features/PcWire.cs src/Termilly.App/RemotePcs.cs src/Termilly.App/Phone/** src/Termilly.App/Features/Phone.cs js/emptyworkspace.js js/remoteopens.js js/newkinds.js src/Termilly.App/Features/ManageAnswers.cs
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:net';
@@ -301,4 +301,28 @@ step("with the sidebar hidden (Minimal), the dock's workspace list shows B's sec
       updateSettings(GROUPS.interface, { layout: 'normal' });
     });
   }
+});
+
+step("B's workspace closed there while its page is open here: its chips go, and a launch already on its way opens nothing", async () => {
+  await closeSecondHere();
+  await showSecondFromSidebar();
+  const seen = await untilHere(s => s.shown && s.remoteWs === second.id && s.rows.Terminals?.length > 0, "B's second workspace's page");
+  const place = seen.rows.Terminals[0];
+  const before = (await terminalsThere()).length;
+  await there.eval(async (t, ws) => {
+    const { wsById } = await t.import('store.js');
+    (await t.import('workspaces.js')).closeWorkspace(wsById(ws));
+  }, second.id);
+  // A click that left before A heard of it: B says the workspace is gone, and opens nothing in the one in front there.
+  const answer = await here.eval(async (t, ws, profile) => {
+    const { request } = await t.import('host.js');
+    const { PAGE } = await t.import('protocol.js');
+    const pc = t.$('[data-pc-terminal]').dataset.pcTerminal;
+    return request(PAGE.pcManage, { id: pc, args: { action: 'open', profile, ws } });
+  }, second.id, place);
+  assert.equal(answer?.error, 'That workspace is gone.');
+  const gone = await untilHere(s => s.shown && Object.keys(s.rows).length === 0, 'the page offers nothing once B says the workspace is gone');
+  assert.equal(gone.title, 'Second');
+  assert.match(await here.eval(t => t.$('.ws-layer.active .ew-page .ew-why')?.textContent ?? ''), /closed/);
+  assert.equal((await terminalsThere()).length, before, 'B opened nothing');
 });

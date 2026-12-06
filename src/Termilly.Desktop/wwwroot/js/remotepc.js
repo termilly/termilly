@@ -515,8 +515,11 @@ export function computerOffer(pcId, wsId) {
   const pc = pcs.find(p => p.id === pcId);
   if (!pc) return { name: '', folder: null, places: [], why: null };
   const s = stateOf(pc);
-  const folder = s.workspaces.find(w => w.id === wsId)?.cwd ?? null;
+  const there = s.workspaces.find(w => w.id === wsId);
+  const folder = there?.cwd ?? null;
   if (!pc.online) return { name: pc.name, folder, places: [], why: `${pc.name} is offline.` };
+  // Closed there since it was shown here: nothing opens in it.
+  if (wsId && !there) return { name: pc.name, folder, places: [], why: `This workspace was closed on ${pc.name}.` };
   const why = refusal(pc, s.opening) ?? null;
   return { name: pc.name, folder, places: why ? [] : (s.places ?? []).map(p => ({ ...p, source: p.source || null })), why };
 }
