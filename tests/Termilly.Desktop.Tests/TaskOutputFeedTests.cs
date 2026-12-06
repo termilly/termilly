@@ -129,6 +129,19 @@ public sealed class TaskOutputFeedTests : IDisposable
     }
 
     [Fact]
+    public void Earlier_text_is_the_same_while_the_file_grows()
+    {
+        var history = string.Concat(Enumerable.Range(1, 200_000).Select(i => $"{i} {new string('x', 90)}\n"));
+        _files.Write(Known, history);
+        _feed.Watch([Known]);
+        var start = Pieces()[0].At;
+        _files.Write(Known, string.Concat(Enumerable.Range(1, 50_000).Select(i => $"live {i}\n")));
+        _feed.Tick();
+        Assert.All(Pieces(), p => Assert.False(p.Reset));
+        Assert.Equal(history[..(int)start], ReadBackToStart(start));
+    }
+
+    [Fact]
     public void A_log_of_one_line_past_the_limit_still_shows()
     {
         _files.Write(Known, new string('é', TaskOutputLimits.KeptOutput));

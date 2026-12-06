@@ -73,14 +73,17 @@ function taskBody(el, item) {
   out.classList.add('empty');
   const paging = pagingOf(el, file);
   const stop = followOutput(file, (win, change) => {
+    paging(win);
+    if (change.kind === OUTPUT_CHANGE.stopped) return;
     const empty = out.classList.contains('empty');
-    const follow = win.live && (empty || out.scrollHeight - out.scrollTop - out.clientHeight <= AT_BOTTOM_PX);
+    // Back to latest goes to the end wherever the user was; from there the end keeps following as it arrives.
+    const follow = change.kind === OUTPUT_CHANGE.latest
+      || (win.live && change.kind !== OUTPUT_CHANGE.earlier && (empty || out.scrollHeight - out.scrollTop - out.clientHeight <= AT_BOTTOM_PX));
     out.classList.remove('empty');
     if (change.kind === OUTPUT_CHANGE.earlier) showBefore(out, win, change);
     else if (change.kind === OUTPUT_CHANGE.added && !empty) out.append(change.added);
     else out.textContent = textOf(win);
-    if (follow && change.kind !== OUTPUT_CHANGE.earlier) out.scrollTop = out.scrollHeight;
-    paging(win);
+    if (follow) out.scrollTop = out.scrollHeight;
   });
   return { update: () => {}, dispose: stop };
 }

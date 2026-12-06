@@ -11,7 +11,7 @@ globalThis.document = {
 };
 
 const js = '../../src/Termilly.Desktop/wwwroot/js/';
-const { newWindow, received, receivedEarlier, textOf, hasEarlier, MAX_TEXT, OUTPUT_CHANGE } = await import(`${js}taskfeed.js`);
+const { newWindow, received, receivedEarlier, askEarlier, textOf, hasEarlier, MAX_TEXT, OUTPUT_CHANGE } = await import(`${js}taskfeed.js`);
 const { TASK_OUTPUT_LIMIT } = await import(`${js}constants.js`);
 
 const PIECE = TASK_OUTPUT_LIMIT.pieceBytes;
@@ -27,8 +27,9 @@ function end(win, log) {
   }
 }
 
-/** Asks for earlier text, as the host answers it. */
+/** The user asks for earlier text, and the host answers. */
 function earlier(win, log) {
+  assert.ok(askEarlier(win));
   const before = win.chunks[0].at;
   const at = Math.max(0, before - EARLIER);
   return receivedEarlier(win, { text: log.slice(at, before), at, before });
@@ -67,10 +68,11 @@ test('back to latest shows the end again, with the live output', () => {
   const win = newWindow();
   end(win, log);
   earlier(win, log);
-  earlier(win, log);
   assert.equal(win.live, false);
+  win.toLatest = true;
   end(win, log);
   assert.equal(win.live, true);
+  assert.equal(win.reading, false);
   assert.ok(textOf(win).endsWith('last line\nlive line\n'));
 });
 
@@ -91,4 +93,42 @@ test('earlier text for a window that has moved since is left out', () => {
   received(win, { text: 'end\n', reset: true, at: 100 });
   assert.equal(receivedEarlier(win, { text: 'stale', at: 0, before: 50 }), null);
   assert.equal(textOf(win), 'end\n');
+});
+
+test('output added while an earlier page is on its way leaves the start where it was, so the page is taken', () => {
+  const log = longLog();
+  const win = newWindow();
+  end(win, log);
+  assert.ok(askEarlier(win));
+  const before = win.chunks[0].at;
+  // The window is full: the first piece added stops it following, rather than dropping its start.
+  assert.equal(received(win, { text: 'live line\n', reset: false, at: log.length }), OUTPUT_CHANGE.stopped);
+  assert.equal(received(win, { text: 'more\n', reset: false, at: log.length + 10 }), null);
+  assert.equal(win.chunks[0].at, before);
+  const at = before - EARLIER;
+  assert.ok(receivedEarlier(win, { text: log.slice(at, before), at, before }));
+  assert.equal(win.chunks[0].at, at);
+});
+
+test('while reading back with room left, output is still added and the start stays put', () => {
+  const win = newWindow();
+  received(win, { text: 'middle\n', reset: true, at: 50 });
+  assert.ok(askEarlier(win));
+  assert.equal(received(win, { text: 'live\n', reset: false, at: 57 }), OUTPUT_CHANGE.added);
+  assert.ok(receivedEarlier(win, { text: 'start\n', at: 0, before: 50 }));
+  assert.equal(textOf(win), 'start\nmiddle\nlive\n');
+});
+
+test('an end the host sends unasked while reading back leaves what is read; Back to latest brings it', () => {
+  const win = newWindow();
+  received(win, { text: 'middle\n', reset: true, at: 50 });
+  askEarlier(win);
+  receivedEarlier(win, { text: 'start\n', at: 0, before: 50 });
+  assert.equal(received(win, { text: 'grew a lot\n', reset: true, at: 900 }), OUTPUT_CHANGE.stopped);
+  assert.equal(textOf(win), 'start\nmiddle\n');
+  assert.equal(win.live, false);
+  win.toLatest = true;
+  assert.equal(received(win, { text: 'the end\n', reset: true, at: 950 }), OUTPUT_CHANGE.latest);
+  assert.equal(textOf(win), 'the end\n');
+  assert.equal(received(win, { text: 'live\n', reset: false, at: 958 }), OUTPUT_CHANGE.added);
 });
