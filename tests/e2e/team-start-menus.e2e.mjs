@@ -111,10 +111,12 @@ step('a To do task\'s menu has Start team run after Edit, and it opens the start
 });
 
 step('a Markdown file in Files has Start team run with this file after Open in Notepad; a text file has none', async () => {
-  await app.eval(async t => {
+  // The terminal that is in the repository's folder (the other one is at home).
+  await app.eval(async (t, folder) => {
     const { state } = await t.import('store.js');
-    (await t.import('filepanel.js')).toggleWorkspaceFiles(state.workspaces.find(w => w.id === state.activeId));
-  });
+    const tab = [...state.tabs.values()].find(x => x.view?.term && x.cwd === folder);
+    (await t.import('filepanel.js')).toggleFiles(tab);
+  }, repo.path);
   await app.waitFor('.files-item', { text: 'notes.txt' });
   await rightClickText('.files-item', 'notes.txt');
   await app.waitFor(MENU_ROW);
