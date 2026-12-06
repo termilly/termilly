@@ -189,6 +189,8 @@
 /* There an empty hint takes no room either. */
 .context-menu.no-icons .menu-hint:empty { display: none; }
 .menu-label { flex: 1; }
+.menu-label:has(.menu-detail) { display: flex; flex-direction: column; min-width: 0; }
+.menu-detail { overflow: hidden; color: var(--muted); font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
 .menu-hint { display: flex; gap: 3px; margin-left: 18px; color: var(--faint); }
 .menu-hint svg { width: 12px; height: 12px; stroke-width: 1; }
 .menu-hint .pick-tick { color: var(--accent); }

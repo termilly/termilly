@@ -3,9 +3,10 @@
 // EVENTS.startRun; Write a goal asks as the entry did before the submenu.
 
 import { emit, EVENTS } from './store.js';
-import { escapeHtml, ICONS } from './ui.js';
+import { ICONS } from './ui.js';
 import { teams } from './teamstate.js';
 import { savedGoals, loadSavedGoals } from './savedgoals.js';
+import { TEAM_ICON } from './teamviews.js';
 import { ADD_KIND, savedFill } from './teamstartadd.js';
 
 /** Said until the host has sent the saved goals, and when there are none. */
@@ -21,7 +22,7 @@ function savedEntries(wsId) {
   if (!savedGoals.loaded) return [{ label: LOADING, icon: ICONS.star, disabled: true }];
   if (!savedGoals.list.length) return [{ label: NO_SAVED_GOALS, icon: ICONS.star, disabled: true }];
   return savedGoals.list.map(goal => ({
-    label: goal.name, icon: ICONS.star, hint: escapeHtml(teams.list.find(t => t.id === goal.teamId)?.name ?? ''),
+    label: goal.name, icon: ICONS.star, detail: teams.list.find(t => t.id === goal.teamId)?.name,
     action: () => emit(EVENTS.startRun, { workspace: wsId, prefill: { saved: savedFill(goal) } }),
   }));
 }
@@ -35,7 +36,7 @@ export function teamRunMenuItems(wsId) {
   loadSavedGoals();
   const add = (/** @type {string} */ kind) => () => emit(EVENTS.startRun, { workspace: wsId, add: kind });
   return [
-    { label: 'Write a goal', icon: ICONS.rename, action: () => emit(EVENTS.startRun, wsId) },
+    { label: 'Write a goal', icon: TEAM_ICON, action: () => emit(EVENTS.startRun, wsId) },
     { label: 'From a Markdown file', icon: ICONS.markdown, action: add(ADD_KIND.file) },
     { label: 'From a To do task', icon: ICONS.todo, action: add(ADD_KIND.todo) },
     { label: 'From a GitHub issue', icon: ICONS.git, action: add(ADD_KIND.issues) },

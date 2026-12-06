@@ -92,6 +92,7 @@ const { forgetPickIssues } = await import(`${js}teampick.js`);
 const { addFrom, drawStart, beginStart, inputStart, clickStart, drawPickList, openStart, startFormOf, dropStart, onPickListChanged, START_SOURCE } = await import(`${js}teamstart.js`);
 await import(`${js}teampage.js`);
 const { runRowsHtml } = await import(`${js}teamrows.js`);
+const { isOpen, closePopover } = await import(`${js}popups.js`);
 const { MAKE, renderNewMenu } = await import(`${js}newmenu.js`);
 const { teamRunMenuItems } = await import(`${js}teamrunmenu.js`);
 const { savedFill } = await import(`${js}teamstartadd.js`);
@@ -271,7 +272,7 @@ test("a click on the + menu's Start a team run starts one in the workspace in fr
   assert.ok(html.includes('<span class="name">Start a team run</span>'));
 
   // The entry opens a submenu now; its Write a goal is today's start, asked the same way.
-  menu.listeners.click[0]({ target: target({ '[data-new]': { dataset: { new: MAKE.teamRun } } }) });
+  menu.listeners.click[0]({ target: target({ '[data-new]': { dataset: { new: MAKE.teamRun }, focus() {} } }) });
   assert.deepEqual(asked, []);
   teamRunMenuItems('w1')[0].action();
   assert.deepEqual(asked, ['w1']);
@@ -735,7 +736,8 @@ test('the Start a team run submenu lists the four ways in, then a Saved goals he
   const items = teamRunMenuItems('w1');
   assert.deepEqual(items.map(e => e.label), ['Write a goal', 'From a Markdown file', 'From a To do task', 'From a GitHub issue', 'Saved goals', 'Bump dependencies']);
   assert.equal(items[4].heading, true);
-  assert.equal(items[5].hint, 'Other');
+  assert.equal(items[5].detail, 'Other');
+  assert.ok(items[0].icon.includes('circle'), 'the team icon');
 });
 
 test('the submenu entries start the run page: Write a goal as today, the others with what to add or fill in', () => {
@@ -765,16 +767,6 @@ test('the + menu entry keeps its name and data-new, and says it opens more', () 
   assert.match(byId['profile-items'].innerHTML, /data-new="teamRun"[\s\S]*<span class="name">Start a team run<\/span>[\s\S]*sub-arrow/);
 });
 
-test('Right on the + menu entry opens the submenu instead of switching kind', () => {
-  resetWorkspace();
-  let prevented = 0;
-  const key = name => ({ key: name, preventDefault() { prevented++; }, target: target({ '[data-new="teamRun"]': { dataset: { new: MAKE.teamRun } } }) });
-  const shownBefore = byId['profile-items'].innerHTML;
-  byId['profile-menu'].listeners.keydown[0](key('ArrowRight'));
-  assert.equal(prevented, 1);
-  assert.equal(byId['profile-items'].innerHTML, shownBefore);
-});
-
 test('addFrom opens the Add menu on a source: the file asks first, a task or issue opens its list', async () => {
   freshForm();
   const anchor = { id: 'add' };
@@ -792,4 +784,80 @@ test('addFrom opens the Add menu on a source: the file asks first, a task or iss
   await settle();
   assert.ok(sent.some(m => m.type === 'startFiles:pick'));
   assert.deepEqual(startFormOf().files, [`${FOLDER}/docs/plan.md`]);
+});
+
+// The submenu as the page builds it: its rows are the elements popups.js makes, clicked and keyed as a user would.
+/** Runs fn while the elements the page creates are collected, the menu first, then a row for each entry. */
+function collecting(fn) {
+  const made = [];
+  const make = globalThis.document.createElement;
+  globalThis.document.createElement = () => { const el = element(); made.push(el); return el; };
+  try { fn(); } finally { globalThis.document.createElement = make; }
+  return made;
+}
+/** An entry of the + menu as a click or key finds it. */
+const teamRunEntry = () => ({ dataset: { new: MAKE.teamRun }, focused: 0, focus() { this.focused++; } });
+const openFlyout = entry => collecting(() => byId['profile-menu'].listeners.click[0]({ target: target({ '[data-new]': entry }) }));
+const rowOf1 = (made, i) => made[1 + i].listeners.click[0];
+
+test('each submenu row, clicked in the real submenu, does what its entry says', () => {
+  resetWorkspace();
+  savedGoals.loaded = true;
+  savedGoals.list = [GOAL];
+  const asked = listenForDetails();
+  for (const i of [0, 1, 2, 3, 5]) rowOf1(openFlyout(teamRunEntry()), i)();
+  assert.deepEqual(asked.slice(-5), ['w1', { workspace: 'w1', add: 'file' }, { workspace: 'w1', add: 'todo' }, { workspace: 'w1', add: 'issues' },
+    { workspace: 'w1', prefill: { saved: savedFill(GOAL) } }]);
+});
+
+test('Left and Escape close the submenu and give the keys back to Start a team run, the + menu staying open', () => {
+  resetWorkspace();
+  byId['profile-menu'].hidden = false;
+  const entry = teamRunEntry();
+  const made = openFlyout(entry);
+  assert.ok(isOpen(made[0]));
+  made[0].listeners.keydown[0]({ key: 'ArrowLeft', preventDefault() {} });
+  assert.deepEqual([isOpen(made[0]), entry.focused], [false, 1]);
+  const again = openFlyout(entry);
+  closePopover(again[0]); // what Escape does: the top popover closes
+  assert.equal(entry.focused, 2);
+});
+
+test('one submenu is open at a time, and changing + menu tab closes it', () => {
+  resetWorkspace();
+  const entry = teamRunEntry();
+  const first = openFlyout(entry);
+  const second = openFlyout(entry);
+  assert.deepEqual([isOpen(first[0]), isOpen(second[0])], [false, true]);
+  byId['profile-menu'].listeners.click[0]({ target: target({ '[data-new-kind]': { dataset: { newKind: 'terminals' } } }) });
+  assert.equal(isOpen(second[0]), false);
+  const third = openFlyout(entry);
+  byId['profile-menu'].listeners.keydown[0]({ key: 'ArrowRight', preventDefault() {}, target: target() });
+  assert.equal(isOpen(third[0]), false);
+  byId['profile-menu'].listeners.click[0]({ target: target({ '[data-new-kind]': { dataset: { newKind: 'agents' } } }) });
+});
+
+test('Right on the entry opens the submenu, not the next kind', () => {
+  resetWorkspace();
+  const entry = teamRunEntry();
+  const made = collecting(() => byId['profile-menu'].listeners.keydown[0]({ key: 'ArrowRight', preventDefault() {}, target: target({ '[data-new="teamRun"]': entry }) }));
+  assert.ok(isOpen(made[0]));
+});
+
+test('saved goals that arrive while the submenu is open replace its Loading, in the one submenu', () => {
+  resetWorkspace();
+  savedGoals.loaded = false;
+  savedGoals.list = [];
+  const entry = teamRunEntry();
+  const first = openFlyout(entry);
+  assert.ok(isOpen(first[0]));
+  const asked = listenForDetails();
+  const later = collecting(() => {
+    savedGoals.list = [GOAL];
+    savedGoals.loaded = true;
+    emit(EVENTS.savedGoals);
+  });
+  assert.deepEqual([isOpen(first[0]), isOpen(later[0])], [false, true]);
+  rowOf1(later, 5)();
+  assert.deepEqual(asked.at(-1), { workspace: 'w1', prefill: { saved: savedFill(GOAL) } });
 });
