@@ -128,7 +128,25 @@ on(EVENTS.showTab, tab => focusTab(tab));
 on(EVENTS.dialogClosed, () => restoreFocus());
 
 const container = byId(WORKSPACE_ID);
-const emptyTemplate = /** @type {HTMLTemplateElement} */ (byId('empty-state'));
+/**
+ * Draws a workspace with no terminals into its layer: js/emptyworkspace.js registers its page (it opens terminals, so
+ * it sits above this module). It keeps what the layer shows when nothing changed, so a chip keeps the keys.
+ * @type {(layer: HTMLElement, ws: Workspace) => void}
+ */
+let drawEmpty = layer => layer.replaceChildren();
+/** What takes the keys on an empty workspace's page. */
+let emptyFocus = '';
+
+/**
+ * Registers the empty workspace's page, and draws it in the workspaces empty now.
+ * @param {(layer: HTMLElement, ws: Workspace) => void} draw
+ * @param {string} focusSelector what takes the keys on it
+ */
+export function setEmptyPage(draw, focusSelector) {
+  drawEmpty = draw;
+  emptyFocus = focusSelector;
+  for (const ws of [...state.workspaces, ...state.remoteSpaces]) if (!ws.root) renderWorkspace(ws);
+}
 const dockGuideTemplate = /** @type {HTMLTemplateElement} */ (byId('dock-guide'));
 // The compass's corner cell drops the pane into a window of its own: the same icon as its menu entry.
 find(dockGuideTemplate.content, '[data-zone="window"]').innerHTML = ICONS.detach;
@@ -774,13 +792,13 @@ export function setFront(page) {
   byId(WORKSPACE_ID).classList.toggle(FRONT_CLASS, !!page);
 }
 
-/** Gives keyboard focus back to where it belongs: the page in front, the focused terminal, or an empty state's button. */
+/** Gives keyboard focus back to where it belongs: the page in front, the focused terminal, or an empty workspace's page. */
 export function restoreFocus() {
   if (front) return front.focus();
   const tab = focusedTab();
   const ws = activeWs();
   if (tab?.view?.term) tab.view.term.focus();
-  else if (ws) /** @type {HTMLElement | null} */ (layerOf(ws).querySelector('.empty button'))?.focus();
+  else if (ws && emptyFocus) /** @type {HTMLElement | null} */ (layerOf(ws).querySelector(emptyFocus))?.focus();
   else {
     // Show the no-workspaces state now (the sidebar would on its next frame) so its button can take focus.
     document.body.classList.add(NO_WORKSPACES);
@@ -864,7 +882,7 @@ export function renderWorkspace(ws) {
   const layer = layerOf(ws);
   layer.classList.toggle('active', ws.id === state.activeId);
   if (!ws.root) {
-    layer.replaceChildren(emptyTemplate.content.cloneNode(true));
+    drawEmpty(layer, ws);
     return;
   }
   for (const tab of tabsOf(ws)) if (!tab.view) createView(tab);

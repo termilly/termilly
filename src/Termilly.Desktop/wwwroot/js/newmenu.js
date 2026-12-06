@@ -3,7 +3,8 @@
 // serial ports), and only that kind's entries are listed, so the menu stays short however many shells and hosts there
 // are. The title bar's + makes things in the workspace in front; the + on a workspace's row in the sidebar, in that one.
 
-import { state, emit, PROFILE_SOURCES, sourceOf, wsById, EVENTS } from './store.js';
+import { state, emit, wsById, EVENTS } from './store.js';
+import { KIND, KIND_SOURCES, groupBySource, shortcutDigit } from './newkinds.js';
 import { PAGE } from './protocol.js';
 import { send } from './host.js';
 import { escapeHtml, badgeHtml, keysHtml, ICONS } from './ui.js';
@@ -11,7 +12,6 @@ import { byId, find, targetOf } from './dom.js';
 import { openPopover, closePopover } from './popups.js';
 import { newTab, switchWorkspace } from './panes.js';
 import { openNewWorktree } from './worktree.js';
-import { PROFILE_SOURCE } from './constants.js';
 import { TEAM_ICON } from './teamviews.js';
 import { editTeam } from './teamform.js';
 import { SECTION } from './settings/page.js';
@@ -20,21 +20,17 @@ import { SECTION } from './settings/page.js';
 const MENU_ITEM = '.menu-item';
 /** The icon of the kind shown, in the icon row. */
 const SHOWN_KIND = '.new-kind.on';
-/** How many profiles get a Ctrl+Shift+digit shortcut. */
-export const NUMBERED_SHORTCUTS = 9;
-/** The kinds the icon row picks between. */
-const KIND = Object.freeze({ terminals: 'terminals', agents: 'agents', hosts: 'hosts' });
 /** What an entry that isn't a profile does, by its data-new. */
-const MAKE = Object.freeze({ worktree: 'worktree', teamRun: 'teamRun', team: 'team', refresh: 'refresh' });
+export const MAKE = Object.freeze({ worktree: 'worktree', teamRun: 'teamRun', team: 'team', refresh: 'refresh' });
 
 /**
  * Each kind: its icon and name, and the profile sources it lists (none for agents and teams, whose entries are fixed).
  * @type {readonly { id: string, label: string, icon: string, sources: string[] }[]}
  */
 const KINDS = Object.freeze([
-  { id: KIND.terminals, label: 'Terminals', icon: ICONS.terminal, sources: [PROFILE_SOURCE.local, PROFILE_SOURCE.wsl, PROFILE_SOURCE.custom] },
-  { id: KIND.agents, label: 'Agents and teams', icon: TEAM_ICON, sources: [] },
-  { id: KIND.hosts, label: 'Hosts and serial', icon: ICONS.remote, sources: [PROFILE_SOURCE.ssh, PROFILE_SOURCE.docker, PROFILE_SOURCE.kubernetes, PROFILE_SOURCE.serial] },
+  { id: KIND.terminals, label: 'Terminals', icon: ICONS.terminal, sources: KIND_SOURCES[KIND.terminals] },
+  { id: KIND.agents, label: 'Agents and teams', icon: TEAM_ICON, sources: KIND_SOURCES[KIND.agents] },
+  { id: KIND.hosts, label: 'Hosts and serial', icon: ICONS.remote, sources: KIND_SOURCES[KIND.hosts] },
 ]);
 
 const menu = byId('profile-menu');
@@ -53,18 +49,15 @@ const entry = (make, name, description) => `<button class="menu-item" role="menu
 
 /** A kind's profiles, under a heading per source when it has several. @param {string[]} sources */
 function profilesHtml(sources) {
-  const groups = PROFILE_SOURCES
-    .filter(([source]) => sources.includes(source))
-    .map(([source, label]) => /** @type {[string, SessionProfile[]]} */ ([label, state.profiles.filter(p => sourceOf(p) === source)]))
-    .filter(([, profiles]) => profiles.length);
-  return groups.map(([label, profiles]) => `
+  const groups = groupBySource(state.profiles, sources);
+  return groups.map(({ label, profiles }) => `
     ${groups.length > 1 ? `<div class="menu-group">${escapeHtml(label)}</div>` : ''}
     ${profiles.map(p => {
-      const i = state.profiles.indexOf(p);
+      const digit = shortcutDigit(state.profiles, p);
       return `<button class="menu-item" role="menuitem" data-profile="${escapeHtml(p.id)}">
         ${badgeHtml(p, '')}
         <span class="label"><span class="name">${escapeHtml(p.name)}</span><span class="description">${escapeHtml(p.description)}</span></span>
-        ${i < NUMBERED_SHORTCUTS ? `<span class="keys">${keysHtml(`Ctrl Shift ${i + 1}`)}</span>` : ''}
+        ${digit ? `<span class="keys">${keysHtml(`Ctrl Shift ${digit}`)}</span>` : ''}
       </button>`;
     }).join('')}`).join('');
 }
@@ -120,11 +113,11 @@ export function openNewMenu(anchor, workspace = null) {
 const targetId = () => (target && wsById(target) ? target : state.activeId) ?? undefined;
 
 /**
- * Does what an entry that isn't a profile says.
+ * Does what an entry that isn't a profile says (the empty workspace page's chips too).
  * @param {string} make
+ * @param {string | undefined} [wsId] the workspace to make it in: the menu's by default
  */
-function makeOther(make) {
-  const wsId = targetId();
+export function makeOther(make, wsId = targetId()) {
   if (make === MAKE.refresh) return send(PAGE.profilesRefresh);
   if (make === MAKE.teamRun) return emit(EVENTS.startRun, wsId);
   if (make === MAKE.team) {

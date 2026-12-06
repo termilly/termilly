@@ -106,6 +106,8 @@ interface Workspace {
   background?: WorkspaceBackground;
   /** Another Termilly computer's terminals open here (js/remotepc.js): its id. Not listed with this PC's; never saved. */
   remote?: string;
+  /** That computer's workspace this one was opened for from its row (js/remotepc.js): where its empty page opens terminals there. */
+  remoteWs?: string;
   /** A tmux window shown as this workspace (js/tmux.js); never saved. */
   tmux?: { client: string; window: string };
   /** Saved by older versions, which could stack a workspace's terminals; read once, then dropped (store.js). */

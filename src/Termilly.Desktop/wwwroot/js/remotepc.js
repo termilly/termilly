@@ -7,26 +7,29 @@
 
 import { PAGE, HOST } from './protocol.js';
 import { send, request, onHost } from './host.js';
-import { state, on, emit, EVENTS, ACTIVITY, WORKSPACE_COLORS, tabsOf, activityChanged } from './store.js';
+import { state, on, emit, EVENTS, ACTIVITY, WORKSPACE_COLORS, tabsOf, wsById, activityChanged } from './store.js';
 import { newTab, focusTab, closeTab, switchWorkspace, renderWorkspace, renderAll } from './panes.js';
 import { setVirtualInput } from './terminals.js';
 import { escapeHtml, cssColor, ICONS, activityHtml, MINI_ACTIVITY, badgeHtml } from './ui.js';
 import { modal, FORM_DIALOG, DIALOG_ERROR, confirmDialog } from './dialogs.js';
 import { showMenu, SEPARATOR } from './popups.js';
-import { byId, targetOf } from './dom.js';
+import { byId, targetOf, WORKSPACE_LIST_ID } from './dom.js';
 import { showToast, TOAST } from './toasts.js';
 import { FOLDER_PATH, SETTING_VALUES } from './constants.js';
 import { showAtSize } from './phone.js';
 import { setDockWorkspaces } from './dock.js';
 import { computerRows, offlineRow } from './workspacelist.js';
 import { kindOf, kindMenu, machineIcon } from './machines.js';
+import { openWaits } from './remoteopens.js';
 
 /** @typedef {import('./protocol.js').PcView} Pc */
 /** @typedef {import('./popups.js').MenuEntry} MenuEntry */
 /** A computer's state, as its phone app gets it (js/phone.js snapshot): what the tree shows of it. */
 /** Where a terminal's files are there: an SSH host it reaches (by name) or its own disk, and its shell's folder. */
 /** @typedef {{ ssh: boolean, place: string | null, cwd: string }} PcFiles */
-/** @typedef {{ opening?: boolean, closing?: boolean, places?: { id: string, name: string }[], os?: string, device?: string, workspaces: { id: string, name: string, color: string }[], terminals: { id: string, ws: string, title: string, badge?: string, icon?: string, prompts?: boolean, sizedBy?: { label: string, computer: boolean } | null, cols?: number | null, rows?: number | null, activity?: string | null, hint?: string | null, files?: PcFiles | null }[] }} PcState */
+/** A shell, agent or host a computer offers to open a terminal on (js/phonemanage.js placesForPhone there). */
+/** @typedef {{ id: string, name: string, source?: string | null, icon?: string | null }} PcPlace */
+/** @typedef {{ opening?: boolean, closing?: boolean, places?: PcPlace[], os?: string, device?: string, workspaces: { id: string, name: string, color: string, cwd?: string | null }[], terminals: { id: string, ws: string, title: string, badge?: string, icon?: string, prompts?: boolean, sizedBy?: { label: string, computer: boolean } | null, cols?: number | null, rows?: number | null, activity?: string | null, hint?: string | null, files?: PcFiles | null }[] }} PcState */
 
 /** A virtual terminal's kind (tab.virtual): another computer's. */
 export const PC_KIND = 'pc';
@@ -109,14 +112,17 @@ const watching = new Map();
 let lastLocal = null;
 
 /**
- * A computer's own workspace here, where its terminals open: not listed with this PC's (the tree lists them).
+ * One of a computer's workspaces, here: where its terminals open, each of its workspaces in a space of its own (not
+ * listed with this PC's; the tree lists them). Named and coloured as it is there.
  * @param {Pc} pc
+ * @param {string} wsId its workspace there
  * @returns {Workspace}
  */
-function spaceOf(pc) {
-  let ws = state.remoteSpaces.find(w => w.remote === pc.id);
+function spaceOf(pc, wsId) {
+  const there = stateOf(pc).workspaces.find(w => w.id === wsId);
+  let ws = state.remoteSpaces.find(w => w.remote === pc.id && w.remoteWs === wsId);
   if (!ws) {
-    ws = { id: `pc-${pc.id}`, name: pc.name, color: WORKSPACE_COLORS[0], cwd: null, focusId: null, root: null, remote: pc.id };
+    ws = { id: `pc-${pc.id}-${wsId}`, name: there?.name ?? pc.name, color: there?.color ?? WORKSPACE_COLORS[0], cwd: null, focusId: null, root: null, remote: pc.id, remoteWs: wsId };
     state.remoteSpaces.push(ws);
     renderWorkspace(ws);
   }
@@ -135,8 +141,8 @@ function showSpace(ws) {
  * @param {string} pane
  */
 function inFront(pc, pane) {
-  const ws = state.remoteSpaces.find(w => w.remote === pc.id);
-  return !!ws && state.activeId === ws.id && state.tabs.get(ws.focusId ?? '')?.virtual?.pane === pane;
+  const ws = state.remoteSpaces.find(w => w.remote === pc.id && w.id === state.activeId);
+  return !!ws && state.tabs.get(ws.focusId ?? '')?.virtual?.pane === pane;
 }
 
 /** A terminal's activity there (busy, waiting), as this PC's sidebar shows its own. @param {PcState['terminals'][number]} t */
@@ -186,7 +192,7 @@ const redraw = () => emit(EVENTS.computers);
 // Minimal hides the sidebar, so its dock lists the computers' workspaces too, with what the tree's rows and menus do.
 setDockWorkspaces(() => computerRows(pcs, {
   computer: id => pcs.find(pc => pc.id === id), stateOf, iconOf, open: openTerminal, inFront,
-  newWorkspace: newWorkspaceItem, newTerminal: newTerminalItem,
+  newWorkspace: newWorkspaceItem, newTerminal: newTerminalItem, showHere: showHereItem,
 }));
 
 /** Pairs with another computer: its address and the code it shows. */
@@ -219,11 +225,11 @@ export function addComputer() {
  * @param {string} pane
  */
 function openTerminal(pc, pane) {
-  const ws = spaceOf(pc);
-  showSpace(ws);
-  const open = [...state.tabs.values()].find(t => t.virtual?.kind === PC_KIND && t.virtual.client === pc.id && t.virtual.pane === pane);
-  if (open) return focusTab(open);
   const t = stateOf(pc).terminals.find(x => x.id === pane);
+  const open = [...state.tabs.values()].find(x => x.virtual?.kind === PC_KIND && x.virtual.client === pc.id && x.virtual.pane === pane);
+  const ws = open ? wsById(open.wsId) ?? spaceOf(pc, t?.ws ?? '') : spaceOf(pc, t?.ws ?? '');
+  showSpace(ws);
+  if (open) return focusTab(open);
   newTab({ wsId: ws.id, name: `${t?.title ?? 'Terminal'} · ${pc.name}`, virtual: { kind: PC_KIND, client: pc.id, pane, cols: t?.cols ?? START_SIZE.cols, rows: t?.rows ?? START_SIZE.rows, icon: t?.icon ?? null, prompts: !!t?.prompts } });
 }
 
@@ -466,9 +472,23 @@ onHost(HOST.pcRefused, m => showToast({ text: m.error, state: TOAST.failed }));
 onHost(HOST.pcList, m => {
   pcs = m.items;
   followTerminals();
+  followNames();
+  showAwaited();
   redraw();
 });
 onHost(HOST.pcAdded, () => {});
+
+/** Each computer's workspace here keeps the name and colour it has there, as they change. */
+function followNames() {
+  for (const ws of state.remoteSpaces) {
+    const pc = pcs.find(p => p.id === ws.remote);
+    const there = pc && stateOf(pc).workspaces.find(w => w.id === ws.remoteWs);
+    if (!there || (there.name === ws.name && there.color === ws.color)) continue;
+    ws.name = there.name;
+    ws.color = there.color;
+    emit(EVENTS.workspaces);
+  }
+}
 
 /**
  * Asks a computer to do something there; what it answers shows only when it refused.
@@ -478,6 +498,59 @@ onHost(HOST.pcAdded, () => {});
 async function manage(pc, args) {
   const answer = await request(PAGE.pcManage, { id: pc.id, args });
   if (answer?.error) showToast({ text: answer.error, state: TOAST.failed });
+  return answer;
+}
+
+/** Terminals asked for on computers from their empty workspaces here, shown here once each computer lists its own. */
+const waits = openWaits();
+
+/**
+ * What one of a computer's workspaces here offers to open (js/emptyworkspace.js): its shells, agents and hosts, or why
+ * none, and that workspace's folder there. A shell the computer found says no source, as this PC's do.
+ * @param {string} pcId
+ * @param {string} [wsId] its workspace there
+ * @returns {{ name: string, folder: string | null, places: PcPlace[], why: string | null }}
+ */
+export function computerOffer(pcId, wsId) {
+  const pc = pcs.find(p => p.id === pcId);
+  if (!pc) return { name: '', folder: null, places: [], why: null };
+  const s = stateOf(pc);
+  const there = s.workspaces.find(w => w.id === wsId);
+  const folder = there?.cwd ?? null;
+  if (!pc.online) return { name: pc.name, folder, places: [], why: `${pc.name} is offline.` };
+  // Closed there since it was shown here: nothing opens in it.
+  if (wsId && !there) return { name: pc.name, folder, places: [], why: `This workspace was closed on ${pc.name}.` };
+  const why = refusal(pc, s.opening) ?? null;
+  return { name: pc.name, folder, places: why ? [] : (s.places ?? []).map(p => ({ ...p, source: p.source || null })), why };
+}
+
+/**
+ * Opens a terminal on a computer, on one of its places, in one of its workspaces there, then shows it here (in that
+ * workspace's space).
+ * @param {string} pcId
+ * @param {string} placeId
+ * @param {string} wsId its workspace there
+ */
+export async function openThere(pcId, placeId, wsId) {
+  const pc = pcs.find(p => p.id === pcId);
+  if (!pc) return;
+  const opened = (await manage(pc, { action: MANAGE.open, profile: placeId, ws: wsId }))?.opened;
+  if (!opened) return;
+  waits.add(pc.id, opened);
+  showAwaited(); // its new state may have come before its answer
+}
+
+/** Shows each terminal asked for there once its computer lists it. */
+function showAwaited() {
+  /** @param {string} id */
+  const listed = id => {
+    const pc = pcs.find(p => p.id === id);
+    return pc?.online ? stateOf(pc).terminals.map(t => t.id) : [];
+  };
+  for (const w of waits.take(listed)) {
+    const pc = pcs.find(p => p.id === w.pc);
+    if (pc) openTerminal(pc, w.pane);
+  }
 }
 
 /**
@@ -542,6 +615,20 @@ function placesNow(pc, wsId) {
   return (stateOf(now).places ?? []).map(p => ({ label: p.name, action: () => { manage(now, { action: MANAGE.open, profile: p.id, ws: wsId }); } }));
 }
 
+/** The menu item that shows one of a computer's workspaces here. */
+const SHOW_HERE = 'Show here';
+
+/**
+ * Show here: the computer's workspace in front here, its empty page offering what the computer can open (in that
+ * workspace there) when none of its terminals is open here yet.
+ * @param {Pc} pc
+ * @param {string} wsId its workspace there
+ * @returns {MenuEntry}
+ */
+function showHereItem(pc, wsId) {
+  return { label: SHOW_HERE, icon: ICONS.monitor, action: () => showSpace(spaceOf(pc, wsId)) };
+}
+
 /**
  * New workspace on a computer: greyed, saying why, when it doesn't allow it.
  * @param {Pc} pc
@@ -551,6 +638,9 @@ function newWorkspaceItem(pc) {
   const why = refusal(pc, stateOf(pc).opening);
   return { label: `New workspace on ${pc.name}`, icon: ICONS.workspaces, disabled: !!why, title: why, action: () => { newWorkspaceThere(pc); } };
 }
+
+/** What Close on a computer closes there, as its menu item says it. */
+const CLOSING = Object.freeze({ workspace: 'workspace', terminal: 'terminal' });
 
 /**
  * Close on a computer: greyed, saying why, when it doesn't allow it.
@@ -607,15 +697,15 @@ function onTreeMenu(e) {
   else if (pcWorkspace) {
     const id = pcWorkspace.slice(pc.id.length + 1);
     const ws = s.workspaces.find(w => w.id === id);
-    if (ws) showMenu([newTerminalItem(pc, id), SEPARATOR, closeItem(pc, 'workspace', () => closeThere(pc, ws.name, s.terminals.filter(t => t.ws === id), { action: MANAGE.closeWorkspace, ws: id }))], at);
+    if (ws) showMenu([showHereItem(pc, id), newTerminalItem(pc, id), SEPARATOR, closeItem(pc, CLOSING.workspace, () => closeThere(pc, ws.name, s.terminals.filter(t => t.ws === id), { action: MANAGE.closeWorkspace, ws: id }))], at);
   } else {
     const t = s.terminals.find(x => x.id === pane);
-    if (t) showMenu([closeItem(pc, 'terminal', () => closeThere(pc, t.title, [t], { action: MANAGE.close, pane: t.id }))], at);
+    if (t) showMenu([closeItem(pc, CLOSING.terminal, () => closeThere(pc, t.title, [t], { action: MANAGE.close, pane: t.id }))], at);
   }
 }
 
 // The tree is in the sidebar's list once a computer is paired (before, Add a computer is in Discovered's menu).
-const list = byId('ws-list');
+const list = byId(WORKSPACE_LIST_ID);
 list.addEventListener('click', onTreeClick, true);
 list.addEventListener('contextmenu', onTreeMenu, true);
 
