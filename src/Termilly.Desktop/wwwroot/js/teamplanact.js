@@ -40,7 +40,7 @@ export function clickPlan(run, button, what, { draftOf, redraw }) {
   }
   if (what === PLAN_ACT.fromTodo) {
     const found = run.todo ? findTask(run.todo.task) : null;
-    if (found) openTodo(found.ref);
+    if (found) openTodo(found.ref, found.task.id);
     return true;
   }
   if (what === TEAM_ACTION.abort) {
