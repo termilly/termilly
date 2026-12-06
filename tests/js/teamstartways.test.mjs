@@ -73,9 +73,10 @@ globalThis.CSS = { escape: s => s };
 globalThis.ResizeObserver = class { observe() {} disconnect() {} };
 
 const js = '../../src/Termilly.Desktop/wwwroot/js/';
-const { state, on, EVENTS } = await import(`${js}store.js`);
+const { state, on, emit, EVENTS } = await import(`${js}store.js`);
 const { teams } = await import(`${js}teamstate.js`);
-const { beginStart, inputStart, clickStart, drawPickList } = await import(`${js}teamstart.js`);
+const { beginStart, inputStart, clickStart, drawPickList, openStart, startFormOf, START_SOURCE } = await import(`${js}teamstart.js`);
+await import(`${js}teampage.js`);
 const { runRowsHtml } = await import(`${js}teamrows.js`);
 const { MAKE, renderNewMenu } = await import(`${js}newmenu.js`);
 const { pageHtml } = await import(`${js}emptyworkspace.js`);
@@ -292,4 +293,69 @@ test("the palette's Start a team run asks for the workspace in front, once the p
   assert.deepEqual(asked, []);
   later[0]();
   assert.deepEqual(asked, [undefined]);
+});
+
+// openStart(ws, prefill): one way to open the start page filled in.
+const SAVED = { goal: 'Saved words', team: 'other', folder: 'D:/saved', branch: 'dev', check: 'make', tasks: ['k2'], files: ['D:/a.md'], issues: [ISSUE] };
+
+test('openStart with a bare workspace id opens the start page and keeps the form as it was', () => {
+  freshForm();
+  inputStart(input('tm-goal-box', 'Typed'), () => {});
+  press(rowOf('todo', 'k1'));
+  emit(EVENTS.startRun, ws.id);
+  assert.equal(state.teamPage?.start, ws.id);
+  assert.match(runRowsHtml(ws), /New team run/);
+  assert.equal(startFormOf().goal, 'Typed');
+  assert.deepEqual(startFormOf().tasks, ['k1']);
+});
+
+test('openStart with a prefill resets the form for the workspace and fills each field, and the row appears', () => {
+  freshForm();
+  inputStart(input('tm-goal-box', 'Old words'), () => {});
+  press(rowOf('todo', 'k1'));
+  emit(EVENTS.startRun, { workspace: ws.id, prefill: { goal: 'New words', files: ['D:/b.md'], tasks: ['k2'], issues: [ISSUE], team: 'other' } });
+  assert.equal(state.teamPage?.start, ws.id);
+  assert.match(runRowsHtml(ws), /New team run/);
+  assert.deepEqual(startFormOf(), { ws: ws.id, goal: 'New words', team: 'other', folder: FOLDER, branch: '', check: '', show: false, files: ['D:/b.md'], tasks: ['k2'], issues: [7] });
+});
+
+test('a prefill without a field leaves that field empty, not what the form had', () => {
+  freshForm();
+  typed('branch', 'old');
+  press(rowOf('todo', 'k1'));
+  emit(EVENTS.startRun, { workspace: ws.id, prefill: { files: ['D:/c.md'] } });
+  const form = startFormOf();
+  assert.deepEqual([form.branch, form.goal, form.tasks, form.issues, form.files], ['', '', [], [], ['D:/c.md']]);
+});
+
+test('a saved goal fills the words, the team, folder, branch, check and every source', () => {
+  freshForm();
+  emit(EVENTS.startRun, { workspace: ws.id, prefill: { saved: SAVED } });
+  assert.deepEqual(startFormOf(), { ws: ws.id, goal: 'Saved words', team: 'other', folder: 'D:/saved', branch: 'dev', check: 'make', show: false, files: ['D:/a.md'], tasks: ['k2'], issues: [7] });
+});
+
+test('explicit prefill fields win over the saved goal under them', () => {
+  freshForm();
+  emit(EVENTS.startRun, { workspace: ws.id, prefill: { saved: SAVED, goal: 'Own', tasks: ['k1'] } });
+  const form = startFormOf();
+  assert.deepEqual([form.goal, form.tasks, form.team, form.files], ['Own', ['k1'], 'other', ['D:/a.md']]);
+});
+
+test('openStart called directly fills the form for the workspace id and names its sources', () => {
+  freshForm();
+  openStart(ws.id, { tasks: ['k3'] });
+  assert.deepEqual(startFormOf().tasks, ['k3']);
+  assert.deepEqual(Object.keys(START_SOURCE).sort(), ['files', 'issues', 'saved', 'todo']);
+});
+
+test('a prefilled open drops the earlier team and terminals switch, but a bare open keeps them', () => {
+  freshForm();
+  inputStart({ classList: { contains: c => c === 'tm-team-pick' }, value: 'other', dataset: {} }, () => {});
+  press(target({ '[data-tm-field="show"]': {} }));
+  assert.deepEqual([startFormOf().team, startFormOf().show], ['other', true]);
+  emit(EVENTS.startRun, ws.id);
+  assert.deepEqual([startFormOf().team, startFormOf().show], ['other', true]);
+  emit(EVENTS.startRun, { workspace: ws.id, prefill: { files: ['D:/d.md'] } });
+  // The page shows the first team when none is set: the default.
+  assert.deepEqual([startFormOf().team, startFormOf().show], [TEAM, false]);
 });

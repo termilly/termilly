@@ -12,7 +12,7 @@ import { detach, closeWindow, focusWindow, isDetached, setWindowTitle } from './
 import { loadTeams, runById, workspaceOfRun } from './teamstate.js';
 import { drawRun, clickRun, keepDraft, pickFinish, runTopHtml, PAGE_ACT } from './teamrun.js';
 import { RUN_STATE } from './constants.js';
-import { drawStart, clickStart, inputStart, drawPickList, startTopHtml } from './teamstart.js';
+import { drawStart, clickStart, inputStart, drawPickList, startTopHtml, openStart as fillStart } from './teamstart.js';
 import { showMember } from './teamterminals.js';
 import { focusRunWindow } from './teamrunwindows.js';
 import { makeRunPage } from './teamrunview.js';
@@ -181,9 +181,13 @@ on(EVENTS.teamTab, (/** @type {Tab} */ tab) => {
 });
 
 on(EVENTS.openRun, (/** @type {string} */ run) => openRun(run));
-on(EVENTS.startRun, (/** @type {string | undefined} */ workspace) => {
+// A bare workspace id (or none: the one in front) opens the page as it was; { workspace, prefill } opens it filled in.
+on(EVENTS.startRun, (/** @type {string | { workspace?: string, prefill?: import('./teamstart.js').StartPrefill } | undefined} */ detail) => {
+  const { workspace, prefill } = typeof detail === 'object' ? detail : { workspace: detail, prefill: undefined };
   const ws = workspace ?? state.activeId;
-  if (ws) openStart(ws);
+  if (!ws) return;
+  fillStart(ws, prefill);
+  openStart(ws);
 });
 on(EVENTS.teams, () => render(true));
 // A run's workspace was closed, or the one a run is being started in: the page has nothing to show.
