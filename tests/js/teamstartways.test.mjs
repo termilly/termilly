@@ -119,7 +119,7 @@ const typed = (field, value) => inputStart(input('', value, field), () => {});
 /** What the page's menu openers were asked to show. @type {{ menu: any[], anchor: any }[]} */
 const menus = [];
 let pickOpened = 0;
-const press = (what) => clickStart(what, { redraw() {}, openRun: id => opened.push(id), ws, openMenu: (items, anchor) => menus.push({ menu: items, anchor }), openPick: () => { pickOpened++; } });
+const press = (what) => clickStart(what, { redraw() {}, openRun: id => opened.push(id), ws, openMenu: (items, anchor) => { menus.push({ menu: items, anchor }); }, openPick: () => { pickOpened++; } });
 /** @type {string[]} */
 const opened = [];
 const settle = async () => { for (let i = 0; i < 20; i++) await new Promise(r => setImmediate(r)); };
@@ -486,6 +486,7 @@ test('a run of only a file starts with its title from the file name, and makes i
 
 test('Add > Saved goal lists the saved goals, and one opens the start page filled in', () => {
   freshForm();
+  savedGoals.loaded = true;
   savedGoals.list = [{ id: 's1', name: 'Bump dependencies', goal: 'Saved words', files: ['D:/a.md'], tasks: ['k2'], issues: [], teamId: 'other', folder: 'D:/saved', branch: 'dev', check: 'make' }];
   menus.length = 0;
   press(actOf('add'));
@@ -498,6 +499,7 @@ test('Add > Saved goal lists the saved goals, and one opens the start page fille
 test('with no saved goal the Saved goal entry says so', () => {
   freshForm();
   savedGoals.list = [];
+  savedGoals.loaded = true;
   menus.length = 0;
   press(actOf('add'));
   itemNamed('Saved goal').action();
@@ -564,7 +566,7 @@ test('the open issue list is drawn again when a slow first answer arrives, in th
     // The page's redraw replaces main, and the Add button with it: the open list must not cause one.
     const anchor = { isConnected: true, closest: () => null };
     let pageDrawn = 0;
-    const then = { redraw() { pageDrawn++; anchor.isConnected = false; }, openRun() {}, ws, openMenu: (items, at) => menus.push({ menu: items, anchor: at }), openPick: at => openPickList(at, ws, then) };
+    const then = { redraw() { pageDrawn++; anchor.isConnected = false; }, openRun() {}, ws, openMenu: (items, at) => { menus.push({ menu: items, anchor: at }); }, openPick: at => openPickList(at, ws, then) };
     menus.length = 0;
     clickStart({ closest: selector => (selector === '[data-tm-start]' ? { dataset: { tmStart: 'add' }, ...anchor, closest: () => null } : null), dataset: {} }, then);
     menus.at(-1).anchor.isConnected = true;
@@ -582,9 +584,10 @@ test('the open issue list is drawn again when a slow first answer arrives, in th
 
 test('Add > Saved goal draws the page again when its files lines arrive, and keeps a file that is gone', async () => {
   freshForm();
+  savedGoals.loaded = true;
   savedGoals.list = [{ id: 's2', name: 'With files', goal: 'G', files: [`${FOLDER}/docs/plan.md`, `${FOLDER}/missing.md`], tasks: [], issues: [], teamId: 'other', folder: FOLDER, branch: '', check: '' }];
   let drawn = 0;
-  const then = { redraw() { drawn++; }, openRun() {}, ws, openMenu: (items, anchor) => menus.push({ menu: items, anchor }), openPick() {} };
+  const then = { redraw() { drawn++; }, openRun() {}, ws, openMenu: (items, anchor) => { menus.push({ menu: items, anchor }); }, openPick() {} };
   menus.length = 0;
   held = [];
   clickStart(actOf('add'), then);
@@ -632,7 +635,7 @@ function openIssueListOn(page) {
   popup.querySelector = selector => (selector === '.tm-pick-list' ? list : element());
   const make = globalThis.document.createElement;
   globalThis.document.createElement = () => popup;
-  const then = { redraw: page.redraw, openRun() {}, ws, openMenu: (items, anchor) => menus.push({ menu: items, anchor }), openPick: anchor => openPickList(anchor, ws, then) };
+  const then = { redraw: page.redraw, openRun() {}, ws, openMenu: (items, anchor) => { menus.push({ menu: items, anchor }); }, openPick: anchor => openPickList(anchor, ws, then) };
   menus.length = 0;
   clickStart(page.add, then);
   itemNamed('GitHub issue').action();
@@ -648,23 +651,26 @@ test('with the issue list open, the first issue answer, a file drop, a saved goa
   openStart(ws.id, { files: [`${FOLDER}/docs/plan.md`, `${FOLDER}/missing.md`] }, page.redraw);
   const open = openIssueListOn(page);
   try {
-    const placedOpen = page.placed;
     void dropStart([`${FOLDER}/docs/other.md`], page.redraw);
-    release();
-    await settle();
-    assert.match(open.list.innerHTML, /#7 Bug/);
-    assert.ok(page.placed > placedOpen, 'the list was placed against the button again');
-    const chips = page.chips;
-    assert.ok(chips.includes('<span>docs/plan.md</span><span class="tm-chip-sub">3 lines</span>'), chips);
-    assert.ok(chips.includes('<span>docs/other.md</span><span class="tm-chip-sub">3 lines</span>'), chips);
-    assert.ok(chips.includes('<span>missing.md</span><span class="ic">'), 'the missing file stays, with no count');
-
-    // The teams changed: the page is drawn again, and the button the list hangs from is still the one in it.
+    // The teams changed while the host's answers are still on their way: the page is drawn again, the button kept.
     const drawsBefore = page.draws;
     page.redraw();
     assert.equal(page.draws, drawsBefore + 1);
     assert.equal(page.add, anchor);
     assert.equal(anchor.isConnected, true);
+    const placedOpen = page.placed;
+    release();
+    await settle();
+    assert.match(open.list.innerHTML, /#7 Bug/);
+    assert.ok(page.placed > placedOpen, 'the list was placed against the retained button again');
+    const chips = page.chips;
+    assert.ok(chips.includes('<span>docs/plan.md</span><span class="tm-chip-sub">3 lines</span>'), chips);
+    assert.ok(chips.includes('<span>docs/other.md</span><span class="tm-chip-sub">3 lines</span>'), chips);
+    assert.ok(chips.includes('<span>missing.md</span><span class="ic">'), 'the missing file stays, with no count');
+
+    assert.equal(page.add, anchor);
+    assert.equal(anchor.isConnected, true);
+    assert.equal(page.draws, drawsBefore + 1, 'the answers drew nothing of the page');
   } finally {
     open.restore();
   }
@@ -692,4 +698,18 @@ test('with no list open, an answer from the host draws the page', async () => {
   const before = page.draws;
   await dropStart([`${FOLDER}/a.md`], page.redraw);
   assert.equal(page.draws, before + 1);
+});
+
+test('Saved goal picked before the host has sent the goals shows Loading, then the goals when they arrive', () => {
+  freshForm();
+  savedGoals.loaded = false;
+  savedGoals.list = [];
+  menus.length = 0;
+  press(actOf('add'));
+  itemNamed('Saved goal').action();
+  assert.deepEqual(menuOf().map(e => [e.label, e.disabled]), [['Loading', true]]);
+  savedGoals.list = [{ id: 's3', name: 'Late goal', goal: 'G', files: [], tasks: [], issues: [], teamId: 'other', folder: FOLDER, branch: '', check: '' }];
+  savedGoals.loaded = true;
+  emit(EVENTS.savedGoals);
+  assert.deepEqual(menuOf().map(e => e.label), ['Late goal']);
 });

@@ -4,9 +4,9 @@
 // folder, the branch and the check that must pass before a task is accepted. A goal only written becomes a To do task too,
 // so every run has one home, its plan shown there as steps.
 
-import { emit, EVENTS } from './store.js';
+import { emit, on, EVENTS } from './store.js';
 import { escapeHtml, cssColor, ICONS } from './ui.js';
-import { dropdown } from './popups.js';
+import { dropdown, isOpen } from './popups.js';
 import { findTask } from './todo.js';
 import { teams } from './teamstate.js';
 import { iconHtml, TEAM_ICON } from './teamviews.js';
@@ -59,6 +59,8 @@ const FIELD = Object.freeze({ folder: 'folder', branch: 'branch', check: 'check'
 const ACT = Object.freeze({ start: 'start', editTeams: 'editTeams', unpick: 'unpick', add: 'add' });
 /** The Add button in the goal's bar. */
 const ADD_BUTTON = '.tm-add-button';
+/** Said in the Saved goal menu until the host has sent the goals. */
+const LOADING = 'Loading';
 /** Said in the Add menu when nothing is saved yet. */
 const NO_SAVED_GOALS = 'No saved goals';
 
@@ -197,7 +199,7 @@ function toggle(kind, id) {
  * element, openPick the To do or issue list in the Add menu's place.
  * @param {HTMLElement} target
  * @param {{ redraw: () => void, openRun: (id: string) => void, ws: Workspace,
- *   openMenu: (items: import('./popups.js').MenuEntry[], anchor: HTMLElement) => void, openPick: (anchor: HTMLElement) => void }} then
+ *   openMenu: (items: import('./popups.js').MenuEntry[], anchor: HTMLElement) => HTMLElement | void, openPick: (anchor: HTMLElement) => void }} then
  */
 export function clickStart(target, then) {
   const row = /** @type {HTMLElement | null} */ (target.closest('[data-tm-pick]'));
@@ -241,8 +243,28 @@ function openAdd(anchor, then) {
     [ADD_KIND.file]: () => void forDraft(pickMarkdown(), then.redraw),
     [ADD_KIND.todo]: pick(START_SOURCE.todo),
     [ADD_KIND.issues]: pick(START_SOURCE.issues),
-    [ADD_KIND.saved]: () => then.openMenu(savedGoalItems(then), anchor),
+    [ADD_KIND.saved]: () => openSaved(anchor, then),
   }), anchor);
+}
+
+/** What shows the saved goals once the host has sent them, when Saved goal was picked before it had. @type {(() => void) | null} */
+let savedWaiting = null;
+on(EVENTS.savedGoals, () => {
+  const show = savedWaiting;
+  savedWaiting = null;
+  show?.();
+});
+
+/**
+ * The Saved goal entry: its menu, or a waiting one that becomes the menu when the host sends the goals (a cold start).
+ * @param {HTMLElement} anchor
+ * @param {Parameters<typeof clickStart>[1]} then
+ */
+function openSaved(anchor, then) {
+  if (savedGoals.loaded) return void then.openMenu(savedGoalItems(then), anchor);
+  const waiting = then.openMenu([{ label: LOADING, icon: ICONS.star, disabled: true }], anchor);
+  // Only while that menu is still the one open: it may have been closed for something else.
+  savedWaiting = () => { if (!waiting || isOpen(waiting)) then.openMenu(savedGoalItems(then), anchor); };
 }
 
 /** The saved goals as menu entries: one opens the start page filled in. @param {Parameters<typeof clickStart>[1]} then */
