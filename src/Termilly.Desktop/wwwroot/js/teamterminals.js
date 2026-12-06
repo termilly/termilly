@@ -9,7 +9,8 @@ import { state, on, emit, newId, defaultProfile, runningAgent, sourceOf, EVENTS 
 import { newTab, closeTab, moveTab, lendLayer, rehomeTab } from './panes.js';
 import { commandLine } from './quoting.js';
 import { beforeEnter } from './enterwait.js';
-import { PROFILE_ICON, PROFILE_SOURCE, TEAM_AGENT, TEAM_ACTION } from './constants.js';
+import { PROFILE_ICON, PROFILE_SOURCE, TEAM_ACTION } from './constants.js';
+import { agentWords } from './teamagentwords.js';
 import { teamAction, TEAM_ID } from './teamstate.js';
 import { showToast, TOAST } from './toasts.js';
 
@@ -17,8 +18,6 @@ import { showToast, TOAST } from './toasts.js';
 const TEAM_ENV = 'TERMILLY_TEAM';
 const PASTE = Object.freeze({ start: '\x1b[200~', end: '\x1b[201~' });
 const SPACE_COLOR = '#5ec4b6';
-/** The agents' own flags a member starts with. */
-const FLAG = Object.freeze({ claudeModel: '--model', codexModel: '-m', codexSandbox: '--sandbox', readOnly: 'read-only', plan: '--permission-mode', planMode: 'plan', resume: '--resume', codexResume: 'resume' });
 
 /**
  * A run's workspace: its shown terminals, or its hidden ones; made when first needed.
@@ -40,20 +39,6 @@ export function teamSpace(run, shown) {
  * @param {string} member
  */
 export const memberTab = (run, member) => [...state.tabs.values()].find(t => t.team?.run === run && t.team.member === member) ?? null;
-
-/**
- * The words that start a member's agent: its model, read-only for the Reviewer, its session resumed when there's one,
- * and its brief as the first prompt (one line: PowerShell 5.1 breaks an argument at a double quote, so it has none).
- * @param {{ agent: string, model: string, readOnly: boolean, prompt: string, resume: string | null }} m
- */
-function agentWords({ agent, model, readOnly, prompt, resume }) {
-  const text = prompt.replace(/\s*\r?\n\s*/g, ' ').replaceAll('"', "'");
-  if (agent === TEAM_AGENT.codex) {
-    const flags = [...(model ? [FLAG.codexModel, model] : []), ...(readOnly ? [FLAG.codexSandbox, FLAG.readOnly] : [])];
-    return resume ? [TEAM_AGENT.codex, FLAG.codexResume, ...flags, resume, text] : [TEAM_AGENT.codex, ...flags, text];
-  }
-  return [TEAM_AGENT.claude, ...(model ? [FLAG.claudeModel, model] : []), ...(readOnly ? [FLAG.plan, FLAG.planMode] : []), ...(resume ? [FLAG.resume, resume] : []), text];
-}
 
 /**
  * The shell a member starts in: the default one when it's a shell on this computer, else the first that is. Its worktree
