@@ -63,7 +63,7 @@ internal sealed class TeamsHandler(PageChannel page, TeamEngine engine, ITeamDef
             try
             {
                 var todo = m.TodoTask is { Length: > 0 } t ? new RunTodo(t, m.TodoOwner) : null;
-                var run = engine.Start(new RunStart(m.TeamId, m.Goal, m.Folder, m.BaseBranch, m.Check, m.Show, todo, Workspace: m.Workspace, Also: m.AlsoTasks, Title: m.TodoTitle ?? ""));
+                var run = engine.Start(new RunStart(m.TeamId, m.Goal, m.Folder, m.BaseBranch, m.Check, m.Show, todo, Workspace: m.Workspace, Also: m.AlsoTasks, Title: m.TodoTitle ?? "", Files: m.Files));
                 page.Post(new ToPage.TeamStarted(m.RequestId, run.Id, null));
             }
             catch (Exception e) when (e is TeamRuleException or IOException)

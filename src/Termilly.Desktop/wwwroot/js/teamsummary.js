@@ -10,8 +10,8 @@ import { agentBadge, iconHtml } from './teamviews.js';
 import { summaryActivityHtml, timeOf, ACT_FILTER } from './teamactivity.js';
 import { resolveHtml, mergeHeld } from './teamresolve.js';
 
-/** What a click in the summary does besides TEAM_ACTION: add something noticed to To do, open the pull request. */
-export const SUMMARY_ACT = Object.freeze({ addTodo: 'addTodo', openPr: 'openPr' });
+/** What a click in the summary does besides TEAM_ACTION: add something noticed to To do, open the pull request, show a Markdown file. */
+export const SUMMARY_ACT = Object.freeze({ addTodo: 'addTodo', openPr: 'openPr', openFile: 'openFile' });
 /** The choice inputs' data-tm-fin names, as FinishChoice's fields. */
 export const FIN_FIELD = Object.freeze({ changes: 'changes', removeWorktrees: 'removeWorktrees', deleteBranches: 'deleteBranches', tickTodo: 'tickTodo', saveSummary: 'saveSummary' });
 /** Where a saved summary goes (C#: TeamEngine.SummaryFolder). */
@@ -55,7 +55,7 @@ const ACTIVITY_FOLDED = Object.freeze({ folded: true, filter: ACT_FILTER.all });
 export function summaryHtml(run, choice, activity = ACTIVITY_FOLDED) {
   const summary = /** @type {import('./teamstate.js').RunSummary} */ (run.summary);
   return `<div class="tm-sum"><div class="tm-sum-left"><div class="tm-sum-main">${verdictHtml(summary)}
-      <div class="tm-sum-lab">The goal</div><div class="tm-sum-goal">${escapeHtml(run.goal)}</div>
+      <div class="tm-sum-lab">The goal</div><div class="tm-sum-goal">${escapeHtml(run.asked || run.goal)}</div>${filesHtml(run)}
       ${statsHtml(run, summary)}
       <div class="tm-sum-lab">What was done</div>${run.tasks.map(t => taskHtml(run, t, summary)).join('')}
       ${checksHtml(run)}${noticedHtml(summary)}${costHtml(run)}</div>${summaryActivityHtml(run, activity)}</div>
@@ -200,4 +200,14 @@ export function goalDetailsHtml(run) {
     <span class="tm-goal-sub">Read the summary, then finish the run</span></div>
     ${summary.text ? `<div class="tm-goal-text">${escapeHtml(summary.text)}</div>` : ''}<div class="tm-goal-nums">${numbers.map(n => `<span>${n}</span>`).join('')}</div>
     <div class="tm-goal-where">${iconHtml(ICONS.git)}<span>On ${escapeHtml(run.teamBranch)}. ${merges}Nothing is pushed.</span></div>`;
+}
+
+/**
+ * The Markdown files picked for the run, each a link to the file.
+ * @param {import('./teamstate.js').TeamRun} run
+ */
+function filesHtml(run) {
+  const files = run.files ?? [];
+  return files.length ? `<div class="tm-sum-picked">${files.map(path =>
+    `<button class="btn small" data-tm="${SUMMARY_ACT.openFile}" data-path="${escapeHtml(path)}" title="${escapeHtml(path)}">${escapeHtml(path.split(/[\\/]/).pop() ?? path)}</button>`).join('')}</div>` : '';
 }

@@ -80,6 +80,7 @@ internal static class Composition
         .AddSingleton<ITeamGit, TeamGit>()
         .AddSingleton<ITeamFinish, TeamFinishGit>()
         .AddSingleton<ITeamTodo, TeamTodo>()
+        .AddSingleton<ITeamFiles, TeamFiles>()
         .AddSingleton<TeamEngine>()
         .AddSingleton<TeamApi>()
         .AddSingleton<IAgentListener, TeamAgentListener>()

@@ -344,6 +344,10 @@ function clickSummary(run, button, what) {
     teamAction(run.id, what, { finish: choiceOf(run) }).catch(failed);
     return true;
   }
+  if (what === SUMMARY_ACT.openFile) {
+    send(PAGE.openPath, { path: button.dataset.path });
+    return true;
+  }
   if (what === SUMMARY_ACT.openPr) {
     send(PAGE.openUrl, { url: button.dataset.url });
     return true;

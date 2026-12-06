@@ -75,9 +75,11 @@ internal static partial class Mcp
     private static IEnumerable<JsonNode> StartTools()
     {
         yield return Tool(TeamToolNames.ListTeams, "Lists the user's agent teams in Termilly (a team plans, builds and reviews a goal together): name, id and members.", Properties());
+        var start = Properties((ApiFields.Team, Types.String, "The team's name or id, from list_teams"), (ApiFields.Goal, Types.String, "What to build and how to tell it's done, with what you know"),
+            (ApiFields.Folder, Types.String, "The git repository it works in: usually your working folder, as a full path"));
+        start[ApiFields.Files] = ListOf(Types.String, "Markdown files (full paths) whose text is added to the goal when the run starts");
         yield return Tool(TeamToolNames.StartTeam, NeedsTyping + "Starts one of the user's agent teams on a goal, only when the user asks for it (\"use the Full team to build this\"). The plan (the Orchestrator's, or for a team without one the goal itself) waits for the user's OK on the run's page in Termilly; each task is built in its own worktree, reviewed, and accepted into a team branch when the user says. Put everything you discussed that it needs into the goal.",
-            Properties((ApiFields.Team, Types.String, "The team's name or id, from list_teams"), (ApiFields.Goal, Types.String, "What to build and how to tell it's done, with what you know"),
-                (ApiFields.Folder, Types.String, "The git repository it works in: usually your working folder, as a full path")), [ApiFields.Team, ApiFields.Goal, ApiFields.Folder]);
+            start, [ApiFields.Team, ApiFields.Goal, ApiFields.Folder]);
     }
 
     /// <summary>

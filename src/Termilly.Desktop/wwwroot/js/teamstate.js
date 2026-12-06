@@ -33,7 +33,7 @@ import { runHolding, runHoldingTask } from './todolock.js';
  * @typedef {{ id: string, teamId: string, team: TeamDefinition, goal: string, name: string, folder: string, baseBranch: string,
  *   teamBranch: string, landingFolder: string, check: string, state: string, showTerminals: boolean, tasks: RunTask[], members: RunMember[],
  *   inbox: InboxItem[], messages: TeamMessage[], planNote: string, planLeftOut?: string[], planQuestions?: PlanQuestion[], cost: number, started: string,
- *   todo: { task: string, owner: string | null } | null, title?: string, alsoTodo: string[], workspace: string | null, checkedAt?: string | null,
+ *   todo: { task: string, owner: string | null } | null, title?: string, asked?: string, files?: string[], alsoTodo: string[], workspace: string | null, checkedAt?: string | null,
  *   summary?: RunSummary | null, finish?: RunFinish | null, resolve?: RunResolve | null }} TeamRun
  */
 

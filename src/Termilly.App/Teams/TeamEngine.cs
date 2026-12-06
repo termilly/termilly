@@ -8,9 +8,10 @@ namespace Termilly.Desktop.Teams;
 /// <param name="AskPlan">The plan waits for your OK whatever the team says (a run an agent started).</param>
 /// <param name="Workspace">The workspace it was started in.</param>
 /// <param name="Also">The other To do tasks picked for it, besides the one its plan shows in.</param>
+/// <param name="Files">Markdown files whose text is added to the goal when the run starts.</param>
 internal sealed record RunStart(
     string TeamId, string Goal, string Folder, string BaseBranch, string Check, bool Show, RunTodo? Todo, bool AskPlan = false,
-    string? Workspace = null, IReadOnlyList<string>? Also = null, string Title = "")
+    string? Workspace = null, IReadOnlyList<string>? Also = null, string Title = "", IReadOnlyList<string?>? Files = null)
 {
     /// <summary>Every To do task the run takes: the one its plan shows in, then the others.</summary>
     public IReadOnlyList<string> TodoTasks => [.. Todo is { } home ? new[] { home.Task } : [], .. Also ?? []];
@@ -23,7 +24,7 @@ internal sealed record RunStart(
 /// </summary>
 internal sealed partial class TeamEngine(
     ITeamDefinitions teams, ITeamRuns runs, ITeamTerminals terminals, ITeamGit git, ITeamView view, ITeamTodo todo, TimeProvider clock,
-    ITeamFinish finish, ITeamBackgroundWork background)
+    ITeamFinish finish, ITeamBackgroundWork background, ITeamFiles files)
 {
     /// <summary>
     /// A builder whose turn ended while a background command ran is woken when it ends; one still quiet this long after
@@ -90,7 +91,7 @@ internal sealed partial class TeamEngine(
         var teamBranch = $"{TeamBranchPrefix}{Worktrees.BranchName(name).ToLowerInvariant()}-{id[..4]}";
         var run = new TeamRun
         {
-            Id = id, TeamId = team.Id, Team = team, Goal = start.Goal.Trim(), Title = start.Title.Trim(), Name = name, Folder = start.Folder, BaseBranch = baseBranch,
+            Id = id, TeamId = team.Id, Team = team, Goal = TeamGoal.WithFiles(start.Goal, start.Folder, start.Files ?? [], files), Asked = start.Files is { Count: > 0 } ? start.Goal.Trim() : "", Files = TeamGoal.Paths(start.Files), Title = start.Title.Trim(), Name = name, Folder = start.Folder, BaseBranch = baseBranch,
             TeamBranch = teamBranch, Check = start.Check.Trim(), ShowTerminals = start.Show, Todo = start.Todo, Started = clock.GetUtcNow(),
             AlsoTodo = [.. start.Also ?? []], Workspace = start.Workspace,
             Members = MembersOf(team, start.Show),

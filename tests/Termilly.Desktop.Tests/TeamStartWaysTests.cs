@@ -104,7 +104,7 @@ public sealed class TeamStartWaysTests
     public TeamStartWaysTests()
     {
         var teams = new Teams();
-        _engine = new TeamEngine(teams, _runs, new Terminals(), new Git(), _quiet, _quiet, TimeProvider.System, null!, _quiet);
+        _engine = new TeamEngine(teams, _runs, new Terminals(), new Git(), _quiet, _quiet, TimeProvider.System, null!, _quiet, new TeamFiles());
         new TeamsHandler(new PageChannel(_sink), _engine, teams).Register(_router);
     }
 
@@ -151,6 +151,24 @@ public sealed class TeamStartWaysTests
         Assert.Equal(["b", "c"], run.AlsoTodo);
         Assert.Equal("w1", run.Workspace);
         Assert.Equal(BuiltInTeams.FullId, run.TeamId);
+    }
+
+    [Fact]
+    public void The_page_sends_files_with_null_and_empty_entries_and_the_run_keeps_only_real_paths_with_notes_for_the_rest()
+    {
+        var payload = JsonNode.Parse("""
+            {"type":"team:start","requestId":"r9","teamId":"full-team","goal":"Do it","folder":"D:/repo","files":[null,"","D:/repo/gone.md"]}
+            """)!;
+        payload["teamId"] = BuiltInTeams.FullId;
+        _router.Dispatch(JsonSerializer.SerializeToElement(payload, PageChannel.Json), null);
+
+        var answer = Started("r9");
+        Assert.Equal(JsonValueKind.Null, answer.GetProperty("error").ValueKind);
+        var run = Assert.Single(_runs.All());
+        Assert.Equal(["D:/repo/gone.md"], run.Files);
+        Assert.Equal(3, run.Goal.Split("This file could not be read when the run started.").Length - 1);
+        Assert.Contains("## (no path)", run.Goal);
+        Assert.Equal("Do it", run.Asked);
     }
 
     [Fact]
