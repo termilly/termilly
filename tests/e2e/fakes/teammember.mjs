@@ -2,7 +2,7 @@
 // A fake agent team member (tests/e2e/teams.e2e.mjs): started by fakes/agent.mjs in a member's terminal (TERMILLY_TEAM
 // set), it plays its role from its brief, as a real agent would through Termilly's team tools and hooks: it calls the
 // team API over Termilly's pipe as its terminal, and sends Stop when its turn ends. Lines Termilly types into it (an
-// answer, a review's findings, "every task has landed") start its next turn.
+// answer, a review's findings, "every task is accepted") start its next turn.
 import { connect } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -61,8 +61,8 @@ async function turn(brief, first) {
   await working();
   if (/You are the Orchestrator/.test(brief) && first) {
     await call('team_plan', { plan: [{ title: 'Write task one' }, { title: 'Write task two', after: [1] }], note: 'Two small tasks.' });
-  } else if (/Every task has landed/.test(brief)) {
-    await call('team_done', { summary: 'Both tasks landed.' });
+  } else if (/Every task is accepted/.test(brief)) {
+    await call('team_done', { summary: 'Both tasks are done.' });
   } else if (/You are a builder/.test(brief) || /came back/.test(brief)) {
     const n = Number(/#(\d+)/.exec(brief)?.[1] ?? 1);
     rounds.set(n, (rounds.get(n) ?? 0) + 1);
