@@ -26,6 +26,7 @@ import { planCopy, planInto } from './copyto.js';
 import { JOB_KIND, FILE_MANAGER, BIN, newRequestId, startJob, expectJob } from './filejobs.js';
 import { systemClipboard } from './sysclipboard.js';
 import { entryIconHtml, opensInNotepad } from './fileicons.js';
+import { fileStartItems } from './teamstartentry.js';
 import { openInNotepad } from './notepad.js';
 import { SIDEBAR_DOCK } from './sidebardock.js';
 import { isAgentProfile } from './newkinds.js';
@@ -899,6 +900,7 @@ function itemMenu(v, r) {
   const open = e.isDirectory ? [{ label: v.open.has(r.path) ? 'Close folder' : 'Open', icon: ICONS.folder, action: () => toggle(r.path) }]
     : v.server ? [] : [
       ...(notepadReaches(v) && opensInNotepad(e.name) ? [{ label: 'Open in Notepad', action: () => openFile(v, r.path, e.name) }] : []),
+      ...fileStartItems(r.path, v.tab.wsId),
       { label: 'Preview', action: () => showChange(v.tab, r.path) },
       { label: 'Open in its app', action: () => operate(JOB_KIND.open, [{ name: e.name, fields: { op: FILE_OP.open, path: r.path } }]) },
     ];

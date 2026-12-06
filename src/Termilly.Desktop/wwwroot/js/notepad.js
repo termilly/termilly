@@ -19,6 +19,7 @@ import { copyOut as copyFrom, textBoxMenu } from './textmenu.js';
 import { dockPanel, NOTEPAD_DOCK } from './dockpanel.js';
 import { padView, NP_FONT } from './notepadview.js';
 import { addToTodoItem } from './todomenu.js';
+import { fileStartItems } from './teamstartentry.js';
 import { VIEW_DEFAULTS, CARRIED_VIEWS, viewOf, markdownForFile, mdViewOf, setMdView, MD_VIEW, previewWhenMarkdown } from './notepadviews.js';
 import { padPreview } from './notepadpreview.js';
 import { formatRow } from './notepadformat.js';
@@ -616,6 +617,7 @@ tabsEl.addEventListener('contextmenu', e => {
   e.preventDefault();
   const path = page.path;
   showMenu([
+    ...fileStartItems(path, /** @type {string} */ (state.activeId)),
     {
       label: 'Copy path', icon: ICONS.copy, disabled: !path, title: path ? path : 'Not saved to a file yet',
       action: () => {
