@@ -29,7 +29,7 @@ import { tabProjectHtml, openPort, repoOf } from './gitstatus.js';
 import { openNewWorkspace } from './newworkspace.js';
 import { SETTING_VALUES } from './constants.js';
 import { TEAM_ICON } from './teamviews.js';
-import { byId, find, targetOf, dragPointer, showError, MOUSE_OVER, CRUMB_ID } from './dom.js';
+import { byId, find, targetOf, dragPointer, showError, MOUSE_OVER, CRUMB_ID, WORKSPACE_LIST_ID } from './dom.js';
 import { RENAME_INPUT_CLASS, RENAME_IN, shownName } from './rename.js';
 import { backgroundMenuItem } from './workspacebackground.js';
 import { runRowsHtml, waitingIn, onRunClick, onRunMenu, pageInFront, runInFront } from './teamrows.js';
@@ -59,7 +59,7 @@ const COLLAPSED = 'collapsed';
 const RESIZING = 'resizing-sidebar';
 
 const sidebar = byId('sidebar');
-const list = byId('ws-list');
+const list = byId(WORKSPACE_LIST_ID);
 const rail = byId('ws-rail');
 const flyout = byId('ws-flyout');
 // In the sidebar header, and atop the icon rail.

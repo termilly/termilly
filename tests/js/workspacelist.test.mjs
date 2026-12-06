@@ -37,6 +37,7 @@ function actions(now = [laptop, away]) {
     inFront: (_, pane) => pane === 't3',
     newWorkspace: pc => ({ label: `New workspace on ${pc.name}` }),
     newTerminal: (_, wsId) => ({ label: `New terminal in ${wsId}` }),
+    showHere: (_, wsId) => ({ label: `Show ${wsId} here` }),
   };
 }
 
@@ -60,14 +61,14 @@ test('a workspace lists its terminals with what their agents do, the one shown h
   const site = computerRows([laptop], a)[0].submenu()[0];
   const rows = site.submenu();
   assert.deepEqual(rows.map(r => (r === SEPARATOR ? '-' : [r.label, r.hint ?? '', !!r.picked])),
-    [['Open all terminals', '', false], '-', ['claude', 'needs you', false], ['build', 'working', false], ['shell', '', true], '-', ['New terminal in w1', '', false]]);
-  rows[3].action();
+    [['Show w1 here', '', false], '-', ['Open all terminals', '', false], '-', ['claude', 'needs you', false], ['build', 'working', false], ['shell', '', true], '-', ['New terminal in w1', '', false]]);
+  rows[5].action();
   assert.deepEqual(a.asked, [['open', 'pc1', 't2']]);
 });
 
 test('Open all terminals opens every terminal the workspace has there when it is picked', () => {
   const a = actions();
-  const openAll = computerRows([laptop], a)[0].submenu()[0].submenu()[0];
+  const openAll = computerRows([laptop], a)[0].submenu()[0].submenu()[2];
   const saved = there.terminals;
   there.terminals = [...saved.filter(t => t.id !== 't2'), { id: 't4', ws: 'w1', title: 'new one', activity: null }, { id: 't5', ws: 'w2', title: 'elsewhere' }];
   openAll.action();
@@ -80,9 +81,9 @@ test('Open all terminals opens every terminal the workspace has there when it is
   assert.deepEqual(a.asked, []);
 });
 
-test('an empty workspace offers only New terminal, and no computers add no rows', () => {
+test('an empty workspace offers only Show here and New terminal, and no computers add no rows', () => {
   const empty = computerRows([laptop], actions())[0].submenu()[1];
-  assert.deepEqual(empty.submenu().map(r => r.label), ['New terminal in w2']);
+  assert.deepEqual(empty.submenu().map(r => (r === SEPARATOR ? '-' : r.label)), ['Show w2 here', '-', 'New terminal in w2']);
   assert.deepEqual(computerRows([], actions()), []);
 });
 
@@ -90,7 +91,7 @@ test('a computer that goes away while the menu is open shows as offline, and its
   const a = actions([laptop]);
   const [row] = computerRows([laptop], a);
   const site = row.submenu()[0];
-  const claude = site.submenu()[2];
+  const claude = site.submenu()[4];
   a.now[0] = { ...laptop, online: false, error: 'Not reachable' };
   assert.deepEqual(row.submenu().map(r => [r.label, r.hint, r.disabled]), [['Laptop', 'offline', true]]);
   assert.deepEqual(site.submenu().map(r => r.hint), ['offline']);
@@ -105,7 +106,7 @@ test('a terminal closed there since the menu opened is not opened', () => {
   const rows = computerRows([laptop], a)[0].submenu()[0].submenu();
   const saved = there.terminals;
   there.terminals = saved.filter(t => t.id !== 't1');
-  rows[2].action();
+  rows[4].action();
   there.terminals = saved;
   assert.deepEqual(a.asked, []);
 });

@@ -84,12 +84,17 @@ function computerRows(pcId) {
   return rowsHtml({ terminals: rows.terminals.map(chip), agents: rows.agents.map(chip), hosts: rows.hosts.map(chip) });
 }
 
-/** The line under the name: the folder and the branch it's on, or the computer. @param {Workspace} ws */
+/** The parts of the line under the name that are known, one after another. @param {(string | null | undefined)[]} parts */
+const subLine = parts => parts.filter(Boolean).map(s => escapeHtml(/** @type {string} */ (s))).join(' · ');
+
+/** The line under the name: the folder and the branch it's on, or its folder on the computer. @param {Workspace} ws */
 function subHtml(ws) {
-  if (ws.remote) return escapeHtml(`On ${computerOffer(ws.remote).name}`);
+  if (ws.remote) {
+    const offer = computerOffer(ws.remote, ws.remoteWs);
+    return subLine([offer.folder, `On ${offer.name}`]);
+  }
   const repo = repoOf(ws.cwd);
-  const branch = repo ? (repo.detached ? DETACHED_LABEL : repo.branch) : null;
-  return [ws.cwd, branch].filter(Boolean).map(s => escapeHtml(/** @type {string} */ (s))).join(' · ');
+  return subLine([ws.cwd, repo ? (repo.detached ? DETACHED_LABEL : repo.branch) : null]);
 }
 
 /** The foot's links: what this PC can do for the workspace (a computer's workspace has none here). @param {Workspace} ws */
@@ -155,7 +160,7 @@ function onClick(e) {
   if (!el || !ws) return;
   const { ewProfile, ewPlace, ewMake, ewLink } = el.dataset;
   if (ewProfile) newTab({ profile: ewProfile, wsId: ws.id });
-  else if (ewPlace && ws.remote) openThere(ws.remote, ewPlace);
+  else if (ewPlace && ws.remote && ws.remoteWs) openThere(ws.remote, ewPlace, ws.remoteWs);
   else if (ewMake) makeOther(ewMake, ws.id);
   else if (ewLink) follow(ewLink, ws, el);
 }
