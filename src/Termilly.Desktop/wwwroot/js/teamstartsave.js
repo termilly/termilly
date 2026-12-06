@@ -32,12 +32,14 @@ export const defaultGoalName = goal => (goal.split('\n')[0] ?? '').trim().slice(
  * issues come separately (checkSavedIssues): they have to be asked of GitHub.
  * @param {import('./savedgoals.js').SavedGoal} goal
  * @param {Set<string>} openTasks
- * @returns {{ fill: import('./teamstartform.js').StartFill, tasksLeft: number }}
+ * @param {Set<string>} [busyTasks] open tasks a team already has: left out too, but they are not done or gone
+ * @returns {{ fill: import('./teamstartform.js').StartFill, left: { tasks: number, busy: number } }}
  */
-export function leaveOutGone(goal, openTasks) {
+export function leaveOutGone(goal, openTasks, busyTasks = new Set()) {
   const whole = savedFill(goal);
   const tasks = (whole.tasks ?? []).filter(id => openTasks.has(id));
-  return { fill: { ...whole, tasks, issues: [] }, tasksLeft: (whole.tasks ?? []).length - tasks.length };
+  const busy = (whole.tasks ?? []).filter(id => !openTasks.has(id) && busyTasks.has(id)).length;
+  return { fill: { ...whole, tasks, issues: [] }, left: { tasks: (whole.tasks ?? []).length - tasks.length - busy, busy } };
 }
 
 /** Where an issue's page is: owner/repo and number. */
@@ -106,11 +108,17 @@ const counted = (n, noun) => `${n} ${noun}${n === 1 ? '' : 's'}`;
 /** The line that says issues were left out because GitHub could not be asked; empty when it could. @param {number} unchecked */
 export const uncheckedNote = unchecked => (unchecked ? `Left out, GitHub is not available: ${counted(unchecked, 'issue')}.` : '');
 
-/** The one line that says what was left out of a saved goal; empty when nothing was. @param {{ tasks: number, issues: number }} left */
-export function goneNote({ tasks, issues }) {
-  const parts = [tasks ? counted(tasks, 'task') : '', issues ? counted(issues, 'issue') : ''].filter(Boolean);
-  if (!parts.length) return '';
-  return `Left out, as ${tasks + issues === 1 ? 'it is' : 'they are'} done or gone: ${parts.join(', ')}.`;
+/**
+ * The line that says what was left out of a saved goal; empty when nothing was.
+ * @param {{ tasks: number, issues: number, busy?: number }} left tasks and issues done or gone, and tasks a team has already
+ */
+export function goneNote({ tasks, issues, busy = 0 }) {
+  const gone = [tasks ? counted(tasks, 'task') : '', issues ? counted(issues, 'issue') : ''].filter(Boolean);
+  const sentences = [
+    gone.length ? `Left out, as ${tasks + issues === 1 ? 'it is' : 'they are'} done or gone: ${gone.join(', ')}.` : '',
+    busy ? `Left out, as a team has ${busy === 1 ? 'it' : 'them'} already: ${counted(busy, 'task')}.` : '',
+  ];
+  return sentences.filter(Boolean).join(' ');
 }
 
 /**

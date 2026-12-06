@@ -4,6 +4,7 @@
 import { openPopover, closePopover, SIDE } from './popups.js';
 import { escapeHtml } from './ui.js';
 import { newId } from './store.js';
+import { WINDOW_EDGE } from './menutab.js';
 import { showToast, TOAST } from './toasts.js';
 import { form, startFormOf } from './teamstartform.js';
 import { savedGoalOf, defaultGoalName, writeSavedGoal, issueRefOf } from './teamstartsave.js';
@@ -49,6 +50,17 @@ async function save(el) {
 }
 
 /**
+ * Puts the popover's right edge under the button's, as drawn (a popover below a button starts at its left edge, which
+ * would put this one past Start).
+ * @param {HTMLElement} el
+ * @param {HTMLElement} anchor
+ */
+function alignRight(el, anchor) {
+  const left = anchor.getBoundingClientRect().right - el.offsetWidth;
+  el.style.left = `${Math.round(Math.max(WINDOW_EDGE, left))}px`;
+}
+
+/**
  * Opens the Save goal popover under its button, as drawn.
  * @param {HTMLElement} anchor
  */
@@ -63,5 +75,6 @@ export function openSavePopover(anchor) {
   });
   el.addEventListener('keydown', e => { if (e.key === 'Enter') void save(el); });
   openPopover(el, anchor, { dynamic: true, side: SIDE.below });
+  alignRight(el, anchor);
   /** @type {HTMLInputElement | null} */ (el.querySelector('[data-save-name]'))?.select();
 }

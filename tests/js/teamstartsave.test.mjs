@@ -46,9 +46,12 @@ test('reopening fills the form from the goal, leaving out the tasks that are don
   assert.equal(all.fill.goal, 'w');
   assert.deepEqual(all.fill.tasks, ['k1', 'k2']);
   assert.deepEqual([all.fill.team, all.fill.folder, all.fill.branch, all.fill.check, all.fill.files], ['t', 'D:/r', 'b', 'c', ['a.md']]);
-  assert.equal(all.tasksLeft, 0);
+  assert.deepEqual(all.left, { tasks: 0, busy: 0 });
   const some = leaveOutGone(goal, new Set(['k2']));
-  assert.deepEqual([some.fill.tasks, some.tasksLeft], [['k2'], 1]);
+  assert.deepEqual([some.fill.tasks, some.left], [['k2'], { tasks: 1, busy: 0 }]);
+  // An open task a team has is not done or gone: it is counted on its own.
+  const taken = leaveOutGone(goal, new Set(['k2']), new Set(['k1']));
+  assert.deepEqual([taken.fill.tasks, taken.left], [['k2'], { tasks: 0, busy: 1 }]);
 });
 
 test('the issues of a saved goal are not in the fill: they are asked of GitHub', () => {
@@ -59,5 +62,7 @@ test('one short note says what was left out, and nothing when nothing was', () =
   assert.equal(goneNote({ tasks: 0, issues: 0 }), '');
   assert.equal(goneNote({ tasks: 1, issues: 0 }), 'Left out, as it is done or gone: 1 task.');
   assert.equal(goneNote({ tasks: 2, issues: 1 }), 'Left out, as they are done or gone: 2 tasks, 1 issue.');
-  assert.doesNotMatch(goneNote({ tasks: 2, issues: 1 }), /—|…/);
+  assert.equal(goneNote({ tasks: 0, issues: 0, busy: 1 }), 'Left out, as a team has it already: 1 task.');
+  assert.equal(goneNote({ tasks: 1, issues: 0, busy: 2 }), 'Left out, as it is done or gone: 1 task. Left out, as a team has them already: 2 tasks.');
+  assert.doesNotMatch(goneNote({ tasks: 2, issues: 1, busy: 1 }), /—|…/);
 });

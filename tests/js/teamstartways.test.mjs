@@ -1059,13 +1059,21 @@ test('a Start whose answer comes after a replacement draft opened does not clear
   assert.equal(startFormOf().ws, 'w1');
 });
 
-test('+ > Start a team run > a saved goal leaves out a task that is done or gone, and says so, as Add > Saved goal does', () => {
+test('the rendered + submenu opens a saved goal as Add does: chips without the closed, missing or taken ones, and the note', async () => {
+  const plain = ANSWERS['github:issue'];
+  ANSWERS['github:issue'] = m => (issueAnswers[m.number] ? { data: { ...ISSUE, number: m.number, url: `https://github.com/o/r/issues/${m.number}`, ...issueAnswers[m.number] } } : { error: 'Could not resolve to an Issue' });
   freshForm();
+  Object.assign(teams, { runs: [{ id: 'run9', state: 'running', members: [], inbox: [], todo: { task: 'k1' }, alsoTodo: [] }] }); // a team has k1
   savedGoals.loaded = true;
-  savedGoals.list = [{ ...GOAL, tasks: ['k2', 'gone'], issues: [] }];
-  teamRunMenuItems('w1')[5].action(); // the real + menu entry, through the page's own handler
-  assert.deepEqual(startFormOf().tasks, ['k2']);
-  assert.equal(startFormOf().goal, 'Saved words');
+  savedGoals.list = [{ ...GOAL, tasks: ['k2', 'gone', 'k1'], issues: ['o/r#7', 'o/r#9', 'o/r#404'] }];
+  const made = openFlyout(teamRunEntry());
+  rowOf1(made, 5)(); // the saved goal, in the rendered submenu
+  await settle();
+  ANSWERS['github:issue'] = plain;
+  const chips = chipsAfter()['.tm-goal-chips'];
+  assert.match(chips, /Second./);
+  assert.match(chips, /#7 Bug/);
+  assert.doesNotMatch(chips, /First task|#9|#404/);
   const html = []; drawStart({ querySelector: () => element(), set innerHTML(v) { html.push(v); } }, ws);
-  assert.match(html[0], /Left out, as it is done or gone: 1 task\./);
+  assert.match(html[0], /Left out, as they are done or gone: 1 task, 2 issues. Left out, as a team has it already: 1 task./);
 });

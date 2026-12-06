@@ -16,7 +16,7 @@ import { savedGoals, loadSavedGoals } from './savedgoals.js';
 import { addMenuItems, ADD_KIND, FILE_CHIP_KIND, fileChipHtml, teamLineHtml } from './teamstartadd.js';
 import { pickMarkdown, readMarkdown, readDropped } from './teamstartfiles.js';
 import { form, issueRoot, beginStart, openStart as openForm, startFormOf, START_SOURCE } from './teamstartform.js';
-import { todoListHtml, issueListHtml, todoRows } from './teamstartlist.js';
+import { todoListHtml, issueListHtml, todoRows, taken } from './teamstartlist.js';
 import { start } from './teamstartrun.js';
 import { openSavePopover } from './teamstartsavepop.js';
 import { leaveOutGone, goneNote, uncheckedNote, checkSavedIssues } from './teamstartsave.js';
@@ -308,10 +308,11 @@ function savedGoalItems(then) {
  */
 export function reopenGoal(goal, ws, redraw) {
   const openTasks = new Set(todoRows(ws).map(row => row.task.id));
-  const { fill, tasksLeft } = leaveOutGone(goal, openTasks);
+  const busyTasks = new Set(goal.tasks.filter(id => !openTasks.has(id) && taken().has(id) && !findTask(id)?.task.done));
+  const { fill, left } = leaveOutGone(goal, openTasks, busyTasks);
   openStart(ws.id, { saved: fill }, redraw);
-  form.note = goneNote({ tasks: tasksLeft, issues: 0 });
-  form.checking = goal.issues.length ? addSavedIssues(goal.issues, redraw, tasksLeft) : Promise.resolve();
+  form.note = goneNote({ ...left, issues: 0 });
+  form.checking = goal.issues.length ? addSavedIssues(goal.issues, redraw, left) : Promise.resolve();
 }
 
 /**
@@ -319,15 +320,15 @@ export function reopenGoal(goal, ws, redraw) {
  * the form moved on (another workspace, another goal, another folder) is dropped.
  * @param {string[]} refs
  * @param {() => void} redraw
- * @param {number} tasksLeft what the note already counts
+ * @param {{ tasks: number, busy: number }} left what the note already counts
  */
-async function addSavedIssues(refs, redraw, tasksLeft) {
+async function addSavedIssues(refs, redraw, left) {
   const draft = form.draft;
   const root = issueRoot();
   const { kept, gone, unchecked } = await checkSavedIssues(refs, root);
   if (draft !== form.draft || root !== issueRoot()) return;
   for (const issue of kept) form.issues.set(issue.number, issue);
-  form.note = [goneNote({ tasks: tasksLeft, issues: gone }), uncheckedNote(unchecked)].filter(Boolean).join(' ');
+  form.note = [goneNote({ ...left, issues: gone }), uncheckedNote(unchecked)].filter(Boolean).join(' ');
   drawNow(redraw);
 }
 
