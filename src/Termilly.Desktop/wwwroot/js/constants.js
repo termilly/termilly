@@ -968,3 +968,8 @@ export const TASK_STATE = Object.freeze({
   done: 'done',
   failed: 'failed',
 });
+
+/** C#: TaskOutputLimits (BackgroundTaskView.cs). */
+export const TASK_OUTPUT_LIMIT = Object.freeze({
+  keptOutput: 16777216,
+});

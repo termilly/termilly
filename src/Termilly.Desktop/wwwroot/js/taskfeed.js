@@ -1,13 +1,14 @@
 // @ts-check
 // Background tasks' output, live (Features/TaskOutputFeed.cs): whoever shows a task's output (the task viewer, a task
 // window) follows its file here, and the host is told which files are followed. Each file's text is kept while
-// anyone follows it, its end only once it's long.
+// anyone follows it: all of it, its end only past the limit.
 
 import { PAGE, HOST } from './protocol.js';
 import { send, onHost } from './host.js';
+import { TASK_OUTPUT_LIMIT } from './constants.js';
 
-/** How much of a file's text is kept: its end. */
-export const MAX_TEXT = 512 * 1024;
+/** How much of a file's text is kept (BackgroundTaskView.cs's TaskOutputLimits): its end past this. */
+export const MAX_TEXT = TASK_OUTPUT_LIMIT.keptOutput;
 
 /**
  * What a follower is told: the file's text now, and whether it started again (else only `added` is new).

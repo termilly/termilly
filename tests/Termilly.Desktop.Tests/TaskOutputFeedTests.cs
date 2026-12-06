@@ -9,8 +9,8 @@ using Termilly.Desktop.Services;
 namespace Termilly.Desktop.Tests;
 
 /// <summary>
-/// Background tasks' output, live for the task viewer (TaskOutputFeed.cs): a followed file starts with its end, then
-/// each piece written is sent; only task output files are read.
+/// Background tasks' output, live for the task viewer (TaskOutputFeed.cs): a followed file starts with all it has (its
+/// end only past the limit), then each piece written is sent; only task output files are read.
 /// </summary>
 public sealed class TaskOutputFeedTests : IDisposable
 {
@@ -96,12 +96,38 @@ public sealed class TaskOutputFeedTests : IDisposable
     }
 
     [Fact]
-    public void A_long_file_starts_from_its_last_whole_line()
+    public void A_long_file_is_shown_whole_from_its_first_line()
     {
-        var head = new string('x', TaskOutputFeed.TailBytes) + "\n";
+        var history = string.Concat(Enumerable.Range(1, 20_000).Select(i => $"line {i} of a long running task\n"));
+        _files.Write(Known, history);
+        _feed.Watch([Known]);
+        var sent = Sent();
+        Assert.True(sent[0].Reset);
+        Assert.All(sent.Skip(1), s => Assert.False(s.Reset));
+        Assert.Equal(history, string.Concat(sent.Select(s => s.Text)));
+    }
+
+    [Fact]
+    public void A_file_past_the_limit_starts_from_its_last_whole_line()
+    {
+        var head = new string('x', TaskOutputLimits.KeptOutput) + "\n";
         _files.Write(Known, head + "last line\n");
         _feed.Watch([Known]);
-        Assert.Equal([("last line\n", true)], Sent());
+        Assert.Equal("last line\n", string.Concat(Sent().Select(s => s.Text)));
+    }
+
+    [Fact]
+    public void A_big_piece_added_arrives_whole()
+    {
+        _files.Write(Known, "start\n");
+        _feed.Watch([Known]);
+        Sent();
+        var piece = string.Concat(Enumerable.Range(1, 10_000).Select(i => $"more output {i}\n"));
+        _files.Write(Known, piece);
+        _feed.Tick();
+        var sent = Sent();
+        Assert.All(sent, s => Assert.False(s.Reset));
+        Assert.Equal(piece, string.Concat(sent.Select(s => s.Text)));
     }
 
     [Fact]
