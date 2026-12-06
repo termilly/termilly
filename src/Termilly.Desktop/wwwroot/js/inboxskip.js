@@ -12,13 +12,14 @@ import { STATUS } from './inboxhistory.js';
 export const shownInLayout = (group, tabId) => !group || group.active === tabId;
 
 /**
- * What a terminal says now, and whether the user can see it.
- * @typedef {{ tabId: string, key: string, status: string, onScreen: boolean }} Said
+ * What a terminal says now, whether the user can see it, and whether Skip terminals in view is on.
+ * @typedef {{ tabId: string, key: string, status: string, onScreen: boolean, on: boolean }} Said
  */
 
 /**
  * Which news stays out. What needs the user stays out only while its terminal is on screen, so it comes in once they
- * look away unanswered. A finish or an error goes by where it happened: one seen as it happened stays out for good.
+ * look away unanswered. A finish or an error goes by where it happened: one seen as it happened stays out for good,
+ * even if the setting is turned off after.
  */
 export function inViewSkips() {
   /** The finish or error each terminal said on screen (its key). @type {Map<string, string>} */
@@ -26,10 +27,11 @@ export function inViewSkips() {
   return {
     /** @param {Said} said */
     skips(said) {
-      if (said.status === STATUS.needs) return said.onScreen;
+      const skip = said.on && said.onScreen;
+      if (said.status === STATUS.needs) return skip;
       if (seenAsItHappened.get(said.tabId) === said.key) return true;
-      if (said.onScreen) seenAsItHappened.set(said.tabId, said.key);
-      return said.onScreen;
+      if (skip) seenAsItHappened.set(said.tabId, said.key);
+      return skip;
     },
     /** @param {string} tabId a closed terminal */
     forget: tabId => seenAsItHappened.delete(tabId),

@@ -209,7 +209,7 @@ function take(tab) {
   const status = statusOf(tab.agent.state, !!tab.team);
   const key = noteKey(tab);
   if (!status || cleared.has(key) || asks.some(n => n.key === key) || history.some(n => n.key === key)) return;
-  if (getSetting(SKIP_IN_VIEW_SETTING) && skipped.skips({ tabId: tab.id, key, status, onScreen: onScreen(tab) })) return;
+  if (skipped.skips({ tabId: tab.id, key, status, onScreen: onScreen(tab), on: !!getSetting(SKIP_IN_VIEW_SETTING) })) return;
   const note = noteOf(tab, status);
   if (status === STATUS.needs) asks = [note, ...asks.filter(n => n.tabId !== tab.id)];
   else keep(addRow(history, note));
@@ -390,8 +390,9 @@ on(EVENTS.tab, refresh);
 watchQuestions(refresh);
 on(EVENTS.workspaces, refresh);
 // With Skip terminals in view on, a request left unanswered comes in once its terminal is off screen: another tab
-// shown, the window left or minimized (HOST.windowState), or the setting turned on.
+// shown, a team run's page put in front, the window left or minimized (HOST.windowState), or the setting turned on.
 on(EVENTS.focus, refresh);
+on(EVENTS.teamPage, refresh);
 on(EVENTS.settings, refresh);
 // After the handlers that note the window's state (js/windowshown.js), so isInView reads the new one.
 const refreshSoon = () => queueMicrotask(refresh);

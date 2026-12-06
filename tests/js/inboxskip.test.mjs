@@ -17,27 +17,35 @@ test('a terminal with a place of its own, or the tab its group shows, is on scre
 
 test('a finish or an error from a hidden tab in the active workspace comes in', () => {
   const skips = inViewSkips();
-  assert.equal(skips.skips({ tabId: 't2', key: 'done@1', status: STATUS.done, onScreen: false }), false);
-  assert.equal(skips.skips({ tabId: 't2', key: 'error@2', status: STATUS.error, onScreen: false }), false);
+  assert.equal(skips.skips({ tabId: 't2', key: 'done@1', status: STATUS.done, onScreen: false, on: true }), false);
+  assert.equal(skips.skips({ tabId: 't2', key: 'error@2', status: STATUS.error, onScreen: false, on: true }), false);
 });
 
 test('a finish or an error seen as it happened never comes in, even once the terminal is off screen', () => {
   const skips = inViewSkips();
-  assert.equal(skips.skips({ tabId: 't1', key: 'done@1', status: STATUS.done, onScreen: true }), true);
-  assert.equal(skips.skips({ tabId: 't1', key: 'done@1', status: STATUS.done, onScreen: false }), true);
+  assert.equal(skips.skips({ tabId: 't1', key: 'done@1', status: STATUS.done, onScreen: true, on: true }), true);
+  assert.equal(skips.skips({ tabId: 't1', key: 'done@1', status: STATUS.done, onScreen: false, on: true }), true);
   // Its next news is decided afresh.
-  assert.equal(skips.skips({ tabId: 't1', key: 'error@2', status: STATUS.error, onScreen: false }), false);
+  assert.equal(skips.skips({ tabId: 't1', key: 'error@2', status: STATUS.error, onScreen: false, on: true }), false);
 });
 
 test('an unanswered request stays out while on screen and comes in once the user switches tabs or leaves the window', () => {
   const skips = inViewSkips();
-  assert.equal(skips.skips({ tabId: 't1', key: 'needs@1', status: STATUS.needs, onScreen: true }), true);
-  assert.equal(skips.skips({ tabId: 't1', key: 'needs@1', status: STATUS.needs, onScreen: false }), false);
+  assert.equal(skips.skips({ tabId: 't1', key: 'needs@1', status: STATUS.needs, onScreen: true, on: true }), true);
+  assert.equal(skips.skips({ tabId: 't1', key: 'needs@1', status: STATUS.needs, onScreen: false, on: true }), false);
 });
 
 test('a closed terminal is forgotten', () => {
   const skips = inViewSkips();
-  skips.skips({ tabId: 't1', key: 'done@1', status: STATUS.done, onScreen: true });
+  skips.skips({ tabId: 't1', key: 'done@1', status: STATUS.done, onScreen: true, on: true });
   skips.forget('t1');
-  assert.equal(skips.skips({ tabId: 't1', key: 'done@1', status: STATUS.done, onScreen: false }), false);
+  assert.equal(skips.skips({ tabId: 't1', key: 'done@1', status: STATUS.done, onScreen: false, on: true }), false);
+});
+
+test('a finish or an error kept out stays out when the setting is turned off; what comes after goes in', () => {
+  const skips = inViewSkips();
+  skips.skips({ tabId: 't1', key: 'done@1', status: STATUS.done, onScreen: true, on: true });
+  assert.equal(skips.skips({ tabId: 't1', key: 'done@1', status: STATUS.done, onScreen: true, on: false }), true);
+  assert.equal(skips.skips({ tabId: 't1', key: 'done@2', status: STATUS.done, onScreen: true, on: false }), false);
+  assert.equal(skips.skips({ tabId: 't1', key: 'needs@3', status: STATUS.needs, onScreen: true, on: false }), false);
 });
