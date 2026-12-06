@@ -31,4 +31,8 @@ public sealed class SoundSettingsTests
     [Fact]
     public void A_blank_output_device_means_the_systems_default() =>
         Assert.Null(new NotificationSettings { SoundDevice = "  " }.Normalize().SoundDevice);
+
+    [Fact]
+    public void The_notification_center_takes_news_from_terminals_in_view_until_told_not_to() =>
+        Assert.False(new NotificationSettings().Normalize().SkipInView);
 }
