@@ -303,6 +303,8 @@ interface AgentSettings {
   tasksInSidebar: boolean;
   /** An agent's background tasks as a chip in its terminal's bar, which lists them. */
   tasksInBar: boolean;
+  /** Where the task viewer shows a subagent or background task (js/taskviewer.js). */
+  taskView: string;
   /** The permission dialog shows a command as written, or as steps (js/compactpreview.js). */
   askView: string;
 }

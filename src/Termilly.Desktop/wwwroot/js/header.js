@@ -22,7 +22,8 @@ import { find, setHtmlIfChanged, targetOf, fullNameWhenCut } from './dom.js';
 import { openPrompts, hasPrompts, PROMPTS_TITLE } from './myprompts.js';
 import { updateSwitch, openViewMenu, VIEW_BUTTON } from './compact.js';
 import { markBarParts } from './panebar.js';
-import { showTaskChip, openTaskList } from './backgroundtasks.js';
+import { showTaskChip } from './backgroundtasks.js';
+import { openTaskViewer } from './taskviewer.js';
 
 /** The header's parts that change with the terminal (HEADER_HTML has them). */
 const PINNED_NOTE = '.pane-note';
@@ -47,7 +48,7 @@ const HEADER_HTML = `
     <button class="rec-chip cast-chip" title="Recording (asciicast). Click to stop." hidden><span class="rec-dot"></span>REC</button>
     <button class="rec-chip log-chip" title="Logging to a file" hidden><span class="rec-dot"></span>LOG</button>
     <button class="bc-toggle" hidden></button>
-    <button class="tasks-chip" title="Background tasks: what they run, their output, Stop" hidden></button>
+    <button class="tasks-chip" title="Background tasks: show them live" hidden></button>
     <span class="pane-actions">
       <button class="pane-btn agent-stop-btn" title="Stop the agent (Esc)" aria-label="Stop" hidden>${ICONS.stopSquare}</button>
       <button class="pane-btn menu-btn" title="Terminal menu">${ICONS.more}</button>
@@ -98,7 +99,7 @@ function wireHeader(tab, header) {
   click(BROADCAST_TOGGLE, () => toggleReceiver(tab));
   click(LOG_CHIP, e => openLogMenu(tab, /** @type {HTMLElement} */ (e.currentTarget)));
   click(CAST_CHIP, () => toggleRecording(tab));
-  click(TASKS_CHIP, e => openTaskList(tab, /** @type {HTMLElement} */ (e.currentTarget)));
+  click(TASKS_CHIP, () => openTaskViewer(tab));
   click(STOP_BUTTON, () => stopAgent(tab));
   click(NOTE_BUTTON, () => openTodo(markedList(tab) ?? terminalList(tab)));
   click(VIEW_BUTTON, e => openViewMenu(tab, /** @type {HTMLElement} */ (e.currentTarget)));

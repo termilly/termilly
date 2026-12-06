@@ -1,0 +1,160 @@
+using System.Collections.Concurrent;
+using System.IO;
+using System.Text;
+using System.Text.Json.Nodes;
+using Termilly.Desktop.Features;
+using Termilly.Desktop.Platform;
+using Termilly.Desktop.Services;
+
+namespace Termilly.Desktop.Tests;
+
+/// <summary>
+/// Background tasks' output, live for the task viewer (TaskOutputFeed.cs): a followed file starts with its end, then
+/// each piece written is sent; only task output files are read.
+/// </summary>
+public sealed class TaskOutputFeedTests : IDisposable
+{
+    private const string Known = "C:/tmp/claude/p/s/tasks/one.output";
+    private const string Other = "C:/Users/me/secrets.txt";
+
+    private readonly Sink _sink = new();
+    private readonly MemoryFiles _files = new();
+    private readonly TaskOutputFeed _feed;
+
+    public TaskOutputFeedTests() => _feed = new TaskOutputFeed(new PageChannel(_sink), new OnlyKnown(), _files, new Clock());
+
+    public void Dispose() => _feed.Dispose();
+
+    private sealed class Sink : IPageSink
+    {
+        public ConcurrentQueue<string> Sent { get; } = [];
+        public void Send(string json) => Sent.Enqueue(json);
+    }
+
+    private sealed class OnlyKnown : ITaskFiles
+    {
+        public bool Knows(string path) => path == Known;
+    }
+
+    /// <summary>Files in memory, written as a task writes its output.</summary>
+    private sealed class MemoryFiles : IOutputFiles
+    {
+        public Dictionary<string, byte[]> Files { get; } = [];
+        public void Write(string path, string text) => Files[path] = [.. Files.GetValueOrDefault(path) ?? [], .. Encoding.UTF8.GetBytes(text)];
+        public long? Length(string path) => Files.TryGetValue(path, out var bytes) ? bytes.Length : null;
+        public byte[]? Read(string path, long offset, int count) =>
+            Files.TryGetValue(path, out var bytes) ? bytes.Skip((int)offset).Take(count).ToArray() : null;
+    }
+
+    /// <summary>A clock whose timer never fires on its own: the test ticks.</summary>
+    private sealed class Clock : TimeProvider
+    {
+        public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period) => new Never();
+
+        private sealed class Never : ITimer
+        {
+            public bool Change(TimeSpan dueTime, TimeSpan period) => true;
+            public void Dispose() { }
+            public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+        }
+    }
+
+    /// <summary>What the page was sent, in order: each piece's text and whether it started again.</summary>
+    private List<(string Text, bool Reset)> Sent()
+    {
+        var sent = new List<(string, bool)>();
+        while (_sink.Sent.TryDequeue(out var json))
+        {
+            var message = JsonNode.Parse(json)!;
+            Assert.Equal("agent:taskOutput", message["type"]!.GetValue<string>());
+            Assert.Equal(Known, message["path"]!.GetValue<string>());
+            sent.Add((message["text"]!.GetValue<string>(), message["reset"]!.GetValue<bool>()));
+        }
+        return sent;
+    }
+
+    [Fact]
+    public void A_followed_file_starts_with_what_it_has_then_each_piece_added()
+    {
+        _files.Write(Known, "line one\n");
+        _feed.Watch([Known]);
+        Assert.Equal([("line one\n", true)], Sent());
+
+        _files.Write(Known, "line two\n");
+        _feed.Tick();
+        _feed.Tick();
+        Assert.Equal([("line two\n", false)], Sent());
+    }
+
+    [Fact]
+    public void A_file_that_is_not_a_task_output_is_never_read()
+    {
+        _files.Write(Other, "token=secret");
+        _feed.Watch([Other]);
+        _feed.Tick();
+        Assert.Empty(_sink.Sent);
+    }
+
+    [Fact]
+    public void A_long_file_starts_from_its_last_whole_line()
+    {
+        var head = new string('x', TaskOutputFeed.TailBytes) + "\n";
+        _files.Write(Known, head + "last line\n");
+        _feed.Watch([Known]);
+        Assert.Equal([("last line\n", true)], Sent());
+    }
+
+    [Fact]
+    public void A_rewritten_file_starts_again()
+    {
+        _files.Write(Known, "first run, a long line\n");
+        _feed.Watch([Known]);
+        Sent();
+        _files.Files[Known] = Encoding.UTF8.GetBytes("again\n");
+        _feed.Tick();
+        Assert.Equal([("again\n", true)], Sent());
+    }
+
+    [Fact]
+    public void A_character_written_in_two_pieces_arrives_whole()
+    {
+        var euro = Encoding.UTF8.GetBytes("€");
+        _files.Files[Known] = [.. Encoding.UTF8.GetBytes("price "), euro[0]];
+        _feed.Watch([Known]);
+        _files.Files[Known] = [.. _files.Files[Known], .. euro[1..], .. Encoding.UTF8.GetBytes("5\n")];
+        _feed.Tick();
+        Assert.Equal("price €5\n", string.Concat(Sent().Select(s => s.Text)));
+    }
+
+    [Fact]
+    public void A_file_no_longer_asked_for_stops_being_followed()
+    {
+        _files.Write(Known, "one\n");
+        _feed.Watch([Known]);
+        _feed.Watch([]);
+        Sent();
+        _files.Write(Known, "two\n");
+        _feed.Tick();
+        Assert.Empty(_sink.Sent);
+    }
+}
+
+/// <summary>Which files count as Claude Code's task output (ClaudeTaskOutput.Knows): the only ones the feed reads.</summary>
+public sealed class ClaudeTaskFilesTests : IDisposable
+{
+    private readonly string _root = Directory.CreateTempSubdirectory("termilly-tasks-").FullName;
+
+    public void Dispose() => Directory.Delete(_root, recursive: true);
+
+    [Fact]
+    public void Only_an_output_file_in_a_sessions_tasks_folder_counts()
+    {
+        var output = new ClaudeTaskOutput(_root);
+        Assert.True(output.Knows(Path.Combine(_root, "claude", "proj", "sess", "tasks", "b1.output")));
+        Assert.False(output.Knows(Path.Combine(_root, "claude", "proj", "sess", "tasks", "b1.txt")));
+        Assert.False(output.Knows(Path.Combine(_root, "other", "proj", "sess", "tasks", "b1.output")));
+        Assert.False(output.Knows(Path.Combine(_root, "claude", "proj", "sess", "notes", "b1.output")));
+        Assert.False(output.Knows(Path.Combine(_root, "claude", "proj", "sess", "tasks", "..", "..", "..", "..", "x.output")));
+        Assert.False(output.Knows(Path.Combine(Path.GetTempPath(), "elsewhere", "claude", "p", "s", "tasks", "b1.output")));
+    }
+}

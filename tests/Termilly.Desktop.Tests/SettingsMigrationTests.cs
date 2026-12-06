@@ -178,6 +178,18 @@ public sealed class SettingsMigrationTests : IDisposable
     }
 
     [Theory]
+    [InlineData("below", "below")]
+    [InlineData("beside", "beside")]
+    [InlineData("above", "beside")]
+    public void A_task_shows_beside_its_terminal_unless_below_is_picked(string saved, string expected)
+    {
+        var values = JsonElement.Parse($$"""{ "taskView": "{{saved}}" }""");
+
+        Assert.Equal(expected, new AppSettings().WithGroup("agents", values).Agents.TaskView);
+        Assert.Equal(SettingValues.TaskView.Beside, new AppSettings().Agents.TaskView);
+    }
+
+    [Theory]
     [InlineData("""{ }""", SettingValues.TabMark.Line)]
     [InlineData("""{ "tabMark": "joined" }""", SettingValues.TabMark.Joined)]
     [InlineData("""{ "tabMark": "thick" }""", SettingValues.TabMark.Line)]

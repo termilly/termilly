@@ -1,0 +1,81 @@
+/* The task viewer (js/taskviewer.js): a terminal's subagent or background task, live, beside or below the terminal.
+   The pane becomes a grid while it has one: its header on top, the terminal and the viewer, its status bar under them.
+   Its list (js/taskviewerlist.js), and a task in a window of its own (js/taskwindow.js). */
+
+.pane.task-open { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; }
+.pane.task-open > * { grid-column: 1 / -1; }
+.pane.task-open > .pane-header { grid-row: 1; }
+.pane.task-open > .pane-body { grid-row: 2; grid-column: 1; }
+.pane.task-open[data-task-place="beside"] { grid-template-columns: minmax(0, 1fr) var(--task-size, 45%); }
+.pane.task-open[data-task-place="beside"] > .task-viewer { grid-row: 2; grid-column: 2; border-left: 1px solid var(--border-strong); }
+.pane.task-open[data-task-place="below"] { grid-template-rows: auto minmax(0, 1fr) var(--task-size, 40%) auto; }
+.pane.task-open[data-task-place="below"] > .task-viewer { grid-row: 3; border-top: 1px solid var(--border-strong); }
+/* Minimal layout, bar on hover: the terminal's floating bar keeps to the terminal, off the viewer's own bar. */
+body[data-layout="minimal"][data-pane-names="hover"] .pane.task-open[data-task-place="beside"] > .pane-header { right: calc(var(--task-size, 45%) + 8px); }
+
+.task-viewer { position: relative; display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--surface); }
+.task-resize { position: absolute; z-index: 2; }
+.pane[data-task-place="beside"] .task-resize { top: 0; bottom: 0; left: -3px; width: 6px; cursor: col-resize; }
+.pane[data-task-place="below"] .task-resize { top: -3px; right: 0; left: 0; height: 6px; cursor: row-resize; }
+.task-viewer-body { display: flex; flex: 1; flex-direction: column; min-height: 0; }
+
+/* The bar: what's shown, then Stop, Own window, Close. */
+.task-bar, .task-window-head { display: flex; flex: none; align-items: center; gap: 6px; height: 32px; padding: 0 6px; border-bottom: 1px solid var(--border); background: var(--header); font-size: 12px; }
+.task-actions { display: flex; align-items: center; gap: 2px; margin-left: auto; }
+.task-viewer .pane-btn, .task-window .pane-btn, .task-list .pane-btn { opacity: 1; }
+.task-window-btn svg, .task-list [data-window] svg { width: 16px; height: 16px; stroke-width: 1; }
+.task-picker { display: inline-flex; align-items: center; gap: 7px; min-width: 0; max-width: 100%; height: 24px; padding: 0 8px; border: 1px solid transparent; border-radius: 6px; color: var(--text-strong); font-weight: 600; }
+.task-picker.many { border-color: var(--border-strong); background: var(--raised); cursor: pointer; }
+.task-picker.many:hover, .task-picker.many.open { background: var(--hover); }
+.task-picker svg { flex: none; width: 12px; height: 12px; stroke-width: 1; color: var(--muted); }
+.task-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.task-kind { flex: none; padding: 0 5px; border-radius: 4px; background: var(--hover); color: var(--muted); font-size: 10.5px; font-weight: 400; line-height: 16px; }
+.task-time { flex: none; color: var(--muted); font-size: 11px; font-weight: 400; font-variant-numeric: tabular-nums; }
+.task-count { flex: none; padding: 0 5px; border-radius: 8px; background: var(--accent-fill); color: var(--accent); font-size: 10.5px; line-height: 15px; }
+.task-mark { display: grid; flex: none; place-items: center; width: 12px; font-size: 11px; }
+.task-mark.done { color: var(--ok, #7ee787); }
+.task-mark.failed { color: var(--danger, #ff7b72); }
+.task-mark.unknown { color: var(--muted); }
+
+/* What's shown: a task's command and output, a subagent's steps and reply. */
+.task-body { display: flex; flex: 1; flex-direction: column; min-height: 0; }
+.task-meta { flex: none; overflow: hidden; padding: 4px 12px; border-bottom: 1px solid var(--border); color: var(--muted); font: 11px var(--mono); text-overflow: ellipsis; white-space: nowrap; }
+.task-output { flex: 1; min-height: 0; margin: 0; padding: 6px 12px; overflow: auto; color: var(--text); font: 11.5px/1.5 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
+.task-output.empty, .task-reply.empty { color: var(--muted); font-family: inherit; }
+.task-asked { flex: none; margin: 8px 10px 2px; padding: 6px 9px; border-radius: 6px; background: var(--hover); color: var(--muted); font-size: 12px; }
+.task-asked b { color: var(--text); font-weight: 600; }
+.task-steps { flex: 1; min-height: 0; padding: 6px 10px; overflow: auto; }
+.task-step { display: flex; align-items: center; gap: 8px; height: 24px; color: var(--muted); font-size: 12px; }
+.task-step:last-child:not(.done) { color: var(--text); }
+.task-step-mark { display: grid; flex: none; place-items: center; width: 12px; color: var(--ok, #7ee787); font-size: 11px; }
+.task-step-tool { flex: none; min-width: 42px; padding: 0 5px; border-radius: 4px; background: var(--accent-fill); color: var(--text); font-size: 10.5px; text-align: center; }
+.task-step-what { flex: 1; min-width: 0; overflow: hidden; font: 11.5px var(--mono); text-overflow: ellipsis; white-space: nowrap; }
+.task-step-at { flex: none; color: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
+.task-reply { flex: none; max-height: 40%; margin: 6px 10px 10px; padding: 7px 9px; overflow: auto; border: 1px solid var(--border); border-radius: 6px; color: var(--text); font-size: 12px; white-space: pre-wrap; user-select: text; }
+.task-reply.empty { border-style: dashed; }
+
+/* The list from the bar's name. */
+.popover.task-list { width: 380px; max-height: min(440px, calc(100vh - 32px)); padding: 4px; overflow-y: auto; font-size: 12.5px; }
+.task-list-head { display: flex; align-items: center; padding: 6px 8px 2px; color: var(--muted); font-size: 11px; }
+.task-list-head + .task-line, .task-list-finished { margin-top: 2px; }
+.task-list-finished { padding-top: 0; }
+.task-list .task-list-head:not(:first-child) { margin-top: 4px; border-top: 1px solid var(--border); padding-top: 8px; }
+.task-clear-all { margin-left: auto; height: 20px; padding: 0 6px; border-radius: 4px; color: var(--muted); font-size: 11px; }
+.task-clear-all:hover { background: var(--hover); color: var(--text); }
+.task-line { display: flex; align-items: center; gap: 7px; height: 30px; padding: 0 4px 0 8px; border-radius: 5px; color: var(--text); cursor: pointer; }
+.task-line:hover { background: var(--hover); }
+.task-line.on { background: var(--accent-fill); }
+.task-line .task-label { flex: 1; }
+.task-line .pane-btn { width: 20px; height: 20px; visibility: hidden; }
+.task-line:hover .pane-btn { visibility: visible; }
+.task-in-window { flex: none; width: 12px; height: 12px; fill: none; stroke: var(--accent); stroke-width: 1; }
+
+/* A task in a window of its own: its title bar, then what the viewer would show. */
+.task-window { display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--surface); }
+.task-window-head { height: 34px; padding-left: 10px; cursor: default; }
+.task-window-title { display: flex; flex: 1; align-items: center; gap: 7px; min-width: 0; color: var(--text-strong); font-weight: 600; }
+.task-window > :last-child { display: flex; flex: 1; flex-direction: column; min-height: 0; }
+
+/* Its sidebar row while the viewer shows it, and the window mark while it's in a window of its own. */
+.sub-row.shown { background: var(--hover); color: var(--text); box-shadow: inset 2px 0 0 var(--accent); }
+.sub-row.in-window .sub-time::before { content: ''; display: inline-block; width: 9px; height: 9px; margin-right: 4px; vertical-align: -1px; border: 1px solid var(--accent); border-radius: 1px; }

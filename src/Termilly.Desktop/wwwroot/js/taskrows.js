@@ -8,6 +8,7 @@ import { escapeHtml } from './ui.js';
 import { TIP_HEAD_ATTR } from './dom.js';
 import { clock } from './subagents.js';
 import { TASK_STATE } from './constants.js';
+import { taskKey, rowParts } from './taskkeys.js';
 
 /** The marks a task's row starts with: a spinner while it runs, then how it ended. @type {Record<string, string>} */
 export const ICON = { [TASK_STATE.running]: '<span class="sub-spin"></span>', [TASK_STATE.done]: '✓', [TASK_STATE.failed]: '✗' };
@@ -68,9 +69,12 @@ export function taskRowsHtml(tab) {
   const tasks = tab.shellTasks ?? [];
   if (!tasks.length || !sidebarShown()) return '';
   /** @param {TaskView} task */
-  const row = task => `<div class="sub-row task-row ${escapeHtml(task.state)}" data-tab="${escapeHtml(tab.id)}"
+  const row = task => {
+    const { attr, classes } = rowParts(tab, taskKey(task.id));
+    return `<div class="sub-row task-row ${escapeHtml(task.state)}${classes}" data-tab="${escapeHtml(tab.id)}" ${attr}
       ${TIP_HEAD_ATTR}="${escapeHtml(nameOf(task))}" title="${escapeHtml(hoverOf(task))}">
       <span class="sub-icon">${ICON[task.state] ?? ''}</span><span class="sub-name"><b>${escapeHtml(nameOf(task))}</b></span>
       ${timeHtml(task)}${stopHtml(tab, task)}</div>`;
+  };
   return `<div class="sub-rows task-rows">${tasks.map(row).join('')}</div>`;
 }

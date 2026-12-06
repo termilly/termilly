@@ -342,6 +342,14 @@ interface Tab {
   rewind?: import('../wwwroot/js/replay.js').RewindBuffer;
   /** Its agent's subagents (js/subagents.js). */
   subagents?: import('../wwwroot/js/subagents.js').Subagents;
+  /** Its finished subagents and tasks the task viewer lists till cleared, by key (js/tasklist.js). */
+  taskHistory?: Map<string, import('../wwwroot/js/tasklist.js').TaskItem>;
+  /** Finished ones cleared from that list while the host still lists them. */
+  taskCleared?: Set<string>;
+  /** The key of the one its task viewer shows (js/taskviewer.js). */
+  taskShown?: string | null;
+  /** The keys of its subagents and tasks in windows of their own (js/taskwindow.js). */
+  taskWindows?: Set<string>;
   /** Claude's usage and context figures (js/claudeusage.js). */
   claude?: import('../wwwroot/js/claudeusage.js').ClaudeFigures;
   /** Other terminals' agents using it (js/together.js). */

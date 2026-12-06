@@ -23,6 +23,15 @@ internal static partial class FromPage
         public static string Type => "agent:taskStop";
     }
 
+    /// <summary>
+    /// The background tasks' output files the page shows live (its task viewer and task windows): these are followed
+    /// from now on, and no others (TaskOutputFeed).
+    /// </summary>
+    internal sealed record TaskOutputWatch(IReadOnlyList<string>? Paths = null) : IPageMessage
+    {
+        public static string Type => "agent:taskOutputWatch";
+    }
+
     /// <summary>Claude Code's hook on a server, reported through the terminal (shell/remote/termilly-hook.sh).</summary>
     /// <param name="Payload">The hook's JSON, base64.</param>
     internal sealed record RemoteHook(string Id = "", string? Event = null, string? Payload = null) : IPageMessage
@@ -67,6 +76,15 @@ internal static partial class ToPage
     internal sealed record AgentTasks(string Id, IReadOnlyList<TaskView> Tasks, bool Gone = false) : IHostMessage
     {
         public static string Type => "agent:tasks";
+    }
+
+    /// <summary>
+    /// What a followed task output file says (TaskOutputFeed): its end when it's first followed or was rewritten
+    /// (Reset: the page drops what it had), then each piece added to it.
+    /// </summary>
+    internal sealed record TaskOutput(string Path, string Text, bool Reset) : IHostMessage
+    {
+        public static string Type => "agent:taskOutput";
     }
 
     /// <summary>An agent's state from polling `claude agents` (no hooks in that terminal).</summary>

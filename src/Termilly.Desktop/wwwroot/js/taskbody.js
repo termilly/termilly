@@ -1,0 +1,92 @@
+// @ts-check
+// What the task viewer (js/taskviewer.js) and a task window (js/taskwindow.js) show of one subagent or background task.
+// A task: the command it runs, then its output, live from its file (js/taskfeed.js). A subagent: what it was asked,
+// each of its tool calls as it makes them, then its reply.
+
+import { escapeHtml } from './ui.js';
+import { followOutput } from './taskfeed.js';
+import { clock } from './subagents.js';
+import { TASK_STATE } from './constants.js';
+import { TASK_KIND } from './tasklist.js';
+
+/** What shows while there's no output to show. */
+const NO_OUTPUT_YET = 'No output yet';
+const OUTPUT_AT_END = 'Its output shows when it ends.';
+const REPLY_AT_END = 'Its reply shows here when it finishes.';
+/** A subagent's list of steps, which keeps its place as it's drawn again. */
+const STEPS = '.task-steps';
+/** How near the bottom counts as at it: the output then keeps following. */
+const AT_BOTTOM_PX = 8;
+
+/**
+ * A body shown: draw it again (its item changed), and stop following its output.
+ * @typedef {{ update: (item: import('./tasklist.js').TaskItem) => void, dispose: () => void }} TaskBody
+ */
+
+/**
+ * Shows an item in a container, kept live until disposed.
+ * @param {HTMLElement} el
+ * @param {import('./tasklist.js').TaskItem} item
+ * @returns {TaskBody}
+ */
+export function mountTaskBody(el, item) {
+  el.classList.add('task-body');
+  return item.kind === TASK_KIND.subagent ? subagentBody(el, item) : taskBody(el, item);
+}
+
+/**
+ * A background task: its command, then its output.
+ * @param {HTMLElement} el
+ * @param {import('./tasklist.js').TaskItem} item
+ * @returns {TaskBody}
+ */
+function taskBody(el, item) {
+  const task = /** @type {TaskView} */ (item.task);
+  el.innerHTML = `${task.command ? `<div class="task-meta">${escapeHtml(task.command)}</div>` : ''}<pre class="task-output"></pre>`;
+  const out = /** @type {HTMLElement} */ (el.querySelector('.task-output'));
+  const file = task.outputFile;
+  if (!file) {
+    // Codex's tasks: their output is read only as they end.
+    const ended = task.state !== TASK_STATE.running;
+    out.textContent = ended ? task.lastLine ?? '' : OUTPUT_AT_END;
+    out.classList.toggle('empty', !ended || !task.lastLine);
+    return { update: next => { out.textContent = next.task?.lastLine ?? out.textContent; }, dispose: () => {} };
+  }
+  out.textContent = NO_OUTPUT_YET;
+  out.classList.add('empty');
+  const stop = followOutput(file, (text, added, reset) => {
+    const follow = out.scrollHeight - out.scrollTop - out.clientHeight <= AT_BOTTOM_PX || out.classList.contains('empty');
+    out.classList.remove('empty');
+    if (reset || out.textContent === NO_OUTPUT_YET) out.textContent = text;
+    else if (added) out.append(added);
+    if (follow) out.scrollTop = out.scrollHeight;
+  });
+  return { update: () => {}, dispose: stop };
+}
+
+/**
+ * A subagent: what it was asked, its steps, its reply.
+ * @param {HTMLElement} el
+ * @param {import('./tasklist.js').TaskItem} item
+ * @returns {TaskBody}
+ */
+function subagentBody(el, item) {
+  /** @param {import('./tasklist.js').TaskItem} next */
+  const draw = next => {
+    const row = /** @type {import('./subagents.js').SubagentRow} */ (next.row);
+    const list = el.querySelector(STEPS);
+    const follow = !list || list.scrollHeight - list.scrollTop - list.clientHeight <= AT_BOTTOM_PX;
+    const was = list?.scrollTop ?? 0;
+    const steps = (row.steps ?? []).map(step => `<div class="task-step${step.done ? ' done' : ''}">
+        <span class="task-step-mark">${step.done || next.state !== TASK_STATE.running ? '✓' : '<span class="sub-spin"></span>'}</span>
+        <span class="task-step-tool">${escapeHtml(step.tool)}</span><span class="task-step-what">${escapeHtml(step.line)}</span>
+        <span class="task-step-at">${clock(step.at - row.startedAt)}</span></div>`).join('');
+    const reply = row.reply ? `<div class="task-reply">${escapeHtml(row.reply)}</div>` : `<div class="task-reply empty">${REPLY_AT_END}</div>`;
+    el.innerHTML = `${row.description ? `<div class="task-asked"><b>Asked:</b> ${escapeHtml(row.description)}</div>` : ''}
+      <div class="task-steps">${steps}</div>${next.state === TASK_STATE.running || row.reply ? reply : ''}`;
+    const fresh = /** @type {HTMLElement} */ (el.querySelector(STEPS));
+    fresh.scrollTop = follow ? fresh.scrollHeight : was;
+  };
+  draw(item);
+  return { update: draw, dispose: () => {} };
+}

@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.IO.Enumeration;
 using System.Text.RegularExpressions;
 using Termilly.Pty.Unix;
 
@@ -50,7 +51,7 @@ internal interface ITaskProcesses
 /// Claude Code's task output files: &lt;temp&gt;/claude*/&lt;project&gt;/&lt;session&gt;/tasks/&lt;task id&gt;.output, which end
 /// with "[exited with code N]" when the task does, or "[killed]". Only the end of a file is read.
 /// </summary>
-internal sealed partial class ClaudeTaskOutput : ITaskOutput
+internal sealed partial class ClaudeTaskOutput : ITaskOutput, ITaskFiles
 {
     /// <summary>How much of a file's end is read: enough for its last line and its exit.</summary>
     private const int TailBytes = 8 * 1024;
@@ -93,6 +94,23 @@ internal sealed partial class ClaudeTaskOutput : ITaskOutput
         (_tempRoot, _folderPattern) = (tempRoot, folderPattern);
 
     public bool ReadsWhileRunning => true;
+
+    /// <summary>Whether a file is one of these: &lt;temp&gt;/claude*/&lt;project&gt;/&lt;session&gt;/tasks/*.output.</summary>
+    public bool Knows(string path)
+    {
+        try
+        {
+            var file = new FileInfo(Path.GetFullPath(path));
+            var claude = file.Directory?.Parent?.Parent?.Parent;
+            return FilePaths.Comparer.Equals(file.Extension, Extension) && file.Directory?.Name == TasksFolder
+                && claude?.Parent is { } root && FileSystemName.MatchesSimpleExpression(_folderPattern, claude.Name, ignoreCase: false)
+                && FilePaths.Comparer.Equals(Path.TrimEndingDirectorySeparator(root.FullName), Path.TrimEndingDirectorySeparator(Path.GetFullPath(_tempRoot)));
+        }
+        catch (Exception e) when (e is ArgumentException or NotSupportedException or PathTooLongException)
+        {
+            return false;
+        }
+    }
 
     public void Forget(string session)
     {

@@ -15,7 +15,7 @@ import { SETTING_VALUES } from '../constants.js';
 import { targetOf } from '../dom.js';
 
 /** The choices of the settings used here (C#'s SettingValues). */
-const { hiddenScrollback, costDisplay, agentLine, askView, agentLimit, prodPaste, logFormat, linkClick, clipLimit, newTerminals } = SETTING_VALUES;
+const { hiddenScrollback, costDisplay, agentLine, askView, taskView, agentLimit, prodPaste, logFormat, linkClick, clipLimit, newTerminals } = SETTING_VALUES;
 
 /** Clipboard's rows: keeping copies, from other apps too, after a restart, how many. */
 const clipRows = () => row('Keep copies', 'Paste them again from the Clipboard panel (Ctrl+Shift+X).', toggle('clips.enabled'), { keywords: 'clipboard history copy paste' })
@@ -82,10 +82,14 @@ const agentRows = () => row('Agent integration', 'Claude Code and Codex report w
     seg('agents.line', [[agentLine.on, 'On'], [agentLine.off, OFF_LABEL]]), { keywords: 'agent claude activity status line sidebar' })
   + row('Show a command as', 'Steps reads a chain out step by step. Also on the dialog’s switch.',
     seg('agents.askView', [[askView.command, 'Command'], [askView.steps, 'Steps']]), { keywords: 'agent claude permission ask command steps dialog preview' })
-  + row('Where to show background tasks', '',
-    flags([['agents.tasksInSidebar', 'Workspace'], ['agents.tasksInBar', 'Terminal bar']]), { keywords: 'background task agent command running review test server sidebar chip bar' })
   + row('Live agents', 'Above this many, idle agents in other workspaces sleep.',
     seg('agents.limit', choices(agentLimit.all, limit => (limit ? String(limit) : 'No limit'))));
+
+/** An agent's subagents and background tasks: where they're listed, and where one shows live. */
+const backgroundTaskRows = () => row('Where to show background tasks', '',
+  flags([['agents.tasksInSidebar', 'Workspace'], ['agents.tasksInBar', 'Terminal bar']]), { keywords: 'background task agent command running review test server sidebar chip bar' })
+  + row('Show a task', '', seg('agents.taskView', [[taskView.beside, 'Beside the terminal'], [taskView.below, 'Below the terminal']]),
+    { keywords: 'background task subagent live output viewer beside below split' });
 
 /** A row per environment (production, staging) with its host patterns, comma-separated. */
 function envPatternRows() {
@@ -111,6 +115,7 @@ const TERMINAL = {
     + group('Clipboard history', clipRows())
     + group('Autocomplete', autocompleteRows())
     + group('Agents', agentRows())
+    + group('Background tasks', backgroundTaskRows())
     + group('Status bar', statusBarRows())
     + group('Production safety', row('Ask before pasting', 'Into a production terminal.',
         seg('safety.prodPaste', [[prodPaste.always, 'Always'], [prodPaste.multiline, 'Several lines or risky'], [prodPaste.dangerous, 'Risky words'], [prodPaste.never, 'Never']]), { keywords: 'production prod safety confirm paste rm drop delete' })

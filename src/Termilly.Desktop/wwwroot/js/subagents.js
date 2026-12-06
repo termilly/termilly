@@ -12,6 +12,7 @@ import { activityLine } from './agentline.js';
 import { dollars, costMode } from './cost.js';
 import { AGENT_STATE, CLAUDE_TOOL, HOOK_EVENT, SETTING_VALUES } from './constants.js';
 import { SECOND_MS, MINUTE_S, HOUR_S } from './util.js';
+import { subagentKey, rowParts } from './taskkeys.js';
 
 /** The choices of the settings used here (C#'s SettingValues). */
 const { costDisplay } = SETTING_VALUES;
@@ -20,8 +21,18 @@ const { costDisplay } = SETTING_VALUES;
  * One subagent's row: what it is, what it's doing and, once known, what it cost.
  * @typedef {{ id: string, state: string, startedAt: number, endedAt?: number, type?: string | null,
  *   description?: string | null, background?: boolean, tool?: string | null, line?: string | null,
- *   result?: string, needsYou?: boolean, usd?: number | null, tokens?: number, model?: string | null }} SubagentRow
+ *   result?: string, reply?: string, needsYou?: boolean, usd?: number | null, tokens?: number, model?: string | null,
+ *   steps?: SubagentStep[] }} SubagentRow
  */
+
+/**
+ * One of a subagent's tool calls, for the task viewer (js/taskbody.js): the tool, what it said it does, when, and
+ * whether it has finished.
+ * @typedef {{ tool: string, line: string, at: number, done: boolean }} SubagentStep
+ */
+
+/** How many of a subagent's steps are kept: the latest. */
+const MAX_STEPS = 200;
 
 /**
  * An Agent call waiting for its subagent's id.
@@ -86,13 +97,32 @@ function finish(tab, row, how, fields = {}) {
   }, SHOW_DONE_MS);
 }
 
+/**
+ * A subagent's tool call starts (a new step) or ends (its step is done).
+ * @param {SubagentRow} row
+ * @param {string} event
+ * @param {string | null} tool
+ * @param {string} line
+ */
+export function addStep(row, event, tool, line) {
+  if (!tool) return;
+  const steps = (row.steps ??= []);
+  if (event === HOOK_EVENT.preToolUse) {
+    steps.push({ tool, line, at: Date.now(), done: false });
+    if (steps.length > MAX_STEPS) steps.splice(0, steps.length - MAX_STEPS);
+    return;
+  }
+  const open = steps.findLast(step => !step.done && step.tool === tool);
+  if (open) open.done = true;
+}
+
 onHost(HOST.subagent, m => {
   const tab = state.tabs.get(m.id);
   if (!tab) return;
   if (m.event === HOOK_EVENT.subagentStop && m.agentId) {
     const row = upsert(tab, m.agentId, { type: m.agentType });
     if (!row) return;
-    finish(tab, row, ROW_STATE.done, { result: m.message?.split(/\r?\n/).find(l => l.trim()) });
+    finish(tab, row, ROW_STATE.done, { result: m.message?.split(/\r?\n/).find(l => l.trim()), reply: m.message ?? undefined });
   } else if (m.event === HOOK_EVENT.preToolUse && !m.agentId && m.toolUseId) {
     // The main conversation starts one: what it is, until the call says which id it got.
     launchesOf(tab).set(m.toolUseId, { description: m.description, type: m.subagentType, background: m.background });
@@ -109,6 +139,7 @@ onHost(HOST.subagent, m => {
     if (row.state === ROW_STATE.running) {
       row.tool = m.event === HOOK_EVENT.preToolUse ? m.tool : row.tool;
       row.line = m.event === HOOK_EVENT.preToolUse ? activityLine({ event: HOOK_EVENT.preToolUse, tool: m.tool, target: m.target }) : row.line;
+      addStep(row, m.event, m.tool ?? null, row.line ?? '');
     }
     if (m.event === HOOK_EVENT.preToolUse && m.tool === CLAUDE_TOOL.askUserQuestion) row.needsYou = true;
     if (m.event === HOOK_EVENT.postToolUse) row.needsYou = false;
@@ -172,7 +203,8 @@ export function subagentRowsHtml(tab) {
   const row = r => {
     const title = [r.type, r.description, r.state === ROW_STATE.done && r.result ? `→ ${r.result}` : '', r.state === ROW_STATE.unknown ? 'not known to have finished' : '']
       .filter(Boolean).join(' · ');
-    return `<div class="sub-row ${r.state}${r.needsYou ? ' needs' : ''}" data-tab="${tab.id}" title="${escapeHtml(title)}">
+    const { attr, classes } = rowParts(tab, subagentKey(r.id));
+    return `<div class="sub-row ${r.state}${r.needsYou ? ' needs' : ''}${classes}" data-tab="${tab.id}" ${attr} title="${escapeHtml(title)}">
       <span class="sub-icon">${ICON[r.state] ?? ''}</span>
       <span class="sub-name"><b>${escapeHtml(r.type ?? 'agent')}</b>${r.description ? ` · ${escapeHtml(r.description)}` : ''}${r.background ? ' <span class="sub-bg">background</span>' : ''}</span>
       ${r.needsYou ? '<span class="sub-tool needs">needs you</span>' : r.state === ROW_STATE.running && r.tool ? `<span class="sub-tool" title="${escapeHtml(r.line ?? r.tool)}">${escapeHtml(r.tool)}</span>` : ''}

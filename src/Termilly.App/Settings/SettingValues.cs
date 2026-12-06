@@ -293,6 +293,15 @@ internal static partial class SettingValues
         public static readonly IReadOnlyList<string> All = [Command, Steps];
     }
 
+    /// <summary>Where a subagent or background task shows live, its row clicked: beside its agent's terminal, or below it.</summary>
+    public static class TaskView
+    {
+        public const string Beside = "beside";
+        public const string Below = "below";
+        public const string Default = Beside;
+        public static readonly IReadOnlyList<string> All = [Beside, Below];
+    }
+
     /// <summary>What an agent's use shows as: dollars, tokens, or nothing.</summary>
     public static class CostDisplay
     {

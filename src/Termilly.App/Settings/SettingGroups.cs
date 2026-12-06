@@ -516,12 +516,15 @@ internal sealed record AgentSettings
     public bool TasksInSidebar { get; init; } = true;
     /// <summary>An agent's background tasks as a chip in its terminal's bar, which lists them.</summary>
     public bool TasksInBar { get; init; } = true;
+    /// <summary>Where the task viewer shows a subagent or background task (js/taskviewer.js).</summary>
+    public string TaskView { get; init; } = SettingValues.TaskView.Default;
     /// <summary>The permission dialog shows a command as written, or as steps (js/compactpreview.js).</summary>
     public string AskView { get; init; } = SettingValues.AskView.Default;
 
     public AgentSettings Normalize() => this with
     {
         AskView = SettingChecks.OneOf(AskView, SettingValues.AskView.All, SettingValues.AskView.Default),
+        TaskView = SettingChecks.OneOf(TaskView, SettingValues.TaskView.All, SettingValues.TaskView.Default),
         Limit = SettingChecks.OneOf(Limit, SettingValues.AgentLimit.All, SettingValues.AgentLimit.Default),
         // The old "This workspace" choice is gone: it shows everywhere now.
         Line = SettingChecks.OneOf(Line, SettingValues.AgentLine.All, SettingValues.AgentLine.Default),

@@ -801,6 +801,12 @@ export const SETTING_VALUES = Object.freeze({
     default: 'command',
     all: Object.freeze(['command', 'steps']),
   }),
+  taskView: Object.freeze({
+    beside: 'beside',
+    below: 'below',
+    default: 'beside',
+    all: Object.freeze(['beside', 'below']),
+  }),
   costDisplay: Object.freeze({
     cost: 'cost',
     tokens: 'tokens',

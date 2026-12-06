@@ -92,17 +92,19 @@ body[data-layout="minimal"][data-pane-names="hover"] .pane > .pane-header:is(:ho
 body[data-layout="minimal"][data-pane-names="hover"] .pane > .pane-header .pane-btn { opacity: 1; }
 /* Stop is the last button, so it stays where it is when the hidden bar (only Stop) opens out as the mouse comes near. */
 body[data-layout="minimal"][data-pane-names="hover"] .pane-actions > .agent-stop-btn { order: 1; }
-/* Hidden while an agent works, its Stop stays in reach: alone at the bar's right end, with no bar around it. */
-body[data-layout="minimal"][data-pane-names="hover"] .pane:not(.bar-near) > .pane-header:not(:hover, :has(.open), :has(input:focus, :focus-visible)):has(.agent-stop-btn:not([hidden])) {
+/* Hidden while an agent works, its Stop stays in reach: alone at the bar's right end, with no bar around it. Its
+   background tasks' chip stays too, left of Stop, and alone while they run on after the agent is done. */
+body[data-layout="minimal"][data-pane-names="hover"] .pane:not(.bar-near) > .pane-header:not(:hover, :has(.open), :has(input:focus, :focus-visible)):has(.agent-stop-btn:not([hidden]), .tasks-chip:not([hidden])) {
   border-color: transparent;
   background: none;
   box-shadow: none;
   opacity: 1;
 }
 /* The rest leaves the layout (not only the view), so Stop ends up at the right end where the bar's buttons end. */
-body[data-layout="minimal"][data-pane-names="hover"] .pane:not(.bar-near) > .pane-header:not(:hover, :has(.open), :has(input:focus, :focus-visible)):has(.agent-stop-btn:not([hidden])) > :not(.pane-actions),
+body[data-layout="minimal"][data-pane-names="hover"] .pane:not(.bar-near) > .pane-header:not(:hover, :has(.open), :has(input:focus, :focus-visible)):has(.agent-stop-btn:not([hidden]), .tasks-chip:not([hidden])) > :not(.pane-actions, .tasks-chip),
 body[data-layout="minimal"][data-pane-names="hover"] .pane:not(.bar-near) > .pane-header:not(:hover, :has(.open), :has(input:focus, :focus-visible)) .pane-actions > :not(.agent-stop-btn) { display: none; }
 body[data-layout="minimal"][data-pane-names="hover"] .pane:not(.bar-near) > .pane-header:not(:hover, :has(.open), :has(input:focus, :focus-visible)) .agent-stop-btn { pointer-events: auto; background: color-mix(in srgb, var(--danger) 14%, var(--raised)); }
+body[data-layout="minimal"][data-pane-names="hover"] .pane:not(.bar-near) > .pane-header:not(:hover, :has(.open), :has(input:focus, :focus-visible)) .tasks-chip { pointer-events: auto; background: color-mix(in srgb, var(--accent) 16%, var(--raised)); }
 
 /* ---- The dock ---- */
 

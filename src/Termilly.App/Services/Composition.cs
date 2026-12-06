@@ -87,11 +87,16 @@ internal static class Composition
         .AddSingleton<EarlyShells>()
         // Agents' background commands: where each agent's are read from, and their processes for Stop.
         .AddSingleton(TimeProvider.System)
-        .AddSingleton(new TaskOutputs(new ClaudeTaskOutput(), new CodexTaskOutput()))
+        .AddSingleton(_ => new ClaudeTaskOutput())
+        .AddSingleton(p => new TaskOutputs(p.GetRequiredService<ClaudeTaskOutput>(), new CodexTaskOutput()))
         .AddSingleton<ITaskProcesses, TaskProcesses>()
         .AddSingleton<ISavedTasks, SavedTasksFile>()
         .AddHandler<BackgroundTasks>()
         .AddSingleton<ITeamBackgroundWork>(p => p.GetRequiredService<BackgroundTasks>())
+        // Their output live, for the task viewer: only Claude Code's task output files.
+        .AddSingleton<ITaskFiles>(p => p.GetRequiredService<ClaudeTaskOutput>())
+        .AddSingleton<IOutputFiles, OutputFiles>()
+        .AddHandler<TaskOutputFeed>()
         .AddStartable<EarlyAgents>()
         .AddStartable<RetiredAssistantKey>()
         .AddStartable<RetiredPhonePairings>()
