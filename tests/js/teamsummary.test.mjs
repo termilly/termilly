@@ -133,3 +133,18 @@ test('Delete the run\'s branches is ticked by default; it says what stays, and n
   // A branch checked out in a worktree can't go: without removing the worktrees the tick is off.
   assert.match(tickOf(summaryHtml(r, { ...choice, removeWorktrees: false })), / disabled/);
 });
+
+test('the summary shows the goal as written and links back to the Markdown files picked for it', () => {
+  const r = run({ goal: 'Pages export\n\n## docs/a.md\n\nLong text', asked: 'Pages export', files: ['D:/repo/docs/a.md', 'D:/repo/b.md'] });
+  const html = summaryHtml(r, defaultChoice(r));
+  assert.ok(html.includes('tm-sum-goal">Pages export<'));
+  assert.ok(!html.includes('Long text'));
+  assert.match(html, /data-tm="openFile" data-path="D:\/repo\/docs\/a\.md"[^>]*>a\.md</);
+  assert.match(html, /data-path="D:\/repo\/b\.md"[^>]*>b\.md</);
+});
+
+test('a run without files, or one saved before files existed, shows its goal and no file list', () => {
+  const html = summaryHtml(run(), defaultChoice(run()));
+  assert.ok(html.includes('tm-sum-goal">Pages export as Markdown<'));
+  assert.ok(!html.includes('tm-sum-picked'));
+});

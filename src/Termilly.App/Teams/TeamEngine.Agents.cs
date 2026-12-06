@@ -204,7 +204,7 @@ internal sealed partial class TeamEngine
     /// An agent asked to have a team do something: a run on the goal in its folder, belonging to a new To do task in the
     /// asking terminal's list. The user still approves the plan.
     /// </summary>
-    public string StartFromAgent(string pane, string team, string goal, string folder)
+    public string StartFromAgent(string pane, string team, string goal, string folder, IReadOnlyList<string>? files = null)
     {
         var found = teams.All().FirstOrDefault(t => string.Equals(t.Id, team, StringComparison.OrdinalIgnoreCase) || string.Equals(t.Name, team, StringComparison.OrdinalIgnoreCase))
             ?? throw new TeamRuleException($"There's no team \"{team}\". Teams: {string.Join(", ", teams.All().Select(t => t.Name))}.");
@@ -212,7 +212,7 @@ internal sealed partial class TeamEngine
         {
             throw new TeamRuleException("Give the goal, and the folder (a git repository) the team works in.");
         }
-        var run = Start(new RunStart(found.Id, goal, folder, "", "", Show: false, null, AskPlan: true));
+        var run = Start(new RunStart(found.Id, goal, folder, "", "", Show: false, null, AskPlan: true, Files: files));
         // Its To do task only once it started: a refused start leaves none behind.
         if (pane.Length > 0)
         {

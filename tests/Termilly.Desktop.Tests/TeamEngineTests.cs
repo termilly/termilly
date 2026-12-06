@@ -185,7 +185,15 @@ public sealed partial class TeamEngineTests
             Running.Contains(pane) || Running.Any(r => session is null ? r.StartsWith($"{pane}/", StringComparison.Ordinal) : r == $"{pane}/{session}");
     }
 
+    private sealed class Files : ITeamFiles
+    {
+        /// <summary>The text of each file there is, by path; any other can't be read.</summary>
+        public Dictionary<string, string> Texts { get; } = [];
+        public string? Read(string path) => Texts.GetValueOrDefault(path);
+    }
+
     private readonly Clock _clock = new();
+    private readonly Files _files = new();
     private readonly Background _background = new();
     private readonly Terminals _terms = new();
     private readonly Git _git = new();
@@ -196,7 +204,7 @@ public sealed partial class TeamEngineTests
 
     private readonly Teams _teams = new();
 
-    public TeamEngineTests() => _engine = new TeamEngine(_teams, _runs, _terms, _git, _view, _todo, _clock, _finish, _background);
+    public TeamEngineTests() => _engine = new TeamEngine(_teams, _runs, _terms, _git, _view, _todo, _clock, _finish, _background, _files);
 
     private TeamRun Start(string team = BuiltInTeams.FullId) =>
         _engine.Start(new RunStart(team, "Notepad pages can be saved as Markdown files", "D:/repo", "", "npm run check", Show: false, new RunTodo("todo1", "w1")));

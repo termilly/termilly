@@ -104,7 +104,7 @@ public sealed class TeamStartWaysTests
     public TeamStartWaysTests()
     {
         var teams = new Teams();
-        _engine = new TeamEngine(teams, _runs, new Terminals(), new Git(), _quiet, _quiet, TimeProvider.System, null!, _quiet);
+        _engine = new TeamEngine(teams, _runs, new Terminals(), new Git(), _quiet, _quiet, TimeProvider.System, null!, _quiet, null!);
         new TeamsHandler(new PageChannel(_sink), _engine, teams).Register(_router);
     }
 

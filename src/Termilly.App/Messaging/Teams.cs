@@ -67,10 +67,11 @@ internal static partial class FromPage
     /// <param name="TodoTask">The To do task the run belongs to (the page made one for a goal typed on the start page).</param>
     /// <param name="Workspace">The workspace it's started in.</param>
     /// <param name="AlsoTasks">The other To do tasks picked for it.</param>
+    /// <param name="Files">Markdown files whose text is added to the goal when it starts.</param>
     internal sealed record TeamStart(
         string RequestId = "", string TeamId = "", string Goal = "", string Folder = "", string BaseBranch = "", string Check = "", bool Show = false,
         string? TodoTask = null, string? TodoOwner = null, string? Workspace = null, IReadOnlyList<string>? AlsoTasks = null,
-        string? TodoTitle = null) : IPageMessage
+        string? TodoTitle = null, IReadOnlyList<string>? Files = null) : IPageMessage
     {
         public static string Type => "team:start";
     }
