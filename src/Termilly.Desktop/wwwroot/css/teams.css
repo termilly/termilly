@@ -352,3 +352,5 @@ button.tm-mem:hover { border-color: var(--hover-border); }
 .dialog-check[hidden] { display: none; }
 /* What the page draws in its bar, laid out as the bar's own: a window's buttons come after it (js/windows.js). */
 .tm-top-own { display: contents; }
+/* The + menu's Start a team run entry opens a submenu: its arrow sits at the entry's end. */
+#profile-items .menu-item .sub-arrow { margin-left: auto; padding-left: 12px; color: var(--faint); }

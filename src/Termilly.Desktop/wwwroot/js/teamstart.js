@@ -232,19 +232,40 @@ function toggleOut(kind, id) {
  * @param {Parameters<typeof clickStart>[1]} then
  */
 function openAdd(anchor, then) {
+  loadSavedGoals();
+  then.openMenu(addMenuItems(addHandlers(anchor, then)), anchor);
+}
+
+/**
+ * What each entry of the Add menu does, by ADD_KIND.
+ * @param {HTMLElement} anchor
+ * @param {Parameters<typeof clickStart>[1]} then
+ * @returns {Record<string, () => void>}
+ */
+function addHandlers(anchor, then) {
   const pick = (/** @type {string} */ source) => () => {
     form.source = source;
     form.search = '';
     if (source === START_SOURCE.issues) showIssues(then.redraw);
     then.openPick(anchor);
   };
-  loadSavedGoals();
-  then.openMenu(addMenuItems({
+  return {
     [ADD_KIND.file]: () => void forDraft(pickMarkdown(), then.redraw),
     [ADD_KIND.todo]: pick(START_SOURCE.todo),
     [ADD_KIND.issues]: pick(START_SOURCE.issues),
     [ADD_KIND.saved]: () => openSaved(anchor, then),
-  }), anchor);
+  };
+}
+
+/**
+ * Does what an Add menu entry does without the menu: the + menu's submenu asks for a Markdown file, or the To do or issue list.
+ * @param {string} kind an ADD_KIND
+ * @param {HTMLElement} main the page, where the Add button is
+ * @param {Parameters<typeof clickStart>[1]} then
+ */
+export function addFrom(kind, main, then) {
+  const anchor = /** @type {HTMLElement | null} */ (main.querySelector(ADD_BUTTON));
+  if (anchor) addHandlers(anchor, then)[kind]?.();
 }
 
 /** What shows the saved goals once the host has sent them, when Saved goal was picked before it had. @type {(() => void) | null} */

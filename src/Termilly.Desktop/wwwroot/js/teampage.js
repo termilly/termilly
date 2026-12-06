@@ -12,7 +12,7 @@ import { detach, closeWindow, focusWindow, isDetached, setWindowTitle } from './
 import { loadTeams, runById, workspaceOfRun } from './teamstate.js';
 import { drawRun, clickRun, keepDraft, pickFinish, runTopHtml, PAGE_ACT } from './teamrun.js';
 import { RUN_STATE } from './constants.js';
-import { drawStart, clickStart, inputStart, drawPickList, startTopHtml, dropFilesStart, openStart as fillStart } from './teamstart.js';
+import { drawStart, clickStart, inputStart, drawPickList, startTopHtml, dropFilesStart, addFrom, openStart as fillStart } from './teamstart.js';
 import { openPickList } from './teamstartpick.js';
 import { showMenu, SIDE } from './popups.js';
 import { showMember } from './teamterminals.js';
@@ -205,13 +205,16 @@ on(EVENTS.teamTab, (/** @type {Tab} */ tab) => {
 });
 
 on(EVENTS.openRun, (/** @type {string} */ run) => openRun(run));
-// A bare workspace id (or none: the one in front) opens the page as it was; { workspace, prefill } opens it filled in.
-on(EVENTS.startRun, (/** @type {string | { workspace?: string, prefill?: import('./teamstartform.js').StartPrefill } | undefined} */ detail) => {
-  const { workspace, prefill } = typeof detail === 'object' ? detail : { workspace: detail, prefill: undefined };
+// A bare workspace id (or none: the one in front) opens the page as it was; { workspace, prefill } opens it filled in, and
+// { workspace, add } opens it with the Add menu's file, To do or issue entry done.
+on(EVENTS.startRun, (/** @type {string | { workspace?: string, prefill?: import('./teamstartform.js').StartPrefill, add?: string } | undefined} */ detail) => {
+  const { workspace, prefill, add } = typeof detail === 'object' ? detail : { workspace: detail, prefill: undefined, add: undefined };
   const ws = workspace ?? state.activeId;
   if (!ws) return;
   fillStart(ws, prefill, render);
   openStart(ws);
+  const started = startWorkspace();
+  if (add && started) addFrom(add, main, startThen(started));
 });
 on(EVENTS.teams, () => render(true));
 // A run's workspace was closed, or the one a run is being started in: the page has nothing to show.

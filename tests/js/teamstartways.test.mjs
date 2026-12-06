@@ -89,10 +89,12 @@ const { teams } = await import(`${js}teamstate.js`);
 const { savedGoals } = await import(`${js}savedgoals.js`);
 const { openPickList } = await import(`${js}teamstartpick.js`);
 const { forgetPickIssues } = await import(`${js}teampick.js`);
-const { drawStart, beginStart, inputStart, clickStart, drawPickList, openStart, startFormOf, dropStart, onPickListChanged, START_SOURCE } = await import(`${js}teamstart.js`);
+const { addFrom, drawStart, beginStart, inputStart, clickStart, drawPickList, openStart, startFormOf, dropStart, onPickListChanged, START_SOURCE } = await import(`${js}teamstart.js`);
 await import(`${js}teampage.js`);
 const { runRowsHtml } = await import(`${js}teamrows.js`);
 const { MAKE, renderNewMenu } = await import(`${js}newmenu.js`);
+const { teamRunMenuItems } = await import(`${js}teamrunmenu.js`);
+const { savedFill } = await import(`${js}teamstartadd.js`);
 const { pageHtml } = await import(`${js}emptyworkspace.js`);
 const { workspaceMenuItems } = await import(`${js}sidebar.js`);
 const { START_RUN_COMMAND } = await import(`${js}teamcommands.js`);
@@ -268,7 +270,10 @@ test("a click on the + menu's Start a team run starts one in the workspace in fr
   assert.deepEqual([...html.matchAll(/data-new="(\w+)"/g)].map(m => m[1]), [MAKE.worktree, MAKE.teamRun, MAKE.team]);
   assert.ok(html.includes('<span class="name">Start a team run</span>'));
 
+  // The entry opens a submenu now; its Write a goal is today's start, asked the same way.
   menu.listeners.click[0]({ target: target({ '[data-new]': { dataset: { new: MAKE.teamRun } } }) });
+  assert.deepEqual(asked, []);
+  teamRunMenuItems('w1')[0].action();
   assert.deepEqual(asked, ['w1']);
 });
 
@@ -712,4 +717,79 @@ test('Saved goal picked before the host has sent the goals shows Loading, then t
   savedGoals.loaded = true;
   emit(EVENTS.savedGoals);
   assert.deepEqual(menuOf().map(e => e.label), ['Late goal']);
+});
+
+// + menu B: Start a team run opens a submenu of ways in.
+const GOAL = { id: 's1', name: 'Bump dependencies', goal: 'Saved words', files: ['D:/a.md'], tasks: ['k2'], issues: [], teamId: 'other', folder: 'D:/saved', branch: 'dev', check: 'make' };
+/** What each event asked for, whole. */
+const listenForDetails = () => {
+  const asked = [];
+  on(EVENTS.startRun, detail => asked.push(detail));
+  return asked;
+};
+
+test('the Start a team run submenu lists the four ways in, then a Saved goals heading with each goal and its team', () => {
+  resetWorkspace();
+  savedGoals.loaded = true;
+  savedGoals.list = [GOAL];
+  const items = teamRunMenuItems('w1');
+  assert.deepEqual(items.map(e => e.label), ['Write a goal', 'From a Markdown file', 'From a To do task', 'From a GitHub issue', 'Saved goals', 'Bump dependencies']);
+  assert.equal(items[4].heading, true);
+  assert.equal(items[5].hint, 'Other');
+});
+
+test('the submenu entries start the run page: Write a goal as today, the others with what to add or fill in', () => {
+  resetWorkspace();
+  savedGoals.loaded = true;
+  savedGoals.list = [GOAL];
+  const asked = listenForDetails();
+  const items = teamRunMenuItems('w1');
+  for (const i of [0, 1, 2, 3, 5]) items[i].action();
+  assert.deepEqual(asked.slice(-5), ['w1', { workspace: 'w1', add: 'file' }, { workspace: 'w1', add: 'todo' }, { workspace: 'w1', add: 'issues' },
+    { workspace: 'w1', prefill: { saved: savedFill(GOAL) } }]);
+});
+
+test('with no saved goal the submenu says so under its heading, and before the host answers it says Loading', () => {
+  resetWorkspace();
+  savedGoals.list = [];
+  savedGoals.loaded = true;
+  assert.deepEqual(teamRunMenuItems('w1').slice(4).map(e => [e.label, e.disabled]), [['Saved goals', undefined], ['No saved goals', true]]);
+  savedGoals.loaded = false;
+  assert.deepEqual(teamRunMenuItems('w1').slice(5).map(e => [e.label, e.disabled]), [['Loading', true]]);
+});
+
+test('the + menu entry keeps its name and data-new, and says it opens more', () => {
+  resetWorkspace();
+  byId['profile-menu'].listeners.click[0]({ target: target({ '[data-new-kind]': { dataset: { newKind: 'agents' } } }) });
+  renderNewMenu();
+  assert.match(byId['profile-items'].innerHTML, /data-new="teamRun"[\s\S]*<span class="name">Start a team run<\/span>[\s\S]*sub-arrow/);
+});
+
+test('Right on the + menu entry opens the submenu instead of switching kind', () => {
+  resetWorkspace();
+  let prevented = 0;
+  const key = name => ({ key: name, preventDefault() { prevented++; }, target: target({ '[data-new="teamRun"]': { dataset: { new: MAKE.teamRun } } }) });
+  const shownBefore = byId['profile-items'].innerHTML;
+  byId['profile-menu'].listeners.keydown[0](key('ArrowRight'));
+  assert.equal(prevented, 1);
+  assert.equal(byId['profile-items'].innerHTML, shownBefore);
+});
+
+test('addFrom opens the Add menu on a source: the file asks first, a task or issue opens its list', async () => {
+  freshForm();
+  const anchor = { id: 'add' };
+  const main = { querySelector: () => anchor };
+  pickOpened = 0;
+  const then = { redraw() {}, openRun() {}, ws, openMenu() {}, openPick: a => { assert.equal(a, anchor); pickOpened++; } };
+  addFrom('todo', main, then);
+  assert.equal(pickOpened, 1);
+  addFrom('issues', main, then);
+  assert.equal(pickOpened, 2);
+  await settle();
+  assert.ok(sent.some(m => m.type === 'github:issues'));
+  sent.length = 0;
+  addFrom('file', main, then);
+  await settle();
+  assert.ok(sent.some(m => m.type === 'startFiles:pick'));
+  assert.deepEqual(startFormOf().files, [`${FOLDER}/docs/plan.md`]);
 });
