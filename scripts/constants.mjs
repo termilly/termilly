@@ -85,6 +85,7 @@ const SOURCES = [
   { file: 'AgentStarts.cs', cls: 'SnapshotFields', js: 'SNAPSHOT_FIELD' },
   { file: 'AgentStarts.cs', cls: 'PromptTiming', js: 'PROMPT_TIMING' },
   { file: 'BackgroundTaskView.cs', cls: 'TaskStates', js: 'TASK_STATE' },
+  { file: 'BackgroundTaskView.cs', cls: 'TaskOutputLimits', js: 'TASK_OUTPUT_LIMIT' },
 ];
 
 /** The files with the records the page gets as they are: AppSettings and every record it holds, and SessionProfile. */

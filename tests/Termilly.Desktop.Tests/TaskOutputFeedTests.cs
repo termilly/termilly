@@ -9,8 +9,8 @@ using Termilly.Desktop.Services;
 namespace Termilly.Desktop.Tests;
 
 /// <summary>
-/// Background tasks' output, live for the task viewer (TaskOutputFeed.cs): a followed file starts with its end, then
-/// each piece written is sent; only task output files are read.
+/// Background tasks' output, live for the task viewer (TaskOutputFeed.cs): a followed file starts with all it has (its
+/// end only past the limit), then each piece written is sent; only task output files are read.
 /// </summary>
 public sealed class TaskOutputFeedTests : IDisposable
 {
@@ -43,7 +43,7 @@ public sealed class TaskOutputFeedTests : IDisposable
         public void Write(string path, string text) => Files[path] = [.. Files.GetValueOrDefault(path) ?? [], .. Encoding.UTF8.GetBytes(text)];
         public long? Length(string path) => Files.TryGetValue(path, out var bytes) ? bytes.Length : null;
         public byte[]? Read(string path, long offset, int count) =>
-            Files.TryGetValue(path, out var bytes) ? bytes.Skip((int)offset).Take(count).ToArray() : null;
+            Files.TryGetValue(path, out var bytes) ? bytes.AsSpan((int)offset, (int)Math.Min(count, bytes.Length - offset)).ToArray() : null;
     }
 
     /// <summary>A clock whose timer never fires on its own: the test ticks.</summary>
@@ -73,6 +73,107 @@ public sealed class TaskOutputFeedTests : IDisposable
         return sent;
     }
 
+    /// <summary>A piece the page was sent: earlier text (Before set) or the end and what's added, from byte At.</summary>
+    private sealed record Piece(string Text, bool Reset, long At, long? Before);
+
+    /// <summary>What the page was sent, in order, with where each piece starts.</summary>
+    private List<Piece> Pieces()
+    {
+        var sent = new List<Piece>();
+        while (_sink.Sent.TryDequeue(out var json))
+        {
+            var message = JsonNode.Parse(json)!;
+            Assert.Equal(Known, message["path"]!.GetValue<string>());
+            var earlier = message["type"]!.GetValue<string>() == "agent:taskOutputEarlier";
+            sent.Add(new Piece(message["text"]!.GetValue<string>(), !earlier && message["reset"]!.GetValue<bool>(),
+                message["at"]!.GetValue<long>(), earlier ? message["before"]!.GetValue<long>() : null));
+        }
+        return sent;
+    }
+
+    /// <summary>All of a file the page can reach by asking for earlier text until it's at the file's start.</summary>
+    private string ReadBackToStart(long from)
+    {
+        var text = "";
+        while (from > 0)
+        {
+            _feed.Earlier(Known, from);
+            var piece = Assert.Single(Pieces());
+            Assert.Equal(from, piece.Before);
+            Assert.True(piece.At < from);
+            (text, from) = (piece.Text + text, piece.At);
+        }
+        return text;
+    }
+
+    [Fact]
+    public void A_log_past_the_limit_can_be_read_from_its_first_line_to_its_last_while_it_runs()
+    {
+        var line = new string('x', 100);
+        var history = "first line\n" + string.Concat(Enumerable.Range(1, 170_000).Select(i => $"{i} {line}\n")) + "last line\n";
+        Assert.True(Encoding.UTF8.GetByteCount(history) > TaskOutputLimits.KeptOutput);
+        _files.Write(Known, history);
+        _feed.Watch([Known]);
+        var end = Pieces();
+        Assert.True(end[0].Reset);
+        Assert.True(end[0].At > 0);
+        var shown = string.Concat(end.Select(p => p.Text));
+        Assert.EndsWith("last line\n", shown);
+        Assert.True(Encoding.UTF8.GetByteCount(shown) <= TaskOutputLimits.KeptOutput);
+
+        _files.Write(Known, "live line\n");
+        _feed.Tick();
+        Assert.Equal([new Piece("live line\n", false, Encoding.UTF8.GetByteCount(history), null)], Pieces());
+
+        Assert.Equal(history, ReadBackToStart(end[0].At) + shown);
+    }
+
+    [Fact]
+    public void Earlier_text_is_the_same_while_the_file_grows()
+    {
+        var history = string.Concat(Enumerable.Range(1, 200_000).Select(i => $"{i} {new string('x', 90)}\n"));
+        _files.Write(Known, history);
+        _feed.Watch([Known]);
+        var start = Pieces()[0].At;
+        _files.Write(Known, string.Concat(Enumerable.Range(1, 50_000).Select(i => $"live {i}\n")));
+        _feed.Tick();
+        Assert.All(Pieces(), p => Assert.False(p.Reset));
+        Assert.Equal(history[..(int)start], ReadBackToStart(start));
+    }
+
+    [Fact]
+    public void A_log_of_one_line_past_the_limit_still_shows()
+    {
+        _files.Write(Known, new string('é', TaskOutputLimits.KeptOutput));
+        _feed.Watch([Known]);
+        var end = Pieces();
+        Assert.All(end, p => Assert.DoesNotContain('�', p.Text));
+        Assert.Equal(TaskOutputLimits.KeptOutput / 2, string.Concat(end.Select(p => p.Text)).Length);
+
+        Assert.Equal(TaskOutputLimits.KeptOutput / 2, ReadBackToStart(end[0].At).Length);
+    }
+
+    [Fact]
+    public void Earlier_text_of_a_file_not_followed_is_never_read()
+    {
+        _files.Write(Known, "one\n");
+        _feed.Earlier(Known, 2);
+        _feed.Watch([Known]);
+        Pieces();
+        _feed.Earlier(Other, 2);
+        Assert.Empty(_sink.Sent);
+    }
+
+    [Fact]
+    public void The_latest_end_is_sent_again_when_asked()
+    {
+        _files.Write(Known, "one\n");
+        _feed.Watch([Known]);
+        Pieces();
+        _feed.Latest(Known);
+        Assert.Equal([new Piece("one\n", true, 0, null)], Pieces());
+    }
+
     [Fact]
     public void A_followed_file_starts_with_what_it_has_then_each_piece_added()
     {
@@ -96,12 +197,38 @@ public sealed class TaskOutputFeedTests : IDisposable
     }
 
     [Fact]
-    public void A_long_file_starts_from_its_last_whole_line()
+    public void A_long_file_is_shown_whole_from_its_first_line()
     {
-        var head = new string('x', TaskOutputFeed.TailBytes) + "\n";
-        _files.Write(Known, head + "last line\n");
+        var history = string.Concat(Enumerable.Range(1, 20_000).Select(i => $"line {i} of a long running task\n"));
+        _files.Write(Known, history);
         _feed.Watch([Known]);
-        Assert.Equal([("last line\n", true)], Sent());
+        var sent = Sent();
+        Assert.True(sent[0].Reset);
+        Assert.All(sent.Skip(1), s => Assert.False(s.Reset));
+        Assert.Equal(history, string.Concat(sent.Select(s => s.Text)));
+    }
+
+    [Fact]
+    public void A_file_past_the_limit_starts_from_its_first_whole_line()
+    {
+        var rest = new string('y', TaskOutputLimits.KeptOutput - 4) + "\n";
+        _files.Write(Known, "cut line\n" + rest);
+        _feed.Watch([Known]);
+        Assert.Equal(rest, string.Concat(Sent().Select(s => s.Text)));
+    }
+
+    [Fact]
+    public void A_big_piece_added_arrives_whole()
+    {
+        _files.Write(Known, "start\n");
+        _feed.Watch([Known]);
+        Sent();
+        var piece = string.Concat(Enumerable.Range(1, 10_000).Select(i => $"more output {i}\n"));
+        _files.Write(Known, piece);
+        _feed.Tick();
+        var sent = Sent();
+        Assert.All(sent, s => Assert.False(s.Reset));
+        Assert.Equal(piece, string.Concat(sent.Select(s => s.Text)));
     }
 
     [Fact]

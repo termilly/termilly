@@ -53,6 +53,8 @@ body[data-layout="minimal"][data-pane-names="hover"] .pane.task-open[data-task-p
 /* What's shown: a task's command and output, a subagent's steps and reply. */
 .task-body { display: flex; flex: 1; flex-direction: column; min-height: 0; }
 .task-meta { flex: none; overflow: hidden; padding: 4px 12px; border-bottom: 1px solid var(--border); color: var(--muted); font: 11px var(--mono); text-overflow: ellipsis; white-space: nowrap; }
+.task-paging { display: flex; flex: none; gap: 6px; padding: 4px 12px; border-bottom: 1px solid var(--border); }
+.task-paging[hidden], .task-paging .btn[hidden] { display: none; }
 .task-output { flex: 1; min-height: 0; margin: 0; padding: 6px 12px; overflow: auto; color: var(--text); font: 11.5px/1.5 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
 .task-output.empty, .task-reply.empty { color: var(--muted); font-family: inherit; }
 .task-asked { flex: none; margin: 8px 10px 2px; padding: 6px 9px; border-radius: 6px; background: var(--hover); color: var(--muted); font-size: 12px; }
