@@ -25,7 +25,7 @@ import { wireViewMenu, setSelectAll } from './termclipboard.js';
 import { selectVisible, selectInSight, selectInView } from './termselect.js';
 import { liveRow, typedPrompt, suggestedPrompt, screenRows, rowsWithScrollback, drawerHolds, coverTerminal, NO_DRAWER } from './compactdrawer.js';
 import { showPreview } from './compactpreview.js';
-import { followKeys, exactText, forgetDraft, addToDraft } from './compacttyped.js';
+import { followKeys, exactText, forgetDraft, addToDraft, goesAsPaste } from './compacttyped.js';
 
 /** @typedef {import('./compactlines.js').CompactLine} CompactLine */
 
@@ -235,7 +235,7 @@ function giveTyped(tab) {
  * Text as it's typed into an agent: one of several lines as a paste, so its new lines don't send it line by line.
  * @param {string} text
  */
-const asTyped = text => (text.includes('\n') ? `${PASTE_START}${text}${PASTE_END}` : text);
+const asTyped = text => (goesAsPaste(text) ?`${PASTE_START}${text}${PASTE_END}` : text);
 
 /** For this long after an Enter (typed in the terminal, or the box's), the screen may still show the prompt it sent. */
 const ENTER_SETTLE_MS = 1500;

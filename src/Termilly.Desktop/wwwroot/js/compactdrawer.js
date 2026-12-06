@@ -125,11 +125,14 @@ export function typedPrompt(term, exact = screen => screen) {
     blankAfter++;
   }
   const screen = joinRows(lines, term.cols - mark);
-  if (!screen.trim() || FOLDED.test(screen)) return null;
+  if (!screen.trim()) return null;
   const text = exact(screen);
+  // A folded paste is known only from the keys that typed it.
+  if (text === screen && FOLDED.test(screen)) return null;
   // Backspace as many as there are, so nothing before them goes, wherever the caret is; Delete a few more, for
   // spaces at the ends of rows the screen doesn't show (past the input's end, the rule or footer, it does nothing).
-  const keys = text === screen ? text.length + blankAfter : text.length;
+  // The longer of the text and what shows: a fold can be longer than what it holds.
+  const keys = text === screen ? text.length + blankAfter : Math.max(text.length, screen.length);
   return { text, clear: DELETE.repeat(keys + lines.length) + BACKSPACE.repeat(keys) };
 }
 

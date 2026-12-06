@@ -119,6 +119,13 @@ test('a paste or a picture the agent shows folded up stays where it is', () => {
   assert.equal(typedPrompt(typedTerm(['', RULE, '❯ [Image #1] what is this', RULE], 2, 25)), null);
 });
 
+test("a folded paste the keys typed is taken whole, and all of what's shown is cleared", () => {
+  const shown = 'look at [Pasted text #1 +2 lines]';
+  const typed = typedPrompt(typedTerm(['', RULE, `❯ ${shown}`, RULE], 2, 35), () => 'look at a\nb\nc');
+  assert.equal(typed?.text, 'look at a\nb\nc');
+  assert.equal(typed?.clear, '\x1b[3~'.repeat(shown.length + 1) + '\x7f'.repeat(shown.length));
+});
+
 test('an input line whose top is off the screen stays where it is', () => {
   assert.equal(typedPrompt(typedTerm(['  more of it', '  and the end', RULE, ...CLAUDE_FOOTER], 1, 13)), null);
 });

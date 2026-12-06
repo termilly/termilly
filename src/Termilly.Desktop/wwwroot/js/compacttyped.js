@@ -19,9 +19,10 @@ const PRINTABLE = /^[^\x00-\x1f\x7f]+$/;
 const SPACES = /\s+/g;
 
 /**
- * @typedef {{ draft: string | null, enteredAt: number, dispose: () => void }} TypedKeys
- *   draft: what the keys since the last Enter spell, or null once a key made it unknown; enteredAt: when Enter was
- *   last typed (ms since the epoch), 0 if never
+ * @typedef {{ from: number, to: number }} Paste where a paste sits in the draft
+ * @typedef {{ draft: string | null, pastes: Paste[], enteredAt: number, dispose: () => void }} TypedKeys
+ *   draft: what the keys since the last Enter spell, or null once a key made it unknown; pastes: where the pastes in
+ *   it sit, in order; enteredAt: when Enter was last typed (ms since the epoch), 0 if never
  */
 
 /**
@@ -34,15 +35,34 @@ const SPACES = /\s+/g;
  */
 export function followKeys(term, now, isReply) {
   /** @type {TypedKeys} */
-  const keys = { draft: '', enteredAt: 0, dispose: () => listener.dispose() };
+  const keys = { draft: '', pastes: [], enteredAt: 0, dispose: () => listener.dispose() };
   const listener = term.onData((/** @type {string} */ data) => {
     if (isReply(data)) return;
     if (data === ENTER) {
-      keys.draft = '';
+      forgetDraft(keys);
       keys.enteredAt = now();
-    } else if (keys.draft !== null) keys.draft = typed(keys.draft, data);
+    } else if (keys.draft !== null) {
+      const before = keys.draft;
+      // Into a paste the agent may have folded, a Backspace can take the whole fold.
+      const last = keys.pastes.at(-1);
+      const intoPaste = !!last && BACKSPACES.includes(data) && before.length <= last.to;
+      const after = intoPaste ? null : typed(before, data);
+      if (after !== null && PASTE.test(data)) pastedInto(keys, before, after);
+      else keys.draft = after;
+    }
   });
   return keys;
+}
+
+/**
+ * The draft is now `after`: `before` with a paste at its end.
+ * @param {TypedKeys} keys
+ * @param {string} before
+ * @param {string} after
+ */
+function pastedInto(keys, before, after) {
+  keys.draft = after;
+  keys.pastes.push({ from: before.length, to: after.length });
 }
 
 /**
@@ -65,22 +85,59 @@ function typed(draft, data) {
  * @param {string} screen the text read off the screen
  */
 export function exactText(keys, screen) {
-  const draft = keys?.draft;
-  return draft && spaced(draft) === spaced(screen) ? draft : screen;
+  return keys?.draft && shownAs(keys.draft, keys.pastes, screen) ? keys.draft : screen;
+}
+
+/** How Claude Code shows a long paste in its input line, in place of its text. */
+const FOLDED_PASTE = /\[Pasted text #\d+(?: \+\d+ lines?)?\]/;
+
+/**
+ * Whether the screen shows the draft: the same words, or with some of its pastes each folded whole into a
+ * placeholder. Tries each paste for each fold, in order, remembering what failed, so it's quick however many there are.
+ * @param {string} draft
+ * @param {Paste[]} pastes
+ * @param {string} screen
+ */
+function shownAs(draft, pastes, screen) {
+  const parts = screen.split(FOLDED_PASTE);
+  const failed = new Set();
+  /** Whether the screen's parts from `part` on show the draft from `from` on. @type {(part: number, from: number) => boolean} */
+  const showsFrom = (part, from) => {
+    if (part === parts.length - 1) return spaced(draft.slice(from), true) === spaced(parts[part], true);
+    const key = `${part}/${from}`;
+    if (failed.has(key)) return false;
+    const found = pastes.some(p => p.from >= from && spaced(draft.slice(from, p.from)) === spaced(parts[part]) && showsFrom(part + 1, p.to));
+    if (!found) failed.add(key);
+    return found;
+  };
+  return showsFrom(0, 0);
 }
 
 /**
- * A text with each run of whitespace as one space, and none at its end (the screen shows no spaces there).
+ * A text with each run of whitespace as one space; at the input's end, none (the screen shows no spaces there).
+ * @param {string} text
+ * @param {boolean} [atEnd]
+ */
+const spaced = (text, atEnd = false) => {
+  const one = text.replace(SPACES, ' ');
+  return atEnd ? one.trimEnd() : one;
+};
+
+/**
+ * Whether the view puts this text in the input line as a paste (js/compact.js), not as keys: a line break typed would
+ * send it.
  * @param {string} text
  */
-const spaced = text => text.replace(SPACES, ' ').trimEnd();
+export const goesAsPaste = text => text.includes('\n');
 
 /**
  * Forgets the draft: the input line was cleared by other means than keys (the compact view moved it to its box).
  * @param {TypedKeys | undefined} keys
  */
 export function forgetDraft(keys) {
-  if (keys) keys.draft = '';
+  if (!keys) return;
+  keys.draft = '';
+  keys.pastes = [];
 }
 
 /**
@@ -90,5 +147,9 @@ export function forgetDraft(keys) {
  * @param {string} text
  */
 export function addToDraft(keys, text) {
-  if (keys) keys.draft = keys.draft === '' ? text : null;
+  if (!keys) return;
+  if (keys.draft !== '') keys.draft = null;
+  // Text of more than one line goes in as a paste, which the agent may fold.
+  else if (goesAsPaste(text)) pastedInto(keys, '', text);
+  else keys.draft = text;
 }
