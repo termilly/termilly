@@ -30,5 +30,5 @@ const IN_WINDOW_CLASS = 'in-window';
  */
 export const rowParts = (tab, key) => ({
   attr: `${TASK_KEY_ATTR}="${escapeHtml(key)}"`,
-  classes: `${tab.taskShown === key ? ` ${SHOWN_CLASS}` : ''}${tab.taskWindows?.has(key) ? ` ${IN_WINDOW_CLASS}` : ''}`,
+  classes: `${tab.taskShown?.has(key) ? ` ${SHOWN_CLASS}` : ''}${tab.taskWindows?.has(key) ? ` ${IN_WINDOW_CLASS}` : ''}`,
 });

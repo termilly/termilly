@@ -282,6 +282,9 @@ export const ICONS = {
   moon: '<svg viewBox="0 0 16 16"><path d="M13 9.6A5.5 5.5 0 0 1 6.4 3 5.5 5.5 0 1 0 13 9.6z"/></svg>',
   /** A speech bubble with a prompt's chevron: what you asked an agent. */
   /** The agent views (compact.js), one window each: Minimal, a prompt and an answer; Compact, a dot and a line per step; Full, the shell prompt. */
+  // A split's new half, shaded: to the right, or below (the task viewer's list).
+  splitRight: '<svg viewBox="0 0 16 16"><path d="M2.5 3.5h11v9h-11zM8.5 3.5v9"/><rect x="9" y="4" width="4" height="8" fill="currentColor" stroke="none" opacity=".45"/></svg>',
+  splitDown: '<svg viewBox="0 0 16 16"><path d="M2.5 3.5h11v9h-11zM2.5 8.5h11"/><rect x="3" y="9" width="10" height="3" fill="currentColor" stroke="none" opacity=".45"/></svg>',
   viewMinimal: '<svg viewBox="0 0 16 16"><path d="M2.5 3.5h11v9h-11z"/><path d="M8.5 6.5h3M4.5 9.5h5"/></svg>',
   viewCompact: '<svg viewBox="0 0 16 16"><path d="M2.5 3.5h11v9h-11z"/><rect x="4" y="5" width="1" height="1" fill="currentColor" stroke="none"/><rect x="4" y="7" width="1" height="1" fill="currentColor" stroke="none"/><rect x="4" y="9" width="1" height="1" fill="currentColor" stroke="none"/><path d="M6.5 5.5h5M6.5 7.5h4M6.5 9.5h5"/></svg>',
   viewFull: '<svg viewBox="0 0 16 16"><path d="M2.5 3.5h11v9h-11z"/><path d="M5 6.5l1.5 1.5L5 9.5M8.5 9.5h2.5"/></svg>',

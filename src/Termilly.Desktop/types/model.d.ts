@@ -346,8 +346,8 @@ interface Tab {
   taskHistory?: Map<string, import('../wwwroot/js/tasklist.js').TaskItem>;
   /** Finished ones cleared from that list while the host still lists them. */
   taskCleared?: Set<string>;
-  /** The key of the one its task viewer shows (js/taskviewer.js). */
-  taskShown?: string | null;
+  /** The keys of the ones its task viewer shows, one per part (js/taskviewer.js). */
+  taskShown?: Set<string>;
   /** The keys of its subagents and tasks in windows of their own (js/taskwindow.js). */
   taskWindows?: Set<string>;
   /** Claude's usage and context figures (js/claudeusage.js). */

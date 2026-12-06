@@ -21,6 +21,17 @@ body[data-layout="minimal"][data-pane-names="hover"] .pane.task-open[data-task-p
 .pane[data-task-place="below"] .task-resize { top: -3px; right: 0; left: 0; height: 6px; cursor: row-resize; }
 .task-viewer-body { display: flex; flex: 1; flex-direction: column; min-height: 0; }
 
+/* Its parts: one, or split in halves (js/taskparts.js), each with its own bar. */
+.task-part, .task-split { display: flex; flex: 1; min-width: 0; min-height: 0; }
+.task-part { flex-direction: column; }
+.task-split[data-dir="down"] { flex-direction: column; }
+.task-split-handle { position: relative; flex: none; background: var(--border-strong); }
+.task-split[data-dir="right"] > .task-split-handle { width: 1px; cursor: col-resize; }
+.task-split[data-dir="down"] > .task-split-handle { height: 1px; cursor: row-resize; }
+/* A wider grip than the line it shows. */
+.task-split-handle::before { content: ''; position: absolute; inset: -3px; z-index: 1; }
+.task-part.active > .task-bar { box-shadow: inset 0 -1px 0 var(--accent); }
+
 /* The bar: what's shown, then Stop, Own window, Close. */
 .task-bar, .task-window-head { display: flex; flex: none; align-items: center; gap: 6px; height: 32px; padding: 0 6px; border-bottom: 1px solid var(--border); background: var(--header); font-size: 12px; }
 .task-actions { display: flex; align-items: center; gap: 2px; margin-left: auto; }
