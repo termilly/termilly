@@ -90,6 +90,10 @@ async function until(read, ok, what) {
 /** Waits until a check on the run holds. @param {(run: any) => boolean} ok @param {string} what */
 const untilRun = (ok, what) => until(theRun, ok, what);
 
+/** Picks Write a goal in the + menu's Start a team run submenu, which the entry opens. */
+const writeAGoal = () => app.waitFor('.popover.context-menu .menu-row', { text: 'Write a goal' })
+  .then(() => app.eval(t => [...t.$$('.popover.context-menu .menu-row')].find(r => r.textContent.includes('Write a goal')).click()));
+
 /** The active workspace's id. */
 const activeWorkspace = () => app.eval(async t => (await t.import('store.js')).state.activeId);
 /** How many elements match. @param {string} selector */
@@ -138,6 +142,7 @@ step('Start a team run in the + menu opens the start page over the whole termina
   await app.waitFor('#profile-menu .new-kind');
   await app.click('#profile-menu [data-new-kind="agents"]');
   await app.click('#profile-menu [data-new="teamRun"]');
+  await writeAGoal();
   await app.waitFor(`${PAGE} .tm-start`);
   assert.deepEqual(await area(), { page: true, inFront: true, layer: 'hidden' });
   const name = await app.eval(async t => {
@@ -230,12 +235,15 @@ step('Edit teams opens Settings at Teams: the teams in a list that wraps, and th
 });
 
 step('the picker lists the workspace\'s To do; two tasks ticked are one goal, and the run starts in that workspace', async () => {
-  await app.waitFor(`${PAGE} .tm-pick`, { text: 'Write the first file' });
+  // The Add menu's To do task opens the list in a popover under the button.
+  await app.click(`${PAGE} [data-tm-start="add"]`);
+  await app.eval(t => [...t.$$('.popover .menu-item, .popover .menu-row')].find(r => r.textContent.includes('To do task')).click());
+  await app.waitFor('.tm-add-pick .tm-pick', { text: 'Write the first file' });
   for (const title of ['Write the first file', 'Write the second file']) {
-    await app.eval((t, title) => [...t.$$('.team-page .tm-pick')].find(r => r.textContent.includes(title)).click(), title);
+    await app.eval((t, title) => [...t.$$('.tm-add-pick .tm-pick')].find(r => r.textContent.includes(title)).click(), title);
   }
   await until(() => count(`${PAGE} .tm-goal-chip`), n => n === 2, 'the picked tasks did not show as chips');
-  assert.ok((await app.text(`${PAGE} .tm-pick-count`)).includes('2 picked'));
+  await app.eval(async t => { (await t.import('popups.js')).closeAll(); });
   await app.eval(t => {
     const pick = t.$('.team-page select.tm-team-pick');
     pick.value = 'build-review';
@@ -244,7 +252,8 @@ step('the picker lists the workspace\'s To do; two tasks ticked are one goal, an
   await app.type(`${PAGE} .tm-goal-box`, 'Keep them short');
   await app.type(`${PAGE} [data-tm-field="folder"]`, repo);
   await press('Start');
-  await app.waitFor(`${PAGE} .tm-ask`, { text: 'The plan for', ...WAIT });
+  // The plan has a page of its own, with its button to approve (one driver call lasts 35 s: it is polled).
+  await until(() => app.eval(t => t.$$('.team-page button').some(b => b.textContent.includes('Approve the plan'))), shown => shown === true, 'the plan page did not show');
   const run = await theRun();
   assert.deepEqual(run.tasks, ['planned', 'planned']);
   assert.equal(run.workspace, await activeWorkspace());
@@ -543,6 +552,7 @@ step('closing a workspace with a run at work asks first, and the run closes for 
   await app.waitFor('#profile-menu .new-where', { text: 'second' });
   await app.click('#profile-menu [data-new-kind="agents"]');
   await app.click('#profile-menu [data-new="teamRun"]');
+  await writeAGoal();
   await app.waitFor(`${PAGE} .tm-start h2`, { text: 'second' });
   await app.type(`${PAGE} .tm-goal-box`, 'One more file');
   await app.type(`${PAGE} [data-tm-field="folder"]`, repo);
