@@ -791,10 +791,20 @@ test('addFrom opens the Add menu on a source: the file asks first, a task or iss
 function collecting(fn) {
   const made = [];
   const make = globalThis.document.createElement;
-  globalThis.document.createElement = () => { const el = element(); made.push(el); return el; };
+  globalThis.document.createElement = () => {
+    const el = element();
+    el.focused = 0;
+    el.focus = function () { this.focused++; };
+    // The menu finds its rows as the page does: the buttons the page made in it.
+    if (!made.length) el.querySelectorAll = () => rowsOf(made);
+    made.push(el);
+    return el;
+  };
   try { fn(); } finally { globalThis.document.createElement = make; }
   return made;
 }
+/** The rows of a submenu made while collecting: its buttons, not its heading or detail lines. */
+const rowsOf = made => made.slice(1).filter(el => String(el.className).startsWith('menu-row'));
 /** An entry of the + menu as a click or key finds it. */
 const teamRunEntry = () => ({ dataset: { new: MAKE.teamRun }, focused: 0, focus() { this.focused++; } });
 const openFlyout = entry => collecting(() => byId['profile-menu'].listeners.click[0]({ target: target({ '[data-new]': entry }) }));
@@ -837,6 +847,16 @@ test('one submenu is open at a time, and changing + menu tab closes it', () => {
   byId['profile-menu'].listeners.click[0]({ target: target({ '[data-new-kind]': { dataset: { newKind: 'agents' } } }) });
 });
 
+test('the + menu drawn again (profiles or settings changed) closes the submenu, so no key goes to a button that is gone', () => {
+  resetWorkspace();
+  byId['profile-menu'].hidden = false;
+  const entry = teamRunEntry();
+  const made = openFlyout(entry);
+  assert.ok(isOpen(made[0]));
+  renderNewMenu();
+  assert.equal(isOpen(made[0]), false);
+});
+
 test('Right on the entry opens the submenu, not the next kind', () => {
   resetWorkspace();
   const entry = teamRunEntry();
@@ -844,13 +864,15 @@ test('Right on the entry opens the submenu, not the next kind', () => {
   assert.ok(isOpen(made[0]));
 });
 
-test('saved goals that arrive while the submenu is open replace its Loading, in the one submenu', () => {
+test('saved goals that arrive while the submenu is open replace its Loading, in the one submenu, the keys staying on their row', () => {
   resetWorkspace();
   savedGoals.loaded = false;
   savedGoals.list = [];
   const entry = teamRunEntry();
   const first = openFlyout(entry);
   assert.ok(isOpen(first[0]));
+  // The keys are on From a GitHub issue (the fourth row) when the goals arrive.
+  globalThis.document.activeElement = rowsOf(first)[3];
   const asked = listenForDetails();
   const later = collecting(() => {
     savedGoals.list = [GOAL];
@@ -858,6 +880,8 @@ test('saved goals that arrive while the submenu is open replace its Loading, in 
     emit(EVENTS.savedGoals);
   });
   assert.deepEqual([isOpen(first[0]), isOpen(later[0])], [false, true]);
+  assert.deepEqual(rowsOf(later).map(row => row.focused), [0, 0, 0, 1, 0]);
   rowOf1(later, 5)();
   assert.deepEqual(asked.at(-1), { workspace: 'w1', prefill: { saved: savedFill(GOAL) } });
+  delete globalThis.document.activeElement;
 });

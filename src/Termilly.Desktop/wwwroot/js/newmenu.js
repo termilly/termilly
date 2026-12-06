@@ -93,6 +93,8 @@ export function renderNewMenu() {
 }
 
 function draw() {
+  // Its entry is drawn again below: the submenu would be left hanging from a button that is gone.
+  closeFlyout();
   kinds.innerHTML = KINDS.map(k => `<button class="new-kind${k.id === shown ? ' on' : ''}" role="tab" aria-selected="${k.id === shown}" data-new-kind="${k.id}" title="${k.label}" aria-label="${k.label}">${k.icon}</button>`).join('');
   const ws = target && target !== state.activeId ? wsById(target) : null;
   title.innerHTML = `<span>${escapeHtml((KINDS.find(k => k.id === shown) ?? KINDS[0]).label)}</span>${ws ? `<span class="new-where">in ${escapeHtml(ws.name)}</span>` : ''}`;
@@ -138,7 +140,6 @@ newButton.addEventListener('click', () => openNewMenu(newButton));
 menu.addEventListener('click', e => {
   const kind = /** @type {HTMLElement | null} */ (targetOf(e).closest('[data-new-kind]'))?.dataset.newKind;
   if (kind) {
-    closeFlyout();
     shown = kind;
     draw();
     /** @type {HTMLElement | null} */ (kinds.querySelector(SHOWN_KIND))?.focus();
@@ -176,8 +177,15 @@ function closeFlyout() {
 
 // The saved goals can arrive while the submenu is open (the first time): it shows them in its place.
 on(EVENTS.savedGoals, () => {
-  if (flyout && isOpen(flyout.el)) openTeamRunMenu(flyout.anchor);
+  if (!flyout || !isOpen(flyout.el)) return;
+  // The row the keys were on stays the one they are on: opening it again would put them on the first.
+  const at = flyoutRows(flyout.el).indexOf(/** @type {HTMLElement} */ (menu.ownerDocument.activeElement));
+  openTeamRunMenu(flyout.anchor);
+  if (at >= 0 && flyout) flyoutRows(flyout.el)[at]?.focus();
 });
+
+/** The rows of the submenu, in order. @param {HTMLElement} el */
+const flyoutRows = el => [.../** @type {NodeListOf<HTMLElement>} */ (el.querySelectorAll(':scope > .menu-row'))];
 
 menu.addEventListener('keydown', e => {
   // Right on that entry opens its submenu instead of going to the next kind.
@@ -191,7 +199,6 @@ menu.addEventListener('keydown', e => {
   if (!sideways && !along) return;
   e.preventDefault();
   if (sideways) {
-    closeFlyout();
     // Left and Right go through the kinds, with the keys staying on the entries.
     shown = KINDS[(KINDS.findIndex(k => k.id === shown) + sideways + KINDS.length) % KINDS.length].id;
     draw();
