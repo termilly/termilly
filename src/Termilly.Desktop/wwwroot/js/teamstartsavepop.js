@@ -31,8 +31,22 @@ function pickedIssueRefs() {
   });
 }
 
+/** The popovers whose goal is being written: a second press meanwhile would write it again, under another id. @type {WeakSet<HTMLElement>} */
+const saving = new WeakSet();
+
 /** @param {HTMLElement} el */
 async function save(el) {
+  if (saving.has(el)) return;
+  saving.add(el);
+  try {
+    await saveGoal(el);
+  } finally {
+    saving.delete(el);
+  }
+}
+
+/** @param {HTMLElement} el */
+async function saveGoal(el) {
   const name = /** @type {HTMLInputElement} */ (el.querySelector('[data-save-name]')).value;
   if (!name.trim()) return showToast({ text: NAME_FIRST, state: TOAST.failed });
   const draft = form.draft;
@@ -73,7 +87,8 @@ export function openSavePopover(anchor) {
     if (act === 'cancel') closePopover(el);
     else if (act === 'save') void save(el);
   });
-  el.addEventListener('keydown', e => { if (e.key === 'Enter') void save(el); });
+  // Enter saves from the name only: on a button it is that button's own click (Cancel must not save, Save must not save twice).
+  el.addEventListener('keydown', e => { if (e.key === 'Enter' && /** @type {HTMLElement} */ (e.target).closest('[data-save-name]')) void save(el); });
   openPopover(el, anchor, { dynamic: true, side: SIDE.below });
   alignRight(el, anchor);
   /** @type {HTMLInputElement | null} */ (el.querySelector('[data-save-name]'))?.select();

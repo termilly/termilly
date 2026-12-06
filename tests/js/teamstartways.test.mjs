@@ -975,7 +975,10 @@ function pressSave(name) {
   globalThis.document.createElement = create;
   const pop = made[0];
   pop.querySelector = selector => (selector === '[data-save-name]' ? { value: name, select() {}, focus() {} } : null);
-  return () => pop.listeners.click[0]({ target: { closest: () => ({ dataset: { save: 'save' } }) } });
+  const clickSave = () => pop.listeners.click[0]({ target: { closest: () => ({ dataset: { save: 'save' } }) } });
+  /** Enter, as the popover's keydown handler gets it from the element that has the focus. */
+  clickSave.enterOn = (/** @type {'name' | 'button'} */ where) => pop.listeners.keydown[0]({ key: 'Enter', target: { closest: selector => (where === 'name' && selector === '[data-save-name]' ? {} : null) } });
+  return clickSave;
 }
 
 test('Save goal pressed while a reopened goal is checked keeps the issues that are still open', async () => {
@@ -1076,4 +1079,21 @@ test('the rendered + submenu opens a saved goal as Add does: chips without the c
   assert.doesNotMatch(chips, /First task|#9|#404/);
   const html = []; drawStart({ querySelector: () => element(), set innerHTML(v) { html.push(v); } }, ws);
   assert.match(html[0], /Left out, as they are done or gone: 2 tasks, 2 issues. Left out, as a team has it already: 1 task./);
+});
+
+test('Enter on the focused Save button, which then clicks, writes the goal once; Enter in the name saves too; a second press while it is written adds nothing', async () => {
+  freshForm();
+  ANSWERS['savedGoals:save'] = () => ({ type: 'team:done', error: null });
+  const save = pressSave('Again');
+  save.enterOn('button'); // the button's own click follows
+  save();
+  save();
+  await settle();
+  assert.equal(sent.filter(m => m.type === 'savedGoals:save').length, 1);
+  const named = pressSave('Named');
+  named.enterOn('name');
+  named.enterOn('name');
+  await settle();
+  delete ANSWERS['savedGoals:save'];
+  assert.deepEqual(sent.filter(m => m.type === 'savedGoals:save').map(m => m.goal.name), ['Again', 'Named']);
 });
