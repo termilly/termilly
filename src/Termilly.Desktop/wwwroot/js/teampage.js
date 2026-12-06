@@ -12,7 +12,7 @@ import { detach, closeWindow, focusWindow, isDetached, setWindowTitle } from './
 import { loadTeams, runById, workspaceOfRun } from './teamstate.js';
 import { drawRun, clickRun, keepDraft, pickFinish, runTopHtml, PAGE_ACT } from './teamrun.js';
 import { RUN_STATE } from './constants.js';
-import { drawStart, clickStart, inputStart, drawPickList, startTopHtml, dropFilesStart, addFrom, openStart as fillStart } from './teamstart.js';
+import { drawStart, clickStart, inputStart, drawPickList, startTopHtml, dropFilesStart, addFrom, reopenGoal, openStart as fillStart } from './teamstart.js';
 import { openPickList } from './teamstartpick.js';
 import { showMenu, SIDE } from './popups.js';
 import { showMember } from './teamterminals.js';
@@ -206,12 +206,14 @@ on(EVENTS.teamTab, (/** @type {Tab} */ tab) => {
 
 on(EVENTS.openRun, (/** @type {string} */ run) => openRun(run));
 // A bare workspace id (or none: the one in front) opens the page as it was; { workspace, prefill } opens it filled in, and
-// { workspace, add } opens it with the Add menu's file, To do or issue entry done.
-on(EVENTS.startRun, (/** @type {string | { workspace?: string, prefill?: import('./teamstartform.js').StartPrefill, add?: string } | undefined} */ detail) => {
-  const { workspace, prefill, add } = typeof detail === 'object' ? detail : { workspace: detail, prefill: undefined, add: undefined };
+// { workspace, add } opens it with the Add menu's file, To do or issue entry done, { workspace, goal } with a saved goal reopened.
+on(EVENTS.startRun, (/** @type {string | { workspace?: string, prefill?: import('./teamstartform.js').StartPrefill, add?: string, goal?: import('./savedgoals.js').SavedGoal } | undefined} */ detail) => {
+  const { workspace, prefill, add, goal } = typeof detail === 'object' ? detail : { workspace: detail, prefill: undefined, add: undefined, goal: undefined };
   const ws = workspace ?? state.activeId;
   if (!ws) return;
-  fillStart(ws, prefill, render);
+  const target = state.workspaces.find(w => w.id === ws);
+  if (goal && target) reopenGoal(goal, target, render);
+  else fillStart(ws, prefill, render);
   openStart(ws);
   const started = startWorkspace();
   if (add && started) addFrom(add, main, startThen(started));

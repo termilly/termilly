@@ -96,7 +96,6 @@ const { runRowsHtml } = await import(`${js}teamrows.js`);
 const { isOpen, closePopover } = await import(`${js}popups.js`);
 const { MAKE, renderNewMenu } = await import(`${js}newmenu.js`);
 const { teamRunMenuItems } = await import(`${js}teamrunmenu.js`);
-const { savedFill } = await import(`${js}teamstartadd.js`);
 const { pageHtml } = await import(`${js}emptyworkspace.js`);
 const { workspaceMenuItems } = await import(`${js}sidebar.js`);
 const { START_RUN_COMMAND } = await import(`${js}teamcommands.js`);
@@ -749,7 +748,7 @@ test('the submenu entries start the run page: Write a goal as today, the others 
   const items = teamRunMenuItems('w1');
   for (const i of [0, 1, 2, 3, 5]) items[i].action();
   assert.deepEqual(asked.slice(-5), ['w1', { workspace: 'w1', add: 'file' }, { workspace: 'w1', add: 'todo' }, { workspace: 'w1', add: 'issues' },
-    { workspace: 'w1', prefill: { saved: savedFill(GOAL) } }]);
+    { workspace: 'w1', goal: GOAL }]);
 });
 
 test('with no saved goal the submenu says so under its heading, and before the host answers it says Loading', () => {
@@ -818,7 +817,7 @@ test('each submenu row, clicked in the real submenu, does what its entry says', 
   const asked = listenForDetails();
   for (const i of [0, 1, 2, 3, 5]) rowOf1(openFlyout(teamRunEntry()), i)();
   assert.deepEqual(asked.slice(-5), ['w1', { workspace: 'w1', add: 'file' }, { workspace: 'w1', add: 'todo' }, { workspace: 'w1', add: 'issues' },
-    { workspace: 'w1', prefill: { saved: savedFill(GOAL) } }]);
+    { workspace: 'w1', goal: GOAL }]);
 });
 
 test('Left and Escape close the submenu and give the keys back to Start a team run, the + menu staying open', () => {
@@ -883,7 +882,7 @@ test('saved goals that arrive while the submenu is open replace its Loading, in 
   assert.deepEqual([isOpen(first[0]), isOpen(later[0])], [false, true]);
   assert.deepEqual(rowsOf(later).map(row => row.focused), [0, 0, 0, 1, 0]);
   rowOf1(later, 5)();
-  assert.deepEqual(asked.at(-1), { workspace: 'w1', prefill: { saved: savedFill(GOAL) } });
+  assert.deepEqual(asked.at(-1), { workspace: 'w1', goal: GOAL });
   delete globalThis.document.activeElement;
 });
 
@@ -1058,4 +1057,15 @@ test('a Start whose answer comes after a replacement draft opened does not clear
   assert.deepEqual(opened, []);
   assert.equal(startFormOf().goal, 'Replacement');
   assert.equal(startFormOf().ws, 'w1');
+});
+
+test('+ > Start a team run > a saved goal leaves out a task that is done or gone, and says so, as Add > Saved goal does', () => {
+  freshForm();
+  savedGoals.loaded = true;
+  savedGoals.list = [{ ...GOAL, tasks: ['k2', 'gone'], issues: [] }];
+  teamRunMenuItems('w1')[5].action(); // the real + menu entry, through the page's own handler
+  assert.deepEqual(startFormOf().tasks, ['k2']);
+  assert.equal(startFormOf().goal, 'Saved words');
+  const html = []; drawStart({ querySelector: () => element(), set innerHTML(v) { html.push(v); } }, ws);
+  assert.match(html[0], /Left out, as it is done or gone: 1 task\./);
 });

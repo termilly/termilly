@@ -7,7 +7,7 @@ import { ICONS } from './ui.js';
 import { teams } from './teamstate.js';
 import { savedGoals, loadSavedGoals } from './savedgoals.js';
 import { TEAM_ICON } from './teamviews.js';
-import { ADD_KIND, savedFill } from './teamstartadd.js';
+import { ADD_KIND } from './teamstartadd.js';
 
 /** Said until the host has sent the saved goals, and when there are none. */
 const LOADING = 'Loading';
@@ -23,7 +23,7 @@ function savedEntries(wsId) {
   if (!savedGoals.list.length) return [{ label: NO_SAVED_GOALS, icon: ICONS.star, disabled: true }];
   return savedGoals.list.map(goal => ({
     label: goal.name, icon: ICONS.star, detail: teams.list.find(t => t.id === goal.teamId)?.name,
-    action: () => emit(EVENTS.startRun, { workspace: wsId, prefill: { saved: savedFill(goal) } }),
+    action: () => emit(EVENTS.startRun, { workspace: wsId, goal }),
   }));
 }
 

@@ -295,39 +295,40 @@ function openSaved(anchor, then) {
 /** The saved goals as menu entries: one opens the start page filled in. @param {Parameters<typeof clickStart>[1]} then */
 function savedGoalItems(then) {
   if (!savedGoals.list.length) return [{ label: NO_SAVED_GOALS, icon: ICONS.star, disabled: true }];
-  return savedGoals.list.map(goal => ({ label: goal.name, icon: ICONS.star, action: () => openSavedGoal(goal, then) }));
+  return savedGoals.list.map(goal => ({ label: goal.name, icon: ICONS.star, action: () => { reopenGoal(goal, then.ws, then.redraw); then.redraw(); } }));
 }
 
 /**
  * Opens the start page filled in from a saved goal, without the tasks that are done or gone. Its issues are asked of
  * GitHub one by one and come in when they are known to be open; Start waits for that.
+ * Every way of opening a saved goal comes here (the Add menu, the + menu), so each leaves out the same things.
  * @param {import('./savedgoals.js').SavedGoal} goal
- * @param {Parameters<typeof clickStart>[1]} then
+ * @param {Workspace} ws
+ * @param {() => void} redraw draws the page again, when GitHub has answered
  */
-function openSavedGoal(goal, then) {
-  const openTasks = new Set(todoRows(then.ws).map(row => row.task.id));
+export function reopenGoal(goal, ws, redraw) {
+  const openTasks = new Set(todoRows(ws).map(row => row.task.id));
   const { fill, tasksLeft } = leaveOutGone(goal, openTasks);
-  openStart(then.ws.id, { saved: fill }, then.redraw);
+  openStart(ws.id, { saved: fill }, redraw);
   form.note = goneNote({ tasks: tasksLeft, issues: 0 });
-  then.redraw();
-  form.checking = goal.issues.length ? addSavedIssues(goal.issues, then, tasksLeft) : Promise.resolve();
+  form.checking = goal.issues.length ? addSavedIssues(goal.issues, redraw, tasksLeft) : Promise.resolve();
 }
 
 /**
  * Adds the saved goal's issues that are still open, and says in the note how many were left out. An answer that comes after
  * the form moved on (another workspace, another goal, another folder) is dropped.
  * @param {string[]} refs
- * @param {Parameters<typeof clickStart>[1]} then
+ * @param {() => void} redraw
  * @param {number} tasksLeft what the note already counts
  */
-async function addSavedIssues(refs, then, tasksLeft) {
+async function addSavedIssues(refs, redraw, tasksLeft) {
   const draft = form.draft;
   const root = issueRoot();
   const { kept, gone, unchecked } = await checkSavedIssues(refs, root);
   if (draft !== form.draft || root !== issueRoot()) return;
   for (const issue of kept) form.issues.set(issue.number, issue);
   form.note = [goneNote({ tasks: tasksLeft, issues: gone }), uncheckedNote(unchecked)].filter(Boolean).join(' ');
-  drawNow(then.redraw);
+  drawNow(redraw);
 }
 
 /**
