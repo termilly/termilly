@@ -18,6 +18,7 @@ const MENU_ROW = '.context-menu .menu-row';
 let repo;
 let app;
 let failed = false;
+let taskId = '';
 
 /** A test that marks the run failed (with a screenshot of the moment) when it throws. @param {string} name @param {() => Promise<void>} run */
 const step = (name, run) => test(name, async () => {
@@ -83,6 +84,24 @@ before(async () => {
   app = await startApp({ name: 'team-start-menus', folder: repo.path, gh: scenario() });
   await app.waitFor('.pane .xterm');
   await noTour(app);
+  // Every panel is opened before a start page shows: Files toggled under one hangs the app at times, with or without these menus.
+  taskId = await app.eval(async t => {
+    const { state } = await t.import('store.js');
+    const todo = await t.import('todo.js');
+    const [made] = todo.addTasks(todo.workspaceList(state.workspaces.find(w => w.id === state.activeId)), [{ text: 'Ship the thing' }]);
+    (await t.import('todopanel.js')).toggleTodo();
+    return made;
+  });
+  await app.waitFor('.td-task', { text: 'Ship the thing' });
+  // The terminal that is in the repository's folder (the other one is at home).
+  await app.eval(async (t, folder) => {
+    const { state } = await t.import('store.js');
+    const tab = [...state.tabs.values()].find(x => x.view?.term && x.cwd === folder);
+    (await t.import('filepanel.js')).toggleFiles(tab);
+  }, repo.path);
+  await app.waitFor('.files-item', { text: 'notes.txt' });
+  await app.eval(async (t, path) => { (await t.import('notepad.js')).openInNotepad(path, () => {}); }, `${repo.path}/docs/plan.md`);
+  await app.waitFor('.np-tabs [data-page]', { text: 'plan.md' });
 });
 
 after(async () => {
@@ -91,13 +110,6 @@ after(async () => {
 });
 
 step('a To do task\'s menu has Start team run after Edit, and it opens the start page with the task', async () => {
-  const id = await app.eval(async t => {
-    const { state } = await t.import('store.js');
-    const todo = await t.import('todo.js');
-    const [made] = todo.addTasks(todo.workspaceList(state.workspaces.find(w => w.id === state.activeId)), [{ text: 'Ship the thing' }]);
-    (await t.import('todopanel.js')).toggleTodo();
-    return made;
-  });
   await app.waitFor('.td-task', { text: 'Ship the thing' });
   await rightClickText('.td-task', 'Ship the thing');
   await app.waitFor(MENU_ROW);
@@ -107,17 +119,10 @@ step('a To do task\'s menu has Start team run after Edit, and it opens the start
   await app.waitFor('.tm-start');
   const page = await startPage();
   assert.equal(page.row, 1);
-  assert.deepEqual(page.draft.tasks, [id]);
+  assert.deepEqual(page.draft.tasks, [taskId]);
 });
 
 step('a Markdown file in Files has Start team run with this file after Open in Notepad; a text file has none', async () => {
-  // The terminal that is in the repository's folder (the other one is at home).
-  await app.eval(async (t, folder) => {
-    const { state } = await t.import('store.js');
-    const tab = [...state.tabs.values()].find(x => x.view?.term && x.cwd === folder);
-    (await t.import('filepanel.js')).toggleFiles(tab);
-  }, repo.path);
-  await app.waitFor('.files-item', { text: 'notes.txt' });
   await rightClickText('.files-item', 'notes.txt');
   await app.waitFor(MENU_ROW);
   assert.ok(!(await rows()).includes(START_FILE), 'a .txt file has no Start entry');
@@ -135,9 +140,6 @@ step('a Markdown file in Files has Start team run with this file after Open in N
 });
 
 step('a Markdown page in the Notepad has Start team run with this file in its tab menu', async () => {
-  const file = `${repo.path}/docs/plan.md`;
-  await app.eval(async (t, path) => { (await t.import('notepad.js')).openInNotepad(path, () => {}); }, file);
-  await app.waitFor('.np-tabs [data-page]', { text: 'plan.md' });
   await rightClickText('.np-tabs [data-page]', 'plan.md');
   await app.waitFor(MENU_ROW);
   assert.deepEqual((await rows()).slice(0, 2), [START_FILE, 'Copy path']);
