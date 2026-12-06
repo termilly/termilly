@@ -1,7 +1,8 @@
 // Termilly computers (#99): two apps on one machine, paired through the real flow (the other computer's code, its
 // address), the way a laptop pairs with a desktop. A's pane shows B's terminal and types into it; B's size is kept,
-// readable, in A's pane; closing the pane there leaves nothing watching. Run with: npm run e2e (on Linux, under Xvfb).
-// Covers: js/remotepc.js js/machines.js js/sidebar.js src/Termilly.App/Features/DeviceHandler.cs src/Termilly.App/SystemDeviceFacts.cs js/phone.js js/settings/phone.js src/Termilly.App/Features/RemotePcs.cs src/Termilly.App/Features/RemoteWatches.cs src/Termilly.App/Features/PcWire.cs src/Termilly.App/RemotePcs.cs src/Termilly.App/Phone/** src/Termilly.App/Features/Phone.cs
+// readable, in A's pane; closing the pane there leaves nothing watching. B's empty workspace here offers B's shells,
+// agents and hosts, and each opens there and shows here. Run with: npm run e2e (on Linux, under Xvfb).
+// Covers: js/remotepc.js js/machines.js js/sidebar.js src/Termilly.App/Features/DeviceHandler.cs src/Termilly.App/SystemDeviceFacts.cs js/phone.js js/settings/phone.js src/Termilly.App/Features/RemotePcs.cs src/Termilly.App/Features/RemoteWatches.cs src/Termilly.App/Features/PcWire.cs src/Termilly.App/RemotePcs.cs src/Termilly.App/Phone/** src/Termilly.App/Features/Phone.cs js/emptyworkspace.js js/remoteopens.js js/newkinds.js src/Termilly.App/Features/ManageAnswers.cs
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:net';
@@ -156,3 +157,72 @@ step("closing the pane here ends its watch there, and leaves B's terminal runnin
     return [...state.tabs.values()].filter(tab => tab.view?.term && !tab.exited).length;
   }), 1, "B's terminal still runs");
 });
+
+/** B's terminals: their ids and profiles. */
+const terminalsThere = () => there.eval(async t => {
+  const { state } = await t.import('store.js');
+  return [...state.tabs.values()].filter(tab => !tab.virtual).map(tab => ({ id: tab.id, profile: tab.profile }));
+});
+
+/** B's empty workspace as shown here: the rows of chips (B's places) and the terminals open here from B. */
+const emptyThereShown = () => here.eval(async t => {
+  const { state } = await t.import('store.js');
+  const el = t.$('.ws-layer.active .ew-page');
+  return {
+    shown: !!el,
+    caps: [...(el?.querySelectorAll('.ew-cap') ?? [])].map(c => c.textContent.trim()),
+    rows: [...(el?.querySelectorAll('.ew-chips') ?? [])].map(row => [...row.querySelectorAll('[data-ew-place]')].map(c => c.dataset.ewPlace)),
+    local: !!el?.querySelector('[data-ew-profile], [data-ew-make]'),
+    panes: [...state.tabs.values()].filter(tab => tab.virtual?.kind === 'pc').map(tab => tab.virtual.pane),
+  };
+});
+
+/** Shows B's workspace here with no terminal in it, as its empty page. */
+const showEmptyThere = () => here.eval(async t => {
+  const { state } = await t.import('store.js');
+  const { closeTab, renderWorkspace, switchWorkspace } = await t.import('panes.js');
+  for (const tab of [...state.tabs.values()].filter(x => x.virtual?.kind === 'pc')) closeTab(tab);
+  await new Promise(r => setTimeout(r, 200));
+  const pc = t.$('[data-pc-terminal]').dataset.pcTerminal;
+  const ws = state.remoteSpaces.find(w => w.remote === pc) ?? { id: `pc-${pc}`, name: 'B', color: '#58a6ff', cwd: null, focusId: null, root: null, remote: pc };
+  if (!state.remoteSpaces.includes(ws)) state.remoteSpaces.push(ws);
+  renderWorkspace(ws);
+  switchWorkspace(ws.id);
+});
+
+step("B's empty workspace here lists B's shells, agents and hosts, none of A's", async () => {
+  // B allows opening terminals from elsewhere, and has an SSH host (to a port nothing listens on).
+  const port = await freePort();
+  await there.eval(async (t, port) => {
+    const { updateSettings } = await t.import('preferences.js');
+    const { GROUPS } = await t.import('store.js');
+    const { IDENTITY } = await t.import('ssh.js');
+    updateSettings(GROUPS.phone, { allowOpening: true });
+    updateSettings(GROUPS.ssh, { connections: [{ id: 'e2e', name: 'e2e-host', host: '127.0.0.1', user: null, port, jump: null, identity: IDENTITY.agent, keyPath: null, secretRef: null, tags: [] }] });
+  }, port);
+  await showEmptyThere();
+  const seen = await until(emptyThereShown, s => s.shown && ['Terminals', 'Agents', 'Hosts'].every(c => s.caps.includes(c)), "B's shells, agents and hosts listed");
+  assert.equal(seen.local, false, "no chip of A's own");
+  const theirs = await there.eval(async t => (await t.import('store.js')).state.profiles.map(p => p.id));
+  for (const id of seen.rows.flat()) assert.ok(theirs.includes(id), `${id} is one of B's`);
+});
+
+/**
+ * Clicks one of B's chips here: B opens a terminal on it, and A shows that one.
+ * @param {number} row 0 Terminals, 1 Agents, 2 Hosts
+ */
+async function opensThere(row) {
+  await showEmptyThere();
+  const seen = await until(emptyThereShown, s => s.shown && s.rows[row]?.length > 0, 'the chips listed');
+  const place = seen.rows[row][0];
+  const before = new Set((await terminalsThere()).map(x => x.id));
+  await here.click(`.ws-layer.active .ew-page [data-ew-place="${place}"]`);
+  const made = await until(async () => (await terminalsThere()).find(x => !before.has(x.id)), `B opened a terminal on ${place}`);
+  assert.equal(made.profile, place);
+  const shown = await until(emptyThereShown, s => !s.shown && s.panes.includes(made.id), `A shows B's new terminal ${made.id}`);
+  assert.deepEqual(shown.panes, [made.id], 'only that one');
+}
+
+step("a shell chip opens that shell on B, and A shows it", () => opensThere(0));
+step("an agent chip opens that agent on B, and A shows it", () => opensThere(1));
+step("a host chip opens that host on B, and A shows it", () => opensThere(2));

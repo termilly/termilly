@@ -249,13 +249,20 @@ const workspaceStandIn = ws => /** @type {Tab} */ (/** @type {unknown} */ ({
 
 /**
  * A shell of this computer's, for a terminal in one of its folders: the default one unless it's a server's, a WSL
- * distro's or an agent, else the first that isn't; none (the default after all) when there is no such shell.
+ * distro's or an agent, else the first that isn't; none when there is no such shell.
  */
 function localShell() {
   const local = (/** @type {SessionProfile} */ p) => !isRemoteProfile(p) && !isAgentProfile(p);
   const def = state.profiles.find(p => p.id === defaultProfile());
   return (def && local(def) ? def : state.profiles.find(local))?.id;
 }
+
+/**
+ * The shell Open a terminal here opens in a tree's folder: the terminal's own, or for a workspace's stand-in one of
+ * this computer's; none when it has none (the item is left out, rather than opening a server's shell in a folder here).
+ * @param {FilesView} v
+ */
+const shellFor = v => (isWorkspaceFiles(v.tab) ? localShell() : v.tab.profile);
 
 /**
  * Files for a workspace with no terminal (its empty page's Files link): its folder, until a terminal is focused.
@@ -896,7 +903,7 @@ function itemMenu(v, r) {
       { label: 'Open in its app', action: () => operate(JOB_KIND.open, [{ name: e.name, fields: { op: FILE_OP.open, path: r.path } }]) },
     ];
   const here = v.server ? [] : [
-    ...(e.isDirectory ? [{ label: 'Open a terminal here', icon: ICONS.terminal, action: () => newTab({ profile: isWorkspaceFiles(v.tab) ? localShell() : v.tab.profile, wsId: v.tab.wsId, cwd: r.path }) }] : []),
+    ...(e.isDirectory && shellFor(v) ? [{ label: 'Open a terminal here', icon: ICONS.terminal, action: () => newTab({ profile: shellFor(v), wsId: v.tab.wsId, cwd: r.path }) }] : []),
     { label: `Show in ${FILE_MANAGER}`, action: () => send(PAGE.openPath, { path: r.path }) },
   ];
   const actions = v.server ? [] : pathActions(v.tab, r.path, e.isDirectory ? r.path : /** @type {string} */ (r.dir));

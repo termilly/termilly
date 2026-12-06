@@ -135,62 +135,90 @@ const setFolder = folder => app.eval(async (t, folder) => {
   emit(EVENTS.workspaces);
 }, folder);
 
-step('Files shows this computer\'s files at the workspace\'s folder: with an SSH host as the default, after a new folder, and with no shell of this computer at all', async () => {
+/** Puts the fake profiles first (SSH host, WSL distro, agent) and makes one the default. @param {string[]} keep the real ones left @param {string} def */
+const setProfiles = (keep, def) => app.eval(async (t, keep, def) => {
+  const { state, emit, EVENTS } = await t.import('store.js');
+  globalThis.__profiles ??= [...state.profiles];
+  globalThis.__default ??= state.settings.shells.defaultProfile;
+  const fakes = [
+    { id: 'fake-ssh', name: 'fake server', description: '', icon: 'ssh', source: 'ssh', tags: [] },
+    { id: 'fake-wsl', name: 'fake distro', description: '', icon: 'wsl', source: 'wsl', tags: [] },
+    { id: 'fake-agent', name: 'fake agent', description: '', icon: 'claude', startCommand: 'claude', tags: [] },
+  ];
+  state.profiles.splice(0, state.profiles.length, ...fakes, ...globalThis.__profiles.filter(p => keep.includes('all') || keep.includes(p.id)));
+  state.settings.shells.defaultProfile = def;
+  emit(EVENTS.profiles);
+}, keep, def);
+
+/**
+ * Right-clicks a folder in Files and picks Open a terminal here, if it's offered; then closes what it opened.
+ * @param {string} name the folder's name
+ */
+const openHere = name => app.eval(async (t, name) => {
+  const row = t.$$('.files-panel .files-item').find(r => r.querySelector('.files-name')?.textContent.trim() === name);
+  row.dispatchEvent(new row.ownerDocument.defaultView.MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 60, clientY: 60 }));
+  await new Promise(r => setTimeout(r, 100));
+  const item = t.$$('.context-menu .menu-row').find(m => m.querySelector('.menu-label')?.textContent.trim() === 'Open a terminal here');
+  if (!item) {
+    (await t.import('popups.js')).closeAll();
+    return { offered: false };
+  }
+  item.click();
+  await new Promise(r => setTimeout(r, 300));
+  const { state, tabsOf, wsById, isRemote, profileOf } = await t.import('store.js');
+  const tab = tabsOf(wsById(state.activeId))[0];
+  const result = { offered: true, profile: tab?.profile, remote: tab ? isRemote(tab) : null, source: tab ? profileOf(tab)?.source ?? null : null, cwd: tab?.startCwd ?? null };
+  if (tab) (await t.import('panes.js')).closeTab(tab);
+  return result;
+}, name);
+
+step('Files shows this computer\'s files at the workspace\'s folder and opens its terminals with a shell of this computer: SSH or WSL default, a new folder, no shell of this computer', async () => {
   await mkdir(OUT, { recursive: true });
   const first = await mkdtemp(path.join(OUT, 'empty-ws-'));
   const second = await mkdtemp(path.join(OUT, 'empty-ws-'));
   await mkdir(path.join(first, 'alpha-marker'));
   await mkdir(path.join(second, 'beta-marker'));
   const filesLink = '.ws-layer.active .ew-page [data-ew-link="files"]';
+  const openFiles = async () => {
+    await app.click(filesLink);
+    await until(filesNow, f => f.open && f.names.includes('beta-marker'), 'Files did not show the workspace\'s folder');
+  };
+  /** Opens a terminal from Files and checks it's one of this computer's shells there. @param {string} why */
+  const opensLocally = async why => {
+    const opened = await openHere('beta-marker');
+    assert.equal(opened.offered, true, why);
+    assert.ok(!['fake-ssh', 'fake-wsl', 'fake-agent'].includes(opened.profile), `${why}: opened with ${opened.profile}`);
+    assert.equal(opened.remote, false, why);
+    assert.ok(opened.cwd?.endsWith('beta-marker'), `${why}: opened in ${opened.cwd}`);
+    await until(page, p => p.shown && p.tabs === 0, 'the empty page did not come back once the terminal closed');
+    await until(filesNow, f => !f.open, 'Files did not close with its terminal');
+  };
   try {
     // An SSH host first and the default: a terminal with no profile of its own would count as it, and as a server.
-    await app.eval(async t => {
-      const { state } = await t.import('store.js');
-      globalThis.__profiles = [...state.profiles];
-      globalThis.__default = state.settings.shells.defaultProfile;
-      state.profiles.unshift({ id: 'fake-ssh', name: 'fake server', description: '', icon: 'ssh', source: 'ssh', tags: [] });
-      state.settings.shells.defaultProfile = 'fake-ssh';
-    });
+    await setProfiles(['all'], 'fake-ssh');
     await setFolder(first);
     await app.click(filesLink);
     await until(filesNow, f => f.open && f.names.includes('alpha-marker'), 'Files did not show the workspace\'s folder');
     await setFolder(second);
     await until(filesNow, f => f.open && f.names.includes('beta-marker') && !f.names.includes('alpha-marker'), 'Files did not follow the new folder');
     await app.screenshot('empty-files');
-    // Open a terminal here: one of this computer's shells, in that folder, not the SSH host that is the default.
-    const opened = await app.eval(async t => {
-      const row = t.$$('.files-panel .files-item').find(r => r.querySelector('.files-name')?.textContent.trim() === 'beta-marker');
-      row.dispatchEvent(new row.ownerDocument.defaultView.MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 60, clientY: 60 }));
-      await new Promise(r => setTimeout(r, 100));
-      t.$$('.context-menu .menu-row').find(m => m.querySelector('.menu-label')?.textContent.trim() === 'Open a terminal here').click();
-      await new Promise(r => setTimeout(r, 300));
-      const { state, tabsOf, wsById, isSsh, isRemote } = await t.import('store.js');
-      const tab = tabsOf(wsById(state.activeId))[0];
-      const result = { profile: tab?.profile, ssh: tab ? isSsh(tab) : null, remote: tab ? isRemote(tab) : null, cwd: tab?.startCwd ?? null };
-      if (tab) (await t.import('panes.js')).closeTab(tab);
-      return result;
-    });
-    assert.notEqual(opened.profile, 'fake-ssh');
-    assert.equal(opened.ssh, false);
-    assert.equal(opened.remote, false);
-    assert.ok(opened.cwd?.endsWith('beta-marker'), `opened in ${opened.cwd}`);
-    await until(page, p => p.shown && p.tabs === 0, 'the empty page did not come back once the terminal closed');
-    await until(filesNow, f => !f.open, 'Files did not close with its terminal');
-    // Only the SSH host left: Files still shows this computer's folder.
-    await app.eval(async t => {
-      const { state } = await t.import('store.js');
-      state.profiles.splice(0, state.profiles.length, ...state.profiles.filter(p => p.id === 'fake-ssh'));
-    });
-    await app.click(filesLink);
-    await until(filesNow, f => f.open && f.names.includes('beta-marker'), 'Files did nothing with no shell of this computer');
+    await opensLocally('SSH host as the default');
+    await setProfiles(['all'], 'fake-wsl');
+    await openFiles();
+    await opensLocally('WSL distro as the default');
+    // No shell of this computer: Files still shows its folder, and offers no terminal there.
+    await setProfiles([], 'fake-ssh');
+    await openFiles();
+    assert.deepEqual(await openHere('beta-marker'), { offered: false });
     await app.click(filesLink);
     await until(filesNow, f => !f.open, 'Files did not close');
   } finally {
     await app.eval(async t => {
-      const { state } = await t.import('store.js');
+      const { state, emit, EVENTS } = await t.import('store.js');
       state.profiles.splice(0, state.profiles.length, ...globalThis.__profiles);
       state.settings.shells.defaultProfile = globalThis.__default;
       state.workspaces.find(w => w.id === state.activeId).cwd = null;
+      emit(EVENTS.profiles);
     });
     await rm(first, { recursive: true, force: true });
     await rm(second, { recursive: true, force: true });
