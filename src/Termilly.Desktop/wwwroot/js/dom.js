@@ -214,6 +214,9 @@ export const TOOLBAR = '.toolbar';
 export const TITLEBAR_ID = 'titlebar';
 /** The workspace on screen in the title bar (index.html): js/sidebar.js fills it in, Minimal makes it open the list. */
 export const CRUMB_ID = 'crumb';
+
+/** The sidebar's list of workspaces (index.html): this PC's (js/sidebar.js), then other computers' (js/remotepc.js). */
+export const WORKSPACE_LIST_ID = 'ws-list';
 /** The title bar's Schedules button (index.html): js/scheduleswindow.js's, and its icon in the notification center. */
 export const SCHEDULES_BUTTON_ID = 'schedules-button';
 /**

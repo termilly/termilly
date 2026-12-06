@@ -20,6 +20,8 @@ import { showToast } from './toasts.js';
 import { TODO_DO } from './phonetodo.js';
 import { SCHEDULE_DO } from './phoneschedules.js';
 
+/** What an ask for a workspace that's no longer there gets back. */
+const WORKSPACE_GONE = 'That workspace is gone.';
 /** What a phone may ask (the message's "action"). */
 const ACTION = Object.freeze({ open: 'open', close: 'close', newWorkspace: 'newWorkspace', closeWorkspace: 'closeWorkspace', rename: 'rename', move: 'move', addHost: 'addHost', note: 'note', clearNote: 'clearNote' });
 /** The longest a terminal's name and a folder typed on the phone may be. */
@@ -67,8 +69,9 @@ function terminalOf(m) {
 function open(m) {
   const profile = state.profiles.find(p => p.id === m.profile);
   if (!profile) throw new Error('That shell or host isn\'t on the PC any more.');
-  const ws = wsById(String(m.ws ?? '')) ?? wsById(state.activeId);
-  if (!ws) throw new Error('That workspace is gone.');
+  // In the workspace asked for, never another when it's gone; the one in front when none is named.
+  const ws = m.ws ? wsById(String(m.ws)) : wsById(state.activeId);
+  if (!ws) throw new Error(WORKSPACE_GONE);
   const cwd = typeof m.cwd === 'string' && m.cwd.trim() ? m.cwd.trim().slice(0, MAX.folder) : null;
   const name = typeof m.name === 'string' ? m.name.trim().slice(0, MAX.name) || null : null;
   const tab = newTab({ profile: profile.id, wsId: ws.id, cwd, name });
@@ -113,7 +116,7 @@ function openWorkspace(m) {
 /** @param {Record<string, any>} m */
 function shutWorkspace(m) {
   const ws = wsById(String(m.ws ?? ''));
-  if (!ws) throw new Error('That workspace is gone.');
+  if (!ws) throw new Error(WORKSPACE_GONE);
   for (const tab of tabsOf(ws)) tab.closedBy = whoAsked(m);
   leaveTrace(`${whoAsked(m)} closed the workspace ${ws.name}`);
   closeWorkspace(ws);
@@ -133,7 +136,7 @@ function rename(m) {
 /** @param {Record<string, any>} m */
 function move(m) {
   const tab = terminalOf(m);
-  if (!wsById(String(m.ws ?? ''))) throw new Error('That workspace is gone.');
+  if (!wsById(String(m.ws ?? ''))) throw new Error(WORKSPACE_GONE);
   moveTab(tab, String(m.ws));
   return {};
 }

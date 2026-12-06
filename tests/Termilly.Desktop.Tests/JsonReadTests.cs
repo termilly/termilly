@@ -56,6 +56,16 @@ public sealed class JsonReadTests
         Assert.Equal("That didn’t go through.", Error("""{"ok":false,"error":5}""")); // an error that isn't text
     }
 
+    [Fact]
+    public void Another_computers_answer_names_the_terminal_it_opened_only_when_it_is_done()
+    {
+        static string? Opened(string json) => Termilly.Desktop.Features.RemotePcsHandler.OpenedOf(JsonNode.Parse(json)!.AsObject());
+        Assert.Equal("t42", Opened("""{"ok":true,"id":"t42"}"""));
+        Assert.Null(Opened("""{"ok":true}""")); // a close or a rename opens nothing
+        Assert.Null(Opened("""{"ok":false,"id":"t42"}"""));
+        Assert.Null(Opened("""{"ok":true,"id":42}""")); // an id that isn't text
+    }
+
     private sealed class Settings : ISettingsStore
     {
         public AppSettings Current { get; } = new() { Phone = new PhoneSettings { AllowTyping = true } };

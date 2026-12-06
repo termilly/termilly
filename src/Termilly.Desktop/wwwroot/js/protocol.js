@@ -697,7 +697,7 @@ export const HOST = Object.freeze({
 /** @typedef {{ requestId: string|null, error: string|null }} Host_pcAdded */
 /** @typedef {{ items: Array<PcView> }} Host_pcList */
 /** @typedef {{ tab: string, error: string }} Host_pcLost */
-/** @typedef {{ requestId: string|null, error: string|null }} Host_pcManaged */
+/** @typedef {{ requestId: string|null, error: string|null, opened?: string|null }} Host_pcManaged */
 /** @typedef {{ tab: string, data: string, screen: boolean }} Host_pcOutput */
 /** @typedef {{ tab: string, by?: string|null }} Host_pcPaused */
 /** @typedef {{ tab: string, error: string }} Host_pcRefused */

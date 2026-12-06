@@ -33,16 +33,8 @@ export const BADGES = {
   [PROFILE_ICON.powerShell]: 'PS', [PROFILE_ICON.pwsh]: 'PS', [PROFILE_ICON.cmd]: 'C:\\', [PROFILE_ICON.bash]: '$_', [PROFILE_ICON.wsl]: '~$', [PROFILE_ICON.ssh]: '@',
   [PROFILE_ICON.custom]: '>_', [PROFILE_ICON.docker]: 'Dk', [PROFILE_ICON.kubernetes]: 'K8', [PROFILE_ICON.serial]: 'IO',
 };
-
-/** Where profiles come from, in menu order (the host lists them in this order too). */
-export const PROFILE_SOURCES = [[PROFILE_SOURCE.local, 'Shells'], [PROFILE_SOURCE.wsl, 'WSL'], [PROFILE_SOURCE.custom, 'Your profiles'], [PROFILE_SOURCE.ssh, 'SSH hosts'],
-  [PROFILE_SOURCE.docker, 'Containers'], [PROFILE_SOURCE.kubernetes, 'Kubernetes pods'], [PROFILE_SOURCE.serial, 'Serial & consoles']];
-
-/**
- * Where a profile comes from: the host says, and the shells it found say nothing.
- * @param {SessionProfile | null | undefined} profile
- */
-export const sourceOf = profile => profile?.source ?? PROFILE_SOURCE.local;
+// Where profiles come from and the kinds they are listed under: one list for the + menu and the empty workspace page.
+export { PROFILE_SOURCES, sourceOf } from './newkinds.js';
 
 /** AppSettings' groups, as the host names them (Settings/AppSettings.cs; a Desktop test checks they match). */
 export const GROUPS = Object.freeze({
@@ -364,11 +356,16 @@ export function emit(event, arg) {
 export const wsById = id => state.workspaces.find(w => w.id === id) ?? state.remoteSpaces.find(w => w.id === id) ?? state.teamSpaces.find(w => w.id === id);
 export const activeWs = () => wsById(state.activeId);
 /**
- * A terminal's profile (the first one when its own is gone).
+ * The profile of a stand-in for a terminal whose files are this computer's (the Files panel's for a workspace with
+ * none, js/filepanel.js): it names no shell, so it has no profile, where a gone one counts as the first.
+ */
+export const LOCAL_FILES_PROFILE = 'local-files';
+/**
+ * A terminal's profile (the first one when its own is gone; none for a stand-in of this computer's files).
  * @param {Tab} tab
  * @returns {SessionProfile | undefined}
  */
-export const profileOf = tab => state.profiles.find(p => p.id === tab.profile) ?? state.profiles[0];
+export const profileOf = tab => state.profiles.find(p => p.id === tab.profile) ?? (tab.profile === LOCAL_FILES_PROFILE ? undefined : state.profiles[0]);
 /**
  * A profile for an SSH host or connection.
  * @param {SessionProfile | null | undefined} profile
