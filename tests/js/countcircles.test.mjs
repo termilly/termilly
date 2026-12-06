@@ -27,13 +27,38 @@ test('Needs you numbers use the attention ink, Done numbers the ok ink', async (
   assert.match(ruleOf(teams, '.tm-done'), /color: var\(--on-ok\);/);
 });
 
-test('numbers are centred on their digits, not on the font line', async () => {
+// Where the pixels land is checked on the real engines by tests/e2e/count-circles.e2e.mjs.
+test('the line height puts digits one cap high in the middle of the circle', async () => {
+  const { countLineHeight, COUNT_CIRCLE_PX } = await import('../../src/Termilly.Desktop/wwwroot/js/countcircles.js');
+  // An engine that centres the font's box: the baseline sits `low` px below the line's middle, whatever its height.
+  for (const [cap, low] of [[7, 2.5], [6.4, 1], [7.3, -0.5]]) {
+    const baselineAt = line => line / 2 + low;
+    const line = countLineHeight(cap, baselineAt(COUNT_CIRCLE_PX));
+    const digitsMiddle = baselineAt(line) - cap / 2;
+    assert.equal(Math.round(digitsMiddle * 1000) / 1000, COUNT_CIRCLE_PX / 2);
+  }
+});
+
+test('of the line heights tried, the one whose snapped baseline lands nearest wins', async () => {
+  const { nearestLine } = await import('../../src/Termilly.Desktop/wwwroot/js/countcircles.js');
+  // An engine that floors the half-leading to whole pixels (Chromium does, for a 10px font 13px tall).
+  const baselineFor = line => Math.floor((line - 13) / 2) + 10;
+  assert.equal(nearestLine([14, 14.5, 15, 15.5, 16], baselineFor, 11.5), 15);
+  assert.equal(nearestLine([14, 14.5, 15], baselineFor, 10), 14);
+});
+
+test('once measured, the circles take the worked-out line height; the tick keeps the grid', async () => {
   const teams = await cssOf('teams.css');
-  const supports = teams.match(/@supports \(text-box: trim-both cap alphabetic\) \{([\s\S]*?)\n\}/)?.[1] ?? '';
-  const rule = ruleOf(supports, '.tm-need, .tm-done:not([role="img"])');
-  assert.match(rule, /text-box: trim-both cap alphabetic;/);
-  // The digits' box is one cap high; equal padding above and below puts it in the middle of the 16px circle.
-  assert.match(rule, /padding: calc\(\(16px - 1cap\) \/ 2\) 4px;/);
-  assert.match(rule, /box-sizing: border-box;/);
+  const rule = ruleOf(teams, ':root[data-count-centre="measured"] :is(.tm-need, .tm-done:not([role="img"]))');
+  assert.match(rule, /line-height: var\(--count-line\);/);
+  assert.match(rule, /display: inline-block;/);
   assert.match(rule, /text-align: center;/);
+});
+
+test('without a page to measure, nothing is switched', async () => {
+  const { applyCountCentre, COUNT_CENTRE_ATTR } = await import('../../src/Termilly.Desktop/wwwroot/js/countcircles.js');
+  const attrs = new Map();
+  const doc = /** @type {any} */ ({ body: null, documentElement: { setAttribute: (k, v) => attrs.set(k, v) } });
+  applyCountCentre(doc);
+  assert.equal(attrs.has(COUNT_CENTRE_ATTR), false);
 });
