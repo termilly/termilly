@@ -600,18 +600,24 @@ test('Add > Saved goal draws the page again when its files lines arrive, and kee
 });
 
 /**
- * The page as mounted: its main part draws the start page through the real drawStart, and each draw replaces the Add
- * button, as setting innerHTML does in the app.
+ * The page as mounted: its main part draws the start page through the real drawStart. Setting innerHTML takes the old Add
+ * button out and puts a new one in, as in the app; drawStart puts the old one back. The button is an element to
+ * openPopover (nodeType), and counts how often a popup is placed against it.
  */
 function mountedPage() {
-  const page = { draws: 0, chips: '', add: null };
+  const page = { draws: 0, chips: '', add: null, placed: 0 };
   const newAdd = () => {
-    const button = { isConnected: true, dataset: { tmStart: 'add' }, closest: selector => (selector === '[data-tm-start]' ? button : selector === '.tm-main' ? main : null) };
+    const button = {
+      nodeType: 1, isConnected: true, dataset: { tmStart: 'add' }, ownerDocument: globalThis.document, classList: { add() {}, remove() {}, contains: () => false }, matches: () => false,
+      getBoundingClientRect: () => { page.placed++; return { top: 300, bottom: 328, left: 40, right: 100, width: 60, height: 28 }; },
+      closest: selector => (selector === '[data-tm-start]' ? button : selector === '.tm-main' ? main : null),
+      replaceWith: kept => { kept.isConnected = true; page.add = kept; },
+    };
     return button;
   };
   const main = {
     set innerHTML(html) { page.draws++; if (page.add) page.add.isConnected = false; page.add = newAdd(); },
-    querySelector: selector => (selector === '.tm-goal-chips' ? { set innerHTML(html) { page.chips = html; } } : element()),
+    querySelector: selector => (selector === '.tm-add-button' ? page.add : selector === '.tm-goal-chips' ? { set innerHTML(html) { page.chips = html; } } : element()),
   };
   page.main = main;
   page.redraw = () => drawStart(main, ws);
@@ -619,7 +625,7 @@ function mountedPage() {
   return page;
 }
 
-/** An Add click on the mounted page's button, with the real render and the real pick popup. */
+/** An Add click on the mounted page's button, with the real render and the real pick popup; its list element is returned. */
 function openIssueListOn(page) {
   const popup = element('popup');
   const list = { innerHTML: '' };
@@ -633,25 +639,50 @@ function openIssueListOn(page) {
   return { list, then, restore: () => { globalThis.document.createElement = make; } };
 }
 
-test('with the issue list open, the first issue answer, a file drop and a saved goal count all draw in place and keep the Add button', async () => {
+test('with the issue list open, the first issue answer, a file drop, a saved goal count and a teams change keep the same Add button and place the list against it', async () => {
   freshForm();
   const page = mountedPage();
-  const drawsBefore = page.draws;
   const anchor = page.add;
   held = [];
   // A saved goal opened, its files being counted; then the issue list is opened and a file dropped, all still on their way.
   openStart(ws.id, { files: [`${FOLDER}/docs/plan.md`, `${FOLDER}/missing.md`] }, page.redraw);
   const open = openIssueListOn(page);
   try {
+    const placedOpen = page.placed;
     void dropStart([`${FOLDER}/docs/other.md`], page.redraw);
     release();
     await settle();
     assert.match(open.list.innerHTML, /#7 Bug/);
-    assert.equal(page.draws, drawsBefore, 'the page was not drawn again');
-    assert.equal(anchor.isConnected, true);
+    assert.ok(page.placed > placedOpen, 'the list was placed against the button again');
+    const chips = page.chips;
+    assert.ok(chips.includes('<span>docs/plan.md</span><span class="tm-chip-sub">3 lines</span>'), chips);
+    assert.ok(chips.includes('<span>docs/other.md</span><span class="tm-chip-sub">3 lines</span>'), chips);
+    assert.ok(chips.includes('<span>missing.md</span><span class="ic">'), 'the missing file stays, with no count');
+
+    // The teams changed: the page is drawn again, and the button the list hangs from is still the one in it.
+    const drawsBefore = page.draws;
+    page.redraw();
+    assert.equal(page.draws, drawsBefore + 1);
     assert.equal(page.add, anchor);
+    assert.equal(anchor.isConnected, true);
   } finally {
     open.restore();
+  }
+});
+
+test('a second pick list replaces the first, and the first one closing leaves the second updating', async () => {
+  freshForm();
+  const page = mountedPage();
+  const first = openIssueListOn(page);
+  first.restore();
+  held = [];
+  const second = openIssueListOn(page);
+  try {
+    release();
+    await settle();
+    assert.match(second.list.innerHTML, /#7 Bug/);
+  } finally {
+    second.restore();
   }
 });
 

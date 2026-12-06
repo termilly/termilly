@@ -57,6 +57,8 @@ const drawNow = redraw => (listOpen ? listOpen() : redraw());
 const FIELD = Object.freeze({ folder: 'folder', branch: 'branch', check: 'check', show: 'show', search: 'search' });
 /** What a click on the start page asks for, by its data-tm-start. */
 const ACT = Object.freeze({ start: 'start', editTeams: 'editTeams', unpick: 'unpick', add: 'add' });
+/** The Add button in the goal's bar. */
+const ADD_BUTTON = '.tm-add-button';
 /** Said in the Add menu when nothing is saved yet. */
 const NO_SAVED_GOALS = 'No saved goals';
 
@@ -101,16 +103,19 @@ export function drawStart(main, ws) {
   for (const id of [...form.picked].filter(picked => !open.has(picked))) form.picked.delete(id);
   form.team = teams.list.some(t => t.id === form.team) ? form.team : teams.list[0]?.id ?? '';
   const count = form.picked.size + form.issues.size + form.files.length;
+  // The Add button is kept through a redraw (the teams changing, say): its menu or pick list hangs from it, outside the page.
+  const add = main.querySelector(ADD_BUTTON);
   main.innerHTML = `<div class="tm-start">
     <h2>What should the team build in <span class="tm-ws-name"><i class="tm-ws-dot" style="background:${cssColor(ws.color)}"></i>${escapeHtml(ws.name)}</span>?</h2>
     <p class="tm-sub">Write the goal, or add a Markdown file, To do tasks, GitHub issues or a saved goal. Nothing changes before you approve the plan.</p>
     <div class="tm-composer"><div class="tm-goal-chips">${chipsHtml()}</div><textarea class="tm-goal-box" rows="3" placeholder="${count ? 'Add anything the team should know' : 'The goal, and how to tell it\'s done'}">${escapeHtml(form.goal)}</textarea>
-      <div class="tm-bar"><button class="btn tm-add-button" data-tm-start="${ACT.add}">${iconHtml(ICONS.plus)}Add</button><select class="field tm-team-pick" aria-label="Team">${teams.list.map(t => `<option value="${escapeHtml(t.id)}"${t.id === form.team ? ' selected' : ''}>${escapeHtml(t.name)}</option>`).join('')}</select>
+      <div class="tm-bar"><button class="btn ${ADD_BUTTON.slice(1)}" data-tm-start="${ACT.add}">${iconHtml(ICONS.plus)}Add</button><select class="field tm-team-pick" aria-label="Team">${teams.list.map(t => `<option value="${escapeHtml(t.id)}"${t.id === form.team ? ' selected' : ''}>${escapeHtml(t.name)}</option>`).join('')}</select>
         <button class="pane-btn" data-tm-start="${ACT.editTeams}" title="Edit teams">${ICONS.rename}</button>
         ${pill(FIELD.folder, ICONS.folder, form.folder, 'Folder', 'Folder')}${pill(FIELD.branch, ICONS.git, form.branch, 'Its current branch', 'From branch')}${pill(FIELD.check, ICONS.tick, form.check, 'npm test', 'Check before accepting')}
         <button class="btn primary tm-start-button" data-tm-start="${ACT.start}">Start</button></div>
       <div class="tm-team-line-slot">${teamLineHtml(teams.list.find(t => t.id === form.team))}</div></div>
     <button class="tm-check-line" role="switch" aria-checked="${form.show}" data-tm-field="${FIELD.show}"><span class="switch"><span></span></span>Show the members' terminals from the start</button></div>`;
+  if (add) main.querySelector(ADD_BUTTON)?.replaceWith(add);
   dropdown(/** @type {HTMLSelectElement} */ (main.querySelector('.tm-team-pick')));
 }
 
