@@ -1,5 +1,6 @@
 // The title bar's buttons dock in two groups of their own, end to end: New terminal, Split right and Split down always
-// move together, whichever of them is dragged or right-clicked, the rest move without them, a fresh profile keeps them
+// move together, whichever of them is dragged, the rest move without them, a button's right-click only pins it to the
+// Quick bar, a fresh profile keeps them
 // apart across a restart, groups on one edge sit side by side, and Minimal's dock takes them all and gives them back.
 // Run with: npm run e2e (on Linux, under Xvfb; see tests/e2e/harness.mjs).
 // Covers: js/toolbar.js js/barplace.js css/titlebar.css
@@ -43,13 +44,33 @@ const step = (name, run) => test(name, async () => {
   }
 });
 
-/** Docks a group from one of its buttons' right-click menu. @param {string} group @param {string} label @param {string} [button] */
-const dockFromMenu = (group, label, button = 'button') => app.eval((t, group, label, button) => {
-  t.contextmenu(`#${group} ${button}`);
-  const row = t.$$('.context-menu .menu-row').find(r => r.querySelector('.menu-label').textContent.trim() === label);
-  if (!row) throw new Error(`no menu row ${label}`);
-  row.click();
-}, group, label, button);
+/** The groups' names in the saved places and order (js/toolbar.js): the rest's place is saved on its own. */
+const SAVED_NAMES = { [TERM]: 'terminal', [MAIN]: 'rest' };
+
+/**
+ * Puts a group on an edge as saved state, last among the groups there: the setup for steps about something else (the
+ * drag itself has steps of its own).
+ * @param {string} group @param {string} side @param {string} [beside] on the top edge, which side of the search box
+ */
+const dockAt = (group, side, beside) => app.eval(async (t, name, side, beside, names) => {
+  const { state } = await t.import('store.js');
+  const { DEFAULT_AT, LEFT_AT, lastIn, sequenceOf } = await t.import('barplace.js');
+  const place = { side, beside, at: beside === 'left' ? LEFT_AT : DEFAULT_AT[side] };
+  if (name === 'rest') state.toolbar = place;
+  else state.toolPlaces = { ...state.toolPlaces, [name]: place };
+  state.toolOrder = lastIn(sequenceOf(state.toolOrder, names), name);
+  (await t.import('toolbar.js')).initToolbar();
+}, SAVED_NAMES[group], side, beside, Object.values(SAVED_NAMES));
+
+/** What a right-click on one of a group's buttons offers, by label; the menu is closed again. @param {string} group @param {string} button */
+const menuOf = async (group, button) => {
+  const labels = await app.eval((t, group, button) => {
+    t.contextmenu(`#${group} ${button}`);
+    return t.$$('.context-menu .menu-row').map(r => r.querySelector('.menu-label').textContent.trim());
+  }, group, button);
+  await app.key('.context-menu .menu-row', 'Escape');
+  return labels;
+};
 
 /** Where each group is: what it's in, its edge and its box, by id. */
 const where = () => app.eval((t, ids) => Object.fromEntries(ids.map(id => {
@@ -127,15 +148,12 @@ step('New terminal and the splits are one group, right beside the rest', async (
   assert.ok(gap >= 0 && gap < 24, `they touch (gap ${gap})`);
 });
 
-step('docked from any of the three buttons\' menus, all three go, and the rest stay', async () => {
-  for (const [button, label, side] of [[NEW_BUTTON, 'Dock on the left', 'left'], [RIGHT_BUTTON, 'Dock at the bottom', 'bottom'], [DOWN_BUTTON, 'Dock on the right', 'right']]) {
-    const was = spots(await where());
-    await dockFromMenu(TERM, label, button);
-    const now = spots(await where());
-    assert.equal(now[TERM], `${STRIP}/${side}`, button);
-    assert.equal(now[MAIN], was[MAIN], `the rest stayed when ${button} docked`);
-    assert.deepEqual(await termButtonGroups(), [TERM, TERM, TERM], `all three moved with ${button}`);
+step('a right-click on any button offers only to pin it to the Quick bar, no places to dock, and nothing moves', async () => {
+  const was = spots(await where());
+  for (const [group, button] of [[TERM, NEW_BUTTON], [TERM, RIGHT_BUTTON], [TERM, DOWN_BUTTON], [MAIN, 'button']]) {
+    assert.deepEqual(await menuOf(group, button), ['Pin to the Quick bar'], `${group} ${button}`);
   }
+  assert.deepEqual(spots(await where()), was);
 });
 
 step('dragged by any of the three buttons, all three go, and the rest stay', async () => {
@@ -156,14 +174,14 @@ step('dragged by any of the three buttons, all three go, and the rest stay', asy
 
 step('the rest move without the three', async () => {
   const was = spots(await where());
-  await dockFromMenu(MAIN, 'Dock at the top, left of the search box');
+  await dockAt(MAIN, 'top', 'left');
   const now = spots(await where());
   assert.equal(now[MAIN], `${TITLE_LEFT}/top`);
   assert.equal(now[TERM], was[TERM]);
 });
 
 step('on one edge the groups sit side by side, and a dragged one passes the other', async () => {
-  for (const id of GROUPS) await dockFromMenu(id, 'Dock at the bottom');
+  for (const id of GROUPS) await dockAt(id, 'bottom');
   let g = await where();
   for (const id of GROUPS) assert.equal(g[id].side, 'bottom', id);
   assert.ok(apart(g), JSON.stringify(g));
@@ -177,7 +195,7 @@ step('on one edge the groups sit side by side, and a dragged one passes the othe
 });
 
 step('Minimal takes both groups into its dock and Normal gives them back', async () => {
-  await dockFromMenu(TERM, 'Dock on the right');
+  await dockAt(TERM, 'right');
   const setLayout = layout => app.eval(async (t, layout) => {
     (await t.import('preferences.js')).updateSettings('interface', { layout, minimalButtons: 'dock' });
   }, layout);
@@ -234,8 +252,8 @@ step('a place saved for the group itself wins over the old ones', async () => {
 step('on a fresh profile, moving the rest first leaves the three where they were after a restart', async () => {
   await app.stop({ failed });
   await start();
-  await dockFromMenu(MAIN, 'Dock on the left');
-  await dockFromMenu(TERM, 'Dock at the bottom', RIGHT_BUTTON);
+  await dockAt(MAIN, 'left');
+  await dockAt(TERM, 'bottom');
   await saveNow();
   const { dataDir } = app;
   await app.stop({ keepData: true });

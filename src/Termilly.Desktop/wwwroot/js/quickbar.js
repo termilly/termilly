@@ -1,8 +1,8 @@
 // @ts-check
 // The Quick bar's buttons, at its foot where Recently closed was: a row of buttons the user picks. A new terminal with a
 // profile (Claude Code, Codex, a shell or a host), a snippet, any of the title bar's buttons, Recently closed, or
-// Discovered (the places found to open a terminal on, js/discovered.js); those two are there to start with. Added from the row's +, or by dragging a title bar button onto it (js/toolbar.js,
-// js/quickbardrag.js); each one's right-click moves, changes or removes it. With the sidebar closed, the rail stacks
+// Discovered (the places found to open a terminal on, js/discovered.js); those two are there to start with. Added from the row's +, by dragging a title bar button onto it or from that button's
+// right-click (js/toolbar.js, js/quickbardrag.js); each one's right-click moves, changes or removes it. With the sidebar closed, the rail stacks
 // the same ones.
 
 import { state, persist, on, EVENTS, wsById, QUICK_KIND } from './store.js';
@@ -22,6 +22,7 @@ import { isMinimal, LAYOUT_SETTING } from './panebar.js';
 import { setSetting } from './preferences.js';
 import { SETTING_VALUES } from './constants.js';
 import { openThemePicker } from './themepicker.js';
+import { pinEntry } from './quickbarpin.js';
 
 /** @typedef {import('./store.js').QuickButton} QuickButton */
 /** @typedef {import('./popups.js').MenuEntry} MenuEntry */
@@ -204,6 +205,20 @@ export function moveInQuickBar(from, to) {
 
 /** Whether one like it is there, for the + menu's ticks. @param {QuickButton} sc */
 export const inQuickBar = sc => indexOf(sc) >= 0;
+
+/**
+ * A title bar button's right-click entry (js/toolbar.js): pin it to the Quick bar, or unpin it when it's there
+ * already; null for a button the Quick bar can't hold. The same button as + offers under Title bar button.
+ * @param {HTMLElement} el
+ * @returns {MenuEntry | null}
+ */
+export function quickBarItemFor(el) {
+  const key = toolKey(el);
+  if (!key) return null;
+  /** @type {QuickButton} */
+  const sc = { kind: QUICK_KIND.tool, id: key };
+  return pinEntry({ pinned: inQuickBar(sc), icon: ICONS.pin, pin: () => addToQuickBar(sc), placeNow: () => indexOf(sc), removeAt: removeFromQuickBar });
+}
 
 // ---- Menus ----
 
