@@ -62,8 +62,16 @@ test('a circle leans back by half its first digit\'s left bearing less its last 
   assert.equal(countCircleHtml(COUNT_KIND.done, 7), '<span class="tm-done" style="--count-shift: calc((var(--count-lsb-7, 0px) - var(--count-rsb-7, 0px)) / 2)">7</span>');
   const teams = await cssOf('teams.css');
   const rule = ruleOf(teams, ':root[data-count-centre="measured"] :is(.tm-need, .tm-done:not([role="img"]))');
-  // Ink right of the middle (a positive shift) takes padding from the left and gives it to the right.
-  assert.match(rule, /padding: 0 calc\(4px \+ var\(--count-shift, 0px\)\) 0 calc\(4px - var\(--count-shift, 0px\)\);/);
+  // Ink right of the middle (a positive shift) takes padding from the left and gives it to the right; a nudge (none
+  // unless a place sets one) moves the number further left the same way.
+  assert.match(rule, /padding: 0 calc\(4px \+ var\(--count-shift, 0px\) \+ var\(--count-nudge, 0px\)\) 0 calc\(4px - var\(--count-shift, 0px\) - var\(--count-nudge, 0px\)\);/);
+});
+
+test('the notification center\'s tab counts: circles at the label\'s line, numbers 1px left', async () => {
+  const inbox = await cssOf('inbox.css');
+  assert.match(ruleOf(inbox, '.inbox-tabs .tm-need, .inbox-tabs .tm-done'), /--count-nudge: 1px;/);
+  assert.doesNotMatch(ruleOf(inbox, '.inbox-tabs .tm-need, .inbox-tabs .tm-done'), /top:/);
+  assert.match(ruleOf(inbox, '.inbox-tab-n'), /left: -1px;/);
 });
 
 test('without a page to measure, nothing is switched', async () => {
