@@ -887,11 +887,11 @@ test('saved goals that arrive while the submenu is open replace its Loading, in 
 });
 
 // Opening a saved goal asks GitHub about each of its issues, by repository and number (not the picker's first page).
-const issueAnswers = { 5: { state: 'open', title: 'Moved here', url: 'https://github.com/x/y/issues/5' }, 8: { state: 'open', title: 'Redirected', number: 5 }, 7: { state: 'open', title: 'Bug' }, 42: { state: 'open', title: 'Far down the list' }, 9: { state: 'closed', title: 'Done' } };
+const issueAnswers = { 6: { error: 'HTTP 502: timed out' }, 5: { state: 'open', title: 'Moved here', url: 'https://github.com/x/y/issues/5' }, 8: { state: 'open', title: 'Redirected', number: 5 }, 7: { state: 'open', title: 'Bug' }, 42: { state: 'open', title: 'Far down the list' }, 9: { state: 'closed', title: 'Done' } };
 /** Reopens a saved goal with these issues, GitHub answering from issueAnswers (a number not there is gone). */
 async function reopenWith(refs, { tasks = [] } = {}) {
   const plain = ANSWERS['github:issue'];
-  ANSWERS['github:issue'] = m => (issueAnswers[m.number] ? { data: { ...ISSUE, number: m.number, url: `https://github.com/o/r/issues/${m.number}`, ...issueAnswers[m.number] } } : { error: 'Could not resolve to an Issue' });
+  ANSWERS['github:issue'] = m => (issueAnswers[m.number]?.error ? { error: issueAnswers[m.number].error } : issueAnswers[m.number] ? { data: { ...ISSUE, number: m.number, url: `https://github.com/o/r/issues/${m.number}`, ...issueAnswers[m.number] } } : { error: 'GraphQL: Could not resolve to an Issue with the number of 404. (repository.issue)' });
   freshForm();
   savedGoals.loaded = true;
   savedGoals.list = [{ id: 's9', name: 'Mixed', goal: 'Words', files: [], tasks, issues: refs, teamId: TEAM, folder: FOLDER, branch: '', check: '' }];
@@ -1110,4 +1110,13 @@ test('a goal being saved is not saved again from another Save goal popover for t
   await settle();
   delete ANSWERS['savedGoals:save'];
   assert.deepEqual(sent.filter(m => m.type === 'savedGoals:save').map(m => m.goal.name), ['First']);
+});
+
+test('an issue lookup that fails (a timeout, signed out) is not called done or gone: it is told as not checked, and a missing one still is gone', async () => {
+  const restore = await reopenWith(['o/r#7', 'o/r#6', 'o/r#404']);
+  await settle();
+  restore();
+  assert.deepEqual(startFormOf().issues, [7]);
+  const html = []; drawStart({ querySelector: () => element(), set innerHTML(v) { html.push(v); } }, ws);
+  assert.match(html[0], /Left out, as it is done or gone: 1 issue. Left out, GitHub is not available: 1 issue./);
 });

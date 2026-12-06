@@ -45,6 +45,11 @@ export function leaveOutGone(goal, openTasks, busyTasks = new Set()) {
 /** Where an issue's page is: owner/repo and number. */
 const ISSUE_URL = /^https?:\/\/[^/]+\/([^/]+\/[^/]+)\/issues\/(\d+)/;
 
+/** What GitHub says when an issue isn't there (deleted, or transferred away), as against a lookup that failed. */
+const MISSING = /could not resolve to an issue|not found|http 404/i;
+/** How an issue lookup ended when it gave no issue. */
+const LOOKUP = Object.freeze({ gone: 'gone', failed: 'failed' });
+
 /**
  * Whether GitHub answered with the issue that was asked for: a transferred or redirected one comes back as another
  * repository's or another number.
@@ -68,21 +73,22 @@ export function issueRefOf(issue) {
 }
 
 /**
- * A saved issue, asked of GitHub: kept (as the row a chip shows) only when it is in this folder's repository and still open.
+ * A saved issue, asked of GitHub: kept (as the row a chip shows) only when it is in this folder's repository and still open;
+ * GONE when GitHub says it isn't, or isn't open; FAILED when the asking itself failed (a timeout, signed out).
  * @param {string} ref owner/repo#number
  * @param {string} root
  * @param {string} repo
- * @returns {Promise<import('./github.js').IssueRow | null>}
+ * @returns {Promise<import('./github.js').IssueRow | typeof LOOKUP[keyof typeof LOOKUP]>}
  */
 async function openIssue(ref, root, repo) {
   const at = ref.lastIndexOf('#');
   const number = Number(ref.slice(at + 1));
-  if (at < 0 || ref.slice(0, at) !== repo || !(number > 0)) return null;
+  if (at < 0 || ref.slice(0, at) !== repo || !(number > 0)) return LOOKUP.gone;
   try {
     const issue = await askGitHub(PAGE.githubIssue, { root, number });
-    return issue.state === GITHUB_ISSUE_STATE.open && isIssue(issue, repo, number) ? { ...issue, comments: issue.comments.length, updatedAt: '' } : null;
+    return issue.state === GITHUB_ISSUE_STATE.open && isIssue(issue, repo, number) ? { ...issue, comments: issue.comments.length, updatedAt: '' } : LOOKUP.gone;
   } catch (e) {
-    return null; // deleted, transferred, or no longer readable: it can't be started from
+    return MISSING.test(/** @type {Error} */ (e).message) ? LOOKUP.gone : LOOKUP.failed;
   }
 }
 
@@ -98,8 +104,9 @@ export async function checkSavedIssues(refs, root) {
   const github = await gitHubOf(root);
   if (!github.available) return { kept: [], gone: 0, unchecked: refs.length };
   const found = await Promise.all(refs.map(ref => openIssue(ref, root, github.repo ?? '')));
-  const kept = found.filter(issue => !!issue);
-  return { kept: /** @type {import('./github.js').IssueRow[]} */ (kept), gone: found.length - kept.length, unchecked: 0 };
+  const kept = /** @type {import('./github.js').IssueRow[]} */ (found.filter(issue => typeof issue !== 'string'));
+  const failed = found.filter(issue => issue === LOOKUP.failed).length;
+  return { kept, gone: found.length - kept.length - failed, unchecked: failed };
 }
 
 /** @param {number} n @param {string} noun */
