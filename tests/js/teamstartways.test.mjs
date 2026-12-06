@@ -887,7 +887,7 @@ test('saved goals that arrive while the submenu is open replace its Loading, in 
 });
 
 // Opening a saved goal asks GitHub about each of its issues, by repository and number (not the picker's first page).
-const issueAnswers = { 6: { error: 'HTTP 502: timed out' }, 5: { state: 'open', title: 'Moved here', url: 'https://github.com/x/y/issues/5' }, 8: { state: 'open', title: 'Redirected', number: 5 }, 7: { state: 'open', title: 'Bug' }, 42: { state: 'open', title: 'Far down the list' }, 9: { state: 'closed', title: 'Done' } };
+const issueAnswers = { 3: { error: 'HTTP 404: Not Found (https://api.github.com/repos/o/r/issues/3)' }, 2: { error: "GraphQL: Could not resolve to a Repository with the name o/r." }, 6: { error: 'HTTP 502: timed out' }, 5: { state: 'open', title: 'Moved here', url: 'https://github.com/x/y/issues/5' }, 8: { state: 'open', title: 'Redirected', number: 5 }, 7: { state: 'open', title: 'Bug' }, 42: { state: 'open', title: 'Far down the list' }, 9: { state: 'closed', title: 'Done' } };
 /** Reopens a saved goal with these issues, GitHub answering from issueAnswers (a number not there is gone). */
 async function reopenWith(refs, { tasks = [] } = {}) {
   const plain = ANSWERS['github:issue'];
@@ -1119,4 +1119,13 @@ test('an issue lookup that fails (a timeout, signed out) is not called done or g
   assert.deepEqual(startFormOf().issues, [7]);
   const html = []; drawStart({ querySelector: () => element(), set innerHTML(v) { html.push(v); } }, ws);
   assert.match(html[0], /Left out, as it is done or gone: 1 issue. Left out, GitHub is not available: 1 issue./);
+});
+
+test('a repository-level 404 after a successful status does not confirm an issue is gone: it is told as not checked', async () => {
+  const restore = await reopenWith(['o/r#7', 'o/r#3', 'o/r#2']);
+  await settle();
+  restore();
+  assert.deepEqual(startFormOf().issues, [7]);
+  const html = []; drawStart({ querySelector: () => element(), set innerHTML(v) { html.push(v); } }, ws);
+  assert.match(html[0], /^(?!.*done or gone).*Left out, GitHub is not available: 2 issues./s);
 });

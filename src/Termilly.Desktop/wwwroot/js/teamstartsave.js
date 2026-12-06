@@ -45,8 +45,11 @@ export function leaveOutGone(goal, openTasks, busyTasks = new Set()) {
 /** Where an issue's page is: owner/repo and number. */
 const ISSUE_URL = /^https?:\/\/[^/]+\/([^/]+\/[^/]+)\/issues\/(\d+)/;
 
-/** What GitHub says when an issue isn't there (deleted, or transferred away), as against a lookup that failed. */
-const MISSING = /could not resolve to an issue|not found|http 404/i;
+/**
+ * What gh says when it asked for an issue that isn't there (deleted, or transferred away), as against a lookup that failed.
+ * Only the issue's own answer counts: a 404 for the repository, or "not found" with no issue in it, is what a lost access says too.
+ */
+const MISSING = /could not resolve to an issue/i;
 /** How an issue lookup ended when it gave no issue. */
 const LOOKUP = Object.freeze({ gone: 'gone', failed: 'failed' });
 
