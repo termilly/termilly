@@ -1,3 +1,4 @@
+using System.IO;
 using Termilly.Desktop.Teams;
 using Xunit;
 
@@ -71,5 +72,50 @@ public sealed partial class TeamEngineTests
         Assert.Equal(["D:/repo/spec.md"], runs[0].Files);
         Assert.Equal("Without", runs[1].Goal);
         Assert.Empty(runs[1].Files);
+    }
+
+    [Fact]
+    public void A_files_text_keeps_its_whitespace_so_an_indented_code_block_stays_code()
+    {
+        _files.Texts["D:/repo/code.md"] = "    indented();\n";
+
+        var run = StartWith("D:/repo/code.md");
+
+        Assert.EndsWith("## code.md\n\n    indented();\n", run.Goal);
+    }
+
+    [Fact]
+    public void An_empty_path_in_the_page_payload_becomes_a_note_and_the_start_goes_on()
+    {
+        var run = StartWith("", "  ");
+
+        Assert.Equal(2, run.Files.Count);
+        Assert.Contains("This file could not be read when the run started.", run.Goal);
+        Assert.NotNull(_engine.Runs().SingleOrDefault(r => r.Id == run.Id));
+    }
+}
+
+public sealed class TeamFilesTests
+{
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    [InlineData("bad\0path.md")]
+    [InlineData("D:/no/such/folder/x.md")]
+    public void A_path_that_cant_be_read_gives_null_whatever_is_wrong_with_it(string path) => Assert.Null(new TeamFiles().Read(path));
+
+    [Fact]
+    public void A_file_is_read_as_it_is_with_its_first_line_indentation()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"team-files-{Guid.NewGuid():N}.md");
+        File.WriteAllText(path, "    code();\n");
+        try
+        {
+            Assert.Equal("    code();\n", new TeamFiles().Read(path));
+        }
+        finally
+        {
+            File.Delete(path);
+        }
     }
 }

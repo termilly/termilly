@@ -18,7 +18,8 @@ internal sealed class TeamFiles : ITeamFiles
         {
             return File.ReadAllText(path);
         }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        // An empty or malformed path from the page or an agent throws ArgumentException or NotSupportedException.
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
         {
             return null;
         }
@@ -36,7 +37,7 @@ internal static class TeamGoal
         var text = new StringBuilder(written.Trim());
         foreach (var path in files)
         {
-            text.Append(Separator).Append("## ").Append(Heading(folder, path)).Append(Separator).Append(reader.Read(path)?.Trim() ?? Unreadable);
+            text.Append(Separator).Append("## ").Append(Heading(folder, path)).Append(Separator).Append(reader.Read(path) ?? Unreadable);
         }
         return text.ToString();
     }
