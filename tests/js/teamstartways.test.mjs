@@ -269,7 +269,7 @@ test("a click on the + menu's Start a team run starts one in the workspace in fr
   renderNewMenu();
   const html = byId['profile-items'].innerHTML;
   assert.deepEqual([...html.matchAll(/data-new="(\w+)"/g)].map(m => m[1]), [MAKE.worktree, MAKE.teamRun, MAKE.team]);
-  assert.ok(html.includes('<span class="name">Start a team run</span>'));
+  assert.ok(html.includes('<span class="name">Start a team run<span class="sub-arrow">›</span></span>'));
 
   // The entry opens a submenu now; its Write a goal is today's start, asked the same way.
   menu.listeners.click[0]({ target: target({ '[data-new]': { dataset: { new: MAKE.teamRun }, focus() {} } }) });
@@ -764,7 +764,7 @@ test('the + menu entry keeps its name and data-new, and says it opens more', () 
   resetWorkspace();
   byId['profile-menu'].listeners.click[0]({ target: target({ '[data-new-kind]': { dataset: { newKind: 'agents' } } }) });
   renderNewMenu();
-  assert.match(byId['profile-items'].innerHTML, /data-new="teamRun"[\s\S]*<span class="name">Start a team run<\/span>[\s\S]*sub-arrow/);
+  assert.match(byId['profile-items'].innerHTML, /data-new="teamRun"[\s\S]*<span class="name">Start a team run<span class="sub-arrow">›<\/span><\/span>/);
 });
 
 test('addFrom opens the Add menu on a source: the file asks first, a task or issue opens its list', async () => {

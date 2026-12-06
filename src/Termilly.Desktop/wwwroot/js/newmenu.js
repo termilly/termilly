@@ -49,7 +49,7 @@ let target = null;
 const SUB_ARROW = '<span class="sub-arrow">›</span>';
 
 /** An entry that isn't a profile. @param {string} make @param {string} icon @param {string} name @param {string} description */
-const entry = (make, icon, name, description, arrow = '') => `<button class="menu-item" role="menuitem" data-new="${make}">${iconHtml(icon)}<span class="label"><span class="name">${name}</span><span class="description">${description}</span></span>${arrow}</button>`;
+const entry = (make, icon, name, description, arrow = '') => `<button class="menu-item" role="menuitem" data-new="${make}">${iconHtml(icon)}<span class="label"><span class="name">${name}${arrow}</span><span class="description">${description}</span></span></button>`;
 
 /** A kind's profiles, under a heading per source when it has several. @param {string[]} sources */
 function profilesHtml(sources) {

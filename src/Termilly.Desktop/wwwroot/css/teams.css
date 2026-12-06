@@ -357,7 +357,6 @@ button.tm-mem:hover { border-color: var(--hover-border); }
 #profile-items .menu-item > .ic svg { width: 16px; height: 16px; }
 /* The + menu's Start a team run entry opens a submenu: its arrow sits at the entry's end. */
 /* The entry whose submenu is open stays lit. */
-#profile-items .menu-item.open { background: var(--hover); }
-/* Beside its text, not at the row's end: the submenu lies over the end. */
-#profile-items .menu-item:has(.sub-arrow) .label { flex: 0 1 auto; }
-#profile-items .menu-item .sub-arrow { padding-left: 4px; color: var(--faint); }
+#profile-items .menu-item.open { background: var(--accent-fill); }
+/* After the title, on its first line: the submenu lies over the row's end. */
+#profile-items .menu-item .sub-arrow { margin-left: 8px; color: var(--muted); }
