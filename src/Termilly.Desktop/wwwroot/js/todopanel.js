@@ -45,7 +45,7 @@ import {
 } from './todolist.js';
 import {
   LIST_KIND, listOf, noteTarget, sameList, listInFront, openInFront, terminalList, workspaceList, addTasks, updateTask,
-  removeTask, moveTask, reorderTasks, todoTags, tagColor, setTagColor, nextTagColor, moveHostTasks, setStatus, findTask,
+  removeTask, moveTasks, reorderTasks, todoTags, tagColor, setTagColor, nextTagColor, moveHostTasks, setStatus, findTask,
 } from './todo.js';
 
 /** @typedef {import('./todo.js').ListRef} ListRef */
@@ -1214,7 +1214,7 @@ function issueItems(task) {
 function moveItems(tasks) {
   const from = /** @type {ListRef} */ (current);
   return listItems(to => {
-    for (const task of tasks) if (!locked(task)) moveTask(from, task.id, to);
+    moveTasks(from, tasks.filter(task => !locked(task)).map(task => task.id), to);
   }, from);
 }
 

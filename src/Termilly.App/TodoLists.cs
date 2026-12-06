@@ -132,7 +132,7 @@ internal sealed class TodoLists(Vault vault)
         return true;
     }
 
-    /// <summary>Adds a task at the end of a terminal's or workspace's list.</summary>
+    /// <summary>Adds a task on top of a terminal's or workspace's list, where the page puts a new one.</summary>
     public void Add(string owner, JsonObject task)
     {
         ListChange sent;
@@ -143,7 +143,7 @@ internal sealed class TodoLists(Vault vault)
                 list = new KeptList([], 0);
                 _lists[owner] = list;
             }
-            list.Tasks.Add(task);
+            list.Tasks.Insert(0, task);
             sent = Bump(owner);
         }
         Changed?.Invoke(sent);

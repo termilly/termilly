@@ -446,19 +446,27 @@ export function releaseClosed(running) {
 }
 
 /**
- * Moves a task to the end of another list.
+ * Moves tasks to the top of another list, as a task added there goes, in the order they had.
+ * @param {ListRef} from
+ * @param {string[]} ids
+ * @param {ListRef} to
+ */
+export function moveTasks(from, ids, to) {
+  const moving = tasksOf(from).filter(t => ids.includes(t.id));
+  if (!moving.length || sameList(from, to)) return;
+  setTasks(from, tasksOf(from).filter(t => !moving.includes(t)));
+  setTasks(to, [...moving, ...tasksOf(to)]);
+  changed(from);
+  changed(to);
+}
+
+/**
+ * Moves a task to the top of another list.
  * @param {ListRef} from
  * @param {string} id
  * @param {ListRef} to
  */
-export function moveTask(from, id, to) {
-  const task = tasksOf(from).find(t => t.id === id);
-  if (!task || sameList(from, to)) return;
-  setTasks(from, tasksOf(from).filter(t => t.id !== id));
-  setTasks(to, [...tasksOf(to), task]);
-  changed(from);
-  changed(to);
-}
+export const moveTask = (from, id, to) => moveTasks(from, [id], to);
 
 /**
  * Keeps a list's tasks in a new order (a drag).

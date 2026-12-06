@@ -109,4 +109,18 @@ public sealed class TodoListsTests : IDisposable
         Assert.Equal("w1", lists.OwnerOf("n"));
         Assert.Null(lists.Update("missing", _ => { }) ? "changed" : null);
     }
+
+    [Fact]
+    public void A_task_the_host_adds_goes_on_top_as_one_added_on_the_page_does()
+    {
+        var lists = new TodoLists(_vault);
+        lists.Load();
+        lists.Keep(PageState("""[{"id":"a","text":"older"}]""", "[]"));
+        TodoLists.ListChange? seen = null;
+        lists.Changed += c => seen = c;
+
+        lists.Add("w1", new JsonObject { ["id"] = "n", ["text"] = "newest" });
+
+        Assert.Equal(["n", "a"], seen!.Tasks.Select(t => t!["id"]!.GetValue<string>()));
+    }
 }
