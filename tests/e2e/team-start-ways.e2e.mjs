@@ -73,6 +73,15 @@ async function planShown() {
   throw new Error(`No plan to approve after ${PLAN_WAIT_MS} ms: ${JSON.stringify(seen)}`);
 }
 
+/** The newest run's tasks, as the page has them. */
+const lastTasks = () => app.eval(async t => (await t.import('teamstate.js')).teams.runs.at(-1)?.tasks ?? []);
+
+/** Approves the plan and waits for the run to go on: a task leaves 'planned'. */
+async function approveAndAdvance() {
+  await clickText(app, PLAN, PLAN_WORDS);
+  await until(async () => (await lastTasks()).some(state => state !== 'planned'), 'the run advancing after the approval');
+}
+
 /** Opens the + menu's Start a team run submenu. */
 async function openSubmenu() {
   await app.click('#new-button');
@@ -96,7 +105,7 @@ after(async () => {
   await repo?.dispose();
 });
 
-step('a Markdown file started from the Notepad menu reaches the plan, its text in the goal under its path', async () => {
+step('a Markdown file started from the Notepad menu reaches the plan and, approved, goes on, its text in the goal under its path', async () => {
   await rightClickText('.np-tabs [data-page]', 'plan.md');
   await app.waitFor(MENU_ROW);
   await clickText(app, MENU_ROW, START_FILE);
@@ -114,9 +123,10 @@ step('a Markdown file started from the Notepad menu reaches the plan, its text i
   assert.ok(goal.includes('plan.md'), `the path is not in the goal: ${goal}`);
   assert.ok(goal.includes('Do it.'), `the file's text is not in the goal: ${goal}`);
   await app.screenshot('plan-from-file');
+  await approveAndAdvance();
 });
 
-step('a goal saved from the start page is in Settings, in the submenu, and started from there it reaches the plan', async () => {
+step('a goal saved from the start page is in Settings, in the submenu, and started from there it reaches the plan and goes on when approved', async () => {
   await openSubmenu();
   await clickText(app, '.popover.context-menu .menu-row', 'Write a goal');
   await app.waitFor(`${PAGE} .tm-start`);
@@ -142,4 +152,5 @@ step('a goal saved from the start page is in Settings, in the submenu, and start
   await planShown();
   assert.ok((await lastGoal()).includes(GOAL_WORDS));
   await app.screenshot('plan-from-saved');
+  await approveAndAdvance();
 });
