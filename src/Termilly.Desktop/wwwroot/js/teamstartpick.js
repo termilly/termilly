@@ -4,6 +4,7 @@
 
 import { openPopover, placeAgain, SIDE } from './popups.js';
 import { targetOf } from './dom.js';
+import { MAIN_SELECTOR } from './teamrunview.js';
 import { clickStart, inputStart, pickPanelHtml, pickListHtml, drawPickList, onPickListChanged } from './teamstart.js';
 
 /**
@@ -20,7 +21,7 @@ export function openPickList(anchor, ws, then) {
   // Only the list and the chips are drawn: the page itself stays, so the Add button the list hangs from stays too.
   const refill = () => {
     list().innerHTML = pickListHtml(ws);
-    const main = anchor.closest('.tm-main');
+    const main = anchor.closest(MAIN_SELECTOR);
     if (main) drawPickList(/** @type {HTMLElement} */ (main));
     placeAgain(el); // it grows upwards from the button as rows arrive
   };
