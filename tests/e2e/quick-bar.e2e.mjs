@@ -364,6 +364,7 @@ step('+ adds the Layout switch, which goes to Minimal and, from Minimal\'s strip
   await app.click(`${ROW} [data-quick="1"]`);
   await until(async () => (await layoutNow()) === 'minimal', 'Minimal');
   assert.equal(await app.eval(t => t.$('#title-quick-bar [data-quick="1"]').title), 'Switch to Normal');
-  await app.eval(t => t.$('#title-quick-bar [data-quick="1"]').click());
+  assert.equal(await app.eval(t => t.reachable('#title-quick-bar [data-quick="1"]')), true, 'the switch can be clicked in Minimal\'s strip');
+  await app.click('#title-quick-bar [data-quick="1"]');
   await until(async () => (await layoutNow()) === 'normal', 'Normal again');
 });
