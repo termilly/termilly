@@ -13,7 +13,9 @@ import { menuSteps, START_FILE, MENU_ROW } from './startmenus.mjs';
 const PAGE = '.team-page';
 const PLAN = `${PAGE} .tm-ask`;
 const PLAN_WORDS = 'The plan for';
-const WAIT = { timeoutMs: 60000 };
+/** How long the plan may take to come, and how often it is looked for (ms): one driver call may last 35 s, so it is polled. */
+const PLAN_WAIT_MS = 90000;
+const POLL_MS = 500;
 const TEAM = 'build-review';
 const GOAL_NAME = 'Short goal';
 const GOAL_WORDS = 'Keep the changes short';
@@ -60,6 +62,16 @@ async function startRun() {
 /** The newest run's goal, as the page has it. */
 const lastGoal = () => app.eval(async t => (await t.import('teamstate.js')).teams.runs.at(-1)?.goal ?? '');
 
+/** Waits for the plan to approve to show on the page. */
+async function planShown() {
+  const end = Date.now() + PLAN_WAIT_MS;
+  while (Date.now() < end) {
+    if (await app.eval((t, sel, words) => t.$(sel).some(e => e.textContent.includes(words)), PLAN, PLAN_WORDS)) return;
+    await new Promise(resolve => setTimeout(resolve, POLL_MS));
+  }
+  throw new Error(`No plan to approve after ${PLAN_WAIT_MS} ms`);
+}
+
 /** Opens the + menu's Start a team run submenu. */
 async function openSubmenu() {
   await app.click('#new-button');
@@ -96,7 +108,7 @@ step('a Markdown file started from the Notepad menu reaches the plan, its text i
   await shootBoth('add-menu');
   await app.eval(async t => { (await t.import('popups.js')).closeAll(); });
   await startRun();
-  await app.waitFor(PLAN, { text: PLAN_WORDS, ...WAIT });
+  await planShown();
   const goal = await lastGoal();
   assert.ok(goal.includes('plan.md'), `the path is not in the goal: ${goal}`);
   assert.ok(goal.includes('Do it.'), `the file's text is not in the goal: ${goal}`);
@@ -124,9 +136,9 @@ step('a goal saved from the start page is in Settings, in the submenu, and start
   await shootBoth('plus-submenu');
   await clickText(app, '.popover.context-menu .menu-row', GOAL_NAME);
   await app.waitFor(`${PAGE} .tm-start`);
-  await until(() => app.eval(t => t.$(`${PAGE} .tm-goal-box`)?.value.includes('Keep the changes short')), 'the saved words on the page');
+  await until(() => app.eval((t, words) => t.$('.team-page .tm-goal-box')?.value.includes(words), GOAL_WORDS), 'the saved words on the page');
   await startRun();
-  await app.waitFor(PLAN, { text: PLAN_WORDS, ...WAIT });
+  await planShown();
   assert.ok((await lastGoal()).includes(GOAL_WORDS));
   await app.screenshot('plan-from-saved');
 });
