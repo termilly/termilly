@@ -6,7 +6,8 @@ namespace Termilly.Desktop.Features;
 /// The answer awaited from another computer to what was asked of it there (open, close), one ask at a time. Each ask
 /// carries an id the computer sends back with its answer, so the late answer to an ask that timed out is never taken
 /// for the next one's. A computer too old to send the id back answers in order: as many unlabelled answers as asks
-/// that timed out are still due, and those are dropped.
+/// that timed out are still due, and those are dropped. Each state connection has its own (RemotePcsHandler), so an
+/// ask that times out on one connection leaves nothing due on the next.
 /// </summary>
 internal sealed class ManageAnswers
 {
@@ -59,15 +60,6 @@ internal sealed class ManageAnswers
             }
             _ask = null;
             _answer = null;
-        }
-    }
-
-    /// <summary>A new connection: no answer from the one before can come on it.</summary>
-    public void Connected()
-    {
-        lock (_lock)
-        {
-            _lateDue = 0;
         }
     }
 

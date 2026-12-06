@@ -62,14 +62,32 @@ public sealed class ManageAnswersTests
     }
 
     [Fact]
-    public async Task A_new_connection_has_no_late_answers_due()
+    public async Task An_ask_that_times_out_after_a_reconnect_leaves_nothing_due_on_the_new_connection()
+    {
+        var before = new ManageAnswers(); // the connection that dropped
+        _ = before.Expect("first");
+        var after = new ManageAnswers(); // the new one, made while the first ask still waits
+        var second = after.Expect("second");
+        before.Done("first", sent: true); // the first ask times out now
+        Assert.Null(RemotePcsHandler.Route(Answer(null, "t2"), after)); // a computer that sends no ask back
+        Assert.Equal("t2", (await second)["id"]!.GetValue<string>());
+    }
+
+    [Fact]
+    public async Task On_the_connection_a_delayed_answer_and_a_state_update_between_go_where_they_belong()
     {
         var answers = new ManageAnswers();
         _ = answers.Expect("first");
-        answers.Done("first", sent: true);
-        answers.Connected();
+        answers.Done("first", sent: true); // timed out
         var second = answers.Expect("second");
-        Assert.True(answers.Received(Answer(null, "t2")));
+
+        var state = new JsonObject { ["type"] = "state", ["state"] = new JsonObject { ["terminals"] = new JsonArray() } };
+        Assert.NotNull(RemotePcsHandler.Route(state, answers)); // kept as its state
+        Assert.Null(RemotePcsHandler.Route(Answer("first", "t1"), answers)); // the late answer
+        Assert.False(second.IsCompleted);
+        Assert.NotNull(RemotePcsHandler.Route(state, answers));
+        Assert.False(second.IsCompleted);
+        Assert.Null(RemotePcsHandler.Route(Answer("second", "t2"), answers));
         Assert.Equal("t2", (await second)["id"]!.GetValue<string>());
     }
 

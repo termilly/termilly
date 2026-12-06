@@ -30,12 +30,17 @@ internal sealed class RemotePcsHandler(PageChannel page, RemotePcStore store, Ph
         public volatile string? Error;
         public volatile string? State;
         /// <summary>The connection while it's up, and what writes to it one at a time.</summary>
-        public volatile ClientWebSocket? Socket;
+        public volatile Connection? Link;
         public SemaphoreSlim Gate { get; } = new(1, 1);
-        /// <summary>One thing asked of the computer at a time, and its answer when it comes on the state connection.</summary>
+        /// <summary>One thing asked of the computer at a time.</summary>
         public SemaphoreSlim Asking { get; } = new(1, 1);
-        public ManageAnswers Answers { get; } = new();
     }
+
+    /// <summary>
+    /// One state connection and the answers awaited on it: a new connection starts with none due, and an ask that
+    /// timed out on the one before can't change that.
+    /// </summary>
+    private sealed record Connection(ClientWebSocket Socket, ManageAnswers Answers);
 
     private readonly ConcurrentDictionary<string, Live> _live = new();
 
@@ -147,19 +152,14 @@ internal sealed class RemotePcsHandler(PageChannel page, RemotePcStore store, Ph
         try
         {
             using var socket = await PcConnection.ConnectAsync(pc, stop).ConfigureAwait(false);
-            live.Socket = socket;
-            live.Answers.Connected();
+            var link = new Connection(socket, new ManageAnswers());
+            live.Link = link;
             live.Online = true;
             live.Error = null;
             Post();
             while (await PcConnection.ReceiveAsync(socket, stop).ConfigureAwait(false) is { } message)
             {
-                var type = message[Fields.Type].AsText();
-                if (type == Kinds.Answered && message[Fields.Op].AsText() == Kinds.Manage)
-                {
-                    live.Answers.Received(message);
-                }
-                else if (type == Kinds.State && message[Fields.State] is { } state)
+                if (Route(message, link.Answers) is { } state)
                 {
                     live.State = state.ToJsonString();
                     if (message[Phone.PhoneLive.ComputerField].AsText() is { Length: > 0 } name && name != pc.Name)
@@ -184,8 +184,23 @@ internal sealed class RemotePcsHandler(PageChannel page, RemotePcStore store, Ph
         }
         finally
         {
-            live.Socket = null;
+            live.Link = null;
         }
+    }
+
+    /// <summary>
+    /// What came on a computer's state connection: an answer to an ask goes to the answers awaited on that connection;
+    /// the computer's new state is given back, to keep; anything else is nothing.
+    /// </summary>
+    internal static JsonNode? Route(JsonObject message, ManageAnswers answers)
+    {
+        var type = message[Fields.Type].AsText();
+        if (type == Kinds.Answered && message[Fields.Op].AsText() == Kinds.Manage)
+        {
+            answers.Received(message);
+            return null;
+        }
+        return type == Kinds.State ? message[Fields.State] : null;
     }
 
     /// <summary>Asks a computer to open or close something there. It says whether it may (its Settings › Remote).</summary>
@@ -211,7 +226,7 @@ internal sealed class RemotePcsHandler(PageChannel page, RemotePcStore store, Ph
     private async Task<ToPage.PcManaged> AskAsync(FromPage.PcManage m)
     {
         var name = store.List().FirstOrDefault(p => p.Id == m.Id)?.Name ?? "That computer";
-        if (!_live.TryGetValue(m.Id, out var live) || live.Socket is not { } socket || JsonNode.Parse(m.Args.GetRawText()) is not JsonObject message)
+        if (!_live.TryGetValue(m.Id, out var live) || JsonNode.Parse(m.Args.GetRawText()) is not JsonObject message)
         {
             return new(m.RequestId, $"{name} can’t be reached now.");
         }
@@ -219,11 +234,17 @@ internal sealed class RemotePcsHandler(PageChannel page, RemotePcStore store, Ph
         message[Fields.Op] = Kinds.Manage;
         message[Fields.Ask] = ask;
         await live.Asking.WaitAsync(_stop.Token).ConfigureAwait(false);
-        var answer = live.Answers.Expect(ask);
+        // The connection as it is once this ask's turn comes: one waiting behind another may find a new one.
+        if (live.Link is not { } link)
+        {
+            live.Asking.Release();
+            return new(m.RequestId, $"{name} can’t be reached now.");
+        }
+        var answer = link.Answers.Expect(ask);
         var sent = false;
         try
         {
-            await PcConnection.SendAsync(socket, live.Gate, message, _stop.Token).ConfigureAwait(false);
+            await PcConnection.SendAsync(link.Socket, live.Gate, message, _stop.Token).ConfigureAwait(false);
             sent = true;
             var done = await answer.WaitAsync(AskFor, _stop.Token).ConfigureAwait(false);
             return new(m.RequestId, ErrorOf(done), OpenedOf(done));
@@ -234,7 +255,7 @@ internal sealed class RemotePcsHandler(PageChannel page, RemotePcStore store, Ph
         }
         finally
         {
-            live.Answers.Done(ask, sent);
+            link.Answers.Done(ask, sent);
             live.Asking.Release();
         }
     }

@@ -157,8 +157,25 @@ step('Files shows this computer\'s files at the workspace\'s folder: with an SSH
     await setFolder(second);
     await until(filesNow, f => f.open && f.names.includes('beta-marker') && !f.names.includes('alpha-marker'), 'Files did not follow the new folder');
     await app.screenshot('empty-files');
-    await app.click(filesLink);
-    await until(filesNow, f => !f.open, 'Files did not close');
+    // Open a terminal here: one of this computer's shells, in that folder, not the SSH host that is the default.
+    const opened = await app.eval(async t => {
+      const row = t.$$('.files-panel .files-item').find(r => r.querySelector('.files-name')?.textContent.trim() === 'beta-marker');
+      row.dispatchEvent(new row.ownerDocument.defaultView.MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 60, clientY: 60 }));
+      await new Promise(r => setTimeout(r, 100));
+      t.$$('.context-menu .menu-row').find(m => m.querySelector('.menu-label')?.textContent.trim() === 'Open a terminal here').click();
+      await new Promise(r => setTimeout(r, 300));
+      const { state, tabsOf, wsById, isSsh, isRemote } = await t.import('store.js');
+      const tab = tabsOf(wsById(state.activeId))[0];
+      const result = { profile: tab?.profile, ssh: tab ? isSsh(tab) : null, remote: tab ? isRemote(tab) : null, cwd: tab?.startCwd ?? null };
+      if (tab) (await t.import('panes.js')).closeTab(tab);
+      return result;
+    });
+    assert.notEqual(opened.profile, 'fake-ssh');
+    assert.equal(opened.ssh, false);
+    assert.equal(opened.remote, false);
+    assert.ok(opened.cwd?.endsWith('beta-marker'), `opened in ${opened.cwd}`);
+    await until(page, p => p.shown && p.tabs === 0, 'the empty page did not come back once the terminal closed');
+    await until(filesNow, f => !f.open, 'Files did not close with its terminal');
     // Only the SSH host left: Files still shows this computer's folder.
     await app.eval(async t => {
       const { state } = await t.import('store.js');
