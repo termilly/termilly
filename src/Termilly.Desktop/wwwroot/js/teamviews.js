@@ -147,9 +147,12 @@ export function drawMap(el, run, seen, youAsked) {
  * @param {import('./teamstate.js').TeamRun} run
  */
 function introHtml(run) {
-  const title = run.title?.trim() || run.name;
+  // The bar shows the run's name: the title only when it says more (the name cut short).
+  const title = run.title?.trim();
+  const titled = title && title !== run.name.trim() ? `<div class="tm-intro-title">${escapeHtml(title)}</div>` : '';
   const note = run.planNote?.trim();
-  return `<div class="tm-intro"><div class="tm-intro-title">${escapeHtml(title)}</div>${note ? `<div class="${INTRO_GOAL}" data-run="${escapeHtml(run.id)}">${escapeHtml(note)}</div>` : ''}</div>`;
+  const noted = note ? `<div class="${INTRO_GOAL}" data-run="${escapeHtml(run.id)}">${escapeHtml(note)}</div>` : '';
+  return titled || noted ? `<div class="tm-intro">${titled}${noted}</div>` : '';
 }
 
 /** The last part of a folder's path: its name. @param {string} folder */

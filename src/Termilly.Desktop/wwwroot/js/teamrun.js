@@ -10,29 +10,23 @@ import { emit, EVENTS } from './store.js';
 import { send } from './host.js';
 import { PAGE } from './protocol.js';
 import { showToast, TOAST } from './toasts.js';
-import { TEAM_INBOX, TEAM_ACTION, RUN_STATE, MEMBER_STATE } from './constants.js';
+import { TEAM_INBOX, TEAM_ACTION, MEMBER_STATE } from './constants.js';
 import { teamAction, asksOf, goalAsk, planAsk, workspaceOfRun } from './teamstate.js';
 import { summaryHtml, defaultChoice, goalDetailsHtml, SUMMARY_ACT, FIN_FIELD } from './teamsummary.js';
 import { activityLinesHtml, ACT_CLICK, ACT_FILTER } from './teamactivity.js';
 import { addTasks, workspaceList, findTask } from './todo.js';
 import { planViewHtml } from './teamplan.js';
 import { clickPlan } from './teamplanact.js';
-import { drawMap, drawLine, agentBadge, nameOf, stateWord, iconHtml, runPlaceHtml, DOING, TEAM_ICON } from './teamviews.js';
+import { drawMap, drawLine, agentBadge, nameOf, stateWord, iconHtml, DOING } from './teamviews.js';
 import { showMember, memberTab, lendTerminals } from './teamterminals.js';
 import { clickResolve } from './teamresolveact.js';
 import { RUN_VIEW, viewOf, viewBeforeStart } from './teamrunview.js';
 import { patchHtml } from './patchdom.js';
 
+import { runBarHtml, PAGE_ACT } from './teamrunbar.js';
+
 export { RUN_VIEW, ownView } from './teamrunview.js';
-/** What the page does itself with a click here (besides TEAM_ACTION, which the host does). */
-export const PAGE_ACT = Object.freeze({ ownWindow: 'ownWindow', needs: 'needs', fold: 'fold' });
-/** How each run state reads in the bar. @type {Readonly<Record<string, string>>} */
-const STATE_WORD = Object.freeze({
-  [RUN_STATE.planning]: 'Planning', [RUN_STATE.planReady]: 'Plan waits for you', [RUN_STATE.running]: 'Building',
-  [RUN_STATE.paused]: 'Paused', [RUN_STATE.closed]: 'Closed for now', [RUN_STATE.finished]: 'Finished', [RUN_STATE.done]: 'Done',
-});
-/** How a run with its summary in reads in the bar, until it's finished. */
-const READY_TO_FINISH = 'Ready to finish';
+export { PAGE_ACT };
 /** The run page's look while it shows the Summary: the summary takes the room of the members and Activity. */
 const SUMMARY_MODE = 'tm-summary-mode';
 /** The part of the plan that scrolls. */
@@ -226,35 +220,11 @@ function drawActivity(p, run) {
 }
 
 /**
- * The page's bar for a run: what it is, what waits on you, the view, and what you can do with it.
+ * The page's bar for a run (js/teamrunbar.js).
  * @param {import('./teamstate.js').TeamRun} run
  * @param {{ away: boolean }} where away: the page is in a window of its own
  */
-export function runTopHtml(run, { away }) {
-  const plan = frontView(run);
-  const planned = !!plan && viewOf(run.id).mode === RUN_VIEW.plan;
-  const limit = run.team.costLimit > 0 ? ` of $${run.team.costLimit.toFixed(0)}` : '';
-  const live = run.state !== RUN_STATE.done && run.state !== RUN_STATE.finished;
-  const waiting = asksOf(run).length;
-  const pause = run.state === RUN_STATE.running ? `<button class="btn" data-tm="${TEAM_ACTION.pause}">Pause</button>`
-    : run.state === RUN_STATE.paused ? `<button class="btn" data-tm="${TEAM_ACTION.unpause}">Go on</button>` : '';
-  // While the Orchestrator plans there's no plan to Abort beside yet: Abort is in the bar.
-  const abort = run.state === RUN_STATE.planning ? `<button class="btn" data-tm="${TEAM_ACTION.abort}">Abort</button>` : '';
-  const close = run.state === RUN_STATE.closed ? `<button class="btn primary" data-tm="${TEAM_ACTION.resume}">Resume</button>`
-    : live ? `<button class="btn" data-tm="${TEAM_ACTION.closeForNow}">Close for now</button>` : '';
-  const seg = (/** @type {string} */ mode, /** @type {string} */ label) => `<button data-tm="${mode}" class="${viewOf(run.id).mode === mode ? 'on' : ''}">${label}</button>`;
-  // In its own window what waits on you is on the page; in the main one it's in the notification center.
-  // On its Summary only finishing the run is left: no switch to how it ran.
-  const onSummary = !!run.summary && viewOf(run.id).mode === RUN_VIEW.summary;
-  // Before it starts there's one view: no switch.
-  const views = onSummary || viewBeforeStart(run, !!plan) ? '' : `<span class="seg tm-switch">${plan ? seg(RUN_VIEW.plan, 'Plan') : ''}${seg(RUN_VIEW.map, 'Map')}${seg(RUN_VIEW.line, 'Line')}${run.summary ? seg(RUN_VIEW.summary, 'Summary') : ''}</span>`;
-  const chip = waiting && !away ? `<button class="tm-chip-needs" data-tm="${PAGE_ACT.needs}" title="Answer in the notification center">${iconHtml(ICONS.bell)}${waiting} need${waiting === 1 ? 's' : ''} you</button>` : '';
-  return `<span class="title-icon">${TEAM_ICON}</span><span class="files-title tm-run-name">${escapeHtml(run.name)}</span>
-    <span class="tm-meta">${runPlaceHtml(run, planned)}<span class="tm-keep">${run.summary && live ? READY_TO_FINISH : STATE_WORD[run.state] ?? run.state}</span>
-    <span class="tm-keep">$${run.cost.toFixed(2)}${limit}</span></span>
-    <span class="files-tools tm-head-tools">${chip}${views}${pause}${abort}${close}
-      ${away ? '' : `<button class="pane-btn" data-tm="${PAGE_ACT.ownWindow}" title="Move to its own window">${ICONS.detach}</button>`}</span>`;
-}
+export const runTopHtml = (run, { away }) => runBarHtml(run, { away, plan: !!frontView(run) });
 
 
 /**

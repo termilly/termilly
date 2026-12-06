@@ -27,8 +27,30 @@ body.detached-window > .team-page { position: static; border: 0; border-radius: 
 :is(.team-page, .set-teams, .inbox-panel) .ic svg { width: 14px; height: 14px; }
 .tm-team-ic { color: var(--team); }
 
-/* The page's bar: what it shows, then its buttons. In a window of its own it's that window's title bar. */
-.tm-top { flex: none; gap: 10px; height: 46px; padding: 0 10px 0 16px; border-bottom: 1px solid var(--border); }
+/*
+ * The page's bar, in rows (js/teamrunbar.js): what the run is and what you can do, then where it works and how you look
+ * at it. In a window of its own it's that window's title bar: the window's buttons sit on the first row.
+ */
+.tm-top { flex: none; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; padding: 0; border-bottom: 1px solid var(--border); }
+.tm-top-own > .tm-bar-row { grid-column: 2; grid-row: 1; }
+/* The second row runs under the window's buttons too: the whole width. */
+.tm-top-own > .tm-bar-sub { grid-column: 1 / -1; grid-row: 2; }
+.tm-top > .window-controls:first-child { grid-column: 1; grid-row: 1; padding-left: 12px; }
+.tm-top > .detached-controls { grid-column: 3; grid-row: 1; padding-right: 10px; }
+/* Narrow, the name and the state give way first: Pause and Close for now stay. */
+.tm-top .tm-run-name { flex: 0 1 auto; min-width: 48px; max-width: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tm-bar-row { display: flex; gap: 10px; align-items: center; height: 46px; padding: 0 10px 0 16px; min-width: 0; }
+.tm-bar-row > .tm-head-tools { margin-left: auto; }
+.tm-bar-sub { height: 32px; gap: 16px; border-top: 1px solid var(--border); }
+.tm-bar-sub > .tm-meta { flex: 1 1 auto; }
+.tm-bar-sub > .tm-switch { flex: none; margin-left: auto; align-self: stretch; box-shadow: none; }
+.tm-bar-sub > .tm-switch { --seg-gap: 14px; }
+.tm-bar-sub > .tm-switch button { padding: 0; font-size: 12px; }
+/* The state and its cost together; the dot is lit while the run works. */
+.tm-status { flex: 0 1 auto; min-width: 0; overflow: hidden; display: inline-flex; gap: 6px; align-items: center; height: 22px; padding: 0 9px; border-radius: 11px; background: var(--raised-2); font-size: 12px; white-space: nowrap; }
+.tm-status-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--muted); }
+.tm-status[data-state="running"] .tm-status-dot { background: var(--team); box-shadow: 0 0 0 3px var(--team-ring); }
+.tm-status-cost { color: var(--muted); }
 .tm-top .title-icon { margin-right: 0; color: var(--team); }
 .tm-top .files-title { flex: none; max-width: 40%; font-size: 14px; color: var(--text-strong); }
 .tm-meta { flex: 0 1 auto; min-width: 0; display: flex; gap: 12px; align-items: center; overflow: hidden; color: var(--muted); font-size: 12px; }
@@ -38,8 +60,6 @@ body.detached-window > .team-page { position: static; border: 0; border-radius: 
 .tm-ws-dot { display: inline-block; width: 8px; height: 8px; border-radius: 3px; flex: none; }
 .tm-head-tools { gap: 6px; }
 .tm-head-tools .btn { height: 28px; }
-.tm-head-tools .seg { --seg-gap: 14px; }
-.tm-head-tools .seg button { padding: 3px 0 5px; font-size: 12px; }
 .tm-chip-needs { display: inline-flex; align-items: center; gap: 5px; height: 24px; padding: 0 9px; border-radius: 12px; background: var(--attention); color: #000; font-size: 11.5px; font-weight: 700; white-space: nowrap; }
 .tm-chip-needs:hover { filter: brightness(1.08); }
 /* The bell's drawing sits low in its box: up 2px it lines up with the words beside it. */
@@ -310,4 +330,4 @@ button.tm-mem:hover { border-color: var(--hover-border); }
 .inbox-team-goal { color: var(--muted); font-size: 12px; line-height: 1.45; }
 .dialog-check[hidden] { display: none; }
 /* What the page draws in its bar, laid out as the bar's own: a window's buttons come after it (js/windows.js). */
-.tm-top-own { display: flex; flex: 1; gap: 10px; align-items: center; min-width: 0; }
+.tm-top-own { display: contents; }

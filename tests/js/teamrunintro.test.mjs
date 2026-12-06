@@ -48,14 +48,14 @@ for (const [view, draw] of views) {
 
   test(`${view} shows the title alone, without the task's description, until the Orchestrator has planned`, () => {
     const el = host();
-    draw(el, runOf('Show the title', 'Show the title:\nThe original description', { title: 'Show the title' }));
+    draw(el, runOf('Show the', 'Show the title:\nThe original description', { title: 'Show the title' }));
     assert.match(el.innerHTML, /<div class="tm-intro"><div class="tm-intro-title">Show the title<\/div><\/div>/);
     assert.doesNotMatch(el.innerHTML, /tm-intro-goal|original description/);
   });
 
   test(`${view} shows how the Orchestrator sees it and would do it, not the description, once it has planned`, () => {
     const el = host();
-    draw(el, runOf('Show the title', 'Show the title:\nThe original description', { title: 'Show the title', planNote: 'The page shows the title, then my <plan>.' }));
+    draw(el, runOf('Show the', 'Show the title:\nThe original description', { title: 'Show the title', planNote: 'The page shows the title, then my <plan>.' }));
     assert.match(el.innerHTML, /<div class="tm-intro-title">Show the title<\/div>/);
     assert.match(el.innerHTML, /<div class="tm-intro-goal" data-run="r1">The page shows the title, then my &lt;plan&gt;.<\/div>/);
     assert.doesNotMatch(el.innerHTML, /original description/);
@@ -64,7 +64,8 @@ for (const [view, draw] of views) {
   test(`${view} shows the To do title word for word, its own colon and full stop kept`, () => {
     for (const title of ['Teams: the goal page', 'Fix the dot.', 'Ask first:', 'Why <this>?']) {
       const el = host();
-      draw(el, runOf(title.replace(/[.:]+$/, ''), `${title}\nDetails`, { title }));
+      // The run's name cut short: the title says more than the bar.
+      draw(el, runOf(title.slice(0, 4), `${title}\nDetails`, { title }));
       assert.ok(el.innerHTML.includes(`<div class="tm-intro-title">${title.replace('<', '&lt;').replace('>', '&gt;')}</div>`), title);
     }
   });
@@ -76,11 +77,14 @@ for (const [view, draw] of views) {
     assert.match(el.innerHTML, new RegExp(`<div class="tm-intro-title">${title}</div>`));
   });
 
-  test(`${view} shows the run's name when it has no To do title (an agent started it)`, () => {
-    const el = host();
-    draw(el, runOf('Fix the bar', 'Fix the bar.\nIt jumps'));
-    assert.match(el.innerHTML, /<div class="tm-intro-title">Fix the bar<\/div><\/div>/);
-    assert.doesNotMatch(el.innerHTML, /It jumps/);
+  test(`${view} doesn't repeat the name the bar shows: no title when it's the run's name, or there's none`, () => {
+    for (const title of ['Fix the bar', '']) {
+      const el = host();
+      draw(el, runOf('Fix the bar', 'Fix the bar.\nIt jumps', { title }));
+      assert.doesNotMatch(el.innerHTML, /tm-intro|It jumps/);
+      draw(el, runOf('Fix the bar', 'Fix the bar.', { title, planNote: 'Stop the jump.' }));
+      assert.match(el.innerHTML, /<div class="tm-intro"><div class="tm-intro-goal" data-run="r1">Stop the jump.<\/div><\/div>/);
+    }
   });
 
 }

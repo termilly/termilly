@@ -120,8 +120,8 @@ const pill = (field, icon, value, hint, title) => `<label class="tm-pill${field 
  * The page's bar for a new run.
  * @param {Workspace} ws
  */
-export const startTopHtml = ws => `<span class="title-icon">${TEAM_ICON}</span><span class="files-title">New team run</span>
-  <span class="tm-meta"><span class="tm-keep"><i class="tm-ws-dot" style="background:${cssColor(ws.color)}"></i>${escapeHtml(ws.name)}</span></span>`;
+export const startTopHtml = ws => `<div class="tm-bar-row"><span class="title-icon">${TEAM_ICON}</span><span class="files-title">New team run</span>
+  <span class="tm-meta"><span class="tm-keep"><i class="tm-ws-dot" style="background:${cssColor(ws.color)}"></i>${escapeHtml(ws.name)}</span></span></div>`;
 
 /**
  * Draws the start page in `main`.
