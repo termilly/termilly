@@ -56,7 +56,7 @@ async function startRun() {
     pick.dispatchEvent(new Event('change', { bubbles: true }));
   }, TEAM);
   await app.type(`${PAGE} [data-tm-field="folder"]`, repo.path);
-  await clickText(app, `${PAGE} button`, 'Start');
+  await app.click(`${PAGE} .tm-start-button`);
 }
 
 /** The newest run's goal, as the page has it. */
@@ -69,7 +69,8 @@ async function planShown() {
     if (await app.eval((t, sel, words) => t.$$(sel).some(e => e.textContent.includes(words)), PLAN, PLAN_WORDS)) return;
     await new Promise(resolve => setTimeout(resolve, POLL_MS));
   }
-  throw new Error(`No plan to approve after ${PLAN_WAIT_MS} ms`);
+  const seen = await app.eval(t => ({ toasts: t.$$('.toast').map(e => e.textContent), note: t.$('.tm-note')?.textContent ?? null, page: !!t.$('.tm-start') }));
+  throw new Error(`No plan to approve after ${PLAN_WAIT_MS} ms: ${JSON.stringify(seen)}`);
 }
 
 /** Opens the + menu's Start a team run submenu. */
