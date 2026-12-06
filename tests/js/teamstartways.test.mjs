@@ -558,15 +558,40 @@ test('the open issue list is drawn again when a slow first answer arrives, in th
   globalThis.document.createElement = () => popup;
   try {
     held = [];
-    const then = { redraw() {}, openRun() {}, ws, openMenu: (items, anchor) => menus.push({ menu: items, anchor }), openPick: anchor => openPickList(anchor, ws, then) };
+    // The page's redraw replaces main, and the Add button with it: the open list must not cause one.
+    const anchor = { isConnected: true, closest: () => null };
+    let pageDrawn = 0;
+    const then = { redraw() { pageDrawn++; anchor.isConnected = false; }, openRun() {}, ws, openMenu: (items, at) => menus.push({ menu: items, anchor: at }), openPick: at => openPickList(at, ws, then) };
     menus.length = 0;
-    clickStart(actOf('add'), then);
+    clickStart({ closest: selector => (selector === '[data-tm-start]' ? { dataset: { tmStart: 'add' }, ...anchor, closest: () => null } : null), dataset: {} }, then);
+    menus.at(-1).anchor.isConnected = true;
     itemNamed('GitHub issue').action();
     assert.match(popup.innerHTML, /Loading/);
     release();
     await settle();
     assert.match(list.innerHTML, /#7 Bug/);
+    assert.equal(pageDrawn, 0);
+    assert.equal(menus.at(-1).anchor.isConnected, true);
   } finally {
     globalThis.document.createElement = make;
   }
+});
+
+test('Add > Saved goal draws the page again when its files lines arrive, and keeps a file that is gone', async () => {
+  freshForm();
+  savedGoals.list = [{ id: 's2', name: 'With files', goal: 'G', files: [`${FOLDER}/docs/plan.md`, `${FOLDER}/missing.md`], tasks: [], issues: [], teamId: 'other', folder: FOLDER, branch: '', check: '' }];
+  let drawn = 0;
+  const then = { redraw() { drawn++; }, openRun() {}, ws, openMenu: (items, anchor) => menus.push({ menu: items, anchor }), openPick() {} };
+  menus.length = 0;
+  held = [];
+  clickStart(actOf('add'), then);
+  itemNamed('Saved goal').action();
+  menuOf()[0].action();
+  const before = drawn;
+  assert.ok(!chipsAfter()['.tm-goal-chips'].includes('3 lines'));
+  release();
+  await settle();
+  assert.equal(drawn, before + 1);
+  assert.ok(chipsAfter()['.tm-goal-chips'].includes('<span>docs/plan.md</span><span class="tm-chip-sub">3 lines</span>'));
+  assert.deepEqual(startFormOf().files, [`${FOLDER}/docs/plan.md`, `${FOLDER}/missing.md`]);
 });

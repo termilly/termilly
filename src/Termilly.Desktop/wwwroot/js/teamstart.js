@@ -39,10 +39,10 @@ export function openStart(wsId, prefill, redraw = () => {}) {
   });
 }
 
-/** What redraws the Add menu's open pick list; set while it's open (js/teamstartpick.js). */
-let listChanged = () => {};
-/** @param {() => void} redraw */
-export const onPickListChanged = redraw => { listChanged = redraw; };
+/** What redraws the Add menu's open pick list; set while it's open (js/teamstartpick.js). @type {(() => void) | null} */
+let listOpen = null;
+/** @param {(() => void) | null} redraw */
+export const onPickListChanged = redraw => { listOpen = redraw; };
 
 /** The start form's fields, by their data-tm-field. */
 const FIELD = Object.freeze({ folder: 'folder', branch: 'branch', check: 'check', show: 'show', search: 'search' });
@@ -113,8 +113,9 @@ export function drawStart(main, ws) {
 function showIssues(redraw) {
   loadPickIssues(issueRoot(), form.search).then(fresh => {
     if (!fresh) return;
-    redraw();
-    listChanged(); // the open pick list shows Loading until it does
+    // The open pick list is drawn in place: drawing the page would replace the Add button it hangs from.
+    if (listOpen) listOpen();
+    else redraw();
   });
 }
 
@@ -235,7 +236,7 @@ function openAdd(anchor, then) {
 /** The saved goals as menu entries: one opens the start page filled in. @param {Parameters<typeof clickStart>[1]} then */
 function savedGoalItems(then) {
   if (!savedGoals.list.length) return [{ label: NO_SAVED_GOALS, icon: ICONS.star, disabled: true }];
-  return savedGoals.list.map(goal => ({ label: goal.name, icon: ICONS.star, action: () => { openStart(then.ws.id, { saved: savedFill(goal) }); then.redraw(); } }));
+  return savedGoals.list.map(goal => ({ label: goal.name, icon: ICONS.star, action: () => { openStart(then.ws.id, { saved: savedFill(goal) }, then.redraw); then.redraw(); } }));
 }
 
 /**
