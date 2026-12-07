@@ -7,13 +7,13 @@
 import { TEAM_ROLE, MEMBER_STATE, TEAM_PARTY } from './constants.js';
 
 /** Where things sit on the Map, as fractions of its size: you and the hub on `top`, the members on `row`, the bar between. */
-export const PLACE = Object.freeze({ middle: 0.5, you: 0.17, top: 0.2, bar: 0.47, row: 0.74 });
+export const PLACE = Object.freeze({ middle: 0.5, you: 0.17, top: 0.2, bar: 0.45, row: 0.68 });
 /** What a route carries now, which is how it's drawn. */
-export const ROUTE = Object.freeze({ quiet: 'quiet', working: 'working', asking: 'asking', review: 'review' });
+export const ROUTE = Object.freeze({ quiet: 'quiet', working: 'working', asking: 'asking' });
 
 /** @typedef {[number, number]} Point */
 /** @typedef {{ from: Point, to: Point, kind: string }} RouteLine */
-/** @typedef {{ left: number, right: number, task: number, bracket: boolean }} Review */
+/** @typedef {{ left: number, right: number, task: number }} Review */
 /** @typedef {{ id: string, role: string, state: string, task: number | null }} Placed what the Map needs of a member */
 /** @typedef {{ number: number, member: string | null }} Held what the Map needs of a task: who holds it (its builder, while it's reviewed too) */
 
@@ -65,7 +65,7 @@ function reviewsOf(row, at, tasks) {
     const built = row.findIndex(m => m.id === builder);
     if (built < 0 || built === i) return;
     const ends = [at.get(row[built].id)?.[0] ?? 0, at.get(reviewer.id)?.[0] ?? 0].sort((a, b) => a - b);
-    found.push({ left: ends[0], right: ends[1], task: reviewer.task, bracket: Math.abs(built - i) > 1 });
+    found.push({ left: ends[0], right: ends[1], task: reviewer.task });
   });
   return found;
 }
@@ -90,8 +90,7 @@ export function routes(members, at, youAsked, tasks) {
   const inUse = (/** @type {string} */ state, /** @type {string} */ kind) => row.flatMap((m, i) => (m.state === state ? routeTo(hub[0], xs[i], kind) : []));
   const reviews = reviewsOf(row, at, tasks);
   return {
-    lines: [...line(you, hub, youAsked ? ROUTE.asking : ROUTE.quiet), ...quiet, ...inUse(MEMBER_STATE.working, ROUTE.working), ...inUse(MEMBER_STATE.asking, ROUTE.asking),
-      ...reviews.filter(r => !r.bracket).flatMap(r => line([r.left, PLACE.row], [r.right, PLACE.row], ROUTE.review))],
+    lines: [...line(you, hub, youAsked ? ROUTE.asking : ROUTE.quiet), ...quiet, ...inUse(MEMBER_STATE.working, ROUTE.working), ...inUse(MEMBER_STATE.asking, ROUTE.asking)],
     reviews,
   };
 }

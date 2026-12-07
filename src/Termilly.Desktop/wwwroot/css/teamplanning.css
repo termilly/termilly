@@ -1,8 +1,8 @@
 /* A run's page while the Orchestrator plans (js/teamplanning.js, research/mockups/team-pages 1B): only the spinner, the
    goal in one line and two links; the Orchestrator's terminal fills the page when it's open. */
 .tm-planning-mode .tm-viewcard { flex: 1 1 auto; border-bottom: 0; }
-.tm-planning-mode :is(.tm-strip, .tm-activity, .tm-terms-empty) { display: none; }
-.tm-planning-mode:not(.with-terminal) .tm-lower { display: none; }
+.tm-planning-mode :is(.tm-tasks, .tm-activity) { display: none; }
+.tm-planning-mode:not(.with-terminal) .tm-terms { display: none; }
 .tm-planning-mode.with-terminal .tm-viewcard { flex: none; min-height: 0; }
 .tm-planning-mode.with-terminal .tm-terms { margin: 10px; }
 .tm-wait-page { flex: 1; min-height: 0; display: flex; overflow-y: auto; }

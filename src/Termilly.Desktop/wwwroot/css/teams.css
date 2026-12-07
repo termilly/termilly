@@ -31,28 +31,37 @@ body.detached-window > .team-page { position: static; border: 0; border-radius: 
  * The page's bar, in rows (js/teamrunbar.js): what the run is and what you can do, then where it works and how you look
  * at it. In a window of its own it's that window's title bar: the window's buttons sit on the first row.
  */
-.tm-top { flex: none; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; padding: 0; border-bottom: 1px solid var(--border); }
+.tm-top { flex: none; container: team-bar / inline-size; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; padding: 0; border-bottom: 1px solid var(--border); }
 .tm-top-own > .tm-bar-row { grid-column: 2; grid-row: 1; }
 /* The second row runs under the window's buttons too: the whole width. */
 .tm-top-own > .tm-bar-sub { grid-column: 1 / -1; grid-row: 2; }
 .tm-top > .window-controls:first-child { grid-column: 1; grid-row: 1; padding-left: 12px; }
 .tm-top > .detached-controls { grid-column: 3; grid-row: 1; padding-right: 10px; }
-/* Narrow, the name and the state give way first: Pause and Close for now stay. */
-.tm-top .tm-run-name { flex: 0 1 auto; min-width: 48px; max-width: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.tm-bar-row { display: flex; gap: 10px; align-items: center; height: 46px; padding: 0 10px 0 16px; min-width: 0; }
-.tm-bar-row > .tm-head-tools { margin-left: auto; }
-.tm-bar-sub { height: 32px; gap: 16px; border-top: 1px solid var(--border); }
+/* Short of room the name is cut first; then the buttons go onto a line of their own, and wrap there: none is cut off. */
+.tm-top .tm-run-name { flex: 1 1 0; min-width: 48px; max-width: max-content; }
+.tm-bar-row { display: flex; gap: 10px; align-items: center; min-height: 46px; padding: 0 10px 0 16px; min-width: 0; }
+.tm-bar-row:not(.tm-bar-sub) { flex-wrap: wrap; row-gap: 0; padding-block: 6px; }
+.tm-bar-row > .tm-head-tools { flex: 0 1 auto; flex-wrap: wrap; justify-content: flex-end; max-width: 100%; margin-left: auto; }
+/* A narrow window of its own: its buttons have the first line to themselves, the run the whole width under them. */
+@container team-bar (max-width: 440px) {
+  .tm-top-own > .tm-bar-row { grid-column: 1 / -1; grid-row: 2; }
+  .tm-top-own > .tm-bar-sub { grid-row: 3; }
+  .tm-top > .detached-controls { padding-top: 8px; }
+}
+.tm-bar-sub { min-height: 32px; height: 32px; gap: 16px; border-top: 1px solid var(--border); }
 .tm-bar-sub > .tm-meta { flex: 1 1 auto; }
 .tm-bar-sub > .tm-switch { flex: none; margin-left: auto; align-self: stretch; box-shadow: none; }
 .tm-bar-sub > .tm-switch { --seg-gap: 14px; }
 .tm-bar-sub > .tm-switch button { padding: 0; font-size: 12px; }
 /* The state and its cost together; the dot is lit while the run works. */
-.tm-status { flex: 0 1 auto; min-width: 0; overflow: hidden; display: inline-flex; gap: 6px; align-items: center; height: 22px; padding: 0 9px; border-radius: 11px; background: var(--raised-2); font-size: 12px; white-space: nowrap; }
+.tm-status { flex: none; display: inline-flex; gap: 6px; align-items: center; height: 22px; padding: 0 9px; border-radius: 11px; background: var(--raised-2); font-size: 12px; white-space: nowrap; }
 .tm-status-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--muted); }
 .tm-status[data-state="running"] .tm-status-dot { background: var(--team); box-shadow: 0 0 0 3px var(--team-ring); }
 .tm-status-cost { color: var(--muted); }
+@container (max-width: 480px) { .tm-status-cost { display: none; } }
 .tm-top .title-icon { margin-right: 0; color: var(--team); }
-.tm-top .files-title { flex: none; max-width: 40%; font-size: 14px; color: var(--text-strong); }
+.tm-top .files-title:not(.tm-run-name) { flex: none; max-width: 40%; }
+.tm-top .files-title { font-size: 14px; color: var(--text-strong); }
 .tm-meta { flex: 0 1 auto; min-width: 0; display: flex; gap: 12px; align-items: center; overflow: hidden; color: var(--muted); font-size: 12px; }
 .tm-meta > span { display: inline-flex; flex: 0 1 auto; gap: 5px; align-items: center; min-width: 0; overflow: hidden; white-space: nowrap; }
 .tm-meta > .tm-keep { flex: none; }
@@ -265,8 +274,8 @@ body.detached-window > .team-page { position: static; border: 0; border-radius: 
 .tm-note { display: flex; gap: 8px; align-items: center; padding: 8px 12px; border: 1px solid var(--border); border-radius: 9px; background: var(--raised); color: var(--text); font-size: 12.5px; }
 .tm-note .ic { color: var(--team); }
 
-/* A run: what waits on you (the plan; everything in a window of its own), the Map or the Line, then its members over
-   their terminals with Activity beside them. */
+/* A run: what waits on you (the plan; everything in a window of its own), the goal, the Map or the Line, the tasks
+   under the Map, the members' terminals you show, and Activity at the foot. */
 .tm-asks { display: flex; flex-direction: column; gap: 8px; flex: none; max-height: 40%; padding: 10px 12px; border-bottom: 1px solid var(--border); overflow-y: auto; }
 .tm-asks:empty { display: none; }
 .tm-ask { border: 1px solid var(--ask-border); border-radius: 12px; background: linear-gradient(var(--ask-fill), var(--ask-fill)), var(--surface); padding: 11px 14px 12px; display: flex; flex-direction: column; gap: 7px; }
@@ -282,93 +291,64 @@ body.detached-window > .team-page { position: static; border: 0; border-radius: 
 .tm-reply { display: flex; gap: 6px; flex: 1; min-width: 200px; }
 .tm-reply .field { flex: 1; min-width: 0; }
 .tm-viewcard { position: relative; flex: 0 1 340px; min-height: 230px; display: flex; flex-direction: column; overflow: hidden; border-bottom: 1px solid var(--border); }
+/* On a page too short for the Map's least, the Map scrolls: its lower cards stay in reach. */
 .tm-view { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; }
-.tm-canvas { position: relative; flex: 1; min-height: 0; }
-.tm-intro { flex: none; padding: 8px 12px 6px; min-width: 0; }
-.tm-intro-title { font-weight: 600; overflow-wrap: anywhere; }
-.tm-intro-goal { margin-top: 2px; font-size: 11.5px; color: var(--muted); white-space: pre-wrap; max-height: 6.5em; overflow-y: auto; }
-.tm-mapfoot { display: flex; justify-content: flex-end; padding: 4px 12px 8px; }
-.tm-lower { flex: 1 1 220px; min-height: 160px; display: flex; }
-.tm-members { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-.tm-strip { display: flex; flex: none; flex-wrap: wrap; gap: 4px; padding: 6px 6px 0; }
-.tm-mem { display: inline-flex; align-items: center; gap: 7px; max-width: 100%; height: 28px; padding: 0 8px; border: 1px solid var(--border); border-radius: 7px; color: var(--text); font-size: 12.5px; white-space: nowrap; }
-button.tm-mem:hover { border-color: var(--hover-border); }
-.tm-mem.on { border-color: var(--border-strong); background: var(--raised-2); color: var(--text-strong); }
-.tm-mem.st-off { border-style: dashed; color: var(--faint); }
-.tm-mem.st-off .tm-agent { opacity: 0.45; }
-.tm-mem.st-asking .tm-mem-what { color: var(--attention); }
-.tm-mem-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.tm-mem-what { color: var(--muted); font-size: 11px; }
-.tm-mem .tm-eye { color: var(--faint); }
-.tm-mem.on .tm-eye { color: var(--team); }
-.tm-mem .tm-eye svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1; }
-.tm-terms { position: relative; flex: 1; min-height: 120px; margin: 6px; display: flex; }
-.tm-activity { width: 300px; flex: none; display: flex; flex-direction: column; min-height: 0; border-left: 1px solid var(--border); }
-.tm-act-head { display: flex; flex: none; gap: 6px; align-items: center; width: 100%; height: 34px; padding: 0 10px; border-bottom: 1px solid var(--border); color: var(--text-strong); font-size: 12.5px; font-weight: 600; text-align: left; }
+.tm-view:has(> .tm-canvas) { overflow-y: auto; }
+.tm-canvas { position: relative; flex: 1; min-height: 200px; }
+/* The Map keeps its least height under the goal line too: two reviews' brackets fit under the cards only from there. */
+.tm-viewcard:has(.tm-canvas) { min-height: auto; overflow: clip; }
+/* min-height: auto (min-content does nothing in WebKitGTK) counts the view only when it is sized from its content. */
+.tm-view:has(> .tm-canvas) { flex-basis: auto; }
+.tm-goal { display: flex; flex: none; gap: 14px; align-items: baseline; padding: 12px 16px; }
+.tm-goal:empty { display: none; }
+/* In a very short window the goal's line gives up its air, so the headings under it stay in view. */
+@media (max-height: 300px) { .tm-goal { padding-block: 3px; } }
+/* Too short for every part's least (js/teamresize.js): where they can't all be seen at once, the page scrolls. */
+.tm-main.tm-short { overflow-y: auto; }
+.tm-main.tm-short > * { flex-shrink: 0; }
+/* There an event has the width and height it needs to be read. */
+.tm-main.tm-short .tm-activity > .tm-acts { padding: 2px 8px; }
+.tm-goal-text { flex: 1; min-width: 0; overflow: hidden; color: var(--text); font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
+.tm-goal > .link-btn { flex: none; }
+.tm-terms { position: relative; flex: 1 1 0; min-width: 0; min-height: min(120px, 16%); margin: 6px; display: flex; overflow: hidden; }
+.tm-terms[hidden] { display: none; }
+/* Under the Map: open, the tasks have the room it leaves; folded, or with a terminal shown, they take what they need. */
+.tm-tasks { display: flex; flex: none; flex-direction: column; min-height: 0; overflow: hidden; }
+.tm-tasks:empty { display: none; }
+.tm-tasks.open { flex: 1 1 0; min-height: min(110px, 14%); }
+.tm-tasks.open:has(~ .tm-terms:not([hidden])) { flex: 0 1 auto; }
+.tm-tasks.open:not(.sized):has(~ .tm-terms:not([hidden])) > .tm-tlist { max-height: 150px; }
+/* Whatever is over it fills the room or not, Activity stays at the foot. */
+.tm-activity { display: flex; flex: 0 1 auto; flex-direction: column; min-height: 90px; overflow: clip; overflow-clip-margin: 3px; margin-top: auto; border-top: 1px solid var(--border); }
+/* Short of room, an open Activity gets lower and its list scrolls; folded, it's always its one line. */
+.tm-activity.folded { flex: none; min-height: 0; }
+.tm-act-head { display: flex; flex: none; gap: 8px; align-items: center; width: 100%; height: 36px; padding: 0 16px; color: var(--muted); font-size: 12.5px; text-align: left; white-space: nowrap; }
 .tm-act-head:hover { background: var(--hover); }
-.tm-act-head .ic svg { width: 12px; height: 12px; fill: none; stroke: currentColor; transition: transform 0.15s; }
+.tm-act-head:focus-visible { outline-offset: -2px; }
+.tm-act-head b { color: var(--text-strong); font-weight: 600; }
+.tm-act-head .ic svg { width: 16px; height: 16px; fill: none; stroke: currentColor; }
+.tm-activity > .tm-acts { gap: 7px; padding: 4px 16px 14px 40px; }
+.tm-activity:not(.sized) > .tm-acts { max-height: 220px; }
+.tm-activity .link-btn { font-size: inherit; }
 .tm-acts { flex: 1; min-height: 0; overflow-y: auto; padding: 8px 10px; display: flex; flex-direction: column; gap: 5px; }
 .tm-act { display: flex; gap: 8px; color: var(--muted); font-size: 12px; line-height: 1.35; overflow-wrap: anywhere; }
 .tm-act > span { min-width: 0; }
 .tm-act time { flex: none; padding-top: 1px; color: var(--faint); font: 11px var(--mono); }
 .tm-act b { color: var(--text); font-weight: 600; }
 .tm-act.you, .tm-act.you b { color: var(--attention); }
+.tm-act-full { display: block; white-space: pre-wrap; }
 .tm-act-none { margin: auto; color: var(--faint); font-size: 12.5px; }
-/* Folded, Activity is its heading turned on its side, and the terminals take its room. */
-.tm-activity.folded { width: 34px; }
+/* Folded, Activity is one line: its heading and the newest event. */
 .tm-activity.folded .tm-acts { display: none; }
-.tm-activity.folded .tm-act-head { height: 100%; padding: 10px 0; border-bottom: 0; writing-mode: vertical-rl; }
-.tm-activity.folded .tm-act-head .ic svg { transform: rotate(90deg); }
+.tm-act-newest { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.tm-act-newest time { margin: 0 8px 0 0; color: var(--faint); font: 11px var(--mono); }
 .tm-terms > .ws-layer { position: absolute; inset: 0; visibility: visible; }
-.tm-terms-empty { display: none; flex: 1; align-items: center; justify-content: center; padding: 14px; border: 1px dashed var(--border-strong); border-radius: var(--radius); color: var(--faint); font-size: 12.5px; text-align: center; }
-.tm-terms.none-shown > .tm-terms-empty { display: flex; }
-.tm-terms.none-shown > .ws-layer { visibility: hidden; }
+/* With no terminal shown and no open tasks (folded, or the Line), the view has the room. */
+.tm-main:not(.tm-planning-mode) .tm-viewcard:has(~ .tm-terms[hidden]):not(:has(~ .tm-tasks.open)) { flex-grow: 1; }
 
 /* A member's terminal on the run's page: its name, what it does, the agent view and Stop; nothing that files it
    elsewhere (tags, a note, Set aside), no menu, and no Close (js/closeterminal.js). */
 .pane-header.team-member :is(.pane-tags, .pane-note, .menu-btn, .prompts-btn, .note-btn, .tag-btn, .aside-btn, .close-btn) { display: none; }
-
-/* The Map: cards joined like an org chart by right-angled routes (js/teammap.js); a message travels as a chip. A route
-   is teal while its member works, amber while it waits on you; a review is a dashed line or a bracket under the row. */
-.tm-routes { position: absolute; inset: 0; width: 100%; height: 100%; }
-.tm-routes line { stroke: var(--border-strong); stroke-width: 1; shape-rendering: crispEdges; }
-.tm-routes :is(.r-working, .r-review) { stroke: color-mix(in srgb, var(--team) 65%, transparent); stroke-width: 1.5; }
-.tm-routes .r-asking { stroke: color-mix(in srgb, var(--attention) 70%, transparent); stroke-width: 1.5; }
-.tm-routes .r-review { stroke-dasharray: 3 4; }
-/* No stroke: the page's svg rule (base.css) outlines everything for icons, and on text that smudges it. */
-.tm-route-label { fill: var(--muted); stroke: none; font-size: 11px; }
-.tm-bracket { position: absolute; height: 18px; border: 1.5px dashed color-mix(in srgb, var(--team) 65%, transparent); border-top: 0; pointer-events: none; }
-.tm-bracket span { position: absolute; left: 50%; bottom: 3px; transform: translateX(-50%); color: var(--muted); font-size: 11px; white-space: nowrap; }
-.tm-node { position: absolute; transform: translate(-50%, -50%); display: grid; grid-template-columns: auto 1fr; gap: 6px 10px; align-items: center; padding: 10px 12px 8px; border: 1px solid var(--border-strong); border-radius: 12px; background: var(--raised); transition: border-color 0.3s, opacity 0.3s, box-shadow 0.3s; }
-.tm-card-text { min-width: 0; }
-.tm-card-name { overflow: hidden; font-size: 13px; color: var(--text-strong); white-space: nowrap; text-overflow: ellipsis; }
-.tm-card-doing { font-size: 11.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.tm-node-bar { grid-column: 1 / -1; height: 3px; border-radius: 2px; background: var(--border); overflow: hidden; }
-.tm-node-bar i { display: block; width: 35%; height: 100%; background: var(--team); opacity: 0; }
-.tm-node.st-working { border-color: color-mix(in srgb, var(--team) 70%, transparent); box-shadow: 0 0 0 3px var(--team-ring); }
-/* How long a trip takes and where it is now come with the card (js/teamviews.js barHtml). */
-.tm-node.st-working .tm-node-bar i { opacity: 1; animation-name: tm-slide; animation-timing-function: linear; animation-iteration-count: infinite; }
-.tm-node.st-asking { border-color: var(--ask-border); box-shadow: 0 0 0 3px color-mix(in srgb, var(--attention) 10%, transparent); }
-/* A member not at work is dimmed in what it shows, not as a whole: its card still hides the routes behind it. */
-:is(.tm-node.st-off, .tm-node.st-waiting) > * { opacity: 0.7; }
-@keyframes tm-slide { from { transform: translateX(-100%); } to { transform: translateX(300%); } }
-.tm-chip { position: absolute; z-index: 3; transform: translate(-50%, -50%); padding: 1px 8px; border: 1px solid currentColor; border-radius: 10px; background: var(--surface); font-size: 11px; white-space: nowrap; max-width: 220px; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
-.tm-legend { display: flex; gap: 10px; font-size: 10.5px; color: var(--muted); flex: none; flex-wrap: wrap; justify-content: flex-end; }
-.tm-legend i { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 4px; }
-
-/* The Line: a column per stage. */
-.tm-line { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; padding: 10px; flex: 1; min-height: 0; overflow-y: auto; }
-.tm-col { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
-.tm-col-head { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: 10.5px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; }
-.tm-count { color: var(--faint); }
-.tm-task { border: 1px solid var(--border-strong); border-radius: 9px; background: var(--raised); padding: 7px 9px; display: flex; flex-direction: column; gap: 4px; }
-.tm-task.s-review, .tm-task.s-approved { border-color: var(--ask-border); }
-.tm-task.s-landed { opacity: 0.7; }
-.tm-task.s-sent-back, .tm-task.s-failed { border-color: var(--danger); }
-.tm-task-title { font-size: 12px; color: var(--text); }
-.tm-task-who { display: flex; align-items: center; gap: 5px; color: var(--muted); font-size: 11px; flex-wrap: wrap; }
-.tm-now { padding: 6px 12px 8px; border-top: 1px solid var(--border); font-size: 11.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.tm-now b { color: var(--team); }
 
 /* A run's rows in the notification center (js/teaminbox.js): the team's icon before the run's name, the plan in short
    or the goal's numbers under it, and its buttons. */

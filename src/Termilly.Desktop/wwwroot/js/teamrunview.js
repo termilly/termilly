@@ -8,17 +8,17 @@ import { RUN_STATE } from './constants.js';
 /** The team page's main part, where a run or the start form is drawn. */
 export const MAIN_SELECTOR = '.tm-main';
 
-/** The views: Planning while the Orchestrator plans, Plan while it waits for you; then the bar's switch picks, with Summary once every task is accepted. */
-export const RUN_VIEW = Object.freeze({ planning: 'planning', plan: 'plan', map: 'map', line: 'line', summary: 'summary' });
+/** The views: Planning while the Orchestrator plans, Plan while it waits for you; then the bar's switch picks, with Summary once every task is accepted. readPlan: the approved plan, opened from the Map or Line. */
+export const RUN_VIEW = Object.freeze({ planning: 'planning', plan: 'plan', map: 'map', line: 'line', summary: 'summary', readPlan: 'readPlan' });
 
 /**
  * What a run view keeps between draws: its parts (the terminals' place stays, with them in it), and what it drew.
- * @typedef {{ run: string | null, parts: Record<string, HTMLElement>, seen: number, mode: string, folded: boolean }} RunViewState
- *   folded: Activity folded to its heading
+ * @typedef {{ run: string | null, parts: Record<string, HTMLElement>, seen: number, mode: string, reading?: { run: string, back: string } }} RunViewState
+ *   reading: whose plan is open to read, and the view it was opened from
  */
 
 /** @returns {RunViewState} */
-const newView = () => ({ run: null, parts: {}, seen: 0, mode: RUN_VIEW.map, folded: false });
+const newView = () => ({ run: null, parts: {}, seen: 0, mode: RUN_VIEW.map });
 /** The main window's run page's view. */
 const pageView = newView();
 /** The views of runs each in a window of their own, by run: a run there isn't on the page too. */

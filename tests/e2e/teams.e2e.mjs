@@ -408,30 +408,79 @@ step('approved in the notification center, the plan leaves it and the page; a ta
 });
 
 step('on the Map a card hides the routes behind it, and its bar keeps its place when the Map is drawn again', async () => {
+  await app.waitFor(`${PAGE} .tm-node`);
+  // Only a member at work has a bar: one is put to work here, so there's one to look at.
+  await app.eval(async t => {
+    const { teams } = await t.import('teamstate.js');
+    const { emit, EVENTS } = await t.import('store.js');
+    const run = teams.runs.at(-1);
+    run.members[0].state = 'working';
+    emit(EVENTS.teams, run);
+  });
   await app.waitFor(`${PAGE} .tm-node .tm-node-bar i`);
   const cards = await app.eval(t => t.$$('.team-page .tm-node').map(card => {
     const style = (/** @type {Element} */ el) => el.ownerDocument.defaultView.getComputedStyle(el);
     const bar = card.querySelector('.tm-node-bar i');
-    return { opacity: style(card).opacity, alpha: style(card).backgroundColor.startsWith('rgba') , bar: bar ? { every: style(bar).animationDuration, from: Number.parseFloat(style(bar).animationDelay) } : null };
+    return { opacity: style(card).opacity, alpha: style(card).backgroundColor.startsWith('rgba') , bar: bar ? style(bar).animationDuration : null };
   }));
   assert.ok(cards.length >= 2, 'the Map has the member and you');
   for (const card of cards) {
     assert.equal(card.opacity, '1', 'a card is see-through: the routes show through it');
     assert.equal(card.alpha, false, 'a card has a see-through background');
-    // The bar runs by the clock (it starts part-way through its trip), not from the left each time the Map is drawn.
-    if (card.bar) assert.ok(card.bar.every === '1.4s' && card.bar.from <= 0 && card.bar.from > -1.4, `the bar starts anew when drawn: ${JSON.stringify(card.bar)}`);
+    if (card.bar) assert.equal(card.bar, '1.4s');
   }
+  // The bar runs by the page's animation clock: drawn again part-way through a trip, it goes on from where it was.
   const phases = await app.eval(async t => {
     const { teams } = await t.import('teamstate.js');
     const { emit, EVENTS } = await t.import('store.js');
-    // Drawn again part-way through a trip, the bar is where the clock says, not back at the start.
+    // How far the bar is into its trip, and how far the clock says it is (ms).
+    const read = () => {
+      const bar = t.$('.team-page .tm-node .tm-node-bar i');
+      return [bar.getAnimations()[0].currentTime % 1400, bar.ownerDocument.timeline.currentTime % 1400];
+    };
+    const before = read();
     await new Promise(resolve => setTimeout(resolve, 333));
+    // The page draws the run it finds in teams.runs; the mark on the Map's routes goes only with a redraw.
+    t.$('.team-page .tm-routes').setAttribute('data-stale', '');
+    teams.runs[teams.runs.length - 1] = structuredClone(teams.runs.at(-1));
     emit(EVENTS.teams, teams.runs.at(-1));
-    const bar = t.$('.team-page .tm-node .tm-node-bar i');
-    return [-Number.parseFloat(bar.ownerDocument.defaultView.getComputedStyle(bar).animationDelay) * 1000, Date.now() % 1400];
+    await t.waitFor('.team-page .tm-routes[data-stale]', { gone: true });
+    return [before, read()];
   });
-  const apart = Math.abs(phases[0] - phases[1]);
-  assert.ok(Math.min(apart, 1400 - apart) < 60, `drawn again, the bar jumped: ${phases}`);
+  for (const [bar, clock] of phases) {
+    const apart = Math.abs(bar - clock);
+    assert.ok(Math.min(apart, 1400 - apart) < 20, `the bar is off the clock: ${JSON.stringify(phases)}`);
+  }
+});
+
+step('at its least height, under a long goal, the Map shows both review brackets whole, under the cards', async () => {
+  const found = await app.eval(async t => {
+    const { teams } = await t.import('teamstate.js');
+    const { emit, EVENTS } = await t.import('store.js');
+    const run = teams.runs.at(-1);
+    const was = { members: run.members, tasks: run.tasks, planNote: run.planNote };
+    const member = (id, role, state, task) => ({ ...was.members[0], id, name: id, role, state, task, doing: '' });
+    run.members = [member('o', 'orchestrator', 'waiting', null), member('b1', 'builder', 'waiting', 1), member('r1', 'reviewer', 'working', 1),
+      member('b2', 'builder', 'working', 2), member('r2', 'reviewer', 'working', 2)];
+    run.tasks = [1, 2].map(number => ({ ...was.tasks[0], number, member: `b${number}` }));
+    run.planNote = Array(12).fill('A line of the goal').join(String.fromCharCode(10));
+    emit(EVENTS.teams, run);
+    const panel = t.$('.team-page .tm-viewcard');
+    panel.style.flex = '0 1 0px';
+    const box = (/** @type {Element} */ el) => el.getBoundingClientRect();
+    const result = {
+      map: box(t.$('.team-page .tm-canvas')).height, end: box(panel).bottom,
+      cards: Math.max(...t.$$('.team-page .tm-node').map(card => box(card).bottom)),
+      brackets: t.$$('.team-page .tm-bracket').map(el => ({ top: box(el).top, bottom: box(el).bottom })),
+    };
+    panel.style.flex = '';
+    Object.assign(run, was);
+    emit(EVENTS.teams, run);
+    return result;
+  });
+  assert.ok(found.map >= 200, `the Map is lower than its least height: ${JSON.stringify(found)}`);
+  assert.equal(found.brackets.length, 2, JSON.stringify(found));
+  for (const bracket of found.brackets) assert.ok(bracket.top >= found.cards - 1 && bracket.bottom <= found.end, `a bracket is cut or over a card: ${JSON.stringify(found)}`);
 });
 
 step('the Map is an org chart: you beside the Orchestrator on top, the members in a row under it, joined by straight solid routes', async () => {
@@ -453,13 +502,12 @@ step('the Map is an org chart: you beside the Orchestrator on top, the members i
   assert.equal(new Set(row.map(card => card.y)).size, 1, `the members are in one row: ${JSON.stringify(row)}`);
   assert.ok(map.lines.length > row.length, 'a trunk and a drop to each member, and the line between you and the Orchestrator');
   assert.ok(map.lines.every(line => line.straight), `every route is straight: ${JSON.stringify(map.lines)}`);
-  // Only a review is dashed (a Reviewer at work on a neighbour's task).
-  assert.ok(map.lines.filter(line => line.kind !== 'r-review').every(line => line.dashes === 'none'), `the routes are solid: ${JSON.stringify(map.lines)}`);
+  assert.ok(map.lines.every(line => line.dashes === 'none'), `the routes are solid: ${JSON.stringify(map.lines)}`);
   await app.screenshot('map');
 });
 
 step('a member\'s terminal has a bare title bar that can\'t be dragged, and a right-click in it only copies and selects', async () => {
-  await app.click(`${PAGE} .tm-strip [data-tm="show"]`);
+  await app.click(`${PAGE} .tm-canvas [data-tm="show"]`);
   await app.waitFor(`${PAGE} .tm-terms .pane .pane-header`);
   const bar = await app.eval(t => {
     const header = t.$('.team-page .tm-terms .pane .pane-header');
@@ -476,22 +524,142 @@ step('a member\'s terminal has a bare title bar that can\'t be dragged, and a ri
   assert.equal(rows.length, 2, `more than Copy and Select all in a member's menu: ${rows}`);
   assert.ok(rows[0].startsWith('Copy') && rows[1].startsWith('Select all'), `${rows}`);
   await app.eval(async t => (await t.import('popups.js')).closeAll());
-  await app.click(`${PAGE} .tm-strip [data-tm="show"]`);
-  await app.waitFor(`${PAGE} .tm-terms.none-shown`);
+  await app.click(`${PAGE} .tm-canvas [data-tm="show"]`);
+  await app.waitFor(`${PAGE} .tm-terms .pane`, { gone: true });
 });
 
 step('a member\'s eye shows its terminal on the page and hides it; unfolded in the sidebar, the run lists its members', async () => {
-  await app.click(`${PAGE} .tm-strip [data-tm="show"]`);
+  await app.click(`${PAGE} .tm-canvas [data-tm="show"]`);
   await app.waitFor(`${PAGE} .tm-terms .pane`);
   const members = await memberTerminals();
   assert.deepEqual(members.filter(m => m.shown).map(m => m.member), ['orchestrator'], 'only the member whose eye was clicked shows');
   assert.ok(members.every(m => !m.inSidebar), `a member's terminal is a tab of a workspace: ${JSON.stringify(members)}`);
-  await app.click(`${PAGE} .tm-strip [data-tm="show"]`);
-  await app.waitFor(`${PAGE} .tm-terms.none-shown`);
+  await app.click(`${PAGE} .tm-canvas [data-tm="show"]`);
+  await app.waitFor(`${PAGE} .tm-terms .pane`, { gone: true });
   assert.equal(await count('#ws-list .run-member'), 0);
   await app.click('#ws-list .run-row [data-run-fold]');
   await app.waitFor('#ws-list .run-members .run-member', { text: 'Orchestrator' });
   await app.screenshot('members-in-sidebar');
+});
+
+step('Tab, Enter and Space work a member\'s eye, which keeps the keyboard as the Map is drawn again', async () => {
+  if (process.platform !== 'linux') return;
+  const focused = () => app.eval(t => ({ eye: t.$('.team-page .tm-node-eye:focus')?.dataset.member ?? null, pressed: t.$('.team-page .tm-node-eye:focus')?.getAttribute('aria-pressed') ?? null }));
+  await app.eval(t => t.$('.team-page .tm-node-eye').focus());
+  await app.press('Tab', 'shift+Tab');
+  assert.deepEqual(await focused(), { eye: 'orchestrator', pressed: 'false' });
+  await app.press('Return');
+  await app.waitFor(`${PAGE} .tm-terms .pane`);
+  assert.deepEqual(await focused(), { eye: 'orchestrator', pressed: 'true' });
+  // Space held while the host sends the run anew (as HOST.teamRun does: another object, the same id): the mark on the
+  // Map's routes goes with the redraw; the eye and the terminals' place must not.
+  await app.press('down:space');
+  await app.eval(async t => {
+    t.$('.team-page .tm-routes').setAttribute('data-stale', '');
+    t.$('.team-page .tm-terms').keptSince = 'before';
+    const { emit, EVENTS } = await t.import('store.js');
+    const { teams } = await t.import('teamstate.js');
+    const at = teams.runs.findIndex(r => r.members.some(m => m.shown));
+    teams.runs[at] = structuredClone(teams.runs[at]);
+    emit(EVENTS.teams, teams.runs[at]);
+  });
+  await app.waitFor(`${PAGE} .tm-routes[data-stale]`, { gone: true });
+  assert.deepEqual(await focused(), { eye: 'orchestrator', pressed: 'true' });
+  assert.equal(await app.eval(t => t.$('.team-page .tm-terms').keptSince), 'before', 'the place of the terminals was made anew');
+  await app.press('up:space');
+  await app.waitFor(`${PAGE} .tm-terms .pane`, { gone: true });
+  assert.deepEqual(await focused(), { eye: 'orchestrator', pressed: 'false' });
+});
+
+step('Enter and Space fold and open Tasks and Activity', async () => {
+  if (process.platform !== 'linux') return;
+  for (const head of ['.tm-tasks-head', '.tm-act-head']) {
+    const open = () => app.eval((t, s) => t.$(s).getAttribute('aria-expanded'), `.team-page ${head}`);
+    const was = await open();
+    await app.eval((t, s) => t.$(s).focus(), `.team-page ${head}`);
+    for (const key of ['Return', 'space']) {
+      const before = await open();
+      await app.press(key);
+      await until(open, now => now !== before, `${key} did not work ${head}`);
+    }
+    assert.equal(await open(), was);
+  }
+});
+
+step('shrunk to a height with room for every least, a terminal beside a tall Activity keeps its own', async () => {
+  const head = `${PAGE} .tm-act-head`;
+  const wasOpen = await app.eval((t, s) => t.$(s).getAttribute('aria-expanded') === 'true', head);
+  if (!wasOpen) await app.click(head);
+  await app.click(`${PAGE} .tm-canvas [data-tm="show"]`);
+  await app.waitFor(`${PAGE} .tm-terms .pane`);
+  const sizes = () => app.eval(t => ({ terms: t.$('.team-page .tm-terms').offsetHeight, activity: t.$('.team-page .tm-activity').offsetHeight }));
+  await app.eval(async t => {
+    (await t.import('store.js')).state.teamSizes.activity = 600;
+    Object.assign(t.$('.team-page .tm-main').style, { flex: 'none', height: '650px' });
+  });
+  // The page's observer fits it a frame later: until then Activity is at its usual height, not the saved one's fit.
+  const fitted = () => app.eval(t => t.$('.team-page .tm-activity').classList.contains('sized'));
+  await until(fitted, sized => sized, 'Activity was not fitted');
+  assert.ok((await sizes()).terms >= 120, `the terminal is under its least: ${JSON.stringify(await sizes())}`);
+  await app.eval(async t => {
+    delete (await t.import('store.js')).state.teamSizes.activity;
+    Object.assign(t.$('.team-page .tm-main').style, { flex: '', height: '' });
+  });
+  await app.click(`${PAGE} .tm-canvas [data-tm="show"]`);
+  await app.waitFor(`${PAGE} .tm-terms .pane`, { gone: true });
+  if (!wasOpen) await app.click(head);
+});
+
+step('on the Line near its least height, a tall Activity does not push the page past its room', async () => {
+  const head = `${PAGE} .tm-act-head`;
+  const wasOpen = await app.eval((t, s) => t.$(s).getAttribute('aria-expanded') === 'true', head);
+  if (!wasOpen) await app.click(head);
+  await app.click(`${PAGE} .tm-canvas [data-tm="show"]`);
+  await app.waitFor(`${PAGE} .tm-terms .pane`);
+  await app.click(`${PAGE} [data-tm="line"]`);
+  await app.eval(async t => {
+    (await t.import('store.js')).state.teamSizes.activity = 600;
+    // Without the goal row the Line's card keeps more than the Map's least.
+    t.$('.team-page .tm-goal').replaceChildren();
+    Object.assign(t.$('.team-page .tm-main').style, { flex: 'none', height: '480px' });
+  });
+  const page = () => app.eval(t => {
+    const main = t.$('.team-page .tm-main');
+    return { sized: t.$('.team-page .tm-activity').classList.contains('sized'), over: main.scrollHeight - main.clientHeight };
+  });
+  await until(page, now => now.sized && now.over <= 0, 'the Line page is past its room');
+  await app.eval(async t => {
+    delete (await t.import('store.js')).state.teamSizes.activity;
+    Object.assign(t.$('.team-page .tm-main').style, { flex: '', height: '' });
+  });
+  await app.click(`${PAGE} [data-tm="map"]`);
+  await app.click(`${PAGE} .tm-canvas [data-tm="show"]`);
+  await app.waitFor(`${PAGE} .tm-terms .pane`, { gone: true });
+  if (!wasOpen) await app.click(head);
+});
+
+step('Tasks keeps its scroll and its heading the keyboard as the run is drawn again', async () => {
+  const kept = await app.eval(async t => {
+    const { emit, EVENTS } = await t.import('store.js');
+    const { teams } = await t.import('teamstate.js');
+    const was = teams.runs.at(-1);
+    const send = (/** @type {object} */ run) => { teams.runs[teams.runs.length - 1] = run; emit(EVENTS.teams, run); };
+    const many = Array.from({ length: 30 }, (_, i) => ({ ...was.tasks[0], number: i + 1 }));
+    send({ ...was, tasks: many });
+    const head = t.$('.team-page .tm-tasks-head'), list = t.$('.team-page .tm-tlist');
+    head.focus();
+    list.scrollTop = 100;
+    const before = list.scrollTop;
+    send({ ...was, tasks: many.map(task => ({ ...task, title: 'Drawn again' })) });
+    const result = {
+      before, after: list.scrollTop, list: t.$('.team-page .tm-tlist') === list,
+      focus: head.ownerDocument.activeElement === head, drawn: list.textContent.includes('Drawn again'),
+    };
+    send(was);
+    return result;
+  });
+  assert.ok(kept.before > 0, `the list does not scroll: ${JSON.stringify(kept)}`);
+  assert.deepEqual(kept, { before: kept.before, after: kept.before, list: true, focus: true, drawn: true });
 });
 
 step('the members\' line in the sidebar goes with the Tree lines switch, as a workspace\'s does', async () => {

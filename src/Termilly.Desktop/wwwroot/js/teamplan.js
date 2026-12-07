@@ -4,7 +4,7 @@
 // a box (js/teamshort.js), what Termilly knows (team,
 // branch, check, cost limit), each task with Done when and its files, what's left out and its questions for you, then
 // a change to send, Abort and Approve the plan (js/teamplanact.js). The notification center's card (js/teaminbox.js) is the
-// short form.
+// short form. Once the run is on, the same plan shows read-only (Show the plan, js/teamgoalrow.js).
 
 import { escapeHtml, ICONS } from './ui.js';
 import { TEAM_ACTION, TEAM_ROLE } from './constants.js';
@@ -154,15 +154,13 @@ const fromHtml = link => (link
   : `<div class="tm-pfrom">${iconHtml(ICONS.todo)}From To do</div>`);
 
 /**
- * The plan written out, as the run's page shows it while it waits for you.
+ * The plan's parts, between what's above and below them.
  * @param {import('./teamstate.js').TeamRun} run
- * @param {import('./teamstate.js').InboxItem} item the plan waiting on you
- * @param {(key: string) => string} draftOf what's typed in a field, by its key
- * @param {{ link: boolean } | null} [from] it came from a To do task; link: the To do panel is here to open it in
+ * @param {{ link: boolean } | null} from
+ * @param {{ questions: string, foot: string }} ends
  */
-export function planViewHtml(run, item, draftOf, from = null) {
+function sheetHtml(run, from, { questions, foot }) {
   const leftOut = run.planLeftOut ?? [];
-  const id = escapeHtml(item.id);
   return `<div class="tm-plan"><div class="tm-plan-main">
     ${labHtml('The goal')}${goalInShortHtml(run)}
     ${from ? fromHtml(from.link) : ''}
@@ -170,8 +168,36 @@ export function planViewHtml(run, item, draftOf, from = null) {
     ${factsHtml(run)}
     ${labHtml('The tasks', howMany(run))}${wholeGoalTask(run) ? oneTaskHtml(run) : run.tasks.map(t => taskHtml(run, t)).join('')}
     ${leftOut.length ? `${labHtml('Not in this plan')}<div class="tm-pout">${leftOut.map(o => `<div>${iconHtml(ICONS.cross)}${escapeHtml(o)}</div>`).join('')}</div>` : ''}
-    ${run.planQuestions?.length ? `${labHtml('Asks you first')}${questionsHtml(run, item, draftOf)}` : ''}
-    ${footHtml(id, draftOf(item.id), hasOrchestrator(run))}</div></div>`;
+    ${questions}
+    ${foot}</div></div>`;
+}
+
+/** @param {string} rows */
+const askedHtml = rows => (rows ? `${labHtml('Asks you first')}${rows}` : '');
+
+/**
+ * The plan written out, as the run's page shows it while it waits for you.
+ * @param {import('./teamstate.js').TeamRun} run
+ * @param {import('./teamstate.js').InboxItem} item the plan waiting on you
+ * @param {(key: string) => string} draftOf what's typed in a field, by its key
+ * @param {{ link: boolean } | null} [from] it came from a To do task; link: the To do panel is here to open it in
+ */
+export function planViewHtml(run, item, draftOf, from = null) {
+  return sheetHtml(run, from, { questions: askedHtml(questionsHtml(run, item, draftOf)), foot: footHtml(escapeHtml(item.id), draftOf(item.id), hasOrchestrator(run)) });
+}
+
+/** The questions with the answers you gave. @param {import('./teamstate.js').TeamRun} run */
+const answeredHtml = run => (run.planQuestions ?? []).map(q => `<div class="tm-panswered"><div>${escapeHtml(q.question)}</div><b>${escapeHtml(q.answer ?? 'No answer')}</b></div>`).join('');
+
+/**
+ * The approved plan to read: nothing to do in it but go back.
+ * @param {import('./teamstate.js').TeamRun} run
+ * @param {{ view: string, label: string }} back the view it was opened from
+ * @param {boolean} [fromTodo] it came from a To do task: said in words, with nothing to open
+ */
+export function planReadHtml(run, back, fromTodo = false) {
+  const way = `<button class="link-btn tm-plan-back" data-tm="${back.view}">Back to the ${back.label}</button>`;
+  return sheetHtml(run, fromTodo ? { link: false } : null, { questions: askedHtml(answeredHtml(run)), foot: '' }).replace('<div class="tm-plan-main">', () => `<div class="tm-plan-main">${way}`);
 }
 
 /**

@@ -4,6 +4,9 @@
 .tm-plan-main { flex: 1; min-height: 0; overflow-y: auto; padding: 16px 20px 20px; scrollbar-width: thin; }
 .tm-plan-main > .tm-sum-lab:first-child { margin-top: 0; }
 .tm-plan .ic svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.5; }
+.tm-plan-back { margin-bottom: 12px; }
+.tm-panswered { margin-bottom: 8px; color: var(--text); font-size: 12.5px; }
+.tm-panswered b { color: var(--text-strong); font-weight: 600; }
 .tm-plab-n { margin-left: 4px; color: var(--muted); font-weight: 400; letter-spacing: 0; text-transform: none; }
 .tm-pfrom { display: flex; align-items: center; gap: 6px; margin-top: 6px; color: var(--muted); font-size: 12px; }
 .tm-pfrom b { color: var(--text); font-weight: 500; }

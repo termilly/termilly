@@ -4,9 +4,10 @@
 // over the tasks they hold. Both only draw what the host sends (js/teamstate.js); nothing here changes a run.
 
 import { escapeHtml, badgeHtml, BADGE_SIZE, ICONS } from './ui.js';
-import { TEAM_ROLE, TEAM_TASK_STATE, MEMBER_STATE, TEAM_MESSAGE, TEAM_PARTY, TEAM_AGENT, AGENT_KIND, PROFILE_ICON, RUN_STATE } from './constants.js';
+import { TEAM_ROLE, TEAM_TASK_STATE, MEMBER_STATE, TEAM_MESSAGE, TEAM_PARTY, TEAM_AGENT, AGENT_KIND, PROFILE_ICON, RUN_STATE, TEAM_ACTION } from './constants.js';
 import { places, routes, trip, hubOf, PLACE } from './teammap.js';
 import { afterText } from './teamwho.js';
+import { patchHtml } from './patchdom.js';
 import { TEAM_ICON } from './teamicon.js';
 
 /** The colour of each kind of message, as the mockups have them. @type {Readonly<Record<string, string>>} */
@@ -14,14 +15,16 @@ const KIND_COLOR = Object.freeze({
   [TEAM_MESSAGE.task]: '#8b7bff', [TEAM_MESSAGE.report]: '#7ee787', [TEAM_MESSAGE.question]: '#f2cc60', [TEAM_MESSAGE.answer]: '#f2cc60',
   [TEAM_MESSAGE.review]: '#5ec4b6', [TEAM_MESSAGE.sendBack]: '#ff8a8d', [TEAM_MESSAGE.landed]: '#7ee787', [TEAM_MESSAGE.note]: '#79c0ff',
 });
-const KIND_LABEL = Object.freeze({ task: 'Task', report: 'Report', question: 'Question', review: 'Review', sendback: 'Sent back' });
 /** How wide a card is at most, and the room kept between two cards in a row (px). */
 const CARD_MAX_PX = 190;
 const CARD_GAP_PX = 10;
-/** From a card's middle to its lower edge (px): where a review's bracket starts under the row. */
-const CARD_HALF_PX = 30;
-/** A review's bracket under the row (css/teams.css: .tm-bracket). */
-const BRACKET_PX = 18;
+/** From a card's middle to its lower edge (px, half of .tm-node's height): where a review's bracket starts. */
+const CARD_HALF_PX = 27;
+/** How far a review's bracket reaches under the cards (px), and how much further each next one does. */
+const BRACKET_PX = 14;
+const BRACKET_STEP_PX = 12;
+/** A terminal shown or hidden, drawn on the pixel grid at 16 px. */
+const EYE_ICON = '<svg viewBox="0 0 16 16"><path d="M1.5 8.5c1.7-2.7 4-4 7-4s5.3 1.3 7 4c-1.7 2.7-4 4-7 4s-5.3-1.3-7-4z"/><circle cx="8.5" cy="8.5" r="2"/></svg>';
 /** The fewest cards a row is sized for: one or two members don't get cards as wide as the Map. */
 const ROW_AT_LEAST = 2;
 /** What a member's card says it does, when its hook hasn't said more. */
@@ -31,19 +34,20 @@ const TERMILLY = 'Termilly';
 /** After its trip, how long a chip stays before it goes (ms). */
 const CHIP_LINGER_MS = 200;
 /** The run's goal over its Map and Line: it scrolls, and keeps its place through a redraw. */
-const INTRO_GOAL = 'tm-intro-goal';
 /** How many of the newest messages travel when the Map is drawn (the rest were seen on their way already). */
 const RECENT = 4;
 /** How long a message takes to travel its route (ms). */
 const TRAVEL_MS = 1400;
-/** How long a working member's bar takes to cross its card (ms). */
-const BAR_MS = 1400;
+/** A working member's bar; css/teammap.css moves it. */
+const BAR_HTML = '<div class="tm-node-bar"><i></i></div>';
 
 /**
- * A working member's bar, run by the clock: the Map is drawn again whenever the run changes, and a bar that started
- * anew each time would jump back to the left.
+ * Runs every bar by the page's clock: they cross their cards together, and one drawn anew is where the others are.
+ * @param {HTMLElement} el
  */
-const barHtml = () => `<div class="tm-node-bar"><i style="animation-duration:${BAR_MS}ms;animation-delay:-${Math.round(Date.now() % BAR_MS)}ms"></i></div>`;
+function syncBars(el) {
+  for (const bar of el.querySelectorAll('.tm-node-bar i')) for (const animation of bar.getAnimations()) animation.startTime = 0;
+}
 
 /** The Line's stages, and the task states each holds. @type {readonly { name: string, states: string[] }[]} */
 const STAGES = Object.freeze([
@@ -90,81 +94,66 @@ export function agentBadge(agent, big = false) {
 }
 
 /**
- * One member's card: who it is, what it does now, its task.
+ * A card's eye: shows the member's terminal on the page, or takes it off.
+ * @param {import('./teamstate.js').RunMember} m
+ */
+const eyeHtml = m => `<button class="tm-node-eye" data-tm="${TEAM_ACTION.show}" data-member="${escapeHtml(m.id)}" aria-pressed="${m.shown}" title="${m.shown ? 'Hide its terminal' : 'Show its terminal'}">${iconHtml(EYE_ICON)}</button>`;
+
+/**
+ * One member's card: who it is, what it does now, its task, and its eye when it has a terminal.
  * @param {import('./teamstate.js').RunMember} m
  * @param {[number, number]} at
  * @param {string} width its width, as the row it's in leaves room for
+ * @param {boolean} open it has a terminal
  */
-function card(m, at, width) {
+function card(m, at, width, open) {
   const doing = m.state === MEMBER_STATE.off ? (m.task ? DOING.starting : DOING.notStarted) : m.state === MEMBER_STATE.asking ? DOING.needsYou : m.state === MEMBER_STATE.working ? DOING.working : DOING.waiting;
   return `<div class="tm-node st-${m.state}" data-member="${escapeHtml(m.id)}" style="left:${at[0] * 100}%;top:${at[1] * 100}%;width:${width}">
     ${agentBadge(m.agent, true)}<div class="tm-card-text"><div class="tm-card-name">${escapeHtml(m.name)}${m.task ? ` <span class="tm-tnum">#${m.task}</span>` : ''}</div>
-    <div class="tm-card-doing">${escapeHtml(m.doing || doing)}</div></div>${barHtml()}</div>`;
+    <div class="tm-card-doing">${escapeHtml(m.doing || doing)}</div></div>${open ? eyeHtml(m) : ''}${m.state === MEMBER_STATE.working ? BAR_HTML : ''}</div>`;
 }
 
 /** A fraction of the Map's size as CSS. @param {number} n */
 const pct = n => `${n * 100}%`;
 
-/** What a review's line or bracket says. @param {import('./teammap.js').Review} review */
-const reviewText = review => `reviewing #${escapeHtml(String(review.task))}`;
-
 /**
- * A review between two members that aren't neighbours: a bracket under the row, naming the task.
- * Each further one reaches lower, so two reviewers' brackets and their words don't lie on each other.
+ * A review: a bracket under the row from the builder's card to the Reviewer's. No words: the Reviewer's card names the
+ * task. Each further one reaches lower, so two don't lie on each other.
  * @param {import('./teammap.js').Review} review
  * @param {number} deeper how many brackets are drawn before it
  */
-const bracketHtml = (review, deeper) => `<div class="tm-bracket" style="left:${pct(review.left)};width:${pct(review.right - review.left)};top:calc(${pct(PLACE.row)} + ${CARD_HALF_PX}px)${deeper ? `;height:${(deeper + 1) * BRACKET_PX}px` : ''}"><span>${reviewText(review)}</span></div>`;
-
-/**
- * A review between neighbours is a line between their cards (js/teammap.js); this names its task over the line.
- * @param {import('./teammap.js').Review} review
- */
-const reviewLabel = review => `<text class="tm-route-label" x="${pct((review.left + review.right) / 2)}" y="${pct(PLACE.row)}" dy="-8" text-anchor="middle">${reviewText(review)}</text>`;
+const bracketHtml = (review, deeper) => `<div class="tm-bracket" style="left:${pct(review.left)};width:${pct(review.right - review.left)};top:calc(${pct(PLACE.row)} + ${CARD_HALF_PX}px);height:${BRACKET_PX + deeper * BRACKET_STEP_PX}px"></div>`;
 
 /** Your card. @param {import('./teammap.js').Point} at @param {string} youAsked what waits on you; empty when nothing does */
 const youCard = (at, youAsked) => `<div class="tm-node you st-${youAsked ? MEMBER_STATE.asking : MEMBER_STATE.waiting}" style="left:${pct(at[0])};top:${pct(at[1])};width:min(${CARD_MAX_PX}px, ${pct(PLACE.you * 2)})"><span class="tm-sq you">You</span><div class="tm-card-text"><div class="tm-card-name">You</div><div class="tm-card-doing">${escapeHtml(youAsked || 'Nothing needs you')}</div></div></div>`;
 
 /**
- * Draws the Map into `el`, and sends the messages that came since `seen` along their routes.
+ * Draws the Map into `el`, and sends the messages that came since `seen` along their routes. Drawn again it's
+ * patched, not replaced: the eye with the keyboard stays mounted (replaced between Space down and up, it would never
+ * be pressed), and the messages on their way, kept beside what's patched, go on.
  * @param {HTMLElement} el
  * @param {import('./teamstate.js').TeamRun} run
- * @param {number} seen how many of the run's messages were drawn before
- * @param {string} youAsked what waits on you, as your card says it; empty when nothing does
+ * @param {{ seen: number, youAsked: string, hasTerminal?: (member: string) => boolean }} shows seen: how many of the
+ * run's messages were drawn before; youAsked: what waits on you, as your card says it, empty when nothing does
  */
-export function drawMap(el, run, seen, youAsked) {
+export function drawMap(el, run, { seen, youAsked, hasTerminal = () => false }) {
   const at = places(run.members);
   const hub = hubOf(run.members);
   const drawn = routes(run.members, at, !!youAsked, run.tasks);
   const lines = drawn.lines.map(({ from, to, kind }) => `<line class="r-${kind}" x1="${pct(from[0])}" y1="${pct(from[1])}" x2="${pct(to[0])}" y2="${pct(to[1])}"/>`).join('');
-  const near = drawn.reviews.filter(r => !r.bracket), apart = drawn.reviews.filter(r => r.bracket);
   // A row's cards share its width: everyone but the hub is in it.
   const across = Math.max(ROW_AT_LEAST, run.members.length - (hub === TEAM_PARTY.you ? 0 : 1));
   const width = `min(${CARD_MAX_PX}px, calc(${100 / (across + 1)}% - ${CARD_GAP_PX}px))`;
-  const goalAt = goalScrolled(el, run);
-  el.innerHTML = `${introHtml(run)}<div class="tm-canvas"><svg class="tm-routes">${lines}${near.map(reviewLabel).join('')}</svg>${apart.map(bracketHtml).join('')}${run.members.map(m => card(m, at.get(m.id) ?? [PLACE.middle, PLACE.row], width)).join('')}
-    ${youCard(at.get(TEAM_PARTY.you) ?? [PLACE.middle, PLACE.top], youAsked)}</div>
-    <div class="tm-mapfoot"><div class="tm-legend">${Object.entries(KIND_LABEL).map(([k, label]) => `<span><i style="background:${KIND_COLOR[k]}"></i>${label}</span>`).join('')}</div></div>`;
-  scrollGoal(el, goalAt);
+  const html = `<svg class="tm-routes">${lines}</svg><div class="tm-brackets">${drawn.reviews.map(bracketHtml).join('')}</div>${run.members.map(m => card(m, at.get(m.id) ?? [PLACE.middle, PLACE.row], width, hasTerminal(m.id))).join('')}
+    ${youCard(at.get(TEAM_PARTY.you) ?? [PLACE.middle, PLACE.top], youAsked)}`;
+  const map = /** @type {HTMLElement | null} */ (el.querySelector('.tm-map'));
+  if (map) patchHtml(map, html);
+  else el.innerHTML = `<div class="tm-canvas"><div class="tm-map">${html}</div></div>`;
+  syncBars(el);
   const canvas = /** @type {HTMLElement} */ (el.querySelector('.tm-canvas'));
   // Termilly's own messages have no card: they come from and go to yours.
   const cardOf = (/** @type {string} */ id) => (at.has(id) ? id : TEAM_PARTY.you);
   for (const msg of run.messages.slice(seen).slice(-RECENT)) travel(canvas, trip(at, hub, cardOf(msg.from), cardOf(msg.to)), msg);
-}
-
-/**
- * What the run is about, over its Map and Line: its To do task's title word for word (the run's name, from the goal,
- * may be cut short), then how the Orchestrator sees it and would do it once it has planned. The task's description
- * isn't shown: the page is about the Orchestrator's reading of it.
- * @param {import('./teamstate.js').TeamRun} run
- */
-function introHtml(run) {
-  // The bar shows the run's name: the title only when it says more (the name cut short).
-  const title = run.title?.trim();
-  const titled = title && title !== run.name.trim() ? `<div class="tm-intro-title">${escapeHtml(title)}</div>` : '';
-  const note = run.planNote?.trim();
-  const noted = note ? `<div class="${INTRO_GOAL}" data-run="${escapeHtml(run.id)}">${escapeHtml(note)}</div>` : '';
-  return titled || noted ? `<div class="tm-intro">${titled}${noted}</div>` : '';
 }
 
 /** The last part of a folder's path: its name. @param {string} folder */
@@ -179,22 +168,6 @@ export function runPlaceHtml(run, planned) {
   if (planned) return '';
   return `<span class="tm-keep">${escapeHtml(run.team.name)}</span><span title="${escapeHtml(run.folder)}">${iconHtml(ICONS.folder)}<b>${escapeHtml(baseName(run.folder))}</b></span>
     <span title="The team branch: accepted tasks go here; nothing is pushed">${iconHtml(ICONS.git)}<b>${escapeHtml(run.teamBranch)}</b></span>`;
-}
-
-/**
- * How far the goal was scrolled, when it's the same run's: a redraw as the run moves on keeps your place in it.
- * @param {HTMLElement} el
- * @param {import('./teamstate.js').TeamRun} run
- */
-function goalScrolled(el, run) {
-  const goal = /** @type {HTMLElement | null} */ (el.querySelector(`.${INTRO_GOAL}`));
-  return goal?.dataset.run === run.id ? goal.scrollTop : 0;
-}
-
-/** @param {HTMLElement} el @param {number} top */
-function scrollGoal(el, top) {
-  const goal = el.querySelector(`.${INTRO_GOAL}`);
-  if (goal) goal.scrollTop = top;
 }
 
 /**
@@ -256,9 +229,7 @@ export function drawLine(el, run) {
     return `<div class="tm-col"><div class="tm-col-head">${stage.name} <span class="tm-count">${tasks.length}</span></div>${cards}</div>`;
   }).join('');
   const last = run.messages.at(-1);
-  const goalAt = goalScrolled(el, run);
-  el.innerHTML = `${introHtml(run)}<div class="tm-line">${columns}</div>${last ? `<div class="tm-now"><b>Now</b> ${escapeHtml(nameOf(run, last.from))} to ${escapeHtml(nameOf(run, last.to))}: ${escapeHtml(last.text)}</div>` : ''}`;
-  scrollGoal(el, goalAt);
+  el.innerHTML = `<div class="tm-line">${columns}</div>${last ? `<div class="tm-now"><b>Now</b> ${escapeHtml(nameOf(run, last.from))} to ${escapeHtml(nameOf(run, last.to))}: ${escapeHtml(last.text)}</div>` : ''}`;
 }
 
 /** What a task's state reads as. @param {string} state */
