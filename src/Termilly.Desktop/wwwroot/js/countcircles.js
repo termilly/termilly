@@ -1,6 +1,6 @@
 // @ts-check
-// The numbers in the yellow Needs you and green Done circles (css/teams.css), centred on their digits' ink rather
-// than on the font's box.
+// The numbers in the yellow Needs you, green Done and red Errors circles (css/teams.css), centred on their
+// digits' ink rather than on the font's box.
 // Up and down: a number centred by its line box sits off by the font's ascent and descent, so the line height that
 // puts the digits (lining figures: one cap high, on the baseline) in the middle is found by letting the engine lay out
 // a hidden circle: its own rounding of the baseline is then the one the circles get.
@@ -18,10 +18,10 @@ export const COUNT_LEFT_VAR = '--count-lsb-';
 export const COUNT_RIGHT_VAR = '--count-rsb-';
 /** Per circle: how far its digits' ink sits right of the middle (css/teams.css pads it back). */
 export const COUNT_SHIFT_VAR = '--count-shift';
-/** The circles' height in px (css/teams.css .tm-need, .tm-done). */
+/** The circles' height in px (css/teams.css .tm-need, .tm-done, .tm-error). */
 export const COUNT_CIRCLE_PX = 16;
-/** The two kinds of circle: what needs the user, in yellow, and what's done, in green. */
-export const COUNT_KIND = Object.freeze({ needs: 'tm-need', done: 'tm-done' });
+/** The kinds of circle: what needs the user, in yellow, what's done, in green, and errors, in red. */
+export const COUNT_KIND = Object.freeze({ needs: 'tm-need', done: 'tm-done', errors: 'tm-error' });
 
 const DIGITS = '0123456789';
 const CAP_UNIT = '1cap';
