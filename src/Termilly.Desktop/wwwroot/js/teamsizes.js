@@ -114,16 +114,15 @@ export function fittedHeights(wanted, page) {
 export const savedSizes = () => state.teamSizes;
 
 /**
- * Saves a drag: the dragged part's height, and that of a part with a saved height that gave it room, so fitting them
- * again gives what's on the page.
+ * Saves a drag: the dragged part's height, and that of a part that gave it room (at its usual height until now too), so
+ * fitting them again gives what's on the page.
  * @param {SizedPart} dragged
  * @param {PartHeights} before
  * @param {PartHeights} after from resizedHeights
  */
 export function keepResize(dragged, before, after) {
   for (const part of /** @type {const} */ ([TEAM_PART.tasks, TEAM_PART.activity])) {
-    const gave = state.teamSizes[part] !== undefined && after[part] !== before[part];
-    if (part === dragged || gave) state.teamSizes[part] = Math.round(after[part]);
+    if (part === dragged || after[part] !== before[part]) state.teamSizes[part] = Math.round(after[part]);
   }
   persist();
 }

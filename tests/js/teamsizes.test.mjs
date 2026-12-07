@@ -71,6 +71,13 @@ test('what a drag saved fits again as it was on the page', () => {
   assert.deepEqual(fittedHeights(savedSizes(), page(500)), { tasks: 110, activity: 190 });
 });
 
+test('Tasks at its usual height keeps what it was left with', () => {
+  restore({ version: 1, workspaces: [] });
+  const before = { map: 300, tasks: 160, activity: 100, terminal: null };
+  keepResize('activity', before, resizedHeights('activity', 120, before, true));
+  assert.deepEqual(fittedHeights(savedSizes(), page(560)), { tasks: 140, activity: 120 });
+});
+
 test('too little room with usual heights: every visible part gets one', () => {
   assert.deepEqual(fittedHeights({}, page(400)), {});
   assert.deepEqual(fittedHeights({}, page(150)), { activity: 90, tasks: 60, map: 0 });
