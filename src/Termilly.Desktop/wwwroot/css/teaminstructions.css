@@ -17,6 +17,7 @@
 .tm-ed-head { display: flex; align-items: center; gap: 8px; min-height: 26px; color: var(--text-strong); font-size: 13px; }
 .tm-ed-head .btn { display: inline-flex; align-items: center; gap: 6px; }
 .tm-ed-files { display: flex; gap: 8px; margin-left: auto; }
+.tm-label textarea.tm-spec-when { height: auto; min-height: 32px; padding-block: 6px; resize: vertical; line-height: 18px; }
 .tm-offer { display: flex; align-items: center; gap: 8px; margin: 0; }
 .tm-contract { border: 1px dashed var(--border-strong); border-radius: 9px; }
 .tm-contract-head { display: flex; align-items: center; gap: 8px; width: 100%; padding: 6px 10px; color: var(--muted); font-size: 12px; text-align: left; }

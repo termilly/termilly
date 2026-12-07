@@ -58,7 +58,8 @@ export function specialistEditorHtml(m, row, contract) {
   return `<div class="tm-editor" data-row="${row}"><div class="tm-ed-head"><b class="tm-spec-name">${escapeHtml(shownName(s))}</b>${specialistChip(s)}${roleFileButtons()}</div>
     ${modelOfferHtml(m)}<div class="tm-spec-fields"><label class="tm-label">Name<input class="field tm-spec-${SPECIALIST_FIELD.name}" value="${escapeHtml(s.name)}"></label>
     <div class="tm-label">Works as<div class="seg">${as}</div></div>${files}</div>
-    <label class="tm-label">When the Orchestrator gives it a task<input class="field tm-spec-when" value="${escapeHtml(s.when ?? '')}"></label>
+    <label class="tm-label">When the Orchestrator gives it a task<textarea class="field tm-spec-when" rows="${(s.when ?? '').split('\n').length}">
+${escapeHtml(s.when ?? '')}</textarea></label>
     <label class="tm-label">Instructions<textarea class="field tm-text tm-instructions" rows="5" spellcheck="false">
 ${escapeHtml(m.instructions ?? '')}</textarea></label>
     ${contract}</div>`;

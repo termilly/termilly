@@ -57,7 +57,7 @@ internal sealed class RoleFilesOnDisk(string home) : IRoleFiles
                 throw new TeamRuleException($"{file} isn't a text file.");
             }
             var role = RoleFile.Parse(text);
-            return role.Instructions.Length > 0 ? role : throw new TeamRuleException($"{file} has no instructions.");
+            return !string.IsNullOrWhiteSpace(role.Instructions) ? role : throw new TeamRuleException($"{file} has no instructions.");
         }
         catch (DecoderFallbackException)
         {
@@ -75,9 +75,14 @@ internal sealed class RoleFilesOnDisk(string home) : IRoleFiles
 
     public void Write(string path, RoleFile role)
     {
+        var text = role.Write();
+        if (Utf8.GetByteCount(text) > MaxBytes)
+        {
+            throw new TeamRuleException($"{Path.GetFileName(path)} wasn't saved: over {MaxBytes / 1024} KB is too large to import again.");
+        }
         try
         {
-            AppPaths.WriteAtomically(path, role.Write());
+            AppPaths.WriteAtomically(path, text);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
         {

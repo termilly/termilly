@@ -24,12 +24,30 @@ public sealed class RoleFilesTests : IDisposable
     [Fact]
     public void What_is_exported_imports_back_the_same()
     {
-        var role = new RoleFile("Docs writer", "Says \"hi\": a\\b\nand 'more'\t# not a comment", "sonnet", "  - one\n\nTwo: ---\n---\nThree");
+        var role = new RoleFile("Docs writer", "Says \"hi\": a\\b\nand 'more'\t# not a comment", "sonnet", "\n\n  - one  \n\nTwo: ---\n---\nThree  \n\n");
         var path = Path.Combine(_dir, "out.md");
 
         _files.Write(path, role);
 
         Assert.Equal(role, _files.Read(path));
+    }
+
+    [Fact]
+    public void An_export_too_large_to_import_is_not_written()
+    {
+        var path = Path.Combine(_dir, "big.md");
+
+        Assert.Throws<TeamRuleException>(() => _files.Write(path, new RoleFile("x", null, null, new string('a', RoleFilesOnDisk.MaxBytes))));
+
+        Assert.False(File.Exists(path));
+    }
+
+    [Fact]
+    public void Comments_and_other_keys_are_allowed()
+    {
+        var role = RoleFile.Parse("---\n# mine\nname: \"docs\" # short\ntools:\n- Read\ncolor: red\n\nmodel: opus # fast\ndescription:\n  # why\n  Docs\n---\nWrite.");
+
+        Assert.Equal(new RoleFile("docs", "Docs", "opus", "Write."), role);
     }
 
     [Fact]
@@ -60,6 +78,8 @@ public sealed class RoleFilesTests : IDisposable
     [InlineData("---\nname: x\nDo it.", "no closing ---")]
     [InlineData("---\nname: \"x\n---\nDo it.", "no closing quote")]
     [InlineData("---\nname: x\n---\n", "has no instructions")]
+    [InlineData("---\nname docs\n---\nDo it.", "isn't \"key: value\"")]
+    [InlineData("---\nname: \"docs\" garbage\n---\nDo it.", "text after a closing quote")]
     [InlineData("a\0b", "isn't a text file")]
     public void A_broken_file_says_why(string text, string why)
     {

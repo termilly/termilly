@@ -7,6 +7,7 @@ import { sentToHost } from './domstub.mjs';
 const js = '../../src/Termilly.Desktop/wwwroot/js/';
 const { applyRole, modelOfferHtml, clickRoleFiles } = await import(`${js}teamrolefiles.js`);
 const { typeInstructions } = await import(`${js}teaminstructions.js`);
+const { specialistEditorHtml, typeSpecialist } = await import(`${js}teamspecialist.js`);
 const { teams } = await import(`${js}teamstate.js`);
 
 teams.roles = [{ role: 'builder', current: { version: 2, release: '1.12.0', text: 'Ours.' }, earlier: [], termilly: 'You are a builder.' }];
@@ -49,4 +50,15 @@ test('Export sends the form\'s instructions, never Termilly\'s part or house rul
   const sent = { ...sentToHost[0] };
   delete sent.requestId;
   assert.deepEqual(sent, { type: 'roleFiles:export', teamId: 't', name: 'builder', description: '', model: '', instructions: 'Ours.' });
+});
+
+test('a description of several lines is shown whole in the editor and exported as typed', async () => {
+  const m = member({ instructions: '', specialist: { name: '', when: '' } });
+  applyRole(m, { ...file, description: 'One\nTwo' }, typeInstructions);
+  assert.match(specialistEditorHtml(m, 0, ''), /<textarea class="field tm-spec-when" rows="2">\nOne\nTwo<\/textarea>/);
+  typeSpecialist(m, /** @type {any} */ ({ value: 'One\nTwo\nThree', classList: { contains: c => c === 'tm-spec-when' } }), null);
+  const button = { matches: s => s === '[data-tm-export]', closest: () => ({ dataset: { row: '0' } }) };
+  sentToHost.length = 0;
+  void clickRoleFiles(/** @type {any} */ ({ closest: () => button }), { id: 't', members: [m] }, typeInstructions);
+  assert.equal(sentToHost[0].description, 'One\nTwo\nThree');
 });

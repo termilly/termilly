@@ -9,6 +9,7 @@ internal sealed record RoleFile(string? Name, string? Description, string? Model
     private const string NameKey = "name";
     private const string DescriptionKey = "description";
     private const string ModelKey = "model";
+    private const char Comment = '#';
     private const char Literal = '|';
     private const char Folded = '>';
     /// <summary>What may follow a block's | or &gt;: how it's chomped and indented, which a trimmed value doesn't need.</summary>
@@ -20,7 +21,7 @@ internal sealed record RoleFile(string? Name, string? Description, string? Model
     /// </summary>
     public static RoleFile Parse(string text)
     {
-        var lines = text.TrimStart('\uFEFF').ReplaceLineEndings("\n").Split('\n');
+        var lines = Lines(text.TrimStart('\uFEFF'));
         if (lines[0].TrimEnd() != Fence)
         {
             return new RoleFile(null, null, null, Body(lines));
@@ -31,7 +32,7 @@ internal sealed record RoleFile(string? Name, string? Description, string? Model
             throw new FormatException("its frontmatter has no closing ---");
         }
         var values = Values(lines[1..end]);
-        return new RoleFile(values.GetValueOrDefault(NameKey), values.GetValueOrDefault(DescriptionKey), values.GetValueOrDefault(ModelKey), Body(lines[(end + 1)..]));
+        return new RoleFile(values.GetValueOrDefault(NameKey), values.GetValueOrDefault(DescriptionKey), values.GetValueOrDefault(ModelKey), Body(AfterFence(lines[(end + 1)..])));
     }
 
     /// <summary>The file's text: every value double quoted, so quotes, colons and line breaks read back the same.</summary>
@@ -45,10 +46,16 @@ internal sealed record RoleFile(string? Name, string? Description, string? Model
                 text.Append(key).Append(": ").Append(Quoted(value.ReplaceLineEndings("\n"))).Append('\n');
             }
         }
-        return text.Append(Fence).Append("\n\n").Append(Body(Instructions.ReplaceLineEndings("\n").Split('\n'))).Append('\n').ToString();
+        return text.Append(Fence).Append("\n\n").Append(string.Join('\n', Lines(Instructions))).Append('\n').ToString();
     }
 
-    private static string Body(string[] lines) => string.Join('\n', lines.SkipWhile(string.IsNullOrWhiteSpace)).TrimEnd();
+    private static string[] Lines(string text) => text.Replace("\r\n", "\n", StringComparison.Ordinal).Split('\n');
+
+    /// <summary>Without the one empty line that sets the instructions off from the frontmatter.</summary>
+    private static string[] AfterFence(string[] lines) => lines is ["", .. var rest] ? rest : lines;
+
+    /// <summary>The instructions as they are, without the file's last line break.</summary>
+    private static string Body(string[] lines) => string.Join('\n', lines is [.. var rest, ""] ? rest : lines);
 
     private static Dictionary<string, string> Values(string[] lines)
     {
@@ -56,14 +63,18 @@ internal sealed record RoleFile(string? Name, string? Description, string? Model
         for (var i = 0; i < lines.Length;)
         {
             var line = lines[i++];
-            var colon = line.IndexOf(':', StringComparison.Ordinal);
+            if (string.IsNullOrWhiteSpace(line) || line[0] == Comment)
+            {
+                continue;
+            }
+            var colon = KeyEnd(line);
             // What's indented under a key belongs to it.
             var from = i;
-            while (i < lines.Length && (lines[i].Length == 0 || char.IsWhiteSpace(lines[i][0])))
+            while (i < lines.Length && (lines[i].Length == 0 || char.IsWhiteSpace(lines[i][0]) || IsListItem(lines[i])))
             {
                 i++;
             }
-            var key = colon > 0 ? line[..colon].TrimEnd() : "";
+            var key = line[..colon].TrimEnd();
             if (key is NameKey or DescriptionKey or ModelKey && Value(line[(colon + 1)..].Trim(), lines[from..i]) is { Length: > 0 } value)
             {
                 values[key] = value;
@@ -72,14 +83,40 @@ internal sealed record RoleFile(string? Name, string? Description, string? Model
         return values;
     }
 
+    private static bool IsListItem(string line) => line == "-" || line.StartsWith("- ", StringComparison.Ordinal);
+
+    /// <summary>Where a line's key ends: at a colon with a space or nothing after it.</summary>
+    private static int KeyEnd(string line)
+    {
+        for (var i = 1; i < line.Length && !char.IsWhiteSpace(line[0]); i++)
+        {
+            if (line[i] == ':' && (i + 1 == line.Length || char.IsWhiteSpace(line[i + 1])))
+            {
+                return i;
+            }
+        }
+        throw new FormatException($"its frontmatter has a line that isn't \"key: value\": {line.Trim()}");
+    }
+
+    private static string WithoutComment(string line)
+    {
+        var at = line.Length > 0 && line[0] == Comment ? 0 : line.IndexOf($" {Comment}", StringComparison.Ordinal);
+        return at < 0 ? line : line[..at].TrimEnd();
+    }
+
     private static string Value(string first, string[] under)
     {
-        if (first.Length > 0 && first[0] is Literal or Folded && first[1..].All(BlockMarks.Contains))
+        var head = WithoutComment(first);
+        if (head.Length > 0 && head[0] is Literal or Folded && head[1..].All(BlockMarks.Contains))
         {
-            return Block(under, folded: first[0] == Folded);
+            return Block(under, folded: head[0] == Folded);
         }
-        var whole = Fold([first, .. under.Select(l => l.Trim())]).Trim();
-        return whole.Length > 0 && whole[0] is '"' or '\'' ? Unquoted(whole) : whole;
+        string[] lines = [first, .. under.Select(l => l.Trim())];
+        if (lines.FirstOrDefault(l => l.Length > 0) is ['"' or '\'', ..])
+        {
+            return Unquoted(Fold(lines).Trim());
+        }
+        return Fold([.. lines.Where(l => l.Length == 0 || l[0] != Comment).Select(WithoutComment)]).Trim();
     }
 
     private static string Block(string[] lines, bool folded)
@@ -128,7 +165,10 @@ internal sealed record RoleFile(string? Name, string? Description, string? Model
             }
             else if (c == quote)
             {
-                return text.ToString();
+                var after = value[(i + 1)..];
+                return after.Length == 0 || (char.IsWhiteSpace(after[0]) && after.TrimStart().StartsWith(Comment))
+                    ? text.ToString()
+                    : throw new FormatException("its frontmatter has text after a closing quote");
             }
             else if (c == '\\' && quote == '"' && next != '\0')
             {
