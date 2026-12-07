@@ -79,15 +79,24 @@ internal sealed partial class TeamGit(LocalGit git, IProcessRunner runner) : ITe
     public IReadOnlyList<string> ChangedPaths(string folder, string teamBranch, string commit)
     {
         var team = BranchRef + teamBranch;
-        var from = git.Text(folder, GitCommands.MergeBase, team, commit);
-        // The task changed it, and the team branch doesn't have it that way already (another task landed the same).
-        return [.. Differing(folder, from, commit).Intersect(Differing(folder, team, commit))];
+        // The team branch against what merging would make of it: only git's merge knows where an edit ends up (a file
+        // the team branch renamed meanwhile). Your git settings must not hide a path of it.
+        return git.Whole(folder, TeamDiff.Diff, GitCommands.NameOnly, GitCommands.Options.NulTerminated, NoRenames, FromTheTop, AllSubmodules, team, MergedTree(folder, team, commit), GitCommands.Options.Paths)
+            .Split('\0', StringSplitOptions.RemoveEmptyEntries);
     }
 
-    private string[] Differing(string folder, string from, string to) =>
-        // Your git settings must not hide a path: no rename pairing, submodules counted, paths from the top.
-        git.Whole(folder, TeamDiff.Diff, GitCommands.NameOnly, GitCommands.Options.NulTerminated, NoRenames, FromTheTop, AllSubmodules, from, to, GitCommands.Options.Paths)
-            .Split('\0', StringSplitOptions.RemoveEmptyEntries);
+    /// <summary>The files merging a commit into the team branch would leave, as a tree; no branch or folder is touched.</summary>
+    private string MergedTree(string folder, string team, string commit)
+    {
+        try
+        {
+            return git.Whole(folder, TeamDiff.MergeTree, TeamDiff.WriteTree, TeamDiff.NoMessages, team, commit);
+        }
+        catch (IOException e)
+        {
+            throw new IOException($"git can't merge it into the team branch as it is ({e.Message}). Rebase your branch onto the team branch, resolve it and commit.", e);
+        }
+    }
 
     public bool HasCommit(string folder, string commit, string older)
     {

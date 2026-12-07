@@ -180,6 +180,43 @@ public sealed partial class TeamEngineTests
     }
 
     [Fact]
+    public void An_edit_the_merge_would_carry_to_a_renamed_file_is_caught()
+    {
+        using var repo = new Repository(_git);
+        var run = Reporting("docs/**");
+        repo.Write("docs/guide.md", "a guide long enough for git to see it renamed\nand more\n");
+        var head = repo.Commit();
+        repo.Run("switch", "-q", LimitBranch);
+        repo.Run("mv", "docs/guide.md", "src/guide.md");
+        repo.Commit();
+        repo.Run("switch", "-q", "task");
+        var opened = _terms.Opened.Count;
+
+        Assert.Contains("src/guide.md is outside", ReportDone(head));
+
+        Assert.Equal(TeamTaskStates.Working, run.Tasks[0].State);
+        Assert.Equal(opened, _terms.Opened.Count);
+    }
+
+    [Fact]
+    public void A_commit_that_does_not_merge_is_refused_saying_why()
+    {
+        using var repo = new Repository(_git);
+        var run = Reporting("docs/**");
+        repo.Write("docs/guide.md", "the task's\n");
+        var head = repo.Commit();
+        repo.Run("switch", "-q", LimitBranch);
+        repo.Write("docs/guide.md", "the team's\n");
+        repo.Commit();
+        repo.Run("switch", "-q", "task");
+
+        var refused = Assert.Throws<TeamRuleException>(() => ReportDone(head));
+
+        Assert.Contains("Rebase your branch onto the team branch", refused.Message);
+        Assert.Equal(TeamTaskStates.Working, run.Tasks[0].State);
+    }
+
+    [Fact]
     public void A_change_made_in_the_specialists_own_merge_commit_is_caught()
     {
         using var repo = new Repository(_git);
