@@ -262,7 +262,7 @@ button:is(.mc-row, .mc-ws) { width: 100%; text-align: left; }
 }
 .qb-ghost svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1; stroke-linecap: round; stroke-linejoin: round; }
 /* A button dragged along the row; off it, it shows it will go. */
-.qb-btn.qb-dragged { background: var(--hover); color: var(--text); }
+.qb-btn.qb-dragged { z-index: 1; background: var(--raised-2); color: var(--text); }
 .qb-btn.qb-leaving { opacity: 0.35; }
 
 /* Rail flyout: a workspace's tabs, shown when hovering its tile. */

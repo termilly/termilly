@@ -246,25 +246,32 @@ const dragAlong = (row, from, past) => app.eval((t, row, from, past, start) => {
   globalThis.dispatchEvent(new globalThis.PointerEvent('pointerup', at(up)));
 }, row, from, past, DRAG_PAST_PX);
 
-step('a button dragged along the row takes its new place while still held, as soon as it goes into the next one, and is saved there when let go', async () => {
+step('a button dragged along the row goes with the pointer, takes its new place once it is more than half over the next one, and is saved there when let go', async () => {
   const before = (await buttons()).saved;
   const held = await app.eval((t, row, start) => {
     const button = t.$(`${row} [data-quick="0"]`);
     const target = t.$(`${row} [data-quick="1"]`).getBoundingClientRect();
     const b = button.getBoundingClientRect();
     const down = [b.left + b.width / 2, b.top + b.height / 2];
-    // Just into the next button's place: a few pixels past the gap between them, far short of its middle.
-    const into = [down[0] + (target.left - b.right) + start, down[1]];
+    const step = target.left - b.left;
+    const short = [down[0] + step / 2 - 1, down[1]];
+    const into = [down[0] + step / 2 + start, down[1]];
     const at = ([x, y]) => ({ bubbles: true, cancelable: true, pointerId: 1, button: 0, buttons: 1, clientX: x, clientY: y });
     button.dispatchEvent(new globalThis.PointerEvent('pointerdown', at(down)));
+    const order = () => [...t.$$(`${row} [data-quick]`)].map(el => el.dataset.quick);
+    globalThis.dispatchEvent(new globalThis.PointerEvent('pointermove', at(short)));
+    const before = order();
+    const moved = button.getBoundingClientRect().left - b.left;
     globalThis.dispatchEvent(new globalThis.PointerEvent('pointermove', at(into)));
-    const order = [...t.$$(`${row} [data-quick]`)].map(el => el.dataset.quick);
+    const passed = order();
     // The buttons it passes over don't light up (css/sidebar.css .qb-dragging), only while it's held.
     const quiet = t.$(row).classList.contains('qb-dragging');
     globalThis.dispatchEvent(new globalThis.PointerEvent('pointerup', at(into)));
-    return { order, quiet, after: t.$(row).classList.contains('qb-dragging') };
+    return { before, off: Math.abs(moved - (short[0] - down[0])), passed, quiet, after: t.$(row).classList.contains('qb-dragging') };
   }, ROW, DRAG_PAST_PX);
-  assert.deepEqual(held.order.slice(0, 2), ['1', '0'], 'the held button already sits after the one it passed');
+  assert.deepEqual(held.before.slice(0, 2), ['0', '1'], 'half over the next one, it has not passed it yet');
+  assert.ok(held.off <= 1, 'it goes with the pointer');
+  assert.deepEqual(held.passed.slice(0, 2), ['1', '0'], 'the held button already sits after the one it passed');
   assert.deepEqual([held.quiet, held.after], [true, false], 'the others stay unlit while it is held');
   assert.deepEqual((await buttons()).saved.slice(0, 2), [before[1], before[0]]);
   await dragAlong(ROW, 0, 1);
