@@ -23,6 +23,7 @@ internal sealed partial class TeamGit(LocalGit git, IProcessRunner runner) : ITe
     private const string Count = "--count";
     private const string Parents = "--parents";
     private const string OneCommit = "-1";
+    private const string WholeMessage = "--format=%B";
     /// <summary>A merge commit and its two parents, as rev-list --parents lists them.</summary>
     private const int MergeIds = 3;
     /// <summary>Deletes a branch merged nowhere: only after rev-list said nothing is on it.</summary>
@@ -230,7 +231,9 @@ internal sealed partial class TeamGit(LocalGit git, IProcessRunner runner) : ITe
             throw new IOException($"{landingFolder} is in the middle of a merge: finish or abort it there, then Go on.");
         }
         // Merged already (a restart cut it off before its check ended): what's undone or counted is that merge.
-        var before = MergeAtTip(landingFolder, commit)?.Before ?? git.Text(landingFolder, GitCommands.RevParse, Head);
+        // By its message too: another task may have reported the same commit.
+        var cutOff = git.Text(landingFolder, GitCommands.Log, OneCommit, WholeMessage).Trim() == message.Trim() ? MergeAtTip(landingFolder, commit) : null;
+        var before = cutOff?.Before ?? git.Text(landingFolder, GitCommands.RevParse, Head);
         var status = git.Text(landingFolder, GitCommands.Status, GitCommands.Options.Porcelain);
         try
         {

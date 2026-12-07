@@ -275,6 +275,23 @@ public sealed partial class TeamEngineTests
     }
 
     [Fact]
+    public void After_a_restart_the_landing_merged_already_goes_first()
+    {
+        var run = AutoRun();
+        _engine.SetAutoAccept(run.Id, false);
+        Build(run, 1, "aaaaaaa");
+        Build(run, 3, "ccccccc");
+        run.AutoAccept = true;
+        run.Tasks[0].State = run.Tasks[2].State = TeamTaskStates.Landing;
+        _git.Has.Add($"{run.TeamBranch} has ccccccc");
+
+        _engine.AfterRestart();
+
+        Assert.True(SpinWait.SpinUntil(() => _git.Landed.Count == 2, TimeSpan.FromSeconds(10)));
+        Assert.Equal(["ccccccc", "aaaaaaa"], _git.Landed);
+    }
+
+    [Fact]
     public void A_card_from_before_this_gets_what_its_task_changed_after_a_restart()
     {
         var run = Approved();

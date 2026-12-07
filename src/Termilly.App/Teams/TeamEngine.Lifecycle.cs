@@ -146,8 +146,9 @@ internal sealed partial class TeamEngine
                 {
                     Deliver(run, member, "Termilly restarted. Carry on where you were; read_board shows where things are.");
                 }
-                // A landing the restart cut off is asked for again (landing what's merged already changes nothing).
-                foreach (var cut in run.Tasks.Where(t => t.State == TeamTaskStates.Landing).ToList())
+                // A landing the restart cut off is asked for again, the one merged already first: its merge can only be
+                // taken out (its check fails) while nothing is on top of it.
+                foreach (var cut in run.Tasks.Where(t => t.State == TeamTaskStates.Landing).OrderByDescending(t => git.HasCommit(run.LandingFolder, run.TeamBranch, t.Commit!)).ToList())
                 {
                     TaskFlow.Unland(cut);
                     Approved(run, cut);

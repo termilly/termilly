@@ -182,6 +182,8 @@ public sealed class TeamGitTests : IDisposable
         var again = await _git.LandAsync(landing, commit, "#1", "");
         Assert.Equal((first.Merge, first.Changes), (again.Merge, again.Changes));
 
+        Assert.False((await _git.LandAsync(landing, commit, "#2", "exit 1")).Ok);
+        Assert.Equal(first.Merge!.Commit, Git(landing, "rev-parse", "HEAD")); // another task with the same commit leaves #1's merge in
         Assert.False((await _git.LandAsync(landing, commit, "#1", "exit 1")).Ok);
         Assert.Equal(before, Git(landing, "rev-parse", "HEAD")); // the check failed: the merge is out again
     }
