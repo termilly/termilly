@@ -9,8 +9,9 @@ internal static partial class FromPage
     /// Runs <see cref="Command"/> once, out of sight, in a shell of <see cref="Profile"/>. With a server's profile,
     /// <see cref="Cwd"/> is a folder on that server. Stopped after <see cref="LimitSeconds"/>. With <see cref="Ask"/>, the
     /// command is Claude Code's, and what it isn't allowed to do it asks the user, in the task's row, instead of being refused.
+    /// <see cref="Input"/> is what the command reads as its input: a prompt too long for a command line.
     /// </summary>
-    internal sealed record ScheduleRun(string RunId = "", string? Profile = null, string? Cwd = null, string Command = "", int LimitSeconds = 0, bool Ask = false) : IPageMessage
+    internal sealed record ScheduleRun(string RunId = "", string? Profile = null, string? Cwd = null, string Command = "", int LimitSeconds = 0, bool Ask = false, string? Input = null) : IPageMessage
     {
         public static string Type => "schedule:run";
     }

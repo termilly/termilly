@@ -12,7 +12,7 @@ import { send, onHost } from './host.js';
 import { newId, installedAgents } from './store.js';
 import { AGENT_KIND } from './constants.js';
 import { agentKind } from './agentkinds.js';
-import { agentCommand, readResult, noticeOf } from './agentcli.js';
+import { agentCommand, agentInput, readResult, noticeOf } from './agentcli.js';
 import { plainText } from './schedulereport.js';
 import { WHAT, WHERE, summaryOf } from './schedulerules.js';
 import { fitPlan, reviewPrompt, fixPrompt, answerReviewPrompt, answerFixPrompt, readReview, verdictOf, namesOf } from './todoplan.js';
@@ -96,7 +96,7 @@ function start(loop, kind, prompt, { review, resume = null }) {
   });
   runs.set(id, { loop, kind, review });
   loop.waiting.add(id);
-  send(PAGE.scheduleRun, { runId: id, profile: schedule.profile, cwd: schedule.cwd || null, command, limitSeconds: schedule.limitMinutes * MINUTE_S });
+  send(PAGE.scheduleRun, { runId: id, profile: schedule.profile, cwd: schedule.cwd || null, command, limitSeconds: schedule.limitMinutes * MINUTE_S, input: agentInput(prompt, loop.shell) });
   return id;
 }
 

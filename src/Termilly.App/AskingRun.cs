@@ -38,15 +38,18 @@ internal static class AskingRun
     }
 
     /// <summary>Removes a run's config, once it's ended.</summary>
-    public static void Forget(string runId)
+    public static void Forget(string runId) => Remove(ConfigPath(runId));
+
+    /// <summary>Removes one of a run's files; one that can't be is left.</summary>
+    internal static void Remove(string path)
     {
         try
         {
-            File.Delete(ConfigPath(runId));
+            File.Delete(path);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            // Left behind; it names nothing secret, and the next start's run ids are new.
+            // Left behind, in the user's own folder; the next start's run ids are new.
         }
     }
 

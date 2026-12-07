@@ -68,6 +68,24 @@ const CODEX_READ_ONLY = Object.freeze(['--sandbox', 'read-only']);
 const CODEX_CHANGES = Object.freeze(['--sandbox', 'workspace-write']);
 /** Everything is allowed, as Claude Code's EVERYTHING. */
 const CODEX_EVERYTHING = Object.freeze(['--dangerously-bypass-approvals-and-sandbox']);
+/** Codex's word for a prompt that comes as its input. */
+const CODEX_FROM_INPUT = '-';
+/**
+ * The longest prompt that goes on a command line. Windows takes 32,767 characters, of which PowerShell's encoding leaves about
+ * 12,000, and npm's codex.cmd takes 8,191; quoting takes some of it too.
+ */
+const MAX_PROMPT_CHARS = 6000;
+/** The shells the host can give a run's input in (C#'s RunInput): those on this computer. */
+const TAKES_INPUT = Object.freeze([PROFILE_ICON.powerShell, PROFILE_ICON.cmd, PROFILE_ICON.bash, PROFILE_ICON.wsl]);
+
+/**
+ * What an agent run out of sight reads as its input: the prompt, whole, when it's too long for a command line (agentCommand
+ * then leaves it out), else null. A server's run has only its command line.
+ * @param {string} prompt
+ * @param {string} [shell] a profile's icon
+ */
+export const agentInput = (prompt, shell) => (prompt.trim().length > MAX_PROMPT_CHARS && TAKES_INPUT.some(s => s === shell) ? prompt.trim() : null);
+
 /** What stands in for a percent sign in a prompt for Codex (codexPrompt). */
 const WIDE_PERCENT = '\uFF05';
 
@@ -99,17 +117,18 @@ function promptFor(prompt, shell, typed) {
  * @param {{ kind?: string, shell?: string, changes?: boolean, all?: boolean, json?: boolean, ask?: boolean, review?: boolean,
  *   keep?: boolean, resume?: string | null, reads?: string | null }} options
  *   kind: the agent (AGENT_KIND), Claude Code when not said. json: the answer comes as one result, to read; else as text, for a
- *   terminal someone may look at. ask: what it may not do it asks the user, through the host (Claude Code only). all: with
+ *   terminal someone may look at; a long prompt is then left out, for the run's input (agentInput). ask: what it may not do it asks the user, through the host (Claude Code only). all: with
  *   changes, it may do anything without asking. review: it reads and looks at what changed, and changes nothing. keep: its
  *   session is kept, to go on from later. resume: the session it goes on from (what its earlier result said, readResult), kept on.
  *   reads: a folder it may read besides its own (a task's attached files).
  */
 export function agentCommand(prompt, { kind = AGENT_KIND.claude, shell, changes = false, all = false, json = false, ask = false, review = false, keep = false, resume = null, reads = null }) {
   const session = sessionId(resume);
-  if (kind === AGENT_KIND.codex) return commandLine(codexWords(prompt, { changes, all, json, review, keep, session }), shell);
+  const fed = json && agentInput(prompt, shell) !== null;
+  if (kind === AGENT_KIND.codex) return commandLine(codexWords(fed ? CODEX_FROM_INPUT : codexPrompt(prompt), { changes, all, json, review, keep, session }), shell);
   const allowed = review ? REVIEW : !changes ? READ_ONLY : all ? EVERYTHING : ask ? CHANGES : CHANGES_UNASKED;
   const kept = session ? [RESUME, session] : keep ? [] : [NO_SESSION];
-  const words = [AGENT_COMMAND, '--print', promptFor(prompt, shell, !json), ...readsToo(kind, reads), ...(json ? ['--output-format', 'json'] : []), ...allowed, NO_SERVERS, ...kept, ...(ask ? [] : NOBODY_ASKS)];
+  const words = [AGENT_COMMAND, '--print', ...(fed ? [] : [promptFor(prompt, shell, !json)]), ...readsToo(kind, reads), ...(json ? ['--output-format', 'json'] : []), ...allowed, NO_SERVERS, ...kept, ...(ask ? [] : NOBODY_ASKS)];
   return commandLine(words, shell);
 }
 
@@ -121,17 +140,17 @@ const sessionId = id => (typeof id === 'string' && /^[\w-]{1,80}$/.test(id) ? id
 
 /**
  * Codex's words for a prompt. Without a conversation it asks nobody: its sandbox is what it may do.
- * @param {string} prompt
+ * @param {string} prompt as it can be handed it
  * @param {{ changes: boolean, all: boolean, json: boolean, review: boolean, keep: boolean, session: string | null }} options
  */
 function codexWords(prompt, { changes, all, json, review, keep, session }) {
   const flags = [CODEX_ANYWHERE, ...(json ? [CODEX_JSON] : [])];
   if (session) {
     const sandbox = review || !changes ? CODEX_RESUME_READ_ONLY : all ? CODEX_EVERYTHING : CODEX_RESUME_CHANGES;
-    return [...CODEX_RUN, CODEX_RESUME, ...flags, ...sandbox, session, codexPrompt(prompt)];
+    return [...CODEX_RUN, CODEX_RESUME, ...flags, ...sandbox, session, prompt];
   }
   const sandbox = review || !changes ? CODEX_READ_ONLY : all ? CODEX_EVERYTHING : CODEX_CHANGES;
-  return [...CODEX_RUN, ...flags, ...(keep ? [] : [CODEX_NO_SESSION]), ...sandbox, codexPrompt(prompt)];
+  return [...CODEX_RUN, ...flags, ...(keep ? [] : [CODEX_NO_SESSION]), ...sandbox, prompt];
 }
 
 /**

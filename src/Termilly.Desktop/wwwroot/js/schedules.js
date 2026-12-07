@@ -11,7 +11,7 @@ import { state, emit, on, persist, newId, EVENTS } from './store.js';
 import { allSnippets, fill, missingValues } from './snippets.js';
 import { windowInFront } from './windowshown.js';
 import { lastOutput } from './commands.js';
-import { agentCommand, readResult, noticeOf } from './agentcli.js';
+import { agentCommand, agentInput, readResult, noticeOf } from './agentcli.js';
 import { saveReport } from './schedulesave.js';
 import { addScheduleNote } from './inbox.js';
 import { plainText } from './schedulereport.js';
@@ -227,7 +227,8 @@ function place(going) {
   const { run, schedule, command } = going;
   if (isOutOfSight(schedule)) {
     const cwd = schedule.cwd || null;
-    send(PAGE.scheduleRun, { runId: run.id, profile: schedule.profile, cwd, command, limitSeconds: schedule.limitMinutes * MINUTE_S });
+    const input = schedule.what === WHAT.agent ? agentInput(schedule.prompt, shellOf(schedule)) : null;
+    send(PAGE.scheduleRun, { runId: run.id, profile: schedule.profile, cwd, command, limitSeconds: schedule.limitMinutes * MINUTE_S, input });
   } else if (schedule.where === WHERE.fresh) {
     going.tab = runInNewTerminal(schedule, command, withoutMarks);
   } else {

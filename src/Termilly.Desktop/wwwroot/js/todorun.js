@@ -13,7 +13,7 @@ import { PROFILE_SOURCE, PROFILE_ICON, AGENT_KIND } from './constants.js';
 import { quoteArg } from './quoting.js';
 import { addApiMethods } from './api.js';
 import { askUser, endAsking } from './todoask.js';
-import { agentCommand, readResult } from './agentcli.js';
+import { agentCommand, agentInput, readResult } from './agentcli.js';
 import { plainText } from './schedulereport.js';
 import { findTask, releaseClosed } from './todo.js';
 
@@ -74,9 +74,10 @@ export function runHidden({ taskId, line, role, kind, place, prompt, keep = fals
   // A shell on this computer reaches Termilly's pipe, so Claude Code there can ask the user. A reviewer has nothing to ask for.
   const ask = !review && kind === AGENT_KIND.claude && sourceOf(profile) === PROFILE_SOURCE.local;
   const all = !ask && state.todo.allowAll === true;
-  const agent = agentCommand(prompt, { kind, shell: profile.shellIcon ?? profile.icon, changes: !review, all, json: true, ask, review, keep, resume, reads });
+  const shell = profile.shellIcon ?? profile.icon;
+  const agent = agentCommand(prompt, { kind, shell, changes: !review, all, json: true, ask, review, keep, resume, reads });
   going.set(id, { taskId, line, role, kind, resumed: !!resume });
-  send(PAGE.scheduleRun, { runId: id, profile: profile.id, cwd: folder, command: place.server ? loginShell(agent) : agent, limitSeconds: LIMIT_SECONDS, ask });
+  send(PAGE.scheduleRun, { runId: id, profile: profile.id, cwd: folder, command: place.server ? loginShell(agent) : agent, limitSeconds: LIMIT_SECONDS, ask, input: agentInput(prompt, shell) });
   return id;
 }
 

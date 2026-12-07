@@ -10,7 +10,7 @@ import { state, newId, tabTitle, lastFolderOf, wsById, isSsh, defaultProfile, in
 import { PROFILE_SOURCE } from './constants.js';
 import { agentKind } from './agentkinds.js';
 import { addApiMethods } from './api.js';
-import { agentCommand, readResult } from './agentcli.js';
+import { agentCommand, agentInput, readResult } from './agentcli.js';
 import { plainText } from './schedulereport.js';
 import { showToast } from './toasts.js';
 import { SECOND_MS } from './util.js';
@@ -24,7 +24,7 @@ const LEAD = 'Another coding agent working in this folder asks you this. Nobody 
 
 /**
  * The asks going, by run: what settles each.
- * @type {Map<string, { kind: string, at: number, resolve: (answer: { agent: string, answer: string, seconds: number }) => void, reject: (why: Error) => void }>}
+ * @type {Map<string, { kind: string, at: number, limitSeconds: number, resolve: (answer: { agent: string, answer: string, seconds: number }) => void, reject: (why: Error) => void }>}
  */
 const asking = new Map();
 
@@ -74,15 +74,16 @@ function askAgent({ agent, question, from }) {
 /**
  * Runs an agent once out of sight in a folder, read-only and with no session, and gives its answer (the Git
  * window's Ask an agent asks this way too).
- * @param {{ kind: string, folder: string, profile: SessionProfile, prompt: string }} ask
+ * @param {{ kind: string, folder: string, profile: SessionProfile, prompt: string, limitSeconds?: number }} ask limitSeconds: how long it may take
  * @returns {Promise<{ agent: string, answer: string, seconds: number }>}
  */
-export function askOutOfSight({ kind, folder, profile, prompt }) {
+export function askOutOfSight({ kind, folder, profile, prompt, limitSeconds = LIMIT_SECONDS }) {
   const id = newId('q');
-  const command = agentCommand(prompt, { kind, shell: profile.shellIcon ?? profile.icon, json: true });
+  const shell = profile.shellIcon ?? profile.icon;
+  const command = agentCommand(prompt, { kind, shell, json: true });
   return new Promise((resolve, reject) => {
-    asking.set(id, { kind, at: Date.now(), resolve, reject });
-    send(PAGE.scheduleRun, { runId: id, profile: profile.id, cwd: folder, command, limitSeconds: LIMIT_SECONDS, ask: false });
+    asking.set(id, { kind, at: Date.now(), limitSeconds, resolve, reject });
+    send(PAGE.scheduleRun, { runId: id, profile: profile.id, cwd: folder, command, limitSeconds, ask: false, input: agentInput(prompt, shell) });
   });
 }
 
@@ -93,7 +94,7 @@ onHost(HOST.scheduleEnded, async m => {
   asking.delete(id);
   send(PAGE.scheduleForget, { runIds: [id] });
   const name = agentKind(ask.kind).name;
-  if (m.stopped) return void ask.reject(new Error(`${name} took longer than ${LIMIT_SECONDS} seconds and was stopped. Ask something smaller, or open a terminal for it.`));
+  if (m.stopped) return void ask.reject(new Error(`${name} took longer than ${ask.limitSeconds} seconds and was stopped. Ask something smaller, or open a terminal for it.`));
   const text = await plainText(m.tail ?? '');
   const result = m.error ? null : readResult(text, ask.kind);
   if (!result || result.errored) {

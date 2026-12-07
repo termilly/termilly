@@ -41,6 +41,8 @@ const ASKING = 'Asking';
 const MERGING_BOX = 'mc-merging';
 /** Lines of the file shown to the agent before and after the conflict. */
 const AROUND = 12;
+/** The longest the agent may take: a big conflict's lines take it minutes to write. */
+const ASK_SECONDS = 300;
 
 /** The merge under way in the repository shown, or null. */
 const mergeNow = () => /** @type {MergeState | null} */ (gw.repo?.merge ?? null);
@@ -126,7 +128,7 @@ async function askAgent() {
   asking = true;
   showMergeBar();
   try {
-    const { agent, answer } = await askOutOfSight({ kind, folder: repoNow().root, profile, prompt: promptFor(conflict) });
+    const { agent, answer } = await askOutOfSight({ kind, folder: repoNow().root, profile, prompt: promptFor(conflict), limitSeconds: ASK_SECONDS });
     const { why, lines } = readSuggestion(answer);
     // Shown only over the file it was asked about: another one opened meanwhile isn't changed by it.
     if (conflictView.file === asked) suggest({ conflict, agent, why, lines });
