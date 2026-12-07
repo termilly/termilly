@@ -18,7 +18,11 @@ import { request } from './host.js';
  * A commit in full: its message, people, parents and files (a very big commit's first ones, uncounted: totalFiles
  * says how many it has).
  * @typedef {{ hash: string, message: string, author: string, committer: string, authorDate: string,
- *   parents: string[], files: CommitFile[], totalFiles: number, counted: boolean }} CommitDetail
+ *   parents: string[], files: CommitFile[], totalFiles: number, counted: boolean, since?: string }} CommitDetail
+ */
+/**
+ * A commit the window opens at; with `since`, everything from that commit to this one, under `title`.
+ * @typedef {{ hash: string, since?: string, title?: string }} ShownChange
  */
 /**
  * A changed file's row: which list it's in (staged, unstaged, untracked), and whether it's in conflict.

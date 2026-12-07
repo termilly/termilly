@@ -135,6 +135,74 @@ public sealed class TeamGitTests : IDisposable
     }
 
     [Fact]
+    public async Task What_a_task_changed_is_read_from_where_its_branch_left_the_team_branch()
+    {
+        var landing = _git.StartTeamBranch(Repo, "team/x", "main");
+        var before = Git(landing, "rev-parse", "HEAD");
+        var folder = Task("team/x-1", "one.txt");
+        File.WriteAllText(Path.Combine(folder, "š.txt"), "a\nb\n");
+        Git(folder, "add", ".");
+        Git(folder, "commit", "-q", "-m", "more");
+        Task("team/x-2", "two.txt");
+        Assert.True((await _git.LandAsync(landing, "team/x-2", "#2", "")).Ok); // the team branch moved on meanwhile
+
+        var work = _git.WorkOf(landing, "team/x", Git(folder, "rev-parse", "HEAD"));
+
+        Assert.Equal((before, 2, new ChangeCount(2, 3, 0)), (work.From, work.Commits, work.Total));
+        Assert.Equal([new TaskFile("one.txt", 1, 0), new TaskFile("š.txt", 2, 0)], work.Files);
+    }
+
+    [Fact]
+    public async Task A_landing_says_its_merge_which_takes_the_task_back_out()
+    {
+        var landing = _git.StartTeamBranch(Repo, "team/x", "main");
+        var before = Git(landing, "rev-parse", "HEAD");
+        Task("team/x-1", "one.txt");
+
+        var first = await _git.LandAsync(landing, "team/x-1", "#1", "");
+        Assert.Equal(new TaskMerge(before, Git(landing, "rev-parse", "HEAD")), first.Merge);
+        var task = Git(Repo, "rev-parse", "team/x-1");
+        Assert.True(_git.HasCommit(landing, first.Merge!.Commit, task));
+        Assert.False(_git.HasCommit(landing, before, task));
+
+        new TeamFinishGit(TestServices.Git, TestServices.Runner, TestServices.GitRunner, null!).UndoMergeCommit(landing, first.Merge.Before, first.Merge.Commit);
+        Assert.False(File.Exists(Path.Combine(landing, "one.txt")));
+    }
+
+    [Fact]
+    public async Task A_landing_cut_off_after_its_merge_is_that_merge_when_tried_again()
+    {
+        var landing = _git.StartTeamBranch(Repo, "team/x", "main");
+        var before = Git(landing, "rev-parse", "HEAD");
+        Task("team/x-1", "one.txt");
+        var commit = Git(Repo, "rev-parse", "team/x-1");
+        var first = await _git.LandAsync(landing, commit, "#1", "");
+
+        Assert.Equal((before, 1, 1), (_git.WorkOf(landing, "team/x", commit).From, _git.WorkOf(landing, "team/x", commit).Commits, _git.WorkOf(landing, "team/x", commit).Total.Files));
+        var again = await _git.LandAsync(landing, commit, "#1", "");
+        Assert.Equal((first.Merge, first.Changes), (again.Merge, again.Changes));
+
+        Assert.False((await _git.LandAsync(landing, commit, "#2", "exit 1")).Ok);
+        Assert.Equal(first.Merge!.Commit, Git(landing, "rev-parse", "HEAD")); // another task with the same commit leaves #1's merge in
+        Assert.False((await _git.LandAsync(landing, commit, "#1", "exit 1")).Ok);
+        Assert.Equal(before, Git(landing, "rev-parse", "HEAD")); // the check failed: the merge is out again
+    }
+
+    [Fact]
+    public void A_removed_task_worktree_opens_again_on_its_branch_and_one_still_there_stays()
+    {
+        _git.StartTeamBranch(Repo, "team/x", "main");
+        var folder = Task("team/x-1", "one.txt");
+        Assert.Equal(folder, _git.ReopenTaskWorktree(Repo, "team/x-1"));
+        _git.RemoveWorktree(Repo, folder);
+
+        Assert.Equal(folder, _git.ReopenTaskWorktree(Repo, "team/x-1"));
+
+        Assert.True(File.Exists(Path.Combine(folder, "one.txt")));
+        Assert.Equal("team/x-1", _git.CurrentBranch(folder));
+    }
+
+    [Fact]
     public void A_landed_task_worktree_is_removed_and_its_branch_kept()
     {
         _git.StartTeamBranch(Repo, "team/x", "main");

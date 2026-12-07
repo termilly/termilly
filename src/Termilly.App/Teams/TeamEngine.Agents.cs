@@ -9,7 +9,8 @@ namespace Termilly.Desktop.Teams;
 internal sealed record PlannedTask(string Title, string Details, IReadOnlyList<int> After, bool Design, string DoneWhen = "", IReadOnlyList<string>? Files = null);
 
 /// <summary>What a plan says besides its tasks and approach: what it leaves out, and what it asks you first.</summary>
-internal sealed record PlanExtras(IReadOnlyList<string> LeftOut, IReadOnlyList<PlanQuestion> Questions)
+/// <param name="Short">The approach in two sentences.</param>
+internal sealed record PlanExtras(IReadOnlyList<string> LeftOut, IReadOnlyList<PlanQuestion> Questions, string Short = "")
 {
     public static readonly PlanExtras None = new([], []);
 }
@@ -22,6 +23,10 @@ internal sealed partial class TeamEngine
 {
     /// <summary>How many of the latest messages the board shows.</summary>
     private const int BoardMessages = 8;
+    /// <summary>The goal in one line, at most: it's centred on the planning page.</summary>
+    private const int GoalLineLength = 140;
+    /// <summary>The approach in two sentences, at most.</summary>
+    private const int PlanShortLength = 300;
 
     /// <summary>The words report_task takes for a task's outcome.</summary>
     public static class Outcomes
@@ -53,6 +58,30 @@ internal sealed partial class TeamEngine
         return b.ToString().TrimEnd();
     });
 
+    /// <summary>The goal in one line, before the Orchestrator reads any code: you read it while it plans, and over the plan.</summary>
+    public string SummarizeGoal(string pane, string line) => AsMember(pane, TeamRoles.Orchestrator, (run, _) =>
+    {
+        if (run.State is not (RunStates.Planning or RunStates.PlanReady))
+        {
+            throw new TeamRuleException("The plan is already approved.");
+        }
+        var said = Shortened(line, GoalLineLength);
+        run.GoalLine = said.Length > 0 ? said : throw new TeamRuleException("Say the goal in one line.");
+        return "The user reads it now. Read the code you need, then call propose_plan.";
+    });
+
+    /// <summary>A text on one line, cut after a whole word when it's longer than its place on the page has room for.</summary>
+    private static string Shortened(string text, int longest)
+    {
+        var line = string.Join(' ', text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+        if (line.Length <= longest)
+        {
+            return line;
+        }
+        var space = line.LastIndexOf(' ', longest - 1);
+        return line[..(space > 0 ? space : longest - 1)].TrimEnd('.', ',', ';', ':') + "…";
+    }
+
     /// <summary>The Orchestrator's plan: it replaces any plan not started yet, and waits for your OK.</summary>
     public string ProposePlan(string pane, IReadOnlyList<PlannedTask> tasks, string note, PlanExtras? extras = null) => AsMember(pane, TeamRoles.Orchestrator, (run, member) =>
     {
@@ -73,6 +102,7 @@ internal sealed partial class TeamEngine
             run.Tasks.Add(new RunTask { Number = i + 1, Title = t.Title.Trim(), Details = t.Details.Trim(), DoneWhen = t.DoneWhen.Trim(), Files = t.Files ?? [], After = after, Role = t.Design ? TeamRoles.Designer : TeamRoles.Builder });
         }
         run.PlanNote = note.Trim();
+        run.PlanShort = Shortened((extras ?? PlanExtras.None).Short, PlanShortLength);
         run.PlanLeftOut = (extras ?? PlanExtras.None).LeftOut;
         run.PlanQuestions = [.. (extras ?? PlanExtras.None).Questions.Select(q => q with { Answer = null })];
         run.State = RunStates.PlanReady;
@@ -96,6 +126,7 @@ internal sealed partial class TeamEngine
                 // The commit as git names it on this task's branch: a branch name or a commit elsewhere isn't one.
                 var resolved = task.Folder is { } folder && commit.Trim().Length > 0 ? git.CommitOnBranch(folder, task.Branch ?? "", commit.Trim()) : null;
                 TaskFlow.Done(task, resolved ?? throw new TeamRuleException($"\"{commit}\" isn't a commit on your branch {task.Branch}: commit your work, then report its hash."), summary);
+                task.BuiltBy = member.Name;
                 Say(run, member.Id, orchestrator?.Id ?? TeamParties.Termilly, MessageKinds.Report, $"#{task.Number} done, {task.Commit}");
                 if (task.Role == TeamRoles.Designer)
                 {

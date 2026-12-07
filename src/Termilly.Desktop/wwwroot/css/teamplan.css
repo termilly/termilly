@@ -15,7 +15,6 @@
 .tm-pone b { color: var(--text-strong); font-size: 13px; font-weight: 600; }
 .tm-pone-who { margin-top: 2px; color: var(--muted); font-size: 12.5px; }
 .tm-pone :is(.tm-pdone, .tm-pfiles) { margin-left: 0; }
-.tm-pappr { color: var(--text); font-size: 12.5px; line-height: 1.5; }
 .tm-pfacts { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 8px; margin-top: 14px; }
 .tm-pfacts .tm-stat { display: grid; grid-template-columns: auto 1fr; column-gap: 8px; align-items: center; }
 .tm-pfacts .tm-stat .ic { grid-row: span 2; color: var(--muted); }
@@ -53,3 +52,14 @@
 .tm-pcard-tasks div { display: flex; gap: 6px; }
 .tm-pcard-tasks i { color: var(--muted); font-style: normal; }
 .tm-pcard-more { color: var(--muted); font-size: 11.5px; }
+
+/* The goal and the approach in short, each with its whole text in a box (js/teamshort.js, research/mockups/team-pages 2A). */
+.tm-short { color: var(--text); font-size: 13.5px; line-height: 1.55; overflow-wrap: anywhere; }
+.tm-fold { margin-top: 8px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--raised); }
+.tm-fold-head { display: flex; align-items: center; gap: 6px; width: 100%; height: 32px; padding: 0 10px; color: var(--text); font-size: 12.5px; text-align: left; }
+.tm-plan .tm-fold-head .ic svg { display: block; width: 12px; height: 12px; }
+.tm-fold-n { margin-left: auto; overflow: hidden; color: var(--muted); font-size: 11.5px; text-overflow: ellipsis; white-space: nowrap; }
+/* The goal's own headings are small here: the page has its headings already. */
+:is(.tm-fold-body, .tm-wait-goal).gh-md :is(h1, h2, h3, h4, h5, h6) { margin: 12px 0 4px; padding: 0; border: 0; font-size: 14px; }
+:is(.tm-fold-body, .tm-wait-goal).gh-md > :first-child { margin-top: 0; }
+.tm-fold-body.gh-md { max-height: 240px; overflow-y: auto; padding: 10px 14px; border-top: 1px solid var(--border); line-height: 1.55; scrollbar-width: thin; }

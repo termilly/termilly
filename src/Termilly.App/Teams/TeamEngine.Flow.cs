@@ -247,19 +247,6 @@ internal sealed partial class TeamEngine
         Launch(run, reviewer, task.Folder ?? run.Folder, TeamBriefs.Reviewer(run, task), readOnly: true);
     }
 
-    /// <summary>Approved: Land waits for you, or happens now when the team doesn't ask.</summary>
-    private void Approved(TeamRun run, RunTask task)
-    {
-        if (run.Team.Asks.Land)
-        {
-            Ask(run, InboxKinds.Land, task.Number, Find(run, TeamRoles.Reviewer)?.Id ?? TeamParties.Termilly, $"#{task.Number} {task.Title} is approved. Accept it into the team branch?");
-        }
-        else if (!IsStuck(run))
-        {
-            _ = LandAsync(run.Id, task.Number);
-        }
-    }
-
     /// <summary>
     /// Every task is accepted and the goal looks met: the summary is kept with Termilly's numbers, and you finish the
     /// run from it; or it closes when the team doesn't ask.

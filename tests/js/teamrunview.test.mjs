@@ -41,8 +41,8 @@ test('a run whose window shut is drawn in the page view again', () => {
   assert.equal(viewOf('a'), viewOf('page'));
 });
 
-test('before a run starts there is one view and no switch: Line while it plans, the plan while it waits for you', () => {
-  assert.equal(viewBeforeStart({ state: 'planning' }, false), RUN_VIEW.line);
+test('before a run starts there is one view and no switch: Planning while it plans, the plan while it waits for you', () => {
+  assert.equal(viewBeforeStart({ state: 'planning' }, false), RUN_VIEW.planning);
   assert.equal(viewBeforeStart({ state: 'plan-ready' }, true), RUN_VIEW.plan);
   assert.equal(viewBeforeStart({ state: 'running' }, false), null, 'started: Map, Line and Summary to pick from, as before');
   assert.equal(viewBeforeStart({ state: 'paused' }, false), null);

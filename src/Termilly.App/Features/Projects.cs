@@ -124,12 +124,12 @@ internal sealed class GitHandler(
         {
             var maxBytes = settings.Current.Changes.MaxFileKb * (long)BytesPerKb;
             Answer(m.RequestId, m.Remote, action: false,
-                git => GitView.Diff(git.CheckRoot(m.Root), new GitDiffTarget(m.Path ?? "", m.OldPath, m.Side ?? "", m.Hash), maxBytes, git));
+                git => GitView.Diff(git.CheckRoot(m.Root), new GitDiffTarget(m.Path ?? "", m.OldPath, m.Side ?? "", m.Hash, m.Since), maxBytes, git));
         });
         router.On<FromPage.GitViewLog>(m => Answer(m.RequestId, m.Remote, action: false,
             git => GitView.Log(git.CheckRoot(m.Root), m.Skip, m.Limit, m.Ref, git, m.All, m.Path)));
         router.On<FromPage.GitViewCommit>(m => Answer(m.RequestId, m.Remote, action: false,
-            git => GitView.Commit(git.CheckRoot(m.Root), m.Hash ?? "", git)));
+            git => GitView.Commit(git.CheckRoot(m.Root), m.Hash ?? "", git, m.Since)));
         router.On<FromPage.GitViewSearch>(m => Answer(m.RequestId, m.Remote, action: false,
             git => GitSearch.Search(git.CheckRoot(m.Root), m.Query, git)));
         router.On<FromPage.GitViewSearchCode>(m => Answer(m.RequestId, m.Remote, action: false,

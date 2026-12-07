@@ -386,13 +386,14 @@ step('approved in the notification center, the plan leaves it and the page; a ta
   await press('Approve', INBOX);
   await app.waitFor(`${PAGE} .tm-ask`, { gone: true, ...WAIT });
   await until(planRows, n => n === 0, 'the approved plan stayed in the notification center');
-  // Accept waits on you: the page says so in its chip, and shows no card for it in the main window.
+  // Accept waits on you: the page says so in its chip and has the task's card; the rest is in the notification center.
   await untilRun(r => r.tasks[0] === 'approved', 'task 1 was not approved');
   await app.waitFor(`${PAGE} .tm-chip-needs`, { text: '1 needs you', ...WAIT });
-  assert.equal(await count(`${PAGE} .tm-ask`), 0, 'in the main window only the plan shows on the page');
+  assert.equal(await count(`${PAGE} .tm-accept`), 1, 'the task to accept has no card on the page');
+  assert.equal(await count(`${PAGE} .tm-ask`), 0, 'in the main window only the plan and a task to accept show on the page');
   assert.ok(await count(`${PAGE} .tm-act`) > 0, 'Activity lists what was said');
   await app.click(`${PAGE} .tm-chip-needs`);
-  await app.waitFor(`${INBOX} .inbox-team-row`, { text: '#1 Write task one is approved' });
+  await app.waitFor(`${INBOX} .inbox-team-row`, { text: '#1 Write task one' });
   await app.screenshot('needs-you');
 });
 
@@ -508,10 +509,10 @@ step('in a window of its own the page shows what waits on you, and Accept there 
   await until(away, is => is === true, 'the page did not go out into its window');
   await until(() => app.eval(t => t.$('.team-page').ownerDocument.body.classList.contains('detached-window')), is => is === true, 'the page is not in its window');
   await until(area, a => !a.inFront && a.layer === 'visible', 'the terminals did not show again in the main window');
-  await app.waitFor(`${PAGE} .tm-ask`, { text: '#2 Write task two is approved', ...WAIT });
+  await app.waitFor(`${PAGE} .tm-accept`, { text: 'Accept #2', ...WAIT });
   assert.equal(await count(`${PAGE} .tm-chip-needs, ${PAGE} [data-tm="ownWindow"]`), 0);
   await app.screenshot('own-window');
-  await press('Accept');
+  await press('Accept #2');
   await untilRun(r => r.tasks[1] === 'landed', 'task 2 was not accepted');
   // Its bar is the window's title bar: drawn again as the run changes, it keeps the window's own buttons.
   assert.equal(await count(`${PAGE} .tm-top .window-controls [data-window="close"]`), 1, 'the window lost its Close');

@@ -1,6 +1,7 @@
 // @ts-check
 // The plan before a run starts (research/mockups/team-plan, 2A): while it waits for you, the run's page shows it in
-// full in place of the Map (js/teamrun.js): the goal, how the Orchestrator would do it, what Termilly knows (team,
+// place of the Map (js/teamrun.js): the goal and how the Orchestrator would do it, each in short with the whole text in
+// a box (js/teamshort.js), what Termilly knows (team,
 // branch, check, cost limit), each task with Done when and its files, what's left out and its questions for you, then
 // a change to send, Abort and Approve the plan (js/teamplanact.js). The notification center's card (js/teaminbox.js) is the
 // short form.
@@ -8,6 +9,7 @@
 import { escapeHtml, ICONS } from './ui.js';
 import { TEAM_ACTION, TEAM_ROLE } from './constants.js';
 import { iconHtml, TEAM_ICON } from './teamviews.js';
+import { foldHtml, shortApproach, goalSize, paragraphsOf, FOLD } from './teamshort.js';
 
 /** Clicks in the plan the page keeps itself: a choice picked for one of its questions. */
 export const PLAN_ACT = Object.freeze({ pick: 'planPick', fromTodo: 'fromTodo' });
@@ -89,6 +91,26 @@ export function goalBesidesTitle(run) {
   return (said && rest.join('\n').trim()) || run.goal.trim();
 }
 
+/**
+ * The goal in the Orchestrator's one line (in a run without one, its first line), then all of it in a closed box.
+ * @param {import('./teamstate.js').TeamRun} run
+ */
+function goalHtml(run) {
+  const line = run.goalLine || goalBesidesTitle(run).split('\n')[0].trim().replace(/:$/, '');
+  // A goal of one line is all there: no box with the same line in it.
+  const whole = line === run.goal.trim() ? '' : foldHtml(run.id, { fold: FOLD.goal, label: 'The whole goal', size: goalSize(run), text: run.goal });
+  return `${labHtml('The goal')}<div class="tm-short">${escapeHtml(line)}</div>${whole}`;
+}
+
+/** How the Orchestrator would do it, in two sentences, then all of it in a closed box. @param {import('./teamstate.js').TeamRun} run */
+function approachHtml(run) {
+  const note = run.planNote.trim();
+  const short = shortApproach(run);
+  if (!short) return '';
+  const whole = !note || note === short ? '' : foldHtml(run.id, { fold: FOLD.approach, label: 'The whole approach', size: paragraphsOf(note), text: note });
+  return `${labHtml('How the Orchestrator would do it')}<div class="tm-short">${escapeHtml(short)}</div>${whole}`;
+}
+
 /** Text compared without its spacing: the host may put a task's title and description on one line. @param {string} s */
 const flat = s => s.replace(/\s+/g, ' ').trim();
 
@@ -157,9 +179,9 @@ export function planViewHtml(run, item, draftOf, from = null) {
   const leftOut = run.planLeftOut ?? [];
   const id = escapeHtml(item.id);
   return `<div class="tm-plan"><div class="tm-plan-main">
-    ${labHtml('The goal')}<div class="tm-sum-goal">${escapeHtml(goalBesidesTitle(run))}</div>
+    ${goalHtml(run)}
     ${from ? fromHtml(from.link) : ''}
-    ${run.planNote ? `${labHtml('How the Orchestrator would do it')}<div class="tm-pappr">${escapeHtml(run.planNote)}</div>` : ''}
+    ${approachHtml(run)}
     ${factsHtml(run)}
     ${labHtml('The tasks', howMany(run))}${wholeGoalTask(run) ? oneTaskHtml(run) : run.tasks.map(taskHtml).join('')}
     ${leftOut.length ? `${labHtml('Not in this plan')}<div class="tm-pout">${leftOut.map(o => `<div>${iconHtml(ICONS.cross)}${escapeHtml(o)}</div>`).join('')}</div>` : ''}

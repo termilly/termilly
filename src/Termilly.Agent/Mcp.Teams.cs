@@ -12,6 +12,7 @@ internal static partial class Mcp
     private static class TeamToolNames
     {
         public const string ReadBoard = "read_board";
+        public const string SummarizeGoal = "summarize_goal";
         public const string ProposePlan = "propose_plan";
         public const string ReportTask = "report_task";
         public const string AnswerBuilder = "answer_builder";
@@ -26,6 +27,7 @@ internal static partial class Mcp
     private static readonly Dictionary<string, string> TeamToolMethods = new()
     {
         [TeamToolNames.ReadBoard] = ApiMethods.TeamBoard,
+        [TeamToolNames.SummarizeGoal] = ApiMethods.TeamGoalLine,
         [TeamToolNames.ProposePlan] = ApiMethods.TeamPlan,
         [TeamToolNames.ReportTask] = ApiMethods.TeamReport,
         [TeamToolNames.AnswerBuilder] = ApiMethods.TeamAnswer,
@@ -51,7 +53,8 @@ internal static partial class Mcp
         task[ApiFields.After] = ListOf(Types.Integer, "Numbers of earlier tasks (from 1) that must be accepted first");
         var question = Properties((ApiFields.Question, Types.String, "The question"), (ApiFields.Recommended, Types.String, "Your recommendation, one of the choices"));
         question[ApiFields.Choices] = ListOf(Types.String, "The answers to pick from");
-        var plan = Properties((ApiFields.Note, Types.String, "How you'd do it: the approach, in a few sentences"));
+        var plan = Properties((ApiFields.Note, Types.String, "How you'd do it: the whole approach"),
+            (ApiFields.Short, Types.String, "The same in two sentences, 300 characters at most: the user reads it first"));
         plan[ApiFields.Plan] = new JsonObject
         {
             [Keys.Type] = Types.Array,
@@ -89,10 +92,12 @@ internal static partial class Mcp
     private static IEnumerable<JsonNode> TeamTools()
     {
         yield return Tool(TeamToolNames.ReadBoard, "Shows your agent team: the goal, every task and its state, your task, what waits, and the latest messages.", Properties());
+        yield return Tool(TeamToolNames.SummarizeGoal, "Orchestrator: call it first, before you read any code. Says the goal in one short line, which the user reads while you plan and over the plan.",
+            Properties((ApiFields.Summary, Types.String, "What the team builds, in one line of plain words, 140 characters at most")), [ApiFields.Summary]);
         var plan = PlanSchema();
         yield return Tool(TeamToolNames.ProposePlan, "Orchestrator: proposes the plan for the goal. The user reads all of it and approves it (answering your questions); then Termilly starts each task when what it waits on is accepted.", plan, [ApiFields.Plan]);
         var report = Properties((ApiFields.Outcome, Types.String, "done, blocked or failed"), (ApiFields.Commit, Types.String, "The commit hash, for done"),
-            (ApiFields.Summary, Types.String, "What you did, or why it failed, in a line"), (ApiFields.Question, Types.String, "Your question, for blocked"),
+            (ApiFields.Summary, Types.String, "What you changed, in a sentence or two the user reads before accepting it; or why it failed"), (ApiFields.Question, Types.String, "Your question, for blocked"),
             (ApiFields.Recommended, Types.String, "For blocked: the choice you recommend, word for word"));
         report[ApiFields.Choices] = ListOf(Types.String, WholeChoices);
         yield return Tool(TeamToolNames.ReportTask, "Builder or Designer: reports on your task. done (with the commit: it goes to review), blocked (with your question, the answers you'd offer and the one you recommend: you wait for the answer) or failed (why).",

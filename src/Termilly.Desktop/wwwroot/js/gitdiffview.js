@@ -41,14 +41,14 @@ const sideLabel = item => (item.conflict ? CONFLICT_LABEL : /** @type {Record<st
 /**
  * A file's diff: staged, unstaged or untracked (Changes), or in a commit.
  * @param {ShownFile} item
- * @param {{ keepScroll?: boolean, inCommit?: string | null, find?: import('./gitwindowstate.js').Find | null }} [options]
+ * @param {{ keepScroll?: boolean, inCommit?: string | null, since?: string, find?: import('./gitwindowstate.js').Find | null }} [options]
  */
-export async function showFile(item, { keepScroll = false, inCommit = null, find: hit = null } = {}) {
+export async function showFile(item, { keepScroll = false, inCommit = null, since = undefined, find: hit = null } = {}) {
   // A conflicted file opens in the merge conflict resolver, unless it's a search's hit to show at its line.
   if (item.conflict && !inCommit && !hit) return ui.showConflict(item);
   if (!inCommit) useRight(false);
   gw.selection = inCommit ? gw.selection : { kind: ITEM.file, side: item.side, path: item.path };
-  const request = { root: repoNow().root, path: item.path, oldPath: item.oldPath ?? null, side: inCommit ? SIDE.commit : item.side, hash: inCommit };
+  const request = { root: repoNow().root, path: item.path, oldPath: item.oldPath ?? null, side: inCommit ? SIDE.commit : item.side, hash: inCommit, since };
   const scroll = keepScroll ? rightEl.querySelector(DIFF_SCROLL)?.scrollTop ?? 0 : 0;
   const target = inCommit ? rightEl.querySelector('.gw-commit-diff') : rightEl;
   if (!target) return;

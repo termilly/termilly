@@ -29,8 +29,6 @@ const TERMILLY = 'Termilly';
 const CHIP_LINGER_MS = 200;
 /** The run's goal over its Map and Line: it scrolls, and keeps its place through a redraw. */
 const INTRO_GOAL = 'tm-intro-goal';
-/** What Line says while the Orchestrator plans the run. */
-const PLANNING_TEXT = 'The Orchestrator is planning the run. The plan shows here when it\'s ready.';
 /** How many of the newest messages travel when the Map is drawn (the rest were seen on their way already). */
 const RECENT = 4;
 /** How long a message takes to travel its route (ms). */
@@ -119,20 +117,20 @@ const bracketHtml = review => `<div class="tm-bracket" style="left:${pct(review.
  */
 const reviewLabel = review => `<text class="tm-route-label" x="${pct((review.left + review.right) / 2)}" y="${pct(PLACE.row)}" dy="-8" text-anchor="middle">${reviewText(review)}</text>`;
 
-/** Your card. @param {import('./teammap.js').Point} at @param {boolean} youAsked something waits on you */
-const youCard = (at, youAsked) => `<div class="tm-node you st-${youAsked ? MEMBER_STATE.asking : MEMBER_STATE.waiting}" style="left:${pct(at[0])};top:${pct(at[1])};width:min(${CARD_MAX_PX}px, ${pct(PLACE.you * 2)})"><span class="tm-sq you">You</span><div class="tm-card-text"><div class="tm-card-name">You</div><div class="tm-card-doing">${youAsked ? 'Something needs you' : 'Nothing needs you'}</div></div></div>`;
+/** Your card. @param {import('./teammap.js').Point} at @param {string} youAsked what waits on you; empty when nothing does */
+const youCard = (at, youAsked) => `<div class="tm-node you st-${youAsked ? MEMBER_STATE.asking : MEMBER_STATE.waiting}" style="left:${pct(at[0])};top:${pct(at[1])};width:min(${CARD_MAX_PX}px, ${pct(PLACE.you * 2)})"><span class="tm-sq you">You</span><div class="tm-card-text"><div class="tm-card-name">You</div><div class="tm-card-doing">${escapeHtml(youAsked || 'Nothing needs you')}</div></div></div>`;
 
 /**
  * Draws the Map into `el`, and sends the messages that came since `seen` along their routes.
  * @param {HTMLElement} el
  * @param {import('./teamstate.js').TeamRun} run
  * @param {number} seen how many of the run's messages were drawn before
- * @param {boolean} youAsked something waits on you
+ * @param {string} youAsked what waits on you, as your card says it; empty when nothing does
  */
 export function drawMap(el, run, seen, youAsked) {
   const at = places(run.members);
   const hub = hubOf(run.members);
-  const drawn = routes(run.members, at, youAsked, run.tasks);
+  const drawn = routes(run.members, at, !!youAsked, run.tasks);
   const lines = drawn.lines.map(({ from, to, kind }) => `<line class="r-${kind}" x1="${pct(from[0])}" y1="${pct(from[1])}" x2="${pct(to[0])}" y2="${pct(to[1])}"/>`).join('');
   const near = drawn.reviews.filter(r => !r.bracket), apart = drawn.reviews.filter(r => r.bracket);
   // A row's cards share its width: everyone but the hub is in it.
@@ -253,16 +251,9 @@ export function drawLine(el, run) {
   }).join('');
   const last = run.messages.at(-1);
   const goalAt = goalScrolled(el, run);
-  el.innerHTML = `${introHtml(run)}${planningHtml(run)}<div class="tm-line">${columns}</div>${last ? `<div class="tm-now"><b>Now</b> ${escapeHtml(nameOf(run, last.from))} to ${escapeHtml(nameOf(run, last.to))}: ${escapeHtml(last.text)}</div>` : ''}`;
+  el.innerHTML = `${introHtml(run)}<div class="tm-line">${columns}</div>${last ? `<div class="tm-now"><b>Now</b> ${escapeHtml(nameOf(run, last.from))} to ${escapeHtml(nameOf(run, last.to))}: ${escapeHtml(last.text)}</div>` : ''}`;
   scrollGoal(el, goalAt);
 }
-
-/**
- * While the Orchestrator plans, Line is all there is, and empty: this says it works on the plan, which shows when ready.
- * @param {{ state: string }} run
- */
-const planningHtml = run => (run.state === RUN_STATE.planning
-  ? `<div class="tm-planning" role="status"><span class="busy-spin"></span>${PLANNING_TEXT}</div>` : '');
 
 /** What a task's state reads as. @param {string} state */
 export function stateWord(state) {
