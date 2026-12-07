@@ -12,6 +12,7 @@ internal static partial class Mcp
     private static class TeamToolNames
     {
         public const string ReadBoard = "read_board";
+        public const string ReadBrief = "read_brief";
         public const string SummarizeGoal = "summarize_goal";
         public const string ProposePlan = "propose_plan";
         public const string ReportTask = "report_task";
@@ -27,6 +28,7 @@ internal static partial class Mcp
     private static readonly Dictionary<string, string> TeamToolMethods = new()
     {
         [TeamToolNames.ReadBoard] = ApiMethods.TeamBoard,
+        [TeamToolNames.ReadBrief] = ApiMethods.TeamBrief,
         [TeamToolNames.SummarizeGoal] = ApiMethods.TeamGoalLine,
         [TeamToolNames.ProposePlan] = ApiMethods.TeamPlan,
         [TeamToolNames.ReportTask] = ApiMethods.TeamReport,
@@ -92,6 +94,8 @@ internal static partial class Mcp
     private static IEnumerable<JsonNode> TeamTools()
     {
         yield return Tool(TeamToolNames.ReadBoard, "Shows your agent team: the goal, every task and its state, your task, what waits, and the latest messages.", Properties());
+        yield return Tool(TeamToolNames.ReadBrief, "Gives what you were started on, whole: your role, the goal, your task and how to report. A long one comes in parts.",
+            Properties((ApiFields.Part, Types.Integer, "Which part, from 1 (default)")));
         yield return Tool(TeamToolNames.SummarizeGoal, "Orchestrator: call it first, before you read any code. Says the goal in one short line, which the user reads while you plan and over the plan.",
             Properties((ApiFields.Summary, Types.String, "What the team builds, in one line of plain words, 140 characters at most")), [ApiFields.Summary]);
         var plan = PlanSchema();

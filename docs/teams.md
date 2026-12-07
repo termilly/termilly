@@ -56,7 +56,9 @@ workspace; a run gives it a goal and a git repository, in the workspace it's sta
 - To do lists are kept by the host (`TodoLists`, `todo.tmw`) so a run can write its steps; the page still edits its copy
   and each list carries a rev so a save on its way can't undo a host change.
 - Members' tools (`src/Termilly.Agent/Mcp.Teams.cs`) are offered only in a member's terminal (`TERMILLY_TEAM`):
-  read_board, summarize_goal, propose_plan, report_task, answer_builder, pass_to_you, review_task, post_message, looks_done.
+  read_board, read_brief, summarize_goal, propose_plan, report_task, answer_builder, pass_to_you, review_task, post_message, looks_done.
+- A member's brief goes on its agent's command line only while it's short (`TeamEngine.Briefs.cs`): npm's `codex.cmd`
+  runs through cmd, which takes 8,191 characters. A longer one is read with read_brief, in parts.
 - Page (`wwwroot/js/team*.js`): each run has two workspaces of its own in `state.teamSpaces`, never in the sidebar and
   never saved: the shown terminals (lent to the run's page, `teampage.js`) and the hidden ones. `teamrows.js` lists runs
   in the sidebar, `teamstart.js` is the start page, `settings/teams.js` the teams in Settings.

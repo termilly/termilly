@@ -31,6 +31,7 @@ internal sealed class TeamApi(TeamEngine engine)
     private string Call(string method, string pane, JsonObject r) => method switch
     {
         ApiMethods.TeamBoard => engine.Board(pane),
+        ApiMethods.TeamBrief => engine.Brief(pane, r[ApiFields.Part].AsInt() ?? (int.TryParse(Text(r, ApiFields.Part), out var part) ? part : 1)),
         ApiMethods.TeamGoalLine => engine.SummarizeGoal(pane, Text(r, ApiFields.Summary)),
         ApiMethods.TeamPlan => engine.ProposePlan(pane, Plan(r), Text(r, ApiFields.Note), new PlanExtras(Lines(r, ApiFields.LeftOut), Questions(r), Text(r, ApiFields.Short))),
         ApiMethods.TeamReport => engine.Report(pane, Text(r, ApiFields.Outcome), Text(r, ApiFields.Commit), Text(r, ApiFields.Summary), Text(r, ApiFields.Question), Lines(r, ApiFields.Choices), Text(r, ApiFields.Recommended)),

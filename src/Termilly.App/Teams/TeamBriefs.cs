@@ -99,6 +99,11 @@ internal static class TeamBriefs
         return b.ToString();
     }
 
+    /// <summary>What a member starts on when its brief is too long for a command line: where to read it.</summary>
+    public static string ReadBrief(RunMember member) =>
+        $"You are {(member.Role == TeamRoles.Builder ? "a builder" : $"the {member.Name}")} in a Termilly agent team{(member.Task is { } n ? $", on task #{n}" : "")}. "
+        + $"Before anything else, call read_brief ({Tools}): it says what to do now. Read every part of it, then follow it.";
+
     /// <summary>Typed into a builder's terminal when its task comes back from review or landing.</summary>
     public static string SentBack(RunTask task) =>
         $"Task #{task.Number} came back: {task.Findings} Fix it, commit, and report_task done with the new commit.";

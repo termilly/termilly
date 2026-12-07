@@ -101,7 +101,7 @@ internal sealed partial class TeamEngine
             member.Session = null;
             member.Cost = 0; // a fresh session's cost starts at nothing
             var brief = role == TeamRoles.Designer ? TeamBriefs.Designer(run, task) : TeamBriefs.Builder(run, task);
-            Launch(run, member, task.Folder, brief, readOnly: false);
+            Launch(run, member, task.Folder, brief);
         }
     }
 
@@ -190,10 +190,9 @@ internal sealed partial class TeamEngine
         if (member.Pane is null)
         {
             var task = member.Task is { } n ? run.Tasks.FirstOrDefault(t => t.Number == n) : null;
-            member.State = MemberStates.Starting;
             // With no session to resume, a new one needs its brief first.
-            var prompt = member.Session is null ? $"{BriefFor(run, member, task)}\n\n{text}" : text;
-            terminals.Open(new MemberLaunch(run.Id, member.Id, member.Name, member.Agent, member.Model, member.Role == TeamRoles.Reviewer, task?.Folder ?? run.Folder, Plain(prompt), member.Session, member.Shown));
+            var brief = $"{BriefFor(run, member, task)}\n\n{text}";
+            Open(run, member, task?.Folder ?? run.Folder, prompt: member.Session is null ? brief : text, brief);
             return;
         }
         if (member.State is MemberStates.Waiting)
@@ -244,7 +243,7 @@ internal sealed partial class TeamEngine
         reviewer.Session = null;
         reviewer.Cost = 0;
         Say(run, TeamParties.Termilly, reviewer.Id, MessageKinds.Review, $"Review #{task.Number}");
-        Launch(run, reviewer, task.Folder ?? run.Folder, TeamBriefs.Reviewer(run, task), readOnly: true);
+        Launch(run, reviewer, task.Folder ?? run.Folder, TeamBriefs.Reviewer(run, task));
     }
 
     /// <summary>

@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace Termilly.Desktop.Teams;
 
 // What a team and a run are. Saved as JSON (camelCase) and sent to the page as they are.
@@ -193,6 +195,9 @@ internal sealed record RunMember
     public string? Session { get; set; }
     public int? Task { get; set; }
     public string State { get; set; } = MemberStates.Off;
+    /// <summary>What its agent was started on, whole, for read_brief. Not saved: a restart starts its agent again.</summary>
+    [JsonIgnore]
+    public string Brief { get; set; } = "";
     /// <summary>What it's doing, in a line, for the Map.</summary>
     public string Doing { get; set; } = "";
     /// <summary>When its last turn ended, for reminders and sleep.</summary>

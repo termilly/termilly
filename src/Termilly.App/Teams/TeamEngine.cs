@@ -102,7 +102,7 @@ internal sealed partial class TeamEngine(
             if (Find(run, TeamRoles.Orchestrator) is { } orchestrator)
             {
                 Say(run, TeamParties.You, orchestrator.Id, MessageKinds.Task, run.Goal);
-                Launch(run, orchestrator, run.Folder, TeamBriefs.Orchestrator(run), readOnly: false);
+                Launch(run, orchestrator, run.Folder, TeamBriefs.Orchestrator(run));
             }
             else
             {
@@ -336,12 +336,11 @@ internal sealed partial class TeamEngine(
         return line.Length <= NameLength ? line : line[..NameLength].TrimEnd();
     }
 
-    private void Launch(TeamRun run, RunMember member, string folder, string prompt, bool readOnly)
+    private void Launch(TeamRun run, RunMember member, string folder, string brief)
     {
-        member.State = MemberStates.Starting;
         member.QuietSince = null;
         member.Reminders = 0;
-        terminals.Open(new MemberLaunch(run.Id, member.Id, member.Name, member.Agent, member.Model, readOnly, folder, Plain(prompt), Resume: null, member.Shown));
+        Open(run, member, folder, prompt: brief, brief);
     }
 
     /// <summary>Saves the run and tells the page.</summary>

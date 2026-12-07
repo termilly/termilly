@@ -66,6 +66,7 @@ internal static class ApiMethods
     public const string NotifyCancel = "notify_cancel";
     // Agent teams: what a member calls, answered by the host (Teams/TeamApi.cs).
     public const string TeamBoard = "team_board";
+    public const string TeamBrief = "team_brief";
     public const string TeamPlan = "team_plan";
     public const string TeamGoalLine = "team_goal_line";
     public const string TeamReport = "team_report";
@@ -77,7 +78,7 @@ internal static class ApiMethods
     /// <summary>Any agent: the teams there are, and a run started on a goal (the user's typing switch must be on).</summary>
     public const string TeamList = "team_list";
     public const string TeamStart = "team_start";
-    public static readonly IReadOnlyList<string> Team = [TeamBoard, TeamGoalLine, TeamPlan, TeamReport, TeamAnswer, TeamPass, TeamReview, TeamPost, TeamDone, TeamList, TeamStart];
+    public static readonly IReadOnlyList<string> Team = [TeamBoard, TeamBrief, TeamGoalLine, TeamPlan, TeamReport, TeamAnswer, TeamPass, TeamReview, TeamPost, TeamDone, TeamList, TeamStart];
 
     /// <summary>The methods that type into a terminal: they need Settings › Terminal › API, and may wait on the user.</summary>
     public static readonly IReadOnlyList<string> Typing = [Send, Snippet, Ask];
@@ -167,6 +168,7 @@ internal static class ApiFields
     public const string Outcome = "state";
     public const string Commit = "commit";
     public const string Number = "number";
+    public const string Part = "part";
     public const string Answer = "answer";
     public const string Choices = "choices";
     public const string Recommended = "recommended";
