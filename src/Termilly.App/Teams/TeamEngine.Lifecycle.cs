@@ -212,4 +212,27 @@ internal sealed partial class TeamEngine
             Ask(run, InboxKinds.Cost, null, TeamParties.Termilly, $"{run.Name} reached its cost limit (${run.Team.CostLimit:0.##}) and paused.");
         }
     }
+
+    /// <summary>A member quiet for the team's sleep time, with no work, ends its session; it resumes when it has work.</summary>
+    private void Sleep(TeamRun run, DateTimeOffset now)
+    {
+        if (run.Team.SleepAfterMinutes <= 0)
+        {
+            return;
+        }
+        var after = TimeSpan.FromMinutes(run.Team.SleepAfterMinutes);
+        foreach (var member in run.Members.Where(m => m is { Pane: not null, State: MemberStates.Waiting, QuietSince: { } q } && now - q >= after && m.Session is not null))
+        {
+            // A review specialist holds its task until its verdict: asleep, nothing would start it again.
+            var busy = member is { Specialist: true, Role: TeamRoles.Reviewer, Task: not null }
+                || (member.Task is { } n && run.Tasks.FirstOrDefault(t => t.Number == n) is { State: TeamTaskStates.Working or TeamTaskStates.Blocked or TeamTaskStates.SentBack });
+            // What waits for an idle specialist is for its next task, in a new terminal.
+            if (!busy && (IsIdleSpecialist(member) || run.Pending.All(p => p.Member != member.Id)))
+            {
+                terminals.Close(member.Pane!);
+                member.Pane = null;
+                member.State = MemberStates.Off;
+            }
+        }
+    }
 }
