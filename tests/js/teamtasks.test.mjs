@@ -11,7 +11,7 @@ const { TEAM_TASK_STATE: S } = await import(`${js}/constants.js`);
 
 const member = (id, role, name, over = {}) => ({ id, role, name, state: 'working', task: null, ...over });
 const task = (number, over = {}) => ({ number, title: `Task ${number}`, role: 'builder', after: [], state: S.planned, member: null, ...over });
-const run = (tasks, over = {}) => ({ id: 'r1', members: [member('b1', 'builder', 'Builder 1'), member('r', 'reviewer', 'Reviewer')], tasks, inbox: [], ...over });
+const run = (tasks, over = {}) => ({ id: 'r1', team: { buildersAtOnce: 1 }, members: [member('b1', 'builder', 'Builder 1'), member('r', 'reviewer', 'Reviewer')], tasks, inbox: [], ...over });
 
 /** Each row's classes and the words on its right. */
 const rows = r => [...tasksHtml(r, { folded: false }).matchAll(/<div class="tm-trow([^"]*)">.*?<span class="tm-twords">([^<]*)<\/span>/g)]
@@ -33,7 +33,9 @@ const STATES = [
 test('every task state has its mark and words', () => {
   assert.deepEqual(STATES.map(s => s[0]).sort(), Object.values(S).sort());
   for (const [state, look, words] of STATES) {
-    assert.deepEqual(rows(run([task(1, { state, member: 'b1' })])), [{ look, words }], state);
+    // A task not started says "Next" only while the builder is on another one.
+    const other = words === 'Next' ? [task(2, { state: S.working })] : [];
+    assert.deepEqual(rows(run([task(1, { state, member: 'b1' }), ...other]))[0], { look, words }, state);
   }
   assert.match(tasksHtml(run([task(1, { state: S.landed })]), { folded: false }), /class="tm-tmark"><svg/);
 });
@@ -60,7 +62,7 @@ test('only what waits on you is marked for attention', () => {
 });
 
 test('what a waiting task says', () => {
-  const tasks = [task(1, { state: S.landed }), task(2), task(3), task(4)];
+  const tasks = [task(1, { state: S.landed }), task(2), task(3), task(4), task(5, { state: S.working })];
   const says = (number, after, over) => waitText(run(tasks), task(number, { after, ...over }));
   assert.equal(says(1, []), 'Next', 'the first task');
   assert.equal(says(3, [2]), '', 'only the one above');
@@ -70,6 +72,22 @@ test('what a waiting task says', () => {
   assert.equal(says(3, [1, 2]), '', 'only the one above is left');
   assert.equal(says(2, [1]), 'Next', 'none left');
   assert.equal(says(4, [3], { role: 'reviewer' }), 'reviews #3', 'a review row');
+});
+
+test('"Next" is said only when a task could start and every builder is busy', () => {
+  const says = (others, over = {}, more = {}) => waitText(run([task(1, { state: S.ready, ...over }), ...others], { team: { buildersAtOnce: 2 }, ...more }), task(1, { state: S.ready, ...over }));
+  const held = (number, state, over = {}) => task(number, { state, ...over });
+  assert.equal(says([]), '', 'both builders idle');
+  assert.equal(says([held(2, S.working)]), '', 'one builder idle');
+  assert.equal(says([held(2, S.working), held(3, S.inReview)]), 'Next', 'both busy');
+  assert.equal(says([held(2, S.approved), held(3, S.landing)]), 'Next', 'a task holds its builder until it is accepted');
+  assert.equal(says([held(2, S.landed), held(3, S.failed)]), '', 'accepted and failed tasks hold nobody');
+  assert.equal(says([held(2, S.working, { role: 'designer' }), held(3, S.working)]), '', "the Designer is no builder");
+  assert.equal(says([held(2, S.working, { role: 'designer' })], { role: 'designer' }), 'Next', 'one Designer, busy');
+  assert.equal(says([held(2, S.working), held(3, S.working)], { role: 'designer' }), '', 'the Designer is idle');
+  const security = task => ({ members: [member('s1', 'builder', 'Docs', { specialist: true, task })] });
+  assert.equal(says([], { who: 'Docs' }, security(2)), 'Next', 'its specialist is busy');
+  assert.equal(says([], { who: 'Docs' }, security(null)), '', 'its specialist is idle');
 });
 
 test('the heading counts the accepted tasks and, folded, names those worked on', () => {

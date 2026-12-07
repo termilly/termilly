@@ -25,15 +25,29 @@ const UNDER_WAY = Object.freeze([TEAM_TASK_STATE.working, TEAM_TASK_STATE.blocke
 /** @param {TeamRun} run @param {number} number */
 const isAccepted = (run, number) => run.tasks.find(t => t.number === number)?.state === TEAM_TASK_STATE.landed;
 
+/** The states in which a task holds its builder, until it's accepted or fails. C#: TaskFlow.Busy. @type {readonly string[]} */
+const HOLDING = Object.freeze([...UNDER_WAY, TEAM_TASK_STATE.approved]);
+
+/**
+ * Whether a task has nobody to start it, by the scheduler's rule (C#: TeamScheduler): every builder (for a design task,
+ * the one Designer) holds a task, or the specialist it's for is on another.
+ * @param {TeamRun} run @param {RunTask} t
+ */
+function noneFree(run, t) {
+  if (t.who && run.members.some(m => m.specialist && m.name === t.who && m.task != null)) return true;
+  const slots = t.role === TEAM_ROLE.designer ? 1 : Math.max(1, run.team.buildersAtOnce);
+  return run.tasks.filter(other => other.role === t.role && HOLDING.includes(other.state)).length >= slots;
+}
+
 /**
  * What a task that hasn't started says: nothing when it only waits for the task right above it, what it waits for
- * otherwise, and "Next" when nothing is left to wait for.
+ * otherwise, and "Next" when it could start but every builder is busy.
  * @param {TeamRun} run @param {RunTask} t
  */
 export function waitText(run, t) {
   if (isReview(t)) return afterText(t);
   const left = t.after.filter(n => !isAccepted(run, n));
-  if (!left.length) return NEXT;
+  if (!left.length) return noneFree(run, t) ? NEXT : '';
   return left.length === 1 && left[0] === t.number - 1 ? '' : afterText({ ...t, after: left });
 }
 
