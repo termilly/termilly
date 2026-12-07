@@ -136,16 +136,29 @@ step('Tasks folds to one line with what is worked on, and opens again', async ()
   await until(async () => (await texts('.tm-trow')).length === 2, 'Tasks did not open');
 });
 
+step('the ring of a focused heading is drawn inside it, where nothing clips it', async () => {
+  for (const head of ['.tm-tasks-head', '.tm-act-head']) {
+    await app.eval((t, s) => t.$(s).focus(), `${PAGE} .tm-edge-tasks-top`);
+    await app.press('Tab');
+    const ring = await app.eval((t, s) => {
+      const el = t.$(s);
+      el.focus();
+      return el.ownerDocument.defaultView.getComputedStyle(el).outlineOffset;
+    }, `${PAGE} ${head}`);
+    assert.equal(ring, '-2px', head);
+  }
+});
+
 step('Tasks is dragged taller by its top edge, keeps that height, and a double-click gives it the usual one back', async () => {
   const usual = await tasksHeight();
   await drag(`${PAGE} .tm-edge-tasks-top`, -DRAG_PX);
-  await until(async () => Math.abs((await tasksHeight()) - usual - DRAG_PX) <= 4 || (await tasksHeight()) >= 110 && (await tasksHeight()) > usual, `Tasks was not dragged from ${usual}`);
+  await until(async () => Math.abs((await tasksHeight()) - usual - DRAG_PX) <= 4, `Tasks was not dragged from ${usual}`);
   const dragged = await tasksHeight();
   await app.click(`${PAGE} .tm-tasks-head`);
   await app.click(`${PAGE} .tm-tasks-head`);
   assert.equal(await tasksHeight(), dragged);
   await app.screenshot('tasks-resized');
-  await app.eval(t => t.$('.team-page .tm-edge-tasks-top').dispatchEvent(new MouseEvent('dblclick', { bubbles: true })));
+  await app.eval(t => t.$('.team-page .tm-edge-tasks-top').dispatchEvent(new globalThis.MouseEvent('dblclick', { bubbles: true })));
   assert.equal(await tasksHeight(), usual);
 });
 
@@ -169,7 +182,7 @@ step('Tasks opened while a terminal shows stays your choice, and its edge is nex
   await drag(`${PAGE} .tm-edge-tasks-low`, DRAG_PX);
   await until(async () => (await tasksHeight()) > before, `Tasks was not dragged from ${before}`);
   await app.screenshot('tasks-and-terminal');
-  await app.eval(t => t.$('.team-page .tm-edge-tasks-low').dispatchEvent(new MouseEvent('dblclick', { bubbles: true })));
+  await app.eval(t => t.$('.team-page .tm-edge-tasks-low').dispatchEvent(new globalThis.MouseEvent('dblclick', { bubbles: true })));
   await app.click(`${PAGE} .tm-tasks-head`);
   await app.click(`${PAGE} .tm-canvas .tm-node-eye`);
   await app.waitFor(`${PAGE} .tm-terms .pane`, { gone: true });
