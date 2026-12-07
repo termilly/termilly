@@ -1,6 +1,9 @@
 using System.Globalization;
+using System.IO;
 using System.Text;
 using System.Text.RegularExpressions;
+using YamlDotNet.Core;
+using YamlDotNet.RepresentationModel;
 
 namespace Termilly.Desktop.Teams;
 
@@ -189,45 +192,21 @@ internal sealed partial record RoleFile(string? Name, string? Description, strin
             .Replace("\n", @"\n", StringComparison.Ordinal).Replace("\t", @"\t", StringComparison.Ordinal)
             .Replace("\r", @"\r", StringComparison.Ordinal) + "\"";
 
-    /// <summary>Refuses a [list] or {map} that isn't closed, or has more after it than a comment.</summary>
+    /// <summary>
+    /// Refuses a [list] or {map} that isn't valid. The YAML reader judges it: only these are read as YAML, since the
+    /// rest of a role file often isn't.
+    /// </summary>
     private static void CheckFlow(string value)
     {
-        var open = new Stack<char>();
-        var quote = '\0';
-        for (var i = 0; i < value.Length; i++)
+        try
         {
-            var c = value[i];
-            if (quote != '\0')
-            {
-                i += c == '\\' && quote == '"' ? 1 : 0;
-                quote = c == quote ? '\0' : quote;
-            }
-            else if (c is '"' or '\'' && (char.IsWhiteSpace(value[i - 1]) || value[i - 1] is '[' or '{' or ',' or ':'))
-            {
-                quote = c;
-            }
-            else if (c == Comment && char.IsWhiteSpace(value[i - 1]))
-            {
-                var end = value.IndexOf('\n', i);
-                i = end < 0 ? value.Length : end;
-            }
-            else if (c is '[' or '{')
-            {
-                open.Push(c == '[' ? ']' : '}');
-            }
-            else if (c is ']' or '}')
-            {
-                if (open.Pop() != c || (open.Count == 0 && value[(i + 1)..].Split('\n').Any(l => WithoutComment(l.Trim()).Length > 0)))
-                {
-                    break;
-                }
-                if (open.Count == 0)
-                {
-                    return;
-                }
-            }
+            // Indented, so its later lines belong to the key.
+            new YamlStream().Load(new StringReader("key: " + value.Replace("\n", "\n  ", StringComparison.Ordinal)));
         }
-        throw new FormatException("a list in its frontmatter isn't closed properly");
+        catch (YamlException)
+        {
+            throw new FormatException("a list in its frontmatter isn't written properly");
+        }
     }
 
     /// <summary>Adds what a double quoted escape stands for; how many characters followed its backslash.</summary>
