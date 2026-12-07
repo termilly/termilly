@@ -303,6 +303,10 @@ details[open] > summary .wn-caret { transform: rotate(90deg); }
 .btn.danger-outline { border-color: color-mix(in srgb, var(--danger) 55%, transparent); color: var(--danger-text); }
 .btn.danger-outline:hover { background: color-mix(in srgb, var(--danger) 12%, transparent); }
 .btn:disabled { opacity: 0.55; pointer-events: none; }
+/* Its click is being done: a spinner over its label, which keeps the button's width. */
+.btn.busy { position: relative; opacity: 1; }
+.btn.busy > .btn-label { visibility: hidden; }
+.btn.busy > .activity { --c: currentColor; --size: 14px; position: absolute; inset: 0; margin: auto; }
 .btn-row { display: flex; gap: 8px; }
 
 /* On/off switch. */

@@ -83,6 +83,16 @@ export function goalOfTask(task) {
 const approving = new Set();
 
 /**
+ * Tasks you accepted here that the host hasn't answered yet, by item, with that answer: their Accept buttons spin
+ * meanwhile, wherever they are, and a second click asks nothing more.
+ * @type {Map<string, Promise<string | null>>}
+ */
+const accepting = new Map();
+
+/** Whether you accepted this ask's task and the host is still at it. @param {string} item */
+export const isAccepting = item => accepting.has(item);
+
+/**
  * Whether an ask has its answer. Remind it answers with no words, so an empty answer counts: only none (null) is open.
  * @param {InboxItem} i
  */
@@ -214,14 +224,18 @@ export const startRun = start => request(requestId => send(PAGE.teamStart, { req
  *   finish?: FinishChoice, answers?: string[] }} [fields] finish: for Finish the run, what you picked
  */
 export function teamAction(run, action, fields = {}) {
+  const { item } = fields;
+  const already = item && action === TEAM_ACTION.land ? accepting.get(item) : undefined;
+  if (already) return already;
   const sent = request(requestId => send(PAGE.teamAction, { requestId, run, action, ...fields }));
-  const plan = action === TEAM_ACTION.approve ? fields.item : undefined;
-  if (!plan) return sent;
-  approving.add(plan);
+  if (!item || (action !== TEAM_ACTION.approve && action !== TEAM_ACTION.land)) return sent;
+  if (action === TEAM_ACTION.land) accepting.set(item, sent);
+  else approving.add(item);
   emit(EVENTS.teams);
-  // Approved, the run the host sent before its answer says so already; refused, the plan waits on you again.
+  // Done, the run the host sent before its answer says so already; refused, the plan or the task waits on you again.
   const settle = () => {
-    approving.delete(plan);
+    approving.delete(item);
+    accepting.delete(item);
     emit(EVENTS.teams);
   };
   sent.then(settle, settle);

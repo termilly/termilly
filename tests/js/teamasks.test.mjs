@@ -14,7 +14,7 @@ globalThis.window = /** @type {any} */ ({ addEventListener() {}, external: {
 } });
 globalThis.document = /** @type {any} */ ({ documentElement: { dataset: {} }, addEventListener() {}, querySelector: () => null, querySelectorAll: () => [] });
 
-const { asksOf, goalAsk, planAsk, teamAction, isAnswered } = await import('../../src/Termilly.Desktop/wwwroot/js/teamstate.js');
+const { asksOf, goalAsk, planAsk, teamAction, isAnswered, isAccepting } = await import('../../src/Termilly.Desktop/wwwroot/js/teamstate.js');
 
 const item = (id, kind, over = {}) => ({ id, kind, forYou: true, answer: null, text: '', from: 'orchestrator', task: null, at: '', choices: [], ...over });
 const run = inbox => /** @type {any} */ ({ inbox });
@@ -64,4 +64,24 @@ test('other answers leave their ask as it is until the host says', async () => {
   assert.deepEqual(asksOf(r).map(i => i.id), ['q1']);
   hostAnswers(null);
   await answered;
+});
+
+test('a task being accepted says so until the host answers, and is asked for once', async () => {
+  const before = sent.length;
+  const first = teamAction('r1', 'land', { item: 'l1', task: 1 });
+  assert.equal(isAccepting('l1'), true);
+  assert.equal(isAccepting('l2'), false);
+  const second = teamAction('r1', 'land', { item: 'l1', task: 1 });
+  assert.equal(sent.length, before + 1);
+  assert.deepEqual(asksOf(run([item('l1', 'land')])).map(i => i.id), ['l1']);
+  hostAnswers(null);
+  await Promise.all([first, second]);
+  assert.equal(isAccepting('l1'), false);
+});
+
+test('a task the host didn\'t accept can be accepted again', async () => {
+  const refused = teamAction('r1', 'land', { item: 'l1', task: 1 });
+  hostAnswers('The team branch needs fixing first.');
+  await assert.rejects(refused);
+  assert.equal(isAccepting('l1'), false);
 });

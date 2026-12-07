@@ -13,7 +13,7 @@ import { nameOf } from './teamviews.js';
 import { showSummary } from './teamrun.js';
 import { goalDetailsHtml } from './teamsummary.js';
 import { planCardHtml } from './teamplan.js';
-import { acceptShort, autoAcceptHtml, taskOf, ACCEPT_ACT, VIEW_CHANGES } from './teamaccept.js';
+import { acceptLook, acceptShort, autoAcceptHtml, taskOf, ACCEPT_ACT, VIEW_CHANGES } from './teamaccept.js';
 import { viewChanges } from './teamacceptact.js';
 import { abortRun } from './teamplanact.js';
 import { teamAsks } from './inbox.js';
@@ -61,11 +61,15 @@ export function keepTeamDraft(box) {
 function toolsHtml(run, item) {
   const at = `data-team-run="${escapeHtml(run.id)}" data-team-item="${escapeHtml(item.id)}"`;
   const act = (/** @type {string} */ action, /** @type {string} */ label, extra = '', primary = false) => `<button class="btn small${primary ? ' primary' : ''}" data-team-act="${action}" ${at} data-f="team-${escapeHtml(action)}-${escapeHtml(item.id)}-${escapeHtml(label)}" ${extra}>${escapeHtml(label)}</button>`;
+  const accept = () => {
+    const { cls, attrs, inside } = acceptLook(item, 'Accept');
+    return `<button class="btn small${cls}" data-team-act="${TEAM_ACTION.land}" ${at} data-f="team-${TEAM_ACTION.land}-${escapeHtml(item.id)}" data-task="${item.task}"${attrs}>${inside}</button>`;
+  };
   const open = act(OPEN, item.kind === TEAM_INBOX.plan ? 'Open the plan' : 'Open run');
   const reply = (/** @type {string} */ hint) => `<input class="field inbox-reply" data-team-text="${escapeHtml(item.id)}" data-f="team-reply-${escapeHtml(item.id)}" placeholder="${hint}" value="${escapeHtml(drafts.get(item.id) ?? '')}">${act(TEAM_ACTION.answer, REPLY)}`;
   switch (item.kind) {
     case TEAM_INBOX.land:
-      return act(TEAM_ACTION.land, 'Accept', `data-task="${item.task}"`, true) + act(ACCEPT_ACT.changes, VIEW_CHANGES, `data-task="${item.task}"`) + open
+      return accept() + act(ACCEPT_ACT.changes, VIEW_CHANGES, `data-task="${item.task}"`) + open
         + autoAcceptHtml(run, { label: 'Auto accept for this run', cls: 'inbox-team-auto', act: action => `data-team-act="${action}" ${at} data-f="team-auto-${escapeHtml(item.id)}"` });
     case TEAM_INBOX.goal: return act(SUMMARY, 'Show the summary', '', true);
     case TEAM_INBOX.cost:
