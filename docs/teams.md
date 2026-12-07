@@ -17,20 +17,30 @@ workspace; a run gives it a goal and a git repository, in the workspace it's sta
   the branch to start from and the check that must pass before anything lands. Every run belongs to a To do task,
   where its plan shows as steps, ticked as tasks land; the other tasks picked are done when the goal is closed.
 - **The run's page**: a click on the run's row puts its page in front of the workspace's terminals, which keep
-  running; a click on a workspace or a terminal goes back. The page has the Map (members as cards, messages travelling
+  running; a click on a workspace or a terminal goes back. While the Orchestrator plans it shows only that, with the goal
+  in one line (the Orchestrator's `summarize_goal`), the whole goal and the Orchestrator's terminal behind two links.
+  While the plan waits for you it shows the goal and the approach in short, each with its whole text in a box. Then the
+  page has the Map (members as cards, messages travelling
   between them) or the Line (tasks moving through Planned, Building, In review, Ready to land, Landed), the members
   with an eye each that shows their terminal on the page or hides it, and Activity, what was said and when. Its bar
-  has Pause, Close for now, and a button that moves the page into a window of its own.
+  has Auto accept, Pause, Close for now, and a button that moves the page into a window of its own.
 - **A run**: the Orchestrator plans first; you approve the plan (or ask about it, or ask for a change). Each task then
   starts when what it waits on has landed, in a worktree and branch of its own off the team branch. A builder reports
   a commit; a fresh read-only Reviewer checks that commit; you press Land and Termilly merges exactly that commit into
   the team branch and runs the check. A failed check, or a merge that doesn't apply, goes back to the builder. When
   every task has landed the Orchestrator says the goal looks met, and you close it. Nothing is ever pushed.
+- **Accepting a task**: an approved task has a card over the Map (and in the notification center) with what it changed,
+  who built and approved it, its files, View changes, Send back and Accept. The check runs on the merge, so a task that
+  waits has no result yet. **Auto accept** is the run's own switch, off when it starts: on, each approved task goes in by
+  itself. One that doesn't merge or fails the check goes back to its builder and waits for you the next time. A task
+  accepted by itself can be undone while no other was accepted after it: its merge is taken out, Auto accept turns off
+  and the task waits for you again. A task built on an undone one can only be accepted after it. A team that doesn't ask
+  before accepting (Settings › Teams) has no switch.
 - **What needs you** is answered in the notification center's Teams tab (the page's yellow chip opens it), and shows
   as a desktop notification while Termilly isn't in front, and on the phone: the plan, a question the Orchestrator
   passed on (or one it didn't answer within 10 minutes), Land, a design pick, closing the goal, a builder that stopped
-  without a report, a failed task (Retry), the cost limit, and a landing that couldn't be undone. The plan shows on the
-  page too; in a window of its own, the page shows everything that waits on you.
+  without a report, a failed task (Retry), the cost limit, and a landing that couldn't be undone. The plan and a
+  task to accept show on the page too; in a window of its own, the page shows everything that waits on you.
 - **Teams** are made and changed in Settings › Teams. A team is a set of roles and belongs to no workspace.
 - **Close for now** closes the run's terminals and keeps their sessions; Resume opens them again. After a restart,
   members that were on something resume by themselves. Closing a workspace with a run at work asks first, closes the
@@ -46,12 +56,12 @@ workspace; a run gives it a goal and a git repository, in the workspace it's sta
 - To do lists are kept by the host (`TodoLists`, `todo.tmw`) so a run can write its steps; the page still edits its copy
   and each list carries a rev so a save on its way can't undo a host change.
 - Members' tools (`src/Termilly.Agent/Mcp.Teams.cs`) are offered only in a member's terminal (`TERMILLY_TEAM`):
-  read_board, propose_plan, report_task, answer_builder, pass_to_you, review_task, post_message, looks_done.
+  read_board, summarize_goal, propose_plan, report_task, answer_builder, pass_to_you, review_task, post_message, looks_done.
 - Page (`wwwroot/js/team*.js`): each run has two workspaces of its own in `state.teamSpaces`, never in the sidebar and
   never saved: the shown terminals (lent to the run's page, `teampage.js`) and the hidden ones. `teamrows.js` lists runs
   in the sidebar, `teamstart.js` is the start page, `settings/teams.js` the teams in Settings.
-- Tests: `tests/Termilly.Desktop.Tests/Team*.cs`, `TodoListsTests.cs`, and `tests/e2e/teams.e2e.mjs`, whose fake
-  members (`tests/e2e/fakes/teammember.mjs`) play their roles through the real pipe.
+- Tests: `tests/Termilly.Desktop.Tests/Team*.cs`, `TodoListsTests.cs`, `tests/e2e/teams.e2e.mjs` and
+  `tests/e2e/team-pages.e2e.mjs`, whose fake members (`tests/e2e/fakes/teammember.mjs`) play their roles through the real pipe.
 
 ## Not yet
 
