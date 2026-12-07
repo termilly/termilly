@@ -13,6 +13,8 @@ import { nameOf } from './teamviews.js';
 import { showSummary } from './teamrun.js';
 import { goalDetailsHtml } from './teamsummary.js';
 import { planCardHtml } from './teamplan.js';
+import { acceptShort, autoAcceptHtml, taskOf, ACCEPT_ACT, VIEW_CHANGES } from './teamaccept.js';
+import { viewChanges } from './teamacceptact.js';
 import { abortRun } from './teamplanact.js';
 import { teamAsks } from './inbox.js';
 import { STATUS } from './inboxhistory.js';
@@ -54,7 +56,9 @@ function toolsHtml(run, item) {
   const open = act(OPEN, item.kind === TEAM_INBOX.plan ? 'Open the plan' : 'Open run');
   const reply = (/** @type {string} */ hint) => `<input class="field inbox-reply" data-team-text="${escapeHtml(item.id)}" data-f="team-reply-${escapeHtml(item.id)}" placeholder="${hint}" value="${escapeHtml(drafts.get(item.id) ?? '')}">${act(TEAM_ACTION.answer, REPLY)}`;
   switch (item.kind) {
-    case TEAM_INBOX.land: return act(TEAM_ACTION.land, 'Accept', `data-task="${item.task}"`, true) + open;
+    case TEAM_INBOX.land:
+      return act(TEAM_ACTION.land, 'Accept', `data-task="${item.task}"`, true) + act(ACCEPT_ACT.changes, VIEW_CHANGES, `data-task="${item.task}"`) + open
+        + autoAcceptHtml(run, { label: 'Auto accept for this run', cls: 'inbox-team-auto', act: action => `data-team-act="${action}" ${at} data-f="team-auto-${escapeHtml(item.id)}"` });
     case TEAM_INBOX.goal: return act(SUMMARY, 'Show the summary', '', true);
     case TEAM_INBOX.cost:
     case TEAM_INBOX.stuck: return act(TEAM_ACTION.unpause, 'Go on', '', true) + open;
@@ -78,6 +82,16 @@ function toolsHtml(run, item) {
  */
 const planHtml = (run, item) => (item.kind === TEAM_INBOX.plan ? `<div class="inbox-team-body">${planCardHtml(run)}</div>` : '');
 
+/**
+ * What an ask says: a task to accept is named, with what Accept does under it; the rest say their own words.
+ * @param {import('./teamstate.js').TeamRun} run
+ * @param {import('./teamstate.js').InboxItem} item
+ */
+function detailHtml(run, item) {
+  const task = item.kind === TEAM_INBOX.land ? taskOf(run, item) : null;
+  if (!task) return `<span class="inbox-detail">${escapeHtml(item.text)}</span>`;
+  return `<span class="inbox-detail"><span class="tm-tnum">#${task.number}</span> ${escapeHtml(task.title)}</span><span class="inbox-team-sub">${escapeHtml(acceptShort(run, task))}</span>`;
+}
 
 /**
  * What waits on the user in team runs, as Needs you rows: a click opens the run, its buttons answer it.
@@ -89,7 +103,7 @@ export function teamAskEntries() {
     const key = teamAskKey(run.id, item.id);
     const html = `<div class="inbox-row inbox-team-row${item.kind === TEAM_INBOX.question ? ' inbox-team-question' : ''}" data-key="${escapeHtml(key)}"><button class="inbox-item unread" data-team-act="${OPEN}" data-team-run="${escapeHtml(run.id)}" data-f="${escapeHtml(key)}:i">
       ${dotHtml(DOT.ask)}
-      <span class="inbox-text"><span class="inbox-title">${teamFromHtml(run.name, whoOf(run, item, nameOf))}${ageHtml(at)}</span><span class="inbox-detail">${escapeHtml(item.text)}</span></span>
+      <span class="inbox-text"><span class="inbox-title">${teamFromHtml(run.name, whoOf(run, item, nameOf))}${ageHtml(at)}</span>${detailHtml(run, item)}</span>
     </button>${planHtml(run, item)}<div class="inbox-answer inbox-team-tools">${toolsHtml(run, item)}</div></div>`;
     return { at, html, key, status: STATUS.needs, tabId: null, dot: DOT.ask, unread: true, waiting: true };
   });
@@ -125,5 +139,6 @@ export function teamFeedClick(el) {
   // Nothing typed: the field takes the keys. A button with a choice of its own answers as it is, even with no words.
   if (action === TEAM_ACTION.answer && !text && el.dataset.choice === undefined) return field?.focus();
   const task = el.dataset.task ? Number(el.dataset.task) : undefined;
+  if (action === ACCEPT_ACT.changes && task) return viewChanges(run, task);
   teamAction(runId, action, { item, text, task }).then(() => { if (item) drafts.delete(item); }).catch((/** @type {Error} */ e) => showToast({ text: e.message, state: TOAST.failed }));
 }

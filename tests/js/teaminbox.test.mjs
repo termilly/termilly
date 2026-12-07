@@ -33,8 +33,12 @@ test('each ask besides a task to accept says its text and offers what it always 
   assert.match(rowOf(runWith(ask('plan'))), /tm-pcard[^]*One writer\./, 'the plan in short is under a plan');
 });
 
-test('a task to accept offers Accept and Open run', () => {
+test('a task to accept is named, with what Accept does, and offers Accept, View changes, Open run and Auto accept', () => {
   const html = rowOf(runWith(ask('land')));
+  assert.match(html, /inbox-detail"><span class="tm-tnum">#1<\/span> Export a page<[^]*inbox-team-sub">Reviewer approved · merges into the team branch</);
+  assert.deepEqual(buttons(html), ['Accept', 'View changes', 'Open run']);
+  assert.match(html, /role="switch" aria-checked="false" data-team-act="autoAccept" data-team-run="r1"[^]*Auto accept for this run/);
+  assert.match(rowOf(runWith(ask('land'), { autoAccept: true })), /aria-checked="true" data-team-act="noAutoAccept"/);
   assert.match(html, /data-team-act="land"[^>]*data-task="1"[^>]*>Accept</);
   assert.match(html, /data-team-act="open"[^>]*>Open run</);
 });

@@ -6,6 +6,7 @@
 import { escapeHtml, ICONS } from './ui.js';
 import { TEAM_PARTY, TEAM_MESSAGE, TEAM_ROLE } from './constants.js';
 import { nameOf, iconHtml } from './teamviews.js';
+import { activityAcceptHtml } from './teamaccept.js';
 
 /** How many of the run's messages Activity lists. */
 export const ACTIVITY_SHOWN = 60;
@@ -28,7 +29,7 @@ export const timeOf = at => new Date(at).toLocaleTimeString([], { hour: '2-digit
  * @param {import('./teamstate.js').TeamMessage[]} messages
  */
 export const activityLinesHtml = (run, messages) => messages.slice(-ACTIVITY_SHOWN).map(m => `<div class="tm-act${m.to === TEAM_PARTY.you ? ' you' : ''}"><time>${timeOf(m.at)}</time>
-    <span><b>${escapeHtml(nameOf(run, m.from))}</b> to ${escapeHtml(nameOf(run, m.to))}: ${escapeHtml(m.text)}</span></div>`).join('') || NOTHING;
+    <span><b>${escapeHtml(nameOf(run, m.from))}</b> to ${escapeHtml(nameOf(run, m.to))}: ${escapeHtml(m.text)}${activityAcceptHtml(run, m)}</span></div>`).join('') || NOTHING;
 
 /**
  * Whether a message is one a filter keeps.

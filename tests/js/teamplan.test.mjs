@@ -8,6 +8,7 @@ globalThis.window = /** @type {any} */ ({ addEventListener() {}, external: { rec
 globalThis.document = /** @type {any} */ ({ documentElement: { dataset: {} }, addEventListener() {}, querySelector: () => null, querySelectorAll: () => [] });
 
 const { planViewHtml, planCardHtml, answersOf, pickAnswer } = await import('../../src/Termilly.Desktop/wwwroot/js/teamplan.js');
+const { toggleFold, FOLD } = await import('../../src/Termilly.Desktop/wwwroot/js/teamshort.js');
 
 /** A run whose plan waits for you. */
 function run(over = {}) {
@@ -34,6 +35,25 @@ test('the plan written out: goal, approach, facts, each task with Done when and 
     'Asks you first', 'Remember the last folder?', 'Ask every time', 'Abort', 'Approve the plan', '2 tasks, 2 at a time']) {
     assert.ok(html.includes(words), `missing: ${words}`);
   }
+});
+
+test('the goal and the approach show in short, each with its whole text in a closed box', () => {
+  const r = run({ id: 'f1', goal: 'Export\n\n## Why\nAll **pages**', goalLine: 'Pages export', planShort: 'One writer. Then a menu.', planNote: 'First.\n\nSecond.\n\nThird.', todo: { task: 't1' }, files: ['D:\\docs\\notepad-export.md'] });
+  const closed = planViewHtml(r, item, () => '');
+  assert.match(closed, /tm-short">Pages export<[^]*aria-expanded="false"[^]*The whole goal<span class="tm-fold-n">5 words · from To do and notepad-export\.md</);
+  assert.match(closed, /tm-short">One writer\. Then a menu\.<[^]*The whole approach<span class="tm-fold-n">3 paragraphs</);
+  assert.doesNotMatch(closed, /tm-fold-body|Second\./);
+  toggleFold('f1', FOLD.goal);
+  const open = planViewHtml(r, item, () => '');
+  assert.match(open, /aria-expanded="true"[^]*tm-fold-body gh-md[^]*<h2>Why<\/h2>[^]*<strong>pages<\/strong>/);
+  assert.doesNotMatch(open, /Second\.|5 words/);
+  assert.doesNotMatch(planViewHtml({ ...r, id: 'f2' }, item, () => ''), /tm-fold-body/, 'kept per run');
+});
+
+test('an older plan shows the goal\'s first line and the approach\'s first two sentences', () => {
+  const html = planViewHtml(run({ goal: 'Notepad export:\nPages save as files\nMore', planNote: '1. Write it. Test it! Then more. And more.' }), item, () => '');
+  assert.match(html, /tm-short">Pages save as files</);
+  assert.match(html, /tm-short">1\. Write it\. Test it!</);
 });
 
 test('a plan with nothing left out and no questions leaves those parts out', () => {
@@ -92,9 +112,12 @@ test('the one task keeps its Done when and files', () => {
 });
 
 test('a title longer than the bar\'s name stays in the goal, so none of it is lost', () => {
+  toggleFold('r1', FOLD.goal);
   const long = 'Group the plus and both split icons on the main toolbar when moved';
   const html = planViewHtml(iconsRun({ name: long.slice(0, 48).trimEnd(), goal: `${long}:\nThey move as one`, tasks: [] }), item, () => '');
-  assert.ok(html.includes(`${long}:\nThey move as one`));
+  toggleFold('r1', FOLD.goal);
+  assert.ok(html.includes(`tm-short">${long}<`));
+  assert.match(html, /tm-fold-body gh-md[^]*They move as one/);
 });
 
 test('a single task named for the goal but without its text is a task, not the goal as written', () => {

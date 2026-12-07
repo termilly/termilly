@@ -114,6 +114,7 @@ const mapOf = (/** @type {any[]} */ ...args) => {
 };
 
 test('your card says whether something needs you', () => {
-  assert.match(mapOf(true), /you st-asking[^]*Something needs you/);
-  assert.match(mapOf(false), /you st-waiting[^]*Nothing needs you/);
+  assert.match(mapOf('Something needs you'), /you st-asking[^]*Something needs you/);
+  assert.match(mapOf('Accept #1'), /you st-asking[^]*Accept #1/);
+  assert.match(mapOf(''), /you st-waiting[^]*Nothing needs you/);
 });
