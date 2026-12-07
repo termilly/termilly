@@ -20,6 +20,7 @@ import { teamRunHolding, teams } from './teamstate.js';
 import { TEAM_ICON } from './teamviews.js';
 import { taskStartItems, workspaceOfOwner } from './teamstartentry.js';
 import { LOCKED_WHY, holdsKey } from './todolock.js';
+import { splitSteps, stepCount, STEPS_HEADING } from './todosteps.js';
 import { menuTargets, TaskSelection } from './todoselect.js';
 import { clearsSelected, clearLabel, doneMenuEntries } from './tododone.js';
 import { revealSteps, RevealFocus } from './todoreveal.js';
@@ -43,7 +44,7 @@ import { dockPanel, NOTEPAD_DOCK } from './dockpanel.js';
 import { TAG_LIST, swatchesHtml } from './tagpicker.js';
 import {
   parseTask, takeTags, tasksFromLines, splitNote, tagOfHeading, openCount, tagsIn, withTags, retag, moveBefore, labelsForTags, issueBody, treeRows, found,
-  detailLines, subProgress, statusOf, taskMatches, inPlace, taskButtons, TASK_BUTTON, TASK_STATUS, STATUS_NAME, IMPLEMENT_LABEL,
+  detailLines, statusOf, taskMatches, inPlace, taskButtons, TASK_BUTTON, TASK_STATUS, STATUS_NAME, IMPLEMENT_LABEL,
 } from './todolist.js';
 import {
   LIST_KIND, listOf, noteTarget, sameList, listInFront, openInFront, terminalList, workspaceList, addTasks, updateTask,
@@ -256,13 +257,13 @@ function showWorking() {
  * @param {TodoTask} task
  */
 function metaHtml(task) {
-  const [doneSubs, subs] = subProgress(task.details);
+  const count = stepCount(task, !!teamRunHolding(task));
   const status = statusOf(task);
   const parts = [
     status === TASK_STATUS.progress || status === TASK_STATUS.review ? `<span class="td-st-name st-${status}">${STATUS_NAME[status]}</span>` : '',
     agentHtml(task),
     teamRunHtml(task),
-    subs ? `<span class="td-progress" title="Steps done">${doneSubs}/${subs}</span>` : '',
+    count ? `<span class="td-progress" title="${count.team ? 'Team’s tasks done' : 'Steps done'}">${count.done}/${count.all}</span>` : '',
     ...(task.tags ?? []).map(t => chip(t, picked.includes(t))),
     issueChip(task.issue),
   ].filter(Boolean);
@@ -384,7 +385,7 @@ function aboutHtml(task) {
   if (!open) return `<div class="td-about">${toggle}<span class="td-about-line">${firstHtml}</span></div>`;
   return `<div class="td-about open">${toggle}<div class="td-about-all">
     ${notes ? `<div class="td-details">${escapeHtml(notes)}</div>` : ''}
-    ${steps.map(line => stepHtml(task, line)).join('')}
+    ${stepsHtml(task)}
     ${task.review ? saidHtml(task.review) : ''}
   </div></div>`;
 }
@@ -408,6 +409,19 @@ function stepHtml(task, line) {
     <span class="td-step-mark">${line.done ? STEP_MARK.done : STEP_MARK.open}</span>
     <span class="td-step-text">${escapeHtml(line.text)}${issueChip(line.issue)}</span>${locked(task) ? '' : actsHtml(task, line.issue, true)}
   </div>`;
+}
+
+/**
+ * A task's steps, opened out: the user's own and the team's tasks under a heading each, when it has both.
+ * @param {TodoTask} task
+ */
+function stepsHtml(task) {
+  const { own, team } = splitSteps(task.details);
+  /** @param {string} heading */
+  const head = heading => (own.length && team.length ? `<div class="td-steps-head">${heading}</div>` : '');
+  /** @param {import('./todolist.js').DetailLine[]} lines */
+  const rows = lines => lines.map(line => stepHtml(task, line)).join('');
+  return `${head(STEPS_HEADING.own)}${rows(own)}${head(STEPS_HEADING.team)}${rows(team)}`;
 }
 
 /**

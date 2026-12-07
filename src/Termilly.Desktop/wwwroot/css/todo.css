@@ -223,6 +223,8 @@ button.td-agent:hover { text-decoration: underline; }
 .tc-foot { display: flex; align-items: center; gap: 10px; margin-top: 6px; padding: 10px 14px 12px; border-top: 1px solid var(--border); }
 .tc-keep { display: flex; flex: 1; align-items: center; gap: 7px; color: var(--muted); font-size: 12.5px; cursor: pointer; }
 .td-step { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; align-items: start; gap: 6px; min-height: 22px; color: var(--text); font-size: 13px; }
+/* Over the user's own steps and over the team's tasks, when a task has both (js/todosteps.js). */
+.td-steps-head { margin: 8px 0 2px; color: var(--muted); font-size: 11.5px; font-weight: 600; }
 .td-step-mark { display: inline-flex; height: 20px; align-items: center; color: var(--muted); }
 .td-step-mark svg { width: 16px; height: 16px; fill: none; stroke: currentColor; }
 .td-step.done .td-step-mark { color: var(--ok); }
