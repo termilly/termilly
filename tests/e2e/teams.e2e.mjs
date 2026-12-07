@@ -610,7 +610,7 @@ step('shrunk to a height with room for every least, a terminal beside a tall Act
   if (!wasOpen) await app.click(head);
 });
 
-step('on the Line near its least height, a tall Activity doesn't push the page past its room', async () => {
+step('on the Line near its least height, a tall Activity does not push the page past its room', async () => {
   const head = `${PAGE} .tm-act-head`;
   const wasOpen = await app.eval((t, s) => t.$(s).getAttribute('aria-expanded') === 'true', head);
   if (!wasOpen) await app.click(head);
@@ -627,7 +627,7 @@ step('on the Line near its least height, a tall Activity doesn't push the page p
     const main = t.$('.team-page .tm-main');
     return { sized: t.$('.team-page .tm-activity').classList.contains('sized'), over: main.scrollHeight - main.clientHeight };
   });
-  await until(page, now => now.sized && now.over <= 0, 'the Line's page is past its room');
+  await until(page, now => now.sized && now.over <= 0, 'the Line page is past its room');
   await app.eval(async t => {
     delete (await t.import('store.js')).state.teamSizes.activity;
     Object.assign(t.$('.team-page .tm-main').style, { flex: '', height: '' });
