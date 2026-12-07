@@ -60,7 +60,7 @@ internal static class TeamBriefs
 
     private static string Part(string role, TeamRun run, RunTask? task, bool edited, string? specialist = null) => (role, task) switch
     {
-        (TeamRoles.Reviewer, { } t) => Reviewer(run, t, edited),
+        (TeamRoles.Reviewer, { } t) => Reviewer(run, t, edited, specialist),
         (TeamRoles.Designer, { } t) => Designer(run, t, edited),
         (TeamRoles.Builder, { } t) => Builder(run, t, edited, specialist),
         _ => Orchestrator(run, edited),
@@ -91,7 +91,11 @@ internal static class TeamBriefs
         {
             return;
         }
-        b.AppendLine("This team has specialists. To give one that builds a task, set that task's who to its name in propose_plan; leave who out for a Builder. who takes only a specialist that builds, not one that reviews.");
+        b.AppendLine("This team has specialists. To give one a task, set that task's who to its name in propose_plan; leave who out for a Builder.");
+        if (specialists.Any(m => m.Role == TeamRoles.Reviewer))
+        {
+            b.AppendLine("A task for a specialist that reviews is a review of another task: its after names exactly one earlier task that gets built (not a design, not another review), and its details say what to look for. It builds nothing, and that task is approved only once this specialist approved it too.");
+        }
         foreach (var member in specialists)
         {
             var specialist = member.Specialist!;
@@ -149,19 +153,33 @@ internal static class TeamBriefs
         }
     }
 
-    public static string Reviewer(TeamRun run, RunTask task, bool edited = false)
+    public static string Reviewer(TeamRun run, RunTask task, bool edited = false, string? specialist = null)
     {
         var b = new StringBuilder();
-        b.AppendLine(CultureInfo.InvariantCulture, $"You are the Reviewer in a Termilly agent team (\"{run.Team.Name}\"). The team's goal: {run.Goal}");
+        b.AppendLine(CultureInfo.InvariantCulture, $"You are the {specialist ?? "Reviewer"} in a Termilly agent team (\"{run.Team.Name}\"). The team's goal: {run.Goal}");
         b.AppendLine(CultureInfo.InvariantCulture, $"Review task #{task.Number}, \"{task.Title}\", at commit {task.Commit} on branch {task.Branch} (this folder). Its builder says: {task.Summary}");
         if (task.Details.Length > 0)
         {
             b.AppendLine(CultureInfo.InvariantCulture, $"What it had to do: {task.Details}");
         }
         AppendPlanned(b, run, task);
+        var rows = TaskFlow.ReviewsOf(run, task).ToList();
+        foreach (var row in rows.Where(r => r.Who == specialist))
+        {
+            if (row.Details.Length > 0)
+            {
+                b.AppendLine(CultureInfo.InvariantCulture, $"What you review it for: {row.Details}");
+            }
+            if (row.DoneWhen.Length > 0)
+            {
+                b.AppendLine(CultureInfo.InvariantCulture, $"Your review is done when: {row.DoneWhen}");
+            }
+        }
         if (!string.IsNullOrWhiteSpace(task.Findings))
         {
-            b.AppendLine(CultureInfo.InvariantCulture, $"Your last review found the following; check each one is fixed: {task.Findings}");
+            // With specialists on it, the notes may be another's.
+            var whose = rows.Count == 0 ? "Your last review found the following" : "Earlier reviews of it found the following";
+            b.AppendLine(CultureInfo.InvariantCulture, $"{whose}; check each one is fixed: {task.Findings}");
         }
         b.AppendLine(edited ? "Change nothing." : "Read the change (git diff against the branch it started from, git log) and run its tests if you can. Change nothing.");
         b.Append(CultureInfo.InvariantCulture, $"Then call review_task with the commit, approve or send_back, and your findings (what must change, in short lines). Use {Tools}.");

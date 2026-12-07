@@ -199,12 +199,12 @@ internal sealed partial class TeamEngine
         {
             RemoveFolder(run, folder);
         }
+        TaskFlow.ReadyNext(run); // first: its review rows are accepted with it
         if (run.Todo is { } link)
         {
             // All the steps written again, this one ticked: one the To do list missed (not saved yet then) comes back.
             todo.SetSteps(link.Task, run.Tasks);
         }
-        TaskFlow.ReadyNext(run);
         StartReady(run);
         AcceptWaiting(run); // one that had this task's work in it can go in now
         if (run.Tasks.All(t => t.State == TeamTaskStates.Landed))
@@ -238,6 +238,7 @@ internal sealed partial class TeamEngine
     private void Free(RunMember builder)
     {
         builder.Task = null;
+        builder.Launch = null; // a terminal still opening for it isn't wanted any more
         if (builder.Pane is { } pane)
         {
             terminals.Close(pane);

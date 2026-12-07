@@ -5,8 +5,9 @@ namespace Termilly.Desktop.Teams;
 /// <summary>A member's terminal to open: the page opens it in the run's workspace and answers with its pane.</summary>
 /// <param name="Resume">The agent session to resume instead of starting a new one (after Close for now, or sleep).</param>
 /// <param name="ReadOnly">The Reviewer: its agent may read but not change files.</param>
+/// <param name="Launch">Which opening this is; the pane comes back with it.</param>
 internal sealed record MemberLaunch(
-    string Run, string Member, string Name, string Agent, string Model, bool ReadOnly, string Folder, string Prompt, string? Resume, bool Shown);
+    string Run, string Member, string Name, string Agent, string Model, bool ReadOnly, string Folder, string Prompt, string? Resume, bool Shown, string Launch);
 
 /// <summary>The members' terminals, which the page owns.</summary>
 internal interface ITeamTerminals
