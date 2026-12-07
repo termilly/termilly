@@ -21,7 +21,7 @@ import { patchHtml } from './patchdom.js';
 import { isMinimal, LAYOUT_SETTING } from './panebar.js';
 import { setSetting } from './preferences.js';
 import { SETTING_VALUES } from './constants.js';
-import { openThemePicker } from './themepicker.js';
+import { toggleThemePicker } from './themepicker.js';
 import { pinEntry } from './quickbarpin.js';
 
 /** @typedef {import('./store.js').QuickButton} QuickButton */
@@ -75,7 +75,7 @@ function viewOf(sc) {
   if (sc.kind === QUICK_KIND.history) return { name: 'Recently closed', icon: ICONS.history, run: () => openPalette({ filter: PALETTE_VIEW.closed }) };
   if (sc.kind === QUICK_KIND.discovered) return { name: `${DISCOVERED}: ${discoveredCount()} places`, icon: DISCOVERED_ICON, run: showDiscovered };
   if (sc.kind === QUICK_KIND.layout) return layoutSwitch();
-  if (sc.kind === QUICK_KIND.theme) return { name: THEMES_LABEL, icon: ICONS.appearance, run: from => openThemePicker(from, besideBar(from)) };
+  if (sc.kind === QUICK_KIND.theme) return { name: THEMES_LABEL, icon: ICONS.appearance, run: from => toggleThemePicker(from, besideBar(from)) };
   if (sc.kind === QUICK_KIND.snippet) return { name: `Run ${sc.id}`, icon: snippetIcon(sc.scope), run: () => runPinned(sc) };
   if (sc.kind === QUICK_KIND.profile) {
     const profile = state.profiles.find(p => p.id === sc.id);
