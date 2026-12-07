@@ -31,7 +31,6 @@ const TERMILLY = 'Termilly';
 /** After its trip, how long a chip stays before it goes (ms). */
 const CHIP_LINGER_MS = 200;
 /** The run's goal over its Map and Line: it scrolls, and keeps its place through a redraw. */
-const INTRO_GOAL = 'tm-intro-goal';
 /** How many of the newest messages travel when the Map is drawn (the rest were seen on their way already). */
 const RECENT = 4;
 /** How long a message takes to travel its route (ms). */
@@ -131,29 +130,12 @@ export function drawMap(el, run, seen, youAsked) {
   // A row's cards share its width: everyone but the hub is in it.
   const across = Math.max(ROW_AT_LEAST, run.members.length - (hub === TEAM_PARTY.you ? 0 : 1));
   const width = `min(${CARD_MAX_PX}px, calc(${100 / (across + 1)}% - ${CARD_GAP_PX}px))`;
-  const goalAt = goalScrolled(el, run);
-  el.innerHTML = `${introHtml(run)}<div class="tm-canvas"><svg class="tm-routes">${lines}</svg>${drawn.reviews.map(bracketHtml).join('')}${run.members.map(m => card(m, at.get(m.id) ?? [PLACE.middle, PLACE.row], width)).join('')}
+  el.innerHTML = `<div class="tm-canvas"><svg class="tm-routes">${lines}</svg>${drawn.reviews.map(bracketHtml).join('')}${run.members.map(m => card(m, at.get(m.id) ?? [PLACE.middle, PLACE.row], width)).join('')}
     ${youCard(at.get(TEAM_PARTY.you) ?? [PLACE.middle, PLACE.top], youAsked)}</div>`;
-  scrollGoal(el, goalAt);
   const canvas = /** @type {HTMLElement} */ (el.querySelector('.tm-canvas'));
   // Termilly's own messages have no card: they come from and go to yours.
   const cardOf = (/** @type {string} */ id) => (at.has(id) ? id : TEAM_PARTY.you);
   for (const msg of run.messages.slice(seen).slice(-RECENT)) travel(canvas, trip(at, hub, cardOf(msg.from), cardOf(msg.to)), msg);
-}
-
-/**
- * What the run is about, over its Map and Line: its To do task's title word for word (the run's name, from the goal,
- * may be cut short), then how the Orchestrator sees it and would do it once it has planned. The task's description
- * isn't shown: the page is about the Orchestrator's reading of it.
- * @param {import('./teamstate.js').TeamRun} run
- */
-function introHtml(run) {
-  // The bar shows the run's name: the title only when it says more (the name cut short).
-  const title = run.title?.trim();
-  const titled = title && title !== run.name.trim() ? `<div class="tm-intro-title">${escapeHtml(title)}</div>` : '';
-  const note = run.planNote?.trim();
-  const noted = note ? `<div class="${INTRO_GOAL}" data-run="${escapeHtml(run.id)}">${escapeHtml(note)}</div>` : '';
-  return titled || noted ? `<div class="tm-intro">${titled}${noted}</div>` : '';
 }
 
 /** The last part of a folder's path: its name. @param {string} folder */
@@ -168,22 +150,6 @@ export function runPlaceHtml(run, planned) {
   if (planned) return '';
   return `<span class="tm-keep">${escapeHtml(run.team.name)}</span><span title="${escapeHtml(run.folder)}">${iconHtml(ICONS.folder)}<b>${escapeHtml(baseName(run.folder))}</b></span>
     <span title="The team branch: accepted tasks go here; nothing is pushed">${iconHtml(ICONS.git)}<b>${escapeHtml(run.teamBranch)}</b></span>`;
-}
-
-/**
- * How far the goal was scrolled, when it's the same run's: a redraw as the run moves on keeps your place in it.
- * @param {HTMLElement} el
- * @param {import('./teamstate.js').TeamRun} run
- */
-function goalScrolled(el, run) {
-  const goal = /** @type {HTMLElement | null} */ (el.querySelector(`.${INTRO_GOAL}`));
-  return goal?.dataset.run === run.id ? goal.scrollTop : 0;
-}
-
-/** @param {HTMLElement} el @param {number} top */
-function scrollGoal(el, top) {
-  const goal = el.querySelector(`.${INTRO_GOAL}`);
-  if (goal) goal.scrollTop = top;
 }
 
 /**
@@ -245,9 +211,7 @@ export function drawLine(el, run) {
     return `<div class="tm-col"><div class="tm-col-head">${stage.name} <span class="tm-count">${tasks.length}</span></div>${cards}</div>`;
   }).join('');
   const last = run.messages.at(-1);
-  const goalAt = goalScrolled(el, run);
-  el.innerHTML = `${introHtml(run)}<div class="tm-line">${columns}</div>${last ? `<div class="tm-now"><b>Now</b> ${escapeHtml(nameOf(run, last.from))} to ${escapeHtml(nameOf(run, last.to))}: ${escapeHtml(last.text)}</div>` : ''}`;
-  scrollGoal(el, goalAt);
+  el.innerHTML = `<div class="tm-line">${columns}</div>${last ? `<div class="tm-now"><b>Now</b> ${escapeHtml(nameOf(run, last.from))} to ${escapeHtml(nameOf(run, last.to))}: ${escapeHtml(last.text)}</div>` : ''}`;
 }
 
 /** What a task's state reads as. @param {string} state */

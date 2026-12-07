@@ -60,13 +60,23 @@ export function goalBesidesTitle(run) {
 }
 
 /**
- * The goal in the Orchestrator's one line (in a run without one, its first line), then all of it in a closed box.
+ * The goal in the Orchestrator's one line; in a run without one, its first line.
+ * @param {{ name: string, goal: string, goalLine?: string }} run
+ * @param {number} [longest] where a first line is cut short
+ */
+export function goalLineOf(run, longest = Infinity) {
+  if (run.goalLine) return run.goalLine;
+  const first = goalBesidesTitle(run).split('\n')[0].trim().replace(/:$/, '');
+  return first.length > longest ? `${first.slice(0, longest).trimEnd()}…` : first;
+}
+
+/**
+ * The goal in one line (goalLineOf), then all of it in a closed box.
  * @param {{ id: string, name: string, goal: string, goalLine?: string, todo: unknown, files?: string[] }} run
  * @param {{ fold?: string, longest?: number }} [how] the box, and where a first line is cut short
  */
 export function goalInShortHtml(run, { fold = FOLD.goal, longest = Infinity } = {}) {
-  const first = goalBesidesTitle(run).split('\n')[0].trim().replace(/:$/, '');
-  const line = run.goalLine || (first.length > longest ? `${first.slice(0, longest).trimEnd()}…` : first);
+  const line = goalLineOf(run, longest);
   // A goal of one line is all there: no box with the same line in it.
   const whole = line === run.goal.trim() ? '' : foldHtml(run.id, { fold, label: 'The whole goal', size: goalSize(run), text: run.goal });
   return `<div class="tm-short">${escapeHtml(line)}</div>${whole}`;

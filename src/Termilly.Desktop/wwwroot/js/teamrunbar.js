@@ -74,9 +74,12 @@ function viewsHtml(run, plan) {
 export function runBarHtml(run, { away, plan }) {
   const live = run.state !== RUN_STATE.done && run.state !== RUN_STATE.finished;
   // Over the plan, the plan shows where it works.
-  const place = runPlaceHtml(run, plan && viewOf(run.id).mode === RUN_VIEW.plan);
+  const { mode } = viewOf(run.id);
+  const place = runPlaceHtml(run, mode === RUN_VIEW.readPlan || (plan && mode === RUN_VIEW.plan));
   const views = viewsHtml(run, plan);
   const second = place || views ? `<div class="${ROW} tm-bar-sub"><span class="tm-meta">${place}</span>${views}</div>` : '';
-  return `<div class="${ROW}"><span class="title-icon">${TEAM_ICON}</span><span class="files-title tm-run-name" title="${escapeHtml(run.name)}">${escapeHtml(run.name)}</span>
+  // The whole title when there is one: the name is cut short for branches and folders.
+  const title = escapeHtml(run.title?.trim() || run.name);
+  return `<div class="${ROW}"><span class="title-icon">${TEAM_ICON}</span><span class="files-title tm-run-name" title="${title}">${title}</span>
     ${statusHtml(run, live)}${actionsHtml(run, away, live)}</div>${second}`;
 }

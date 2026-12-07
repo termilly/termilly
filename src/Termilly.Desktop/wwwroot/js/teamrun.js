@@ -15,7 +15,8 @@ import { teamAction, asksOf, goalAsk, planAsk, workspaceOfRun } from './teamstat
 import { summaryHtml, defaultChoice, SUMMARY_ACT, FIN_FIELD } from './teamsummary.js';
 import { activityLinesHtml, ACT_CLICK, ACT_FILTER } from './teamactivity.js';
 import { addTasks, workspaceList, findTask } from './todo.js';
-import { planViewHtml } from './teamplan.js';
+import { planViewHtml, planReadHtml } from './teamplan.js';
+import { goalRowHtml } from './teamgoalrow.js';
 import { clickPlan } from './teamplanact.js';
 import { drawMap, drawLine, agentBadge, stateWord, iconHtml, DOING } from './teamviews.js';
 import { showMember, memberTab, lendTerminals } from './teamterminals.js';
@@ -38,6 +39,8 @@ export { PAGE_ACT };
 const SUMMARY_MODE = 'tm-summary-mode';
 /** The part of the plan that scrolls. */
 const PLAN_SCROLLS = '.tm-plan-main';
+/** The views the plan can be read from, as its way back names them. */
+const BACK_LABEL = /** @type {Readonly<Record<string, string>>} */ (Object.freeze({ [RUN_VIEW.map]: 'Map', [RUN_VIEW.line]: 'Line' }));
 /** The parts of the Summary that scroll: the summary, and Activity under it once opened. */
 const SUMMARY_SCROLLS = '.tm-sum-main';
 const SUMMARY_ACTIVITY = '.tm-sum-act .tm-acts';
@@ -85,12 +88,12 @@ const summaryActivityOf = run => summaryActivities.get(run) ?? { folded: true, f
 function parts(main, run) {
   const view = viewOf(run);
   if (view.run === run && main.contains(view.parts.terms)) return view.parts;
-  main.innerHTML = `<div class="tm-asks"></div><div class="tm-viewcard"><div class="tm-view"></div></div>
+  main.innerHTML = `<div class="tm-asks"></div><div class="tm-viewcard"><div class="tm-goal"></div><div class="tm-view"></div></div>
     <div class="tm-lower"><div class="tm-members"><div class="tm-strip"></div>
       <div class="tm-terms"><div class="tm-terms-empty">No terminals shown. Show a member's with its eye: they run either way.</div></div></div>
       <aside class="tm-activity"><button class="tm-act-head" data-tm="${PAGE_ACT.fold}">${iconHtml(ICONS.chevronDown)}Activity</button><div class="tm-acts"></div></aside></div>`;
   const pick = (/** @type {string} */ c) => /** @type {HTMLElement} */ (main.querySelector(`.${c}`));
-  view.parts = { asks: pick('tm-asks'), view: pick('tm-view'), strip: pick('tm-strip'), terms: pick('tm-terms'), activity: pick('tm-activity'), acts: pick('tm-acts') };
+  view.parts = { asks: pick('tm-asks'), goal: pick('tm-goal'), view: pick('tm-view'), strip: pick('tm-strip'), terms: pick('tm-terms'), activity: pick('tm-activity'), acts: pick('tm-acts') };
   view.run = run;
   view.seen = Number.MAX_SAFE_INTEGER; // the messages already there don't travel again
   lendTerminals(run, view.parts.terms);
@@ -109,6 +112,8 @@ function frontView(run) {
   const before = viewBeforeStart(run, !!plan);
   if (before) view.mode = before;
   else if (view.mode === RUN_VIEW.plan || view.mode === RUN_VIEW.planning) view.mode = RUN_VIEW.map;
+  // The page shows one run after another: a plan opened to read stays with its run.
+  else if (view.mode === RUN_VIEW.readPlan && view.reading?.run !== run.id) view.mode = view.reading?.back ?? RUN_VIEW.map;
   if (run.summary && !summaryShown.has(run.id)) {
     summaryShown.add(run.id);
     view.mode = RUN_VIEW.summary;
@@ -132,11 +137,15 @@ export function drawRun(main, run, { all }) {
   const goal = all ? goalAsk(run) : null;
   const asks = [...asksOf(run).filter(i => all || i === plan || i.kind === TEAM_INBOX.land), ...(goal ? [goal] : [])].filter(i => !(planned && i === plan));
   const summary = view.mode === RUN_VIEW.summary && !!run.summary;
-  drawTyped(p.asks, asks.map(item => askHtml(run, item)).join('') + (summary || planned ? '' : acceptedLinesHtml(run)));
-  main.classList.toggle(SUMMARY_MODE, summary || planned);
+  const reading = view.mode === RUN_VIEW.readPlan;
+  const covered = summary || planned || reading;
+  drawTyped(p.asks, asks.map(item => askHtml(run, item)).join('') + (covered ? '' : acceptedLinesHtml(run)));
+  main.classList.toggle(SUMMARY_MODE, covered);
+  patchHtml(p.goal, covered || view.mode === RUN_VIEW.planning ? '' : goalRowHtml(run));
   if (view.mode !== RUN_VIEW.planning) leavePlanning(main, run);
   if (view.mode === RUN_VIEW.planning) drawPlanning(main, p.view, run);
-  else if (planned && plan) drawPlan(p.view, run, plan, all);
+  else if (planned && plan) drawPlan(p.view, planViewHtml(run, plan, draftOf, fromTodo(run, all)));
+  else if (reading) drawReadPlan(p.view, run);
   else if (summary) drawSummary(p.view, run);
   else if (view.mode === RUN_VIEW.line) drawLine(p.view, run);
   else drawMap(p.view, run, Math.min(view.seen, run.messages.length), asksOf(run).length ? youText(run) : '');
@@ -165,15 +174,30 @@ function drawTyped(el, html) {
 /**
  * The plan written out, drawn again where it was scrolled to, with what's typed and where.
  * @param {HTMLElement} el
- * @param {import('./teamstate.js').TeamRun} run
- * @param {import('./teamstate.js').InboxItem} item
- * @param {boolean} away in a window of its own, where there's no To do to open
+ * @param {string} html
  */
-function drawPlan(el, run, item, away) {
+function drawPlan(el, html) {
   const scrolled = el.querySelector(PLAN_SCROLLS)?.scrollTop ?? 0;
-  drawTyped(el, planViewHtml(run, item, draftOf, run.todo && findTask(run.todo.task) ? { link: !away } : null));
+  drawTyped(el, html);
   const again = el.querySelector(PLAN_SCROLLS);
   if (again) again.scrollTop = scrolled;
+}
+
+/**
+ * Where the plan came from, when its To do task is still there. away: no To do panel to open it in.
+ * @param {import('./teamstate.js').TeamRun} run
+ * @param {boolean} away
+ */
+const fromTodo = (run, away) => (run.todo && findTask(run.todo.task) ? { link: !away } : null);
+
+/**
+ * The approved plan, to read.
+ * @param {HTMLElement} el
+ * @param {import('./teamstate.js').TeamRun} run
+ */
+function drawReadPlan(el, run) {
+  const back = viewOf(run.id).reading?.back ?? RUN_VIEW.map;
+  drawPlan(el, planReadHtml(run, { view: back, label: BACK_LABEL[back] }, !!fromTodo(run, true)));
 }
 
 /**
@@ -269,6 +293,13 @@ export function clickRun(run, target, redraw) {
   if (what === ACT_CLICK.fold || what === ACT_CLICK.filter) {
     const activity = summaryActivityOf(run.id);
     summaryActivities.set(run.id, what === ACT_CLICK.fold ? { ...activity, folded: !activity.folded } : { ...activity, filter: button.dataset.filter ?? ACT_FILTER.all });
+    redraw();
+    return null;
+  }
+  if (what === RUN_VIEW.readPlan) {
+    const view = viewOf(run.id);
+    view.reading = { run: run.id, back: view.mode };
+    view.mode = what;
     redraw();
     return null;
   }
