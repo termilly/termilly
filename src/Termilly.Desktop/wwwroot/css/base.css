@@ -20,6 +20,8 @@
   /* Words and icons on an attention fill: black on dark themes' light yellow, white on light themes' deep yellow. */
   --on-attention: #000;
   --danger: #e5484d;
+  /* A count on a danger fill, as --on-attention. */
+  --on-danger: #000;
   --danger-text: #ff8a8d;
   --ok: #7ee787;
   /* Words and icons on an ok fill, as --on-attention: black on dark themes' light green, white on light themes'. */
@@ -70,6 +72,7 @@
   --attention: #c98a00;
   --on-attention: #fff;
   --danger: #d93a40;
+  --on-danger: #fff;
   --danger-text: #c4282e;
   --ok: #1f9d3a;
   --on-ok: #fff;

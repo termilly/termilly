@@ -1,4 +1,5 @@
-// Tests for the count circles (css/teams.css): Needs you's yellow .tm-need and Done's green .tm-done.
+// Tests for the count circles (css/teams.css): Needs you's yellow .tm-need, Done's green .tm-done and
+// Errors' red .tm-error.
 // Their numbers are black on dark themes and white on light ones, and sit centred in the circle.
 // Run with: node --test tests/js/countcircles.test.mjs
 import { test } from 'node:test';
@@ -10,20 +11,23 @@ const escape = (selector) => selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 /** The body of the first rule whose selector list is exactly `selector`. */
 const ruleOf = (css, selector) => css.match(new RegExp(`(?:^|\\n)\\s*${escape(selector)} \\{([^}]*)\\}`))?.[1] ?? '';
 
-test('dark themes write black on the yellow and green fills, light themes white', async () => {
+test('dark themes write black on the yellow, green and red fills, light themes white', async () => {
   const base = await cssOf('base.css');
   const dark = ruleOf(base, ':root');
   const light = ruleOf(base, ':root[data-theme="light"]');
   assert.match(dark, /--on-attention: #000;/);
   assert.match(dark, /--on-ok: #000;/);
+  assert.match(dark, /--on-danger: #000;/);
   assert.match(light, /--on-attention: #fff;/);
   assert.match(light, /--on-ok: #fff;/);
+  assert.match(light, /--on-danger: #fff;/);
 });
 
-test('Needs you numbers use the attention ink, Done numbers the ok ink', async () => {
+test('Needs you numbers use the attention ink, Done numbers the ok ink, Errors numbers the danger ink', async () => {
   const teams = await cssOf('teams.css');
-  assert.match(ruleOf(teams, '.tm-need, .tm-done'), /color: var\(--on-attention\);/);
-  assert.doesNotMatch(ruleOf(teams, '.tm-need, .tm-done'), /color: #000/);
+  assert.match(ruleOf(teams, '.tm-need, .tm-done, .tm-error'), /color: var\(--on-attention\);/);
+  assert.doesNotMatch(ruleOf(teams, '.tm-need, .tm-done, .tm-error'), /color: #000/);
+  assert.match(ruleOf(teams, '.tm-error'), /background: var\(--danger\); color: var\(--on-danger\);/);
   assert.match(ruleOf(teams, '.tm-done'), /color: var\(--on-ok\);/);
 });
 
@@ -49,7 +53,7 @@ test('of the line heights tried, the one whose snapped baseline lands nearest wi
 
 test('once measured, the circles take the worked-out line height; the tick keeps the grid', async () => {
   const teams = await cssOf('teams.css');
-  const rule = ruleOf(teams, ':root[data-count-centre="measured"] :is(.tm-need, .tm-done:not([role="img"]))');
+  const rule = ruleOf(teams, ':root[data-count-centre="measured"] :is(.tm-need, .tm-done:not([role="img"]), .tm-error)');
   assert.match(rule, /line-height: var\(--count-line\);/);
   assert.match(rule, /display: inline-block;/);
   assert.match(rule, /text-align: center;/);
@@ -61,7 +65,7 @@ test('a circle leans back by half its first digit\'s left bearing less its last 
     '<span class="tm-need" style="--count-shift: calc((var(--count-lsb-1, 0px) - var(--count-rsb-2, 0px)) / 2)" title="12 need you">12</span>');
   assert.equal(countCircleHtml(COUNT_KIND.done, 7), '<span class="tm-done" style="--count-shift: calc((var(--count-lsb-7, 0px) - var(--count-rsb-7, 0px)) / 2)">7</span>');
   const teams = await cssOf('teams.css');
-  const rule = ruleOf(teams, ':root[data-count-centre="measured"] :is(.tm-need, .tm-done:not([role="img"]))');
+  const rule = ruleOf(teams, ':root[data-count-centre="measured"] :is(.tm-need, .tm-done:not([role="img"]), .tm-error)');
   // Ink right of the middle (a positive shift) takes padding from the left and gives it to the right; a nudge (none
   // unless a place sets one) moves the number further left the same way.
   assert.match(rule, /padding: 0 calc\(4px \+ var\(--count-shift, 0px\) \+ var\(--count-nudge, 0px\)\) 0 calc\(4px - var\(--count-shift, 0px\) - var\(--count-nudge, 0px\)\);/);
@@ -69,9 +73,8 @@ test('a circle leans back by half its first digit\'s left bearing less its last 
 
 test('the notification center\'s tab counts: circles at the label\'s line, numbers 1px left', async () => {
   const inbox = await cssOf('inbox.css');
-  assert.match(ruleOf(inbox, '.inbox-tabs .tm-need, .inbox-tabs .tm-done'), /--count-nudge: 1px;/);
-  assert.doesNotMatch(ruleOf(inbox, '.inbox-tabs .tm-need, .inbox-tabs .tm-done'), /top:/);
-  assert.match(ruleOf(inbox, '.inbox-tab-n'), /left: -1px;/);
+  assert.match(ruleOf(inbox, '.inbox-tabs :is(.tm-need, .tm-done, .tm-error)'), /--count-nudge: 1px;/);
+  assert.doesNotMatch(ruleOf(inbox, '.inbox-tabs :is(.tm-need, .tm-done, .tm-error)'), /top:/);
 });
 
 test('without a page to measure, nothing is switched', async () => {
