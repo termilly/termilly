@@ -26,6 +26,8 @@
 .tm-acc-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--border); }
 .tm-acc-btns { display: flex; gap: 8px; margin-left: auto; }
 .tm-accepted-list { display: flex; flex: none; flex-direction: column; gap: 6px; max-height: 118px; margin: 2px 12px; overflow-y: auto; scrollbar-width: thin; }
+/* With a card over them they scroll with it, not in a box of their own inside the asks' one. */
+.tm-asks:has(> :is(.tm-accept, .tm-ask)) > .tm-accepted-list { max-height: none; }
 .tm-accepted { display: flex; flex: none; align-items: center; gap: 10px; padding: 8px 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--raised); color: var(--muted); font-size: 12.5px; }
 .tm-accepted > span:not(.ic) { flex: 1; min-width: 0; }
 .tm-accepted b { color: var(--text); font-weight: 600; }

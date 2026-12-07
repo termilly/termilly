@@ -16,7 +16,7 @@ import { patchHtml } from './patchdom.js';
 /** @typedef {import('./teamstate.js').TeamRun} TeamRun */
 
 /** Activity's heading's click, as its data-tm. */
-export const ACTIVITY_FOLD = 'foldActivity';
+const ACTIVITY_FOLD = 'foldActivity';
 /** A list counts as scrolled to its end within this many pixels of it: a new line then stays in view. */
 const AT_END_PX = 4;
 

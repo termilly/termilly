@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import './domstub.mjs';
 
 const { state, restore } = await import('../../src/Termilly.Desktop/wwwroot/js/store.js');
-const { TEAM_LEAST, mostHeight, heldHeight, resizedHeights, fittedHeights, savedSizes, keepResize, usualSize } = await import('../../src/Termilly.Desktop/wwwroot/js/teamsizes.js');
+const { TEAM_LEAST, mostHeight, heldHeight, resizedHeights, fittedHeights, mostAsks, savedSizes, keepResize, usualSize } = await import('../../src/Termilly.Desktop/wwwroot/js/teamsizes.js');
 
 const NOW = { map: 300, tasks: 160, activity: 100, terminal: null };
 const page = (room, more = {}) => ({ room, terminal: false, tasksOpen: true, activityOpen: true, ...more });
@@ -122,4 +122,21 @@ test('a pixel short of the Line\'s least, the view gets all the room that is lef
   const line = { tasksOpen: false, mapLeast: 229 };
   assert.deepEqual(fittedHeights({}, page(318, line)), { activity: 90, map: 228 });
   assert.deepEqual(fittedHeights({}, page(319, line)), {});
+});
+
+test('the asks over the Map leave the parts under them their least', () => {
+  const parts = { terminal: true, tasksOpen: true, activityOpen: true };
+  assert.equal(mostAsks(900, parts), 900 - 520);
+});
+
+test('short of that, the asks keep enough to read, and less when the headings need the room', () => {
+  const parts = { terminal: false, tasksOpen: true, activityOpen: true };
+  assert.equal(mostAsks(400, parts), 110);
+  assert.equal(mostAsks(150, parts), 150 - 73);
+  assert.equal(mostAsks(50, parts), 0);
+});
+
+test('a squeezed open part keeps its heading while there is room for it', () => {
+  const heights = fittedHeights({}, { room: 80, terminal: true, tasksOpen: true, activityOpen: true });
+  assert.deepEqual(heights, { activity: 44, tasks: 36, terminal: 0, map: 0 });
 });

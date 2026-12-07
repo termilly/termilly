@@ -4,7 +4,7 @@
 
 import { dragPointer } from './dom.js';
 import { scheduleFit } from './terminals.js';
-import { TEAM_PART, TEAM_LEAST, resizedHeights, fittedHeights, savedSizes, keepResize, usualSize } from './teamsizes.js';
+import { TEAM_PART, TEAM_LEAST, resizedHeights, fittedHeights, mostAsks, savedSizes, keepResize, usualSize } from './teamsizes.js';
 
 /** @typedef {import('./teamsizes.js').SizedPart} SizedPart */
 /** @typedef {import('./teamsizes.js').PartHeights} PartHeights */
@@ -105,14 +105,33 @@ function showEdges(p, sizing) {
   p.activityEdge.hidden = !sizing || !open.activity;
 }
 
+/** What shows on the page, beside the room. @param {Record<string, HTMLElement>} p */
+const shownParts = p => ({ terminal: !p.terms.hidden, tasksOpen: isOpen(p).tasks, activityOpen: isOpen(p).activity, mapLeast: viewLeast(p) });
+
+/**
+ * Holds the asks to what the parts under them leave: they scroll, so everything under them stays in reach.
+ * @param {Record<string, HTMLElement>} p
+ * @param {boolean} sizing
+ */
+function fitAsks(p, sizing) {
+  // The stylesheet's cap first; a lower one only where that's too much.
+  const scrolled = p.asks.scrollTop;
+  p.asks.style.maxHeight = '';
+  if (!sizing || !p.asks.offsetHeight) return;
+  const most = mostAsks(roomOf(p) + p.asks.offsetHeight, shownParts(p));
+  if (p.asks.offsetHeight > most) p.asks.style.maxHeight = `${most}px`;
+  p.asks.scrollTop = scrolled;
+}
+
 /** Puts the heights on the page, fitted to its room. @param {Record<string, HTMLElement>} p */
 function apply(p) {
   const sizing = sizingOf(p);
   showEdges(p, sizing.sizing);
   // A page out of view has no room to fit to; its observer says when it has one.
   if (sizing.sizing && !p.main.clientHeight) return;
+  fitAsks(p, sizing.sizing);
   const open = isOpen(p);
-  const fitted = sizing.sizing ? fittedHeights(wanted(sizing), { room: roomOf(p), terminal: !p.terms.hidden, tasksOpen: open.tasks, activityOpen: open.activity, mapLeast: viewLeast(p) }) : {};
+  const fitted = sizing.sizing ? fittedHeights(wanted(sizing), { room: roomOf(p), ...shownParts(p) }) : {};
   setHeight(p.card, fitted.map === undefined ? undefined : fitted.map + p.goal.offsetHeight);
   // The stylesheet lets parts at their usual height go lower, for a page too short for every least (then fitted has the
   // Map's height too). With room for them, they keep them.

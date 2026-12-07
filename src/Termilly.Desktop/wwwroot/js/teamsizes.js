@@ -9,6 +9,10 @@ export const TEAM_PART = Object.freeze({ map: 'map', tasks: 'tasks', activity: '
 /** The least each part keeps, in px. */
 export const TEAM_LEAST = Object.freeze({ map: 200, tasks: 110, activity: 90, terminal: 120 });
 
+/** What the asks over the Map keep while they give the parts under them room, and each open part's heading, in px. */
+const ASKS_LEAST = 110;
+const HEADS = Object.freeze({ [TEAM_PART.tasks]: 36, [TEAM_PART.activity]: 37 });
+
 /**
  * @typedef {'tasks' | 'activity'} SizedPart The parts with an edge to drag, and a fold.
  * @typedef {{ map: number, tasks: number, activity: number, terminal: number | null, mapLeast?: number }} PartHeights
@@ -73,7 +77,8 @@ export function resizedHeights(part, height, now, tasksOpen) {
 
 /**
  * The least heights of the visible parts, in a room too small for all of them: the Map gives way first, then the
- * terminals, then Tasks, and Activity last; nothing goes below 0.
+ * terminals, then Tasks, and Activity last; nothing goes below 0. An open part's heading stays while there's room for
+ * it, so that it can still be folded.
  * @param {PageRoom} page
  */
 function squeezedHeights(page) {
@@ -81,12 +86,29 @@ function squeezedHeights(page) {
   /** @type {Partial<Record<keyof typeof TEAM_PART, number>>} */
   const heights = {};
   const visible = /** @type {const} */ ([[TEAM_PART.activity, page.activityOpen], [TEAM_PART.tasks, page.tasksOpen], [TEAM_PART.terminal, page.terminal], [TEAM_PART.map, true]]);
+  const headOf = (/** @type {string} */ part) => HEADS[/** @type {SizedPart} */ (part)] ?? 0;
+  let heads = visible.reduce((sum, [part, shown]) => sum + (shown ? headOf(part) : 0), 0);
   for (const [part, shown] of visible) {
     if (!shown) continue;
-    heights[part] = Math.round(Math.min(left, part === TEAM_PART.map ? viewKeeps(page) : TEAM_LEAST[part]));
+    heads -= headOf(part);
+    heights[part] = Math.round(Math.min(Math.max(0, left - heads), part === TEAM_PART.map ? viewKeeps(page) : TEAM_LEAST[part]));
     left -= heights[part];
   }
   return heights;
+}
+
+/** The least all the visible parts keep together. @param {Omit<PageRoom, 'room'>} page */
+const leastRoom = page => viewKeeps(page) + (page.terminal ? TEAM_LEAST.terminal : 0)
+  + (page.tasksOpen ? TEAM_LEAST.tasks : 0) + (page.activityOpen ? TEAM_LEAST.activity : 0);
+
+/**
+ * The most the asks over the Map can take: what the parts under them leave at their least.
+ * @param {number} room the page's height without its fixed lines
+ * @param {Omit<PageRoom, 'room'>} page
+ */
+export function mostAsks(room, page) {
+  const heads = (page.tasksOpen ? HEADS[TEAM_PART.tasks] : 0) + (page.activityOpen ? HEADS[TEAM_PART.activity] : 0);
+  return Math.max(room - leastRoom(page), Math.min(ASKS_LEAST, Math.max(0, room - heads)));
 }
 
 /**
@@ -99,7 +121,7 @@ function squeezedHeights(page) {
  */
 export function fittedHeights(wanted, page) {
   const open = /** @type {SizedPart[]} */ ([page.tasksOpen && TEAM_PART.tasks, page.activityOpen && TEAM_PART.activity].filter(Boolean));
-  const least = open.reduce((sum, part) => sum + TEAM_LEAST[part], viewKeeps(page) + (page.terminal ? TEAM_LEAST.terminal : 0));
+  const least = leastRoom(page);
   if (page.room < least) return squeezedHeights(page);
   let spare = page.room - least;
   /** @type {{ tasks?: number, activity?: number }} */
