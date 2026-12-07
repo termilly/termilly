@@ -198,8 +198,10 @@ public sealed partial class TeamEngineTests
         Assert.Equal(opened, _terms.Opened.Count);
     }
 
-    [Fact]
-    public async Task A_rename_landed_after_the_report_sends_the_task_back_instead_of_merging_it()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_rename_landed_after_the_report_sends_the_task_back_instead_of_merging_it(bool autoAccept)
     {
         using var repo = new Repository(_git);
         var run = Reporting("docs/**");
@@ -207,16 +209,19 @@ public sealed partial class TeamEngineTests
         var head = repo.Commit();
         ReportDone(head);
         _engine.MemberOpened(run.Id, "reviewer", "p-rev");
-        _engine.Review("p-rev", head, approve: true, "");
         repo.Run("switch", "-q", LimitBranch);
         repo.Run("mv", "docs/guide.md", "src/guide.md");
         repo.Commit();
-
-        await _engine.LandAsync(run.Id, 1);
+        _engine.SetAutoAccept(run.Id, autoAccept);
+        _engine.Review("p-rev", head, approve: true, "");
+        if (!autoAccept)
+        {
+            await _engine.LandAsync(run.Id, 1);
+        }
 
         Assert.Empty(_git.Landed);
         Assert.Equal((TeamTaskStates.Working, "s1"), (run.Tasks[0].State, run.Tasks[0].Member));
-        Assert.Contains("src/guide.md is outside", run.Tasks[0].Findings);
+        Assert.Contains("src/guide.md is outside the files you may change (docs/**)", run.Tasks[0].Findings);
     }
 
     [Fact]

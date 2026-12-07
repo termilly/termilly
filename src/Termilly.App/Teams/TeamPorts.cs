@@ -35,7 +35,8 @@ internal interface ITeamBackgroundWork
 /// <param name="Stuck">A failed landing couldn't be undone: the team branch needs you before anything else lands.</param>
 /// <param name="Changes">What it changed on the team branch, when it went in.</param>
 /// <param name="Merge">The merge it made, to undo; none when the team branch had it all already.</param>
-internal sealed record LandOutcome(bool Ok, string Why, string? Commit = null, bool Stuck = false, ChangeCount? Changes = null, TaskMerge? Merge = null);
+/// <param name="ForItsMember">Only its member can put it right (files outside its limit): back to it, with Auto accept too.</param>
+internal sealed record LandOutcome(bool Ok, string Why, string? Commit = null, bool Stuck = false, ChangeCount? Changes = null, TaskMerge? Merge = null, bool ForItsMember = false);
 
 /// <summary>A merge into your branch: which branch, where it was before, and the merge commit.</summary>
 internal sealed record MergeResult(string Branch, string Before, string Commit);

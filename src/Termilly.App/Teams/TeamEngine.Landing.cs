@@ -45,7 +45,7 @@ internal sealed partial class TeamEngine
             {
                 // Under the gate, so against the very tip it merges into.
                 outcome = OutsideItsFiles(limit, landing, teamBranch, commit) is { } outside
-                    ? new LandOutcome(false, $"Not merged: {outside}")
+                    ? new LandOutcome(false, $"Not merged: {outside}", ForItsMember: true)
                     : await git.LandAsync(landing, commit, message, check).ConfigureAwait(false);
             }
             catch (Exception e) when (e is IOException or ProcessTimeoutException or ProgramMissingException or InvalidOperationException)
@@ -152,7 +152,7 @@ internal sealed partial class TeamEngine
             PauseStuck(run, task, outcome.Why);
         }
         var builder = run.Members.FirstOrDefault(m => m.Task == task.Number && m.Role != TeamRoles.Reviewer);
-        if (!outcome.Ok && (builder is null || task.AcceptedByItself))
+        if (!outcome.Ok && (builder is null || (task.AcceptedByItself && !outcome.ForItsMember)))
         {
             AskAgain(run, task, outcome.Why);
             return;
@@ -195,10 +195,10 @@ internal sealed partial class TeamEngine
         }
     }
 
-    /// <summary>You accepted it, and it didn't merge or the check failed: back to its builder with why.</summary>
+    /// <summary>You accepted it and it didn't merge or the check failed, or it's outside its member's files: back to them with why.</summary>
     private void DidNotGoIn(TeamRun run, RunTask task, RunMember builder, string why)
     {
-        task.NotByItself = null;
+        (task.AcceptedByItself, task.NotByItself) = (false, null);
         Say(run, TeamParties.Termilly, builder.Id, MessageKinds.SendBack, $"#{task.Number}: {why}");
         TaskFlow.Start(task, builder.Id);
         Deliver(run, builder, TeamBriefs.SentBack(task));
