@@ -7,7 +7,7 @@ import './domstub.mjs';
 
 
 const js = '../../src/Termilly.Desktop/wwwroot/js';
-const { planViewHtml, planCardHtml } = await import(`${js}/teamplan.js`);
+const { planViewHtml, planCardHtml, planRowsHtml } = await import(`${js}/teamplan.js`);
 const { teamAskEntries } = await import(`${js}/teaminbox.js`);
 const { teams } = await import(`${js}/teamstate.js`);
 const { acceptCardHtml, acceptShort, reviewersText } = await import(`${js}/teamaccept.js`);
@@ -133,4 +133,21 @@ test('how it was checked claims the Reviewer only for the tasks it approved', ()
   assert.doesNotMatch(html(), /Every task was reviewed/);
   r.tasks.pop();
   assert.match(html(), /Every task was reviewed by the Reviewer/);
+});
+
+test('both plan approval cards show who does each task, with the agent badge', () => {
+  for (const html of [planCardHtml(run()), planRowsHtml(run())]) {
+    const doers = [...html.matchAll(/class="tm-prole">(.*?)<\/div>/gs)].map(m => m[1]);
+    assert.deepEqual(doers.map(d => d.replace(/<svg.*?<\/svg>|<[^>]*>/gs, '').trim()), ['Builder', 'Designer', 'Docs writer', 'Security']);
+    assert.ok(doers.every(d => d.includes('tm-agent')));
+  }
+});
+
+test('an accepted specialist task nobody was to review says so', () => {
+  const r = run({ summary: { met: true, text: '', tasks: [], noticed: [], at: '2026-12-07T11:00:00Z', merge: { ok: true, why: '' } } });
+  r.members = r.members.filter(m => m.role !== 'reviewer');
+  r.tasks = [{ ...r.tasks[2], state: 'landed' }];
+  const html = summaryHtml(r, defaultChoice(r), { folded: true, filter: ACT_FILTER.all });
+  assert.match(html, /tm-sum-meta">Built by Docs writer. Not reviewed</);
+  assert.doesNotMatch(html, /approved first time/);
 });

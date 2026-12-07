@@ -92,6 +92,18 @@ function took(from, to) {
 }
 
 /**
+ * An accepted task's review: one nobody was to review says so, however it was approved.
+ * @param {import('./teamstate.js').TeamRun} run
+ * @param {import('./teamstate.js').RunTask} t
+ * @param {string} review
+ */
+function reviewedText(run, t, review) {
+  const approvers = approversOf(run, t);
+  if (!approvers.length) return t.rounds ? `Not reviewed, ${review}` : 'Not reviewed';
+  return `Reviewed${approvers.some(a => a.specialist) ? ` by ${reviewersText(run, t)}` : ''}, ${review}`;
+}
+
+/**
  * Who built it and who reviewed it, where a specialist did either; a review says which task it was of.
  * @param {import('./teamstate.js').TeamRun} run
  * @param {import('./teamstate.js').RunTask} t
@@ -100,8 +112,7 @@ function took(from, to) {
 function metaText(run, t, review) {
   if (isReview(t)) return t.state === TEAM_TASK_STATE.landed ? `${t.who} reviewed ${t.after.map(n => `#${n}`).join(', ')}` : NOT_ACCEPTED;
   if (t.role === TEAM_ROLE.designer) return review ? stateWord(TEAM_TASK_STATE.landed) : NOT_ACCEPTED;
-  const named = approversOf(run, t).some(a => a.specialist);
-  const reviewed = review ? `Reviewed${named ? ` by ${reviewersText(run, t)}` : ''}, ${review}` : NOT_ACCEPTED;
+  const reviewed = review ? reviewedText(run, t, review) : NOT_ACCEPTED;
   return t.who ? `Built by ${t.who}. ${reviewed}` : reviewed;
 }
 
