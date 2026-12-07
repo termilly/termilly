@@ -101,7 +101,7 @@ step('house rules, the Builder\'s instructions and a Docs writer are saved as a 
   await app.type(`${FORM} .tm-editor .tm-instructions`, BUILDER);
   assert.equal(await resetShows(), true, 'no Reset to default once edited');
   await app.click(`${FORM} [data-tm-add-specialist]`);
-  await app.type(`${FORM} .tm-editor .tm-spec-name`, WRITER);
+  await app.type(`${FORM} .tm-editor input.tm-spec-name`, WRITER);
   await app.type(`${FORM} .tm-editor .tm-spec-files`, 'docs/**');
   await app.type(`${FORM} .tm-editor .tm-instructions`, WRITER_TEXT);
   await press('Save team', FORM);
