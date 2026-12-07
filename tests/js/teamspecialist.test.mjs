@@ -157,3 +157,10 @@ test('the members in words use a specialist\'s name', () => {
   assert.equal(membersInWords(team).all, '3 members: 2 build, 1 Docs writer');
   assert.match(teamLineHtml(team), /Mine: Builder, Docs writer</);
 });
+
+test('a specialist named like what a role does stays its own entry, spelled as saved', () => {
+  const lower = name => docs({ specialist: { name } });
+  const team = /** @type {any} */ ({ name: 'Mine', buildersAtOnce: 1, members: [member('builder'), lower('build'), lower('docs writer')] });
+  assert.equal(membersInWords(team).all, '3 members: 1 build, 1 build, 1 docs writer');
+  assert.match(teamLineHtml(team), /Mine: Builder, build, docs writer</);
+});

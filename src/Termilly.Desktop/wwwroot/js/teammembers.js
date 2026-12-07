@@ -20,15 +20,17 @@ const ROLE_DOES = Object.freeze({
  * @param {TeamDefinition} team
  */
 function groupsOf(team) {
-  /** @type {Map<string, number>} */
+  // By role, and each specialist by itself: one named "build" isn't one of the builders.
+  /** @type {Map<unknown, { does: string, count: number }>} */
   const groups = new Map();
   for (const { role, specialist } of team.members) {
     const does = specialist?.name ?? ROLE_DOES[/** @type {keyof typeof ROLE_DOES} */ (role)] ?? role;
     const count = role === TEAM_ROLE.builder && !specialist ? Math.max(1, team.buildersAtOnce) : 1;
-    groups.set(does, (groups.get(does) ?? 0) + count);
+    const key = specialist ?? does;
+    groups.set(key, { does, count: (groups.get(key)?.count ?? 0) + count });
   }
   // A stable sort: equal groups keep the team's order.
-  return [...groups].map(([does, count]) => ({ does, count })).sort((a, b) => b.count - a.count);
+  return [...groups.values()].sort((a, b) => b.count - a.count);
 }
 
 /**
