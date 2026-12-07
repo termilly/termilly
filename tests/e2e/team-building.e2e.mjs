@@ -19,6 +19,8 @@ const WAIT = { timeoutMs: 60000 };
 const MORE = 'Each file has a line of its own, written by its own builder.';
 /** How far Tasks' edge is dragged up, in px. */
 const DRAG_PX = 60;
+/** The mouse and keys pressed for real (harness press) are there only on Linux. */
+const REAL_INPUT = process.platform === 'linux';
 let app;
 let repo;
 let held;
@@ -137,6 +139,7 @@ step('Tasks folds to one line with what is worked on, and opens again', async ()
 });
 
 step('the ring of a focused heading is drawn inside it, where nothing clips it', async () => {
+  if (!REAL_INPUT) return;
   for (const head of ['.tm-tasks-head', '.tm-act-head']) {
     await app.eval((t, s) => t.$(s).focus(), `${PAGE} .tm-edge-tasks-top`);
     await app.press('Tab');
@@ -150,6 +153,7 @@ step('the ring of a focused heading is drawn inside it, where nothing clips it',
 });
 
 step('Tasks is dragged taller by its top edge, keeps that height, and a double-click gives it the usual one back', async () => {
+  if (!REAL_INPUT) return;
   const usual = await tasksHeight();
   await drag(`${PAGE} .tm-edge-tasks-top`, -DRAG_PX);
   await until(async () => Math.abs((await tasksHeight()) - usual - DRAG_PX) <= 4, `Tasks was not dragged from ${usual}`);
@@ -179,8 +183,10 @@ step('Tasks opened while a terminal shows stays your choice, and its edge is nex
   await until(() => isOpen('.tm-tasks-head'), 'Tasks did not open');
   assert.deepEqual(await app.eval(t => ['.tm-edge-tasks-top', '.tm-edge-tasks-low'].map(s => t.$(`.team-page ${s}`).hidden)), [true, false]);
   const before = await tasksHeight();
-  await drag(`${PAGE} .tm-edge-tasks-low`, DRAG_PX);
-  await until(async () => (await tasksHeight()) > before, `Tasks was not dragged from ${before}`);
+  if (REAL_INPUT) {
+    await drag(`${PAGE} .tm-edge-tasks-low`, DRAG_PX);
+    await until(async () => (await tasksHeight()) > before, `Tasks was not dragged from ${before}`);
+  }
   await app.screenshot('tasks-and-terminal');
   await app.eval(t => t.$('.team-page .tm-edge-tasks-low').dispatchEvent(new globalThis.MouseEvent('dblclick', { bubbles: true })));
   await app.click(`${PAGE} .tm-tasks-head`);
