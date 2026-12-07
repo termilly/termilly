@@ -75,14 +75,15 @@ export const getSetting = path => {
  */
 
 /** What a Quick bar button can be (js/quickbar.js). */
-export const QUICK_KIND = Object.freeze({ tool: 'tool', profile: 'profile', snippet: 'snippet', history: 'history', discovered: 'discovered', layout: 'layout', theme: 'theme' });
+export const QUICK_KIND = Object.freeze({ tool: 'tool', profile: 'profile', history: 'history', discovered: 'discovered', layout: 'layout', theme: 'theme' });
 
 /**
- * One of the Quick bar's buttons (js/quickbar.js): what it is (QUICK_KIND), which one (a profile's id, a snippet's
- * name, a title bar button's key), for a snippet whose it is (this computer's or the repository's: its scope), and for
- * a new terminal the workspace it always opens in.
- * @typedef {{ kind: string, id?: string, scope?: string, ws?: string }} QuickButton
+ * One of the Quick bar's buttons (js/quickbar.js): what it is (QUICK_KIND), which one (a profile's id, a title
+ * bar button's key), and for a new terminal the workspace it always opens in.
+ * @typedef {{ kind: string, id?: string, ws?: string }} QuickButton
  */
+/** @type {Set<unknown>} */
+const QUICK_KINDS = new Set(Object.values(QUICK_KIND));
 
 /**
  * The sidebar: open or closed (and what it shows then), its width, and whether This PC is folded in it.
@@ -998,8 +999,9 @@ function restorePanels(saved) {
   // Builds of this branch before the rename saved it as "shortcuts".
   const quickBar = saved.quickBar ?? saved.shortcuts;
   if (Array.isArray(quickBar)) {
-    state.quickBar = quickBar.filter((/** @type {any} */ s) => typeof s?.kind === 'string')
-      .map((/** @type {any} */ s) => ({ kind: s.kind, ...textsIn({ id: s.id, scope: s.scope, ws: s.ws }) }));
+    // Snippets could be on it once: a button of a kind there isn't any more goes.
+    state.quickBar = quickBar.filter((/** @type {any} */ s) => QUICK_KINDS.has(s?.kind))
+      .map((/** @type {any} */ s) => ({ kind: s.kind, ...textsIn({ id: s.id, ws: s.ws }) }));
   }
   if (saved.paneBar && typeof saved.paneBar === 'object') state.paneBar = { ...saved.paneBar };
   if (saved.todo && typeof saved.todo === 'object') state.todo = { ...state.todo, ...saved.todo };

@@ -21,8 +21,7 @@ import { followsBar, hangAsTab, onBarMoved, unhangTab, watchMenuSize, WINDOW_EDG
  * its hint). `more` is what a right-click on it offers, in a menu of its own over this one. `detail` is a line under its
  * label, in smaller text (up to two lines). `heading` makes it a small title over the entries after it, not a choice.
  * @typedef {{ label: string, icon?: string, hint?: string, checked?: boolean, picked?: boolean, pickHint?: string, danger?: boolean, disabled?: boolean, heading?: boolean,
- *   title?: string, action?: () => unknown, submenu?: () => MenuEntry[], key?: string, more?: () => MenuEntry[], detail?: string,
- *   opens?: (row: HTMLElement, side: 'left' | 'right') => void }} MenuItem
+ *   title?: string, action?: () => unknown, submenu?: () => MenuEntry[], key?: string, more?: () => MenuEntry[], detail?: string }} MenuItem
  * @typedef {MenuItem | typeof SEPARATOR} MenuEntry
  */
 
@@ -436,7 +435,7 @@ function menuRow(menu, item, ticksAtEnd) {
   button.innerHTML = `
       <span class="menu-icon${ticksAtEnd ? '' : tick}">${ticksAtEnd ? '' : kind.icon}</span>
       <span class="menu-label"></span>
-      <span class="menu-hint">${item.submenu || item.opens ? CHEVRON : kind.hint}</span>
+      <span class="menu-hint">${item.submenu ? CHEVRON : kind.hint}</span>
       ${ticksAtEnd ? `<span class="menu-end${tick}">${tick ? CHECK : ''}</span>` : ''}`;
   /** @type {HTMLElement} */ (button.querySelector(MENU_LABEL)).textContent = item.label;
   if (item.detail) withDetail(button, item.detail);
@@ -445,15 +444,14 @@ function menuRow(menu, item, ticksAtEnd) {
   if (item.title) button.title = item.title;
   if (item.key) button.dataset.key = item.key;
   const closeSubmenus = () => { for (const other of menu.querySelectorAll('.menu-row.open')) closePopoverAt(other); };
-  const { submenu, opens } = item;
-  if (submenu || opens) {
+  const { submenu } = item;
+  if (submenu) {
     const openSub = () => {
       if (button.classList.contains('open')) return;
       closeSubmenus();
       // A menu opened leftwards (from a dock on the window's right edge) goes on that way, not back over itself.
       const side = stack.find(entry => entry.el === menu)?.side === SIDE.left ? SIDE.left : SIDE.right;
-      if (opens) opens(button, side);
-      else if (submenu) showMenu(submenu(), button, { side, nested: true });
+      showMenu(submenu(), button, { side, nested: true });
     };
     button.addEventListener('mouseenter', openSub);
     button.addEventListener('click', openSub);

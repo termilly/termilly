@@ -1,6 +1,6 @@
 // @ts-check
 // The Quick bar's buttons, at its foot where Recently closed was: a row of buttons the user picks. A new terminal with a
-// profile (Claude Code, Codex, a shell or a host), a snippet, any of the title bar's buttons, Recently closed, or
+// profile (Claude Code, Codex, a shell or a host), any of the title bar's buttons, Recently closed, or
 // Discovered (the places found to open a terminal on, js/discovered.js); those two are there to start with. Added from the row's +, by dragging a title bar button onto it or from that button's
 // right-click (js/toolbar.js, js/quickbardrag.js); each one's right-click moves, changes or removes it. With the sidebar closed, the rail stacks
 // the same ones.
@@ -11,8 +11,6 @@ import { escapeHtml, badgeHtml, ICONS } from './ui.js';
 import { byId, targetOf } from './dom.js';
 import { newTab } from './panes.js';
 import { openPalette, PALETTE_VIEW } from './palette.js';
-import { allSnippets, runSnippet } from './snippets.js';
-import { openSnippetPicker, snippetIcon } from './quickbarsnippets.js';
 import { workspaceSwatch } from './workspacelist.js';
 import { discoveredCount, DISCOVERED_ICON, DISCOVERED } from './discovered.js';
 import { openDiscovered } from './discoveredmenu.js';
@@ -76,7 +74,6 @@ function viewOf(sc) {
   if (sc.kind === QUICK_KIND.discovered) return { name: `${DISCOVERED}: ${discoveredCount()} places`, icon: DISCOVERED_ICON, run: showDiscovered };
   if (sc.kind === QUICK_KIND.layout) return layoutSwitch();
   if (sc.kind === QUICK_KIND.theme) return { name: THEMES_LABEL, icon: ICONS.appearance, run: from => toggleThemePicker(from, besideBar(from)) };
-  if (sc.kind === QUICK_KIND.snippet) return { name: `Run ${sc.id}`, icon: snippetIcon(sc.scope), run: () => runPinned(sc) };
   if (sc.kind === QUICK_KIND.profile) {
     const profile = state.profiles.find(p => p.id === sc.id);
     const ws = sc.ws ? wsById(sc.ws) : undefined;
@@ -110,16 +107,6 @@ function showDiscovered(button) {
  * @returns {'above' | 'below' | 'right'}
  */
 const besideBar = from => (railStrip.contains(from) ? SIDE.right : titleStrip.contains(from) ? SIDE.below : SIDE.above);
-
-/**
- * Runs the snippet a button stands for: this computer's, or the repository's of that name where the terminal in
- * front works, never one of the other kind that happens to share its name.
- * @param {QuickButton} sc
- */
-function runPinned(sc) {
-  const snippet = allSnippets().find(s => s.name === sc.id && (!sc.scope || s.scope === sc.scope));
-  if (snippet) void runSnippet(snippet);
-}
 
 // ---- Drawing ----
 
@@ -162,8 +149,8 @@ function save() {
 
 // ---- Changing them ----
 
-/** Where one like it is in the row: the same kind, the same one and of the same scope. @param {QuickButton} sc */
-const indexOf = sc => state.quickBar.findIndex(s => s.kind === sc.kind && s.id === sc.id && s.scope === sc.scope);
+/** Where one like it is in the row: the same kind and the same one. @param {QuickButton} sc */
+const indexOf = sc => state.quickBar.findIndex(s => s.kind === sc.kind && s.id === sc.id);
 
 /**
  * Adds a button at a place (the end by default); one already there moves there instead of coming twice.
@@ -229,14 +216,13 @@ export function quickBarItemFor(el) {
 const choice = (sc, label, icon) => ({ label, icon, picked: inQuickBar(sc), pickHint: HINT_CHECK, action: () => toggle(sc) });
 
 /**
- * What + offers: a new terminal with any profile, a snippet (in a list of its own beside it, as there may be many),
- * any title bar button, and the built-in items: Recently closed, Discovered, the layout switch and the theme picker.
+ * What + offers: a new terminal with any profile, any title bar button, and the built-in items: Recently closed,
+ * Discovered, the layout switch and the theme picker.
  * @returns {MenuEntry[]}
  */
 function addItems() {
   return [
     { label: 'New terminal', icon: ICONS.terminal, submenu: () => state.profiles.map(p => choice({ kind: QUICK_KIND.profile, id: p.id }, p.name, badgeHtml(p))) },
-    { label: 'Snippet', icon: ICONS.snippet, opens: (row, side) => openSnippetPicker(row, { side, isOn: inQuickBar, toggle }) },
     { label: 'Title bar button', icon: ICONS.titleBar, submenu: () => titleBarButtons().map(el => choice({ kind: QUICK_KIND.tool, id: toolKey(el) }, toolName(el), toolIcon(el))) },
     SEPARATOR,
     choice({ kind: QUICK_KIND.history }, 'Recently closed', ICONS.history),
@@ -305,7 +291,7 @@ for (const el of [strip, railStrip, titleStrip]) {
   });
 }
 
-// Names change with the profiles, the snippets, the workspaces (Opens in) and the title bar's buttons' tooltips.
+// Names change with the profiles, the workspaces (Opens in) and the title bar's buttons' tooltips.
 for (const event of [EVENTS.profiles, EVENTS.settings, EVENTS.workspaces]) on(event, renderQuickBar);
 
 /** Draws them once the saved state is in (main.js). */

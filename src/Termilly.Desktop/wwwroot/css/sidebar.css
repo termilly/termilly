@@ -284,15 +284,3 @@ button:is(.mc-row, .mc-ws) { width: 100%; text-align: left; }
 .fly-head { display: flex; align-items: center; gap: 8px; padding: 6px 8px 8px; font-size: 13px; font-weight: 600; }
 .fly-key { display: flex; gap: 2px; margin-left: auto; font-weight: 400; }
 .fly-key kbd { min-width: 0; padding: 0 3px; font-size: 9.5px; }
-
-/* The Quick bar's snippet picker (js/quickbarsnippets.js): Discovered's find box and headings, two lines a row. */
-.qs-pop { display: flex; flex-direction: column; width: 380px; max-height: min(520px, calc(100vh - 64px)); padding: 0 5px 5px; }
-.qs-pop[hidden] { display: none; }
-.qs-pop .bp-search { flex: none; margin: 6px 1px 4px; }
-.qs-list { flex: 1 1 auto; min-height: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--border-strong) transparent; }
-.qs-head { position: sticky; top: 0; z-index: 1; background: var(--raised); }
-.qs-row { gap: 8px; padding-left: 10px; cursor: default; }
-.qs-row.sel { background: var(--hover); }
-.qs-row mark { border-radius: 2px; background: var(--mark-bg); color: inherit; }
-.qs-tick { display: grid; flex: none; place-items: center; width: 12px; color: var(--accent); }
-.qs-tick svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 1.5; }
