@@ -12,12 +12,34 @@ public sealed partial class TeamEngineTests
 
     private static string OrchestratorNow() => TeamBriefsPinTests.Lines(TeamBriefsPinTests.OrchestratorText(PinnedGoal, "D:/repo"));
 
+    private const string About = "(\"Full team\"). The team's goal: " + PinnedGoal;
+
+    /// <summary>The branch of a task's worktree, as the run named it.</summary>
+    private static string BranchOf(TeamRun run, int number) => $"{run.TeamBranch}-{number}";
+
+    private static string BuilderNow(TeamRun run) => TeamBriefsPinTests.Lines(
+        [$"You are a builder in a Termilly agent team {About}", "Your task, #1: Export one page", "A writer", .. TeamBriefsPinTests.BuilderEnd(BranchOf(run, 1))]);
+
+    private static string DesignerNow(TeamRun run) => TeamBriefsPinTests.Lines(
+        [$"You are the Designer in a Termilly agent team {About}", "Design task #2: Sketch the menu", .. TeamBriefsPinTests.DesignerEnd(BranchOf(run, 2))]);
+
+    private static string ReviewerNow(TeamRun run) => TeamBriefsPinTests.Lines(
+    [
+        $"You are the Reviewer in a Termilly agent team {About}",
+        $"Review task #1, \"Export one page\", at commit 3f9c2d1 on branch {BranchOf(run, 1)} (this folder). Its builder says: writer",
+        "What it had to do: A writer",
+        .. TeamBriefsPinTests.ReviewerEnd,
+    ]);
+
+    /// <summary>A prompt as typed today: each CR and each LF is one space.</summary>
+    private static string Typed(string text) => text.Replace('\r', ' ').Replace('\n', ' ');
+
     /// <summary>The last terminal opened for a member got this prompt, and read_brief gives this brief.</summary>
     private void Gave(TeamRun run, string member, string pane, string prompt, string brief, string? resumed = null)
     {
         var launch = _terms.Opened.Last(o => o.Member == member);
         _engine.MemberOpened(run.Id, member, pane);
-        Assert.Equal(TeamEngine.Plain(prompt), launch.Prompt);
+        Assert.Equal(Typed(prompt), launch.Prompt);
         Assert.Equal(resumed, launch.Resume);
         Assert.Equal(brief, _engine.Brief(pane, 1));
     }
@@ -30,14 +52,11 @@ public sealed partial class TeamEngineTests
         _engine.ProposePlan("p-orch", [new("Export one page", "A writer", [], false), new("Sketch the menu", "", [], true)], "");
         _engine.ApprovePlan(run.Id);
 
-        var builder = TeamBriefs.Builder(run, run.Tasks[0]);
-        Gave(run, "b1", "p-b1", builder, builder);
-        var designer = TeamBriefs.Designer(run, run.Tasks[1]);
-        Gave(run, "designer", "p-des", designer, designer);
+        Gave(run, "b1", "p-b1", BuilderNow(run), BuilderNow(run));
+        Gave(run, "designer", "p-des", DesignerNow(run), DesignerNow(run));
 
         _engine.Report("p-b1", TeamEngine.Outcomes.Done, "3f9c2d1", "writer", "");
-        var reviewer = TeamBriefs.Reviewer(run, run.Tasks[0]);
-        Gave(run, "reviewer", "p-rev", reviewer, reviewer);
+        Gave(run, "reviewer", "p-rev", ReviewerNow(run), ReviewerNow(run));
     }
 
     [Fact]
@@ -98,9 +117,9 @@ public sealed partial class TeamEngineTests
         _engine.AfterRestart();
 
         string Whole(string brief) => $"{brief}\n\n{Restarted}";
-        Gave(run, "b1", "p-b1b", Whole(TeamBriefs.Builder(run, run.Tasks[0])), Whole(TeamBriefs.Builder(run, run.Tasks[0])));
-        Gave(run, "designer", "p-des2", Whole(TeamBriefs.Designer(run, run.Tasks[1])), Whole(TeamBriefs.Designer(run, run.Tasks[1])));
-        Gave(run, "reviewer", "p-rev2", Whole(TeamBriefs.Reviewer(run, run.Tasks[0])), Whole(TeamBriefs.Reviewer(run, run.Tasks[0])));
+        Gave(run, "b1", "p-b1b", Whole(BuilderNow(run)), Whole(BuilderNow(run)));
+        Gave(run, "designer", "p-des2", Whole(DesignerNow(run)), Whole(DesignerNow(run)));
+        Gave(run, "reviewer", "p-rev2", Whole(ReviewerNow(run)), Whole(ReviewerNow(run)));
     }
 
     [Fact]

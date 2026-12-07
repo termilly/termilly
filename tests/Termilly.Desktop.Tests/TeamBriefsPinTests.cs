@@ -25,23 +25,23 @@ public sealed class TeamBriefsPinTests
         $"Use only {Tools} to plan and report. Keep your turns short and wait for Termilly's messages.",
     ];
 
-    private static readonly string[] BuilderEnd =
+    internal static string[] BuilderEnd(string branch) =>
     [
-        "You work in this folder, a worktree on branch team/export-1. Change only what the task needs, with tests, and commit your work.",
+        $"You work in this folder, a worktree on branch {branch}. Change only what the task needs, with tests, and commit your work.",
         "When it's done, call report_task with state done, the commit hash and a summary: what you changed, in a sentence or two the user reads before accepting it. A Reviewer then checks that commit.",
         "If you can't go on without a decision, call report_task with state blocked, your question, the answers you'd offer as choices (each a whole sentence the user can pick without the question's text, not a letter) and the one you recommend, then wait: the answer is typed here.",
         $"If it can't be done, report_task with state failed and why. Report with {Tools}; don't merge or push.",
     ];
 
-    private static readonly string[] ReviewerEnd =
+    internal static readonly string[] ReviewerEnd =
     [
         "Read the change (git diff against the branch it started from, git log) and run its tests if you can. Change nothing.",
         $"Then call review_task with the commit, approve or send_back, and your findings (what must change, in short lines). Use {Tools}.",
     ];
 
-    private static readonly string[] DesignerEnd =
+    internal static string[] DesignerEnd(string branch) =>
     [
-        "Make three different mock-ups as HTML files in this folder (a worktree on branch team/export-1), commit them, and report_task with state done, the commit, and a summary naming the three files.",
+        $"Make three different mock-ups as HTML files in this folder (a worktree on branch {branch}), commit them, and report_task with state done, the commit, and a summary naming the three files.",
         $"The user picks one; the builders follow it. Report with {Tools}.",
     ];
 
@@ -86,12 +86,12 @@ public sealed class TeamBriefsPinTests
 
     [Fact]
     public void A_Builders_brief_on_a_bare_task() => Assert.Equal(
-        Lines(["You are a builder in a Termilly agent team (\"Full team\"). The team's goal: Export pages", "Your task, #1: Export one page", .. BuilderEnd]),
+        Lines(["You are a builder in a Termilly agent team (\"Full team\"). The team's goal: Export pages", "Your task, #1: Export one page", .. BuilderEnd("team/export-1")]),
         TeamBriefs.Builder(Run(answered: false), Bare()));
 
     [Fact]
     public void A_Builders_brief_with_everything() => Assert.Equal(
-        Lines(["You are a builder in a Termilly agent team (\"Full team\"). The team's goal: Export pages", "Your task, #1: Export one page", "A writer", .. Planned, .. History, .. BuilderEnd]),
+        Lines(["You are a builder in a Termilly agent team (\"Full team\"). The team's goal: Export pages", "Your task, #1: Export one page", "A writer", .. Planned, .. History, .. BuilderEnd("team/export-1")]),
         TeamBriefs.Builder(Run(answered: true), Full()));
 
     private const string ReviewOf = "Review task #1, \"Export one page\", at commit 3f9c2d1 on branch team/export-1 (this folder). Its builder says: writer and tests";
@@ -109,12 +109,12 @@ public sealed class TeamBriefsPinTests
 
     [Fact]
     public void A_Designers_brief_on_a_bare_task() => Assert.Equal(
-        Lines(["You are the Designer in a Termilly agent team (\"Full team\"). The team's goal: Export pages", "Design task #1: Export one page", .. DesignerEnd]),
+        Lines(["You are the Designer in a Termilly agent team (\"Full team\"). The team's goal: Export pages", "Design task #1: Export one page", .. DesignerEnd("team/export-1")]),
         TeamBriefs.Designer(Run(answered: false), Bare()));
 
     [Fact]
     public void A_Designers_brief_with_everything() => Assert.Equal(
-        Lines(["You are the Designer in a Termilly agent team (\"Full team\"). The team's goal: Export pages", "Design task #1: Export one page", "A writer", .. Planned, .. History, .. DesignerEnd]),
+        Lines(["You are the Designer in a Termilly agent team (\"Full team\"). The team's goal: Export pages", "Design task #1: Export one page", "A writer", .. Planned, .. History, .. DesignerEnd("team/export-1")]),
         TeamBriefs.Designer(Run(answered: true), Full()));
 
     [Theory]
