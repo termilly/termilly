@@ -111,6 +111,7 @@ step('house rules, the Builder\'s instructions and a Docs writer are saved as a 
 });
 
 step('the Builder\'s brief has the house rules, its instructions and Termilly\'s part, in that order', async () => {
+  await until(() => app.eval((t, name) => [...t.$('.team-page select.tm-team-pick').options].some(o => o.textContent === name), TEAM), Boolean, 'the copied team is not in the run picker');
   await app.eval((t, name) => {
     const pick = t.$('.team-page select.tm-team-pick');
     pick.value = [...pick.options].find(o => o.textContent === name).value;
