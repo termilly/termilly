@@ -102,3 +102,18 @@ test('a message travels along the routes: down the trunk, along the bar, down th
   assert.deepEqual(trip(at, 'o', 'b1', 'b1'), [], 'nowhere to go');
   assert.deepEqual(trip(at, 'o', 'b1', 'nobody'), [], 'no such member');
 });
+
+// What your card on the Map says (js/teamviews.js).
+globalThis.window ??= /** @type {any} */ ({ addEventListener() {}, external: { receiveMessage() {}, sendMessage() {} } });
+globalThis.document ??= /** @type {any} */ ({ documentElement: { dataset: {} }, addEventListener() {}, querySelector: () => null, querySelectorAll: () => [] });
+const { drawMap } = await import('../../src/Termilly.Desktop/wwwroot/js/teamviews.js');
+const mapOf = (/** @type {any[]} */ ...args) => {
+  const el = /** @type {any} */ ({ innerHTML: '', querySelector: () => null });
+  drawMap(el, /** @type {any} */ ({ id: 'r1', name: 'Do it', goal: 'Do it', members: [], tasks: [], messages: [] }), 0, ...args);
+  return el.innerHTML;
+};
+
+test('your card says whether something needs you', () => {
+  assert.match(mapOf(true), /you st-asking[^]*Something needs you/);
+  assert.match(mapOf(false), /you st-waiting[^]*Nothing needs you/);
+});
