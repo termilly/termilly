@@ -262,8 +262,8 @@ export function inputForm(target) {
   else if (target.dataset.tmNum) editing[/** @type {'buildersAtOnce' | 'costLimit' | 'sleepAfterMinutes'} */ (target.dataset.tmNum)] = Math.max(0, Number(value) || 0);
 }
 
-/** Copies of built-in teams being written, by id. @type {Set<string>} */
-const copying = new Set();
+/** Copies of built-in teams being written: their names, by id. @type {Map<string, string>} */
+const copying = new Map();
 
 /** Saves the team shown. A changed built-in one is saved as your copy, shown in its place; unchanged, nothing is written (false). */
 function save() {
@@ -278,9 +278,9 @@ function save() {
   }
   const typedName = editing.name;
   if (builtIn) {
-    editing = copyOfBuiltIn(editing, builtIn, teams.list, newId(TEAM_ID));
+    editing = copyOfBuiltIn(editing, builtIn, [...teams.list.map(t => t.name), ...copying.values()], newId(TEAM_ID));
     moveInstructions(editing.id);
-    copying.add(editing.id);
+    copying.set(editing.id, editing.name);
   }
   const { id, name } = editing;
   const change = from && !builtIn ? TEAM_CHANGE.saved : TEAM_CHANGE.added;

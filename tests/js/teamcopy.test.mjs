@@ -1,6 +1,6 @@
 // Tests for saving a built-in team in Settings › Teams (js/teamform.js, js/teamcopy.js): it becomes your copy, shown in
 // its place, and the built-in one is never written. Run with: node --test tests/js/teamcopy.test.mjs
-import { test } from 'node:test';
+import { test, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { sentToHost } from './domstub.mjs';
 
@@ -25,6 +25,13 @@ const click = selector => form.clickForm(/** @type {any} */ (on(selector, { tmAs
 const change = () => click('[data-tm-ask]');
 const rename = value => form.inputForm(/** @type {any} */ ({ value, dataset: {}, classList: { contains: c => c === 'tm-team-name' }, closest: () => null }));
 const written = () => sentToHost.filter(m => m.team).map(m => m.team);
+// A write left unanswered would hold its copy's name in the next test.
+afterEach(async () => {
+  for (const { requestId } of sentToHost.filter(m => m.team)) receiveFromHost({ type: 'team:done', requestId, error: null });
+  await new Promise(r => setImmediate(r));
+  // The page stub's remove() leaves a note in its list, so trimming the notes would never end.
+  for (const area of globalThis.document.body.children) area.children.length = 0;
+});
 async function save() {
   await click('[data-tm-save]');
   return written().at(-1);
@@ -100,4 +107,14 @@ test('Save clicked again before the copy is written sends nothing more', async (
     await new Promise(r => setImmediate(r));
     assert.deepEqual([form.editedId(), form.hasChanges()], error ? ['full', true] : [id, false]);
   }
+});
+
+test('a copy still being written holds its name, also after the built-in team is picked again', async () => {
+  show([FULL]);
+  rename('Day shift');
+  await save();
+  form.editTeam('full');
+  rename('Day shift');
+  await save();
+  assert.deepEqual(written().map(t => t.name), ['Day shift', 'Day shift 2']);
 });

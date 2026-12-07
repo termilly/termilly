@@ -19,9 +19,9 @@ const contents = t => JSON.stringify([
 /** Whether a team is as the other one, apart from its id. @param {TeamDefinition} a @param {TeamDefinition} b */
 export const sameTeam = (a, b) => contents(a) === contents(b);
 
-/** The name, numbered when another team has it. @param {string} name @param {TeamDefinition[]} list */
-function freeName(name, list) {
-  const taken = new Set(list.map(t => t.name.trim().toLowerCase()));
+/** The name, numbered when it's taken. @param {string} name @param {string[]} names */
+function freeName(name, names) {
+  const taken = new Set(names.map(n => n.trim().toLowerCase()));
   let free = name;
   for (let n = FIRST_NUMBER; taken.has(free.toLowerCase()); n++) free = `${name} ${n}`;
   return free;
@@ -31,12 +31,12 @@ function freeName(name, list) {
  * Your copy of a changed built-in team: the name you typed, or "<name> (yours)" when you left it.
  * @param {TeamDefinition} edited
  * @param {TeamDefinition} builtIn
- * @param {TeamDefinition[]} list the teams there are
+ * @param {string[]} names the names taken: the teams there are, and copies still being written
  * @param {string} id
  * @returns {TeamDefinition}
  */
-export function copyOfBuiltIn(edited, builtIn, list, id) {
+export function copyOfBuiltIn(edited, builtIn, names, id) {
   const typed = edited.name.trim();
   const name = typed && typed !== builtIn.name ? typed : `${builtIn.name} ${YOURS}`;
-  return { ...structuredClone(edited), id, name: freeName(name, list), builtIn: false };
+  return { ...structuredClone(edited), id, name: freeName(name, names), builtIn: false };
 }
