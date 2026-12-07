@@ -21,6 +21,7 @@ import { TEAM_ICON } from './teamviews.js';
 import { taskStartItems, workspaceOfOwner } from './teamstartentry.js';
 import { LOCKED_WHY, holdsKey } from './todolock.js';
 import { menuTargets, TaskSelection } from './todoselect.js';
+import { clearsSelected, clearLabel, doneMenuEntries } from './tododone.js';
 import { revealSteps, RevealFocus } from './todoreveal.js';
 import { confirmImplement, tasksWord } from './todobulk.js';
 import { agentKind } from './agentkinds.js';
@@ -519,14 +520,13 @@ function foldHtml(name, count, open, fold, acts) {
 }
 
 /**
- * A group's Delete button: the tasks selected in it, or else all it shows.
+ * A group's Delete button: Active's takes the tasks selected in it, or else all it shows; Done's always all it shows.
  * @param {boolean} done Done's, or Active's
  */
 function clearHtml(done) {
-  const count = clearable(done).length;
-  const kind = done ? 'done' : 'active';
-  const label = !selected.size ? `Clear ${kind} tasks`
-    : count ? `Delete the ${count === 1 ? `selected ${kind} task` : `${count} selected ${kind} tasks`}` : `No ${kind} task is selected`;
+  const mine = clearsSelected(done, selected.size);
+  const count = clearable(done, mine).length;
+  const label = clearLabel(done, mine, count);
   return `<button type="button" class="pane-btn td-fold-clear" data-td="${done ? ACTION.clearDone : ACTION.clearActive}" title="${label}" aria-label="${label}"${count ? '' : ' disabled'}>${ICONS.trash}</button>`;
 }
 
@@ -1262,6 +1262,18 @@ function taskMenu(task, at, near) {
   showMenu(taskMenuEntries(task, near), at);
 }
 
+/** Whether a task is in the Done group: one done while the list is shown stays in Active, ticked. @param {TodoTask} task */
+const inDone = task => !!task.done && !settled.has(task.id);
+
+/** Done tasks back to Active. @param {TodoTask[]} tasks */
+const reopenTasks = tasks => tasks.forEach(task => changeStatus(task, TASK_STATUS.open));
+
+/** Deletes these tasks, with Undo. @param {TodoTask[]} tasks */
+function deleteTasks(tasks) {
+  if (tasks.length === 1) return deleteTask(tasks[0]);
+  if (current) dropTasks(current, tasks, `Deleted ${tasksWord(tasks.length)}`);
+}
+
 /**
  * What a task's menu offers (not a task a team run holds).
  * @param {TodoTask} task
@@ -1270,6 +1282,7 @@ function taskMenu(task, at, near) {
  */
 export function taskMenuEntries(task, near) {
   const tasks = menuTargets(selectedTasks(), task).filter(t => !locked(t));
+  if (inDone(task)) return doneMenuEntries(tasks.filter(inDone), { reopen: reopenTasks, remove: deleteTasks }, STATUS_ICON[TASK_STATUS.open]);
   const many = tasks.length > 1;
   return [
     ...(many ? [] : [{ label: 'Edit', icon: ICONS.rename, action: () => beginEdit(task.id) }]),
@@ -1511,11 +1524,12 @@ function selectedTasks() {
  * This list's active tasks (open, in progress, in review) or its done ones: those selected, or with none selected, all those
  * shown.
  * @param {boolean} done
+ * @param {boolean} [mine] only those selected
  */
-function clearable(done) {
+function clearable(done, mine = selected.size > 0) {
   const list = shown();
   if (!list) return [];
-  return (selected.size ? selectedTasks() : visibleTasks(list)).filter(task => !!task.done === done && !locked(task));
+  return (mine ? selectedTasks() : visibleTasks(list)).filter(task => !!task.done === done && !locked(task));
 }
 
 /** The open tasks Implement all starts an agent on: those selected, or with none selected, all those shown. */
@@ -1696,12 +1710,12 @@ function confirmClear(tasks, mine) {
  * Deletes this list's active tasks, or its done ones (those selected, or else those shown), with Undo. Those running out of
  * sight are stopped first. Clearing active ones always asks first (activeToClear).
  * @param {boolean} done
+ * @param {boolean} [mine] only those selected
  */
-async function clearTasks(done) {
+async function clearTasks(done, mine = selected.size > 0) {
   const ref = current;
   if (!ref || !shown()) return;
-  const mine = selected.size > 0;
-  const chosen = done ? clearable(done) : await activeToClear(clearable(done), mine);
+  const chosen = done ? clearable(done, mine) : await activeToClear(clearable(done, mine), mine);
   if (chosen?.length) dropTasks(ref, chosen, `${mine ? 'Deleted' : 'Cleared'} ${chosen.length} ${mine ? 'selected ' : ''}${done ? 'done' : 'active'} ${chosen.length === 1 ? 'task' : 'tasks'}`);
 }
 
@@ -1922,8 +1936,8 @@ function panelAct(control) {
       state.todo.hideActive = !state.todo.hideActive;
       persist();
       return render();
-    case ACTION.clearDone: return void clearTasks(true);
-    case ACTION.clearActive: return void clearTasks(false);
+    case ACTION.clearDone: return void clearTasks(true, clearsSelected(true, selected.size));
+    case ACTION.clearActive: return void clearTasks(false, clearsSelected(false, selected.size));
     case ACTION.implementAll: return implementAll(control);
     case ACTION.scope:
     case ACTION.searchToggle:

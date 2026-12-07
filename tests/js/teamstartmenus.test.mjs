@@ -94,7 +94,7 @@ test('To do: a finished task has no Start team run', () => {
   todoSetup([done('t1')]);
   listFire('contextmenu', taskRow('t1'));
   assert.ok(!menuLabels().includes(START));
-  assert.equal(menuLabels()[0], 'Edit');
+  assert.deepEqual(menuLabels(), ['Move to Active', 'Delete']);
 });
 
 test('To do: a selection of open and finished tasks starts a run with the open ones only', () => {
