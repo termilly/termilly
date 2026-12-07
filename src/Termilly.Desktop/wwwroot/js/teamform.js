@@ -8,10 +8,11 @@ import { dropdown } from './popups.js';
 import { confirmDialog } from './dialogs.js';
 import { showToast, TOAST } from './toasts.js';
 import { newId, emit, EVENTS } from './store.js';
-import { TEAM_ROLE, TEAM_AGENT, TEAM_STARTS, SPECIALIST_FIELD } from './constants.js';
+import { TEAM_ROLE, TEAM_AGENT, TEAM_STARTS } from './constants.js';
 import { teams, saveTeam, deleteTeam, TEAM_ID, Refused } from './teamstate.js';
 import { noteTeamChange, TEAM_CHANGE } from './teamnotes.js';
 import { teamDraft } from './teamdraft.js';
+import { refusedField } from './teamrefusal.js';
 import { sameTeam, copyOfBuiltIn } from './teamcopy.js';
 import { optionsHtml, select, modelChoices, DEFAULT_STARTS, STARTS_WORD } from './teamfields.js';
 import { newSpecialist, specialistRole, specialistStarts, typeSpecialist, setWorksAs, noPlanHtml, showNoPlan } from './teamspecialist.js';
@@ -45,6 +46,8 @@ const HOUSE_HINT = 'Sent to every member, before its own instructions.';
 let editing = null;
 /** Whether the team shown has changes that aren't saved: a new one always, till it's saved and the host says it's written. */
 const draft = teamDraft();
+/** The field a refused save has to show. */
+const refusal = refusedField();
 /** Whether the click being handled saved the team. */
 let saved = false;
 
@@ -62,6 +65,7 @@ export function editTeam(id) {
     houseRules: teams.list[0]?.houseRules ?? '',
   };
   showInstructionsOf(editing.id);
+  refusal.drop();
   draft.reset(!found);
 }
 
@@ -75,6 +79,13 @@ export function stopEditing() {
   editing = null;
   draft.reset(false);
 }
+
+/**
+ * Whether the form may be drawn again when the teams come: not over a field you're in with changes, unless a refused
+ * save has a field to show.
+ * @param {boolean} focusInside
+ */
+export const mayRedraw = focusInside => refusal.waits() || !(focusInside && draft.hasChanges());
 
 /** The id of the team being edited, or null. */
 export const editedId = () => editing?.id ?? null;
@@ -146,19 +157,7 @@ ${escapeHtml(t.houseRules ?? '')}</textarea></label>
     <div class="tm-form-foot">${saved ? '<button class="btn" data-tm-duplicate>Duplicate</button><button class="btn" data-tm-delete>Delete</button>' : ''}
       <span class="tm-right"><button class="btn" data-tm-cancel>Cancel</button><button class="btn primary" data-tm-save>Save team</button></span></div></div>`;
   for (const s of main.querySelectorAll('select')) dropdown(/** @type {HTMLSelectElement} */ (s));
-  focusRefused(main);
-}
-
-/** The field a refused save is waiting to show. @type {import('./teamstate.js').SpecialistRefusal | null} */
-let refusedAt = null;
-
-/** @param {HTMLElement} main */
-function focusRefused(main) {
-  if (!refusedAt) return;
-  const { row, field } = refusedAt;
-  refusedAt = null;
-  const cls = field === SPECIALIST_FIELD.name ? `tm-spec-${field}` : `tm-${field}`;
-  /** @type {HTMLElement | null} */ (main.querySelector(`.tm-editor[data-row="${row}"] .${cls}`))?.focus();
+  refusal.focus(main);
 }
 
 /**
@@ -282,6 +281,7 @@ function save() {
   // Not waited for, so the form draws now. Once written, the teams are read again as when nothing is left to save.
   const answered = draft.saving();
   const sent = saveTeam({ ...editing, builtIn: false });
+  const members = [...editing.members]; // a refusal's row is in this list, which may change before it comes
   /** @type {import('./teamstate.js').SpecialistRefusal | null} */
   let at = null;
   // Heard before the note below, so it's known when the form is shown again.
@@ -291,7 +291,7 @@ function save() {
     const reread = answered(written);
     const undone = !written && builtIn !== null;
     if (undone) backToBuiltIn(builtIn, id, name, typedName);
-    const refused = at !== null && showRefused(at, builtIn?.id ?? id);
+    const refused = at !== null && showRefused(at, members, builtIn?.id ?? id);
     if (reread || undone || refused) emit(EVENTS.teams);
   });
   saved = true; // it stays shown as it was saved, till the host's teams come back with it
@@ -299,14 +299,16 @@ function save() {
 }
 
 /**
- * Opens the editor of the specialist a save was refused for, on its field, when that team is still shown.
+ * Opens the editor of the specialist a save was refused for, when its team is still shown and it's still in it.
  * @param {import('./teamstate.js').SpecialistRefusal} at
+ * @param {import('./teamstate.js').TeamMemberSpec[]} members the members as they were sent
  * @param {string} teamId
  */
-function showRefused(at, teamId) {
-  if (editing?.id !== teamId || !editing.members[at.row]?.specialist) return false;
-  openRow(at.row);
-  refusedAt = at;
+function showRefused(at, members, teamId) {
+  const row = editing?.id === teamId ? editing.members.indexOf(members[at.row]) : -1;
+  if (row < 0) return false;
+  openRow(row);
+  refusal.keep({ row, field: at.field });
   return true;
 }
 

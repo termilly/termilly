@@ -3,7 +3,7 @@
 // the line a team without a plan shows. Run with: node --test tests/js/teamspecialist.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { sentToHost } from './domstub.mjs';
+import { sentToHost, made } from './domstub.mjs';
 
 const js = '../../src/Termilly.Desktop/wwwroot/js/';
 const form = await import(`${js}teamform.js`);
@@ -76,17 +76,64 @@ test('Termilly\'s part, the files field and what starts it follow Works as', asy
   assert.ok(html.includes('<small>a Reviewer</small>') && html.includes('Commits it\'s given'));
 });
 
-test('a refused save opens the specialist on the field the host names', async () => {
-  for (const [field, cls] of [['name', 'tm-spec-name'], ['instructions', 'tm-instructions']]) {
-    shown([...US, docs()]);
-    type('tm-spec-when', 'x', 2);
-    await click(on('[data-tm-save]'));
-    receiveFromHost({ type: 'team:done', requestId: sent().requestId, error: 'Refused.', refused: { row: 2, field } });
+/** Saves, and returns the host's refusal of that save, to be delivered when the test likes. */
+async function refusedSave(row, field, error) {
+  // The stub's remove() leaves a note where it is, and the cap on notes would wait for it to go for ever.
+  for (const el of made) el.children.length = 0;
+  await click(on('[data-tm-save]'));
+  const { requestId } = sent();
+  return async () => {
+    receiveFromHost({ type: 'team:done', requestId, error, refused: { row, field } });
     await new Promise(setImmediate);
     focused.length = 0;
-    assert.ok(draw().includes('class="tm-editor" data-row="2"'));
-    assert.deepEqual(focused, [`.tm-editor[data-row="2"] .${cls}`]);
-  }
+  };
+}
+const named = (name, instructions = 'Write docs.') => docs({ instructions, specialist: { name } });
+const REFUSALS = [
+  { what: 'a blank name', members: [named('')], row: 2, field: 'name', cls: 'tm-spec-name' },
+  { what: 'blank instructions', members: [named('Docs writer', ' ')], row: 2, field: 'instructions', cls: 'tm-instructions' },
+  { what: 'a name used twice', members: [named('Docs writer'), named('docs writer')], row: 3, field: 'name', cls: 'tm-spec-name' },
+];
+
+for (const { what, members, row, field, cls } of REFUSALS) {
+  test(`a save refused for ${what} opens that specialist on its field`, async () => {
+    shown([...US, ...members]);
+    type('tm-spec-when', 'x', 2);
+    await (await refusedSave(row, field, 'Refused.'))();
+    assert.equal(/class="tm-editor" data-row="(\d+)"/.exec(draw())?.[1], String(row));
+    assert.deepEqual(focused, [`.tm-editor[data-row="${row}"] .${cls}`]);
+  });
+}
+
+test('a late refusal follows its specialist when a row above is removed', async () => {
+  shown([...US, named('A'), named(''), named('C')]);
+  type('tm-spec-when', 'x', 2);
+  const answer = await refusedSave(3, 'name', 'Refused.');
+  await click(on('[data-tm-remove]', { tmRemove: '2' }));
+  await answer();
+  assert.equal(/class="tm-editor" data-row="(\d+)"/.exec(draw())?.[1], '2');
+  assert.deepEqual(focused, ['.tm-editor[data-row="2"] .tm-spec-name']);
+});
+
+test('a late refusal of a specialist that was removed opens nothing', async () => {
+  shown([...US, named('A'), named(''), named('C')]);
+  type('tm-spec-when', 'x', 2);
+  const answer = await refusedSave(3, 'name', 'Refused.');
+  await click(on('[data-tm-remove]', { tmRemove: '3' }));
+  await answer();
+  assert.equal(/class="tm-editor"/.test(draw()), false);
+  assert.deepEqual(focused, []);
+});
+
+test('a refusal is drawn even with the keyboard in the form, once', async () => {
+  shown([...US, named('')]);
+  type('tm-spec-when', 'x', 2);
+  const answer = await refusedSave(2, 'name', 'Refused.');
+  assert.equal(form.mayRedraw(true), false);
+  await answer();
+  assert.equal(form.mayRedraw(true), true);
+  draw();
+  assert.equal(form.mayRedraw(true), false);
 });
 
 test('a specialist is not the Builder a team needs', async () => {
