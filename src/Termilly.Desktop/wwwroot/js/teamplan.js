@@ -135,21 +135,22 @@ function wholeGoalTask(run) {
 
 /**
  * Who the one task goes to, as the host gives it: a design to the Designer when the team has one, else a builder. Only a
- * builder's work goes to the Reviewer.
+ * builder's work goes to the Reviewer. The sentence starts with who does it, whose agent's badge goes before it.
  * @param {import('./teamstate.js').TeamRun} run
  * @param {import('./teamstate.js').RunTask} t
  */
 function whoDoesIt(run, t) {
   const design = t.role === TEAM_ROLE.designer && !!teamMember(run, TEAM_ROLE.designer);
-  const doer = t.who ?? teamMember(run, design ? TEAM_ROLE.designer : TEAM_ROLE.builder)?.name ?? 'A builder';
+  const member = t.who ? run.members.find(m => m.specialist && m.name === t.who) : teamMember(run, design ? TEAM_ROLE.designer : TEAM_ROLE.builder);
+  const doer = t.who ?? member?.name ?? 'A builder';
   const reviewer = t.role === TEAM_ROLE.designer ? null : teamMember(run, TEAM_ROLE.reviewer);
-  return `${doer} builds it in one go${reviewer ? `, then the ${reviewer.name} checks it` : ''}.`;
+  return { agent: member?.agent, text: `${doer} builds it in one go${reviewer ? `, then the ${reviewer.name} checks it` : ''}.` };
 }
 
 /** That one task in a line: who builds it and who checks it, with its Done when and files. @param {import('./teamstate.js').TeamRun} run */
 function oneTaskHtml(run) {
   const who = whoDoesIt(run, run.tasks[0]);
-  return `<div class="tm-pone">${iconHtml(ICONS.tick)}<div><b>One task: the goal as written</b><div class="tm-pone-who">${escapeHtml(who)}</div>${doerHtml(run, run.tasks[0])}
+  return `<div class="tm-pone">${iconHtml(ICONS.tick)}<div><b>One task: the goal as written</b><div class="tm-pone-who">${who.agent ? `${agentBadge(who.agent)} ` : ''}${escapeHtml(who.text)}</div>
     ${doneAndFilesHtml(run.tasks[0])}</div></div>`;
 }
 

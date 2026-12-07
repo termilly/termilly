@@ -11,6 +11,7 @@ const { planViewHtml, planCardHtml, planRowsHtml } = await import(`${js}/teampla
 const { teamAskEntries } = await import(`${js}/teaminbox.js`);
 const { teams } = await import(`${js}/teamstate.js`);
 const { acceptCardHtml, acceptShort, reviewersText } = await import(`${js}/teamaccept.js`);
+const { drawLine } = await import(`${js}/teamviews.js`);
 const { places, routes } = await import(`${js}/teammap.js`);
 const { summaryActivityHtml, ACT_FILTER } = await import(`${js}/teamactivity.js`);
 const { summaryHtml, defaultChoice } = await import(`${js}/teamsummary.js`);
@@ -98,7 +99,9 @@ test('the summary names the specialist that built and everyone that reviewed', (
 
 test('a plan of one task shows the agent badge of who does it', () => {
   const html = planViewHtml(run({ tasks: [task(1, 'Export', { details: 'Pages export' })] }), { id: 'i1' }, () => '');
-  assert.match(html, /tm-pone-who[^]*tm-prole">[^]*tm-agent[^]*Builder</);
+  assert.equal(html.match(/Builder 1/g)?.length, 2, 'in the facts and the sentence');
+  assert.doesNotMatch(html, /tm-prole/);
+  assert.match(html, /tm-pone-who">(?:(?!<\/div>)[^])*tm-agent(?:(?!<\/div>)[^])*Builder 1 builds it/);
 });
 
 test('the notification row names the specialist that built and both that approved', () => {
@@ -150,4 +153,12 @@ test('an accepted specialist task nobody was to review says so', () => {
   const html = summaryHtml(r, defaultChoice(r), { folded: true, filter: ACT_FILTER.all });
   assert.match(html, /tm-sum-meta">Built by Docs writer. Not reviewed</);
   assert.doesNotMatch(html, /approved first time/);
+});
+
+test('the Line names a specialist before its task starts and after it lands', () => {
+  for (const state of ['planned', 'landed']) {
+    const el = /** @type {any} */ ({ innerHTML: '', querySelector: () => null });
+    drawLine(el, run({ tasks: [task(3, 'Docs', { who: 'Docs writer', state, builtBy: state === 'landed' ? 'Docs writer' : null })] }));
+    assert.match(el.innerHTML, /tm-task-who">[^]*tm-agent[^]*Docs writer</, state);
+  }
 });

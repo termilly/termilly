@@ -6,7 +6,7 @@
 import { escapeHtml, badgeHtml, BADGE_SIZE, ICONS } from './ui.js';
 import { TEAM_ROLE, TEAM_TASK_STATE, MEMBER_STATE, TEAM_MESSAGE, TEAM_PARTY, TEAM_AGENT, AGENT_KIND, PROFILE_ICON, RUN_STATE } from './constants.js';
 import { places, routes, trip, hubOf, PLACE } from './teammap.js';
-import { afterText, isReview } from './teamwho.js';
+import { afterText } from './teamwho.js';
 import { TEAM_ICON } from './teamicon.js';
 
 /** The colour of each kind of message, as the mockups have them. @type {Readonly<Record<string, string>>} */
@@ -247,8 +247,8 @@ export function drawLine(el, run) {
   const columns = STAGES.map(stage => {
     const tasks = run.tasks.filter(t => stage.states.includes(t.state));
     const cards = tasks.map(t => {
-      // A specialist's review has no member of its own on it: the specialist is named all the same.
-      const member = run.members.find(m => m.id === t.member || (m.specialist && isReview(t) && m.name === t.who));
+      // A specialist's task has no member on it before it starts and once it's in: the plan's assignee is named all the same.
+      const member = run.members.find(m => m.id === t.member) ?? run.members.find(m => m.specialist && m.name === t.who);
       const waits = t.after.length && t.state === TEAM_TASK_STATE.planned ? `<span class="tm-wait">${afterText(t)}</span>` : '';
       return `<div class="tm-task s-${t.state}"><div class="tm-task-title"><span class="tm-tnum">#${t.number}</span> ${escapeHtml(t.title)}</div>
         <div class="tm-task-who">${member ? `${agentBadge(member.agent)} ${escapeHtml(member.name)}` : escapeHtml(stateWord(t.state))}${waits}</div></div>`;
