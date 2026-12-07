@@ -51,6 +51,17 @@ public sealed class RoleFilesTests : IDisposable
     }
 
     [Fact]
+    public void A_plain_files_line_endings_survive_export_and_import()
+    {
+        const string Text = "\r\n# Role\r\n\r\nDo it.  \r\n\r\n\r\n";
+        var path = Path.Combine(_dir, "out.md");
+
+        _files.Write(path, _files.Read(Make("a.md", Text)));
+
+        Assert.Equal(Text, _files.Read(path).Instructions);
+    }
+
+    [Fact]
     public void Only_what_is_given_is_written()
     {
         Assert.Equal("---\nname: \"builder\"\n---\n\nBuild.\n", new RoleFile("builder", "", "", "Build.").Write());
@@ -60,6 +71,7 @@ public sealed class RoleFilesTests : IDisposable
     [InlineData("description: Use it: for docs", "Use it: for docs")]
     [InlineData("description: \"A \\\"b\\\": c\"", "A \"b\": c")]
     [InlineData("description: 'It''s here'", "It's here")]
+    [InlineData("description: \"a\\/b \\u0041\\x42 \\\\q\"", "a/b AB \\q")]
     [InlineData("description: |\n  One\n  Two\ntools:\n  - Read", "One\nTwo")]
     [InlineData("description: >-\n  One\n  two\n\n  Three", "One two\nThree")]
     [InlineData("description: One\n  two", "One two")]
@@ -80,6 +92,8 @@ public sealed class RoleFilesTests : IDisposable
     [InlineData("---\nname: x\nDo it.", "no closing ---")]
     [InlineData("---\nname: \"x\n---\nDo it.", "no closing quote")]
     [InlineData("---\nname: x\n---\n", "has no instructions")]
+    [InlineData("---\ndescription: \"Docs\\q\"\n---\nDo it.", "unknown escape")]
+    [InlineData("---\ndescription: \"Docs\\u12\"\n---\nDo it.", "unknown escape")]
     [InlineData("---\ndescription: |oops\n---\nDo it.", "text after |")]
     [InlineData("---\ndescription: |++\n---\nDo it.", "text after |")]
     [InlineData("---\ndescription: >12\n---\nDo it.", "text after >")]

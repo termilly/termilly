@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
 
@@ -10,6 +11,9 @@ internal sealed partial record RoleFile(string? Name, string? Description, strin
     private const string NameKey = "name";
     private const string DescriptionKey = "description";
     private const string ModelKey = "model";
+    /// <summary>The hex digits after x and .</summary>
+    private const int ByteDigits = 2;
+    private const int CharDigits = 4;
     private const char Comment = '#';
     private const char Literal = '|';
     private const char Folded = '>';
@@ -32,7 +36,7 @@ internal sealed partial record RoleFile(string? Name, string? Description, strin
             throw new FormatException("its frontmatter has no closing ---");
         }
         var values = Values(lines[1..end]);
-        return new RoleFile(values.GetValueOrDefault(NameKey), values.GetValueOrDefault(DescriptionKey), values.GetValueOrDefault(ModelKey), Body(AfterFence(lines[(end + 1)..])));
+        return new RoleFile(values.GetValueOrDefault(NameKey), values.GetValueOrDefault(DescriptionKey), values.GetValueOrDefault(ModelKey), Body(content, afterLines: end + 1));
     }
 
     /// <summary>The file's text: every value double quoted, so quotes, colons and line breaks read back the same.</summary>
@@ -46,16 +50,29 @@ internal sealed partial record RoleFile(string? Name, string? Description, strin
                 text.Append(key).Append(": ").Append(Quoted(value.ReplaceLineEndings("\n"))).Append('\n');
             }
         }
-        return text.Append(Fence).Append("\n\n").Append(string.Join('\n', Lines(Instructions))).Append('\n').ToString();
+        return text.Append(Fence).Append("\n\n").Append(Instructions).Append('\n').ToString();
     }
 
     private static string[] Lines(string text) => text.Replace("\r\n", "\n", StringComparison.Ordinal).Split('\n');
 
-    /// <summary>Without the one empty line that sets the instructions off from the frontmatter.</summary>
-    private static string[] AfterFence(string[] lines) => lines is ["", .. var rest] ? rest : lines;
-
-    /// <summary>The instructions under a frontmatter, without the line break <see cref="Write"/> ends the file with.</summary>
-    private static string Body(string[] lines) => string.Join('\n', lines is [.. var rest, ""] ? rest : lines);
+    /// <summary>
+    /// The instructions under a frontmatter, their line endings as they are: without the one empty line that sets them
+    /// off, and the line break <see cref="Write"/> ends the file with.
+    /// </summary>
+    private static string Body(string content, int afterLines)
+    {
+        var from = 0;
+        for (var line = 0; line < afterLines; line++)
+        {
+            var end = content.IndexOf('\n', from);
+            from = end < 0 ? content.Length : end + 1;
+        }
+        var body = content[from..];
+        var blank = body.StartsWith('\n') ? 1 : body.StartsWith("\r\n", StringComparison.Ordinal) ? 2 : 0;
+        body = body[blank..];
+        var last = body.EndsWith("\r\n", StringComparison.Ordinal) ? 2 : body.EndsWith('\n') ? 1 : 0;
+        return body[..^last];
+    }
 
     private static Dictionary<string, string> Values(string[] lines)
     {
@@ -162,6 +179,26 @@ internal sealed partial record RoleFile(string? Name, string? Description, strin
         "\"" + value.Replace("\\", @"\\", StringComparison.Ordinal).Replace("\"", "\\\"", StringComparison.Ordinal)
             .Replace("\n", @"\n", StringComparison.Ordinal).Replace("\t", @"\t", StringComparison.Ordinal) + "\"";
 
+    /// <summary>Adds what a double quoted escape stands for; how many characters followed its backslash.</summary>
+    private static int Escape(ReadOnlySpan<char> after, StringBuilder text)
+    {
+        var digits = after[0] switch { 'x' => ByteDigits, 'u' => CharDigits, _ => 0 };
+        if (digits > 0 && after.Length > digits && ushort.TryParse(after.Slice(1, digits), NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out var code))
+        {
+            text.Append((char)code);
+            return digits + 1;
+        }
+        text.Append(after[0] switch
+        {
+            'n' => '\n',
+            't' => '\t',
+            'r' => '\r',
+            '\\' or '"' or '/' => after[0],
+            _ => throw new FormatException($"its frontmatter has an unknown escape, \\{after[0]}"),
+        });
+        return 1;
+    }
+
     private static string Unquoted(string value)
     {
         var quote = value[0];
@@ -184,8 +221,7 @@ internal sealed partial record RoleFile(string? Name, string? Description, strin
             }
             else if (c == '\\' && quote == '"' && next != '\0')
             {
-                text.Append(next switch { 'n' => '\n', 't' => '\t', _ => next });
-                i++;
+                i += Escape(value.AsSpan(i + 1), text);
             }
             else
             {
