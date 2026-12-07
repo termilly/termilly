@@ -32,7 +32,7 @@ test('the card tells rounds, a set check, no Reviewer, files left out and why Au
   assert.match(said(run({ check: 'npm test' })), /npm test runs when you accept/);
   assert.match(said(run({ members: [] })), /No Reviewer in this team/);
   assert.match(said(run({ tasks: [task({ work: { ...WORK, total: { files: 5, added: 1, removed: 1 } } })] })), /and 3 more files/);
-  assert.match(said(run({ tasks: [task({ notByItself: "It didn't merge\nmore" })] })), /Auto accept couldn't take it in: It didn&#39;t merge Built/);
+  assert.match(said(run({ tasks: [task({ notByItself: "It didn't merge\nmore" })] })), /It didn't go in before: It didn&#39;t merge Built/);
 });
 
 test('a run from before this has a card that still works', () => {

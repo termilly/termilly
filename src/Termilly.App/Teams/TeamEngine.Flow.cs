@@ -88,11 +88,7 @@ internal sealed partial class TeamEngine
                 continue;
             }
             task.Branch ??= $"{run.TeamBranch}-{task.Number}";
-            if (task.Folder is null)
-            {
-                task.Folder = git.AddTaskWorktree(run.Folder, task.Branch, run.TeamBranch);
-                task.BuiltOn = AcceptedSoFar(run);
-            }
+            task.Folder ??= git.AddTaskWorktree(run.Folder, task.Branch, run.TeamBranch);
             TaskFlow.Start(task, member.Id);
             task.Reminded = false;
             member.Task = task.Number;

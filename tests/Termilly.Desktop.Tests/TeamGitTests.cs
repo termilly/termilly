@@ -161,10 +161,29 @@ public sealed class TeamGitTests : IDisposable
 
         var first = await _git.LandAsync(landing, "team/x-1", "#1", "");
         Assert.Equal(new TaskMerge(before, Git(landing, "rev-parse", "HEAD")), first.Merge);
-        Assert.Null((await _git.LandAsync(landing, "team/x-1", "#1", "")).Merge); // in already: nothing to take out
+        var task = Git(Repo, "rev-parse", "team/x-1");
+        Assert.True(_git.HasCommit(landing, first.Merge!.Commit, task));
+        Assert.False(_git.HasCommit(landing, before, task));
 
-        new TeamFinishGit(TestServices.Git, TestServices.Runner, TestServices.GitRunner, null!).UndoMergeCommit(landing, first.Merge!.Before, first.Merge.Commit);
+        new TeamFinishGit(TestServices.Git, TestServices.Runner, TestServices.GitRunner, null!).UndoMergeCommit(landing, first.Merge.Before, first.Merge.Commit);
         Assert.False(File.Exists(Path.Combine(landing, "one.txt")));
+    }
+
+    [Fact]
+    public async Task A_landing_cut_off_after_its_merge_is_that_merge_when_tried_again()
+    {
+        var landing = _git.StartTeamBranch(Repo, "team/x", "main");
+        var before = Git(landing, "rev-parse", "HEAD");
+        Task("team/x-1", "one.txt");
+        var commit = Git(Repo, "rev-parse", "team/x-1");
+        var first = await _git.LandAsync(landing, commit, "#1", "");
+
+        Assert.Equal((before, 1, 1), (_git.WorkOf(landing, "team/x", commit).From, _git.WorkOf(landing, "team/x", commit).Commits, _git.WorkOf(landing, "team/x", commit).Total.Files));
+        var again = await _git.LandAsync(landing, commit, "#1", "");
+        Assert.Equal((first.Merge, first.Changes), (again.Merge, again.Changes));
+
+        Assert.False((await _git.LandAsync(landing, commit, "#1", "exit 1")).Ok);
+        Assert.Equal(before, Git(landing, "rev-parse", "HEAD")); // the check failed: the merge is out again
     }
 
     [Fact]

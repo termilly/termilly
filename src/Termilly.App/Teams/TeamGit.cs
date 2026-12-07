@@ -21,6 +21,10 @@ internal sealed partial class TeamGit(LocalGit git, IProcessRunner runner) : ITe
     private const string BranchRef = "refs/heads/";
     private const string RevList = "rev-list";
     private const string Count = "--count";
+    private const string Parents = "--parents";
+    private const string OneCommit = "-1";
+    /// <summary>A merge commit and its two parents, as rev-list --parents lists them.</summary>
+    private const int MergeIds = 3;
     /// <summary>Deletes a branch merged nowhere: only after rev-list said nothing is on it.</summary>
     private const string ForceDelete = "-D";
     /// <summary>worktree list --porcelain's line naming the branch a worktree has checked out.</summary>
@@ -62,10 +66,31 @@ internal sealed partial class TeamGit(LocalGit git, IProcessRunner runner) : ITe
 
     public TaskWork WorkOf(string landingFolder, string teamBranch, string commit)
     {
-        var from = git.Text(landingFolder, GitCommands.MergeBase, BranchRef + teamBranch, commit);
+        var from = git.Text(landingFolder, GitCommands.MergeBase, MergeAtTip(landingFolder, commit)?.Before ?? BranchRef + teamBranch, commit);
         var commits = int.Parse(git.Text(landingFolder, RevList, Count, from + GitCommands.Range + commit), System.Globalization.CultureInfo.InvariantCulture);
         var files = TeamDiff.Files(git, landingFolder, from, commit);
         return new TaskWork(from, commits, ChangeCount.Of(files), [.. files.Take(TaskWork.MostFiles)]);
+    }
+
+    public bool HasCommit(string folder, string commit, string older)
+    {
+        try
+        {
+            git.Text(folder, GitCommands.MergeBase, GitCommands.IsAncestor, older, commit);
+            return true;
+        }
+        catch (IOException)
+        {
+            return false; // not in it, or one of them is gone
+        }
+    }
+
+    /// <summary>The team branch's last merge when it's this commit's: a restart cut its landing off after the merge.</summary>
+    private TaskMerge? MergeAtTip(string landingFolder, string commit)
+    {
+        // "the commit and its parents": a merge of the task has the team branch before it, then the task's commit.
+        var ids = git.Text(landingFolder, RevList, Parents, OneCommit, Head).Split(' ');
+        return ids.Length == MergeIds && git.Text(landingFolder, GitCommands.RevParse, commit + CommitSuffix) == ids[2] ? new TaskMerge(ids[1], ids[0]) : null;
     }
 
     public string? CommitOnBranch(string folder, string branch, string given)
@@ -204,7 +229,8 @@ internal sealed partial class TeamGit(LocalGit git, IProcessRunner runner) : ITe
             // Someone's merge there: a failed merge of ours would be undone with merge --abort, which would end theirs.
             throw new IOException($"{landingFolder} is in the middle of a merge: finish or abort it there, then Go on.");
         }
-        var before = git.Text(landingFolder, GitCommands.RevParse, Head);
+        // Merged already (a restart cut it off before its check ended): what's undone or counted is that merge.
+        var before = MergeAtTip(landingFolder, commit)?.Before ?? git.Text(landingFolder, GitCommands.RevParse, Head);
         var status = git.Text(landingFolder, GitCommands.Status, GitCommands.Options.Porcelain);
         try
         {

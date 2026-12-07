@@ -36,10 +36,17 @@ internal sealed partial class TeamEngine
     private static bool WaitsForYou(TeamRun run, RunTask task) => run.Inbox.Any(i => i.Kind == InboxKinds.Land && i.Task == task.Number && i.Answer is null);
 
     /// <summary>The first task whose work is in this one's branch but not in the team branch (its accept was undone).</summary>
-    private static int? BuiltOnMissing(TeamRun run, RunTask task) =>
-        task.BuiltOn.Where(n => TaskOf(run, n).State != TeamTaskStates.Landed).Select(n => (int?)n).FirstOrDefault();
+    private int? BuiltOnMissing(TeamRun run, RunTask task) =>
+        run.Tasks.FirstOrDefault(t => t != task && t.State != TeamTaskStates.Landed && t.UndoneMerges.Any(m => git.HasCommit(run.LandingFolder, task.Commit!, m)))?.Number;
 
-    private static IReadOnlyList<int> AcceptedSoFar(TeamRun run) => [.. run.Tasks.Where(t => t.State == TeamTaskStates.Landed).Select(t => t.Number)];
+    /// <summary>What waits for you since before Termilly kept what a task changed gets it now.</summary>
+    private void FillWork(TeamRun run)
+    {
+        foreach (var task in run.Tasks.Where(t => t is { State: TeamTaskStates.Approved, Work: null } && WaitsForYou(run, t)))
+        {
+            task.Work = Try(() => git.WorkOf(run.LandingFolder, run.TeamBranch, task.Commit!));
+        }
+    }
 
     /// <summary>Takes in the approved tasks that don't wait for you: those Auto accept may, and those with no card of yours.</summary>
     private void AcceptWaiting(TeamRun run)
@@ -147,6 +154,7 @@ internal sealed partial class TeamEngine
         TurnOffAutoAccept(run); // first: this task gets its own card below
         TaskFlow.Unaccept(run, task);
         run.Accepted.Remove(task.Number);
+        task.UndoneMerges.Add(task.Merge!.Commit);
         (task.AcceptedByItself, task.Merge, task.Changes) = (false, null, null);
         Say(run, TeamParties.You, TeamParties.Termilly, MessageKinds.Note, $"#{task.Number} taken back out of the team branch");
         AskToAccept(run, task);

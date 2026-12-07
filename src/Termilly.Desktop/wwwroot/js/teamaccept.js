@@ -82,7 +82,7 @@ export function acceptCardHtml(run, item, back) {
   const field = back === null ? '' : `<div class="tm-reply tm-acc-back"><input class="field" data-tm-text="${id}" placeholder="What should change" value="${escapeHtml(back)}">${act(TEAM_ACTION.sendBack, 'Send')}</div>`;
   return `<div class="tm-accept"><div class="tm-acc-head"><span class="tm-acc-k">Ready to accept</span><span class="tm-tnum">#${t.number}</span><b>${escapeHtml(t.title)}</b></div>
     ${t.summary ? `<div class="tm-acc-what" title="${escapeHtml(t.summary)}">${escapeHtml(t.summary)}</div>` : ''}
-    ${t.notByItself ? `<div class="tm-acc-not">Auto accept couldn't take it in: ${escapeHtml(t.notByItself.split('\n')[0])}</div>` : ''}
+    ${t.notByItself ? `<div class="tm-acc-not">It didn't go in before: ${escapeHtml(t.notByItself.split('\n')[0])}</div>` : ''}
     ${factsHtml(run, t)}${filesHtml(t.work)}
     <div class="tm-acc-means">Accepting merges #${t.number} into <b>${escapeHtml(run.teamBranch)}</b>. Nothing is pushed, and your branch isn't touched until you finish the run.</div>
     <div class="tm-acc-foot">${field}<span class="tm-acc-btns">${act(ACCEPT_ACT.changes, VIEW_CHANGES)}${act(ACCEPT_ACT.writeBack, 'Send back')}${act(TEAM_ACTION.land, `Accept #${t.number}`, ' primary')}</span></div></div>`;

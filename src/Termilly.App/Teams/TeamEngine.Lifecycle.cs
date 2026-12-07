@@ -113,6 +113,7 @@ internal sealed partial class TeamEngine
         }
         run.State = run.ClosedFrom ?? RunStates.Running;
         run.ClosedFrom = null;
+        FillWork(run);
         foreach (var member in run.Members.Where(m => m.Task is not null || m.Role == TeamRoles.Orchestrator))
         {
             // What waited for it while the run was closed goes with the prompt it resumes on.
@@ -151,6 +152,7 @@ internal sealed partial class TeamEngine
                     TaskFlow.Unland(cut);
                     Approved(run, cut);
                 }
+                FillWork(run);
                 StartReady(run);
             });
         }

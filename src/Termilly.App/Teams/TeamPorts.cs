@@ -87,6 +87,8 @@ internal interface ITeamGit
     string AddTaskWorktree(string repo, string branch, string teamBranch);
     /// <summary>A worktree on a task's branch made before, when its folder is gone (accepted, then undone); returns its folder.</summary>
     string ReopenTaskWorktree(string repo, string branch);
+    /// <summary>Whether a commit has another in its history; false when git can't say (one of them is gone).</summary>
+    bool HasCommit(string folder, string commit, string older);
     /// <summary>What a commit has that the team branch hasn't: since it left it, how many commits and which files.</summary>
     TaskWork WorkOf(string landingFolder, string teamBranch, string commit);
     /// <summary>The full id of a commit hash given in a task's worktree, when it's on the task's branch; else null.</summary>

@@ -228,6 +228,7 @@ public sealed partial class TeamEngineTests
     {
         var run = AutoRun();
         Build(run, 1, "aaaaaaa"); // #2 starts from the team branch, with #1 in it
+        _git.Has.Add("bbbbbbb has merge1");
         _engine.UndoAccept(run.Id, 1);
         Build(run, 2, "bbbbbbb");
 
@@ -237,6 +238,51 @@ public sealed partial class TeamEngineTests
         _engine.SetAutoAccept(run.Id, true); // #1 goes in, then #2
         Assert.True(SpinWait.SpinUntil(() => run.Accepted.Count == 2, TimeSpan.FromSeconds(10)));
         Assert.Equal([1, 2], run.Accepted);
+    }
+
+    [Fact]
+    public async Task A_task_accepted_again_after_Undo_that_does_not_go_in_waits_for_you_with_why()
+    {
+        var run = AutoRun();
+        Build(run, 1, "aaaaaaa");
+        _engine.UndoAccept(run.Id, 1);
+        _git.Next = new LandOutcome(false, "The check failed");
+
+        await _engine.LandAsync(run.Id, 1);
+
+        Assert.Equal((TeamTaskStates.Approved, "The check failed"), (run.Tasks[0].State, run.Tasks[0].NotByItself));
+        Assert.NotNull(Card(run, 1));
+        Assert.NotNull(run.Tasks[0].Work);
+    }
+
+    [Fact]
+    public void Auto_accept_turned_off_holds_back_what_waits_behind_a_landing()
+    {
+        var run = AutoRun();
+        _engine.SetAutoAccept(run.Id, false);
+        Build(run, 1, "aaaaaaa");
+        Build(run, 3, "ccccccc");
+        _git.Hold = new TaskCompletionSource<LandOutcome>();
+        _engine.SetAutoAccept(run.Id, true); // #1 merges, #3 waits behind it
+        Assert.Equal(TeamTaskStates.Landing, run.Tasks[2].State);
+
+        _engine.SetAutoAccept(run.Id, false);
+        _git.Hold.SetResult(Merged);
+
+        Assert.True(SpinWait.SpinUntil(() => run.Tasks[2].State == TeamTaskStates.Approved, TimeSpan.FromSeconds(10)));
+        Assert.Equal(TeamTaskStates.Landed, run.Tasks[0].State);
+        Assert.Equal(["aaaaaaa"], _git.Landed);
+    }
+
+    [Fact]
+    public void A_card_from_before_this_gets_what_its_task_changed_after_a_restart()
+    {
+        var run = Approved();
+        run.Tasks[0].Work = null;
+
+        _engine.AfterRestart();
+
+        Assert.Equal(_git.Work, run.Tasks[0].Work);
     }
 
     [Fact]

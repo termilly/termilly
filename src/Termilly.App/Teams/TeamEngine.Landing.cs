@@ -56,24 +56,28 @@ internal sealed partial class TeamEngine
         }
     }
 
-    /// <summary>A landing that waited behind one that got stuck doesn't go on top of it: it's approved again, true.</summary>
+    /// <summary>
+    /// A landing that waited behind one that got stuck doesn't go on top of it, nor does one Auto accept started that you
+    /// turned off meanwhile: it's approved again, true.
+    /// </summary>
     private bool TurnedBack(string runId, int number)
     {
-        var stuck = false;
+        var back = false;
         Change(runId, run =>
         {
-            stuck = IsStuck(run);
-            if (stuck)
+            var task = TaskOf(run, number);
+            back = IsStuck(run) || (task.AcceptedByItself && !run.AutoAccept);
+            if (back)
             {
-                var task = TaskOf(run, number);
                 TaskFlow.Unland(task);
+                task.AcceptedByItself = false;
                 if (run.Team.Asks.Land)
                 {
                     Approved(run, task); // its Land card back; without one, Go on lands it
                 }
             }
         });
-        return stuck;
+        return back;
     }
 
     /// <summary>Whether a failed landing left the team branch for you to fix.</summary>
@@ -138,16 +142,21 @@ internal sealed partial class TeamEngine
 
     private void AfterLanding(TeamRun run, RunTask task, LandOutcome outcome)
     {
-        TaskFlow.Landed(task, outcome.Ok, outcome.Why);
-        task.Work = null;
         if (outcome.Stuck)
         {
             PauseStuck(run, task, outcome.Why);
         }
         var builder = run.Members.FirstOrDefault(m => m.Task == task.Number && m.Role != TeamRoles.Reviewer);
+        if (!outcome.Ok && builder is null)
+        {
+            AskAgain(run, task, outcome.Why);
+            return;
+        }
+        TaskFlow.Landed(task, outcome.Ok, outcome.Why);
+        task.Work = null;
         if (!outcome.Ok)
         {
-            DidNotGoIn(run, task, builder, outcome.Why);
+            DidNotGoIn(run, task, builder!, outcome.Why);
             return;
         }
         task.Changes = outcome.Changes;
@@ -182,19 +191,24 @@ internal sealed partial class TeamEngine
     }
 
     /// <summary>It didn't merge, or the check failed: back to its builder with why. Auto accept doesn't try it again: it asks you then.</summary>
-    private void DidNotGoIn(TeamRun run, RunTask task, RunMember? builder, string why)
+    private void DidNotGoIn(TeamRun run, RunTask task, RunMember builder, string why)
     {
         if (task.AcceptedByItself)
         {
             (task.AcceptedByItself, task.NotByItself) = (false, why);
         }
-        task.BuiltOn = AcceptedSoFar(run); // its builder brings the team branch in to settle it
-        Say(run, TeamParties.Termilly, builder?.Id ?? TeamParties.You, MessageKinds.SendBack, $"#{task.Number}: {why}");
-        if (builder is not null)
-        {
-            TaskFlow.Start(task, builder.Id);
-            Deliver(run, builder, TeamBriefs.SentBack(task));
-        }
+        Say(run, TeamParties.Termilly, builder.Id, MessageKinds.SendBack, $"#{task.Number}: {why}");
+        TaskFlow.Start(task, builder.Id);
+        Deliver(run, builder, TeamBriefs.SentBack(task));
+    }
+
+    /// <summary>It didn't go in and its builder is gone (its accept was undone before): it waits for you again, with why; Send back finds it a builder.</summary>
+    private void AskAgain(TeamRun run, RunTask task, string why)
+    {
+        TaskFlow.Unland(task);
+        (task.AcceptedByItself, task.NotByItself) = (false, why);
+        Say(run, TeamParties.Termilly, TeamParties.You, MessageKinds.SendBack, $"#{task.Number}: {why}");
+        AskToAccept(run, task);
     }
 
     /// <summary>A builder whose task is in: its terminal closes, and it's free for the next one.</summary>

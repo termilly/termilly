@@ -66,11 +66,11 @@ internal sealed record RunTask
     public bool Reviewing { get; set; }
     /// <summary>What accepting it changed on the team branch.</summary>
     public ChangeCount? Changes { get; set; }
-    /// <summary>The tasks already accepted when it started: their work is in its branch, so it can't go in before them.</summary>
-    public IReadOnlyList<int> BuiltOn { get; set; } = [];
+    /// <summary>Its merges you undid: a task whose branch has one of them in it would bring it back, so it waits for this one.</summary>
+    public List<string> UndoneMerges { get; init; } = [];
     /// <summary>Auto accept took it in, not you: the run's page says so, with Undo.</summary>
     public bool AcceptedByItself { get; set; }
-    /// <summary>Why it didn't go in by itself (it didn't merge, or the check failed): once it's approved again it waits for you.</summary>
+    /// <summary>Why it didn't go in (it didn't merge, or the check failed), when Auto accept tried or its builder is gone: it waits for you then.</summary>
     public string? NotByItself { get; set; }
     /// <summary>Its merge on the team branch, for View changes and Undo.</summary>
     public TaskMerge? Merge { get; set; }
