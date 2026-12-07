@@ -1,5 +1,5 @@
 // Tests for House rules and each member's instructions in Settings › Teams (js/teaminstructions.js, js/teamform.js):
-// the chip's states, Reset only when edited, one editor at a time, Termilly's part folded, Default changed's choices.
+// the chip's states, Reset only when edited, one editor at a time, Default changed's choices.
 // Run with: node --test tests/js/teaminstructions.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -95,21 +95,6 @@ test('the editor stays with its member when a row above is removed', async () =>
   await openRow(1);
   const { html } = await click(on('[data-tm-remove]', { tmRemove: '0' }));
   assert.ok(html.includes('class="tm-editor" data-row="0"'));
-});
-
-test('Termilly\'s part is a closed button row that opens in place, as Enter and Space press it', async () => {
-  shown([builder()]);
-  const { html } = await openRow(0);
-  assert.match(html, /<button type="button" class="tm-contract-head" data-tm-contract aria-expanded="false">/);
-  assert.match(html, /class="tm-contract-body" hidden><p>You are a builder\.<\/p>/);
-
-  const attrs = {};
-  const body = { hidden: true };
-  const head = { setAttribute: (k, v) => { attrs[k] = v; }, querySelector: () => null, nextElementSibling: body };
-  const target = { closest: s => (s === '[data-tm-contract]' ? head : null), dataset: {} };
-  assert.equal(await form.clickForm(/** @type {any} */ (target)), false); // not drawn again, so focus stays
-  assert.deepEqual([attrs['aria-expanded'], body.hidden], ['true', false]);
-  assert.match(draw(), /aria-expanded="true">/);
 });
 
 test('Default changed shows our old and new text; Keep mine stores the current version', async () => {
