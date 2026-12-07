@@ -18,7 +18,7 @@ const part = () => {
     html: '', childNodes: [], scrollTop: 0, scrollHeight: 0, clientHeight: 0, clientWidth: 800, dataset: {},
     set innerHTML(drawn) { el.html = drawn; }, get innerHTML() { return el.html; },
     appendChild(/** @type {any} */ node) { if (typeof node === 'string') el.html = node; },
-    append() {}, querySelectorAll: () => [], setAttribute() {}, classList: { toggle() {}, add() {}, remove() {} }, contains: () => false,
+    append() {}, querySelectorAll: () => [], setAttribute() {}, addEventListener() {}, style: {}, offsetHeight: 0, classList: { toggle() {}, add() {}, remove() {}, contains: () => false }, contains: () => false,
     querySelector: (/** @type {string} */ s) => (s === '.tm-canvas' ? part() : null),
     ownerDocument: { createElement: () => { const template = { content: { childNodes: /** @type {string[]} */ ([]) }, set innerHTML(/** @type {string} */ h) { template.content.childNodes = [h]; } }; return template; } },
   });

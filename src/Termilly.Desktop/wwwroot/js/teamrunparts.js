@@ -8,6 +8,7 @@ import { tasksHtml, TASKS_FOLD } from './teamtasks.js';
 import { shortActivityHtml, newestActivityHtml, toggleActivityLine, ACTIVITY_LINE_CLICK } from './teamactivitylines.js';
 import { foldsOf, setOpen, noteTerminals } from './teamfolds.js';
 import { TEAM_PART } from './teamsizes.js';
+import { EDGES, FOLDED_CLASS, wireResize, fitSizes } from './teamresize.js';
 import { memberTab, lendTerminals } from './teamterminals.js';
 import { scheduleFit } from './terminals.js';
 import { patchHtml } from './patchdom.js';
@@ -23,8 +24,8 @@ const AT_END_PX = 4;
 export const atEnd = list => list.scrollHeight - list.scrollTop - list.clientHeight < AT_END_PX;
 
 const SHELL = `<div class="tm-asks"></div><div class="tm-viewcard"><div class="tm-goal"></div><div class="tm-view"></div></div>
-  <div class="tm-tasks"></div><div class="tm-terms" hidden></div>
-  <section class="tm-activity"><button class="tm-act-head" data-tm="${ACTIVITY_FOLD}"><span class="tm-act-chevron"></span><b>Activity</b><span class="tm-act-newest"></span></button><div class="tm-acts"></div></section>`;
+  ${EDGES.tasksTop}<div class="tm-tasks"></div>${EDGES.tasksLow}<div class="tm-terms" hidden></div>
+  <section class="tm-activity">${EDGES.activity}<button class="tm-act-head" data-tm="${ACTIVITY_FOLD}"><span class="tm-act-chevron"></span><b>Activity</b><span class="tm-act-newest"></span></button><div class="tm-acts"></div></section>`;
 
 /**
  * Makes the page's parts in `main`; the terminals' place is made once and kept.
@@ -34,7 +35,8 @@ const SHELL = `<div class="tm-asks"></div><div class="tm-viewcard"><div class="t
 export function makeParts(main) {
   main.innerHTML = SHELL;
   const pick = (/** @type {string} */ c) => /** @type {HTMLElement} */ (main.querySelector(`.${c}`));
-  const parts = { asks: pick('tm-asks'), goal: pick('tm-goal'), view: pick('tm-view'), tasks: pick('tm-tasks'), terms: pick('tm-terms'), activity: pick('tm-activity'), actHead: pick('tm-act-head'), chevron: pick('tm-act-chevron'), newest: pick('tm-act-newest'), acts: pick('tm-acts') };
+  const parts = { main, card: pick('tm-viewcard'), tasksTop: pick('tm-edge-tasks-top'), tasksLow: pick('tm-edge-tasks-low'), activityEdge: pick('tm-edge-activity'), asks: pick('tm-asks'), goal: pick('tm-goal'), view: pick('tm-view'), tasks: pick('tm-tasks'), terms: pick('tm-terms'), activity: pick('tm-activity'), actHead: pick('tm-act-head'), chevron: pick('tm-act-chevron'), newest: pick('tm-act-newest'), acts: pick('tm-acts') };
+  wireResize(parts);
   // Folding a part, or a list growing, changes the terminals' room.
   if (typeof ResizeObserver !== 'undefined') new ResizeObserver(() => scheduleFit()).observe(parts.terms);
   return parts;
@@ -44,12 +46,14 @@ export function makeParts(main) {
  * Draws what's under the view. The terminals come first: the first one shown folds Tasks, the last one hidden opens it.
  * @param {Record<string, HTMLElement>} p
  * @param {TeamRun} run
- * @param {{ onMap: boolean }} view onMap: the Map is in front, the only view with the tasks under it
+ * @param {{ onMap: boolean, sizing: boolean }} view onMap: the Map is in front, the only view with the tasks under it.
+ *   sizing: the view has Tasks or Activity to resize (the Map or Line)
  */
-export function drawUnder(p, run, { onMap }) {
+export function drawUnder(p, run, { onMap, sizing }) {
   drawTerminals(p.terms, run);
   drawTasks(p.tasks, run, onMap && run.tasks.length > 0);
   drawActivity(p, run);
+  fitSizes(p, sizing);
 }
 
 /**
@@ -90,7 +94,7 @@ function drawActivity(p, run) {
   const { activity: open } = foldsOf(run.id);
   // Not in view (folded until now), it opens at its end.
   const follow = !p.acts.clientHeight || atEnd(p.acts);
-  p.activity.classList.toggle('folded', !open);
+  p.activity.classList.toggle(FOLDED_CLASS, !open);
   p.actHead.setAttribute('aria-expanded', String(open));
   patchHtml(p.chevron, iconHtml(open ? ICONS.chevronDown : ICONS.chevronRight));
   patchHtml(p.newest, open ? '' : newestActivityHtml(run));

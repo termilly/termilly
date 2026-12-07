@@ -115,14 +115,18 @@ export const savedSizes = () => state.teamSizes;
 
 /**
  * Saves a drag: the heights of the parts it changed (one that gave room too, even from its usual height), so fitting
- * them again gives what's on the page. An edge that couldn't move saves nothing: a small window's heights aren't yours.
+ * them again gives what's on the page. Without a terminal an open Tasks is saved with Activity: at its usual height it
+ * would take the room that goes to the Map. An edge that couldn't move saves nothing: a small window's heights aren't
+ * yours.
  * @param {PartHeights} before
  * @param {PartHeights} after from resizedHeights
+ * @param {boolean} [tasksOpen]
  */
-export function keepResize(before, after) {
+export function keepResize(before, after, tasksOpen = false) {
   for (const part of /** @type {const} */ ([TEAM_PART.tasks, TEAM_PART.activity])) {
     if (after[part] !== before[part]) state.teamSizes[part] = Math.round(after[part]);
   }
+  if (tasksOpen && after.terminal === null && after.activity !== before.activity) state.teamSizes.tasks = Math.round(after.tasks);
   persist();
 }
 

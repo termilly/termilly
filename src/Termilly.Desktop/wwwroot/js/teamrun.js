@@ -138,7 +138,7 @@ export function drawRun(main, run, { all }) {
   else if (view.mode === RUN_VIEW.line) drawLine(p.view, run);
   else drawMap(p.view, run, { seen: Math.min(view.seen, run.messages.length), youAsked: asksOf(run).length ? youText(run) : '', hasTerminal: id => !!memberTab(run.id, id) });
   view.seen = run.messages.length;
-  drawUnder(p, run, { onMap: !covered && view.mode === RUN_VIEW.map });
+  drawUnder(p, run, { onMap: !covered && view.mode === RUN_VIEW.map, sizing: !covered && view.mode !== RUN_VIEW.planning });
 }
 
 /**

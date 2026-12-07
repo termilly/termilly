@@ -17,8 +17,8 @@ const part = () => {
     html: '', found: {}, classes, childNodes: [], scrollTop: 0, scrollHeight: 0, clientHeight: 0, clientWidth: 800, dataset: {},
     set innerHTML(drawn) { el.html = drawn; }, get innerHTML() { return el.html; },
     appendChild(/** @type {any} */ node) { if (typeof node === 'string') el.html = node; },
-    append() {}, querySelectorAll: () => [], setAttribute() {}, contains: () => false,
-    classList: { toggle: (/** @type {string} */ c, /** @type {boolean} */ on) => (on ? classes.add(c) : classes.delete(c)), add() {}, remove() {} },
+    append() {}, addEventListener() {}, style: {}, offsetHeight: 0, querySelectorAll: () => [], setAttribute() {}, contains: () => false,
+    classList: { toggle: (/** @type {string} */ c, /** @type {boolean} */ on) => (on ? classes.add(c) : classes.delete(c)), add() {}, remove() {}, contains: (/** @type {string} */ c) => classes.has(c) },
     querySelector: (/** @type {string} */ s) => el.found[s] ?? (s === '.tm-canvas' ? part() : null),
     ownerDocument: { createElement: () => { const template = { content: { childNodes: /** @type {string[]} */ ([]) }, set innerHTML(/** @type {string} */ h) { template.content.childNodes = [h]; } }; return template; } },
   });

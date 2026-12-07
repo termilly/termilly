@@ -20,3 +20,10 @@
 .tm-trow.now .tm-tmark i { border-color: var(--team); background: var(--team); }
 .tm-trow.asks .tm-twords { color: var(--attention); }
 .tm-trow.asks .tm-tmark i { border-color: var(--attention); background: var(--attention); }
+/* A height you gave (js/teamresize.js): the list fills it, and without a terminal the Map has the rest. */
+.tm-tasks.sized > .tm-tlist { flex: 1; }
+.tm-main:has(> .tm-tasks.sized):has(> .tm-terms[hidden]) > .tm-viewcard { flex: 1 1 0; }
+/* An edge to drag: a line of no height, with a wider grip over it. */
+.tm-edge { position: relative; z-index: 3; flex: none; height: 0; outline: none; }
+.tm-edge::before { content: ''; position: absolute; top: -3px; right: 0; left: 0; height: 6px; cursor: row-resize; }
+.tm-edge:focus-visible::before { top: -1px; height: 2px; background: var(--accent); }
