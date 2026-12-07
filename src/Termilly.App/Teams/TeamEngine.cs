@@ -148,6 +148,8 @@ internal sealed partial class TeamEngine(
                     member.Pane = pane;
                     member.State = MemberStates.Starting;
                     member.StopWaitingOnBackground(); // a new terminal: what the old one waited on is gone
+                    EndWait(run, member);
+                    member.AskingOver();
                 }
             });
         }
@@ -220,6 +222,7 @@ internal sealed partial class TeamEngine(
             member.Cost = spent;
             CheckCost(run);
         }
+        Waits(run, member, state);
         switch (state)
         {
             case AgentStates.Working:
@@ -263,10 +266,11 @@ internal sealed partial class TeamEngine(
                 foreach (var item in run.Inbox.Where(i => !i.ForYou && i.Answer is null && now - i.At >= QuestionFallback))
                 {
                     item.ForYou = true;
-                    view.NeedsYou(run, item);
+                    Tell(run, item);
                 }
                 RemindOrchestrator(run, now);
                 WokenAfterBackground(run, now);
+                LongWaits(run, now);
                 Sleep(run, now);
             });
         }
@@ -275,7 +279,7 @@ internal sealed partial class TeamEngine(
 
     private void RemindOrchestrator(TeamRun run, DateTimeOffset now)
     {
-        if (Find(run, TeamRoles.Orchestrator) is not { Pane: not null, QuietSince: { } quiet } orchestrator
+        if (Find(run, TeamRoles.Orchestrator) is not { Pane: not null, State: not MemberStates.Asking, QuietSince: { } quiet } orchestrator
             || orchestrator.Reminders >= MaxReminders || now - quiet < RemindAfter * (orchestrator.Reminders + 1))
         {
             return;

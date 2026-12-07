@@ -134,7 +134,12 @@ public sealed partial class TeamEngineTests
         /// <summary>How many times the page was told a run changed.</summary>
         public int Changes { get; private set; }
         public void RunChanged(TeamRun run) => Changes++;
-        public void NeedsYou(TeamRun run, InboxItem item) => Asked.Add(item);
+        public void NeedsYou(TeamRun run, InboxItem item, bool again) => (again ? AskedAgain : Asked).Add(item);
+        /// <summary>What you were told of again, after no answer.</summary>
+        public List<InboxItem> AskedAgain { get; } = [];
+        /// <summary>The terminals whose agents were said to wait for you still.</summary>
+        public List<string> StillAsking { get; } = [];
+        public void StillAsks(string pane) => StillAsking.Add(pane);
     }
 
     private sealed class Todo : ITeamTodo
@@ -529,7 +534,7 @@ public sealed partial class TeamEngineTests
         _engine.AgentState("p-b1", "done", "s1", null);
         _engine.AgentState("p-b1", "working", "s1", null);
         _engine.AgentState("p-b1", "done", "s1", null);
-        _clock.Now += TimeSpan.FromHours(1);
+        _clock.Now += TeamEngine.RemindAfter - TimeSpan.FromSeconds(1);
         _engine.Tick();
 
         Assert.DoesNotContain(_terms.Typed, t => t.Pane == "p-b1" && t.Text.Contains("report_task"));

@@ -128,5 +128,8 @@ internal interface ITeamGit
 internal interface ITeamView
 {
     void RunChanged(TeamRun run);
-    void NeedsYou(TeamRun run, InboxItem item);
+    /// <param name="again">You were told before and haven't answered: it goes to the desktop and the phone whatever is in front.</param>
+    void NeedsYou(TeamRun run, InboxItem item, bool again = false);
+    /// <summary>A member's terminal has waited for your answer (a permission prompt) for a while: you're told again.</summary>
+    void StillAsks(string pane);
 }

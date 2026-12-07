@@ -31,6 +31,8 @@ internal sealed class PhoneHandler : IMessageHandler, IStartable, IDisposable
         public const string Tag = "tag";
         /// <summary>What a tap on it opens: the app on its terminal (phone/app.js OPEN_PARAM).</summary>
         public const string Url = "url";
+        /// <summary>It sounds again, though it replaces one still shown.</summary>
+        public const string Again = "again";
     }
 
     /// <summary>The phone app, opening on this terminal.</summary>
@@ -185,12 +187,12 @@ internal sealed class PhoneHandler : IMessageHandler, IStartable, IDisposable
     {
         if (hideDetails)
         {
-            return new JsonObject { [Alert.Title] = AlertTitle, [Alert.Body] = m.State == ScheduleAlert ? "A schedule ran." : Finished.Contains(m.State) ? "An agent finished." : "An agent needs you.", [Alert.Tag] = m.Id, [Alert.Url] = OpenUrl(m.Id) };
+            return new JsonObject { [Alert.Title] = AlertTitle, [Alert.Body] = m.State == ScheduleAlert ? "A schedule ran." : Finished.Contains(m.State) ? "An agent finished." : "An agent needs you.", [Alert.Tag] = m.Id, [Alert.Url] = OpenUrl(m.Id), [Alert.Again] = m.Again };
         }
         var body = SecretRedactor.Redact(m.Body ?? "");
         return new JsonObject
         {
-            [Alert.Title] = m.Title ?? AlertTitle, [Alert.Body] = body.Length > MaxBody ? body[..(MaxBody - 1)].TrimEnd() + "…" : body, [Alert.Tag] = m.Id, [Alert.Url] = OpenUrl(m.Id),
+            [Alert.Title] = m.Title ?? AlertTitle, [Alert.Body] = body.Length > MaxBody ? body[..(MaxBody - 1)].TrimEnd() + "…" : body, [Alert.Tag] = m.Id, [Alert.Url] = OpenUrl(m.Id), [Alert.Again] = m.Again,
         };
     }
 

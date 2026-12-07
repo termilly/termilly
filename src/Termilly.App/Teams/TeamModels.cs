@@ -229,6 +229,23 @@ internal sealed record RunMember
     /// <summary>Since when nothing runs in the background while it still waits on it (null while something runs).</summary>
     public DateTimeOffset? BackgroundEnded { get; set; }
 
+    /// <summary>Since when it waits on the background command that runs now, over every turn it ended meanwhile.</summary>
+    public DateTimeOffset? BackgroundSince { get; set; }
+    /// <summary>When it was told to look at that command, after a long wait.</summary>
+    public DateTimeOffset? BackgroundNudged { get; set; }
+    /// <summary>You were asked about that command: once is enough.</summary>
+    public bool BackgroundAsked { get; set; }
+    /// <summary>When you were last told its terminal waits for your answer (a permission prompt).</summary>
+    public DateTimeOffset? AskingToldAt { get; set; }
+    /// <summary>How often you were told again of what it asks now.</summary>
+    public int AskingToldAgain { get; set; }
+
+    /// <summary>The background command it waited on has ended, or is gone with its terminal.</summary>
+    public void BackgroundOver() => (BackgroundSince, BackgroundNudged, BackgroundAsked) = (null, null, false);
+
+    /// <summary>What it asked is answered, or gone with its terminal.</summary>
+    public void AskingOver() => (AskingToldAt, AskingToldAgain) = (null, 0);
+
     /// <summary>It worked again, or its agent or terminal went: it waits on no background command now.</summary>
     public void StopWaitingOnBackground() => (WaitsOnBackground, BackgroundEnded) = (false, null);
 }
@@ -246,6 +263,10 @@ internal sealed record InboxItem
     public DateTimeOffset At { get; init; }
     /// <summary>A builder's question: shown to you once the Orchestrator passes it on, or after a while anyway.</summary>
     public bool ForYou { get; set; } = true;
+    /// <summary>When you were last told of it; none in a run from before it was kept.</summary>
+    public DateTimeOffset? ToldAt { get; set; }
+    /// <summary>How often you were told again, with no answer.</summary>
+    public int ToldAgain { get; set; }
     public string? Answer { get; set; }
 }
 

@@ -16,7 +16,9 @@ internal sealed class TeamPageBridge(PageChannel page) : ITeamTerminals, ITeamVi
 
     public void RunChanged(TeamRun run) => page.Post(new ToPage.TeamRunChanged(run));
 
-    public void NeedsYou(TeamRun run, InboxItem item) => page.Post(new ToPage.TeamNeedsYou(run.Id, run.Name, item));
+    public void NeedsYou(TeamRun run, InboxItem item, bool again = false) => page.Post(new ToPage.TeamNeedsYou(run.Id, run.Name, item, again));
+
+    public void StillAsks(string pane) => page.Post(new ToPage.TeamStillAsks(pane));
 }
 
 /// <summary>Agents' states from their hooks, for the teams their terminals are members of.</summary>

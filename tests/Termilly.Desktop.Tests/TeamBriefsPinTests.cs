@@ -25,9 +25,12 @@ public sealed class TeamBriefsPinTests
         $"Use only {Tools} to plan and report. Keep your turns short and wait for Termilly's messages.",
     ];
 
+    private const string Commands = "Nobody may be there to allow a command, so keep each one short and plain. Delete nothing outside this folder, leave temporary files where they are, and copy no code to other machines unless the task says so. Give a command that can hang a time limit. Don't send a refused command again: go on without it, and say so in your report.";
+
     internal static string[] BuilderEnd(string branch) =>
     [
         $"You work in this folder, a worktree on branch {branch}. Change only what the task needs, with tests, and commit your work.",
+        Commands,
         "When it's done, call report_task with state done, the commit hash and a summary: what you changed, in a sentence or two the user reads before accepting it. A Reviewer then checks that commit.",
         "If you can't go on without a decision, call report_task with state blocked, your question, the answers you'd offer as choices (each a whole sentence the user can pick without the question's text, not a letter) and the one you recommend, then wait: the answer is typed here.",
         $"If it can't be done, report_task with state failed and why. Report with {Tools}; don't merge or push.",
@@ -42,6 +45,7 @@ public sealed class TeamBriefsPinTests
     internal static string[] DesignerEnd(string branch) =>
     [
         $"Make three different mock-ups as HTML files in this folder (a worktree on branch {branch}), commit them, and report_task with state done, the commit, and a summary naming the three files.",
+        Commands,
         $"The user picks one; the builders follow it. Report with {Tools}.",
     ];
 

@@ -125,6 +125,12 @@ internal static class TeamBriefs
         }
     }
 
+    /// <summary>How a member that changes files keeps clear of permission prompts: one nobody answers holds the whole run.</summary>
+    private const string Commands =
+        "Nobody may be there to allow a command, so keep each one short and plain. Delete nothing outside this folder, leave temporary files where they are, "
+        + "and copy no code to other machines unless the task says so. Give a command that can hang a time limit. "
+        + "Don't send a refused command again: go on without it, and say so in your report.";
+
     public static string Builder(TeamRun run, RunTask task, bool edited = false, string? specialist = null)
     {
         var b = new StringBuilder();
@@ -137,6 +143,7 @@ internal static class TeamBriefs
         AppendPlanned(b, run, task);
         AppendHistory(b, task);
         b.AppendLine(CultureInfo.InvariantCulture, $"You work in this folder, a worktree on branch {task.Branch}. {(edited ? "Commit your work." : "Change only what the task needs, with tests, and commit your work.")}");
+        b.AppendLine(Commands);
         AppendFileLimit(b, run, specialist);
         b.AppendLine("When it's done, call report_task with state done, the commit hash and a summary: what you changed, in a sentence or two the user reads before accepting it. A Reviewer then checks that commit.");
         b.AppendLine("If you can't go on without a decision, call report_task with state blocked, your question, the answers you'd offer as choices (each a whole sentence the user can pick without the question's text, not a letter) and the one you recommend, then wait: the answer is typed here.");
@@ -200,6 +207,7 @@ internal static class TeamBriefs
         b.AppendLine(FormattableString.Invariant(edited
             ? (FormattableString)$"You work in this folder, a worktree on branch {task.Branch}. Commit your mock-ups, and report_task with state done, the commit, and a summary naming the files."
             : $"Make three different mock-ups as HTML files in this folder (a worktree on branch {task.Branch}), commit them, and report_task with state done, the commit, and a summary naming the three files."));
+        b.AppendLine(Commands);
         b.Append(CultureInfo.InvariantCulture, $"The user picks one; the builders follow it. Report with {Tools}.");
         return b.ToString();
     }
@@ -219,6 +227,10 @@ internal static class TeamBriefs
     /// <summary>Typed into a builder whose turn ended on its task with no report.</summary>
     public static string ReportPlease(RunTask task) =>
         $"Termilly: task #{task.Number} has no report yet. If it's done, commit and call report_task (done, commit, summary); if you're stuck, report_task blocked with your question.";
+
+    /// <summary>Typed into a builder that has waited long on its background command.</summary>
+    public static string StillRuns(int task, string minutes) =>
+        $"Termilly: you've waited {minutes} minutes for a background command on task #{task}. Look at what it does. If it hangs or only waits its turn, stop it and go on without it, and say so in your report; if it's getting somewhere, wait on.";
 
     /// <summary>Typed into a quiet Orchestrator that has something waiting for it.</summary>
     public const string Reminder = "Termilly: something waits for you. Call read_board.";

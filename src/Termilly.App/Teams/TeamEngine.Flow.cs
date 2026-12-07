@@ -123,6 +123,7 @@ internal sealed partial class TeamEngine
         if (background.Runs(member.Pane!, member.Session))
         {
             (member.WaitsOnBackground, member.BackgroundEnded) = (true, null);
+            member.BackgroundSince ??= clock.GetUtcNow();
             return;
         }
         if (!task.Reminded)
@@ -150,6 +151,7 @@ internal sealed partial class TeamEngine
                 continue;
             }
             member.BackgroundEnded ??= now;
+            EndWait(run, member);
             if (now - member.BackgroundEnded >= WakeAfterBackground)
             {
                 member.StopWaitingOnBackground();
@@ -267,7 +269,7 @@ internal sealed partial class TeamEngine
         run.Inbox.Add(item);
         if (forYou)
         {
-            view.NeedsYou(run, item);
+            Tell(run, item);
         }
         return item;
     }

@@ -126,6 +126,17 @@ public sealed class PhoneTests : IDisposable
         Assert.Equal("t1", alert["tag"]!.GetValue<string>());
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void An_alert_told_again_says_so_to_the_phone(bool hideDetails)
+    {
+        var news = new Messaging.FromPage.PhoneAlert("t1", "needs-input", "Still needs you: api", "Allow Bash?");
+
+        Assert.False(Features.PhoneHandler.AlertFor(news, hideDetails)["again"]!.GetValue<bool>());
+        Assert.True(Features.PhoneHandler.AlertFor(news with { Again = true }, hideDetails)["again"]!.GetValue<bool>());
+    }
+
     [Fact]
     public void Hidden_details_say_only_what_happened()
     {

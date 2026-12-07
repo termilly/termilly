@@ -63,7 +63,8 @@ public sealed class TeamStartWaysTests
         public List<string> Log { get; } = [];
         public bool Runs(string pane, string? session) => false;
         public void RunChanged(TeamRun run) { }
-        public void NeedsYou(TeamRun run, InboxItem item) { }
+        public void NeedsYou(TeamRun run, InboxItem item, bool again) { }
+        public void StillAsks(string pane) { }
         public void SetSteps(string task, IReadOnlyList<RunTask> steps) { }
         public void Done(string task) { }
         public void InProgress(string task) => Log.Add($"progress {task}");

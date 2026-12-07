@@ -148,8 +148,15 @@ internal static partial class ToPage
     }
 
     /// <summary>Something in a run needs you: the notification center's Teams tab, a notice, the phone.</summary>
-    internal sealed record TeamNeedsYou(string Run, string RunName, InboxItem Item) : IHostMessage
+    /// <param name="Again">Told before and not answered yet.</param>
+    internal sealed record TeamNeedsYou(string Run, string RunName, InboxItem Item, bool Again) : IHostMessage
     {
         public static string Type => "team:needsYou";
+    }
+
+    /// <summary>A member's terminal still waits for your answer: its notification again.</summary>
+    internal sealed record TeamStillAsks(string Pane) : IHostMessage
+    {
+        public static string Type => "team:stillAsks";
     }
 }

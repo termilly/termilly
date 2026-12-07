@@ -378,6 +378,7 @@ export const HOST = Object.freeze({
   teamOpen: 'team:open',
   teamRun: 'team:run',
   teamStarted: 'team:started',
+  teamStillAsks: 'team:stillAsks',
   teamType: 'team:type',
   teamsState: 'teams:state',
   testEval: 'test:eval',
@@ -548,7 +549,7 @@ export const HOST = Object.freeze({
 /** @typedef {{ tab?: string, cols?: number, rows?: number }} Page_pcSize */
 /** @typedef {{ tab?: string }} Page_pcUnwatch */
 /** @typedef {{ id?: string, tab?: string, pane?: string, cols?: number, rows?: number }} Page_pcWatch */
-/** @typedef {{ id?: string, state?: string|null, title?: string|null, body?: string|null, inFront?: boolean }} Page_phoneAlert */
+/** @typedef {{ id?: string, state?: string|null, title?: string|null, body?: string|null, inFront?: boolean, again?: boolean }} Page_phoneAlert */
 /** @typedef {{  }} Page_phonePair */
 /** @typedef {{ device?: string|null }} Page_phoneRemove */
 /** @typedef {{ state?: any }} Page_phoneState */
@@ -812,10 +813,11 @@ export const HOST = Object.freeze({
 /** @typedef {{ requestId: string|null, picture: string|null }} Host_taskFilesPicture */
 /** @typedef {{ pane: string }} Host_teamClose */
 /** @typedef {{ requestId: string, error: string|null, refused?: any|null }} Host_teamDone */
-/** @typedef {{ run: string, runName: string, item: any }} Host_teamNeedsYou */
+/** @typedef {{ run: string, runName: string, item: any, again: boolean }} Host_teamNeedsYou */
 /** @typedef {{ run: string, member: string, name: string, agent: string, model: string, readOnly: boolean, folder: string, prompt: string, resume: string|null, shown: boolean, launch: string }} Host_teamOpen */
 /** @typedef {{ run: any }} Host_teamRun */
 /** @typedef {{ requestId: string, run: string|null, error: string|null }} Host_teamStarted */
+/** @typedef {{ pane: string }} Host_teamStillAsks */
 /** @typedef {{ pane: string, text: string }} Host_teamType */
 /** @typedef {{ teams: Array<any>, runs: Array<any>, roles: Array<any> }} Host_teamsState */
 /** @typedef {{ id: string, code: string }} Host_testEval */
@@ -1216,6 +1218,7 @@ export const HOST = Object.freeze({
  *   'team:open': Host_teamOpen,
  *   'team:run': Host_teamRun,
  *   'team:started': Host_teamStarted,
+ *   'team:stillAsks': Host_teamStillAsks,
  *   'team:type': Host_teamType,
  *   'teams:state': Host_teamsState,
  *   'test:eval': Host_testEval,

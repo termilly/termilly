@@ -5,7 +5,7 @@
 
 import { PAGE, HOST } from './protocol.js';
 import { send, onHost } from './host.js';
-import { on, getSetting, EVENTS } from './store.js';
+import { on, state as app, getSetting, EVENTS } from './store.js';
 import { windowInFront } from './windowshown.js';
 import { showToast } from './toasts.js';
 import { AGENT_STATE } from './constants.js';
@@ -13,6 +13,7 @@ import { playSound } from './sounds.js';
 import { teamAlertOf } from './teamevents.js';
 import { teams, isAnswered } from './teamstate.js';
 import { openRun, showsRun } from './teampage.js';
+import { alertAgain } from './notify.js';
 import { inboxShown } from './inboxpanel.js';
 
 /** What a team's alert is called among the host's notifications: "team:" then the run and the item. */
@@ -32,12 +33,20 @@ onHost(HOST.teamNeedsYou, m => {
   // A finished run is told as a finished agent is: by its setting, with its sound.
   if (setting && !getSetting(setting)) return;
   out.add(id);
-  send(PAGE.phoneAlert, { id, state, title, body, inFront: windowInFront() });
+  // Told again: you didn't see it where it was, so it goes everywhere, whatever is in front.
+  const inFront = !m.again && windowInFront();
+  send(PAGE.phoneAlert, { id, state, title, body, inFront, again: m.again });
   if (state === AGENT_STATE.done) playSound(getSetting(FINISHED_SOUND));
   // Away, a desktop notification; in front, a notice, unless it's on screen already: the run's page shows its chip, the
   // notification center its card.
-  if (!windowInFront()) send(PAGE.notify, { id, title, body });
+  if (!inFront) send(PAGE.notify, { id, title, body });
   else if (!showsRun(m.run) && !inboxShown()) showToast({ text: `${title}. ${body}` });
+});
+
+// A member's permission prompt nobody answered.
+onHost(HOST.teamStillAsks, m => {
+  const tab = app.tabs.get(m.pane);
+  if (tab) alertAgain(tab);
 });
 
 // Answered (here, in the notification center, on the phone): its alert goes everywhere.

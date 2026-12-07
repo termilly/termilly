@@ -67,6 +67,18 @@ export function withdrawTask(task) {
  */
 export const alertReview = (task, summary, tab) => alertTask(task, AGENT_STATE.done, summary, tab);
 
+/** How the title starts when you're told again. */
+const STILL_NEEDS_YOU = 'Still needs you';
+
+/** Which news of an agent's was told. @param {NonNullable<Tab['agent']>} agent */
+const newsKey = agent => `${agent.state}@${agent.at}`;
+
+/** "Needs you: api · backend". @param {Tab} tab @param {string} what */
+function titleOf(tab, what) {
+  const ws = wsById(tab.wsId);
+  return `${what}: ${tabTitle(tab)}${ws ? ` · ${ws.name}` : ''}`;
+}
+
 on(EVENTS.agent, tab => {
   const agent = tab.agent;
   const kind = agent && statusOf(agent.state, !!tab.team) !== null && KINDS[agent.state];
@@ -81,9 +93,8 @@ on(EVENTS.agent, tab => {
   }
   const [setting, what] = kind;
   if (!getSetting(setting)) return;
-  const key = `${agent.state}@${agent.at}`;
-  const ws = wsById(tab.wsId);
-  const title = `${what}: ${tabTitle(tab)}${ws ? ` · ${ws.name}` : ''}`;
+  const key = newsKey(agent);
+  const title = titleOf(tab, what);
   // The phone, even when the terminal is in view here: the PC may be showing it to nobody (the host checks).
   if (tab.phoneAlerted !== key) {
     tab.phoneAlerted = key;
@@ -96,6 +107,22 @@ on(EVENTS.agent, tab => {
   tab.notified = key;
   send(PAGE.notify, { id: tab.id, title, body: entryDetail(tab) });
 });
+
+/**
+ * A terminal's agent has waited for you for a while: told again, on the desktop and the phones, whatever is in front.
+ * @param {Tab} tab
+ */
+export function alertAgain(tab) {
+  const { agent } = tab;
+  if (agent?.state !== AGENT_STATE.needsInput || !getSetting(KINDS[agent.state][0])) return;
+  const title = titleOf(tab, STILL_NEEDS_YOU);
+  const body = entryDetail(tab);
+  const key = newsKey(agent);
+  tab.phoneAlerted = key;
+  tab.notified = key;
+  send(PAGE.phoneAlert, { id: tab.id, state: agent.state, title, body, inFront: false, again: true });
+  send(PAGE.notify, { id: tab.id, title, body });
+}
 
 // Looking at the terminal (or typing in it) makes its toast old news.
 on(EVENTS.seen, withdraw);

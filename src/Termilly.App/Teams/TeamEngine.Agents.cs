@@ -177,6 +177,7 @@ internal sealed partial class TeamEngine
                 }
                 TaskFlow.Done(task, reported, summary);
                 task.BuiltBy = member.Name;
+                Close(run, InboxKinds.NoReport, task.Number, HasReported);
                 Say(run, member.Id, orchestrator?.Id ?? TeamParties.Termilly, MessageKinds.Report, $"#{task.Number} done, {task.Commit}");
                 if (task.Role == TeamRoles.Designer)
                 {
@@ -191,6 +192,7 @@ internal sealed partial class TeamEngine
                     throw new TeamRuleException("A blocked report needs your question.");
                 }
                 TaskFlow.Block(task, question);
+                Close(run, InboxKinds.NoReport, task.Number, HasReported);
                 Say(run, member.Id, orchestrator?.Id ?? TeamParties.You, MessageKinds.Question, $"#{task.Number}: {question}");
                 var offered = Offered(choices, recommended);
                 Ask(run, InboxKinds.Question, task.Number, member.Id, question, offered.Choices, offered.Recommended, forYou: orchestrator is null);

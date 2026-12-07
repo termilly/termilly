@@ -45,6 +45,9 @@ workspace; a run gives it a goal and a git repository, in the workspace it's sta
   passed on (or one it didn't answer within 10 minutes), Land, a design pick, closing the goal, a builder that stopped
   without a report, a failed task (Retry), the cost limit, and a landing that couldn't be undone. The plan and a
   task to accept show on the page too; in a window of its own, the page shows everything that waits on you.
+- **Nobody answers**: a member's permission prompt, a question or a builder that stopped is told again after 10, 20 and
+  30 minutes, on the desktop and the phone. A builder waiting on a background command is told to look at it after 10
+  minutes; after 20 you're asked.
 - **Teams** are made and changed in Settings › Teams. A team is a set of roles and belongs to no workspace.
 - **Close for now** closes the run's terminals and keeps their sessions; Resume opens them again. After a restart,
   members that were on something resume by themselves. Closing a workspace with a run at work asks first, closes the
