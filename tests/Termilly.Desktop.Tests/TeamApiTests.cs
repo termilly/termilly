@@ -20,6 +20,8 @@ public sealed class TeamApiTests
         public string? CurrentBranch(string folder) => "main";
         public string StartTeamBranch(string repo, string teamBranch, string baseBranch) => repo;
         public string AddTaskWorktree(string repo, string branch, string teamBranch) => repo + "/" + branch;
+        public string ReopenTaskWorktree(string repo, string branch) => repo + "/" + branch;
+        public TaskWork WorkOf(string landingFolder, string teamBranch, string commit) => new("", 0, new ChangeCount(0, 0, 0), []);
         public void RemoveWorktree(string repo, string folder) { }
         public bool RemoveLeftover(string folder) => false;
         public string? DeleteMergedBranch(string repo, string branch, string into) => "tip";
@@ -149,6 +151,14 @@ public sealed class TeamApiTests
         Assert.Contains("isn't a member", stranger.Error);
         Assert.Contains("Export pages", Call(ApiMethods.TeamBoard, []).Text);
     }
+
+    [Fact]
+    public void Summarize_goal_keeps_the_line()
+    {
+        Assert.Null(Call(ApiMethods.TeamGoalLine, new JsonObject { [ApiFields.Summary] = "Pages export" }).Error);
+        Assert.Equal("Pages export", _run.GoalLine);
+    }
+
     [Fact]
     public void Looks_done_takes_whether_the_goal_is_met_a_sentence_per_task_and_what_was_noticed()
     {
@@ -174,6 +184,7 @@ public sealed class TeamApiTests
         {
             [ApiFields.Plan] = new JsonArray(new JsonObject { [ApiFields.Title] = "Writer", [ApiFields.DoneWhen] = "A test passes", [ApiFields.Files] = "js/a.js, js/b.js" }),
             [ApiFields.Note] = "One writer",
+            [ApiFields.Short] = "Short of it",
             [ApiFields.LeftOut] = """["Pictures"]""",
             [ApiFields.Questions] = new JsonArray(new JsonObject { [ApiFields.Question] = "Which folder?", [ApiFields.Choices] = new JsonArray("Ask", "Last"), [ApiFields.Recommended] = "Last" }, "Dark mode too?"),
         });
@@ -182,6 +193,7 @@ public sealed class TeamApiTests
         Assert.Equal("A test passes", _run.Tasks[0].DoneWhen);
         Assert.Equal(["js/a.js", "js/b.js"], _run.Tasks[0].Files);
         Assert.Equal(["Pictures"], _run.PlanLeftOut);
+        Assert.Equal("Short of it", _run.PlanShort);
         Assert.Equal(["Which folder?", "Dark mode too?"], _run.PlanQuestions.Select(q => q.Question));
         Assert.Equal("Last", _run.PlanQuestions[0].Recommended);
         Assert.Equal(["Ask", "Last"], _run.PlanQuestions[0].Choices);

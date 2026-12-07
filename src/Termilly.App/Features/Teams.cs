@@ -142,6 +142,10 @@ internal sealed class TeamsHandler(PageChannel page, TeamEngine engine, ITeamDef
             case TeamActions.UndoMerge: engine.UndoMerge(m.Run); break;
             case TeamActions.CloseRun: engine.CloseRun(m.Run); break;
             case TeamActions.ResolveConflicts: engine.ResolveConflicts(m.Run); break;
+            case TeamActions.SendBack when m.Task is { } n: engine.SendBack(m.Run, n, m.Text ?? ""); break;
+            case TeamActions.AutoAccept: engine.SetAutoAccept(m.Run, on: true); break;
+            case TeamActions.NoAutoAccept: engine.SetAutoAccept(m.Run, on: false); break;
+            case TeamActions.UndoAccept when m.Task is { } n: engine.UndoAccept(m.Run, n); break;
             case TeamActions.UndoMergeCommit: engine.UndoMergeCommit(m.Run); break;
             default: throw new TeamRuleException($"Unknown action {m.Action}.");
         }

@@ -47,6 +47,27 @@ internal sealed partial class TeamGit(LocalGit git, IProcessRunner runner) : ITe
 
     public string AddTaskWorktree(string repo, string branch, string teamBranch) => Add(repo, branch, teamBranch);
 
+    public string ReopenTaskWorktree(string repo, string branch)
+    {
+        var root = Root(repo);
+        var path = Worktrees.PathFor(root, branch);
+        if (Directory.Exists(path) && Worktrees.IsWorktree(path))
+        {
+            return path; // it stayed (files in it nobody committed)
+        }
+        git.Text(root, GitCommands.Worktree, GitCommands.Add, path, branch);
+        Worktrees.CopyIncluded(root, path);
+        return path;
+    }
+
+    public TaskWork WorkOf(string landingFolder, string teamBranch, string commit)
+    {
+        var from = git.Text(landingFolder, GitCommands.MergeBase, BranchRef + teamBranch, commit);
+        var commits = int.Parse(git.Text(landingFolder, RevList, Count, from + GitCommands.Range + commit), System.Globalization.CultureInfo.InvariantCulture);
+        var files = TeamDiff.Files(git, landingFolder, from, commit);
+        return new TaskWork(from, commits, ChangeCount.Of(files), [.. files.Take(TaskWork.MostFiles)]);
+    }
+
     public string? CommitOnBranch(string folder, string branch, string given)
     {
         if (!CommitHash().IsMatch(given))
@@ -205,7 +226,7 @@ internal sealed partial class TeamGit(LocalGit git, IProcessRunner runner) : ITe
             }
         }
         var merged = git.Text(landingFolder, GitCommands.RevParse, Head);
-        return new LandOutcome(true, "", merged, Changes: CountOrNone(landingFolder, before, merged));
+        return new LandOutcome(true, "", merged, Changes: CountOrNone(landingFolder, before, merged), Merge: merged == before ? null : new TaskMerge(before, merged));
     }
 
     /// <summary>A new branch from <paramref name="start"/> in its own worktree next to the repository, with .worktreeinclude's files.</summary>

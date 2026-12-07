@@ -43,6 +43,8 @@ public sealed class TeamStartWaysTests
         public string? CurrentBranch(string folder) => "main";
         public string StartTeamBranch(string repo, string teamBranch, string baseBranch) => repo;
         public string AddTaskWorktree(string repo, string branch, string teamBranch) => repo + "/" + branch;
+        public string ReopenTaskWorktree(string repo, string branch) => repo + "/" + branch;
+        public TaskWork WorkOf(string landingFolder, string teamBranch, string commit) => new("", 0, new ChangeCount(0, 0, 0), []);
         public void RemoveWorktree(string repo, string folder) { }
         public bool RemoveLeftover(string folder) => false;
         public string? DeleteMergedBranch(string repo, string branch, string into) => "tip";

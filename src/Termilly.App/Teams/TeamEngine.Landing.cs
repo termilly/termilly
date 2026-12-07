@@ -7,14 +7,22 @@ namespace Termilly.Desktop.Teams;
 internal sealed partial class TeamEngine
 {
     /// <summary>You pressed Land: the task is merged into the team branch and the check runs; it lands, or goes back to its builder.</summary>
-    public async Task LandAsync(string runId, int number)
+    public Task LandAsync(string runId, int number) => LandAsync(runId, number, byItself: false);
+
+    /// <param name="byItself">Auto accept did it, not you: the run's page says so, with Undo.</param>
+    private async Task LandAsync(string runId, int number, bool byItself)
     {
         string landing = "", commit = "", check = "", message = "";
         Change(runId, run =>
         {
             var task = TaskOf(run, number);
             RefuseWhileStuck(run);
+            if (BuiltOnMissing(run, task) is { } before)
+            {
+                throw new TeamRuleException($"#{number} has #{before}'s work in it: accept #{before} first.");
+            }
             TaskFlow.Land(task);
+            task.AcceptedByItself = byItself;
             Close(run, InboxKinds.Land, number, "Land");
             landing = run.LandingFolder;
             commit = task.Commit!; // what was reviewed, not what the branch has now
@@ -131,6 +139,7 @@ internal sealed partial class TeamEngine
     private void AfterLanding(TeamRun run, RunTask task, LandOutcome outcome)
     {
         TaskFlow.Landed(task, outcome.Ok, outcome.Why);
+        task.Work = null;
         if (outcome.Stuck)
         {
             PauseStuck(run, task, outcome.Why);
@@ -138,29 +147,20 @@ internal sealed partial class TeamEngine
         var builder = run.Members.FirstOrDefault(m => m.Task == task.Number && m.Role != TeamRoles.Reviewer);
         if (!outcome.Ok)
         {
-            Say(run, TeamParties.Termilly, builder?.Id ?? TeamParties.You, MessageKinds.SendBack, $"#{task.Number}: {outcome.Why}");
-            if (builder is not null)
-            {
-                TaskFlow.Start(task, builder.Id);
-                Deliver(run, builder, TeamBriefs.SentBack(task));
-            }
+            DidNotGoIn(run, task, builder, outcome.Why);
             return;
         }
         task.Changes = outcome.Changes;
+        (task.Merge, task.NotByItself) = (outcome.Merge, null);
+        run.Accepted.Add(task.Number);
         if (run.Check.Length > 0)
         {
             run.CheckedAt = clock.GetUtcNow();
         }
-        Say(run, TeamParties.You, builder?.Id ?? TeamParties.Termilly, MessageKinds.Landed, $"#{task.Number} accepted");
+        SayAccepted(run, task, builder?.Id ?? TeamParties.Termilly);
         if (builder is not null)
         {
-            builder.Task = null;
-            if (builder.Pane is { } pane)
-            {
-                terminals.Close(pane);
-                builder.Pane = null;
-            }
-            builder.State = MemberStates.Off;
+            Free(builder);
         }
         CloseDoneReviewers(run);
         if (task.Folder is { } folder)
@@ -174,9 +174,50 @@ internal sealed partial class TeamEngine
         }
         TaskFlow.ReadyNext(run);
         StartReady(run);
+        AcceptWaiting(run); // one that had this task's work in it can go in now
         if (run.Tasks.All(t => t.State == TeamTaskStates.Landed))
         {
             AllAccepted(run);
+        }
+    }
+
+    /// <summary>It didn't merge, or the check failed: back to its builder with why. Auto accept doesn't try it again: it asks you then.</summary>
+    private void DidNotGoIn(TeamRun run, RunTask task, RunMember? builder, string why)
+    {
+        if (task.AcceptedByItself)
+        {
+            (task.AcceptedByItself, task.NotByItself) = (false, why);
+        }
+        task.BuiltOn = AcceptedSoFar(run); // its builder brings the team branch in to settle it
+        Say(run, TeamParties.Termilly, builder?.Id ?? TeamParties.You, MessageKinds.SendBack, $"#{task.Number}: {why}");
+        if (builder is not null)
+        {
+            TaskFlow.Start(task, builder.Id);
+            Deliver(run, builder, TeamBriefs.SentBack(task));
+        }
+    }
+
+    /// <summary>A builder whose task is in: its terminal closes, and it's free for the next one.</summary>
+    private void Free(RunMember builder)
+    {
+        builder.Task = null;
+        if (builder.Pane is { } pane)
+        {
+            terminals.Close(pane);
+            builder.Pane = null;
+        }
+        builder.State = MemberStates.Off;
+    }
+
+    private void SayAccepted(TeamRun run, RunTask task, string to)
+    {
+        if (task.AcceptedByItself)
+        {
+            run.Messages.Add(new TeamMessage(TeamParties.Termilly, to, MessageKinds.Landed, $"#{task.Number} accepted by itself", clock.GetUtcNow(), task.Number));
+        }
+        else
+        {
+            Say(run, TeamParties.You, to, MessageKinds.Landed, $"#{task.Number} accepted");
         }
     }
 
@@ -185,7 +226,7 @@ internal sealed partial class TeamEngine
     {
         if (Find(run, TeamRoles.Orchestrator) is { } orchestrator)
         {
-            Deliver(run, orchestrator, "Every task is accepted. Check the goal is met, then call looks_done with the summary: a sentence per task, and what you noticed but left out.");
+            Deliver(run, orchestrator, SumUp);
         }
         else
         {

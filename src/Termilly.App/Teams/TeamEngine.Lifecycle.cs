@@ -192,10 +192,7 @@ internal sealed partial class TeamEngine
             // What was approved meanwhile with no Land card waiting for you lands now.
             if (wasStuck)
             {
-                foreach (var waiting in run.Tasks.Where(t => t.State == TeamTaskStates.Approved && !run.Inbox.Any(i => i.Kind == InboxKinds.Land && i.Task == t.Number && i.Answer is null)).ToList())
-                {
-                    _ = LandAsync(run.Id, waiting.Number);
-                }
+                AcceptWaiting(run);
             }
             StartReady(run);
         }

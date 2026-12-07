@@ -105,6 +105,45 @@ internal static class TaskFlow
         {
             task.State = TeamTaskStates.SentBack;
             task.Rounds++;
+            task.ReviewRounds++;
+        }
+    }
+
+    /// <summary>Refuses a Send back of a task that doesn't wait for you, or one that doesn't say what should change.</summary>
+    public static void CanSendBack(RunTask task, string what)
+    {
+        Expect(task, TeamTaskStates.Approved);
+        if (string.IsNullOrWhiteSpace(what))
+        {
+            throw new TeamRuleException("Say what should change.");
+        }
+    }
+
+    /// <summary>You sent an approved task back with what should change, instead of accepting it.</summary>
+    public static void SendBack(RunTask task, string what)
+    {
+        CanSendBack(task, what);
+        task.State = TeamTaskStates.SentBack;
+        task.Findings = what.Trim();
+        task.Rounds++;
+    }
+
+    /// <summary>A task sent back with no member on it (accepted, then undone): a free builder takes it.</summary>
+    public static void Release(RunTask task)
+    {
+        Expect(task, TeamTaskStates.SentBack);
+        task.State = TeamTaskStates.Ready;
+        task.Member = null;
+    }
+
+    /// <summary>An accepted task's merge was taken back out: it waits for your Accept again, and what waits on it waits too.</summary>
+    public static void Unaccept(TeamRun run, RunTask task)
+    {
+        Expect(task, TeamTaskStates.Landed);
+        task.State = TeamTaskStates.Approved;
+        foreach (var next in run.Tasks.Where(t => t.State == TeamTaskStates.Ready && t.After.Contains(task.Number)))
+        {
+            next.State = TeamTaskStates.Planned;
         }
     }
 

@@ -54,12 +54,41 @@ internal sealed record RunTask
     public List<string> Answers { get; init; } = [];
     /// <summary>How many times it went back to its builder.</summary>
     public int Rounds { get; set; }
+    /// <summary>How many of those were the Reviewer's notes (not a failed landing, nor your Send back).</summary>
+    public int ReviewRounds { get; set; }
+    /// <summary>The name of the member that reported it done ("Builder 1"): it stays when the member moves on.</summary>
+    public string? BuiltBy { get; set; }
+    /// <summary>What accepting it would merge, while it waits for you.</summary>
+    public TaskWork? Work { get; set; }
     /// <summary>Its builder was reminded to report once in this spell of work; the next quiet turn asks you.</summary>
     public bool Reminded { get; set; }
     /// <summary>Its Reviewer is on it now.</summary>
     public bool Reviewing { get; set; }
     /// <summary>What accepting it changed on the team branch.</summary>
     public ChangeCount? Changes { get; set; }
+    /// <summary>The tasks already accepted when it started: their work is in its branch, so it can't go in before them.</summary>
+    public IReadOnlyList<int> BuiltOn { get; set; } = [];
+    /// <summary>Auto accept took it in, not you: the run's page says so, with Undo.</summary>
+    public bool AcceptedByItself { get; set; }
+    /// <summary>Why it didn't go in by itself (it didn't merge, or the check failed): once it's approved again it waits for you.</summary>
+    public string? NotByItself { get; set; }
+    /// <summary>Its merge on the team branch, for View changes and Undo.</summary>
+    public TaskMerge? Merge { get; set; }
+}
+
+/// <summary>A task's merge: the team branch before it, and the merge commit.</summary>
+internal sealed record TaskMerge(string Before, string Commit);
+
+/// <summary>A file a task changed, with the lines added and removed (0 for a binary file).</summary>
+internal sealed record TaskFile(string Path, int Added, int Removed);
+
+/// <summary>What a task did on its branch, to read before you accept it.</summary>
+/// <param name="From">Where its branch left the team branch (a full commit id).</param>
+/// <param name="Files">The first <see cref="MostFiles"/> of them; <paramref name="Total"/> counts them all.</param>
+internal sealed record TaskWork(string From, int Commits, ChangeCount Total, IReadOnlyList<TaskFile> Files)
+{
+    /// <summary>A run is sent to the page each time it changes: a task that touched thousands of files lists this many.</summary>
+    public const int MostFiles = 100;
 }
 
 /// <summary>What a change does to files: how many, and the lines added and removed.</summary>
@@ -68,16 +97,20 @@ internal sealed record ChangeCount(int Files, int Added, int Removed)
     /// <summary>From git diff --numstat: a line per file, "added removed path" ("-" for a binary file's lines).</summary>
     public static ChangeCount FromNumstat(string numstat)
     {
-        int files = 0, added = 0, removed = 0;
-        foreach (var line in numstat.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
-        {
-            var parts = line.Split('\t');
-            files++;
-            added += int.TryParse(parts[0], out var a) ? a : 0;
-            removed += parts.Length > 1 && int.TryParse(parts[1], out var r) ? r : 0;
-        }
-        return new ChangeCount(files, added, removed);
+        return Of(FilesOf(numstat));
     }
+
+    public static ChangeCount Of(IReadOnlyList<TaskFile> files) => new(files.Count, files.Sum(f => f.Added), files.Sum(f => f.Removed));
+
+    /// <summary>The same lines, a file each.</summary>
+    public static IReadOnlyList<TaskFile> FilesOf(string numstat) =>
+    [
+        .. numstat.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Select(line => line.Split('\t', NumstatParts)).Select(parts =>
+            new TaskFile(parts[^1], int.TryParse(parts[0], out var added) ? added : 0, parts.Length > 1 && int.TryParse(parts[1], out var removed) ? removed : 0)),
+    ];
+
+    /// <summary>Added, removed and the path, which may hold tabs of its own.</summary>
+    private const int NumstatParts = 3;
 }
 
 /// <summary>What the Orchestrator says a task does now, for the summary.</summary>
@@ -196,7 +229,8 @@ internal sealed record InboxItem
 }
 
 /// <summary>A message between members (or you, or Termilly), for the Map and the notification center.</summary>
-internal sealed record TeamMessage(string From, string To, string Kind, string Text, DateTimeOffset At);
+/// <param name="Task">The task Auto accept took in: Activity offers its changes and Undo.</param>
+internal sealed record TeamMessage(string From, string To, string Kind, string Text, DateTimeOffset At, int? Task = null);
 
 /// <summary>A line waiting to be typed into a member's terminal when its turn ends.</summary>
 internal sealed record PendingLine(string Member, string Text);
@@ -212,6 +246,8 @@ internal sealed record TeamRun
     /// <summary>The team as it was when the run started; editing the team later doesn't change a running one.</summary>
     public TeamDefinition Team { get; init; } = null!;
     public string Goal { get; init; } = "";
+    /// <summary>The goal in one line, from the Orchestrator before it plans; empty until then, and in a team without one.</summary>
+    public string GoalLine { get; set; } = "";
     /// <summary>What you wrote, when files were added to the goal; empty otherwise.</summary>
     public string Asked { get; init; } = "";
     /// <summary>The Markdown files picked for the run; the summary links back to them.</summary>
@@ -243,10 +279,16 @@ internal sealed record TeamRun
     public List<PendingLine> Pending { get; init; } = [];
     /// <summary>What the plan said besides its tasks: how the Orchestrator would do it.</summary>
     public string PlanNote { get; set; } = "";
+    /// <summary>The same in two sentences, from the Orchestrator; empty in an older plan.</summary>
+    public string PlanShort { get; set; } = "";
     /// <summary>What the plan leaves out on purpose.</summary>
     public IReadOnlyList<string> PlanLeftOut { get; set; } = [];
     /// <summary>What the Orchestrator asks you before it starts, answered when you approve.</summary>
     public List<PlanQuestion> PlanQuestions { get; set; } = [];
+    /// <summary>Auto accept: each task the Reviewer approves goes in by itself. Off when a run starts; a team that doesn't ask needs none.</summary>
+    public bool AutoAccept { get; set; }
+    /// <summary>The tasks accepted, in the order they went in: only the last one's merge can be undone.</summary>
+    public List<int> Accepted { get; init; } = [];
     public decimal Cost { get; set; }
     public DateTimeOffset Started { get; init; }
     /// <summary>The state before Close for now, to go back to on Resume.</summary>

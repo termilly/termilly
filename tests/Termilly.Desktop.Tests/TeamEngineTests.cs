@@ -46,6 +46,20 @@ public sealed partial class TeamEngineTests
             Worktrees.Add(branch);
             return $"{repo}.worktrees/{branch.Replace('/', '-')}";
         }
+        /// <summary>What a task's branch changed; null: git can't say.</summary>
+        public TaskWork? Work { get; set; } = new("base1", 2, new ChangeCount(1, 5, 1), [new TaskFile("a.js", 5, 1)]);
+        public TaskWork WorkOf(string landingFolder, string teamBranch, string commit) => Work ?? throw new IOException("bad object");
+        public List<string> Reopened { get; } = [];
+        public Exception? ReopenThrows { get; set; }
+        public string ReopenTaskWorktree(string repo, string branch)
+        {
+            if (ReopenThrows is { } e)
+            {
+                throw e;
+            }
+            Reopened.Add(branch);
+            return $"{repo}.worktrees/{branch.Replace('/', '-')}";
+        }
         /// <summary>Removing a task's folder fails with this, when set (Windows: a terminal still sits in it).</summary>
         public Exception? RemoveThrows { get; set; }
         public void RemoveWorktree(string repo, string folder)
