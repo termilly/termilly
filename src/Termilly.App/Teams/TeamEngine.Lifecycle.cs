@@ -121,6 +121,7 @@ internal sealed partial class TeamEngine
             run.Pending.RemoveAll(p => p.Member == member.Id);
             Deliver(run, member, string.Join(' ', ["Termilly: the team is back after a break. Carry on where you were; read_board shows where things are.", .. waited]));
         }
+        StartReview(run);
         StartReady(run);
     });
 
@@ -154,6 +155,7 @@ internal sealed partial class TeamEngine
                     Approved(run, cut);
                 }
                 FillWork(run);
+                StartReview(run);
                 StartReady(run);
             });
         }

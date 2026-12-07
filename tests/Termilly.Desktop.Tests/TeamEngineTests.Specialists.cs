@@ -73,8 +73,7 @@ public sealed partial class TeamEngineTests
     }
 
     [Theory]
-    [InlineData("Poet", false, "\"Poet\" can't be given a task. who is one of: Builder, Docs writer.")]
-    [InlineData("Checker", false, "\"Checker\" can't be given a task. who is one of: Builder, Docs writer.")]
+    [InlineData("Poet", false, "\"Poet\" can't be given a task. who is one of: Builder, Docs writer, Checker.")]
     [InlineData(Docs, true, "\"Menu\" is a design task, which the Designer does: leave who out.")]
     [InlineData("Builder", true, "\"Menu\" is a design task, which the Designer does: leave who out.")]
     public void A_who_that_cannot_be_is_refused_and_the_plan_before_it_stays(string who, bool design, string why)
@@ -108,7 +107,7 @@ public sealed partial class TeamEngineTests
 
         Start(OwnId);
 
-        Assert.Contains("who takes only a specialist that builds", _terms.Opened[^1].Prompt);
+        Assert.Contains("is a review of another task", _terms.Opened[^1].Prompt);
         Assert.Contains("- Checker (reviews): Checker work comes up", _terms.Opened[^1].Prompt);
     }
 

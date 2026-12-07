@@ -210,37 +210,6 @@ internal sealed partial class TeamEngine
 
     private static bool IsIdleSpecialist(RunMember member) => member is { Specialist: true, Task: null };
 
-    /// <summary>The next task in review gets a fresh Reviewer in its folder, read-only; with no Reviewer it's approved.</summary>
-    private void StartReview(TeamRun run)
-    {
-        var reviewer = Find(run, TeamRoles.Reviewer);
-        if (reviewer is not null && reviewer.Task is not null)
-        {
-            return; // one review at a time; the next starts when this one ends
-        }
-        if (run.Tasks.Where(t => t.State == TeamTaskStates.InReview && !t.Reviewing && t.Role != TeamRoles.Designer).OrderBy(t => t.Number).FirstOrDefault() is not { } task)
-        {
-            return;
-        }
-        if (reviewer is null)
-        {
-            TaskFlow.Review(task, task.Commit!, approve: true, "");
-            Approved(run, task);
-            return;
-        }
-        task.Reviewing = true;
-        reviewer.Task = task.Number;
-        if (reviewer.Pane is { } old)
-        {
-            terminals.Close(old);
-            reviewer.Pane = null;
-        }
-        reviewer.Session = null;
-        reviewer.Cost = 0;
-        Say(run, TeamParties.Termilly, reviewer.Id, MessageKinds.Review, $"Review #{task.Number}");
-        Launch(run, reviewer, task.Folder ?? run.Folder, TeamBriefs.For(defaults, run, reviewer, task));
-    }
-
     /// <summary>
     /// Every task is accepted and the goal looks met: the summary is kept with Termilly's numbers, and you finish the
     /// run from it; or it closes when the team doesn't ask.

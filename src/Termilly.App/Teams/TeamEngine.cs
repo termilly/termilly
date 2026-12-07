@@ -159,7 +159,7 @@ internal sealed partial class TeamEngine(
         }
         if (member.Role == TeamRoles.Reviewer)
         {
-            task.Reviewing = false;
+            task.Reviewing &= member.Specialist;
             member.Task = null;
             StartReview(run);
         }
@@ -361,6 +361,7 @@ internal sealed partial class TeamEngine(
         {
             run.Messages.RemoveRange(0, run.Messages.Count - MaxMessages);
         }
+        TaskFlow.FollowReviews(run);
         try
         {
             runs.Save(run);

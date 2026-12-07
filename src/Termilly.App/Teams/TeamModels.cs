@@ -41,7 +41,7 @@ internal sealed record RunTask
     public string DoneWhen { get; init; } = "";
     /// <summary>The files the plan expects it to change.</summary>
     public IReadOnlyList<string> Files { get; init; } = [];
-    /// <summary>Builder, or Designer for a design task.</summary>
+    /// <summary>Builder, Designer for a design task, or Reviewer for a specialist's review of the task in After.</summary>
     public string Role { get; init; } = TeamRoles.Builder;
     /// <summary>The specialist the plan gave it to, by name; null: a Builder (or the Designer).</summary>
     public string? Who { get; init; }
@@ -72,6 +72,8 @@ internal sealed record RunTask
     public bool Reminded { get; set; }
     /// <summary>Its Reviewer is on it now.</summary>
     public bool Reviewing { get; set; }
+    /// <summary>The last approval: the team Reviewer's of this task, or on a review row its specialist's.</summary>
+    public ReviewPass? Passed { get; set; }
     /// <summary>What accepting it changed on the team branch.</summary>
     public ChangeCount? Changes { get; set; }
     /// <summary>Its merges you undid: a task whose branch has one of them in it would bring it back, so it waits for this one.</summary>
@@ -83,6 +85,9 @@ internal sealed record RunTask
     /// <summary>Its merge on the team branch, for View changes and Undo.</summary>
     public TaskMerge? Merge { get; set; }
 }
+
+/// <summary>What a reviewer approved: the commit, after how many send backs.</summary>
+internal sealed record ReviewPass(string Commit, int Round);
 
 /// <summary>A task's merge: the team branch before it, and the merge commit.</summary>
 internal sealed record TaskMerge(string Before, string Commit);
