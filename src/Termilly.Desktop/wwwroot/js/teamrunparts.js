@@ -118,8 +118,24 @@ function drawActivity(p, run) {
 export function clickUnder(run, button, what, redraw) {
   if (what === TASKS_FOLD) setOpen(run.id, TEAM_PART.tasks, !foldsOf(run.id).tasks);
   else if (what === ACTIVITY_FOLD) setOpen(run.id, TEAM_PART.activity, !foldsOf(run.id).activity);
-  else if (what === ACTIVITY_LINE_CLICK) toggleActivityLine(run.id, button.dataset.key ?? '');
-  else return false;
+  else if (what === ACTIVITY_LINE_CLICK) {
+    showInPlace(run, button, redraw);
+    return true;
+  } else return false;
   redraw();
   return true;
+}
+
+/**
+ * Opens or closes a long message where it is: a list at its end would follow it there, past its start.
+ * @param {TeamRun} run
+ * @param {HTMLElement} button
+ * @param {() => void} redraw
+ */
+function showInPlace(run, button, redraw) {
+  const list = button.closest('.tm-acts');
+  const at = list?.scrollTop ?? 0;
+  toggleActivityLine(run.id, button.dataset.key ?? '');
+  redraw();
+  if (list) list.scrollTop = at;
 }
