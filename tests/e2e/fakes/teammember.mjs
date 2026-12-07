@@ -7,7 +7,7 @@ import { connect } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { writeFileSync, appendFileSync, existsSync } from 'node:fs';
+import { writeFileSync, appendFileSync, existsSync, mkdirSync, rmSync } from 'node:fs';
 
 const pane = process.env.TERMILLY_PANE_ID ?? '';
 const pipe = process.env.TERMILLY_PIPE ?? '';
@@ -59,6 +59,31 @@ function build(n, round) {
   return git('rev-parse', 'HEAD');
 }
 
+/** A specialist's work: first a file outside the ones it may change, then, refused, the same work inside them. @param {number} n */
+async function buildWithinLimit(n) {
+  const report = (/** @type {string} */ commit) => call('team_report', { state: 'done', commit, summary: `task ${n} written` });
+  const reply = /** @type {{ result?: string }} */ (await report(build(n, 1)));
+  if (!reply.result?.startsWith('Not sent to review')) return;
+  rmSync(`task-${n}.txt`);
+  mkdirSync('docs', { recursive: true });
+  writeFileSync(`docs/task-${n}.md`, `task ${n}\n`);
+  git('add', '-A');
+  git('-c', 'user.email=fake@example.com', '-c', 'user.name=Fake', 'commit', '-q', '-m', `Task ${n} in docs`);
+  await report(git('rev-parse', 'HEAD'));
+}
+
+/** The whole brief: one too long for a command line is read with read_brief, part by part. @param {string} started */
+async function briefOf(started) {
+  if (!/call read_brief/.test(started)) return started;
+  let brief = '';
+  for (let part = 1, more = true; more; part++) {
+    const text = String((/** @type {{ result?: string }} */ (await call('team_brief', { part }))).result ?? '');
+    more = /call read_brief with part/.test(text);
+    brief += text;
+  }
+  return brief;
+}
+
 /** @param {string} brief */
 async function turn(brief, first) {
   await working();
@@ -67,9 +92,12 @@ async function turn(brief, first) {
     // A test looks at the planning page for as long as it needs: the plan comes once its file is there.
     const held = /Plan once (\S+) exists/.exec(brief)?.[1];
     while (held && !existsSync(held)) await new Promise(resolve => setTimeout(resolve, HELD_CHECK_MS));
-    await call('team_plan', { plan: [{ title: 'Write task one' }, { title: 'Write task two', after: [1] }], note: 'Two small tasks.', short: held ? 'One file, then the other. Nothing else changes.' : '' });
+    const who = /Give task two to the ([\w ]+)\./.exec(brief)?.[1];
+    await call('team_plan', { plan: [{ title: 'Write task one' }, { title: 'Write task two', after: [1], ...(who ? { who } : {}) }], note: 'Two small tasks.', short: held ? 'One file, then the other. Nothing else changes.' : '' });
   } else if (/Every task is accepted/.test(brief)) {
     await call('team_done', { summary: 'Both tasks are done.' });
+  } else if (/You may change only these files/.test(brief)) {
+    await buildWithinLimit(Number(/#(\d+)/.exec(brief)?.[1] ?? 1));
   } else if (/You are a builder/.test(brief) || /came back/.test(brief)) {
     const n = Number(/#(\d+)/.exec(brief)?.[1] ?? 1);
     rounds.set(n, (rounds.get(n) ?? 0) + 1);
@@ -87,11 +115,13 @@ const rounds = new Map();
 
 /**
  * Runs the member: its brief is the first turn; each line typed into it, another.
- * @param {string} brief @param {string | null} [resume] the session it resumes
+ * @param {string} started its command line's prompt @param {string | null} [resume] the session it resumes
  */
-export async function runMember(brief, resume = null) {
+export async function runMember(started, resume = null) {
   if (resume) session = resume;
   process.stdout.write(`Fake team member started\r\n`);
+  const brief = await briefOf(started);
+  log({ brief });
   await turn(brief, true);
   if (process.stdin.isTTY) process.stdin.setRawMode(true);
   let typed = '';
