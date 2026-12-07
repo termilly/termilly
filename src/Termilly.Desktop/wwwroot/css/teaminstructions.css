@@ -29,3 +29,13 @@
 .tm-diff .del { color: var(--danger-text); }
 .tm-diff .add { color: var(--ok); }
 .tm-notice-btns { display: flex; flex: none; gap: 6px; }
+
+/* Specialists: a name where our members have a role, and fields of their own in the editor. */
+.tm-adds { display: flex; gap: 6px; }
+.tm-spec { display: flex; flex-direction: column; min-width: 0; padding-left: 2px; color: var(--text-strong); font-size: 12.5px; }
+.tm-spec .tm-spec-name { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.tm-spec small { color: var(--muted); font-size: 11px; }
+.tm-spec-starts { color: var(--muted); font-size: 12.5px; }
+.tm-spec-fields { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1.4fr); gap: 10px; align-items: start; }
+.tm-no-plan { margin: 0; }
+.tm-no-plan[hidden] { display: none; }

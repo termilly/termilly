@@ -1,7 +1,7 @@
 namespace Termilly.Desktop.Teams;
 
 /// <summary>A step a team's rules don't allow (a review of a commit that isn't the reported one, a Land before approval).</summary>
-internal sealed class TeamRuleException(string message) : Exception(message);
+internal class TeamRuleException(string message) : Exception(message);
 
 /// <summary>
 /// The one place a task's state changes, so no task skips review or lands unapproved whatever an agent says. Each step

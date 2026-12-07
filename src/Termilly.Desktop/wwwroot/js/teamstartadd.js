@@ -96,7 +96,10 @@ export function teamLineHtml(team) {
   if (!team) return '';
   /** @type {Map<string, import('./teamstate.js').TeamMemberSpec[]>} */
   const byRole = new Map();
-  for (const member of team.members ?? []) byRole.set(member.role, [...(byRole.get(member.role) ?? []), member]);
+  for (const member of team.members ?? []) {
+    const key = member.specialist?.name ?? member.role;
+    byRole.set(key, [...(byRole.get(key) ?? []), member]);
+  }
   const parts = [...byRole].map(([role, members]) => {
     const word = members.length > 1 ? `${members.length} ${role}s` : ROLE_WORD(role);
     const other = members.length === 1 && members[0].agent !== TEAM_AGENT.claude ? /** @type {Record<string, { name: string }>} */ (TEAM_AGENT_LOOK)[members[0].agent]?.name : '';

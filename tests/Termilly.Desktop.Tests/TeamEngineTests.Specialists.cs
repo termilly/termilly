@@ -230,6 +230,9 @@ public sealed partial class TeamEngineTests
     {
         var team = WithSpecialists(2, SpecialistSpec(Docs), SpecialistSpec(name, role, instructions));
 
-        Assert.Equal(why, Assert.Throws<TeamRuleException>(() => Specialists.Checked(team)).Message);
+        var refused = Assert.Throws<SpecialistRefusedException>(() => Specialists.Checked(team));
+        Assert.Equal(why, refused.Message);
+        Assert.Equal(why.EndsWith("needs instructions.", StringComparison.Ordinal) ? SpecialistFields.Instructions : SpecialistFields.Name, refused.At.Field);
+        Assert.Equal(team.Members.ToList().FindLastIndex(m => m.Specialist is not null), refused.At.Row);
     }
 }

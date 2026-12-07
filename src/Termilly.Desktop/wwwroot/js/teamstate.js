@@ -19,7 +19,10 @@ import { runHolding, runHoldingTask } from './todolock.js';
  * @typedef {{ changes: string, removeWorktrees: boolean, deleteBranches: boolean, tickTodo: boolean, saveSummary: boolean }} FinishChoice
  * @typedef {{ kind: string, state: string, text: string, detail: string }} FinishStep
  * @typedef {{ steps: FinishStep[], ended: boolean, undone: boolean, mergeCommit: string | null, pullRequestUrl?: string | null }} RunFinish
- * @typedef {{ role: string, agent: string, model: string, starts: string, instructions?: string | null, defaultVersion?: number | null }} TeamMemberSpec
+ * @typedef {{ role: string, agent: string, model: string, starts: string, instructions?: string | null, defaultVersion?: number | null,
+ *   specialist?: Specialist | null }} TeamMemberSpec
+ * @typedef {{ name: string, when?: string, files?: string[] | null, importedFrom?: string | null }} Specialist
+ * @typedef {{ row: number, field: string }} SpecialistRefusal
  * @typedef {{ version: number, release: string, text: string }} RoleDefault
  * @typedef {{ role: string, current: RoleDefault, earlier: RoleDefault[], termilly: string }} RoleTexts
  * @typedef {{ plan: boolean, land: boolean, goal: boolean }} TeamAsks
@@ -177,7 +180,16 @@ onHost(HOST.teamRun, m => {
 /** What ids made here for teams start with (requests, a run's workspaces, a new team). */
 export const TEAM_ID = 'team';
 
-/** Requests waiting for the host's answer, by id. @type {Map<string, (error: string | null, run?: string | null) => void>} */
+/** A request the host refused: why, and for a team's specialist, where. */
+export class Refused extends Error {
+  /** @param {string} why @param {SpecialistRefusal | null} [at] */
+  constructor(why, at = null) {
+    super(why);
+    this.at = at;
+  }
+}
+
+/** Requests waiting for the host's answer, by id. @type {Map<string, (error: string | null, run?: string | null, at?: SpecialistRefusal | null) => void>} */
 const waiting = new Map();
 
 /**
@@ -188,16 +200,16 @@ const waiting = new Map();
 function request(ask) {
   const requestId = newId(TEAM_ID);
   return new Promise((resolve, reject) => {
-    waiting.set(requestId, (error, run) => (error ? reject(new Error(error)) : resolve(run ?? null)));
+    waiting.set(requestId, (error, run, at) => (error ? reject(new Refused(error, at)) : resolve(run ?? null)));
     ask(requestId);
   });
 }
 
-/** @param {{ requestId: string, error?: string | null, run?: string | null }} m */
+/** @param {{ requestId: string, error?: string | null, run?: string | null, refused?: SpecialistRefusal | null }} m */
 function answered(m) {
   const done = waiting.get(m.requestId);
   waiting.delete(m.requestId);
-  done?.(m.error ?? null, m.run);
+  done?.(m.error ?? null, m.run, m.refused);
 }
 onHost(HOST.teamStarted, answered);
 onHost(HOST.teamDone, answered);

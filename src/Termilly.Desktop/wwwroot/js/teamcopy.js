@@ -13,7 +13,8 @@ const FIRST_NUMBER = 2;
 const contents = t => JSON.stringify([
   t.name.trim(), t.houseRules ?? '', t.buildersAtOnce, t.costLimit, t.sleepAfterMinutes,
   [t.asks.plan, t.asks.land, t.asks.goal],
-  t.members.map(m => [m.role, m.agent, m.model, m.starts, m.instructions ?? null, m.instructions == null ? null : m.defaultVersion ?? null]),
+  t.members.map(m => [m.role, m.agent, m.model, m.starts, m.instructions ?? null, m.instructions == null ? null : m.defaultVersion ?? null,
+    m.specialist ? [m.specialist.name, m.specialist.when ?? '', m.specialist.files ?? [], m.specialist.importedFrom ?? null] : null]),
 ]);
 
 /** Whether a team is as the other one, apart from its id. @param {TeamDefinition} a @param {TeamDefinition} b */
