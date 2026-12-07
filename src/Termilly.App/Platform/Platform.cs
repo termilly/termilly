@@ -72,6 +72,12 @@ internal interface IFileDialogs
     /// <summary>A Markdown file for a team run's goal (the start page's Add menu).</summary>
     Task<string?> PickMarkdownToOpenAsync();
 
+    /// <summary>A role file to import a team member's instructions from (Settings › Teams).</summary>
+    Task<string?> PickRoleToOpenAsync();
+
+    /// <summary>Where to export a member's role file, asking before it replaces one.</summary>
+    Task<string?> PickRoleToSaveAsync(string fileName, string? folder);
+
     /// <summary>Other terminals' colour scheme files to import (Settings › Appearance › Theme); none when cancelled.</summary>
     Task<IReadOnlyList<string>> PickSchemesToOpenAsync();
 

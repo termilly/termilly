@@ -16,6 +16,7 @@ import { refusedField } from './teamrefusal.js';
 import { sameTeam, copyOfBuiltIn } from './teamcopy.js';
 import { optionsHtml, select, modelChoices, DEFAULT_STARTS, STARTS_WORD } from './teamfields.js';
 import { newSpecialist, specialistRole, specialistStarts, typeSpecialist, setWorksAs, noPlanHtml, showNoPlan } from './teamspecialist.js';
+import { clickRoleFiles, EDITOR } from './teamrolefiles.js';
 import { codexModels } from './codexmodels.js';
 import { showInstructionsOf, closeInstructions, moveInstructions, removedRow, isOpen, openRow, instructionsCell, editorHtml, typeInstructions, changedRole, clickInstructions } from './teaminstructions.js';
 import { TEAM_AGENT_LOOK, splitsIntoTasks } from './teamviews.js';
@@ -251,7 +252,11 @@ export function inputForm(target) {
     member.agent = value;
     member.model = ''; // another agent's model means nothing to this one: its default until one is picked
     fillModels(row, member);
-  } else if (member && target.classList.contains('tm-model')) member.model = value;
+    showInstructions(row, member); // the file's model is offered only for an agent that lists it
+  } else if (member && target.classList.contains('tm-model')) {
+    member.model = value;
+    showInstructions(row, member);
+  }
   else if (member && target.classList.contains(STARTS_PICK)) member.starts = value;
   else if (target.dataset.tmNum) editing[/** @type {'buildersAtOnce' | 'costLimit' | 'sleepAfterMinutes'} */ (target.dataset.tmNum)] = Math.max(0, Number(value) || 0);
 }
@@ -355,6 +360,10 @@ export async function clickForm(target) {
  */
 async function clickedForm(target) {
   if (!editing) return true;
+  const team = editing;
+  const roleFile = clickRoleFiles(target, team, typeInstructions);
+  // Answered late: a team no longer shown isn't drawn or marked as changed.
+  if (roleFile) return await roleFile && editing === team;
   const ask = /** @type {HTMLElement | null} */ (target.closest('[data-tm-ask]'));
   const from = /** @type {HTMLElement | null} */ (target.closest('[data-tm-from-team]'));
   if (ask) {
@@ -369,7 +378,7 @@ async function clickedForm(target) {
   else if (target.closest('[data-tm-add-specialist]')) openRow(editing.members.push(newSpecialist()) - 1);
   else if (target.closest('[data-tm-works]')) {
     const button = /** @type {HTMLElement} */ (target.closest('[data-tm-works]'));
-    const member = editing.members[Number(/** @type {HTMLElement} */ (button.closest('.tm-editor')).dataset.row)];
+    const member = editing.members[Number(/** @type {HTMLElement} */ (button.closest(EDITOR)).dataset.row)];
     if (member.role === button.dataset.tmWorks) return false;
     setWorksAs(member, button.dataset.tmWorks ?? TEAM_ROLE.builder);
   }

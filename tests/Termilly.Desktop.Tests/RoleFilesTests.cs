@@ -1,0 +1,99 @@
+using System.IO;
+using Termilly.Desktop.Features;
+using Termilly.Desktop.Teams;
+
+namespace Termilly.Desktop.Tests;
+
+public sealed class RoleFilesTests : IDisposable
+{
+    private readonly string _dir = Directory.CreateTempSubdirectory("termilly-roles").FullName;
+    private readonly RoleFilesOnDisk _files;
+
+    public RoleFilesTests() => _files = new RoleFilesOnDisk(Path.Combine(_dir, "home"));
+
+    public void Dispose() => Directory.Delete(_dir, recursive: true);
+
+    private string Make(string name, string text)
+    {
+        var path = Path.Combine(_dir, name);
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.WriteAllText(path, text);
+        return path;
+    }
+
+    [Fact]
+    public void What_is_exported_imports_back_the_same()
+    {
+        var role = new RoleFile("Docs writer", "Says \"hi\": a\\b\nand 'more'\t# not a comment", "sonnet", "  - one\n\nTwo: ---\n---\nThree");
+        var path = Path.Combine(_dir, "out.md");
+
+        _files.Write(path, role);
+
+        Assert.Equal(role, _files.Read(path));
+    }
+
+    [Fact]
+    public void Only_what_is_given_is_written()
+    {
+        Assert.Equal("---\nname: \"builder\"\n---\n\nBuild.\n", new RoleFile("builder", "", "", "Build.").Write());
+    }
+
+    [Theory]
+    [InlineData("description: Use it: for docs", "Use it: for docs")]
+    [InlineData("description: \"A \\\"b\\\": c\"", "A \"b\": c")]
+    [InlineData("description: 'It''s here'", "It's here")]
+    [InlineData("description: |\n  One\n  Two\ntools:\n  - Read", "One\nTwo")]
+    [InlineData("description: >-\n  One\n  two\n\n  Three", "One two\nThree")]
+    [InlineData("description: One\n  two", "One two")]
+    public void The_common_forms_are_read(string line, string description)
+    {
+        var role = RoleFile.Parse($"{(char)0xFEFF}---\nname: docs\n{line}\nmodel: opus\n---\n\nWrite.\n".Replace("\n", "\r\n", StringComparison.Ordinal));
+
+        Assert.Equal(new RoleFile("docs", description, "opus", "Write."), role);
+    }
+
+    [Fact]
+    public void A_file_without_frontmatter_gives_only_instructions() =>
+        Assert.Equal(new RoleFile(null, null, null, "# Role\nDo it."), _files.Read(Make("a.md", "# Role\nDo it.\n")));
+
+    [Theory]
+    [InlineData("---\nname: x\nDo it.", "no closing ---")]
+    [InlineData("---\nname: \"x\n---\nDo it.", "no closing quote")]
+    [InlineData("---\nname: x\n---\n", "has no instructions")]
+    [InlineData("a\0b", "isn't a text file")]
+    public void A_broken_file_says_why(string text, string why)
+    {
+        var path = Make("bad.md", text);
+
+        var error = Assert.Throws<TeamRuleException>(() => _files.Read(path));
+
+        Assert.Contains(why, error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_too_large_or_missing_file_says_why()
+    {
+        var large = Make("large.md", new string('a', RoleFilesOnDisk.MaxBytes + 1));
+
+        Assert.Equal("large.md is too large to import (over 64 KB).", Assert.Throws<TeamRuleException>(() => _files.Read(large)).Message);
+        Assert.Equal("gone.md couldn't be read.", Assert.Throws<TeamRuleException>(() => _files.Read(Path.Combine(_dir, "gone.md"))).Message);
+    }
+
+    [Fact]
+    public void The_team_folders_files_and_yours_are_listed()
+    {
+        Make("repo/.claude/agents/docs.md", "---\ndescription: Docs\n---\nWrite.");
+        Make("home/.claude/agents/broken.md", "---\n");
+
+        var groups = _files.List(Path.Combine(_dir, "repo"));
+
+        Assert.Equal(["repo/.claude/agents", "~/.claude/agents"], groups.Select(g => g.Label));
+        Assert.Equal([("docs.md", "Docs"), ("broken.md", "")], groups.SelectMany(g => g.Files).Select(f => (f.File, f.Description)));
+        Assert.Single(_files.List(Path.Combine(_dir, "home")));
+    }
+
+    [Theory]
+    [InlineData("Docs writer", "docs-writer.md")]
+    [InlineData("../..", "role.md")]
+    public void Export_offers_a_file_name(string name, string file) => Assert.Equal(file, RoleFilesHandler.FileName(name));
+}

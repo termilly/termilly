@@ -3,6 +3,7 @@
 // may change, when the Orchestrator gives it a task and instructions of its own. There's no default to go back to.
 
 import { escapeHtml } from './ui.js';
+import { roleFileButtons, modelOfferHtml } from './teamrolefiles.js';
 import { TEAM_ROLE, TEAM_AGENT, TEAM_STARTS, SPECIALIST_FIELD } from './constants.js';
 
 /** @typedef {import('./teamstate.js').TeamMemberSpec} TeamMemberSpec */
@@ -54,8 +55,8 @@ export function specialistEditorHtml(m, row, contract) {
   const as = Object.entries(WORKS_AS).map(([role, w]) => `<button type="button" data-tm-works="${role}" class="${role === m.role ? 'on' : ''}">${w.word}</button>`).join('');
   const files = m.role === TEAM_ROLE.builder
     ? `<label class="tm-label">Files it may change<input class="field tm-spec-files" value="${escapeHtml((s.files ?? []).join(', '))}" spellcheck="false"><span class="tm-hint">${FILES_HINT}</span></label>` : '';
-  return `<div class="tm-editor" data-row="${row}"><div class="tm-ed-head"><b class="tm-spec-name">${escapeHtml(shownName(s))}</b>${specialistChip(s)}</div>
-    <div class="tm-spec-fields"><label class="tm-label">Name<input class="field tm-spec-${SPECIALIST_FIELD.name}" value="${escapeHtml(s.name)}"></label>
+  return `<div class="tm-editor" data-row="${row}"><div class="tm-ed-head"><b class="tm-spec-name">${escapeHtml(shownName(s))}</b>${specialistChip(s)}${roleFileButtons()}</div>
+    ${modelOfferHtml(m)}<div class="tm-spec-fields"><label class="tm-label">Name<input class="field tm-spec-${SPECIALIST_FIELD.name}" value="${escapeHtml(s.name)}"></label>
     <div class="tm-label">Works as<div class="seg">${as}</div></div>${files}</div>
     <label class="tm-label">When the Orchestrator gives it a task<input class="field tm-spec-when" value="${escapeHtml(s.when ?? '')}"></label>
     <label class="tm-label">Instructions<textarea class="field tm-text tm-instructions" rows="5" spellcheck="false">
