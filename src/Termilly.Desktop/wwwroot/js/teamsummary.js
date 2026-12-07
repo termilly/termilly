@@ -6,9 +6,11 @@
 
 import { escapeHtml, ICONS } from './ui.js';
 import { FINISH_CHANGES, FINISH_STEP_STATE, TEAM_ACTION, TEAM_INBOX, TEAM_TASK_STATE, TEAM_ROLE } from './constants.js';
-import { agentBadge, iconHtml } from './teamviews.js';
+import { agentBadge, iconHtml, stateWord } from './teamviews.js';
 import { summaryActivityHtml, timeOf, ACT_FILTER } from './teamactivity.js';
 import { resolveHtml, mergeHeld } from './teamresolve.js';
+import { reviewersText } from './teamaccept.js';
+import { andList, approversOf, isReview } from './teamwho.js';
 
 /** What a click in the summary does besides TEAM_ACTION: add something noticed to To do, open the pull request, show a Markdown file. */
 export const SUMMARY_ACT = Object.freeze({ addTodo: 'addTodo', openPr: 'openPr', openFile: 'openFile' });
@@ -18,6 +20,7 @@ export const FIN_FIELD = Object.freeze({ changes: 'changes', removeWorktrees: 'r
 const SUMMARY_FOLDER = 'docs/team-runs';
 /** How much of a commit's id is shown. */
 const SHORT_COMMIT = 7;
+const NOT_ACCEPTED = 'Not accepted';
 const MINUTE_MS = 60_000;
 /** The steps' heading: while Finish the run goes on, then once it ended (one step failed, or all done). */
 const STEPS_TITLE = Object.freeze({ finishing: 'Finishing', stopped: 'Stopped', done: 'Done' });
@@ -89,6 +92,31 @@ function took(from, to) {
 }
 
 /**
+ * An accepted task's review: one nobody was to review says so, however it was approved.
+ * @param {import('./teamstate.js').TeamRun} run
+ * @param {import('./teamstate.js').RunTask} t
+ * @param {string} review
+ */
+function reviewedText(run, t, review) {
+  const approvers = approversOf(run, t);
+  if (!approvers.length) return t.rounds ? `Not reviewed, ${review}` : 'Not reviewed';
+  return `Reviewed${approvers.some(a => a.specialist) ? ` by ${reviewersText(run, t)}` : ''}, ${review}`;
+}
+
+/**
+ * Who built it and who reviewed it, where a specialist did either; a review says which task it was of.
+ * @param {import('./teamstate.js').TeamRun} run
+ * @param {import('./teamstate.js').RunTask} t
+ * @param {string} review how review went; empty for a task not accepted
+ */
+function metaText(run, t, review) {
+  if (isReview(t)) return t.state === TEAM_TASK_STATE.landed ? `${t.who} reviewed ${t.after.map(n => `#${n}`).join(', ')}` : NOT_ACCEPTED;
+  if (t.role === TEAM_ROLE.designer) return review ? stateWord(TEAM_TASK_STATE.landed) : NOT_ACCEPTED;
+  const reviewed = review ? reviewedText(run, t, review) : NOT_ACCEPTED;
+  return t.who ? `Built by ${t.who}. ${reviewed}` : reviewed;
+}
+
+/**
  * One task: what it does now (the Orchestrator's sentence, else its builder's report), its numbers, how review went.
  * @param {import('./teamstate.js').TeamRun} run
  * @param {import('./teamstate.js').RunTask} t
@@ -99,19 +127,32 @@ function taskHtml(run, t, summary) {
   const says = summary.tasks.find(n => n.number === t.number)?.says || t.summary || '';
   const numbers = [t.changes ? `<span class="tm-sum-files">${count(t.changes.files, 'file')}</span> ${lines(t.changes)}` : '',
     t.commit ? `<code>${escapeHtml(t.commit.slice(0, SHORT_COMMIT))}</code>` : ''].join(' ');
-  const review = t.rounds ? `went back ${count(t.rounds, 'time')}${t.findings ? `: ${escapeHtml(t.findings)}` : ''}` : 'approved first time';
+  const review = t.rounds ? `went back ${count(t.rounds, 'time')}${t.findings ? `: ${t.findings}` : ''}` : 'approved first time';
   return `<div class="tm-sum-task${accepted ? '' : ' not'}">${iconHtml(accepted ? ICONS.tick : ICONS.info)}<div>
     <div class="tm-sum-th"><span class="tm-tnum">#${t.number}</span><b>${escapeHtml(t.title)}</b><span class="tm-sum-num">${numbers}</span></div>
-    ${says ? `<div class="tm-sum-says">${escapeHtml(says)}</div>` : ''}<div class="tm-sum-meta">${accepted ? `Reviewed, ${review}` : 'Not accepted'}</div></div></div>`;
+    ${says ? `<div class="tm-sum-says">${escapeHtml(says)}</div>` : ''}<div class="tm-sum-meta">${escapeHtml(metaText(run, t, accepted ? review : ''))}</div></div></div>`;
+}
+
+/**
+ * Which accepted tasks the team's Reviewer approved: all of them, or by number where some (a design) weren't reviewed.
+ * @param {import('./teamstate.js').TeamRun} run
+ */
+function teamReviewText(run) {
+  const accepted = run.tasks.filter(t => t.state === TEAM_TASK_STATE.landed && !isReview(t));
+  const reviewed = accepted.filter(t => approversOf(run, t).some(a => !a.specialist));
+  if (!reviewed.length) return '';
+  if (reviewed.length === accepted.length) return 'Every task was reviewed by the Reviewer before it was accepted';
+  const numbers = andList(reviewed.map(t => `#${t.number}`));
+  return `${numbers} ${reviewed.length === 1 ? 'was' : 'were'} reviewed by the Reviewer before being accepted`;
 }
 
 /** @param {import('./teamstate.js').TeamRun} run */
 function checksHtml(run) {
   const answered = run.inbox.filter(i => i.kind === TEAM_INBOX.question && i.answer).length;
-  const reviewer = run.members.some(m => m.role === TEAM_ROLE.reviewer);
   const rows = [
     run.check && run.checkedAt ? `<code>${escapeHtml(run.check)}</code> passed on ${escapeHtml(run.teamBranch)} at ${timeOf(run.checkedAt)}, after the last task` : '',
-    reviewer ? 'Every task was reviewed by the Reviewer before it was accepted' : '',
+    escapeHtml(teamReviewText(run)),
+    ...run.tasks.filter(row => isReview(row) && row.state === TEAM_TASK_STATE.landed).map(row => escapeHtml(`${row.who} reviewed ${row.after.map(n => `#${n}`).join(', ')} before it was accepted`)),
     answered ? `You answered ${count(answered, 'question')}` : '',
   ].filter(Boolean);
   return rows.length ? `<div class="tm-sum-lab">How it was checked</div><div class="tm-sum-checks">${rows.map(r => `<div>${iconHtml(ICONS.tick)}<span>${r}</span></div>`).join('')}</div>` : '';
@@ -136,7 +177,7 @@ function costHtml(run) {
 function choiceHtml(run, choice) {
   const merge = run.summary?.merge;
   const base = escapeHtml(run.baseBranch), team = escapeHtml(run.teamBranch);
-  const commits = run.tasks.filter(t => t.state === TEAM_TASK_STATE.landed).length;
+  const commits = run.tasks.filter(t => t.state === TEAM_TASK_STATE.landed && !isReview(t)).length;
   // Merge stays pickable when it can't merge yet: you may check out the branch meanwhile; the merge says if it still can't.
   const option = (/** @type {string} */ value, /** @type {string} */ title, /** @type {string} */ sub, off = false) =>
     `<label class="tm-fin-opt${choice.changes === value ? ' on' : ''}${off ? ' off' : ''}"><input type="radio" name="tm-fin-changes" data-tm-fin="${FIN_FIELD.changes}" value="${value}"${choice.changes === value ? ' checked' : ''}${off ? ' disabled' : ''}>

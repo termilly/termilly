@@ -19,7 +19,7 @@ function run(over = {}) {
       { number: 1, title: 'Export a page', details: 'A writer', doneWhen: 'A test passes', files: ['js/notepadexport.js'], role: 'builder', after: [], state: 'planned' },
       { number: 2, title: 'Menu item', details: '', doneWhen: '', files: [], role: 'designer', after: [1], state: 'planned' },
     ],
-    members: [{ id: 'orchestrator', role: 'orchestrator', name: 'Orchestrator' }, { id: 'b1', role: 'builder', name: 'Builder 1' }],
+    members: [{ id: 'orchestrator', role: 'orchestrator', name: 'Orchestrator' }, { id: 'b1', role: 'builder', name: 'Builder 1' }, { id: 'designer', role: 'designer', name: 'Designer' }],
     inbox: [{ id: 'i1', kind: 'plan', forYou: true, answer: null }], messages: [],
     planNote: 'One function both menu items use. Nothing else changes.', planLeftOut: ['Copying pictures'],
     planQuestions: [{ question: 'Remember the last folder?', choices: ['Ask every time', 'Last folder'], recommended: 'Last folder', answer: null }],

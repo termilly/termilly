@@ -34,7 +34,7 @@ import { runHolding, runHoldingTask } from './todolock.js';
  *   answers: string[], rounds: number, changes?: ChangeCount | null, reviewRounds?: number, builtBy?: string | null, who?: string | null, work?: TaskWork | null,
  *   acceptedByItself?: boolean, notByItself?: string | null, merge?: { before: string, commit: string } | null }} RunTask
  * @typedef {{ id: string, role: string, agent: string, model: string, name: string, pane: string | null, session: string | null,
- *   task: number | null, state: string, doing: string, shown: boolean, cost: number }} RunMember
+ *   task: number | null, state: string, doing: string, shown: boolean, cost: number, specialist?: boolean }} RunMember
  * @typedef {{ id: string, kind: string, task: number | null, from: string, text: string, choices: string[], recommended: string | null,
  *   at: string, forYou: boolean, answer: string | null }} InboxItem
  * @typedef {{ from: string, to: string, kind: string, text: string, at: string, task?: number | null }} TeamMessage
