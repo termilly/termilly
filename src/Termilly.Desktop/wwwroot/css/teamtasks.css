@@ -6,14 +6,15 @@
 .tm-tasks-count { flex: none; }
 .tm-tasks-now { min-width: 0; margin-left: 6px; overflow: hidden; text-overflow: ellipsis; }
 .tm-tlist { min-height: 0; margin: 0 16px 12px; overflow-y: auto; border: 1px solid var(--border); border-radius: var(--radius); background: var(--raised); }
-.tm-trow { display: flex; gap: 10px; align-items: center; height: 36px; padding: 0 14px; color: var(--muted); font-size: 12.5px; white-space: nowrap; }
+.tm-trow { display: flex; gap: 10px; align-items: center; min-height: 36px; padding: 4px 14px; color: var(--muted); font-size: 12.5px; }
 .tm-trow + .tm-trow { border-top: 1px solid var(--border); }
 .tm-trow .tm-tnum { flex: none; }
 .tm-tmark { display: grid; flex: none; place-items: center; width: 12px; height: 12px; }
 .tm-tmark svg { width: 12px; height: 12px; fill: none; stroke: currentColor; }
 .tm-tmark i { width: 8px; height: 8px; border: 1px solid var(--border-strong); border-radius: 50%; }
-.tm-ttitle { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.tm-twords { flex: none; margin-left: auto; font-size: 12px; }
+.tm-ttitle { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* A long name, or several reviewers, wraps and the row grows: the words are never cut or pushed off. */
+.tm-twords { flex: none; max-width: 60%; margin-left: auto; overflow-wrap: anywhere; font-size: 12px; text-align: right; }
 .tm-trow.done .tm-tmark { color: var(--ok); }
 .tm-trow.now { color: var(--text-strong); }
 .tm-trow.now .tm-tmark i { border-color: var(--team); background: var(--team); }
