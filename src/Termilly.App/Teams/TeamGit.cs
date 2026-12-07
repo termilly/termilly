@@ -91,7 +91,8 @@ internal sealed partial class TeamGit(LocalGit git, IProcessRunner runner) : ITe
     {
         try
         {
-            return git.Whole(folder, TeamDiff.MergeTree, TeamDiff.WriteTree, TeamDiff.NoMessages, team, commit);
+            // The tree is the first line; git's messages follow it, and name the file when it conflicts.
+            return git.Whole(folder, TeamDiff.MergeTree, TeamDiff.WriteTree, team, commit).Split('\n')[0].Trim();
         }
         catch (IOException e)
         {

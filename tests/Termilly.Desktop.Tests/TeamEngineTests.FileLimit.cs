@@ -244,6 +244,26 @@ public sealed partial class TeamEngineTests
         Assert.DoesNotContain(run.Inbox, i => i.Kind == InboxKinds.Stuck);
         Assert.Equal((RunStates.Running, TeamTaskStates.Working), (run.State, run.Tasks[0].State));
         Assert.Contains("Rebase your branch onto the team branch", run.Tasks[0].Findings);
+        Assert.Contains("docs/guide.md", run.Tasks[0].Findings);
+    }
+
+    [Fact]
+    public void A_merge_git_has_messages_about_is_still_checked()
+    {
+        using var repo = new Repository(_git);
+        repo.Run("switch", "-q", LimitBranch);
+        repo.Write("src/app.cs", "one\ntwo\nthree\nfour\nfive\n");
+        repo.Run("commit", "-q", "-a", "-m", "longer");
+        repo.Run("switch", "-q", "-C", "task");
+        Reporting("docs/**");
+        repo.Write("src/app.cs", "ONE\ntwo\nthree\nfour\nfive\n");
+        var head = repo.Commit();
+        repo.Run("switch", "-q", LimitBranch);
+        repo.Write("src/app.cs", "one\ntwo\nthree\nfour\nFIVE\n");
+        repo.Commit();
+        repo.Run("switch", "-q", "task");
+
+        Assert.Contains("src/app.cs is outside", ReportDone(head));
     }
 
     [Fact]
