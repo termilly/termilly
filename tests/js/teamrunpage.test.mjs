@@ -170,6 +170,17 @@ test('on the Line, Activity is one line under the terminals, with a terminal sho
   state.tabs.delete('t2');
 });
 
+test('a new snapshot of the same run keeps the parts of its page; another run gets its own', () => {
+  const p = page();
+  const run = runOf('snapshot');
+  drawRun(p.main, run, { all: false });
+  const place = p.terms();
+  drawRun(p.main, structuredClone(run), { all: false });
+  assert.equal(p.terms(), place);
+  drawRun(p.main, runOf('another'), { all: false });
+  assert.notEqual(p.terms(), place);
+});
+
 test('without an Orchestrator you are on top of the Map, and the plan has no change field', () => {
   const members = [member('b1', 'builder', 'Builder 1'), member('rv', 'reviewer', 'Reviewer')];
   assert.equal(hubOf(members), 'you');

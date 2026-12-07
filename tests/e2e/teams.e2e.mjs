@@ -541,15 +541,21 @@ step('Tab, Enter and Space work a member\'s eye, which keeps the keyboard as the
   await app.press('Return');
   await app.waitFor(`${PAGE} .tm-terms .pane`);
   assert.deepEqual(await focused(), { eye: 'orchestrator', pressed: 'true' });
-  // Space held while the Map is drawn again: the mark on its routes goes with the redraw, the eye must not.
+  // Space held while the host sends the run anew (as HOST.teamRun does: another object, the same id): the mark on the
+  // Map's routes goes with the redraw; the eye and the terminals' place must not.
   await app.press('down:space');
   await app.eval(async t => {
     t.$('.team-page .tm-routes').setAttribute('data-stale', '');
+    t.$('.team-page .tm-terms').keptSince = 'before';
     const { emit, EVENTS } = await t.import('store.js');
-    emit(EVENTS.teams);
+    const { teams } = await t.import('teamstate.js');
+    const at = teams.runs.findIndex(r => r.members.some(m => m.shown));
+    teams.runs[at] = structuredClone(teams.runs[at]);
+    emit(EVENTS.teams, teams.runs[at]);
   });
   await app.waitFor(`${PAGE} .tm-routes[data-stale]`, { gone: true });
   assert.deepEqual(await focused(), { eye: 'orchestrator', pressed: 'true' });
+  assert.equal(await app.eval(t => t.$('.team-page .tm-terms').keptSince), 'before', 'the place of the terminals was made anew');
   await app.press('up:space');
   await app.waitFor(`${PAGE} .tm-terms .pane`, { gone: true });
   assert.deepEqual(await focused(), { eye: 'orchestrator', pressed: 'false' });
