@@ -162,6 +162,24 @@ public sealed partial class TeamEngineTests
     }
 
     [Fact]
+    public void The_same_change_the_team_branch_already_has_is_not_counted()
+    {
+        using var repo = new Repository(_git);
+        var run = Reporting("docs/**");
+        repo.Write("src/app.cs", "the same fix\n");
+        repo.Write("docs/guide.md", "better\n");
+        var head = repo.Commit();
+        repo.Run("switch", "-q", LimitBranch);
+        repo.Write("src/app.cs", "the same fix\n");
+        repo.Commit();
+        repo.Run("switch", "-q", "task");
+
+        ReportDone(head);
+
+        Assert.Equal(TeamTaskStates.InReview, run.Tasks[0].State);
+    }
+
+    [Fact]
     public void A_change_made_in_the_specialists_own_merge_commit_is_caught()
     {
         using var repo = new Repository(_git);

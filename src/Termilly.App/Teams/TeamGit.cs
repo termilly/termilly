@@ -78,11 +78,16 @@ internal sealed partial class TeamGit(LocalGit git, IProcessRunner runner) : ITe
 
     public IReadOnlyList<string> ChangedPaths(string folder, string teamBranch, string commit)
     {
-        var from = git.Text(folder, GitCommands.MergeBase, BranchRef + teamBranch, commit);
-        // Your git settings must not hide a path: no rename pairing, submodules counted, paths from the top.
-        return git.Whole(folder, TeamDiff.Diff, GitCommands.NameOnly, GitCommands.Options.NulTerminated, NoRenames, FromTheTop, AllSubmodules, from, commit, GitCommands.Options.Paths)
-            .Split('\0', StringSplitOptions.RemoveEmptyEntries);
+        var team = BranchRef + teamBranch;
+        var from = git.Text(folder, GitCommands.MergeBase, team, commit);
+        // The task changed it, and the team branch doesn't have it that way already (another task landed the same).
+        return [.. Differing(folder, from, commit).Intersect(Differing(folder, team, commit))];
     }
+
+    private string[] Differing(string folder, string from, string to) =>
+        // Your git settings must not hide a path: no rename pairing, submodules counted, paths from the top.
+        git.Whole(folder, TeamDiff.Diff, GitCommands.NameOnly, GitCommands.Options.NulTerminated, NoRenames, FromTheTop, AllSubmodules, from, to, GitCommands.Options.Paths)
+            .Split('\0', StringSplitOptions.RemoveEmptyEntries);
 
     public bool HasCommit(string folder, string commit, string older)
     {
