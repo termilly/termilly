@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import './domstub.mjs';
 
 const { state, restore } = await import('../../src/Termilly.Desktop/wwwroot/js/store.js');
-const { TEAM_LEAST, mostHeight, heldHeight, fittedHeights, savedSizes, keepSize, usualSize } = await import('../../src/Termilly.Desktop/wwwroot/js/teamsizes.js');
+const { TEAM_LEAST, mostHeight, heldHeight, resizedHeights, fittedHeights, savedSizes, keepResize, usualSize } = await import('../../src/Termilly.Desktop/wwwroot/js/teamsizes.js');
 
 const NOW = { map: 300, tasks: 160, activity: 100, terminal: null };
 const page = (room, more = {}) => ({ room, terminal: false, tasksOpen: true, activityOpen: true, ...more });
@@ -53,18 +53,44 @@ test('a part at its usual height gets none', () => {
   assert.deepEqual(fittedHeights({}, page(500)), {});
 });
 
+test('a drag takes its room from the right parts', () => {
+  const now = { map: 200, tasks: 210, activity: 90, terminal: null };
+  assert.deepEqual(resizedHeights('activity', 190, now, true), { map: 200, tasks: 110, activity: 190, terminal: null });
+  assert.deepEqual(resizedHeights('activity', 250, { ...now, map: 250 }, true), { map: 200, tasks: 110, activity: 240, terminal: null });
+  assert.deepEqual(resizedHeights('tasks', 300, { ...now, map: 260 }, true), { map: 200, tasks: 270, activity: 90, terminal: null });
+  assert.deepEqual(resizedHeights('activity', 190, { ...now, map: 300, tasks: 34 }, false), { map: 200, tasks: 34, activity: 190, terminal: null });
+  assert.deepEqual(resizedHeights('activity', 190, { ...now, terminal: 150 }, true), { map: 200, tasks: 210, activity: 120, terminal: 120 });
+  assert.deepEqual(resizedHeights('tasks', 160, { ...now, terminal: 150 }, true), { map: 200, tasks: 160, activity: 90, terminal: 200 });
+  assert.deepEqual(resizedHeights('activity', 90, { ...now, activity: 190 }, true), { map: 300, tasks: 210, activity: 90, terminal: null });
+});
+
+test('what a drag saved fits again as it was on the page', () => {
+  restore({ version: 1, workspaces: [], teamSizes: { tasks: 210 } });
+  const before = { map: 200, tasks: 210, activity: 90, terminal: null };
+  keepResize('activity', before, resizedHeights('activity', 190, before, true));
+  assert.deepEqual(fittedHeights(savedSizes(), page(500)), { tasks: 110, activity: 190 });
+});
+
+test('too little room with usual heights: every visible part gets one', () => {
+  assert.deepEqual(fittedHeights({}, page(400)), {});
+  assert.deepEqual(fittedHeights({}, page(150)), { activity: 90, tasks: 60, map: 0 });
+  assert.deepEqual(fittedHeights({}, page(360, { terminal: true })), { activity: 90, tasks: 110, terminal: 120, map: 40 });
+  assert.deepEqual(fittedHeights({}, page(250, { terminal: true, tasksOpen: false })), { activity: 90, terminal: 120, map: 40 });
+});
+
 test('too little room: Tasks gives way before Activity, nothing below 0', () => {
   const wanted = { tasks: 300, activity: 200 };
-  assert.deepEqual(fittedHeights(wanted, page(300)), { tasks: 110, activity: 90 });
-  assert.deepEqual(fittedHeights(wanted, page(150)), { tasks: 60, activity: 90 });
-  assert.deepEqual(fittedHeights(wanted, page(-20)), { tasks: 0, activity: 0 });
+  assert.deepEqual(fittedHeights(wanted, page(300)), { tasks: 110, activity: 90, map: 100 });
+  assert.deepEqual(fittedHeights(wanted, page(150)), { tasks: 60, activity: 90, map: 0 });
+  assert.deepEqual(fittedHeights(wanted, page(-20)), { tasks: 0, activity: 0, map: 0 });
 });
 
 test('heights are kept, and double-click forgets one', () => {
   restore({ version: 1, workspaces: [] });
   assert.deepEqual(savedSizes(), {});
-  keepSize('tasks', 180.4);
-  keepSize('activity', 120);
+  const now = { map: 400, tasks: 150, activity: 100, terminal: null };
+  keepResize('tasks', now, { ...now, tasks: 180.4 });
+  keepResize('activity', now, { ...now, activity: 120 });
   usualSize('activity');
   assert.deepEqual(state.teamSizes, { tasks: 180 });
 });

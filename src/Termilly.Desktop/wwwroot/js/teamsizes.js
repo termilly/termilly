@@ -42,26 +42,70 @@ export function mostHeight(part, now, tasksOpen) {
 export const heldHeight = (part, height, most) => Math.round(Math.max(TEAM_LEAST[part], Math.min(most, height)));
 
 /**
- * The saved heights as they fit in the room there is now, for the open parts that have one; the saved ones stay as they
- * are, so a larger window brings them back. Tasks gets its height before Activity does. When even the least heights
- * don't fit, the Map gives way first, then the terminals, then Tasks, and Activity last; nothing goes below 0.
+ * The parts' heights after one is dragged to a height: what it grows by comes from the terminals when shown, else (for
+ * Activity) from Tasks when open and then the Map, none going below its least. What it shrinks by goes to the terminals,
+ * else to the Map.
+ * @param {SizedPart} part
+ * @param {number} height
+ * @param {PartHeights} now
+ * @param {boolean} tasksOpen
+ * @returns {PartHeights}
+ */
+export function resizedHeights(part, height, now, tasksOpen) {
+  const most = mostHeight(part, now, tasksOpen);
+  const after = { ...now, [part]: Math.min(most, heldHeight(part, height, most)) };
+  const taker = now.terminal !== null ? TEAM_PART.terminal : TEAM_PART.map;
+  let delta = after[part] - now[part];
+  if (delta <= 0) return { ...after, [taker]: (now[taker] ?? 0) - delta };
+  const tasksGive = taker === TEAM_PART.map && part === TEAM_PART.activity && tasksOpen;
+  for (const donor of tasksGive ? [TEAM_PART.tasks, taker] : [taker]) {
+    const has = now[donor] ?? 0;
+    const given = Math.min(delta, over(has, TEAM_LEAST[donor]));
+    after[donor] = has - given;
+    delta -= given;
+  }
+  return after;
+}
+
+/**
+ * The least heights of the visible parts, in a room too small for all of them: the Map gives way first, then the
+ * terminals, then Tasks, and Activity last; nothing goes below 0.
+ * @param {PageRoom} page
+ */
+function squeezedHeights(page) {
+  let left = Math.max(0, page.room);
+  /** @type {Partial<Record<keyof typeof TEAM_PART, number>>} */
+  const heights = {};
+  const visible = /** @type {const} */ ([[TEAM_PART.activity, page.activityOpen], [TEAM_PART.tasks, page.tasksOpen], [TEAM_PART.terminal, page.terminal], [TEAM_PART.map, true]]);
+  for (const [part, shown] of visible) {
+    if (!shown) continue;
+    heights[part] = Math.round(Math.min(left, TEAM_LEAST[part]));
+    left -= heights[part];
+  }
+  return heights;
+}
+
+/**
+ * The heights to set in the room there is now. Normally those of the open parts with a saved height, Tasks served before
+ * Activity; the rest are the stylesheet's. When even the least heights don't fit, every visible part's. The saved
+ * heights stay as they are, so a larger window brings them back.
  * @param {{ tasks?: number, activity?: number }} wanted
  * @param {PageRoom} page
- * @returns {{ tasks?: number, activity?: number }}
+ * @returns {Partial<Record<keyof typeof TEAM_PART, number>>}
  */
 export function fittedHeights(wanted, page) {
-  const activityLeast = page.activityOpen ? Math.min(TEAM_LEAST.activity, Math.max(0, page.room)) : 0;
-  const tasksLeast = page.tasksOpen ? Math.min(TEAM_LEAST.tasks, Math.max(0, page.room - activityLeast)) : 0;
-  const others = TEAM_LEAST.map + (page.terminal ? TEAM_LEAST.terminal : 0);
-  let spare = Math.max(0, page.room - activityLeast - tasksLeast - others);
+  const open = /** @type {SizedPart[]} */ ([page.tasksOpen && TEAM_PART.tasks, page.activityOpen && TEAM_PART.activity].filter(Boolean));
+  const least = open.reduce((sum, part) => sum + TEAM_LEAST[part], TEAM_LEAST.map + (page.terminal ? TEAM_LEAST.terminal : 0));
+  if (page.room < least) return squeezedHeights(page);
+  let spare = page.room - least;
   /** @type {{ tasks?: number, activity?: number }} */
   const fitted = {};
-  for (const [part, open, least] of /** @type {const} */ ([[TEAM_PART.tasks, page.tasksOpen, tasksLeast], [TEAM_PART.activity, page.activityOpen, activityLeast]])) {
+  for (const part of open) {
     const height = wanted[part];
-    if (!open || height === undefined) continue;
+    if (height === undefined) continue;
     const extra = Math.min(spare, over(height, TEAM_LEAST[part]));
     spare -= extra;
-    fitted[part] = Math.round(least + extra);
+    fitted[part] = Math.round(TEAM_LEAST[part] + extra);
   }
   return fitted;
 }
@@ -69,9 +113,18 @@ export function fittedHeights(wanted, page) {
 /** The heights you dragged, for every run. @returns {{ tasks?: number, activity?: number }} */
 export const savedSizes = () => state.teamSizes;
 
-/** @param {SizedPart} part @param {number} height */
-export function keepSize(part, height) {
-  state.teamSizes[part] = Math.round(height);
+/**
+ * Saves a drag: the dragged part's height, and that of a part with a saved height that gave it room, so fitting them
+ * again gives what's on the page.
+ * @param {SizedPart} dragged
+ * @param {PartHeights} before
+ * @param {PartHeights} after from resizedHeights
+ */
+export function keepResize(dragged, before, after) {
+  for (const part of /** @type {const} */ ([TEAM_PART.tasks, TEAM_PART.activity])) {
+    const gave = state.teamSizes[part] !== undefined && after[part] !== before[part];
+    if (part === dragged || gave) state.teamSizes[part] = Math.round(after[part]);
+  }
   persist();
 }
 
