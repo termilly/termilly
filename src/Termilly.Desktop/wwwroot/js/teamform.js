@@ -12,9 +12,10 @@ import { TEAM_ROLE, TEAM_AGENT, TEAM_STARTS } from './constants.js';
 import { teams, saveTeam, deleteTeam, TEAM_ID } from './teamstate.js';
 import { noteTeamChange, TEAM_CHANGE } from './teamnotes.js';
 import { teamDraft } from './teamdraft.js';
+import { sameTeam, copyOfBuiltIn } from './teamcopy.js';
 import { CLAUDE_MODELS, CLAUDE_DEFAULT_ALIAS, DEFAULT_MODEL_LABEL, claudeModelName, keptModelChoices } from './agentmodels.js';
 import { codexModels } from './codexmodels.js';
-import { showInstructionsOf, closeInstructions, removedRow, isOpen, instructionsCell, editorHtml, typeInstructions, changedRole, clickInstructions } from './teaminstructions.js';
+import { showInstructionsOf, closeInstructions, moveInstructions, removedRow, isOpen, instructionsCell, editorHtml, typeInstructions, changedRole, clickInstructions } from './teaminstructions.js';
 import { TEAM_AGENT_LOOK, splitsIntoTasks } from './teamviews.js';
 
 /** When each role starts by default, when it's added. @type {Readonly<Record<string, string>>} */
@@ -261,6 +262,54 @@ export function inputForm(target) {
   else if (target.dataset.tmNum) editing[/** @type {'buildersAtOnce' | 'costLimit' | 'sleepAfterMinutes'} */ (target.dataset.tmNum)] = Math.max(0, Number(value) || 0);
 }
 
+/** Copies of built-in teams being written: their names, by id. @type {Map<string, string>} */
+const copying = new Map();
+
+/** Saves the team shown. A changed built-in one is saved as your copy, shown in its place; unchanged, nothing is written (false). */
+function save() {
+  // A copy still being written isn't sent again: a first write that failed would undo a second that worked.
+  if (!editing || copying.has(editing.id)) return false;
+  editing.buildersAtOnce = Math.max(1, editing.buildersAtOnce);
+  const from = teams.list.find(t => t.id === editing?.id);
+  const builtIn = from?.builtIn ? from : null;
+  if (builtIn && sameTeam(editing, builtIn)) {
+    draft.reset(false);
+    return false;
+  }
+  const typedName = editing.name;
+  if (builtIn) {
+    editing = copyOfBuiltIn(editing, builtIn, [...teams.list.map(t => t.name), ...copying.values()], newId(TEAM_ID));
+    moveInstructions(editing.id);
+    copying.set(editing.id, editing.name);
+  }
+  const { id, name } = editing;
+  const change = from && !builtIn ? TEAM_CHANGE.saved : TEAM_CHANGE.added;
+  // Not waited for, so the form draws now. Once written, the teams are read again as when nothing is left to save.
+  const answered = draft.saving();
+  void noteTeamChange(saveTeam({ ...editing, builtIn: false }), change, name, NOTES).then(written => {
+    copying.delete(id);
+    const reread = answered(written);
+    const undone = !written && builtIn !== null;
+    if (undone) backToBuiltIn(builtIn, id, name, typedName);
+    if (reread || undone) emit(EVENTS.teams);
+  });
+  saved = true; // it stays shown as it was saved, till the host's teams come back with it
+  return true;
+}
+
+/**
+ * A copy that couldn't be written: the form is the built-in team's again, with your changes, so Save makes the copy anew.
+ * @param {import('./teamstate.js').TeamDefinition} builtIn
+ * @param {string} copyId
+ * @param {string} copyName
+ * @param {string} typedName
+ */
+function backToBuiltIn(builtIn, copyId, copyName, typedName) {
+  if (editing?.id !== copyId) return;
+  Object.assign(editing, { id: builtIn.id, builtIn: true, name: editing.name === copyName ? typedName : editing.name });
+  moveInstructions(builtIn.id);
+}
+
 /**
  * A click in the form: a switch, Start from, a member added or removed, Duplicate, Save, Cancel or Delete. Returns
  * whether it changed something to draw (a click into a field doesn't, so its caret stays).
@@ -314,15 +363,7 @@ async function clickedForm(target) {
       showToast({ text: 'A team needs a builder', state: TOAST.failed });
       return false;
     }
-    editing.buildersAtOnce = Math.max(1, editing.buildersAtOnce);
-    const { id, name } = editing;
-    const change = teams.list.some(t => t.id === id) ? TEAM_CHANGE.saved : TEAM_CHANGE.added;
-    // Not waited for, so the form draws now. Once written, the teams are read again as when nothing is left to save.
-    const answered = draft.saving();
-    void noteTeamChange(saveTeam({ ...editing, builtIn: false }), change, name, NOTES).then(written => {
-      if (answered(written)) emit(EVENTS.teams);
-    });
-    saved = true; // it stays shown as it was saved, till the host's teams come back with it
+    return save();
   } else if (target.closest('[data-tm-delete]')) {
     const { id, name } = editing; // the team asked about, whatever is shown once the question is answered
     if (!await confirmDialog({ title: `Delete ${name}?`, body: 'Runs that used it keep going.', confirm: 'Delete team' })) return false;
