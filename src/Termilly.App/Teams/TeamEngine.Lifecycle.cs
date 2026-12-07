@@ -84,9 +84,14 @@ internal sealed partial class TeamEngine
 
     private void CloseTerminals(TeamRun run)
     {
-        foreach (var member in run.Members.Where(m => m.Pane is not null))
+        foreach (var member in run.Members)
         {
-            terminals.Close(member.Pane!);
+            member.Launch = null; // one still opening is closed when it comes back
+            if (member.Pane is null)
+            {
+                continue;
+            }
+            terminals.Close(member.Pane);
             member.Pane = null;
             member.State = MemberStates.Off;
         }
