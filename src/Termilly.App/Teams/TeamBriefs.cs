@@ -30,7 +30,8 @@ internal static class TeamBriefs
 
     /// <summary>
     /// Termilly's part of a role's brief as the instructions editor shows it, read only: the same text a member with
-    /// your instructions gets, with words in place of what differs from run to run.
+    /// your instructions gets, with words in place of what differs from run to run. Lines a brief has only sometimes
+    /// (details, answers, what came back) are all there.
     /// </summary>
     public static string TermillyPart(string role)
     {
@@ -39,8 +40,19 @@ internal static class TeamBriefs
             Team = new TeamDefinition("", "the team's name", [], new TeamAsks(), 0, 0, 0),
             Goal = "the run's goal",
             Folder = "the run's folder",
+            PlanQuestions = [new PlanQuestion("each question on the plan?", [], "") { Answer = "your answer" }],
         };
-        var task = new RunTask { Title = "the task", Branch = "the branch", Commit = "the commit", Summary = "the builder's summary" };
+        var task = new RunTask
+        {
+            Title = "the task",
+            Details = "the task's details",
+            DoneWhen = "how it's checked",
+            Branch = "the branch",
+            Commit = "the commit",
+            Summary = "the builder's summary",
+            Findings = "the review's findings",
+            Answers = ["each question asked on the task, with its answer"],
+        };
         // A task's number is an int, so the one no task has is put into words afterwards.
         return Part(role, run, task, edited: true).Replace($"#{task.Number}", "#N", StringComparison.Ordinal);
     }

@@ -23,11 +23,12 @@ public sealed class TeamSaveAnswerTests : IDisposable
     public void Dispose() => Directory.Delete(_dir, recursive: true);
 
     /// <summary>The handler over teams.json at <paramref name="path"/>; a run's parts aren't reached by saves and deletes.</summary>
-    private void Start(string path)
+    private void Start(string path, TeamDefaults? defaults = null)
     {
-        var teams = new TeamDefinitionsFile(path, TeamDefaults.Ours);
+        defaults ??= TeamDefaults.Ours;
+        var teams = new TeamDefinitionsFile(path, defaults);
         var engine = new TeamEngine(teams, new NoRuns(), null!, null!, null!, null!, TimeProvider.System, null!, null!, null!, TeamDefaults.Ours);
-        new TeamsHandler(new PageChannel(_sink), engine, teams, TeamDefaults.Ours).Register(_router);
+        new TeamsHandler(new PageChannel(_sink), engine, teams, defaults).Register(_router);
     }
 
     /// <summary>A teams.json that can't be written: its folder is a file.</summary>
@@ -45,6 +46,9 @@ public sealed class TeamSaveAnswerTests : IDisposable
         id, name = "Docs", members = new[] { new { role = TeamRoles.Builder, agent = TeamAgents.Claude, model = "", starts = TeamStarts.PerTask } },
         asks = new { plan = true, land = true, goal = true }, buildersAtOnce = 1, costLimit = 0, sleepAfterMinutes = 0,
     };
+
+    private JsonElement State() => _sink.Sent.Select(json => JsonElement.Parse(json))
+        .Single(m => m.GetProperty(HostMessage.TypeProperty).GetString() == ToPage.TeamsState.Type);
 
     /// <summary>The page's answer to the request: its error, null when written.</summary>
     private string? Answer()
@@ -79,13 +83,32 @@ public sealed class TeamSaveAnswerTests : IDisposable
         Page(new { type = FromPage.TeamSave.Type, requestId = RequestId, team });
 
         Assert.DoesNotContain(ours, File.ReadAllText(path));
-        var state = _sink.Sent.Select(json => JsonElement.Parse(json))
-            .Single(m => m.GetProperty(HostMessage.TypeProperty).GetString() == ToPage.TeamsState.Type);
-        var builder = state.GetProperty("roles").EnumerateArray().Single(r => r.GetProperty("role").GetString() == TeamRoles.Builder);
-        Assert.Equal(ours, builder.GetProperty("current").GetProperty("text").GetString());
-        Assert.Equal(1, builder.GetProperty("current").GetProperty("version").GetInt32());
-        Assert.Equal(0, builder.GetProperty("earlier").GetArrayLength());
-        Assert.Equal(TeamBriefs.TermillyPart(TeamRoles.Builder), builder.GetProperty("termilly").GetString());
+        var state = State();
+        var roles = state.GetProperty("roles").EnumerateArray().ToList();
+        Assert.Equal(TeamRoles.All, roles.Select(r => r.GetProperty("role").GetString()));
+        Assert.All(roles, r =>
+        {
+            var role = r.GetProperty("role").GetString()!;
+            var current = TeamDefaults.Ours.Latest(role);
+            Assert.Equal(current, r.GetProperty("current").Deserialize<RoleDefault>(PageChannel.Json));
+            Assert.Equal(0, r.GetProperty("earlier").GetArrayLength());
+            Assert.Equal(TeamBriefs.TermillyPart(role), r.GetProperty("termilly").GetString());
+        });
+    }
+
+    [Fact]
+    public void The_pages_teams_come_with_earlier_defaults_and_their_releases()
+    {
+        var versions = TeamRoles.All.ToDictionary(r => r, _ => (IReadOnlyList<RoleDefault>)[new(1, "1.11.0", "Old."), new(2, "1.12.0", "New.")]);
+        Start(Path.Combine(_dir, TeamDefinitionsFile.FileName), new TeamDefaults(versions));
+
+        Page(new { type = FromPage.TeamDelete.Type, requestId = RequestId, id = BuiltInTeams.QuickFixId });
+
+        Assert.All(State().GetProperty("roles").EnumerateArray(), r =>
+        {
+            Assert.Equal("""{"version":2,"release":"1.12.0","text":"New."}""", r.GetProperty("current").GetRawText());
+            Assert.Equal("""[{"version":1,"release":"1.11.0","text":"Old."}]""", r.GetProperty("earlier").GetRawText());
+        });
     }
 
     [Fact]

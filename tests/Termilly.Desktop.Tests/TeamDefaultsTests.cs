@@ -59,12 +59,20 @@ public sealed class TeamDefaultsTests
             Team = new TeamDefinition("mine", "Mine", [new(role, TeamAgents.Claude, "", TeamStarts.PerTask, Own)], new TeamAsks(), 1, 0, 0),
             Goal = "Export pages",
             Folder = "D:/notes",
+            PlanQuestions = [new PlanQuestion("Which format?", [], "") { Answer = "Markdown" }],
         };
-        var task = new RunTask { Number = 7, Title = "Add the button", Branch = "team/x-7", Commit = "abc123", Summary = "Added it" };
+        var task = new RunTask
+        {
+            Number = 7, Title = "Add the button", Details = "Beside Save", DoneWhen = "A test passes", Branch = "team/x-7", Commit = "abc123",
+            Summary = "Added it", Findings = "No test", Answers = ["Which icon? The arrow"],
+        };
 
         var real = TeamBriefs.For(TeamDefaults.Ours, run, new RunMember { Role = role }, task);
         var shown = TeamBriefs.TermillyPart(role)
             .Replace("the team's name", run.Team.Name).Replace("the run's goal", run.Goal).Replace("the run's folder", run.Folder)
+            .Replace("the task's details", task.Details).Replace("how it's checked", task.DoneWhen)
+            .Replace("each question on the plan? your answer", "Which format? Markdown").Replace("the review's findings", task.Findings)
+            .Replace("each question asked on the task, with its answer", task.Answers[0])
             .Replace("#N", "#7").Replace("the builder's summary", task.Summary).Replace("the task\"", task.Title + "\"")
             .Replace(": the task" + Environment.NewLine, ": " + task.Title + Environment.NewLine)
             .Replace("branch the branch", "branch " + task.Branch).Replace("commit the commit on", "commit " + task.Commit + " on");
