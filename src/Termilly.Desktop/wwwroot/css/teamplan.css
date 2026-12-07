@@ -24,7 +24,7 @@
 .tm-ptask-head b { font-weight: 600; }
 .tm-pafter { padding: 0 7px; border-radius: 9px; background: var(--raised-2, var(--raised)); color: var(--muted); font-size: 11px; white-space: nowrap; }
 .tm-pafter.first { color: var(--ok); }
-.tm-prole { margin-left: auto; color: var(--muted); font-size: 11.5px; }
+.tm-prole { display: inline-flex; align-items: center; gap: 5px; margin-left: auto; color: var(--muted); font-size: 11.5px; }
 .tm-pdid, .tm-pdone, .tm-pfiles { margin: 3px 0 0 30px; }
 .tm-pdid { color: var(--text); font-size: 12.5px; line-height: 1.45; }
 .tm-pdone, .tm-pfiles { display: flex; align-items: flex-start; gap: 6px; color: var(--muted); font-size: 12px; }

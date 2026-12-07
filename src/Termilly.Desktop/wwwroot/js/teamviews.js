@@ -6,6 +6,7 @@
 import { escapeHtml, badgeHtml, BADGE_SIZE, ICONS } from './ui.js';
 import { TEAM_ROLE, TEAM_TASK_STATE, MEMBER_STATE, TEAM_MESSAGE, TEAM_PARTY, TEAM_AGENT, AGENT_KIND, PROFILE_ICON, RUN_STATE } from './constants.js';
 import { places, routes, trip, hubOf, PLACE } from './teammap.js';
+import { afterText, isReview } from './teamwho.js';
 import { TEAM_ICON } from './teamicon.js';
 
 /** The colour of each kind of message, as the mockups have them. @type {Readonly<Record<string, string>>} */
@@ -19,6 +20,8 @@ const CARD_MAX_PX = 190;
 const CARD_GAP_PX = 10;
 /** From a card's middle to its lower edge (px): where a review's bracket starts under the row. */
 const CARD_HALF_PX = 30;
+/** A review's bracket under the row (css/teams.css: .tm-bracket). */
+const BRACKET_PX = 18;
 /** The fewest cards a row is sized for: one or two members don't get cards as wide as the Map. */
 const ROW_AT_LEAST = 2;
 /** What a member's card says it does, when its hook hasn't said more. */
@@ -107,9 +110,11 @@ const reviewText = review => `reviewing #${escapeHtml(String(review.task))}`;
 
 /**
  * A review between two members that aren't neighbours: a bracket under the row, naming the task.
+ * Each further one reaches lower, so two reviewers' brackets and their words don't lie on each other.
  * @param {import('./teammap.js').Review} review
+ * @param {number} deeper how many brackets are drawn before it
  */
-const bracketHtml = review => `<div class="tm-bracket" style="left:${pct(review.left)};width:${pct(review.right - review.left)};top:calc(${pct(PLACE.row)} + ${CARD_HALF_PX}px)"><span>${reviewText(review)}</span></div>`;
+const bracketHtml = (review, deeper) => `<div class="tm-bracket" style="left:${pct(review.left)};width:${pct(review.right - review.left)};top:calc(${pct(PLACE.row)} + ${CARD_HALF_PX}px)${deeper ? `;height:${(deeper + 1) * BRACKET_PX}px` : ''}"><span>${reviewText(review)}</span></div>`;
 
 /**
  * A review between neighbours is a line between their cards (js/teammap.js); this names its task over the line.
@@ -242,8 +247,9 @@ export function drawLine(el, run) {
   const columns = STAGES.map(stage => {
     const tasks = run.tasks.filter(t => stage.states.includes(t.state));
     const cards = tasks.map(t => {
-      const member = run.members.find(m => m.id === t.member);
-      const waits = t.after.length && t.state === TEAM_TASK_STATE.planned ? `<span class="tm-wait">after ${t.after.map(n => `#${n}`).join(', ')}</span>` : '';
+      // A specialist's review has no member of its own on it: the specialist is named all the same.
+      const member = run.members.find(m => m.id === t.member || (m.specialist && isReview(t) && m.name === t.who));
+      const waits = t.after.length && t.state === TEAM_TASK_STATE.planned ? `<span class="tm-wait">${afterText(t)}</span>` : '';
       return `<div class="tm-task s-${t.state}"><div class="tm-task-title"><span class="tm-tnum">#${t.number}</span> ${escapeHtml(t.title)}</div>
         <div class="tm-task-who">${member ? `${agentBadge(member.agent)} ${escapeHtml(member.name)}` : escapeHtml(stateWord(t.state))}${waits}</div></div>`;
     }).join('');

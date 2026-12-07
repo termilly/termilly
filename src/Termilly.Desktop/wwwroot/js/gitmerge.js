@@ -105,7 +105,7 @@ function agentButtonHtml(shown) {
  */
 function agentFor(root) {
   const installed = installedAgents();
-  const builder = teamRunAt(root)?.members.find(m => m.role === 'builder')?.agent;
+  const builder = teamRunAt(root)?.members.find(m => m.role === 'builder' && !m.specialist)?.agent;
   if (builder && installed.includes(builder)) return builder;
   const here = [...state.tabs.values()].filter(tab => samePath(lastFolderOf(tab) ?? '', root)).map(runningAgent).find(Boolean);
   if (here && installed.includes(here)) return here;
