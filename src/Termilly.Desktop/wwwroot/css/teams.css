@@ -283,7 +283,9 @@ body.detached-window > .team-page { position: static; border: 0; border-radius: 
 .tm-reply .field { flex: 1; min-width: 0; }
 .tm-viewcard { position: relative; flex: 0 1 340px; min-height: 230px; display: flex; flex-direction: column; overflow: hidden; border-bottom: 1px solid var(--border); }
 .tm-view { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; }
-.tm-canvas { position: relative; flex: 1; min-height: 0; }
+.tm-canvas { position: relative; flex: 1; min-height: 200px; }
+/* The Map keeps its least height under a long goal too: two reviews' brackets fit under the cards only from there. */
+.tm-viewcard:has(.tm-canvas) { min-height: min-content; }
 .tm-intro { flex: none; padding: 8px 12px 6px; min-width: 0; }
 .tm-intro-title { font-weight: 600; overflow-wrap: anywhere; }
 .tm-intro-goal { margin-top: 2px; font-size: 11.5px; color: var(--muted); white-space: pre-wrap; max-height: 6.5em; overflow-y: auto; }

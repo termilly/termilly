@@ -443,6 +443,36 @@ step('on the Map a card hides the routes behind it, and its bar keeps its place 
   assert.ok(Math.min(apart, 1400 - apart) < 60, `drawn again, the bar jumped: ${phases}`);
 });
 
+step('at its least height, under a long goal, the Map shows both review brackets whole, under the cards', async () => {
+  const found = await app.eval(async t => {
+    const { teams } = await t.import('teamstate.js');
+    const { emit, EVENTS } = await t.import('store.js');
+    const run = teams.runs.at(-1);
+    const was = { members: run.members, tasks: run.tasks, planNote: run.planNote };
+    const member = (id, role, state, task) => ({ ...was.members[0], id, name: id, role, state, task, doing: '' });
+    run.members = [member('o', 'orchestrator', 'waiting', null), member('b1', 'builder', 'waiting', 1), member('r1', 'reviewer', 'working', 1),
+      member('b2', 'builder', 'working', 2), member('r2', 'reviewer', 'working', 2)];
+    run.tasks = [1, 2].map(number => ({ ...was.tasks[0], number, member: `b${number}` }));
+    run.planNote = Array(12).fill('A line of the goal').join(String.fromCharCode(10));
+    emit(EVENTS.teams, run);
+    const panel = t.$('.team-page .tm-viewcard');
+    panel.style.flex = '0 1 0px';
+    const box = (/** @type {Element} */ el) => el.getBoundingClientRect();
+    const result = {
+      map: box(t.$('.team-page .tm-canvas')).height, end: box(panel).bottom,
+      cards: Math.max(...t.$$('.team-page .tm-node').map(card => box(card).bottom)),
+      brackets: t.$$('.team-page .tm-bracket').map(el => ({ top: box(el).top, bottom: box(el).bottom })),
+    };
+    panel.style.flex = '';
+    Object.assign(run, was);
+    emit(EVENTS.teams, run);
+    return result;
+  });
+  assert.ok(found.map >= 200, `the Map is lower than its least height: ${JSON.stringify(found)}`);
+  assert.equal(found.brackets.length, 2, JSON.stringify(found));
+  for (const bracket of found.brackets) assert.ok(bracket.top >= found.cards - 1 && bracket.bottom <= found.end, `a bracket is cut or over a card: ${JSON.stringify(found)}`);
+});
+
 step('the Map is an org chart: you beside the Orchestrator on top, the members in a row under it, joined by straight solid routes', async () => {
   const map = await app.eval(t => {
     const middle = (/** @type {Element} */ el) => { const r = el.getBoundingClientRect(); return { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2) }; };
