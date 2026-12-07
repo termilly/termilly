@@ -76,6 +76,7 @@ public sealed partial class TeamEngineTests
     [InlineData("Poet", false, "\"Poet\" can't be given a task. who is one of: Builder, Docs writer.")]
     [InlineData("Checker", false, "\"Checker\" can't be given a task. who is one of: Builder, Docs writer.")]
     [InlineData(Docs, true, "\"Menu\" is a design task, which the Designer does: leave who out.")]
+    [InlineData("Builder", true, "\"Menu\" is a design task, which the Designer does: leave who out.")]
     public void A_who_that_cannot_be_is_refused_and_the_plan_before_it_stays(string who, bool design, string why)
     {
         _teams.Mine.Add(WithSpecialists(2, SpecialistSpec(Docs), SpecialistSpec("Checker", TeamRoles.Reviewer)));
@@ -162,6 +163,8 @@ public sealed partial class TeamEngineTests
     [InlineData("you", TeamRoles.Builder, DocsWay, "\"you\" is a name Termilly uses: give the specialist another.")]
     [InlineData("Reviewer", TeamRoles.Builder, DocsWay, "\"Reviewer\" is a name Termilly uses: give the specialist another.")]
     [InlineData(" docs writer ", TeamRoles.Builder, DocsWay, "Two specialists are called \"docs writer\".")]
+    [InlineData("b1", TeamRoles.Builder, DocsWay, "\"b1\" is a name Termilly uses: give the specialist another.")]
+    [InlineData("S2", TeamRoles.Builder, DocsWay, "\"S2\" is a name Termilly uses: give the specialist another.")]
     [InlineData("Poet", TeamRoles.Designer, DocsWay, "Poet works as a Builder or a Reviewer.")]
     [InlineData("Poet", TeamRoles.Builder, " ", "Poet needs instructions.")]
     public void A_specialist_that_cannot_be_saved_is_refused_saying_which(string name, string role, string instructions, string why)

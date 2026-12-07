@@ -33,7 +33,7 @@ internal static partial class Specialists
         {
             throw new TeamRuleException("A specialist needs a name.");
         }
-        if (Taken.Contains(name, StringComparer.OrdinalIgnoreCase) || NumberedBuilder().IsMatch(name))
+        if (Taken.Contains(name, StringComparer.OrdinalIgnoreCase) || NumberedBuilder().IsMatch(name) || MemberId().IsMatch(name))
         {
             throw new TeamRuleException($"\"{name}\" is a name Termilly uses: give the specialist another.");
         }
@@ -54,4 +54,8 @@ internal static partial class Specialists
 
     [GeneratedRegex(@"^builder\s*\d+$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex NumberedBuilder();
+
+    /// <summary>A builder's or specialist's id in a run ("b1", "s2"): a message can be sent to an id as to a name.</summary>
+    [GeneratedRegex(@"^[bs]d+$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex MemberId();
 }

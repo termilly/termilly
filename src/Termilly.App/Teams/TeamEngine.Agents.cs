@@ -117,13 +117,13 @@ internal sealed partial class TeamEngine
     private static string? SpecialistFor(TeamRun run, PlannedTask task)
     {
         var who = task.Who.Trim();
+        if (who.Length > 0 && task.Design)
+        {
+            throw new TeamRuleException($"\"{task.Title}\" is a design task, which the Designer does: leave who out.");
+        }
         if (who.Length == 0 || string.Equals(who, TeamRoles.Builder, StringComparison.OrdinalIgnoreCase))
         {
             return null;
-        }
-        if (task.Design)
-        {
-            throw new TeamRuleException($"\"{task.Title}\" is a design task, which the Designer does: leave who out.");
         }
         var builders = run.Members.Where(m => m.Specialist && m.Role == TeamRoles.Builder).Select(m => m.Name).ToList();
         return builders.FirstOrDefault(n => string.Equals(n, who, StringComparison.OrdinalIgnoreCase))
