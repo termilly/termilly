@@ -215,7 +215,7 @@
   border-radius: 4px;
   color: transparent;
 }
-.check.on { border-color: var(--accent); background: var(--accent); color: var(--on-accent); }
+.check.on, input:checked + .check { border-color: var(--accent); background: var(--accent); color: var(--on-accent); }
 .check svg { width: 10px; height: 10px; stroke-width: 2.2; }
 
 /* ---- Modal dialogs ---- */

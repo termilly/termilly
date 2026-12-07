@@ -11,7 +11,8 @@ import { ISSUE_ITEM, issues, loadIssues, cantLoadIssues, issueBarHtml, issuePage
 import { forgetIssue, issueClicked } from './gitissueview.js';
 import { whyNoGitHub } from './github.js';
 import { LOCAL_ITEM, local, loadLocal, localClicked } from './gitlocal.js';
-import { WORKTREE_ITEM, worktreeClicked, openPrune } from './gitcleanup.js';
+import { WORKTREE_ITEM, worktreeClicked } from './gitcleanup.js';
+import { openPrune } from './gitprune.js';
 import { gw, ui, ask, repoNow, GIT_TAB } from './gitwindowstate.js';
 import { els, isOpen, showNothing } from './gitwindowparts.js';
 import { issueContext, localContext } from './gitcontexts.js';

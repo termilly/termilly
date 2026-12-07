@@ -34,6 +34,12 @@ const THIS_YEAR = { day: 'numeric', month: 'short' };
 /** @type {Intl.DateTimeFormatOptions} */
 const OTHER_YEAR = { day: 'numeric', month: 'short', year: 'numeric' };
 
+/** A day as a date, with its year unless it's this one. @param {number} at milliseconds since 1970 */
+export function dayText(at) {
+  const d = new Date(at);
+  return d.toLocaleDateString(undefined, d.getFullYear() === new Date().getFullYear() ? THIS_YEAR : OTHER_YEAR);
+}
+
 /**
  * A function that runs `fn` once `ms` after the last call to it, with that call's arguments: for work that follows
  * a burst of changes (saving, refreshing) and only needs to happen once at the end.
@@ -67,8 +73,7 @@ export function timeAgo(at, { days = true } = {}) {
   if (!days) return new Date(at).toLocaleDateString();
   if (s < 2 * DAY_S) return 'yesterday';
   if (s < WEEK_DAYS * DAY_S) return `${Math.round(s / DAY_S)} days ago`;
-  const d = new Date(at);
-  return d.toLocaleDateString(undefined, d.getFullYear() === new Date().getFullYear() ? THIS_YEAR : OTHER_YEAR);
+  return dayText(at);
 }
 
 /**
