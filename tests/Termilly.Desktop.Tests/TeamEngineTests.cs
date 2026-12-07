@@ -221,7 +221,7 @@ public sealed partial class TeamEngineTests
 
     private readonly Teams _teams = new();
 
-    public TeamEngineTests() => _engine = new TeamEngine(_teams, _runs, _terms, _git, _view, _todo, _clock, _finish, _background, _files);
+    public TeamEngineTests() => _engine = new TeamEngine(_teams, _runs, _terms, _git, _view, _todo, _clock, _finish, _background, _files, TeamDefaults.Ours);
 
     private TeamRun Start(string team = BuiltInTeams.FullId) =>
         _engine.Start(new RunStart(team, "Notepad pages can be saved as Markdown files", "D:/repo", "", "npm run check", Show: false, new RunTodo("todo1", "w1")));

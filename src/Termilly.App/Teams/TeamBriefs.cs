@@ -13,13 +13,18 @@ internal static class TeamBriefs
     private const string Tools = "Termilly's team tools (MCP server \"termilly\")";
 
     /// <summary>
-    /// What a member is told when it starts on what it has now: the team's house rules, its instructions when you wrote
-    /// them, then Termilly's part.
+    /// What a member is told when it starts on what it has now: the team's house rules, its instructions (yours, or our
+    /// default once it's newer than the one today's sentences hold), then Termilly's part.
     /// </summary>
-    public static string For(TeamRun run, RunMember member, RunTask? task)
+    public static string For(TeamDefaults defaults, TeamRun run, RunMember member, RunTask? task)
     {
         var own = run.Team.Members.FirstOrDefault(s => s.Role == member.Role)?.Instructions;
-        var edited = !string.IsNullOrWhiteSpace(own);
+        if (string.IsNullOrWhiteSpace(own))
+        {
+            var ours = defaults.Latest(member.Role);
+            own = ours.Version > TeamDefaults.InBriefVersion ? ours.Text : null;
+        }
+        var edited = own is not null;
         var termilly = (member.Role, task) switch
         {
             (TeamRoles.Reviewer, { } t) => Reviewer(run, t, edited),

@@ -100,7 +100,7 @@ internal sealed partial class TeamEngine
             }
             member.Session = null;
             member.Cost = 0; // a fresh session's cost starts at nothing
-            Launch(run, member, task.Folder, TeamBriefs.For(run, member, task));
+            Launch(run, member, task.Folder, TeamBriefs.For(defaults, run, member, task));
         }
     }
 
@@ -190,7 +190,7 @@ internal sealed partial class TeamEngine
         {
             var task = member.Task is { } n ? run.Tasks.FirstOrDefault(t => t.Number == n) : null;
             // With no session to resume, a new one needs its brief first.
-            var brief = $"{TeamBriefs.For(run, member, task)}\n\n{text}";
+            var brief = $"{TeamBriefs.For(defaults, run, member, task)}\n\n{text}";
             Open(run, member, task?.Folder ?? run.Folder, prompt: member.Session is null ? brief : text, brief);
             return;
         }
@@ -233,7 +233,7 @@ internal sealed partial class TeamEngine
         reviewer.Session = null;
         reviewer.Cost = 0;
         Say(run, TeamParties.Termilly, reviewer.Id, MessageKinds.Review, $"Review #{task.Number}");
-        Launch(run, reviewer, task.Folder ?? run.Folder, TeamBriefs.For(run, reviewer, task));
+        Launch(run, reviewer, task.Folder ?? run.Folder, TeamBriefs.For(defaults, run, reviewer, task));
     }
 
     /// <summary>

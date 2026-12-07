@@ -5,10 +5,14 @@ internal sealed record RoleDefault(int Version, string Release, string Text);
 
 /// <summary>
 /// Our instructions for each role, as the Instructions field shows them. Older versions stay, so an edited copy can be
-/// compared with the one it was made from. A member you didn't edit gets today's brief (TeamBriefs), not this text.
+/// compared with the one it was made from. Version 1 is part of the brief's own sentences (TeamBriefs); a later one is
+/// given to a member you didn't edit as written here.
 /// </summary>
 internal sealed class TeamDefaults(IReadOnlyDictionary<string, IReadOnlyList<RoleDefault>> versions)
 {
+    /// <summary>The version whose meaning TeamBriefs' own sentences carry.</summary>
+    public const int InBriefVersion = 1;
+
     private const string FirstRelease = "1.11.0";
 
     public static TeamDefaults Ours { get; } = new(new Dictionary<string, IReadOnlyList<RoleDefault>>
@@ -23,5 +27,5 @@ internal sealed class TeamDefaults(IReadOnlyDictionary<string, IReadOnlyList<Rol
 
     public RoleDefault? Find(string role, int version) => versions[role].FirstOrDefault(d => d.Version == version);
 
-    private static IReadOnlyList<RoleDefault> First(string text) => [new(1, FirstRelease, text)];
+    private static IReadOnlyList<RoleDefault> First(string text) => [new(InBriefVersion, FirstRelease, text)];
 }

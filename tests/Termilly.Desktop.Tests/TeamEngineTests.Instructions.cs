@@ -58,18 +58,31 @@ public sealed partial class TeamEngineTests
         Gave(run, "reviewer", "p-rev2", Again(ReviewerNow(run)), Again(ReviewerNow(run)));
     }
 
-    [Fact]
-    public void A_resume_keeps_the_team_as_it_was_when_the_run_started()
+    [Theory]
+    [InlineData("", null)]
+    [InlineData(Rules, null)]
+    [InlineData("", Mine)]
+    [InlineData(Rules, Mine)]
+    public void A_resume_keeps_the_team_as_it_was_when_the_run_started(string rules, string? instructions)
     {
-        _teams.Mine.Add(Edited(Rules, Mine));
+        _teams.Mine.Add(Edited(rules, instructions));
         var run = Start(OwnId);
         Opened(run, "p-orch");
+        _engine.ProposePlan("p-orch", [new("Export one page", "A writer", [], false), new("Sketch the menu", "", [], true)], "");
+        _engine.ApprovePlan(run.Id);
+        _engine.MemberOpened(run.Id, "b1", "p-b1");
+        _engine.MemberOpened(run.Id, "designer", "p-des");
+        _engine.Report("p-b1", TeamEngine.Outcomes.Done, "3f9c2d1", "writer", "");
+        _engine.MemberOpened(run.Id, "reviewer", "p-rev");
         _engine.CloseForNow(run.Id);
         _teams.Mine[0] = Edited("Other rules.", "Another way.");
 
         _engine.Resume(run.Id);
 
-        var whole = $"{Expected(Rules, Mine, OrchestratorNow())}\n\n{Back}";
-        Gave(run, "orchestrator", "p-orch2", whole, whole);
+        string Whole(string today) => $"{Expected(rules, instructions, today)}\n\n{Back}";
+        Gave(run, "orchestrator", "p-orch2", Whole(OrchestratorNow()), Whole(OrchestratorNow()));
+        Gave(run, "b1", "p-b1b", Whole(BuilderNow(run)), Whole(BuilderNow(run)));
+        Gave(run, "designer", "p-des2", Whole(DesignerNow(run)), Whole(DesignerNow(run)));
+        Gave(run, "reviewer", "p-rev2", Whole(ReviewerNow(run)), Whole(ReviewerNow(run)));
     }
 }

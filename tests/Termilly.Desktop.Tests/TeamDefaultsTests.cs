@@ -20,6 +20,26 @@ public sealed class TeamDefaultsTests
     }
 
     [Theory]
+    [InlineData(null, "Newer.")]
+    [InlineData("My own way.", "My own way.")]
+    public void A_newer_default_reaches_the_brief_of_a_member_you_did_not_edit(string? instructions, string given)
+    {
+        var defaults = new TeamDefaults(new Dictionary<string, IReadOnlyList<RoleDefault>>
+        {
+            [TeamRoles.Builder] = [new(1, "1.11.0", "Old."), new(2, "1.12.0", "Newer.")],
+        });
+        var run = new TeamRun
+        {
+            Team = new TeamDefinition("mine", "Mine", [new(TeamRoles.Builder, TeamAgents.Claude, "", TeamStarts.PerTask, instructions)], new TeamAsks(), 1, 0, 0),
+        };
+        var task = new RunTask { Number = 1, Title = "Export", Branch = "team/x-1" };
+
+        var brief = TeamBriefs.For(defaults, run, new RunMember { Role = TeamRoles.Builder }, task);
+
+        Assert.Equal(given + Environment.NewLine + TeamBriefs.Builder(run, task, edited: true), brief);
+    }
+
+    [Theory]
     [InlineData(TeamRoles.Orchestrator)]
     [InlineData(TeamRoles.Builder)]
     [InlineData(TeamRoles.Reviewer)]
