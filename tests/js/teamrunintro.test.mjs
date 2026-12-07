@@ -40,7 +40,7 @@ test('the plan read: all its parts and the answers given, nothing to act on but 
   assert.deepEqual([...html.matchAll(/data-tm="([^"]*)"/g)].map(m => m[1]).filter(a => a !== 'fold-text'), ['line']);
   assert.match(html, /data-tm="line">Back to the Line</);
   assert.doesNotMatch(html, /<input|<textarea|tm-plan-foot|Approve|Abort|Suggested/);
-  assert.match(html, /<div class="tm-pfrom">[^]*?From To do</div>/);
+  assert.match(html, /<div class="tm-pfrom">[^]*?From To do<\/div>/);
 });
 
 test('the plan that waits for you is as it was', async () => {
