@@ -69,10 +69,15 @@ function outside(el) {
  */
 const wanted = ({ drag }) => (drag ? { tasks: drag.after.tasks, activity: drag.after.activity } : savedSizes());
 
-/** @param {HTMLElement} el @param {number | undefined} height */
-function setHeight(el, height) {
+/**
+ * @param {HTMLElement} el
+ * @param {number | undefined} height
+ * @param {number} [least] what it keeps at its usual height; without it, the stylesheet's
+ */
+function setHeight(el, height, least) {
   el.style.flex = height === undefined ? '' : `0 0 ${height}px`;
-  el.style.minHeight = height === undefined ? '' : '0';
+  const usual = least === undefined ? '' : `${least}px`;
+  el.style.minHeight = height === undefined ? usual : '0';
   el.classList.toggle('sized', height !== undefined);
 }
 
@@ -94,8 +99,11 @@ function apply(p) {
   const open = isOpen(p);
   const fitted = sizing.sizing ? fittedHeights(wanted(sizing), { room: roomOf(p), terminal: !p.terms.hidden, tasksOpen: open.tasks, activityOpen: open.activity }) : {};
   setHeight(p.card, fitted.map === undefined ? undefined : fitted.map + p.goal.offsetHeight);
-  setHeight(p.tasks, fitted.tasks);
-  setHeight(p.terms, fitted.terminal);
+  // The stylesheet lets parts at their usual height go lower, for a page too short for every least (then fitted has the
+  // Map's height too). With room for them, they keep them.
+  const fits = sizing.sizing && fitted.map === undefined;
+  setHeight(p.tasks, fitted.tasks, fits && open.tasks ? TEAM_LEAST.tasks : undefined);
+  setHeight(p.terms, fitted.terminal, fits && !p.terms.hidden ? TEAM_LEAST.terminal : undefined);
   setHeight(p.activity, fitted.activity);
   for (const [edge, part] of edgesOf(p)) {
     if (edge.hidden) continue;

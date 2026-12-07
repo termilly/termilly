@@ -138,3 +138,13 @@ test('a redraw in the middle of a drag keeps its height, and the drag goes on', 
   drag.end();
   assert.deepEqual(state.teamSizes, { tasks: 330 });
 });
+
+test('parts at their usual height keep their least while there is room for it', () => {
+  const p = page({ terminal: 200 });
+  assert.deepEqual([p.tasks.style.minHeight, p.terms.style.minHeight], ['110px', '120px']);
+  p.tasks.classes.delete('open');
+  fitSizes(p, true);
+  assert.deepEqual([p.tasks.style.minHeight, p.terms.style.minHeight], ['', '120px']);
+  fitSizes(p, false);
+  assert.equal(p.terms.style.minHeight, '');
+});
