@@ -16,13 +16,10 @@ let failed = false;
 const WAIT_MS = 60000;
 const PAGE = '.team-page';
 const FORM = '.set-teams';
-const HOUSE = 'Write every message in plain English.
-Keep sentences short.';
-const BUILDER = 'Keep each file to one line.
-Name files after the task.';
+const HOUSE = 'Write every message in plain English.\nKeep sentences short.';
+const BUILDER = 'Keep each file to one line.\nName files after the task.';
 const WRITER = 'Docs writer';
-const WRITER_TEXT = 'Write for a first-time user.
-One idea per line.';
+const WRITER_TEXT = 'Write for a first-time user.\nOne idea per line.';
 /** A line only Termilly's part of a builder's brief has. */
 const TERMILLY = "don't merge or push";
 const TEAM = 'Build and review (yours)';
