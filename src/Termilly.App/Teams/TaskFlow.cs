@@ -117,8 +117,8 @@ internal static class TaskFlow
         if (approve)
         {
             (row ?? task).Passed = new ReviewPass(task.Commit!, task.Rounds);
-            // A specialist with nothing to add leaves the notes the task has.
-            if (row is null || findings.Length > 0)
+            // With specialists on it, the notes a send back left stay for the others to check.
+            if (!ReviewsOf(run, task).Any())
             {
                 task.Findings = findings;
             }

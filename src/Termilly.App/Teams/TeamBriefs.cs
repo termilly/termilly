@@ -164,9 +164,16 @@ internal static class TeamBriefs
         }
         AppendPlanned(b, run, task);
         var rows = TaskFlow.ReviewsOf(run, task).ToList();
-        foreach (var row in rows.Where(r => r.Who == specialist && r.Details.Length > 0))
+        foreach (var row in rows.Where(r => r.Who == specialist))
         {
-            b.AppendLine(CultureInfo.InvariantCulture, $"What you review it for: {row.Details}");
+            if (row.Details.Length > 0)
+            {
+                b.AppendLine(CultureInfo.InvariantCulture, $"What you review it for: {row.Details}");
+            }
+            if (row.DoneWhen.Length > 0)
+            {
+                b.AppendLine(CultureInfo.InvariantCulture, $"Your review is done when: {row.DoneWhen}");
+            }
         }
         if (!string.IsNullOrWhiteSpace(task.Findings))
         {

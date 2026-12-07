@@ -293,7 +293,9 @@ internal sealed partial class TeamEngine(
         var after = TimeSpan.FromMinutes(run.Team.SleepAfterMinutes);
         foreach (var member in run.Members.Where(m => m is { Pane: not null, State: MemberStates.Waiting, QuietSince: { } q } && now - q >= after && m.Session is not null))
         {
-            var busy = member.Task is { } n && run.Tasks.FirstOrDefault(t => t.Number == n) is { State: TeamTaskStates.Working or TeamTaskStates.Blocked or TeamTaskStates.SentBack };
+            // A review specialist holds its task until its verdict: asleep, nothing would start it again.
+            var busy = member is { Specialist: true, Role: TeamRoles.Reviewer, Task: not null }
+                || (member.Task is { } n && run.Tasks.FirstOrDefault(t => t.Number == n) is { State: TeamTaskStates.Working or TeamTaskStates.Blocked or TeamTaskStates.SentBack });
             // What waits for an idle specialist is for its next task, in a new terminal.
             if (!busy && (IsIdleSpecialist(member) || run.Pending.All(p => p.Member != member.Id)))
             {

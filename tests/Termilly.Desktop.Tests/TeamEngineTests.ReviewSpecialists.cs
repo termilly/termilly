@@ -187,6 +187,33 @@ public sealed partial class TeamEngineTests
         Assert.Equal(2, run.Members.First(m => m.Id == "s1").Task);
     }
 
+    [Fact]
+    public void An_approval_keeps_the_send_back_notes_for_the_specialist_to_check()
+    {
+        var run = Reported();
+        Verdict(run, "reviewer", approve: true);
+        Verdict(run, "s1", approve: false, findings: "Unsafe");
+        _engine.Report("p-b1", TeamEngine.Outcomes.Done, Rebuilt, "fixed", "");
+
+        Verdict(run, "reviewer", approve: true, Rebuilt);
+
+        Assert.Contains($"{Safety}: Unsafe", _terms.Opened[^1].Prompt);
+    }
+
+    [Fact]
+    public void A_quiet_review_specialist_is_not_put_to_sleep()
+    {
+        var run = Reported();
+        Verdict(run, "reviewer", approve: true);
+        _engine.MemberOpened(run.Id, "s1", "p-s1");
+        _engine.AgentState("p-s1", AgentStates.Done, "session-s1", null);
+
+        _clock.Now += TimeSpan.FromMinutes(run.Team.SleepAfterMinutes + 1);
+        _engine.Tick();
+
+        Assert.DoesNotContain("p-s1", _terms.Closed);
+    }
+
     [Theory]
     [InlineData("closed")]
     [InlineData("restart")]
