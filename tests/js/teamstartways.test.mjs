@@ -261,18 +261,15 @@ function listenForStarts() {
   return asked;
 }
 
-test("a click on the + menu's Start a team run starts one in the workspace in front, through the menu's own handler", () => {
+test("a click on the + menu's Team run starts one in the workspace in front, through the menu's own handler", () => {
   resetWorkspace();
   const asked = listenForStarts();
-  const menu = byId['profile-menu'];
-  menu.listeners.click[0]({ target: target({ '[data-new-kind]': { dataset: { newKind: 'agents' } } }) });
   renderNewMenu();
   const html = byId['profile-items'].innerHTML;
-  assert.deepEqual([...html.matchAll(/data-new="(\w+)"/g)].map(m => m[1]), [MAKE.worktree, MAKE.teamRun, MAKE.team]);
-  assert.ok(html.includes('<span class="name">Start a team run<span class="sub-arrow">›</span></span>'));
+  assert.deepEqual([...html.matchAll(/data-new="(\w+)"/g)].map(m => m[1]), [MAKE.worktree, MAKE.teamRun, MAKE.devices]);
 
   // The entry opens a submenu now; its Write a goal is today's start, asked the same way.
-  menu.listeners.click[0]({ target: target({ '[data-new]': { dataset: { new: MAKE.teamRun }, focus() {} } }) });
+  openFlyout();
   assert.deepEqual(asked, []);
   teamRunMenuItems('w1')[0].action();
   assert.deepEqual(asked, ['w1']);
@@ -762,9 +759,8 @@ test('with no saved goal the submenu says so under its heading, and before the h
 
 test('the + menu entry keeps its name and data-new, and says it opens more', () => {
   resetWorkspace();
-  byId['profile-menu'].listeners.click[0]({ target: target({ '[data-new-kind]': { dataset: { newKind: 'agents' } } }) });
   renderNewMenu();
-  assert.match(byId['profile-items'].innerHTML, /data-new="teamRun"[\s\S]*<span class="name">Start a team run<span class="sub-arrow">›<\/span><\/span>/);
+  assert.match(byId['profile-items'].innerHTML, /data-new="teamRun" aria-haspopup="menu">[\s\S]*?<span class="menu-label">Team run<\/span>\s*<span class="new-arrow">›<\/span>/);
 });
 
 test('addFrom opens the Add menu on a source: the file asks first, a task or issue opens its list', async () => {
@@ -805,9 +801,14 @@ function collecting(fn) {
 }
 /** The rows of a submenu made while collecting: its buttons, not its heading or detail lines. */
 const rowsOf = made => made.slice(1).filter(el => String(el.className).startsWith('menu-row'));
-/** An entry of the + menu as a click or key finds it. */
-const teamRunEntry = () => ({ dataset: { new: MAKE.teamRun }, focused: 0, focus() { this.focused++; } });
-const openFlyout = entry => collecting(() => byId['profile-menu'].listeners.click[0]({ target: target({ '[data-new]': entry }) }));
+/** The + menu's find box, counting how often it gets the keys. */
+const findBox = byId['new-find'];
+findBox.focused = 0;
+findBox.focus = () => { findBox.focused++; };
+/** The + menu's Team run row as a click or the pointer finds it, in the list drawn last. */
+const teamRunRow = () => target({ '.new-row': { dataset: { i: /data-i="(\d+)" data-new="teamRun"/.exec(byId['profile-items'].innerHTML)[1] } } });
+/** The menu drawn anew, and its Team run clicked. */
+const openFlyout = () => { findBox.listeners.input[0](); return collecting(() => byId['profile-items'].listeners.click[0]({ target: teamRunRow() })); };
 const rowOf1 = (made, i) => made[1 + i].listeners.click[0];
 
 test('each submenu row, clicked in the real submenu, does what its entry says', () => {
@@ -815,61 +816,72 @@ test('each submenu row, clicked in the real submenu, does what its entry says', 
   savedGoals.loaded = true;
   savedGoals.list = [GOAL];
   const asked = listenForDetails();
-  for (const i of [0, 1, 2, 3, 5]) rowOf1(openFlyout(teamRunEntry()), i)();
+  for (const i of [0, 1, 2, 3, 5]) rowOf1(openFlyout(), i)();
   assert.deepEqual(asked.slice(-5), ['w1', { workspace: 'w1', add: 'file' }, { workspace: 'w1', add: 'todo' }, { workspace: 'w1', add: 'issues' },
     { workspace: 'w1', goal: GOAL }]);
 });
 
-test('Left and Escape close the submenu and give the keys back to Start a team run, the + menu staying open', () => {
+test('Left and Escape close the submenu and give the keys back to the find box, the + menu staying open', () => {
   resetWorkspace();
   byId['profile-menu'].hidden = false;
-  const entry = teamRunEntry();
-  const made = openFlyout(entry);
+  const made = openFlyout();
   assert.ok(isOpen(made[0]));
+  findBox.focused = 0;
   made[0].listeners.keydown[0]({ key: 'ArrowLeft', preventDefault() {} });
-  assert.deepEqual([isOpen(made[0]), entry.focused], [false, 1]);
-  const again = openFlyout(entry);
+  assert.deepEqual([isOpen(made[0]), findBox.focused], [false, 1]);
+  const again = openFlyout();
   closePopover(again[0]); // what Escape does: the top popover closes
-  assert.equal(entry.focused, 2);
+  assert.equal(findBox.focused, 2);
 });
 
-test('one submenu is open at a time, and changing + menu tab closes it', () => {
+test('one submenu is open at a time, a click on its row leaves it open, and typing in the + menu closes it', () => {
   resetWorkspace();
-  const entry = teamRunEntry();
-  const first = openFlyout(entry);
-  const second = openFlyout(entry);
+  const first = openFlyout();
+  const second = openFlyout();
   assert.deepEqual([isOpen(first[0]), isOpen(second[0])], [false, true]);
-  byId['profile-menu'].listeners.click[0]({ target: target({ '[data-new-kind]': { dataset: { newKind: 'terminals' } } }) });
+  assert.deepEqual(collecting(() => byId['profile-items'].listeners.click[0]({ target: teamRunRow() })), []);
+  assert.deepEqual([isOpen(second[0]), rowsOf(second)[0].focused], [true, 1]); // and gets the keys
+  findBox.value = 'team';
+  findBox.listeners.input[0]();
   assert.equal(isOpen(second[0]), false);
-  const third = openFlyout(entry);
-  byId['profile-menu'].listeners.keydown[0]({ key: 'ArrowRight', preventDefault() {}, target: target() });
-  assert.equal(isOpen(third[0]), false);
-  byId['profile-menu'].listeners.click[0]({ target: target({ '[data-new-kind]': { dataset: { newKind: 'agents' } } }) });
+  findBox.value = '';
 });
 
 test('the + menu drawn again (profiles or settings changed) closes the submenu, so no key goes to a button that is gone', () => {
   resetWorkspace();
   byId['profile-menu'].hidden = false;
-  const entry = teamRunEntry();
-  const made = openFlyout(entry);
+  const made = openFlyout();
   assert.ok(isOpen(made[0]));
+  renderNewMenu(); // nothing it shows changed
+  assert.equal(isOpen(made[0]), true);
+  state.profiles = [...state.profiles, { id: 'new', name: 'New', icon: 'cmd' }];
   renderNewMenu();
   assert.equal(isOpen(made[0]), false);
+  state.profiles = state.profiles.slice(0, -1);
 });
 
-test('Right on the entry opens the submenu, not the next kind', () => {
+test('pointing at Team run opens its submenu and leaves the keys in the find box; Right puts them in it', () => {
   resetWorkspace();
-  const entry = teamRunEntry();
-  const made = collecting(() => byId['profile-menu'].listeners.keydown[0]({ key: 'ArrowRight', preventDefault() {}, target: target({ '[data-new="teamRun"]': entry }) }));
-  assert.ok(isOpen(made[0]));
+  findBox.value = 'team run';
+  findBox.selectionStart = findBox.value.length;
+  findBox.listeners.input[0](); // Team run is the best match, so it's picked
+  const pointed = collecting(() => byId['profile-items'].listeners.mousemove.at(-1)({ target: teamRunRow() }));
+  assert.deepEqual([isOpen(pointed[0]), rowsOf(pointed).some(row => row.focused)], [true, false]);
+  const right = { key: 'ArrowRight', prevented: false, preventDefault() { this.prevented = true; } };
+  findBox.selectionStart = 2; // inside what's typed, Right moves the caret
+  findBox.listeners.keydown.at(-1)(right);
+  assert.equal(right.prevented, false);
+  findBox.selectionStart = findBox.value.length;
+  const keyed = collecting(() => findBox.listeners.keydown.at(-1)(right));
+  assert.deepEqual([isOpen(pointed[0]), isOpen(keyed[0]), right.prevented], [false, true, true]);
+  findBox.value = '';
 });
 
 test('saved goals that arrive while the submenu is open replace its Loading, in the one submenu, the keys staying on their row', () => {
   resetWorkspace();
   savedGoals.loaded = false;
   savedGoals.list = [];
-  const entry = teamRunEntry();
-  const first = openFlyout(entry);
+  const first = openFlyout();
   assert.ok(isOpen(first[0]));
   // The keys are on From a GitHub issue (the fourth row) when the goals arrive.
   globalThis.document.activeElement = rowsOf(first)[3];
@@ -880,7 +892,7 @@ test('saved goals that arrive while the submenu is open replace its Loading, in 
     emit(EVENTS.savedGoals);
   });
   assert.deepEqual([isOpen(first[0]), isOpen(later[0])], [false, true]);
-  assert.deepEqual(rowsOf(later).map(row => row.focused), [0, 0, 0, 1, 0]);
+  assert.deepEqual(rowsOf(later).map(row => row.focused), [0, 0, 0, 1, 0, 0]);
   rowOf1(later, 5)();
   assert.deepEqual(asked.at(-1), { workspace: 'w1', goal: GOAL });
   delete globalThis.document.activeElement;
@@ -1069,7 +1081,7 @@ test('the rendered + submenu opens a saved goal as Add does: chips without the c
   Object.assign(teams, { runs: [{ id: 'run9', state: 'running', members: [], inbox: [], todo: { task: 'k1' }, alsoTodo: ['deleted'] }] }); // a team has k1, and still lists a task that is deleted
   savedGoals.loaded = true;
   savedGoals.list = [{ ...GOAL, tasks: ['k2', 'gone', 'k1', 'deleted'], issues: ['o/r#7', 'o/r#9', 'o/r#404'] }];
-  const made = openFlyout(teamRunEntry());
+  const made = openFlyout();
   rowOf1(made, 5)(); // the saved goal, in the rendered submenu
   await settle();
   ANSWERS['github:issue'] = plain;

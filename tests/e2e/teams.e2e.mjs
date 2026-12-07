@@ -140,8 +140,7 @@ step('Start a team run in the + menu opens the start page over the whole termina
     addTasks(workspaceList(state.workspaces.find(w => w.id === state.activeId)), [{ text: 'Write the first file', details: 'In the repository root' }, { text: 'Write the second file' }]);
   });
   await app.click('#new-button');
-  await app.waitFor('#profile-menu .new-kind');
-  await app.click('#profile-menu [data-new-kind="agents"]');
+  await app.waitFor('#profile-menu .new-row');
   await app.click('#profile-menu [data-new="teamRun"]');
   await writeAGoal();
   await app.waitFor(`${PAGE} .tm-start`);
@@ -566,7 +565,6 @@ step('closing a workspace with a run at work asks first, and the run closes for 
   await app.click(`#ws-list .ws-row[data-ws="${first}"]`);
   await app.click(`#ws-list .ws-row[data-ws="${second}"] [data-new-in]`);
   await app.waitFor('#profile-menu .new-where', { text: 'second' });
-  await app.click('#profile-menu [data-new-kind="agents"]');
   await app.click('#profile-menu [data-new="teamRun"]');
   await writeAGoal();
   await app.waitFor(`${PAGE} .tm-start h2`, { text: 'second' });

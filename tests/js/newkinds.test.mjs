@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-const { groupBySource, launcherRows, shortcutDigit, isAgentProfile, sourceOf, KIND, KIND_SOURCES } = await import('../../src/Termilly.Desktop/wwwroot/js/newkinds.js');
+const { groupBySource, launcherRows, newMenuGroups, shortcutDigit, isAgentProfile, sourceOf, KIND, KIND_SOURCES } = await import('../../src/Termilly.Desktop/wwwroot/js/newkinds.js');
 
 const PROFILES = [
   { id: 'pwsh', name: 'PowerShell', icon: 'pwsh' },
@@ -63,4 +63,14 @@ test('Ctrl+Shift+digit goes by a profile\'s place among all of them, up to 9', (
   assert.equal(shortcutDigit(many, many[8]), 9);
   assert.equal(shortcutDigit(many, many[9]), null);
   assert.equal(shortcutDigit(PROFILES, PROFILES[3]), 4);
+});
+
+test('the + menu\'s groups: agents of any source apart, then the shells, SSH hosts, and containers and serial ports', () => {
+  const serial = { id: 'com3', name: 'COM3', icon: 'serial', source: 'serial' };
+  const far = { id: 'far', name: 'claude on mac', icon: 'claude', source: 'ssh' };
+  const groups = newMenuGroups([...PROFILES, serial, far]);
+  assert.deepEqual(ids(groups.agents), ['claude', 'codex', 'far']);
+  assert.deepEqual(ids(groups.terminals), ['pwsh', 'bash', 'cmd', 'ubuntu', 'mine']);
+  assert.deepEqual(ids(groups.ssh), ['optiplex', 'mac']);
+  assert.deepEqual(ids(groups.devices), ['web', 'com3']);
 });

@@ -96,3 +96,16 @@ export function launcherRows(profiles, defaultId) {
     hosts: withFirst(hosts.filter(p => !isAgentProfile(p)), defaultId),
   };
 }
+
+/**
+ * The + menu's groups: the agents (of every source), this computer's shells, the SSH hosts, and the containers, pods and
+ * serial ports, each in the host's order.
+ * @template {Openable} P
+ * @param {P[]} profiles
+ * @returns {{ agents: P[], terminals: P[], ssh: P[], devices: P[] }}
+ */
+export function newMenuGroups(profiles) {
+  const { agents, terminals, hosts } = launcherRows(profiles, null);
+  const isSsh = (/** @type {P} */ p) => sourceOf(p) === PROFILE_SOURCE.ssh;
+  return { agents, terminals, ssh: hosts.filter(isSsh), devices: hosts.filter(p => !isSsh(p)) };
+}

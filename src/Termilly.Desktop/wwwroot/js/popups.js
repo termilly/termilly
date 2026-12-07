@@ -259,9 +259,9 @@ inEachDocument(doc => {
   onBarMoved(doc, () => followBar(doc));
   doc.addEventListener('mousedown', e => {
     if (!stack.length) return;
-    const top = stack[stack.length - 1];
     const target = /** @type {Node | null} */ (e.target);
-    if (stack.some(entry => entry.el.contains(target)) || top.anchorEl?.contains(target)) return;
+    // A popover's own button closes it by its click, also with a submenu open over it.
+    if (stack.some(entry => entry.el.contains(target) || entry.anchorEl?.contains(target))) return;
     closeAll();
   }, true);
 

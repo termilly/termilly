@@ -82,11 +82,10 @@ async function approveAndAdvance() {
   await until(async () => (await lastTasks()).some(state => state !== 'planned'), 'the run advancing after the approval');
 }
 
-/** Opens the + menu's Start a team run submenu. */
+/** Opens the + menu's Team run submenu. */
 async function openSubmenu() {
   await app.click('#new-button');
-  await app.waitFor('#profile-menu .new-kind');
-  await app.click('#profile-menu [data-new-kind="agents"]');
+  await app.waitFor('#profile-menu .new-row');
   await app.click('#profile-menu [data-new="teamRun"]');
   await app.waitFor('.popover.context-menu .menu-row');
 }

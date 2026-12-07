@@ -295,7 +295,7 @@ body.workspaceless .crumb { visibility: hidden; }
 :root[data-theme="light"] .badge[data-icon="ssh"] { --tint: #1b7c83; }
 :root[data-theme="light"] .badge[data-icon="custom"] { --tint: #6d5cf0; }
 
-/* New-terminal menu: a heading per source, and a scroll once many SSH hosts are listed. */
+/* New-terminal menu: a heading per group, and a scroll once many hosts are found. */
 #profile-items { max-height: min(70vh, 560px); overflow-y: auto; }
 .menu-group {
   padding: 8px 10px 4px;

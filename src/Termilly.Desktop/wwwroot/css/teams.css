@@ -105,13 +105,30 @@ body.detached-window > .team-page { position: static; border: 0; border-radius: 
 .ws-row:hover .ws-new, .ws-new.open { display: grid; }
 .ws-row > .tm-need ~ .ws-new { margin-left: 0; }
 
-/* The + menu's row of kinds (js/newmenu.js): one icon each, the kind shown lit. */
-.new-kinds { display: flex; gap: 2px; padding: 4px 4px 2px; }
-.new-kind { display: grid; flex: 1; place-items: center; height: 30px; border-radius: 7px; color: var(--muted); }
-.new-kind svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1; }
-.new-kind:hover { background: var(--hover); color: var(--text); }
-.new-kind.on { background: var(--accent-fill); color: var(--accent); }
-.new-title { display: flex; gap: 6px; align-items: baseline; }
+/* The + menu (js/newmenu.js): a find box over one list, each row on one line. Its number shows at rest, and its whole
+   shortcut on the picked row. */
+.new-find { display: flex; gap: 8px; align-items: center; height: 38px; margin: -6px -6px 0; padding: 0 14px; border-bottom: 1px solid var(--border); color: var(--muted); }
+.new-find svg { flex: none; width: 16px; height: 16px; stroke-width: 1; }
+.new-find input { flex: 1; min-width: 0; padding: 0; border: 0; outline: none; background: none; color: var(--text); font: 13px var(--ui-font); }
+.new-find input::placeholder { color: var(--muted); }
+.new-row { cursor: default; }
+.new-row.sel { background: var(--hover); }
+.new-row .menu-label { overflow: hidden; text-overflow: ellipsis; }
+.new-row mark { border-radius: 2px; background: var(--mark-bg); color: inherit; }
+.new-glyph { display: grid; flex: none; place-items: center; width: 18px; height: 18px; color: var(--muted); }
+.new-glyph svg { width: 16px; height: 16px; stroke-width: 1; }
+.new-detail { margin-left: 8px; color: var(--muted); font-size: 11.5px; }
+.new-note { flex: none; color: var(--faint); font-size: 11.5px; }
+.new-digit, .new-arrow { flex: none; width: 18px; color: var(--muted); font-size: 12px; text-align: center; }
+.new-keys { display: none; flex: none; gap: 3px; }
+.new-row.sel .new-keys { display: flex; }
+.new-row.sel :is(.new-digit, .new-default) { display: none; }
+/* Its hosts' submenu: where each is right after its name, its number at the end. */
+.new-hosts { max-width: 380px; }
+.new-hosts .menu-label { flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; }
+.new-hosts .menu-hint { flex: 1 0 40%; min-width: 0; align-items: baseline; margin-left: 0; }
+.new-hosts .new-detail { flex: 1; margin-left: 0; overflow: hidden; text-overflow: ellipsis; }
+#profile-items .menu-group { display: flex; gap: 6px; padding: 8px 8px 4px; color: var(--muted); }
 .new-where { overflow: hidden; color: var(--faint); font-weight: 400; letter-spacing: 0; text-overflow: ellipsis; text-transform: none; white-space: nowrap; }
 .menu-empty { max-width: 260px; padding: 8px 10px 10px; color: var(--faint); font-size: 12.5px; }
 
@@ -358,11 +375,3 @@ button.tm-mem:hover { border-color: var(--hover-border); }
 .dialog-check[hidden] { display: none; }
 /* What the page draws in its bar, laid out as the bar's own: a window's buttons come after it (js/windows.js). */
 .tm-top-own { display: contents; }
-/* The + menu's rows have their picture first, as the profiles' badges do. */
-#profile-items .menu-item > .ic { display: inline-flex; flex: none; color: var(--muted); }
-#profile-items .menu-item > .ic svg { width: 16px; height: 16px; }
-/* The + menu's Start a team run entry opens a submenu: its arrow sits at the entry's end. */
-/* The entry whose submenu is open stays lit. */
-#profile-items .menu-item.open { background: var(--accent-fill); }
-/* After the title, on its first line: the submenu lies over the row's end. */
-#profile-items .menu-item .sub-arrow { margin-left: 8px; color: var(--muted); }

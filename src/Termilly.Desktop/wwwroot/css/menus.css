@@ -109,30 +109,6 @@
 .menu { width: 310px; }
 .menu .section-head { margin: 6px 8px 6px; }
 
-.menu-item {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  width: 100%;
-  padding: 6px 8px;
-  border-radius: 7px;
-  outline: none;
-  text-align: left;
-}
-.menu-item:hover, .menu-item:focus-visible { background: var(--hover); }
-.menu-item:focus-visible { box-shadow: inset 0 0 0 1px var(--border-strong); }
-
-.menu-item .label {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  min-width: 0;
-}
-.menu-item .name, .menu-item .description { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.menu-item .name { font-size: 13px; }
-.menu-item .description { color: var(--muted); font-size: 11px; }
-.menu-item .keys { display: flex; flex: none; gap: 3px; }
-
 /* ---- Context menus ---- */
 
 .context-menu { width: auto; min-width: 230px; padding: 5px; }

@@ -1,104 +1,176 @@
 // @ts-check
-// The + menu: what can be made in a workspace. One row of icons picks a kind (terminals, agents and teams, hosts and
-// serial ports), and only that kind's entries are listed, so the menu stays short however many shells and hosts there
-// are. The title bar's + makes things in the workspace in front; the + on a workspace's row in the sidebar, in that one.
+// The + menu: what can be made in a workspace. A find box with the keyboard in it, then one list: the agents, this
+// computer's shells, and entries whose submenus hold the team run's ways in, the SSH hosts, and the containers and serial
+// ports, so the menu stays short however many there are. Typing finds any of them, hosts included, in the one list.
+// The title bar's + makes things in the workspace in front; the + on a workspace's row in the sidebar, in that one.
 
-import { state, emit, on, wsById, EVENTS } from './store.js';
-import { KIND, KIND_SOURCES, groupBySource, shortcutDigit } from './newkinds.js';
+import { state, emit, on, wsById, defaultProfile, EVENTS } from './store.js';
+import { newMenuGroups, shortcutDigit } from './newkinds.js';
 import { PAGE } from './protocol.js';
 import { send } from './host.js';
 import { escapeHtml, badgeHtml, keysHtml, ICONS } from './ui.js';
-import { byId, find, targetOf } from './dom.js';
+import { byId, targetOf } from './dom.js';
+import { fuzzyMatch, markMatch } from './fuzzy.js';
+import { walkList, markRow } from './listcursor.js';
 import { newTab, switchWorkspace } from './panes.js';
 import { openNewWorktree } from './worktree.js';
-import { TEAM_ICON, iconHtml } from './teamviews.js';
+import { TEAM_ICON } from './teamviews.js';
 import { editTeam } from './teamform.js';
 import { SECTION } from './settings/page.js';
-import { openPopover, closePopover, showMenu, isOpen, SIDE } from './popups.js';
+import { openPopover, closePopover, placeAgain, showMenu, isOpen, SEPARATOR, SIDE } from './popups.js';
 import { teamRunMenuItems } from './teamrunmenu.js';
 
-/** The rows of the menu. */
-const MENU_ITEM = '.menu-item';
-/** The icon of the kind shown, in the icon row. */
-const SHOWN_KIND = '.new-kind.on';
-/** What an entry that isn't a profile does, by its data-new. */
-export const MAKE = Object.freeze({ worktree: 'worktree', teamRun: 'teamRun', team: 'team', refresh: 'refresh' });
+/** @typedef {import('./popups.js').MenuEntry} MenuEntry */
+
+const ROW = '.new-row';
+/** A row's id, before its place in the list: the find box names the picked one for screen readers. */
+const ROW_ID = 'new-row-';
+/** A digit key, as Ctrl+Shift+digit opens that profile. */
+const DIGIT = /^Digit([1-9])$/;
+const SELECTED = 'sel';
+/** What an entry that isn't a profile does, by its data-new; ssh and devices only open their submenus. */
+export const MAKE = Object.freeze({ worktree: 'worktree', teamRun: 'teamRun', team: 'team', refresh: 'refresh', ssh: 'ssh', devices: 'devices' });
+const LABEL = Object.freeze({ agents: 'Agents', terminals: 'Terminals', ssh: 'SSH hosts', devices: 'Containers and serial', team: 'New team', refresh: 'Refresh containers and pods' });
 
 /**
- * Each kind: its icon and name, and the profile sources it lists (none for agents and teams, whose entries are fixed).
- * @type {readonly { id: string, label: string, icon: string, sources: string[] }[]}
+ * A row: a profile, or another entry (make, with its icon). detail: shown after its name; count: how many its submenu has;
+ * submenu: the entries beside it.
+ * @typedef {{ name: string, profile?: SessionProfile, detail?: string, make?: string, icon?: string, count?: number, submenu?: () => MenuEntry[] }} Row
+ * @typedef {{ label: string, rows: Row[] }} Group rows under a heading, or under a line when it has no label
  */
-const KINDS = Object.freeze([
-  { id: KIND.terminals, label: 'Terminals', icon: ICONS.terminal, sources: KIND_SOURCES[KIND.terminals] },
-  { id: KIND.agents, label: 'Agents and teams', icon: TEAM_ICON, sources: KIND_SOURCES[KIND.agents] },
-  { id: KIND.hosts, label: 'Hosts and serial', icon: ICONS.remote, sources: KIND_SOURCES[KIND.hosts] },
-]);
 
 const menu = byId('profile-menu');
-const kinds = find(menu, '.new-kinds');
-const title = find(menu, '.new-title');
+const input = /** @type {HTMLInputElement} */ (byId('new-find'));
 const items = byId('profile-items');
 const newButton = byId('new-button');
 
-/** The kind listed now; the menu opens on the one it was left on. */
-let shown = /** @type {string} */ (KIND.terminals);
+/** The rows shown, in order, and the one picked. @type {{ rows: Row[], cursor: number }} */
+const list = { rows: [], cursor: 0 };
 /** The workspace things are made in: the one whose + opened the menu; none means the one in front. @type {string | null} */
 let target = null;
+/** The submenu open, its row, and whether the pointer opened it (the find box kept the keys). @type {{ el: HTMLElement, i: number, byPointer: boolean } | null} */
+let flyout = null;
+/** What the list was last drawn from (drawnFrom). */
+let drawn = '';
 
-/** At the end of an entry that opens a submenu. */
-const SUB_ARROW = '<span class="sub-arrow">›</span>';
+/** All the list depends on besides what's typed. */
+const drawnFrom = () => JSON.stringify([state.profiles, defaultProfile(), findsContainers(), target, state.activeId, target ? wsById(target)?.name : '']);
 
-/** An entry that isn't a profile. @param {string} make @param {string} icon @param {string} name @param {string} description */
-const entry = (make, icon, name, description, arrow = '') => `<button class="menu-item" role="menuitem" data-new="${make}">${iconHtml(icon)}<span class="label"><span class="name">${name}${arrow}</span><span class="description">${description}</span></span></button>`;
+/** Whether containers and pods are looked for, so looking again makes sense. */
+const findsContainers = () => state.settings.shells.dynamicSources !== false;
 
-/** A kind's profiles, under a heading per source when it has several. @param {string[]} sources */
-function profilesHtml(sources) {
-  const groups = groupBySource(state.profiles, sources);
-  return groups.map(({ label, profiles }) => `
-    ${groups.length > 1 ? `<div class="menu-group">${escapeHtml(label)}</div>` : ''}
-    ${profiles.map(p => {
-      const digit = shortcutDigit(state.profiles, p);
-      return `<button class="menu-item" role="menuitem" data-profile="${escapeHtml(p.id)}">
-        ${badgeHtml(p, '')}
-        <span class="label"><span class="name">${escapeHtml(p.name)}</span><span class="description">${escapeHtml(p.description)}</span></span>
-        ${digit ? `<span class="keys">${keysHtml(`Ctrl Shift ${digit}`)}</span>` : ''}
-      </button>`;
-    }).join('')}`).join('');
+/** @param {SessionProfile} profile @returns {Row} */
+const profileRow = profile => ({ name: profile.name, profile });
+/** A host says where it is, as its name alone may not. @param {SessionProfile} profile @returns {Row} */
+const hostRow = profile => ({ name: profile.name, profile, detail: profile.description });
+
+/** Hosts as a submenu's entries. @param {SessionProfile[]} profiles @returns {MenuEntry[]} */
+const hostEntries = profiles => profiles.map(p => ({
+  label: p.name, icon: badgeHtml(p), title: p.description,
+  hint: `<span class="new-detail">${escapeHtml(p.description ?? '')}</span><span class="new-digit">${shortcutDigit(state.profiles, p) ?? ''}</span>`,
+  action: () => newTab({ profile: p.id, wsId: targetId() }),
+}));
+
+/** @returns {MenuEntry[]} */
+const teamEntries = () => [...teamRunMenuItems(targetId()), SEPARATOR, { label: LABEL.team, icon: ICONS.plus, action: () => makeOther(MAKE.team) }];
+
+/** @param {SessionProfile[]} devices @returns {MenuEntry[]} */
+function deviceEntries(devices) {
+  const entries = hostEntries(devices);
+  if (!findsContainers()) return entries;
+  if (devices.length) entries.push(SEPARATOR);
+  entries.push({ label: LABEL.refresh, title: 'docker ps · kubectl get pods', action: () => makeOther(MAKE.refresh) });
+  return entries;
 }
 
-/** What the kind shown lists. */
-function entriesHtml() {
-  if (shown === KIND.agents) {
-    return entry(MAKE.worktree, ICONS.git, 'New agent in worktree', 'A new branch in its own folder, with an agent there')
-      + entry(MAKE.teamRun, TEAM_ICON, 'Start a team run', 'A team works on a goal in this workspace', SUB_ARROW)
-      + entry(MAKE.team, ICONS.plus, 'New team', 'Agents that plan, build and review together');
-  }
-  const kind = KINDS.find(k => k.id === shown) ?? KINDS[0];
-  const refresh = shown === KIND.hosts && state.settings.shells.dynamicSources !== false
-    ? `<button class="menu-item refresh-sources" data-new="${MAKE.refresh}"><span class="label"><span class="name">Refresh containers and pods</span><span class="description">docker ps · kubectl get pods</span></span></button>` : '';
-  return (profilesHtml(kind.sources) || '<div class="menu-empty">No hosts or serial ports yet. Add SSH hosts in Settings.</div>') + refresh;
+/** The menu as it opens: hosts in submenus; those with nothing in them left out. @returns {Group[]} */
+function wholeMenu() {
+  const { agents, terminals, ssh, devices } = newMenuGroups(state.profiles);
+  /** @type {Row[]} */
+  const others = [];
+  if (ssh.length) others.push({ name: LABEL.ssh, make: MAKE.ssh, icon: ICONS.remote, count: ssh.length, submenu: () => hostEntries(ssh) });
+  if (devices.length || findsContainers()) others.push({ name: LABEL.devices, make: MAKE.devices, icon: ICONS.serial, count: devices.length, submenu: () => deviceEntries(devices) });
+  return [
+    { label: LABEL.agents, rows: [...agents.map(profileRow), ...agentRows()] },
+    { label: LABEL.terminals, rows: terminals.map(profileRow) },
+    { label: '', rows: others },
+  ];
 }
 
-/** The keys on the first entry, or on the kind shown when it lists none. */
-const focusFirst = () => /** @type {HTMLElement | null} */ (items.querySelector(MENU_ITEM) ?? kinds.querySelector(SHOWN_KIND))?.focus();
+/** What's made with agents besides starting one. @returns {Row[]} */
+const agentRows = () => [
+  { name: 'Agent in a worktree', make: MAKE.worktree, icon: ICONS.git },
+  { name: 'Team run', make: MAKE.teamRun, icon: TEAM_ICON, submenu: teamEntries },
+];
+
+/** Everything there is, hosts too, in one list to find in. @returns {Group[]} */
+function everything() {
+  const { agents, terminals, ssh, devices } = newMenuGroups(state.profiles);
+  return [
+    { label: LABEL.agents, rows: [...agents.map(profileRow), ...agentRows(), { name: LABEL.team, make: MAKE.team, icon: ICONS.plus }] },
+    { label: LABEL.terminals, rows: terminals.map(profileRow) },
+    { label: LABEL.ssh, rows: ssh.map(hostRow) },
+    { label: LABEL.devices, rows: devices.map(hostRow) },
+  ];
+}
+
+/** How well a row matches, or null when it doesn't. @param {Row} row @param {string} q */
+const scoreOf = (row, q) => fuzzyMatch(q, `${row.name} ${row.profile?.description ?? ''}`)?.score ?? null;
+
+/** @param {Row} row @param {number} i @param {string} q */
+function rowHtml({ name, profile, detail, make, icon, count, submenu }, i, q) {
+  const digit = profile ? shortcutDigit(state.profiles, profile) : null;
+  const what = profile ? `data-profile="${escapeHtml(profile.id)}" title="${escapeHtml(profile.description ?? '')}"` : `data-new="${make}"`;
+  return `<div class="menu-row new-row${i === list.cursor ? ` ${SELECTED}` : ''}" role="option" id="${ROW_ID}${i}" data-i="${i}" ${what}${submenu ? ' aria-haspopup="menu"' : ''}>
+    ${profile ? badgeHtml(profile) : `<span class="new-glyph">${icon}</span>`}
+    <span class="menu-label">${markMatch(name, q, escapeHtml)}${detail ? `<span class="new-detail">${escapeHtml(detail)}</span>` : ''}</span>
+    ${profile && profile.id === defaultProfile() ? '<span class="new-note new-default">Default</span>' : ''}${count ? `<span class="new-note">${count}</span>` : ''}
+    ${digit ? `<span class="new-digit">${digit}</span><span class="new-keys">${keysHtml(`Ctrl Shift ${digit}`)}</span>` : ''}${submenu ? '<span class="new-arrow">›</span>' : ''}</div>`;
+}
+
+/** The groups' rows under their headings; the first heading says which workspace, when it isn't the one in front. @param {Group[]} groups @param {string} q */
+function groupsHtml(groups, q) {
+  const ws = target && target !== state.activeId ? wsById(target) : null;
+  const where = ws ? `<span class="new-where">in ${escapeHtml(ws.name)}</span>` : '';
+  let i = 0;
+  return groups.map(({ label, rows }, g) => (label ? `<div class="menu-group"><span>${label}</span>${g ? '' : where}</div>` : '<div class="menu-separator"></div>')
+    + rows.map(row => rowHtml(row, i++, q)).join('')).join('');
+}
+
+/** What a row is, to find it again in a list drawn anew. @param {Row | undefined} row */
+const keyOf = row => row?.profile?.id ?? row?.make;
+
+/** The row that matches best: what Enter opens. @param {Row[]} rows @param {string} q */
+function bestOf(rows, q) {
+  const scores = rows.map(row => scoreOf(row, q) ?? -Infinity);
+  return Math.max(0, scores.indexOf(Math.max(...scores)));
+}
+
+/** Tells screen readers the picked row: the find box has the focus. */
+const sayPicked = () => input.setAttribute('aria-activedescendant', list.rows.length ? `${ROW_ID}${list.cursor}` : '');
+
+/** Draws the list for what's typed. @param {boolean} [keep] the picked row stays picked, when it's still there */
+function draw(keep = false) {
+  // Its row is drawn again below: the submenu would be left hanging from one that is gone.
+  closeFlyout();
+  drawn = drawnFrom();
+  const q = input.value.trim();
+  const picked = keep ? keyOf(list.rows[list.cursor]) : undefined;
+  const groups = (q ? everything().map(g => ({ ...g, rows: g.rows.filter(row => scoreOf(row, q) !== null) })) : wholeMenu()).filter(g => g.rows.length);
+  list.rows = groups.flatMap(g => g.rows);
+  const kept = picked ? list.rows.findIndex(row => keyOf(row) === picked) : -1;
+  list.cursor = kept >= 0 ? kept : q ? bestOf(list.rows, q) : 0;
+  items.innerHTML = groupsHtml(groups, q) || '<div class="menu-empty">Nothing found</div>';
+  sayPicked();
+  if (isOpen(menu)) placeAgain(menu);
+}
 
 /**
- * Draws the menu: the icon row, which workspace it makes things in, and the kind's entries (also as profiles change,
- * when the keys stay in the menu if they were there).
+ * Draws the menu again as profiles or settings change, with what's typed and the picked row kept. A change to nothing it
+ * shows leaves an open submenu, and the keys in it, alone.
  */
 export function renderNewMenu() {
-  const hadKeys = !menu.hidden && menu.contains(menu.ownerDocument.activeElement);
-  draw();
-  if (hadKeys) focusFirst();
-}
-
-function draw() {
-  // Its entry is drawn again below: the submenu would be left hanging from a button that is gone.
-  closeFlyout();
-  kinds.innerHTML = KINDS.map(k => `<button class="new-kind${k.id === shown ? ' on' : ''}" role="tab" aria-selected="${k.id === shown}" data-new-kind="${k.id}" title="${k.label}" aria-label="${k.label}">${k.icon}</button>`).join('');
-  const ws = target && target !== state.activeId ? wsById(target) : null;
-  title.innerHTML = `<span>${escapeHtml((KINDS.find(k => k.id === shown) ?? KINDS[0]).label)}</span>${ws ? `<span class="new-where">in ${escapeHtml(ws.name)}</span>` : ''}`;
-  items.innerHTML = entriesHtml();
+  if (!flyoutOpen() || drawn !== drawnFrom()) draw(true);
 }
 
 /**
@@ -110,9 +182,11 @@ export function openNewMenu(anchor, workspace = null) {
   const wasHere = anchor.classList.contains('open');
   if (closePopover(menu) && wasHere) return;
   target = workspace;
+  input.value = '';
   draw();
   openPopover(menu, anchor);
-  focusFirst();
+  items.scrollTop = 0;
+  input.focus();
 }
 
 /** The workspace to make something in: the menu's, while it's still there. */
@@ -135,39 +209,44 @@ export function makeOther(make, wsId = targetId()) {
   openNewWorktree();
 }
 
-newButton.addEventListener('click', () => openNewMenu(newButton));
-
-menu.addEventListener('click', e => {
-  const kind = /** @type {HTMLElement | null} */ (targetOf(e).closest('[data-new-kind]'))?.dataset.newKind;
-  if (kind) {
-    shown = kind;
-    draw();
-    /** @type {HTMLElement | null} */ (kinds.querySelector(SHOWN_KIND))?.focus();
-    return;
-  }
-  const entryEl = /** @type {HTMLElement | null} */ (targetOf(e).closest('[data-new]'));
-  const make = entryEl?.dataset.new;
-  if (make === MAKE.teamRun) return openTeamRunMenu(entryEl);
-  const profile = /** @type {HTMLElement | null} */ (targetOf(e).closest('[data-profile]'))?.dataset.profile;
-  if (!make && !profile) return;
+/** Opens what the row at `i` says, or its submenu with the keys in it. @param {number} i */
+function openAt(i) {
+  const row = list.rows[i];
+  if (!row) return;
+  if (row.submenu) return openFlyout(i);
   closePopover(menu);
-  if (make) makeOther(make);
-  else newTab({ profile, wsId: targetId() });
-});
-
-/**
- * The Start a team run submenu, beside its entry; the + menu stays open under it, and picking from it closes both.
- * @param {HTMLElement | null} entryEl
- */
-function openTeamRunMenu(entryEl) {
-  closeFlyout();
-  if (!entryEl) return;
-  // Closed by Left or Escape, the keys go back to its entry with the + menu still open.
-  flyout = { el: showMenu(teamRunMenuItems(targetId()), entryEl, { side: SIDE.right, nested: true, onClose: () => { if (!menu.hidden) entryEl.focus(); } }), anchor: entryEl };
+  if (row.profile) newTab({ profile: row.profile.id, wsId: targetId() });
+  else if (row.make) makeOther(row.make);
 }
 
-/** The submenu open from Start a team run, and its entry: one at a time. @type {{ el: HTMLElement, anchor: HTMLElement } | null} */
-let flyout = null;
+/** @param {number} i */
+function pick(i) {
+  if (flyout && flyout.i !== i) closeFlyout();
+  list.cursor = i;
+  sayPicked();
+  markRow(/** @type {NodeListOf<HTMLElement>} */ (items.querySelectorAll(ROW)), i, SELECTED);
+}
+
+/** The rows of the submenu that take the keys, in order. @param {HTMLElement} el */
+const flyoutRows = el => [.../** @type {NodeListOf<HTMLElement>} */ (el.querySelectorAll(':scope > .menu-row'))];
+
+/**
+ * A row's submenu, beside it; the + menu stays open under it, and picking from it closes both.
+ * @param {number} i
+ * @param {boolean} [byPointer] pointed at: the find box keeps the keys
+ */
+function openFlyout(i, byPointer = false) {
+  const anchor = /** @type {HTMLElement | null} */ (items.querySelector(`[data-i="${i}"]`));
+  const entries = list.rows[i]?.submenu?.();
+  if (!anchor || !entries) return;
+  closeFlyout();
+  // Closed by Left or Escape, the keys go back to the find box with the + menu still open.
+  const el = showMenu(entries, anchor, { side: SIDE.right, nested: true, keepFocus: byPointer, className: list.rows[i].make === MAKE.teamRun ? '' : 'new-hosts', onClose: () => { if (!menu.hidden) input.focus(); } });
+  flyout = { el, i, byPointer };
+}
+
+/** Whether a submenu is open, or the one of the row at `i`. @param {number} [i] */
+const flyoutOpen = i => !!flyout && isOpen(flyout.el) && (i === undefined || flyout.i === i);
 
 function closeFlyout() {
   const open = flyout;
@@ -177,34 +256,61 @@ function closeFlyout() {
 
 // The saved goals can arrive while the submenu is open (the first time): it shows them in its place.
 on(EVENTS.savedGoals, () => {
-  if (!flyout || !isOpen(flyout.el)) return;
+  if (!flyout || !flyoutOpen() || list.rows[flyout.i]?.make !== MAKE.teamRun) return;
   // The row the keys were on stays the one they are on: opening it again would put them on the first.
   const at = flyoutRows(flyout.el).indexOf(/** @type {HTMLElement} */ (menu.ownerDocument.activeElement));
-  openTeamRunMenu(flyout.anchor);
+  openFlyout(flyout.i, flyout.byPointer && at < 0);
   if (at >= 0 && flyout) flyoutRows(flyout.el)[at]?.focus();
 });
 
-/** The rows of the submenu, in order. @param {HTMLElement} el */
-const flyoutRows = el => [.../** @type {NodeListOf<HTMLElement>} */ (el.querySelectorAll(':scope > .menu-row'))];
+newButton.addEventListener('click', () => openNewMenu(newButton));
 
-menu.addEventListener('keydown', e => {
-  // Right on that entry opens its submenu instead of going to the next kind.
-  const onTeamRun = /** @type {HTMLElement | null} */ (targetOf(e).closest(`[data-new="${MAKE.teamRun}"]`));
-  if (onTeamRun && e.key === 'ArrowRight') {
+input.addEventListener('input', () => {
+  draw();
+  items.querySelector(`.${SELECTED}`)?.scrollIntoView({ block: 'nearest' });
+});
+walkList({ input, list: items, row: ROW, cursor: () => list.cursor, count: () => list.rows.length, pick, enter: openAt });
+input.addEventListener('keydown', e => {
+  // The shortcuts the rows show work here too (js/main.js leaves the keys typed in a field alone).
+  const digit = e.ctrlKey && e.shiftKey && !e.altKey ? DIGIT.exec(e.code)?.[1] : null;
+  const profile = digit ? state.profiles[Number(digit) - 1] : null;
+  if (profile) {
     e.preventDefault();
-    return openTeamRunMenu(onTeamRun);
-  }
-  const sideways = e.key === 'ArrowLeft' ? -1 : e.key === 'ArrowRight' ? 1 : 0;
-  const along = e.key === 'ArrowDown' ? 1 : e.key === 'ArrowUp' ? -1 : 0;
-  if (!sideways && !along) return;
-  e.preventDefault();
-  if (sideways) {
-    // Left and Right go through the kinds, with the keys staying on the entries.
-    shown = KINDS[(KINDS.findIndex(k => k.id === shown) + sideways + KINDS.length) % KINDS.length].id;
-    draw();
-    focusFirst();
+    closePopover(menu);
+    newTab({ profile: profile.id, wsId: targetId() });
     return;
   }
-  const rows = [.../** @type {NodeListOf<HTMLElement>} */ (items.querySelectorAll(MENU_ITEM))];
-  rows[(rows.indexOf(/** @type {HTMLElement} */ (menu.ownerDocument.activeElement)) + along + rows.length) % rows.length]?.focus();
+  // Right at the end of what's typed opens the picked row's submenu; inside it, it moves the caret.
+  if (e.key !== 'ArrowRight' || input.selectionStart !== input.value.length || !list.rows[list.cursor]?.submenu) return;
+  e.preventDefault();
+  openFlyout(list.cursor);
+});
+
+/** The row an event is on, by its place in the list; null when it's on none. @param {Event} e */
+function rowAt(e) {
+  const row = /** @type {HTMLElement | null} */ (targetOf(e).closest(ROW));
+  return row ? Number(row.dataset.i) : null;
+}
+
+// Pointing at a row with a submenu opens it, as in the app's other menus.
+items.addEventListener('mousemove', e => {
+  const i = rowAt(e);
+  if (i !== null && list.rows[i]?.submenu && !flyoutOpen(i)) openFlyout(i, true);
+});
+// A submenu follows its row as the list scrolls, and closes once the row is out of sight.
+items.addEventListener('scroll', () => {
+  if (!flyout || !flyoutOpen()) return;
+  const row = items.querySelector(`[data-i="${flyout.i}"]`)?.getBoundingClientRect();
+  const { top, bottom } = items.getBoundingClientRect();
+  if (row && row.bottom > top && row.top < bottom) placeAgain(flyout.el);
+  else closeFlyout();
+});
+// The find box keeps the keyboard.
+items.addEventListener('mousedown', e => e.preventDefault());
+items.addEventListener('click', e => {
+  const i = rowAt(e);
+  if (i === null) return;
+  // The submenu pointing opened stays, and gets the keys.
+  if (flyout && flyoutOpen(i)) flyoutRows(flyout.el)[0]?.focus();
+  else openAt(i);
 });

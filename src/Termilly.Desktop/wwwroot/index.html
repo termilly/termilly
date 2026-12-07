@@ -166,10 +166,9 @@
     <div class="inbox-list" id="captures-list"></div>
   </section>
 
-  <section id="profile-menu" class="popover menu" role="menu" hidden>
-    <div class="new-kinds" role="tablist" aria-label="What to make"></div>
-    <div class="section-head new-title"></div>
-    <div id="profile-items"></div>
+  <section id="profile-menu" class="popover menu" aria-label="New terminal, agent or team run" hidden>
+    <label class="new-find"><svg viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5l3 3"/></svg><input id="new-find" type="text" spellcheck="false" autocomplete="off" placeholder="Find a shell, agent or host" aria-label="Find a shell, agent or host"></label>
+    <div id="profile-items" role="listbox" aria-label="What to open"></div>
   </section>
 
   <!-- Settings page (Ctrl+,). Sections are built by js/settings.js. -->

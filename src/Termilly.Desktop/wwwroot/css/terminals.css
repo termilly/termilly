@@ -62,7 +62,6 @@
 .compose-text { width: 100%; min-height: 120px; font-family: var(--mono); font-size: 13px; resize: vertical; }
 .dialog-hint { margin-right: auto; color: var(--faint); font-size: 12px; }
 
-.refresh-sources { border-top: 1px solid var(--border); margin-top: 4px; }
 .badge[data-icon="serial"] { --tint: var(--attention); }
 .serial-row { display: flex; flex-direction: column; gap: 6px; padding: 8px 0; border-bottom: 1px solid var(--border); }
 .serial-fields { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
