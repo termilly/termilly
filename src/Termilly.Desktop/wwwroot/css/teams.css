@@ -266,7 +266,7 @@ body.detached-window > .team-page { position: static; border: 0; border-radius: 
 .tm-note .ic { color: var(--team); }
 
 /* A run: what waits on you (the plan; everything in a window of its own), the Map or the Line, then the members'
-   terminals you show, with Activity beside them. */
+   terminals you show, with Activity under them. */
 .tm-asks { display: flex; flex-direction: column; gap: 8px; flex: none; max-height: 40%; padding: 10px 12px; border-bottom: 1px solid var(--border); overflow-y: auto; }
 .tm-asks:empty { display: none; }
 .tm-ask { border: 1px solid var(--ask-border); border-radius: 12px; background: linear-gradient(var(--ask-fill), var(--ask-fill)), var(--surface); padding: 11px 14px 12px; display: flex; flex-direction: column; gap: 7px; }
@@ -290,13 +290,14 @@ body.detached-window > .team-page { position: static; border: 0; border-radius: 
 .tm-goal:empty { display: none; }
 .tm-goal-text { flex: 1; min-width: 0; overflow: hidden; color: var(--text); font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
 .tm-goal > .link-btn { flex: none; }
-.tm-lower { flex: 1 1 220px; min-height: 160px; display: flex; }
+.tm-lower { flex: 1 1 220px; min-height: 160px; display: flex; flex-direction: column; }
 .tm-terms { position: relative; flex: 1; min-width: 0; min-height: 120px; margin: 6px; display: flex; }
 .tm-terms[hidden] { display: none; }
-.tm-activity { width: 300px; flex: none; display: flex; flex-direction: column; min-height: 0; border-left: 1px solid var(--border); }
+.tm-activity { flex: none; display: flex; flex-direction: column; min-height: 0; border-top: 1px solid var(--border); }
 .tm-act-head { display: flex; flex: none; gap: 6px; align-items: center; width: 100%; height: 34px; padding: 0 10px; border-bottom: 1px solid var(--border); color: var(--text-strong); font-size: 12.5px; font-weight: 600; text-align: left; }
 .tm-act-head:hover { background: var(--hover); }
 .tm-act-head .ic svg { width: 12px; height: 12px; fill: none; stroke: currentColor; transition: transform 0.15s; }
+.tm-activity > .tm-acts { max-height: 180px; }
 .tm-acts { flex: 1; min-height: 0; overflow-y: auto; padding: 8px 10px; display: flex; flex-direction: column; gap: 5px; }
 .tm-act { display: flex; gap: 8px; color: var(--muted); font-size: 12px; line-height: 1.35; overflow-wrap: anywhere; }
 .tm-act > span { min-width: 0; }
@@ -305,17 +306,16 @@ body.detached-window > .team-page { position: static; border: 0; border-radius: 
 .tm-act.you, .tm-act.you b { color: var(--attention); }
 .tm-act-full { display: block; white-space: pre-wrap; }
 .tm-act-none { margin: auto; color: var(--faint); font-size: 12.5px; }
-/* Folded, Activity is its heading turned on its side, and the terminals take its room. */
-.tm-activity.folded { width: 34px; }
+/* Folded, Activity is one line: its heading and the newest event. */
 .tm-activity.folded .tm-acts { display: none; }
-.tm-activity.folded .tm-act-head { height: 100%; padding: 10px 0; border-bottom: 0; writing-mode: vertical-rl; }
-.tm-activity.folded .tm-act-head .ic svg { transform: rotate(90deg); }
+.tm-activity.folded .tm-act-head { border-bottom: 0; }
+.tm-activity.folded .tm-act-head .ic svg { transform: rotate(-90deg); }
+.tm-act-newest { flex: 1; min-width: 0; overflow: hidden; color: var(--muted); font-size: 12px; font-weight: 400; text-overflow: ellipsis; white-space: nowrap; }
+.tm-act-newest time { margin: 0 8px; color: var(--faint); font: 11px var(--mono); }
 .tm-terms > .ws-layer { position: absolute; inset: 0; visibility: visible; }
-/* With no terminal shown, Activity has the room under the view; folded, it's its heading and the view has it. */
-.tm-terms[hidden] + .tm-activity { flex: 1; border-left: 0; }
-.tm-terms[hidden] + .folded .tm-act-head { height: 34px; padding: 0 10px; writing-mode: horizontal-tb; }
-.tm-main:not(.tm-planning-mode) .tm-lower:has(> .tm-terms[hidden] + .folded) { flex: none; min-height: 0; }
-.tm-main:not(.tm-planning-mode) .tm-viewcard:has(+ .tm-lower > .tm-terms[hidden] + .folded) { flex-grow: 1; }
+/* With no terminal shown, only Activity is under the view, which has the rest. */
+.tm-main:not(.tm-planning-mode) .tm-lower:has(> .tm-terms[hidden]) { flex: none; min-height: 0; }
+.tm-main:not(.tm-planning-mode) .tm-viewcard:has(+ .tm-lower > .tm-terms[hidden]) { flex-grow: 1; }
 
 /* A member's terminal on the run's page: its name, what it does, the agent view and Stop; nothing that files it
    elsewhere (tags, a note, Set aside), no menu, and no Close (js/closeterminal.js). */

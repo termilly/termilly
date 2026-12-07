@@ -541,7 +541,16 @@ step('Tab, Enter and Space work a member\'s eye, which keeps the keyboard as the
   await app.press('Return');
   await app.waitFor(`${PAGE} .tm-terms .pane`);
   assert.deepEqual(await focused(), { eye: 'orchestrator', pressed: 'true' });
-  await app.press('space');
+  // Space held while the Map is drawn again: the mark on its routes goes with the redraw, the eye must not.
+  await app.press('down:space');
+  await app.eval(async t => {
+    t.$('.team-page .tm-routes').setAttribute('data-stale', '');
+    const { emit, EVENTS } = await t.import('store.js');
+    emit(EVENTS.teams);
+  });
+  await app.waitFor(`${PAGE} .tm-routes[data-stale]`, { gone: true });
+  assert.deepEqual(await focused(), { eye: 'orchestrator', pressed: 'true' });
+  await app.press('up:space');
   await app.waitFor(`${PAGE} .tm-terms .pane`, { gone: true });
   assert.deepEqual(await focused(), { eye: 'orchestrator', pressed: 'false' });
 });

@@ -14,6 +14,7 @@ import { TEAM_INBOX, TEAM_ACTION, MEMBER_STATE } from './constants.js';
 import { teamAction, asksOf, goalAsk, planAsk, workspaceOfRun } from './teamstate.js';
 import { summaryHtml, defaultChoice, SUMMARY_ACT, FIN_FIELD } from './teamsummary.js';
 import { activityLinesHtml, ACT_CLICK, ACT_FILTER } from './teamactivity.js';
+import { newestActivityHtml } from './teamactivitylines.js';
 import { addTasks, workspaceList, findTask } from './todo.js';
 import { planViewHtml, planReadHtml } from './teamplan.js';
 import { goalRowHtml } from './teamgoalrow.js';
@@ -89,9 +90,9 @@ function parts(main, run) {
   if (view.run === run && main.contains(view.parts.terms)) return view.parts;
   main.innerHTML = `<div class="tm-asks"></div><div class="tm-viewcard"><div class="tm-goal"></div><div class="tm-view"></div></div>
     <div class="tm-lower"><div class="tm-terms" hidden></div>
-      <aside class="tm-activity"><button class="tm-act-head" data-tm="${PAGE_ACT.fold}">${iconHtml(ICONS.chevronDown)}Activity</button><div class="tm-acts"></div></aside></div>`;
+      <aside class="tm-activity"><button class="tm-act-head" data-tm="${PAGE_ACT.fold}">${iconHtml(ICONS.chevronDown)}Activity<span class="tm-act-newest"></span></button><div class="tm-acts"></div></aside></div>`;
   const pick = (/** @type {string} */ c) => /** @type {HTMLElement} */ (main.querySelector(`.${c}`));
-  view.parts = { asks: pick('tm-asks'), goal: pick('tm-goal'), view: pick('tm-view'), terms: pick('tm-terms'), activity: pick('tm-activity'), acts: pick('tm-acts') };
+  view.parts = { asks: pick('tm-asks'), goal: pick('tm-goal'), view: pick('tm-view'), terms: pick('tm-terms'), activity: pick('tm-activity'), acts: pick('tm-acts'), actHead: pick('tm-act-head'), newest: pick('tm-act-newest') };
   view.run = run;
   view.seen = Number.MAX_SAFE_INTEGER; // the messages already there don't travel again
   lendTerminals(run, view.parts.terms);
@@ -237,13 +238,18 @@ function drawSummary(el, run) {
 }
 
 /**
- * Activity: what members, you and Termilly said to each other, each line with its time, the newest last and in view.
+ * Activity under the terminals: folded, one line with the newest event; open, what members, you and Termilly said to
+ * each other, each line with its time, the newest last and in view.
  * @param {Record<string, HTMLElement>} p
  * @param {import('./teamstate.js').TeamRun} run
  */
 function drawActivity(p, run) {
-  p.activity.classList.toggle(FOLDED, viewOf(run.id).folded);
-  const atEnd = p.acts.scrollHeight - p.acts.scrollTop - p.acts.clientHeight < AT_END_PX;
+  const { folded } = viewOf(run.id);
+  // Not in view (folded until now), it opens at its end.
+  const atEnd = !p.acts.clientHeight || p.acts.scrollHeight - p.acts.scrollTop - p.acts.clientHeight < AT_END_PX;
+  p.activity.classList.toggle(FOLDED, folded);
+  p.actHead.setAttribute('aria-expanded', String(!folded));
+  patchHtml(p.newest, folded ? newestActivityHtml(run) : '');
   patchHtml(p.acts, activityLinesHtml(run, run.messages));
   if (atEnd) p.acts.scrollTop = p.acts.scrollHeight;
 }

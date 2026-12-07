@@ -1,6 +1,6 @@
 // @ts-check
-// A run's Activity: what members, you and Termilly said to each other, each line with its time. On Map and Line it's a
-// column beside the members (js/teamrun.js); under the Summary it's a bar folded to one line until you open it, with
+// A run's Activity: what members, you and Termilly said to each other, each line with its time. On Map and Line it's
+// under the terminals (js/teamrun.js); under the Summary it's a bar folded to one line until you open it, with
 // filters (research/mockups/team-finish, 08A).
 
 import { escapeHtml, ICONS } from './ui.js';

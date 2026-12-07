@@ -18,7 +18,7 @@ export const RUN_VIEW = Object.freeze({ planning: 'planning', plan: 'plan', map:
  */
 
 /** @returns {RunViewState} */
-const newView = () => ({ run: null, parts: {}, seen: 0, mode: RUN_VIEW.map, folded: false });
+const newView = () => ({ run: null, parts: {}, seen: 0, mode: RUN_VIEW.map, folded: true });
 /** The main window's run page's view. */
 const pageView = newView();
 /** The views of runs each in a window of their own, by run: a run there isn't on the page too. */

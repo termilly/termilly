@@ -1,5 +1,6 @@
 # Presses keys on the X display as a keyboard would (harness.mjs press): XTest through ctypes, nothing to install.
-# Each argument is a key by its X name, with modifiers before it: Tab, Return, space, shift+Tab.
+# Each argument is a key by its X name, with modifiers before it: Tab, Return, space, shift+Tab. With down: or up:
+# before it, the key is only pressed or only let go, so it can be held while something happens.
 import ctypes
 import sys
 import time
@@ -17,8 +18,11 @@ xtst.XTestFakeKeyEvent.argtypes = [ctypes.c_void_p, ctypes.c_uint, ctypes.c_int,
 
 display = x11.XOpenDisplay(None)
 for chord in sys.argv[1:]:
-    codes = [x11.XKeysymToKeycode(display, x11.XStringToKeysym(MODIFIERS.get(name, name).encode())) for name in chord.split("+")]
+    only, _, keys = chord.rpartition(":")
+    codes = [x11.XKeysymToKeycode(display, x11.XStringToKeysym(MODIFIERS.get(name, name).encode())) for name in keys.split("+")]
     for down, order in ((1, codes), (0, codes[::-1])):
+        if only and only != ("down" if down else "up"):
+            continue
         for code in order:
             xtst.XTestFakeKeyEvent(display, code, down, 0)
         x11.XFlush(display)

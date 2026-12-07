@@ -59,7 +59,7 @@ const part = () => {
     childNodes: [], scrollTop: 0, scrollHeight: 0, clientHeight: 0, dataset: {},
     appendChild(/** @type {any} */ node) { if (typeof node === 'string') el.innerHTML = node; },
     append() {}, classList: { toggle() {}, add() {}, remove() {} }, contains: () => false,
-    querySelectorAll: () => [],
+    querySelectorAll: () => [], setAttribute() {},
     querySelector: (/** @type {string} */ s) => (s === '.tm-canvas' ? part() : s === '.tm-plan-main' && el.innerHTML.includes('tm-plan-main') ? scroller : null),
     ownerDocument: { createElement: () => { const template = { content: { childNodes: /** @type {string[]} */ ([]) }, set innerHTML(/** @type {string} */ h) { template.content.childNodes = [h]; } }; return template; } },
   });

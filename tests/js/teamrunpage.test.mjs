@@ -18,7 +18,7 @@ const part = () => {
     html: '', childNodes: [], scrollTop: 0, scrollHeight: 0, clientHeight: 0, clientWidth: 800, dataset: {},
     set innerHTML(drawn) { el.html = drawn; }, get innerHTML() { return el.html; },
     appendChild(/** @type {any} */ node) { if (typeof node === 'string') el.html = node; },
-    append() {}, querySelectorAll: () => [], classList: { toggle() {}, add() {}, remove() {} }, contains: () => false,
+    append() {}, querySelectorAll: () => [], setAttribute() {}, classList: { toggle() {}, add() {}, remove() {} }, contains: () => false,
     querySelector: (/** @type {string} */ s) => (s === '.tm-canvas' ? part() : null),
     ownerDocument: { createElement: () => { const template = { content: { childNodes: /** @type {string[]} */ ([]) }, set innerHTML(/** @type {string} */ h) { template.content.childNodes = [h]; } }; return template; } },
   });
@@ -29,11 +29,12 @@ const part = () => {
 const page = () => {
   const parts = /** @type {Record<string, any>} */ ({});
   const main = part();
+  let shell = '';
   main.querySelector = (/** @type {string} */ s) => (parts[s] ??= part());
   // As a page does: new markup in the main part makes new elements, and it holds only those.
-  Object.defineProperty(main, 'innerHTML', { set: () => { for (const s of Object.keys(parts)) delete parts[s]; } });
+  Object.defineProperty(main, 'innerHTML', { set: (/** @type {string} */ html) => { shell = html; for (const s of Object.keys(parts)) delete parts[s]; } });
   main.contains = (/** @type {any} */ node) => Object.values(parts).includes(node);
-  return { main, terms: () => parts['.tm-terms'], asks: () => parts['.tm-asks'].html, view: () => parts['.tm-view'].html };
+  return { main, shell: () => shell, newest: () => parts['.tm-act-newest'].html, terms: () => parts['.tm-terms'], asks: () => parts['.tm-asks'].html, view: () => parts['.tm-view'].html };
 };
 
 const member = (/** @type {string} */ id, /** @type {string} */ role, /** @type {string} */ name, more = {}) =>
@@ -146,6 +147,27 @@ test('the place for terminals is there only while one is shown, and stays the sa
   assert.equal(draw(false), place);
   assert.equal(place.hidden, true);
   state.tabs.delete('t1');
+});
+
+test('on the Line, Activity is one line under the terminals, with a terminal shown and without', () => {
+  const run = runOf('line-page', {
+    members: [member('b1', 'builder', 'Builder 1')], tasks: [task(1, 'working', { member: 'b1' })],
+    messages: [{ from: 'termilly', to: 'you', kind: 'landed', text: '#1 accepted', at: '2026-12-07T11:00:00Z' }],
+  });
+  state.tabs.set('t2', /** @type {any} */ ({ id: 't2', team: { run: run.id, member: 'b1' } }));
+  const p = page();
+  const draw = () => drawRun(p.main, run, { all: false });
+  draw();
+  clickRun(run, clickOn({ tm: 'line' }), draw);
+  for (const shown of [false, true]) {
+    run.members[0].shown = shown;
+    draw();
+    assert.match(p.view(), /tm-line/);
+    assert.equal(p.terms().hidden, !shown);
+    assert.match(p.newest(), /<time>.*accepted/s);
+  }
+  assert.ok(p.shell().indexOf('tm-terms') < p.shell().indexOf('tm-activity'), 'Activity comes after the terminals');
+  state.tabs.delete('t2');
 });
 
 test('without an Orchestrator you are on top of the Map, and the plan has no change field', () => {
