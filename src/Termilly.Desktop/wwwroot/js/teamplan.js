@@ -216,18 +216,20 @@ const footHtml = (id, draft, change) => `<div class="tm-plan-foot">${change ? ch
     <button class="btn tm-abort" data-tm="${TEAM_ACTION.abort}">Abort</button><button class="btn primary" data-tm="${TEAM_ACTION.approve}">Approve the plan</button></div>`;
 
 /**
- * The plan as the notification center's card shows it: enough to approve from there.
+ * The plan as the notification center's card shows it: in short, so a long plan takes no more room; its tasks unfold
+ * under the first line.
  * @param {import('./teamstate.js').TeamRun} run
+ * @param {{ id: string }} plan the plan's item
+ * @param {boolean} open its tasks show
  */
-export function planCardHtml(run) {
+export function planCardHtml(run, plan, open) {
   const limit = run.team.costLimit > 0 ? ` · up to $${run.team.costLimit.toFixed(0)}` : '';
   const first = run.planNote ? run.planNote.split(/(?<=\.)\s/)[0] : '';
-  const things = (/** @type {number} */ n) => `${n} thing${n === 1 ? '' : 's'}`;
-  const asks = run.planQuestions?.length ? `It asks you ${things(run.planQuestions.length)} first` : '';
-  const out = run.planLeftOut?.length ? `${things(run.planLeftOut.length)} left out` : '';
-  const more = [asks, out].filter(Boolean).join(' · ');
-  return `<div class="tm-pcard"><div class="tm-pcard-sum">${escapeHtml(`${howMany(run)} · ${run.team.name}${limit}`)}</div>
-    ${first ? `<div class="inbox-team-text">${escapeHtml(first)}</div>` : ''}
-    <div class="tm-pcard-tasks">${run.tasks.map(t => `<div><span class="tm-tnum">#${t.number}</span><span>${escapeHtml(t.title)}${t.after.length ? ` <i>after ${t.after.map(n => `#${n}`).join(', ')}</i>` : ''}</span></div>`).join('')}</div>
-    ${more ? `<div class="tm-pcard-more">${escapeHtml(more)}</div>` : ''}</div>`;
+  const asks = run.planQuestions?.length ?? 0;
+  const s = asks === 1 ? '' : 's';
+  const id = escapeHtml(plan.id);
+  return `<div class="tm-pcard"><button class="tm-pcard-fold" data-plan-tasks="${id}" data-f="plan-tasks-${id}" aria-expanded="${open}">${open ? ICONS.chevronDown : ICONS.chevronRight}<span>Plan ready: ${howMany(run)} <span class="tm-pcard-team">${escapeHtml(`· ${run.team.name}${limit}`)}</span></span></button>
+    ${open ? `<div class="tm-pcard-tasks">${run.tasks.map(t => `<div title="${escapeHtml(t.title)}"><span class="tm-tnum">#${t.number}</span><span class="tm-pcard-title">${escapeHtml(t.title)}</span></div>`).join('')}</div>` : ''}
+    ${first ? `<div class="tm-pcard-says">${escapeHtml(first)}</div>` : ''}
+    ${asks ? `<div class="tm-pcard-asks">${asks} question${s}. Approve takes the suggested answer${s}.</div>` : ''}</div>`;
 }

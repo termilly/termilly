@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import './domstub.mjs';
 
 const { teams } = await import('../../src/Termilly.Desktop/wwwroot/js/teamstate.js');
-const { teamAskEntries } = await import('../../src/Termilly.Desktop/wwwroot/js/teaminbox.js');
+const { teamAskEntries, togglePlanTasks } = await import('../../src/Termilly.Desktop/wwwroot/js/teaminbox.js');
 
 const ask = (/** @type {string} */ kind, more = {}) => ({ id: `i-${kind}`, kind, task: 1, from: 'rv', text: `${kind} text`, choices: [], recommended: null, at: '2026-12-07T10:00:00Z', forYou: true, answer: null, ...more });
 const runWith = (/** @type {any} */ item, more = {}) => /** @type {any} */ ({
@@ -26,11 +26,23 @@ test('each ask besides a task to accept says its text and offers what it always 
   const offers = { plan: ['Approve', 'Open the plan', 'Abort'], cost: ['Go on', 'Open run'], design: ['Reply', 'Open run'], 'no-report': ['Remind it', 'Reply', 'Open run'], question: ['Reply'] };
   for (const [kind, labels] of Object.entries(offers)) {
     const html = rowOf(runWith(ask(kind)));
-    assert.ok(html.includes(`${kind} text`), `${kind} says its text`);
+    // A plan's card says it all: its text would only repeat the run's name.
+    assert.equal(html.includes(`${kind} text`), kind !== 'plan', `${kind} says its text`);
     assert.ok(html.includes('Reviewer · #1'), `${kind} says who asks`);
     assert.deepEqual(buttons(html), labels, kind);
   }
   assert.match(rowOf(runWith(ask('plan'))), /tm-pcard[^]*One writer\./, 'the plan in short is under a plan');
+});
+
+test('a plan\'s tasks unfold with a click and stay so when the center draws again; another plan\'s stay folded', () => {
+  const run = runWith(ask('plan'));
+  assert.match(rowOf(run), /data-plan-tasks="i-plan"[^>]*aria-expanded="false"/);
+  togglePlanTasks('i-plan');
+  assert.match(rowOf(run), /aria-expanded="true"[^]*Export a page/);
+  assert.match(rowOf(run), /aria-expanded="true"/);
+  assert.match(rowOf(runWith(ask('plan', { id: 'i-again' }))), /aria-expanded="false"/);
+  togglePlanTasks('i-plan');
+  assert.doesNotMatch(rowOf(run), /Export a page/);
 });
 
 test('a task to accept is named, with what Accept does, and offers Accept, View changes, Open run and Auto accept', () => {

@@ -37,6 +37,14 @@ const HINT = Object.freeze({ design: 'Which one, and why', noReport: 'Or tell it
 /** Replies being typed, by item: the notification center draws again often. @type {Map<string, string>} */
 const drafts = new Map();
 
+/** Plans whose tasks are unfolded, by item. @type {Set<string>} */
+const openPlans = new Set();
+
+/** Folds or unfolds a plan's tasks. @param {string} id the plan's item */
+export function togglePlanTasks(id) {
+  if (!openPlans.delete(id)) openPlans.add(id);
+}
+
 /**
  * Keeps a reply as it's typed.
  * @param {HTMLElement} box
@@ -76,18 +84,20 @@ function toolsHtml(run, item) {
 }
 
 /**
- * The plan in short under a plan's row (js/teamplan.js), as the run's page shows it.
+ * The plan in short under a plan's row (js/teamplan.js).
  * @param {import('./teamstate.js').TeamRun} run
  * @param {import('./teamstate.js').InboxItem} item
  */
-const planHtml = (run, item) => (item.kind === TEAM_INBOX.plan ? `<div class="inbox-team-body">${planCardHtml(run)}</div>` : '');
+const planHtml = (run, item) => (item.kind === TEAM_INBOX.plan ? `<div class="inbox-team-body">${planCardHtml(run, item, openPlans.has(item.id))}</div>` : '');
 
 /**
- * What an ask says: a task to accept is named, with what Accept does under it; the rest say their own words.
+ * What an ask says: a task to accept is named, with what Accept does under it; a plan's card says it all;
+ * the rest say their own words.
  * @param {import('./teamstate.js').TeamRun} run
  * @param {import('./teamstate.js').InboxItem} item
  */
 function detailHtml(run, item) {
+  if (item.kind === TEAM_INBOX.plan) return '';
   const task = item.kind === TEAM_INBOX.land ? taskOf(run, item) : null;
   if (!task) return `<span class="inbox-detail">${escapeHtml(item.text)}</span>`;
   return `<span class="inbox-detail"><span class="tm-tnum">#${task.number}</span> ${escapeHtml(task.title)}</span><span class="inbox-team-sub">${escapeHtml(acceptShort(run, task))}</span>`;

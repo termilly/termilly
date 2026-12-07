@@ -46,12 +46,18 @@
 .tm-plan-foot .tm-abort { margin-left: auto; }
 .tm-abort, .inbox-team-tools [data-danger] { color: var(--danger-text); }
 
-.tm-pcard { display: flex; flex-direction: column; gap: 5px; }
-.tm-pcard-sum { color: var(--muted); font-size: 11.5px; }
-.tm-pcard-tasks { display: flex; flex-direction: column; gap: 3px; font-size: 12px; color: var(--text); }
-.tm-pcard-tasks div { display: flex; gap: 6px; }
-.tm-pcard-tasks i { color: var(--muted); font-style: normal; }
-.tm-pcard-more { color: var(--muted); font-size: 11.5px; }
+/* The plan in the notification center: in short, its tasks folded; a long list scrolls in the card. */
+.tm-pcard { display: flex; flex-direction: column; gap: 6px; font-size: 12px; line-height: 1.4; }
+.tm-pcard-fold { display: flex; gap: 4px; align-items: flex-start; margin-left: -3px; padding: 0; border-radius: 6px; color: var(--text); font-size: 12px; line-height: 1.4; text-align: left; }
+.tm-pcard-fold:hover, .tm-pcard-fold:focus-visible { background: var(--hover); outline: none; }
+.tm-pcard-fold svg { width: 16px; height: 16px; flex: none; fill: none; stroke: var(--muted); stroke-width: 1; }
+.tm-pcard-team { color: var(--muted); }
+.tm-pcard-tasks { display: flex; flex-direction: column; gap: 2px; max-height: 156px; overflow-y: auto; color: var(--text); }
+.tm-pcard-tasks > div { display: flex; flex: none; gap: 6px; }
+.tm-pcard-tasks .tm-tnum { width: 24px; flex: none; }
+.tm-pcard-title { overflow: hidden; min-width: 0; text-overflow: ellipsis; white-space: nowrap; }
+.tm-pcard-says { display: -webkit-box; overflow: hidden; color: var(--muted); -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.tm-pcard-asks { color: var(--attention); }
 
 /* The goal and the approach in short, each with its whole text in a box (js/teamshort.js, research/mockups/team-pages 2A). */
 .tm-short { color: var(--text); font-size: 13.5px; line-height: 1.55; overflow-wrap: anywhere; }
