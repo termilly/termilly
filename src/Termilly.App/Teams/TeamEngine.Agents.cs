@@ -229,7 +229,7 @@ internal sealed partial class TeamEngine
             ?? throw new TeamRuleException($"There's no member \"{to}\". Members: {string.Join(", ", run.Members.Select(m => m.Name))}.");
         Say(run, member.Id, target.Id, MessageKinds.Note, text);
         Deliver(run, target, $"{member.Name} says: {text}");
-        return target.Pane is null && IsIdleSpecialist(target) ? $"{target.Name} gets it when it starts on a task." : $"Sent to {target.Name}.";
+        return IsIdleSpecialist(target) ? $"{target.Name} gets it when it starts on a task." : $"Sent to {target.Name}.";
     });
 
     /// <summary>The Orchestrator sums the run up: whether the goal is met, a sentence per task, what it noticed.</summary>

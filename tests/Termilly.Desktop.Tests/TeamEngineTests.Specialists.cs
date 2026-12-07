@@ -133,6 +133,34 @@ public sealed partial class TeamEngineTests
     }
 
     [Fact]
+    public void A_note_after_a_failed_task_skips_its_old_terminal_and_reaches_the_next_one()
+    {
+        var run = PlannedWith(2, For("Guide", Docs));
+        _engine.MemberOpened(run.Id, "s1", "p-docs");
+        _engine.Report("p-docs", TeamEngine.Outcomes.Failed, "", "no", "");
+
+        _engine.Post("p-orch", Docs, "Keep it short");
+        _engine.AgentState("p-docs", AgentStates.Done, null, null);
+
+        Assert.DoesNotContain(_terms.Typed, l => l.Pane == "p-docs");
+        _engine.Retry(run.Id, 1);
+        _engine.MemberOpened(run.Id, "s1", "p-docs2");
+        _engine.AgentState("p-docs2", AgentStates.Done, null, null);
+        Assert.Contains(_terms.Typed, l => l.Pane == "p-docs2" && l.Text.Contains("Keep it short"));
+    }
+
+    [Fact]
+    public void Closing_a_specialists_terminal_starts_its_next_task()
+    {
+        var run = PlannedWith(2, For("Guide", Docs), For("Changelog", Docs));
+        _engine.MemberOpened(run.Id, "s1", "p-docs");
+
+        _engine.PaneClosed("p-docs");
+
+        Assert.Equal(["", "s1"], On(run));
+    }
+
+    [Fact]
     public void A_review_and_a_send_back_go_to_our_Reviewer_and_back_to_the_specialist()
     {
         var run = PlannedWith(2, For("Guide", Docs));

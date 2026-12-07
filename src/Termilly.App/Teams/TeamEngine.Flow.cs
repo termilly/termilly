@@ -162,7 +162,7 @@ internal sealed partial class TeamEngine
     private bool TypePending(TeamRun run, RunMember member)
     {
         var lines = run.Pending.Where(p => p.Member == member.Id).Select(p => p.Text).ToList();
-        if (lines.Count == 0 || member.Pane is null)
+        if (lines.Count == 0 || member.Pane is null || IsIdleSpecialist(member))
         {
             return false;
         }
@@ -181,10 +181,11 @@ internal sealed partial class TeamEngine
         {
             return; // its members are gone for good
         }
-        if (member.Pane is null && (run.State == RunStates.Closed || IsIdleSpecialist(member)))
+        // A specialist with no task has nothing to be started on, and a terminal it still has is a past task's: it hears
+        // this once it has a task.
+        if (IsIdleSpecialist(member) || (member.Pane is null && run.State == RunStates.Closed))
         {
-            // Closed for now (a landing finished after it): nothing opens until Resume, which gives it this then. A
-            // specialist with no task has nothing to be started on: it hears this once it has one.
+            // Closed for now (a landing finished after it): nothing opens until Resume, which gives it this then.
             run.Pending.Add(new PendingLine(member.Id, text));
             return;
         }

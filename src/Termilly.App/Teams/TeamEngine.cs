@@ -172,6 +172,10 @@ internal sealed partial class TeamEngine(
             TaskFlow.Fail(task, "Its terminal was closed.");
             member.Task = null;
             Failed(run, task, member);
+            if (member.Specialist)
+            {
+                StartReady(run); // another task may wait for this one
+            }
         }
     });
 
@@ -290,7 +294,8 @@ internal sealed partial class TeamEngine(
         foreach (var member in run.Members.Where(m => m is { Pane: not null, State: MemberStates.Waiting, QuietSince: { } q } && now - q >= after && m.Session is not null))
         {
             var busy = member.Task is { } n && run.Tasks.FirstOrDefault(t => t.Number == n) is { State: TeamTaskStates.Working or TeamTaskStates.Blocked or TeamTaskStates.SentBack };
-            if (!busy && run.Pending.All(p => p.Member != member.Id))
+            // What waits for an idle specialist is for its next task, in a new terminal.
+            if (!busy && (IsIdleSpecialist(member) || run.Pending.All(p => p.Member != member.Id)))
             {
                 terminals.Close(member.Pane!);
                 member.Pane = null;
