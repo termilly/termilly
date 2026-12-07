@@ -78,7 +78,8 @@ internal sealed partial class TeamGit(LocalGit git, IProcessRunner runner) : ITe
 
     public IReadOnlyList<string> ChangedPaths(string folder, string teamBranch, string commit)
     {
-        var team = BranchRef + teamBranch;
+        // Its tip, asked once: a landing between the two commands must not make them compare different ones.
+        var team = git.Text(folder, GitCommands.RevParse, BranchRef + teamBranch);
         // The team branch against what merging would make of it: only git's merge knows where an edit ends up (a file
         // the team branch renamed meanwhile). Your git settings must not hide a path of it.
         return git.Whole(folder, TeamDiff.Diff, GitCommands.NameOnly, GitCommands.Options.NulTerminated, NoRenames, FromTheTop, AllSubmodules, team, MergedTree(folder, team, commit), GitCommands.Options.Paths)

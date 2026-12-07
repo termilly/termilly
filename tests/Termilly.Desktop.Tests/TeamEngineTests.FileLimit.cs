@@ -199,6 +199,27 @@ public sealed partial class TeamEngineTests
     }
 
     [Fact]
+    public async Task A_rename_landed_after_the_report_sends_the_task_back_instead_of_merging_it()
+    {
+        using var repo = new Repository(_git);
+        var run = Reporting("docs/**");
+        repo.Write("docs/guide.md", "a guide long enough for git to see it renamed\nand more\n");
+        var head = repo.Commit();
+        ReportDone(head);
+        _engine.MemberOpened(run.Id, "reviewer", "p-rev");
+        _engine.Review("p-rev", head, approve: true, "");
+        repo.Run("switch", "-q", LimitBranch);
+        repo.Run("mv", "docs/guide.md", "src/guide.md");
+        repo.Commit();
+
+        await _engine.LandAsync(run.Id, 1);
+
+        Assert.Empty(_git.Landed);
+        Assert.Equal((TeamTaskStates.Working, "s1"), (run.Tasks[0].State, run.Tasks[0].Member));
+        Assert.Contains("src/guide.md is outside", run.Tasks[0].Findings);
+    }
+
+    [Fact]
     public void A_commit_that_does_not_merge_is_refused_saying_why()
     {
         using var repo = new Repository(_git);

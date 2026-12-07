@@ -12,7 +12,8 @@ internal sealed partial class TeamEngine
     /// <param name="byItself">Auto accept did it, not you: the run's page says so, with Undo.</param>
     private async Task LandAsync(string runId, int number, bool byItself)
     {
-        string landing = "", commit = "", check = "", message = "";
+        string landing = "", commit = "", check = "", message = "", teamBranch = "";
+        var limit = FileLimit.Of(null);
         Change(runId, run =>
         {
             var task = TaskOf(run, number);
@@ -27,6 +28,7 @@ internal sealed partial class TeamEngine
             landing = run.LandingFolder;
             commit = task.Commit!; // what was reviewed, not what the branch has now
             check = run.Check;
+            (teamBranch, limit) = (run.TeamBranch, FileLimit.For(run, task.Who));
             message = $"Team {run.Name}: #{task.Number} {task.Title}";
         });
         // One landing at a time in a run: a failed check undoes its own merge, never another's.
@@ -41,7 +43,10 @@ internal sealed partial class TeamEngine
             LandOutcome outcome;
             try
             {
-                outcome = await git.LandAsync(landing, commit, message, check).ConfigureAwait(false);
+                // Under the gate, so against the very tip it merges into.
+                outcome = OutsideItsFiles(limit, landing, teamBranch, commit) is { } outside
+                    ? new LandOutcome(false, $"Not merged: {outside}")
+                    : await git.LandAsync(landing, commit, message, check).ConfigureAwait(false);
             }
             catch (Exception e) when (e is IOException or ProcessTimeoutException or ProgramMissingException or InvalidOperationException)
             {
