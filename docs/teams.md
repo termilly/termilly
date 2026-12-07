@@ -75,7 +75,8 @@ workspace; a run gives it a goal and a git repository, in the workspace it's sta
 - Members' tools (`src/Termilly.Agent/Mcp.Teams.cs`) are offered only in a member's terminal (`TERMILLY_TEAM`):
   read_board, read_brief, summarize_goal, propose_plan, report_task, answer_builder, pass_to_you, review_task, post_message, looks_done.
 - A member's brief goes on its agent's command line only while it's short (`TeamEngine.Briefs.cs`): npm's `codex.cmd`
-  runs through cmd, which takes 8,191 characters. A longer one is read with read_brief, in parts.
+  runs through cmd, which takes 8,191 characters. A longer one is read with read_brief, in parts, and so
+  is one with house rules or instructions of several lines, which a command line would run together.
 - Page (`wwwroot/js/team*.js`): each run has two workspaces of its own in `state.teamSpaces`, never in the sidebar and
   never saved: the shown terminals (lent to the run's page, `teampage.js`) and the hidden ones. `teamrows.js` lists runs
   in the sidebar, `teamstart.js` is the start page, `settings/teams.js` the teams in Settings
