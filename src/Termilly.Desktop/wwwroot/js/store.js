@@ -155,6 +155,15 @@ const QUICK_KINDS = new Set(Object.values(QUICK_KIND));
  * @typedef {{ id: string, name: string, light?: boolean, colors: Record<string, string> }} PluginTheme
  */
 
+/**
+ * How a team run's page is folded (js/teamfolds.js): Tasks and Activity open or not; whether a terminal was shown when
+ * last looked, and whether Tasks folded by itself for it.
+ * @typedef {{ tasks: boolean, activity: boolean, shown: boolean, auto: boolean }} TeamFold
+ */
+
+/** A run's page nobody has folded: Tasks open, Activity folded. */
+export const TEAM_FOLD_USUAL = Object.freeze(/** @type {TeamFold} */ ({ tasks: true, activity: false, shown: false, auto: false }));
+
 export const state = {
   /** @type {Workspace[]} */
   workspaces: [],
@@ -206,6 +215,10 @@ export const state = {
   /** Team runs in the sidebar (js/teamrows.js): the ones unfolded to their members. */
   /** @type {{ unfolded: string[] }} */
   teamRows: { unfolded: [] },
+  /** The heights dragged on a team run's page (js/teamsizes.js), the same for every run; a part without one has its usual height. @type {Record<string, number>} */
+  teamSizes: {},
+  /** What's folded on each team run's page, by run (js/teamfolds.js). @type {Record<string, TeamFold>} */
+  teamFolds: {},
   /**
    * What the team page shows (js/teampage.js), for the sidebar to mark: a run, or a new run being started in a
    * workspace; away while the page is out in a window of its own. Not saved.
@@ -939,6 +952,8 @@ function serialize() {
     todo: state.todo,
     snippetsWindow: state.snippetsWindow,
     teamRows: state.teamRows,
+    teamSizes: state.teamSizes,
+    teamFolds: state.teamFolds,
     schedules: state.schedules,
     clips: state.clips,
     inbox: state.inbox,
@@ -1010,20 +1025,34 @@ function restorePanels(saved) {
   if (saved.files && typeof saved.files === 'object') state.files = { ...state.files, ...saved.files };
   state.snippetsWindow = { open: saved.snippetsWindow?.open === true };
   if (Array.isArray(saved.teamRows?.unfolded)) state.teamRows = { unfolded: saved.teamRows.unfolded.filter((/** @type {unknown} */ id) => typeof id === 'string') };
+  state.teamSizes = savedHeights(saved.teamSizes);
+  state.teamFolds = savedFolds(saved.teamFolds);
   const schedules = saved.schedules;
   if (Array.isArray(schedules?.list)) {
-    state.schedules = { open: schedules.open === true, list: schedules.list, runs: schedules.runs ?? [], boxHeights: savedBoxHeights(schedules.boxHeights) };
+    state.schedules = { open: schedules.open === true, list: schedules.list, runs: schedules.runs ?? [], boxHeights: savedHeights(schedules.boxHeights) };
   }
 }
 
 /**
- * The Schedules window's box heights as saved: only heights that are numbers above nothing.
+ * Heights as saved, by name (the Schedules window's boxes, a team run's page): only numbers above nothing.
  * @param {unknown} saved
  * @returns {Record<string, number>}
  */
-function savedBoxHeights(saved) {
+function savedHeights(saved) {
   if (!saved || typeof saved !== 'object') return {};
   return Object.fromEntries(Object.entries(saved).filter(([, h]) => typeof h === 'number' && Number.isFinite(h) && h > 0));
+}
+
+/**
+ * Team runs' folds as saved, by run: what isn't a yes or no is as usual.
+ * @param {unknown} saved
+ * @returns {Record<string, TeamFold>}
+ */
+function savedFolds(saved) {
+  if (!saved || typeof saved !== 'object') return {};
+  const fold = (/** @type {any} */ f) => /** @type {TeamFold} */ (Object.fromEntries(Object.entries(TEAM_FOLD_USUAL)
+    .map(([key, usual]) => [key, typeof f[key] === 'boolean' ? f[key] : usual])));
+  return Object.fromEntries(Object.entries(saved).filter(([, f]) => f && typeof f === 'object').map(([run, f]) => [run, fold(f)]));
 }
 
 /**
