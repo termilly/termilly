@@ -24,10 +24,18 @@ internal sealed partial class TeamEngine
     {
         member.State = MemberStates.Starting;
         member.Brief = brief;
-        var typed = prompt.Length <= MaxTypedBrief ? prompt : TeamBriefs.ReadBrief(member);
+        var typed = prompt.Length <= MaxTypedBrief && !LosesYourLines(run.Team, prompt) ? prompt : TeamBriefs.ReadBrief(member);
         member.Launch = NewId();
         terminals.Open(new MemberLaunch(run.Id, member.Id, member.Name, member.Agent, member.Model, member.Role == TeamRoles.Reviewer, folder, Plain(typed), member.Session, member.Shown, member.Launch));
     }
+
+    /// <summary>
+    /// Whether typing it would run your lines together: <see cref="Plain"/> makes it one line. Our own text is typed as
+    /// it always was.
+    /// </summary>
+    private static bool LosesYourLines(TeamDefinition team, string prompt) =>
+        team.Members.Select(m => m.Instructions).Append(team.HouseRules)
+            .Any(text => text?.Trim() is { } yours && yours.AsSpan().IndexOfAny('\r', '\n') >= 0 && prompt.Contains(yours, StringComparison.Ordinal));
 
     /// <summary>What the caller was started on, a part at a time (from 1).</summary>
     public string Brief(string pane, int part) => AsMember(pane, null, (_, member) =>

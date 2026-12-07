@@ -108,8 +108,10 @@ async function exportRole(m, teamId) {
     showToast({ text: NOTHING_TO_EXPORT, state: TOAST.failed });
     return;
   }
+  const name = m.specialist?.name.trim() || m.role;
   const { file, error } = await request(PAGE.roleFilesExport, {
-    teamId, name: m.specialist?.name.trim() || m.role, description: m.specialist?.when ?? '', model: m.model, instructions,
+    // Claude Code skips an agent file without a description.
+    teamId, name, description: m.specialist?.when?.trim() ? m.specialist.when : name, model: m.model, instructions,
   });
   if (error) showToast({ text: error, state: TOAST.failed });
   else if (file) showToast({ text: `Saved ${file}` });

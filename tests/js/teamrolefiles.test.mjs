@@ -49,7 +49,7 @@ test('Export sends the form\'s instructions, never Termilly\'s part or house rul
   void clickRoleFiles(/** @type {any} */ ({ closest: () => button }), team, typeInstructions);
   const sent = { ...sentToHost[0] };
   delete sent.requestId;
-  assert.deepEqual(sent, { type: 'roleFiles:export', teamId: 't', name: 'builder', description: '', model: '', instructions: 'Ours.' });
+  assert.deepEqual(sent, { type: 'roleFiles:export', teamId: 't', name: 'builder', description: 'builder', model: '', instructions: 'Ours.' });
 });
 
 test('a description of several lines is shown whole in the editor and exported as typed', async () => {
