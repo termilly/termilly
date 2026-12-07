@@ -12,10 +12,11 @@ export const TEAM_LEAST = Object.freeze({ map: 200, tasks: 110, activity: 90, te
 /** What the asks over the Map keep while they give the parts under them room, in px. */
 const ASKS_LEAST = 110;
 /**
- * What keeps a part in reach, however short the page: Tasks' and Activity's headings, the Map's top cards with their
- * eyes, a terminal's title bar and a few lines. Asks that give way for these keep as much themselves.
+ * What keeps a part in reach, however short the page: the Map's top cards with their eyes, a terminal's title bar and a
+ * few lines, and an open Tasks or Activity its least, as a heading alone shows nothing of its list. Asks that give way
+ * for these keep as much as the Map themselves.
  */
-const REACH = Object.freeze({ map: 72, tasks: 36, activity: 37, terminal: 72 });
+const REACH = Object.freeze({ map: 72, tasks: TEAM_LEAST.tasks, activity: TEAM_LEAST.activity, terminal: 72 });
 
 /**
  * @typedef {'tasks' | 'activity'} SizedPart The parts with an edge to drag, and a fold.
@@ -81,8 +82,8 @@ export function resizedHeights(part, height, now, tasksOpen) {
 
 /**
  * The least heights of the visible parts, in a room too small for all of them: the Map gives way first, then the
- * terminals, then Tasks, and Activity last. None goes below what keeps it in reach: where even that doesn't fit, the
- * page scrolls.
+ * terminals; open Tasks and Activity keep theirs. None goes below what keeps it in reach: where even that doesn't fit,
+ * the page scrolls.
  * @param {PageRoom} page
  */
 function squeezedHeights(page) {

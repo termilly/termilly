@@ -303,6 +303,8 @@ body.detached-window > .team-page { position: static; border: 0; border-radius: 
 /* Too short for every part's least (js/teamresize.js): where they can't all be seen at once, the page scrolls. */
 .tm-main.tm-short { overflow-y: auto; }
 .tm-main.tm-short > * { flex-shrink: 0; }
+/* There an event has the width and height it needs to be read. */
+.tm-main.tm-short .tm-activity > .tm-acts { padding: 2px 8px; }
 .tm-goal-text { flex: 1; min-width: 0; overflow: hidden; color: var(--text); font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
 .tm-goal > .link-btn { flex: none; }
 .tm-terms { position: relative; flex: 1 1 0; min-width: 0; min-height: min(120px, 16%); margin: 6px; display: flex; overflow: hidden; }
