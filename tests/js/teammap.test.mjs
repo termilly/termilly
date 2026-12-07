@@ -106,8 +106,8 @@ globalThis.window ??= /** @type {any} */ ({ addEventListener() {}, external: { r
 globalThis.document ??= /** @type {any} */ ({ documentElement: { dataset: {} }, addEventListener() {}, querySelector: () => null, querySelectorAll: () => [] });
 const { drawMap } = await import('../../src/Termilly.Desktop/wwwroot/js/teamviews.js');
 const drawn = (/** @type {any} */ run, youAsked = '') => {
-  const el = /** @type {any} */ ({ innerHTML: '', querySelector: () => null });
-  drawMap(el, { id: 'r1', name: 'Do it', goal: 'Do it', members: [], tasks: [], messages: [], ...run }, 0, youAsked);
+  const el = /** @type {any} */ ({ innerHTML: '', querySelector: () => null, querySelectorAll: () => [] });
+  drawMap(el, { id: 'r1', name: 'Do it', goal: 'Do it', members: [], tasks: [], messages: [], ...run }, { seen: 0, youAsked });
   return el.innerHTML;
 };
 const mapOf = (/** @type {string} */ youAsked) => drawn({}, youAsked);
@@ -133,4 +133,25 @@ test('only a member at work has the moving bar', () => {
   const members = [member('b1', 'builder', 'working', 1), member('b2', 'builder', 'waiting'), member('b3', 'builder', 'asking', 2), member('b4', 'builder', 'off')];
   const cards = drawn({ members }).split('<div class="tm-node ').slice(1);
   assert.deepEqual(cards.map(card => card.includes('tm-node-bar')), [true, false, false, false, false]);
+});
+
+test('only a member with a terminal has the eye, a button that says whether it is shown', () => {
+  const members = [{ ...member('b1', 'builder'), shown: true }, { ...member('b2', 'builder'), shown: false }, member('b3', 'builder', 'off')];
+  const el = /** @type {any} */ ({ innerHTML: '', querySelector: () => null, querySelectorAll: () => [] });
+  drawMap(el, /** @type {any} */ ({ id: 'r1', members, tasks: [], messages: [] }), { seen: 0, youAsked: '', hasTerminal: id => id !== 'b3' });
+  const eyes = [...el.innerHTML.matchAll(/<button class="tm-node-eye" data-tm="show" data-member="(\w+)" aria-pressed="(\w+)" title="([^"]+)">/g)].map(m => m.slice(1));
+  assert.deepEqual(eyes, [['b1', 'true', 'Hide its terminal'], ['b2', 'false', 'Show its terminal']]);
+});
+
+test('drawn again, the Map is patched where it is, not replaced, and its bars run by the clock', () => {
+  const bar = { startTime: 5 };
+  let replaced = false, patched = 0;
+  const map = { childNodes: [], appendChild: () => { patched++; }, ownerDocument: { createElement: () => ({ content: { childNodes: ['drawn'] } }) } };
+  const el = /** @type {any} */ ({
+    set innerHTML(/** @type {string} */ _) { replaced = true; },
+    querySelectorAll: () => [{ getAnimations: () => [bar] }],
+    querySelector: (/** @type {string} */ s) => (s === '.tm-map' ? map : null),
+  });
+  drawMap(el, /** @type {any} */ ({ id: 'r1', members: [member('b1', 'builder', 'working')], tasks: [], messages: [] }), { seen: 0, youAsked: '' });
+  assert.deepEqual([replaced, patched, bar.startTime], [false, 1, 0]);
 });

@@ -1,11 +1,11 @@
 // @ts-check
 // A run on its page (js/teampage.js): the page's bar (state, cost, Map, Line or Summary, Pause, Close for now), the
-// Map, the Line or the Summary (js/teamsummary.js), the members with their terminals shown or hidden, and Activity,
+// Map, the Line or the Summary (js/teamsummary.js), the members' terminals you show, and Activity,
 // what was said and when. What waits on you is
 // answered in the notification center's Teams tab (js/teaminbox.js); only the plan shows here too, and in a window of
 // its own, which has no notification center, everything does. A task to accept has its card on both (js/teamaccept.js).
 
-import { escapeHtml, ICONS } from './ui.js';
+import { ICONS } from './ui.js';
 import { emit, EVENTS } from './store.js';
 import { send } from './host.js';
 import { PAGE } from './protocol.js';
@@ -14,12 +14,14 @@ import { TEAM_INBOX, TEAM_ACTION, MEMBER_STATE } from './constants.js';
 import { teamAction, asksOf, goalAsk, planAsk, workspaceOfRun } from './teamstate.js';
 import { summaryHtml, defaultChoice, SUMMARY_ACT, FIN_FIELD } from './teamsummary.js';
 import { activityLinesHtml, ACT_CLICK, ACT_FILTER } from './teamactivity.js';
+import { newestActivityHtml } from './teamactivitylines.js';
 import { addTasks, workspaceList, findTask } from './todo.js';
 import { planViewHtml, planReadHtml } from './teamplan.js';
 import { goalRowHtml } from './teamgoalrow.js';
 import { clickPlan } from './teamplanact.js';
-import { drawMap, drawLine, agentBadge, stateWord, iconHtml, DOING } from './teamviews.js';
+import { drawMap, drawLine, stateWord, iconHtml, DOING } from './teamviews.js';
 import { showMember, memberTab, lendTerminals } from './teamterminals.js';
+import { scheduleFit } from './terminals.js';
 import { clickResolve } from './teamresolveact.js';
 import { RUN_VIEW, viewOf, viewBeforeStart } from './teamrunview.js';
 import { drawPlanning, leavePlanning, clickPlanning } from './teamplanning.js';
@@ -44,8 +46,6 @@ const BACK_LABEL = /** @type {Readonly<Record<string, string>>} */ (Object.freez
 /** The parts of the Summary that scroll: the summary, and Activity under it once opened. */
 const SUMMARY_SCROLLS = '.tm-sum-main';
 const SUMMARY_ACTIVITY = '.tm-sum-act .tm-acts';
-/** A terminal shown or hidden, drawn on the pixel grid at 16 px. */
-const EYE_ICON = '<svg viewBox="0 0 16 16"><path d="M1.5 8.5c1.7-2.7 4-4 7-4s5.3 1.3 7 4c-1.7 2.7-4 4-7 4s-5.3-1.3-7-4z"/><circle cx="8.5" cy="8.5" r="2"/></svg>';
 /** Activity counts as scrolled to its end within this many pixels of it: a new line then stays in view. */
 const AT_END_PX = 4;
 /** Activity folded to its heading. */
@@ -89,11 +89,10 @@ function parts(main, run) {
   const view = viewOf(run);
   if (view.run === run && main.contains(view.parts.terms)) return view.parts;
   main.innerHTML = `<div class="tm-asks"></div><div class="tm-viewcard"><div class="tm-goal"></div><div class="tm-view"></div></div>
-    <div class="tm-lower"><div class="tm-members"><div class="tm-strip"></div>
-      <div class="tm-terms"><div class="tm-terms-empty">No terminals shown. Show a member's with its eye: they run either way.</div></div></div>
-      <aside class="tm-activity"><button class="tm-act-head" data-tm="${PAGE_ACT.fold}">${iconHtml(ICONS.chevronDown)}Activity</button><div class="tm-acts"></div></aside></div>`;
+    <div class="tm-lower"><div class="tm-terms" hidden></div>
+      <aside class="tm-activity"><button class="tm-act-head" data-tm="${PAGE_ACT.fold}">${iconHtml(ICONS.chevronDown)}Activity<span class="tm-act-newest"></span></button><div class="tm-acts"></div></aside></div>`;
   const pick = (/** @type {string} */ c) => /** @type {HTMLElement} */ (main.querySelector(`.${c}`));
-  view.parts = { asks: pick('tm-asks'), goal: pick('tm-goal'), view: pick('tm-view'), strip: pick('tm-strip'), terms: pick('tm-terms'), activity: pick('tm-activity'), acts: pick('tm-acts') };
+  view.parts = { asks: pick('tm-asks'), goal: pick('tm-goal'), view: pick('tm-view'), terms: pick('tm-terms'), activity: pick('tm-activity'), acts: pick('tm-acts'), actHead: pick('tm-act-head'), newest: pick('tm-act-newest') };
   view.run = run;
   view.seen = Number.MAX_SAFE_INTEGER; // the messages already there don't travel again
   lendTerminals(run, view.parts.terms);
@@ -148,12 +147,24 @@ export function drawRun(main, run, { all }) {
   else if (reading) drawReadPlan(p.view, run);
   else if (summary) drawSummary(p.view, run);
   else if (view.mode === RUN_VIEW.line) drawLine(p.view, run);
-  else drawMap(p.view, run, Math.min(view.seen, run.messages.length), asksOf(run).length ? youText(run) : '');
+  else drawMap(p.view, run, { seen: Math.min(view.seen, run.messages.length), youAsked: asksOf(run).length ? youText(run) : '', hasTerminal: id => !!memberTab(run.id, id) });
   view.seen = run.messages.length;
-  patchHtml(p.strip, run.members.map(m => memberHtml(run, m)).join(''));
-  p.terms.classList.toggle('none-shown', !run.members.some(m => m.shown && memberTab(run.id, m.id)));
   drawActivity(p, run);
-  lendTerminals(run.id, p.terms);
+  drawTerminals(p.terms, run);
+}
+
+/**
+ * The terminals' place, there only while one is shown. The element stays, so the terminals in it do too.
+ * @param {HTMLElement} place
+ * @param {import('./teamstate.js').TeamRun} run
+ */
+function drawTerminals(place, run) {
+  const shown = run.members.some(m => m.shown && memberTab(run.id, m.id));
+  const appears = shown && place.hidden;
+  place.hidden = !shown;
+  lendTerminals(run.id, place);
+  // A terminal can't be sized while its place is hidden.
+  if (appears) scheduleFit();
 }
 
 /**
@@ -227,13 +238,18 @@ function drawSummary(el, run) {
 }
 
 /**
- * Activity: what members, you and Termilly said to each other, each line with its time, the newest last and in view.
+ * Activity under the terminals: folded, one line with the newest event; open, what members, you and Termilly said to
+ * each other, each line with its time, the newest last and in view.
  * @param {Record<string, HTMLElement>} p
  * @param {import('./teamstate.js').TeamRun} run
  */
 function drawActivity(p, run) {
-  p.activity.classList.toggle(FOLDED, viewOf(run.id).folded);
-  const atEnd = p.acts.scrollHeight - p.acts.scrollTop - p.acts.clientHeight < AT_END_PX;
+  const { folded } = viewOf(run.id);
+  // Not in view (folded until now), it opens at its end.
+  const atEnd = !p.acts.clientHeight || p.acts.scrollHeight - p.acts.scrollTop - p.acts.clientHeight < AT_END_PX;
+  p.activity.classList.toggle(FOLDED, folded);
+  p.actHead.setAttribute('aria-expanded', String(!folded));
+  patchHtml(p.newest, folded ? newestActivityHtml(run) : '');
   patchHtml(p.acts, activityLinesHtml(run, run.messages));
   if (atEnd) p.acts.scrollTop = p.acts.scrollHeight;
 }
@@ -255,18 +271,6 @@ export function memberDoing(run, m) {
   if (!memberTab(run.id, m.id)) return m.state === MEMBER_STATE.off ? 'Not running' : DOING.starting;
   const task = m.task ? run.tasks.find(t => t.number === m.task) : null;
   return task ? `#${task.number} ${stateWord(task.state)}` : m.state;
-}
-
-/**
- * A member over the terminals: who, what it's at, and its eye, which shows its terminal on the page or takes it off.
- * @param {import('./teamstate.js').TeamRun} run
- * @param {import('./teamstate.js').RunMember} m
- */
-function memberHtml(run, m) {
-  const open = !!memberTab(run.id, m.id);
-  const inside = `${agentBadge(m.agent)}<span class="tm-mem-name">${escapeHtml(m.name)}</span><span class="tm-mem-what">${escapeHtml(memberDoing(run, m))}</span>`;
-  if (!open) return `<span class="tm-mem st-${MEMBER_STATE.off}">${inside}</span>`;
-  return `<button class="tm-mem st-${m.state}${m.shown ? ' on' : ''}" data-tm="${TEAM_ACTION.show}" data-member="${escapeHtml(m.id)}" aria-pressed="${m.shown}" title="${m.shown ? 'Hide its terminal' : 'Show its terminal'}">${inside}${iconHtml(EYE_ICON, 'tm-eye')}</button>`;
 }
 
 /**

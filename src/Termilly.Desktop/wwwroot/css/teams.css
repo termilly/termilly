@@ -265,8 +265,8 @@ body.detached-window > .team-page { position: static; border: 0; border-radius: 
 .tm-note { display: flex; gap: 8px; align-items: center; padding: 8px 12px; border: 1px solid var(--border); border-radius: 9px; background: var(--raised); color: var(--text); font-size: 12.5px; }
 .tm-note .ic { color: var(--team); }
 
-/* A run: what waits on you (the plan; everything in a window of its own), the Map or the Line, then its members over
-   their terminals with Activity beside them. */
+/* A run: what waits on you (the plan; everything in a window of its own), the Map or the Line, then the members'
+   terminals you show, with Activity under them. */
 .tm-asks { display: flex; flex-direction: column; gap: 8px; flex: none; max-height: 40%; padding: 10px 12px; border-bottom: 1px solid var(--border); overflow-y: auto; }
 .tm-asks:empty { display: none; }
 .tm-ask { border: 1px solid var(--ask-border); border-radius: 12px; background: linear-gradient(var(--ask-fill), var(--ask-fill)), var(--surface); padding: 11px 14px 12px; display: flex; flex-direction: column; gap: 7px; }
@@ -290,25 +290,14 @@ body.detached-window > .team-page { position: static; border: 0; border-radius: 
 .tm-goal:empty { display: none; }
 .tm-goal-text { flex: 1; min-width: 0; overflow: hidden; color: var(--text); font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
 .tm-goal > .link-btn { flex: none; }
-.tm-lower { flex: 1 1 220px; min-height: 160px; display: flex; }
-.tm-members { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-.tm-strip { display: flex; flex: none; flex-wrap: wrap; gap: 4px; padding: 6px 6px 0; }
-.tm-mem { display: inline-flex; align-items: center; gap: 7px; max-width: 100%; height: 28px; padding: 0 8px; border: 1px solid var(--border); border-radius: 7px; color: var(--text); font-size: 12.5px; white-space: nowrap; }
-button.tm-mem:hover { border-color: var(--hover-border); }
-.tm-mem.on { border-color: var(--border-strong); background: var(--raised-2); color: var(--text-strong); }
-.tm-mem.st-off { border-style: dashed; color: var(--faint); }
-.tm-mem.st-off .tm-agent { opacity: 0.45; }
-.tm-mem.st-asking .tm-mem-what { color: var(--attention); }
-.tm-mem-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.tm-mem-what { color: var(--muted); font-size: 11px; }
-.tm-mem .tm-eye { color: var(--faint); }
-.tm-mem.on .tm-eye { color: var(--team); }
-.tm-mem .tm-eye svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1; }
-.tm-terms { position: relative; flex: 1; min-height: 120px; margin: 6px; display: flex; }
-.tm-activity { width: 300px; flex: none; display: flex; flex-direction: column; min-height: 0; border-left: 1px solid var(--border); }
+.tm-lower { flex: 1 1 220px; min-height: 160px; display: flex; flex-direction: column; }
+.tm-terms { position: relative; flex: 1; min-width: 0; min-height: 120px; margin: 6px; display: flex; }
+.tm-terms[hidden] { display: none; }
+.tm-activity { flex: none; display: flex; flex-direction: column; min-height: 0; border-top: 1px solid var(--border); }
 .tm-act-head { display: flex; flex: none; gap: 6px; align-items: center; width: 100%; height: 34px; padding: 0 10px; border-bottom: 1px solid var(--border); color: var(--text-strong); font-size: 12.5px; font-weight: 600; text-align: left; }
 .tm-act-head:hover { background: var(--hover); }
 .tm-act-head .ic svg { width: 12px; height: 12px; fill: none; stroke: currentColor; transition: transform 0.15s; }
+.tm-activity > .tm-acts { max-height: 180px; }
 .tm-acts { flex: 1; min-height: 0; overflow-y: auto; padding: 8px 10px; display: flex; flex-direction: column; gap: 5px; }
 .tm-act { display: flex; gap: 8px; color: var(--muted); font-size: 12px; line-height: 1.35; overflow-wrap: anywhere; }
 .tm-act > span { min-width: 0; }
@@ -317,15 +306,16 @@ button.tm-mem:hover { border-color: var(--hover-border); }
 .tm-act.you, .tm-act.you b { color: var(--attention); }
 .tm-act-full { display: block; white-space: pre-wrap; }
 .tm-act-none { margin: auto; color: var(--faint); font-size: 12.5px; }
-/* Folded, Activity is its heading turned on its side, and the terminals take its room. */
-.tm-activity.folded { width: 34px; }
+/* Folded, Activity is one line: its heading and the newest event. */
 .tm-activity.folded .tm-acts { display: none; }
-.tm-activity.folded .tm-act-head { height: 100%; padding: 10px 0; border-bottom: 0; writing-mode: vertical-rl; }
-.tm-activity.folded .tm-act-head .ic svg { transform: rotate(90deg); }
+.tm-activity.folded .tm-act-head { border-bottom: 0; }
+.tm-activity.folded .tm-act-head .ic svg { transform: rotate(-90deg); }
+.tm-act-newest { flex: 1; min-width: 0; overflow: hidden; color: var(--muted); font-size: 12px; font-weight: 400; text-overflow: ellipsis; white-space: nowrap; }
+.tm-act-newest time { margin: 0 8px; color: var(--faint); font: 11px var(--mono); }
 .tm-terms > .ws-layer { position: absolute; inset: 0; visibility: visible; }
-.tm-terms-empty { display: none; flex: 1; align-items: center; justify-content: center; padding: 14px; border: 1px dashed var(--border-strong); border-radius: var(--radius); color: var(--faint); font-size: 12.5px; text-align: center; }
-.tm-terms.none-shown > .tm-terms-empty { display: flex; }
-.tm-terms.none-shown > .ws-layer { visibility: hidden; }
+/* With no terminal shown, only Activity is under the view, which has the rest. */
+.tm-main:not(.tm-planning-mode) .tm-lower:has(> .tm-terms[hidden]) { flex: none; min-height: 0; }
+.tm-main:not(.tm-planning-mode) .tm-viewcard:has(+ .tm-lower > .tm-terms[hidden]) { flex-grow: 1; }
 
 /* A member's terminal on the run's page: its name, what it does, the agent view and Stop; nothing that files it
    elsewhere (tags, a note, Set aside), no menu, and no Close (js/closeterminal.js). */
@@ -340,14 +330,30 @@ button.tm-mem:hover { border-color: var(--hover-border); }
 .tm-bracket { position: absolute; border: 1.5px dashed color-mix(in srgb, var(--team) 65%, transparent); border-top: 0; pointer-events: none; }
 /* One height, with the bar or without: the brackets start at the cards' lower edge (js/teamviews.js CARD_HALF_PX). */
 .tm-node { position: absolute; box-sizing: border-box; height: 54px; transform: translate(-50%, -50%); display: grid; grid-template-columns: auto 1fr; gap: 0 10px; align-items: center; padding: 0 12px; border: 1px solid var(--border-strong); border-radius: 12px; background: var(--raised); transition: border-color 0.3s, opacity 0.3s, box-shadow 0.3s; }
+/* Only boxes to patch the Map by (js/teamviews.js drawMap). */
+.tm-map, .tm-brackets { display: contents; }
+.tm-node { container-type: inline-size; }
+.tm-node:has(.tm-node-eye) { grid-template-columns: auto minmax(0, 1fr) auto; }
+.tm-node-eye { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 6px; color: var(--faint); }
+.tm-node-eye:hover { background: var(--hover); color: var(--text); }
+.tm-node-eye[aria-pressed="true"] { color: var(--team); }
+.tm-node-eye svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1; }
 .tm-card-text { min-width: 0; }
+/* A narrow member card: the text has the whole of it and some of the padding, the badge goes and the eye sits on the
+   corner. */
+@container (max-width: 139px) {
+  .tm-agent { display: none; }
+  .tm-agent ~ .tm-card-text { grid-column: 1 / -1; margin: 0 -6px; }
+  .tm-node-eye { position: absolute; top: -12px; right: -6px; border: 1px solid var(--border-strong); background: var(--raised); }
+  .tm-node-eye:hover { background: var(--raised-2); }
+}
 .tm-card-name { overflow: hidden; font-size: 13px; color: var(--text-strong); white-space: nowrap; text-overflow: ellipsis; }
 .tm-card-doing { font-size: 11.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tm-node-bar { position: absolute; left: 12px; right: 12px; bottom: 4px; height: 3px; border-radius: 2px; background: var(--border); overflow: hidden; }
 .tm-node-bar i { display: block; width: 35%; height: 100%; background: var(--team); }
 .tm-node.st-working { border-color: color-mix(in srgb, var(--team) 70%, transparent); box-shadow: 0 0 0 3px var(--team-ring); }
-/* How long a trip takes and where it is now come with the card (js/teamviews.js barHtml). */
-.tm-node-bar i { animation-name: tm-slide; animation-timing-function: linear; animation-iteration-count: infinite; }
+/* Where each bar is comes from the page's clock (js/teamviews.js syncBars). */
+.tm-node-bar i { animation: tm-slide 1.4s linear infinite; }
 .tm-node.st-asking { border-color: var(--ask-border); box-shadow: 0 0 0 3px color-mix(in srgb, var(--attention) 10%, transparent); }
 /* A member not at work is dimmed in what it shows, not as a whole: its card still hides the routes behind it. */
 :is(.tm-node.st-off, .tm-node.st-waiting) > * { opacity: 0.7; }

@@ -91,7 +91,7 @@ after(async () => {
 
 step('while it plans the page is only the spinner, the goal in one line and two links', async () => {
   await app.waitFor(`${PAGE} .tm-wait-line`, { text: 'Two files, each with a line of its own', ...WAIT });
-  assert.deepEqual(await showing(['.tm-wait-spin', '.tm-strip', '.tm-terms', '.tm-activity', '.tm-line', '.tm-canvas', '.tm-now']), [true, false, false, false, false, false, false]);
+  assert.deepEqual(await showing(['.tm-wait-spin', '.tm-terms', '.tm-activity', '.tm-line', '.tm-canvas', '.tm-now']), [true, false, false, false, false, false]);
   await shots('planning');
 });
 
@@ -109,7 +109,7 @@ step('the whole goal opens as Markdown and scrolls in its card', async () => {
 step('the Orchestrator\'s terminal fills the page under one line, and the goal closes', async () => {
   await press("Show the Orchestrator's terminal");
   await app.waitFor(`${PAGE} .tm-terms .pane .xterm`);
-  assert.deepEqual(await showing(['.tm-wait-row', '.tm-terms', '.tm-wait-goal', '.tm-strip', '.tm-activity']), [true, true, false, false, false]);
+  assert.deepEqual(await showing(['.tm-wait-row', '.tm-terms', '.tm-wait-goal', '.tm-activity']), [true, true, false, false]);
   const share = await app.eval(t => t.$('.team-page .tm-terms').clientHeight / t.$('.team-page .tm-main').clientHeight);
   assert.ok(share > 0.8, `the terminal doesn't fill the page: ${share}`);
   await shots('planning-terminal');
@@ -122,7 +122,7 @@ step('in a window of its own the planning page is the same, the terminal with it
   await app.waitFor(`${PAGE} .tm-terms .pane .xterm`);
   await press('Show the whole goal');
   await app.waitFor(`${PAGE} .tm-wait-goal h2`, { text: 'Why' });
-  assert.deepEqual(await showing(['.tm-wait-spin', '.tm-terms', '.tm-strip']), [true, false, false]);
+  assert.deepEqual(await showing(['.tm-wait-spin', '.tm-terms']), [true, false]);
   await app.screenshot('planning-own-window');
   await press("Show the Orchestrator's terminal");
   await app.waitFor(`${PAGE} .tm-terms .pane .xterm`);
