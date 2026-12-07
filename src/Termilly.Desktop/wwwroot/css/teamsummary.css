@@ -9,7 +9,6 @@
 .tm-sum-side { width: 320px; flex: none; overflow-y: auto; padding: 16px 18px; border-left: 1px solid var(--border); scrollbar-width: thin; }
 .tm-sum-lab { margin: 18px 0 8px; color: var(--muted); font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; }
 .tm-sum-side > .tm-sum-lab:first-child { margin-top: 0; }
-.tm-sum-goal { color: var(--text-strong); font-size: 13.5px; line-height: 1.45; }
 .tm-sum-picked { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 .tm-sum .ic svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.5; }
 
@@ -65,7 +64,7 @@
 .tm-fin-tick { align-items: flex-start; margin: 8px 0; }
 .tm-fin-tick.off { opacity: 0.5; }
 .tm-fin-tick input { margin: 2px 0 0; accent-color: var(--accent); }
-.tm-fin-acts { display: flex; gap: 8px; justify-content: flex-end; margin-top: 16px; }
+.tm-fin-acts { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; margin-top: 16px; }
 .tm-fin-undo { margin: 10px 0 0; color: var(--muted); font-size: 12px; }
 
 /* Finish the run's steps: done ticked, the one running turning, waiting and skipped faint, failed in red. */

@@ -63,7 +63,7 @@
 .tm-short { color: var(--text); font-size: 13.5px; line-height: 1.55; overflow-wrap: anywhere; }
 .tm-fold { margin-top: 8px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--raised); }
 .tm-fold-head { display: flex; align-items: center; gap: 6px; width: 100%; height: 32px; padding: 0 10px; color: var(--text); font-size: 12.5px; text-align: left; }
-.tm-plan .tm-fold-head .ic svg { display: block; width: 12px; height: 12px; }
+:is(.tm-plan, .tm-sum) .tm-fold-head .ic svg { display: block; width: 12px; height: 12px; }
 .tm-fold-n { margin-left: auto; overflow: hidden; color: var(--muted); font-size: 11.5px; text-overflow: ellipsis; white-space: nowrap; }
 /* The goal's own headings are small here: the page has its headings already. */
 :is(.tm-fold-body, .tm-wait-goal).gh-md :is(h1, h2, h3, h4, h5, h6) { margin: 12px 0 4px; padding: 0; border: 0; font-size: 14px; }

@@ -9,6 +9,7 @@ globalThis.window = /** @type {any} */ ({ addEventListener() {}, external: { rec
 globalThis.document = /** @type {any} */ ({ documentElement: { dataset: {} }, addEventListener() {}, querySelector: () => null, querySelectorAll: () => [] });
 
 const { summaryHtml, defaultChoice, goalDetailsHtml } = await import('../../src/Termilly.Desktop/wwwroot/js/teamsummary.js');
+const { toggleFold, FOLD } = await import('../../src/Termilly.Desktop/wwwroot/js/teamshort.js');
 const { FINISH_CHANGES, FINISH_STEP_STATE, FINISH_STEP_KIND } = await import('../../src/Termilly.Desktop/wwwroot/js/constants.js');
 
 /** A run whose one task was accepted and whose summary is in. */
@@ -137,7 +138,7 @@ test('Delete the run\'s branches is ticked by default; it says what stays, and n
 test('the summary shows the goal as written and links back to the Markdown files picked for it', () => {
   const r = run({ goal: 'Pages export\n\n## docs/a.md\n\nLong text', asked: 'Pages export', files: ['D:/repo/docs/a.md', 'D:/repo/b.md'] });
   const html = summaryHtml(r, defaultChoice(r));
-  assert.ok(html.includes('tm-sum-goal">Pages export<'));
+  assert.ok(html.includes('tm-short">Pages export<'));
   assert.ok(!html.includes('Long text'));
   assert.match(html, /data-tm="openFile" data-path="D:\/repo\/docs\/a\.md"[^>]*>a\.md</);
   assert.match(html, /data-path="D:\/repo\/b\.md"[^>]*>b\.md</);
@@ -145,6 +146,24 @@ test('the summary shows the goal as written and links back to the Markdown files
 
 test('a run without files, or one saved before files existed, shows its goal and no file list', () => {
   const html = summaryHtml(run(), defaultChoice(run()));
-  assert.ok(html.includes('tm-sum-goal">Pages export as Markdown<'));
+  assert.ok(html.includes('tm-short">Pages export as Markdown<'));
+  assert.ok(!html.includes('The whole goal'), 'a goal of one line is all there');
   assert.ok(!html.includes('tm-sum-picked'));
+});
+
+test('a long goal is one line, and all of it waits in a closed box, also when the plan\'s box was left open', () => {
+  const r = run({ id: 'long', goal: 'Export\n\n## Why\nAll **pages**', goalLine: 'Pages export' });
+  toggleFold(r.id, FOLD.goal);
+  const html = () => summaryHtml(r, defaultChoice(r));
+  assert.match(html(), /tm-short">Pages export<[^]*aria-expanded="false"[^]*The whole goal<span class="tm-fold-n">5 words · from To do</);
+  assert.ok(!html().includes('<strong>pages</strong>'));
+  toggleFold(r.id, FOLD.summaryGoal);
+  assert.match(html(), /aria-expanded="true"[^]*<strong>pages<\/strong>/);
+});
+
+test('a long goal without the Orchestrator\'s line is cut short, with all of it in the box', () => {
+  const goal = 'word '.repeat(200).trim();
+  const html = summaryHtml(run({ id: 'cut', goal }), defaultChoice(run()));
+  assert.ok(!html.includes(goal));
+  assert.match(html, /tm-short">[^<]{1,201}…<[^]*The whole goal/);
 });

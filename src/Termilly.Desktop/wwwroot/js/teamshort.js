@@ -9,8 +9,8 @@ import { markdownHtml } from './markdown.js';
 
 /** Opens or closes a box (PLAN_ACT and the like: what a click in the page does itself). */
 export const FOLD_ACT = 'fold-text';
-/** The boxes on the plan. */
-export const FOLD = Object.freeze({ goal: 'goal', approach: 'approach' });
+/** The boxes: the plan's two, and the goal's on the Summary, closed there whatever was left open on the plan. */
+export const FOLD = Object.freeze({ goal: 'goal', approach: 'approach', summaryGoal: 'summaryGoal' });
 /** How many sentences the approach has in short. */
 const SHORT_SENTENCES = 2;
 /** Where a sentence ends: its stop and a space. Not after a digit: "1. First" is a list. */
@@ -45,6 +45,31 @@ export function goalSize(run) {
   const last = from.pop();
   const source = last === undefined ? '' : ` · from ${from.length ? `${from.join(', ')} and ` : ''}${last}`;
   return `${countOf(run.goal.trim().split(/\s+/).length, 'word')}${source}`;
+}
+
+/**
+ * The goal under the run's title, which the bar shows: the host names the run from the goal's first line, so that line
+ * is left out (a To do task's description follows it) when the name says all of it. A goal of one line, or a first
+ * line the name had to cut short, is shown whole.
+ * @param {{ name: string, goal: string }} run
+ */
+export function goalBesidesTitle(run) {
+  const [first, ...rest] = run.goal.trim().split('\n');
+  const said = first.trim().replace(/[.:]+$/, '') === run.name;
+  return (said && rest.join('\n').trim()) || run.goal.trim();
+}
+
+/**
+ * The goal in the Orchestrator's one line (in a run without one, its first line), then all of it in a closed box.
+ * @param {{ id: string, name: string, goal: string, goalLine?: string, todo: unknown, files?: string[] }} run
+ * @param {{ fold?: string, longest?: number }} [how] the box, and where a first line is cut short
+ */
+export function goalInShortHtml(run, { fold = FOLD.goal, longest = Infinity } = {}) {
+  const first = goalBesidesTitle(run).split('\n')[0].trim().replace(/:$/, '');
+  const line = run.goalLine || (first.length > longest ? `${first.slice(0, longest).trimEnd()}…` : first);
+  // A goal of one line is all there: no box with the same line in it.
+  const whole = line === run.goal.trim() ? '' : foldHtml(run.id, { fold, label: 'The whole goal', size: goalSize(run), text: run.goal });
+  return `<div class="tm-short">${escapeHtml(line)}</div>${whole}`;
 }
 
 /** "3 paragraphs". @param {string} text */

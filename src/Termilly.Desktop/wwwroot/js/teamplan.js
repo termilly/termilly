@@ -9,7 +9,7 @@
 import { escapeHtml, ICONS } from './ui.js';
 import { TEAM_ACTION, TEAM_ROLE } from './constants.js';
 import { agentBadge, iconHtml, TEAM_ICON } from './teamviews.js';
-import { foldHtml, shortApproach, goalSize, paragraphsOf, FOLD } from './teamshort.js';
+import { foldHtml, goalBesidesTitle, goalInShortHtml, shortApproach, paragraphsOf, FOLD } from './teamshort.js';
 import { afterText, doerOf, teamMember } from './teamwho.js';
 
 /** Clicks in the plan the page keeps itself: a choice picked for one of its questions. */
@@ -85,29 +85,6 @@ const taskHtml = (run, t) => `<div class="tm-ptask"><div class="tm-ptask-head"><
     ${doerHtml(run, t)}</div>
   ${t.details ? `<div class="tm-pdid">${escapeHtml(t.details)}</div>` : ''}
   ${doneAndFilesHtml(t)}</div>`;
-
-/**
- * The goal under the run's title, which the bar shows: the host names the run from the goal's first line, so that line
- * is left out (a To do task's description follows it) when the name says all of it. A goal of one line, or a first
- * line the name had to cut short, is shown whole.
- * @param {import('./teamstate.js').TeamRun} run
- */
-export function goalBesidesTitle(run) {
-  const [first, ...rest] = run.goal.trim().split('\n');
-  const said = first.trim().replace(/[.:]+$/, '') === run.name;
-  return (said && rest.join('\n').trim()) || run.goal.trim();
-}
-
-/**
- * The goal in the Orchestrator's one line (in a run without one, its first line), then all of it in a closed box.
- * @param {import('./teamstate.js').TeamRun} run
- */
-function goalHtml(run) {
-  const line = run.goalLine || goalBesidesTitle(run).split('\n')[0].trim().replace(/:$/, '');
-  // A goal of one line is all there: no box with the same line in it.
-  const whole = line === run.goal.trim() ? '' : foldHtml(run.id, { fold: FOLD.goal, label: 'The whole goal', size: goalSize(run), text: run.goal });
-  return `${labHtml('The goal')}<div class="tm-short">${escapeHtml(line)}</div>${whole}`;
-}
 
 /** How the Orchestrator would do it, in two sentences, then all of it in a closed box. @param {import('./teamstate.js').TeamRun} run */
 function approachHtml(run) {
@@ -187,7 +164,7 @@ export function planViewHtml(run, item, draftOf, from = null) {
   const leftOut = run.planLeftOut ?? [];
   const id = escapeHtml(item.id);
   return `<div class="tm-plan"><div class="tm-plan-main">
-    ${goalHtml(run)}
+    ${labHtml('The goal')}${goalInShortHtml(run)}
     ${from ? fromHtml(from.link) : ''}
     ${approachHtml(run)}
     ${factsHtml(run)}

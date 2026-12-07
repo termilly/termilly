@@ -10,6 +10,7 @@ import { agentBadge, iconHtml, stateWord } from './teamviews.js';
 import { summaryActivityHtml, timeOf, ACT_FILTER } from './teamactivity.js';
 import { resolveHtml, mergeHeld } from './teamresolve.js';
 import { reviewersText } from './teamaccept.js';
+import { goalInShortHtml, FOLD } from './teamshort.js';
 import { andList, approversOf, isReview } from './teamwho.js';
 
 /** What a click in the summary does besides TEAM_ACTION: add something noticed to To do, open the pull request, show a Markdown file. */
@@ -20,6 +21,8 @@ export const FIN_FIELD = Object.freeze({ changes: 'changes', removeWorktrees: 'r
 const SUMMARY_FOLDER = 'docs/team-runs';
 /** How much of a commit's id is shown. */
 const SHORT_COMMIT = 7;
+/** Where a goal's first line is cut short when the Orchestrator wrote no line of its own. */
+const GOAL_LINE_LENGTH = 200;
 const NOT_ACCEPTED = 'Not accepted';
 const MINUTE_MS = 60_000;
 /** The steps' heading: while Finish the run goes on, then once it ended (one step failed, or all done). */
@@ -58,12 +61,18 @@ const ACTIVITY_FOLDED = Object.freeze({ folded: true, filter: ACT_FILTER.all });
 export function summaryHtml(run, choice, activity = ACTIVITY_FOLDED) {
   const summary = /** @type {import('./teamstate.js').RunSummary} */ (run.summary);
   return `<div class="tm-sum"><div class="tm-sum-left"><div class="tm-sum-main">${verdictHtml(summary)}
-      <div class="tm-sum-lab">The goal</div><div class="tm-sum-goal">${escapeHtml(run.asked || run.goal)}</div>${filesHtml(run)}
+      <div class="tm-sum-lab">The goal</div>${goalHtml(run)}${filesHtml(run)}
       ${statsHtml(run, summary)}
       <div class="tm-sum-lab">What was done</div>${run.tasks.map(t => taskHtml(run, t, summary)).join('')}
       ${checksHtml(run)}${noticedHtml(summary)}${costHtml(run)}</div>${summaryActivityHtml(run, activity)}</div>
     <div class="tm-sum-side">${run.finish ? stepsHtml(run.finish) : choiceHtml(run, choice)}</div></div>`;
 }
+
+/**
+ * The goal in one line and a closed box: as you wrote it, without the text of the files picked, which are linked under it.
+ * @param {import('./teamstate.js').TeamRun} run
+ */
+const goalHtml = run => goalInShortHtml(run.asked ? { ...run, goal: run.asked, files: [] } : run, { fold: FOLD.summaryGoal, longest: GOAL_LINE_LENGTH });
 
 /** @param {import('./teamstate.js').RunSummary} summary */
 const verdictHtml = summary => `<div class="tm-verdict ${summary.met ? 'ok' : 'warn'}">${iconHtml(summary.met ? ICONS.tick : ICONS.info)}
