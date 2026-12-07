@@ -71,11 +71,11 @@ test('a circle leans back by half its first digit\'s left bearing less its last 
   assert.match(rule, /padding: 0 calc\(4px \+ var\(--count-shift, 0px\) \+ var\(--count-nudge, 0px\)\) 0 calc\(4px - var\(--count-shift, 0px\) - var\(--count-nudge, 0px\)\);/);
 });
 
-test('the notification center\'s tab counts: circles at the label\'s line, numbers 1px left, Errors in the measured middle', async () => {
+test('the notification center\'s tab counts: circles at the label\'s line, Needs you 1px left, Done and Errors in the measured middle', async () => {
   const inbox = await cssOf('inbox.css');
-  assert.match(ruleOf(inbox, '.inbox-tabs :is(.tm-need, .tm-done)'), /--count-nudge: 1px;/);
-  assert.doesNotMatch(ruleOf(inbox, '.inbox-tabs :is(.tm-need, .tm-done)'), /top:/);
-  assert.doesNotMatch(inbox, /.tm-error[^{}]*{[^}]*--count-nudge/);
+  assert.match(ruleOf(inbox, '.inbox-tabs .tm-need'), /--count-nudge: 1px;/);
+  assert.doesNotMatch(ruleOf(inbox, '.inbox-tabs .tm-need'), /top:/);
+  assert.doesNotMatch(inbox, /tm-(?:done|error)[^{}]*[{][^}]*--count-nudge/);
 });
 
 test('without a page to measure, nothing is switched', async () => {
