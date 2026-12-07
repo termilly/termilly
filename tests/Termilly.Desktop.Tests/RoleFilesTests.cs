@@ -63,6 +63,8 @@ public sealed class RoleFilesTests : IDisposable
     [InlineData("description: |\n  One\n  Two\ntools:\n  - Read", "One\nTwo")]
     [InlineData("description: >-\n  One\n  two\n\n  Three", "One two\nThree")]
     [InlineData("description: One\n  two", "One two")]
+    [InlineData("description: |2-\n  One", "One")]
+    [InlineData("description: >+2\n  One", "One")]
     public void The_common_forms_are_read(string line, string description)
     {
         var role = RoleFile.Parse($"{(char)0xFEFF}---\nname: docs\n{line}\nmodel: opus\n---\n\nWrite.\n".Replace("\n", "\r\n", StringComparison.Ordinal));
@@ -72,13 +74,16 @@ public sealed class RoleFilesTests : IDisposable
 
     [Fact]
     public void A_file_without_frontmatter_gives_only_instructions() =>
-        Assert.Equal(new RoleFile(null, null, null, "\n# Role\nDo it.  \n\n"), _files.Read(Make("a.md", "\r\n# Role\r\nDo it.  \r\n\r\n")));
+        Assert.Equal(new RoleFile(null, null, null, "\r\n# Role\r\nDo it.  \r\n\r\n"), _files.Read(Make("a.md", "\r\n# Role\r\nDo it.  \r\n\r\n")));
 
     [Theory]
     [InlineData("---\nname: x\nDo it.", "no closing ---")]
     [InlineData("---\nname: \"x\n---\nDo it.", "no closing quote")]
     [InlineData("---\nname: x\n---\n", "has no instructions")]
     [InlineData("---\ndescription: |oops\n---\nDo it.", "text after |")]
+    [InlineData("---\ndescription: |++\n---\nDo it.", "text after |")]
+    [InlineData("---\ndescription: >12\n---\nDo it.", "text after >")]
+    [InlineData("---\ndescription: |-+\n---\nDo it.", "text after |")]
     [InlineData("---\ncolor: \"unterminated\n---\nDo it.", "no closing quote")]
     [InlineData("---\nname docs\n---\nDo it.", "isn't \"key: value\"")]
     [InlineData("---\nname: \"docs\" garbage\n---\nDo it.", "text after a closing quote")]

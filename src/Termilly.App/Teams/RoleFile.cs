@@ -1,9 +1,10 @@
 using System.Text;
+using System.Text.RegularExpressions;
 
 namespace Termilly.Desktop.Teams;
 
 /// <summary>A role as a .claude/agents file has it: what its frontmatter names, and the instructions under it.</summary>
-internal sealed record RoleFile(string? Name, string? Description, string? Model, string Instructions)
+internal sealed partial record RoleFile(string? Name, string? Description, string? Model, string Instructions)
 {
     private const string Fence = "---";
     private const string NameKey = "name";
@@ -12,8 +13,6 @@ internal sealed record RoleFile(string? Name, string? Description, string? Model
     private const char Comment = '#';
     private const char Literal = '|';
     private const char Folded = '>';
-    /// <summary>What may follow a block's | or &gt;: how it's chomped and indented, which a trimmed value doesn't need.</summary>
-    private const string BlockMarks = "+-123456789";
 
     /// <summary>
     /// Reads a file's text. Its frontmatter is read line by line, not as strict YAML: role files often have a colon in
@@ -21,10 +20,11 @@ internal sealed record RoleFile(string? Name, string? Description, string? Model
     /// </summary>
     public static RoleFile Parse(string text)
     {
-        var lines = Lines(text.TrimStart('\uFEFF'));
+        var content = text.StartsWith('\uFEFF') ? text[1..] : text;
+        var lines = Lines(content);
         if (lines[0].TrimEnd() != Fence)
         {
-            return new RoleFile(null, null, null, string.Join('\n', lines));
+            return new RoleFile(null, null, null, content);
         }
         var end = Array.FindIndex(lines, 1, line => line.TrimEnd() == Fence);
         if (end < 0)
@@ -112,7 +112,7 @@ internal sealed record RoleFile(string? Name, string? Description, string? Model
         var head = WithoutComment(first);
         if (head is [Literal or Folded, .. var marks])
         {
-            return marks.All(BlockMarks.Contains)
+            return BlockMarks().IsMatch(marks)
                 ? Block(under, folded: head[0] == Folded)
                 : throw new FormatException($"its frontmatter has text after {head[0]}");
         }
@@ -150,6 +150,13 @@ internal sealed record RoleFile(string? Name, string? Description, string? Model
         }
         return text.ToString();
     }
+
+    /// <summary>
+    /// What may follow a block's | or &gt;: one chomping mark and one indentation digit, in either order. A trimmed
+    /// value needs neither.
+    /// </summary>
+    [GeneratedRegex(@"^([+-][1-9]?|[1-9][+-]?)?\z", RegexOptions.CultureInvariant)]
+    private static partial Regex BlockMarks();
 
     private static string Quoted(string value) =>
         "\"" + value.Replace("\\", @"\\", StringComparison.Ordinal).Replace("\"", "\\\"", StringComparison.Ordinal)
