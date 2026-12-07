@@ -99,3 +99,41 @@ test('a task accepted by itself keeps its changes and Undo', () => {
   assert.match(html, />Undo<\/button>/);
   assert.doesNotMatch(newestActivityHtml(run), /<button/);
 });
+
+test('every message the run keeps has its line, more than sixty too', () => {
+  const messages = Array.from({ length: 200 }, (_, i) => msg('termilly', 'b1', 'task', `#${i + 1} Task`));
+  const html = shortActivityHtml(runOf(messages));
+  assert.equal(html.match(/class="tm-act"/g)?.length, 200);
+  assert.ok(html.includes('#1</span> Task'));
+});
+
+test('a long task title is cut with Show, open and in the folded line', () => {
+  const title = `${'t'.repeat(FIRST_LINE_MAX + 20)}\nsecond`;
+  const run = runOf([msg('termilly', 'b1', 'task', `#1 ${title}`)], { id: 'title' });
+  const closed = shortActivityHtml(run);
+  assert.equal(words(closed), `Builder 1 started #1 ${'t'.repeat(FIRST_LINE_MAX)}… Show`);
+  assert.equal(words(newestActivityHtml(run)), `Builder 1 started #1 ${'t'.repeat(FIRST_LINE_MAX)}…`);
+  toggleActivityLine('title', /data-key="([^"]+)"/.exec(closed)?.[1] ?? '');
+  const open = shortActivityHtml(run);
+  assert.ok(open.includes(`<span class="tm-act-full">${title}</span>`));
+  assert.ok(open.includes('>Hide</button>'));
+});
+
+test('messages said in the same instant open one at a time, the very same one twice too', () => {
+  for (const [id, second] of [['twins', 'b\nmore'], ['same', 'a\nmore']]) {
+    const run = runOf([msg('b1', 'rev', 'note', 'a\nmore'), msg('b1', 'rev', 'note', second)], { id });
+    const keys = [...shortActivityHtml(run).matchAll(/data-key="([^"]+)"/g)].map(x => x[1]);
+    assert.equal(new Set(keys).size, 2);
+    toggleActivityLine(id, keys[0]);
+    for (const html of [shortActivityHtml(run), shortActivityHtml(run)]) {
+      assert.deepEqual([...html.matchAll(/>(Show|Hide)</g)].map(x => x[1]), ['Hide', 'Show']);
+    }
+  }
+});
+
+test("the Orchestrator's summing up stays its own words, whatever they look like", () => {
+  for (const text of ['#3 done, abc1234', '#3 failed: no']) {
+    assert.equal(read('orc', 'you', 'report', text), `Orchestrator summed up the run: ${text}`);
+  }
+  assert.equal(read('b1', 'orc', 'report', 'Plan: 3 tasks'), 'Builder 1: Plan: 3 tasks');
+});

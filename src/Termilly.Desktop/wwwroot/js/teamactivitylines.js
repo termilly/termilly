@@ -7,14 +7,14 @@ import { escapeHtml } from './ui.js';
 import { TEAM_PARTY, TEAM_MESSAGE, TEAM_ROLE } from './constants.js';
 import { nameOf } from './teamviews.js';
 import { activityAcceptHtml } from './teamaccept.js';
-import { ACTIVITY_SHOWN, NOTHING, timeOf } from './teamactivity.js';
+import { NOTHING, timeOf } from './teamactivity.js';
 
 /** @typedef {import('./teamstate.js').TeamRun} TeamRun */
 /** @typedef {import('./teamstate.js').TeamMessage} TeamMessage */
 /**
  * What a message says in short. `lead` says what happened; `body` is the member's own words, if any; `folded` keeps even
- * the body's first line out of sight (the goal).
- * @typedef {{ who: string, lead: string, task?: string, rest?: string, body?: string, folded?: boolean }} Said
+ * the body's first line out of sight (the goal); `joint` stands before the body (a colon unless said).
+ * @typedef {{ who: string, lead: string, task?: string, rest?: string, body?: string, folded?: boolean, joint?: string }} Said
  */
 
 /** The click that opens or closes a long message (its data-key says which). */
@@ -37,8 +37,26 @@ const FOLDER_KEPT = /^[\s\S]+ is kept: it has files that aren't committed\./;
 /** @type {Map<string, Set<string>>} The long messages opened, by run. */
 const opened = new Map();
 
-/** @param {TeamMessage} m */
-const keyOf = m => `${m.at}|${m.from}|${m.to}|${m.kind}`;
+/** The usual multiplier for hashing a string. */
+const HASH_FACTOR = 31;
+/** A short number for a text, to tell messages apart without carrying them whole. @param {string} text */
+const hashOf = text => [...text].reduce((hash, c) => Math.imul(hash, HASH_FACTOR) + c.charCodeAt(0) | 0, 0);
+
+/**
+ * Each message with its key. Two can be said in the same instant, so the text counts too, and for the very same message
+ * twice, which one it is.
+ * @param {TeamMessage[]} messages
+ */
+function keyed(messages) {
+  /** @type {Map<string, number>} */
+  const seen = new Map();
+  return messages.map(m => {
+    const same = `${m.at}|${m.from}|${m.to}|${m.kind}|${hashOf(m.text)}`;
+    const nth = seen.get(same) ?? 0;
+    seen.set(same, nth + 1);
+    return { m, key: `${same}|${nth}` };
+  });
+}
 
 /** Opens a long message, or closes it again. @param {string} run @param {string} key */
 export function toggleActivityLine(run, key) {
@@ -53,26 +71,34 @@ export function toggleActivityLine(run, key) {
 function readTask(run, m, who) {
   if (m.from === TEAM_PARTY.you) return { who, lead: 'gave the goal', body: m.text, folded: true };
   const started = STARTED.exec(m.text);
-  return started && { who: nameOf(run, m.to), lead: 'started', task: started[1], rest: ` ${started[2]}` };
+  return started && { who: nameOf(run, m.to), lead: 'started', task: started[1], body: started[2], joint: ' ' };
+}
+
+/** @param {TeamRun} run @param {string} id */
+const isOrchestrator = (run, id) => run.members.some(x => x.id === id && x.role === TEAM_ROLE.orchestrator);
+
+/** The Orchestrator reports its plan and its summing up, both to you. @type {Reader} */
+function readOrchestratorReport(run, m, who) {
+  if (m.to !== TEAM_PARTY.you) return null;
+  const plan = PLAN_SENT.exec(m.text);
+  if (plan) return { who, lead: `sent the plan: ${plan[1]} task${plan[1] === '1' ? '' : 's'}` };
+  return { who, lead: 'summed up the run', body: m.text };
 }
 
 /** @type {Reader} */
 function readReport(run, m, who) {
-  const plan = PLAN_SENT.exec(m.text);
-  if (plan) return { who, lead: `sent the plan: ${plan[1]} task${plan[1] === '1' ? '' : 's'}` };
-  const done = DONE.exec(m.text);
+  if (isOrchestrator(run, m.from)) return readOrchestratorReport(run, m, who);
+  const done = m.to !== TEAM_PARTY.you && DONE.exec(m.text);
   if (done) return { who, lead: 'reported', task: done[1] };
   const failed = FAILED.exec(m.text);
-  if (failed) return { who, lead: 'failed', task: failed[1], body: failed[2] };
-  const summing = run.members.some(x => x.id === m.from && x.role === TEAM_ROLE.orchestrator) && m.to === TEAM_PARTY.you;
-  return summing ? { who, lead: 'summed up the run', body: m.text } : null;
+  return failed && { who, lead: 'failed', task: failed[1], body: failed[2] };
 }
 
 /** @type {Reader} */
 function readQuestion(run, m, who) {
   const asked = TASK_TEXT.exec(m.text);
   if (!asked) return null;
-  const passed = run.members.some(x => x.id === m.from && x.role === TEAM_ROLE.orchestrator);
+  const passed = isOrchestrator(run, m.from);
   return { who, lead: passed ? 'passed you a question on' : 'asked about', task: asked[1], body: asked[2] };
 }
 
@@ -154,13 +180,12 @@ function firstLine(text) {
 const headHtml = ({ who, lead, task, rest }, name) => `${name(escapeHtml(who))}${lead ? ` ${escapeHtml(lead)}` : ''}${task ? ` <span class="tm-tnum">#${task}</span>` : ''}${rest ? escapeHtml(rest) : ''}`;
 
 /** The body as the line prints it while closed. @param {Said} said */
-const shortBody = ({ body, folded }) => body && !folded ? `: ${escapeHtml(firstLine(body).cut)}` : '';
+const shortBody = ({ body, folded, joint = ': ' }) => body && !folded ? `${joint}${escapeHtml(firstLine(body).cut)}` : '';
 
-/** @param {TeamRun} run @param {TeamMessage} m */
-function lineHtml(run, m) {
+/** @param {TeamRun} run @param {TeamMessage} m @param {string} key */
+function lineHtml(run, m, key) {
   const said = saidBy(run, m);
   const long = !!said.body && (!!said.folded || !firstLine(said.body).all);
-  const key = keyOf(m);
   const open = long && !!opened.get(run.id)?.has(key);
   const toggle = long ? ` <button class="link-btn" data-tm="${ACTIVITY_LINE_CLICK}" data-key="${escapeHtml(key)}" aria-expanded="${open}">${open ? 'Hide' : 'Show'}</button>` : '';
   const full = open ? `<span class="tm-act-full">${escapeHtml(said.body ?? '')}</span>` : '';
@@ -168,8 +193,8 @@ function lineHtml(run, m) {
     <span>${headHtml(said, who => `<b>${who}</b>`)}${open ? '' : shortBody(said)}${activityAcceptHtml(run, m)}${toggle}${full}</span></div>`;
 }
 
-/** A run's last messages as short lines, the newest last. @param {TeamRun} run */
-export const shortActivityHtml = run => run.messages.slice(-ACTIVITY_SHOWN).map(m => lineHtml(run, m)).join('') || NOTHING;
+/** Every message the run keeps as a short line, the newest last. @param {TeamRun} run */
+export const shortActivityHtml = run => keyed(run.messages).map(({ m, key }) => lineHtml(run, m, key)).join('') || NOTHING;
 
 /** The newest event in one line without buttons, for Activity folded; empty before anything was said. @param {TeamRun} run */
 export function newestActivityHtml(run) {
