@@ -35,7 +35,7 @@ internal sealed partial class TeamEngine
     /// </summary>
     private static bool LosesYourLines(TeamDefinition team, string prompt) =>
         team.Members.Select(m => m.Instructions).Append(team.HouseRules)
-            .Any(text => text?.Trim() is { } yours && yours.Contains('\n', StringComparison.Ordinal) && prompt.Contains(yours, StringComparison.Ordinal));
+            .Any(text => text?.Trim() is { } yours && yours.AsSpan().IndexOfAny('\r', '\n') >= 0 && prompt.Contains(yours, StringComparison.Ordinal));
 
     /// <summary>What the caller was started on, a part at a time (from 1).</summary>
     public string Brief(string pane, int part) => AsMember(pane, null, (_, member) =>

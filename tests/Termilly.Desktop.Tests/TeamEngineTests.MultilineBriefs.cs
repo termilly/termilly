@@ -13,6 +13,7 @@ public sealed partial class TeamEngineTests
     [InlineData(TwoRules, null)]
     [InlineData("", TwoSteps)]
     [InlineData(TwoRules, TwoSteps)]
+    [InlineData("", "Test first.\rThen fix.")]
     public void Your_text_of_several_lines_reaches_the_member_whole(string rules, string? instructions)
     {
         _teams.Mine.Add(Edited(rules, instructions));
