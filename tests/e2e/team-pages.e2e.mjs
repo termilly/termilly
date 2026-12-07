@@ -137,7 +137,7 @@ step('the plan comes in short, its whole texts in boxes that scroll, and the ter
   await until(async () => (await theRun()).members.every(m => !m.shown), 'the terminal was left shown');
   const said = await app.eval(t => t.$$('.team-page .tm-short').map(el => el.textContent));
   assert.deepEqual(said, ['Two files, each with a line of its own', 'One file, then the other. Nothing else changes.']);
-  assert.deepEqual(await showing(['.tm-fold-body', '.tm-lower']), [false, false]);
+  assert.deepEqual(await showing(['.tm-fold-body', '.tm-terms']), [false, false]);
   await shots('plan');
   await press('The whole goal');
   await press('The whole approach');

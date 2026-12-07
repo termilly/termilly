@@ -1,0 +1,112 @@
+// @ts-check
+// A run's page from top to bottom, made here in one place, and what's under the Map or Line: the tasks (Map only), the
+// terminals you show, and Activity. Tasks and Activity fold (js/teamfolds.js keeps that per run).
+
+import { ICONS } from './ui.js';
+import { iconHtml } from './teamviews.js';
+import { tasksHtml, TASKS_FOLD } from './teamtasks.js';
+import { shortActivityHtml, newestActivityHtml, toggleActivityLine, ACTIVITY_LINE_CLICK } from './teamactivitylines.js';
+import { foldsOf, setOpen, noteTerminals } from './teamfolds.js';
+import { TEAM_PART } from './teamsizes.js';
+import { memberTab, lendTerminals } from './teamterminals.js';
+import { scheduleFit } from './terminals.js';
+import { patchHtml } from './patchdom.js';
+
+/** @typedef {import('./teamstate.js').TeamRun} TeamRun */
+
+/** Activity's heading's click, as its data-tm. */
+export const ACTIVITY_FOLD = 'foldActivity';
+/** A list counts as scrolled to its end within this many pixels of it: a new line then stays in view. */
+const AT_END_PX = 4;
+
+/** Whether a list is scrolled to its end. @param {Element} list */
+export const atEnd = list => list.scrollHeight - list.scrollTop - list.clientHeight < AT_END_PX;
+
+const SHELL = `<div class="tm-asks"></div><div class="tm-viewcard"><div class="tm-goal"></div><div class="tm-view"></div></div>
+  <div class="tm-tasks"></div><div class="tm-terms" hidden></div>
+  <section class="tm-activity"><button class="tm-act-head" data-tm="${ACTIVITY_FOLD}"><span class="tm-act-chevron"></span><b>Activity</b><span class="tm-act-newest"></span></button><div class="tm-acts"></div></section>`;
+
+/**
+ * Makes the page's parts in `main`; the terminals' place is made once and kept.
+ * @param {HTMLElement} main
+ * @returns {Record<string, HTMLElement>}
+ */
+export function makeParts(main) {
+  main.innerHTML = SHELL;
+  const pick = (/** @type {string} */ c) => /** @type {HTMLElement} */ (main.querySelector(`.${c}`));
+  const parts = { asks: pick('tm-asks'), goal: pick('tm-goal'), view: pick('tm-view'), tasks: pick('tm-tasks'), terms: pick('tm-terms'), activity: pick('tm-activity'), actHead: pick('tm-act-head'), chevron: pick('tm-act-chevron'), newest: pick('tm-act-newest'), acts: pick('tm-acts') };
+  // Folding a part, or a list growing, changes the terminals' room.
+  if (typeof ResizeObserver !== 'undefined') new ResizeObserver(() => scheduleFit()).observe(parts.terms);
+  return parts;
+}
+
+/**
+ * Draws what's under the view. The terminals come first: the first one shown folds Tasks, the last one hidden opens it.
+ * @param {Record<string, HTMLElement>} p
+ * @param {TeamRun} run
+ * @param {{ onMap: boolean }} view onMap: the Map is in front, the only view with the tasks under it
+ */
+export function drawUnder(p, run, { onMap }) {
+  drawTerminals(p.terms, run);
+  drawTasks(p.tasks, run, onMap && run.tasks.length > 0);
+  drawActivity(p, run);
+}
+
+/**
+ * The terminals' place, there only while one is shown. The element stays, so the terminals in it do too.
+ * @param {HTMLElement} place
+ * @param {TeamRun} run
+ */
+function drawTerminals(place, run) {
+  const shown = run.members.some(m => m.shown && memberTab(run.id, m.id));
+  const appears = shown && place.hidden;
+  place.hidden = !shown;
+  noteTerminals(run.id, shown);
+  lendTerminals(run.id, place);
+  // A terminal can't be sized while its place is hidden.
+  if (appears) scheduleFit();
+}
+
+/** @param {HTMLElement} el @param {TeamRun} run @param {boolean} there */
+function drawTasks(el, run, there) {
+  const { tasks: open } = foldsOf(run.id);
+  el.classList.toggle('open', there && open);
+  patchHtml(el, there ? tasksHtml(run, { folded: !open }) : '');
+}
+
+/**
+ * Activity: folded, one line with the newest event; open, every event in short, the newest last. It stays at its end
+ * when it was there, and a Show with the keyboard keeps it.
+ * @param {Record<string, HTMLElement>} p
+ * @param {TeamRun} run
+ */
+function drawActivity(p, run) {
+  const { activity: open } = foldsOf(run.id);
+  // Not in view (folded until now), it opens at its end.
+  const follow = !p.acts.clientHeight || atEnd(p.acts);
+  p.activity.classList.toggle('folded', !open);
+  p.actHead.setAttribute('aria-expanded', String(open));
+  patchHtml(p.chevron, iconHtml(open ? ICONS.chevronDown : ICONS.chevronRight));
+  patchHtml(p.newest, open ? '' : newestActivityHtml(run));
+  const key = /** @type {HTMLElement | null} */ (p.acts.querySelector(':focus'))?.dataset.key;
+  patchHtml(p.acts, shortActivityHtml(run));
+  // The oldest messages drop off, so the same place can be another message's button now.
+  if (key) /** @type {HTMLElement | null} */ (p.acts.querySelector(`[data-key="${key}"]`))?.focus();
+  if (follow) p.acts.scrollTop = p.acts.scrollHeight;
+}
+
+/**
+ * A click on Tasks' or Activity's heading, or a long message's Show; true when it was one.
+ * @param {TeamRun} run
+ * @param {HTMLElement} button
+ * @param {string} what
+ * @param {() => void} redraw
+ */
+export function clickUnder(run, button, what, redraw) {
+  if (what === TASKS_FOLD) setOpen(run.id, TEAM_PART.tasks, !foldsOf(run.id).tasks);
+  else if (what === ACTIVITY_FOLD) setOpen(run.id, TEAM_PART.activity, !foldsOf(run.id).activity);
+  else if (what === ACTIVITY_LINE_CLICK) toggleActivityLine(run.id, button.dataset.key ?? '');
+  else return false;
+  redraw();
+  return true;
+}

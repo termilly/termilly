@@ -1,11 +1,10 @@
 // @ts-check
 // A run on its page (js/teampage.js): the page's bar (state, cost, Map, Line or Summary, Pause, Close for now), the
-// Map, the Line or the Summary (js/teamsummary.js), the members' terminals you show, and Activity,
-// what was said and when. What waits on you is
+// Map, the Line or the Summary (js/teamsummary.js), and under it the tasks, terminals and Activity
+// (js/teamrunparts.js). What waits on you is
 // answered in the notification center's Teams tab (js/teaminbox.js); only the plan shows here too, and in a window of
 // its own, which has no notification center, everything does. A task to accept has its card on both (js/teamaccept.js).
 
-import { ICONS } from './ui.js';
 import { emit, EVENTS } from './store.js';
 import { send } from './host.js';
 import { PAGE } from './protocol.js';
@@ -13,15 +12,14 @@ import { showToast, TOAST } from './toasts.js';
 import { TEAM_INBOX, TEAM_ACTION, MEMBER_STATE } from './constants.js';
 import { teamAction, asksOf, goalAsk, planAsk, workspaceOfRun } from './teamstate.js';
 import { summaryHtml, defaultChoice, SUMMARY_ACT, FIN_FIELD } from './teamsummary.js';
-import { activityLinesHtml, ACT_CLICK, ACT_FILTER } from './teamactivity.js';
-import { newestActivityHtml } from './teamactivitylines.js';
+import { ACT_CLICK, ACT_FILTER } from './teamactivity.js';
 import { addTasks, workspaceList, findTask } from './todo.js';
 import { planViewHtml, planReadHtml } from './teamplan.js';
 import { goalRowHtml } from './teamgoalrow.js';
 import { clickPlan } from './teamplanact.js';
-import { drawMap, drawLine, stateWord, iconHtml, DOING } from './teamviews.js';
-import { showMember, memberTab, lendTerminals } from './teamterminals.js';
-import { scheduleFit } from './terminals.js';
+import { drawMap, drawLine, stateWord, DOING } from './teamviews.js';
+import { showMember, memberTab } from './teamterminals.js';
+import { makeParts, drawUnder, clickUnder, atEnd } from './teamrunparts.js';
 import { clickResolve } from './teamresolveact.js';
 import { RUN_VIEW, viewOf, viewBeforeStart } from './teamrunview.js';
 import { drawPlanning, leavePlanning, clickPlanning } from './teamplanning.js';
@@ -46,10 +44,6 @@ const BACK_LABEL = /** @type {Readonly<Record<string, string>>} */ (Object.freez
 /** The parts of the Summary that scroll: the summary, and Activity under it once opened. */
 const SUMMARY_SCROLLS = '.tm-sum-main';
 const SUMMARY_ACTIVITY = '.tm-sum-act .tm-acts';
-/** Activity counts as scrolled to its end within this many pixels of it: a new line then stays in view. */
-const AT_END_PX = 4;
-/** Activity folded to its heading. */
-const FOLDED = 'folded';
 
 /** What's picked in each run's summary before Finish the run. @type {Map<string, import('./teamstate.js').FinishChoice>} */
 const choices = new Map();
@@ -81,21 +75,16 @@ const summaryActivities = new Map();
 const summaryActivityOf = run => summaryActivities.get(run) ?? { folded: true, filter: ACT_FILTER.all };
 
 /**
- * Builds the run view's parts in `main`, once per run shown; the terminals' place is made once and kept.
+ * The run view's parts in `main`, made once per run shown (js/teamrunparts.js).
  * @param {HTMLElement} main
  * @param {string} run
  */
 function parts(main, run) {
   const view = viewOf(run);
   if (view.run === run && main.contains(view.parts.terms)) return view.parts;
-  main.innerHTML = `<div class="tm-asks"></div><div class="tm-viewcard"><div class="tm-goal"></div><div class="tm-view"></div></div>
-    <div class="tm-lower"><div class="tm-terms" hidden></div>
-      <aside class="tm-activity"><button class="tm-act-head" data-tm="${PAGE_ACT.fold}">${iconHtml(ICONS.chevronDown)}Activity<span class="tm-act-newest"></span></button><div class="tm-acts"></div></aside></div>`;
-  const pick = (/** @type {string} */ c) => /** @type {HTMLElement} */ (main.querySelector(`.${c}`));
-  view.parts = { asks: pick('tm-asks'), goal: pick('tm-goal'), view: pick('tm-view'), terms: pick('tm-terms'), activity: pick('tm-activity'), acts: pick('tm-acts'), actHead: pick('tm-act-head'), newest: pick('tm-act-newest') };
+  view.parts = makeParts(main);
   view.run = run;
   view.seen = Number.MAX_SAFE_INTEGER; // the messages already there don't travel again
-  lendTerminals(run, view.parts.terms);
   return view.parts;
 }
 
@@ -149,22 +138,7 @@ export function drawRun(main, run, { all }) {
   else if (view.mode === RUN_VIEW.line) drawLine(p.view, run);
   else drawMap(p.view, run, { seen: Math.min(view.seen, run.messages.length), youAsked: asksOf(run).length ? youText(run) : '', hasTerminal: id => !!memberTab(run.id, id) });
   view.seen = run.messages.length;
-  drawActivity(p, run);
-  drawTerminals(p.terms, run);
-}
-
-/**
- * The terminals' place, there only while one is shown. The element stays, so the terminals in it do too.
- * @param {HTMLElement} place
- * @param {import('./teamstate.js').TeamRun} run
- */
-function drawTerminals(place, run) {
-  const shown = run.members.some(m => m.shown && memberTab(run.id, m.id));
-  const appears = shown && place.hidden;
-  place.hidden = !shown;
-  lendTerminals(run.id, place);
-  // A terminal can't be sized while its place is hidden.
-  if (appears) scheduleFit();
+  drawUnder(p, run, { onMap: !covered && view.mode === RUN_VIEW.map });
 }
 
 /**
@@ -222,7 +196,7 @@ function drawSummary(el, run) {
   const acts = /** @type {HTMLElement | null} */ (el.querySelector(SUMMARY_ACTIVITY));
   // Activity keeps its place, or goes to its end (the newest in view): when it was there, just opened, or filtered anew.
   const sameList = acts?.dataset.filter === activity.filter;
-  const actsAt = acts && sameList && acts.scrollHeight - acts.scrollTop - acts.clientHeight >= AT_END_PX ? acts.scrollTop : null;
+  const actsAt = acts && sameList && !atEnd(acts) ? acts.scrollTop : null;
   const focused = /** @type {HTMLElement | null} */ (el.querySelector('[data-tm]:focus'));
   el.innerHTML = summaryHtml(run, choiceOf(run), activity);
   const again = el.querySelector(SUMMARY_SCROLLS);
@@ -235,23 +209,6 @@ function drawSummary(el, run) {
   // The button you were on (Enter on Activity, a filter) keeps the keyboard.
   const filter = focused?.dataset.filter ? `[data-filter="${focused.dataset.filter}"]` : '';
   if (focused) /** @type {HTMLElement | null} */ (el.querySelector(`[data-tm="${focused.dataset.tm}"]${filter}`))?.focus();
-}
-
-/**
- * Activity under the terminals: folded, one line with the newest event; open, what members, you and Termilly said to
- * each other, each line with its time, the newest last and in view.
- * @param {Record<string, HTMLElement>} p
- * @param {import('./teamstate.js').TeamRun} run
- */
-function drawActivity(p, run) {
-  const { folded } = viewOf(run.id);
-  // Not in view (folded until now), it opens at its end.
-  const atEnd = !p.acts.clientHeight || p.acts.scrollHeight - p.acts.scrollTop - p.acts.clientHeight < AT_END_PX;
-  p.activity.classList.toggle(FOLDED, folded);
-  p.actHead.setAttribute('aria-expanded', String(!folded));
-  patchHtml(p.newest, folded ? newestActivityHtml(run) : '');
-  patchHtml(p.acts, activityLinesHtml(run, run.messages));
-  if (atEnd) p.acts.scrollTop = p.acts.scrollHeight;
 }
 
 /**
@@ -274,7 +231,7 @@ export function memberDoing(run, m) {
 }
 
 /**
- * A click on a run's page: the view switch, Activity folded, a member's eye, or something you do in the run. What the
+ * A click on a run's page: the view switch, Tasks or Activity folded, a member's eye, or something you do in the run. What the
  * page itself must do (PAGE_ACT.ownWindow) is given back.
  * @param {import('./teamstate.js').TeamRun} run
  * @param {HTMLElement} target
@@ -290,6 +247,7 @@ export function clickRun(run, target, redraw) {
   if (what === PAGE_ACT.ownWindow) return what;
   if (what === PAGE_ACT.needs) return emit(EVENTS.openInbox, { teams: true }), null;
   if (clickSummary(run, button, what)) return null;
+  if (clickUnder(run, button, what, redraw)) return null;
   if (clickPlan(run, button, what, { draftOf, redraw })) return null;
   if (clickPlanning(run, what, redraw)) return null;
   if (clickAccept(run, button, what, { draftOf, dropDraft, redraw })) return null;
@@ -307,10 +265,8 @@ export function clickRun(run, target, redraw) {
     redraw();
     return null;
   }
-  if (what === RUN_VIEW.plan || what === RUN_VIEW.map || what === RUN_VIEW.line || what === RUN_VIEW.summary || what === PAGE_ACT.fold) {
-    const view = viewOf(run.id);
-    if (what === PAGE_ACT.fold) view.folded = !view.folded;
-    else view.mode = what;
+  if (what === RUN_VIEW.plan || what === RUN_VIEW.map || what === RUN_VIEW.line || what === RUN_VIEW.summary) {
+    viewOf(run.id).mode = what;
     redraw();
     return null;
   }
