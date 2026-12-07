@@ -12,7 +12,8 @@ internal sealed partial class TeamEngine
     /// <param name="byItself">Auto accept did it, not you: the run's page says so, with Undo.</param>
     private async Task LandAsync(string runId, int number, bool byItself)
     {
-        string landing = "", commit = "", check = "", message = "";
+        string landing = "", commit = "", check = "", message = "", teamBranch = "";
+        var limit = FileLimit.Of(null);
         Change(runId, run =>
         {
             var task = TaskOf(run, number);
@@ -27,6 +28,7 @@ internal sealed partial class TeamEngine
             landing = run.LandingFolder;
             commit = task.Commit!; // what was reviewed, not what the branch has now
             check = run.Check;
+            (teamBranch, limit) = (run.TeamBranch, FileLimit.For(run, task.Who));
             message = $"Team {run.Name}: #{task.Number} {task.Title}";
         });
         // One landing at a time in a run: a failed check undoes its own merge, never another's.
@@ -38,21 +40,42 @@ internal sealed partial class TeamEngine
             {
                 return;
             }
-            LandOutcome outcome;
-            try
-            {
-                outcome = await git.LandAsync(landing, commit, message, check).ConfigureAwait(false);
-            }
-            catch (Exception e) when (e is IOException or ProcessTimeoutException or ProgramMissingException or InvalidOperationException)
-            {
-                outcome = new LandOutcome(false, $"Accepting it failed: {e.Message}", Stuck: true);
-            }
+            // Under the gate, so the limit is checked against the very tip it merges into.
+            var outcome = RefusedLanding(limit, landing, teamBranch, commit)
+                ?? await MergeAsync(landing, commit, message, check).ConfigureAwait(false);
             // Saved before the next landing may start.
             Change(runId, run => AfterLanding(run, TaskOf(run, number), outcome));
         }
         finally
         {
             gate.Release();
+        }
+    }
+
+    /// <summary>Why a commit isn't merged at all, its file limit looked at first; null: it may be. Nothing is touched yet, so never stuck.</summary>
+    private LandOutcome? RefusedLanding(FileLimit limit, string landing, string teamBranch, string commit)
+    {
+        try
+        {
+            return OutsideItsFiles(limit, landing, teamBranch, commit) is { } outside
+                ? new LandOutcome(false, $"Not merged: {outside}", ForItsMember: true)
+                : null;
+        }
+        catch (Exception e) when (e is IOException or ProcessTimeoutException or ProgramMissingException)
+        {
+            return new LandOutcome(false, $"Not merged: {e.Message}");
+        }
+    }
+
+    private async Task<LandOutcome> MergeAsync(string landing, string commit, string message, string check)
+    {
+        try
+        {
+            return await git.LandAsync(landing, commit, message, check).ConfigureAwait(false);
+        }
+        catch (Exception e) when (e is IOException or ProcessTimeoutException or ProgramMissingException or InvalidOperationException)
+        {
+            return new LandOutcome(false, $"Accepting it failed: {e.Message}", Stuck: true);
         }
     }
 
@@ -147,7 +170,7 @@ internal sealed partial class TeamEngine
             PauseStuck(run, task, outcome.Why);
         }
         var builder = run.Members.FirstOrDefault(m => m.Task == task.Number && m.Role != TeamRoles.Reviewer);
-        if (!outcome.Ok && (builder is null || task.AcceptedByItself))
+        if (!outcome.Ok && (builder is null || (task.AcceptedByItself && !outcome.ForItsMember)))
         {
             AskAgain(run, task, outcome.Why);
             return;
@@ -190,10 +213,10 @@ internal sealed partial class TeamEngine
         }
     }
 
-    /// <summary>You accepted it, and it didn't merge or the check failed: back to its builder with why.</summary>
+    /// <summary>You accepted it and it didn't merge or the check failed, or it's outside its member's files: back to them with why.</summary>
     private void DidNotGoIn(TeamRun run, RunTask task, RunMember builder, string why)
     {
-        task.NotByItself = null;
+        (task.AcceptedByItself, task.NotByItself) = (false, null);
         Say(run, TeamParties.Termilly, builder.Id, MessageKinds.SendBack, $"#{task.Number}: {why}");
         TaskFlow.Start(task, builder.Id);
         Deliver(run, builder, TeamBriefs.SentBack(task));

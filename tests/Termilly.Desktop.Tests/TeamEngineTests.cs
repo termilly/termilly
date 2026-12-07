@@ -108,6 +108,9 @@ public sealed partial class TeamEngineTests
             }
             MadeBranches.Add($"{branch} at {at}");
         }
+        /// <summary>The files a reported commit changes, by its hash; unset: none.</summary>
+        public Func<string, IReadOnlyList<string>> Changed { get; set; } = _ => [];
+        public IReadOnlyList<string> ChangedPaths(string folder, string teamBranch, string commit) => Changed(commit);
         /// <summary>Hashes are commits on the branch (a fake full id: the given one doubled); anything else isn't.</summary>
         public string? CommitOnBranch(string folder, string branch, string given) => given.All(Uri.IsHexDigit) && given.Length >= 7 ? given : null;
         public Task<LandOutcome> LandAsync(string landingFolder, string commit, string message, string check)

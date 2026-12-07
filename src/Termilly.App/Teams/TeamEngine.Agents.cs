@@ -143,7 +143,12 @@ internal sealed partial class TeamEngine
             case Outcomes.Done:
                 // The commit as git names it on this task's branch: a branch name or a commit elsewhere isn't one.
                 var resolved = task.Folder is { } folder && commit.Trim().Length > 0 ? git.CommitOnBranch(folder, task.Branch ?? "", commit.Trim()) : null;
-                TaskFlow.Done(task, resolved ?? throw new TeamRuleException($"\"{commit}\" isn't a commit on your branch {task.Branch}: commit your work, then report its hash."), summary);
+                var reported = resolved ?? throw new TeamRuleException($"\"{commit}\" isn't a commit on your branch {task.Branch}: commit your work, then report its hash.");
+                if (task.State == TeamTaskStates.Working && RefusedReport(run, member, task, reported) is { } refused)
+                {
+                    return refused;
+                }
+                TaskFlow.Done(task, reported, summary);
                 task.BuiltBy = member.Name;
                 Say(run, member.Id, orchestrator?.Id ?? TeamParties.Termilly, MessageKinds.Report, $"#{task.Number} done, {task.Commit}");
                 if (task.Role == TeamRoles.Designer)

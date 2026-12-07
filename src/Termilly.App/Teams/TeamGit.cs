@@ -32,6 +32,9 @@ internal sealed partial class TeamGit(LocalGit git, IProcessRunner runner) : ITe
     private const string WorktreeBranchLine = "branch ";
     private const string NoCommits = "0";
     private const string KeepChanges = "--keep";
+    private const string NoRenames = "--no-renames";
+    private const string FromTheTop = "--no-relative";
+    private const string AllSubmodules = "--ignore-submodules=none";
 
     [System.Text.RegularExpressions.GeneratedRegex("^[0-9a-fA-F]{7,64}$")]
     private static partial System.Text.RegularExpressions.Regex CommitHash();
@@ -71,6 +74,30 @@ internal sealed partial class TeamGit(LocalGit git, IProcessRunner runner) : ITe
         var commits = int.Parse(git.Text(landingFolder, RevList, Count, from + GitCommands.Range + commit), System.Globalization.CultureInfo.InvariantCulture);
         var files = TeamDiff.Files(git, landingFolder, from, commit);
         return new TaskWork(from, commits, ChangeCount.Of(files), [.. files.Take(TaskWork.MostFiles)]);
+    }
+
+    public IReadOnlyList<string> ChangedPaths(string folder, string teamBranch, string commit)
+    {
+        // Its tip, asked once: a landing between the two commands must not make them compare different ones.
+        var team = git.Text(folder, GitCommands.RevParse, BranchRef + teamBranch);
+        // The team branch against what merging would make of it: only git's merge knows where an edit ends up (a file
+        // the team branch renamed meanwhile). Your git settings must not hide a path of it.
+        return git.Whole(folder, TeamDiff.Diff, GitCommands.NameOnly, GitCommands.Options.NulTerminated, NoRenames, FromTheTop, AllSubmodules, team, MergedTree(folder, team, commit), GitCommands.Options.Paths)
+            .Split('\0', StringSplitOptions.RemoveEmptyEntries);
+    }
+
+    /// <summary>The files merging a commit into the team branch would leave, as a tree; no branch or folder is touched.</summary>
+    private string MergedTree(string folder, string team, string commit)
+    {
+        try
+        {
+            // The tree is the first line; git's messages follow it, and name the file when it conflicts.
+            return git.Whole(folder, TeamDiff.MergeTree, TeamDiff.WriteTree, team, commit).Split('\n')[0].Trim();
+        }
+        catch (IOException e)
+        {
+            throw new IOException($"git can't merge it into the team branch as it is ({e.Message}). Rebase your branch onto the team branch, resolve it and commit.", e);
+        }
     }
 
     public bool HasCommit(string folder, string commit, string older)

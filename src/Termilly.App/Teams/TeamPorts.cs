@@ -35,7 +35,8 @@ internal interface ITeamBackgroundWork
 /// <param name="Stuck">A failed landing couldn't be undone: the team branch needs you before anything else lands.</param>
 /// <param name="Changes">What it changed on the team branch, when it went in.</param>
 /// <param name="Merge">The merge it made, to undo; none when the team branch had it all already.</param>
-internal sealed record LandOutcome(bool Ok, string Why, string? Commit = null, bool Stuck = false, ChangeCount? Changes = null, TaskMerge? Merge = null);
+/// <param name="ForItsMember">Only its member can put it right (files outside its limit): back to it, with Auto accept too.</param>
+internal sealed record LandOutcome(bool Ok, string Why, string? Commit = null, bool Stuck = false, ChangeCount? Changes = null, TaskMerge? Merge = null, bool ForItsMember = false);
 
 /// <summary>A merge into your branch: which branch, where it was before, and the merge commit.</summary>
 internal sealed record MergeResult(string Branch, string Before, string Commit);
@@ -91,6 +92,11 @@ internal interface ITeamGit
     bool HasCommit(string folder, string commit, string older);
     /// <summary>What a commit has that the team branch hasn't: since it left it, how many commits and which files.</summary>
     TaskWork WorkOf(string landingFolder, string teamBranch, string commit);
+    /// <summary>
+    /// Every path a task's commit would change in the team branch (all its commits since the two last met): added,
+    /// changed and deleted, a renamed file under both names. Throws when git can't say.
+    /// </summary>
+    IReadOnlyList<string> ChangedPaths(string folder, string teamBranch, string commit);
     /// <summary>The full id of a commit hash given in a task's worktree, when it's on the task's branch; else null.</summary>
     string? CommitOnBranch(string folder, string branch, string given);
     /// <summary>Removes a landed task's worktree (and keeps its branch).</summary>
