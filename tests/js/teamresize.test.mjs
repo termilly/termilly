@@ -139,6 +139,18 @@ test('a redraw in the middle of a drag keeps its height, and the drag goes on', 
   assert.deepEqual(state.teamSizes, { tasks: 330 });
 });
 
+test('on the Line, Activity leaves the view the height its card keeps', () => {
+  const p = page({ terminal: 200 });
+  p.tasks.classes.delete('open');
+  p.tasks.offsetHeight = 0;
+  const style = (/** @type {any} */ el) => ({ minHeight: el === p.card ? '230px' : 'auto' });
+  p.card.ownerDocument = { defaultView: { getComputedStyle: style } };
+  p.main.clientHeight = 500;
+  state.teamSizes = { activity: 600 };
+  fitSizes(p, true);
+  assert.equal(p.activity.style.flex, '0 0 150px');
+});
+
 test('parts at their usual height keep their least while there is room for it', () => {
   const p = page({ terminal: 200 });
   assert.deepEqual([p.tasks.style.minHeight, p.terms.style.minHeight], ['110px', '120px']);

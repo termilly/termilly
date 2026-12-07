@@ -13,8 +13,9 @@ export const TEAM_LEAST = Object.freeze({ map: 200, tasks: 110, activity: 90, te
  * @typedef {'tasks' | 'activity'} SizedPart The parts with an edge to drag, and a fold.
  * @typedef {{ map: number, tasks: number, activity: number, terminal: number | null }} PartHeights
  *   The parts' heights on the page now; terminal is null when none is shown.
- * @typedef {{ room: number, terminal: boolean, tasksOpen: boolean, activityOpen: boolean }} PageRoom
+ * @typedef {{ room: number, terminal: boolean, tasksOpen: boolean, activityOpen: boolean, mapLeast?: number }} PageRoom
  *   room is what the Map, the open Tasks and Activity and the terminals share: folded lines aren't part of it.
+ *   mapLeast: what the view over them keeps, where that's more than the Map's least (the Line).
  */
 
 /** @param {number} height @param {number} least */
@@ -95,7 +96,7 @@ function squeezedHeights(page) {
  */
 export function fittedHeights(wanted, page) {
   const open = /** @type {SizedPart[]} */ ([page.tasksOpen && TEAM_PART.tasks, page.activityOpen && TEAM_PART.activity].filter(Boolean));
-  const least = open.reduce((sum, part) => sum + TEAM_LEAST[part], TEAM_LEAST.map + (page.terminal ? TEAM_LEAST.terminal : 0));
+  const least = open.reduce((sum, part) => sum + TEAM_LEAST[part], (page.mapLeast ?? TEAM_LEAST.map) + (page.terminal ? TEAM_LEAST.terminal : 0));
   if (page.room < least) return squeezedHeights(page);
   let spare = page.room - least;
   /** @type {{ tasks?: number, activity?: number }} */

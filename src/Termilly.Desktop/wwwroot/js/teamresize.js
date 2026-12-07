@@ -55,6 +55,19 @@ function roomOf(p) {
   return p.main.clientHeight - around - fixed.reduce((sum, el) => sum + el.offsetHeight, 0);
 }
 
+/**
+ * What the view keeps: the Map's least, or more where the stylesheet holds its card higher than that and the goal row
+ * (the Line's card).
+ * @param {Record<string, HTMLElement>} p
+ */
+function viewLeast(p) {
+  // A height set before is taken off, so that the stylesheet's is read.
+  p.card.style.minHeight = '';
+  const card = parseFloat(p.card.ownerDocument.defaultView?.getComputedStyle(p.card).minHeight ?? '') || 0;
+  const goal = p.goal.offsetHeight ? p.goal.offsetHeight + outside(p.goal) : 0;
+  return Math.max(TEAM_LEAST.map, card - goal - outside(p.card));
+}
+
 /** An element's margins and borders, top and bottom. @param {HTMLElement} el */
 function outside(el) {
   const style = el.ownerDocument.defaultView?.getComputedStyle(el);
@@ -97,7 +110,7 @@ function apply(p) {
   // A page out of view has no room to fit to; its observer says when it has one.
   if (sizing.sizing && !p.main.clientHeight) return;
   const open = isOpen(p);
-  const fitted = sizing.sizing ? fittedHeights(wanted(sizing), { room: roomOf(p), terminal: !p.terms.hidden, tasksOpen: open.tasks, activityOpen: open.activity }) : {};
+  const fitted = sizing.sizing ? fittedHeights(wanted(sizing), { room: roomOf(p), terminal: !p.terms.hidden, tasksOpen: open.tasks, activityOpen: open.activity, mapLeast: viewLeast(p) }) : {};
   setHeight(p.card, fitted.map === undefined ? undefined : fitted.map + p.goal.offsetHeight);
   // The stylesheet lets parts at their usual height go lower, for a page too short for every least (then fitted has the
   // Map's height too). With room for them, they keep them.

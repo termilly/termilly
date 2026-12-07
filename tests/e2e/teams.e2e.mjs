@@ -597,12 +597,42 @@ step('shrunk to a height with room for every least, a terminal beside a tall Act
     (await t.import('store.js')).state.teamSizes.activity = 600;
     Object.assign(t.$('.team-page .tm-main').style, { flex: 'none', height: '650px' });
   });
-  // The page's observer fits it a frame later.
-  await until(sizes, now => now.activity > 90 && now.terms >= 120, 'the terminal is under its least');
+  // The page's observer fits it a frame later: until then Activity is at its usual height, not the saved one's fit.
+  const fitted = () => app.eval(t => t.$('.team-page .tm-activity').classList.contains('sized'));
+  await until(fitted, sized => sized, 'Activity was not fitted');
+  assert.ok((await sizes()).terms >= 120, `the terminal is under its least: ${JSON.stringify(await sizes())}`);
   await app.eval(async t => {
     delete (await t.import('store.js')).state.teamSizes.activity;
     Object.assign(t.$('.team-page .tm-main').style, { flex: '', height: '' });
   });
+  await app.click(`${PAGE} .tm-canvas [data-tm="show"]`);
+  await app.waitFor(`${PAGE} .tm-terms .pane`, { gone: true });
+  if (!wasOpen) await app.click(head);
+});
+
+step('on the Line near its least height, a tall Activity doesn't push the page past its room', async () => {
+  const head = `${PAGE} .tm-act-head`;
+  const wasOpen = await app.eval((t, s) => t.$(s).getAttribute('aria-expanded') === 'true', head);
+  if (!wasOpen) await app.click(head);
+  await app.click(`${PAGE} .tm-canvas [data-tm="show"]`);
+  await app.waitFor(`${PAGE} .tm-terms .pane`);
+  await app.click(`${PAGE} [data-tm="line"]`);
+  await app.eval(async t => {
+    (await t.import('store.js')).state.teamSizes.activity = 600;
+    // Without the goal row the Line's card keeps more than the Map's least.
+    t.$('.team-page .tm-goal').replaceChildren();
+    Object.assign(t.$('.team-page .tm-main').style, { flex: 'none', height: '480px' });
+  });
+  const page = () => app.eval(t => {
+    const main = t.$('.team-page .tm-main');
+    return { sized: t.$('.team-page .tm-activity').classList.contains('sized'), over: main.scrollHeight - main.clientHeight };
+  });
+  await until(page, now => now.sized && now.over <= 0, 'the Line's page is past its room');
+  await app.eval(async t => {
+    delete (await t.import('store.js')).state.teamSizes.activity;
+    Object.assign(t.$('.team-page .tm-main').style, { flex: '', height: '' });
+  });
+  await app.click(`${PAGE} [data-tm="map"]`);
   await app.click(`${PAGE} .tm-canvas [data-tm="show"]`);
   await app.waitFor(`${PAGE} .tm-terms .pane`, { gone: true });
   if (!wasOpen) await app.click(head);
