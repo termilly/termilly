@@ -30,6 +30,11 @@ export function showInstructionsOf(teamId) {
   open.team = teamId;
 }
 
+/** The team shown goes by another id (saved as a copy): what was open stays open. @param {string} teamId */
+export function moveInstructions(teamId) {
+  open.team = teamId;
+}
+
 export function closeInstructions() {
   open.row = -1;
   open.contract = false;

@@ -25,8 +25,8 @@ const FORM = '.set-teams';
 const HEAD_EDGE = 24;
 /** How long the form is left to settle after a save, in ms: the host's answer redraws it. */
 const SETTLE_MS = 500;
-/** The three built-in teams and the one the test saves. */
-const SAVED_TEAMS = 4;
+/** The three built-in teams, the copy of one the test changes, and the team it makes. */
+const SAVED_TEAMS = 5;
 /** A window's Return button, in its title bar (js/windows.js RETURN_LABEL). */
 const RETURN = '.window-controls button[title="Back to the main window"]';
 /** The team page's window, when it's out in one (js/teampage.js). */
@@ -211,19 +211,23 @@ step('Edit teams opens Settings at Teams: the teams in a list that wraps, and th
   await press('Quick fix', FORM);
   await until(formLook, look => look.rows === 2, 'Quick fix did not fill its two members');
   await press('Cancel', FORM);
-  // A change to a team there already is, saved, stays in its form and reaches the host.
+  // A change to a built-in team, saved, is a copy of your own, shown in its place; the built-in one stays.
   await app.click(`${FORM} .tm-team-list [data-tm-edit="quick-fix"]`);
-  const goalAsk = () => app.eval(async t => ({
-    form: t.$('.set-teams [data-tm-ask="goal"]')?.getAttribute('aria-checked'),
-    heading: t.$('.set-teams .tm-form h2')?.textContent,
-    saved: (await t.import('teamstate.js')).teams.list.find(x => x.id === 'quick-fix')?.asks.goal,
-  }));
+  const goalAsk = () => app.eval(async t => {
+    const { list } = (await t.import('teamstate.js')).teams;
+    return {
+      form: t.$('.set-teams [data-tm-ask="goal"]')?.getAttribute('aria-checked'),
+      heading: t.$('.set-teams .tm-form h2')?.textContent,
+      builtIn: list.find(x => x.id === 'quick-fix')?.asks.goal,
+      copy: list.find(x => x.name === 'Quick fix (yours)')?.asks.goal ?? null,
+    };
+  });
   await until(goalAsk, a => a.heading === 'Quick fix' && a.form === 'true', 'Quick fix was not shown');
   await app.click(`${FORM} [data-tm-ask="goal"]`);
   await press('Save team', FORM);
-  await until(goalAsk, a => a.saved === false, 'the change did not reach the host');
+  await until(goalAsk, a => a.copy === false && a.heading === 'Quick fix (yours)', 'the copy did not reach the host');
   await new Promise(resolve => setTimeout(resolve, SETTLE_MS));
-  assert.deepEqual(await goalAsk(), { form: 'false', heading: 'Quick fix', saved: false }, 'saved, the form went back to what it was before');
+  assert.deepEqual(await goalAsk(), { form: 'false', heading: 'Quick fix (yours)', builtIn: true, copy: false }, 'saved, the copy is not what is shown');
   // A new team, saved, is the one shown, not the first of the list.
   await app.click(`${FORM} .tm-team-list [data-tm-edit=""]`);
   await app.waitFor(`${FORM} .tm-templates`);
