@@ -440,8 +440,11 @@ step('on the Map a card hides the routes behind it, and its bar keeps its place 
     };
     const before = read();
     await new Promise(resolve => setTimeout(resolve, 333));
-    emit(EVENTS.teams, structuredClone(teams.runs.at(-1)));
-    await new Promise(resolve => setTimeout(resolve, 50));
+    // The page draws the run it finds in teams.runs; the mark on the Map's routes goes only with a redraw.
+    t.$('.team-page .tm-routes').setAttribute('data-stale', '');
+    teams.runs[teams.runs.length - 1] = structuredClone(teams.runs.at(-1));
+    emit(EVENTS.teams, teams.runs.at(-1));
+    await t.waitFor('.team-page .tm-routes[data-stale]', { gone: true });
     return [before, read()];
   });
   for (const [bar, clock] of phases) {
