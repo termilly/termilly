@@ -28,7 +28,7 @@ import { runHolding, runHoldingTask } from './todolock.js';
  * @typedef {{ question: string, choices: string[], recommended: string, answer: string | null }} PlanQuestion
  * @typedef {{ number: number, title: string, details: string, doneWhen?: string, files?: string[], role: string, after: number[], state: string, member: string | null,
  *   folder: string | null, branch: string | null, commit: string | null, summary: string | null, findings: string | null,
- *   answers: string[], rounds: number, changes?: ChangeCount | null, reviewRounds?: number, builtBy?: string | null, work?: TaskWork | null,
+ *   answers: string[], rounds: number, changes?: ChangeCount | null, reviewRounds?: number, builtBy?: string | null, who?: string | null, work?: TaskWork | null,
  *   acceptedByItself?: boolean, notByItself?: string | null, merge?: { before: string, commit: string } | null }} RunTask
  * @typedef {{ id: string, role: string, agent: string, model: string, name: string, pane: string | null, session: string | null,
  *   task: number | null, state: string, doing: string, shown: boolean, cost: number }} RunMember

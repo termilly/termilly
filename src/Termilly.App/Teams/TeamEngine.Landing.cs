@@ -238,6 +238,7 @@ internal sealed partial class TeamEngine
     private void Free(RunMember builder)
     {
         builder.Task = null;
+        builder.Launch = null; // a terminal still opening for it isn't wanted any more
         if (builder.Pane is { } pane)
         {
             terminals.Close(pane);

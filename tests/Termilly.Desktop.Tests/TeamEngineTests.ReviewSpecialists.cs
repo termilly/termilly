@@ -113,6 +113,26 @@ public sealed partial class TeamEngineTests
     }
 
     [Fact]
+    public void A_terminal_that_opens_after_its_review_was_called_off_is_closed()
+    {
+        var run = Reported(false, Safety, Wording);
+        Verdict(run, "reviewer", approve: true);
+        var late = _terms.Opened.Last(l => l.Member == "s2").Launch;
+        Verdict(run, "s1", approve: false, findings: "No");
+
+        _engine.MemberOpened(run.Id, "s2", "p-late", late);
+
+        Assert.Contains("p-late", _terms.Closed);
+        Assert.Null(run.Members.First(m => m.Id == "s2").Pane);
+
+        _engine.Report("p-b1", TeamEngine.Outcomes.Done, Rebuilt, "fixed", "");
+        Verdict(run, "reviewer", approve: true, Rebuilt);
+        _engine.MemberOpened(run.Id, "s2", "p-later", late);
+        Assert.Contains("p-later", _terms.Closed);
+        Verdict(run, "s2", approve: true, Rebuilt);
+    }
+
+    [Fact]
     public async Task The_review_row_follows_its_task_through_accept_and_Undo()
     {
         _teams.Mine.Add(WithSpecialists(2, SpecialistSpec(Safety, TeamRoles.Reviewer)));

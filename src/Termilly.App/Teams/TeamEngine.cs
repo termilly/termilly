@@ -127,7 +127,7 @@ internal sealed partial class TeamEngine(
     public void MoveTo(string runId, string workspace) => Change(runId, run => run.Workspace = workspace);
 
     /// <summary>The page opened a member's terminal.</summary>
-    public void MemberOpened(string runId, string memberId, string pane)
+    public void MemberOpened(string runId, string memberId, string pane, string launch)
     {
         lock (_lock)
         {
@@ -140,6 +140,11 @@ internal sealed partial class TeamEngine(
             {
                 if (Member(run, memberId) is { } member)
                 {
+                    if (member.Launch != launch)
+                    {
+                        terminals.Close(pane); // its task was taken away, or it was started anew, while this one opened
+                        return;
+                    }
                     member.Pane = pane;
                     member.State = MemberStates.Starting;
                     member.StopWaitingOnBackground(); // a new terminal: what the old one waited on is gone

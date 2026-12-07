@@ -25,7 +25,8 @@ internal sealed partial class TeamEngine
         member.State = MemberStates.Starting;
         member.Brief = brief;
         var typed = prompt.Length <= MaxTypedBrief ? prompt : TeamBriefs.ReadBrief(member);
-        terminals.Open(new MemberLaunch(run.Id, member.Id, member.Name, member.Agent, member.Model, member.Role == TeamRoles.Reviewer, folder, Plain(typed), member.Session, member.Shown));
+        member.Launch = NewId();
+        terminals.Open(new MemberLaunch(run.Id, member.Id, member.Name, member.Agent, member.Model, member.Role == TeamRoles.Reviewer, folder, Plain(typed), member.Session, member.Shown, member.Launch));
     }
 
     /// <summary>What the caller was started on, a part at a time (from 1).</summary>

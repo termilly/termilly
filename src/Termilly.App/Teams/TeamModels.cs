@@ -211,6 +211,9 @@ internal sealed record RunMember
     /// <summary>What its agent was started on, whole, for read_brief. Not saved: a restart starts its agent again.</summary>
     [JsonIgnore]
     public string Brief { get; set; } = "";
+    /// <summary>The terminal being opened for it now; one that comes back for another is stale. Not saved: none survives a restart.</summary>
+    [JsonIgnore]
+    public string? Launch { get; set; }
     /// <summary>What it's doing, in a line, for the Map.</summary>
     public string Doing { get; set; } = "";
     /// <summary>When its last turn ended, for reminders and sleep.</summary>

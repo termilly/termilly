@@ -8,7 +8,7 @@ namespace Termilly.Desktop.Features;
 /// <summary>The members' terminals and what the page shows of runs, through page messages: the page owns terminals.</summary>
 internal sealed class TeamPageBridge(PageChannel page) : ITeamTerminals, ITeamView
 {
-    public void Open(MemberLaunch l) => page.Post(new ToPage.TeamOpen(l.Run, l.Member, l.Name, l.Agent, l.Model, l.ReadOnly, l.Folder, l.Prompt, l.Resume, l.Shown));
+    public void Open(MemberLaunch l) => page.Post(new ToPage.TeamOpen(l.Run, l.Member, l.Name, l.Agent, l.Model, l.ReadOnly, l.Folder, l.Prompt, l.Resume, l.Shown, l.Launch));
 
     public void Type(string pane, string text) => page.Post(new ToPage.TeamType(pane, text));
 
@@ -72,7 +72,7 @@ internal sealed class TeamsHandler(PageChannel page, TeamEngine engine, ITeamDef
             }
         }));
         router.On<FromPage.TeamAction>(m => _ = ActAsync(m));
-        router.On<FromPage.TeamMemberOpened>(m => Guarded(() => engine.MemberOpened(m.Run, m.Member, m.Pane)));
+        router.On<FromPage.TeamMemberOpened>(m => Guarded(() => engine.MemberOpened(m.Run, m.Member, m.Pane, m.Launch)));
         router.On<FromPage.TeamMemberClosed>(m => engine.PaneClosed(m.Pane));
     }
 

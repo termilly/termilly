@@ -159,3 +159,11 @@ test('a team without an Orchestrator has no one to send a change to: no change f
   for (const words of ['Abort', 'Approve the plan']) assert.ok(html.includes(words), `missing: ${words}`);
   assert.match(planViewHtml(run(), item, () => ''), /data-tm="aboutPlan"/, 'with an Orchestrator the field stays');
 });
+
+test('a task given to a specialist is labelled with its name', () => {
+  const tasks = [
+    { number: 1, title: 'Export a page', details: '', doneWhen: '', files: [], role: 'builder', after: [], state: 'planned' },
+    { number: 2, title: 'Look it over', details: '', doneWhen: '', files: [], role: 'reviewer', who: 'Safety <check>', after: [1], state: 'planned' },
+  ];
+  assert.ok(planViewHtml(run({ tasks }), item, () => '').includes('<span class="tm-prole">Safety &lt;check&gt;</span>'));
+});

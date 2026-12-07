@@ -75,7 +75,7 @@ const doneAndFilesHtml = t => `${t.doneWhen ? `<div class="tm-pdone">${iconHtml(
 
 /** @param {import('./teamstate.js').RunTask} t */
 const taskHtml = t => `<div class="tm-ptask"><div class="tm-ptask-head"><span class="tm-tnum">#${t.number}</span><b>${escapeHtml(t.title)}</b>${afterHtml(t)}
-    <span class="tm-prole">${t.role === TEAM_ROLE.designer ? 'Designer' : 'Builder'}</span></div>
+    <span class="tm-prole">${escapeHtml(t.who ?? (t.role === TEAM_ROLE.designer ? 'Designer' : 'Builder'))}</span></div>
   ${t.details ? `<div class="tm-pdid">${escapeHtml(t.details)}</div>` : ''}
   ${doneAndFilesHtml(t)}</div>`;
 
