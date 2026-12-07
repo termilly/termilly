@@ -21,10 +21,13 @@ workspace; a run gives it a goal and a git repository, in the workspace it's sta
   running; a click on a workspace or a terminal goes back. While the Orchestrator plans it shows only that, with the goal
   in one line (the Orchestrator's `summarize_goal`), the whole goal and the Orchestrator's terminal behind two links.
   While the plan waits for you it shows the goal and the approach in short, each with its whole text in a box. Then the
-  page has the Map (members as cards, messages travelling
-  between them) or the Line (tasks moving through Planned, Building, In review, Ready to land, Landed), the members
-  with an eye each that shows their terminal on the page or hides it, and Activity, what was said and when. Its bar
-  has Auto accept, Pause, Close for now, and a button that moves the page into a window of its own.
+  page has the goal in one line with Show the plan, and the Map (members as cards, messages travelling between them) or
+  the Line (tasks moving through Planned, Building, In review, Ready to accept, Accepted). A member's card has an eye
+  that shows its terminal on the page or hides it. Under the Map is Tasks, a row per task with who has it and what it's
+  at, and at the foot Activity, one line with the newest event that opens to the list. Both fold, and are resized by
+  their edge (drag, Up and Down, double-click for the usual height); on a page too short for everything the Map gives
+  way first. The bar has the run's whole title, Auto accept, Pause, Close for now, and a button that moves the page
+  into a window of its own.
 - **A run**: the Orchestrator plans first; you approve the plan (or ask about it, or ask for a change). Each task then
   starts when what it waits on has landed, in a worktree and branch of its own off the team branch. A builder reports
   a commit; a fresh read-only Reviewer checks that commit; you press Land and Termilly merges exactly that commit into

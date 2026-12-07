@@ -38,7 +38,7 @@ const CHIP_LINGER_MS = 200;
 const RECENT = 4;
 /** How long a message takes to travel its route (ms). */
 const TRAVEL_MS = 1400;
-/** A working member's bar; css/teams.css moves it. */
+/** A working member's bar; css/teammap.css moves it. */
 const BAR_HTML = '<div class="tm-node-bar"><i></i></div>';
 
 /**

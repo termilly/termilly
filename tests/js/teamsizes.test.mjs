@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import './domstub.mjs';
 
 const { state, restore } = await import('../../src/Termilly.Desktop/wwwroot/js/store.js');
-const { TEAM_LEAST, mostHeight, heldHeight, resizedHeights, fittedHeights, savedSizes, keepResize, usualSize } = await import('../../src/Termilly.Desktop/wwwroot/js/teamsizes.js');
+const { TEAM_LEAST, mostHeight, heldHeight, resizedHeights, fittedHeights, mostAsks, savedSizes, keepResize, usualSize } = await import('../../src/Termilly.Desktop/wwwroot/js/teamsizes.js');
 
 const NOW = { map: 300, tasks: 160, activity: 100, terminal: null };
 const page = (room, more = {}) => ({ room, terminal: false, tasksOpen: true, activityOpen: true, ...more });
@@ -80,16 +80,16 @@ test('Tasks at its usual height keeps what it was left with', () => {
 
 test('too little room with usual heights: every visible part gets one', () => {
   assert.deepEqual(fittedHeights({}, page(400)), {});
-  assert.deepEqual(fittedHeights({}, page(150)), { activity: 90, tasks: 60, map: 0 });
-  assert.deepEqual(fittedHeights({}, page(360, { terminal: true })), { activity: 90, tasks: 110, terminal: 120, map: 40 });
-  assert.deepEqual(fittedHeights({}, page(250, { terminal: true, tasksOpen: false })), { activity: 90, terminal: 120, map: 40 });
+  assert.deepEqual(fittedHeights({}, page(150)), { activity: 90, tasks: 110, map: 72 });
+  assert.deepEqual(fittedHeights({}, page(360, { terminal: true })), { activity: 90, tasks: 110, terminal: 88, map: 72 });
+  assert.deepEqual(fittedHeights({}, page(250, { terminal: true, tasksOpen: false })), { activity: 90, terminal: 88, map: 72 });
 });
 
-test('too little room: Tasks gives way before Activity, nothing below 0', () => {
+test('too little room: the Map gives way, the open lists keep their least', () => {
   const wanted = { tasks: 300, activity: 200 };
   assert.deepEqual(fittedHeights(wanted, page(300)), { tasks: 110, activity: 90, map: 100 });
-  assert.deepEqual(fittedHeights(wanted, page(150)), { tasks: 60, activity: 90, map: 0 });
-  assert.deepEqual(fittedHeights(wanted, page(-20)), { tasks: 0, activity: 0, map: 0 });
+  assert.deepEqual(fittedHeights(wanted, page(150)), { tasks: 110, activity: 90, map: 72 });
+  assert.deepEqual(fittedHeights(wanted, page(-20)), { tasks: 110, activity: 90, map: 72 });
 });
 
 test('heights are kept, and double-click forgets one', () => {
@@ -122,4 +122,25 @@ test('a pixel short of the Line\'s least, the view gets all the room that is lef
   const line = { tasksOpen: false, mapLeast: 229 };
   assert.deepEqual(fittedHeights({}, page(318, line)), { activity: 90, map: 228 });
   assert.deepEqual(fittedHeights({}, page(319, line)), {});
+});
+
+test('the asks over the Map leave the parts under them their least', () => {
+  const parts = { terminal: true, tasksOpen: true, activityOpen: true };
+  assert.equal(mostAsks(900, parts), 900 - 520);
+});
+
+test('short of that, the asks keep enough to read, and less when the headings need the room', () => {
+  const parts = { terminal: false, tasksOpen: true, activityOpen: true };
+  assert.equal(mostAsks(400, parts), 110);
+  assert.equal(mostAsks(370, parts), 370 - 272);
+  assert.equal(mostAsks(50, parts), 72);
+});
+
+test('in no room at all, every visible part stays in reach: the page scrolls to it', () => {
+  const heights = fittedHeights({}, { room: 80, terminal: true, tasksOpen: true, activityOpen: true });
+  assert.deepEqual(heights, { activity: 90, tasks: 110, terminal: 72, map: 72 });
+  // The 240 px window with a card over folded parts: the Map and the terminal don't vanish under it.
+  const folded = { terminal: true, tasksOpen: false, activityOpen: false };
+  assert.equal(mostAsks(46, folded), 72);
+  assert.deepEqual(fittedHeights({}, { room: 0, ...folded }), { terminal: 72, map: 72 });
 });

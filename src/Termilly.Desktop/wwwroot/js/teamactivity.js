@@ -9,7 +9,7 @@ import { nameOf, iconHtml } from './teamviews.js';
 import { activityAcceptHtml } from './teamaccept.js';
 
 /** How many of the run's messages Activity lists. */
-export const ACTIVITY_SHOWN = 60;
+const ACTIVITY_SHOWN = 60;
 /** What Activity under the Summary shows: everything, what you were asked and said, reviews, or Termilly's own lines. */
 export const ACT_FILTER = Object.freeze({ all: 'all', you: 'you', reviews: 'reviews', termilly: 'termilly' });
 /** Clicks in Activity under the Summary: fold or open it, pick a filter. */
@@ -28,7 +28,7 @@ export const timeOf = at => new Date(at).toLocaleTimeString([], { hour: '2-digit
  * @param {import('./teamstate.js').TeamRun} run
  * @param {import('./teamstate.js').TeamMessage[]} messages
  */
-export const activityLinesHtml = (run, messages) => messages.slice(-ACTIVITY_SHOWN).map(m => `<div class="tm-act${m.to === TEAM_PARTY.you ? ' you' : ''}"><time>${timeOf(m.at)}</time>
+const activityLinesHtml = (run, messages) => messages.slice(-ACTIVITY_SHOWN).map(m => `<div class="tm-act${m.to === TEAM_PARTY.you ? ' you' : ''}"><time>${timeOf(m.at)}</time>
     <span><b>${escapeHtml(nameOf(run, m.from))}</b> to ${escapeHtml(nameOf(run, m.to))}: ${escapeHtml(m.text)}${activityAcceptHtml(run, m)}</span></div>`).join('') || NOTHING;
 
 /**

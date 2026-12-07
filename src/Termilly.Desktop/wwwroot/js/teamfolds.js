@@ -13,7 +13,7 @@ import { teams } from './teamstate.js';
  * @param {boolean} shown whether any terminal is on the run's page
  * @returns {TeamFold}
  */
-export function afterTerminals(fold, shown) {
+function afterTerminals(fold, shown) {
   if (shown === fold.shown) return fold;
   if (shown) return { ...fold, shown, tasks: false, auto: fold.tasks };
   return { ...fold, shown, tasks: fold.tasks || fold.auto, auto: false };
@@ -26,7 +26,7 @@ export function afterTerminals(fold, shown) {
  * @param {boolean} open
  * @returns {TeamFold}
  */
-export const afterChoice = (fold, part, open) => ({ ...fold, [part]: open, auto: part === 'tasks' ? false : fold.auto });
+const afterChoice = (fold, part, open) => ({ ...fold, [part]: open, auto: part === 'tasks' ? false : fold.auto });
 
 /** A run's folds: tasks and activity say whether each is open. @param {string} run */
 export const foldsOf = run => state.teamFolds[run] ?? TEAM_FOLD_USUAL;
