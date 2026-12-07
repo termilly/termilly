@@ -27,7 +27,7 @@ public sealed partial class TeamEngineTests
             Run("switch", "-q", "-c", "task");
             var real = new TeamGit(TestServices.Git, TestServices.Runner);
             fake.Head = Run("rev-parse", "HEAD");
-            fake.Changed = (start, commit) => real.ChangedPaths(_root, LimitBranch, start, commit);
+            fake.Changed = (start, commit) => real.ChangedPaths(_root, new TaskSpan(LimitBranch, "task", start, commit));
         }
 
         public string Run(params string[] args) => TestServices.Git.Text(_root, args);
@@ -124,8 +124,10 @@ public sealed partial class TeamEngineTests
         Assert.Contains("zz.txt is outside", ReportDone(repo.Commit()));
     }
 
-    [Fact]
-    public void Another_task_landing_an_earlier_commit_of_this_one_hides_nothing()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Another_task_landing_an_earlier_commit_of_this_one_hides_nothing(bool mergedBack)
     {
         using var repo = new Repository(_git);
         var run = Reporting("docs/**");
@@ -135,9 +137,19 @@ public sealed partial class TeamEngineTests
         repo.Run("merge", "-q", "--no-ff", "-m", "another task, with that commit in it", early);
         repo.Run("switch", "-q", "task");
         repo.Write("docs/guide.md", "better\n");
+        var head = repo.Commit();
+        if (mergedBack)
+        {
+            repo.Run("merge", "-q", "--no-edit", LimitBranch);
+            head = repo.Run("rev-parse", "HEAD");
+        }
 
-        Assert.Contains("src/app.cs is outside", ReportDone(repo.Commit()));
+        Assert.Contains("src/app.cs is outside", ReportDone(head));
         Assert.Equal(TeamTaskStates.Working, run.Tasks[0].State);
+
+        repo.Write("src/app.cs", "code\n");
+        ReportDone(repo.Commit());
+        Assert.Equal(TeamTaskStates.InReview, run.Tasks[0].State);
     }
 
     [Theory]
@@ -174,7 +186,7 @@ public sealed partial class TeamEngineTests
     {
         var run = Reporting("docs/**");
         var cut = new TeamGit(new LocalGit(new CutOff()), TestServices.Runner);
-        _git.Changed = (start, commit) => cut.ChangedPaths(".", LimitBranch, start, commit);
+        _git.Changed = (start, commit) => cut.ChangedPaths(".", new TaskSpan(LimitBranch, "task", start, commit));
 
         var refused = Assert.Throws<TeamRuleException>(() => ReportDone("3f9c2d1"));
 

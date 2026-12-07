@@ -32,7 +32,7 @@ internal sealed partial class TeamEngine
         try
         {
             var start = task.StartCommit ?? throw new TeamRuleException("Termilly doesn't know where your task started, so it can't check your files: report_task failed, and say so.");
-            return git.ChangedPaths(task.Folder!, run.TeamBranch, start, commit);
+            return git.ChangedPaths(task.Folder!, new TaskSpan(run.TeamBranch, task.Branch!, start, commit));
         }
         catch (Exception e) when (e is IOException or ProcessTimeoutException or ProgramMissingException)
         {

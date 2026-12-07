@@ -76,6 +76,9 @@ internal interface ITeamFinish
     PullRequestMade PullRequest(string worktree, string baseBranch, string title, string body);
 }
 
+/// <summary>A task's work to look through: its branch from the commit it started at to one it reports.</summary>
+internal sealed record TaskSpan(string TeamBranch, string Branch, string Start, string Commit);
+
 /// <summary>The git a run needs: its team branch, a worktree per task, and landing into the team branch.</summary>
 internal interface ITeamGit
 {
@@ -97,7 +100,7 @@ internal interface ITeamGit
     /// Every path a task's commit changes since the task started, less what it took in from the team branch: added,
     /// changed and deleted, a renamed file under both names. Throws when git can't say.
     /// </summary>
-    IReadOnlyList<string> ChangedPaths(string folder, string teamBranch, string start, string commit);
+    IReadOnlyList<string> ChangedPaths(string folder, TaskSpan span);
     /// <summary>The full id of a commit hash given in a task's worktree, when it's on the task's branch; else null.</summary>
     string? CommitOnBranch(string folder, string branch, string given);
     /// <summary>Removes a landed task's worktree (and keeps its branch).</summary>

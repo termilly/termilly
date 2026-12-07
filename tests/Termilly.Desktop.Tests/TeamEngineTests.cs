@@ -113,7 +113,7 @@ public sealed partial class TeamEngineTests
         public string HeadOf(string folder) => Head;
         /// <summary>The files changed from a task's start to the commit it reports; unset: none.</summary>
         public Func<string, string, IReadOnlyList<string>> Changed { get; set; } = (_, _) => [];
-        public IReadOnlyList<string> ChangedPaths(string folder, string teamBranch, string start, string commit) => Changed(start, commit);
+        public IReadOnlyList<string> ChangedPaths(string folder, TaskSpan span) => Changed(span.Start, span.Commit);
         /// <summary>Hashes are commits on the branch (a fake full id: the given one doubled); anything else isn't.</summary>
         public string? CommitOnBranch(string folder, string branch, string given) => given.All(Uri.IsHexDigit) && given.Length >= 7 ? given : null;
         public Task<LandOutcome> LandAsync(string landingFolder, string commit, string message, string check)
