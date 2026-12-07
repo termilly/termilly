@@ -18,7 +18,7 @@ export const ACT_CLICK = Object.freeze({ fold: 'summaryActivityFold', filter: 's
 const FILTER_WORD = Object.freeze({ [ACT_FILTER.all]: 'All', [ACT_FILTER.you]: 'You', [ACT_FILTER.reviews]: 'Reviews', [ACT_FILTER.termilly]: 'Termilly' });
 /** @type {readonly string[]} A review's own messages; the rest of the review is what goes to or from the Reviewer. */
 const REVIEW_KINDS = [TEAM_MESSAGE.review, TEAM_MESSAGE.sendBack];
-const NOTHING = '<div class="tm-act-none">Nothing yet</div>';
+export const NOTHING = '<div class="tm-act-none">Nothing yet</div>';
 
 /** A time as the clock shows it here. @param {string} at */
 export const timeOf = at => new Date(at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });

@@ -314,6 +314,7 @@ button.tm-mem:hover { border-color: var(--hover-border); }
 .tm-act time { flex: none; padding-top: 1px; color: var(--faint); font: 11px var(--mono); }
 .tm-act b { color: var(--text); font-weight: 600; }
 .tm-act.you, .tm-act.you b { color: var(--attention); }
+.tm-act-full { display: block; white-space: pre-wrap; }
 .tm-act-none { margin: auto; color: var(--faint); font-size: 12.5px; }
 /* Folded, Activity is its heading turned on its side, and the terminals take its room. */
 .tm-activity.folded { width: 34px; }
