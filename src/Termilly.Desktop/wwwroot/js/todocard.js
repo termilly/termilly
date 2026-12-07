@@ -5,7 +5,7 @@
 // team, or else what the card shows; with "Use for this list from now on" ticked,
 // that is also kept as the list's plan, which the card opens with next time (ticked again with another choice, it's replaced).
 
-import { openPopover, closePopover } from './popups.js';
+import { openPopover, closePopover, placeAgain } from './popups.js';
 import { escapeHtml, ICONS } from './ui.js';
 import { isPicture } from './todofilenames.js';
 import { RUN_NAMES } from './todoplan.js';
@@ -108,6 +108,7 @@ export function openImplementCard(at, options) {
   /** @param {string} [focus] the control the keyboard stays on */
   const draw = focus => {
     card.innerHTML = cardHtml(options, plan, keep, pickedTeam);
+    placeAgain(card); // it opens empty, so only now is it known whether it fits under the button
     const at = focus ? `[data-card="${focus}"]:not(:disabled), [data-plan="${focus}"]:not(:disabled)` : `[data-card="${CARD.start}"]`;
     /** @type {HTMLElement | null} */ (card.querySelector(at) ?? card.querySelector(`[data-card="${CARD.start}"]`))?.focus();
   };
