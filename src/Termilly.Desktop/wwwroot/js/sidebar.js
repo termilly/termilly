@@ -30,7 +30,7 @@ import { openNewWorkspace } from './newworkspace.js';
 import { SETTING_VALUES } from './constants.js';
 import { TEAM_ICON } from './teamviews.js';
 import { byId, find, targetOf, dragPointer, showError, MOUSE_OVER, CRUMB_ID, WORKSPACE_LIST_ID } from './dom.js';
-import { RENAME_INPUT_CLASS, RENAME_IN, shownName } from './rename.js';
+import { beginRename, RENAME_INPUT_CLASS, RENAME_IN, shownName } from './rename.js';
 import { backgroundMenuItem } from './workspacebackground.js';
 import { runRowsHtml, waitingIn, onRunClick, onRunMenu, pageInFront, runInFront } from './teamrows.js';
 import { openNewMenu } from './newmenu.js';
@@ -492,7 +492,22 @@ list.addEventListener('click', e => {
   const row = /** @type {HTMLElement | null} */ (targetOf(e).closest(WS_ROW));
   if (row && !targetOf(e).closest('input')) switchWorkspace(/** @type {string} */ (row.dataset.ws));
 });
+/** What a terminal's row has with a click of its own: a double-click there isn't the row's. */
+const ROW_CONTROLS = '[data-port], [data-stop], [data-note-tab], [data-more-tags]';
+
+/**
+ * A double-click on a terminal's row renames it there. Not one in a window of its own: the clicks go to that window,
+ * which takes the keys (its menu here still has Rename).
+ * @param {MouseEvent} e
+ */
+function onTabDoubleClick(e) {
+  const row = /** @type {HTMLElement | null} */ (targetOf(e).closest('.tab-row[data-tab]'));
+  const tab = row && !targetOf(e).closest(ROW_CONTROLS) ? state.tabs.get(/** @type {string} */ (row.dataset.tab)) : undefined;
+  if (tab && !tab.team && !tab.detached) beginRename(tab, RENAME_IN.sidebar);
+}
+
 list.addEventListener('dblclick', e => {
+  onTabDoubleClick(e);
   const name = targetOf(e).closest('.ws-name');
   if (name) beginWorkspaceRename(/** @type {Workspace} */ (wsById(
     /** @type {HTMLElement} */ (name.closest(WS_ROW)).dataset.ws)));
