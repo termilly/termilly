@@ -586,6 +586,58 @@ step('Enter and Space fold and open Tasks and Activity', async () => {
   }
 });
 
+step('shrunk to a height with room for every least, a terminal beside a tall Activity keeps its own', async () => {
+  const head = `${PAGE} .tm-act-head`;
+  const wasOpen = await app.eval((t, s) => t.$(s).getAttribute('aria-expanded') === 'true', head);
+  if (!wasOpen) await app.click(head);
+  await app.click(`${PAGE} .tm-canvas [data-tm="show"]`);
+  await app.waitFor(`${PAGE} .tm-terms .pane`);
+  const sizes = () => app.eval(t => ({ terms: t.$('.team-page .tm-terms').offsetHeight, activity: t.$('.team-page .tm-activity').offsetHeight }));
+  await app.eval(async t => {
+    (await t.import('store.js')).state.teamSizes.activity = 600;
+    Object.assign(t.$('.team-page .tm-main').style, { flex: 'none', height: '650px' });
+  });
+  // The page's observer fits it a frame later: until then Activity is at its usual height, not the saved one's fit.
+  const fitted = () => app.eval(t => t.$('.team-page .tm-activity').classList.contains('sized'));
+  await until(fitted, sized => sized, 'Activity was not fitted');
+  assert.ok((await sizes()).terms >= 120, `the terminal is under its least: ${JSON.stringify(await sizes())}`);
+  await app.eval(async t => {
+    delete (await t.import('store.js')).state.teamSizes.activity;
+    Object.assign(t.$('.team-page .tm-main').style, { flex: '', height: '' });
+  });
+  await app.click(`${PAGE} .tm-canvas [data-tm="show"]`);
+  await app.waitFor(`${PAGE} .tm-terms .pane`, { gone: true });
+  if (!wasOpen) await app.click(head);
+});
+
+step('on the Line near its least height, a tall Activity does not push the page past its room', async () => {
+  const head = `${PAGE} .tm-act-head`;
+  const wasOpen = await app.eval((t, s) => t.$(s).getAttribute('aria-expanded') === 'true', head);
+  if (!wasOpen) await app.click(head);
+  await app.click(`${PAGE} .tm-canvas [data-tm="show"]`);
+  await app.waitFor(`${PAGE} .tm-terms .pane`);
+  await app.click(`${PAGE} [data-tm="line"]`);
+  await app.eval(async t => {
+    (await t.import('store.js')).state.teamSizes.activity = 600;
+    // Without the goal row the Line's card keeps more than the Map's least.
+    t.$('.team-page .tm-goal').replaceChildren();
+    Object.assign(t.$('.team-page .tm-main').style, { flex: 'none', height: '480px' });
+  });
+  const page = () => app.eval(t => {
+    const main = t.$('.team-page .tm-main');
+    return { sized: t.$('.team-page .tm-activity').classList.contains('sized'), over: main.scrollHeight - main.clientHeight };
+  });
+  await until(page, now => now.sized && now.over <= 0, 'the Line page is past its room');
+  await app.eval(async t => {
+    delete (await t.import('store.js')).state.teamSizes.activity;
+    Object.assign(t.$('.team-page .tm-main').style, { flex: '', height: '' });
+  });
+  await app.click(`${PAGE} [data-tm="map"]`);
+  await app.click(`${PAGE} .tm-canvas [data-tm="show"]`);
+  await app.waitFor(`${PAGE} .tm-terms .pane`, { gone: true });
+  if (!wasOpen) await app.click(head);
+});
+
 step('Tasks keeps its scroll and its heading the keyboard as the run is drawn again', async () => {
   const kept = await app.eval(async t => {
     const { emit, EVENTS } = await t.import('store.js');

@@ -11,14 +11,18 @@ export const TEAM_LEAST = Object.freeze({ map: 200, tasks: 110, activity: 90, te
 
 /**
  * @typedef {'tasks' | 'activity'} SizedPart The parts with an edge to drag, and a fold.
- * @typedef {{ map: number, tasks: number, activity: number, terminal: number | null }} PartHeights
- *   The parts' heights on the page now; terminal is null when none is shown.
- * @typedef {{ room: number, terminal: boolean, tasksOpen: boolean, activityOpen: boolean }} PageRoom
+ * @typedef {{ map: number, tasks: number, activity: number, terminal: number | null, mapLeast?: number }} PartHeights
+ *   The parts' heights on the page now; terminal is null when none is shown. mapLeast: as PageRoom's.
+ * @typedef {{ room: number, terminal: boolean, tasksOpen: boolean, activityOpen: boolean, mapLeast?: number }} PageRoom
  *   room is what the Map, the open Tasks and Activity and the terminals share: folded lines aren't part of it.
+ *   mapLeast: what the view over them keeps, where that's more than the Map's least (the Line).
  */
 
 /** @param {number} height @param {number} least */
 const over = (height, least) => Math.max(0, height - least);
+
+/** What the view over the parts keeps. @param {{ mapLeast?: number }} page */
+const viewKeeps = page => page.mapLeast ?? TEAM_LEAST.map;
 
 /**
  * The most a part can be dragged to: its height and what its neighbours have above their least. A terminal gives the
@@ -30,7 +34,7 @@ const over = (height, least) => Math.max(0, height - least);
 export function mostHeight(part, now, tasksOpen) {
   if (now.terminal !== null) return now[part] + over(now.terminal, TEAM_LEAST.terminal);
   const fromTasks = part === TEAM_PART.activity && tasksOpen ? over(now.tasks, TEAM_LEAST.tasks) : 0;
-  return now[part] + fromTasks + over(now.map, TEAM_LEAST.map);
+  return now[part] + fromTasks + over(now.map, viewKeeps(now));
 }
 
 /**
@@ -60,7 +64,7 @@ export function resizedHeights(part, height, now, tasksOpen) {
   const tasksGive = taker === TEAM_PART.map && part === TEAM_PART.activity && tasksOpen;
   for (const donor of tasksGive ? [TEAM_PART.tasks, taker] : [taker]) {
     const has = now[donor] ?? 0;
-    const given = Math.min(delta, over(has, TEAM_LEAST[donor]));
+    const given = Math.min(delta, over(has, donor === TEAM_PART.map ? viewKeeps(now) : TEAM_LEAST[donor]));
     after[donor] = has - given;
     delta -= given;
   }
@@ -79,7 +83,7 @@ function squeezedHeights(page) {
   const visible = /** @type {const} */ ([[TEAM_PART.activity, page.activityOpen], [TEAM_PART.tasks, page.tasksOpen], [TEAM_PART.terminal, page.terminal], [TEAM_PART.map, true]]);
   for (const [part, shown] of visible) {
     if (!shown) continue;
-    heights[part] = Math.round(Math.min(left, TEAM_LEAST[part]));
+    heights[part] = Math.round(Math.min(left, part === TEAM_PART.map ? viewKeeps(page) : TEAM_LEAST[part]));
     left -= heights[part];
   }
   return heights;
@@ -95,7 +99,7 @@ function squeezedHeights(page) {
  */
 export function fittedHeights(wanted, page) {
   const open = /** @type {SizedPart[]} */ ([page.tasksOpen && TEAM_PART.tasks, page.activityOpen && TEAM_PART.activity].filter(Boolean));
-  const least = open.reduce((sum, part) => sum + TEAM_LEAST[part], TEAM_LEAST.map + (page.terminal ? TEAM_LEAST.terminal : 0));
+  const least = open.reduce((sum, part) => sum + TEAM_LEAST[part], viewKeeps(page) + (page.terminal ? TEAM_LEAST.terminal : 0));
   if (page.room < least) return squeezedHeights(page);
   let spare = page.room - least;
   /** @type {{ tasks?: number, activity?: number }} */
@@ -115,14 +119,18 @@ export const savedSizes = () => state.teamSizes;
 
 /**
  * Saves a drag: the heights of the parts it changed (one that gave room too, even from its usual height), so fitting
- * them again gives what's on the page. An edge that couldn't move saves nothing: a small window's heights aren't yours.
+ * them again gives what's on the page. Without a terminal an open Tasks is saved with Activity: at its usual height it
+ * would take the room that goes to the Map. An edge that couldn't move saves nothing: a small window's heights aren't
+ * yours.
  * @param {PartHeights} before
  * @param {PartHeights} after from resizedHeights
+ * @param {boolean} [tasksOpen]
  */
-export function keepResize(before, after) {
+export function keepResize(before, after, tasksOpen = false) {
   for (const part of /** @type {const} */ ([TEAM_PART.tasks, TEAM_PART.activity])) {
     if (after[part] !== before[part]) state.teamSizes[part] = Math.round(after[part]);
   }
+  if (tasksOpen && after.terminal === null && after.activity !== before.activity) state.teamSizes.tasks = Math.round(after.tasks);
   persist();
 }
 
