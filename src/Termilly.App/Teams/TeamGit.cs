@@ -90,9 +90,9 @@ internal sealed partial class TeamGit(LocalGit git, IProcessRunner runner) : ITe
         var sinceStart = Differing(folder, span.Start, span.Commit);
         var own = MadeOn(folder, span.Branch);
         var sinceTeam = Differing(folder, TeamWorkIn(folder, span), span.Commit);
-        // A file the task's own commits touched counts from its start, even once the team branch has that change too
-        // (another task landed it); any other counts only where it differs from what came from the team branch.
-        return [.. sinceStart.Where(own.Contains).Union(sinceTeam.Where(path => !own.Contains(path)))];
+        // What differs from the team branch's work it has always counts (undoing that work is a change too). So does what
+        // its own commits changed since its start, though the team branch has it as well (another task landed it).
+        return [.. sinceTeam.Union(sinceStart.Where(own.Contains))];
     }
 
     private HashSet<string> Differing(string folder, string from, string to) =>

@@ -147,9 +147,31 @@ public sealed partial class TeamEngineTests
         Assert.Contains("src/app.cs is outside", ReportDone(head));
         Assert.Equal(TeamTaskStates.Working, run.Tasks[0].State);
 
+        if (mergedBack)
+        {
+            repo.Run("reset", "-q", "--hard", "HEAD~1"); // out of the merge: on it, the start's version would undo the team's
+        }
         repo.Write("src/app.cs", "code\n");
         ReportDone(repo.Commit());
         Assert.Equal(TeamTaskStates.InReview, run.Tasks[0].State);
+    }
+
+    [Fact]
+    public void Resolving_a_merge_with_the_start_version_undoes_the_teams_change_and_is_caught()
+    {
+        using var repo = new Repository(_git);
+        var run = Reporting("docs/**");
+        repo.Write("src/app.cs", "the task's\n");
+        repo.Commit();
+        repo.Run("switch", "-q", LimitBranch);
+        repo.Write("src/app.cs", "the team's\n");
+        repo.Commit();
+        repo.Run("switch", "-q", "task");
+        repo.Run("merge", "-q", "--no-edit", "-X", "ours", LimitBranch);
+        repo.Write("src/app.cs", "code\n");
+
+        Assert.Contains("src/app.cs is outside", ReportDone(repo.Commit()));
+        Assert.Equal(TeamTaskStates.Working, run.Tasks[0].State);
     }
 
     [Theory]
