@@ -3,12 +3,13 @@
 // Run with: node --test tests/js/teamwho.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import './domstub.mjs';
 
-globalThis.window = /** @type {any} */ ({ addEventListener() {}, external: { receiveMessage() {}, sendMessage() {} } });
-globalThis.document = /** @type {any} */ ({ documentElement: { dataset: {} }, addEventListener() {}, querySelector: () => null, querySelectorAll: () => [] });
 
 const js = '../../src/Termilly.Desktop/wwwroot/js';
 const { planViewHtml, planCardHtml } = await import(`${js}/teamplan.js`);
+const { teamAskEntries } = await import(`${js}/teaminbox.js`);
+const { teams } = await import(`${js}/teamstate.js`);
 const { acceptCardHtml, acceptShort, reviewersText } = await import(`${js}/teamaccept.js`);
 const { places, routes } = await import(`${js}/teammap.js`);
 const { summaryActivityHtml, ACT_FILTER } = await import(`${js}/teamactivity.js`);
@@ -60,16 +61,16 @@ test('the accept card and the notification center name every reviewer that appro
   const card = acceptCardHtml(r, { id: 'i1', task: 3 }, null);
   assert.match(card, /Built by <b>Docs writer<\/b>/);
   assert.match(card, /<b>Reviewer<\/b> and <b>Security<\/b> approved/);
-  assert.match(acceptShort(r, done), /^Reviewer and Security approved/);
+  assert.match(acceptShort(r, done), /^Built by Docs writer · Reviewer and Security approved/);
   assert.equal(reviewersText(r, done), 'the Reviewer and Security');
-  assert.equal(reviewersText(r, r.tasks[0]), 'the Reviewer');
+  assert.equal(reviewersText(r, { ...r.tasks[0], state: 'approved' }), 'the Reviewer');
 });
 
 test('a specialist is not taken for the team\'s Reviewer where the team has none', () => {
   const r = run();
   r.members = r.members.filter(m => m.id !== 'reviewer');
-  assert.match(acceptShort(r, r.tasks[0]), /^No Reviewer in this team/);
-  assert.match(acceptShort(r, r.tasks[2]), /^Security approved/);
+  assert.match(acceptShort(r, { ...r.tasks[0], state: 'approved' }), /^No Reviewer in this team/);
+  assert.match(acceptShort(r, { ...r.tasks[2], state: 'approved' }), /Security approved/);
 });
 
 test('the Map shows both reviewers at work on their task', () => {
@@ -93,4 +94,33 @@ test('the summary names the specialist that built and everyone that reviewed', (
   assert.match(html, /Built by Docs writer\. Reviewed by the Reviewer and Security, approved first time/);
   assert.match(html, /Security reviewed #3</);
   assert.match(html, /Security reviewed #3 before it was accepted/);
+});
+
+test('a plan of one task shows the agent badge of who does it', () => {
+  const html = planViewHtml(run({ tasks: [task(1, 'Export', { details: 'Pages export' })] }), { id: 'i1' }, () => '');
+  assert.match(html, /tm-pone-who[^]*tm-prole">[^]*tm-agent[^]*Builder</);
+});
+
+test('the notification row names the specialist that built and both that approved', () => {
+  const r = run({ inbox: [{ id: 'i1', kind: 'land', task: 3, from: 'reviewer', text: '', forYou: true, answer: null, at: '2026-12-07T10:00:00Z' }] });
+  r.tasks[2] = { ...r.tasks[2], state: 'approved', builtBy: 'Docs writer' };
+  teams.runs = [r];
+  assert.match(teamAskEntries()[0].html, /Built by Docs writer · Reviewer and Security approved/);
+  teams.runs = [];
+});
+
+test('nobody has approved a task in review or sent back, nor a design', () => {
+  const r = run();
+  for (const state of ['review', 'sent-back']) assert.equal(reviewersText(r, { ...r.tasks[2], state }), '');
+  assert.equal(reviewersText(r, { ...r.tasks[1], state: 'landed' }), '');
+});
+
+test('the summary claims no review that did not happen, and escapes findings once', () => {
+  const r = run({ summary: { met: false, text: '', tasks: [], noticed: [], at: '2026-12-07T11:00:00Z', merge: { ok: true, why: '' } } });
+  r.tasks = [{ ...r.tasks[0], state: 'landed', rounds: 1, findings: 'a < b & c' }, { ...r.tasks[1], state: 'landed' },
+    { ...r.tasks[2], state: 'sent-back' }, r.tasks[3]];
+  const html = summaryHtml(r, defaultChoice(r), { folded: true, filter: ACT_FILTER.all });
+  assert.match(html, /went back 1 time: a &lt; b &amp; c</);
+  assert.match(html, /tm-sum-meta">Accepted</);
+  assert.doesNotMatch(html, /Security reviewed/);
 });

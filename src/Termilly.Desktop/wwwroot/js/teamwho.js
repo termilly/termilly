@@ -2,7 +2,7 @@
 // Who does each of a run's tasks and who approved it, by name: a specialist by its own, never taken for the team's
 // Builder, Designer or Reviewer. Only names and agents; the pages draw them.
 
-import { TEAM_ROLE } from './constants.js';
+import { TEAM_ROLE, TEAM_TASK_STATE } from './constants.js';
 
 /** @typedef {import('./teamstate.js').TeamRun} TeamRun */
 /** @typedef {import('./teamstate.js').RunTask} RunTask */
@@ -27,11 +27,16 @@ export function doerOf(run, t) {
   return { name: t.who ?? (design ? 'Designer' : 'Builder'), agents: [...new Set(doers.map(m => m.agent))] };
 }
 
+/** The states a task is in only once everyone reviewing it approved. @type {readonly string[]} */
+const REVIEWED = [TEAM_TASK_STATE.approved, TEAM_TASK_STATE.landing, TEAM_TASK_STATE.landed];
+
 /**
- * Everyone who approves a task before it can be accepted: the team's Reviewer, then each specialist given a review of it.
+ * Everyone who approved a task: the team's Reviewer, then each specialist given a review of it. Nobody while it waits
+ * for a review or went back, nor for a design, which you pick yourself.
  * @param {TeamRun} run @param {RunTask} t
  */
 export function approversOf(run, t) {
+  if (t.role === TEAM_ROLE.designer || !REVIEWED.includes(t.state)) return [];
   const team = teamMember(run, TEAM_ROLE.reviewer);
   const specialists = run.tasks.filter(row => isReview(row) && row.after.includes(t.number)).map(row => ({ name: row.who ?? '', specialist: true }));
   return [...(team ? [{ name: team.name, specialist: false }] : []), ...specialists];

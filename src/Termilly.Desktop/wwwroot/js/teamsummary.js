@@ -6,7 +6,7 @@
 
 import { escapeHtml, ICONS } from './ui.js';
 import { FINISH_CHANGES, FINISH_STEP_STATE, TEAM_ACTION, TEAM_INBOX, TEAM_TASK_STATE, TEAM_ROLE } from './constants.js';
-import { agentBadge, iconHtml } from './teamviews.js';
+import { agentBadge, iconHtml, stateWord } from './teamviews.js';
 import { summaryActivityHtml, timeOf, ACT_FILTER } from './teamactivity.js';
 import { resolveHtml, mergeHeld } from './teamresolve.js';
 import { reviewersText } from './teamaccept.js';
@@ -20,6 +20,7 @@ export const FIN_FIELD = Object.freeze({ changes: 'changes', removeWorktrees: 'r
 const SUMMARY_FOLDER = 'docs/team-runs';
 /** How much of a commit's id is shown. */
 const SHORT_COMMIT = 7;
+const NOT_ACCEPTED = 'Not accepted';
 const MINUTE_MS = 60_000;
 /** The steps' heading: while Finish the run goes on, then once it ended (one step failed, or all done). */
 const STEPS_TITLE = Object.freeze({ finishing: 'Finishing', stopped: 'Stopped', done: 'Done' });
@@ -97,9 +98,10 @@ function took(from, to) {
  * @param {string} review how review went; empty for a task not accepted
  */
 function metaText(run, t, review) {
-  if (isReview(t)) return `${t.who} reviewed ${t.after.map(n => `#${n}`).join(', ')}`;
+  if (isReview(t)) return t.state === TEAM_TASK_STATE.landed ? `${t.who} reviewed ${t.after.map(n => `#${n}`).join(', ')}` : NOT_ACCEPTED;
+  if (t.role === TEAM_ROLE.designer) return review ? stateWord(TEAM_TASK_STATE.landed) : NOT_ACCEPTED;
   const named = approversOf(run, t).some(a => a.specialist);
-  const reviewed = review ? `Reviewed${named ? ` by ${reviewersText(run, t)}` : ''}, ${review}` : 'Not accepted';
+  const reviewed = review ? `Reviewed${named ? ` by ${reviewersText(run, t)}` : ''}, ${review}` : NOT_ACCEPTED;
   return t.who ? `Built by ${t.who}. ${reviewed}` : reviewed;
 }
 
@@ -114,7 +116,7 @@ function taskHtml(run, t, summary) {
   const says = summary.tasks.find(n => n.number === t.number)?.says || t.summary || '';
   const numbers = [t.changes ? `<span class="tm-sum-files">${count(t.changes.files, 'file')}</span> ${lines(t.changes)}` : '',
     t.commit ? `<code>${escapeHtml(t.commit.slice(0, SHORT_COMMIT))}</code>` : ''].join(' ');
-  const review = t.rounds ? `went back ${count(t.rounds, 'time')}${t.findings ? `: ${escapeHtml(t.findings)}` : ''}` : 'approved first time';
+  const review = t.rounds ? `went back ${count(t.rounds, 'time')}${t.findings ? `: ${t.findings}` : ''}` : 'approved first time';
   return `<div class="tm-sum-task${accepted ? '' : ' not'}">${iconHtml(accepted ? ICONS.tick : ICONS.info)}<div>
     <div class="tm-sum-th"><span class="tm-tnum">#${t.number}</span><b>${escapeHtml(t.title)}</b><span class="tm-sum-num">${numbers}</span></div>
     ${says ? `<div class="tm-sum-says">${escapeHtml(says)}</div>` : ''}<div class="tm-sum-meta">${escapeHtml(metaText(run, t, accepted ? review : ''))}</div></div></div>`;

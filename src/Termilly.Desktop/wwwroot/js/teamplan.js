@@ -149,7 +149,7 @@ function whoDoesIt(run, t) {
 /** That one task in a line: who builds it and who checks it, with its Done when and files. @param {import('./teamstate.js').TeamRun} run */
 function oneTaskHtml(run) {
   const who = whoDoesIt(run, run.tasks[0]);
-  return `<div class="tm-pone">${iconHtml(ICONS.tick)}<div><b>One task: the goal as written</b><div class="tm-pone-who">${escapeHtml(who)}</div>
+  return `<div class="tm-pone">${iconHtml(ICONS.tick)}<div><b>One task: the goal as written</b><div class="tm-pone-who">${escapeHtml(who)}</div>${doerHtml(run, run.tasks[0])}
     ${doneAndFilesHtml(run.tasks[0])}</div></div>`;
 }
 

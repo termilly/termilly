@@ -99,7 +99,8 @@ export function acceptCardHtml(run, item, back) {
 /** The same in one line, for the notification center; why it didn't go in comes first. @param {TeamRun} run @param {RunTask} t */
 export function acceptShort(run, t) {
   const approvers = andList(approversOf(run, t).map(a => a.name));
-  return [t.notByItself ? notInText(t.notByItself) : '', approvers ? `${approvers} approved` : NO_REVIEWER, t.work ? changesText(t.work.total) : '', 'merges into the team branch'].filter(Boolean).join(' · ');
+  const builtBy = t.who ? `Built by ${t.builtBy ?? t.who}` : '';
+  return [t.notByItself ? notInText(t.notByItself) : '', builtBy, approvers ? `${approvers} approved` : NO_REVIEWER, t.work ? changesText(t.work.total) : '', 'merges into the team branch'].filter(Boolean).join(' · ');
 }
 
 /** Whether an accept can be undone: the last one in, with nothing on its way in after it. @param {TeamRun} run @param {RunTask} t */
