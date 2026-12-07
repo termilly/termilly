@@ -95,6 +95,22 @@ export function openResolved(tab, reply) {
 }
 
 /**
+ * Opens what a path leads to from a place with no terminal of its own (a schedule's report, a To do task): a file in
+ * the change preview (or the file manager with no terminal for it), a folder in the file manager, a web page in the
+ * browser. Nothing when it leads nowhere.
+ * @param {{ id: string, cwd: string | null, wsCwd: string | null, remote: boolean }} place
+ * @param {string} text
+ */
+export function openPathFrom(place, text) {
+  resolveIn(place, text).then(reply => {
+    if (!reply.path) return;
+    const tab = focusedTab();
+    if (reply.folder || (!tab && !WEB_PAGE.test(reply.path))) send(PAGE.openPath, { path: reply.path });
+    else openResolved(/** @type {Tab} */ (tab), reply);
+  });
+}
+
+/**
  * The paths in a line that lead somewhere real, each with a tooltip saying what Ctrl+click does with it: text that
  * only looks like a path (a version, a sentence's "a/b") isn't a link.
  * @param {Tab} tab

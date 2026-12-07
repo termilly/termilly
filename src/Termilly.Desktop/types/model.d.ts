@@ -31,6 +31,25 @@ interface PreviewNode {
 /** A node of a workspace's layout tree. Trees hold only plain data, so they're saved as they are. */
 type LayoutNode = LeafNode | SplitNode | TabsNode | PreviewNode;
 
+/** A file or picture attached to a task: the host keeps it (TaskFiles.cs) under its name, with its size in bytes. */
+interface TaskFile {
+  name: string;
+  size: number;
+  /** How many lines of text it is, when it was made from text (a terminal's output, a long paste). */
+  lines?: number;
+  /** The agent that attached it when it finished, for Review; the user otherwise. */
+  by?: string;
+}
+
+/** Something that happened to a task (js/todohistory.js): when, what (EVENT), who did it when not the user, and a word about it. */
+interface TaskEvent {
+  at: number;
+  what: string;
+  by?: string;
+  /** The file attached, the terminal its output came from, or the issue made. */
+  name?: string;
+}
+
 /** A task in a To do list (js/todo.js). Tags are To do's own; an issue is one made from it on GitHub. */
 interface TodoTask {
   id: string;
@@ -67,6 +86,12 @@ interface TodoTask {
   };
   /** What its run out of sight asks the user for and waits on (js/todoask.js): what the tool would do, and with what. */
   ask?: { verb: string; what: string };
+  /** The files and pictures attached to it. */
+  files?: TaskFile[];
+  /** What happened to it, oldest first. */
+  history?: TaskEvent[];
+  /** The terminal whose output it was made from, and what it was called then. */
+  from?: { tab: string; title: string };
 }
 
 /** A note pinned to a terminal, a host or a workspace (js/notes.js). */

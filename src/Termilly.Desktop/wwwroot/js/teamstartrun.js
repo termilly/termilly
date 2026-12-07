@@ -8,6 +8,7 @@ import { addTasks, findTask, workspaceList } from './todo.js';
 import { askGitHub, gitHubOf, whyNoGitHub } from './github.js';
 import { addIssueTask } from './issueimplement.js';
 import { startRun, goalOfTask } from './teamstate.js';
+import { goalFiles } from './todofiles.js';
 import { form, issueRoot } from './teamstartform.js';
 import { taken, todoRows } from './teamstartlist.js';
 import { relativeTo } from './teamstartadd.js';
@@ -105,7 +106,7 @@ async function startFrom(ws, openRun, formDraft) {
  */
 async function startDraft(draft) {
   const picked = await pickedTasks(draft);
-  const goal = [...picked.map(p => goalOfTask(p.task)), draft.goal].filter(Boolean).join('\n\n');
+  const goal = [...picked.map(p => goalOfTask(p.task, goalFiles(p.task))), draft.goal].filter(Boolean).join('\n\n');
   const title = picked[0]?.task.text ?? (draft.goal.split('\n')[0] || relativeTo(draft.folder, draft.files[0] ?? '')).slice(0, TITLE_LENGTH);
   const [made] = picked.length ? [] : addTasks(workspaceList(draft.ws), [{ text: title, details: draft.goal }]);
   const home = picked[0] ?? { task: { id: made }, owner: draft.ws.id };

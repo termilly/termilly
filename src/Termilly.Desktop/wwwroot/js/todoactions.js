@@ -13,14 +13,15 @@ import { state, on, emit, persist, lastFolderOf, wsById, isSsh, profileOf, defau
 import { newTab } from './panes.js';
 import { commandLine } from './quoting.js';
 import { resumeCommand } from './resume.js';
-import { AGENT_COMMAND } from './agentcli.js';
+import { AGENT_COMMAND, readsToo } from './agentcli.js';
 import { agentKind } from './agentkinds.js';
 import { AGENT_STATE, PROFILE_ICON } from './constants.js';
 import { keepBeforeAgent } from './gitsafety.js';
 import { holdStart } from './terminals.js';
 import { remoteGit } from './remotehost.js';
 import { KNOWN_AGENTS, RUN, STAGE, fitPlan } from './todoplan.js';
-import { implementSilently, watchWork, workDone, oneMoreRound } from './todoreview.js';
+import { implementSilently, watchWork, workDone, oneMoreRound, sendBack } from './todoreview.js';
+import { pathsFor, readsFor } from './todofiles.js';
 import { alertReview } from './notify.js';
 import { teamRunOn } from './teamstate.js';
 import { LIST_KIND, findTask, setStatus, updateTask, workedIn } from './todo.js';
@@ -262,8 +263,9 @@ export function implementTask(ref, task, sub, plan = planOf(ref), place = implem
     onServer.set(agent.id, { taskId: task.id, line: sub?.at, server: place.server });
   } else {
     // Windows PowerShell 5.1 breaks a program's argument at double quotes inside it: the prompt has none.
-    const prompt = implementPrompt(task, sub).replaceAll('"', "'");
-    agent = newTab({ wsId, profile: profile.id, cwd: folder, name, command: commandLine([program, prompt], profile.shellIcon ?? profile.icon) });
+    const prompt = implementPrompt(task, sub, pathsFor(task, place)).replaceAll('"', "'");
+    const words = [program, prompt, ...readsToo(plan.by, readsFor(task, place))];
+    agent = newTab({ wsId, profile: profile.id, cwd: folder, name, command: commandLine(words, profile.shellIcon ?? profile.icon) });
   }
   watchWork(task, plan, place, { line: sub?.at, terminal: agent.id });
   setStatus(ref, task.id, TASK_STATUS.progress, { terminal: agent.id, plan, stage: { what: STAGE.working, round: 0 }, workedIn: workedIn(place, agent.id) });
@@ -312,10 +314,36 @@ export function implement(ref, task, sub, plan = planOf(ref), place = implementP
  * @param {TodoTask} task
  */
 export function anotherRound(ref, task) {
-  // In the folder the work was done in (a worktree made for it, say), not wherever the list is now.
-  const worked = task.workedIn;
-  const place = worked && !worked.server ? implementPlaceIn(ref, worked.folder) : implementPlace(ref);
+  const place = workPlace(ref, task);
   return !!place && !teamRunOn(task.id) && oneMoreRound(ref, task, place);
+}
+
+/**
+ * Where more work on a task goes on: in the folder it was done in (a worktree made for it, say), not wherever the list is now.
+ * @param {ListRef} ref
+ * @param {TodoTask} task
+ */
+function workPlace(ref, task) {
+  const worked = task.workedIn;
+  return worked && !worked.server ? implementPlaceIn(ref, worked.folder) : implementPlace(ref);
+}
+
+/**
+ * Sends a task in Review back to its agent, saying what's still wrong (js/todoreview.js).
+ * @param {ListRef} ref
+ * @param {TodoTask} task
+ * @param {{ words: string, files: readonly string[] }} said
+ * @returns {boolean} whether it could
+ */
+export function sendTaskBack(ref, task, said) {
+  const place = workPlace(ref, task);
+  if (!place || statusOf(task) !== TASK_STATUS.review || teamRunOn(task.id)) return false;
+  const tab = state.tabs.get(task.review?.terminal ?? task.workedIn?.terminal ?? '');
+  const terminal = tab && runningAgent(tab) ? tab.id : null;
+  // Its turn's end there is how a server's agent says it's done.
+  if (terminal && place.server) onServer.set(terminal, { taskId: task.id, server: place.server });
+  sendBack(ref, task, { plan: task.plan ?? planOf(ref), place, terminal }, said);
+  return true;
 }
 
 /**
@@ -335,7 +363,7 @@ on(EVENTS.agent, /** @param {Tab} tab */ tab => {
   const by = `${agentKind(runningAgent(tab) ?? found.task.plan?.by).program} on ${run.server}`;
   if (run.line !== undefined) updateTask(found.ref, found.task.id, { details: tickSub(found.task.details ?? '', run.line, true) });
   if (workDone(found.task, summary, by)) return;
-  setStatus(found.ref, found.task.id, TASK_STATUS.review, { plan: found.task.plan, review: { summary, by, kind: found.task.plan?.by } });
+  setStatus(found.ref, found.task.id, TASK_STATUS.review, { plan: found.task.plan, review: { summary, by, kind: found.task.plan?.by, terminal: tab.id } });
   alertReview(found.task, summary.split(/\r?\n/)[0] ?? '', tab);
 });
 

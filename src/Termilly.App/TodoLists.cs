@@ -19,6 +19,8 @@ internal sealed class TodoLists(Vault vault)
     private const string TasksKey = "tasks";
     private const string RevKey = "tasksRev";
     private const string IdKey = "id";
+    private const string FilesKey = "files";
+    private const string FileNameKey = "name";
     private static readonly string[] Owners = ["workspaces", "tabs"];
 
     private readonly Lock _lock = new();
@@ -112,6 +114,27 @@ internal sealed class TodoLists(Vault vault)
         lock (_lock)
         {
             return FindIn(taskId)?.Owner;
+        }
+    }
+
+    /// <summary>The names of the files each task has, by the task's id; null before any list was read, when nothing is known.</summary>
+    public IReadOnlyDictionary<string, IReadOnlySet<string>>? FilesByTask()
+    {
+        lock (_lock)
+        {
+            if (!_kept)
+            {
+                return null;
+            }
+            var files = new Dictionary<string, IReadOnlySet<string>>();
+            foreach (var task in _lists.Values.SelectMany(list => list.Tasks).OfType<JsonObject>())
+            {
+                if (task[IdKey].AsText() is { } id)
+                {
+                    files[id] = (task[FilesKey] as JsonArray ?? []).Select(file => file?[FileNameKey].AsText()).OfType<string>().ToHashSet();
+                }
+            }
+            return files;
         }
     }
 

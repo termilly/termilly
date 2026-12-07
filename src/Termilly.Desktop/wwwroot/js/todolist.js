@@ -393,31 +393,39 @@ const oneLine = text => text.replace(/\s+/g, ' ').trim();
 export const FINISH_LAST = ' Do that as your very last step, once everything else is done (tests, reviews, pushes): it sends your work to review.';
 
 /**
+ * The files attached to a task, as a prompt says where they are.
+ * @param {readonly string[]} paths as the agent reaches them
+ */
+export const filesWords = paths => (paths.length ? ` Files that go with it, look at them first: ${paths.map(path => `'${path}'`).join(', ')}.` : '');
+
+/**
  * What Implement asks an agent: a task, with what its details say and the sub-items still to do, or one sub-item of it.
  * @param {TodoTask} task
  * @param {DetailLine} [sub]
+ * @param {readonly string[]} [files] the paths of the files that go with it
  */
-export function implementPrompt(task, sub) {
+export function implementPrompt(task, sub, files = []) {
   const lines = detailLines(task.details);
   if (sub) {
     const step = lines.filter(line => line.sub).findIndex(line => line.at === sub.at) + 1;
-    return `Work on this step from my Termilly To do list: '${oneLine(sub.text)}'. It is step ${step} of task ${task.id}, '${oneLine(task.text)}'. When you finish, call the termilly MCP tool finish_task with that task, step ${step} and a one-line summary, or run: termilly tasks done ${task.id} --step ${step} --summary 'what you did'.${FINISH_LAST}`;
+    return `Work on this step from my Termilly To do list: '${oneLine(sub.text)}'. It is step ${step} of task ${task.id}, '${oneLine(task.text)}'.${filesWords(files)} When you finish, call the termilly MCP tool finish_task with that task, step ${step} and a one-line summary, or run: termilly tasks done ${task.id} --step ${step} --summary 'what you did'.${FINISH_LAST}`;
   }
   const notes = oneLine(lines.filter(line => !line.sub).map(line => line.text).join(' '));
   const steps = lines.filter(line => line.sub && !line.done).map((line, i) => `${i + 1}) ${oneLine(line.text)}`);
-  return `Work on this task from my Termilly To do list: '${oneLine(task.text)}'.${notes ? ` Details: ${notes}` : ''}${steps.length ? ` Steps: ${steps.join(' ')}. Tick each with the termilly MCP tool tick_task, or run: termilly tasks tick ${task.id} N` : ''} This is task ${task.id}. When you finish, call the termilly MCP tool finish_task with a one-line summary, or run: termilly tasks done ${task.id} --summary 'what you did'.${FINISH_LAST}`;
+  return `Work on this task from my Termilly To do list: '${oneLine(task.text)}'.${notes ? ` Details: ${notes}` : ''}${steps.length ? ` Steps: ${steps.join(' ')}. Tick each with the termilly MCP tool tick_task, or run: termilly tasks tick ${task.id} N` : ''}${filesWords(files)} This is task ${task.id}. When you finish, call the termilly MCP tool finish_task with a one-line summary, or run: termilly tasks done ${task.id} --summary 'what you did'.${FINISH_LAST}`;
 }
 
 /** What a reply that goes to Review is asked to say. */
-const SAY_WHAT = ' When you finish, reply with a short summary of what you did and what is left, first line first.';
+export const SAY_WHAT = ' When you finish, reply with a short summary of what you did and what is left, first line first.';
 
 /**
  * What Implement asks an agent working silently (Silent): the same task or step, with no tools to call back. Its reply is what
  * Review shows, so it's asked to say what it did.
  * @param {TodoTask} task
  * @param {DetailLine} [sub]
+ * @param {readonly string[]} [files] the paths of the files that go with it
  */
-export const silentPrompt = (task, sub) => replyPrompt(task, sub, ` Nobody is watching, so do not wait for answers.${SAY_WHAT}`);
+export const silentPrompt = (task, sub, files = []) => replyPrompt(task, sub, `${filesWords(files)} Nobody is watching, so do not wait for answers.${SAY_WHAT}`);
 
 /**
  * What Implement asks Claude Code on an SSH host, in a terminal there: the same task or step, with no tools to call back (Termilly's
@@ -461,7 +469,7 @@ export const STATUS_NAME = Object.freeze({
 export function taskMatches(task, query) {
   const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
   const issues = [task.issue?.number, ...detailLines(task.details).map(line => line.issue?.number)].filter(Boolean).map(n => `#${n}`);
-  const text = [task.text, task.details ?? '', ...(task.tags ?? []).map(tag => `#${tag}`), ...issues, STATUS_NAME[statusOf(task)], task.review?.summary ?? ''].join('\n').toLowerCase();
+  const text = [task.text, task.details ?? '', ...(task.tags ?? []).map(tag => `#${tag}`), ...issues, STATUS_NAME[statusOf(task)], task.review?.summary ?? '', ...(task.files ?? []).map(file => file.name)].join('\n').toLowerCase();
   return words.every(word => text.includes(word));
 }
 

@@ -24,7 +24,7 @@ export function quotePath(path, shell) {
     case PROFILE_ICON.bash:
       return single(toPosix(path, ''));
     case PROFILE_ICON.wsl:
-      return single(wslLinuxPath(path) ?? toPosix(path, '/mnt'));
+      return single(inWsl(path));
     default:
       return `"${path}"`;
   }
@@ -39,6 +39,9 @@ export function wslLinuxPath(path) {
   const m = /^\\\\wsl(?:\.localhost|\$)\\[^\\]+((?:\\.*)?)$/i.exec(path);
   return m ? m[1].replace(/\\/g, '/').replace(/(?<=.)\/$/, '') || '/' : null;
 }
+
+/** A path on this computer as a shell in WSL reaches it: its own (/home/me), or a drive's (/mnt/c/dir). @param {string} path */
+export const inWsl = path => wslLinuxPath(path) ?? toPosix(path, '/mnt');
 
 /**
  * C:\dir\file → <prefix>/c/dir/file; other paths (\\server\share) only get forward slashes.

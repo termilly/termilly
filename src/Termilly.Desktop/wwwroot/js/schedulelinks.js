@@ -6,9 +6,7 @@
 import { PAGE } from './protocol.js';
 import { send } from './host.js';
 import { wsById } from './store.js';
-import { focusedTab } from './panes.js';
-import { resolveIn, realPathsBy } from './changes.js';
-import { showChange } from './preview.js';
+import { resolveIn, realPathsBy, openPathFrom } from './changes.js';
 import { findWebLinks } from './webaddress.js';
 import { escapeHtml } from './ui.js';
 import { WHERE } from './schedulerules.js';
@@ -17,8 +15,6 @@ import { linesOf } from './util.js';
 /** A link in a report: where it is in the text, its text, and whether it's a web address. */
 /** @typedef {{ start: number, end: number, text: string, web: boolean }} ReportLink */
 
-/** A web page on this computer: it opens in the browser (Features/Page.cs WebPages). */
-const WEB_PAGE = /\.html?$/i;
 export const LINK_CLASS = 'sch-link';
 /** The lines looked through for paths, from the top: a long log's every line would be a host question each. */
 const MAX_PATH_LINES = 3000;
@@ -104,12 +100,5 @@ export function openReportLink(link, s) {
     send(PAGE.openUrl, { url: text });
     return;
   }
-  resolveIn(placeOf(s), text).then(reply => {
-    if (!reply.path) return;
-    const tab = focusedTab();
-    if (reply.folder) send(PAGE.openPath, { path: reply.path });
-    else if (WEB_PAGE.test(reply.path)) send(PAGE.openPage, { path: reply.path });
-    else if (tab) showChange(tab, reply.path, { line: reply.line ?? null });
-    else send(PAGE.openPath, { path: reply.path });
-  });
+  openPathFrom(placeOf(s), text);
 }

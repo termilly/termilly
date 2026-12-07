@@ -7,7 +7,9 @@ import { state, emit, persist, newId, wsById, tabTitle, EVENTS, TAG_COLORS } fro
 import { PAGE, HOST } from './protocol.js';
 import { send, onHost } from './host.js';
 import { NOTE_KIND, noteTitle, notesFor } from './notes.js';
-import { openCount, hoverLines, allTags, tagHash, retagTasks, TASK_STATUS } from './todolist.js';
+import { openCount, hoverLines, allTags, tagHash, retagTasks, statusOf, TASK_STATUS } from './todolist.js';
+import { statusEvent, withEvent, EVENT, TEAM_RUN } from './todohistory.js';
+import { agentKind } from './agentkinds.js';
 import { teamRunOn } from './teamstate.js';
 
 /** Which list: a terminal's or a workspace's, by its id. */
@@ -289,13 +291,28 @@ function changed(ref) {
   persist();
 }
 
+/**
+ * The tasks the host changed with a team run's part in their history: it took one, or finished it.
+ * @param {readonly TodoTask[]} before
+ * @param {readonly TodoTask[]} now
+ */
+function withTeamEvents(before, now) {
+  return now.map(task => {
+    const was = before.find(t => t.id === task.id);
+    const event = was && statusEvent(was, statusOf(task), { at: Date.now() });
+    // Accepted on the run's page, not here.
+    const what = event?.what === EVENT.accepted ? EVENT.done : event?.what;
+    return event && what ? { ...task, history: withEvent(task.history, { ...event, what, by: TEAM_RUN }) } : task;
+  });
+}
+
 // A list the host changed (an agent team's plan, a task landing). Its rev goes back with the next save, so the host
 // knows this copy has the change (TodoLists.cs).
 onHost(HOST.todoChanged, m => {
   const ws = wsById(m.owner);
   const owner = ws ?? state.tabs.get(m.owner);
   if (!owner) return;
-  owner.tasks = /** @type {TodoTask[]} */ (m.tasks);
+  owner.tasks = withTeamEvents(owner.tasks ?? [], /** @type {TodoTask[]} */ (m.tasks));
   owner.tasksRev = m.rev;
   changed({ kind: ws ? LIST_KIND.workspace : LIST_KIND.terminal, id: m.owner });
 });
@@ -303,7 +320,7 @@ onHost(HOST.todoChanged, m => {
 /**
  * Adds tasks on top of a list, under the field they're typed in (done ones go to its done part): they show in the order given.
  * @param {ListRef} ref
- * @param {{ text: string, tags?: string[], done?: boolean, details?: string }[]} tasks
+ * @param {{ text: string, tags?: string[], done?: boolean, details?: string, from?: TodoTask['from'], history?: TaskEvent[] }[]} tasks
  * @returns {string[]} the new tasks' ids, in the order given
  */
 export function addTasks(ref, tasks) {
@@ -314,6 +331,8 @@ export function addTasks(ref, tasks) {
     ...(task.tags?.length ? { tags: task.tags } : {}),
     ...(task.done ? { done: true } : {}),
     ...(task.details ? { details: task.details } : {}),
+    ...(task.from ? { from: task.from } : {}),
+    ...(task.history ? { history: task.history } : {}),
   }));
   setTasks(ref, [...added, ...tasksOf(ref)]);
   changed(ref);
@@ -406,9 +425,10 @@ export const workedIn = (place, terminal) => ({ folder: place.folder, ...(termin
  * @param {ListRef} ref
  * @param {string} id
  * @param {string} status
- * @param {{ terminal?: string, run?: string, review?: TodoTask['review'], plan?: TodoTask['plan'], stage?: TodoTask['stage'], workedIn?: TodoTask['workedIn'] }} [with_]
+ * @param {{ terminal?: string, run?: string, review?: TodoTask['review'], plan?: TodoTask['plan'], stage?: TodoTask['stage'], workedIn?: TodoTask['workedIn'], sentBack?: boolean }} [with_]
+ *   sentBack: it goes back to its agent from Review, saying what's still wrong
  */
-export function setStatus(ref, id, status, { terminal, run, review, plan, stage, workedIn } = {}) {
+export function setStatus(ref, id, status, { terminal, run, review, plan, stage, workedIn, sentBack } = {}) {
   const middle = status === TASK_STATUS.progress || status === TASK_STATUS.review;
   // An alert about it may wait for the user to leave the PC.
   if (status !== TASK_STATUS.review) send(PAGE.phoneWithdraw, { id });
@@ -419,6 +439,7 @@ export function setStatus(ref, id, status, { terminal, run, review, plan, stage,
   // A task just done goes on top of the list, so it shows first in Done, as a new task shows first in Active.
   const tasks = tasksOf(ref);
   const at = tasks.findIndex(task => task.id === id);
+  const event = at < 0 ? null : statusEvent(tasks[at], status, { agent: plan && (terminal || run) ? agentKind(plan.by).name : undefined, finishedBy: review?.by, at: Date.now() });
   if (status === TASK_STATUS.done && at > 0 && !tasks[at].done) setTasks(ref, [tasks[at], ...tasks.filter(task => task.id !== id)]);
   updateTask(ref, id, {
     done: status === TASK_STATUS.done ? true : undefined, status: middle ? status : undefined,
@@ -426,6 +447,7 @@ export function setStatus(ref, id, status, { terminal, run, review, plan, stage,
     plan: middle ? plan : undefined, stage: status === TASK_STATUS.progress ? stage : undefined,
     // Nothing is asked for once it's off In progress, and a new run hasn't asked yet.
     ask: undefined,
+    ...(event ? { history: withEvent(tasks[at].history, sentBack ? { at: event.at, what: EVENT.sentBack } : event) } : {}),
     ...said,
     ...where,
   });

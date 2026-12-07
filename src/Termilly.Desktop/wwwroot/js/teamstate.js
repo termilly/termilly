@@ -67,10 +67,11 @@ const ENDS_IN_STOP = /[.:?!]$/;
  * A To do task as a run's goal: its title and a colon, then its description on the next line. Shown on one line it
  * reads "Title: description"; the title keeps its own line because the host names the run (and its branch) from it.
  * @param {{ text: string, details?: string }} task
+ * @param {string} [files] where its files are, in words (js/todofiles.js)
  */
-export function goalOfTask(task) {
+export function goalOfTask(task, files = '') {
   const title = task.text.trim();
-  const details = task.details?.trim();
+  const details = [task.details?.trim(), files.trim()].filter(Boolean).join('\n');
   if (!details) return title;
   return `${title}${ENDS_IN_STOP.test(title) ? '' : ':'}\n${details}`;
 }

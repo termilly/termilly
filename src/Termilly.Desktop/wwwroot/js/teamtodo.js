@@ -6,6 +6,7 @@
 import { showToast, TOAST } from './toasts.js';
 import { saveNow, emit, EVENTS } from './store.js';
 import { teams, startRun, goalOfTask } from './teamstate.js';
+import { goalFiles } from './todofiles.js';
 import { membersInWords } from './teammembers.js';
 import { workspaceOfOwner } from './teamstartentry.js';
 import { SECTION } from './settings/page.js';
@@ -64,7 +65,7 @@ function canStart({ folder, server }) {
  */
 async function startTeamRun({ team, task, owner, folder, server }) {
   if (!canStart({ team, owner, folder, server }) || !folder) return null;
-  const goal = goalOfTask(task);
+  const goal = goalOfTask(task, goalFiles(task));
   saveNow(); // the host keeps To do lists: it needs this task before the plan comes
   try {
     const workspace = workspaceOfOwner(owner);

@@ -19,6 +19,15 @@ export const SECOND_MS = MS_PER_SECOND;
 export const MINUTE_MS = MINUTE_S * SECOND_MS;
 export const HOUR_MS = HOUR_S * SECOND_MS;
 export const DAY_MS = DAY_S * SECOND_MS;
+/** How the two nearest days are called. */
+export const DAY_NAME = Object.freeze({ today: 'Today', yesterday: 'Yesterday' });
+/**
+ * How many midnights are between two times: 0 on the same day, 1 the day before. Rounded, as a day the clocks change on is
+ * an hour shorter or longer.
+ * @param {number} at
+ * @param {number} now
+ */
+export const daysBetween = (at, now) => Math.round((new Date(now).setHours(0, 0, 0, 0) - new Date(at).setHours(0, 0, 0, 0)) / DAY_MS);
 /** How a date is written: "12 Mar" this year, "12 Mar 2024" another. */
 /** @type {Intl.DateTimeFormatOptions} */
 const THIS_YEAR = { day: 'numeric', month: 'short' };

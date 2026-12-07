@@ -60,6 +60,14 @@ export const GITHUB_UNAVAILABLE = Object.freeze({
   unreachable: 'unreachable',
 });
 
+/** C#: GitHubLinkStates (Features/TodoLinks.cs). */
+export const GITHUB_LINK_STATE = Object.freeze({
+  open: 'open',
+  draft: 'draft',
+  closed: 'closed',
+  merged: 'merged',
+});
+
 /** C#: GitHubIssueStates (GitHub.cs). */
 export const GITHUB_ISSUE_STATE = Object.freeze({
   open: 'open',

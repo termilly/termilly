@@ -16,6 +16,12 @@ internal static partial class FromPage
         public static string Type => "todo:issueInfo";
     }
 
+    /// <summary>What a GitHub issue's or pull request's address in a task is about.</summary>
+    internal sealed record TodoLinkInfo(string? RequestId = null, string Url = "") : IPageMessage
+    {
+        public static string Type => "todo:linkInfo";
+    }
+
     /// <summary>Creates an issue in the repository of <see cref="Folder"/>.</summary>
     internal sealed record TodoIssueCreate(
         string? RequestId = null, string? Folder = null, string Title = "", string Body = "", IReadOnlyList<string>? Labels = null) : IPageMessage
@@ -44,6 +50,12 @@ internal static partial class ToPage
     internal sealed record TodoIssueInfo(string? RequestId, string? Repo, IReadOnlyList<string> Labels, string? Error = null) : IHostMessage
     {
         public static string Type => "todo:issueInfo";
+    }
+
+    /// <summary>An issue's or pull request's title, its state (<see cref="GitHubLinkStates"/>) and comments; no title when GitHub didn't say.</summary>
+    internal sealed record TodoLinkInfo(string? RequestId, string? Title = null, string? State = null, int Comments = 0) : IHostMessage
+    {
+        public static string Type => "todo:linkInfo";
     }
 
     /// <summary>The issue created, or why it wasn't.</summary>

@@ -159,6 +159,19 @@ export function fixPrompt(task, reviews, finish) {
 }
 
 /**
+ * What the agent that did the work is asked when the user sends it back from Review, saying what's still wrong.
+ * @param {string} task the task's text
+ * @param {{ words: string, files: string }} said what the user says, and the files that go with it, as a prompt says them
+ * @param {string | null} reply what it said it did, when it goes on in a new session; null when it's in the one it worked in
+ * @param {string} finish how it says it's done: what a terminal's agent calls, or '' for a reply
+ */
+export function sendBackPrompt(task, { words, files }, reply, finish) {
+  const done = reply === null ? '' : ` An agent worked on it and said: ${quoted(reply) || '(nothing)'}`;
+  return `I looked at the work on the task '${oneLine(task)}' and it isn't done yet.${done} What I say about it: ${words.trim() || 'look at the files.'}${files} Go on from the work as it is and fix that.`
+    + (finish || ' Nobody is watching, so do not wait for answers. When you finish, reply with a short summary of what you changed and what you left, first line first.');
+}
+
+/**
  * What a reviewer's reply says: whether it agrees, how many findings it named, and its text without the verdict's line. A reply
  * without a verdict doesn't agree: a reviewer that didn't say so hasn't approved the work.
  * @param {string} kind the reviewer

@@ -111,6 +111,15 @@ public sealed class ApiTests
             name => Assert.Contains("Let scripts and agents type", tools.Single(t => t!["name"]!.GetValue<string>() == name)!["description"]!.GetValue<string>()));
     }
 
+    [Fact]
+    public void Mcp_finish_task_takes_the_files_to_show_the_user()
+    {
+        var tools = Mcp.Handle(Request("tools/list"), (m, a) => FakeTermilly(m, a))!["result"]!["tools"]!.AsArray();
+        var schema = tools.Single(t => t!["name"]!.GetValue<string>() == "finish_task")!["inputSchema"]!;
+        Assert.Equal("array", schema["properties"]!["files"]!["type"]!.GetValue<string>());
+        Assert.Equal(["task", "summary"], schema["required"]!.AsArray().Select(r => r!.GetValue<string>()));
+    }
+
     [Theory]
     [InlineData("edit_task", "task_edit")]
     [InlineData("delete_task", "task_delete")]
