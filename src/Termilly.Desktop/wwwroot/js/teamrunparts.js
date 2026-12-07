@@ -75,8 +75,14 @@ function drawTasks(el, run, there) {
 }
 
 /**
+ * Finds a button of Activity's list again: what it does, and the message (Show) or task (View changes, Undo) it's for.
+ * @param {DOMStringMap} data
+ */
+const sameButton = ({ tm, key, task }) => `[data-tm="${tm}"]${key === undefined ? `[data-task="${task}"]` : `[data-key="${key}"]`}`;
+
+/**
  * Activity: folded, one line with the newest event; open, every event in short, the newest last. It stays at its end
- * when it was there. A Show with the keyboard keeps it; once its message is gone, Activity's heading has it.
+ * when it was there. A button with the keyboard keeps it; once it's gone, Activity's heading has it.
  * @param {Record<string, HTMLElement>} p
  * @param {TeamRun} run
  */
@@ -88,11 +94,13 @@ function drawActivity(p, run) {
   p.actHead.setAttribute('aria-expanded', String(open));
   patchHtml(p.chevron, iconHtml(open ? ICONS.chevronDown : ICONS.chevronRight));
   patchHtml(p.newest, open ? '' : newestActivityHtml(run));
-  const key = /** @type {HTMLElement | null} */ (p.acts.querySelector(':focus'))?.dataset.key;
+  const focused = /** @type {HTMLElement | null} */ (p.acts.querySelector(':focus'));
+  // Read before the patch, which can make this very button another message's.
+  const again = focused && sameButton(focused.dataset);
   patchHtml(p.acts, shortActivityHtml(run));
   // The oldest messages drop off, so the same place can be another message's button now. No scrolling to it: you may
   // be reading elsewhere in the list.
-  if (key) /** @type {HTMLElement} */ (p.acts.querySelector(`[data-key="${key}"]`) ?? p.actHead).focus({ preventScroll: true });
+  if (again) /** @type {HTMLElement} */ (p.acts.querySelector(again) ?? p.actHead).focus({ preventScroll: true });
   if (follow) p.acts.scrollTop = p.acts.scrollHeight;
 }
 

@@ -135,8 +135,8 @@ test('a redraw keeps an opened Show, the keyboard on it, and where Activity is s
   const acts = p.at('acts');
   assert.match(acts.html, /tm-act-full/);
   let focused = 0;
-  acts.found[':focus'] = { dataset: { key } };
-  acts.found[`[data-key="${key}"]`] = { focus: (/** @type {FocusOptions} */ how) => { assert.deepEqual(how, { preventScroll: true }); focused++; } };
+  acts.found[':focus'] = { dataset: { tm: 'activityShow', key } };
+  acts.found[`[data-tm="activityShow"][data-key="${key}"]`] = { focus: (/** @type {FocusOptions} */ how) => { assert.deepEqual(how, { preventScroll: true }); focused++; } };
   Object.assign(acts, { clientHeight: 100, scrollHeight: 400, scrollTop: 50 });
   p.draw();
   assert.match(acts.html, /tm-act-full/);
@@ -153,9 +153,30 @@ test('a redraw keeps an opened Show, the keyboard on it, and where Activity is s
 test('when the message whose Show had the keyboard is gone, the Activity heading takes it, without scrolling', () => {
   const p = pageOf('gone');
   p.click({ tm: 'foldActivity' });
-  p.at('acts').found[':focus'] = { dataset: { key: 'dropped' } };
+  p.at('acts').found[':focus'] = { dataset: { tm: 'activityShow', key: 'dropped' } };
   const focused = /** @type {any[]} */ ([]);
   p.at('act-head').focus = (/** @type {FocusOptions} */ how) => focused.push(how);
   p.draw();
   assert.deepEqual(focused, [{ preventScroll: true }]);
+});
+
+test('View changes with the keyboard stays on its task as older messages drop off, else the heading takes it', () => {
+  const accepted = (/** @type {number} */ number) => ({ number, title: `Task ${number}`, state: 'landed', after: [], member: 'b1', role: 'builder', details: '', acceptedByItself: true, commit: 'abc1234' });
+  const said = (/** @type {number} */ task) => ({ from: 'termilly', to: 'you', kind: 'landed', text: `#${task} accepted by itself`, task, at: '2026-12-07T10:00:00Z' });
+  const p = pageOf('rollover', { tasks: [accepted(1), accepted(2)], messages: [said(1), said(2)] });
+  p.click({ tm: 'foldActivity' });
+  const acts = p.at('acts');
+  const [, tm] = /data-tm="([^"]+)" data-task="2"/.exec(acts.html) ?? [];
+  assert.ok(tm, 'the accepted task has its buttons');
+  // As the patch does: the very button with the keyboard becomes the next task's.
+  const button = { dataset: { tm, task: '1' } };
+  acts.found[':focus'] = button;
+  const focused = /** @type {string[]} */ ([]);
+  acts.found[`[data-tm="${tm}"][data-task="1"]`] = { focus: () => focused.push('same') };
+  p.at('act-head').focus = () => focused.push('heading');
+  p.draw();
+  delete acts.found[`[data-tm="${tm}"][data-task="1"]`];
+  p.run.messages.shift();
+  p.draw();
+  assert.deepEqual(focused, ['same', 'heading']);
 });
