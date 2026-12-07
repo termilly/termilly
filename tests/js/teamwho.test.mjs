@@ -124,3 +124,13 @@ test('the summary claims no review that did not happen, and escapes findings onc
   assert.match(html, /tm-sum-meta">Accepted</);
   assert.doesNotMatch(html, /Security reviewed/);
 });
+
+test('how it was checked claims the Reviewer only for the tasks it approved', () => {
+  const r = run({ summary: { met: true, text: '', tasks: [], noticed: [], at: '2026-12-07T11:00:00Z', merge: { ok: true, why: '' } } });
+  r.tasks = [{ ...r.tasks[0], state: 'landed' }, { ...r.tasks[1], state: 'landed' }];
+  const html = () => summaryHtml(r, defaultChoice(r), { folded: true, filter: ACT_FILTER.all });
+  assert.match(html(), /#1 was reviewed by the Reviewer before being accepted/);
+  assert.doesNotMatch(html(), /Every task was reviewed/);
+  r.tasks.pop();
+  assert.match(html(), /Every task was reviewed by the Reviewer/);
+});

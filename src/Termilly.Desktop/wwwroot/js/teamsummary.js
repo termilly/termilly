@@ -10,7 +10,7 @@ import { agentBadge, iconHtml, stateWord } from './teamviews.js';
 import { summaryActivityHtml, timeOf, ACT_FILTER } from './teamactivity.js';
 import { resolveHtml, mergeHeld } from './teamresolve.js';
 import { reviewersText } from './teamaccept.js';
-import { approversOf, isReview, teamMember } from './teamwho.js';
+import { andList, approversOf, isReview } from './teamwho.js';
 
 /** What a click in the summary does besides TEAM_ACTION: add something noticed to To do, open the pull request, show a Markdown file. */
 export const SUMMARY_ACT = Object.freeze({ addTodo: 'addTodo', openPr: 'openPr', openFile: 'openFile' });
@@ -122,13 +122,25 @@ function taskHtml(run, t, summary) {
     ${says ? `<div class="tm-sum-says">${escapeHtml(says)}</div>` : ''}<div class="tm-sum-meta">${escapeHtml(metaText(run, t, accepted ? review : ''))}</div></div></div>`;
 }
 
+/**
+ * Which accepted tasks the team's Reviewer approved: all of them, or by number where some (a design) weren't reviewed.
+ * @param {import('./teamstate.js').TeamRun} run
+ */
+function teamReviewText(run) {
+  const accepted = run.tasks.filter(t => t.state === TEAM_TASK_STATE.landed && !isReview(t));
+  const reviewed = accepted.filter(t => approversOf(run, t).some(a => !a.specialist));
+  if (!reviewed.length) return '';
+  if (reviewed.length === accepted.length) return 'Every task was reviewed by the Reviewer before it was accepted';
+  const numbers = andList(reviewed.map(t => `#${t.number}`));
+  return `${numbers} ${reviewed.length === 1 ? 'was' : 'were'} reviewed by the Reviewer before being accepted`;
+}
+
 /** @param {import('./teamstate.js').TeamRun} run */
 function checksHtml(run) {
   const answered = run.inbox.filter(i => i.kind === TEAM_INBOX.question && i.answer).length;
-  const reviewer = teamMember(run, TEAM_ROLE.reviewer);
   const rows = [
     run.check && run.checkedAt ? `<code>${escapeHtml(run.check)}</code> passed on ${escapeHtml(run.teamBranch)} at ${timeOf(run.checkedAt)}, after the last task` : '',
-    reviewer ? 'Every task was reviewed by the Reviewer before it was accepted' : '',
+    escapeHtml(teamReviewText(run)),
     ...run.tasks.filter(row => isReview(row) && row.state === TEAM_TASK_STATE.landed).map(row => escapeHtml(`${row.who} reviewed ${row.after.map(n => `#${n}`).join(', ')} before it was accepted`)),
     answered ? `You answered ${count(answered, 'question')}` : '',
   ].filter(Boolean);
