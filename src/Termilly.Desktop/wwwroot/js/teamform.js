@@ -14,6 +14,7 @@ import { noteTeamChange, TEAM_CHANGE } from './teamnotes.js';
 import { teamDraft } from './teamdraft.js';
 import { CLAUDE_MODELS, CLAUDE_DEFAULT_ALIAS, DEFAULT_MODEL_LABEL, claudeModelName, keptModelChoices } from './agentmodels.js';
 import { codexModels } from './codexmodels.js';
+import { showInstructionsOf, closeInstructions, removedRow, isOpen, instructionsCell, editorHtml, typeInstructions, changedRole, clickInstructions } from './teaminstructions.js';
 import { TEAM_AGENT_LOOK, splitsIntoTasks } from './teamviews.js';
 
 /** When each role starts by default, when it's added. @type {Readonly<Record<string, string>>} */
@@ -43,6 +44,9 @@ const NOTES = Object.freeze({
   failed: (/** @type {string} */ text) => { showToast({ text, state: TOAST.failed }); },
 });
 
+/** The one line under House rules. */
+const HOUSE_HINT = 'Sent to every member, before its own instructions.';
+
 /** The team being edited: a copy, saved on Save. @type {import('./teamstate.js').TeamDefinition | null} */
 let editing = null;
 /** Whether the team shown has changes that aren't saved: a new one always, till it's saved and the host says it's written. */
@@ -61,7 +65,9 @@ export function editTeam(id) {
   editing = found ? structuredClone(found) : {
     id: newId(TEAM_ID), name: 'New team', members: structuredClone(teams.list[0]?.members ?? []),
     asks: { plan: true, land: true, goal: true }, buildersAtOnce: 2, costLimit: DEFAULT_LIMIT, sleepAfterMinutes: DEFAULT_SLEEP,
+    houseRules: teams.list[0]?.houseRules ?? '',
   };
+  showInstructionsOf(editing.id);
   draft.reset(!found);
 }
 
@@ -103,15 +109,17 @@ function modelChoices(m) {
 function memberRow(m, i) {
   const roles = Object.fromEntries(Object.values(TEAM_ROLE).map(r => [r, roleWord(r)]));
   const agents = Object.fromEntries(Object.entries(TEAM_AGENT_LOOK).map(([agent, look]) => [agent, look.name]));
-  return `<div class="tm-mem-row" data-row="${i}">${select(roles, m.role, 'tm-role')}${select(agents, m.agent, 'tm-agent')}
-    ${select(modelChoices(m), m.model, 'tm-model')}${select(STARTS_WORD, m.starts, 'tm-starts')}
-    <button class="pane-btn" data-tm-remove="${i}" title="Remove">${ICONS.close}</button></div>`;
+  return `<div class="tm-mem-row${isOpen(i) ? ' open' : ''}" data-row="${i}">${select(roles, m.role, 'tm-role')}${select(agents, m.agent, 'tm-agent')}
+    ${select(modelChoices(m), m.model, 'tm-model')}${select(STARTS_WORD, m.starts, 'tm-starts')}${instructionsCell(m, i)}
+    <button class="pane-btn" data-tm-remove="${i}" title="Remove">${ICONS.close}</button></div>${editorHtml(m, i)}`;
 }
 
 /** A number field with its unit inside. @param {'buildersAtOnce' | 'costLimit' | 'sleepAfterMinutes'} key @param {string} label @param {string} unit @param {string} title @param {number} min */
 const numberField = (key, label, unit, title, min) => `<label class="tm-label" title="${title}">${label}<span class="tm-unit">
   <input class="field" data-tm-num="${key}" type="number" min="${min}" value="${editing?.[key] ?? 0}">${unit ? `<span>${unit}</span>` : ''}</span></label>`;
 
+/** The form itself. */
+const FORM = '.tm-form';
 /** Builders at once's field. */
 const BUILDERS_FIELD = '[data-tm-builders]';
 
@@ -145,7 +153,10 @@ export function drawForm(main) {
     <p class="tm-sub">A set of roles, not a fixed crew: each member starts when there's work for it and closes when its task is accepted.</p></div>
     <div class="tm-form-body">${saved ? '' : templatesHtml()}
     <label class="tm-label tm-name-field">Name<input class="field tm-team-name" value="${escapeHtml(t.name)}"></label>
-    <div class="tm-label">Members<div class="tm-mem-table"><div class="tm-mem-row head"><span>Role</span><span>Agent</span><span>Model</span><span>Starts</span><span></span></div>
+    <label class="tm-label">House rules<span class="tm-hint">${HOUSE_HINT}</span>
+      <textarea class="field tm-text tm-house" rows="4" spellcheck="false">
+${escapeHtml(t.houseRules ?? '')}</textarea></label>
+    <div class="tm-label">Members<div class="tm-mem-table"><div class="tm-mem-row head"><span>Role</span><span>Agent</span><span>Model</span><span>Starts</span><span>Instructions</span><span></span></div>
       ${t.members.map(memberRow).join('')}<button class="tm-add-member" data-tm-add>${ICONS.plus}Add member</button></div></div>
     <div class="tm-label">Ask me before<div class="tm-oks">${oks}</div></div>
     <div class="tm-limits">${buildersHtml(t)}
@@ -165,6 +176,8 @@ function startFrom(id) {
   startedFrom = id;
   const from = teams.list.find(t => t.id === id);
   editing.members = from ? structuredClone(from.members) : [];
+  editing.houseRules = from?.houseRules ?? '';
+  closeInstructions();
   if (from) Object.assign(editing, { asks: { ...from.asks }, buildersAtOnce: from.buildersAtOnce, costLimit: from.costLimit, sleepAfterMinutes: from.sleepAfterMinutes });
 }
 
@@ -205,6 +218,19 @@ export function refreshModels(main) {
 }
 
 /**
+ * Shows a row's pen and editor anew, after its role changed them.
+ * @param {HTMLElement | null} row
+ * @param {import('./teamstate.js').TeamMemberSpec} m
+ */
+function showInstructions(row, m) {
+  const i = Number(row?.dataset.row);
+  const cell = row?.querySelector('.tm-instr-cell');
+  if (cell) cell.outerHTML = instructionsCell(m, i);
+  const editor = row?.nextElementSibling;
+  if (editor?.classList.contains('tm-editor')) editor.outerHTML = editorHtml(m, i);
+}
+
+/**
  * Keeps what's changed in the form.
  * @param {HTMLElement} target
  */
@@ -215,12 +241,16 @@ export function inputForm(target) {
   const member = row ? editing.members[Number(row.dataset.row)] : null;
   const value = /** @type {HTMLInputElement} */ (target).value;
   if (target.classList.contains('tm-team-name')) editing.name = value;
+  else if (target.classList.contains('tm-house')) editing.houseRules = value;
+  else if (member && target.classList.contains('tm-instructions')) typeInstructions(member, value, target.closest(FORM));
   else if (member && target.classList.contains('tm-role')) {
     member.role = value;
     member.starts = DEFAULT_STARTS[value] ?? member.starts;
     showStarts(row, member.starts);
+    changedRole(member);
+    showInstructions(row, member);
     // An Orchestrator added or taken away turns Builders at once on or off, in place so the caret stays put.
-    const builders = row?.closest('.tm-form')?.querySelector(BUILDERS_FIELD);
+    const builders = row?.closest(FORM)?.querySelector(BUILDERS_FIELD);
     if (builders) builders.outerHTML = buildersHtml(editing);
   } else if (member && target.classList.contains('tm-agent')) {
     member.agent = value;
@@ -239,6 +269,12 @@ export function inputForm(target) {
  */
 export async function clickForm(target) {
   if (!editing) return true;
+  const instructions = clickInstructions(target, editing.members);
+  if (instructions) {
+    // Opening or folding isn't a change to save.
+    if (instructions.changed) draft.edited();
+    return instructions.drawn;
+  }
   const done = await clickedForm(target);
   if (!done) return false;
   // Saved, it has changes till the host's answer; cancelled or deleted, nothing is left to save; anything else that drew is a change.
@@ -264,9 +300,14 @@ async function clickedForm(target) {
   else if (target.closest('[data-tm-duplicate]')) {
     editing = { ...structuredClone(editing), id: newId(TEAM_ID), name: `${editing.name} copy`, builtIn: false };
     startedFrom = ''; // nothing picked, so a click on a team doesn't overwrite what was copied
+    showInstructionsOf(editing.id);
   }
   else if (target.closest('[data-tm-add]')) editing.members.push({ role: TEAM_ROLE.builder, agent: TEAM_AGENT.claude, model: '', starts: TEAM_STARTS.perTask });
-  else if (target.closest('[data-tm-remove]')) editing.members.splice(Number(/** @type {HTMLElement} */ (target.closest('[data-tm-remove]')).dataset.tmRemove), 1);
+  else if (target.closest('[data-tm-remove]')) {
+    const row = Number(/** @type {HTMLElement} */ (target.closest('[data-tm-remove]')).dataset.tmRemove);
+    editing.members.splice(row, 1);
+    removedRow(row);
+  }
   else if (target.closest('[data-tm-cancel]')) editing = null;
   else if (target.closest('[data-tm-save]')) {
     if (!editing.members.some(m => m.role === TEAM_ROLE.builder)) {

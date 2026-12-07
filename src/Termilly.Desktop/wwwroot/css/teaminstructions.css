@@ -1,0 +1,31 @@
+/* Settings › Teams: House rules, and a member's instructions under its row (js/teaminstructions.js). */
+.tm-mem-row.open { background: var(--hover); }
+.tm-instr-cell { display: flex; min-width: 0; }
+.tm-instr { display: flex; flex: 1; align-items: center; gap: 5px; min-width: 0; height: 28px; padding: 0 6px; border: 1px solid var(--border-strong); border-radius: 7px; color: var(--muted); }
+.tm-instr:hover { background: var(--hover); }
+.tm-instr.open { border-color: var(--accent); }
+.tm-instr svg, .tm-caret svg, .tm-editor .btn svg, .tm-contract-head > svg { flex: none; width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1; }
+.tm-caret { display: grid; margin-left: auto; color: var(--muted); }
+.tm-instr-chip { overflow: hidden; padding: 1px 6px; border-radius: 5px; background: var(--hover); color: var(--muted); font-size: 11px; font-weight: 600; white-space: nowrap; text-overflow: ellipsis; }
+.tm-instr-chip.edited { background: var(--accent-fill); color: var(--accent); }
+.tm-instr-chip.changed { background: color-mix(in srgb, var(--attention) 18%, transparent); color: var(--attention); }
+.tm-hint { color: var(--faint); font-size: 11.5px; }
+.tm-label .field.tm-text, .field.tm-text { width: 100%; height: auto; padding: 8px 10px; resize: vertical; font: 12.5px/1.55 var(--mono); }
+
+.tm-editor { display: flex; flex-direction: column; gap: 10px; padding: 12px 14px 14px; border-bottom: 1px solid var(--border); background: var(--surface); }
+.tm-editor [hidden] { display: none; }
+.tm-ed-head { display: flex; align-items: center; gap: 8px; min-height: 26px; color: var(--text-strong); font-size: 13px; }
+.tm-ed-head .btn { margin-left: auto; }
+.tm-contract { border: 1px dashed var(--border-strong); border-radius: 9px; }
+.tm-contract-head { display: flex; align-items: center; gap: 8px; width: 100%; padding: 6px 10px; color: var(--muted); font-size: 12px; text-align: left; }
+.tm-contract-head b { flex: none; color: var(--text); font-weight: 600; }
+.tm-contract-body { padding: 0 12px 8px 34px; color: var(--muted); font: 12px/1.55 var(--mono); }
+.tm-contract-body p { margin: 0 0 3px; }
+.tm-notice { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border: 1px solid color-mix(in srgb, var(--attention) 40%, transparent); border-radius: 9px; background: color-mix(in srgb, var(--attention) 7%, transparent); color: var(--text); font-size: 12.5px; }
+.tm-notice b { color: var(--text-strong); }
+.tm-notice > div:first-of-type { flex: 1; min-width: 0; }
+.tm-notice-dot { flex: none; width: 8px; height: 8px; margin-top: 5px; border-radius: 50%; background: var(--attention); }
+.tm-diff { margin-top: 6px; font: 12px/1.5 var(--mono); }
+.tm-diff .del { color: var(--danger-text); }
+.tm-diff .add { color: var(--ok); }
+.tm-notice-btns { display: flex; flex: none; gap: 6px; }
