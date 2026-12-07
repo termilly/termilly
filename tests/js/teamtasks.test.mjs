@@ -7,11 +7,11 @@ import './domstub.mjs';
 
 const js = '../../src/Termilly.Desktop/wwwroot/js';
 const { tasksHtml, waitText } = await import(`${js}/teamtasks.js`);
-const { TEAM_TASK_STATE: S } = await import(`${js}/constants.js`);
+const { TEAM_TASK_STATE: S, RUN_STATE } = await import(`${js}/constants.js`);
 
 const member = (id, role, name, over = {}) => ({ id, role, name, state: 'working', task: null, ...over });
 const task = (number, over = {}) => ({ number, title: `Task ${number}`, role: 'builder', after: [], state: S.planned, member: null, ...over });
-const run = (tasks, over = {}) => ({ id: 'r1', team: { buildersAtOnce: 1 }, members: [member('b1', 'builder', 'Builder 1'), member('r', 'reviewer', 'Reviewer')], tasks, inbox: [], ...over });
+const run = (tasks, over = {}) => ({ id: 'r1', state: RUN_STATE.running, team: { buildersAtOnce: 1 }, members: [member('b1', 'builder', 'Builder 1'), member('r', 'reviewer', 'Reviewer')], tasks, inbox: [], ...over });
 
 /** Each row's classes and the words on its right. */
 const rows = r => [...tasksHtml(r, { folded: false }).matchAll(/<div class="tm-trow([^"]*)">.*?<span class="tm-twords">([^<]*)<\/span>/g)]
@@ -88,6 +88,13 @@ test('"Next" is said only when a task could start and every builder is busy', ()
   const security = task => ({ members: [member('s1', 'builder', 'Docs', { specialist: true, task })] });
   assert.equal(says([], { who: 'Docs' }, security(2)), 'Next', 'its specialist is busy');
   assert.equal(says([], { who: 'Docs' }, security(null)), '', 'its specialist is idle');
+});
+
+test('a run that is not running starts nothing, so no task says "Next"', () => {
+  const ready = task(1, { state: S.ready });
+  const says = state => waitText(run([ready, task(2, { state: S.working })], { state }), ready);
+  assert.equal(says(RUN_STATE.running), 'Next');
+  assert.equal(says(RUN_STATE.paused), '');
 });
 
 test('the heading counts the accepted tasks and, folded, names those worked on', () => {

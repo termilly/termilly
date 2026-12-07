@@ -3,7 +3,7 @@
 // what it's at. Only markup from the run; the page puts it in place and folds it.
 
 import { escapeHtml, ICONS } from './ui.js';
-import { TEAM_TASK_STATE, TEAM_ROLE } from './constants.js';
+import { TEAM_TASK_STATE, TEAM_ROLE, RUN_STATE } from './constants.js';
 import { asksOf } from './teamstate.js';
 import { stateWord, iconHtml } from './teamviews.js';
 import { afterText, andList, isReview } from './teamwho.js';
@@ -47,7 +47,8 @@ function noneFree(run, t) {
 export function waitText(run, t) {
   if (isReview(t)) return afterText(t);
   const left = t.after.filter(n => !isAccepted(run, n));
-  if (!left.length) return noneFree(run, t) ? NEXT : '';
+  // Only a running run starts tasks (C#: TeamScheduler).
+  if (!left.length) return run.state === RUN_STATE.running && noneFree(run, t) ? NEXT : '';
   return left.length === 1 && left[0] === t.number - 1 ? '' : afterText({ ...t, after: left });
 }
 
