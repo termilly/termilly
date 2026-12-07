@@ -37,3 +37,11 @@ test('the second row: team, folder and branch, then Map and Line', () => {
   const [, second] = rows(runBarHtml(run(), { away: false, plan: false }));
   assert.match(second, /Simple team[^]*termilly[^]*team\/notification-center-setting-5e1a[^]*tm-switch[^]*Map[^]*Line/);
 });
+
+test('the bar shows the whole title, in its tooltip too; the name when there is no title', () => {
+  const title = 'Notification center setting, <and> all the rest of a long title';
+  const [first] = rows(runBarHtml(run({ title }), { away: false, plan: false }));
+  const said = title.replace('<', '&lt;').replace('>', '&gt;');
+  assert.ok(first.includes(`tm-run-name" title="${said}">${said}</span>`));
+  assert.match(runBarHtml(run({ title: ' ' }), { away: false, plan: false }), /tm-run-name" title="Notification center setting">Notification center setting</);
+});
