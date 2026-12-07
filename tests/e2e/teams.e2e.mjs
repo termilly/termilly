@@ -497,7 +497,7 @@ step('the Map is an org chart: you beside the Orchestrator on top, the members i
 });
 
 step('a member\'s terminal has a bare title bar that can\'t be dragged, and a right-click in it only copies and selects', async () => {
-  await app.click(`${PAGE} .tm-strip [data-tm="show"]`);
+  await app.click(`${PAGE} .tm-canvas [data-tm="show"]`);
   await app.waitFor(`${PAGE} .tm-terms .pane .pane-header`);
   const bar = await app.eval(t => {
     const header = t.$('.team-page .tm-terms .pane .pane-header');
@@ -514,18 +514,18 @@ step('a member\'s terminal has a bare title bar that can\'t be dragged, and a ri
   assert.equal(rows.length, 2, `more than Copy and Select all in a member's menu: ${rows}`);
   assert.ok(rows[0].startsWith('Copy') && rows[1].startsWith('Select all'), `${rows}`);
   await app.eval(async t => (await t.import('popups.js')).closeAll());
-  await app.click(`${PAGE} .tm-strip [data-tm="show"]`);
-  await app.waitFor(`${PAGE} .tm-terms.none-shown`);
+  await app.click(`${PAGE} .tm-canvas [data-tm="show"]`);
+  await app.waitFor(`${PAGE} .tm-terms .pane`, { gone: true });
 });
 
 step('a member\'s eye shows its terminal on the page and hides it; unfolded in the sidebar, the run lists its members', async () => {
-  await app.click(`${PAGE} .tm-strip [data-tm="show"]`);
+  await app.click(`${PAGE} .tm-canvas [data-tm="show"]`);
   await app.waitFor(`${PAGE} .tm-terms .pane`);
   const members = await memberTerminals();
   assert.deepEqual(members.filter(m => m.shown).map(m => m.member), ['orchestrator'], 'only the member whose eye was clicked shows');
   assert.ok(members.every(m => !m.inSidebar), `a member's terminal is a tab of a workspace: ${JSON.stringify(members)}`);
-  await app.click(`${PAGE} .tm-strip [data-tm="show"]`);
-  await app.waitFor(`${PAGE} .tm-terms.none-shown`);
+  await app.click(`${PAGE} .tm-canvas [data-tm="show"]`);
+  await app.waitFor(`${PAGE} .tm-terms .pane`, { gone: true });
   assert.equal(await count('#ws-list .run-member'), 0);
   await app.click('#ws-list .run-row [data-run-fold]');
   await app.waitFor('#ws-list .run-members .run-member', { text: 'Orchestrator' });
