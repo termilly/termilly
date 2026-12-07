@@ -30,6 +30,8 @@ public sealed partial class TeamEngineTests
             fake.Changed = (start, commit) => real.ChangedPaths(_root, new TaskSpan(LimitBranch, "task", start, commit));
         }
 
+        public string Folder => _root;
+
         public string Run(params string[] args) => TestServices.Git.Text(_root, args);
 
         public void Write(string path, string text)
@@ -192,6 +194,34 @@ public sealed partial class TeamEngineTests
         ReportDone(repo.Run("rev-parse", "HEAD"));
 
         Assert.Equal(TeamTaskStates.InReview, run.Tasks[0].State);
+    }
+
+    /// <summary>Real git, failing whenever it's asked what a commit has in its history.</summary>
+    private sealed class NoAncestry : IProcessRunner
+    {
+        public ProcessResult Run(ProcessRequest request) =>
+            request.Arguments.Contains("merge-base") || (request.Arguments.Contains("rev-list") && !request.Arguments.Contains("--first-parent"))
+                ? new ProcessResult(128, [], "fatal: bad object", false)
+                : TestServices.Runner.Run(request);
+
+        public Task<ProcessResult> RunAsync(ProcessRequest request, CancellationToken cancel = default) => Task.FromResult(Run(request));
+    }
+
+    [Fact]
+    public void An_ancestry_error_refuses_the_report_with_no_review()
+    {
+        using var repo = new Repository(_git);
+        var run = Reporting("docs/**");
+        repo.Write("docs/guide.md", "better\n");
+        var head = repo.Commit();
+        var failing = new TeamGit(new LocalGit(new NoAncestry()), TestServices.Runner);
+        _git.Changed = (start, commit) => failing.ChangedPaths(repo.Folder, new TaskSpan(LimitBranch, "task", start, commit));
+        var opened = _terms.Opened.Count;
+
+        Assert.Throws<TeamRuleException>(() => ReportDone(head));
+
+        Assert.Equal(TeamTaskStates.Working, run.Tasks[0].State);
+        Assert.Equal(opened, _terms.Opened.Count);
     }
 
     /// <summary>git whose list of files is cut off, though it ended well.</summary>

@@ -123,9 +123,13 @@ internal sealed partial class TeamGit(LocalGit git, IProcessRunner runner) : ITe
     /// The newest the team branch itself got to since the task started that the commit has (the task merged or rebased
     /// onto it); else its start.
     /// </summary>
-    private string TeamWorkIn(string folder, TaskSpan span) =>
-        Lines(git.Whole(folder, RevList, FirstParent, span.Start + GitCommands.Range + BranchRef + span.TeamBranch))
-            .FirstOrDefault(c => HasCommit(folder, span.Commit, c)) ?? span.Start;
+    private string TeamWorkIn(string folder, TaskSpan span)
+    {
+        // One list of what the commit has, not a question per commit: git failing must never read as "not in it".
+        var has = Lines(git.Whole(folder, RevList, span.Start + GitCommands.Range + span.Commit)).ToHashSet(StringComparer.Ordinal);
+        return Lines(git.Whole(folder, RevList, FirstParent, span.Start + GitCommands.Range + BranchRef + span.TeamBranch))
+            .FirstOrDefault(has.Contains) ?? span.Start;
+    }
 
     private static string[] Lines(string output) => output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
 
