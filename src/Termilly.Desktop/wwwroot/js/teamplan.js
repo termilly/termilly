@@ -243,7 +243,7 @@ export function planCardHtml(run, plan, open) {
   const s = asks === 1 ? '' : 's';
   const id = escapeHtml(plan.id);
   return `<div class="tm-pcard"><button class="tm-pcard-fold" data-plan-tasks="${id}" data-f="plan-tasks-${id}" aria-expanded="${open}">${open ? ICONS.chevronDown : ICONS.chevronRight}<span>Plan ready: ${howMany(run)} <span class="tm-pcard-team">${escapeHtml(`· ${run.team.name}${limit}`)}</span></span></button>
-    ${open ? `<div class="tm-pcard-tasks">${run.tasks.map(t => `<div title="${escapeHtml(t.title)}"><span class="tm-tnum">#${t.number}</span><span class="tm-pcard-title">${escapeHtml(t.title)}</span>${t.after.length ? `<i>${afterText(t)}</i>` : ''}${doerHtml(run, t)}</div>`).join('')}</div>` : ''}
+    ${open ? `<div class="tm-pcard-tasks">${run.tasks.map(t => `<div title="${escapeHtml(t.title)}"><span class="tm-tnum">#${t.number}</span><span class="tm-pcard-title">${escapeHtml(t.title)}</span><span class="tm-prole">${escapeHtml(doerOf(run, t).name)}</span></div>`).join('')}</div>` : ''}
     ${first ? `<div class="tm-pcard-says">${escapeHtml(first)}</div>` : ''}
     ${asks ? `<div class="tm-pcard-asks">${asks} question${s}. Approve takes the suggested answer${s}.</div>` : ''}</div>`;
 }

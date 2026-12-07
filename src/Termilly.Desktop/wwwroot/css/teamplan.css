@@ -58,6 +58,7 @@
 .tm-pcard-tasks { display: flex; flex-direction: column; gap: 2px; max-height: 156px; overflow-y: auto; color: var(--text); }
 .tm-pcard-tasks > div { display: flex; flex: none; gap: 6px; }
 .tm-pcard-tasks .tm-tnum { width: 24px; flex: none; }
+.tm-pcard-tasks .tm-prole { display: block; overflow: hidden; max-width: 40%; flex: none; text-overflow: ellipsis; white-space: nowrap; }
 .tm-pcard-title { overflow: hidden; min-width: 0; text-overflow: ellipsis; white-space: nowrap; }
 .tm-pcard-says { display: -webkit-box; overflow: hidden; color: var(--muted); -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 .tm-pcard-asks { color: var(--attention); }
