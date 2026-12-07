@@ -3,6 +3,9 @@ namespace Termilly.Desktop.Teams;
 /// <summary>One version of our instructions for a role, and the release it came with.</summary>
 internal sealed record RoleDefault(int Version, string Release, string Text);
 
+/// <summary>What the instructions editor shows for a role: our default now and before, and Termilly's part (read only).</summary>
+internal sealed record RoleTexts(string Role, RoleDefault Current, IReadOnlyList<RoleDefault> Earlier, string Termilly);
+
 /// <summary>
 /// Our instructions for each role, as the Instructions field shows them. Older versions stay, so an edited copy can be
 /// compared with the one it was made from. Version 1 is part of the brief's own sentences (TeamBriefs); a later one is
@@ -26,6 +29,24 @@ internal sealed class TeamDefaults(IReadOnlyDictionary<string, IReadOnlyList<Rol
     public RoleDefault Latest(string role) => versions[role].MaxBy(d => d.Version)!;
 
     public RoleDefault? Find(string role, int version) => versions[role].FirstOrDefault(d => d.Version == version);
+
+    public IReadOnlyList<RoleTexts> ForPage() => [.. TeamRoles.All.Select(role =>
+    {
+        var current = Latest(role);
+        var earlier = versions[role].Where(d => d.Version < current.Version).OrderBy(d => d.Version);
+        return new RoleTexts(role, current, [.. earlier], TeamBriefs.TermillyPart(role));
+    })];
+
+    /// <summary>
+    /// A team as it's saved: instructions of our roles left blank, or the same as our default now, are ours (null), so
+    /// a newer default reaches them.
+    /// </summary>
+    public TeamDefinition AsSaved(TeamDefinition team) =>
+        team.Members.Any(IsOurs) ? team with { Members = [.. team.Members.Select(m => IsOurs(m) ? m with { Instructions = null, DefaultVersion = null } : m)] } : team;
+
+    private bool IsOurs(TeamMemberSpec member) =>
+        member.Instructions is { } text && TeamRoles.All.Contains(member.Role)
+        && (string.IsNullOrWhiteSpace(text) || text.Trim() == Latest(member.Role).Text);
 
     private static IReadOnlyList<RoleDefault> First(string text) => [new(InBriefVersion, FirstRelease, text)];
 }
