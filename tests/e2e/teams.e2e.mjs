@@ -408,6 +408,15 @@ step('approved in the notification center, the plan leaves it and the page; a ta
 });
 
 step('on the Map a card hides the routes behind it, and its bar keeps its place when the Map is drawn again', async () => {
+  await app.waitFor(`${PAGE} .tm-node`);
+  // Only a member at work has a bar: one is put to work here, so there's one to look at.
+  await app.eval(async t => {
+    const { teams } = await t.import('teamstate.js');
+    const { emit, EVENTS } = await t.import('store.js');
+    const run = teams.runs.at(-1);
+    run.members[0].state = 'working';
+    emit(EVENTS.teams, run);
+  });
   await app.waitFor(`${PAGE} .tm-node .tm-node-bar i`);
   const cards = await app.eval(t => t.$$('.team-page .tm-node').map(card => {
     const style = (/** @type {Element} */ el) => el.ownerDocument.defaultView.getComputedStyle(el);
@@ -434,6 +443,36 @@ step('on the Map a card hides the routes behind it, and its bar keeps its place 
   assert.ok(Math.min(apart, 1400 - apart) < 60, `drawn again, the bar jumped: ${phases}`);
 });
 
+step('at its least height, under a long goal, the Map shows both review brackets whole, under the cards', async () => {
+  const found = await app.eval(async t => {
+    const { teams } = await t.import('teamstate.js');
+    const { emit, EVENTS } = await t.import('store.js');
+    const run = teams.runs.at(-1);
+    const was = { members: run.members, tasks: run.tasks, planNote: run.planNote };
+    const member = (id, role, state, task) => ({ ...was.members[0], id, name: id, role, state, task, doing: '' });
+    run.members = [member('o', 'orchestrator', 'waiting', null), member('b1', 'builder', 'waiting', 1), member('r1', 'reviewer', 'working', 1),
+      member('b2', 'builder', 'working', 2), member('r2', 'reviewer', 'working', 2)];
+    run.tasks = [1, 2].map(number => ({ ...was.tasks[0], number, member: `b${number}` }));
+    run.planNote = Array(12).fill('A line of the goal').join(String.fromCharCode(10));
+    emit(EVENTS.teams, run);
+    const panel = t.$('.team-page .tm-viewcard');
+    panel.style.flex = '0 1 0px';
+    const box = (/** @type {Element} */ el) => el.getBoundingClientRect();
+    const result = {
+      map: box(t.$('.team-page .tm-canvas')).height, end: box(panel).bottom,
+      cards: Math.max(...t.$$('.team-page .tm-node').map(card => box(card).bottom)),
+      brackets: t.$$('.team-page .tm-bracket').map(el => ({ top: box(el).top, bottom: box(el).bottom })),
+    };
+    panel.style.flex = '';
+    Object.assign(run, was);
+    emit(EVENTS.teams, run);
+    return result;
+  });
+  assert.ok(found.map >= 200, `the Map is lower than its least height: ${JSON.stringify(found)}`);
+  assert.equal(found.brackets.length, 2, JSON.stringify(found));
+  for (const bracket of found.brackets) assert.ok(bracket.top >= found.cards - 1 && bracket.bottom <= found.end, `a bracket is cut or over a card: ${JSON.stringify(found)}`);
+});
+
 step('the Map is an org chart: you beside the Orchestrator on top, the members in a row under it, joined by straight solid routes', async () => {
   const map = await app.eval(t => {
     const middle = (/** @type {Element} */ el) => { const r = el.getBoundingClientRect(); return { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2) }; };
@@ -453,8 +492,7 @@ step('the Map is an org chart: you beside the Orchestrator on top, the members i
   assert.equal(new Set(row.map(card => card.y)).size, 1, `the members are in one row: ${JSON.stringify(row)}`);
   assert.ok(map.lines.length > row.length, 'a trunk and a drop to each member, and the line between you and the Orchestrator');
   assert.ok(map.lines.every(line => line.straight), `every route is straight: ${JSON.stringify(map.lines)}`);
-  // Only a review is dashed (a Reviewer at work on a neighbour's task).
-  assert.ok(map.lines.filter(line => line.kind !== 'r-review').every(line => line.dashes === 'none'), `the routes are solid: ${JSON.stringify(map.lines)}`);
+  assert.ok(map.lines.every(line => line.dashes === 'none'), `the routes are solid: ${JSON.stringify(map.lines)}`);
   await app.screenshot('map');
 });
 

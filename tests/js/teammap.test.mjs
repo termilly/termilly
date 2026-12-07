@@ -58,21 +58,19 @@ test('a working member\'s route is drawn over the quiet ones, an asking one\'s l
   assert.equal(routes(asking, places(asking), false, NONE).lines[0].kind, ROUTE.quiet, 'nothing asked of you: your line is quiet');
 });
 
-test('a review joins the Reviewer and the builder of its task: a line between neighbours, a bracket otherwise', () => {
+test('a review joins the Reviewer and the builder of its task, side by side or apart, and is no route', () => {
   const near = routes(team, places(team), false, [held(3, 'b1'), held(4, 'b2')]);
-  assert.deepEqual(near.lines.filter(line => line.kind === ROUTE.review), [{ from: [0.5, PLACE.row], to: [0.75, PLACE.row], kind: ROUTE.review }]);
-  assert.deepEqual(near.reviews, [{ left: 0.5, right: 0.75, task: 4, bracket: false }]);
+  assert.deepEqual(near.reviews, [{ left: 0.5, right: 0.75, task: 4 }]);
+  assert.ok(near.lines.every(line => !(line.from[1] === PLACE.row && line.to[1] === PLACE.row)), 'no line between their cards');
   const apart = [orchestrator, member('b1', 'builder', 'waiting', 4), member('b2', 'builder', 'working', 5), member('r', 'reviewer', 'working', 4)];
-  const far = routes(apart, places(apart), false, [held(4, 'b1'), held(5, 'b2')]);
-  assert.equal(far.lines.some(line => line.kind === ROUTE.review), false);
-  assert.deepEqual(far.reviews, [{ left: 0.25, right: 0.75, task: 4, bracket: true }]);
+  assert.deepEqual(routes(apart, places(apart), false, [held(4, 'b1'), held(5, 'b2')]).reviews, [{ left: 0.25, right: 0.75, task: 4 }]);
   const idle = [orchestrator, member('b1', 'builder', 'waiting', 4), member('r', 'reviewer', 'waiting', 4)];
   assert.deepEqual(routes(idle, places(idle), false, [held(4, 'b1')]).reviews, [], 'a Reviewer not at work reviews nothing');
 });
 
 test('a review stays with the task\'s builder when that builder has moved on to other work, and goes when nobody holds the task', () => {
   const movedOn = [orchestrator, member('b1', 'builder', 'working', 7), member('r', 'reviewer', 'working', 4)];
-  assert.deepEqual(routes(movedOn, places(movedOn), false, [held(4, 'b1'), held(7, 'b1')]).reviews, [{ left: 1 / 3, right: 2 / 3, task: 4, bracket: false }]);
+  assert.deepEqual(routes(movedOn, places(movedOn), false, [held(4, 'b1'), held(7, 'b1')]).reviews, [{ left: 1 / 3, right: 2 / 3, task: 4 }]);
   assert.deepEqual(routes(movedOn, places(movedOn), false, [held(4, null)]).reviews, []);
   assert.deepEqual(routes(movedOn, places(movedOn), false, NONE).reviews, []);
 });
@@ -107,14 +105,32 @@ test('a message travels along the routes: down the trunk, along the bar, down th
 globalThis.window ??= /** @type {any} */ ({ addEventListener() {}, external: { receiveMessage() {}, sendMessage() {} } });
 globalThis.document ??= /** @type {any} */ ({ documentElement: { dataset: {} }, addEventListener() {}, querySelector: () => null, querySelectorAll: () => [] });
 const { drawMap } = await import('../../src/Termilly.Desktop/wwwroot/js/teamviews.js');
-const mapOf = (/** @type {any[]} */ ...args) => {
+const drawn = (/** @type {any} */ run, youAsked = '') => {
   const el = /** @type {any} */ ({ innerHTML: '', querySelector: () => null });
-  drawMap(el, /** @type {any} */ ({ id: 'r1', name: 'Do it', goal: 'Do it', members: [], tasks: [], messages: [] }), 0, ...args);
+  drawMap(el, { id: 'r1', name: 'Do it', goal: 'Do it', members: [], tasks: [], messages: [], ...run }, 0, youAsked);
   return el.innerHTML;
 };
+const mapOf = (/** @type {string} */ youAsked) => drawn({}, youAsked);
 
 test('your card says whether something needs you', () => {
   assert.match(mapOf('Something needs you'), /you st-asking[^]*Something needs you/);
   assert.match(mapOf('Accept #1'), /you st-asking[^]*Accept #1/);
   assert.match(mapOf(''), /you st-waiting[^]*Nothing needs you/);
+});
+
+test('a review is a bracket without words, between neighbours too, and each further one reaches lower', () => {
+  const members = [orchestrator, member('b1', 'builder', 'waiting', 1), member('r1', 'reviewer', 'working', 1), member('b2', 'builder', 'waiting', 2),
+    member('b3', 'builder'), member('r2', 'reviewer', 'working', 2)];
+  const html = drawn({ members, tasks: [held(1, 'b1'), held(2, 'b2')] });
+  const heights = [...html.matchAll(/<div class="tm-bracket" style="[^"]*height:(\d+)px"><\/div>/g)].map(found => Number(found[1]));
+  assert.equal(heights.length, 2, 'both are brackets with nothing in them');
+  assert.ok(heights[0] < heights[1], `the second reaches lower: ${heights}`);
+  assert.doesNotMatch(html, /reviewing|<text|r-review/);
+  assert.doesNotMatch(html, /tm-legend|tm-mapfoot/, 'no legend');
+});
+
+test('only a member at work has the moving bar', () => {
+  const members = [member('b1', 'builder', 'working', 1), member('b2', 'builder', 'waiting'), member('b3', 'builder', 'asking', 2), member('b4', 'builder', 'off')];
+  const cards = drawn({ members }).split('<div class="tm-node ').slice(1);
+  assert.deepEqual(cards.map(card => card.includes('tm-node-bar')), [true, false, false, false, false]);
 });
