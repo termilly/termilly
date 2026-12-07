@@ -13,12 +13,12 @@ export const RUN_VIEW = Object.freeze({ planning: 'planning', plan: 'plan', map:
 
 /**
  * What a run view keeps between draws: its parts (the terminals' place stays, with them in it), and what it drew.
- * @typedef {{ run: string | null, parts: Record<string, HTMLElement>, seen: number, mode: string, folded: boolean, reading?: { run: string, back: string } }} RunViewState
- *   folded: Activity folded to its heading; reading: whose plan is open to read, and the view it was opened from
+ * @typedef {{ run: string | null, parts: Record<string, HTMLElement>, seen: number, mode: string, reading?: { run: string, back: string } }} RunViewState
+ *   reading: whose plan is open to read, and the view it was opened from
  */
 
 /** @returns {RunViewState} */
-const newView = () => ({ run: null, parts: {}, seen: 0, mode: RUN_VIEW.map, folded: true });
+const newView = () => ({ run: null, parts: {}, seen: 0, mode: RUN_VIEW.map });
 /** The main window's run page's view. */
 const pageView = newView();
 /** The views of runs each in a window of their own, by run: a run there isn't on the page too. */

@@ -10,7 +10,7 @@ import { autoAcceptHtml } from './teamaccept.js';
 import { RUN_VIEW, viewOf, viewBeforeStart } from './teamrunview.js';
 
 /** What the page does itself with a click here (besides TEAM_ACTION, which the host does). */
-export const PAGE_ACT = Object.freeze({ ownWindow: 'ownWindow', needs: 'needs', fold: 'fold' });
+export const PAGE_ACT = Object.freeze({ ownWindow: 'ownWindow', needs: 'needs' });
 /** How each run state reads in the bar. @type {Readonly<Record<string, string>>} */
 const STATE_WORD = Object.freeze({
   [RUN_STATE.planning]: 'Planning', [RUN_STATE.planReady]: 'Plan waits for you', [RUN_STATE.running]: 'Building',

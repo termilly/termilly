@@ -1,8 +1,8 @@
 /* A run's Summary view (js/teamsummary.js, research/mockups/team-finish): the summary beside where the changes go and
-   Finish the run, which then shows its steps in the same column. While it shows, it takes the room of the members and
-   Activity (they're on Map and Line). */
+   Finish the run, which then shows its steps in the same column. While it shows, it takes the room of the tasks,
+   terminals and Activity (they're on Map and Line). */
 .tm-main.tm-summary-mode .tm-viewcard { flex: 1 1 auto; border-bottom: 0; }
-.tm-main.tm-summary-mode .tm-lower { display: none; }
+.tm-main.tm-summary-mode :is(.tm-tasks, .tm-terms, .tm-activity) { display: none; }
 .tm-sum { flex: 1; min-height: 0; display: flex; }
 .tm-sum-left { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .tm-sum-main { flex: 1; min-height: 0; min-width: 0; overflow-y: auto; padding: 16px 20px 20px; scrollbar-width: thin; }

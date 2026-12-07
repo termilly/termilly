@@ -571,6 +571,45 @@ step('Tab, Enter and Space work a member\'s eye, which keeps the keyboard as the
   assert.deepEqual(await focused(), { eye: 'orchestrator', pressed: 'false' });
 });
 
+step('Enter and Space fold and open Tasks and Activity', async () => {
+  if (process.platform !== 'linux') return;
+  for (const head of ['.tm-tasks-head', '.tm-act-head']) {
+    const open = () => app.eval((t, s) => t.$(s).getAttribute('aria-expanded'), `.team-page ${head}`);
+    const was = await open();
+    await app.eval((t, s) => t.$(s).focus(), `.team-page ${head}`);
+    for (const key of ['Return', 'space']) {
+      const before = await open();
+      await app.press(key);
+      await until(open, now => now !== before, `${key} did not work ${head}`);
+    }
+    assert.equal(await open(), was);
+  }
+});
+
+step('Tasks keeps its scroll and its heading the keyboard as the run is drawn again', async () => {
+  const kept = await app.eval(async t => {
+    const { emit, EVENTS } = await t.import('store.js');
+    const { teams } = await t.import('teamstate.js');
+    const was = teams.runs.at(-1);
+    const send = (/** @type {object} */ run) => { teams.runs[teams.runs.length - 1] = run; emit(EVENTS.teams, run); };
+    const many = Array.from({ length: 30 }, (_, i) => ({ ...was.tasks[0], number: i + 1 }));
+    send({ ...was, tasks: many });
+    const head = t.$('.team-page .tm-tasks-head'), list = t.$('.team-page .tm-tlist');
+    head.focus();
+    list.scrollTop = 100;
+    const before = list.scrollTop;
+    send({ ...was, tasks: many.map(task => ({ ...task, title: 'Drawn again' })) });
+    const result = {
+      before, after: list.scrollTop, list: t.$('.team-page .tm-tlist') === list,
+      focus: head.ownerDocument.activeElement === head, drawn: list.textContent.includes('Drawn again'),
+    };
+    send(was);
+    return result;
+  });
+  assert.ok(kept.before > 0, `the list does not scroll: ${JSON.stringify(kept)}`);
+  assert.deepEqual(kept, { before: kept.before, after: kept.before, list: true, focus: true, drawn: true });
+});
+
 step('the members\' line in the sidebar goes with the Tree lines switch, as a workspace\'s does', async () => {
   /** Turns Tree lines on or off and says whether the members' line shows. @param {boolean} on */
   const lineWith = on => app.eval(async (t, on) => {
