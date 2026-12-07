@@ -324,9 +324,9 @@ button.tm-mem:hover { border-color: var(--hover-border); }
 .tm-terms.none-shown > .tm-terms-empty { display: flex; }
 .tm-terms.none-shown > .ws-layer { visibility: hidden; }
 
-/* A member's terminal on the run's page: its name, what it does, the agent view, Stop and Close; nothing that files it
-   elsewhere (tags, a note, Set aside) and no menu. */
-.pane-header.team-member :is(.pane-tags, .pane-note, .menu-btn, .prompts-btn, .note-btn, .tag-btn, .aside-btn) { display: none; }
+/* A member's terminal on the run's page: its name, what it does, the agent view and Stop; nothing that files it
+   elsewhere (tags, a note, Set aside), no menu, and no Close (js/closeterminal.js). */
+.pane-header.team-member :is(.pane-tags, .pane-note, .menu-btn, .prompts-btn, .note-btn, .tag-btn, .aside-btn, .close-btn) { display: none; }
 
 /* The Map: cards joined like an org chart by right-angled routes (js/teammap.js); a message travels as a chip. A route
    is teal while its member works, amber while it waits on you; a review is a dashed line or a bracket under the row. */

@@ -8,6 +8,7 @@ import { PAGE, HOST } from './protocol.js';
 import { send, onHost } from './host.js';
 import { state, emit, persist, wsById, tabsOf, tabTitle, isRemoteProfile, newId, GROUPS, EVENTS } from './store.js';
 import { newTab, closeTab, moveTab } from './panes.js';
+import { IN_A_RUN } from './closeterminal.js';
 import { connections, connectionError, IDENTITY } from './ssh.js';
 import { updateSettings } from './preferences.js';
 import { isProduction } from './environments.js';
@@ -96,6 +97,7 @@ function leaveTrace(what) {
 /** @param {Record<string, any>} m */
 function closeTerminal(m) {
   const tab = terminalOf(m);
+  if (tab.team) throw new Error(IN_A_RUN);
   const ws = wsById(tab.wsId);
   tab.closedBy = whoAsked(m);
   leaveTrace(`${whoAsked(m)} closed ${tabTitle(tab)} in ${ws?.name ?? ''}`);
@@ -116,7 +118,7 @@ function openWorkspace(m) {
 /** @param {Record<string, any>} m */
 function shutWorkspace(m) {
   const ws = wsById(String(m.ws ?? ''));
-  if (!ws) throw new Error(WORKSPACE_GONE);
+  if (!ws || ws.team) throw new Error(WORKSPACE_GONE);
   for (const tab of tabsOf(ws)) tab.closedBy = whoAsked(m);
   leaveTrace(`${whoAsked(m)} closed the workspace ${ws.name}`);
   closeWorkspace(ws);

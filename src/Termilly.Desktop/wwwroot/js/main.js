@@ -100,6 +100,7 @@ import { updateHeader } from './header.js';
 import './statusbar.js';
 import './planrefresh.js';
 import { beginRename } from './rename.js';
+import { closeByHand } from './closeterminal.js';
 import { TAG_BUTTON } from './tabmenu.js';
 import { openTagPicker } from './tagpicker.js';
 import { keysHtml } from './ui.js';
@@ -167,7 +168,7 @@ const changeShortcutOn = () => state.settings.changes.enabled && state.settings.
 const terminalInSight = () => (isCovered() ? null : focusedTab());
 
 /** @param {Tab | null} tab */
-const closeIfAny = tab => { if (tab) closeTab(tab); };
+const closeIfAny = tab => { if (tab) closeByHand(tab); };
 /** @param {Tab | null} tab */
 const renameIfAny = tab => { if (tab) beginRename(tab); };
 /**
