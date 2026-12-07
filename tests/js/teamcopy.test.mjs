@@ -88,3 +88,16 @@ test('a copy that could not be written leaves your changes on the built-in team'
   assert.deepEqual([again.name, again.asks.goal], ['Full team (yours)', false]);
   assert.notEqual(again.id, id);
 });
+
+test('Save clicked again before the copy is written sends nothing more', async () => {
+  for (const error of ['the disk is full', null]) {
+    show([FULL]);
+    await change();
+    const { id } = await save();
+    await save();
+    assert.equal(written().length, 1);
+    receiveFromHost({ type: 'team:done', requestId: sentToHost.find(m => m.team).requestId, error });
+    await new Promise(r => setImmediate(r));
+    assert.deepEqual([form.editedId(), form.hasChanges()], error ? ['full', true] : [id, false]);
+  }
+});

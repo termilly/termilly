@@ -262,9 +262,13 @@ export function inputForm(target) {
   else if (target.dataset.tmNum) editing[/** @type {'buildersAtOnce' | 'costLimit' | 'sleepAfterMinutes'} */ (target.dataset.tmNum)] = Math.max(0, Number(value) || 0);
 }
 
+/** Copies of built-in teams being written, by id. @type {Set<string>} */
+const copying = new Set();
+
 /** Saves the team shown. A changed built-in one is saved as your copy, shown in its place; unchanged, nothing is written (false). */
 function save() {
-  if (!editing) return false;
+  // A copy still being written isn't sent again: a first write that failed would undo a second that worked.
+  if (!editing || copying.has(editing.id)) return false;
   editing.buildersAtOnce = Math.max(1, editing.buildersAtOnce);
   const from = teams.list.find(t => t.id === editing?.id);
   const builtIn = from?.builtIn ? from : null;
@@ -276,12 +280,14 @@ function save() {
   if (builtIn) {
     editing = copyOfBuiltIn(editing, builtIn, teams.list, newId(TEAM_ID));
     moveInstructions(editing.id);
+    copying.add(editing.id);
   }
   const { id, name } = editing;
   const change = from && !builtIn ? TEAM_CHANGE.saved : TEAM_CHANGE.added;
   // Not waited for, so the form draws now. Once written, the teams are read again as when nothing is left to save.
   const answered = draft.saving();
   void noteTeamChange(saveTeam({ ...editing, builtIn: false }), change, name, NOTES).then(written => {
+    copying.delete(id);
     const reread = answered(written);
     const undone = !written && builtIn !== null;
     if (undone) backToBuiltIn(builtIn, id, name, typedName);
