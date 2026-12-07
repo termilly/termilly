@@ -34,5 +34,8 @@
 .tm-act-links { display: inline-flex; gap: 10px; margin-left: 4px; }
 .tm-act-links .link-btn { font-size: inherit; }
 .tm-bar-auto { margin-right: 4px; white-space: nowrap; }
+/* Beside a docked tool the bar is narrow: the switch alone stays, so Close for now and the own window button fit. */
+.tm-bar-row { container-type: inline-size; }
+@container (max-width: 640px) { .tm-bar-auto .tm-auto-label { display: none; } }
 .inbox-team-sub { display: block; margin-top: 2px; color: var(--muted); font-size: 12px; }
 .inbox-team-auto { flex-basis: 100%; margin-top: 4px; }

@@ -39,7 +39,7 @@ export const canAutoAccept = run => BUILDS.includes(run.state) && !run.summary &
  * @param {{ label: string, cls: string, act: (action: string) => string }} look act: the click's attributes where it is
  */
 export const autoAcceptHtml = (run, { label, cls, act }) => (canAutoAccept(run)
-  ? `<button class="tm-check-line ${cls}" role="switch" aria-checked="${!!run.autoAccept}" ${act(run.autoAccept ? TEAM_ACTION.noAutoAccept : TEAM_ACTION.autoAccept)}><span class="switch"><span></span></span>${label}</button>` : '');
+  ? `<button class="tm-check-line ${cls}" aria-label="${label}" title="${label}" role="switch" aria-checked="${!!run.autoAccept}" ${act(run.autoAccept ? TEAM_ACTION.noAutoAccept : TEAM_ACTION.autoAccept)}><span class="switch"><span></span></span><span class="tm-auto-label">${label}</span></button>` : '');
 
 /** What your card on the Map says needs you. @param {TeamRun} run */
 export function youText(run) {

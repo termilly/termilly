@@ -115,6 +115,22 @@ step('the Orchestrator\'s terminal fills the page under one line, and the goal c
   await shots('planning-terminal');
 });
 
+step('in a window of its own the planning page is the same, the terminal with it, and it comes back', async () => {
+  const away = () => app.eval(t => t.$('.team-page')?.ownerDocument.body.classList.contains('detached-window') ?? false);
+  await app.click(`${PAGE} [data-tm="ownWindow"]`);
+  await until(away, 'the page did not go out into its window');
+  await app.waitFor(`${PAGE} .tm-terms .pane .xterm`);
+  await press('Show the whole goal');
+  await app.waitFor(`${PAGE} .tm-wait-goal h2`, { text: 'Why' });
+  assert.deepEqual(await showing(['.tm-wait-spin', '.tm-terms', '.tm-strip']), [true, false, false]);
+  await app.screenshot('planning-own-window');
+  await press("Show the Orchestrator's terminal");
+  await app.waitFor(`${PAGE} .tm-terms .pane .xterm`);
+  await app.click(`${PAGE} .window-controls button[title="Back to the main window"]`);
+  await until(async () => !(await away()), 'the page did not come back');
+  await app.waitFor(`${PAGE} .tm-terms .pane .xterm`);
+});
+
 step('the plan comes in short, its whole texts in boxes that scroll, and the terminal is hidden again', async () => {
   await writeFile(path.join(repo, '.git', 'plan-now'), '');
   await app.waitFor(`${PAGE} .tm-plan .tm-fold`, WAIT);
@@ -140,10 +156,17 @@ step('a task that waits has its card over the Map, and View changes opens everyt
   assert.equal(await app.eval(t => t.$('.team-page .tm-bar-auto').getAttribute('aria-checked')), 'false');
   await app.eval(async t => { const { emit, EVENTS } = await t.import('store.js'); emit(EVENTS.openInbox, { teams: true }); });
   await app.waitFor('.inbox-panel .inbox-team-sub', { text: 'Reviewer approved · 1 file, +1 −0 · merges into the team branch' });
+  // Beside the docked notifications the page is at its narrowest: every button of its bar still shows whole.
+  const past = await app.eval(t => {
+    const right = t.$('.team-page .tm-top').getBoundingClientRect().right;
+    return t.$$('.team-page .tm-bar-row button').filter(b => b.getBoundingClientRect().right > right).map(b => b.textContent.trim() || b.title);
+  });
+  assert.deepEqual(past, [], 'buttons run past the bar');
   await shots('accept');
   await press('View changes');
   await app.waitFor('.gw-commit-subject', { text: '#1 Write task one' });
   await app.waitFor('.gw-commit-files .gw-file', { text: 'task-1.txt' });
+  await app.waitFor('.git-win', { text: 'task 1, round 1' });
   await app.screenshot('changes');
   await app.eval(async t => (await t.import('gitwindow.js')).closeGitWindow());
 });
