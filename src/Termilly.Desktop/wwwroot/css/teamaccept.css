@@ -2,13 +2,13 @@
    in the run's bar and the notification center, and the line a task accepted by itself leaves. */
 .tm-asks:has(> .tm-accept) { max-height: 62%; }
 .tm-accept { flex: none; margin: 2px 12px; padding: 14px 16px; border: 1px solid var(--attention); border-radius: var(--radius); background: var(--raised); }
-.tm-acc-head { display: flex; align-items: baseline; gap: 8px; color: var(--text-strong); font-size: 14px; }
+.tm-acc-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; color: var(--text-strong); font-size: 14px; }
 .tm-acc-head b { min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
 .tm-acc-k { flex: none; padding: 0 7px; border-radius: 999px; background: var(--attention); color: var(--on-attention); font-size: 11px; font-weight: 600; line-height: 1.6; }
 .tm-acc-what { display: -webkit-box; margin-top: 6px; overflow: hidden; color: var(--text); font-size: 13px; line-height: 1.5; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .tm-acc-not { margin-top: 6px; color: var(--danger-text); font-size: 12.5px; overflow-wrap: anywhere; }
 .tm-acc-facts { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: 10px; color: var(--muted); font-size: 12.5px; }
-.tm-acc-facts > span { display: inline-flex; align-items: center; gap: 6px; }
+.tm-acc-facts > span { display: inline-flex; align-items: center; gap: 6px; min-width: 0; overflow-wrap: anywhere; }
 .tm-acc-facts b { color: var(--text); font-weight: 600; }
 .tm-acc-facts .ok { color: var(--ok); }
 :is(.tm-accept, .tm-accepted) .ic { flex: none; }
@@ -24,7 +24,7 @@
 .tm-acc-means { margin-top: 10px; color: var(--muted); font-size: 12.5px; }
 .tm-acc-means b { color: var(--text); font-weight: 500; overflow-wrap: anywhere; }
 .tm-acc-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--border); }
-.tm-acc-btns { display: flex; gap: 8px; margin-left: auto; }
+.tm-acc-btns { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-left: auto; }
 .tm-accepted-list { display: flex; flex: none; flex-direction: column; gap: 6px; max-height: 118px; margin: 2px 12px; overflow-y: auto; scrollbar-width: thin; }
 /* With a card over them they scroll with it, not in a box of their own inside the asks' one. */
 .tm-asks:has(> :is(.tm-accept, .tm-ask)) > .tm-accepted-list { max-height: none; }

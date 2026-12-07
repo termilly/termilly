@@ -11,6 +11,8 @@ import { TEAM_PART, TEAM_LEAST, resizedHeights, fittedHeights, mostAsks, savedSi
 
 /** Activity's class while it's folded. */
 export const FOLDED_CLASS = 'folded';
+/** The page's class while it's too short for every part's least. */
+const SHORT_CLASS = 'tm-short';
 /** How far an arrow key moves an edge, in px. */
 const STEP_PX = 16;
 /** Which way a key moves an edge: -1 is up. @type {Readonly<Record<string, number>>} */
@@ -132,6 +134,8 @@ function apply(p) {
   fitAsks(p, sizing.sizing);
   const open = isOpen(p);
   const fitted = sizing.sizing ? fittedHeights(wanted(sizing), { room: roomOf(p), ...shownParts(p) }) : {};
+  // Squeezed, the parts can be taller than the page together: it scrolls to them.
+  p.main.classList.toggle(SHORT_CLASS, fitted.map !== undefined);
   setHeight(p.card, fitted.map === undefined ? undefined : fitted.map + p.goal.offsetHeight);
   // The stylesheet lets parts at their usual height go lower, for a page too short for every least (then fitted has the
   // Map's height too). With room for them, they keep them.

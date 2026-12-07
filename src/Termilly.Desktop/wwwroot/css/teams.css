@@ -299,11 +299,10 @@ body.detached-window > .team-page { position: static; border: 0; border-radius: 
 .tm-goal { display: flex; flex: none; gap: 14px; align-items: baseline; padding: 12px 16px; }
 .tm-goal:empty { display: none; }
 /* In a very short window the goal's line gives up its air, so the headings under it stay in view. */
-@media (max-height: 300px) {
-  .tm-goal { padding-block: 3px; }
-  /* Shorter than even the headings need, the page scrolls: nothing is out of reach. */
-  .tm-main { overflow-y: auto; }
-}
+@media (max-height: 300px) { .tm-goal { padding-block: 3px; } }
+/* Too short for every part's least (js/teamresize.js): where they can't all be seen at once, the page scrolls. */
+.tm-main.tm-short { overflow-y: auto; }
+.tm-main.tm-short > * { flex-shrink: 0; }
 .tm-goal-text { flex: 1; min-width: 0; overflow: hidden; color: var(--text); font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
 .tm-goal > .link-btn { flex: none; }
 .tm-terms { position: relative; flex: 1 1 0; min-width: 0; min-height: min(120px, 16%); margin: 6px; display: flex; overflow: hidden; }

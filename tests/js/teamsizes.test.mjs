@@ -80,16 +80,16 @@ test('Tasks at its usual height keeps what it was left with', () => {
 
 test('too little room with usual heights: every visible part gets one', () => {
   assert.deepEqual(fittedHeights({}, page(400)), {});
-  assert.deepEqual(fittedHeights({}, page(150)), { activity: 90, tasks: 60, map: 0 });
-  assert.deepEqual(fittedHeights({}, page(360, { terminal: true })), { activity: 90, tasks: 110, terminal: 120, map: 40 });
-  assert.deepEqual(fittedHeights({}, page(250, { terminal: true, tasksOpen: false })), { activity: 90, terminal: 120, map: 40 });
+  assert.deepEqual(fittedHeights({}, page(150)), { activity: 42, tasks: 36, map: 72 });
+  assert.deepEqual(fittedHeights({}, page(360, { terminal: true })), { activity: 90, tasks: 110, terminal: 88, map: 72 });
+  assert.deepEqual(fittedHeights({}, page(250, { terminal: true, tasksOpen: false })), { activity: 90, terminal: 88, map: 72 });
 });
 
-test('too little room: Tasks gives way before Activity, nothing below 0', () => {
+test('too little room: Tasks gives way before Activity, nothing below what keeps it in reach', () => {
   const wanted = { tasks: 300, activity: 200 };
   assert.deepEqual(fittedHeights(wanted, page(300)), { tasks: 110, activity: 90, map: 100 });
-  assert.deepEqual(fittedHeights(wanted, page(150)), { tasks: 60, activity: 90, map: 0 });
-  assert.deepEqual(fittedHeights(wanted, page(-20)), { tasks: 0, activity: 0, map: 0 });
+  assert.deepEqual(fittedHeights(wanted, page(150)), { tasks: 36, activity: 42, map: 72 });
+  assert.deepEqual(fittedHeights(wanted, page(-20)), { tasks: 36, activity: 37, map: 72 });
 });
 
 test('heights are kept, and double-click forgets one', () => {
@@ -132,11 +132,15 @@ test('the asks over the Map leave the parts under them their least', () => {
 test('short of that, the asks keep enough to read, and less when the headings need the room', () => {
   const parts = { terminal: false, tasksOpen: true, activityOpen: true };
   assert.equal(mostAsks(400, parts), 110);
-  assert.equal(mostAsks(150, parts), 150 - 73);
-  assert.equal(mostAsks(50, parts), 0);
+  assert.equal(mostAsks(240, parts), 240 - 145);
+  assert.equal(mostAsks(50, parts), 72);
 });
 
-test('a squeezed open part keeps its heading while there is room for it', () => {
+test('in no room at all, every visible part stays in reach: the page scrolls to it', () => {
   const heights = fittedHeights({}, { room: 80, terminal: true, tasksOpen: true, activityOpen: true });
-  assert.deepEqual(heights, { activity: 44, tasks: 36, terminal: 0, map: 0 });
+  assert.deepEqual(heights, { activity: 37, tasks: 36, terminal: 72, map: 72 });
+  // The 240 px window with a card over folded parts: the Map and the terminal don't vanish under it.
+  const folded = { terminal: true, tasksOpen: false, activityOpen: false };
+  assert.equal(mostAsks(46, folded), 72);
+  assert.deepEqual(fittedHeights({}, { room: 0, ...folded }), { terminal: 72, map: 72 });
 });
