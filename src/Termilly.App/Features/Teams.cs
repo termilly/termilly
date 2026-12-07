@@ -33,7 +33,7 @@ internal sealed class TeamAgentListener(TeamEngine engine) : IAgentListener
 /// Agent teams' page messages: teams saved and deleted, runs started, what you do in them, and the members'
 /// terminals opening and closing. A tick every half minute moves questions to you, reminds and puts idle members to sleep.
 /// </summary>
-internal sealed class TeamsHandler(PageChannel page, TeamEngine engine, ITeamDefinitions teams) : IMessageHandler, IStartable, IDisposable
+internal sealed class TeamsHandler(PageChannel page, TeamEngine engine, ITeamDefinitions teams, TeamDefaults defaults) : IMessageHandler, IStartable, IDisposable
 {
     private static readonly TimeSpan TickEvery = TimeSpan.FromSeconds(30);
     /// <summary>Why a save with no team in it wasn't written.</summary>
@@ -76,7 +76,7 @@ internal sealed class TeamsHandler(PageChannel page, TeamEngine engine, ITeamDef
         router.On<FromPage.TeamMemberClosed>(m => engine.PaneClosed(m.Pane));
     }
 
-    private void SendState() => page.Post(new ToPage.TeamsState(engine.Teams(), engine.Runs()));
+    private void SendState() => page.Post(new ToPage.TeamsState(engine.Teams(), engine.Runs(), defaults.ForPage()));
 
     /// <summary>
     /// A team saved or deleted: the page gets the teams as they are, then whether the write went through, so it says

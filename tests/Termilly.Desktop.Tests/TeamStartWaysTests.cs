@@ -108,7 +108,7 @@ public sealed class TeamStartWaysTests
     {
         var teams = new Teams();
         _engine = new TeamEngine(teams, _runs, new Terminals(), new Git(), _quiet, _quiet, TimeProvider.System, null!, _quiet, new TeamFiles(), TeamDefaults.Ours);
-        new TeamsHandler(new PageChannel(_sink), _engine, teams).Register(_router);
+        new TeamsHandler(new PageChannel(_sink), _engine, teams, TeamDefaults.Ours).Register(_router);
     }
 
     private void Page(object message) => _router.Dispatch(JsonSerializer.SerializeToElement(message, PageChannel.Json), null);

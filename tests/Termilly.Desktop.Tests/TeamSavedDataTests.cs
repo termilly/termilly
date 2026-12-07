@@ -58,7 +58,7 @@ public sealed class TeamSavedDataTests : IDisposable
         var path = Path.Combine(_dir, TeamDefinitionsFile.FileName);
         File.WriteAllText(path, TeamsJson);
 
-        var teams = new TeamDefinitionsFile(path).All();
+        var teams = new TeamDefinitionsFile(path, TeamDefaults.Ours).All();
 
         // The changed built-in team in its place, the untouched one from code, the deleted one gone, then your own.
         Assert.Equal([BuiltInTeams.FullId, BuiltInTeams.BuildReviewId, "mine"], teams.Select(t => t.Id));

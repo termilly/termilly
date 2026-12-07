@@ -108,7 +108,7 @@ internal static partial class FromPage
 
 internal static partial class ToPage
 {
-    internal sealed record TeamsState(IReadOnlyList<TeamDefinition> Teams, IReadOnlyList<TeamRun> Runs) : IHostMessage
+    internal sealed record TeamsState(IReadOnlyList<TeamDefinition> Teams, IReadOnlyList<TeamRun> Runs, IReadOnlyList<RoleTexts> Roles) : IHostMessage
     {
         public static string Type => "teams:state";
     }

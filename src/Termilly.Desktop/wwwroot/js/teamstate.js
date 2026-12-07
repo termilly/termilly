@@ -19,10 +19,12 @@ import { runHolding, runHoldingTask } from './todolock.js';
  * @typedef {{ changes: string, removeWorktrees: boolean, deleteBranches: boolean, tickTodo: boolean, saveSummary: boolean }} FinishChoice
  * @typedef {{ kind: string, state: string, text: string, detail: string }} FinishStep
  * @typedef {{ steps: FinishStep[], ended: boolean, undone: boolean, mergeCommit: string | null, pullRequestUrl?: string | null }} RunFinish
- * @typedef {{ role: string, agent: string, model: string, starts: string }} TeamMemberSpec
+ * @typedef {{ role: string, agent: string, model: string, starts: string, instructions?: string | null, defaultVersion?: number | null }} TeamMemberSpec
+ * @typedef {{ version: number, release: string, text: string }} RoleDefault
+ * @typedef {{ role: string, current: RoleDefault, earlier: RoleDefault[], termilly: string }} RoleTexts
  * @typedef {{ plan: boolean, land: boolean, goal: boolean }} TeamAsks
  * @typedef {{ id: string, name: string, members: TeamMemberSpec[], asks: TeamAsks, buildersAtOnce: number, costLimit: number,
- *   sleepAfterMinutes: number, builtIn?: boolean }} TeamDefinition
+ *   sleepAfterMinutes: number, builtIn?: boolean, houseRules?: string }} TeamDefinition
  * @typedef {{ question: string, choices: string[], recommended: string, answer: string | null }} PlanQuestion
  * @typedef {{ number: number, title: string, details: string, doneWhen?: string, files?: string[], role: string, after: number[], state: string, member: string | null,
  *   folder: string | null, branch: string | null, commit: string | null, summary: string | null, findings: string | null,
@@ -45,6 +47,7 @@ import { runHolding, runHoldingTask } from './todolock.js';
 export const teams = {
   /** @type {TeamDefinition[]} */ list: [],
   /** @type {TeamRun[]} */ runs: [],
+  /** Per role: our default instructions and Termilly's part of the brief (Teams/TeamDefaults.cs). @type {RoleTexts[]} */ roles: [],
   loaded: false,
 };
 
@@ -156,6 +159,7 @@ on(EVENTS.workspaces, () => { if (teams.loaded) teams.runs.forEach(keepWorkspace
 onHost(HOST.teamsState, m => {
   teams.list = /** @type {TeamDefinition[]} */ (m.teams);
   teams.runs = /** @type {TeamRun[]} */ (m.runs);
+  teams.roles = /** @type {RoleTexts[]} */ (m.roles);
   teams.loaded = true;
   teams.runs.forEach(keepWorkspace);
   emit(EVENTS.teams);

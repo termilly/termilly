@@ -24,16 +24,34 @@ internal static class TeamBriefs
             var ours = defaults.Latest(member.Role);
             own = ours.Version > TeamDefaults.InBriefVersion ? ours.Text : null;
         }
-        var edited = own is not null;
-        var termilly = (member.Role, task) switch
-        {
-            (TeamRoles.Reviewer, { } t) => Reviewer(run, t, edited),
-            (TeamRoles.Designer, { } t) => Designer(run, t, edited),
-            (TeamRoles.Builder, { } t) => Builder(run, t, edited),
-            _ => Orchestrator(run, edited),
-        };
+        var termilly = Part(member.Role, run, task, edited: own is not null);
         return string.Join(Environment.NewLine, new[] { run.Team.HouseRules, own, termilly }.Where(part => !string.IsNullOrWhiteSpace(part)));
     }
+
+    /// <summary>
+    /// Termilly's part of a role's brief as the instructions editor shows it, read only: the same text a member with
+    /// your instructions gets, with words in place of what differs from run to run.
+    /// </summary>
+    public static string TermillyPart(string role)
+    {
+        var run = new TeamRun
+        {
+            Team = new TeamDefinition("", "the team's name", [], new TeamAsks(), 0, 0, 0),
+            Goal = "the run's goal",
+            Folder = "the run's folder",
+        };
+        var task = new RunTask { Title = "the task", Branch = "the branch", Commit = "the commit", Summary = "the builder's summary" };
+        // A task's number is an int, so the one no task has is put into words afterwards.
+        return Part(role, run, task, edited: true).Replace($"#{task.Number}", "#N", StringComparison.Ordinal);
+    }
+
+    private static string Part(string role, TeamRun run, RunTask? task, bool edited) => (role, task) switch
+    {
+        (TeamRoles.Reviewer, { } t) => Reviewer(run, t, edited),
+        (TeamRoles.Designer, { } t) => Designer(run, t, edited),
+        (TeamRoles.Builder, { } t) => Builder(run, t, edited),
+        _ => Orchestrator(run, edited),
+    };
 
     public static string Orchestrator(TeamRun run, bool edited = false)
     {

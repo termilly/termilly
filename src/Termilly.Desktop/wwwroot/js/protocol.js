@@ -782,7 +782,7 @@ export const HOST = Object.freeze({
 /** @typedef {{ run: any }} Host_teamRun */
 /** @typedef {{ requestId: string, run: string|null, error: string|null }} Host_teamStarted */
 /** @typedef {{ pane: string, text: string }} Host_teamType */
-/** @typedef {{ teams: Array<any>, runs: Array<any> }} Host_teamsState */
+/** @typedef {{ teams: Array<any>, runs: Array<any>, roles: Array<any> }} Host_teamsState */
 /** @typedef {{ id: string, code: string }} Host_testEval */
 /** @typedef {{ id: string, data: string }} Host_tmuxData */
 /** @typedef {{ id: string, code: number }} Host_tmuxExit_0 */

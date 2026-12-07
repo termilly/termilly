@@ -71,7 +71,7 @@ internal static class Composition
         .AddStartable<ActivityWatcher>()
         .AddStartable<HistoryWatch>()
         // Agent teams: teams, runs, and the engine that follows their members' agents.
-        .AddSingleton<ITeamDefinitions>(_ => new TeamDefinitionsFile(Path.Combine(AppPaths.DataDirectory, TeamDefinitionsFile.FileName)))
+        .AddSingleton<ITeamDefinitions>(p => new TeamDefinitionsFile(Path.Combine(AppPaths.DataDirectory, TeamDefinitionsFile.FileName), p.GetRequiredService<TeamDefaults>()))
         .AddSingleton<ISavedGoals>(_ => new SavedGoalsFile(Path.Combine(AppPaths.DataDirectory, SavedGoalsFile.FileName)))
         .AddSingleton<ITeamRuns, TeamRunsFile>()
         .AddSingleton<TeamPageBridge>()

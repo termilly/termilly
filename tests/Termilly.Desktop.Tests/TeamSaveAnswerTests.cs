@@ -25,9 +25,9 @@ public sealed class TeamSaveAnswerTests : IDisposable
     /// <summary>The handler over teams.json at <paramref name="path"/>; a run's parts aren't reached by saves and deletes.</summary>
     private void Start(string path)
     {
-        var teams = new TeamDefinitionsFile(path);
+        var teams = new TeamDefinitionsFile(path, TeamDefaults.Ours);
         var engine = new TeamEngine(teams, new NoRuns(), null!, null!, null!, null!, TimeProvider.System, null!, null!, null!, TeamDefaults.Ours);
-        new TeamsHandler(new PageChannel(_sink), engine, teams).Register(_router);
+        new TeamsHandler(new PageChannel(_sink), engine, teams, TeamDefaults.Ours).Register(_router);
     }
 
     /// <summary>A teams.json that can't be written: its folder is a file.</summary>
@@ -66,6 +66,26 @@ public sealed class TeamSaveAnswerTests : IDisposable
 
         Assert.Null(Answer());
         Assert.Contains("t-docs", File.ReadAllText(path));
+    }
+
+    [Fact]
+    public void The_pages_teams_come_with_each_roles_texts_and_default_instructions_are_saved_as_ours()
+    {
+        var path = Path.Combine(_dir, TeamDefinitionsFile.FileName);
+        Start(path);
+        var ours = TeamDefaults.Ours.Latest(TeamRoles.Builder).Text;
+        var team = new TeamDefinition("t-docs", "Docs", [new(TeamRoles.Builder, TeamAgents.Claude, "", TeamStarts.PerTask, ours, 1)], new TeamAsks(), 1, 0, 0);
+
+        Page(new { type = FromPage.TeamSave.Type, requestId = RequestId, team });
+
+        Assert.DoesNotContain(ours, File.ReadAllText(path));
+        var state = _sink.Sent.Select(json => JsonElement.Parse(json))
+            .Single(m => m.GetProperty(HostMessage.TypeProperty).GetString() == ToPage.TeamsState.Type);
+        var builder = state.GetProperty("roles").EnumerateArray().Single(r => r.GetProperty("role").GetString() == TeamRoles.Builder);
+        Assert.Equal(ours, builder.GetProperty("current").GetProperty("text").GetString());
+        Assert.Equal(1, builder.GetProperty("current").GetProperty("version").GetInt32());
+        Assert.Equal(0, builder.GetProperty("earlier").GetArrayLength());
+        Assert.Equal(TeamBriefs.TermillyPart(TeamRoles.Builder), builder.GetProperty("termilly").GetString());
     }
 
     [Fact]
