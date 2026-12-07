@@ -140,22 +140,44 @@ public sealed partial class TeamEngineTests
     [Theory]
     [InlineData("It doesn't merge into the team branch")]
     [InlineData("The check \"npm test\" failed after merging it")]
-    public void What_did_not_go_in_by_itself_goes_back_to_its_builder_then_asks_you(string why)
+    public void What_did_not_go_in_by_itself_asks_you_at_once_with_why(string why)
     {
         var run = AutoRun();
         _git.Next = new LandOutcome(false, why);
 
         Build(run, 1, "aaaaaaa");
 
-        Assert.Equal((TeamTaskStates.Working, why), (run.Tasks[0].State, run.Tasks[0].NotByItself));
-        _git.Next = Merged;
-        Build(run, 1, "bbbbbbb");
-        Assert.NotNull(Card(run, 1));
-        Assert.Equal(["aaaaaaa"], _git.Landed);
-        Assert.True(run.AutoAccept);
+        var task = run.Tasks[0];
+        Assert.Contains(run.Members, m => m.Role == TeamRoles.Builder && m.Task == 1); // its builder is still there
+        Assert.Equal((TeamTaskStates.Approved, why, false), (task.State, task.NotByItself, task.AcceptedByItself));
+        Assert.Contains(why, Card(run, 1)!.Text, StringComparison.Ordinal);
+        Assert.Equal(_git.Work, task.Work);
 
-        Build(run, 3, "ccccccc"); // the others still go in by themselves
+        _git.Next = Merged;
+        Build(run, 3, "ccccccc"); // the others still go in by themselves, and this one isn't tried again
         Assert.Equal(TeamTaskStates.Landed, run.Tasks[2].State);
+        Assert.Equal(["aaaaaaa", "ccccccc"], _git.Landed);
+
+        _engine.SendBack(run.Id, 1, "Settle it");
+        Assert.Equal(TeamTaskStates.Working, task.State);
+        Assert.Contains("Settle it", task.Findings, StringComparison.Ordinal);
+        Assert.Contains(why, task.Findings, StringComparison.Ordinal);
+        Build(run, 1, "bbbbbbb"); // new work: Auto accept may take it in
+        Assert.Equal(TeamTaskStates.Landed, task.State);
+    }
+
+    [Theory]
+    [InlineData("It doesn't merge into the team branch")]
+    [InlineData("The check \"npm test\" failed after merging it")]
+    public async Task What_you_accept_and_does_not_go_in_goes_back_to_its_builder(string why)
+    {
+        var run = Approved();
+        _git.Next = new LandOutcome(false, why);
+
+        await _engine.LandAsync(run.Id, 1);
+
+        Assert.Equal((TeamTaskStates.Working, why), (run.Tasks[0].State, run.Tasks[0].Findings));
+        Assert.Null(Card(run, 1));
     }
 
     [Fact]

@@ -50,6 +50,9 @@ export function youText(run) {
 /** @param {number} rounds how many times the Reviewer sent it back */
 const roundsText = rounds => (rounds ? `, after ${rounds === 1 ? 'one round' : `${rounds} rounds`} of notes` : '');
 
+/** Why a task didn't go in, its first line (a check's output follows it). @param {string} why */
+const notInText = why => `It didn't go in: ${why.split('\n')[0]}`;
+
 /** Who built it, what the Reviewer said, the check. @param {TeamRun} run @param {RunTask} t */
 function factsHtml(run, t) {
   const builder = t.builtBy ?? run.members.find(m => m.id === t.member)?.name;
@@ -82,15 +85,15 @@ export function acceptCardHtml(run, item, back) {
   const field = back === null ? '' : `<div class="tm-reply tm-acc-back"><input class="field" data-tm-text="${id}" placeholder="What should change" value="${escapeHtml(back)}">${act(TEAM_ACTION.sendBack, 'Send')}</div>`;
   return `<div class="tm-accept"><div class="tm-acc-head"><span class="tm-acc-k">Ready to accept</span><span class="tm-tnum">#${t.number}</span><b>${escapeHtml(t.title)}</b></div>
     ${t.summary ? `<div class="tm-acc-what" title="${escapeHtml(t.summary)}">${escapeHtml(t.summary)}</div>` : ''}
-    ${t.notByItself ? `<div class="tm-acc-not">It didn't go in before: ${escapeHtml(t.notByItself.split('\n')[0])}</div>` : ''}
+    ${t.notByItself ? `<div class="tm-acc-not">${escapeHtml(notInText(t.notByItself))}</div>` : ''}
     ${factsHtml(run, t)}${filesHtml(t.work)}
     <div class="tm-acc-means">Accepting merges #${t.number} into <b>${escapeHtml(run.teamBranch)}</b>. Nothing is pushed, and your branch isn't touched until you finish the run.</div>
     <div class="tm-acc-foot">${field}<span class="tm-acc-btns">${act(ACCEPT_ACT.changes, VIEW_CHANGES)}${act(ACCEPT_ACT.writeBack, 'Send back')}${act(TEAM_ACTION.land, `Accept #${t.number}`, ' primary')}</span></div></div>`;
 }
 
-/** The same in one line, for the notification center. @param {TeamRun} run @param {RunTask} t */
+/** The same in one line, for the notification center; why it didn't go in comes first. @param {TeamRun} run @param {RunTask} t */
 export const acceptShort = (run, t) =>
-  [hasReviewer(run) ? 'Reviewer approved' : NO_REVIEWER, t.work ? changesText(t.work.total) : '', 'merges into the team branch'].filter(Boolean).join(' · ');
+  [t.notByItself ? notInText(t.notByItself) : '', hasReviewer(run) ? 'Reviewer approved' : NO_REVIEWER, t.work ? changesText(t.work.total) : '', 'merges into the team branch'].filter(Boolean).join(' · ');
 
 /** Whether an accept can be undone: the last one in, with nothing on its way in after it. @param {TeamRun} run @param {RunTask} t */
 export const canUndo = (run, t) => BUILDS.includes(run.state) && !run.resolve && !!t.merge && run.accepted?.at(-1) === t.number

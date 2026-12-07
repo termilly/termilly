@@ -26,7 +26,10 @@ internal sealed partial class TeamEngine
     private void AskToAccept(TeamRun run, RunTask task)
     {
         task.Work = Try(() => git.WorkOf(run.LandingFolder, run.TeamBranch, task.Commit!));
-        Ask(run, InboxKinds.Land, task.Number, Find(run, TeamRoles.Reviewer)?.Id ?? TeamParties.Termilly, $"#{task.Number} {task.Title} is approved. Accept it into the team branch?");
+        var text = task.NotByItself is { } why
+            ? $"#{task.Number} {task.Title} didn't go into the team branch: {why}"
+            : $"#{task.Number} {task.Title} is approved. Accept it into the team branch?";
+        Ask(run, InboxKinds.Land, task.Number, Find(run, TeamRoles.Reviewer)?.Id ?? TeamParties.Termilly, text);
     }
 
     /// <summary>Whether Auto accept takes the task in: not mock-ups (you pick one), nor a task it tried that didn't go in.</summary>
@@ -113,8 +116,9 @@ internal sealed partial class TeamEngine
             // Its accept was undone, so its builder and folder are gone. Git first: if it fails, the task still waits for you.
             task.Folder = git.ReopenTaskWorktree(run.Folder, task.Branch!);
         }
-        TaskFlow.SendBack(task, what);
-        task.Work = null;
+        // Its builder hears why it didn't go in too; what it reports next is new work, which Auto accept may take in.
+        TaskFlow.SendBack(task, task.NotByItself is { } why ? $"{what.Trim()} (It didn't go into the team branch: {why})" : what);
+        (task.Work, task.NotByItself) = (null, null);
         Close(run, InboxKinds.Land, number, $"Sent back: {task.Findings}");
         Say(run, TeamParties.You, builder?.Id ?? TeamParties.Termilly, MessageKinds.SendBack, $"#{number}: {task.Findings}");
         if (builder is not null)

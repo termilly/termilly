@@ -70,7 +70,7 @@ internal sealed record RunTask
     public List<string> UndoneMerges { get; init; } = [];
     /// <summary>Auto accept took it in, not you: the run's page says so, with Undo.</summary>
     public bool AcceptedByItself { get; set; }
-    /// <summary>Why it didn't go in (it didn't merge, or the check failed), when Auto accept tried or its builder is gone: it waits for you then.</summary>
+    /// <summary>Why it didn't go in (it didn't merge, or the check failed), when Auto accept tried or its builder is gone: it waits for you, until it's sent back.</summary>
     public string? NotByItself { get; set; }
     /// <summary>Its merge on the team branch, for View changes and Undo.</summary>
     public TaskMerge? Merge { get; set; }

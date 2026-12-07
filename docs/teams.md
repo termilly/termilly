@@ -32,7 +32,7 @@ workspace; a run gives it a goal and a git repository, in the workspace it's sta
 - **Accepting a task**: an approved task has a card over the Map (and in the notification center) with what it changed,
   who built and approved it, its files, View changes, Send back and Accept. The check runs on the merge, so a task that
   waits has no result yet. **Auto accept** is the run's own switch, off when it starts: on, each approved task goes in by
-  itself. One that doesn't merge or fails the check goes back to its builder and waits for you the next time. A task
+  itself. One that doesn't merge or fails the check waits for you at once, with why: accept it again or send it back. A task
   accepted by itself can be undone while no other was accepted after it: its merge is taken out, Auto accept turns off
   and the task waits for you again. A task built on an undone one can only be accepted after it. A team that doesn't ask
   before accepting (Settings › Teams) has no switch.

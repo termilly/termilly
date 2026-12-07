@@ -147,7 +147,7 @@ internal sealed partial class TeamEngine
             PauseStuck(run, task, outcome.Why);
         }
         var builder = run.Members.FirstOrDefault(m => m.Task == task.Number && m.Role != TeamRoles.Reviewer);
-        if (!outcome.Ok && builder is null)
+        if (!outcome.Ok && (builder is null || task.AcceptedByItself))
         {
             AskAgain(run, task, outcome.Why);
             return;
@@ -190,19 +190,19 @@ internal sealed partial class TeamEngine
         }
     }
 
-    /// <summary>It didn't merge, or the check failed: back to its builder with why. Auto accept doesn't try it again: it asks you then.</summary>
+    /// <summary>You accepted it, and it didn't merge or the check failed: back to its builder with why.</summary>
     private void DidNotGoIn(TeamRun run, RunTask task, RunMember builder, string why)
     {
-        if (task.AcceptedByItself)
-        {
-            (task.AcceptedByItself, task.NotByItself) = (false, why);
-        }
+        task.NotByItself = null;
         Say(run, TeamParties.Termilly, builder.Id, MessageKinds.SendBack, $"#{task.Number}: {why}");
         TaskFlow.Start(task, builder.Id);
         Deliver(run, builder, TeamBriefs.SentBack(task));
     }
 
-    /// <summary>It didn't go in and its builder is gone (its accept was undone before): it waits for you again, with why; Send back finds it a builder.</summary>
+    /// <summary>
+    /// Auto accept couldn't take it in, or you accepted it and its builder is gone (its accept was undone before): it
+    /// waits for you, with why, until you accept it or send it back.
+    /// </summary>
     private void AskAgain(TeamRun run, RunTask task, string why)
     {
         TaskFlow.Unland(task);
