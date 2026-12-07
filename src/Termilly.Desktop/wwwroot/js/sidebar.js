@@ -30,7 +30,7 @@ import { openNewWorkspace } from './newworkspace.js';
 import { SETTING_VALUES } from './constants.js';
 import { TEAM_ICON } from './teamviews.js';
 import { byId, find, targetOf, dragPointer, showError, MOUSE_OVER, CRUMB_ID, WORKSPACE_LIST_ID } from './dom.js';
-import { RENAME_INPUT_CLASS, RENAME_IN, shownName } from './rename.js';
+import { beginRename, RENAME_INPUT_CLASS, RENAME_IN, shownName } from './rename.js';
 import { backgroundMenuItem } from './workspacebackground.js';
 import { runRowsHtml, waitingIn, onRunClick, onRunMenu, pageInFront, runInFront } from './teamrows.js';
 import { openNewMenu } from './newmenu.js';
@@ -41,6 +41,7 @@ import { openTaskViewer } from './taskviewer.js';
 import { countCircleHtml, COUNT_KIND } from './countcircles.js';
 import { unclear } from './tasklist.js';
 import { TASK_KEY_ATTR } from './taskkeys.js';
+import { workspaceLetters } from './workspaceletters.js';
 
 /** The + on a workspace's row: drawn at its own 13px, an odd size, so its lines are on whole pixels and in the middle. */
 const ROW_PLUS = '<svg viewBox="0 0 13 13"><path d="M6.5 2v9M2 6.5h9"/></svg>';
@@ -248,13 +249,14 @@ function workspaceHtml(ws, i) {
     </div>`;
 }
 
-/** The rail: a tile for each workspace, then the remote places and New workspace. */
+/** The rail: each workspace's two letters, then New workspace. */
 function renderRail() {
-  patchHtml(rail, state.workspaces.map(ws => `
+  const letters = workspaceLetters(state.workspaces.map(ws => ws.name));
+  patchHtml(rail, state.workspaces.map((ws, i) => `
     <button class="rail-tile${ws.id === state.activeId ? ' active' : ''}${unreadCount(ws) ? ' unread' : ''}" data-ws="${escapeHtml(ws.id)}" style="--c:${cssColor(ws.color)}" aria-label="${escapeHtml(ws.name)}${unreadCount(ws) ? `, ${unreadCount(ws)} unread` : ''}">
-      ${escapeHtml([...ws.name][0]?.toUpperCase() ?? '?')}
-      ${wsActivityHtml(ws, 'mini rail-activity')}${hasAttention(ws) ? '<span class="attn"></span>' : ''}
-    </button>`).join('') + `<div class="rail-sep"></div><button class="rail-add" title="New workspace (Ctrl+Shift+N)">${RAIL_PLUS}</button>`);
+      ${escapeHtml(letters[i])}
+      ${wsActivityHtml(ws, 'rail-activity')}${hasAttention(ws) ? '<span class="attn"></span>' : ''}
+    </button>`).join('') + `<button class="rail-add" title="New workspace (Ctrl+Shift+N)">${RAIL_PLUS}</button>`);
 }
 
 /** The title bar's crumb: the workspace (or team run) on screen, while the sidebar is closed. */
@@ -490,7 +492,22 @@ list.addEventListener('click', e => {
   const row = /** @type {HTMLElement | null} */ (targetOf(e).closest(WS_ROW));
   if (row && !targetOf(e).closest('input')) switchWorkspace(/** @type {string} */ (row.dataset.ws));
 });
+/** What a terminal's row has with a click of its own: a double-click there isn't the row's. */
+const ROW_CONTROLS = '[data-port], [data-stop], [data-note-tab], [data-more-tags]';
+
+/**
+ * A double-click on a terminal's row renames it there. Not one in a window of its own: the clicks go to that window,
+ * which takes the keys (its menu here still has Rename).
+ * @param {MouseEvent} e
+ */
+function onTabDoubleClick(e) {
+  const row = /** @type {HTMLElement | null} */ (targetOf(e).closest('.tab-row[data-tab]'));
+  const tab = row && !targetOf(e).closest(ROW_CONTROLS) ? state.tabs.get(/** @type {string} */ (row.dataset.tab)) : undefined;
+  if (tab && !tab.team && !tab.detached) beginRename(tab, RENAME_IN.sidebar);
+}
+
 list.addEventListener('dblclick', e => {
+  onTabDoubleClick(e);
   const name = targetOf(e).closest('.ws-name');
   if (name) beginWorkspaceRename(/** @type {Workspace} */ (wsById(
     /** @type {HTMLElement} */ (name.closest(WS_ROW)).dataset.ws)));

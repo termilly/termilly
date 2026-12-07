@@ -116,6 +116,17 @@ async function take(clip, as) {
 }
 
 /**
+ * What a clip dragged into To do is: a picture's file, or its text; null (and a note) when it's gone.
+ * @param {string} id
+ * @returns {Promise<{ path?: string | null, text?: string | null } | null>}
+ */
+export async function takeClip(id) {
+  const clip = clipById(id);
+  if (!clip) return null;
+  return clip.kind === CLIP_KIND.image ? { path: await take(clip, CLIP_FORM.path) } : { text: await take(clip, CLIP_FORM.text) };
+}
+
+/**
  * What a clip pastes into a terminal: its text, or an image's file path quoted for the terminal's shell.
  * @param {Clip} clip
  * @param {Tab | null | undefined} tab

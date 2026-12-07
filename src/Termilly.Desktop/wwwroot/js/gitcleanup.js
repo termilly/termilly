@@ -1,25 +1,19 @@
 // @ts-check
-// Tidying up, in the Git window's Branches tab (js/gitwindow.js): the repository's worktrees (one per agent task,
-// often), each to open a terminal in or remove, and Clean up branches, which offers the branches whose work is done
-// (merged, or gone from the remote) and the long-untouched ones, deletes the ones ticked and keeps each one's place
-// first (a branch backup, gitlocal.js), so Undo puts them all back.
+// The repository's worktrees in the Git window's Branches tab (js/gitwindow.js): one per agent task, often, each to open a
+// terminal in or remove. Clean up branches is js/gitprune.js.
 
 import { PAGE } from './protocol.js';
-import { PRUNE_REASON } from './constants.js';
 import { escapeHtml } from './ui.js';
-import { modal, confirmDialog, CONFIRM_DIALOG } from './dialogs.js';
-import { find, showError } from './dom.js';
+import { confirmDialog } from './dialogs.js';
 import { newTab, closeTab } from './panes.js';
 import { tabsIn, CLOSE_GRACE_MS } from './worktree.js';
-import { toastHere, TOAST, UNDO } from './toasts.js';
-import { ago } from './gitsearch.js';
+import { toastHere, TOAST } from './toasts.js';
 
 /**
  * A worktree of the repository, as the host lists it.
  * @typedef {{ path: string, branch: string | null, head: string, main: boolean, current: boolean, changes: number,
  *   locked: boolean, prunable: boolean }} Worktree
  */
-/** @typedef {{ name: string, reasons: string[], lastDate: string, unmerged: number, worktree: string | null }} PruneCandidate */
 /**
  * What tidying up works with from the window.
  * @typedef {import('./gitlocal.js').LocalContext} CleanupContext
@@ -27,14 +21,6 @@ import { ago } from './gitsearch.js';
 
 /** The Branches tab's worktree rows' kind. */
 export const WORKTREE_ITEM = 'worktree';
-/** The prune dialog's class (dialogs.js). */
-const PRUNE_DIALOG = 'git-prune';
-/** Why a branch is offered, in words. @type {Readonly<Record<string, string>>} */
-const REASON_WORDS = Object.freeze({
-  [PRUNE_REASON.merged]: 'merged',
-  [PRUNE_REASON.gone]: 'gone from the remote',
-  [PRUNE_REASON.old]: 'no commits for 3 months',
-});
 
 /** @param {string} path */
 const folderName = path => path.replace(/[\\/]+$/, '').split(/[\\/]/).pop() ?? path;
@@ -106,66 +92,4 @@ export function worktreeClicked(t, w, ctx) {
   if (t.closest('[data-wt-terminal]') && !ctx.remote) return newTab({ cwd: w.path }), true;
   if (t.closest('[data-wt-remove]')) return removeWorktree(w, ctx), true;
   return false;
-}
-
-/**
- * A candidate's line in the dialog: ticked when its work is done (merged or gone with nothing of its own).
- * @param {PruneCandidate} b
- * @param {number} k
- */
-function candidateHtml(b, k) {
-  const done = b.reasons.includes(PRUNE_REASON.merged) || (b.reasons.includes(PRUNE_REASON.gone) && !b.unmerged);
-  const why = b.reasons.map(r => REASON_WORDS[r] ?? r).join(', ');
-  const own = b.unmerged ? `, ${b.unmerged} commit${b.unmerged === 1 ? '' : 's'} only on it` : '';
-  return `<label class="dialog-check gw-prune-row"><input type="checkbox" data-k="${k}"${done ? ' checked' : ''}>`
-    + `<span class="gw-prune-name">${escapeHtml(b.name)}</span><span class="gw-prune-why">${escapeHtml(why + own)}, ${ago(b.lastDate)}</span></label>`;
-}
-
-/**
- * Undo for a clean-up: each branch back where it was.
- * @param {CleanupContext} ctx
- * @param {string[]} backups
- */
-async function putBranchesBack(ctx, backups) {
-  try {
-    for (const id of backups) await ctx.ask(PAGE.gitviewBackupRestore, { root: ctx.root, id });
-    await ctx.refresh();
-  } catch (e) {
-    ctx.showError(/** @type {Error} */ (e).message);
-  }
-}
-
-/**
- * Clean up branches: the candidates, ticked when their work is done, and Delete for the ones ticked, with Undo.
- * @param {CleanupContext} ctx
- */
-export async function openPrune(ctx) {
-  /** @type {{ base: string, branches: PruneCandidate[] }} */
-  let found;
-  try {
-    found = await ctx.ask(PAGE.gitviewPruneCandidates, { root: ctx.root });
-  } catch (e) {
-    return ctx.showError(/** @type {Error} */ (e).message);
-  }
-  const list = found.branches;
-  const rows = list.length ? list.map(candidateHtml).join('') : '<p>Nothing to clean up: every branch has work of its own.</p>';
-  return modal(`${CONFIRM_DIALOG} ${PRUNE_DIALOG}`, `<h3>Clean up branches</h3>
-    <p class="dialog-sub">Compared with ${escapeHtml(found.base)}. Each one deleted is kept 30 days in Local history, and Undo puts them back.</p>
-    <div class="gw-prune-list">${rows}</div>
-    <p class="dialog-error" data-error hidden></p>
-    <div class="dialog-actions"><button class="btn" data-cancel data-no-enter>Cancel</button><button class="btn danger" data-ok${list.length ? '' : ' disabled'}>Delete</button></div>`,
-  (dialog, close) => ({
-    submit: async () => {
-      const picked = [...dialog.querySelectorAll('[data-k]:checked')].map(el => list[Number(/** @type {HTMLElement} */ (el).dataset.k)].name);
-      if (!picked.length) return showError(find(dialog, '[data-error]'), 'Tick the branches to delete.');
-      try {
-        const { deleted, backups } = await ctx.ask(PAGE.gitviewPruneBranches, { root: ctx.root, branches: picked });
-        close(true);
-        await ctx.refresh();
-        toastHere({ text: `Deleted ${deleted.length} branch${deleted.length === 1 ? '' : 'es'}`, state: TOAST.done, action: { label: UNDO, run: () => putBranchesBack(ctx, backups) } });
-      } catch (e) {
-        showError(find(dialog, '[data-error]'), /** @type {Error} */ (e).message);
-      }
-    },
-  }));
 }

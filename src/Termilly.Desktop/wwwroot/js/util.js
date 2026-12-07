@@ -19,11 +19,26 @@ export const SECOND_MS = MS_PER_SECOND;
 export const MINUTE_MS = MINUTE_S * SECOND_MS;
 export const HOUR_MS = HOUR_S * SECOND_MS;
 export const DAY_MS = DAY_S * SECOND_MS;
+/** How the two nearest days are called. */
+export const DAY_NAME = Object.freeze({ today: 'Today', yesterday: 'Yesterday' });
+/**
+ * How many midnights are between two times: 0 on the same day, 1 the day before. Rounded, as a day the clocks change on is
+ * an hour shorter or longer.
+ * @param {number} at
+ * @param {number} now
+ */
+export const daysBetween = (at, now) => Math.round((new Date(now).setHours(0, 0, 0, 0) - new Date(at).setHours(0, 0, 0, 0)) / DAY_MS);
 /** How a date is written: "12 Mar" this year, "12 Mar 2024" another. */
 /** @type {Intl.DateTimeFormatOptions} */
 const THIS_YEAR = { day: 'numeric', month: 'short' };
 /** @type {Intl.DateTimeFormatOptions} */
 const OTHER_YEAR = { day: 'numeric', month: 'short', year: 'numeric' };
+
+/** A day as a date, with its year unless it's this one. @param {number} at milliseconds since 1970 */
+export function dayText(at) {
+  const d = new Date(at);
+  return d.toLocaleDateString(undefined, d.getFullYear() === new Date().getFullYear() ? THIS_YEAR : OTHER_YEAR);
+}
 
 /**
  * A function that runs `fn` once `ms` after the last call to it, with that call's arguments: for work that follows
@@ -58,8 +73,7 @@ export function timeAgo(at, { days = true } = {}) {
   if (!days) return new Date(at).toLocaleDateString();
   if (s < 2 * DAY_S) return 'yesterday';
   if (s < WEEK_DAYS * DAY_S) return `${Math.round(s / DAY_S)} days ago`;
-  const d = new Date(at);
-  return d.toLocaleDateString(undefined, d.getFullYear() === new Date().getFullYear() ? THIS_YEAR : OTHER_YEAR);
+  return dayText(at);
 }
 
 /**

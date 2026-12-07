@@ -1,12 +1,13 @@
 // @ts-check
 // Dragging onto and along the Quick bar (js/quickbar.js). A title bar button dragged down onto the row is
 // added there: js/toolbar.js hands the drag over while the pointer is on the row, its group staying where it was, and a
-// copy of the button follows the pointer. A button dragged along the row (the rail's stack, Minimal's strip) takes its
-// new place as the pointer moves, the others sliding aside, and stays there when let go; dragged off it and let go, it goes.
+// copy of the button follows the pointer. A button dragged along the row (the rail's stack, Minimal's strip) goes with the
+// pointer, the others sliding aside as it passes them, and stays there when let go; dragged off it and let go, it goes.
 
 import { state } from './store.js';
 import { targetOf, swallowNextClick } from './dom.js';
 import { setButtonDrop, setButtonMenu } from './toolbar.js';
+import { placeFor, within } from './quickbarslots.js';
 import { strip, railStrip, titleStrip, toolIcon, showSlot, renderQuickBar, addToQuickBar, moveInQuickBar, removeFromQuickBar, toolKey, toolName, inQuickBar, quickBarItemFor, QUICK_KIND } from './quickbar.js';
 
 /** How far the pointer goes with a button held before it drags it instead of clicking it (px). */
@@ -22,8 +23,6 @@ const DOCK_BAND_PX = 16;
 const GHOST_OFFSET_PX = 10;
 /** How long the other buttons take to slide aside for a dragged one (ms). */
 const SLIDE_MS = 120;
-/** How far a held button goes into the next one's place before they swap (px): just past the gap between them. */
-const ENTER_PX = 6;
 /** A slide's end: the button where the row now puts it. */
 const IN_PLACE = 'none';
 /** The classes a drag draws with (css/sidebar.css). */
@@ -113,89 +112,55 @@ setButtonDrop({
 /** A row's buttons, in the order they show. @param {HTMLElement} row */
 const rowButtons = row => [.../** @type {NodeListOf<HTMLElement>} */ (row.querySelectorAll('[data-quick]'))];
 
-/**
- * Where a button sits in the row's layout, its slide (an animated transform) left out: what the pointer is measured
- * against, so a button still sliding aside doesn't swap back under a pointer that hardly moved.
- * @param {HTMLElement} b
- */
-function laidOut(b) {
-  const r = b.getBoundingClientRect();
-  const { m41, m42 } = new DOMMatrixReadOnly(getComputedStyle(b).transform);
-  return { left: r.left - m41, top: r.top - m42, width: r.width, height: r.height };
-}
+/** A button's place in the row's layout, whatever slide or drag it shows with. @param {HTMLElement} b */
+const placeOf = b => ({ x: b.offsetLeft, y: b.offsetTop });
 
 /**
- * A held button moved one place along its row (by 1 after the next, by -1 before the one before), the buttons it
- * passes sliding aside from where they show now (mid-slide too) to their new place. False at the row's end.
- * @param {HTMLElement} row @param {HTMLElement} button @param {1 | -1} by
+ * Slides a button from where it showed to where it is now.
+ * @param {HTMLElement} b @param {number} dx @param {number} dy how far off its place it showed
  */
-function stepHeld(row, button, by) {
-  const buttons = rowButtons(row);
-  const passed = buttons[buttons.indexOf(button) + by];
-  if (!passed) return false;
+const slideFrom = (b, dx, dy) => b.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: IN_PLACE }], { duration: SLIDE_MS, easing: 'ease-out' });
+
+/**
+ * A held button put at another place in its row, the buttons it passes sliding aside from where they show now
+ * (mid-slide too).
+ * @param {HTMLElement[]} buttons the row's, in their order
+ * @param {HTMLElement} button
+ * @param {number} to
+ */
+function putAt(buttons, button, to) {
   const others = buttons.filter(b => b !== button);
   const was = new Map(others.map(b => [b, b.getBoundingClientRect()]));
   for (const b of others) for (const slide of b.getAnimations()) slide.cancel();
-  if (by > 0) passed.after(button);
-  else passed.before(button);
+  if (to > buttons.indexOf(button)) buttons[to].after(button);
+  else buttons[to].before(button);
   for (const [b, r] of was) {
     const now = b.getBoundingClientRect();
-    if (now.left === r.left && now.top === r.top) continue;
-    b.animate([{ transform: `translate(${r.left - now.left}px, ${r.top - now.top}px)` }, { transform: IN_PLACE }], { duration: SLIDE_MS, easing: 'ease-out' });
+    if (now.left !== r.left || now.top !== r.top) slideFrom(b, r.left - now.left, r.top - now.top);
   }
-  return true;
-}
-
-/** The last swap of a held button: where it was (as placeHeld's `at`) and which way it went. @typedef {{ at: number, by: 1 | -1 | 0 }} Swap */
-
-/** A line's worth in a reading place: more than any row is wide (px). */
-const LINE_PX = 100000;
-
-/**
- * A place along a row as it reads, as one number: in the rail's stack how far down; in a row, its line (the row wraps)
- * then how far along it. `x` a left edge, `y` a middle.
- * @param {HTMLElement} row @param {number} x @param {number} y
- */
-function readingPlace(row, x, y) {
-  if (row === railStrip) return y;
-  const tops = [...new Set(rowButtons(row).map(b => Math.round(laidOut(b).top)))].sort((a, b) => a - b);
-  const line = Math.max(0, tops.findLastIndex(top => top <= y));
-  return line * LINE_PX + x;
 }
 
 /**
- * A held button kept under the pointer along its row: `at` is where the button would be (the pointer less where it was
- * grabbed). As soon as that's a few pixels into the next button's place it takes that place, one step at a time for a
- * fast drag. Just after a swap it still lies over the place it left, so swapping back first needs a few pixels' move
- * back from where the swap was: a hand's tremble doesn't swap to and fro.
- * @param {HTMLElement} row @param {HTMLElement} button @param {number} at where it would be, as readingPlace gives
- * @param {Swap} last the drag's last swap, updated
+ * A held button kept at the pointer within its row, taking the place it's over (js/quickbarslots.js).
+ * @param {HTMLElement} row @param {HTMLElement} button
+ * @param {import('./quickbarslots.js').Place} pointer where the pointer holds it
  */
-function placeHeld(row, button, at, last) {
-  const slot = () => { const r = laidOut(button); return readingPlace(row, r.left, row === railStrip ? r.top : r.top + r.height / 2); };
-  /** @param {1 | -1} by */
-  const go = by => {
-    const past = by > 0 ? at > slot() + ENTER_PX : at < slot() - ENTER_PX;
-    const turned = last.by === -by && (by > 0 ? at <= last.at + ENTER_PX : at >= last.at - ENTER_PX);
-    if (!past || turned || !stepHeld(row, button, by)) return false;
-    Object.assign(last, { at, by });
-    return true;
-  };
-  while (go(1));
-  while (go(-1));
+function placeHeld(row, button, pointer) {
+  const buttons = rowButtons(row);
+  const places = buttons.map(placeOf);
+  const at = within(places, pointer);
+  const current = buttons.indexOf(button);
+  const to = placeFor(places, current, at);
+  if (to !== current) putAt(buttons, button, to);
+  const place = placeOf(button);
+  button.style.transform = `translate(${at.x - place.x}px, ${at.y - place.y}px)`;
 }
 
-/**
- * Where a held button would be with its left edge at `x` and its top at `y`, as readingPlace gives. In a wrapped row
- * it keeps to the line it was last on (`line`, the drag's, updated) until its middle is a few pixels past that line:
- * a tremble at a line's edge, or the button itself moving to another line, doesn't change it.
- * @param {HTMLElement} row @param {number} x @param {number} y @param {number} height @param {{ middle: number | null }} line
- */
-function wouldBeAt(row, x, y, height, line) {
-  if (row === railStrip) return y;
-  const mid = y + height / 2;
-  if (line.middle === null || Math.abs(mid - line.middle) > height / 2 + ENTER_PX) line.middle = mid;
-  return readingPlace(row, x, line.middle);
+/** A button let go slides from the pointer into its place. @param {HTMLElement} button */
+function settle(button) {
+  const { m41, m42 } = new DOMMatrixReadOnly(getComputedStyle(button).transform);
+  button.style.transform = '';
+  slideFrom(button, m41, m42);
 }
 
 /**
@@ -211,7 +176,7 @@ function heldPlace(row, button, from) {
 }
 
 /**
- * A button held and dragged: along the row it takes its place as it goes, and stays there; off the row it goes. A
+ * A button held and dragged: along the row it goes with the pointer and stays where it's let go; off the row it goes. A
  * short move stays a click. Should the row be drawn again meanwhile (a change from elsewhere), the drag ends and nothing
  * moves.
  * @param {HTMLElement} row
@@ -222,16 +187,12 @@ function dragQuickButton(row, e) {
   if (!button || e.button !== 0) return;
   const from = Number(button.dataset.quick);
   const entry = state.quickBar[from];
-  // Where on the button it was grabbed: the button's place follows the pointer less this.
-  const grab = button.getBoundingClientRect();
+  const grabbed = placeOf(button);
   const startedAt = rowButtons(row).indexOf(button);
-  const last = /** @type {Swap} */ ({ at: 0, by: 0 });
-  /** The line of a wrapped row the button is taken to be on: its middle, set once it's dragged. */
-  const line = { middle: /** @type {number | null} */ (null) };
   let dragging = false;
   const stillHeld = () => row.contains(button) && button.dataset.quick === String(from) && state.quickBar[from] === entry;
   /** @param {PointerEvent} ev */
-  const wouldBe = ev => wouldBeAt(row, ev.clientX - (e.clientX - grab.left), ev.clientY - (e.clientY - grab.top), grab.height, line);
+  const heldAt = ev => ({ x: grabbed.x + ev.clientX - e.clientX, y: grabbed.y + ev.clientY - e.clientY });
   /** @param {PointerEvent} ev */
   const move = ev => {
     if (!dragging && Math.hypot(ev.clientX - e.clientX, ev.clientY - e.clientY) < DRAG_START_PX) return;
@@ -243,7 +204,7 @@ function dragQuickButton(row, e) {
     row.classList.add(DRAG_CLASS.dragging);
     const on = onRow(row, ev.clientX, ev.clientY);
     button.classList.toggle(DRAG_CLASS.leaving, !on);
-    if (on) placeHeld(row, button, wouldBe(ev), last);
+    if (on) placeHeld(row, button, heldAt(ev));
   };
   /** @param {PointerEvent} ev */
   const up = ev => {
@@ -256,9 +217,9 @@ function dragQuickButton(row, e) {
     if (ev.type === 'pointercancel' || !stillHeld()) return renderQuickBar();
     swallowNextClick();
     if (!onRow(row, ev.clientX, ev.clientY)) return removeFromQuickBar(from);
-    // Where it's let go counts too, should it be past the next button's edge by then.
-    placeHeld(row, button, wouldBe(ev), last);
-    for (const b of rowButtons(row)) for (const slide of b.getAnimations()) slide.cancel();
+    // Where it's let go counts too, should it be over another place by then.
+    placeHeld(row, button, heldAt(ev));
+    settle(button);
     // Back where it started (or never moved): the saved order stays, hidden buttons around it too.
     if (rowButtons(row).indexOf(button) === startedAt) return renderQuickBar();
     moveInQuickBar(from, heldPlace(row, button, from));

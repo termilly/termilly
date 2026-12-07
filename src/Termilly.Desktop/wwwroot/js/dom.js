@@ -17,6 +17,8 @@ export const MOUSE_OVER = 'mouseover';
 export const TIP_HEAD_ATTR = 'data-tip-head';
 /** What a file or folder dragged from the Files panel carries: its path (a terminal types it where it's dropped). */
 export const PATH_DRAG = 'application/x-termilly-path';
+/** What such a drag carries too when the files are on another computer (a server, a paired one): their paths aren't this one's. */
+export const SERVER_PATHS = 'application/x-termilly-server-paths';
 /** What a clip dragged from Clipboard carries: its id. */
 export const CLIP_DRAG = 'application/x-termilly-clip';
 

@@ -53,3 +53,8 @@ test('Codex is OpenAI\'s mark as a vector: its loops are too fine for a pixel gr
   assert.ok(BADGE_VECTORS[PROFILE_ICON.codex]?.path, 'Codex has no vector');
   assert.ok(!Object.hasOwn(BADGE_PICTURES, PROFILE_ICON.codex), 'Codex is still a pixel picture');
 });
+
+test('Claude is as wide on a terminal as on a team member, whose badge has the large picture', () => {
+  const { small, large } = BADGE_PICTURES[PROFILE_ICON.claude];
+  assert.deepEqual(small, large.slice(1, -1).map(row => row.slice(1, -1)));
+});

@@ -73,13 +73,23 @@ test('your answers: a picked choice, else what you typed, else empty for the Orc
   assert.match(planViewHtml(r, item, () => ''), /class="btn on"[^>]*>Ask every time/);
 });
 
-test('the notification center\'s card: how many tasks, the team and limit, the approach\'s first sentence, the titles, what it asks', () => {
-  const html = planCardHtml(run());
-  assert.match(html, /2 tasks, 2 at a time · Full team · up to \$15/);
+test('the notification center\'s card: how many tasks, the team and limit, the approach\'s first sentence, what it asks; the tasks stay folded', () => {
+  const html = planCardHtml(run(), item, false);
+  assert.match(html, /Plan ready: 2 tasks, 2 at a time <span[^>]*>· Full team · up to \$15</);
   assert.match(html, /One function both menu items use\./);
   assert.doesNotMatch(html, /Nothing else changes/);
-  assert.match(html, /#2<\/span><span>Menu item <i>after #1<\/i>/);
-  assert.match(html, /It asks you 1 thing first · 1 thing left out/);
+  assert.match(html, /aria-expanded="false"/);
+  assert.doesNotMatch(html, /Menu item/);
+  assert.match(html, /1 question\. Approve takes the suggested answer\./);
+  const [question] = run().planQuestions;
+  assert.match(planCardHtml(run({ planQuestions: [question, question] }), item, false), /2 questions\. Approve takes the suggested answers\./);
+  assert.doesNotMatch(planCardHtml(run({ planQuestions: [] }), item, false), /question/);
+});
+
+test('the card\'s tasks, unfolded: one line each, the whole title on hover', () => {
+  const html = planCardHtml(run(), item, true);
+  assert.match(html, /aria-expanded="true"/);
+  assert.match(html, /title="Menu item"><span class="tm-tnum">#2<\/span><span[^>]*>Menu item</);
 });
 
 // research/mockups/team-plan-tidy A: each thing said once.

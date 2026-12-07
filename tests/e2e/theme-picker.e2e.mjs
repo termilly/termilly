@@ -1,7 +1,7 @@
 // @ts-check
 // The Quick bar's theme picker (research/mockups/theme-picker A): + adds it; its button opens the themes by it, a click
-// on one puts it on and the list stays, Up and Down step through it, a click elsewhere leaves it open, Back to puts back the theme it opened on,
-// and only its close button closes it. Its Background tab has Settings' background options; Undo changes puts them back.
+// on one puts it on and the list stays, Up and Down step through it, Back to puts back the theme it opened on, and a
+// click elsewhere, its button again or its close button closes it. Its Background tab has Settings' background options; Undo changes puts them back.
 // Run with: npm run e2e (on Linux, under Xvfb; see tests/e2e/harness.mjs).
 // Covers: js/themepicker.js js/themepickerthemes.js js/themepickerbg.js js/themelist.js js/themepreview.js js/quickbar.js
 // js/settings/bound.js js/settings/appearancebackground.js css/themepicker.css
@@ -13,6 +13,14 @@ import { skipTour, until } from './gitsteps.mjs';
 const PICKER = '.theme-picker';
 const theme = app => app.eval(async t => (await t.import('store.js')).state.settings.interface.theme);
 const open = app => app.eval((t, s) => !t.$(s).hidden, PICKER);
+/** A press and a click, as the mouse makes them. */
+const clickOn = (app, selector) => app.eval((t, s) => {
+  const el = t.$(s);
+  el.dispatchEvent(new globalThis.MouseEvent('mousedown', { bubbles: true, cancelable: true }));
+  el.click();
+}, selector);
+/** The Quick bar's button, its name in its title or, once hovered, its tooltip. */
+const THEMES_BUTTON = '#quick-bar [data-quick]:is([title="Themes"], [data-tip="Themes"])';
 
 test('the theme picker stays open while themes are tried, and Back to puts back the first', async () => {
   let app, failed = true;
@@ -27,17 +35,15 @@ test('the theme picker stays open while themes are tried, and Back to puts back 
       renderQuickBar();
     });
     const started = await theme(app);
-    await app.eval(t => [...t.$$('#quick-bar [data-quick]')].find(b => (b.dataset.tip || b.title) === 'Themes').click());
+    await clickOn(app, THEMES_BUTTON);
     await until(() => open(app), 'the picker open');
     assert.ok(await app.eval(t => t.$$('.theme-picker [data-theme-id] .tc-win').length > 10), 'each theme with its small window');
 
-    await app.eval(t => t.$('.theme-picker [data-theme-id="midnight"]').click());
+    await clickOn(app, '.theme-picker [data-theme-id="midnight"]');
     await until(async () => (await theme(app)) === 'midnight', 'Midnight on');
-    await app.eval(t => t.$('.theme-picker [data-theme-id="paper"]').click());
+    await clickOn(app, '.theme-picker [data-theme-id="paper"]');
     await until(async () => (await theme(app)) === 'paper', 'Paper on');
-    await app.eval(t => t.$('.pane .xterm').dispatchEvent(new globalThis.MouseEvent('mousedown', { bubbles: true })));
-    await app.eval(t => t.$('.pane .xterm').click());
-    assert.ok(await open(app), 'a click elsewhere leaves it open');
+    assert.ok(await open(app), 'a click in it leaves it open');
 
     await app.eval(t => t.$('.theme-picker .thp-back').click());
     await until(async () => (await theme(app)) === started, 'back to the theme it opened on');
@@ -79,6 +85,18 @@ test('the theme picker stays open while themes are tried, and Back to puts back 
 
     await app.eval(t => t.$('.theme-picker .thp-close').click());
     assert.equal(await open(app), false, 'closed by its close button');
+
+    await clickOn(app, THEMES_BUTTON);
+    assert.ok(await open(app), 'open again');
+    await clickOn(app, '.pane .xterm');
+    assert.equal(await open(app), false, 'closed by a click elsewhere');
+
+    await clickOn(app, THEMES_BUTTON);
+    await clickOn(app, '.theme-picker [data-thp-tab="theme"]');
+    await clickOn(app, '.theme-picker [data-theme-id="midnight"]');
+    await until(async () => (await theme(app)) === 'midnight', 'Midnight on again');
+    await clickOn(app, THEMES_BUTTON);
+    assert.equal(await open(app), false, 'closed by its button, also after a theme was put on');
     failed = false;
   } finally {
     await app?.stop({ failed });

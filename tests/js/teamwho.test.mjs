@@ -47,7 +47,7 @@ test('the plan names who does each task with its agent, and a review says what i
   assert.ok(doers.every(d => d.includes('tm-agent')), 'each has a badge');
   assert.match(html, /tm-pafter">reviews #3</);
   assert.doesNotMatch(html, /after #3/);
-  assert.match(planCardHtml(run()), /<i>reviews #3<\/i>/);
+  assert.match(planCardHtml(run(), { id: 'i1' }, true), /<i>reviews #3<\/i>/);
 });
 
 test('a plan of one task is not given to a specialist that merely works as Builder or Reviewer', () => {
@@ -139,7 +139,7 @@ test('how it was checked claims the Reviewer only for the tasks it approved', ()
 });
 
 test('both plan approval cards show who does each task, with the agent badge', () => {
-  for (const html of [planCardHtml(run()), planRowsHtml(run())]) {
+  for (const html of [planCardHtml(run(), { id: 'i1' }, true), planRowsHtml(run())]) {
     const doers = [...html.matchAll(/class="tm-prole">(.*?)<\/div>/gs)].map(m => m[1]);
     assert.deepEqual(doers.map(d => d.replace(/<svg.*?<\/svg>|<[^>]*>/gs, '').trim()), ['Builder', 'Designer', 'Docs writer', 'Security']);
     assert.ok(doers.every(d => d.includes('tm-agent')));

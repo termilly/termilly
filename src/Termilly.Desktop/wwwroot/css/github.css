@@ -123,12 +123,30 @@
 .gw-check-run .btn.small, .gw-check-job .btn.small { height: 22px; padding: 0 8px; font-size: 11.5px; }
 .git-log-dialog { width: min(900px, calc(100vw - 48px)); }
 .gw-check-log { max-height: 50vh; margin: 8px 0; padding: 10px; overflow: auto; border: 1px solid var(--border); border-radius: 8px; background: var(--term-bg); color: var(--term-text); font: 12px/1.45 var(--mono); white-space: pre-wrap; }
-/* Clean up branches (js/gitcleanup.js). */
-.git-prune { width: min(640px, calc(100vw - 48px)); }
-.gw-prune-list { display: flex; flex-direction: column; max-height: 50vh; overflow: auto; }
-.gw-prune-row { margin: 4px 0; }
-.gw-prune-name { font: 12.5px var(--mono); }
-.gw-prune-why { min-width: 0; overflow: hidden; color: var(--muted); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+/* Clean up branches (js/gitprune.js): only branches have checkboxes; a group has an arrow. */
+.dialog.git-prune { width: 600px; }
+.gw-prune-bar { display: flex; justify-content: flex-end; margin-bottom: 8px; padding-right: 13px; }
+.git-prune .link-btn { flex: none; font-size: 12.5px; }
+.gw-prune-list { max-height: 50vh; overflow: auto; border: 1px solid var(--border); border-radius: 8px; }
+.gw-prune-group + .gw-prune-group { border-top: 1px solid var(--border); }
+.gw-prune-head { display: flex; align-items: center; height: 36px; padding-right: 12px; font-size: 12.5px; }
+.gw-prune-fold { display: flex; flex: 1; gap: 8px; align-items: center; min-width: 0; height: 100%; padding-left: 10px; color: var(--muted); text-align: left; }
+.gw-prune-fold:focus-visible { outline-offset: -2px; }
+.gw-prune-fold b { color: var(--text-strong); font-weight: 600; }
+.gw-prune-fold svg { flex: none; width: 16px; height: 16px; transition: transform 0.12s; }
+.gw-prune-fold:hover svg { color: var(--text); }
+.gw-prune-fold[aria-expanded="true"] svg { transform: rotate(90deg); }
+.gw-prune-hint { color: var(--faint); }
+.gw-prune-row { position: relative; display: flex; gap: 10px; align-items: center; height: 32px; padding: 0 12px 0 34px; cursor: pointer; }
+.gw-prune-row:hover { background: var(--hover); }
+/* The box itself is the app's own (.check); this one keeps the keyboard and screen readers working. */
+.gw-prune-row input { position: absolute; opacity: 0; pointer-events: none; }
+.gw-prune-row input:focus-visible + .check { outline: 2px solid var(--accent); outline-offset: 2px; }
+.gw-prune-name { flex: 1; min-width: 0; overflow: hidden; font: 13px var(--term-font, var(--mono)); text-overflow: ellipsis; white-space: nowrap; }
+.gw-prune-own { flex: none; padding: 1px 8px; border-radius: 999px; background: color-mix(in srgb, var(--attention) 16%, transparent); color: var(--attention); font-size: 11.5px; }
+.gw-prune-date { flex: none; min-width: 48px; color: var(--muted); font-size: 12px; text-align: right; }
+.git-prune .dialog-actions { align-items: center; }
+.gw-prune-total { margin-right: auto; color: var(--muted); font-size: 12.5px; }
 /* Local history (js/gitlocal.js). */
 .gw-local-files { flex: 1; min-height: 0; padding: 4px; overflow: auto; }
 .gw-local-file .btn.small { flex: none; height: 22px; margin-left: auto; padding: 0 8px; font-size: 11.5px; }

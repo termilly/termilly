@@ -2,7 +2,7 @@
 // own history, worktrees in Branches (removing one keeps its work in Local history), Clean up branches with Undo,
 // and Local history putting a file back.
 // Run with: npm run e2e (on Linux, under Xvfb; see tests/e2e/harness.mjs).
-// Covers: js/githistory.js js/gitgraph.js js/branchpicker.js js/gitlist.js src/Termilly.App/Features/GitView*.cs src/Termilly.App/Git*.cs
+// Covers: js/githistory.js js/gitgraph.js js/branchpicker.js js/gitlist.js js/gitprune.js src/Termilly.App/Features/GitView*.cs src/Termilly.App/Git*.cs
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -120,6 +120,11 @@ step('Clean up branches offers the merged ones ticked, deletes them, and Undo br
   const rows = await app.eval(t => t.$$('.gw-prune-row').map(r => [r.querySelector('.gw-prune-name').textContent, r.querySelector('input').checked]));
   assert.deepEqual(Object.fromEntries(rows).done, true, 'a merged branch is ticked');
   assert.notEqual(Object.fromEntries(rows).wip, true, 'a branch with its own work isn\'t ticked');
+  const ticked = () => app.eval(t => t.$$('.gw-prune-row input').filter(i => i.checked).length);
+  await app.click('.git-prune [data-all]');
+  assert.equal(await ticked(), 0, 'Deselect all unticks every one');
+  await app.click('.git-prune [data-all]');
+  assert.equal(await ticked(), rows.length, 'Select all ticks every one');
   await confirm(app);
   await until(async () => !(await repo.git('branch', '--list', 'done')), 'done deleted');
   assert.ok(await repo.git('branch', '--list', 'wip'), 'wip stays');

@@ -15,9 +15,10 @@ import { beforeEnter } from './api.js';
 import { showToast, TOAST } from './toasts.js';
 import { alertReview, alertTask } from './notify.js';
 import { findTask, setStatus, updateTask, workedIn } from './todo.js';
-import { silentPrompt, detailLines, tickSub, statusOf, TASK_STATUS, FINISH_LAST } from './todolist.js';
+import { silentPrompt, detailLines, tickSub, statusOf, filesWords, TASK_STATUS, FINISH_LAST, SAY_WHAT } from './todolist.js';
+import { pathsFor, readsFor } from './todofiles.js';
 import { runHidden, onRunEnded, ROLE } from './todorun.js';
-import { STAGE, RUN, reviewPrompt, fixPrompt, readReview } from './todoplan.js';
+import { STAGE, RUN, reviewPrompt, fixPrompt, sendBackPrompt, readReview } from './todoplan.js';
 
 /** @typedef {import('./todo.js').ListRef} ListRef */
 /** @typedef {import('./todoplan.js').ImplementPlan} ImplementPlan */
@@ -41,6 +42,7 @@ import { STAGE, RUN, reviewPrompt, fixPrompt, readReview } from './todoplan.js';
  * @property {{ round: number, found: number }[]} earlier the rounds that found something, and how much
  * @property {string | null} session the silent agent's session, which its fix goes on from; null in a terminal, or unknown
  * @property {AgentReview[]} open the findings last handed back, should the fix have to start again
+ * @property {{ words: string, files: string } | null} [asked] what the user sent it back with, until its work is looked at again
  */
 
 /**
@@ -98,8 +100,10 @@ export function watchWork(task, plan, place, { line, terminal = null } = {}) {
  * @param {RunPlace} place
  */
 export function implementSilently(ref, task, sub, plan, place) {
-  // With reviewers its session is kept, for the fixes to go on from; with none, nothing would.
-  const run = runHidden({ taskId: task.id, line: sub?.at, role: ROLE.work, kind: plan.by, place, prompt: silentPrompt(task, sub), keep: plan.reviewers.length > 0 });
+  // Its session is kept, for a fix or what the user sends it back with to go on from.
+  const run = runHidden({
+    taskId: task.id, line: sub?.at, role: ROLE.work, kind: plan.by, place, prompt: silentPrompt(task, sub, pathsFor(task, place)), keep: true, reads: readsFor(task, place),
+  });
   watchWork(task, plan, place, { line: sub?.at });
   setStatus(ref, task.id, TASK_STATUS.progress, { run, plan, stage: { what: STAGE.working, round: 0 }, workedIn: workedIn(place) });
 }
@@ -118,12 +122,28 @@ export function workDone(task, summary, by, partial = false) {
   if (!loop || !live(loop)) return false;
   // One step of a task Implement is on as a whole: its review waits for the rest.
   if (partial && loop.line === undefined) return false;
+  // Sent back by the user with nobody to review it: it goes straight back to them.
+  if (!loop.plan.reviewers.length) {
+    loops.delete(task.id);
+    return false;
+  }
   // Said again while its review is still going: the review under way stands.
   if (loop.waiting.size) return true;
   loop.reply = summary;
   loop.by = by;
   startReviews(loop);
   return true;
+}
+
+/**
+ * What a round's reviewers are asked: what the user sent the work back with, and the task's files, are part of what it has to do.
+ * @param {Loop} loop
+ * @param {TodoTask} task
+ */
+function promptForReview(loop, task) {
+  const asked = loop.asked ? `. The user sent it back, saying: ${loop.asked.words}` : '';
+  const files = filesWords(pathsFor(task, loop.place));
+  return reviewPrompt(`${taskWords(task, loop.line)}${asked}${files}`, agentKind(loop.plan.by).name, loop.reply, loop.before);
 }
 
 /**
@@ -136,9 +156,10 @@ function startReviews(loop) {
   loop.round += 1;
   loop.before = loop.reviews.filter(r => !r.agrees);
   loop.reviews = [];
-  const prompt = reviewPrompt(taskWords(found.task, loop.line), agentKind(loop.plan.by).name, loop.reply, loop.before);
+  const prompt = promptForReview(loop, found.task);
+  loop.asked = null;
   for (const kind of loop.plan.reviewers) {
-    loop.waiting.add(runHidden({ taskId: loop.taskId, line: loop.line, role: ROLE.review, kind, place: loop.place, prompt }));
+    loop.waiting.add(runHidden({ taskId: loop.taskId, line: loop.line, role: ROLE.review, kind, place: loop.place, prompt, reads: readsFor(found.task, loop.place) }));
   }
   setStatus(found.ref, loop.taskId, TASK_STATUS.progress, {
     terminal: loop.terminal ?? undefined, run: [...loop.waiting][0], plan: loop.plan, stage: { what: STAGE.reviewing, round: loop.round },
@@ -209,9 +230,12 @@ function startFix(loop, open) {
  * @param {TodoTask['stage']} stage
  */
 function fixSilently(loop, found, stage) {
-  const prompt = fixPrompt(taskWords(found.task, loop.line), loop.open, '');
-  const run = runHidden({ taskId: loop.taskId, line: loop.line, role: ROLE.fix, kind: loop.plan.by, place: loop.place, prompt, keep: true, resume: loop.session });
-  setStatus(found.ref, loop.taskId, TASK_STATUS.progress, { run, plan: loop.plan, stage });
+  const words = taskWords(found.task, loop.line);
+  const prompt = loop.asked ? sendBackPrompt(words, loop.asked, loop.session ? null : loop.reply, '') : fixPrompt(words, loop.open, '');
+  const run = runHidden({
+    taskId: loop.taskId, line: loop.line, role: ROLE.fix, kind: loop.plan.by, place: loop.place, prompt, keep: true, resume: loop.session, reads: readsFor(found.task, loop.place),
+  });
+  setStatus(found.ref, loop.taskId, TASK_STATUS.progress, { run, plan: loop.plan, stage, sentBack: !!loop.asked });
 }
 
 /**
@@ -264,20 +288,23 @@ function workEnded(id, run, outcome) {
       fixSilently(loop, found, found.task.stage);
     }
     // A fix that gave nothing leaves the work as the reviewers last saw it: that's the user's to judge.
-    else if (run.role === ROLE.fix && loop && !outcome.stopped) toReview(loop, false);
-    else backToOpen(run.taskId, outcome);
+    else if (run.role === ROLE.fix && loop && !outcome.stopped) {
+      if (loop.asked) showToast({ text: `“${found.task.text}” couldn’t go on. ${outcome.why}`, state: TOAST.failed });
+      toReview(loop, false);
+    } else backToOpen(run.taskId, outcome);
     return;
   }
   const summary = [result.reply.trim(), result.failed ? result.why : ''].filter(Boolean).join('\n\n');
   if (run.line !== undefined) updateTask(found.ref, found.task.id, { details: tickSub(found.task.details ?? '', run.line, true) });
-  if (loop) {
+  if (loop?.plan.reviewers.length) {
     loop.reply = summary;
     loop.by = silentBy(run.kind);
     loop.session = result.session ?? loop.session;
     startReviews(loop);
     return;
   }
-  setStatus(found.ref, found.task.id, TASK_STATUS.review, { plan: found.task.plan, review: { summary, by: silentBy(run.kind), kind: run.kind } });
+  loops.delete(run.taskId);
+  setStatus(found.ref, found.task.id, TASK_STATUS.review, { plan: found.task.plan, review: { summary, by: silentBy(run.kind), kind: run.kind, session: result.session ?? undefined } });
   alertReview(found.task, summary.split(/\r?\n/)[0] ?? '', null);
   showToast({ text: `“${found.task.text}” waits for review`, state: TOAST.done });
 }
@@ -337,4 +364,32 @@ export function oneMoreRound(ref, task, place) {
   // Its terminal's agent is gone: the fix runs silently instead.
   loop.terminal = null;
   return startFix(loop, open);
+}
+
+/**
+ * A task in Review goes back to the agent that did the work, with what the user says is still wrong and the files that show
+ * it: typed into its terminal while the agent is still there, else silently, in the session it worked in where that's known.
+ * Its reviewers, when the plan has some, look again after it.
+ * @param {ListRef} ref
+ * @param {TodoTask} task
+ * @param {{ plan: ImplementPlan, place: RunPlace, terminal: string | null }} where
+ * @param {{ words: string, files: readonly string[] }} said files: the names of those attached to say it
+ */
+export function sendBack(ref, task, { plan, place, terminal }, { words, files }) {
+  const asked = { words, files: filesWords(pathsFor(task, place, files)) };
+  /** @type {Loop} */
+  const loop = {
+    taskId: task.id, plan, place, terminal, round: 0, reply: task.review?.summary ?? '', by: task.review?.by ?? '', reviews: [], before: [], waiting: new Set(),
+    earlier: [], session: task.review?.session ?? null, open: [], asked,
+  };
+  loops.set(task.id, loop);
+  const stage = { what: STAGE.working, round: 0 };
+  const tab = terminal ? state.tabs.get(terminal) : null;
+  if (!tab) {
+    fixSilently(loop, { ref, task }, stage);
+    return;
+  }
+  const finish = place.server ? SAY_WHAT : ` When you finish, call the termilly MCP tool finish_task with task ${task.id} and a one-line summary again.${FINISH_LAST}`;
+  void typeTo(tab, sendBackPrompt(taskWords(task), asked, null, finish));
+  setStatus(ref, task.id, TASK_STATUS.progress, { terminal: tab.id, plan, stage, sentBack: true });
 }

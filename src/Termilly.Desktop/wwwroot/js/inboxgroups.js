@@ -1,7 +1,7 @@
 // @ts-check
 // The notification center's groups by status (js/inboxpanel.js draws them): All shows Needs you, Errors, Done and
 // Schedules, each folding away on its own, Needs you first and never cleared (it goes as it's answered). The Done and
-// Errors tabs show their rows by day, under a bar with their Clear.
+// Errors tabs show their rows by day, with their Clear on the first day's line.
 
 import { escapeHtml, ICONS } from './ui.js';
 import { byId, titleIconHtml, SCHEDULES_BUTTON_ID } from './dom.js';
@@ -50,6 +50,9 @@ export function groupsOf(entries) {
   })).filter(g => g.rows.length);
 }
 
+/** @param {string} id the group's status, escaped */
+const groupClearHtml = id => `<button class="inbox-group-clear" data-clear-group="${id}" data-f="clear:${id}">Clear</button>`;
+
 /**
  * A group's head (a click folds it; its Clear clears what it shows) and, unless folded, its rows.
  * @param {Group} g
@@ -61,20 +64,21 @@ export function groupHtml(g, folded) {
   return `<section class="inbox-group${g.cls ? ` ${g.cls}` : ''}${folded ? ' folded' : ''}" data-group="${id}">
     <div class="inbox-group-head">
       <button class="inbox-group-fold" data-fold="${id}" data-f="fold:${id}" aria-expanded="${!folded}">${folded ? ICONS.chevronRight : ICONS.chevronDown}${g.lead}<span class="name">${escapeHtml(g.name)}</span><span class="inbox-group-count">${g.rows.length}</span></button>
-      ${clears ? `<button class="inbox-group-clear" data-clear-group="${id}" data-f="clear:${id}">Clear</button>` : ''}
+      ${clears ? groupClearHtml(id) : ''}
     </div>
     ${folded ? '' : g.rows.map(r => r.html).join('')}
   </section>`;
 }
 
 /**
- * Done or Errors on its own tab: a bar with its Clear (the tab says how many), then the rows under their days.
+ * Done or Errors on its own tab: the rows under their days, the first day's line with the Clear for them all (the tab
+ * says how many).
  * @param {string} status
  * @param {Entry[]} rows newest first
  * @param {number} now
  */
 export function historyHtml(status, rows, now) {
   const id = escapeHtml(status);
-  const bar = `<div class="inbox-tabbar"><button class="inbox-group-clear" data-clear-group="${id}" data-f="clear:${id}">Clear</button></div>`;
-  return bar + byDay(rows, now).map(d => `<div class="inbox-day">${escapeHtml(d.label)}</div>${d.rows.map(r => r.html).join('')}`).join('');
+  const days = byDay(rows, now).map((d, i) => `<div class="inbox-day"><span>${escapeHtml(d.label)}</span>${i ? '' : groupClearHtml(id)}</div>${d.rows.map(r => r.html).join('')}`);
+  return `<div class="inbox-history">${days.join('')}</div>`;
 }

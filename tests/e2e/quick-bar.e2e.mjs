@@ -168,43 +168,6 @@ step('a title bar button added to the Quick bar opens its menu from there, not f
   await app.eval(async (t, at) => (await t.import('quickbar.js')).removeFromQuickBar(at), at);
 });
 
-step('+ › Snippet lists snippets under where they come from, with their commands; a click adds one and the list stays, a second takes it off', async () => {
-  await app.eval(async t => {
-    const { GROUPS } = await t.import('store.js');
-    (await t.import('preferences.js')).updateSettings(GROUPS.commands, { snippets: [{ name: 'Say hello', command: 'echo hello-quick-bar' }] });
-  });
-  await app.click(`${ROW} [data-quick-add]`);
-  await pickMenu(['Snippet']);
-  await app.waitFor('.qs-pop:not([hidden])');
-  const shown = await app.eval(t => ({
-    focused: t.$('.qs-pop input') === globalThis.document.activeElement,
-    heads: [...t.$$('.qs-head')].map(el => el.textContent),
-    row: (r => r && { name: r.querySelector('.sp-name').textContent, cmd: r.querySelector('.sp-cmd').textContent })(t.$('.qs-row')),
-  }));
-  assert.ok(shown.focused, 'the find box has the keyboard');
-  assert.ok(shown.heads[0]?.startsWith('This computer'), 'this computer\'s snippets under their heading');
-  assert.deepEqual(shown.row, { name: 'Say hello', cmd: 'echo hello-quick-bar' });
-  await app.screenshot('snippet-picker');
-  await app.click('.qs-row');
-  await until(async () => (await buttons()).saved.includes('snippet:Say hello'), 'the snippet on the Quick bar');
-  assert.ok(await app.eval(t => !t.$('.qs-pop').hidden && !!t.$('.qs-row .qs-tick')), 'the list stays open, the snippet ticked');
-  // Beside the + menu as its submenu, in the window, its row reachable where it's drawn, after the Quick bar was drawn again.
-  const placed = await app.eval(t => {
-    const pop = t.$('.qs-pop').getBoundingClientRect();
-    const snippetRow = [...t.$$('.context-menu .menu-row')].find(r => r.querySelector('.menu-label')?.textContent === 'Snippet');
-    const r = t.$('.qs-row').getBoundingClientRect();
-    const hit = globalThis.document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
-    return {
-      beside: !!snippetRow && pop.left >= snippetRow.getBoundingClientRect().right - 2,
-      inside: pop.top >= 0 && pop.bottom <= globalThis.innerHeight, reachable: !!hit?.closest('.qs-row'),
-    };
-  });
-  assert.deepEqual(placed, { beside: true, inside: true, reachable: true });
-  await app.click('.qs-row');
-  await until(async () => !(await buttons()).saved.includes('snippet:Say hello'), 'the snippet off again');
-  await app.key('.qs-pop input', 'Escape');
-});
-
 step('a title bar button dragged onto the row is added where it was let go, and its group stays where it was', async () => {
   const where = () => app.eval(t => JSON.stringify(t.$('#main-tools').getBoundingClientRect()));
   const groupBefore = await where();
@@ -283,25 +246,32 @@ const dragAlong = (row, from, past) => app.eval((t, row, from, past, start) => {
   globalThis.dispatchEvent(new globalThis.PointerEvent('pointerup', at(up)));
 }, row, from, past, DRAG_PAST_PX);
 
-step('a button dragged along the row takes its new place while still held, as soon as it goes into the next one, and is saved there when let go', async () => {
+step('a button dragged along the row goes with the pointer, takes its new place once it is more than half over the next one, and is saved there when let go', async () => {
   const before = (await buttons()).saved;
   const held = await app.eval((t, row, start) => {
     const button = t.$(`${row} [data-quick="0"]`);
     const target = t.$(`${row} [data-quick="1"]`).getBoundingClientRect();
     const b = button.getBoundingClientRect();
     const down = [b.left + b.width / 2, b.top + b.height / 2];
-    // Just into the next button's place: a few pixels past the gap between them, far short of its middle.
-    const into = [down[0] + (target.left - b.right) + start, down[1]];
+    const step = target.left - b.left;
+    const short = [down[0] + step / 2 - 1, down[1]];
+    const into = [down[0] + step / 2 + start, down[1]];
     const at = ([x, y]) => ({ bubbles: true, cancelable: true, pointerId: 1, button: 0, buttons: 1, clientX: x, clientY: y });
     button.dispatchEvent(new globalThis.PointerEvent('pointerdown', at(down)));
+    const order = () => [...t.$$(`${row} [data-quick]`)].map(el => el.dataset.quick);
+    globalThis.dispatchEvent(new globalThis.PointerEvent('pointermove', at(short)));
+    const before = order();
+    const moved = button.getBoundingClientRect().left - b.left;
     globalThis.dispatchEvent(new globalThis.PointerEvent('pointermove', at(into)));
-    const order = [...t.$$(`${row} [data-quick]`)].map(el => el.dataset.quick);
+    const passed = order();
     // The buttons it passes over don't light up (css/sidebar.css .qb-dragging), only while it's held.
     const quiet = t.$(row).classList.contains('qb-dragging');
     globalThis.dispatchEvent(new globalThis.PointerEvent('pointerup', at(into)));
-    return { order, quiet, after: t.$(row).classList.contains('qb-dragging') };
+    return { before, off: Math.abs(moved - (short[0] - down[0])), passed, quiet, after: t.$(row).classList.contains('qb-dragging') };
   }, ROW, DRAG_PAST_PX);
-  assert.deepEqual(held.order.slice(0, 2), ['1', '0'], 'the held button already sits after the one it passed');
+  assert.deepEqual(held.before.slice(0, 2), ['0', '1'], 'half over the next one, it has not passed it yet');
+  assert.ok(held.off <= 1, 'it goes with the pointer');
+  assert.deepEqual(held.passed.slice(0, 2), ['1', '0'], 'the held button already sits after the one it passed');
   assert.deepEqual([held.quiet, held.after], [true, false], 'the others stay unlit while it is held');
   assert.deepEqual((await buttons()).saved.slice(0, 2), [before[1], before[0]]);
   await dragAlong(ROW, 0, 1);

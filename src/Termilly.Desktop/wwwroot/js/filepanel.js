@@ -15,7 +15,7 @@ import { focusedTab, newTab } from './panes.js';
 import { scheduleFit, typePaths } from './terminals.js';
 import { escapeHtml, ICONS } from './ui.js';
 import { modal, confirmDialog, CONFIRM_DIALOG } from './dialogs.js';
-import { byId, field, targetOf, dockRight, titleIconHtml, WORKSPACE_ID, PATH_DRAG, DOCK_GRIP } from './dom.js';
+import { byId, field, targetOf, dockRight, titleIconHtml, WORKSPACE_ID, PATH_DRAG, SERVER_PATHS, DOCK_GRIP } from './dom.js';
 import { showMenu, SEPARATOR } from './popups.js';
 import { showChange } from './preview.js';
 import { pathActions } from './actions.js';
@@ -1039,6 +1039,7 @@ panel.addEventListener('dragstart', e => {
   dragged = selected.has(r.path) ? selectedRows() : [r];
   const paths = dragged.map(x => x.path).join('\n');
   e.dataTransfer.setData(PATH_DRAG, paths);
+  if (view && !notepadReaches(view)) e.dataTransfer.setData(SERVER_PATHS, view.tab.id);
   e.dataTransfer.setData('text/plain', paths);
   e.dataTransfer.effectAllowed = COPY_EFFECT;
 });

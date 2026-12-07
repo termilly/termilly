@@ -13,8 +13,9 @@ import {
   implement as startImplement, implementing, ALREADY_IMPLEMENTING, planOf, agentsFor, reviewersAt,
 } from './todoactions.js';
 import { stopRun } from './todorun.js';
-import { teams } from './teamstate.js';
+import { teams, teamRunHolding } from './teamstate.js';
 import { refuseLocked, LOCKED_WHY } from './todolock.js';
+import { splitSteps, stepCount } from './todosteps.js';
 import { agentKind } from './agentkinds.js';
 import { RUN, fitPlan, stageWords } from './todoplan.js';
 import { parseTask, detailLines, statusOf, splitNote, tickSub, issueBody, labelsForTags, TASK_STATUS } from './todolist.js';
@@ -32,11 +33,13 @@ export const TODO_ACTION = Object.freeze({
  */
 function taskForPhone(task) {
   const lines = detailLines(task.details);
+  const { own, team } = splitSteps(task.details);
   const tab = task.terminal ? state.tabs.get(task.terminal) : null;
   return {
     id: task.id, text: task.text, status: statusOf(task), tags: task.tags ?? [], details: task.details ?? '',
     notes: lines.filter(line => !line.sub).map(line => line.text).join('\n').trim(),
-    steps: lines.filter(line => line.sub).map(({ at, text, done }) => ({ at, text, done })),
+    steps: [...own, ...team].map((line, i) => ({ at: line.at, text: line.text, done: line.done, team: i >= own.length })),
+    count: stepCount(task, !!teamRunHolding(task)),
     agent: tab ? { id: tab.id, title: `${task.plan ? agentKind(task.plan.by).program : AGENT_COMMAND} in ${tabTitle(tab)}` } : null, working: agentWorking(task),
     // Implemented silently: no terminal to show, but an agent has it.
     running: !!task.run,

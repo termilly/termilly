@@ -261,7 +261,6 @@ export const ICONS = {
   move: '<svg viewBox="0 0 16 16"><rect x="2.5" y="3.5" width="11" height="10" rx="2"/><path d="M5.5 8.5h6M9.5 6.5l2 2-2 2"/></svg>',
   history: '<svg viewBox="0 0 16 16"><path d="M3.5 8.5a5 5 0 1 0 1.46-3.54M3.5 4v2.5H6"/><path d="M8.5 6v2.5l2 1.5"/></svg>',
   plus: '<svg viewBox="0 0 16 16"><path d="M8.5 4v9M4 8.5h9"/></svg>',
-  file: '<svg viewBox="0 0 16 16"><path d="M4.5 2.5h5l3 3v8h-8z"/><path d="M9.5 2.5v3h3"/></svg>',
   markdown: '<svg viewBox="0 0 16 16"><path d="M3.5 2.5h6l3 3v8h-9z"/><path d="M9.5 2.5v3h3M5.5 11.5v-3l1.5 1.5 1.5-1.5v3"/></svg>',
   star: '<svg viewBox="0 0 16 16"><path d="M8 2.5l1.7 3.5 3.8.5-2.8 2.6.7 3.9L8 11.2 4.6 13l.7-3.9-2.8-2.6 3.8-.5z"/></svg>',
   // A branch: two commits on a line and one off it.
@@ -270,6 +269,10 @@ export const ICONS = {
   issue: '<svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.5"/><circle cx="8" cy="8" r="1.5" fill="currentColor" stroke="none"/></svg>',
   // A window with a tab on top: terminals as tabs.
   tabs: '<svg viewBox="0 0 16 16"><path d="M2.5 13.5v-8h11v8zM2.5 5.5v-3h5v3"/></svg>',
+  /** A file attached to a task, a sheet of paper, and the way back from a task's page. */
+  clip: '<svg viewBox="0 0 16 16"><path d="M5.5 5v6a2.5 2.5 0 0 0 5 0V4a1.5 1.5 0 0 0-3 0v6.5"/></svg>',
+  file: '<svg viewBox="0 0 16 16"><path d="M3.5 1.5h6l3 3v10h-9zM9.5 1.5v3h3"/></svg>',
+  back: '<svg viewBox="0 0 16 16"><path d="M13.5 8.5h-11M6.5 4.5l-4 4 4 4"/></svg>',
   trash: '<svg viewBox="0 0 16 16"><path d="M2.5 4.5h11M6.5 4.5v-2h3v2M4.5 4.5l.75 9h5.5l.75-9"/></svg>',
   palette: '<svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.5"/><circle cx="8" cy="8" r="2"/></svg>',
   /** A framed picture: a hill and the sun, its frame's lines on the pixel grid. */
@@ -297,8 +300,6 @@ export const ICONS = {
   caret: '<svg viewBox="0 0 8 8"><path d="M1.5 3l2.5 2.5L6.5 3"/></svg>',
   /** A tick in a menu's hint column, drawn for 12px. */
   tick: '<svg viewBox="0 0 12 12"><path d="M2.5 6.5l2 2 5-5"/></svg>',
-  // A VS Code task: a box with a tick, on the 16 grid.
-  task: '<svg viewBox="0 0 16 16"><rect x="2.5" y="2.5" width="11" height="11" rx="2"/><path d="M5.5 8.5l2 2 3-4"/></svg>',
   prompts: '<svg viewBox="0 0 16 16"><path d="M2.5 3.5h11v6h-6l-3 3v-3h-2z"/><path d="M5.5 5.5h5M5.5 7.5h3"/></svg>',
   /** Braces: a snippet (as on termilly.com). */
   snippet: '<svg viewBox="0 0 16 16"><path d="M6.5 2.5h-1a1 1 0 0 0-1 1v3L3 8l1.5 1.5v3a1 1 0 0 0 1 1h1M9.5 2.5h1a1 1 0 0 1 1 1v3L13 8l-1.5 1.5v3a1 1 0 0 1-1 1h-1"/></svg>',

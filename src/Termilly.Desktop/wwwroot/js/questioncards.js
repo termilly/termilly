@@ -7,7 +7,7 @@
 import { state } from './store.js';
 import { escapeHtml } from './ui.js';
 import { QUESTION_STATUS } from './questions.js';
-import { titleLineHtml, clearHtml, dotHtml, failHtml } from './inboxrows.js';
+import { titleLineHtml, clearHtml, failHtml } from './inboxrows.js';
 import { DOT } from './inboxgroups.js';
 import { STATUS } from './inboxhistory.js';
 import { questionUnread } from './inbox.js';
@@ -102,7 +102,6 @@ export function questionEntry(q, ctx) {
   const details = q.details && isOpen(q.id, OPENED.details) ? `<div class="q-details">${escapeHtml(q.details)}</div>` : '';
   const html = `<div class="inbox-row q-card${waiting ? ' waiting' : ''}${unread ? '' : ' seen'}${ctx.busy(q.id) ? ' busy' : ''}" data-key="${escapeHtml(q.id)}" data-question="${escapeHtml(q.id)}">
     <button class="inbox-item${unread ? ' unread' : ''}"${tab ? ` data-tab="${tab.id}"` : ''} data-opened="${escapeHtml(q.id)}" data-f="${escapeHtml(q.id)}:i">
-      ${dotHtml(questionDot(q))}
       <span class="inbox-text">${titleLineHtml(tab, 'An agent', q.at)}<span class="q-title">${escapeHtml(q.title)}</span></span>
     </button>${clearHtml(q.id, waiting ? 'Put away without answering' : 'Clear')}
     <div class="q-body">${details}${body}${failHtml(q.id, ctx.failure(q.id))}</div></div>`;

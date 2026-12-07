@@ -378,7 +378,7 @@ step('mock-ups to pick from and a task with no report can be answered in the not
 });
 
 /** The notification center's rows for a run's plan. */
-const planRows = () => app.eval(t => t.$$('.inbox-panel .inbox-team-row').filter(r => r.textContent.includes('The plan for')).length);
+const planRows = () => app.eval(t => t.$$('.inbox-panel .inbox-team-row').filter(r => r.textContent.includes('Plan ready:')).length);
 
 step('approved in the notification center, the plan leaves it and the page; a task that waits to be accepted needs you', async () => {
   await app.eval(async t => {
@@ -386,6 +386,13 @@ step('approved in the notification center, the plan leaves it and the page; a ta
     emit(EVENTS.openInbox, { teams: true });
   });
   await until(planRows, n => n === 1, 'the plan is not under Needs you');
+  const tasksShown = () => app.eval(t => t.$$('.inbox-panel .tm-pcard-tasks > div').length);
+  const foldTasks = () => app.eval(t => t.$('.inbox-panel [data-plan-tasks]').click());
+  assert.equal(await tasksShown(), 0, 'the plan\'s tasks are not folded');
+  await foldTasks();
+  await until(tasksShown, n => n > 0, 'the plan\'s tasks did not unfold');
+  await foldTasks();
+  await until(tasksShown, n => n === 0, 'the plan\'s tasks did not fold');
   await press('Approve', INBOX);
   await app.waitFor(`${PAGE} .tm-ask`, { gone: true, ...WAIT });
   await until(planRows, n => n === 0, 'the approved plan stayed in the notification center');

@@ -1,6 +1,6 @@
 // @ts-check
 // Renaming a terminal where its name is: the header's name becomes a field (double-click, Ctrl+Shift+R, its menu), or
-// the sidebar's row does (its menu there). The other place shows the name as it's typed.
+// the sidebar's row does (double-click, its menu there). The other place shows the name as it's typed.
 
 import { emit, persist, profileOf, tabTitle, EVENTS } from './store.js';
 import { restoreFocus, PANE_NAME } from './panes.js';

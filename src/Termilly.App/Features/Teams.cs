@@ -106,7 +106,8 @@ internal sealed class TeamsHandler(PageChannel page, TeamEngine engine, ITeamDef
         {
             await (m.Action switch
             {
-                TeamActions.Land when m.Task is { } n => engine.LandAsync(m.Run, n),
+                // Off the window's thread from the start: git is asked before the first wait.
+                TeamActions.Land when m.Task is { } n => Task.Run(() => engine.LandAsync(m.Run, n)),
                 TeamActions.Finish => engine.FinishAsync(m.Run, m.Finish ?? throw new TeamRuleException("Pick where the changes go.")),
                 TeamActions.MergeCommitted => engine.MergeCommittedAsync(m.Run),
                 TeamActions.FinishAgain => engine.FinishAgainAsync(m.Run),

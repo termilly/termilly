@@ -23,7 +23,7 @@ import { scheduleFit } from './terminals.js';
 import { isShortcut, KEY_ID } from './keymap.js';
 import { byId, targetOf, dockRight, fillDockedPanel, titleIconHtml, WORKSPACE_ID } from './dom.js';
 import { SECOND_MS } from './util.js';
-import { teamAskEntries, teamRowExtraHtml, teamFeedClick, keepTeamDraft } from './teaminbox.js';
+import { teamAskEntries, teamRowExtraHtml, teamFeedClick, keepTeamDraft, togglePlanTasks } from './teaminbox.js';
 import { INBOX_TAB, shownTab, tabsHtml, tabCountsOf } from './inboxtabs.js';
 import { OPEN_SETTING, AUTO_OPEN_ACTION, autoOpenButtonHtml } from './inboxautoopen.js';
 import { setSetting } from './preferences.js';
@@ -34,7 +34,6 @@ const ACTION = Object.freeze({ clearAll: 'clearAll', close: 'close' });
 const ITEM = '.inbox-item';
 const ROW = '.inbox-row';
 const BOX = '[data-draft], [data-team-text]';
-const DETAIL = '.inbox-detail';
 const FEED = '.inbox-feed';
 /** How often the open panel is redrawn, so the ages move on. */
 const REDRAW_MS = 30 * SECOND_MS;
@@ -265,10 +264,19 @@ function cardAction(el) {
   if (reply) void sendAnswer(id, () => answerQuestion(id, reply), [answerKey(id), noteKey(id)]);
 }
 
-/** @param {HTMLElement} row */
+/**
+ * The note's own words, not the row's: those have lost their Markdown marks and links.
+ * @param {HTMLElement} row
+ */
 function preview(row) {
   const tab = state.tabs.get(row.dataset.pane ?? '');
-  if (tab) previewWaiting(tab, row.querySelector(DETAIL)?.textContent ?? '');
+  if (tab) previewWaiting(tab, allNotes().notes.find(n => n.key === row.dataset.key)?.detail ?? '');
+}
+
+/** @param {string} plan */
+function foldPlan(plan) {
+  togglePlanTasks(plan);
+  draw();
 }
 
 /** @param {HTMLElement} el */
@@ -279,6 +287,7 @@ function onAction(el) {
   else if (el.dataset.preview !== undefined && row) preview(row);
   else if (el.dataset.clear) clear(el.dataset.clear);
   else if (el.dataset.fold) fold(el.dataset.fold);
+  else if (el.dataset.planTasks) foldPlan(el.dataset.planTasks);
   else if (el.dataset.clearGroup) clearGroup(el.dataset.clearGroup);
   else if (el.dataset.inbox === ACTION.clearAll) clear(null);
   else if (el.dataset.inbox === ACTION.close) toggleInbox();
@@ -300,7 +309,7 @@ panel.addEventListener('click', e => {
     if (teamButton.dataset.opened) markOpened(teamButton.dataset.opened);
     return teamFeedClick(teamButton);
   }
-  const el = /** @type {HTMLElement | null} */ (targetOf(e).closest('[data-q], [data-answer], [data-preview], [data-clear], [data-fold], [data-clear-group], [data-inbox], [data-run], [data-tab], [data-opened]'));
+  const el = /** @type {HTMLElement | null} */ (targetOf(e).closest('[data-q], [data-answer], [data-preview], [data-clear], [data-fold], [data-plan-tasks], [data-clear-group], [data-inbox], [data-run], [data-tab], [data-opened]'));
   if (el) onAction(el);
 });
 panel.addEventListener('compositionstart', () => { composing = true; });

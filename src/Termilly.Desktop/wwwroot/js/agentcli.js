@@ -44,6 +44,14 @@ const EVERYTHING = Object.freeze(['--permission-mode', 'bypassPermissions']);
 const REVIEW = Object.freeze(['--restricted', '--tools', `${READ_TOOLS},Bash`, '--allowedTools',
   `${READ_TOOLS_ALLOWED},Bash(git status:*),Bash(git diff:*),Bash(git log:*),Bash(git show:*)`]);
 
+/**
+ * The words that let Claude Code read a folder outside the one it works in (a task's attached files) without asking; Codex
+ * reads everywhere. They follow the prompt: the option takes all the words up to the next one.
+ * @param {string} kind
+ * @param {string | null | undefined} folder
+ */
+export const readsToo = (kind, folder) => (folder && kind === AGENT_KIND.claude ? ['--add-dir', folder] : []);
+
 /** Codex without a conversation: one prompt, in any folder. Its events as JSON lines, where its answer is read. */
 const CODEX_RUN = Object.freeze([AGENT_KIND.codex, 'exec']);
 const CODEX_ANYWHERE = '--skip-git-repo-check';
@@ -89,18 +97,19 @@ function promptFor(prompt, shell, typed) {
  * The command for a prompt.
  * @param {string} prompt
  * @param {{ kind?: string, shell?: string, changes?: boolean, all?: boolean, json?: boolean, ask?: boolean, review?: boolean,
- *   keep?: boolean, resume?: string | null }} options
+ *   keep?: boolean, resume?: string | null, reads?: string | null }} options
  *   kind: the agent (AGENT_KIND), Claude Code when not said. json: the answer comes as one result, to read; else as text, for a
  *   terminal someone may look at. ask: what it may not do it asks the user, through the host (Claude Code only). all: with
  *   changes, it may do anything without asking. review: it reads and looks at what changed, and changes nothing. keep: its
  *   session is kept, to go on from later. resume: the session it goes on from (what its earlier result said, readResult), kept on.
+ *   reads: a folder it may read besides its own (a task's attached files).
  */
-export function agentCommand(prompt, { kind = AGENT_KIND.claude, shell, changes = false, all = false, json = false, ask = false, review = false, keep = false, resume = null }) {
+export function agentCommand(prompt, { kind = AGENT_KIND.claude, shell, changes = false, all = false, json = false, ask = false, review = false, keep = false, resume = null, reads = null }) {
   const session = sessionId(resume);
   if (kind === AGENT_KIND.codex) return commandLine(codexWords(prompt, { changes, all, json, review, keep, session }), shell);
   const allowed = review ? REVIEW : !changes ? READ_ONLY : all ? EVERYTHING : ask ? CHANGES : CHANGES_UNASKED;
   const kept = session ? [RESUME, session] : keep ? [] : [NO_SESSION];
-  const words = [AGENT_COMMAND, '--print', promptFor(prompt, shell, !json), ...(json ? ['--output-format', 'json'] : []), ...allowed, NO_SERVERS, ...kept, ...(ask ? [] : NOBODY_ASKS)];
+  const words = [AGENT_COMMAND, '--print', promptFor(prompt, shell, !json), ...readsToo(kind, reads), ...(json ? ['--output-format', 'json'] : []), ...allowed, NO_SERVERS, ...kept, ...(ask ? [] : NOBODY_ASKS)];
   return commandLine(words, shell);
 }
 

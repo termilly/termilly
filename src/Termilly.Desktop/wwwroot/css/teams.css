@@ -97,6 +97,15 @@ body.detached-window > .team-page { position: static; border: 0; border-radius: 
 .run-member .run-doing { margin-left: auto; min-width: 0; overflow: hidden; color: var(--faint); font-size: 11px; text-overflow: ellipsis; }
 .run-member.st-asking .run-doing { color: var(--attention); }
 .run-member.st-working .run-doing { color: var(--team); }
+/* Who works says its task's number and what it does now, and spins; who waits steps back. */
+.run-member .run-num { flex: none; margin-left: auto; color: var(--team); font-size: 11px; font-variant-numeric: tabular-nums; }
+.run-member.st-asking .run-num { color: var(--attention); }
+.run-member .run-num + .run-doing { margin-left: -2px; }
+.run-member.st-working .run-doing.live { color: var(--muted); }
+.run-member:has(> .activity) .name { flex: none; max-width: 50%; }
+.run-member .activity.spin { --c: var(--team); }
+.run-member.st-waiting { opacity: .6; }
+.run-member.st-waiting:hover { opacity: 1; }
 .ws-row > .tm-need { margin-left: auto; }
 .ws-row > .tm-need ~ .ws-cost { margin-left: 0; }
 /* A workspace's +: a terminal, an agent or a team run made there (js/newmenu.js), in place of its count on hover. */
@@ -315,9 +324,9 @@ button.tm-mem:hover { border-color: var(--hover-border); }
 .tm-terms.none-shown > .tm-terms-empty { display: flex; }
 .tm-terms.none-shown > .ws-layer { visibility: hidden; }
 
-/* A member's terminal on the run's page: its name, what it does, the agent view, Stop and Close; nothing that files it
-   elsewhere (tags, a note, Set aside) and no menu. */
-.pane-header.team-member :is(.pane-tags, .pane-note, .menu-btn, .prompts-btn, .note-btn, .tag-btn, .aside-btn) { display: none; }
+/* A member's terminal on the run's page: its name, what it does, the agent view and Stop; nothing that files it
+   elsewhere (tags, a note, Set aside), no menu, and no Close (js/closeterminal.js). */
+.pane-header.team-member :is(.pane-tags, .pane-note, .menu-btn, .prompts-btn, .note-btn, .tag-btn, .aside-btn, .close-btn) { display: none; }
 
 /* The Map: cards joined like an org chart by right-angled routes (js/teammap.js); a message travels as a chip. A route
    is teal while its member works, amber while it waits on you; a review is a dashed line or a bracket under the row. */
@@ -364,10 +373,9 @@ button.tm-mem:hover { border-color: var(--hover-border); }
 /* A run's rows in the notification center (js/teaminbox.js): the team's icon before the run's name, the plan in short
    or the goal's numbers under it, and its buttons. */
 .inbox-team-ic { color: var(--team); }
-.inbox-team-text { font-size: 12.5px; color: var(--text); }
 .inbox-team-tools { flex-wrap: wrap; align-items: center; }
 .inbox-team-tools .field { flex: 1; min-width: 120px; height: 24px; font-size: 12px; }
-.inbox-team-body, .inbox-team-goal { margin: 0 8px 8px 30px; }
+.inbox-team-body, .inbox-team-goal { margin: 0 6px 8px; }
 /* A question's choices (#115), here and on the run's page: each in full, one under another, as agents write sentences;
    the question above them isn't cut either. */
 .team-choices { display: flex; flex-direction: column; align-items: stretch; gap: 4px; width: 100%; }

@@ -6,7 +6,7 @@
 
 import { state, on, activityOf, EVENTS, wsById } from './store.js';
 import { tabBadgeHtml, tagChipHtml, escapeHtml, ICONS, activityHtml } from './ui.js';
-import { closeTab, setAsideTab, setHeaderBuilder, SET_ASIDE_LABEL } from './panes.js';
+import { setAsideTab, setHeaderBuilder, SET_ASIDE_LABEL } from './panes.js';
 import { isCandidate, isReceiving, toggleReceiver } from './broadcast.js';
 import { notesFor, noteTitle, firstLine, editHostNote, NOTE_KIND } from './notes.js';
 import { openTodo, markedList, tabHover, terminalList, workspaceList } from './todo.js';
@@ -15,6 +15,7 @@ import { isLogging, openLogMenu, logFile } from './logging.js';
 import { isAgentWorking, stopAgent } from './agentline.js';
 import { accessMarkText } from './together.js';
 import { isRecording, toggleRecording, recordingFile } from './replay.js';
+import { closeByHand } from './closeterminal.js';
 import { beginRename, shownName, PANE_NAME } from './rename.js';
 import { openTagPicker } from './tagpicker.js';
 import { openTabMenu, TAG_BUTTON } from './tabmenu.js';
@@ -65,7 +66,7 @@ setHeaderBuilder(tab => buildHeader(tab));
 /** @param {Tab} tab */
 export function buildHeader(tab) {
   const header = document.createElement('div');
-  // A team member's terminal belongs to its run: no tags, notes, Set aside or menu on its title bar (css/teams.css).
+  // A team member's terminal belongs to its run: no tags, notes, Set aside, Close or menu on its title bar (css/teams.css).
   header.className = tab.team ? `pane-header ${MEMBER_CLASS}` : 'pane-header';
   header.innerHTML = HEADER_HTML;
   wireHeader(tab, header);
@@ -95,7 +96,7 @@ function wireHeader(tab, header) {
   click('.menu-btn', e => openTabMenu(tab, /** @type {HTMLElement} */ (e.currentTarget)));
   click(TAG_BUTTON, e => openTagPicker(tab, /** @type {HTMLElement} */ (e.currentTarget)));
   click('.aside-btn', () => setAsideTab(tab));
-  click('.close-btn', () => closeTab(tab));
+  click('.close-btn', () => closeByHand(tab));
   click(BROADCAST_TOGGLE, () => toggleReceiver(tab));
   click(LOG_CHIP, e => openLogMenu(tab, /** @type {HTMLElement} */ (e.currentTarget)));
   click(CAST_CHIP, () => toggleRecording(tab));

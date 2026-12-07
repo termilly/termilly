@@ -9,6 +9,7 @@ import { PAGE, HOST } from './protocol.js';
 import { request, send, onHost } from './host.js';
 import { HOOK_EVENT } from './constants.js';
 import { state, persist } from './store.js';
+import { DAY_NAME, daysBetween } from './util.js';
 import { openPopover, closePopover, isOpen } from './popups.js';
 import { escapeHtml, highlight, ICONS, COPIED } from './ui.js';
 import { bufferLines } from './terminals.js';
@@ -33,7 +34,6 @@ const MATCH_CHARS = 60;
 const MATCH_LINES = 4;
 /** Rows of output shown above a prompt it scrolls to. */
 const ABOVE_ROWS = 2;
-const DAY_MS = 86_400_000;
 
 /** @typedef {{ text: string, at: string | null }} Prompt */
 /** @typedef {{ prompt: Prompt, line: number }} Found */
@@ -196,10 +196,9 @@ function cleared(tab, f, rows) {
 
 /** "Today", "Yesterday", or the day's date. @param {Date} d */
 function dayLabel(d) {
-  const start = (/** @type {Date} */ x) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
-  const days = Math.round((start(new Date()) - start(d)) / DAY_MS);
-  if (days === 0) return 'Today';
-  if (days === 1) return 'Yesterday';
+  const days = daysBetween(d.getTime(), Date.now());
+  if (days === 0) return DAY_NAME.today;
+  if (days === 1) return DAY_NAME.yesterday;
   return d.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short', year: d.getFullYear() === new Date().getFullYear() ? undefined : 'numeric' });
 }
 

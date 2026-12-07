@@ -15,7 +15,8 @@ workspace; a run gives it a goal and a git repository, in the workspace it's sta
   scripts and agents type). The start page takes the whole terminals' area: write a goal, or tick tasks from that
   workspace's To do and issues from the folder's GitHub repository (several make one run), pick the team, the folder,
   the branch to start from and the check that must pass before anything lands. Every run belongs to a To do task,
-  where its plan shows as steps, ticked as tasks land; the other tasks picked are done when the goal is closed.
+  where its plan shows as steps, ticked as tasks land, apart from the steps it had (`js/todosteps.js`); while the run goes
+  the task's count is the plan's, and a done task has none. The other tasks picked are done when the goal is closed.
 - **The run's page**: a click on the run's row puts its page in front of the workspace's terminals, which keep
   running; a click on a workspace or a terminal goes back. While the Orchestrator plans it shows only that, with the goal
   in one line (the Orchestrator's `summarize_goal`), the whole goal and the Orchestrator's terminal behind two links.

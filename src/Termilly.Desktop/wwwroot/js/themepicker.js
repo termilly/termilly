@@ -1,7 +1,7 @@
 // @ts-check
 // The Quick bar's theme picker (research/mockups/theme-picker): a panel by its button with two tabs, Theme
 // (js/themepickerthemes.js) and Background (js/themepickerbg.js). A change shows on the whole window at once and the
-// panel stays open, so one after another can be tried; a click elsewhere leaves it be, and only its close button
+// panel stays open, so one after another can be tried; a click elsewhere, its button again or its close button
 // closes it. It opens on the tab last shown.
 
 import { on, emit, EVENTS } from './store.js';
@@ -9,6 +9,7 @@ import { ICONS } from './ui.js';
 import { SIDE } from './popups.js';
 import { WINDOW_EDGE } from './menutab.js';
 import { find, targetOf } from './dom.js';
+import { inEachDocument } from './windows.js';
 import { THEMES_TAB } from './themepickerthemes.js';
 import { BACKGROUND_TAB } from './themepickerbg.js';
 
@@ -60,21 +61,32 @@ function place() {
 }
 
 /**
- * Opens the picker by its Quick bar button, on the tab last shown; open already, it stays as it is.
+ * Opens the picker by its Quick bar button, on the tab last shown; open already, it closes.
  * @param {HTMLElement} button
  * @param {string} side where it goes from the button (popups.js SIDE)
  */
-export function openThemePicker(button, side) {
+export function toggleThemePicker(button, side) {
+  if (!panel.hidden) return closeThemePicker();
   view.anchor = button;
   view.side = side;
-  if (!panel.hidden) return place();
   for (const t of TABS) t.opened();
   panel.hidden = false;
   show(view.tab);
   place();
 }
 
-export const closeThemePicker = () => { panel.hidden = true; };
+function closeThemePicker() {
+  panel.hidden = true;
+}
+
+// A click outside it closes it, in a detached window too. Its own button is left to its click, which closes it:
+// closed here already, that click would open it again.
+inEachDocument(doc => doc.addEventListener('mousedown', e => {
+  if (panel.hidden) return;
+  const target = /** @type {Node | null} */ (e.target);
+  const onButton = e.button === 0 && view.anchor?.contains(target);
+  if (!onButton && !panel.contains(target)) closeThemePicker();
+}, true));
 
 panel.addEventListener('click', e => {
   const target = targetOf(e);

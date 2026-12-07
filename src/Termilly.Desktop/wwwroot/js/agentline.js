@@ -80,6 +80,15 @@ export function activityLine(m) {
   return null;
 }
 
+/** A line about a file, up to its name: what it does, then the folders. */
+const FILE_LINE = /^(Editing|Writing|Reading) .*[\\/]/;
+
+/**
+ * An activity line for a narrow place: a file by its name alone, so the end that's cut off isn't the name.
+ * @param {string} line
+ */
+export const fileLine = line => line.replace(FILE_LINE, '$1 ');
+
 /**
  * Whether the sidebar shows a terminal's activity line (Settings › Terminal › Agent activity line).
  * @param {Tab} tab

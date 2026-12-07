@@ -6,7 +6,7 @@
 import { escapeHtml, ICONS } from './ui.js';
 import { TEAM_ACTION, TEAM_INBOX, TEAM_TASK_STATE, RUN_STATE } from './constants.js';
 import { iconHtml } from './teamviews.js';
-import { asksOf } from './teamstate.js';
+import { asksOf, isAccepting } from './teamstate.js';
 import { countOf } from './teamshort.js';
 import { andList, approversOf } from './teamwho.js';
 
@@ -51,6 +51,16 @@ export function youText(run) {
   return asks.length && asks.every(i => i.kind === TEAM_INBOX.land) ? `Accept ${asks.map(i => `#${i.task}`).join(', ')}` : SOMETHING;
 }
 
+/**
+ * An Accept button's look: its label, or while the host is at it a spinner in the label's place (which keeps the
+ * button's width), and no more clicks.
+ * @param {import('./teamstate.js').InboxItem} item
+ * @param {string} label
+ */
+export const acceptLook = (item, label) => (isAccepting(item.id)
+  ? { cls: ' primary busy', attrs: ` disabled aria-busy="true" aria-label="${label}"`, inside: `<span class="btn-label">${label}</span><span class="activity spin"></span>` }
+  : { cls: ' primary', attrs: '', inside: label });
+
 /** @param {number} rounds how many times the Reviewer sent it back */
 const roundsText = rounds => (rounds ? `, after ${rounds === 1 ? 'one round' : `${rounds} rounds`} of notes` : '');
 
@@ -86,14 +96,17 @@ export function acceptCardHtml(run, item, back) {
   const t = taskOf(run, item);
   if (!t) return '';
   const id = escapeHtml(item.id);
-  const act = (/** @type {string} */ what, /** @type {string} */ label, cls = '') => `<button class="btn${cls}" data-tm="${what}" data-task="${t.number}" data-item="${id}">${label}</button>`;
-  const field = back === null ? '' : `<div class="tm-reply tm-acc-back"><input class="field" data-tm-text="${id}" placeholder="What should change" value="${escapeHtml(back)}">${act(TEAM_ACTION.sendBack, 'Send')}</div>`;
+  const act = (/** @type {string} */ what, /** @type {string} */ label, cls = '', attrs = '') => `<button class="btn${cls}" data-tm="${what}" data-task="${t.number}" data-item="${id}"${attrs}>${label}</button>`;
+  const accept = acceptLook(item, `Accept #${t.number}`);
+  // Being accepted, it can't be sent back.
+  const off = isAccepting(item.id) ? ' disabled' : '';
+  const field = back === null ? '' : `<div class="tm-reply tm-acc-back"><input class="field" data-tm-text="${id}" placeholder="What should change" value="${escapeHtml(back)}">${act(TEAM_ACTION.sendBack, 'Send', '', off)}</div>`;
   return `<div class="tm-accept"><div class="tm-acc-head"><span class="tm-acc-k">Ready to accept</span><span class="tm-tnum">#${t.number}</span><b>${escapeHtml(t.title)}</b></div>
     ${t.summary ? `<div class="tm-acc-what" title="${escapeHtml(t.summary)}">${escapeHtml(t.summary)}</div>` : ''}
     ${t.notByItself ? `<div class="tm-acc-not">${escapeHtml(notInText(t.notByItself))}</div>` : ''}
     ${factsHtml(run, t)}${filesHtml(t.work)}
     <div class="tm-acc-means">Accepting merges #${t.number} into <b>${escapeHtml(run.teamBranch)}</b>. Nothing is pushed, and your branch isn't touched until you finish the run.</div>
-    <div class="tm-acc-foot">${field}<span class="tm-acc-btns">${act(ACCEPT_ACT.changes, VIEW_CHANGES)}${act(ACCEPT_ACT.writeBack, 'Send back')}${act(TEAM_ACTION.land, `Accept #${t.number}`, ' primary')}</span></div></div>`;
+    <div class="tm-acc-foot">${field}<span class="tm-acc-btns">${act(ACCEPT_ACT.changes, VIEW_CHANGES)}${act(ACCEPT_ACT.writeBack, 'Send back', '', off)}${act(TEAM_ACTION.land, accept.inside, accept.cls, accept.attrs)}</span></div></div>`;
 }
 
 /** The same in one line, for the notification center; why it didn't go in comes first. @param {TeamRun} run @param {RunTask} t */
