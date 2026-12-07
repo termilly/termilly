@@ -47,24 +47,43 @@ workspace; a run gives it a goal and a git repository, in the workspace it's sta
   members that were on something resume by themselves. Closing a workspace with a run at work asks first, closes the
   run for now, and lists it in the first workspace left.
 
+## Instructions, house rules and specialists
+
+- **Instructions**: every member has its own, opened with the pen in its row. Orchestrator, Builder, Reviewer and
+  Designer start with our default; a changed one can be reset, and says when our default has changed since.
+- **House rules**: one text per team, sent to every member before its instructions.
+- **Specialists** (Add specialist): a member of your own, for example a Docs writer, that works as a Builder or a
+  Reviewer. The Orchestrator gives it tasks in the plan. A Builder one can be limited to some files: a commit that
+  changes others goes back to it before review. A Reviewer one reviews on top of the team's Reviewer, and both must
+  approve. A team without an Orchestrator gives specialists no tasks.
+- **Import and export**: instructions come from and go to `.md` files in the `.claude/agents` format.
+- Termilly always adds its own part after them (the goal, the task, how to report), shown read only under
+  "Termilly adds this". Saving a changed built-in team makes a copy, "<name> (yours)". A run keeps the team as it was
+  when it started.
+
 ## How it's built
 
 - Host (`src/Termilly.App/Teams`): `TaskFlow` is the one place a task's state changes, so nothing skips review or
   lands unapproved whatever an agent says. `TeamEngine` runs runs (split into Flow, Agents and Lifecycle parts), saved
   after every step in `team-runs.tmw`. `TeamGit` makes the team branch, the task worktrees and the landings. `TeamApi`
-  answers members' tool calls, checked against the caller's terminal, role and task. Teams are in `teams.json`, with
+  answers members' tool calls, checked against the caller's terminal, role and task.
+  `TeamBriefs` puts together what a member is told (house rules, instructions, Termilly's part), `TeamDefaults` holds
+  our default instructions and their versions, `Specialists` and `FileLimit` the specialists and their files, and
+  `RoleFile` reads and writes the `.md` files. Teams are in `teams.json`, with
   the built-in Full team, Build and review, and Quick fix.
 - To do lists are kept by the host (`TodoLists`, `todo.tmw`) so a run can write its steps; the page still edits its copy
   and each list carries a rev so a save on its way can't undo a host change.
 - Members' tools (`src/Termilly.Agent/Mcp.Teams.cs`) are offered only in a member's terminal (`TERMILLY_TEAM`):
   read_board, read_brief, summarize_goal, propose_plan, report_task, answer_builder, pass_to_you, review_task, post_message, looks_done.
 - A member's brief goes on its agent's command line only while it's short (`TeamEngine.Briefs.cs`): npm's `codex.cmd`
-  runs through cmd, which takes 8,191 characters. A longer one is read with read_brief, in parts.
+  runs through cmd, which takes 8,191 characters. A longer one is read with read_brief, in parts, and so
+  is one with house rules or instructions of several lines, which a command line would run together.
 - Page (`wwwroot/js/team*.js`): each run has two workspaces of its own in `state.teamSpaces`, never in the sidebar and
   never saved: the shown terminals (lent to the run's page, `teampage.js`) and the hidden ones. `teamrows.js` lists runs
-  in the sidebar, `teamstart.js` is the start page, `settings/teams.js` the teams in Settings.
+  in the sidebar, `teamstart.js` is the start page, `settings/teams.js` the teams in Settings
+  (`teamform.js`, with `teaminstructions.js`, `teamspecialist.js` and `teamrolefiles.js`).
 - Tests: `tests/Termilly.Desktop.Tests/Team*.cs`, `TodoListsTests.cs`, `tests/e2e/teams.e2e.mjs` and
-  `tests/e2e/team-pages.e2e.mjs`, whose fake members (`tests/e2e/fakes/teammember.mjs`) play their roles through the real pipe.
+  `tests/e2e/team-pages.e2e.mjs`, `tests/e2e/team-roles.e2e.mjs`, whose fake members (`tests/e2e/fakes/teammember.mjs`) play their roles through the real pipe.
 
 ## Not yet
 

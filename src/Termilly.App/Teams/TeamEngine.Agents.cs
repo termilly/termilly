@@ -6,7 +6,7 @@ namespace Termilly.Desktop.Teams;
 /// <summary>A task in a proposed plan.</summary>
 /// <param name="DoneWhen">How the Reviewer will know it's done.</param>
 /// <param name="Files">The files it expects to change.</param>
-internal sealed record PlannedTask(string Title, string Details, IReadOnlyList<int> After, bool Design, string DoneWhen = "", IReadOnlyList<string>? Files = null);
+internal sealed record PlannedTask(string Title, string Details, IReadOnlyList<int> After, bool Design, string DoneWhen = "", IReadOnlyList<string>? Files = null, string Who = "");
 
 /// <summary>What a plan says besides its tasks and approach: what it leaves out, and what it asks you first.</summary>
 /// <param name="Short">The approach in two sentences.</param>
@@ -93,13 +93,15 @@ internal sealed partial class TeamEngine
         {
             throw new TeamRuleException("A plan needs at least one task.");
         }
+        var who = tasks.Select(t => SpecialistFor(run, t)).ToList(); // refused before the old plan is cleared
+        var roles = RolesOf(run, tasks, who);
         var numbers = Enumerable.Range(1, tasks.Count).ToHashSet();
         run.Tasks.Clear();
         for (var i = 0; i < tasks.Count; i++)
         {
             var t = tasks[i];
             var after = t.After.Where(a => numbers.Contains(a) && a < i + 1).Distinct().ToList();
-            run.Tasks.Add(new RunTask { Number = i + 1, Title = t.Title.Trim(), Details = t.Details.Trim(), DoneWhen = t.DoneWhen.Trim(), Files = t.Files ?? [], After = after, Role = t.Design ? TeamRoles.Designer : TeamRoles.Builder });
+            run.Tasks.Add(new RunTask { Number = i + 1, Title = t.Title.Trim(), Details = t.Details.Trim(), DoneWhen = t.DoneWhen.Trim(), Files = t.Files ?? [], After = after, Role = roles[i], Who = who[i] });
         }
         run.PlanNote = note.Trim();
         run.PlanShort = Shortened((extras ?? PlanExtras.None).Short, PlanShortLength);
@@ -111,6 +113,49 @@ internal sealed partial class TeamEngine
         AfterPlan(run);
         return run.Team.Asks.Plan ? "The plan is with the user. Wait: Termilly tells you when it's approved or what they ask." : "The plan started.";
     });
+
+    /// <summary>Each planned task's role. A review of anything but one earlier task that gets built is refused.</summary>
+    private static List<string> RolesOf(TeamRun run, IReadOnlyList<PlannedTask> tasks, List<string?> who)
+    {
+        var roles = new List<string>();
+        for (var i = 0; i < tasks.Count; i++)
+        {
+            if (!run.Members.Any(m => m.Specialist && m.Role == TeamRoles.Reviewer && m.Name == who[i]))
+            {
+                roles.Add(tasks[i].Design ? TeamRoles.Designer : TeamRoles.Builder);
+                continue;
+            }
+            var after = tasks[i].After.Distinct().ToList();
+            var why = after is not [var number] ? "name exactly one task in its after"
+                : number < 1 || number > i ? $"#{number} isn't an earlier task"
+                : roles[number - 1] == TeamRoles.Designer ? $"#{number} is a design, which you pick yourself"
+                : roles[number - 1] == TeamRoles.Reviewer ? $"#{number} is a review itself"
+                : null;
+            if (why is not null)
+            {
+                throw new TeamRuleException($"\"{tasks[i].Title}\" is a review by {who[i]}, of one earlier task that gets built: {why}.");
+            }
+            roles.Add(TeamRoles.Reviewer);
+        }
+        return roles;
+    }
+
+    /// <summary>The specialist a planned task is given to, by its own name; null: a Builder, or the Designer.</summary>
+    private static string? SpecialistFor(TeamRun run, PlannedTask task)
+    {
+        var who = task.Who.Trim();
+        if (who.Length > 0 && task.Design)
+        {
+            throw new TeamRuleException($"\"{task.Title}\" is a design task, which the Designer does: leave who out.");
+        }
+        if (who.Length == 0 || string.Equals(who, TeamRoles.Builder, StringComparison.OrdinalIgnoreCase))
+        {
+            return null;
+        }
+        var specialists = run.Members.Where(m => m.Specialist).Select(m => m.Name).ToList();
+        return specialists.FirstOrDefault(n => string.Equals(n, who, StringComparison.OrdinalIgnoreCase))
+            ?? throw new TeamRuleException($"\"{who}\" can't be given a task. who is one of: {string.Join(", ", [RoleName(TeamRoles.Builder), .. specialists])}.");
+    }
 
     /// <summary>
     /// A builder's report on its task: done (to review), blocked (a question, with the answers it offers and the one it
@@ -125,7 +170,12 @@ internal sealed partial class TeamEngine
             case Outcomes.Done:
                 // The commit as git names it on this task's branch: a branch name or a commit elsewhere isn't one.
                 var resolved = task.Folder is { } folder && commit.Trim().Length > 0 ? git.CommitOnBranch(folder, task.Branch ?? "", commit.Trim()) : null;
-                TaskFlow.Done(task, resolved ?? throw new TeamRuleException($"\"{commit}\" isn't a commit on your branch {task.Branch}: commit your work, then report its hash."), summary);
+                var reported = resolved ?? throw new TeamRuleException($"\"{commit}\" isn't a commit on your branch {task.Branch}: commit your work, then report its hash.");
+                if (task.State == TeamTaskStates.Working && RefusedReport(run, member, task, reported) is { } refused)
+                {
+                    return refused;
+                }
+                TaskFlow.Done(task, reported, summary);
                 task.BuiltBy = member.Name;
                 Say(run, member.Id, orchestrator?.Id ?? TeamParties.Termilly, MessageKinds.Report, $"#{task.Number} done, {task.Commit}");
                 if (task.Role == TeamRoles.Designer)
@@ -182,28 +232,6 @@ internal sealed partial class TeamEngine
         return "It's with the user; their answer goes straight to the builder.";
     });
 
-    /// <summary>The Reviewer's verdict on the commit it was given.</summary>
-    public string Review(string pane, string commit, bool approve, string findings) => AsMember(pane, TeamRoles.Reviewer, (run, member) =>
-    {
-        var task = OwnTask(run, member);
-        TaskFlow.Review(task, commit, approve, findings);
-        task.Reviewing = false;
-        member.Task = null;
-        var builder = run.Members.FirstOrDefault(m => m.Task == task.Number && m.Role != TeamRoles.Reviewer);
-        Say(run, member.Id, builder?.Id ?? TeamParties.You, approve ? MessageKinds.Review : MessageKinds.SendBack, approve ? $"#{task.Number} approved" : $"#{task.Number}: {findings}");
-        if (approve)
-        {
-            Approved(run, task);
-        }
-        else if (builder is not null)
-        {
-            TaskFlow.Start(task, builder.Id);
-            Deliver(run, builder, TeamBriefs.SentBack(task));
-        }
-        StartReview(run);
-        return "Thanks: your review is in. Your part is over.";
-    });
-
     /// <summary>A note to another member, typed into its terminal when its turn ends.</summary>
     public string Post(string pane, string to, string text) => AsMember(pane, null, (run, member) =>
     {
@@ -211,7 +239,7 @@ internal sealed partial class TeamEngine
             ?? throw new TeamRuleException($"There's no member \"{to}\". Members: {string.Join(", ", run.Members.Select(m => m.Name))}.");
         Say(run, member.Id, target.Id, MessageKinds.Note, text);
         Deliver(run, target, $"{member.Name} says: {text}");
-        return $"Sent to {target.Name}.";
+        return IsIdleSpecialist(target) ? $"{target.Name} gets it when it starts on a task." : $"Sent to {target.Name}.";
     });
 
     /// <summary>The Orchestrator sums the run up: whether the goal is met, a sentence per task, what it noticed.</summary>
@@ -229,7 +257,7 @@ internal sealed partial class TeamEngine
 
     /// <summary>The teams there are, for an agent asked to use one.</summary>
     public string TeamList() => string.Join('\n', teams.All().Select(t =>
-        $"{t.Name} (id {t.Id}): {string.Join(", ", t.Members.Select(m => $"{RoleName(m.Role)} on {m.Agent}"))}"));
+        $"{t.Name} (id {t.Id}): {string.Join(", ", t.Members.Select(m => $"{m.Specialist?.Name ?? RoleName(m.Role)} on {m.Agent}"))}"));
 
     /// <summary>
     /// An agent asked to have a team do something: a run on the goal in its folder, belonging to a new To do task in the
@@ -311,7 +339,7 @@ internal sealed partial class TeamEngine
     /// <summary>Your pick of the Designer's mock-ups: the design task lands, and the tasks after it are told the pick.</summary>
     private void PickDesign(TeamRun run, RunTask task, string pick)
     {
-        TaskFlow.Review(task, task.Commit!, approve: true, "");
+        TaskFlow.Review(run, task, task.Commit!, approve: true, "");
         foreach (var next in run.Tasks.Where(t => t.After.Contains(task.Number)))
         {
             next.Answers.Add($"Design picked for #{task.Number}: {pick}");

@@ -8,6 +8,9 @@ namespace Termilly.Desktop.Teams;
 internal static class TeamDiff
 {
     internal const string Diff = "diff";
+    internal const string MergeTree = "merge-tree";
+    internal const string WriteTree = "--write-tree";
+    internal const string NoMessages = "--no-messages";
     private const string Numstat = "--numstat";
     private const string PlainPaths = "core.quotePath=false";
     /// <summary>from...to: since <c>to</c> left <c>from</c>, so what <c>from</c> did meanwhile doesn't count.</summary>
@@ -34,9 +37,6 @@ internal sealed class TeamFinishGit(LocalGit git, IProcessRunner runner, LocalGi
     private const int Conflicts = 1;
     /// <summary>The merge's first parent: your branch as it was.</summary>
     private const string FirstParent = "^1";
-    private const string MergeTree = "merge-tree";
-    private const string WriteTree = "--write-tree";
-    private const string NoMessages = "--no-messages";
     private const string NoFastForward = "--no-ff";
     private const string Message = "-m";
     private const string Abort = "--abort";
@@ -68,7 +68,7 @@ internal sealed class TeamFinishGit(LocalGit git, IProcessRunner runner, LocalGi
         {
             return new MergeCheck(false, $"{CantTell}{e.Message}");
         }
-        var tried = runner.Run(new ProcessRequest(GitCommands.Program, [MergeTree, WriteTree, GitCommands.NameOnly, NoMessages, baseBranch, teamBranch]) { WorkingDirectory = repo });
+        var tried = runner.Run(new ProcessRequest(GitCommands.Program, [TeamDiff.MergeTree, TeamDiff.WriteTree, GitCommands.NameOnly, TeamDiff.NoMessages, baseBranch, teamBranch]) { WorkingDirectory = repo });
         return tried.ExitCode switch
         {
             0 => new MergeCheck(true, _setAside.Clashing(repo, baseBranch, teamBranch) is { Count: > 0 } aside ? MergeSetAside.Note(aside) : ""),

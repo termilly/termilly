@@ -82,7 +82,8 @@ internal sealed partial class TeamEngine
         foreach (var task in TeamScheduler.ToStart(run))
         {
             var role = task.Role == TeamRoles.Designer && Find(run, TeamRoles.Designer) is not null ? TeamRoles.Designer : TeamRoles.Builder;
-            var member = run.Members.FirstOrDefault(m => m.Role == role && m.Task is null);
+            var member = run.Members.FirstOrDefault(m => m.Task is null
+                && (task.Who is { } who ? m.Specialist && m.Name == who : !m.Specialist && m.Role == role));
             if (member is null)
             {
                 continue;
@@ -100,8 +101,7 @@ internal sealed partial class TeamEngine
             }
             member.Session = null;
             member.Cost = 0; // a fresh session's cost starts at nothing
-            var brief = role == TeamRoles.Designer ? TeamBriefs.Designer(run, task) : TeamBriefs.Builder(run, task);
-            Launch(run, member, task.Folder, brief);
+            Launch(run, member, task.Folder, TeamBriefs.For(defaults, run, member, task));
         }
     }
 
@@ -162,7 +162,7 @@ internal sealed partial class TeamEngine
     private bool TypePending(TeamRun run, RunMember member)
     {
         var lines = run.Pending.Where(p => p.Member == member.Id).Select(p => p.Text).ToList();
-        if (lines.Count == 0 || member.Pane is null)
+        if (lines.Count == 0 || member.Pane is null || IsIdleSpecialist(member))
         {
             return false;
         }
@@ -181,7 +181,9 @@ internal sealed partial class TeamEngine
         {
             return; // its members are gone for good
         }
-        if (member.Pane is null && run.State == RunStates.Closed)
+        // A specialist with no task has nothing to be started on, and a terminal it still has is a past task's: it hears
+        // this once it has a task.
+        if (IsIdleSpecialist(member) || (member.Pane is null && run.State == RunStates.Closed))
         {
             // Closed for now (a landing finished after it): nothing opens until Resume, which gives it this then.
             run.Pending.Add(new PendingLine(member.Id, text));
@@ -191,7 +193,7 @@ internal sealed partial class TeamEngine
         {
             var task = member.Task is { } n ? run.Tasks.FirstOrDefault(t => t.Number == n) : null;
             // With no session to resume, a new one needs its brief first.
-            var brief = $"{BriefFor(run, member, task)}\n\n{text}";
+            var brief = $"{TeamBriefs.For(defaults, run, member, task)}\n\n{text}";
             Open(run, member, task?.Folder ?? run.Folder, prompt: member.Session is null ? brief : text, brief);
             return;
         }
@@ -206,45 +208,7 @@ internal sealed partial class TeamEngine
         }
     }
 
-    /// <summary>What a member is told when it starts on what it has now.</summary>
-    private static string BriefFor(TeamRun run, RunMember member, RunTask? task) => (member.Role, task) switch
-    {
-        (TeamRoles.Reviewer, { } t) => TeamBriefs.Reviewer(run, t),
-        (TeamRoles.Designer, { } t) => TeamBriefs.Designer(run, t),
-        (TeamRoles.Builder, { } t) => TeamBriefs.Builder(run, t),
-        _ => TeamBriefs.Orchestrator(run),
-    };
-
-    /// <summary>The next task in review gets a fresh Reviewer in its folder, read-only; with no Reviewer it's approved.</summary>
-    private void StartReview(TeamRun run)
-    {
-        var reviewer = Find(run, TeamRoles.Reviewer);
-        if (reviewer is not null && reviewer.Task is not null)
-        {
-            return; // one review at a time; the next starts when this one ends
-        }
-        if (run.Tasks.Where(t => t.State == TeamTaskStates.InReview && !t.Reviewing && t.Role != TeamRoles.Designer).OrderBy(t => t.Number).FirstOrDefault() is not { } task)
-        {
-            return;
-        }
-        if (reviewer is null)
-        {
-            TaskFlow.Review(task, task.Commit!, approve: true, "");
-            Approved(run, task);
-            return;
-        }
-        task.Reviewing = true;
-        reviewer.Task = task.Number;
-        if (reviewer.Pane is { } old)
-        {
-            terminals.Close(old);
-            reviewer.Pane = null;
-        }
-        reviewer.Session = null;
-        reviewer.Cost = 0;
-        Say(run, TeamParties.Termilly, reviewer.Id, MessageKinds.Review, $"Review #{task.Number}");
-        Launch(run, reviewer, task.Folder ?? run.Folder, TeamBriefs.Reviewer(run, task));
-    }
+    private static bool IsIdleSpecialist(RunMember member) => member is { Specialist: true, Task: null };
 
     /// <summary>
     /// Every task is accepted and the goal looks met: the summary is kept with Termilly's numbers, and you finish the

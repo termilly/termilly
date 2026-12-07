@@ -57,7 +57,7 @@ internal static class BuiltInTeams
 }
 
 /// <summary>teams.json in the data folder: what you changed; a built-in one you haven't changed comes from code.</summary>
-internal sealed class TeamDefinitionsFile(string path) : ITeamDefinitions
+internal sealed class TeamDefinitionsFile(string path, TeamDefaults defaults) : ITeamDefinitions
 {
     public const string FileName = "teams.json";
     private readonly Lock _lock = new();
@@ -83,7 +83,7 @@ internal sealed class TeamDefinitionsFile(string path) : ITeamDefinitions
         {
             var saved = Read();
             saved.Teams.RemoveAll(t => t.Id == team.Id);
-            saved.Teams.Add(team);
+            saved.Teams.Add(defaults.AsSaved(Specialists.Checked(team)));
             saved.Deleted.Remove(team.Id);
             Write(saved);
         }

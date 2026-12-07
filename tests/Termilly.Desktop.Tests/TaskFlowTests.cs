@@ -41,7 +41,7 @@ public sealed class TaskFlowTests
         TaskFlow.Done(one, "3f9c2d1aa", "writer and tests");
         Assert.Equal(TeamTaskStates.InReview, one.State);
 
-        TaskFlow.Review(one, "3f9c2d1", approve: true, "");
+        TaskFlow.Review(run, one, "3f9c2d1", approve: true, "");
         Assert.Equal(TeamTaskStates.Approved, one.State);
         TaskFlow.Land(one);
         TaskFlow.Landed(one, ok: true);
@@ -60,7 +60,7 @@ public sealed class TaskFlowTests
 
         Assert.Throws<TeamRuleException>(() => TaskFlow.Land(one));
         TaskFlow.Start(one, "b1");
-        Assert.Throws<TeamRuleException>(() => TaskFlow.Review(one, "abc1234", true, ""));
+        Assert.Throws<TeamRuleException>(() => TaskFlow.Review(run, one, "abc1234", true, ""));
         Assert.Throws<TeamRuleException>(() => TaskFlow.Done(one, " ", "no commit"));
         TaskFlow.Done(one, "abc1234", "done");
         Assert.Throws<TeamRuleException>(() => TaskFlow.Land(one));
@@ -75,8 +75,8 @@ public sealed class TaskFlowTests
         TaskFlow.Start(one, "b1");
         TaskFlow.Done(one, "abc1234", "done");
 
-        Assert.Throws<TeamRuleException>(() => TaskFlow.Review(one, "fff9999", true, ""));
-        Assert.Throws<TeamRuleException>(() => TaskFlow.Review(one, "abc", true, ""));
+        Assert.Throws<TeamRuleException>(() => TaskFlow.Review(run, one, "fff9999", true, ""));
+        Assert.Throws<TeamRuleException>(() => TaskFlow.Review(run, one, "abc", true, ""));
     }
 
     [Fact]
@@ -87,7 +87,7 @@ public sealed class TaskFlowTests
         var one = run.Tasks[0];
         TaskFlow.Start(one, "b1");
         TaskFlow.Done(one, "abc1234", "done");
-        TaskFlow.Review(one, "abc1234", approve: false, "Esc must close it");
+        TaskFlow.Review(run, one, "abc1234", approve: false, "Esc must close it");
 
         Assert.Equal(TeamTaskStates.SentBack, one.State);
         Assert.Equal("Esc must close it", one.Findings);
@@ -104,7 +104,7 @@ public sealed class TaskFlowTests
         var one = run.Tasks[0];
         TaskFlow.Start(one, "b1");
         TaskFlow.Done(one, "abc1234", "done");
-        TaskFlow.Review(one, "abc1234", true, "");
+        TaskFlow.Review(run, one, "abc1234", true, "");
         TaskFlow.Land(one);
         TaskFlow.Landed(one, ok: false, "npm run check failed");
 

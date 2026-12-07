@@ -52,6 +52,7 @@ public sealed class TeamStartWaysTests
         public void MakeBranch(string repo, string branch, string at) { }
         public void DropBranchIfEmpty(string repo, string branch, string baseBranch) { }
         public bool IsUntouched(string folder) => true;
+        public IReadOnlyList<string> ChangedPaths(string folder, string teamBranch, string commit) => [];
         public string? CommitOnBranch(string folder, string branch, string given) => given;
         public Task<LandOutcome> LandAsync(string landingFolder, string commit, string message, string check) => Task.FromResult(new LandOutcome(true, ""));
         public Task<string?> CheckAsync(string folder, string check) => Task.FromResult<string?>(null);
@@ -107,8 +108,8 @@ public sealed class TeamStartWaysTests
     public TeamStartWaysTests()
     {
         var teams = new Teams();
-        _engine = new TeamEngine(teams, _runs, new Terminals(), new Git(), _quiet, _quiet, TimeProvider.System, null!, _quiet, new TeamFiles());
-        new TeamsHandler(new PageChannel(_sink), _engine, teams).Register(_router);
+        _engine = new TeamEngine(teams, _runs, new Terminals(), new Git(), _quiet, _quiet, TimeProvider.System, null!, _quiet, new TeamFiles(), TeamDefaults.Ours);
+        new TeamsHandler(new PageChannel(_sink), _engine, teams, TeamDefaults.Ours).Register(_router);
     }
 
     private void Page(object message) => _router.Dispatch(JsonSerializer.SerializeToElement(message, PageChannel.Json), null);

@@ -1,7 +1,7 @@
 namespace Termilly.Desktop.Teams;
 
 /// <summary>A step a team's rules don't allow (a review of a commit that isn't the reported one, a Land before approval).</summary>
-internal sealed class TeamRuleException(string message) : Exception(message);
+internal class TeamRuleException(string message) : Exception(message);
 
 /// <summary>
 /// The one place a task's state changes, so no task skips review or lands unapproved whatever an agent says. Each step
@@ -26,8 +26,9 @@ internal static class TaskFlow
     /// <summary>Planned tasks whose tasks before them have all landed become ready; returns them.</summary>
     public static IReadOnlyList<RunTask> ReadyNext(TeamRun run)
     {
+        FollowReviews(run);
         var landed = run.Tasks.Where(t => t.State == TeamTaskStates.Landed).Select(t => t.Number).ToHashSet();
-        var ready = run.Tasks.Where(t => t.State == TeamTaskStates.Planned && t.After.All(landed.Contains)).ToList();
+        var ready = run.Tasks.Where(t => t.Role != TeamRoles.Reviewer && t.State == TeamTaskStates.Planned && t.After.All(landed.Contains)).ToList();
         foreach (var task in ready)
         {
             task.State = TeamTaskStates.Ready;
@@ -88,24 +89,66 @@ internal static class TaskFlow
         task.State = TeamTaskStates.Ready;
     }
 
-    /// <summary>The Reviewer's verdict on the reported commit: approved waits for your Land; sent back goes to the builder.</summary>
-    public static void Review(RunTask task, string commit, bool approve, string findings)
+    /// <summary>The plan's rows that are a specialist's review of this task.</summary>
+    public static IEnumerable<RunTask> ReviewsOf(TeamRun run, RunTask task) =>
+        run.Tasks.Where(t => t.Role == TeamRoles.Reviewer && t.After.Contains(task.Number));
+
+    /// <summary>
+    /// Whether a reviewer approved what the task is at now: <paramref name="by"/> is a specialist's review row, or the
+    /// task itself for the team's Reviewer. Every send back is a new round, so an earlier approval counts no more.
+    /// </summary>
+    public static bool Passed(RunTask by, RunTask task) => by.Passed is { } pass && pass.Round == task.Rounds && pass.Commit == task.Commit;
+
+    /// <summary>
+    /// A verdict on the reported commit, the team's Reviewer's or (with its <paramref name="row"/>) a specialist's.
+    /// Approved, and waiting for your Land, only once every one of them approved it; sent back by any goes to the builder.
+    /// </summary>
+    public static void Review(TeamRun run, RunTask task, string commit, bool approve, string findings, RunTask? row = null)
     {
         Expect(task, TeamTaskStates.InReview);
         if (!SameCommit(task.Commit, commit))
         {
             throw new TeamRuleException($"Task #{task.Number} is at commit {task.Commit}; review that one.");
         }
-        task.Findings = findings;
+        if (row is not null)
+        {
+            row.Findings = findings;
+        }
         if (approve)
         {
-            task.State = TeamTaskStates.Approved;
+            (row ?? task).Passed = new ReviewPass(task.Commit!, task.Rounds);
+            // With specialists on it, the notes a send back left stay for the others to check.
+            if (!ReviewsOf(run, task).Any())
+            {
+                task.Findings = findings;
+            }
+            var teams = !run.Members.Any(m => m.Role == TeamRoles.Reviewer && !m.Specialist) || Passed(task, task);
+            if (teams && ReviewsOf(run, task).All(r => Passed(r, task)))
+            {
+                task.State = TeamTaskStates.Approved;
+            }
         }
         else
         {
+            task.Findings = findings;
             task.State = TeamTaskStates.SentBack;
             task.Rounds++;
             task.ReviewRounds++;
+        }
+    }
+
+    /// <summary>
+    /// A specialist's review row is never built: it shows in review while its member is on the task or has approved
+    /// it, and is accepted (and taken back out) with the task.
+    /// </summary>
+    public static void FollowReviews(TeamRun run)
+    {
+        foreach (var row in run.Tasks.Where(t => t.Role == TeamRoles.Reviewer))
+        {
+            var task = run.Tasks.First(t => t.Number == row.After[0]);
+            var on = run.Members.Any(m => m.Specialist && m.Name == row.Who && m.Task == task.Number);
+            var reviewing = task.State is TeamTaskStates.InReview or TeamTaskStates.Approved or TeamTaskStates.Landing && (on || Passed(row, task));
+            row.State = task.State == TeamTaskStates.Landed ? TeamTaskStates.Landed : reviewing ? TeamTaskStates.InReview : TeamTaskStates.Planned;
         }
     }
 
@@ -141,7 +184,9 @@ internal static class TaskFlow
     {
         Expect(task, TeamTaskStates.Landed);
         task.State = TeamTaskStates.Approved;
-        foreach (var next in run.Tasks.Where(t => t.State == TeamTaskStates.Ready && t.After.Contains(task.Number)))
+        FollowReviews(run);
+        var gone = ReviewsOf(run, task).Select(r => r.Number).Append(task.Number).ToHashSet();
+        foreach (var next in run.Tasks.Where(t => t.State == TeamTaskStates.Ready && t.After.Any(gone.Contains)))
         {
             next.State = TeamTaskStates.Planned;
         }
@@ -195,7 +240,10 @@ internal static class TaskFlow
     }
 }
 
-/// <summary>Which ready tasks start now: within the team's builders at once, one Designer, by number.</summary>
+/// <summary>
+/// Which ready tasks start now: within the team's builders at once, one Designer, by number. A task whose specialist is
+/// busy is passed over, so it takes no slot another could have.
+/// </summary>
 internal static class TeamScheduler
 {
     public static IReadOnlyList<RunTask> ToStart(TeamRun run)
@@ -205,11 +253,12 @@ internal static class TeamScheduler
             return [];
         }
         var picked = new List<RunTask>();
+        var free = run.Members.Where(m => m.Specialist && m.Task is null).Select(m => m.Name).ToHashSet();
         foreach (var role in new[] { TeamRoles.Builder, TeamRoles.Designer })
         {
             var slots = role == TeamRoles.Builder ? Math.Max(1, run.Team.BuildersAtOnce) : 1;
             var busy = run.Tasks.Count(t => t.Role == role && TaskFlow.Busy.Contains(t.State));
-            picked.AddRange(run.Tasks.Where(t => t.Role == role && t.State == TeamTaskStates.Ready).OrderBy(t => t.Number).Take(Math.Max(0, slots - busy)));
+            picked.AddRange(run.Tasks.Where(t => t.Role == role && t.State == TeamTaskStates.Ready).OrderBy(t => t.Number).Where(t => t.Who is null || free.Remove(t.Who)).Take(Math.Max(0, slots - busy)));
         }
         return picked;
     }

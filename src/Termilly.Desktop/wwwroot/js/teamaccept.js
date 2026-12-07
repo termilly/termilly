@@ -4,10 +4,11 @@
 // task accepted by itself leaves. The notification center's card (js/teaminbox.js) says the same in short.
 
 import { escapeHtml, ICONS } from './ui.js';
-import { TEAM_ACTION, TEAM_INBOX, TEAM_ROLE, TEAM_TASK_STATE, RUN_STATE } from './constants.js';
+import { TEAM_ACTION, TEAM_INBOX, TEAM_TASK_STATE, RUN_STATE } from './constants.js';
 import { iconHtml } from './teamviews.js';
 import { asksOf, isAccepting } from './teamstate.js';
 import { countOf } from './teamshort.js';
+import { andList, approversOf } from './teamwho.js';
 
 /** @typedef {import('./teamstate.js').TeamRun} TeamRun */
 /** @typedef {import('./teamstate.js').RunTask} RunTask */
@@ -21,8 +22,11 @@ const NO_REVIEWER = 'No Reviewer in this team';
 /** The states a run builds in. @type {readonly string[]} */
 const BUILDS = [RUN_STATE.running, RUN_STATE.paused];
 
-/** @param {TeamRun} run */
-const hasReviewer = run => run.members.some(m => m.role === TEAM_ROLE.reviewer);
+/** "the Reviewer and Security", a specialist by its name alone; empty when nobody reviews it. @param {TeamRun} run @param {RunTask} t */
+export const reviewersText = (run, t) => andList(approversOf(run, t).map(a => (a.specialist ? a.name : `the ${a.name}`)));
+
+/** @param {TeamRun} run @param {RunTask} t */
+const approvedByText = (run, t) => (approversOf(run, t).length ? `approved by ${reviewersText(run, t)}` : '');
 
 /** "4 files, +239 −2", the files and the lines joined as asked. @param {ChangeCount} c @param {string} [between] */
 export const changesText = (c, between = ', ') => `${countOf(c.files, 'file')}${between}+${c.added} −${c.removed}`;
@@ -67,7 +71,8 @@ const notInText = why => `It didn't go in: ${why.split('\n')[0]}`;
 function factsHtml(run, t) {
   const builder = t.builtBy ?? run.members.find(m => m.id === t.member)?.name;
   const built = builder ? `<span>${iconHtml(ICONS.git)}<span>Built by <b>${escapeHtml(builder)}</b>${t.work?.commits ? ` in ${countOf(t.work.commits, 'commit')}` : ''}</span></span>` : '';
-  const reviewed = hasReviewer(run) ? `<span class="ok">${iconHtml(ICONS.tick)}<span><b>Reviewer</b> approved${roundsText(t.reviewRounds ?? 0)}</span></span>` : `<span>${iconHtml(ICONS.info)}${NO_REVIEWER}</span>`;
+  const approvers = approversOf(run, t).map(a => `<b>${escapeHtml(a.name)}</b>`);
+  const reviewed = approvers.length ? `<span class="ok">${iconHtml(ICONS.tick)}<span>${andList(approvers)} approved${roundsText(t.reviewRounds ?? 0)}</span></span>` : `<span>${iconHtml(ICONS.info)}${NO_REVIEWER}</span>`;
   // The check runs on the merge: there's no result before you accept.
   const check = `<span>${iconHtml(ICONS.tick)}<span>${run.check ? `<b>${escapeHtml(run.check)}</b> runs when you accept` : 'No check set'}</span></span>`;
   return `<div class="tm-acc-facts">${built}${reviewed}${check}</div>`;
@@ -105,15 +110,18 @@ export function acceptCardHtml(run, item, back) {
 }
 
 /** The same in one line, for the notification center; why it didn't go in comes first. @param {TeamRun} run @param {RunTask} t */
-export const acceptShort = (run, t) =>
-  [t.notByItself ? notInText(t.notByItself) : '', hasReviewer(run) ? 'Reviewer approved' : NO_REVIEWER, t.work ? changesText(t.work.total) : '', 'merges into the team branch'].filter(Boolean).join(' · ');
+export function acceptShort(run, t) {
+  const approvers = andList(approversOf(run, t).map(a => a.name));
+  const builtBy = t.who ? `Built by ${t.builtBy ?? t.who}` : '';
+  return [t.notByItself ? notInText(t.notByItself) : '', builtBy, approvers ? `${approvers} approved` : NO_REVIEWER, t.work ? changesText(t.work.total) : '', 'merges into the team branch'].filter(Boolean).join(' · ');
+}
 
 /** Whether an accept can be undone: the last one in, with nothing on its way in after it. @param {TeamRun} run @param {RunTask} t */
 export const canUndo = (run, t) => BUILDS.includes(run.state) && !run.resolve && !!t.merge && run.accepted?.at(-1) === t.number
   && !run.tasks.some(x => x.state === TEAM_TASK_STATE.landing);
 
 /** What's known of a task accepted by itself, after its number. @param {TeamRun} run @param {RunTask} t */
-const byItselfText = (run, t) => `${hasReviewer(run) ? ' · approved by the Reviewer' : ''}${t.changes ? ` · ${changesText(t.changes)}` : ''}`;
+const byItselfText = (run, t) => [approvedByText(run, t), t.changes ? changesText(t.changes) : ''].filter(Boolean).map(x => ` · ${escapeHtml(x)}`).join('');
 
 /** @param {TeamRun} run @param {RunTask} t */
 const byItselfButtons = (run, t) => `<button class="link-btn" data-tm="${ACCEPT_ACT.changes}" data-task="${t.number}">${VIEW_CHANGES}</button>`

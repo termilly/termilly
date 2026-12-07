@@ -19,7 +19,7 @@ function run(over = {}) {
       { number: 1, title: 'Export a page', details: 'A writer', doneWhen: 'A test passes', files: ['js/notepadexport.js'], role: 'builder', after: [], state: 'planned' },
       { number: 2, title: 'Menu item', details: '', doneWhen: '', files: [], role: 'designer', after: [1], state: 'planned' },
     ],
-    members: [{ id: 'orchestrator', role: 'orchestrator', name: 'Orchestrator' }, { id: 'b1', role: 'builder', name: 'Builder 1' }],
+    members: [{ id: 'orchestrator', role: 'orchestrator', name: 'Orchestrator' }, { id: 'b1', role: 'builder', name: 'Builder 1' }, { id: 'designer', role: 'designer', name: 'Designer' }],
     inbox: [{ id: 'i1', kind: 'plan', forYou: true, answer: null }], messages: [],
     planNote: 'One function both menu items use. Nothing else changes.', planLeftOut: ['Copying pictures'],
     planQuestions: [{ question: 'Remember the last folder?', choices: ['Ask every time', 'Last folder'], recommended: 'Last folder', answer: null }],
@@ -168,4 +168,12 @@ test('a team without an Orchestrator has no one to send a change to: no change f
   assert.doesNotMatch(html, /A change, or a question/);
   for (const words of ['Abort', 'Approve the plan']) assert.ok(html.includes(words), `missing: ${words}`);
   assert.match(planViewHtml(run(), item, () => ''), /data-tm="aboutPlan"/, 'with an Orchestrator the field stays');
+});
+
+test('a task given to a specialist is labelled with its name', () => {
+  const tasks = [
+    { number: 1, title: 'Export a page', details: '', doneWhen: '', files: [], role: 'builder', after: [], state: 'planned' },
+    { number: 2, title: 'Look it over', details: '', doneWhen: '', files: [], role: 'reviewer', who: 'Safety <check>', after: [1], state: 'planned' },
+  ];
+  assert.ok(planViewHtml(run({ tasks }), item, () => '').includes('<span class="tm-prole">Safety &lt;check&gt;</span>'));
 });

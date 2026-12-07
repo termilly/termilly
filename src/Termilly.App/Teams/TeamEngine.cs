@@ -24,7 +24,7 @@ internal sealed record RunStart(
 /// </summary>
 internal sealed partial class TeamEngine(
     ITeamDefinitions teams, ITeamRuns runs, ITeamTerminals terminals, ITeamGit git, ITeamView view, ITeamTodo todo, TimeProvider clock,
-    ITeamFinish finish, ITeamBackgroundWork background, ITeamFiles files)
+    ITeamFinish finish, ITeamBackgroundWork background, ITeamFiles files, TeamDefaults defaults)
 {
     /// <summary>
     /// A builder whose turn ended while a background command ran is woken when it ends; one still quiet this long after
@@ -102,7 +102,7 @@ internal sealed partial class TeamEngine(
             if (Find(run, TeamRoles.Orchestrator) is { } orchestrator)
             {
                 Say(run, TeamParties.You, orchestrator.Id, MessageKinds.Task, run.Goal);
-                Launch(run, orchestrator, run.Folder, TeamBriefs.Orchestrator(run));
+                Launch(run, orchestrator, run.Folder, TeamBriefs.For(defaults, run, orchestrator, null));
             }
             else
             {
@@ -127,7 +127,7 @@ internal sealed partial class TeamEngine(
     public void MoveTo(string runId, string workspace) => Change(runId, run => run.Workspace = workspace);
 
     /// <summary>The page opened a member's terminal.</summary>
-    public void MemberOpened(string runId, string memberId, string pane)
+    public void MemberOpened(string runId, string memberId, string pane, string launch)
     {
         lock (_lock)
         {
@@ -140,6 +140,11 @@ internal sealed partial class TeamEngine(
             {
                 if (Member(run, memberId) is { } member)
                 {
+                    if (member.Launch != launch)
+                    {
+                        terminals.Close(pane); // its task was taken away, or it was started anew, while this one opened
+                        return;
+                    }
                     member.Pane = pane;
                     member.State = MemberStates.Starting;
                     member.StopWaitingOnBackground(); // a new terminal: what the old one waited on is gone
@@ -159,7 +164,7 @@ internal sealed partial class TeamEngine(
         }
         if (member.Role == TeamRoles.Reviewer)
         {
-            task.Reviewing = false;
+            task.Reviewing &= member.Specialist;
             member.Task = null;
             StartReview(run);
         }
@@ -172,6 +177,10 @@ internal sealed partial class TeamEngine(
             TaskFlow.Fail(task, "Its terminal was closed.");
             member.Task = null;
             Failed(run, task, member);
+            if (member.Specialist)
+            {
+                StartReady(run); // another task may wait for this one
+            }
         }
     });
 
@@ -279,32 +288,12 @@ internal sealed partial class TeamEngine(
         }
     }
 
-    /// <summary>A member quiet for the team's sleep time, with no work, ends its session; it resumes when it has work.</summary>
-    private void Sleep(TeamRun run, DateTimeOffset now)
-    {
-        if (run.Team.SleepAfterMinutes <= 0)
-        {
-            return;
-        }
-        var after = TimeSpan.FromMinutes(run.Team.SleepAfterMinutes);
-        foreach (var member in run.Members.Where(m => m is { Pane: not null, State: MemberStates.Waiting, QuietSince: { } q } && now - q >= after && m.Session is not null))
-        {
-            var busy = member.Task is { } n && run.Tasks.FirstOrDefault(t => t.Number == n) is { State: TeamTaskStates.Working or TeamTaskStates.Blocked or TeamTaskStates.SentBack };
-            if (!busy && run.Pending.All(p => p.Member != member.Id))
-            {
-                terminals.Close(member.Pane!);
-                member.Pane = null;
-                member.State = MemberStates.Off;
-            }
-        }
-    }
-
     private static List<RunMember> MembersOf(TeamDefinition team, bool shown)
     {
         var members = new List<RunMember>();
         // Without an Orchestrator the goal is one task: a second builder would never get work.
         var builders = team.Members.Any(m => m.Role == TeamRoles.Orchestrator) ? Math.Max(1, team.BuildersAtOnce) : 1;
-        foreach (var spec in team.Members)
+        foreach (var spec in team.Members.Where(m => m.Specialist is null))
         {
             if (spec.Role == TeamRoles.Builder)
             {
@@ -317,6 +306,12 @@ internal sealed partial class TeamEngine(
             {
                 members.Add(new RunMember { Id = spec.Role, Role = spec.Role, Agent = spec.Agent, Model = spec.Model, Name = RoleName(spec.Role), Shown = shown });
             }
+        }
+        // Only the Orchestrator's plan gives a specialist a task.
+        if (team.Members.Any(m => m.Role == TeamRoles.Orchestrator))
+        {
+            members.AddRange(team.Members.Where(m => m.Specialist is not null).Select((spec, i) =>
+                new RunMember { Id = $"s{i + 1}", Role = spec.Role, Agent = spec.Agent, Model = spec.Model, Name = spec.Specialist!.Name, Specialist = true, Shown = shown }));
         }
         return members;
     }
@@ -350,6 +345,7 @@ internal sealed partial class TeamEngine(
         {
             run.Messages.RemoveRange(0, run.Messages.Count - MaxMessages);
         }
+        TaskFlow.FollowReviews(run);
         try
         {
             runs.Save(run);
@@ -409,7 +405,8 @@ internal sealed partial class TeamEngine(
 
     private static RunMember? Member(TeamRun run, string id) => run.Members.FirstOrDefault(m => m.Id == id);
 
-    private static RunMember? Find(TeamRun run, string role) => run.Members.FirstOrDefault(m => m.Role == role);
+    /// <summary>Our member of a role; a specialist that works as one is not it.</summary>
+    private static RunMember? Find(TeamRun run, string role) => run.Members.FirstOrDefault(m => m.Role == role && !m.Specialist);
 
     private void Say(TeamRun run, string from, string to, string kind, string text) => run.Messages.Add(new TeamMessage(from, to, kind, text, clock.GetUtcNow()));
 

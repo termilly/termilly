@@ -19,17 +19,22 @@ import { runHolding, runHoldingTask } from './todolock.js';
  * @typedef {{ changes: string, removeWorktrees: boolean, deleteBranches: boolean, tickTodo: boolean, saveSummary: boolean }} FinishChoice
  * @typedef {{ kind: string, state: string, text: string, detail: string }} FinishStep
  * @typedef {{ steps: FinishStep[], ended: boolean, undone: boolean, mergeCommit: string | null, pullRequestUrl?: string | null }} RunFinish
- * @typedef {{ role: string, agent: string, model: string, starts: string }} TeamMemberSpec
+ * @typedef {{ role: string, agent: string, model: string, starts: string, instructions?: string | null, defaultVersion?: number | null,
+ *   specialist?: Specialist | null }} TeamMemberSpec
+ * @typedef {{ name: string, when?: string, files?: string[] | null, importedFrom?: string | null }} Specialist
+ * @typedef {{ row: number, field: string }} SpecialistRefusal
+ * @typedef {{ version: number, release: string, text: string }} RoleDefault
+ * @typedef {{ role: string, current: RoleDefault, earlier: RoleDefault[], termilly: string }} RoleTexts
  * @typedef {{ plan: boolean, land: boolean, goal: boolean }} TeamAsks
  * @typedef {{ id: string, name: string, members: TeamMemberSpec[], asks: TeamAsks, buildersAtOnce: number, costLimit: number,
- *   sleepAfterMinutes: number, builtIn?: boolean }} TeamDefinition
+ *   sleepAfterMinutes: number, builtIn?: boolean, houseRules?: string }} TeamDefinition
  * @typedef {{ question: string, choices: string[], recommended: string, answer: string | null }} PlanQuestion
  * @typedef {{ number: number, title: string, details: string, doneWhen?: string, files?: string[], role: string, after: number[], state: string, member: string | null,
  *   folder: string | null, branch: string | null, commit: string | null, summary: string | null, findings: string | null,
- *   answers: string[], rounds: number, changes?: ChangeCount | null, reviewRounds?: number, builtBy?: string | null, work?: TaskWork | null,
+ *   answers: string[], rounds: number, changes?: ChangeCount | null, reviewRounds?: number, builtBy?: string | null, who?: string | null, work?: TaskWork | null,
  *   acceptedByItself?: boolean, notByItself?: string | null, merge?: { before: string, commit: string } | null }} RunTask
  * @typedef {{ id: string, role: string, agent: string, model: string, name: string, pane: string | null, session: string | null,
- *   task: number | null, state: string, doing: string, shown: boolean, cost: number }} RunMember
+ *   task: number | null, state: string, doing: string, shown: boolean, cost: number, specialist?: boolean }} RunMember
  * @typedef {{ id: string, kind: string, task: number | null, from: string, text: string, choices: string[], recommended: string | null,
  *   at: string, forYou: boolean, answer: string | null }} InboxItem
  * @typedef {{ from: string, to: string, kind: string, text: string, at: string, task?: number | null }} TeamMessage
@@ -45,6 +50,7 @@ import { runHolding, runHoldingTask } from './todolock.js';
 export const teams = {
   /** @type {TeamDefinition[]} */ list: [],
   /** @type {TeamRun[]} */ runs: [],
+  /** Per role: our default instructions and Termilly's part of the brief (Teams/TeamDefaults.cs). @type {RoleTexts[]} */ roles: [],
   loaded: false,
 };
 
@@ -167,6 +173,7 @@ on(EVENTS.workspaces, () => { if (teams.loaded) teams.runs.forEach(keepWorkspace
 onHost(HOST.teamsState, m => {
   teams.list = /** @type {TeamDefinition[]} */ (m.teams);
   teams.runs = /** @type {TeamRun[]} */ (m.runs);
+  teams.roles = /** @type {RoleTexts[]} */ (m.roles);
   teams.loaded = true;
   teams.runs.forEach(keepWorkspace);
   emit(EVENTS.teams);
@@ -184,7 +191,16 @@ onHost(HOST.teamRun, m => {
 /** What ids made here for teams start with (requests, a run's workspaces, a new team). */
 export const TEAM_ID = 'team';
 
-/** Requests waiting for the host's answer, by id. @type {Map<string, (error: string | null, run?: string | null) => void>} */
+/** A request the host refused: why, and for a team's specialist, where. */
+export class Refused extends Error {
+  /** @param {string} why @param {SpecialistRefusal | null} [at] */
+  constructor(why, at = null) {
+    super(why);
+    this.at = at;
+  }
+}
+
+/** Requests waiting for the host's answer, by id. @type {Map<string, (error: string | null, run?: string | null, at?: SpecialistRefusal | null) => void>} */
 const waiting = new Map();
 
 /**
@@ -195,16 +211,16 @@ const waiting = new Map();
 function request(ask) {
   const requestId = newId(TEAM_ID);
   return new Promise((resolve, reject) => {
-    waiting.set(requestId, (error, run) => (error ? reject(new Error(error)) : resolve(run ?? null)));
+    waiting.set(requestId, (error, run, at) => (error ? reject(new Refused(error, at)) : resolve(run ?? null)));
     ask(requestId);
   });
 }
 
-/** @param {{ requestId: string, error?: string | null, run?: string | null }} m */
+/** @param {{ requestId: string, error?: string | null, run?: string | null, refused?: SpecialistRefusal | null }} m */
 function answered(m) {
   const done = waiting.get(m.requestId);
   waiting.delete(m.requestId);
-  done?.(m.error ?? null, m.run);
+  done?.(m.error ?? null, m.run, m.refused);
 }
 onHost(HOST.teamStarted, answered);
 onHost(HOST.teamDone, answered);

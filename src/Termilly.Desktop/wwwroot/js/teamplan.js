@@ -8,8 +8,9 @@
 
 import { escapeHtml, ICONS } from './ui.js';
 import { TEAM_ACTION, TEAM_ROLE } from './constants.js';
-import { iconHtml, TEAM_ICON } from './teamviews.js';
+import { agentBadge, iconHtml, TEAM_ICON } from './teamviews.js';
 import { foldHtml, shortApproach, goalSize, paragraphsOf, FOLD } from './teamshort.js';
+import { afterText, doerOf, teamMember } from './teamwho.js';
 
 /** Clicks in the plan the page keeps itself: a choice picked for one of its questions. */
 export const PLAN_ACT = Object.freeze({ pick: 'planPick', fromTodo: 'fromTodo' });
@@ -52,7 +53,7 @@ function howMany(run) {
 }
 
 /** @param {import('./teamstate.js').RunTask} t */
-const afterHtml = t => (t.after.length ? `<span class="tm-pafter">after ${t.after.map(n => `#${n}`).join(', ')}</span>` : '<span class="tm-pafter first">starts first</span>');
+const afterHtml = t => (t.after.length ? `<span class="tm-pafter">${afterText(t)}</span>` : '<span class="tm-pafter first">starts first</span>');
 
 /** @param {string} label @param {string} [extra] */
 const labHtml = (label, extra = '') => `<div class="tm-sum-lab">${label}${extra ? ` <span class="tm-plab-n">${extra}</span>` : ''}</div>`;
@@ -73,9 +74,15 @@ function factsHtml(run) {
 const doneAndFilesHtml = t => `${t.doneWhen ? `<div class="tm-pdone">${iconHtml(ICONS.tick)}<span><b>Done when</b> ${escapeHtml(t.doneWhen)}</span></div>` : ''}
   ${t.files?.length ? `<div class="tm-pfiles">${iconHtml(ICONS.diff)}${escapeHtml(t.files.join(', '))}</div>` : ''}`;
 
-/** @param {import('./teamstate.js').RunTask} t */
-const taskHtml = t => `<div class="tm-ptask"><div class="tm-ptask-head"><span class="tm-tnum">#${t.number}</span><b>${escapeHtml(t.title)}</b>${afterHtml(t)}
-    <span class="tm-prole">${t.role === TEAM_ROLE.designer ? 'Designer' : 'Builder'}</span></div>
+/** Who does it, with its agent's badge. @param {import('./teamstate.js').TeamRun} run @param {import('./teamstate.js').RunTask} t */
+function doerHtml(run, t) {
+  const doer = doerOf(run, t);
+  return `<span class="tm-prole">${doer.agents.map(a => agentBadge(a)).join('')}${escapeHtml(doer.name)}</span>`;
+}
+
+/** @param {import('./teamstate.js').TeamRun} run @param {import('./teamstate.js').RunTask} t */
+const taskHtml = (run, t) => `<div class="tm-ptask"><div class="tm-ptask-head"><span class="tm-tnum">#${t.number}</span><b>${escapeHtml(t.title)}</b>${afterHtml(t)}
+    ${doerHtml(run, t)}</div>
   ${t.details ? `<div class="tm-pdid">${escapeHtml(t.details)}</div>` : ''}
   ${doneAndFilesHtml(t)}</div>`;
 
@@ -128,21 +135,22 @@ function wholeGoalTask(run) {
 
 /**
  * Who the one task goes to, as the host gives it: a design to the Designer when the team has one, else a builder. Only a
- * builder's work goes to the Reviewer.
+ * builder's work goes to the Reviewer. The sentence starts with who does it, whose agent's badge goes before it.
  * @param {import('./teamstate.js').TeamRun} run
  * @param {import('./teamstate.js').RunTask} t
  */
 function whoDoesIt(run, t) {
-  const design = t.role === TEAM_ROLE.designer && run.members.some(m => m.role === TEAM_ROLE.designer);
-  const doer = run.members.find(m => m.role === (design ? TEAM_ROLE.designer : TEAM_ROLE.builder))?.name ?? 'A builder';
-  const reviewer = t.role === TEAM_ROLE.designer ? null : run.members.find(m => m.role === TEAM_ROLE.reviewer);
-  return `${doer} builds it in one go${reviewer ? `, then the ${reviewer.name} checks it` : ''}.`;
+  const design = t.role === TEAM_ROLE.designer && !!teamMember(run, TEAM_ROLE.designer);
+  const member = t.who ? run.members.find(m => m.specialist && m.name === t.who) : teamMember(run, design ? TEAM_ROLE.designer : TEAM_ROLE.builder);
+  const doer = t.who ?? member?.name ?? 'A builder';
+  const reviewer = t.role === TEAM_ROLE.designer ? null : teamMember(run, TEAM_ROLE.reviewer);
+  return { agent: member?.agent, text: `${doer} builds it in one go${reviewer ? `, then the ${reviewer.name} checks it` : ''}.` };
 }
 
 /** That one task in a line: who builds it and who checks it, with its Done when and files. @param {import('./teamstate.js').TeamRun} run */
 function oneTaskHtml(run) {
   const who = whoDoesIt(run, run.tasks[0]);
-  return `<div class="tm-pone">${iconHtml(ICONS.tick)}<div><b>One task: the goal as written</b><div class="tm-pone-who">${escapeHtml(who)}</div>
+  return `<div class="tm-pone">${iconHtml(ICONS.tick)}<div><b>One task: the goal as written</b><div class="tm-pone-who">${who.agent ? `${agentBadge(who.agent)} ` : ''}${escapeHtml(who.text)}</div>
     ${doneAndFilesHtml(run.tasks[0])}</div></div>`;
 }
 
@@ -183,7 +191,7 @@ export function planViewHtml(run, item, draftOf, from = null) {
     ${from ? fromHtml(from.link) : ''}
     ${approachHtml(run)}
     ${factsHtml(run)}
-    ${labHtml('The tasks', howMany(run))}${wholeGoalTask(run) ? oneTaskHtml(run) : run.tasks.map(taskHtml).join('')}
+    ${labHtml('The tasks', howMany(run))}${wholeGoalTask(run) ? oneTaskHtml(run) : run.tasks.map(t => taskHtml(run, t)).join('')}
     ${leftOut.length ? `${labHtml('Not in this plan')}<div class="tm-pout">${leftOut.map(o => `<div>${iconHtml(ICONS.cross)}${escapeHtml(o)}</div>`).join('')}</div>` : ''}
     ${run.planQuestions?.length ? `${labHtml('Asks you first')}${questionsHtml(run, item, draftOf)}` : ''}
     ${footHtml(id, draftOf(item.id), hasOrchestrator(run))}</div></div>`;
@@ -215,6 +223,9 @@ export const changeFieldHtml = (id, draft, hint) => `<span class="tm-reply"><inp
 const footHtml = (id, draft, change) => `<div class="tm-plan-foot">${change ? changeFieldHtml(id, escapeHtml(draft), 'A change, or a question about the plan') : ''}
     <button class="btn tm-abort" data-tm="${TEAM_ACTION.abort}">Abort</button><button class="btn primary" data-tm="${TEAM_ACTION.approve}">Approve the plan</button></div>`;
 
+/** The plan's tasks as rows, for the card over the run's Map and Line. @param {import('./teamstate.js').TeamRun} run */
+export const planRowsHtml = run => run.tasks.map(t => `<div class="tm-plan-task"><span class="tm-tnum">#${t.number}</span><span class="tm-plan-title">${escapeHtml(t.title)}</span>${t.after.length ? `<span class="tm-wait">${afterText(t)}</span>` : ''}${doerHtml(run, t)}</div>`).join('');
+
 /**
  * The plan as the notification center's card shows it: in short, so a long plan takes no more room; its tasks unfold
  * under the first line.
@@ -229,7 +240,7 @@ export function planCardHtml(run, plan, open) {
   const s = asks === 1 ? '' : 's';
   const id = escapeHtml(plan.id);
   return `<div class="tm-pcard"><button class="tm-pcard-fold" data-plan-tasks="${id}" data-f="plan-tasks-${id}" aria-expanded="${open}">${open ? ICONS.chevronDown : ICONS.chevronRight}<span>Plan ready: ${howMany(run)} <span class="tm-pcard-team">${escapeHtml(`· ${run.team.name}${limit}`)}</span></span></button>
-    ${open ? `<div class="tm-pcard-tasks">${run.tasks.map(t => `<div title="${escapeHtml(t.title)}"><span class="tm-tnum">#${t.number}</span><span class="tm-pcard-title">${escapeHtml(t.title)}</span></div>`).join('')}</div>` : ''}
+    ${open ? `<div class="tm-pcard-tasks">${run.tasks.map(t => `<div title="${escapeHtml(t.title)}"><span class="tm-tnum">#${t.number}</span><span class="tm-pcard-title">${escapeHtml(t.title)}</span>${t.after.length ? `<i>${afterText(t)}</i>` : ''}${doerHtml(run, t)}</div>`).join('')}</div>` : ''}
     ${first ? `<div class="tm-pcard-says">${escapeHtml(first)}</div>` : ''}
     ${asks ? `<div class="tm-pcard-asks">${asks} question${s}. Approve takes the suggested answer${s}.</div>` : ''}</div>`;
 }

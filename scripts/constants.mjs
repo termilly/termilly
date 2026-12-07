@@ -47,6 +47,7 @@ const SOURCES = [
   { file: 'Teams/TeamWords.cs', cls: 'MessageKinds', js: 'TEAM_MESSAGE' },
   { file: 'Teams/TeamWords.cs', cls: 'TeamParties', js: 'TEAM_PARTY' },
   { file: 'Teams/TeamWords.cs', cls: 'TeamAgents', js: 'TEAM_AGENT' },
+  { file: 'Teams/Specialists.cs', cls: 'SpecialistFields', js: 'SPECIALIST_FIELD' },
   { file: 'Teams/TeamStores.cs', cls: 'BuiltInTeams', js: 'BUILT_IN_TEAM' },
   { file: 'Messaging/Teams.cs', cls: 'TeamActions', js: 'TEAM_ACTION' },
   { file: 'Messaging/Agents.cs', cls: 'AgentSources', js: 'AGENT_SOURCE' },

@@ -29,6 +29,7 @@ public sealed class TeamApiTests
         public void MakeBranch(string repo, string branch, string at) { }
         public void DropBranchIfEmpty(string repo, string branch, string baseBranch) { }
         public bool IsUntouched(string folder) => true;
+        public IReadOnlyList<string> ChangedPaths(string folder, string teamBranch, string commit) => [];
         public string? CommitOnBranch(string folder, string branch, string given) => given;
         public Task<LandOutcome> LandAsync(string landingFolder, string commit, string message, string check) => Task.FromResult(new LandOutcome(true, ""));
         public Task<string?> CheckAsync(string folder, string check) => Task.FromResult<string?>(null);
@@ -81,7 +82,7 @@ public sealed class TeamApiTests
     public TeamApiTests()
     {
         var quiet = new Quiet();
-        _engine = new TeamEngine(new Teams(), new Runs(), new NoTerminals(), new Git(), quiet, quiet, TimeProvider.System, null!, quiet, new Files());
+        _engine = new TeamEngine(new Teams(), new Runs(), new NoTerminals(), new Git(), quiet, quiet, TimeProvider.System, null!, quiet, new Files(), TeamDefaults.Ours);
         _api = new TeamApi(_engine);
         _run = _engine.Start(new RunStart(BuiltInTeams.FullId, "Export pages", "D:/repo", "", "", false, null));
         _engine.MemberOpened(_run.Id, "orchestrator", "p1");
@@ -142,6 +143,29 @@ public sealed class TeamApiTests
         Assert.Null(reply.Error);
         Assert.Equal(["Writer", "All"], _run.Tasks.Select(t => t.Title));
         Assert.Equal([1], _run.Tasks[1].After);
+    }
+
+    [Fact]
+    public void A_plans_who_is_read_and_an_unknown_one_refused()
+    {
+        var reply = Call(ApiMethods.TeamPlan, new JsonObject { [ApiFields.Plan] = new JsonArray(new JsonObject { [ApiFields.Title] = "Guide", [ApiFields.Who] = "Poet" }) });
+
+        Assert.Equal("\"Poet\" can't be given a task. who is one of: Builder.", reply.Error);
+    }
+
+    [Fact]
+    public void A_plan_with_no_extras_is_answered_and_kept_as_today()
+    {
+        var reply = Call(ApiMethods.TeamPlan, new JsonObject { [ApiFields.Plan] = new JsonArray(new JsonObject { [ApiFields.Title] = "Writer" }) });
+
+        Assert.Equal(new TeamApi.Reply("The plan is with the user. Wait: Termilly tells you when it's approved or what they ask.", null), reply);
+        var task = Assert.Single(_run.Tasks);
+        Assert.Equal((1, "Writer", "", "", TeamRoles.Builder), (task.Number, task.Title, task.Details, task.DoneWhen, task.Role));
+        Assert.Empty(task.After);
+        Assert.Empty(task.Files);
+        Assert.Equal(("", ""), (_run.PlanNote, _run.PlanShort));
+        Assert.Empty(_run.PlanLeftOut);
+        Assert.Empty(_run.PlanQuestions);
     }
 
     [Fact]

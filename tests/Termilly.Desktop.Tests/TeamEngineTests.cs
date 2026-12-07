@@ -108,6 +108,9 @@ public sealed partial class TeamEngineTests
             }
             MadeBranches.Add($"{branch} at {at}");
         }
+        /// <summary>The files a reported commit changes, by its hash; unset: none.</summary>
+        public Func<string, IReadOnlyList<string>> Changed { get; set; } = _ => [];
+        public IReadOnlyList<string> ChangedPaths(string folder, string teamBranch, string commit) => Changed(commit);
         /// <summary>Hashes are commits on the branch (a fake full id: the given one doubled); anything else isn't.</summary>
         public string? CommitOnBranch(string folder, string branch, string given) => given.All(Uri.IsHexDigit) && given.Length >= 7 ? given : null;
         public Task<LandOutcome> LandAsync(string landingFolder, string commit, string message, string check)
@@ -221,7 +224,7 @@ public sealed partial class TeamEngineTests
 
     private readonly Teams _teams = new();
 
-    public TeamEngineTests() => _engine = new TeamEngine(_teams, _runs, _terms, _git, _view, _todo, _clock, _finish, _background, _files);
+    public TeamEngineTests() => _engine = new TeamEngine(_teams, _runs, _terms, _git, _view, _todo, _clock, _finish, _background, _files, TeamDefaults.Ours);
 
     private TeamRun Start(string team = BuiltInTeams.FullId) =>
         _engine.Start(new RunStart(team, "Notepad pages can be saved as Markdown files", "D:/repo", "", "npm run check", Show: false, new RunTodo("todo1", "w1")));

@@ -248,7 +248,7 @@ body.detached-window > .team-page { position: static; border: 0; border-radius: 
 .tm-templates { align-self: flex-start; flex-wrap: wrap; max-width: 100%; }
 .tm-templates button { max-width: 100%; overflow: hidden; font-size: 12.5px; text-overflow: ellipsis; }
 .tm-mem-table { border: 1px solid var(--border-strong); border-radius: 10px; background: var(--raised); }
-.tm-mem-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr) minmax(0, 1fr) minmax(0, 1.5fr) 22px; gap: 8px; align-items: center; padding: 6px 12px; border-bottom: 1px solid var(--border); }
+.tm-mem-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr) minmax(0, 0.9fr) minmax(0, 1fr) minmax(0, 1.35fr) 22px; gap: 8px; align-items: center; padding: 6px 12px; border-bottom: 1px solid var(--border); }
 .tm-mem-row.head { padding: 8px 12px; color: var(--muted); font-size: 10.5px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; }
 .tm-mem-row .field { width: 100%; height: 28px; font-size: 12.5px; }
 .tm-mem-row .pane-btn { color: var(--muted); }

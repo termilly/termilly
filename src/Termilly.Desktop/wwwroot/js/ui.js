@@ -226,6 +226,8 @@ export const ICONS = {
   stop: '<svg viewBox="0 0 16 16"><rect x="4.5" y="4.5" width="7" height="7" rx="1.5"/></svg>',
   // The title bar's Stop: a solid 6px square, on whole pixels (research/mockups/terminal-titlebar-stop A).
   stopSquare: '<svg viewBox="0 0 16 16"><rect x="5" y="5" width="6" height="6" rx="1" fill="currentColor" stroke="none"/></svg>',
+  chevronUp: '<svg viewBox="0 0 16 16"><path d="M3.5 10L8 5.5 12.5 10"/></svg>',
+  reset: '<svg viewBox="0 0 16 16"><path d="M3.5 8.5a4.5 4.5 0 1 0 1.3-3.2M3.5 2.5v3h3"/></svg>',
   chevronDown: '<svg viewBox="0 0 16 16"><path d="M3.5 6L8 10.5 12.5 6"/></svg>',
   // A window with its title bar: the title bar's buttons, as a kind of thing to add.
   titleBar: '<svg viewBox="0 0 16 16"><rect x="1.5" y="2.5" width="13" height="11" rx="2"/><path d="M1.5 5.5h13"/></svg>',

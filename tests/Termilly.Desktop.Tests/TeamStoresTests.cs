@@ -14,7 +14,7 @@ public sealed class TeamStoresTests : IDisposable
 
     public void Dispose() => Directory.Delete(_dir, true);
 
-    private TeamDefinitionsFile Teams() => new(Path.Combine(_dir, TeamDefinitionsFile.FileName));
+    private TeamDefinitionsFile Teams() => new(Path.Combine(_dir, TeamDefinitionsFile.FileName), TeamDefaults.Ours);
 
     [Fact]
     public void The_built_in_teams_are_there_before_anything_is_saved()

@@ -5,7 +5,10 @@ namespace Termilly.Desktop.Teams;
 // What a team and a run are. Saved as JSON (camelCase) and sent to the page as they are.
 
 /// <summary>One member of a team: a role, the agent and model it runs, and when Termilly starts it.</summary>
-internal sealed record TeamMemberSpec(string Role, string Agent, string Model, string Starts);
+/// <param name="Specialist">Set for a member of your own; the role is what it works as.</param>
+/// <param name="Instructions">What you wrote for it; null: ours.</param>
+/// <param name="DefaultVersion">The version of our default your instructions were made from.</param>
+internal sealed record TeamMemberSpec(string Role, string Agent, string Model, string Starts, string? Instructions = null, int? DefaultVersion = null, Specialist? Specialist = null);
 
 /// <summary>What waits for your OK in a team's runs.</summary>
 internal sealed record TeamAsks(bool Plan = true, bool Land = true, bool Goal = true);
@@ -16,9 +19,10 @@ internal sealed record TeamAsks(bool Plan = true, bool Land = true, bool Goal = 
 /// </summary>
 /// <param name="CostLimit">The run pauses when its Claude Code cost reaches this (0: no limit).</param>
 /// <param name="SleepAfterMinutes">An idle member's session ends after this, to resume when it has work (0: never).</param>
+/// <param name="HouseRules">What every member is told before anything else.</param>
 internal sealed record TeamDefinition(
     string Id, string Name, IReadOnlyList<TeamMemberSpec> Members, TeamAsks Asks, int BuildersAtOnce, decimal CostLimit, int SleepAfterMinutes,
-    bool BuiltIn = false);
+    bool BuiltIn = false, string HouseRules = "");
 
 /// <summary>A question the plan asks you first: its choices, the Orchestrator's suggestion, and your answer once approved.</summary>
 internal sealed record PlanQuestion(string Question, IReadOnlyList<string> Choices, string Recommended)
@@ -37,8 +41,10 @@ internal sealed record RunTask
     public string DoneWhen { get; init; } = "";
     /// <summary>The files the plan expects it to change.</summary>
     public IReadOnlyList<string> Files { get; init; } = [];
-    /// <summary>Builder, or Designer for a design task.</summary>
+    /// <summary>Builder, Designer for a design task, or Reviewer for a specialist's review of the task in After.</summary>
     public string Role { get; init; } = TeamRoles.Builder;
+    /// <summary>The specialist the plan gave it to, by name; null: a Builder (or the Designer).</summary>
+    public string? Who { get; init; }
     /// <summary>Tasks that must land first.</summary>
     public IReadOnlyList<int> After { get; init; } = [];
     public string State { get; set; } = TeamTaskStates.Planned;
@@ -66,6 +72,8 @@ internal sealed record RunTask
     public bool Reminded { get; set; }
     /// <summary>Its Reviewer is on it now.</summary>
     public bool Reviewing { get; set; }
+    /// <summary>The last approval: the team Reviewer's of this task, or on a review row its specialist's.</summary>
+    public ReviewPass? Passed { get; set; }
     /// <summary>What accepting it changed on the team branch.</summary>
     public ChangeCount? Changes { get; set; }
     /// <summary>Its merges you undid: a task whose branch has one of them in it would bring it back, so it waits for this one.</summary>
@@ -77,6 +85,9 @@ internal sealed record RunTask
     /// <summary>Its merge on the team branch, for View changes and Undo.</summary>
     public TaskMerge? Merge { get; set; }
 }
+
+/// <summary>What a reviewer approved: the commit, after how many send backs.</summary>
+internal sealed record ReviewPass(string Commit, int Round);
 
 /// <summary>A task's merge: the team branch before it, and the merge commit.</summary>
 internal sealed record TaskMerge(string Before, string Commit);
@@ -189,6 +200,8 @@ internal sealed record RunMember
     public string Model { get; init; } = "";
     /// <summary>What it's called: "Orchestrator", "Builder 1".</summary>
     public string Name { get; init; } = "";
+    /// <summary>One of the team's specialists: found by its name, never by its role.</summary>
+    public bool Specialist { get; init; }
     /// <summary>Its terminal while it's open.</summary>
     public string? Pane { get; set; }
     /// <summary>Its agent's session, to resume it after Close for now.</summary>
@@ -198,6 +211,9 @@ internal sealed record RunMember
     /// <summary>What its agent was started on, whole, for read_brief. Not saved: a restart starts its agent again.</summary>
     [JsonIgnore]
     public string Brief { get; set; } = "";
+    /// <summary>The terminal being opened for it now; one that comes back for another is stale. Not saved: none survives a restart.</summary>
+    [JsonIgnore]
+    public string? Launch { get; set; }
     /// <summary>What it's doing, in a line, for the Map.</summary>
     public string Doing { get; set; } = "";
     /// <summary>When its last turn ended, for reminders and sleep.</summary>

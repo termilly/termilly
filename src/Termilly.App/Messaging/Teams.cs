@@ -94,7 +94,7 @@ internal static partial class FromPage
     }
 
     /// <summary>The page opened a member's terminal, as <see cref="ToPage.TeamOpen"/> asked.</summary>
-    internal sealed record TeamMemberOpened(string Run = "", string Member = "", string Pane = "") : IPageMessage
+    internal sealed record TeamMemberOpened(string Run = "", string Member = "", string Pane = "", string Launch = "") : IPageMessage
     {
         public static string Type => "team:memberOpened";
     }
@@ -108,7 +108,7 @@ internal static partial class FromPage
 
 internal static partial class ToPage
 {
-    internal sealed record TeamsState(IReadOnlyList<TeamDefinition> Teams, IReadOnlyList<TeamRun> Runs) : IHostMessage
+    internal sealed record TeamsState(IReadOnlyList<TeamDefinition> Teams, IReadOnlyList<TeamRun> Runs, IReadOnlyList<RoleTexts> Roles) : IHostMessage
     {
         public static string Type => "teams:state";
     }
@@ -124,14 +124,14 @@ internal static partial class ToPage
         public static string Type => "team:started";
     }
 
-    internal sealed record TeamDone(string RequestId, string? Error) : IHostMessage
+    internal sealed record TeamDone(string RequestId, string? Error, SpecialistRefusal? Refused = null) : IHostMessage
     {
         public static string Type => "team:done";
     }
 
     /// <summary>Opens a member's terminal in the run's workspace, hidden unless <see cref="Shown"/>; the page answers with TeamMemberOpened.</summary>
     internal sealed record TeamOpen(
-        string Run, string Member, string Name, string Agent, string Model, bool ReadOnly, string Folder, string Prompt, string? Resume, bool Shown) : IHostMessage
+        string Run, string Member, string Name, string Agent, string Model, bool ReadOnly, string Folder, string Prompt, string? Resume, bool Shown, string Launch) : IHostMessage
     {
         public static string Type => "team:open";
     }
