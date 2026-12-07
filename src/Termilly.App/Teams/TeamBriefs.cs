@@ -83,18 +83,20 @@ internal static class TeamBriefs
         return b.ToString();
     }
 
-    /// <summary>The specialists a task can be given to, with when; nothing for a team without any.</summary>
+    /// <summary>The team's specialists, with when, and which can be given a task; nothing for a team without any.</summary>
     private static void AppendSpecialists(StringBuilder b, TeamRun run)
     {
-        var specialists = run.Team.Members.Where(m => m.Role == TeamRoles.Builder).Select(m => m.Specialist).OfType<Specialist>().ToList();
+        var specialists = run.Team.Members.Where(m => m.Specialist is not null).ToList();
         if (specialists.Count == 0)
         {
             return;
         }
-        b.AppendLine("This team has specialists. To give one a task, set that task's who to its name in propose_plan; leave who out for a Builder.");
-        foreach (var specialist in specialists)
+        b.AppendLine("This team has specialists. To give one that builds a task, set that task's who to its name in propose_plan; leave who out for a Builder. who takes only a specialist that builds, not one that reviews.");
+        foreach (var member in specialists)
         {
-            b.AppendLine(string.IsNullOrWhiteSpace(specialist.When) ? $"- {specialist.Name}" : $"- {specialist.Name}: {specialist.When.Trim()}");
+            var specialist = member.Specialist!;
+            var name = member.Role == TeamRoles.Reviewer ? $"{specialist.Name} (reviews)" : specialist.Name;
+            b.AppendLine(string.IsNullOrWhiteSpace(specialist.When) ? $"- {name}" : $"- {name}: {specialist.When.Trim()}");
         }
     }
 

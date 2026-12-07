@@ -102,6 +102,37 @@ public sealed partial class TeamEngineTests
     }
 
     [Fact]
+    public void The_Orchestrator_hears_of_specialists_that_review_even_with_no_other()
+    {
+        _teams.Mine.Add(WithSpecialists(2, SpecialistSpec("Checker", TeamRoles.Reviewer)));
+
+        Start(OwnId);
+
+        Assert.Contains("who takes only a specialist that builds", _terms.Opened[^1].Prompt);
+        Assert.Contains("- Checker (reviews): Checker work comes up", _terms.Opened[^1].Prompt);
+    }
+
+    [Fact]
+    public void A_note_to_an_idle_specialist_waits_for_its_task_without_starting_it()
+    {
+        _teams.Mine.Add(WithSpecialists(2, SpecialistSpec(Docs)));
+        var run = Start(OwnId);
+        Opened(run, "p-orch");
+
+        var reply = _engine.Post("p-orch", Docs, "Keep it short");
+
+        Assert.Equal($"{Docs} gets it when it starts on a task.", reply);
+        Assert.Equal("orchestrator", Assert.Single(_terms.Opened).Member);
+
+        _engine.ProposePlan("p-orch", [For("Guide", Docs)], "");
+        _engine.ApprovePlan(run.Id);
+        Assert.Contains($"You are the {Docs}", _terms.Opened[^1].Prompt);
+        _engine.MemberOpened(run.Id, "s1", "p-docs");
+        _engine.AgentState("p-docs", AgentStates.Done, null, null);
+        Assert.Contains(_terms.Typed, l => l.Pane == "p-docs" && l.Text.Contains("Keep it short"));
+    }
+
+    [Fact]
     public void A_review_and_a_send_back_go_to_our_Reviewer_and_back_to_the_specialist()
     {
         var run = PlannedWith(2, For("Guide", Docs));

@@ -181,9 +181,10 @@ internal sealed partial class TeamEngine
         {
             return; // its members are gone for good
         }
-        if (member.Pane is null && run.State == RunStates.Closed)
+        if (member.Pane is null && (run.State == RunStates.Closed || IsIdleSpecialist(member)))
         {
-            // Closed for now (a landing finished after it): nothing opens until Resume, which gives it this then.
+            // Closed for now (a landing finished after it): nothing opens until Resume, which gives it this then. A
+            // specialist with no task has nothing to be started on: it hears this once it has one.
             run.Pending.Add(new PendingLine(member.Id, text));
             return;
         }
@@ -205,6 +206,8 @@ internal sealed partial class TeamEngine
             run.Pending.Add(new PendingLine(member.Id, text));
         }
     }
+
+    private static bool IsIdleSpecialist(RunMember member) => member is { Specialist: true, Task: null };
 
     /// <summary>The next task in review gets a fresh Reviewer in its folder, read-only; with no Reviewer it's approved.</summary>
     private void StartReview(TeamRun run)
