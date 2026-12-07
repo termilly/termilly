@@ -5,6 +5,7 @@
 
 import { escapeHtml, ICONS } from './ui.js';
 import { teams } from './teamstate.js';
+import { specialistChip, specialistEditorHtml } from './teamspecialist.js';
 
 /** @typedef {import('./teamstate.js').TeamMemberSpec} TeamMemberSpec */
 /** @typedef {import('./teamstate.js').RoleTexts} RoleTexts */
@@ -46,6 +47,12 @@ export function removedRow(row) {
   else if (row < open.row) open.row--;
 }
 
+/** Opens a row's editor, as its pen does. @param {number} row */
+export function openRow(row) {
+  closeInstructions();
+  open.row = row;
+}
+
 /** Whether the editor is open under this row. @param {number} row */
 export const isOpen = row => open.row === row;
 
@@ -69,8 +76,9 @@ export function instructionsCell(m, row) {
   const texts = textsOf(m);
   if (!texts) return '<span class="tm-instr-cell"></span>';
   const shown = isOpen(row);
+  const chip = m.specialist ? specialistChip(m.specialist) : chipHtml(stateOf(m, texts));
   return `<span class="tm-instr-cell"><button class="tm-instr${shown ? ' open' : ''}" data-tm-instr="${row}" title="Instructions" aria-label="Instructions" aria-expanded="${shown}">
-    ${ICONS.rename}${chipHtml(stateOf(m, texts))}<span class="tm-caret">${shown ? ICONS.chevronUp : ICONS.chevronDown}</span></button></span>`;
+    ${ICONS.rename}${chip}<span class="tm-caret">${shown ? ICONS.chevronUp : ICONS.chevronDown}</span></button></span>`;
 }
 
 /** What changed in our default under an edited copy. @param {TeamMemberSpec} m @param {RoleTexts} texts */
@@ -93,6 +101,7 @@ function contractHtml(text) {
 export function editorHtml(m, row) {
   const texts = textsOf(m);
   if (!texts || !isOpen(row)) return '';
+  if (m.specialist) return specialistEditorHtml(m, row, contractHtml(texts.termilly));
   const state = stateOf(m, texts);
   const text = state === STATE.ours ? texts.current.text : m.instructions ?? '';
   const role = m.role.charAt(0).toUpperCase() + m.role.slice(1);
@@ -114,6 +123,11 @@ ${escapeHtml(text)}</textarea>
 export function typeInstructions(m, text, form) {
   const texts = textsOf(m);
   if (!texts) return;
+  // A specialist has no default to compare with: what's typed is what it has.
+  if (m.specialist) {
+    m.instructions = text;
+    return;
+  }
   const ours = isOurText(text, texts);
   m.instructions = ours ? null : text;
   m.defaultVersion = ours ? null : m.defaultVersion ?? texts.current.version;
@@ -164,8 +178,8 @@ export function clickInstructions(target, members) {
   if (pen) {
     const row = Number(pen.dataset.tmInstr);
     const shut = isOpen(row);
-    closeInstructions();
-    if (!shut) open.row = row;
+    if (shut) closeInstructions();
+    else openRow(row);
     return { drawn: true, changed: false };
   }
   const member = members[open.row];

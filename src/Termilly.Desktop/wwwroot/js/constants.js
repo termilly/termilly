@@ -253,6 +253,12 @@ export const TEAM_AGENT = Object.freeze({
   codex: 'codex',
 });
 
+/** C#: SpecialistFields (Teams/Specialists.cs). */
+export const SPECIALIST_FIELD = Object.freeze({
+  name: 'name',
+  instructions: 'instructions',
+});
+
 /** C#: BuiltInTeams (Teams/TeamStores.cs). */
 export const BUILT_IN_TEAM = Object.freeze({
   fullId: 'full',

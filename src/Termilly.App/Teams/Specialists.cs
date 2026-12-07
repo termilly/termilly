@@ -9,6 +9,22 @@ namespace Termilly.Desktop.Teams;
 /// <param name="ImportedFrom">The name of the file its instructions came from.</param>
 internal sealed record Specialist(string Name, string When = "", IReadOnlyList<string>? Files = null, string? ImportedFrom = null);
 
+/// <summary>The fields of a specialist a save can be refused for, as the page names them.</summary>
+internal static class SpecialistFields
+{
+    public const string Name = "name";
+    public const string Instructions = "instructions";
+}
+
+/// <summary>Which member of the team sent, and which of its fields, so the form can open there.</summary>
+internal sealed record SpecialistRefusal(int Row, string Field);
+
+/// <summary>A team not saved because of one of its specialists.</summary>
+internal sealed class SpecialistRefusedException(string message, SpecialistRefusal at) : TeamRuleException(message)
+{
+    public SpecialistRefusal At { get; } = at;
+}
+
 /// <summary>What a team's specialists must have before it's saved. A team without any isn't checked.</summary>
 internal static partial class Specialists
 {
@@ -23,31 +39,32 @@ internal static partial class Specialists
             return team;
         }
         var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        return team with { Members = [.. team.Members.Select(m => m.Specialist is { } s ? Checked(m, s, names) : m)] };
+        return team with { Members = [.. team.Members.Select((m, row) => m.Specialist is { } s ? Checked(m, s, names, row) : m)] };
     }
 
-    private static TeamMemberSpec Checked(TeamMemberSpec member, Specialist specialist, HashSet<string> names)
+    private static TeamMemberSpec Checked(TeamMemberSpec member, Specialist specialist, HashSet<string> names, int row)
     {
+        SpecialistRefusedException Refused(string why, string field = SpecialistFields.Name) => new(why, new SpecialistRefusal(row, field));
         var name = specialist.Name?.Trim() ?? "";
         if (name.Length == 0)
         {
-            throw new TeamRuleException("A specialist needs a name.");
+            throw Refused("A specialist needs a name.");
         }
         if (Taken.Contains(name, StringComparer.OrdinalIgnoreCase) || NumberedBuilder().IsMatch(name) || MemberId().IsMatch(name))
         {
-            throw new TeamRuleException($"\"{name}\" is a name Termilly uses: give the specialist another.");
+            throw Refused($"\"{name}\" is a name Termilly uses: give the specialist another.");
         }
         if (!names.Add(name))
         {
-            throw new TeamRuleException($"Two specialists are called \"{name}\".");
+            throw Refused($"Two specialists are called \"{name}\".");
         }
         if (member.Role is not (TeamRoles.Builder or TeamRoles.Reviewer))
         {
-            throw new TeamRuleException($"{name} works as a Builder or a Reviewer.");
+            throw Refused($"{name} works as a Builder or a Reviewer.");
         }
         if (string.IsNullOrWhiteSpace(member.Instructions))
         {
-            throw new TeamRuleException($"{name} needs instructions.");
+            throw Refused($"{name} needs instructions.", SpecialistFields.Instructions);
         }
         return member with { Specialist = specialist with { Name = name, Files = member.Role == TeamRoles.Builder ? specialist.Files : null } };
     }

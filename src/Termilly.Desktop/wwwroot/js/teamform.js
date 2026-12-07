@@ -9,23 +9,17 @@ import { confirmDialog } from './dialogs.js';
 import { showToast, TOAST } from './toasts.js';
 import { newId, emit, EVENTS } from './store.js';
 import { TEAM_ROLE, TEAM_AGENT, TEAM_STARTS } from './constants.js';
-import { teams, saveTeam, deleteTeam, TEAM_ID } from './teamstate.js';
+import { teams, saveTeam, deleteTeam, TEAM_ID, Refused } from './teamstate.js';
 import { noteTeamChange, TEAM_CHANGE } from './teamnotes.js';
 import { teamDraft } from './teamdraft.js';
+import { refusedField } from './teamrefusal.js';
 import { sameTeam, copyOfBuiltIn } from './teamcopy.js';
-import { CLAUDE_MODELS, CLAUDE_DEFAULT_ALIAS, DEFAULT_MODEL_LABEL, claudeModelName, keptModelChoices } from './agentmodels.js';
+import { optionsHtml, select, modelChoices, DEFAULT_STARTS, STARTS_WORD } from './teamfields.js';
+import { newSpecialist, specialistRole, specialistStarts, typeSpecialist, setWorksAs, noPlanHtml, showNoPlan } from './teamspecialist.js';
 import { codexModels } from './codexmodels.js';
-import { showInstructionsOf, closeInstructions, moveInstructions, removedRow, isOpen, instructionsCell, editorHtml, typeInstructions, changedRole, clickInstructions } from './teaminstructions.js';
+import { showInstructionsOf, closeInstructions, moveInstructions, removedRow, isOpen, openRow, instructionsCell, editorHtml, typeInstructions, changedRole, clickInstructions } from './teaminstructions.js';
 import { TEAM_AGENT_LOOK, splitsIntoTasks } from './teamviews.js';
 
-/** When each role starts by default, when it's added. @type {Readonly<Record<string, string>>} */
-const DEFAULT_STARTS = Object.freeze({
-  [TEAM_ROLE.orchestrator]: TEAM_STARTS.everyRun, [TEAM_ROLE.builder]: TEAM_STARTS.perTask,
-  [TEAM_ROLE.reviewer]: TEAM_STARTS.perCommit, [TEAM_ROLE.designer]: TEAM_STARTS.designTasks,
-});
-const STARTS_WORD = Object.freeze({
-  [TEAM_STARTS.everyRun]: 'Every run', [TEAM_STARTS.perTask]: 'One per task', [TEAM_STARTS.perCommit]: 'Each commit, read-only', [TEAM_STARTS.designTasks]: 'Design tasks only',
-});
 /** A role's name. @param {string} role */
 const roleWord = role => role.charAt(0).toUpperCase() + role.slice(1);
 const DEFAULT_LIMIT = 15;
@@ -52,6 +46,8 @@ const HOUSE_HINT = 'Sent to every member, before its own instructions.';
 let editing = null;
 /** Whether the team shown has changes that aren't saved: a new one always, till it's saved and the host says it's written. */
 const draft = teamDraft();
+/** The field a refused save has to show. */
+const refusal = refusedField();
 /** Whether the click being handled saved the team. */
 let saved = false;
 
@@ -69,6 +65,7 @@ export function editTeam(id) {
     houseRules: teams.list[0]?.houseRules ?? '',
   };
   showInstructionsOf(editing.id);
+  refusal.drop();
   draft.reset(!found);
 }
 
@@ -83,35 +80,25 @@ export function stopEditing() {
   draft.reset(false);
 }
 
+/**
+ * Whether the form may be drawn again when the teams come: not over a field you're in with changes, unless a refused
+ * save has a field to show.
+ * @param {boolean} focusInside
+ */
+export const mayRedraw = focusInside => refusal.waits() || !(focusInside && draft.hasChanges());
+
 /** The id of the team being edited, or null. */
 export const editedId = () => editing?.id ?? null;
-
-/** A dropdown's options, the picked one selected; values escaped too, so a saved one comes back as it was. */
-const optionsHtml = (/** @type {Record<string, string>} */ options, /** @type {string} */ picked) => Object.entries(options).map(([v, w]) => `<option value="${escapeHtml(v)}"${v === picked ? ' selected' : ''}>${escapeHtml(w)}</option>`).join('');
-/** @param {Record<string, string>} options @param {string} picked @param {string} cls */
-const select = (options, picked, cls) => `<select class="field ${cls}" aria-label="${cls}">${optionsHtml(options, picked)}</select>`;
-
-/**
- * The models a member's agent can run, by the value saved (none for the agent's default), with the one it has kept
- * even when the agent doesn't list it (so opening a team never changes it).
- * @param {import('./teamstate.js').TeamMemberSpec} m
- * @returns {Record<string, string>}
- */
-function modelChoices(m) {
-  const listed = m.agent === TEAM_AGENT.codex
-    ? codexModels().map(x => [x.slug, x.name])
-    : CLAUDE_MODELS.filter(x => x.alias !== CLAUDE_DEFAULT_ALIAS).map(x => [x.alias, x.label]);
-  const choices = Object.fromEntries([['', DEFAULT_MODEL_LABEL], ...listed]);
-  // Named as the status bar names it ("claude-sonnet-4-5-20250929" → "Sonnet 4.5"); the id stays the value saved.
-  return keptModelChoices(choices, m.model, m.agent === TEAM_AGENT.claude ? claudeModelName(m.model) : m.model);
-}
 
 /** A member as a row of the table. @param {import('./teamstate.js').TeamMemberSpec} m @param {number} i */
 function memberRow(m, i) {
   const roles = Object.fromEntries(Object.values(TEAM_ROLE).map(r => [r, roleWord(r)]));
   const agents = Object.fromEntries(Object.entries(TEAM_AGENT_LOOK).map(([agent, look]) => [agent, look.name]));
-  return `<div class="tm-mem-row${isOpen(i) ? ' open' : ''}" data-row="${i}">${select(roles, m.role, 'tm-role')}${select(agents, m.agent, 'tm-agent')}
-    ${select(modelChoices(m), m.model, 'tm-model')}${select(STARTS_WORD, m.starts, 'tm-starts')}${instructionsCell(m, i)}
+  const { specialist } = m;
+  const role = specialist ? specialistRole({ ...m, specialist }) : select(roles, m.role, ROLE_PICK);
+  const starts = specialist ? specialistStarts(m) : select(STARTS_WORD, m.starts, STARTS_PICK);
+  return `<div class="tm-mem-row${isOpen(i) ? ' open' : ''}" data-row="${i}">${role}${select(agents, m.agent, 'tm-agent')}
+    ${select(modelChoices(m), m.model, 'tm-model')}${starts}${instructionsCell(m, i)}
     <button class="pane-btn" data-tm-remove="${i}" title="Remove">${ICONS.close}</button></div>${editorHtml(m, i)}`;
 }
 
@@ -119,6 +106,9 @@ function memberRow(m, i) {
 const numberField = (key, label, unit, title, min) => `<label class="tm-label" title="${title}">${label}<span class="tm-unit">
   <input class="field" data-tm-num="${key}" type="number" min="${min}" value="${editing?.[key] ?? 0}">${unit ? `<span>${unit}</span>` : ''}</span></label>`;
 
+/** A member's role and start pickers, by class. */
+const ROLE_PICK = 'tm-role';
+const STARTS_PICK = 'tm-starts';
 /** The form itself. */
 const FORM = '.tm-form';
 /** Builders at once's field. */
@@ -158,7 +148,8 @@ export function drawForm(main) {
       <textarea class="field tm-text tm-house" rows="4" spellcheck="false">
 ${escapeHtml(t.houseRules ?? '')}</textarea></label>
     <div class="tm-label">Members<div class="tm-mem-table"><div class="tm-mem-row head"><span>Role</span><span>Agent</span><span>Model</span><span>Starts</span><span>Instructions</span><span></span></div>
-      ${t.members.map(memberRow).join('')}<button class="tm-add-member" data-tm-add>${ICONS.plus}Add member</button></div></div>
+      ${t.members.map(memberRow).join('')}<div class="tm-adds"><button class="tm-add-member" data-tm-add>${ICONS.plus}Add member</button><button class="tm-add-member" data-tm-add-specialist>${ICONS.plus}Add specialist</button></div></div>
+      ${noPlanHtml(t.members)}</div>
     <div class="tm-label">Ask me before<div class="tm-oks">${oks}</div></div>
     <div class="tm-limits">${buildersHtml(t)}
       ${numberField('costLimit', 'Pause at a cost of', '$', '0 for no limit', 0)}${numberField('sleepAfterMinutes', 'Idle members sleep after', 'min', '0 for never', 0)}</div>
@@ -166,6 +157,7 @@ ${escapeHtml(t.houseRules ?? '')}</textarea></label>
     <div class="tm-form-foot">${saved ? '<button class="btn" data-tm-duplicate>Duplicate</button><button class="btn" data-tm-delete>Delete</button>' : ''}
       <span class="tm-right"><button class="btn" data-tm-cancel>Cancel</button><button class="btn primary" data-tm-save>Save team</button></span></div></div>`;
   for (const s of main.querySelectorAll('select')) dropdown(/** @type {HTMLSelectElement} */ (s));
+  refusal.focus(main);
 }
 
 /**
@@ -243,8 +235,9 @@ export function inputForm(target) {
   const value = /** @type {HTMLInputElement} */ (target).value;
   if (target.classList.contains('tm-team-name')) editing.name = value;
   else if (target.classList.contains('tm-house')) editing.houseRules = value;
+  else if (member && typeSpecialist(member, target, target.closest(FORM))) return;
   else if (member && target.classList.contains('tm-instructions')) typeInstructions(member, value, target.closest(FORM));
-  else if (member && target.classList.contains('tm-role')) {
+  else if (member && target.classList.contains(ROLE_PICK)) {
     member.role = value;
     member.starts = DEFAULT_STARTS[value] ?? member.starts;
     showStarts(row, member.starts);
@@ -253,12 +246,13 @@ export function inputForm(target) {
     // An Orchestrator added or taken away turns Builders at once on or off, in place so the caret stays put.
     const builders = row?.closest(FORM)?.querySelector(BUILDERS_FIELD);
     if (builders) builders.outerHTML = buildersHtml(editing);
+    showNoPlan(editing.members, row?.closest(FORM) ?? null);
   } else if (member && target.classList.contains('tm-agent')) {
     member.agent = value;
     member.model = ''; // another agent's model means nothing to this one: its default until one is picked
     fillModels(row, member);
   } else if (member && target.classList.contains('tm-model')) member.model = value;
-  else if (member && target.classList.contains('tm-starts')) member.starts = value;
+  else if (member && target.classList.contains(STARTS_PICK)) member.starts = value;
   else if (target.dataset.tmNum) editing[/** @type {'buildersAtOnce' | 'costLimit' | 'sleepAfterMinutes'} */ (target.dataset.tmNum)] = Math.max(0, Number(value) || 0);
 }
 
@@ -286,14 +280,35 @@ function save() {
   const change = from && !builtIn ? TEAM_CHANGE.saved : TEAM_CHANGE.added;
   // Not waited for, so the form draws now. Once written, the teams are read again as when nothing is left to save.
   const answered = draft.saving();
-  void noteTeamChange(saveTeam({ ...editing, builtIn: false }), change, name, NOTES).then(written => {
+  const sent = saveTeam({ ...editing, builtIn: false });
+  const members = [...editing.members]; // a refusal's row is in this list, which may change before it comes
+  /** @type {import('./teamstate.js').SpecialistRefusal | null} */
+  let at = null;
+  // Heard before the note below, so it's known when the form is shown again.
+  sent.catch(e => { at = e instanceof Refused ? e.at : null; });
+  void noteTeamChange(sent, change, name, NOTES).then(written => {
     copying.delete(id);
     const reread = answered(written);
     const undone = !written && builtIn !== null;
     if (undone) backToBuiltIn(builtIn, id, name, typedName);
-    if (reread || undone) emit(EVENTS.teams);
+    const refused = at !== null && showRefused(at, members, builtIn?.id ?? id);
+    if (reread || undone || refused) emit(EVENTS.teams);
   });
   saved = true; // it stays shown as it was saved, till the host's teams come back with it
+  return true;
+}
+
+/**
+ * Opens the editor of the specialist a save was refused for, when its team is still shown and it's still in it.
+ * @param {import('./teamstate.js').SpecialistRefusal} at
+ * @param {import('./teamstate.js').TeamMemberSpec[]} members the members as they were sent
+ * @param {string} teamId
+ */
+function showRefused(at, members, teamId) {
+  const row = editing?.id === teamId ? editing.members.indexOf(members[at.row]) : -1;
+  if (row < 0) return false;
+  openRow(row);
+  refusal.keep({ row, field: at.field });
   return true;
 }
 
@@ -351,6 +366,13 @@ async function clickedForm(target) {
     startedFrom = ''; // nothing picked, so a click on a team doesn't overwrite what was copied
     showInstructionsOf(editing.id);
   }
+  else if (target.closest('[data-tm-add-specialist]')) openRow(editing.members.push(newSpecialist()) - 1);
+  else if (target.closest('[data-tm-works]')) {
+    const button = /** @type {HTMLElement} */ (target.closest('[data-tm-works]'));
+    const member = editing.members[Number(/** @type {HTMLElement} */ (button.closest('.tm-editor')).dataset.row)];
+    if (member.role === button.dataset.tmWorks) return false;
+    setWorksAs(member, button.dataset.tmWorks ?? TEAM_ROLE.builder);
+  }
   else if (target.closest('[data-tm-add]')) editing.members.push({ role: TEAM_ROLE.builder, agent: TEAM_AGENT.claude, model: '', starts: TEAM_STARTS.perTask });
   else if (target.closest('[data-tm-remove]')) {
     const row = Number(/** @type {HTMLElement} */ (target.closest('[data-tm-remove]')).dataset.tmRemove);
@@ -359,7 +381,7 @@ async function clickedForm(target) {
   }
   else if (target.closest('[data-tm-cancel]')) editing = null;
   else if (target.closest('[data-tm-save]')) {
-    if (!editing.members.some(m => m.role === TEAM_ROLE.builder)) {
+    if (!editing.members.some(m => m.role === TEAM_ROLE.builder && !m.specialist)) {
       showToast({ text: 'A team needs a builder', state: TOAST.failed });
       return false;
     }

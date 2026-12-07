@@ -124,7 +124,7 @@ internal static partial class ToPage
         public static string Type => "team:started";
     }
 
-    internal sealed record TeamDone(string RequestId, string? Error) : IHostMessage
+    internal sealed record TeamDone(string RequestId, string? Error, SpecialistRefusal? Refused = null) : IHostMessage
     {
         public static string Type => "team:done";
     }

@@ -6,7 +6,7 @@ import { TEAM_ROLE } from './constants.js';
 
 /** @typedef {import('./teamstate.js').TeamDefinition} TeamDefinition */
 
-/** What a member of each role does. A role not named here (a specialist's) is said by its own name. */
+/** What a member of each role does. A specialist, like a role not named here, is said by its own name. */
 const ROLE_DOES = Object.freeze({
   [TEAM_ROLE.orchestrator]: 'plan',
   [TEAM_ROLE.builder]: 'build',
@@ -20,15 +20,17 @@ const ROLE_DOES = Object.freeze({
  * @param {TeamDefinition} team
  */
 function groupsOf(team) {
-  /** @type {Map<string, number>} */
+  // By role, and each specialist by itself: one named "build" isn't one of the builders.
+  /** @type {Map<unknown, { does: string, count: number }>} */
   const groups = new Map();
-  for (const { role } of team.members) {
-    const does = ROLE_DOES[/** @type {keyof typeof ROLE_DOES} */ (role)] ?? role;
-    const count = role === TEAM_ROLE.builder ? Math.max(1, team.buildersAtOnce) : 1;
-    groups.set(does, (groups.get(does) ?? 0) + count);
+  for (const { role, specialist } of team.members) {
+    const does = specialist?.name ?? ROLE_DOES[/** @type {keyof typeof ROLE_DOES} */ (role)] ?? role;
+    const count = role === TEAM_ROLE.builder && !specialist ? Math.max(1, team.buildersAtOnce) : 1;
+    const key = specialist ?? does;
+    groups.set(key, { does, count: (groups.get(key)?.count ?? 0) + count });
   }
   // A stable sort: equal groups keep the team's order.
-  return [...groups].map(([does, count]) => ({ does, count })).sort((a, b) => b.count - a.count);
+  return [...groups.values()].sort((a, b) => b.count - a.count);
 }
 
 /**

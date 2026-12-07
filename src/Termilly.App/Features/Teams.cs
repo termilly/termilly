@@ -85,6 +85,7 @@ internal sealed class TeamsHandler(PageChannel page, TeamEngine engine, ITeamDef
     private void WriteTeams(string requestId, Action write)
     {
         string? error = null;
+        SpecialistRefusal? refused = null;
         try
         {
             write();
@@ -92,9 +93,10 @@ internal sealed class TeamsHandler(PageChannel page, TeamEngine engine, ITeamDef
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or TeamRuleException)
         {
             error = e.Message;
+            refused = (e as SpecialistRefusedException)?.At;
         }
         SendState();
-        page.Post(new ToPage.TeamDone(requestId, error));
+        page.Post(new ToPage.TeamDone(requestId, error, refused));
     }
 
     private async Task ActAsync(FromPage.TeamAction m)

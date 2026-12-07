@@ -6,7 +6,7 @@ import { on, EVENTS } from '../store.js';
 import { escapeHtml, ICONS } from '../ui.js';
 import { targetOf } from '../dom.js';
 import { teams, loadTeams } from '../teamstate.js';
-import { editTeam, isEditing, editedId, hasChanges, stopEditing, drawForm, inputForm, clickForm, refreshModels } from '../teamform.js';
+import { editTeam, isEditing, editedId, hasChanges, stopEditing, drawForm, inputForm, clickForm, refreshModels, mayRedraw } from '../teamform.js';
 import { agentBadge, iconHtml, TEAM_ICON } from '../teamviews.js';
 import { savedGoals, loadSavedGoals, deleteSavedGoal } from '../savedgoals.js';
 import { savedGoalsHtml, savedGoalsClick, deleteClicked, isRenaming, savedGoalsTyped, NAME_FIELD } from '../savedgoalslist.js';
@@ -113,7 +113,7 @@ on(EVENTS.savedGoals, () => {
 on(EVENTS.teams, () => {
   if (!hasChanges()) stopEditing(); // also while another section shows: it's read anew when this one opens
   const root = body.querySelector(ROOT);
-  if (!root || (hasChanges() && root.contains(document.activeElement))) return;
+  if (!root || !mayRedraw(root.contains(document.activeElement))) return;
   redrawIfShowing(SECTION.teams);
 });
 // Codex's models came in: the team shown lists them in place, so nothing typed or open is drawn over.

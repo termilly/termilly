@@ -776,7 +776,7 @@ export const HOST = Object.freeze({
 /** @typedef {{ id: string, agentId: string, usd: number|null, model: string|null, input: number, output: number }} Host_subagentCost */
 /** @typedef {{ status: any, code: string|null, rotated: boolean, message: string|null }} Host_syncStatus */
 /** @typedef {{ pane: string }} Host_teamClose */
-/** @typedef {{ requestId: string, error: string|null }} Host_teamDone */
+/** @typedef {{ requestId: string, error: string|null, refused?: any|null }} Host_teamDone */
 /** @typedef {{ run: string, runName: string, item: any }} Host_teamNeedsYou */
 /** @typedef {{ run: string, member: string, name: string, agent: string, model: string, readOnly: boolean, folder: string, prompt: string, resume: string|null, shown: boolean }} Host_teamOpen */
 /** @typedef {{ run: any }} Host_teamRun */
