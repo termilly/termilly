@@ -24,13 +24,13 @@ test('a run with nothing accepted, failed or done adds nothing', () => {
   assert.deepEqual(teamEvents(run({ tasks: [task(1, 'working')], inbox: [ask('i1', 'plan')] }), nameOf, NOW), []);
 });
 
-test('an accepted task is Done, from the run and the task', () => {
+test('an accepted task is Done, from the run, and says which task', () => {
   const [e] = teamEvents(run({ tasks: [task(2, 'landed'), task(3, 'working')] }), nameOf, NOW);
   assert.equal(e.status, STATUS.done);
   assert.equal(e.key, 'team:r1:landed:2');
   assert.equal(e.runName, 'Notepad export');
-  assert.equal(e.who, '#2 Task 2');
-  assert.equal(e.detail, 'Reviewed and accepted into the team branch');
+  assert.equal(e.who, '', 'the task is said once');
+  assert.equal(e.detail, 'Accepted: #2 Task 2');
   assert.equal(e.at, NOW);
 });
 

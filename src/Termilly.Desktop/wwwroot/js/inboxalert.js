@@ -52,7 +52,7 @@ function items() {
   const { notes, scheduleNotes, questions } = allNotes();
   return [
     ...notes.filter(n => n.status === STATUS.needs || !n.seen).map(n => ({ key: n.key, dot: statusDot(n.status), tabId: n.tabId,
-      name: n.team ? `${n.team.runName} · ${n.team.who}` : n.name ?? '', text: n.detail, at: n.at })),
+      name: n.team ? [n.team.runName, n.team.who].filter(Boolean).join(' · ') : n.name ?? '', text: n.detail, at: n.at })),
     ...scheduleNotes.map(n => ({ key: n.id, dot: n.failed ? DOT.error : DOT.schedule, tabId: null, name: n.title, text: n.detail, at: n.at })),
     ...questions.filter(questionUnread).map(q => ({ key: q.id, dot: questionDot(q), tabId: q.tabId, name: AGENT_NAME, text: q.title, at: q.at })),
     ...teamAsks().map(({ run, item }) => ({ key: teamAskKey(run.id, item.id), dot: DOT.ask, tabId: null, name: `${run.name} · ${whoOf(run, item, nameOf)}`,

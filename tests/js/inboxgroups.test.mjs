@@ -49,3 +49,10 @@ test('a row says its words without Markdown marks, and still escaped', () => {
   assert.equal(wordsOf(note('## Done\nthe **Done** group in `a.js`, see [the page](https://x.test/a)')), 'Done\nthe Done group in a.js, see the page');
   assert.equal(wordsOf(note('`<b>` & 2 * 3 * 4, snake_case_name')), '&lt;b&gt; &amp; 2 * 3 * 4, snake_case_name');
 });
+
+test('a team row names who in it said it, and nothing after the run when nobody did', () => {
+  const row = (/** @type {string} */ who) => noteEntry({ key: 'n', tabId: null, status: STATUS.done, detail: 'Accepted: #2 Export', at: NOW, seen: false, watched: false, team: { run: 'r1', runName: 'Notepad', who } }, ctx).html;
+  assert.match(row('Orchestrator'), /inbox-where-name">Orchestrator</);
+  assert.doesNotMatch(row(''), /inbox-where/);
+  assert.match(row(''), /inbox-detail">Accepted: #2 Export</);
+});

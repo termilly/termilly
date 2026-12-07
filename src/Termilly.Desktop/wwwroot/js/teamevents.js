@@ -8,7 +8,7 @@ import { STATUS } from './inboxhistory.js';
 
 /** The key a run's events start with. */
 const PREFIX = 'team:';
-const ACCEPTED = 'Reviewed and accepted into the team branch';
+const ACCEPTED = 'Accepted';
 const CHECK_FAILED = 'The check failed';
 /** The run's asks that are history, and the group each goes in. @type {Map<string, string>} */
 const ASK_STATUS = new Map([[TEAM_INBOX.goal, STATUS.done], [TEAM_INBOX.failed, STATUS.error], [TEAM_INBOX.stuck, STATUS.error]]);
@@ -56,7 +56,7 @@ export const teamAlertOf = (kind, runName) => (kind === TEAM_INBOX.goal
 export const isHistoryAsk = kind => ASK_STATUS.has(kind);
 
 /**
- * A run's event: its key, its group, when, what it says, and who in the run said it (item: the ask it came from,
+ * A run's event: its key, its group, when, what it says, and who in the run said it, empty for an accepted task (item: the ask it came from,
  * whose buttons it keeps while it's open).
  * @typedef {{ key: string, status: string, at: number, detail: string, run: string, runName: string, who: string,
  *   item?: string }} TeamEvent
@@ -77,7 +77,7 @@ export function teamEvents(run, nameOf, now) {
   const goalSaysIt = !!run.team?.asks?.goal && landed.length === run.tasks.length;
   /** @type {TeamEvent[]} */
   const events = (goalSaysIt ? [] : landed).map(t => ({
-    ...from, key: `${PREFIX}${run.id}:landed:${t.number}`, status: STATUS.done, at: now, detail: ACCEPTED, who: `#${t.number} ${t.title}`,
+    ...from, key: `${PREFIX}${run.id}:landed:${t.number}`, status: STATUS.done, at: now, detail: `${ACCEPTED}: #${t.number} ${t.title}`, who: '',
   }));
   for (const item of run.inbox) {
     const status = ASK_STATUS.get(item.kind);

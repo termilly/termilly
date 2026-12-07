@@ -61,11 +61,11 @@ function whereHtml(wsId) {
 }
 
 /**
- * Where a team row is from: the team's icon, the run's name, and who in it said it.
+ * Where a team row is from: the team's icon, the run's name, and who in it said it, if anyone.
  * @param {string} runName
  * @param {string} who
  */
-export const teamFromHtml = (runName, who) => `${iconHtml(TEAM_ICON, "inbox-team-ic")}<span class="name">${escapeHtml(runName)}</span><span class="inbox-where"><span class="inbox-where-name">${escapeHtml(who)}</span></span>`;
+export const teamFromHtml = (runName, who) => `${iconHtml(TEAM_ICON, "inbox-team-ic")}<span class="name">${escapeHtml(runName)}</span>${who ? `<span class="inbox-where"><span class="inbox-where-name">${escapeHtml(who)}</span></span>` : ''}`;
 
 /**
  * Where a terminal's row is from: its badge, name and workspace; the name it had, once it's closed.
