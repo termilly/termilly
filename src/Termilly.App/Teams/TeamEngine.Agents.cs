@@ -6,7 +6,7 @@ namespace Termilly.Desktop.Teams;
 /// <summary>A task in a proposed plan.</summary>
 /// <param name="DoneWhen">How the Reviewer will know it's done.</param>
 /// <param name="Files">The files it expects to change.</param>
-internal sealed record PlannedTask(string Title, string Details, IReadOnlyList<int> After, bool Design, string DoneWhen = "", IReadOnlyList<string>? Files = null);
+internal sealed record PlannedTask(string Title, string Details, IReadOnlyList<int> After, bool Design, string DoneWhen = "", IReadOnlyList<string>? Files = null, string Who = "");
 
 /// <summary>What a plan says besides its tasks and approach: what it leaves out, and what it asks you first.</summary>
 /// <param name="Short">The approach in two sentences.</param>
@@ -93,13 +93,14 @@ internal sealed partial class TeamEngine
         {
             throw new TeamRuleException("A plan needs at least one task.");
         }
+        var who = tasks.Select(t => SpecialistFor(run, t)).ToList(); // refused before the old plan is cleared
         var numbers = Enumerable.Range(1, tasks.Count).ToHashSet();
         run.Tasks.Clear();
         for (var i = 0; i < tasks.Count; i++)
         {
             var t = tasks[i];
             var after = t.After.Where(a => numbers.Contains(a) && a < i + 1).Distinct().ToList();
-            run.Tasks.Add(new RunTask { Number = i + 1, Title = t.Title.Trim(), Details = t.Details.Trim(), DoneWhen = t.DoneWhen.Trim(), Files = t.Files ?? [], After = after, Role = t.Design ? TeamRoles.Designer : TeamRoles.Builder });
+            run.Tasks.Add(new RunTask { Number = i + 1, Title = t.Title.Trim(), Details = t.Details.Trim(), DoneWhen = t.DoneWhen.Trim(), Files = t.Files ?? [], After = after, Role = t.Design ? TeamRoles.Designer : TeamRoles.Builder, Who = who[i] });
         }
         run.PlanNote = note.Trim();
         run.PlanShort = Shortened((extras ?? PlanExtras.None).Short, PlanShortLength);
@@ -111,6 +112,23 @@ internal sealed partial class TeamEngine
         AfterPlan(run);
         return run.Team.Asks.Plan ? "The plan is with the user. Wait: Termilly tells you when it's approved or what they ask." : "The plan started.";
     });
+
+    /// <summary>The specialist a planned task is given to, by its own name; null: a Builder, or the Designer.</summary>
+    private static string? SpecialistFor(TeamRun run, PlannedTask task)
+    {
+        var who = task.Who.Trim();
+        if (who.Length == 0 || string.Equals(who, TeamRoles.Builder, StringComparison.OrdinalIgnoreCase))
+        {
+            return null;
+        }
+        if (task.Design)
+        {
+            throw new TeamRuleException($"\"{task.Title}\" is a design task, which the Designer does: leave who out.");
+        }
+        var builders = run.Members.Where(m => m.Specialist && m.Role == TeamRoles.Builder).Select(m => m.Name).ToList();
+        return builders.FirstOrDefault(n => string.Equals(n, who, StringComparison.OrdinalIgnoreCase))
+            ?? throw new TeamRuleException($"\"{who}\" can't be given a task. who is one of: {string.Join(", ", [RoleName(TeamRoles.Builder), .. builders])}.");
+    }
 
     /// <summary>
     /// A builder's report on its task: done (to review), blocked (a question, with the answers it offers and the one it
@@ -229,7 +247,7 @@ internal sealed partial class TeamEngine
 
     /// <summary>The teams there are, for an agent asked to use one.</summary>
     public string TeamList() => string.Join('\n', teams.All().Select(t =>
-        $"{t.Name} (id {t.Id}): {string.Join(", ", t.Members.Select(m => $"{RoleName(m.Role)} on {m.Agent}"))}"));
+        $"{t.Name} (id {t.Id}): {string.Join(", ", t.Members.Select(m => $"{m.Specialist?.Name ?? RoleName(m.Role)} on {m.Agent}"))}"));
 
     /// <summary>
     /// An agent asked to have a team do something: a run on the goal in its folder, belonging to a new To do task in the

@@ -82,7 +82,8 @@ internal sealed partial class TeamEngine
         foreach (var task in TeamScheduler.ToStart(run))
         {
             var role = task.Role == TeamRoles.Designer && Find(run, TeamRoles.Designer) is not null ? TeamRoles.Designer : TeamRoles.Builder;
-            var member = run.Members.FirstOrDefault(m => m.Role == role && m.Task is null);
+            var member = run.Members.FirstOrDefault(m => m.Task is null
+                && (task.Who is { } who ? m.Specialist && m.Name == who : !m.Specialist && m.Role == role));
             if (member is null)
             {
                 continue;

@@ -145,6 +145,14 @@ public sealed class TeamApiTests
     }
 
     [Fact]
+    public void A_plans_who_is_read_and_an_unknown_one_refused()
+    {
+        var reply = Call(ApiMethods.TeamPlan, new JsonObject { [ApiFields.Plan] = new JsonArray(new JsonObject { [ApiFields.Title] = "Guide", [ApiFields.Who] = "Poet" }) });
+
+        Assert.Equal("\"Poet\" can't be given a task. who is one of: Builder.", reply.Error);
+    }
+
+    [Fact]
     public void A_plan_with_no_extras_is_answered_and_kept_as_today()
     {
         var reply = Call(ApiMethods.TeamPlan, new JsonObject { [ApiFields.Plan] = new JsonArray(new JsonObject { [ApiFields.Title] = "Writer" }) });

@@ -18,13 +18,13 @@ internal static class TeamBriefs
     /// </summary>
     public static string For(TeamDefaults defaults, TeamRun run, RunMember member, RunTask? task)
     {
-        var own = run.Team.Members.FirstOrDefault(s => s.Role == member.Role)?.Instructions;
-        if (string.IsNullOrWhiteSpace(own))
+        var own = run.Team.Members.FirstOrDefault(s => member.Specialist ? s.Specialist?.Name == member.Name : s.Specialist is null && s.Role == member.Role)?.Instructions;
+        if (!member.Specialist && string.IsNullOrWhiteSpace(own))
         {
             var ours = defaults.Latest(member.Role);
             own = ours.Version > TeamDefaults.InBriefVersion ? ours.Text : null;
         }
-        var termilly = Part(member.Role, run, task, edited: own is not null);
+        var termilly = Part(member.Role, run, task, edited: own is not null, member.Specialist ? member.Name : null);
         return string.Join(Environment.NewLine, new[] { run.Team.HouseRules, own, termilly }.Where(part => !string.IsNullOrWhiteSpace(part)));
     }
 
@@ -37,7 +37,8 @@ internal static class TeamBriefs
     {
         var run = new TeamRun
         {
-            Team = new TeamDefinition("", "the team's name", [], new TeamAsks(), 0, 0, 0),
+            Team = new TeamDefinition("", "the team's name",
+                [new(TeamRoles.Builder, "", "", "", Specialist: new("each specialist's name", "when to give it a task"))], new TeamAsks(), 0, 0, 0),
             Goal = "the run's goal",
             Folder = "the run's folder",
             PlanQuestions = [new PlanQuestion("each question on the plan?", [], "") { Answer = "your answer" }],
@@ -57,11 +58,11 @@ internal static class TeamBriefs
         return Part(role, run, task, edited: true).Replace($"#{task.Number}", "#N", StringComparison.Ordinal);
     }
 
-    private static string Part(string role, TeamRun run, RunTask? task, bool edited) => (role, task) switch
+    private static string Part(string role, TeamRun run, RunTask? task, bool edited, string? specialist = null) => (role, task) switch
     {
         (TeamRoles.Reviewer, { } t) => Reviewer(run, t, edited),
         (TeamRoles.Designer, { } t) => Designer(run, t, edited),
-        (TeamRoles.Builder, { } t) => Builder(run, t, edited),
+        (TeamRoles.Builder, { } t) => Builder(run, t, edited, specialist),
         _ => Orchestrator(run, edited),
     };
 
@@ -73,12 +74,28 @@ internal static class TeamBriefs
         b.AppendLine("1. First, before you read any code, call summarize_goal: what the team builds, in one short line (140 characters at most). The user reads it while you plan.");
         var plan = edited ? "Call propose_plan with the tasks" : "Read the code you need, then call propose_plan with small tasks";
         b.AppendLine(CultureInfo.InvariantCulture, $"2. {plan} (title, details, done_when: how the Reviewer will know it's done, files: the files it should change, after: the task numbers that must be accepted first, design: true for a task that needs mock-ups first), a note on how you'd do it (the whole approach), short: the same in two sentences (300 characters at most), which the user reads first, left_out: what you leave out on purpose, and questions: what you need the user to decide first, with choices and your recommendation. The user reads all of it before approving. Each task is built by one builder in its own worktree and reviewed before the user accepts it into the team branch.");
+        AppendSpecialists(b, run);
         b.AppendLine("3. Termilly starts each task when what it waits on is accepted. It tells you about reports, questions and reviews between your turns: read_board shows everything.");
         b.AppendLine("4. A builder's question comes to you first: answer it with answer_builder when the goal, the plan or earlier answers settle it; otherwise pass_to_you with the choices and your recommendation.");
         b.AppendLine("5. When every task is accepted, check the goal is met and call looks_done: the result in a line or two, met true or false, a plain sentence per task saying what it does now, and what you noticed but left out. The user reads it and finishes the run.");
         var wait = edited ? "Wait for Termilly's messages." : "Keep your turns short and wait for Termilly's messages.";
         b.Append(CultureInfo.InvariantCulture, $"Use only {Tools} to plan and report. {wait}");
         return b.ToString();
+    }
+
+    /// <summary>The specialists a task can be given to, with when; nothing for a team without any.</summary>
+    private static void AppendSpecialists(StringBuilder b, TeamRun run)
+    {
+        var specialists = run.Team.Members.Where(m => m.Role == TeamRoles.Builder).Select(m => m.Specialist).OfType<Specialist>().ToList();
+        if (specialists.Count == 0)
+        {
+            return;
+        }
+        b.AppendLine("This team has specialists. To give one a task, set that task's who to its name in propose_plan; leave who out for a Builder.");
+        foreach (var specialist in specialists)
+        {
+            b.AppendLine(string.IsNullOrWhiteSpace(specialist.When) ? $"- {specialist.Name}" : $"- {specialist.Name}: {specialist.When.Trim()}");
+        }
     }
 
     /// <summary>A question's choices for the Orchestrator to read, the recommended one marked; empty when there are none.</summary>
@@ -102,10 +119,10 @@ internal static class TeamBriefs
         }
     }
 
-    public static string Builder(TeamRun run, RunTask task, bool edited = false)
+    public static string Builder(TeamRun run, RunTask task, bool edited = false, string? specialist = null)
     {
         var b = new StringBuilder();
-        b.AppendLine(CultureInfo.InvariantCulture, $"You are a builder in a Termilly agent team (\"{run.Team.Name}\"). The team's goal: {run.Goal}");
+        b.AppendLine(CultureInfo.InvariantCulture, $"You are {(specialist is null ? "a builder" : $"the {specialist}")} in a Termilly agent team (\"{run.Team.Name}\"). The team's goal: {run.Goal}");
         b.AppendLine(CultureInfo.InvariantCulture, $"Your task, #{task.Number}: {task.Title}");
         if (task.Details.Length > 0)
         {
@@ -159,7 +176,7 @@ internal static class TeamBriefs
 
     /// <summary>What a member starts on when its brief is too long for a command line: where to read it.</summary>
     public static string ReadBrief(RunMember member) =>
-        $"You are {(member.Role == TeamRoles.Builder ? "a builder" : $"the {member.Name}")} in a Termilly agent team{(member.Task is { } n ? $", on task #{n}" : "")}. "
+        $"You are {(member is { Role: TeamRoles.Builder, Specialist: false } ? "a builder" : $"the {member.Name}")} in a Termilly agent team{(member.Task is { } n ? $", on task #{n}" : "")}. "
         + $"Before anything else, call read_brief ({Tools}): it says what to do now. Read every part of it, then follow it.";
 
     /// <summary>Typed into a builder's terminal when its task comes back from review or landing.</summary>

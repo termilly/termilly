@@ -304,7 +304,7 @@ internal sealed partial class TeamEngine(
         var members = new List<RunMember>();
         // Without an Orchestrator the goal is one task: a second builder would never get work.
         var builders = team.Members.Any(m => m.Role == TeamRoles.Orchestrator) ? Math.Max(1, team.BuildersAtOnce) : 1;
-        foreach (var spec in team.Members)
+        foreach (var spec in team.Members.Where(m => m.Specialist is null))
         {
             if (spec.Role == TeamRoles.Builder)
             {
@@ -317,6 +317,12 @@ internal sealed partial class TeamEngine(
             {
                 members.Add(new RunMember { Id = spec.Role, Role = spec.Role, Agent = spec.Agent, Model = spec.Model, Name = RoleName(spec.Role), Shown = shown });
             }
+        }
+        // Only the Orchestrator's plan gives a specialist a task.
+        if (team.Members.Any(m => m.Role == TeamRoles.Orchestrator))
+        {
+            members.AddRange(team.Members.Where(m => m.Specialist is not null).Select((spec, i) =>
+                new RunMember { Id = $"s{i + 1}", Role = spec.Role, Agent = spec.Agent, Model = spec.Model, Name = spec.Specialist!.Name, Specialist = true, Shown = shown }));
         }
         return members;
     }
@@ -409,7 +415,8 @@ internal sealed partial class TeamEngine(
 
     private static RunMember? Member(TeamRun run, string id) => run.Members.FirstOrDefault(m => m.Id == id);
 
-    private static RunMember? Find(TeamRun run, string role) => run.Members.FirstOrDefault(m => m.Role == role);
+    /// <summary>Our member of a role; a specialist that works as one is not it.</summary>
+    private static RunMember? Find(TeamRun run, string role) => run.Members.FirstOrDefault(m => m.Role == role && !m.Specialist);
 
     private void Say(TeamRun run, string from, string to, string kind, string text) => run.Messages.Add(new TeamMessage(from, to, kind, text, clock.GetUtcNow()));
 
