@@ -193,11 +193,11 @@ const answeredHtml = run => (run.planQuestions ?? []).map(q => `<div class="tm-p
  * The approved plan to read: nothing to do in it but go back.
  * @param {import('./teamstate.js').TeamRun} run
  * @param {{ view: string, label: string }} back the view it was opened from
- * @param {{ link: boolean } | null} [from]
+ * @param {boolean} [fromTodo] it came from a To do task: said in words, with nothing to open
  */
-export function planReadHtml(run, back, from = null) {
+export function planReadHtml(run, back, fromTodo = false) {
   const way = `<button class="link-btn tm-plan-back" data-tm="${back.view}">Back to the ${back.label}</button>`;
-  return sheetHtml(run, from, { questions: askedHtml(answeredHtml(run)), foot: '' }).replace('<div class="tm-plan-main">', () => `<div class="tm-plan-main">${way}`);
+  return sheetHtml(run, fromTodo ? { link: false } : null, { questions: askedHtml(answeredHtml(run)), foot: '' }).replace('<div class="tm-plan-main">', () => `<div class="tm-plan-main">${way}`);
 }
 
 /**

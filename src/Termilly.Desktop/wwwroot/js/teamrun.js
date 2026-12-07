@@ -145,7 +145,7 @@ export function drawRun(main, run, { all }) {
   if (view.mode !== RUN_VIEW.planning) leavePlanning(main, run);
   if (view.mode === RUN_VIEW.planning) drawPlanning(main, p.view, run);
   else if (planned && plan) drawPlan(p.view, planViewHtml(run, plan, draftOf, fromTodo(run, all)));
-  else if (reading) drawReadPlan(p.view, run, all);
+  else if (reading) drawReadPlan(p.view, run);
   else if (summary) drawSummary(p.view, run);
   else if (view.mode === RUN_VIEW.line) drawLine(p.view, run);
   else drawMap(p.view, run, Math.min(view.seen, run.messages.length), asksOf(run).length ? youText(run) : '');
@@ -194,11 +194,10 @@ const fromTodo = (run, away) => (run.todo && findTask(run.todo.task) ? { link: !
  * The approved plan, to read.
  * @param {HTMLElement} el
  * @param {import('./teamstate.js').TeamRun} run
- * @param {boolean} away
  */
-function drawReadPlan(el, run, away) {
+function drawReadPlan(el, run) {
   const back = viewOf(run.id).reading?.back ?? RUN_VIEW.map;
-  drawPlan(el, planReadHtml(run, { view: back, label: BACK_LABEL[back] }, fromTodo(run, away)));
+  drawPlan(el, planReadHtml(run, { view: back, label: BACK_LABEL[back] }, !!fromTodo(run, true)));
 }
 
 /**

@@ -33,13 +33,14 @@ test('no Show the plan without an Orchestrator, nor before there are tasks', () 
 });
 
 test('the plan read: all its parts and the answers given, nothing to act on but the way back', () => {
-  const html = planReadHtml(approved({ planQuestions: [{ question: 'Remember <it>?', choices: ['Yes', 'No'], recommended: 'No', answer: 'Yes' }] }), { view: 'line', label: 'Line' });
+  const html = planReadHtml(approved({ planQuestions: [{ question: 'Remember <it>?', choices: ['Yes', 'No'], recommended: 'No', answer: 'Yes' }] }), { view: 'line', label: 'Line' }, true);
   for (const words of ['Pages export as &lt;Markdown&gt;', 'One function both menu items use.', 'team/notepad-export', 'Export a page', 'Copying pictures', 'Remember &lt;it&gt;?', '<b>Yes</b>']) {
     assert.ok(html.includes(words), words);
   }
   assert.deepEqual([...html.matchAll(/data-tm="([^"]*)"/g)].map(m => m[1]).filter(a => a !== 'fold-text'), ['line']);
   assert.match(html, /data-tm="line">Back to the Line</);
   assert.doesNotMatch(html, /<input|<textarea|tm-plan-foot|Approve|Abort|Suggested/);
+  assert.match(html, /<div class="tm-pfrom">[^]*?From To do</div>/);
 });
 
 test('the plan that waits for you is as it was', async () => {
@@ -48,11 +49,14 @@ test('the plan that waits for you is as it was', async () => {
   assert.equal(lines(planViewHtml(run(), item, () => '', { link: true })), lines(before));
 });
 
-/** An element that keeps the markup last drawn in it, and a scrolling box while it holds a plan. */
+/** An element that keeps the markup last drawn in it; each drawing makes a new scrolling box, at its top. */
 const part = () => {
-  const scroller = { scrollTop: 0 };
+  let scroller = { scrollTop: 0 };
+  let html = '';
   const el = /** @type {any} */ ({
-    innerHTML: '', childNodes: [], scrollTop: 0, scrollHeight: 0, clientHeight: 0, dataset: {},
+    get innerHTML() { return html; },
+    set innerHTML(drawn) { html = drawn; scroller = { scrollTop: 0 }; },
+    childNodes: [], scrollTop: 0, scrollHeight: 0, clientHeight: 0, dataset: {},
     appendChild(/** @type {any} */ node) { if (typeof node === 'string') el.innerHTML = node; },
     append() {}, classList: { toggle() {}, add() {}, remove() {} }, contains: () => false,
     querySelector: (/** @type {string} */ s) => (s === '.tm-canvas' ? part() : s === '.tm-plan-main' && el.innerHTML.includes('tm-plan-main') ? scroller : null),
