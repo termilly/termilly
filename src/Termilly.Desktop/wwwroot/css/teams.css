@@ -296,8 +296,8 @@ body.detached-window > .team-page { position: static; border: 0; border-radius: 
 .tm-view:has(> .tm-canvas) { overflow-y: auto; }
 .tm-canvas { position: relative; flex: 1; min-height: 200px; }
 /* The Map keeps its least height under the goal line too: two reviews' brackets fit under the cards only from there. */
-.tm-viewcard:has(.tm-canvas) { min-height: min-content; }
-/* WebKit counts a flex: 1 view as nothing in that: sized from its content, the Map keeps its least. */
+.tm-viewcard:has(.tm-canvas) { min-height: auto; overflow: clip; }
+/* min-height: auto (min-content does nothing in WebKitGTK) counts the view only when it is sized from its content. */
 .tm-view:has(> .tm-canvas) { flex-basis: auto; }
 .tm-goal { display: flex; flex: none; gap: 14px; align-items: baseline; padding: 12px 16px; }
 .tm-goal:empty { display: none; }
