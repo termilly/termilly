@@ -6,7 +6,8 @@
 // that is also kept as the list's plan, which the card opens with next time (ticked again with another choice, it's replaced).
 
 import { openPopover, closePopover } from './popups.js';
-import { escapeHtml } from './ui.js';
+import { escapeHtml, ICONS } from './ui.js';
+import { isPicture } from './todofilenames.js';
 import { RUN_NAMES } from './todoplan.js';
 import { planRowsHtml, planClicked } from './planrows.js';
 
@@ -23,6 +24,7 @@ const CARD = Object.freeze({ run: 'run', keep: 'keep', start: 'start', team: 'te
  * @property {readonly string[]} reviewers the agents that can review (empty: nobody is offered)
  * @property {boolean} keep whether "Use for this list from now on" starts ticked
  * @property {string} [where] where it runs, when that isn't this computer: an SSH host's name
+ * @property {readonly string[]} [files] the names of the files attached to the task
  * @property {(plan: ImplementPlan, keep: boolean) => void} start
  * @property {readonly { id: string, name: string }[]} [teams] agent teams that can take it instead (js/teamtodo.js)
  * @property {(team: string) => void} [team] starts a team run on it
@@ -64,6 +66,16 @@ export function startPicked(options, plan, keep, picked) {
 }
 
 /**
+ * The files that go with the task; on a server they can't, as they're on this computer.
+ * @param {Pick<CardOptions, 'files' | 'where'>} options
+ */
+export function filesRowHtml({ files = [], where }) {
+  if (!files.length) return '';
+  const says = where ? 'Stay on this computer' : `${files.length} ${files.length === 1 ? 'goes' : 'go'} with it`;
+  return `<div class="tc-row top"><span class="tc-label">Files</span><div class="tc-files"><span>${says}</span>${files.map(name => `<small title="${escapeHtml(name)}">${isPicture(name) ? ICONS.picture : ICONS.file}<span>${escapeHtml(name)}</span></small>`).join('')}</div></div>`;
+}
+
+/**
  * The card's inside, for a plan.
  * @param {CardOptions} options
  * @param {ImplementPlan} plan
@@ -74,6 +86,7 @@ function cardHtml(options, plan, keep, picked) {
   return `<div class="tc-head"><b>Implement${options.where ? ` on ${escapeHtml(options.where)}` : ''}</b><span>${escapeHtml(options.title)}</span></div>
     ${planRowsHtml(plan, options)}
     <div class="tc-row"><span class="tc-label">Run</span><div><span class="seg">${RUN_NAMES.map(([run, label]) => `<button type="button" data-card="${CARD.run}" data-run="${run}" class="${plan.run === run ? 'on' : ''}" aria-pressed="${plan.run === run}">${label}</button>`).join('')}</span></div></div>
+    ${filesRowHtml(options)}
     ${teamRowHtml({ ...options, picked })}
     <div class="tc-foot"><label class="tc-keep" title="Start then also keeps this as the list’s plan: the card opens with it next time. Without it, only this run uses it."><input type="checkbox" data-card="${CARD.keep}"${keep ? ' checked' : ''}${picked ? ' disabled' : ''}> Use for this list from now on</label>
       <button type="button" class="btn small primary" data-card="${CARD.start}">Start</button></div>`;

@@ -2,10 +2,28 @@
 // A To do task's steps when a team run took it: its own, as the user wrote them, and the team's tasks, which the host
 // writes after them (TeamTodo.cs, "[ ] #1 Title"). They are the same work told twice, so they're counted and shown apart.
 
-import { detailLines } from './todolist.js';
+import { detailLines, tickSub } from './todolist.js';
 
 /** @typedef {import('./todolist.js').DetailLine} DetailLine */
 /** @typedef {{ done: number, all: number, team: boolean }} StepCount how many are done, and whether they're the team's tasks */
+
+/**
+ * A description as typed, with the steps ticked or unticked elsewhere meanwhile (an agent, the phone) as they are there.
+ * @param {string} typed
+ * @param {string} from what the typing started from
+ * @param {string} now what it has become elsewhere
+ */
+export function keepTicks(typed, from, now) {
+  if (from === now) return typed;
+  /** @param {string} text */
+  const steps = text => detailLines(text).filter(line => line.sub);
+  const before = steps(from);
+  const changed = steps(now).filter(step => before.some(b => b.text === step.text && b.done !== step.done));
+  return steps(typed).reduce((text, line) => {
+    const step = changed.find(c => c.text === line.text);
+    return step ? tickSub(text, line.at, !!step.done) : text;
+  }, typed);
+}
 
 /** The headings over each kind, where a task has both. */
 export const STEPS_HEADING = Object.freeze({ own: 'Your steps', team: 'Team’s tasks' });

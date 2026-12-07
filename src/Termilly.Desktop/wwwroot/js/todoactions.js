@@ -329,21 +329,26 @@ function workPlace(ref, task) {
 }
 
 /**
- * Sends a task in Review back to its agent, saying what's still wrong (js/todoreview.js).
+ * Sends a task in Review back to its agent, saying what's still wrong (js/todoreview.js). Its terminal can have another
+ * session in it by now: then its own goes on out of sight.
  * @param {ListRef} ref
  * @param {TodoTask} task
  * @param {{ words: string, files: readonly string[] }} said
- * @returns {boolean} whether it could
+ * @returns {string} why it can't; '' when it's sent
  */
 export function sendTaskBack(ref, task, said) {
   const place = workPlace(ref, task);
-  if (!place || statusOf(task) !== TASK_STATUS.review || teamRunOn(task.id)) return false;
+  if (!place) return cantImplement(ref);
+  if (statusOf(task) !== TASK_STATUS.review || teamRunOn(task.id)) return 'It isn’t in Review any more';
   const tab = state.tabs.get(task.review?.terminal ?? task.workedIn?.terminal ?? '');
-  const terminal = tab && runningAgent(tab) ? tab.id : null;
+  const session = task.review?.session;
+  const terminal = tab && runningAgent(tab) && (!session || !tab.agent?.session || tab.agent.session === session) ? tab.id : null;
+  // Nothing runs out of sight on a server.
+  if (!terminal && place.server) return `Its agent isn’t running on ${place.server} any more. Set it back to Open and implement it again`;
   // Its turn's end there is how a server's agent says it's done.
   if (terminal && place.server) onServer.set(terminal, { taskId: task.id, server: place.server });
   sendBack(ref, task, { plan: task.plan ?? planOf(ref), place, terminal }, said);
-  return true;
+  return '';
 }
 
 /**

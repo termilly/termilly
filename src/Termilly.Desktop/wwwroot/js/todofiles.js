@@ -10,10 +10,11 @@ import { inWsl } from './quoting.js';
 import { joinPath } from './filepaths.js';
 import { toastHere, TOAST, UNDO } from './toasts.js';
 import { teamRunHolding } from './teamstate.js';
-import { findTask, updateTask } from './todo.js';
+import { LOCKED_WHY } from './todolock.js';
+import { addTasks, findTask, removeTask, updateTask } from './todo.js';
 import { filesWords } from './todolist.js';
 import { EVENT, withEvent } from './todohistory.js';
-import { isPicture, lineCount, withoutMention } from './todofilenames.js';
+import { isPicture, lineCount, pastedName, withoutMention } from './todofilenames.js';
 
 /**
  * What's attached: files the system handed over (their paths go with them on Windows), paths, files that are only their
@@ -51,7 +52,7 @@ async function writeEach(task, files) {
   const added = [];
   for (const file of files) {
     try {
-      added.push(await request(PAGE.taskFilesWrite, { task, name: file.name, data: await base64Of(file) }));
+      added.push(await request(PAGE.taskFilesWrite, { task, name: pastedName(file.name), data: await base64Of(file) }));
     } catch (e) {
       // It went while it was read: the others still come.
       if (!(e instanceof DOMException)) throw e;
@@ -95,6 +96,11 @@ export async function attach(id, what, { by, unsaid = false } = {}) {
   if (error) toastHere({ text: error, state: TOAST.failed });
   const found = findTask(id);
   if (!found || !files.length) return { names: [], error };
+  // A team run can take the task while they're copied.
+  if (teamRunHolding(found.task)) {
+    toastHere({ text: `Not attached: ${LOCKED_WHY.toLowerCase()}`, state: TOAST.failed });
+    return { names: [], error: LOCKED_WHY };
+  }
   const names = files.map(file => file.name);
   const { history } = found.task;
   updateTask(found.ref, id, {
@@ -102,6 +108,25 @@ export async function attach(id, what, { by, unsaid = false } = {}) {
     history: unsaid ? history : withEvent(history, { at: Date.now(), what: EVENT.attached, name: names.join(', '), ...who }),
   });
   return { names, error };
+}
+
+/**
+ * Makes a task with files on top of a list; none when not one of them could be attached (it's said why).
+ * @param {import('./todo.js').ListRef} ref
+ * @param {Parameters<typeof addTasks>[1][number]} task
+ * @param {Attachment} what
+ * @returns {Promise<string | null>} the task's id
+ */
+export async function addTaskWith(ref, task, what) {
+  const [id] = addTasks(ref, [task]);
+  if (!id) return null;
+  const made = findTask(id)?.task;
+  const { names } = await attach(id, what, { unsaid: true });
+  if (names.length) return id;
+  const now = findTask(id);
+  // One changed meanwhile is the user's by now.
+  if (now && now.task === made) removeTask(now.ref, id);
+  return null;
 }
 
 /**
@@ -137,6 +162,18 @@ function putBack(id, file, at, { before, after }) {
   updateTask(now.ref, id, { files, details: now.task.details === after ? before : now.task.details });
 }
 
+/**
+ * Takes files off a task at once, without a word: what they were attached for isn't happening.
+ * @param {string} id
+ * @param {readonly string[]} names
+ */
+export function takeOff(id, names) {
+  const found = findTask(id);
+  if (!found) return;
+  const left = (found.task.files ?? []).filter(file => !names.includes(file.name));
+  updateTask(found.ref, id, { files: left.length ? left : undefined });
+}
+
 /** Opens a task's file in its own app. @param {string} task @param {string} name */
 export const openFile = (task, name) => send(PAGE.taskFilesOpen, { task, name });
 
@@ -144,8 +181,10 @@ export const openFile = (task, name) => send(PAGE.taskFilesOpen, { task, name })
 
 /** More pictures held than this, and they're asked for again: each is the whole picture. */
 const MAX_PICTURES = 40;
-/** @type {Map<string, string | null>} by task and name; null while it's asked for, '' when it can't be shown */
+/** @type {Map<string, string>} by task and name; '' when it can't be shown */
 const pictures = new Map();
+/** @type {Map<string, Set<() => void>>} those asked for, and who waits for them */
+const asked = new Map();
 
 /**
  * A task's picture, to show: a data: address, '' when it's a file the page can't show, or null until it comes.
@@ -158,11 +197,18 @@ export function pictureOf(task, name, redraw) {
   const key = `${task}/${name}`;
   const known = pictures.get(key);
   if (known !== undefined) return known;
-  if (pictures.size >= MAX_PICTURES) pictures.delete(/** @type {string} */ (pictures.keys().next().value));
-  pictures.set(key, null);
+  const waiting = asked.get(key);
+  if (waiting) {
+    waiting.add(redraw);
+    return null;
+  }
+  asked.set(key, new Set([redraw]));
   request(PAGE.taskFilesPicture, { task, name }).then(answer => {
+    if (pictures.size >= MAX_PICTURES) pictures.delete(/** @type {string} */ (pictures.keys().next().value));
     pictures.set(key, answer.picture ?? '');
-    redraw();
+    const all = asked.get(key) ?? [];
+    asked.delete(key);
+    for (const done of all) done();
   });
   return null;
 }

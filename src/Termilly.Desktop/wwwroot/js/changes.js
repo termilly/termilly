@@ -104,7 +104,9 @@ export function openResolved(tab, reply) {
 export function openPathFrom(place, text) {
   resolveIn(place, text).then(reply => {
     if (!reply.path) return;
-    const tab = focusedTab();
+    const focused = focusedTab();
+    // It was found on this computer: a terminal on another one would look for it there.
+    const tab = focused && !isRemote(focused) ? focused : null;
     if (reply.folder || (!tab && !WEB_PAGE.test(reply.path))) send(PAGE.openPath, { path: reply.path });
     else openResolved(/** @type {Tab} */ (tab), reply);
   });

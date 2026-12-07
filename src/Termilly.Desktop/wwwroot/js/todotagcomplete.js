@@ -15,7 +15,7 @@ const CARET_KEYS = ['ArrowLeft', 'ArrowRight', 'Home', 'End'];
 
 /**
  * One field's suggestions: the field, what it was asked to do, and what shows.
- * @typedef {{ field: HTMLInputElement, taken: () => string[], chosen?: (tag: string) => void, box: HTMLElement | null,
+ * @typedef {{ field: HTMLInputElement | HTMLTextAreaElement, taken: () => string[], chosen?: (tag: string) => void, box: HTMLElement | null,
  *   tags: [string, number][], active: number, start: number, leaving: boolean }} Completion
  */
 
@@ -31,7 +31,7 @@ const rowsHtml = (tags, active) => tags.map(([tag, count], i) => `
 
 /**
  * Where in the window the text of a field reaches at `index`: under it, the suggestions open.
- * @param {HTMLInputElement} field
+ * @param {HTMLInputElement | HTMLTextAreaElement} field
  * @param {number} index
  */
 function caretPoint(field, index) {
@@ -144,7 +144,7 @@ function onKey(c, e) {
  * Suggests tags in a task's field as `:tag` is typed in it. Picking one puts `:tag: ` in its place, or, given `chosen`,
  * takes the typed `:tag` out and hands the tag over (the editor's chips).
  * Its keys come before the field's own: while the suggestions show, Enter is theirs.
- * @param {HTMLInputElement} field
+ * @param {HTMLInputElement | HTMLTextAreaElement} field
  * @param {{ taken: () => string[], chosen?: (tag: string) => void }} options taken: the tags not to suggest
  */
 export function tagCompletion(field, { taken, chosen }) {
@@ -152,7 +152,7 @@ export function tagCompletion(field, { taken, chosen }) {
   const c = { field, taken, chosen, box: null, tags: [], active: 0, start: -1, leaving: false };
   field.addEventListener('input', () => update(c));
   field.addEventListener('click', () => update(c));
-  field.addEventListener('keydown', e => onKey(c, e), true);
+  /** @type {HTMLElement} */ (field).addEventListener('keydown', e => onKey(c, e), true);
   field.addEventListener('blur', () => {
     c.leaving = true;
     close(c);

@@ -11,7 +11,7 @@ import { state, on, emit, persist, newId, wsById, tabsOf, tabTitle, EVENTS } fro
 import { focusTab } from './panes.js';
 import {
   AGENT_COMMAND, agentWorking, folderOfList as folderOf, implementPlace, cantImplement, offersImplement, implementing, ALREADY_IMPLEMENTING, isOnGitHub, checkRepo, keepIssue,
-  implement, anotherRound, planOf, hasOwnPlan, keepPlan, agentsFor, reviewersAt, offersChanges, showChanges,
+  implement, anotherRound, sendTaskBack, planOf, hasOwnPlan, keepPlan, agentsFor, reviewersAt, offersChanges, showChanges,
 } from './todoactions.js';
 import { stopRun } from './todorun.js';
 import { openImplementCard } from './todocard.js';
@@ -31,10 +31,17 @@ import { answerAsk, allowWaiting, ASK } from './todoask.js';
 import { openTagManager } from './todotags.js';
 import { listItems, dotHtml } from './todomenu.js';
 import { tagCompletion } from './todotagcomplete.js';
+import { TaskPage, PAGE_ACTION, PAGE_STATE, notesOf } from './todopage.js';
+import { FILE_ACTION, clipHtml, openAttached } from './todofileview.js';
+import { addTaskWith, attach, initTaskFiles } from './todofiles.js';
+import { filesWord, pastedFiles, pastedName, titleOfFile } from './todofilenames.js';
+import { openTaskLink, pathsIn } from './todolinks.js';
+import { linkedHtml, LINK, LINK_SELECTOR } from './todotext.js';
+import { wireDrops } from './tododrop.js';
 import { escapeHtml, cssColor, tabBadgeHtml, badgeHtml, ICONS } from './ui.js';
 import { byId, find, targetOf, WORKSPACE_ID, DOCK_GRIP, PANEL_HEAD, DOCK_AWAY } from './dom.js';
 import { showMenu, openPopover, closePopover, isOpen, closeAll, SEPARATOR } from './popups.js';
-import { showToast, TOAST, UNDO } from './toasts.js';
+import { showToast, toastHere, TOAST, UNDO } from './toasts.js';
 import { setNote } from './notes.js';
 import { choiceDialog, confirmDialog, CHOICE } from './dialogs.js';
 import { KEY_ID } from './keymap.js';
@@ -44,7 +51,7 @@ import { dockPanel, NOTEPAD_DOCK } from './dockpanel.js';
 import { TAG_LIST, swatchesHtml } from './tagpicker.js';
 import {
   parseTask, takeTags, tasksFromLines, splitNote, tagOfHeading, openCount, tagsIn, withTags, retag, moveBefore, labelsForTags, issueBody, treeRows, found,
-  detailLines, statusOf, taskMatches, inPlace, taskButtons, TASK_BUTTON, TASK_STATUS, STATUS_NAME, IMPLEMENT_LABEL,
+  detailLines, statusOf, tickSub, taskMatches, inPlace, taskButtons, TASK_BUTTON, TASK_STATUS, STATUS_NAME, IMPLEMENT_LABEL,
 } from './todolist.js';
 import {
   LIST_KIND, listOf, noteTarget, sameList, listInFront, openInFront, terminalList, workspaceList, addTasks, updateTask,
@@ -75,29 +82,29 @@ const TASK = '.td-task';
 const TASK_TEXT = '.td-text';
 /** The word on the button that clears active tasks, and in its question's title: Delete for those selected. */
 const CLEAR_WORD = Object.freeze({ shown: 'Clear', mine: 'Delete' });
-/** What in a task's row does something of its own, so a double click there doesn't open the editor. */
-const ROW_CONTROL = 'button, input, .td-acts';
+/** What in a task's row does something of its own, so a double click there doesn't open its page. */
+const ROW_CONTROL = `button, input, .td-acts, ${LINK_SELECTOR}`;
 /** A task found in another list, while searching every list. */
 const ELSEWHERE = '[data-elsewhere]';
-const EDIT_ROW = '.td-edit';
-const EDIT_TEXT = '.td-edit-text';
-/** The edited task's details box: as tall as its text, up to a limit (CSS max-height), then it scrolls. */
-const EDIT_DETAILS = '.td-edit-details';
+/** How wide its own window has to be for a task's page beside the list, and the panel's class while it is (css/todopage.css). */
+const WIDE_PX = 720;
+const WIDE = 'td-wide';
 const ISSUE_TITLE = '.td-issue-title';
 const ISSUE_BODY = '.td-issue-body';
 const WINDOW_KEY = 'todo';
 /** What its controls do (data-td). */
 const ACTION = Object.freeze({
-  pick: 'pick', note: 'note', pin: 'pin', detach: 'detach', close: 'close', fold: 'fold', tag: 'tag', more: 'more', save: 'save',
-  cancel: 'cancel', label: 'label', create: 'create', backToList: 'backToList', pickTags: 'pickTags', dropTag: 'dropTag', manageTags: 'manageTags',
+  pick: 'pick', note: 'note', pin: 'pin', detach: 'detach', close: 'close', fold: 'fold', tag: 'tag', more: 'more',
+  label: 'label', create: 'create', backToList: 'backToList', pickTags: 'pickTags', dropTag: 'dropTag', manageTags: 'manageTags',
   dropAddTag: 'dropAddTag',
   implement: 'implement', issue: 'issue', openIssue: 'openIssue', status: 'status', agentTerminal: 'agentTerminal', accept: 'accept', reopen: 'reopen', round: 'round',
-  edit: 'edit', remove: 'remove', expand: 'expand', stopRun: 'stopRun', scope: 'scope', clearSearch: 'clearSearch', searchToggle: 'searchToggle',
+  edit: 'edit', remove: 'remove', openPage: 'openPage', stopRun: 'stopRun', scope: 'scope', clearSearch: 'clearSearch', searchToggle: 'searchToggle',
   changes: 'changes', allow: 'allow', allowAll: 'allowAll', deny: 'deny', filter: 'filter', foldActive: 'foldActive', clearActive: 'clearActive', clearDone: 'clearDone', settings: 'settings',
   implementAll: 'implementAll', openTeamRun: 'openTeamRun',
 });
 /** What changes a task: refused while a team run holds it (js/todolock.js). */
-const CHANGES = new Set(/** @type {string[]} */ ([ACTION.edit, ACTION.remove, ACTION.implement, ACTION.round, ACTION.issue, ACTION.status, ACTION.accept, ACTION.reopen]));
+const CHANGES = new Set(/** @type {string[]} */ ([ACTION.edit, ACTION.remove, ACTION.implement, ACTION.round, ACTION.issue, ACTION.status, ACTION.accept, ACTION.reopen,
+  PAGE_ACTION.attach, PAGE_ACTION.tick, PAGE_ACTION.sendBack, PAGE_ACTION.sendNow, FILE_ACTION.remove]));
 /** Whether a team run holds a task, so it can't be changed. @param {TodoTask} task */
 const locked = task => !!teamRunHolding(task);
 /** Why Implement on many selected tasks is off. */
@@ -108,8 +115,6 @@ const NOTE_SAVE_MS = 400;
 const NOTE_MAX_ROWS = 12;
 const NOTE_LINE_PX = 20;
 const NOTE_PADDING_PX = 12;
-/** Where a task's tags show while it's edited. */
-const EDIT_TAGS = '.td-edit-tags';
 
 const panel = document.createElement('aside');
 panel.className = 'notepad-panel todo-panel';
@@ -129,7 +134,7 @@ panel.innerHTML = `
       <button class="pane-btn" data-td="${ACTION.close}" title="Close (Ctrl+Shift+K)">${ICONS.close}</button>
     </span>
   </div>
-  <div class="td-view">
+  <div class="td-main"><div class="td-view">
     <div class="td-note" hidden>
       <textarea class="td-note-text" spellcheck="false" autocomplete="off" autocapitalize="off" autocorrect="off" placeholder="A note for this list"></textarea>
       <button class="pane-btn td-pin" data-td="${ACTION.pin}" title="Pin the first line to the terminal’s header">${ICONS.pin}</button>
@@ -145,8 +150,10 @@ panel.innerHTML = `
       <button type="button" class="td-search-clear" data-td="${ACTION.clearSearch}" title="Clear the search" aria-label="Clear the search" hidden>${ICONS.close}</button>
       <button type="button" class="td-scope" data-td="${ACTION.scope}" title="Search every list, not only this one">All lists</button>
     </div>
+    <div class="td-new-row" hidden>${ICONS.plus}New task</div>
     <div class="td-list"></div>
   </div>
+  <section class="td-page" tabindex="-1" aria-label="Task" hidden></section></div>
   <form class="td-issue" hidden></form>`;
 byId(WORKSPACE_ID).append(panel);
 
@@ -166,6 +173,7 @@ const addTagsEl = find(panel, '.td-add-tags');
 const filterButton = find(panel, '.td-filter-btn');
 const filterCount = find(panel, '.td-filter-count');
 const listEl = find(panel, '.td-list');
+const pageEl = find(panel, '.td-page');
 const issueForm = /** @type {HTMLFormElement} */ (find(panel, '.td-issue'));
 const searchField = /** @type {HTMLInputElement} */ (find(panel, '.td-search-text'));
 const searchClear = find(panel, '.td-search-clear');
@@ -182,12 +190,10 @@ let picked = [];
 /** Whether the caret is in the note's box (it stays until the caret leaves, even emptied), and whether it's hidden though the list has a note. */
 let writingNote = false;
 let hidingNote = false;
-/** The task being edited, in its row, and its tags so far. */
-/** @type {string | null} */
-let editing = null;
-/** @type {string[]} */
-let editTags = [];
-/** The task Ctrl+Enter in the add field made and opened in its editor: Escape there takes it back into the field. */
+/** The task on the page: opened over the list, or only shown beside it (a narrower window then goes back to the list). */
+/** @type {{ id: string, opened: boolean } | null} */
+let pageOf = null;
+/** The task Ctrl+Enter in the add field made and opened: Escape there takes it back into the field. */
 /** @type {string | null} */
 let drafted = null;
 /** The task (or its sub-item, by line) an issue is being made from, and what the host said about its repository. */
@@ -202,9 +208,6 @@ let searching = false;
 /** @type {Set<string>} */
 let settled = new Set();
 
-/** The tasks opened out in their rows (all their details, steps and what the agent said), by id. */
-/** @type {Set<string>} */
-const expanded = new Set();
 /** The tasks Ctrl+click selected, by id: the groups' Implement and Delete act on them instead of all that's shown. Only
  * tasks shown stay selected. Ctrl+Shift+click selects from where the selection started to the task clicked. */
 const selected = new TaskSelection();
@@ -228,14 +231,15 @@ const chip = (tag, on = false) => `<button type="button" class="td-chip${on ? ' 
 /**
  * A task's status selector: its mark, which opens the statuses to pick from. It spins while an agent is at work on it.
  * @param {TodoTask} task
+ * @param {boolean} [named] with the status in words, as on its page
  */
-function statusButtonHtml(task) {
+function statusButtonHtml(task, named = false) {
   const status = statusOf(task);
   const working = agentWorking(task);
   const name = working ? `${STATUS_NAME[status]}: ${agentWord(task)} is working on it` : STATUS_NAME[status];
   const fixed = locked(task);
   const title = fixed ? `${name}. ${LOCKED_WHY}` : `${name}. Click to change`;
-  return `<button type="button" class="td-status st-${status}${working ? ' working' : ''}" data-td="${ACTION.status}" title="${title}" aria-label="Status: ${name}"${fixed ? ' disabled' : ''}>${working ? WORKING_ICON : STATUS_ICON[status]}</button>`;
+  return `<button type="button" class="td-status st-${status}${working ? ' working' : ''}" data-td="${ACTION.status}" title="${title}" aria-label="Status: ${name}"${fixed ? ' disabled' : ''}>${working ? WORKING_ICON : STATUS_ICON[status]}${named ? STATUS_NAME[status] : ''}</button>`;
 }
 
 /**
@@ -250,6 +254,7 @@ function showWorking() {
     if (!mark || !task || mark.classList.contains('working') === agentWorking(task)) continue;
     mark.outerHTML = statusButtonHtml(task);
   }
+  page.refresh();
 }
 
 /**
@@ -266,6 +271,7 @@ function metaHtml(task) {
     count ? `<span class="td-progress" title="${count.team ? 'Team’s tasks done' : 'Steps done'}">${count.done}/${count.all}</span>` : '',
     ...(task.tags ?? []).map(t => chip(t, picked.includes(t))),
     issueChip(task.issue),
+    clipHtml(task),
   ].filter(Boolean);
   return parts.length ? `<div class="td-meta">${parts.join('')}</div>` : '';
 }
@@ -279,6 +285,17 @@ function teamRunHtml(task) {
   return run ? `<button type="button" class="td-agent td-team-run" data-td="${ACTION.openTeamRun}" data-run="${escapeHtml(run.id)}" title="${LOCKED_WHY}. Click to open the run">${TEAM_ICON}<span>${escapeHtml(run.name)}</span></button>` : '';
 }
 
+/** A task's text in its row, with its links. @param {TodoTask} task */
+const textHtml = task => (current ? linkedHtml(task.text, { names: (task.files ?? []).map(file => file.name), paths: pathsIn(current, task.text, render) }) : escapeHtml(task.text));
+
+/** Where a task made from a terminal's output came from: it leads there while the terminal is open. @param {TodoTask} task */
+function fromHtml({ from }) {
+  if (!from) return '';
+  const tab = state.tabs.get(from.tab);
+  const words = `from ${escapeHtml(tab ? tabTitle(tab) : from.title)}`;
+  return tab ? `<button type="button" class="td-agent" data-td="${ACTION.agentTerminal}" data-tab="${escapeHtml(tab.id)}" title="Go to its terminal">${words}</button>` : `<span class="td-hint">${words}</span>`;
+}
+
 /**
  * A task's row: its status, its text with the line under it, the buttons that show on hover, and Review's choices. One a
  * team run holds has no buttons and can't be dragged.
@@ -286,15 +303,15 @@ function teamRunHtml(task) {
  * @param {string} [elsewhere] the list it's in, when searching every list finds it in another
  */
 function rowHtml(task, elsewhere) {
-  if (task.id === editing) return editorHtml(task);
   const fixed = locked(task);
   const there = elsewhere ? ` data-elsewhere title="In ${escapeHtml(elsewhere)}. Click to open it there"` : fixed ? '' : ' draggable="true"';
   const chosen = !elsewhere && selected.has(task.id);
-  return `<div class="td-task st-${statusOf(task)}${task.done ? ' done' : ''}${chosen ? ' selected' : ''}${fixed ? ' locked' : ''}" data-task="${escapeHtml(task.id)}" tabindex="0"${chosen ? ' aria-selected="true"' : ''}${there}>
+  const beside = !elsewhere && isWide() && task.id === pageOf?.id;
+  return `<div class="td-task st-${statusOf(task)}${task.done ? ' done' : ''}${chosen ? ' selected' : beside ? ' current' : ''}${fixed ? ' locked' : ''}" data-task="${escapeHtml(task.id)}" tabindex="0"${chosen ? ' aria-selected="true"' : ''}${there}>
     ${statusButtonHtml(task)}
-    <div class="td-body"><div class="td-text">${escapeHtml(task.text)}</div>${elsewhere ? '' : aboutHtml(task)}${elsewhere ? `<div class="td-meta"><span class="td-where">${escapeHtml(elsewhere)}</span></div>` : metaHtml(task)}</div>
+    <div class="td-body"><div class="td-text">${elsewhere ? escapeHtml(task.text) : textHtml(task)}</div>${elsewhere ? '' : aboutHtml(task)}${elsewhere ? `<div class="td-meta"><span class="td-where">${escapeHtml(elsewhere)}</span></div>` : metaHtml(task)}</div>
     ${elsewhere || fixed ? '' : actsHtml(task, task.issue, false)}
-    ${elsewhere ? '' : reviewHtml(task)}
+    ${elsewhere ? '' : reviewHtml(task, false)}
     ${elsewhere ? '' : askHtml(task)}
   </div>`;
 }
@@ -331,23 +348,24 @@ function askHtml(task) {
 }
 
 /**
- * The ways on from Review (what the agents said is in the task's details, aboutHtml): back to Open, Review (opens the task
- * out to read what they said, as its arrow does), Git changes (what the work changed), Accept, and where its reviewers
- * didn't agree, one more round of fixing and reviewing.
+ * The ways on from Review: back to Open, Review (opens the task's page, to read what the agents said), or on the page Send
+ * back (it goes on, with what the user says), Git changes (what the work changed), Accept, and where its reviewers didn't
+ * agree, one more round of fixing and reviewing.
  * @param {TodoTask} task
+ * @param {boolean} onPage
  */
-function reviewHtml(task) {
+function reviewHtml(task, onPage) {
   if (statusOf(task) !== TASK_STATUS.review) return '';
   const open = !!task.plan && !!task.review && verdictOf(task.review)?.agreed === false;
   const round = open ? `<button type="button" class="btn small" data-td="${ACTION.round}" title="What’s still open goes back to ${escapeHtml(agentKind(task.plan?.by).name)}, and the reviewers look again">One more round</button>` : '';
-  const shown = expanded.has(task.id);
-  const read = aboutHtml(task) ? `<button type="button" class="btn small" data-td="${ACTION.expand}" aria-expanded="${shown}" title="${shown ? 'Show less' : 'Read what the agent said'}">Review</button>` : '';
+  const again = current && offersImplement(current) ? `<button type="button" class="btn small" data-td="${PAGE_ACTION.sendBack}" title="Say what’s still wrong, and the agent goes on">Send back</button>` : '';
+  const read = onPage ? again : `<button type="button" class="btn small" data-td="${ACTION.openPage}" title="Read what the agent said">Review</button>`;
   const changes = offersChanges(task) ? `<button type="button" class="btn small" data-td="${ACTION.changes}" title="See what was changed, in the Git window">Git changes</button>` : '';
   return `<div class="td-review"><span class="td-edit-actions"><button type="button" class="btn small" data-td="${ACTION.reopen}">Back to open</button>${read}${changes}${round}<button type="button" class="btn small primary" data-td="${ACTION.accept}">Accept</button></span></div>`;
 }
 
 /**
- * What a task's agents said, in a task opened out: the reviewers' verdict first, then the work's reply and each review, and
+ * What a task's agents said, on its page: the reviewers' verdict first, then the work's reply and each review, and
  * the earlier rounds in a line. With nobody reviewing, the reply alone, as before.
  * @param {NonNullable<TodoTask['review']>} review
  */
@@ -364,63 +382,52 @@ function saidHtml(review) {
 }
 
 /**
- * Under a task's text, when it has a description or the agent said something: the first line of it (cut short to fit),
- * and the button that opens it out to all of its description, its steps, and what the agent said (its implementation's
- * result).
+ * Under a task's text, cut short to fit: its description's first line, or its first step, or what its agent said.
  * @param {TodoTask} task
  */
 function aboutHtml(task) {
-  const lines = detailLines(task.details);
-  const notes = lines.filter(line => !line.sub).map(line => line.text).join('\n').trim();
-  const steps = lines.filter(line => line.sub);
-  // Reviewed, its line leads with the verdict; else with what its agent said.
+  const first = notesOf(task).split('\n')[0] || detailLines(task.details).find(line => line.sub)?.text;
   const verdict = task.review ? verdictOf(task.review) : null;
   const said = verdict ? `<b>${escapeHtml(verdict.text)}</b> ${escapeHtml(verdict.more)}`
     : task.review ? `<b>${escapeHtml(task.review.by)}:</b> ${escapeHtml(task.review.summary.trim())}` : '';
-  const first = notes.split('\n')[0] || steps[0]?.text || '';
-  const firstHtml = first ? escapeHtml(first) : said.split('\n')[0];
-  if (!firstHtml) return '';
-  const open = expanded.has(task.id);
-  const toggle = `<button type="button" class="td-expand" data-td="${ACTION.expand}" aria-expanded="${open}" title="${open ? 'Show less' : 'Show all of it'}">${open ? ICONS.chevronDown : ICONS.chevronRight}</button>`;
-  if (!open) return `<div class="td-about">${toggle}<span class="td-about-line">${firstHtml}</span></div>`;
-  return `<div class="td-about open">${toggle}<div class="td-about-all">
-    ${notes ? `<div class="td-details">${escapeHtml(notes)}</div>` : ''}
-    ${stepsHtml(task)}
-    ${task.review ? saidHtml(task.review) : ''}
-  </div></div>`;
+  const line = first ? escapeHtml(first) : said.split('\n')[0];
+  return line ? `<div class="td-about">${line}</div>` : '';
 }
 
 /** @param {{ url: string, number: number } | undefined} issue */
 const issueChip = issue => (issue ? `<button type="button" class="td-gh" data-td="${ACTION.openIssue}" data-url="${escapeHtml(issue.url)}" title="Open issue #${issue.number} on GitHub">#${issue.number}</button>` : '');
 
-/** The tick of a step done, and the ring of one to do, in a task opened out. */
+/** The tick of a step done, and the ring of one to do. */
 const STEP_MARK = Object.freeze({
   done: '<svg viewBox="0 0 16 16"><path d="M4 8.5l2.5 2.5 5.5-6"/></svg>',
   open: '<svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="4.5"/></svg>',
 });
 
 /**
- * A step in a task opened out: done or not (ticked by an agent, or in Edit), its text, and Implement and Create GitHub issue for it.
+ * A step on a task's page: its mark, which ticks it, its text, and Implement and Create GitHub issue for it.
  * @param {TodoTask} task
  * @param {import('./todolist.js').DetailLine} line
+ * @param {(text: string) => string} linked its text as HTML, with its links
  */
-function stepHtml(task, line) {
+function stepHtml(task, line, linked) {
+  const says = line.done ? 'Done. Click to undo' : 'Click when it’s done';
   return `<div class="td-step${line.done ? ' done' : ''}" data-sub="${line.at}">
-    <span class="td-step-mark">${line.done ? STEP_MARK.done : STEP_MARK.open}</span>
-    <span class="td-step-text">${escapeHtml(line.text)}${issueChip(line.issue)}</span>${locked(task) ? '' : actsHtml(task, line.issue, true)}
+    <button type="button" class="td-step-mark" data-td="${PAGE_ACTION.tick}" role="checkbox" aria-checked="${line.done}" aria-label="${escapeHtml(line.text)}" title="${locked(task) ? LOCKED_WHY : says}"${locked(task) ? ' disabled' : ''}>${line.done ? STEP_MARK.done : STEP_MARK.open}</button>
+    <span class="td-step-text">${linked(line.text)}${issueChip(line.issue)}</span>${locked(task) ? '' : actsHtml(task, line.issue, true)}
   </div>`;
 }
 
 /**
- * A task's steps, opened out: the user's own and the team's tasks under a heading each, when it has both.
+ * A task's steps: the user's own and the team's tasks under a heading each, when it has both.
  * @param {TodoTask} task
+ * @param {(text: string) => string} linked
  */
-function stepsHtml(task) {
+function stepsHtml(task, linked) {
   const { own, team } = splitSteps(task.details);
   /** @param {string} heading */
   const head = heading => (own.length && team.length ? `<div class="td-steps-head">${heading}</div>` : '');
   /** @param {import('./todolist.js').DetailLine[]} lines */
-  const rows = lines => lines.map(line => stepHtml(task, line)).join('');
+  const rows = lines => lines.map(line => stepHtml(task, line, linked)).join('');
   return `${head(STEPS_HEADING.own)}${rows(own)}${head(STEPS_HEADING.team)}${rows(team)}`;
 }
 
@@ -466,20 +473,22 @@ function actsHtml(task, issue, isStep) {
   return buttons.length ? `<span class="td-acts">${buttons.map(button => TASK_BUTTON_HTML[button](task)).join('')}</span>` : '';
 }
 
-/** @param {TodoTask} task */
-function editorHtml(task) {
-  return `<div class="td-edit" data-task="${escapeHtml(task.id)}">
-    <input class="field td-edit-text" value="${escapeHtml(task.text)}" spellcheck="false" autocomplete="off" aria-label="Task">
-    <textarea class="field td-edit-details" rows="3" spellcheck="false" placeholder="Details. A line starting [ ] is a step, [x] a step done" aria-label="Details">${escapeHtml(task.details ?? '')}</textarea>
-    <div class="td-edit-tags">${editTagsHtml()}</div>
-    <span class="td-edit-actions"><button type="button" class="btn small" data-td="${ACTION.cancel}">Cancel</button><button type="button" class="btn small primary" data-td="${ACTION.save}">Save</button></span>
-  </div>`;
+/** The tags of the task on the page, each with its ×. @param {TodoTask} task */
+function pageTagsHtml(task) {
+  const fixed = locked(task);
+  return (task.tags ?? []).map(tag => `<span class="td-chip" ${chipStyle(tag)} data-tag="${escapeHtml(tag)}">${escapeHtml(tag)}${fixed ? '' : `<button type="button" class="td-chip-drop" data-td="${ACTION.dropTag}" data-tag="${escapeHtml(tag)}" title="Remove" aria-label="Remove ${escapeHtml(tag)}">${ICONS.close}</button>`}</span>`).join('');
 }
 
-/** The tags of the task being edited, each with its × and the button that adds more. */
-function editTagsHtml() {
-  const tags = editTags.map(tag => `<span class="td-chip" ${chipStyle(tag)} data-tag="${escapeHtml(tag)}">${escapeHtml(tag)}<button type="button" class="td-chip-drop" data-td="${ACTION.dropTag}" data-tag="${escapeHtml(tag)}" title="Remove" aria-label="Remove ${escapeHtml(tag)}">${ICONS.close}</button></span>`);
-  return `${tags.join('')}<button type="button" class="td-add-tag" data-td="${ACTION.pickTags}">${ICONS.plus}Tag</button>`;
+/**
+ * The foot of an open task's page: Implement, and what goes with it.
+ * @param {TodoTask} task
+ */
+function footHtml(task) {
+  if (!current || !offersImplement(current) || statusOf(task) !== TASK_STATUS.open || locked(task)) return '';
+  const count = task.files?.length ?? 0;
+  const says = !count ? '' : implementPlace(current)?.server ? 'Files stay on this computer' : `${filesWord(count)} ${count === 1 ? 'goes' : 'go'} with it`;
+  const why = cantImplement(current);
+  return `<span class="td-hint">${says}</span><button type="button" class="btn small primary" data-td="${ACTION.implement}" ${why ? 'disabled' : ''} title="${escapeHtml(why || `${planWords(planOf(current))}. Click to choose and start`)}">${IMPLEMENT_LABEL}</button>`;
 }
 
 /** Every list there is with the tasks the search finds in it, those with none left out. */
@@ -565,15 +574,6 @@ function fitNote() {
   noteArea.style.height = `${Math.min(noteArea.scrollHeight, NOTE_MAX_ROWS * NOTE_LINE_PX + NOTE_PADDING_PX)}px`;
 }
 
-/** The edited task's details box as tall as its text, when there is one shown. */
-function fitDetails() {
-  const box = /** @type {HTMLTextAreaElement | null} */ (listEl.querySelector(EDIT_DETAILS));
-  if (!box || !box.isConnected || !box.offsetParent) return;
-  const borders = box.offsetHeight - box.clientHeight;
-  box.style.height = 'auto';
-  box.style.height = `${box.scrollHeight + borders}px`;
-}
-
 /** @param {TodoList} list */
 function renderNote(list) {
   noteButton.hidden = !list.note;
@@ -598,6 +598,25 @@ function showPick(list) {
 
 /** @param {string} color */
 
+/** Whether a task's page shows beside the list: only in a window of its own, wide enough for both. */
+const isWide = () => dock.isDetached() && panel.clientWidth >= WIDE_PX;
+
+/**
+ * The page over the list or beside it, or no page: the task on it can have gone from the list.
+ * @param {TodoList | null} list
+ */
+function renderPage(list) {
+  const wide = isWide();
+  const task = list?.tasks.find(t => t.id === pageOf?.id) ?? null;
+  if (!task) pageOf = null;
+  const over = !wide && !!pageOf?.opened;
+  panel.classList.toggle(WIDE, wide);
+  pageEl.classList.toggle(PAGE_STATE.beside, wide);
+  view.hidden = !!issue || over;
+  pageEl.hidden = !!issue || !(wide || over);
+  page.show(list?.ref ?? null, task);
+}
+
 /** Draws the list shown; the first list in front when what it was on has gone. */
 function render() {
   if (!shown()) {
@@ -607,8 +626,8 @@ function render() {
   const list = shown();
   const folder = folderOfList();
   if (folder) checkRepo(folder);
-  view.hidden = !!issue;
   issueForm.hidden = !issue;
+  renderPage(list);
   if (!list) {
     pickName.textContent = '';
     pickSub.textContent = '';
@@ -625,38 +644,10 @@ function render() {
   picked = picked.filter(t => tags.some(([tag]) => tag === t));
   keepSelectedShown(list);
   showFilter();
-  const typing = editorNow();
   listEl.innerHTML = listHtml(list);
-  giveEditorBack(typing);
-  fitDetails();
   showSearch();
   find(panel, `[data-td="${ACTION.pick}"]`).title = `Pick a list. This one has ${openCount(list.tasks)} open`;
   if (issue) renderIssue(list);
-}
-
-/**
- * The task being edited as it is now: what's typed in its boxes, and which has the caret where. A redraw while it's
- * edited (a run or the phone changing another task) draws the task's saved text.
- */
-function editorNow() {
-  const row = listEl.querySelector(EDIT_ROW);
-  if (!row || !editing) return null;
-  const boxes = [EDIT_TEXT, EDIT_DETAILS].map(s => /** @type {HTMLInputElement | HTMLTextAreaElement} */ (find(row, s)));
-  const focused = boxes.findIndex(b => b === b.ownerDocument.activeElement);
-  const at = boxes[focused];
-  return { id: editing, values: boxes.map(b => b.value), focused, start: at?.selectionStart ?? null, end: at?.selectionEnd ?? null };
-}
-
-/** @param {ReturnType<typeof editorNow>} was */
-function giveEditorBack(was) {
-  const row = listEl.querySelector(EDIT_ROW);
-  if (!was || !row || editing !== was.id) return;
-  const boxes = [EDIT_TEXT, EDIT_DETAILS].map(s => /** @type {HTMLInputElement | HTMLTextAreaElement} */ (find(row, s)));
-  boxes.forEach((b, i) => { b.value = was.values[i]; });
-  const at = boxes[was.focused];
-  if (!at) return;
-  at.focus();
-  if (was.start !== null) at.setSelectionRange(was.start, was.end);
 }
 
 /** The search as it is: dropped down or not, its clear button while there's something in it, and whether it's searching every list. */
@@ -677,6 +668,7 @@ function search(text) {
 
 /** The search drops down under its icon, with the caret in it. */
 function openSearch() {
+  if (view.hidden && pageOf) leavePage();
   searching = true;
   showSearch();
   searchField.focus();
@@ -787,8 +779,11 @@ function show({ quiet = false, here = false } = {}) {
   dock.setOpen(true);
   render();
   if (reopens) return dock.reopenWindow();
-  if (!quiet) addField.focus();
+  if (!quiet) focusPanel();
 }
+
+/** The caret to the add field, or the keys to the page that's over it. */
+const focusPanel = () => (view.hidden && pageOf ? page.focus() : addField.focus());
 
 /** Its handle in a window of its own on Linux: its title, dragged back into the main window (js/panes.js). */
 const HANDLE = '.files-title';
@@ -796,6 +791,33 @@ const HANDLE = '.files-title';
 const dock = dockPanel({
   panel, head, key: WINDOW_KEY, name: NAME, icon: /** @type {Element} */ (button.firstElementChild).outerHTML, handle: HANDLE,
   dockVar: '--todo-dock', inside: NOTEPAD_DOCK, stored: () => state.todo, button, showCount, show, render, focus: () => revealFocus.focus(),
+  resized: () => {
+    if (isWide() !== panel.classList.contains(WIDE)) render();
+    page.fit();
+  },
+});
+
+const page = new TaskPage(pageEl, {
+  status: task => statusButtonHtml(task, true),
+  who: task => [agentHtml(task), teamRunHtml(task), fromHtml(task), issueChip(task.issue)].join(''),
+  tags: pageTagsHtml,
+  outcome: task => `${askHtml(task)}${task.review ? saidHtml(task.review) : ''}`,
+  choices: task => reviewHtml(task, true),
+  steps: stepsHtml,
+  foot: footHtml,
+  locked,
+  save: (change, id) => {
+    const found = findTask(id);
+    if (found && !locked(found.task)) updateTask(found.ref, id, change);
+  },
+  sendBack: (task, said) => {
+    const why = !current ? 'This list is gone' : locked(task) ? LOCKED_WHY : sendTaskBack(current, task, said);
+    if (why) showToast({ text: `Not sent back. ${why}`, state: TOAST.failed });
+    return !why;
+  },
+  undraft: () => undraft(),
+  leave: () => leavePage(),
+  actions: { remove: ACTION.remove, more: ACTION.more, pickTags: ACTION.pickTags },
 });
 
 /**
@@ -808,7 +830,8 @@ function openList(ref) {
     picked = [];
     writingNote = false;
     hidingNote = false;
-    editing = null;
+    pageOf = null;
+    drafted = null;
     endIssues();
     settled = new Set();
     selected.clear();
@@ -838,6 +861,7 @@ function revealTask(id) {
   if (steps.openDone) state.todo.showDone = true;
   if (steps.openActive || steps.openDone) persist();
   selected.only(id);
+  pageOf = isWide() ? { id, opened: false } : null;
   if (steps.clearSearch) closeSearch();
   else render();
   revealFocus.reveal(id, panel.classList.contains(DOCK_AWAY));
@@ -853,7 +877,7 @@ function focusRow(id) {
   row?.focus({ preventScroll: true });
 }
 
-const revealFocus = new RevealFocus(focusRow, () => addField.focus());
+const revealFocus = new RevealFocus(focusRow, () => focusPanel());
 
 /** To do on or off (its button, its keys, the palette): opened, it's on the list in front. */
 export function toggleTodo() {
@@ -869,6 +893,7 @@ export function initTodo() {
   moveHostTasks();
   current = state.todo.list ?? null;
   dock.restorePlace();
+  void initTaskFiles();
   showCount();
   if (state.todo.open) show({ quiet: true });
 }
@@ -1040,36 +1065,39 @@ function pickList(at) {
 /** @param {string} id */
 const taskById = id => shown()?.tasks.find(t => t.id === id) ?? null;
 
-function saveEdit() {
-  const row = listEl.querySelector(EDIT_ROW);
-  const list = shown();
-  if (!row || !list || !editing) return;
-  const text = /** @type {HTMLInputElement} */ (find(row, EDIT_TEXT)).value.trim();
-  if (!text) return;
-  const details = /** @type {HTMLTextAreaElement} */ (find(row, '.td-edit-details')).value.trim();
-  const id = editing;
-  editing = null;
-  drafted = null;
-  updateTask(list.ref, id, { text, details: details || undefined, tags: editTags.length ? [...editTags] : undefined });
-}
-
 /**
+ * Opens a task's page: over the list, or beside it in a wide window of its own.
  * @param {string} id
- * @param {boolean} [toDetails] the caret goes in the details box instead of the title
+ * @param {{ title?: boolean, details?: boolean }} [caret] where the caret goes; the page itself when neither is said
  */
-function beginEdit(id, toDetails = false) {
-  const task = taskById(id);
-  if (task && locked(task)) return;
-  editing = id;
-  editTags = [...(taskById(id)?.tags ?? [])];
+function openPage(id, { title = false, details = false } = {}) {
+  if (!taskById(id)) return;
+  pageOf = { id, opened: true };
   render();
-  /** @type {HTMLInputElement | HTMLTextAreaElement | null} */ (listEl.querySelector(toDetails ? EDIT_DETAILS : EDIT_TEXT))?.focus();
+  if (details) page.type();
+  else page.focus(title);
 }
 
-/** Draws the edited task's tags again; the rest of its form stays as typed. */
-function showEditTags() {
-  const tags = panel.querySelector(EDIT_TAGS);
-  if (tags) tags.innerHTML = editTagsHtml();
+/** Back to the list, on the task's row. */
+function leavePage() {
+  const id = page.id;
+  page.flush();
+  drafted = null;
+  // Beside the list the page stays where it is.
+  if (!isWide()) pageOf = null;
+  render();
+  if (id) focusTask(id);
+}
+
+/** The tags of the task on the page. */
+const pageTags = () => (page.id && taskById(page.id)?.tags) || [];
+
+/** Puts a tag on the task on the page, or takes it off. @param {string} tag */
+function togglePageTag(tag) {
+  const task = page.id ? taskById(page.id) : null;
+  if (!current || !task || locked(task)) return;
+  const tags = pageTags().includes(tag) ? pageTags().filter(t => t !== tag) : [...pageTags(), tag];
+  updateTask(current, task.id, { tags: tags.length ? tags : undefined });
 }
 
 /**
@@ -1085,10 +1113,10 @@ function showEditTags() {
  */
 function tagRowsHtml(query, pick) {
   const known = todoTags().map(([tag, count]) => /** @type {[string, number]} */ ([tag, count]));
-  for (const tag of editTags) if (!known.some(([name]) => name === tag)) known.push([tag, 0]);
+  for (const tag of pageTags()) if (!known.some(([name]) => name === tag)) known.push([tag, 0]);
   const rows = known.filter(([tag]) => tag.includes(query)).map(([tag, count]) => `
-    <button class="tp-row" data-tag="${escapeHtml(tag)}" role="option" aria-selected="${editTags.includes(tag)}">
-      <span class="check${editTags.includes(tag) ? ' on' : ''}"><svg viewBox="0 0 12 12"><path d="M2.5 6.5l2.5 2.5 4.5-5.5"/></svg></span>
+    <button class="tp-row" data-tag="${escapeHtml(tag)}" role="option" aria-selected="${pageTags().includes(tag)}">
+      <span class="check${pageTags().includes(tag) ? ' on' : ''}"><svg viewBox="0 0 12 12"><path d="M2.5 6.5l2.5 2.5 4.5-5.5"/></svg></span>
       <span class="td-chip" ${chipStyle(tag)}>${escapeHtml(tag)}</span><span class="tp-count">${count || ''}</span>
       <span class="td-tag-color" data-recolor="${escapeHtml(tag)}" style="background:${cssColor(tagColor(tag))}" title="Change the colour"></span>
     </button>${pick.recolor === tag ? swatchesHtml(tagColor(tag)) : ''}`);
@@ -1150,20 +1178,12 @@ function wireTagList(list, pick, { draw, choose, focus }) {
 }
 
 /**
- * A tag was renamed or deleted: the picked tags and the open editor follow, so it doesn't come back with a Save.
+ * A tag was renamed or deleted: the picked tags follow.
  * @param {string} tag
  * @param {string | null} to null when it's deleted
  */
 function retagged(tag, to) {
   picked = retag(picked, tag, to);
-  editTags = retag(editTags, tag, to);
-  showEditTags();
-}
-
-/** @param {string} tag */
-function toggleEditTag(tag) {
-  editTags = editTags.includes(tag) ? editTags.filter(t => t !== tag) : [...editTags, tag];
-  showEditTags();
 }
 
 /**
@@ -1188,7 +1208,7 @@ function pickTags(at) {
       setTagColor(tag, pick.color);
       pick.color = nextTagColor();
     }
-    toggleEditTag(tag);
+    togglePageTag(tag);
     input.value = '';
     draw();
   };
@@ -1200,11 +1220,11 @@ function pickTags(at) {
   input.addEventListener('keydown', e => {
     if (e.key !== 'Enter' || !query()) return;
     e.preventDefault();
-    choose(query(), !todoTags().some(([tag]) => tag === query()) && !editTags.includes(query()));
+    choose(query(), !todoTags().some(([tag]) => tag === query()) && !pageTags().includes(query()));
   });
   wireTagList(list, pick, { draw, choose, focus: () => input.focus() });
   draw();
-  openPopover(picker, at, { dynamic: true, refocus: () => /** @type {HTMLElement | null} */ (panel.querySelector(EDIT_TEXT))?.focus() });
+  openPopover(picker, at, { dynamic: true, refocus: () => at.focus() });
   input.focus();
 }
 
@@ -1266,14 +1286,16 @@ function manyIssueItems(tasks) {
 }
 
 /**
- * A task's right-click menu, or its More button's. On one of the tasks selected, it acts on all of them.
+ * A task's right-click menu, or its page's More button's. On one of the tasks selected, it acts on all of them; on its page
+ * only on it.
  * @param {TodoTask} task
  * @param {import('./popups.js').Anchor} at
  * @param {HTMLElement} near what Implement's card opens under
+ * @param {boolean} [alone]
  */
-function taskMenu(task, at, near) {
+function taskMenu(task, at, near, alone) {
   if (locked(task)) return lockedMenu(task, at);
-  showMenu(taskMenuEntries(task, near), at);
+  showMenu(taskMenuEntries(task, near, alone), at);
 }
 
 /** Whether a task is in the Done group: one done while the list is shown stays in Active, ticked. @param {TodoTask} task */
@@ -1292,14 +1314,15 @@ function deleteTasks(tasks) {
  * What a task's menu offers (not a task a team run holds).
  * @param {TodoTask} task
  * @param {HTMLElement} near what Implement's card opens under
+ * @param {boolean} [alone] only this task, whatever is selected
  * @returns {import('./popups.js').MenuEntry[]}
  */
-export function taskMenuEntries(task, near) {
-  const tasks = menuTargets(selectedTasks(), task).filter(t => !locked(t));
+export function taskMenuEntries(task, near, alone = false) {
+  const tasks = (alone ? [task] : menuTargets(selectedTasks(), task)).filter(t => !locked(t));
   if (inDone(task)) return doneMenuEntries(tasks.filter(inDone), { reopen: reopenTasks, remove: deleteTasks }, STATUS_ICON[TASK_STATUS.open]);
   const many = tasks.length > 1;
   return [
-    ...(many ? [] : [{ label: 'Edit', icon: ICONS.rename, action: () => beginEdit(task.id) }]),
+    ...(many ? [] : [{ label: 'Edit', icon: ICONS.rename, action: () => openPage(task.id, { title: true }) }]),
     ...taskStartItems(tasks.filter(t => !t.done), workspaceOfOwner(current?.id)),
     ...implementItems(tasks, near),
     { label: 'Move to', icon: ICONS.move, hint: many ? String(tasks.length) : '', submenu: () => moveItems(tasks) },
@@ -1397,14 +1420,12 @@ function statusMenu(task, at) {
 }
 
 /**
- * Review's Accept: the task goes to Done at once, folded (even if Review opened it out to read), saying so, with Undo back
- * to Review.
+ * Review's Accept: the task goes to Done at once, saying so, with Undo back to Review.
  * @param {TodoTask} task
  */
 function acceptTask(task) {
   const ref = current;
   if (!ref || locked(task)) return;
-  expanded.delete(task.id);
   setStatus(ref, task.id, TASK_STATUS.done, { review: task.review });
   showToast({
     // Undo comes later: a team run may have taken the task by then.
@@ -1439,7 +1460,7 @@ function implementCard(at, task, step) {
   openImplementCard(at, {
     title: step?.text ?? task.text, plan: planOf(ref), agents: agentsFor(ref), reviewers: reviewersAt(ref),
     // A list with no plan of its own yet keeps its first one, unless that's unticked.
-    keep: !hasOwnPlan(ref), where: implementPlace(ref)?.server ?? undefined,
+    keep: !hasOwnPlan(ref), where: implementPlace(ref)?.server ?? undefined, files: (task.files ?? []).map(file => file.name),
     // A whole task can go to an agent team instead; a step stays one agent's.
     teams: step ? [] : teamChoices(), manageTeams: step ? undefined : manageTeams,
     team: id => {
@@ -1637,17 +1658,20 @@ function toggleSelected(id) {
 }
 
 /**
- * Selects this task alone (a plain click), drawn again only when that changes the selection.
+ * Selects this task alone (a plain click), and shows its page beside the list where there's one. Drawn again only when that
+ * changes something.
  * @param {string} id
  */
 function selectOnly(id) {
-  if (!selected.only(id)) return;
+  const shows = isWide() && pageOf?.id !== id;
+  if (shows) pageOf = { id, opened: false };
+  if (!selected.only(id) && !shows) return;
   render();
   focusTask(id);
 }
 
 /** Whether a drag picked out text, which drawing the list again on its click would lose. */
-const pickedText = () => !(window.getSelection()?.isCollapsed ?? true);
+const pickedText = () => !(panel.ownerDocument.getSelection()?.isCollapsed ?? true);
 
 /**
  * Selects every task shown from where the selection started to this one (Ctrl+Shift+click), on top of those already
@@ -1849,7 +1873,7 @@ function taskOfControl(control) {
 }
 
 /**
- * The step a control is on, in a task opened out.
+ * The step a control is on, on a task's page.
  * @param {HTMLElement} control
  * @param {TodoTask} task
  */
@@ -1859,11 +1883,11 @@ function stepOf(control, task) {
 }
 
 /**
- * What a control on a task does: in its row, or on one of its steps.
+ * What a control on a task does: in its row, on its page, or on one of its steps.
  * @type {Readonly<Record<string, (control: HTMLElement, task: TodoTask) => void>>}
  */
 const ON_TASK = Object.freeze({
-  [ACTION.edit]: (_control, task) => beginEdit(task.id),
+  [ACTION.edit]: (_control, task) => openPage(task.id, { title: true }),
   [ACTION.remove]: (_control, task) => deleteTask(task),
   [ACTION.implement]: (control, task) => !implementing(task) && implementCard(control, task, stepOf(control, task)),
   [ACTION.round]: (_control, task) => moreRounds(task),
@@ -1876,18 +1900,47 @@ const ON_TASK = Object.freeze({
   [ACTION.allow]: (_control, task) => answerAsk(task, ASK.allow),
   [ACTION.allowAll]: (_control, task) => answerAsk(task, ASK.all),
   [ACTION.deny]: (_control, task) => answerAsk(task, ASK.deny),
-  [ACTION.more]: (control, task) => taskMenu(task, control, control),
-  [ACTION.expand]: (_control, task) => toggleExpanded(task),
+  [ACTION.more]: (control, task) => taskMenu(task, control, control, true),
+  [ACTION.openPage]: (_control, task) => openPage(task.id),
+  [PAGE_ACTION.attach]: control => pickFiles(control),
+  [PAGE_ACTION.tick]: (control, task) => tickStep(task, stepOf(control, task)),
+  [PAGE_ACTION.sendBack]: () => page.beginReply(),
+  [PAGE_ACTION.cancelBack]: () => page.cancelReply(),
+  [PAGE_ACTION.sendNow]: () => void page.sendNow(),
+  [FILE_ACTION.open]: (control, task) => openAttached(task.id, control.dataset.name ?? '', control.ownerDocument),
+  [FILE_ACTION.remove]: control => page.remove(control.dataset.name ?? ''),
 });
 
 /**
- * Opens a task out in its row, or folds it to its first line.
+ * Ticks a step, or unticks it.
  * @param {TodoTask} task
+ * @param {import('./todolist.js').DetailLine} [step]
  */
-function toggleExpanded(task) {
-  if (!expanded.delete(task.id)) expanded.add(task.id);
-  render();
-  /** @type {HTMLElement | null} */ (listEl.querySelector(`[data-task="${CSS.escape(task.id)}"]`))?.focus();
+function tickStep(task, step) {
+  if (current && step) updateTask(current, task.id, { details: tickSub(task.details ?? '', step.at, !step.done) });
+}
+
+/**
+ * Attach: the system's dialog for the files to attach. On Windows the page's own, whose files the host knows the paths of.
+ * @param {HTMLElement} control
+ */
+function pickFiles(control) {
+  if (!window.chrome?.webview) return void page.attach({ pick: true });
+  const input = control.ownerDocument.createElement('input');
+  input.type = 'file';
+  input.multiple = true;
+  input.addEventListener('change', () => { if (input.files?.length) void page.attach({ dropped: [...input.files] }); });
+  input.click();
+}
+
+/**
+ * Opens a link clicked in a task: one of its files, a web address or a path.
+ * @param {HTMLElement} link
+ */
+function openLink(link) {
+  const on = /** @type {HTMLElement | null} */ (link.closest('[data-task]'));
+  if (link.dataset.link === LINK.file) openAttached(on?.dataset.task ?? '', link.dataset.to ?? '', link.ownerDocument);
+  else if (current) openTaskLink(current, link);
 }
 
 /** Shows or hides the note's box. */
@@ -1906,6 +1959,8 @@ function goToAgent(control) {
 /** @param {HTMLElement} control */
 function act(control) {
   const onTask = ON_TASK[control.dataset.td ?? ''];
+  // What's typed on the page counts in what's done with the task.
+  page.flush();
   if (!onTask) return panelAct(control);
   const task = taskOfControl(control);
   if (task && !(CHANGES.has(control.dataset.td ?? '') && locked(task))) onTask(control, task);
@@ -1927,7 +1982,7 @@ function searchAct(control) {
 }
 
 /**
- * What the panel's own controls do: its header, the note, Done, tags, the editor and the issue form.
+ * What the panel's own controls do: its header, the note, Done, tags, the way back from a page and the issue form.
  * @param {HTMLElement} control
  */
 function panelAct(control) {
@@ -1961,13 +2016,10 @@ function panelAct(control) {
     case ACTION.openIssue: return send(PAGE.openUrl, { url: control.dataset.url });
     case ACTION.filter: return openFilter(control);
     case ACTION.tag: return filterBy(/** @type {string} */ (control.dataset.tag));
-    case ACTION.save: return saveEdit();
-    case ACTION.cancel:
-      editing = null;
-      return render();
+    case PAGE_ACTION.back: return leavePage();
     case ACTION.pickTags: return pickTags(control);
     case ACTION.manageTags: return openTagManager(control, retagged);
-    case ACTION.dropTag: return toggleEditTag(/** @type {string} */ (control.dataset.tag));
+    case ACTION.dropTag: return togglePageTag(/** @type {string} */ (control.dataset.tag));
     case ACTION.dropAddTag: return dropAddTag(/** @type {string} */ (control.dataset.tag));
     default: return issueAct(control);
   }
@@ -1990,6 +2042,8 @@ panel.addEventListener('click', e => {
   const away = /** @type {HTMLElement | null} */ (targetOf(e).closest(ELSEWHERE));
   const found = away && findTask(/** @type {string} */ (away.dataset.task));
   if (found) return openList(found.ref);
+  const link = /** @type {HTMLElement | null} */ (targetOf(e).closest(LINK_SELECTOR));
+  if (link) return openLink(link);
   // A click on a task selects it alone, so Ctrl+click (Cmd+click on a Mac) and Ctrl+Shift+click go on from it: Ctrl+click
   // adds a task or takes it out, with Shift too every task from where the selection started to it goes in. A click on
   // the list's empty space ends the selection.
@@ -2016,11 +2070,7 @@ listEl.addEventListener('mousedown', e => {
 
 listEl.addEventListener('dblclick', e => {
   const row = /** @type {HTMLElement | null} */ (targetOf(e).closest(TASK));
-  if (row && !row.matches(ELSEWHERE) && !startedOnControl && !targetOf(e).closest(ROW_CONTROL)) beginEdit(/** @type {string} */ (row.dataset.task));
-});
-
-listEl.addEventListener('input', e => {
-  if (targetOf(e).matches(EDIT_DETAILS)) fitDetails();
+  if (row && !row.matches(ELSEWHERE) && !startedOnControl && !targetOf(e).closest(ROW_CONTROL)) openPage(/** @type {string} */ (row.dataset.task));
 });
 
 listEl.addEventListener('contextmenu', e => {
@@ -2028,7 +2078,7 @@ listEl.addEventListener('contextmenu', e => {
   const task = row && taskById(/** @type {string} */ (row.dataset.task));
   // Off a task (the list's empty space, or Done): clearing the list's active or done tasks.
   if (!task) {
-    if (row || !shown() || targetOf(e).closest(EDIT_ROW)) return;
+    if (row || !shown()) return;
     e.preventDefault();
     return void showMenu(clearItems(), { x: e.clientX, y: e.clientY });
   }
@@ -2061,20 +2111,50 @@ listEl.addEventListener('drop', e => {
   if (task && locked(task)) return;
   reorderTasks(current, tasks => moveBefore(tasks, id, /** @type {string} */ (over.dataset.task)));
 });
+listEl.addEventListener('dragend', () => { dragged = null; });
+
+// ---- What's dragged or pasted in from elsewhere ----
+
+/**
+ * What was dropped on a task: files are attached, a link or text goes at the end of its description.
+ * @param {string} id
+ * @param {import('./tododrop.js').Dropped} what
+ */
+async function dropOnTask(id, what) {
+  if (what.files) return void await (page.id === id && !pageEl.hidden ? page.attach(what.files) : attach(id, what.files));
+  page.flush();
+  const found = findTask(id);
+  if (!found || locked(found.task)) return;
+  updateTask(found.ref, id, { details: [found.task.details, what.text].filter(Boolean).join('\n') });
+  toastHere({ text: 'Added to the description', state: TOAST.done });
+}
+
+/**
+ * What was dropped on the rest of the list: a new task, named after the file or the text's first line.
+ * @param {ListRef} ref
+ * @param {import('./tododrop.js').Dropped} what
+ */
+async function dropOnList(ref, what) {
+  if (what.files) return void await addTaskWith(ref, { text: titleOfFile(pastedName(what.name)) }, what.files);
+  const [text, ...rest] = what.text.split('\n');
+  addTasks(ref, [{ text: text.trim(), details: rest.join('\n').trim() }]);
+}
+
+/** The task something on the panel belongs to, by its row or its page; none when it can't be changed. @param {HTMLElement} el */
+function taskUnder(el) {
+  const at = /** @type {HTMLElement | null} */ (el.closest(`${TASK}:not(${ELSEWHERE})`) ?? (page.id && pageEl.contains(el) ? pageEl : null));
+  const task = at?.dataset.task ? taskById(at.dataset.task) : null;
+  return at && task && !locked(task) ? { id: task.id, el: at } : null;
+}
+
+wireDrops({ panel, list: listEl, page: pageEl, moving: () => !!dragged, taskAt: taskUnder, listNow: () => current, onTask: dropOnTask, onList: dropOnList });
 
 /** The tags typed in the add field (`:tag:`, `#tag`, or picked from the suggestions), taken out of it as chips under it. */
 let addTags = /** @type {string[]} */ ([]);
 
 // `:` starts a tag: the tags there are show under it. Wired first, so Enter picks one while they show.
 tagCompletion(addField, { taken: () => [...addTags, ...parseTask(addField.value).tags], chosen: tag => addTagChips([tag]) });
-/** The editors' task fields with tag suggestions; each edit draws a new one. */
-const completing = new WeakSet();
-listEl.addEventListener('focusin', e => {
-  const field = /** @type {HTMLInputElement} */ (e.target);
-  if (!field.matches(EDIT_TEXT) || completing.has(field)) return;
-  completing.add(field);
-  tagCompletion(field, { taken: () => editTags, chosen: tag => { if (!editTags.includes(tag)) toggleEditTag(tag); } });
-});
+tagCompletion(page.title, { taken: pageTags, chosen: tag => { if (!pageTags().includes(tag)) togglePageTag(tag); } });
 
 /** The add field's tags, as chips under it. */
 function renderAddTags() {
@@ -2125,19 +2205,21 @@ addField.addEventListener('keydown', e => {
   addTags = [];
   renderAddTags();
   const [id] = addTasks(current, [task]);
-  // Ctrl+Enter opens the new task in its editor, its title and tags as typed, the caret in its details; Escape there takes it back.
+  // Ctrl+Enter opens the new task's page, its title and tags as typed, the caret in its details; Escape there takes it back.
   if (id && (e.ctrlKey || e.metaKey)) {
     drafted = id;
-    beginEdit(id, true);
+    openPage(id, { details: true });
   }
 });
 
-/** Escape on a task Ctrl+Enter just made: it goes, and its title and tags go back in the add field. */
+/** Escape on a task Ctrl+Enter just made, with nothing more on it yet: it goes, and its title and tags go back in the add field. */
 function undraft() {
-  const task = drafted && editing === drafted ? taskById(drafted) : null;
+  page.flush();
+  const task = drafted && page.id === drafted ? taskById(drafted) : null;
   drafted = null;
-  if (!task || !current) return false;
-  editing = null;
+  if (!task || !current || locked(task) || task.details || task.files?.length) return false;
+  page.forget();
+  pageOf = null;
   removeTask(current, task.id);
   addField.value = task.text;
   addTags = [...(task.tags ?? [])];
@@ -2146,9 +2228,29 @@ function undraft() {
   return true;
 }
 
-// Lines pasted are a task each; one line is left to the field, to be edited first.
+/**
+ * Files pasted in the add field: a task with them, named as typed, or after the first of them.
+ * @param {ListRef} ref
+ * @param {File[]} files
+ */
+function addWithFiles(ref, files) {
+  const typed = parseTask(addField.value);
+  const tags = [...new Set([...addTags, ...typed.tags])];
+  addField.value = '';
+  addTags = [];
+  renderAddTags();
+  return addTaskWith(ref, { text: typed.text || titleOfFile(pastedName(files[0].name)), tags }, { content: files });
+}
+
+// Lines pasted are a task each; one line is left to the field, to be edited first. A picture or file pasted makes a task.
 addField.addEventListener('paste', e => {
   const text = e.clipboardData?.getData('text') ?? '';
+  const files = pastedFiles([...(e.clipboardData?.files ?? [])], text);
+  if (files.length && current) {
+    e.preventDefault();
+    void addWithFiles(current, files);
+    return;
+  }
   if (!text.includes('\n') || !current) return;
   e.preventDefault();
   const tasks = tasksFromLines(text);
@@ -2177,32 +2279,22 @@ noteArea.addEventListener('contextmenu', noteMenu);
 
 listEl.addEventListener('keydown', e => {
   const row = /** @type {HTMLElement} */ (targetOf(e));
-  if (!editing && row.matches(TASK) && !row.matches(ELSEWHERE)) return rowKey(e, row);
-  if (!editing) return;
-  if (e.key === 'Escape') {
-    e.stopPropagation();
-    if (undraft()) return;
-    editing = null;
-    render();
-  } else if (e.key === 'Enter' && (e.ctrlKey || !targetOf(e).matches('textarea'))) {
-    e.preventDefault();
-    saveEdit();
-  }
+  if (row.matches(TASK) && !row.matches(ELSEWHERE)) rowKey(e, row);
 });
 
 issueForm.addEventListener('submit', e => e.preventDefault());
 
 /**
- * Keys on a task: Space opens it out or folds it, Enter edits it, Delete deletes it (every task selected, when it's one of
- * them), Escape ends the selection, and the arrows go up and down.
+ * Keys on a task: Enter or Space opens its page, Delete deletes it (every task selected, when it's one of
+ * them), Escape ends the selection, and the arrows go up and down (with
+ * the page beside the list, it follows them).
  * @param {KeyboardEvent} e
  * @param {HTMLElement} row
  */
 function rowKey(e, row) {
   const task = taskById(/** @type {string} */ (row.dataset.task));
   if (!task) return;
-  if (e.key === ' ') toggleExpanded(task);
-  else if (e.key === 'Enter') beginEdit(task.id);
+  if (e.key === ' ' || e.key === 'Enter') openPage(task.id);
   else if (e.key === 'Delete') {
     if (selected.has(task.id)) deleteSelected();
     else deleteTask(task);
@@ -2214,7 +2306,9 @@ function rowKey(e, row) {
   }
   else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
     const rows = [...listEl.querySelectorAll(TASK)];
-    /** @type {HTMLElement | undefined} */ (rows[rows.indexOf(row) + (e.key === 'ArrowDown' ? 1 : -1)])?.focus();
+    const next = /** @type {HTMLElement | undefined} */ (rows[rows.indexOf(row) + (e.key === 'ArrowDown' ? 1 : -1)]);
+    next?.focus();
+    if (next && isWide() && !next.matches(ELSEWHERE)) selectOnly(next.dataset.task ?? '');
   } else return;
   e.preventDefault();
 }
@@ -2258,15 +2352,13 @@ on(EVENTS.openTodo, (/** @type {{ ref: ListRef, taskId?: string }} */ { ref, tas
   openList(ref);
   if (taskId) revealTask(taskId);
 });
-// A team run started or ended: the tasks it holds lock or unlock. One being edited when its run started stops being edited.
+// A team run started or ended: the tasks it holds lock or unlock, on the page too.
 // Runs change all the time as their members work: only a change in which run holds which task draws the list again.
 let holdsBefore = '';
 on(EVENTS.teams, () => {
   const holds = holdsKey(teams.runs);
   if (holds === holdsBefore) return;
   holdsBefore = holds;
-  const task = editing ? taskById(editing) : null;
-  if (task && locked(task)) editing = null;
   if (!panel.hidden) render();
 });
 on(EVENTS.todo, () => {
@@ -2275,7 +2367,7 @@ on(EVENTS.todo, () => {
 });
 // A terminal or workspace in front changed, or closed: its count, and the list shown when what it's on has gone.
 on(EVENTS.profiles, () => {
-  if (!panel.hidden && !editing) render();
+  if (!panel.hidden) render();
 });
 for (const event of [EVENTS.focus, EVENTS.workspaces, EVENTS.tab]) {
   on(event, () => {

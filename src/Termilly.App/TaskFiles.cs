@@ -86,8 +86,8 @@ internal sealed class TaskFileStore(string folder, TimeProvider clock)
             return null;
         }
         var path = Path.Combine(folder, task, name);
-        // Not a link: one could lead outside the folder.
-        return File.Exists(path) && new FileInfo(path).LinkTarget is null ? path : null;
+        // Not a link, nor in one: it could lead outside the folder.
+        return File.Exists(path) && new FileInfo(path).LinkTarget is null && new DirectoryInfo(Path.Combine(folder, task)).LinkTarget is null ? path : null;
     }
 
     /// <summary>A task's picture, and what it's served as; null when it isn't one the page can show.</summary>
@@ -107,7 +107,7 @@ internal sealed class TaskFileStore(string folder, TimeProvider clock)
         {
             return;
         }
-        foreach (var task in new DirectoryInfo(folder).GetDirectories())
+        foreach (var task in new DirectoryInfo(folder).GetDirectories().Where(task => task.LinkTarget is null))
         {
             Storage.Try(() => SweepTask(task, kept.GetValueOrDefault(task.Name)));
         }
@@ -166,7 +166,9 @@ internal sealed class TaskFileStore(string folder, TimeProvider clock)
         var stem = clean[..(clean.Length - extension.Length)];
         for (var copy = 1; ; copy++)
         {
-            var path = Path.Combine(home, copy < FirstCopy ? clean : $"{stem}{Replacement}{copy}{extension}");
+            var ending = copy < FirstCopy ? extension : $"{Replacement}{copy}{extension}";
+            // The number has to fit in the longest name too.
+            var path = Path.Combine(home, stem[..Math.Min(stem.Length, MaxNameChars - ending.Length)] + ending);
             try
             {
                 // Made here and now, so two files attached at once never get the same name.

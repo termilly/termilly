@@ -87,6 +87,16 @@ public sealed class TaskFilesTests : IDisposable
     }
 
     [Fact]
+    public void A_long_name_already_there_is_still_found_under_its_number()
+    {
+        var name = new string('a', 200) + ".txt";
+        _store.Write(TaskId, name, [1]);
+        var second = _store.Write(TaskId, name, [2]);
+        Assert.EndsWith("-2.txt", second.Name);
+        Assert.NotNull(_store.PathOf(TaskId, second.Name));
+    }
+
+    [Fact]
     public void A_folder_is_refused() => Assert.Throws<InvalidDataException>(() => _store.Keep(TaskId, _dir));
 
     [Fact]

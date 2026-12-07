@@ -267,6 +267,10 @@ export const ICONS = {
   issue: '<svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.5"/><circle cx="8" cy="8" r="1.5" fill="currentColor" stroke="none"/></svg>',
   // A window with a tab on top: terminals as tabs.
   tabs: '<svg viewBox="0 0 16 16"><path d="M2.5 13.5v-8h11v8zM2.5 5.5v-3h5v3"/></svg>',
+  /** A file attached to a task, a sheet of paper, and the way back from a task's page. */
+  clip: '<svg viewBox="0 0 16 16"><path d="M5.5 5v6a2.5 2.5 0 0 0 5 0V4a1.5 1.5 0 0 0-3 0v6.5"/></svg>',
+  file: '<svg viewBox="0 0 16 16"><path d="M3.5 1.5h6l3 3v10h-9zM9.5 1.5v3h3"/></svg>',
+  back: '<svg viewBox="0 0 16 16"><path d="M13.5 8.5h-11M6.5 4.5l-4 4 4 4"/></svg>',
   trash: '<svg viewBox="0 0 16 16"><path d="M2.5 4.5h11M6.5 4.5v-2h3v2M4.5 4.5l.75 9h5.5l.75-9"/></svg>',
   palette: '<svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.5"/><circle cx="8" cy="8" r="2"/></svg>',
   /** A framed picture: a hill and the sun, its frame's lines on the pixel grid. */

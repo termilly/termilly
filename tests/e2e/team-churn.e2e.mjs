@@ -62,17 +62,18 @@ step('a To do task being edited keeps its caret and what was typed while a run c
   });
   await app.waitFor('.todo-panel [data-task]');
   await app.eval(t => t.$('.todo-panel [data-task]').dispatchEvent(new globalThis.MouseEvent('dblclick', { bubbles: true })));
-  await app.waitFor('.td-edit-text');
+  await app.waitFor('.td-title');
   await app.eval(t => {
-    const field = t.$('.td-edit-text');
+    const field = t.$('.td-title');
     field.focus();
     field.value = 'Edit me more';
+    field.dispatchEvent(new globalThis.Event('input', { bubbles: true }));
   });
   for (let i = 1; i <= CHANGES; i++) await runChanged(0.1 + i);
   await until(() => app.eval(async (t, n) => (await t.import('teamstate.js')).teams.runs[0]?.cost > n, CHANGES), 'the changes came in');
-  const now = await app.eval(t => ({ focused: globalThis.document.activeElement?.className ?? '', value: t.$('.td-edit-text')?.value ?? null }));
+  const now = await app.eval(t => ({ focused: globalThis.document.activeElement?.className ?? '', value: t.$('.td-title')?.value ?? null }));
   assert.equal(now.value, 'Edit me more', 'what was typed stays');
-  assert.match(now.focused, /td-edit-text/, 'the caret stays in it');
+  assert.match(now.focused, /td-title/, 'the caret stays in it');
 });
 
 step('the workspace rows keep their elements while a run changes', async () => {

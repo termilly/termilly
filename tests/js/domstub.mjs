@@ -54,7 +54,7 @@ const sent = /** @type {any[]} */ ([]);
 
 Object.assign(globalThis, {
   window: { setTimeout, clearTimeout, addEventListener: nothing, external: { receiveMessage: nothing, sendMessage: (/** @type {string} */ text) => sent.push(JSON.parse(text)) }, matchMedia: () => ({ matches: false, addEventListener: nothing }) },
-  document: { documentElement: html, body, addEventListener: nothing, querySelector: memo, querySelectorAll: () => [], getElementById: memo, createElement: (/** @type {string} */ tag) => element(tag, originOf(), tag), activeElement: null, defaultView: null, hasFocus: () => true },
+  document: { documentElement: html, body, addEventListener: nothing, querySelector: memo, querySelectorAll: () => [], getElementById: memo, createElement: (/** @type {string} */ tag) => element(tag, originOf(), tag), activeElement: null, defaultView: null, hasFocus: () => true, getSelection: () => null },
   localStorage: { getItem: () => null, setItem: nothing },
   matchMedia: () => ({ matches: false, addEventListener: nothing }),
   requestAnimationFrame: nothing, cancelAnimationFrame: nothing, addEventListener: nothing, getComputedStyle: () => ({ getPropertyValue: () => '' }),

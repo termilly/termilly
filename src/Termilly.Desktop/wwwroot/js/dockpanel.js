@@ -49,6 +49,7 @@ const EDGE_BAND_PX = 120;
  * @property {(options?: { quiet?: boolean, here?: boolean }) => void} show opens it
  * @property {() => void} render draws what it shows
  * @property {() => void} focus the focus into it
+ * @property {() => void} [resized] its own window was opened or sized
  */
 
 /** A panel that docks on an edge and goes out into a window of its own. */
@@ -207,15 +208,19 @@ class DockPanel {
    * @param {{ x: number, y: number }} [place] exactly where its picture was let go (its top left corner)
    */
   detach(at, place) {
-    const { panel, head, key, name, handle, show, focus } = this.o;
+    const { panel, head, key, name, handle, show, focus, resized } = this.o;
     if (panel.hidden) show({ quiet: true, here: true });
     if (!this.isDetached() && !isAcross(this.side())) this.dockedWidth = panel.offsetWidth;
     // Its room here is given back once it's in its window, and as that window is resized.
     return detach(key, {
-      el: panel, title: name, onClosed: () => this.dockBack(), onResize: () => this.refreshDock(),
+      el: panel, title: name, onClosed: () => this.dockBack(), onResize: () => {
+        this.refreshDock();
+        resized?.();
+      },
       onMoved: () => {
         panel.classList.remove(DOCK_AWAY);
         this.keepDetached(true);
+        resized?.();
         focus();
       },
       at, place, remember: true,

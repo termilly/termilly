@@ -23,6 +23,16 @@ export const isPicture = name => PICTURE.test(name);
 /** @param {string} name */
 export const pastedName = name => name.replace(COPIED_PICTURE, 'screenshot$1');
 
+/**
+ * The files a paste is about: none when it's text. Copying words (from a table, a document) often brings a picture of them
+ * along; a file that was copied itself has its own name.
+ * @template {{ name: string }} T
+ * @param {T[]} files
+ * @param {string} text
+ * @returns {T[]}
+ */
+export const pastedFiles = (files, text) => (text && files.every(file => COPIED_PICTURE.test(file.name)) ? [] : files);
+
 /** @param {string} text */
 export const lineCount = text => text.replace(/\r?\n$/, '').split('\n').length;
 
@@ -57,6 +67,9 @@ export function withMentions(text, start, end, names) {
  */
 export const withoutMention = (details, name) => details?.replaceAll(mention(name), name);
 
+/** A text that fits, cut with an ellipsis when it's longer. @param {string} text @param {number} max */
+export const cutShort = (text, max) => (text.length > max ? `${text.slice(0, max - 1).trimEnd()}…` : text);
+
 /** A new task's title from the file it's made for. @param {string} name */
 export const titleOfFile = name => name.replace(EXTENSION, '');
 
@@ -66,6 +79,5 @@ export const titleOfFile = name => name.replace(EXTENSION, '');
  */
 export function titleOfOutput(text) {
   const line = text.split('\n').map(l => l.trim()).find(l => WORD.test(l)) ?? '';
-  const words = line.replace(LINE_MARKS, '');
-  return words.length > MAX_TITLE_CHARS ? `${words.slice(0, MAX_TITLE_CHARS - 1).trimEnd()}…` : words;
+  return cutShort(line.replace(LINE_MARKS, ''), MAX_TITLE_CHARS);
 }

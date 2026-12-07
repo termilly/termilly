@@ -1,0 +1,104 @@
+/* A To do task's page (js/todopage.js), over the list or beside it, its files (js/todofileview.js), links in a task's text,
+   and what's dragged in (js/tododrop.js). */
+
+.td-main { display: flex; flex: 1; min-width: 0; min-height: 0; }
+.td-main:not(:has(> :not([hidden]))) { display: none; }
+.td-main > .td-view { min-width: 0; }
+.td-wide .td-main > .td-view { flex: none; width: 360px; border-right: 1px solid var(--border); }
+.td-task.current { background: var(--pressed); }
+
+/* Links, underlined under the mouse as in a terminal. */
+.td-link { color: var(--accent); cursor: pointer; overflow-wrap: anywhere; text-decoration: none; }
+a.td-link:hover { text-decoration: underline; }
+.td-link.path { font-family: var(--mono); font-size: .94em; }
+.done > .td-body .td-link, .td-step.done .td-link { color: inherit; }
+
+/* ---- The page ---- */
+.td-page { position: relative; display: flex; flex: 1; flex-direction: column; min-width: 0; min-height: 0; outline: none; }
+.td-page[hidden], .td-page [hidden] { display: none; }
+.td-page.no-task > :not(.td-page-none), .td-page:not(.no-task) > .td-page-none, .td-page.beside [data-td="back"] { display: none; }
+.td-page-none { display: grid; flex: 1; place-items: center; margin: 0; color: var(--muted); font-size: 13px; }
+.td-page-bar { display: flex; flex: none; gap: 4px; align-items: center; padding: 6px 8px; border-bottom: 1px solid var(--border); }
+.td-page-bar .pane-btn { opacity: 1; }
+.td-page-bar .pane-btn svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1; }
+.td-page-gap { flex: 1; }
+/* A team run holds the task: nothing that changes it. */
+.td-page.locked :is([data-td="remove"], .td-add-tag) { display: none; }
+.td-page-scroll { flex: 1; min-height: 0; overflow-y: auto; padding: 12px 14px; }
+.td-title { display: block; box-sizing: border-box; width: 100%; padding: 0; border: 0; outline: none; overflow: hidden; resize: none; background: none; color: var(--text-strong); font: 600 16px/1.35 var(--ui-font); }
+.td-props { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 8px 0 12px; }
+.td-slot { display: contents; }
+.td-props .td-status { gap: 4px; width: auto; padding: 0 6px 0 2px; font: 600 11.5px var(--ui-font); }
+.td-props .td-chip { display: inline-flex; gap: 3px; align-items: center; cursor: default; }
+.td-props .td-gh { margin-left: 0; }
+.td-hint { color: var(--muted); font-size: 11.5px; }
+.td-desc > .td-hint { font-size: inherit; }
+.td-desc { box-sizing: border-box; min-height: 34px; margin: 0 -8px; padding: 6px 8px; border: 1px solid transparent; border-radius: 6px; color: var(--text); font-size: 13px; line-height: 20px; white-space: pre-wrap; overflow-wrap: anywhere; cursor: text; }
+.td-desc:hover { border-color: var(--border); }
+.td-desc:focus-visible { outline: none; border-color: var(--accent); }
+.td-page.locked .td-desc { border-color: transparent; cursor: default; }
+.td-desc-text { display: block; width: calc(100% + 16px); min-height: 94px; overflow: hidden; outline: none; resize: none; background: var(--bg); font-family: var(--ui-font); }
+.td-desc-text, .td-desc-text:hover { border-color: var(--accent); }
+.td-h { display: flex; gap: 6px; align-items: center; min-height: 24px; margin: 14px 0 6px; color: var(--muted); font-size: 11.5px; font-weight: 600; }
+.td-h > .td-attach { margin-left: auto; }
+.td-attach { display: inline-flex; gap: 4px; align-items: center; height: 24px; padding: 0 6px; border: 0; border-radius: 6px; background: none; color: var(--muted); font: 11.5px var(--ui-font); cursor: pointer; }
+.td-attach:hover { background: var(--hover); color: var(--text); }
+:is(.td-attach, .td-clip) svg { flex: none; width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1; }
+.td-page-foot { display: flex; flex: none; gap: 6px; align-items: center; padding: 8px 12px; border-top: 1px solid var(--border); }
+.td-page-foot .td-hint { flex: 1; }
+
+/* What its agents said, and the reply it's sent back with. */
+.td-outcome { display: flex; flex-direction: column; gap: 6px; font-size: 12.5px; line-height: 18px; }
+.td-outcome:empty, .td-choices:empty { display: none; }
+.td-choices { margin-bottom: 12px; }
+.td-choices .td-review { margin-top: 8px; }
+.td-reply { display: flex; flex-direction: column; gap: 6px; margin: 8px 0 12px; }
+.field.td-reply-text { max-height: 40vh; overflow-y: auto; resize: none; }
+.td-reply-foot { display: flex; gap: 6px; align-items: center; }
+.td-reply-foot .td-edit-actions { margin-left: auto; }
+
+/* ---- Files ---- */
+.td-clip { display: inline-flex; gap: 2px; align-items: center; color: var(--muted); font-size: 11px; }
+.td-files { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+.td-file { position: relative; display: flex; min-width: 0; }
+.td-file-open { display: flex; flex: 1; gap: 5px; align-items: center; min-width: 0; height: 40px; padding: 0 8px 0 6px; overflow: hidden; border: 1px solid var(--border-strong); border-radius: 7px; background: var(--raised); color: var(--text); font: 11.5px var(--ui-font); text-align: left; cursor: pointer; }
+.td-file-open:hover { border-color: var(--hover-border); }
+.td-file-open svg { flex: none; width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1; }
+.td-file-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.td-file-open small { margin-left: auto; color: var(--muted); font-size: 10.5px; white-space: nowrap; }
+.td-file.picture .td-file-open { position: relative; justify-content: center; height: 92px; padding: 0; cursor: zoom-in; }
+.td-file.picture img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.td-file.picture .td-file-name { position: absolute; right: 0; bottom: 0; left: 0; padding: 2px 6px; background: rgba(0, 0, 0, .7); color: #fff; font-size: 10.5px; }
+.td-file-drop { position: absolute; top: -5px; right: -5px; display: grid; place-items: center; width: 16px; height: 16px; padding: 0; border: 1px solid var(--border-strong); border-radius: 50%; background: var(--raised-2); color: var(--text); opacity: 0; cursor: pointer; }
+.td-file:hover .td-file-drop, .td-file-drop:focus-visible { opacity: 1; }
+.td-file-drop svg { width: 8px; height: 8px; fill: none; stroke: currentColor; stroke-width: 1.5; }
+/* A picture opened large over the window. */
+.td-viewer { position: fixed; inset: 0; z-index: 900; display: flex; flex-direction: column; gap: 10px; align-items: center; justify-content: center; outline: none; background: var(--scrim); cursor: zoom-out; }
+.td-viewer img { max-width: 90vw; max-height: calc(90vh - 40px); border-radius: 8px; background: var(--raised); }
+.td-viewer-bar { display: flex; gap: 10px; align-items: center; max-width: 90vw; padding: 4px 4px 4px 12px; border: 1px solid var(--border-strong); border-radius: 8px; background: var(--raised-2); color: var(--text); font-size: 12.5px; }
+.td-viewer-bar span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Implement's card: the files that go with the task. */
+.tc-files { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; min-width: 0; font-size: 12.5px; }
+.tc-files > span { flex-basis: 100%; }
+.tc-files small { display: inline-flex; gap: 4px; align-items: center; min-width: 0; max-width: 160px; color: var(--muted); font-size: 11.5px; }
+.tc-files small span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tc-files svg { flex: none; width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1; }
+
+/* ---- GitHub issues and pull requests named in it, and its history ---- */
+.td-issue-card { display: flex; gap: 8px; align-items: flex-start; width: 100%; margin-top: 6px; padding: 7px 9px; border: 1px solid var(--border-strong); border-radius: 7px; background: var(--raised); color: var(--text); font: 13px/18px var(--ui-font); text-align: left; }
+.td-issue-card:hover { border-color: var(--hover-border); }
+.td-issue-card b { display: block; color: var(--text-strong); font-weight: 600; }
+.td-issue-card small { color: var(--muted); font-size: 12px; }
+.td-issue-dot { box-sizing: border-box; flex: none; width: 10px; height: 10px; margin-top: 4px; border: 2px solid var(--ok); border-radius: 50%; }
+.td-issue-dot.merged { border-color: var(--accent); }
+.td-issue-dot:is(.closed, .draft) { border-color: var(--muted); }
+.td-log { display: flex; flex-direction: column; gap: 8px; font-size: 12.5px; line-height: 18px; }
+.td-log > div { display: grid; grid-template-columns: 78px minmax(0, 1fr); gap: 8px; overflow-wrap: anywhere; }
+.td-log time { color: var(--muted); font-size: 11.5px; }
+
+/* ---- Where something dragged goes ---- */
+.td-over, .td-task.td-over:hover { background: color-mix(in srgb, var(--accent) 12%, transparent); box-shadow: inset 0 0 0 1px var(--accent); }
+.td-over::after { content: attr(data-over); position: absolute; right: 6px; bottom: 4px; z-index: 2; padding: 1px 8px; border-radius: 999px; background: var(--accent); color: var(--on-accent); font-size: 11px; font-weight: 600; pointer-events: none; }
+.td-new-row { display: flex; gap: 7px; align-items: center; margin: 2px 6px; padding: 6px; border: 1px dashed var(--accent); border-radius: 6px; color: var(--accent); font-size: 12.5px; pointer-events: none; }
+.td-new-row[hidden] { display: none; }
+.td-new-row svg { width: 14px; height: 14px; fill: none; stroke: currentColor; }

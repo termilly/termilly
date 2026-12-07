@@ -164,7 +164,7 @@ async function finishTask({ summary, step, from, files, ...args }) {
   if (workDone(now, said, whoIs(from), !!step && done < all)) return answer(now, 'It is being reviewed. What the review finds comes back to you here; fix it and finish the task again.');
   if (step && done < all) return answer(now, `Step ${step} is ticked. The task stays in progress: ${all - done} left.`);
   const tab = from ? state.tabs.get(from) ?? null : null;
-  setStatus(ref, task.id, TASK_STATUS.review, { plan: now.plan, review: { summary: said, by: whoIs(from), ...(tab ? { terminal: tab.id } : {}) } });
+  setStatus(ref, task.id, TASK_STATUS.review, { plan: now.plan, review: { summary: said, by: whoIs(from), ...(tab ? { terminal: tab.id, session: tab.agent?.session ?? undefined } : {}) } });
   alertReview(now, said, tab);
   return answer(/** @type {TodoTask} */ (findTask(task.id)?.task), 'It waits in Review for the user.');
 }
