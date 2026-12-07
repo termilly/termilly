@@ -45,7 +45,7 @@ public sealed class RoleFilesTests : IDisposable
     [Fact]
     public void Comments_and_other_keys_are_allowed()
     {
-        var role = RoleFile.Parse("---\n# mine\nname: \"docs\" # short\ntools:\n- Read\ncolor: \"red\" # mine\nnote: >-\n  \"open\nmeta: # nested\n  a: 1\n\nmodel: opus # fast\ndescription:\n  # why\n  Docs\n---\nWrite.");
+        var role = RoleFile.Parse("---\n# mine\nname: \"docs\" # short\ntools:\n- Read\ncolor: \"red\" # mine\ntools2: [Read, \"a]\", it's] # all\nmore: {a: [1,\n  # why ]\n  2]}\nnote: >-\n  \"open\nmeta: # nested\n  a: 1\n\nmodel: opus # fast\ndescription:\n  # why\n  Docs\n---\nWrite.");
 
         Assert.Equal(new RoleFile("docs", "Docs", "opus", "Write."), role);
     }
@@ -64,6 +64,8 @@ public sealed class RoleFilesTests : IDisposable
     [Theory]
     [InlineData("Write.\r", "Docs")]
     [InlineData("Write.\r\n", "One\r\nTwo\rThree\r")]
+    [InlineData("Write.", "\r\n")]
+    [InlineData("Write.", "  ")]
     public void Carriage_returns_survive_export_and_import(string instructions, string description)
     {
         var role = new RoleFile("docs", description, null, instructions);
@@ -107,6 +109,10 @@ public sealed class RoleFilesTests : IDisposable
     [InlineData("---\nname: x\n---\n", "has no instructions")]
     [InlineData("---\ndescription: \"Docs\\q\"\n---\nDo it.", "unknown escape")]
     [InlineData("---\ndescription: \"Docs\\u12\"\n---\nDo it.", "unknown escape")]
+    [InlineData("---\ndescription: [unterminated\n---\nDo it.", "isn't closed properly")]
+    [InlineData("---\ntools: {a: [1}\n---\nDo it.", "isn't closed properly")]
+    [InlineData("---\ntools: [a] b\n---\nDo it.", "isn't closed properly")]
+    [InlineData("---\ntools:\n  [Read,\n---\nDo it.", "isn't closed properly")]
     [InlineData("---\ndescription: |oops\n---\nDo it.", "text after |")]
     [InlineData("---\ndescription: |++\n---\nDo it.", "text after |")]
     [InlineData("---\ndescription: >12\n---\nDo it.", "text after >")]

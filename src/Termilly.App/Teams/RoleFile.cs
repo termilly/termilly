@@ -45,7 +45,7 @@ internal sealed partial record RoleFile(string? Name, string? Description, strin
         var text = new StringBuilder().Append(Fence).Append('\n');
         foreach (var (key, value) in new[] { (NameKey, Name), (DescriptionKey, Description), (ModelKey, Model) })
         {
-            if (!string.IsNullOrWhiteSpace(value))
+            if (!string.IsNullOrEmpty(value))
             {
                 text.Append(key).Append(": ").Append(Quoted(value)).Append('\n');
             }
@@ -97,7 +97,7 @@ internal sealed partial record RoleFile(string? Name, string? Description, strin
             var first = line[(colon + 1)..].Trim();
             var ours = key is NameKey or DescriptionKey or ModelKey;
             // Another key's value is read too, so a broken one is refused; what's only nested under it isn't a value.
-            if ((ours || WithoutComment(first).Length > 0) && Value(first, lines[from..i]) is { Length: > 0 } value && ours)
+            if ((ours || WithoutComment(first).Length > 0 || OpensList(lines[from..i])) && Value(first, lines[from..i]) is { Length: > 0 } value && ours)
             {
                 values[key] = value;
             }
@@ -106,6 +106,8 @@ internal sealed partial record RoleFile(string? Name, string? Description, strin
     }
 
     private static bool IsListItem(string line) => line == "-" || line.StartsWith("- ", StringComparison.Ordinal);
+
+    private static bool OpensList(string[] under) => under.Select(l => l.Trim()).FirstOrDefault(l => l.Length > 0 && l[0] != Comment) is ['[' or '{', ..];
 
     /// <summary>Where a line's key ends: at a colon with a space or nothing after it.</summary>
     private static int KeyEnd(string line)
@@ -136,9 +138,14 @@ internal sealed partial record RoleFile(string? Name, string? Description, strin
                 : throw new FormatException($"its frontmatter has text after {head[0]}");
         }
         string[] lines = [first, .. under.Select(l => l.Trim())];
-        if (lines.FirstOrDefault(l => l.Length > 0) is ['"' or '\'', ..])
+        var start = lines.FirstOrDefault(l => l.Length > 0 && l[0] != Comment);
+        if (start is ['"' or '\'', ..])
         {
             return Unquoted(Fold(lines).Trim());
+        }
+        if (start is ['[' or '{', ..])
+        {
+            CheckFlow(string.Join('\n', lines.SkipWhile(l => l != start)));
         }
         return Fold([.. lines.Where(l => l.Length == 0 || l[0] != Comment).Select(WithoutComment)]).Trim();
     }
@@ -181,6 +188,47 @@ internal sealed partial record RoleFile(string? Name, string? Description, strin
         "\"" + value.Replace("\\", @"\\", StringComparison.Ordinal).Replace("\"", "\\\"", StringComparison.Ordinal)
             .Replace("\n", @"\n", StringComparison.Ordinal).Replace("\t", @"\t", StringComparison.Ordinal)
             .Replace("\r", @"\r", StringComparison.Ordinal) + "\"";
+
+    /// <summary>Refuses a [list] or {map} that isn't closed, or has more after it than a comment.</summary>
+    private static void CheckFlow(string value)
+    {
+        var open = new Stack<char>();
+        var quote = '\0';
+        for (var i = 0; i < value.Length; i++)
+        {
+            var c = value[i];
+            if (quote != '\0')
+            {
+                i += c == '\\' && quote == '"' ? 1 : 0;
+                quote = c == quote ? '\0' : quote;
+            }
+            else if (c is '"' or '\'' && (char.IsWhiteSpace(value[i - 1]) || value[i - 1] is '[' or '{' or ',' or ':'))
+            {
+                quote = c;
+            }
+            else if (c == Comment && char.IsWhiteSpace(value[i - 1]))
+            {
+                var end = value.IndexOf('\n', i);
+                i = end < 0 ? value.Length : end;
+            }
+            else if (c is '[' or '{')
+            {
+                open.Push(c == '[' ? ']' : '}');
+            }
+            else if (c is ']' or '}')
+            {
+                if (open.Pop() != c || (open.Count == 0 && value[(i + 1)..].Split('\n').Any(l => WithoutComment(l.Trim()).Length > 0)))
+                {
+                    break;
+                }
+                if (open.Count == 0)
+                {
+                    return;
+                }
+            }
+        }
+        throw new FormatException("a list in its frontmatter isn't closed properly");
+    }
 
     /// <summary>Adds what a double quoted escape stands for; how many characters followed its backslash.</summary>
     private static int Escape(ReadOnlySpan<char> after, StringBuilder text)
