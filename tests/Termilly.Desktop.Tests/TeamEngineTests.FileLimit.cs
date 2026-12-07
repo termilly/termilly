@@ -1,4 +1,5 @@
 using System.IO;
+using Termilly.Desktop.Services;
 using Termilly.Desktop.Teams;
 using Xunit;
 
@@ -25,7 +26,8 @@ public sealed partial class TeamEngineTests
             Commit();
             Run("switch", "-q", "-c", "task");
             var real = new TeamGit(TestServices.Git, TestServices.Runner);
-            fake.Changed = commit => real.ChangedPaths(_root, LimitBranch, commit);
+            fake.Head = Run("rev-parse", "HEAD");
+            fake.Changed = (start, commit) => real.ChangedPaths(_root, LimitBranch, start, commit);
         }
 
         public string Run(params string[] args) => TestServices.Git.Text(_root, args);
@@ -123,10 +125,68 @@ public sealed partial class TeamEngineTests
     }
 
     [Fact]
+    public void Another_task_landing_an_earlier_commit_of_this_one_hides_nothing()
+    {
+        using var repo = new Repository(_git);
+        var run = Reporting("docs/**");
+        repo.Write("src/app.cs", "changed\n");
+        var early = repo.Commit();
+        repo.Run("switch", "-q", LimitBranch);
+        repo.Run("merge", "-q", "--no-ff", "-m", "another task, with that commit in it", early);
+        repo.Run("switch", "-q", "task");
+        repo.Write("docs/guide.md", "better\n");
+
+        Assert.Contains("src/app.cs is outside", ReportDone(repo.Commit()));
+        Assert.Equal(TeamTaskStates.Working, run.Tasks[0].State);
+    }
+
+    [Theory]
+    [InlineData("merge")]
+    [InlineData("rebase")]
+    public void What_came_from_the_team_branch_is_not_the_tasks(string how)
+    {
+        using var repo = new Repository(_git);
+        var run = Reporting("docs/**");
+        repo.Write("docs/guide.md", "better\n");
+        repo.Commit();
+        repo.Run("switch", "-q", LimitBranch);
+        repo.Write("src/other.cs", "landed meanwhile\n");
+        repo.Commit();
+        repo.Run("switch", "-q", "task");
+        repo.Run(how, "-q", LimitBranch);
+
+        ReportDone(repo.Run("rev-parse", "HEAD"));
+
+        Assert.Equal(TeamTaskStates.InReview, run.Tasks[0].State);
+    }
+
+    /// <summary>git whose list of files is cut off, though it ended well.</summary>
+    private sealed class CutOff : IProcessRunner
+    {
+        public ProcessResult Run(ProcessRequest request) =>
+            new(0, System.Text.Encoding.UTF8.GetBytes("docs/a.md"), "", request.Arguments.Contains("diff"));
+
+        public Task<ProcessResult> RunAsync(ProcessRequest request, CancellationToken cancel = default) => Task.FromResult(Run(request));
+    }
+
+    [Fact]
+    public void A_cut_off_list_of_files_refuses_the_report()
+    {
+        var run = Reporting("docs/**");
+        var cut = new TeamGit(new LocalGit(new CutOff()), TestServices.Runner);
+        _git.Changed = (start, commit) => cut.ChangedPaths(".", LimitBranch, start, commit);
+
+        var refused = Assert.Throws<TeamRuleException>(() => ReportDone("3f9c2d1"));
+
+        Assert.Contains("more than Termilly reads", refused.Message);
+        Assert.Equal(TeamTaskStates.Working, run.Tasks[0].State);
+    }
+
+    [Fact]
     public void A_report_is_refused_when_git_cannot_list_the_files()
     {
         var run = Reporting("docs/**");
-        _git.Changed = _ => throw new IOException("bad object");
+        _git.Changed = (_, _) => throw new IOException("bad object");
 
         var refused = Assert.Throws<TeamRuleException>(() => ReportDone("3f9c2d1"));
 
@@ -137,7 +197,7 @@ public sealed partial class TeamEngineTests
     [Fact]
     public void A_specialist_without_patterns_is_not_checked_nor_told_of_a_limit()
     {
-        _git.Changed = _ => throw new InvalidOperationException("checked");
+        _git.Changed = (_, _) => throw new InvalidOperationException("checked");
         var run = Reporting();
 
         ReportDone("3f9c2d1");
@@ -149,7 +209,7 @@ public sealed partial class TeamEngineTests
     [Fact]
     public void A_Builder_is_not_checked()
     {
-        _git.Changed = _ => throw new InvalidOperationException("checked");
+        _git.Changed = (_, _) => throw new InvalidOperationException("checked");
         var docs = SpecialistSpec(Docs);
         _teams.Mine.Add(WithSpecialists(2, docs with { Specialist = docs.Specialist! with { Files = ["docs/**"] } }));
         var run = Start(OwnId);

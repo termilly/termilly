@@ -90,6 +90,7 @@ internal sealed partial class TeamEngine
             }
             task.Branch ??= $"{run.TeamBranch}-{task.Number}";
             task.Folder ??= git.AddTaskWorktree(run.Folder, task.Branch, run.TeamBranch);
+            task.StartCommit ??= git.HeadOf(task.Folder);
             TaskFlow.Start(task, member.Id);
             task.Reminded = false;
             member.Task = task.Number;
