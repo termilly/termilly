@@ -21,10 +21,10 @@ export const afterText = t => (t.after.length ? `${isReview(t) ? 'reviews' : 'af
  * @param {TeamRun} run @param {RunTask} t
  */
 export function doerOf(run, t) {
-  const design = t.role === TEAM_ROLE.designer;
-  const role = design && teamMember(run, TEAM_ROLE.designer) ? TEAM_ROLE.designer : TEAM_ROLE.builder;
+  // As the host gives it: a design goes to a Builder in a team without a Designer.
+  const role = t.role === TEAM_ROLE.designer && teamMember(run, TEAM_ROLE.designer) ? TEAM_ROLE.designer : TEAM_ROLE.builder;
   const doers = run.members.filter(m => (t.who ? m.specialist && m.name === t.who : !m.specialist && m.role === role));
-  return { name: t.who ?? (design ? 'Designer' : 'Builder'), agents: [...new Set(doers.map(m => m.agent))] };
+  return { name: t.who ?? (role === TEAM_ROLE.designer ? 'Designer' : 'Builder'), agents: [...new Set(doers.map(m => m.agent))] };
 }
 
 /** The states a task is in only once everyone reviewing it approved. @type {readonly string[]} */

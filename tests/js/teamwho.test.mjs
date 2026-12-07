@@ -162,3 +162,13 @@ test('the Line names a specialist before its task starts and after it lands', ()
     assert.match(el.innerHTML, /tm-task-who">[^]*tm-agent[^]*Docs writer</, state);
   }
 });
+
+test('a design in a team without a Designer is shown as a Builder’s, label and badge', () => {
+  const r = run({ tasks: [task(1, 'Writer'), task(2, 'Mock-up', { role: 'designer' })] });
+  r.members = r.members.filter(m => m.role !== 'designer');
+  r.members.find(m => m.id === 'b1').agent = 'codex';
+  const html = planViewHtml(r, { id: 'i1' }, () => '');
+  const doers = [...html.matchAll(/class="tm-prole">(.*?)<[/]div>/gs)].map(m => m[1]);
+  assert.equal(doers[1], doers[0]);
+  assert.match(doers[1], /Builder/);
+});
