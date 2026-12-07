@@ -11,7 +11,7 @@ internal sealed partial record RoleFile(string? Name, string? Description, strin
     private const string NameKey = "name";
     private const string DescriptionKey = "description";
     private const string ModelKey = "model";
-    /// <summary>The hex digits after x and .</summary>
+    /// <summary>The hex digits after an x or u escape.</summary>
     private const int ByteDigits = 2;
     private const int CharDigits = 4;
     private const char Comment = '#';
