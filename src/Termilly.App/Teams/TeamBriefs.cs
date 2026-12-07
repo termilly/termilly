@@ -133,10 +133,20 @@ internal static class TeamBriefs
         AppendPlanned(b, run, task);
         AppendHistory(b, task);
         b.AppendLine(CultureInfo.InvariantCulture, $"You work in this folder, a worktree on branch {task.Branch}. {(edited ? "Commit your work." : "Change only what the task needs, with tests, and commit your work.")}");
+        AppendFileLimit(b, run, specialist);
         b.AppendLine("When it's done, call report_task with state done, the commit hash and a summary: what you changed, in a sentence or two the user reads before accepting it. A Reviewer then checks that commit.");
         b.AppendLine("If you can't go on without a decision, call report_task with state blocked, your question, the answers you'd offer as choices (each a whole sentence the user can pick without the question's text, not a letter) and the one you recommend, then wait: the answer is typed here.");
         b.Append(CultureInfo.InvariantCulture, $"If it can't be done, report_task with state failed and why. Report with {Tools}; don't merge or push.");
         return b.ToString();
+    }
+
+    private static void AppendFileLimit(StringBuilder b, TeamRun run, string? specialist)
+    {
+        var limit = FileLimit.For(run, specialist);
+        if (!limit.AllowsAny)
+        {
+            b.AppendLine(CultureInfo.InvariantCulture, $"You may change only these files: {limit} (paths from the repository's top; * stays within a folder, ** crosses folders). Termilly checks every file your commits change when you report done.");
+        }
     }
 
     public static string Reviewer(TeamRun run, RunTask task, bool edited = false)
