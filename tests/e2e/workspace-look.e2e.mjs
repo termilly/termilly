@@ -88,15 +88,15 @@ step('Colour dots off takes every workspace colour away, and only that', async (
   const shown = await looks();
   assert.deepEqual({ sidebarDot: shown.sidebarDot, crumbDot: shown.crumbDot, swatch: shown.swatch, treeLine: shown.treeLine },
     { sidebarDot: false, crumbDot: false, swatch: false, treeLine: true });
-  // The collapsed sidebar's tiles go plain: the muted text colour, not the workspace's.
+  // The collapsed sidebar goes plain: the open one's bar in the accent, not the workspace's colour.
   await app.eval(async t => (await t.import('sidebar.js')).setSidebarOpen(false));
   await app.waitFor('.rail-tile');
   const tile = await app.eval(t => {
     const el = t.$('.rail-tile');
     const style = prop => el.ownerDocument.defaultView.getComputedStyle(prop ? el : el.ownerDocument.documentElement);
-    return { colour: style(true).getPropertyValue('--c').trim(), muted: style(false).getPropertyValue('--muted').trim() };
+    return { colour: style(true).getPropertyValue('--c').trim(), accent: style(false).getPropertyValue('--accent').trim() };
   });
-  assert.equal(tile.colour, tile.muted);
+  assert.equal(tile.colour, tile.accent);
   await app.eval(async t => (await t.import('sidebar.js')).setSidebarOpen(true));
   assert.equal(await flip('workspaceDots'), true);
   assert.equal((await looks()).sidebarDot, true);

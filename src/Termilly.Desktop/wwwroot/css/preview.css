@@ -50,8 +50,11 @@
 }
 .activity-slot:empty { display: none; }
 .activity-slot { display: inline-flex; }
-/* On a rail tile, the top-left corner (attention is top-right, the count bottom-right). */
-.rail-activity { position: absolute; top: -3px; left: -3px; box-shadow: 0 0 0 2px var(--surface); background: var(--surface); }
+/* In the collapsed sidebar, the top-right corner, small enough to clear the letters. */
+.activity.rail-activity { --size: 7px; position: absolute; top: 2px; right: 1px; }
+.rail-activity.spin { --size: 8px; border-width: 1.5px; }
+.rail-activity.needs { box-shadow: none; }
+.rail-activity.done { border-width: 0 1.5px 1.5px 0; }
 
 @keyframes activity-spin { to { transform: rotate(360deg); } }
 @keyframes activity-pulse { 50% { opacity: 0.35; } }

@@ -217,33 +217,21 @@ button:is(.mc-row, .mc-ws) { width: 100%; text-align: left; }
 
 /* Same spot as the header's toggle, so reopening is where closing was (give or take the rail's width). */
 .rail-toggle { flex: none; align-self: center; margin-top: 12px; }
-.rail-list { display: flex; flex: 1; flex-direction: column; align-items: center; gap: 8px; padding: 10px 0; overflow-y: auto; }
-.rail-tile {
-  position: relative;
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: 30px;
-  height: 30px;
-  border: 1.5px solid color-mix(in srgb, var(--c) 35%, transparent);
-  border-radius: 8px;
-  background: color-mix(in srgb, var(--c) 12%, transparent);
-  color: var(--c);
-  font: 700 12px var(--ui-font);
-  transition: transform 0.12s, border-color 0.12s, background-color 0.12s;
-}
-.rail-tile:hover { transform: translateY(-1px); }
-/* One square: the open workspace gets a solid border and a stronger fill, not a second ring around it. */
-.rail-tile.active { border-color: var(--c); background: color-mix(in srgb, var(--c) 26%, transparent); }
-/* Workspace colours off (js/workspacelook.js): the tiles take the plain text colour, the open one still the strongest. */
-:root.no-ws-dots .rail-tile { --c: var(--muted) !important; }
-.rail-tile .attn { position: absolute; top: -3px; right: -3px; box-shadow: 0 0 0 2px var(--surface); }
-/* Agent news nobody has looked at: bold in the sidebar, and a ring on the rail tile. */
+.rail-list { display: flex; flex: 1; flex-direction: column; align-items: center; gap: 4px; padding: 10px 0; overflow-y: auto; }
+/* A workspace's two letters: no box till it's open or pointed at. */
+.rail-tile, .rail-add { display: grid; flex: none; place-items: center; width: 36px; height: 32px; border-radius: 8px; color: var(--muted); }
+.rail-tile { position: relative; color: color-mix(in srgb, var(--c) 80%, var(--text)); font: 600 12.5px var(--ui-font); }
+/* Workspace colours off (js/workspacelook.js): plain letters, and the open one's bar in the accent. */
+:root.no-ws-dots .rail-tile { --c: var(--accent) !important; color: var(--muted); }
+.rail-tile:hover, .rail-add:hover { background: var(--hover); }
+:root .rail-tile:is(:hover, .active, .unread), .rail-add:hover { color: var(--text-strong); }
+.rail-tile.active { background: var(--pressed); }
+/* The open one's bar, on the sidebar's edge. */
+.rail-tile.active::before { content: ""; position: absolute; top: 8px; bottom: 8px; left: -7px; width: 2px; border-radius: 0 2px 2px 0; background: var(--c); }
+/* New output, under the state's corner. */
+.rail-tile .attn { position: absolute; right: 2px; bottom: 3px; width: 5px; height: 5px; box-shadow: none; }
+/* Agent news nobody has looked at: bold in the sidebar, and bright letters in the rail. */
 .tab-row.unread .name, .ws-row.unread .ws-name { color: var(--text-strong); font-weight: 600; }
-.rail-tile.unread, .rail-tile.active.unread { border-color: var(--attention); }
-.rail-sep { width: 22px; height: 1px; margin: 2px 0; background: var(--border-strong); }
-.rail-add { display: grid; place-items: center; width: 34px; height: 34px; flex: none; border: 1px dashed var(--border-strong); border-radius: 9px; color: var(--muted); }
-.rail-add:hover { color: var(--text); border-color: var(--hover-border); }
 .rail-add svg { width: 14px; height: 14px; stroke-width: 1.3; }
 .rail-foot { display: grid; place-items: center; padding: 10px 0; border-top: 1px solid var(--border); color: var(--muted); }
 .rail-foot:hover { color: var(--text); }

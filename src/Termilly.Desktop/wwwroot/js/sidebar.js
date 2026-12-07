@@ -41,6 +41,7 @@ import { openTaskViewer } from './taskviewer.js';
 import { countCircleHtml, COUNT_KIND } from './countcircles.js';
 import { unclear } from './tasklist.js';
 import { TASK_KEY_ATTR } from './taskkeys.js';
+import { workspaceLetters } from './workspaceletters.js';
 
 /** The + on a workspace's row: drawn at its own 13px, an odd size, so its lines are on whole pixels and in the middle. */
 const ROW_PLUS = '<svg viewBox="0 0 13 13"><path d="M6.5 2v9M2 6.5h9"/></svg>';
@@ -248,13 +249,14 @@ function workspaceHtml(ws, i) {
     </div>`;
 }
 
-/** The rail: a tile for each workspace, then the remote places and New workspace. */
+/** The rail: each workspace's two letters, then New workspace. */
 function renderRail() {
-  patchHtml(rail, state.workspaces.map(ws => `
+  const letters = workspaceLetters(state.workspaces.map(ws => ws.name));
+  patchHtml(rail, state.workspaces.map((ws, i) => `
     <button class="rail-tile${ws.id === state.activeId ? ' active' : ''}${unreadCount(ws) ? ' unread' : ''}" data-ws="${escapeHtml(ws.id)}" style="--c:${cssColor(ws.color)}" aria-label="${escapeHtml(ws.name)}${unreadCount(ws) ? `, ${unreadCount(ws)} unread` : ''}">
-      ${escapeHtml([...ws.name][0]?.toUpperCase() ?? '?')}
-      ${wsActivityHtml(ws, 'mini rail-activity')}${hasAttention(ws) ? '<span class="attn"></span>' : ''}
-    </button>`).join('') + `<div class="rail-sep"></div><button class="rail-add" title="New workspace (Ctrl+Shift+N)">${RAIL_PLUS}</button>`);
+      ${escapeHtml(letters[i])}
+      ${wsActivityHtml(ws, 'rail-activity')}${hasAttention(ws) ? '<span class="attn"></span>' : ''}
+    </button>`).join('') + `<button class="rail-add" title="New workspace (Ctrl+Shift+N)">${RAIL_PLUS}</button>`);
 }
 
 /** The title bar's crumb: the workspace (or team run) on screen, while the sidebar is closed. */
