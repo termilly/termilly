@@ -45,8 +45,8 @@ function pageOf(id, more = {}) {
   Object.defineProperty(main, 'innerHTML', { set: (/** @type {string} */ h) => { shell = h; } });
   main.contains = (/** @type {any} */ node) => Object.values(parts).includes(node);
   const draw = () => drawRun(main, run, { all: false });
-  const click = (/** @type {Record<string, string>} */ data) => {
-    const button = { dataset: data, closest: () => null };
+  const click = (/** @type {Record<string, string>} */ data, /** @type {Record<string, any>} */ around = {}) => {
+    const button = { dataset: data, closest: (/** @type {string} */ s) => around[s] ?? null };
     clickRun(run, /** @type {any} */ ({ closest: (/** @type {string} */ s) => (s === '[data-tm]' ? button : null) }), draw);
   };
   /** Shows or hides the member's terminal as the host's next snapshot would. */
@@ -179,4 +179,17 @@ test('View changes with the keyboard stays on its task as older messages drop of
   p.run.messages.shift();
   p.draw();
   assert.deepEqual(focused, ['same', 'heading']);
+});
+
+test('Show on the newest message opens it in place, without jumping to the list\'s end', () => {
+  const p = pageOf('inplace');
+  p.click({ tm: 'foldActivity' });
+  const key = /data-key="([^"]+)"/.exec(p.at('acts').html)?.[1] ?? '';
+  const acts = p.at('acts');
+  // At its end, and taller once the message is open.
+  Object.assign(acts, { clientHeight: 100, scrollTop: 300 });
+  Object.defineProperty(acts, 'scrollHeight', { get: () => (acts.html.includes('tm-act-full') ? 900 : 400) });
+  p.click({ tm: 'activityShow', key }, { '.tm-acts': acts });
+  assert.match(acts.html, /tm-act-full/);
+  assert.equal(acts.scrollTop, 300);
 });

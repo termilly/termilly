@@ -1,6 +1,8 @@
 /* The task rows of a run's page (js/teamtasks.js): the heading, then the list, which scrolls inside its part. */
 .tm-tasks-head { display: flex; flex: none; gap: 8px; align-items: center; width: 100%; height: 36px; padding: 0 16px; color: var(--muted); font-size: 12.5px; text-align: left; white-space: nowrap; }
 .tm-tasks-head:hover { background: var(--hover); }
+/* Full width in a part that clips: the ring goes inside, else only its lower edge shows. */
+.tm-tasks-head:focus-visible { outline-offset: -2px; }
 .tm-tasks-head b { color: var(--text-strong); font-weight: 600; }
 .tm-tasks-head .ic svg { width: 16px; height: 16px; fill: none; stroke: currentColor; }
 .tm-tasks-count { flex: none; }
