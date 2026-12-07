@@ -96,7 +96,10 @@ step('house rules, the Builder\'s instructions and a Docs writer are saved as a 
   await app.waitFor(`${FORM} .tm-form h2`, { text: 'Build and review' });
   await app.type(`${FORM} .tm-house`, HOUSE);
   await app.eval(t => [...t.$$('.set-teams .tm-mem-row[data-row]')].find(r => r.querySelector('select.tm-role')?.value === 'builder').querySelector('[data-tm-instr]').click());
+  const resetShows = () => app.eval(t => t.$('.set-teams [data-tm-reset-head]').getClientRects().length > 0);
+  assert.equal(await resetShows(), false, 'Reset to default shows on an unedited member');
   await app.type(`${FORM} .tm-editor .tm-instructions`, BUILDER);
+  assert.equal(await resetShows(), true, 'no Reset to default once edited');
   await app.click(`${FORM} [data-tm-add-specialist]`);
   await app.type(`${FORM} .tm-editor .tm-spec-name`, WRITER);
   await app.type(`${FORM} .tm-editor .tm-spec-files`, 'docs/**');
