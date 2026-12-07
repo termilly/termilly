@@ -14,14 +14,14 @@ const KIND_COLOR = Object.freeze({
   [TEAM_MESSAGE.task]: '#8b7bff', [TEAM_MESSAGE.report]: '#7ee787', [TEAM_MESSAGE.question]: '#f2cc60', [TEAM_MESSAGE.answer]: '#f2cc60',
   [TEAM_MESSAGE.review]: '#5ec4b6', [TEAM_MESSAGE.sendBack]: '#ff8a8d', [TEAM_MESSAGE.landed]: '#7ee787', [TEAM_MESSAGE.note]: '#79c0ff',
 });
-const KIND_LABEL = Object.freeze({ task: 'Task', report: 'Report', question: 'Question', review: 'Review', sendback: 'Sent back' });
 /** How wide a card is at most, and the room kept between two cards in a row (px). */
 const CARD_MAX_PX = 190;
 const CARD_GAP_PX = 10;
-/** From a card's middle to its lower edge (px): where a review's bracket starts under the row. */
-const CARD_HALF_PX = 30;
-/** A review's bracket under the row (css/teams.css: .tm-bracket). */
-const BRACKET_PX = 18;
+/** From a card's middle to its lower edge (px, half of .tm-node's height): where a review's bracket starts. */
+const CARD_HALF_PX = 27;
+/** How far a review's bracket reaches under the cards (px), and how much further each next one does. */
+const BRACKET_PX = 14;
+const BRACKET_STEP_PX = 12;
 /** The fewest cards a row is sized for: one or two members don't get cards as wide as the Map. */
 const ROW_AT_LEAST = 2;
 /** What a member's card says it does, when its hook hasn't said more. */
@@ -99,28 +99,19 @@ function card(m, at, width) {
   const doing = m.state === MEMBER_STATE.off ? (m.task ? DOING.starting : DOING.notStarted) : m.state === MEMBER_STATE.asking ? DOING.needsYou : m.state === MEMBER_STATE.working ? DOING.working : DOING.waiting;
   return `<div class="tm-node st-${m.state}" data-member="${escapeHtml(m.id)}" style="left:${at[0] * 100}%;top:${at[1] * 100}%;width:${width}">
     ${agentBadge(m.agent, true)}<div class="tm-card-text"><div class="tm-card-name">${escapeHtml(m.name)}${m.task ? ` <span class="tm-tnum">#${m.task}</span>` : ''}</div>
-    <div class="tm-card-doing">${escapeHtml(m.doing || doing)}</div></div>${barHtml()}</div>`;
+    <div class="tm-card-doing">${escapeHtml(m.doing || doing)}</div></div>${m.state === MEMBER_STATE.working ? barHtml() : ''}</div>`;
 }
 
 /** A fraction of the Map's size as CSS. @param {number} n */
 const pct = n => `${n * 100}%`;
 
-/** What a review's line or bracket says. @param {import('./teammap.js').Review} review */
-const reviewText = review => `reviewing #${escapeHtml(String(review.task))}`;
-
 /**
- * A review between two members that aren't neighbours: a bracket under the row, naming the task.
- * Each further one reaches lower, so two reviewers' brackets and their words don't lie on each other.
+ * A review: a bracket under the row from the builder's card to the Reviewer's. No words: the Reviewer's card names the
+ * task. Each further one reaches lower, so two don't lie on each other.
  * @param {import('./teammap.js').Review} review
  * @param {number} deeper how many brackets are drawn before it
  */
-const bracketHtml = (review, deeper) => `<div class="tm-bracket" style="left:${pct(review.left)};width:${pct(review.right - review.left)};top:calc(${pct(PLACE.row)} + ${CARD_HALF_PX}px)${deeper ? `;height:${(deeper + 1) * BRACKET_PX}px` : ''}"><span>${reviewText(review)}</span></div>`;
-
-/**
- * A review between neighbours is a line between their cards (js/teammap.js); this names its task over the line.
- * @param {import('./teammap.js').Review} review
- */
-const reviewLabel = review => `<text class="tm-route-label" x="${pct((review.left + review.right) / 2)}" y="${pct(PLACE.row)}" dy="-8" text-anchor="middle">${reviewText(review)}</text>`;
+const bracketHtml = (review, deeper) => `<div class="tm-bracket" style="left:${pct(review.left)};width:${pct(review.right - review.left)};top:calc(${pct(PLACE.row)} + ${CARD_HALF_PX}px);height:${BRACKET_PX + deeper * BRACKET_STEP_PX}px"></div>`;
 
 /** Your card. @param {import('./teammap.js').Point} at @param {string} youAsked what waits on you; empty when nothing does */
 const youCard = (at, youAsked) => `<div class="tm-node you st-${youAsked ? MEMBER_STATE.asking : MEMBER_STATE.waiting}" style="left:${pct(at[0])};top:${pct(at[1])};width:min(${CARD_MAX_PX}px, ${pct(PLACE.you * 2)})"><span class="tm-sq you">You</span><div class="tm-card-text"><div class="tm-card-name">You</div><div class="tm-card-doing">${escapeHtml(youAsked || 'Nothing needs you')}</div></div></div>`;
@@ -137,14 +128,12 @@ export function drawMap(el, run, seen, youAsked) {
   const hub = hubOf(run.members);
   const drawn = routes(run.members, at, !!youAsked, run.tasks);
   const lines = drawn.lines.map(({ from, to, kind }) => `<line class="r-${kind}" x1="${pct(from[0])}" y1="${pct(from[1])}" x2="${pct(to[0])}" y2="${pct(to[1])}"/>`).join('');
-  const near = drawn.reviews.filter(r => !r.bracket), apart = drawn.reviews.filter(r => r.bracket);
   // A row's cards share its width: everyone but the hub is in it.
   const across = Math.max(ROW_AT_LEAST, run.members.length - (hub === TEAM_PARTY.you ? 0 : 1));
   const width = `min(${CARD_MAX_PX}px, calc(${100 / (across + 1)}% - ${CARD_GAP_PX}px))`;
   const goalAt = goalScrolled(el, run);
-  el.innerHTML = `${introHtml(run)}<div class="tm-canvas"><svg class="tm-routes">${lines}${near.map(reviewLabel).join('')}</svg>${apart.map(bracketHtml).join('')}${run.members.map(m => card(m, at.get(m.id) ?? [PLACE.middle, PLACE.row], width)).join('')}
-    ${youCard(at.get(TEAM_PARTY.you) ?? [PLACE.middle, PLACE.top], youAsked)}</div>
-    <div class="tm-mapfoot"><div class="tm-legend">${Object.entries(KIND_LABEL).map(([k, label]) => `<span><i style="background:${KIND_COLOR[k]}"></i>${label}</span>`).join('')}</div></div>`;
+  el.innerHTML = `${introHtml(run)}<div class="tm-canvas"><svg class="tm-routes">${lines}</svg>${drawn.reviews.map(bracketHtml).join('')}${run.members.map(m => card(m, at.get(m.id) ?? [PLACE.middle, PLACE.row], width)).join('')}
+    ${youCard(at.get(TEAM_PARTY.you) ?? [PLACE.middle, PLACE.top], youAsked)}</div>`;
   scrollGoal(el, goalAt);
   const canvas = /** @type {HTMLElement} */ (el.querySelector('.tm-canvas'));
   // Termilly's own messages have no card: they come from and go to yours.

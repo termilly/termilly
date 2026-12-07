@@ -287,7 +287,6 @@ body.detached-window > .team-page { position: static; border: 0; border-radius: 
 .tm-intro { flex: none; padding: 8px 12px 6px; min-width: 0; }
 .tm-intro-title { font-weight: 600; overflow-wrap: anywhere; }
 .tm-intro-goal { margin-top: 2px; font-size: 11.5px; color: var(--muted); white-space: pre-wrap; max-height: 6.5em; overflow-y: auto; }
-.tm-mapfoot { display: flex; justify-content: flex-end; padding: 4px 12px 8px; }
 .tm-lower { flex: 1 1 220px; min-height: 160px; display: flex; }
 .tm-members { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .tm-strip { display: flex; flex: none; flex-wrap: wrap; gap: 4px; padding: 6px 6px 0; }
@@ -329,32 +328,27 @@ button.tm-mem:hover { border-color: var(--hover-border); }
 .pane-header.team-member :is(.pane-tags, .pane-note, .menu-btn, .prompts-btn, .note-btn, .tag-btn, .aside-btn, .close-btn) { display: none; }
 
 /* The Map: cards joined like an org chart by right-angled routes (js/teammap.js); a message travels as a chip. A route
-   is teal while its member works, amber while it waits on you; a review is a dashed line or a bracket under the row. */
+   is teal while its member works, amber while it waits on you; a review is a dashed bracket under the row. */
 .tm-routes { position: absolute; inset: 0; width: 100%; height: 100%; }
 .tm-routes line { stroke: var(--border-strong); stroke-width: 1; shape-rendering: crispEdges; }
-.tm-routes :is(.r-working, .r-review) { stroke: color-mix(in srgb, var(--team) 65%, transparent); stroke-width: 1.5; }
+.tm-routes .r-working { stroke: color-mix(in srgb, var(--team) 65%, transparent); stroke-width: 1.5; }
 .tm-routes .r-asking { stroke: color-mix(in srgb, var(--attention) 70%, transparent); stroke-width: 1.5; }
-.tm-routes .r-review { stroke-dasharray: 3 4; }
-/* No stroke: the page's svg rule (base.css) outlines everything for icons, and on text that smudges it. */
-.tm-route-label { fill: var(--muted); stroke: none; font-size: 11px; }
-.tm-bracket { position: absolute; height: 18px; border: 1.5px dashed color-mix(in srgb, var(--team) 65%, transparent); border-top: 0; pointer-events: none; }
-.tm-bracket span { position: absolute; left: 50%; bottom: 3px; transform: translateX(-50%); color: var(--muted); font-size: 11px; white-space: nowrap; }
-.tm-node { position: absolute; transform: translate(-50%, -50%); display: grid; grid-template-columns: auto 1fr; gap: 6px 10px; align-items: center; padding: 10px 12px 8px; border: 1px solid var(--border-strong); border-radius: 12px; background: var(--raised); transition: border-color 0.3s, opacity 0.3s, box-shadow 0.3s; }
+.tm-bracket { position: absolute; border: 1.5px dashed color-mix(in srgb, var(--team) 65%, transparent); border-top: 0; pointer-events: none; }
+/* One height, with the bar or without: the brackets start at the cards' lower edge (js/teamviews.js CARD_HALF_PX). */
+.tm-node { position: absolute; box-sizing: border-box; height: 54px; transform: translate(-50%, -50%); display: grid; grid-template-columns: auto 1fr; gap: 0 10px; align-items: center; padding: 0 12px; border: 1px solid var(--border-strong); border-radius: 12px; background: var(--raised); transition: border-color 0.3s, opacity 0.3s, box-shadow 0.3s; }
 .tm-card-text { min-width: 0; }
 .tm-card-name { overflow: hidden; font-size: 13px; color: var(--text-strong); white-space: nowrap; text-overflow: ellipsis; }
 .tm-card-doing { font-size: 11.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.tm-node-bar { grid-column: 1 / -1; height: 3px; border-radius: 2px; background: var(--border); overflow: hidden; }
-.tm-node-bar i { display: block; width: 35%; height: 100%; background: var(--team); opacity: 0; }
+.tm-node-bar { position: absolute; left: 12px; right: 12px; bottom: 4px; height: 3px; border-radius: 2px; background: var(--border); overflow: hidden; }
+.tm-node-bar i { display: block; width: 35%; height: 100%; background: var(--team); }
 .tm-node.st-working { border-color: color-mix(in srgb, var(--team) 70%, transparent); box-shadow: 0 0 0 3px var(--team-ring); }
 /* How long a trip takes and where it is now come with the card (js/teamviews.js barHtml). */
-.tm-node.st-working .tm-node-bar i { opacity: 1; animation-name: tm-slide; animation-timing-function: linear; animation-iteration-count: infinite; }
+.tm-node-bar i { animation-name: tm-slide; animation-timing-function: linear; animation-iteration-count: infinite; }
 .tm-node.st-asking { border-color: var(--ask-border); box-shadow: 0 0 0 3px color-mix(in srgb, var(--attention) 10%, transparent); }
 /* A member not at work is dimmed in what it shows, not as a whole: its card still hides the routes behind it. */
 :is(.tm-node.st-off, .tm-node.st-waiting) > * { opacity: 0.7; }
 @keyframes tm-slide { from { transform: translateX(-100%); } to { transform: translateX(300%); } }
 .tm-chip { position: absolute; z-index: 3; transform: translate(-50%, -50%); padding: 1px 8px; border: 1px solid currentColor; border-radius: 10px; background: var(--surface); font-size: 11px; white-space: nowrap; max-width: 220px; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
-.tm-legend { display: flex; gap: 10px; font-size: 10.5px; color: var(--muted); flex: none; flex-wrap: wrap; justify-content: flex-end; }
-.tm-legend i { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 4px; }
 
 /* The Line: a column per stage. */
 .tm-line { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; padding: 10px; flex: 1; min-height: 0; overflow-y: auto; }

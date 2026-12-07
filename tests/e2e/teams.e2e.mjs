@@ -408,6 +408,15 @@ step('approved in the notification center, the plan leaves it and the page; a ta
 });
 
 step('on the Map a card hides the routes behind it, and its bar keeps its place when the Map is drawn again', async () => {
+  await app.waitFor(`${PAGE} .tm-node`);
+  // Only a member at work has a bar: one is put to work here, so there's one to look at.
+  await app.eval(async t => {
+    const { teams } = await t.import('teamstate.js');
+    const { emit, EVENTS } = await t.import('store.js');
+    const run = teams.runs.at(-1);
+    run.members[0].state = 'working';
+    emit(EVENTS.teams, run);
+  });
   await app.waitFor(`${PAGE} .tm-node .tm-node-bar i`);
   const cards = await app.eval(t => t.$$('.team-page .tm-node').map(card => {
     const style = (/** @type {Element} */ el) => el.ownerDocument.defaultView.getComputedStyle(el);
@@ -453,8 +462,7 @@ step('the Map is an org chart: you beside the Orchestrator on top, the members i
   assert.equal(new Set(row.map(card => card.y)).size, 1, `the members are in one row: ${JSON.stringify(row)}`);
   assert.ok(map.lines.length > row.length, 'a trunk and a drop to each member, and the line between you and the Orchestrator');
   assert.ok(map.lines.every(line => line.straight), `every route is straight: ${JSON.stringify(map.lines)}`);
-  // Only a review is dashed (a Reviewer at work on a neighbour's task).
-  assert.ok(map.lines.filter(line => line.kind !== 'r-review').every(line => line.dashes === 'none'), `the routes are solid: ${JSON.stringify(map.lines)}`);
+  assert.ok(map.lines.every(line => line.dashes === 'none'), `the routes are solid: ${JSON.stringify(map.lines)}`);
   await app.screenshot('map');
 });
 
