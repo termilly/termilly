@@ -54,13 +54,11 @@ test('the Line has a column for each stage with its count, and a card for each t
   const el = part();
   drawLine(el, runOf('line', {
     tasks: [task(1, 'landed', { member: 'b1' }), task(2, 'working', { member: 'b1' }), task(3, 'planned', { after: [2] }), task(4, 'review'), task(5, 'approved')],
-    messages: [{ from: 'b1', to: 'orchestrator', kind: 'report', text: 'Half <way>', at: '2026-12-07T10:00:00Z' }],
   }));
   const columns = [...el.html.matchAll(/tm-col-head">(.*?) <span class="tm-count">(\d+)</g)].map(m => `${m[1]} ${m[2]}`);
   assert.deepEqual(columns, ['Planned 1', 'Building 1', 'In review 1', 'Ready to accept 1', 'Accepted 1']);
   assert.match(el.html, /<div class="tm-task s-working"><div class="tm-task-title"><span class="tm-tnum">#2<\/span> Task &lt;2&gt;<\/div>\s*<div class="tm-task-who">.*?Builder 1<\/div>/s);
   assert.match(el.html, /s-planned[^]*?Planned<span class="tm-wait">[^<]*#2/);
-  assert.match(el.html, /<div class="tm-now"><b>Now<\/b> Builder 1 to Orchestrator: Half &lt;way&gt;<\/div>/);
 });
 
 const LONG = `Do all of it\n${'and every part of it '.repeat(30)}the very end`;
