@@ -45,7 +45,7 @@ internal sealed class TeamDefaults(IReadOnlyDictionary<string, IReadOnlyList<Rol
         team.Members.Any(IsOurs) ? team with { Members = [.. team.Members.Select(m => IsOurs(m) ? m with { Instructions = null, DefaultVersion = null } : m)] } : team;
 
     private bool IsOurs(TeamMemberSpec member) =>
-        member.Instructions is { } text && TeamRoles.All.Contains(member.Role)
+        member is { Specialist: null, Instructions: { } text } && TeamRoles.All.Contains(member.Role)
         && (string.IsNullOrWhiteSpace(text) || text.Trim() == Latest(member.Role).Text);
 
     private static IReadOnlyList<RoleDefault> First(string text) => [new(InBriefVersion, FirstRelease, text)];

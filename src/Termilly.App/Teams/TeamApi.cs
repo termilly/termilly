@@ -86,7 +86,7 @@ internal sealed class TeamApi(TeamEngine engine)
         }
         return [.. tasks.OfType<JsonObject>().Select(t => new PlannedTask(
             Text(t, ApiFields.Title), Text(t, ApiFields.Details), After(t[ApiFields.After]), t[ApiFields.Design].AsBool() == true,
-            Text(t, ApiFields.DoneWhen), Lines(t, ApiFields.Files)))
+            Text(t, ApiFields.DoneWhen), Lines(t, ApiFields.Files), Text(t, ApiFields.Who)))
             .Where(t => t.Title.Length > 0)];
     }
 

@@ -50,6 +50,7 @@ internal static partial class Mcp
     {
         var task = Properties((ApiFields.Title, Types.String, "The task, one line"), (ApiFields.Details, Types.String, "What it must do"),
             (ApiFields.DoneWhen, Types.String, "How the Reviewer will know it's done, in a line"),
+            (ApiFields.Who, Types.String, "The specialist to give it to, by name, when your brief lists some; leave it out for a Builder"),
             (ApiFields.Design, Types.Boolean, "True for a task that needs mock-ups first (the Designer makes three, the user picks one)"));
         task[ApiFields.Files] = ListOf(Types.String, "The files it should change or add");
         task[ApiFields.After] = ListOf(Types.Integer, "Numbers of earlier tasks (from 1) that must be accepted first");

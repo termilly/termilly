@@ -158,6 +158,7 @@ internal static class ApiFields
     public const string Plan = "plan";
     public const string After = "after";
     public const string Design = "design";
+    public const string Who = "who";
     public const string Note = "note";
     /// <summary>propose_plan: the note in two sentences, for the top of the plan.</summary>
     public const string Short = "short";

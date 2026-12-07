@@ -5,9 +5,10 @@ namespace Termilly.Desktop.Teams;
 // What a team and a run are. Saved as JSON (camelCase) and sent to the page as they are.
 
 /// <summary>One member of a team: a role, the agent and model it runs, and when Termilly starts it.</summary>
+/// <param name="Specialist">Set for a member of your own; the role is what it works as.</param>
 /// <param name="Instructions">What you wrote for it; null: ours.</param>
 /// <param name="DefaultVersion">The version of our default your instructions were made from.</param>
-internal sealed record TeamMemberSpec(string Role, string Agent, string Model, string Starts, string? Instructions = null, int? DefaultVersion = null);
+internal sealed record TeamMemberSpec(string Role, string Agent, string Model, string Starts, string? Instructions = null, int? DefaultVersion = null, Specialist? Specialist = null);
 
 /// <summary>What waits for your OK in a team's runs.</summary>
 internal sealed record TeamAsks(bool Plan = true, bool Land = true, bool Goal = true);
@@ -42,6 +43,8 @@ internal sealed record RunTask
     public IReadOnlyList<string> Files { get; init; } = [];
     /// <summary>Builder, or Designer for a design task.</summary>
     public string Role { get; init; } = TeamRoles.Builder;
+    /// <summary>The specialist the plan gave it to, by name; null: a Builder (or the Designer).</summary>
+    public string? Who { get; init; }
     /// <summary>Tasks that must land first.</summary>
     public IReadOnlyList<int> After { get; init; } = [];
     public string State { get; set; } = TeamTaskStates.Planned;
@@ -192,6 +195,8 @@ internal sealed record RunMember
     public string Model { get; init; } = "";
     /// <summary>What it's called: "Orchestrator", "Builder 1".</summary>
     public string Name { get; init; } = "";
+    /// <summary>One of the team's specialists: found by its name, never by its role.</summary>
+    public bool Specialist { get; init; }
     /// <summary>Its terminal while it's open.</summary>
     public string? Pane { get; set; }
     /// <summary>Its agent's session, to resume it after Close for now.</summary>

@@ -83,7 +83,7 @@ internal sealed class TeamDefinitionsFile(string path, TeamDefaults defaults) : 
         {
             var saved = Read();
             saved.Teams.RemoveAll(t => t.Id == team.Id);
-            saved.Teams.Add(defaults.AsSaved(team));
+            saved.Teams.Add(defaults.AsSaved(Specialists.Checked(team)));
             saved.Deleted.Remove(team.Id);
             Write(saved);
         }

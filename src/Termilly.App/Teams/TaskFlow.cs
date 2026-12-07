@@ -195,7 +195,10 @@ internal static class TaskFlow
     }
 }
 
-/// <summary>Which ready tasks start now: within the team's builders at once, one Designer, by number.</summary>
+/// <summary>
+/// Which ready tasks start now: within the team's builders at once, one Designer, by number. A task whose specialist is
+/// busy is passed over, so it takes no slot another could have.
+/// </summary>
 internal static class TeamScheduler
 {
     public static IReadOnlyList<RunTask> ToStart(TeamRun run)
@@ -205,11 +208,12 @@ internal static class TeamScheduler
             return [];
         }
         var picked = new List<RunTask>();
+        var free = run.Members.Where(m => m.Specialist && m.Task is null).Select(m => m.Name).ToHashSet();
         foreach (var role in new[] { TeamRoles.Builder, TeamRoles.Designer })
         {
             var slots = role == TeamRoles.Builder ? Math.Max(1, run.Team.BuildersAtOnce) : 1;
             var busy = run.Tasks.Count(t => t.Role == role && TaskFlow.Busy.Contains(t.State));
-            picked.AddRange(run.Tasks.Where(t => t.Role == role && t.State == TeamTaskStates.Ready).OrderBy(t => t.Number).Take(Math.Max(0, slots - busy)));
+            picked.AddRange(run.Tasks.Where(t => t.Role == role && t.State == TeamTaskStates.Ready).OrderBy(t => t.Number).Where(t => t.Who is null || free.Remove(t.Who)).Take(Math.Max(0, slots - busy)));
         }
         return picked;
     }
