@@ -149,6 +149,15 @@ test('on the Line, Activity leaves the view the height its card keeps', () => {
   state.teamSizes = { activity: 600 };
   fitSizes(p, true);
   assert.equal(p.activity.style.flex, '0 0 150px');
+  // At that limit the edge can't move up, so nothing is saved over what you gave it.
+  Object.assign(p.view, { offsetHeight: 230 });
+  p.activity.offsetHeight = 150;
+  p.terms.hidden = true;
+  p.activityEdge.listeners.keydown(event({ key: 'ArrowUp' }));
+  const drag = press(p.activityEdge);
+  drag.to(440);
+  drag.end();
+  assert.deepEqual(state.teamSizes, { activity: 600 });
 });
 
 test('parts at their usual height keep their least while there is room for it', () => {

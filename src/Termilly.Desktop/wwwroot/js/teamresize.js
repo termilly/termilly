@@ -44,7 +44,7 @@ function sizingOf(p) {
 const isOpen = p => ({ tasks: p.tasks.classList.contains('open'), activity: !p.activity.classList.contains(FOLDED_CLASS) });
 
 /** The parts' heights on the page now. @param {Record<string, HTMLElement>} p @returns {PartHeights} */
-const measure = p => ({ map: p.view.offsetHeight, tasks: p.tasks.offsetHeight, activity: p.activity.offsetHeight, terminal: p.terms.hidden ? null : p.terms.offsetHeight });
+const measure = p => ({ map: p.view.offsetHeight, tasks: p.tasks.offsetHeight, activity: p.activity.offsetHeight, terminal: p.terms.hidden ? null : p.terms.offsetHeight, mapLeast: viewLeast(p) });
 
 /** What the Map, the open parts and the terminals share. @param {Record<string, HTMLElement>} p */
 function roomOf(p) {
@@ -61,9 +61,11 @@ function roomOf(p) {
  * @param {Record<string, HTMLElement>} p
  */
 function viewLeast(p) {
-  // A height set before is taken off, so that the stylesheet's is read.
+  // A height set before is taken off while the stylesheet's is read.
+  const set = p.card.style.minHeight;
   p.card.style.minHeight = '';
   const card = parseFloat(p.card.ownerDocument.defaultView?.getComputedStyle(p.card).minHeight ?? '') || 0;
+  p.card.style.minHeight = set;
   const goal = p.goal.offsetHeight ? p.goal.offsetHeight + outside(p.goal) : 0;
   return Math.max(TEAM_LEAST.map, card - goal - outside(p.card));
 }
