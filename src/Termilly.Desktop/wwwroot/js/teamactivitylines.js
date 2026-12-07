@@ -37,25 +37,27 @@ const FOLDER_KEPT = /^[\s\S]+ is kept: it has files that aren't committed\./;
 /** @type {Map<string, Set<string>>} The long messages opened, by run. */
 const opened = new Map();
 
-/** The usual multiplier for hashing a string. */
-const HASH_FACTOR = 31;
-/** A short number for a text, to tell messages apart without carrying them whole. @param {string} text */
-const hashOf = text => [...text].reduce((hash, c) => Math.imul(hash, HASH_FACTOR) + c.charCodeAt(0) | 0, 0);
+/**
+ * The messages as last drawn, by run, each with the number it got then.
+ * @type {Map<string, { seen: string[], numbers: number[], next: number }>}
+ */
+const drawn = new Map();
 
 /**
- * Each message with its key. Two can be said in the same instant, so the text counts too, and for the very same message
- * twice, which one it is, counted from the newest: the run drops its oldest messages.
- * @param {TeamMessage[]} messages
+ * Each message with its key: a number it keeps for as long as the run has it. The host sends the messages anew each
+ * time, but only ever adds at the end and drops the oldest, so what was drawn before is found again by its place.
+ * @param {TeamRun} run
  */
-function keyed(messages) {
-  /** @type {Map<string, number>} */
-  const seen = new Map();
-  return messages.toReversed().map(m => {
-    const same = `${m.at}|${m.from}|${m.to}|${m.kind}|${hashOf(m.text)}`;
-    const nth = seen.get(same) ?? 0;
-    seen.set(same, nth + 1);
-    return { m, key: `${same}|${nth}` };
-  }).reverse();
+function keyed(run) {
+  const last = drawn.get(run.id) ?? { seen: [], numbers: [], next: 0 };
+  const seen = run.messages.map(m => JSON.stringify([m.at, m.from, m.to, m.kind, m.text]));
+  let dropped = 0;
+  while (!last.seen.slice(dropped).every((was, i) => was === seen[i])) dropped++;
+  const numbers = last.numbers.slice(dropped);
+  let { next } = last;
+  while (numbers.length < seen.length) numbers.push(next++);
+  drawn.set(run.id, { seen, numbers, next });
+  return run.messages.map((m, i) => ({ m, key: String(numbers[i]) }));
 }
 
 /** Opens a long message, or closes it again. @param {string} run @param {string} key */
@@ -194,7 +196,7 @@ function lineHtml(run, m, key) {
 }
 
 /** Every message the run keeps as a short line, the newest last. @param {TeamRun} run */
-export const shortActivityHtml = run => keyed(run.messages).map(({ m, key }) => lineHtml(run, m, key)).join('') || NOTHING;
+export const shortActivityHtml = run => keyed(run).map(({ m, key }) => lineHtml(run, m, key)).join('') || NOTHING;
 
 /** The newest event in one line without buttons, for Activity folded; empty before anything was said. @param {TeamRun} run */
 export function newestActivityHtml(run) {

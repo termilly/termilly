@@ -152,3 +152,12 @@ test('an opened message stays open when an identical older one is dropped for a 
   const later = { ...run, messages: [{ ...twin }, msg('b1', 'rev', 'note', 'next')] };
   assert.match(shortActivityHtml(later), />Hide</);
 });
+
+test('an opened message stays open when a twin, or a text that looks alike to a hash, is added', () => {
+  for (const [id, first, added] of [['appended', 'a\nmore', 'a\nmore'], ['collision', 'Aa\nmore', 'BB\nmore']]) {
+    const run = runOf([msg('b1', 'rev', 'note', first)], { id });
+    toggleActivityLine(id, /data-key="([^"]+)"/.exec(shortActivityHtml(run))?.[1] ?? '');
+    const later = { ...run, messages: [msg('b1', 'rev', 'note', first), msg('b1', 'rev', 'note', added)] };
+    assert.deepEqual([...shortActivityHtml(later).matchAll(/>(Show|Hide)</g)].map(x => x[1]), ['Hide', 'Show'], id);
+  }
+});
