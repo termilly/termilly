@@ -37,15 +37,16 @@ body.detached-window > .team-page { position: static; border: 0; border-radius: 
 .tm-top-own > .tm-bar-sub { grid-column: 1 / -1; grid-row: 2; }
 .tm-top > .window-controls:first-child { grid-column: 1; grid-row: 1; padding-left: 12px; }
 .tm-top > .detached-controls { grid-column: 3; grid-row: 1; padding-right: 10px; }
-/* Narrow, the name and the state give way first: Pause and Close for now stay. */
-.tm-top .tm-run-name { flex: 0 1 auto; min-width: 48px; max-width: none; }
+/* Short of room the name is cut first; then the buttons go onto a line of their own, and wrap there: none is cut off. */
+.tm-top .tm-run-name { flex: 1 1 0; min-width: 48px; max-width: max-content; }
 .tm-bar-row { display: flex; gap: 10px; align-items: center; min-height: 46px; padding: 0 10px 0 16px; min-width: 0; }
-.tm-bar-row > .tm-head-tools { flex: none; margin-left: auto; }
-/* Narrow (beside a docked tool), the buttons have a line of their own: none is cut off. */
+.tm-bar-row:not(.tm-bar-sub) { flex-wrap: wrap; row-gap: 0; padding-block: 6px; }
+.tm-bar-row > .tm-head-tools { flex: 0 1 auto; flex-wrap: wrap; justify-content: flex-end; max-width: 100%; margin-left: auto; }
+/* A narrow window of its own: its buttons have the first line to themselves, the run the whole width under them. */
 @container team-bar (max-width: 440px) {
-  .tm-bar-row:not(.tm-bar-sub) { flex-wrap: wrap; row-gap: 0; padding-top: 8px; }
-  .tm-bar-row:not(.tm-bar-sub) > .tm-run-name { flex: 1 1 0; }
-  .tm-bar-row > .tm-head-tools { flex-wrap: wrap; justify-content: flex-end; max-width: 100%; padding: 0 0 8px; }
+  .tm-top-own > .tm-bar-row { grid-column: 1 / -1; grid-row: 2; }
+  .tm-top-own > .tm-bar-sub { grid-row: 3; }
+  .tm-top > .detached-controls { padding-top: 8px; }
 }
 .tm-bar-sub { min-height: 32px; height: 32px; gap: 16px; border-top: 1px solid var(--border); }
 .tm-bar-sub > .tm-meta { flex: 1 1 auto; }
