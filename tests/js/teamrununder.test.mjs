@@ -136,7 +136,7 @@ test('a redraw keeps an opened Show, the keyboard on it, and where Activity is s
   assert.match(acts.html, /tm-act-full/);
   let focused = 0;
   acts.found[':focus'] = { dataset: { key } };
-  acts.found[`[data-key="${key}"]`] = { focus: () => focused++ };
+  acts.found[`[data-key="${key}"]`] = { focus: (/** @type {FocusOptions} */ how) => { assert.deepEqual(how, { preventScroll: true }); focused++; } };
   Object.assign(acts, { clientHeight: 100, scrollHeight: 400, scrollTop: 50 });
   p.draw();
   assert.match(acts.html, /tm-act-full/);
@@ -148,4 +148,14 @@ test('a redraw keeps an opened Show, the keyboard on it, and where Activity is s
   p.run.messages.push({ from: 'b1', to: 'you', kind: 'note', text: 'Second', at: '2026-12-07T10:01:00Z' });
   p.draw();
   assert.equal(acts.scrollTop, 600);
+});
+
+test('when the message whose Show had the keyboard is gone, the Activity heading takes it, without scrolling', () => {
+  const p = pageOf('gone');
+  p.click({ tm: 'foldActivity' });
+  p.at('acts').found[':focus'] = { dataset: { key: 'dropped' } };
+  const focused = /** @type {any[]} */ ([]);
+  p.at('act-head').focus = (/** @type {FocusOptions} */ how) => focused.push(how);
+  p.draw();
+  assert.deepEqual(focused, [{ preventScroll: true }]);
 });

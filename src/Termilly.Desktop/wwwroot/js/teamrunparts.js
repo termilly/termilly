@@ -76,7 +76,7 @@ function drawTasks(el, run, there) {
 
 /**
  * Activity: folded, one line with the newest event; open, every event in short, the newest last. It stays at its end
- * when it was there, and a Show with the keyboard keeps it.
+ * when it was there. A Show with the keyboard keeps it; once its message is gone, Activity's heading has it.
  * @param {Record<string, HTMLElement>} p
  * @param {TeamRun} run
  */
@@ -90,8 +90,9 @@ function drawActivity(p, run) {
   patchHtml(p.newest, open ? '' : newestActivityHtml(run));
   const key = /** @type {HTMLElement | null} */ (p.acts.querySelector(':focus'))?.dataset.key;
   patchHtml(p.acts, shortActivityHtml(run));
-  // The oldest messages drop off, so the same place can be another message's button now.
-  if (key) /** @type {HTMLElement | null} */ (p.acts.querySelector(`[data-key="${key}"]`))?.focus();
+  // The oldest messages drop off, so the same place can be another message's button now. No scrolling to it: you may
+  // be reading elsewhere in the list.
+  if (key) /** @type {HTMLElement} */ (p.acts.querySelector(`[data-key="${key}"]`) ?? p.actHead).focus({ preventScroll: true });
   if (follow) p.acts.scrollTop = p.acts.scrollHeight;
 }
 
