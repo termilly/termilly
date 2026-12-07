@@ -16,6 +16,23 @@ const log = (/** @type {object} */ event) => process.env.E2E_AGENT_LOG && append
 /** How often a held plan looks whether it may go on. */
 const HELD_CHECK_MS = 100;
 
+/** Waits until a test lets it go on, with a file. @param {string} file */
+async function there(file) {
+  while (!existsSync(file)) await new Promise(resolve => setTimeout(resolve, HELD_CHECK_MS));
+}
+
+/** The folder its brief holds it in: lines typed later don't say it. @type {string | undefined} */
+let holdIn;
+
+/**
+ * Holds a task's build or review for a test: with "Hold in <folder>." in the goal, until <folder>/<step>-<n> is there.
+ * @param {string} brief @param {'build' | 'review'} step @param {number} n
+ */
+async function hold(brief, step, n) {
+  holdIn = /Hold in (\S+)\./.exec(brief)?.[1] ?? holdIn;
+  if (holdIn) await there(join(holdIn, `${step}-${n}`));
+}
+
 /** One line to Termilly's pipe, and its answer. @param {object} message */
 function send(message) {
   const path = process.platform === 'win32' ? `\\\\.\\pipe\\${pipe}` : join(tmpdir(), `CoreFxPipe_${pipe}`);
@@ -90,10 +107,12 @@ async function turn(brief, first) {
   if (/You are the Orchestrator/.test(brief) && first) {
     await call('team_goal_line', { summary: 'Two files, each with a line of its own' });
     // A test looks at the planning page for as long as it needs: the plan comes once its file is there.
-    const held = /Plan once (\S+) exists/.exec(brief)?.[1];
-    while (held && !existsSync(held)) await new Promise(resolve => setTimeout(resolve, HELD_CHECK_MS));
+    const once = /Plan once (\S+) exists/.exec(brief)?.[1];
+    if (once) await there(once);
+    // Held tasks are looked at side by side: the second doesn't wait for the first.
+    const after = /Hold in /.test(brief) ? {} : { after: [1] };
     const who = /Give task two to the ([\w ]+)\./.exec(brief)?.[1];
-    await call('team_plan', { plan: [{ title: 'Write task one' }, { title: 'Write task two', after: [1], ...(who ? { who } : {}) }], note: 'Two small tasks.', short: held ? 'One file, then the other. Nothing else changes.' : '' });
+    await call('team_plan', { plan: [{ title: 'Write task one' }, { title: 'Write task two', ...after, ...(who ? { who } : {}) }], note: 'Two small tasks.', short: once ? 'One file, then the other. Nothing else changes.' : '' });
   } else if (/Every task is accepted/.test(brief)) {
     await call('team_done', { summary: 'Both tasks are done.' });
   } else if (/You may change only these files/.test(brief)) {
@@ -101,10 +120,12 @@ async function turn(brief, first) {
   } else if (/You are a builder/.test(brief) || /came back/.test(brief)) {
     const n = Number(/#(\d+)/.exec(brief)?.[1] ?? 1);
     rounds.set(n, (rounds.get(n) ?? 0) + 1);
+    await hold(brief, 'build', n);
     const commit = build(n, rounds.get(n) ?? 1);
     await call('team_report', { state: 'done', commit, summary: `task ${n} written` });
   } else if (/You are the Reviewer/.test(brief)) {
     const commit = /at commit ([0-9a-f]{7,})/.exec(brief)?.[1] ?? '';
+    await hold(brief, 'review', Number(/#([0-9]+)/.exec(brief)?.[1] ?? 1));
     await call('team_review', { commit, verdict: 'approve', findings: '' });
   }
   await stop();
