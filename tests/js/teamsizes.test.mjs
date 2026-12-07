@@ -67,14 +67,14 @@ test('a drag takes its room from the right parts', () => {
 test('what a drag saved fits again as it was on the page', () => {
   restore({ version: 1, workspaces: [], teamSizes: { tasks: 210 } });
   const before = { map: 200, tasks: 210, activity: 90, terminal: null };
-  keepResize('activity', before, resizedHeights('activity', 190, before, true));
+  keepResize(before, resizedHeights('activity', 190, before, true));
   assert.deepEqual(fittedHeights(savedSizes(), page(500)), { tasks: 110, activity: 190 });
 });
 
 test('Tasks at its usual height keeps what it was left with', () => {
   restore({ version: 1, workspaces: [] });
   const before = { map: 300, tasks: 160, activity: 100, terminal: null };
-  keepResize('activity', before, resizedHeights('activity', 120, before, true));
+  keepResize(before, resizedHeights('activity', 120, before, true));
   assert.deepEqual(fittedHeights(savedSizes(), page(560)), { tasks: 140, activity: 120 });
 });
 
@@ -96,8 +96,8 @@ test('heights are kept, and double-click forgets one', () => {
   restore({ version: 1, workspaces: [] });
   assert.deepEqual(savedSizes(), {});
   const now = { map: 400, tasks: 150, activity: 100, terminal: null };
-  keepResize('tasks', now, { ...now, tasks: 180.4 });
-  keepResize('activity', now, { ...now, activity: 120 });
+  keepResize(now, { ...now, tasks: 180.4 });
+  keepResize(now, { ...now, activity: 120 });
   usualSize('activity');
   assert.deepEqual(state.teamSizes, { tasks: 180 });
 });
@@ -109,4 +109,11 @@ test('damaged saved heights are left out', () => {
   assert.deepEqual(savedSizes(), {});
   restore({ version: 1, workspaces: [], teamSizes: { tasks: 240 } });
   assert.deepEqual(savedSizes(), { tasks: 240 });
+});
+
+test('a drag that can\'t move the edge keeps the saved height for a larger window', () => {
+  restore({ version: 1, workspaces: [], teamSizes: { tasks: 240 } });
+  const before = { map: 0, tasks: 60, activity: 90, terminal: null };
+  keepResize(before, resizedHeights('tasks', 120, before, true));
+  assert.deepEqual(fittedHeights(savedSizes(), page(650)), { tasks: 240 });
 });
