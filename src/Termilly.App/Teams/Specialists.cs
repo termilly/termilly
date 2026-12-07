@@ -56,6 +56,6 @@ internal static partial class Specialists
     private static partial Regex NumberedBuilder();
 
     /// <summary>A builder's or specialist's id in a run ("b1", "s2"): a message can be sent to an id as to a name.</summary>
-    [GeneratedRegex(@"^[bs]d+$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"^[bs]\d+$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex MemberId();
 }
