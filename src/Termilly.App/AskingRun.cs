@@ -1,5 +1,6 @@
 using System.IO;
 using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
 
 namespace Termilly.Desktop;
 
@@ -9,7 +10,7 @@ namespace Termilly.Desktop;
 /// which waits for Allow or Deny in the task's row. Each run gets a config naming that server, with the run and the
 /// window's pipe, removed when the run ends.
 /// </summary>
-internal static class AskingRun
+internal static partial class AskingRun
 {
     private const string Folder = "runs";
     private const string Extension = ".json";
@@ -57,7 +58,11 @@ internal static class AskingRun
     public static string Quote(string path, string shell) => shell switch
     {
         ProfileIcons.Cmd => $"\"{path}\"",
-        ProfileIcons.PowerShell => $"'{path.Replace("'", "''")}'",
+        // PowerShell reads curly single quotes as it does the plain one (js/quoting.js).
+        ProfileIcons.PowerShell => $"'{PowerShellQuotes().Replace(path, "$0$0")}'",
         _ => $"'{path.Replace("'", "'\\''")}'",
     };
+
+    [GeneratedRegex("[\u0027\u2018\u2019\u201A\u201B]")]
+    private static partial Regex PowerShellQuotes();
 }

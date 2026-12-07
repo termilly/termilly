@@ -157,6 +157,10 @@ public sealed class ScheduleTests
     }
 
     [Fact]
+    public void APathWithAnyApostropheStaysOneWordInPowerShell() =>
+        Assert.Equal("'C:/O''Neil/O’’Neil'", AskingRun.Quote("C:/O'Neil/O’Neil", ProfileIcons.PowerShell));
+
+    [Fact]
     public void EachShellReadsTheInputItsOwnWay()
     {
         var path = RunInput.PathOf("r1");

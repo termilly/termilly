@@ -72,9 +72,9 @@ const CODEX_EVERYTHING = Object.freeze(['--dangerously-bypass-approvals-and-sand
 const CODEX_FROM_INPUT = '-';
 /**
  * The longest prompt that goes on a command line. Windows takes 32,767 characters, of which PowerShell's encoding leaves about
- * 12,000, and npm's codex.cmd takes 8,191; quoting takes some of it too.
+ * 12,000, and npm's codex.cmd takes 8,191; quoting can make it twice as long.
  */
-const MAX_PROMPT_CHARS = 6000;
+const MAX_PROMPT_CHARS = 3000;
 /** The shells the host can give a run's input in (C#'s RunInput): those on this computer. */
 const TAKES_INPUT = Object.freeze([PROFILE_ICON.powerShell, PROFILE_ICON.cmd, PROFILE_ICON.bash, PROFILE_ICON.wsl]);
 
