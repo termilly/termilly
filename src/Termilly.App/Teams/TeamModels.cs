@@ -5,7 +5,9 @@ namespace Termilly.Desktop.Teams;
 // What a team and a run are. Saved as JSON (camelCase) and sent to the page as they are.
 
 /// <summary>One member of a team: a role, the agent and model it runs, and when Termilly starts it.</summary>
-internal sealed record TeamMemberSpec(string Role, string Agent, string Model, string Starts);
+/// <param name="Instructions">What you wrote for it; null: ours.</param>
+/// <param name="DefaultVersion">The version of our default your instructions were made from.</param>
+internal sealed record TeamMemberSpec(string Role, string Agent, string Model, string Starts, string? Instructions = null, int? DefaultVersion = null);
 
 /// <summary>What waits for your OK in a team's runs.</summary>
 internal sealed record TeamAsks(bool Plan = true, bool Land = true, bool Goal = true);
@@ -16,9 +18,10 @@ internal sealed record TeamAsks(bool Plan = true, bool Land = true, bool Goal = 
 /// </summary>
 /// <param name="CostLimit">The run pauses when its Claude Code cost reaches this (0: no limit).</param>
 /// <param name="SleepAfterMinutes">An idle member's session ends after this, to resume when it has work (0: never).</param>
+/// <param name="HouseRules">What every member is told before anything else.</param>
 internal sealed record TeamDefinition(
     string Id, string Name, IReadOnlyList<TeamMemberSpec> Members, TeamAsks Asks, int BuildersAtOnce, decimal CostLimit, int SleepAfterMinutes,
-    bool BuiltIn = false);
+    bool BuiltIn = false, string HouseRules = "");
 
 /// <summary>A question the plan asks you first: its choices, the Orchestrator's suggestion, and your answer once approved.</summary>
 internal sealed record PlanQuestion(string Question, IReadOnlyList<string> Choices, string Recommended)

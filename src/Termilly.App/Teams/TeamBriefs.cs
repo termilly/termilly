@@ -5,23 +5,44 @@ namespace Termilly.Desktop.Teams;
 
 /// <summary>
 /// What each member is told when it starts: its role, the goal, its task, and the team tools it reports with. The
-/// rules that must hold are enforced by Termilly (TaskFlow, TeamEngine); these only explain them.
+/// rules that must hold are enforced by Termilly (TaskFlow, TeamEngine); these only explain them. A member whose
+/// instructions you wrote gets them in place of our default sentences, which are otherwise part of the text.
 /// </summary>
 internal static class TeamBriefs
 {
     private const string Tools = "Termilly's team tools (MCP server \"termilly\")";
 
-    public static string Orchestrator(TeamRun run)
+    /// <summary>
+    /// What a member is told when it starts on what it has now: the team's house rules, its instructions when you wrote
+    /// them, then Termilly's part.
+    /// </summary>
+    public static string For(TeamRun run, RunMember member, RunTask? task)
+    {
+        var own = run.Team.Members.FirstOrDefault(s => s.Role == member.Role)?.Instructions;
+        var edited = !string.IsNullOrWhiteSpace(own);
+        var termilly = (member.Role, task) switch
+        {
+            (TeamRoles.Reviewer, { } t) => Reviewer(run, t, edited),
+            (TeamRoles.Designer, { } t) => Designer(run, t, edited),
+            (TeamRoles.Builder, { } t) => Builder(run, t, edited),
+            _ => Orchestrator(run, edited),
+        };
+        return string.Join(Environment.NewLine, new[] { run.Team.HouseRules, own, termilly }.Where(part => !string.IsNullOrWhiteSpace(part)));
+    }
+
+    public static string Orchestrator(TeamRun run, bool edited = false)
     {
         var b = new StringBuilder();
         b.AppendLine(CultureInfo.InvariantCulture, $"You are the Orchestrator of a Termilly agent team (\"{run.Team.Name}\"). Goal: {run.Goal}");
         b.AppendLine(CultureInfo.InvariantCulture, $"You work in {run.Folder}. You plan and answer questions; you don't change code yourself.");
         b.AppendLine("1. First, before you read any code, call summarize_goal: what the team builds, in one short line (140 characters at most). The user reads it while you plan.");
-        b.AppendLine("2. Read the code you need, then call propose_plan with small tasks (title, details, done_when: how the Reviewer will know it's done, files: the files it should change, after: the task numbers that must be accepted first, design: true for a task that needs mock-ups first), a note on how you'd do it (the whole approach), short: the same in two sentences (300 characters at most), which the user reads first, left_out: what you leave out on purpose, and questions: what you need the user to decide first, with choices and your recommendation. The user reads all of it before approving. Each task is built by one builder in its own worktree and reviewed before the user accepts it into the team branch.");
+        var plan = edited ? "Call propose_plan with the tasks" : "Read the code you need, then call propose_plan with small tasks";
+        b.AppendLine(CultureInfo.InvariantCulture, $"2. {plan} (title, details, done_when: how the Reviewer will know it's done, files: the files it should change, after: the task numbers that must be accepted first, design: true for a task that needs mock-ups first), a note on how you'd do it (the whole approach), short: the same in two sentences (300 characters at most), which the user reads first, left_out: what you leave out on purpose, and questions: what you need the user to decide first, with choices and your recommendation. The user reads all of it before approving. Each task is built by one builder in its own worktree and reviewed before the user accepts it into the team branch.");
         b.AppendLine("3. Termilly starts each task when what it waits on is accepted. It tells you about reports, questions and reviews between your turns: read_board shows everything.");
         b.AppendLine("4. A builder's question comes to you first: answer it with answer_builder when the goal, the plan or earlier answers settle it; otherwise pass_to_you with the choices and your recommendation.");
         b.AppendLine("5. When every task is accepted, check the goal is met and call looks_done: the result in a line or two, met true or false, a plain sentence per task saying what it does now, and what you noticed but left out. The user reads it and finishes the run.");
-        b.Append(CultureInfo.InvariantCulture, $"Use only {Tools} to plan and report. Keep your turns short and wait for Termilly's messages.");
+        var wait = edited ? "Wait for Termilly's messages." : "Keep your turns short and wait for Termilly's messages.";
+        b.Append(CultureInfo.InvariantCulture, $"Use only {Tools} to plan and report. {wait}");
         return b.ToString();
     }
 
@@ -46,7 +67,7 @@ internal static class TeamBriefs
         }
     }
 
-    public static string Builder(TeamRun run, RunTask task)
+    public static string Builder(TeamRun run, RunTask task, bool edited = false)
     {
         var b = new StringBuilder();
         b.AppendLine(CultureInfo.InvariantCulture, $"You are a builder in a Termilly agent team (\"{run.Team.Name}\"). The team's goal: {run.Goal}");
@@ -57,14 +78,14 @@ internal static class TeamBriefs
         }
         AppendPlanned(b, run, task);
         AppendHistory(b, task);
-        b.AppendLine(CultureInfo.InvariantCulture, $"You work in this folder, a worktree on branch {task.Branch}. Change only what the task needs, with tests, and commit your work.");
+        b.AppendLine(CultureInfo.InvariantCulture, $"You work in this folder, a worktree on branch {task.Branch}. {(edited ? "Commit your work." : "Change only what the task needs, with tests, and commit your work.")}");
         b.AppendLine("When it's done, call report_task with state done, the commit hash and a summary: what you changed, in a sentence or two the user reads before accepting it. A Reviewer then checks that commit.");
         b.AppendLine("If you can't go on without a decision, call report_task with state blocked, your question, the answers you'd offer as choices (each a whole sentence the user can pick without the question's text, not a letter) and the one you recommend, then wait: the answer is typed here.");
         b.Append(CultureInfo.InvariantCulture, $"If it can't be done, report_task with state failed and why. Report with {Tools}; don't merge or push.");
         return b.ToString();
     }
 
-    public static string Reviewer(TeamRun run, RunTask task)
+    public static string Reviewer(TeamRun run, RunTask task, bool edited = false)
     {
         var b = new StringBuilder();
         b.AppendLine(CultureInfo.InvariantCulture, $"You are the Reviewer in a Termilly agent team (\"{run.Team.Name}\"). The team's goal: {run.Goal}");
@@ -78,12 +99,12 @@ internal static class TeamBriefs
         {
             b.AppendLine(CultureInfo.InvariantCulture, $"Your last review found the following; check each one is fixed: {task.Findings}");
         }
-        b.AppendLine("Read the change (git diff against the branch it started from, git log) and run its tests if you can. Change nothing.");
+        b.AppendLine(edited ? "Change nothing." : "Read the change (git diff against the branch it started from, git log) and run its tests if you can. Change nothing.");
         b.Append(CultureInfo.InvariantCulture, $"Then call review_task with the commit, approve or send_back, and your findings (what must change, in short lines). Use {Tools}.");
         return b.ToString();
     }
 
-    public static string Designer(TeamRun run, RunTask task)
+    public static string Designer(TeamRun run, RunTask task, bool edited = false)
     {
         var b = new StringBuilder();
         b.AppendLine(CultureInfo.InvariantCulture, $"You are the Designer in a Termilly agent team (\"{run.Team.Name}\"). The team's goal: {run.Goal}");
@@ -94,7 +115,9 @@ internal static class TeamBriefs
         }
         AppendPlanned(b, run, task);
         AppendHistory(b, task);
-        b.AppendLine(CultureInfo.InvariantCulture, $"Make three different mock-ups as HTML files in this folder (a worktree on branch {task.Branch}), commit them, and report_task with state done, the commit, and a summary naming the three files.");
+        b.AppendLine(FormattableString.Invariant(edited
+            ? (FormattableString)$"You work in this folder, a worktree on branch {task.Branch}. Commit your mock-ups, and report_task with state done, the commit, and a summary naming the files."
+            : $"Make three different mock-ups as HTML files in this folder (a worktree on branch {task.Branch}), commit them, and report_task with state done, the commit, and a summary naming the three files."));
         b.Append(CultureInfo.InvariantCulture, $"The user picks one; the builders follow it. Report with {Tools}.");
         return b.ToString();
     }

@@ -100,8 +100,7 @@ internal sealed partial class TeamEngine
             }
             member.Session = null;
             member.Cost = 0; // a fresh session's cost starts at nothing
-            var brief = role == TeamRoles.Designer ? TeamBriefs.Designer(run, task) : TeamBriefs.Builder(run, task);
-            Launch(run, member, task.Folder, brief);
+            Launch(run, member, task.Folder, TeamBriefs.For(run, member, task));
         }
     }
 
@@ -191,7 +190,7 @@ internal sealed partial class TeamEngine
         {
             var task = member.Task is { } n ? run.Tasks.FirstOrDefault(t => t.Number == n) : null;
             // With no session to resume, a new one needs its brief first.
-            var brief = $"{BriefFor(run, member, task)}\n\n{text}";
+            var brief = $"{TeamBriefs.For(run, member, task)}\n\n{text}";
             Open(run, member, task?.Folder ?? run.Folder, prompt: member.Session is null ? brief : text, brief);
             return;
         }
@@ -205,15 +204,6 @@ internal sealed partial class TeamEngine
             run.Pending.Add(new PendingLine(member.Id, text));
         }
     }
-
-    /// <summary>What a member is told when it starts on what it has now.</summary>
-    private static string BriefFor(TeamRun run, RunMember member, RunTask? task) => (member.Role, task) switch
-    {
-        (TeamRoles.Reviewer, { } t) => TeamBriefs.Reviewer(run, t),
-        (TeamRoles.Designer, { } t) => TeamBriefs.Designer(run, t),
-        (TeamRoles.Builder, { } t) => TeamBriefs.Builder(run, t),
-        _ => TeamBriefs.Orchestrator(run),
-    };
 
     /// <summary>The next task in review gets a fresh Reviewer in its folder, read-only; with no Reviewer it's approved.</summary>
     private void StartReview(TeamRun run)
@@ -243,7 +233,7 @@ internal sealed partial class TeamEngine
         reviewer.Session = null;
         reviewer.Cost = 0;
         Say(run, TeamParties.Termilly, reviewer.Id, MessageKinds.Review, $"Review #{task.Number}");
-        Launch(run, reviewer, task.Folder ?? run.Folder, TeamBriefs.Reviewer(run, task));
+        Launch(run, reviewer, task.Folder ?? run.Folder, TeamBriefs.For(run, reviewer, task));
     }
 
     /// <summary>

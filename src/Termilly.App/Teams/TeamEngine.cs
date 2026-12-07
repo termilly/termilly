@@ -102,7 +102,7 @@ internal sealed partial class TeamEngine(
             if (Find(run, TeamRoles.Orchestrator) is { } orchestrator)
             {
                 Say(run, TeamParties.You, orchestrator.Id, MessageKinds.Task, run.Goal);
-                Launch(run, orchestrator, run.Folder, TeamBriefs.Orchestrator(run));
+                Launch(run, orchestrator, run.Folder, TeamBriefs.For(run, orchestrator, null));
             }
             else
             {
