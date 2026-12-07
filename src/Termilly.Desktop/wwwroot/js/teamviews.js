@@ -6,7 +6,7 @@
 import { escapeHtml, badgeHtml, BADGE_SIZE, ICONS } from './ui.js';
 import { TEAM_ROLE, TEAM_TASK_STATE, MEMBER_STATE, TEAM_MESSAGE, TEAM_PARTY, TEAM_AGENT, AGENT_KIND, PROFILE_ICON, RUN_STATE, TEAM_ACTION } from './constants.js';
 import { places, routes, trip, hubOf, PLACE } from './teammap.js';
-import { afterText } from './teamwho.js';
+import { afterText, isReview } from './teamwho.js';
 import { patchHtml } from './patchdom.js';
 import { TEAM_ICON } from './teamicon.js';
 
@@ -222,9 +222,9 @@ export function drawLine(el, run) {
     const cards = tasks.map(t => {
       // A specialist's task has no member on it before it starts and once it's in: the plan's assignee is named all the same.
       const member = run.members.find(m => m.id === t.member) ?? run.members.find(m => m.specialist && m.name === t.who);
-      const waits = t.after.length && t.state === TEAM_TASK_STATE.planned ? `<span class="tm-wait">${afterText(t)}</span>` : '';
+      const reviews = isReview(t) && t.state === TEAM_TASK_STATE.planned ? `<span class="tm-task-after">${afterText(t)}</span>` : '';
       return `<div class="tm-task s-${t.state}"><div class="tm-task-title"><span class="tm-tnum">#${t.number}</span> ${escapeHtml(t.title)}</div>
-        <div class="tm-task-who">${member ? `${agentBadge(member.agent)} ${escapeHtml(member.name)}` : escapeHtml(stateWord(t.state))}${waits}</div></div>`;
+        <div class="tm-task-who">${member ? `${agentBadge(member.agent)} ${escapeHtml(member.name)}` : escapeHtml(stateWord(t.state))}${reviews}</div></div>`;
     }).join('');
     return `<div class="tm-col"><div class="tm-col-head">${stage.name} <span class="tm-count">${tasks.length}</span></div>${cards}</div>`;
   }).join('');

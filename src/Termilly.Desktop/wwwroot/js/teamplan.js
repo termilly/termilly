@@ -227,7 +227,7 @@ const footHtml = (id, draft, change) => `<div class="tm-plan-foot">${change ? ch
     <button class="btn tm-abort" data-tm="${TEAM_ACTION.abort}">Abort</button><button class="btn primary" data-tm="${TEAM_ACTION.approve}">Approve the plan</button></div>`;
 
 /** The plan's tasks as rows, for the card over the run's Map and Line. @param {import('./teamstate.js').TeamRun} run */
-export const planRowsHtml = run => run.tasks.map(t => `<div class="tm-plan-task"><span class="tm-tnum">#${t.number}</span><span class="tm-plan-title">${escapeHtml(t.title)}</span>${t.after.length ? `<span class="tm-wait">${afterText(t)}</span>` : ''}${doerHtml(run, t)}</div>`).join('');
+export const planRowsHtml = run => run.tasks.map(t => `<div class="tm-plan-task"><span class="tm-tnum">#${t.number}</span><span class="tm-plan-title">${escapeHtml(t.title)}</span>${t.after.length ? `<span class="tm-task-after">${afterText(t)}</span>` : ''}${doerHtml(run, t)}</div>`).join('');
 
 /**
  * The plan as the notification center's card shows it: in short, so a long plan takes no more room; its tasks unfold

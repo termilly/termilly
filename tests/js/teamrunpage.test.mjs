@@ -58,12 +58,13 @@ const clickOn = data => {
 test('the Line has a column for each stage with its count, and a card for each task with who has it', () => {
   const el = part();
   drawLine(el, runOf('line', {
-    tasks: [task(1, 'landed', { member: 'b1' }), task(2, 'working', { member: 'b1' }), task(3, 'planned', { after: [2] }), task(4, 'review'), task(5, 'approved')],
+    tasks: [task(1, 'landed', { member: 'b1' }), task(2, 'working', { member: 'b1' }), task(3, 'planned', { after: [2] }), task(6, 'planned', { role: 'reviewer', after: [2] }), task(4, 'review'), task(5, 'approved')],
   }));
   const columns = [...el.html.matchAll(/tm-col-head">(.*?) <span class="tm-count">(\d+)</g)].map(m => `${m[1]} ${m[2]}`);
-  assert.deepEqual(columns, ['Planned 1', 'Building 1', 'In review 1', 'Ready to accept 1', 'Accepted 1']);
+  assert.deepEqual(columns, ['Planned 2', 'Building 1', 'In review 1', 'Ready to accept 1', 'Accepted 1']);
   assert.match(el.html, /<div class="tm-task s-working"><div class="tm-task-title"><span class="tm-tnum">#2<\/span> Task &lt;2&gt;<\/div>\s*<div class="tm-task-who">.*?Builder 1<\/div>/s);
-  assert.match(el.html, /s-planned[^]*?Planned<span class="tm-wait">[^<]*#2/);
+  assert.doesNotMatch(el.html, /after #/, 'no card says what it waits for');
+  assert.match(el.html, /Planned<span class="tm-task-after">reviews #2</, 'a review says what it reviews');
 });
 
 const LONG = `Do all of it\n${'and every part of it '.repeat(30)}the very end`;
