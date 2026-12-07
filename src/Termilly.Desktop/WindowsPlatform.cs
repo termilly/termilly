@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.IO;
 using Termilly.Desktop.Messaging;
 using Termilly.Desktop.Platform;
+using Termilly.Desktop.Services;
 using Termilly.Desktop.Features;
 
 namespace Termilly.Desktop;
@@ -131,6 +132,29 @@ internal sealed class WindowsPlatform(MainWindow window) :
     }
 
     private static readonly string MarkdownFilter = NotepadFiles.WindowsFilter([NotepadFiles.Markdown]);
+
+    public Task<string?> PickRoleToOpenAsync()
+    {
+        var dialog = new Microsoft.Win32.OpenFileDialog { Title = "Import instructions", Filter = MarkdownFilter };
+        return Task.FromResult(dialog.ShowDialog(window) == true ? dialog.FileName : null);
+    }
+
+    public Task<string?> PickRoleToSaveAsync(string fileName, string? folder)
+    {
+        var dialog = new Microsoft.Win32.SaveFileDialog
+        {
+            Title = "Export instructions",
+            FileName = fileName,
+            Filter = MarkdownFilter,
+            DefaultExt = MediaTypes.Extensions.Markdown,
+            OverwritePrompt = true,
+        };
+        if (folder is not null)
+        {
+            dialog.InitialDirectory = folder;
+        }
+        return Task.FromResult(dialog.ShowDialog(window) == true ? dialog.FileName : null);
+    }
 
     public Task<IReadOnlyList<string>> PickSchemesToOpenAsync()
     {

@@ -5,6 +5,7 @@
 
 import { escapeHtml, ICONS } from './ui.js';
 import { teams } from './teamstate.js';
+import { roleFileButtons, modelOfferHtml } from './teamrolefiles.js';
 import { specialistChip, specialistEditorHtml } from './teamspecialist.js';
 
 /** @typedef {import('./teamstate.js').TeamMemberSpec} TeamMemberSpec */
@@ -106,7 +107,8 @@ export function editorHtml(m, row) {
   const text = state === STATE.ours ? texts.current.text : m.instructions ?? '';
   const role = m.role.charAt(0).toUpperCase() + m.role.slice(1);
   return `<div class="tm-editor" data-row="${row}"><div class="tm-ed-head"><b>${escapeHtml(role)}</b>${chipHtml(state)}
-    <button class="btn small" data-tm-reset data-tm-reset-head${state === STATE.ours ? ' hidden' : ''}>${ICONS.reset}Reset to default</button></div>
+    ${roleFileButtons()}<button class="btn small" data-tm-reset data-tm-reset-head${state === STATE.ours ? ' hidden' : ''}>${ICONS.reset}Reset to default</button></div>
+    ${modelOfferHtml(m)}
     ${state === STATE.changed ? noticeHtml(m, texts) : ''}
     <textarea class="field tm-text tm-instructions" aria-label="Instructions" rows="${Math.max(MIN_LINES, text.split('\n').length + 1)}" spellcheck="false">
 ${escapeHtml(text)}</textarea>

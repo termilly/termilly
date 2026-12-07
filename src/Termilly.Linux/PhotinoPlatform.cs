@@ -151,6 +151,22 @@ internal abstract class PhotinoPlatform(Action<string> send, string? startFolder
             : (await _window.ShowOpenFileAsync("Markdown file for the goal", Home, false,
                 PhotinoTypes([NotepadFiles.Markdown])).ConfigureAwait(false))?.FirstOrDefault();
 
+    public async Task<string?> PickRoleToOpenAsync() =>
+        _window is null
+            ? null
+            : (await _window.ShowOpenFileAsync("Import instructions", Home, false,
+                PhotinoTypes([NotepadFiles.Markdown])).ConfigureAwait(false))?.FirstOrDefault();
+
+    public async Task<string?> PickRoleToSaveAsync(string fileName, string? folder)
+    {
+        if (_window is null)
+        {
+            return null;
+        }
+        var path = await _window.ShowSaveFileAsync("Export instructions", Path.Combine(folder ?? Home, fileName), PhotinoTypes([NotepadFiles.Markdown])).ConfigureAwait(false);
+        return string.IsNullOrEmpty(path) ? null : path;
+    }
+
     /// <summary>File types as Photino's dialogs take them: a name and its patterns.</summary>
     private static (string Name, string[] Extensions)[] PhotinoTypes(IReadOnlyList<FileType> types) =>
         [.. types.Select(t => (t.Name, t.Patterns.ToArray()))];
