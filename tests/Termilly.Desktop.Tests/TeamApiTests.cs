@@ -81,7 +81,7 @@ public sealed class TeamApiTests
     public TeamApiTests()
     {
         var quiet = new Quiet();
-        _engine = new TeamEngine(new Teams(), new Runs(), new NoTerminals(), new Git(), quiet, quiet, TimeProvider.System, null!, quiet, new Files());
+        _engine = new TeamEngine(new Teams(), new Runs(), new NoTerminals(), new Git(), quiet, quiet, TimeProvider.System, null!, quiet, new Files(), TeamDefaults.Ours);
         _api = new TeamApi(_engine);
         _run = _engine.Start(new RunStart(BuiltInTeams.FullId, "Export pages", "D:/repo", "", "", false, null));
         _engine.MemberOpened(_run.Id, "orchestrator", "p1");

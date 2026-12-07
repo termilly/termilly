@@ -24,7 +24,7 @@ internal sealed record RunStart(
 /// </summary>
 internal sealed partial class TeamEngine(
     ITeamDefinitions teams, ITeamRuns runs, ITeamTerminals terminals, ITeamGit git, ITeamView view, ITeamTodo todo, TimeProvider clock,
-    ITeamFinish finish, ITeamBackgroundWork background, ITeamFiles files)
+    ITeamFinish finish, ITeamBackgroundWork background, ITeamFiles files, TeamDefaults defaults)
 {
     /// <summary>
     /// A builder whose turn ended while a background command ran is woken when it ends; one still quiet this long after
@@ -102,7 +102,7 @@ internal sealed partial class TeamEngine(
             if (Find(run, TeamRoles.Orchestrator) is { } orchestrator)
             {
                 Say(run, TeamParties.You, orchestrator.Id, MessageKinds.Task, run.Goal);
-                Launch(run, orchestrator, run.Folder, TeamBriefs.Orchestrator(run));
+                Launch(run, orchestrator, run.Folder, TeamBriefs.For(defaults, run, orchestrator, null));
             }
             else
             {
