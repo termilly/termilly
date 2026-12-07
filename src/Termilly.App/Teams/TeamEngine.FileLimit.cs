@@ -17,6 +17,8 @@ internal sealed partial class TeamEngine
         {
             return null;
         }
+        // What accepting it would change: a change another accepted task already put in the team branch isn't counted,
+        // it was reviewed and accepted there.
         var outside = limit.Outside(ChangedBy(run, task, commit));
         if (outside.Count == 0)
         {
@@ -31,8 +33,7 @@ internal sealed partial class TeamEngine
     {
         try
         {
-            var start = task.StartCommit ?? throw new TeamRuleException("Termilly doesn't know where your task started, so it can't check your files: report_task failed, and say so.");
-            return git.ChangedPaths(task.Folder!, new TaskSpan(run.TeamBranch, task.Branch!, start, commit));
+            return git.ChangedPaths(task.Folder!, run.TeamBranch, commit);
         }
         catch (Exception e) when (e is IOException or ProcessTimeoutException or ProgramMissingException)
         {

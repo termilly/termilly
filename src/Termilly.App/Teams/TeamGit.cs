@@ -32,13 +32,6 @@ internal sealed partial class TeamGit(LocalGit git, IProcessRunner runner) : ITe
     private const string WorktreeBranchLine = "branch ";
     private const string NoCommits = "0";
     private const string KeepChanges = "--keep";
-    private const string FirstParent = "--first-parent";
-    private const string WalkReflog = "--walk-reflogs";
-    /// <summary>A reflog entry: the commit, a tab, and what moved the branch there.</summary>
-    private const string HashAndAction = "--format=%H%x09%gs";
-    private const string NoCommitId = "--no-commit-id";
-    /// <summary>The reflog's words for a commit made on the branch itself.</summary>
-    private static readonly string[] MadeBy = ["commit", "cherry-pick", "revert"];
     private const string NoRenames = "--no-renames";
     private const string FromTheTop = "--no-relative";
     private const string AllSubmodules = "--ignore-submodules=none";
@@ -83,55 +76,13 @@ internal sealed partial class TeamGit(LocalGit git, IProcessRunner runner) : ITe
         return new TaskWork(from, commits, ChangeCount.Of(files), [.. files.Take(TaskWork.MostFiles)]);
     }
 
-    public string HeadOf(string folder) => git.Text(folder, GitCommands.RevParse, Head);
-
-    public IReadOnlyList<string> ChangedPaths(string folder, TaskSpan span)
+    public IReadOnlyList<string> ChangedPaths(string folder, string teamBranch, string commit)
     {
-        var sinceStart = Differing(folder, span.Start, span.Commit);
-        var own = MadeOn(folder, span.Branch);
-        var sinceTeam = Differing(folder, TeamWorkIn(folder, span), span.Commit);
-        // What differs from the team branch's work it has always counts (undoing that work is a change too). So does what
-        // its own commits changed since its start, though the team branch has it as well (another task landed it).
-        return [.. sinceTeam.Union(sinceStart.Where(own.Contains))];
-    }
-
-    private HashSet<string> Differing(string folder, string from, string to) =>
+        var from = git.Text(folder, GitCommands.MergeBase, BranchRef + teamBranch, commit);
         // Your git settings must not hide a path: no rename pairing, submodules counted, paths from the top.
-        Paths(git.Whole(folder, TeamDiff.Diff, GitCommands.NameOnly, GitCommands.Options.NulTerminated, NoRenames, FromTheTop, AllSubmodules, from, to, GitCommands.Options.Paths));
-
-    private static HashSet<string> Paths(string nulSeparated) =>
-        nulSeparated.Split('\0', StringSplitOptions.RemoveEmptyEntries).ToHashSet(StringComparer.Ordinal);
-
-    /// <summary>
-    /// The files touched by commits made on a branch, as its reflog tells them: history alone can't say once another
-    /// task has taken one in. Merges, and what a merge or rebase brought, aren't among them.
-    /// </summary>
-    private HashSet<string> MadeOn(string folder, string branch)
-    {
-        var log = Lines(git.Whole(folder, GitCommands.Log, WalkReflog, HashAndAction, BranchRef + branch, GitCommands.Options.Paths));
-        if (log.Length == 0)
-        {
-            throw new IOException($"git keeps no reflog of {branch} (core.logAllRefUpdates).");
-        }
-        return log.Select(line => line.Split('\t', 2))
-            .Where(entry => MadeBy.Any(action => entry[1].StartsWith(action, StringComparison.Ordinal)))
-            .SelectMany(entry => Paths(git.Whole(folder, GitCommands.DiffTree, GitCommands.Recursive, GitCommands.Options.NulTerminated, GitCommands.NameOnly, NoRenames, NoCommitId, entry[0])))
-            .ToHashSet(StringComparer.Ordinal);
+        return git.Whole(folder, TeamDiff.Diff, GitCommands.NameOnly, GitCommands.Options.NulTerminated, NoRenames, FromTheTop, AllSubmodules, from, commit, GitCommands.Options.Paths)
+            .Split('\0', StringSplitOptions.RemoveEmptyEntries);
     }
-
-    /// <summary>
-    /// The newest the team branch itself got to since the task started that the commit has (the task merged or rebased
-    /// onto it); else its start.
-    /// </summary>
-    private string TeamWorkIn(string folder, TaskSpan span)
-    {
-        // One list of what the commit has, not a question per commit: git failing must never read as "not in it".
-        var has = Lines(git.Whole(folder, RevList, span.Start + GitCommands.Range + span.Commit)).ToHashSet(StringComparer.Ordinal);
-        return Lines(git.Whole(folder, RevList, FirstParent, span.Start + GitCommands.Range + BranchRef + span.TeamBranch))
-            .FirstOrDefault(has.Contains) ?? span.Start;
-    }
-
-    private static string[] Lines(string output) => output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
 
     public bool HasCommit(string folder, string commit, string older)
     {

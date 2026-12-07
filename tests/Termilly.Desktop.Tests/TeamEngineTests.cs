@@ -108,12 +108,9 @@ public sealed partial class TeamEngineTests
             }
             MadeBranches.Add($"{branch} at {at}");
         }
-        /// <summary>Where a task's worktree is when it's made.</summary>
-        public string Head { get; set; } = "start1";
-        public string HeadOf(string folder) => Head;
-        /// <summary>The files changed from a task's start to the commit it reports; unset: none.</summary>
-        public Func<string, string, IReadOnlyList<string>> Changed { get; set; } = (_, _) => [];
-        public IReadOnlyList<string> ChangedPaths(string folder, TaskSpan span) => Changed(span.Start, span.Commit);
+        /// <summary>The files a reported commit changes, by its hash; unset: none.</summary>
+        public Func<string, IReadOnlyList<string>> Changed { get; set; } = _ => [];
+        public IReadOnlyList<string> ChangedPaths(string folder, string teamBranch, string commit) => Changed(commit);
         /// <summary>Hashes are commits on the branch (a fake full id: the given one doubled); anything else isn't.</summary>
         public string? CommitOnBranch(string folder, string branch, string given) => given.All(Uri.IsHexDigit) && given.Length >= 7 ? given : null;
         public Task<LandOutcome> LandAsync(string landingFolder, string commit, string message, string check)

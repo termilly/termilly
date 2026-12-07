@@ -53,8 +53,6 @@ internal sealed record RunTask
     /// <summary>Its worktree, made when it starts.</summary>
     public string? Folder { get; set; }
     public string? Branch { get; set; }
-    /// <summary>The commit its branch started at: what a file limit is checked from.</summary>
-    public string? StartCommit { get; set; }
     /// <summary>The commit its builder reported; a review and a landing are tied to it.</summary>
     public string? Commit { get; set; }
     public string? Summary { get; set; }

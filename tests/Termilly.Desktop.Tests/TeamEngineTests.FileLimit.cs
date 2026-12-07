@@ -26,11 +26,8 @@ public sealed partial class TeamEngineTests
             Commit();
             Run("switch", "-q", "-c", "task");
             var real = new TeamGit(TestServices.Git, TestServices.Runner);
-            fake.Head = Run("rev-parse", "HEAD");
-            fake.Changed = (start, commit) => real.ChangedPaths(_root, new TaskSpan(LimitBranch, "task", start, commit));
+            fake.Changed = commit => real.ChangedPaths(_root, LimitBranch, commit);
         }
-
-        public string Folder => _root;
 
         public string Run(params string[] args) => TestServices.Git.Text(_root, args);
 
@@ -126,54 +123,25 @@ public sealed partial class TeamEngineTests
         Assert.Contains("zz.txt is outside", ReportDone(repo.Commit()));
     }
 
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public void Another_task_landing_an_earlier_commit_of_this_one_hides_nothing(bool mergedBack)
+    /// <summary>Another task's work lands on the team branch while this one is being done.</summary>
+    private static void LandMeanwhile(Repository repo)
     {
-        using var repo = new Repository(_git);
-        var run = Reporting("docs/**");
-        repo.Write("src/app.cs", "changed\n");
-        var early = repo.Commit();
         repo.Run("switch", "-q", LimitBranch);
-        repo.Run("merge", "-q", "--no-ff", "-m", "another task, with that commit in it", early);
+        repo.Write("src/other.cs", "landed meanwhile\n");
+        repo.Commit();
         repo.Run("switch", "-q", "task");
-        repo.Write("docs/guide.md", "better\n");
-        var head = repo.Commit();
-        if (mergedBack)
-        {
-            repo.Run("merge", "-q", "--no-edit", LimitBranch);
-            head = repo.Run("rev-parse", "HEAD");
-        }
-
-        Assert.Contains("src/app.cs is outside", ReportDone(head));
-        Assert.Equal(TeamTaskStates.Working, run.Tasks[0].State);
-
-        if (mergedBack)
-        {
-            repo.Run("reset", "-q", "--hard", "HEAD~1"); // out of the merge: on it, the start's version would undo the team's
-        }
-        repo.Write("src/app.cs", "code\n");
-        ReportDone(repo.Commit());
-        Assert.Equal(TeamTaskStates.InReview, run.Tasks[0].State);
     }
 
     [Fact]
-    public void Resolving_a_merge_with_the_start_version_undoes_the_teams_change_and_is_caught()
+    public void An_earlier_commit_outside_the_patterns_is_caught_after_a_later_one_inside_them()
     {
         using var repo = new Repository(_git);
-        var run = Reporting("docs/**");
-        repo.Write("src/app.cs", "the task's\n");
+        Reporting("docs/**");
+        repo.Write("src/app.cs", "changed\n");
         repo.Commit();
-        repo.Run("switch", "-q", LimitBranch);
-        repo.Write("src/app.cs", "the team's\n");
-        repo.Commit();
-        repo.Run("switch", "-q", "task");
-        repo.Run("merge", "-q", "--no-edit", "-X", "ours", LimitBranch);
-        repo.Write("src/app.cs", "code\n");
+        repo.Write("docs/guide.md", "better\n");
 
         Assert.Contains("src/app.cs is outside", ReportDone(repo.Commit()));
-        Assert.Equal(TeamTaskStates.Working, run.Tasks[0].State);
     }
 
     [Theory]
@@ -185,10 +153,7 @@ public sealed partial class TeamEngineTests
         var run = Reporting("docs/**");
         repo.Write("docs/guide.md", "better\n");
         repo.Commit();
-        repo.Run("switch", "-q", LimitBranch);
-        repo.Write("src/other.cs", "landed meanwhile\n");
-        repo.Commit();
-        repo.Run("switch", "-q", "task");
+        LandMeanwhile(repo);
         repo.Run(how, "-q", LimitBranch);
 
         ReportDone(repo.Run("rev-parse", "HEAD"));
@@ -196,32 +161,21 @@ public sealed partial class TeamEngineTests
         Assert.Equal(TeamTaskStates.InReview, run.Tasks[0].State);
     }
 
-    /// <summary>Real git, failing whenever it's asked what a commit has in its history.</summary>
-    private sealed class NoAncestry : IProcessRunner
-    {
-        public ProcessResult Run(ProcessRequest request) =>
-            request.Arguments.Contains("merge-base") || (request.Arguments.Contains("rev-list") && !request.Arguments.Contains("--first-parent"))
-                ? new ProcessResult(128, [], "fatal: bad object", false)
-                : TestServices.Runner.Run(request);
-
-        public Task<ProcessResult> RunAsync(ProcessRequest request, CancellationToken cancel = default) => Task.FromResult(Run(request));
-    }
-
     [Fact]
-    public void An_ancestry_error_refuses_the_report_with_no_review()
+    public void A_change_made_in_the_specialists_own_merge_commit_is_caught()
     {
         using var repo = new Repository(_git);
-        var run = Reporting("docs/**");
+        Reporting("docs/**");
         repo.Write("docs/guide.md", "better\n");
-        var head = repo.Commit();
-        var failing = new TeamGit(new LocalGit(new NoAncestry()), TestServices.Runner);
-        _git.Changed = (start, commit) => failing.ChangedPaths(repo.Folder, new TaskSpan(LimitBranch, "task", start, commit));
-        var opened = _terms.Opened.Count;
+        repo.Commit();
+        LandMeanwhile(repo);
+        repo.Run("merge", "-q", "--no-commit", LimitBranch);
+        repo.Write("src/app.cs", "slipped into the merge\n");
 
-        Assert.Throws<TeamRuleException>(() => ReportDone(head));
+        var answer = ReportDone(repo.Commit());
 
-        Assert.Equal(TeamTaskStates.Working, run.Tasks[0].State);
-        Assert.Equal(opened, _terms.Opened.Count);
+        Assert.Contains("src/app.cs is outside", answer);
+        Assert.DoesNotContain("src/other.cs", answer);
     }
 
     /// <summary>git whose list of files is cut off, though it ended well.</summary>
@@ -238,7 +192,7 @@ public sealed partial class TeamEngineTests
     {
         var run = Reporting("docs/**");
         var cut = new TeamGit(new LocalGit(new CutOff()), TestServices.Runner);
-        _git.Changed = (start, commit) => cut.ChangedPaths(".", new TaskSpan(LimitBranch, "task", start, commit));
+        _git.Changed = commit => cut.ChangedPaths(".", LimitBranch, commit);
 
         var refused = Assert.Throws<TeamRuleException>(() => ReportDone("3f9c2d1"));
 
@@ -250,7 +204,7 @@ public sealed partial class TeamEngineTests
     public void A_report_is_refused_when_git_cannot_list_the_files()
     {
         var run = Reporting("docs/**");
-        _git.Changed = (_, _) => throw new IOException("bad object");
+        _git.Changed = _ => throw new IOException("bad object");
 
         var refused = Assert.Throws<TeamRuleException>(() => ReportDone("3f9c2d1"));
 
@@ -261,7 +215,7 @@ public sealed partial class TeamEngineTests
     [Fact]
     public void A_specialist_without_patterns_is_not_checked_nor_told_of_a_limit()
     {
-        _git.Changed = (_, _) => throw new InvalidOperationException("checked");
+        _git.Changed = _ => throw new InvalidOperationException("checked");
         var run = Reporting();
 
         ReportDone("3f9c2d1");
@@ -273,7 +227,7 @@ public sealed partial class TeamEngineTests
     [Fact]
     public void A_Builder_is_not_checked()
     {
-        _git.Changed = (_, _) => throw new InvalidOperationException("checked");
+        _git.Changed = _ => throw new InvalidOperationException("checked");
         var docs = SpecialistSpec(Docs);
         _teams.Mine.Add(WithSpecialists(2, docs with { Specialist = docs.Specialist! with { Files = ["docs/**"] } }));
         var run = Start(OwnId);
