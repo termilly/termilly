@@ -19,7 +19,7 @@ import { abortRun } from './teamplanact.js';
 import { teamAsks } from './inbox.js';
 import { STATUS } from './inboxhistory.js';
 import { whoOf, teamAskKey, TEAM_OPEN, TEAM_SUMMARY } from './teamevents.js';
-import { ageHtml, dotHtml, teamFromHtml } from './inboxrows.js';
+import { ageHtml, teamFromHtml } from './inboxrows.js';
 import { DOT } from './inboxgroups.js';
 
 /** Open a run's page, or its Summary: buttons' actions besides TEAM_ACTION. */
@@ -102,7 +102,6 @@ export function teamAskEntries() {
     const at = Date.parse(item.at) || 0;
     const key = teamAskKey(run.id, item.id);
     const html = `<div class="inbox-row inbox-team-row${item.kind === TEAM_INBOX.question ? ' inbox-team-question' : ''}" data-key="${escapeHtml(key)}"><button class="inbox-item unread" data-team-act="${OPEN}" data-team-run="${escapeHtml(run.id)}" data-f="${escapeHtml(key)}:i">
-      ${dotHtml(DOT.ask)}
       <span class="inbox-text"><span class="inbox-title">${teamFromHtml(run.name, whoOf(run, item, nameOf))}${ageHtml(at)}</span>${detailHtml(run, item)}</span>
     </button>${planHtml(run, item)}<div class="inbox-answer inbox-team-tools">${toolsHtml(run, item)}</div></div>`;
     return { at, html, key, status: STATUS.needs, tabId: null, dot: DOT.ask, unread: true, waiting: true };

@@ -93,9 +93,10 @@
 .inbox-group.needs .inbox-group-fold .name { color: var(--attention); }
 .inbox-group.errors .inbox-group-fold .name { color: var(--danger-text); }
 .inbox-group.done .inbox-group-fold .name { color: var(--ok); }
-/* Done or Errors on its own tab: how many and its Clear, then the rows under their days. */
-.inbox-tabbar { display: flex; align-items: center; justify-content: flex-end; height: 28px; padding: 0 2px 0 8px; color: var(--muted); font-size: 12px; }
-.inbox-day { padding: 6px 8px 2px 28px; color: var(--faint); font-size: 10.5px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; }
+/* Done or Errors on its own tab: the rows under their days, the first day's line with their Clear, and more of what
+   each said than in All. */
+.inbox-history .inbox-detail { -webkit-line-clamp: 4; }
+.inbox-day { display: flex; align-items: center; justify-content: space-between; height: 26px; padding-left: 6px; color: var(--faint); font-size: 10.5px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; }
 /* Where a row is from, after its name: a terminal's workspace, or who in a run. It gives way to the name first and
    ends in "…", so it stays clear of the row's ×. A seen finish or error is dimmed. */
 .inbox-where { display: inline-flex; flex: 0 10 auto; align-items: center; gap: 5px; min-width: 0; color: var(--muted); font-size: 11.5px; font-weight: 400; white-space: nowrap; }
@@ -104,6 +105,7 @@
 .inbox-where:has(.ws-dot) { min-width: 8px; }
 .inbox-row.seen .inbox-item { opacity: .62; }
 .inbox-seen-note { color: var(--faint); font-size: 11px; }
+.inbox-day .inbox-group-clear { font-weight: 400; letter-spacing: 0; text-transform: none; }
 .inbox-group + .inbox-group { margin-top: 4px; }
 .inbox-group-head { display: flex; align-items: center; gap: 4px; height: 28px; }
 .inbox-group-fold { display: flex; flex: 1; align-items: center; gap: 6px; min-width: 0; height: 100%; padding: 0 6px 0 2px; border-radius: 6px; color: var(--text); font-size: 12.5px; font-weight: 700; text-align: left; white-space: nowrap; }
@@ -183,7 +185,7 @@
 .inbox-peek-ws { display: inline-flex; align-items: center; gap: 4px; color: var(--muted); font-size: 11.5px; white-space: nowrap; }
 .inbox-peek-ws .ws-dot { width: 7px; height: 7px; }
 .inbox-peek-says { display: -webkit-box; overflow: hidden; color: var(--text); font-size: 12.5px; line-height: 1.4; -webkit-line-clamp: 3; -webkit-box-orient: vertical; }
-/* A row's dot: waiting for the user, an error, finished or answered, a schedule's run, an update. */
+/* A dot on the edge tab, in its peek and on a failed schedule: waiting for the user, an error, finished or answered, a schedule's run, an update. */
 .inbox-dot { width: 8px; height: 8px; flex: none; margin-top: 6px; border-radius: 50%; background: var(--faint); }
 .inbox-dot.ask { background: var(--attention); box-shadow: 0 0 0 3px color-mix(in srgb, var(--attention) 18%, transparent); }
 .inbox-dot.err { background: var(--danger); }
@@ -191,11 +193,11 @@
 .inbox-dot.sched { background: var(--accent); }
 .inbox-dot.info { background: color-mix(in srgb, var(--accent) 55%, var(--faint)); }
 /* An entry's × sits by its first line: a waiting one has its answer under it. */
-.inbox-panel .inbox-clear { top: 6px; transform: none; }
+.inbox-panel .inbox-clear { top: 3px; right: 2px; transform: none; }
 /* An agent's question (js/questioncards.js): its title in full, then what it asks for. */
 .q-title { color: var(--text); font-size: 12.5px; line-height: 1.4; overflow-wrap: anywhere; }
 .inbox-item.unread .q-title { color: var(--text-strong); }
-.q-body { display: flex; flex-direction: column; gap: 6px; margin: 0 8px 8px 26px; }
+.q-body { display: flex; flex-direction: column; gap: 6px; margin: 0 6px 8px; }
 .q-body:empty { display: none; }
 .q-choices, .q-line { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .q-body .btn { height: 24px; padding: 0 10px; }
@@ -208,10 +210,10 @@
 .q-details { max-height: 180px; overflow-y: auto; padding: 6px 8px; border-radius: 6px; background: var(--hover); color: var(--muted); font-size: 12px; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; }
 .q-said { color: var(--muted); font-size: 12px; }
 .q-card.busy .q-body .btn { pointer-events: none; opacity: .6; }
-.inbox-answer { display: flex; gap: 6px; margin: 0 8px 8px 30px; }
+.inbox-answer { display: flex; gap: 6px; margin: 0 6px 8px; }
 .inbox-answer .btn { height: 24px; padding: 0 10px; }
 .inbox-reply { flex: 1; min-width: 0; height: 24px; font-size: 12px; }
-.inbox-fail { margin: -4px 8px 8px 30px; color: var(--danger-text); font-size: 11.5px; }
+.inbox-fail { margin: -4px 6px 8px; color: var(--danger-text); font-size: 11.5px; }
 
 .popover.inbox { width: 380px; padding: 0; }
 .inbox-head { display: flex; align-items: center; justify-content: space-between; padding: 10px 10px 8px 12px; }
@@ -230,7 +232,7 @@
 }
 .inbox-item:hover, .inbox-item:focus-visible { background: var(--hover); outline: none; }
 .inbox-item .inbox-state { margin-top: 4px; }
-.inbox-panel .inbox-item { gap: 9px; padding: 7px 26px 7px 8px; }
+.inbox-panel .inbox-item { gap: 9px; padding: 6px; }
 .inbox-text { display: flex; flex-direction: column; gap: 3px; min-width: 0; flex: 1; }
 .inbox-title { display: flex; align-items: center; gap: 6px; min-width: 0; font-size: 13px; }
 .inbox-title .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

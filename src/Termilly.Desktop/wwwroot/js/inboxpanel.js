@@ -34,7 +34,6 @@ const ACTION = Object.freeze({ clearAll: 'clearAll', close: 'close' });
 const ITEM = '.inbox-item';
 const ROW = '.inbox-row';
 const BOX = '[data-draft], [data-team-text]';
-const DETAIL = '.inbox-detail';
 const FEED = '.inbox-feed';
 /** How often the open panel is redrawn, so the ages move on. */
 const REDRAW_MS = 30 * SECOND_MS;
@@ -265,10 +264,13 @@ function cardAction(el) {
   if (reply) void sendAnswer(id, () => answerQuestion(id, reply), [answerKey(id), noteKey(id)]);
 }
 
-/** @param {HTMLElement} row */
+/**
+ * The note's own words, not the row's: those have lost their Markdown marks and links.
+ * @param {HTMLElement} row
+ */
 function preview(row) {
   const tab = state.tabs.get(row.dataset.pane ?? '');
-  if (tab) previewWaiting(tab, row.querySelector(DETAIL)?.textContent ?? '');
+  if (tab) previewWaiting(tab, allNotes().notes.find(n => n.key === row.dataset.key)?.detail ?? '');
 }
 
 /** @param {HTMLElement} el */

@@ -1,10 +1,10 @@
 /* Notifications, agent activity, subagents, cost, ports, the output viewer, replay, SSH reconnect and tmux. */
 
-/* An entry and its × (shown on hover), which clears it. */
+/* An entry and its × (shown on hover, in its age's place), which clears it. */
 .inbox-row { position: relative; }
-.inbox-row .inbox-item { padding-right: 28px; }
 .inbox-clear { position: absolute; top: 50%; right: 4px; transform: translateY(-50%); opacity: 0; }
 .inbox-row:hover .inbox-clear, .inbox-clear:focus-visible { opacity: 1; }
+.inbox-row:has(> .inbox-clear):hover .inbox-age, .inbox-row:has(> .inbox-clear:focus-visible) .inbox-age { visibility: hidden; }
 
 /* Agent activity line and stop button (js/agentline.js). */
 .agent-line { overflow: hidden; margin: -2px 0 3px 31px; padding-right: 8px; color: var(--muted); font-size: 11px; line-height: 15px; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }

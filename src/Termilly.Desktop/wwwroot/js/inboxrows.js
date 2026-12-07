@@ -1,6 +1,6 @@
 // @ts-check
-// The notification center's rows: a dot for what it is, where it's from (a terminal's badge, name and workspace, or a
-// team run and who in it), how old it is and what it says. What needs the user gets its answer under it (Allow, Deny,
+// The notification center's rows: where it's from (a terminal's badge, name and workspace, or a team run and who in
+// it), how old it is and what it says. Its tab or its group says what it is. What needs the user gets its answer under it (Allow, Deny,
 // a reply box, Preview), or Acknowledge when nothing is left to answer; a finish or an error its × and, once clicked,
 // dimmed. Agents' questions are js/questioncards.js, team runs' asks js/teaminbox.js.
 
@@ -13,6 +13,7 @@ import { DOT } from './inboxgroups.js';
 import { STATUS, isDimmed } from './inboxhistory.js';
 import { TEAM_OPEN, TEAM_SUMMARY } from './teamevents.js';
 import { iconHtml, TEAM_ICON } from './teamviews.js';
+import { plainWordsHtml } from './markdown.js';
 import { SECOND_MS, DAY_S, MINUTE_S, HOUR_S } from './util.js';
 
 /**
@@ -85,7 +86,7 @@ const terminalFromHtml = (tab, name, wsId) => (tab
 export const titleLineHtml = (tab, name, at) => `<span class="inbox-title">${terminalFromHtml(tab, name)}${ageHtml(at)}</span>`;
 
 /** @param {string} dot */
-export const dotHtml = dot => `<span class="inbox-dot ${dot}"></span>`;
+const dotHtml = dot => `<span class="inbox-dot ${dot}"></span>`;
 
 /** @param {string} key @param {string | undefined} fail */
 export const failHtml = (key, fail) => (fail ? `<div class="inbox-fail" data-fail="${escapeHtml(key)}">${escapeHtml(fail)}</div>` : '');
@@ -142,22 +143,21 @@ export function noteEntry(n, ctx) {
   const seen = dimmed ? ` <span class="inbox-seen-note">${n.watched ? SEEN.watched : SEEN.opened}</span>` : '';
   const below = needs && tab ? answerHtml(n, tab, ctx) : n.team && !needs ? ctx.teamExtra(n.team) : '';
   const html = `<div class="inbox-row${dimmed ? ' seen' : ''}" data-key="${escapeHtml(n.key)}"${tab ? ` data-pane="${tab.id}"` : ''}><button class="inbox-item${unread ? ' unread' : ''}"${opensHtml(n, tab)} data-opened="${escapeHtml(n.key)}" data-f="${escapeHtml(n.key)}:i">
-      ${dotHtml(dot)}
-      <span class="inbox-text"><span class="inbox-title">${from}${ageHtml(n.at)}</span><span class="inbox-detail">${escapeHtml(n.detail)}${seen}</span></span>
+      <span class="inbox-text"><span class="inbox-title">${from}${ageHtml(n.at)}</span><span class="inbox-detail">${plainWordsHtml(n.detail)}${seen}</span></span>
     </button>${needs ? '' : clearHtml(n.key)}${below}</div>`;
   return { at: n.at, html, key: n.key, status: n.status, tabId: n.tabId, dot, unread, waiting: needs };
 }
 
 /**
- * A schedule's run: a click opens its report.
+ * A schedule's run: a click opens its report. A failed one has a red dot: its group has both kinds.
  * @param {import('./inbox.js').ScheduleNote} n
  * @returns {import('./inboxgroups.js').Entry}
  */
 export function scheduleEntry(n) {
   const dot = n.failed ? DOT.error : DOT.schedule;
   const html = `<div class="inbox-row"><button class="inbox-item unread" data-run="${escapeHtml(n.id)}" data-f="${escapeHtml(n.id)}:i">
-    ${dotHtml(dot)}
-    <span class="inbox-text">${titleLineHtml(null, n.title, n.at)}<span class="inbox-detail">${escapeHtml(n.detail)}</span></span>
+    ${n.failed ? dotHtml(dot) : ''}
+    <span class="inbox-text">${titleLineHtml(null, n.title, n.at)}<span class="inbox-detail">${plainWordsHtml(n.detail)}</span></span>
   </button>${clearHtml(n.id)}</div>`;
   return { at: n.at, html, key: n.id, status: STATUS.schedule, tabId: null, dot, unread: true, waiting: false };
 }

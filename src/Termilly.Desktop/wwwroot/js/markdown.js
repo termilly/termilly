@@ -268,6 +268,15 @@ export function inlineHtml(text) {
   return s.replace(HELD, (whole, i) => held[Number(i)] ?? whole);
 }
 
+/** The "## " a heading's line starts with. */
+const HEADING_MARKS = /^ {0,3}#{1,6}[ \t]+/gm;
+
+/**
+ * The words alone, escaped: without the marks for headings, bold, code and links, where they aren't drawn.
+ * @param {string} text
+ */
+export const plainWordsHtml = text => inlineHtml(text.replace(HEADING_MARKS, '')).replace(/<[^>]*>/g, '');
+
 /**
  * Bare web addresses, as links.
  * @param {string} s

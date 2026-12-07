@@ -3,16 +3,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-// Just enough of a page for inboxgroups.js and what it imports to load.
-globalThis.window = { addEventListener() {}, external: { receiveMessage() {}, sendMessage() {} } };
-globalThis.document = {
-  documentElement: { dataset: {} }, hasFocus: () => true, addEventListener() {}, querySelector: () => null, querySelectorAll: () => [],
-  getElementById: () => null, createElement: () => ({ style: {}, classList: { add() {} }, setAttribute() {}, append() {} }),
-};
-globalThis.localStorage = { getItem: () => null, setItem() {} };
-globalThis.requestAnimationFrame = () => 0;
-globalThis.addEventListener = () => {};
-const { historyHtml } = await import('../../src/Termilly.Desktop/wwwroot/js/inboxgroups.js');
+// A page for inboxgroups.js, inboxrows.js and what they import, so it's loaded before them.
+import './domstub.mjs';
+
+const { noteEntry, scheduleEntry } = await import('../../src/Termilly.Desktop/wwwroot/js/inboxrows.js');
+const { historyHtml, groupHtml } = await import('../../src/Termilly.Desktop/wwwroot/js/inboxgroups.js');
 const { STATUS } = await import('../../src/Termilly.Desktop/wwwroot/js/inboxhistory.js');
 
 const NOW = Date.UTC(2026, 11, 5, 12);
@@ -24,4 +19,33 @@ test('Done and Errors keep their Clear but don\'t count their rows again: the ta
     assert.match(html, /data-clear-group=/);
     assert.doesNotMatch(html, /\b1 (finished|error)\b/);
   }
+});
+
+const DAY = 24 * 60 * 60 * 1000;
+const ctx = { draft: () => '', failure: () => undefined, busy: () => false, teamExtra: () => '' };
+const note = (detail, status = STATUS.done) => noteEntry({ key: 'n', tabId: null, status, detail, at: NOW, seen: false, watched: false, name: 'ends' }, ctx).html;
+const wordsOf = html => html.match(/<span class="inbox-detail">([^]*?)<\/span>/)?.[1];
+
+test('Clear sits on the first day\'s line, once', () => {
+  const html = historyHtml(STATUS.done, [row, { ...row, key: 'old', at: NOW - DAY }], NOW);
+  assert.equal(html.match(/data-clear-group=/g)?.length, 1);
+  assert.match(html, /<div class="inbox-day"><span>Today<\/span><button class="inbox-group-clear"/);
+  assert.match(html, /<div class="inbox-day"><span>Yesterday<\/span><\/div>/);
+});
+
+test('Done and Errors show more of what was said than All', () => {
+  assert.match(historyHtml(STATUS.done, [row], NOW), /^<div class="inbox-history">/);
+  assert.doesNotMatch(groupHtml({ status: STATUS.done, lead: '', name: 'Done', cls: 'done', rows: [row] }, false), /inbox-history/);
+});
+
+test('a row has no dot, its tab or its group says what it is; a failed schedule keeps its red one', () => {
+  for (const status of [STATUS.done, STATUS.error, STATUS.needs]) assert.doesNotMatch(note('Finished', status), /inbox-dot/);
+  const ran = { id: 's', title: 'Nightly: done', detail: 'ok', failed: false, at: NOW };
+  assert.doesNotMatch(scheduleEntry(ran).html, /inbox-dot/);
+  assert.match(scheduleEntry({ ...ran, failed: true }).html, /inbox-dot err/);
+});
+
+test('a row says its words without Markdown marks, and still escaped', () => {
+  assert.equal(wordsOf(note('## Done\nthe **Done** group in `a.js`, see [the page](https://x.test/a)')), 'Done\nthe Done group in a.js, see the page');
+  assert.equal(wordsOf(note('`<b>` & 2 * 3 * 4, snake_case_name')), '&lt;b&gt; &amp; 2 * 3 * 4, snake_case_name');
 });
