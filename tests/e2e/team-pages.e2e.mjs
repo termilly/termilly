@@ -89,8 +89,10 @@ after(async () => {
   await rm(`${repo}.worktrees`, { recursive: true, force: true }).catch(() => {});
 });
 
-step('while it plans the page is only the spinner, the goal in one line and two links', async () => {
-  await app.waitFor(`${PAGE} .tm-wait-line`, { text: 'Two files, each with a line of its own', ...WAIT });
+step('while it plans the page is only the spinner, what the Orchestrator does and two links', async () => {
+  await app.waitFor(`${PAGE} .tm-wait-spin`, WAIT);
+  await until(async () => (await theRun()).goalLine === 'Two files, each with a line of its own', 'the Orchestrator did not say the goal');
+  assert.ok(!(await app.text(`${PAGE} .tm-wait`)).includes('Two files'), 'the goal shows while it plans');
   assert.deepEqual(await showing(['.tm-wait-spin', '.tm-terms', '.tm-activity', '.tm-line', '.tm-canvas', '.tm-now']), [true, false, false, false, false, false]);
   await shots('planning');
 });

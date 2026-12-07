@@ -1,10 +1,11 @@
 // @ts-check
-// A run's page while the Orchestrator plans (research/mockups/team-pages, part 1 B): only a spinner, what the team
-// builds in one line once the Orchestrator has said it, and two links: the whole goal, and the Orchestrator's terminal,
-// which then fills the page. One is open at a time; what's open is kept per run until the plan comes.
+// A run's page while the Orchestrator plans (research/mockups/team-pages, part 1 B): only a spinner, what the
+// Orchestrator does now in one line, and two links: the whole goal, and the Orchestrator's terminal, which then fills the
+// page. One is open at a time; what's open is kept per run until the plan comes.
 
 import { escapeHtml } from './ui.js';
-import { TEAM_ROLE } from './constants.js';
+import { AGENT_STATE, TEAM_ROLE } from './constants.js';
+import { on, EVENTS } from './store.js';
 import { markdownHtml } from './markdown.js';
 import { patchHtml } from './patchdom.js';
 import { memberTab, showMember, teamSpace } from './teamterminals.js';
@@ -24,8 +25,23 @@ const MODE = Object.freeze({ planning: 'tm-planning-mode', terminal: 'with-termi
  */
 const views = new Map();
 
+/** The pages showing a run being planned, each with its body and the run. @type {Map<HTMLElement, { el: HTMLElement, run: TeamRun }>} */
+const drawn = new Map();
+
+/** The line with what the Orchestrator does now. */
+const LINE_CLASS = 'tm-wait-line';
+/** The agent's states that say something now: the line an ended turn left is past. @type {string[]} */
+const SAYS_NOW = [AGENT_STATE.working, AGENT_STATE.needsInput];
+
 /** @param {TeamRun} run */
 const orchestratorOf = run => run.members.find(m => m.role === TEAM_ROLE.orchestrator) ?? null;
+
+/** What the Orchestrator does now, as its terminal's activity line says it; empty when there's none. @param {TeamRun} run */
+function doingNow(run) {
+  const orchestrator = orchestratorOf(run);
+  const agent = orchestrator ? memberTab(run.id, orchestrator.id)?.agent : null;
+  return (agent && SAYS_NOW.includes(agent.state) && agent.line) || '';
+}
 
 /** @param {string | null} open */
 const linksHtml = open => `<div class="tm-wait-links"><button class="link-btn" data-tm="${PLANNING_ACT.goal}" aria-expanded="${open === PLANNING_ACT.goal}">${open === PLANNING_ACT.goal ? 'Hide the goal' : 'Show the whole goal'}</button>`
@@ -33,17 +49,17 @@ const linksHtml = open => `<div class="tm-wait-links"><button class="link-btn" d
 
 /**
  * The page's body while the run is planned.
- * @param {{ goal: string, goalLine?: string }} run
+ * @param {{ goal: string }} run
  * @param {string | null} open
+ * @param {string} [doing] what the Orchestrator does now
  */
-export function planningHtml(run, open) {
+export function planningHtml(run, open, doing = '') {
   if (open === PLANNING_ACT.terminal) {
     return `<div class="tm-wait-row" role="status"><span class="busy-spin"></span><b>${PLANNING}</b>${linksHtml(open)}</div>`;
   }
   const goal = open === PLANNING_ACT.goal;
-  const line = run.goalLine && !goal ? `<p class="tm-wait-line">${escapeHtml(run.goalLine)}</p>` : '';
   return `<div class="tm-wait-page"><div class="tm-wait${goal ? ' with-goal' : ''}"><div class="tm-wait-head" role="status"><span class="tm-wait-spin"></span><div class="tm-wait-text">${PLANNING}</div><div class="tm-wait-sub">${PLANNING_SUB}</div></div>
-    ${line}${linksHtml(open)}${goal ? `<div class="tm-wait-goal gh-md" tabindex="0">${markdownHtml(run.goal)}</div>` : ''}</div></div>`;
+    <p class="${LINE_CLASS}" title="${escapeHtml(doing)}">${escapeHtml(doing)}</p>${linksHtml(open)}${goal ? `<div class="tm-wait-goal gh-md" tabindex="0">${markdownHtml(run.goal)}</div>` : ''}</div></div>`;
 }
 
 /**
@@ -74,7 +90,8 @@ export function drawPlanning(main, el, run) {
   const terminal = open === PLANNING_ACT.terminal;
   main.classList.add(MODE.planning);
   main.classList.toggle(MODE.terminal, terminal);
-  patchHtml(el, planningHtml(run, open));
+  patchHtml(el, planningHtml(run, open, doingNow(run)));
+  drawn.set(main, { el, run });
   // Asked for before its terminal was there (the run just started): shown once it is.
   const orchestrator = orchestratorOf(run);
   const tab = terminal && orchestrator ? memberTab(run.id, orchestrator.id) : null;
@@ -88,6 +105,7 @@ export function drawPlanning(main, el, run) {
  */
 export function leavePlanning(main, run) {
   main.classList.remove(MODE.planning, MODE.terminal);
+  drawn.delete(main);
   if (!views.has(run.id)) return;
   openPlanning(run, null);
   views.delete(run.id);
@@ -105,3 +123,17 @@ export function clickPlanning(run, what, redraw) {
   redraw();
   return true;
 }
+
+// Each step of the Orchestrator's agent: only the line changes.
+on(EVENTS.agent, (/** @type {Tab | undefined} */ tab) => {
+  for (const [main, { el, run }] of drawn) {
+    if (!el.isConnected) {
+      drawn.delete(main);
+      continue;
+    }
+    const line = tab?.team?.run === run.id ? /** @type {HTMLElement | null} */ (el.querySelector(`.${LINE_CLASS}`)) : null;
+    if (!line) continue;
+    line.textContent = doingNow(run);
+    line.title = line.textContent;
+  }
+});
