@@ -40,24 +40,42 @@ internal sealed partial class TeamEngine
             {
                 return;
             }
-            LandOutcome outcome;
-            try
-            {
-                // Under the gate, so against the very tip it merges into.
-                outcome = OutsideItsFiles(limit, landing, teamBranch, commit) is { } outside
-                    ? new LandOutcome(false, $"Not merged: {outside}", ForItsMember: true)
-                    : await git.LandAsync(landing, commit, message, check).ConfigureAwait(false);
-            }
-            catch (Exception e) when (e is IOException or ProcessTimeoutException or ProgramMissingException or InvalidOperationException)
-            {
-                outcome = new LandOutcome(false, $"Accepting it failed: {e.Message}", Stuck: true);
-            }
+            // Under the gate, so the limit is checked against the very tip it merges into.
+            var outcome = RefusedLanding(limit, landing, teamBranch, commit)
+                ?? await MergeAsync(landing, commit, message, check).ConfigureAwait(false);
             // Saved before the next landing may start.
             Change(runId, run => AfterLanding(run, TaskOf(run, number), outcome));
         }
         finally
         {
             gate.Release();
+        }
+    }
+
+    /// <summary>Why a commit isn't merged at all, its file limit looked at first; null: it may be. Nothing is touched yet, so never stuck.</summary>
+    private LandOutcome? RefusedLanding(FileLimit limit, string landing, string teamBranch, string commit)
+    {
+        try
+        {
+            return OutsideItsFiles(limit, landing, teamBranch, commit) is { } outside
+                ? new LandOutcome(false, $"Not merged: {outside}", ForItsMember: true)
+                : null;
+        }
+        catch (Exception e) when (e is IOException or ProcessTimeoutException or ProgramMissingException)
+        {
+            return new LandOutcome(false, $"Not merged: {e.Message}");
+        }
+    }
+
+    private async Task<LandOutcome> MergeAsync(string landing, string commit, string message, string check)
+    {
+        try
+        {
+            return await git.LandAsync(landing, commit, message, check).ConfigureAwait(false);
+        }
+        catch (Exception e) when (e is IOException or ProcessTimeoutException or ProgramMissingException or InvalidOperationException)
+        {
+            return new LandOutcome(false, $"Accepting it failed: {e.Message}", Stuck: true);
         }
     }
 

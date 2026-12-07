@@ -225,6 +225,28 @@ public sealed partial class TeamEngineTests
     }
 
     [Fact]
+    public async Task A_conflict_that_came_after_the_report_is_refused_without_a_stuck_team_branch()
+    {
+        using var repo = new Repository(_git);
+        var run = Reporting("docs/**");
+        repo.Write("docs/guide.md", "the task's\n");
+        var head = repo.Commit();
+        ReportDone(head);
+        _engine.MemberOpened(run.Id, "reviewer", "p-rev");
+        _engine.Review("p-rev", head, approve: true, "");
+        repo.Run("switch", "-q", LimitBranch);
+        repo.Write("docs/guide.md", "the team's\n");
+        repo.Commit();
+
+        await _engine.LandAsync(run.Id, 1);
+
+        Assert.Empty(_git.Landed);
+        Assert.DoesNotContain(run.Inbox, i => i.Kind == InboxKinds.Stuck);
+        Assert.Equal((RunStates.Running, TeamTaskStates.Working), (run.State, run.Tasks[0].State));
+        Assert.Contains("Rebase your branch onto the team branch", run.Tasks[0].Findings);
+    }
+
+    [Fact]
     public void A_commit_that_does_not_merge_is_refused_saying_why()
     {
         using var repo = new Repository(_git);
