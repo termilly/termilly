@@ -143,15 +143,15 @@ test('only a member with a terminal has the eye, a button that says whether it i
   assert.deepEqual(eyes, [['b1', 'true', 'Hide its terminal'], ['b2', 'false', 'Show its terminal']]);
 });
 
-test('drawn again, the Map keeps the eye with the keyboard and the messages on their way', () => {
-  const chip = {}, kept = /** @type {any[]} */ ([]);
-  let focused = 0;
-  const eye = { dataset: { member: 'b1' }, focus: () => { focused++; } };
+test('drawn again, the Map is patched where it is, not replaced, and its bars run by the clock', () => {
+  const bar = { startTime: 5 };
+  let replaced = false, patched = 0;
+  const map = { childNodes: [], appendChild: () => { patched++; }, ownerDocument: { createElement: () => ({ content: { childNodes: ['drawn'] } }) } };
   const el = /** @type {any} */ ({
-    innerHTML: '', querySelectorAll: () => [chip],
-    querySelector: (/** @type {string} */ s) => (s === '.tm-canvas' ? { append: (/** @type {any[]} */ ...n) => kept.push(...n) } : s === '.tm-node-eye:focus' || s === '.tm-node-eye[data-member="b1"]' ? eye : null),
+    set innerHTML(/** @type {string} */ _) { replaced = true; },
+    querySelectorAll: () => [{ getAnimations: () => [bar] }],
+    querySelector: (/** @type {string} */ s) => (s === '.tm-map' ? map : null),
   });
-  drawMap(el, /** @type {any} */ ({ id: 'r1', members: [member('b1', 'builder')], tasks: [], messages: [] }), { seen: 0, youAsked: '', hasTerminal: () => true });
-  assert.equal(focused, 1);
-  assert.deepEqual(kept, [chip]);
+  drawMap(el, /** @type {any} */ ({ id: 'r1', members: [member('b1', 'builder', 'working')], tasks: [], messages: [] }), { seen: 0, youAsked: '' });
+  assert.deepEqual([replaced, patched, bar.startTime], [false, 1, 0]);
 });

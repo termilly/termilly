@@ -532,6 +532,20 @@ step('a member\'s eye shows its terminal on the page and hides it; unfolded in t
   await app.screenshot('members-in-sidebar');
 });
 
+step('Tab, Enter and Space work a member\'s eye, which keeps the keyboard as the Map is drawn again', async () => {
+  if (process.platform !== 'linux') return;
+  const focused = () => app.eval(t => ({ eye: t.$('.team-page .tm-node-eye:focus')?.dataset.member ?? null, pressed: t.$('.team-page .tm-node-eye:focus')?.getAttribute('aria-pressed') ?? null }));
+  await app.eval(t => t.$('.team-page .tm-node-eye').focus());
+  await app.press('Tab', 'shift+Tab');
+  assert.deepEqual(await focused(), { eye: 'orchestrator', pressed: 'false' });
+  await app.press('Return');
+  await app.waitFor(`${PAGE} .tm-terms .pane`);
+  assert.deepEqual(await focused(), { eye: 'orchestrator', pressed: 'true' });
+  await app.press('space');
+  await app.waitFor(`${PAGE} .tm-terms .pane`, { gone: true });
+  assert.deepEqual(await focused(), { eye: 'orchestrator', pressed: 'false' });
+});
+
 step('the members\' line in the sidebar goes with the Tree lines switch, as a workspace\'s does', async () => {
   /** Turns Tree lines on or off and says whether the members' line shows. @param {boolean} on */
   const lineWith = on => app.eval(async (t, on) => {

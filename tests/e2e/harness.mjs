@@ -180,6 +180,8 @@ export async function startApp({ folder, gh = {}, agents = {}, env = {}, name = 
       key(selector, key, options = {}) { return this.eval((t, s, k, o) => { t.key(s, k, o); }, selector, key, options); },
       text(selector) { return this.eval((t, s) => t.text(s), selector); },
       waitFor(selector, options = {}) { return this.eval(async (t, s, o) => { await t.waitFor(s, o); return true; }, selector, options); },
+      /** Keys pressed for real, by their X names: a button is pressed by them, which key()'s events aren't. Linux only. */
+      press(...keys) { return run('python3', [path.join(import.meta.dirname, 'xkeys.py'), ...keys], { env: { ...appEnv, DISPLAY: display } }); },
       /** A picture of the screen for the report: evidence only, so one that can't be taken is noted, not a failure. */
       async screenshot(name = 'screenshot') {
         const file = path.join(artifacts, `${name.replace(/[^a-zA-Z0-9_-]/g, '-')}.png`);

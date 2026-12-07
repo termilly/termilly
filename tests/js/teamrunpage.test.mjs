@@ -30,6 +30,9 @@ const page = () => {
   const parts = /** @type {Record<string, any>} */ ({});
   const main = part();
   main.querySelector = (/** @type {string} */ s) => (parts[s] ??= part());
+  // As a page does: new markup in the main part makes new elements, and it holds only those.
+  Object.defineProperty(main, 'innerHTML', { set: () => { for (const s of Object.keys(parts)) delete parts[s]; } });
+  main.contains = (/** @type {any} */ node) => Object.values(parts).includes(node);
   return { main, terms: () => parts['.tm-terms'], asks: () => parts['.tm-asks'].html, view: () => parts['.tm-view'].html };
 };
 
