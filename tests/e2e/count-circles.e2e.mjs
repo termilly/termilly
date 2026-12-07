@@ -1,6 +1,6 @@
 // @ts-check
-// Covers: js/countcircles.js css/teams.css (.tm-need, .tm-done)
-// The numbers in the yellow Needs you and green Done circles sit in the middle, measured in the pixels the engine
+// Covers: js/countcircles.js css/teams.css (.tm-need, .tm-done, .tm-error)
+// The numbers in the yellow Needs you, green Done and red Errors circles sit in the middle, measured in the pixels the engine
 // draws: single and double digits, dark and light themes, two fonts, and both ways of reading the cap height (the
 // cap unit, and the canvas older WebKitGTK falls back on), up and down and across.
 import test from 'node:test';
@@ -10,7 +10,7 @@ import { makeRepo } from './repo.mjs';
 import { readPng } from './png.mjs';
 
 const COUNTS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0', '12', '40', '99'];
-const KINDS = ['needs', 'done'];
+const KINDS = ['needs', 'done', 'errors'];
 /** The board's backdrop: a colour nothing else on screen has, to find the board in the screenshot. */
 const BOARD = [255, 0, 255];
 const BOARD_CSS = 'rgb(255, 0, 255)';
@@ -33,7 +33,7 @@ const CAP_PATHS = ['engine', 'canvas'];
 /** The CSS unit the canvas path stands in for. */
 const CAP = 'cap';
 
-/** Puts every count, in both kinds, on a board in the window's corner; returns the circles' and the board's boxes. */
+/** Puts every count, in every kind, on a board in the window's corner; returns the circles' and the board's boxes. */
 const showBoard = (app, theme, font, capPath) => app.eval(async (t, id, counts, kinds, boardCss, themeName, fontName, path, capWord) => {
   const { applyCountCentre, countCircleHtml, COUNT_KIND } = await t.import('countcircles.js');
   const document = globalThis.document, frame = globalThis.requestAnimationFrame;
@@ -110,7 +110,7 @@ function inkOffset(picture, circle, origin, ratio) {
   return { x, y };
 }
 
-test('the numbers sit in the middle of the Needs you and Done circles, with and without the cap unit', async () => {
+test('the numbers sit in the middle of the Needs you, Done and Errors circles, with and without the cap unit', async () => {
   const repo = await makeRepo();
   let app, failed = true;
   try {
