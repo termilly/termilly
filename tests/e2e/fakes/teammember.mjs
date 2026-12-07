@@ -7,11 +7,14 @@ import { connect } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { writeFileSync, appendFileSync } from 'node:fs';
+import { writeFileSync, appendFileSync, existsSync } from 'node:fs';
 
 const pane = process.env.TERMILLY_PANE_ID ?? '';
 const pipe = process.env.TERMILLY_PIPE ?? '';
 const log = (/** @type {object} */ event) => process.env.E2E_AGENT_LOG && appendFileSync(process.env.E2E_AGENT_LOG, JSON.stringify({ team: true, pane, ...event }) + '\n');
+
+/** How often a held plan looks whether it may go on. */
+const HELD_CHECK_MS = 100;
 
 /** One line to Termilly's pipe, and its answer. @param {object} message */
 function send(message) {
@@ -60,7 +63,11 @@ function build(n, round) {
 async function turn(brief, first) {
   await working();
   if (/You are the Orchestrator/.test(brief) && first) {
-    await call('team_plan', { plan: [{ title: 'Write task one' }, { title: 'Write task two', after: [1] }], note: 'Two small tasks.' });
+    await call('team_goal_line', { summary: 'Two files, each with a line of its own' });
+    // A test looks at the planning page for as long as it needs: the plan comes once its file is there.
+    const held = /Plan once (\S+) exists/.exec(brief)?.[1];
+    while (held && !existsSync(held)) await new Promise(resolve => setTimeout(resolve, HELD_CHECK_MS));
+    await call('team_plan', { plan: [{ title: 'Write task one' }, { title: 'Write task two', after: [1] }], note: 'Two small tasks.', short: held ? 'One file, then the other. Nothing else changes.' : '' });
   } else if (/Every task is accepted/.test(brief)) {
     await call('team_done', { summary: 'Both tasks are done.' });
   } else if (/You are a builder/.test(brief) || /came back/.test(brief)) {

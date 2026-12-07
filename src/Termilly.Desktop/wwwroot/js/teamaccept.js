@@ -31,7 +31,7 @@ export const changesText = (c, between = ', ') => `${countOf(c.files, 'file')}${
 export const taskOf = (run, item) => run.tasks.find(t => t.number === item.task) ?? null;
 
 /** Whether the run has an Auto accept to turn on: it builds, and its team asks before accepting. @param {TeamRun} run */
-export const canAutoAccept = run => BUILDS.includes(run.state) && !run.summary && run.team.asks.land;
+export const canAutoAccept = run => BUILDS.includes(run.state) && !run.summary && !!run.team.asks?.land;
 
 /**
  * The Auto accept switch; a click does the other one.
