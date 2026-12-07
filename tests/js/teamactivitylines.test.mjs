@@ -161,3 +161,9 @@ test('an opened message stays open when a twin, or a text that looks alike to a 
     assert.deepEqual([...shortActivityHtml(later).matchAll(/>(Show|Hide)</g)].map(x => x[1]), ['Hide', 'Show'], id);
   }
 });
+
+test('an unknown kind named like an inherited property is still just unknown', () => {
+  for (const kind of ['toString', '__proto__', 'constructor']) {
+    assert.equal(read('b1', 'you', kind, 'First\nSecond'), 'Builder 1: First Show', kind);
+  }
+});

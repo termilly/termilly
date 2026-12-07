@@ -163,7 +163,7 @@ const READERS = Object.freeze({
 /** @param {TeamRun} run @param {TeamMessage} m @returns {Said} */
 function saidBy(run, m) {
   const who = nameOf(run, m.from);
-  return READERS[m.kind]?.(run, m, who) ?? { who, lead: '', body: m.text };
+  return (Object.hasOwn(READERS, m.kind) ? READERS[m.kind](run, m, who) : null) ?? { who, lead: '', body: m.text };
 }
 
 /** A message's first line, cut when it's too long to print, and whether that's all of it. @param {string} text */
