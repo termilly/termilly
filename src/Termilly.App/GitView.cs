@@ -32,7 +32,8 @@ internal sealed record GitCommitDetail(
 /// Which change of a file to show: its path (and its old path when renamed), the side (one of <see cref="DiffSides"/>)
 /// and, for a commit, its hash.
 /// </summary>
-internal sealed record GitDiffTarget(string Path, string? OldPath, string Side, string? Hash = null);
+/// <param name="Since">For a commit: the change since this one, not since its parent (a team task's whole branch).</param>
+internal sealed record GitDiffTarget(string Path, string? OldPath, string Side, string? Hash = null, string? Since = null);
 
 /// <summary>A Git window action's answer when it worked (a failure answers with git's error instead).</summary>
 /// <summary>An action done; <see cref="Kept"/> is the local history snapshot holding what it threw away, for its Undo.</summary>
@@ -125,7 +126,7 @@ internal static partial class GitView
                 break;
             case DiffSides.Commit:
                 hash = CheckHash(hash);
-                var parent = Parents(git, root, hash).FirstOrDefault();
+                var parent = target.Since is null ? Parents(git, root, hash).FirstOrDefault() : CheckHash(target.Since);
                 before = parent is null ? Blob.Missing : Object(git, root, GitCommands.Object(parent, from), maxBytes, keep);
                 after = Object(git, root, GitCommands.Object(hash, path), maxBytes, keep);
                 break;
@@ -276,12 +277,15 @@ internal static partial class GitView
         }
     }
 
-    public static GitCommitDetail Commit(string root, string hash, GitRunner git)
+    /// <param name="since">The files changed since this commit, not since the parent (a team task's whole branch).</param>
+    public static GitCommitDetail Commit(string root, string hash, GitRunner git, string? since = null)
     {
         hash = CheckHash(hash);
         var head = GitOutput.CommitHead(Text(git, root, GitCommands.Show, GitCommands.Options.SizeOnly, GitOutput.CommitFormat, GitCommands.Options.EndOfOptions, hash));
         // Against the first parent (a merge's changes as the branch received them); the first commit against nothing.
-        string[] range = head.Parents.Count > 0 ? [head.Parents[0], head.Hash] : ["--root", head.Hash];
+        var parent = head.Parents.Count > 0 ? head.Parents[0] : null;
+        var before = since is null ? parent : CheckHash(since);
+        string[] range = before is not null ? [before, head.Hash] : ["--root", head.Hash];
         var names = Encoding.UTF8.GetString(git.Run(root, [.. CommitNames, .. range]));
         var all = GitOutput.CommitFiles(names, "");
         if (all.Count > MostCommitFiles)

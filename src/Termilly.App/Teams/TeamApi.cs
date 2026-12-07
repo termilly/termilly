@@ -31,7 +31,8 @@ internal sealed class TeamApi(TeamEngine engine)
     private string Call(string method, string pane, JsonObject r) => method switch
     {
         ApiMethods.TeamBoard => engine.Board(pane),
-        ApiMethods.TeamPlan => engine.ProposePlan(pane, Plan(r), Text(r, ApiFields.Note), new PlanExtras(Lines(r, ApiFields.LeftOut), Questions(r))),
+        ApiMethods.TeamGoalLine => engine.SummarizeGoal(pane, Text(r, ApiFields.Summary)),
+        ApiMethods.TeamPlan => engine.ProposePlan(pane, Plan(r), Text(r, ApiFields.Note), new PlanExtras(Lines(r, ApiFields.LeftOut), Questions(r), Text(r, ApiFields.Short))),
         ApiMethods.TeamReport => engine.Report(pane, Text(r, ApiFields.Outcome), Text(r, ApiFields.Commit), Text(r, ApiFields.Summary), Text(r, ApiFields.Question), Lines(r, ApiFields.Choices), Text(r, ApiFields.Recommended)),
         ApiMethods.TeamAnswer => engine.AnswerBuilder(pane, Number(r), Text(r, ApiFields.Answer)),
         ApiMethods.TeamPass => engine.PassToYou(pane, Number(r), Text(r, ApiFields.Question), Lines(r, ApiFields.Choices), Text(r, ApiFields.Recommended)),

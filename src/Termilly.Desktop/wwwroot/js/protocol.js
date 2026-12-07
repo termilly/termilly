@@ -468,10 +468,10 @@ export const HOST = Object.freeze({
 /** @typedef {{ requestId?: string|null, remote?: string|null, root?: string|null, id?: string|null }} Page_gitviewBackupRestore */
 /** @typedef {{ requestId?: string|null, remote?: string|null, root?: string|null }} Page_gitviewBackups */
 /** @typedef {{ requestId?: string|null, remote?: string|null, root?: string|null }} Page_gitviewBranches */
-/** @typedef {{ requestId?: string|null, remote?: string|null, root?: string|null, hash?: string|null }} Page_gitviewCommit */
+/** @typedef {{ requestId?: string|null, remote?: string|null, root?: string|null, hash?: string|null, since?: string|null }} Page_gitviewCommit */
 /** @typedef {{ requestId?: string|null, remote?: string|null, root?: string|null, message?: string|null, all?: boolean }} Page_gitviewCommitCreate */
 /** @typedef {{ requestId?: string|null, remote?: string|null, root?: string|null, path?: string|null }} Page_gitviewConflict */
-/** @typedef {{ requestId?: string|null, remote?: string|null, root?: string|null, path?: string|null, oldPath?: string|null, side?: string|null, hash?: string|null }} Page_gitviewDiff */
+/** @typedef {{ requestId?: string|null, remote?: string|null, root?: string|null, path?: string|null, oldPath?: string|null, side?: string|null, hash?: string|null, since?: string|null }} Page_gitviewDiff */
 /** @typedef {{ requestId?: string|null, remote?: string|null, root?: string|null, skip?: number, limit?: number, ref?: string|null, all?: boolean, path?: string|null }} Page_gitviewLog */
 /** @typedef {{ requestId?: string|null, remote?: string|null, root?: string|null }} Page_gitviewMergeAbort */
 /** @typedef {{ requestId?: string|null, remote?: string|null, root?: string|null, branches?: Array<string>|null }} Page_gitviewPruneBranches */

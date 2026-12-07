@@ -32,7 +32,7 @@ const host = () => {
   });
 };
 
-const views = [['Map', (/** @type {any} */ el, /** @type {any} */ run) => drawMap(el, run, 0, false)], ['Line', drawLine]];
+const views = [['Map', (/** @type {any} */ el, /** @type {any} */ run) => drawMap(el, run, 0, '')], ['Line', drawLine]];
 
 for (const [view, draw] of views) {
   test(`${view} keeps where the plan note was scrolled through a redraw of the same run, not another's`, () => {

@@ -34,7 +34,8 @@ internal interface ITeamBackgroundWork
 /// <summary>What a landing did: merged and checked, or why not.</summary>
 /// <param name="Stuck">A failed landing couldn't be undone: the team branch needs you before anything else lands.</param>
 /// <param name="Changes">What it changed on the team branch, when it went in.</param>
-internal sealed record LandOutcome(bool Ok, string Why, string? Commit = null, bool Stuck = false, ChangeCount? Changes = null);
+/// <param name="Merge">The merge it made, to undo; none when the team branch had it all already.</param>
+internal sealed record LandOutcome(bool Ok, string Why, string? Commit = null, bool Stuck = false, ChangeCount? Changes = null, TaskMerge? Merge = null);
 
 /// <summary>A merge into your branch: which branch, where it was before, and the merge commit.</summary>
 internal sealed record MergeResult(string Branch, string Before, string Commit);
@@ -84,6 +85,12 @@ internal interface ITeamGit
     string StartTeamBranch(string repo, string teamBranch, string baseBranch);
     /// <summary>A worktree on a new branch from the team branch, for one task; returns its folder.</summary>
     string AddTaskWorktree(string repo, string branch, string teamBranch);
+    /// <summary>A worktree on a task's branch made before, when its folder is gone (accepted, then undone); returns its folder.</summary>
+    string ReopenTaskWorktree(string repo, string branch);
+    /// <summary>Whether a commit has another in its history; false when git can't say (one of them is gone).</summary>
+    bool HasCommit(string folder, string commit, string older);
+    /// <summary>What a commit has that the team branch hasn't: since it left it, how many commits and which files.</summary>
+    TaskWork WorkOf(string landingFolder, string teamBranch, string commit);
     /// <summary>The full id of a commit hash given in a task's worktree, when it's on the task's branch; else null.</summary>
     string? CommitOnBranch(string folder, string branch, string given);
     /// <summary>Removes a landed task's worktree (and keeps its branch).</summary>

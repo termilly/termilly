@@ -10,6 +10,8 @@ import { runHolding, runHoldingTask } from './todolock.js';
 
 /**
  * @typedef {{ files: number, added: number, removed: number }} ChangeCount
+ * @typedef {{ path: string, added: number, removed: number }} TaskFile
+ * @typedef {{ from: string, commits: number, total: ChangeCount, files: TaskFile[] }} TaskWork
  * @typedef {{ number: number, says: string }} TaskNote
  * @typedef {{ met: boolean, text: string, tasks: TaskNote[], noticed: string[], total: ChangeCount | null,
  *   merge: { ok: boolean, why: string, files?: string[] | null } | null, at: string }} RunSummary
@@ -24,16 +26,18 @@ import { runHolding, runHoldingTask } from './todolock.js';
  * @typedef {{ question: string, choices: string[], recommended: string, answer: string | null }} PlanQuestion
  * @typedef {{ number: number, title: string, details: string, doneWhen?: string, files?: string[], role: string, after: number[], state: string, member: string | null,
  *   folder: string | null, branch: string | null, commit: string | null, summary: string | null, findings: string | null,
- *   answers: string[], rounds: number, changes?: ChangeCount | null }} RunTask
+ *   answers: string[], rounds: number, changes?: ChangeCount | null, reviewRounds?: number, builtBy?: string | null, work?: TaskWork | null,
+ *   acceptedByItself?: boolean, notByItself?: string | null, merge?: { before: string, commit: string } | null }} RunTask
  * @typedef {{ id: string, role: string, agent: string, model: string, name: string, pane: string | null, session: string | null,
  *   task: number | null, state: string, doing: string, shown: boolean, cost: number }} RunMember
  * @typedef {{ id: string, kind: string, task: number | null, from: string, text: string, choices: string[], recommended: string | null,
  *   at: string, forYou: boolean, answer: string | null }} InboxItem
- * @typedef {{ from: string, to: string, kind: string, text: string, at: string }} TeamMessage
+ * @typedef {{ from: string, to: string, kind: string, text: string, at: string, task?: number | null }} TeamMessage
  * @typedef {{ id: string, teamId: string, team: TeamDefinition, goal: string, name: string, folder: string, baseBranch: string,
  *   teamBranch: string, landingFolder: string, check: string, state: string, showTerminals: boolean, tasks: RunTask[], members: RunMember[],
  *   inbox: InboxItem[], messages: TeamMessage[], planNote: string, planLeftOut?: string[], planQuestions?: PlanQuestion[], cost: number, started: string,
  *   todo: { task: string, owner: string | null } | null, title?: string, asked?: string, files?: string[], alsoTodo: string[], workspace: string | null, checkedAt?: string | null,
+ *   goalLine?: string, planShort?: string, autoAccept?: boolean, accepted?: number[],
  *   summary?: RunSummary | null, finish?: RunFinish | null, resolve?: RunResolve | null }} TeamRun
  */
 

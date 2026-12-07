@@ -133,8 +133,9 @@ internal static partial class FromPage
     }
 
     /// <param name="Side">"staged", "unstaged", "untracked" or "commit" (with <paramref name="Hash"/>).</param>
+    /// <param name="Since">For a commit: the change since this one, not since its parent.</param>
     internal sealed record GitViewDiff(string? RequestId = null, string? Remote = null, string? Root = null, string? Path = null,
-        string? OldPath = null, string? Side = null, string? Hash = null) : IPageMessage
+        string? OldPath = null, string? Side = null, string? Hash = null, string? Since = null) : IPageMessage
     {
         public static string Type => "gitview:diff";
     }
@@ -147,7 +148,8 @@ internal static partial class FromPage
         public static string Type => "gitview:log";
     }
 
-    internal sealed record GitViewCommit(string? RequestId = null, string? Remote = null, string? Root = null, string? Hash = null) : IPageMessage
+    /// <param name="Since">The files changed since this commit, not since the parent.</param>
+    internal sealed record GitViewCommit(string? RequestId = null, string? Remote = null, string? Root = null, string? Hash = null, string? Since = null) : IPageMessage
     {
         public static string Type => "gitview:commit";
     }

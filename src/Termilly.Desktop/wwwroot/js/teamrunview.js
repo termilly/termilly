@@ -8,8 +8,8 @@ import { RUN_STATE } from './constants.js';
 /** The team page's main part, where a run or the start form is drawn. */
 export const MAIN_SELECTOR = '.tm-main';
 
-/** The views, as the bar's switch picks them; Plan while one waits for you, Summary once every task is accepted. */
-export const RUN_VIEW = Object.freeze({ plan: 'plan', map: 'map', line: 'line', summary: 'summary' });
+/** The views: Planning while the Orchestrator plans, Plan while it waits for you; then the bar's switch picks, with Summary once every task is accepted. */
+export const RUN_VIEW = Object.freeze({ planning: 'planning', plan: 'plan', map: 'map', line: 'line', summary: 'summary' });
 
 /**
  * What a run view keeps between draws: its parts (the terminals' place stays, with them in it), and what it drew.
@@ -58,12 +58,12 @@ export function makeRunPage(doc) {
 }
 
 /**
- * The one view a run has before it starts, with no switch: Line while the Orchestrator plans (the only sign it works;
- * there's nothing on a Map yet), the plan while it waits for you. Null once it has started: Map, Line and Summary.
+ * The one view a run has before it starts, with no switch: Planning while the Orchestrator plans (js/teamplanning.js),
+ * the plan while it waits for you. Null once it has started: Map, Line and Summary.
  * @param {{ state: string }} run
  * @param {boolean} planWaits a plan waits for your approval
  */
 export function viewBeforeStart(run, planWaits) {
   if (planWaits) return RUN_VIEW.plan;
-  return run.state === RUN_STATE.planning ? RUN_VIEW.line : null;
+  return run.state === RUN_STATE.planning ? RUN_VIEW.planning : null;
 }

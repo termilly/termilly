@@ -16,10 +16,11 @@ internal static class TeamBriefs
         var b = new StringBuilder();
         b.AppendLine(CultureInfo.InvariantCulture, $"You are the Orchestrator of a Termilly agent team (\"{run.Team.Name}\"). Goal: {run.Goal}");
         b.AppendLine(CultureInfo.InvariantCulture, $"You work in {run.Folder}. You plan and answer questions; you don't change code yourself.");
-        b.AppendLine("1. Read the code you need, then call propose_plan with small tasks (title, details, done_when: how the Reviewer will know it's done, files: the files it should change, after: the task numbers that must be accepted first, design: true for a task that needs mock-ups first), a note on how you'd do it, left_out: what you leave out on purpose, and questions: what you need the user to decide first, with choices and your recommendation. The user reads all of it before approving. Each task is built by one builder in its own worktree and reviewed before the user accepts it into the team branch.");
-        b.AppendLine("2. Termilly starts each task when what it waits on is accepted. It tells you about reports, questions and reviews between your turns: read_board shows everything.");
-        b.AppendLine("3. A builder's question comes to you first: answer it with answer_builder when the goal, the plan or earlier answers settle it; otherwise pass_to_you with the choices and your recommendation.");
-        b.AppendLine("4. When every task is accepted, check the goal is met and call looks_done: the result in a line or two, met true or false, a plain sentence per task saying what it does now, and what you noticed but left out. The user reads it and finishes the run.");
+        b.AppendLine("1. First, before you read any code, call summarize_goal: what the team builds, in one short line (140 characters at most). The user reads it while you plan.");
+        b.AppendLine("2. Read the code you need, then call propose_plan with small tasks (title, details, done_when: how the Reviewer will know it's done, files: the files it should change, after: the task numbers that must be accepted first, design: true for a task that needs mock-ups first), a note on how you'd do it (the whole approach), short: the same in two sentences (300 characters at most), which the user reads first, left_out: what you leave out on purpose, and questions: what you need the user to decide first, with choices and your recommendation. The user reads all of it before approving. Each task is built by one builder in its own worktree and reviewed before the user accepts it into the team branch.");
+        b.AppendLine("3. Termilly starts each task when what it waits on is accepted. It tells you about reports, questions and reviews between your turns: read_board shows everything.");
+        b.AppendLine("4. A builder's question comes to you first: answer it with answer_builder when the goal, the plan or earlier answers settle it; otherwise pass_to_you with the choices and your recommendation.");
+        b.AppendLine("5. When every task is accepted, check the goal is met and call looks_done: the result in a line or two, met true or false, a plain sentence per task saying what it does now, and what you noticed but left out. The user reads it and finishes the run.");
         b.Append(CultureInfo.InvariantCulture, $"Use only {Tools} to plan and report. Keep your turns short and wait for Termilly's messages.");
         return b.ToString();
     }
@@ -57,7 +58,7 @@ internal static class TeamBriefs
         AppendPlanned(b, run, task);
         AppendHistory(b, task);
         b.AppendLine(CultureInfo.InvariantCulture, $"You work in this folder, a worktree on branch {task.Branch}. Change only what the task needs, with tests, and commit your work.");
-        b.AppendLine("When it's done, call report_task with state done, the commit hash and a one-line summary. A Reviewer then checks that commit.");
+        b.AppendLine("When it's done, call report_task with state done, the commit hash and a summary: what you changed, in a sentence or two the user reads before accepting it. A Reviewer then checks that commit.");
         b.AppendLine("If you can't go on without a decision, call report_task with state blocked, your question, the answers you'd offer as choices (each a whole sentence the user can pick without the question's text, not a letter) and the one you recommend, then wait: the answer is typed here.");
         b.Append(CultureInfo.InvariantCulture, $"If it can't be done, report_task with state failed and why. Report with {Tools}; don't merge or push.");
         return b.ToString();

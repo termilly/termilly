@@ -78,26 +78,33 @@ function commitInfoHtml(c) {
 }
 
 /**
- * A commit: its message, author, date and parents, the files it changed, and the selected file's diff below (the
- * first, or `path`). While searching, what was found is marked.
- * @param {string} hash
- * @param {{ path?: string | null }} [options]
+ * The head of a whole branch's change (a team run's task): what it is, instead of its last commit's message.
+ * @param {string} title
  */
-export async function showCommit(hash, { path = null } = {}) {
+const changeInfoHtml = title => `<div class="gw-commit-info"><div class="gw-commit-subject">${escapeHtml(title)}</div></div>`;
+
+/**
+ * A commit: its message, author, date and parents, the files it changed, and the selected file's diff below (the
+ * first, or `path`). While searching, what was found is marked. With `since`, everything from that commit to this
+ * one, under a title of its own.
+ * @param {string} hash
+ * @param {{ path?: string | null, since?: string, title?: string }} [options]
+ */
+export async function showCommit(hash, { path = null, since = undefined, title = '' } = {}) {
   useRight(false);
   gw.selection = { kind: ITEM.commit, hash };
   rightEl.innerHTML = '<div class="gw-message">Loading</div>';
   /** @type {CommitDetail} */
   let c;
   try {
-    c = await ask(PAGE.gitviewCommit, { root: repoNow().root, hash });
+    c = await ask(PAGE.gitviewCommit, { root: repoNow().root, hash, since });
   } catch (e) {
     rightEl.innerHTML = `<div class="gw-message">${escapeHtml(/** @type {Error} */ (e).message)}</div>`;
     return;
   }
   if (gw.selection?.hash !== hash) return; // another one was picked meanwhile
-  gw.currentCommit = c;
-  rightEl.innerHTML = `${commitInfoHtml(c)}
+  gw.currentCommit = { ...c, since };
+  rightEl.innerHTML = `${title ? changeInfoHtml(title) : commitInfoHtml(c)}
     ${onGitHub() ? checksSlotHtml(c.hash) : ''}
     <div class="gw-commit-files">${c.files.length ? filesHtml(c) : '<div class="gw-empty">No files changed.</div>'}</div>
     <div class="gw-commit-diff"></div>`;
@@ -147,7 +154,8 @@ rightEl.addEventListener('click', e => {
   if (file) {
     for (const el of rightEl.querySelectorAll('[data-commit-file]')) el.classList.toggle('selected', el === file);
     const f = gw.currentCommit?.files[Number(file.dataset.commitFile)];
-    if (f) showFile(f, { inCommit: /** @type {CommitDetail} */ (gw.currentCommit).hash, find: searching() ? { line: 0, wholeFile: false } : null });
+    const { hash, since } = /** @type {CommitDetail} */ (gw.currentCommit);
+    if (f) showFile(f, { inCommit: hash, since, find: searching() ? { line: 0, wholeFile: false } : null });
     return;
   }
   const copy = /** @type {HTMLElement | null} */ (t.closest('[data-copy]'));

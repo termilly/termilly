@@ -11,7 +11,7 @@ const { runBarHtml } = await import('../../src/Termilly.Desktop/wwwroot/js/teamr
 
 const run = (/** @type {any} */ more = {}) => /** @type {any} */ ({
   id: 'r1', name: 'Notification center setting', state: 'running', cost: 1.01, folder: 'D:/Development/termilly',
-  teamBranch: 'team/notification-center-setting-5e1a', team: { name: 'Simple team', costLimit: 5 },
+  teamBranch: 'team/notification-center-setting-5e1a', team: { name: 'Simple team', costLimit: 5, asks: { plan: true, land: true, goal: true } },
   members: [], tasks: [], messages: [], inbox: [], alsoTodo: [], ...more,
 });
 /** The rows of the bar, as markup. */
@@ -23,6 +23,14 @@ test('the first row: the name, the state and cost together, then Pause and Close
   assert.match(first, /class="tm-status"[^]*Building[^]*\$1\.01 of \$5/);
   assert.match(first, /Pause[^]*Close for now/);
   assert.doesNotMatch(first, /Simple team|termilly|team\/notification|tm-switch/);
+});
+
+test('Auto accept is between what needs you and Pause, off until you turn it on', () => {
+  const inbox = [{ id: 'i1', kind: 'question', forYou: true, answer: null }];
+  const [first] = rows(runBarHtml(run({ inbox }), { away: false, plan: false }));
+  assert.match(first, /1 needs you[^]*role="switch" aria-checked="false" data-tm="autoAccept"[^]*Auto accept[^]*Pause/);
+  assert.match(runBarHtml(run({ autoAccept: true }), { away: true, plan: false }), /aria-checked="true" data-tm="noAutoAccept"/);
+  assert.doesNotMatch(runBarHtml(run({ state: 'planning' }), { away: false, plan: false }), /Auto accept/);
 });
 
 test('the second row: team, folder and branch, then Map and Line', () => {

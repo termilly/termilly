@@ -18,6 +18,7 @@ import { showMenu, SIDE } from './popups.js';
 import { showMember } from './teamterminals.js';
 import { focusRunWindow } from './teamrunwindows.js';
 import { makeRunPage } from './teamrunview.js';
+import { openPlanning, PLANNING_ACT } from './teamplanning.js';
 
 /** Its window, when it's out in one (js/windows.js). */
 const WINDOW_KEY = 'teamrun';
@@ -200,7 +201,10 @@ page.addEventListener('keydown', e => {
 on(EVENTS.teamTab, (/** @type {Tab} */ tab) => {
   if (!tab.team) return;
   if (!showsRun(tab.team.run)) openRun(tab.team.run);
-  const member = runById(tab.team.run)?.members.find(m => m.id === tab.team?.member);
+  const run = runById(tab.team.run);
+  // While it plans, the page has only the Orchestrator's terminal, open on its own.
+  if (run?.state === RUN_STATE.planning) return openPlanning(run, PLANNING_ACT.terminal), render();
+  const member = run?.members.find(m => m.id === tab.team?.member);
   if (member && !member.shown) showMember(tab.team.run, member.id, true);
 });
 

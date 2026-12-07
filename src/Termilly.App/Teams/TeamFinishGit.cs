@@ -9,11 +9,18 @@ internal static class TeamDiff
 {
     internal const string Diff = "diff";
     private const string Numstat = "--numstat";
+    private const string PlainPaths = "core.quotePath=false";
     /// <summary>from...to: since <c>to</c> left <c>from</c>, so what <c>from</c> did meanwhile doesn't count.</summary>
     internal const string SinceFork = "...";
 
     public static ChangeCount Count(LocalGit git, string folder, string from, string to) =>
-        ChangeCount.FromNumstat(git.Text(folder, Diff, Numstat, from + SinceFork + to, GitCommands.Options.Paths));
+        ChangeCount.FromNumstat(Lines(git, folder, from, to));
+
+    /// <summary>The same, a file each. Paths come as they are, not quoted with their letters escaped.</summary>
+    public static IReadOnlyList<TaskFile> Files(LocalGit git, string folder, string from, string to) => ChangeCount.FilesOf(Lines(git, folder, from, to));
+
+    private static string Lines(LocalGit git, string folder, string from, string to) =>
+        git.Text(folder, GitCommands.ConfigOption, PlainPaths, Diff, Numstat, from + SinceFork + to, GitCommands.Options.Paths);
 }
 
 /// <summary>

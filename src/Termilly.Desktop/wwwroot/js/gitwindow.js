@@ -34,6 +34,7 @@ import {
 } from './gitwindowparts.js';
 import { writeContext } from './gitcontexts.js';
 import { showFile } from './gitdiffview.js';
+import { showCommit } from './gitdetails.js';
 import { showMergeBar } from './gitmerge.js';
 import { showsConflict } from './gitconflictview.js';
 import { changeItems, renderList, selectFirst, searchChanged, cursorOnAgentFile } from './gitlist.js';
@@ -46,6 +47,7 @@ export { GIT_TAB } from './gitwindowstate.js';
 export { GIT_BUTTON_ID } from './gitwindowparts.js';
 
 /** @typedef {import('./gitwindowstate.js').FileItem} FileItem */
+/** @typedef {import('./gitwindowstate.js').ShownChange} ShownChange */
 
 /** The Branches tab's bar: tidying branches up. */
 const PRUNE_BUTTON = '<button class="btn small" data-prune title="Delete branches whose work is done, with Undo">Clean up branches</button>';
@@ -116,20 +118,22 @@ function forgetShown() {
 /**
  * Opens the window on the repository a folder is in; with `remote` (an SSH terminal's id), on the server that
  * terminal is connected to, where git runs over ssh. With `agent` (a terminal), its Agent changes are a tab too, and
- * the whole window without a folder or a repository; `path` is the changed file to show first.
+ * the whole window without a folder or a repository; `path` is the changed file to show first; `commit` opens
+ * History at that commit (or everything since another one).
  * @param {string | null | undefined} forFolder
- * @param {{ show?: string, remote?: string | null, agent?: Tab | null, path?: string | null }} [options]
+ * @param {{ show?: string, remote?: string | null, agent?: Tab | null, path?: string | null, commit?: ShownChange | null }} [options]
  */
-export async function openGitWindow(forFolder, { show = GIT_TAB.changes, remote = null, agent: forAgent = null, path = null } = {}) {
+export async function openGitWindow(forFolder, { show = GIT_TAB.changes, remote = null, agent: forAgent = null, path = null, commit = null } = {}) {
   if (!forFolder && !forAgent) return;
   closeAll();
   gw.folder = forFolder ?? null;
   gw.server = remote || null;
-  gw.tab = forAgent || show !== GIT_TAB.agent ? show : GIT_TAB.changes;
+  gw.tab = commit ? GIT_TAB.history : forAgent || show !== GIT_TAB.agent ? show : GIT_TAB.changes;
   startAgent(forAgent);
   agent.selected = path;
   forgetShown();
-  gw.opening++;
+  if (commit) gw.selection = { kind: ITEM.commit, hash: commit.hash }; // or History opens its newest first
+  const opening = ++gw.opening;
   frame.show();
   showTitle(GIT_TITLE);
   branchEl.innerHTML = '';
@@ -140,6 +144,7 @@ export async function openGitWindow(forFolder, { show = GIT_TAB.changes, remote 
   renderTabs();
   listEl.focus();
   await refresh();
+  if (commit && gw.repo && gw.opening === opening && gw.selection?.hash === commit.hash) await showCommit(commit.hash, commit);
 }
 
 /**
@@ -175,7 +180,7 @@ function closed() {
   restoreFocus();
 }
 
-on(EVENTS.openGit, ({ folder: f, show, remote, agent: forAgent } = {}) => openGitWindow(f, { show, remote, agent: forAgent }));
+on(EVENTS.openGit, ({ folder: f, show, remote, agent: forAgent, commit } = {}) => openGitWindow(f, { show, remote, agent: forAgent, commit }));
 
 /**
  * The window on a terminal's Agent changes, at a file (or the newest): in the repository the terminal works in, on

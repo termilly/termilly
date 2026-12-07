@@ -11,6 +11,13 @@ internal static class TeamActions
     /// <summary>A change to the plan, or a question about it, for the Orchestrator.</summary>
     public const string AboutPlan = "aboutPlan";
     public const string Land = "land";
+    /// <summary>Send an approved task back to its builder, with what should change as the text.</summary>
+    public const string SendBack = "sendBack";
+    /// <summary>Auto accept for this run on, and off again.</summary>
+    public const string AutoAccept = "autoAccept";
+    public const string NoAutoAccept = "noAutoAccept";
+    /// <summary>Take the last task Auto accept took in back out of the team branch.</summary>
+    public const string UndoAccept = "undoAccept";
     public const string Answer = "answer";
     public const string CloseGoal = "closeGoal";
     public const string Pause = "pause";
@@ -40,7 +47,7 @@ internal static class TeamActions
     /// <summary>Undo the merge commit of your branch into the team branch.</summary>
     public const string UndoMergeCommit = "undoMergeCommit";
     public static readonly string[] All = [Approve, AboutPlan, Land, Answer, CloseGoal, Pause, Unpause, CloseForNow, Resume, Retry, Show, MoveTo, Delete, Abort, Finish, UndoMerge, CloseRun, FinishAgain,
-        ResolveConflicts, MergeCommitted, UndoMergeCommit];
+        ResolveConflicts, MergeCommitted, UndoMergeCommit, SendBack, AutoAccept, NoAutoAccept, UndoAccept];
 }
 
 internal static partial class FromPage

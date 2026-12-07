@@ -281,6 +281,24 @@ public sealed class GitViewTests : IDisposable
     }
 
     [Fact]
+    public void A_commit_since_another_one_has_everything_changed_between_them()
+    {
+        if (!HasGit())
+        {
+            return;
+        }
+        var repo = Repo();
+        var start = GitView.Log(repo, 1, 1, null, TestServices.GitRunner)[0].Hash;
+        Write(repo, "a.txt", "changed\n");
+        TestServices.Git.Text(repo, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "third", "--", "a.txt"); // not the rest of Repo()'s changes
+        var last = TestServices.Git.Text(repo, "rev-parse", "HEAD").Trim();
+
+        Assert.Equal(["a.txt", "src/b.cs"], GitView.Commit(repo, last, TestServices.GitRunner, start).Files.Select(f => f.Path));
+        Assert.Equal("created", GitView.Diff(repo, new GitDiffTarget("src/b.cs", null, "commit", last, start), Max, TestServices.GitRunner).Kind);
+        Assert.Throws<ArgumentException>(() => GitView.Commit(repo, last, TestServices.GitRunner, "--all"));
+    }
+
+    [Fact]
     public void A_very_big_commit_lists_its_first_files_uncounted_and_says_how_many_there_are()
     {
         if (!HasGit())
