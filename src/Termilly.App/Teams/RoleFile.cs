@@ -24,7 +24,7 @@ internal sealed record RoleFile(string? Name, string? Description, string? Model
         var lines = Lines(text.TrimStart('\uFEFF'));
         if (lines[0].TrimEnd() != Fence)
         {
-            return new RoleFile(null, null, null, Body(lines));
+            return new RoleFile(null, null, null, string.Join('\n', lines));
         }
         var end = Array.FindIndex(lines, 1, line => line.TrimEnd() == Fence);
         if (end < 0)
@@ -54,7 +54,7 @@ internal sealed record RoleFile(string? Name, string? Description, string? Model
     /// <summary>Without the one empty line that sets the instructions off from the frontmatter.</summary>
     private static string[] AfterFence(string[] lines) => lines is ["", .. var rest] ? rest : lines;
 
-    /// <summary>The instructions as they are, without the file's last line break.</summary>
+    /// <summary>The instructions under a frontmatter, without the line break <see cref="Write"/> ends the file with.</summary>
     private static string Body(string[] lines) => string.Join('\n', lines is [.. var rest, ""] ? rest : lines);
 
     private static Dictionary<string, string> Values(string[] lines)
@@ -75,7 +75,10 @@ internal sealed record RoleFile(string? Name, string? Description, string? Model
                 i++;
             }
             var key = line[..colon].TrimEnd();
-            if (key is NameKey or DescriptionKey or ModelKey && Value(line[(colon + 1)..].Trim(), lines[from..i]) is { Length: > 0 } value)
+            var first = line[(colon + 1)..].Trim();
+            var ours = key is NameKey or DescriptionKey or ModelKey;
+            // Another key's value is read too, so a broken one is refused; what's only nested under it isn't a value.
+            if ((ours || WithoutComment(first).Length > 0) && Value(first, lines[from..i]) is { Length: > 0 } value && ours)
             {
                 values[key] = value;
             }
@@ -107,9 +110,11 @@ internal sealed record RoleFile(string? Name, string? Description, string? Model
     private static string Value(string first, string[] under)
     {
         var head = WithoutComment(first);
-        if (head.Length > 0 && head[0] is Literal or Folded && head[1..].All(BlockMarks.Contains))
+        if (head is [Literal or Folded, .. var marks])
         {
-            return Block(under, folded: head[0] == Folded);
+            return marks.All(BlockMarks.Contains)
+                ? Block(under, folded: head[0] == Folded)
+                : throw new FormatException($"its frontmatter has text after {head[0]}");
         }
         string[] lines = [first, .. under.Select(l => l.Trim())];
         if (lines.FirstOrDefault(l => l.Length > 0) is ['"' or '\'', ..])
