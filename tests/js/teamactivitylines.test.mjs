@@ -137,3 +137,18 @@ test("the Orchestrator's summing up stays its own words, whatever they look like
   }
   assert.equal(read('b1', 'orc', 'report', 'Plan: 3 tasks'), 'Builder 1: Plan: 3 tasks');
 });
+
+test('only a note to Termilly takes a task back out; the same words to the Orchestrator are about the plan', () => {
+  const text = '#3 taken back out of the team branch';
+  assert.equal(read('you', 'termilly', 'note', text), 'You took #3 back out of the team branch');
+  assert.equal(read('you', 'orc', 'note', text), `You wrote about the plan: ${text}`);
+});
+
+test('an opened message stays open when an identical older one is dropped for a newer event', () => {
+  const twin = msg('b1', 'rev', 'note', 'a\nmore');
+  const run = runOf([twin, { ...twin }], { id: 'dropped' });
+  const keys = [...shortActivityHtml(run).matchAll(/data-key="([^"]+)"/g)].map(x => x[1]);
+  toggleActivityLine('dropped', keys[1]);
+  const later = { ...run, messages: [{ ...twin }, msg('b1', 'rev', 'note', 'next')] };
+  assert.match(shortActivityHtml(later), />Hide</);
+});

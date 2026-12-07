@@ -44,18 +44,18 @@ const hashOf = text => [...text].reduce((hash, c) => Math.imul(hash, HASH_FACTOR
 
 /**
  * Each message with its key. Two can be said in the same instant, so the text counts too, and for the very same message
- * twice, which one it is.
+ * twice, which one it is, counted from the newest: the run drops its oldest messages.
  * @param {TeamMessage[]} messages
  */
 function keyed(messages) {
   /** @type {Map<string, number>} */
   const seen = new Map();
-  return messages.map(m => {
+  return messages.toReversed().map(m => {
     const same = `${m.at}|${m.from}|${m.to}|${m.kind}|${hashOf(m.text)}`;
     const nth = seen.get(same) ?? 0;
     seen.set(same, nth + 1);
     return { m, key: `${same}|${nth}` };
-  });
+  }).reverse();
 }
 
 /** Opens a long message, or closes it again. @param {string} run @param {string} key */
@@ -139,7 +139,7 @@ function readNote(run, m, who) {
     return FOLDER_KEPT.test(m.text) ? { who, lead: "kept a task's folder with uncommitted files", body: m.text, folded: true } : null;
   }
   if (m.from === TEAM_PARTY.you) {
-    const out = TAKEN_OUT.exec(m.text);
+    const out = m.to === TEAM_PARTY.termilly && TAKEN_OUT.exec(m.text);
     if (out) return { who, lead: 'took', task: out[1], rest: ' back out of the team branch' };
     return { who, lead: 'wrote about the plan', body: m.text };
   }
