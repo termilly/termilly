@@ -117,3 +117,9 @@ test('a drag that can\'t move the edge keeps the saved height for a larger windo
   keepResize(before, resizedHeights('tasks', 120, before, true));
   assert.deepEqual(fittedHeights(savedSizes(), page(650)), { tasks: 240 });
 });
+
+test('a pixel short of the Line\'s least, the view gets all the room that is left', () => {
+  const line = { tasksOpen: false, mapLeast: 229 };
+  assert.deepEqual(fittedHeights({}, page(318, line)), { activity: 90, map: 228 });
+  assert.deepEqual(fittedHeights({}, page(319, line)), {});
+});

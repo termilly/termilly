@@ -83,7 +83,7 @@ function squeezedHeights(page) {
   const visible = /** @type {const} */ ([[TEAM_PART.activity, page.activityOpen], [TEAM_PART.tasks, page.tasksOpen], [TEAM_PART.terminal, page.terminal], [TEAM_PART.map, true]]);
   for (const [part, shown] of visible) {
     if (!shown) continue;
-    heights[part] = Math.round(Math.min(left, TEAM_LEAST[part]));
+    heights[part] = Math.round(Math.min(left, part === TEAM_PART.map ? viewKeeps(page) : TEAM_LEAST[part]));
     left -= heights[part];
   }
   return heights;
