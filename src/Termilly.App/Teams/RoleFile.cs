@@ -47,10 +47,12 @@ internal sealed partial record RoleFile(string? Name, string? Description, strin
         {
             if (!string.IsNullOrWhiteSpace(value))
             {
-                text.Append(key).Append(": ").Append(Quoted(value.ReplaceLineEndings("\n"))).Append('\n');
+                text.Append(key).Append(": ").Append(Quoted(value)).Append('\n');
             }
         }
-        return text.Append(Fence).Append("\n\n").Append(Instructions).Append('\n').ToString();
+        // After a final CR a lone LF would read as one CRLF, and take the CR with it.
+        var last = Instructions.EndsWith('\r') ? "\r\n" : "\n";
+        return text.Append(Fence).Append("\n\n").Append(Instructions).Append(last).ToString();
     }
 
     private static string[] Lines(string text) => text.Replace("\r\n", "\n", StringComparison.Ordinal).Split('\n');
@@ -177,7 +179,8 @@ internal sealed partial record RoleFile(string? Name, string? Description, strin
 
     private static string Quoted(string value) =>
         "\"" + value.Replace("\\", @"\\", StringComparison.Ordinal).Replace("\"", "\\\"", StringComparison.Ordinal)
-            .Replace("\n", @"\n", StringComparison.Ordinal).Replace("\t", @"\t", StringComparison.Ordinal) + "\"";
+            .Replace("\n", @"\n", StringComparison.Ordinal).Replace("\t", @"\t", StringComparison.Ordinal)
+            .Replace("\r", @"\r", StringComparison.Ordinal) + "\"";
 
     /// <summary>Adds what a double quoted escape stands for; how many characters followed its backslash.</summary>
     private static int Escape(ReadOnlySpan<char> after, StringBuilder text)

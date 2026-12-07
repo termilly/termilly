@@ -61,6 +61,19 @@ public sealed class RoleFilesTests : IDisposable
         Assert.Equal(Text, _files.Read(path).Instructions);
     }
 
+    [Theory]
+    [InlineData("Write.\r", "Docs")]
+    [InlineData("Write.\r\n", "One\r\nTwo\rThree\r")]
+    public void Carriage_returns_survive_export_and_import(string instructions, string description)
+    {
+        var role = new RoleFile("docs", description, null, instructions);
+        var path = Path.Combine(_dir, "out.md");
+
+        _files.Write(path, role);
+
+        Assert.Equal(role, _files.Read(path));
+    }
+
     [Fact]
     public void Only_what_is_given_is_written()
     {
