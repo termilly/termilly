@@ -1,0 +1,22 @@
+/* The task rows of a run's page (js/teamtasks.js): the heading, then the list, which scrolls inside its part. */
+.tm-tasks-head { display: flex; flex: none; gap: 8px; align-items: center; width: 100%; height: 36px; padding: 0 16px; color: var(--muted); font-size: 12.5px; text-align: left; white-space: nowrap; }
+.tm-tasks-head:hover { background: var(--hover); }
+.tm-tasks-head b { color: var(--text-strong); font-weight: 600; }
+.tm-tasks-head .ic svg { width: 16px; height: 16px; fill: none; stroke: currentColor; }
+.tm-tasks-count { flex: none; }
+.tm-tasks-now { min-width: 0; margin-left: 6px; overflow: hidden; text-overflow: ellipsis; }
+.tm-tlist { min-height: 0; margin: 0 16px 12px; overflow-y: auto; border: 1px solid var(--border); border-radius: var(--radius); background: var(--raised); }
+.tm-trow { display: flex; gap: 10px; align-items: center; min-height: 36px; padding: 4px 14px; color: var(--muted); font-size: 12.5px; }
+.tm-trow + .tm-trow { border-top: 1px solid var(--border); }
+.tm-trow .tm-tnum { flex: none; }
+.tm-tmark { display: grid; flex: none; place-items: center; width: 12px; height: 12px; }
+.tm-tmark svg { width: 12px; height: 12px; fill: none; stroke: currentColor; }
+.tm-tmark i { width: 8px; height: 8px; border: 1px solid var(--border-strong); border-radius: 50%; }
+.tm-ttitle { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* A long name, or several reviewers, wraps and the row grows: the words are never cut or pushed off. */
+.tm-twords { flex: none; max-width: 60%; margin-left: auto; overflow-wrap: anywhere; font-size: 12px; text-align: right; }
+.tm-trow.done .tm-tmark { color: var(--ok); }
+.tm-trow.now { color: var(--text-strong); }
+.tm-trow.now .tm-tmark i { border-color: var(--team); background: var(--team); }
+.tm-trow.asks .tm-twords { color: var(--attention); }
+.tm-trow.asks .tm-tmark i { border-color: var(--attention); background: var(--attention); }
