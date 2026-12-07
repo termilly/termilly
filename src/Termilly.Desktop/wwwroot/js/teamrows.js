@@ -1,18 +1,19 @@
 // @ts-check
 // Agent team runs in the sidebar's list (js/sidebar.js): each run is a row of the workspace it was started in, after
 // that workspace's terminals, with its progress or how much waits on you. Unfolded, its members that have started are
-// listed under it with what each is at, so several runs can be watched without opening them. A click opens the run's
+// listed under it with what each does now, so several runs can be watched without opening them. A click opens the run's
 // page (js/teampage.js).
 
-import { state, on, emit, persist, EVENTS } from './store.js';
-import { escapeHtml, ICONS } from './ui.js';
+import { state, on, emit, persist, EVENTS, ACTIVITY } from './store.js';
+import { escapeHtml, activityHtml, ICONS, MINI_ACTIVITY } from './ui.js';
 import { showMenu, SEPARATOR } from './popups.js';
 import { confirmDialog } from './dialogs.js';
 import { showToast, TOAST } from './toasts.js';
 import { targetOf } from './dom.js';
-import { TEAM_TASK_STATE, MEMBER_STATE, RUN_STATE, TEAM_ACTION } from './constants.js';
+import { TEAM_TASK_STATE, MEMBER_STATE, RUN_STATE, TEAM_ACTION, AGENT_STATE } from './constants.js';
 import { teams, runsOf, asksOf, runById, teamAction } from './teamstate.js';
-import { agentBadge, runIconHtml, TEAM_ICON } from './teamviews.js';
+import { agentBadge, runIconHtml, TEAM_ICON, DOING } from './teamviews.js';
+import { showsLine, fileLine } from './agentline.js';
 import { memberDoing } from './teamrun.js';
 import { runDoneHtml, runMembersHtml } from './teamrundone.js';
 import { memberTab, showMember } from './teamterminals.js';
@@ -51,12 +52,40 @@ export function runProgressHtml(run) {
 }
 
 /**
- * A member under its run: who, and what it's at.
+ * What a working member's agent does now, as its terminal's activity line says it; null when there's none to show.
  * @param {import('./teamstate.js').TeamRun} run
  * @param {import('./teamstate.js').RunMember} m
  */
-const memberRowHtml = (run, m) => `<button class="tab-row run-member st-${m.state}" data-run-member="${escapeHtml(m.id)}" data-run="${escapeHtml(run.id)}" title="${escapeHtml(`${m.name}: ${m.doing || memberDoing(run, m)}`)}">
-    ${agentBadge(m.agent)}<span class="name">${escapeHtml(m.name)}</span><span class="run-doing">${escapeHtml(m.doing || memberDoing(run, m))}</span></button>`;
+function liveLine(run, m) {
+  const tab = m.state === MEMBER_STATE.working ? memberTab(run.id, m.id) : null;
+  return tab?.agent?.state === AGENT_STATE.working && showsLine(tab) ? tab.agent.line ?? null : null;
+}
+
+/**
+ * A member's mark: it works (unless Settings turned the spinner off), or needs you.
+ * @param {import('./teamstate.js').RunMember} m
+ */
+function memberMarkHtml(m) {
+  if (m.state === MEMBER_STATE.asking) return activityHtml({ kind: ACTIVITY.needs, title: DOING.needsYou }, MINI_ACTIVITY);
+  const spins = m.state === MEMBER_STATE.working && state.settings.interface.showActivity !== false;
+  return spins ? activityHtml({ kind: ACTIVITY.spin, title: DOING.working }, MINI_ACTIVITY) : '';
+}
+
+/**
+ * A member under its run: who, its task's number and what it does now or that it needs you, else what it's at. The
+ * tooltip has the task's name and state, and the whole line.
+ * @param {import('./teamstate.js').TeamRun} run
+ * @param {import('./teamstate.js').RunMember} m
+ */
+export function memberRowHtml(run, m) {
+  const at = m.doing || memberDoing(run, m);
+  const line = liveLine(run, m);
+  const now = m.state === MEMBER_STATE.asking ? DOING.needsYou : line && fileLine(line);
+  const task = run.tasks.find(t => t.number === m.task);
+  const title = [`${m.name}: ${at}`, task?.title, line].filter(Boolean).join('\n');
+  return `<button class="tab-row run-member st-${m.state}" data-run-member="${escapeHtml(m.id)}" data-run="${escapeHtml(run.id)}" title="${escapeHtml(title)}">
+    ${agentBadge(m.agent)}<span class="name">${escapeHtml(m.name)}</span>${now && task ? `<span class="run-num">#${task.number}</span>` : ''}<span class="run-doing${line ? ' live' : ''}">${escapeHtml(now || at)}</span>${memberMarkHtml(m)}</button>`;
+}
 
 /**
  * A run's row, and its started members under it when it's unfolded.

@@ -97,6 +97,15 @@ body.detached-window > .team-page { position: static; border: 0; border-radius: 
 .run-member .run-doing { margin-left: auto; min-width: 0; overflow: hidden; color: var(--faint); font-size: 11px; text-overflow: ellipsis; }
 .run-member.st-asking .run-doing { color: var(--attention); }
 .run-member.st-working .run-doing { color: var(--team); }
+/* Who works says its task's number and what it does now, and spins; who waits steps back. */
+.run-member .run-num { flex: none; margin-left: auto; color: var(--team); font-size: 11px; font-variant-numeric: tabular-nums; }
+.run-member.st-asking .run-num { color: var(--attention); }
+.run-member .run-num + .run-doing { margin-left: -2px; }
+.run-member.st-working .run-doing.live { color: var(--muted); }
+.run-member:has(> .activity) .name { flex: none; max-width: 50%; }
+.run-member .activity.spin { --c: var(--team); }
+.run-member.st-waiting { opacity: .6; }
+.run-member.st-waiting:hover { opacity: 1; }
 .ws-row > .tm-need { margin-left: auto; }
 .ws-row > .tm-need ~ .ws-cost { margin-left: 0; }
 /* A workspace's +: a terminal, an agent or a team run made there (js/newmenu.js), in place of its count on hover. */
