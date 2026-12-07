@@ -421,26 +421,33 @@ step('on the Map a card hides the routes behind it, and its bar keeps its place 
   const cards = await app.eval(t => t.$$('.team-page .tm-node').map(card => {
     const style = (/** @type {Element} */ el) => el.ownerDocument.defaultView.getComputedStyle(el);
     const bar = card.querySelector('.tm-node-bar i');
-    return { opacity: style(card).opacity, alpha: style(card).backgroundColor.startsWith('rgba') , bar: bar ? { every: style(bar).animationDuration, from: Number.parseFloat(style(bar).animationDelay) } : null };
+    return { opacity: style(card).opacity, alpha: style(card).backgroundColor.startsWith('rgba') , bar: bar ? style(bar).animationDuration : null };
   }));
   assert.ok(cards.length >= 2, 'the Map has the member and you');
   for (const card of cards) {
     assert.equal(card.opacity, '1', 'a card is see-through: the routes show through it');
     assert.equal(card.alpha, false, 'a card has a see-through background');
-    // The bar runs by the clock (it starts part-way through its trip), not from the left each time the Map is drawn.
-    if (card.bar) assert.ok(card.bar.every === '1.4s' && card.bar.from <= 0 && card.bar.from > -1.4, `the bar starts anew when drawn: ${JSON.stringify(card.bar)}`);
+    if (card.bar) assert.equal(card.bar, '1.4s');
   }
+  // The bar runs by the page's animation clock: drawn again part-way through a trip, it goes on from where it was.
   const phases = await app.eval(async t => {
     const { teams } = await t.import('teamstate.js');
     const { emit, EVENTS } = await t.import('store.js');
-    // Drawn again part-way through a trip, the bar is where the clock says, not back at the start.
+    // How far the bar is into its trip, and how far the clock says it is (ms).
+    const read = () => {
+      const bar = t.$('.team-page .tm-node .tm-node-bar i');
+      return [bar.getAnimations()[0].currentTime % 1400, bar.ownerDocument.timeline.currentTime % 1400];
+    };
+    const before = read();
     await new Promise(resolve => setTimeout(resolve, 333));
-    emit(EVENTS.teams, teams.runs.at(-1));
-    const bar = t.$('.team-page .tm-node .tm-node-bar i');
-    return [-Number.parseFloat(bar.ownerDocument.defaultView.getComputedStyle(bar).animationDelay) * 1000, Date.now() % 1400];
+    emit(EVENTS.teams, structuredClone(teams.runs.at(-1)));
+    await new Promise(resolve => setTimeout(resolve, 50));
+    return [before, read()];
   });
-  const apart = Math.abs(phases[0] - phases[1]);
-  assert.ok(Math.min(apart, 1400 - apart) < 60, `drawn again, the bar jumped: ${phases}`);
+  for (const [bar, clock] of phases) {
+    const apart = Math.abs(bar - clock);
+    assert.ok(Math.min(apart, 1400 - apart) < 20, `the bar is off the clock: ${JSON.stringify(phases)}`);
+  }
 });
 
 step('at its least height, under a long goal, the Map shows both review brackets whole, under the cards', async () => {
