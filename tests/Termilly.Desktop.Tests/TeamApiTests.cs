@@ -145,6 +145,21 @@ public sealed class TeamApiTests
     }
 
     [Fact]
+    public void A_plan_with_no_extras_is_answered_and_kept_as_today()
+    {
+        var reply = Call(ApiMethods.TeamPlan, new JsonObject { [ApiFields.Plan] = new JsonArray(new JsonObject { [ApiFields.Title] = "Writer" }) });
+
+        Assert.Equal(new TeamApi.Reply("The plan is with the user. Wait: Termilly tells you when it's approved or what they ask.", null), reply);
+        var task = Assert.Single(_run.Tasks);
+        Assert.Equal((1, "Writer", "", "", TeamRoles.Builder), (task.Number, task.Title, task.Details, task.DoneWhen, task.Role));
+        Assert.Empty(task.After);
+        Assert.Empty(task.Files);
+        Assert.Equal(("", ""), (_run.PlanNote, _run.PlanShort));
+        Assert.Empty(_run.PlanLeftOut);
+        Assert.Empty(_run.PlanQuestions);
+    }
+
+    [Fact]
     public void A_refused_call_says_why_and_an_unknown_terminal_is_no_member()
     {
         Assert.Contains("list of tasks", Call(ApiMethods.TeamPlan, new JsonObject { [ApiFields.Plan] = "nonsense" }).Error);
