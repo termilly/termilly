@@ -12,25 +12,27 @@ import { PAGE } from './protocol.js';
 import { showToast, TOAST } from './toasts.js';
 import { TEAM_INBOX, TEAM_ACTION, MEMBER_STATE } from './constants.js';
 import { teamAction, asksOf, goalAsk, planAsk, workspaceOfRun } from './teamstate.js';
-import { summaryHtml, defaultChoice, goalDetailsHtml, SUMMARY_ACT, FIN_FIELD } from './teamsummary.js';
+import { summaryHtml, defaultChoice, SUMMARY_ACT, FIN_FIELD } from './teamsummary.js';
 import { activityLinesHtml, ACT_CLICK, ACT_FILTER } from './teamactivity.js';
 import { addTasks, workspaceList, findTask } from './todo.js';
-import { planViewHtml, hasOrchestrator, changeFieldHtml, planRowsHtml } from './teamplan.js';
+import { planViewHtml } from './teamplan.js';
 import { clickPlan } from './teamplanact.js';
-import { drawMap, drawLine, agentBadge, nameOf, stateWord, iconHtml, DOING } from './teamviews.js';
+import { drawMap, drawLine, agentBadge, stateWord, iconHtml, DOING } from './teamviews.js';
 import { showMember, memberTab, lendTerminals } from './teamterminals.js';
 import { clickResolve } from './teamresolveact.js';
 import { RUN_VIEW, viewOf, viewBeforeStart } from './teamrunview.js';
 import { drawPlanning, leavePlanning, clickPlanning } from './teamplanning.js';
-import { acceptCardHtml, acceptedLinesHtml, youText } from './teamaccept.js';
-import { clickAccept, isWritingBack } from './teamacceptact.js';
+import { acceptedLinesHtml, youText } from './teamaccept.js';
+import { clickAccept } from './teamacceptact.js';
 import { toggleFold, FOLD_ACT } from './teamshort.js';
 import { LINK_HREF } from './markdown.js';
 import { patchHtml } from './patchdom.js';
 
 import { runBarHtml, PAGE_ACT } from './teamrunbar.js';
+import { askHtml, draftOf, dropDraft } from './teamasks.js';
 
 export { RUN_VIEW, ownView } from './teamrunview.js';
+export { keepDraft } from './teamasks.js';
 export { PAGE_ACT };
 /** The run page's look while it shows the Summary: the summary takes the room of the members and Activity. */
 const SUMMARY_MODE = 'tm-summary-mode';
@@ -46,8 +48,6 @@ const AT_END_PX = 4;
 /** Activity folded to its heading. */
 const FOLDED = 'folded';
 
-/** Replies being typed, by the item they answer: a redraw puts them back. @type {Map<string, string>} */
-const drafts = new Map();
 /** What's picked in each run's summary before Finish the run. @type {Map<string, import('./teamstate.js').FinishChoice>} */
 const choices = new Map();
 /** Runs whose summary was put in front once, when it came (or when their page first opened with it). */
@@ -69,15 +69,6 @@ export function pickFinish(run, target, redraw) {
   const value = field === FIN_FIELD.changes ? input.value : input.checked;
   choices.set(run.id, { ...choiceOf(run), [field]: value });
   redraw();
-}
-
-/**
- * Keeps a reply as it's typed.
- * @param {HTMLElement} target
- */
-export function keepDraft(target) {
-  const item = target.dataset.tmText;
-  if (item) drafts.set(item, /** @type {HTMLInputElement} */ (target).value);
 }
 
 /** @typedef {{ folded: boolean, filter: string }} SummaryActivity */
@@ -185,9 +176,6 @@ function drawPlan(el, run, item, away) {
   if (again) again.scrollTop = scrolled;
 }
 
-/** What's typed in a field on the page, by its key. @param {string} key */
-const draftOf = key => drafts.get(key) ?? '';
-
 /**
  * The Summary, drawn again as the run changes (Finish the run's steps), where it was scrolled to.
  * @param {HTMLElement} el
@@ -235,42 +223,6 @@ export const runTopHtml = (run, { away }) => runBarHtml(run, { away, plan: !!fro
 
 
 /**
- * Something waiting on you, as a card: what it is, and what you can do.
- * @param {import('./teamstate.js').TeamRun} run
- * @param {import('./teamstate.js').InboxItem} item
- */
-function askHtml(run, item) {
-  if (item.kind === TEAM_INBOX.land) return acceptCardHtml(run, item, isWritingBack(item.id) ? draftOf(item.id) : null);
-  const id = escapeHtml(item.id);
-  const draft = escapeHtml(drafts.get(item.id) ?? '');
-  const reply = (/** @type {string} */ hint) => `<span class="tm-reply"><input class="field" data-tm-text="${id}" placeholder="${hint}" value="${draft}"><button class="btn" data-tm="${TEAM_ACTION.answer}" data-item="${id}">Send</button></span>`;
-  const body = (() => {
-    switch (item.kind) {
-      case TEAM_INBOX.plan:
-        return `${planRowsHtml(run)}
-          ${run.planNote ? `<div class="tm-plan-note">${escapeHtml(run.planNote)}</div>` : ''}
-          <div class="tm-ask-tools">${hasOrchestrator(run) ? changeFieldHtml(id, draft, 'A change, or a question about it') : ''}
-          <button class="btn primary" data-tm="${TEAM_ACTION.approve}">Approve the plan</button></div>`;
-      case TEAM_INBOX.question:
-        return `<div class="tm-ask-tools">${item.choices.length ? `<div class="team-choices">${item.choices.map(c => `<button class="btn${c === item.recommended ? ' primary' : ''}" data-tm="${TEAM_ACTION.answer}" data-item="${id}" data-choice="${escapeHtml(c)}">${escapeHtml(c)}</button>`).join('')}</div>` : ''}${reply('Your answer')}</div>`;
-      case TEAM_INBOX.goal:
-        return `${goalDetailsHtml(run)}<div class="tm-ask-tools"><button class="btn primary" data-tm="${RUN_VIEW.summary}">Show the summary</button></div>`;
-      case TEAM_INBOX.cost:
-      case TEAM_INBOX.stuck:
-        return `<div class="tm-ask-tools"><button class="btn primary" data-tm="${TEAM_ACTION.unpause}">Go on</button></div>`;
-      case TEAM_INBOX.failed:
-        return `<div class="tm-ask-tools"><button class="btn primary" data-tm="${TEAM_ACTION.retry}" data-task="${item.task}">Retry</button></div>`;
-      case TEAM_INBOX.noReport:
-        return `<div class="tm-ask-tools"><button class="btn" data-tm="${TEAM_ACTION.answer}" data-item="${id}" data-choice="">Remind it</button>${reply('Or tell it something')}</div>`;
-      default:
-        return `<div class="tm-ask-tools">${reply('Which one, and why')}</div>`;
-    }
-  })();
-  return `<div class="tm-ask"><div class="tm-ask-head">${escapeHtml(nameOf(run, item.from))}${item.task ? ` <span class="tm-tnum">#${item.task}</span>` : ''}${item.kind === TEAM_INBOX.goal ? '<span class="tm-needs done">Done</span>' : '<span class="tm-needs">Needs you</span>'}</div>
-    ${item.kind === TEAM_INBOX.goal && run.summary ? '' : `<div class="tm-ask-text">${escapeHtml(item.text)}</div>`}${body}</div>`;
-}
-
-/**
  * What a member is at, in a few words: its task and that task's state, or its own state.
  * @param {import('./teamstate.js').TeamRun} run
  * @param {import('./teamstate.js').RunMember} m
@@ -312,7 +264,7 @@ export function clickRun(run, target, redraw) {
   if (clickSummary(run, button, what)) return null;
   if (clickPlan(run, button, what, { draftOf, redraw })) return null;
   if (clickPlanning(run, what, redraw)) return null;
-  if (clickAccept(run, button, what, { draftOf, dropDraft: key => void drafts.delete(key), redraw })) return null;
+  if (clickAccept(run, button, what, { draftOf, dropDraft, redraw })) return null;
   if (what === FOLD_ACT) return toggleFold(run.id, button.dataset.fold ?? ''), redraw(), null;
   if (what === ACT_CLICK.fold || what === ACT_CLICK.filter) {
     const activity = summaryActivityOf(run.id);
@@ -337,7 +289,7 @@ export function clickRun(run, target, redraw) {
   const text = button.dataset.choice ?? field?.value.trim() ?? '';
   if ((what === TEAM_ACTION.aboutPlan || (what === TEAM_ACTION.answer && button.dataset.choice === undefined)) && !text) return field?.focus(), null;
   const task = button.dataset.task ? Number(button.dataset.task) : undefined;
-  teamAction(run.id, what, { item, text, task }).then(() => { if (item) drafts.delete(item); }).catch((/** @type {Error} */ e) => showToast({ text: e.message, state: TOAST.failed }));
+  teamAction(run.id, what, { item, text, task }).then(() => { if (item) dropDraft(item); }).catch((/** @type {Error} */ e) => showToast({ text: e.message, state: TOAST.failed }));
   return null;
 }
 
