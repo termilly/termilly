@@ -22,7 +22,7 @@ import { SavedBox, fitBox } from './savedbox.js';
 
 /** What its own buttons do (data-td). */
 export const PAGE_ACTION = Object.freeze({
-  back: 'back', attach: 'attach', tick: 'tick', sendBack: 'sendBack', cancelBack: 'cancelBack', sendNow: 'sendNow',
+  back: 'back', attach: 'attach', tick: 'tick', removeStep: 'removeStep', sendBack: 'sendBack', cancelBack: 'cancelBack', sendNow: 'sendNow',
 });
 
 /**

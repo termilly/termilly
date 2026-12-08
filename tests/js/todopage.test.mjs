@@ -19,7 +19,7 @@ const { implementPrompt, silentPrompt } = await import(`${js}todolist.js`);
 const { sendBackPrompt } = await import(`${js}todoplan.js`);
 const { agentCommand, readsToo } = await import(`${js}agentcli.js`);
 const { sendTaskBack } = await import(`${js}todoactions.js`);
-const { keepTicks } = await import(`${js}todosteps.js`);
+const { keepTicks, withoutStep, withStep } = await import(`${js}todosteps.js`);
 const { goalOfTask } = await import(`${js}teamstate.js`);
 
 const FOLDER = 'D:\\data\\task-files';
@@ -219,4 +219,50 @@ test('a status changed by hand, an agent’s start and its finish are in the his
   setStatus(REF, 'a', 'review', { plan, review: { summary: 's', by: 'codex, silently' } });
   setStatus(REF, 'a', 'done');
   assert.deepEqual(now('a').history.map(e => [e.what, e.by]), [['started', 'Codex'], ['finished', 'codex, silently'], ['accepted', undefined]]);
+});
+
+/** Clicks Delete on the step at a line of the task on the page. @param {string} id @param {number} at */
+const deleteStep = (id, at) => {
+  const list = wired('todopanel.js', '.td-list', 'dblclick');
+  list.dispatch('mousedown', on(id));
+  list.dispatch('dblclick', on(id));
+  const step = row({ sub: String(at) });
+  const button = { dataset: { td: 'removeStep' }, closest: sel => ({ '[data-sub]': step, '[data-task]': row({ task: id }) })[sel] ?? null, matches: () => false };
+  wired('todopanel.js', 'aside', 'click').dispatch('click', { ...rightClick({ '[data-td]': button }), detail: 1 });
+};
+
+test('a step is deleted on its own, the task and its other steps staying', async () => {
+  await setup([task('a', { details: 'Why\n[ ] One\n[x] Two\n[ ] Three' }), task('b')]);
+  deleteStep('a', 2);
+  assert.equal(now('a').details, 'Why\n[ ] One\n[ ] Three');
+  assert.ok(now('b'));
+  deleteStep('a', 9); // a step that's gone meanwhile
+  assert.equal(now('a').details, 'Why\n[ ] One\n[ ] Three', 'nothing else goes in its place, the task least of all');
+});
+
+test('a deleted step comes back where it was, with what changed since kept', () => {
+  const before = 'Why\n[ ] One\n- [x] Two https://github.com/a/b/issues/4\n[ ] Three';
+  const left = withoutStep(before, 2);
+  assert.equal(left, 'Why\n[ ] One\n[ ] Three');
+  assert.equal(withStep(left, before, 2), before);
+  assert.equal(withStep('Why\n[x] One\n[ ] Three', before, 2), before.replace('[ ] One', '[x] One'));
+  assert.equal(withStep('Why\n[ ] One\n[x] Three', before, 2), before.replace('[ ] Three', '[x] Three'), 'before the step it was before, ticked since');
+  assert.equal(withStep('Why', before, 2), 'Why\n- [x] Two https://github.com/a/b/issues/4');
+  assert.deepEqual([withoutStep('[ ] One', 0), withStep(undefined, '[ ] One', 0)], [undefined, '[ ] One']);
+});
+
+test('two steps deleted one after the other come back in their order, whichever is undone first', () => {
+  const all = '[ ] A\n[ ] B\n[ ] C';
+  const noA = withoutStep(all, 0);
+  const onlyC = withoutStep(noA, 0);
+  assert.equal(withStep(withStep(onlyC, all, 0), noA, 0), all);
+  assert.equal(withStep(withStep(onlyC, noA, 0), all, 0), all);
+});
+
+test('a deleted step comes back in its place among steps that say the same, and at the end when it was last', () => {
+  const twice = ['[ ] A', '[ ] B', '[ ] C', '[ ] B'].join('\n');
+  assert.equal(withStep(withoutStep(twice, 0), twice, 0), twice);
+  const two = ['[ ] A', '[ ] B'].join('\n');
+  const onlyB = withoutStep(two, 0);
+  assert.equal(withStep(withStep(withoutStep(onlyB, 0), two, 0), onlyB, 0), two);
 });

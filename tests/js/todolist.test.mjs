@@ -324,9 +324,10 @@ test('a done task offers Reopen and Delete only; its steps offer nothing', () =>
   assert.deepEqual(taskButtons({ done: true, step: true, ...all }), []);
 });
 
-test('an active task offers Implement and Create GitHub issue when they can run, Edit and Delete always; a step Implement and the issue', () => {
+test('an active task offers Implement and Create GitHub issue when they can run, Edit and Delete always; a step all but Edit', () => {
   assert.deepEqual(taskButtons({ done: false, step: false, implement: true, issue: true }),
     [TASK_BUTTON.implement, TASK_BUTTON.edit, TASK_BUTTON.issue, TASK_BUTTON.remove]);
   assert.deepEqual(taskButtons({ done: false, step: false, implement: false, issue: false }), [TASK_BUTTON.edit, TASK_BUTTON.remove]);
-  assert.deepEqual(taskButtons({ done: false, step: true, implement: true, issue: true }), [TASK_BUTTON.implement, TASK_BUTTON.issue]);
+  assert.deepEqual(taskButtons({ done: false, step: true, implement: true, issue: true }), [TASK_BUTTON.implement, TASK_BUTTON.issue, TASK_BUTTON.removeStep]);
+  assert.deepEqual(taskButtons({ done: false, step: true, implement: false, issue: false }), [TASK_BUTTON.removeStep]);
 });

@@ -20,7 +20,7 @@ import { teamRunHolding, teams } from './teamstate.js';
 import { TEAM_ICON } from './teamviews.js';
 import { taskStartItems, workspaceOfOwner } from './teamstartentry.js';
 import { LOCKED_WHY, holdsKey } from './todolock.js';
-import { splitSteps, stepCount, STEPS_HEADING } from './todosteps.js';
+import { splitSteps, stepCount, withoutStep, withStep, STEPS_HEADING } from './todosteps.js';
 import { menuTargets, TaskSelection } from './todoselect.js';
 import { clearsSelected, clearLabel, doneMenuEntries } from './tododone.js';
 import { revealSteps, RevealFocus } from './todoreveal.js';
@@ -104,7 +104,7 @@ const ACTION = Object.freeze({
 });
 /** What changes a task: refused while a team run holds it (js/todolock.js). */
 const CHANGES = new Set(/** @type {string[]} */ ([ACTION.edit, ACTION.remove, ACTION.implement, ACTION.round, ACTION.issue, ACTION.status, ACTION.accept, ACTION.reopen,
-  PAGE_ACTION.attach, PAGE_ACTION.tick, PAGE_ACTION.sendBack, PAGE_ACTION.sendNow, FILE_ACTION.remove]));
+  PAGE_ACTION.attach, PAGE_ACTION.tick, PAGE_ACTION.removeStep, PAGE_ACTION.sendBack, PAGE_ACTION.sendNow, FILE_ACTION.remove]));
 /** Whether a team run holds a task, so it can't be changed. @param {TodoTask} task */
 const locked = task => !!teamRunHolding(task);
 /** Why Implement on many selected tasks is off. */
@@ -404,7 +404,7 @@ const STEP_MARK = Object.freeze({
 });
 
 /**
- * A step on a task's page: its mark, which ticks it, its text, and Implement and Create GitHub issue for it.
+ * A step on a task's page: its mark, which ticks it, its text, and Implement, Create GitHub issue and Delete for it.
  * @param {TodoTask} task
  * @param {import('./todolist.js').DetailLine} line
  * @param {(text: string) => string} linked its text as HTML, with its links
@@ -456,6 +456,7 @@ const TASK_BUTTON_HTML = Object.freeze({
   [TASK_BUTTON.issue]: () => actHtml(ACTION.issue, 'Create GitHub issue', ICONS.issue),
   [TASK_BUTTON.reopen]: () => actHtml(ACTION.reopen, 'Reopen', STATUS_ICON[TASK_STATUS.open]),
   [TASK_BUTTON.remove]: () => actHtml(ACTION.remove, 'Delete', ICONS.trash),
+  [TASK_BUTTON.removeStep]: () => actHtml(PAGE_ACTION.removeStep, 'Delete step', ICONS.trash),
 });
 
 /**
@@ -1904,6 +1905,7 @@ const ON_TASK = Object.freeze({
   [ACTION.openPage]: (_control, task) => openPage(task.id),
   [PAGE_ACTION.attach]: control => pickFiles(control),
   [PAGE_ACTION.tick]: (control, task) => tickStep(task, stepOf(control, task)),
+  [PAGE_ACTION.removeStep]: (control, task) => deleteStep(task, stepOf(control, task)),
   [PAGE_ACTION.sendBack]: () => page.beginReply(),
   [PAGE_ACTION.cancelBack]: () => page.cancelReply(),
   [PAGE_ACTION.sendNow]: () => void page.sendNow(),
@@ -1918,6 +1920,24 @@ const ON_TASK = Object.freeze({
  */
 function tickStep(task, step) {
   if (current && step) updateTask(current, task.id, { details: tickSub(task.details ?? '', step.at, !step.done) });
+}
+
+/**
+ * Deletes a step, with Undo. What was changed in the description meanwhile stays.
+ * @param {TodoTask} task
+ * @param {import('./todolist.js').DetailLine} [step]
+ */
+function deleteStep(task, step) {
+  const ref = current;
+  if (!ref || !step?.sub) return;
+  const before = task.details ?? '';
+  updateTask(ref, task.id, { details: withoutStep(before, step.at) });
+  const putBack = () => {
+    // Undo comes later: the task may have moved to another list, or a team run taken it.
+    const now = findTask(task.id);
+    if (now && !locked(now.task)) updateTask(now.ref, task.id, { details: withStep(now.task.details, before, step.at) });
+  };
+  toastHere({ text: `Deleted “${step.text}”`, state: TOAST.done, action: { label: UNDO, run: putBack } });
 }
 
 /**

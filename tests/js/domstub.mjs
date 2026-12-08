@@ -33,7 +33,7 @@ function element(tag, origin, key = '') {
     removeEventListener: nothing, setAttribute: (/** @type {string} */ k, /** @type {string} */ v) => { el.attrs[k] = v; }, getAttribute: (/** @type {string} */ k) => el.attrs[k] ?? null,
     append: (/** @type {any[]} */ ...nodes) => { for (const n of nodes) if (typeof n === 'object') { n.parentElement = el; n.isConnected = el.isConnected; el.children.push(n); } },
     insertAdjacentHTML: (/** @type {string} */ _, /** @type {string} */ html) => { if (html.includes('menu-separator')) el.children.push({ tag: LINE }); }, focus: nothing, blur: nothing, scrollIntoView: nothing, getBoundingClientRect: () => rect, contains: () => false, closest: () => null, matches: () => false,
-    querySelectorAll: () => [], getContext: () => null, remove: () => { el.isConnected = false; el.parentElement = null; },
+    querySelectorAll: () => [], getContext: () => null, remove: () => { const among = el.parentElement?.children; if (among?.includes(lenient)) among.splice(among.indexOf(lenient), 1); el.isConnected = false; el.parentElement = null; },
     querySelector: (/** @type {string} */ sel) => { if (!queried.has(sel)) { const c = element('div', origin, sel); c.parentElement = lenient; queried.set(sel, c); } return queried.get(sel); },
     /** Runs the listeners of an event, as the page would. */
     dispatch: (/** @type {string} */ type, /** @type {any} */ e = {}) => { const ev = { target: el, preventDefault: nothing, stopPropagation: nothing, ...e, type }; for (const fn of listeners[type] ?? []) fn(ev); },

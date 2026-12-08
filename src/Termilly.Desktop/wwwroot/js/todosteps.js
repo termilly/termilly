@@ -25,6 +25,33 @@ export function keepTicks(typed, from, now) {
   }, typed);
 }
 
+/**
+ * A description without one of its steps; undefined when nothing is left.
+ * @param {string} details
+ * @param {number} at its line
+ */
+export const withoutStep = (details, at) => details.split('\n').filter((_, i) => i !== at).join('\n') || undefined;
+
+/**
+ * A description with a deleted step back: before the first line still there of those that came after it, so several put
+ * back keep their order; with none of them left, where it was (the last one, at the end).
+ * @param {string | undefined} details as it is now
+ * @param {string} before as it was with the step
+ * @param {number} at the step's line in it
+ */
+export function withStep(details, before, at) {
+  if (details === withoutStep(before, at)) return before;
+  const lines = details ? details.split('\n') : [];
+  const was = before.split('\n');
+  // A step ticked or unticked since is the same line.
+  const plain = (/** @type {string} */ line) => line.replace(/\[[ xX]?\]/, '[]').trim();
+  const now = lines.map(plain);
+  const next = was.slice(at + 1).map(plain).find(line => line && now.includes(line));
+  const wasLast = at === was.length - 1;
+  lines.splice(next !== undefined ? now.lastIndexOf(next) : wasLast ? lines.length : at, 0, was[at]);
+  return lines.join('\n');
+}
+
 /** The headings over each kind, where a task has both. */
 export const STEPS_HEADING = Object.freeze({ own: 'Your steps', team: 'Team’s tasks' });
 /** A team's task among the steps: its number in the plan, then its title. */

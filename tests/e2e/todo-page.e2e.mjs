@@ -48,6 +48,20 @@ test('a click selects, a double click opens the page, and a wide window shows it
     await until(async () => (await first(app)).files?.[0]?.name === 'screenshot.png', 'the picture to be attached');
     await until(async () => (await first(app)).details.endsWith('now [screenshot.png]'), 'its name in the description');
 
+    // A step's Delete takes only that step, and Undo brings it back.
+    await app.eval(async t => {
+      const todo = await t.import('todo.js');
+      const ref = todo.listInFront();
+      const [task] = todo.listOf(ref).tasks;
+      todo.updateTask(ref, task.id, { details: `${task.details}\n[ ] Step one\n[ ] Step two` });
+    });
+    await app.waitFor('.td-step [data-td="removeStep"]');
+    await app.click('.td-step [data-td="removeStep"]');
+    await until(async () => !(await first(app)).details.includes('Step one'), 'the step to go');
+    assert.ok((await first(app)).details.endsWith('[ ] Step two'));
+    await app.eval(t => t.$$('button').find(b => b.textContent === 'Undo').click());
+    await until(async () => (await first(app)).details.endsWith('[ ] Step one\n[ ] Step two'), 'the step to come back');
+
     await app.click('[data-td="back"]');
     assert.equal((await shows(app)).list, true);
     await app.click('[data-td="detach"]');
