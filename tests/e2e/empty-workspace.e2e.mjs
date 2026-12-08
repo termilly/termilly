@@ -1,7 +1,7 @@
 // The page a workspace with no terminals shows (js/emptyworkspace.js, research/mockups/empty-workspace A): its name,
 // chips in rows Terminals / Agents / Hosts with the default shell first and no keys on them, links at the foot, all in
-// the middle of the page (a short window scrolls from its top), the keys on the default chip; a chip opens a terminal
-// there and the page goes. Screenshots in light and dark, Normal and Minimal. Run with: npm run e2e (on Linux, under Xvfb).
+// the middle of the page (a short window scrolls from its top). Keyboard focus starts on the default shell's chip; a
+// chip opens a terminal there and the page goes. Screenshots in light and dark, Normal and Minimal. Run with: npm run e2e (on Linux, under Xvfb).
 // Covers: js/emptyworkspace.js js/newkinds.js js/newmenu.js js/panes.js css/emptyworkspace.css
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
@@ -99,7 +99,7 @@ const place = () => app.eval(t => {
   const title = el.querySelector('.ew-title').getBoundingClientRect();
   return {
     left: inner.left - outer.left, right: outer.right - inner.right, top: inner.top - outer.top, bottom: outer.bottom - inner.bottom,
-    titleBelowTop: title.top - outer.top, scrolls: el.scrollHeight > el.clientHeight,
+    titleBelowTop: title.top - outer.top, titleAboveBottom: outer.top + el.clientHeight - title.bottom, scrolls: el.scrollHeight > el.clientHeight,
   };
 });
 
@@ -113,7 +113,7 @@ step('the page is in the middle, and a short one scrolls to its title', async ()
     await app.eval(t => { t.$('.ws-layer.active .ew-page').scrollTop = 0; });
     const short = await place();
     assert.equal(short.scrolls, true, JSON.stringify(short));
-    assert.ok(short.titleBelowTop >= 0, JSON.stringify(short));
+    assert.ok(short.titleBelowTop >= 0 && short.titleAboveBottom >= 0, JSON.stringify(short));
   } finally {
     await setHeight('');
   }
