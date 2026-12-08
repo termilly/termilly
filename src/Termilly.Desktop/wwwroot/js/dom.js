@@ -356,6 +356,9 @@ export function typeInto(box, text) {
   box.ownerDocument.execCommand('insertText', false, text);
 }
 
+/** Whether an element's text is cut short. @param {Element} el */
+const isCut = el => el.scrollWidth > el.clientWidth;
+
 /**
  * Shows a name's whole text on hover, but only while it's cut short (its ellipsis shows): a short name needs no tooltip.
  * Checked as the pointer comes over it, since a pane's width, and so where the name is cut, changes all the time.
@@ -366,6 +369,23 @@ export function fullNameWhenCut(name, hovered = name) {
   hovered.addEventListener('mouseenter', () => {
     // An empty title, not none: none would let an outer element's tooltip (the header's "Opened from") show over a
     // name that fits. The rest of the header still shows that one.
-    hovered.title = name.scrollWidth > name.clientWidth ? name.textContent ?? '' : '';
+    hovered.title = isCut(name) ? name.textContent ?? '' : '';
+  });
+}
+
+/**
+ * The same for a list whose rows are drawn again and again: a row with its name cut short has it whole as its tooltip's
+ * head, over what its title says. Set on pointerover, which comes before the mouseover that shows tooltips.
+ * @param {HTMLElement} list
+ * @param {string} rows
+ * @param {string} names the name in a row
+ */
+export function fullNamesInRows(list, rows, names) {
+  list.addEventListener('pointerover', e => {
+    const row = targetOf(e).closest(rows);
+    const name = row?.querySelector(names);
+    if (!row || !name) return;
+    if (isCut(name)) row.setAttribute(TIP_HEAD_ATTR, name.textContent ?? '');
+    else row.removeAttribute(TIP_HEAD_ATTR);
   });
 }

@@ -157,7 +157,7 @@ const activityOfRemote = t => (t.activity && Object.values(ACTIVITY).includes(/*
 const CHEV_HTML = `<span class="ws-chev">${ICONS.rowChevron}</span>`;
 
 /** A workspace's terminals there, as this PC's terminals are listed. @param {Pc} pc @param {PcState['terminals']} terms */
-const terminalsHtml = (pc, terms) => terms.map(t => `<button class="tab-row${inFront(pc, t.id) ? ' focused' : ''}" data-pc-terminal="${escapeHtml(pc.id)}" data-pane="${escapeHtml(t.id)}" title="Open ${escapeHtml(t.title)} from ${escapeHtml(pc.name)} here">
+const terminalsHtml = (pc, terms) => terms.map(t => `<button class="tab-row${inFront(pc, t.id) ? ' focused' : ''}" data-pc-terminal="${escapeHtml(pc.id)}" data-pane="${escapeHtml(t.id)}">
   ${badgeHtml({ icon: t.icon ?? '' })}<span class="name">${escapeHtml(t.title)}</span><span class="chips">${activityOfRemote(t)}</span></button>`).join('');
 
 /** A computer's workspaces, each with its terminals unless folded. @param {Pc} pc @param {PcState} s */

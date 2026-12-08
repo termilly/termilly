@@ -2,7 +2,7 @@
 // The workspace navigator: a sidebar that toggles between open, an icon rail, or hidden.
 
 import {
-  state, on, emit, persist, wsById, tabsOf, tabTitle, tagColor, WORKSPACE_COLORS, activityOf, mostUrgentActivity,
+  state, on, emit, persist, wsById, tabsOf, tagColor, WORKSPACE_COLORS, activityOf, mostUrgentActivity,
   isUnread, EVENTS, ACTIVITY,
 } from './store.js';
 import { showMenu, SEPARATOR } from './popups.js';
@@ -29,7 +29,7 @@ import { tabProjectHtml, openPort, repoOf } from './gitstatus.js';
 import { openNewWorkspace } from './newworkspace.js';
 import { SETTING_VALUES } from './constants.js';
 import { TEAM_ICON } from './teamviews.js';
-import { byId, find, targetOf, dragPointer, showError, MOUSE_OVER, CRUMB_ID, WORKSPACE_LIST_ID } from './dom.js';
+import { byId, find, targetOf, dragPointer, showError, MOUSE_OVER, CRUMB_ID, WORKSPACE_LIST_ID, fullNamesInRows } from './dom.js';
 import { beginRename, RENAME_INPUT_CLASS, RENAME_IN, shownName } from './rename.js';
 import { backgroundMenuItem } from './workspacebackground.js';
 import { runRowsHtml, waitingIn, onRunClick, onRunMenu, pageInFront, runInFront } from './teamrows.js';
@@ -70,8 +70,8 @@ const crumb = byId(CRUMB_ID);
 const RAIL_PLUS = '<svg viewBox="0 0 14 14"><path d="M7.5 3v9M3 7.5h9"/></svg>';
 
 const CHEVRON = ICONS.rowChevron;
-/** A hidden terminal's row says so, before its name. */
-const HIDDEN_TITLE = 'Hidden. Click to show · ';
+/** A hidden terminal's row says so. */
+const HIDDEN_TITLE = 'Hidden. Click to show';
 /** Names for WORKSPACE_COLORS, in the same order. */
 const COLOR_NAMES = ['Violet', 'Red', 'Amber', 'Green', 'Blue', 'Pink', 'Cyan', 'Grey'];
 const hasAttention = (/** @type {Workspace} */ ws) => tabsOf(ws).some(t => t.attention);
@@ -134,7 +134,9 @@ const markHtml = (attr, id, hover, tasks) => `<span class="note-mark" ${attr}="$
 function tabRowHtml(tab, ws) {
   const focused = ws.id === state.activeId && ws.focusId === tab.id && !pageInFront();
   const env = environmentOf(tab);
-  return `<button class="tab-row${focused ? ' focused' : ''}${isUnread(tab) ? ' unread' : ''}${env ? ' env' : ''}${tab.setAside ? ' hidden-tab' : ''}" data-tab="${escapeHtml(tab.id)}" title="${tab.setAside ? HIDDEN_TITLE : ''}${escapeHtml(tabTitle(tab))}${env ? ` · ${escapeHtml(env.label)}` : ''}"${env ? ` style="--env:${cssColor(env.color)}"` : ''}>
+  // Only what the row doesn't show: its name is there already (cut short, fullNamesInRows has it whole).
+  const tip = [tab.setAside && HIDDEN_TITLE, env?.label].filter(Boolean).join(' · ');
+  return `<button class="tab-row${focused ? ' focused' : ''}${isUnread(tab) ? ' unread' : ''}${env ? ' env' : ''}${tab.setAside ? ' hidden-tab' : ''}" data-tab="${escapeHtml(tab.id)}"${tip ? ` title="${escapeHtml(tip)}"` : ''}${env ? ` style="--env:${cssColor(env.color)}"` : ''}>
     ${tabBadgeHtml(tab)}<span class="name">${escapeHtml(shownName(tab))}</span>${markedList(tab) ? markHtml('data-note-tab', tab.id, tabHover(tab), tab.tasks) : ''}
     <span class="chips">${tabProjectHtml(tab)}${tab.tags.map(t => tagChipHtml(t, { mini: true })).join('')}${tab.tags.length > 1
       ? `<span class="tag mini more-tags" data-more-tags title="Show all tags">+${tab.tags.length - 1}</span>` : ''}${costText(costOf(tab)) ? `<span class="cost-chip" title="${escapeHtml(costTitle(costOf(tab), tab))}">${escapeHtml(costText(costOf(tab)))}</span>` : ''}${runningSubagents(tab) ? `<span class="sub-badge" title="Subagents running">${runningSubagents(tab)} agent${runningSubagents(tab) === 1 ? '' : 's'}</span>` : ''}${tab.attention ? '<span class="attn"></span>' : ''}${activityHtml(activityOf(tab), MINI_ACTIVITY)}</span>
@@ -469,6 +471,8 @@ function onTabClick(e) {
   }
   return true;
 }
+
+for (const rows of [list, flyout]) fullNamesInRows(rows, '.tab-row:is([data-tab], [data-pc-terminal])', '.name');
 
 list.addEventListener('click', e => {
   if (targetOf(e).closest('[data-machine]')) {

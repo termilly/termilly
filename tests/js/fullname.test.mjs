@@ -3,7 +3,7 @@
 // Run with: node --test tests/js/fullname.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { fullNameWhenCut } from '../../src/Termilly.Desktop/wwwroot/js/dom.js';
+import { fullNameWhenCut, fullNamesInRows, TIP_HEAD_ATTR } from '../../src/Termilly.Desktop/wwwroot/js/dom.js';
 
 /**
  * A stand-in element: its text needs `scrollWidth` pixels and has `clientWidth` to show them in. Like a browser, an
@@ -67,4 +67,19 @@ test('the tooltip can go on the element around the name (a strip tab)', () => {
   tab.hover();
   assert.equal(tab.tooltip(), LONG);
   assert.equal(name.tooltip(), '');
+});
+
+test("a list's row has its whole name as the tooltip's head only while the name is cut, however the row was drawn", () => {
+  let over = () => {};
+  const list = { addEventListener(type, fn) { assert.equal(type, 'pointerover'); over = fn; } };
+  fullNamesInRows(list, '.tab-row', '.name');
+  const attrs = new Map();
+  const name = { textContent: LONG, scrollWidth: 600, clientWidth: 180 };
+  const row = { querySelector: () => name, setAttribute: (k, v) => attrs.set(k, v), removeAttribute: k => attrs.delete(k) };
+  over({ target: { closest: () => row } });
+  assert.equal(attrs.get(TIP_HEAD_ATTR), LONG);
+  Object.assign(name, { textContent: 'build', scrollWidth: 40 });
+  over({ target: { closest: () => row } });
+  assert.equal(attrs.has(TIP_HEAD_ATTR), false);
+  over({ target: { closest: () => null } }); // between the rows
 });
