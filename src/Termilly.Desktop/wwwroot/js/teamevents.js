@@ -13,6 +13,9 @@ const CHECK_FAILED = 'The check failed';
 /** The run's asks that are history, and the group each goes in. @type {Map<string, string>} */
 const ASK_STATUS = new Map([[TEAM_INBOX.goal, STATUS.done], [TEAM_INBOX.failed, STATUS.error], [TEAM_INBOX.stuck, STATUS.error]]);
 
+/** The key of the row that says a task was accepted. @param {string} run @param {number} number */
+export const landedKey = (run, number) => `${PREFIX}${run}:landed:${number}`;
+
 /**
  * Who in a run asks or says something: the member, and its task.
  * @param {import('./teamstate.js').TeamRun} run
@@ -77,7 +80,7 @@ export function teamEvents(run, nameOf, now) {
   const goalSaysIt = !!run.team?.asks?.goal && landed.length === run.tasks.length;
   /** @type {TeamEvent[]} */
   const events = (goalSaysIt ? [] : landed).map(t => ({
-    ...from, key: `${PREFIX}${run.id}:landed:${t.number}`, status: STATUS.done, at: now, detail: `${ACCEPTED}: #${t.number} ${t.title}`, who: '',
+    ...from, key: landedKey(run.id, t.number), status: STATUS.done, at: now, detail: `${ACCEPTED}: #${t.number} ${t.title}`, who: '',
   }));
   for (const item of run.inbox) {
     const status = ASK_STATUS.get(item.kind);
