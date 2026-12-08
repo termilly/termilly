@@ -496,7 +496,7 @@ function agentActivity(tab) {
  * @returns {Activity | null}
  */
 export function activityOf(tab) {
-  if (tab.hibernated) return { kind: ACTIVITY.hibernated, title: `Hibernated: ${agentKind(tab.hibernated.kind).name} resumes this conversation when you open it` };
+  if (tab.hibernated) return { kind: ACTIVITY.hibernated, title: `Asleep to save memory. ${tab.setAside ? 'Show' : 'Open'} it to continue the conversation.` };
   const agent = agentActivity(tab);
   if (agent) return agent;
   // Claude Code reporting in (hooks, poll) says when it works. Idle, it waits for the user: the command it runs in
