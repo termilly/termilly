@@ -23,7 +23,7 @@ const NAMES = [
 ];
 const DETAILS = [
   ['panels.css', '.files-ws'], ['menus.css', '.menu-detail'], ['menus.css', '.tp-count'], ['teams.css', '.new-detail'],
-  ['teams.css', '.new-note'], ['inbox.css', '.inbox-where'], ['inbox.css', '.inbox-group-count'],
+  ['teams.css', '.new-note'], ['inbox.css', '.inbox-where'], ['inbox.css', '.inbox-group-count'], ['todo.css', '.td-pick-sub'],
 ];
 const HEADINGS = [['panels.css', '.clips-group'], ['settings.css', '.menu-group'], ['inbox.css', '.inbox-day'], ['sidebar.css', '.dc-head']];
 
