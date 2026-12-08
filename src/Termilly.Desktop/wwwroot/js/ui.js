@@ -138,13 +138,13 @@ export function badgeMarkHtml(icon, extraClass = BADGE_SIZE.small) {
     const vector = BADGE_VECTORS[icon];
     // One drawn for each size has its own; one for both is scaled.
     const drawn = 'small' in vector ? (small ? vector.small : vector.large) : vector;
-    return vectorPicture(drawn, small ? VECTOR_PX.small : VECTOR_PX.large);
+    return vectorPicture(drawn, (small ? VECTOR_PX.small : VECTOR_PX.large) - (drawn.smallerBy ?? 0));
   }
   const picture = Object.hasOwn(BADGE_PICTURES, icon) ? BADGE_PICTURES[icon] : null;
   return picture ? pixelPicture(small ? picture.small : picture.large) : '';
 }
 
-/** A vector mark's size in pixels: even, like the badges' insides, so it sits in their middle. */
+/** A vector mark's size in pixels, unless its own says smaller: even, like the badges' insides, so it sits in their middle. */
 const VECTOR_PX = Object.freeze({ small: 14, large: 18 });
 
 /**

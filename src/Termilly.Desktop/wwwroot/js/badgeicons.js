@@ -216,7 +216,7 @@ export const BADGE_PICTURES = Object.freeze({
   },
 });
 
-/** @typedef {{ viewBox: string, path: string }} BadgeVector */
+/** @typedef {{ viewBox: string, path: string, smallerBy?: number }} BadgeVector smallerBy: how many pixels smaller than the other vectors it's drawn, each way */
 /** @typedef {{ small: BadgeVector, large: BadgeVector }} SizedBadgeVector A vector drawn for each size, so its edges fall on whole pixels in both. */
 
 /**
@@ -229,6 +229,7 @@ export const BADGE_PICTURES = Object.freeze({
 export const BADGE_VECTORS = Object.freeze({
   [PROFILE_ICON.codex]: {
     viewBox: '0 0 24 24',
+    smallerBy: 1, // its round knot fills its whole square, so it looked bigger than the others
     path: 'M9.205 8.658v-2.26c0-.19.072-.333.238-.428l4.543-2.616'
       + 'c.619-.357 1.356-.523 2.117-.523 2.854 0 4.662 2.212 4.662 4.566 0 .167 0 .357-.024.547l-4.71-2.759'
       + 'a.797.797 0 00-.856 0l-5.97 3.473zm10.609 8.8V12.06c0-.333-.143-.57-.429-.737l-5.97-3.473 1.95-1.118'

@@ -2,8 +2,11 @@
 // middle, so none is ever blurred by a half pixel.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import './domstub.mjs';
 import { BADGE_PICTURES, BADGE_VECTORS, ROADMAP_ICON } from '../../src/Termilly.Desktop/wwwroot/js/badgeicons.js';
 import { PROFILE_ICON } from '../../src/Termilly.Desktop/wwwroot/js/constants.js';
+
+const { badgeMarkHtml, BADGE_SIZE } = await import('../../src/Termilly.Desktop/wwwroot/js/ui.js');
 
 /** The sizes a picture may have: the small badge is 16 inside (14 in a menu), the others 24 and 26. */
 const SIZES = { small: [12, 14], large: [16, 18] };
@@ -52,6 +55,12 @@ test('PowerShell 7 is its logo as a vector drawn for each size, its edges on who
 test('Codex is OpenAI\'s mark as a vector: its loops are too fine for a pixel grid at badge size', () => {
   assert.ok(BADGE_VECTORS[PROFILE_ICON.codex]?.path, 'Codex has no vector');
   assert.ok(!Object.hasOwn(BADGE_PICTURES, PROFILE_ICON.codex), 'Codex is still a pixel picture');
+});
+
+test('Codex is a pixel smaller each way than the other vectors, whose size stays', () => {
+  const sizeOf = (/** @type {string} */ icon, /** @type {string} */ size) => /width="([0-9]+)" height="([0-9]+)"/.exec(badgeMarkHtml(icon, size))?.slice(1).map(Number);
+  assert.deepEqual([BADGE_SIZE.small, BADGE_SIZE.large].map(size => sizeOf(PROFILE_ICON.codex, size)), [[13, 13], [17, 17]]);
+  assert.deepEqual([BADGE_SIZE.small, BADGE_SIZE.large].map(size => sizeOf(PROFILE_ICON.pwsh, size)), [[14, 14], [18, 18]]);
 });
 
 test('Claude is as wide on a terminal as on a team member, whose badge has the large picture', () => {
