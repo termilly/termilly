@@ -20,8 +20,8 @@ const MINIMAL_GAP = 1;
 const TOOLS = [
   { name: 'Notepad', panel: '.notepad-panel:not(.todo-panel)', module: 'notepad.js', toggle: 'toggleNotepadFromKeys', normalHead: NORMAL_TITLE_BAR },
   { name: 'To do', panel: '.todo-panel', module: 'todopanel.js', toggle: 'toggleTodo', normalHead: NORMAL_TITLE_BAR },
-  { name: 'Clipboard', panel: '.clips-panel', module: 'clipboard.js', toggle: 'toggleClips' },
-  { name: 'Files', panel: '.files-panel', module: 'filepanel.js', toggle: 'toggleFiles' },
+  { name: 'Clipboard', panel: '.clips-panel', module: 'clipboard.js', toggle: 'toggleClips', normalHead: NORMAL_TITLE_BAR },
+  { name: 'Files', panel: '.files-panel', module: 'filepanel.js', toggle: 'toggleFiles', normalHead: NORMAL_TITLE_BAR },
 ];
 const NOTEPAD = TOOLS[0];
 

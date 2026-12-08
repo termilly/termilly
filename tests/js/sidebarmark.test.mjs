@@ -49,7 +49,7 @@ test('Settings offers every workspace highlight, and each has its look, Normal n
 test('the selected workspace’s name has the selected terminal’s size and colour, a bit bolder', async () => {
   const sidebar = await readFile(new URL(`${root}css/sidebar.css`, import.meta.url), 'utf8');
   const size = (/** @type {string} */ selector) => sidebar.split(`${selector} {`)[1].split('}')[0].match(/font-size: ([^;]+);/)?.[1];
-  assert.equal(size('.ws-row:not(.mc-row)'), size('.tab-row'));
+  assert.equal(size('.ws-row'), size('.tab-row'));
   // Each rule on the selected terminal's letters is the selected workspace's too.
   const letters = css.split('}').filter(rule => rule.includes('.tab-row.focused') && /[{;] *(color|font-[a-z]+):/.test(rule));
   assert.equal(letters.length, 2);

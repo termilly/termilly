@@ -33,6 +33,9 @@
   background: color-mix(in srgb, var(--surface) var(--see-region), transparent);
 }
 :root[data-see-through] :is(.pane-header, .strip-tab.active, .pane-statusbar),
+:root[data-see-through] body:not([data-layout="minimal"]) :is(.side-head, :is(.notepad-panel, .files-panel, .clips-panel, .inbox-panel) > .files-head),
+:root[data-backdrop] body:not(.detached-window, [data-layout="minimal"]) :is(.side-head, :is(.notepad-panel, .files-panel, .clips-panel, .inbox-panel) > .files-head),
+:root[data-window-backdrop] body.detached-window .notepad-panel > .files-head,
 :root[data-backdrop] body:not(.detached-window) :is(.pane-header, .strip-tab.active, .pane-statusbar),
 :root[data-window-backdrop] body.detached-window :is(.pane-header, .pane-statusbar),
 :root:is([data-see-through], [data-backdrop]) body[data-layout="minimal"][data-pane-names="line"] .pane > .pane-header {

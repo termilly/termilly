@@ -10,7 +10,7 @@
 
 import { PAGE, HOST } from './protocol.js';
 import { send, sendWithFiles, onHost, platform, droppedPaths, PLATFORM } from './host.js';
-import { state, on, persist, tabTitle, wsById, isSsh, isRemote, profileOf, EVENTS } from './store.js';
+import { state, on, persist, tabTitle, isSsh, isRemote, profileOf, EVENTS } from './store.js';
 import { focusedTab, newTab } from './panes.js';
 import { scheduleFit, typePaths } from './terminals.js';
 import { escapeHtml, ICONS } from './ui.js';
@@ -257,11 +257,14 @@ function follow(tab) {
     <div class="${DOCK_GRIP}" title="Drag to resize"></div>
     <div class="files-head">
       ${titleIconHtml(filesButton)}
-      <span class="files-title">Files · <span data-files-of>${escapeHtml(tabTitle(tab))}</span></span>
+      ${titleHtml(tab)}
       <span class="files-tools"><button class="pane-btn" data-files="${FILES_ACTION.close}" title="Close">${ICONS.close}</button></span>
     </div>
     <div class="files-none">${escapeHtml(whyNoFiles(tab))}</div>`;
 }
+
+/** The panel's title, and the terminal whose files it shows. @param {Tab} tab */
+const titleHtml = tab => `<span class="files-title">Files <span class="files-ws" data-files-of>${escapeHtml(tabTitle(tab))}</span></span>`;
 
 /** Why a terminal's files can't be shown here. @param {Tab} tab */
 function whyNoFiles(tab) {
@@ -445,7 +448,6 @@ function render() {
   const target = targetDir();
   // Folders open below the top level: the button folds them all; else it opens the tree to the shell's folder.
   const folded = view.open.size <= 1;
-  const ws = wsById(tab.wsId)?.name;
   // Drawn again while typing (a folder read comes in): the search box keeps the caret.
   const typing = /** @type {HTMLInputElement | null} */ (document.activeElement?.closest(SEARCH) ?? null);
   const caret = typing?.selectionStart ?? null;
@@ -453,7 +455,7 @@ function render() {
     <div class="${DOCK_GRIP}" title="Drag to resize"></div>
     <div class="files-head">
       ${titleIconHtml(filesButton)}
-      <span class="files-title">Files · <span data-files-of>${escapeHtml(tabTitle(tab))}</span>${ws ? ` <span class="files-ws">${escapeHtml(ws)}</span>` : ''}</span>
+      ${titleHtml(tab)}
       <span class="files-tools">
         <button class="pane-btn" data-files="${FILES_ACTION.refresh}" title="Refresh">${REFRESH_ICON}</button>
         <button class="pane-btn" data-files="${FILES_ACTION.mkdir}" title="New folder in the folder selected"${target ? '' : ' disabled'}>${ICONS.plus}</button>

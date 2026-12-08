@@ -64,15 +64,23 @@ body[data-sidebar="rail"] .side-rail { opacity: 1; pointer-events: auto; }
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 3px 10px 8px 14px; /* centred on the 30px terminal title bar beside it, the + over the rows' icons */
+  flex: none;
+  height: 30px;
+  margin-bottom: 5px;
+  padding: 0 10px 0 12px; /* the + over the rows' icons */
+  border-bottom: 1px solid var(--border);
+  background: var(--header);
   color: var(--muted);
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  font-size: var(--title-size);
+  font-weight: 500;
   white-space: nowrap;
+  transition: color 0.15s;
 }
-.side-actions { display: flex; gap: 2px; }
+/* In use (the keys are in it), as a terminal or a tool is. */
+#sidebar:focus-within { border-color: var(--border-strong); box-shadow: 0 0 0 1px var(--accent-soft); }
+#sidebar:focus-within .side-head { color: var(--text); }
+/* The 1px keeps the buttons on whole pixels, as a terminal's (panes.css .pane-actions). */
+.side-actions { display: flex; gap: 2px; padding-bottom: 1px; }
 .side-btn { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 6px; color: var(--muted); }
 .side-btn:hover { background: var(--hover); color: var(--text); }
 /* Drawn on a 14-unit grid at 14 px: one unit per pixel, lines on half pixels, centred on whole pixels. */
@@ -128,13 +136,11 @@ body[data-sidebar="rail"] .side-rail { opacity: 1; pointer-events: auto; }
   padding: 3px 6px 3px 4px; /* 24px with the 18px chevron, as a terminal's row */
   border-radius: 8px;
   color: var(--muted);
-  font-size: 13px;
+  font-size: var(--title-size);
   white-space: nowrap;
   cursor: pointer;
   transition: background 0.12s, color 0.12s;
 }
-/* A workspace's name is as big as its terminals'; a computer's is bigger. */
-.ws-row:not(.mc-row) { font-size: 12.5px; }
 .ws-row:hover { background: var(--hover); color: var(--text); }
 /* What stands at a row's right: the icons of workspaces and terminals are in one line, each in the middle of 17px. */
 .ws-end { display: flex; flex: none; align-items: center; gap: 4px; margin-left: auto; }
@@ -185,7 +191,7 @@ button:is(.mc-row, .mc-ws) { width: 100%; text-align: left; }
   padding: 3px 6px;
   border-radius: 6px;
   color: var(--muted);
-  font-size: 12.5px;
+  font-size: var(--title-size);
   text-align: left;
   white-space: nowrap;
   transition: background 0.12s, color 0.12s;
