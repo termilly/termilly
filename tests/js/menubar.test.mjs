@@ -240,26 +240,33 @@ test('in a tool’s own window there’s no terminal', async () => {
 
 test('the window in front is the one with the focus, whichever the user was in last', async () => {
   const doc = await ownWindow('own3');
-  assert.equal(frontDoc(), doc);
+  assert.ok(frontDoc() === doc);
   // It opened behind the main window, which never lost the focus.
   for (const d of windows) d.hasFocus = () => d === document;
-  assert.equal(hereDoc(), doc, 'menus and dialogs open where they did');
-  assert.equal(frontDoc(), document);
+  assert.ok(hereDoc() === doc, 'menus and dialogs open where they did');
+  assert.ok(frontDoc() === document);
 });
 
 test('while no window says it has the focus, the one in front stays the last one, unless it’s minimized or closed', async () => {
   const doc = await ownWindow('own4');
   for (const d of windows) d.hasFocus = () => false;
-  assert.equal(frontDoc(), doc);
+  assert.ok(frontDoc() === doc);
   doc.hidden = true;
-  assert.equal(frontDoc(), document);
+  assert.ok(frontDoc() === document);
+  const another = await ownWindow('own6');
+  bringToFront(doc); // the last one, though minimized
+  for (const d of windows) d.hasFocus = () => false;
+  document.hidden = true;
+  assert.ok(frontDoc() === another, 'the main window minimized too');
+  another.hidden = true;
+  document.hidden = false;
   // A minimized window may go on saying it has the focus.
   doc.hasFocus = () => true;
-  assert.equal(frontDoc(), document);
+  assert.ok(frontDoc() === document);
   doc.hidden = false;
-  assert.equal(frontDoc(), doc);
+  assert.ok(frontDoc() === doc);
   doc.defaultView.closed = true;
-  assert.equal(frontDoc(), document);
+  assert.ok(frontDoc() === document);
 });
 
 test('a window minimized or back tells the host again', async () => {
