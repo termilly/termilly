@@ -83,10 +83,12 @@ async function picture(app, name) {
   await app.screenshot(name);
 }
 
+/** How wide the line around the team page is. */
+const frame = app => app.eval((t, sel) => globalThis.getComputedStyle(t.$(sel)).borderWidth, TEAM_PAGE);
 const corners = app => app.eval((t, sel) => globalThis.getComputedStyle(t.$(sel)).borderTopLeftRadius, TEAM_PAGE);
 const layout = (app, value) => app.eval(async (t, v) => (await t.import('preferences.js')).updateSettings('interface', { layout: v, minimalButtons: 'dock' }), value);
 
-test('a choice is words with an accent line under the picked one; a team page is square in Minimal', async () => {
+test('a choice is words with an accent line under the picked one; a team page is square with no frame in Minimal', async () => {
   let app, failed = true;
   try {
     app = await startApp({ name: 'tabs-look' });
@@ -126,11 +128,14 @@ test('a choice is words with an accent line under the picked one; a team page is
     await app.waitFor(`${TEAM_PAGE} .tm-start`);
     const normal = await corners(app);
     assert.notEqual(normal, NONE, 'round corners in Normal');
+    assert.equal(await frame(app), FRAME, 'a frame in Normal');
     await layout(app, 'minimal');
     await until(async () => (await corners(app)) === NONE, 'the team page square in Minimal');
+    assert.equal(await frame(app), NONE, 'no frame in Minimal');
     await picture(app, 'team-page-minimal');
     await layout(app, 'normal');
     await until(async () => (await corners(app)) === normal, 'round again in Normal');
+    assert.equal(await frame(app), FRAME, 'the frame again in Normal');
     failed = false;
   } finally {
     await app?.stop({ failed });
