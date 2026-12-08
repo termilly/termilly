@@ -146,6 +146,8 @@ body[data-sidebar="rail"] .side-rail { opacity: 1; pointer-events: auto; }
 /* Each level starts under the name above it: a workspace's arrow under its computer's icon and its name under the
    computer's, a terminal's icon under its workspace's name (.mc-tree, .tab-tree). */
 .ws-row:not(.mc-row) > .ws-chev { margin-right: -1px; }
+/* A computer's arrow is drawn as far from its icon as the icon is from the name: the arrow is small in its 18px. */
+.mc-row > .ws-chev { margin-right: -6px; }
 .ws-dot { width: 9px; height: 9px; flex: none; border-radius: 3px; }
 /* Settings › Appearance › Layout can turn the dots off (js/workspacelook.js). */
 :root.no-ws-dots .ws-dot { display: none; }
@@ -164,10 +166,10 @@ button:is(.mc-row, .mc-ws) { width: 100%; text-align: left; }
 .mc-row.offline { color: var(--faint); font-weight: 500; }
 .mc-row.offline .ws-chev { visibility: hidden; }
 .mc-off { margin-left: auto; color: var(--faint); font-size: 11px; font-weight: 400; }
-.mc-tree { margin-left: 25px; }
+.mc-tree { margin-left: 19px; }
 .mc-item + .mc-item { margin-top: 6px; }
 /* Its + under the computers' icons, its text under their names. */
-.tab-row.mc-add { gap: 9px; min-height: 24px; margin-top: 4px; padding-left: 31px; color: var(--faint); }
+.tab-row.mc-add { gap: 9px; min-height: 24px; margin-top: 4px; padding-left: 25px; color: var(--faint); }
 .mc-add svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.2; }
 
 .tab-tree { margin: 0 0 4px 13px; padding-left: 9px; border-left: 1px solid var(--border-strong); }

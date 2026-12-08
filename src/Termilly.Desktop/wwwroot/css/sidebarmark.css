@@ -21,11 +21,11 @@
 :root[data-workspace-mark="soft"][data-sidebar-mark="block"] .ws-item:has(.tab-row.focused) > .ws-row.active { background: var(--hover); }
 
 /* Full row: from edge to edge of the list, with an accent bar at the sidebar's edge; a row pointed at is as wide, with no
-   bar. --in: how far in the row starts, the list's 6px, a computer's 25px, the tree's 23px, a team run's 20px
+   bar. --in: how far in the row starts, the list's 6px, a computer's 19px, the tree's 23px, a team run's 20px
    and a subagent's 29px. The
    mark is ::after, as a production row's line is ::before. */
 :root[data-sidebar-mark="row"] .side-list { --pc: 0px; isolation: isolate; }
-:root[data-sidebar-mark="row"] .mc-tree { --pc: 25px; }
+:root[data-sidebar-mark="row"] .mc-tree { --pc: 19px; }
 :root[data-sidebar-mark="row"] .side-list :is(.ws-row, .mc-add) { --in: calc(6px + var(--pc)); }
 :root[data-sidebar-mark="row"] .side-list .tab-tree .tab-row { --in: calc(29px + var(--pc)); }
 :root[data-sidebar-mark="row"] .side-list .run-members .tab-row { --in: calc(49px + var(--pc)); }
