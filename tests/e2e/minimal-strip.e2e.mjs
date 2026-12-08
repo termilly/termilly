@@ -8,7 +8,7 @@ import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { startApp } from './harness.mjs';
 import { until, skipTour } from './gitsteps.mjs';
-import { PIN, UNPIN, IN_STRIP, IN_DOCK, PLACES, rightClick, menuLabels, menuCount, pick, quickNames } from './buttonmenu.mjs';
+import { PIN, UNPIN, IN_STRIP, IN_DOCK, PLACES, rightClick, menuLabels, menuCount, pick, quickNames, wakeDock, keepingSetup } from './buttonmenu.mjs';
 
 /** The button these tests pin, and its name. */
 const ACTIONS = '#actions-button';
@@ -124,9 +124,11 @@ step('the strip\'s right-click moves the buttons into the dock and back', async 
   assert.ok((await strip()).groups.includes('main-tools'), 'back in the strip');
 });
 
+/** A test that leaves the app's setup as it found it. @param {string} name @param {() => Promise<void>} run */
+const keptStep = (name, run) => step(name, () => keepingSetup(app, run));
 const quickBarSetting = () => app.eval(async t => (await t.import('store.js')).state.settings.interface.minimalQuickBar);
 
-step('a right-click on a button in the strip pins it to the Quick bar and unpins it', async () => {
+keptStep('a right-click on a button in the strip pins it to the Quick bar and unpins it', async () => {
   const before = await quickNames(app);
   await rightClick(app, ACTIONS);
   assert.equal(await menuCount(app), 1, 'one menu');
@@ -139,7 +141,7 @@ step('a right-click on a button in the strip pins it to the Quick bar and unpins
   assert.deepEqual(await quickNames(app), before);
 });
 
-step('pinning with the Quick bar hidden shows it again, and unpinning leaves it shown', async () => {
+keptStep('pinning with the Quick bar hidden shows it again, and unpinning leaves it shown', async () => {
   await setInterface({ minimalQuickBar: false });
   await until(async () => (await quickNames(app)).length === 0, 'the Quick bar goes');
   await rightClick(app, ACTIONS);
@@ -151,18 +153,19 @@ step('pinning with the Quick bar hidden shows it again, and unpinning leaves it 
   assert.equal(await quickBarSetting(), true);
 });
 
-step('a button\'s right-click moves the buttons into the dock and back', async () => {
+keptStep('a button\'s right-click moves the buttons into the dock and back', async () => {
   await rightClick(app, ACTIONS);
   await pick(app, IN_DOCK);
   await app.waitFor('#dock:not([hidden])');
   assert.deepEqual((await strip()).groups, [], 'the strip gave them to the dock');
+  await wakeDock(app);
   await rightClick(app, ACTIONS);
   await pick(app, IN_STRIP);
   await app.waitFor('#dock:not([hidden])', { gone: true });
   assert.ok((await strip()).groups.includes('main-tools'), 'back in the strip');
 });
 
-step('More\'s right-click has only the place choice, and a row inside More can be pinned', async () => {
+keptStep('More\'s right-click has only the place choice, and a row inside More can be pinned', async () => {
   const before = await quickNames(app);
   await narrow(NARROW_PX);
   await until(async () => (await strip()).more, 'More shows');

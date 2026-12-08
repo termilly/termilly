@@ -9,7 +9,7 @@ import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { startApp } from './harness.mjs';
 import { until, skipTour } from './gitsteps.mjs';
-import { PIN, UNPIN, IN_STRIP, IN_DOCK, PLACES, rightClick, menuLabels, menuCount, pick, quickNames } from './buttonmenu.mjs';
+import { PIN, UNPIN, IN_STRIP, IN_DOCK, PLACES, rightClick, menuLabels, menuCount, pick, quickNames, pointTo, wakeDock, keepingSetup } from './buttonmenu.mjs';
 
 /** The button these tests pin (its menu opens at once), its name and its copy on the Quick bar. */
 const ACTIONS = '#actions-button';
@@ -19,9 +19,8 @@ const ACTIONS_COPY = `#title-quick-bar .qb-btn[title="${ACTIONS_NAME}"]`;
 const EDGES = ['Top', 'Bottom', 'Left', 'Right'];
 /** What a button's right-click in the dock offers after Pin or Unpin. */
 const DOCK_ROWS = [...PLACES, ...EDGES, 'Hide when not in use'];
-/** Longer than the dock waits before hiding, and than its slide (ms). */
+/** Longer than the dock waits before hiding (ms). */
 const HIDDEN_AFTER_MS = 1200;
-const SLID_MS = 400;
 
 /** Files every Linux has, opened in the file preview: enough tabs for its strip to overflow. */
 const PREVIEW_FILES = ['hosts', 'hostname', 'os-release', 'passwd', 'group', 'fstab', 'shells', 'profile', 'environment', 'issue', 'protocols', 'services'].map(name => `/etc/${name}`);
@@ -49,14 +48,6 @@ const setInterface = patch => app.eval(async (t, p) => {
   prefs.updateSettings('interface', p);
 }, patch);
 const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
-/** Moves the pointer to a point, as the mouse would. */
-const pointTo = (x, y) => app.eval((t, x, y) => {
-  const target = globalThis.document.elementFromPoint(x, y) ?? globalThis.document.body;
-  for (const type of ['pointermove', 'mousemove']) {
-    const Ev = type === 'pointermove' ? globalThis.PointerEvent : globalThis.MouseEvent;
-    target.dispatchEvent(new Ev(type, { clientX: x, clientY: y, bubbles: true }));
-  }
-}, x, y);
 
 before(async () => {
   app = await startApp({ name: 'minimal' });
@@ -176,7 +167,7 @@ step('the hidden dock comes back at its edge and lists the workspaces', async ()
   const box = await app.eval(() => { const r = globalThis.document.querySelector('.dock-line').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + 4 }; });
   assert.ok(box.y < 10, `the line is at the window's top edge, over the strip (y ${box.y})`);
   assert.equal(await app.eval(() => globalThis.document.getElementById('dock').inert), true, 'hidden, its buttons are out of reach of Tab');
-  await pointTo(box.x, box.y);
+  await pointTo(app, box.x, box.y);
   await app.waitFor('#dock:not(.tucked)');
   await pause(300);
   const dockTop = await app.eval(() => Math.round(globalThis.document.getElementById('dock').getBoundingClientRect().top));
@@ -185,13 +176,13 @@ step('the hidden dock comes back at its edge and lists the workspaces', async ()
   // On to it, off it again: it hides a moment later, however often that happens.
   const on = await app.eval(() => { const r = globalThis.document.getElementById('dock').getBoundingClientRect(); return { x: r.left + 20, y: r.top + r.height / 2 }; });
   for (let round = 0; round < 2; round++) {
-    await pointTo(box.x, 20);
-    await pointTo(on.x, on.y);
-    await pointTo(on.x, 500);
+    await pointTo(app, box.x, 20);
+    await pointTo(app, on.x, on.y);
+    await pointTo(app, on.x, 500);
     await pause(1200);
-    await pointTo(on.x, 520);
+    await pointTo(app, on.x, 520);
     assert.equal(await app.eval(() => globalThis.document.getElementById('dock').classList.contains('tucked')), true, `hidden again after leaving it (round ${round + 1})`);
-    await pointTo(box.x, box.y);
+    await pointTo(app, box.x, box.y);
     await app.waitFor('#dock:not(.tucked)');
   }
   await app.click('.dock-ws');
@@ -207,29 +198,25 @@ const isTucked = () => app.eval(() => globalThis.document.getElementById('dock')
 /** Takes the pointer away to the window's middle, and waits as long as the dock takes to hide. */
 const leaveDock = async () => {
   const middle = await app.eval(() => ({ x: globalThis.innerWidth / 2, y: globalThis.innerHeight / 2 }));
-  await pointTo(middle.x, middle.y);
+  await pointTo(app, middle.x, middle.y);
   await pause(HIDDEN_AFTER_MS);
-  await pointTo(middle.x, middle.y + 20);
+  await pointTo(app, middle.x, middle.y + 20);
 };
 const tuck = async () => {
   await leaveDock();
   await app.waitFor('#dock.tucked');
 };
-/** Brings the hidden dock back from the edge it's on. */
-const wake = async () => {
-  const at = await app.eval(() => {
-    const dock = globalThis.document.getElementById('dock');
-    const box = dock.getBoundingClientRect();
-    const x = box.left + box.width / 2;
-    const y = box.top + box.height / 2;
-    return { top: { x, y: 4 }, bottom: { x, y: globalThis.innerHeight - 4 }, left: { x: 4, y }, right: { x: globalThis.innerWidth - 4, y } }[dock.dataset.side];
-  });
-  await pointTo(at.x, at.y);
-  await app.waitFor('#dock:not(.tucked)');
-  await pause(SLID_MS);
-};
+const wake = () => wakeDock(app);
+/** A test that leaves the app's setup as it found it. @param {string} name @param {() => Promise<void>} run */
+const keptStep = (name, run) => step(name, () => keepingSetup(app, run));
+/** The window's edge the dock is drawn nearest to, named as its menu names it. */
+const drawnEdge = () => app.eval(() => {
+  const box = globalThis.document.getElementById('dock').getBoundingClientRect();
+  const gaps = { Top: box.top, Bottom: globalThis.innerHeight - box.bottom, Left: box.left, Right: globalThis.innerWidth - box.right };
+  return Object.keys(gaps).reduce((near, edge) => (gaps[edge] < gaps[near] ? edge : near));
+});
 
-step('a right-click on a button in the dock opens one menu with all its rows, and pins it', async () => {
+keptStep('a right-click on a button in the dock opens one menu with all its rows, and pins it', async () => {
   const before = await quickNames(app);
   await wake();
   await rightClick(app, ACTIONS);
@@ -240,7 +227,10 @@ step('a right-click on a button in the dock opens one menu with all its rows, an
   assert.deepEqual(await quickNames(app), [...before, ACTIONS_NAME]);
 });
 
-step('with the dock hidden, the pinned button opens its menu by its copy on the Quick bar', async () => {
+keptStep('with the dock hidden, the pinned button opens its menu by its copy on the Quick bar', async () => {
+  await wake();
+  await rightClick(app, ACTIONS);
+  await pick(app, PIN);
   await tuck();
   assert.equal(await app.eval(() => globalThis.document.getElementById('dock').inert), true);
   await app.click(ACTIONS_COPY);
@@ -266,12 +256,14 @@ step('with the dock hidden, the pinned button opens its menu by its copy on the 
   assert.ok(!(await quickNames(app)).includes(ACTIONS_NAME), 'unpinned');
 });
 
-step('on each of the four edges, a button\'s menu is inside the window and the dock stays while it\'s open', async () => {
+keptStep('on each of the four edges, a button\'s menu is inside the window and the dock stays while it\'s open', async () => {
   for (const edge of EDGES) {
+    await wake();
     await rightClick(app, ACTIONS);
     await pick(app, edge);
     await tuck();
     await wake();
+    assert.equal(await drawnEdge(), edge, `the dock is drawn on the ${edge} edge`);
     await rightClick(app, ACTIONS);
     const inside = await app.eval(() => {
       const box = globalThis.document.querySelector('.context-menu').getBoundingClientRect();
@@ -283,12 +275,9 @@ step('on each of the four edges, a button\'s menu is inside the window and the d
     await app.screenshot(`03a-menu-${edge}`);
     await app.key('.context-menu', 'Escape');
   }
-  await rightClick(app, ACTIONS);
-  await pick(app, EDGES[0]);
-  await tuck();
 });
 
-step('changing the place with the dock showing moves the buttons at once and leaves the terminal the focus', async () => {
+keptStep('changing the place with the dock showing moves the buttons at once and leaves the terminal the focus', async () => {
   await app.eval(() => globalThis.document.querySelector('.ws-layer.active .pane.focused .xterm textarea').focus());
   await wake();
   await rightClick(app, ACTIONS);
@@ -304,11 +293,10 @@ step('changing the place with the dock showing moves the buttons at once and lea
   await rightClick(app, ACTIONS);
   await pick(app, IN_DOCK);
   await app.waitFor('#dock:not([hidden])');
-  // Shown, as the next step finds it.
-  await wake();
 });
 
 step("the strip's workspace opens the same list, switches workspace, and leaves the terminal its focus", async () => {
+  await wake();
   const crumb = await app.eval(() => {
     const el = globalThis.document.getElementById('crumb');
     const box = el.getBoundingClientRect();
@@ -398,9 +386,9 @@ step('on hover, the bar shows near a terminal\'s top only, and typing hides it',
   await setInterface({ paneNames: 'hover' });
   await pause(300);
   const pane = await app.eval(() => { const r = globalThis.document.querySelector('.ws-layer.active .pane').getBoundingClientRect(); return { x: r.left + r.width / 2, top: r.top, bottom: r.bottom }; });
-  await pointTo(pane.x, pane.bottom - 60);
+  await pointTo(app, pane.x, pane.bottom - 60);
   const far = await app.eval(() => globalThis.getComputedStyle(globalThis.document.querySelector('.ws-layer.active .pane > .pane-header')).opacity);
-  await pointTo(pane.x, pane.top + 12);
+  await pointTo(app, pane.x, pane.top + 12);
   await pause(300);
   const near = await app.eval(() => globalThis.getComputedStyle(globalThis.document.querySelector('.ws-layer.active .pane > .pane-header')).opacity);
   assert.deepEqual({ far, near }, { far: '0', near: '1' });
@@ -412,10 +400,10 @@ step('on hover, the bar shows near a terminal\'s top only, and typing hides it',
 step('on hover, a bar a button was clicked in hides again, and a working agent keeps only Stop, at the right', async () => {
   const pane = await app.eval(() => { const r = globalThis.document.querySelector('.ws-layer.active .pane').getBoundingClientRect(); return { x: r.left + r.width / 2, top: r.top, bottom: r.bottom, right: r.right }; });
   // Focus left on one of its buttons kept the bar shown for good.
-  await pointTo(pane.x, pane.top + 12);
+  await pointTo(app, pane.x, pane.top + 12);
   // As a click leaves it: focused, but not by the keyboard (keyboard focus shows the bar).
   await app.eval(() => globalThis.document.querySelector('.ws-layer.active .pane > .pane-header .menu-btn').focus({ focusVisible: false }));
-  await pointTo(pane.x, pane.bottom - 60);
+  await pointTo(app, pane.x, pane.bottom - 60);
   await pause(300);
   assert.equal(await app.eval(() => globalThis.getComputedStyle(globalThis.document.querySelector('.ws-layer.active .pane > .pane-header')).opacity), '0');
   // An agent at work: hidden, the bar leaves its Stop alone at the right end; near the top, the whole bar again.
@@ -439,7 +427,7 @@ step('on hover, a bar a button was clicked in hides again, and a working agent k
   });
   assert.deepEqual(await look(), { stop: true, stopAtRight: true, menu: 'hidden', name: 'hidden' });
   await app.screenshot('06c-stop-alone');
-  await pointTo(pane.x, pane.top + 12);
+  await pointTo(app, pane.x, pane.top + 12);
   await pause(300);
   // The whole bar again, Stop where it was (the last button), so a click aimed at it still lands on it.
   assert.deepEqual(await look(), { stop: true, stopAtRight: true, menu: 'visible', name: 'visible' });
@@ -463,7 +451,7 @@ step('on hover, an agent terminal in its compact view shows its bar over the vie
     await t.waitFor('.ws-layer.active .compact-view:not([hidden])');
   });
   const pane = await app.eval(() => { const r = globalThis.document.querySelector('.ws-layer.active .pane.compact-on').getBoundingClientRect(); return { x: r.left + r.width / 2, top: r.top }; });
-  await pointTo(pane.x, pane.top + 12);
+  await pointTo(app, pane.x, pane.top + 12);
   await pause(300);
   const onTop = await app.eval(() => {
     const bar = globalThis.document.querySelector('.ws-layer.active .pane.compact-on > .pane-header').getBoundingClientRect();
@@ -495,7 +483,7 @@ step('on hover, a file preview\'s long bar shows only from its top right corner,
   });
   // Each point is checked to land on what it names: a missed point would pass for a hidden bar.
   const hoverAt = async point => {
-    await pointTo(point.x, point.y);
+    await pointTo(app, point.x, point.y);
     await pause(300);
     return app.eval((t, x, y) => {
       const hit = globalThis.document.elementFromPoint(x, y);
@@ -512,13 +500,13 @@ step('on hover, a file preview\'s long bar shows only from its top right corner,
   const head = await app.eval(() => { const b = globalThis.document.querySelector('.preview-pane > .pane-header').getBoundingClientRect(); return { x: b.left + 20, y: b.top + b.height / 2 }; });
   const alongBar = await hoverAt(head);
   // Scrolled to their end by hand, the tabs still leave the corner free.
-  await pointTo(at.tab.x, at.tab.y + 200);
+  await pointTo(app, at.tab.x, at.tab.y + 200);
   await pause(300);
   await app.eval(t => { const strip = t.$('.preview-pane .pv-tabs'); strip.scrollLeft = strip.scrollWidth; });
   const cornerAtEnd = await hoverAt(at.corner);
   // A terminal's bar still shows anywhere along its top.
   const pane = await app.eval(() => { const r = globalThis.document.querySelector('.ws-layer.active .pane:not(.preview-pane)').getBoundingClientRect(); return { x: r.left + 40, top: r.top }; });
-  await pointTo(pane.x, pane.top + 12);
+  await pointTo(app, pane.x, pane.top + 12);
   await pause(300);
   const terminal = await app.eval(() => globalThis.document.querySelector('.ws-layer.active .pane:not(.preview-pane)').classList.contains('bar-near'));
   await app.eval(async t => (await t.import('preview.js')).closePreview());
