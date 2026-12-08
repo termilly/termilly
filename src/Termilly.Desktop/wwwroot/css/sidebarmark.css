@@ -2,7 +2,7 @@
    front is marked in one of four ways (data-sidebar-mark), and its workspace has the same mark softer, its name in the
    accent colour, or neither (data-workspace-mark). With that row out of sight (the workspace
    folded, or with nothing in front) the workspace's own row has the whole mark. ---- */
-.tab-row.focused { color: var(--text-strong); }
+:is(.ws-row.active, .tab-row.focused) { color: var(--text-strong); }
 :root[data-workspace-mark="name"] .ws-row.active :is(.ws-name, .mc-name) { color: var(--accent); }
 
 /* Terminal and Block: the accent's background. */

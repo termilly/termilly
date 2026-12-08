@@ -127,7 +127,7 @@ body[data-sidebar="rail"] .side-rail { opacity: 1; pointer-events: auto; }
   gap: 8px;
   padding: 3px 6px 3px 4px; /* 24px with the 18px chevron, as a terminal's row */
   border-radius: 8px;
-  color: var(--text);
+  color: var(--muted);
   font-size: 13px;
   white-space: nowrap;
   cursor: pointer;
@@ -245,8 +245,7 @@ button:is(.mc-row, .mc-ws) { width: 100%; text-align: left; }
 .rail-tile .attn { position: absolute; right: 2px; bottom: 3px; width: 5px; height: 5px; box-shadow: none; }
 /* Agent news nobody has looked at: bold in the sidebar, and bright letters in the rail. */
 .tab-row.unread .name { color: var(--text-strong); font-weight: 600; }
-/* A workspace's no brighter or bolder than its computer's. */
-.ws-row.unread .ws-name { font-weight: 500; }
+.ws-row.unread .ws-name { color: var(--text-strong); font-weight: 500; }
 .rail-add svg { width: 14px; height: 14px; stroke-width: 1.3; }
 .rail-foot { display: grid; place-items: center; padding: 10px 0; border-top: 1px solid var(--border); color: var(--muted); }
 .rail-foot:hover { color: var(--text); }

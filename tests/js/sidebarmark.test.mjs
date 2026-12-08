@@ -46,10 +46,9 @@ test('Settings offers every workspace highlight, and each has its look, Normal n
   for (const mark of SETTING_VALUES.workspaceMark.all) assert.equal(css.includes(`[data-workspace-mark="${mark}"]`), mark !== 'normal', mark);
 });
 
-test('a workspace’s name is never brighter than its computer’s, and bolder only with news', async () => {
+test('a workspace’s name is grey, bright while it’s open or has news, and bolder only with news', async () => {
   const sidebar = await readFile(new URL(`${root}css/sidebar.css`, import.meta.url), 'utf8');
-  const rule = (/** @type {string} */ selector) => sidebar.split(`\n${selector} {`)[1].split('}')[0];
-  for (const selector of ['.ws-row', '.mc-row']) assert.match(rule(selector), /[^-]color: var\(--text\);/, selector);
-  assert.equal(rule('.ws-row.unread .ws-name').trim(), 'font-weight: 500;');
-  assert.ok(!css.includes('.ws-row.active { color'));
+  assert.match(sidebar.split('.ws-row {')[1].split('}')[0], /[^-]color: var\(--muted\);/);
+  assert.ok(sidebar.includes('.ws-row.unread .ws-name { color: var(--text-strong); font-weight: 500; }'));
+  assert.ok(css.includes(':is(.ws-row.active, .tab-row.focused) { color: var(--text-strong); }'));
 });
