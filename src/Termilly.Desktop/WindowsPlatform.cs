@@ -59,6 +59,11 @@ internal sealed class WindowsPlatform(MainWindow window) :
 
     public void ShowDragPicture(FromPage.DragPicture picture) => window.Dispatcher.Invoke(() => window.ShowDragPicture(picture));
 
+    /// <summary>No menu bar on Windows.</summary>
+    public void ShowMenuState(FromPage.MenuState state)
+    {
+    }
+
     // ---- Dialogs: the page's messages arrive on the window's thread, so they open there and answer at once ----
 
     public Task<string?> PickFolderAsync(string title, string initial, string? over = null)

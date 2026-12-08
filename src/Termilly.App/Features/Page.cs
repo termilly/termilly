@@ -281,6 +281,7 @@ internal sealed class WindowHandler : IMessageHandler
     public void Register(MessageRouter router)
     {
         router.On<FromPage.Window>(_window.Act);
+        router.On<FromPage.MenuState>(_window.ShowMenuState);
         router.On<FromPage.Ready>(_ => Ready());
         router.On<FromPage.WindowCapture>(async m => _page.Post(new ToPage.WindowCaptured(m.RequestId, await _window.CapturePageAsync())));
         router.On<FromPage.DragPicture>(_window.ShowDragPicture);
