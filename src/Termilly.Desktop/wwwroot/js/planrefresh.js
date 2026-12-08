@@ -10,11 +10,8 @@ import { send } from './host.js';
 import { state, runningAgent, on, EVENTS } from './store.js';
 import { planLimits, localPlanLimits, refreshedByThisPc } from './plan.js';
 import { MINUTE_MS, SECOND_MS, debounce } from './util.js';
-import { AGENT_KIND } from './constants.js';
+import { agentKind } from './agentkinds.js';
 
-/** How old an agent's limits may get before they're asked for again. */
-/** @type {Readonly<Record<string, number>>} */
-const MAX_AGE_MS = Object.freeze({ [AGENT_KIND.claude]: 15 * MINUTE_MS, [AGENT_KIND.codex]: 5 * MINUTE_MS });
 /** How often the figures' age is looked at, and how soon after an agent starts in a terminal. */
 const CHECK_MS = MINUTE_MS;
 const SOON_MS = 2 * SECOND_MS;
@@ -25,25 +22,26 @@ const asked = new Map();
 /** @param {string} kind */
 const wanted = kind => {
   const a = state.settings.agents;
-  return !!(state.settings.terminal.statusBar !== false && a.integration && a.claudeLimits && a.refreshLimits
-    && (kind === AGENT_KIND.codex ? a.codexUsage : a.claudeUsage));
+  const { usage } = agentKind(kind);
+  return !!(state.settings.terminal.statusBar !== false && a.integration && a.claudeLimits && a.refreshLimits && usage && a[usage.setting]);
 };
 
 /**
- * The agents running in some terminal now whose limits the refresh would show: Codex in any; Claude in one on the
- * account signed in on this PC.
+ * The agents running in some terminal now whose limits the refresh would show: in any terminal, or for one with limits by
+ * account (Claude) in one on the account signed in on this PC.
  */
 const agentsWaiting = () => new Set([...state.tabs.values()]
-  .filter(t => runningAgent(t) !== AGENT_KIND.claude || refreshedByThisPc(t))
+  .filter(t => !agentKind(runningAgent(t)).limits?.byAccount || refreshedByThisPc(t))
   .map(t => runningAgent(t)).filter(Boolean));
 
 function check() {
   if (!document.hasFocus()) return;
   const now = Date.now();
   for (const kind of agentsWaiting()) {
-    if (!kind || !wanted(kind)) continue;
-    const maxAge = MAX_AGE_MS[kind] ?? MAX_AGE_MS[AGENT_KIND.claude];
-    const came = (kind === AGENT_KIND.claude ? localPlanLimits() : planLimits(kind))?.at ?? 0;
+    const limits = kind ? agentKind(kind).limits : null;
+    if (!kind || !limits || !wanted(kind)) continue;
+    const maxAge = limits.maxAgeMs;
+    const came = (limits.byAccount ? localPlanLimits() : planLimits(kind))?.at ?? 0;
     if (now - came < maxAge || now - (asked.get(kind) ?? 0) < maxAge) continue;
     asked.set(kind, now);
     send(PAGE.limitsRefresh, { agent: kind });

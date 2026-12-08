@@ -5,8 +5,8 @@
 // shows the same panes, but only Abort: it's finished in the terminal.
 
 import { PAGE } from './protocol.js';
-import { state, lastFolderOf, runningAgent, installedAgents, defaultProfile, sourceOf } from './store.js';
-import { PROFILE_SOURCE, AGENT_KIND, TEAM_ACTION } from './constants.js';
+import { state, lastFolderOf, runningAgent, unattendedAgents, defaultProfile, sourceOf } from './store.js';
+import { PROFILE_SOURCE, TEAM_ACTION } from './constants.js';
 import { agentKind } from './agentkinds.js';
 import { askOutOfSight } from './agentask.js';
 import { escapeHtml } from './ui.js';
@@ -101,17 +101,17 @@ function agentButtonHtml(shown) {
 
 /**
  * The agent asked: in a team run's folder, the one that built its tasks; else the one last used in a terminal in
- * this folder; else Claude Code, then Codex.
+ * this folder; else the first installed (Claude Code, then Codex).
  * @param {string} root
  * @returns {string | null}
  */
 function agentFor(root) {
-  const installed = installedAgents();
+  const installed = unattendedAgents();
   const builder = teamRunAt(root)?.members.find(m => m.role === 'builder' && !m.specialist)?.agent;
   if (builder && installed.includes(builder)) return builder;
   const here = [...state.tabs.values()].filter(tab => samePath(lastFolderOf(tab) ?? '', root)).map(runningAgent).find(Boolean);
   if (here && installed.includes(here)) return here;
-  return [AGENT_KIND.claude, AGENT_KIND.codex].find(kind => installed.includes(kind)) ?? null;
+  return installed[0] ?? null;
 }
 
 // ---- Asking an agent ----

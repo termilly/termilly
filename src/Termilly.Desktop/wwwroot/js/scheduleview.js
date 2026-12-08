@@ -2,7 +2,7 @@
 // What the Schedules window (js/scheduleswindow.js) shows: a row of its list, the form, and a schedule's runs.
 
 import { escapeHtml } from './ui.js';
-import { installedAgents } from './store.js';
+import { unattendedAgents } from './store.js';
 import { agentKind } from './agentkinds.js';
 import { AGENT_KIND } from './constants.js';
 import { reportTextHtml } from './schedulelinks.js';
@@ -83,19 +83,27 @@ const inputHtml = (name, value, placeholder = '', type = 'text') =>
 /** @param {SessionProfile[]} profiles */
 const profileOptions = profiles => profiles.map(p => /** @type {const} */ ([p.id, p.name]));
 
+/** What each agent's run may do: reading only, changing files, or everything. @type {Readonly<Record<string, { reads: string, changes: string, all: string }>>} */
+const PERMISSIONS = Object.freeze({
+  [AGENT_KIND.claude]: {
+    reads: 'Read only: it can read files in its folder and fetch pages, but can’t change files or run commands. Your Claude Code settings aren’t used.',
+    changes: 'Silent. It edits files. Safe commands run, risky ones are refused and it carries on. Your Claude Code settings still apply.',
+    all: 'Silent. No permission checks. It can run any command, change any file and use any tool. Use only for prompts and folders you trust.',
+  },
+  [AGENT_KIND.codex]: {
+    reads: 'Read only: it can read files and run commands that only look, in Codex’s read-only sandbox. It can’t change anything.',
+    changes: 'Silent. It edits files and runs commands in Codex’s sandbox, inside this folder only. Anything else is refused and it carries on.',
+    all: 'Silent. No sandbox and no permission checks. It can run any command and change any file. Use only for prompts and folders you trust.',
+  },
+});
+
 /**
  * What a run may do, as its boxes say. Nobody is asked: what it may not do is refused, and the run goes on.
  * @param {Schedule} s
  */
 function permissionsText(s) {
-  if (s.agent === AGENT_KIND.codex) {
-    if (!s.allowChanges) return 'Read only: it can read files and run commands that only look, in Codex’s read-only sandbox. It can’t change anything.';
-    if (s.allowAll) return 'Silent. No sandbox and no permission checks. It can run any command and change any file. Use only for prompts and folders you trust.';
-    return 'Silent. It edits files and runs commands in Codex’s sandbox, inside this folder only. Anything else is refused and it carries on.';
-  }
-  if (!s.allowChanges) return 'Read only: it can read files in its folder and fetch pages, but can’t change files or run commands. Your Claude Code settings aren’t used.';
-  if (s.allowAll) return 'Silent. No permission checks. It can run any command, change any file and use any tool. Use only for prompts and folders you trust.';
-  return 'Silent. It edits files. Safe commands run, risky ones are refused and it carries on. Your Claude Code settings still apply.';
+  const texts = PERMISSIONS[s.agent ?? AGENT_KIND.claude];
+  return texts ? (!s.allowChanges ? texts.reads : s.allowAll ? texts.all : texts.changes) : '';
 }
 
 /**
@@ -103,7 +111,7 @@ function permissionsText(s) {
  * installed.
  * @param {Schedule} s
  */
-export const planOf = s => fitPlan({ by: s.agent ?? AGENT_KIND.claude, reviewers: s.reviewers ?? [], rounds: s.rounds }, installedAgents());
+export const planOf = s => fitPlan({ by: s.agent ?? AGENT_KIND.claude, reviewers: s.reviewers ?? [], rounds: s.rounds }, unattendedAgents());
 
 /**
  * What a schedule's review does, under its rounds.
@@ -125,7 +133,7 @@ const reviewHint = s => plan => {
  */
 function planHtml(s) {
   const plan = planOf(s);
-  const agents = installedAgents();
+  const agents = unattendedAgents();
   const hidden = s.where === WHERE.hidden;
   const note = !hidden && reviewersFor(plan.by, agents).length ? '<p class="dialog-sub">Other agents can review what it did when it runs out of sight.</p>' : '';
   return `<div class="sch-plan">${planRowsHtml(plan, { agents, reviewers: agents, hint: reviewHint(s) }, { review: hidden })}</div>${note}`;

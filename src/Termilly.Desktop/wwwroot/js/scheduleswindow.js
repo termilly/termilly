@@ -5,7 +5,7 @@
 
 import { PAGE } from './protocol.js';
 import { send } from './host.js';
-import { state, on, emit, persist, newId, installedAgents, EVENTS } from './store.js';
+import { state, on, emit, persist, newId, unattendedAgents, EVENTS } from './store.js';
 import { restoreFocus, newTab } from './panes.js';
 import { closeAll, dropdown, showMenu } from './popups.js';
 import { modal, pickFolder, noticeDialog, CONFIRM_DIALOG } from './dialogs.js';
@@ -355,7 +355,7 @@ function fieldChanged(field) {
 function planChose(e) {
   const s = editing;
   if (!s) return false;
-  const agents = installedAgents();
+  const agents = unattendedAgents();
   return planClicked(e, planOf(s), { agents, reviewers: agents }, (plan, control) => {
     s.agent = plan.by;
     s.reviewers = plan.reviewers;

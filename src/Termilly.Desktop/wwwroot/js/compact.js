@@ -122,7 +122,7 @@ const pickedView = tab => tab.compactView === COMPACT_VIEW.minimal ? COMPACT_VIE
  * Whether the terminal shows its compact view (or the minimal one): the user switched it on, and an agent runs there.
  * @param {Tab} tab
  */
-export const isCompact = tab => !!tab.compactView && !!runningAgent(tab);
+export const isCompact = tab => !!tab.compactView && hasCompact(tab);
 
 /**
  * Select all in the terminal (the keys, and its own right-click menu): while its Compact or Minimal view shows, the
@@ -145,10 +145,10 @@ setSelectAll((term, tab) => (tab ? selectAllShown(tab) : selectVisible(term)));
 const isMinimal = tab => pickedView(tab) === COMPACT_VIEW.minimal;
 
 /**
- * Whether the header shows the switch: an agent runs in the terminal.
+ * Whether the header shows the switch: an agent runs in the terminal, and its sessions can be read.
  * @param {Tab} tab
  */
-export const hasCompact = tab => !!runningAgent(tab);
+export const hasCompact = tab => !!runningAgent(tab) && agentKind(runningAgent(tab)).compact;
 
 /**
  * Switches the terminal between its minimal view, its compact view and the terminal.
@@ -977,7 +977,7 @@ function updateComposer(tab, el) {
  * Codex's dim text there is only a hint.
  * @param {Tab} tab
  */
-const suggestionOf = tab => (runningAgent(tab) === AGENT_KIND.claude && tab.view?.term ? suggestedPrompt(tab.view.term) : null);
+const suggestionOf = tab => (runningAgent(tab) && agentKind(runningAgent(tab)).suggestsPrompts && tab.view?.term ? suggestedPrompt(tab.view.term) : null);
 
 /**
  * The view that shows now: the one picked, or Full where the agent has left.

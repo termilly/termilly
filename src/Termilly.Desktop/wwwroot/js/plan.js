@@ -80,13 +80,16 @@ onHost(HOST.claudeAccount, m => {
   emit(EVENTS.planChanged);
 });
 
+/** Where each agent's limits are. @type {Readonly<Record<string, (tab?: Tab | null) => PlanLimits | null>>} */
+const LIMITS_OF = Object.freeze({ [AGENT_KIND.claude]: tab => claudeLimitsFor(tab, accounts, pc), [AGENT_KIND.codex]: () => codexLimits });
+
 /**
  * The plan limits a terminal shows ({ fiveHour, sevenDay }, and when they came: at), or null before any came: Codex's
  * account's; for Claude its account's (planchoice.js).
  * @param {string} kind the agent (AGENT_KIND)
  * @param {Tab | null} [tab]
  */
-export const planLimits = (kind, tab) => (kind === AGENT_KIND.codex ? codexLimits : claudeLimitsFor(tab, accounts, pc));
+export const planLimits = (kind, tab) => LIMITS_OF[kind]?.(tab) ?? null;
 
 /**
  * Whether the refresh keeps a terminal's Claude limits fresh: it runs on the account signed in on this PC.

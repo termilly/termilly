@@ -9,6 +9,7 @@ import { send } from './host.js';
 import { state, on, emit, activityChanged, resumeAgentCommand, EVENTS } from './store.js';
 import { typeAtPrompt, prepareStart } from './terminals.js';
 import { beforeEnter } from './enterwait.js';
+import { agentKind } from './agentkinds.js';
 import { AGENT_KIND, AGENT_STATE } from './constants.js';
 import { SECOND_MS, MINUTE_MS } from './util.js';
 
@@ -16,8 +17,6 @@ import { SECOND_MS, MINUTE_MS } from './util.js';
 const DEFAULT_IDLE_MS = 5 * MINUTE_MS;
 /** How long after the Esc that clears Claude Code's prompt /exit is typed. */
 const EXIT_DELAY_MS = 150;
-/** What ends Claude Code's and Codex's session. */
-const EXIT_COMMAND = '/exit';
 /** How often the agents are checked against the limit, besides when workspaces or agents change. */
 const CHECK_EVERY_MS = 30 * SECOND_MS;
 
@@ -30,10 +29,11 @@ export const setIdleFor = ms => { IDLE_FOR = ms; };
 const SESSION_ID = /^[0-9a-f][0-9a-f-]{7,63}$/i;
 
 /**
- * A Claude Code session that's running and could be hibernated (its id known).
+ * An agent's session that's running and could be hibernated (its id known, and its agent can end and resume it).
  * @param {Tab} tab
  */
-const live = tab => tab.agent && tab.agent.session && SESSION_ID.test(tab.agent.session) && !tab.hibernated && !tab.exited;
+const live = tab => tab.agent && tab.agent.session && SESSION_ID.test(tab.agent.session) && !tab.hibernated && !tab.exited
+  && !!agentKind(tab.agent.kind).exit && !!agentKind(tab.agent.kind).resume;
 // These two are only asked about live terminals (see live), which have an agent.
 /**
  * A session that never had a turn has no saved conversation to resume, so it isn't hibernated.
@@ -85,7 +85,7 @@ function hibernate(tab) {
   // Enter only makes a new line there.
   send(PAGE.input, { id: tab.id, data: '\x1b' });
   setTimeout(async () => {
-    send(PAGE.input, { id: tab.id, data: EXIT_COMMAND });
+    send(PAGE.input, { id: tab.id, data: agentKind(agent.kind).exit ?? '' });
     await beforeEnter(tab);
     send(PAGE.input, { id: tab.id, data: '\r' });
   }, EXIT_DELAY_MS);
@@ -112,7 +112,8 @@ export function wake(tab) {
   if (!tab.hibernated) return;
   const { session, kind } = tab.hibernated;
   tab.hibernated = null;
-  typeAtPrompt(tab, resumeAgentCommand(session, kind)); // after a restart its shell may still be starting
+  const command = resumeAgentCommand(session, kind);
+  if (command) typeAtPrompt(tab, command); // after a restart its shell may still be starting
   // Known as the terminal's session until the agent says so itself (Codex does only after a prompt): set aside or
   // restarted before then, it isn't lost.
   prepareStart(tab, { resumeSession: session, resumeKind: kind });

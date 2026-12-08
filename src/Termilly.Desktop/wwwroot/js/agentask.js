@@ -6,7 +6,7 @@
 
 import { PAGE, HOST } from './protocol.js';
 import { send, onHost } from './host.js';
-import { state, newId, tabTitle, lastFolderOf, wsById, isSsh, defaultProfile, installedAgents, sourceOf } from './store.js';
+import { state, newId, tabTitle, lastFolderOf, wsById, isSsh, defaultProfile, unattendedAgents, sourceOf } from './store.js';
 import { PROFILE_SOURCE } from './constants.js';
 import { agentKind } from './agentkinds.js';
 import { addApiMethods } from './api.js';
@@ -34,7 +34,7 @@ const asking = new Map();
  */
 function agentNamed(name) {
   const wanted = String(name ?? '').trim().toLowerCase();
-  const installed = installedAgents();
+  const installed = unattendedAgents();
   const kind = installed.find(k => k === wanted || agentKind(k).name.toLowerCase() === wanted || agentKind(k).short.toLowerCase() === wanted);
   if (kind) return kind;
   const there = installed.map(k => `${k} (${agentKind(k).name})`).join(', ');

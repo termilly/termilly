@@ -25,12 +25,17 @@ const MODEL_COMMAND = '/model';
  */
 const currentModel = tab => usageOf(tab)?.model ?? '';
 
+/** The model an agent's new session starts with, where it says so (Codex). @type {Readonly<Record<string, () => string | null | undefined>>} */
+const START_MODEL = Object.freeze({ [AGENT_KIND.codex]: codexStartModel });
+/** @param {string} kind */
+export const startModelOf = kind => START_MODEL[kind]?.() ?? null;
+
 /**
  * The model to tick: the one just picked, else the session's, else (before Codex's first reply) the one it starts with.
  * @param {Tab} tab
  * @param {string} kind
  */
-const tickedModel = (tab, kind) => picked.get(tab.id)?.model ?? (currentModel(tab) || (kind === AGENT_KIND.codex ? codexStartModel() ?? '' : ''));
+const tickedModel = (tab, kind) => picked.get(tab.id)?.model ?? (currentModel(tab) || (startModelOf(kind) ?? ''));
 
 /**
  * The model just picked in a terminal: its name, and the model its session ran then. The agent writes the new one to
@@ -94,17 +99,31 @@ function codexItems(tab, state, models) {
 }
 
 /**
+ * Each agent's models to pick from. Codex's list is read fresh each time (it may have fetched new models), and waited for:
+ * before a session's first prompt nothing else has asked for it yet.
+ * @type {Readonly<Record<string, (tab: Tab) => Promise<(state: { disabled: boolean, title: string }) => import('./popups.js').MenuEntry[]>>>}
+ */
+const MODELS_OF = Object.freeze({
+  [AGENT_KIND.claude]: async tab => state => claudeItems(tab, state),
+  [AGENT_KIND.codex]: async tab => {
+    const models = await freshCodexModels();
+    return state => codexItems(tab, state, models);
+  },
+});
+
+/** Whether an agent's model can be picked here. @param {string} kind */
+export const picksModel = kind => !!MODELS_OF[kind];
+
+/**
  * Opens the picker over the model in a terminal's status bar.
  * @param {Tab} tab
  * @param {HTMLElement} anchor
  * @param {string} kind the agent running there (AGENT_KIND)
  */
 export async function openModelPicker(tab, anchor, kind) {
-  // Codex's list is read fresh each time (it may have fetched new models), and waited for: before a session's first
-  // prompt nothing else has asked for it yet.
-  const models = kind === AGENT_KIND.codex ? await freshCodexModels() : [];
-  if (!anchor.isConnected) return;
+  const items = await MODELS_OF[kind]?.(tab);
+  if (!items || !anchor.isConnected) return;
   const busy = isAgentWorking(tab);
   const state = { disabled: busy, title: busy ? `${agentKind(kind).short} is working. The model changes between turns.` : '' };
-  showMenu(kind === AGENT_KIND.codex ? codexItems(tab, state, models) : claudeItems(tab, state), anchor, { side: SIDE.above });
+  showMenu(items(state), anchor, { side: SIDE.above });
 }

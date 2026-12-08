@@ -9,7 +9,7 @@
 
 import { PAGE, HOST } from './protocol.js';
 import { send, onHost } from './host.js';
-import { newId, installedAgents } from './store.js';
+import { newId, unattendedAgents } from './store.js';
 import { AGENT_KIND } from './constants.js';
 import { agentKind } from './agentkinds.js';
 import { agentCommand, agentInput, readResult, noticeOf } from './agentcli.js';
@@ -69,7 +69,7 @@ const runs = new Map();
 export function reviewersOf(schedule) {
   if (schedule.what !== WHAT.agent || schedule.where !== WHERE.hidden || !schedule.reviewers?.length) return [];
   const by = schedule.agent ?? AGENT_KIND.claude;
-  return fitPlan({ by, reviewers: schedule.reviewers }, installedAgents()).reviewers;
+  return fitPlan({ by, reviewers: schedule.reviewers }, unattendedAgents()).reviewers;
 }
 
 /** @param {Schedule} schedule */

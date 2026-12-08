@@ -9,13 +9,12 @@ import { setStatusBuilder } from './panes.js';
 import { statusUsageHtml, usageOf, modelName, openUsage, sessionKind, sessionShown } from './claudeusage.js';
 import { tabRepo, repoTitle, DETACHED_LABEL } from './gitstatus.js';
 import { openBranchPicker } from './branchpicker.js';
-import { openModelPicker, pickedModel } from './modelpicker.js';
+import { openModelPicker, pickedModel, picksModel, startModelOf } from './modelpicker.js';
 import { agentKind } from './agentkinds.js';
-import { codexStartModel, codexModelName } from './codexmodels.js';
 import { escapeHtml, ICONS } from './ui.js';
 import { setHtmlIfChanged, targetOf } from './dom.js';
 import { updateSettings } from './preferences.js';
-import { AGENT_STATE, AGENT_KIND } from './constants.js';
+import { AGENT_STATE } from './constants.js';
 
 /** The chevron after a picker's item: it opens upwards, over the terminal. */
 const CHEVRON_UP = '<svg class="chev" viewBox="0 0 8 8"><path d="M1.5 5.5L4 3l2.5 2.5"/></svg>';
@@ -43,8 +42,8 @@ function barState(tab) {
  * @param {string} kind
  */
 function startName(kind) {
-  const start = kind === AGENT_KIND.codex ? codexStartModel() : null;
-  return start ? codexModelName(start) : agentKind(kind).short;
+  const start = startModelOf(kind);
+  return start ? modelName(start) : agentKind(kind).short;
 }
 
 /**
@@ -61,7 +60,9 @@ function agentHtml(tab) {
   const name = pickedModel(tab) ?? (model ? modelName(model) : startName(kind));
   const word = barState(tab);
   return (word ? `<span class="sb-item sb-state"><i></i>${STATE_WORDS[word]}</span>` : '')
-    + `<button class="sb-item sb-model" data-sb="model" title="${escapeHtml(`${agentKind(kind).name}${model ? `: ${model}` : ''}. Click to change the model.`)}"><b>${escapeHtml(name)}</b>${CHEVRON_UP}</button>`
+    + (picksModel(kind)
+      ? `<button class="sb-item sb-model" data-sb="model" title="${escapeHtml(`${agentKind(kind).name}${model ? `: ${model}` : ''}. Click to change the model.`)}"><b>${escapeHtml(name)}</b>${CHEVRON_UP}</button>`
+      : `<span class="sb-item sb-model" title="${escapeHtml(agentKind(kind).name)}"><b>${escapeHtml(name)}</b></span>`)
     + statusUsageHtml(tab, state.settings.terminal.statusMeters !== false);
 }
 

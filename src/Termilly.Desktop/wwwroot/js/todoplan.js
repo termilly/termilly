@@ -33,17 +33,17 @@ export const KNOWN_AGENTS = Object.freeze(Object.keys(AGENTS));
  */
 export function fitPlan(saved, installed) {
   const by = saved?.by && installed.includes(saved.by) ? saved.by : installed[0] ?? KNOWN_AGENTS[0];
-  const reviewers = [...new Set(saved?.reviewers ?? [])].filter(kind => kind !== by && installed.includes(kind));
+  const reviewers = [...new Set(saved?.reviewers ?? [])].filter(kind => kind !== by && installed.includes(kind) && agentKind(kind).unattended);
   const rounds = Math.min(ROUNDS.max, Math.max(ROUNDS.min, Math.round(Number(saved?.rounds) || ROUNDS.usual)));
-  return { by, reviewers, rounds, run: saved?.run === RUN.silent ? RUN.silent : RUN.terminal };
+  return { by, reviewers, rounds, run: saved?.run === RUN.silent && agentKind(by).unattended ? RUN.silent : RUN.terminal };
 }
 
 /**
- * The agents that can review another's work: every installed one but the one doing it. Empty with one agent installed.
+ * The agents that can review another's work: every installed one that can run out of sight, but the one doing it. Empty with one agent installed.
  * @param {string} by
  * @param {readonly string[]} installed
  */
-export const reviewersFor = (by, installed) => installed.filter(kind => kind !== by);
+export const reviewersFor = (by, installed) => installed.filter(kind => kind !== by && agentKind(kind).unattended);
 
 /**
  * Names as a sentence has them: "Codex", "Codex and Claude Code", "A, B and C".

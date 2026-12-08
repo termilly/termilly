@@ -545,7 +545,7 @@ const STARTS_CLAUDE = new RegExp(String.raw`(?:^|[;&|(]\s*)(?:${AGENT_PROGRAMS.j
  * @param {string} session
  * @param {string | null | undefined} kind one of AGENT_KIND; Claude Code when not said
  */
-export const resumeAgentCommand = (session, kind) => agentKind(kind).resume(session);
+export const resumeAgentCommand = (session, kind) => agentKind(kind).resume?.(session) ?? null;
 
 /** States that tell the user something happened; arriving out of sight, they stay unread until looked at. */
 /** @type {Set<string>} */
@@ -588,6 +588,9 @@ export const runsClaude = tab => tab?.agent?.source === AGENT_SOURCE.hooks || ta
  * @param {Tab | null | undefined} tab
  */
 export const runningAgent = tab => (runsClaude(tab) ? tab?.agent?.kind ?? AGENT_KIND.claude : agentOfProgram(tab?.interactive));
+
+/** Those of them that can run with nobody watching. */
+export const unattendedAgents = () => installedAgents().filter(kind => AGENTS[kind].unattended);
 
 /** The agents installed here, in the order they're offered: the host offers an agent's profile only then (SessionProfiles.cs). */
 export const installedAgents = () => Object.keys(AGENTS).filter(kind => state.profiles.some(p => p.startCommand === AGENTS[kind].program));

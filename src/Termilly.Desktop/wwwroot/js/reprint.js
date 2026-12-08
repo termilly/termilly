@@ -6,7 +6,7 @@
 
 import { platform, PLATFORM } from './host.js';
 import { runningAgent } from './store.js';
-import { AGENT_KIND } from './constants.js';
+import { agentKind } from './agentkinds.js';
 import { staleCopy, withoutCopy, rowAfterCut } from './reprintcopy.js';
 import { lineOutput } from './rowtext.js';
 
@@ -41,7 +41,8 @@ const watched = new WeakSet();
  * @param {() => void} before runs just before the rewrite (the terminal keeps quiet about it)
  */
 export function sizeTold(tab, term, before) {
-  if (platform !== PLATFORM.windows || runningAgent(tab) !== AGENT_KIND.claude) return;
+  const agent = runningAgent(tab);
+  if (platform !== PLATFORM.windows || !agent || !agentKind(agent).reprintsOnResize) return;
   const buffer = term.buffer.active;
   if (buffer.type !== 'normal') return;
   stopWaiting(tab);

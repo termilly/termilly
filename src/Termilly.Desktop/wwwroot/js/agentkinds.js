@@ -1,9 +1,25 @@
 // @ts-check
-// The coding agents Termilly knows (Claude Code, Codex). A new agent added here gets what they have: its badge on the
-// terminal while it runs (ui.js, its mark there), its name in the spinner's and the badge's words, and its resume
-// command. The host knows it by the same id (AgentKinds in ../Shared/AgentLookup.cs).
+// The coding agents Termilly knows (Claude Code, Codex), and what each supports. A new agent added here gets its badge on
+// the terminal while it runs (ui.js, its mark there) and its name in the spinner's and the badge's words; everything else
+// only where its entry says it has it. What an agent lacks is left out, never done Claude Code's way. The host knows it by
+// the same id (AgentDefinitions in ../Shared/AgentDefinitions.cs).
 
 import { AGENT_KIND, PROFILE_ICON } from './constants.js';
+import { MINUTE_MS } from './util.js';
+
+/**
+ * @typedef {object} AgentUsageKind what the status bar shows of a session
+ * @property {'claudeUsage' | 'codexUsage'} setting the setting (agents) that shows it
+ * @property {boolean} statusLine whether its status line reports its context and cost too
+ * @property {boolean} cacheWritten whether its figures say what went into the cache
+ * @property {string} turns what its figures count: Replies
+ *
+ * @typedef {object} AgentLimitsKind its plan's 5-hour and weekly limits
+ * @property {string} command its own command that shows them
+ * @property {number} maxAgeMs how old they may get before they're asked for again
+ * @property {boolean} byAccount whether terminals can run on different accounts, each with its own (plan.js)
+ * @property {string} plans which plans have them, when not all do
+ */
 
 /**
  * @typedef {object} AgentKind
@@ -11,32 +27,64 @@ import { AGENT_KIND, PROFILE_ICON } from './constants.js';
  * @property {string} short what the spinner's words call it: Claude
  * @property {string} icon its badge (PROFILE_ICON; ui.js draws its mark)
  * @property {string} program the command that starts it, which is its program's name too
- * @property {(session: string) => string} resume what resumes one of its sessions
+ * @property {((session: string) => string) | null} resume what resumes one of its sessions; null when it can't
+ * @property {string | null} exit what ends its session, typed at its prompt
  * @property {boolean} hookAtStart whether its hooks report in as it starts (Claude Code's SessionStart), so a resumed
  *   session is back when they do; Codex's first hook waits for a prompt, so its input line on a still screen says it instead
  * @property {string | null} inputMark what its input line starts with once it reads a prompt (Codex's ›), for an agent
  *   whose hooks don't report its start: until that line shows, a line typed into it can be lost
  * @property {boolean} enterAfterQuiet whether Enter typed after a text must wait for its screen to settle: Codex takes
  *   fast typing for a paste, and an Enter arriving while a long one is still going in becomes a new line in it
+ * @property {AgentUsageKind | null} usage
+ * @property {AgentLimitsKind | null} limits
+ * @property {boolean} compact whether its sessions can be read for the Compact and Minimal views (the host's AgentSessions)
+ * @property {boolean} suggestsPrompts whether its dim text in an empty input line is a prompt to take, not only a hint
+ * @property {boolean} reprintsOnResize whether a new size makes it print its screen again, leaving a copy behind (reprint.js)
+ * @property {boolean} unattended whether it can run with nobody watching (agentcli.js UNATTENDED)
+ * @property {boolean} asksUnattended whether such a run can ask the user, through the host
  */
 
 /** @type {Readonly<Record<string, AgentKind>>} */
 export const AGENTS = Object.freeze({
   [AGENT_KIND.claude]: {
     name: AGENT_KIND.claudeName, short: 'Claude', icon: PROFILE_ICON.claude, program: AGENT_KIND.claude,
-    resume: session => `claude --resume ${session}`, hookAtStart: true, inputMark: null, enterAfterQuiet: false,
+    resume: session => `claude --resume ${session}`, exit: '/exit', hookAtStart: true, inputMark: null, enterAfterQuiet: false,
+    usage: { setting: 'claudeUsage', statusLine: true, cacheWritten: true, turns: 'Replies' },
+    // A refresh takes a tiny Haiku prompt, so not often.
+    limits: { command: '/usage', maxAgeMs: 15 * MINUTE_MS, byAccount: true, plans: 'Pro and Max plans' },
+    compact: true, suggestsPrompts: true, reprintsOnResize: true, unattended: true, asksUnattended: true,
   },
   [AGENT_KIND.codex]: {
     name: AGENT_KIND.codexName, short: AGENT_KIND.codexName, icon: PROFILE_ICON.codex, program: AGENT_KIND.codex,
-    resume: session => `codex resume ${session}`, hookAtStart: false, inputMark: '\u203a', enterAfterQuiet: true,
+    resume: session => `codex resume ${session}`, exit: '/exit', hookAtStart: false, inputMark: '\u203a', enterAfterQuiet: true,
+    usage: { setting: 'codexUsage', statusLine: false, cacheWritten: false, turns: 'Requests' },
+    limits: { command: '/status', maxAgeMs: 5 * MINUTE_MS, byAccount: false, plans: '' },
+    compact: true, suggestsPrompts: false, reprintsOnResize: false, unattended: true, asksUnattended: false,
   },
 });
 
 /**
- * An agent by its id; Claude Code when it isn't said (or isn't one Termilly knows).
+ * An agent Termilly doesn't know (a newer Termilly saved it): its id for a name, and nothing it supports.
+ * @param {string} kind
+ * @returns {AgentKind}
+ */
+const unknownAgent = kind => ({
+  name: kind, short: kind, icon: PROFILE_ICON.custom, program: kind, resume: null, exit: null, hookAtStart: true, inputMark: null, enterAfterQuiet: false,
+  usage: null, limits: null, compact: false, suggestsPrompts: false, reprintsOnResize: false, unattended: false, asksUnattended: false,
+});
+
+/**
+ * An agent by its id. Claude Code when it isn't said: what was saved before there were others. One Termilly doesn't know is
+ * never taken for it.
  * @param {string | null | undefined} kind
  */
-export const agentKind = kind => AGENTS[kind ?? ''] ?? AGENTS[AGENT_KIND.claude];
+export const agentKind = kind => AGENTS[kind || AGENT_KIND.claude] ?? unknownAgent(/** @type {string} */ (kind));
+
+/**
+ * The agent whose saved session can be resumed, or null: Claude Code when it isn't said.
+ * @param {string | null | undefined} kind
+ */
+export const resumableKind = kind => (agentKind(kind).resume ? kind || AGENT_KIND.claude : null);
 
 /**
  * Which agent a program is (codex.exe, claude), or null: what the host saw running in a terminal (tab.interactive).

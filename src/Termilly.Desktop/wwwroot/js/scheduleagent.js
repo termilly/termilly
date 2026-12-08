@@ -5,7 +5,7 @@
 // they make something run. A schedule an agent adds runs out of sight, and an agent prompt in it only reads files: the
 // user can allow more in the Schedules window. An edit keeps what the user allowed; it can lower it, never raise it.
 
-import { state, newId, lastFolderOf, installedAgents } from './store.js';
+import { state, newId, lastFolderOf, unattendedAgents } from './store.js';
 import { addApiMethods } from './api.js';
 import { schedules, scheduleById, runsOf, saveSchedule, removeSchedule, runNow, setScheduleOn } from './schedules.js';
 import { newSchedule, describeWhen, describeAt, reachesProduction, WHAT, WHERE, WHEN, UNIT, DAY_NAMES, minutesOf } from './schedulerules.js';
@@ -18,7 +18,7 @@ import { allSnippets, unfilled, filled } from './snippets.js';
  * @param {unknown} asked
  */
 function agentOf(asked) {
-  const installed = installedAgents();
+  const installed = unattendedAgents();
   const kind = String(asked ?? '').trim().toLowerCase();
   if (!kind) return installed.includes(AGENT_KIND.claude) ? AGENT_KIND.claude : installed[0] ?? AGENT_KIND.claude;
   if (!installed.includes(kind)) throw new Error(`There's no agent "${kind}" here. Installed: ${installed.join(', ') || 'none'}.`);

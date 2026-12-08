@@ -12,6 +12,7 @@ import { bufferLines, scrolledBack, prepareStart, isHeld, localFolder } from './
 import { markHibernated } from './hibernate.js';
 import { startResuming, resumeTyped } from './resuming.js';
 import { resumeStep } from './startuplog.js';
+import { resumableKind } from './agentkinds.js';
 import { AGENT_KIND, SETTING_VALUES, SNAPSHOT_FIELD } from './constants.js';
 import { showClosing, painted } from './closing.js';
 import { resumeCommand, attachFor } from './resume.js';
@@ -36,10 +37,10 @@ const scrollOf = s => (Number.isInteger(s.scroll) && s.scroll > 0 ? s.scroll : n
 const folderOf = s => (typeof s.agentFolder === 'string' && s.agentFolder && !/[\x00-\x1f\x7f]/.test(s.agentFolder) ? s.agentFolder : null);
 
 /**
- * Which agent a saved terminal's session is: Codex when the snapshot says so, else Claude Code (all were, before Codex).
+ * Which agent a saved terminal's session is, or null when it can't be resumed: Claude Code when it isn't said (all were, before Codex).
  * @param {any} s
  */
-const kindOf = s => (s.agentKind === AGENT_KIND.codex ? AGENT_KIND.codex : AGENT_KIND.claude);
+const kindOf = s => resumableKind(s.agentKind);
 
 /**
  * How the host starts a terminal's agent session again at the next start, before the page is up (AgentStart in
@@ -56,8 +57,9 @@ const kindOf = s => (s.agentKind === AGENT_KIND.codex ? AGENT_KIND.codex : AGENT
 function agentStartOf(tab, session, kind, folder, hibernated) {
   const term = tab.view?.term;
   const local = localFolder(folder ?? lastFolderOf(tab));
-  if (!session || hibernated || tab.setAside || tab.virtual || isSsh(tab) || !term || !local) return null;
-  return { profile: tab.profile, folder: local, env: tab.env ?? null, command: resumeAgentCommand(session, kind), cols: term.cols, rows: term.rows };
+  const command = session ? resumeAgentCommand(session, kind) : null;
+  if (!command || hibernated || tab.setAside || tab.virtual || isSsh(tab) || !term || !local) return null;
+  return { profile: tab.profile, folder: local, env: tab.env ?? null, command, cols: term.cols, rows: term.rows };
 }
 
 /** What each open terminal shows now, in SessionSnapshot's shape. */
@@ -120,7 +122,8 @@ export function resumeAfterHost(tab) {
   if (!agent?.hadTurn || !agent.session || !SESSION_ID.test(agent.session)) return;
   const server = isSsh(tab);
   if (server && attachFor(tab)) return; // in tmux or screen on the server: the agent runs on, and the reconnect attaches to it
-  const kind = agent.kind === AGENT_KIND.codex ? AGENT_KIND.codex : AGENT_KIND.claude;
+  const kind = resumableKind(agent.kind);
+  if (!kind) return;
   if (agent.folder) {
     tab.lastCwd = agent.folder;
     if (server) tab.remoteCwd = agent.folder;
@@ -153,24 +156,26 @@ export function applySnapshot(saved, earlyStarted = []) {
     const s = saved.tabs[tab.id];
     if (!s) continue;
     if (Array.isArray(s.lines) && s.lines.length) prepareStart(tab, { output: { lines: s.lines, closedAt: saved.savedAt, resurrected: true, scroll: scrollOf(s) } });
+    const kind = kindOf(s);
     const session = s.agentSession && SESSION_ID.test(s.agentSession) ? s.agentSession : null;
-    const folder = session ? folderOf(s) : null;
+    const command = session && kind ? resumeAgentCommand(session, kind) : null;
+    const folder = command ? folderOf(s) : null;
     // The session resumes in its own folder: the shell may have moved on from it (`cd x && claude`) before the
     // prompt that would have said so. Over SSH that folder is typed (resume.js), so it's checked here.
     if (folder) tab.lastCwd = folder;
     // One set aside resumes only when it's brought back, as a hibernated one does when it's opened.
-    if (session && (s.hibernated || tab.setAside)) {
-      markHibernated(tab, session, saved.savedAt, folder, kindOf(s));
-    } else if (session && early.has(tab.id)) {
+    if (command && kind && (s.hibernated || tab.setAside)) {
+      markHibernated(tab, session, saved.savedAt, folder, kind);
+    } else if (command && kind && early.has(tab.id)) {
       // Its shell started before the page was up and typed the command itself: the page waits for the agent, and
       // types the command again only if the shell is still at its prompt a while later (resumeTyped).
-      prepareStart(tab, { resumeSession: session, resumeKind: kindOf(s) });
-      startResuming(tab, session, kindOf(s), true);
-      resumeTyped(tab, resumeAgentCommand(session, kindOf(s)));
+      prepareStart(tab, { resumeSession: session, resumeKind: kind });
+      startResuming(tab, session, kind, true);
+      resumeTyped(tab, command);
       resumeStep(tab.id, 'command typed before the page was up');
-    } else if (session) {
-      prepareStart(tab, { resumeSession: session, resumeKind: kindOf(s), command: resumeAgentCommand(session, kindOf(s)) });
-      startResuming(tab, session, kindOf(s));
+    } else if (command && kind) {
+      prepareStart(tab, { resumeSession: session, resumeKind: kind, command });
+      startResuming(tab, session, kind);
     } else if (startCommandOf(tab)) {
       prepareStart(tab, { command: startCommandOf(tab) }); // a Claude Code terminal with nothing to resume: a new claude
     }
