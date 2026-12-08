@@ -12,7 +12,9 @@ test('the dock is centred on whole pixels on every edge', () => {
   assert.equal(rules.length, 8, 'four edges, shown and tucked');
   for (const rule of rules) {
     assert.doesNotMatch(rule, /50%/, rule);
+    if (!rule.startsWith('.dock.tucked')) assert.ok(rule.includes('left: var(--mid);') || rule.includes('top: var(--mid);'), rule);
     assert.match(rule, /transform: translate[XY]?\([^;]*var\(--back\)/, rule);
   }
-  assert.match(css, /--mid: round\(50%, 1px\); --back: round\(-50%, 1px\);/);
+  assert.ok(css.includes('.dock { --mid: 50%; --back: -50%; }'), 'where round() is missing');
+  assert.ok(css.includes('@supports (left: round(50%, 1px)) { .dock { --mid: round(50%, 1px); --back: round(-50%, 1px); } }'));
 });

@@ -122,10 +122,11 @@ body[data-layout="minimal"][data-pane-names="hover"] .pane:not(.bar-near) > .pan
   transition: opacity 0.16s, transform 0.16s var(--ease);
 }
 .dock[hidden] { display: none; }
-/* On top it drops to a few pixels under the window's edge, over the strip. */
 /* Centred on whole pixels: its width follows the workspace's name, and half of it is rarely whole, which blurs every
-   icon in it. */
-.dock { --mid: round(50%, 1px); --back: round(-50%, 1px); }
+   icon in it. A web view that can't round a percentage (WebKit before 17.2) centres it as it falls. */
+.dock { --mid: 50%; --back: -50%; }
+@supports (left: round(50%, 1px)) { .dock { --mid: round(50%, 1px); --back: round(-50%, 1px); } }
+/* On top it drops to a few pixels under the window's edge, over the strip. */
 .dock[data-side="top"] { top: 6px; left: var(--mid); transform: translateX(var(--back)); }
 .dock[data-side="bottom"] { bottom: 12px; left: var(--mid); transform: translateX(var(--back)); }
 .dock[data-side="left"] { left: 10px; top: var(--mid); transform: translateY(var(--back)); flex-direction: column; }
