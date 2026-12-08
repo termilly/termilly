@@ -49,8 +49,11 @@
   /* The app's own text; Settings › Appearance › App font puts a chosen family in front (settings.js). */
   --ui-default-font: Corbel, "Segoe UI", "Noto Sans", Ubuntu, system-ui, sans-serif;
   --ui-font: var(--ui-default-font);
-  /* A panel's title (a terminal's, a tool's, the sidebar's) and the names in the sidebar. */
+  /* A panel's title (a terminal's, a tool's, the sidebar's) and every name in a list: the sidebar, menus, the
+     notification center, To do's lists. */
   --title-size: 12.5px;
+  /* What's said about a name beside it (its workspace, a count, an age), and the heading over a list. */
+  --detail-size: 11px;
   --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
 }
 
