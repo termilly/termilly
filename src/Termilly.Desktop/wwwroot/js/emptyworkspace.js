@@ -1,20 +1,16 @@
 // @ts-check
 // The page a workspace with no terminals shows (design A, research/mockups/empty-workspace): its name, folder and
-// branch, then chips for everything the + menu opens, in rows: Terminals, Agents, Hosts. The default shell comes first
-// with its Ctrl+Shift+T; any other chip shows its Ctrl+Shift+digit while it's hovered or has the keys. A paired
-// computer's workspace offers that computer's shells, agents and hosts, and they open there. Links at the foot open
-// Snippets, Git, Files and the workspace's own menu. The page goes once a terminal opens (js/panes.js draws the panes).
+// branch, then chips for everything the + menu opens, in rows: Terminals, Agents, Hosts. The default shell comes first.
+// A paired computer's workspace offers that computer's shells, agents and hosts, and they open there. Links at the foot
+// open Git and the workspace's own menu. The page goes once a terminal opens (js/panes.js draws the panes).
 
 import { state, on, emit, wsById, defaultProfile, EVENTS } from './store.js';
-import { launcherRows, shortcutDigit, KIND } from './newkinds.js';
+import { launcherRows, KIND } from './newkinds.js';
 import { newTab, setEmptyPage } from './panes.js';
 import { makeOther, MAKE } from './newmenu.js';
-import { escapeHtml, badgeHtml, keysHtml, ICONS } from './ui.js';
-import { keyHint, KEY_ID } from './keymap.js';
+import { escapeHtml, badgeHtml, ICONS } from './ui.js';
 import { repoOf, DETACHED_LABEL } from './gitstatus.js';
 import { computerOffer, openThere } from './remotepc.js';
-import { openSnippetPick } from './snippetpick.js';
-import { toggleWorkspaceFiles } from './filepanel.js';
 import { openWorkspaceMenu } from './sidebar.js';
 import { TEAM_ICON } from './teamviews.js';
 import { byId, targetOf, WORKSPACE_ID } from './dom.js';
@@ -26,21 +22,20 @@ const PAGE_CLASS = 'ew-page';
 /** The chip that takes the keys when the workspace comes in front: the default shell's, else the first. */
 const FIRST = 'data-ew-first';
 /** The foot's links. */
-const LINK = Object.freeze({ snippets: 'snippets', git: 'git', files: 'files', settings: 'settings' });
+const LINK = Object.freeze({ git: 'git', settings: 'settings' });
 /** What each layer shows now, so a redraw with nothing changed keeps it (and the keys on a chip). */
 /** @type {WeakMap<HTMLElement, string>} */
 const drawn = new WeakMap();
 const container = byId(WORKSPACE_ID);
 
 /**
- * A chip that opens a profile (or a computer's place): its badge and name, and its keys.
+ * A chip that opens a profile (or a computer's place): its badge and name.
  * @param {Openable} p
  * @param {string} attr data-ew-profile here, data-ew-place on another computer
- * @param {{ always?: string, hover?: string }} keys shown always (the default's Ctrl+Shift+T), and on hover (its digit)
  * @param {boolean} first
  */
-const profileChip = (p, attr, keys, first) => `<button class="ew-chip${first ? ' ew-default' : ''}" ${attr}="${escapeHtml(p.id)}"${first ? ` ${FIRST}` : ''}>
-  ${badgeHtml({ icon: p.icon ?? '' })}<span class="ew-name">${escapeHtml(p.name)}</span>${keys.always ? `<span class="ew-keys ew-always">${keys.always}</span>` : ''}${keys.hover ? `<span class="ew-keys">${keys.hover}</span>` : ''}</button>`;
+const profileChip = (p, attr, first) => `<button class="ew-chip${first ? ' ew-default' : ''}" ${attr}="${escapeHtml(p.id)}"${first ? ` ${FIRST}` : ''}>
+  ${badgeHtml({ icon: p.icon ?? '' })}<span class="ew-name">${escapeHtml(p.name)}</span></button>`;
 
 /** A chip that does what one of the + menu's entries does. @param {string} make @param {string} icon @param {string} name */
 const makeChip = (make, icon, name) => `<button class="ew-chip" data-ew-make="${make}"><span class="ew-glyph">${icon}</span><span class="ew-name">${escapeHtml(name)}</span></button>`;
@@ -55,25 +50,20 @@ const ROW_HEADINGS = Object.freeze([[KIND.terminals, 'Terminals'], [KIND.agents,
 const rowsHtml = chips => ROW_HEADINGS.map(([kind, heading]) => rowHtml(heading, chips[kind])).join('');
 
 /**
- * This PC's chips, by row: the default shell first with Ctrl+Shift+T, each with its own digit on hover.
+ * This PC's chips, by row: the default shell first.
  * @param {Workspace} ws
  */
 function localRows(ws) {
   const def = defaultProfile();
   const rows = launcherRows(state.profiles, def);
-  /** @param {SessionProfile} p */
-  const chip = p => {
-    const digit = shortcutDigit(state.profiles, p);
-    const always = p.id === def ? keyHint(KEY_ID.newTerminal) : '';
-    return profileChip(p, 'data-ew-profile', { always, hover: digit ? keysHtml(`Ctrl Shift ${digit}`) : '' }, p.id === def);
-  };
+  const chip = (/** @type {SessionProfile} */ p) => profileChip(p, 'data-ew-profile', p.id === def);
   const agents = [...rows.agents.map(chip), makeChip(MAKE.teamRun, TEAM_ICON, 'Start a team run')];
   if (ws.cwd) agents.push(makeChip(MAKE.worktree, ICONS.git, 'Agent in worktree'));
   return rowsHtml({ terminals: rows.terminals.map(chip), agents, hosts: rows.hosts.map(chip) });
 }
 
 /**
- * A paired computer's chips: its own shells, agents and hosts (they have no shortcuts here), or why there are none.
+ * A paired computer's chips: its own shells, agents and hosts, or why there are none.
  * @param {string} pcId
  * @param {string} [wsId] its workspace there
  */
@@ -81,7 +71,7 @@ function computerRows(pcId, wsId) {
   const offer = computerOffer(pcId, wsId);
   if (offer.why) return `<p class="ew-why">${escapeHtml(offer.why)}</p>`;
   const rows = launcherRows(offer.places, null);
-  const chip = (/** @type {Openable} */ p) => profileChip(p, 'data-ew-place', {}, false);
+  const chip = (/** @type {Openable} */ p) => profileChip(p, 'data-ew-place', false);
   return rowsHtml({ terminals: rows.terminals.map(chip), agents: rows.agents.map(chip), hosts: rows.hosts.map(chip) });
 }
 
@@ -103,7 +93,7 @@ function footHtml(ws) {
   if (ws.remote) return '';
   /** @param {string} link @param {string} icon @param {string} name */
   const a = (link, icon, name) => `<button class="ew-link" data-ew-link="${link}">${icon}<span>${name}</span></button>`;
-  return `<div class="ew-foot">${a(LINK.snippets, ICONS.snippet, 'Snippets')}${repoOf(ws.cwd) ? a(LINK.git, ICONS.git, 'Git') : ''}${a(LINK.files, ICONS.folder, 'Files')}<span class="ew-gap"></span>${a(LINK.settings, ICONS.settings, 'Workspace settings')}</div>`;
+  return `<div class="ew-foot">${repoOf(ws.cwd) ? a(LINK.git, ICONS.git, 'Git') : ''}<span class="ew-gap"></span>${a(LINK.settings, ICONS.settings, 'Workspace settings')}</div>`;
 }
 
 /** The whole page. @param {Workspace} ws */
@@ -145,9 +135,7 @@ function redraw() {
  * @param {HTMLElement} el
  */
 function follow(link, ws, el) {
-  if (link === LINK.snippets) openSnippetPick();
-  else if (link === LINK.git) emit(EVENTS.openGit, { folder: ws.cwd });
-  else if (link === LINK.files) toggleWorkspaceFiles(ws);
+  if (link === LINK.git) emit(EVENTS.openGit, { folder: ws.cwd });
   else if (link === LINK.settings) openWorkspaceMenu(ws, el);
 }
 
