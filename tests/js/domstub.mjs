@@ -23,7 +23,7 @@ function element(tag, origin, key = '') {
   const queried = /** @type {Map<string, any>} */ (new Map());
   const classes = new Set();
   const el = {
-    tag, origin, key, listeners, children: /** @type {any[]} */ ([]), dataset: {}, attrs: /** @type {Record<string, string>} */ ({}),
+    tag, origin, key, listeners, children: /** @type {any[]} */ ([]), childNodes: [], dataset: {}, attrs: /** @type {Record<string, string>} */ ({}),
     className: '', innerHTML: '', hidden: false, disabled: false, isConnected: false, parentElement: null, text: '', value: '', title: '',
     style: new Proxy({}, { get: (t, p) => (p in t ? t[p] : typeof p === 'symbol' ? undefined : () => ''), set: (t, p, v) => { t[p] = v; return true; } }),
     classList: { add: (/** @type {string[]} */ ...n) => n.forEach(c => classes.add(c)), remove: (/** @type {string[]} */ ...n) => n.forEach(c => classes.delete(c)), toggle: (/** @type {string} */ c, /** @type {boolean} */ on) => { if (on ?? !classes.has(c)) classes.add(c); else classes.delete(c); return classes.has(c); }, contains: (/** @type {string} */ c) => classes.has(c) },
