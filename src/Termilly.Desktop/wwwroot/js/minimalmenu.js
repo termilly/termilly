@@ -11,6 +11,9 @@ import { SETTING_VALUES } from './constants.js';
 
 const { minimalButtons } = SETTING_VALUES;
 
+/** The setting that says where the buttons are, as js/preferences.js setSetting names it. */
+export const PLACE_SETTING = 'interface.minimalButtons';
+
 /** The edges the dock can be on, in order. */
 const EDGES = /** @type {const} */ ([[DOCK_SIDE.top, 'Top'], [DOCK_SIDE.bottom, 'Bottom'], [DOCK_SIDE.left, 'Left'], [DOCK_SIDE.right, 'Right']]);
 

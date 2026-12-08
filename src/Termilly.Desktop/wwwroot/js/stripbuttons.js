@@ -3,16 +3,17 @@
 // the strip at the window's top, as Normal's title bar has them, instead of a floating dock (js/dock.js). When the strip
 // runs out of room, its last buttons go into More at the end of their group, and come back as the window widens; one
 // picked from More takes the place of another, so what it opens hangs from it. A right-click on the strip's empty
-// space picks the strip or the dock, and whether the Quick bar shows there.
+// space picks the strip or the dock, and whether the Quick bar shows there; on a button, or its row in More, it pins it
+// to the Quick bar (a button's own menu, More's too, also picks the strip or the dock).
 
 import { state } from './store.js';
 import { showMenu, SEPARATOR } from './popups.js';
 import { setStripHost } from './toolbar.js';
-import { updateSettings } from './preferences.js';
+import { updateSettings, setSetting } from './preferences.js';
 import { find, byId, targetOf, DOCK_SIDE, TITLEBAR_ID } from './dom.js';
 import { SETTING_VALUES } from './constants.js';
-import { toolName, toolIcon } from './quickbar.js';
-import { placeRows } from './minimalmenu.js';
+import { toolName, toolIcon, quickBarItemFor } from './quickbar.js';
+import { placeRows, minimalMenu, PLACE_SETTING } from './minimalmenu.js';
 
 /** @typedef {import('./popups.js').MenuEntry} MenuEntry */
 
@@ -55,7 +56,7 @@ export const buttonsInStrip = () => (state.settings.interface.minimalButtons ?? 
 export function showStripButtons(on) {
   if (on === strip.on) return fit();
   strip.on = on;
-  setStripHost(on ? { el: holder, side: DOCK_SIDE.top } : null);
+  setStripHost(on ? { el: holder, side: DOCK_SIDE.top, menu: pin => minimalMenu({ pin, place: stripPlaces() }) } : null);
   // What js/minimal.js added to the strip after this module ran is watched from here on.
   if (on) for (const el of [...left.children, ...right.children]) resized.observe(el);
   // Given back, none stays in More (fit puts back only those still in the strip).
@@ -104,7 +105,10 @@ function fit() {
 /** What went into More, in the strip's order, each as its own button would act. @returns {MenuEntry[]} */
 function moreItems() {
   const gone = /** @type {HTMLElement[]} */ ([...holder.querySelectorAll(`.tool.${IN_MORE}`)]);
-  return gone.map(el => ({ label: toolName(el), icon: toolIcon(el), action: () => el.click() }));
+  return gone.map(el => {
+    const pin = quickBarItemFor(el);
+    return { label: toolName(el), icon: toolIcon(el), action: () => el.click(), more: pin ? () => [pin] : undefined };
+  });
 }
 
 more.addEventListener('click', () => showMenu(moreItems(), more, { refocus: () => more.focus() }));
@@ -121,9 +125,12 @@ holder.addEventListener('click', e => {
 /** @param {Record<string, unknown>} change */
 const setInterface = change => updateSettings(INTERFACE, change);
 
+/** The strip or the dock, from the strip. */
+const stripPlaces = () => placeRows(buttonsInStrip(), value => setSetting(PLACE_SETTING, value));
+
 /** The strip's own menu: the buttons in the strip or a dock, and the Quick bar there or not. @returns {MenuEntry[]} */
 export const stripMenu = () => [
-  ...placeRows(buttonsInStrip(), value => setInterface({ minimalButtons: value })),
+  ...stripPlaces(),
   SEPARATOR,
   { label: 'Show the Quick bar', checked: state.settings.interface.minimalQuickBar !== false, action: () => setInterface({ minimalQuickBar: state.settings.interface.minimalQuickBar === false }) },
 ];
