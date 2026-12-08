@@ -11,7 +11,7 @@ import { state, emit, on, persist, newId, EVENTS } from './store.js';
 import { allSnippets, fill, missingValues } from './snippets.js';
 import { windowInFront } from './windowshown.js';
 import { lastOutput } from './commands.js';
-import { agentCommand, agentInput, readResult, noticeOf } from './agentcli.js';
+import { agentCommand, agentInput, readResult, noticeOf, unattendedProblem } from './agentcli.js';
 import { saveReport } from './schedulesave.js';
 import { addScheduleNote } from './inbox.js';
 import { plainText } from './schedulereport.js';
@@ -204,10 +204,10 @@ function begin(schedule) {
     notRun(schedule, RUN.skipped, 'The last run was still going.');
     return;
   }
-  const command = commandOf(schedule);
   const run = record(schedule, RUN.running);
-  const problem = snippetProblem(schedule);
-  if (command === null || problem) {
+  const problem = snippetProblem(schedule) || (schedule.what === WHAT.agent ? unattendedProblem(schedule.agent) : null);
+  const command = problem ? null : commandOf(schedule);
+  if (command === null) {
     end(run, schedule, { error: problem || `The snippet ${schedule.snippet} is gone.` });
     return;
   }

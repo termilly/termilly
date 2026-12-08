@@ -22,12 +22,24 @@ const NOTICE_CHARS = 280;
 export const UNATTENDED = Object.freeze({ [AGENT_KIND.claude]: claudeCli, [AGENT_KIND.codex]: codexCli });
 
 /**
+ * An agent's part, or undefined when it can't run with nobody watching. None named is Claude Code (what was saved before there were others).
+ * @param {string | null | undefined} kind
+ */
+const unattended = kind => UNATTENDED[kind || AGENT_KIND.claude];
+
+/**
+ * Why an agent can't run with nobody watching, or null when it can.
+ * @param {string | null | undefined} kind
+ */
+export const unattendedProblem = kind => (unattended(kind) ? null : `Termilly can’t run ${kind} out of sight.`);
+
+/**
  * The words that let an agent read a folder outside the one it works in (a task's attached files) without asking; none for one
  * that needs none.
  * @param {string} kind
  * @param {string | null | undefined} folder
  */
-export const readsToo = (kind, folder) => (folder ? UNATTENDED[kind]?.readsToo(folder) ?? [] : []);
+export const readsToo = (kind, folder) => (folder ? unattended(kind)?.readsToo(folder) ?? [] : []);
 
 /**
  * The longest prompt that goes on a command line. Windows takes 32,767 characters, of which PowerShell's encoding leaves about
@@ -48,7 +60,7 @@ export const agentInput = (prompt, shell) => (prompt.trim().length > MAX_PROMPT_
 /**
  * The command for a prompt.
  * @param {string} prompt
- * @param {{ kind?: string, shell?: string, changes?: boolean, all?: boolean, json?: boolean, ask?: boolean, review?: boolean,
+ * @param {{ kind?: string | null, shell?: string, changes?: boolean, all?: boolean, json?: boolean, ask?: boolean, review?: boolean,
  *   keep?: boolean, resume?: string | null, reads?: string | null }} options
  *   kind: the agent (AGENT_KIND), Claude Code when not said. json: the answer comes as one result, to read; else as text, for a
  *   terminal someone may look at; a long prompt is then left out, for the run's input (agentInput). ask: what it may not do it asks the user, through the host (Claude Code only). all: with
@@ -56,10 +68,10 @@ export const agentInput = (prompt, shell) => (prompt.trim().length > MAX_PROMPT_
  *   session is kept, to go on from later. resume: the session it goes on from (what its earlier result said, readResult), kept on.
  *   reads: a folder it may read besides its own (a task's attached files).
  */
-export function agentCommand(prompt, { kind = AGENT_KIND.claude, shell, changes = false, all = false, json = false, ask = false, review = false, keep = false, resume = null, reads = null }) {
-  const agent = UNATTENDED[kind];
+export function agentCommand(prompt, { kind = null, shell, changes = false, all = false, json = false, ask = false, review = false, keep = false, resume = null, reads = null }) {
+  const agent = unattended(kind);
   // Never another agent's command instead: what it may do wouldn't be what was picked.
-  if (!agent) throw new Error(`Termilly can't run ${kind} out of sight.`);
+  if (!agent) throw new Error(unattendedProblem(kind) ?? '');
   const fed = json && agentInput(prompt, shell) !== null;
   return commandLine(agent.words({ prompt, fed, shell, changes, all, json, ask, review, keep, session: sessionId(resume), reads }), shell);
 }
@@ -77,10 +89,10 @@ export function noticeOf(reply) {
  * What a run's output says, when it's the agent's result: its reply, whether it failed, and why. Null for anything else: a shell
  * that couldn't find it, or an agent that can't run out of sight.
  * @param {string} output as text
- * @param {string} [kind] the agent (AGENT_KIND), Claude Code when not said
+ * @param {string | null} [kind] the agent (AGENT_KIND), Claude Code when not said
  * @returns {AgentResult | null}
  */
-export const readResult = (output, kind = AGENT_KIND.claude) => UNATTENDED[kind]?.read(output) ?? null;
+export const readResult = (output, kind) => unattended(kind)?.read(output) ?? null;
 
 /**
  * The reply in a run's output when it isn't known which agent ran (a kept report), or null.

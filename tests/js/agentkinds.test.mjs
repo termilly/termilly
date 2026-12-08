@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { AGENTS, agentKind, agentOfProgram, resumableKind } from '../../src/Termilly.Desktop/wwwroot/js/agentkinds.js';
-import { UNATTENDED, agentCommand, readResult, readsToo, replyIn } from '../../src/Termilly.Desktop/wwwroot/js/agentcli.js';
+import { UNATTENDED, unattendedProblem, agentCommand, readResult, readsToo, replyIn } from '../../src/Termilly.Desktop/wwwroot/js/agentcli.js';
 import { fitPlan, reviewersFor, RUN } from '../../src/Termilly.Desktop/wwwroot/js/todoplan.js';
 
 test('a running program is its agent, with or without .exe and in any case', () => {
@@ -38,6 +38,12 @@ test('the agents said to run unattended are those with a module for it', () => {
   assert.deepEqual(Object.keys(AGENTS).filter(kind => AGENTS[kind].unattended), Object.keys(UNATTENDED));
 });
 
+test('an agent saved as null runs as Claude Code, as it always did', () => {
+  assert.equal(unattendedProblem(null), null);
+  assert.equal(agentCommand('Hi', { kind: null, json: true }), agentCommand('Hi', { kind: 'claude', json: true }));
+  assert.equal(readResult('{"type":"result","result":"Hi"}', null).reply, 'Hi');
+});
+
 // An agent with the basics only: what it lacks is left out, never done as Claude Code does it.
 const OTHER = 'other';
 
@@ -50,7 +56,8 @@ test('an agent Termilly does not know keeps its own name and supports nothing', 
 });
 
 test('an agent that cannot run unattended never runs as Claude Code', () => {
-  assert.throws(() => agentCommand('Hi', { kind: OTHER, json: true }), /can't run other out of sight/);
+  assert.throws(() => agentCommand('Hi', { kind: OTHER, json: true }), /can’t run other out of sight/);
+  assert.equal(unattendedProblem(OTHER), 'Termilly can’t run other out of sight.');
   assert.equal(readResult('{"type":"result","result":"Hi"}', OTHER), null);
   assert.deepEqual(readsToo(OTHER, '/tmp/files'), []);
 });
