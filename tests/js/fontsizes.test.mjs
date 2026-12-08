@@ -52,3 +52,15 @@ test('headings over a list are drawn alike, not in capitals', async () => {
     assert.ok(!heading.includes('uppercase') && !heading.includes('letter-spacing'), selector);
   }
 });
+
+test('the status bar’s model is as the terminal’s title: medium, and bright only in the terminal in use', async () => {
+  assert.ok((await rule('statusbar.css', '.pane-statusbar')).includes('font-size: var(--detail-size);'));
+  const model = await rule('statusbar.css', '.sb-item b');
+  assert.ok(model.includes('font-weight: 500;') && !model.includes('color:'));
+  assert.ok((await rule('statusbar.css', '.pane.focused .sb-model b')).includes('color: var(--text);'));
+});
+
+test('the status bar’s state is medium, and bright in every terminal', async () => {
+  const state = await rule('statusbar.css', '.sb-state');
+  assert.ok(state.includes('color: var(--text);') && state.includes('font-weight: 500;'));
+});
