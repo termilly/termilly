@@ -16,7 +16,7 @@ import { fuzzyMatch, markMatch } from './fuzzy.js';
 import { walkList, markRow } from './listcursor.js';
 import { newTab, switchWorkspace } from './panes.js';
 import { openNewWorktree } from './worktree.js';
-import { TEAM_ICON } from './teamviews.js';
+import { NEW_MENU_ICONS } from './newmenuicons.js';
 import { switchTeam } from './teamswitch.js';
 import { SECTION } from './settings/page.js';
 import { openPopover, closePopover, closeAll, placeAgain, showMenu, isOpen, SEPARATOR, SIDE } from './popups.js';
@@ -99,7 +99,7 @@ function deviceEntries(devices) {
 }
 
 /** Pairing another Termilly. @type {Row} */
-const computerRow = { name: LABEL.computer, make: MAKE.computer, icon: ICONS.plus };
+const computerRow = { name: LABEL.computer, make: MAKE.computer, icon: NEW_MENU_ICONS.add };
 
 /** The menu as it opens: hosts in submenus; the containers' left out with nothing in it. @returns {Group[]} */
 function wholeMenu() {
@@ -107,9 +107,9 @@ function wholeMenu() {
   /** @type {Row[]} */
   const others = [
     computerRow,
-    { name: LABEL.ssh, make: MAKE.ssh, icon: ICONS.remote, count: ssh.length, submenu: () => sshEntries(ssh) },
+    { name: LABEL.ssh, make: MAKE.ssh, icon: NEW_MENU_ICONS.hosts, count: ssh.length, submenu: () => sshEntries(ssh) },
   ];
-  if (devices.length || findsContainers()) others.push({ name: LABEL.devices, make: MAKE.devices, icon: ICONS.serial, count: devices.length, submenu: () => deviceEntries(devices) });
+  if (devices.length || findsContainers()) others.push({ name: LABEL.devices, make: MAKE.devices, icon: NEW_MENU_ICONS.devices, count: devices.length, submenu: () => deviceEntries(devices) });
   return [
     { label: LABEL.agents, rows: [...agents.map(profileRow), ...agentRows()] },
     { label: LABEL.terminals, rows: terminals.map(profileRow) },
@@ -119,18 +119,18 @@ function wholeMenu() {
 
 /** What's made with agents besides starting one. @returns {Row[]} */
 const agentRows = () => [
-  { name: 'Agent in a worktree', make: MAKE.worktree, icon: ICONS.git },
-  { name: 'Team run', make: MAKE.teamRun, icon: TEAM_ICON, submenu: teamEntries },
+  { name: 'Agent in a worktree', make: MAKE.worktree, icon: NEW_MENU_ICONS.worktree },
+  { name: 'Team run', make: MAKE.teamRun, icon: NEW_MENU_ICONS.team, submenu: teamEntries },
 ];
 
 /** Everything there is, hosts too, in one list to find in. @returns {Group[]} */
 function everything() {
   const { agents, terminals, ssh, devices } = newMenuGroups(state.profiles);
   return [
-    { label: LABEL.agents, rows: [...agents.map(profileRow), ...agentRows(), { name: LABEL.team, make: MAKE.team, icon: ICONS.plus }] },
+    { label: LABEL.agents, rows: [...agents.map(profileRow), ...agentRows(), { name: LABEL.team, make: MAKE.team, icon: NEW_MENU_ICONS.add }] },
     { label: LABEL.terminals, rows: terminals.map(profileRow) },
     { label: LABEL.computers, rows: [computerRow] },
-    { label: LABEL.ssh, rows: [{ name: LABEL.sshHost, make: MAKE.sshHost, icon: ICONS.plus }, ...ssh.map(hostRow)] },
+    { label: LABEL.ssh, rows: [{ name: LABEL.sshHost, make: MAKE.sshHost, icon: NEW_MENU_ICONS.add }, ...ssh.map(hostRow)] },
     { label: LABEL.devices, rows: devices.map(hostRow) },
   ];
 }

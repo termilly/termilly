@@ -139,6 +139,8 @@ body.detached-window > .team-page { position: static; border: 0; border-radius: 
 .new-row mark { border-radius: 2px; background: var(--mark-bg); color: inherit; }
 .new-glyph { display: grid; flex: none; place-items: center; width: 18px; height: 18px; color: var(--muted); }
 .new-glyph svg { width: 16px; height: 16px; stroke-width: 1; }
+.new-row[data-new="worktree"] .new-glyph { color: var(--text); }
+.new-row[data-new="teamRun"] .new-glyph { color: var(--team); }
 .new-detail { margin-left: 8px; color: var(--muted); font-size: var(--detail-size); }
 .new-note { flex: none; color: var(--faint); font-size: var(--detail-size); }
 .new-digit, .new-arrow { flex: none; width: 18px; color: var(--muted); font-size: var(--title-size); text-align: center; }

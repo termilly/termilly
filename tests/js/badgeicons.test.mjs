@@ -53,7 +53,7 @@ test('PowerShell 7 is its logo as a vector drawn for each size, its edges on who
 });
 
 test('Codex is OpenAI\'s mark as a vector: its loops are too fine for a pixel grid at badge size', () => {
-  assert.ok(BADGE_VECTORS[PROFILE_ICON.codex]?.path, 'Codex has no vector');
+  assert.ok(BADGE_VECTORS[PROFILE_ICON.codex]?.small.path, 'Codex has no vector');
   assert.ok(!Object.hasOwn(BADGE_PICTURES, PROFILE_ICON.codex), 'Codex is still a pixel picture');
 });
 
@@ -64,13 +64,23 @@ test('GitHub Copilot is the GitHub mark as a vector, at the usual size of vector
   assert.match(badgeMarkHtml(PROFILE_ICON.copilot, BADGE_SIZE.large), /width="18" height="18"/);
 });
 
-test('Codex is a pixel smaller each way than the other vectors, whose size stays', () => {
+test('Codex is as big as the other vectors on a small badge, a pixel smaller each way on a large one', () => {
   const sizeOf = (/** @type {string} */ icon, /** @type {string} */ size) => /width="([0-9]+)" height="([0-9]+)"/.exec(badgeMarkHtml(icon, size))?.slice(1).map(Number);
-  assert.deepEqual([BADGE_SIZE.small, BADGE_SIZE.large].map(size => sizeOf(PROFILE_ICON.codex, size)), [[13, 13], [17, 17]]);
+  assert.deepEqual([BADGE_SIZE.small, BADGE_SIZE.large].map(size => sizeOf(PROFILE_ICON.codex, size)), [[14, 14], [17, 17]]);
   assert.deepEqual([BADGE_SIZE.small, BADGE_SIZE.large].map(size => sizeOf(PROFILE_ICON.pwsh, size)), [[14, 14], [18, 18]]);
 });
 
 test('Claude is as wide on a terminal as on a team member, whose badge has the large picture', () => {
   const { small, large } = BADGE_PICTURES[PROFILE_ICON.claude];
   assert.deepEqual(small, large.slice(1, -1).map(row => row.slice(1, -1)));
+});
+
+test('the agents and shells of the + menu are all 14 pixels on their longest side', () => {
+  const { claude, openCode, powerShell, cmd, bash, codex, copilot, pwsh } = PROFILE_ICON;
+  for (const icon of [claude, openCode, powerShell, cmd, bash]) {
+    const rows = BADGE_PICTURES[icon].small;
+    const [left, , top] = margins(rows);
+    assert.equal(rows.length - 2 * Math.min(left, top), 14, icon);
+  }
+  for (const icon of [codex, copilot, pwsh]) assert.match(badgeMarkHtml(icon, BADGE_SIZE.small), /width="14" height="14"/, icon);
 });
