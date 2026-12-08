@@ -163,6 +163,21 @@ step('Highlight marks the terminal in four ways, and its workspace softer, by na
   }
 });
 
+step('opening another workspace moves none of them, whatever the highlight', async () => {
+  const tops = () => app.eval(t => t.$$('#sidebar .ws-row').map(r => Math.round(r.getBoundingClientRect().top)));
+  const open = index => app.eval(async (t, index) => {
+    t.$$('#sidebar .ws-row')[index].click();
+    await new Promise(r => setTimeout(r, 300));
+  }, index);
+  for (const name of ['Block', 'Full row', 'Bar', 'Terminal']) {
+    await choose('sidebarMark', name);
+    await open(1);
+    const second = await tops();
+    await open(0);
+    assert.deepEqual(await tops(), second, name);
+  }
+});
+
 step("a workspace's + is in line with the header's, with and without a scrollbar", async () => {
   const offset = height => app.eval(async (t, height) => {
     const list = t.$('#ws-list');

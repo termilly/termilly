@@ -39,10 +39,10 @@ test('the open workspace has the softer mark until another is picked, which show
   }
 });
 
-test('Settings offers every workspace highlight, and each has its look, Normal only the bold name all of them have', () => {
+test('Settings offers every workspace highlight, and each has its look, Normal only the bolder name all of them have', () => {
   const offered = LAYOUT.html().split('data-setting="interface.workspaceMark"')[1].split('</span>')[0];
   assert.deepEqual([...offered.matchAll(/data-value="([a-z]+)"/g)].map(m => m[1]), [...SETTING_VALUES.workspaceMark.all]);
   assert.ok(offered.includes('Normal'));
   for (const mark of SETTING_VALUES.workspaceMark.all) assert.equal(css.includes(`[data-workspace-mark="${mark}"]`), mark !== 'normal', mark);
-  assert.ok(css.includes('.ws-row.active { color: var(--text-strong); font-weight: 600; }'));
+  assert.ok(css.includes('.ws-row.active { color: var(--text-strong); font-weight: 500; }'));
 });

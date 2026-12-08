@@ -1,8 +1,8 @@
 /* ---- Where you are in the sidebar (Settings › Appearance › Layout, js/workspacelook.js): the terminal or team run in
-   front is marked in one of four ways (data-sidebar-mark), and its workspace is bold, with the same mark softer, its
+   front is marked in one of four ways (data-sidebar-mark), and its workspace is bolder, with the same mark softer, its
    name in the accent colour, or neither (data-workspace-mark). With that row out of sight (the workspace
    folded, or with nothing in front) the workspace's own row has the whole mark. ---- */
-.ws-row.active { color: var(--text-strong); font-weight: 600; }
+.ws-row.active { color: var(--text-strong); font-weight: 500; }
 .tab-row.focused { color: var(--text-strong); }
 :root[data-workspace-mark="name"] .ws-row.active :is(.ws-name, .mc-name) { color: var(--accent); }
 
@@ -10,9 +10,12 @@
 :root:is([data-sidebar-mark="terminal"], [data-sidebar-mark="block"]) :is(.tab-row.focused, .ws-item:not(:has(.tab-row.focused)) > .ws-row.active) { background: var(--accent-fill); }
 :root[data-workspace-mark="soft"][data-sidebar-mark="terminal"] .ws-item:has(.tab-row.focused) > .ws-row.active { background: color-mix(in srgb, var(--accent-fill) 45%, transparent); }
 
-/* Block: the open workspace and what's in it, on one soft background. Its rows reach the block's right side, with no
+/* Block: the open workspace and what's in it, on one soft background. The 4px other workspaces have under them are half in
+   the block and half below it, so nothing moves as another is opened. Its rows reach the block's right side, with no
    round corners there. */
-:root[data-sidebar-mark="block"] .ws-item:has(> .ws-row.active.open) { overflow: hidden; margin-bottom: 4px; padding-bottom: 4px; border-radius: 8px; background: color-mix(in srgb, var(--hover) 65%, transparent); }
+:root[data-sidebar-mark="block"] .ws-item:has(> .ws-row.active.open) { overflow: hidden; margin-bottom: 2px; padding-bottom: 2px; border-radius: 8px; background: color-mix(in srgb, var(--hover) 65%, transparent); }
+/* The last one's 4px are part of the space before the next computer (their margins collapse): so is the block's end. */
+:root[data-sidebar-mark="block"] .mc-tree > .ws-item:last-child:has(> .ws-row.active.open) { margin-bottom: -2px; }
 :root[data-sidebar-mark="block"] .ws-item > .ws-row.active + .tab-tree { margin-bottom: 0; }
 :root[data-sidebar-mark="block"] .ws-item:has(> .ws-row.active.open) :is(.ws-row, .tab-row, .sub-row) { border-top-right-radius: 0; border-bottom-right-radius: 0; outline-offset: -2px; }
 :root[data-workspace-mark="soft"][data-sidebar-mark="block"] .ws-item:has(.tab-row.focused) > .ws-row.active { background: var(--hover); }
