@@ -21,7 +21,7 @@ internal static class MacMenus
     public static void Set(IntPtr target)
     {
         // Full Screen doesn't suit windows without a title bar: macOS isn't to add its own item for it to View.
-        Send(Send(Class("NSUserDefaults"), "standardUserDefaults"), "setBool:forKey:", IntPtr.Zero, NsString("NSFullScreenMenuItemEverywhere"));
+        Send(Send(Class("NSUserDefaults"), "standardUserDefaults"), "setBool:forKey:", false, NsString("NSFullScreenMenuItemEverywhere"));
         var bar = Send(Send(Class(MenuClass), Cocoa.Alloc), "init");
         foreach (var menu in MacMenuBar.Menus)
         {
