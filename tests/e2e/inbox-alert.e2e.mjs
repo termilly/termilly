@@ -1,8 +1,9 @@
 // What comes in while the notification center is closed (js/inboxalert.js): in Normal the center's button flashes
 // once; in Minimal a tab on the right edge has a dot per notification, and one that needs the user or failed peeks out
-// of it. Finished ones only add a dot. A click on the peek opens the center, and the tab goes while it's open.
+// of it. Finished ones only add a dot (a team's finished work is in inbox-alert-team.e2e.mjs). A click on the peek opens
+// the center, and the tab goes while it's open.
 // Run with: npm run e2e (on Linux, under Xvfb).
-// Covers: js/inboxalert.js js/inbox.js css/panes.css
+// Covers: js/inboxalert.js js/inboxballoon.js js/inbox.js css/inbox.css css/panes.css
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { startApp } from './harness.mjs';
