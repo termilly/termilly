@@ -7,6 +7,7 @@
  * A kind of link: how to find it in a line, whether it's on, how it opens and what its tooltip says.
  * @typedef {object} LinkKind
  * @property {(text: string) => FoundLink[] | Promise<FoundLink[]>} find Its links in a line; a link may bring its own tooltip.
+ * @property {boolean} [onlyReal] It finds only what's really there, so a guess at how a broken path goes on does no harm.
  * @property {() => boolean} active Off (a setting), it gives no links.
  * @property {() => boolean} [plainClick] A click opens it, and it's underlined without Ctrl.
  * @property {(text: string) => string} title
@@ -181,6 +182,19 @@ const MAX_ROWS = 24;
 const LINK_START = /^(?:[a-z][\w+.-]*:\/\/|[a-z]:[\\/]|\\\\|~?\/|\.{1,2}[\\/])/i;
 
 /**
+ * Whether a program may have broken a path after a slash or a hyphen in it, as Codex does: its next part didn't fit. A
+ * folder with a word after it looks the same, so it's only a guess.
+ * @param {string} row the row, its trailing spaces left out
+ * @param {string} next the next row, its indent left out
+ * @param {number} cols
+ */
+function mayBreakPath(row, next, cols) {
+  if (!/(?:\/|\w-)$/.test(row) || LINK_START.test(next)) return false;
+  const part = /^[\w.@+-]+\/?/.exec(next);
+  return !!part && row.length + part[0].length > cols - EDGE;
+}
+
+/**
  * How a row's text goes on in the next row's, both as a program wrote them (GOES_ON).
  * @param {string} row the row, its trailing spaces left out
  * @param {string} next the next row, its indent left out
@@ -205,8 +219,9 @@ function goesOnIn(row, next, cols) {
  * ways is found whole.
  * @param {any} term xterm
  * @param {number} y
+ * @param {boolean} [brokenPaths] rows that may have been broken inside a path join without a space (mayBreakPath)
  */
-export function logicalLine(term, y) {
+export function logicalLine(term, y, brokenPaths = false) {
   const buffer = term.buffer.active;
   const cols = term.cols;
   const textOf = (/** @type {number} */ row) => buffer.getLine(row)?.translateToString(true) ?? '';
@@ -221,7 +236,8 @@ export function logicalLine(term, y) {
   /** @param {number} end */
   const joins = end => {
     const how = goesOn(end);
-    if (how === GOES_ON.space) spaced.set(end + 1, ' ');
+    const inPath = brokenPaths && mayBreakPath(textOf(end), textOf(end + 1).trimStart(), cols);
+    if (how === GOES_ON.space && !inPath) spaced.set(end + 1, ' ');
     return how !== GOES_ON.no;
   };
   let first = groupStart(y - 1);
@@ -285,6 +301,24 @@ function makeLink({ range, text, title }, kind, body, term) {
 }
 
 /**
+ * A kind's links on a row (1-based), and where they are on screen. Paths are looked for in the line with its broken
+ * paths joined as well: what's really there wins over a part of it.
+ * @param {any} term xterm
+ * @param {number} y
+ * @param {LinkKind} kind
+ */
+async function linksOnRow(term, y, kind) {
+  const line = logicalLine(term, y);
+  const joined = kind.onlyReal ? logicalLine(term, y, true) : line;
+  const lines = joined.text === line.text ? [line] : [joined, line];
+  const [first, rest = []] = await Promise.all(lines.map(async ({ text, at }) => (await kind.find(text))
+    .map(f => ({ range: { start: at(f.start), end: at(f.end - 1) }, text: f.text, title: f.title ?? kind.title(f.text) }))));
+  const place = (/** @type {{ x: number, y: number }} */ p) => p.y * term.cols + p.x;
+  const apart = rest.filter(r => !first.some(f => place(r.range.start) <= place(f.range.end) && place(r.range.end) >= place(f.range.start)));
+  return [...first, ...apart].filter(l => l.range.start.y <= y && l.range.end.y >= y);
+}
+
+/**
  * Makes a kind of link clickable in a terminal.
  * @param {any} term xterm
  * @param {HTMLElement} body the terminal's element, whose tooltip names the link
@@ -299,12 +333,8 @@ export function registerLinks(term, body, kind) {
      */
     provideLinks(y, callback) {
       if (!kind.active()) return callback(undefined);
-      const { text, at } = logicalLine(term, y);
-      Promise.resolve(kind.find(text)).then(found => {
-        const links = found
-          .map(f => ({ range: { start: at(f.start), end: at(f.end - 1) }, text: f.text, title: f.title ?? kind.title(f.text) }))
-          .filter(l => l.range.start.y <= y && l.range.end.y >= y)
-          .map(l => makeLink(l, kind, body, term));
+      linksOnRow(term, y, kind).then(found => {
+        const links = found.map(l => makeLink(l, kind, body, term));
         callback(links.length ? links : undefined);
       }, () => callback(undefined));
     },

@@ -279,6 +279,7 @@ on(EVENTS.terminalOpened, tab => {
   send(PAGE.changesList, { id: tab.id });
   registerLinks(tab.view.term, tab.view.body, {
     find: text => realPaths(tab, text),
+    onlyReal: true,
     active: () => enabled() && settings().changes.links,
     title: () => `Ctrl+click to open it in the File Explorer\n${COPY_HINT}`,
     open: path => openChange(tab, path),
