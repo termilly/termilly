@@ -164,19 +164,6 @@ export const BADGE_PICTURES = Object.freeze({
       '......####......', '.......##.......', '.......##.......', '.......##.......',
     ],
   },
-  // GitHub Copilot: its face, goggles up.
-  [PROFILE_ICON.copilot]: {
-    small: [
-      '..............', '....######....', '..##########..', '.##...##...##.', '.#....##....#.', '.#....##....#.',
-      '.##..####..##.', '##############', '###........###', '###..#..#..###', '###..#..#..###', '.##........##.',
-      '...########...', '..............',
-    ],
-    large: [
-      '..................', '.....########.....', '...############...', '..###...##...###..', '.##.....##.....##.', '.##.....##.....##.',
-      '.##....####....##.', '.###..######..###.', '##################', '###............###', '###..##....##..###', '###..##....##..###',
-      '###..##....##..###', '###............###', '.###..........###.', '..####......####..', '....##########....', '..................',
-    ],
-  },
   // OpenCode: a frame, the block in it at half strength.
   [PROFILE_ICON.openCode]: {
     small: [
@@ -221,6 +208,7 @@ export const BADGE_PICTURES = Object.freeze({
 /**
  * Marks drawn as vectors, by their icon: Codex is OpenAI's, whose interlaced loops no pixel grid keeps at 14 or 18
  * pixels. The path is the one Orca uses (github.com/stablyai/orca, MIT; THIRD-PARTY-NOTICES.md has its notice).
+ * GitHub Copilot is GitHub's mark, from Octicons (github.com/primer/octicons, MIT; its notice is there too).
  * PowerShell 7 is its logo (a leaning panel, the prompt cut out of it), drawn for each size so the panel's top and
  * bottom and the underscore lie on whole pixels; termilly-site research/mockups/icon-set/_pwsh.mjs makes the paths.
  * @type {Readonly<Record<string, BadgeVector | SizedBadgeVector>>}
@@ -247,6 +235,16 @@ export const BADGE_VECTORS = Object.freeze({
       + 'A5.962 5.962 0 0010.205 0a5.947 5.947 0 00-5.827 4.757C1.713 5.447 0 7.945 0 10.49'
       + 'c0 1.666.713 3.283 1.998 4.448-.119.5-.19 1-.19 1.499 0 3.401 2.759 5.946 5.946 5.946.642 0 1.26-.095 1.88-.309'
       + 'a5.96 5.96 0 004.162 1.713z',
+  },
+  [PROFILE_ICON.copilot]: {
+    viewBox: '0 0 16 16',
+    path: 'M6.766 11.328c-2.063-.25-3.516-1.734-3.516-3.656 0-.781.281-1.625.75-2.188-.203-.515-.172-1.609.063-2.062'
+      + '.625-.078 1.468.25 1.968.703.594-.187 1.219-.281 1.985-.281.765 0 1.39.094 1.953.265.484-.437 1.344-.765 1.969-.687'
+      + '.218.422.25 1.515.046 2.047.5.593.766 1.39.766 2.203 0 1.922-1.453 3.375-3.547 3.64.531.344.89 1.094.89 1.954'
+      + 'v1.625c0 .468.391.734.86.547C13.781 14.359 16 11.53 16 8.03 16 3.61 12.406 0 7.984 0 3.563 0 0 3.61 0 8.031'
+      + 'a7.88 7.88 0 0 0 5.172 7.422c.422.156.828-.125.828-.547v-1.25c-.219.094-.5.156-.75.156-1.031 0-1.64-.562-2.078-1.609'
+      + '-.172-.422-.36-.672-.719-.719-.187-.015-.25-.093-.25-.187 0-.188.313-.328.625-.328.453 0 .844.281 1.25.86'
+      + '.313.452.64.655 1.031.655s.641-.14 1-.5c.266-.265.47-.5.657-.656',
   },
   [PROFILE_ICON.pwsh]: {
     small: {

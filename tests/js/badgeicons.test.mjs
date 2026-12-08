@@ -1,4 +1,4 @@
-// Tests for badgeicons.js: every badge has a picture, in whole pixels at both sizes (Codex's a vector), sitting in the badge's
+// Tests for badgeicons.js: every badge has a picture, in whole pixels at both sizes (some are vectors), sitting in the badge's
 // middle, so none is ever blurred by a half pixel.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -55,6 +55,13 @@ test('PowerShell 7 is its logo as a vector drawn for each size, its edges on who
 test('Codex is OpenAI\'s mark as a vector: its loops are too fine for a pixel grid at badge size', () => {
   assert.ok(BADGE_VECTORS[PROFILE_ICON.codex]?.path, 'Codex has no vector');
   assert.ok(!Object.hasOwn(BADGE_PICTURES, PROFILE_ICON.codex), 'Codex is still a pixel picture');
+});
+
+test('GitHub Copilot is the GitHub mark as a vector, at the usual size of vectors', () => {
+  assert.ok(BADGE_VECTORS[PROFILE_ICON.copilot]?.path, 'Copilot has no vector');
+  assert.ok(!Object.hasOwn(BADGE_PICTURES, PROFILE_ICON.copilot), 'Copilot is still a pixel picture');
+  assert.match(badgeMarkHtml(PROFILE_ICON.copilot, BADGE_SIZE.small), /width="14" height="14"/);
+  assert.match(badgeMarkHtml(PROFILE_ICON.copilot, BADGE_SIZE.large), /width="18" height="18"/);
 });
 
 test('Codex is a pixel smaller each way than the other vectors, whose size stays', () => {
