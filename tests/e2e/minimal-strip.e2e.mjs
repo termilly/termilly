@@ -1,12 +1,18 @@
 // Minimal with its buttons in the strip, end to end: the title bar's buttons stay in the strip with no dock, the Quick
 // bar shows after the workspace, a narrow window sends the last buttons into More and a wider one brings them back,
-// one picked from More acts, and the strip's right-click switches to the dock and back.
+// one picked from More acts, and the strip's right-click switches to the dock and back. A button's right-click (More's
+// and its rows' too) pins it to the Quick bar and picks the strip or the dock.
 // Run with: npm run e2e (on Linux, under Xvfb; see tests/e2e/harness.mjs).
 // Covers: js/stripbuttons.js js/minimal.js js/quickbar.js css/minimal.css
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { startApp } from './harness.mjs';
 import { until, skipTour } from './gitsteps.mjs';
+import { PIN, UNPIN, IN_STRIP, IN_DOCK, PLACES, rightClick, menuLabels, menuCount, pick, quickNames, wakeDock, keepingSetup } from './buttonmenu.mjs';
+
+/** The button these tests pin, and its name. */
+const ACTIONS = '#actions-button';
+const ACTIONS_NAME = 'Actions';
 
 /** A strip narrow enough that some of the main group's buttons can't fit (px). */
 const NARROW_PX = 620;
@@ -116,6 +122,72 @@ step('the strip\'s right-click moves the buttons into the dock and back', async 
   await pick('Buttons in the strip');
   await app.waitFor('#dock:not([hidden])', { gone: true });
   assert.ok((await strip()).groups.includes('main-tools'), 'back in the strip');
+});
+
+/** A test that leaves the app's setup as it found it. @param {string} name @param {() => Promise<void>} run */
+const keptStep = (name, run) => step(name, () => keepingSetup(app, run));
+const quickBarSetting = () => app.eval(async t => (await t.import('store.js')).state.settings.interface.minimalQuickBar);
+
+keptStep('a right-click on a button in the strip pins it to the Quick bar and unpins it', async () => {
+  const before = await quickNames(app);
+  await rightClick(app, ACTIONS);
+  assert.equal(await menuCount(app), 1, 'one menu');
+  assert.deepEqual(await menuLabels(app), [PIN, ...PLACES]);
+  await pick(app, PIN);
+  assert.deepEqual(await quickNames(app), [...before, ACTIONS_NAME]);
+  await rightClick(app, ACTIONS);
+  assert.deepEqual(await menuLabels(app), [UNPIN, ...PLACES]);
+  await pick(app, UNPIN);
+  assert.deepEqual(await quickNames(app), before);
+});
+
+keptStep('pinning with the Quick bar hidden shows it again, and unpinning leaves it shown', async () => {
+  await setInterface({ minimalQuickBar: false });
+  await until(async () => (await quickNames(app)).length === 0, 'the Quick bar goes');
+  await rightClick(app, ACTIONS);
+  await pick(app, PIN);
+  await until(async () => (await quickNames(app)).includes(ACTIONS_NAME), 'the Quick bar shows with the pin');
+  assert.equal(await quickBarSetting(), true);
+  await rightClick(app, ACTIONS);
+  await pick(app, UNPIN);
+  assert.equal(await quickBarSetting(), true);
+});
+
+keptStep('a button\'s right-click moves the buttons into the dock and back', async () => {
+  await rightClick(app, ACTIONS);
+  await pick(app, IN_DOCK);
+  await app.waitFor('#dock:not([hidden])');
+  assert.deepEqual((await strip()).groups, [], 'the strip gave them to the dock');
+  await wakeDock(app);
+  await rightClick(app, ACTIONS);
+  await pick(app, IN_STRIP);
+  await app.waitFor('#dock:not([hidden])', { gone: true });
+  assert.ok((await strip()).groups.includes('main-tools'), 'back in the strip');
+});
+
+keptStep('More\'s right-click has only the place choice, and a row inside More can be pinned', async () => {
+  const before = await quickNames(app);
+  await narrow(NARROW_PX);
+  await until(async () => (await strip()).more, 'More shows');
+  await rightClick(app, '#titlebar .mini-more');
+  assert.equal(await menuCount(app), 1, 'one menu');
+  assert.deepEqual(await menuLabels(app), PLACES);
+  await app.key('.context-menu', 'Escape');
+  const id = (await strip()).inMore[0];
+  await app.click('#titlebar .mini-more');
+  await app.waitFor('.context-menu');
+  const rows = await menuLabels(app);
+  await rightClick(app, '.context-menu .menu-row');
+  assert.equal(await menuCount(app), 2, 'its menu over More\'s list');
+  assert.deepEqual(await menuLabels(app), [...rows, PIN]);
+  await pick(app, PIN);
+  assert.equal(await menuCount(app), 0, 'both close');
+  await narrow(null);
+  await until(async () => !(await strip()).more, 'More goes');
+  assert.deepEqual(await quickNames(app), [...before, rows[0]]);
+  await rightClick(app, `#${id}`);
+  await pick(app, UNPIN);
+  assert.deepEqual(await quickNames(app), before);
 });
 
 step('Normal gives the buttons back to the title bar', async () => {
