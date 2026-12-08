@@ -48,11 +48,11 @@ test("the output's last line and a failed exit stay under the command", () => {
   assert.equal(attr(html, 'title'), 'npm test\n3 failing\nExited with code 1');
 });
 
-test("a terminal's background tasks have no dashed line beside them in the sidebar, as subagents do", async () => {
+test("a terminal's subagents and background tasks have no line beside them in the sidebar", async () => {
   const { readFile } = await import('node:fs/promises');
   const css = await readFile(new URL('../../src/Termilly.Desktop/wwwroot/css/agents.css', import.meta.url), 'utf8');
-  const rule = css.match(/\.sub-rows\.task-rows\s*\{([^}]*)\}/);
-  assert.ok(rule, 'agents.css has a .sub-rows.task-rows rule');
-  assert.match(rule[1], /border-left:\s*0/);
-  assert.match(taskRowsHtml({ id: 't1', shellTasks: [{ id: 'k1', state: TASK_STATE.running, startedAt: Date.now() }] }), /class="sub-rows task-rows"/);
+  const rules = css.match(/^[.]sub-rows.*$/gm) ?? [];
+  assert.equal(rules.length, 1, 'both lists share one rule');
+  assert.doesNotMatch(rules[0], /border/);
+  assert.match(taskRowsHtml({ id: 't1', shellTasks: [{ id: 'k1', state: TASK_STATE.running, startedAt: Date.now() }] }), /class="sub-rows"/);
 });

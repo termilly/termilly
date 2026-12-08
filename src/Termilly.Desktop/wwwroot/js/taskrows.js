@@ -76,5 +76,5 @@ export function taskRowsHtml(tab) {
       <span class="sub-icon">${ICON[task.state] ?? ''}</span><span class="sub-name"><b>${escapeHtml(nameOf(task))}</b></span>
       ${timeHtml(task)}${stopHtml(tab, task)}</div>`;
   };
-  return `<div class="sub-rows task-rows">${tasks.map(row).join('')}</div>`;
+  return `<div class="sub-rows">${tasks.map(row).join('')}</div>`;
 }
