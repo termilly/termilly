@@ -19,7 +19,7 @@ import { showMenu } from './popups.js';
 import { switchWorkspace, focusTab } from './panes.js';
 import { noticeDialog } from './dialogs.js';
 import { PROFILE_SOURCE, AGENT_STATE } from './constants.js';
-import { agentKind, agentOfProgram } from './agentkinds.js';
+import { agentKind, agentOfCommand } from './agentkinds.js';
 import { noteTyping, planWait, isOver, replyOf, waitDone } from './agentturns.js';
 import { showToast, TOAST } from './toasts.js';
 import { SECOND_MS } from './util.js';
@@ -336,7 +336,7 @@ function isReady(tab, quietSince) {
   if (start && !start.done || start?.command) return false; // its shell, or its start command, still to come
   // The agent a start command typed a moment ago starts (the host reports its program a little after it's typed).
   const typed = start?.typed && Date.now() - start.typed.at < STARTING_MS ? start.typed.command : '';
-  const starts = agentOfProgram(typed.trim().split(/\s+/)[0]);
+  const starts = agentOfCommand(typed);
   const agent = runningAgent(tab);
   if (starts && !agent) return false; // typed, its program not up yet
   const still = Date.now() - quietSince >= READY_QUIET_MS;

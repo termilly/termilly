@@ -39,6 +39,7 @@ import { wireGpu, dropGpu, applyGpu } from './gpu.js';
 import { wireLineInfo, resetLineInfo } from './lineinfo.js';
 import { wireScrollToEnd } from './scrolltoend.js';
 import { systemClipboard } from './sysclipboard.js';
+import { wireAgentColors } from './agentcolors.js';
 
 /**
  * A theme plugin's terminal colours (state.pluginThemes).
@@ -349,6 +350,7 @@ export function openTerminal(tab) {
   emit(EVENTS.terminalOpened, tab); // the change preview adds its Ctrl+click links (js/changes.js)
   wireInput(tab, term);
   wireNotifications(tab, term);
+  wireAgentColors(tab, term);
   wireShellReports(tab, term);
   wireProgramRequests(tab, term);
   wireOutputWatch(tab, term);

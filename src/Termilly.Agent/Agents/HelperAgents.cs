@@ -46,7 +46,7 @@ internal static class HelperAgents
         new(AgentDefinitions.Claude, new ClaudeStarter(), new ClaudeEvents()),
         new(AgentDefinitions.Codex, new CodexStarter(), new CodexEvents()),
         new(AgentDefinitions.Copilot, new PlainStarter(), new NoEvents()),
-        new(AgentDefinitions.OpenCode, new PlainStarter(), new NoEvents()),
+        new(AgentDefinitions.OpenCode, OpenCodeStarter.ForThisUser(), new NoEvents()),
     ];
 
     public static HelperAgent? Find(string? id) => AgentDefinitions.Find(id) is { } known ? All.FirstOrDefault(a => a.Definition == known) : null;

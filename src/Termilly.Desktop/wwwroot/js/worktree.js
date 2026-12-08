@@ -8,7 +8,7 @@
 import { PAGE } from './protocol.js';
 import { request } from './host.js';
 import { state, wsById, defaultProfile, persist, emit, EVENTS, installedAgents } from './store.js';
-import { AGENTS, agentOfProgram } from './agentkinds.js';
+import { AGENTS, agentOfCommand } from './agentkinds.js';
 import { escapeHtml, profileOptionsHtml } from './ui.js';
 import { modal, pickFolder, CONFIRM_DIALOG, FORM_DIALOG } from './dialogs.js';
 import { newTab, closeTab, focusedTab } from './panes.js';
@@ -35,7 +35,7 @@ function agentOptionsHtml() {
   const installed = installedAgents();
   const kinds = installed.length ? installed : Object.keys(AGENTS);
   const last = lastCommand();
-  const lastKind = last ? agentOfProgram(last.trim().split(/\s+/)[0]) : null;
+  const lastKind = agentOfCommand(last);
   const chosen = last && lastKind && kinds.includes(lastKind) ? AGENTS[lastKind].program : last ? AGENTS[kinds[0]].program : '';
   const option = (/** @type {string} */ value, /** @type {string} */ label) =>
     `<option value="${escapeHtml(value)}"${value === chosen ? ' selected' : ''}>${escapeHtml(label)}</option>`;

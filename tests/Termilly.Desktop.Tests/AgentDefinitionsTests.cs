@@ -51,17 +51,39 @@ public sealed class AgentDefinitionsTests
         }
     }
 
+    private static readonly AgentLaunch Launch = new("settings", "hook", "cli", OperatingSystem.IsWindows());
+
     [Fact]
-    public void Copilot_and_OpenCode_start_with_nothing_added()
+    public void Copilot_starts_with_nothing_added()
     {
-        var launch = new AgentLaunch("settings", "hook", "cli", OperatingSystem.IsWindows());
-        foreach (var id in new[] { "copilot", "opencode" })
-        {
-            var agent = HelperAgents.Find(id)!;
-            Assert.Empty(agent.Starter.Arguments(launch));
-            Assert.Empty(agent.Starter.Variables(launch));
-        }
+        var copilot = HelperAgents.Find("copilot")!;
+        Assert.Empty(copilot.Starter.Arguments(Launch));
+        Assert.Empty(copilot.Starter.Variables(Launch));
     }
+
+    [Fact]
+    public void Only_OpenCodes_menu_item_types_more_than_its_program() =>
+        Assert.Equal(["claude", "codex", "copilot", "opencode mini"], AgentDefinitions.All.Select(a => a.StartCommand));
+
+    /// <summary>OpenCode takes the terminal's colours, unless the user picked a theme or Termilly can't tell.</summary>
+    [Theory]
+    [InlineData(null, true)]
+    [InlineData("{}", true)]
+    [InlineData("""{ "mouse": false, }""", true)]
+    [InlineData("""{ /* mine */ "theme": { "name": "nord" } }""", false)]
+    [InlineData("not json", false)]
+    public void OpenCode_gets_the_terminals_colours_unless_the_user_has_a_theme(string? file, bool system)
+    {
+        var asked = "";
+        var starter = new OpenCodeStarter(name => name == "XDG_CONFIG_HOME" ? "config" : null, path => { asked = path; return file; });
+        Assert.Empty(starter.Arguments(Launch));
+        Assert.Equal(system ? """{"theme":{"name":"system"}}""" : null, starter.Variables(Launch).GetValueOrDefault("OPENCODE_CLI_CONFIG_CONTENT"));
+        Assert.Equal(Path.Combine("config", "opencode", "cli.json"), asked);
+    }
+
+    [Fact]
+    public void OpenCode_settings_the_user_gives_in_the_variable_stay() =>
+        Assert.Empty(new OpenCodeStarter(name => name == "OPENCODE_CLI_CONFIG_CONTENT" ? "{}" : null, _ => null).Variables(Launch));
 
     /// <summary>An agent's shim is the helper under its name: each build and the Linux package must have it.</summary>
     [Theory]

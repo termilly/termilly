@@ -40,6 +40,7 @@ import { MINUTE_MS } from './util.js';
  * @property {boolean} compact whether its sessions can be read for the Compact and Minimal views (the host's AgentSessions)
  * @property {boolean} suggestsPrompts whether its dim text in an empty input line is a prompt to take, not only a hint
  * @property {boolean} reprintsOnResize whether a new size makes it print its screen again, leaving a copy behind (reprint.js)
+ * @property {boolean} setsColors whether it asks the terminal for a background of its own, which is left out (agentcolors.js)
  * @property {boolean} unattended whether it can run with nobody watching (agentcli.js UNATTENDED)
  * @property {boolean} asksUnattended whether such a run can ask the user, through the host
  * @property {boolean} takesPrompt whether its command starts a session on a prompt given as its argument (To do's Implement)
@@ -48,7 +49,7 @@ import { MINUTE_MS } from './util.js';
 /** What an agent has when nothing more is written for it: its badge and its name. */
 const BASICS = Object.freeze({
   resume: null, exit: null, hookAtStart: false, inputMark: null, enterAfterQuiet: false,
-  usage: null, limits: null, compact: false, suggestsPrompts: false, reprintsOnResize: false, unattended: false, asksUnattended: false, takesPrompt: false,
+  usage: null, limits: null, compact: false, suggestsPrompts: false, reprintsOnResize: false, setsColors: false, unattended: false, asksUnattended: false, takesPrompt: false,
 });
 
 /** @type {Readonly<Record<string, AgentKind>>} */
@@ -59,16 +60,16 @@ export const AGENTS = Object.freeze({
     usage: { setting: 'claudeUsage', statusLine: true, cacheWritten: true, turns: 'Replies' },
     // A refresh takes a tiny Haiku prompt, so not often.
     limits: { command: '/usage', maxAgeMs: 15 * MINUTE_MS, byAccount: true, plans: 'Pro and Max plans' },
-    compact: true, suggestsPrompts: true, reprintsOnResize: true, unattended: true, asksUnattended: true, takesPrompt: true,
+    compact: true, suggestsPrompts: true, reprintsOnResize: true, setsColors: false, unattended: true, asksUnattended: true, takesPrompt: true,
   },
   [AGENT_KIND.codex]: {
     name: AGENT_KIND.codexName, short: AGENT_KIND.codexName, icon: PROFILE_ICON.codex, program: AGENT_KIND.codex,
     resume: session => `codex resume ${session}`, exit: '/exit', hookAtStart: false, inputMark: '\u203a', enterAfterQuiet: true,
     usage: { setting: 'codexUsage', statusLine: false, cacheWritten: false, turns: 'Requests' },
     limits: { command: '/status', maxAgeMs: 5 * MINUTE_MS, byAccount: false, plans: '' },
-    compact: true, suggestsPrompts: false, reprintsOnResize: false, unattended: true, asksUnattended: false, takesPrompt: true,
+    compact: true, suggestsPrompts: false, reprintsOnResize: false, setsColors: false, unattended: true, asksUnattended: false, takesPrompt: true,
   },
-  [AGENT_KIND.copilot]: { ...BASICS, name: AGENT_KIND.copilotName, short: 'Copilot', icon: PROFILE_ICON.copilot, program: AGENT_KIND.copilot },
+  [AGENT_KIND.copilot]: { ...BASICS, name: AGENT_KIND.copilotName, short: 'Copilot', icon: PROFILE_ICON.copilot, program: AGENT_KIND.copilot, setsColors: true },
   [AGENT_KIND.openCode]: { ...BASICS, name: AGENT_KIND.openCodeName, short: AGENT_KIND.openCodeName, icon: PROFILE_ICON.openCode, program: AGENT_KIND.openCode },
 });
 
@@ -100,6 +101,12 @@ export function agentOfProgram(program) {
   const name = (program ?? '').toLowerCase().replace(/\.exe$/, '');
   return Object.keys(AGENTS).find(kind => AGENTS[kind].program === name) ?? null;
 }
+
+/**
+ * Which agent a command line starts (opencode mini), or null.
+ * @param {string | null | undefined} command
+ */
+export const agentOfCommand = command => agentOfProgram((command ?? '').trim().split(/\s+/)[0]);
 
 /** The agents' commands, for a pattern that sees a command line start one. */
 export const AGENT_PROGRAMS = Object.values(AGENTS).map(a => a.program);

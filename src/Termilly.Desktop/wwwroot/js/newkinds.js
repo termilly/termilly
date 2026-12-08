@@ -3,7 +3,7 @@
 // (js/emptyworkspace.js) both read, so they always offer the same shells, agents and hosts in the same order.
 
 import { PROFILE_SOURCE } from './constants.js';
-import { AGENTS, AGENT_PROGRAMS } from './agentkinds.js';
+import { AGENTS, agentOfCommand } from './agentkinds.js';
 
 /** Where profiles come from, in menu order (the host lists them in this order too): [source, heading]. */
 export const PROFILE_SOURCES = [[PROFILE_SOURCE.local, 'Shells'], [PROFILE_SOURCE.wsl, 'WSL'], [PROFILE_SOURCE.custom, 'Your profiles'], [PROFILE_SOURCE.ssh, 'SSH hosts'],
@@ -42,7 +42,7 @@ const AGENT_ICONS = Object.values(AGENTS).map(a => a.icon);
  * A profile that starts a coding agent (Claude Code, Codex): its command says so here, its badge on another computer.
  * @param {Openable} profile
  */
-export const isAgentProfile = profile => AGENT_PROGRAMS.includes(profile.startCommand ?? '') || AGENT_ICONS.includes(profile.icon ?? '');
+export const isAgentProfile = profile => !!agentOfCommand(profile.startCommand) || AGENT_ICONS.includes(profile.icon ?? '');
 
 /**
  * Profiles from the given sources, under each source's heading, in PROFILE_SOURCES' order; sources with none left out.
