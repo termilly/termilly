@@ -276,6 +276,33 @@ test('a window minimized or back tells the host again', async () => {
   assert.deepEqual(toldAfter(() => { doc.hidden = false; doc.fire('visibilitychange'); }), [NONE]);
 });
 
+test('with the last window in sight minimized, no terminal is changed until it’s back', () => {
+  const minimize = () => { document.hidden = true; document.fire('visibilitychange'); };
+  const restore = () => { document.hidden = false; document.fire('visibilitychange'); };
+  // The keys stay in its terminal, or nowhere: then they'd be for the workspace's own.
+  for (const focused of [document.activeElement, null]) {
+    document.activeElement = focused;
+    assert.deepEqual(toldAfter(minimize), [NONE]);
+    changesNothing();
+    assert.deepEqual(pick(MENU_COMMAND.newTerminal), [['newTerminal']], 'what needs no terminal still runs');
+    assert.deepEqual(toldAfter(restore), [ALL]);
+    assert.deepEqual(pick(closeTerminal), [['closeTerminal', front]]);
+  }
+});
+
+test('with the main window minimized, then a terminal’s own, neither terminal is changed until one is back', async () => {
+  const detached = terminal('detached');
+  const doc = await ownWindow('own7');
+  focusIn(detached, doc);
+  document.hidden = true;
+  settle();
+  assert.deepEqual(toldAfter(() => { doc.hidden = true; doc.fire('visibilitychange'); }), [NONE]);
+  assert.ok(frontDoc() === null);
+  changesNothing();
+  assert.deepEqual(toldAfter(() => { doc.hidden = false; doc.fire('visibilitychange'); }), [{ canChange: true, canSplit: false }]);
+  assert.deepEqual(pick(closeTerminal), [['closeTerminal', detached]]);
+});
+
 test('the host is told once at the start', () => {
   assert.deepEqual(toldAtStart, [NONE]);
 });

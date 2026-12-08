@@ -20,11 +20,13 @@ const FOCUS_MOVES = ['focusin', 'focusout', 'visibilitychange'];
 
 /**
  * Where a key would go now: the focused element of the window in front, or its document. The keys can still be in a
- * terminal a page has just covered: that one is out of sight, so it isn't the menu's.
+ * terminal a page has just covered: that one is out of sight, so it isn't the menu's. Null while every
+ * window is minimized: the commands for a terminal have none then.
  * @returns {KeysIn}
  */
 function keysNow() {
   const doc = frontDoc();
+  if (!doc) return null;
   const focused = doc.activeElement;
   return focused && !(isCovered() && focused.closest(`.${WS_LAYER}`)) ? focused : doc;
 }
