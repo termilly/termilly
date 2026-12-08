@@ -93,7 +93,9 @@ step('house rules, the Builder\'s instructions and a Docs writer are saved as a 
   await app.eval(t => [...t.$$('.popover.context-menu .menu-row')].find(r => r.textContent.includes('Write a goal')).click());
   await app.click(`${PAGE} [data-tm-start="editTeams"]`);
   await app.click(`${FORM} .tm-team-list [data-tm-edit="build-review"]`);
-  await app.waitFor(`${FORM} .tm-form h2`, { text: 'Build and review' });
+  const named = (/** @type {string} */ name) => until(() => app.eval(t => t.$('.set-teams .tm-team-name').value), shown => shown === name, `${name} is not shown`);
+  await named('Build and review');
+  await app.click(`${FORM} [data-tm-open-rules]`);
   await app.type(`${FORM} .tm-house`, HOUSE);
   await app.eval(t => [...t.$$('.set-teams .tm-mem-row[data-row]')].find(r => r.querySelector('select.tm-role')?.value === 'builder').querySelector('[data-tm-instr]').click());
   const resetShows = () => app.eval(t => t.$('.set-teams [data-tm-reset-head]').getClientRects().length > 0);
@@ -105,7 +107,7 @@ step('house rules, the Builder\'s instructions and a Docs writer are saved as a 
   await app.type(`${FORM} .tm-editor .tm-spec-files`, 'docs/**');
   await app.type(`${FORM} .tm-editor .tm-instructions`, WRITER_TEXT);
   await press('Save team', FORM);
-  await app.waitFor(`${FORM} .tm-form h2`, { text: TEAM });
+  await named(TEAM);
   await app.screenshot('team-saved');
   await app.eval(async t => (await t.import('settings.js')).toggleSettings());
 });

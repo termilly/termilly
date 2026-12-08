@@ -48,7 +48,8 @@ workspace; a run gives it a goal and a git repository, in the workspace it's sta
 - **Nobody answers**: a member's permission prompt, a question or a builder that stopped is told again after 10, 20 and
   30 minutes, on the desktop and the phone. A builder waiting on a background command is told to look at it after 10
   minutes; after 20 you're asked.
-- **Teams** are made and changed in Settings › Teams. A team is a set of roles and belongs to no workspace.
+- **Teams** are made and changed in Settings › Teams. A team is a set of roles and belongs to no workspace. Save and
+  Cancel show only while the team differs from what's saved; picking another team asks about unsaved changes first.
 - **Close for now** closes the run's terminals and keeps their sessions; Resume opens them again. After a restart,
   members that were on something resume by themselves. Closing a workspace with a run at work asks first, closes the
   run for now, and lists it in the first workspace left.
@@ -87,7 +88,7 @@ workspace; a run gives it a goal and a git repository, in the workspace it's sta
 - Page (`wwwroot/js/team*.js`): each run has two workspaces of its own in `state.teamSpaces`, never in the sidebar and
   never saved: the shown terminals (lent to the run's page, `teampage.js`) and the hidden ones. `teamrows.js` lists runs
   in the sidebar, `teamstart.js` is the start page, `settings/teams.js` the teams in Settings
-  (`teamform.js`, with `teaminstructions.js`, `teamspecialist.js` and `teamrolefiles.js`).
+  (`teamform.js`, drawn by `teamformview.js`, with `teamswitch.js`, `teaminstructions.js`, `teamspecialist.js` and `teamrolefiles.js`).
 - Tests: `tests/Termilly.Desktop.Tests/Team*.cs`, `TodoListsTests.cs`, `tests/e2e/teams.e2e.mjs` and
   `tests/e2e/team-pages.e2e.mjs`, `tests/e2e/team-roles.e2e.mjs`, whose fake members (`tests/e2e/fakes/teammember.mjs`) play their roles through the real pipe.
 

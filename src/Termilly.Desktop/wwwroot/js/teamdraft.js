@@ -6,27 +6,38 @@
 /**
  * @typedef {{
  *   hasChanges: () => boolean,
+ *   isSaving: () => boolean,
  *   reset: (changed: boolean) => void,
  *   edited: () => void,
  *   saving: () => (written: boolean) => boolean,
  * }} TeamDraft
  */
 
-/** @returns {TeamDraft} */
-export function teamDraft() {
+/**
+ * @param {() => boolean} [differs] whether the team shown differs from the one that's saved: an edit taken back by hand
+ *   leaves no changes
+ * @returns {TeamDraft}
+ */
+export function teamDraft(differs = () => true) {
   let changed = false;
   /** Goes up with every edit and every other team shown, so a save's answer knows whether the draft is still what it sent. */
   let version = 0;
+  /** The save waiting for its answer. @type {{ version: number } | null} */
+  let waiting = null;
   return {
     hasChanges: () => changed,
+    /** Whether all of it is on its way to the host. */
+    isSaving: () => waiting?.version === version,
     /** Another team shown, or none: changed for a new one, else not. */
     reset(isNew) {
       changed = isNew;
       version++;
+      waiting = null;
     },
     edited() {
-      changed = true;
       version++;
+      // What's saved isn't known while a save waits.
+      changed = waiting !== null || differs();
     },
     /**
      * A save sent. The draft keeps its changes till the answer: written, and nothing edited or shown since, it has none.
@@ -34,11 +45,14 @@ export function teamDraft() {
      */
     saving() {
       changed = true;
-      const sent = version;
+      const sent = { version };
+      waiting = sent;
       return written => {
-        if (!written || version !== sent) return false;
-        changed = false;
-        return true;
+        if (waiting !== sent) return false;
+        waiting = null;
+        if (!written) return false;
+        changed = version !== sent.version && differs();
+        return !changed;
       };
     },
   };

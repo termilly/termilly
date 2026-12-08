@@ -162,12 +162,17 @@ const formLook = () => app.eval(t => ({
   plain: t.$$('.set-teams input:not(.field), .set-teams select:not([hidden])').length,
 }));
 
-step('Edit teams opens Settings at Teams: the teams in a list that wraps, and the picked one in the app\'s own fields', async () => {
+/** The name of the team shown, its title. */
+const teamName = () => app.eval(t => t.$('.set-teams .tm-team-name').value);
+
+step('Edit teams opens Settings at Teams: the teams as tabs that wrap, and the picked one in the app\'s own fields', async () => {
   await app.click(`${PAGE} [data-tm-start="editTeams"]`);
   await app.waitFor(`${FORM} .tm-form .tm-mem-row .field.dropdown`);
   assert.equal(await app.eval(t => t.$('.set-teams .tm-team-list').ownerDocument.defaultView.getComputedStyle(t.$('.set-teams .tm-team-list')).flexWrap), 'wrap');
-  assert.equal(await count(`${FORM} .tm-team-list .tm-def`), 3);
+  assert.equal(await count(`${FORM} .tm-team-list .tm-tab`), 3);
   assert.deepEqual(await formLook(), { rows: 4, switches: 3, dropdowns: 16, plain: 0 });
+  const saveShows = () => app.eval(t => t.$('.set-teams .tm-save-bar').getClientRects().length > 0);
+  assert.equal(await saveShows(), false, 'Save shows with nothing to save');
   const head = await app.eval(t => {
     const right = (/** @type {string} */ sel) => t.$(sel).getBoundingClientRect().right;
     const style = t.$('.set-teams .tm-form').ownerDocument.defaultView.getComputedStyle(t.$('.set-teams .tm-form'));
@@ -196,14 +201,27 @@ step('Edit teams opens Settings at Teams: the teams in a list that wraps, and th
   });
   assert.equal(starts, 'Each commit, read-only');
   // A copy is a new team of its own: no "Start from" pick carried over to overwrite what it copied.
-  await press('Duplicate', FORM);
+  assert.equal(await saveShows(), true, 'no Save with changes');
+  await app.click(`${FORM} [data-tm-more]`);
+  await app.waitFor('.popover.context-menu .menu-row', { text: 'Duplicate' });
+  await app.eval(t => [...t.$$('.popover.context-menu .menu-row')].find(r => r.textContent.includes('Duplicate')).click());
   await app.waitFor(`${FORM} .tm-templates`);
   assert.equal(await count(`${FORM} .tm-templates button.on`), 0);
-  assert.equal(await app.eval(t => t.$('.set-teams .tm-team-name').value), 'Full team copy');
+  assert.equal(await teamName(), 'Full team copy');
   // Cancelled, the team shown before is shown again, as it's saved.
   await press('Cancel', FORM);
   await app.waitFor(`${FORM} .tm-templates`, { gone: true });
   await until(formLook, look => look.rows === 4, 'the saved team did not come back');
+  assert.equal(await saveShows(), false, 'Save stayed after Cancel');
+  // Changes not saved are asked about before another team is shown; Cancel keeps them.
+  await app.type(`${FORM} .tm-team-name`, 'Half typed');
+  await app.click(`${FORM} .tm-team-list [data-tm-edit="quick-fix"]`);
+  await app.waitFor('.modal-layer .dialog', { text: 'Save your changes to Half typed?' });
+  await app.screenshot('settings-teams-unsaved');
+  await app.click('.modal-layer [data-cancel]');
+  assert.equal(await teamName(), 'Half typed');
+  await press('Cancel', FORM);
+  await until(saveShows, shows => !shows, 'Save stayed after Cancel');
   await app.click(`${FORM} .tm-team-list [data-tm-edit=""]`);
   await app.waitFor(`${FORM} .tm-templates`);
   await press('Empty', FORM);
@@ -217,7 +235,7 @@ step('Edit teams opens Settings at Teams: the teams in a list that wraps, and th
     const { list } = (await t.import('teamstate.js')).teams;
     return {
       form: t.$('.set-teams [data-tm-ask="goal"]')?.getAttribute('aria-checked'),
-      heading: t.$('.set-teams .tm-form h2')?.textContent,
+      heading: t.$('.set-teams .tm-team-name')?.value,
       builtIn: list.find(x => x.id === 'quick-fix')?.asks.goal,
       copy: list.find(x => x.name === 'Quick fix (yours)')?.asks.goal ?? null,
     };
@@ -233,8 +251,9 @@ step('Edit teams opens Settings at Teams: the teams in a list that wraps, and th
   await app.waitFor(`${FORM} .tm-templates`);
   await app.type(`${FORM} .tm-team-name`, 'Night shift');
   await press('Save team', FORM);
-  await until(() => app.text(`${FORM} .tm-form h2`), heading => heading === 'Night shift', 'the saved new team is not the one shown');
-  assert.equal(await count(`${FORM} .tm-team-list .tm-def`), SAVED_TEAMS);
+  await until(teamName, heading => heading === 'Night shift', 'the saved new team is not the one shown');
+  await until(() => count(`${FORM} .tm-team-list .tm-tab`), n => n === SAVED_TEAMS, 'the new team is not in the list');
+  assert.equal(await app.text(`${FORM} .tm-team-list .tm-tab.on`), 'Night shift');
   await app.screenshot('settings-teams');
   await app.eval(async t => (await t.import('settings.js')).toggleSettings());
 });

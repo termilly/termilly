@@ -86,6 +86,25 @@ test('edits made while a save waits stay, even once it is written', async () => 
   assert.equal(draft.hasChanges(), true);
 });
 
+test('an edit taken back by hand leaves nothing to save, but not while a save waits', () => {
+  let differs = true;
+  const draft = teamDraft(() => differs);
+  draft.reset(false);
+  draft.edited();
+  assert.equal(draft.hasChanges(), true);
+  differs = false;
+  draft.edited();
+  assert.equal(draft.hasChanges(), false);
+
+  const answered = draft.saving();
+  draft.edited();
+  assert.equal(draft.hasChanges(), true);
+  answered(false);
+  assert.equal(draft.hasChanges(), true);
+  draft.edited();
+  assert.equal(draft.hasChanges(), false);
+});
+
 test('a new team opened while a save waits keeps its own changes', async () => {
   const draft = teamDraft();
   draft.reset(false);

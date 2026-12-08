@@ -122,15 +122,16 @@ test('another role keeps the text, with that role\'s current version', async () 
   type('tm-role', 'reviewer', 0);
   assert.deepEqual(chips(draw()), ['Edited']);
   const html = draw();
-  assert.ok(html.indexOf('House rules') < html.indexOf('tm-mem-table'));
+  assert.ok(html.indexOf('House rules') > html.indexOf('tm-mem-table'));
 });
 
-test('House rules are typed above the members, and Start from and Duplicate carry them and instructions', async () => {
+test('House rules are typed under the members, and Start from and Duplicate carry them and instructions', async () => {
   shown([builder({ instructions: MINE, defaultVersion: 1 })], { houseRules: 'Tests first.' });
   assert.ok(draw().includes('\nTests first.</textarea>'));
   type('tm-house', 'Small commits.');
-  await click(on('[data-tm-duplicate]'));
+  form.duplicateShown();
   const copy = await saved();
+  assert.equal(copy.name, 'Mine copy');
   assert.deepEqual([copy.houseRules, copy.members[0].instructions], ['Small commits.', MINE]);
 
   form.stopEditing();

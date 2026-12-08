@@ -1,13 +1,16 @@
 // @ts-check
-// Settings › Teams: the agent teams there are, in rows that wrap, and the one picked, to change (js/teamform.js). A team
-// is a set of roles and belongs to no workspace; it's picked when a run starts (js/teamstart.js).
+// Settings › Teams: the agent teams there are, as tabs, and the one picked, to change (js/teamform.js), with Save and
+// Cancel only while it differs from what's saved. A team is a set of roles and belongs to no workspace; it's picked when
+// a run starts (js/teamstart.js).
 
 import { on, EVENTS } from '../store.js';
 import { escapeHtml, ICONS } from '../ui.js';
 import { targetOf } from '../dom.js';
 import { teams, loadTeams } from '../teamstate.js';
-import { editTeam, isEditing, editedId, hasChanges, stopEditing, drawForm, inputForm, clickForm, refreshModels, mayRedraw } from '../teamform.js';
-import { agentBadge, iconHtml, TEAM_ICON } from '../teamviews.js';
+import { editTeam, isEditing, editedId, hasChanges, stopEditing, drawForm, inputForm, clickForm, duplicateShown, deleteShown, refreshModels, mayRedraw } from '../teamform.js';
+import { switchTeam } from '../teamswitch.js';
+import { showMenu } from '../popups.js';
+import { TEAM_ICON } from '../teamviews.js';
 import { savedGoals, loadSavedGoals, deleteSavedGoal } from '../savedgoals.js';
 import { savedGoalsHtml, savedGoalsClick, deleteClicked, isRenaming, savedGoalsTyped, NAME_FIELD } from '../savedgoalslist.js';
 import { confirmDialog } from '../dialogs.js';
@@ -18,12 +21,30 @@ import { SECTION, body, redrawIfShowing } from './page.js';
 const ROOT = '.set-teams';
 /** Where the picked team's form is drawn. */
 const FORM_PLACE = '.tm-form-place';
+/** Save and Cancel, at the window's foot. */
+const SAVE_BAR = '.tm-save-bar';
 
 /** The team shown last, picked again after a save. */
 let lastId = '';
 
 /** A team to pick. @param {import('../teamstate.js').TeamDefinition} t */
-const teamHtml = t => `<button class="tm-def${t.id === editedId() ? ' on' : ''}" data-tm-edit="${escapeHtml(t.id)}" title="Edit ${escapeHtml(t.name)}">${iconHtml(TEAM_ICON, 'tm-team-ic')}<span class="tm-def-name">${escapeHtml(t.name)}</span><span class="tm-sqs">${t.members.map(m => agentBadge(m.agent)).join('')}</span></button>`;
+const teamHtml = t => `<button class="tm-tab${t.id === editedId() ? ' on' : ''}" data-tm-edit="${escapeHtml(t.id)}">${escapeHtml(t.name)}</button>`;
+
+const saveBarHtml = () => `<div class="tm-save-bar"${hasChanges() ? '' : ' hidden'}><div><span>Unsaved changes</span><button class="btn" data-tm-cancel>Cancel</button><button class="btn primary" data-tm-save>Save team</button></div></div>`;
+
+/** Shows Save and Cancel while there's something to save, in place, so the caret stays where it is. */
+function showSaveBar() {
+  const bar = /** @type {HTMLElement | null} */ (body.querySelector(SAVE_BAR));
+  if (bar) bar.hidden = !hasChanges();
+}
+
+const redrawTeams = () => redrawIfShowing(SECTION.teams);
+
+/** What's done to a whole team. @param {HTMLElement} button */
+const openTeamMenu = button => showMenu([
+  { label: 'Duplicate', icon: ICONS.copy, action: () => { duplicateShown(); redrawTeams(); } },
+  { label: 'Delete', icon: ICONS.trash, danger: true, action: () => { deleteShown().then(deleted => { if (deleted) redrawTeams(); }); } },
+], button);
 
 /**
  * A team is always being shown: the one being made or changed, else the one shown last, else the first. None until the
@@ -59,16 +80,22 @@ async function confirmDelete(id) {
   deleteSavedGoal(id).catch(e => failed(e.message));
 }
 
+/** @param {HTMLElement} field */
+function typed(field) {
+  inputForm(field);
+  showSaveBar();
+}
+
 /** @type {import('./page.js').Section} */
 const TEAMS = {
   id: SECTION.teams,
   label: 'Teams', icon: TEAM_ICON,
   html() {
     pickOne();
-    return `<div class="set-teams"><p class="set-desc">A team is a set of roles. You pick one when a run starts.</p>
+    return `<div class="set-teams">
       <div class="tm-team-list">${teams.list.map(teamHtml).join('')}<button class="tm-add-member" data-tm-edit="">${ICONS.plus}New team</button></div>
-      ${savedGoalsHtml(savedGoals.list, teams.list)}
-      <div class="tm-form-place"></div></div>`;
+      <div class="tm-form-place"></div>
+      ${savedGoalsHtml(savedGoals.list, teams.list)}${saveBarHtml()}</div>`;
   },
   refresh: loadAll,
   opened: loadAll,
@@ -79,27 +106,28 @@ const TEAMS = {
   click(e) {
     const target = targetOf(e);
     if (!target.closest(ROOT)) return false;
-    const redraw = () => redrawIfShowing(SECTION.teams);
     const goalId = deleteClicked(target);
     if (goalId) void confirmDelete(goalId);
-    if (goalId || savedGoalsClick(target, { redraw, failed })) return true;
+    if (goalId || savedGoalsClick(target, { redraw: redrawTeams, failed })) return true;
     const pick = /** @type {HTMLElement | null} */ (target.closest('.tm-team-list [data-tm-edit]'));
     if (pick) {
-      editTeam(pick.dataset.tmEdit ?? '');
-      redrawIfShowing(SECTION.teams);
+      const id = pick.dataset.tmEdit ?? '';
+      if (id !== editedId()) void switchTeam(id, redrawTeams);
       return true;
     }
-    clickForm(target).then(changed => { if (changed) redrawIfShowing(SECTION.teams); });
+    const more = /** @type {HTMLElement | null} */ (target.closest('[data-tm-more]'));
+    if (more) openTeamMenu(more);
+    else clickForm(target).then(changed => { if (changed) redrawTeams(); });
     return true;
   },
   input(e) {
     const field = targetOf(e);
     if (field.matches(NAME_FIELD)) savedGoalsTyped(/** @type {HTMLInputElement} */ (field).value);
-    else if (field.closest(ROOT)) inputForm(field);
+    else if (field.closest(ROOT)) typed(field);
   },
   change(e) {
     if (!targetOf(e).closest(ROOT)) return false;
-    inputForm(targetOf(e));
+    typed(targetOf(e));
     return true;
   },
 };

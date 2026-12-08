@@ -46,7 +46,7 @@ import { renderNewMenu } from './newmenu.js';
 import { START_RUN_COMMAND } from './teamcommands.js';
 import { NUMBERED_SHORTCUTS } from './newkinds.js';
 import './emptyworkspace.js';
-import { editTeam } from './teamform.js';
+import { switchTeam } from './teamswitch.js';
 import { SECTION } from './settings/page.js';
 import './teamterminals.js';
 import './teamalerts.js';
@@ -258,10 +258,7 @@ setCommands(() => [
   { label: 'Git: changes and history', keywords: 'git status diff log commits branches repository staged', hint: keyHint(KEY_ID.git), run: () => setTimeout(openGitHere) },
   { label: 'Move this workspace’s terminals to tabs', keywords: 'tabs group stack stacked accordion collapse panes too many', run: () => moveAllToTabs(state.workspaces.find(w => w.id === state.activeId)) },
   { label: 'Files of this terminal (on / off)', keywords: 'files folder explorer browse sftp upload download remote scp', hint: keyHint(KEY_ID.files), run: () => setTimeout(() => toggleFiles()) },
-  { label: 'New team', keywords: 'agent team create make', run: () => setTimeout(() => {
-    editTeam('');
-    emit(EVENTS.openSettings, SECTION.teams);
-  }) },
+  { label: 'New team', keywords: 'agent team create make', run: () => setTimeout(() => switchTeam('', () => emit(EVENTS.openSettings, SECTION.teams))) },
   START_RUN_COMMAND,
   { label: 'Notepad (on / off)', keywords: 'notes notepad write jot scratch text memo pad', hint: keyHint(KEY_ID.notepad), run: () => setTimeout(toggleNotepad) },
   { label: 'To do (on / off)', keywords: 'todo tasks task list notes checklist work issue', hint: keyHint(KEY_ID.todo), run: () => setTimeout(toggleTodo) },

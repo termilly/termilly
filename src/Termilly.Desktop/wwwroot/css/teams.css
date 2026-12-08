@@ -172,7 +172,7 @@ body.detached-window > .team-page { position: static; border: 0; border-radius: 
 
 /* Start a run. */
 .tm-start { flex: 1; padding: 26px 34px; display: flex; flex-direction: column; gap: 16px; overflow-y: auto; }
-.tm-start h2, .tm-form h2 { margin: 0; font-size: 20px; font-weight: 600; color: var(--text-strong); }
+.tm-start h2 { margin: 0; font-size: 20px; font-weight: 600; color: var(--text-strong); }
 .tm-start .tm-sub { margin-top: -10px; }
 .tm-composer { border: 1px solid var(--border-strong); border-radius: 12px; background: var(--bg); }
 .tm-composer:focus-within { border-color: var(--accent); }
@@ -229,48 +229,7 @@ body.detached-window > .team-page { position: static; border: 0; border-radius: 
 .tm-pick-none { padding: 18px 12px; color: var(--faint); font-size: 12.5px; text-align: center; }
 .tm-start > .tm-check-line { flex: none; align-self: flex-start; }
 
-/* Teams in Settings (js/settings/teams.js): the teams in rows that wrap, then the one picked, to change. */
-.set-teams { display: flex; flex-direction: column; gap: 12px; }
-.tm-team-list { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
-.tm-def { display: inline-flex; align-items: center; gap: 8px; max-width: 100%; padding: 6px 10px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); color: var(--text); font-size: 13px; }
-.tm-def:hover { border-color: var(--hover-border); }
-.tm-def.on { border-color: var(--accent); color: var(--text-strong); }
-.tm-def-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.tm-team-list .tm-add-member { margin: 0 6px; }
-.tm-saved-head { margin: 18px 0 8px; font-size: 13px; font-weight: 600; color: var(--text-strong); }
-.tm-saved-list .tm-def { cursor: default; }
-.tm-saved-team { color: var(--muted); font-size: 12px; white-space: nowrap; }
-.tm-saved .field { min-width: 200px; }
-.set-teams :is(.tm-form-head, .tm-form-body, .tm-form-foot) { padding-left: 0; padding-right: 0; }
-.set-teams .tm-form-body { overflow: visible; }
-
-/* A team made or changed: a head, the fields, and the buttons at the foot. */
-.tm-form { flex: 1; display: flex; flex-direction: column; min-height: 0; }
-.tm-form-head { padding: 14px 24px 12px; border-bottom: 1px solid var(--border); }
-.tm-form-head h2 { font-size: 18px; }
-.tm-form-head .tm-sub { margin-top: 3px; }
-.tm-form-body { flex: 1; min-height: 0; overflow-y: auto; padding: 14px 24px; display: flex; flex-direction: column; gap: 14px; }
-.tm-form-foot { padding: 10px 24px; border-top: 1px solid var(--border); display: flex; gap: 8px; align-items: center; }
-.tm-form-foot .tm-right { margin-left: auto; display: flex; gap: 8px; }
-.tm-name-field { max-width: 360px; }
-/* Teams are named by the user: many or long names go to a next row, and one name never outgrows the form. */
-.tm-templates { align-self: flex-start; flex-wrap: wrap; max-width: 100%; }
-.tm-templates button { max-width: 100%; overflow: hidden; font-size: 12.5px; text-overflow: ellipsis; }
-.tm-mem-table { border: 1px solid var(--border-strong); border-radius: 10px; background: var(--raised); }
-.tm-mem-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr) minmax(0, 0.9fr) minmax(0, 1fr) minmax(0, 1.35fr) 22px; gap: 8px; align-items: center; padding: 6px 12px; border-bottom: 1px solid var(--border); }
-.tm-mem-row.head { padding: 8px 12px; color: var(--muted); font-size: 10.5px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; }
-.tm-mem-row .field { width: 100%; height: 28px; font-size: 12.5px; }
-.tm-mem-row .pane-btn { color: var(--muted); }
-.tm-add-member { display: inline-flex; align-items: center; gap: 6px; margin: 8px 12px; color: var(--accent); font-size: 12.5px; }
-.tm-add-member:hover { text-decoration: underline; }
-.tm-add-member svg, .tm-section .pane-btn svg { width: 12px; height: 12px; }
-.tm-oks, .tm-limits { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
-.tm-unit { position: relative; display: flex; align-items: center; }
-.tm-unit .field { width: 100%; }
-.tm-unit > span { position: absolute; right: 10px; color: var(--muted); font-size: 12px; pointer-events: none; }
-/* A number that can't matter for this team (Builders at once with no Orchestrator): dimmed, with why under it. */
-.tm-label.off .field { opacity: 0.5; }
-.tm-num-note { color: var(--faint); font-size: 11.5px; font-style: normal; }
+.tm-section .pane-btn svg { width: 12px; height: 12px; }
 .tm-note { display: flex; gap: 8px; align-items: center; padding: 8px 12px; border: 1px solid var(--border); border-radius: 9px; background: var(--raised); color: var(--text); font-size: 12.5px; }
 .tm-note .ic { color: var(--team); }
 

@@ -79,7 +79,7 @@ export function instructionsCell(m, row) {
   const shown = isOpen(row);
   const chip = m.specialist ? specialistChip(m.specialist) : chipHtml(stateOf(m, texts));
   return `<span class="tm-instr-cell"><button class="tm-instr${shown ? ' open' : ''}" data-tm-instr="${row}" title="Instructions" aria-label="Instructions" aria-expanded="${shown}">
-    ${ICONS.rename}${chip}<span class="tm-caret">${shown ? ICONS.chevronUp : ICONS.chevronDown}</span></button></span>`;
+    ${chip}<span class="tm-caret">${shown ? ICONS.chevronUp : ICONS.rename}</span></button></span>`;
 }
 
 /** What changed in our default under an edited copy. @param {TeamMemberSpec} m @param {RoleTexts} texts */

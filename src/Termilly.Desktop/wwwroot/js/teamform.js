@@ -3,7 +3,6 @@
 // when Termilly starts it), what waits for your OK, and its limits. A team isn't part of a workspace: only a run's
 // goal, folder and workspace change.
 
-import { escapeHtml, ICONS } from './ui.js';
 import { dropdown } from './popups.js';
 import { confirmDialog } from './dialogs.js';
 import { showToast, TOAST } from './toasts.js';
@@ -14,43 +13,39 @@ import { noteTeamChange, TEAM_CHANGE } from './teamnotes.js';
 import { teamDraft } from './teamdraft.js';
 import { refusedField } from './teamrefusal.js';
 import { sameTeam, copyOfBuiltIn } from './teamcopy.js';
-import { optionsHtml, select, modelChoices, DEFAULT_STARTS, STARTS_WORD } from './teamfields.js';
-import { newSpecialist, specialistRole, specialistStarts, typeSpecialist, setWorksAs, noPlanHtml, showNoPlan } from './teamspecialist.js';
+import { optionsHtml, modelChoices, DEFAULT_STARTS } from './teamfields.js';
+import { newSpecialist, typeSpecialist, setWorksAs, showNoPlan } from './teamspecialist.js';
 import { clickRoleFiles, EDITOR } from './teamrolefiles.js';
 import { codexModels } from './codexmodels.js';
-import { showInstructionsOf, closeInstructions, moveInstructions, removedRow, isOpen, openRow, instructionsCell, editorHtml, typeInstructions, changedRole, clickInstructions } from './teaminstructions.js';
-import { TEAM_AGENT_LOOK, splitsIntoTasks } from './teamviews.js';
+import { showInstructionsOf, closeInstructions, moveInstructions, removedRow, openRow, instructionsCell, editorHtml, typeInstructions, changedRole, clickInstructions } from './teaminstructions.js';
+import { agentBadge } from './teamviews.js';
+import { formHtml, buildersHtml, EMPTY, RULES_OPEN, ROLE_PICK, AGENT_PICK, STARTS_PICK } from './teamformview.js';
 
-/** A role's name. @param {string} role */
-const roleWord = role => role.charAt(0).toUpperCase() + role.slice(1);
 const DEFAULT_LIMIT = 15;
 const DEFAULT_SLEEP = 60;
-/** "Start from" with no members. */
-const EMPTY = 'empty';
-/** What "Start from" calls a team with no members. */
-const EMPTY_LABEL = 'Empty';
 /** What a new team's members come from: a team's id, or EMPTY. */
 let startedFrom = '';
-/** The three things a team can ask your OK for, in the form's order. @type {readonly ['plan' | 'land' | 'goal', string][]} */
-const ASKS = Object.freeze([['plan', 'The plan starts'], ['land', 'Each task is accepted'], ['goal', 'The run is finished']]);
-
 /** How a team's write is reported: the usual note, or a failed one. */
 const NOTES = Object.freeze({
   done: (/** @type {string} */ text) => { showToast({ text }); },
   failed: (/** @type {string} */ text) => { showToast({ text, state: TOAST.failed }); },
 });
 
-/** The one line under House rules. */
-const HOUSE_HINT = 'Sent to every member, before its own instructions.';
-
 /** The team being edited: a copy, saved on Save. @type {import('./teamstate.js').TeamDefinition | null} */
 let editing = null;
+/** A new team as it was first shown: left as it is, there's nothing of yours in it. @type {import('./teamstate.js').TeamDefinition | null} */
+let fresh = null;
+/** The team whose house rules were opened while it has none. */
+let rulesOpenFor = '';
+/** The team shown as it's saved; none for a new one. */
+const savedTeam = () => teams.list.find(t => t.id === editing?.id);
 /** Whether the team shown has changes that aren't saved: a new one always, till it's saved and the host says it's written. */
-const draft = teamDraft();
+const draft = teamDraft(() => {
+  const kept = savedTeam();
+  return editing !== null && !(kept && sameTeam(editing, kept));
+});
 /** The field a refused save has to show. */
 const refusal = refusedField();
-/** Whether the click being handled saved the team. */
-let saved = false;
 
 /**
  * Starts editing a team, or a new one (from Full team's members) when there's no id.
@@ -65,6 +60,8 @@ export function editTeam(id) {
     asks: { plan: true, land: true, goal: true }, buildersAtOnce: 2, costLimit: DEFAULT_LIMIT, sleepAfterMinutes: DEFAULT_SLEEP,
     houseRules: teams.list[0]?.houseRules ?? '',
   };
+  fresh = found ? null : structuredClone(editing);
+  rulesOpenFor = '';
   showInstructionsOf(editing.id);
   refusal.drop();
   draft.reset(!found);
@@ -74,6 +71,18 @@ export const isEditing = () => editing !== null;
 
 /** Whether the team shown has changes that aren't saved. */
 export const hasChanges = () => draft.hasChanges();
+
+/** The last save sent: whether it was written. */
+let lastSave = Promise.resolve(true);
+
+/** Once nothing of the team shown is on its way to the host: false when it couldn't be written. Null when nothing is. */
+export const saveUnderWay = () => (draft.isSaving() ? lastSave : null);
+
+/** Whether showing another team would lose something you made: not a new team left as it was. */
+export const losesChanges = () => editing !== null && draft.hasChanges() && !(fresh && sameTeam(editing, fresh));
+
+/** What the team being edited is called in a question about it. */
+export const editedName = () => editing?.name.trim() || 'this team';
 
 /** Shows no team: what was changed and not saved is dropped. */
 export function stopEditing() {
@@ -91,46 +100,10 @@ export const mayRedraw = focusInside => refusal.waits() || !(focusInside && draf
 /** The id of the team being edited, or null. */
 export const editedId = () => editing?.id ?? null;
 
-/** A member as a row of the table. @param {import('./teamstate.js').TeamMemberSpec} m @param {number} i */
-function memberRow(m, i) {
-  const roles = Object.fromEntries(Object.values(TEAM_ROLE).map(r => [r, roleWord(r)]));
-  const agents = Object.fromEntries(Object.entries(TEAM_AGENT_LOOK).map(([agent, look]) => [agent, look.name]));
-  const { specialist } = m;
-  const role = specialist ? specialistRole({ ...m, specialist }) : select(roles, m.role, ROLE_PICK);
-  const starts = specialist ? specialistStarts(m) : select(STARTS_WORD, m.starts, STARTS_PICK);
-  return `<div class="tm-mem-row${isOpen(i) ? ' open' : ''}" data-row="${i}">${role}${select(agents, m.agent, 'tm-agent')}
-    ${select(modelChoices(m), m.model, 'tm-model')}${starts}${instructionsCell(m, i)}
-    <button class="pane-btn" data-tm-remove="${i}" title="Remove">${ICONS.close}</button></div>${editorHtml(m, i)}`;
-}
-
-/** A number field with its unit inside. @param {'buildersAtOnce' | 'costLimit' | 'sleepAfterMinutes'} key @param {string} label @param {string} unit @param {string} title @param {number} min */
-const numberField = (key, label, unit, title, min) => `<label class="tm-label" title="${title}">${label}<span class="tm-unit">
-  <input class="field" data-tm-num="${key}" type="number" min="${min}" value="${editing?.[key] ?? 0}">${unit ? `<span>${unit}</span>` : ''}</span></label>`;
-
-/** A member's role and start pickers, by class. */
-const ROLE_PICK = 'tm-role';
-const STARTS_PICK = 'tm-starts';
 /** The form itself. */
 const FORM = '.tm-form';
 /** Builders at once's field. */
 const BUILDERS_FIELD = '[data-tm-builders]';
-
-/**
- * Builders at once: off without an Orchestrator, whose split of the goal into tasks is what gives a second builder
- * work. What was set is kept for when one is added.
- * @param {{ members: { role: string }[] }} t
- */
-const buildersHtml = t => (splitsIntoTasks(t.members)
-  ? numberField('buildersAtOnce', 'Builders at once', '', 'How many builders work at the same time', 1)
-  : `<label class="tm-label off" title="Without an Orchestrator the goal is one task">Builders at once<span class="tm-unit">
-  <input class="field" type="number" value="1" disabled></span><i class="tm-num-note">Needs an Orchestrator</i></label>`)
-  .replace('<label class="tm-label', '<label data-tm-builders class="tm-label');
-
-/** "Start from" for a new team: the teams there are, or none. */
-function templatesHtml() {
-  const options = [...teams.list.map(t => [t.id, t.name]), [EMPTY, EMPTY_LABEL]];
-  return `<div class="tm-label">Start from<div class="seg tm-templates">${options.map(([id, name]) => `<button data-tm-from-team="${escapeHtml(id)}" class="${id === startedFrom ? 'on' : ''}">${escapeHtml(name)}</button>`).join('')}</div></div>`;
-}
 
 /**
  * Draws the form in `main`.
@@ -138,26 +111,10 @@ function templatesHtml() {
  */
 export function drawForm(main) {
   if (!editing) return;
-  const t = editing;
-  const saved = teams.list.some(x => x.id === t.id);
-  const oks = ASKS.map(([key, words]) => `<button class="tm-check-line" role="switch" aria-checked="${t.asks[key]}" data-tm-ask="${key}"><span class="switch"><span></span></span>${words}</button>`).join('');
-  main.innerHTML = `<div class="tm-form"><div class="tm-form-head"><h2>${saved ? escapeHtml(t.name) : 'New team'}</h2>
-    <p class="tm-sub">A set of roles, not a fixed crew: each member starts when there's work for it and closes when its task is accepted.</p></div>
-    <div class="tm-form-body">${saved ? '' : templatesHtml()}
-    <label class="tm-label tm-name-field">Name<input class="field tm-team-name" value="${escapeHtml(t.name)}"></label>
-    <label class="tm-label">House rules<span class="tm-hint">${HOUSE_HINT}</span>
-      <textarea class="field tm-text tm-house" rows="4" spellcheck="false">
-${escapeHtml(t.houseRules ?? '')}</textarea></label>
-    <div class="tm-label">Members<div class="tm-mem-table"><div class="tm-mem-row head"><span>Role</span><span>Agent</span><span>Model</span><span>Starts</span><span>Instructions</span><span></span></div>
-      ${t.members.map(memberRow).join('')}<div class="tm-adds"><button class="tm-add-member" data-tm-add>${ICONS.plus}Add member</button><button class="tm-add-member" data-tm-add-specialist>${ICONS.plus}Add specialist</button></div></div>
-      ${noPlanHtml(t.members)}</div>
-    <div class="tm-label">Ask me before<div class="tm-oks">${oks}</div></div>
-    <div class="tm-limits">${buildersHtml(t)}
-      ${numberField('costLimit', 'Pause at a cost of', '$', '0 for no limit', 0)}${numberField('sleepAfterMinutes', 'Idle members sleep after', 'min', '0 for never', 0)}</div>
-</div>
-    <div class="tm-form-foot">${saved ? '<button class="btn" data-tm-duplicate>Duplicate</button><button class="btn" data-tm-delete>Delete</button>' : ''}
-      <span class="tm-right"><button class="btn" data-tm-cancel>Cancel</button><button class="btn primary" data-tm-save>Save team</button></span></div></div>`;
-  for (const s of main.querySelectorAll('select')) dropdown(/** @type {HTMLSelectElement} */ (s));
+  main.innerHTML = formHtml(editing, { isSaved: savedTeam() !== undefined, startedFrom, rulesOpen: !!editing.houseRules || rulesOpenFor === editing.id });
+  for (const s of /** @type {NodeListOf<HTMLSelectElement>} */ (main.querySelectorAll('select'))) {
+    dropdown(s, s.classList.contains(AGENT_PICK) ? option => ({ icon: agentBadge(option.value) }) : undefined);
+  }
   refusal.focus(main);
 }
 
@@ -230,12 +187,20 @@ function showInstructions(row, m) {
  */
 export function inputForm(target) {
   if (!editing) return;
+  keepInput(editing, target);
   draft.edited();
+}
+
+/** @param {import('./teamstate.js').TeamDefinition} team @param {HTMLElement} target */
+function keepInput(team, target) {
   const row = /** @type {HTMLElement | null} */ (target.closest('[data-row]'));
-  const member = row ? editing.members[Number(row.dataset.row)] : null;
+  const member = row ? team.members[Number(row.dataset.row)] : null;
   const value = /** @type {HTMLInputElement} */ (target).value;
-  if (target.classList.contains('tm-team-name')) editing.name = value;
-  else if (target.classList.contains('tm-house')) editing.houseRules = value;
+  if (target.classList.contains('tm-team-name')) team.name = value;
+  else if (target.classList.contains('tm-house')) {
+    team.houseRules = value;
+    rulesOpenFor = team.id; // emptied, the field stays till another team is shown
+  }
   else if (member && typeSpecialist(member, target, target.closest(FORM))) return;
   else if (member && target.classList.contains('tm-instructions')) typeInstructions(member, value, target.closest(FORM));
   else if (member && target.classList.contains(ROLE_PICK)) {
@@ -246,9 +211,9 @@ export function inputForm(target) {
     showInstructions(row, member);
     // An Orchestrator added or taken away turns Builders at once on or off, in place so the caret stays put.
     const builders = row?.closest(FORM)?.querySelector(BUILDERS_FIELD);
-    if (builders) builders.outerHTML = buildersHtml(editing);
-    showNoPlan(editing.members, row?.closest(FORM) ?? null);
-  } else if (member && target.classList.contains('tm-agent')) {
+    if (builders) builders.outerHTML = buildersHtml(team);
+    showNoPlan(team.members, row?.closest(FORM) ?? null);
+  } else if (member && target.classList.contains(AGENT_PICK)) {
     member.agent = value;
     member.model = ''; // another agent's model means nothing to this one: its default until one is picked
     fillModels(row, member);
@@ -258,23 +223,32 @@ export function inputForm(target) {
     showInstructions(row, member);
   }
   else if (member && target.classList.contains(STARTS_PICK)) member.starts = value;
-  else if (target.dataset.tmNum) editing[/** @type {'buildersAtOnce' | 'costLimit' | 'sleepAfterMinutes'} */ (target.dataset.tmNum)] = Math.max(0, Number(value) || 0);
+  else if (target.dataset.tmNum) team[/** @type {import('./teamformview.js').LimitKey} */ (target.dataset.tmNum)] = Math.max(0, Number(value) || 0);
 }
 
 /** Copies of built-in teams being written: their names, by id. @type {Map<string, string>} */
 const copying = new Map();
 
-/** Saves the team shown. A changed built-in one is saved as your copy, shown in its place; unchanged, nothing is written (false). */
-function save() {
+/**
+ * Saves the team shown; resolves with whether it's saved, once the host answers. A changed built-in one is saved as your
+ * copy, shown in its place; unchanged, nothing is written.
+ * @returns {Promise<boolean>}
+ */
+export function saveShown() {
+  if (!editing?.members.some(m => m.role === TEAM_ROLE.builder && !m.specialist)) {
+    showToast({ text: 'A team needs a builder', state: TOAST.failed });
+    return Promise.resolve(false);
+  }
   // A copy still being written isn't sent again: a first write that failed would undo a second that worked.
-  if (!editing || copying.has(editing.id)) return false;
+  if (copying.has(editing.id)) return Promise.resolve(false);
   editing.buildersAtOnce = Math.max(1, editing.buildersAtOnce);
   const from = teams.list.find(t => t.id === editing?.id);
   const builtIn = from?.builtIn ? from : null;
   if (builtIn && sameTeam(editing, builtIn)) {
     draft.reset(false);
-    return false;
+    return Promise.resolve(true);
   }
+  fresh = null;
   const typedName = editing.name;
   if (builtIn) {
     editing = copyOfBuiltIn(editing, builtIn, [...teams.list.map(t => t.name), ...copying.values()], newId(TEAM_ID));
@@ -283,7 +257,7 @@ function save() {
   }
   const { id, name } = editing;
   const change = from && !builtIn ? TEAM_CHANGE.saved : TEAM_CHANGE.added;
-  // Not waited for, so the form draws now. Once written, the teams are read again as when nothing is left to save.
+  // Not waited for here, so the form draws now. Once written, the teams are read again as when nothing is left to save.
   const answered = draft.saving();
   const sent = saveTeam({ ...editing, builtIn: false });
   const members = [...editing.members]; // a refusal's row is in this list, which may change before it comes
@@ -291,16 +265,16 @@ function save() {
   let at = null;
   // Heard before the note below, so it's known when the form is shown again.
   sent.catch(e => { at = e instanceof Refused ? e.at : null; });
-  void noteTeamChange(sent, change, name, NOTES).then(written => {
+  lastSave = noteTeamChange(sent, change, name, NOTES).then(written => {
     copying.delete(id);
     const reread = answered(written);
     const undone = !written && builtIn !== null;
     if (undone) backToBuiltIn(builtIn, id, name, typedName);
     const refused = at !== null && showRefused(at, members, builtIn?.id ?? id);
     if (reread || undone || refused) emit(EVENTS.teams);
+    return written;
   });
-  saved = true; // it stays shown as it was saved, till the host's teams come back with it
-  return true;
+  return lastSave;
 }
 
 /**
@@ -330,9 +304,37 @@ function backToBuiltIn(builtIn, copyId, copyName, typedName) {
   moveInstructions(builtIn.id);
 }
 
+/** Shows a copy of the team shown, with its changes, as a new team. */
+export function duplicateShown() {
+  if (!editing) return;
+  editing = { ...structuredClone(editing), id: newId(TEAM_ID), name: `${editing.name} copy`, builtIn: false };
+  startedFrom = ''; // nothing picked, so a click on a team doesn't overwrite what was copied
+  fresh = null;
+  showInstructionsOf(editing.id);
+  draft.reset(true);
+}
+
+/** Asks, then deletes the team shown; resolves with whether it was. */
+export async function deleteShown() {
+  if (!editing) return false;
+  const { id, name } = editing; // the team asked about, whatever is shown once the question is answered
+  if (!await confirmDialog({ title: `Delete ${name}?`, body: 'Runs that used it keep going.', confirm: 'Delete team' })) return false;
+  void noteTeamChange(deleteTeam(id), TEAM_CHANGE.deleted, name, NOTES);
+  stopEditing();
+  return true;
+}
+
+/** Opens House rules in place, with the caret in it. @param {Element} button */
+function openRules(button) {
+  rulesOpenFor = editing?.id ?? '';
+  const rules = button.closest('.tm-rules');
+  rules?.classList.add(RULES_OPEN);
+  /** @type {HTMLElement | null} */ (rules?.querySelector('.tm-house') ?? null)?.focus();
+}
+
 /**
- * A click in the form: a switch, Start from, a member added or removed, Duplicate, Save, Cancel or Delete. Returns
- * whether it changed something to draw (a click into a field doesn't, so its caret stays).
+ * A click in the form or on its Save and Cancel: a switch, Start from, a member added or removed. Returns whether it
+ * changed something to draw (a click into a field doesn't, so its caret stays).
  * @param {HTMLElement} target
  * @returns {Promise<boolean>}
  */
@@ -344,13 +346,22 @@ export async function clickForm(target) {
     if (instructions.changed) draft.edited();
     return instructions.drawn;
   }
+  const rules = target.closest('[data-tm-open-rules]');
+  if (rules) {
+    openRules(rules);
+    return false;
+  }
+  if (target.closest('[data-tm-cancel]')) {
+    stopEditing();
+    return true;
+  }
+  if (target.closest('[data-tm-save]')) {
+    void saveShown(); // it stays shown as it was saved, till the host's teams come back with it
+    return true;
+  }
   const done = await clickedForm(target);
-  if (!done) return false;
-  // Saved, it has changes till the host's answer; cancelled or deleted, nothing is left to save; anything else that drew is a change.
-  if (saved) saved = false;
-  else if (editing) draft.edited();
-  else draft.reset(false);
-  return true;
+  if (done) draft.edited();
+  return done;
 }
 
 /**
@@ -370,11 +381,6 @@ async function clickedForm(target) {
     const key = /** @type {'plan' | 'land' | 'goal'} */ (ask.dataset.tmAsk);
     editing.asks[key] = !editing.asks[key];
   } else if (from) startFrom(from.dataset.tmFromTeam ?? EMPTY);
-  else if (target.closest('[data-tm-duplicate]')) {
-    editing = { ...structuredClone(editing), id: newId(TEAM_ID), name: `${editing.name} copy`, builtIn: false };
-    startedFrom = ''; // nothing picked, so a click on a team doesn't overwrite what was copied
-    showInstructionsOf(editing.id);
-  }
   else if (target.closest('[data-tm-add-specialist]')) openRow(editing.members.push(newSpecialist()) - 1);
   else if (target.closest('[data-tm-works]')) {
     const button = /** @type {HTMLElement} */ (target.closest('[data-tm-works]'));
@@ -388,18 +394,6 @@ async function clickedForm(target) {
     editing.members.splice(row, 1);
     removedRow(row);
   }
-  else if (target.closest('[data-tm-cancel]')) editing = null;
-  else if (target.closest('[data-tm-save]')) {
-    if (!editing.members.some(m => m.role === TEAM_ROLE.builder && !m.specialist)) {
-      showToast({ text: 'A team needs a builder', state: TOAST.failed });
-      return false;
-    }
-    return save();
-  } else if (target.closest('[data-tm-delete]')) {
-    const { id, name } = editing; // the team asked about, whatever is shown once the question is answered
-    if (!await confirmDialog({ title: `Delete ${name}?`, body: 'Runs that used it keep going.', confirm: 'Delete team' })) return false;
-    void noteTeamChange(deleteTeam(id), TEAM_CHANGE.deleted, name, NOTES);
-    editing = null;
-  } else return false;
+  else return false;
   return true;
 }

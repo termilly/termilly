@@ -27,12 +27,12 @@ export const savedGoalsTyped = text => { draft = text; };
 export const NAME_FIELD = '[data-sg-name]';
 
 /** A name's field, with its Save and Cancel. @param {SavedGoal} g */
-const editHtml = g => `<div class="tm-def tm-saved on"><span class="tm-def-name"><input class="field" data-sg-name value="${escapeHtml(draft)}" aria-label="Name" spellcheck="false"></span>
+const editHtml = g => `<div class="tm-saved"><input class="field" data-sg-name value="${escapeHtml(draft)}" aria-label="Name" spellcheck="false">
   <button class="btn primary" data-sg-save="" data-sg-id="${escapeHtml(g.id)}">Save</button><button class="btn" data-sg-cancel>Cancel</button></div>`;
 
 /** One goal: its name and its team, with Rename and Delete. @param {SavedGoal} g @param {string} team */
-const rowHtml = (g, team) => `<div class="tm-def tm-saved">${iconHtml(TEAM_ICON, 'tm-team-ic')}<span class="tm-def-name">${escapeHtml(g.name)}</span>
-  ${team ? `<span class="tm-saved-team">${escapeHtml(team)}</span>` : ''}
+const rowHtml = (g, team) => `<div class="tm-saved">${iconHtml(TEAM_ICON, 'tm-team-ic')}<span class="tm-saved-name">${escapeHtml(g.name)}</span>
+  <span class="tm-saved-team">${escapeHtml(team)}</span>
   <button class="pane-btn" data-sg-rename="" data-sg-id="${escapeHtml(g.id)}" title="Rename">${ICONS.rename}</button><button class="pane-btn" data-sg-delete="" data-sg-id="${escapeHtml(g.id)}" title="Delete">${ICONS.trash}</button></div>`;
 
 /**
@@ -43,7 +43,7 @@ const rowHtml = (g, team) => `<div class="tm-def tm-saved">${iconHtml(TEAM_ICON,
 export function savedGoalsHtml(goals, teams) {
   if (!goals.length) return '';
   const rows = goals.map(g => (g.id === renamingId ? editHtml(g) : rowHtml(g, teams.find(t => t.id === g.teamId)?.name ?? ''))).join('');
-  return `<h3 class="tm-saved-head">Saved goals</h3><div class="tm-team-list tm-saved-list">${rows}</div>`;
+  return `<div><h4>Saved goals</h4><div class="tm-saved-list">${rows}</div></div>`;
 }
 
 /** @param {{ closest: (selector: string) => any }} target @param {string} attribute the data attribute's selector */
