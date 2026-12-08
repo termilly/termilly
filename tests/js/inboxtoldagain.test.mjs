@@ -148,10 +148,40 @@ test('two questions before one run update: one has the balloon, the other keeps 
   teams.runs.push(r);
   emit(EVENTS.teams);
   assert.equal(noticed(), 1);
-  assert.match(toasts.children[0].innerHTML, /The second one/);
-  assert.match(says(), /The first one/);
+  assert.match(toasts.children[0].innerHTML, /The first one/);
+  assert.match(says(), /The second one/);
   // The next one, after the update, has its balloon without a notice again.
   mock.timers.tick(GONE_MS);
   ask1(TEAM_INBOX.question, 'A later one');
   assert.equal(noticed(), 0);
 });
+
+/** Tells each ask of a run, with a redraw that brings nothing new between them, then the run's new state. */
+function tellAll(r) {
+  for (const item of r.inbox) {
+    hear(JSON.stringify({ type: HOST.teamNeedsYou, run: r.id, runName: r.name, again: false, item }));
+    emit(EVENTS.teams);
+  }
+  teams.runs.push(r);
+  emit(EVENTS.teams);
+}
+
+test('a redraw between two questions drops neither', () => {
+  const r = run(ask(TEAM_INBOX.question, 'The first one'));
+  r.inbox.push({ ...ask(TEAM_INBOX.question, 'The second one'), at: new Date(Date.now() + 2).toISOString() });
+  tellAll(r);
+  assert.match(says(), /The second one/);
+  assert.equal(noticed(), 1);
+  assert.match(toasts.children[0].innerHTML, /The first one/);
+});
+
+for (const kind of [TEAM_INBOX.question, TEAM_INBOX.failed]) {
+  test(`a finished run told before a ${kind} keeps its notice, the ${kind} has the balloon alone`, () => {
+    const r = run(ask(TEAM_INBOX.goal, 'All done'));
+    r.inbox.push(ask(kind, 'Look here'));
+    tellAll(r);
+    assert.match(says(), /Look here/);
+    assert.equal(noticed(), 1);
+    assert.match(toasts.children[0].innerHTML, /All done/);
+  });
+}

@@ -14,7 +14,7 @@ import { STATUS } from './inboxhistory.js';
 import { whoOf, teamAskKey, askRowKey } from './teamevents.js';
 import { nameOf } from './teamviews.js';
 import { DOT } from './inboxgroups.js';
-import { ALERTS, balloons, finishedAt, finishedBalloon, holdsPlace } from './inboxballoon.js';
+import { ALERTS, balloons, finishedAt, finishedBalloon } from './inboxballoon.js';
 import { runById } from './teamstate.js';
 import { toggleInbox, watchInboxOpen, inboxShown } from './inboxpanel.js';
 import { flash } from './arrived.js';
@@ -69,8 +69,8 @@ let known = new Set(items().map(i => i.key));
 /** The notification peeking now, and when its peek goes. */
 let peeking = /** @type {Item | null} */ (null);
 let peekTimer = 0;
-/** The ask whose notice was left to its balloon, until the run's new state brings it: one balloon, so one ask. */
-let promised = /** @type {string | null} */ (null);
+/** Notices held back until their run's new state brings the row, by its key: only then is the balloon's one known. @type {Map<string, () => void>} */
+const held = new Map();
 
 /** Whether the tab shows: Minimal, the center closed, and something in it. */
 const edgeWanted = () => isMinimal() && !inboxShown() && items().length > 0;
@@ -133,8 +133,7 @@ function alertOf(item) {
 
 /** @param {Item[]} fresh what just came in, with the center closed */
 function announce(fresh) {
-  const alerts = fresh.filter(i => ALERTS.has(i.dot) && i.at >= startedAt);
-  const alert = alerts.find(i => i.key === promised) ?? alerts[0];
+  const alert = fresh.find(i => ALERTS.has(i.dot) && i.at >= startedAt);
   if (alert) return alertOf(alert);
   // Finished work never flashes the button or opens the center.
   const finished = isMinimal() ? finishedBalloon(fresh, peeking, startedAt) : null;
@@ -142,18 +141,27 @@ function announce(fresh) {
 }
 
 /**
- * Whether a run's new ask will get a balloon, asked before the run's new state (and so the balloon) is here. A yes is a
- * promise: of several asks before that state, the balloon shows this one.
+ * Gives a run's new ask's notice unless its balloon says it. The host tells of the ask before the run's new state, so
+ * where a balloon may come, the notice waits for that state.
  * @param {string} run
  * @param {{ id: string, kind: string, at: string }} ask
+ * @param {() => void} notice
  */
-export function willBalloon(run, ask) {
-  // One from before the start (passed to you only now) isn't news to the balloons.
-  if (promised || !isMinimal() || inboxShown() || !(Date.parse(ask.at) >= startedAt)) return false;
-  // With the center's switch on, what alerts opens the center instead; finished work never does.
-  const will = ask.kind === TEAM_INBOX.goal ? !holdsPlace(peeking) : !getSetting(OPEN_SETTING);
-  if (will) promised = askRowKey(run, ask);
-  return will;
+export function noticeUnlessBalloon(run, ask, notice) {
+  // None for one from before the start (passed to you only now); with the center's switch on, what alerts opens the
+  // center instead.
+  const mayBalloon = isMinimal() && !inboxShown() && Date.parse(ask.at) >= startedAt && (ask.kind === TEAM_INBOX.goal || !getSetting(OPEN_SETTING));
+  if (mayBalloon) held.set(askRowKey(run, ask), notice);
+  else notice();
+}
+
+/** The rows held notices wait for have come: each is given, unless the balloon or the open center shows it. */
+function giveHeld() {
+  for (const [key, notice] of held) {
+    if (!known.has(key)) continue;
+    held.delete(key);
+    if (peeking?.key !== key && !inboxShown()) notice();
+  }
 }
 
 /**
@@ -173,9 +181,8 @@ watchNotes(() => {
   known = new Set(all.map(i => i.key));
   drawEdge();
   if (!inboxShown()) announce(fresh);
+  giveHeld();
 });
-// Heard after js/inbox.js has told the watchers above, so the balloon is chosen by now.
-on(EVENTS.teams, () => { promised = null; });
 watchInboxOpen(drawEdge);
 on(EVENTS.settings, drawEdge);
 
