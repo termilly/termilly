@@ -28,12 +28,6 @@ test('the theme picker stays open while themes are tried, and Back to puts back 
     app = await startApp({ name: 'theme-picker' });
     await app.waitFor('.pane .xterm');
     await skipTour(app);
-    await app.eval(async t => {
-      const { state, QUICK_KIND } = await t.import('store.js');
-      const { renderQuickBar } = await t.import('quickbar.js');
-      state.quickBar.push({ kind: QUICK_KIND.theme });
-      renderQuickBar();
-    });
     const started = await theme(app);
     await clickOn(app, THEMES_BUTTON);
     await until(() => open(app), 'the picker open');

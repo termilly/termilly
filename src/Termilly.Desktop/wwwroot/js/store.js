@@ -84,6 +84,12 @@ export const QUICK_KIND = Object.freeze({ tool: 'tool', profile: 'profile', hist
  */
 /** @type {Set<unknown>} */
 const QUICK_KINDS = new Set(Object.values(QUICK_KIND));
+/** What a new setup's Quick bar starts with, in order. */
+const NEW_SETUP_QUICK_BAR = [QUICK_KIND.layout, QUICK_KIND.history, QUICK_KIND.theme, QUICK_KIND.discovered];
+/** What a setup from before the Quick bar gets: Recently closed, which was in its place, and Discovered. */
+const EARLIER_SETUP_QUICK_BAR = [QUICK_KIND.history, QUICK_KIND.discovered];
+/** @param {string[]} kinds @returns {QuickButton[]} */
+const quickButtons = kinds => kinds.map(kind => ({ kind }));
 
 /**
  * The sidebar: open or closed (and what it shows then), its width, and whether This PC is folded in it.
@@ -195,8 +201,8 @@ export const state = {
   toolbar: {},
   /** What kind each computer is (js/machines.js): the kinds picked by hand, and the last each paired one said, by id. @type {MachinesState} */
   machines: { picks: {}, seen: {} },
-  /** The Quick bar's buttons, in order (js/quickbar.js): Recently closed and Discovered until the user picks others. @type {QuickButton[]} */
-  quickBar: [{ kind: QUICK_KIND.history }, { kind: QUICK_KIND.discovered }],
+  /** The Quick bar's buttons, in order (js/quickbar.js), until the user picks others. @type {QuickButton[]} */
+  quickBar: quickButtons(NEW_SETUP_QUICK_BAR),
   /** New terminal with the two splits, which dock together on their own, by name: where the rest were until moved (js/toolbar.js). @type {Record<string, ToolbarState>} */
   toolPlaces: {},
   /** The groups of the title bar's buttons by name, in the order they sit when kept at the same place (js/toolbar.js). @type {string[]} */
@@ -1008,11 +1014,10 @@ function restorePanels(saved) {
   state.machines = { picks: textsIn(saved.machines?.picks), seen: textsIn(saved.machines?.seen) };
   // Builds of this branch before the rename saved it as "shortcuts".
   const quickBar = saved.quickBar ?? saved.shortcuts;
-  if (Array.isArray(quickBar)) {
-    // Snippets could be on it once: a button of a kind there isn't any more goes.
-    state.quickBar = quickBar.filter((/** @type {any} */ s) => QUICK_KINDS.has(s?.kind))
+  // Snippets could be on it once: a button of a kind there isn't any more goes.
+  state.quickBar = !Array.isArray(quickBar) ? quickButtons(EARLIER_SETUP_QUICK_BAR)
+    : quickBar.filter((/** @type {any} */ s) => QUICK_KINDS.has(s?.kind))
       .map((/** @type {any} */ s) => ({ kind: s.kind, ...textsIn({ id: s.id, ws: s.ws }) }));
-  }
   if (saved.paneBar && typeof saved.paneBar === 'object') state.paneBar = { ...saved.paneBar };
   if (saved.todo && typeof saved.todo === 'object') state.todo = { ...state.todo, ...saved.todo };
   if (saved.clips && typeof saved.clips === 'object') state.clips = { ...state.clips, ...saved.clips };

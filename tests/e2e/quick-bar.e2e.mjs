@@ -1,5 +1,5 @@
-// The Quick bar, where Recently closed was: it and Discovered are there to start with (Discovered's menu holds what the
-// Remote section did, with Add a computer), + adds a new terminal with a profile,
+// The Quick bar, where Recently closed was: a new setup starts with the layout switch, Recently closed, Themes and
+// Discovered (its menu holds what the Remote section did, with Add a computer), + adds a new terminal with a profile,
 // a title bar button dragged onto the row is added there while its group stays where it was, a title bar button's
 // right-click pins it there or unpins it, a button dragged along the
 // row (or Minimal's strip) moves, its right-click removes it, they're kept across a restart, and the rail stacks the
@@ -55,9 +55,19 @@ before(async () => {
 
 after(async () => { await app?.stop({ failed }); });
 
-step('Recently closed and Discovered are there to start with, in the row at the sidebar\'s foot; Recently closed opens the closed list', async () => {
-  assert.deepEqual((await buttons()).saved, ['history', 'discovered']);
-  assert.deepEqual((await buttons()).names.map(n => n.replace(/:.*/, '')), ['Recently closed', 'Discovered']);
+step('a new setup starts with the layout switch, Recently closed, Themes and Discovered, in the row at the sidebar\'s foot', async () => {
+  assert.deepEqual((await buttons()).saved, ['layout', 'history', 'theme', 'discovered']);
+  assert.deepEqual((await buttons()).names.map(n => n.replace(/:.*/, '')), ['Switch to Minimal', 'Recently closed', 'Themes', 'Discovered']);
+});
+
+step('Recently closed opens the closed list', async () => {
+  // The steps from here on add the layout switch themselves, so they start without it and Themes.
+  await app.eval(async t => {
+    const { state, persist, QUICK_KIND } = await t.import('store.js');
+    state.quickBar = [{ kind: QUICK_KIND.history }, { kind: QUICK_KIND.discovered }];
+    persist();
+    (await t.import('quickbar.js')).renderQuickBar();
+  });
   assert.equal(await app.eval(t => !!t.$('#remote')), false, 'no Remote section');
   assert.equal(await app.eval((t, s) => t.reachable(s), `${ROW} ${BUTTON}`), true);
   await app.click(`${ROW} ${BUTTON}`);

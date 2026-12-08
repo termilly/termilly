@@ -1,7 +1,8 @@
 // @ts-check
 // The Quick bar's buttons, at its foot where Recently closed was: a row of buttons the user picks. A new terminal with a
-// profile (Claude Code, Codex, a shell or a host), any of the title bar's buttons, Recently closed, or
-// Discovered (the places found to open a terminal on, js/discovered.js); those two are there to start with. Added from the row's +, by dragging a title bar button onto it or from that button's
+// profile (Claude Code, Codex, a shell or a host), any of the title bar's buttons, Recently closed,
+// Discovered (the places found to open a terminal on, js/discovered.js), the layout switch or the theme picker. What it
+// starts with is in store.js. Added from the row's +, by dragging a title bar button onto it or from that button's
 // right-click (js/toolbar.js, js/quickbardrag.js); each one's right-click moves, changes or removes it. With the sidebar closed, the rail stacks
 // the same ones.
 
@@ -27,7 +28,7 @@ import { pinEntry } from './quickbarpin.js';
 /** What a button shows and does: its name (its tooltip), its icon, and its click. */
 /** @typedef {{ name: string, icon: string, run: (button: HTMLElement) => unknown }} QuickView */
 
-/** What a button can be (store.js, which starts the row with Recently closed). */
+/** What a button can be (store.js, with what the row starts with). */
 export { QUICK_KIND };
 /** A title bar button's key when it has a command rather than an id (the splits). */
 const COMMAND_KEY = 'command:';

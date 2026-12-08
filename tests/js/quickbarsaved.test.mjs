@@ -1,5 +1,5 @@
-// Tests for the Quick bar's saved buttons (src/Termilly.Desktop/wwwroot/js/store.js restore): snippets were on it once and
-// aren't any more, so theirs go and the others stay as they were.
+// Tests for the Quick bar's saved buttons (src/Termilly.Desktop/wwwroot/js/store.js restore): what a new setup starts with and
+// what one from before the Quick bar gets; snippets were on it once and aren't any more, so theirs go and the others stay.
 // Run with: node --test tests/js/quickbarsaved.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -11,6 +11,16 @@ const { state, restore, QUICK_KIND } = await import('../../src/Termilly.Desktop/
 const KEPT = [
   { kind: 'tool', id: 'snippets-button' }, { kind: 'profile', id: 'claude', ws: 'A' }, { kind: 'history' }, { kind: 'discovered' }, { kind: 'layout' }, { kind: 'theme' },
 ];
+
+test('a new setup starts with the layout switch, Recently closed, Themes and Discovered', () => {
+  assert.equal(restore(null), false);
+  assert.deepEqual(state.quickBar.map(b => b.kind), ['layout', 'history', 'theme', 'discovered']);
+});
+
+test('a setup from before the Quick bar gets Recently closed, which was there, and Discovered', () => {
+  restore({ version: 1, workspaces: [] });
+  assert.deepEqual(state.quickBar.map(b => b.kind), ['history', 'discovered']);
+});
 
 test('snippets aren\'t a kind of Quick bar button', () => {
   assert.deepEqual(Object.values(QUICK_KIND).sort(), KEPT.map(b => b.kind).sort());
