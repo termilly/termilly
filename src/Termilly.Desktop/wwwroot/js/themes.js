@@ -47,7 +47,7 @@ const DARK_TERMINAL = {
   scrollbarSliderBackground: 'rgba(255, 255, 255, 0.10)',
   scrollbarSliderHoverBackground: 'rgba(255, 255, 255, 0.18)',
   scrollbarSliderActiveBackground: 'rgba(255, 255, 255, 0.24)',
-  overviewRulerBorder: 'rgba(0, 0, 0, 0)', // the prompt-mark strip needs no edge line (xterm doesn't parse 'transparent')
+  overviewRulerBorder: 'rgba(0, 0, 0, 0)', // the strip of marks needs no edge line (xterm doesn't parse 'transparent')
   black: '#0a0a0a', red: '#ff7b72', green: '#7ee787', yellow: '#f2cc60',
   blue: '#79c0ff', magenta: '#d2a8ff', cyan: '#76e3ea', white: '#d9d9d9',
   brightBlack: '#6e6e6e', brightRed: '#ffa198', brightGreen: '#a5f3a8', brightYellow: '#f8e3a1',

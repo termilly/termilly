@@ -58,6 +58,15 @@ step('so does one that never says where its input starts (a rebuilt Starship pro
   assert.equal(shown.text, '~ > false-no-input-mark');
 });
 
+step('a command has no mark on the right, where it would sit beside other lines', async () => {
+  await markOf('', 'false-no-right-mark');
+  const drawn = await app.eval(t => {
+    const ruler = /** @type {HTMLCanvasElement} */ (t.$('.xterm-decoration-overview-ruler'));
+    return ruler.getContext('2d').getImageData(0, 0, ruler.width, ruler.height).data.some(value => value > 0);
+  });
+  assert.equal(drawn, false);
+});
+
 step('a prompt without an empty line keeps its mark on the prompt marker', async () => {
   const shown = await markOf('', 'false-plain');
   assert.equal(shown.text, '~ > false-plain');

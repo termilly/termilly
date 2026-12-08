@@ -247,10 +247,8 @@ export function commandEnded(tab, exitCode) {
 
   const prompt = run.markMarker && !run.markMarker.isDisposed ? run.markMarker : run.promptMarker;
   const anchor = prompt && !prompt.isDisposed ? prompt : run.outputMarker;
-  const decoration = anchor && term.registerDecoration({
-    marker: anchor,
-    overviewRulerOptions: { color: ok ? '#7ee787' : '#ff7b72', position: 'left' },
-  });
+  // Only beside its line: in the strip on the right, a map of the whole scrollback, it would sit beside other lines.
+  const decoration = anchor && term.registerDecoration({ marker: anchor });
   decoration?.onRender((/** @type {HTMLElement} */ el) => {
     el.classList.add('cmd-mark', ok ? MARK.ok : MARK.fail);
     el.title = `${run.command || 'Command'}\nexit ${exitCode ?? '?'} · ${formatDuration(durationMs)}`;
