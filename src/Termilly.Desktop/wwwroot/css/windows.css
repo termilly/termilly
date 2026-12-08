@@ -46,7 +46,8 @@ body.detached-window .files-head .np-sep { height: 18px; margin: 0 0 0 1px; back
   border-radius: calc(var(--radius) - 1px) calc(var(--radius) - 1px) 0 0;
   background: var(--header);
 }
-:is(.notepad-panel, .files-panel, .clips-panel, .inbox-panel) > .files-head > .title-icon, .snippets-win > .set-head > .title-icon, .git-win > .set-head > .title-icon { margin-right: 0; }
+/* The 1px keeps the icon on whole pixels, as the buttons (panes.css .pane-actions). */
+:is(.notepad-panel, .files-panel, .clips-panel, .inbox-panel) > .files-head > .title-icon, .snippets-win > .set-head > .title-icon, .git-win > .set-head > .title-icon { margin-right: 0; padding-bottom: 1px; }
 :is(.notepad-panel, .files-panel, .clips-panel, .inbox-panel) > .files-head .files-title, .snippets-win > .set-head > h2, .git-win > .set-head > h2 {
   overflow: hidden;
   margin: 0;

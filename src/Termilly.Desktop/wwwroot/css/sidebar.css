@@ -304,6 +304,6 @@ button:is(.mc-row, .mc-ws) { width: 100%; text-align: left; }
   transition: opacity 0.12s, transform 0.12s var(--ease);
 }
 .ws-flyout.show { opacity: 1; transform: none; pointer-events: auto; }
-.fly-head { display: flex; align-items: center; gap: 8px; padding: 6px 8px 8px; font-size: 13px; font-weight: 600; }
+.fly-head { display: flex; align-items: center; gap: 8px; padding: 6px 8px 8px; font-size: var(--title-size); font-weight: 600; }
 .fly-key { display: flex; gap: 2px; margin-left: auto; font-weight: 400; }
 .fly-key kbd { min-width: 0; padding: 0 3px; font-size: 9.5px; }

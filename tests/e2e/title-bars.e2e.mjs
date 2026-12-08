@@ -14,6 +14,7 @@ const PANELS = [
   { name: 'Workspaces', bar: '.side-head', title: '.side-head > span' },
   { name: 'Files', bar: '.files-panel > .files-head', title: '.files-panel .files-title', module: 'filepanel.js', toggle: 'toggleFiles' },
   { name: 'Clipboard', bar: '.clips-panel > .files-head', title: '.clips-panel .files-title', module: 'clipboard.js', toggle: 'toggleClips' },
+  { name: 'Notifications', bar: '.inbox-panel > .files-head', title: '.inbox-panel .files-title', module: 'inboxpanel.js', toggle: 'toggleInbox' },
   { name: 'Notepad', bar: '.notepad-panel:not(.todo-panel) > .files-head', title: '.notepad-panel:not(.todo-panel) .files-title', module: 'notepad.js', toggle: 'toggleNotepadFromKeys' },
   { name: 'To do', bar: '.todo-panel > .files-head', title: '.todo-panel .files-title', module: 'todopanel.js', toggle: 'toggleTodo' },
 ];
@@ -60,7 +61,7 @@ test('every panel has the terminal’s title bar, bright only while in use', asy
     await app.eval(t => Promise.all(t.$('.clips-panel .files-title').getAnimations().map(a => a.finished)));
     assert.equal(await colorOf(app, clips.title), bright, 'Clipboard, in use');
     assert.notEqual(await colorOf(app, files.title), bright, 'Files, not in use');
-    assert.equal(await app.eval(t => t.$('.files-title').textContent.startsWith('Files ')), true);
+    assert.equal(await app.text(files.title), `Files ${await app.text('.pane.focused .pane-name')}`, 'the terminal after Files, no workspace');
     await app.screenshot();
     failed = false;
   } finally {
