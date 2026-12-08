@@ -80,7 +80,7 @@ const asking = kind => {
   run.inbox = [item];
   // The host sets the summary before it asks about the goal, and the page and the center draw more with it.
   if (kind === 'goal') {
-    run.summary = { met: true, text: `Summary of ${run.name}`, tasks: [{ number: 1, says: 'Done' }], noticed: [],
+    run.summary = { met: true, text: item.text, tasks: [{ number: 1, says: 'Done' }], noticed: [],
       total: { files: 1, added: 2, removed: 0 }, merge: { ok: true, why: '' }, at: item.at };
   }
   return { run, item };
@@ -284,6 +284,16 @@ step('in front, no notice shows beside the balloon', async () => {
     await settle();
     assert.equal(await noticed(item.text), false, kind);
   }
+  // A notice held back in Minimal is still given when the balloon is another's.
+  await dismiss();
+  const question = asking('question');
+  await send(question.run);
+  await until(async () => (await peek()).includes(question.item.text), 'the question peeks out');
+  const goal = asking('goal');
+  await tell(goal.run, goal.item);
+  await send(goal.run);
+  await until(() => noticed(goal.item.text), 'a notice for the finished run');
+  assert.match(await peek(), new RegExp(question.item.text), 'the question keeps the balloon');
 });
 
 step('a click on a finished run\'s balloon opens the center at its row, left on Errors before', async () => {
