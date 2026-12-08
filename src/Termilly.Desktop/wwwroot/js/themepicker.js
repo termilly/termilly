@@ -1,8 +1,8 @@
 // @ts-check
 // The Quick bar's theme picker (research/mockups/theme-picker): a panel by its button with two tabs, Theme
 // (js/themepickerthemes.js) and Background (js/themepickerbg.js). A change shows on the whole window at once and the
-// panel stays open, so one after another can be tried; a click elsewhere, its button again or its close button
-// closes it. It opens on the tab last shown.
+// panel stays open, so one after another can be tried; a click elsewhere, its button again, its close button
+// or Enter on a theme closes it. It opens on the tab last shown.
 
 import { on, emit, EVENTS } from './store.js';
 import { ICONS } from './ui.js';
@@ -10,6 +10,7 @@ import { SIDE } from './popups.js';
 import { WINDOW_EDGE } from './menutab.js';
 import { find, targetOf } from './dom.js';
 import { inEachDocument } from './windows.js';
+import { restoreFocus } from './panes.js';
 import { THEMES_TAB } from './themepickerthemes.js';
 import { BACKGROUND_TAB } from './themepickerbg.js';
 
@@ -100,9 +101,13 @@ panel.addEventListener('click', e => {
 panel.addEventListener('input', e => view.tab.input?.(targetOf(e)));
 // Taken here, a key goes no further: the app's own shortcuts don't see it too.
 panel.addEventListener('keydown', e => {
-  if (!view.tab.key?.(e)) return;
+  const settled = view.tab.enter?.(e) ?? false;
+  if (!settled && !view.tab.key?.(e)) return;
   e.preventDefault();
   e.stopPropagation();
+  if (!settled) return;
+  closeThemePicker();
+  restoreFocus();
 });
 on(EVENTS.settings, () => { if (!panel.hidden) view.tab.settingsChanged(); });
 addEventListener('resize', () => { if (!panel.hidden) place(); });
