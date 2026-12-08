@@ -8,7 +8,7 @@ await import(`${JS}/dock.js`);
 await import(`${JS}/stripbuttons.js`);
 const { state } = await import(`${JS}/store.js`);
 
-test('the dock\'s menu has the four edges, a line and Hide when not in use', () => {
+test('the dock\'s menu has the two places, the four edges and Hide when not in use', () => {
   closeMenus();
   state.settings.interface = { ...state.settings.interface, minimalButtons: 'dock' };
   wired('dock.js', 'div').dispatch('contextmenu', rightClick({}));
