@@ -98,9 +98,9 @@ body[data-sidebar="rail"] .side-rail { opacity: 1; pointer-events: auto; }
 .dc-pop { display: flex; flex-direction: column; width: 260px; max-height: calc(100vh - 64px); padding: 0 5px 5px; }
 .dc-pop[hidden] { display: none; }
 .dc-pop .bp-search { flex: none; margin: 6px 1px 4px; }
-.dc-head { display: flex; flex: none; align-items: center; justify-content: space-between; padding: 7px 8px 3px; color: var(--muted); font-size: var(--detail-size); font-weight: 500; }
+.dc-head { display: flex; flex: none; align-items: center; justify-content: space-between; padding: 7px 8px 3px; color: var(--faint); font-size: 10.5px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; }
 .dc-head[hidden] { display: none; }
-.dc-count { font-weight: 500; }
+.dc-count { font-weight: 500; letter-spacing: 0; }
 .dc-list { min-height: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--border-strong) transparent; }
 .dc-list[hidden] { display: none; }
 .dc-pinned { flex: 0 1 auto; min-height: 60px; max-height: 150px; }

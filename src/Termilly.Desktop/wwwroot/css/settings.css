@@ -299,9 +299,11 @@ body.workspaceless .crumb { visibility: hidden; }
 #profile-items { max-height: min(70vh, 560px); overflow-y: auto; }
 .menu-group {
   padding: 8px 10px 4px;
-  color: var(--muted);
-  font-size: var(--detail-size);
-  font-weight: 500;
+  color: var(--faint);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
 }
 
 .shell-item .chips { display: flex; flex: none; gap: 3px; }

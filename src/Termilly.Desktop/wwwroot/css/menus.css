@@ -135,7 +135,7 @@
   padding: 0 8px;
   border-radius: 7px;
   outline: none;
-  font-size: var(--title-size);
+  font-size: 13px;
   text-align: left;
   white-space: nowrap;
 }
@@ -170,12 +170,12 @@
 /* A row with a line under its label (MenuItem.detail): as tall as its text, up to two lines of detail. */
 .menu-row.two-line { align-items: flex-start; height: auto; min-height: 30px; padding-top: 6px; padding-bottom: 6px; white-space: normal; }
 .menu-name { display: block; }
-.menu-detail { display: -webkit-box; margin-top: 1px; overflow: hidden; color: var(--muted); font-size: var(--detail-size); line-height: 1.45; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.menu-detail { display: -webkit-box; margin-top: 1px; overflow: hidden; color: var(--muted); font-size: 11.5px; line-height: 1.45; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 :root[data-menu-pick="solid"] .menu-row.picked .menu-detail { color: var(--on-accent); opacity: 0.75; }
 .menu-hint { display: flex; gap: 3px; margin-left: 18px; color: var(--faint); }
 .menu-hint svg { width: 12px; height: 12px; stroke-width: 1; }
 .menu-hint .pick-tick { color: var(--accent); }
-.menu-current { color: var(--faint); font-size: var(--detail-size); }
+.menu-current { color: var(--faint); font-size: 11.5px; }
 .menu-separator { height: 1px; margin: 5px 4px; background: var(--border); }
 .ws-swatch { width: 11px; height: 11px; border-radius: 3px; }
 
@@ -194,7 +194,7 @@
   text-align: left;
 }
 .tp-row:hover { background: var(--hover); }
-.tp-count { margin-left: auto; color: var(--faint); font-size: var(--detail-size); }
+.tp-count { margin-left: auto; color: var(--faint); font-size: 11.5px; }
 .tp-create { color: var(--text); }
 .tp-sep { height: 1px; margin: 5px 4px; background: var(--border); }
 .tp-empty { padding: 8px; color: var(--faint); }
