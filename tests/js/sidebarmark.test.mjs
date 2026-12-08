@@ -39,10 +39,17 @@ test('the open workspace has the softer mark until another is picked, which show
   }
 });
 
-test('Settings offers every workspace highlight, and each has its look, Normal only the bolder name all of them have', () => {
+test('Settings offers every workspace highlight, and each has its look, Normal none of its own', () => {
   const offered = LAYOUT.html().split('data-setting="interface.workspaceMark"')[1].split('</span>')[0];
   assert.deepEqual([...offered.matchAll(/data-value="([a-z]+)"/g)].map(m => m[1]), [...SETTING_VALUES.workspaceMark.all]);
   assert.ok(offered.includes('Normal'));
   for (const mark of SETTING_VALUES.workspaceMark.all) assert.equal(css.includes(`[data-workspace-mark="${mark}"]`), mark !== 'normal', mark);
-  assert.ok(css.includes('.ws-row.active { color: var(--text-strong); font-weight: 500; }'));
+});
+
+test('a workspace’s name is never brighter than its computer’s, and bolder only with news', async () => {
+  const sidebar = await readFile(new URL(`${root}css/sidebar.css`, import.meta.url), 'utf8');
+  const rule = (/** @type {string} */ selector) => sidebar.split(`\n${selector} {`)[1].split('}')[0];
+  for (const selector of ['.ws-row', '.mc-row']) assert.match(rule(selector), /[^-]color: var\(--text\);/, selector);
+  assert.equal(rule('.ws-row.unread .ws-name').trim(), 'font-weight: 500;');
+  assert.ok(!css.includes('.ws-row.active { color'));
 });
