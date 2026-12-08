@@ -16,7 +16,7 @@ import { setFocusRestorer } from './popups.js';
 import { setKeyHandler, scheduleFit, clearActivity, keptRunning, holdOpening, openHeld } from './terminals.js';
 import { consoleDefaults } from './consolecolors.js';
 import {
-  newTab, closeTab, focusedTab, splitFocused, moveFocus, renderAll, switchWorkspace, restoreFocus, noteOutput, agentReported,
+  newTab, closeTab, focusedTab, splitFocused, moveFocus, renderAll, switchWorkspace, restoreFocus, noteOutput,
   cycleGroupTab, moveAllToTabs, reopenWindows, setAsideTab, DIRECTION,
 } from './panes.js';
 import { initSidebar, toggleSidebar } from './sidebar.js';
@@ -111,6 +111,7 @@ import { openNewWorkspace } from './newworkspace.js';
 import { remoteGit } from './remotehost.js';
 import { AGENT_KIND, AGENT_STATE, MENU_COMMAND, SETTING_VALUES, WINDOW_ACTION } from './constants.js';
 import { recordReport } from './agentturns.js';
+import { agentReported } from './agentstatus.js';
 import { inEachDocument } from './windows.js';
 import { rememberSession, recordPrompt } from './myprompts.js';
 import './tooltips.js';

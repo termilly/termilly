@@ -61,19 +61,24 @@ public sealed class AgentDefinitionsTests
         Assert.Empty(copilot.Starter.Variables(Launch));
     }
 
-    /// <summary>OpenCode takes the terminal's colours, unless the user picked a theme or Termilly can't tell.</summary>
+    private const string Colours = "\"theme\":{\"name\":\"system\"}";
+    private const string OneSession = "\"tabs\":{\"mode\":\"off\"}";
+
+    /// <summary>OpenCode takes the terminal's colours and one session a terminal, except for what the user set or Termilly can't tell.</summary>
     [Theory]
-    [InlineData(null, true)]
-    [InlineData("{}", true)]
-    [InlineData("""{ "mouse": false, }""", true)]
-    [InlineData("""{ /* mine */ "theme": { "name": "nord" } }""", false)]
-    [InlineData("not json", false)]
-    public void OpenCode_gets_the_terminals_colours_unless_the_user_has_a_theme(string? file, bool system)
+    [InlineData(null, $"{{{Colours},{OneSession}}}")]
+    [InlineData("{}", $"{{{Colours},{OneSession}}}")]
+    [InlineData("""{ "mouse": false, }""", $"{{{Colours},{OneSession}}}")]
+    [InlineData("""{ /* mine */ "theme": { "name": "nord" } }""", $"{{{OneSession}}}")]
+    [InlineData("""{ "tabs": { "mode": "on" } }""", $"{{{Colours}}}")]
+    [InlineData("""{ "theme": {}, "tabs": {} }""", null)]
+    [InlineData("not json", null)]
+    public void OpenCode_gets_the_terminals_colours_and_no_tabs_unless_the_user_set_them(string? file, string? settings)
     {
         var asked = "";
         var starter = new OpenCodeStarter(name => name == "XDG_CONFIG_HOME" ? "config" : null, path => { asked = path; return file; });
         Assert.Empty(starter.Arguments(Launch));
-        Assert.Equal(system ? """{"theme":{"name":"system"}}""" : null, starter.Variables(Launch).GetValueOrDefault("OPENCODE_CLI_CONFIG_CONTENT"));
+        Assert.Equal(settings, starter.Variables(Launch).GetValueOrDefault("OPENCODE_CLI_CONFIG_CONTENT"));
         Assert.Equal(Path.Combine("config", "opencode", "cli.json"), asked);
     }
 

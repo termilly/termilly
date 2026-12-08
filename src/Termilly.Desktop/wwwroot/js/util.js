@@ -98,3 +98,11 @@ export function linesOf(text) {
     return { line, from };
   });
 }
+
+/**
+ * The text (UTF-8) in base64, with or without its padding; null when it isn't base64.
+ * @param {string} encoded
+ */
+export function textOfBase64(encoded) {
+  try { return new TextDecoder().decode(Uint8Array.from(atob(encoded), c => c.charCodeAt(0))); } catch { return null; }
+}

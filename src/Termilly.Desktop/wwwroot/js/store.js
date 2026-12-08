@@ -608,12 +608,15 @@ export const isAway = tab => !!tab && (!!tab.detached || !!tab.setAside);
  */
 export const firstShown = ws => tabsOf(ws).find(t => !t.setAside);
 
+/** Where a running agent's reports come from. @type {Set<string | undefined>} */
+const REPORTING = new Set([AGENT_SOURCE.hooks, AGENT_SOURCE.poll, AGENT_SOURCE.program]);
+
 /**
- * Whether an agent runs in this terminal now (Claude Code or Codex, tab.agent.kind): its hooks or the `claude agents`
- * poll reported it, and it hasn't exited (an exit clears tab.agent). Output alerts set tab.agent too, with source "alert"; those don't count.
+ * Whether an agent runs in this terminal now (tab.agent.kind): its hooks, the `claude agents` poll or the agent itself
+ * (agentstatus.js) reported it, and it hasn't exited (an exit clears tab.agent). Output alerts set tab.agent too, with source "alert"; those don't count.
  * @param {Tab | null | undefined} tab
  */
-export const runsClaude = tab => tab?.agent?.source === AGENT_SOURCE.hooks || tab?.agent?.source === AGENT_SOURCE.poll;
+export const runsClaude = tab => REPORTING.has(tab?.agent?.source);
 
 /**
  * The agent running in a terminal (one of AGENT_KIND), or null: what its hooks say, or else the program the host sees

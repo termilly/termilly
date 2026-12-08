@@ -1,0 +1,128 @@
+// Tests for programstatus.js and agentstatus.js: the reports (OSC 7501) OpenCode 2.4.6 and GitHub Copilot 1.0.122 sent through
+// Termilly's pseudo console, recorded against a stand-in model, and what a terminal makes of them.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import './domstub.mjs';
+
+const { readProgramStatus } = await import('../../src/Termilly.Desktop/wwwroot/js/programstatus.js');
+const { programReported, programLeft } = await import('../../src/Termilly.Desktop/wwwroot/js/agentstatus.js');
+const { runsClaude, runningAgent, activityOf, on, EVENTS } = await import('../../src/Termilly.Desktop/wwwroot/js/store.js');
+
+const base64 = (/** @type {string} */ text) => Buffer.from(text).toString('base64');
+const TITLE = `title=${base64('Fix the login page')}`;
+const SESSION = 'id=ses_da91c0aefffeiktdkq2EuK5WKh';
+
+/** OpenCode: start, a prompt, a permission asked and given, the end of the turn. */
+const OPENCODE_TURN = [
+  'state=idle:app=opencode', `state=working:app=opencode:${TITLE}`, `state=working:${SESSION}:app=opencode:${TITLE}`,
+  `state=blocked:kind=permission:app=opencode:${TITLE}:msg=${base64('Permission needs input')}`,
+  `state=blocked:${SESSION}:kind=permission:app=opencode:${TITLE}:msg=${base64('Permission needs input')}`,
+  `state=working:app=opencode:${TITLE}`, `state=working:${SESSION}:app=opencode:${TITLE}`,
+  `state=clear:${SESSION}`, 'state=idle:app=opencode',
+];
+/** Copilot: the same. */
+const COPILOT_TURN = [
+  'state=idle:app=copilot', 'state=working:app=copilot', 'state=blocked:app=copilot:kind=permission', 'state=working:app=copilot', 'state=done:app=copilot',
+];
+
+const terminal = (agent = null) => /** @type {any} */ ({ id: 't', agent, shellMarks: true });
+/** The states a terminal goes through, as each report comes in. */
+const states = (tab, reports) => reports.map(r => { programReported(tab, r); return tab.agent?.state ?? null; });
+
+test('a report is read by its keys, in any order, with unknown and malformed ones left out', () => {
+  assert.deepEqual(readProgramStatus(`app=opencode:new=1:state=blocked:kind=question:Bad=2:nothing:${TITLE}:msg=${base64('Größe?').replace(/=+$/, '')}`),
+    { state: 'blocked', id: null, app: 'opencode', message: 'Größe?' });
+  assert.equal(readProgramStatus('state=idle:state=working')?.state, 'working', 'the last one wins');
+  assert.equal(readProgramStatus('state=working:id=build/test')?.id, 'build/test');
+  assert.equal(readProgramStatus('state=working:app=a b')?.app, null);
+});
+
+test('a report that breaks the rules is left out whole', () => {
+  for (const bad of ['?', '', 'app=opencode', 'state=sleeping', 'state=working:id=', 'state=working:id=a//b', `state=working:id=${'a'.repeat(33)}`,
+    `state=working:id=${Array(9).fill('a').join('/')}`, 'state=working:msg=a', `state=working:msg=${base64('two\nlines')}`, `state=working:title=${base64('\x9b')}`,
+    `state=working:msg=${'A'.repeat(2736)}`, `state=working:title=${'A'.repeat(260)}`, `state=working:${'k'.repeat(17)}=1`, `state=working:x=${'A'.repeat(4096)}`]) {
+    assert.equal(readProgramStatus(bad), null, bad.slice(0, 60));
+  }
+});
+
+test('OpenCode works, asks, works and is done: it says idle after work, never done', () => {
+  const tab = terminal();
+  assert.deepEqual(states(tab, OPENCODE_TURN), ['idle', 'working', 'working', 'needs-input', 'needs-input', 'working', 'working', 'working', 'done']);
+  assert.equal(tab.agentTurns, 1, 'one turn, with the permission in it');
+  assert.equal(runningAgent(tab), 'opencode');
+  assert.equal(activityOf(tab)?.title, 'OpenCode finished: your turn');
+});
+
+test('Copilot works, asks, works and is done', () => {
+  const tab = terminal();
+  assert.deepEqual(states(tab, COPILOT_TURN), ['idle', 'working', 'needs-input', 'working', 'done']);
+  assert.equal(tab.agentTurns, 1);
+  assert.deepEqual(states(tab, ['state=working:app=copilot', 'state=idle:app=copilot']), ['working', 'idle'], 'a refused tool ends its turn with no news');
+  assert.deepEqual(states(tab, ['state=working:app=copilot', 'state=error:app=copilot']), ['working', 'error']);
+  assert.equal(tab.agentTurns, 3);
+});
+
+test('the same state said again is no news', () => {
+  const tab = terminal();
+  let told = 0;
+  on(EVENTS.agent, t => { if (t === tab) told++; });
+  states(tab, ['state=working:app=copilot', 'state=done:app=copilot', 'state=done:app=copilot']);
+  assert.equal(told, 2);
+  tab.agent.state = 'idle'; // the user has seen it
+  states(tab, ['state=done:app=copilot']);
+  assert.equal(tab.agent.state, 'idle');
+});
+
+test('an agent with hooks keeps its own state, and other programs have none', () => {
+  for (const source of ['hooks', 'poll']) {
+    const agent = { state: 'working', source, kind: 'claude', at: 1 };
+    const tab = terminal(agent);
+    states(tab, [...COPILOT_TURN, 'state=clear']);
+    assert.equal(tab.agent, agent);
+    programLeft(tab);
+    assert.equal(tab.agent, agent);
+  }
+  for (const app of ['app=claude-code', 'app=claude', 'app=codex', 'app=terraform', 'app=constructor', 'kind=permission']) {
+    const tab = terminal();
+    states(tab, [`state=blocked:${app}`]);
+    assert.equal(tab.agent, null, app);
+    assert.equal(tab.agentReports, undefined, app);
+  }
+});
+
+test('an agent whose leaving nothing would show has no state', () => {
+  const tab = terminal();
+  tab.shellMarks = false;
+  assert.deepEqual(states(tab, ['state=working:app=copilot']), [null]);
+  assert.deepEqual(states(tab, ['state=working:app=opencode', 'state=clear']), ['working', null], 'OpenCode says so itself');
+  tab.interactive = 'copilot.exe';
+  assert.deepEqual(states(tab, ['state=working:app=copilot']), ['working']);
+});
+
+test('its first report takes back the dot its start drew', () => {
+  const tab = terminal();
+  tab.attention = true;
+  states(tab, ['state=idle:app=copilot']);
+  assert.equal(tab.attention, false);
+  tab.attention = true;
+  states(tab, ['state=working:app=copilot']);
+  assert.equal(tab.attention, true);
+});
+
+test('old output shown again reports nothing', () => {
+  const tab = terminal();
+  tab.replaying = true;
+  states(tab, COPILOT_TURN);
+  assert.equal(tab.agent, null);
+});
+
+test('the state goes when the agent clears it, or leaves', () => {
+  const tab = terminal();
+  states(tab, ['state=working:app=opencode', 'state=clear']);
+  assert.equal(tab.agent, null);
+  states(tab, ['state=working:app=copilot']);
+  assert.equal(runsClaude(tab), true);
+  programLeft(tab);
+  assert.equal(tab.agent, null);
+  assert.equal(runsClaude(tab), false);
+});

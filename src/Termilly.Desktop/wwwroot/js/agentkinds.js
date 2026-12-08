@@ -14,6 +14,10 @@ import { MINUTE_MS } from './util.js';
  * @property {boolean} cacheWritten whether its figures say what went into the cache
  * @property {string} turns what its figures count: Replies
  *
+ * @typedef {object} AgentStatusKind what it tells its terminal of its state (agentstatus.js)
+ * @property {boolean} idleEndsTurn whether it says idle when its turn is over, never done
+ * @property {boolean} saysExit whether it takes its state back as it exits
+ *
  * @typedef {object} AgentLimitsKind its plan's 5-hour and weekly limits
  * @property {string} command its own command that shows them
  * @property {number} maxAgeMs how old they may get before they're asked for again
@@ -35,6 +39,8 @@ import { MINUTE_MS } from './util.js';
  *   whose hooks don't report its start: until that line shows, a line typed into it can be lost
  * @property {boolean} enterAfterQuiet whether Enter typed after a text must wait for its screen to settle: Codex takes
  *   fast typing for a paste, and an Enter arriving while a long one is still going in becomes a new line in it
+ * @property {{ keys: string[], name: string }} interrupt what stops it while it works, typed one key at a time
+ * @property {AgentStatusKind | null} status null for one whose hooks report instead
  * @property {AgentUsageKind | null} usage
  * @property {AgentLimitsKind | null} limits
  * @property {boolean} compact whether its sessions can be read for the Compact and Minimal views (the host's AgentSessions)
@@ -46,9 +52,16 @@ import { MINUTE_MS } from './util.js';
  * @property {boolean} takesPrompt whether its command starts a session on a prompt given as its argument (To do's Implement)
  */
 
+/** The keys that interrupt an agent where it is, and what they're called. */
+const INTERRUPT = Object.freeze({
+  esc: { keys: ['\x1b'], name: 'Esc' },
+  escTwice: { keys: ['\x1b', '\x1b'], name: 'Esc twice' },
+  ctrlC: { keys: ['\x03'], name: 'Ctrl+C' },
+});
+
 /** What an agent has when nothing more is written for it: its badge and its name. */
 const BASICS = Object.freeze({
-  resume: null, exit: null, hookAtStart: false, inputMark: null, enterAfterQuiet: false,
+  resume: null, exit: null, hookAtStart: false, inputMark: null, enterAfterQuiet: false, interrupt: INTERRUPT.esc, status: null,
   usage: null, limits: null, compact: false, suggestsPrompts: false, reprintsOnResize: false, setsColors: false, unattended: false, asksUnattended: false, takesPrompt: false,
 });
 
@@ -57,6 +70,7 @@ export const AGENTS = Object.freeze({
   [AGENT_KIND.claude]: {
     name: AGENT_KIND.claudeName, short: 'Claude', icon: PROFILE_ICON.claude, program: AGENT_KIND.claude,
     resume: session => `claude --resume ${session}`, exit: '/exit', hookAtStart: true, inputMark: null, enterAfterQuiet: false,
+    interrupt: INTERRUPT.esc, status: null,
     usage: { setting: 'claudeUsage', statusLine: true, cacheWritten: true, turns: 'Replies' },
     // A refresh takes a tiny Haiku prompt, so not often.
     limits: { command: '/usage', maxAgeMs: 15 * MINUTE_MS, byAccount: true, plans: 'Pro and Max plans' },
@@ -65,12 +79,19 @@ export const AGENTS = Object.freeze({
   [AGENT_KIND.codex]: {
     name: AGENT_KIND.codexName, short: AGENT_KIND.codexName, icon: PROFILE_ICON.codex, program: AGENT_KIND.codex,
     resume: session => `codex resume ${session}`, exit: '/exit', hookAtStart: false, inputMark: '\u203a', enterAfterQuiet: true,
+    interrupt: INTERRUPT.esc, status: null,
     usage: { setting: 'codexUsage', statusLine: false, cacheWritten: false, turns: 'Requests' },
     limits: { command: '/status', maxAgeMs: 5 * MINUTE_MS, byAccount: false, plans: '' },
     compact: true, suggestsPrompts: false, reprintsOnResize: false, setsColors: false, unattended: true, asksUnattended: false, takesPrompt: true,
   },
-  [AGENT_KIND.copilot]: { ...BASICS, name: AGENT_KIND.copilotName, short: 'Copilot', icon: PROFILE_ICON.copilot, program: AGENT_KIND.copilot, setsColors: true },
-  [AGENT_KIND.openCode]: { ...BASICS, name: AGENT_KIND.openCodeName, short: AGENT_KIND.openCodeName, icon: PROFILE_ICON.openCode, program: AGENT_KIND.openCode },
+  [AGENT_KIND.copilot]: {
+    ...BASICS, name: AGENT_KIND.copilotName, short: 'Copilot', icon: PROFILE_ICON.copilot, program: AGENT_KIND.copilot,
+    setsColors: true, interrupt: INTERRUPT.ctrlC, status: { idleEndsTurn: false, saysExit: false },
+  },
+  [AGENT_KIND.openCode]: {
+    ...BASICS, name: AGENT_KIND.openCodeName, short: AGENT_KIND.openCodeName, icon: PROFILE_ICON.openCode, program: AGENT_KIND.openCode,
+    interrupt: INTERRUPT.escTwice, status: { idleEndsTurn: true, saysExit: true },
+  },
 });
 
 /**

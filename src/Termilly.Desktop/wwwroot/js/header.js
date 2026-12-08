@@ -12,7 +12,7 @@ import { notesFor, noteTitle, firstLine, editHostNote, NOTE_KIND } from './notes
 import { openTodo, markedList, tabHover, terminalList, workspaceList } from './todo.js';
 import { environmentOf, ENV_CLASS, ENV_COLOR } from './environments.js';
 import { isLogging, openLogMenu, logFile } from './logging.js';
-import { isAgentWorking, stopAgent } from './agentline.js';
+import { isAgentWorking, stopAgent, stopTitle } from './agentline.js';
 import { accessMarkText } from './together.js';
 import { isRecording, toggleRecording, recordingFile } from './replay.js';
 import { closeByHand } from './closeterminal.js';
@@ -124,6 +124,7 @@ export function updateHeader(tab) {
   if (name) name.textContent = shownName(tab);
   find(header, '.pane-tags').innerHTML = tab.tags.map(t => tagChipHtml(t)).join('');
   find(header, STOP_BUTTON).hidden = !isAgentWorking(tab);
+  find(header, STOP_BUTTON).title = stopTitle(tab);
   find(header, PROMPTS_BUTTON).hidden = !hasPrompts(tab);
   updateSwitch(tab);
   showChips(tab, header);

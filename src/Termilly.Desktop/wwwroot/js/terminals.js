@@ -39,7 +39,9 @@ import { wireGpu, dropGpu, applyGpu } from './gpu.js';
 import { wireLineInfo, resetLineInfo } from './lineinfo.js';
 import { wireScrollToEnd } from './scrolltoend.js';
 import { systemClipboard } from './sysclipboard.js';
+import { textOfBase64 } from './util.js';
 import { wireAgentColors } from './agentcolors.js';
+import { programReported, programLeft } from './agentstatus.js';
 
 /**
  * A theme plugin's terminal colours (state.pluginThemes).
@@ -251,6 +253,8 @@ const OSC = Object.freeze({
   notify: 777,
   /** iTerm2's: images, and Claude Code's hooks on a server (TermillyHook=). */
   iterm: 1337,
+  /** What a program is doing (programstatus.js). */
+  programStatus: 7501,
 });
 
 /** The option of a command mark (133;C) that carries its line, percent-encoded. */
@@ -508,6 +512,12 @@ function wireNotifications(tab, term) {
     alert(kittyNotification(data));
     return true;
   });
+  // Its question (`?`: is this understood?) isn't answered: these agents report without it, and Claude Code, told yes,
+  // would stop marking its title.
+  term.parser.registerOscHandler(OSC.programStatus, (/** @type {string} */ data) => {
+    programReported(tab, data);
+    return true;
+  });
   term.onBell(() => {
     // Shells ring for typing (Tab with nothing to complete, Backspace at the start), and someone looking at the
     // terminal hears it anyway: only a bell nobody caused or saw is news.
@@ -533,7 +543,8 @@ function progressReported(tab, progressState, percent) {
   tab.progress = progressState ? { state: progressState, percent: Math.min(MAX_PERCENT, percent) } : null;
   // Claude Code clears its progress whenever it stops working, including when a prompt is denied or a turn
   // interrupted, which no hook reports. Stop (done) may come just before or after this.
-  if (!progressState && tab.agent?.state === AGENT_STATE.working) tab.agent.state = AGENT_STATE.idle;
+  // An agent that speaks for itself (Copilot sends both) says when it stops.
+  if (!progressState && tab.agent?.state === AGENT_STATE.working && tab.agent.source !== AGENT_SOURCE.program) tab.agent.state = AGENT_STATE.idle;
   activityChanged(tab, before !== progressState);
   return true;
 }
@@ -684,6 +695,8 @@ onHost(HOST.busy, m => {
   if (tab.start?.resumeSession && tab.start.done && agentOfProgram(interactiveBefore) && !agentOfProgram(tab.interactive)) {
     tab.start.resumeSession = null;
   }
+  // An agent that spoke for itself and is gone (Copilot says nothing as it exits; one that crashed can't).
+  if (!tab.busy && tab.agent && agentOfProgram(interactiveBefore) === tab.agent.kind && agentOfProgram(tab.interactive) !== tab.agent.kind) programLeft(tab);
   if (tab.busy !== before || tab.interactive !== interactiveBefore) activityChanged(tab, !before !== !tab.busy || !interactiveBefore !== !tab.interactive);
 });
 
@@ -841,13 +854,13 @@ function endCommand(tab) {
 
 /**
  * Something in the terminal asked for attention: a notification sequence or a bell. For agents without hooks
- * (Codex, Gemini CLI, any script) that's the only sign they're waiting. Where hooks report, they already said more,
+ * (Codex, Gemini CLI, any script) that's the only sign they're waiting. Where hooks or the agent itself report, they already said more,
  * so these are ignored there.
  * @param {Tab} tab
  * @param {string} message
  */
 export function agentAlert(tab, message) {
-  if (tab.agent?.source === AGENT_SOURCE.hooks) return;
+  if (tab.agent?.source === AGENT_SOURCE.hooks || tab.agent?.source === AGENT_SOURCE.program) return;
   const text = String(message).replace(/[\x00-\x1f\x7f]/g, ' ').trim().slice(0, MAX_ALERT_CHARS);
   tab.agent = { ...tab.agent, state: AGENT_STATE.attention, source: tab.agent?.source ?? AGENT_SOURCE.alert, message: text || null, at: Date.now() };
   agentChanged(tab);
@@ -866,7 +879,7 @@ function kittyNotification(data) {
   const meta = split < 0 ? '' : data.slice(0, split);
   const payload = split < 0 ? data : data.slice(split + 1);
   if (!/(^|:)e=1(:|$)/.test(meta)) return payload;
-  try { return new TextDecoder().decode(Uint8Array.from(atob(payload), c => c.charCodeAt(0))); } catch { return ''; }
+  return textOfBase64(payload) ?? '';
 }
 
 /** Most an OSC 52 copy may carry (base64 characters, about 750 KB of text): more is ignored. */
@@ -880,7 +893,7 @@ function clipboardWrite(data) {
   const split = data.indexOf(';');
   const encoded = split < 0 ? '' : data.slice(split + 1);
   if (!encoded || encoded === '?' || encoded.length > CLIPBOARD_LIMIT) return null;
-  try { return new TextDecoder().decode(Uint8Array.from(atob(encoded), c => c.charCodeAt(0))); } catch { return null; }
+  return textOfBase64(encoded);
 }
 
 /**
@@ -978,6 +991,7 @@ function shellMark(tab, data) {
   if (mark === 'A' && tab.start?.command) setTimeout(() => runPendingCommand(tab), AT_PROMPT_MS);
   if (mark === 'A' || mark === 'D') {
     tab.shellMarks = true;
+    programLeft(tab); // back at the shell: an agent that spoke for itself is gone
     if (mark === 'D') {
       const code = data.split(';')[1];
       commandEnded(tab, code === undefined || code === '' ? null : Number(code));

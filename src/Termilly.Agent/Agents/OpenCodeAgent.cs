@@ -3,8 +3,10 @@ using System.Text.Json;
 namespace Termilly.Agent;
 
 /// <summary>
-/// What OpenCode gets: its "system" theme, which draws on the terminal's own background with its colours, for this run
-/// only. Not when the user picked a theme themselves, in OpenCode's config or in the same variable.
+/// What OpenCode gets, for this run only: its "system" theme, which draws on the terminal's own background with its
+/// colours, and no tabs of its own. With them, terminals in one folder share their sessions and each reports the others'
+/// state as its own; OpenCode leaves them out by itself in other apps of many terminals. What the user set themselves, in
+/// OpenCode's config or in the same variable, stays.
 /// </summary>
 /// <param name="variable">Reads an environment variable.</param>
 /// <param name="read">Reads a file; null when there's none.</param>
@@ -12,14 +14,14 @@ internal sealed class OpenCodeStarter(Func<string, string?> variable, Func<strin
 {
     /// <summary>OpenCode's variable for settings of its interface, which go over those in its file.</summary>
     internal const string Settings = "OPENCODE_CLI_CONFIG_CONTENT";
-    internal const string SystemTheme = """{"theme":{"name":"system"}}""";
 
     /// <summary>Where OpenCode keeps its config: its own variable, else the XDG folder, on every system.</summary>
     internal const string ConfigFolder = "OPENCODE_CONFIG_DIR";
     internal const string XdgConfig = "XDG_CONFIG_HOME";
     private const string DefaultConfig = ".config";
     private const string InterfaceFile = "cli.json";
-    private const string ThemeKey = "theme";
+    /// <summary>What Termilly sets: each only when the user's file doesn't have it.</summary>
+    private static readonly (string Key, string Value)[] Ours = [("theme", """{"name":"system"}"""), ("tabs", """{"mode":"off"}""")];
 
     private static readonly JsonDocumentOptions Jsonc = new() { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true };
 
@@ -29,24 +31,30 @@ internal sealed class OpenCodeStarter(Func<string, string?> variable, Func<strin
     public IReadOnlyList<string> Arguments(AgentLaunch launch) => [];
 
     public IReadOnlyDictionary<string, string> Variables(AgentLaunch launch) =>
-        string.IsNullOrEmpty(variable(Settings)) && !HasOwnTheme() ? new Dictionary<string, string> { [Settings] = SystemTheme } : [];
+        string.IsNullOrEmpty(variable(Settings)) && Missing() is { Count: > 0 } missing
+            ? new Dictionary<string, string> { [Settings] = $"{{{string.Join(',', missing)}}}" }
+            : [];
 
-    private bool HasOwnTheme()
+    /// <summary>The settings of ours the user's file leaves open, as JSON; none when it can't be read.</summary>
+    private List<string> Missing()
     {
         if (read(Path.Combine(Folder(), InterfaceFile)) is not { } text)
         {
-            return false;
+            return Json(_ => true);
         }
         try
         {
             using var settings = JsonDocument.Parse(text, Jsonc);
-            return settings.RootElement.ValueKind == JsonValueKind.Object && settings.RootElement.TryGetProperty(ThemeKey, out _);
+            return Json(key => settings.RootElement.ValueKind != JsonValueKind.Object || !settings.RootElement.TryGetProperty(key, out _));
         }
         catch (JsonException)
         {
-            return true; // can't tell: left as it is
+            return []; // can't tell: left as it is
         }
     }
+
+    private static List<string> Json(Func<string, bool> open) =>
+        [.. Ours.Where(s => open(s.Key)).Select(s => $"\"{s.Key}\":{s.Value}")];
 
     private string Folder()
     {

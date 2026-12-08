@@ -13,6 +13,8 @@ internal static class AgentSources
     public const string Poll = "poll";
     /// <summary>Set by the page, not an agent: an output alert or a trigger (AgentStates.Attention).</summary>
     public const string Alert = "alert";
+    /// <summary>Set by the page: what an agent without hooks tells its terminal itself (js/agentstatus.js).</summary>
+    public const string Program = "program";
 }
 
 internal static partial class FromPage

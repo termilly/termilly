@@ -334,6 +334,7 @@ export const AGENT_SOURCE = Object.freeze({
   hooks: 'hooks',
   poll: 'poll',
   alert: 'alert',
+  program: 'program',
 });
 
 /** C#: AgentStepKind (Messaging/Prompts.cs). */

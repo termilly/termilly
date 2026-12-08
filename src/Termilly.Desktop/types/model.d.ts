@@ -151,6 +151,8 @@ interface AgentInfo {
   state: string;
   /** One of AGENT_SOURCE. */
   source?: string;
+  /** What an agent that speaks for itself said last (PROGRAM_STATE, js/programstatus.js). */
+  reported?: string;
   event?: string | null;
   tool?: string | null;
   /** What the tool works on: a command, a file or a pattern (PreToolUse). */

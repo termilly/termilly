@@ -24,14 +24,18 @@ import { AGENT_STATE, AGENT_SOURCE, HOOK_EVENT } from './constants.js';
 /** The typings remembered by turn, at most (the latest ones). */
 const MAX_TYPINGS = 16;
 
+/** The states of a turn going on. @type {Set<string | null | undefined>} */
+const IN_TURN = new Set([AGENT_STATE.working, AGENT_STATE.needsInput]);
+
 /**
- * Whether an agent's report starts a turn: the prompt it took (its hooks' UserPromptSubmit), or, from the poll, which
- * has no events, starting to work.
+ * Whether an agent's report starts a turn: the prompt it took (its hooks' UserPromptSubmit), or, from the poll and an agent
+ * that speaks for itself, which have no events, starting to work. The latter goes on with its turn once it's answered.
  * @param {{ event?: string, source?: string, state?: string }} report
  * @param {string | null | undefined} before the state it was in
  */
 export const startsTurn = (report, before) => report.event === HOOK_EVENT.userPromptSubmit
-  || (report.source === AGENT_SOURCE.poll && report.state === AGENT_STATE.working && before !== AGENT_STATE.working);
+  || (report.source === AGENT_SOURCE.poll && report.state === AGENT_STATE.working && before !== AGENT_STATE.working)
+  || (report.source === AGENT_SOURCE.program && report.state === AGENT_STATE.working && !IN_TURN.has(before));
 
 /**
  * Counts an agent's report, before tab.agent takes it: the report, the turn it starts, and the answer it gives.
@@ -51,7 +55,7 @@ export function recordReport(tab, report) {
  * @param {string | null | undefined} state the agent's state now
  */
 export const typedBaseline = (turns, state) =>
-  (state === AGENT_STATE.working || state === AGENT_STATE.needsInput ? turns - 1 : turns);
+  (IN_TURN.has(state) ? turns - 1 : turns);
 
 /**
  * Notes, as text goes into the terminal, where its agent's turns and reports stood; returns the turn noted.
