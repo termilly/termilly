@@ -149,7 +149,7 @@
 .dialog-field[hidden] { display: none; }
 
 /* An agent's background tasks (js/backgroundtasks.js): rows under its terminal and a chip in its bar. */
-.task-stop { position: relative; display: none; flex: none; width: 14px; height: 14px; border-radius: 3px; background: color-mix(in srgb, var(--danger, #ff7b72) 18%, transparent); cursor: pointer; }
+.task-stop { position: relative; display: none; flex: none; width: 14px; height: 14px; margin-right: 1px; border-radius: 3px; background: color-mix(in srgb, var(--danger, #ff7b72) 18%, transparent); cursor: pointer; }
 .task-stop::after { content: ''; position: absolute; inset: 4px; border-radius: 1px; background: var(--danger, #ff7b72); }
 .task-stop:hover { background: color-mix(in srgb, var(--danger, #ff7b72) 35%, transparent); }
 .task-row:hover .task-stop, .task-note.failed + .task-stop { display: inline-block; }

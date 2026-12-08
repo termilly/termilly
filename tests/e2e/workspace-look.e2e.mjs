@@ -160,6 +160,25 @@ step('Highlight marks the terminal in four ways, and its workspace softer, by na
   }
 });
 
+step("a workspace's + is in line with the header's, with and without a scrollbar", async () => {
+  const offset = height => app.eval(async (t, height) => {
+    const list = t.$('#ws-list');
+    const plus = t.$('#sidebar .ws-new');
+    list.style.maxHeight = height;
+    plus.classList.add('open'); // shown as while its menu is open: the test has no pointer to hover with
+    const middle = el => { const r = el.getBoundingClientRect(); return (r.left + r.right) / 2; };
+    const seen = { scrolls: list.scrollHeight > list.clientHeight, off: Math.abs(middle(plus.querySelector('path')) - middle(t.$('#ws-add path'))) };
+    plus.classList.remove('open');
+    list.style.maxHeight = '';
+    return seen;
+  }, height);
+  for (const [height, scrolls] of /** @type {const} */ ([['', false], ['40px', true]])) {
+    const seen = await offset(height);
+    assert.equal(seen.scrolls, scrolls);
+    assert.ok(seen.off < 1, `${seen.off}px off`);
+  }
+});
+
 step("in Minimal the dock's dot beside the name goes with Colour dots", async () => {
   await setInterface({ layout: 'minimal', minimalButtons: 'dock' });
   await app.waitFor('.dock-ws-dot');
