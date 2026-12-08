@@ -1,9 +1,9 @@
 /* ---- Where you are in the sidebar (Settings › Appearance › Layout, js/workspacelook.js): the terminal or team run in
-   front is marked in one of four ways (data-sidebar-mark), and its workspace is a bit bolder, with the same mark softer,
-   its name in the accent colour, or neither (data-workspace-mark). With that row out of sight (the workspace
+   front is marked in one of four ways (data-sidebar-mark), its name and its workspace's medium, the workspace with the
+   same mark softer, its name in the accent colour, or neither (data-workspace-mark). With that row out of sight (the workspace
    folded, or with nothing in front) the workspace's own row has the whole mark. ---- */
 :is(.ws-row.active, .tab-row.focused) { color: var(--text-strong); }
-.ws-row.active { font-weight: 500; }
+:is(.ws-row.active :is(.ws-name, .mc-name), .tab-row.focused .name) { font-weight: 500; }
 :root[data-workspace-mark="name"] .ws-row.active :is(.ws-name, .mc-name) { color: var(--accent); }
 
 /* Terminal and Block: the accent's background. */
@@ -43,7 +43,6 @@
 :root[data-sidebar-mark="row"] .ws-flyout .tab-row.focused { background: var(--hover); }
 
 /* Bar: no background, a short accent bar before the name. */
-:root[data-sidebar-mark="bar"] :is(.ws-row.active, .tab-row.focused) { font-weight: 600; }
 :root[data-sidebar-mark="bar"] :is(.tab-row.focused, .ws-row.active) { position: relative; overflow: visible; }
 :root[data-sidebar-mark="bar"] :is(.tab-row.focused, .ws-item:not(:has(.tab-row.focused)) > .ws-row.active)::after,
 :root[data-workspace-mark="soft"][data-sidebar-mark="bar"] .ws-row.active::after {

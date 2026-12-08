@@ -98,9 +98,9 @@ body[data-sidebar="rail"] .side-rail { opacity: 1; pointer-events: auto; }
 .dc-pop { display: flex; flex-direction: column; width: 260px; max-height: calc(100vh - 64px); padding: 0 5px 5px; }
 .dc-pop[hidden] { display: none; }
 .dc-pop .bp-search { flex: none; margin: 6px 1px 4px; }
-.dc-head { display: flex; flex: none; align-items: center; justify-content: space-between; padding: 7px 8px 3px; color: var(--faint); font-size: 10.5px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; }
+.dc-head { display: flex; flex: none; align-items: center; justify-content: space-between; padding: 7px 8px 3px; color: var(--muted); font-size: var(--detail-size); font-weight: 500; }
 .dc-head[hidden] { display: none; }
-.dc-count { font-weight: 500; letter-spacing: 0; }
+.dc-count { font-weight: 400; }
 .dc-list { min-height: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--border-strong) transparent; }
 .dc-list[hidden] { display: none; }
 .dc-pinned { flex: 0 1 auto; min-height: 60px; max-height: 150px; }
@@ -166,14 +166,14 @@ body[data-sidebar="rail"] .side-rail { opacity: 1; pointer-events: auto; }
 
 /* The tree by computer (js/sidebar.js, js/remotepc.js): with a computer paired, This PC and each paired one hold their
    workspaces, under a row with the computer's kind (js/machines.js). An offline one is greyed, with nothing under it. */
-.mc-row { color: var(--text); font-weight: 600; }
+.mc-row { color: var(--text); font-weight: 500; }
 button:is(.mc-row, .mc-ws) { width: 100%; text-align: left; }
 .mc-name { min-width: 0; }
 .mc-icon { display: grid; flex: none; place-items: center; width: 16px; height: 16px; color: var(--muted); }
 .mc-icon svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1; }
-.mc-row.offline { color: var(--faint); font-weight: 500; }
+.mc-row.offline { color: var(--faint); }
 .mc-row.offline .ws-chev { visibility: hidden; }
-.mc-off { margin-left: auto; color: var(--faint); font-size: 11px; font-weight: 400; }
+.mc-off { margin-left: auto; color: var(--faint); font-size: var(--detail-size); font-weight: 400; }
 .mc-tree { margin-left: 19px; }
 .mc-item + .mc-item { margin-top: 6px; }
 /* Its + under the computers' icons, its text under their names. */
@@ -252,7 +252,7 @@ button:is(.mc-row, .mc-ws) { width: 100%; text-align: left; }
 /* New output, under the state's corner. */
 .rail-tile .attn { position: absolute; right: 2px; bottom: 3px; width: 5px; height: 5px; box-shadow: none; }
 /* Agent news nobody has looked at: bold in the sidebar, and bright letters in the rail. */
-.tab-row.unread .name { color: var(--text-strong); font-weight: 600; }
+.tab-row.unread .name { color: var(--text-strong); font-weight: 500; }
 /* The selected workspace's is bolder already (css/sidebarmark.css). */
 .ws-row.unread:not(.active) .ws-name { color: var(--text-strong); font-weight: 500; }
 .rail-add svg { width: 14px; height: 14px; stroke-width: 1.3; }
@@ -304,6 +304,6 @@ button:is(.mc-row, .mc-ws) { width: 100%; text-align: left; }
   transition: opacity 0.12s, transform 0.12s var(--ease);
 }
 .ws-flyout.show { opacity: 1; transform: none; pointer-events: auto; }
-.fly-head { display: flex; align-items: center; gap: 8px; padding: 6px 8px 8px; font-size: var(--title-size); font-weight: 600; }
+.fly-head { display: flex; align-items: center; gap: 8px; padding: 6px 8px 8px; font-size: var(--title-size); font-weight: 500; }
 .fly-key { display: flex; gap: 2px; margin-left: auto; font-weight: 400; }
 .fly-key kbd { min-width: 0; padding: 0 3px; font-size: 9.5px; }
