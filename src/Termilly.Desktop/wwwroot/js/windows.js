@@ -92,6 +92,16 @@ export const openDocuments = () => [document, ...[...open.values()]
   .filter(d => d.ready && !d.win.closed).map(d => d.win.document)];
 
 /**
+ * The document of the window in front, for the menu bar: the one with the focus. While none says it has it, the one the
+ * user was in last (hereDoc), unless it's out of sight (minimized): then the main page's.
+ */
+export function frontDoc() {
+  const last = hereDoc();
+  const inSight = [last, ...openDocuments()].filter(doc => !doc.hidden);
+  return inSight.find(doc => doc.hasFocus()) ?? (last.hidden ? document : last);
+}
+
+/**
  * Runs `install` on the main page's document and on each detached window's, now and as they open: listeners that
  * every window needs.
  * @param {(doc: Document) => void} install

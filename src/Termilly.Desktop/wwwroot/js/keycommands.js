@@ -98,6 +98,19 @@ const terminalToChange = keysIn => {
 const keyOnFocused = keysIn => terminalOfKey(keysIn) === focusedTab();
 
 /**
+ * Whether there's a terminal that Close and Rename would be for.
+ * @param {KeysIn} keysIn
+ */
+export const canChangeFrom = keysIn => !!terminalToChange(keysIn);
+
+/**
+ * Whether there's a terminal that a split would be beside. In an empty workspace there's none, though the split's keys
+ * open a terminal there.
+ * @param {KeysIn} keysIn
+ */
+export const canSplitFrom = keysIn => canChangeFrom(keysIn) && keyOnFocused(keysIn);
+
+/**
  * What runs a shortcut of the keymap by its id (keymap.js; its keys are Settings › Keyboard's), given where its keys
  * were pressed. One answering false doesn't apply now, and its keys go on to the shell. A shortcut for a terminal acts
  * on the one the key was pressed in.

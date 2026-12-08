@@ -58,6 +58,7 @@ import { openAgentRules } from './agentrules.js';
 import { toggleClips, initClips } from './clipboard.js';
 import { chordOf, commandOf, keyHint, KEY_ID } from './keymap.js';
 import { keyCommands, terminalInSight } from './keycommands.js';
+import { initMenuBar } from './menubar.js';
 import { openNewWorktree } from './worktree.js';
 import { openChangedFiles } from './changes.js';
 import { openSnippetsWindow, initSnippetsWindow } from './snippetswindow.js';
@@ -108,7 +109,7 @@ import { keysHtml } from './ui.js';
 import { updateSettings, DEFAULT_FONT_SIZE, DEFAULT_ZOOM, MIN_ZOOM, MAX_ZOOM, ZOOM_STEP } from './preferences.js';
 import { openNewWorkspace } from './newworkspace.js';
 import { remoteGit } from './remotehost.js';
-import { AGENT_KIND, AGENT_STATE, SETTING_VALUES, WINDOW_ACTION } from './constants.js';
+import { AGENT_KIND, AGENT_STATE, MENU_COMMAND, SETTING_VALUES, WINDOW_ACTION } from './constants.js';
 import { recordReport } from './agentturns.js';
 import { inEachDocument } from './windows.js';
 import { rememberSession, recordPrompt } from './myprompts.js';
@@ -326,6 +327,11 @@ const runKeyCommand = keyCommands({
   closeTerminal: closeIfAny, renameTerminal: renameIfAny, toggleBroadcast, jumpToPrompt, toggleHints, toggleScratch,
   toggleNotepad: toggleNotepadFromKeys, toggleTodo, toggleSchedules, toggleClips, toggleSnippetPick, toggleSuggestions,
   toggleFiles, openGit: openGitHere, selectAll: selectAllShown, changeShortcutOn, isPreviewOpen, closePreview, openAgentChanges,
+});
+initMenuBar(runKeyCommand, {
+  [MENU_COMMAND.fontLarger]: commands.fontLarger,
+  [MENU_COMMAND.fontSmaller]: commands.fontSmaller,
+  [MENU_COMMAND.fontReset]: commands.fontReset,
 });
 
 /**
