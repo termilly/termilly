@@ -199,6 +199,15 @@ public sealed class SettingsMigrationTests : IDisposable
     }
 
     [Theory]
+    [InlineData("""{ }""", SettingValues.SidebarMark.Terminal)]
+    [InlineData("""{ "sidebarMark": "block" }""", SettingValues.SidebarMark.Block)]
+    [InlineData("""{ "sidebarMark": "loud" }""", SettingValues.SidebarMark.Terminal)]
+    public void The_sidebar_marks_the_terminal_unless_another_highlight_is_picked(string saved, string mark)
+    {
+        Assert.Equal(mark, new AppSettings().WithGroup("interface", JsonElement.Parse(saved)).Interface.SidebarMark);
+    }
+
+    [Theory]
     [InlineData("""{ }""", SettingValues.FileIcons.Line)]
     [InlineData("""{ "fileIcons": "quiet" }""", SettingValues.FileIcons.Quiet)]
     [InlineData("""{ "fileIcons": "loud" }""", SettingValues.FileIcons.Line)]

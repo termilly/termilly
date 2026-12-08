@@ -165,8 +165,9 @@ const workspacesHtml = (pc, s) => s.workspaces.map(w => {
   const key = `${pc.id}/${w.id}`;
   const terms = s.terminals.filter(t => t.ws === w.id);
   const open = !folded.has(key);
-  return `<button class="ws-row mc-ws${open ? ' open' : ''}" data-pc-workspace="${escapeHtml(key)}" aria-expanded="${open}">${CHEV_HTML}<span class="ws-dot" style="background:${cssColor(w.color)}"></span>
-    <span class="mc-name">${escapeHtml(w.name)}</span></button>${open && terms.length ? `<div class="tab-tree">${terminalsHtml(pc, terms)}</div>` : ''}`;
+  const active = terms.some(t => inFront(pc, t.id));
+  return `<div class="ws-item"><button class="ws-row mc-ws${active ? ' active' : ''}${open ? ' open' : ''}" data-pc-workspace="${escapeHtml(key)}" aria-expanded="${open}">${CHEV_HTML}<span class="ws-dot" style="background:${cssColor(w.color)}"></span>
+    <span class="mc-name">${escapeHtml(w.name)}</span></button>${open && terms.length ? `<div class="tab-tree">${terminalsHtml(pc, terms)}</div>` : ''}</div>`;
 }).join('');
 
 /**

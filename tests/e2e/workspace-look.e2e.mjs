@@ -1,7 +1,7 @@
 // How workspaces look (Settings › Appearance › Layout, js/workspacelook.js): their colour (the sidebar's dots, the
 // title bar's, the collapsed sidebar's tiles, the swatches in menus, the Minimal dock's dot) and the sidebar's tree
-// lines, each switched off and on with its switch in Settings. Run with: npm run e2e (on Linux, under Xvfb).
-// Covers: js/workspacelook.js js/sidebar.js js/workspaces.js css/sidebar.css
+// lines, each switched off and on with its switch in Settings, and the four ways the sidebar marks where you are. Run with: npm run e2e (on Linux, under Xvfb).
+// Covers: js/workspacelook.js js/sidebar.js js/workspaces.js css/sidebar.css css/sidebarmark.css
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { startApp } from './harness.mjs';
@@ -108,6 +108,40 @@ step('Tree lines off takes only the lines away', async () => {
   assert.deepEqual({ sidebarDot: shown.sidebarDot, treeLine: shown.treeLine }, { sidebarDot: true, treeLine: false });
   assert.equal(await flip('treeLines'), true);
   assert.equal((await looks()).treeLine, true);
+});
+
+/** What the sidebar's open terminal and its workspace have as their mark. */
+const marks = () => app.eval(t => {
+  const look = el => {
+    if (!el) return null;
+    const view = el.ownerDocument.defaultView;
+    return { filled: view.getComputedStyle(el).backgroundColor !== 'rgba(0, 0, 0, 0)', after: view.getComputedStyle(el, '::after').content !== 'none' };
+  };
+  const row = t.$('#sidebar .ws-row.active');
+  return { terminal: look(t.$('#sidebar .tab-row.focused')), workspace: look(row), block: look(row.parentElement).filled };
+});
+
+step('Highlight marks the terminal in four ways, and its workspace once folded', async () => {
+  const none = { filled: false, after: false };
+  for (const [name, mark, block] of /** @type {const} */ ([['Full row', { filled: false, after: true }, false], ['Block', { filled: true, after: false }, true],
+    ['Bar', { filled: false, after: true }, false], ['Terminal', { filled: true, after: false }, false]])) {
+    await app.eval(async (t, name) => {
+      (await t.import('settings.js')).openSettings('appearance-layout');
+      const choice = t.$$('[data-setting="interface.sidebarMark"] button').find(b => b.textContent.trim() === name);
+      choice.click();
+      (await t.import('settings/page.js')).closeSettings();
+      await new Promise(r => setTimeout(r, 300));
+    }, name);
+    assert.deepEqual(await marks(), { terminal: mark, workspace: none, block }, name);
+    await app.screenshot(`highlight-${name.replace(' ', '-')}`);
+    const fold = () => app.eval(async t => {
+      t.$('#sidebar .ws-row.active .ws-chev').click();
+      await new Promise(r => setTimeout(r, 300));
+    });
+    await fold();
+    assert.deepEqual(await marks(), { terminal: null, workspace: mark, block: false }, `${name}, folded`);
+    await fold();
+  }
 });
 
 step("in Minimal the dock's dot beside the name goes with Colour dots", async () => {

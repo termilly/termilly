@@ -693,6 +693,14 @@ export const SETTING_VALUES = Object.freeze({
     default: 'line',
     all: Object.freeze(['line', 'hover']),
   }),
+  sidebarMark: Object.freeze({
+    terminal: 'terminal',
+    row: 'row',
+    block: 'block',
+    bar: 'bar',
+    default: 'terminal',
+    all: Object.freeze(['terminal', 'row', 'block', 'bar']),
+  }),
   menuPick: Object.freeze({
     check: 'check',
     soft: 'soft',

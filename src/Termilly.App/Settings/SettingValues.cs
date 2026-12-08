@@ -84,6 +84,20 @@ internal static partial class SettingValues
     }
 
     /// <summary>
+    /// How the sidebar marks the terminal you're in (css/sidebarmark.css): the accent's background on it, a row from edge to
+    /// edge with an accent bar, its whole workspace as a block, or only a short accent bar.
+    /// </summary>
+    public static class SidebarMark
+    {
+        public const string Terminal = "terminal";
+        public const string Row = "row";
+        public const string Block = "block";
+        public const string Bar = "bar";
+        public const string Default = Terminal;
+        public static readonly IReadOnlyList<string> All = [Terminal, Row, Block, Bar];
+    }
+
+    /// <summary>
     /// How a menu that picks one of several (a dropdown, the workspace list) marks the one chosen: a tick beside it, or a
     /// soft or solid accent background on it.
     /// </summary>

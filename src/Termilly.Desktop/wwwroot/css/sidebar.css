@@ -131,7 +131,6 @@ body[data-sidebar="rail"] .side-rail { opacity: 1; pointer-events: auto; }
   transition: background 0.12s, color 0.12s;
 }
 .ws-row:hover { background: var(--hover); color: var(--text); }
-.ws-row.active { background: var(--accent-fill); color: var(--text-strong); }
 .ws-chev { display: grid; flex: none; place-items: center; width: 18px; height: 18px; border-radius: 5px; color: var(--faint); transition: transform 0.15s; }
 .ws-chev:hover { background: var(--hover); color: var(--text); }
 .ws-chev svg { width: 11px; height: 11px; stroke-width: 1.7; }
@@ -175,7 +174,7 @@ button:is(.mc-row, .mc-ws) { width: 100%; text-align: left; }
   white-space: nowrap;
   transition: background 0.12s, color 0.12s;
 }
-.tab-row:hover, .tab-row.focused { background: var(--hover); color: var(--text); }
+.tab-row:hover { background: var(--hover); color: var(--text); }
 .tab-row .name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .tab-row .chips { display: flex; flex: none; align-items: center; gap: 3px; margin-left: auto; }
 /* All tags show while they fit; a narrow sidebar keeps the first tag and a "+N" that opens the full list. */
