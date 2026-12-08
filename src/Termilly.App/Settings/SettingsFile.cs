@@ -55,13 +55,22 @@ internal static class SettingsFile
 
     /// <summary>
     /// The defaults on a system. A Mac keeps the fonts it had before Geist and 13px became the defaults: the system's
-    /// own for the app, and 14px terminals. Workspaces start without colour dots and tree lines here rather than in
-    /// InterfaceSettings: a file saved before those settings existed has no value for them, and keeps them on.
+    /// own for the app, and 14px terminals. Workspaces start without colour dots and tree lines, and with the full row
+    /// highlighted, here rather than in InterfaceSettings: a file saved before those settings existed has no value for
+    /// them, and keeps the dots and lines on and the highlight on the terminal.
     /// </summary>
     internal static AppSettings DefaultsFor(bool mac)
     {
         var plain = new AppSettings().Normalize();
-        var defaults = plain with { Interface = plain.Interface with { WorkspaceDots = false, TreeLines = false } };
+        var defaults = plain with
+        {
+            Interface = plain.Interface with
+            {
+                WorkspaceDots = false,
+                TreeLines = false,
+                SidebarMark = SettingValues.SidebarMark.Row,
+            },
+        };
         return mac
             ? defaults with
             {

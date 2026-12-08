@@ -34,6 +34,15 @@ public sealed class DefaultWorkspaceLookTests : IDisposable
     }
 
     [Fact]
+    public void A_new_installation_highlights_the_full_row_and_a_file_from_before_the_setting_the_terminal()
+    {
+        Assert.Equal(SettingValues.SidebarMark.Row, SettingsFile.Load(SettingsPath).Interface.SidebarMark);
+
+        File.WriteAllText(SettingsPath, """{ "version": 2, "interface": { "layout": "normal" } }""");
+        Assert.Equal(SettingValues.SidebarMark.Terminal, SettingsFile.Load(SettingsPath).Interface.SidebarMark);
+    }
+
+    [Fact]
     public void Saved_settings_keep_them_on()
     {
         SettingsFile.Save(new AppSettings { Interface = new() { WorkspaceDots = true, TreeLines = true } }, SettingsPath);
