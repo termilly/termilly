@@ -224,13 +224,15 @@ function goesOnIn(row, next, cols) {
 export function logicalLine(term, y, brokenPaths = false) {
   const buffer = term.buffer.active;
   const cols = term.cols;
-  const textOf = (/** @type {number} */ row) => buffer.getLine(row)?.translateToString(true) ?? '';
-  const wrapped = (/** @type {number} */ row) => !!buffer.getLine(row)?.isWrapped;
+  // Past the last row of a full buffer (a full-screen program's always is) xterm gives the first rows again.
+  const lineAt = (/** @type {number} */ row) => (row < buffer.length ? buffer.getLine(row) : undefined);
+  const textOf = (/** @type {number} */ row) => lineAt(row)?.translateToString(true) ?? '';
+  const wrapped = (/** @type {number} */ row) => !!lineAt(row)?.isWrapped;
   const groupStart = (/** @type {number} */ row) => { while (row > 0 && wrapped(row)) row--; return row; };
   const groupEnd = (/** @type {number} */ row) => { while (wrapped(row + 1)) row++; return row; };
   // Row end (the last of its group) goes on in row end + 1, which starts a group of its own.
   const goesOn = (/** @type {number} */ end) =>
-    (buffer.getLine(end + 1) ? goesOnIn(textOf(end), textOf(end + 1).trimStart(), cols) : GOES_ON.no);
+    (lineAt(end + 1) ? goesOnIn(textOf(end), textOf(end + 1).trimStart(), cols) : GOES_ON.no);
   /** @type {Map<number, string>} the rows that went on at a space */
   const spaced = new Map();
   /** @param {number} end */
@@ -248,7 +250,7 @@ export function logicalLine(term, y, brokenPaths = false) {
   /** @type {{ x: number, y: number }[]} */
   const where = [];
   for (let row = first; row <= last; row++) {
-    const line = buffer.getLine(row);
+    const line = lineAt(row);
     if (!line) continue;
     const soft = wrapped(row + 1) && row !== last;
     let part = line.translateToString(!soft);

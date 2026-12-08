@@ -13,11 +13,26 @@ function term(cols, rows) {
   const lines = rows.map(r => (typeof r === 'string' ? { text: r, wrapped: false } : r));
   return {
     cols,
-    buffer: { active: { getLine: i => lines[i] && {
+    buffer: { active: { length: lines.length, getLine: i => lines[i] && {
       isWrapped: lines[i].wrapped,
       translateToString: trim => (trim ? lines[i].text.trimEnd() : lines[i].text.padEnd(cols)),
     } } },
   };
+}
+
+/** Reads of a small screen's rows that only a loop without an end makes. */
+const ENDLESS_READS = 10_000;
+
+/** The same, its buffer full, as a full-screen program's always is: xterm then gives the first rows again past the last one. */
+function fullTerm(cols, rows) {
+  const t = term(cols, rows);
+  const { length, getLine } = t.buffer.active;
+  let reads = 0;
+  t.buffer.active.getLine = i => {
+    assert.ok(++reads < ENDLESS_READS, 'reads rows without end');
+    return getLine(i % length);
+  };
+  return t;
 }
 
 const PATH = String.raw`D:\Development\termilly-site\research\mockups\icon-set\bare.html`;
@@ -50,6 +65,16 @@ test('an address moved whole after a long word joins at a space', () => {
 test('a row that ends well before the edge is a line of its own', () => {
   const t = term(80, ['Done.', '  next line']);
   assert.equal(logicalLine(t, 1).text, 'Done.');
+});
+
+test('a full screen whose every row is wrapped ends at its last row', () => {
+  const rows = ['aaaa', 'bbbb', 'cccc'].map(text => ({ text, wrapped: true }));
+  for (const y of [1, 2, 3]) assert.equal(logicalLine(fullTerm(4, rows), y).text, 'aaaabbbbcccc');
+});
+
+test("a full screen's last row doesn't go on in its first", () => {
+  const t = fullTerm(20, ['/top', 'middle', 'https://example.com/']);
+  assert.equal(logicalLine(t, 3).text, 'middle https://example.com/');
 });
 
 /**
