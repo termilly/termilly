@@ -10,7 +10,7 @@
 
 import { PAGE, HOST } from './protocol.js';
 import { send, sendWithFiles, onHost, platform, droppedPaths, PLATFORM } from './host.js';
-import { state, on, persist, tabTitle, wsById, isSsh, isRemote, profileOf, LOCAL_FILES_PROFILE, isRemoteProfile, defaultProfile, EVENTS } from './store.js';
+import { state, on, persist, tabTitle, wsById, isSsh, isRemote, profileOf, EVENTS } from './store.js';
 import { focusedTab, newTab } from './panes.js';
 import { scheduleFit, typePaths } from './terminals.js';
 import { escapeHtml, ICONS } from './ui.js';
@@ -29,7 +29,6 @@ import { entryIconHtml, opensInNotepad } from './fileicons.js';
 import { fileStartItems } from './teamstartentry.js';
 import { openInNotepad } from './notepad.js';
 import { SIDEBAR_DOCK } from './sidebardock.js';
-import { isAgentProfile } from './newkinds.js';
 
 /** @typedef {import('./foldertree.js').FileEntry} FileEntry */
 /** @typedef {import('./foldertree.js').TreeNode} TreeNode */
@@ -230,62 +229,6 @@ export function toggleFiles(tab = focusedTab()) {
   if (!tab || !hasFiles(tab)) return;
   panel.hidden = false;
   show(tab);
-}
-
-/** What starts the id of a workspace's stand-in: the host reads an id it doesn't know as this computer's files. */
-const WORKSPACE_FILES = 'ws-files:';
-
-/** A workspace's stand-in for a terminal: Files on a workspace that has none shows its folder. @param {Tab} tab */
-const isWorkspaceFiles = tab => tab.id.startsWith(WORKSPACE_FILES);
-
-/**
- * A workspace's stand-in, as the workspace is now: this computer's files at its folder, whatever shells there are
- * (LOCAL_FILES_PROFILE names none, so it never counts as an SSH host's or a WSL distro's).
- * @param {Workspace} ws
- * @returns {Tab}
- */
-const workspaceStandIn = ws => /** @type {Tab} */ (/** @type {unknown} */ ({
-  id: `${WORKSPACE_FILES}${ws.id}`, wsId: ws.id, profile: LOCAL_FILES_PROFILE, name: ws.name, tags: [], cwd: ws.cwd, startCwd: ws.cwd,
-}));
-
-/**
- * A shell of this computer's, for a terminal in one of its folders: the default one unless it's a server's, a WSL
- * distro's or an agent, else the first that isn't; none when there is no such shell.
- */
-function localShell() {
-  const local = (/** @type {SessionProfile} */ p) => !isRemoteProfile(p) && !isAgentProfile(p);
-  const def = state.profiles.find(p => p.id === defaultProfile());
-  return (def && local(def) ? def : state.profiles.find(local))?.id;
-}
-
-/**
- * The shell Open a terminal here opens in a tree's folder: the terminal's own, or for a workspace's stand-in one of
- * this computer's; none when it has none (the item is left out, rather than opening a server's shell in a folder here).
- * @param {FilesView} v
- */
-const shellFor = v => (isWorkspaceFiles(v.tab) ? localShell() : v.tab.profile);
-
-/**
- * Files for a workspace with no terminal (its empty page's Files link): its folder, until a terminal is focused.
- * @param {Workspace} ws
- */
-export function toggleWorkspaceFiles(ws) {
-  const tab = workspaceStandIn(ws);
-  if (!panel.hidden && view?.tab.id === tab.id) return toggleFiles(view.tab);
-  views.delete(tab.id); // a tree kept from an earlier look may be of another folder
-  toggleFiles(tab);
-}
-
-/**
- * The workspace's folder shown again when it changed: a tree read for the old one is dropped.
- * @param {Tab} shown its stand-in shown now
- */
-function keepWorkspaceFiles(shown) {
-  const ws = wsById(shown.wsId);
-  if (!ws) return toggleFiles(shown);
-  if (ws.cwd === shown.cwd) return;
-  views.delete(shown.id);
-  show(workspaceStandIn(ws));
 }
 
 /** The terminal the open panel shows without files (it has none to show), else null. */
@@ -741,7 +684,6 @@ function pasteNames(tab, paths) {
  * @returns {import('./popups.js').MenuEntry[]}
  */
 function terminalItems(tab, items) {
-  if (isWorkspaceFiles(tab)) return []; // a workspace with no terminal has none to copy into or type in
   const here = shellFolderOf(tab);
   const inPlace = items.every(r => r.dir && isInside(r.dir, here) && isInside(here, r.dir));
   const many = items.length > 1;
@@ -905,7 +847,7 @@ export function itemMenu(v, r) {
       { label: 'Open in its app', action: () => operate(JOB_KIND.open, [{ name: e.name, fields: { op: FILE_OP.open, path: r.path } }]) },
     ];
   const here = v.server ? [] : [
-    ...(e.isDirectory && shellFor(v) ? [{ label: 'Open a terminal here', icon: ICONS.terminal, action: () => newTab({ profile: shellFor(v), wsId: v.tab.wsId, cwd: r.path }) }] : []),
+    ...(e.isDirectory ? [{ label: 'Open a terminal here', icon: ICONS.terminal, action: () => newTab({ profile: v.tab.profile, wsId: v.tab.wsId, cwd: r.path }) }] : []),
     { label: `Show in ${FILE_MANAGER}`, action: () => send(PAGE.openPath, { path: r.path }) },
   ];
   const actions = v.server ? [] : pathActions(v.tab, r.path, e.isDirectory ? r.path : /** @type {string} */ (r.dir));
@@ -1132,11 +1074,6 @@ function toFront() {
   const shown = view?.tab ?? without;
   const front = focusedTab();
   if (front === shown && (!shown || state.tabs.has(shown.id))) return;
-  // A workspace's folder stays while that workspace is in front with no terminal.
-  if (!front && shown && isWorkspaceFiles(shown) && shown.wsId === state.activeId) {
-    keepWorkspaceFiles(shown);
-    return;
-  }
   follow(front && state.tabs.has(front.id) ? front : null);
 }
 on(EVENTS.workspaces, () => setTimeout(toFront)); // once focus has moved

@@ -1,7 +1,9 @@
 /* ---- Empty workspace page (js/emptyworkspace.js): the workspace, chips to open what the + menu has, and links ---- */
 
-.ew-page { flex: 1; min-width: 0; overflow: auto; }
-.ew-body { max-width: 640px; margin: 48px auto; padding: 0 24px; }
+/* The body sits in the middle by its auto margins, which give way when the page is too short: it then scrolls from its
+   top with nothing cut off (justify-content: center would cut it). */
+.ew-page { display: flex; flex: 1; min-width: 0; overflow: auto; }
+.ew-body { width: 100%; max-width: 640px; margin: auto; padding: 48px 24px; }
 .ew-title { margin: 0; color: var(--text); font-size: 16px; font-weight: 600; }
 .ew-sub { margin: 2px 0 0; color: var(--muted); font-size: 12.5px; overflow-wrap: anywhere; }
 .ew-cap {
@@ -30,10 +32,6 @@
 .ew-chip:hover, .ew-chip:focus-visible, .ew-chip.ew-default { border-color: color-mix(in srgb, var(--accent) 60%, var(--border)); }
 .ew-chip:hover { background: color-mix(in srgb, var(--accent) 6%, var(--surface)); }
 .ew-chip:focus-visible { outline-offset: 1px; }
-/* A chip's own Ctrl+Shift+digit only while it's hovered or has the keys; the default shell's Ctrl+Shift+T always. */
-.ew-keys { display: none; gap: 2px; margin-left: 2px; }
-.ew-chip:hover .ew-keys, .ew-chip:focus-visible .ew-keys, .ew-keys.ew-always { display: inline-flex; }
-.ew-keys kbd { margin: 0; }
 .ew-glyph { display: grid; place-items: center; width: 18px; height: 18px; color: var(--muted); }
 .ew-glyph svg, .ew-link svg { width: 16px; height: 16px; stroke-width: 1; }
 

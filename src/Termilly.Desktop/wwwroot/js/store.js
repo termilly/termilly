@@ -372,16 +372,11 @@ export function emit(event, arg) {
 export const wsById = id => state.workspaces.find(w => w.id === id) ?? state.remoteSpaces.find(w => w.id === id) ?? state.teamSpaces.find(w => w.id === id);
 export const activeWs = () => wsById(state.activeId);
 /**
- * The profile of a stand-in for a terminal whose files are this computer's (the Files panel's for a workspace with
- * none, js/filepanel.js): it names no shell, so it has no profile, where a gone one counts as the first.
- */
-export const LOCAL_FILES_PROFILE = 'local-files';
-/**
- * A terminal's profile (the first one when its own is gone; none for a stand-in of this computer's files).
+ * A terminal's profile (the first one when its own is gone).
  * @param {Tab} tab
  * @returns {SessionProfile | undefined}
  */
-export const profileOf = tab => state.profiles.find(p => p.id === tab.profile) ?? (tab.profile === LOCAL_FILES_PROFILE ? undefined : state.profiles[0]);
+export const profileOf = tab => state.profiles.find(p => p.id === tab.profile) ?? state.profiles[0];
 /**
  * A profile for an SSH host or connection.
  * @param {SessionProfile | null | undefined} profile
