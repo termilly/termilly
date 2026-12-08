@@ -23,6 +23,9 @@ internal abstract class PhotinoPlatform(Action<string> send, string? startFolder
     /// <summary>The window's title bar asks for a window action (minimize, maximize, close, drag, resize).</summary>
     public event Action<FromPage.Window>? WindowActionRequested;
 
+    /// <summary>What the menu bar's items can do changed (macOS).</summary>
+    public event Action<FromPage.MenuState>? MenuStateChanged;
+
     /// <summary>Termilly was started again while this one runs: the window should come to the front.</summary>
     public event Action? Activate;
 
@@ -47,6 +50,8 @@ internal abstract class PhotinoPlatform(Action<string> send, string? startFolder
     public void BringToFront() => Activate?.Invoke();
 
     public void Act(FromPage.Window action) => WindowActionRequested?.Invoke(action);
+
+    public void ShowMenuState(FromPage.MenuState state) => MenuStateChanged?.Invoke(state);
 
     /// <summary>Runs an action on the window's thread (dropped before the window exists).</summary>
     public void OnWindowThread(Action action) => _window?.Invoke(action);
@@ -195,6 +200,9 @@ internal abstract class PhotinoPlatform(Action<string> send, string? startFolder
         _window is null ? [] : await _window.ShowOpenFileAsync(title, Home, true).ConfigureAwait(false) ?? [];
 
     // ---- Programs ----
+
+    /// <summary>Opens a page in the browser.</summary>
+    public abstract void OpenUrl(Uri url);
 
     /// <summary>What a program printed, or null when it couldn't be started.</summary>
     protected static string? Query(string file, params string[] args)
