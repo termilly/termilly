@@ -28,7 +28,6 @@ public sealed class MacMenuBarTests
     public void The_menus_have_these_items()
     {
         Assert.Equal(["Termilly", "Edit", "Shell", "View", "Window", "Help"], Menus.Select(m => m.Title));
-        Assert.Equal(["About Termilly", null, "Settings", null, "Hide Termilly", "Hide Others", "Show All", null, "Quit Termilly"], Titles("Termilly"));
         Assert.Equal(["New Terminal", "New Workspace", null, "Split Right", "Split Down", null, "Rename Terminal", "Close Terminal"], Titles("Shell"));
         Assert.Equal(
             ["Show or Hide Sidebar", "Search", "Notification Center", null, "Notepad", "To Do", "Files", "Git", "Schedules", null,
@@ -39,8 +38,20 @@ public sealed class MacMenuBarTests
     }
 
     [Fact]
-    public void The_app_menu_ends_in_Quit() =>
-        Assert.Equal(new MacMenuItem("Quit Termilly", new MacMenuAction.Cocoa("terminate:"), new("q")), Menus[0].Items[^1]);
+    public void The_app_menu_has_Settings_and_ends_in_Quit() =>
+        Assert.Equal(
+            [
+                new("About Termilly", new MacMenuAction.Cocoa("orderFrontStandardAboutPanel:")),
+                null,
+                new("Settings", new MacMenuAction.Command(MenuCommands.Settings), new(",")),
+                null,
+                new("Hide Termilly", new MacMenuAction.Cocoa("hide:"), new("h")),
+                new("Hide Others", new MacMenuAction.Cocoa("hideOtherApplications:"), new("h", Cmd | MacMenuModifiers.Option)),
+                new("Show All", new MacMenuAction.Cocoa("unhideAllApplications:")),
+                null,
+                new("Quit Termilly", new MacMenuAction.Cocoa("terminate:"), new("q")),
+            ],
+            Menus[0].Items);
 
     [Fact]
     public void The_Edit_menu_is_the_one_every_Mac_app_has() =>
