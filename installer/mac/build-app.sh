@@ -94,8 +94,8 @@ for arch in $archs; do
         -o "$appdir/host" -v quiet -nologo
     AppHostRelativeDotNet=../../dotnet dotnet publish "$repo/src/Termilly.Agent" -c Release -r "$rid" --self-contained false \
         -o "$appdir/agent" -v quiet -nologo
-    # The agent helper runs under four names (see Termilly.Linux.csproj, CopyAgentHelper).
-    for name in claude termilly termilly-askpass; do cp "$appdir/agent/termilly-hook" "$appdir/agent/$name"; done
+    # The agent helper also runs under each agent's name, and two more (see Termilly.Linux.csproj, CopyAgentHelper).
+    for name in claude codex copilot opencode termilly termilly-askpass; do cp "$appdir/agent/termilly-hook" "$appdir/agent/$name"; done
     # What a build folder has but an app doesn't need.
     rm -rf "$appdir/conpty" "$appdir/install-desktop.sh" "$appdir/termilly.desktop"
     find "$appdir" -name '*.pdb' -delete
