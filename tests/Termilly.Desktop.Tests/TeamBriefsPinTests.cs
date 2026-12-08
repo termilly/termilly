@@ -25,7 +25,7 @@ public sealed class TeamBriefsPinTests
         $"Use only {Tools} to plan and report. Keep your turns short and wait for Termilly's messages.",
     ];
 
-    private const string Commands = "Nobody may be there to allow a command, so keep each one short and plain. Don't clean up temporary files outside this folder. Give a command that can hang a time limit. Don't send a refused command again: go on without it, and say so in your report.";
+    private const string Commands = "Nobody may be there to allow a command. Change files with your own edit tools (Edit and Write, or apply_patch), never with a script inside a shell command. Run one simple command at a time. Don't clean up temporary files outside this folder. Give a command that can hang a time limit. Don't send a refused command again: go on without it, and say so in your report.";
 
     internal static string[] BuilderEnd(string branch) =>
     [
