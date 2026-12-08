@@ -4,7 +4,7 @@
 // terminal's and workspace's lists; a deletion says so with Undo), ticks sub-items and finishes. A finish waits in
 // Review for the user, and a task whose terminal closes before its agent finished goes back to Open.
 
-import { state, on, tabTitle, runningAgent, wsById, EVENTS } from './store.js';
+import { state, on, shellTitle, runningAgent, wsById, EVENTS } from './store.js';
 import { agentKind } from './agentkinds.js';
 import { addApiMethods } from './api.js';
 import { teams } from './teamstate.js';
@@ -113,7 +113,7 @@ function deleteTask(args) {
  */
 function whoIs(from) {
   const tab = from ? state.tabs.get(from) : null;
-  return tab ? `${agentKind(runningAgent(tab)).program} in ${tabTitle(tab)}` : AN_AGENT;
+  return tab ? `${agentKind(runningAgent(tab)).program} in ${shellTitle(tab)}` : AN_AGENT;
 }
 
 /**

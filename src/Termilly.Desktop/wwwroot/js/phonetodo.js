@@ -5,7 +5,7 @@
 
 import { PAGE, HOST } from './protocol.js';
 import { send, onHost } from './host.js';
-import { state, newId, tabTitle } from './store.js';
+import { state, newId, shellTitle } from './store.js';
 import { setNote } from './notes.js';
 import { listOf, noteTarget, addTasks, updateTask, removeTask, moveTask, setStatus, findTask, todoTags, tagColor } from './todo.js';
 import {
@@ -40,7 +40,7 @@ function taskForPhone(task) {
     notes: lines.filter(line => !line.sub).map(line => line.text).join('\n').trim(),
     steps: [...own, ...team].map((line, i) => ({ at: line.at, text: line.text, done: line.done, team: i >= own.length })),
     count: stepCount(task, !!teamRunHolding(task)),
-    agent: tab ? { id: tab.id, title: `${task.plan ? agentKind(task.plan.by).program : AGENT_COMMAND} in ${tabTitle(tab)}` } : null, working: agentWorking(task),
+    agent: tab ? { id: tab.id, title: `${task.plan ? agentKind(task.plan.by).program : AGENT_COMMAND} in ${shellTitle(tab)}` } : null, working: agentWorking(task),
     // Implemented silently: no terminal to show, but an agent has it.
     running: !!task.run,
     // Who has it now, in words, while its agents work and review (js/todoplan.js).

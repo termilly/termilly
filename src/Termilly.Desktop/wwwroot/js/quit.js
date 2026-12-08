@@ -6,7 +6,7 @@
 
 import { PAGE, HOST } from './protocol.js';
 import { send, onHost } from './host.js';
-import { state, tabTitle, saveNow, runningAgent } from './store.js';
+import { state, shellTitle, saveNow, runningAgent } from './store.js';
 import { agentKind } from './agentkinds.js';
 import { modal, CONFIRM_DIALOG } from './dialogs.js';
 import { escapeHtml } from './ui.js';
@@ -26,7 +26,7 @@ const SECOND_MS = 1000;
 function busyTerminals() {
   return [...state.tabs.values()]
     .filter(tab => !tab.virtual && (tab.busy || AGENT_BUSY.has(tab.agent?.state ?? '')))
-    .map(tab => `${tabTitle(tab)} (${tab.busy || agentKind(tab.agent?.kind ?? runningAgent(tab)).name})`);
+    .map(tab => `${shellTitle(tab)} (${tab.busy || agentKind(tab.agent?.kind ?? runningAgent(tab)).name})`);
 }
 
 /** @param {string[]} busy */

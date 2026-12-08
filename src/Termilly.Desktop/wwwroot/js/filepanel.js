@@ -257,7 +257,7 @@ function follow(tab) {
     <div class="${DOCK_GRIP}" title="Drag to resize"></div>
     <div class="files-head">
       ${titleIconHtml(filesButton)}
-      <span class="files-title">Files · ${escapeHtml(tabTitle(tab))}</span>
+      <span class="files-title">Files · <span data-files-of>${escapeHtml(tabTitle(tab))}</span></span>
       <span class="files-tools"><button class="pane-btn" data-files="${FILES_ACTION.close}" title="Close">${ICONS.close}</button></span>
     </div>
     <div class="files-none">${escapeHtml(whyNoFiles(tab))}</div>`;
@@ -453,7 +453,7 @@ function render() {
     <div class="${DOCK_GRIP}" title="Drag to resize"></div>
     <div class="files-head">
       ${titleIconHtml(filesButton)}
-      <span class="files-title">Files · ${escapeHtml(tabTitle(tab))}${ws ? ` <span class="files-ws">${escapeHtml(ws)}</span>` : ''}</span>
+      <span class="files-title">Files · <span data-files-of>${escapeHtml(tabTitle(tab))}</span>${ws ? ` <span class="files-ws">${escapeHtml(ws)}</span>` : ''}</span>
       <span class="files-tools">
         <button class="pane-btn" data-files="${FILES_ACTION.refresh}" title="Refresh">${REFRESH_ICON}</button>
         <button class="pane-btn" data-files="${FILES_ACTION.mkdir}" title="New folder in the folder selected"${target ? '' : ' disabled'}>${ICONS.plus}</button>
@@ -1077,6 +1077,12 @@ function toFront() {
   follow(front && state.tabs.has(front.id) ? front : null);
 }
 on(EVENTS.workspaces, () => setTimeout(toFront)); // once focus has moved
+
+// Its terminal's name changes as an agent starts or exits there, or with a rename.
+on(EVENTS.tab, tab => {
+  const name = tab && tab === (view?.tab ?? without) ? panel.querySelector('[data-files-of]') : null;
+  if (name) name.textContent = tabTitle(tab);
+});
 
 // The panel follows the focused terminal: its files, or why it has none.
 on(EVENTS.focus, toFront);

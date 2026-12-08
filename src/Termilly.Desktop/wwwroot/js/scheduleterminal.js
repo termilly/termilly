@@ -4,7 +4,7 @@
 
 import { PAGE } from './protocol.js';
 import { send } from './host.js';
-import { state, wsById, tabTitle } from './store.js';
+import { state, wsById, shellTitle } from './store.js';
 import { newTab, closeTab, focusTab, focusedTab } from './panes.js';
 import { AFTER, BUSY, CLOSED, RUN, WHERE } from './schedulerules.js';
 
@@ -40,7 +40,7 @@ export function terminalsFor(schedule) {
   const wanted = schedule.terminal.trim();
   const open = [...state.tabs.values()].filter(t => !t.exited && !t.virtual && t.wsId);
   if (wanted.startsWith(TAG_MARK)) return open.filter(t => t.tags.includes(wanted.slice(TAG_MARK.length)));
-  return open.filter(t => tabTitle(t).toLowerCase() === wanted.toLowerCase());
+  return open.filter(t => shellTitle(t).toLowerCase() === wanted.toLowerCase());
 }
 
 /**

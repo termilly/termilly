@@ -11,7 +11,7 @@
 
 import { PAGE } from './protocol.js';
 import { send } from './host.js';
-import { state, on, emit, tabTitle, profileOf, activityChanged, EVENTS, sourceOf, runsClaude, runningAgent } from './store.js';
+import { state, on, emit, tabTitle, shellTitle, profileOf, activityChanged, EVENTS, sourceOf, runsClaude, runningAgent } from './store.js';
 import { bufferLines } from './terminals.js';
 import { lastOutput } from './commands.js';
 import { environmentOf } from './environments.js';
@@ -60,7 +60,7 @@ const MENU_OFFSET_PX = 120;
 function who(from) {
   const tab = from && state.tabs.get(from);
   if (!tab) return 'a script';
-  return `${tab.agent ? agentKind(tab.agent.kind).short : 'a script'} in ${tabTitle(tab)}`;
+  return `${tab.agent ? agentKind(tab.agent.kind).short : 'a script'} in ${shellTitle(tab)}`;
 }
 
 /**
@@ -461,7 +461,7 @@ const hooksWaitForReview = tab => HOOKS_NEED_REVIEW.test(bufferLines(tab, REVIEW
  * @param {Tab} tab
  */
 function reviewWords(tab) {
-  const where = `${agentKind(runningAgent(tab)).name} in ${tabTitle(tab)}`;
+  const where = `${agentKind(runningAgent(tab)).name} in ${shellTitle(tab)}`;
   if (!toldOfReview.has(tab)) showToast({ text: `${where} waits for you: review Termilly’s hooks there, once, so Termilly can tell when it’s done`, state: TOAST.failed });
   toldOfReview.add(tab);
   return `${where} is waiting for the user: its screen asks them to review its hooks before they can run. The user has been told; only they can answer it, in that terminal.`;
@@ -490,7 +490,7 @@ function firstReport(tab, agent, limit) {
       if (runsClaude(tab) || !runningAgent(tab)) return void resolve();
       const fallback = 'Wait for an output line instead (until = output_matches), or read its screen.';
       if (hooksWaitForReview(tab)) reject(new Error(`${reviewWords(tab)} Until then it can't tell Termilly when its turn ends. ${fallback}`));
-      else reject(new Error(`${agentKind(agent).name} in ${tabTitle(tab)} hasn't reported a turn (waited ${Math.round(limit / SECOND_MS)} seconds): the text may not have reached it, or its hooks are off. Its screen says which: the text in its input or its answer means the hooks are off. ${fallback}`));
+      else reject(new Error(`${agentKind(agent).name} in ${shellTitle(tab)} hasn't reported a turn (waited ${Math.round(limit / SECOND_MS)} seconds): the text may not have reached it, or its hooks are off. Its screen says which: the text in its input or its answer means the hooks are off. ${fallback}`));
     }, limit);
     turnWaiters.add(check);
   });

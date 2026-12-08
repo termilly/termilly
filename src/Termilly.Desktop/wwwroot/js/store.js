@@ -14,6 +14,7 @@ import { debounce } from './util.js';
 import { windowInFront } from './windowshown.js';
 import { agentKind, agentOfProgram, agentOfCommand, AGENTS, AGENT_PROGRAMS } from './agentkinds.js';
 import { keepPlaces, keepPins, whenHostCloses } from './windows.js';
+import { sourceOf } from './newkinds.js';
 
 /** The kinds of node in a workspace's layout tree (see the top of this file). */
 export const NODE = Object.freeze({ leaf: 'leaf', split: 'split', tabs: 'tabs', preview: 'preview' });
@@ -423,10 +424,42 @@ export const defaultProfile = () =>
 export const DEFAULT_TAB_TITLE = 'Terminal';
 
 /**
- * The name shown for a tab: what the user named it, else its shell's name.
+ * A terminal's name whatever runs in it: what the user named it, else its shell's name ("claude in PowerShell").
  * @param {Tab} tab
  */
-export const tabTitle = tab => tab.name || profileOf(tab)?.name || DEFAULT_TAB_TITLE;
+export const shellTitle = tab => tab.name || profileOf(tab)?.name || DEFAULT_TAB_TITLE;
+
+/**
+ * The profiles whose names are only a shell's. A server's says where the terminal is, and the user named their own: those stay.
+ * @type {readonly string[]}
+ */
+const SHELL_SOURCES = [PROFILE_SOURCE.local, PROFILE_SOURCE.wsl];
+
+/**
+ * The agent's name, for a terminal called after its shell while one runs in it (as its badge shows), or null.
+ * @param {Tab} tab
+ */
+function agentTitle(tab) {
+  const agent = tab.virtual ? null : runningAgent(tab);
+  const profile = profileOf(tab);
+  return agent && profile && SHELL_SOURCES.includes(sourceOf(profile)) ? agentKind(agent).name : null;
+}
+
+/**
+ * The name shown for a tab: what the user named it, else the agent's while one runs in it, else its shell's.
+ * @param {Tab} tab
+ */
+export const tabTitle = tab => tab.name || agentTitle(tab) || shellTitle(tab);
+
+/**
+ * What a rename leaves as a terminal's own name: null, following its shell and agent, for an empty name or one of theirs.
+ * @param {Tab} tab
+ * @param {string} typed
+ */
+export function nameToKeep(tab, typed) {
+  const name = typed.trim();
+  return name && name !== profileOf(tab)?.name && name !== agentTitle(tab) ? name : null;
+}
 
 /**
  * What a terminal is doing, as the indicator next to its title shows it.

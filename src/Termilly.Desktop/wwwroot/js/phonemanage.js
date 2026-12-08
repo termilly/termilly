@@ -6,7 +6,7 @@
 
 import { PAGE, HOST } from './protocol.js';
 import { send, onHost } from './host.js';
-import { state, emit, persist, wsById, tabsOf, tabTitle, isRemoteProfile, newId, GROUPS, EVENTS } from './store.js';
+import { state, emit, persist, wsById, tabsOf, tabTitle, nameToKeep, isRemoteProfile, newId, GROUPS, EVENTS } from './store.js';
 import { newTab, closeTab, moveTab } from './panes.js';
 import { IN_A_RUN } from './closeterminal.js';
 import { connections, connectionError, IDENTITY } from './ssh.js';
@@ -128,8 +128,7 @@ function shutWorkspace(m) {
 /** @param {Record<string, any>} m */
 function rename(m) {
   const tab = terminalOf(m);
-  const name = String(m.name ?? '').trim().slice(0, MAX.name);
-  tab.name = name || null; // empty: back to the shell's own name
+  tab.name = nameToKeep(tab, String(m.name ?? '').trim().slice(0, MAX.name));
   persist();
   emit(EVENTS.tab, tab);
   return {};
