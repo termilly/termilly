@@ -46,6 +46,18 @@ internal static class MacObjC
         NativeLibrary.TryLoad(WebKit, out _);
     }
 
+    /// <summary>The types of a method that takes an object and returns nothing.</summary>
+    public const string VoidWithObject = "v@:@";
+
+    /// <summary>The types of a method that takes an object and answers a BOOL: bool on Apple silicon, signed char on Intel.</summary>
+    public static readonly string BoolWithObject = RuntimeInformation.ProcessArchitecture == Architecture.Arm64 ? "B@:@" : "c@:@";
+
+    /// <summary>The app (NSApp).</summary>
+    public static IntPtr App => Send(Class(Cocoa.Application), Cocoa.SharedApplication);
+
+    /// <summary>The app's delegate: Photino's, whose class gets the methods it lacks (<see cref="AddMethod"/>).</summary>
+    public static IntPtr AppDelegate => Send(App, "delegate");
+
     public static IntPtr Class(string name) => objc_getClass(name);
 
     public static IntPtr Sel(string name) => sel_registerName(name);

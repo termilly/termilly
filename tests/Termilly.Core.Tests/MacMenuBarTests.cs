@@ -92,6 +92,36 @@ public sealed class MacMenuBarTests
     }
 
     [Fact]
+    public void Each_item_Termilly_does_is_found_by_a_tag_of_its_own()
+    {
+        var own = Items.Where(i => i.Action is not MacMenuAction.Cocoa).ToList();
+        Assert.All(own, i => Assert.Same(i, MacMenuBar.WithTag(MacMenuBar.TagOf(i))));
+        Assert.Equal(own.Count, own.Select(MacMenuBar.TagOf).Distinct().Count());
+        Assert.All(Items.Except(own), i => Assert.Equal(0, MacMenuBar.TagOf(i)));
+        Assert.All([nint.MinValue, -1, 0, own.Count + 1, nint.MaxValue], tag => Assert.Null(MacMenuBar.WithTag(tag)));
+    }
+
+    private static readonly string[] Changes = ["Rename Terminal", "Close Terminal"];
+    private static readonly string[] Splits = ["Split Right", "Split Down"];
+    private static readonly string[] Windows = ["Minimize", "Zoom"];
+
+    private static IEnumerable<string> GreyedOut(FromPage.MenuState state, bool windowInFront) =>
+        Items.Where(i => !MacMenuBar.IsEnabled(i, state, windowInFront)).Select(i => i.Title).Order();
+
+    [Fact]
+    public void Until_the_page_says_so_no_terminal_can_be_changed_or_split() =>
+        Assert.Equal(Changes.Concat(Splits).Order(), GreyedOut(new FromPage.MenuState(), windowInFront: true));
+
+    [Fact]
+    public void An_item_is_greyed_out_only_by_what_it_needs()
+    {
+        Assert.Empty(GreyedOut(new(CanChange: true, CanSplit: true), windowInFront: true));
+        Assert.Equal(Splits.Order(), GreyedOut(new(CanChange: true), windowInFront: true));
+        Assert.Equal(Changes.Order(), GreyedOut(new(CanSplit: true), windowInFront: true));
+        Assert.Equal(Windows.Order(), GreyedOut(new(CanChange: true, CanSplit: true), windowInFront: false));
+    }
+
+    [Fact]
     public void Minimize_Zoom_and_Help_do_what_they_say()
     {
         MacMenuAction ActionOf(string title) => Items.Single(i => i.Title == title).Action;

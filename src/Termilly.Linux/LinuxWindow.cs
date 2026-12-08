@@ -133,7 +133,7 @@ internal sealed class LinuxWindow
     public void Run(PhotinoPlatform platform, WindowTheme theme, PageChannel channel, PageHost host, QuitGate quit, Action ending)
     {
         _ending = ending;
-        var window = _window = Create(theme, channel, host, quit);
+        var window = _window = Create(platform, theme, channel, host, quit);
         var icon = Path.Combine(AppContext.BaseDirectory, "icons", "hicolor", "256x256", "apps", "termilly.png");
         if (File.Exists(icon))
         {
@@ -157,7 +157,7 @@ internal sealed class LinuxWindow
         }
     }
 
-    private PhotinoWindow Create(WindowTheme theme, PageChannel channel, PageHost host, QuitGate quit)
+    private PhotinoWindow Create(PhotinoPlatform platform, WindowTheme theme, PageChannel channel, PageHost host, QuitGate quit)
     {
         PhotinoWindow? window = null;
         var start = _placement?.Start(StartFrame) ?? StartFrame;
@@ -176,7 +176,7 @@ internal sealed class LinuxWindow
             .SetDevToolsEnabled(Environment.GetEnvironmentVariable(DevToolsVariable) == "1")
             .SetContextMenuEnabled(false)
             .RegisterCustomSchemeHandler(AppScheme.Scheme, (object _, string _, string url, out string contentType) => AppScheme.Serve(url, () => theme.Palette, out contentType))
-            .RegisterWindowCreatedHandler((_, _) => OnCreated(window!, channel))
+            .RegisterWindowCreatedHandler((_, _) => OnCreated(window!, platform, channel))
             .RegisterWebMessageReceivedHandler((_, message) =>
             {
                 using var doc = JsonDocument.Parse(message);
@@ -238,7 +238,7 @@ internal sealed class LinuxWindow
     }
 
     /// <summary>The window exists: messages may go to it, and its page may open windows of its own (DetachedWindows).</summary>
-    private void OnCreated(PhotinoWindow window, PageChannel channel)
+    private void OnCreated(PhotinoWindow window, PhotinoPlatform platform, PageChannel channel)
     {
         // The page's own windows say where they are as they move and resize, to open there again (after a restart
         // too), as the Windows host's do.
@@ -268,7 +268,7 @@ internal sealed class LinuxWindow
             {
                 // Rounded corners, maximize, and the page's own windows (Photino does none of them on macOS).
                 MacWindows.Hook(action => window.Invoke(action), _zoom / (double)InterfaceSettings.DefaultZoom);
-                MacMenus.Set(GtkWindow.Title);
+                MacMenus.Set(MacMenuTarget.Hook(platform, channel));
                 ApplyBackdrop();
                 // Cmd+Q quits as Close does: asking first, after the last snapshot. Once the window has closed, it may.
                 MacQuit.Hook(() =>

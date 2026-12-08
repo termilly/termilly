@@ -102,7 +102,7 @@ internal sealed class LinuxPlatform(Action<string> send, string? startFolder) :
         return value.StartsWith(HomePrefix, StringComparison.Ordinal) ? Path.Combine(home, value[HomePrefix.Length..]) : value;
     }
 
-    public void OpenUrl(Uri url) => Run(XdgOpen, url.AbsoluteUri);
+    public override void OpenUrl(Uri url) => Run(XdgOpen, url.AbsoluteUri);
 
     // ---- Notifications ----
 

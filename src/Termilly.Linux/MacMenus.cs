@@ -4,83 +4,65 @@ using static Termilly.Linux.MacObjC;
 namespace Termilly.Linux;
 
 /// <summary>
-/// macOS: the menu bar every Mac app has, an app menu that ends in Quit and an Edit menu. Photino makes one menu with
-/// Cut, Copy and Paste beside Quit, so macOS takes it for the Edit menu and adds AutoFill, Dictation and Emoji below
-/// Quit. With an Edit menu of its own they go there.
+/// macOS: puts <see cref="MacMenuBar"/>'s menus in the menu bar. Photino makes one menu with Cut, Copy and Paste beside
+/// Quit, so macOS takes it for the Edit menu and adds AutoFill, Dictation and Emoji below Quit. With an Edit menu of its
+/// own they go there.
 /// </summary>
 [SupportedOSPlatform("macos")]
 internal static class MacMenus
 {
-    /// <summary>The Edit menu's title: macOS finds the Edit menu by it.</summary>
-    private const string EditTitle = "Edit";
     private const string MenuClass = "NSMenu";
     private const string ItemClass = "NSMenuItem";
 
-    /// <summary>NSEventModifierFlags.</summary>
-    [Flags]
-    private enum Modifiers : ulong
+    /// <summary>
+    /// Replaces Photino's menu bar. Items Cocoa does itself have no target, so what has the keyboard gets them (Copy,
+    /// Paste) or the app (Quit: MacQuit); the others go to <paramref name="target"/> (MacMenuTarget).
+    /// </summary>
+    public static void Set(IntPtr target)
     {
-        Shift = 1 << 17,
-        Option = 1 << 19,
-        Command = 1 << 20,
-    }
-
-    /// <summary>A menu item: no key is an item without a shortcut, no modifiers is Command alone.</summary>
-    private sealed record Item(string Title, string Action, string Key = "", Modifiers Modifiers = Modifiers.Command);
-
-    /// <summary>Replaces Photino's menu bar; the same actions, so Copy, Paste and Quit (MacQuit) work as before.</summary>
-    public static void Set(string appName)
-    {
+        // Full Screen doesn't suit windows without a title bar: macOS isn't to add its own item for it to View.
+        Send(Send(Class("NSUserDefaults"), "standardUserDefaults"), "setBool:forKey:", IntPtr.Zero, NsString("NSFullScreenMenuItemEverywhere"));
         var bar = Send(Send(Class(MenuClass), Cocoa.Alloc), "init");
-        Add(bar, appName,
-        [
-            new($"About {appName}", "orderFrontStandardAboutPanel:"),
-            null,
-            new($"Hide {appName}", "hide:", "h"),
-            new("Hide Others", "hideOtherApplications:", "h", Modifiers.Command | Modifiers.Option),
-            new("Show All", "unhideAllApplications:"),
-            null,
-            new($"Quit {appName}", "terminate:", "q"),
-        ]);
-        Add(bar, EditTitle,
-        [
-            new("Undo", "undo:", "z"),
-            new("Redo", "redo:", "z", Modifiers.Command | Modifiers.Shift),
-            null,
-            new("Cut", "cut:", "x"),
-            new("Copy", "copy:", "c"),
-            new("Paste", "paste:", "v"),
-            new("Select All", "selectAll:", "a"),
-        ]);
-        Send(Send(Class(Cocoa.Application), Cocoa.SharedApplication), "setMainMenu:", bar);
+        foreach (var menu in MacMenuBar.Menus)
+        {
+            Add(bar, menu, target);
+        }
+        // Not setWindowsMenu: too, which would have macOS add items of its own to Window.
+        Send(App, "setMainMenu:", bar);
         Send(bar, Cocoa.Release);
     }
 
-    /// <summary>Adds a menu titled <paramref name="title"/> to the bar; a null item is a separator line.</summary>
-    private static void Add(IntPtr bar, string title, Item?[] items)
+    private static void Add(IntPtr bar, MacMenu menu, IntPtr target)
     {
-        var menu = Send(Send(Class(MenuClass), Cocoa.Alloc), "initWithTitle:", NsString(title));
-        foreach (var item in items)
+        var items = Send(Send(Class(MenuClass), Cocoa.Alloc), "initWithTitle:", NsString(menu.Title));
+        foreach (var item in menu.Items)
         {
-            AddOwned(menu, item is null ? Send(Send(Class(ItemClass), "separatorItem"), Cocoa.Retain) : NewItem(item));
+            AddOwned(items, item is null ? Send(Send(Class(ItemClass), "separatorItem"), Cocoa.Retain) : NewItem(item, target));
         }
-        var holder = NewItem(new Item(title, ""));
-        Send(holder, "setSubmenu:", menu);
-        Send(menu, Cocoa.Release);
+        var holder = NewItem(menu.Title, IntPtr.Zero, "");
+        Send(holder, "setSubmenu:", items);
+        Send(items, Cocoa.Release);
         AddOwned(bar, holder);
     }
 
-    private static IntPtr NewItem(Item item)
+    private static IntPtr NewItem(MacMenuItem item, IntPtr target)
     {
-        var action = item.Action.Length == 0 ? IntPtr.Zero : Sel(item.Action);
-        var menuItem = Send(Send(Class(ItemClass), Cocoa.Alloc), "initWithTitle:action:keyEquivalent:",
-            NsString(item.Title), action, NsString(item.Key));
-        if (item.Modifiers != Modifiers.Command)
+        var cocoa = item.Action as MacMenuAction.Cocoa;
+        var menuItem = NewItem(item.Title, Sel(cocoa?.Selector ?? MacMenuTarget.PickedSelector), item.Key?.Character ?? "");
+        if (item.Key is { } key)
         {
-            Send(menuItem, "setKeyEquivalentModifierMask:", new IntPtr((long)item.Modifiers));
+            Send(menuItem, "setKeyEquivalentModifierMask:", new IntPtr((long)key.Modifiers));
+        }
+        if (cocoa is null)
+        {
+            Send(menuItem, "setTarget:", target);
+            Send(menuItem, "setTag:", MacMenuBar.TagOf(item));
         }
         return menuItem;
     }
+
+    private static IntPtr NewItem(string title, IntPtr action, string key) =>
+        Send(Send(Class(ItemClass), Cocoa.Alloc), "initWithTitle:action:keyEquivalent:", NsString(title), action, NsString(key));
 
     /// <summary>The menu keeps the item, so this code lets go of it.</summary>
     private static void AddOwned(IntPtr menu, IntPtr item)

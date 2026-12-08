@@ -65,8 +65,6 @@ internal static class MacWindows
 
     /// <summary>The method added to Photino's UI delegate that hears the main window close.</summary>
     private const string MainClosingSelector = "termillyMainWindowWillClose:";
-    /// <summary>The types of a method that takes an object and returns nothing.</summary>
-    private const string VoidWithObject = "v@:@";
 
     /// <summary>The main window (Photino's), once <see cref="Hook"/> found it.</summary>
     public static IntPtr Main { get; private set; }
@@ -93,7 +91,7 @@ internal static class MacWindows
         _onMain = onMain;
         _zoom = zoom;
         Load();
-        var windows = Send(Send(Class(Cocoa.Application), Cocoa.SharedApplication), Features.Windows);
+        var windows = Send(App, Features.Windows);
         var count = (nint)Send(windows, Cocoa.Count);
         for (nint i = 0; i < count && Main == IntPtr.Zero; i++)
         {
@@ -348,6 +346,12 @@ internal static class MacWindows
         Open.Clear();
     }
 
+    /// <summary>The message <paramref name="window"/>'s title bar sends for an action; null when it isn't one of ours.</summary>
+    public static FromPage.Window? AskedOf(IntPtr window, string action) =>
+        window == IntPtr.Zero ? null
+        : window == Main ? new FromPage.Window(action)
+        : Open.Find(o => o.Window == window)?.Name is { } name ? new FromPage.Window(action, Name: name) : null;
+
     /// <summary>
     /// What a window's title bar (the page's header) asks for the window window.open named <paramref name="name"/>:
     /// minimize, maximize or restore, move, resize from an edge, come to the front, stay on top, see-through or grow.
@@ -381,7 +385,7 @@ internal static class MacWindows
                 MacWindowDrag.BeginResize(window, edge, DetachedMinSize, onMain, ReportPlace);
                 break;
             case WindowActions.Focus:
-                Send(Send(Class(Cocoa.Application), Cocoa.SharedApplication), "activateIgnoringOtherApps:", true);
+                Send(App, "activateIgnoringOtherApps:", true);
                 Send(window, Cocoa.MakeKeyAndOrderFront, IntPtr.Zero);
                 break;
             case WindowActions.OnTop:
