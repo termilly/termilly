@@ -22,6 +22,12 @@
 .tm-pfacts .tm-stat { display: grid; grid-template-columns: auto 1fr; column-gap: 8px; align-items: center; }
 .tm-pfacts .tm-stat .ic { grid-row: span 2; color: var(--muted); }
 .tm-pfacts .tm-stat b { font-size: 13px; overflow-wrap: anywhere; }
+/* The check on the branch the run starts from: how it went, and the end of its output. */
+.tm-pfacts .tm-stat span.tm-check-ok { color: var(--ok); }
+.tm-pfacts .tm-stat span.tm-check-bad { color: var(--danger-text); }
+.tm-check-out { display: flex; flex: 1 0 100%; gap: 12px; align-items: flex-end; min-width: 0; }
+.tm-check-out pre { flex: 1; min-width: 0; max-height: 220px; margin: 0; padding: 8px 10px; overflow: auto; border: 1px solid var(--border); border-radius: 8px; background: var(--bg); color: var(--text); font: 11.5px/1.5 var(--mono); }
+.tm-ask .tm-check-out { flex: none; margin: 8px 0; }
 .tm-ptask { padding: 9px 0; border-bottom: 1px solid var(--border); }
 .tm-ptask-head { display: flex; align-items: center; gap: 8px; color: var(--text-strong); font-size: 13px; }
 .tm-ptask-head b { font-weight: 600; }

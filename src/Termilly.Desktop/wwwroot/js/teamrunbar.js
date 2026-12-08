@@ -3,11 +3,12 @@
 // (name, state and cost, Pause, Close for now), then where it works and how you look at it (team, folder, branch, and
 // Map, Line, Plan or Summary). One row held all of it, and the folder and branch shrank to a letter.
 import { escapeHtml, ICONS } from './ui.js';
-import { TEAM_ACTION, RUN_STATE } from './constants.js';
+import { TEAM_ACTION, RUN_STATE, START_CHECK } from './constants.js';
 import { asksOf } from './teamstate.js';
 import { iconHtml, runPlaceHtml, TEAM_ICON } from './teamviews.js';
 import { autoAcceptHtml } from './teamaccept.js';
 import { RUN_VIEW, viewOf, viewBeforeStart } from './teamrunview.js';
+import { waitingText } from './teamlimits.js';
 
 /** What the page does itself with a click here (besides TEAM_ACTION, which the host does). */
 export const PAGE_ACT = Object.freeze({ ownWindow: 'ownWindow', needs: 'needs' });
@@ -18,8 +19,13 @@ const STATE_WORD = Object.freeze({
 });
 /** How a run with its summary in reads in the bar, until it's finished. */
 const READY_TO_FINISH = 'Ready to finish';
+/** The dot's look while the run only waits: not lit. */
+const WAITS = 'waiting';
 /** Each row's class; the second only when it has something in it. */
 const ROW = 'tm-bar-row';
+
+/** Whether a run that's on has no task started yet, as the check still runs on its starting branch. @param {import('./teamstate.js').TeamRun} run */
+const checksFirst = run => run.state === RUN_STATE.running && run.startCheck?.state === START_CHECK.running;
 
 /**
  * The state and cost, together: a dot that's lit while the run works, then how much it has spent of its limit.
@@ -28,8 +34,9 @@ const ROW = 'tm-bar-row';
  */
 function statusHtml(run, live) {
   const limit = run.team.costLimit > 0 ? ` of $${run.team.costLimit.toFixed(0)}` : '';
-  const word = run.summary && live ? READY_TO_FINISH : STATE_WORD[run.state] ?? run.state;
-  return `<span class="tm-status" data-state="${escapeHtml(run.state)}"><i class="tm-status-dot"></i>${word}<span class="tm-status-cost">$${run.cost.toFixed(2)}${limit}</span></span>`;
+  const waits = waitingText(run);
+  const word = run.summary && live ? READY_TO_FINISH : waits || (checksFirst(run) ? `Checking ${run.baseBranch} first` : STATE_WORD[run.state] ?? run.state);
+  return `<span class="tm-status" data-state="${waits ? WAITS : escapeHtml(run.state)}"><i class="tm-status-dot"></i>${escapeHtml(word)}<span class="tm-status-cost">$${run.cost.toFixed(2)}${limit}</span></span>`;
 }
 
 /**

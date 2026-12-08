@@ -28,6 +28,10 @@ internal sealed class TeamAgentListener(TeamEngine engine) : IAgentListener
 
     public void SessionReplaced(string pane, string session) => engine.SessionReplaced(pane, session);
 
+    public void LimitReached(string pane, string? session, string? said) => engine.LimitReached(pane, session, said);
+
+    public void LimitsRead(string? pane, string agent, PlanLimits limits) => engine.LimitsRead(pane, agent, limits);
+
     public void Spent(string pane, decimal usd, string? session) => engine.AgentState(pane, "", session, usd);
 }
 
@@ -35,7 +39,7 @@ internal sealed class TeamAgentListener(TeamEngine engine) : IAgentListener
 /// Agent teams' page messages: teams saved and deleted, runs started, what you do in them, and the members'
 /// terminals opening and closing. A tick every half minute moves questions to you, reminds and puts idle members to sleep.
 /// </summary>
-internal sealed class TeamsHandler(PageChannel page, TeamEngine engine, ITeamDefinitions teams, TeamDefaults defaults) : IMessageHandler, IStartable, IDisposable
+internal sealed class TeamsHandler(PageChannel page, TeamEngine engine, ITeamDefinitions teams, TeamDefaults defaults, TeamChecks checks) : IMessageHandler, IStartable, IDisposable
 {
     private static readonly TimeSpan TickEvery = TimeSpan.FromSeconds(30);
     /// <summary>Why a save with no team in it wasn't written.</summary>
@@ -65,14 +69,19 @@ internal sealed class TeamsHandler(PageChannel page, TeamEngine engine, ITeamDef
             try
             {
                 var todo = m.TodoTask is { Length: > 0 } t ? new RunTodo(t, m.TodoOwner) : null;
-                var run = engine.Start(new RunStart(m.TeamId, m.Goal, m.Folder, m.BaseBranch, m.Check, m.Show, todo, Workspace: m.Workspace, Also: m.AlsoTasks, Title: m.TodoTitle ?? "", Files: m.Files));
+                var run = engine.Start(new RunStart(m.TeamId, m.Goal, m.Folder, m.BaseBranch, m.Check ?? checks.Typed(m.Folder), m.Show, todo, Workspace: m.Workspace, Also: m.AlsoTasks, Title: m.TodoTitle ?? "", Files: m.Files));
                 page.Post(new ToPage.TeamStarted(m.RequestId, run.Id, null));
+                if (m is { KeepCheck: true, Check: { } typed })
+                {
+                    checks.Keep(m.Folder, typed);
+                }
             }
             catch (Exception e) when (e is TeamRuleException or IOException)
             {
                 page.Post(new ToPage.TeamStarted(m.RequestId, null, e.Message));
             }
         }));
+        router.On<FromPage.TeamCheckAsk>(m => Task.Run(() => page.Post(new ToPage.TeamCheckOffer(m.RequestId, checks.Offer(m.Folder)))));
         router.On<FromPage.TeamAction>(m => _ = ActAsync(m));
         router.On<FromPage.TeamMemberOpened>(m => Guarded(() => engine.MemberOpened(m.Run, m.Member, m.Pane, m.Launch)));
         router.On<FromPage.TeamMemberClosed>(m => engine.PaneClosed(m.Pane));
@@ -131,7 +140,8 @@ internal sealed class TeamsHandler(PageChannel page, TeamEngine engine, ITeamDef
     {
         switch (m.Action)
         {
-            case TeamActions.Approve: engine.ApprovePlan(m.Run, m.Answers, m.Item); break;
+            case TeamActions.Approve: engine.ApprovePlan(m.Run, m.Answers, m.Item, m.Text); break;
+            case TeamActions.CheckAgain: engine.CheckAgain(m.Run); break;
             case TeamActions.AboutPlan: engine.AboutPlan(m.Run, m.Text ?? ""); break;
             case TeamActions.Answer: engine.Answer(m.Run, m.Item ?? "", m.Text ?? ""); break;
             case TeamActions.CloseGoal: engine.CloseGoal(m.Run); break;

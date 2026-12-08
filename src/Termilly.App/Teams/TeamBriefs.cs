@@ -232,6 +232,9 @@ internal static class TeamBriefs
     public static string StillRuns(int task, string minutes) =>
         $"Termilly: you've waited {minutes} minutes for a background command on task #{task}. Look at what it does. If it hangs or only waits its turn, stop it and go on without it, and say so in your report; if it's getting somewhere, wait on.";
 
+    /// <summary>What a member resumes on once its agent's usage limit is back.</summary>
+    public const string LimitIsBack = "Termilly: your usage limit is back. Carry on where you stopped; read_board shows where things are.";
+
     /// <summary>Typed into a quiet Orchestrator that has something waiting for it.</summary>
     public const string Reminder = "Termilly: something waits for you. Call read_board.";
 

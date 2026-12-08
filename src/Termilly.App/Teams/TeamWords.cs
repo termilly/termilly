@@ -122,7 +122,40 @@ internal static class InboxKinds
     public const string Stuck = "stuck";
     /// <summary>A task failed (its builder gave up, or its terminal was closed): Retry, or leave it.</summary>
     public const string Failed = "failed";
-    public static readonly string[] All = [Plan, Question, Land, Goal, NoReport, Cost, Design, Stuck, Failed];
+    /// <summary>The check already fails on the branch the run started from: fix it first, or run without it.</summary>
+    public const string Check = "check";
+    /// <summary>An agent's usage limit is back only much later: wait, or close the run for now.</summary>
+    public const string Limit = "limit";
+    public static readonly string[] All = [Plan, Question, Land, Goal, NoReport, Cost, Design, Stuck, Failed, Check, Limit];
+}
+
+/// <summary>The check on the branch a run starts from, before any task.</summary>
+internal static class StartCheckStates
+{
+    public const string Running = "running";
+    public const string Passed = "passed";
+    public const string Failed = "failed";
+    public static readonly string[] All = [Running, Passed, Failed];
+}
+
+/// <summary>What to do about a check that already fails, as its buttons say it.</summary>
+internal static class CheckChoices
+{
+    /// <summary>A task that fixes it goes before the others.</summary>
+    public const string FixFirst = "Fix it first";
+    /// <summary>The run has no check: only the Reviewer looks at its tasks.</summary>
+    public const string Without = "Run without the check";
+    public static readonly string[] All = [FixFirst, Without];
+}
+
+/// <summary>A plan's usage windows.</summary>
+internal static class LimitWindows
+{
+    public const string FiveHour = "five-hour";
+    public const string Weekly = "weekly";
+    /// <summary>The agent was refused, and its figures don't say by which.</summary>
+    public const string Unknown = "unknown";
+    public static readonly string[] All = [FiveHour, Weekly, Unknown];
 }
 
 /// <summary>What a member is doing, for the Map and the rail.</summary>
@@ -136,7 +169,9 @@ internal static class MemberStates
     public const string Waiting = "waiting";
     /// <summary>It needs you (a permission prompt, its question passed on).</summary>
     public const string Asking = "asking";
-    public static readonly string[] All = [Off, Starting, Working, Waiting, Asking];
+    /// <summary>Its agent's usage limit is used up: it goes on by itself once that's back.</summary>
+    public const string Limited = "limited";
+    public static readonly string[] All = [Off, Starting, Working, Waiting, Asking, Limited];
 }
 
 /// <summary>What a message between members is, for its colour on the Map.</summary>

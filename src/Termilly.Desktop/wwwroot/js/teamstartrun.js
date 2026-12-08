@@ -18,7 +18,7 @@ const TITLE_LENGTH = 120;
 
 /**
  * What a run is started with, as it was when Start was pressed: the form may change while GitHub is asked.
- * @typedef {{ ws: Workspace, goal: string, team: string, folder: string, branch: string, check: string, show: boolean,
+ * @typedef {{ ws: Workspace, goal: string, team: string, folder: string, branch: string, check: string, keepCheck: boolean, show: boolean,
  *   picked: string[], issues: number[], files: string[], root: string }} Draft
  */
 
@@ -56,6 +56,15 @@ async function issueTasks(draft) {
   return issues.map(issue => addIssueTask(issue, ctx).task.id);
 }
 
+/** Waits until the form's check is its folder's, also when the folder changes meanwhile. */
+async function checkOffered() {
+  let seen;
+  do {
+    seen = form.offering;
+    await seen;
+  } while (seen !== form.offering);
+}
+
 /** The draft a start is on its way for: a second press of Start for it is dropped, so one goal makes one run. */
 let startingDraft = -1;
 
@@ -71,6 +80,7 @@ export async function start(ws, openRun) {
   startingDraft = draft;
   try {
     await form.checking; // a saved goal's issues are still being asked of GitHub: they are in or out before the draft is taken
+    await checkOffered(); // and so is the folder's check
     // The form moved on meanwhile (another workspace, another goal): what is in it now is not what Start was pressed for.
     if (draft === form.draft) await startFrom(ws, openRun, draft);
   } finally {
@@ -85,7 +95,7 @@ export async function start(ws, openRun) {
  */
 async function startFrom(ws, openRun, formDraft) {
   /** @type {Draft} */
-  const draft = { ws, goal: form.goal.trim(), team: form.team, folder: form.folder.trim(), branch: form.branch.trim(), check: form.check.trim(), show: form.show,
+  const draft = { ws, goal: form.goal.trim(), team: form.team, folder: form.folder.trim(), branch: form.branch.trim(), check: form.check.trim(), keepCheck: form.typedCheck, show: form.show,
     picked: [...form.picked], issues: [...form.issues.keys()], files: [...form.files], root: issueRoot() };
   if (!draft.goal && !draft.picked.length && !draft.issues.length && !draft.files.length) return showToast({ text: 'Say what the team should build, or pick it below', state: TOAST.failed });
   if (!draft.folder) return showToast({ text: 'Pick the folder it works in', state: TOAST.failed });
@@ -113,6 +123,7 @@ async function startDraft(draft) {
   saveNow(); // the host keeps To do lists: it needs these tasks before the plan comes
   return startRun({
     teamId: draft.team, goal, folder: draft.folder, workspace: draft.ws.id, baseBranch: draft.branch, check: draft.check, show: draft.show,
+    ...(draft.keepCheck ? { keepCheck: true } : {}),
     todoTask: home.task.id, todoOwner: home.owner, todoTitle: title, alsoTasks: picked.slice(1).map(p => p.task.id),
     // Only when there are files: a start without them is exactly what it always was.
     ...(draft.files.length ? { files: draft.files } : {}),

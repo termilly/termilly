@@ -7,6 +7,7 @@
 .tm-acc-k { flex: none; padding: 0 7px; border-radius: 999px; background: var(--attention); color: var(--on-attention); font-size: 11px; font-weight: 600; line-height: 1.6; }
 .tm-acc-what { display: -webkit-box; margin-top: 6px; overflow: hidden; color: var(--text); font-size: 13px; line-height: 1.5; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .tm-acc-not { margin-top: 6px; color: var(--danger-text); font-size: 12.5px; overflow-wrap: anywhere; }
+.tm-acc-broke { margin-top: 6px; color: var(--text); font-size: 12.5px; }
 .tm-acc-facts { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: 10px; color: var(--muted); font-size: 12.5px; }
 .tm-acc-facts > span { display: inline-flex; align-items: center; gap: 6px; min-width: 0; overflow-wrap: anywhere; }
 .tm-acc-facts b { color: var(--text); font-weight: 600; }

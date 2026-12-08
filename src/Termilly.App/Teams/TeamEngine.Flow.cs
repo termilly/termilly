@@ -27,11 +27,16 @@ internal sealed partial class TeamEngine
     /// <summary>You approved the plan: tasks that wait on nothing start.</summary>
     /// <param name="answers">Your answers to the plan's questions, in order; one left empty takes the Orchestrator's suggestion.</param>
     /// <param name="plan">The plan you read (its item): one replaced meanwhile isn't approved.</param>
-    public void ApprovePlan(string runId, IReadOnlyList<string>? answers = null, string? plan = null) => Change(runId, run =>
+    /// <param name="check">What to do about a check that already fails, when the plan asked you that; else you're asked if it does.</param>
+    public void ApprovePlan(string runId, IReadOnlyList<string>? answers = null, string? plan = null, string? check = null) => Change(runId, run =>
     {
         if (plan is not null && !run.Inbox.Any(i => i.Id == plan && i.Kind == InboxKinds.Plan && i.Answer is null))
         {
             throw new TeamRuleException("The Orchestrator changed the plan meanwhile: read the new one.");
+        }
+        if (check is { Length: > 0 } && run.State == RunStates.PlanReady)
+        {
+            DecideCheck(run, check);
         }
         TaskFlow.ApprovePlan(run);
         AnswerPlan(run, answers ?? []);
@@ -78,6 +83,10 @@ internal sealed partial class TeamEngine
         {
             // Here too, not only after a landing: a task left waiting though what it waited on has landed starts.
             TaskFlow.ReadyNext(run);
+            if (HeldByStartCheck(run))
+            {
+                return;
+            }
         }
         foreach (var task in TeamScheduler.ToStart(run))
         {
@@ -188,6 +197,13 @@ internal sealed partial class TeamEngine
         if (IsIdleSpecialist(member) || (member.Pane is null && run.State == RunStates.Closed))
         {
             // Closed for now (a landing finished after it): nothing opens until Resume, which gives it this then.
+            run.Pending.Add(new PendingLine(member.Id, text));
+            return;
+        }
+        if (member.Pane is null && run.Limits.Any(l => l.Agent == member.Agent))
+        {
+            // Opened now (Resume, a restart), its agent would only be refused again: LimitsOver opens it with this.
+            member.State = MemberStates.Limited;
             run.Pending.Add(new PendingLine(member.Id, text));
             return;
         }

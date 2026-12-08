@@ -33,6 +33,7 @@ public sealed class TeamApiTests
         public string? CommitOnBranch(string folder, string branch, string given) => given;
         public Task<LandOutcome> LandAsync(string landingFolder, string commit, string message, string check) => Task.FromResult(new LandOutcome(true, ""));
         public Task<string?> CheckAsync(string folder, string check) => Task.FromResult<string?>(null);
+        public Task<string?> CheckStartAsync(string folder, string check, CancellationToken stop) => Task.FromResult<string?>(null);
     }
 
     private sealed class Quiet : ITeamView, ITeamTodo, ITeamBackgroundWork
@@ -84,7 +85,7 @@ public sealed class TeamApiTests
     {
         var quiet = new Quiet();
         _engine = new TeamEngine(new Teams(), new Runs(), new NoTerminals(), new Git(), quiet, quiet, TimeProvider.System, null!, quiet, new Files(), TeamDefaults.Ours);
-        _api = new TeamApi(_engine);
+        _api = new TeamApi(_engine, TestChecks.None);
         _run = _engine.Start(new RunStart(BuiltInTeams.FullId, "Export pages", "D:/repo", "", "", false, null));
         _engine.MemberOpened(_run.Id, "orchestrator", "p1");
     }

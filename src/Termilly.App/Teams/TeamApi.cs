@@ -7,7 +7,7 @@ namespace Termilly.Desktop.Teams;
 /// The team tools' calls (ApiMethods.Team), from a member's MCP server through the pipe: read from the request, checked
 /// and done by the engine, answered with a line the agent reads. The caller is its terminal (from), never what it says.
 /// </summary>
-internal sealed class TeamApi(TeamEngine engine)
+internal sealed class TeamApi(TeamEngine engine, TeamChecks checks)
 {
     /// <summary>review_task's verdict that approves; anything else sends it back.</summary>
     public const string Approve = "approve";
@@ -41,7 +41,7 @@ internal sealed class TeamApi(TeamEngine engine)
         ApiMethods.TeamPost => engine.Post(pane, Text(r, ApiFields.To), Text(r, ApiFields.Text)),
         ApiMethods.TeamDone => Done(pane, SummaryOf(r)),
         ApiMethods.TeamList => engine.TeamList(),
-        ApiMethods.TeamStart => engine.StartFromAgent(pane, Text(r, ApiFields.Team), Text(r, ApiFields.Goal), Text(r, ApiFields.Folder), Lines(r, ApiFields.Files)),
+        ApiMethods.TeamStart => engine.StartFromAgent(pane, Text(r, ApiFields.Team), Text(r, ApiFields.Goal), Text(r, ApiFields.Folder), Lines(r, ApiFields.Files), checks.Typed(Text(r, ApiFields.Folder))),
         _ => throw new TeamRuleException($"Unknown team call {method}."),
     };
 

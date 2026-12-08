@@ -93,7 +93,7 @@ internal sealed partial class TeamEngine(
         {
             Id = id, TeamId = team.Id, Team = team, Goal = TeamGoal.WithFiles(start.Goal, start.Folder, start.Files ?? [], files), Asked = start.Files is { Count: > 0 } ? start.Goal.Trim() : "", Files = TeamGoal.Paths(start.Files), Title = start.Title.Trim(), Name = name, Folder = start.Folder, BaseBranch = baseBranch,
             TeamBranch = teamBranch, Check = start.Check.Trim(), ShowTerminals = start.Show, Todo = start.Todo, Started = clock.GetUtcNow(),
-            AlsoTodo = [.. start.Also ?? []], Workspace = start.Workspace,
+            AlsoTodo = [.. start.Also ?? []], Workspace = start.Workspace, StartCheck = start.Check.Trim().Length > 0 ? new RunStartCheck() : null,
             Members = MembersOf(team, start.Show),
         };
         run.LandingFolder = git.StartTeamBranch(start.Folder, teamBranch, baseBranch);
@@ -116,6 +116,7 @@ internal sealed partial class TeamEngine(
                 todo.InProgress(task);
             }
             Save(run);
+            RunStartCheck(run);
         }
         return run;
     }
@@ -234,6 +235,8 @@ internal sealed partial class TeamEngine(
             case AgentStates.NeedsInput:
                 member.State = MemberStates.Asking;
                 break;
+            case AgentStates.Done or AgentStates.Idle when member.State == MemberStates.Limited:
+                break; // the turn its limit stopped
             case AgentStates.Done or AgentStates.Idle:
                 member.State = MemberStates.Waiting;
                 member.QuietSince = clock.GetUtcNow();
@@ -271,25 +274,11 @@ internal sealed partial class TeamEngine(
                 RemindOrchestrator(run, now);
                 WokenAfterBackground(run, now);
                 LongWaits(run, now);
+                LimitsOver(run, now);
                 Sleep(run, now);
             });
         }
         SweepLeftovers();
-    }
-
-    private void RemindOrchestrator(TeamRun run, DateTimeOffset now)
-    {
-        if (Find(run, TeamRoles.Orchestrator) is not { Pane: not null, State: not MemberStates.Asking, QuietSince: { } quiet } orchestrator
-            || orchestrator.Reminders >= MaxReminders || now - quiet < RemindAfter * (orchestrator.Reminders + 1))
-        {
-            return;
-        }
-        var waiting = run.Inbox.Any(i => i.Kind == InboxKinds.Question && !i.ForYou && i.Answer is null) || run.Pending.Any(p => p.Member == orchestrator.Id);
-        if (waiting)
-        {
-            orchestrator.Reminders++;
-            TypeTo(orchestrator.Pane, TeamBriefs.Reminder);
-        }
     }
 
     private static List<RunMember> MembersOf(TeamDefinition team, bool shown)

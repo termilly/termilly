@@ -18,6 +18,21 @@ internal sealed partial class TeamEngine
     /// <summary>What a builder stands still for until you answer; the rest (a plan, a task to accept) waits at your pace.</summary>
     private static bool HoldsABuilder(InboxItem item) => item.Kind is InboxKinds.Question or InboxKinds.NoReport;
 
+    private void RemindOrchestrator(TeamRun run, DateTimeOffset now)
+    {
+        if (Find(run, TeamRoles.Orchestrator) is not { Pane: not null, State: not MemberStates.Asking, QuietSince: { } quiet } orchestrator
+            || orchestrator.Reminders >= MaxReminders || now - quiet < RemindAfter * (orchestrator.Reminders + 1))
+        {
+            return;
+        }
+        var waiting = run.Inbox.Any(i => i.Kind == InboxKinds.Question && !i.ForYou && i.Answer is null) || run.Pending.Any(p => p.Member == orchestrator.Id);
+        if (waiting)
+        {
+            orchestrator.Reminders++;
+            TypeTo(orchestrator.Pane, TeamBriefs.Reminder);
+        }
+    }
+
     /// <summary>Tells you of something, the first time.</summary>
     private void Tell(TeamRun run, InboxItem item)
     {

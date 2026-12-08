@@ -82,6 +82,8 @@ internal sealed record RunTask
     public bool AcceptedByItself { get; set; }
     /// <summary>Why it didn't go in (it didn't merge, or the check failed), when Auto accept tried or its builder is gone: it waits for you, until it's sent back.</summary>
     public string? NotByItself { get; set; }
+    /// <summary>It didn't go in because the check failed, which passed before it.</summary>
+    public bool BrokeCheck { get; set; }
     /// <summary>Its merge on the team branch, for View changes and Undo.</summary>
     public TaskMerge? Merge { get; set; }
 }
@@ -280,6 +282,26 @@ internal sealed record PendingLine(string Member, string Text);
 /// <summary>The To do task a run belongs to: its plan shows there as steps.</summary>
 internal sealed record RunTodo(string Task, string? Owner);
 
+/// <summary>The check, run once on the branch a run started from.</summary>
+internal sealed record RunStartCheck
+{
+    public string State { get; set; } = StartCheckStates.Running;
+    /// <summary>The end of its output, when it failed.</summary>
+    public string Said { get; set; } = "";
+    /// <summary>What you said to do about a failed one (CheckChoices); none until then.</summary>
+    public string? Choice { get; set; }
+}
+
+/// <summary>An agent's usage limit that is used up: its members wait until it's back.</summary>
+internal sealed record RunLimit
+{
+    public string Agent { get; init; } = "";
+    public string Window { get; init; } = LimitWindows.Unknown;
+    public DateTimeOffset Until { get; init; }
+    /// <summary>The question about a long wait, when you were asked.</summary>
+    public string? Ask { get; set; }
+}
+
 /// <summary>One team run: a goal given to a team in a folder.</summary>
 internal sealed record TeamRun
 {
@@ -306,7 +328,11 @@ internal sealed record TeamRun
     /// <summary>The worktree with the team branch checked out, where tasks are merged and checked.</summary>
     public string LandingFolder { get; set; } = "";
     /// <summary>What must pass before a task lands (empty: nothing).</summary>
-    public string Check { get; init; } = "";
+    public string Check { get; set; } = "";
+    /// <summary>The check on the branch it started from; none without a check, and in a run from before it was run.</summary>
+    public RunStartCheck? StartCheck { get; set; }
+    /// <summary>The usage limits its members wait for, one per agent.</summary>
+    public List<RunLimit> Limits { get; init; } = [];
     public string State { get; set; } = RunStates.Planning;
     public bool ShowTerminals { get; init; }
     public RunTodo? Todo { get; set; }

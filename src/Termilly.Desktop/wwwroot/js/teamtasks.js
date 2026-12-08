@@ -7,6 +7,7 @@ import { TEAM_TASK_STATE, TEAM_ROLE, RUN_STATE } from './constants.js';
 import { asksOf } from './teamstate.js';
 import { stateWord, iconHtml } from './teamviews.js';
 import { afterText, andList, isReview } from './teamwho.js';
+import { waitsText } from './teamlimits.js';
 
 /** @typedef {import('./teamstate.js').TeamRun} TeamRun */
 /** @typedef {import('./teamstate.js').RunTask} RunTask */
@@ -65,6 +66,13 @@ function reviewersNow(run, t) {
 /** Whether someone is on a task: a specialist's review row only while its specialist is. @param {TeamRun} run @param {RunTask} t */
 const underWay = (run, t) => UNDER_WAY.includes(t.state) && (!isReview(t) || reviewersNow(run, t).length > 0);
 
+/** Until when a task waits for a usage limit: all who are on it do. @param {TeamRun} run @param {RunTask} t */
+function waitsOn(run, t) {
+  const names = t.state === TEAM_TASK_STATE.inReview ? reviewersNow(run, t) : [];
+  const on = run.members.filter(m => (t.state === TEAM_TASK_STATE.inReview ? names.includes(m.name) : m.id === t.member));
+  return on.length && on.every(m => waitsText(run, m)) ? waitsText(run, on[0]) : '';
+}
+
 /** The words on a row's right. @param {TeamRun} run @param {RunTask} t */
 function rowWords(run, t) {
   if (NOT_STARTED.includes(t.state)) return waitText(run, t);
@@ -72,7 +80,8 @@ function rowWords(run, t) {
   if (!doing) return stateWord(t.state);
   const holder = run.members.find(m => m.id === t.member)?.name;
   const who = t.state === TEAM_TASK_STATE.inReview ? andList(reviewersNow(run, t)) : holder ?? '';
-  if (who) return `${who} · ${doing}`;
+  const waits = waitsOn(run, t);
+  if (who) return `${who} · ${waits ? `${waits[0].toLowerCase()}${waits.slice(1)}` : doing}`;
   // A review row whose specialist is done waits with its task: it says what it reviews.
   return isReview(t) ? afterText(t) : stateWord(t.state);
 }

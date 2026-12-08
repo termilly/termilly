@@ -18,6 +18,7 @@ import { memberDoing } from './teamrun.js';
 import { runDoneHtml, runMembersHtml } from './teamrundone.js';
 import { memberTab, showMember } from './teamterminals.js';
 import { countCircleHtml, COUNT_KIND } from './countcircles.js';
+import { limitClockHtml, waitingText, waitsText } from './teamlimits.js';
 
 const PERCENT = 100;
 /** A run's row in the list, and the row of a run being started. */
@@ -40,13 +41,14 @@ export const waitingIn = ws => runsOf(ws).reduce((n, run) => n + asksOf(run).len
 const isUnfolded = run => state.teamRows.unfolded.includes(run);
 
 /**
- * What a run's row shows on its right: how much waits on you, else how many of its tasks are accepted.
+ * What a run's row shows on its right: how much waits on you, else until when it waits for a usage limit, else how many of its tasks are accepted.
  * @param {import('./teamstate.js').TeamRun} run
  */
 export function runProgressHtml(run) {
   const asks = asksOf(run).length;
   if (asks) return countCircleHtml(COUNT_KIND.needs, asks, `${asks} need${asks === 1 ? 's' : ''} you`);
-  if (!run.tasks.length) return '';
+  const clock = limitClockHtml(run);
+  if (clock || !run.tasks.length) return clock;
   const landed = run.tasks.filter(t => t.state === TEAM_TASK_STATE.landed).length;
   return `<span class="tm-progress" title="${landed} of ${run.tasks.length} tasks accepted"><i><b style="width:${Math.round((landed / run.tasks.length) * PERCENT)}%"></b></i>${landed}/${run.tasks.length}</span>`;
 }
@@ -78,7 +80,7 @@ function memberMarkHtml(m) {
  * @param {import('./teamstate.js').RunMember} m
  */
 export function memberRowHtml(run, m) {
-  const at = m.doing || memberDoing(run, m);
+  const at = waitsText(run, m) || m.doing || memberDoing(run, m);
   const line = liveLine(run, m);
   const now = m.state === MEMBER_STATE.asking ? DOING.needsYou : line && fileLine(line);
   const task = run.tasks.find(t => t.number === m.task);
@@ -181,7 +183,7 @@ export const runMenuRows = ws => runsOf(ws).map(run => {
   const landed = run.tasks.filter(t => t.state === TEAM_TASK_STATE.landed).length;
   return {
     label: run.name, icon: TEAM_ICON, picked: pageInFront() && state.teamPage?.run === run.id,
-    hint: asks ? `${asks} need${asks === 1 ? 's' : ''} you` : run.tasks.length ? `${landed}/${run.tasks.length}` : '',
+    hint: asks ? `${asks} need${asks === 1 ? 's' : ''} you` : waitingText(run) || (run.tasks.length ? `${landed}/${run.tasks.length}` : ''),
     title: `Team run in ${ws.name}`, action: () => emit(EVENTS.openRun, run.id),
   };
 });

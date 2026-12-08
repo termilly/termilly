@@ -226,6 +226,8 @@ export const TEAM_INBOX = Object.freeze({
   design: 'design',
   stuck: 'stuck',
   failed: 'failed',
+  check: 'check',
+  limit: 'limit',
 });
 
 /** C#: MemberStates (Teams/TeamWords.cs). */
@@ -235,6 +237,7 @@ export const MEMBER_STATE = Object.freeze({
   working: 'working',
   waiting: 'waiting',
   asking: 'asking',
+  limited: 'limited',
 });
 
 /** C#: MessageKinds (Teams/TeamWords.cs). */
@@ -261,6 +264,26 @@ export const TEAM_AGENT = Object.freeze({
   codex: 'codex',
 });
 
+/** C#: StartCheckStates (Teams/TeamWords.cs). */
+export const START_CHECK = Object.freeze({
+  running: 'running',
+  passed: 'passed',
+  failed: 'failed',
+});
+
+/** C#: CheckChoices (Teams/TeamWords.cs). */
+export const CHECK_CHOICE = Object.freeze({
+  fixFirst: 'Fix it first',
+  without: 'Run without the check',
+});
+
+/** C#: LimitWindows (Teams/TeamWords.cs). */
+export const LIMIT_WINDOW = Object.freeze({
+  fiveHour: 'five-hour',
+  weekly: 'weekly',
+  unknown: 'unknown',
+});
+
 /** C#: SpecialistFields (Teams/Specialists.cs). */
 export const SPECIALIST_FIELD = Object.freeze({
   name: 'name',
@@ -278,6 +301,7 @@ export const BUILT_IN_TEAM = Object.freeze({
 export const TEAM_ACTION = Object.freeze({
   approve: 'approve',
   aboutPlan: 'aboutPlan',
+  checkAgain: 'checkAgain',
   land: 'land',
   sendBack: 'sendBack',
   autoAccept: 'autoAccept',

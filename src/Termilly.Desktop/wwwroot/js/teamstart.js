@@ -18,6 +18,7 @@ import { pickMarkdown, readMarkdown, readDropped } from './teamstartfiles.js';
 import { form, issueRoot, beginStart, openStart as openForm, startFormOf, START_SOURCE } from './teamstartform.js';
 import { todoListHtml, issueListHtml, todoRows, taken } from './teamstartlist.js';
 import { start } from './teamstartrun.js';
+import { offerCheck, typeCheck } from './teamstartcheck.js';
 import { openSavePopover } from './teamstartsavepop.js';
 import { leaveOutGone, goneNote, uncheckedNote, checkSavedIssues } from './teamstartsave.js';
 
@@ -116,12 +117,19 @@ export function drawStart(main, ws) {
     <div class="tm-composer"><div class="tm-goal-chips">${chipsHtml()}</div><textarea class="tm-goal-box" rows="3" placeholder="${count ? 'Add anything the team should know' : 'The goal, and how to tell it\'s done'}">${escapeHtml(form.goal)}</textarea>
       <div class="tm-bar"><button class="btn ${ADD_BUTTON.slice(1)}" data-tm-start="${ACT.add}">${iconHtml(ICONS.plus)}Add</button><select class="field tm-team-pick" aria-label="Team">${teams.list.map(t => `<option value="${escapeHtml(t.id)}"${t.id === form.team ? ' selected' : ''}>${escapeHtml(t.name)}</option>`).join('')}</select>
         <button class="pane-btn" data-tm-start="${ACT.editTeams}" title="Edit teams">${ICONS.rename}</button>
-        ${pill(FIELD.folder, ICONS.folder, form.folder, 'Folder', 'Folder')}${pill(FIELD.branch, ICONS.git, form.branch, 'Its current branch', 'From branch')}${pill(FIELD.check, ICONS.tick, form.check, 'npm test', 'Check before accepting')}
+        ${pill(FIELD.folder, ICONS.folder, form.folder, 'Folder', 'Folder')}${pill(FIELD.branch, ICONS.git, form.branch, 'Its current branch', 'From branch')}${pill(FIELD.check, ICONS.tick, form.check, 'No check', 'Check before accepting')}
         <button class="btn tm-save-button" data-tm-start="${ACT.save}" title="Save as a goal to start again later">${iconHtml(ICONS.star)}Save goal</button><button class="btn primary tm-start-button" data-tm-start="${ACT.start}">Start</button></div>
       <div class="tm-team-line-slot">${teamLineHtml(teams.list.find(t => t.id === form.team))}</div></div>
     <button class="tm-check-line" role="switch" aria-checked="${form.show}" data-tm-field="${FIELD.show}"><span class="switch"><span></span></span>Show the members' terminals from the start</button></div>`;
   if (add) main.querySelector(ADD_BUTTON)?.replaceWith(add);
   dropdown(/** @type {HTMLSelectElement} */ (main.querySelector('.tm-team-pick')));
+  offerCheck(() => showCheck(main));
+}
+
+/** Puts the form's check in its field, unless it's there already. @param {HTMLElement} main */
+function showCheck(main) {
+  const field = /** @type {HTMLInputElement | null} */ (main.querySelector(`[data-tm-field="${FIELD.check}"]`));
+  if (field && field.value !== form.check) field.value = form.check;
 }
 
 
@@ -149,7 +157,8 @@ export function inputStart(target, redrawList) {
   }
   const field = target.dataset.tmField;
   const was = form.folder;
-  if (field === FIELD.folder || field === FIELD.branch || field === FIELD.check) form[field] = /** @type {HTMLInputElement} */ (target).value;
+  if (field === FIELD.folder || field === FIELD.branch) form[field] = /** @type {HTMLInputElement} */ (target).value;
+  if (field === FIELD.check) typeCheck(/** @type {HTMLInputElement} */ (target).value);
   // Only when it's another folder: leaving the field says it changed too, with nothing typed.
   if (field === FIELD.folder && form.folder.trim() !== was.trim()) folderChanged(redrawList);
   if (field !== FIELD.search) return;
@@ -167,6 +176,7 @@ function folderChanged(redrawList) {
   form.issues.clear();
   forgetPickIssues();
   if (form.source === START_SOURCE.issues) showIssues(redrawList);
+  offerCheck(redrawList, { typing: true });
   redrawList();
 }
 
@@ -181,6 +191,7 @@ export function drawPickList(main) {
   };
   put('.tm-goal-chips', chipsHtml());
   put('.tm-team-line-slot', teamLineHtml(teams.list.find(t => t.id === form.team)));
+  showCheck(main);
 }
 
 /**

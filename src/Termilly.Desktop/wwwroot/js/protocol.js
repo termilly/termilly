@@ -211,6 +211,7 @@ export const PAGE = Object.freeze({
   taskFilesPicture: 'taskFiles:picture',
   taskFilesWrite: 'taskFiles:write',
   teamAction: 'team:action',
+  teamCheckAsk: 'team:checkAsk',
   teamMemberClosed: 'team:memberClosed',
   teamMemberOpened: 'team:memberOpened',
   teamStart: 'team:start',
@@ -372,6 +373,7 @@ export const HOST = Object.freeze({
   taskFilesAdded: 'taskFiles:added',
   taskFilesFolder: 'taskFiles:folder',
   taskFilesPicture: 'taskFiles:picture',
+  teamCheckOffer: 'team:checkOffer',
   teamClose: 'team:close',
   teamDone: 'team:done',
   teamNeedsYou: 'team:needsYou',
@@ -630,9 +632,10 @@ export const HOST = Object.freeze({
 /** @typedef {{ requestId?: string|null, task?: string, name?: string }} Page_taskFilesPicture */
 /** @typedef {{ requestId?: string|null, task?: string, name?: string, text?: string|null, data?: string|null }} Page_taskFilesWrite */
 /** @typedef {{ requestId?: string, run?: string, action?: string, task?: number|null, item?: string|null, text?: string|null, member?: string|null, shown?: boolean, finish?: any|null, answers?: Array<string>|null }} Page_teamAction */
+/** @typedef {{ requestId?: string, folder?: string }} Page_teamCheckAsk */
 /** @typedef {{ pane?: string }} Page_teamMemberClosed */
 /** @typedef {{ run?: string, member?: string, pane?: string, launch?: string }} Page_teamMemberOpened */
-/** @typedef {{ requestId?: string, teamId?: string, goal?: string, folder?: string, baseBranch?: string, check?: string, show?: boolean, todoTask?: string|null, todoOwner?: string|null, workspace?: string|null, alsoTasks?: Array<string>|null, todoTitle?: string|null, files?: Array<string|null>|null }} Page_teamStart */
+/** @typedef {{ requestId?: string, teamId?: string, goal?: string, folder?: string, baseBranch?: string, check?: string|null, show?: boolean, todoTask?: string|null, todoOwner?: string|null, workspace?: string|null, alsoTasks?: Array<string>|null, todoTitle?: string|null, files?: Array<string|null>|null, keepCheck?: boolean }} Page_teamStart */
 /** @typedef {{ id?: string, requestId?: string }} Page_teamsDelete */
 /** @typedef {{  }} Page_teamsLoad */
 /** @typedef {{ team?: any|null, requestId?: string }} Page_teamsSave */
@@ -811,6 +814,7 @@ export const HOST = Object.freeze({
 /** @typedef {{ requestId: string|null, files: Array<TaskFileView>, error?: string|null }} Host_taskFilesAdded */
 /** @typedef {{ requestId: string|null, folder: string }} Host_taskFilesFolder */
 /** @typedef {{ requestId: string|null, picture: string|null }} Host_taskFilesPicture */
+/** @typedef {{ requestId: string, check: string }} Host_teamCheckOffer */
 /** @typedef {{ pane: string }} Host_teamClose */
 /** @typedef {{ requestId: string, error: string|null, refused?: any|null }} Host_teamDone */
 /** @typedef {{ run: string, runName: string, item: any, again: boolean }} Host_teamNeedsYou */
@@ -1051,6 +1055,7 @@ export const HOST = Object.freeze({
  *   'taskFiles:picture': Page_taskFilesPicture,
  *   'taskFiles:write': Page_taskFilesWrite,
  *   'team:action': Page_teamAction,
+ *   'team:checkAsk': Page_teamCheckAsk,
  *   'team:memberClosed': Page_teamMemberClosed,
  *   'team:memberOpened': Page_teamMemberOpened,
  *   'team:start': Page_teamStart,
@@ -1212,6 +1217,7 @@ export const HOST = Object.freeze({
  *   'taskFiles:added': Host_taskFilesAdded,
  *   'taskFiles:folder': Host_taskFilesFolder,
  *   'taskFiles:picture': Host_taskFilesPicture,
+ *   'team:checkOffer': Host_teamCheckOffer,
  *   'team:close': Host_teamClose,
  *   'team:done': Host_teamDone,
  *   'team:needsYou': Host_teamNeedsYou,

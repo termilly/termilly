@@ -10,6 +10,8 @@ internal static class TeamActions
     public const string Approve = "approve";
     /// <summary>A change to the plan, or a question about it, for the Orchestrator.</summary>
     public const string AboutPlan = "aboutPlan";
+    /// <summary>Run the check on the starting branch again, after it failed there.</summary>
+    public const string CheckAgain = "checkAgain";
     public const string Land = "land";
     /// <summary>Send an approved task back to its builder, with what should change as the text.</summary>
     public const string SendBack = "sendBack";
@@ -47,7 +49,7 @@ internal static class TeamActions
     /// <summary>Undo the merge commit of your branch into the team branch.</summary>
     public const string UndoMergeCommit = "undoMergeCommit";
     public static readonly string[] All = [Approve, AboutPlan, Land, Answer, CloseGoal, Pause, Unpause, CloseForNow, Resume, Retry, Show, MoveTo, Delete, Abort, Finish, UndoMerge, CloseRun, FinishAgain,
-        ResolveConflicts, MergeCommitted, UndoMergeCommit, SendBack, AutoAccept, NoAutoAccept, UndoAccept];
+        ResolveConflicts, MergeCommitted, UndoMergeCommit, SendBack, AutoAccept, NoAutoAccept, UndoAccept, CheckAgain];
 }
 
 internal static partial class FromPage
@@ -75,16 +77,25 @@ internal static partial class FromPage
     /// <param name="Workspace">The workspace it's started in.</param>
     /// <param name="AlsoTasks">The other To do tasks picked for it.</param>
     /// <param name="Files">Markdown files whose text is added to the goal when it starts.</param>
+    /// <param name="Check">Null where there's no field for it: the one you typed for the repository, if you did.</param>
+    /// <param name="KeepCheck">You typed or cleared the check yourself: the next run in the repository starts with it.</param>
     internal sealed record TeamStart(
-        string RequestId = "", string TeamId = "", string Goal = "", string Folder = "", string BaseBranch = "", string Check = "", bool Show = false,
+        string RequestId = "", string TeamId = "", string Goal = "", string Folder = "", string BaseBranch = "", string? Check = null, bool Show = false,
         string? TodoTask = null, string? TodoOwner = null, string? Workspace = null, IReadOnlyList<string>? AlsoTasks = null,
-        string? TodoTitle = null, IReadOnlyList<string?>? Files = null) : IPageMessage
+        string? TodoTitle = null, IReadOnlyList<string?>? Files = null, bool KeepCheck = false) : IPageMessage
     {
         public static string Type => "team:start";
     }
 
+    /// <summary>Which check the start page offers for a folder; the answer is <see cref="ToPage.TeamCheckOffer"/>.</summary>
+    internal sealed record TeamCheckAsk(string RequestId = "", string Folder = "") : IPageMessage
+    {
+        public static string Type => "team:checkAsk";
+    }
+
     /// <summary>Something you do in a run (<see cref="TeamActions"/>); the answer is <see cref="ToPage.TeamDone"/>.</summary>
     /// <param name="Finish">For Finish: where the changes go and what else to do.</param>
+    /// <param name="Text">For Approve: what to do about a check that already fails, when the plan asked (CheckChoices).</param>
     /// <param name="Answers">For Approve: your answers to the plan's questions, in order (empty: the Orchestrator's suggestion).</param>
     internal sealed record TeamAction(
         string RequestId = "", string Run = "", string Action = "", int? Task = null, string? Item = null, string? Text = null, string? Member = null, bool Shown = false,
@@ -122,6 +133,12 @@ internal static partial class ToPage
     internal sealed record TeamStarted(string RequestId, string? Run, string? Error) : IHostMessage
     {
         public static string Type => "team:started";
+    }
+
+    /// <summary>The check for a folder: the one typed there last, else what its files suggest; empty when there's none.</summary>
+    internal sealed record TeamCheckOffer(string RequestId, string Check) : IHostMessage
+    {
+        public static string Type => "team:checkOffer";
     }
 
     internal sealed record TeamDone(string RequestId, string? Error, SpecialistRefusal? Refused = null) : IHostMessage

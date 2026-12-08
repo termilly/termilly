@@ -13,6 +13,8 @@ internal sealed class AgentMonitor : IStartable, IDisposable
 {
     /// <summary>The plan is read again at most this often.</summary>
     private static readonly TimeSpan PlanFresh = TimeSpan.FromHours(1);
+    /// <summary>StopFailure's error when the plan's usage limit (or the API's own) refused the turn.</summary>
+    private const string UsageLimitReached = "rate_limit";
 
     private readonly PageChannel _page;
     private readonly ISettingsStore _settings;
@@ -159,6 +161,7 @@ internal sealed class AgentMonitor : IStartable, IDisposable
     /// <summary>The Codex account's limits, as its last token count gave them; sent when they change and are shown.</summary>
     private void OnCodexLimits(PlanLimits limits)
     {
+        _listener.LimitsRead(null, AgentKinds.Codex, limits);
         if (limits == _codexLimits || !(Settings.Agents.CodexUsage && Settings.Agents.ClaudeLimits))
         {
             return;
@@ -241,6 +244,10 @@ internal sealed class AgentMonitor : IStartable, IDisposable
             _listener.SessionReplaced(e.Pane, session);
         }
         _listener.Changed(e.Pane, state, e.Session);
+        if (e.Event == HookEvents.StopFailure && e.Reason == UsageLimitReached)
+        {
+            _listener.LimitReached(e.Pane, e.Session, e.Message);
+        }
     }
 
     /// <summary>
@@ -250,6 +257,10 @@ internal sealed class AgentMonitor : IStartable, IDisposable
     /// </summary>
     private void PostStatus(AgentEvent e, AppSettings settings, bool limitsShown, bool remote)
     {
+        if (!remote && e.Status?.Limits is { } used)
+        {
+            _listener.LimitsRead(e.Pane, AgentKinds.Claude, used);
+        }
         if (e.Status?.Limits is { } limits && limitsShown)
         {
             // This terminal's: another terminal's Claude may be signed in to another account.

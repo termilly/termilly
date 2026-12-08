@@ -12,6 +12,8 @@ internal sealed partial class TeamGit(LocalGit git, IProcessRunner runner) : ITe
 {
     /// <summary>How long a check may take before it counts as failed.</summary>
     private static readonly TimeSpan CheckTimeout = TimeSpan.FromMinutes(20);
+    /// <summary>A program the check left running can hold its output open past its end: it's waited for this much longer.</summary>
+    private static readonly TimeSpan CheckGrace = TimeSpan.FromMinutes(1);
     /// <summary>How much of a failed check's output goes back to the builder.</summary>
     private const int TailLines = 15;
     private const string Head = "HEAD";
@@ -278,7 +280,7 @@ internal sealed partial class TeamGit(LocalGit git, IProcessRunner runner) : ITe
             {
                 // --keep, never --hard: changes someone made in the team's folder stay, or the undo stops and the run asks you.
                 TryUndo(landingFolder, GitCommands.Reset, KeepChanges, before);
-                return new LandOutcome(false, $"The check \"{check}\" failed after merging it: {failed}", Stuck: !IsBack(landingFolder, before, status));
+                return new LandOutcome(false, $"The check \"{check}\" failed after merging it: {failed}", Stuck: !IsBack(landingFolder, before, status), CheckFailed: true);
             }
         }
         var merged = git.Text(landingFolder, GitCommands.RevParse, Head);
@@ -339,15 +341,19 @@ internal sealed partial class TeamGit(LocalGit git, IProcessRunner runner) : ITe
         }
     }
 
+    public Task<string?> CheckAsync(string folder, string check) => CheckAsync(folder, check, " / ", CancellationToken.None);
+
+    public Task<string?> CheckStartAsync(string folder, string check, CancellationToken stop) => CheckAsync(folder, check, "\n", stop);
+
     /// <summary>Runs the check: null when it passed, else what it said (or that it took too long, or couldn't start).</summary>
-    public async Task<string?> CheckAsync(string folder, string check)
+    private async Task<string?> CheckAsync(string folder, string check, string between, CancellationToken stop)
     {
         try
         {
-            var result = await runner.RunAsync(CheckRequest(folder, check)).ConfigureAwait(false);
-            return result.Succeeded ? null : Tail(result.Text + "\n" + result.Error);
+            var result = await runner.RunAsync(CheckRequest(folder, check), stop).WaitAsync(CheckTimeout + CheckGrace, CancellationToken.None).ConfigureAwait(false);
+            return result.Succeeded ? null : Tail(result.Text + "\n" + result.Error, between);
         }
-        catch (ProcessTimeoutException)
+        catch (Exception e) when (e is ProcessTimeoutException or TimeoutException)
         {
             return $"it took longer than {CheckTimeout.TotalMinutes:0} minutes";
         }
@@ -362,9 +368,9 @@ internal sealed partial class TeamGit(LocalGit git, IProcessRunner runner) : ITe
         (OperatingSystem.IsWindows() ? new ProcessRequest(WindowsShell, ["/d", "/s", "/c", check]) : new ProcessRequest("/bin/sh", ["-c", check]))
         with { WorkingDirectory = folder, Timeout = CheckTimeout };
 
-    private static string Tail(string output)
+    private static string Tail(string output, string between)
     {
         var lines = output.Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(l => l.TrimEnd('\r')).Where(l => l.Trim().Length > 0).ToList();
-        return string.Join(" / ", lines.TakeLast(TailLines));
+        return string.Join(between, lines.TakeLast(TailLines));
     }
 }

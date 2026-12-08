@@ -23,6 +23,20 @@ internal static class TaskFlow
         ReadyNext(run);
     }
 
+    /// <summary>A task added before all the others: none of them starts until it has landed.</summary>
+    public static void PutFirst(TeamRun run, RunTask first)
+    {
+        for (var i = 0; i < run.Tasks.Count; i++)
+        {
+            // The rest wait for one of these already; a review row only ever follows its own task.
+            if (run.Tasks[i] is { After.Count: 0, State: TeamTaskStates.Planned or TeamTaskStates.Ready } task && task.Role != TeamRoles.Reviewer)
+            {
+                run.Tasks[i] = task with { After = [first.Number], State = TeamTaskStates.Planned };
+            }
+        }
+        run.Tasks.Insert(0, first);
+    }
+
     /// <summary>Planned tasks whose tasks before them have all landed become ready; returns them.</summary>
     public static IReadOnlyList<RunTask> ReadyNext(TeamRun run)
     {

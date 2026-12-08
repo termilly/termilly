@@ -10,6 +10,7 @@ import { nameOf } from './teamviews.js';
 import { RUN_VIEW } from './teamrunview.js';
 import { acceptCardHtml } from './teamaccept.js';
 import { isWritingBack } from './teamacceptact.js';
+import { checkSaidHtml } from './teamcheck.js';
 
 /** Replies being typed, by the item they answer: a redraw puts them back. @type {Map<string, string>} */
 const drafts = new Map();
@@ -39,6 +40,7 @@ export function askHtml(run, item) {
   const id = escapeHtml(item.id);
   const draft = escapeHtml(draftOf(item.id));
   const reply = (/** @type {string} */ hint) => `<span class="tm-reply"><input class="field" data-tm-text="${id}" placeholder="${hint}" value="${draft}"><button class="btn" data-tm="${TEAM_ACTION.answer}" data-item="${id}">Send</button></span>`;
+  const choices = () => item.choices.map(c => `<button class="btn${c === item.recommended ? ' primary' : ''}" data-tm="${TEAM_ACTION.answer}" data-item="${id}" data-choice="${escapeHtml(c)}">${escapeHtml(c)}</button>`).join('');
   const body = (() => {
     switch (item.kind) {
       case TEAM_INBOX.plan:
@@ -47,7 +49,7 @@ export function askHtml(run, item) {
           <div class="tm-ask-tools">${hasOrchestrator(run) ? changeFieldHtml(id, draft, 'A change, or a question about it') : ''}
           <button class="btn primary" data-tm="${TEAM_ACTION.approve}">Approve the plan</button></div>`;
       case TEAM_INBOX.question:
-        return `<div class="tm-ask-tools">${item.choices.length ? `<div class="team-choices">${item.choices.map(c => `<button class="btn${c === item.recommended ? ' primary' : ''}" data-tm="${TEAM_ACTION.answer}" data-item="${id}" data-choice="${escapeHtml(c)}">${escapeHtml(c)}</button>`).join('')}</div>` : ''}${reply('Your answer')}</div>`;
+        return `<div class="tm-ask-tools">${item.choices.length ? `<div class="team-choices">${choices()}</div>` : ''}${reply('Your answer')}</div>`;
       case TEAM_INBOX.goal:
         return `${goalDetailsHtml(run)}<div class="tm-ask-tools"><button class="btn primary" data-tm="${RUN_VIEW.summary}">Show the summary</button></div>`;
       case TEAM_INBOX.cost:
@@ -55,6 +57,10 @@ export function askHtml(run, item) {
         return `<div class="tm-ask-tools"><button class="btn primary" data-tm="${TEAM_ACTION.unpause}">Go on</button></div>`;
       case TEAM_INBOX.failed:
         return `<div class="tm-ask-tools"><button class="btn primary" data-tm="${TEAM_ACTION.retry}" data-task="${item.task}">Retry</button></div>`;
+      case TEAM_INBOX.check:
+        return `<div class="tm-check-out">${checkSaidHtml(run)}</div><div class="tm-ask-tools">${choices()}</div>`;
+      case TEAM_INBOX.limit:
+        return `<div class="tm-ask-tools">${choices()}<button class="btn" data-tm="${TEAM_ACTION.closeForNow}">Close for now</button></div>`;
       case TEAM_INBOX.noReport:
         return `<div class="tm-ask-tools"><button class="btn" data-tm="${TEAM_ACTION.answer}" data-item="${id}" data-choice="">Remind it</button>${reply('Or tell it something')}</div>`;
       default:

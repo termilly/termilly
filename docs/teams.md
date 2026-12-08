@@ -14,7 +14,8 @@ workspace; a run gives it a goal and a git repository, in the workspace it's sta
   a GitHub issue's Implement (Who does it), or by asking an agent (`start_team`, behind Settings › Terminal › Let
   scripts and agents type). The start page takes the whole terminals' area: write a goal, or tick tasks from that
   workspace's To do and issues from the folder's GitHub repository (several make one run), pick the team, the folder,
-  the branch to start from and the check that must pass before anything lands. Every run belongs to a To do task,
+  the branch to start from and the check that must pass before anything lands (the one you typed for that repository
+  last, else one its files suggest; a cleared one stays cleared). Every run belongs to a To do task,
   where its plan shows as steps, ticked as tasks land, apart from the steps it had (`js/todosteps.js`); while the run goes
   the task's count is the plan's, and a done task has none. The other tasks picked are done when the goal is closed.
 - **The run's page**: a click on the run's row puts its page in front of the workspace's terminals, which keep
@@ -33,6 +34,14 @@ workspace; a run gives it a goal and a git repository, in the workspace it's sta
   a commit; a fresh read-only Reviewer checks that commit; you press Land and Termilly merges exactly that commit into
   the team branch and runs the check. A failed check, or a merge that doesn't apply, goes back to the builder. When
   every task has landed the Orchestrator says the goal looks met, and you close it. Nothing is ever pushed.
+- **The check on the starting branch**: while the Orchestrator plans, the check runs once on the branch the run starts
+  from, and no task starts before it's done. The plan says whether it passes there. If it already fails, the plan asks
+  (a team that doesn't ask about the plan asks on its own): Fix it first puts a task for that before the others, Run
+  without the check drops it for this run, and Check again runs it once more. When a task then breaks a check that
+  passed, its card says so.
+- **Usage limits**: when Claude or Codex reaches its usage limit, that agent's members wait and go on by themselves
+  after the reset, in the same session; the other agent's members keep working. The bar, the sidebar, the Map and Tasks
+  say until when. For a wait of more than 6 hours you're asked: wait, or Close for now.
 - **Accepting a task**: an approved task has a card over the Map (and in the notification center) with what it changed,
   who built and approved it, its files, View changes, Send back and Accept. The check runs on the merge, so a task that
   waits has no result yet. **Auto accept** is the run's own switch, off when it starts: on, each approved task goes in by

@@ -172,7 +172,7 @@ internal sealed partial class TeamEngine
         var builder = run.Members.FirstOrDefault(m => m.Task == task.Number && m.Role != TeamRoles.Reviewer);
         if (!outcome.Ok && (builder is null || (task.AcceptedByItself && !outcome.ForItsMember)))
         {
-            AskAgain(run, task, outcome.Why);
+            AskAgain(run, task, outcome);
             return;
         }
         TaskFlow.Landed(task, outcome.Ok, outcome.Why);
@@ -226,10 +226,11 @@ internal sealed partial class TeamEngine
     /// Auto accept couldn't take it in, or you accepted it and its builder is gone (its accept was undone before): it
     /// waits for you, with why, until you accept it or send it back.
     /// </summary>
-    private void AskAgain(TeamRun run, RunTask task, string why)
+    private void AskAgain(TeamRun run, RunTask task, LandOutcome outcome)
     {
+        var why = outcome.Why;
         TaskFlow.Unland(task);
-        (task.AcceptedByItself, task.NotByItself) = (false, why);
+        (task.AcceptedByItself, task.NotByItself, task.BrokeCheck) = (false, why, outcome.CheckFailed && PassedBefore(run));
         Say(run, TeamParties.Termilly, TeamParties.You, MessageKinds.SendBack, $"#{task.Number}: {why}");
         AskToAccept(run, task);
     }

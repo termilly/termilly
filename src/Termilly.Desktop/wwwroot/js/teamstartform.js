@@ -21,6 +21,9 @@ export const form = {
   /** Markdown files, by path: read when the run starts. @type {string[]} */ files: [],
   /** Said under the goal after a saved goal was opened with something left out. */ note: '',
   /** What a saved goal's issues being asked of GitHub is waiting on: Start waits for it, so it never counts closed issues in. @type {Promise<void>} */ checking: Promise.resolve(),
+  /** The check is typed, or a saved goal's: none is offered in its place. */ ownCheck: false,
+  /** You typed or cleared the check yourself: the host keeps it for the repository. */ typedCheck: false,
+  /** The folder's check being asked for: Start waits for it. @type {Promise<void>} */ offering: Promise.resolve(),
   /** Which draft this is: it changes when the form starts over, so an answer to an earlier one can be told apart. */ draft: 0,
   /** How long each file was when it was added, by path (a saved goal's files are counted when they are next added). @type {Map<string, number>} */ lines: new Map(),
 };
@@ -42,7 +45,7 @@ export function beginStart(ws) {
   if (form.ws === ws.id) return;
   form.draft++;
   form.checking = Promise.resolve(); // the old draft's check is not waited for: its answer is dropped
-  Object.assign(form, { ws: ws.id, goal: '', folder: folderOf(ws), branch: '', check: '', search: '', note: '', source: START_SOURCE.todo });
+  Object.assign(form, { ws: ws.id, goal: '', folder: folderOf(ws), branch: '', check: '', ownCheck: false, typedCheck: false, offering: Promise.resolve(), search: '', note: '', source: START_SOURCE.todo });
   form.picked.clear();
   form.issues.clear();
   form.files = [];
@@ -71,7 +74,7 @@ export function openStart(wsId, prefill) {
   const { saved, ...own } = prefill;
   const fill = { ...saved, ...own };
   // The team and the terminals switch are the draft's too: an unrelated earlier one must not carry over.
-  Object.assign(form, { goal: fill.goal ?? '', branch: fill.branch ?? '', check: fill.check ?? '', team: fill.team ?? '', show: false, note: '' });
+  Object.assign(form, { goal: fill.goal ?? '', branch: fill.branch ?? '', check: fill.check ?? '', ownCheck: !!fill.check, team: fill.team ?? '', show: false, note: '' });
   if (fill.folder) form.folder = fill.folder;
   for (const id of fill.tasks ?? []) form.picked.add(id);
   for (const issue of fill.issues ?? []) form.issues.set(issue.number, issue);

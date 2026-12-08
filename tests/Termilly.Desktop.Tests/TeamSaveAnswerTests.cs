@@ -28,7 +28,7 @@ public sealed class TeamSaveAnswerTests : IDisposable
         defaults ??= TeamDefaults.Ours;
         var teams = new TeamDefinitionsFile(path, defaults);
         var engine = new TeamEngine(teams, new NoRuns(), null!, null!, null!, null!, TimeProvider.System, null!, null!, null!, TeamDefaults.Ours);
-        new TeamsHandler(new PageChannel(_sink), engine, teams, defaults).Register(_router);
+        new TeamsHandler(new PageChannel(_sink), engine, teams, defaults, TestChecks.None).Register(_router);
     }
 
     /// <summary>A teams.json that can't be written: its folder is a file.</summary>

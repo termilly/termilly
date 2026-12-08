@@ -11,6 +11,7 @@ import { TEAM_ACTION, TEAM_ROLE } from './constants.js';
 import { agentBadge, iconHtml, TEAM_ICON } from './teamviews.js';
 import { foldHtml, goalBesidesTitle, goalInShortHtml, shortApproach, paragraphsOf, FOLD } from './teamshort.js';
 import { afterText, doerOf, teamMember } from './teamwho.js';
+import { asksAboutCheck, checkFact, checkQuestionHtml } from './teamcheck.js';
 
 /** Clicks in the plan the page keeps itself: a choice picked for one of its questions. */
 export const PLAN_ACT = Object.freeze({ pick: 'planPick', fromTodo: 'fromTodo' });
@@ -61,13 +62,14 @@ const labHtml = (label, extra = '') => `<div class="tm-sum-lab">${label}${extra 
 /** What Termilly knows of the run, as four boxes. @param {import('./teamstate.js').TeamRun} run */
 function factsHtml(run) {
   const limit = run.team.costLimit > 0;
+  const check = checkFact(run);
   const facts = [
     [TEAM_ICON, run.team.name, run.members.map(m => m.name).join(', ')],
     [ICONS.git, run.teamBranch, `from ${run.baseBranch}`],
-    [ICONS.tick, run.check || 'No check', run.check ? 'after each task is accepted' : 'the Reviewer checks each task'],
+    [ICONS.tick, run.check || 'No check', check.text, check.look],
     [ICONS.info, limit ? `$${run.team.costLimit.toFixed(0)} limit` : 'No cost limit', limit ? 'it pauses there and asks you' : 'it runs until done'],
   ];
-  return `<div class="tm-pfacts">${facts.map(([icon, big, small]) => `<div class="tm-stat">${iconHtml(icon)}<b>${escapeHtml(big)}</b><span>${escapeHtml(small)}</span></div>`).join('')}</div>`;
+  return `<div class="tm-pfacts">${facts.map(([icon, big, small, look]) => `<div class="tm-stat">${iconHtml(icon)}<b>${escapeHtml(big)}</b><span${look ? ` class="${look}"` : ''}>${escapeHtml(small)}</span></div>`).join('')}</div>`;
 }
 
 /** A task's Done when and the files it expects. @param {import('./teamstate.js').RunTask} t */
@@ -183,11 +185,12 @@ const askedHtml = rows => (rows ? `${labHtml('Asks you first')}${rows}` : '');
  * @param {{ link: boolean } | null} [from] it came from a To do task; link: the To do panel is here to open it in
  */
 export function planViewHtml(run, item, draftOf, from = null) {
-  return sheetHtml(run, from, { questions: askedHtml(questionsHtml(run, item, draftOf)), foot: footHtml(escapeHtml(item.id), draftOf(item.id), hasOrchestrator(run)) });
+  return sheetHtml(run, from, { questions: askedHtml(questionsHtml(run, item, draftOf) + checkQuestionHtml(run, item)), foot: footHtml(escapeHtml(item.id), draftOf(item.id), hasOrchestrator(run)) });
 }
 
 /** The questions with the answers you gave. @param {import('./teamstate.js').TeamRun} run */
-const answeredHtml = run => (run.planQuestions ?? []).map(q => `<div class="tm-panswered"><div>${escapeHtml(q.question)}</div><b>${escapeHtml(q.answer ?? 'No answer')}</b></div>`).join('');
+const answeredHtml = run => [...(run.planQuestions ?? []), ...(run.startCheck?.choice ? [{ question: `The check already failed on ${run.baseBranch}.`, answer: run.startCheck.choice }] : [])]
+  .map(q => `<div class="tm-panswered"><div>${escapeHtml(q.question)}</div><b>${escapeHtml(q.answer ?? 'No answer')}</b></div>`).join('');
 
 /**
  * The approved plan to read: nothing to do in it but go back.
@@ -239,7 +242,7 @@ export const planRowsHtml = run => run.tasks.map(t => `<div class="tm-plan-task"
 export function planCardHtml(run, plan, open) {
   const limit = run.team.costLimit > 0 ? ` · up to $${run.team.costLimit.toFixed(0)}` : '';
   const first = run.planNote ? run.planNote.split(/(?<=\.)\s/)[0] : '';
-  const asks = run.planQuestions?.length ?? 0;
+  const asks = (run.planQuestions?.length ?? 0) + (asksAboutCheck(run) ? 1 : 0);
   const s = asks === 1 ? '' : 's';
   const id = escapeHtml(plan.id);
   return `<div class="tm-pcard"><button class="tm-pcard-fold" data-plan-tasks="${id}" data-f="plan-tasks-${id}" aria-expanded="${open}">${open ? ICONS.chevronDown : ICONS.chevronRight}<span>Plan ready: ${howMany(run)} <span class="tm-pcard-team">${escapeHtml(`· ${run.team.name}${limit}`)}</span></span></button>

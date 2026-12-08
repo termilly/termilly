@@ -8,6 +8,7 @@ import { TEAM_ACTION } from './constants.js';
 import { teamAction, planAsk } from './teamstate.js';
 import { findTask, openTodo } from './todo.js';
 import { PLAN_ACT, answersOf, pickAnswer, forgetPicks } from './teamplan.js';
+import { CHECK_PICK, checkAnswer, pickCheck, forgetCheck } from './teamcheck.js';
 
 /** Abort's question, and its button. */
 const ABORT_BODY = "Nothing is built yet. The team's terminals close, the team branch and its worktree are removed, and the To do task is as it was before the run.";
@@ -38,6 +39,11 @@ export function clickPlan(run, button, what, { draftOf, redraw }) {
     redraw();
     return true;
   }
+  if (what === CHECK_PICK) {
+    if (plan) pickCheck(plan, button.dataset.choice ?? '');
+    redraw();
+    return true;
+  }
   if (what === PLAN_ACT.fromTodo) {
     const found = run.todo ? findTask(run.todo.task) : null;
     if (found) openTodo(found.ref, found.task.id);
@@ -49,6 +55,6 @@ export function clickPlan(run, button, what, { draftOf, redraw }) {
   }
   if (what !== TEAM_ACTION.approve || !plan) return false;
   // The plan you read goes with it: one the Orchestrator replaced meanwhile isn't approved with these answers.
-  teamAction(run.id, what, { item: plan.id, answers: answersOf(run, plan, draftOf) }).then(() => forgetPicks(plan)).catch(failed);
+  teamAction(run.id, what, { item: plan.id, text: checkAnswer(run, plan), answers: answersOf(run, plan, draftOf) }).then(() => { forgetPicks(plan); forgetCheck(plan); }).catch(failed);
   return true;
 }

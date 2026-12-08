@@ -84,6 +84,8 @@ internal static class Composition
         .AddSingleton<ITeamTodo, TeamTodo>()
         .AddSingleton<ITeamFiles, TeamFiles>()
         .AddSingleton(TeamDefaults.Ours)
+        .AddSingleton<ICheckMemory>(_ => new CheckMemoryFile(Path.Combine(AppPaths.DataDirectory, CheckMemoryFile.FileName)))
+        .AddSingleton<TeamChecks>()
         .AddSingleton<TeamEngine>()
         .AddSingleton<TeamApi>()
         .AddSingleton<IAgentListener, TeamAgentListener>()

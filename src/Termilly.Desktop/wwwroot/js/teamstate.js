@@ -32,17 +32,19 @@ import { runHolding, runHoldingTask } from './todolock.js';
  * @typedef {{ number: number, title: string, details: string, doneWhen?: string, files?: string[], role: string, after: number[], state: string, member: string | null,
  *   folder: string | null, branch: string | null, commit: string | null, summary: string | null, findings: string | null,
  *   answers: string[], rounds: number, changes?: ChangeCount | null, reviewRounds?: number, builtBy?: string | null, who?: string | null, work?: TaskWork | null,
- *   acceptedByItself?: boolean, notByItself?: string | null, merge?: { before: string, commit: string } | null }} RunTask
+ *   acceptedByItself?: boolean, notByItself?: string | null, brokeCheck?: boolean, merge?: { before: string, commit: string } | null }} RunTask
  * @typedef {{ id: string, role: string, agent: string, model: string, name: string, pane: string | null, session: string | null,
  *   task: number | null, state: string, doing: string, shown: boolean, cost: number, specialist?: boolean }} RunMember
  * @typedef {{ id: string, kind: string, task: number | null, from: string, text: string, choices: string[], recommended: string | null,
  *   at: string, forYou: boolean, answer: string | null }} InboxItem
  * @typedef {{ from: string, to: string, kind: string, text: string, at: string, task?: number | null }} TeamMessage
+ * @typedef {{ state: string, said: string, choice: string | null }} RunStartCheck
+ * @typedef {{ agent: string, window: string, until: string }} RunLimit
  * @typedef {{ id: string, teamId: string, team: TeamDefinition, goal: string, name: string, folder: string, baseBranch: string,
  *   teamBranch: string, landingFolder: string, check: string, state: string, showTerminals: boolean, tasks: RunTask[], members: RunMember[],
  *   inbox: InboxItem[], messages: TeamMessage[], planNote: string, planLeftOut?: string[], planQuestions?: PlanQuestion[], cost: number, started: string,
  *   todo: { task: string, owner: string | null } | null, title?: string, asked?: string, files?: string[], alsoTodo: string[], workspace: string | null, checkedAt?: string | null,
- *   goalLine?: string, planShort?: string, autoAccept?: boolean, accepted?: number[],
+ *   startCheck?: RunStartCheck | null, limits?: RunLimit[], goalLine?: string, planShort?: string, autoAccept?: boolean, accepted?: number[],
  *   summary?: RunSummary | null, finish?: RunFinish | null, resolve?: RunResolve | null }} TeamRun
  */
 
@@ -227,11 +229,12 @@ onHost(HOST.teamDone, answered);
 
 /**
  * Starts a run; resolves with its id, or rejects with why not.
- * @param {{ teamId: string, goal: string, folder: string, workspace: string | null, baseBranch?: string, check?: string, show?: boolean,
+ * @param {{ teamId: string, goal: string, folder: string, workspace: string | null, baseBranch?: string, check?: string, keepCheck?: boolean, show?: boolean,
  *   todoTask?: string | null, todoOwner?: string | null, todoTitle?: string, alsoTasks?: string[] }} start alsoTasks: the other To do
- *   tasks picked for it; todoTitle: todoTask's title, shown word for word on the run's page
+ *   tasks picked for it; todoTitle: todoTask's title, shown word for word on the run's page;
+ *   check: left out where there's no field for it (the host takes the one typed for the repository); keepCheck: you typed or cleared it yourself
  */
-export const startRun = start => request(requestId => send(PAGE.teamStart, { requestId, baseBranch: '', check: '', show: false, ...start }));
+export const startRun = start => request(requestId => send(PAGE.teamStart, { requestId, baseBranch: '', show: false, ...start }));
 
 /**
  * Something you do in a run (TEAM_ACTION); resolves once done, or rejects with why not.

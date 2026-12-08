@@ -56,6 +56,7 @@ public sealed class TeamStartWaysTests
         public string? CommitOnBranch(string folder, string branch, string given) => given;
         public Task<LandOutcome> LandAsync(string landingFolder, string commit, string message, string check) => Task.FromResult(new LandOutcome(true, ""));
         public Task<string?> CheckAsync(string folder, string check) => Task.FromResult<string?>(null);
+        public Task<string?> CheckStartAsync(string folder, string check, CancellationToken stop) => Task.FromResult<string?>(null);
     }
 
     private sealed class Quiet : ITeamView, ITeamTodo, ITeamBackgroundWork
@@ -110,7 +111,7 @@ public sealed class TeamStartWaysTests
     {
         var teams = new Teams();
         _engine = new TeamEngine(teams, _runs, new Terminals(), new Git(), _quiet, _quiet, TimeProvider.System, null!, _quiet, new TeamFiles(), TeamDefaults.Ours);
-        new TeamsHandler(new PageChannel(_sink), _engine, teams, TeamDefaults.Ours).Register(_router);
+        new TeamsHandler(new PageChannel(_sink), _engine, teams, TeamDefaults.Ours, TestChecks.None).Register(_router);
     }
 
     private void Page(object message) => _router.Dispatch(JsonSerializer.SerializeToElement(message, PageChannel.Json), null);
@@ -215,7 +216,7 @@ public sealed class TeamStartWaysTests
     [Fact]
     public void An_agents_start_team_makes_a_run_that_asks_for_the_plan_with_a_To_do_task_in_its_terminals_list()
     {
-        var reply = new TeamApi(_engine).Handle(new JsonObject
+        var reply = new TeamApi(_engine, TestChecks.None).Handle(new JsonObject
         {
             [ApiFields.Method] = ApiMethods.TeamStart, [ApiFields.From] = "pane7", [ApiFields.Team] = "full team",
             [ApiFields.Goal] = "Export pages", [ApiFields.Folder] = "D:/repo",
@@ -237,7 +238,7 @@ public sealed class TeamStartWaysTests
     [Fact]
     public void An_agents_start_without_a_goal_or_a_known_team_is_refused_and_leaves_no_task()
     {
-        var api = new TeamApi(_engine);
+        var api = new TeamApi(_engine, TestChecks.None);
         JsonObject Call(string team, string goal) => new()
         {
             [ApiFields.Method] = ApiMethods.TeamStart, [ApiFields.From] = "pane7", [ApiFields.Team] = team, [ApiFields.Goal] = goal, [ApiFields.Folder] = "D:/repo",

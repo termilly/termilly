@@ -31,12 +31,15 @@ import { patchHtml } from './patchdom.js';
 
 import { runBarHtml, PAGE_ACT } from './teamrunbar.js';
 import { askHtml, draftOf, dropDraft } from './teamasks.js';
+import { waitsText } from './teamlimits.js';
 
 export { RUN_VIEW, ownView } from './teamrunview.js';
 export { keepDraft } from './teamasks.js';
 export { PAGE_ACT };
 /** The run page's look while it shows the Summary: the summary takes the room of the members and Activity. */
 const SUMMARY_MODE = 'tm-summary-mode';
+/** What waits on you that the page shows too: a task's changes, and the output of a check that already fails. @type {readonly string[]} */
+const ON_THE_PAGE = Object.freeze([TEAM_INBOX.land, TEAM_INBOX.check]);
 /** The part of the plan that scrolls. */
 const PLAN_SCROLLS = '.tm-plan-main';
 /** The views the plan can be read from, as its way back names them. */
@@ -123,7 +126,7 @@ export function drawRun(main, run, { all }) {
   // The plan in front is answered there; on Map or Line its card shows above, as before.
   // In its own window the goal that looks done shows too, as done: it waits only for Finish the run.
   const goal = all ? goalAsk(run) : null;
-  const asks = [...asksOf(run).filter(i => all || i === plan || i.kind === TEAM_INBOX.land), ...(goal ? [goal] : [])].filter(i => !(planned && i === plan));
+  const asks = [...asksOf(run).filter(i => all || i === plan || ON_THE_PAGE.includes(i.kind)), ...(goal ? [goal] : [])].filter(i => !(planned && i === plan));
   const summary = view.mode === RUN_VIEW.summary && !!run.summary;
   const reading = view.mode === RUN_VIEW.readPlan;
   const covered = summary || planned || reading;
@@ -225,6 +228,8 @@ export const runTopHtml = (run, { away }) => runBarHtml(run, { away, plan: !!fro
  * @param {import('./teamstate.js').RunMember} m
  */
 export function memberDoing(run, m) {
+  const waits = waitsText(run, m);
+  if (waits) return waits;
   if (!memberTab(run.id, m.id)) return m.state === MEMBER_STATE.off ? 'Not running' : DOING.starting;
   const task = m.task ? run.tasks.find(t => t.number === m.task) : null;
   return task ? `#${task.number} ${stateWord(task.state)}` : m.state;

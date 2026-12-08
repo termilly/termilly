@@ -9,6 +9,7 @@ import { places, routes, trip, hubOf, PLACE } from './teammap.js';
 import { afterText, isReview } from './teamwho.js';
 import { patchHtml } from './patchdom.js';
 import { TEAM_ICON } from './teamicon.js';
+import { waitsText } from './teamlimits.js';
 
 /** The colour of each kind of message, as the mockups have them. @type {Readonly<Record<string, string>>} */
 const KIND_COLOR = Object.freeze({
@@ -108,10 +109,11 @@ function doingOf(m) {
  * @param {[number, number]} at
  * @param {string} width its width, as the row it's in leaves room for
  * @param {boolean} open it has a terminal
+ * @param {string} waits until when it waits for a usage limit; empty when it doesn't
  */
-function card(m, at, width, open) {
+function card(m, at, width, open, waits) {
   const tag = open ? 'button' : 'div';
-  const doing = escapeHtml(m.doing || doingOf(m));
+  const doing = escapeHtml(waits || m.doing || doingOf(m));
   // Read out, the button has one name whatever it shows under the pointer.
   const button = open ? ` data-tm="${TEAM_ACTION.show}" aria-pressed="${m.shown}" aria-label="Terminal of ${escapeHtml(m.name)}" aria-description="${doing}"` : '';
   const does = open ? `<div class="tm-card-does">${m.shown ? CARD_DOES.hide : CARD_DOES.show}</div>` : '';
@@ -151,7 +153,7 @@ export function drawMap(el, run, { seen, youAsked, hasTerminal = () => false }) 
   // A row's cards share its width: everyone but the hub is in it.
   const across = Math.max(ROW_AT_LEAST, run.members.length - (hub === TEAM_PARTY.you ? 0 : 1));
   const width = `min(${CARD_MAX_PX}px, calc(${100 / (across + 1)}% - ${CARD_GAP_PX}px))`;
-  const html = `<svg class="tm-routes">${lines}</svg><div class="tm-brackets">${drawn.reviews.map(bracketHtml).join('')}</div>${run.members.map(m => card(m, at.get(m.id) ?? [PLACE.middle, PLACE.row], width, hasTerminal(m.id))).join('')}
+  const html = `<svg class="tm-routes">${lines}</svg><div class="tm-brackets">${drawn.reviews.map(bracketHtml).join('')}</div>${run.members.map(m => card(m, at.get(m.id) ?? [PLACE.middle, PLACE.row], width, hasTerminal(m.id), waitsText(run, m))).join('')}
     ${youCard(at.get(TEAM_PARTY.you) ?? [PLACE.middle, PLACE.top], youAsked)}`;
   const map = /** @type {HTMLElement | null} */ (el.querySelector('.tm-map'));
   if (map) patchHtml(map, html);

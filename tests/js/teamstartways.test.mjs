@@ -151,7 +151,7 @@ test('Start sends the picked tasks in order, then the typed words, with the firs
   await settle();
 
   assert.deepEqual(startBody(), [{
-    teamId: TEAM, goal: 'First task:\nDo A\n\nSecond.\n\nExtra words', folder: FOLDER, workspace: 'w1', baseBranch: 'dev', check: 'npm test', show: true,
+    teamId: TEAM, goal: 'First task:\nDo A\n\nSecond.\n\nExtra words', folder: FOLDER, workspace: 'w1', baseBranch: 'dev', check: 'npm test', keepCheck: true, show: true,
     todoTask: 'k1', todoOwner: 'w1', todoTitle: 'First task', alsoTasks: ['k2'],
   }]);
   assert.deepEqual(opened, ['run1']);

@@ -42,7 +42,7 @@ button.tm-node:hover .tm-card-does { display: block; }
 .tm-node-bar i { animation: tm-slide 1.4s linear infinite; }
 .tm-node.st-asking { border-color: var(--ask-border); box-shadow: 0 0 0 3px color-mix(in srgb, var(--attention) 10%, transparent); }
 /* A member not at work is dimmed in what it shows, not as a whole: its card still hides the routes behind it. */
-:is(.tm-node.st-off, .tm-node.st-waiting) > * { opacity: 0.7; }
+:is(.tm-node.st-off, .tm-node.st-waiting, .tm-node.st-limited) > * { opacity: 0.7; }
 @keyframes tm-slide { from { transform: translateX(-100%); } to { transform: translateX(300%); } }
 .tm-chip { position: absolute; z-index: 3; transform: translate(-50%, -50%); padding: 1px 8px; border: 1px solid currentColor; border-radius: 10px; background: var(--surface); font-size: 11px; white-space: nowrap; max-width: 220px; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
 

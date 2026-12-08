@@ -50,6 +50,7 @@ internal sealed partial class TeamEngine
             {
                 throw new TeamRuleException("Tasks are being built: delete the run instead, which keeps the team branch.");
             }
+            StopStartCheck(run);
             // Git first: if it fails, the run is still there to abort again or delete.
             try
             {
@@ -62,6 +63,7 @@ internal sealed partial class TeamEngine
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException or ProcessTimeoutException or ProgramMissingException)
             {
+                RunStartCheck(run);
                 throw new TeamRuleException($"Couldn't remove {run.TeamBranch} or its worktree, so the run stays: {e.Message}");
             }
             Forget(run);
@@ -72,6 +74,7 @@ internal sealed partial class TeamEngine
     private void Forget(TeamRun run)
     {
         runs.Remove(run.Id); // first: if it can't be written, nothing has closed
+        StopStartCheck(run);
         CloseTerminals(run);
         if (run.State is not (RunStates.Done or RunStates.Finished))
         {
@@ -106,6 +109,7 @@ internal sealed partial class TeamEngine
         }
         run.ClosedFrom = run.State;
         run.State = RunStates.Closed;
+        Close(run, InboxKinds.Limit, null, "Closed for now");
         CloseTerminals(run);
     });
 
@@ -128,6 +132,7 @@ internal sealed partial class TeamEngine
         }
         StartReview(run);
         StartReady(run);
+        RunStartCheck(run); // a restart while it was closed cut it off
     });
 
     /// <summary>
@@ -162,6 +167,7 @@ internal sealed partial class TeamEngine
                 FillWork(run);
                 StartReview(run);
                 StartReady(run);
+                RunStartCheck(run);
             });
         }
     }

@@ -151,6 +151,7 @@ test('Git issues: the same number in two repositories is read from the repositor
     hostAnswers({
       [PAGE.githubStatus]: () => ({ data: { available: true, repo, defaultBranch: 'main' } }),
       [PAGE.githubIssue]: m => ({ data: { ...answers[m.root], body: 'Text', comments: [], state: 'OPEN', author: 'x', createdAt: '', updatedAt: '' } }),
+      [PAGE.teamCheckAsk]: () => ({ type: 'team:checkOffer', check: '' }),
       [PAGE.teamStart]: () => ({ type: 'team:started', run: 'run1', error: null }),
     });
     issueMenu(root, repo, answers[root]);

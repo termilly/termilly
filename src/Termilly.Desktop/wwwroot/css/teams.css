@@ -88,6 +88,10 @@ body.detached-window > .team-page { position: static; border: 0; border-radius: 
 .tm-progress { display: inline-flex; align-items: center; gap: 5px; color: var(--muted); font-size: 11px; flex: none; }
 .tm-progress i { width: 26px; height: 3px; border-radius: 2px; background: var(--border-strong); overflow: hidden; }
 .tm-progress b { display: block; height: 100%; background: var(--team); }
+/* A run that waits for a usage limit: until when, in its progress's place. */
+.tm-limit { display: inline-flex; flex: none; gap: 4px; align-items: center; color: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
+.tm-limit .ic, .tm-limit svg { display: block; width: 16px; height: 16px; }
+.tm-limit svg { fill: none; stroke: currentColor; stroke-width: 1; }
 .tm-sqs { display: flex; gap: 2px; flex: none; }
 
 /* Runs in the sidebar (js/teamrows.js): a row of their workspace, their started members under it when unfolded. */
@@ -113,8 +117,8 @@ body.detached-window > .team-page { position: static; border: 0; border-radius: 
 .run-member.st-working .run-doing.live { color: var(--muted); }
 .run-member:has(> .activity) .name { flex: none; max-width: 50%; }
 .run-member .activity.spin { --c: var(--team); }
-.run-member.st-waiting { opacity: .6; }
-.run-member.st-waiting:hover { opacity: 1; }
+:is(.run-member.st-waiting, .run-member.st-limited) { opacity: .6; }
+:is(.run-member.st-waiting, .run-member.st-limited):hover { opacity: 1; }
 /* A workspace's +: a terminal, an agent or a team run made there (js/newmenu.js), in place of its icons on hover. */
 /* No padding of its own: a button's default one left the icon less room than it needs, and pushed it to the right. */
 .ws-new { display: none; flex: none; place-items: center; width: 17px; height: 17px; padding: 0; border-radius: 5px; color: var(--muted); }

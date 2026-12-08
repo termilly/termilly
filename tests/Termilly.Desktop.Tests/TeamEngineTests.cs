@@ -41,8 +41,14 @@ public sealed partial class TeamEngineTests
         public Exception? Throws { get; set; }
         public string? CurrentBranch(string folder) => "main";
         public string StartTeamBranch(string repo, string teamBranch, string baseBranch) => repo + ".worktrees/landing";
+        /// <summary>Making a task's worktree fails with this, when set.</summary>
+        public Exception? AddThrows { get; set; }
         public string AddTaskWorktree(string repo, string branch, string teamBranch)
         {
+            if (AddThrows is { } e)
+            {
+                throw e;
+            }
             Worktrees.Add(branch);
             return $"{repo}.worktrees/{branch.Replace('/', '-')}";
         }
@@ -121,6 +127,19 @@ public sealed partial class TeamEngineTests
         /// <summary>What the check says when it fails; null: it passes.</summary>
         public string? CheckSays { get; set; }
         public List<string> Checked { get; } = [];
+        /// <summary>What the check on the starting branch says when it fails; null: it passes.</summary>
+        public string? StartSays { get; set; }
+        /// <summary>That check waits on this, when set; a test lets it go.</summary>
+        public TaskCompletionSource<string?>? HoldStart { get; set; }
+        /// <summary>Each run of it: what, and where.</summary>
+        public List<string> StartChecked { get; } = [];
+        public CancellationToken StartStop { get; private set; }
+        public Task<string?> CheckStartAsync(string folder, string check, CancellationToken stop)
+        {
+            StartChecked.Add($"{check} in {folder}");
+            StartStop = stop;
+            return HoldStart?.Task.WaitAsync(stop) ?? Task.FromResult(StartSays);
+        }
         public Task<string?> CheckAsync(string folder, string check)
         {
             Checked.Add($"{check} in {folder}");

@@ -13,6 +13,7 @@ import { nameOf } from './teamviews.js';
 import { showSummary } from './teamrun.js';
 import { goalDetailsHtml } from './teamsummary.js';
 import { planCardHtml } from './teamplan.js';
+import { checkAnswer } from './teamcheck.js';
 import { acceptLook, acceptShort, autoAcceptHtml, taskOf, ACCEPT_ACT, VIEW_CHANGES } from './teamaccept.js';
 import { viewChanges } from './teamacceptact.js';
 import { abortRun } from './teamplanact.js';
@@ -67,6 +68,7 @@ function toolsHtml(run, item) {
   };
   const open = act(OPEN, item.kind === TEAM_INBOX.plan ? 'Open the plan' : 'Open run');
   const reply = (/** @type {string} */ hint) => `<input class="field inbox-reply" data-team-text="${escapeHtml(item.id)}" data-f="team-reply-${escapeHtml(item.id)}" placeholder="${hint}" value="${escapeHtml(drafts.get(item.id) ?? '')}">${act(TEAM_ACTION.answer, REPLY)}`;
+  const choices = () => item.choices.map(c => act(TEAM_ACTION.answer, c, `data-choice="${escapeHtml(c)}"`, c === item.recommended)).join('');
   switch (item.kind) {
     case TEAM_INBOX.land:
       return accept() + act(ACCEPT_ACT.changes, VIEW_CHANGES, `data-task="${item.task}"`) + open
@@ -79,10 +81,12 @@ function toolsHtml(run, item) {
     case TEAM_INBOX.plan: return act(TEAM_ACTION.approve, 'Approve', '', true) + open + act(TEAM_ACTION.abort, 'Abort', 'data-danger');
     case TEAM_INBOX.question:
       // Each choice in full, one under another: an agent's choices are sentences, read without the terminal.
-      return (item.choices.length ? `<div class="team-choices">${item.choices.map(c => act(TEAM_ACTION.answer, c, `data-choice="${escapeHtml(c)}"`, c === item.recommended)).join('')}</div>` : '') + reply(REPLY);
+      return (item.choices.length ? `<div class="team-choices">${choices()}</div>` : '') + reply(REPLY);
     // Mock-ups to pick from, and a task with no report: answered in words here, as on the run's page (js/teamrun.js).
     case TEAM_INBOX.design: return reply(HINT.design) + open;
     case TEAM_INBOX.noReport: return act(TEAM_ACTION.answer, REMIND, REMIND_AS) + reply(HINT.noReport) + open;
+    case TEAM_INBOX.check: return choices() + open;
+    case TEAM_INBOX.limit: return choices() + act(TEAM_ACTION.closeForNow, 'Close for now') + open;
     default: return open;
   }
 }
@@ -148,7 +152,8 @@ export function teamFeedClick(el) {
   if (action === OPEN || action === SUMMARY) return void emit(EVENTS.openRun, runId);
   const item = el.dataset.teamItem;
   const field = /** @type {HTMLInputElement | null} */ (item ? el.parentElement?.querySelector(`[data-team-text="${item}"]`) ?? null : null);
-  const text = el.dataset.choice ?? field?.value.trim() ?? '';
+  const plan = action === TEAM_ACTION.approve ? run.inbox.find(i => i.id === item) : null;
+  const text = plan ? checkAnswer(run, plan) : el.dataset.choice ?? field?.value.trim() ?? '';
   // Nothing typed: the field takes the keys. A button with a choice of its own answers as it is, even with no words.
   if (action === TEAM_ACTION.answer && !text && el.dataset.choice === undefined) return field?.focus();
   const task = el.dataset.task ? Number(el.dataset.task) : undefined;
