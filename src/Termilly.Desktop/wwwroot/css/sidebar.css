@@ -122,7 +122,7 @@ body[data-sidebar="rail"] .side-rail { opacity: 1; pointer-events: auto; }
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 5px 8px 5px 4px;
+  padding: 3px 8px 3px 4px; /* 24px with the 18px chevron, as a terminal's row */
   border-radius: 8px;
   color: var(--muted);
   font-size: 13px;
@@ -155,11 +155,11 @@ button:is(.mc-row, .mc-ws) { width: 100%; text-align: left; }
 .mc-row.offline .ws-chev { visibility: hidden; }
 .mc-off { margin-left: auto; color: var(--faint); font-size: 11px; font-weight: 400; }
 .mc-tree { margin-left: 13px; }
-.mc-item + .mc-item { margin-top: 4px; }
-.mc-add { margin-top: 4px; color: var(--faint); }
+.mc-item + .mc-item { margin-top: 6px; }
+.mc-add { min-height: 24px; margin-top: 4px; color: var(--faint); }
 .mc-add svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.2; }
 
-.tab-tree { margin: 2px 0 8px 17px; padding-left: 8px; border-left: 1px solid var(--border-strong); }
+.tab-tree { margin: 0 0 4px 17px; padding-left: 8px; border-left: 1px solid var(--border-strong); }
 /* Team members unfolded under a run (css/teams.css) hang from a line of the same kind. */
 :root.no-tree-lines :is(.tab-tree, .run-members) { border-left-color: transparent; }
 .tab-row {
@@ -167,7 +167,7 @@ button:is(.mc-row, .mc-ws) { width: 100%; text-align: left; }
   align-items: center;
   gap: 7px;
   width: 100%;
-  padding: 4px 6px;
+  padding: 3px 6px;
   border-radius: 6px;
   color: var(--muted);
   font-size: 12.5px;

@@ -7,7 +7,7 @@
 .inbox-row:has(> .inbox-clear):hover .inbox-age, .inbox-row:has(> .inbox-clear:focus-visible) .inbox-age { visibility: hidden; }
 
 /* Agent activity line and stop button (js/agentline.js). */
-.agent-line { overflow: hidden; margin: -2px 0 3px 31px; padding-right: 8px; color: var(--muted); font-size: 11px; line-height: 15px; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
+.agent-line { overflow: hidden; margin: -1px 0 3px 31px; padding-right: 8px; color: var(--muted); font-size: 11px; line-height: 15px; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
 .agent-line.working { color: color-mix(in srgb, var(--accent) 55%, var(--muted)); }
 .agent-line.needs-input { color: var(--attention); }
 .agent-line.error { color: var(--danger, #ff7b72); }
