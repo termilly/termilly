@@ -25,9 +25,7 @@ internal static class MacQuit
     public static void Hook(Func<bool> mayQuit)
     {
         _mayQuit = mayQuit;
-        var application = Send(Class(Cocoa.Application), Cocoa.SharedApplication);
-        var appDelegate = Send(application, "delegate");
-        if (ClassOf(appDelegate) is var cls && cls != IntPtr.Zero)
+        if (ClassOf(AppDelegate) is var cls && cls != IntPtr.Zero)
         {
             AddMethod(cls, "applicationShouldTerminate:", OnShouldTerminate, "Q@:@");
         }

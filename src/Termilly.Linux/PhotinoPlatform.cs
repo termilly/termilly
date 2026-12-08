@@ -201,6 +201,9 @@ internal abstract class PhotinoPlatform(Action<string> send, string? startFolder
 
     // ---- Programs ----
 
+    /// <summary>Opens a page in the browser.</summary>
+    public abstract void OpenUrl(Uri url);
+
     /// <summary>What a program printed, or null when it couldn't be started.</summary>
     protected static string? Query(string file, params string[] args)
     {

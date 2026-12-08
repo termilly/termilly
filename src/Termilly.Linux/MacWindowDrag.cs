@@ -71,7 +71,7 @@ internal static class MacWindowDrag
     /// </summary>
     private static void NativeDrag(IntPtr window, Point2 pointer)
     {
-        var current = Send(Send(Class(Cocoa.Application), Cocoa.SharedApplication), "currentEvent");
+        var current = Send(App, "currentEvent");
         var type = current == IntPtr.Zero ? 0 : (nuint)Send(current, "type");
         if (type is not (LeftMouseDown or LeftMouseDragged) || Send(current, WindowOf) != window)
         {

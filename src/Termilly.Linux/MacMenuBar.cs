@@ -126,6 +126,27 @@ internal static class MacMenuBar
     /// <summary>The menus from left to right, the app's own first. Below them: static fields are set in this order.</summary>
     public static readonly IReadOnlyList<MacMenu> Menus = [App, Edit, Shell, View, Window, Help];
 
+    /// <summary>The items Termilly does itself, in order: an item's tag is its place here, from 1 (0 is Cocoa's "no tag").</summary>
+    private static readonly List<MacMenuItem> Own =
+        [.. Menus.SelectMany(m => m.Items).OfType<MacMenuItem>().Where(i => i.Action is not MacMenuAction.Cocoa)];
+
+    /// <summary>The number the item is known by once it's in the menu bar; 0 for one Cocoa does.</summary>
+    public static int TagOf(MacMenuItem item) => Own.IndexOf(item) + 1;
+
+    /// <summary>The item with a tag of <see cref="TagOf"/>; null for any other.</summary>
+    public static MacMenuItem? WithTag(nint tag) => tag >= 1 && tag <= Own.Count ? Own[(int)tag - 1] : null;
+
+    /// <summary>Whether an item can be picked now; greyed out otherwise.</summary>
+    /// <param name="state">What the page said last.</param>
+    /// <param name="windowInFront">One of Termilly's windows has the keyboard, so there's one to minimize or zoom.</param>
+    public static bool IsEnabled(MacMenuItem item, FromPage.MenuState state, bool windowInFront) => item switch
+    {
+        { Action: MacMenuAction.Window } => windowInFront,
+        { Needs: MacMenuNeed.TerminalToChange } => state.CanChange,
+        { Needs: MacMenuNeed.TerminalToSplit } => state.CanSplit,
+        _ => true,
+    };
+
     private static MacMenuItem Command(string title, string id, MacMenuNeed needs = MacMenuNeed.Nothing) =>
         new(title, new MacMenuAction.Command(id), Needs: needs);
 

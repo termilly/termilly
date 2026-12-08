@@ -46,6 +46,18 @@ internal static class MacObjC
         NativeLibrary.TryLoad(WebKit, out _);
     }
 
+    /// <summary>The types of a method that takes an object and returns nothing.</summary>
+    public const string VoidWithObject = "v@:@";
+
+    /// <summary>The types of a method that takes an object and answers a BOOL: bool on Apple silicon, signed char on Intel.</summary>
+    public static readonly string BoolWithObject = RuntimeInformation.ProcessArchitecture == Architecture.Arm64 ? "B@:@" : "c@:@";
+
+    /// <summary>The app (NSApp).</summary>
+    public static IntPtr App => Send(Class(Cocoa.Application), Cocoa.SharedApplication);
+
+    /// <summary>The app's delegate: Photino's, whose class gets the methods it lacks (<see cref="AddMethod"/>).</summary>
+    public static IntPtr AppDelegate => Send(App, "delegate");
+
     public static IntPtr Class(string name) => objc_getClass(name);
 
     public static IntPtr Sel(string name) => sel_registerName(name);
@@ -69,6 +81,15 @@ internal static class MacObjC
         if (target != IntPtr.Zero)
         {
             msgSend_bool(target, Sel(selector), value ? (byte)1 : (byte)0);
+        }
+    }
+
+    /// <summary>A BOOL, then an object: setBool:forKey:.</summary>
+    public static void Send(IntPtr target, string selector, bool value, IntPtr argument)
+    {
+        if (target != IntPtr.Zero)
+        {
+            msgSend_boolPtr(target, Sel(selector), value ? (byte)1 : (byte)0, argument);
         }
     }
 
@@ -154,6 +175,7 @@ internal static class MacObjC
     [DllImport(LibObjC, EntryPoint = "objc_msgSend")] private static extern IntPtr msgSend(IntPtr target, IntPtr selector, IntPtr first, IntPtr second, IntPtr third);
     [DllImport(LibObjC, EntryPoint = "objc_msgSend")] private static extern IntPtr msgSend(IntPtr target, IntPtr selector, IntPtr first, IntPtr second, IntPtr third, IntPtr fourth);
     [DllImport(LibObjC, EntryPoint = "objc_msgSend")] private static extern void msgSend_bool(IntPtr target, IntPtr selector, byte argument);
+    [DllImport(LibObjC, EntryPoint = "objc_msgSend")] private static extern void msgSend_boolPtr(IntPtr target, IntPtr selector, byte value, IntPtr argument);
     [DllImport(LibObjC, EntryPoint = "objc_msgSend")] private static extern void msgSend_double(IntPtr target, IntPtr selector, double argument);
     [DllImport(LibObjC, EntryPoint = "objc_msgSend")] private static extern byte msgSend_getBool(IntPtr target, IntPtr selector);
     [DllImport(LibObjC, EntryPoint = "objc_msgSend")] private static extern byte msgSend_getBoolWith(IntPtr target, IntPtr selector, IntPtr argument);
