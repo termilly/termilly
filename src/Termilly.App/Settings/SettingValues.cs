@@ -99,14 +99,16 @@ internal static partial class SettingValues
 
     /// <summary>
     /// How the sidebar marks the open workspace while the terminal you're in shows under it (css/sidebarmark.css): the
-    /// terminal's own mark (<see cref="SidebarMark"/>) but softer, or only its name in the accent colour.
+    /// terminal's own mark (<see cref="SidebarMark"/>) but softer, only its name in the accent colour, or
+    /// only its name in the theme's own strong colour.
     /// </summary>
     public static class WorkspaceMark
     {
         public const string Soft = "soft";
         public const string Name = "name";
+        public const string Normal = "normal";
         public const string Default = Soft;
-        public static readonly IReadOnlyList<string> All = [Soft, Name];
+        public static readonly IReadOnlyList<string> All = [Soft, Name, Normal];
     }
 
     /// <summary>

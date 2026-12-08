@@ -149,6 +149,9 @@ step('Highlight marks the terminal in four ways, and its workspace softer, by na
     await choose('workspaceMark', 'Coloured name');
     assert.deepEqual(await marks(), { terminal: mark, workspace: none, block }, name);
     assert.equal((await colours()).named, true, name);
+    await choose('workspaceMark', 'Normal');
+    assert.deepEqual(await marks(), { terminal: mark, workspace: none, block }, `${name}, normal`);
+    assert.equal((await colours()).named, false, `${name}, normal`);
     await app.screenshot(`highlight-${name.replace(' ', '-')}`);
     const fold = () => app.eval(async t => {
       t.$('#sidebar .ws-row.active .ws-chev').click();

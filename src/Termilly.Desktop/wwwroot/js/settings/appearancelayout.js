@@ -35,7 +35,7 @@ const LAYOUT = {
       + row('Highlight', 'How the sidebar marks the terminal you’re in.',
         seg('interface.sidebarMark', [[sidebarMark.terminal, 'Terminal'], [sidebarMark.row, 'Full row'], [sidebarMark.block, 'Block'], [sidebarMark.bar, 'Bar']]), { keywords: 'workspace terminal active selected current focused highlight accent background sidebar bar block row' })
       + row('Workspace highlight', 'How the sidebar marks the open workspace.',
-        seg('interface.workspaceMark', [[workspaceMark.soft, 'Softer mark'], [workspaceMark.name, 'Coloured name']]), { keywords: 'workspace active selected current open highlight accent soft name color colour sidebar' }))
+        seg('interface.workspaceMark', [[workspaceMark.soft, 'Softer mark'], [workspaceMark.name, 'Coloured name'], [workspaceMark.normal, 'Normal']]), { keywords: 'workspace active selected current open highlight accent soft name color colour normal plain bold sidebar' }))
     + group('Files',
       row('File icons', 'Quiet: grey, with text files in the accent colour.',
         seg('interface.fileIcons', [[fileIcons.line, 'Line'], [fileIcons.quiet, 'Quiet']]), { keywords: 'file folder icons colour color grey gray quiet line files panel' }))

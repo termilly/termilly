@@ -29,7 +29,7 @@ test('Settings offers every highlight, and each has its look', () => {
   for (const mark of SETTING_VALUES.sidebarMark.all) assert.ok(css.includes(`[data-sidebar-mark="${mark}"]`), mark);
 });
 
-test('the open workspace has the softer mark until its name is picked, which shows at once', () => {
+test('the open workspace has the softer mark until another is picked, which shows at once', () => {
   const { dataset } = globalThis.document.documentElement;
   assert.equal(dataset.workspaceMark, 'soft');
   for (const mark of SETTING_VALUES.workspaceMark.all) {
@@ -39,8 +39,10 @@ test('the open workspace has the softer mark until its name is picked, which sho
   }
 });
 
-test('Settings offers both workspace highlights, and each has its look', () => {
+test('Settings offers every workspace highlight, and each has its look, Normal only the bold name all of them have', () => {
   const offered = LAYOUT.html().split('data-setting="interface.workspaceMark"')[1].split('</span>')[0];
   assert.deepEqual([...offered.matchAll(/data-value="([a-z]+)"/g)].map(m => m[1]), [...SETTING_VALUES.workspaceMark.all]);
-  for (const mark of SETTING_VALUES.workspaceMark.all) assert.ok(css.includes(`[data-workspace-mark="${mark}"]`), mark);
+  assert.ok(offered.includes('Normal'));
+  for (const mark of SETTING_VALUES.workspaceMark.all) assert.equal(css.includes(`[data-workspace-mark="${mark}"]`), mark !== 'normal', mark);
+  assert.ok(css.includes('.ws-row.active { color: var(--text-strong); font-weight: 600; }'));
 });
