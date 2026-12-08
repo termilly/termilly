@@ -46,7 +46,6 @@ button.sb-item:hover, button.sb-item.open { background: var(--hover); color: var
 .bp-count { margin-left: auto; font-weight: 500; letter-spacing: 0; text-transform: none; }
 .bp-row { display: flex; align-items: center; gap: 7px; height: 26px; padding: 0 8px; border-radius: 5px; color: var(--text); cursor: pointer; }
 .bp-row:hover, .bp-row.sel { background: var(--hover); }
-.bp-row.sel { box-shadow: inset 2px 0 0 var(--accent); }
 .bp-row.current .bp-name { font-weight: 700; }
 .bp-check { display: grid; flex: none; place-items: center; width: 12px; color: var(--accent); }
 .bp-check svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 1.6; }
