@@ -13,6 +13,8 @@ export const XTERM_SCREEN = '.xterm-screen';
 export const CANVAS_2D = '2d';
 /** The mouse coming over an element (it bubbles, unlike mouseenter). */
 export const MOUSE_OVER = 'mouseover';
+/** Comes before mouseover, for what has to be there when a tooltip shows. */
+export const POINTER_OVER = 'pointerover';
 /** A tooltip's bold first line (js/tooltips.js), above its title's text: a row's whole name, say, when the row cuts it. */
 export const TIP_HEAD_ATTR = 'data-tip-head';
 /** What a file or folder dragged from the Files panel carries: its path (a terminal types it where it's dropped). */
@@ -381,7 +383,7 @@ export function fullNameWhenCut(name, hovered = name) {
  * @param {string} names the name in a row
  */
 export function fullNamesInRows(list, rows, names) {
-  list.addEventListener('pointerover', e => {
+  list.addEventListener(POINTER_OVER, e => {
     const row = targetOf(e).closest(rows);
     const name = row?.querySelector(names);
     if (!row || !name) return;

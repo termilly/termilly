@@ -70,6 +70,8 @@ const crumb = byId(CRUMB_ID);
 const RAIL_PLUS = '<svg viewBox="0 0 14 14"><path d="M7.5 3v9M3 7.5h9"/></svg>';
 
 const CHEVRON = ICONS.rowChevron;
+/** A terminal's name in its row. */
+const ROW_NAME = '.name';
 /** A hidden terminal's row says so. */
 const HIDDEN_TITLE = 'Hidden. Click to show';
 /** Names for WORKSPACE_COLORS, in the same order. */
@@ -166,7 +168,7 @@ function fitTags(root) {
   for (const row of root.querySelectorAll('.tab-row')) {
     if (!row.querySelector('.more-tags')) continue;
     row.classList.remove(COLLAPSED);
-    const name = find(row, '.name');
+    const name = find(row, ROW_NAME);
     if (name.clientWidth < Math.min(name.scrollWidth, MIN_NAME_WIDTH)) row.classList.add(COLLAPSED);
   }
 }
@@ -472,7 +474,7 @@ function onTabClick(e) {
   return true;
 }
 
-for (const rows of [list, flyout]) fullNamesInRows(rows, '.tab-row:is([data-tab], [data-pc-terminal])', '.name');
+for (const rows of [list, flyout]) fullNamesInRows(rows, '.tab-row:is([data-tab], [data-pc-terminal])', ROW_NAME);
 
 list.addEventListener('click', e => {
   if (targetOf(e).closest('[data-machine]')) {

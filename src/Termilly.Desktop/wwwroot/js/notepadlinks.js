@@ -13,7 +13,7 @@ import { COPY_HINT } from './termlinks.js';
 import { escapeHtml } from './ui.js';
 import { showToast } from './toasts.js';
 import { debounce, linesOf } from './util.js';
-import { targetOf } from './dom.js';
+import { targetOf, POINTER_OVER } from './dom.js';
 import { inEachDocument } from './windows.js';
 import { systemClipboard } from './sysclipboard.js';
 
@@ -165,7 +165,7 @@ function wire() {
     win.addEventListener('keyup', ctrl, true);
     win.addEventListener('blur', () => editor.classList.remove(CTRL_CLASS));
   });
-  layer.addEventListener('pointerover', e => { hovered = linkAt(e); });
+  layer.addEventListener(POINTER_OVER, e => { hovered = linkAt(e); });
   layer.addEventListener('mouseout', e => { if (!layer.contains(/** @type {Node | null} */ (e.relatedTarget))) hovered = null; });
   layer.addEventListener('mousedown', e => {
     const link = linkAt(e);
