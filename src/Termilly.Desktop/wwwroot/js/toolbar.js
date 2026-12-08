@@ -2,7 +2,7 @@
 // The title bar's buttons dock on any edge of the window, in two groups that move on their own: New terminal with the
 // two splits, and Notification center to Settings. Dragged by any of its buttons (past a few pixels, so a click stays
 // a click) a group follows the pointer to the nearest edge and slides along the free room there; a button's
-// right-click pins it to the Quick bar, or unpins it. On the top edge they stay in the title bar, either side of the search box: on its right sliding between it and
+// right-click pins it to the Quick bar, or unpins it (in Minimal the same, with where its buttons are). On the top edge they stay in the title bar, either side of the search box: on its right sliding between it and
 // the window's buttons, on its left between the app's name and it, and the search box moves over to make room for them
 // (app.css). On another edge they get a strip of their own beside the sidebar and the terminals. Groups on the same
 // edge share its room and keep out of each other's way (js/barplace.js). What opens from one of them opens away from
@@ -112,11 +112,16 @@ const bars = Object.freeze([
   ...TOOLS.map(([tool, id]) => new Bar(find(document, id), tool)),
   new Bar(find(document, '#main-tools'), null),
 ]);
-/** @typedef {{ el: HTMLElement, side: string }} ToolbarHost */
+/**
+ * A place that holds them: where, on which edge, and what a button's right-click shows there, given its pin entry (none
+ * for a button the Quick bar can't hold).
+ * @typedef {{ el: HTMLElement, side: string,
+ *   menu: (pin?: import('./popups.js').MenuEntry) => import('./popups.js').MenuEntry[] }} ToolbarHost
+ */
 /**
  * Where they live instead of their edges, and the edge that place is on: Minimal's floating dock (js/dock.js) or its
- * strip (js/stripbuttons.js), or null for their own places. The host then moves them; their drags and right-click menus here
- * stand aside. The dock, while shown, comes before the strip.
+ * strip (js/stripbuttons.js), or null for their own places. The host then moves them; their drags here stand
+ * aside, and their right-click shows the host's menu. The dock, while shown, comes before the strip.
  * @type {ToolbarHost | null}
  */
 let host = null;
@@ -331,8 +336,22 @@ function holdFor(bar, start, held, over) {
 }
 
 /**
- * Lets a group be dragged by its buttons, and each button show its own right-click menu; on the group's empty space
- * a right-click shows nothing.
+ * A button's right-click: pin or unpin, and in Minimal the host's rows too. On the group's empty space it shows nothing
+ * of its own; in Minimal that's left to what holds the buttons (the dock, the strip). Handled here, preventDefault
+ * tells those not to open a second menu.
+ * @param {MouseEvent} e
+ */
+function buttonContextMenu(e) {
+  const button = /** @type {HTMLElement | null} */ (targetOf(e).closest('.tool'));
+  if (host && !button) return;
+  e.preventDefault();
+  const pin = (button ? buttonMenu?.(button) : null) ?? undefined;
+  const items = host ? host.menu(pin) : pin ? [pin] : [];
+  if (items.length) showMenu(items, { x: e.clientX, y: e.clientY });
+}
+
+/**
+ * Lets a group be dragged by its buttons, and each button show its right-click menu.
  * @param {Bar} bar
  */
 function wire(bar) {
@@ -345,13 +364,7 @@ function wire(bar) {
     if (targetOf(e).closest('button')) e.preventDefault();
   });
 
-  bar.el.addEventListener('contextmenu', e => {
-    if (host) return;
-    e.preventDefault();
-    const button = /** @type {HTMLElement | null} */ (targetOf(e).closest('.tool'));
-    const entry = button ? buttonMenu?.(button) : null;
-    if (entry) showMenu([entry], { x: e.clientX, y: e.clientY });
-  });
+  bar.el.addEventListener('contextmenu', buttonContextMenu);
 }
 
 /**
@@ -414,7 +427,7 @@ for (const el of [home, leftHome, ...bars.map(b => b.el), ...Object.values(strip
 
 /**
  * Hands them to a place of their own (Minimal's dock), on the given edge, or back to their edges with null.
- * @param {{ el: HTMLElement, side: string } | null} to
+ * @param {ToolbarHost | null} to
  */
 export function setToolbarHost(to) {
   hosts.dock = to;

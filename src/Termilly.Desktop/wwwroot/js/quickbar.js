@@ -35,6 +35,8 @@ const COMMAND_KEY = 'command:';
 const LAYOUT_SWITCH = 'Normal/Minimal layout';
 /** The theme picker's name, on its button and in the + menu. */
 const THEMES_LABEL = 'Themes';
+/** Minimal's own switch for showing the Quick bar. */
+const MINIMAL_QUICK_BAR_SETTING = 'interface.minimalQuickBar';
 const { layout } = SETTING_VALUES;
 
 /** The row at the sidebar's foot, the rail's stack of the same buttons, and Minimal's in its strip (index.html). */
@@ -195,7 +197,8 @@ export const inQuickBar = sc => indexOf(sc) >= 0;
 
 /**
  * A title bar button's right-click entry (js/toolbar.js): pin it to the Quick bar, or unpin it when it's there
- * already; null for a button the Quick bar can't hold. The same button as + offers under Title bar button.
+ * already; null for a button the Quick bar can't hold. The same button as + offers under Title bar button. Pinned in
+ * Minimal with its Quick bar hidden, the Quick bar is shown again, or the pin would seem to do nothing.
  * @param {HTMLElement} el
  * @returns {MenuEntry | null}
  */
@@ -204,7 +207,11 @@ export function quickBarItemFor(el) {
   if (!key) return null;
   /** @type {QuickButton} */
   const sc = { kind: QUICK_KIND.tool, id: key };
-  return pinEntry({ pinned: inQuickBar(sc), icon: ICONS.pin, pin: () => addToQuickBar(sc), placeNow: () => indexOf(sc), removeAt: removeFromQuickBar });
+  const pin = () => {
+    addToQuickBar(sc);
+    if (isMinimal() && state.settings.interface.minimalQuickBar === false) setSetting(MINIMAL_QUICK_BAR_SETTING, true);
+  };
+  return pinEntry({ pinned: inQuickBar(sc), icon: ICONS.pin, pin, placeNow: () => indexOf(sc), removeAt: removeFromQuickBar });
 }
 
 // ---- Menus ----

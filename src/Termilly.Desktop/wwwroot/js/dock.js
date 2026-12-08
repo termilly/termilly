@@ -1,7 +1,8 @@
 // @ts-check
 // Minimal's floating dock (Settings › Appearance › Layout): the workspace on screen, which opens the list of them all,
 // search, and the title bar's buttons (lent by js/toolbar.js), floating on an edge of the window. Dragged, it goes to
-// the nearest edge; right-click picks the edge and whether it hides. Hidden, it's a short line on its edge (amber while a
+// the nearest edge; right-click picks the strip or the dock, the edge and whether it hides
+// (on one of the buttons, pinning it to the Quick bar too). Hidden, it's a short line on its edge (amber while a
 // terminal needs you) and comes back when the pointer reaches it there.
 
 import { state, persist, on, wsById, tabsOf, activityOf, EVENTS, ACTIVITY } from './store.js';
@@ -17,7 +18,8 @@ import { AGENT_STATE } from './constants.js';
 import { workspaceSwatch, stateWord } from './workspacelist.js';
 import { showsWorkspaceDots } from './workspacelook.js';
 import { runMenuRows, pageInFront, runInFront } from './teamrows.js';
-import { dockRows } from './minimalmenu.js';
+import { dockRows, placeRows, minimalMenu, PLACE_SETTING } from './minimalmenu.js';
+import { setSetting } from './preferences.js';
 
 /** @typedef {import('./popups.js').MenuEntry} MenuEntry */
 
@@ -112,7 +114,7 @@ function draw() {
   // Hidden, its buttons are out of reach of Tab and Enter too, not only of the mouse.
   dock.inert = tucked;
   line.hidden = !shown || !tucked;
-  setToolbarHost(shown ? { el: tools, side } : null);
+  setToolbarHost(shown ? { el: tools, side, menu: dockMenu } : null);
 }
 
 /**
@@ -210,9 +212,23 @@ function setDock(change) {
   draw();
 }
 
+/**
+ * The dock's menu, with a button's pin entry first when it's opened on one.
+ * @param {MenuEntry} [pin]
+ */
+function dockMenu(pin) {
+  return minimalMenu({
+    pin,
+    place: placeRows(false, value => setSetting(PLACE_SETTING, value)),
+    dock: dockRows({ side: sideNow(), hides: hides(), set: setDock }),
+  });
+}
+
 dock.addEventListener('contextmenu', e => {
+  // One of the buttons' own right-click has opened it already (js/toolbar.js).
+  if (e.defaultPrevented) return;
   e.preventDefault();
-  showMenu(dockRows({ side: sideNow(), hides: hides(), set: setDock }), { x: e.clientX, y: e.clientY });
+  showMenu(dockMenu(), { x: e.clientX, y: e.clientY });
 });
 
 /**
