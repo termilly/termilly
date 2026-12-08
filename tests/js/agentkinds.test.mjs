@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { AGENTS, agentKind, agentOfProgram, resumableKind } from '../../src/Termilly.Desktop/wwwroot/js/agentkinds.js';
 import { UNATTENDED, unattendedProblem, agentCommand, readResult, readsToo, replyIn } from '../../src/Termilly.Desktop/wwwroot/js/agentcli.js';
-import { fitPlan, reviewersFor, RUN } from '../../src/Termilly.Desktop/wwwroot/js/todoplan.js';
+import { fitPlan, reviewersFor, KNOWN_AGENTS, RUN } from '../../src/Termilly.Desktop/wwwroot/js/todoplan.js';
 
 test('a running program is its agent, with or without .exe and in any case', () => {
   assert.equal(agentOfProgram('codex.exe'), 'codex');
@@ -42,6 +42,16 @@ test('an agent saved as null runs as Claude Code, as it always did', () => {
   assert.equal(unattendedProblem(null), null);
   assert.equal(agentCommand('Hi', { kind: null, json: true }), agentCommand('Hi', { kind: 'claude', json: true }));
   assert.equal(readResult('{"type":"result","result":"Hi"}', null).reply, 'Hi');
+});
+
+test('Copilot and OpenCode are known by their program, and offered only for what they have', () => {
+  for (const kind of ['copilot', 'opencode']) {
+    assert.equal(agentOfProgram(`${kind}.exe`), kind);
+    assert.equal(agentKind(kind).icon, kind);
+    assert.equal(resumableKind(kind), null);
+  }
+  assert.deepEqual([agentKind('copilot').name, agentKind('opencode').name], ['GitHub Copilot', 'OpenCode']);
+  assert.deepEqual([...KNOWN_AGENTS], ['claude', 'codex']);
 });
 
 // An agent with the basics only: what it lacks is left out, never done as Claude Code does it.

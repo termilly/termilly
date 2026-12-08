@@ -64,8 +64,10 @@
     </ItemGroup>
     <Copy SourceFiles="@(AgentFiles)" DestinationFolder="$(OutDir)agent" SkipUnchangedFiles="true" />
     <Copy SourceFiles="$(AgentOutputDir)termilly-hook.exe" DestinationFiles="$(OutDir)agent\claude.exe" SkipUnchangedFiles="true" />
-    <!-- And as codex.exe: the same shim for Codex. -->
+    <!-- And as the other agents' programs: the same shim for each. -->
     <Copy SourceFiles="$(AgentOutputDir)termilly-hook.exe" DestinationFiles="$(OutDir)agent\codex.exe" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="$(AgentOutputDir)termilly-hook.exe" DestinationFiles="$(OutDir)agent\copilot.exe" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="$(AgentOutputDir)termilly-hook.exe" DestinationFiles="$(OutDir)agent\opencode.exe" SkipUnchangedFiles="true" />
     <!-- And as termilly.exe: the termilly command (API and MCP server) for scripts and agents. -->
     <Copy SourceFiles="$(AgentOutputDir)termilly-hook.exe" DestinationFiles="$(OutDir)agent\termilly.exe" SkipUnchangedFiles="true" />
     <!-- And as termilly-askpass.exe: ssh's SSH_ASKPASS for SSH connections whose password is a reference. -->

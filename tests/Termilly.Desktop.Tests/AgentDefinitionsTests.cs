@@ -27,11 +27,48 @@ public sealed class AgentDefinitionsTests
     public void The_helper_can_start_every_agent() =>
         Assert.Equal(AgentDefinitions.All.Select(a => a.Id), HelperAgents.All.Select(a => a.Definition.Id));
 
+    [Fact]
+    public void Every_agent_is_found_where_npm_puts_it()
+    {
+        var folder = Directory.CreateTempSubdirectory("termilly-agents-").FullName;
+        try
+        {
+            foreach (var agent in AgentDefinitions.All)
+            {
+                Assert.Null(SessionProfiles.FindAgent(agent.Id, folder));
+                var program = Path.Combine(folder, OperatingSystem.IsWindows() ? agent.Id + ".cmd" : agent.Id);
+                File.WriteAllText(program, "");
+                if (!OperatingSystem.IsWindows())
+                {
+                    File.SetUnixFileMode(program, UnixFileMode.UserRead | UnixFileMode.UserExecute);
+                }
+                Assert.Equal(program, SessionProfiles.FindAgent(agent.Id, folder));
+            }
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void Copilot_and_OpenCode_start_with_nothing_added()
+    {
+        var launch = new AgentLaunch("settings", "hook", "cli", OperatingSystem.IsWindows());
+        foreach (var id in new[] { "copilot", "opencode" })
+        {
+            var agent = HelperAgents.Find(id)!;
+            Assert.Empty(agent.Starter.Arguments(launch));
+            Assert.Empty(agent.Starter.Variables(launch));
+        }
+    }
+
     /// <summary>An agent's shim is the helper under its name: each build and the Linux package must have it.</summary>
     [Theory]
     [InlineData("src/Termilly.Desktop/Termilly.Desktop.csproj", @"agent\{0}.exe")]
     [InlineData("src/Termilly.Linux/Termilly.Linux.csproj", "agent/{0}\"")]
     [InlineData("installer/linux/build-deb.sh", "agent/{0} ")]
+    [InlineData("installer/mac/build-app.sh", " {0} ")]
     public void Every_agent_has_its_shim_in_the_builds(string file, string mark)
     {
         var text = File.ReadAllText(Path.Combine(Repository(), file));

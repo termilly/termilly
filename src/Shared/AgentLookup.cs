@@ -7,10 +7,14 @@ internal static class AgentKinds
 {
     public const string Claude = "claude";
     public const string Codex = "codex";
+    public const string Copilot = "copilot";
+    public const string OpenCode = "opencode";
 
     /// <summary>Their names in what Termilly says.</summary>
     public const string ClaudeName = "Claude Code";
     public const string CodexName = "Codex";
+    public const string CopilotName = "GitHub Copilot";
+    public const string OpenCodeName = "OpenCode";
 }
 
 /// <summary>

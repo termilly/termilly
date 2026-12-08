@@ -31,8 +31,12 @@ internal static class AgentDefinitions
 
     public static readonly AgentDefinition Codex = new(AgentKinds.Codex, AgentKinds.CodexName, AgentKinds.CodexName);
 
+    public static readonly AgentDefinition Copilot = new(AgentKinds.Copilot, AgentKinds.CopilotName, "Copilot");
+
+    public static readonly AgentDefinition OpenCode = new(AgentKinds.OpenCode, AgentKinds.OpenCodeName, AgentKinds.OpenCodeName);
+
     /// <summary>Every agent, in the order they're offered.</summary>
-    public static readonly IReadOnlyList<AgentDefinition> All = [Claude, Codex];
+    public static readonly IReadOnlyList<AgentDefinition> All = [Claude, Codex, Copilot, OpenCode];
 
     /// <summary>The agent of an id or a program's name, whatever its case; null for anything else.</summary>
     public static AgentDefinition? Find(string? id) => All.FirstOrDefault(a => a.Id.Equals(id, StringComparison.OrdinalIgnoreCase));

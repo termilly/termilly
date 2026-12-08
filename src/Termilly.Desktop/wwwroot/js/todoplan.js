@@ -21,8 +21,8 @@ export const ROUNDS = Object.freeze({ min: 1, max: 5, usual: 3 });
  *   how many findings it named, null when it didn't say
  */
 
-/** The agents Termilly knows, in the order they're offered. */
-export const KNOWN_AGENTS = Object.freeze(Object.keys(AGENTS));
+/** The agents Implement can start on a task, in the order they're offered. */
+export const KNOWN_AGENTS = Object.freeze(Object.keys(AGENTS).filter(kind => AGENTS[kind].takesPrompt));
 
 /**
  * A plan that can run with the agents there are: the saved one where it still fits, else the first agent, nobody reviewing,

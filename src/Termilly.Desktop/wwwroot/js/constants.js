@@ -117,6 +117,8 @@ export const PROFILE_ICON = Object.freeze({
   custom: 'custom',
   claude: 'claude',
   codex: 'codex',
+  copilot: 'copilot',
+  openCode: 'opencode',
 });
 
 /** C#: ProfileIds (ProfileKinds.cs). */
@@ -501,8 +503,12 @@ export const HOOK_EVENT = Object.freeze({
 export const AGENT_KIND = Object.freeze({
   claude: 'claude',
   codex: 'codex',
+  copilot: 'copilot',
+  openCode: 'opencode',
   claudeName: 'Claude Code',
   codexName: 'Codex',
+  copilotName: 'GitHub Copilot',
+  openCodeName: 'OpenCode',
 });
 
 /** C#: CodexTools (../Shared/ClaudeTools.cs). */

@@ -42,16 +42,14 @@
 .badge[data-icon="powershell"], .badge[data-icon="pwsh"] { --tint: #5aa9ff; }
 /* Claude Code running in the terminal (ui.js tabBadgeHtml): its mascot in Claude's colour. */
 .badge[data-icon="claude"] { --tint: #d97757; }
-/* Codex: OpenAI's knot, black or white as the text is. */
-.badge[data-icon="codex"] { --tint: var(--text); }
+/* Codex, GitHub Copilot and OpenCode: black or white as the text is. */
+.badge:is([data-icon="codex"], [data-icon="copilot"], [data-icon="opencode"]) { --tint: var(--text); }
 .badge[data-icon="cmd"] { --tint: #c8c8c8; }
 .badge[data-icon="bash"] { --tint: #f1724f; }
 .badge[data-icon="wsl"] { --tint: #f2a33a; }
 /* The agents on the roadmap (badgeicons.js ROADMAP_ICON), ready for when they come. */
 .badge[data-icon="anthropic"] { --tint: #e3c6a8; }
 .badge[data-icon="gemini"] { --tint: #8ab4ff; }
-.badge[data-icon="copilot"] { --tint: #c9b6ff; }
-.badge[data-icon="opencode"] { --tint: var(--text); }
 .badge[data-icon="hermes"] { --tint: #f0c674; }
 .badge[data-icon="acp"] { --tint: #a8b0bd; }
 

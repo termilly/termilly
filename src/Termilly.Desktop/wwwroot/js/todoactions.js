@@ -9,7 +9,7 @@
 
 import { PAGE, HOST } from './protocol.js';
 import { send, onHost } from './host.js';
-import { state, on, emit, persist, lastFolderOf, wsById, isSsh, profileOf, defaultProfile, activityOf, installedAgents, runningAgent, ACTIVITY, EVENTS } from './store.js';
+import { state, on, emit, persist, lastFolderOf, wsById, isSsh, profileOf, defaultProfile, activityOf, installedAgents, unattendedAgents, runningAgent, ACTIVITY, EVENTS } from './store.js';
 import { newTab } from './panes.js';
 import { commandLine } from './quoting.js';
 import { resumeCommand } from './resume.js';
@@ -38,10 +38,11 @@ const MAX_AGENT_NAME = 32;
 /** @type {Map<string, boolean>} */
 const onGitHub = new Map();
 
-export { installedAgents };
+/** The agents installed here that can be started on a task. */
+const implementers = () => installedAgents().filter(kind => KNOWN_AGENTS.includes(kind));
 
-/** Whether an agent is installed here. */
-export const agentInstalled = () => installedAgents().length > 0;
+/** Whether an agent that can be started on a task is installed here. */
+export const agentInstalled = () => implementers().length > 0;
 
 /** @param {ListRef} ref */
 const onServer_ = ref => {
@@ -50,11 +51,11 @@ const onServer_ = ref => {
 };
 
 /**
- * The agents Implement can use for a list: those installed here; for a terminal on an SSH host, every agent Termilly knows, as
+ * The agents Implement can use for a list: those installed here; for a terminal on an SSH host, every one it can start, as
  * what's installed there isn't known.
  * @param {ListRef} ref
  */
-export const agentsFor = ref => (onServer_(ref) ? [...KNOWN_AGENTS] : installedAgents());
+export const agentsFor = ref => (onServer_(ref) ? [...KNOWN_AGENTS] : implementers());
 
 /**
  * The agents that can review for a list: with more than one agent installed here, all of them (the card leaves out the one
@@ -62,7 +63,7 @@ export const agentsFor = ref => (onServer_(ref) ? [...KNOWN_AGENTS] : installedA
  * @param {ListRef} ref
  */
 export function reviewersAt(ref) {
-  const installed = installedAgents();
+  const installed = unattendedAgents();
   return onServer_(ref) || installed.length < 2 ? [] : installed;
 }
 

@@ -1,5 +1,5 @@
 // @ts-check
-// The coding agents Termilly knows (Claude Code, Codex), and what each supports. A new agent added here gets its badge on
+// The coding agents Termilly knows (Claude Code, Codex, GitHub Copilot, OpenCode), and what each supports. A new agent added here gets its badge on
 // the terminal while it runs (ui.js, its mark there) and its name in the spinner's and the badge's words; everything else
 // only where its entry says it has it. What an agent lacks is left out, never done Claude Code's way. The host knows it by
 // the same id (AgentDefinitions in ../Shared/AgentDefinitions.cs).
@@ -42,7 +42,14 @@ import { MINUTE_MS } from './util.js';
  * @property {boolean} reprintsOnResize whether a new size makes it print its screen again, leaving a copy behind (reprint.js)
  * @property {boolean} unattended whether it can run with nobody watching (agentcli.js UNATTENDED)
  * @property {boolean} asksUnattended whether such a run can ask the user, through the host
+ * @property {boolean} takesPrompt whether its command starts a session on a prompt given as its argument (To do's Implement)
  */
+
+/** What an agent has when nothing more is written for it: its badge and its name. */
+const BASICS = Object.freeze({
+  resume: null, exit: null, hookAtStart: false, inputMark: null, enterAfterQuiet: false,
+  usage: null, limits: null, compact: false, suggestsPrompts: false, reprintsOnResize: false, unattended: false, asksUnattended: false, takesPrompt: false,
+});
 
 /** @type {Readonly<Record<string, AgentKind>>} */
 export const AGENTS = Object.freeze({
@@ -52,15 +59,17 @@ export const AGENTS = Object.freeze({
     usage: { setting: 'claudeUsage', statusLine: true, cacheWritten: true, turns: 'Replies' },
     // A refresh takes a tiny Haiku prompt, so not often.
     limits: { command: '/usage', maxAgeMs: 15 * MINUTE_MS, byAccount: true, plans: 'Pro and Max plans' },
-    compact: true, suggestsPrompts: true, reprintsOnResize: true, unattended: true, asksUnattended: true,
+    compact: true, suggestsPrompts: true, reprintsOnResize: true, unattended: true, asksUnattended: true, takesPrompt: true,
   },
   [AGENT_KIND.codex]: {
     name: AGENT_KIND.codexName, short: AGENT_KIND.codexName, icon: PROFILE_ICON.codex, program: AGENT_KIND.codex,
     resume: session => `codex resume ${session}`, exit: '/exit', hookAtStart: false, inputMark: '\u203a', enterAfterQuiet: true,
     usage: { setting: 'codexUsage', statusLine: false, cacheWritten: false, turns: 'Requests' },
     limits: { command: '/status', maxAgeMs: 5 * MINUTE_MS, byAccount: false, plans: '' },
-    compact: true, suggestsPrompts: false, reprintsOnResize: false, unattended: true, asksUnattended: false,
+    compact: true, suggestsPrompts: false, reprintsOnResize: false, unattended: true, asksUnattended: false, takesPrompt: true,
   },
+  [AGENT_KIND.copilot]: { ...BASICS, name: AGENT_KIND.copilotName, short: 'Copilot', icon: PROFILE_ICON.copilot, program: AGENT_KIND.copilot },
+  [AGENT_KIND.openCode]: { ...BASICS, name: AGENT_KIND.openCodeName, short: AGENT_KIND.openCodeName, icon: PROFILE_ICON.openCode, program: AGENT_KIND.openCode },
 });
 
 /**
@@ -68,10 +77,7 @@ export const AGENTS = Object.freeze({
  * @param {string} kind
  * @returns {AgentKind}
  */
-const unknownAgent = kind => ({
-  name: kind, short: kind, icon: PROFILE_ICON.custom, program: kind, resume: null, exit: null, hookAtStart: true, inputMark: null, enterAfterQuiet: false,
-  usage: null, limits: null, compact: false, suggestsPrompts: false, reprintsOnResize: false, unattended: false, asksUnattended: false,
-});
+const unknownAgent = kind => ({ ...BASICS, name: kind, short: kind, icon: PROFILE_ICON.custom, program: kind });
 
 /**
  * An agent by its id. Claude Code when it isn't said: what was saved before there were others. One Termilly doesn't know is

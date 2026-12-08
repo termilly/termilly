@@ -36,6 +36,10 @@ internal static class ProfileIcons
     public const string Claude = "claude";
     /// <summary>Codex (SessionProfiles.Agent), in a shell.</summary>
     public const string Codex = "codex";
+    /// <summary>GitHub Copilot CLI (SessionProfiles.Agent), in a shell.</summary>
+    public const string Copilot = "copilot";
+    /// <summary>OpenCode (SessionProfiles.Agent), in a shell.</summary>
+    public const string OpenCode = "opencode";
 }
 
 /// <summary>
