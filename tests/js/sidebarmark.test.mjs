@@ -46,9 +46,19 @@ test('Settings offers every workspace highlight, and each has its look, Normal n
   for (const mark of SETTING_VALUES.workspaceMark.all) assert.equal(css.includes(`[data-workspace-mark="${mark}"]`), mark !== 'normal', mark);
 });
 
+test('the selected workspace’s name has the selected terminal’s size, colour and weight', async () => {
+  const sidebar = await readFile(new URL(`${root}css/sidebar.css`, import.meta.url), 'utf8');
+  const size = (/** @type {string} */ selector) => sidebar.split(`${selector} {`)[1].split('}')[0].match(/font-size: ([^;]+);/)?.[1];
+  assert.equal(size('.ws-row:not(.mc-row)'), size('.tab-row'));
+  // Each rule on the selected terminal's letters is the selected workspace's too.
+  const letters = css.split('}').filter(rule => rule.includes('.tab-row.focused') && /[{;] *(color|font-[a-z]+):/.test(rule));
+  assert.equal(letters.length, 2);
+  for (const rule of letters) assert.ok(rule.includes(':is(.ws-row.active, .tab-row.focused) {'), rule);
+});
+
 test('a workspace’s name is grey, bright while it’s open or has news, and bolder only with news', async () => {
   const sidebar = await readFile(new URL(`${root}css/sidebar.css`, import.meta.url), 'utf8');
   assert.match(sidebar.split('.ws-row {')[1].split('}')[0], /[^-]color: var\(--muted\);/);
-  assert.ok(sidebar.includes('.ws-row.unread .ws-name { color: var(--text-strong); font-weight: 500; }'));
+  assert.ok(sidebar.includes('.ws-row.unread:not(.active.open) .ws-name { color: var(--text-strong); font-weight: 500; }'));
   assert.ok(css.includes(':is(.ws-row.active, .tab-row.focused) { color: var(--text-strong); }'));
 });

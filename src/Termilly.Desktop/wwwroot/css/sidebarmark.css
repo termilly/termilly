@@ -42,7 +42,7 @@
 :root[data-sidebar-mark="row"] .ws-flyout .tab-row.focused { background: var(--hover); }
 
 /* Bar: no background, a short accent bar before the name. */
-:root[data-sidebar-mark="bar"] .tab-row.focused { font-weight: 600; }
+:root[data-sidebar-mark="bar"] :is(.ws-row.active, .tab-row.focused) { font-weight: 600; }
 :root[data-sidebar-mark="bar"] :is(.tab-row.focused, .ws-row.active) { position: relative; overflow: visible; }
 :root[data-sidebar-mark="bar"] :is(.tab-row.focused, .ws-item:not(:has(.tab-row.focused)) > .ws-row.active)::after,
 :root[data-workspace-mark="soft"][data-sidebar-mark="bar"] .ws-row.active::after {
