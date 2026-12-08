@@ -10,9 +10,6 @@ namespace Termilly.Shared;
 /// <param name="ShortName">What a sentence calls it: Claude.</param>
 internal sealed record AgentDefinition(string Id, string Name, string ShortName)
 {
-    /// <summary>What its item in the new terminal menu types: its program, unless another way of starting it fits better.</summary>
-    public string StartCommand { get; init; } = Id;
-
     /// <summary>
     /// Whether its hooks say which shell commands run in the background. One that doesn't passes on every command, and
     /// what still runs when its turn ends is a background task.
@@ -36,11 +33,7 @@ internal static class AgentDefinitions
 
     public static readonly AgentDefinition Copilot = new(AgentKinds.Copilot, AgentKinds.CopilotName, "Copilot");
 
-    public static readonly AgentDefinition OpenCode = new(AgentKinds.OpenCode, AgentKinds.OpenCodeName, AgentKinds.OpenCodeName)
-    {
-        // Its interface that runs in the terminal as Claude Code and Codex do; opencode alone takes the whole screen.
-        StartCommand = AgentKinds.OpenCode + " mini",
-    };
+    public static readonly AgentDefinition OpenCode = new(AgentKinds.OpenCode, AgentKinds.OpenCodeName, AgentKinds.OpenCodeName);
 
     /// <summary>Every agent, in the order they're offered.</summary>
     public static readonly IReadOnlyList<AgentDefinition> All = [Claude, Codex, Copilot, OpenCode];

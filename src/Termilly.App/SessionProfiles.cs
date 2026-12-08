@@ -124,7 +124,7 @@ internal static partial class SessionProfiles
         }
         var shell = shells[0];
         return new SessionProfile(agent.Id, agent.Name, $"{agent.Id} in {shell.Name}", agent.Id, shell.CommandLine, ProfileSources.Local,
-            StartCommand: agent.StartCommand, ShellIcon: shell.Shell, ShellId: shell.ShellKind);
+            StartCommand: agent.Id, ShellIcon: shell.Shell, ShellId: shell.ShellKind);
     }
 
     /// <summary>

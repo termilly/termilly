@@ -41,7 +41,7 @@ test('its questions about the colours are answered', () => {
 });
 
 test('other programs and agents get the colours they ask for', () => {
-  for (const tab of [{}, { running: { command: 'vim' } }, { running: { command: 'claude' } }, { running: { command: 'opencode mini' } }]) {
+  for (const tab of [{}, { running: { command: 'vim' } }, { running: { command: 'claude' } }, { running: { command: 'opencode' } }]) {
     const t = terminal(tab);
     t.write(NAVY);
     assert.deepEqual(t.reached, ['10;#F0F6FC', '11;#0D1117']);
@@ -74,7 +74,7 @@ test('a background set by the shell stays when Copilot starts there', () => {
   assert.deepEqual(t.reached, ['11;#123456']);
 });
 
-test('an agent whose menu item starts it with more than its program counts as installed', () => {
-  state.profiles = [{ startCommand: 'opencode mini' }, { startCommand: 'claude' }, { startCommand: null }];
+test('an agent whose profile starts it with more than its program counts as installed', () => {
+  state.profiles = [{ startCommand: 'opencode --continue' }, { startCommand: 'claude' }, { startCommand: null }];
   assert.deepEqual(installedAgents(), ['claude', 'opencode']);
 });

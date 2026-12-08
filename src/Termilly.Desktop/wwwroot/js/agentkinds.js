@@ -103,7 +103,7 @@ export function agentOfProgram(program) {
 }
 
 /**
- * Which agent a command line starts (opencode mini), or null.
+ * Which agent a command line starts (opencode --continue), or null.
  * @param {string | null | undefined} command
  */
 export const agentOfCommand = command => agentOfProgram((command ?? '').trim().split(/\s+/)[0]);

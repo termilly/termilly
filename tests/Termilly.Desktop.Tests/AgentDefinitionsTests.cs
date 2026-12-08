@@ -61,10 +61,6 @@ public sealed class AgentDefinitionsTests
         Assert.Empty(copilot.Starter.Variables(Launch));
     }
 
-    [Fact]
-    public void Only_OpenCodes_menu_item_types_more_than_its_program() =>
-        Assert.Equal(["claude", "codex", "copilot", "opencode mini"], AgentDefinitions.All.Select(a => a.StartCommand));
-
     /// <summary>OpenCode takes the terminal's colours, unless the user picked a theme or Termilly can't tell.</summary>
     [Theory]
     [InlineData(null, true)]
