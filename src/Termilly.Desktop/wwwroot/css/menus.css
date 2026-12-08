@@ -123,6 +123,8 @@
 .menu-scroll svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
 /* The Git window's right-click menu (js/gitwindow.js) opens over the window, which is above ordinary menus. */
 .popover.git-menu { z-index: 3100; }
+/* Settings too: a menu opened while it shows is opened from it. */
+#settings-layer:not([hidden]) ~ .popover { z-index: 3100; }
 .menu-row {
   display: flex;
   align-items: center;
