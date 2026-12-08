@@ -4,6 +4,7 @@
 
 import { on, runningAgent, EVENTS } from './store.js';
 import { agentKind, agentOfCommand } from './agentkinds.js';
+import { wireAgentFills } from './agentfills.js';
 
 /** The sequences that set the terminal's text and background colour (OSC 10 and 11), and those that give the theme's back. */
 const OSC_FOREGROUND = 10;
@@ -16,14 +17,16 @@ const ASKS = '?';
 const colored = new WeakSet();
 
 /**
- * Whether the agent in a terminal keeps to the theme's colours: the one its shell says was started (known at once), or the one
- * the host sees there (a moment later).
+ * The agent in a terminal: the one its shell says was started (known at once), or the one the host sees there (a moment later).
  * @param {Tab} tab
  */
-function keepsTheme(tab) {
+function agentIn(tab) {
   const agent = agentOfCommand(tab.running?.command) ?? runningAgent(tab);
-  return !!agent && agentKind(agent).setsColors;
+  return agent ? agentKind(agent) : null;
 }
+
+/** Whether the agent in a terminal keeps to the theme's colours. @param {Tab} tab */
+const keepsTheme = tab => !!agentIn(tab)?.setsColors;
 
 /**
  * @param {Tab} tab
@@ -38,6 +41,7 @@ export function wireAgentColors(tab, term) {
   };
   term.parser.registerOscHandler(OSC_FOREGROUND, asked);
   term.parser.registerOscHandler(OSC_BACKGROUND, asked);
+  wireAgentFills(term, () => agentIn(tab)?.fills ?? []);
 }
 
 // A shell that didn't say the agent was started: it may have set its colours before the host saw it there. Where the shell said,
