@@ -140,3 +140,18 @@ test('a question from before the start, passed to you only now, keeps its notice
   tell(r);
   assert.equal(noticed(), 1);
 });
+
+test('two questions before one run update: one has the balloon, the other keeps its notice', () => {
+  const r = run(ask(TEAM_INBOX.question, 'The first one'));
+  r.inbox.push({ ...ask(TEAM_INBOX.question, 'The second one'), at: new Date(Date.now() + 2).toISOString() });
+  for (const item of r.inbox) hear(JSON.stringify({ type: HOST.teamNeedsYou, run: r.id, runName: r.name, again: false, item }));
+  teams.runs.push(r);
+  emit(EVENTS.teams);
+  assert.equal(noticed(), 1);
+  assert.match(toasts.children[0].innerHTML, /The second one/);
+  assert.match(says(), /The first one/);
+  // The next one, after the update, has its balloon without a notice again.
+  mock.timers.tick(GONE_MS);
+  ask1(TEAM_INBOX.question, 'A later one');
+  assert.equal(noticed(), 0);
+});

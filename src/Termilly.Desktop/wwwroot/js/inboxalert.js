@@ -11,7 +11,7 @@ import { allNotes, watchNotes, teamAsks, questionUnread, button } from './inbox.
 import { statusDot } from './inboxrows.js';
 import { questionDot } from './questioncards.js';
 import { STATUS } from './inboxhistory.js';
-import { whoOf, teamAskKey } from './teamevents.js';
+import { whoOf, teamAskKey, askRowKey } from './teamevents.js';
 import { nameOf } from './teamviews.js';
 import { DOT } from './inboxgroups.js';
 import { ALERTS, balloons, finishedAt, finishedBalloon, holdsPlace } from './inboxballoon.js';
@@ -69,6 +69,8 @@ let known = new Set(items().map(i => i.key));
 /** The notification peeking now, and when its peek goes. */
 let peeking = /** @type {Item | null} */ (null);
 let peekTimer = 0;
+/** The ask whose notice was left to its balloon, until the run's new state brings it: one balloon, so one ask. */
+let promised = /** @type {string | null} */ (null);
 
 /** Whether the tab shows: Minimal, the center closed, and something in it. */
 const edgeWanted = () => isMinimal() && !inboxShown() && items().length > 0;
@@ -131,7 +133,8 @@ function alertOf(item) {
 
 /** @param {Item[]} fresh what just came in, with the center closed */
 function announce(fresh) {
-  const alert = fresh.find(i => ALERTS.has(i.dot) && i.at >= startedAt);
+  const alerts = fresh.filter(i => ALERTS.has(i.dot) && i.at >= startedAt);
+  const alert = alerts.find(i => i.key === promised) ?? alerts[0];
   if (alert) return alertOf(alert);
   // Finished work never flashes the button or opens the center.
   const finished = isMinimal() ? finishedBalloon(fresh, peeking, startedAt) : null;
@@ -139,14 +142,18 @@ function announce(fresh) {
 }
 
 /**
- * Whether a run's new ask will get a balloon, asked before the run's new state (and so the balloon) is here.
- * @param {{ kind: string, at: string }} ask
+ * Whether a run's new ask will get a balloon, asked before the run's new state (and so the balloon) is here. A yes is a
+ * promise: of several asks before that state, the balloon shows this one.
+ * @param {string} run
+ * @param {{ id: string, kind: string, at: string }} ask
  */
-export function willBalloon({ kind, at }) {
+export function willBalloon(run, ask) {
   // One from before the start (passed to you only now) isn't news to the balloons.
-  if (!isMinimal() || inboxShown() || !(Date.parse(at) >= startedAt)) return false;
+  if (promised || !isMinimal() || inboxShown() || !(Date.parse(ask.at) >= startedAt)) return false;
   // With the center's switch on, what alerts opens the center instead; finished work never does.
-  return kind === TEAM_INBOX.goal ? !holdsPlace(peeking) : !getSetting(OPEN_SETTING);
+  const will = ask.kind === TEAM_INBOX.goal ? !holdsPlace(peeking) : !getSetting(OPEN_SETTING);
+  if (will) promised = askRowKey(run, ask);
+  return will;
 }
 
 /**
@@ -167,6 +174,8 @@ watchNotes(() => {
   drawEdge();
   if (!inboxShown()) announce(fresh);
 });
+// Heard after js/inbox.js has told the watchers above, so the balloon is chosen by now.
+on(EVENTS.teams, () => { promised = null; });
 watchInboxOpen(drawEdge);
 on(EVENTS.settings, drawEdge);
 

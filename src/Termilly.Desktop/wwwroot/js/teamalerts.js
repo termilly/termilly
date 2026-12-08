@@ -42,7 +42,7 @@ onHost(HOST.teamNeedsYou, m => {
   // Away, a desktop notification; in front, a notice, unless it's on screen already: the run's page shows its chip, the
   // notification center its card, Minimal its balloon.
   if (!inFront) send(PAGE.notify, { id, title, body });
-  else if (!showsRun(m.run) && !inboxShown() && !willBalloon(m.item)) showToast({ text: `${title}. ${body}` });
+  else if (!showsRun(m.run) && !inboxShown() && !willBalloon(m.run, m.item)) showToast({ text: `${title}. ${body}` });
 });
 
 // A member's permission prompt nobody answered.

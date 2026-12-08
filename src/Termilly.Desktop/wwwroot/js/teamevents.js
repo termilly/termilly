@@ -31,6 +31,14 @@ export const whoOf = (run, item, nameOf) => `${nameOf(run, item.from)}${item.tas
  */
 export const teamAskKey = (run, item) => `team-ask:${run}:${item}`;
 
+/**
+ * The key of a run's ask's row in the notification center, history or waiting.
+ * @param {string} run @param {{ id: string, kind: string }} item
+ */
+export const askRowKey = (run, item) => (isHistoryAsk(item.kind) ? historyKey(run, item.id) : teamAskKey(run, item.id));
+/** @param {string} run @param {string} item */
+const historyKey = (run, item) => `${PREFIX}${run}:${item}`;
+
 /** What a click on a run's row does: open the run's page (js/teaminbox.js). */
 export const TEAM_OPEN = 'open';
 /** What a click on a run's finished row does: open the run's page on its Summary (js/teaminbox.js). */
@@ -85,7 +93,7 @@ export function teamEvents(run, nameOf, now) {
   for (const item of run.inbox) {
     const status = ASK_STATUS.get(item.kind);
     if (!status || !item.forYou) continue;
-    events.push({ ...from, key: `${PREFIX}${run.id}:${item.id}`, status, at: Date.parse(item.at) || now, detail: item.text, who: whoOf(run, item, nameOf), item: item.id });
+    events.push({ ...from, key: historyKey(run.id, item.id), status, at: Date.parse(item.at) || now, detail: item.text, who: whoOf(run, item, nameOf), item: item.id });
   }
   const failed = run.resolve?.checkFailed;
   if (failed != null) {
