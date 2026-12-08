@@ -640,6 +640,29 @@ export const FOLDER_PATH = Object.freeze({
   drives: 'drives:',
 });
 
+/** C#: MenuCommands (Messaging/Menu.cs). */
+export const MENU_COMMAND = Object.freeze({
+  newTerminal: 'newTerminal',
+  newWorkspace: 'newWorkspace',
+  splitRight: 'splitRight',
+  splitDown: 'splitDown',
+  renameTerminal: 'renameTerminal',
+  closeTerminal: 'closeTerminal',
+  toggleSidebar: 'toggleSidebar',
+  search: 'search',
+  inbox: 'inbox',
+  notepad: 'notepad',
+  todo: 'todo',
+  files: 'files',
+  git: 'git',
+  schedules: 'schedules',
+  settings: 'settings',
+  fontLarger: 'fontLarger',
+  fontSmaller: 'fontSmaller',
+  fontReset: 'fontReset',
+  all: Object.freeze(['newTerminal', 'newWorkspace', 'splitRight', 'splitDown', 'renameTerminal', 'closeTerminal', 'toggleSidebar', 'search', 'inbox', 'notepad', 'todo', 'files', 'git', 'schedules', 'settings', 'fontLarger', 'fontSmaller', 'fontReset']),
+});
+
 /** C#: WindowActions (Messaging/Window.cs). */
 export const WINDOW_ACTION = Object.freeze({
   minimize: 'minimize',

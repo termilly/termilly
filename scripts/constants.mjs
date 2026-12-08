@@ -76,6 +76,7 @@ const SOURCES = [
   { file: 'Messaging/Connections.cs', cls: 'ForwardStates', js: 'FORWARD_STATE' },
   { file: 'Messaging/Files.cs', cls: 'FileOperations', js: 'FILE_OP' },
   { file: 'Messaging/Files.cs', cls: 'FolderPaths', js: 'FOLDER_PATH' },
+  { file: 'Messaging/Menu.cs', cls: 'MenuCommands', js: 'MENU_COMMAND' },
   { file: 'Messaging/Window.cs', cls: 'WindowActions', js: 'WINDOW_ACTION' },
   { file: 'Messaging/Window.cs', cls: 'QuitAnswers', js: 'QUIT_ANSWER' },
   { file: 'Messaging/Window.cs', cls: 'DetachedWindowNames', js: 'DETACHED_WINDOW' },

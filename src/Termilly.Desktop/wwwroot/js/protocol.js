@@ -112,6 +112,7 @@ export const PAGE = Object.freeze({
   logStart: 'log:start',
   logStop: 'log:stop',
   memoryMeasure: 'memory:measure',
+  menuState: 'menu:state',
   notepadOpen: 'notepad:open',
   notepadSave: 'notepad:save',
   notify: 'notify',
@@ -307,6 +308,7 @@ export const HOST = Object.freeze({
   layoutFound: 'layout:found',
   logStatus: 'log:status',
   memory: 'memory',
+  menuCommand: 'menu:command',
   notepadOpened: 'notepad:opened',
   notepadSaved: 'notepad:saved',
   output: 'output',
@@ -533,6 +535,7 @@ export const HOST = Object.freeze({
 /** @typedef {{ id?: string, workspace?: string|null, name?: string|null }} Page_logStart */
 /** @typedef {{ id?: string }} Page_logStop */
 /** @typedef {{  }} Page_memoryMeasure */
+/** @typedef {{ canChange?: boolean, canSplit?: boolean }} Page_menuState */
 /** @typedef {{ requestId?: string|null, path?: string|null }} Page_notepadOpen */
 /** @typedef {{ requestId?: string|null, path?: string|null, name?: string|null, text?: string, ask?: boolean }} Page_notepadSave */
 /** @typedef {{ id?: string, title?: string|null, body?: string|null }} Page_notify */
@@ -739,6 +742,7 @@ export const HOST = Object.freeze({
 /** @typedef {{ id: string, error: string, path: string|null }} Host_logStatus_2 */
 /** @typedef {Host_logStatus_0|Host_logStatus_1|Host_logStatus_2} Host_logStatus */
 /** @typedef {{ sessions: Object<string, number>, app: number, webView: number }} Host_memory */
+/** @typedef {{ id: string }} Host_menuCommand */
 /** @typedef {{ requestId: string|null, path: string|null, text?: string|null, error?: string|null }} Host_notepadOpened */
 /** @typedef {{ requestId: string|null, path: string|null, error?: string|null }} Host_notepadSaved */
 /** @typedef {{ id: string, data: string }} Host_output */
@@ -956,6 +960,7 @@ export const HOST = Object.freeze({
  *   'log:start': Page_logStart,
  *   'log:stop': Page_logStop,
  *   'memory:measure': Page_memoryMeasure,
+ *   'menu:state': Page_menuState,
  *   'notepad:open': Page_notepadOpen,
  *   'notepad:save': Page_notepadSave,
  *   'notify': Page_notify,
@@ -1151,6 +1156,7 @@ export const HOST = Object.freeze({
  *   'layout:found': Host_layoutFound,
  *   'log:status': Host_logStatus,
  *   'memory': Host_memory,
+ *   'menu:command': Host_menuCommand,
  *   'notepad:opened': Host_notepadOpened,
  *   'notepad:saved': Host_notepadSaved,
  *   'output': Host_output,

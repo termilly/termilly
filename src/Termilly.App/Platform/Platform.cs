@@ -47,6 +47,9 @@ internal interface IAppWindow
     /// system can't show one (Linux and macOS for now: there a terminal goes out at the window's edge).
     /// </summary>
     void ShowDragPicture(FromPage.DragPicture picture);
+
+    /// <summary>What the menu bar's items can do now (macOS; nothing where the window has no menu bar).</summary>
+    void ShowMenuState(FromPage.MenuState state);
 }
 
 /// <summary>The system's file dialogs. Each answers null (or nothing) when cancelled.</summary>
