@@ -143,6 +143,26 @@ step('a workspace\'s row has a + in place of its shortcut, which is its tooltip;
   assert.equal(count(after, first), count(before, first), 'the workspace in front got it instead');
 });
 
+step("a workspace's right-click menu opens the same menu beside it, for that workspace, and picking closes both", async () => {
+  const count = (/** @type {{ list: { id: string, tabs: number }[] }} */ w, /** @type {string} */ id) => w.list.find(x => x.id === id).tabs;
+  const before = await workspaces();
+  const other = before.list.find(w => w.id !== before.active);
+  await app.eval((t, id) => {
+    const row = t.$(`#ws-list .ws-row[data-ws="${id}"]`);
+    const { left, top } = row.getBoundingClientRect();
+    row.dispatchEvent(new globalThis.MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: left + 20, clientY: top + 5 }));
+  }, other.id);
+  await app.waitFor('.context-menu .menu-row');
+  assert.deepEqual(await app.eval(t => t.$$('.context-menu .menu-label').slice(0, 2).map(l => l.textContent)), ['New terminal here', 'New default terminal here']);
+  await app.click('.context-menu .menu-row');
+  await until(menuNow, m => m.shown && m.keys, 'the menu did not open beside it');
+  assert.equal(await app.text(`${MENU} .new-where`), `in ${other.name}`);
+  assert.equal(await app.eval(t => t.$$('.context-menu').length), 1, 'the right-click menu did not stay');
+  await app.click(SHELL);
+  await until(workspaces, w => count(w, other.id) === count(before, other.id) + 1, 'no terminal opened in that workspace');
+  assert.deepEqual([(await menuNow()).shown, await app.eval(t => t.$$('.context-menu').length)], [false, 0]);
+});
+
 step('Team run opens a submenu of ways in and the saved goals, its entry lit while it is open', async () => {
   await app.eval(async t => {
     const { savedGoals } = await t.import('savedgoals.js');

@@ -343,7 +343,8 @@ export const openWorkspaceMenu = (ws, at) => showMenu(workspaceMenuItems(ws), at
  */
 export function workspaceMenuItems(ws) {
   return [
-    { label: 'New terminal here', icon: ICONS.plus, action: () => newTab({ wsId: ws.id }) },
+    { label: 'New terminal here', icon: ICONS.plus, panel: (row, beside) => openNewMenu(row, ws.id, beside) },
+    { label: 'New default terminal here', icon: ICONS.terminal, action: () => newTab({ wsId: ws.id }) },
     { label: 'Start a team run here', icon: TEAM_ICON, action: () => emit(EVENTS.startRun, ws.id) },
     { label: RENAME_LABEL, icon: ICONS.rename, action: () => beginWorkspaceRename(ws) },
     { label: NOTE_LABEL, icon: ICONS.todo, action: () => openTodo(workspaceList(ws)) },

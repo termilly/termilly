@@ -2,11 +2,13 @@
 // Run with: node --test tests/js/newmenu.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { menuLabels, closeMenus } from './domstub.mjs';
+import { menuLabels, clickMenuRow, closeMenus } from './domstub.mjs';
 
 const js = '../../src/Termilly.Desktop/wwwroot/js/';
 const { state } = await import(`${js}store.js`);
 const { renderNewMenu, openNewMenu } = await import(`${js}newmenu.js`);
+const { openWorkspaceMenu } = await import(`${js}sidebar.js`);
+const { isOpen, anyOpen, closeAll } = await import(`${js}popups.js`);
 
 const items = globalThis.document.getElementById('profile-items');
 const find = globalThis.document.getElementById('new-find');
@@ -81,4 +83,62 @@ test('opened from another workspace\'s +, it says which one, also while finding'
   assert.match(items.innerHTML, /<span>Agents<\/span><span class="new-where">in B &amp; co<\/span>/);
   type('opt');
   assert.equal(items.innerHTML.split('in B &amp; co').length, 2);
+});
+
+const menu = globalThis.document.getElementById('profile-menu');
+const WS = { id: 'B', name: 'B & co', cwd: null, layout: null };
+/** The workspace B's right-click menu, with its New terminal here opened. */
+const openBeside = () => {
+  closeAll();
+  reset();
+  state.workspaces[1] = WS;
+  openWorkspaceMenu(WS, { x: 1, y: 1 });
+  clickMenuRow('New terminal here');
+};
+
+test('a workspace\'s right-click menu starts with New terminal here, then the default terminal', () => {
+  openBeside();
+  assert.deepEqual(menuLabels().slice(0, 3), ['New terminal here', 'New default terminal here', 'Start a team run here']);
+});
+
+test('New terminal here opens the + menu beside the right-click menu, for that workspace', () => {
+  openBeside();
+  assert.equal(isOpen(menu), true);
+  assert.ok(menuLabels().includes('New default terminal here'), 'the right-click menu stays open');
+  assert.match(items.innerHTML, /in B &amp; co/);
+});
+
+test('Left in the empty find box goes back to the right-click menu; with something typed it moves the caret', () => {
+  openBeside();
+  type('opt');
+  Object.assign(find, { selectionStart: 0, selectionEnd: 0 });
+  find.dispatch('keydown', { key: 'ArrowLeft' });
+  assert.equal(isOpen(menu), true);
+  type('');
+  find.dispatch('keydown', { key: 'ArrowLeft' });
+  assert.deepEqual([isOpen(menu), anyOpen()], [false, true]);
+  // Opened from a +, there is no menu to go back to.
+  openNewMenu(globalThis.document.createElement('button'));
+  find.dispatch('keydown', { key: 'ArrowLeft' });
+  assert.equal(isOpen(menu), true);
+});
+
+test('picking from it closes both menus', () => {
+  openBeside();
+  type('new team');
+  find.dispatch('keydown', { key: 'Enter' });
+  assert.equal(anyOpen(), false);
+});
+
+test('a click on New terminal here, once pointing at it opened the menu, leaves the keys in the find box', () => {
+  closeAll();
+  reset();
+  state.workspaces[1] = WS;
+  const row = openWorkspaceMenu(WS, { x: 1, y: 1 }).children.find(r => r.tag === 'button');
+  row.dispatch('mouseenter');
+  assert.equal(isOpen(menu), true);
+  let kept = false;
+  row.dispatch('mousedown', { preventDefault: () => { kept = true; } });
+  row.click();
+  assert.deepEqual([kept, isOpen(menu)], [true, true]);
 });

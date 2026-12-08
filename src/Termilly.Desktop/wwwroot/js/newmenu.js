@@ -2,7 +2,8 @@
 // The + menu: what can be made in a workspace. A find box with the keyboard in it, then one list: the agents, this
 // computer's shells, and entries whose submenus hold the team run's ways in, the SSH hosts, and the containers and serial
 // ports, so the menu stays short however many there are. Typing finds any of them, hosts included, in the one list.
-// The title bar's + makes things in the workspace in front; the + on a workspace's row in the sidebar, in that one.
+// The title bar's + makes things in the workspace in front; the + on a workspace's row in the sidebar, and New terminal
+// here in its right-click menu (this menu opens beside that one), in that one.
 
 import { state, emit, on, wsById, defaultProfile, EVENTS } from './store.js';
 import { newMenuGroups, shortcutDigit } from './newkinds.js';
@@ -17,7 +18,7 @@ import { openNewWorktree } from './worktree.js';
 import { TEAM_ICON } from './teamviews.js';
 import { editTeam } from './teamform.js';
 import { SECTION } from './settings/page.js';
-import { openPopover, closePopover, placeAgain, showMenu, isOpen, SEPARATOR, SIDE } from './popups.js';
+import { openPopover, closePopover, closeAll, placeAgain, showMenu, isOpen, SEPARATOR, SIDE } from './popups.js';
 import { teamRunMenuItems } from './teamrunmenu.js';
 
 /** @typedef {import('./popups.js').MenuEntry} MenuEntry */
@@ -48,6 +49,8 @@ const newButton = byId('new-button');
 const list = { rows: [], cursor: 0 };
 /** The workspace things are made in: the one whose + opened the menu; none means the one in front. @type {string | null} */
 let target = null;
+/** Whether it's open beside another menu, which Left goes back to. */
+let beside = false;
 /** The submenu open, its row, and whether the pointer opened it (the find box kept the keys). @type {{ el: HTMLElement, i: number, byPointer: boolean } | null} */
 let flyout = null;
 /** What the list was last drawn from (drawnFrom). */
@@ -177,14 +180,18 @@ export function renderNewMenu() {
  * Opens the menu at a button (closes it when it's open there), for a workspace.
  * @param {HTMLElement} anchor
  * @param {string | null} [workspace] the workspace things are made in; none means the one in front
+ * @param {import('./popups.js').BesideOptions} [options] when it opens beside a menu's row
  */
-export function openNewMenu(anchor, workspace = null) {
+export function openNewMenu(anchor, workspace = null, options) {
   const wasHere = anchor.classList.contains('open');
   if (closePopover(menu) && wasHere) return;
   target = workspace;
+  beside = !!options;
+  // Last on the page, so it's over the menu it opens beside where a narrow window makes them overlap.
+  if (beside) menu.ownerDocument.body.append(menu);
   input.value = '';
   draw();
-  openPopover(menu, anchor);
+  openPopover(menu, anchor, options);
   items.scrollTop = 0;
   input.focus();
 }
@@ -214,7 +221,7 @@ function openAt(i) {
   const row = list.rows[i];
   if (!row) return;
   if (row.submenu) return openFlyout(i);
-  closePopover(menu);
+  closeAll();
   if (row.profile) newTab({ profile: row.profile.id, wsId: targetId() });
   else if (row.make) makeOther(row.make);
 }
@@ -276,8 +283,13 @@ input.addEventListener('keydown', e => {
   const profile = digit ? state.profiles[Number(digit) - 1] : null;
   if (profile) {
     e.preventDefault();
-    closePopover(menu);
+    closeAll();
     newTab({ profile: profile.id, wsId: targetId() });
+    return;
+  }
+  if (e.key === 'ArrowLeft' && beside && !input.value) {
+    e.preventDefault();
+    closePopover(menu);
     return;
   }
   // Right at the end of what's typed opens the picked row's submenu; inside it, it moves the caret.
