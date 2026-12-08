@@ -178,6 +178,18 @@ step('opening another workspace moves none of them, whatever the highlight', asy
   }
 });
 
+step("a terminal's icon and No terminals start under their workspace's name", async () => {
+  await setInterface({ workspaceDots: false });
+  const off = await app.eval(async t => {
+    await new Promise(r => setTimeout(r, 200));
+    const start = el => el.getBoundingClientRect().left + parseFloat(el.ownerDocument.defaultView.getComputedStyle(el).paddingLeft);
+    return t.$$('#sidebar .ws-item').flatMap(ws => [...ws.querySelectorAll('.tab-tree > .tab-row, .tab-tree > .tab-empty')].map(row => start(row) - start(ws.querySelector('.ws-name'))));
+  });
+  await setInterface({ workspaceDots: true });
+  assert.ok(off.length > 0);
+  assert.deepEqual(off.filter(x => Math.abs(x) >= 0.5), []);
+});
+
 step("a workspace's + is in line with the header's, with and without a scrollbar", async () => {
   const offset = height => app.eval(async (t, height) => {
     const list = t.$('#ws-list');

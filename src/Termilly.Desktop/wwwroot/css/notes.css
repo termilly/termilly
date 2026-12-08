@@ -55,7 +55,7 @@ textarea.field.note-text { flex: 1; width: 100%; min-height: 120px; resize: none
    vertical line (1px border, 8px padding away) and is a pixel wider, so it reads as that line taking the colour. */
 .tab-row.env { position: relative; }
 .tab-row.env::before { content: ''; position: absolute; top: 0; bottom: 0; left: 0; width: 2px; background: var(--env); }
-.tab-tree > .tab-row.env::before { left: -9px; }
+.tab-tree > .tab-row.env::before { left: -10px; }
 .tab-row.env .name { color: color-mix(in srgb, var(--env) 70%, var(--text)); }
 .prod-confirm h3 { display: flex; align-items: center; gap: 8px; }
 .prod-confirm .env-chip { font-size: 11px; line-height: 18px; }
