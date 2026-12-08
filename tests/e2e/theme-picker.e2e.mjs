@@ -1,6 +1,6 @@
 // @ts-check
 // The Quick bar's theme picker (research/mockups/theme-picker A): + adds it; its button opens the themes by it, a click
-// on one puts it on and the list stays, Up and Down step through it, Back to puts back the theme it opened on, and a
+// on one puts it on and the list stays, Up and Down step through it, Enter closes it, Back to puts back the theme it opened on, and a
 // click elsewhere, its button again or its close button closes it. Its Background tab has Settings' background options; Undo changes puts them back.
 // Run with: npm run e2e (on Linux, under Xvfb; see tests/e2e/harness.mjs).
 // Covers: js/themepicker.js js/themepickerthemes.js js/themepickerbg.js js/themelist.js js/themepreview.js js/quickbar.js
@@ -54,7 +54,7 @@ test('the theme picker stays open while themes are tried, and Back to puts back 
     const ids = await app.eval(t => [...t.$$('.theme-picker [data-theme-id]')].map(r => r.dataset.themeId));
     const marked = () => app.eval(t => t.$('.theme-picker .thp-row.on')?.dataset.themeId);
     const focused = () => app.eval(() => globalThis.document.activeElement?.closest('.theme-picker .thp-row.on') != null);
-    const press = key => app.eval((_t, k) => globalThis.document.activeElement.dispatchEvent(new globalThis.KeyboardEvent('keydown', { key: k, bubbles: true })), key);
+    const press = key => app.eval((_t, k) => globalThis.document.activeElement.dispatchEvent(new globalThis.KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true })), key);
     await app.eval(t => t.$('.theme-picker [data-thp-tab="background"]').click());
     await app.eval(t => t.$('.theme-picker [data-thp-tab="theme"]').click());
     assert.ok(await focused(), 'shown, the theme on has the keyboard');
@@ -67,6 +67,36 @@ test('the theme picker stays open while themes are tried, and Back to puts back 
     await press(back);
     await until(async () => (await marked()) === first, 'the other key puts it back');
     assert.ok(await focused(), 'and stays on it');
+
+    // Enter keeps the theme the keys put on, closes the picker and gives the terminal the keyboard; so it does from the
+    // search box, but not while the theme on is searched out.
+    const beside = ids[at === ids.length - 1 ? at - 1 : at + 1];
+    await press(away);
+    await until(async () => (await marked()) === beside, 'a theme put on by key');
+    await press('Enter');
+    assert.equal(await open(app), false, 'closed by Enter');
+    assert.equal(await theme(app), beside, 'the theme stays on');
+    assert.ok(await app.eval(() => globalThis.document.activeElement?.closest('.pane') != null), 'the terminal has the keyboard');
+    await clickOn(app, THEMES_BUTTON);
+    const search = text => app.eval((t, v) => {
+      const box = t.$('.theme-picker .thp-search');
+      box.focus();
+      box.value = v;
+      box.dispatchEvent(new globalThis.Event('input', { bubbles: true }));
+    }, text);
+    await search('no such theme');
+    await press('Enter');
+    assert.ok(await open(app), 'Enter with the theme on searched out leaves it open');
+    await search('');
+    await press(back);
+    await until(async () => (await marked()) === first, 'a key in the search box puts a theme on');
+    await press('Enter');
+    assert.equal(await open(app), false, 'closed by Enter in the search box');
+    await clickOn(app, THEMES_BUTTON);
+    await app.eval(async (t, s) => (await t.import('preferences.js')).updateSettings('interface', { theme: s }), started);
+    await press('Enter');
+    assert.equal(await theme(app), started, 'Enter on the theme on leaves the setting, System too');
+    await clickOn(app, THEMES_BUTTON);
     await app.eval(async (t, s) => (await t.import('preferences.js')).updateSettings('interface', { theme: s }), started);
 
     // Background: Settings' options, one line each; a change shows at once, Undo changes puts back what it opened on.

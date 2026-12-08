@@ -1,6 +1,7 @@
 // @ts-check
 // The theme picker's Theme tab (js/themepicker.js): the themes in a list, each with its small window. A click puts a
-// theme on at once, and so do Up and Down; Back to puts back the theme the picker opened on.
+// theme on at once, and so do Up and Down; Enter keeps it and closes the picker; Back to puts
+// back the theme the picker opened on.
 
 import { getSetting, GROUPS } from './store.js';
 import { galleryThemes, importedThemes, themeById, themeId, THEME_SETTING } from './themes.js';
@@ -19,6 +20,10 @@ const BACK = '.thp-back';
 const FILTER = '[data-thp-filter]';
 /** The keys that step through the list, and which way. */
 const KEY_STEP = /** @type {Readonly<Record<string, number>>} */ (Object.freeze({ ArrowUp: -1, ArrowDown: 1 }));
+
+const SETTLE_KEY = 'Enter';
+/** A key on its own: not with Ctrl, Alt, Shift or the like, nor an input method's. @param {KeyboardEvent} e */
+const isPlain = e => !e.isComposing && !e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey;
 
 /** Its parts, once the picker is on the page (mount), the filter, and the theme setting the picker opened on. */
 const tab = {
@@ -88,7 +93,7 @@ export const THEMES_TAB = {
   },
   key(e) {
     const step = KEY_STEP[e.key];
-    if (!step || !tab.list || e.isComposing || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return false;
+    if (!step || !tab.list || !isPlain(e)) return false;
     const rows = /** @type {HTMLElement[]} */ ([...tab.list.querySelectorAll(ROW)]);
     const next = stepTheme(rows.map(r => /** @type {string} */ (r.dataset.themeId)), themeId(), step);
     const row = rows.find(r => r.dataset.themeId === next);
@@ -97,6 +102,16 @@ export const THEMES_TAB = {
     row.scrollIntoView({ block: 'nearest' });
     // In the search box the keyboard stays, to go on typing.
     if (document.activeElement !== tab.search) row.focus({ preventScroll: true });
+    return true;
+  },
+  // On a theme (the buttons around the list keep their own Enter), or in the search box while the theme on is listed.
+  enter(e) {
+    if (e.key !== SETTLE_KEY || !isPlain(e)) return false;
+    const target = /** @type {Element} */ (e.target);
+    const row = /** @type {HTMLElement | null} */ (target.closest(ROW));
+    if (!row) return target === tab.search && !!tab.list?.querySelector('.thp-row.on');
+    // The theme on is left as it is: System stays System, not the theme it shows as.
+    if (row.dataset.themeId !== themeId()) updateSettings(GROUPS.interface, { theme: row.dataset.themeId });
     return true;
   },
   click(target) {
