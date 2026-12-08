@@ -78,6 +78,11 @@ const asking = kind => {
   const run = newRun(KINDS[kind].task, KINDS[kind].run);
   const item = ask(run, kind);
   run.inbox = [item];
+  // The host sets the summary before it asks about the goal, and the page and the center draw more with it.
+  if (kind === 'goal') {
+    run.summary = { met: true, text: `Summary of ${run.name}`, tasks: [{ number: 1, says: 'Done' }], noticed: [],
+      total: { files: 1, added: 2, removed: 0 }, merge: { ok: true, why: '' }, at: item.at };
+  }
   return { run, item };
 };
 
@@ -91,7 +96,7 @@ const accepted = byItself => {
 };
 
 /** A run before it had its news, for opening its page first: nothing asked, nothing accepted. */
-const newQuiet = run => ({ ...run, state: 'running', inbox: [], messages: [], tasks: run.tasks.map(t => ({ ...t, state: 'working' })) });
+const newQuiet = run => ({ ...run, state: 'running', summary: null, inbox: [], messages: [],tasks: run.tasks.map(t => ({ ...t, state: 'working' })) });
 
 /** The host saying a run changed. */
 const send = run => app.eval(async (t, run) => {
@@ -257,6 +262,19 @@ step('a finished run doesn\'t replace a question\'s balloon', async () => {
 });
 
 step('in front, no notice shows beside the balloon', async () => {
+  // A finished run's notice follows the setting for finished agents: off, it would be missing for that reason alone.
+  await app.eval(async t => {
+    (await t.import('preferences.js')).updateSettings('notifications', { done: true });
+    t.fromHost('windowState', { maximized: false, minimized: false, active: true });
+  });
+  // Without a balloon (Normal) the same news does give a notice, so its absence below means something.
+  await setLayout('normal');
+  for (const kind of /** @type {const} */ (['question', 'goal'])) {
+    const { run, item } = asking(kind);
+    await tell(run, item);
+    await send(run);
+    await until(() => noticed(item.text), `a notice for the ${kind}`);
+  }
   for (const kind of /** @type {const} */ (['question', 'goal'])) {
     await dismiss();
     const { run, item } = asking(kind);
