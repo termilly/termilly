@@ -132,7 +132,8 @@
   #inbox-button > .pane-arrived { animation: pane-arrived-calm 1.2s ease-out forwards; }
 }
 /* Minimal, the center closed (js/inboxalert.js): a tab on the terminals' right edge with a dot per notification, and
-   the newest one that needs the user peeking out of it. On the docked tools' side, like the center. */
+   one that needs the user or failed, or a team's finished work, peeking
+   out of it. On the docked tools' side, like the center. */
 .inbox-edge {
   position: absolute;
   /* Under the first terminal's name line, clear of its buttons. */

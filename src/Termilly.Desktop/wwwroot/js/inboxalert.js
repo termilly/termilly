@@ -1,22 +1,25 @@
 // @ts-check
 // Tells the user something came in while the notification center is closed. Normal layout: its title bar button
 // flashes once, as a pane does when a notification takes the user to it (js/arrived.js). Minimal: a tab on the right
-// edge of the terminals has a dot per notification, coloured by kind; one that needs the user or failed peeks out of it
-// for a few seconds. A click on the tab opens the center, on the peek opens it at that notification. Only what needs
-// the user or failed alerts; the rest only adds a dot. With the center's own switch on (js/inboxautoopen.js), an
-// alert opens the center instead, leaving the keys where the user types.
+// edge of the terminals has a dot per notification, coloured by kind; one that needs the user or failed, or a team's
+// finished work (js/inboxballoon.js), peeks out of it for a few seconds. A click on the tab opens the center, on the
+// peek opens it at that notification. Only what needs the user or failed alerts. With the center's own switch on
+// (js/inboxautoopen.js), an alert opens the center instead, leaving the keys where the user types.
 
 import { state, on, emit, wsById, tabTitle, getSetting, EVENTS } from './store.js';
 import { allNotes, watchNotes, teamAsks, questionUnread, button } from './inbox.js';
 import { statusDot } from './inboxrows.js';
 import { questionDot } from './questioncards.js';
 import { STATUS } from './inboxhistory.js';
-import { whoOf, teamAskKey } from './teamevents.js';
+import { whoOf, teamAskKey, askRowKey } from './teamevents.js';
 import { nameOf } from './teamviews.js';
 import { DOT } from './inboxgroups.js';
+import { ALERTS, balloons, finishedAt, finishedBalloon } from './inboxballoon.js';
+import { runById } from './teamstate.js';
 import { toggleInbox, watchInboxOpen, inboxShown } from './inboxpanel.js';
 import { flash } from './arrived.js';
 import { OPEN_SETTING } from './inboxautoopen.js';
+import { TEAM_INBOX } from './constants.js';
 import { isMinimal } from './panebar.js';
 import { byId, WORKSPACE_ID } from './dom.js';
 import { escapeHtml, tabBadgeHtml, cssColor, ICONS } from './ui.js';
@@ -24,12 +27,10 @@ import { SECOND_MS } from './util.js';
 
 /**
  * A notification as the alert shows it: its key in the center, its dot, its terminal (or a name of its own), what it
- * says and when.
- * @typedef {{ key: string, dot: string, tabId: string | null, name: string, text: string, at: number }} Item
+ * says and when, and when a team's finished work was (null for the rest).
+ * @typedef {{ key: string, dot: string, tabId: string | null, name: string, text: string, at: number, finishedAt: number | null }} Item
  */
 
-/** The kinds that alert; the others only add a dot. @type {Set<string>} */
-const ALERTS = new Set([DOT.ask, DOT.error]);
 /** How long a peek shows (longer while the mouse is on it). */
 const PEEK_MS = 5 * SECOND_MS;
 /** How long the button's pulses last (inbox.css): a little over their animation. */
@@ -52,11 +53,12 @@ function items() {
   const { notes, scheduleNotes, questions } = allNotes();
   return [
     ...notes.filter(n => n.status === STATUS.needs || !n.seen).map(n => ({ key: n.key, dot: statusDot(n.status), tabId: n.tabId,
-      name: n.team ? [n.team.runName, n.team.who].filter(Boolean).join(' · ') : n.name ?? '', text: n.detail, at: n.at })),
-    ...scheduleNotes.map(n => ({ key: n.id, dot: n.failed ? DOT.error : DOT.schedule, tabId: null, name: n.title, text: n.detail, at: n.at })),
-    ...questions.filter(questionUnread).map(q => ({ key: q.id, dot: questionDot(q), tabId: q.tabId, name: AGENT_NAME, text: q.title, at: q.at })),
+      name: n.team ? [n.team.runName, n.team.who].filter(Boolean).join(' · ') : n.name ?? '', text: n.detail, at: n.at,
+      finishedAt: n.team ? finishedAt(n, runById(n.team.run)) : null })),
+    ...scheduleNotes.map(n => ({ key: n.id, dot: n.failed ? DOT.error : DOT.schedule, tabId: null, name: n.title, text: n.detail, at: n.at, finishedAt: null })),
+    ...questions.filter(questionUnread).map(q => ({ key: q.id, dot: questionDot(q), tabId: q.tabId, name: AGENT_NAME, text: q.title, at: q.at, finishedAt: null })),
     ...teamAsks().map(({ run, item }) => ({ key: teamAskKey(run.id, item.id), dot: DOT.ask, tabId: null, name: `${run.name} · ${whoOf(run, item, nameOf)}`,
-      text: item.text, at: Date.parse(item.at) || 0 })),
+      text: item.text, at: Date.parse(item.at) || 0, finishedAt: null })),
   ].sort((a, b) => b.at - a.at);
 }
 
@@ -67,6 +69,8 @@ let known = new Set(items().map(i => i.key));
 /** The notification peeking now, and when its peek goes. */
 let peeking = /** @type {Item | null} */ (null);
 let peekTimer = 0;
+/** Notices held back until their run's new state brings the row, by its key: only then is the balloon's one known. @type {Map<string, () => void>} */
+const held = new Map();
 
 /** Whether the tab shows: Minimal, the center closed, and something in it. */
 const edgeWanted = () => isMinimal() && !inboxShown() && items().length > 0;
@@ -93,7 +97,7 @@ function drawEdge() {
   tabEl.setAttribute('aria-label', label);
   // Answered (on a phone, say) or cleared: it doesn't wait any more.
   const now = peeking ? all.find(i => i.key === peeking?.key) : null;
-  if (peeking && !(now && ALERTS.has(now.dot))) hidePeek();
+  if (peeking && !(now && balloons(now))) hidePeek();
 }
 
 /** @param {Item} item */
@@ -127,12 +131,62 @@ function alertOf(item) {
   else flash(button, BUTTON_FLASH_MS);
 }
 
+/** @param {Item[]} fresh what just came in, with the center closed */
+function announce(fresh) {
+  const alert = fresh.find(i => ALERTS.has(i.dot) && i.at >= startedAt);
+  if (alert) return alertOf(alert);
+  // Finished work never flashes the button or opens the center.
+  const finished = isMinimal() ? finishedBalloon(fresh, peeking, startedAt) : null;
+  if (finished) showPeek(finished);
+}
+
+/**
+ * Gives a run's new ask's notice unless its balloon says it. The host tells of the ask before the run's new state, so
+ * where a balloon may come, the notice waits for that state.
+ * @param {string} run
+ * @param {{ id: string, kind: string, at: string }} ask
+ * @param {() => void} notice
+ */
+export function noticeUnlessBalloon(run, ask, notice) {
+  // None for one from before the start (passed to you only now); with the center's switch on, what alerts opens the
+  // center instead.
+  const mayBalloon = isMinimal() && !inboxShown() && Date.parse(ask.at) >= startedAt && (ask.kind === TEAM_INBOX.goal || !getSetting(OPEN_SETTING));
+  if (mayBalloon) held.set(askRowKey(run, ask), notice);
+  else notice();
+}
+
+/**
+ * The rows held notices wait for have come: each is given, unless the balloon shows it.
+ * @param {boolean} onScreen the center was open already, showing them all
+ */
+function giveHeld(onScreen) {
+  for (const [key, notice] of held) {
+    if (!known.has(key)) continue;
+    held.delete(key);
+    if (peeking?.key !== key && !onScreen) notice();
+  }
+}
+
+/**
+ * Shows the balloon of something still waiting once more, as nobody answered it. The button doesn't flash and the center
+ * doesn't open for it.
+ * @param {string} key
+ */
+export function balloonAgain(key) {
+  if (!isMinimal() || inboxShown()) return;
+  const item = items().find(i => i.key === key);
+  if (item) showPeek(item);
+}
+
 watchNotes(() => {
   const all = items();
-  const fresh = all.filter(i => !known.has(i.key) && ALERTS.has(i.dot) && i.at >= startedAt);
+  const fresh = all.filter(i => !known.has(i.key));
   known = new Set(all.map(i => i.key));
   drawEdge();
-  if (fresh.length && !inboxShown()) alertOf(fresh[0]);
+  // Asked first: what comes in may itself open the center.
+  const onScreen = inboxShown();
+  if (!onScreen) announce(fresh);
+  giveHeld(onScreen);
 });
 watchInboxOpen(drawEdge);
 on(EVENTS.settings, drawEdge);
