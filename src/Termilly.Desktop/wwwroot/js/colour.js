@@ -38,3 +38,26 @@ export function contrast(a, b) {
   const [light, dark] = [luminance(a), luminance(b)].sort((x, y) => y - x);
   return (light + CONTRAST_FLARE) / (dark + CONTRAST_FLARE);
 }
+
+const PERCENT = 100;
+
+/**
+ * Two #rrggbb colours mixed, as #rrggbb (the host's window needs plain colours).
+ * @param {string} a @param {string} b @param {number} share of `a`, in percent
+ */
+export const blend = (a, b, share) => {
+  const other = rgb(b);
+  return `#${rgb(a).map((v, i) => Math.round((v * share + other[i] * (PERCENT - share)) / PERCENT).toString(HEX).padStart(2, '0')).join('')}`;
+};
+
+/**
+ * A colour moved towards another until it reads on a background, no further than it has to, and at most all the way.
+ * @param {string} hex @param {string} towards @param {string} back @param {number} ratio the contrast it needs
+ */
+export function readable(hex, towards, back, ratio) {
+  for (let share = 0; share < PERCENT; share++) {
+    const moved = blend(towards, hex, share);
+    if (contrast(moved, back) >= ratio) return moved;
+  }
+  return towards;
+}

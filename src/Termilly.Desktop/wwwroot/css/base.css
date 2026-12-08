@@ -11,8 +11,10 @@
   --hover: rgba(255, 255, 255, 0.07);
   --pressed: rgba(255, 255, 255, 0.12);
   --text: #e6e6e6;
-  --muted: #7a7a7a;
-  --faint: #555555;
+  /* A sidebar name that isn't in use: below the text, above what's said about it (js/themes.js works it out for themes). */
+  --text-name: #b4b4b4;
+  --muted: #929292;
+  --faint: #7a7a7a;
   --accent: #8b7bff;
   --accent-soft: rgba(139, 123, 255, 0.35);
   --accent-fill: rgba(139, 123, 255, 0.16);
@@ -26,7 +28,7 @@
   --ok: #7ee787;
   /* Words and icons on an ok fill, as --on-attention: black on dark themes' light green, white on light themes'. */
   --on-ok: #000;
-  --text-strong: #ffffff;
+  --text-strong: #f0f0f0;
   --on-accent: #0b0b0b;
   --hover-border: #3c3c3c;
   --scroll-thumb: #2a2a2a;
@@ -55,7 +57,7 @@
   /* Two weights: names and what's said about them are regular; medium (500) is for a title, a heading, a computer or
      group, the one in use and one with news. */
   /* What's said about a name beside it (its workspace, a count, an age), and the heading over a list. */
-  --detail-size: 11px;
+  --detail-size: 11.5px;
   --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
 }
 
@@ -71,8 +73,9 @@
   --hover: rgba(20, 20, 40, 0.06);
   --pressed: rgba(20, 20, 40, 0.1);
   --text: #1d1d22;
-  --muted: #686874;
-  --faint: #9b9ba6;
+  --text-name: #43434c;
+  --muted: #5f5f6a;
+  --faint: #73737e;
   --accent: #6d5cf0;
   --accent-soft: rgba(109, 92, 240, 0.35);
   --accent-fill: rgba(109, 92, 240, 0.12);

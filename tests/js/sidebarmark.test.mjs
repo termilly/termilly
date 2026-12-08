@@ -59,7 +59,7 @@ test('the selected workspace’s name has the selected terminal’s size, colour
 
 test('a workspace’s name is grey, bright while it’s open or has news, and bolder then', async () => {
   const sidebar = await readFile(new URL(`${root}css/sidebar.css`, import.meta.url), 'utf8');
-  assert.match(sidebar.split('.ws-row {')[1].split('}')[0], /[^-]color: var\(--muted\);/);
+  assert.match(sidebar.split('.ws-row {')[1].split('}')[0], /[^-]color: var\(--text-name\);/);
   assert.ok(sidebar.includes('.ws-row.unread:not(.active) .ws-name { color: var(--text-strong); font-weight: 500; }'));
   assert.ok(css.includes(':is(.ws-row.active, .tab-row.focused) { color: var(--text-strong); }'));
 });

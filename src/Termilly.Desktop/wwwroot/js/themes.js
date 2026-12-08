@@ -6,7 +6,7 @@
 
 import { state } from './store.js';
 import { SETTING_VALUES } from './constants.js';
-import { ANSI_INDEX, HEX, rgb, luminance } from './colour.js';
+import { ANSI_INDEX, rgb, luminance, contrast, blend, readable } from './colour.js';
 import { faintFileMarks, FILE_MARK_VARIABLES } from './fileicons.js';
 
 /** The theme setting's choices (C#'s SettingValues): Dark, Light, and System for whichever Windows' app mode says. */
@@ -110,7 +110,7 @@ const SPECS = [
   { id: 'classic-blue', name: 'Classic Blue', base: 'dark',
     ui: { bg: '#000080', surface: '#0000aa', header: '#0000aa', raised: '#0000aa', border: '#55ffff', text: '#55ffff', muted: '#aaaaaa', accent: '#ffff55', attention: '#ffff55', danger: '#ff5555', ok: '#55ff55' },
     term: { bg: '#0000aa', fg: '#55ffff', cursor: '#ffff55', ansi: ['#0000aa', '#ff5555', '#55ff55', '#ffff55', '#55aaff', '#ff55ff', '#55ffff', '#aaaaaa', '#8080ff', '#ff7777', '#77ff77', '#ffff88', '#aad4ff', '#ff88ff', '#aaffff', '#ffffff'] },
-    over: { '--accent-fill': 'rgba(0, 170, 170, 0.75)', '--text-strong': '#ffffff', '--faint': '#8080ff', '--hover': 'rgba(85, 255, 255, 0.16)' } },
+    over: { '--accent-fill': 'rgba(0, 170, 170, 0.75)', '--text-strong': '#ffffff', '--faint': '#8c8cff', '--hover': 'rgba(85, 255, 255, 0.16)' } },
   { id: 'green-phosphor', name: 'Green Phosphor', base: 'dark',
     ui: { bg: '#020a02', surface: '#031103', header: '#020d02', raised: '#062006', border: '#0b3d16', text: '#33ff66', muted: '#1fae46', accent: '#66ff99', attention: '#ccff66', danger: '#ff6b6b', ok: '#33ff66' },
     term: { bg: '#031103', fg: '#33ff66', ansi: ['#031103', '#e0ff70', '#33ff66', '#b8ff4d', '#2ecc71', '#7dffb0', '#4dffd2', '#a6ffbf', '#1a7a35', '#eeff99', '#66ff8f', '#d4ff80', '#5ce68f', '#a3ffc8', '#80ffe0', '#d9ffe3'] } },
@@ -170,9 +170,18 @@ const LIGHT_LUMINANCE = 0.4;
 
 /** How much of the first colour each mixed variable keeps, in percent (the rest is the second colour). */
 const MIX = Object.freeze({
-  raised2: 94, borderStrong: 80, hoverBorder: 60, faint: 65, textStrong: 70, dangerText: 75, scroll: 85, thumb: 60,
+  raised2: 94, borderStrong: 80, hoverBorder: 60, faint: 65, name: 42, textStrong: 70, dangerText: 75, scroll: 85, thumb: 60,
   dockFill: 55,
 });
+
+/**
+ * The contrast with the sidebar and panels that details and the faintest text need at least. `ofText`: where a theme's own
+ * text has little contrast, details need only this share of it, to stay a step below.
+ */
+const CONTRAST = Object.freeze({ muted: 6.2, faint: 4.6, ofText: 0.72 });
+
+/** The variable with details' colour, which the picker's small window uses too. */
+const MUTED_VAR = '--muted';
 
 /** The opacity of each see-through variable, on a dark theme and a light one where they differ. */
 const ALPHA = Object.freeze({
@@ -200,6 +209,17 @@ const mix = (a, b, share) => `color-mix(in srgb, ${a} ${share}%, ${b})`;
 const onColour = hex => (luminance(hex) > LIGHT_LUMINANCE ? BLACK : WHITE);
 
 /**
+ * The text below a theme's own: names not in use, details, and the faintest. Details and the faintest are as the theme has
+ * them where they read well enough, else moved towards its text.
+ * @param {Record<string, string>} ui
+ */
+function quietText({ bg, surface, text, muted: own }) {
+  const needs = Math.max(CONTRAST.faint, Math.min(CONTRAST.muted, contrast(text, surface) * CONTRAST.ofText));
+  const muted = readable(own, text, surface, needs);
+  return { '--text-name': blend(text, muted, MIX.name), [MUTED_VAR]: muted, '--faint': readable(blend(own, bg, MIX.faint), muted, surface, CONTRAST.faint) };
+}
+
+/**
  * app.css's colour variables for a theme.
  * @param {ThemeSpec} spec
  * @returns {Record<string, string>}
@@ -214,7 +234,7 @@ function variables({ base, ui, term, over }) {
     '--hover-border': mix(ui.border, ui.text, MIX.hoverBorder),
     '--hover': alpha(ui.text, dark ? ALPHA.hover.dark : ALPHA.hover.light),
     '--pressed': alpha(ui.text, dark ? ALPHA.pressed.dark : ALPHA.pressed.light),
-    '--text': ui.text, '--muted': ui.muted, '--faint': mix(ui.muted, ui.bg, MIX.faint),
+    '--text': ui.text, ...quietText(ui),
     '--text-strong': mix(ui.text, dark ? WHITE : BLACK, MIX.textStrong),
     '--accent': ui.accent, '--accent-soft': alpha(ui.accent, ALPHA.accentSoft),
     '--accent-fill': alpha(ui.accent, dark ? ALPHA.accentFill.dark : ALPHA.accentFill.light),
@@ -266,12 +286,12 @@ function terminal({ base, ui, term }) {
 export const THEMES = [
   {
     id: 'dark', name: 'Dark', base: 'dark', vars: {}, terminal: DARK_TERMINAL,
-    preview: { bg: '#000000', side: '#0a0a0a', line: '#2e2e2e', text: '#7a7a7a', accent: '#8b7bff', term: '#0a0a0a', ink: ['#7ee787', '#79c0ff', '#e6e6e6'] },
+    preview: { bg: '#000000', side: '#0a0a0a', line: '#2e2e2e', text: '#929292', accent: '#8b7bff', term: '#0a0a0a', ink: ['#7ee787', '#79c0ff', '#e6e6e6'] },
     window: { background: '#000000', frame: '#262626', text: '#e6e6e6', accent: '#8b7bff' },
   },
   {
     id: 'light', name: 'Light', base: 'light', vars: {}, terminal: LIGHT_TERMINAL,
-    preview: { bg: '#f3f3f5', side: '#ffffff', line: '#d0d0d8', text: '#686874', accent: '#6d5cf0', term: '#ffffff', ink: ['#116329', '#0969da', '#1f2328'] },
+    preview: { bg: '#f3f3f5', side: '#ffffff', line: '#d0d0d8', text: '#5f5f6a', accent: '#6d5cf0', term: '#ffffff', ink: ['#116329', '#0969da', '#1f2328'] },
     window: { background: '#f3f3f5', frame: '#d4d4da', text: '#1d1d22', accent: '#6d5cf0' },
   },
   ...SPECS.map(themeOf),
@@ -283,9 +303,10 @@ export const THEMES = [
  * @returns {Theme}
  */
 function themeOf(spec) {
+  const vars = variables(spec);
   return {
-    id: spec.id, name: spec.name, base: spec.base, like: spec.like, vars: variables(spec), terminal: terminal(spec),
-    preview: { bg: spec.ui.bg, side: spec.ui.surface, line: spec.ui.border, text: spec.ui.muted, accent: spec.ui.accent, term: spec.term.bg, ink: [spec.term.ansi[ANSI_INDEX.green], spec.term.ansi[ANSI_INDEX.blue], spec.term.fg] },
+    id: spec.id, name: spec.name, base: spec.base, like: spec.like, vars, terminal: terminal(spec),
+    preview: { bg: spec.ui.bg, side: spec.ui.surface, line: spec.ui.border, text: vars[MUTED_VAR], accent: spec.ui.accent, term: spec.term.bg, ink: [spec.term.ansi[ANSI_INDEX.green], spec.term.ansi[ANSI_INDEX.blue], spec.term.fg] },
     window: { background: spec.ui.bg, frame: spec.ui.border, text: spec.ui.text, accent: spec.ui.accent },
   };
 }
@@ -294,16 +315,6 @@ function themeOf(spec) {
 
 /** How an imported scheme's app colours sit between two of its colours: the share of the first, in percent. */
 const DERIVED = Object.freeze({ shade: { dark: 88, light: 96 }, header: { dark: 94, light: 98 }, raised: 90, border: 82, muted: 58 });
-const PERCENT = 100;
-
-/**
- * Two #rrggbb colours mixed, as #rrggbb (the host's window needs plain colours).
- * @param {string} a @param {string} b @param {number} share of `a`, in percent
- */
-const blend = (a, b, share) => {
-  const other = rgb(b);
-  return `#${rgb(a).map((v, i) => Math.round((v * share + other[i] * (PERCENT - share)) / PERCENT).toString(HEX).padStart(2, '0')).join('')}`;
-};
 
 /**
  * A theme's spec from an imported scheme: its terminal colours as they are, the app's worked out from them (the

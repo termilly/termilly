@@ -7,7 +7,7 @@
 .inbox-row:has(> .inbox-clear):hover .inbox-age, .inbox-row:has(> .inbox-clear:focus-visible) .inbox-age { visibility: hidden; }
 
 /* Agent activity line and stop button (js/agentline.js). */
-.agent-line { overflow: hidden; margin: -1px 0 3px 31px; padding-right: 8px; color: var(--muted); font-size: 11px; line-height: 15px; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
+.agent-line { overflow: hidden; margin: -1px 0 3px 31px; padding-right: 8px; color: var(--muted); font-size: var(--detail-size); line-height: 15px; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
 .agent-line.working { color: color-mix(in srgb, var(--accent) 55%, var(--muted)); }
 .agent-line.needs-input { color: var(--attention); }
 .agent-line.error { color: var(--danger, #ff7b72); }
@@ -40,7 +40,7 @@
 .sub-bg { padding: 0 4px; border-radius: 3px; background: var(--hover); font-size: 10px; }
 .sub-tool { flex: none; padding: 0 5px; border-radius: 4px; background: var(--accent-fill); color: var(--text); font-size: 10.5px; }
 .sub-tool.needs, .sub-row.needs .sub-icon { background: color-mix(in srgb, var(--attention) 22%, transparent); color: var(--attention); }
-.sub-time { flex: none; font-variant-numeric: tabular-nums; font-size: 10.5px; }
+.sub-time { flex: none; font-variant-numeric: tabular-nums; font-size: var(--detail-size); }
 .sub-badge { padding: 0 5px; border-radius: 8px; background: var(--accent-fill); color: var(--accent); font-size: 10px; font-weight: 600; line-height: 15px; white-space: nowrap; }
 
 /* Agent cost (js/cost.js). */
