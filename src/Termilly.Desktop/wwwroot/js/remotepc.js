@@ -21,6 +21,7 @@ import { setDockWorkspaces } from './dock.js';
 import { computerRows, offlineRow } from './workspacelist.js';
 import { kindOf, kindMenu, machineIcon } from './machines.js';
 import { openWaits } from './remoteopens.js';
+import { reconnects, REACH } from './remotelost.js';
 
 /** @typedef {import('./protocol.js').PcView} Pc */
 /** @typedef {import('./popups.js').MenuEntry} MenuEntry */
@@ -47,14 +48,17 @@ let pcs = [];
 /** Folded computers and workspaces (all open to start). */
 const folded = new Set();
 
-/** @param {Pc} pc @returns {PcState} */
-function stateOf(pc) {
+/** What a computer last said it has; nothing while Termilly there is still starting. @param {Pc} pc @returns {Partial<PcState>} */
+function saidBy(pc) {
   try {
-    return pc.state ? JSON.parse(pc.state) : { workspaces: [], terminals: [] };
+    return pc.state ? JSON.parse(pc.state) : {};
   } catch {
-    return { workspaces: [], terminals: [] };
+    return {};
   }
 }
+
+/** @param {Pc} pc @returns {PcState} */
+const stateOf = pc => ({ workspaces: [], terminals: [], ...saidBy(pc) });
 
 /** Copy to's stand-ins for the computers' terminals (js/copyto.js), by their ids, so a choice stays the same one. */
 /** @type {Map<string, Tab>} */
@@ -259,9 +263,9 @@ function followTerminals() {
 // Keep remote size (the default): it's drawn here at the size it has there, smaller to fit. When that computer takes it back
 // (its Take back), it's drawn at its own size here under Paused, until Resume.
 
-/** Its terminals here the other computer took back: paused until Resume. */
-/** @type {Set<string>} */
-const paused = new Set();
+/** Its terminals here the other computer took back, and who has each now (none: that computer): paused until Resume. */
+/** @type {Map<string, string | null | undefined>} */
+const paused = new Map();
 /** The size each last told the other computer ("cols x rows", "0 x 0" for none), so it isn't told twice. */
 /** @type {Map<string, string>} */
 const told = new Map();
@@ -370,7 +374,7 @@ for (const event of [EVENTS.settings, EVENTS.workspaces, EVENTS.focus]) on(event
 function pause(tab, by) {
   const body = tab.view?.body;
   if (!body) return;
-  paused.add(tab.id);
+  paused.set(tab.id, by);
   told.delete(tab.id); // it has no size from here now
   body.querySelector(`:scope > .${PAUSED_CLASS}`)?.remove();
   const name = pcs.find(p => p.id === tab.virtual?.client)?.name ?? 'That computer';
@@ -391,9 +395,37 @@ function resume(tab) {
 /** The cover over a remote terminal whose connection is gone. */
 const LOST_CLASS = 'pc-lost';
 
+/** Starts watching its terminal there, at no size yet: settleSize gives its own once it's on screen. @param {Tab} tab */
+function watch(tab) {
+  const v = tab.virtual;
+  if (!v) return;
+  told.set(tab.id, '0 x 0');
+  send(PAGE.pcWatch, { id: v.client, tab: tab.id, pane: v.pane, cols: 0, rows: 0 });
+}
+
+/** Whether a lost terminal's computer is back, and still has it. @param {string} id its tab here */
+function reachOf(id) {
+  const v = state.tabs.get(id)?.virtual;
+  const pc = pcs.find(p => p.id === v?.client);
+  const there = pc?.online ? saidBy(pc).terminals : null;
+  if (!there) return REACH.away;
+  return there.some(t => t.id === v?.pane) ? REACH.back : REACH.closed;
+}
+
+/** Its terminals here that lost their connection, until their computer is back. */
+const lostOnes = reconnects({
+  reach: reachOf,
+  again: id => {
+    const tab = state.tabs.get(id);
+    if (!tab) return;
+    watch(tab);
+    settleSize(tab);
+  },
+});
+
 /**
- * A remote terminal lost its connection to its local terminal (or never had it): a message over it, with only Close
- * terminal, so it doesn't look alive.
+ * A remote terminal lost its connection to its local terminal (or never had it): a message over it, so it doesn't look
+ * alive, until it's connected again.
  * @param {Tab} tab
  * @param {string} error
  */
@@ -401,9 +433,42 @@ function lost(tab, error) {
   const body = tab.view?.body;
   if (!body) return;
   for (const cover of body.querySelectorAll(`:scope > .${PAUSED_CLASS}, :scope > .${LOST_CLASS}`)) cover.remove();
-  paused.delete(tab.id);
-  body.insertAdjacentHTML('beforeend', `<div class="${LOST_CLASS}"><p>${escapeHtml(error)}</p><button class="btn small primary">Close terminal</button></div>`);
+  body.insertAdjacentHTML('beforeend', `<div class="${LOST_CLASS}"><p></p><button class="btn small primary">Close terminal</button></div>`);
   body.querySelector(`:scope > .${LOST_CLASS} button`)?.addEventListener('click', () => closeTab(tab));
+  lostWhy.set(tab.id, error);
+  lostOnes.add(tab.id);
+  sayLost(tab);
+}
+
+/** Why each lost one was lost, as the host said. */
+/** @type {Map<string, string>} */
+const lostWhy = new Map();
+
+/** What a lost terminal's message says now: why, and whether it comes back. @param {Tab} tab */
+function sayLost(tab) {
+  const text = tab.view?.body.querySelector(`:scope > .${LOST_CLASS} p`);
+  if (!text) return;
+  const name = pcs.find(p => p.id === tab.virtual?.client)?.name;
+  const why = lostWhy.get(tab.id) ?? '';
+  if (!name) text.textContent = why; // not paired any more
+  else if (reachOf(tab.id) === REACH.closed) text.textContent = `This terminal was closed on ${name}.`;
+  else text.textContent = `${why} It reconnects when ${name} is online.`;
+}
+
+/** The computers changed: the lost terminals of those that are back connect again, the others say how they stand. */
+function followLost() {
+  lostOnes.check();
+  for (const id of lostOnes.ids()) {
+    const tab = state.tabs.get(id);
+    if (tab) sayLost(tab);
+  }
+}
+
+/** A lost terminal is connected again: its message goes, and one that was paused still is. @param {Tab} tab */
+function backAgain(tab) {
+  lostWhy.delete(tab.id);
+  tab.view?.body.querySelector(`:scope > .${LOST_CLASS}`)?.remove();
+  if (paused.has(tab.id)) pause(tab, paused.get(tab.id));
 }
 
 onHost(HOST.pcLost, m => {
@@ -424,8 +489,7 @@ on(EVENTS.terminalOpened, (/** @type {Tab} */ tab) => {
   if (v?.kind !== PC_KIND || !term || !tab.view) return;
   tab.noHistory = true;
   watching.set(tab.id, tab.wsId);
-  told.set(tab.id, '0 x 0');
-  send(PAGE.pcWatch, { id: v.client, tab: tab.id, pane: v.pane, cols: 0, rows: 0 });
+  watch(tab);
   bodies.set(tab.view.body, tab);
   seen.observe(tab.view.body);
   term.onResize(() => settleSize(tab));
@@ -441,7 +505,7 @@ function closedHere() {
   const left = new Set();
   for (const [id, wsId] of [...watching].filter(([id]) => !state.tabs.has(id))) {
     watching.delete(id);
-    for (const kept of [paused, told, fittedHere]) kept.delete(id);
+    for (const kept of [paused, told, fittedHere, lostOnes, lostWhy]) kept.delete(id);
     left.add(wsId);
     send(PAGE.pcUnwatch, { tab: id });
   }
@@ -464,8 +528,13 @@ const AUTOMATIC = /^\x1b(?:\[\??[\d;]*[cnRIO]|\[[<M]|\][\s\S]*(?:\x07|\x1b\\)$|P
 setVirtualInput(PC_KIND, (tab, data) => { if (!AUTOMATIC.test(data)) send(PAGE.pcInput, { tab: tab.id, data }); });
 
 onHost(HOST.pcOutput, m => {
-  const term = state.tabs.get(m.tab)?.view?.term;
+  const tab = state.tabs.get(m.tab);
+  const term = tab?.view?.term;
   if (!term) return;
+  if (lostOnes.connected(m.tab)) {
+    term.write('\x1bc'); // a full-screen program may have started or ended there meanwhile: its modes start afresh
+    backAgain(tab);
+  }
   term.write(m.screen ? `\x1b[H\x1b[2J\x1b[3J${m.data}` : m.data);
 });
 onHost(HOST.pcRefused, m => showToast({ text: m.error, state: TOAST.failed }));
@@ -473,6 +542,7 @@ onHost(HOST.pcList, m => {
   pcs = m.items;
   followTerminals();
   followNames();
+  followLost();
   showAwaited();
   redraw();
 });
@@ -517,7 +587,7 @@ export function computerOffer(pcId, wsId) {
   const s = stateOf(pc);
   const there = s.workspaces.find(w => w.id === wsId);
   const folder = there?.cwd ?? null;
-  if (!pc.online) return { name: pc.name, folder, places: [], why: `${pc.name} is offline.` };
+  if (!pc.online || !saidBy(pc).workspaces) return { name: pc.name, folder, places: [], why: `${pc.name} is offline.` };
   // Closed there since it was shown here: nothing opens in it.
   if (wsId && !there) return { name: pc.name, folder, places: [], why: `This workspace was closed on ${pc.name}.` };
   const why = refusal(pc, s.opening) ?? null;

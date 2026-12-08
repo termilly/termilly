@@ -15,12 +15,15 @@ namespace Termilly.Desktop.Features;
 /// have a connection of their own (RemoteWatches). The other computer decides what's allowed (Settings › Phone ›
 /// Allow typing there).
 /// </summary>
-internal sealed class RemotePcsHandler(PageChannel page, RemotePcStore store, Phone.PhoneStore phones, RemoteWatches watches)
+internal sealed class RemotePcsHandler(PageChannel page, RemotePcStore store, Phone.PhoneStore phones, RemoteWatches watches, IPcConnector connector)
     : IMessageHandler, IStartable, IDisposable
 {
-    private static readonly TimeSpan RetryAfter = TimeSpan.FromSeconds(10);
+    private static readonly TimeSpan DefaultRetryAfter = TimeSpan.FromSeconds(10);
     /// <summary>How long a computer gets to answer what's asked of it.</summary>
     private static readonly TimeSpan AskFor = TimeSpan.FromSeconds(15);
+
+    /// <summary>How long after a connection ends or can't be made the next is tried.</summary>
+    internal TimeSpan RetryAfter { get; init; } = DefaultRetryAfter;
 
     /// <summary>A computer's state connection: online or not, why, and the last state it sent.</summary>
     private sealed class Live
@@ -40,7 +43,7 @@ internal sealed class RemotePcsHandler(PageChannel page, RemotePcStore store, Ph
     /// One state connection and the answers awaited on it: a new connection starts with none due, and an ask that
     /// timed out on the one before can't change that.
     /// </summary>
-    private sealed record Connection(ClientWebSocket Socket, ManageAnswers Answers);
+    private sealed record Connection(WebSocket Socket, ManageAnswers Answers);
 
     private readonly ConcurrentDictionary<string, Live> _live = new();
 
@@ -151,9 +154,10 @@ internal sealed class RemotePcsHandler(PageChannel page, RemotePcStore store, Ph
     {
         try
         {
-            using var socket = await PcConnection.ConnectAsync(pc, stop).ConfigureAwait(false);
+            using var socket = await connector.ConnectAsync(pc, stop).ConfigureAwait(false);
             var link = new Connection(socket, new ManageAnswers());
             live.Link = link;
+            live.State = null; // the last connection's: terminals may have closed there since
             live.Online = true;
             live.Error = null;
             Post();

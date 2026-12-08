@@ -13,15 +13,15 @@ const POLL_MS = 100;
  * @param {() => T | Promise<T>} check
  * @param {string} what said when it never comes
  */
-export async function until(check, what) {
-  const end = Date.now() + WAIT_MS;
+export async function until(check, what, wait = WAIT_MS) {
+  const end = Date.now() + wait;
   let last;
   while (Date.now() < end) {
     last = await check();
     if (last) return last;
     await delay(POLL_MS);
   }
-  throw new Error(`Waited ${WAIT_MS} ms for ${what}; last saw ${JSON.stringify(last)}`);
+  throw new Error(`Waited ${wait} ms for ${what}; last saw ${JSON.stringify(last)}`);
 }
 
 /** Opens the Git window from the toolbar's Git button, and waits for its list. @param {any} app */

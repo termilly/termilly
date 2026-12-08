@@ -3,7 +3,7 @@
 // readable, in A's pane; closing the pane there leaves nothing watching. B's second workspace, shown here from its row
 // (sidebar or Minimal's dock), offers B's shells, agents and hosts, each opened in that workspace
 // there, and nothing once it's closed there. Run with: npm run e2e (on Linux, under Xvfb).
-// Covers: js/phonemanage.js js/workspacelist.js js/dock.js js/remotepc.js js/machines.js js/sidebar.js src/Termilly.App/Features/DeviceHandler.cs src/Termilly.App/SystemDeviceFacts.cs js/phone.js js/settings/phone.js src/Termilly.App/Features/RemotePcs.cs src/Termilly.App/Features/RemoteWatches.cs src/Termilly.App/Features/PcWire.cs src/Termilly.App/RemotePcs.cs src/Termilly.App/Phone/** src/Termilly.App/Features/Phone.cs js/emptyworkspace.js js/remoteopens.js js/newkinds.js src/Termilly.App/Features/ManageAnswers.cs
+// Covers: js/phonemanage.js js/workspacelist.js js/dock.js js/remotepc.js js/machines.js js/sidebar.js src/Termilly.App/Features/DeviceHandler.cs src/Termilly.App/SystemDeviceFacts.cs js/phone.js js/settings/phone.js src/Termilly.App/Features/RemotePcs.cs src/Termilly.App/Features/RemoteWatches.cs src/Termilly.App/Features/PcWire.cs src/Termilly.App/RemotePcs.cs src/Termilly.App/Phone/** src/Termilly.App/Features/Phone.cs js/emptyworkspace.js js/remoteopens.js js/remotelost.js js/newkinds.js src/Termilly.App/Features/ManageAnswers.cs
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:net';
@@ -15,6 +15,10 @@ let there, here;
 let failed = false;
 /** What B's terminal is asked to print, typed in A's pane. */
 const MARK = 'typed-from-the-other-computer';
+/** What B's terminal prints while A can't reach it. */
+const WHILE_AWAY = 'printed-while-away';
+/** Long enough for B to be tried again (every 10 seconds). */
+const RECONNECT_MS = 40000;
 /** B's terminal size, unlike any pane's here. */
 const THEIR_SIZE = Object.freeze({ cols: 97, rows: 23 });
 
@@ -139,6 +143,30 @@ step("B's size is kept in A's pane, readable, and A's pane can be scrolled to al
   });
   assert.ok(font >= 9, `a readable font, not ${font}px`);
   assert.equal(await here.eval(t => t.reachable('.pane-body .xterm')), true);
+});
+
+/** B's remote access, turned off or on as in its Settings. @param {boolean} enabled */
+const remoteAccessThere = enabled => there.eval(async (t, enabled) => {
+  const { updateSettings } = await t.import('preferences.js');
+  const { GROUPS } = await t.import('store.js');
+  updateSettings(GROUPS.phone, { enabled });
+}, enabled);
+
+step("a pane here that lost B connects again by itself once B is back, with what B's terminal shows by then", async () => {
+  await remoteAccessThere(false);
+  await until(() => here.eval(t => /Lost the connection/.test(t.$('.pc-lost')?.textContent ?? '')), 'the pane says it lost B');
+  await there.eval(async (t, mark) => {
+    const { state } = await t.import('store.js');
+    const tab = [...state.tabs.values()].find(tab => !tab.virtual && tab.view?.term);
+    for (const key of `echo ${mark}\r`) tab.view.term.input(key, true);
+  }, WHILE_AWAY);
+  await remoteAccessThere(true);
+  await until(() => here.eval(async (t, mark) => {
+    const { state } = await t.import('store.js');
+    const buffer = [...state.tabs.values()].find(tab => tab.virtual?.kind === 'pc').view.term.buffer.active;
+    const text = Array.from({ length: buffer.length }, (_, i) => buffer.getLine(i)?.translateToString(true) ?? '').join('\n');
+    return !t.$('.pc-lost') && text.includes(mark);
+  }, WHILE_AWAY), 'the pane shows what B printed meanwhile', RECONNECT_MS);
 });
 
 step("closing the pane here ends its watch there, and leaves B's terminal running", async () => {
