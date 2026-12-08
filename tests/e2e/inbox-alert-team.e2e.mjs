@@ -174,6 +174,7 @@ before(async () => {
 after(async () => { await app?.stop({ failed }); });
 
 step('in Normal, a finished run doesn\'t flash the center\'s button', async () => {
+  await setLayout('normal');
   await app.eval(t => {
     globalThis.inboxFlashed = false;
     new globalThis.MutationObserver(() => { if (t.$('#inbox-button > .pane-arrived')) globalThis.inboxFlashed = true; })
@@ -224,9 +225,12 @@ for (const [kind, news] of NEWS) {
 
 step('a task you accepted only adds a dot', async () => {
   await dismiss();
+  const count = () => app.eval(t => (t.$('.inbox-edge').hidden ? 0 : Number(t.$('.inbox-edge-count').textContent)));
+  const before = await count();
   const run = accepted(false);
   await send(run);
   await row(`team:${run.id}:landed:1`);
+  assert.equal(await count(), before + 1, 'one more dot');
   assert.equal(await peek(), '');
 });
 
@@ -278,7 +282,8 @@ step('a click on a finished run\'s balloon opens the center at its row, left on 
     const found = t.$$('#inbox [data-key]').find(el => el.dataset.key === key);
     if (!found) return false;
     const box = found.getBoundingClientRect();
-    return box.height > 0 && box.top < globalThis.innerHeight && box.bottom > 0;
+    // What's drawn there, so a row scrolled out of the center's list doesn't count.
+    return box.height > 0 && found.contains(globalThis.document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2));
   }, rowKey(run, item)), 'its row is in view');
   await app.click('[data-inbox="close"]');
 });
