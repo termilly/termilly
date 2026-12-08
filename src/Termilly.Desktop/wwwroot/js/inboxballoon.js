@@ -50,6 +50,9 @@ export function finishedAt(row, run) {
 /** Whether a notification gets a balloon at all. @param {Candidate} item */
 export const balloons = item => ALERTS.has(item.dot) || item.finishedAt !== null;
 
+/** Whether the balloon showing keeps its place from a team's finished work. @param {Candidate | null} showing */
+export const holdsPlace = showing => !!showing && ALERTS.has(showing.dot);
+
 /**
  * The team's finished work to show among what just came in: the newest, unless one that alerts is showing.
  * @template {Candidate} T
@@ -57,7 +60,7 @@ export const balloons = item => ALERTS.has(item.dot) || item.finishedAt !== null
  * @returns {T | null}
  */
 export function finishedBalloon(fresh, showing, since) {
-  if (showing && ALERTS.has(showing.dot)) return null;
+  if (holdsPlace(showing)) return null;
   const news = fresh.filter(i => i.finishedAt !== null && i.finishedAt >= since);
   return news.sort((a, b) => Number(b.finishedAt) - Number(a.finishedAt))[0] ?? null;
 }

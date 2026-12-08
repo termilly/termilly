@@ -14,11 +14,12 @@ import { STATUS } from './inboxhistory.js';
 import { whoOf, teamAskKey } from './teamevents.js';
 import { nameOf } from './teamviews.js';
 import { DOT } from './inboxgroups.js';
-import { ALERTS, balloons, finishedAt, finishedBalloon } from './inboxballoon.js';
+import { ALERTS, balloons, finishedAt, finishedBalloon, holdsPlace } from './inboxballoon.js';
 import { runById } from './teamstate.js';
 import { toggleInbox, watchInboxOpen, inboxShown } from './inboxpanel.js';
 import { flash } from './arrived.js';
 import { OPEN_SETTING } from './inboxautoopen.js';
+import { TEAM_INBOX } from './constants.js';
 import { isMinimal } from './panebar.js';
 import { byId, WORKSPACE_ID } from './dom.js';
 import { escapeHtml, tabBadgeHtml, cssColor, ICONS } from './ui.js';
@@ -135,6 +136,28 @@ function announce(fresh) {
   // Finished work never flashes the button or opens the center.
   const finished = isMinimal() ? finishedBalloon(fresh, peeking, startedAt) : null;
   if (finished) showPeek(finished);
+}
+
+/**
+ * Whether a run's new ask will get a balloon, asked before the run's new state (and so the balloon) is here.
+ * @param {{ kind: string, at: string }} ask
+ */
+export function willBalloon({ kind, at }) {
+  // One from before the start (passed to you only now) isn't news to the balloons.
+  if (!isMinimal() || inboxShown() || !(Date.parse(at) >= startedAt)) return false;
+  // With the center's switch on, what alerts opens the center instead; finished work never does.
+  return kind === TEAM_INBOX.goal ? !holdsPlace(peeking) : !getSetting(OPEN_SETTING);
+}
+
+/**
+ * Shows the balloon of something still waiting once more, as nobody answered it. The button doesn't flash and the center
+ * doesn't open for it.
+ * @param {string} key
+ */
+export function balloonAgain(key) {
+  if (!isMinimal() || inboxShown()) return;
+  const item = items().find(i => i.key === key);
+  if (item) showPeek(item);
 }
 
 watchNotes(() => {

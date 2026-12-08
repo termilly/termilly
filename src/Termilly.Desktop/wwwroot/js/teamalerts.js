@@ -10,11 +10,12 @@ import { windowInFront } from './windowshown.js';
 import { showToast } from './toasts.js';
 import { AGENT_STATE } from './constants.js';
 import { playSound } from './sounds.js';
-import { teamAlertOf } from './teamevents.js';
+import { teamAlertOf, teamAskKey } from './teamevents.js';
 import { teams, isAnswered } from './teamstate.js';
 import { openRun, showsRun } from './teampage.js';
 import { alertAgain } from './notify.js';
 import { inboxShown } from './inboxpanel.js';
+import { willBalloon, balloonAgain } from './inboxalert.js';
 
 /** What a team's alert is called among the host's notifications: "team:" then the run and the item. */
 const PREFIX = 'team:';
@@ -30,6 +31,7 @@ onHost(HOST.teamNeedsYou, m => {
   const id = alertId(m.run, m.item.id);
   const { title, state, setting } = teamAlertOf(m.item.kind, m.runName);
   const body = m.item.text;
+  if (m.again) balloonAgain(teamAskKey(m.run, m.item.id));
   // A finished run is told as a finished agent is: by its setting, with its sound.
   if (setting && !getSetting(setting)) return;
   out.add(id);
@@ -38,9 +40,9 @@ onHost(HOST.teamNeedsYou, m => {
   send(PAGE.phoneAlert, { id, state, title, body, inFront, again: m.again });
   if (state === AGENT_STATE.done) playSound(getSetting(FINISHED_SOUND));
   // Away, a desktop notification; in front, a notice, unless it's on screen already: the run's page shows its chip, the
-  // notification center its card.
+  // notification center its card, Minimal its balloon.
   if (!inFront) send(PAGE.notify, { id, title, body });
-  else if (!showsRun(m.run) && !inboxShown()) showToast({ text: `${title}. ${body}` });
+  else if (!showsRun(m.run) && !inboxShown() && !willBalloon(m.item)) showToast({ text: `${title}. ${body}` });
 });
 
 // A member's permission prompt nobody answered.
