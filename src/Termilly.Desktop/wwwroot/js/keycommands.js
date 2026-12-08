@@ -53,7 +53,7 @@ import { KEY_ID } from './keymap.js';
 export const terminalInSight = () => (isCovered() ? null : focusedTab());
 
 /** A terminal's pane, and where it names its terminal (js/panes.js createView). */
-const PANE_WITH_TAB = '.pane[data-tab]';
+export const PANE_WITH_TAB = '.pane[data-tab]';
 
 /**
  * The terminal a key was pressed in: the one whose pane holds the keys, wherever it is (a team member's on its run's
@@ -62,7 +62,7 @@ const PANE_WITH_TAB = '.pane[data-tab]';
  * @param {KeysIn} keysIn
  * @returns {Tab | null}
  */
-function terminalOfKey(keysIn) {
+export function terminalOfKey(keysIn) {
   const target = /** @type {any} */ (keysIn);
   const pane = /** @type {HTMLElement | null} */ (target?.closest?.(PANE_WITH_TAB) ?? null);
   if (pane) return state.tabs.get(/** @type {string} */ (pane.dataset.tab)) ?? null;

@@ -8,6 +8,7 @@ import { MENU_COMMAND } from './constants.js';
 import { on, EVENTS } from './store.js';
 import { isCovered, WS_LAYER } from './panes.js';
 import { canChangeFrom, canSplitFrom } from './keycommands.js';
+import { canSelectFrom, selectAllFrom } from './menuselect.js';
 import { frontDoc, inEachDocument } from './windows.js';
 
 /** @typedef {import('./keycommands.js').KeysIn} KeysIn */
@@ -41,6 +42,7 @@ export function initMenuBar(runKeyCommand, textSize) {
     if (!(/** @type {readonly string[]} */ (MENU_COMMAND.all)).includes(id)) return;
     if (Object.hasOwn(textSize, id)) return void textSize[id]();
     const keysIn = keysNow();
+    if (id === MENU_COMMAND.selectAllText) return selectAllFrom(keysIn);
     if (SPLITS.includes(id) && !canSplitFrom(keysIn)) return;
     runKeyCommand(id, keysIn);
   });
@@ -49,14 +51,14 @@ export function initMenuBar(runKeyCommand, textSize) {
 
 /** Tells the host what can be done: now, and whenever it changes. */
 function tellWhatCanBeDone() {
-  /** @type {{ canChange: boolean, canSplit: boolean } | null} */
+  /** @type {{ canChange: boolean, canSplit: boolean, canSelect: boolean } | null} */
   let told = null;
   let waiting = false;
   const tell = () => {
     waiting = false;
     const keysIn = keysNow();
-    const now = { canChange: canChangeFrom(keysIn), canSplit: canSplitFrom(keysIn) };
-    if (told && told.canChange === now.canChange && told.canSplit === now.canSplit) return;
+    const now = { canChange: canChangeFrom(keysIn), canSplit: canSplitFrom(keysIn), canSelect: canSelectFrom(keysIn) };
+    if (told && told.canChange === now.canChange && told.canSplit === now.canSplit && told.canSelect === now.canSelect) return;
     told = now;
     send(PAGE.menuState, now);
   };

@@ -1,7 +1,7 @@
 // The menu bar's commands (macOS), as the host hands them to the page: they do what their shortcuts do. And Cmd+, pressed
 // in a terminal is the menu's alone: the page neither types it nor opens Settings.
 // Run with: npm run e2e (on Linux, under Xvfb).
-// Covers: js/menubar.js js/keycommands.js js/main.js js/windows.js
+// Covers: js/menubar.js js/menuselect.js js/keycommands.js js/main.js js/windows.js
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { startApp } from './harness.mjs';
@@ -50,6 +50,33 @@ step('New Terminal opens one, and Close Terminal closes the one with the keys', 
   await pick('closeTerminal');
   await until(async () => (await terminals()).length === 1, 'one terminal left');
   assert.ok(!(await terminals()).includes(first), 'the one with the keys is closed');
+});
+
+step('Select All takes all of the terminal with the keys, and in a text field only its text', async () => {
+  const selected = () => app.eval(async t => {
+    const [tab] = (await t.import('store.js')).state.tabs.values();
+    return tab.view.term.getSelection().length;
+  });
+  await app.eval(async t => {
+    const [tab] = (await t.import('store.js')).state.tabs.values();
+    (await t.import('panes.js')).focusTab(tab);
+  });
+  await pick('selectAllText');
+  await until(async () => await selected() > 0, 'a selection in the terminal');
+  const field = await app.eval(async t => {
+    const [tab] = (await t.import('store.js')).state.tabs.values();
+    tab.view.term.clearSelection();
+    const input = globalThis.document.createElement('input');
+    input.value = 'some words';
+    globalThis.document.body.append(input);
+    input.focus();
+    t.fromHost('menu:command', { id: 'selectAllText' });
+    const part = [input.selectionStart, input.selectionEnd];
+    input.remove();
+    return part;
+  });
+  assert.deepEqual(field, [0, 'some words'.length]);
+  assert.equal(await selected(), 0);
 });
 
 step('an unknown command does nothing', async () => {

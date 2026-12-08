@@ -8,11 +8,11 @@ const { MENU_COMMAND } = await import('../../src/Termilly.Desktop/wwwroot/js/con
 const { KEYMAP } = await import('../../src/Termilly.Desktop/wwwroot/js/keymap.js');
 
 /** Their keys are fixed, so Settings › Keyboard doesn't have them. @type {string[]} */
-const TEXT_SIZE = [MENU_COMMAND.fontLarger, MENU_COMMAND.fontSmaller, MENU_COMMAND.fontReset];
+const FIXED_KEYS = [MENU_COMMAND.fontLarger, MENU_COMMAND.fontSmaller, MENU_COMMAND.fontReset, MENU_COMMAND.selectAllText];
 
-test('every command of the menu bar but the text size ones is a shortcut', () => {
+test('every command of the menu bar but the text size ones and Select All is a shortcut', () => {
   const shortcuts = KEYMAP.map(([id]) => id);
-  assert.deepEqual(MENU_COMMAND.all.filter(id => !shortcuts.includes(id)), TEXT_SIZE);
+  assert.deepEqual(MENU_COMMAND.all.filter(id => !shortcuts.includes(id)), FIXED_KEYS);
 });
 
 test('the ids are the ones users’ settings have', () => {

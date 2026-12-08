@@ -63,7 +63,7 @@ public sealed class MacMenuBarTests
                 new("Cut", new MacMenuAction.Cocoa("cut:"), new("x")),
                 new("Copy", new MacMenuAction.Cocoa("copy:"), new("c")),
                 new("Paste", new MacMenuAction.Cocoa("paste:"), new("v")),
-                new("Select All", new MacMenuAction.Cocoa("selectAll:"), new("a")),
+                new("Select All", new MacMenuAction.Command(MenuCommands.SelectAllText), new("a"), MacMenuNeed.TextToSelect),
             ],
             Menus.Single(m => m.Title == MacMenuBar.EditTitle).Items);
 
@@ -75,20 +75,21 @@ public sealed class MacMenuBarTests
     }
 
     [Fact]
-    public void The_only_command_with_a_key_is_Settings()
+    public void The_only_commands_with_a_key_are_Settings_and_Select_All()
     {
-        var item = Assert.Single(Items, i => i.Key is not null && i.Action is not MacMenuAction.Cocoa);
-        Assert.Equal(new MacMenuItem("Settings", new MacMenuAction.Command(MenuCommands.Settings), new(",")), item);
+        var keys = Items.Where(i => i.Key is not null && i.Action is not MacMenuAction.Cocoa).Select(i => (i.Title, i.Key!.Character));
+        Assert.Equal([("Settings", ","), ("Select All", "a")], keys);
         Assert.Null(Items.Single(i => i.Action == new MacMenuAction.Cocoa("arrangeInFront:")).Key);
     }
 
     [Fact]
-    public void Only_Close_Rename_and_the_splits_need_a_terminal()
+    public void Only_Select_All_Close_Rename_and_the_splits_need_something()
     {
         string[] Needing(MacMenuNeed need) =>
             [.. Items.Where(i => i.Needs == need).Select(i => Assert.IsType<MacMenuAction.Command>(i.Action).Id)];
         Assert.Equal([MenuCommands.RenameTerminal, MenuCommands.CloseTerminal], Needing(MacMenuNeed.TerminalToChange));
         Assert.Equal([MenuCommands.SplitRight, MenuCommands.SplitDown], Needing(MacMenuNeed.TerminalToSplit));
+        Assert.Equal([MenuCommands.SelectAllText], Needing(MacMenuNeed.TextToSelect));
     }
 
     [Fact]
@@ -103,22 +104,24 @@ public sealed class MacMenuBarTests
 
     private static readonly string[] Changes = ["Rename Terminal", "Close Terminal"];
     private static readonly string[] Splits = ["Split Right", "Split Down"];
+    private static readonly string[] Selects = ["Select All"];
     private static readonly string[] Windows = ["Minimize", "Zoom"];
 
     private static IEnumerable<string> GreyedOut(FromPage.MenuState state, bool windowInFront) =>
         Items.Where(i => !MacMenuBar.IsEnabled(i, state, windowInFront)).Select(i => i.Title).Order();
 
     [Fact]
-    public void Until_the_page_says_so_no_terminal_can_be_changed_or_split() =>
-        Assert.Equal(Changes.Concat(Splits).Order(), GreyedOut(new FromPage.MenuState(), windowInFront: true));
+    public void Until_the_page_says_so_nothing_can_be_selected_changed_or_split() =>
+        Assert.Equal(Changes.Concat(Splits).Concat(Selects).Order(), GreyedOut(new FromPage.MenuState(), windowInFront: true));
 
     [Fact]
     public void An_item_is_greyed_out_only_by_what_it_needs()
     {
-        Assert.Empty(GreyedOut(new(CanChange: true, CanSplit: true), windowInFront: true));
-        Assert.Equal(Splits.Order(), GreyedOut(new(CanChange: true), windowInFront: true));
-        Assert.Equal(Changes.Order(), GreyedOut(new(CanSplit: true), windowInFront: true));
-        Assert.Equal(Windows.Order(), GreyedOut(new(CanChange: true, CanSplit: true), windowInFront: false));
+        Assert.Empty(GreyedOut(new(CanChange: true, CanSplit: true, CanSelect: true), windowInFront: true));
+        Assert.Equal(Splits.Order(), GreyedOut(new(CanChange: true, CanSelect: true), windowInFront: true));
+        Assert.Equal(Changes.Order(), GreyedOut(new(CanSplit: true, CanSelect: true), windowInFront: true));
+        Assert.Equal(Selects, GreyedOut(new(CanChange: true, CanSplit: true), windowInFront: true));
+        Assert.Equal(Windows.Order(), GreyedOut(new(CanChange: true, CanSplit: true, CanSelect: true), windowInFront: false));
     }
 
     [Fact]

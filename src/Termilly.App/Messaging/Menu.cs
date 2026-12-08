@@ -27,11 +27,13 @@ internal static class MenuCommands
     public const string FontLarger = "fontLarger";
     public const string FontSmaller = "fontSmaller";
     public const string FontReset = "fontReset";
+    /// <summary>All the text of a terminal, or of the text field with the keys: Cmd+A. The shortcut selectAll takes only what's in sight.</summary>
+    public const string SelectAllText = "selectAllText";
 
     public static readonly IReadOnlyList<string> All =
     [
         NewTerminal, NewWorkspace, SplitRight, SplitDown, RenameTerminal, CloseTerminal, ToggleSidebar, Search, Inbox,
-        Notepad, Todo, Files, Git, Schedules, Settings, FontLarger, FontSmaller, FontReset
+        Notepad, Todo, Files, Git, Schedules, Settings, FontLarger, FontSmaller, FontReset, SelectAllText
     ];
 }
 
@@ -40,7 +42,8 @@ internal static partial class FromPage
     /// <summary>What the menu bar's items can do now, sent when it changes: the others are greyed out.</summary>
     /// <param name="CanChange">There's a terminal that may be closed and renamed.</param>
     /// <param name="CanSplit">There's a terminal that may be split.</param>
-    internal sealed record MenuState(bool CanChange = false, bool CanSplit = false) : IPageMessage
+    /// <param name="CanSelect">There's a terminal, or a text field with the keys, whose text can be selected.</param>
+    internal sealed record MenuState(bool CanChange = false, bool CanSplit = false, bool CanSelect = false) : IPageMessage
     {
         public static string Type => "menu:state";
     }

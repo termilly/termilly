@@ -535,7 +535,7 @@ export const HOST = Object.freeze({
 /** @typedef {{ id?: string, workspace?: string|null, name?: string|null }} Page_logStart */
 /** @typedef {{ id?: string }} Page_logStop */
 /** @typedef {{  }} Page_memoryMeasure */
-/** @typedef {{ canChange?: boolean, canSplit?: boolean }} Page_menuState */
+/** @typedef {{ canChange?: boolean, canSplit?: boolean, canSelect?: boolean }} Page_menuState */
 /** @typedef {{ requestId?: string|null, path?: string|null }} Page_notepadOpen */
 /** @typedef {{ requestId?: string|null, path?: string|null, name?: string|null, text?: string, ask?: boolean }} Page_notepadSave */
 /** @typedef {{ id?: string, title?: string|null, body?: string|null }} Page_notify */

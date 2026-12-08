@@ -42,18 +42,22 @@ const { fontLarger, fontSmaller, fontReset } = MENU_COMMAND;
 initMenuBar(keyCommands(actions), Object.fromEntries([fontLarger, fontSmaller, fontReset].map(id => [id, noting(id)])));
 
 /** What the host was told can be done, each time. */
-const told = () => sentToHost.filter(m => m.type === PAGE.menuState).map(({ canChange, canSplit }) => ({ canChange, canSplit }));
+const told = () => sentToHost.filter(m => m.type === PAGE.menuState).map(({ canChange, canSplit, canSelect }) => ({ canChange, canSplit, canSelect }));
 /** Lets what waits for the moment to be over run. */
 const settle = () => mock.timers.tick(1);
-const ALL = { canChange: true, canSplit: true };
-const NONE = { canChange: false, canSplit: false };
+const ALL = { canChange: true, canSplit: true, canSelect: true };
+const NONE = { canChange: false, canSplit: false, canSelect: false };
+/** A terminal that's only looked at: a team member's, or Scratch. */
+const SELECT = { ...NONE, canSelect: true };
+/** One that isn't the workspace's in front. */
+const NO_SPLIT = { ...ALL, canSplit: false };
 
 settle();
 const toldAtStart = told();
 
 /** A terminal. @param {string} id @param {object} [more] */
 function terminal(id, more = {}) {
-  const tab = /** @type {any} */ ({ id, wsId: WORKSPACE, tags: [], ...more });
+  const tab = /** @type {any} */ ({ id, wsId: WORKSPACE, tags: [], view: { term: { selectAll: noting(`select ${id}`) } }, ...more });
   state.tabs.set(id, tab);
   return tab;
 }
@@ -148,8 +152,9 @@ const RUNS = {
   fontLarger: () => ['fontLarger'],
   fontSmaller: () => ['fontSmaller'],
   fontReset: () => ['fontReset'],
+  selectAllText: () => ['select front'],
 };
-const { closeTerminal, renameTerminal, splitRight, splitDown } = MENU_COMMAND;
+const { closeTerminal, renameTerminal, splitRight, splitDown, selectAllText } = MENU_COMMAND;
 
 test('every command of the menu bar has its test here', () => {
   assert.deepEqual(Object.keys(RUNS).sort(), [...MENU_COMMAND.all].sort());
@@ -166,7 +171,7 @@ test('an id that isn’t the menu bar’s does nothing, a shortcut’s or an obj
 });
 
 test('a terminal that isn’t the one in front is closed and renamed, not split', () => {
-  assert.deepEqual(toldAfter(() => focusIn(other)), [{ canChange: true, canSplit: false }]);
+  assert.deepEqual(toldAfter(() => focusIn(other)), [NO_SPLIT]);
   assert.deepEqual(pick(closeTerminal), [['closeTerminal', other]]);
   assert.deepEqual(pick(splitRight), []);
 });
@@ -187,16 +192,18 @@ function changesNothing() {
 
 test('a team member’s terminal is left alone, also as the one its workspace has in front', () => {
   const member = terminal('member', { team: { run: 'r1', member: 'b1' } });
-  assert.deepEqual(toldAfter(() => focusIn(member)), [NONE]);
+  assert.deepEqual(toldAfter(() => focusIn(member)), [SELECT]);
   changesNothing();
+  assert.deepEqual(pick(selectAllText), [['select member']]);
   state.workspaces[0].focusId = member.id;
   assert.deepEqual(toldAfter(() => emit(EVENTS.focus, member)), []);
   changesNothing();
 });
 
 test('Scratch is left alone', () => {
-  assert.deepEqual(toldAfter(() => focusIn(terminal('scratch', { wsId: null }))), [NONE]);
+  assert.deepEqual(toldAfter(() => focusIn(terminal('scratch', { wsId: null }))), [SELECT]);
   changesNothing();
+  assert.deepEqual(pick(selectAllText), [['select scratch']]);
 });
 
 test('a covered workspace’s terminal is left alone, with the keys still in it too', () => {
@@ -222,8 +229,9 @@ test('an empty workspace has nothing to split from the menu', () => {
 test('in a terminal’s own window, the commands are for that one', async () => {
   const detached = terminal('detached');
   const doc = await ownWindow('own1');
-  assert.deepEqual(toldAfter(() => focusIn(detached, doc)), [{ canChange: true, canSplit: false }]);
+  assert.deepEqual(toldAfter(() => focusIn(detached, doc)), [NO_SPLIT]);
   assert.deepEqual(pick(closeTerminal), [['closeTerminal', detached]]);
+  assert.deepEqual(pick(selectAllText), [['select detached']]);
   assert.deepEqual(pick(splitRight), []);
   assert.deepEqual(toldAfter(() => bringToFront(document)), [ALL]);
   assert.deepEqual(pick(closeTerminal), [['closeTerminal', front]]);
@@ -299,8 +307,37 @@ test('with the main window minimized, then a terminal’s own, neither terminal 
   assert.deepEqual(toldAfter(() => { doc.hidden = true; doc.fire('visibilitychange'); }), [NONE]);
   assert.ok(frontDoc() === null);
   changesNothing();
-  assert.deepEqual(toldAfter(() => { doc.hidden = false; doc.fire('visibilitychange'); }), [{ canChange: true, canSplit: false }]);
+  assert.deepEqual(toldAfter(() => { doc.hidden = false; doc.fire('visibilitychange'); }), [NO_SPLIT]);
   assert.deepEqual(pick(closeTerminal), [['closeTerminal', detached]]);
+});
+
+/** Gives the keys to a text field. @param {{ value?: string, tab?: any }} [field] tab: the terminal whose pane it's in (an agent view's prompt box) */
+function focusField({ value = 'words', tab = null } = {}) {
+  const field = { ownerDocument: document, value, closest: (/** @type {string} */ selector) => (selector.startsWith('textarea') ? field : selector === PANE && tab ? { dataset: { tab: tab.id } } : null) };
+  document.activeElement = field;
+  document.execCommand = noting('in the field');
+  document.fire('focusin');
+}
+
+test('Select All in a text field selects its text, not the terminal’s', () => {
+  assert.deepEqual(toldAfter(() => focusField()), []);
+  assert.deepEqual(pick(selectAllText), [['in the field', 'selectAll']]);
+  focusField({ value: '' });
+  assert.deepEqual(pick(selectAllText), [['in the field', 'selectAll']], 'an empty one leaves the terminal alone too');
+});
+
+test('Select All in an agent view’s prompt box selects what’s written there, or with nothing written the terminal’s text', () => {
+  focusField({ tab: front });
+  assert.deepEqual(pick(selectAllText), [['in the field', 'selectAll']]);
+  focusField({ tab: front, value: '' });
+  assert.deepEqual(pick(selectAllText), [['select front']]);
+});
+
+test('Select All with no terminal is only for a text field', () => {
+  const empty = () => { state.tabs.clear(); state.workspaces[0].focusId = null; document.activeElement = null; emit(EVENTS.workspaces); };
+  assert.deepEqual(toldAfter(empty), [NONE]);
+  assert.deepEqual(pick(selectAllText), []);
+  assert.deepEqual(toldAfter(() => focusField()), [SELECT]);
 });
 
 test('the host is told once at the start', () => {

@@ -22,6 +22,7 @@ internal enum MacMenuNeed
     Nothing,
     TerminalToChange,
     TerminalToSplit,
+    TextToSelect,
 }
 
 /// <summary>What a menu item does: exactly one of the records below.</summary>
@@ -78,7 +79,8 @@ internal static class MacMenuBar
         Cocoa("Cut", "cut:", new("x")),
         Cocoa("Copy", "copy:", new("c")),
         Cocoa("Paste", "paste:", new("v")),
-        Cocoa("Select All", "selectAll:", new("a")),
+        // Not Cocoa's: in a terminal that only selects in the hidden field its keys go to.
+        Command("Select All", MenuCommands.SelectAllText, MacMenuNeed.TextToSelect) with { Key = new("a") },
     ]);
 
     private static readonly MacMenu Shell = new("Shell",
@@ -144,6 +146,7 @@ internal static class MacMenuBar
         { Action: MacMenuAction.Window } => windowInFront,
         { Needs: MacMenuNeed.TerminalToChange } => state.CanChange,
         { Needs: MacMenuNeed.TerminalToSplit } => state.CanSplit,
+        { Needs: MacMenuNeed.TextToSelect } => state.CanSelect,
         _ => true,
     };
 

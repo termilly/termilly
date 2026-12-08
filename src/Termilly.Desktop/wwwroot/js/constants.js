@@ -660,7 +660,8 @@ export const MENU_COMMAND = Object.freeze({
   fontLarger: 'fontLarger',
   fontSmaller: 'fontSmaller',
   fontReset: 'fontReset',
-  all: Object.freeze(['newTerminal', 'newWorkspace', 'splitRight', 'splitDown', 'renameTerminal', 'closeTerminal', 'toggleSidebar', 'search', 'inbox', 'notepad', 'todo', 'files', 'git', 'schedules', 'settings', 'fontLarger', 'fontSmaller', 'fontReset']),
+  selectAllText: 'selectAllText',
+  all: Object.freeze(['newTerminal', 'newWorkspace', 'splitRight', 'splitDown', 'renameTerminal', 'closeTerminal', 'toggleSidebar', 'search', 'inbox', 'notepad', 'todo', 'files', 'git', 'schedules', 'settings', 'fontLarger', 'fontSmaller', 'fontReset', 'selectAllText']),
 });
 
 /** C#: WindowActions (Messaging/Window.cs). */
