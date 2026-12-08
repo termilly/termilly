@@ -154,6 +154,8 @@ const dropPreview = byId('drop-preview');
 const dragGhost = byId('drag-ghost');
 /** @type {Map<string, HTMLElement>} */
 const layers = new Map(); // workspace id -> layer element
+/** The class of a workspace's layer, which holds its terminals' panes (out of sight while a page covers it). */
+export const WS_LAYER = 'ws-layer';
 
 export const focusedTab = () => {
   const ws = activeWs();
@@ -168,7 +170,7 @@ function layerOf(ws) {
   let layer = layers.get(ws.id);
   if (!layer) {
     layer = document.createElement('div');
-    layer.className = 'ws-layer';
+    layer.className = WS_LAYER;
     layer.dataset.ws = ws.id;
     container.append(layer);
     layers.set(ws.id, layer);
