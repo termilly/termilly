@@ -58,7 +58,7 @@ export const KEYMAP = Object.freeze([
   ['settings', 'App', 'Settings', 'Ctrl+,'],
 ]);
 
-/** The ids, for the code that runs them (main.js) and the panels that close with their own keys. */
+/** The ids, for the code that runs them (keycommands.js) and the panels that close with their own keys. */
 export const KEY_ID = Object.freeze(Object.fromEntries(KEYMAP.map(([id]) => [id, id])));
 
 /**

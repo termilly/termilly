@@ -15,7 +15,7 @@ import { scriptsLoaded } from './startuplog.js';
 import { setFocusRestorer } from './popups.js';
 import { setKeyHandler, scheduleFit, clearActivity, keptRunning, holdOpening, openHeld } from './terminals.js';
 import { consoleDefaults } from './consolecolors.js';
-import { isCovered,
+import {
   newTab, closeTab, focusedTab, splitFocused, moveFocus, renderAll, switchWorkspace, restoreFocus, noteOutput, agentReported,
   cycleGroupTab, moveAllToTabs, reopenWindows, setAsideTab, DIRECTION,
 } from './panes.js';
@@ -57,6 +57,7 @@ import './agentask.js';
 import { openAgentRules } from './agentrules.js';
 import { toggleClips, initClips } from './clipboard.js';
 import { chordOf, commandOf, keyHint, KEY_ID } from './keymap.js';
+import { keyCommands, terminalInSight } from './keycommands.js';
 import { openNewWorktree } from './worktree.js';
 import { openChangedFiles } from './changes.js';
 import { openSnippetsWindow, initSnippetsWindow } from './snippetswindow.js';
@@ -160,12 +161,6 @@ setFocusRestorer(restoreFocus);
 const changeShortcutOn = () => state.settings.changes.enabled && state.settings.changes.shortcut;
 
 // ---- Commands (buttons, shortcuts and the search palette) ----
-
-/**
- * The focused terminal, for a command that changes it: none while a page covers it (a team run's), so a shortcut
- * pressed there doesn't close or change a terminal out of sight.
- */
-const terminalInSight = () => (isCovered() ? null : focusedTab());
 
 /** @param {Tab | null} tab */
 const closeIfAny = tab => { if (tab) closeByHand(tab); };
@@ -325,76 +320,13 @@ function openGitHere(tab = focusedTab()) {
 }
 byId(GIT_BUTTON_ID).addEventListener('click', () => openGitHere());
 
-/** A terminal's pane, and where it names its terminal (js/panes.js createView). */
-const PANE_WITH_TAB = '.pane[data-tab]';
-
-/**
- * The terminal a key was pressed in: the one whose pane holds the keys, wherever it is (a team member's on its run's
- * page or in the run's own window, which its workspace doesn't have in front). Pressed outside any terminal, the
- * active workspace's, unless a page covers it or the key came from another window.
- * @param {KeyboardEvent} e
- * @returns {Tab | null}
- */
-function terminalOfKey(e) {
-  const target = /** @type {any} */ (e.target);
-  const pane = /** @type {HTMLElement | null} */ (target?.closest?.(PANE_WITH_TAB) ?? null);
-  if (pane) return state.tabs.get(/** @type {string} */ (pane.dataset.tab)) ?? null;
-  // The target may be a document (a window with nothing focused), which has no ownerDocument.
-  const doc = target?.ownerDocument ?? target;
-  return doc === document ? terminalInSight() : null;
-}
-
-/**
- * The terminal to show hints in: only one in this window, where the hints read their keys.
- * @param {KeyboardEvent} e
- */
-const hintsTerminal = e => {
-  const tab = terminalOfKey(e);
-  return tab?.view?.body.ownerDocument === document ? tab : null;
-};
-
-/**
- * The terminal a key was pressed in, for a shortcut that changes it (closes, renames, broadcasts from it): one of a
- * workspace's own. A team member's belongs to its run, which closes and names it; Scratch has no workspace.
- * @param {KeyboardEvent} e
- */
-const terminalToChange = e => {
-  const tab = terminalOfKey(e);
-  return tab && !tab.team && wsById(tab.wsId) ? tab : null;
-};
-
-/**
- * Whether a key was pressed in the terminal its workspace has in front (or outside any), for a shortcut that works
- * beside it: a split beside a team member's would land beside another terminal.
- * @param {KeyboardEvent} e
- */
-const keyOnFocused = e => terminalOfKey(e) === focusedTab();
-
-/**
- * What each shortcut of the keymap does (keymap.js; its keys are Settings › Keyboard's), given the key pressed. One
- * answering false doesn't apply now, and its keys go on to the shell. A shortcut for a terminal acts on the one the
- * key was pressed in.
- * @type {Record<string, (e: KeyboardEvent) => unknown>}
- */
-const RUN = {
-  [KEY_ID.newTerminal]: commands.newTerminal,
-  [KEY_ID.closeTerminal]: e => closeIfAny(terminalToChange(e)), [KEY_ID.renameTerminal]: e => renameIfAny(terminalToChange(e)),
-  [KEY_ID.splitRight]: e => void (keyOnFocused(e) && commands.splitRight()), [KEY_ID.splitDown]: e => void (keyOnFocused(e) && commands.splitDown()),
-  [KEY_ID.broadcastWorkspace]: e => toggleBroadcast(terminalToChange(e)),
-  [KEY_ID.newWorkspace]: commands.newWorkspace, [KEY_ID.toggleSidebar]: commands.toggleSidebar, [KEY_ID.nextNeedingMe]: commands.nextNeedingMe,
-  [KEY_ID.inbox]: commands.inbox, [KEY_ID.search]: commands.search, [KEY_ID.commandHistory]: commands.commandHistory,
-  [KEY_ID.previousPrompt]: e => jumpToPrompt(terminalOfKey(e), -1), [KEY_ID.nextPrompt]: e => jumpToPrompt(terminalOfKey(e), 1),
-  [KEY_ID.goTo]: commands.goTo,
-  [KEY_ID.settings]: commands.settings, [KEY_ID.hints]: e => toggleHints(hintsTerminal(e)), [KEY_ID.scratch]: toggleScratch, [KEY_ID.notepad]: toggleNotepadFromKeys, [KEY_ID.todo]: toggleTodo,
-  [KEY_ID.schedules]: toggleSchedules, [KEY_ID.clips]: toggleClips, [KEY_ID.snippets]: toggleSnippetPick, [KEY_ID.suggestions]: e => toggleSuggestions(terminalOfKey(e)),
-   [KEY_ID.files]: e => toggleFiles(terminalOfKey(e) ?? undefined), [KEY_ID.git]: e => openGitHere(terminalOfKey(e)),
-  [KEY_ID.selectAll]: e => selectAllShown(terminalOfKey(e)),
-  [KEY_ID.agentChanges]: e => {
-    if (!changeShortcutOn()) return false;
-    if (isPreviewOpen()) closePreview(); else openAgentChanges(terminalOfKey(e));
-    return true;
-  },
-};
+/** Runs a shortcut of the keymap, from where its keys were pressed (keycommands.js). */
+const runKeyCommand = keyCommands({
+  ...commands,
+  closeTerminal: closeIfAny, renameTerminal: renameIfAny, toggleBroadcast, jumpToPrompt, toggleHints, toggleScratch,
+  toggleNotepad: toggleNotepadFromKeys, toggleTodo, toggleSchedules, toggleClips, toggleSnippetPick, toggleSuggestions,
+  toggleFiles, openGit: openGitHere, selectAll: selectAllShown, changeShortcutOn, isPreviewOpen, closePreview, openAgentChanges,
+});
 
 /**
  * Runs the shortcut for a keydown. Returns true when it handled the key.
@@ -409,7 +341,7 @@ function runShortcut(e) {
 
   // The keymap's shortcuts first (Settings › Keyboard); AltGr types characters, so it runs none.
   const id = altGr ? null : commandOf(chordOf(e));
-  if (id && RUN[id]?.(e) !== false) return true;
+  if (id && runKeyCommand(id, e.target) !== false) return true;
   if (alt && !e.shiftKey && ARROWS[e.key]) moveFocus(ARROWS[e.key]);
   // The digit is text; subtracting makes it a number.
   else if (ctrlShift && /^Digit[1-9]$/.test(e.code) && state.profiles[/** @type {any} */ (e.code.slice(DIGIT_CODE.length)) - 1]) {
