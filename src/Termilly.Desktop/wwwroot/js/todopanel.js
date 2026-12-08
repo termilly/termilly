@@ -22,7 +22,7 @@ import { taskStartItems, workspaceOfOwner } from './teamstartentry.js';
 import { LOCKED_WHY, holdsKey } from './todolock.js';
 import { splitSteps, stepCount, withoutStep, withStep, STEPS_HEADING } from './todosteps.js';
 import { menuTargets, TaskSelection } from './todoselect.js';
-import { clearsSelected, clearLabel, doneMenuEntries } from './tododone.js';
+import { clearsSelected, clearLabel, doneMenuEntries, DONE_WHY } from './tododone.js';
 import { revealSteps, RevealFocus } from './todoreveal.js';
 import { confirmImplement, tasksWord } from './todobulk.js';
 import { agentKind } from './agentkinds.js';
@@ -107,6 +107,12 @@ const CHANGES = new Set(/** @type {string[]} */ ([ACTION.edit, ACTION.remove, AC
   PAGE_ACTION.attach, PAGE_ACTION.tick, PAGE_ACTION.removeStep, PAGE_ACTION.sendBack, PAGE_ACTION.sendNow, FILE_ACTION.remove]));
 /** Whether a team run holds a task, so it can't be changed. @param {TodoTask} task */
 const locked = task => !!teamRunHolding(task);
+/** What edits a task's own words, steps and files: refused on a done one too, which can still be reopened or deleted. */
+const EDITS = new Set(/** @type {string[]} */ ([ACTION.edit, PAGE_ACTION.attach, PAGE_ACTION.tick, PAGE_ACTION.removeStep, FILE_ACTION.remove]));
+/** Why a task can't be edited now; empty when it can. @param {TodoTask} task */
+const notEditable = task => (locked(task) ? LOCKED_WHY : task.done ? DONE_WHY : '');
+/** Whether a control's action isn't for this task now. @param {string} action @param {TodoTask} task */
+const refused = (action, task) => (CHANGES.has(action) && locked(task)) || (EDITS.has(action) && !!notEditable(task));
 /** Why Implement on many selected tasks is off. */
 const NO_OPEN_SELECTED = 'No open task is selected';
 /** How long after the last key a note is saved. */
@@ -410,10 +416,11 @@ const STEP_MARK = Object.freeze({
  * @param {(text: string) => string} linked its text as HTML, with its links
  */
 function stepHtml(task, line, linked) {
-  const says = line.done ? 'Done. Click to undo' : 'Click when it’s done';
+  const fixed = notEditable(task);
+  const says = fixed || (line.done ? 'Done. Click to undo' : 'Click when it’s done');
   return `<div class="td-step${line.done ? ' done' : ''}" data-sub="${line.at}">
-    <button type="button" class="td-step-mark" data-td="${PAGE_ACTION.tick}" role="checkbox" aria-checked="${line.done}" aria-label="${escapeHtml(line.text)}" title="${locked(task) ? LOCKED_WHY : says}"${locked(task) ? ' disabled' : ''}>${line.done ? STEP_MARK.done : STEP_MARK.open}</button>
-    <span class="td-step-text">${linked(line.text)}${issueChip(line.issue)}</span>${locked(task) ? '' : actsHtml(task, line.issue, true)}
+    <button type="button" class="td-step-mark" data-td="${PAGE_ACTION.tick}" role="checkbox" aria-checked="${line.done}" aria-label="${escapeHtml(line.text)}" title="${says}"${fixed ? ' disabled' : ''}>${line.done ? STEP_MARK.done : STEP_MARK.open}</button>
+    <span class="td-step-text">${linked(line.text)}${issueChip(line.issue)}</span>${fixed ? '' : actsHtml(task, line.issue, true)}
   </div>`;
 }
 
@@ -476,7 +483,7 @@ function actsHtml(task, issue, isStep) {
 
 /** The tags of the task on the page, each with its ×. @param {TodoTask} task */
 function pageTagsHtml(task) {
-  const fixed = locked(task);
+  const fixed = notEditable(task);
   return (task.tags ?? []).map(tag => `<span class="td-chip" ${chipStyle(tag)} data-tag="${escapeHtml(tag)}">${escapeHtml(tag)}${fixed ? '' : `<button type="button" class="td-chip-drop" data-td="${ACTION.dropTag}" data-tag="${escapeHtml(tag)}" title="Remove" aria-label="Remove ${escapeHtml(tag)}">${ICONS.close}</button>`}</span>`).join('');
 }
 
@@ -806,7 +813,7 @@ const page = new TaskPage(pageEl, {
   choices: task => reviewHtml(task, true),
   steps: stepsHtml,
   foot: footHtml,
-  locked,
+  notEditable,
   save: (change, id) => {
     const found = findTask(id);
     if (found && !locked(found.task)) updateTask(found.ref, id, change);
@@ -1067,12 +1074,14 @@ function pickList(at) {
 const taskById = id => shown()?.tasks.find(t => t.id === id) ?? null;
 
 /**
- * Opens a task's page: over the list, or beside it in a wide window of its own.
+ * Opens a task's page: over the list, or beside it in a wide window of its own. A done task isn't opened: it goes back
+ * to Active first.
  * @param {string} id
  * @param {{ title?: boolean, details?: boolean }} [caret] where the caret goes; the page itself when neither is said
  */
 function openPage(id, { title = false, details = false } = {}) {
-  if (!taskById(id)) return;
+  const task = taskById(id);
+  if (!task || task.done) return;
   pageOf = { id, opened: true };
   render();
   if (details) page.type();
@@ -1096,7 +1105,7 @@ const pageTags = () => (page.id && taskById(page.id)?.tags) || [];
 /** Puts a tag on the task on the page, or takes it off. @param {string} tag */
 function togglePageTag(tag) {
   const task = page.id ? taskById(page.id) : null;
-  if (!current || !task || locked(task)) return;
+  if (!current || !task || notEditable(task)) return;
   const tags = pageTags().includes(tag) ? pageTags().filter(t => t !== tag) : [...pageTags(), tag];
   updateTask(current, task.id, { tags: tags.length ? tags : undefined });
 }
@@ -1323,7 +1332,7 @@ export function taskMenuEntries(task, near, alone = false) {
   if (inDone(task)) return doneMenuEntries(tasks.filter(inDone), { reopen: reopenTasks, remove: deleteTasks }, STATUS_ICON[TASK_STATUS.open]);
   const many = tasks.length > 1;
   return [
-    ...(many ? [] : [{ label: 'Edit', icon: ICONS.rename, action: () => openPage(task.id, { title: true }) }]),
+    ...(many || task.done ? [] : [{ label: 'Edit', icon: ICONS.rename, action: () => openPage(task.id, { title: true }) }]),
     ...taskStartItems(tasks.filter(t => !t.done), workspaceOfOwner(current?.id)),
     ...implementItems(tasks, near),
     { label: 'Move to', icon: ICONS.move, hint: many ? String(tasks.length) : '', submenu: () => moveItems(tasks) },
@@ -1983,7 +1992,7 @@ function act(control) {
   page.flush();
   if (!onTask) return panelAct(control);
   const task = taskOfControl(control);
-  if (task && !(CHANGES.has(control.dataset.td ?? '') && locked(task))) onTask(control, task);
+  if (task && !refused(control.dataset.td ?? '', task)) onTask(control, task);
   return undefined;
 }
 
@@ -2144,7 +2153,7 @@ async function dropOnTask(id, what) {
   if (what.files) return void await (page.id === id && !pageEl.hidden ? page.attach(what.files) : attach(id, what.files));
   page.flush();
   const found = findTask(id);
-  if (!found || locked(found.task)) return;
+  if (!found || notEditable(found.task)) return;
   updateTask(found.ref, id, { details: [found.task.details, what.text].filter(Boolean).join('\n') });
   toastHere({ text: 'Added to the description', state: TOAST.done });
 }
@@ -2164,7 +2173,7 @@ async function dropOnList(ref, what) {
 function taskUnder(el) {
   const at = /** @type {HTMLElement | null} */ (el.closest(`${TASK}:not(${ELSEWHERE})`) ?? (page.id && pageEl.contains(el) ? pageEl : null));
   const task = at?.dataset.task ? taskById(at.dataset.task) : null;
-  return at && task && !locked(task) ? { id: task.id, el: at } : null;
+  return at && task && !notEditable(task) ? { id: task.id, el: at } : null;
 }
 
 wireDrops({ panel, list: listEl, page: pageEl, moving: () => !!dragged, taskAt: taskUnder, listNow: () => current, onTask: dropOnTask, onList: dropOnList });
@@ -2305,7 +2314,7 @@ listEl.addEventListener('keydown', e => {
 issueForm.addEventListener('submit', e => e.preventDefault());
 
 /**
- * Keys on a task: Enter or Space opens its page, Delete deletes it (every task selected, when it's one of
+ * Keys on a task: Enter or Space opens its page (not a done one's), Delete deletes it (every task selected, when it's one of
  * them), Escape ends the selection, and the arrows go up and down (with
  * the page beside the list, it follows them).
  * @param {KeyboardEvent} e

@@ -1,8 +1,11 @@
 // @ts-check
 // To do's Done group (js/todopanel.js): what its Delete button takes, and its tasks' right-click menu. Done work is only
-// cleared away or taken up again, so both are short.
+// cleared away or taken up again, so both are short and a done task isn't opened or edited.
 
 import { ICONS } from './ui.js';
+
+/** Why a done task can't be edited. */
+export const DONE_WHY = 'Move it to Active to change it';
 
 /**
  * Whether a group's Delete button takes only the tasks selected. Active's does; Done's always takes all it shows: a click

@@ -53,6 +53,17 @@ test('a done task has Move to Active and Delete in its menu, nothing more, and t
   assert.deepEqual(tasksNow(), [['a', false], ['b', false]]);
 });
 
+test('a task just ticked, still shown in Active, has no Edit in its menu', () => {
+  setup([open('a')]);
+  menuOf('a');
+  assert.ok(menuLabels().includes('Edit'));
+  closeMenus();
+  click({ '[data-td]': { ...row({ td: 'status' }), closest: () => row({ task: 'a' }) } });
+  clickMenuRow('Done');
+  menuOf('a');
+  assert.ok(!menuLabels().includes('Edit'), menuLabels().join());
+});
+
 test('with active and done tasks selected, Delete on a done one takes the done ones only', () => {
   setup([open('a'), done('b'), done('c'), done('d')]);
   for (const id of ['a', 'b', 'c']) select(id);

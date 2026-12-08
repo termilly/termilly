@@ -63,6 +63,24 @@ test('a click selects, a double click opens the page, and a wide window shows it
     await until(async () => (await first(app)).details.endsWith('[ ] Step one\n[ ] Step two'), 'the step to come back');
 
     await app.click('[data-td="back"]');
+    // Done, it doesn't open; back in Active it does.
+    const id = await app.eval(async t => {
+      const todo = await t.import('todo.js');
+      const ref = todo.listInFront();
+      const kept = todo.listOf(ref).tasks.find(task => task.text === 'One');
+      todo.setStatus(ref, kept.id, 'done');
+      return kept.id;
+    });
+    const one = `.td-list [data-task="${id}"]`;
+    await app.eval(t => { if (!t.$('.td-list .td-task.done')) t.$('.td-list [data-td="fold"]').click(); });
+    await app.waitFor(`${one}.done`);
+    await press(app, `${one} .td-text`, 'dblclick');
+    assert.equal((await shows(app)).page, false, 'a done task opened');
+    await app.eval((t, sel) => t.$(`${sel} [data-td="reopen"]`).click(), one);
+    await app.waitFor(`${one}:not(.done)`);
+    await press(app, `${one} .td-text`, 'dblclick');
+    assert.equal((await shows(app)).page, true, 'back in Active it did not open');
+    await app.click('[data-td="back"]');
     assert.equal((await shows(app)).list, true);
     await app.click('[data-td="detach"]');
     await until(() => app.eval(t => t.$('.todo-panel').ownerDocument.body.classList.contains('detached-window')), 'To do in a window of its own');

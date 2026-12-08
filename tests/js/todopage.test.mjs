@@ -56,6 +56,44 @@ test('a click only selects a task, a double click opens its page over the list',
   assert.equal(part('.td-page').dataset.task, 'a');
 });
 
+test('a done task does not open with a double click or Enter, until it is moved to Active', async () => {
+  await setup([task('d', { done: true })]);
+  const list = wired('todopanel.js', '.td-list', 'dblclick');
+  const doubleClick = () => { list.dispatch('mousedown', on('d')); list.dispatch('dblclick', on('d')); };
+  const enter = () => list.dispatch('keydown', { key: 'Enter', preventDefault() {}, target: { matches: s => s === '.td-task', dataset: { task: 'd' } } });
+  doubleClick();
+  enter();
+  assert.equal(part('.td-page').hidden, true);
+  setStatus(REF, 'd', 'open');
+  doubleClick();
+  assert.equal(part('.td-page').hidden, false);
+});
+
+test('a task done while its page is open can only be read there, and what was typed before is kept', async () => {
+  await setup([task('a', { details: 'Words\n[ ] Step', tags: ['bug'], files: [{ name: 'a.png', size: 5 }] })]);
+  const list = wired('todopanel.js', '.td-list', 'dblclick');
+  list.dispatch('mousedown', on('a'));
+  list.dispatch('dblclick', on('a'));
+  const title = part('.td-title');
+  assert.equal(title.readOnly, false);
+  title.value = 'Typed before';
+  title.dispatch('input', { target: title });
+  setStatus(REF, 'a', 'done');
+  await settle();
+  assert.equal(title.readOnly, true);
+  assert.equal(part('.td-desc').title, 'Move it to Active to change it');
+  assert.match(part('.td-page-steps').innerHTML, /data-td="tick"[^>]*title="Move it to Active to change it" disabled/);
+  assert.doesNotMatch(part('.td-page-files').innerHTML, /data-td="(attach|removeFile)"/);
+  assert.doesNotMatch(part('.td-page-tags').innerHTML, /td-chip-drop/);
+  const press = td => wired('todopanel.js', 'aside', 'click').dispatch('click', rightClick({ '[data-td]': { ...row({ td }), closest: s => (s === '[data-sub]' ? row({ sub: '1' }) : row({ task: 'a' })) } }));
+  press('tick');
+  assert.equal(now('a').details, 'Words\n[ ] Step');
+  assert.equal(now('a').text, 'Typed before');
+  setStatus(REF, 'a', 'open');
+  await settle();
+  assert.deepEqual([title.readOnly, part('.td-desc').title], [false, 'Click to change it']);
+});
+
 test('attached files are kept with the task, in its history, and go with it', async () => {
   await setup([task('a')]);
   assert.deepEqual(await attach('a', { paths: ['D:/x/log.txt'] }), { names: ['log.txt'], error: null });

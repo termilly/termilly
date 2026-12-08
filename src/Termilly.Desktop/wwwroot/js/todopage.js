@@ -35,7 +35,7 @@ export const PAGE_ACTION = Object.freeze({
  * @property {(task: TodoTask) => string} choices Review's buttons
  * @property {(task: TodoTask, linked: (text: string) => string) => string} steps
  * @property {(task: TodoTask) => string} foot Implement, and what goes with it
- * @property {(task: TodoTask) => boolean} locked
+ * @property {(task: TodoTask) => string} notEditable why it can only be read (a team run holds it, or it's done); empty when it can be edited
  * @property {(change: { text?: string, details?: string | undefined }, id: string) => void} save
  * @property {(task: TodoTask, said: { words: string, files: string[] }) => boolean} sendBack
  * @property {() => boolean} undraft takes a task just made back into the add field, when it's still only that
@@ -49,8 +49,9 @@ const ATTACH_BUTTON = `<button type="button" class="td-attach" data-td="${PAGE_A
 const ATTACH = `[data-td="${PAGE_ACTION.attach}"]`;
 const CONTROL = '[data-td]';
 const DESCRIPTION = '.td-desc';
-/** The page's classes: shown beside the list, and with no task on it. */
-export const PAGE_STATE = Object.freeze({ beside: 'beside', empty: 'no-task' });
+/** The page's classes: shown beside the list, with no task on it, with one that can only be read, and with a done one. */
+export const PAGE_STATE = Object.freeze({ beside: 'beside', empty: 'no-task', fixed: 'fixed', done: 'done' });
+const CLICK_TO_CHANGE = 'Click to change it';
 const DETAILS_HINT = 'Details. Paste or drop files here';
 
 /** @param {PageParts['actions']} actions */
@@ -66,7 +67,7 @@ const skeleton = actions => `
       <div class="td-reply-foot">${ATTACH_BUTTON}<span class="td-edit-actions"><button type="button" class="btn small" data-td="${PAGE_ACTION.cancelBack}">Cancel</button><button type="button" class="btn small primary" data-td="${PAGE_ACTION.sendNow}">Send back</button></span></div>
     </div>
     <div class="td-choices"></div>
-    <div class="td-desc" tabindex="0" title="Click to change it"></div>
+    <div class="td-desc" tabindex="0" title="${CLICK_TO_CHANGE}"></div>
     <textarea class="td-desc td-desc-text" hidden spellcheck="false" placeholder="${DETAILS_HINT}. A line starting [ ] is a step, [x] a step done" aria-label="Details"></textarea>
     <div class="td-issue-cards"></div>
     <div class="td-page-steps"></div>
@@ -228,9 +229,12 @@ export class TaskPage {
    */
   #draw(ref, task) {
     const { at, parts } = this;
-    const fixed = parts.locked(task);
+    const why = parts.notEditable(task);
+    const fixed = !!why;
     if (fixed) this.#typing = false;
-    this.el.classList.toggle('locked', fixed);
+    this.el.classList.toggle(PAGE_STATE.fixed, fixed);
+    this.el.classList.toggle(PAGE_STATE.done, !!task.done);
+    at.desc.title = why || CLICK_TO_CHANGE;
     this.title.readOnly = fixed;
     this.titleSaved.take(task.text);
     this.#put(at.status, parts.status(task));
@@ -274,7 +278,7 @@ export class TaskPage {
     /** @param {string} text */
     const linked = text => linkedHtml(text, { names, paths: pathsIn(ref, text, redraw) });
     const notes = notesOf(task);
-    this.#put(at.desc, notes ? linked(notes) : `<span class="td-hint">${parts.locked(task) ? 'No details' : DETAILS_HINT}</span>`);
+    this.#put(at.desc, notes ? linked(notes) : `<span class="td-hint">${parts.notEditable(task) ? 'No details' : DETAILS_HINT}</span>`);
     at.desc.hidden = this.#typing;
     this.details.box.hidden = !this.#typing;
     if (this.#typing) this.details.take(task.details ?? '');
@@ -325,7 +329,7 @@ export class TaskPage {
    * @param {number} [caret] its end when not said
    */
   type(caret) {
-    if (!this.#task || this.parts.locked(this.#task)) return;
+    if (!this.#task || this.parts.notEditable(this.#task)) return;
     const { box } = this.details;
     const picked = box.ownerDocument.getSelection();
     // Words picked out to copy aren't a click to type.
@@ -409,7 +413,7 @@ export class TaskPage {
    */
   async attach(what) {
     const { id } = this;
-    if (!id || !this.#task || this.parts.locked(this.#task)) return [];
+    if (!id || !this.#task || this.parts.notEditable(this.#task)) return [];
     const box = this.#writing();
     const reply = box === this.replyBox ? this.#replies.get(id) : undefined;
     const copied = attach(id, what);

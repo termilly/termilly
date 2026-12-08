@@ -22,8 +22,8 @@ a.td-link:hover { text-decoration: underline; }
 .td-page-bar .pane-btn { opacity: 1; }
 .td-page-bar .pane-btn svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1; }
 .td-page-gap { flex: 1; }
-/* A team run holds the task: nothing that changes it. */
-.td-page.locked :is([data-td="remove"], .td-add-tag) { display: none; }
+/* A team run holds the task, or it's done: nothing that edits it. A done one can still be deleted. */
+.td-page.fixed .td-add-tag, .td-page.fixed:not(.done) [data-td="remove"] { display: none; }
 .td-page-scroll { flex: 1; min-height: 0; overflow-y: auto; padding: 12px 14px; }
 .td-title { display: block; box-sizing: border-box; width: 100%; padding: 0; border: 0; outline: none; overflow: hidden; resize: none; background: none; color: var(--text-strong); font: 600 16px/1.35 var(--ui-font); }
 .td-props { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 8px 0 12px; }
@@ -36,7 +36,7 @@ a.td-link:hover { text-decoration: underline; }
 .td-desc { box-sizing: border-box; min-height: 34px; margin: 0 -8px; padding: 6px 8px; border: 1px solid transparent; border-radius: 6px; color: var(--text); font-size: 13px; line-height: 20px; white-space: pre-wrap; overflow-wrap: anywhere; cursor: text; }
 .td-desc:hover { border-color: var(--border); }
 .td-desc:focus-visible { outline: none; border-color: var(--accent); }
-.td-page.locked .td-desc { border-color: transparent; cursor: default; }
+.td-page.fixed .td-desc { border-color: transparent; cursor: default; }
 .td-desc-text { display: block; width: calc(100% + 16px); min-height: 94px; overflow: hidden; outline: none; resize: none; background: var(--bg); font-family: var(--ui-font); }
 .td-desc-text, .td-desc-text:hover { border-color: var(--accent); }
 .td-h { display: flex; gap: 6px; align-items: center; min-height: 24px; margin: 14px 0 6px; color: var(--muted); font-size: 11.5px; font-weight: 600; }
