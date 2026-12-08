@@ -123,15 +123,18 @@ body[data-layout="minimal"][data-pane-names="hover"] .pane:not(.bar-near) > .pan
 }
 .dock[hidden] { display: none; }
 /* On top it drops to a few pixels under the window's edge, over the strip. */
-.dock[data-side="top"] { top: 6px; left: 50%; transform: translateX(-50%); }
-.dock[data-side="bottom"] { bottom: 12px; left: 50%; transform: translateX(-50%); }
-.dock[data-side="left"] { left: 10px; top: 50%; transform: translateY(-50%); flex-direction: column; }
-.dock[data-side="right"] { right: 10px; top: 50%; transform: translateY(-50%); flex-direction: column; }
+/* Centred on whole pixels: its width follows the workspace's name, and half of it is rarely whole, which blurs every
+   icon in it. */
+.dock { --mid: round(50%, 1px); --back: round(-50%, 1px); }
+.dock[data-side="top"] { top: 6px; left: var(--mid); transform: translateX(var(--back)); }
+.dock[data-side="bottom"] { bottom: 12px; left: var(--mid); transform: translateX(var(--back)); }
+.dock[data-side="left"] { left: 10px; top: var(--mid); transform: translateY(var(--back)); flex-direction: column; }
+.dock[data-side="right"] { right: 10px; top: var(--mid); transform: translateY(var(--back)); flex-direction: column; }
 .dock.tucked { opacity: 0; pointer-events: none; }
-.dock.tucked[data-side="top"] { transform: translate(-50%, -8px); }
-.dock.tucked[data-side="bottom"] { transform: translate(-50%, 8px); }
-.dock.tucked[data-side="left"] { transform: translate(-8px, -50%); }
-.dock.tucked[data-side="right"] { transform: translate(8px, -50%); }
+.dock.tucked[data-side="top"] { transform: translate(var(--back), -8px); }
+.dock.tucked[data-side="bottom"] { transform: translate(var(--back), 8px); }
+.dock.tucked[data-side="left"] { transform: translate(-8px, var(--back)); }
+.dock.tucked[data-side="right"] { transform: translate(8px, var(--back)); }
 .dock.moving { cursor: grabbing; box-shadow: 0 0 0 1px var(--accent), var(--shadow-pop); }
 .dock .toolbar { flex: none; }
 .dock-tools { display: contents; }
