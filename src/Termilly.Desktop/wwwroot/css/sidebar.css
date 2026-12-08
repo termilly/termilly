@@ -247,9 +247,8 @@ button:is(.mc-row, .mc-ws) { width: 100%; text-align: left; }
 .rail-tile .attn { position: absolute; right: 2px; bottom: 3px; width: 5px; height: 5px; box-shadow: none; }
 /* Agent news nobody has looked at: bold in the sidebar, and bright letters in the rail. */
 .tab-row.unread .name { color: var(--text-strong); font-weight: 600; }
-/* Not the selected workspace's while its terminals show: its name matches the selected terminal's, and the terminal with
-   the news is bold itself. */
-.ws-row.unread:not(.active.open) .ws-name { color: var(--text-strong); font-weight: 500; }
+/* The selected workspace's is bolder already (css/sidebarmark.css). */
+.ws-row.unread:not(.active) .ws-name { color: var(--text-strong); font-weight: 500; }
 .rail-add svg { width: 14px; height: 14px; stroke-width: 1.3; }
 .rail-foot { display: grid; place-items: center; padding: 10px 0; border-top: 1px solid var(--border); color: var(--muted); }
 .rail-foot:hover { color: var(--text); }
