@@ -22,7 +22,7 @@ const LAYOUT = {
   html: () => group('Layout',
     row('Layout', 'Minimal: a thin strip, no sidebar.',
       seg(LAYOUT_SETTING, [[layout.normal, 'Normal'], [layout.minimal, 'Minimal']]), { keywords: 'minimal compact clean dock sidebar title bar toolbar' })
-    + row('Minimal’s buttons', 'In the strip, or in a floating dock. Right-click the dock to move or hide it.',
+    + row('Minimal’s buttons', 'In the strip, or in a floating dock. You can also right-click a button.',
       seg('interface.minimalButtons', [[minimalButtons.strip, 'In the strip'], [minimalButtons.dock, 'In a floating dock']]), { keywords: 'minimal dock strip toolbar buttons floating title bar' })
     + row('Quick bar in Minimal', 'Its buttons in the strip, after the workspace.', toggle('interface.minimalQuickBar'), { keywords: 'quick bar shortcuts minimal strip' })
     + row('Terminal names', 'In Minimal: always, or when the mouse is near a terminal’s top.',
