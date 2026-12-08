@@ -131,16 +131,21 @@ test('a review is a bracket without words, between neighbours too, and each furt
 
 test('only a member at work has the moving bar', () => {
   const members = [member('b1', 'builder', 'working', 1), member('b2', 'builder', 'waiting'), member('b3', 'builder', 'asking', 2), member('b4', 'builder', 'off')];
-  const cards = drawn({ members }).split('<div class="tm-node ').slice(1);
+  const cards = drawn({ members }).split('class="tm-node ').slice(1);
   assert.deepEqual(cards.map(card => card.includes('tm-node-bar')), [true, false, false, false, false]);
 });
 
-test('only a member with a terminal has the eye, a button that says whether it is shown', () => {
-  const members = [{ ...member('b1', 'builder'), shown: true }, { ...member('b2', 'builder'), shown: false }, member('b3', 'builder', 'off')];
+test('the card of a member with a terminal is the button that shows or hides it, with an eye only while it is shown', () => {
+  const members = [{ ...member('b1', 'builder'), name: 'b1', shown: true }, { ...member('b2', 'builder'), name: 'b2', shown: false }, member('b3', 'builder', 'off')];
   const el = /** @type {any} */ ({ innerHTML: '', querySelector: () => null, querySelectorAll: () => [] });
   drawMap(el, /** @type {any} */ ({ id: 'r1', members, tasks: [], messages: [] }), { seen: 0, youAsked: '', hasTerminal: id => id !== 'b3' });
-  const eyes = [...el.innerHTML.matchAll(/<button class="tm-node-eye" data-tm="show" data-member="(\w+)" aria-pressed="(\w+)" title="([^"]+)">/g)].map(m => m.slice(1));
-  assert.deepEqual(eyes, [['b1', 'true', 'Hide its terminal'], ['b2', 'false', 'Show its terminal']]);
+  const buttons = [...el.innerHTML.matchAll(/<button class="tm-node [^>]*data-member="(\w+)"[^>]*data-tm="show" aria-pressed="(\w+)"[^>]*>([^]*?)<\/button>/g)];
+  assert.deepEqual(buttons.map(([, id, pressed, inside]) => [id, pressed, /tm-card-does">([^<]+)</.exec(inside)?.[1], inside.includes('tm-card-eye')]),
+    [['b1', 'true', 'Hide terminal', true], ['b2', 'false', 'Show terminal', false]]);
+  const said = [...el.innerHTML.matchAll(/aria-label="([^"]+)" aria-description="([^"]+)"/g)].map(m => m.slice(1));
+  assert.deepEqual(said, [['Terminal of b1', 'Waiting'], ['Terminal of b2', 'Waiting']], 'read out, its name stays the same and what the member does is beside it');
+  assert.match(el.innerHTML, /<div class="tm-node [^>]*data-member="b3"[^>]*>/, 'without a terminal the card is no button');
+  assert.equal(el.innerHTML.split('data-tm=').length - 1, 2, 'and nothing else on the Map is one');
 });
 
 test('drawn again, the Map is patched where it is, not replaced, and its bars run by the clock', () => {

@@ -167,17 +167,17 @@ step('Tasks is dragged taller by its top edge, keeps that height, and a double-c
 });
 
 step('showing a terminal folds Tasks by itself, hiding it opens them again', async () => {
-  await app.click(`${PAGE} .tm-canvas .tm-node-eye`);
+  await app.click(`${PAGE} .tm-canvas button.tm-node`);
   await app.waitFor(`${PAGE} .tm-terms .pane .xterm`);
   await until(async () => !(await isOpen('.tm-tasks-head')), 'Tasks did not fold');
   await shots('terminal');
-  await app.click(`${PAGE} .tm-canvas .tm-node-eye`);
+  await app.click(`${PAGE} .tm-canvas button.tm-node`);
   await app.waitFor(`${PAGE} .tm-terms .pane`, { gone: true });
   await until(() => isOpen('.tm-tasks-head'), 'Tasks did not open again');
 });
 
 step('Tasks opened while a terminal shows stays your choice, and its edge is next to the terminal', async () => {
-  await app.click(`${PAGE} .tm-canvas .tm-node-eye`);
+  await app.click(`${PAGE} .tm-canvas button.tm-node`);
   await app.waitFor(`${PAGE} .tm-terms .pane .xterm`);
   await app.click(`${PAGE} .tm-tasks-head`);
   await until(() => isOpen('.tm-tasks-head'), 'Tasks did not open');
@@ -190,7 +190,7 @@ step('Tasks opened while a terminal shows stays your choice, and its edge is nex
   await app.screenshot('tasks-and-terminal');
   await app.eval(t => t.$('.team-page .tm-edge-tasks-low').dispatchEvent(new globalThis.MouseEvent('dblclick', { bubbles: true })));
   await app.click(`${PAGE} .tm-tasks-head`);
-  await app.click(`${PAGE} .tm-canvas .tm-node-eye`);
+  await app.click(`${PAGE} .tm-canvas button.tm-node`);
   await app.waitFor(`${PAGE} .tm-terms .pane`, { gone: true });
   assert.equal(await isOpen('.tm-tasks-head'), false, 'hiding the terminal took your choice back');
   await app.click(`${PAGE} .tm-tasks-head`);

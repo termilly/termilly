@@ -231,7 +231,7 @@ export function memberDoing(run, m) {
 }
 
 /**
- * A click on a run's page: the view switch, Tasks or Activity folded, a member's eye, or something you do in the run. What the
+ * A click on a run's page: the view switch, Tasks or Activity folded, a member's card, or something you do in the run. What the
  * page itself must do (PAGE_ACT.ownWindow) is given back.
  * @param {import('./teamstate.js').TeamRun} run
  * @param {HTMLElement} target

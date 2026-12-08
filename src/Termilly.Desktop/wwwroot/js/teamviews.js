@@ -23,7 +23,7 @@ const CARD_HALF_PX = 27;
 /** How far a review's bracket reaches under the cards (px), and how much further each next one does. */
 const BRACKET_PX = 14;
 const BRACKET_STEP_PX = 12;
-/** A terminal shown or hidden, drawn on the pixel grid at 16 px. */
+/** A terminal shown on the page, drawn on the pixel grid at 16 px. */
 const EYE_ICON = '<svg viewBox="0 0 16 16"><path d="M1.5 8.5c1.7-2.7 4-4 7-4s5.3 1.3 7 4c-1.7 2.7-4 4-7 4s-5.3-1.3-7-4z"/><circle cx="8.5" cy="8.5" r="2"/></svg>';
 /** The fewest cards a row is sized for: one or two members don't get cards as wide as the Map. */
 const ROW_AT_LEAST = 2;
@@ -87,30 +87,37 @@ export const TEAM_AGENT_LOOK = Object.freeze({
 /** The class every member's agent badge has, beside its size. */
 const AGENT_BADGE_CLASS = 'tm-agent';
 
-/** An agent as its badge, as its terminals show it (large on the Map). @param {string} agent @param {boolean} [big] */
-export function agentBadge(agent, big = false) {
+/** An agent as its badge, as its terminals show it. @param {string} agent */
+export function agentBadge(agent) {
   const look = TEAM_AGENT_LOOK[agent === TEAM_AGENT.codex ? TEAM_AGENT.codex : TEAM_AGENT.claude];
-  return badgeHtml({ icon: look.icon }, `${big ? BADGE_SIZE.large : BADGE_SIZE.small} ${AGENT_BADGE_CLASS}`, look.name);
+  return badgeHtml({ icon: look.icon }, `${BADGE_SIZE.small} ${AGENT_BADGE_CLASS}`, look.name);
+}
+
+/** What a click on the card of a member with a terminal does, said on the card under the pointer. */
+const CARD_DOES = Object.freeze({ show: 'Show terminal', hide: 'Hide terminal' });
+/** What a member does now, when its hook hasn't said. @param {import('./teamstate.js').RunMember} m */
+function doingOf(m) {
+  if (m.state === MEMBER_STATE.off) return m.task ? DOING.starting : DOING.notStarted;
+  return m.state === MEMBER_STATE.asking ? DOING.needsYou : m.state === MEMBER_STATE.working ? DOING.working : DOING.waiting;
 }
 
 /**
- * A card's eye: shows the member's terminal on the page, or takes it off.
- * @param {import('./teamstate.js').RunMember} m
- */
-const eyeHtml = m => `<button class="tm-node-eye" data-tm="${TEAM_ACTION.show}" data-member="${escapeHtml(m.id)}" aria-pressed="${m.shown}" title="${m.shown ? 'Hide its terminal' : 'Show its terminal'}">${iconHtml(EYE_ICON)}</button>`;
-
-/**
- * One member's card: who it is, what it does now, its task, and its eye when it has a terminal.
+ * One member's card: who it is, what it does now and its task. With a terminal the whole card is the button that shows
+ * it on the page or takes it off, and an eye in its corner says it's shown.
  * @param {import('./teamstate.js').RunMember} m
  * @param {[number, number]} at
  * @param {string} width its width, as the row it's in leaves room for
  * @param {boolean} open it has a terminal
  */
 function card(m, at, width, open) {
-  const doing = m.state === MEMBER_STATE.off ? (m.task ? DOING.starting : DOING.notStarted) : m.state === MEMBER_STATE.asking ? DOING.needsYou : m.state === MEMBER_STATE.working ? DOING.working : DOING.waiting;
-  return `<div class="tm-node st-${m.state}" data-member="${escapeHtml(m.id)}" style="left:${at[0] * 100}%;top:${at[1] * 100}%;width:${width}">
-    ${agentBadge(m.agent, true)}<div class="tm-card-text"><div class="tm-card-name">${escapeHtml(m.name)}${m.task ? ` <span class="tm-tnum">#${m.task}</span>` : ''}</div>
-    <div class="tm-card-doing">${escapeHtml(m.doing || doing)}</div></div>${open ? eyeHtml(m) : ''}${m.state === MEMBER_STATE.working ? BAR_HTML : ''}</div>`;
+  const tag = open ? 'button' : 'div';
+  const doing = escapeHtml(m.doing || doingOf(m));
+  // Read out, the button has one name whatever it shows under the pointer.
+  const button = open ? ` data-tm="${TEAM_ACTION.show}" aria-pressed="${m.shown}" aria-label="Terminal of ${escapeHtml(m.name)}" aria-description="${doing}"` : '';
+  const does = open ? `<div class="tm-card-does">${m.shown ? CARD_DOES.hide : CARD_DOES.show}</div>` : '';
+  return `<${tag} class="tm-node st-${m.state}" data-member="${escapeHtml(m.id)}" style="left:${at[0] * 100}%;top:${at[1] * 100}%;width:${width}"${button}>
+    <div class="tm-card-text"><div class="tm-card-name">${agentBadge(m.agent)}<span class="tm-card-who">${escapeHtml(m.name)}</span>${m.task ? `<span class="tm-tnum">#${m.task}</span>` : ''}</div>
+    <div class="tm-card-doing">${doing}</div>${does}</div>${open && m.shown ? iconHtml(EYE_ICON, 'tm-card-eye') : ''}${m.state === MEMBER_STATE.working ? BAR_HTML : ''}</${tag}>`;
 }
 
 /** A fraction of the Map's size as CSS. @param {number} n */
@@ -125,11 +132,11 @@ const pct = n => `${n * 100}%`;
 const bracketHtml = (review, deeper) => `<div class="tm-bracket" style="left:${pct(review.left)};width:${pct(review.right - review.left)};top:calc(${pct(PLACE.row)} + ${CARD_HALF_PX}px);height:${BRACKET_PX + deeper * BRACKET_STEP_PX}px"></div>`;
 
 /** Your card. @param {import('./teammap.js').Point} at @param {string} youAsked what waits on you; empty when nothing does */
-const youCard = (at, youAsked) => `<div class="tm-node you st-${youAsked ? MEMBER_STATE.asking : MEMBER_STATE.waiting}" style="left:${pct(at[0])};top:${pct(at[1])};width:min(${CARD_MAX_PX}px, ${pct(PLACE.you * 2)})"><span class="tm-sq you">You</span><div class="tm-card-text"><div class="tm-card-name">You</div><div class="tm-card-doing">${escapeHtml(youAsked || 'Nothing needs you')}</div></div></div>`;
+const youCard = (at, youAsked) => `<div class="tm-node you st-${youAsked ? MEMBER_STATE.asking : MEMBER_STATE.waiting}" style="left:${pct(at[0])};top:${pct(at[1])};width:min(${CARD_MAX_PX}px, ${pct(PLACE.you * 2)})"><div class="tm-card-text"><div class="tm-card-name">You</div><div class="tm-card-doing">${escapeHtml(youAsked || 'Nothing needs you')}</div></div></div>`;
 
 /**
  * Draws the Map into `el`, and sends the messages that came since `seen` along their routes. Drawn again it's
- * patched, not replaced: the eye with the keyboard stays mounted (replaced between Space down and up, it would never
+ * patched, not replaced: the card with the keyboard stays mounted (replaced between Space down and up, it would never
  * be pressed), and the messages on their way, kept beside what's patched, go on.
  * @param {HTMLElement} el
  * @param {import('./teamstate.js').TeamRun} run

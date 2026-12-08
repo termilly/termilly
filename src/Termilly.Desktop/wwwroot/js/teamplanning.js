@@ -63,7 +63,7 @@ export function planningHtml(run, open, doing = '') {
 }
 
 /**
- * Opens one of the two, closing the other; null closes both. The terminal is the one its eye shows: shown for this, it
+ * Opens one of the two, closing the other; null closes both. The terminal is the one its card shows: shown for this, it
  * is hidden again after.
  * @param {TeamRun} run
  * @param {string | null} open

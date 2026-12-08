@@ -12,7 +12,7 @@ export const TEAM_LEAST = Object.freeze({ map: 200, tasks: 110, activity: 90, te
 /** What the asks over the Map keep while they give the parts under them room, in px. */
 const ASKS_LEAST = 110;
 /**
- * What keeps a part in reach, however short the page: the Map's top cards with their eyes, a terminal's title bar and a
+ * What keeps a part in reach, however short the page: the Map's top cards, a terminal's title bar and a
  * few lines, and an open Tasks or Activity its least, as a heading alone shows nothing of its list. Asks that give way
  * for these keep as much as the Map themselves.
  */

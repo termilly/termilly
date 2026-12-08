@@ -561,17 +561,17 @@ step('a member\'s eye shows its terminal on the page and hides it; unfolded in t
   await app.screenshot('members-in-sidebar');
 });
 
-step('Tab, Enter and Space work a member\'s eye, which keeps the keyboard as the Map is drawn again', async () => {
+step('Tab, Enter and Space work a member\'s card, which keeps the keyboard as the Map is drawn again', async () => {
   if (process.platform !== 'linux') return;
-  const focused = () => app.eval(t => ({ eye: t.$('.team-page .tm-node-eye:focus')?.dataset.member ?? null, pressed: t.$('.team-page .tm-node-eye:focus')?.getAttribute('aria-pressed') ?? null }));
-  await app.eval(t => t.$('.team-page .tm-node-eye').focus());
+  const focused = () => app.eval(t => ({ card: t.$('.team-page button.tm-node:focus')?.dataset.member ?? null, pressed: t.$('.team-page button.tm-node:focus')?.getAttribute('aria-pressed') ?? null }));
+  await app.eval(t => t.$('.team-page button.tm-node').focus());
   await app.press('Tab', 'shift+Tab');
-  assert.deepEqual(await focused(), { eye: 'orchestrator', pressed: 'false' });
+  assert.deepEqual(await focused(), { card: 'orchestrator', pressed: 'false' });
   await app.press('Return');
   await app.waitFor(`${PAGE} .tm-terms .pane`);
-  assert.deepEqual(await focused(), { eye: 'orchestrator', pressed: 'true' });
+  assert.deepEqual(await focused(), { card: 'orchestrator', pressed: 'true' });
   // Space held while the host sends the run anew (as HOST.teamRun does: another object, the same id): the mark on the
-  // Map's routes goes with the redraw; the eye and the terminals' place must not.
+  // Map's routes goes with the redraw; the card and the terminals' place must not.
   await app.press('down:space');
   await app.eval(async t => {
     t.$('.team-page .tm-routes').setAttribute('data-stale', '');
@@ -583,11 +583,11 @@ step('Tab, Enter and Space work a member\'s eye, which keeps the keyboard as the
     emit(EVENTS.teams, teams.runs[at]);
   });
   await app.waitFor(`${PAGE} .tm-routes[data-stale]`, { gone: true });
-  assert.deepEqual(await focused(), { eye: 'orchestrator', pressed: 'true' });
+  assert.deepEqual(await focused(), { card: 'orchestrator', pressed: 'true' });
   assert.equal(await app.eval(t => t.$('.team-page .tm-terms').keptSince), 'before', 'the place of the terminals was made anew');
   await app.press('up:space');
   await app.waitFor(`${PAGE} .tm-terms .pane`, { gone: true });
-  assert.deepEqual(await focused(), { eye: 'orchestrator', pressed: 'false' });
+  assert.deepEqual(await focused(), { card: 'orchestrator', pressed: 'false' });
 });
 
 step('Enter and Space fold and open Tasks and Activity', async () => {

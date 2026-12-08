@@ -151,7 +151,6 @@ body.detached-window > .team-page { position: static; border: 0; border-radius: 
 .menu-empty { max-width: 260px; padding: 8px 10px 10px; color: var(--faint); font-size: 12.5px; }
 
 /* You on the Map, as a square beside the members' agent badges (js/teamviews.js agentBadge). */
-.tm-sq.you { display: inline-grid; place-items: center; flex: none; width: 26px; height: 26px; border-radius: 8px; background: color-mix(in srgb, var(--attention) 16%, transparent); color: var(--attention); font: 700 9px var(--ui-font); }
 .tm-tnum { color: var(--accent); font: 700 11.5px var(--mono); }
 .tm-task-after { display: inline-flex; gap: 3px; align-items: center; color: var(--faint); font-size: 11px; }
 

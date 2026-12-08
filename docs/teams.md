@@ -22,8 +22,8 @@ workspace; a run gives it a goal and a git repository, in the workspace it's sta
   in one line (the Orchestrator's `summarize_goal`), the whole goal and the Orchestrator's terminal behind two links.
   While the plan waits for you it shows the goal and the approach in short, each with its whole text in a box. Then the
   page has the goal in one line with Show the plan, and the Map (members as cards, messages travelling between them) or
-  the Line (tasks moving through Planned, Building, In review, Ready to accept, Accepted). A member's card has an eye
-  that shows its terminal on the page or hides it. Under the Map is Tasks, a row per task with who has it and what it's
+  the Line (tasks moving through Planned, Building, In review, Ready to accept, Accepted). A click on a
+  member's card shows its terminal on the page or hides it. Under the Map is Tasks, a row per task with who has it and what it's
   at, and at the foot Activity, one line with the newest event that opens to the list. Both fold, and are resized by
   their edge (drag, Up and Down, double-click for the usual height); on a page too short for everything the Map gives
   way first. The bar has the run's whole title, Auto accept, Pause, Close for now, and a button that moves the page
