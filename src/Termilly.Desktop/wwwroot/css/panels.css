@@ -99,16 +99,9 @@ body:not([data-layout="minimal"]) .files-head + .files-bar { padding-top: 8px; }
 .clip-preview { margin: 2px 6px 6px 43px; }
 .clip-preview pre { max-height: 180px; margin: 0; padding: 6px 8px; overflow: auto; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); color: var(--text); font: 11.5px/1.45 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; -webkit-user-select: text; user-select: text; }
 .clip-cut { margin-top: 4px; color: var(--faint); font-size: 11px; }
-.clip-kind { display: grid; flex: none; place-items: center; width: 28px; height: 28px; border-radius: 7px; background: var(--hover); color: var(--muted); }
-.clip-kind svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1; }
-.k-command { color: var(--ok, #7ee787); }
-.k-path { color: #e6b450; }
-.k-url { color: #76e3ea; }
-.k-secret { color: var(--danger-text); }
-:root[data-theme="light"] .k-path { color: #a8741a; }
-:root[data-theme="light"] .k-url { color: #1b7c83; }
+.clip-kind { display: grid; flex: none; place-items: center; width: 28px; height: 28px; }
 .clip-body { display: flex; flex: 1; flex-direction: column; min-width: 0; }
-.clip-text { overflow: hidden; color: var(--text); font-size: var(--title-size); text-overflow: ellipsis; white-space: nowrap; }
+.clip-text { overflow: hidden; color: var(--text); font-size: var(--title-size); line-height: 16px; text-overflow: ellipsis; white-space: nowrap; }
 .clip-text.mono { font: 12px var(--mono); }
 .clip-meta { overflow: hidden; color: var(--faint); font-size: var(--detail-size); text-overflow: ellipsis; white-space: nowrap; }
 .clip-acts { display: none; flex: none; gap: 1px; }
@@ -124,7 +117,6 @@ body:not([data-layout="minimal"]) .files-head + .files-bar { padding-top: 8px; }
 .clip-pic:hover { border-color: var(--accent); }
 .clip-pic.pinned { border-color: var(--accent); }
 .clip-pic img { width: 100%; height: 100%; object-fit: cover; }
-.clip-pic svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1; }
 #clips-button.paused svg { opacity: .45; }
 
 /* ---- Settings › Phone (js/settings/phone.js): the setup page's QR code, and the pairing code to type ---- */
