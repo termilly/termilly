@@ -137,8 +137,8 @@ function tabRowHtml(tab, ws) {
   return `<button class="tab-row${focused ? ' focused' : ''}${isUnread(tab) ? ' unread' : ''}${env ? ' env' : ''}${tab.setAside ? ' hidden-tab' : ''}" data-tab="${escapeHtml(tab.id)}" title="${tab.setAside ? HIDDEN_TITLE : ''}${escapeHtml(tabTitle(tab))}${env ? ` · ${escapeHtml(env.label)}` : ''}"${env ? ` style="--env:${cssColor(env.color)}"` : ''}>
     ${tabBadgeHtml(tab)}<span class="name">${escapeHtml(shownName(tab))}</span>${markedList(tab) ? markHtml('data-note-tab', tab.id, tabHover(tab), tab.tasks) : ''}
     <span class="chips">${tabProjectHtml(tab)}${tab.tags.map(t => tagChipHtml(t, { mini: true })).join('')}${tab.tags.length > 1
-      ? `<span class="tag mini more-tags" data-more-tags title="Show all tags">+${tab.tags.length - 1}</span>` : ''}${activityHtml(activityOf(tab), MINI_ACTIVITY)}${tab.attention ? '<span class="attn"></span>' : ''}${costText(costOf(tab)) ? `<span class="cost-chip" title="${escapeHtml(costTitle(costOf(tab), tab))}">${escapeHtml(costText(costOf(tab)))}</span>` : ''}${runningSubagents(tab) ? `<span class="sub-badge" title="Subagents running">${runningSubagents(tab)} agent${runningSubagents(tab) === 1 ? '' : 's'}</span>` : ''}</span>
-    ${tab.setAside ? `<span class="tab-eye">${ICONS.setAside}</span>` : ''}${isAgentWorking(tab) ? `<span class="agent-stop" data-stop="${escapeHtml(tab.id)}" title="Stop the agent (Esc)" role="button"></span>` : ''}
+      ? `<span class="tag mini more-tags" data-more-tags title="Show all tags">+${tab.tags.length - 1}</span>` : ''}${costText(costOf(tab)) ? `<span class="cost-chip" title="${escapeHtml(costTitle(costOf(tab), tab))}">${escapeHtml(costText(costOf(tab)))}</span>` : ''}${runningSubagents(tab) ? `<span class="sub-badge" title="Subagents running">${runningSubagents(tab)} agent${runningSubagents(tab) === 1 ? '' : 's'}</span>` : ''}${tab.attention ? '<span class="attn"></span>' : ''}${activityHtml(activityOf(tab), MINI_ACTIVITY)}</span>
+    ${isAgentWorking(tab) ? `<span class="agent-stop" data-stop="${escapeHtml(tab.id)}" title="Stop the agent (Esc)" role="button"></span>` : ''}${tab.setAside ? `<span class="tab-eye">${ICONS.setAside}</span>` : ''}
   </button>${showsLine(tab) ? `<div class="agent-line ${escapeHtml(/** @type {AgentInfo} */ (tab.agent).state)}" data-tab="${escapeHtml(tab.id)}" title="${escapeHtml(/** @type {AgentInfo} */ (tab.agent).line)}">${escapeHtml(/** @type {AgentInfo} */ (tab.agent).line)}</div>` : ''}${subagentRowsHtml(tab)}${taskRowsHtml(tab)}`;
 }
 
@@ -241,9 +241,9 @@ function workspaceHtml(ws, i) {
         <button class="ws-chev" data-collapse="${escapeHtml(ws.id)}" title="${open ? 'Hide tabs' : 'Show tabs'}" tabindex="-1">${CHEVRON}</button>
         <span class="ws-dot" style="background:${cssColor(ws.color)}"></span>
         <span class="ws-name">${escapeHtml(ws.name)}</span>${isMarked(workspaceList(ws)) ? markHtml('data-note-ws', ws.id, workspaceHover(ws), ws.tasks) : ''}
-        ${!open ? wsActivityHtml(ws) : ''}${!open && hasAttention(ws) ? '<span class="attn"></span>' : ''}${waiting ? countCircleHtml(COUNT_KIND.needs, waiting, `${waiting} in its team runs need${waiting === 1 ? 's' : ''} you`) : ''}
-        ${costMode() === costDisplay.cost && workspaceCost(ws) >= 0.005 ? `<span class="ws-cost" title="What this workspace’s agents have cost so far">${dollars(workspaceCost(ws))}</span>` : ''}
-        <button class="ws-new" data-new-in="${escapeHtml(ws.id)}" title="New terminal, agent or team run here" tabindex="-1">${ROW_PLUS}</button>
+        <span class="ws-end">${costMode() === costDisplay.cost && workspaceCost(ws) >= 0.005 ? `<span class="ws-cost" title="What this workspace’s agents have cost so far">${dollars(workspaceCost(ws))}</span>` : ''}
+        ${!open && hasAttention(ws) ? '<span class="attn"></span>' : ''}${!open ? wsActivityHtml(ws) : ''}${waiting ? countCircleHtml(COUNT_KIND.needs, waiting, `${waiting} in its team runs need${waiting === 1 ? 's' : ''} you`) : ''}
+        <button class="ws-new" data-new-in="${escapeHtml(ws.id)}" title="New terminal, agent or team run here" tabindex="-1">${ROW_PLUS}</button></span>
       </div>
       ${open ? `<div class="tab-tree">${treeHtml(ws, tabs)}${runRowsHtml(ws)}</div>` : ''}
     </div>`;

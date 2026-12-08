@@ -1,32 +1,49 @@
 /* ---- Where you are in the sidebar (Settings › Appearance › Layout, js/workspacelook.js): the terminal or team run in
-   front is marked in one of four ways, and its workspace is bold. With that row out of sight (the workspace folded, or
-   with nothing in front) the workspace's own row has the mark. ---- */
+   front is marked in one of four ways (data-sidebar-mark), and its workspace is bold, with the same mark softer or its
+   name in the accent colour (data-workspace-mark). With that row out of sight (the workspace folded, or with nothing in
+   front) the workspace's own row has the whole mark. ---- */
 .ws-row.active { color: var(--text-strong); font-weight: 600; }
 .tab-row.focused { color: var(--text-strong); }
+:root[data-workspace-mark="name"] .ws-row.active :is(.ws-name, .mc-name) { color: var(--accent); }
 
 /* Terminal and Block: the accent's background. */
 :root:is([data-sidebar-mark="terminal"], [data-sidebar-mark="block"]) :is(.tab-row.focused, .ws-item:not(:has(.tab-row.focused)) > .ws-row.active) { background: var(--accent-fill); }
+:root[data-workspace-mark="soft"][data-sidebar-mark="terminal"] .ws-item:has(.tab-row.focused) > .ws-row.active { background: color-mix(in srgb, var(--accent-fill) 45%, transparent); }
 
-/* Block: the open workspace and what's in it, on one soft background. */
-:root[data-sidebar-mark="block"] .ws-item:has(> .ws-row.active.open) { margin-bottom: 4px; padding-bottom: 4px; border-radius: 8px; background: color-mix(in srgb, var(--hover) 65%, transparent); }
-:root[data-sidebar-mark="block"] .ws-item > .ws-row.active + .tab-tree { margin-right: 4px; margin-bottom: 0; }
+/* Block: the open workspace and what's in it, on one soft background. Its rows reach the block's right side, with no
+   round corners there. */
+:root[data-sidebar-mark="block"] .ws-item:has(> .ws-row.active.open) { overflow: hidden; margin-bottom: 4px; padding-bottom: 4px; border-radius: 8px; background: color-mix(in srgb, var(--hover) 65%, transparent); }
+:root[data-sidebar-mark="block"] .ws-item > .ws-row.active + .tab-tree { margin-bottom: 0; }
+:root[data-sidebar-mark="block"] .ws-item:has(> .ws-row.active.open) :is(.ws-row, .tab-row, .sub-row) { border-top-right-radius: 0; border-bottom-right-radius: 0; outline-offset: -2px; }
+:root[data-workspace-mark="soft"][data-sidebar-mark="block"] .ws-item:has(.tab-row.focused) > .ws-row.active { background: var(--hover); }
 
-/* Full row: from edge to edge of the list, with an accent bar at the sidebar's edge. --in: how far in the row starts,
-   the list's 6px, a computer's 13px and the tree's 26px. The mark is ::after, as a production row's line is ::before. */
+/* Full row: from edge to edge of the list, with an accent bar at the sidebar's edge; a row pointed at is as wide, with no
+   bar. --in: how far in the row starts, the list's 6px, a computer's 13px, the tree's 26px, a team run's 20px
+   and a subagent's 31px. The
+   mark is ::after, as a production row's line is ::before. */
 :root[data-sidebar-mark="row"] .side-list { --pc: 0px; isolation: isolate; }
 :root[data-sidebar-mark="row"] .mc-tree { --pc: 13px; }
-:root[data-sidebar-mark="row"] .side-list .ws-row { --in: calc(6px + var(--pc)); }
-:root[data-sidebar-mark="row"] .side-list .tab-row { --in: calc(32px + var(--pc)); }
-:root[data-sidebar-mark="row"] .side-list :is(.tab-row.focused, .ws-item:not(:has(.tab-row.focused)) > .ws-row.active) { position: relative; overflow: visible; background: none; }
-:root[data-sidebar-mark="row"] .side-list :is(.tab-row.focused, .ws-item:not(:has(.tab-row.focused)) > .ws-row.active)::after {
-  content: ""; position: absolute; inset: 0 -6px 0 calc(-1 * var(--in)); z-index: -1; background: var(--hover); box-shadow: inset 2px 0 0 var(--accent);
+:root[data-sidebar-mark="row"] .side-list :is(.ws-row, .mc-add) { --in: calc(6px + var(--pc)); }
+:root[data-sidebar-mark="row"] .side-list .tab-tree .tab-row { --in: calc(32px + var(--pc)); }
+:root[data-sidebar-mark="row"] .side-list .run-members .tab-row { --in: calc(52px + var(--pc)); }
+:root[data-sidebar-mark="row"] .side-list .sub-row { --in: calc(63px + var(--pc)); }
+:root[data-sidebar-mark="row"] .side-list :is(.tab-row:is(.focused, :hover), .ws-row:is(.active, :hover), .sub-row:hover) { position: relative; overflow: visible; background: none; }
+:root[data-sidebar-mark="row"] .side-list :is(.tab-row:is(.focused, :hover), .ws-row:hover, .sub-row:hover, .ws-item:not(:has(.tab-row.focused)) > .ws-row.active)::after {
+  content: ""; position: absolute; inset: 0 -6px 0 calc(-1 * var(--in)); z-index: -1; background: var(--hover);
 }
+:root[data-sidebar-mark="row"] .side-list :is(.tab-row.focused, .ws-item:not(:has(.tab-row.focused)) > .ws-row.active)::after { box-shadow: inset 2px 0 0 var(--accent); }
+:root[data-workspace-mark="soft"][data-sidebar-mark="row"] .side-list .ws-item:has(.tab-row.focused) > .ws-row.active::after {
+  content: ""; position: absolute; inset: 0 -6px 0 calc(-1 * var(--in)); z-index: -1; background: color-mix(in srgb, var(--hover) 50%, transparent); box-shadow: inset 2px 0 0 color-mix(in srgb, var(--accent) 45%, transparent);
+}
+:root[data-workspace-mark="soft"][data-sidebar-mark="row"] .side-list .ws-item:has(.tab-row.focused) > .ws-row.active:hover::after { background: var(--hover); }
 /* The collapsed sidebar's popup has no edge to reach. */
 :root[data-sidebar-mark="row"] .ws-flyout .tab-row.focused { background: var(--hover); }
 
 /* Bar: no background, a short accent bar before the name. */
 :root[data-sidebar-mark="bar"] .tab-row.focused { font-weight: 600; }
-:root[data-sidebar-mark="bar"] :is(.tab-row.focused, .ws-item:not(:has(.tab-row.focused)) > .ws-row.active) { position: relative; overflow: visible; }
-:root[data-sidebar-mark="bar"] :is(.tab-row.focused, .ws-item:not(:has(.tab-row.focused)) > .ws-row.active)::after {
+:root[data-sidebar-mark="bar"] :is(.tab-row.focused, .ws-row.active) { position: relative; overflow: visible; }
+:root[data-sidebar-mark="bar"] :is(.tab-row.focused, .ws-item:not(:has(.tab-row.focused)) > .ws-row.active)::after,
+:root[data-workspace-mark="soft"][data-sidebar-mark="bar"] .ws-row.active::after {
   content: ""; position: absolute; top: 5px; bottom: 5px; left: -3px; width: 2px; border-radius: 1px; background: var(--accent);
 }
+:root[data-workspace-mark="soft"][data-sidebar-mark="bar"] .ws-item:has(.tab-row.focused) > .ws-row.active::after { background: color-mix(in srgb, var(--accent) 45%, transparent); }

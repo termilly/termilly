@@ -122,7 +122,7 @@ body[data-sidebar="rail"] .side-rail { opacity: 1; pointer-events: auto; }
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 3px 8px 3px 4px; /* 24px with the 18px chevron, as a terminal's row */
+  padding: 3px 6px 3px 4px; /* 24px with the 18px chevron, as a terminal's row */
   border-radius: 8px;
   color: var(--muted);
   font-size: 13px;
@@ -131,6 +131,11 @@ body[data-sidebar="rail"] .side-rail { opacity: 1; pointer-events: auto; }
   transition: background 0.12s, color 0.12s;
 }
 .ws-row:hover { background: var(--hover); color: var(--text); }
+/* What stands at a row's right: the icons of workspaces and terminals are in one line, each in the middle of 17px. */
+.ws-end { display: flex; flex: none; align-items: center; gap: 4px; margin-left: auto; }
+:is(.ws-row, .tab-row) .activity.mini { margin: 0 4px; }
+:is(.ws-row, .tab-row) .activity.done.mini { margin: 0 6px 0 4px; } /* narrower than the others, and drawn turned */
+:is(.ws-row, .tab-row) .attn { margin: 0 5px 0 6px; }
 .ws-chev { display: grid; flex: none; place-items: center; width: 18px; height: 18px; border-radius: 5px; color: var(--faint); transition: transform 0.15s; }
 .ws-chev:hover { background: var(--hover); color: var(--text); }
 .ws-chev svg { width: 11px; height: 11px; stroke-width: 1.7; }

@@ -28,3 +28,19 @@ test('Settings offers every highlight, and each has its look', () => {
   assert.deepEqual([...offered.matchAll(/data-value="([a-z]+)"/g)].map(m => m[1]), [...SETTING_VALUES.sidebarMark.all]);
   for (const mark of SETTING_VALUES.sidebarMark.all) assert.ok(css.includes(`[data-sidebar-mark="${mark}"]`), mark);
 });
+
+test('the open workspace has the softer mark until its name is picked, which shows at once', () => {
+  const { dataset } = globalThis.document.documentElement;
+  assert.equal(dataset.workspaceMark, 'soft');
+  for (const mark of SETTING_VALUES.workspaceMark.all) {
+    state.settings.interface = { ...state.settings.interface, workspaceMark: mark };
+    emit(EVENTS.settings);
+    assert.equal(dataset.workspaceMark, mark);
+  }
+});
+
+test('Settings offers both workspace highlights, and each has its look', () => {
+  const offered = LAYOUT.html().split('data-setting="interface.workspaceMark"')[1].split('</span>')[0];
+  assert.deepEqual([...offered.matchAll(/data-value="([a-z]+)"/g)].map(m => m[1]), [...SETTING_VALUES.workspaceMark.all]);
+  for (const mark of SETTING_VALUES.workspaceMark.all) assert.ok(css.includes(`[data-workspace-mark="${mark}"]`), mark);
+});

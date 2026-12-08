@@ -1,6 +1,7 @@
 // How workspaces look (Settings › Appearance › Layout, js/workspacelook.js): their colour (the sidebar's dots, the
 // title bar's, the collapsed sidebar's tiles, the swatches in menus, the Minimal dock's dot) and the sidebar's tree
-// lines, each switched off and on with its switch in Settings, and the four ways the sidebar marks where you are. Run with: npm run e2e (on Linux, under Xvfb).
+// lines, each switched off and on with its switch in Settings, and how the sidebar marks the open terminal and its workspace.
+// Run with: npm run e2e (on Linux, under Xvfb).
 // Covers: js/workspacelook.js js/sidebar.js js/workspaces.js css/sidebar.css css/sidebarmark.css
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
@@ -121,18 +122,33 @@ const marks = () => app.eval(t => {
   return { terminal: look(t.$('#sidebar .tab-row.focused')), workspace: look(row), block: look(row.parentElement).filled };
 });
 
-step('Highlight marks the terminal in four ways, and its workspace once folded', async () => {
+/** Picks a choice in Settings › Appearance › Layout by its name, then closes Settings. @param {string} key @param {string} name */
+const choose = (key, name) => app.eval(async (t, key, name) => {
+  (await t.import('settings.js')).openSettings('appearance-layout');
+  t.$$(`[data-setting="interface.${key}"] button`).find(b => b.textContent.trim() === name).click();
+  (await t.import('settings/page.js')).closeSettings();
+  await new Promise(r => setTimeout(r, 300));
+}, key, name);
+
+/** The colours of the open terminal's mark and its workspace's, and whether the workspace's name is in a colour of its own. */
+const colours = () => app.eval(t => {
+  const row = t.$('#sidebar .ws-row.active');
+  const view = row.ownerDocument.defaultView;
+  const paint = el => [view.getComputedStyle(el).backgroundColor, view.getComputedStyle(el, '::after').backgroundColor].join();
+  return { same: paint(t.$('#sidebar .tab-row.focused')) === paint(row), named: view.getComputedStyle(row.querySelector('.ws-name')).color !== view.getComputedStyle(row).color };
+});
+
+step('Highlight marks the terminal in four ways, and its workspace softer, by name, or whole once folded', async () => {
   const none = { filled: false, after: false };
   for (const [name, mark, block] of /** @type {const} */ ([['Full row', { filled: false, after: true }, false], ['Block', { filled: true, after: false }, true],
     ['Bar', { filled: false, after: true }, false], ['Terminal', { filled: true, after: false }, false]])) {
-    await app.eval(async (t, name) => {
-      (await t.import('settings.js')).openSettings('appearance-layout');
-      const choice = t.$$('[data-setting="interface.sidebarMark"] button').find(b => b.textContent.trim() === name);
-      choice.click();
-      (await t.import('settings/page.js')).closeSettings();
-      await new Promise(r => setTimeout(r, 300));
-    }, name);
+    await choose('sidebarMark', name);
+    await choose('workspaceMark', 'Softer mark');
+    assert.deepEqual(await marks(), { terminal: mark, workspace: mark, block }, `${name}, softer`);
+    assert.deepEqual(await colours(), { same: false, named: false }, `${name}, softer`);
+    await choose('workspaceMark', 'Coloured name');
     assert.deepEqual(await marks(), { terminal: mark, workspace: none, block }, name);
+    assert.equal((await colours()).named, true, name);
     await app.screenshot(`highlight-${name.replace(' ', '-')}`);
     const fold = () => app.eval(async t => {
       t.$('#sidebar .ws-row.active .ws-chev').click();

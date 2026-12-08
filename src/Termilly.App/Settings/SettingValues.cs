@@ -98,6 +98,18 @@ internal static partial class SettingValues
     }
 
     /// <summary>
+    /// How the sidebar marks the open workspace while the terminal you're in shows under it (css/sidebarmark.css): the
+    /// terminal's own mark (<see cref="SidebarMark"/>) but softer, or only its name in the accent colour.
+    /// </summary>
+    public static class WorkspaceMark
+    {
+        public const string Soft = "soft";
+        public const string Name = "name";
+        public const string Default = Soft;
+        public static readonly IReadOnlyList<string> All = [Soft, Name];
+    }
+
+    /// <summary>
     /// How a menu that picks one of several (a dropdown, the workspace list) marks the one chosen: a tick beside it, or a
     /// soft or solid accent background on it.
     /// </summary>

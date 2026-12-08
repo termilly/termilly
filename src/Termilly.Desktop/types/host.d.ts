@@ -119,6 +119,8 @@ interface InterfaceSettings {
   treeLines: boolean;
   /** How the sidebar marks the terminal you're in (). */
   sidebarMark: string;
+  /** How the sidebar marks the open workspace (). */
+  workspaceMark: string;
   /** How menus that pick one of several mark the chosen one (). */
   menuPick: string;
   /** The app's font; null: the system's. */

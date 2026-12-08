@@ -127,6 +127,8 @@ internal sealed record InterfaceSettings
     public bool TreeLines { get; init; } = true;
     /// <summary>How the sidebar marks the terminal you're in (<see cref="SettingValues.SidebarMark"/>).</summary>
     public string SidebarMark { get; init; } = SettingValues.SidebarMark.Default;
+    /// <summary>How the sidebar marks the open workspace (<see cref="SettingValues.WorkspaceMark"/>).</summary>
+    public string WorkspaceMark { get; init; } = SettingValues.WorkspaceMark.Default;
     /// <summary>How menus that pick one of several mark the chosen one (<see cref="SettingValues.MenuPick"/>).</summary>
     public string MenuPick { get; init; } = SettingValues.MenuPick.Default;
     /// <summary>The app's font; null: the system's.</summary>
@@ -182,6 +184,7 @@ internal sealed record InterfaceSettings
         TabMark = SettingChecks.OneOf(TabMark, SettingValues.TabMark.All, SettingValues.TabMark.Default),
         FileIcons = SettingChecks.OneOf(FileIcons, SettingValues.FileIcons.All, SettingValues.FileIcons.Default),
         SidebarMark = SettingChecks.OneOf(SidebarMark, SettingValues.SidebarMark.All, SettingValues.SidebarMark.Default),
+        WorkspaceMark = SettingChecks.OneOf(WorkspaceMark, SettingValues.WorkspaceMark.All, SettingValues.WorkspaceMark.Default),
         MenuPick = SettingChecks.OneOf(MenuPick, SettingValues.MenuPick.All, SettingValues.MenuPick.Default),
         MinimizeTo = SettingChecks.OneOf(MinimizeTo, SettingValues.MinimizeTo.All, SettingValues.MinimizeTo.Default),
         CloseAction = SettingChecks.OneOf(CloseAction, SettingValues.CloseAction.All, SettingValues.CloseAction.Default),

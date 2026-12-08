@@ -115,15 +115,13 @@ body.detached-window > .team-page { position: static; border: 0; border-radius: 
 .run-member .activity.spin { --c: var(--team); }
 .run-member.st-waiting { opacity: .6; }
 .run-member.st-waiting:hover { opacity: 1; }
-.ws-row > .tm-need { margin-left: auto; }
-.ws-row > .tm-need ~ .ws-cost { margin-left: 0; }
-/* A workspace's +: a terminal, an agent or a team run made there (js/newmenu.js), in place of its count on hover. */
+/* A workspace's +: a terminal, an agent or a team run made there (js/newmenu.js), in place of its icons on hover. */
 /* No padding of its own: a button's default one left the icon less room than it needs, and pushed it to the right. */
-.ws-new { display: none; flex: none; place-items: center; width: 17px; height: 17px; margin-left: auto; padding: 0; border-radius: 5px; color: var(--muted); }
+.ws-new { display: none; flex: none; place-items: center; width: 17px; height: 17px; padding: 0; border-radius: 5px; color: var(--muted); }
 .ws-new svg { display: block; width: 13px; height: 13px; }
 .ws-new:hover, .ws-new.open { background: var(--hover); color: var(--text); }
 .ws-row:hover .ws-new, .ws-new.open { display: grid; }
-.ws-row > .tm-need ~ .ws-new { margin-left: 0; }
+:is(.ws-row:hover .ws-end, .ws-end:has(> .ws-new.open)) > :not(.ws-new, .ws-cost) { display: none; }
 
 /* The + menu (js/newmenu.js): a find box over one list, each row on one line. Its number shows at rest, and its whole
    shortcut on the picked row. */

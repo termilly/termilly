@@ -10,7 +10,7 @@ import { SETTING_VALUES } from '../constants.js';
 import { LAYOUT_SETTING } from '../panebar.js';
 
 /** The choices of the settings used here (C#'s SettingValues). */
-const { layout, paneNames, menuPick, tabMark, minimalButtons, fileIcons, sidebarMark } = SETTING_VALUES;
+const { layout, paneNames, menuPick, tabMark, minimalButtons, fileIcons, sidebarMark, workspaceMark } = SETTING_VALUES;
 
 /** Linux, not macOS (the same build, and the same page's 'linux'). */
 const onLinux = sys.name === SYSTEM_NAME.linux && !/Mac/.test(navigator.platform);
@@ -33,7 +33,9 @@ const LAYOUT = {
       row('Colour dots', 'Each workspace’s colour, in the sidebar, menus and dock.', toggle('interface.workspaceDots'), { keywords: 'workspace color colour dot square sidebar dock minimal' })
       + row('Tree lines', 'The line in the sidebar from a workspace to its terminals.', toggle('interface.treeLines'), { keywords: 'workspace tree line vertical sidebar terminals' })
       + row('Highlight', 'How the sidebar marks the terminal you’re in.',
-        seg('interface.sidebarMark', [[sidebarMark.terminal, 'Terminal'], [sidebarMark.row, 'Full row'], [sidebarMark.block, 'Block'], [sidebarMark.bar, 'Bar']]), { keywords: 'workspace terminal active selected current focused highlight accent background sidebar bar block row' }))
+        seg('interface.sidebarMark', [[sidebarMark.terminal, 'Terminal'], [sidebarMark.row, 'Full row'], [sidebarMark.block, 'Block'], [sidebarMark.bar, 'Bar']]), { keywords: 'workspace terminal active selected current focused highlight accent background sidebar bar block row' })
+      + row('Workspace highlight', 'How the sidebar marks the open workspace.',
+        seg('interface.workspaceMark', [[workspaceMark.soft, 'Softer mark'], [workspaceMark.name, 'Coloured name']]), { keywords: 'workspace active selected current open highlight accent soft name color colour sidebar' }))
     + group('Files',
       row('File icons', 'Quiet: grey, with text files in the accent colour.',
         seg('interface.fileIcons', [[fileIcons.line, 'Line'], [fileIcons.quiet, 'Quiet']]), { keywords: 'file folder icons colour color grey gray quiet line files panel' }))

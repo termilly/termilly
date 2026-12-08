@@ -11,9 +11,11 @@
 .agent-line.working { color: color-mix(in srgb, var(--accent) 55%, var(--muted)); }
 .agent-line.needs-input { color: var(--attention); }
 .agent-line.error { color: var(--danger, #ff7b72); }
-.agent-stop { display: none; flex: none; width: 16px; height: 16px; margin-left: 4px; border-radius: 4px; background: color-mix(in srgb, var(--danger, #ff7b72) 18%, transparent); position: relative; }
+.agent-stop { display: none; flex: none; width: 16px; height: 16px; border-radius: 4px; background: color-mix(in srgb, var(--danger, #ff7b72) 18%, transparent); position: relative; }
 .agent-stop::after { content: ''; position: absolute; inset: 5px; border-radius: 1px; background: var(--danger, #ff7b72); }
+/* In place of the ring that says it works, so the row's end stays still. */
 .tab-row:hover .agent-stop { display: inline-block; }
+.tab-row:hover:has(> .agent-stop) .activity.spin { display: none; }
 .agent-stop:hover { background: color-mix(in srgb, var(--danger, #ff7b72) 35%, transparent); }
 /* A quiet square like the other buttons, tinted red; solid red when pointed at (research/mockups/terminal-titlebar-stop A). */
 .pane-btn.agent-stop-btn { background: color-mix(in srgb, var(--danger) 14%, transparent); color: var(--danger-text); opacity: 1; }
@@ -44,7 +46,7 @@
 /* Agent cost (js/cost.js). */
 .cost-chip { padding: 0 4px; border-radius: 4px; color: var(--muted); font-size: 10.5px; font-variant-numeric: tabular-nums; }
 .tab-row:hover .cost-chip, .tab-row.focused .cost-chip { color: var(--text); }
-.ws-cost { margin-left: auto; margin-right: 6px; color: var(--muted); font-size: 10.5px; font-variant-numeric: tabular-nums; }
+.ws-cost { color: var(--muted); font-size: 10.5px; font-variant-numeric: tabular-nums; }
 .sub-cost { flex: none; color: var(--muted); font-size: 10.5px; font-variant-numeric: tabular-nums; }
 .cu-cost { margin-right: 6px; color: var(--ok, #7ee787); font-weight: 600; font-variant-numeric: tabular-nums; }
 .cu-cost-rows { border-top: 1px solid var(--border); }

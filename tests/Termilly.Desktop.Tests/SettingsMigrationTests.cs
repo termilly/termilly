@@ -199,6 +199,15 @@ public sealed class SettingsMigrationTests : IDisposable
     }
 
     [Theory]
+    [InlineData("""{ }""", SettingValues.WorkspaceMark.Soft)]
+    [InlineData("""{ "workspaceMark": "name" }""", SettingValues.WorkspaceMark.Name)]
+    [InlineData("""{ "workspaceMark": "loud" }""", SettingValues.WorkspaceMark.Soft)]
+    public void The_open_workspace_has_the_softer_mark_unless_its_name_is_picked(string saved, string mark)
+    {
+        Assert.Equal(mark, new AppSettings().WithGroup("interface", JsonElement.Parse(saved)).Interface.WorkspaceMark);
+    }
+
+    [Theory]
     [InlineData("""{ }""", SettingValues.SidebarMark.Terminal)]
     [InlineData("""{ "sidebarMark": "block" }""", SettingValues.SidebarMark.Block)]
     [InlineData("""{ "sidebarMark": "loud" }""", SettingValues.SidebarMark.Terminal)]

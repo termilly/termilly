@@ -701,6 +701,12 @@ export const SETTING_VALUES = Object.freeze({
     default: 'terminal',
     all: Object.freeze(['terminal', 'row', 'block', 'bar']),
   }),
+  workspaceMark: Object.freeze({
+    soft: 'soft',
+    name: 'name',
+    default: 'soft',
+    all: Object.freeze(['soft', 'name']),
+  }),
   menuPick: Object.freeze({
     check: 'check',
     soft: 'soft',

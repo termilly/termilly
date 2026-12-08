@@ -18,6 +18,7 @@ function apply() {
   document.documentElement.classList.toggle(NO_DOTS, !showsWorkspaceDots());
   document.documentElement.classList.toggle(NO_LINES, state.settings.interface.treeLines === false);
   document.documentElement.dataset.sidebarMark = state.settings.interface.sidebarMark ?? SETTING_VALUES.sidebarMark.default;
+  document.documentElement.dataset.workspaceMark = state.settings.interface.workspaceMark ?? SETTING_VALUES.workspaceMark.default;
 }
 
 apply();
