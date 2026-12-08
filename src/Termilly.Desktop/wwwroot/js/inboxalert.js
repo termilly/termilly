@@ -11,7 +11,7 @@ import { allNotes, watchNotes, teamAsks, questionUnread, button } from './inbox.
 import { statusDot } from './inboxrows.js';
 import { questionDot } from './questioncards.js';
 import { STATUS } from './inboxhistory.js';
-import { whoOf, teamAskKey } from './teamevents.js';
+import { whoOf, teamAskKey, askRowKey } from './teamevents.js';
 import { nameOf } from './teamviews.js';
 import { DOT } from './inboxgroups.js';
 import { ALERTS, balloons, finishedAt, finishedBalloon } from './inboxballoon.js';
@@ -19,6 +19,7 @@ import { runById } from './teamstate.js';
 import { toggleInbox, watchInboxOpen, inboxShown } from './inboxpanel.js';
 import { flash } from './arrived.js';
 import { OPEN_SETTING } from './inboxautoopen.js';
+import { TEAM_INBOX } from './constants.js';
 import { isMinimal } from './panebar.js';
 import { byId, WORKSPACE_ID } from './dom.js';
 import { escapeHtml, tabBadgeHtml, cssColor, ICONS } from './ui.js';
@@ -68,6 +69,8 @@ let known = new Set(items().map(i => i.key));
 /** The notification peeking now, and when its peek goes. */
 let peeking = /** @type {Item | null} */ (null);
 let peekTimer = 0;
+/** Notices held back until their run's new state brings the row, by its key: only then is the balloon's one known. @type {Map<string, () => void>} */
+const held = new Map();
 
 /** Whether the tab shows: Minimal, the center closed, and something in it. */
 const edgeWanted = () => isMinimal() && !inboxShown() && items().length > 0;
@@ -137,12 +140,53 @@ function announce(fresh) {
   if (finished) showPeek(finished);
 }
 
+/**
+ * Gives a run's new ask's notice unless its balloon says it. The host tells of the ask before the run's new state, so
+ * where a balloon may come, the notice waits for that state.
+ * @param {string} run
+ * @param {{ id: string, kind: string, at: string }} ask
+ * @param {() => void} notice
+ */
+export function noticeUnlessBalloon(run, ask, notice) {
+  // None for one from before the start (passed to you only now); with the center's switch on, what alerts opens the
+  // center instead.
+  const mayBalloon = isMinimal() && !inboxShown() && Date.parse(ask.at) >= startedAt && (ask.kind === TEAM_INBOX.goal || !getSetting(OPEN_SETTING));
+  if (mayBalloon) held.set(askRowKey(run, ask), notice);
+  else notice();
+}
+
+/**
+ * The rows held notices wait for have come: each is given, unless the balloon shows it.
+ * @param {boolean} onScreen the center was open already, showing them all
+ */
+function giveHeld(onScreen) {
+  for (const [key, notice] of held) {
+    if (!known.has(key)) continue;
+    held.delete(key);
+    if (peeking?.key !== key && !onScreen) notice();
+  }
+}
+
+/**
+ * Shows the balloon of something still waiting once more, as nobody answered it. The button doesn't flash and the center
+ * doesn't open for it.
+ * @param {string} key
+ */
+export function balloonAgain(key) {
+  if (!isMinimal() || inboxShown()) return;
+  const item = items().find(i => i.key === key);
+  if (item) showPeek(item);
+}
+
 watchNotes(() => {
   const all = items();
   const fresh = all.filter(i => !known.has(i.key));
   known = new Set(all.map(i => i.key));
   drawEdge();
-  if (!inboxShown()) announce(fresh);
+  // Asked first: what comes in may itself open the center.
+  const onScreen = inboxShown();
+  if (!onScreen) announce(fresh);
+  giveHeld(onScreen);
 });
 watchInboxOpen(drawEdge);
 on(EVENTS.settings, drawEdge);
