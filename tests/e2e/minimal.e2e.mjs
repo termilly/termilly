@@ -1,12 +1,27 @@
 // Minimal layout, end to end: the strip and dock take over from the title bar and sidebar and give them back, the dock
 // hides to a line and comes back at its edge, its workspace button lists the workspaces, it moves to another edge from
-// its menu, and a terminal's name shows on a line or on a bar near its top, whose right-click picks its parts.
+// its menu, and a terminal's name shows on a line or on a bar near its top, whose right-click picks its parts. A
+// button's right-click in the dock pins it to the Quick bar, whose copy works with the dock hidden, and moves the
+// buttons into the strip.
 // Run with: npm run e2e (on Linux, under Xvfb; see tests/e2e/harness.mjs).
 // Covers: js/minimal*.js js/dock*.js js/layouts.js css/minimal.css
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { startApp } from './harness.mjs';
 import { until, skipTour } from './gitsteps.mjs';
+import { PIN, UNPIN, IN_STRIP, IN_DOCK, PLACES, rightClick, menuLabels, menuCount, pick, quickNames } from './buttonmenu.mjs';
+
+/** The button these tests pin (its menu opens at once), its name and its copy on the Quick bar. */
+const ACTIONS = '#actions-button';
+const ACTIONS_NAME = 'Actions';
+const ACTIONS_COPY = `#title-quick-bar .qb-btn[title="${ACTIONS_NAME}"]`;
+/** The dock's edges, as its menu names them; the first is where it starts. */
+const EDGES = ['Top', 'Bottom', 'Left', 'Right'];
+/** What a button's right-click in the dock offers after Pin or Unpin. */
+const DOCK_ROWS = [...PLACES, ...EDGES, 'Hide when not in use'];
+/** Longer than the dock waits before hiding, and than its slide (ms). */
+const HIDDEN_AFTER_MS = 1200;
+const SLID_MS = 400;
 
 /** Files every Linux has, opened in the file preview: enough tabs for its strip to overflow. */
 const PREVIEW_FILES = ['hosts', 'hostname', 'os-release', 'passwd', 'group', 'fstab', 'shells', 'profile', 'environment', 'issue', 'protocols', 'services'].map(name => `/etc/${name}`);
@@ -186,6 +201,111 @@ step('the hidden dock comes back at its edge and lists the workspaces', async ()
   await pause(300);
   await app.screenshot('03-dock-workspaces');
   await app.key('.context-menu', 'Escape');
+});
+
+const isTucked = () => app.eval(() => globalThis.document.getElementById('dock').classList.contains('tucked'));
+/** Takes the pointer away to the window's middle, and waits as long as the dock takes to hide. */
+const leaveDock = async () => {
+  const middle = await app.eval(() => ({ x: globalThis.innerWidth / 2, y: globalThis.innerHeight / 2 }));
+  await pointTo(middle.x, middle.y);
+  await pause(HIDDEN_AFTER_MS);
+  await pointTo(middle.x, middle.y + 20);
+};
+const tuck = async () => {
+  await leaveDock();
+  await app.waitFor('#dock.tucked');
+};
+/** Brings the hidden dock back from the edge it's on. */
+const wake = async () => {
+  const at = await app.eval(() => {
+    const dock = globalThis.document.getElementById('dock');
+    const box = dock.getBoundingClientRect();
+    const x = box.left + box.width / 2;
+    const y = box.top + box.height / 2;
+    return { top: { x, y: 4 }, bottom: { x, y: globalThis.innerHeight - 4 }, left: { x: 4, y }, right: { x: globalThis.innerWidth - 4, y } }[dock.dataset.side];
+  });
+  await pointTo(at.x, at.y);
+  await app.waitFor('#dock:not(.tucked)');
+  await pause(SLID_MS);
+};
+
+step('a right-click on a button in the dock opens one menu with all its rows, and pins it', async () => {
+  const before = await quickNames(app);
+  await wake();
+  await rightClick(app, ACTIONS);
+  assert.equal(await menuCount(app), 1, 'one menu');
+  assert.deepEqual(await menuLabels(app), [PIN, ...DOCK_ROWS]);
+  await app.screenshot('03a-dock-button-menu');
+  await pick(app, PIN);
+  assert.deepEqual(await quickNames(app), [...before, ACTIONS_NAME]);
+});
+
+step('with the dock hidden, the pinned button opens its menu by its copy on the Quick bar', async () => {
+  await tuck();
+  assert.equal(await app.eval(() => globalThis.document.getElementById('dock').inert), true);
+  await app.click(ACTIONS_COPY);
+  await app.waitFor('.context-menu .menu-row');
+  assert.ok((await menuLabels(app)).includes('Edit actions'), 'the Actions menu');
+  const place = await app.eval((t, copy) => {
+    const by = globalThis.document.querySelector(copy);
+    const from = by.getBoundingClientRect();
+    const menu = globalThis.document.querySelector('.context-menu').getBoundingClientRect();
+    return {
+      under: menu.top >= from.bottom && menu.top - from.bottom <= 8,
+      level: Math.abs(menu.left - from.left) <= 1,
+      copyOpen: by.classList.contains('open'),
+      dockButtonOpen: globalThis.document.getElementById('actions-button').classList.contains('open'),
+    };
+  }, ACTIONS_COPY);
+  assert.deepEqual(place, { under: true, level: true, copyOpen: true, dockButtonOpen: false });
+  await app.screenshot('03a-pinned-with-dock-hidden');
+  await app.key('.context-menu', 'Escape');
+  await wake();
+  await rightClick(app, ACTIONS);
+  await pick(app, UNPIN);
+  assert.ok(!(await quickNames(app)).includes(ACTIONS_NAME), 'unpinned');
+});
+
+step('on each of the four edges, a button\'s menu is inside the window and the dock stays while it\'s open', async () => {
+  for (const edge of EDGES) {
+    await rightClick(app, ACTIONS);
+    await pick(app, edge);
+    await tuck();
+    await wake();
+    await rightClick(app, ACTIONS);
+    const inside = await app.eval(() => {
+      const box = globalThis.document.querySelector('.context-menu').getBoundingClientRect();
+      return box.left >= 0 && box.top >= 0 && box.right <= globalThis.innerWidth && box.bottom <= globalThis.innerHeight;
+    });
+    assert.ok(inside, `${edge}: the menu is inside the window`);
+    await leaveDock();
+    assert.equal(await isTucked(), false, `${edge}: the dock stays while the menu is open`);
+    await app.screenshot(`03a-menu-${edge}`);
+    await app.key('.context-menu', 'Escape');
+  }
+  await rightClick(app, ACTIONS);
+  await pick(app, EDGES[0]);
+  await tuck();
+});
+
+step('changing the place with the dock showing moves the buttons at once and leaves the terminal the focus', async () => {
+  await app.eval(() => globalThis.document.querySelector('.ws-layer.active .pane.focused .xterm textarea').focus());
+  await wake();
+  await rightClick(app, ACTIONS);
+  await pick(app, IN_STRIP);
+  const now = await app.eval(() => ({
+    menus: globalThis.document.querySelectorAll('.context-menu').length,
+    inStrip: !!globalThis.document.querySelector('#titlebar .mini-tools #actions-button'),
+    dock: !globalThis.document.getElementById('dock').hidden,
+    line: !globalThis.document.querySelector('.dock-line').hidden,
+  }));
+  assert.deepEqual(now, { menus: 0, inStrip: true, dock: false, line: false });
+  await until(() => app.eval(() => !!globalThis.document.activeElement?.closest('.pane .xterm')), 'the terminal has the keyboard');
+  await rightClick(app, ACTIONS);
+  await pick(app, IN_DOCK);
+  await app.waitFor('#dock:not([hidden])');
+  // Shown, as the next step finds it.
+  await wake();
 });
 
 step("the strip's workspace opens the same list, switches workspace, and leaves the terminal its focus", async () => {
