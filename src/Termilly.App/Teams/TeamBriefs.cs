@@ -127,8 +127,8 @@ internal static class TeamBriefs
 
     /// <summary>How a member that changes files keeps clear of permission prompts: one nobody answers holds the whole run.</summary>
     private const string Commands =
-        "Nobody may be there to allow a command, so keep each one short and plain. Delete nothing outside this folder, leave temporary files where they are, "
-        + "and copy no code to other machines unless the task says so. Give a command that can hang a time limit. "
+        "Nobody may be there to allow a command, so keep each one short and plain. Don't clean up temporary files outside this folder. "
+        + "Give a command that can hang a time limit. "
         + "Don't send a refused command again: go on without it, and say so in your report.";
 
     public static string Builder(TeamRun run, RunTask task, bool edited = false, string? specialist = null)
