@@ -8,7 +8,7 @@ globalThis.window = /** @type {any} */ ({ addEventListener() {}, external: { rec
 globalThis.document = /** @type {any} */ ({ documentElement: { dataset: {} }, addEventListener() {}, querySelector: () => null, querySelectorAll: () => [] });
 
 const { agentBadge } = await import('../../src/Termilly.Desktop/wwwroot/js/teamviews.js');
-const { BADGE_SIZE } = await import('../../src/Termilly.Desktop/wwwroot/js/ui.js');
+const { BADGE_SIZE, badgeMarkHtml } = await import('../../src/Termilly.Desktop/wwwroot/js/ui.js');
 const { TEAM_AGENT, PROFILE_ICON } = await import('../../src/Termilly.Desktop/wwwroot/js/constants.js');
 
 for (const [agent, icon, name] of [[TEAM_AGENT.claude, PROFILE_ICON.claude, 'Claude Code'], [TEAM_AGENT.codex, PROFILE_ICON.codex, 'Codex']]) {
@@ -19,5 +19,9 @@ for (const [agent, icon, name] of [[TEAM_AGENT.claude, PROFILE_ICON.claude, 'Cla
     assert.match(html, /<svg class="badge-mark"/);
     assert.match(html, new RegExp(`title="${name}"`));
     assert.doesNotMatch(html, />C[CX]</);
+  });
+
+  test(`a ${name} member's picture is the size its terminals show`, () => {
+    assert.ok(agentBadge(agent).includes(badgeMarkHtml(icon, BADGE_SIZE.small)));
   });
 }

@@ -129,10 +129,10 @@ function pixelPicture(rows) {
 /**
  * An icon's picture for a badge, at the badge's size, or '' for an icon without one.
  * @param {string} icon
- * @param {string} [extraClass] the badge's size
+ * @param {string} [extraClass] the badge's size, alone or among its other classes
  */
 export function badgeMarkHtml(icon, extraClass = BADGE_SIZE.small) {
-  const small = extraClass === BADGE_SIZE.small;
+  const small = extraClass.split(' ').includes(BADGE_SIZE.small);
   // An icon from settings may be any text: only the pictures' own keys count, never one an object inherits.
   if (Object.hasOwn(BADGE_VECTORS, icon)) {
     const vector = BADGE_VECTORS[icon];
