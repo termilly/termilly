@@ -48,43 +48,34 @@ internal static class MacMenuTarget
         return target;
     }
 
-    private static void Picked(IntPtr self, IntPtr selector, IntPtr item)
+    private static void Picked(IntPtr self, IntPtr selector, IntPtr item) =>
+        CocoaCallback.Answer(() => Run(ItemOf(item)?.Action), otherwise: false, CrashLog.Caught);
+
+    private static byte Validating(IntPtr self, IntPtr selector, IntPtr item) =>
+        CocoaCallback.Answer(() => IsEnabled(ItemOf(item)), otherwise: false, CrashLog.Caught) ? Yes : No;
+
+    /// <summary>Does what an item is for; false when there's nothing to do.</summary>
+    private static bool Run(MacMenuAction? action)
     {
-        try
+        switch (action)
         {
-            switch (ItemOf(item)?.Action)
-            {
-                case MacMenuAction.Command command:
-                    _channel?.Post(new ToPage.MenuCommand(command.Id));
-                    break;
-                case MacMenuAction.Window window when InFront(window) is { } asked:
-                    _platform?.Act(asked);
-                    break;
-                case MacMenuAction.Web web:
-                    _platform?.OpenUrl(new Uri(web.Url));
-                    break;
-            }
-        }
-        catch (Exception e)
-        {
-            CrashLog.Caught(e); // a bug: written down, since an error that gets out into Cocoa ends the app
+            case MacMenuAction.Command command:
+                _channel?.Post(new ToPage.MenuCommand(command.Id));
+                return true;
+            case MacMenuAction.Window window when InFront(window) is { } asked:
+                _platform?.Act(asked);
+                return true;
+            case MacMenuAction.Web web:
+                _platform?.OpenUrl(new Uri(web.Url));
+                return true;
+            default:
+                return false;
         }
     }
 
-    private static byte Validating(IntPtr self, IntPtr selector, IntPtr item)
-    {
-        try
-        {
-            // An item that isn't ours is left as Cocoa has it without this method: enabled.
-            return ItemOf(item) is not { } ours
-                || MacMenuBar.IsEnabled(ours, _state, ours.Action is MacMenuAction.Window window && InFront(window) is not null) ? Yes : No;
-        }
-        catch (Exception e)
-        {
-            CrashLog.Caught(e); // as in Picked
-            return No;
-        }
-    }
+    /// <summary>An item that isn't ours (null) is left as Cocoa has it without this method: enabled.</summary>
+    private static bool IsEnabled(MacMenuItem? item) =>
+        item is null || MacMenuBar.IsEnabled(item, _state, item.Action is MacMenuAction.Window window && InFront(window) is not null);
 
     private static MacMenuItem? ItemOf(IntPtr item) => MacMenuBar.WithTag(Send(item, "tag"));
 
