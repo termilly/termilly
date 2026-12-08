@@ -70,7 +70,7 @@ function computerHtml() {
   const address = `${url?.hostname ?? ''}${port}`;
   const named = status.computer ? `<span class="mono">${escapeHtml(status.computer + port)}</span> (or <span class="mono">${escapeHtml(address)}</span>)` : `<span class="mono">${escapeHtml(address)}</span>`;
   return group('Pair a computer',
-    row('1. Add this PC there', `On the other computer: Remote › Termilly computers › Add a computer, then type ${named}.`, '',
+    row('1. Add this PC there', `On the other computer: + › Add new Termilly computer, then type ${named}.`, '',
       { stack: true, keywords: 'computer laptop pc attach remote address' })
     + codeRow('In the same window'));
 }

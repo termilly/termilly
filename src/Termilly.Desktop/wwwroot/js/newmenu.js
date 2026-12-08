@@ -1,7 +1,8 @@
 // @ts-check
 // The + menu: what can be made in a workspace. A find box with the keyboard in it, then one list: the agents, this
-// computer's shells, and entries whose submenus hold the team run's ways in, the SSH hosts, and the containers and serial
-// ports, so the menu stays short however many there are. Typing finds any of them, hosts included, in the one list.
+// computer's shells, adding a Termilly computer, and entries whose submenus hold the team run's ways in, the SSH hosts
+// (and adding one), and the containers and serial ports, so the menu stays short however many there are. Typing finds
+// any of them, hosts included, in the one list.
 // The title bar's + makes things in the workspace in front; the + on a workspace's row in the sidebar, and New terminal
 // here in its right-click menu (this menu opens beside that one), in that one.
 
@@ -20,6 +21,8 @@ import { switchTeam } from './teamswitch.js';
 import { SECTION } from './settings/page.js';
 import { openPopover, closePopover, closeAll, placeAgain, showMenu, isOpen, SEPARATOR, SIDE } from './popups.js';
 import { teamRunMenuItems } from './teamrunmenu.js';
+import { addComputer } from './remotepc.js';
+import { addConnection } from './ssh.js';
 
 /** @typedef {import('./popups.js').MenuEntry} MenuEntry */
 
@@ -30,8 +33,11 @@ const ROW_ID = 'new-row-';
 const DIGIT = /^Digit([1-9])$/;
 const SELECTED = 'sel';
 /** What an entry that isn't a profile does, by its data-new; ssh and devices only open their submenus. */
-export const MAKE = Object.freeze({ worktree: 'worktree', teamRun: 'teamRun', team: 'team', refresh: 'refresh', ssh: 'ssh', devices: 'devices' });
-const LABEL = Object.freeze({ agents: 'Agents', terminals: 'Terminals', ssh: 'SSH hosts', devices: 'Containers and serial', team: 'New team', refresh: 'Refresh containers and pods' });
+export const MAKE = Object.freeze({ worktree: 'worktree', teamRun: 'teamRun', team: 'team', refresh: 'refresh', computer: 'computer', sshHost: 'sshHost', ssh: 'ssh', devices: 'devices' });
+const LABEL = Object.freeze({
+  agents: 'Agents', terminals: 'Terminals', computers: 'Termilly computers', ssh: 'SSH hosts', devices: 'Containers and serial',
+  team: 'New team', computer: 'Add new Termilly computer', sshHost: 'Add new SSH host', refresh: 'Refresh containers and pods',
+});
 
 /**
  * A row: a profile, or another entry (make, with its icon). detail: shown after its name; count: how many its submenu has;
@@ -77,6 +83,12 @@ const hostEntries = profiles => profiles.map(p => ({
 /** @returns {MenuEntry[]} */
 const teamEntries = () => [...teamRunMenuItems(targetId()), SEPARATOR, { label: LABEL.team, icon: ICONS.plus, action: () => makeOther(MAKE.team) }];
 
+/** Adding a host, then the hosts there are. @param {SessionProfile[]} ssh @returns {MenuEntry[]} */
+function sshEntries(ssh) {
+  const add = { label: LABEL.sshHost, icon: ICONS.plus, action: () => makeOther(MAKE.sshHost) };
+  return ssh.length ? [add, SEPARATOR, ...hostEntries(ssh)] : [add];
+}
+
 /** @param {SessionProfile[]} devices @returns {MenuEntry[]} */
 function deviceEntries(devices) {
   const entries = hostEntries(devices);
@@ -86,12 +98,17 @@ function deviceEntries(devices) {
   return entries;
 }
 
-/** The menu as it opens: hosts in submenus; those with nothing in them left out. @returns {Group[]} */
+/** Pairing another Termilly. @type {Row} */
+const computerRow = { name: LABEL.computer, make: MAKE.computer, icon: ICONS.plus };
+
+/** The menu as it opens: hosts in submenus; the containers' left out with nothing in it. @returns {Group[]} */
 function wholeMenu() {
   const { agents, terminals, ssh, devices } = newMenuGroups(state.profiles);
   /** @type {Row[]} */
-  const others = [];
-  if (ssh.length) others.push({ name: LABEL.ssh, make: MAKE.ssh, icon: ICONS.remote, count: ssh.length, submenu: () => hostEntries(ssh) });
+  const others = [
+    computerRow,
+    { name: LABEL.ssh, make: MAKE.ssh, icon: ICONS.remote, count: ssh.length, submenu: () => sshEntries(ssh) },
+  ];
   if (devices.length || findsContainers()) others.push({ name: LABEL.devices, make: MAKE.devices, icon: ICONS.serial, count: devices.length, submenu: () => deviceEntries(devices) });
   return [
     { label: LABEL.agents, rows: [...agents.map(profileRow), ...agentRows()] },
@@ -112,7 +129,8 @@ function everything() {
   return [
     { label: LABEL.agents, rows: [...agents.map(profileRow), ...agentRows(), { name: LABEL.team, make: MAKE.team, icon: ICONS.plus }] },
     { label: LABEL.terminals, rows: terminals.map(profileRow) },
-    { label: LABEL.ssh, rows: ssh.map(hostRow) },
+    { label: LABEL.computers, rows: [computerRow] },
+    { label: LABEL.ssh, rows: [{ name: LABEL.sshHost, make: MAKE.sshHost, icon: ICONS.plus }, ...ssh.map(hostRow)] },
     { label: LABEL.devices, rows: devices.map(hostRow) },
   ];
 }
@@ -208,6 +226,8 @@ export function makeOther(make, wsId = targetId()) {
   if (make === MAKE.refresh) return send(PAGE.profilesRefresh);
   if (make === MAKE.teamRun) return emit(EVENTS.startRun, wsId);
   if (make === MAKE.team) return void switchTeam('', () => emit(EVENTS.openSettings, SECTION.teams));
+  if (make === MAKE.computer) return addComputer();
+  if (make === MAKE.sshHost) return addConnection();
   // The worktree dialog is about the workspace in front.
   if (wsId && wsId !== state.activeId) switchWorkspace(wsId);
   openNewWorktree();

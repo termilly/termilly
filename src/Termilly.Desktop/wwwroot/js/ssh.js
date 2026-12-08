@@ -355,6 +355,9 @@ function connectionDialog(existing) {
   });
 }
 
+/** Adds a connection (Settings › SSH, and the + menu's SSH hosts). */
+export const addConnection = () => void connectionDialog(null);
+
 /**
  * The forward dialog's markup.
  * @param {PortForward} f
@@ -475,7 +478,7 @@ export function handleSshClick(e) {
   const fwd = /** @type {PortForward} */ (
     forwards().find(f => f.id === /** @type {HTMLElement | null} */ (button.closest('[data-forward]'))?.dataset.forward));
   switch (button.dataset.ssh) {
-    case SSH_ACTION.add: connectionDialog(null); break;
+    case SSH_ACTION.add: addConnection(); break;
     case SSH_ACTION.edit: connectionDialog(conn); break;
     case SSH_ACTION.remove: removeConnection(conn); break;
     case SSH_ACTION.addForward: forwardDialog(null); break;

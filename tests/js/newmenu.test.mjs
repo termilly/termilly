@@ -2,7 +2,7 @@
 // Run with: node --test tests/js/newmenu.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { menuLabels, clickMenuRow, closeMenus } from './domstub.mjs';
+import { menuLabels, menuShape, clickMenuRow, closeMenus } from './domstub.mjs';
 
 const js = '../../src/Termilly.Desktop/wwwroot/js/';
 const { state } = await import(`${js}store.js`);
@@ -37,19 +37,54 @@ const reset = (profiles = PROFILES) => {
 
 test('one list: agents, then shells, with the hosts behind entries of their own', () => {
   reset();
-  assert.deepEqual(shown(), { rows: ['claude', 'worktree', 'teamRun', 'pwsh', 'cmd', 'ssh', 'devices'], heads: ['Agents', 'Terminals'], picked: 'claude' });
+  assert.deepEqual(shown(), { rows: ['claude', 'worktree', 'teamRun', 'pwsh', 'cmd', 'computer', 'ssh', 'devices'], heads: ['Agents', 'Terminals'], picked: 'claude' });
   assert.match(items.innerHTML, /data-profile="pwsh"[\s\S]*?Default[\s\S]*?data-profile="cmd"/);
   assert.equal(items.innerHTML.split('Default').length, 2);
 });
 
-test('hosts with none are left out; containers stay while they are looked for, to look again', () => {
+/** Clicks an entry of the menu, by its data-new. */
+const clickEntry = make => items.dispatch('click', { target: { closest: () => ({ dataset: { i: String(shown().rows.indexOf(make)) } }) } });
+/** The title of the dialog open, which is then closed. */
+const dialogTitle = () => {
+  const layer = globalThis.document.body.children.find(c => c.className === 'modal-layer');
+  layer?.remove();
+  return /<h3>([^<]+)</.exec(layer?.innerHTML ?? '')?.[1];
+};
+
+test('Add new Termilly computer, above the SSH hosts, opens the pairing dialog; typing finds it', () => {
+  reset();
+  clickEntry('computer');
+  assert.equal(dialogTitle(), 'Add a Termilly computer');
+  type('termilly comp');
+  assert.deepEqual(shown(), { rows: ['computer'], heads: ['Termilly computers'], picked: 'computer' });
+  find.dispatch('keydown', { key: 'Enter' });
+  assert.equal(dialogTitle(), 'Add a Termilly computer');
+});
+
+test('the SSH hosts start with Add new SSH host, which opens the connection dialog; typing finds it', () => {
+  reset();
+  clickEntry('ssh');
+  assert.deepEqual(menuShape(), ['Add new SSH host', '-', 'optiplex']);
+  clickMenuRow('Add new SSH host');
+  assert.equal(dialogTitle(), 'New SSH connection');
+  type('new ssh');
+  assert.deepEqual(shown(), { rows: ['sshHost'], heads: ['SSH hosts'], picked: 'sshHost' });
+});
+
+test('with no hosts the SSH hosts still offer to add one', () => {
   reset(PROFILES.slice(0, 3));
-  assert.deepEqual(shown().rows.slice(-2), ['cmd', 'devices']);
-  items.dispatch('click', { target: { closest: () => ({ dataset: { i: '5' } }) } });
+  clickEntry('ssh');
+  assert.deepEqual(menuShape(), ['Add new SSH host']);
+});
+
+test('containers stay while they are looked for, to look again', () => {
+  reset(PROFILES.slice(0, 3));
+  assert.deepEqual(shown().rows.slice(-2), ['ssh', 'devices']);
+  clickEntry('devices');
   assert.deepEqual(menuLabels(), ['Refresh containers and pods']);
   state.settings.shells.dynamicSources = false;
   type('');
-  assert.equal(shown().rows.at(-1), 'cmd');
+  assert.equal(shown().rows.at(-1), 'ssh');
 });
 
 test('typing finds hosts too, by name or where they are, with the best match picked for Enter', () => {

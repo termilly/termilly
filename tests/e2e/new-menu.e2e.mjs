@@ -2,7 +2,7 @@
 // short. The title bar's + makes things in the workspace in front; the + on a workspace's row in the sidebar (shown in
 // place of its count on hover; the row's shortcut is its tooltip now), in that workspace. Run with: npm run e2e (on
 // Linux, under Xvfb).
-// Covers: js/newmenu.js js/newkinds.js js/sidebar.js js/settings/teams.js
+// Covers: js/newmenu.js js/newkinds.js js/sidebar.js js/settings/teams.js js/remotepc.js js/ssh.js
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { startApp } from './harness.mjs';
@@ -187,6 +187,25 @@ step('Team run opens a submenu of ways in and the saved goals, its entry lit whi
     await app.screenshot(`submenu-${theme}`);
   }
   await app.eval(async t => { (await t.import('popups.js')).closeAll(); });
+});
+
+step('Add new Termilly computer opens the pairing dialog; Add new SSH host, first in the SSH hosts, the connection dialog', async () => {
+  await app.click('#new-button');
+  const menu = await until(menuNow, m => m.shown, 'the menu did not open');
+  assert.equal(menu.others.indexOf('ssh') - menu.others.indexOf('computer'), 1, 'the computer is not right above the SSH hosts');
+  await app.click(`${MENU} [data-new="computer"]`);
+  await app.waitFor('.modal-layer [data-pc-address]');
+  assert.equal((await menuNow()).shown, false);
+  await app.click('.modal-layer [data-cancel]');
+  await app.click('#new-button');
+  await until(menuNow, m => m.shown, 'the menu did not open again');
+  await app.click(`${MENU} [data-new="ssh"]`);
+  await app.waitFor('.popover.context-menu .menu-row .menu-label', { text: 'Add new SSH host' });
+  await app.screenshot('ssh-hosts');
+  await app.click('.popover.context-menu .menu-row');
+  await app.waitFor('.modal-layer .ssh-conn [name=host]');
+  assert.equal((await menuNow()).shown, false);
+  await app.click('.modal-layer [data-cancel]');
 });
 
 step('New team opens Settings at Teams, on a new team to fill in', async () => {
