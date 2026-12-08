@@ -79,13 +79,7 @@ internal static partial class SessionProfiles
         var profiles = new List<SessionProfile>();
         profiles.AddRange(LocalShells());
         var shells = profiles.ToList(); // the agents run in the first of the shells, not in each other
-        foreach (var agent in new[] { Agent(shells, ClaudeId, AgentKinds.ClaudeName, ProfileIcons.Claude), Agent(shells, CodexId, AgentKinds.CodexName, ProfileIcons.Codex) })
-        {
-            if (agent is not null)
-            {
-                profiles.Add(agent);
-            }
-        }
+        profiles.AddRange(AgentDefinitions.All.Select(agent => Agent(shells, agent)).OfType<SessionProfile>());
         profiles.AddRange(WslShells());
         profiles.AddRange(CustomShells(settings.Shells.Profiles ?? [], profiles));
         profiles.AddRange(Connections(settings.Ssh.Connections ?? [], profiles));
@@ -117,24 +111,20 @@ internal static partial class SessionProfiles
         }
     }
 
-    /// <summary>Claude Code's and Codex's profiles; each is also the command typed at the shell's first prompt.</summary>
-    public const string ClaudeId = AgentKinds.Claude;
-    public const string CodexId = AgentKinds.Codex;
-
     /// <summary>
     /// An agent's profile when it's installed (a real claude or codex on PATH, not a Termilly's shim): the first shell,
     /// with the agent's command typed at its first prompt. The agent gets Termilly's hooks as one typed there does, and
     /// when it exits the shell is still there. Not installed, the agent isn't offered at all.
     /// </summary>
-    private static SessionProfile? Agent(List<SessionProfile> shells, string id, string name, string icon)
+    private static SessionProfile? Agent(List<SessionProfile> shells, AgentDefinition agent)
     {
-        if (shells.Count == 0 || FindInstalledAgent(id) is null)
+        if (shells.Count == 0 || FindInstalledAgent(agent.Id) is null)
         {
             return null;
         }
         var shell = shells[0];
-        return new SessionProfile(id, name, $"{id} in {shell.Name}", icon, shell.CommandLine, ProfileSources.Local,
-            StartCommand: id, ShellIcon: shell.Shell, ShellId: shell.ShellKind);
+        return new SessionProfile(agent.Id, agent.Name, $"{agent.Id} in {shell.Name}", agent.Id, shell.CommandLine, ProfileSources.Local,
+            StartCommand: agent.Id, ShellIcon: shell.Shell, ShellId: shell.ShellKind);
     }
 
     /// <summary>

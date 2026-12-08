@@ -71,25 +71,41 @@ public sealed class AgentHooksTests : IDisposable
     }
 
     [Fact]
-    public void Only_codex_is_taken_as_another_agent() =>
-        Assert.Equal("claude", AgentHooks.Parse("""{ "v": 1, "pane": "p", "event": "Stop", "agent": "something" }""")!.Agent);
+    public void An_agent_this_version_doesnt_know_is_never_taken_for_claude_code()
+    {
+        Assert.Null(AgentHooks.Parse("""{ "v": 1, "pane": "p", "event": "Stop", "agent": "something" }"""));
+        Assert.Equal("claude", AgentHooks.Parse("""{ "v": 1, "pane": "p", "event": "Stop" }""")!.Agent); // an older helper's
+    }
+
+    /// <summary>What a start can use, with the parts a test is about.</summary>
+    private static AgentLaunch Launch(string settings = "", string hook = "", string cli = "", bool windows = true) => new(settings, hook, cli, windows);
+
+    private static IReadOnlyList<string> Codex(string cli, bool windows) => new CodexStarter().Arguments(Launch(cli: cli, windows: windows));
+
+    [Fact]
+    public void Only_codex_gets_the_hook_program_in_a_variable()
+    {
+        Assert.Equal(new Dictionary<string, string> { ["TERMILLY_HOOK_EXE"] = "h.exe" }, new CodexStarter().Variables(Launch(hook: "h.exe")));
+        Assert.Empty(((IAgentStarter)new ClaudeStarter()).Variables(Launch(hook: "h.exe")));
+    }
 
     [Fact]
     public void A_codex_subagents_own_events_are_told_apart() =>
-        Assert.True(Protocol.IsCodexSubagent("""{ "session_id": "sub", "agent_id": "a1", "agent_type": "worker" }""")
-            && !Protocol.IsCodexSubagent(CodexPrompt) && !Protocol.IsCodexSubagent(null));
+        Assert.Equal([null, "UserPromptSubmit", "UserPromptSubmit"],
+            new[] { """{ "session_id": "sub", "agent_id": "a1", "agent_type": "worker" }""", CodexPrompt, null }
+                .Select(p => new CodexEvents().Read("UserPromptSubmit", p)?.Event));
 
     [Fact]
     public void Claude_gets_the_mcp_server_only_once_termilly_wrote_it_beside_the_hooks()
     {
         Directory.CreateDirectory(_dir);
         var settings = Path.Combine(_dir, "claude-settings.json");
-        Assert.Equal(["--settings", settings], Shim.ClaudeArguments(settings));
+        Assert.Equal(["--settings", settings], new ClaudeStarter().Arguments(Launch(settings)));
 
         var mcp = Path.Combine(_dir, "claude-mcp.json");
         ClaudeMcpConfig.Write(mcp);
         // --mcp-config takes several files: --settings after it ends its list, so a prompt or subcommand after them stays one.
-        Assert.Equal(["--mcp-config", mcp, "--settings", settings], Shim.ClaudeArguments(settings));
+        Assert.Equal(["--mcp-config", mcp, "--settings", settings], new ClaudeStarter().Arguments(Launch(settings)));
         // One stdio server named termilly, with no environment of its own: it gets Claude Code's, which names its terminal.
         var server = JsonNode.Parse(File.ReadAllText(mcp))!["mcpServers"]!["termilly"]!;
         Assert.Equal("stdio", server["type"]!.GetValue<string>());
@@ -100,7 +116,7 @@ public sealed class AgentHooksTests : IDisposable
     [Fact]
     public void Codex_gets_a_hook_for_each_event_and_the_mcp_server()
     {
-        var args = Shim.CodexArguments(@"C:\a\termilly.exe", windows: true);
+        var args = Codex(@"C:\a\termilly.exe", windows: true);
         var values = args.Where((_, i) => i % 2 == 1).ToList();
         Assert.All(args.Where((_, i) => i % 2 == 0), a => Assert.Equal("-c", a));
         Assert.Equal(Termilly.Shared.HookEvents.Codex.Count + 2, values.Count);
@@ -113,14 +129,14 @@ public sealed class AgentHooksTests : IDisposable
         // npm's codex.cmd goes through cmd, which a double quote would let run what follows an &.
         Assert.All(values, v => Assert.DoesNotContain("\"", v));
         // The same every run: Codex remembers a trusted hook by its exact definition.
-        Assert.Equal(args, Shim.CodexArguments(@"C:\a\termilly.exe", windows: true));
+        Assert.Equal(args, Codex(@"C:\a\termilly.exe", windows: true));
     }
 
     [Fact]
     public void Codex_hooks_are_the_same_wherever_termilly_runs_from()
     {
         // The helper's path isn't in them: an update's new folder, or a build of one's own, isn't a hook to review again.
-        static List<string> Hooks(string cli, bool windows) => Shim.CodexArguments(cli, windows).Where(a => a.StartsWith("hooks.", StringComparison.Ordinal)).ToList();
+        static List<string> Hooks(string cli, bool windows) => Codex(cli, windows).Where(a => a.StartsWith("hooks.", StringComparison.Ordinal)).ToList();
         Assert.Equal(Hooks(@"C:\Program Files\Termilly\agent\termilly.exe", windows: true), Hooks(@"D:\dev\bin\Debug\agent\termilly.exe", windows: true));
         Assert.Equal(Hooks("/opt/termilly/agent/termilly", windows: false), Hooks("/home/u/build/agent/termilly", windows: false));
         Assert.All(Hooks(@"C:\x\termilly.exe", windows: true), h => Assert.DoesNotContain("termilly-hook", h));
@@ -129,7 +145,7 @@ public sealed class AgentHooksTests : IDisposable
     [Fact]
     public void Codex_hooks_elsewhere_run_the_helper_through_sh() =>
         Assert.Contains("""hooks.Stop=[{hooks=[{type='command',command='"$TERMILLY_HOOK_EXE" hook 1 Stop codex',timeout=3}]}]""",
-            Shim.CodexArguments("/opt/termilly", windows: false));
+            Codex("/opt/termilly", windows: false));
 
     // ---- The hooks Termilly adds to Claude Code ----
 

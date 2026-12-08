@@ -1,0 +1,74 @@
+extern alias agent;
+
+using System.IO;
+using System.Runtime.CompilerServices;
+using agent::Termilly.Agent;
+using Termilly.Desktop.Features;
+using Termilly.Desktop.Messaging;
+using Termilly.Desktop.Services;
+using Termilly.Shared;
+
+namespace Termilly.Desktop.Tests;
+
+/// <summary>The agents Termilly knows, and that one without a feature goes without it rather than getting Claude Code's.</summary>
+public sealed class AgentDefinitionsTests
+{
+    [Fact]
+    public void No_agent_named_is_claude_code_and_an_unknown_one_is_none()
+    {
+        Assert.Same(AgentDefinitions.Claude, AgentDefinitions.Named(null));
+        Assert.Same(AgentDefinitions.Codex, AgentDefinitions.Named("codex"));
+        Assert.Null(AgentDefinitions.Named("something"));
+        Assert.Null(AgentDefinitions.Find(null));
+        Assert.Same(AgentDefinitions.Codex, AgentDefinitions.Find("CODEX"));
+    }
+
+    [Fact]
+    public void The_helper_can_start_every_agent() =>
+        Assert.Equal(AgentDefinitions.All.Select(a => a.Id), HelperAgents.All.Select(a => a.Definition.Id));
+
+    /// <summary>An agent's shim is the helper under its name: each build and the Linux package must have it.</summary>
+    [Theory]
+    [InlineData("src/Termilly.Desktop/Termilly.Desktop.csproj", @"agent\{0}.exe")]
+    [InlineData("src/Termilly.Linux/Termilly.Linux.csproj", "agent/{0}\"")]
+    [InlineData("installer/linux/build-deb.sh", "agent/{0} ")]
+    public void Every_agent_has_its_shim_in_the_builds(string file, string mark)
+    {
+        var text = File.ReadAllText(Path.Combine(Repository(), file));
+        Assert.All(AgentDefinitions.All, a => Assert.Contains(string.Format(null, mark, a.Id), text));
+    }
+
+    private static string Repository([CallerFilePath] string here = "") => Path.GetFullPath(Path.Combine(Path.GetDirectoryName(here)!, "..", ".."));
+
+    private sealed class NoRepeat : IRepeating
+    {
+        public void Start(TimeSpan every) { }
+        public void Stop() { }
+        public void Dispose() { }
+    }
+
+    [Fact]
+    public void The_compact_view_of_an_agent_it_cant_read_stays_empty()
+    {
+        var sent = new List<ToPage.CompactLines>();
+        var asked = new List<string>();
+        using var feed = new CompactFeed(sent.Add, agent => { asked.Add(agent); return null; }, _ => new NoRepeat());
+        feed.Watch(new FromPage.CompactWatch("p1", "s1", "something"));
+        feed.Watch(new FromPage.CompactWatch("p2", "s2", "codex"));
+        feed.Watch(new FromPage.CompactWatch("p3", "s3"));
+        feed.Tick();
+        feed.Tick();
+        Assert.Equal(["codex", "claude"], asked); // never Claude Code's files for an agent it doesn't know
+        Assert.Equal([("p1", 0), ("p2", 0), ("p3", 0)], sent.Select(m => (m.Id, m.Lines.Count)));
+    }
+
+    [Fact]
+    public void Every_agents_sessions_are_read_once()
+    {
+        var readers = AgentSessionReaders.ForThisUser(new ClaudeTaskOutput());
+        Assert.Equal(readers.All.Count, readers.All.DistinctBy(a => a.Agent.Id).Count());
+        Assert.NotNull(readers.Of("claude")?.Compact);
+        Assert.NotNull(readers.Of("codex")?.Compact);
+        Assert.Null(readers.Of("something"));
+    }
+}

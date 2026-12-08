@@ -20,9 +20,12 @@ internal static class CodexFiles
             ? set
             : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), Folder);
 
+    /// <summary>A session's rollout file, or null while it isn't written.</summary>
+    public static string? FindRollout(string sessions, string session) => UsageTracker.FindFile(sessions, session, $"rollout-*-{session}.jsonl");
+
     /// <summary>Codex's rollout files under a sessions folder.</summary>
     public static UsageSource Source(string sessions, Action<PlanLimits> limits) =>
-        new(session => UsageTracker.FindFile(sessions, session, $"rollout-*-{session}.jsonl"), (path, session) => new CodexRollout(path, session, limits));
+        new(session => FindRollout(sessions, session), (path, session) => new CodexRollout(path, session, limits));
 
     public static string SessionsDirectory() => Path.Combine(Home(), Sessions);
 }

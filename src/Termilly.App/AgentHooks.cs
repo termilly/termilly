@@ -14,7 +14,7 @@ namespace Termilly.Desktop;
 /// <see cref="Dirs"/> the folders of the paths a shell command names. For SessionStart: <see cref="Folder"/> the folder
 /// the session belongs to, as its shell sees it (also on a server), and <see cref="Source"/> why it started
 /// (SessionSources). <see cref="Agent"/> is which agent reported it
-/// (AgentKinds: Claude Code or Codex). For Account (a server's): the <see cref="Account"/> its session runs on.
+/// (AgentKinds). For Account (a server's): the <see cref="Account"/> its session runs on.
 /// For PermissionRequest of a shell tool: the <see cref="Command"/> it asks the user to allow, exactly.
 /// </summary>
 internal sealed record AgentEvent(string Pane, string Event, string? Session, string? Tool, string? Message, string? Reason,
@@ -222,11 +222,16 @@ internal sealed class AgentHooks : IDisposable
             {
                 return null;
             }
+            // An agent this version doesn't know (a newer Termilly's, on a server) says nothing it could show rightly.
+            if (AgentDefinitions.Named(Text(message, Fields.Agent)) is not { } agent)
+            {
+                return null;
+            }
             return new AgentEvent(pane, hookEvent, Text(message, Fields.Session), Text(message, Fields.Tool), Text(message, Fields.Message),
                 Text(message, Fields.Reason), Text(message, Fields.File), Text(message, Fields.Cwd), Folders(message),
                 Text(message, Fields.Target), SubagentOf(message), AgentStatus.Of(message), Text(message, Fields.Folder),
                 Text(message, Fields.Prompt) is { } prompt && prompt.Length <= Termilly.Shared.HookMessage.MaxPrompt + 1 ? prompt : null,
-                Text(message, Fields.Agent) == AgentKinds.Codex ? AgentKinds.Codex : AgentKinds.Claude, ShellTask.Of(message, Text),
+                agent.Id, ShellTask.Of(message, Text),
                 Text(message, Fields.Source), ClaudeAccount.Of(message),
                 Text(message, Fields.Command) is { } command && command.Length <= Termilly.Shared.HookMessage.MaxAskedCommand ? command : null);
         }

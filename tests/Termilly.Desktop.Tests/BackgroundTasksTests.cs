@@ -31,8 +31,11 @@ public sealed class BackgroundTasksTests : IDisposable
 
     public BackgroundTasksTests() => _tasks = NewTasks();
 
+    private AgentSessionReaders Readers() => new(
+        [new(Termilly.Shared.AgentDefinitions.Claude) { Tasks = _output }, new(Termilly.Shared.AgentDefinitions.Codex) { Tasks = _codex }]);
+
     /// <summary>The app's task follower, as one starting again finds it (the same saved tasks).</summary>
-    private BackgroundTasks NewTasks() => new(new PageChannel(_sink), _terminals, new TaskOutputs(_output, _codex), _processes, _clock, _saved);
+    private BackgroundTasks NewTasks() => new(new PageChannel(_sink), _terminals, Readers(), _processes, _clock, _saved);
 
     private sealed class MemorySaved : ISavedTasks
     {

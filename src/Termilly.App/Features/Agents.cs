@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.IO;
 using Termilly.Desktop.Messaging;
 using Termilly.Desktop.Services;
@@ -33,21 +34,22 @@ internal sealed class AgentMonitor : IStartable, IDisposable
     private readonly Lock _claudeFilesGate = new();
     private AgentHooks? _hooks;
     private ClaudeAgentsPoller? _poller;
-    /// <summary>Token use of the Claude Code session in each terminal, for its status bar (ClaudeUsage.cs).</summary>
-    private UsageTracker? _usage;
-    /// <summary>The same for Codex, from its rollout files (CodexUsage.cs).</summary>
-    private UsageTracker? _codexUsage;
-    /// <summary>The Codex limits last sent: every token count carries them, most of them unchanged.</summary>
-    private PlanLimits? _codexLimits;
+    private readonly AgentSessionReaders _sessions;
+    /// <summary>By agent, the token use of its session in each terminal, for the status bar; only while it's shown.</summary>
+    private readonly ConcurrentDictionary<string, UsageTracker> _usage = new();
+    /// <summary>By agent, the limits last sent from its session files: every token count carries them, most of them unchanged.</summary>
+    private readonly ConcurrentDictionary<string, PlanLimits> _limits = new();
     private DateTime _planReadAt = DateTime.MinValue;
     private ClaudePlan.Info? _plan;
 
     public AgentMonitor(
         PageChannel page, ISettingsStore settings, TerminalSessions terminals, ChangeStore changes, IProcessRunner runner,
-        ClaudePlan claudePlan, PageApi api, BackgroundHost host, EarlyShells early, BackgroundTasks tasks, IAgentListener listener)
+        ClaudePlan claudePlan, PageApi api, BackgroundHost host, EarlyShells early, BackgroundTasks tasks, IAgentListener listener,
+        AgentSessionReaders sessions)
     {
         _tasks = tasks;
         _listener = listener;
+        _sessions = sessions;
         (_page, _settings, _terminals, _changes, _runner, _claudePlan, _api, _host) = (page, settings, terminals, changes, runner, claudePlan, api, host);
         _early = early;
         settings.Saved += _ => Update();
@@ -90,7 +92,7 @@ internal sealed class AgentMonitor : IStartable, IDisposable
                 () => _terminals.Pids(),
                 (id, state, message, session) =>
                 {
-                    Track(id, session, state);
+                    Track(id, session, state, AgentKinds.Claude);
                     _page.Post(new ToPage.PolledAgent(id, state, message, session));
                 },
                 claude);
@@ -101,24 +103,28 @@ internal sealed class AgentMonitor : IStartable, IDisposable
             _poller = null;
         }
 
-        if (Settings.Agents.Integration && Settings.Agents.ClaudeUsage)
+        foreach (var sessions in _sessions.All)
         {
-            _usage ??= new UsageTracker((id, usage) => _page.Post(new ToPage.UsageReport(id, usage)));
+            if (sessions.Usage is { } usage)
+            {
+                UpdateUsage(sessions.Agent.Id, usage);
+            }
         }
-        else if (_usage is not null)
-        {
-            _usage.Dispose();
-            _usage = null;
-        }
+    }
 
-        if (Settings.Agents.Integration && Settings.Agents.CodexUsage)
+    /// <summary>Starts or stops following an agent's token use, as the settings say.</summary>
+    private void UpdateUsage(string agent, AgentUsage usage)
+    {
+        if (!(Settings.Agents.Integration && usage.Shown(Settings.Agents)))
         {
-            _codexUsage ??= new UsageTracker((id, usage) => _page.Post(new ToPage.UsageReport(id, usage)), CodexFiles.Source(CodexFiles.SessionsDirectory(), OnCodexLimits));
+            if (_usage.TryRemove(agent, out var stopped))
+            {
+                stopped.Dispose();
+            }
         }
-        else if (_codexUsage is not null)
+        else if (!_usage.ContainsKey(agent))
         {
-            _codexUsage.Dispose();
-            _codexUsage = null;
+            _usage[agent] = new UsageTracker((id, used) => _page.Post(new ToPage.UsageReport(id, used)), usage.Source(limits => OnLimits(agent, usage, limits)));
         }
     }
 
@@ -140,14 +146,16 @@ internal sealed class AgentMonitor : IStartable, IDisposable
 
     private void Forget(string terminal)
     {
-        _usage?.Forget(terminal);
-        _codexUsage?.Forget(terminal);
+        foreach (var tracker in _usage.Values)
+        {
+            tracker.Forget(terminal);
+        }
     }
 
-    /// <summary>Follows the token use of the session a terminal reported (its status bar), Claude Code's or Codex's.</summary>
-    private void Track(string pane, string? session, string state, string agent = AgentKinds.Claude)
+    /// <summary>Follows the token use of the session a terminal reported (its status bar), if its agent's is read and shown.</summary>
+    private void Track(string pane, string? session, string state, string agent)
     {
-        var tracker = agent == AgentKinds.Codex ? _codexUsage : _usage;
+        var tracker = _usage.GetValueOrDefault(agent);
         if (state == AgentStates.Exited)
         {
             tracker?.Forget(pane);
@@ -158,16 +166,16 @@ internal sealed class AgentMonitor : IStartable, IDisposable
         }
     }
 
-    /// <summary>The Codex account's limits, as its last token count gave them; sent when they change and are shown.</summary>
-    private void OnCodexLimits(PlanLimits limits)
+    /// <summary>An account's limits, as its agent's last token count gave them (Codex's); sent when they change and are shown.</summary>
+    private void OnLimits(string agent, AgentUsage usage, PlanLimits limits)
     {
-        _listener.LimitsRead(null, AgentKinds.Codex, limits);
-        if (limits == _codexLimits || !(Settings.Agents.CodexUsage && Settings.Agents.ClaudeLimits))
+        _listener.LimitsRead(null, agent, limits);
+        if (limits == _limits.GetValueOrDefault(agent) || !(usage.Shown(Settings.Agents) && Settings.Agents.ClaudeLimits))
         {
             return;
         }
-        _codexLimits = limits;
-        _page.Post(new ToPage.CodexLimitsReport(limits.FiveHour, limits.SevenDay));
+        _limits[agent] = limits;
+        usage.ReportLimits?.Invoke(_page, limits);
     }
 
     /// <summary>
@@ -345,8 +353,10 @@ internal sealed class AgentMonitor : IStartable, IDisposable
     {
         _hooks?.Dispose();
         _poller?.Dispose();
-        _usage?.Dispose();
-        _codexUsage?.Dispose();
+        foreach (var tracker in _usage.Values)
+        {
+            tracker.Dispose();
+        }
     }
 }
 

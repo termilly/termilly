@@ -92,10 +92,10 @@ internal static class Composition
         .AddStartable<AgentMonitor>()
         // After the agent hooks listen: the agents it starts report to them (EarlyAgents).
         .AddSingleton<EarlyShells>()
-        // Agents' background commands: where each agent's are read from, and their processes for Stop.
+        // Each agent's sessions: the compact view, token use, and its background commands, whose processes Stop ends.
         .AddSingleton(TimeProvider.System)
         .AddSingleton(_ => new ClaudeTaskOutput())
-        .AddSingleton(p => new TaskOutputs(p.GetRequiredService<ClaudeTaskOutput>(), new CodexTaskOutput()))
+        .AddSingleton(p => AgentSessionReaders.ForThisUser(p.GetRequiredService<ClaudeTaskOutput>()))
         .AddSingleton<ITaskProcesses, TaskProcesses>()
         .AddSingleton<ISavedTasks, SavedTasksFile>()
         .AddHandler<BackgroundTasks>()
@@ -123,6 +123,8 @@ internal static class Composition
         .AddHandler<RemoteHandler>()
         .AddHandler<CodexModelsHandler>()
         .AddHandler<RepoSnippetsHandler>()
+        .AddSingleton<IPlanRefresh, ClaudePlanRefresh>()
+        .AddSingleton<IPlanRefresh, CodexPlanRefresh>()
         .AddHandler<PlanRefreshHandler>()
         .AddHandler<ChangesHandler>()
         .AddHandler<PromptsHandler>()

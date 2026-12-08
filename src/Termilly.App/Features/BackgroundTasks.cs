@@ -31,8 +31,7 @@ internal sealed class BackgroundTasks : IMessageHandler, ITeamBackgroundWork, ID
 
     private readonly PageChannel _page;
     private readonly TerminalSessions _terminals;
-    private readonly ITaskOutput _claude;
-    private readonly ITaskOutput _codex;
+    private readonly AgentSessionReaders _sessions;
     private readonly ITaskProcesses _processes;
     private readonly TimeProvider _clock;
     /// <summary>Guards the tasks, and keeps what the page is sent in the order it changed.</summary>
@@ -98,11 +97,11 @@ internal sealed class BackgroundTasks : IMessageHandler, ITeamBackgroundWork, ID
         };
     }
 
-    public BackgroundTasks(PageChannel page, TerminalSessions terminals, TaskOutputs outputs, ITaskProcesses processes, TimeProvider clock,
+    public BackgroundTasks(PageChannel page, TerminalSessions terminals, AgentSessionReaders sessions, ITaskProcesses processes, TimeProvider clock,
         ISavedTasks saved)
     {
-        (_page, _terminals, _claude, _codex, _processes, _clock, _saved) = (page, terminals, outputs.Claude, outputs.Codex, processes, clock, saved);
-        _left = saved.Load().GroupBy(t => t.Pane).ToDictionary(g => g.Key, g => g.ToList());
+        (_page, _terminals, _sessions, _processes, _clock, _saved) = (page, terminals, sessions, processes, clock, saved);
+        _left = saved.Load().Where(t => sessions.Of(t.Agent)?.Tasks is not null).GroupBy(t => t.Pane).ToDictionary(g => g.Key, g => g.ToList());
         _timer = clock.CreateTimer(_ => Tick(), null, Every, Every);
         terminals.Closed += Forget;
         terminals.Restarting += Forget;
@@ -117,9 +116,13 @@ internal sealed class BackgroundTasks : IMessageHandler, ITeamBackgroundWork, ID
     /// </summary>
     public void OnEvent(AgentEvent e)
     {
-        if (e.Agent == AgentKinds.Codex)
+        if (_sessions.Of(e.Agent) is not { Tasks: not null, Agent: var agent })
         {
-            OnCodexEvent(e);
+            return; // nothing says how its commands go
+        }
+        if (!agent.MarksBackgroundCommands)
+        {
+            OnEveryCommand(e);
         }
         else if (e is { Event: HookEvents.PostToolUse, Session: { } session, Task: { ToolUseId: { } useId, Id: { } taskId } task })
         {
@@ -134,7 +137,8 @@ internal sealed class BackgroundTasks : IMessageHandler, ITeamBackgroundWork, ID
         }
     }
 
-    private void OnCodexEvent(AgentEvent e)
+    /// <summary>An agent that passes on every command (Codex): one still running when the turn ends is a task.</summary>
+    private void OnEveryCommand(AgentEvent e)
     {
         lock (_gate)
         {
@@ -214,7 +218,8 @@ internal sealed class BackgroundTasks : IMessageHandler, ITeamBackgroundWork, ID
     private void Save() =>
         _saved.Save([.. _tasks.SelectMany(p => p.Value.Where(t => t.Ended is null).Select(t => t.Saved(p.Key))), .. _left.Values.SelectMany(l => l)]);
 
-    private ITaskOutput OutputOf(Tracked task) => task.Agent == AgentKinds.Codex ? _codex : _claude;
+    /// <summary>Its agent's output: only tasks of agents that have one are followed.</summary>
+    private ITaskOutput OutputOf(Tracked task) => _sessions.Of(task.Agent)!.Tasks!;
 
     /// <summary>Reads the running tasks' output; an ended one goes a while after.</summary>
     public void Tick()
@@ -303,7 +308,7 @@ internal sealed class BackgroundTasks : IMessageHandler, ITeamBackgroundWork, ID
                 var olderTaskStarted = _tasks[pane].Where(t => t != task && t.Ended is null && t.Command == task.Command && t.Started < started)
                     .Select(t => (DateTimeOffset?)t.Started).Max();
                 stop = task.Reading?.Path is { } file ? () => _processes.Stop(pid, file)
-                    : task.Agent == AgentKinds.Codex && task.Command is { } command ? () => _processes.StopCommand(pid, command, started, olderTaskStarted)
+                    : !OutputOf(task).ReadsWhileRunning && task.Command is { } command ? () => _processes.StopCommand(pid, command, started, olderTaskStarted)
                     : null;
             }
             var asked = _clock.GetUtcNow();
@@ -414,6 +419,3 @@ internal sealed class BackgroundTasks : IMessageHandler, ITeamBackgroundWork, ID
 
     public void Dispose() => _timer.Dispose();
 }
-
-/// <summary>Where each agent's background tasks are read from.</summary>
-internal sealed record TaskOutputs(ITaskOutput Claude, ITaskOutput Codex);

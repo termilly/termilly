@@ -222,7 +222,7 @@ internal sealed partial class ClaudeTaskOutput : ITaskOutput, ITaskFiles
 internal sealed class TaskProcesses : ITaskProcesses
 {
     /// <summary>The programs that start tasks: the agents (Claude Code's may run under node).</summary>
-    private static readonly string[] AgentPrograms = [AgentKinds.Claude, AgentKinds.Codex, "node"];
+    private static readonly string[] AgentPrograms = [.. AgentDefinitions.All.Select(a => a.Id), "node"];
 
     private readonly string[] _starters;
 

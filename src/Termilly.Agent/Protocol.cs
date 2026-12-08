@@ -119,7 +119,7 @@ internal static partial class Protocol
             [HookMessage.Fields.Message] = Text(payload, Payload.Message, MaxMessage) ?? Text(payload, Payload.LastAssistantMessage, MaxMessage),
             [HookMessage.Fields.Reason] = Text(payload, Payload.Reason, MaxId) ?? Text(payload, Payload.Error, MaxError),
         };
-        if (agent != AgentKinds.Claude)
+        if (agent != AgentDefinitions.Claude.Id)
         {
             message[HookMessage.Fields.Agent] = agent;
         }
@@ -202,14 +202,14 @@ internal static partial class Protocol
 
     /// <summary>
     /// A shell command run in the background: its call, its command (the start of it) and description, and once it has
-    /// started the task id it got, which names its output file. Null for one that runs in the foreground. Codex doesn't
-    /// say which run on: each of its commands is sent, and one still running when the turn ends is a task.
+    /// started the task id it got, which names its output file. Null for one that runs in the foreground. An agent
+    /// that doesn't say which run on (Codex) has each of its commands sent, and one still running when the turn ends is a task.
     /// </summary>
     private static JsonObject? ShellTask(JsonObject? payload, string agent)
     {
         var input = payload?[Payload.ToolInput] as JsonObject;
         var background = input?[Input.RunInBackground] is JsonValue bg && bg.TryGetValue<bool>(out var flag) && flag;
-        if (!background && agent != AgentKinds.Codex)
+        if (!background && AgentDefinitions.Find(agent) is not { MarksBackgroundCommands: false })
         {
             return null;
         }
@@ -355,12 +355,8 @@ internal static partial class Protocol
         return Text(input, Input.FilePath, MaxPath, cut: false) ?? Text(input, Input.NotebookPath, MaxPath, cut: false);
     }
 
-    /// <summary>
-    /// A Codex subagent's own event: Codex reports a subagent's start and tools with the subagent's id, and its session
-    /// is the subagent's thread. Termilly shows Codex's subagents in no way yet, and taken as the terminal's they would
-    /// say the agent waits (its SessionStart) and give the terminal a session that isn't the one to resume.
-    /// </summary>
-    public static bool IsCodexSubagent(string? payloadJson) => Text(Parse(payloadJson), Payload.AgentId, MaxId) is not null;
+    /// <summary>Whether a payload names a subagent: the event is that subagent's own.</summary>
+    public static bool HasSubagent(string? payloadJson) => Text(Parse(payloadJson), Payload.AgentId, MaxId) is not null;
 
     private static JsonObject? Parse(string? json)
     {

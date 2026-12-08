@@ -48,7 +48,7 @@ internal sealed partial class TeamEngine
                 return; // another terminal's agent may be signed in to another account
             }
             _limits[agent] = limits;
-            if (UsageLimit.Of(limits, null, agent == TeamAgents.Codex ? UsageLimit.Full : UsageLimit.NearlyFull, clock.GetUtcNow()) is not { } usedUp)
+            if (UsageLimit.Of(limits, null, SaysLimitReached(agent) ? UsageLimit.NearlyFull : UsageLimit.Full, clock.GetUtcNow()) is not { } usedUp)
             {
                 return;
             }
@@ -56,7 +56,7 @@ internal sealed partial class TeamEngine
             {
                 Change(id, run =>
                 {
-                    foreach (var member in run.Members.Where(m => m.Agent == agent && (m.State == MemberStates.Limited || (agent == TeamAgents.Codex && StoppedOn(run, m)))))
+                    foreach (var member in run.Members.Where(m => m.Agent == agent && (m.State == MemberStates.Limited || (!SaysLimitReached(agent) && StoppedOn(run, m)))))
                     {
                         WaitForLimit(run, member, usedUp);
                     }
@@ -165,7 +165,9 @@ internal sealed partial class TeamEngine
     /// <summary>Whom a note in Activity is for that asks you nothing.</summary>
     private static string NoteTo(TeamRun run) => Find(run, TeamRoles.Orchestrator)?.Id ?? TeamParties.Termilly;
 
-    private static string AgentName(string agent) => agent == TeamAgents.Codex ? "Codex" : "Claude";
+    private static string AgentName(string agent) => AgentDefinitions.Find(agent)?.ShortName ?? agent;
+
+    private static bool SaysLimitReached(string agent) => AgentDefinitions.Find(agent)?.SaysLimitReached == true;
 
     private static string LimitName(RunLimit limit) => limit.Window switch
     {

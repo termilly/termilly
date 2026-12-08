@@ -65,8 +65,17 @@ public class PlanRefreshTests
         Assert.Equal(1, runner.Prompts);
     }
 
+    [Fact]
+    public async Task An_agent_with_no_limits_to_ask_for_never_costs_a_claude_prompt()
+    {
+        var runner = new AuthStatusRunner(new ProcessResult(0, Encoding.UTF8.GetBytes(Subscribed), "", false));
+        await NewHandler(runner).RefreshAsync("something");
+        await NewHandler(runner).RefreshAsync(AgentKinds.Codex);
+        Assert.Equal(0, runner.Prompts);
+    }
+
     private static PlanRefreshHandler NewHandler(IProcessRunner runner) =>
-        new(new PageChannel(new Sink()), runner, new Settings(), null!, new OnlyClaude(), new ClaudePlan(runner));
+        new(new Settings(), [new ClaudePlanRefresh(new PageChannel(new Sink()), runner, null!, new OnlyClaude(), new ClaudePlan(runner))]);
 
     /// <summary>Answers `claude auth status` with its result; counts every other run (the limits prompt).</summary>
     private sealed class AuthStatusRunner(ProcessResult authStatus) : IProcessRunner

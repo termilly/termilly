@@ -42,7 +42,7 @@ public sealed partial class TeamEngineTests
         Reviewed(Long(250));
         var launch = _terms.Opened[^1];
 
-        var hooks = Shim.CodexArguments(@"C:\Users\someone\AppData\Local\Programs\Termilly\agent\termilly.exe", windows: true).Sum(a => a.Length + 3);
+        var hooks = new CodexStarter().Arguments(new AgentLaunch("", "", @"C:\Users\someone\AppData\Local\Programs\Termilly\agent\termilly.exe", Windows: true)).Sum(a => a.Length + 3);
         Assert.True(TeamEngine.MaxTypedBrief + hooks < CmdLimit - 1000, $"{TeamEngine.MaxTypedBrief} + {hooks}");
         Assert.True(launch.Prompt.Length <= TeamEngine.MaxTypedBrief);
         Assert.Contains("You are the Reviewer", launch.Prompt, StringComparison.Ordinal);

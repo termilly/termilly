@@ -219,7 +219,7 @@ internal static class ListeningPorts
         try
         {
             using var process = System.Diagnostics.Process.GetProcessById(pid);
-            return process.ProcessName.ToLowerInvariant() is AgentKinds.Claude or AgentKinds.Codex;
+            return AgentDefinitions.Find(process.ProcessName) is not null;
         }
         catch (Exception e) when (e is ArgumentException or InvalidOperationException or System.ComponentModel.Win32Exception)
         {

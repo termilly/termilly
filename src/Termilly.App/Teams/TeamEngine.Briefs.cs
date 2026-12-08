@@ -8,7 +8,7 @@ namespace Termilly.Desktop.Teams;
 internal sealed partial class TeamEngine
 {
     /// <summary>
-    /// The longest brief that goes on a command line: half of what cmd takes, as Codex's hooks (Shim.CodexArguments),
+    /// The longest brief that goes on a command line: half of what cmd takes, as Codex's hooks (CodexStarter),
     /// the program's path and quoting share it.
     /// </summary>
     internal const int MaxTypedBrief = 4000;

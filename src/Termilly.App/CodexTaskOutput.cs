@@ -54,7 +54,7 @@ internal sealed class CodexTaskOutput : ITaskOutput
         {
             _follows[session] = follow = new Follow();
         }
-        if (follow.Tail is null && UsageTracker.FindFile(_sessions, session, $"rollout-*-{session}.jsonl") is { } path)
+        if (follow.Tail is null && CodexFiles.FindRollout(_sessions, session) is { } path)
         {
             follow.Tail = new TranscriptTail(path, MaxLine);
         }
