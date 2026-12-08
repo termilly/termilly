@@ -155,12 +155,15 @@ export function noticeUnlessBalloon(run, ask, notice) {
   else notice();
 }
 
-/** The rows held notices wait for have come: each is given, unless the balloon or the open center shows it. */
-function giveHeld() {
+/**
+ * The rows held notices wait for have come: each is given, unless the balloon shows it.
+ * @param {boolean} onScreen the center was open already, showing them all
+ */
+function giveHeld(onScreen) {
   for (const [key, notice] of held) {
     if (!known.has(key)) continue;
     held.delete(key);
-    if (peeking?.key !== key && !inboxShown()) notice();
+    if (peeking?.key !== key && !onScreen) notice();
   }
 }
 
@@ -180,8 +183,10 @@ watchNotes(() => {
   const fresh = all.filter(i => !known.has(i.key));
   known = new Set(all.map(i => i.key));
   drawEdge();
-  if (!inboxShown()) announce(fresh);
-  giveHeld();
+  // Asked first: what comes in may itself open the center.
+  const onScreen = inboxShown();
+  if (!onScreen) announce(fresh);
+  giveHeld(onScreen);
 });
 watchInboxOpen(drawEdge);
 on(EVENTS.settings, drawEdge);

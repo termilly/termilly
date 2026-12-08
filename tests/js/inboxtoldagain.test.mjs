@@ -185,3 +185,13 @@ for (const kind of [TEAM_INBOX.question, TEAM_INBOX.failed]) {
     assert.match(toasts.children[0].innerHTML, /All done/);
   });
 }
+
+test('with the Open switch on, a question that opens the center leaves the finished run its notice', () => {
+  setSetting(OPEN_SETTING, true);
+  const r = run(ask(TEAM_INBOX.goal, 'All done'));
+  r.inbox.push(ask(TEAM_INBOX.question, 'Look here'));
+  tellAll(r);
+  assert.equal(inboxShown(), true);
+  assert.equal(says(), '');
+  assert.equal(noticed(), 2);
+});
