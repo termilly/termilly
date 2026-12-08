@@ -34,6 +34,15 @@ public sealed class AgentHooksTests : IDisposable
     public void Events_map_to_pane_states(string hookEvent, string? state) =>
         Assert.Equal(state, AgentHooks.StateFor(Event(hookEvent)));
 
+    [Theory]
+    [InlineData("Interrupt", AgentStates.Done)]
+    [InlineData("SessionStart", AgentStates.Idle)]
+    public void To_a_team_an_interrupted_turn_is_over_and_a_started_agent_only_idle(string hook, string state)
+    {
+        Assert.Equal(AgentStates.Idle, AgentHooks.StateFor(Event(hook)));
+        Assert.Equal(state, AgentHooks.ToListener(Event(hook), AgentStates.Idle));
+    }
+
     [Fact]
     public void Claude_asking_a_question_needs_the_user() =>
         Assert.Equal("needs-input", AgentHooks.StateFor(Event("PreToolUse", "AskUserQuestion")));

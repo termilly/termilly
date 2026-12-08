@@ -243,7 +243,7 @@ internal sealed class AgentMonitor : IStartable, IDisposable
         {
             _listener.SessionReplaced(e.Pane, session);
         }
-        _listener.Changed(e.Pane, state, e.Session);
+        _listener.Changed(e.Pane, AgentHooks.ToListener(e, state), e.Session);
         if (e.Event == HookEvents.StopFailure && e.Reason == UsageLimitReached)
         {
             _listener.LimitReached(e.Pane, e.Session, e.Message);

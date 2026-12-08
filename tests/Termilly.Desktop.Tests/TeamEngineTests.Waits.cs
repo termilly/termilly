@@ -6,6 +6,50 @@ namespace Termilly.Desktop.Tests;
 /// <summary>A run never waits in silence: a background command that goes on, and what waits on you, are told of again.</summary>
 public sealed partial class TeamEngineTests
 {
+    [Fact]
+    public void A_builder_that_only_started_is_not_asked_for_its_report()
+    {
+        var run = Planned();
+        _engine.ApprovePlan(run.Id);
+        _engine.MemberOpened(run.Id, "b1", "p-b1");
+        _engine.AgentState("p-b1", AgentStates.Idle, "s-b1", null); // its agent is up; its brief is its first prompt
+        _engine.AgentState("p-b1", AgentStates.Idle, "s-b1", null);
+        Assert.DoesNotContain(_terms.Typed, t => t.Pane == "p-b1");
+        Assert.False(run.Tasks[0].Reminded);
+
+        _engine.AgentState("p-b1", AgentStates.Working, "s-b1", null);
+        _engine.AgentState("p-b1", AgentStates.Done, "s-b1", null);
+        Assert.Contains("has no report yet", Assert.Single(_terms.Typed, t => t.Pane == "p-b1").Text);
+        Assert.DoesNotContain(run.Inbox, i => i.Kind == InboxKinds.NoReport);
+
+        _engine.AgentState("p-b1", AgentStates.Working, "s-b1", null);
+        _engine.AgentState("p-b1", AgentStates.Done, "s-b1", null);
+        Assert.Single(run.Inbox, i => i.Kind == InboxKinds.NoReport);
+    }
+
+    [Fact]
+    public void A_compaction_in_the_middle_of_a_turn_asks_for_no_report()
+    {
+        var run = Planned();
+        _engine.ApprovePlan(run.Id);
+        _engine.MemberOpened(run.Id, "b1", "p-b1");
+        _engine.AgentState("p-b1", AgentStates.Working, "s-b1", null);
+        _engine.AgentState("p-b1", AgentStates.Idle, "s-b1", null); // its session starts again, compacted
+        Assert.DoesNotContain(_terms.Typed, t => t.Pane == "p-b1");
+        Assert.False(run.Tasks[0].Reminded);
+    }
+
+    [Fact]
+    public void What_waits_for_a_member_is_typed_as_it_starts()
+    {
+        var run = Planned();
+        _engine.ApprovePlan(run.Id);
+        _engine.MemberOpened(run.Id, "b1", "p-b1");
+        run.Pending.Add(new PendingLine("b1", "Use tabs"));
+        _engine.AgentState("p-b1", AgentStates.Idle, "s-b1", null);
+        Assert.Equal("Use tabs", Assert.Single(_terms.Typed, t => t.Pane == "p-b1").Text);
+    }
+
     /// <summary>A run whose first builder ended its turn while its background command runs.</summary>
     private TeamRun WaitingOnBackground()
     {

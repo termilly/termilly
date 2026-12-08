@@ -237,7 +237,12 @@ internal sealed partial class TeamEngine(
                 break;
             case AgentStates.Done or AgentStates.Idle when member.State == MemberStates.Limited:
                 break; // the turn its limit stopped
-            case AgentStates.Done or AgentStates.Idle:
+            case AgentStates.Idle:
+                // Its agent started, or goes on after a compaction: no turn ended, so it owes no report yet.
+                (member.State, member.QuietSince) = (MemberStates.Waiting, clock.GetUtcNow());
+                TypePending(run, member);
+                break;
+            case AgentStates.Done:
                 member.State = MemberStates.Waiting;
                 member.QuietSince = clock.GetUtcNow();
                 TurnEnded(run, member);

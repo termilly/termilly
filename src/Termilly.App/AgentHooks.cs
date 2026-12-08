@@ -151,6 +151,12 @@ internal sealed class AgentHooks : IDisposable
         _ => null,
     };
 
+    /// <summary>
+    /// The state a listener (a team) hears: an interrupted turn is over, as one that ended by itself is. To a terminal it's
+    /// idle, like an agent that only started, but a team's member owes a report after the one and not after the other.
+    /// </summary>
+    public static string ToListener(AgentEvent e, string state) => e.Event == HookEvents.Interrupt ? AgentStates.Done : state;
+
     /// <summary>The longest remote hook report taken (base64); the remote hook keeps its own well under this.</summary>
     private const int MaxRemoteReport = 16 * Kb;
 
