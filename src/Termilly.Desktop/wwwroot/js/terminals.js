@@ -2,7 +2,7 @@
 // xterm.js terminals: one per tab, each bridged to a shell session on the host (keyed by tab id).
 
 import { PAGE, HOST } from './protocol.js';
-import { send, sendWithFiles, onHost, droppedPaths, platform, PLATFORM } from './host.js';
+import { send, sendWithFiles, onHost, droppedPaths, platform, PLATFORM, mac } from './host.js';
 import {
   state, on, emit, wsById, activityChanged, agentChanged, COMMAND_DELAY, noteDir, persist, lastFolderOf, GROUPS, isSsh,
   isSshProfile, runningAgent, EVENTS,
@@ -32,7 +32,7 @@ import { isResuming, resumeTyped, cancelResume, keptAgent, wasResumed, CANCEL_KE
 import { resumeStep } from './startuplog.js';
 import { agentKind, agentOfProgram } from './agentkinds.js';
 import { clipboardKey, wireClipboard, PASTE_LABEL } from './termclipboard.js';
-import { selectionKey } from './keyselect.js';
+import { selectionKey, isCmdA } from './keyselect.js';
 import { hoverMarkedLink, COPY_HINT } from './termlinks.js';
 import { cleanWebAddress } from './webaddress.js';
 import { wireGpu, dropGpu, applyGpu } from './gpu.js';
@@ -260,7 +260,7 @@ const IMAGE_STORAGE_MB = 64;
 /** When a restored terminal scrolls to where it was: once the new shell has cleared its screen. */
 const RESTORED_SCROLL_AFTER_MS = 1500;
 
-/** The width of a terminal's overview ruler (the marks beside its scrollbar). */
+/** The width of a terminal's overview ruler (the marks of highlighted lines, beside its scrollbar). */
 const RULER_WIDTH_PX = 8;
 /** What an OSC 777 notification starts with (notify;title;body); other OSC 777 kinds are left alone. */
 const OSC_777_NOTIFY = 'notify';
@@ -472,7 +472,8 @@ function wireInput(tab, term) {
       send(PAGE.resize, { id: tab.id, cols, rows });
     }, RESIZE_SETTLE_MS));
   });
-  term.attachCustomKeyEventHandler((/** @type {KeyboardEvent} */ e) => inputHook(tab, term, e) && clipboardKey(term, e) && selectionKey(term, e) && keyHandler(e));
+  // Cmd+A goes on to the menu bar: xterm's own would also take the empty rows under the prompt.
+  term.attachCustomKeyEventHandler((/** @type {KeyboardEvent} */ e) => !(mac && isCmdA(e)) && inputHook(tab, term, e) && clipboardKey(term, e) && selectionKey(term, e) && keyHandler(e));
 }
 
 /**

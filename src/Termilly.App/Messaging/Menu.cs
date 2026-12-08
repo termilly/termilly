@@ -27,7 +27,7 @@ internal static class MenuCommands
     public const string FontLarger = "fontLarger";
     public const string FontSmaller = "fontSmaller";
     public const string FontReset = "fontReset";
-    /// <summary>All the text of a terminal, or of the text field with the keys: Cmd+A. The shortcut selectAll takes only what's in sight.</summary>
+    /// <summary>Cmd+A: the text field's with the keys, else what the shortcut selectAll takes, which is for terminals alone.</summary>
     public const string SelectAllText = "selectAllText";
 
     public static readonly IReadOnlyList<string> All =

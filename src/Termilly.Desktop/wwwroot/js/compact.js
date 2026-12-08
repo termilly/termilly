@@ -129,12 +129,11 @@ export const isCompact = tab => !!tab.compactView && !!runningAgent(tab);
  * terminal rows its drawer leaves uncovered, or with the drawer shut the feed's lines in sight; else the terminal's rows
  * in sight. False when there's no terminal, so the keys go on.
  * @param {Tab | null} tab
- * @param {(term: any) => unknown} [inTerminal] selects in the terminal itself, with no view over it
  */
-export function selectAllShown(tab, inTerminal = selectVisible) {
+export function selectAllShown(tab) {
   if (!tab) return false;
   const c = isCompact(tab) ? compactOf(tab) : null;
-  if (!c?.el || c.el.hidden) return inTerminal(tab.view?.term);
+  if (!c?.el || c.el.hidden) return selectVisible(tab.view?.term);
   return selectInView({ term: tab.view?.term, feed: find(c.el, FEED), drawerRow: c.drawer ? c.drawerRow ?? 0 : null });
 }
 setSelectAll((term, tab) => (tab ? selectAllShown(tab) : selectVisible(term)));

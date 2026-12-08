@@ -1,6 +1,6 @@
 // @ts-check
-// Select All in the menu bar (macOS, Cmd+A): the text of the field with the keys, else all of the terminal's, as Cmd+A
-// pressed in a terminal selects it. Over a terminal's Compact or Minimal view, what its own Select all takes (compact.js).
+// Select All in the menu bar (macOS, Cmd+A): the text of the field with the keys, else the terminal's, the same text as
+// its Select all takes on every system (compact.js).
 
 import { selectAllShown } from './compact.js';
 import { terminalOfKey, PANE_WITH_TAB } from './keycommands.js';
@@ -27,5 +27,5 @@ export const canSelectFrom = keysIn => !!fieldOf(keysIn) || !!terminalOfKey(keys
 export function selectAllFrom(keysIn) {
   const field = fieldOf(keysIn);
   if (field) field.ownerDocument.execCommand('selectAll');
-  else selectAllShown(terminalOfKey(keysIn), term => term?.selectAll());
+  else selectAllShown(terminalOfKey(keysIn));
 }

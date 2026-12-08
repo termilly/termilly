@@ -52,7 +52,7 @@ step('New Terminal opens one, and Close Terminal closes the one with the keys', 
   assert.ok(!(await terminals()).includes(first), 'the one with the keys is closed');
 });
 
-step('Select All takes all of the terminal with the keys, and in a text field only its text', async () => {
+step('Select All takes the terminal’s text as Select all does, and in a text field only its text', async () => {
   const selected = () => app.eval(async t => {
     const [tab] = (await t.import('store.js')).state.tabs.values();
     return tab.view.term.getSelection().length;
@@ -63,6 +63,12 @@ step('Select All takes all of the terminal with the keys, and in a text field on
   });
   await pick('selectAllText');
   await until(async () => await selected() > 0, 'a selection in the terminal');
+  const { to, cursor } = await app.eval(async t => {
+    const [tab] = (await t.import('store.js')).state.tabs.values();
+    const { term } = tab.view;
+    return { to: term.getSelectionPosition().end.y, cursor: term.buffer.active.baseY + term.buffer.active.cursorY };
+  });
+  assert.equal(to, cursor, 'it ends at the prompt, not on the empty rows under it');
   const field = await app.eval(async t => {
     const [tab] = (await t.import('store.js')).state.tabs.values();
     tab.view.term.clearSelection();

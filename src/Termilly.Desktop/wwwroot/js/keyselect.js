@@ -6,6 +6,7 @@
 /** xterm's own word separators, for when its option isn't set. */
 const WORD_SEPARATORS = ' ()[]{}\',"`';
 const KEY = Object.freeze({ left: 'ArrowLeft', right: 'ArrowRight' });
+const SELECT_ALL_KEY = 'a';
 /** xterm's name for the buffer full-screen programs draw in. */
 const ALTERNATE_BUFFER = 'alternate';
 
@@ -24,6 +25,12 @@ export function selectStep(e) {
   if (e.key !== KEY.left && e.key !== KEY.right) return null;
   return { dir: e.key === KEY.left ? -1 : 1, word: e.ctrlKey };
 }
+
+/**
+ * Whether a key is Cmd+A: on macOS the menu bar's Select All (menuselect.js).
+ * @param {KeyLike} e
+ */
+export const isCmdA = e => !!e.metaKey && !e.ctrlKey && !e.altKey && !e.shiftKey && e.key.toLowerCase() === SELECT_ALL_KEY;
 
 /**
  * Where a selection's end goes from `pos`, a cell counted from the buffer's start (row * cols + column).
