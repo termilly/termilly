@@ -12,6 +12,7 @@ import { updateSettings } from './preferences.js';
 import { find, byId, targetOf, DOCK_SIDE, TITLEBAR_ID } from './dom.js';
 import { SETTING_VALUES } from './constants.js';
 import { toolName, toolIcon } from './quickbar.js';
+import { placeRows } from './minimalmenu.js';
 
 /** @typedef {import('./popups.js').MenuEntry} MenuEntry */
 
@@ -122,8 +123,7 @@ const setInterface = change => updateSettings(INTERFACE, change);
 
 /** The strip's own menu: the buttons in the strip or a dock, and the Quick bar there or not. @returns {MenuEntry[]} */
 export const stripMenu = () => [
-  { label: 'Buttons in the strip', picked: buttonsInStrip(), action: () => setInterface({ minimalButtons: minimalButtons.strip }) },
-  { label: 'Buttons in a floating dock', picked: !buttonsInStrip(), action: () => setInterface({ minimalButtons: minimalButtons.dock }) },
+  ...placeRows(buttonsInStrip(), value => setInterface({ minimalButtons: value })),
   SEPARATOR,
   { label: 'Show the Quick bar', checked: state.settings.interface.minimalQuickBar !== false, action: () => setInterface({ minimalQuickBar: state.settings.interface.minimalQuickBar === false }) },
 ];

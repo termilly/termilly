@@ -17,6 +17,7 @@ import { AGENT_STATE } from './constants.js';
 import { workspaceSwatch, stateWord } from './workspacelist.js';
 import { showsWorkspaceDots } from './workspacelook.js';
 import { runMenuRows, pageInFront, runInFront } from './teamrows.js';
+import { dockRows } from './minimalmenu.js';
 
 /** @typedef {import('./popups.js').MenuEntry} MenuEntry */
 
@@ -36,8 +37,6 @@ const TUCKED = 'tucked';
 const DOCK = 'dock';
 const HOVER = ':hover';
 const MOVING = 'moving';
-/** The edges its menu offers, in order. */
-const EDGES = /** @type {const} */ ([[DOCK_SIDE.top, 'Top'], [DOCK_SIDE.bottom, 'Bottom'], [DOCK_SIDE.left, 'Left'], [DOCK_SIDE.right, 'Right']]);
 /** Where its menus open, away from its edge. */
 /** @type {Readonly<Record<string, 'below' | 'above' | 'right' | 'left'>>} */
 const AWAY = Object.freeze({ [DOCK_SIDE.top]: SIDE.below, [DOCK_SIDE.bottom]: SIDE.above, [DOCK_SIDE.left]: SIDE.right, [DOCK_SIDE.right]: SIDE.left });
@@ -213,10 +212,7 @@ function setDock(change) {
 
 dock.addEventListener('contextmenu', e => {
   e.preventDefault();
-  /** @type {MenuEntry[]} */
-  const items = EDGES.map(([side, label]) => ({ label, picked: side === sideNow(), action: () => setDock({ side }) }));
-  items.push(SEPARATOR, { label: 'Hide when not in use', checked: hides(), action: () => setDock({ hide: !hides() }) });
-  showMenu(items, { x: e.clientX, y: e.clientY });
+  showMenu(dockRows({ side: sideNow(), hides: hides(), set: setDock }), { x: e.clientX, y: e.clientY });
 });
 
 /**
