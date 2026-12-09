@@ -316,14 +316,25 @@ textarea.field { height: auto; padding: 7px 10px; line-height: 1.5; resize: vert
 .seg[data-icon-choice] button { padding: 3px 6px; }
 .dialog-actions .spacer { flex: 1; }
 
-/* Appearance › Font: one list, with a Terminal | Agents | App switch choosing which font it sets. */
-/* The Font group: its note with the size's keys at the right, then the switch and the size of what it picks. */
+/* Appearance › Font: a Terminal | Agents | App switch with the size of what it picks, then that font's card:
+   its name and a sample in it, and the one font list, shut until Change. */
 .font-head { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
 .font-head > .seg.font-target { margin-bottom: 0; }
 .font-head > .size-control { margin-left: auto; }
-.font-note-line { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; }
-.font-keys { color: var(--faint); font-size: 11.5px; }
-#font-target-note b { color: var(--text); font-weight: 600; }
+.size-control.font-size-steps { gap: 4px; }
+.font-size-steps button { width: 24px; height: 24px; border-color: transparent; }
+.font-size-steps #font-size-value { width: 40px; color: var(--muted); text-align: center; }
+.font-card { padding: 12px 14px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
+.font-card-head { display: flex; gap: 10px; align-items: baseline; }
+.font-card-name { color: var(--text-strong); font-size: 14px; }
+.font-card-desc { flex: 1; color: var(--muted); }
+.font-card-head .btn { margin-left: auto; }
+.font-sample { margin-top: 8px; color: var(--text); line-height: 1.55; }
+.font-sample-dim { color: var(--muted); }
+.font-sample-add { color: var(--ok); }
+.font-sample-del { color: var(--danger-text); }
+.font-card .font-picker { margin-top: 12px; }
+.font-card .font-picker[hidden] { display: none; }
 .set-row.stack .set-name:empty { display: none; }
 .set-desc .warn { color: var(--danger-text); }
 .memory-report { margin-bottom: 10px; }

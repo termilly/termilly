@@ -90,3 +90,26 @@ test('a font picked for agents leaves the terminals\', and Same as terminal take
   pickFont(AGENT_FONT, '');
   assert.deepEqual([agentFont(), agentFontSize()], ['Consolas', 15]);
 });
+
+/** Clicks the element matching one selector on the Text page. */
+const clickOn = selector => TEXT.click({ target: { closest: s => (s === selector ? { dataset: {} } : null) } });
+const listShut = () => /class="font-picker"[^>]*\shidden/.test(TEXT.html());
+
+test('the picked font shows as a sample, and the list is shut on each new draw, even when Change opened it', () => {
+  const html = TEXT.html();
+  assert.match(html, /id="font-sample"/);
+  assert.doesNotMatch(html, /font-size-range|font-target-note/); // no slider, no line naming every font
+  assert.equal(listShut(), true);
+  assert.equal(clickOn('#font-change'), true);
+  assert.equal(listShut(), true);
+});
+
+test('- and + change the size of the font the switch is on', () => {
+  state.settings.agents.fontSize = 14;
+  TEXT.click({ target: { closest: s => (s === '[data-font-target]' ? { dataset: { fontTarget: AGENT_FONT } } : null) } });
+  clickOn('#font-larger');
+  assert.deepEqual(sizes(), [15, 15]);
+  clickOn('#font-smaller');
+  clickOn('#font-smaller');
+  assert.deepEqual(sizes(), [15, 13]);
+});

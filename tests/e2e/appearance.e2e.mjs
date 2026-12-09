@@ -33,7 +33,7 @@ test('Appearance has Theme, Background, Text and Layout tabs, and a tab keeps th
   assert.deepEqual(await app.eval(t => t.$$('.set-tab').map(b => b.textContent)), ['Theme', 'Background', 'Text', 'Layout']);
   assert.equal(await app.text('.set-tab.on'), 'Theme');
   await app.eval(t => t.click('.set-tab[data-section="appearance-text"]'));
-  await app.waitFor('.font-picker');
+  await app.waitFor('#font-card');
   assert.equal(await app.text('.set-tab.on'), 'Text');
   assert.equal(await app.eval(t => t.$('#set-title').textContent), 'Appearance');
   await app.eval(t => t.click('.set-tab[data-section="appearance-layout"]'));
