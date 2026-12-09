@@ -13,6 +13,8 @@
 /* When a prompt or a reply was written: at its end, in the Margin style in the margin. Drawn from its attribute, so
    copying and finding see only the words. */
 .cv-feed :is(.cv-prompt, .cv-reply) { position: relative; }
+/* A prompt scrolled to (its arrows, My prompts) keeps some of what came before it in sight. */
+.cv-feed .cv-prompt { scroll-margin-block: 3em; }
 .cv-time { margin-left: 1ch; color: var(--faint); font-weight: 400; font-variant-numeric: tabular-nums; white-space: nowrap; -webkit-user-select: none; user-select: none; }
 .cv-time::before { font-size: .85em; content: attr(data-time); }
 /* A prompt's buttons to the prompts before and after it, while it's hovered or one has the keyboard; its words keep
