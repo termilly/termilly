@@ -403,6 +403,69 @@ public sealed class PhoneTests : IDisposable
         await Assert.ThrowsAnyAsync<WebSocketException>(() => stranger.ConnectAsync(new Uri(server.AppUrl.Replace("https", "wss") + "api/live"), CancellationToken.None));
     }
 
+    /// <summary>The certificate names this PC and 127.0.0.1, not localhost: as the plain name Settings says to type, or a tunnel.</summary>
+    [Fact]
+    public async Task A_computer_pairs_and_connects_by_a_name_the_certificate_doesnt_have()
+    {
+        using var authority = _store.Authority("TESTPC");
+        using var server = Start(authority);
+        var address = $"localhost:{new Uri(server.AppUrl).Port}";
+
+        var pc = await PcConnection.PairAsync(address, _store.OfferCode(), "LAPTOP", null, CancellationToken.None);
+        using var live = await PcConnection.ConnectAsync(pc, CancellationToken.None);
+
+        Assert.Equal(address, pc.Address);
+        Assert.Equal(WebSocketState.Open, live.State);
+    }
+
+    [Fact]
+    public async Task A_paired_computer_is_trusted_by_its_own_authority_only()
+    {
+        using var authority = _store.Authority("TESTPC");
+        using var server = Start(authority);
+        var pc = await PcConnection.PairAsync($"127.0.0.1:{new Uri(server.AppUrl).Port}", _store.OfferCode(), "LAPTOP", null, CancellationToken.None);
+        using var other = PhoneCertificates.CreateAuthority("OTHER");
+
+        var posing = pc with { Authority = Convert.ToBase64String(PhoneCertificates.AuthorityFile(other)) };
+
+        await Assert.ThrowsAsync<WebSocketException>(() => PcConnection.ConnectAsync(posing, CancellationToken.None));
+    }
+
+    [Theory]
+    [InlineData("HTTP/1.1 200 OK\r\nContent-Length: 5\r\nConnection: close\r\n\r\nhello")] // another web server
+    [InlineData("HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")]
+    [InlineData("not http at all\r\n\r\n")]
+    public async Task Pairing_with_something_that_isnt_Termilly_says_so(string answer)
+    {
+        using var listener = new System.Net.Sockets.TcpListener(IPAddress.Loopback, 0);
+        listener.Start();
+        var answered = Task.Run(async () =>
+        {
+            using var client = await listener.AcceptTcpClientAsync();
+            var stream = client.GetStream();
+            await stream.ReadAtLeastAsync(new byte[1024], 1);
+            await stream.WriteAsync(Encoding.ASCII.GetBytes(answer));
+        });
+
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            PcConnection.PairAsync($"127.0.0.1:{((IPEndPoint)listener.LocalEndpoint).Port}", "ABCD1234", "LAPTOP", null, CancellationToken.None));
+
+        Assert.Contains(answer.StartsWith("HTTP", StringComparison.Ordinal) ? "another program answers there" : "Couldn’t reach Termilly at 127.0.0.1", error.Message);
+        await answered;
+    }
+
+    [Theory]
+    [InlineData("192.168.0.108", "192.168.0.108:8765")]
+    [InlineData("desktop", "desktop:8765")]
+    [InlineData("desktop.local:9000", "desktop.local:9000")]
+    [InlineData("https://desktop.local:8765/", "desktop.local:8765")]
+    [InlineData("desktop.local:443", "desktop.local:443")] // https's own port, typed
+    [InlineData("desktop:70000", null)]
+    [InlineData("two words", null)]
+    [InlineData(" ", null)]
+    public void An_address_has_the_usual_port_unless_one_is_typed(string typed, string? address) =>
+        Assert.Equal(address, PcConnection.AddressOf(typed));
+
     [Fact]
     public async Task A_phone_unpairs_itself_and_is_a_stranger_after()
     {

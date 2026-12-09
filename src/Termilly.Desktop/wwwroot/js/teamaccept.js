@@ -4,6 +4,7 @@
 // task accepted by itself leaves. The notification center's card (js/teaminbox.js) says the same in short.
 
 import { escapeHtml, ICONS } from './ui.js';
+import { busyInside } from './busybutton.js';
 import { TEAM_ACTION, TEAM_INBOX, TEAM_TASK_STATE, RUN_STATE } from './constants.js';
 import { iconHtml } from './teamviews.js';
 import { asksOf, isAccepting } from './teamstate.js';
@@ -58,7 +59,7 @@ export function youText(run) {
  * @param {string} label
  */
 export const acceptLook = (item, label) => (isAccepting(item.id)
-  ? { cls: ' primary busy', attrs: ` disabled aria-busy="true" aria-label="${label}"`, inside: `<span class="btn-label">${label}</span><span class="activity spin"></span>` }
+  ? { cls: ' primary busy', attrs: ` disabled aria-busy="true" aria-label="${label}"`, inside: busyInside(label) }
   : { cls: ' primary', attrs: '', inside: label });
 
 /** @param {number} rounds how many times the Reviewer sent it back */

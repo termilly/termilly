@@ -74,7 +74,10 @@ internal sealed class PcConnector : IPcConnector
 /// </summary>
 internal static class PcConnection
 {
-    public const int DefaultPort = PhoneSettings.DefaultPort;
+    public const int DefaultPort = SettingValues.PhonePort.Default;
+    /// <summary>What an address is read with: a scheme without a port of its own, so a typed 443 is kept.</summary>
+    private const string AddressScheme = "termilly://";
+    private const string SchemeEnd = "://";
     /// <summary>What a computer's paired name ends with on the other side ("LAPTOP (Termilly)"): it isn't a phone.</summary>
     public const string ComputerMark = " (Termilly)";
     private const string AuthorityPath = "/termilly.cer";
@@ -95,18 +98,23 @@ internal static class PcConnection
         {
             return null;
         }
-        var withScheme = trimmed.Contains("://", StringComparison.Ordinal) ? trimmed : "https://" + trimmed;
-        if (!Uri.TryCreate(withScheme, UriKind.Absolute, out var uri) || string.IsNullOrEmpty(uri.Host))
+        var scheme = trimmed.IndexOf(SchemeEnd, StringComparison.Ordinal);
+        var rest = scheme < 0 ? trimmed : trimmed[(scheme + SchemeEnd.Length)..];
+        if (!Uri.TryCreate(AddressScheme + rest, UriKind.Absolute, out var uri) || string.IsNullOrEmpty(uri.Host))
         {
             return null;
         }
-        return $"{uri.Host}:{(uri.IsDefaultPort ? DefaultPort : uri.Port)}";
+        return $"{uri.Host}:{(uri.Port < 0 ? DefaultPort : uri.Port)}";
     }
 
-    /// <summary>Whether a server certificate comes from this computer's authority, for its address.</summary>
+    /// <summary>
+    /// Whether a server certificate comes from this computer's authority. Whatever name or address reached it will do (its
+    /// plain name, a VPN's, a tunnel's): the authority is that computer's own and signs for nothing else, so it says more
+    /// than the name does.
+    /// </summary>
     public static bool Trusted(X509Certificate? certificate, X509Certificate2 authority, SslPolicyErrors errors)
     {
-        if (certificate is null || errors.HasFlag(SslPolicyErrors.RemoteCertificateNameMismatch) || errors.HasFlag(SslPolicyErrors.RemoteCertificateNotAvailable))
+        if (certificate is null || errors.HasFlag(SslPolicyErrors.RemoteCertificateNotAvailable))
         {
             return false;
         }
@@ -118,10 +126,6 @@ internal static class PcConnection
         return chain.Build(server);
     }
 
-    /// <summary>
-    /// Pairs with the Termilly at <paramref name="address"/>: fetches its authority, then hands it the code over HTTPS
-    /// checked against that authority. Throws <see cref="InvalidOperationException"/> with what went wrong, for the user.
-    /// </summary>
     /// <summary>The fields of a pairing's request and answer (Phone/PhoneAppApi.cs).</summary>
     private static class PairFields
     {
@@ -134,19 +138,32 @@ internal static class PcConnection
     /// <summary>A certificate's fingerprint (SHA-256, hex): how computers know each other's authority.</summary>
     public static string FingerprintOf(byte[] der) => Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(der));
 
+    /// <summary>
+    /// Pairs with the Termilly at <paramref name="address"/>: fetches its authority, then hands it the code over HTTPS
+    /// checked against that authority. Throws <see cref="InvalidOperationException"/> with what went wrong, for the user.
+    /// </summary>
     /// <param name="myAuthority">This computer's authority's fingerprint: the other refuses one it shows itself.</param>
     public static async Task<RemotePc> PairAsync(string address, string code, string myName, string? myAuthority, CancellationToken cancel)
     {
-        using var plain = new HttpClient { Timeout = Timeout };
-        byte[] der;
         try
         {
-            der = await plain.GetByteArrayAsync(new Uri($"http://{address}{AuthorityPath}"), cancel).ConfigureAwait(false);
+            return await PairWithAsync(address, code, myName, myAuthority, cancel).ConfigureAwait(false);
         }
-        catch (Exception e) when (e is HttpRequestException or TaskCanceledException)
+        // Its answer isn't a certificate, or is that it has none.
+        catch (Exception e) when (e is System.Security.Cryptography.CryptographicException or HttpRequestException { StatusCode: not null })
+        {
+            throw new InvalidOperationException($"There’s no Termilly at {address}: another program answers there. Check the port in Settings › Remote on that computer.", e);
+        }
+        catch (Exception e) when (e is HttpRequestException or IOException or TaskCanceledException)
         {
             throw new InvalidOperationException($"Couldn’t reach Termilly at {address}. Is Remote access on there (Settings › Remote)?", e);
         }
+    }
+
+    private static async Task<RemotePc> PairWithAsync(string address, string code, string myName, string? myAuthority, CancellationToken cancel)
+    {
+        using var plain = new HttpClient { Timeout = Timeout };
+        var der = await plain.GetByteArrayAsync(new Uri($"http://{address}{AuthorityPath}"), cancel).ConfigureAwait(false);
         using var authority = X509CertificateLoader.LoadCertificate(der);
         using var handler = new HttpClientHandler { ServerCertificateCustomValidationCallback = (_, cert, _, errors) => Trusted(cert, authority, errors), UseCookies = false };
         using var secure = new HttpClient(handler) { Timeout = Timeout };

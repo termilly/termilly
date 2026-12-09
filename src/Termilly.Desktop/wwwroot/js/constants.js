@@ -833,6 +833,11 @@ export const SETTING_VALUES = Object.freeze({
     max: 1000,
     all: Object.freeze([50, 100, 250, 500, 1000]),
   }),
+  phonePort: Object.freeze({
+    default: 8765,
+    min: 1024,
+    max: 65535,
+  }),
   historyWarnGb: Object.freeze({
     default: 2,
     min: 1,

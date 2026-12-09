@@ -76,7 +76,7 @@ iPhone: Settings › Safari › Clear History and Website Data) and finish step 
 - **Allow creating, Allow closing:** paired phones and computers can create and close workspaces and terminals here. Each change reaches connected devices at once. What they open or close shows here as a note that stays, and in Recently closed.
 - **Termilly on your phone:** off / on. The server listens only while it's on. Windows asks once whether to allow it on private
   networks.
-- **Port:** 8765 by default.
+- **Port:** 8765 by default. Change it only if another program uses it: paired devices have to be paired again with the new one.
 - **Alerts:** when I'm away (Termilly isn't the window in front, or the PC has had no input for a minute), always,
   or off.
 - **Hide details in alerts** and **Allow typing:** off by default.

@@ -248,6 +248,12 @@
 .dialog.confirm { width: 400px; }
 /* Settings › Phone › Paired phones (js/settings/phone.js). */
 .dialog.phone-devices { width: 520px; }
+/* Add a Termilly computer (js/addcomputer.js). */
+.dialog.pc-add { width: 440px; }
+.pc-add h3 { font-size: 15px; font-weight: 600; }
+.pc-add .dialog-field { font-size: var(--detail-size); font-weight: 500; letter-spacing: 0; text-transform: none; }
+.pc-address-row { display: grid; grid-template-columns: minmax(0, 1fr) 84px; gap: 0 10px; }
+.pc-address-row .field { width: 100%; min-width: 0; }
 .phone-list { max-height: 60vh; margin-bottom: 14px; overflow-y: auto; }
 .dialog h3 { margin: 0; font-size: 16px; }
 .dialog-sub { margin: 4px 0 14px; color: var(--muted); font-size: 12.5px; line-height: 1.5; }

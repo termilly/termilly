@@ -21,7 +21,7 @@ import { switchTeam } from './teamswitch.js';
 import { SECTION } from './settings/page.js';
 import { openPopover, closePopover, closeAll, placeAgain, showMenu, isOpen, SEPARATOR, SIDE } from './popups.js';
 import { teamRunMenuItems } from './teamrunmenu.js';
-import { addComputer } from './remotepc.js';
+import { addComputer } from './addcomputer.js';
 import { addConnection } from './ssh.js';
 
 /** @typedef {import('./popups.js').MenuEntry} MenuEntry */

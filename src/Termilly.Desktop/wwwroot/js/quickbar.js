@@ -15,7 +15,7 @@ import { openPalette, PALETTE_VIEW } from './palette.js';
 import { workspaceSwatch } from './workspacelist.js';
 import { discoveredCount, DISCOVERED_ICON, DISCOVERED } from './discovered.js';
 import { openDiscovered } from './discoveredmenu.js';
-import { addComputer } from './remotepc.js';
+import { addComputer } from './addcomputer.js';
 import { patchHtml } from './patchdom.js';
 import { isMinimal, LAYOUT_SETTING } from './panebar.js';
 import { setSetting } from './preferences.js';

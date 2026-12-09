@@ -336,13 +336,8 @@ internal sealed record ClipSettings
 /// </summary>
 internal sealed record PhoneSettings
 {
-    public const int DefaultPort = 8765;
-    /// <summary>The ports a user may pick: the unprivileged ones.</summary>
-    public const int MinPort = 1024;
-    public const int MaxPort = 65535;
-
     public bool Enabled { get; init; }
-    public int Port { get; init; } = DefaultPort;
+    public int Port { get; init; } = SettingValues.PhonePort.Default;
     /// <summary>When an agent's news goes to the phones that take alerts (SettingValues.PhoneAlerts).</summary>
     public string Alerts { get; init; } = SettingValues.PhoneAlerts.Always;
     /// <summary>Alerts say only that an agent needs the user or finished: no terminal, workspace or message.</summary>
@@ -368,7 +363,7 @@ internal sealed record PhoneSettings
 
     public PhoneSettings Normalize() => this with
     {
-        Port = Port is >= MinPort and <= MaxPort ? Port : DefaultPort,
+        Port = Port is >= SettingValues.PhonePort.Min and <= SettingValues.PhonePort.Max ? Port : SettingValues.PhonePort.Default,
         AllowOpening = AllowOpening ?? AllowTyping,
         AllowClosing = AllowClosing ?? AllowTyping,
         Alerts = SettingChecks.OneOf(Alerts, SettingValues.PhoneAlerts.All, SettingValues.PhoneAlerts.Always),

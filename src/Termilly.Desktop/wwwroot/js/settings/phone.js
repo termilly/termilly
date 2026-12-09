@@ -8,16 +8,21 @@ import { onHost, send } from '../host.js';
 import { escapeHtml, ICONS } from '../ui.js';
 import { row, toggle, group, seg, OFF_LABEL } from './controls.js';
 import { SETTING_VALUES } from '../constants.js';
+import { getSetting } from '../store.js';
+import { setSetting } from '../preferences.js';
 import { SECTION, redrawIfShowing } from './page.js';
 import { modal, confirmDialog } from '../dialogs.js';
+
+const { phonePort } = SETTING_VALUES;
 
 /** The QR codes: the size of their cells and their quiet margin, in cells of the qrcode library. */
 const QR_CELL = 5;
 const QR_MARGIN = 4;
 /** A QR code's slot in the markup: its text in data-qr. */
 const QR_SLOT = '[data-qr]';
-/** The port another computer tries when none is typed (PhoneSettings.DefaultPort). */
-const DEFAULT_PORT = 8765;
+/** The setting's key, and its field. */
+const PORT = 'phone.port';
+const PORT_FIELD = '[data-phone-port]';
 
 /** The host's state of Termilly on a phone: running or not, its addresses, why it isn't, the paired phones. */
 /** @type {import('../protocol.js').Host_phoneStatus} */
@@ -31,7 +36,10 @@ let tested = '';
 let phonesList = null;
 
 const redraw = () => {
-  redrawIfShowing(SECTION.phone);
+  // A port being typed stays: what's new shows once it's left.
+  const typing = /** @type {HTMLElement | null} */ (document.activeElement);
+  if (typing?.matches?.(PORT_FIELD)) typing.addEventListener('blur', redraw, { once: true });
+  else redrawIfShowing(SECTION.phone);
   if (phonesList) phonesList.innerHTML = phonesHtml();
 };
 
@@ -66,7 +74,7 @@ const codeRow = where => row('2. Pair it', code ? `${where} and type <span class
 function computerHtml() {
   const url = status.appUrl ? new URL(status.appUrl) : null;
   // The port only when it isn't the one a computer tries by itself.
-  const port = url && url.port !== String(DEFAULT_PORT) ? `:${url.port}` : '';
+  const port = url && url.port !== String(phonePort.default) ? `:${url.port}` : '';
   const address = `${url?.hostname ?? ''}${port}`;
   const named = status.computer ? `<span class="mono">${escapeHtml(status.computer + port)}</span> (or <span class="mono">${escapeHtml(address)}</span>)` : `<span class="mono">${escapeHtml(address)}</span>`;
   return group('Pair a computer',
@@ -146,6 +154,25 @@ function devicesHtml() {
     + group('Phone alerts', alertRows());
 }
 
+/** There while Remote access is on, also when it couldn't start: another program having the port is why. */
+const portRow = () => row('Port', 'Change it only if another program uses this one.',
+  `<span class="field-row"><input class="field keep-count" data-phone-port type="number" min="${phonePort.min}" max="${phonePort.max}" value="${getSetting(PORT)}" aria-label="Port"></span>`,
+  { keywords: 'remote phone computer port network firewall' });
+
+/**
+ * Takes the port typed, asking first when devices are paired: they know only the old one. One that isn't a port, or a no,
+ * puts the old one back.
+ * @param {HTMLInputElement} field
+ */
+async function changePort(field) {
+  const [old, port] = [Number(getSetting(PORT)), Number(field.value)];
+  const ok = Number.isInteger(port) && port >= phonePort.min && port <= phonePort.max;
+  if (ok && port !== old && (!status.devices.length || await confirmDialog({
+    title: `Change the port to ${port}?`, body: 'Paired devices can’t connect until they’re paired again with the new port.', confirm: 'Change port',
+  }))) setSetting(PORT, port);
+  else field.value = String(old);
+}
+
 /** @type {import('./page.js').Section} */
 const PHONE = {
   id: SECTION.phone,
@@ -153,6 +180,7 @@ const PHONE = {
   html: () => group('', row('Remote access',
     'Your terminals on your phone or another Termilly computer, over your own network.',
     toggle('phone.enabled'), { keywords: 'remote phone mobile iphone android computer laptop lan wifi' })
+    + (getSetting('phone.enabled') ? portRow() : '')
     + (status.error ? `<p class="set-status">${escapeHtml(status.error)}</p>` : ''))
     + (status.running ? computerHtml() + setupHtml() + devicesHtml() : '')
     + group('Remote terminals', row('Size of remote terminals',
@@ -167,6 +195,12 @@ const PHONE = {
       qr.make();
       slot.innerHTML = qr.createSvgTag({ cellSize: QR_CELL, margin: QR_MARGIN, scalable: true });
     }
+  },
+  change(e) {
+    const field = /** @type {HTMLInputElement} */ (e.target);
+    if (!field.matches(PORT_FIELD)) return false;
+    changePort(field);
+    return true;
   },
   actions: {
     pairPhone: () => send(PAGE.phonePair),

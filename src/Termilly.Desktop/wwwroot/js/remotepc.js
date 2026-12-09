@@ -11,7 +11,7 @@ import { state, on, emit, EVENTS, ACTIVITY, WORKSPACE_COLORS, tabsOf, wsById, ac
 import { newTab, focusTab, closeTab, switchWorkspace, renderWorkspace, renderAll } from './panes.js';
 import { setVirtualInput } from './terminals.js';
 import { escapeHtml, cssColor, ICONS, activityHtml, MINI_ACTIVITY, badgeHtml } from './ui.js';
-import { modal, FORM_DIALOG, DIALOG_ERROR, confirmDialog } from './dialogs.js';
+import { modal, FORM_DIALOG, confirmDialog } from './dialogs.js';
 import { showMenu, SEPARATOR } from './popups.js';
 import { byId, targetOf, WORKSPACE_LIST_ID } from './dom.js';
 import { showToast, TOAST } from './toasts.js';
@@ -20,6 +20,7 @@ import { showAtSize } from './phone.js';
 import { setDockWorkspaces } from './dock.js';
 import { computerRows, offlineRow } from './workspacelist.js';
 import { kindOf, kindMenu, machineIcon } from './machines.js';
+import { addComputer } from './addcomputer.js';
 import { openWaits } from './remoteopens.js';
 import { reconnects, REACH } from './remotelost.js';
 
@@ -199,30 +200,6 @@ setDockWorkspaces(() => computerRows(pcs, {
   computer: id => pcs.find(pc => pc.id === id), stateOf, iconOf, open: openTerminal, inFront,
   newWorkspace: newWorkspaceItem, newTerminal: newTerminalItem, showHere: showHereItem,
 }));
-
-/** Pairs with another computer: its address and the code it shows. */
-export function addComputer() {
-  modal(FORM_DIALOG, `
-    <h3>Add a Termilly computer</h3>
-    <p class="dialog-sub">On the other computer, turn on Settings › Remote › Remote access. Pair a computer there shows what to type here.</p>
-    <label class="dialog-field">Address<input class="field" data-pc-address placeholder="192.168.0.20 or desktop.local" spellcheck="false" autocomplete="off" autofocus></label>
-    <label class="dialog-field">Code<input class="field mono" data-pc-code placeholder="ABCD-1234" spellcheck="false" autocomplete="off"></label>
-    <p class="dialog-error" hidden></p>
-    <div class="dialog-actions"><button class="btn" data-cancel>Cancel</button><button class="btn primary" data-ok>Pair</button></div>`, (dialog, close) => {
-    const error = /** @type {HTMLElement} */ (dialog.querySelector(DIALOG_ERROR));
-    const value = (/** @type {string} */ sel) => /** @type {HTMLInputElement} */ (dialog.querySelector(sel)).value.trim();
-    return {
-      submit: async () => {
-        error.hidden = true;
-        const answer = await request(PAGE.pcAdd, { address: value('[data-pc-address]'), code: value('[data-pc-code]') });
-        if (answer?.error) {
-          error.textContent = answer.error;
-          error.hidden = false;
-        } else close(true);
-      },
-    };
-  });
-}
 
 /**
  * Opens another computer's terminal in a pane here (the one already open, if there is one).

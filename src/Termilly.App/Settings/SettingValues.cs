@@ -233,6 +233,14 @@ internal static partial class SettingValues
         public static readonly IReadOnlyList<int> All = [50, Default, 250, 500, Max];
     }
 
+    /// <summary>The port Remote access listens on (Settings › Remote): the unprivileged ones, and the one a computer tries when none is typed.</summary>
+    public static class PhonePort
+    {
+        public const int Default = 8765;
+        public const int Min = 1024;
+        public const int Max = 65535;
+    }
+
     /// <summary>The size history may reach before Termilly says so (History › Warn me when history passes), in GB.</summary>
     public static class HistoryWarnGb
     {

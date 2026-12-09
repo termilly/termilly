@@ -93,6 +93,10 @@ internal sealed class RemotePcsHandler(PageChannel page, RemotePcStore store, Ph
         {
             page.Post(new ToPage.PcAdded(m.RequestId, e.Message));
         }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            page.Post(new ToPage.PcAdded(m.RequestId, $"It paired, but couldn’t be saved here: {e.Message}"));
+        }
     }
 
     /// <summary>This computer's authority's fingerprint (made if it has none yet); null while it can't be read.</summary>
