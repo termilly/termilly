@@ -165,8 +165,8 @@ page.addEventListener('click', e => {
  */
 const startThen = ws => ({
   redraw: render, openRun, ws,
-  // Above the bar, over the goal, as the Add button's menu is drawn: the team line under the bar stays in view.
-  openMenu: (items, anchor) => showMenu(items, anchor, { side: SIDE.above }),
+  // Below the bar, as menus open; above it only when there's no room below.
+  openMenu: (items, anchor) => showMenu(items, anchor, { side: SIDE.below }),
   openPick: anchor => openPickList(anchor, ws, startThen(ws)),
 });
 

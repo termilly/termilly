@@ -29,6 +29,7 @@ export function openPickList(anchor, ws, then) {
   el.addEventListener('input', e => inputStart(targetOf(e), refill));
   // Issues arrive after the list opens: it is drawn again then, in the same place.
   onPickListChanged(refill);
-  openPopover(el, anchor, { dynamic: true, side: SIDE.above, onClose: () => pickListClosed(refill) });
+  // Below the Add button as its menu was, above it only when there's no room below.
+  openPopover(el, anchor, { dynamic: true, side: SIDE.below, onClose: () => pickListClosed(refill) });
   /** @type {HTMLInputElement | null} */ (el.querySelector('input'))?.focus();
 }
