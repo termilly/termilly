@@ -96,9 +96,8 @@ const VIEW_HTML = `
   <div class="cv-picks" hidden></div>
   <div class="cv-composer">
     <textarea class="cv-input" rows="1" spellcheck="false"></textarea>
-    <button class="cv-send" title="Send (Enter)">Send</button>
-  </div>
-  <div class="cv-hint">Enter sends, Shift+Enter adds a line</div>`;
+    <button class="cv-send" title="Send (Enter). Shift+Enter adds a line">${ICONS.send}</button>
+  </div>`;
 
 /**
  * A terminal's compact view: what the host sent of its session, the elements showing it, and the prompt being typed.

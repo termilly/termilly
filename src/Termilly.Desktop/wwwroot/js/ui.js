@@ -225,6 +225,8 @@ export const ICONS = {
   disk: '<svg viewBox="0 0 16 16"><rect x="2.5" y="3.5" width="11" height="10" rx="1.5"/><path d="M2.5 9.5h11"/><rect x="10" y="11" width="2" height="1" fill="currentColor" stroke="none"/></svg>',
   stop: '<svg viewBox="0 0 16 16"><rect x="4.5" y="4.5" width="7" height="7" rx="1.5"/></svg>',
   // The title bar's Stop: a solid 6px square, on whole pixels (research/mockups/terminal-titlebar-stop A).
+  /** An arrow up: send what's typed. */
+  send: '<svg viewBox="0 0 16 16"><path d="M8.5 13.5v-10M4.5 7.5l4-4 4 4"/></svg>',
   stopSquare: '<svg viewBox="0 0 16 16"><rect x="5" y="5" width="6" height="6" rx="1" fill="currentColor" stroke="none"/></svg>',
   chevronUp: '<svg viewBox="0 0 16 16"><path d="M3.5 10L8 5.5 12.5 10"/></svg>',
   reset: '<svg viewBox="0 0 16 16"><path d="M3.5 8.5a4.5 4.5 0 1 0 1.3-3.2M3.5 2.5v3h3"/></svg>',
