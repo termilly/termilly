@@ -31,11 +31,12 @@ const LAYOUT = {
       seg('interface.tabMark', [[tabMark.line, 'Line'], [tabMark.outline, 'Outline'], [tabMark.joined, 'Joined'], [tabMark.soft, 'Soft']]), { keywords: 'tab tabs shown active selected accent line outline border joined soft' }))
     + group('Workspaces',
       row('Colour dots', 'Each workspace’s colour, in the sidebar, menus and dock.', toggle('interface.workspaceDots'), { keywords: 'workspace color colour dot square sidebar dock minimal' })
+      + row('Colour names', 'Each workspace’s name in its colour, in the sidebar.', toggle('interface.workspaceNameColors'), { keywords: 'workspace color colour name text sidebar' })
       + row('Tree lines', 'The line in the sidebar from a workspace to its terminals.', toggle('interface.treeLines'), { keywords: 'workspace tree line vertical sidebar terminals' })
       + row('Highlight', 'How the sidebar marks the terminal you’re in.',
         seg('interface.sidebarMark', [[sidebarMark.terminal, 'Terminal'], [sidebarMark.row, 'Full row'], [sidebarMark.block, 'Block'], [sidebarMark.bar, 'Bar']]), { keywords: 'workspace terminal active selected current focused highlight accent background sidebar bar block row' })
       + row('Workspace highlight', 'How the sidebar marks the open workspace.',
-        seg('interface.workspaceMark', [[workspaceMark.soft, 'Softer mark'], [workspaceMark.name, 'Accent color'], [workspaceMark.own, 'Workspace color'], [workspaceMark.normal, 'Normal']]), { keywords: 'workspace active selected current open highlight accent soft name color colour normal plain bold sidebar' }))
+        seg('interface.workspaceMark', [[workspaceMark.soft, 'Softer mark'], [workspaceMark.name, 'Accent colour'], [workspaceMark.normal, 'Normal']]), { keywords: 'workspace active selected current open highlight accent soft name color colour normal plain bold sidebar' }))
     + group('Files',
       row('File icons', 'Quiet: grey, with text files in the accent colour.',
         seg('interface.fileIcons', [[fileIcons.line, 'Line'], [fileIcons.quiet, 'Quiet']]), { keywords: 'file folder icons colour color grey gray quiet line files panel' }))

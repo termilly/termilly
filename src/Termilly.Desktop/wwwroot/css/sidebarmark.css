@@ -1,13 +1,14 @@
 /* ---- Where you are in the sidebar (Settings › Appearance › Layout, js/workspacelook.js): the terminal or team run in
    front is marked in one of four ways (data-sidebar-mark), its name and its workspace's medium, the workspace with the
-   same mark softer, its name in the accent colour or the workspace's own, or neither (data-workspace-mark). With that row out of sight (the workspace
+   same mark softer, its name in the accent colour, or neither (data-workspace-mark). With that row out of sight (the workspace
    folded, or with nothing in front) the workspace's own row has the whole mark. ---- */
 :is(.ws-row.active, .tab-row.focused) { color: var(--text-strong); }
 :is(.ws-row.active :is(.ws-name, .mc-name), .tab-row.focused .name) { font-weight: 500; }
+/* Colour names: every workspace's name in its own colour (not a computer's), darker on light, as the collapsed sidebar's
+   letters are (base.css). Before the accent colour's rule, which wins on the open one. */
+:root.ws-name-colors .ws-row:where(:not(.mc-row)) :is(.ws-name, .mc-name) { color: var(--ws-color); }
+:root.ws-name-colors[data-theme="light"] .ws-row:where(:not(.mc-row)) :is(.ws-name, .mc-name) { color: color-mix(in srgb, var(--ws-color) 58%, #000); }
 :root[data-workspace-mark="name"] .ws-row.active :is(.ws-name, .mc-name) { color: var(--accent); }
-:root[data-workspace-mark="own"] .ws-row.active :is(.ws-name, .mc-name) { color: var(--ws-color); }
-/* Darker on light, as the collapsed sidebar's letters are (base.css). */
-:root[data-theme="light"][data-workspace-mark="own"] .ws-row.active :is(.ws-name, .mc-name) { color: color-mix(in srgb, var(--ws-color) 58%, #000); }
 
 /* Terminal and Block: the accent's background. */
 :root:is([data-sidebar-mark="terminal"], [data-sidebar-mark="block"]) :is(.tab-row.focused, .ws-item:not(:has(.tab-row.focused)) > .ws-row.active) { background: var(--accent-fill); }

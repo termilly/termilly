@@ -123,6 +123,8 @@ internal sealed record InterfaceSettings
     public string FileIcons { get; init; } = SettingValues.FileIcons.Default;
     /// <summary>Each workspace's colour dot: in the sidebar (Normal) and on the dock's workspace button (Minimal).</summary>
     public bool WorkspaceDots { get; init; } = true;
+    /// <summary>Workspaces' names in the sidebar are in their own colours.</summary>
+    public bool WorkspaceNameColors { get; init; }
     /// <summary>The line down the sidebar that ties a workspace's terminals to it (Normal).</summary>
     public bool TreeLines { get; init; } = true;
     /// <summary>How the sidebar marks the terminal you're in (<see cref="SettingValues.SidebarMark"/>).</summary>

@@ -115,6 +115,8 @@ interface InterfaceSettings {
   fileIcons: string;
   /** Each workspace's colour dot: in the sidebar (Normal) and on the dock's workspace button (Minimal). */
   workspaceDots: boolean;
+  /** Workspaces' names in the sidebar are in their own colours. */
+  workspaceNameColors: boolean;
   /** The line down the sidebar that ties a workspace's terminals to it (Normal). */
   treeLines: boolean;
   /** How the sidebar marks the terminal you're in (). */

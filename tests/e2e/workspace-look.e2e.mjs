@@ -138,16 +138,35 @@ const colours = () => app.eval(t => {
   return { same: paint(t.$('#sidebar .tab-row.focused')) === paint(row), named: view.getComputedStyle(row.querySelector('.ws-name')).color !== view.getComputedStyle(row).color };
 });
 
-/** Whether the open workspace's name is in the colour of its dot (the dark theme's: light makes it darker). */
-const nameHasDotColour = () => app.eval(t => {
-  const row = t.$('#sidebar .ws-row.active');
-  const styleOf = selector => row.ownerDocument.defaultView.getComputedStyle(row.querySelector(selector));
-  return styleOf('.ws-name').color === styleOf('.ws-dot').backgroundColor;
+/** Whether the open workspace's name, and every other's, is in the colour of its dot (dark themes: light makes it darker). */
+const namesInColour = () => app.eval(t => {
+  const inColour = row => {
+    const styleOf = selector => row.ownerDocument.defaultView.getComputedStyle(row.querySelector(selector));
+    return styleOf('.ws-name').color === styleOf('.ws-dot').backgroundColor;
+  };
+  const others = t.$$('#sidebar .ws-row[data-ws]:not(.active)');
+  return { open: inColour(t.$('#sidebar .ws-row.active')), others: others.length > 0 && others.every(inColour) };
+});
+
+step('Colour names gives every workspace its colour, and the accent colour wins on the open one', async () => {
+  await setInterface({ theme: 'dark' });
+  // Colours of their own, none the accent's, so they can all be told apart.
+  await app.eval(async t => {
+    const { state } = await t.import('store.js');
+    const { setWorkspaceColor } = await t.import('workspaces.js');
+    state.workspaces.forEach((ws, i) => setWorkspaceColor(ws, ['#3fb950', '#f0883e', '#58a6ff'][i % 3]));
+  });
+  assert.deepEqual(await namesInColour(), { open: false, others: false });
+  assert.equal(await flip('workspaceNameColors'), true);
+  for (const [name, open] of /** @type {const} */ ([['Softer mark', true], ['Normal', true], ['Accent colour', false]])) {
+    await choose('workspaceMark', name);
+    assert.deepEqual(await namesInColour(), { open, others: true }, name);
+    assert.equal((await colours()).named, true, name);
+  }
+  assert.equal(await flip('workspaceNameColors'), false);
 });
 
 step('Highlight marks the terminal in four ways, and its workspace softer, by name, or whole once folded', async () => {
-  // Not the system's theme: in light, a name in its workspace's colour is darker than the dot.
-  await app.eval(async t => (await t.import('preferences.js')).setSetting('interface.theme', 'dark'));
   const none = { filled: false, after: false };
   for (const [name, mark, block] of /** @type {const} */ ([['Full row', { filled: false, after: true }, false], ['Block', { filled: true, after: false }, true],
     ['Bar', { filled: false, after: true }, false], ['Terminal', { filled: true, after: false }, false]])) {
@@ -155,12 +174,9 @@ step('Highlight marks the terminal in four ways, and its workspace softer, by na
     await choose('workspaceMark', 'Softer mark');
     assert.deepEqual(await marks(), { terminal: mark, workspace: mark, block }, `${name}, softer`);
     assert.deepEqual(await colours(), { same: false, named: false }, `${name}, softer`);
-    await choose('workspaceMark', 'Accent color');
+    await choose('workspaceMark', 'Accent colour');
     assert.deepEqual(await marks(), { terminal: mark, workspace: none, block }, name);
     assert.equal((await colours()).named, true, name);
-    await choose('workspaceMark', 'Workspace color');
-    assert.deepEqual(await marks(), { terminal: mark, workspace: none, block }, `${name}, workspace color`);
-    assert.equal(await nameHasDotColour(), true, name);
     await choose('workspaceMark', 'Normal');
     assert.deepEqual(await marks(), { terminal: mark, workspace: none, block }, `${name}, normal`);
     assert.equal((await colours()).named, false, `${name}, normal`);

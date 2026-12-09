@@ -46,7 +46,13 @@ test('Settings offers every workspace highlight, and each has its look, Normal n
   for (const mark of SETTING_VALUES.workspaceMark.all) assert.equal(css.includes(`[data-workspace-mark="${mark}"]`), mark !== 'normal', mark);
 });
 
-test('Workspace color has each workspace’s own colour to use, here and on other computers', async () => {
+test('Colour names is a switch, with a look that gives way to the accent colour on the open workspace', () => {
+  assert.ok(LAYOUT.html().includes('data-setting="interface.workspaceNameColors"'));
+  const names = css.lastIndexOf(':root.ws-name-colors');
+  assert.ok(names > 0 && names < css.indexOf(':root[data-workspace-mark="name"]'), 'the accent colour’s rule comes after');
+});
+
+test('Colour names has each workspace’s own colour to use, here and on other computers', async () => {
   for (const [file, row] of [['sidebar.js', 'data-ws='], ['remotepc.js', 'data-pc-workspace=']]) {
     const source = await readFile(new URL(`${root}js/${file}`, import.meta.url), 'utf8');
     const rows = source.split('\n').filter(line => line.includes('class="ws-row') && line.includes(row));
