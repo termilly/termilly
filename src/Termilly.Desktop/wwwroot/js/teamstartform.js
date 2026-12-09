@@ -2,7 +2,7 @@
 // What a new team run's start form keeps while the page redraws (js/teamstart.js): the workspace it's for, what was typed
 // and picked.
 
-import { state, lastFolderOf } from './store.js';
+import { state, lastFolderOf, emit, EVENTS } from './store.js';
 import { repoOf } from './gitstatus.js';
 
 /** Where a run's work comes from: To do tasks and issues are picked on the page, files and a saved goal come in prefilled. */
@@ -13,6 +13,7 @@ export const START_SOURCE = Object.freeze({ todo: 'todo', issues: 'issues', file
  * picked: To do tasks by id; issues: GitHub issues by number, added to To do when the run starts.
  */
 export const form = {
+  /** What the run is called, as you typed it: its sidebar row's name, and the run's once started. */ caption: '',
   ws: '', goal: '', team: '', folder: '', branch: '', check: '', show: false,
   /** @type {string} */ source: START_SOURCE.todo,
   search: '',
@@ -45,7 +46,7 @@ export function beginStart(ws) {
   if (form.ws === ws.id) return;
   form.draft++;
   form.checking = Promise.resolve(); // the old draft's check is not waited for: its answer is dropped
-  Object.assign(form, { ws: ws.id, goal: '', folder: folderOf(ws), branch: '', check: '', ownCheck: false, typedCheck: false, offering: Promise.resolve(), search: '', note: '', source: START_SOURCE.todo });
+  Object.assign(form, { ws: ws.id, caption: '', goal: '', folder: folderOf(ws), branch: '', check: '', ownCheck: false, typedCheck: false, offering: Promise.resolve(), search: '', note: '', source: START_SOURCE.todo });
   form.picked.clear();
   form.issues.clear();
   form.files = [];
@@ -83,9 +84,31 @@ export function openStart(wsId, prefill) {
 }
 
 /** What the form holds now, as plain values. */
-export const startFormOf = () => ({ ws: form.ws, goal: form.goal, team: form.team, folder: form.folder, branch: form.branch, check: form.check, show: form.show,
+export const startFormOf = () => ({ ws: form.ws, caption: form.caption, goal: form.goal, team: form.team, folder: form.folder, branch: form.branch, check: form.check, show: form.show,
   files: [...form.files], tasks: [...form.picked], issues: [...form.issues.keys()] });
 
+
+/** How many of the goal's words name a draft with no caption. */
+const DRAFT_WORDS = 3;
+
+/** The draft's name in the sidebar: its caption, else the goal's first words; empty with neither. */
+export const draftName = () => form.caption.trim() || form.goal.trim().split(/\s+/).slice(0, DRAFT_WORDS).join(' ');
+
+/**
+ * The workspace a draft is kept for: its row stays there after the page moves on to another workspace, until it's
+ * started or put away (discardDraft).
+ */
+export const draftWorkspace = () => form.ws;
+
+/**
+ * Puts a workspace's draft away: its words go, and its row with them.
+ * @param {string} wsId
+ */
+export function discardDraft(wsId) {
+  if (form.ws !== wsId) return;
+  form.ws = '';
+  emit(EVENTS.teamPage);
+}
 
 /** The repository the picked folder is in, for its issues: its root when it's been looked at, else the folder. */
 export const issueRoot = () => repoOf(form.folder.trim())?.root ?? form.folder.trim();

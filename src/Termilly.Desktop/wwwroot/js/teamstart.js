@@ -15,7 +15,7 @@ import { SECTION } from './settings/page.js';
 import { savedGoals, loadSavedGoals } from './savedgoals.js';
 import { addMenuItems, ADD_KIND, FILE_CHIP_KIND, fileChipHtml, teamLineHtml } from './teamstartadd.js';
 import { pickMarkdown, readMarkdown, readDropped } from './teamstartfiles.js';
-import { form, issueRoot, beginStart, openStart as openForm, startFormOf, START_SOURCE } from './teamstartform.js';
+import { form, issueRoot, beginStart, openStart as openForm, startFormOf, START_SOURCE, draftName } from './teamstartform.js';
 import { todoListHtml, issueListHtml, todoRows, taken } from './teamstartlist.js';
 import { start } from './teamstartrun.js';
 import { offerCheck, typeCheck } from './teamstartcheck.js';
@@ -57,11 +57,11 @@ export const pickListClosed = redraw => { if (listOpen === redraw) listOpen = nu
 const drawNow = redraw => (listOpen ? listOpen() : redraw());
 
 /** The start form's fields, by their data-tm-field. */
-const FIELD = Object.freeze({ folder: 'folder', branch: 'branch', check: 'check', show: 'show', search: 'search' });
-/** What a click on the start page asks for, by its data-tm-start. */
+const FIELD = Object.freeze({ folder: 'folder', branch: 'branch', check: 'check', show: 'show', search: 'search', caption: 'caption' });
 /** The team picker's last row: the teams' page in Settings. */
 const MANAGE_TEAMS = 'Manage teams';
 const manageTeams = () => emit(EVENTS.openSettings, SECTION.teams);
+/** What a click on the start page asks for, by its data-tm-start. */
 const ACT = Object.freeze({ start: 'start', editTeams: 'editTeams', unpick: 'unpick', add: 'add', save: 'save' });
 /** The Add button in the goal's bar. */
 const ADD_BUTTON = '.tm-add-button';
@@ -87,7 +87,7 @@ const pill = (field, icon, value, hint, title) => `<label class="tm-pill${field 
  * The page's bar for a new run.
  * @param {Workspace} ws
  */
-export const startTopHtml = ws => `<div class="tm-bar-row"><span class="title-icon">${TEAM_ICON}</span><span class="files-title">New team run</span>
+export const startTopHtml = ws => `<div class="tm-bar-row"><span class="title-icon">${TEAM_ICON}</span><input class="files-title tm-caption" data-tm-field="${FIELD.caption}" value="${escapeHtml(form.caption)}" placeholder="New team run" aria-label="Run name" title="What the run is called in the sidebar" spellcheck="false">
   <span class="tm-meta"><span class="tm-keep"><i class="tm-ws-dot" style="background:${cssColor(ws.color)}"></i>${escapeHtml(ws.name)}</span></span></div>`;
 
 /**
@@ -114,7 +114,7 @@ export function drawStart(main, ws) {
   // The Add button is kept through a redraw (the teams changing, say): its menu or pick list hangs from it, outside the page.
   const add = main.querySelector(ADD_BUTTON);
   main.innerHTML = `<div class="tm-start">
-    <h2>What should the team build in <span class="tm-ws-name"><i class="tm-ws-dot" style="background:${cssColor(ws.color)}"></i>${escapeHtml(ws.name)}</span>?</h2>
+    <h2>What should the team build in ${escapeHtml(ws.name)}?</h2>
     <p class="tm-sub">Write the goal, or add a Markdown file, To do tasks, GitHub issues or a saved goal. Nothing changes before you approve the plan.</p>
     ${form.note ? `<div class="tm-note">${escapeHtml(form.note)}</div>` : ''}
     <div class="tm-composer"><div class="tm-goal-chips">${chipsHtml()}</div><textarea class="tm-goal-box" rows="3" placeholder="${count ? 'Add anything the team should know' : 'The goal, and how to tell it\'s done'}">${escapeHtml(form.goal)}</textarea>
@@ -153,6 +153,18 @@ function showIssues(redraw) {
  * @param {() => void} redrawList draws the picker's list again: the search changed
  */
 export function inputStart(target, redrawList) {
+  const named = draftName();
+  inputFields(target, redrawList);
+  // Its row in the sidebar is named by the caption, else the goal's first words.
+  if (draftName() !== named) emit(EVENTS.teamPage);
+}
+
+/**
+ * Keeps what was typed or picked in the form.
+ * @param {HTMLElement} target
+ * @param {() => void} redrawList
+ */
+function inputFields(target, redrawList) {
   if (target.classList.contains('tm-goal-box')) form.goal = /** @type {HTMLTextAreaElement} */ (target).value;
   else if (target.classList.contains('tm-team-pick')) {
     form.team = /** @type {HTMLSelectElement} */ (target).value;
@@ -162,6 +174,7 @@ export function inputStart(target, redrawList) {
   const was = form.folder;
   if (field === FIELD.folder || field === FIELD.branch) form[field] = /** @type {HTMLInputElement} */ (target).value;
   if (field === FIELD.check) typeCheck(/** @type {HTMLInputElement} */ (target).value);
+  if (field === FIELD.caption) form.caption = /** @type {HTMLInputElement} */ (target).value;
   // Only when it's another folder: leaving the field says it changed too, with nothing typed.
   if (field === FIELD.folder && form.folder.trim() !== was.trim()) folderChanged(redrawList);
   if (field !== FIELD.search) return;

@@ -90,6 +90,7 @@ const { savedGoals } = await import(`${js}savedgoals.js`);
 const { openPickList } = await import(`${js}teamstartpick.js`);
 const { forgetPickIssues } = await import(`${js}teampick.js`);
 const { addFrom, drawStart, beginStart, inputStart, clickStart, drawPickList, openStart, startFormOf, dropStart, onPickListChanged, START_SOURCE } = await import(`${js}teamstart.js`);
+const { discardDraft } = await import(`${js}teamstartform.js`);
 const { forgetGitHub } = await import(`${js}github.js`);
 await import(`${js}teampage.js`);
 const { runRowsHtml } = await import(`${js}teamrows.js`);
@@ -183,6 +184,19 @@ test('a long first line is cut to 120 characters for the title', async () => {
   assert.equal(startBody()[0].todoTitle, 'x'.repeat(120));
 });
 
+test("a caption names the run and its To do task; the goal stays the run's words", async () => {
+  freshForm();
+  typed('caption', '  Speed pass ');
+  inputStart(input('tm-goal-box', 'Make it fast\nand measure it'), () => {});
+  press(actOf('start'));
+  await settle();
+
+  const [body] = startBody();
+  assert.equal(body.todoTitle, 'Speed pass');
+  assert.equal(body.goal, 'Make it fast\nand measure it');
+  assert.equal(ws.tasks.find(t => t.id === body.todoTask).text, 'Speed pass');
+});
+
 const ISSUE_GOAL = '#7 Bug:\nhttps://github.com/o/r/issues/7\nBody';
 
 test('an issue only picked is read in full, added to To do, and starts the run with its words as the goal', async () => {
@@ -247,10 +261,39 @@ test('a picked task and picked issue show as chips over the goal, and a click on
 
 test('the sidebar lists a New team run row in the workspace whose start page shows, and in no other', () => {
   resetWorkspace();
+  beginStart({ ...ws, id: 'other-ws' }); // no draft kept in ws
   assert.doesNotMatch(runRowsHtml(ws), /New team run/);
   state.teamPage = { start: ws.id };
-  assert.match(runRowsHtml(ws), /<div class="tab-row run-row new focused">[\s\S]*<span class="name">New team run<\/span>/);
+  assert.match(runRowsHtml(ws), /<div class="tab-row run-row new focused"[^>]*>[\s\S]*<span class="name">New team run<\/span>/);
   assert.doesNotMatch(runRowsHtml({ ...ws, id: 'w2' }), /New team run/);
+});
+
+test('a draft left for another workspace keeps its row there, which opens it again; Start or its x ends it', () => {
+  freshForm();
+  typed('caption', '');
+  inputStart(input('tm-goal-box', 'Keep this goal'), () => {});
+  emit(EVENTS.startRun, ws.id);
+  state.teamPage = null; // the page went: another workspace was opened
+  const row = runRowsHtml(ws);
+  assert.match(row, /<div class="tab-row run-row new" data-run-draft="w1"[^>]*>[\s\S]*<span class="name">Keep this goal<\/span>/);
+  assert.match(row, /data-run-draft-close="w1"/);
+  // Opened again from its row: the words are still there.
+  emit(EVENTS.startRun, ws.id);
+  assert.equal(startFormOf().goal, 'Keep this goal');
+  discardDraft(ws.id);
+  state.teamPage = null;
+  assert.doesNotMatch(runRowsHtml(ws), /run-row new/);
+});
+
+test("the draft's row says its caption, else the goal's first three words, else New team run", () => {
+  freshForm();
+  state.teamPage = { start: ws.id };
+  assert.match(runRowsHtml(ws), /<span class="name">New team run<\/span>/);
+  inputStart(input('tm-goal-box', 'Fix the login page\nwhen it redirects'), () => {});
+  assert.match(runRowsHtml(ws), /<span class="name">Fix the login<\/span>/);
+  typed('caption', 'Login fix');
+  assert.match(runRowsHtml(ws), /<span class="name">Login fix<\/span>/);
+  assert.equal(startFormOf().caption, 'Login fix');
 });
 
 /** What the page was asked to start a run in, by the entries that ask. */
@@ -324,7 +367,7 @@ test('openStart with a bare workspace id opens the start page and keeps the form
   press(rowOf('todo', 'k1'));
   emit(EVENTS.startRun, ws.id);
   assert.equal(state.teamPage?.start, ws.id);
-  assert.match(runRowsHtml(ws), /New team run/);
+  assert.match(runRowsHtml(ws), /run-row new/);
   assert.equal(startFormOf().goal, 'Typed');
   assert.deepEqual(startFormOf().tasks, ['k1']);
 });
@@ -335,8 +378,8 @@ test('openStart with a prefill resets the form for the workspace and fills each 
   press(rowOf('todo', 'k1'));
   emit(EVENTS.startRun, { workspace: ws.id, prefill: { goal: 'New words', files: ['D:/b.md'], tasks: ['k2'], issues: [ISSUE], team: 'other' } });
   assert.equal(state.teamPage?.start, ws.id);
-  assert.match(runRowsHtml(ws), /New team run/);
-  assert.deepEqual(startFormOf(), { ws: ws.id, goal: 'New words', team: 'other', folder: FOLDER, branch: '', check: '', show: false, files: ['D:/b.md'], tasks: ['k2'], issues: [7] });
+  assert.match(runRowsHtml(ws), /run-row new/);
+  assert.deepEqual(startFormOf(), { ws: ws.id, caption: '', goal: 'New words', team: 'other', folder: FOLDER, branch: '', check: '', show: false, files: ['D:/b.md'], tasks: ['k2'], issues: [7] });
 });
 
 test('a prefill without a field leaves that field empty, not what the form had', () => {
@@ -351,7 +394,7 @@ test('a prefill without a field leaves that field empty, not what the form had',
 test('a saved goal fills the words, the team, folder, branch, check and every source', () => {
   freshForm();
   emit(EVENTS.startRun, { workspace: ws.id, prefill: { saved: SAVED } });
-  assert.deepEqual(startFormOf(), { ws: ws.id, goal: 'Saved words', team: 'other', folder: 'D:/saved', branch: 'dev', check: 'make', show: false, files: ['D:/a.md'], tasks: ['k2'], issues: [7] });
+  assert.deepEqual(startFormOf(), { ws: ws.id, caption: '', goal: 'Saved words', team: 'other', folder: 'D:/saved', branch: 'dev', check: 'make', show: false, files: ['D:/a.md'], tasks: ['k2'], issues: [7] });
 });
 
 test('explicit prefill fields win over the saved goal under them', () => {

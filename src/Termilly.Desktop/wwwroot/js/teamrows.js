@@ -19,10 +19,16 @@ import { runDoneHtml, runMembersHtml } from './teamrundone.js';
 import { memberTab, showMember } from './teamterminals.js';
 import { countCircleHtml, COUNT_KIND } from './countcircles.js';
 import { limitClockHtml, waitingText, waitsText } from './teamlimits.js';
+import { draftName, draftWorkspace, discardDraft } from './teamstartform.js';
 
 const PERCENT = 100;
 /** A run's row in the list, and the row of a run being started. */
 const RUN_ROW = '.run-row';
+/** A run being started's row: it opens its start page again; its x puts the draft away. */
+const DRAFT_ROW = '[data-run-draft]';
+const DRAFT_CLOSE = '[data-run-draft-close]';
+/** A draft's name in the list before it has a caption or a goal. */
+const NEW_RUN = 'New team run';
 const CHEVRON = '<svg viewBox="0 0 12 12"><path d="M4.5 3L7.5 6 4.5 9"/></svg>';
 
 /** Whether the team page covers the terminals now (not while it's out in a window of its own). */
@@ -111,8 +117,20 @@ function runRowHtml(run) {
  * @param {Workspace} ws
  */
 export function runRowsHtml(ws) {
-  const starting = state.teamPage?.start === ws.id ? `<div class="tab-row run-row new focused">${runIconHtml(null)}<span class="name">New team run</span></div>` : '';
-  return `${starting}${runsOf(ws).map(runRowHtml).join('')}`;
+  return `${draftRowHtml(ws)}${runsOf(ws).map(runRowHtml).join('')}`;
+}
+
+/**
+ * The row of a run being started in a workspace: while its page shows, and after the page moves on, until the draft is
+ * started or put away by its x. It's named by its caption, else the goal's first words.
+ * @param {Workspace} ws
+ */
+function draftRowHtml(ws) {
+  const shown = state.teamPage?.start === ws.id;
+  if (!shown && draftWorkspace() !== ws.id) return '';
+  const id = escapeHtml(ws.id);
+  const close = shown ? '' : `<span class="chips"><button class="ws-new" data-run-draft-close="${id}" title="Put this draft away" tabindex="-1">${ICONS.close}</button></span>`;
+  return `<div class="tab-row run-row new${shown ? ' focused' : ''}" data-run-draft="${id}">${runIconHtml(null)}<span class="name">${escapeHtml(draftName() || NEW_RUN)}</span>${close}</div>`;
 }
 
 /**
@@ -121,6 +139,10 @@ export function runRowsHtml(ws) {
  */
 export function onRunClick(e) {
   const target = targetOf(e);
+  const closeDraft = /** @type {HTMLElement | null} */ (target.closest(DRAFT_CLOSE))?.dataset.runDraftClose;
+  if (closeDraft) return discardDraft(closeDraft), true;
+  const draft = /** @type {HTMLElement | null} */ (target.closest(DRAFT_ROW))?.dataset.runDraft;
+  if (draft) return emit(EVENTS.startRun, draft), true;
   const fold = /** @type {HTMLElement | null} */ (target.closest('[data-run-fold]'))?.dataset.runFold;
   if (fold) {
     state.teamRows.unfolded = isUnfolded(fold) ? state.teamRows.unfolded.filter(r => r !== fold) : [...state.teamRows.unfolded, fold];

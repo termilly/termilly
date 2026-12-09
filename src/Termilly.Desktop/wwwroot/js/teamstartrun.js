@@ -18,7 +18,7 @@ const TITLE_LENGTH = 120;
 
 /**
  * What a run is started with, as it was when Start was pressed: the form may change while GitHub is asked.
- * @typedef {{ ws: Workspace, goal: string, team: string, folder: string, branch: string, check: string, keepCheck: boolean, show: boolean,
+ * @typedef {{ ws: Workspace, caption: string, goal: string, team: string, folder: string, branch: string, check: string, keepCheck: boolean, show: boolean,
  *   picked: string[], issues: number[], files: string[], root: string }} Draft
  */
 
@@ -95,7 +95,7 @@ export async function start(ws, openRun) {
  */
 async function startFrom(ws, openRun, formDraft) {
   /** @type {Draft} */
-  const draft = { ws, goal: form.goal.trim(), team: form.team, folder: form.folder.trim(), branch: form.branch.trim(), check: form.check.trim(), keepCheck: form.typedCheck, show: form.show,
+  const draft = { ws, caption: form.caption.trim(), goal: form.goal.trim(), team: form.team, folder: form.folder.trim(), branch: form.branch.trim(), check: form.check.trim(), keepCheck: form.typedCheck, show: form.show,
     picked: [...form.picked], issues: [...form.issues.keys()], files: [...form.files], root: issueRoot() };
   if (!draft.goal && !draft.picked.length && !draft.issues.length && !draft.files.length) return showToast({ text: 'Say what the team should build, or pick it below', state: TOAST.failed });
   if (!draft.folder) return showToast({ text: 'Pick the folder it works in', state: TOAST.failed });
@@ -117,7 +117,8 @@ async function startFrom(ws, openRun, formDraft) {
 async function startDraft(draft) {
   const picked = await pickedTasks(draft);
   const goal = [...picked.map(p => goalOfTask(p.task, goalFiles(p.task))), draft.goal].filter(Boolean).join('\n\n');
-  const title = picked[0]?.task.text ?? (draft.goal.split('\n')[0] || relativeTo(draft.folder, draft.files[0] ?? '')).slice(0, TITLE_LENGTH);
+  // Its caption names it, if you gave one; else the first task, or the goal's first line.
+  const title = draft.caption.slice(0, TITLE_LENGTH) || (picked[0]?.task.text ?? (draft.goal.split('\n')[0] || relativeTo(draft.folder, draft.files[0] ?? '')).slice(0, TITLE_LENGTH));
   const [made] = picked.length ? [] : addTasks(workspaceList(draft.ws), [{ text: title, details: draft.goal }]);
   const home = picked[0] ?? { task: { id: made }, owner: draft.ws.id };
   saveNow(); // the host keeps To do lists: it needs these tasks before the plan comes
