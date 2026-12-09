@@ -6,6 +6,7 @@
 
 import { readMenu, isRule } from './compactcard.js';
 import { AGENT_STATE } from './constants.js';
+import { onlyPictures, picturesOf } from './pictureline.js';
 
 /** What starts an agent's input line (Claude Code's ">", Codex's "›"), and what may stand before it. */
 const INPUT_MARK = /^\s*[>›❯]\s*/;
@@ -58,9 +59,20 @@ export function liveRow(tab) {
   const menu = readMenu(screenRows(term));
   // A list whose top is off a short screen: the whole screen.
   if (menu) return { row: Math.max(0, (menu.start ?? 0) - 1), menu: true };
-  // Words in its input line, as the user typed them (not the hint an empty one shows): from the line above.
+  // Words in its input line, as the user typed them (not the hint an empty one shows): from the line above. Not for
+  // pictures alone: the prompt box shows those (compactpictures.js).
   const buffer = term.buffer.active;
-  return typedAt(buffer) ? { row: Math.max(0, buffer.cursorY - 1), menu: false } : NO_DRAWER;
+  return typedAt(buffer) && !picturesAlone(term) ? { row: Math.max(0, buffer.cursorY - 1), menu: false } : NO_DRAWER;
+}
+
+/**
+ * Whether the input line holds pictures and nothing more: read whole only when the cursor's row shows one.
+ * @param {any} term xterm's Terminal
+ */
+function picturesAlone(term) {
+  const buffer = term.buffer.active;
+  const row = buffer.getLine(buffer.baseY + buffer.cursorY)?.translateToString(true) ?? '';
+  return picturesOf(row).length > 0 && onlyPictures(inputLine(term) ?? '');
 }
 
 /**
@@ -116,6 +128,33 @@ const BACKSPACE = '\x7f';
  * @returns {{ text: string, clear: string } | null}
  */
 export function typedPrompt(term, exact = screen => screen) {
+  const typed = readInput(term);
+  if (!typed) return null;
+  const { screen, lines, blankAfter } = typed;
+  const text = exact(screen);
+  // A folded paste is known only from the keys that typed it.
+  if (text === screen && FOLDED.test(screen)) return null;
+  // Backspace as many as there are, so nothing before them goes, wherever the caret is; Delete a few more, for
+  // spaces at the ends of rows the screen doesn't show (past the input's end, the rule or footer, it does nothing).
+  // The longer of the text and what shows: a fold can be longer than what it holds.
+  const keys = text === screen ? text.length + blankAfter : Math.max(text.length, screen.length);
+  return { text, clear: DELETE.repeat(keys + lines.length) + BACKSPACE.repeat(keys) };
+}
+
+/**
+ * What the agent's input line holds, as the screen shows it (a picture as "[Image #1]"); null when there's nothing
+ * typed in it, it can't be read whole, or the agent shows a list of its own.
+ * @param {any} term xterm's Terminal
+ */
+export const inputLine = term => readInput(term)?.screen ?? null;
+
+/**
+ * The input line's text as the screen shows it, its rows (blank ones at its end left out) and how many those were;
+ * null as for inputLine.
+ * @param {any} term xterm's Terminal
+ * @returns {{ screen: string, lines: string[], blankAfter: number } | null}
+ */
+function readInput(term) {
   const area = inputArea(term);
   if (!area || area.end < term.buffer.active.cursorY || area.dim) return null;
   const { mark, lines } = area;
@@ -125,15 +164,7 @@ export function typedPrompt(term, exact = screen => screen) {
     blankAfter++;
   }
   const screen = joinRows(lines, term.cols - mark);
-  if (!screen.trim()) return null;
-  const text = exact(screen);
-  // A folded paste is known only from the keys that typed it.
-  if (text === screen && FOLDED.test(screen)) return null;
-  // Backspace as many as there are, so nothing before them goes, wherever the caret is; Delete a few more, for
-  // spaces at the ends of rows the screen doesn't show (past the input's end, the rule or footer, it does nothing).
-  // The longer of the text and what shows: a fold can be longer than what it holds.
-  const keys = text === screen ? text.length + blankAfter : Math.max(text.length, screen.length);
-  return { text, clear: DELETE.repeat(keys + lines.length) + BACKSPACE.repeat(keys) };
+  return screen.trim() ? { screen, lines, blankAfter } : null;
 }
 
 /** Claude Code's hint in an empty input line, which Right arrow doesn't take: not a prompt it suggests. */

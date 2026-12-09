@@ -22,6 +22,8 @@ import { agentInput, fontStack, isTerminalReply } from './terminals.js';
 import { beforeEnter } from './api.js';
 import { showsInput } from './together.js';
 import { linesHtml, OPEN_TERMINAL, GOTO, CHANGES_BUTTON } from './compactlines.js';
+import { picturesOf, takenWords, sendParts } from './pictureline.js';
+import { wirePictures, showPictures, shownPictures } from './compactpictures.js';
 import { lineLinks, clickLink, wireCtrl } from './compactlinks.js';
 import { readMenu, questionMenu, cardHtml, menuKey, stillAsks, keyedByWhatShows, PROMPT_START } from './compactcard.js';
 import { wireInput } from './compactinput.js';
@@ -29,7 +31,7 @@ import { COMPOSER_HTML, INPUT, SEND_BUTTON, showSendOrStop, stopsShown, takesKey
 import { cardKey } from './compactcardkeys.js';
 import { wireViewMenu, setSelectAll } from './termclipboard.js';
 import { selectVisible, selectInSight, selectInView } from './termselect.js';
-import { liveRow, typedPrompt, suggestedPrompt, screenRows, rowsWithScrollback, drawerHolds, coverTerminal, NO_DRAWER } from './compactdrawer.js';
+import { liveRow, typedPrompt, inputLine, suggestedPrompt, screenRows, rowsWithScrollback, drawerHolds, coverTerminal, NO_DRAWER } from './compactdrawer.js';
 import { showPreview } from './compactpreview.js';
 import { followKeys, exactText, forgetDraft, addToDraft, goesAsPaste } from './compacttyped.js';
 
@@ -221,10 +223,30 @@ function giveTyped(tab) {
   const input = /** @type {HTMLTextAreaElement | null | undefined} */ (c.el?.querySelector(INPUT));
   const text = input?.value.trim() ? input.value : '';
   if (!input || !text || c.sendingNow || tab.exited || !runningAgent(tab) || isStarting(tab) || waitsForAnswer(tab)) return;
-  send(PAGE.input, { id: tab.id, data: asTyped(text) });
+  typeText(tab, text);
   addToDraft(c.keys, text);
   input.value = '';
 }
+
+/**
+ * Types text into the agent's input line: after the pictures there, or around the ones its marks name (pictureline.js).
+ * @param {Tab} tab
+ * @param {string} text
+ */
+function typeText(tab, text) {
+  const line = pictureLine(tab);
+  const parts = line ? sendParts(line, text) : [{ text }];
+  for (const part of parts) send(PAGE.input, { id: tab.id, data: 'keys' in part ? part.keys : asTyped(part.text) });
+}
+
+/**
+ * The agent's input line when it holds pictures, as the screen shows it; else null.
+ * @param {Tab} tab
+ */
+const pictureLine = tab => {
+  const line = tab.view?.term ? inputLine(tab.view.term) : null;
+  return line && picturesOf(line).length ? line : null;
+};
 
 /**
  * Text as it's typed into an agent: one of several lines as a paste, so its new lines don't send it line by line.
@@ -266,7 +288,10 @@ function moveTyped(tab, term) {
   const c = compactOf(tab);
   // Only this move keeps the drawer shut: a prompt the box started sending meanwhile is in the input line too.
   const alone = (c.sendingNow ?? 0) <= 1;
-  const typed = c.el && alone && isCompact(tab) && canTake(tab) ? typedPrompt(term, screen => exactText(c.keys, screen)) : null;
+  const taking = c.el && alone && isCompact(tab) && canTake(tab);
+  // Around pictures, only the words move: the pictures stay in the line (compactpictures.js).
+  const line = taking ? pictureLine(tab) : null;
+  const typed = !taking ? null : line ? takenWords(line) : typedPrompt(term, screen => exactText(c.keys, screen));
   if (!typed || !c.el) return false;
   const input = /** @type {HTMLTextAreaElement} */ (find(c.el, INPUT));
   input.value = input.value.trim() ? `${input.value}\n${typed.text}` : typed.text;
@@ -457,14 +482,7 @@ function build(tab) {
     submit(tab, input);
     sendOrStop();
   };
-  wireInput(tab, el, {
-    submit: sendNow,
-    passKey: data => passKey(tab, data),
-    agent: () => runningAgent(tab),
-    folder: () => tab.agent?.folder ?? tab.cwd ?? tab.lastCwd ?? null,
-    cardKey: e => cardKey(el, e, (key, menu) => pick(tab, key, menu)),
-    suggestion: () => compactOf(tab).suggestion ?? null,
-  });
+  wireBox(tab, el, input, sendNow);
   input.addEventListener('input', () => {
     sendOrStop();
     fitInput(input, find(el, FEED));
@@ -492,6 +510,34 @@ function build(tab) {
     if (isCompact(tab) && !compactOf(tab).drawer && !el.contains(/** @type {Node} */ (e.target))) focusInput(tab);
   });
   return el;
+}
+
+/**
+ * Wires the prompt box: its keys and lists (compactinput.js), and its pictures (compactpictures.js).
+ * @param {Tab} tab
+ * @param {HTMLElement} el the view
+ * @param {HTMLTextAreaElement} input
+ * @param {() => void} sendNow
+ */
+function wireBox(tab, el, input, sendNow) {
+  wireInput(tab, el, {
+    submit: sendNow,
+    passKey: data => passKey(tab, data),
+    agent: () => runningAgent(tab),
+    folder: () => tab.agent?.folder ?? tab.cwd ?? tab.lastCwd ?? null,
+    cardKey: e => cardKey(el, e, (key, menu) => pick(tab, key, menu)),
+    suggestion: () => compactOf(tab).suggestion ?? null,
+    hasPictures: () => shownPictures(el).length > 0,
+  });
+  wirePictures({
+    el, input,
+    term: () => tab.view?.term,
+    line: () => (tab.view?.term ? inputLine(tab.view.term) : null),
+    // Not while it starts, asks or has left, nor while the box types a prompt into its line.
+    canSend: () => canSend(tab) && !compactOf(tab).sendingNow,
+    type: data => send(PAGE.input, { id: tab.id, data }),
+    renumbers: () => agentKind(runningAgent(tab)).renumbersPictures,
+  });
 }
 
 /**
@@ -598,8 +644,9 @@ const canSend = tab => !tab.exited && !!runningAgent(tab) && atPrompt(tab) && !w
  */
 function submit(tab, input) {
   const text = input.value.trim();
-  if (!text || !canSend(tab)) return;
   const c = compactOf(tab);
+  // Pictures alone can be sent too.
+  if ((!text && !(c.el && shownPictures(c.el).length)) || !canSend(tab)) return;
   input.value = '';
   if (c.el) fitInput(input, find(c.el, FEED));
   c.sending = c.sending.then(() => typePrompt(tab, text));
@@ -617,7 +664,7 @@ async function typePrompt(tab, text) {
   // the user types them in the terminal. Not these: the drawer stays shut meanwhile (counted: prompts may overlap).
   const c = compactOf(tab);
   c.sendingNow = (c.sendingNow ?? 0) + 1;
-  send(PAGE.input, { id: tab.id, data: asTyped(text) });
+  typeText(tab, text);
   await beforeEnter(tab, true, true);
   if (!canSend(tab)) {
     doneSending(tab);
@@ -1100,6 +1147,7 @@ function updateComposer(tab, el) {
   input.placeholder = waiting ? `${name} is waiting for your answer above` : starting ? `${name} is starting` : suggestion ?? `Message ${name}`;
   // Read-only, not disabled: its keys still go to the agent (Esc, Up and Down, Enter on a question's choices).
   input.readOnly = waiting || starting || !!tab.exited;
+  showPictures(el, isCompact(tab) ? picturesOf(pictureLine(tab) ?? '') : []);
   showSendOrStopFollowing(tab, el);
 }
 
@@ -1114,7 +1162,7 @@ function showSendOrStopFollowing(tab, el) {
   const feed = find(el, FEED);
   const following = isFollowing(feed);
   const inTurn = tab.agent?.state === AGENT_STATE.working && !el.querySelector(CARD);
-  showSendOrStop(el, agentKind(runningAgent(tab)).short, inTurn);
+  showSendOrStop(el, agentKind(runningAgent(tab)).short, inTurn, shownPictures(el).length);
   if (following) feed.scrollTop = feed.scrollHeight;
 }
 

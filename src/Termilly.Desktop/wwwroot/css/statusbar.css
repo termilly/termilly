@@ -175,6 +175,17 @@ button.sb-item:hover, button.sb-item.open { background: var(--hover); color: var
 .cv-send.stops svg + svg { display: block; }
 .cv-composer:has(> .cv-input:placeholder-shown) .cv-send { background: var(--hover); color: var(--faint); }
 .cv-composer .cv-send.stops { background: var(--hover); color: var(--text); }
+/* Pictures in the agent's line (js/compactpictures.js): a row of glyphs over the text, inside the box, wrapping when
+   there are many; none without pictures. They can be sent alone, so Send stays lit. */
+.cv-pics { display: flex; flex: 0 0 100%; flex-wrap: wrap; gap: 4px; order: -1; }
+.cv-pics[hidden] { display: none; }
+.cv-pics.busy { opacity: .6; pointer-events: none; }
+.cv-pic { display: inline-flex; flex: none; align-items: center; gap: 4px; box-sizing: border-box; height: 20px; padding: 0 5px 0 3px; border-radius: 5px; background: var(--hover); color: var(--text); font: 11px/1 var(--ui-font); font-variant-numeric: lining-nums tabular-nums; }
+.cv-pic svg { display: block; width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1; }
+.cv-pic .x { width: 8px; height: 8px; color: var(--faint); }
+.cv-pic:hover { background: var(--border-strong); }
+.cv-pic:hover .x { color: var(--text-strong); }
+.cv-composer:has(> .cv-pics:not([hidden])) .cv-send:not(.stops) { background: var(--accent); color: var(--on-accent); }
 /* What / and @ do, while the box is empty and takes text, where there's room for it. */
 .cv-hints { display: flex; flex: none; align-self: center; gap: 5px; align-items: center; color: var(--faint); font: 11.5px var(--ui-font); white-space: nowrap; }
 .cv-hints kbd { padding: 1px 5px; border: 0; border-radius: 4px; background: var(--hover); color: var(--muted); font: 11px var(--ui-font); }

@@ -9,7 +9,7 @@ globalThis.window = /** @type {any} */ ({ addEventListener() {}, external: { rec
 globalThis.document = /** @type {any} */ ({ documentElement: { dataset: {} }, addEventListener() {}, querySelector: () => null, querySelectorAll: () => [] });
 globalThis.localStorage = /** @type {any} */ ({ getItem: () => null, setItem() {} });
 globalThis.addEventListener = () => {};
-const { drawerHolds, liveRow, typedPrompt, suggestedPrompt } = await import('../../src/Termilly.Desktop/wwwroot/js/compactdrawer.js');
+const { drawerHolds, liveRow, typedPrompt, suggestedPrompt, inputLine } = await import('../../src/Termilly.Desktop/wwwroot/js/compactdrawer.js');
 
 /**
  * A terminal showing these rows, with no scrollback, and its cursor on a row.
@@ -167,4 +167,18 @@ test('a named rule counts from the left edge only: indented, it is a command tex
 test("Claude Code's no-break space after its mark isn't part of the prompt", () => {
   const rows = ['● Working', '', RULE, '❯\u00a0next: write a summary', RULE, ...CLAUDE_FOOTER];
   assert.equal(typedPrompt(typedTerm(rows, 3, 23))?.text, 'next: write a summary');
+});
+
+test('an input line of only pictures keeps the prompt box (no drawer); words with them still open it', () => {
+  const tabOf = (/** @type {string} */ row) => /** @type {any} */ ({ view: { term: typedTerm(['● Done.', RULE, row, RULE], 2, row.length) }, agent: { state: 'idle' } });
+  assert.deepEqual(liveRow(tabOf('❯ [Image #1] [Image #2] ')), { row: -1, menu: false });
+  assert.deepEqual(liveRow(tabOf('❯ [Image #1] what is this')), { row: 1, menu: false });
+});
+
+test('the input line is read whole for its pictures, a wrapped one too; a mark in the conversation above is not in it', () => {
+  assert.equal(inputLine(typedTerm(['● See [Image #4] above', '', RULE, '❯ [Image #1]compare [Image #2] with', RULE], 3, 30)), '[Image #1]compare [Image #2] with');
+  const wide = 'x'.repeat(50);
+  assert.equal(inputLine(typedTerm(['', RULE, `❯ ${wide} [Image`, '  #1] after', RULE], 3, 10)), `${wide} [Image #1] after`);
+  // An empty line's dim hint is not a line.
+  assert.equal(inputLine(typedTerm(['', RULE, '❯ Try "fix lint errors"', RULE], 2, 2, 2)), null);
 });

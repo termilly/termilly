@@ -16,6 +16,7 @@ const STOPS = 'stops';
 
 export const COMPOSER_HTML = `
   <div class="cv-composer">
+    <div class="cv-pics" hidden></div>
     <textarea class="cv-input" rows="1" spellcheck="false"></textarea>
     <span class="cv-hints" aria-hidden="true"><kbd>/</kbd> commands <kbd>@</kbd> files</span>
     <button class="cv-send" title="${SEND_TITLE}">${ICONS.send}${ICONS.stopSquare}</button>
@@ -23,22 +24,24 @@ export const COMPOSER_HTML = `
   </div>`;
 
 /**
- * Whether the button stops the agent now: it works, and nothing is typed.
+ * Whether the button stops the agent now: it works, and nothing is typed nor any picture waits to go.
  * @param {string} text
  * @param {boolean} working
+ * @param {number} [pictures]
  */
-export const stopsNow = (text, working) => working && !text.trim();
+export const stopsNow = (text, working, pictures = 0) => working && !text.trim() && !pictures;
 
 /**
  * Shows what the button does now, and that a message typed while the agent works waits for it.
  * @param {HTMLElement} el the view
  * @param {string} name the agent's short name
  * @param {boolean} working
+ * @param {number} [pictures] how many pictures wait to go with the text
  */
-export function showSendOrStop(el, name, working) {
+export function showSendOrStop(el, name, working, pictures = 0) {
   const input = /** @type {HTMLTextAreaElement} */ (find(el, INPUT));
   const button = find(el, SEND_BUTTON);
-  const stops = stopsNow(input.value, working);
+  const stops = stopsNow(input.value, working, pictures);
   button.classList.toggle(STOPS, stops);
   button.title = stops ? STOP_TITLE : SEND_TITLE;
   const queued = find(el, '.cv-queued');

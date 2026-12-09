@@ -38,6 +38,10 @@ process.stdin.on('keypress', (text, key) => {
   log({ event: 'key', text: text ?? '', sequence: key.sequence, name: key.name ?? null });
   if ((script.prompt.picks ?? ['1', '2', '3']).includes(text)) finish('pick', text);
   if (!mark) return;
+  if (script.prompt.pictures) {
+    pictureKey(text, key);
+    return;
+  }
   if (key.name === 'return') {
     log({ event: 'prompt', text: typed });
     typed = '';
@@ -51,6 +55,36 @@ process.stdin.on('keypress', (text, key) => {
   setTimeout(() => process.stdout.write(`\r\x1b[2K${mark}${typed}`), script.prompt.echoMs ?? 0);
 });
 process.stdin.resume();
+
+// With prompt.pictures, an input line that holds pictures as the agents do: Ctrl+V adds "[Image #N]" at the caret
+// (with a space after it when pictures.space, as Codex), which is one step for Left, Right and Backspace; with
+// pictures.renumber they're numbered again from 1 once one is removed, as Codex does.
+/** @type {Array<{ char: string } | { picture: number }>} */
+let steps = [];
+let caret = 0;
+let made = 0;
+const stepText = step => ('picture' in step ? `[Image #${step.picture}]` : step.char);
+const lineText = (to = steps.length) => steps.slice(0, to).map(stepText).join('');
+const drawLine = () => setTimeout(() => process.stdout.write(`\r\x1b[2K${mark}${lineText()}\r\x1b[${mark.length + lineText(caret).length + 1}G`), script.prompt.echoMs ?? 0);
+const insert = (...added) => { steps.splice(caret, 0, ...added); caret += added.length; };
+function pictureKey(text, key) {
+  const { space, renumber } = script.prompt.pictures;
+  if (key.name === 'return') {
+    log({ event: 'prompt', text: lineText() });
+    steps = [];
+    caret = 0;
+  } else if (key.name === 'left') caret = Math.max(0, caret - 1);
+  else if (key.name === 'right') caret = Math.min(steps.length, caret + 1);
+  else if (key.name === 'backspace' && caret > 0) {
+    const [gone] = steps.splice(--caret, 1);
+    if ('picture' in gone && renumber) {
+      made = 0;
+      for (const step of steps) if ('picture' in step) step.picture = ++made;
+    }
+  } else if (key.ctrl && key.name === 'v') insert({ picture: ++made }, ...(space ? [{ char: ' ' }] : []));
+  else if (text && !key.ctrl && !key.meta) insert(...[...text].map(char => ({ char })));
+  drawLine();
+}
 setTimeout(() => finish('timeout'), script.prompt.timeoutMs ?? 60000);
 // Its screen, drawn at once or, as an agent that loads quietly first, after drawAfterMs.
 const draw = () => {

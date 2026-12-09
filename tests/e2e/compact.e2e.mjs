@@ -54,7 +54,8 @@ async function inputLineShows(app, shows) {
   }, shows), `the terminal shows ${shows}`);
 }
 
-async function scenario(name, lines, body, { waiting = false, ready = '.cv-choice[data-choice="3"]', prompt = {}, typed = '' } = {}) {
+// typedShows: what the input line shows once typed is in it, if not just that; taken: what of it the box takes.
+async function scenario(name, lines, body, { waiting = false, ready = '.cv-choice[data-choice="3"]', prompt = {}, typed = '', typedShows = typed, taken = typed } = {}) {
   const repo = await makeRepo();
   let app, failed = true;
   try {
@@ -96,7 +97,7 @@ async function scenario(name, lines, body, { waiting = false, ready = '.cv-choic
     if (typed) {
       await skipTour(app); // it would hold the keyboard the prompt box should get
       await until(async () => (await events(app)).some(e => e.event === 'ready'), 'the fake drew its screen');
-      await typeInTerminal(app, typed, `${prompt.input}${typed}`);
+      await typeInTerminal(app, typed, `${prompt.input}${typedShows}`);
       // Counts each time the drawer opens (the terminal's rows showing under the view), from the view's first frame.
       await app.eval(t => {
         globalThis.drawerOpened = 0;
@@ -108,7 +109,7 @@ async function scenario(name, lines, body, { waiting = false, ready = '.cv-choic
     await pickView(app, 'Compact');
     if (waiting) await waitOnQuestion(app);
     await app.waitFor(ready);
-    await until(async () => await app.eval(t => t.$('.cv-input').value) === typed, `the prompt box holds "${typed}"`);
+    await until(async () => await app.eval(t => t.$('.cv-input').value) === taken, `the prompt box holds "${taken}"`);
     await body(app);
     failed = false;
   } finally { await app?.stop({ failed }); await repo.dispose(); }
@@ -437,3 +438,56 @@ test("the card's menu Select all, then Copy, copies only the rows its question a
   assert.deepEqual(shown.slice(0, 8), ['q2', 'bbbbbbbb', 'q3', 'cccccccc', 'c2', 'bbbbbbbb', 'c3', 'cccccccc'], copied);
   for (const hidden of ['q1', 'q4', 'c1', 'c4', 'aaaaaaaa', 'dddddddd', 'dddddddd?']) assert.ok(!shown.includes(hidden), `${hidden} was copied: ${copied}`);
 }, { waiting: true }));
+
+/** Codex's input line holding pictures (the fake's prompt.pictures): a space after each, numbered again after a removal. */
+const pictureOptions = { ready: '.cv-input:not([readonly])', prompt: { input: '› ', picks: [], echoMs: 30, pictures: { space: true, renumber: true } } };
+/** Alt+V in the prompt box: the clipboard's picture goes to the agent (Ctrl+V to Codex on Linux, where these run). */
+const pastePicture = app => app.eval(t => t.$('.cv-input').dispatchEvent(new globalThis.KeyboardEvent('keydown', { key: 'v', code: 'KeyV', altKey: true, bubbles: true, cancelable: true })));
+const glyphs = app => app.eval(t => t.$$('.cv-pic').map(g => g.dataset.n).join(','));
+
+test('pictures pasted from the prompt box show over its text, never as the terminal, and go with its words', () => scenario('compact-pictures', ['', '  >_ OpenAI Codex', ''], async app => {
+  await app.eval(t => {
+    const view = t.$('.compact-view');
+    globalThis.drawerOpened = 0;
+    new globalThis.MutationObserver(() => { if (view.classList.contains('drawer')) globalThis.drawerOpened++; }).observe(view, { attributes: true, attributeFilter: ['class'] });
+  });
+  await pastePicture(app);
+  await inputLineShows(app, '› [Image #1] ');
+  await until(async () => await glyphs(app) === '1', 'a glyph for the picture');
+  await pastePicture(app);
+  await until(async () => await glyphs(app) === '1,2', 'a glyph for each picture');
+  await app.screenshot('pictures');
+  // The first removed: Codex numbers the other one again, and the box's mark for it follows.
+  await app.eval(t => {
+    const input = t.$('.cv-input');
+    input.value = 'what is [Image #2]';
+    input.dispatchEvent(new globalThis.Event('input'));
+  });
+  await app.click('.cv-pic[data-n="1"]');
+  await until(async () => await glyphs(app) === '1', 'one glyph left');
+  await inputLineShows(app, '› [Image #1] ');
+  assert.equal(await app.eval(t => t.$('.cv-input').value), 'what is [Image #1]');
+  await app.click('.cv-send');
+  await until(async () => (await events(app)).some(e => e.event === 'prompt'), 'Codex took the prompt');
+  assert.deepEqual((await events(app)).filter(e => e.event === 'prompt').map(e => e.text), ['what is [Image #1] ']);
+  assert.equal(await app.eval(() => globalThis.drawerOpened), 0, 'the terminal never showed under the view');
+}, pictureOptions));
+
+test('pictures alone are sent, and Backspace at the start of the box takes the last one', () => scenario('compact-pictures-alone', ['', '  >_ OpenAI Codex', ''], async app => {
+  await pastePicture(app);
+  await until(async () => await glyphs(app) === '1', 'a glyph for the picture');
+  await pastePicture(app);
+  await until(async () => await glyphs(app) === '1,2', 'two glyphs');
+  await app.eval(t => t.$('.cv-input').dispatchEvent(new globalThis.KeyboardEvent('keydown', { key: 'Backspace', code: 'Backspace', bubbles: true, cancelable: true })));
+  await until(async () => await glyphs(app) === '1', 'the last one went');
+  assert.equal(await app.eval(t => t.$('.cv-send').classList.contains('stops')), false, 'Send, not Stop');
+  await app.click('.cv-send');
+  await until(async () => (await events(app)).some(e => e.event === 'prompt'), 'Codex took the picture');
+  assert.deepEqual((await events(app)).filter(e => e.event === 'prompt').map(e => e.text), ['[Image #1] ']);
+  await until(async () => await glyphs(app) === '', 'no glyphs once sent');
+}, pictureOptions));
+
+test('words typed around a picture in the terminal move into the box as the view comes on; the picture stays', () => scenario('compact-pictures-typed', ['', '  >_ OpenAI Codex', ''], async app => {
+  await inputLineShows(app, '› [Image #1] ');
+  assert.equal(await glyphs(app), '1');
+}, { ...pictureOptions, typed: '\x16see this', typedShows: '[Image #1] see this', taken: 'see this' }));

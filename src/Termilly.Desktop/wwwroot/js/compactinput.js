@@ -55,7 +55,7 @@ const COMMANDS = Object.freeze({
  * @typedef {{ tab: Tab, input: HTMLTextAreaElement, list: HTMLElement, picks: Pick[], at: number,
  *   word: { kind: string, start: number } | null, timer: number, asked: number }} InputState
  * @typedef {{ submit: () => void, passKey: (data: string) => void, agent: () => string | null, folder: () => string | null,
- *   cardKey: (e: KeyboardEvent) => boolean, suggestion: () => string | null }} InputHooks
+ *   cardKey: (e: KeyboardEvent) => boolean, suggestion: () => string | null, hasPictures: () => boolean }} InputHooks
  */
 
 /**
@@ -92,7 +92,8 @@ function onKey(s, e, hooks) {
     e.preventDefault();
     return;
   }
-  const empty = !s.input.value;
+  // Pictures in it (compactpictures.js) are something to send: Enter sends them, Up and Down stay in the box.
+  const empty = !s.input.value && !hooks.hasPictures();
   // A question waiting on its card takes the keys of an empty box: its choices, by arrows, Enter or number.
   if (empty && hooks.cardKey(e)) {
     e.preventDefault();
