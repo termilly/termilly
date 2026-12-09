@@ -123,20 +123,28 @@ function marksOf(steps, text) {
  * @param {string} line
  * @param {string} text
  * @param {boolean} [placed] whether the words may go by the marks: only when the line's steps are known (one row)
+ * @param {boolean} [spaced] whether the agent puts a space after each picture itself (Codex); else words typed right
+ *   after a picture get one, so they don't run into its mark
  * @returns {Part[]}
  */
-export function sendParts(line, text, placed = true) {
+export function sendParts(line, text, placed = true, spaced = false) {
   const steps = stepsOf(line);
   const marks = placed ? marksOf(steps, text) : [];
   /** @type {Part[]} */
   const parts = [];
   /** @param {string} keys */
   const keys = keys => { if (keys) parts.push({ keys }); };
-  /** @param {string} words */
-  const type = words => { if (words) parts.push({ text: words }); };
+  /**
+   * @param {string} words
+   * @param {Step | undefined} before the step just before the caret
+   */
+  const type = (words, before) => {
+    const gap = !spaced && before && isPicture(before) && /^\S/.test(words) ? ' ' : '';
+    if (words) parts.push({ text: gap + words });
+  };
   if (!marks.length) {
     keys(KEYS.right.repeat(steps.length + SLACK));
-    type(text);
+    type(text, steps.at(-1));
     return parts;
   }
   keys(KEYS.left.repeat(steps.length + SLACK));
@@ -144,13 +152,13 @@ export function sendParts(line, text, placed = true) {
   let from = 0;
   for (const mark of marks) {
     keys(KEYS.right.repeat(mark.at - at));
-    type(text.slice(from, mark.from));
+    type(text.slice(from, mark.from), steps[mark.at - 1]);
     keys(KEYS.right);
     at = mark.at + 1;
     from = mark.to;
   }
   keys(KEYS.right.repeat(steps.length - at + SLACK));
-  type(text.slice(from));
+  type(text.slice(from), steps.at(-1));
   return parts;
 }
 

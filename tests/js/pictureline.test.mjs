@@ -41,16 +41,16 @@ test('removing one picture: to the start, Right past it, Backspace; a picture no
 });
 
 test('sending: text with no marks goes after the pictures; marks put the words around the pictures they name', () => {
-  assert.deepEqual(sendParts('[Image #1][Image #2]', 'What is this?'), [{ keys: times(R, 4) }, { text: 'What is this?' }]);
+  assert.deepEqual(sendParts('[Image #1][Image #2]', 'What is this?'), [{ keys: times(R, 4) }, { text: ' What is this?' }]);
   assert.deepEqual(sendParts('[Image #1][Image #2]', 'compare [Image #1] with [Image #2] please'), [
     { keys: times(L, 4) }, { text: 'compare ' }, { keys: R }, { text: ' with ' }, { keys: R }, { keys: times(R, 2) }, { text: ' please' },
   ]);
   // A picture with no mark stays before the words that follow it.
   assert.deepEqual(sendParts('[Image #1][Image #2]', 'see [Image #2]'), [
-    { keys: times(L, 4) }, { keys: R }, { text: 'see ' }, { keys: R }, { keys: times(R, 2) },
+    { keys: times(L, 4) }, { keys: R }, { text: ' see ' }, { keys: R }, { keys: times(R, 2) },
   ]);
   // Marks out of the line's order, or for a picture that isn't there: the text goes after the pictures as it is.
-  assert.deepEqual(sendParts('[Image #1][Image #2]', '[Image #2] then [Image #1]'), [{ keys: times(R, 4) }, { text: '[Image #2] then [Image #1]' }]);
+  assert.deepEqual(sendParts('[Image #1][Image #2]', '[Image #2] then [Image #1]'), [{ keys: times(R, 4) }, { text: ' [Image #2] then [Image #1]' }]);
   assert.deepEqual(sendParts('[Image #1]', ''), [{ keys: times(R, 3) }]);
 });
 
@@ -68,5 +68,15 @@ test('the words taken from a line come with the keys that clear them; pictures a
 });
 
 test('on a line whose steps are guessed (wrapped), marks are left as text and the words go after the pictures', () => {
-  assert.deepEqual(sendParts('[Image #1]', 'see [Image #1]', false), [{ keys: times(R, 3) }, { text: 'see [Image #1]' }]);
+  assert.deepEqual(sendParts('[Image #1]', 'see [Image #1]', false), [{ keys: times(R, 3) }, { text: ' see [Image #1]' }]);
+});
+
+test('words after a picture get a space before them, unless the agent put one there (Codex) or they start with one', () => {
+  assert.deepEqual(sendParts('[Image #3]', 'why'), [{ keys: times(R, 3) }, { text: ' why' }]);
+  assert.deepEqual(sendParts('[Image #3]', 'why', true, true), [{ keys: times(R, 3) }, { text: 'why' }]);
+  assert.deepEqual(sendParts('[Image #3]', ' why'), [{ keys: times(R, 3) }, { text: ' why' }]);
+  assert.deepEqual(sendParts('see [Image #3]', 'why'), [{ keys: times(R, 7) }, { text: ' why' }]);
+  assert.deepEqual(sendParts('[Image #1]', 'compare [Image #1]with'), [
+    { keys: times(L, 3) }, { text: 'compare ' }, { keys: R }, { keys: times(R, 2) }, { text: ' with' },
+  ]);
 });

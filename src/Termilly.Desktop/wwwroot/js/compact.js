@@ -236,7 +236,8 @@ function giveTyped(tab) {
 function typeText(tab, text) {
   const line = pictureLine(tab);
   // By the marks only on a line of one row; else after the pictures, Right past the line's end being harmless.
-  const parts = line ? sendParts(line, text, inputRow(tab.view?.term) === line) : [{ text }];
+  const kind = agentKind(runningAgent(tab));
+  const parts = line ? sendParts(line, text, inputRow(tab.view?.term) === line, kind.spacesPictures) : [{ text }];
   for (const part of parts) send(PAGE.input, { id: tab.id, data: 'keys' in part ? part.keys : asTyped(part.text) });
 }
 
