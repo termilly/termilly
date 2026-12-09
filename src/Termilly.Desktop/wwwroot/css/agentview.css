@@ -27,8 +27,9 @@
 .compact-view .cv-dot { border-radius: 0; }
 /* Detailed shows a long command whole; the others cut it at the pane's edge. */
 [data-amount="detailed"] .cv-subject { line-height: inherit; white-space: pre-wrap; overflow-wrap: anywhere; }
-/* A footer's counts, which its flex box would join to the word before them. */
-.cv-end > :is(.cv-add, .cv-del) { margin-left: 1ch; }
+/* A footer's changed files: a link to them (the list of the files the agent changed, or the Git window). */
+.cv-changes { padding: 0; color: inherit; font: inherit; text-align: left; }
+.cv-changes:hover { color: var(--text); text-decoration: underline; }
 .cv-took { color: var(--faint); }
 .cv-step:has(> .cv-under) { margin-bottom: 8px; }
 .cv-under { color: var(--muted); }

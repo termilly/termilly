@@ -7,11 +7,13 @@
 
 import { PAGE, HOST } from './protocol.js';
 import { send, onHost } from './host.js';
-import { state, on, runningAgent, runsClaude, persist, EVENTS } from './store.js';
+import { state, on, emit, runningAgent, runsClaude, persist, EVENTS } from './store.js';
 import { AGENT_STATE, AGENT_KIND, COMPACT_LIMIT, COMPACT_VERB, CLAUDE_TOOL, HOOK_EVENT, SETTING_VALUES } from './constants.js';
 import { agentKind } from './agentkinds.js';
 import { escapeHtml, ICONS } from './ui.js';
-import { showMenu, SEPARATOR } from './popups.js';
+import { showMenu, SEPARATOR, closeAnchoredIn } from './popups.js';
+import { repoOf } from './gitstatus.js';
+import { GIT_TAB } from './gitwindowstate.js';
 import { find } from './dom.js';
 import { VIEWS, TERMILLY_VIEW, pickedView, savedView, styleNow } from './agentview.js';
 import { agentFont, agentFontSize } from './agentfont.js';
@@ -19,7 +21,7 @@ import { elapsedText } from './compactsteps.js';
 import { agentInput, fontStack, isTerminalReply } from './terminals.js';
 import { beforeEnter } from './api.js';
 import { showsInput } from './together.js';
-import { linesHtml, OPEN_TERMINAL, GOTO } from './compactlines.js';
+import { linesHtml, OPEN_TERMINAL, GOTO, CHANGES_BUTTON } from './compactlines.js';
 import { lineLinks, clickLink, wireCtrl } from './compactlinks.js';
 import { readMenu, questionMenu, cardHtml, menuKey, stillAsks, keyedByWhatShows, PROMPT_START } from './compactcard.js';
 import { wireInput } from './compactinput.js';
@@ -470,8 +472,7 @@ function build(tab) {
   el.addEventListener('click', e => {
     const target = /** @type {Element} */ (e.target);
     if (clickLink(tab, e)) return;
-    if (target.closest?.(OPEN_TERMINAL)) setView(tab, VIEW.full);
-    goToPrompt(target);
+    pressLink(tab, target);
     toggle(tab, target);
     const choice = /** @type {HTMLElement | null} */ (target.closest?.(CHOICE));
     const card = /** @type {HTMLElement | null} */ (target.closest?.(CARD));
@@ -711,6 +712,8 @@ function draw(tab) {
   // card moves the focus about, which draws the view again), and a selection in the feed would be lost.
   if (drawn.get(feed) !== html) {
     const scrolled = cardScroll(feed);
+    // The list of changed files a footer opened goes with the footer.
+    closeAnchoredIn(feed);
     feed.innerHTML = html;
     drawn.set(feed, html);
     keepCardScroll(feed, scrolled);
@@ -789,6 +792,31 @@ export function revealInView(tab, text, nth) {
   hit.scrollIntoView({ block: 'center' });
   markFound(hit);
   return true;
+}
+
+/**
+ * The feed's own links, when one was clicked: the terminal, the prompt before or after, a turn's changed files.
+ * @param {Tab} tab
+ * @param {Element} target what was clicked
+ */
+function pressLink(tab, target) {
+  if (target.closest?.(OPEN_TERMINAL)) setView(tab, VIEW.full);
+  goToPrompt(target);
+  openChanges(tab, target);
+}
+
+/**
+ * A footer's changed files, when it was clicked: the list of the files the agent changed here, by the footer, as the
+ * status bar's button opens it; when the change preview keeps no list, the Git window's changes of the folder's repository.
+ * @param {Tab} tab
+ * @param {Element} target what was clicked
+ */
+function openChanges(tab, target) {
+  const button = target.closest?.(CHANGES_BUTTON);
+  if (!button) return;
+  if (state.settings.changes.enabled && tab.changes?.length) emit(EVENTS.openChangedFiles, { tab, anchor: button });
+  else if (repoOf(tab.cwd)) emit(EVENTS.openGit, { folder: tab.cwd, show: GIT_TAB.changes, agent: tab });
+  else emit(EVENTS.openAgentChanges, { tab });
 }
 
 /** The timers that take each marked line's mark away. */

@@ -196,6 +196,16 @@ export function closeAll() {
 export const isOpen = el => stack.some(entry => entry.el === el);
 export const anyOpen = () => stack.length > 0;
 
+/**
+ * Closes the popovers opened from an element inside this one, and those opened over them: before it's drawn again,
+ * which takes their element away.
+ * @param {Element} container
+ */
+export function closeAnchoredIn(container) {
+  const lost = stack.findIndex(entry => entry.anchorEl && container.contains(entry.anchorEl));
+  if (lost >= 0) closeFrom(lost);
+}
+
 /** @param {number} index */
 function closeFrom(index) {
   if (index >= stack.length) return;

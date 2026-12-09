@@ -50,7 +50,7 @@ test('a turn shows its prompt, its steps and a footer with its time and changes'
     { key: 'e', kind: 'end', text: '', detail: '41s', failed: false, done: true },
   ]);
   assert.match(html, /cv-prompt">Fix it</);
-  assert.match(html, /cv-end">41s<span class="cv-sep">·<\/span>1 file <span class="cv-add">\+2<\/span> <span class="cv-del">-1<\/span>/);
+  assert.match(html, /cv-end">41s<span class="cv-sep">·<\/span><button class="cv-changes" title="[^"]+">1 file <span class="cv-add">\+2<\/span> <span class="cv-del">-1<\/span><\/button>/);
 });
 
 test('web addresses in a reply are links, with what a sentence puts after them left out, inside code too', () => {
@@ -180,4 +180,11 @@ test('each prompt has buttons to the prompt before and after it; the first has n
   const html = drawLines([prompt('a', 'One'), tool('1', 'Read', 'a.cs', '2 lines'), prompt('b', 'Two'), prompt('c', 'Three')]);
   const buttons = [...html.matchAll(/<button class="cv-goto" data-goto="(-1|1)"[^>]*?( disabled)?>/g)].map(m => `${m[1]}${m[2] ? ' off' : ''}`);
   assert.deepEqual(buttons, ['-1 off', '1', '-1', '1', '-1', '1 off']);
+});
+
+test('a footer\'s changed files are a button to them; a turn that changed nothing has none', () => {
+  const end = { key: 'e', kind: 'end', text: '', detail: '9s', failed: false, done: true };
+  const prompt = { key: 'p', kind: 'prompt', text: 'Look', failed: false, done: true };
+  assert.match(linesHtml([prompt, tool('1', 'Edit', 'a.cs', '+2'), end]), /<button class="cv-changes"[^>]*>1 file /);
+  assert.doesNotMatch(linesHtml([prompt, tool('1', 'Read', 'a.cs', '2 lines'), end]), /cv-changes/);
 });

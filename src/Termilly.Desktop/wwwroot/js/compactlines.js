@@ -18,6 +18,8 @@ import { chaptersHtml } from './compactchapters.js';
 const { agentView, agentStyle } = SETTING_VALUES;
 /** A patch's counts as the host writes them: "+9 -2", "+4", "-3". */
 const CHANGES = /^(?:\+(\d+))?\s*(?:-(\d+))?$/;
+/** A footer's button to the files its turn changed (compact.js opens them). */
+export const CHANGES_BUTTON = '.cv-changes';
 /** A prompt's buttons to the user's prompt before (-1) and after (1) it, which compact.js scrolls to. */
 export const GOTO = Object.freeze({ selector: '.cv-goto', before: -1, after: 1 });
 /** Which of the prompts a prompt is: the first has no prompt before it, the last none after. */
@@ -225,7 +227,7 @@ function endHtml(end, turn) {
   const parts = [end.detail ? escapeHtml(end.detail) : ''];
   // Only the counts there are: "+11", not "+11 -0".
   const counts = [added && `+${added}`, removed && `-${removed}`].filter(Boolean).join(' ');
-  if (files) parts.push(`${files} file${files === 1 ? '' : 's'} ${detailHtml(counts)}`);
+  if (files) parts.push(`<button class="${CHANGES_BUTTON.slice(1)}" title="See the files it changed">${files} file${files === 1 ? '' : 's'} ${detailHtml(counts)}</button>`);
   return `<div class="cv-end">${parts.filter(Boolean).join('<span class="cv-sep">·</span>')}</div>`;
 }
 
