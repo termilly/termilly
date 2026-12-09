@@ -156,7 +156,7 @@ button.sb-item:hover, button.sb-item.open { background: var(--hover); color: var
 .cv-working i { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 3px var(--accent-fill); animation: cv-pulse 1.4s infinite; }
 /* The prompt box and the status bar under it are one floor: no box, one hairline over it, and how the agent is
    doing as a line along its top in that state's colour (the bar's own tint is off while the view shows). */
-.cv-composer { position: relative; flex: none; display: flex; align-items: flex-end; gap: 6px; padding: 10px 8px 4px 16px; border-top: 1px solid var(--border); }
+.cv-composer { position: relative; flex: none; display: flex; flex-wrap: wrap; align-items: flex-end; gap: 4px 8px; padding: 14px 10px 6px 16px; border-top: 1px solid var(--border); container-type: inline-size; }
 .cv-composer::before { position: absolute; top: -1px; right: 0; left: 0; height: 2px; background: var(--cv-state, transparent); content: ""; }
 .pane.compact-on:has(> .pane-statusbar[data-state="working"]) .cv-composer { --cv-state: var(--accent); }
 .pane.compact-on:has(> .pane-statusbar[data-state="working"]) .cv-composer::before { animation: cv-pulse 1.4s infinite; }
@@ -164,12 +164,26 @@ button.sb-item:hover, button.sb-item.open { background: var(--hover); color: var
 .pane.compact-on:has(> .pane-statusbar[data-state="failed"]) .cv-composer { --cv-state: var(--danger); }
 /* Not while the drawer shows the live terminal. Over the see-through themes' header tint too (backgrounds.css). */
 .pane.compact-on:not(:has(.compact-view.drawer)) > .pane-statusbar:not([hidden]) { padding-left: 10px; border-top: 0; background: none; }
-.cv-input { flex: 1; min-height: 20px; max-height: 160px; padding: 2px 0; border: 0; outline: 0; resize: none; background: none; color: var(--text); font: 1em/1.45 var(--cv-font); }
+/* Two lines high, so it reads as the place to write. */
+.cv-input { flex: 1; min-width: 0; min-height: 3em; max-height: 160px; padding: 2px 0; border: 0; outline: 0; resize: none; background: none; color: var(--text); font: 1em/1.5 var(--cv-font); }
 .cv-input:disabled { color: var(--faint); }
-/* An arrow, lit once there's something to send (the box shows its placeholder while it's empty). */
-.cv-send { display: grid; flex: none; place-items: center; width: 24px; height: 24px; border-radius: 6px; background: var(--accent); color: var(--on-accent); }
+/* A round arrow, lit once there's something to send (the box shows its placeholder while it's empty); a stop square
+   while the agent works and nothing is typed (js/compactcomposer.js). */
+.cv-send { display: grid; flex: none; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--accent); color: var(--on-accent); }
 .cv-send svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1; }
+.cv-send svg + svg, .cv-send.stops svg:first-child { display: none; }
+.cv-send.stops svg + svg { display: block; }
 .cv-composer:has(> .cv-input:placeholder-shown) .cv-send { background: var(--hover); color: var(--faint); }
+.cv-composer .cv-send.stops { background: var(--hover); color: var(--text); }
+/* What / and @ do, while the box is empty and takes text, where there's room for it. */
+.cv-hints { display: flex; flex: none; align-self: center; gap: 5px; align-items: center; color: var(--faint); font: 11.5px var(--ui-font); white-space: nowrap; }
+.cv-hints kbd { padding: 1px 5px; border: 0; border-radius: 4px; background: var(--hover); color: var(--muted); font: 11px var(--ui-font); }
+.cv-hints kbd + kbd, .cv-hints kbd:not(:first-child) { margin-left: 6px; }
+.cv-input:is(:not(:placeholder-shown), [readonly]) ~ .cv-hints { display: none; }
+@container (max-width: 420px) { .cv-hints { display: none; } }
+/* A message typed while the agent works: it waits for the turn to end. */
+.cv-queued { flex-basis: 100%; color: var(--accent); font: 11.5px var(--ui-font); }
+.cv-queued[hidden] { display: none; }
 .cv-card { margin: 10px 0; padding: 10px 12px; border: 1px solid color-mix(in srgb, var(--attention) 45%, transparent); border-radius: 8px; background: color-mix(in srgb, var(--attention) 9%, transparent); }
 .cv-question { margin-bottom: 7px; color: var(--text-strong); font-weight: 600; white-space: pre-wrap; overflow-wrap: anywhere; }
 .cv-context { max-height: 180px; margin-bottom: 9px; padding: 5px 8px; overflow: auto; border-radius: 5px; background: var(--term-bg); color: var(--term-text); font: 1em/1.45 var(--cv-font); white-space: pre-wrap; overflow-wrap: anywhere; }

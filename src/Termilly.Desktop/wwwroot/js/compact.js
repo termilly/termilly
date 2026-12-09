@@ -23,6 +23,7 @@ import { linesHtml, OPEN_TERMINAL } from './compactlines.js';
 import { lineLinks, clickLink, wireCtrl } from './compactlinks.js';
 import { readMenu, questionMenu, cardHtml, menuKey, stillAsks, keyedByWhatShows, PROMPT_START } from './compactcard.js';
 import { wireInput } from './compactinput.js';
+import { COMPOSER_HTML, INPUT, SEND_BUTTON, showSendOrStop, stopsShown } from './compactcomposer.js';
 import { cardKey } from './compactcardkeys.js';
 import { wireViewMenu, setSelectAll } from './termclipboard.js';
 import { selectVisible, selectInSight, selectInView } from './termselect.js';
@@ -56,12 +57,13 @@ export const VIEW_BUTTON = '.view-btn';
 
 /** Enter, as a terminal gets it. */
 const ENTER = '\r';
+/** Esc, as a terminal sends it: stops the agent's turn. */
+const ESCAPE = '\x1b';
 /** The view's class while its drawer shows the terminal's own rows under it. */
 const DRAWER_CLASS = 'drawer';
 /** The pane's class while it shows the compact view (the terminal is hidden under it). */
 const SHOWN_CLASS = 'compact-on';
 /** The prompt box. */
-const INPUT = '.cv-input';
 /** The feed: the lines, and the card for a question. */
 const FEED = '.cv-feed';
 /** A card's button that shows all its question says. */
@@ -94,10 +96,7 @@ const VIEW_HTML = `
   <div class="cv-feed" tabindex="-1"></div>
   <div class="cv-live">Live terminal below: keys go to the agent</div>
   <div class="cv-picks" hidden></div>
-  <div class="cv-composer">
-    <textarea class="cv-input" rows="1" spellcheck="false"></textarea>
-    <button class="cv-send" title="Send (Enter). Shift+Enter adds a line">${ICONS.send}</button>
-  </div>`;
+  ${COMPOSER_HTML}`;
 
 /**
  * A terminal's compact view: what the host sent of its session, the elements showing it, and the prompt being typed.
@@ -443,16 +442,24 @@ function build(tab) {
   view.body.append(el);
   sizeText(el);
   const input = /** @type {HTMLTextAreaElement} */ (find(el, INPUT));
+  const sendOrStop = () => showSendOrStopFollowing(tab, el);
+  const sendNow = () => {
+    submit(tab, input);
+    sendOrStop();
+  };
   wireInput(tab, el, {
-    submit: () => submit(tab, input),
+    submit: sendNow,
     passKey: data => passKey(tab, data),
     agent: () => runningAgent(tab),
     folder: () => tab.agent?.folder ?? tab.cwd ?? tab.lastCwd ?? null,
     cardKey: e => cardKey(el, e, (key, menu) => pick(tab, key, menu)),
     suggestion: () => compactOf(tab).suggestion ?? null,
   });
-  input.addEventListener('input', () => fitInput(input, find(el, FEED)));
-  find(el, '.cv-send').addEventListener('click', () => submit(tab, input));
+  input.addEventListener('input', () => {
+    sendOrStop();
+    fitInput(input, find(el, FEED));
+  });
+  find(el, SEND_BUTTON).addEventListener('click', () => (stopsShown(el) ? passKey(tab, ESCAPE) : sendNow()));
   // Buttons drawn in the feed are handled here: a terminal in a window of its own has that window's elements.
   el.addEventListener('click', e => {
     const target = /** @type {Element} */ (e.target);
@@ -1023,6 +1030,22 @@ function updateComposer(tab, el) {
   input.placeholder = waiting ? `${name} is waiting for your answer above` : starting ? `${name} is starting` : suggestion ?? `Message ${name}`;
   // Read-only, not disabled: its keys still go to the agent (Esc, Up and Down, Enter on a question's choices).
   input.readOnly = waiting || starting || !!tab.exited;
+  showSendOrStopFollowing(tab, el);
+}
+
+/**
+ * The line's button and its note for what the agent does now; the feed stays at its end if it was (the note takes a row).
+ * Stop only in a turn with no question's card in the feed: Esc there would dismiss the question, which an answer
+ * just given (the agent shows as working at once) may still leave on screen.
+ * @param {Tab} tab
+ * @param {HTMLElement} el the view
+ */
+function showSendOrStopFollowing(tab, el) {
+  const feed = find(el, FEED);
+  const following = isFollowing(feed);
+  const inTurn = tab.agent?.state === AGENT_STATE.working && !el.querySelector(CARD);
+  showSendOrStop(el, agentKind(runningAgent(tab)).short, inTurn);
+  if (following) feed.scrollTop = feed.scrollHeight;
 }
 
 /**

@@ -1,0 +1,54 @@
+// Tests for the compact view's message line (js/compactcomposer.js): hints, and one button that sends, or stops the
+// agent while it works and nothing is typed; a message typed meanwhile says it waits.
+// Run with: node --test tests/js/compactcomposer.test.mjs
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import './domstub.mjs';
+
+const js = '../../src/Termilly.Desktop/wwwroot/js';
+const { COMPOSER_HTML, stopsNow, showSendOrStop, stopsShown } = await import(`${js}/compactcomposer.js`);
+
+/** A view whose box holds the given text. */
+function view(text) {
+  const el = globalThis.document.createElement('div');
+  el.querySelector('.cv-input').value = text;
+  return el;
+}
+
+test('the line has the box, hints for commands and files, and one button with both arrow and stop', () => {
+  assert.match(COMPOSER_HTML, /class="cv-input"/);
+  assert.match(COMPOSER_HTML, /<kbd>\/<\/kbd> commands <kbd>@<\/kbd> files/);
+  assert.match(COMPOSER_HTML, /class="cv-send"[^>]*>.*<svg.*<svg/s);
+});
+
+test('the button stops only while the agent works and nothing (but spaces) is typed', () => {
+  assert.equal(stopsNow('', true), true);
+  assert.equal(stopsNow('  ', true), true);
+  assert.equal(stopsNow('next', true), false);
+  assert.equal(stopsNow('', false), false);
+});
+
+test('working and empty: Stop; typed meanwhile: Send, and it says it waits; idle: Send, no note', () => {
+  const empty = view('');
+  showSendOrStop(empty, 'Claude', true);
+  assert.equal(empty.querySelector('.cv-send').classList.contains('stops'), true);
+  assert.equal(empty.querySelector('.cv-send').title, 'Stop (Esc)');
+  assert.equal(empty.querySelector('.cv-queued').hidden, true);
+  const typed = view('also the Linux build');
+  showSendOrStop(typed, 'Codex', true);
+  assert.equal(typed.querySelector('.cv-send').classList.contains('stops'), false);
+  assert.equal(typed.querySelector('.cv-queued').hidden, false);
+  assert.equal(typed.querySelector('.cv-queued').textContent, 'Sends when Codex finishes');
+  const idle = view('hello');
+  showSendOrStop(idle, 'Claude', false);
+  assert.equal(idle.querySelector('.cv-queued').hidden, true);
+  assert.match(idle.querySelector('.cv-send').title, /^Send/);
+});
+
+test('a click stops only when the button shows Stop, not on what the agent is doing that instant', () => {
+  const el = view('');
+  showSendOrStop(el, 'Claude', false);
+  assert.equal(stopsShown(el), false); // the agent may have started meanwhile: still a Send click, which sends nothing
+  showSendOrStop(el, 'Claude', true);
+  assert.equal(stopsShown(el), true);
+});

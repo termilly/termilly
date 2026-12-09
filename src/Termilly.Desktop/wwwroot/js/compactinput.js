@@ -10,6 +10,7 @@ import { request } from './host.js';
 import { escapeHtml } from './ui.js';
 import { find } from './dom.js';
 import { AGENT_KIND } from './constants.js';
+import { INPUT } from './compactcomposer.js';
 
 /** The keys that go to the agent from an empty box, as its terminal would get them. */
 const PASS_KEYS = Object.freeze({ Escape: '\x1b', ArrowUp: '\x1b[A', ArrowDown: '\x1b[B', Enter: '\r' });
@@ -64,7 +65,7 @@ const COMMANDS = Object.freeze({
  * @param {InputHooks} hooks
  */
 export function wireInput(tab, el, hooks) {
-  const input = /** @type {HTMLTextAreaElement} */ (find(el, '.cv-input'));
+  const input = /** @type {HTMLTextAreaElement} */ (find(el, INPUT));
   /** @type {InputState} */
   const s = { tab, input, list: find(el, '.cv-picks'), picks: [], at: 0, word: null, timer: 0, asked: 0 };
   input.addEventListener('keydown', e => onKey(s, e, hooks));

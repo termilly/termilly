@@ -1,0 +1,53 @@
+// @ts-check
+// The compact view's message line (js/compact.js): the box, hints at its right while it's empty, and one round button
+// that sends, or stops the agent while it works and nothing is typed. Claude Code and Codex queue a message sent while
+// they work, so one typed meanwhile says it waits.
+
+import { ICONS } from './ui.js';
+import { find } from './dom.js';
+
+const SEND_TITLE = 'Send (Enter). Shift+Enter adds a line';
+const STOP_TITLE = 'Stop (Esc)';
+/** The line's box and its button. */
+export const INPUT = '.cv-input';
+export const SEND_BUTTON = '.cv-send';
+/** The button's class while it stops the agent: the stop square shows instead of the arrow. */
+const STOPS = 'stops';
+
+export const COMPOSER_HTML = `
+  <div class="cv-composer">
+    <textarea class="cv-input" rows="1" spellcheck="false"></textarea>
+    <span class="cv-hints" aria-hidden="true"><kbd>/</kbd> commands <kbd>@</kbd> files</span>
+    <button class="cv-send" title="${SEND_TITLE}">${ICONS.send}${ICONS.stopSquare}</button>
+    <div class="cv-queued" hidden></div>
+  </div>`;
+
+/**
+ * Whether the button stops the agent now: it works, and nothing is typed.
+ * @param {string} text
+ * @param {boolean} working
+ */
+export const stopsNow = (text, working) => working && !text.trim();
+
+/**
+ * Shows what the button does now, and that a message typed while the agent works waits for it.
+ * @param {HTMLElement} el the view
+ * @param {string} name the agent's short name
+ * @param {boolean} working
+ */
+export function showSendOrStop(el, name, working) {
+  const input = /** @type {HTMLTextAreaElement} */ (find(el, INPUT));
+  const button = find(el, SEND_BUTTON);
+  const stops = stopsNow(input.value, working);
+  button.classList.toggle(STOPS, stops);
+  button.title = stops ? STOP_TITLE : SEND_TITLE;
+  const queued = find(el, '.cv-queued');
+  queued.textContent = `Sends when ${name} finishes`;
+  queued.hidden = !working || stops;
+}
+
+/**
+ * Whether the button shows Stop: a click does what it shows, even if the agent's state changed since it was drawn.
+ * @param {HTMLElement} el the view
+ */
+export const stopsShown = el => find(el, SEND_BUTTON).classList.contains(STOPS);
