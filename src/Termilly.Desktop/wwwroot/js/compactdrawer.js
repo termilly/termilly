@@ -8,6 +8,9 @@ import { readMenu, isRule } from './compactcard.js';
 import { AGENT_STATE } from './constants.js';
 import { onlyPictures, picturesOf } from './pictureline.js';
 
+/** A picture at the start of the input line, as both agents show one. */
+const PICTURE_START = /^\[Image #\d+\]/;
+
 /** What starts an agent's input line (Claude Code's ">", Codex's "›"), and what may stand before it. */
 const INPUT_MARK = /^\s*[>›❯]\s*/;
 
@@ -215,7 +218,8 @@ function inputArea(term) {
 
 /**
  * Whether the input's first row shows the hint of an empty one ('Try "how does it work?"'): both agents draw it dim,
- * and what's typed plain, wherever the caret is.
+ * and what's typed plain, wherever the caret is. A picture pasted in ("[Image #1]"), which Claude Code may draw dim
+ * too, is never a hint.
  * @param {any} term xterm's Terminal
  * @param {string} row the input's first row
  * @param {number} top its row on the screen
@@ -223,7 +227,7 @@ function inputArea(term) {
  */
 function showsHint(term, row, top, mark) {
   const x = row.slice(mark).search(/\S/);
-  if (x < 0) return false;
+  if (x < 0 || PICTURE_START.test(row.slice(mark + x))) return false;
   const buffer = term.buffer.active;
   return !!buffer.getLine(buffer.baseY + top)?.getCell(mark + x)?.isDim();
 }

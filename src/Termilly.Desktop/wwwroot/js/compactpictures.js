@@ -22,8 +22,12 @@ const PICTURE_KEY = platform === PLATFORM.windows ? '\x1b[200~\x1b[201~' : '\x16
 /** A clipboard item that is a picture: a file, of an image type. */
 const FILE_ITEM = 'file';
 const IMAGE_TYPE = 'image/';
-/** How long a picture asked for, or removed, may take to show in the agent's line. */
-const SHOWS_WITHIN_MS = 2000;
+/**
+ * How long a picture asked for may take to show in the agent's line: on Windows Claude Code reads the clipboard
+ * through PowerShell, a few seconds when it starts cold. And how long a removal may take.
+ */
+const PASTE_WITHIN_MS = 8000;
+const REMOVE_WITHIN_MS = 2000;
 /** The key that pastes a picture besides Ctrl+V: Alt+V, Ctrl+V on macOS. */
 const PICTURE_LETTER = 'v';
 /** The 8px cross on a glyph, on whole and half pixels at its size. */
@@ -122,7 +126,7 @@ async function pastePicture(h) {
   if (!h.canSend()) return;
   const before = picturesOf(h.line() ?? '').length;
   h.type(PICTURE_KEY);
-  const came = await shows(h, () => picturesOf(h.line() ?? '').length > before);
+  const came = await shows(h, () => picturesOf(h.line() ?? '').length > before, PASTE_WITHIN_MS);
   if (!came) note(h, NONE_CAME);
 }
 
@@ -148,7 +152,7 @@ async function removePicture(h, picture) {
   const gone = await shows(h, () => {
     const now = h.line();
     return now !== null && picturesOf(now).length === before - 1;
-  });
+  }, REMOVE_WITHIN_MS);
   removing.delete(h.el);
   showPictures(h.el, picturesOf(h.line() ?? ''));
   if (h.el.ownerDocument.activeElement?.closest(GLYPH) || h.el.ownerDocument.activeElement === h.el.ownerDocument.body) h.input.focus();
@@ -161,12 +165,13 @@ async function removePicture(h, picture) {
 }
 
 /**
- * Waits for the agent's screen to show something: true once it does, false if it hasn't within SHOWS_WITHIN_MS.
+ * Waits for the agent's screen to show something: true once it does, false if it hasn't in time.
  * @param {PictureHooks} h
  * @param {() => boolean} check
+ * @param {number} within how long, in ms
  * @returns {Promise<boolean>}
  */
-function shows(h, check) {
+function shows(h, check, within) {
   const term = h.term();
   if (!term) return Promise.resolve(false);
   return new Promise(resolve => {
@@ -176,7 +181,7 @@ function shows(h, check) {
       resolve(shown);
     };
     const writes = term.onWriteParsed(() => { if (check()) end(true); });
-    const timer = setTimeout(() => end(check()), SHOWS_WITHIN_MS);
+    const timer = setTimeout(() => end(check()), within);
   });
 }
 

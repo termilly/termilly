@@ -187,3 +187,8 @@ test('keys are counted only on an input line of one row: where a wrapped one bre
   assert.equal(inputRow(typedTerm(['', RULE, '❯ [Image #1] see', RULE], 2, 16)), '[Image #1] see');
   assert.equal(inputRow(typedTerm(['', RULE, `❯ ${'x'.repeat(50)} [Image`, '  #1] after', RULE], 3, 10)), null);
 });
+
+test('a picture drawn dim at the start of the input line is a picture, not the hint of an empty one', () => {
+  assert.equal(inputLine(typedTerm(['', RULE, '❯ [Image #1] ', RULE], 2, 13, 2)), '[Image #1]');
+  assert.equal(inputLine(typedTerm(['', RULE, '❯ [Image #1] see this', RULE], 2, 21, 2)), '[Image #1] see this');
+});
