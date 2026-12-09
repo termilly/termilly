@@ -972,7 +972,7 @@ function runPendingCommand(tab) {
   if (!resuming || agentKind(start.resumeKind).hookAtStart) start.resumeSession = null;
   send(PAGE.input, { id: tab.id, data: `${command}\r` });
   if (resuming && tab.resuming) resumeStep(tab.id, 'command typed');
-  if (resuming) resumeTyped(tab, command); // typed again if it didn't take
+  if (resuming || tab.resuming) resumeTyped(tab, command); // a resume's typed again if it didn't take
 }
 
 /**

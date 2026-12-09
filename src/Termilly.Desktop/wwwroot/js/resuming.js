@@ -10,13 +10,12 @@ import { send } from './host.js';
 import { PAGE } from './protocol.js';
 import { state, on, emit, runningAgent, EVENTS } from './store.js';
 import { agentKind } from './agentkinds.js';
+import { startingAgent, coverTitle, drawCover, removeCover, showDidntStart } from './agentstart.js';
 import { atPrompt } from './buffer.js';
 import { resumeStep } from './startuplog.js';
 
 /** Typed this long ago and still at a prompt: once more. */
 const RETRY_AFTER_MS = 15_000;
-/** The overlay on the terminal. */
-const OVERLAY_CLASS = 'resume-overlay';
 /** The key that cancels, as the terminal sends it. */
 export const CANCEL_KEY = '\x1b';
 
@@ -33,6 +32,18 @@ export function startResuming(tab, session, kind, early = false) {
   drawOverlay(tab);
 }
 
+/**
+ * A new agent is starting in a terminal (its first command, as resuming does for a saved session): until it runs, or
+ * Esc, which shows the terminal and lets it go on starting.
+ * @param {Tab} tab
+ * @param {string} kind which agent (AGENT_KIND)
+ */
+function startStarting(tab, kind) {
+  tab.resuming = { session: null, kind, command: null, retried: false, timer: 0, fresh: true };
+  resumeStep(tab.id, `${kind} starts`);
+  drawOverlay(tab);
+}
+
 /** @param {Tab | null | undefined} tab */
 export const isResuming = tab => !!tab?.resuming;
 
@@ -45,6 +56,8 @@ export function resumeTyped(tab, command) {
   const r = tab.resuming;
   if (!r) return;
   r.command = command;
+  // A new agent's command isn't typed again: one that doesn't start says so (commandEnding).
+  if (r.fresh) return void watchScreen(tab, r);
   // Whether the shell has left its prompt for it at a check.
   let took = false;
   const check = () => {
@@ -190,8 +203,24 @@ on(EVENTS.commandStarted, (/** @type {Tab} */ tab) => {
  * @param {Tab} tab
  */
 function gaveUp(tab) {
+  const r = tab.resuming;
   if (tab.start) tab.start.resumeSession = null;
   done(tab, false, 'gave up, the shell still at its prompt');
+  if (r?.fresh && r.command) didntStart(tab, r.kind, r.command);
+}
+
+/**
+ * A new agent didn't start: a bar says so, and its Try again types the command once more, under the cover again.
+ * @param {Tab} tab
+ * @param {string} kind
+ * @param {string} command
+ */
+function didntStart(tab, kind, command) {
+  showDidntStart(tab, kind, () => {
+    startStarting(tab, kind);
+    send(PAGE.input, { id: tab.id, data: `${command}\r` });
+    resumeTyped(tab, command);
+  });
 }
 
 /**
@@ -202,7 +231,8 @@ function gaveUp(tab) {
  */
 export function cancelResume(tab) {
   const typed = !!tab.resuming?.command;
-  if (tab.start) {
+  // A new agent goes on starting, in sight.
+  if (tab.start && !tab.resuming?.fresh) {
     tab.start.command = null;
     if (!typed) tab.start.resumeSession = null;
   }
@@ -228,7 +258,7 @@ function done(tab, resumed = false, how = resumed ? 'agent back' : 'over without
   if (!tab.resuming) return;
   clearTimeout(tab.resuming.timer);
   tab.resuming = null;
-  tab.view?.body.querySelector(`.${OVERLAY_CLASS}`)?.remove();
+  removeCover(tab);
   if (resumed) {
     resumedTabs.add(tab);
     tab.view?.term?.scrollToBottom();
@@ -248,22 +278,15 @@ const resumedTabs = new WeakSet();
 export const wasResumed = tab => resumedTabs.has(tab);
 
 /** @param {Tab} tab */
-function drawOverlay(tab) {
-  const body = tab.view?.body;
-  if (!body || !tab.resuming || body.querySelector(`.${OVERLAY_CLASS}`)) return;
-  const overlay = document.createElement('div');
-  overlay.className = OVERLAY_CLASS;
-  overlay.innerHTML = `<span class="resume-spinner"></span><span class="resume-text">${resumingText(tab)}</span><span class="resume-hint">Press ESC to cancel session resume</span>`;
-  // A click keeps the keyboard with the terminal, where Esc is heard.
-  overlay.addEventListener('mousedown', e => {
-    e.preventDefault();
-    tab.view?.term?.focus();
-  });
-  body.append(overlay);
-}
+const drawOverlay = tab => drawCover(tab, { show: () => cancelResume(tab) });
 
-// Its view is made after the snapshot is read: the overlay goes on once it's there.
-on(EVENTS.terminalOpened, drawOverlay);
+// Its view is made after the snapshot is read: the overlay goes on once it's there. A new agent's terminal is covered
+// from the start too.
+on(EVENTS.terminalOpened, tab => {
+  const kind = startingAgent(tab);
+  if (kind) startStarting(tab, kind);
+  else drawOverlay(tab);
+});
 // The session is back. Claude Code's hooks report in once it has loaded it (SessionStart). Codex's first hook waits
 // for a prompt, which the overlay holds back: once its program runs (the host sees it), the session is back when its
 // screen goes quiet, the conversation drawn.
@@ -327,4 +350,4 @@ function settle(tab, { anyScreen = false } = {}) {
  * What a resuming terminal says, on the PC and the phone: Resuming the Codex session.
  * @param {Tab} tab
  */
-export const resumingText = tab => `Resuming the ${agentKind(tab.resuming?.kind).short} session`;
+export const resumingText = tab => (tab.resuming ? coverTitle(tab.resuming) : '');
