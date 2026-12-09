@@ -103,13 +103,6 @@
 /* ---- Small terminals: each command in a terminal of its own, with its title bar; your prompt on the right ---- */
 [data-style="terminals"] .cv-prompt { width: fit-content; max-width: 78%; margin: 18px 0 12px auto; padding: 7px 11px; border: 1px solid var(--border-strong); border-radius: 8px; background: var(--raised); }
 [data-style="terminals"] .cv-prompt:first-child { margin-top: 2px; }
-/* You and the agent in two colours: your prompt's row is a band the feed's full width, through the room above and under
-   the prompt, and the prompt's box takes its colour; the agent's part keeps the feed's. */
-[data-style="terminals"] .cv-feed { --cv-band: var(--raised); overflow-x: hidden; }
-[data-style="terminals"] .cv-lines { isolation: isolate; }
-[data-style="terminals"] .cv-prompt { background: var(--cv-band); }
-[data-style="terminals"] .cv-prompt::before { position: absolute; z-index: -1; inset: -19px -100vmax -13px; background: var(--cv-band); content: ""; }
-[data-style="terminals"] .cv-prompt:first-child::before { top: -13px; }
 /* Inside the bubble's right end, so a narrow pane can't push them out of sight. */
 [data-style="terminals"] .cv-prompt { padding-right: calc(8px + 3.2em); }
 [data-style="terminals"] .cv-gotos { top: 4px; right: 4px; background: none; }
