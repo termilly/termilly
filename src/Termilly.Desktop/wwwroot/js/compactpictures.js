@@ -15,10 +15,11 @@ import { picturesOf, removeKeys, withoutPicture } from './pictureline.js';
 const ROW = '.cv-pics';
 const GLYPH = '.cv-pic';
 /**
- * What asks the agent for the clipboard's picture: on Windows the empty paste a terminal sends for Ctrl+V with a
- * picture, as Full does; elsewhere Ctrl+V itself (Claude Code on Linux passes over the empty paste and takes the key).
+ * What asks the agent for the clipboard's picture: on Windows Alt+V, the key both Claude Code and Codex take there
+ * (tried: they pass over the empty paste a terminal sends for Ctrl+V with a picture, and Ctrl+V reads text); elsewhere
+ * Ctrl+V itself (Claude Code on Linux passes over the empty paste and takes the key).
  */
-const PICTURE_KEY = platform === PLATFORM.windows ? '\x1b[200~\x1b[201~' : '\x16';
+const PICTURE_KEY = platform === PLATFORM.windows ? '\x1bv' : '\x16';
 /** A clipboard item that is a picture: a file, of an image type. */
 const FILE_ITEM = 'file';
 const IMAGE_TYPE = 'image/';
