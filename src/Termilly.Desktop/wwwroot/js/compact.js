@@ -42,6 +42,8 @@ const TITLED = '.cv-tool, .cv-thinking';
 const FIND_CHARS = 60;
 const FOUND_CLASS = 'cv-found';
 const FOUND_MS = 1600;
+/** A prompt its arrows scrolled to: a bar beside it for the same time (css/agentview.css). */
+const REACHED_CLASS = 'cv-reached';
 
 /** The views the header's view button picks between. */
 const { agentView: VIEW } = SETTING_VALUES;
@@ -790,7 +792,7 @@ export function revealInView(tab, text, nth) {
     return revealInView(tab, text, nth);
   }
   hit.scrollIntoView({ block: 'center' });
-  markFound(hit);
+  mark(hit, FOUND_CLASS);
   return true;
 }
 
@@ -824,14 +826,17 @@ function openChanges(tab, target) {
 const foundTimers = new WeakMap();
 
 /**
- * Marks a line the view scrolled to, for a moment.
+ * Marks a line the view scrolled to, for a moment: My prompts' outline (FOUND_CLASS) or the arrows' bar (REACHED_CLASS).
  * @param {HTMLElement} line
+ * @param {string} how the mark's class
  */
-function markFound(line) {
-  // A line marked again keeps its mark for the whole time from then.
+function mark(line, how) {
+  // A line marked again keeps its mark for the whole time from then, its animation started over.
   clearTimeout(foundTimers.get(line));
-  line.classList.add(FOUND_CLASS);
-  foundTimers.set(line, setTimeout(() => line.classList.remove(FOUND_CLASS), FOUND_MS));
+  line.classList.remove(how);
+  void line.offsetWidth;
+  line.classList.add(how);
+  foundTimers.set(line, setTimeout(() => line.classList.remove(how), FOUND_MS));
 }
 
 /**
@@ -847,7 +852,7 @@ function goToPrompt(target) {
   const to = prompts[prompts.indexOf(/** @type {HTMLElement} */ (button.closest(PROMPT))) + Number(button.dataset.goto)];
   if (!to) return;
   to.scrollIntoView({ block: 'start', behavior: 'smooth' });
-  markFound(to);
+  mark(to, REACHED_CLASS);
 }
 
 /** The parts of a card that scroll on their own: the card itself (in a short feed), its question and what it's about. */

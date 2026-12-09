@@ -71,3 +71,17 @@ for (const view of ['Compact', 'Minimal']) {
     await app.screenshot(`jump-${view}`);
   });
 }
+
+step('a prompt\'s arrow scrolls to the prompt before it, with room above, and draws the bar beside it', async () => {
+  const shown = await app.eval(async t => {
+    const feed = t.$('.cv-feed');
+    feed.scrollTop = feed.scrollHeight;
+    const [first, second] = t.$$('.cv-prompt');
+    second.querySelector('.cv-goto[data-goto="-1"]').click();
+    await new Promise(r => setTimeout(r, 900));
+    const room = first.getBoundingClientRect().top - feed.getBoundingClientRect().top;
+    return { reached: first.classList.contains('cv-reached'), outlined: first.classList.contains('cv-found'), room: room > 20 };
+  });
+  assert.deepEqual(shown, { reached: true, outlined: false, room: true });
+  await app.screenshot('arrow-reached');
+});
