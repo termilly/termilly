@@ -46,6 +46,13 @@
   --hit-bg: rgba(242, 204, 96, 0.08);
   color-scheme: dark;
   --radius: 10px;
+  /* A chip: a fill, no border (field-borders A); one step up on hover. */
+  --chip: var(--hover);
+  --chip-hover: color-mix(in srgb, var(--text) 10%, transparent);
+  /* A picked chip: the accent's fill, and a faint ring of it so it reads on light themes too. */
+  --chip-on-ring: inset 0 0 0 1px color-mix(in srgb, var(--accent) 45%, transparent);
+  /* A field's and a button's edge: between the soft and the strong border. */
+  --field-border: color-mix(in srgb, var(--border) 50%, var(--border-strong));
   --gap: 6px;
   --mono: Consolas, "Cascadia Mono", "DejaVu Sans Mono", monospace;
   /* The app's own text; Settings › Appearance › App font puts a chosen family in front (settings.js). */
@@ -170,7 +177,7 @@ code { font: 11px var(--mono); color: var(--muted); }
 .field {
   height: 30px;
   padding: 0 10px;
-  border: 1px solid var(--border-strong);
+  border: 1px solid var(--field-border);
   border-radius: 7px;
   outline: none;
   background: var(--surface);
@@ -178,6 +185,8 @@ code { font: 11px var(--mono); color: var(--muted); }
   font: inherit;
   -webkit-user-select: text; user-select: text;
 }
+/* Every field: a soft hairline, firmer under the mouse, the accent only while it has the keyboard. */
+.field:hover { border-color: var(--border-strong); }
 .field:focus { border-color: var(--accent); }
 select.field { padding-right: 6px; }
 .field.dropdown { display: inline-flex; align-items: center; gap: 8px; padding-right: 8px; text-align: left; cursor: default; -webkit-user-select: none; user-select: none; }
@@ -199,12 +208,12 @@ select.field { padding-right: 6px; }
   gap: 6px;
   height: 30px;
   padding: 0 12px;
-  border: 1px solid var(--border-strong);
+  border: 1px solid var(--field-border);
   border-radius: 7px;
   color: var(--text);
   white-space: nowrap;
 }
-.btn:hover { background: var(--hover); }
+.btn:hover { border-color: var(--border-strong); background: var(--hover); }
 .btn.small { height: 26px; font-size: 12px; }
 .btn.primary { border-color: var(--accent); background: var(--accent); color: var(--on-accent); font-weight: 600; }
 .btn.primary:hover { filter: brightness(1.1); }

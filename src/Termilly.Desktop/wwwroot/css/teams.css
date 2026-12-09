@@ -186,16 +186,19 @@ body.detached-window > .team-page { position: static; border: 0; border-radius: 
 .tm-start h2 { margin: 0; font-size: 20px; font-weight: 600; color: var(--text-strong); }
 .tm-start .tm-sub { margin-top: -10px; }
 .tm-composer { border: 1px solid var(--border-strong); border-radius: 12px; background: var(--bg); }
-.tm-composer:focus-within { border-color: var(--accent); }
+.tm-composer:focus-within { border-color: color-mix(in srgb, var(--accent) 70%, var(--border-strong)); }
 .tm-goal-box { display: block; width: 100%; min-height: 92px; padding: 14px 16px; border: 0; outline: none; resize: vertical; background: none; color: var(--text-strong); font: 14px/1.5 var(--ui-font); }
 .tm-goal-box::placeholder { color: var(--faint); }
-.tm-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 8px 10px; border-top: 1px solid var(--border); }
-.tm-pill { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 0 0 10px; border: 1px solid var(--border-strong); border-radius: 7px; background: var(--raised-2); color: var(--muted); font-size: 12.5px; }
-.tm-pill:focus-within { border-color: var(--accent); }
-.tm-pill input { width: 130px; height: 100%; padding: 0 10px 0 0; border: 0; outline: none; background: none; color: var(--text); font: inherit; }
+.tm-bar { display: flex; flex-wrap: wrap; gap: 2px; align-items: center; padding: 4px 8px 8px; }
+.tm-pill { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 0 0 8px; border: 1px solid transparent; border-radius: 7px; background: none; color: var(--muted); font-size: 12.5px; }
+.tm-pill:is(:hover, :focus-within) { background: var(--hover); }
+.tm-pill input { width: 130px; height: 100%; padding: 0 8px 0 0; border: 0; outline: none; background: none; color: var(--text); font: inherit; }
 .tm-pill input::placeholder { color: var(--faint); }
 .tm-pill.wide input { width: 210px; }
-.tm-bar .field.dropdown { height: 28px; background: var(--raised-2); font-size: 12.5px; }
+.tm-bar .field.dropdown { height: 28px; border-color: transparent; background: none; font-size: 12.5px; }
+.tm-bar .field.dropdown:hover { background: var(--hover); }
+.tm-bar .btn:not(.primary) { border-color: transparent; color: var(--muted); }
+.tm-bar .btn:not(.primary):hover { color: var(--text); }
 .tm-bar .tm-start-button { margin-left: auto; height: 28px; }
 .tm-bar .tm-save-button { margin-left: auto; height: 28px; }
 .tm-bar .tm-save-button .ic svg { width: 14px; height: 14px; }
@@ -207,16 +210,16 @@ body.detached-window > .team-page { position: static; border: 0; border-radius: 
 .tm-save-btns { display: flex; gap: 8px; justify-content: flex-end; }
 .tm-goal-chips { display: flex; flex-wrap: wrap; gap: 6px; padding: 12px 14px 0; }
 .tm-goal-chips:empty { display: none; }
-.tm-goal-chip { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; height: 26px; padding: 0 6px 0 8px; border: 1px solid var(--border-strong); border-radius: 7px; background: var(--raised-2); color: var(--text-strong); font-size: 12.5px; }
+.tm-goal-chip { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; height: 26px; padding: 0 6px 0 8px; border: 1px solid transparent; border-radius: 7px; background: var(--chip); color: var(--text-strong); font-size: 12.5px; }
 .tm-goal-chip > span:not(.ic) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tm-goal-chip .ic { color: var(--muted); }
 .tm-goal-chip .ic svg { width: 12px; height: 12px; }
-.tm-goal-chip:hover { border-color: var(--hover-border); }
+.tm-goal-chip:hover { background: var(--chip-hover); }
 .tm-chip-sub { color: var(--muted); font-size: 11.5px; }
 .tm-bar .tm-add-button { height: 28px; }
 .tm-bar .tm-add-button .ic svg { width: 14px; height: 14px; }
 .tm-team-line-slot:empty { display: none; }
-.tm-team-line { display: flex; gap: 6px; align-items: center; padding: 6px 12px 8px; border-top: 1px solid var(--border); color: var(--muted); font-size: 12px; }
+.tm-team-line { display: flex; gap: 6px; align-items: center; margin-top: -8px; padding: 0 4px; color: var(--muted); font-size: 12px; }
 .tm-team-line .ic { color: var(--team); }
 /* The To do and issue lists the Add menu opens. */
 .popover.tm-add-pick { display: flex; flex-direction: column; width: 360px; max-height: min(420px, calc(100vh - 32px)); padding: 0; overflow: hidden; }

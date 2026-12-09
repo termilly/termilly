@@ -34,7 +34,8 @@
 .td-view { display: flex; flex: 1; flex-direction: column; min-height: 0; }
 .td-view[hidden], .td-note[hidden], .td-issue[hidden] { display: none; }
 .td-note { position: relative; flex: none; padding: 8px 10px 0; }
-.td-note-text { display: block; box-sizing: border-box; width: 100%; padding: 6px 30px 6px 8px; border: 1px solid var(--border); border-radius: 6px; outline: none; resize: none; background: var(--bg); color: var(--text); font: 13px/20px var(--mono); }
+.td-note-text { display: block; box-sizing: border-box; width: 100%; padding: 6px 30px 6px 8px; border: 1px solid var(--field-border); border-radius: 7px; outline: none; resize: none; background: var(--bg); color: var(--text); font: 13px/20px var(--mono); }
+.td-note-text:hover { border-color: var(--border-strong); }
 .td-note-text:focus { border-color: var(--accent); }
 .td-pin { position: absolute; top: 12px; right: 14px; }
 .td-pin[hidden] { display: none; }
@@ -48,16 +49,17 @@
 .pane-btn.td-search-btn { flex: none; width: 30px; height: 30px; border: 1px solid transparent; border-radius: 7px; opacity: 1; }
 .pane-btn.td-search-btn.open { border-color: var(--accent); }
 .pane-btn.td-search-btn svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1; }
-.td-search { display: flex; flex: none; align-items: center; gap: 4px; height: 30px; margin: -2px 10px 6px; padding: 0 4px 0 9px; border: 1px solid var(--accent); border-radius: 7px; background: var(--raised); box-shadow: var(--shadow-pop); }
+.td-search { display: flex; flex: none; align-items: center; gap: 4px; height: 30px; margin: -2px 10px 6px; padding: 0 4px 0 9px; border: 1px solid var(--field-border); border-radius: 7px; background: var(--raised); box-shadow: var(--shadow-pop); }
+.td-search:focus-within { border-color: var(--accent); }
 .td-search[hidden] { display: none; }
 .td-search-text { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; outline: none; background: none; color: var(--text); font: inherit; font-size: 12.5px; }
 .td-search-clear { display: inline-flex; flex: none; padding: 3px; border: 0; border-radius: 4px; background: none; color: var(--muted); cursor: pointer; }
 .td-search-clear:hover { background: var(--hover); color: var(--text); }
 .td-search-clear[hidden] { display: none; }
 .td-search-clear svg { width: 8px; height: 8px; fill: none; stroke: currentColor; stroke-width: 1.5; }
-.td-scope { flex: none; height: 20px; padding: 0 7px; border: 1px solid var(--border); border-radius: 999px; background: none; color: var(--muted); font: inherit; font-size: 11px; white-space: nowrap; cursor: pointer; }
-.td-scope:hover { color: var(--text); }
-.td-scope[aria-pressed="true"] { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 18%, transparent); color: var(--text); }
+.td-scope { flex: none; height: 20px; padding: 0 7px; border: 1px solid transparent; border-radius: 7px; background: var(--chip); color: var(--muted); font: inherit; font-size: 11px; white-space: nowrap; cursor: pointer; }
+.td-scope:hover { background: var(--chip-hover); color: var(--text); }
+.td-scope[aria-pressed="true"] { background: var(--accent-fill); color: var(--text-strong); box-shadow: var(--chip-on-ring); }
 /* The filter by tag: its icon in the accent while it narrows the list, with how many tags are picked, and its list. */
 .pane-btn.td-filter-btn { position: relative; margin-left: -4px; }
 .pane-btn.td-filter-btn.on { color: var(--accent); }
@@ -198,17 +200,17 @@ button.td-agent:hover { text-decoration: underline; }
 .tc-team-row { margin-top: 6px; padding-top: 11px; border-top: 1px solid var(--border); }
 /* The team picked to take the task: Start runs it. */
 .tc-teams .btn.on { border-color: var(--accent); background: var(--accent-soft); color: var(--text); }
-.tc-chip { height: 26px; padding: 0 4px 0 7px; border: 1px solid var(--border-strong); border-radius: 7px; background: var(--raised-2); font-size: 12.5px; }
+.tc-chip { height: 26px; padding: 0 4px 0 7px; border: 1px solid transparent; border-radius: 7px; background: var(--chip); font-size: 12.5px; }
 .tc-chip button { width: 18px; height: 18px; padding: 0; border: 0; border-radius: 4px; background: none; color: var(--muted); font-size: 14px; line-height: 1; cursor: pointer; }
 .tc-chip button:hover { background: var(--hover); color: var(--text); }
-.tc-add { display: inline-flex; align-items: center; gap: 4px; height: 26px; padding: 0 9px 0 6px; border: 1px dashed var(--border-strong); border-radius: 7px; background: none; color: var(--muted); font: inherit; font-size: 12.5px; cursor: pointer; }
-.tc-add:hover { border-color: var(--accent); color: var(--text); }
+.tc-add { display: inline-flex; align-items: center; gap: 4px; height: 26px; padding: 0 9px 0 6px; border: 1px solid transparent; border-radius: 7px; background: none; color: var(--muted); font: inherit; font-size: 12.5px; cursor: pointer; }
+.tc-add:hover { background: var(--hover); color: var(--text); }
 .tc-add svg { width: 16px; height: 16px; fill: none; stroke: currentColor; }
-.tc-step { display: inline-flex; align-items: stretch; height: 28px; border: 1px solid var(--border-strong); border-radius: 7px; background: var(--surface); overflow: hidden; }
+.tc-step { display: inline-flex; align-items: stretch; height: 28px; border: 1px solid var(--field-border); border-radius: 7px; background: var(--surface); overflow: hidden; }
 .tc-step output { display: grid; place-items: center; min-width: 34px; padding: 0 8px; font-size: 13px; font-variant-numeric: tabular-nums; }
-.tc-arrows { display: flex; flex-direction: column; border-left: 1px solid var(--border-strong); }
+.tc-arrows { display: flex; flex-direction: column; border-left: 1px solid var(--border); }
 .tc-arrows button { display: grid; flex: 1; place-items: center; width: 22px; padding: 0; border: 0; background: none; color: var(--muted); cursor: pointer; }
-.tc-arrows button + button { border-top: 1px solid var(--border-strong); }
+.tc-arrows button + button { border-top: 1px solid var(--border); }
 .tc-arrows button:hover:not(:disabled) { background: var(--hover); color: var(--text); }
 .tc-arrows button:disabled { opacity: .35; cursor: default; }
 .tc-arrows svg { width: 10px; height: 10px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
@@ -251,8 +253,8 @@ button.td-agent:hover { text-decoration: underline; }
 .td-chip-drop { display: inline-flex; padding: 0; border: 0; background: none; color: inherit; cursor: pointer; opacity: .7; }
 .td-chip-drop:hover { opacity: 1; }
 .td-chip-drop svg { width: 8px; height: 8px; fill: none; stroke: currentColor; stroke-width: 1.5; }
-.td-add-tag { display: inline-flex; align-items: center; gap: 3px; height: 18px; padding: 0 7px 0 5px; border: 1px dashed var(--border-strong); border-radius: 999px; background: none; color: var(--muted); font: inherit; font-size: 11px; cursor: pointer; }
-.td-add-tag:hover { border-color: var(--accent); color: var(--text); }
+.td-add-tag { display: inline-flex; align-items: center; gap: 3px; height: 18px; padding: 0 7px 0 5px; border: 1px solid transparent; border-radius: 999px; background: none; color: var(--muted); font: inherit; font-size: 11px; cursor: pointer; }
+.td-add-tag:hover { background: var(--hover); color: var(--text); }
 .td-add-tag svg { width: 10px; height: 10px; fill: none; stroke: currentColor; }
 .tag-picker .td-chip { cursor: inherit; }
 .td-tag-color { flex: none; width: 12px; height: 12px; margin-left: 8px; border-radius: 4px; cursor: pointer; }

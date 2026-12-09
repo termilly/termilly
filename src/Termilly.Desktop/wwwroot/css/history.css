@@ -46,9 +46,9 @@
 .hist-actions .grow, .hist-pick .grow { flex: 1; }
 .dialog.history-clear { width: 540px; }
 .hist-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
-.hist-chip { height: 26px; padding: 0 11px; border: 1px solid var(--border-strong); border-radius: 13px; color: var(--text); font-size: 12px; }
-.hist-chip:hover { background: var(--hover); }
-.hist-chip.on { border-color: var(--accent); background: var(--accent-fill); color: var(--text-strong); }
+.hist-chip { height: 26px; padding: 0 11px; border: 1px solid transparent; border-radius: 7px; background: var(--chip); color: var(--text); font-size: 12px; }
+.hist-chip:hover { background: var(--chip-hover); }
+.hist-chip.on { background: var(--accent-fill); color: var(--text-strong); box-shadow: var(--chip-on-ring); }
 .hist-drow { display: flex; align-items: center; gap: 10px; margin-top: 12px; }
 .hist-dlbl { width: 60px; color: var(--muted); font-size: 12px; }
 .hist-picks { display: flex; flex-direction: column; gap: 2px; margin-top: 10px; }
