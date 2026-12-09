@@ -795,6 +795,14 @@ export const SETTING_VALUES = Object.freeze({
     default: 'keep',
     all: Object.freeze(['fit', 'keep']),
   }),
+  centerWhen: Object.freeze({
+    always: 'always',
+    terminal: 'terminal',
+    workspace: 'workspace',
+    app: 'app',
+    default: 'always',
+    all: Object.freeze(['always', 'terminal', 'workspace', 'app']),
+  }),
   sound: Object.freeze({
     none: 'none',
     ping1: 'ping-1',

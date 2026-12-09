@@ -287,6 +287,8 @@ interface Tab {
   lineTimes?: boolean;
   /** It shows each line's number, left of its output (js/lineinfo.js); kept across restarts. */
   lineNumbers?: boolean;
+  /** Its news goes to the notification center even while it's in focus (js/inbox.js); kept across restarts. */
+  alwaysNotify?: boolean;
   /** Set aside (js/panes.js setAsideTab): out of the layout, listed under its workspace until brought back; when. */
   setAside?: number;
   /** Its compact view's lines and elements (js/compact.js). */

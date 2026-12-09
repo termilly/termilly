@@ -33,6 +33,14 @@ public sealed class SoundSettingsTests
         Assert.Null(new NotificationSettings { SoundDevice = "  " }.Normalize().SoundDevice);
 
     [Fact]
-    public void The_notification_center_takes_news_from_terminals_in_view_until_told_not_to() =>
-        Assert.False(new NotificationSettings().Normalize().SkipInView);
+    public void The_notification_center_always_takes_a_terminals_news_until_told_not_to() =>
+        Assert.Equal(SettingValues.CenterWhen.Always, new NotificationSettings().Normalize().CenterWhen);
+
+    [Theory]
+    [InlineData("terminal", "terminal")]
+    [InlineData("workspace", "workspace")]
+    [InlineData("app", "app")]
+    [InlineData("sometimes", "always")]
+    public void When_the_notification_center_takes_news_is_one_of_its_choices(string when, string kept) =>
+        Assert.Equal(kept, new NotificationSettings { CenterWhen = when }.Normalize().CenterWhen);
 }

@@ -7,7 +7,7 @@
 
 import { HOST, PAGE } from './protocol.js';
 import { onHost, send } from './host.js';
-import { state, on, emit, persist, tabTitle, isInView, getSetting, wsById, groupOf, EVENTS } from './store.js';
+import { state, on, emit, persist, tabTitle, getSetting, EVENTS } from './store.js';
 import { countText } from './ui.js';
 import { focusedTab, isCovered } from './panes.js';
 import { arriveAt } from './arrived.js';
@@ -19,7 +19,9 @@ import { STATUS, statusOf, addRow, seenWhere, openedWhere, keepCleared, savedRow
 import { teamEvents, isHistoryAsk } from './teamevents.js';
 import { liveRuns, needsYou, runById, goalAsk, teams } from './teamstate.js';
 import { nameOf } from './teamviews.js';
-import { inViewSkips, shownInLayout } from './inboxskip.js';
+import { focusSkips, staysOut } from './inboxskip.js';
+import { windowInFront } from './windowshown.js';
+import { inEachDocument, openDocuments } from './windows.js';
 
 /**
  * A terminal that needs the user now, and how urgent it is (rank(): lower first).
@@ -50,9 +52,11 @@ let quietTeams = false;
 /** Whether the saved history is in (restoreHistory): until then nothing is saved, so it isn't written over. */
 let restored = false;
 
-/** On: news from a terminal the user is looking at stays out (Settings › Notifications). */
-const SKIP_IN_VIEW_SETTING = 'notifications.skipInView';
-const skipped = inViewSkips();
+/** When a terminal's news comes in (Settings › Notifications). */
+const WHEN_SETTING = 'notifications.centerWhen';
+const skipped = focusSkips();
+/** How long the focus may take from one of Termilly's windows to another: until then none of them has it. */
+const FOCUS_MOVES_MS = 150;
 
 /** The count the taskbar button shows (0: none). */
 let badge = 0;
@@ -185,16 +189,23 @@ function noteOf(tab, status) {
     seen: watched, watched, name: tabTitle(tab), wsId: tab.wsId ?? null, team: memberOf(tab) };
 }
 
+/** Whether a terminal is in a window of its own that has the focus. @param {Tab} tab */
+const ownWindowInFocus = tab => !!tab.detached && !!tab.view?.el.ownerDocument.hasFocus();
+
 /**
- * Whether the user can see a terminal now: in view (store.js isInView), and in its workspace not a group's hidden tab
- * nor under a page in front (a team run's).
+ * What the user is in now, seen from a terminal: the terminal itself, its workspace (in the main window with no page,
+ * such as a team run's, over it, or one of its terminals in a window of its own), and Termilly (any of its windows).
  * @param {Tab} tab
+ * @returns {import('./inboxskip.js').InFocus}
  */
-function onScreen(tab) {
-  if (!isInView(tab)) return false;
-  if (tab.detached) return true;
-  const ws = wsById(tab.wsId);
-  return !isCovered() && shownInLayout(ws ? groupOf(ws, tab.id) : null, tab.id);
+function inFocus(tab) {
+  const main = windowInFront() && document.hasFocus();
+  const layout = main && !isCovered() && tab.wsId === state.activeId;
+  return {
+    terminal: tab.detached ? ownWindowInFocus(tab) : layout && !tab.setAside && focusedTab() === tab,
+    workspace: layout || [...state.tabs.values()].some(t => t.wsId === tab.wsId && ownWindowInFocus(t)),
+    app: main || openDocuments().some(doc => doc !== document && doc.hasFocus()),
+  };
 }
 
 /**
@@ -209,7 +220,7 @@ function take(tab) {
   const status = statusOf(tab.agent.state, !!tab.team);
   const key = noteKey(tab);
   if (!status || cleared.has(key) || asks.some(n => n.key === key) || history.some(n => n.key === key)) return;
-  if (skipped.skips({ tabId: tab.id, key, status, onScreen: onScreen(tab), on: !!getSetting(SKIP_IN_VIEW_SETTING) })) return;
+  if (skipped.skips({ tabId: tab.id, key, status, out: staysOut(getSetting(WHEN_SETTING), inFocus(tab), !!tab.alwaysNotify) })) return;
   const note = noteOf(tab, status);
   if (status === STATUS.needs) asks = [note, ...asks.filter(n => n.tabId !== tab.id)];
   else keep(addRow(history, note));
@@ -389,12 +400,11 @@ on(EVENTS.teams, () => {
 on(EVENTS.tab, refresh);
 watchQuestions(refresh);
 on(EVENTS.workspaces, refresh);
-// With Skip terminals in view on, a request left unanswered comes in once its terminal is off screen: another tab
-// shown, a team run's page put in front, the window left or minimized (HOST.windowState), or the setting turned on.
+// A request kept out while the user was there comes in once they leave it unanswered: another terminal or workspace in
+// focus, a team run's page put in front, a window left or minimized (HOST.windowState), or the setting changed.
 on(EVENTS.focus, refresh);
 on(EVENTS.teamPage, refresh);
 on(EVENTS.settings, refresh);
-// After the handlers that note the window's state (js/windowshown.js), so isInView reads the new one.
-const refreshSoon = () => queueMicrotask(refresh);
-onHost(HOST.windowState, refreshSoon);
-window.addEventListener('blur', refreshSoon);
+const refreshOnceMoved = () => setTimeout(refresh, FOCUS_MOVES_MS);
+onHost(HOST.windowState, refreshOnceMoved);
+inEachDocument(doc => doc.defaultView?.addEventListener('blur', refreshOnceMoved));

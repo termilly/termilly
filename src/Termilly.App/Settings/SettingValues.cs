@@ -170,6 +170,20 @@ internal static partial class SettingValues
         public static readonly IReadOnlyList<string> All = [Fit, Keep];
     }
 
+    /// <summary>
+    /// When a terminal's news goes to the notification center (js/inboxskip.js): always, or only while the terminal, its
+    /// workspace or Termilly isn't in focus.
+    /// </summary>
+    public static class CenterWhen
+    {
+        public const string Always = "always";
+        public const string Terminal = "terminal";
+        public const string Workspace = "workspace";
+        public const string App = "app";
+        public const string Default = Always;
+        public static readonly IReadOnlyList<string> All = [Always, Terminal, Workspace, App];
+    }
+
     /// <summary>A notification sound: off, or one of the pings in wwwroot/sounds (ping-1.mp3…), by its file name.</summary>
     public static class Sound
     {

@@ -210,8 +210,8 @@ interface NotificationSettings {
   jumpHotkey: boolean;
   /** The notification center opens when something needs the user or fails; off, only its button flashes. */
   openCenter: boolean;
-  /** News from a terminal the user is looking at stays out of the notification center (js/inbox.js). */
-  skipInView: boolean;
+  /** When a terminal's news goes to the notification center (js/inbox.js). */
+  centerWhen: string;
   /** The sound (wwwroot/sounds, js/sounds.js) when an agent needs the user or wants attention; Off by choosing none. */
   soundNeedsInput: string;
   soundError: string;

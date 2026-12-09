@@ -80,6 +80,7 @@ export function openTabMenu(tab, at, from = RENAME_IN.header) {
     { label: 'Run snippet', icon: ICONS.snippet, action: () => openSnippetPick() },
     ...snippetItems(tab),
     alertItem(tab),
+    alwaysNotifyItem(tab),
     broadcastItem(tab),
     // The id the termilly command and the MCP server take (--pane), to copy into a script.
     {
@@ -97,6 +98,20 @@ export function openTabMenu(tab, at, from = RENAME_IN.header) {
     { label: 'Close', icon: ICONS.cross, hint: keysHtml('Ctrl Shift W'), action: () => closeTab(tab) },
   ], at);
 }
+
+/**
+ * Its news goes to the notification center even while it's in focus, whatever Settings › Notifications says.
+ * @param {Tab} tab
+ * @returns {MenuItem}
+ */
+const alwaysNotifyItem = tab => ({
+  label: 'Always send notifications', icon: ICONS.bell, checked: !!tab.alwaysNotify,
+  action: () => {
+    tab.alwaysNotify = !tab.alwaysNotify || undefined;
+    emit(EVENTS.tab, tab);
+    persist();
+  },
+});
 
 /**
  * Saving the last command as a snippet, when there is one.

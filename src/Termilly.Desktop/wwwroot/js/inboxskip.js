@@ -1,39 +1,49 @@
 // @ts-check
-// Skip terminals in view (Settings › Notifications): what a terminal on screen says stays out of the notification
-// center (js/inbox.js). Only rules here, no page, so they can be tested on their own.
+// When a terminal's news goes to the notification center (Settings › Notifications, js/inbox.js): always, or only while
+// the terminal, its workspace or Termilly isn't in focus. Only rules here, no page, so they can be tested on their own.
 
 import { STATUS } from './inboxhistory.js';
+import { SETTING_VALUES } from './constants.js';
+
+const { centerWhen } = SETTING_VALUES;
+
+/** What the user is in now, seen from one terminal. @typedef {{ terminal: boolean, workspace: boolean, app: boolean }} InFocus */
 
 /**
- * Whether a terminal shows in its workspace's layout: it has a place of its own, or it's the tab its group shows.
- * @param {{ active: string } | null} group the tab group it's in, if any
- * @param {string} tabId
+ * Whether a terminal's news stays out for now.
+ * @param {string} when the setting, one of SETTING_VALUES.centerWhen
+ * @param {InFocus} inFocus
+ * @param {boolean} always the terminal's own Always send notifications
  */
-export const shownInLayout = (group, tabId) => !group || group.active === tabId;
+export function staysOut(when, inFocus, always) {
+  if (always) return false;
+  if (when === centerWhen.terminal) return inFocus.terminal;
+  if (when === centerWhen.workspace) return inFocus.workspace;
+  return when === centerWhen.app && inFocus.app;
+}
 
 /**
- * What a terminal says now, whether the user can see it, and whether Skip terminals in view is on.
- * @typedef {{ tabId: string, key: string, status: string, onScreen: boolean, on: boolean }} Said
+ * What a terminal says now, and whether it stays out for now (staysOut).
+ * @typedef {{ tabId: string, key: string, status: string, out: boolean }} Said
  */
 
 /**
- * Which news stays out. What needs the user stays out only while its terminal is on screen, so it comes in once they
- * look away unanswered. A finish or an error goes by where it happened: one seen as it happened stays out for good,
- * even if the setting is turned off after.
+ * Which news stays out. What needs the user stays out only while they're there, so it comes in once they leave it
+ * unanswered. A finish or an error goes by where the user was as it happened: one kept out then stays out for good,
+ * even if the setting is changed after.
  */
-export function inViewSkips() {
-  /** The finish or error each terminal said on screen (its key). @type {Map<string, string>} */
-  const seenAsItHappened = new Map();
+export function focusSkips() {
+  /** The finish or error each terminal said that was kept out (its key). @type {Map<string, string>} */
+  const keptOut = new Map();
   return {
     /** @param {Said} said */
-    skips(said) {
-      const skip = said.on && said.onScreen;
-      if (said.status === STATUS.needs) return skip;
-      if (seenAsItHappened.get(said.tabId) === said.key) return true;
-      if (skip) seenAsItHappened.set(said.tabId, said.key);
-      return skip;
+    skips({ tabId, key, status, out }) {
+      if (status === STATUS.needs) return out;
+      if (keptOut.get(tabId) === key) return true;
+      if (out) keptOut.set(tabId, key);
+      return out;
     },
     /** @param {string} tabId a closed terminal */
-    forget: tabId => seenAsItHappened.delete(tabId),
+    forget: tabId => keptOut.delete(tabId),
   };
 }

@@ -14,7 +14,7 @@ import { playSound } from '../sounds.js';
 import { row, toggle, group, setRange } from './controls.js';
 import { SECTION, body, takenChords } from './page.js';
 
-const { sound, soundVolume } = SETTING_VALUES;
+const { sound, soundVolume, centerWhen } = SETTING_VALUES;
 
 /** The sound settings' keys start with this. */
 const SOUND_SETTING = 'notifications.sound';
@@ -27,6 +27,16 @@ const VOLUME_VALUE = '#sound-volume-value';
 /** The global shortcut, and Termilly's own one for the same. */
 const JUMP_CHORD = 'Ctrl+Alt+J';
 
+const WHEN_SETTING = 'notifications.centerWhen';
+const WHEN_LABEL = 'Add terminal notifications';
+/** When a terminal's news goes to the notification center. */
+const WHEN_CHOICES = [
+  [centerWhen.always, 'Always'],
+  [centerWhen.terminal, 'When the terminal isn’t in focus'],
+  [centerWhen.workspace, 'When the workspace isn’t in focus'],
+  [centerWhen.app, 'When Termilly isn’t in focus'],
+];
+
 /** The sounds to pick from: none, then ping-1…ping-5 as Ping 1…Ping 5. */
 const SOUND_CHOICES = sound.all.map(v => [v, v === sound.none ? 'Off' : v.replace(/^ping-/, 'Ping ')]);
 
@@ -34,10 +44,18 @@ const SOUND_CHOICES = sound.all.map(v => [v, v === sound.none ? 'Off' : v.replac
 let outputs = [];
 
 /**
+ * A setting's dropdown.
+ * @param {string} key
+ * @param {string[][]} options [value, label]
+ * @param {string} [label] its name for a screen reader
+ */
+const picker = (key, options, label = '') => `<select class="field" data-setting="${key}"${label ? ` aria-label="${label}"` : ''}>${options.map(([v, l]) => `<option value="${v}"${v === getSetting(key) ? ' selected' : ''}>${l}</option>`).join('')}</select>`;
+
+/**
  * A sound setting's dropdown, and a button to hear the chosen sound.
  * @param {string} key notifications.sound…
  */
-const soundPicker = key => `<span class="sound-pick"><select class="field" data-setting="${key}">${SOUND_CHOICES.map(([v, l]) => `<option value="${v}"${v === getSetting(key) ? ' selected' : ''}>${l}</option>`).join('')}</select>
+const soundPicker = key => `<span class="sound-pick">${picker(key, SOUND_CHOICES)}
   <button class="btn small" data-play-sound="${key}" title="Play it" aria-label="Play it">${ICONS.play}</button></span>`;
 
 /** The output list's choices: the system's default, each output, and the chosen one while it's unplugged. */
@@ -98,7 +116,7 @@ const NOTIFICATIONS = {
   html: () => group('Show notifications when', row('Agent needs you', '', toggle('notifications.needsInput'), { keywords: 'notification toast agent waits permission input attention' })
       + row('Agent stopped with an error', '', toggle('notifications.error'), { keywords: 'notification toast error' })
       + row('Agent finished', '', toggle('notifications.done'), { keywords: 'notification toast done finished' }))
-    + group('Notification center', row('Skip terminals in view', 'Nothing from a terminal you’re looking at.', toggle('notifications.skipInView'), { keywords: 'notification center inbox visible selected focused terminal in view skip' }))
+    + group('Notification center', row(WHEN_LABEL, 'For one terminal: Always send notifications in its menu.', picker(WHEN_SETTING, WHEN_CHOICES, WHEN_LABEL), { keywords: 'notification center inbox when always focus focused terminal workspace termilly in view skip' }))
     + group('Shortcut', row('Next terminal that needs you, from any app', takenChords.has(JUMP_CHORD)
         ? '<span class="warn">Another app uses Ctrl Alt J. Inside Termilly, Ctrl Shift J works.</span>'
         : 'Ctrl Alt J, bringing Termilly forward. Inside it: Ctrl Shift J.',
