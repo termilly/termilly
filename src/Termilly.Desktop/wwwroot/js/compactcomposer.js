@@ -51,3 +51,10 @@ export function showSendOrStop(el, name, working) {
  * @param {HTMLElement} el the view
  */
 export const stopsShown = el => find(el, SEND_BUTTON).classList.contains(STOPS);
+
+/**
+ * Whether the prompt box takes the keyboard as the view comes on (a terminal starting an agent): only when its own
+ * pane has it, so typing in another pane stays there, and not while the drawer shows the agent's own input line.
+ * @param {{ appearing: boolean, paneHasKeyboard: boolean, drawerOpen: boolean }} now
+ */
+export const takesKeyboardOnShow = ({ appearing, paneHasKeyboard, drawerOpen }) => appearing && paneHasKeyboard && !drawerOpen;

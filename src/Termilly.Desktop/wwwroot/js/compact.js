@@ -23,7 +23,7 @@ import { linesHtml, OPEN_TERMINAL } from './compactlines.js';
 import { lineLinks, clickLink, wireCtrl } from './compactlinks.js';
 import { readMenu, questionMenu, cardHtml, menuKey, stillAsks, keyedByWhatShows, PROMPT_START } from './compactcard.js';
 import { wireInput } from './compactinput.js';
-import { COMPOSER_HTML, INPUT, SEND_BUTTON, showSendOrStop, stopsShown } from './compactcomposer.js';
+import { COMPOSER_HTML, INPUT, SEND_BUTTON, showSendOrStop, stopsShown, takesKeyboardOnShow } from './compactcomposer.js';
 import { cardKey } from './compactcardkeys.js';
 import { wireViewMenu, setSelectAll } from './termclipboard.js';
 import { selectVisible, selectInSight, selectInView } from './termselect.js';
@@ -282,11 +282,15 @@ function apply(tab) {
   const shown = isCompact(tab);
   view.el.classList.toggle(SHOWN_CLASS, shown);
   const c = compactOf(tab);
+  const appearing = shown && (!c.el || c.el.hidden === true);
   if (shown && !c.el) c.el = build(tab);
   const showing = !!c.el && shown && c.el.hidden;
   if (c.el) c.el.hidden = !shown;
   // Shown again: its prompt box takes the height its text needs at the pane's size now.
   if (showing && c.el) refitInput(c.el);
+  // The terminal took the keyboard as it opened, before the agent showed: the prompt box takes it now.
+  const paneHasKeyboard = view.body.contains(view.body.ownerDocument.activeElement);
+  if (takesKeyboardOnShow({ appearing, paneHasKeyboard, drawerOpen: !!c.drawer })) focusInput(tab);
   // While the agent waits on a question, its card follows the screen (a choice picked with the keys, a new question).
   if (c.el && view.term && !c.writes) c.writes = view.term.onWriteParsed(() => onScreen(tab));
   // A resized pane moves the terminal's rows: the drawer follows them. Its prompt box is wider or narrower too, so a

@@ -52,3 +52,11 @@ test('a click stops only when the button shows Stop, not on what the agent is do
   showSendOrStop(el, 'Claude', true);
   assert.equal(stopsShown(el), true);
 });
+
+test("the box takes the keyboard as the view first shows, only from its own pane's terminal and with no drawer open", async () => {
+  const { takesKeyboardOnShow } = await import(`${js}/compactcomposer.js`);
+  assert.equal(takesKeyboardOnShow({ appearing: true, paneHasKeyboard: true, drawerOpen: false }), true);
+  assert.equal(takesKeyboardOnShow({ appearing: true, paneHasKeyboard: false, drawerOpen: false }), false); // another pane's typing stays there
+  assert.equal(takesKeyboardOnShow({ appearing: true, paneHasKeyboard: true, drawerOpen: true }), false); // the drawer's keys go to the terminal
+  assert.equal(takesKeyboardOnShow({ appearing: false, paneHasKeyboard: true, drawerOpen: false }), false); // already showing: focus left as it is
+});
