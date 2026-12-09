@@ -24,17 +24,19 @@ test('the words of a line keep a picture between them as its mark; pictures befo
   assert.equal(wordsOf('[Image #1]'), '');
 });
 
-test('clearing the words: from the end, Left over each picture and Backspace over the rest, then back to the end', () => {
-  // "[1]ab" is three steps: at the end, Backspace b and a, Left over the picture; then to the end again.
-  assert.equal(clearWordsKeys('[Image #1]ab'), times(R, 5) + B + B + L + times(R, 3));
-  assert.equal(clearWordsKeys('x[Image #3] y'), times(R, 6) + B + B + L + B + times(R, 3));
+test('clearing the words: from the start, Right over each picture, Right and Backspace over the rest, then to the end', () => {
+  // The screen trims the spaces at the line's end (Codex's after its last picture): counted from the start, they're
+  // left as they are, never a picture deleted for them.
+  assert.equal(clearWordsKeys('[Image #1]ab'), times(L, 5) + R + R + B + R + B + times(R, 3));
+  assert.equal(clearWordsKeys('x[Image #3] y'), times(L, 6) + R + B + R + R + B + R + B + times(R, 3));
   // A long paste folded into one mark can't be counted: nothing is deleted.
   assert.equal(clearWordsKeys('[Image #1][Pasted text #1 +40 lines]'), null);
 });
 
-test('removing one picture: to the end, Left past the steps after it, Backspace; a picture not in the line, none', () => {
-  assert.equal(removeKeys('[Image #1][Image #2] ', 1), times(R, 5) + times(L, 2) + B);
-  assert.equal(removeKeys('[Image #1][Image #2] ', 2), times(R, 5) + L + B);
+test('removing one picture: to the start, Right past it, Backspace; a picture not in the line, none', () => {
+  // Codex's "[Image #1] " read off the screen loses its space: the picture is still the first step.
+  assert.equal(removeKeys('[Image #1]', 1), times(L, 3) + R + B);
+  assert.equal(removeKeys('[Image #1] [Image #2]', 2), times(L, 5) + times(R, 3) + B);
   assert.equal(removeKeys('[Image #1]', 7), null);
 });
 
@@ -60,7 +62,11 @@ test('a removed picture leaves the text with its mark, and Codex\'s later pictur
 });
 
 test('the words taken from a line come with the keys that clear them; pictures alone, or a folded paste, give none', () => {
-  assert.deepEqual(takenWords('[Image #1]ab'), { text: 'ab', clear: times(R, 5) + B + B + L + times(R, 3) });
+  assert.deepEqual(takenWords('[Image #1]ab'), { text: 'ab', clear: times(L, 5) + R + R + B + R + B + times(R, 3) });
   assert.equal(takenWords('[Image #1] '), null);
   assert.equal(takenWords('[Image #1] [Pasted text #2 +9 lines]'), null);
+});
+
+test('on a line whose steps are guessed (wrapped), marks are left as text and the words go after the pictures', () => {
+  assert.deepEqual(sendParts('[Image #1]', 'see [Image #1]', false), [{ keys: times(R, 3) }, { text: 'see [Image #1]' }]);
 });

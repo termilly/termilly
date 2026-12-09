@@ -9,7 +9,7 @@ globalThis.window = /** @type {any} */ ({ addEventListener() {}, external: { rec
 globalThis.document = /** @type {any} */ ({ documentElement: { dataset: {} }, addEventListener() {}, querySelector: () => null, querySelectorAll: () => [] });
 globalThis.localStorage = /** @type {any} */ ({ getItem: () => null, setItem() {} });
 globalThis.addEventListener = () => {};
-const { drawerHolds, liveRow, typedPrompt, suggestedPrompt, inputLine } = await import('../../src/Termilly.Desktop/wwwroot/js/compactdrawer.js');
+const { drawerHolds, liveRow, typedPrompt, suggestedPrompt, inputLine, inputRow } = await import('../../src/Termilly.Desktop/wwwroot/js/compactdrawer.js');
 
 /**
  * A terminal showing these rows, with no scrollback, and its cursor on a row.
@@ -181,4 +181,9 @@ test('the input line is read whole for its pictures, a wrapped one too; a mark i
   assert.equal(inputLine(typedTerm(['', RULE, `❯ ${wide} [Image`, '  #1] after', RULE], 3, 10)), `${wide} [Image #1] after`);
   // An empty line's dim hint is not a line.
   assert.equal(inputLine(typedTerm(['', RULE, '❯ Try "fix lint errors"', RULE], 2, 2, 2)), null);
+});
+
+test('keys are counted only on an input line of one row: where a wrapped one breaks is a guess', () => {
+  assert.equal(inputRow(typedTerm(['', RULE, '❯ [Image #1] see', RULE], 2, 16)), '[Image #1] see');
+  assert.equal(inputRow(typedTerm(['', RULE, `❯ ${'x'.repeat(50)} [Image`, '  #1] after', RULE], 3, 10)), null);
 });

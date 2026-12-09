@@ -23,7 +23,7 @@ import { beforeEnter } from './api.js';
 import { showsInput } from './together.js';
 import { linesHtml, OPEN_TERMINAL, GOTO, CHANGES_BUTTON } from './compactlines.js';
 import { picturesOf, takenWords, sendParts } from './pictureline.js';
-import { wirePictures, showPictures, shownPictures } from './compactpictures.js';
+import { wirePictures, showPictures, shownPictures, removingPicture } from './compactpictures.js';
 import { lineLinks, clickLink, wireCtrl } from './compactlinks.js';
 import { readMenu, questionMenu, cardHtml, menuKey, stillAsks, keyedByWhatShows, PROMPT_START } from './compactcard.js';
 import { wireInput } from './compactinput.js';
@@ -31,7 +31,7 @@ import { COMPOSER_HTML, INPUT, SEND_BUTTON, showSendOrStop, stopsShown, takesKey
 import { cardKey } from './compactcardkeys.js';
 import { wireViewMenu, setSelectAll } from './termclipboard.js';
 import { selectVisible, selectInSight, selectInView } from './termselect.js';
-import { liveRow, typedPrompt, inputLine, suggestedPrompt, screenRows, rowsWithScrollback, drawerHolds, coverTerminal, NO_DRAWER } from './compactdrawer.js';
+import { liveRow, typedPrompt, inputLine, inputRow, suggestedPrompt, screenRows, rowsWithScrollback, drawerHolds, coverTerminal, NO_DRAWER } from './compactdrawer.js';
 import { showPreview } from './compactpreview.js';
 import { followKeys, exactText, forgetDraft, addToDraft, goesAsPaste } from './compacttyped.js';
 
@@ -235,7 +235,8 @@ function giveTyped(tab) {
  */
 function typeText(tab, text) {
   const line = pictureLine(tab);
-  const parts = line ? sendParts(line, text) : [{ text }];
+  // By the marks only on a line of one row; else after the pictures, Right past the line's end being harmless.
+  const parts = line ? sendParts(line, text, inputRow(tab.view?.term) === line) : [{ text }];
   for (const part of parts) send(PAGE.input, { id: tab.id, data: 'keys' in part ? part.keys : asTyped(part.text) });
 }
 
@@ -289,9 +290,11 @@ function moveTyped(tab, term) {
   // Only this move keeps the drawer shut: a prompt the box started sending meanwhile is in the input line too.
   const alone = (c.sendingNow ?? 0) <= 1;
   const taking = c.el && alone && isCompact(tab) && canTake(tab);
-  // Around pictures, only the words move: the pictures stay in the line (compactpictures.js).
+  // Around pictures, only the words move: the pictures stay in the line (compactpictures.js). A wrapped line stays as
+  // it is, its steps unknown.
   const line = taking ? pictureLine(tab) : null;
-  const typed = !taking ? null : line ? takenWords(line) : typedPrompt(term, screen => exactText(c.keys, screen));
+  const row = line ? inputRow(term) : null;
+  const typed = !taking || (line && !row) ? null : row ? takenWords(row) : typedPrompt(term, screen => exactText(c.keys, screen));
   if (!typed || !c.el) return false;
   const input = /** @type {HTMLTextAreaElement} */ (find(c.el, INPUT));
   input.value = input.value.trim() ? `${input.value}\n${typed.text}` : typed.text;
@@ -533,6 +536,7 @@ function wireBox(tab, el, input, sendNow) {
     el, input,
     term: () => tab.view?.term,
     line: () => (tab.view?.term ? inputLine(tab.view.term) : null),
+    row: () => (tab.view?.term ? inputRow(tab.view.term) : null),
     // Not while it starts, asks or has left, nor while the box types a prompt into its line.
     canSend: () => canSend(tab) && !compactOf(tab).sendingNow,
     type: data => send(PAGE.input, { id: tab.id, data }),
@@ -646,7 +650,7 @@ function submit(tab, input) {
   const text = input.value.trim();
   const c = compactOf(tab);
   // Pictures alone can be sent too.
-  if ((!text && !(c.el && shownPictures(c.el).length)) || !canSend(tab)) return;
+  if ((!text && !(c.el && shownPictures(c.el).length)) || !canSend(tab) || (c.el && removingPicture(c.el))) return;
   input.value = '';
   if (c.el) fitInput(input, find(c.el, FEED));
   c.sending = c.sending.then(() => typePrompt(tab, text));
@@ -659,7 +663,8 @@ function submit(tab, input) {
  * @param {string} text
  */
 async function typePrompt(tab, text) {
-  if (!canSend(tab)) return;
+  // Pictures alone gone meanwhile (a Send pressed twice): no bare Enter.
+  if (!canSend(tab) || (!text && !pictureLine(tab))) return;
   // The prompt sits in the agent's input line until the agent takes it: words there, which the drawer opens for when
   // the user types them in the terminal. Not these: the drawer stays shut meanwhile (counted: prompts may overlap).
   const c = compactOf(tab);

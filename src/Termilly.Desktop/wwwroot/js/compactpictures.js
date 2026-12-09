@@ -33,8 +33,9 @@ const NOT_REMOVED = 'The picture is still there. Open the terminal to remove it'
 
 /**
  * @typedef {{ el: HTMLElement, input: HTMLTextAreaElement, term: () => any, line: () => string | null,
- *   canSend: () => boolean, type: (data: string) => void, renumbers: () => boolean }} PictureHooks
- *   el: the view; line: the agent's input line as the screen shows it; canSend: whether the agent takes keys for its
+ *   row: () => string | null, canSend: () => boolean, type: (data: string) => void, renumbers: () => boolean }} PictureHooks
+ *   el: the view; line: the agent's input line as the screen shows it; row: the same when it fits on one row, the
+ *   only time its steps are known for a removal; canSend: whether the agent takes keys for its
  *   line now; type: sends keys to the agent; renumbers: whether it numbers its pictures again after a removal
  */
 
@@ -62,6 +63,12 @@ export function showPictures(el, pictures) {
 export const shownPictures = el => [.../** @type {NodeListOf<HTMLElement>} */ (el.querySelectorAll(GLYPH))].map(g => Number(g.dataset.n));
 
 /**
+ * Whether a picture is being removed in the view: its prompt waits, as its marks may still change.
+ * @param {HTMLElement} el the view
+ */
+export const removingPicture = el => removing.has(el);
+
+/**
  * Wires the box's paste and keys, and the glyphs' clicks.
  * @param {PictureHooks} h
  */
@@ -75,6 +82,10 @@ export function wirePictures(h) {
     void pastePicture(h);
   });
   h.input.addEventListener('keydown', e => onKey(h, e));
+  // A glyph clicked leaves the keyboard in the box.
+  h.el.addEventListener('mousedown', e => {
+    if (/** @type {Element} */ (e.target).closest?.(GLYPH)) e.preventDefault();
+  });
   h.el.addEventListener('click', e => {
     const glyph = /** @type {HTMLElement | null} */ (/** @type {Element} */ (e.target).closest?.(GLYPH));
     if (glyph) void removePicture(h, Number(glyph.dataset.n));
@@ -122,16 +133,25 @@ async function pastePicture(h) {
  * @param {number} picture its number
  */
 async function removePicture(h, picture) {
-  const line = h.line() ?? '';
-  const keys = removeKeys(line, picture);
-  if (removing.has(h.el) || !h.canSend() || !keys) return;
+  const line = h.row();
+  if (removing.has(h.el) || !h.canSend()) return;
+  const keys = line === null ? null : removeKeys(line, picture);
+  if (line === null || !keys) {
+    if (picturesOf(h.line() ?? '').includes(picture)) note(h, NOT_REMOVED);
+    return;
+  }
   removing.add(h.el);
   showPictures(h.el, picturesOf(line));
   const before = picturesOf(line).length;
   h.type(keys);
-  const gone = await shows(h, () => picturesOf(h.line() ?? '').length < before);
+  // One fewer in a line still shown: a line cleared for a moment, as an agent redraws it, is no proof.
+  const gone = await shows(h, () => {
+    const now = h.line();
+    return now !== null && picturesOf(now).length === before - 1;
+  });
   removing.delete(h.el);
   showPictures(h.el, picturesOf(h.line() ?? ''));
+  if (h.el.ownerDocument.activeElement?.closest(GLYPH) || h.el.ownerDocument.activeElement === h.el.ownerDocument.body) h.input.focus();
   if (!gone) {
     note(h, NOT_REMOVED);
     return;

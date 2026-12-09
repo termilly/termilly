@@ -3,6 +3,8 @@
 // prompt box (js/compactpictures.js). The pictures themselves stay in that line, the only place that holds them; these
 // are the keys that move about it. Each picture is one step for the agent's caret (Left, Right, Backspace), whatever
 // its width, and so is every other character, a line break too. Pure: the line as the screen shows it in, keys out.
+// The screen drops the spaces at the line's end (Codex puts one after each picture), so the keys count from its start,
+// where nothing is dropped, and Right past its end covers them.
 
 /** How both agents show a picture in their input line, and its number. */
 const PICTURE = /\[Image #(\d+)\]/g;
@@ -75,19 +77,19 @@ export function takenWords(line) {
 }
 
 /**
- * The keys that delete the line's words and leave its pictures: from its end, Left over a picture, Backspace over
- * anything else; then to its end again, where the box's text goes later. Null when the line can't be counted.
+ * The keys that delete the line's words and leave its pictures: from its start, Right over a picture, Right and
+ * Backspace over anything else; then to its end, where the box's text goes later. Null when the line can't be counted.
  * @param {string} line
  */
 export function clearWordsKeys(line) {
   if (FOLDED_PASTE.test(line)) return null;
   const steps = stepsOf(line);
-  const back = steps.toReversed().map(step => (isPicture(step) ? KEYS.left : KEYS.backspace)).join('');
-  return KEYS.right.repeat(steps.length + SLACK) + back + KEYS.right.repeat(picturesOf(line).length + SLACK);
+  const over = steps.map(step => (isPicture(step) ? KEYS.right : KEYS.right + KEYS.backspace)).join('');
+  return KEYS.left.repeat(steps.length + SLACK) + over + KEYS.right.repeat(picturesOf(line).length + SLACK);
 }
 
 /**
- * The keys that remove one picture: to the line's end, Left past the steps after it, Backspace. Null when it isn't
+ * The keys that remove one picture: to the line's start, Right past it, Backspace. Null when it isn't
  * in the line, or the line can't be counted.
  * @param {string} line
  * @param {number} picture its number
@@ -97,7 +99,7 @@ export function removeKeys(line, picture) {
   const steps = stepsOf(line);
   const at = steps.findIndex(step => isPicture(step, picture));
   if (at < 0) return null;
-  return KEYS.right.repeat(steps.length + SLACK) + KEYS.left.repeat(steps.length - 1 - at) + KEYS.backspace;
+  return KEYS.left.repeat(steps.length + SLACK) + KEYS.right.repeat(at + 1) + KEYS.backspace;
 }
 
 /**
@@ -120,11 +122,12 @@ function marksOf(steps, text) {
  * go just before its picture; the rest, and all of a text without marks, after the pictures. Ends at the line's end.
  * @param {string} line
  * @param {string} text
+ * @param {boolean} [placed] whether the words may go by the marks: only when the line's steps are known (one row)
  * @returns {Part[]}
  */
-export function sendParts(line, text) {
+export function sendParts(line, text, placed = true) {
   const steps = stepsOf(line);
-  const marks = marksOf(steps, text);
+  const marks = placed ? marksOf(steps, text) : [];
   /** @type {Part[]} */
   const parts = [];
   /** @param {string} keys */
