@@ -507,6 +507,7 @@ document.addEventListener('keydown', e => {
   }
   if (e.target === searchBox) searchKey(e);
   if (/** @type {HTMLElement} */ (e.target).classList?.contains('set-tab')) tabKey(e);
+  if (!searchQuery && SECTIONS[page.current].key?.(e)) e.preventDefault();
   // Ctrl+F searches the settings.
   if (e.key === 'f' && e.ctrlKey && !e.shiftKey && !e.altKey) {
     e.preventDefault();

@@ -1,0 +1,44 @@
+/* Settings › Actions (js/settings/actions.js): the actions in a list, the picked one's form beside it. */
+
+/* Keys as soft caps, one a key, on a fill instead of an outline. */
+.soft-keys kbd { min-width: 20px; padding: 2px 6px; border: 0; border-radius: 4px; background: var(--hover); color: var(--muted); font-size: 11px; }
+
+.act-page { container-type: inline-size; margin-top: calc(-1 * var(--set-body-top)); }
+.act-split { display: grid; grid-template-columns: 240px minmax(0, 1fr); min-height: 100%; }
+.act-list { padding: 10px 10px 10px 0; border-right: 1px solid var(--border); }
+.act-item { display: flex; gap: 8px; align-items: center; width: 100%; min-height: 34px; padding: 0 10px; border-radius: 6px; color: var(--text); font-size: var(--title-size); text-align: left; }
+.act-item:is(:hover, [aria-selected="true"]) { background: var(--hover); }
+.act-item:focus-visible { outline-offset: -2px; }
+.act-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.act-item.off .act-name { opacity: 0.55; }
+/* The dot of an action with changes not saved. */
+.act-dot { display: none; flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
+.act-item.unsaved .act-dot { display: block; }
+.act-chord { display: flex; flex: none; gap: 3px; margin-left: auto; }
+.act-off { flex: none; margin-left: auto; color: var(--muted); font-size: var(--detail-size); }
+
+/* The form stays in sight beside a list longer than the page. */
+.act-form { position: sticky; top: 0; display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 10px 12px; align-content: start; align-items: center; align-self: start; padding: 14px 0 14px 20px; font-size: var(--title-size); }
+.act-form label { color: var(--muted); }
+.act-form .field { width: 100%; min-width: 0; background: var(--surface); }
+.act-form .field.mono { font-size: 12.5px; letter-spacing: 0; }
+.act-form .switch { justify-self: start; }
+.act-args { display: contents; }
+.act-args[hidden], .act-waiting[hidden] { display: none; }
+.act-vars { grid-column: 2; display: flex; flex-wrap: wrap; gap: 4px; margin-top: -4px; }
+.act-vars button { padding: 1px 6px; border-radius: 4px; background: var(--hover); color: var(--muted); font: 11px var(--mono); }
+.act-vars button:hover { color: var(--text); }
+.act-set-keys { display: inline-flex; gap: 3px; align-items: center; justify-self: start; min-height: 24px; padding: 0; color: var(--muted); font-size: var(--title-size); }
+.act-set-keys:hover { color: var(--text); }
+.act-set-keys.capturing { color: var(--accent); }
+.act-foot { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; min-height: 26px; margin-top: 2px; }
+.act-remove { padding: 0; color: var(--muted); font-size: 12px; }
+.act-remove:hover { color: var(--danger-text); }
+.act-waiting { display: flex; gap: 8px; }
+
+/* No room beside the list: the form goes under it. */
+@container (max-width: 540px) {
+  .act-split { grid-template-columns: minmax(0, 1fr); }
+  .act-list { padding-right: 0; border-right: 0; border-bottom: 1px solid var(--border); }
+  .act-form { position: static; padding-left: 0; }
+}

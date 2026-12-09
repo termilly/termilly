@@ -166,8 +166,8 @@ test('descriptions are found, written out and filled in', () => {
   const all = descriptions().map(d => d.text);
   assert.ok(all.includes('For new terminals and Ctrl+Shift+T.'), 'a plain row description');
   assert.ok(all.some(t => t.startsWith('Opens your history if your Windows password is reset')), 'a template, filled in');
-  assert.ok(all.some(t => t.startsWith('With {url}, an action shows only on links')), 'a set-desc paragraph');
-  assert.ok(all.includes('{selection} {url} {image} {file} {line} {folder} {repo} {branch} {port}'), 'a constant, filled in');
+  assert.ok(all.some(t => t.startsWith('Any command, with its own folder')), 'a set-desc paragraph');
+  assert.deepEqual(templateTexts('${escapeHtml(WORDS)}', true, new Map([['WORDS', ['Some words']]])), ['Some words'], 'a constant, filled in');
   assert.ok(all.some(t => t.startsWith('Opens your history if its key file is lost')), 'each branch of a template’s ternary');
 });
 

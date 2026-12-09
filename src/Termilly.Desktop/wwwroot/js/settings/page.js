@@ -29,6 +29,7 @@ import { restoreFocus } from '../panes.js';
  * @property {(e: MouseEvent) => unknown} [click] Clicks on its own controls; true (or a value) when handled.
  * @property {(e: Event) => unknown} [change] Changes to its own fields; true when handled.
  * @property {(e: Event) => unknown} [input] Typing in its own fields.
+ * @property {(e: KeyboardEvent) => unknown} [key] Keys pressed in its own controls; true when handled.
  * @property {(key: string) => void} [changed] After the page saved a setting from a shared control ('group.key').
  */
 

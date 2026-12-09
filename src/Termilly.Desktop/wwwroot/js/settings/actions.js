@@ -1,26 +1,30 @@
 // @ts-check
 // Settings › Actions: the web pages and programs Termilly can start (js/actions.js runs them), and editing them:
-// a name, what to open, a program's arguments, the keys that run it and whether it's on the right-click menu. Edits
-// and new actions wait for their row's Save button; closing Settings with some waiting asks whether to save them.
-// Deleting is at once.
+// a name, what to open, a program's arguments, the keys that run it and whether it's on the right-click menu. They're in a
+// list, the picked one's form beside it (actionshtml.js). Edits and new actions wait for Save, also while another action is
+// picked; closing Settings with some waiting asks whether to save them. Removing is at once.
 
 import { state, GROUPS } from '../store.js';
-import { escapeHtml, ICONS } from '../ui.js';
+import { ICONS } from '../ui.js';
 import { updateSettings } from '../preferences.js';
 import { send, onHost } from '../host.js';
 import { PAGE, HOST } from '../protocol.js';
 import { confirmDialog, noticeDialog, saveDialog, SAVE_ANSWER } from '../dialogs.js';
 import { targetOf } from '../dom.js';
-import { chordProblem, chordHtml } from '../actions.js';
+import { chordProblem } from '../actions.js';
+import { cursorAfterKey } from '../listcursor.js';
 import { captureKeys as waitForKeys } from './keys.js';
-import { group } from './controls.js';
+import { actionsHtml, isOn, isWeb, keysLabel } from './actionshtml.js';
 import { SECTION, redraw, body, addCloseCheck } from './page.js';
 
 /** What a new action is, until the user types one. */
 const NEW_ACTION = { name: 'New action', target: 'https://', menu: false };
-const WEB_TARGET = /^\s*(https?:\/\/|\{repo\})/i;
-/** The variables an action's address or arguments can use (Actions.cs fills them in). */
-const VARIABLES = '{selection} {url} {image} {file} {line} {folder} {repo} {branch} {port}';
+/** The form's parts, found again in the page. */
+const NAME_FIELD = '[data-act-field="name"]';
+const KEYS_BUTTON = '[data-act-keys]';
+const PICKED = '[data-act-pick][aria-selected="true"]';
+/** The boxes a variable can go in: the address, and a program's arguments. */
+const VARIABLE_BOXES = '.act-form .field.mono';
 
 /** The actions as saved. */
 const saved = () => state.settings.commands.actions ?? [];
@@ -31,10 +35,22 @@ const drafts = new Map();
 /** @type {Map<string, ActionSetting>} */
 const added = new Map();
 
+/** The picked action's id; the first one is picked when it's gone. @type {string | null} */
+let pickedId = null;
+/** The box a variable goes in: the one typed in last. @type {HTMLInputElement | null} */
+let typedIn = null;
+
 /** The actions as shown: the saved ones with their changes, then the new ones. */
 const shown = () => [...saved().map(a => ({ ...a, ...drafts.get(a.id) })), ...added.values()];
 /** @param {string} id */
 const unsaved = id => added.has(id) || drafts.has(id);
+
+/** Redraws the page, with the keyboard on one of its parts. @param {string} selector */
+function redrawOn(selector) {
+  typedIn = null;
+  redraw();
+  /** @type {HTMLElement | null} */ (body.querySelector(selector))?.focus();
+}
 
 /**
  * Whether a field's value is the same as saved, reading a missing value as the field's default.
@@ -57,7 +73,7 @@ function saveActions(list) {
 }
 
 /**
- * Changes an action, waiting for Save; its row's Save button shows while it differs from what's saved.
+ * Changes an action, waiting for Save: while it differs from what's saved, the form has Save and Cancel and the list a dot.
  * @param {string} id
  * @param {Partial<ActionSetting>} patch
  */
@@ -71,14 +87,13 @@ function edit(id, patch) {
     if (Object.keys(next).length) drafts.set(id, next);
     else drafts.delete(id);
   }
-  const row = body.querySelector(`[data-act="${CSS.escape(id)}"]`);
-  row?.classList.toggle('unsaved', unsaved(id));
-  const save = /** @type {HTMLElement | null} */ (row?.querySelector('[data-act-save]') ?? null);
-  if (save) save.hidden = !unsaved(id);
+  body.querySelector(`[data-act-pick="${CSS.escape(id)}"]`)?.classList.toggle('unsaved', unsaved(id));
+  const waiting = /** @type {HTMLElement | null} */ (body.querySelector('[data-act-waiting]'));
+  if (waiting) waiting.hidden = !unsaved(id);
 }
 
 /** @param {string} id */
-function saveRow(id) {
+function saveOne(id) {
   const fresh = added.get(id);
   if (fresh) saveActions([...saved(), fresh]);
   else saveActions(saved().map(a => (a.id === id ? { ...a, ...drafts.get(id) } : a)));
@@ -93,24 +108,8 @@ function saveAll() {
   added.clear();
 }
 
-/** @param {ActionSetting} a */
-const actionRow = a => `
-      <div class="act-row${unsaved(a.id) ? ' unsaved' : ''}" data-act="${escapeHtml(a.id)}">
-        <div class="act-line">
-          <button class="switch" role="switch" data-act-enabled aria-checked="${a.enabled !== false}" aria-label="On" title="On"><span></span></button>
-          <input class="field" data-act-field="name" value="${escapeHtml(a.name)}" aria-label="Name" spellcheck="false">
-          <button class="btn small act-keys" data-act-keys title="The keys that run it while Termilly has focus. Backspace, or Ctrl+click, removes them.">${a.shortcut ? chordHtml(a.shortcut) : 'Add keys'}</button>
-          <label class="act-menu" title="On a terminal’s right-click menu, when what it needs is there"><button class="switch" role="switch" data-act-menu aria-checked="${!!a.menu}"><span></span></button>Context menu</label>
-          <button class="btn small act-save" data-act-save title="Save this action"${unsaved(a.id) ? '' : ' hidden'}>${ICONS.save}</button>
-          <button class="btn small" data-act-delete title="Remove">${ICONS.trash}</button>
-        </div>
-        <div class="act-line">
-          <input class="field mono" data-act-field="target" value="${escapeHtml(a.target)}" aria-label="Web address or program" placeholder="https:// or a program" spellcheck="false">
-          <input class="field mono" data-act-field="arguments" value="${escapeHtml(a.arguments ?? '')}" aria-label="Arguments" placeholder="Arguments" spellcheck="false"${WEB_TARGET.test(a.target) ? ' hidden' : ''}>
-        </div>
-      </div>`;
-
 onHost(HOST.actionDefaults, m => {
+  pickedId = null;
   saveActions(m.actions);
   redraw();
 });
@@ -138,19 +137,17 @@ const ACTIONS = {
   // Above the list, outside what scrolls: Add on the left, Restore on the right.
   tools: () => `<button class="btn small" data-action="addAction">${ICONS.plus}<span>Add action</span></button>
     <button class="btn small" data-action="resetActions">Restore Termilly’s actions</button>`,
-  html: () => `<p class="set-desc act-vars">Variables for the address or arguments:</p><p class="set-desc mono">${escapeHtml(VARIABLES)}</p>
-    <p class="set-desc">With {url}, an action shows only on links; with {image}, only on images.</p>`
-    + group('', shown().map(actionRow).join('')),
+  html: () => {
+    const list = shown();
+    return actionsHtml(list, list.find(a => a.id === pickedId) ?? list[0], unsaved);
+  },
   actions: {
     addAction: () => {
       const id = `act${Date.now().toString(36)}`;
       added.set(id, /** @type {ActionSetting} */ ({ id, enabled: true, ...NEW_ACTION }));
-      redraw();
-      // It's added at the end, likely out of sight: bring it into view with its name ready to type over.
-      const name = /** @type {HTMLInputElement | null} */ (body.querySelector(`[data-act="${id}"] [data-act-field="name"]`));
-      name?.scrollIntoView({ block: 'center' });
-      name?.focus();
-      name?.select();
+      pickedId = id;
+      redrawOn(NAME_FIELD);
+      /** @type {HTMLInputElement | null} */ (body.querySelector(NAME_FIELD))?.select(); // ready to type over
     },
     resetActions: async () => {
       if (!await confirmDialog({ title: 'Restore Termilly’s actions?', body: 'Your own actions and changes are replaced by the ones Termilly starts with.', confirm: 'Restore' })) return;
@@ -160,47 +157,159 @@ const ACTIONS = {
     },
   },
   click: actionClick,
+  key: listKey,
   input: e => {
     const field = /** @type {HTMLInputElement | null} */ (targetOf(e).closest('[data-act-field]'));
     const id = field?.closest('[data-act]')?.getAttribute('data-act');
-    if (!field || !id) return;
-    edit(id, { [/** @type {string} */ (field.dataset.actField)]: field.value });
-    if (!field.matches('[data-act-field="target"]')) return;
-    const args = /** @type {HTMLElement | null} */ (field.closest('[data-act]')?.querySelector('[data-act-field="arguments"]'));
-    if (args) args.hidden = WEB_TARGET.test(field.value);
+    if (field && id) typed(id, field);
   },
 };
+
+/**
+ * What's typed in a box: the action takes it, waiting for Save. The list shows the name as it's typed.
+ * @param {string} id
+ * @param {HTMLInputElement} field
+ */
+function typed(id, field) {
+  edit(id, { [/** @type {string} */ (field.dataset.actField)]: field.value });
+  if (field.matches(NAME_FIELD)) {
+    const name = body.querySelector(`${PICKED} .act-name`);
+    if (name) name.textContent = field.value;
+  }
+  if (!field.matches('[data-act-field="target"]')) return;
+  const args = /** @type {HTMLElement | null} */ (body.querySelector('[data-act-args]'));
+  if (args) args.hidden = isWeb(field.value);
+}
+
+body.addEventListener('focusin', e => {
+  if (targetOf(e).matches(VARIABLE_BOXES)) typedIn = /** @type {HTMLInputElement} */ (e.target);
+});
+
+/**
+ * Puts a variable at the cursor of the box typed in last, or at the end of the arguments (a web page's address).
+ * @param {string} id
+ * @param {string} variable
+ */
+function addVariable(id, variable) {
+  const boxes = /** @type {HTMLInputElement[]} */ ([...body.querySelectorAll(VARIABLE_BOXES)]).filter(box => !box.closest('[hidden]'));
+  const last = boxes[boxes.length - 1];
+  const box = typedIn && boxes.includes(typedIn) ? typedIn : last;
+  if (!box) return;
+  const end = box.value.length;
+  const [from, to] = box === typedIn ? [box.selectionStart ?? end, box.selectionEnd ?? end] : [end, end];
+  box.setRangeText(variable, from, to, 'end');
+  box.focus();
+  typed(id, box);
+}
+
+/**
+ * Shows an action's form beside the list.
+ * @param {string} id
+ */
+function pick(id) {
+  pickedId = id;
+  redrawOn(PICKED);
+}
+
+/**
+ * Up and Down in the list pick the action before or after.
+ * @param {KeyboardEvent} e
+ */
+function listKey(e) {
+  const id = /** @type {HTMLElement | null} */ (targetOf(e).closest?.('[data-act-pick]'))?.dataset.actPick;
+  const list = shown();
+  const at = list.findIndex(a => a.id === id);
+  const next = at < 0 ? null : cursorAfterKey(at, list.length, e.key);
+  if (next === null) return false;
+  pick(list[next].id);
+  return true;
+}
+
+/**
+ * Takes an action out of the list and picks the one after it, or the one before when it was the last.
+ * @param {string} id
+ * @param {() => void} takeOut
+ */
+function leave(id, takeOut) {
+  const list = shown();
+  const at = list.findIndex(a => a.id === id);
+  takeOut();
+  pickedId = (list[at + 1] ?? list[at - 1])?.id ?? null;
+}
 
 /**
  * Removes an action: a saved one at once, a new one before it's saved.
  * @param {string} id
  */
-function remove(id) {
+const remove = id => leave(id, () => {
   drafts.delete(id);
   if (!added.delete(id)) saveActions(saved().filter(a => a.id !== id));
+});
+
+/**
+ * Drops an action's changes; a new one goes.
+ * @param {string} id
+ */
+function cancel(id) {
+  if (added.has(id)) leave(id, () => added.delete(id));
+  else drafts.delete(id);
 }
 
 /**
- * An action's switch, keys (Ctrl+click removes them), menu, save or delete button; true when it was one.
+ * A click on an action in the list, or on its form's variables, switches, keys (Ctrl+click removes them), Remove, Cancel or
+ * Save; true when it was one.
  * @param {MouseEvent} e
  */
 function actionClick(e) {
-  const row = /** @type {HTMLElement | null} */ (targetOf(e).closest('[data-act]'));
-  const id = row?.dataset.act;
+  const at = (/** @type {string} */ selector) => /** @type {HTMLElement | null} */ (targetOf(e).closest(selector));
+  const item = at('[data-act-pick]')?.dataset.actPick;
+  if (item) {
+    pick(item);
+    return true;
+  }
+  const id = at('[data-act]')?.dataset.act;
   const action = shown().find(a => a.id === id);
   if (!id || !action) return false;
-  const on = (/** @type {string} */ selector) => !!targetOf(e).closest(selector);
-  if (on('[data-act-delete]')) remove(id);
-  else if (on('[data-act-save]')) saveRow(id);
-  else if (on('[data-act-enabled]')) edit(id, { enabled: action.enabled === false });
-  else if (on('[data-act-menu]')) edit(id, { menu: !action.menu });
-  else if (on('[data-act-keys]') && e.ctrlKey) edit(id, { shortcut: null });
-  else if (on('[data-act-keys]')) {
-    captureKeys(/** @type {HTMLButtonElement} */ (targetOf(e).closest('[data-act-keys]')), action);
-    return true;
-  } else return false;
-  redraw();
+  const variable = at('[data-act-var]')?.dataset.actVar;
+  if (variable) addVariable(id, variable);
+  else if (at(KEYS_BUTTON) && !e.ctrlKey) captureKeys(/** @type {HTMLButtonElement} */ (at(KEYS_BUTTON)), action);
+  else return change(at, id, action);
   return true;
+}
+
+/**
+ * A click that changes the action and draws the page again, the keyboard on the control clicked or, when that's gone, on the
+ * picked action in the list.
+ * @param {(selector: string) => HTMLElement | null} at
+ * @param {string} id
+ * @param {ActionSetting} action
+ */
+function change(at, id, action) {
+  /** @type {Array<[string, () => void, string]>} */
+  const controls = [
+    ['[data-act-delete]', () => remove(id), PICKED],
+    ['[data-act-cancel]', () => cancel(id), PICKED],
+    ['[data-act-save]', () => saveOne(id), PICKED],
+    ['[data-act-enabled]', () => edit(id, { enabled: !isOn(action) }), '[data-act-enabled]'],
+    ['[data-act-menu]', () => edit(id, { menu: !action.menu }), '[data-act-menu]'],
+    [KEYS_BUTTON, () => edit(id, { shortcut: null }), KEYS_BUTTON],
+  ];
+  const control = controls.find(([selector]) => at(selector));
+  if (!control) return false;
+  const [, act, next] = control;
+  act();
+  redrawOn(next);
+  return true;
+}
+
+/**
+ * Whose changes not saved yet have these keys, as text; '' when nobody's.
+ * @param {string} chord
+ * @param {string} except the action they're for
+ */
+function waitingFor(chord, except) {
+  const other = shown().find(a => a.id !== except && isOn(a) && a.shortcut === chord);
+  return other ? `“${other.name}” already uses these keys.` : '';
 }
 
 /**
@@ -210,20 +319,19 @@ function actionClick(e) {
  * @param {ActionSetting} action
  */
 function captureKeys(button, action) {
+  const set = (/** @type {string | null} */ shortcut) => {
+    edit(action.id, { shortcut });
+    redrawOn(KEYS_BUTTON);
+  };
+  button.focus(); // a click doesn't on a Mac, and leaving the button is what stops the wait
   waitForKeys(button, {
-    cancelled: redraw,
-    cleared: () => {
-      edit(action.id, { shortcut: null });
-      redraw();
-    },
+    // Not drawn again: the click that left the button may be on its way to another control.
+    cancelled: () => { button.innerHTML = keysLabel(action); },
+    cleared: () => set(null),
     chosen: chord => {
-      const problem = chordProblem(chord, action.id);
-      if (problem) {
-        noticeDialog({ title: 'Choose other keys', body: problem }).then(redraw);
-        return;
-      }
-      edit(action.id, { shortcut: chord });
-      redraw();
+      const problem = chordProblem(chord, action.id) || waitingFor(chord, action.id);
+      if (problem) noticeDialog({ title: 'Choose other keys', body: problem }).then(() => redrawOn(KEYS_BUTTON));
+      else set(chord);
     },
   });
 }
