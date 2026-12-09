@@ -17,6 +17,7 @@ import { byId, find, targetOf, WORKSPACE_ID, CANVAS_2D, dragPointer, onMiddleCli
 import { ENV_CLASS, ENV_COLOR } from './environments.js';
 import { detach, closeWindow, focusWindow, setWindowTitle, OFFSET_PX, MIN_WIDTH_PX } from './windows.js';
 import { followGpu } from './gpu.js';
+import { openingView } from './agentview.js';
 
 /** A pane's drop zones: beside it on a side, in it as a tab (center), or out into a window of its own. */
 const ZONE = Object.freeze({ left: 'left', right: 'right', top: 'top', bottom: 'bottom', center: 'center', window: 'window' });
@@ -224,6 +225,7 @@ export function newTab({ profile = defaultProfile(), wsId = state.activeId, dir,
     id: newId('t'), wsId: ws.id, profile, name, tags: [...tags], noHistory: !!virtual || !!team, attention: false, startedAt: Date.now(), view: null, note, ...(tasks?.length ? { tasks } : {}),
     startCwd: cwd, virtual, ...(env ? { env } : {}), ...(team ? { team } : {}),
   });
+  if (!restore) tab.compactView = openingView(tab);
   // A reopened terminal's output; a command from the API (termilly open), or the profile's own (Claude Code: claude).
   prepareStart(tab, { output: restore ?? null, command: command ?? (restore ? null : state.profiles.find(p => p.id === profile)?.startCommand ?? null) });
   state.tabs.set(tab.id, tab);
@@ -251,6 +253,7 @@ export function createTab({ wsId, profile = defaultProfile(), name = null, tags 
     id: newId('t'), wsId, profile, name, tags: [...tags], noHistory: false, attention: false, startedAt: Date.now(), view: null,
     startCwd: cwd, env, startCommand: command, note,
   });
+  tab.compactView = openingView(tab);
   prepareStart(tab, { command: command ?? state.profiles.find(p => p.id === profile)?.startCommand ?? null });
   state.tabs.set(tab.id, tab);
   createView(tab);

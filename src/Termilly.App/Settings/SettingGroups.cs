@@ -525,8 +525,15 @@ internal sealed record AgentSettings
     /// <summary>The permission dialog shows a command as written, or as steps (js/compactpreview.js).</summary>
     public string AskView { get; init; } = SettingValues.AskView.Default;
 
+    /// <summary>The view agents in new terminals open in (js/agentview.js).</summary>
+    public string OpenIn { get; init; } = SettingValues.AgentView.Default;
+    /// <summary>How the Termilly view draws an agent's steps.</summary>
+    public string ViewStyle { get; init; } = SettingValues.AgentStyle.Default;
+
     public AgentSettings Normalize() => this with
     {
+        OpenIn = SettingChecks.OneOf(OpenIn, SettingValues.AgentView.All, SettingValues.AgentView.Default),
+        ViewStyle = SettingChecks.OneOf(ViewStyle, SettingValues.AgentStyle.All, SettingValues.AgentStyle.Default),
         AskView = SettingChecks.OneOf(AskView, SettingValues.AskView.All, SettingValues.AskView.Default),
         TaskView = SettingChecks.OneOf(TaskView, SettingValues.TaskView.All, SettingValues.TaskView.Default),
         Limit = SettingChecks.OneOf(Limit, SettingValues.AgentLimit.All, SettingValues.AgentLimit.Default),

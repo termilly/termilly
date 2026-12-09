@@ -15,6 +15,19 @@ const fakes = path.join(root, 'tests/e2e/fakes');
 const out = path.join(root, 'tests/e2e/out');
 
 /**
+ * The view agents open in, for the terminals open already too: their own screen, which most tests read and type in, unless
+ * a test asks for another. Runs in the app.
+ * @param {any} t
+ * @param {string} view
+ */
+async function openAgentsIn(t, view) {
+  const { state } = await t.import('store.js');
+  const { savedView } = await t.import('agentview.js');
+  (await t.import('preferences.js')).updateSettings('agents', { openIn: view });
+  for (const tab of state.tabs.values()) if (!tab.team && !tab.virtual) tab.compactView = savedView(view);
+}
+
+/**
  * Everything this test file started, and the data folders of its apps. They run detached (a process group of their
  * own), and the background host in a session of its own, so a test file ended early (a timeout, Ctrl+C, a cancelled
  * run) left its app, display and host running for days. They're ended with it now: on Linux every process that has
@@ -110,7 +123,7 @@ async function displayFor(env, logs) {
  * Starts one isolated application. Call stop({ failed: true }) from failure cleanup to retain evidence. To start it
  * again on the same data (a restart), stop the first with { keepData: true } and pass its dataDir.
  */
-export async function startApp({ folder, gh = {}, agents = {}, env = {}, name = 'test', dataDir: reused, realAgents = false } = {}) {
+export async function startApp({ folder, gh = {}, agents = {}, env = {}, name = 'test', dataDir: reused, realAgents = false, openIn = 'full' } = {}) {
   const dataDir = reused ?? await mkdtemp(path.join(tmpdir(), 'termilly-e2e-'));
   dataDirs.add(dataDir);
   const logs = [], xvfbLogs = [];
@@ -153,6 +166,7 @@ export async function startApp({ folder, gh = {}, agents = {}, env = {}, name = 
       await app.waitFor('.recovery [data-ok]');
       await app.click('.recovery [data-ok]');
       await app.waitFor('.recovery', { gone: true });
+      await app.eval(openAgentsIn, openIn);
     }
     return app;
   } catch (error) { await app.stop({ failed: true }); throw error; }

@@ -2,17 +2,19 @@
 // The compact view of an agent terminal (Claude Code or Codex): instead of the terminal, one line per step, read from
 // the agent's session file by the host (Features/CompactFeed.cs) and drawn by compactlines.js, with a prompt box of
 // its own that types into the agent. The terminal keeps running underneath at its size, so switching never redraws
-// the agent; a switch in the pane's header (header.js) flips between the views, remembered per terminal. The minimal
-// view is the same with only the prompts and the agent's final answers (no tools, thinking or words in between).
+// the agent; a switch in the pane's header (header.js) flips between the views, remembered per terminal (agentview.js: how
+// much of the agent shows, and in which style).
 
 import { PAGE, HOST } from './protocol.js';
 import { send, onHost } from './host.js';
 import { state, on, runningAgent, runsClaude, persist, EVENTS } from './store.js';
-import { AGENT_STATE, AGENT_KIND, COMPACT_LIMIT, COMPACT_VERB, CLAUDE_TOOL, HOOK_EVENT } from './constants.js';
+import { AGENT_STATE, AGENT_KIND, COMPACT_LIMIT, COMPACT_VERB, CLAUDE_TOOL, HOOK_EVENT, SETTING_VALUES } from './constants.js';
 import { agentKind } from './agentkinds.js';
 import { escapeHtml, ICONS } from './ui.js';
-import { showMenu } from './popups.js';
+import { showMenu, SEPARATOR } from './popups.js';
 import { find } from './dom.js';
+import { VIEWS, TERMILLY_VIEW, pickedView, savedView, styleNow } from './agentview.js';
+import { elapsedText } from './compactsteps.js';
 import { agentInput, fontStack, isTerminalReply } from './terminals.js';
 import { beforeEnter } from './api.js';
 import { showsInput } from './together.js';
@@ -38,14 +40,15 @@ const FOUND_CLASS = 'cv-found';
 const FOUND_MS = 1600;
 
 /** The views the header's view button picks between. */
-export const COMPACT_VIEW = Object.freeze({ minimal: 'minimal', compact: 'compact', full: 'full' });
-
-/** Each view as the view button and its menu show it. */
-const VIEWS = Object.freeze([
-  { view: COMPACT_VIEW.minimal, label: 'Minimal', icon: ICONS.viewMinimal, title: 'Only your prompts and the agent’s final answers, with a prompt box' },
-  { view: COMPACT_VIEW.compact, label: 'Compact', icon: ICONS.viewCompact, title: 'One line per step, with a prompt box' },
-  { view: COMPACT_VIEW.full, label: 'Full', icon: ICONS.viewFull, title: 'The agent’s own screen' },
-]);
+const { agentView: VIEW } = SETTING_VALUES;
+/** What a click in the feed shows or hides (compactsteps.js), and whether it shows now. */
+const TOGGLES = '[data-toggle]';
+const EXPANDED = 'aria-expanded';
+/** A chapter's steps, folded away (compactchapters.js). */
+const FOLDED_STEPS = '.cv-chapter-steps[hidden]';
+/** A running step's time, and how often it's written again. */
+const SINCE = '[data-since]';
+const COUNT_MS = 1000;
 
 /** The header's view button (header.js has it). */
 export const VIEW_BUTTON = '.view-btn';
@@ -101,8 +104,8 @@ const VIEW_HTML = `
  * @typedef {{ lines: CompactLine[], session: string | null, el: HTMLElement | null, frame: number, frameWin: Window | null, sending: Promise<void>, writes: { dispose(): void } | null,
  *   picked?: { menu: string, at: number }, ready?: boolean, drawer?: boolean, drawerFrame?: number, drawerWin?: Window,
  *   resizes?: { dispose(): void }, drawerRow?: number, drawerMenu?: boolean, started?: boolean, sendingNow?: number, sentAt?: number, asked?: number, askedBy?: object | null, waiting?: boolean,
- *   keys?: import('./compacttyped.js').TypedKeys, keysTerm?: object, suggestion?: string | null, takeLater?: number }} CompactState
- *   drawerMenu: whether a list of the agent's own opened the drawer; started: whether the agent has shown its input line since it started; sendingNow: how many prompts the prompt box is typing into the agent; asked: how many questions the agent has asked; askedBy: the report that asked the last one; keys: the keys typed into keysTerm since its last Enter; suggestion: the prompt the agent suggests, which the empty box shows; takeLater: the timer that moves typed words into the box once an Enter has settled
+ *   keys?: import('./compacttyped.js').TypedKeys, keysTerm?: object, suggestion?: string | null, takeLater?: number, toggled?: Map<string, boolean>, counting?: number }} CompactState
+ *   drawerMenu: whether a list of the agent's own opened the drawer; started: whether the agent has shown its input line since it started; sendingNow: how many prompts the prompt box is typing into the agent; asked: how many questions the agent has asked; askedBy: the report that asked the last one; keys: the keys typed into keysTerm since its last Enter; suggestion: the prompt the agent suggests, which the empty box shows; takeLater: the timer that moves typed words into the box once an Enter has settled; toggled: what the user opened or closed in the feed; counting: the timer that counts a running step's time
  */
 
 /**
@@ -112,14 +115,7 @@ const VIEW_HTML = `
 const compactOf = tab => /** @type {CompactState} */ (tab.compact ??= { lines: [], session: null, el: null, frame: 0, frameWin: null, sending: Promise.resolve(), writes: null });
 
 /**
- * The view the user picked for the terminal (saved as true for the compact view, as before there was a minimal one).
- * @param {Tab} tab
- * @returns {string} a COMPACT_VIEW
- */
-const pickedView = tab => tab.compactView === COMPACT_VIEW.minimal ? COMPACT_VIEW.minimal : tab.compactView ? COMPACT_VIEW.compact : COMPACT_VIEW.full;
-
-/**
- * Whether the terminal shows its compact view (or the minimal one): the user switched it on, and an agent runs there.
+ * Whether the terminal shows its compact view (or the minimal or detailed one): the user switched it on, and an agent runs there.
  * @param {Tab} tab
  */
 export const isCompact = tab => !!tab.compactView && hasCompact(tab);
@@ -139,35 +135,29 @@ export function selectAllShown(tab) {
 setSelectAll((term, tab) => (tab ? selectAllShown(tab) : selectVisible(term)));
 
 /**
- * Whether the view shows only the prompts and the final answers.
- * @param {Tab} tab
- */
-const isMinimal = tab => pickedView(tab) === COMPACT_VIEW.minimal;
-
-/**
  * Whether the header shows the switch: an agent runs in the terminal, and its sessions can be read.
  * @param {Tab} tab
  */
 export const hasCompact = tab => !!runningAgent(tab) && agentKind(runningAgent(tab)).compact;
 
 /**
- * Switches the terminal between its minimal view, its compact view and the terminal.
+ * Switches how much of the agent the terminal shows, up to its own screen.
  * @param {Tab} tab
- * @param {string} view a COMPACT_VIEW
+ * @param {string} view one of SETTING_VALUES.agentView
  */
 function setView(tab, view) {
   const was = pickedView(tab);
   if (was === view) return;
-  tab.compactView = view === COMPACT_VIEW.minimal ? COMPACT_VIEW.minimal : view === COMPACT_VIEW.compact ? true : undefined;
+  tab.compactView = savedView(view);
   persist();
-  // Between the two views only what the feed shows changes.
-  if (was !== COMPACT_VIEW.full && view !== COMPACT_VIEW.full) {
+  // Between the amounts only what the feed shows changes.
+  if (was !== VIEW.full && view !== VIEW.full) {
     updateSwitch(tab);
     render(tab);
     return;
   }
   apply(tab);
-  if (view === COMPACT_VIEW.full) {
+  if (view === VIEW.full) {
     giveTyped(tab);
     tab.view?.term?.focus();
     return;
@@ -311,6 +301,7 @@ function apply(tab) {
   if (session !== c.session) {
     c.session = session;
     c.lines = [];
+    c.toggled = undefined;
     send(PAGE.compactWatch, { id: tab.id, session, agent: runningAgent(tab) });
   }
   if (shown) render(tab);
@@ -466,7 +457,8 @@ function build(tab) {
   el.addEventListener('click', e => {
     const target = /** @type {Element} */ (e.target);
     if (clickLink(tab, e)) return;
-    if (target.closest?.(OPEN_TERMINAL)) setView(tab, COMPACT_VIEW.full);
+    if (target.closest?.(OPEN_TERMINAL)) setView(tab, VIEW.full);
+    toggle(tab, target);
     const choice = /** @type {HTMLElement | null} */ (target.closest?.(CHOICE));
     const card = /** @type {HTMLElement | null} */ (target.closest?.(CARD));
     if (choice) pick(tab, choice.dataset.choice ?? '', card?.dataset.menu ?? '');
@@ -681,15 +673,25 @@ function render(tab) {
  */
 const drawn = new WeakMap();
 
+/**
+ * How the feed's lines are drawn now.
+ * @param {Tab} tab
+ * @returns {import('./compactsteps.js').How}
+ */
+const howDrawn = tab => ({
+  amount: pickedView(tab), style: styleNow(), toggled: compactOf(tab).toggled,
+  live: waitsForAnswer(tab) || tab.agent?.state === AGENT_STATE.working,
+});
+
 /** @param {Tab} tab */
 function draw(tab) {
   const c = compactOf(tab);
   if (!c.el || c.el.hidden) return;
+  Object.assign(c.el.dataset, { style: styleNow(), amount: pickedView(tab) });
   const feed = find(c.el, FEED);
   const following = isFollowing(feed);
   const html = c.lines.length || waitsForAnswer(tab)
-    ? linesHtml(c.lines, lineLinks(tab, c.lines, () => render(tab)), { minimal: isMinimal(tab), live: waitsForAnswer(tab) || tab.agent?.state === AGENT_STATE.working })
-      + workingHtml(tab)
+    ? `<div class="cv-lines">${linesHtml(c.lines, lineLinks(tab, c.lines, () => render(tab)), howDrawn(tab))}</div>${workingHtml(tab)}`
     : emptyHtml(tab);
   // Drawn again only when it changed: new elements under a pressed mouse button would lose its click (a press on a
   // card moves the focus about, which draws the view again), and a selection in the feed would be lost.
@@ -699,8 +701,46 @@ function draw(tab) {
     drawn.set(feed, html);
     keepCardScroll(feed, scrolled);
   }
+  countTimes(tab, feed);
   if (following) feed.scrollTop = feed.scrollHeight;
   updateComposer(tab, c.el);
+}
+
+/**
+ * Writes how long the steps that run have taken so far, now and each second until none does. Only their text changes: the
+ * feed isn't drawn again, which would lose a selection in it.
+ * @param {Tab} tab
+ * @param {HTMLElement} feed
+ */
+function countTimes(tab, feed) {
+  const c = compactOf(tab);
+  clearTimeout(c.counting);
+  const running = /** @type {NodeListOf<HTMLElement>} */ (feed.querySelectorAll(SINCE));
+  // A selection over a time would change with it: the time waits.
+  const selection = feed.ownerDocument.getSelection();
+  for (const el of running) {
+    if (!selection || selection.isCollapsed || !selection.containsNode(el, true)) el.textContent = elapsedText(Date.now() - Number(el.dataset.since));
+  }
+  if (running.length && !c.el?.hidden) c.counting = window.setTimeout(() => countTimes(tab, feed), COUNT_MS);
+}
+
+/**
+ * Shows or hides what's under a clicked step, the rest of its lines, or a chapter's steps. A click that ended a selection
+ * does nothing.
+ * @param {Tab} tab
+ * @param {Element} target
+ */
+function toggle(tab, target) {
+  const el = /** @type {HTMLElement | null} */ (target.closest?.(TOGGLES));
+  const selection = el?.ownerDocument.getSelection();
+  const c = compactOf(tab);
+  if (!c.el || !el?.dataset.toggle || (selection && !selection.isCollapsed)) return;
+  (c.toggled ??= new Map()).set(el.dataset.toggle, el.getAttribute(EXPANDED) !== String(true));
+  // What was clicked stays under the mouse: a feed at its end would follow it.
+  const feed = find(c.el, FEED);
+  const top = feed.scrollTop;
+  draw(tab);
+  feed.scrollTop = top;
 }
 
 /** @param {string} s */
@@ -726,6 +766,12 @@ export function revealInView(tab, text, nth) {
   });
   const hit = hits[Math.min(nth, hits.length - 1)];
   if (!hit) return false;
+  // In a folded chapter: opened first, then found again in what's drawn.
+  const folded = /** @type {HTMLElement | null | undefined} */ (hit.closest(FOLDED_STEPS)?.previousElementSibling);
+  if (folded?.dataset.toggle) {
+    (c.toggled ??= new Map()).set(folded.dataset.toggle, true);
+    return revealInView(tab, text, nth);
+  }
   hit.scrollIntoView({ block: 'center' });
   hit.classList.add(FOUND_CLASS);
   setTimeout(() => hit.classList.remove(FOUND_CLASS), FOUND_MS);
@@ -921,12 +967,19 @@ function preview(tab, shown) {
 }
 
 /**
+ * Whether a step the feed shows says the agent works.
+ * @param {Tab} tab
+ */
+const stepRuns = tab => tab.agent?.state === AGENT_STATE.working && pickedView(tab) !== VIEW.minimal && compactOf(tab).lines.at(-1)?.done === false;
+
+/**
  * The agent's state under the newest line: working, or the card for the question it waits on.
  * @param {Tab} tab
  */
 function workingHtml(tab) {
   const name = escapeHtml(agentKind(runningAgent(tab)).short);
   if (waitsForAnswer(tab)) return cardOf(tab, name);
+  if (stepRuns(tab)) return '';
   if (tab.agent?.state === AGENT_STATE.working) return `<div class="cv-working"><i></i>${name} is working</div>`;
   // Started again on a session the feed already shows (a resume): a menu it shows first comes under it, or else the
   // note that what it shows is in the terminal (an update it runs).
@@ -983,7 +1036,7 @@ const suggestionOf = tab => (runningAgent(tab) && agentKind(runningAgent(tab)).s
  * The view that shows now: the one picked, or Full where the agent has left.
  * @param {Tab} tab
  */
-const shownView = tab => (isCompact(tab) ? pickedView(tab) : COMPACT_VIEW.full);
+const shownView = tab => (isCompact(tab) ? pickedView(tab) : VIEW.full);
 
 /**
  * The header's view button: shown where an agent runs, with the icon of the view that shows.
@@ -1003,13 +1056,14 @@ export function updateSwitch(tab) {
 }
 
 /**
- * The view button's menu: the three views, the one that shows ticked.
+ * The view button's menu: the Termilly view's amounts, then the agent's own screen, the one that shows ticked.
  * @param {Tab} tab
  * @param {HTMLElement} anchor
  */
 export function openViewMenu(tab, anchor) {
   const shown = shownView(tab);
-  showMenu(VIEWS.map(v => ({ label: v.label, icon: v.icon, title: v.title, picked: v.view === shown, pickHint: ICONS.tick, action: () => setView(tab, v.view) })), anchor);
+  const items = VIEWS.map(v => ({ label: v.label, icon: v.icon, title: v.title, picked: v.view === shown, pickHint: ICONS.tick, action: () => setView(tab, v.view) }));
+  showMenu([{ label: TERMILLY_VIEW, heading: true }, ...items.slice(0, -1), SEPARATOR, ...items.slice(-1)], anchor);
 }
 
 /**
@@ -1050,6 +1104,7 @@ on(EVENTS.settings, () => {
     if (c?.el) {
       sizeText(c.el);
       refitInput(c.el);
+      render(tab); // in the style picked
     }
   }
 });
@@ -1063,6 +1118,7 @@ on(EVENTS.tabClosed, tab => {
   tab.compact?.writes?.dispose();
   tab.compact?.resizes?.dispose();
   tab.compact?.keys?.dispose();
+  clearTimeout(tab.compact?.counting);
   clearTimeout(tab.compact?.takeLater); // a closed terminal gets no words moved out of it
   if (tab.compact?.session) send(PAGE.compactWatch, { id: tab.id, session: null });
 });

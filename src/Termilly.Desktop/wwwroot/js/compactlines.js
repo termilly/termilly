@@ -2,14 +2,19 @@
 // The compact view's lines as HTML (js/compact.js shows them): the user's prompt at the top of each turn, the agent's
 // words, its thinking as one dim line, a line per tool with what came of it, and a footer when the turn ends with how
 // long it took and what it changed. Reads in a row fold into one line ("+2 files"). The minimal view keeps only the
-// prompts and the final answers. Pure: lines in, HTML out.
+// prompts and the final answers; the detailed one shows what's under each step too (compactsteps.js). The chapters style
+// folds the steps beside the words they followed (compactchapters.js). Pure: lines in, HTML out.
 
 import { escapeHtml } from './ui.js';
 import { findWebLinks } from './webaddress.js';
-import { COMPACT_KIND, COMPACT_VERB } from './constants.js';
+import { COMPACT_KIND, COMPACT_VERB, SETTING_VALUES } from './constants.js';
+import { underOf, resultOf, toggleAttrs, TOGGLE } from './compactsteps.js';
+import { chaptersHtml } from './compactchapters.js';
 
 /** @typedef {import('./protocol.js').Host_compactLines['lines'][number]} CompactLine */
+/** @typedef {import('./compactsteps.js').How} How */
 
+const { agentView, agentStyle } = SETTING_VALUES;
 /** A patch's counts as the host writes them: "+9 -2", "+4", "-3". */
 const CHANGES = /^(?:\+(\d+))?\s*(?:-(\d+))?$/;
 /** A tool line's state, its class. */
@@ -167,17 +172,41 @@ function detailHtml(detail) {
 }
 
 /**
- * A tool's line: its state (running, failed), verb, what it worked on and what came of it.
+ * A step's state, its class.
+ * @param {CompactLine} line
+ */
+const stateOf = line => (!line.done ? STATE.running : line.failed ? STATE.failed : STATE.worked);
+
+/**
+ * That a step isn't over, with since when for the view to count on (js/compact.js) while the agent works on it.
+ * @param {CompactLine} line
+ * @param {How} how
+ */
+const runningHtml = (line, how) => (how.live && line.step?.startedAt ? `<span data-since="${line.step.startedAt}">${STATE.running}</span>` : STATE.running);
+
+/**
+ * What came of a step that's over, and how long it took.
+ * @param {CompactLine} line
+ * @param {boolean} open whether what's under it shows
+ */
+const overHtml = (line, open) => [detailHtml(resultOf(line, open)), line.step?.took ? `<span class="cv-took">${escapeHtml(line.step.took)}</span>` : ''].filter(Boolean).join(' ');
+
+/**
+ * A tool's line: its state (running, failed), verb, what it worked on and what came of it, and under it what it printed or
+ * changed (compactsteps.js).
  * @param {CompactLine & { more?: number }} line
  * @param {LineLinks} links
+ * @param {How} how
  */
-function toolHtml(line, links) {
-  const state = !line.done ? STATE.running : line.failed ? STATE.failed : STATE.worked;
+function toolHtml(line, links, how) {
+  const state = stateOf(line);
+  const under = underOf(line, how);
   const more = line.more ? ` <i>+${line.more} file${line.more === 1 ? '' : 's'}</i>` : '';
-  const detail = line.done ? detailHtml(line.detail) : STATE.running;
+  const detail = line.done ? overHtml(line, under.open) : runningHtml(line, how);
+  const toggle = under.has ? toggleAttrs(TOGGLE.step, line.key, under.open) : '';
   const subject = linkedHtml(line.text, links.paths(line), { plainClick: links.plainClick });
-  return `<div class="cv-tool ${state}" title="${escapeHtml(line.text)}"><span class="cv-dot"></span><span class="cv-verb">${escapeHtml(line.verb ?? '')}</span>`
-    + `<span class="cv-subject">${subject}${more}</span><span class="cv-detail">${detail}</span></div>`;
+  return `<div class="cv-step ${state}"><div class="cv-tool ${state}"${toggle} title="${escapeHtml(line.text)}"><span class="cv-dot"></span><span class="cv-verb">${escapeHtml(line.verb ?? '')}</span>`
+    + `<span class="cv-subject">${subject}${more}</span><span class="cv-detail">${detail}</span></div>${under.html}</div>`;
 }
 
 /**
@@ -205,15 +234,16 @@ const cutHtml = line => (line.cut
 /**
  * One line as HTML.
  * @param {CompactLine & { more?: number }} line
- * @param {CompactLine[]} turn the lines of its turn so far (a footer sums them up)
+ * @param {CompactLine[]} turn the lines of its turn before it, for a footer, which sums them up
  * @param {LineLinks} links
+ * @param {How} how
  */
-function lineHtml(line, turn, links) {
+function lineHtml(line, turn, links, how) {
   switch (line.kind) {
     case COMPACT_KIND.prompt: return `<div class="cv-prompt">${linkedHtml(line.text, links.paths(line), { plainClick: links.plainClick })}</div>${cutHtml(line)}`;
     case COMPACT_KIND.reply: return `<div class="cv-reply">${wordsHtml(line.text, links.paths(line), links.plainClick)}</div>${cutHtml(line)}`;
     case COMPACT_KIND.thinking: return `<div class="cv-thinking" title="${escapeHtml(line.text)}">${escapeHtml(line.text.split('\n')[0])}</div>`;
-    case COMPACT_KIND.tool: return toolHtml(line, links);
+    case COMPACT_KIND.tool: return toolHtml(line, links, how);
     case COMPACT_KIND.end: return endHtml(line, turn);
     case COMPACT_KIND.interrupted: return '<div class="cv-note">Stopped</div>';
     default: return '';
@@ -275,20 +305,18 @@ function answerOf(turn, ending) {
  * a turn's footer still sums up all it changed.
  * @param {CompactLine[]} lines
  * @param {LineLinks} [links] the paths found in them, and how web addresses open
- * @param {{ minimal?: boolean, live?: boolean }} [how] minimal: the minimal view; live: the agent works on the newest turn
+ * @param {How} [how]
  */
 export function linesHtml(lines, links = NO_LINKS, how = {}) {
   const turns = turnsOf(foldLines(lines));
-  /** @type {string[]} */
-  const html = [];
-  turns.forEach((turn, i) => {
-    const shown = how.minimal ? new Set(finalOf(turn, !!how.live && i === turns.length - 1)) : null;
-    /** @type {CompactLine[]} */
-    const before = [];
-    for (const line of turn) {
-      if (!shown || shown.has(line)) html.push(lineHtml(line, before, links));
-      before.push(line);
-    }
-  });
-  return html.join('');
+  const minimal = how.amount === agentView.minimal;
+  return turns.map((turn, i) => {
+    const newest = i === turns.length - 1;
+    const here = { ...how, live: !!how.live && newest };
+    const shown = minimal ? new Set(finalOf(turn, here.live)) : null;
+    const drawn = turn.flatMap((line, at) => (!shown || shown.has(line)
+      ? [{ line, state: stateOf(line), html: lineHtml(line, line.kind === COMPACT_KIND.end ? turn.slice(0, at) : [], links, here) }]
+      : []));
+    return how.style === agentStyle.chapters && !minimal ? chaptersHtml(drawn, here, newest) : drawn.map(d => d.html).join('');
+  }).join('');
 }

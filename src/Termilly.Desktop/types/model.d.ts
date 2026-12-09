@@ -281,8 +281,8 @@ interface Tab {
   agentReply?: { turn: number; text: string | null };
   /** An agent has run in it. */
   agentSeen?: boolean;
-  /** It shows its agent's compact view (true) or minimal view ('minimal') instead of the terminal (js/compact.js); kept across restarts. */
-  compactView?: boolean | 'minimal';
+  /** How much of its agent the Termilly view shows instead of the terminal, true being Compact (js/agentview.js); kept across restarts. */
+  compactView?: boolean | 'minimal' | 'detailed';
   /** It shows the time each line arrived, left of its output (js/lineinfo.js); kept across restarts. */
   lineTimes?: boolean;
   /** It shows each line's number, left of its output (js/lineinfo.js); kept across restarts. */

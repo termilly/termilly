@@ -96,7 +96,7 @@ test('the minimal view shows each prompt and the final answer after the last too
     line('r2', 'reply', 'Fixed a.cs.'),
     line('r3', 'reply', 'Tests pass.'),
     line('e', 'end', '', { detail: '41s' }),
-  ], NONE, { minimal: true });
+  ], NONE, { amount: 'minimal' });
   assert.match(html, /cv-prompt">Fix it<\/div><div class="cv-reply">Fixed a\.cs\.<\/div><div class="cv-reply">Tests pass\.<\/div><div class="cv-end">41s/);
   assert.match(html, /1 file <span class="cv-add">\+2<\/span>/);
   assert.doesNotMatch(html, /Let me look|cv-tool|cv-thinking/);
@@ -111,15 +111,15 @@ test('the minimal view keeps the last reply of a turn that ended on a tool, and 
     line('r2', 'reply', 'Looking'),
     tool('2', 'Read', 'b.cs', '3 lines'),
     line('r3', 'reply', 'So far so good'),
-  ], NONE, { minimal: true, live: true });
+  ], NONE, { amount: 'minimal', live: true });
   assert.match(html, /cv-prompt">One<\/div><div class="cv-reply">Done, summary<\/div><div class="cv-prompt">Two<\/div>$/);
 });
 
 test('the minimal view shows the newest turn once the agent is done with it, even with no footer', () => {
   const lines = [line('p', 'prompt', 'Hi'), line('r1', 'reply', 'Hello')];
-  assert.match(linesHtml(lines, NONE, { minimal: true }), /cv-reply">Hello/);
-  assert.doesNotMatch(linesHtml(lines, NONE, { minimal: true, live: true }), /Hello/);
-  assert.match(linesHtml([...lines, line('x', 'interrupted')], NONE, { minimal: true, live: true }), /Hello<\/div><div class="cv-note">Stopped/);
+  assert.match(linesHtml(lines, NONE, { amount: 'minimal' }), /cv-reply">Hello/);
+  assert.doesNotMatch(linesHtml(lines, NONE, { amount: 'minimal', live: true }), /Hello/);
+  assert.match(linesHtml([...lines, line('x', 'interrupted')], NONE, { amount: 'minimal', live: true }), /Hello<\/div><div class="cv-note">Stopped/);
 });
 
 test('the minimal view takes the agent\'s own marks: only replies marked final, none when all are words on the way', () => {
@@ -128,13 +128,13 @@ test('the minimal view takes the agent\'s own marks: only replies marked final, 
     line('r1', 'reply', 'Checking first', { final: false }),
     line('r2', 'reply', 'Still checking', { final: false }),
     line('r3', 'reply', 'The answer', { final: true }),
-  ], NONE, { minimal: true });
+  ], NONE, { amount: 'minimal' });
   assert.match(marked, /cv-prompt">Hi<\/div><div class="cv-reply">The answer<\/div>$/);
   const stopped = linesHtml([
     line('p', 'prompt', 'Hi'),
     line('r1', 'reply', 'Checking first', { final: false }),
     line('x', 'interrupted'),
-  ], NONE, { minimal: true });
+  ], NONE, { amount: 'minimal' });
   assert.doesNotMatch(stopped, /Checking/);
 });
 
@@ -144,7 +144,7 @@ test('the minimal view shows no words from before the last tool of a stopped tur
     line('r1', 'reply', 'Let me look'),
     tool('1', 'Read', 'a.cs', '3 lines'),
     line('x', 'interrupted'),
-  ], NONE, { minimal: true });
+  ], NONE, { amount: 'minimal' });
   assert.match(html, /cv-prompt">Hi<\/div><div class="cv-note">Stopped<\/div>$/);
 });
 

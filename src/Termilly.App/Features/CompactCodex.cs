@@ -40,6 +40,9 @@ internal sealed class CompactCodex : ICompactReader
         public const string TurnId = "turn_id";
         public const string DurationMs = "duration_ms";
         public const string Timestamp = "timestamp";
+        public const string Duration = "duration";
+        public const string Seconds = "secs";
+        public const string Nanos = "nanos";
     }
 
     private static class Types
@@ -59,6 +62,9 @@ internal sealed class CompactCodex : ICompactReader
         public const string WebSearch = "web.search";
         public const string Failed = "failed";
     }
+
+    private const int MsPerSecond = 1000;
+    private const double NanosPerMs = 1_000_000;
 
     /// <summary>How Codex sorted a command (parsed_cmd's type).</summary>
     private static class Parsed
@@ -195,10 +201,16 @@ internal sealed class CompactCodex : ICompactReader
         };
         // A search that finds nothing ends with 1 (rg, grep): that's a result, not a failure.
         var failed = exit is { } code && code != 0 && !(verb == CompactVerbs.Search && code == 1);
+        // What a read or a search found stays out, as it's only counted; why one failed doesn't.
+        var step = failed || verb is CompactVerbs.Run or CompactVerbs.Test ? CompactSteps.Command(parsed?[Fields.Cmd].AsText(), subject, output, Took(item)) : null;
         return failed
-            ? new CompactLine(id, CompactKinds.Tool, subject, verb, (verb == CompactVerbs.Test ? CompactText.TestResult(output) : null) ?? $"exit {exit}", Failed: true)
-            : new CompactLine(id, CompactKinds.Tool, subject, verb, detail);
+            ? new CompactLine(id, CompactKinds.Tool, subject, verb, (verb == CompactVerbs.Test ? CompactText.TestResult(output) : null) ?? $"exit {exit}", Failed: true, Step: step)
+            : new CompactLine(id, CompactKinds.Tool, subject, verb, detail, Step: step);
     }
+
+    private static string? Took(JsonObject item) => item[Fields.Duration] is JsonObject d
+        ? CompactSteps.Took(((d[Fields.Seconds].AsLong() ?? 0) * MsPerSecond) + ((d[Fields.Nanos].AsLong() ?? 0) / NanosPerMs))
+        : null;
 
     private static string Searched(string? query, string path, string command)
     {
@@ -227,7 +239,13 @@ internal sealed class CompactCodex : ICompactReader
                 Change.Delete => (CompactVerbs.Edit, "deleted"),
                 _ => (CompactVerbs.Edit, Counts(change?[Fields.UnifiedDiff].AsText()) ?? "changed"),
             };
-            log.Put(new CompactLine($"{id}:{path}", CompactKinds.Tool, file, verb, failed ? CompactText.Failed : detail, failed));
+            var lines = kind switch
+            {
+                Change.Add => CompactSteps.Added(change?[Fields.Content].AsText()),
+                Change.Delete => [],
+                _ => CompactSteps.Hunks(change?[Fields.UnifiedDiff].AsText()),
+            };
+            log.Put(new CompactLine($"{id}:{path}", CompactKinds.Tool, file, verb, failed ? CompactText.Failed : detail, failed, Step: failed ? null : CompactSteps.Edit(lines)));
         }
     }
 

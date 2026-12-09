@@ -1,0 +1,96 @@
+/* The Termilly view's styles (js/agentview.js): Margin, Thread, Chapters and Small terminals, on the Compact view's base
+   (statusbar.css). The view says its style and how much it shows: data-style, data-amount. */
+
+/* ---- What every style shares ---- */
+.compact-view { --cv-verb: 6.5ch; --cv-gap: 16px; }
+.cv-lines { position: relative; }
+.compact-view .cv-tool { --cv-mark: var(--faint); height: auto; min-height: 1.76em; margin: 0; padding: 0; border-radius: 0; }
+.compact-view .cv-tool:hover { background: none; }
+.compact-view .cv-tool { align-items: baseline; }
+.cv-tool[data-toggle], .cv-chapter-head { cursor: pointer; }
+.cv-tool[data-toggle]:hover :is(.cv-verb, .cv-detail) { color: var(--text); }
+.cv-feed .cv-prompt { padding: 0; border: 0; border-radius: 0; background: none; }
+.compact-view .cv-dot { border-radius: 0; }
+/* Detailed shows a long command whole; the others cut it at the pane's edge. */
+[data-amount="detailed"] .cv-subject { line-height: inherit; white-space: pre-wrap; overflow-wrap: anywhere; }
+/* A footer's counts, which its flex box would join to the word before them. */
+.cv-end > :is(.cv-add, .cv-del) { margin-left: 1ch; }
+.cv-took { color: var(--faint); }
+.cv-step:has(> .cv-under) { margin-bottom: 8px; }
+.cv-under { color: var(--muted); }
+.cv-command, .cv-out { white-space: pre-wrap; overflow-wrap: anywhere; }
+.cv-command { color: var(--text); }
+.cv-command + .cv-out, .cv-more + .cv-more { margin-top: 4px; }
+.cv-more { display: block; padding: 0; color: var(--faint); font: inherit; text-align: left; }
+.cv-more:hover { color: var(--text); text-decoration: underline; }
+.cv-short { color: var(--faint); font-style: italic; }
+.cv-diff > div { display: grid; grid-template-columns: minmax(3ch, max-content) 2ch minmax(0, 1fr); white-space: pre-wrap; overflow-wrap: anywhere; }
+.cv-diff i { padding-right: 1ch; color: var(--faint); font-style: normal; text-align: right; -webkit-user-select: none; user-select: none; }
+.cv-diff b { font-weight: 400; }
+.cv-diff .add { color: var(--ok); }
+.cv-diff .del { color: var(--danger); }
+
+/* ---- Margin: what happened on the left, what it was in the middle, what came of it on the right ---- */
+[data-style="margin"] .cv-lines { padding-left: calc(var(--cv-verb) + var(--cv-gap)); }
+[data-style="margin"] .cv-feed > .cv-card { margin-left: calc(var(--cv-verb) + var(--cv-gap)); }
+/* Its text is .92 of the lines': their margin, in its own ch. */
+[data-style="margin"] .cv-working { margin-left: calc(var(--cv-verb) / .92 + var(--cv-gap)); }
+[data-style="margin"] .cv-prompt { position: relative; margin-top: 18px; font-weight: 700; }
+[data-style="margin"] .cv-prompt:first-child { margin-top: 2px; }
+[data-style="margin"] .cv-prompt::before { position: absolute; left: calc(-1 * (var(--cv-verb) + var(--cv-gap))); width: var(--cv-verb); color: var(--accent); font-weight: 400; text-align: right; content: "You"; }
+[data-style="margin"] .cv-tool { grid-template-columns: var(--cv-verb) minmax(0, 1fr) auto; column-gap: var(--cv-gap); margin-left: calc(-1 * (var(--cv-verb) + var(--cv-gap))); }
+[data-style="margin"] .cv-dot { display: none; }
+[data-style="margin"] .cv-verb { color: var(--faint); text-align: right; }
+[data-style="margin"] .cv-tool.failed .cv-verb { color: var(--danger); }
+[data-style="margin"] .cv-tool.running .cv-verb { color: var(--accent); }
+
+/* ---- Thread: every step hangs on one line, a square in its state's colour ---- */
+[data-style="thread"] .cv-lines { padding-left: 22px; }
+[data-style="thread"] .cv-lines:not(:empty)::before { position: absolute; top: 10px; bottom: 6px; left: 5px; width: 1px; background: var(--border-strong); content: ""; }
+[data-style="thread"] .cv-feed > :is(.cv-card, .cv-working) { margin-left: 22px; }
+[data-style="thread"] .cv-prompt { position: relative; margin-top: 18px; font-weight: 700; }
+[data-style="thread"] .cv-prompt:first-child { margin-top: 2px; }
+[data-style="thread"] .cv-prompt::before { position: absolute; top: calc(0.75em - 5px); left: -22px; width: 11px; height: 11px; background: var(--text-strong); box-shadow: 0 0 0 3px var(--surface); content: ""; }
+[data-style="thread"] .cv-tool { position: relative; grid-template-columns: auto minmax(0, 1fr) auto; column-gap: 10px; }
+[data-style="thread"] .cv-dot { position: absolute; top: calc(0.88em - 4px); left: -20px; width: 7px; height: 7px; box-shadow: 0 0 0 3px var(--surface); }
+
+/* ---- Chapters: the agent's words are the headings, their steps fold into a row of marks ---- */
+[data-style="chapters"] .cv-prompt { margin: 18px 0 12px; padding-bottom: 8px; border-bottom: 1px solid var(--border-strong); color: var(--muted); }
+[data-style="chapters"] .cv-prompt:first-child { margin-top: 2px; }
+.cv-chapter { margin-bottom: 8px; }
+.cv-chapter-head { display: flex; gap: 14px; align-items: baseline; }
+.cv-chapter-head > .cv-reply { flex: 1; min-width: 0; margin: 0; color: var(--text-strong); font-weight: 700; }
+.cv-marks { display: inline-flex; flex: none; gap: 3px; align-items: center; margin-left: auto; padding: 0; color: var(--faint); font: inherit; }
+.cv-marks span { margin-left: 7px; }
+.cv-chapter-head:hover .cv-marks { color: var(--text); }
+.cv-mark { width: 7px; height: 7px; background: var(--faint); }
+.cv-mark.worked { background: var(--ok); }
+.cv-mark.failed { background: var(--danger); }
+.cv-mark.running { background: var(--accent); animation: cv-pulse 1.4s infinite; }
+.cv-chapter-steps { padding: 4px 0 4px 2ch; }
+.cv-chapter-steps[hidden] { display: none; }
+[data-style="chapters"] .cv-tool { grid-template-columns: var(--cv-verb) minmax(0, 1fr) auto; column-gap: 10px; }
+[data-style="chapters"] .cv-dot { display: none; }
+[data-style="chapters"] .cv-under { margin-left: calc(var(--cv-verb) + 10px); }
+
+/* ---- Small terminals: each command in a terminal of its own, with its title bar; your prompt on the right ---- */
+[data-style="terminals"] .cv-prompt { width: fit-content; max-width: 78%; margin: 18px 0 12px auto; padding: 7px 11px; border: 1px solid var(--border-strong); border-radius: 8px; background: var(--raised); }
+[data-style="terminals"] .cv-prompt:first-child { margin-top: 2px; }
+[data-style="terminals"] .cv-tool { grid-template-columns: 7px auto minmax(0, 1fr) auto; column-gap: 10px; padding: 0 10px; }
+[data-style="terminals"] .cv-dot { align-self: start; margin-top: calc(0.75em - 3px); width: 7px; height: 7px; }
+[data-style="terminals"] .cv-step:has(> .cv-tool[data-toggle]) { margin: 8px 0; overflow: hidden; border: 1px solid var(--border-strong); border-radius: 7px; }
+[data-style="terminals"] .cv-tool[data-toggle] { padding-block: 3px; background: var(--header); }
+[data-style="terminals"] .cv-step.failed:has(> .cv-tool[data-toggle]) { border-color: color-mix(in srgb, var(--danger) 50%, var(--border)); }
+[data-style="terminals"] .cv-under { padding: 6px 10px; border-top: 1px solid var(--border); }
+
+/* ---- Settings › Terminal › Agents: the styles' pictures (js/settings/agentstyles.js) ---- */
+.seg.agent-styles { flex-wrap: wrap; gap: 8px; box-shadow: none; }
+.seg.agent-styles button { display: grid; gap: 6px; justify-items: start; padding: 6px; border-radius: 9px; box-shadow: inset 0 0 0 1px var(--border); }
+.seg.agent-styles button.on { background: var(--accent-fill); box-shadow: inset 0 0 0 2px var(--accent); }
+.agent-styles svg { width: 96px; height: 48px; border-radius: 4px; background: var(--term-bg); }
+.agent-styles path { fill: var(--faint); stroke: none; }
+.agent-styles .line { fill: none; stroke: var(--border-strong); stroke-width: 1; }
+.agent-styles path.strong { fill: var(--text-strong); }
+.agent-styles path.ok { fill: var(--ok); }
+.agent-styles path.live { fill: var(--accent); }
+.agent-styles path.bad { fill: var(--danger); }

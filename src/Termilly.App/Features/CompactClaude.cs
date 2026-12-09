@@ -33,6 +33,7 @@ internal sealed class CompactClaude : ICompactReader
         public const string Cwd = "cwd";
         public const string DurationMs = "durationMs";
         public const string ToolUseResult = "toolUseResult";
+        public const string Timestamp = "timestamp";
         public const string FilePath = "file_path";
         public const string StopReason = "stop_reason";
     }
@@ -145,14 +146,14 @@ internal sealed class CompactClaude : ICompactReader
                     if (log.Find(id) is not { Done: true })
                     {
                         var input = block[Fields.Input] as JsonObject;
-                        var call = ClaudeToolLine.Call(name, input, cwd);
+                        var call = ClaudeToolLine.Call(name, input, cwd) with { At = CompactSteps.Time(root[Fields.Timestamp].AsText()) };
                         _calls[id] = call;
                         NotePlan(name, input);
                         if (name == ClaudeTools.ExitPlanMode)
                         {
                             _asking = (id, _plan);
                         }
-                        log.Put(new CompactLine(id, CompactKinds.Tool, call.Subject, call.Verb, Done: false, Questions: call.Questions));
+                        log.Put(new CompactLine(id, CompactKinds.Tool, call.Subject, call.Verb, Done: false, Questions: call.Questions, Step: new CompactStep(StartedAt: call.At?.ToUnixTimeMilliseconds())));
                         ForgetLost(log);
                     }
                     break;
@@ -227,7 +228,7 @@ internal sealed class CompactClaude : ICompactReader
         {
             foreach (var result in blocks.OfType<JsonObject>().Where(b => b[Fields.Type].AsText() == Types.ToolResult))
             {
-                ReadResult(result, root[Fields.ToolUseResult], log);
+                ReadResult(result, root, log);
             }
             return;
         }
@@ -255,7 +256,7 @@ internal sealed class CompactClaude : ICompactReader
     }
 
     /// <summary>A tool's result: its line says what came of it, or why it failed.</summary>
-    private void ReadResult(JsonObject result, JsonNode? details, CompactLog log)
+    private void ReadResult(JsonObject result, JsonObject root, CompactLog log)
     {
         if (result[Fields.ToolUseId].AsText() is not { } id || !_calls.Remove(id, out var call))
         {
@@ -267,9 +268,11 @@ internal sealed class CompactClaude : ICompactReader
         }
         var failed = result[Fields.IsError].AsBool() == true;
         var output = CompactJson.Texts(result[Fields.Content]);
+        var details = root[Fields.ToolUseResult] as JsonObject;
+        var took = CompactSteps.Took(call.At, CompactSteps.Time(root[Fields.Timestamp].AsText()));
         var line = failed
             ? new CompactLine(id, CompactKinds.Tool, call.Subject, call.Verb, CompactText.Reason(output), Failed: true)
-            : ClaudeToolLine.Result(id, call, details as JsonObject, output);
-        log.Put(line);
+            : ClaudeToolLine.Result(id, call, details, output);
+        log.Put(line with { Step = ClaudeToolLine.Step(call, details, output, failed, took) });
     }
 }

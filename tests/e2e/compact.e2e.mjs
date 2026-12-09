@@ -184,7 +184,7 @@ test("Codex's update offer is a card, also under a session the view already show
 test('Codex starting with no menu (an update it runs) says so under a resumed session, with the terminal a click away', () => scenario('compact-updating', ['', 'Updating Codex via `npm install -g @openai/codex`...'], async app => {
   await resumed(app);
   await app.waitFor('.cv-prompt');
-  await app.waitFor('.cv-prompt ~ .cv-empty .cv-open-terminal');
+  await app.waitFor('.cv-lines:has(.cv-prompt) ~ .cv-empty .cv-open-terminal');
   await app.click('.cv-empty .cv-open-terminal');
   await app.waitFor('.compact-view', { gone: true });
 }, { ready: '.cv-empty .cv-open-terminal' }));
@@ -310,6 +310,29 @@ async function pickView(app, label) {
   await app.click('.view-btn');
   await clickText(app, '.menu-row', label);
 }
+
+test('Detailed shows what a command printed and an edit changed, in each style, and a click folds it', () => scenario('compact-detailed', approval, async app => {
+  await pickView(app, 'Detailed');
+  await app.eval(async t => {
+    const { state } = await t.import('store.js');
+    const { HOST } = await t.import('protocol.js');
+    const tab = [...state.tabs.values()].find(tab => tab.view?.term && tab.compactView);
+    const step = (key, verb, text, detail, step, failed = false) => ({ key, kind: 'tool', verb, text, detail, step, failed, done: true });
+    t.fromHost(HOST.compactLines, { id: tab.id, session: tab.compact.session, reset: true, lines: [
+      { key: 'p', kind: 'prompt', text: 'Fix the link', done: true }, { key: 'w', kind: 'reply', text: 'Looking', done: true },
+      step('1', 'Run', 'make', 'exit 1', { output: 'a\nb\nc\nd\ne\nf', took: '2.4s' }, true), step('2', 'Edit', 'a.ts', '+1 -1', { diff: '@@ -1 +1 @@\n-x\n+y' })] });
+  });
+  for (const style of ['margin', 'thread', 'chapters', 'terminals']) {
+    await app.eval(async (t, viewStyle) => (await t.import('preferences.js')).updateSettings('agents', { viewStyle }), style);
+    await app.waitFor(`.compact-view[data-style="${style}"] .cv-diff .add`);
+    assert.equal(await app.eval(t => t.$('.cv-out').textContent), 'c\nd\ne\nf');
+    await app.screenshot(`detailed-${style}`);
+  }
+  await app.click('.cv-more');
+  await until(async () => (await app.eval(t => t.$('.cv-out').textContent)).startsWith('a\nb'), 'the whole output');
+  await app.click('.cv-tool[data-toggle="step:1"] .cv-verb, .cv-tool[data-toggle="step:1"] .cv-detail');
+  await app.waitFor('.cv-out', { gone: true });
+}, { waiting: true }));
 
 test('the prompt box takes its height again when its pane gets narrower or wider, without a key', () => scenario('compact-box-resize', approval, async app => {
   const wide = await fillBox(app);

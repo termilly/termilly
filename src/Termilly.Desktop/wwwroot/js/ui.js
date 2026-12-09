@@ -295,6 +295,7 @@ export const ICONS = {
   splitDown: '<svg viewBox="0 0 16 16"><path d="M2.5 3.5h11v9h-11zM2.5 8.5h11"/><rect x="3" y="9" width="10" height="3" fill="currentColor" stroke="none" opacity=".45"/></svg>',
   viewMinimal: '<svg viewBox="0 0 16 16"><path d="M2.5 3.5h11v9h-11z"/><path d="M8.5 6.5h3M4.5 9.5h5"/></svg>',
   viewCompact: '<svg viewBox="0 0 16 16"><path d="M2.5 3.5h11v9h-11z"/><rect x="4" y="5" width="1" height="1" fill="currentColor" stroke="none"/><rect x="4" y="7" width="1" height="1" fill="currentColor" stroke="none"/><rect x="4" y="9" width="1" height="1" fill="currentColor" stroke="none"/><path d="M6.5 5.5h5M6.5 7.5h4M6.5 9.5h5"/></svg>',
+  viewDetailed: '<svg viewBox="0 0 16 16"><path d="M2.5 3.5h11v9h-11z"/><rect x="4" y="5" width="1" height="1" fill="currentColor" stroke="none"/><path d="M6.5 5.5h5"/><rect x="6" y="7" width="6" height="4" fill="currentColor" stroke="none"/></svg>',
   viewFull: '<svg viewBox="0 0 16 16"><path d="M2.5 3.5h11v9h-11z"/><path d="M5 6.5l1.5 1.5L5 9.5M8.5 9.5h2.5"/></svg>',
   /** A small caret beside a button's icon: it opens a menu. Drawn for 8px. */
   caret: '<svg viewBox="0 0 8 8"><path d="M1.5 3l2.5 2.5L6.5 3"/></svg>',

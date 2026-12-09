@@ -313,6 +313,10 @@ interface AgentSettings {
   taskView: string;
   /** The permission dialog shows a command as written, or as steps (js/compactpreview.js). */
   askView: string;
+  /** The view agents in new terminals open in (js/agentview.js). */
+  openIn: string;
+  /** How the Termilly view draws an agent's steps. */
+  viewStyle: string;
 }
 
 /** The change preview (Changes/, js/preview.js): where it opens, what it compares, and how it shows a change. */

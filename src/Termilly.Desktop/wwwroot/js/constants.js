@@ -709,7 +709,7 @@ export const UPDATE_STATE = Object.freeze({
   byHand: 'byHand',
 });
 
-/** C#: SettingValues (Settings/SettingValues.cs, Settings/SettingValues.Changes.cs). */
+/** C#: SettingValues (Settings/SettingValues.cs, Settings/SettingValues.Changes.cs, Settings/SettingValues.Agents.cs). */
 export const SETTING_VALUES = Object.freeze({
   theme: Object.freeze({
     dark: 'dark',
@@ -987,6 +987,22 @@ export const SETTING_VALUES = Object.freeze({
     sideBySide: 'sideBySide',
     default: 'inline',
     all: Object.freeze(['inline', 'sideBySide']),
+  }),
+  agentView: Object.freeze({
+    minimal: 'minimal',
+    compact: 'compact',
+    detailed: 'detailed',
+    full: 'full',
+    default: 'detailed',
+    all: Object.freeze(['minimal', 'compact', 'detailed', 'full']),
+  }),
+  agentStyle: Object.freeze({
+    margin: 'margin',
+    thread: 'thread',
+    chapters: 'chapters',
+    terminals: 'terminals',
+    default: 'margin',
+    all: Object.freeze(['margin', 'thread', 'chapters', 'terminals']),
   }),
 });
 
