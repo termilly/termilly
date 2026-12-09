@@ -6,6 +6,8 @@
 
 import { readMenu, isRule } from './compactcard.js';
 import { AGENT_STATE } from './constants.js';
+import { runningAgent } from './store.js';
+import { agentKind } from './agentkinds.js';
 import { onlyPictures, picturesOf } from './pictureline.js';
 
 /** A picture at the start of the input line, as both agents show one. */
@@ -62,6 +64,10 @@ export function liveRow(tab) {
   const menu = readMenu(screenRows(term));
   // A list whose top is off a short screen: the whole screen.
   if (menu) return { row: Math.max(0, (menu.start ?? 0) - 1), menu: true };
+  // A panel of its own without numbers (/config, /mcp, /resume): from its rule. Only an agent that draws them so: Codex
+  // draws rules from the left edge between its turns ("─ Worked for 12s ───").
+  const panel = agentKind(runningAgent(tab)).panelsUnderRule ? panelOnScreen(term) : -1;
+  if (panel >= 0) return { row: panel, menu: true };
   // Words in its input line, as the user typed them (not the hint an empty one shows): from the line above. Not for
   // pictures alone: the prompt box shows those (compactpictures.js).
   const buffer = term.buffer.active;
@@ -99,6 +105,34 @@ function typedAt(buffer) {
   const line = buffer.getLine(buffer.baseY + buffer.cursorY);
   const from = line ? INPUT_MARK.exec(line.translateToString(false))?.[0].length ?? 0 : 0;
   return from > 0 && buffer.cursorX > from;
+}
+
+/** How far up the scrollback a panel taller than the screen is followed to its rule. */
+const PANEL_SCROLLBACK_ROWS = 200;
+
+/**
+ * The screen row a panel of the agent's own starts at, its rule (the screen's top when that scrolled above it); -1
+ * when it shows none.
+ * @param {any} term xterm's Terminal
+ */
+function panelOnScreen(term) {
+  const { rows, screenTop } = rowsWithScrollback(term, PANEL_SCROLLBACK_ROWS);
+  const rule = panelRow(rows, screenTop + term.buffer.active.cursorY);
+  return rule < 0 ? -1 : Math.max(0, rule - screenTop);
+}
+
+/**
+ * The rule a panel of the agent's own starts at (Claude Code draws one in place of its input box for /config, /mcp,
+ * /resume), or -1: the last rule from the screen's left edge above the cursor, with no input line under it, nor one
+ * above it in a box (the rule under the input, with the cursor parked on the footer below).
+ * @param {string[]} rows
+ * @param {number} cursor
+ */
+function panelRow(rows, cursor) {
+  const rule = rows.slice(0, Math.min(cursor, rows.length)).findLastIndex(isInputRule);
+  if (rule < 0 || MARK_AND_SPACE.test(rows[rule + 1] ?? '')) return -1;
+  const above = rows.slice(0, rule).findLastIndex(isInputRule);
+  return above >= 0 && MARK_AND_SPACE.test(rows[above + 1] ?? '') ? -1 : rule;
 }
 
 /** What Claude Code's rules start with. */

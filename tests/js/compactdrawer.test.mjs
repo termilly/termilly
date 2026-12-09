@@ -192,3 +192,50 @@ test('a picture drawn dim at the start of the input line is a picture, not the h
   assert.equal(inputLine(typedTerm(['', RULE, '❯ [Image #1] ', RULE], 2, 13, 2)), '[Image #1]');
   assert.equal(inputLine(typedTerm(['', RULE, '❯ [Image #1] see this', RULE], 2, 21, 2)), '[Image #1] see this');
 });
+
+// A "/" command's panel (Claude Code 2.1): it takes the input box's place under a rule, with no numbers on its items.
+const W = '─'.repeat(80);
+const CONFIG = ['', '', '❯ /config', '', W, '  Settings  Status   Config   Usage   Stats', '', '  ⌕ Search settings…', '',
+  '  ❯ Auto-compact                                on', '    Show tips                                   on', '    ↓ 39 more', '',
+  '  ↓ to navigate · ↑ to switch tabs · Esc to go back', ''];
+const MCP = ['', '❯ /mcp', '', W, '  MCP servers', '  2 servers', '', '  ❯ ✔ claude-artifacts            42 tools',
+  '    ✔ easel                       1 tool', '', '  ↑/↓ to navigate · Enter to view · Esc to close'];
+const RESUME = ['❯ /resume', '', W, '  Resume session', '', '  ⌕ type to search', '', '  No sessions in this project yet', '',
+  '  ctrl+a to show all projects · Esc to close', '', '', '', ''];
+/** The plain prompt after a command that only printed (/agents), the cursor in the input line. */
+const PRINTED = ['❯ /agents', '  ⎿  The /agents wizard has been removed.', '', W, '❯ ', W, '  Opus 5.5', '  ⏵⏵ auto mode on (shift+tab to cycle)'];
+const idleOn = (/** @type {string[]} */ rows, /** @type {number} */ cursorY, state = 'idle', kind = 'claude') =>
+  liveRow(/** @type {any} */ ({ view: { term: termOf(rows, cursorY) }, agent: { state, kind, source: 'hooks' } }));
+
+test("a / command's panel without numbers opens the drawer from its rule, as a list", () => {
+  assert.deepEqual(idleOn(CONFIG, 7), { row: 4, menu: true });
+  assert.deepEqual(idleOn(MCP, 7), { row: 3, menu: true });
+  assert.deepEqual(idleOn(RESUME, 12), { row: 2, menu: true });
+});
+
+test('the plain prompt after a command that only printed opens no drawer', () => {
+  assert.deepEqual(idleOn(PRINTED, 4), { row: -1, menu: false });
+});
+
+test('a panel while the agent works or waits on a question opens no drawer', () => {
+  assert.deepEqual(idleOn(CONFIG, 7, 'working'), { row: -1, menu: false });
+  assert.deepEqual(idleOn(CONFIG, 7, 'needs-input'), { row: -1, menu: false });
+});
+
+test("Codex's rule between turns opens no drawer", () => {
+  const rows = ['• Fixed the date check.', '', '─ Worked for 12s ' + '─'.repeat(40), '', '• Ran the tests: all pass.', '', '› ', '', '  gpt-5.5 · 80% left'];
+  assert.deepEqual(idleOn(rows, 6, 'idle', 'codex'), { row: -1, menu: false });
+});
+
+test("the cursor on the footer under the empty prompt: the input box's lower rule is no panel", () => {
+  const rows = ['● Done.', '', W, '❯ ', W, '  Opus 5.5', '  ⏵⏵ auto mode on (shift+tab to cycle)'];
+  assert.deepEqual(idleOn(rows, 6), { row: -1, menu: false });
+});
+
+test('a panel whose rule scrolled just above the screen opens the drawer on the whole screen', () => {
+  const lines = [...MCP.slice(0, 3), W, ...MCP.slice(4)];
+  const term = termOf(lines, 6);
+  term.buffer.active.baseY = 4;
+  // The screen is the rows from the panel's title down; the cursor counts from the screen's top.
+  assert.deepEqual(liveRow(/** @type {any} */ ({ view: { term }, agent: { state: 'idle', kind: 'claude', source: 'hooks' } })), { row: 0, menu: true });
+});
