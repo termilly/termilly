@@ -59,6 +59,9 @@ const drawNow = redraw => (listOpen ? listOpen() : redraw());
 /** The start form's fields, by their data-tm-field. */
 const FIELD = Object.freeze({ folder: 'folder', branch: 'branch', check: 'check', show: 'show', search: 'search' });
 /** What a click on the start page asks for, by its data-tm-start. */
+/** The team picker's last row: the teams' page in Settings. */
+const MANAGE_TEAMS = 'Manage teams';
+const manageTeams = () => emit(EVENTS.openSettings, SECTION.teams);
 const ACT = Object.freeze({ start: 'start', editTeams: 'editTeams', unpick: 'unpick', add: 'add', save: 'save' });
 /** The Add button in the goal's bar. */
 const ADD_BUTTON = '.tm-add-button';
@@ -122,7 +125,7 @@ export function drawStart(main, ws) {
       <div class="tm-team-line-slot">${teamLineHtml(teams.list.find(t => t.id === form.team))}</div></div>
     <button class="tm-check-line" role="switch" aria-checked="${form.show}" data-tm-field="${FIELD.show}"><span class="switch"><span></span></span>Show the members' terminals from the start</button></div>`;
   if (add) main.querySelector(ADD_BUTTON)?.replaceWith(add);
-  dropdown(/** @type {HTMLSelectElement} */ (main.querySelector('.tm-team-pick')));
+  dropdown(/** @type {HTMLSelectElement} */ (main.querySelector('.tm-team-pick')), undefined, [{ label: MANAGE_TEAMS, action: manageTeams }]);
   offerCheck(() => showCheck(main));
 }
 
@@ -228,7 +231,7 @@ export function clickStart(target, then) {
   else if (act?.dataset.tmStart === ACT.unpick) toggleOut(act.dataset.kind ?? '', act.dataset.id ?? '');
   else if (act?.dataset.tmStart === ACT.add) return openAdd(act, then);
   else if (act?.dataset.tmStart === ACT.save) return openSavePopover(act);
-  else if (act?.dataset.tmStart === ACT.editTeams) return emit(EVENTS.openSettings, SECTION.teams);
+  else if (act?.dataset.tmStart === ACT.editTeams) return manageTeams();
   else if (act?.dataset.tmStart === ACT.start) return void start(then.ws, then.openRun);
   else return;
   then.redraw();

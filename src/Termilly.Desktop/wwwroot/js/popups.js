@@ -547,18 +547,23 @@ function withDetail(button, detail) {
 
 /** The dropdowns given a look (dropdown's second argument), and that look. */
 const looks = new WeakMap();
+/** The dropdowns given extra rows (dropdown's third argument), and those rows. @type {WeakMap<HTMLSelectElement, MenuItem[]>} */
+const extras = new WeakMap();
 
 
 /**
  * Shows `select` as a button that opens the app's own menu instead of Windows' list. The <select> stays in the page,
  * hidden, and keeps the value: picking sets it and fires its change event. Optgroups become separated sections.
  * Safe to call again after the value changed in code; it just refreshes the button's label. `look`, given once, says
- * how each option shows (an icon, a detail, a tooltip); without one an option shows its text alone.
+ * how each option shows (an icon, a detail, a tooltip); without one an option shows its text alone. `more`, given
+ * once, adds rows after the options, under a line: actions (Manage teams) that pick nothing.
  * @param {HTMLSelectElement} select
  * @param {(option: HTMLOptionElement) => OptionLook} [look]
+ * @param {MenuItem[]} [more]
  */
-export function dropdown(select, look) {
+export function dropdown(select, look, more) {
   if (look) looks.set(select, look);
+  if (more) extras.set(select, more);
   const next = select.nextElementSibling;
   // By tag, not instanceof: a select in a detached window is of that window's elements.
   let button = next?.tagName === 'BUTTON' && next.classList.contains('dropdown') ? /** @type {HTMLButtonElement} */ (next) : null;
@@ -612,19 +617,20 @@ function showLook(button, look) {
 }
 
 /**
- * A dropdown's menu: the select's options (a section per optgroup), the chosen one ticked and in view.
+ * A dropdown's rows: the select's options (a section per optgroup), the chosen one ticked, then its extra rows under a
+ * line. Picking an option sets the select and fires its change event; an extra row only does its own action.
  * @param {HTMLSelectElement} select
- * @param {HTMLButtonElement} button
+ * @param {MenuItem[]} [more]
+ * @returns {MenuEntry[]}
  */
-function openDropdown(select, button) {
-  if (button.classList.contains('open')) return closeAll();
+export function dropdownItems(select, more = []) {
   /** @type {((option: HTMLOptionElement) => OptionLook) | undefined} */
   const lookOf = looks.get(select);
   /** @type {ParentNode[]} */
   const groups = select.querySelector('optgroup') ? [...select.querySelectorAll('optgroup')] : [select];
-  const items = groups.filter(g => g.querySelector('option')).flatMap((group, i) => [
+  const options = groups.filter(g => g.querySelector('option')).flatMap((group, i) => [
     ...(i ? /** @type {MenuEntry[]} */ ([SEPARATOR]) : []),
-    ...[...group.querySelectorAll('option')].map(option => ({
+    .../** @type {HTMLOptionElement[]} */ ([...group.querySelectorAll('option')]).map(option => ({
       ...menuLook(lookOf?.(option)),
       label: option.textContent ?? '',
       picked: option.value === select.value,
@@ -635,7 +641,18 @@ function openDropdown(select, button) {
       },
     })),
   ]);
-  const menu = showMenu(items, button, { className: DROPDOWN_MENU });
+  return more.length ? [...options, SEPARATOR, ...more] : options;
+}
+
+/**
+ * A dropdown's menu: the select's options (a section per optgroup), the chosen one ticked and in view.
+ * @param {HTMLSelectElement} select
+ * @param {HTMLButtonElement} button
+ */
+function openDropdown(select, button) {
+  if (button.classList.contains('open')) return closeAll();
+  const lookOf = looks.get(select);
+  const menu = showMenu(dropdownItems(select, extras.get(select)), button, { className: DROPDOWN_MENU });
   menu.style.minWidth = `${button.offsetWidth}px`;
   // Details wrap within the button's width; the menu would otherwise widen to fit each on one line.
   if (lookOf) menu.style.width = `${button.offsetWidth}px`;
