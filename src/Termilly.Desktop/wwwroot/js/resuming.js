@@ -16,6 +16,8 @@ import { resumeStep } from './startuplog.js';
 
 /** Typed this long ago and still at a prompt: once more. */
 const RETRY_AFTER_MS = 15_000;
+/** A new agent's cover goes after this long whatever happened (a shell that doesn't mark its commands can't say one failed). */
+const FRESH_MAX_MS = 60_000;
 /** The key that cancels, as the terminal sends it. */
 export const CANCEL_KEY = '\x1b';
 
@@ -39,7 +41,9 @@ export function startResuming(tab, session, kind, early = false) {
  * @param {string} kind which agent (AGENT_KIND)
  */
 function startStarting(tab, kind) {
-  tab.resuming = { session: null, kind, command: null, retried: false, timer: 0, fresh: true };
+  const r = { session: null, kind, command: null, retried: false, timer: 0, fresh: true };
+  tab.resuming = r;
+  r.timer = window.setTimeout(() => { if (tab.resuming === r && !settling.has(tab)) done(tab, false, 'still not running, the terminal shown'); }, FRESH_MAX_MS);
   resumeStep(tab.id, `${kind} starts`);
   drawOverlay(tab);
 }
@@ -117,10 +121,11 @@ const hooksOn = () => state.settings.agents.integration !== false;
 
 /**
  * Whether a resume waits for the agent's program to be seen, its screen drawn: Codex's (its first hook waits for a
- * prompt), one started early, and one whose hooks are off.
+ * prompt), one started early, one whose hooks are off, and a new agent (its hook may not come: a hook left out).
+ * A hook that reports first ends it all the same.
  * @param {NonNullable<Tab['resuming']>} r
  */
-const waitsForScreen = r => !agentKind(r.kind).hookAtStart || r.early || !hooksOn();
+const waitsForScreen = r => !!r.fresh || !agentKind(r.kind).hookAtStart || r.early || !hooksOn();
 
 /**
  * With Show activity off (now, or turned off while it resumes) the host never says the agent runs, which ends a resume
@@ -302,6 +307,13 @@ on(EVENTS.commandEnding, (/** @type {{ tab: Tab }} */ { tab }) => {
 on(EVENTS.tab, tab => {
   // One started before the page was up has run for a while: its screen settling says it's back, hooks or not.
   if (tab.resuming && !settling.has(tab) && runningAgent(tab) && waitsForScreen(tab.resuming)) settle(tab);
+});
+
+// A terminal closed while it waits: its timers and watching stop with it.
+on(EVENTS.tabClosed, (/** @type {Tab} */ tab) => {
+  settling.get(tab)?.();
+  if (tab.resuming) clearTimeout(tab.resuming.timer);
+  tab.resuming = null;
 });
 
 /** How long an agent's screen stays still before its resumed session counts as drawn, and the longest wait for it. */

@@ -79,8 +79,9 @@ function terminalOf(tab) {
     line: tab.resuming ? resumingText(tab) : tab.agent?.line ?? activity?.title ?? null,
     waiting: waitingFor(tab),
     production: isProduction(tab),
-    // Its agent's session is resuming on the PC (js/resuming.js): the phone waits before opening it.
-    resuming: !!tab.resuming,
+    // Its agent's session is resuming on the PC (js/resuming.js): the phone waits before opening it. A new agent
+    // starting doesn't stop it: nothing typed there can spoil a command.
+    resuming: !!tab.resuming && !tab.resuming.fresh,
     // The terminal's size: the phone starts at it, then asks for its own (Features/Phone.cs, phone:size).
     cols: tab.view?.term?.cols ?? null, rows: tab.view?.term?.rows ?? null,
     // Where its files are, for another Termilly computer's Copy to (only while others may type here).
