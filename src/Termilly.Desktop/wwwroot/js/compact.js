@@ -42,7 +42,7 @@ const TITLED = '.cv-tool, .cv-thinking';
 const FIND_CHARS = 60;
 const FOUND_CLASS = 'cv-found';
 const FOUND_MS = 1600;
-/** A prompt its arrows scrolled to: a bar beside it for the same time (css/agentview.css). */
+/** A prompt its arrows scrolled to: its words glow for the same time (css/agentview.css). */
 const REACHED_CLASS = 'cv-reached';
 
 /** The views the header's view button picks between. */
@@ -826,7 +826,7 @@ function openChanges(tab, target) {
 const foundTimers = new WeakMap();
 
 /**
- * Marks a line the view scrolled to, for a moment: My prompts' outline (FOUND_CLASS) or the arrows' bar (REACHED_CLASS).
+ * Marks a line the view scrolled to, for a moment: My prompts' outline (FOUND_CLASS) or the arrows' glow (REACHED_CLASS).
  * @param {HTMLElement} line
  * @param {string} how the mark's class
  */

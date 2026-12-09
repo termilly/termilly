@@ -72,7 +72,7 @@ for (const view of ['Compact', 'Minimal']) {
   });
 }
 
-step('a prompt\'s arrow scrolls to the prompt before it, with room above, and draws the bar beside it', async () => {
+step('a prompt\'s arrow scrolls to the prompt before it, with room above, and lights it up', async () => {
   const shown = await app.eval(async t => {
     const feed = t.$('.cv-feed');
     feed.scrollTop = feed.scrollHeight;
