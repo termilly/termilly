@@ -46,6 +46,15 @@ test('Settings offers every workspace highlight, and each has its look, Normal n
   for (const mark of SETTING_VALUES.workspaceMark.all) assert.equal(css.includes(`[data-workspace-mark="${mark}"]`), mark !== 'normal', mark);
 });
 
+test('Workspace color has each workspace’s own colour to use, here and on other computers', async () => {
+  for (const [file, row] of [['sidebar.js', 'data-ws='], ['remotepc.js', 'data-pc-workspace=']]) {
+    const source = await readFile(new URL(`${root}js/${file}`, import.meta.url), 'utf8');
+    const rows = source.split('\n').filter(line => line.includes('class="ws-row') && line.includes(row));
+    assert.equal(rows.length, 1, file);
+    assert.match(rows[0], /style="--ws-color:\$\{cssColor\(\w+\.color\)\}"/, file);
+  }
+});
+
 test('the selected workspace’s name has the selected terminal’s size, colour and weight', async () => {
   const sidebar = await readFile(new URL(`${root}css/sidebar.css`, import.meta.url), 'utf8');
   const size = (/** @type {string} */ selector) => sidebar.split(`${selector} {`)[1].split('}')[0].match(/font-size: ([^;]+);/)?.[1];

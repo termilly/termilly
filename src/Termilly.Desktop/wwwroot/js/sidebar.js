@@ -242,7 +242,7 @@ function workspaceHtml(ws, i) {
   const unread = unreadCount(ws);
   const waiting = open ? 0 : waitingIn(ws);
   return `<div class="ws-item" data-ws="${escapeHtml(ws.id)}">
-      <div class="ws-row${active ? ' active' : ''}${open ? ' open' : ''}${unread ? ' unread' : ''}" data-ws="${escapeHtml(ws.id)}" role="button" tabindex="-1"${i < 9 ? ` title="Ctrl+Alt+${i + 1}"` : ''}>
+      <div class="ws-row${active ? ' active' : ''}${open ? ' open' : ''}${unread ? ' unread' : ''}" data-ws="${escapeHtml(ws.id)}" style="--ws-color:${cssColor(ws.color)}" role="button" tabindex="-1"${i < 9 ? ` title="Ctrl+Alt+${i + 1}"` : ''}>
         <button class="ws-chev" data-collapse="${escapeHtml(ws.id)}" title="${open ? 'Hide tabs' : 'Show tabs'}" tabindex="-1">${CHEVRON}</button>
         <span class="ws-dot" style="background:${cssColor(ws.color)}"></span>
         <span class="ws-name">${escapeHtml(ws.name)}</span>${isMarked(workspaceList(ws)) ? markHtml('data-note-ws', ws.id, workspaceHover(ws), ws.tasks) : ''}

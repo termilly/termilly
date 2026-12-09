@@ -201,6 +201,7 @@ public sealed class SettingsMigrationTests : IDisposable
     [Theory]
     [InlineData("""{ }""", SettingValues.WorkspaceMark.Soft)]
     [InlineData("""{ "workspaceMark": "name" }""", SettingValues.WorkspaceMark.Name)]
+    [InlineData("""{ "workspaceMark": "own" }""", SettingValues.WorkspaceMark.Own)]
     [InlineData("""{ "workspaceMark": "normal" }""", SettingValues.WorkspaceMark.Normal)]
     [InlineData("""{ "workspaceMark": "loud" }""", SettingValues.WorkspaceMark.Soft)]
     public void The_open_workspace_has_the_softer_mark_unless_another_is_picked(string saved, string mark)
