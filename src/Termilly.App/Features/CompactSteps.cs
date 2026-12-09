@@ -57,6 +57,9 @@ internal static partial class CompactSteps
     /// <summary>How long between two times; null without either.</summary>
     public static string? Took(DateTimeOffset? from, DateTimeOffset? to) => to - from is { } time ? Took(time.TotalMilliseconds) : null;
 
+    /// <summary>A session file's time in Unix milliseconds; null when it isn't one.</summary>
+    public static long? Millis(string? text) => Time(text)?.ToUnixTimeMilliseconds();
+
     /// <summary>A session file's time; null when it isn't one.</summary>
     public static DateTimeOffset? Time(string? text) =>
         DateTimeOffset.TryParse(text, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var time) ? time : null;

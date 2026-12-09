@@ -89,19 +89,20 @@ internal sealed class CompactClaude : ICompactReader
             return;
         }
         var cwd = root[Fields.Cwd].AsText();
+        var at = CompactSteps.Millis(root[Fields.Timestamp].AsText());
         switch (root[Fields.Type].AsText())
         {
             case Types.Assistant:
-                ReadAssistant(root, key, cwd, log);
+                ReadAssistant(root, key, cwd, at, log);
                 break;
             case Types.User when root[Fields.IsMeta].AsBool() != true && root[Fields.IsCompactSummary].AsBool() != true:
-                ReadUser(root, key, log);
+                ReadUser(root, key, at, log);
                 break;
             case Types.System when root[Fields.Subtype].AsText() == Types.TurnDuration && root[Fields.DurationMs].AsLong() is { } ms:
                 log.Put(new CompactLine(key, CompactKinds.End, "", Detail: CompactText.Duration(ms)));
                 break;
             case Types.System when root[Fields.Subtype].AsText() == Types.LocalCommand && root[Fields.IsMeta].AsBool() != true:
-                ReadCommand(root[Fields.Content].AsText() ?? "", key, log);
+                ReadCommand(root[Fields.Content].AsText() ?? "", key, at, log);
                 break;
         }
     }
@@ -130,7 +131,7 @@ internal sealed class CompactClaude : ICompactReader
     }
 
     /// <summary>Claude's words, thinking and tool calls: a line each.</summary>
-    private void ReadAssistant(JsonObject root, string key, string? cwd, CompactLog log)
+    private void ReadAssistant(JsonObject root, string key, string? cwd, long? at, CompactLog log)
     {
         if (root[Fields.Message]?[Fields.Content] is not JsonArray blocks)
         {
@@ -144,7 +145,7 @@ internal sealed class CompactClaude : ICompactReader
             switch (block[Fields.Type].AsText())
             {
                 case Fields.Text when block[Fields.Text].AsText() is { } text && !string.IsNullOrWhiteSpace(text):
-                    log.Put(CompactText.Words(part, CompactKinds.Reply, text, final));
+                    log.Put(CompactText.Words(part, CompactKinds.Reply, text, final, at));
                     break;
                 case Fields.Thinking when block[Fields.Thinking].AsText() is { } thought && !string.IsNullOrWhiteSpace(thought):
                     log.Put(CompactText.Words(part, CompactKinds.Thinking, thought));
@@ -229,7 +230,7 @@ internal sealed class CompactClaude : ICompactReader
     }
 
     /// <summary>What the user typed (a prompt, or a slash command), a turn they stopped, or tools' results.</summary>
-    private void ReadUser(JsonObject root, string key, CompactLog log)
+    private void ReadUser(JsonObject root, string key, long? at, CompactLog log)
     {
         var content = root[Fields.Message]?[Fields.Content];
         if (content is JsonArray blocks && blocks.OfType<JsonObject>().Any(b => b[Fields.Type].AsText() == Types.ToolResult))
@@ -247,12 +248,12 @@ internal sealed class CompactClaude : ICompactReader
         }
         else if (Prompt(text) is { } prompt && PastedText.Unwrap(prompt) is { Length: > 0 } shown)
         {
-            log.Put(CompactText.Words(key, CompactKinds.Prompt, shown));
+            log.Put(CompactText.Words(key, CompactKinds.Prompt, shown, at: at));
         }
     }
 
     /// <summary>A slash command by its name, or what it printed.</summary>
-    private static void ReadCommand(string text, string key, CompactLog log)
+    private static void ReadCommand(string text, string key, long? at, CompactLog log)
     {
         text = text.Trim();
         // Only a line that is output: a command's arguments may hold the tag too.
@@ -261,12 +262,12 @@ internal sealed class CompactClaude : ICompactReader
         {
             if (CompactSteps.Plain(text[CommandOutputOpen.Length..end]).Trim() is { Length: > 0 } output)
             {
-                log.Put(CompactText.Words(key, CompactKinds.Reply, output));
+                log.Put(CompactText.Words(key, CompactKinds.Reply, output, at: at));
             }
         }
         else if (Prompt(text) is { Length: > 0 } command)
         {
-            log.Put(CompactText.Words(key, CompactKinds.Prompt, command));
+            log.Put(CompactText.Words(key, CompactKinds.Prompt, command, at: at));
         }
     }
 

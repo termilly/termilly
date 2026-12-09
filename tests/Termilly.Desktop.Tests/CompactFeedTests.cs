@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.IO;
 using System.Text;
 using Termilly.Desktop.Features;
@@ -212,6 +213,29 @@ public sealed class CompactFeedTests : IDisposable
             Item("""{"type":"AgentMessage","id":"m2","content":[{"type":"Text","text":"Found it."}],"phase":"final_answer"}"""),
             Item("""{"type":"AgentMessage","id":"m3","content":[{"type":"Text","text":"Older rollout."}]}"""));
         Assert.Equal([(bool?)false, true, null], codex.Select(l => l.Final));
+    }
+
+    [Fact]
+    public void Prompts_and_replies_say_when_they_were_written_and_other_lines_do_not()
+    {
+        const string Asked = "2026-12-09T13:02:14.000Z";
+        const string Answered = "2026-12-09T13:03:01.500Z";
+        static long Ms(string time) => DateTimeOffset.Parse(time, CultureInfo.InvariantCulture).ToUnixTimeMilliseconds();
+        var claude = Lines(new CompactClaude(),
+            User("u1", "\"Fix the link.\"", $",\"timestamp\":\"{Asked}\""),
+            Assistant("a1", """{"type":"thinking","thinking":"Where is it built?"},{"type":"text","text":"Fixed."}""", $",\"timestamp\":\"{Answered}\""),
+            Command("c1", $"\"<command-name>/review</command-name>\""),
+            User("u2", "\"No time in an old file.\""));
+        Assert.Equal(
+            [(CompactKinds.Prompt, (long?)Ms(Asked)), (CompactKinds.Thinking, null), (CompactKinds.Reply, Ms(Answered)), (CompactKinds.Prompt, null), (CompactKinds.Prompt, null)],
+            claude.Select(l => (l.Kind, l.At)));
+
+        var codex = Lines(new CompactCodex(),
+            Item("""{"type":"UserMessage","id":"m1","content":[{"type":"text","text":"Fix the link."}]}"""),
+            Item("""{"type":"CommandExecution","id":"c1","parsed_cmd":[{"type":"unknown","cmd":"npm test"}],"aggregated_output":"ok","exit_code":0}"""),
+            Item("""{"type":"AgentMessage","id":"m2","content":[{"type":"Text","text":"Fixed."}]}"""));
+        var at = Ms("2026-11-13T18:11:37.093Z");
+        Assert.Equal([(CompactKinds.Prompt, (long?)at), (CompactKinds.Tool, null), (CompactKinds.Reply, at)], codex.Select(l => (l.Kind, l.At)));
     }
 
     /// <summary>No timer: the tests tick the feed themselves, so a timer's tick can't race theirs.</summary>

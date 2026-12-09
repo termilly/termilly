@@ -9,7 +9,9 @@ globalThis.window = /** @type {any} */ ({ addEventListener() {}, external: { rec
 globalThis.document = /** @type {any} */ ({ documentElement: { dataset: {} }, addEventListener() {}, querySelector: () => null, querySelectorAll: () => [] });
 globalThis.localStorage = /** @type {any} */ ({ getItem: () => null, setItem() {} });
 globalThis.addEventListener = () => {};
-const { foldLines, turnChanges, wordsHtml, linesHtml } = await import('../../src/Termilly.Desktop/wwwroot/js/compactlines.js');
+const { foldLines, turnChanges, wordsHtml, linesHtml: drawLines } = await import('../../src/Termilly.Desktop/wwwroot/js/compactlines.js');
+/** The lines without each prompt's buttons to the prompts around it, which only their own test looks at. */
+const linesHtml = (/** @type {Parameters<typeof drawLines>} */ ...args) => drawLines(...args).replace(/<span class="cv-gotos">.*?<\/span>/g, '');
 
 const tool = (key, verb, text, detail, extra = {}) => ({ key, kind: 'tool', verb, text, detail, failed: false, done: true, ...extra });
 
@@ -155,4 +157,27 @@ test('words too long to send whole say so, with the way to the terminal; whole o
   ]);
   assert.equal(html.match(/Only the start is shown/g)?.length, 1);
   assert.ok(html.includes('cv-reply">The start</div><div class="cv-note">Only the start is shown. <button class="link-btn cv-open-terminal">Open terminal</button> for the rest.</div>'));
+});
+
+test('prompts and replies show when they were written; their words stay as they were; other lines and old files show none', () => {
+  const at = Date.UTC(2026, 11, 9, 13, 2, 14);
+  const html = linesHtml([
+    { key: 'p', kind: 'prompt', text: 'Fix it', failed: false, done: true, at },
+    { key: 't', kind: 'thinking', text: 'Hmm', failed: false, done: true, at },
+    { key: 'r', kind: 'reply', text: 'Fixed.', failed: false, done: true, at },
+    { key: 'q', kind: 'prompt', text: 'Old file', failed: false, done: true },
+  ]);
+  const times = [...html.matchAll(/<time class="cv-time" datetime="([^"]+)" data-time="([^"]+)" title="[^"]+"><\/time>/g)];
+  assert.deepEqual(times.map(m => m[1]), [new Date(at).toISOString(), new Date(at).toISOString()]);
+  assert.ok(times.every(m => /\d/.test(m[2])));
+  // The time is drawn from its attribute, so finding, copying and jumping to a prompt see only its words.
+  const words = html.replace(/<[^>]+>/g, '');
+  assert.equal(words, 'Fix itHmmFixed.Old file');
+});
+
+test('each prompt has buttons to the prompt before and after it; the first has none before, the last none after', () => {
+  const prompt = (key, text) => ({ key, kind: 'prompt', text, failed: false, done: true });
+  const html = drawLines([prompt('a', 'One'), tool('1', 'Read', 'a.cs', '2 lines'), prompt('b', 'Two'), prompt('c', 'Three')]);
+  const buttons = [...html.matchAll(/<button class="cv-goto" data-goto="(-1|1)"[^>]*?( disabled)?>/g)].map(m => `${m[1]}${m[2] ? ' off' : ''}`);
+  assert.deepEqual(buttons, ['-1 off', '1', '-1', '1', '-1', '1 off']);
 });

@@ -29,9 +29,10 @@ internal static partial class FromPage
 /// the plan as <see cref="Body"/>, for the view's card. A reply says with <see cref="Final"/> whether the agent marked it
 /// its answer (true) or words on the way (false; Claude Code went on to a tool, Codex called it commentary); null when
 /// the file doesn't say. <see cref="Cut"/> is true when the words were too long to send whole: only their start is here.
-/// A tool's <see cref="Step"/> is what's under its line: what it printed or changed, and how long it took.
+/// A tool's <see cref="Step"/> is what's under its line: what it printed or changed, and how long it took. A prompt or a reply
+/// says <see cref="At"/> when it was written (Unix milliseconds), when the file says.
 /// </summary>
-internal sealed record CompactLine(string Key, string Kind, string Text, string? Verb = null, string? Detail = null, bool Failed = false, bool Done = true, IReadOnlyList<CompactQuestion>? Questions = null, string? Body = null, bool? Final = null, bool? Cut = null, CompactStep? Step = null);
+internal sealed record CompactLine(string Key, string Kind, string Text, string? Verb = null, string? Detail = null, bool Failed = false, bool Done = true, IReadOnlyList<CompactQuestion>? Questions = null, string? Body = null, bool? Final = null, bool? Cut = null, CompactStep? Step = null, long? At = null);
 
 /// <summary>
 /// What's under a tool's line. <see cref="Output"/> is the end of what a command printed, plain text; <see cref="Diff"/> what an

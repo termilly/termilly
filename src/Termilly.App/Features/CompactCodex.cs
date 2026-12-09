@@ -106,7 +106,7 @@ internal sealed class CompactCodex : ICompactReader
         switch (payload[Fields.Type].AsText())
         {
             case Types.ItemCompleted when payload[Fields.Item] is JsonObject item && item[Fields.Id].AsText() is { } id:
-                ReadItem(item, id, log);
+                ReadItem(item, id, CompactSteps.Millis(root[Fields.Timestamp].AsText()), log);
                 break;
             case Types.TaskComplete when payload[Fields.TurnId].AsText() is { } turn:
                 var ms = payload[Fields.DurationMs].AsLong();
@@ -130,15 +130,15 @@ internal sealed class CompactCodex : ICompactReader
         return false;
     }
 
-    private void ReadItem(JsonObject item, string id, CompactLog log)
+    private void ReadItem(JsonObject item, string id, long? at, CompactLog log)
     {
         switch (item[Fields.Type].AsText())
         {
             case Types.UserMessage:
-                Words(log, id, CompactKinds.Prompt, CompactJson.Texts(item[Fields.Content]));
+                Words(log, id, CompactKinds.Prompt, CompactJson.Texts(item[Fields.Content]), at: at);
                 break;
             case Types.AgentMessage:
-                Words(log, id, CompactKinds.Reply, CompactJson.Texts(item[Fields.Content]), IsFinal(item[Fields.Phase].AsText()));
+                Words(log, id, CompactKinds.Reply, CompactJson.Texts(item[Fields.Content]), IsFinal(item[Fields.Phase].AsText()), at);
                 break;
             case Types.Reasoning:
                 Words(log, id, CompactKinds.Thinking, string.Join("\n", (item[Fields.SummaryText] as JsonArray)?.Select(s => s.AsText()).OfType<string>() ?? []));
@@ -161,11 +161,11 @@ internal sealed class CompactCodex : ICompactReader
         }
     }
 
-    private static void Words(CompactLog log, string id, string kind, string text, bool? final = null)
+    private static void Words(CompactLog log, string id, string kind, string text, bool? final = null, long? at = null)
     {
         if (!string.IsNullOrWhiteSpace(text))
         {
-            log.Put(CompactText.Words(id, kind, text, final));
+            log.Put(CompactText.Words(id, kind, text, final, at));
         }
     }
 

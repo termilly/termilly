@@ -3,9 +3,10 @@
 // words, its thinking as one dim line, a line per tool with what came of it, and a footer when the turn ends with how
 // long it took and what it changed. Reads in a row fold into one line ("+2 files"). The minimal view keeps only the
 // prompts and the final answers; the detailed one shows what's under each step too (compactsteps.js). The chapters style
-// folds the steps beside the words they followed (compactchapters.js). Pure: lines in, HTML out.
+// folds the steps beside the words they followed (compactchapters.js). A prompt and a reply show when they were written,
+// and a prompt has buttons to the user's prompt before and after it (compact.js scrolls). Pure: lines in, HTML out.
 
-import { escapeHtml } from './ui.js';
+import { escapeHtml, ICONS } from './ui.js';
 import { findWebLinks } from './webaddress.js';
 import { COMPACT_KIND, COMPACT_VERB, SETTING_VALUES } from './constants.js';
 import { underOf, resultOf, toggleAttrs, TOGGLE } from './compactsteps.js';
@@ -17,6 +18,11 @@ import { chaptersHtml } from './compactchapters.js';
 const { agentView, agentStyle } = SETTING_VALUES;
 /** A patch's counts as the host writes them: "+9 -2", "+4", "-3". */
 const CHANGES = /^(?:\+(\d+))?\s*(?:-(\d+))?$/;
+/** A prompt's buttons to the user's prompt before (-1) and after (1) it, which compact.js scrolls to. */
+export const GOTO = Object.freeze({ selector: '.cv-goto', before: -1, after: 1 });
+/** Which of the prompts a prompt is: the first has no prompt before it, the last none after. */
+/** @typedef {{ first: boolean, last: boolean }} PromptPlace */
+
 /** A tool line's state, its class. */
 const STATE = Object.freeze({ running: 'running', failed: 'failed', worked: 'worked' });
 /**
@@ -232,16 +238,39 @@ const cutHtml = line => (line.cut
   : '');
 
 /**
+ * When a prompt or a reply was written, as its hour and minute, with the whole date on hover; nothing when the file
+ * didn't say. The time is drawn from its attribute (css/agentview.css), so finding, copying and jumping to a line see
+ * only its words.
+ * @param {CompactLine} line
+ */
+function timeHtml(line) {
+  if (line.at == null) return '';
+  const when = new Date(line.at);
+  const shown = when.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+  const whole = when.toLocaleString(undefined, { dateStyle: 'full', timeStyle: 'medium' });
+  return `<time class="cv-time" datetime="${when.toISOString()}" data-time="${escapeHtml(shown)}" title="${escapeHtml(whole)}"></time>`;
+}
+
+/**
+ * A prompt's buttons to the prompt before and after it, shown while the prompt is hovered.
+ * @param {PromptPlace} place
+ */
+const gotoHtml = place => `<span class="cv-gotos">`
+  + `<button class="cv-goto" data-goto="${GOTO.before}" title="Previous prompt"${place.first ? ' disabled' : ''}>${ICONS.chevronUp}</button>`
+  + `<button class="cv-goto" data-goto="${GOTO.after}" title="Next prompt"${place.last ? ' disabled' : ''}>${ICONS.chevronDown}</button></span>`;
+
+/**
  * One line as HTML.
  * @param {CompactLine & { more?: number }} line
  * @param {CompactLine[]} turn the lines of its turn before it, for a footer, which sums them up
  * @param {LineLinks} links
  * @param {How} how
+ * @param {PromptPlace} place where a prompt is among the prompts
  */
-function lineHtml(line, turn, links, how) {
+function lineHtml(line, turn, links, how, place) {
   switch (line.kind) {
-    case COMPACT_KIND.prompt: return `<div class="cv-prompt">${linkedHtml(line.text, links.paths(line), { plainClick: links.plainClick })}</div>${cutHtml(line)}`;
-    case COMPACT_KIND.reply: return `<div class="cv-reply">${wordsHtml(line.text, links.paths(line), links.plainClick)}</div>${cutHtml(line)}`;
+    case COMPACT_KIND.prompt: return `<div class="cv-prompt">${linkedHtml(line.text, links.paths(line), { plainClick: links.plainClick })}${timeHtml(line)}${gotoHtml(place)}</div>${cutHtml(line)}`;
+    case COMPACT_KIND.reply: return `<div class="cv-reply">${wordsHtml(line.text, links.paths(line), links.plainClick)}${timeHtml(line)}</div>${cutHtml(line)}`;
     case COMPACT_KIND.thinking: return `<div class="cv-thinking" title="${escapeHtml(line.text)}">${escapeHtml(line.text.split('\n')[0])}</div>`;
     case COMPACT_KIND.tool: return toolHtml(line, links, how);
     case COMPACT_KIND.end: return endHtml(line, turn);
@@ -310,12 +339,14 @@ function answerOf(turn, ending) {
 export function linesHtml(lines, links = NO_LINKS, how = {}) {
   const turns = turnsOf(foldLines(lines));
   const minimal = how.amount === agentView.minimal;
+  const firstPrompt = turns.findIndex(turn => turn[0].kind === COMPACT_KIND.prompt);
   return turns.map((turn, i) => {
     const newest = i === turns.length - 1;
+    const place = { first: i === firstPrompt, last: newest };
     const here = { ...how, live: !!how.live && newest };
     const shown = minimal ? new Set(finalOf(turn, here.live)) : null;
     const drawn = turn.flatMap((line, at) => (!shown || shown.has(line)
-      ? [{ line, state: stateOf(line), html: lineHtml(line, line.kind === COMPACT_KIND.end ? turn.slice(0, at) : [], links, here) }]
+      ? [{ line, state: stateOf(line), html: lineHtml(line, line.kind === COMPACT_KIND.end ? turn.slice(0, at) : [], links, here, place) }]
       : []));
     return how.style === agentStyle.chapters && !minimal ? chaptersHtml(drawn, here, newest) : drawn.map(d => d.html).join('');
   }).join('');

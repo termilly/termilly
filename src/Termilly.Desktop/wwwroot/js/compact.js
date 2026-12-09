@@ -19,7 +19,7 @@ import { elapsedText } from './compactsteps.js';
 import { agentInput, fontStack, isTerminalReply } from './terminals.js';
 import { beforeEnter } from './api.js';
 import { showsInput } from './together.js';
-import { linesHtml, OPEN_TERMINAL } from './compactlines.js';
+import { linesHtml, OPEN_TERMINAL, GOTO } from './compactlines.js';
 import { lineLinks, clickLink, wireCtrl } from './compactlinks.js';
 import { readMenu, questionMenu, cardHtml, menuKey, stillAsks, keyedByWhatShows, PROMPT_START } from './compactcard.js';
 import { wireInput } from './compactinput.js';
@@ -66,6 +66,8 @@ const SHOWN_CLASS = 'compact-on';
 /** The prompt box. */
 /** The feed: the lines, and the card for a question. */
 const FEED = '.cv-feed';
+/** The user's prompts in the feed. */
+const PROMPT = '.cv-prompt';
 /** A card's button that shows all its question says. */
 const PREVIEW = '.cv-preview-btn';
 /** The classes of a card's buttons that show the terminal and the preview. */
@@ -469,6 +471,7 @@ function build(tab) {
     const target = /** @type {Element} */ (e.target);
     if (clickLink(tab, e)) return;
     if (target.closest?.(OPEN_TERMINAL)) setView(tab, VIEW.full);
+    goToPrompt(target);
     toggle(tab, target);
     const choice = /** @type {HTMLElement | null} */ (target.closest?.(CHOICE));
     const card = /** @type {HTMLElement | null} */ (target.closest?.(CARD));
@@ -784,9 +787,39 @@ export function revealInView(tab, text, nth) {
     return revealInView(tab, text, nth);
   }
   hit.scrollIntoView({ block: 'center' });
-  hit.classList.add(FOUND_CLASS);
-  setTimeout(() => hit.classList.remove(FOUND_CLASS), FOUND_MS);
+  markFound(hit);
   return true;
+}
+
+/** The timers that take each marked line's mark away. */
+/** @type {WeakMap<HTMLElement, ReturnType<typeof setTimeout>>} */
+const foundTimers = new WeakMap();
+
+/**
+ * Marks a line the view scrolled to, for a moment.
+ * @param {HTMLElement} line
+ */
+function markFound(line) {
+  // A line marked again keeps its mark for the whole time from then.
+  clearTimeout(foundTimers.get(line));
+  line.classList.add(FOUND_CLASS);
+  foundTimers.set(line, setTimeout(() => line.classList.remove(FOUND_CLASS), FOUND_MS));
+}
+
+/**
+ * Scrolls to the user's prompt before or after the one whose button (GOTO) was clicked, and marks it; any other click
+ * does nothing.
+ * @param {Element} target what was clicked
+ */
+function goToPrompt(target) {
+  const button = /** @type {HTMLButtonElement | null} */ (target.closest?.(GOTO.selector));
+  const feed = button?.closest(FEED);
+  if (!button || !feed) return;
+  const prompts = [.../** @type {NodeListOf<HTMLElement>} */ (feed.querySelectorAll(PROMPT))];
+  const to = prompts[prompts.indexOf(/** @type {HTMLElement} */ (button.closest(PROMPT))) + Number(button.dataset.goto)];
+  if (!to) return;
+  to.scrollIntoView({ block: 'start', behavior: 'smooth' });
+  markFound(to);
 }
 
 /** The parts of a card that scroll on their own: the card itself (in a short feed), its question and what it's about. */
