@@ -254,6 +254,13 @@ public sealed class PhoneTests : IDisposable
         Assert.Equal(isPrivate, PhoneServer.IsPrivate(IPAddress.Parse(address)));
 
     [Theory]
+    [InlineData("DESKTOP-1", "desktop-1.local")]
+    [InlineData("Anas-iMac.local", "anas-imac.local")] // a Mac's name has it already
+    [InlineData("anas-imac.lan", "anas-imac.local")] // a name with the router's domain
+    public void The_name_on_the_local_network_is_the_computers_with_one_local(string hostName, string name) =>
+        Assert.Equal(name, PhoneServer.NetworkName(hostName));
+
+    [Theory]
     [InlineData("192.168.0.5", "195.82.43.128,192.168.0.5")] // a private one first
     [InlineData("195.82.43.128", "127.0.0.1,169.254.10.1,195.82.43.128")] // a cloud machine's public one
     [InlineData("11.0.0.4", "::1,11.0.0.4")] // a cloud network on any subnet
