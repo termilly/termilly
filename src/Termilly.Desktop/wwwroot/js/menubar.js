@@ -35,13 +35,13 @@ function keysNow() {
 /**
  * Starts running the menu bar's commands, and on macOS telling the host what can be done.
  * @param {(id: string, keysIn: KeysIn) => unknown} runKeyCommand runs a shortcut by its id (keyCommands)
- * @param {Record<string, () => unknown>} textSize the text size's commands by id: their keys aren't in the keymap
+ * @param {Record<string, (keysIn: KeysIn) => unknown>} textSize the text size's commands by id: their keys aren't in the keymap
  */
 export function initMenuBar(runKeyCommand, textSize) {
   onHost(HOST.menuCommand, ({ id }) => {
     if (!(/** @type {readonly string[]} */ (MENU_COMMAND.all)).includes(id)) return;
-    if (Object.hasOwn(textSize, id)) return void textSize[id]();
     const keysIn = keysNow();
+    if (Object.hasOwn(textSize, id)) return void textSize[id](keysIn);
     if (id === MENU_COMMAND.selectAllText) return selectAllFrom(keysIn);
     if (SPLITS.includes(id) && !canSplitFrom(keysIn)) return;
     runKeyCommand(id, keysIn);

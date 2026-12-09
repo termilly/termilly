@@ -165,9 +165,9 @@ const RUNS = {
   git: () => ['openGit', front],
   schedules: () => ['toggleSchedules'],
   settings: () => ['settings'],
-  fontLarger: () => ['fontLarger'],
-  fontSmaller: () => ['fontSmaller'],
-  fontReset: () => ['fontReset'],
+  fontLarger: () => ['fontLarger', document.activeElement],
+  fontSmaller: () => ['fontSmaller', document.activeElement],
+  fontReset: () => ['fontReset', document.activeElement],
   selectAllText: () => ['select front', ...IN_SIGHT],
 };
 const { closeTerminal, renameTerminal, splitRight, splitDown, selectAllText } = MENU_COMMAND;

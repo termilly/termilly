@@ -70,10 +70,13 @@ internal sealed record TerminalSettings
     /// <summary>The status bar takes the colour of what the agent is doing (working, needs you, error).</summary>
     public bool StatusStateColor { get; init; }
 
+    /// <summary>A text size as it's kept: whole pixels, within the range.</summary>
+    public static double AllowedFontSize(double size) => Math.Clamp(Math.Round(size), MinFontSize, MaxFontSize);
+
     public TerminalSettings Normalize() => this with
     {
         FontFamily = string.IsNullOrWhiteSpace(FontFamily) ? DefaultFont : FontFamily.Trim(),
-        FontSize = Math.Clamp(Math.Round(FontSize), MinFontSize, MaxFontSize),
+        FontSize = AllowedFontSize(FontSize),
         CursorStyle = SettingChecks.OneOf(CursorStyle, SettingValues.CursorStyle.All, SettingValues.CursorStyle.Default),
         LineHeight = Math.Clamp(Math.Round(LineHeight, LineHeightDigits), MinLineHeight, MaxLineHeight),
         Scrollback = Math.Clamp(Scrollback, MinScrollback, MaxScrollback),
@@ -529,11 +532,17 @@ internal sealed record AgentSettings
     public string OpenIn { get; init; } = SettingValues.AgentView.Default;
     /// <summary>How the Termilly view draws an agent's steps.</summary>
     public string ViewStyle { get; init; } = SettingValues.AgentStyle.Default;
+    /// <summary>The Termilly view's font (js/agentfont.js); null: the terminals'.</summary>
+    public string? Font { get; init; }
+    /// <summary>The Termilly view's text size in pixels; null: the terminals'.</summary>
+    public double? FontSize { get; init; }
 
     public AgentSettings Normalize() => this with
     {
         OpenIn = SettingChecks.OneOf(OpenIn, SettingValues.AgentView.All, SettingValues.AgentView.Default),
         ViewStyle = SettingChecks.OneOf(ViewStyle, SettingValues.AgentStyle.All, SettingValues.AgentStyle.Default),
+        Font = SettingChecks.Trimmed(Font),
+        FontSize = FontSize is { } size ? TerminalSettings.AllowedFontSize(size) : null,
         AskView = SettingChecks.OneOf(AskView, SettingValues.AskView.All, SettingValues.AskView.Default),
         TaskView = SettingChecks.OneOf(TaskView, SettingValues.TaskView.All, SettingValues.TaskView.Default),
         Limit = SettingChecks.OneOf(Limit, SettingValues.AgentLimit.All, SettingValues.AgentLimit.Default),

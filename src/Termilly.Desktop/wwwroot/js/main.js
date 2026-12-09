@@ -59,6 +59,7 @@ import { toggleClips, initClips } from './clipboard.js';
 import { chordOf, commandOf, keyHint, KEY_ID } from './keymap.js';
 import { keyCommands, terminalInSight } from './keycommands.js';
 import { initMenuBar } from './menubar.js';
+import { stepTextSize, resetTextSize } from './textsize.js';
 import { openNewWorktree } from './worktree.js';
 import { openChangedFiles } from './changes.js';
 import { openSnippetsWindow, initSnippetsWindow } from './snippetswindow.js';
@@ -106,7 +107,7 @@ import { closeByHand } from './closeterminal.js';
 import { TAG_BUTTON } from './tabmenu.js';
 import { openTagPicker } from './tagpicker.js';
 import { keysHtml } from './ui.js';
-import { updateSettings, DEFAULT_FONT_SIZE, DEFAULT_ZOOM, MIN_ZOOM, MAX_ZOOM, ZOOM_STEP } from './preferences.js';
+import { updateSettings, DEFAULT_ZOOM, MIN_ZOOM, MAX_ZOOM, ZOOM_STEP } from './preferences.js';
 import { openNewWorkspace } from './newworkspace.js';
 import { remoteGit } from './remotehost.js';
 import { AGENT_KIND, AGENT_STATE, MENU_COMMAND, SETTING_VALUES, WINDOW_ACTION } from './constants.js';
@@ -119,6 +120,7 @@ import { outputArrived } from './reprint.js';
 import { byId, find, targetOf, WORKSPACE_ID, TITLEBAR_ID } from './dom.js';
 import { loadBackdropInfo } from './backgrounds.js';
 
+/** @typedef {import('./keycommands.js').KeysIn} KeysIn */
 /** @typedef {import('./protocol.js').Host_agent_1} Host_agent_1 */
 
 /** The choices of the settings used here (C#'s SettingValues). */
@@ -199,9 +201,9 @@ const commands = {
   nextPrompt: () => jumpToPrompt(focusedTab(), 1),
   copyLastOutput: () => copyLastOutput(focusedTab()),
   recentlyClosed: () => openPalette({ filter: PALETTE_VIEW.closed }),
-  fontLarger: () => updateSettings(GROUPS.terminal, { fontSize: state.settings.terminal.fontSize + 1 }),
-  fontSmaller: () => updateSettings(GROUPS.terminal, { fontSize: state.settings.terminal.fontSize - 1 }),
-  fontReset: () => updateSettings(GROUPS.terminal, { fontSize: DEFAULT_FONT_SIZE }),
+  fontLarger: (keysIn = /** @type {KeysIn} */ (document)) => stepTextSize(1, keysIn),
+  fontSmaller: (keysIn = /** @type {KeysIn} */ (document)) => stepTextSize(-1, keysIn),
+  fontReset: (keysIn = /** @type {KeysIn} */ (document)) => resetTextSize(keysIn),
   // The whole app, text, icons and terminals together (its host zooms every window).
   zoomIn: () => zoomBy(ZOOM_STEP),
   zoomOut: () => zoomBy(-ZOOM_STEP),
@@ -272,9 +274,9 @@ setCommands(() => [
   { label: 'Settings', keywords: 'preferences options font theme privacy history security', hint: keyHint(KEY_ID.settings), run: () => setTimeout(toggleSettings) },
   { label: 'Switch light / dark theme', keywords: 'appearance colour color mode', run: commands.toggleTheme },
   ...[{ id: theme.system, name: 'System', like: '' }, ...allThemes()].map(t => ({ label: `Theme: ${t.name}`, keywords: `appearance colour color look palette ${t.like ?? ''}`, run: () => updateSettings(GROUPS.interface, { theme: t.id }) })),
-  { label: 'Bigger text', keywords: 'font zoom in', hint: keysHtml('Ctrl +'), run: commands.fontLarger },
-  { label: 'Smaller text', keywords: 'font zoom out', hint: keysHtml('Ctrl -'), run: commands.fontSmaller },
-  { label: 'Reset text size', keywords: 'font zoom', hint: keysHtml('Ctrl 0'), run: commands.fontReset },
+  { label: 'Bigger text', keywords: 'font zoom in', hint: keysHtml('Ctrl +'), run: () => commands.fontLarger() },
+  { label: 'Smaller text', keywords: 'font zoom out', hint: keysHtml('Ctrl -'), run: () => commands.fontSmaller() },
+  { label: 'Reset text size', keywords: 'font zoom', hint: keysHtml('Ctrl 0'), run: () => commands.fontReset() },
   { label: 'Zoom in (app and terminals)', keywords: 'zoom bigger scale ui app font', hint: keysHtml('Ctrl Shift +'), run: commands.zoomIn },
   { label: 'Zoom out (app and terminals)', keywords: 'zoom smaller scale ui app font', hint: keysHtml('Ctrl Shift -'), run: commands.zoomOut },
   { label: 'Reset zoom', keywords: 'zoom scale ui app', hint: keysHtml('Ctrl Shift 0'), run: commands.zoomReset },
@@ -363,9 +365,9 @@ function runShortcut(e) {
   else if (ctrlShift && PLUS_KEYS.includes(e.code)) commands.zoomIn();
   else if (ctrlShift && MINUS_KEYS.includes(e.code)) commands.zoomOut();
   else if (ctrlShift && ZERO_KEYS.includes(e.code)) commands.zoomReset();
-  else if (ctrl && PLUS_KEYS.includes(e.code)) commands.fontLarger();
-  else if (ctrl && MINUS_KEYS.includes(e.code)) commands.fontSmaller();
-  else if (ctrl && ZERO_KEYS.includes(e.code)) commands.fontReset();
+  else if (ctrl && PLUS_KEYS.includes(e.code)) commands.fontLarger(e.target);
+  else if (ctrl && MINUS_KEYS.includes(e.code)) commands.fontSmaller(e.target);
+  else if (ctrl && ZERO_KEYS.includes(e.code)) commands.fontReset(e.target);
   else if (ctrl && e.code === 'Comma') commands.settings();
   // Last, so Termilly’s own keys win (Settings › Actions refuses them anyway).
   else if (runActionShortcut(e)) { /* done */ }
@@ -404,7 +406,7 @@ byId(WORKSPACE_ID).addEventListener('wheel', e => {
   if (!e.ctrlKey || /** @type {HTMLElement} */ (e.target).closest?.('.notepad-panel')) return; // the Notepad sizes its own text
   e.preventDefault();
   e.stopPropagation(); // keep xterm from also scrolling
-  if (e.deltaY < 0) commands.fontLarger(); else commands.fontSmaller();
+  if (e.deltaY < 0) commands.fontLarger(e.target); else commands.fontSmaller(e.target);
 }, { passive: false, capture: true });
 
 // ---- Window chrome (forwarded to the host) ----

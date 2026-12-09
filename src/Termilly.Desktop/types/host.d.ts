@@ -317,6 +317,10 @@ interface AgentSettings {
   openIn: string;
   /** How the Termilly view draws an agent's steps. */
   viewStyle: string;
+  /** The Termilly view's font (js/agentfont.js); null: the terminals'. */
+  font: string | null;
+  /** The Termilly view's text size in pixels; null: the terminals'. */
+  fontSize: number | null;
 }
 
 /** The change preview (Changes/, js/preview.js): where it opens, what it compares, and how it shows a change. */

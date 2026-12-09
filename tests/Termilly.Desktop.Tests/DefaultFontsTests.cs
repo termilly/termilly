@@ -43,4 +43,24 @@ public sealed class DefaultFontsTests : IDisposable
         var settings = SettingsFile.Load(path);
         Assert.Equal((null, "Consolas", 14.0), (settings.Interface.Font, settings.Terminal.FontFamily, settings.Terminal.FontSize));
     }
+
+    [Fact]
+    public void Agents_follow_the_terminals_until_a_font_is_picked()
+    {
+        var agents = SettingsFile.Load(Path.Combine(_dir, "settings.json")).Agents;
+        Assert.Equal((null, null), (agents.Font, agents.FontSize));
+    }
+
+    [Theory]
+    [InlineData(" Geist ", 15.4, "Geist", 15.0)]
+    [InlineData(" ", 100.0, null, TerminalSettings.MaxFontSize)]
+    [InlineData(null, 1.0, null, TerminalSettings.MinFontSize)]
+    [InlineData(null, null, null, null)]
+    public void The_agents_font_is_checked_and_kept(string? font, double? size, string? keptFont, double? keptSize)
+    {
+        var path = Path.Combine(_dir, "settings.json");
+        SettingsFile.Save(new AppSettings { Agents = new AgentSettings { Font = font, FontSize = size }.Normalize() }, path);
+        var agents = SettingsFile.Load(path).Agents;
+        Assert.Equal((keptFont, keptSize), (agents.Font, agents.FontSize));
+    }
 }
