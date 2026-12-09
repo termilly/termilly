@@ -87,8 +87,23 @@ const pill = (field, icon, value, hint, title) => `<label class="tm-pill${field 
  * The page's bar for a new run.
  * @param {Workspace} ws
  */
-export const startTopHtml = ws => `<div class="tm-bar-row"><span class="title-icon">${TEAM_ICON}</span><input class="files-title tm-caption" data-tm-field="${FIELD.caption}" value="${escapeHtml(form.caption)}" placeholder="New team run" aria-label="Run name" title="What the run is called in the sidebar" spellcheck="false">
+export const startTopHtml = ws => `<div class="tm-bar-row"><span class="title-icon">${TEAM_ICON}</span><input class="files-title tm-caption" data-tm-field="${FIELD.caption}" data-draft="${form.draft}" value="${escapeHtml(form.caption)}" placeholder="New team run" aria-label="Run name" title="What the run is called in the sidebar" spellcheck="false">
   <span class="tm-meta"><span class="tm-keep"><i class="tm-ws-dot" style="background:${cssColor(ws.color)}"></i>${escapeHtml(ws.name)}</span></span></div>`;
+
+/**
+ * Draws the page's bar for a new run; for the same draft its caption field stays as it is, so a redraw (a GitHub answer
+ * coming in) never takes it from under the caret.
+ * @param {HTMLElement} top
+ * @param {Workspace} ws
+ */
+export function drawStartTop(top, ws) {
+  const caption = /** @type {HTMLInputElement | null} */ (top.querySelector('.tm-caption'));
+  if (caption?.dataset.draft !== String(form.draft)) {
+    top.innerHTML = startTopHtml(ws);
+    return;
+  }
+  if (caption !== caption.ownerDocument.activeElement) caption.value = form.caption;
+}
 
 /**
  * What the Add menu's To do task and GitHub issue open in its place: the search and the list of the kind added.

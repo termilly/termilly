@@ -317,6 +317,18 @@ public sealed partial class TeamEngineTests
         Assert.StartsWith($"team/{name.Replace(' ', '-').ToLowerInvariant()}-", run.TeamBranch);
     }
 
+    [Theory]
+    [InlineData("  Login fix ", "Login fix")]
+    [InlineData("", "Prevent expired sessions from redirecting")]
+    public void A_caption_names_the_run_and_its_branch_else_the_goal_does(string caption, string name)
+    {
+        var run = _engine.Start(new RunStart(BuiltInTeams.FullId, "Prevent expired sessions from redirecting.\nAnd test it", "D:/repo", "", "", Show: false, null, Caption: caption));
+
+        Assert.Equal(name, run.Name);
+        Assert.StartsWith($"team/{name.Replace(' ', '-').ToLowerInvariant()}-", run.TeamBranch);
+        Assert.Equal("Prevent expired sessions from redirecting.\nAnd test it", run.Goal);
+    }
+
     [Fact]
     public void A_run_starts_with_only_the_Orchestrator_hidden_in_the_repository()
     {

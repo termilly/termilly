@@ -12,7 +12,7 @@ import { detach, closeWindow, focusWindow, isDetached, setWindowTitle } from './
 import { loadTeams, runById, workspaceOfRun } from './teamstate.js';
 import { drawRun, clickRun, keepDraft, pickFinish, runTopHtml, PAGE_ACT } from './teamrun.js';
 import { RUN_STATE } from './constants.js';
-import { drawStart, clickStart, inputStart, drawPickList, startTopHtml, dropFilesStart, addFrom, reopenGoal, openStart as fillStart } from './teamstart.js';
+import { drawStart, clickStart, inputStart, drawPickList, drawStartTop, dropFilesStart, addFrom, reopenGoal, openStart as fillStart } from './teamstart.js';
 import { openPickList } from './teamstartpick.js';
 import { showMenu, SIDE } from './popups.js';
 import { showMember } from './teamterminals.js';
@@ -72,7 +72,7 @@ function render(changed = false) {
   // A form being typed in isn't drawn again under the caret when a run elsewhere changes.
   const typing = main.ownerDocument.activeElement;
   if (changed && main.querySelector('.tm-start') && (main.contains(typing) || top.contains(typing))) return;
-  top.innerHTML = startTopHtml(/** @type {Workspace} */ (ws));
+  drawStartTop(top, /** @type {Workspace} */ (ws));
   drawStart(main, /** @type {Workspace} */ (ws));
   setWindowTitle(WINDOW_KEY, START_TITLE);
 }

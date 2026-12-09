@@ -79,10 +79,11 @@ internal static partial class FromPage
     /// <param name="Files">Markdown files whose text is added to the goal when it starts.</param>
     /// <param name="Check">Null where there's no field for it: the one you typed for the repository, if you did.</param>
     /// <param name="KeepCheck">You typed or cleared the check yourself: the next run in the repository starts with it.</param>
+    /// <param name="Caption">What you called the run on the start page: its name, in place of the goal's first line.</param>
     internal sealed record TeamStart(
         string RequestId = "", string TeamId = "", string Goal = "", string Folder = "", string BaseBranch = "", string? Check = null, bool Show = false,
         string? TodoTask = null, string? TodoOwner = null, string? Workspace = null, IReadOnlyList<string>? AlsoTasks = null,
-        string? TodoTitle = null, IReadOnlyList<string?>? Files = null, bool KeepCheck = false) : IPageMessage
+        string? TodoTitle = null, IReadOnlyList<string?>? Files = null, bool KeepCheck = false, string? Caption = null) : IPageMessage
     {
         public static string Type => "team:start";
     }

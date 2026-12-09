@@ -2,7 +2,7 @@
 // What a new team run's start form keeps while the page redraws (js/teamstart.js): the workspace it's for, what was typed
 // and picked.
 
-import { state, lastFolderOf, emit, EVENTS } from './store.js';
+import { state, lastFolderOf, on, emit, EVENTS } from './store.js';
 import { repoOf } from './gitstatus.js';
 
 /** Where a run's work comes from: To do tasks and issues are picked on the page, files and a saved goal come in prefilled. */
@@ -81,6 +81,7 @@ export function openStart(wsId, prefill) {
   for (const issue of fill.issues ?? []) form.issues.set(issue.number, issue);
   form.files = [...(fill.files ?? [])];
   form.lines.clear();
+  emit(EVENTS.teamPage); // its row in the sidebar takes the new words
 }
 
 /** What the form holds now, as plain values. */
@@ -107,8 +108,14 @@ export const draftWorkspace = () => form.ws;
 export function discardDraft(wsId) {
   if (form.ws !== wsId) return;
   form.ws = '';
+  form.draft++; // a Start still waiting on GitHub for it starts nothing (teamstartrun.js)
   emit(EVENTS.teamPage);
 }
+
+// A draft's workspace closed: the draft goes with it.
+on(EVENTS.workspaces, () => {
+  if (form.ws && !state.workspaces.some(w => w.id === form.ws)) discardDraft(form.ws);
+});
 
 /** The repository the picked folder is in, for its issues: its root when it's been looked at, else the folder. */
 export const issueRoot = () => repoOf(form.folder.trim())?.root ?? form.folder.trim();

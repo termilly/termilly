@@ -193,6 +193,7 @@ test("a caption names the run and its To do task; the goal stays the run's words
 
   const [body] = startBody();
   assert.equal(body.todoTitle, 'Speed pass');
+  assert.equal(body.caption, 'Speed pass');
   assert.equal(body.goal, 'Make it fast\nand measure it');
   assert.equal(ws.tasks.find(t => t.id === body.todoTask).text, 'Speed pass');
 });
@@ -550,6 +551,37 @@ test('with no saved goal the Saved goal entry says so', () => {
   press(actOf('add'));
   itemNamed('Saved goal').action();
   assert.deepEqual(menuOf().map(e => [e.label, e.disabled]), [['No saved goals', true]]);
+});
+
+test('a draft put away, or its workspace closed, while Start waits on GitHub starts nothing', async () => {
+  for (const away of [() => discardDraft(ws.id), () => { state.workspaces = []; emit(EVENTS.workspaces); }]) {
+    freshForm();
+    ws.tasks = ws.tasks.filter(t => t.id !== 'k3');
+    press(sourceOf('issues'));
+    await settle();
+    press(rowOf('issues', '7'));
+    const tasks = ws.tasks.length;
+    held = [];
+    press(actOf('start'));
+    await settle();
+    away();
+    release();
+    await settle();
+    assert.equal(startBody().length, 0);
+    assert.equal(ws.tasks.length, tasks, 'no To do task was made for it');
+    assert.doesNotMatch(runRowsHtml(ws), /run-row new/);
+  }
+});
+
+test("a saved goal opened over a named draft renames its row in the sidebar at once", () => {
+  freshForm();
+  typed('caption', 'Old name');
+  let told = 0;
+  on(EVENTS.teamPage, () => { told++; });
+  openStart(ws.id, { saved: { goal: 'Saved words here today' } });
+  assert.ok(told > 0, 'the sidebar was told');
+  state.teamPage = { start: ws.id };
+  assert.match(runRowsHtml(ws), /<span class="name">Saved words here<\/span>/);
 });
 
 test('a Markdown answer that comes after the form moved to another workspace is not added there', async () => {

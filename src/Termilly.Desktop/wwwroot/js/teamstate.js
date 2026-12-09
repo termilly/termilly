@@ -230,8 +230,8 @@ onHost(HOST.teamDone, answered);
 /**
  * Starts a run; resolves with its id, or rejects with why not.
  * @param {{ teamId: string, goal: string, folder: string, workspace: string | null, baseBranch?: string, check?: string, keepCheck?: boolean, show?: boolean,
- *   todoTask?: string | null, todoOwner?: string | null, todoTitle?: string, alsoTasks?: string[] }} start alsoTasks: the other To do
- *   tasks picked for it; todoTitle: todoTask's title, shown word for word on the run's page;
+ *   todoTask?: string | null, todoOwner?: string | null, todoTitle?: string, alsoTasks?: string[], caption?: string }} start alsoTasks: the other To do
+ *   tasks picked for it; todoTitle: todoTask's title, shown word for word on the run's page; caption: what you called it, its name;
  *   check: left out where there's no field for it (the host takes the one typed for the repository); keepCheck: you typed or cleared it yourself
  */
 export const startRun = start => request(requestId => send(PAGE.teamStart, { requestId, baseBranch: '', show: false, ...start }));

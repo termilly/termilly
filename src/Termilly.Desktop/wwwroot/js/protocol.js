@@ -639,7 +639,7 @@ export const HOST = Object.freeze({
 /** @typedef {{ requestId?: string, folder?: string }} Page_teamCheckAsk */
 /** @typedef {{ pane?: string }} Page_teamMemberClosed */
 /** @typedef {{ run?: string, member?: string, pane?: string, launch?: string }} Page_teamMemberOpened */
-/** @typedef {{ requestId?: string, teamId?: string, goal?: string, folder?: string, baseBranch?: string, check?: string|null, show?: boolean, todoTask?: string|null, todoOwner?: string|null, workspace?: string|null, alsoTasks?: Array<string>|null, todoTitle?: string|null, files?: Array<string|null>|null, keepCheck?: boolean }} Page_teamStart */
+/** @typedef {{ requestId?: string, teamId?: string, goal?: string, folder?: string, baseBranch?: string, check?: string|null, show?: boolean, todoTask?: string|null, todoOwner?: string|null, workspace?: string|null, alsoTasks?: Array<string>|null, todoTitle?: string|null, files?: Array<string|null>|null, keepCheck?: boolean, caption?: string|null }} Page_teamStart */
 /** @typedef {{ id?: string, requestId?: string }} Page_teamsDelete */
 /** @typedef {{  }} Page_teamsLoad */
 /** @typedef {{ team?: any|null, requestId?: string }} Page_teamsSave */

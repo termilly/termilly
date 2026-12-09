@@ -11,7 +11,7 @@ namespace Termilly.Desktop.Teams;
 /// <param name="Files">Markdown files whose text is added to the goal when the run starts.</param>
 internal sealed record RunStart(
     string TeamId, string Goal, string Folder, string BaseBranch, string Check, bool Show, RunTodo? Todo, bool AskPlan = false,
-    string? Workspace = null, IReadOnlyList<string>? Also = null, string Title = "", IReadOnlyList<string?>? Files = null)
+    string? Workspace = null, IReadOnlyList<string>? Also = null, string Title = "", IReadOnlyList<string?>? Files = null, string Caption = "")
 {
     /// <summary>Every To do task the run takes: the one its plan shows in, then the others.</summary>
     public IReadOnlyList<string> TodoTasks => [.. Todo is { } home ? new[] { home.Task } : [], .. Also ?? []];
@@ -86,7 +86,8 @@ internal sealed partial class TeamEngine(
     private TeamRun StartReserved(RunStart start, TeamDefinition team)
     {
         var baseBranch = start.BaseBranch.Length > 0 ? start.BaseBranch : git.CurrentBranch(start.Folder) ?? throw new TeamRuleException("The folder isn't a git repository.");
-        var name = NameOf(TeamGoal.Subject(start.Goal, start.Files, files));
+        // What you called it on the start page, else what the goal (or its first file) is about.
+        var name = NameOf(start.Caption.Trim().Length > 0 ? start.Caption : TeamGoal.Subject(start.Goal, start.Files, files));
         var id = Guid.NewGuid().ToString("N")[..8];
         var teamBranch = $"{TeamBranchPrefix}{Worktrees.BranchName(name).ToLowerInvariant()}-{id[..4]}";
         var run = new TeamRun
