@@ -156,7 +156,7 @@ button.sb-item:hover, button.sb-item.open { background: var(--hover); color: var
 .cv-working i { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 3px var(--accent-fill); animation: cv-pulse 1.4s infinite; }
 /* The prompt box and the status bar under it are one floor: no box, one hairline over it, and how the agent is
    doing as a line along its top in that state's colour (the bar's own tint is off while the view shows). */
-.cv-composer { position: relative; flex: none; display: flex; flex-wrap: wrap; align-items: flex-end; gap: 4px 8px; padding: 14px 10px 6px 16px; border-top: 1px solid var(--border); container-type: inline-size; }
+.cv-composer { position: relative; flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 16px 10px 8px 16px; border-top: 1px solid var(--border); container-type: inline-size; }
 .cv-composer::before { position: absolute; top: -1px; right: 0; left: 0; height: 2px; background: var(--cv-state, transparent); content: ""; }
 .pane.compact-on:has(> .pane-statusbar[data-state="working"]) .cv-composer { --cv-state: var(--accent); }
 .pane.compact-on:has(> .pane-statusbar[data-state="working"]) .cv-composer::before { animation: cv-pulse 1.4s infinite; }
@@ -164,8 +164,8 @@ button.sb-item:hover, button.sb-item.open { background: var(--hover); color: var
 .pane.compact-on:has(> .pane-statusbar[data-state="failed"]) .cv-composer { --cv-state: var(--danger); }
 /* Not while the drawer shows the live terminal. Over the see-through themes' header tint too (backgrounds.css). */
 .pane.compact-on:not(:has(.compact-view.drawer)) > .pane-statusbar:not([hidden]) { padding-left: 10px; border-top: 0; background: none; }
-/* Two lines high, so it reads as the place to write. */
-.cv-input { flex: 1; min-width: 0; min-height: 3em; max-height: 160px; padding: 2px 0; border: 0; outline: 0; resize: none; background: none; color: var(--text); font: 1em/1.5 var(--cv-font); }
+/* Two and a half lines high, so it reads as the place to write; Send and the hints sit on its middle. */
+.cv-input { flex: 1; min-width: 0; min-height: 3.75em; max-height: 160px; padding: 2px 0; border: 0; outline: 0; resize: none; background: none; color: var(--text); font: 1em/1.5 var(--cv-font); }
 .cv-input:disabled { color: var(--faint); }
 /* A round arrow, lit once there's something to send (the box shows its placeholder while it's empty); a stop square
    while the agent works and nothing is typed (js/compactcomposer.js). */
