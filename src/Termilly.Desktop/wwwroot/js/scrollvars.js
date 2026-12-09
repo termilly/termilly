@@ -1,5 +1,5 @@
 // The terminal's scrollbar colours as page variables, so views drawn over a terminal (the compact view) scroll with
-// the same thumb as xterm draws in the Full view.
+// the same thumb as xterm draws in the Native view.
 
 /** The page variables, named once for terminals.js and statusbar.css. */
 export const SCROLL_VAR = Object.freeze({

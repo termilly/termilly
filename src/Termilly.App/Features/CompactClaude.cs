@@ -44,6 +44,8 @@ internal sealed class CompactClaude : ICompactReader
         public const string Assistant = "assistant";
         public const string System = "system";
         public const string TurnDuration = "turn_duration";
+        /// <summary>A slash command the user ran, or what it printed (newer Claude Code writes these as system lines).</summary>
+        public const string LocalCommand = "local_command";
         public const string ToolUse = "tool_use";
         public const string ToolResult = "tool_result";
         /// <summary>A stop reason that says the message goes on (to its tool calls, or a server tool's pause).</summary>
@@ -55,9 +57,12 @@ internal sealed class CompactClaude : ICompactReader
     /// <summary>A slash command the user typed is written as tags; its name is in this one.</summary>
     private const string CommandNameOpen = "<command-name>";
     private const string CommandNameClose = "</command-name>";
+    /// <summary>What a slash command printed is written inside this tag.</summary>
+    private const string CommandOutputOpen = "<local-command-stdout>";
+    private const string CommandOutputClose = "</local-command-stdout>";
 
     /// <summary>Lines worth parsing say one of these; the rest (requests, snapshots, settings) are passed over unread.</summary>
-    private static readonly byte[][] Wanted = ["\"type\":\"user\""u8.ToArray(), "\"type\":\"assistant\""u8.ToArray(), "\"turn_duration\""u8.ToArray()];
+    private static readonly byte[][] Wanted = ["\"type\":\"user\""u8.ToArray(), "\"type\":\"assistant\""u8.ToArray(), "\"turn_duration\""u8.ToArray(), "\"local_command\""u8.ToArray()];
 
     /// <summary>A plan's text is cut to this for the card (the terminal and the plan's file have it all).</summary>
     private const int MaxPlan = 20000;
@@ -94,6 +99,9 @@ internal sealed class CompactClaude : ICompactReader
                 break;
             case Types.System when root[Fields.Subtype].AsText() == Types.TurnDuration && root[Fields.DurationMs].AsLong() is { } ms:
                 log.Put(new CompactLine(key, CompactKinds.End, "", Detail: CompactText.Duration(ms)));
+                break;
+            case Types.System when root[Fields.Subtype].AsText() == Types.LocalCommand && root[Fields.IsMeta].AsBool() != true:
+                ReadCommand(root[Fields.Content].AsText() ?? "", key, log);
                 break;
         }
     }
@@ -240,6 +248,24 @@ internal sealed class CompactClaude : ICompactReader
         else if (Prompt(text) is { } prompt && PastedText.Unwrap(prompt) is { Length: > 0 } shown)
         {
             log.Put(CompactText.Words(key, CompactKinds.Prompt, shown));
+        }
+    }
+
+    /// <summary>A slash command by its name, or what it printed.</summary>
+    private static void ReadCommand(string text, string key, CompactLog log)
+    {
+        var start = text.IndexOf(CommandOutputOpen, StringComparison.Ordinal);
+        var end = text.LastIndexOf(CommandOutputClose, StringComparison.Ordinal);
+        if (start >= 0 && end > start)
+        {
+            if (CompactSteps.Plain(text[(start + CommandOutputOpen.Length)..end]).Trim() is { Length: > 0 } output)
+            {
+                log.Put(CompactText.Words(key, CompactKinds.Reply, output));
+            }
+        }
+        else if (Prompt(text.Trim()) is { Length: > 0 } command)
+        {
+            log.Put(CompactText.Words(key, CompactKinds.Prompt, command));
         }
     }
 

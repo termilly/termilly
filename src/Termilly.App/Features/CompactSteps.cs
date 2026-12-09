@@ -70,7 +70,7 @@ internal static partial class CompactSteps
         }
         var raw = output.Length > MaxRaw ? output[^MaxRaw..] : output;
         // A line drawn over itself (a progress bar) reads as it ended.
-        var lines = Escapes().Replace(raw, "").TrimEnd().Split('\n').Select(l => l.TrimEnd('\r')).Select(l => l[(l.LastIndexOf('\r') + 1)..]).ToList();
+        var lines = Plain(raw).TrimEnd().Split('\n').Select(l => l.TrimEnd('\r')).Select(l => l[(l.LastIndexOf('\r') + 1)..]).ToList();
         var first = Math.Max(0, lines.Count - MaxOutputLines);
         var text = string.Join('\n', lines.Skip(first)).Trim('\n');
         var cut = first > 0 || raw.Length < output.Length;
@@ -79,6 +79,9 @@ internal static partial class CompactSteps
 
     /// <summary>A text cut at its start, from its first whole line (a single long line stays as it's cut).</summary>
     private static string FromNextLine(string text) => text.IndexOf('\n') is var at and >= 0 ? text[(at + 1)..] : text;
+
+    /// <summary>A text without its colours, cursor moves, titles and links.</summary>
+    public static string Plain(string text) => Escapes().Replace(text, "");
 
     /// <summary>Colours and cursor moves (CSI), and titles and links (OSC).</summary>
     [GeneratedRegex(@"\x1b\[[0-?]*[ -/]*[@-~]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)|\x1b[@-Z\\^_=>78]")]

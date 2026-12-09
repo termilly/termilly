@@ -239,7 +239,7 @@ const canTake = tab => !tab.exited && !!runningAgent(tab) && !isStarting(tab) &&
   && Date.now() - Math.max(compactOf(tab).keys?.enteredAt ?? 0, compactOf(tab).sentAt ?? 0) >= ENTER_SETTLE_MS;
 
 /**
- * Follows the keys typed into the terminal from its start, Full view or not: the prompt box gets them exactly.
+ * Follows the keys typed into the terminal from its start, Native view or not: the prompt box gets them exactly.
  * @param {Tab} tab
  */
 function followTerminalKeys(tab) {
@@ -325,7 +325,7 @@ const sessionOf = tab => tab.agent?.session ?? tab.start?.resumeSession ?? null;
  * @param {Tab} tab
  */
 function onScreen(tab) {
-  // Noted in the Full view too, so a list the agent shows later isn't taken for one as it starts.
+  // Noted in the Native view too, so a list the agent shows later isn't taken for one as it starts.
   noteStarted(tab);
   if (!isCompact(tab)) return;
   const c = compactOf(tab);

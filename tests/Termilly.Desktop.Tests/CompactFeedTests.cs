@@ -107,6 +107,20 @@ public sealed class CompactFeedTests : IDisposable
     }
 
     [Fact]
+    public void Slash_commands_written_as_system_lines_show_with_their_output()
+    {
+        var lines = Lines(new CompactClaude(),
+            Command("c1", "\"<command-name>/status</command-name>\\n            <command-message>status</command-message>\\n            <command-args></command-args>\""),
+            Command("c2", "\"<local-command-stdout>\\u001b[1mSettings\\u001b[22m dialog dismissed</local-command-stdout>\""),
+            Command("c3", "\"<local-command-stdout></local-command-stdout>\""));
+
+        Assert.Equal([(CompactKinds.Prompt, "/status"), (CompactKinds.Reply, "Settings dialog dismissed")], lines.Select(l => (l.Kind, l.Text)));
+    }
+
+    private static string Command(string uuid, string content) =>
+        $$"""{"type":"system","subtype":"local_command","content":{{content}},"uuid":"{{uuid}}","cwd":"{{Cwd}}","isMeta":false}""";
+
+    [Fact]
     public void A_prompt_that_is_only_pasted_text_shows()
     {
         var lines = Lines(new CompactClaude(),

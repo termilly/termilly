@@ -1,6 +1,6 @@
 // A real Claude Code's permission prompt for a long command, answered from a Preview: the choice clicked there reaches
 // the agent, as the notification center's Allow does: from the Compact card's Preview, and from the notification
-// center's in the Full view. A Preview opened while Claude Code still draws its menu shows only some of its choices;
+// center's in the Native view. A Preview opened while Claude Code still draws its menu shows only some of its choices;
 // one picked there still answers. (Auto mode's countdown, which ticks in the prompt while the Preview is open, is in
 // tests/js/compactcard.test.mjs: it can't be made to show on purpose.) Runs only with
 // E2E_REAL_AGENTS=1, on a machine where Claude Code is logged in (the harness copies the login into the test's home).
@@ -113,8 +113,8 @@ step('a choice clicked in the Compact card\'s Preview reaches the agent', async 
   await yesFromPreview(STEPS.compact, async () => '.cv-card .cv-preview-btn');
 });
 
-step('in the Full view, a choice clicked in the notification center\'s Preview reaches the agent', async () => {
-  await pickView('Full');
+step('in the Native view, a choice clicked in the notification center\'s Preview reaches the agent', async () => {
+  await pickView('Native');
   await yesFromPreview(STEPS.full, notificationCenterPreview);
 });
 

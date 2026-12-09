@@ -1,6 +1,6 @@
 // @ts-check
 // How much of an agent shows in its terminal, and how: the Termilly view (js/compact.js) in three amounts, Minimal, Compact
-// and Detailed, or Full, the agent's own screen. The view is each terminal's, picked in its title bar; the style the Termilly
+// and Detailed, or Native, the agent's own screen. The view is each terminal's, picked in its title bar; the style the Termilly
 // view is drawn in (css/agentview.css) and the view new terminals open in are Settings › Terminal › Agents'.
 
 import { state, isRemote } from './store.js';
@@ -20,7 +20,7 @@ export const VIEWS = Object.freeze([
   { view: agentView.minimal, label: 'Minimal', icon: ICONS.viewMinimal, title: 'Your prompts and the final answers' },
   { view: agentView.compact, label: 'Compact', icon: ICONS.viewCompact, title: 'A line per step' },
   { view: agentView.detailed, label: 'Detailed', icon: ICONS.viewDetailed, title: 'Each step with what it printed or changed' },
-  { view: agentView.full, label: 'Full', icon: ICONS.viewFull, title: 'The agent’s own screen' },
+  { view: agentView.full, label: 'Native', icon: ICONS.viewFull, title: 'The agent’s own screen' },
 ]);
 
 /**

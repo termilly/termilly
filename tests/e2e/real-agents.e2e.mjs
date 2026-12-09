@@ -1,5 +1,5 @@
 // The real agents (#100), short and cheap: Claude Code on its cheapest model, with prompts that ask for a few words. What
-// fakes can't show: its reply drawn whole, after a resize too, the same in Full, Compact and Minimal, the prompt box
+// fakes can't show: its reply drawn whole, after a resize too, the same in Native, Compact and Minimal, the prompt box
 // keeping its text across them, and a background task it starts shown and stopped. Runs only with E2E_REAL_AGENTS=1, on
 // a machine where Claude Code is logged in (the harness copies the login into the test's home): before each release.
 // Run with: E2E_REAL_AGENTS=1 npm run e2e -- tests/e2e/real-agents.e2e.mjs (on Linux, under Xvfb).
@@ -140,7 +140,7 @@ step('the prompt box keeps its text across the views, and nothing is sent', asyn
     input.value = draft;
     input.dispatchEvent(new Event('input'));
   }, DRAFT);
-  await pickView('Full');
+  await pickView('Native');
   await until(async () => (await screen()).some(line => line.includes(DRAFT)), { description: "in the agent's input line" });
   await pickView('Compact');
   await until(async () => (await app.eval(t => /** @type {HTMLTextAreaElement} */ (t.$('.cv-input')).value)) === DRAFT, { description: 'back in the box' });
@@ -149,7 +149,7 @@ step('the prompt box keeps its text across the views, and nothing is sent', asyn
     input.value = '';
     input.dispatchEvent(new Event('input'));
   });
-  await pickView('Full');
+  await pickView('Native');
 });
 
 step('a background task it starts shows, and Stop ends its process', async () => {

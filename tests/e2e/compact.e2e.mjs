@@ -34,7 +34,7 @@ async function waitOnQuestion(app) {
   await until(() => app.eval(t => !t.$('.compact-view').classList.contains('drawer')), 'the card without the drawer');
 }
 
-/** Types into the terminal, as keys pressed in its Full view, and waits for its screen to show what. */
+/** Types into the terminal, as keys pressed in its Native view, and waits for its screen to show what. */
 async function typeInTerminal(app, keys, shows) {
   await app.eval(async (t, keys) => {
     const { state } = await t.import('store.js');
@@ -205,7 +205,7 @@ test('Send from the prompt box never shows the terminal under it while Codex tak
   assert.equal(await app.eval(() => globalThis.drawerOpened), 0);
 }, { ready: '.cv-input:not([readonly])', prompt: { input: '› ', picks: [], echoMs: 30, takeMs: 300 } }));
 
-/** A Codex input line with a footer under it, and a prompt typed in it in the Full view before the view switches. */
+/** A Codex input line with a footer under it, and a prompt typed in it in the Native view before the view switches. */
 const typedOptions = { ready: '.cv-input:not([readonly])', typed: 'fix the tests', prompt: { input: '› ', picks: [], footer: ['', '  100% context left'] } };
 
 test('a prompt typed in the terminal and not sent moves into the prompt box as the Compact view comes on', () => scenario('compact-typed', ['', '  >_ OpenAI Codex', ''], async app => {
@@ -217,14 +217,14 @@ test('a prompt typed in the terminal and not sent moves into the prompt box as t
   assert.equal((await events(app)).some(e => e.event === 'prompt'), false, 'nothing was sent');
 }, typedOptions));
 
-test("the prompt box's text goes back into the terminal as the Full view comes on, and into the box again after", () => scenario('compact-typed-back', ['', '  >_ OpenAI Codex', ''], async app => {
+test("the prompt box's text goes back into the terminal as the Native view comes on, and into the box again after", () => scenario('compact-typed-back', ['', '  >_ OpenAI Codex', ''], async app => {
   await inputLineShows(app, '› ');
   await app.eval(t => {
     const input = t.$('.cv-input');
     input.value = 'fix the tests now';
     input.dispatchEvent(new globalThis.Event('input'));
   });
-  await pickView(app, 'Full');
+  await pickView(app, 'Native');
   await inputLineShows(app, '› fix the tests now');
   assert.equal(await app.eval(t => t.$('.cv-input').value), '', 'the box gave it away');
   await pickView(app, 'Compact');
@@ -234,7 +234,7 @@ test("the prompt box's text goes back into the terminal as the Full view comes o
 }, typedOptions));
 
 test('the next prompt typed right after an Enter still moves into the box when the Compact view comes on at once', () => scenario('compact-typed-after-enter', ['', '  >_ OpenAI Codex', ''], async app => {
-  await pickView(app, 'Full');
+  await pickView(app, 'Native');
   await inputLineShows(app, '› ');
   await typeInTerminal(app, 'first', '› first');
   await typeInTerminal(app, '\r', '› ');
@@ -344,7 +344,7 @@ test('the prompt box takes its height again when its pane gets narrower or wider
 
 test('a prompt box hidden while its pane got narrower fits its text when its view shows again', () => scenario('compact-box-hidden', approval, async app => {
   const wide = await fillBox(app);
-  await pickView(app, 'Full');
+  await pickView(app, 'Native');
   await app.waitFor('.compact-view', { gone: true });
   await narrowTerminals(app, '60%');
   // Back in the minimal view (the compact one's twin): the box there is the same one.
@@ -397,7 +397,7 @@ test('a right-click on selected text in the Compact and Minimal views shows the 
   assert.deepEqual(await rightClickMenu(app, '.cv-question', { select: true }), compact);
 
   // The terminal's own menu for the same selected text is the same menu.
-  await pickView(app, 'Full');
+  await pickView(app, 'Native');
   await app.waitFor('.compact-view', { gone: true });
   assert.equal(await selectInTerminal(app, question), question);
   assert.deepEqual(await rightClickMenu(app, '.ws-layer.active .pane .xterm'), compact);
