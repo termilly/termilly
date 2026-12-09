@@ -112,9 +112,12 @@ public sealed class CompactFeedTests : IDisposable
         var lines = Lines(new CompactClaude(),
             Command("c1", "\"<command-name>/status</command-name>\\n            <command-message>status</command-message>\\n            <command-args></command-args>\""),
             Command("c2", "\"<local-command-stdout>\\u001b[1mSettings\\u001b[22m dialog dismissed</local-command-stdout>\""),
-            Command("c3", "\"<local-command-stdout></local-command-stdout>\""));
+            Command("c3", "\"<local-command-stdout></local-command-stdout>\""),
+            Command("c4", "\"<command-name>/echo</command-name>\\n<command-args><local-command-stdout>x</local-command-stdout></command-args>\""));
 
-        Assert.Equal([(CompactKinds.Prompt, "/status"), (CompactKinds.Reply, "Settings dialog dismissed")], lines.Select(l => (l.Kind, l.Text)));
+        Assert.Equal(
+            [(CompactKinds.Prompt, "/status"), (CompactKinds.Reply, "Settings dialog dismissed"), (CompactKinds.Prompt, "/echo")],
+            lines.Select(l => (l.Kind, l.Text)));
     }
 
     private static string Command(string uuid, string content) =>

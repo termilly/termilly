@@ -254,16 +254,17 @@ internal sealed class CompactClaude : ICompactReader
     /// <summary>A slash command by its name, or what it printed.</summary>
     private static void ReadCommand(string text, string key, CompactLog log)
     {
-        var start = text.IndexOf(CommandOutputOpen, StringComparison.Ordinal);
+        text = text.Trim();
+        // Only a line that is output: a command's arguments may hold the tag too.
         var end = text.LastIndexOf(CommandOutputClose, StringComparison.Ordinal);
-        if (start >= 0 && end > start)
+        if (text.StartsWith(CommandOutputOpen, StringComparison.Ordinal) && end >= CommandOutputOpen.Length)
         {
-            if (CompactSteps.Plain(text[(start + CommandOutputOpen.Length)..end]).Trim() is { Length: > 0 } output)
+            if (CompactSteps.Plain(text[CommandOutputOpen.Length..end]).Trim() is { Length: > 0 } output)
             {
                 log.Put(CompactText.Words(key, CompactKinds.Reply, output));
             }
         }
-        else if (Prompt(text.Trim()) is { Length: > 0 } command)
+        else if (Prompt(text) is { Length: > 0 } command)
         {
             log.Put(CompactText.Words(key, CompactKinds.Prompt, command));
         }
