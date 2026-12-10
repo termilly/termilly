@@ -1,7 +1,7 @@
 // @ts-check
 // Small markup helpers shared by the header, sidebar and search.
 
-import { BADGES, PROFILE_SOURCES, state, tagColor, profileOf, runningAgent, sourceOf } from './store.js';
+import { BADGES, PROFILE_SOURCES, state, tagColor, profileOf, runningAgent, sourceOf, isSsh } from './store.js';
 import { DAY_MS, WEEK_DAYS } from './util.js';
 import { BADGE_PICTURES, BADGE_VECTORS } from './badgeicons.js';
 import { agentKind } from './agentkinds.js';
@@ -97,12 +97,13 @@ export const ltrPath = path => `‎${path ?? ''}‎`;
  * @param {{ icon?: string } | null | undefined} profile
  * @param {string} [extraClass]
  * @param {string} [title] its tooltip
+ * @param {string} [corner] a small mark on its corner
  */
-export function badgeHtml(profile, extraClass = BADGE_SIZE.small, title) {
+export function badgeHtml(profile, extraClass = BADGE_SIZE.small, title, corner = '') {
   const icon = profile?.icon ?? '';
   const picture = badgeMarkHtml(icon, extraClass)
     || `<span class="badge-text">${escapeHtml(/** @type {Record<string, string>} */ (BADGES)[icon] ?? '>_')}</span>`;
-  return `<span class="badge ${extraClass}" data-icon="${escapeHtml(icon)}"${title ? ` title="${escapeHtml(title)}"` : ''}>${picture}</span>`;
+  return `<span class="badge ${extraClass}" data-icon="${escapeHtml(icon)}"${title ? ` title="${escapeHtml(title)}"` : ''}>${picture}${corner}</span>`;
 }
 
 /** The pixels of a badge picture: a full one, and one at half strength (HALF_TONE). */
@@ -155,6 +156,9 @@ const VECTOR_PX = Object.freeze({ small: 14, large: 18 });
 const vectorPicture = (vector, px) => `<svg class="badge-mark" viewBox="${vector.viewBox}" width="${px}" height="${px}">`
   + `<path fill="currentColor" fill-rule="evenodd" stroke="none" d="${vector.path}"/></svg>`;
 
+/** The key on an agent's badge when the agent runs at the other end of an SSH connection: a 13 by 9 tag, pixel by pixel. */
+const OVER_SSH_MARK = '<span class="badge-corner"><svg viewBox="0 0 13 9" shape-rendering="crispEdges"><rect x="2" y="2" width="1" height="1"/><rect x="3" y="2" width="1" height="1"/><rect x="4" y="2" width="1" height="1"/><rect x="5" y="2" width="1" height="1"/><rect x="2" y="3" width="1" height="1"/><rect x="5" y="3" width="1" height="1"/><rect x="6" y="3" width="1" height="1"/><rect x="7" y="3" width="1" height="1"/><rect x="8" y="3" width="1" height="1"/><rect x="9" y="3" width="1" height="1"/><rect x="10" y="3" width="1" height="1"/><rect x="2" y="4" width="1" height="1"/><rect x="5" y="4" width="1" height="1"/><rect x="7" y="4" width="1" height="1"/><rect x="9" y="4" width="1" height="1"/><rect x="2" y="5" width="1" height="1"/><rect x="3" y="5" width="1" height="1"/><rect x="4" y="5" width="1" height="1"/><rect x="5" y="5" width="1" height="1"/></svg></span>';
+
 /**
  * A terminal's badge: its shell's, or the agent's while one runs in it, whatever terminal it started in (back to the
  * shell's when it exits). Another computer's terminal shows what that computer says runs in it.
@@ -166,7 +170,9 @@ export function tabBadgeHtml(tab, extraClass = BADGE_SIZE.small) {
   const agent = runningAgent(tab);
   if (!agent) return badgeHtml(profileOf(tab), extraClass);
   const { icon, name } = agentKind(agent);
-  return badgeHtml({ icon }, extraClass, `${name} is running here`);
+  return isSsh(tab)
+    ? badgeHtml({ icon }, extraClass, `${name} is running over SSH`, OVER_SSH_MARK)
+    : badgeHtml({ icon }, extraClass, `${name} is running here`);
 }
 
 /**

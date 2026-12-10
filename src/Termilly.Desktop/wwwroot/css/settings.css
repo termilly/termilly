@@ -291,9 +291,14 @@ body.workspaceless .crumb { visibility: hidden; }
 
 /* ---- Session profiles ---- */
 
-.badge[data-icon="ssh"] { --tint: #76e3ea; }
+:root { --ssh-tint: #76e3ea; }
+:root[data-theme="light"] { --ssh-tint: #1b7c83; }
+.badge[data-icon="ssh"] { --tint: var(--ssh-tint); }
 .badge[data-icon="custom"] { --tint: #b4a7ff; }
-:root[data-theme="light"] .badge[data-icon="ssh"] { --tint: #1b7c83; }
+/* An agent that runs over SSH: a key tag on its badge's corner (js/ui.js OVER_SSH_MARK). */
+.badge:has(> .badge-corner) { position: relative; }
+.badge-corner { position: absolute; right: -4px; bottom: -3px; display: grid; width: 13px; height: 9px; border-radius: 3px; background: var(--ssh-tint); color: var(--bg); }
+.badge .badge-corner svg { width: 13px; height: 9px; fill: currentColor; stroke: none; }
 :root[data-theme="light"] .badge[data-icon="custom"] { --tint: #6d5cf0; }
 
 /* New-terminal menu: a heading per group, and a scroll once many hosts are found. */
