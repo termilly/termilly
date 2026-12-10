@@ -73,10 +73,12 @@
 /* The Snippets window itself, in the Git window's look: Commands and Prompts as tabs with their counts, the bar that
    picks where to look, rows with where each is kept, and a flat editor (one edged box, plain rows under it). */
 .sn-tabs .sn-count { margin-left: 5px; color: var(--faint); font-weight: 400; }
-.sn-side { display: flex; flex-direction: column; width: 360px; flex: none; border-right: 1px solid var(--border); }
-.sn-bar { padding: 0 10px 8px; }
-.sn-places { min-width: 0; overflow: hidden; }
+.sn-side { display: flex; flex-direction: column; width: clamp(220px, 34%, 360px); flex: none; border-right: 1px solid var(--border); }
+.sn-bar { flex-wrap: wrap; padding: 0 10px 8px; }
+/* Wraps rather than hiding a place when the repository's name is long; the name itself is cut short. */
+.sn-places { flex-wrap: wrap; min-width: 0; row-gap: 4px; }
 .sn-places button { white-space: nowrap; }
+.sn-places [data-place="repo"] { max-width: 140px; overflow: hidden; text-overflow: ellipsis; }
 .sn-row { flex-direction: column; align-items: stretch; gap: 2px; height: auto; margin-bottom: 2px; padding: 8px 12px; }
 .gw-list:focus-visible .sn-row.selected, .gw-list:focus .sn-row.selected { box-shadow: inset 0 0 0 1px var(--accent); }
 .sn-row-top { display: flex; gap: 8px; align-items: baseline; min-width: 0; }
@@ -88,8 +90,8 @@
 .sn-empty { padding: 14px 8px; }
 .sn-edit { display: flex; flex: 1; flex-direction: column; min-width: 0; overflow-y: auto; }
 .sn-none { margin: auto; }
-.sn-head { display: flex; flex: none; gap: 16px; align-items: flex-start; padding: 18px 22px 0; }
-.sn-head-text { flex: 1; min-width: 0; }
+.sn-head { display: flex; flex: none; flex-wrap: wrap; gap: 10px 16px; align-items: flex-start; padding: 18px 22px 0; }
+.sn-head-text { flex: 1 1 180px; min-width: 0; }
 .sn-actions { display: flex; flex: none; gap: 6px; align-items: center; }
 .sn-run { display: inline-flex; gap: 6px; align-items: center; }
 .sn-run svg { width: 12px; height: 12px; }
@@ -108,15 +110,19 @@
 .sn-code { margin: 0; padding: 10px 12px; overflow-wrap: anywhere; border-radius: 7px; background: var(--term-bg); color: var(--term-text); font: 12px/1.55 var(--term-font); white-space: pre-wrap; }
 .sn-under { display: flex; gap: 12px; align-items: center; justify-content: space-between; margin-top: -2px; }
 .sn-uses { min-width: 0; color: var(--muted); font-size: 12px; }
+/* A value asked for when it's used, and one Termilly fills in. */
+.sn-var { color: var(--attention); }
 .sn-var.known { color: var(--accent); }
 .sn-under .btn { flex: none; }
 .sn-fields { display: flex; flex-direction: column; margin-top: 12px; }
 .sn-frow { display: flex; gap: 12px; align-items: center; min-height: 40px; }
 .sn-frow[hidden] { display: none; }
 .sn-flabel { flex: 1; color: var(--text); font-size: 12.5px; }
-.sn-frow > .field, .sn-frow > .dropdown { width: 300px; flex: none; font-size: 12.5px; }
+.sn-frow > .field, .sn-frow > .dropdown { width: min(300px, 60%); flex: none; font-size: 12.5px; }
 .sn-hint { color: var(--faint); font-size: 12px; }
 .sn-dim { margin: 0; color: var(--muted); font-size: 12px; }
+/* Add value's menu, over the window when it's laid out over the page. */
+.popover.sn-values-menu { z-index: 3100; }
 .sn-link { padding: 0; color: var(--accent); font-size: inherit; cursor: pointer; }
 .sn-link:hover { text-decoration: underline; }
 /* The run form: why a value Termilly knows couldn't be filled in. */

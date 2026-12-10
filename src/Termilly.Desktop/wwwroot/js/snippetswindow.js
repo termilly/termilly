@@ -657,10 +657,14 @@ searchEl.addEventListener('keydown', e => {
     renderList();
   }
 });
+/** Whether the snippet on screen is in the list as it's shown: a search or a place can hide it, and Enter and Delete
+ * there act only on a row you can see. */
+const selectedShown = () => shown.some(e => e.s.id === selectedId);
+
 listEl.addEventListener('keydown', e => {
   if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); step(e.key === 'ArrowDown' ? 1 : -1); }
-  else if (e.key === 'Enter') { e.preventDefault(); run(); }
-  else if (e.key === 'Delete') { e.preventDefault(); remove(); }
+  else if (e.key === 'Enter') { e.preventDefault(); if (selectedShown()) run(); }
+  else if (e.key === 'Delete') { e.preventDefault(); if (selectedShown()) remove(); }
 });
 
 // Keys in the window stay in it (no app shortcuts, no terminal); Escape closes it, Ctrl+S saves, Ctrl+N makes a

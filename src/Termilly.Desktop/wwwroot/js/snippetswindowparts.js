@@ -131,14 +131,14 @@ export function formHtml(e, repo) {
   const places = [...(repo ? [[`${IN_REPO}${repo.root}`, `This repo (${repo.name})`]] : []), [SNIPPET_SCOPE.global, THIS_COMPUTER]];
   return `${headHtml(`<input class="sn-name" name="${SNIPPET_FIELD.name}" value="${escapeHtml(s.name)}" placeholder="${prompt ? 'Name this prompt' : 'Name this command'}" spellcheck="false" aria-label="Name">`,
     e.isDraft ? 'New, not saved yet' : whereLine(where, repo),
-    `${button(ACTION.cancel, 'Cancel', ' hidden')}${button(ACTION.delete, e.isDraft ? 'Discard' : 'Delete')}${button(ACTION.duplicate, 'Duplicate', e.isDraft ? ' hidden' : '')}${button(ACTION.save, 'Save', ` title="Save (Ctrl+S)"${e.isDraft ? '' : ' hidden'}`)}${runButton}`)}
+    `${button(ACTION.cancel, 'Cancel', ' hidden')}${button(ACTION.duplicate, 'Duplicate', e.isDraft ? ' hidden' : '')}${button(ACTION.delete, e.isDraft ? 'Discard' : 'Delete')}${button(ACTION.save, 'Save', ` title="Save (Ctrl+S)"${e.isDraft ? '' : ' hidden'}`)}${runButton}`)}
     <div class="sn-body">
       <input type="hidden" name="${SNIPPET_FIELD.kind}" value="${kindOf(s)}">
       <textarea class="field snippet-command sn-text${prompt ? ' sn-prose' : ''}" name="${SNIPPET_FIELD.command}" rows="${prompt ? PROMPT_ROWS : COMMAND_ROWS}" spellcheck="false" placeholder="${escapeHtml(prompt ? PROMPT_EXAMPLE : COMMAND_EXAMPLE)}" aria-label="${prompt ? 'Prompt' : 'Command'}">${escapeHtml(s.command)}</textarea>
       <div class="sn-under"><span class="sn-uses" data-uses></span>${button(ACTION.addValue, 'Add value')}</div>
       <div class="sn-fields">
-        ${fieldRow('Description', `<input class="field" name="${SNIPPET_FIELD.description}" value="${escapeHtml(s.description ?? '')}" placeholder="Optional">`)}
-        ${fieldRow('Keep it in', `<select class="field" name="${SNIPPET_FIELD.where}">${places.map(([v, l]) => `<option value="${escapeHtml(v)}"${v === where ? ' selected' : ''}>${escapeHtml(l)}</option>`).join('')}</select>`)}
+        ${fieldRow('Description', `<input class="field" name="${SNIPPET_FIELD.description}" value="${escapeHtml(s.description ?? '')}" placeholder="Optional" aria-label="Description">`)}
+        ${fieldRow('Keep it in', `<select class="field" name="${SNIPPET_FIELD.where}" aria-label="Keep it in">${places.map(([v, l]) => `<option value="${escapeHtml(v)}"${v === where ? ' selected' : ''}>${escapeHtml(l)}</option>`).join('')}</select>`)}
         ${repo ? fieldRow('Only for me', `<span class="sn-hint">Keeps the file out of git</span>${switchHtml(SNIPPET_FIELD.onlyMe, repo.onlyMe, 'Only for me')}`, ' data-only-me') : ''}
         ${fieldRow(prompt ? SEND_NOW_LABEL : 'Press Enter after it', switchHtml(SNIPPET_FIELD.enter, s.enter !== false, prompt ? SEND_NOW_LABEL : 'Press Enter after it'))}
         ${fieldRow('Fill in what Termilly knows', `<span class="sn-hint" data-fill-names></span>${switchHtml(SNIPPET_FIELD.fill, false, 'Fill in what Termilly knows')}`, ' data-fill-row hidden')}
