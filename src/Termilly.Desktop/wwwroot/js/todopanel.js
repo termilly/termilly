@@ -1337,6 +1337,8 @@ export function taskMenuEntries(task, near, alone = false) {
     ...implementItems(tasks, near),
     { label: 'Move to', icon: ICONS.move, hint: many ? String(tasks.length) : '', submenu: () => moveItems(tasks) },
     { label: COPY_LABEL, icon: ICONS.copy, hint: many ? String(tasks.length) : '', action: () => copyOut(tasks.map(taskCopy).join('\n\n'), NAME) },
+    // The id a prompt's {{todo=id}} names a task by (snippetvalues.js).
+    ...(many ? [] : [{ label: 'Copy task id', icon: ICONS.copy, title: `For a prompt's {{todo=${task.id}}}`, action: () => copyOut(task.id, 'Task id') }]),
     SEPARATOR,
     ...(many ? manyIssueItems(tasks) : issueItems(task)),
     SEPARATOR,
