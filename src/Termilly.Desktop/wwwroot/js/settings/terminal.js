@@ -14,6 +14,7 @@ import { shellList, profileActions, profileClick } from './profiles.js';
 import { SETTING_VALUES } from '../constants.js';
 import { VIEWS } from '../agentview.js';
 import { styleChoice } from './agentstyles.js';
+import { workingChoice } from './agentworkingpick.js';
 import { targetOf } from '../dom.js';
 
 /** The choices of the settings used here (C#'s SettingValues). */
@@ -78,7 +79,9 @@ const autocompleteRows = () => row('Suggest commands from history', 'Grey text a
 const agentViewRows = () => row('New agents open in', 'Change it for one terminal in its title bar.', seg('agents.openIn', VIEWS.map(v => [v.view, v.label])),
   { keywords: 'agent claude codex view minimal compact detailed full termilly output' })
   + row('Termilly view style', 'For Minimal, Compact and Full.', styleChoice(),
-    { stack: true, keywords: 'agent claude codex view style margin thread chapters small terminals look output' });
+    { stack: true, keywords: 'agent claude codex view style margin thread chapters small terminals look output' })
+  + row('While an agent works', 'What shows beside "is working" in the Termilly view.', workingChoice(),
+    { stack: true, keywords: 'agent working busy spinner animation dot colon orbit blink logo' });
 
 /** What agents report, what they may do, and how they show. */
 const agentRows = () => row('Agent integration', 'Claude Code and Codex report what they’re doing. New terminals only.', toggle('agents.integration'))

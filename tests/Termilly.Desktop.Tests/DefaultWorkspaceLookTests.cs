@@ -54,6 +54,18 @@ public sealed class DefaultWorkspaceLookTests : IDisposable
     }
 
     [Fact]
+    public void A_new_installation_shows_a_working_agent_by_the_blinking_colon_and_an_older_file_by_the_dot()
+    {
+        Assert.Equal(SettingValues.AgentWorking.Blink, SettingsFile.Load(SettingsPath).Agents.Working);
+
+        File.WriteAllText(SettingsPath, """{ "version": 2, "agents": { "openIn": "compact" } }""");
+        Assert.Equal(SettingValues.AgentWorking.Dot, SettingsFile.Load(SettingsPath).Agents.Working);
+
+        File.WriteAllText(SettingsPath, """{ "version": 2, "agents": { "working": "spin" } }""");
+        Assert.Equal(SettingValues.AgentWorking.Dot, SettingsFile.Load(SettingsPath).Agents.Working);
+    }
+
+    [Fact]
     public void Saved_settings_keep_them_on()
     {
         SettingsFile.Save(new AppSettings { Interface = new() { WorkspaceDots = true, TreeLines = true } }, SettingsPath);

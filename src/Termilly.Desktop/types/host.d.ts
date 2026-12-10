@@ -317,6 +317,8 @@ interface AgentSettings {
   openIn: string;
   /** How the Termilly view draws an agent's steps. */
   viewStyle: string;
+  /** What shows beside "is working" in the Termilly view (js/agentworking.js). */
+  working: string;
   /** The Termilly view's font (js/agentfont.js); null: the terminals'. */
   font: string | null;
   /** The Termilly view's text size in pixels; null: the terminals'. */

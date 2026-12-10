@@ -1,0 +1,16 @@
+/* Termilly's T: beside "is working" in the Termilly view (js/agentworking.js): its frames stacked, each shown in turn
+   for its share of the round with no in-between, so the pixels stay on the grid. */
+.cv-glyph { display: inline-grid; flex: none; place-items: center; color: var(--text-strong); }
+.cv-glyph svg { display: block; overflow: hidden; }
+.cv-mark-frames rect { fill: currentColor; stroke: none; }
+.seg.pictures .cv-mark-frames { color: var(--text-strong); }
+.cv-mark-frames g { visibility: hidden; animation: var(--glyph-round) step-end infinite; }
+.cv-mark-frames[data-frames="4"] g { animation-name: cv-frame-of-4; }
+.cv-mark-frames[data-frames="12"] g { animation-name: cv-frame-of-12; }
+@keyframes cv-frame-of-4 { 0% { visibility: visible; } 25%, 100% { visibility: hidden; } }
+@keyframes cv-frame-of-12 { 0% { visibility: visible; } 8.3334%, 100% { visibility: hidden; } }
+@media (prefers-reduced-motion: reduce) {
+  .cv-mark-frames g { animation: none; }
+  .cv-mark-frames g:first-child { visibility: visible; }
+}
+.seg.pictures svg.cv-mark-frames { width: 16px; height: 16px; border-radius: 0; background: none; }

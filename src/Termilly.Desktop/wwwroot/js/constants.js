@@ -1004,6 +1004,13 @@ export const SETTING_VALUES = Object.freeze({
     default: 'margin',
     all: Object.freeze(['margin', 'thread', 'chapters', 'terminals']),
   }),
+  agentWorking: Object.freeze({
+    dot: 'dot',
+    blink: 'blink',
+    orbit: 'orbit',
+    default: 'dot',
+    all: Object.freeze(['dot', 'blink', 'orbit']),
+  }),
 });
 
 /** C#: TerminalSettings (Settings/SettingGroups.cs). */

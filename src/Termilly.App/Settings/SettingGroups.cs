@@ -532,6 +532,8 @@ internal sealed record AgentSettings
     public string OpenIn { get; init; } = SettingValues.AgentView.Default;
     /// <summary>How the Termilly view draws an agent's steps.</summary>
     public string ViewStyle { get; init; } = SettingValues.AgentStyle.Default;
+    /// <summary>What shows beside "is working" in the Termilly view (js/agentworking.js).</summary>
+    public string Working { get; init; } = SettingValues.AgentWorking.Default;
     /// <summary>The Termilly view's font (js/agentfont.js); null: the terminals'.</summary>
     public string? Font { get; init; }
     /// <summary>The Termilly view's text size in pixels; null: the terminals'.</summary>
@@ -541,6 +543,7 @@ internal sealed record AgentSettings
     {
         OpenIn = SettingChecks.OneOf(OpenIn, SettingValues.AgentView.All, SettingValues.AgentView.Default),
         ViewStyle = SettingChecks.OneOf(ViewStyle, SettingValues.AgentStyle.All, SettingValues.AgentStyle.Default),
+        Working = SettingChecks.OneOf(Working, SettingValues.AgentWorking.All, SettingValues.AgentWorking.Default),
         Font = SettingChecks.Trimmed(Font),
         FontSize = FontSize is { } size ? TerminalSettings.AllowedFontSize(size) : null,
         AskView = SettingChecks.OneOf(AskView, SettingValues.AskView.All, SettingValues.AskView.Default),

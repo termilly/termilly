@@ -13,6 +13,7 @@ import { agentKind } from './agentkinds.js';
 import { escapeHtml, ICONS } from './ui.js';
 import { showMenu, closeAnchoredIn, SIDE } from './popups.js';
 import { viewChipHtml, viewMenuItems, titleButtonShows } from './agentviewmenu.js';
+import { workingGlyphHtml } from './agentworking.js';
 import { setSetting } from './preferences.js';
 import { STYLE_SETTING } from './settings/agentstyles.js';
 import { repoOf } from './gitstatus.js';
@@ -1117,7 +1118,7 @@ function workingHtml(tab) {
   const name = escapeHtml(agentKind(runningAgent(tab)).short);
   if (waitsForAnswer(tab)) return cardOf(tab, name);
   if (stepRuns(tab)) return '';
-  if (tab.agent?.state === AGENT_STATE.working) return `<div class="cv-working"><i></i>${name} is working</div>`;
+  if (tab.agent?.state === AGENT_STATE.working) return `<div class="cv-working">${workingGlyphHtml(state.settings.agents.working)}${name} is working</div>`;
   // Started again on a session the feed already shows (a resume): a menu it shows first comes under it, or else the
   // note that what it shows is in the terminal (an update it runs).
   return isStarting(tab) ? startingHtml(tab, name) : '';
