@@ -9,7 +9,7 @@ globalThis.window = /** @type {any} */ ({ addEventListener() {}, external: { rec
 globalThis.document = /** @type {any} */ ({ documentElement: { dataset: {} }, addEventListener() {}, querySelector: () => null, querySelectorAll: () => [] });
 globalThis.localStorage = /** @type {any} */ ({ getItem: () => null, setItem() {} });
 globalThis.addEventListener = () => {};
-const { readMenu, menuKey, keyedByWhatShows, previewLines, cardHtml, PROMPT_START } = await import('../../src/Termilly.Desktop/wwwroot/js/compactcard.js');
+const { readMenu, menuKey, keyedByWhatShows, previewLines, cardHtml, questionMenu, PROMPT_START } = await import('../../src/Termilly.Desktop/wwwroot/js/compactcard.js');
 
 test('a Claude Code permission prompt: its question, the command, and its three choices', () => {
   const menu = readMenu([
@@ -297,4 +297,49 @@ test('a Preview\'s choice doesn\'t answer the next question of the same call, th
     title, ...choices.map((c, i) => `${i ? ' ' : '>'} ${i + 1}. ${c}`)]), asked: 1 });
   const first = question('Which database?', ['Yes', 'No']);
   assert.ok(!stillAsks(question('Run the migrations?', ['Yes', 'No', 'Type something']), first, '1'));
+});
+
+// Claude Code 2.1.345 draws a row of its own under a question's choices where the user types an answer.
+const TYPED_ANSWER_SCREEN = [
+  '────────────────────────────────────────────────────────────',
+  ' [ ] Indentation',
+  '',
+  '  Do you prefer tabs or spaces for indentation?',
+  '  > 1. Tabs',
+  '       Indent with tab characters.',
+  '    2. Spaces',
+  '       Indent with space characters.',
+  '    3. Type something else',
+  '',
+  '  ↑/↓ to navigate · enter to select · esc to cancel',
+];
+
+test('a question\'s "Type something else" row is where an answer is typed, not a choice', () => {
+  const menu = readMenu(TYPED_ANSWER_SCREEN);
+  assert.deepEqual(menu?.choices.map(c => c.label), ['Tabs', 'Spaces']);
+  assert.equal(menu?.typed, '3');
+});
+
+test('a question from the session file: its typed answer comes after its choices; none with several picks', () => {
+  const options = [{ label: 'Tabs', description: null }, { label: 'Spaces', description: null }];
+  assert.equal(questionMenu({ question: 'Tabs or spaces?', header: null, multi: false, options }).typed, '3');
+  assert.equal(questionMenu({ question: 'Which ones?', header: null, multi: true, options }).typed, undefined);
+});
+
+test('the card has a box for a typed answer, with the key that starts it', () => {
+  const html = cardHtml(/** @type {any} */ (readMenu(TYPED_ANSWER_SCREEN)), 'Claude', { open: 'o', preview: 'p' });
+  assert.match(html, /<kbd>3<\/kbd><input class="cv-typed-input"[^>]*data-typed="3"[^>]*placeholder="Type something else"/);
+  assert.doesNotMatch(html, /data-choice="3"/);
+});
+
+test('a menu without a typed answer has no box', () => {
+  const menu = readMenu(['Run it?', '', '> 1. Yes', '  2. No', '', 'Esc to cancel']);
+  assert.equal(menu?.typed, undefined);
+  assert.doesNotMatch(cardHtml(/** @type {any} */ (menu), 'Claude', { open: 'o', preview: 'p' }), /cv-typed/);
+});
+
+test('a choice that only starts like the typed-answer row stays a choice', () => {
+  const menu = readMenu(['Which way?', '', '> 1. Type something manually', '  2. Pick from a list', '', 'Esc to cancel']);
+  assert.deepEqual(menu?.choices.map(c => c.key), ['1', '2']);
+  assert.equal(menu?.typed, undefined);
 });

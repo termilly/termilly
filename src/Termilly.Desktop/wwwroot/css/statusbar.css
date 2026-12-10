@@ -196,7 +196,16 @@ button.sb-item:hover, button.sb-item.open { background: var(--hover); color: var
 .cv-feed > .cv-card:last-child { position: sticky; bottom: 0; z-index: 1; display: flex; flex-direction: column; box-sizing: border-box; max-height: 100%; overflow: auto; background: linear-gradient(color-mix(in srgb, var(--attention) 9%, transparent) 0 0), var(--surface); }
 .cv-feed > .cv-card:last-child > .cv-question { flex: 0 1 auto; min-height: 1.5em; overflow: auto; }
 .cv-feed > .cv-card:last-child > .cv-context { flex: 0 1 auto; min-height: 0; }
-.cv-feed > .cv-card:last-child > .cv-choices { flex: none; }
+.cv-feed > .cv-card:last-child > :is(.cv-choices, .cv-typed) { flex: none; }
+/* A question's answer in the user's own words, as the agent's own row for it (compactcard.js typedHtml). */
+.cv-typed { display: flex; gap: 8px; align-items: center; margin-top: 8px; padding: 2px 3px 2px 10px; border: 1px solid var(--border-strong); border-radius: 6px; }
+.cv-typed:focus-within { border-color: var(--accent); }
+.cv-typed kbd { color: var(--muted); font: .91em var(--cv-font); }
+.cv-typed-input { flex: 1; min-width: 0; height: 24px; padding: 0; border: 0; outline: 0; background: transparent; color: var(--text); font: inherit; font-size: .92em; }
+.cv-typed-input::placeholder { color: var(--faint); }
+.cv-typed-send { display: grid; flex: none; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--accent); color: var(--on-accent); }
+.cv-typed-send svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1; }
+.cv-typed:has(> .cv-typed-input:placeholder-shown) .cv-typed-send { background: var(--hover); color: var(--faint); }
 /* What Select all found out of sight (js/termselect.js): left out of its selection. */
 .cv-feed .out-of-sight, .cv-feed .out-of-sight * { -webkit-user-select: none; user-select: none; }
 .cv-choice, .cv-card .cv-open-terminal, .cv-card .cv-preview-btn { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; min-height: 26px; padding: 3px 10px; border: 1px solid var(--border-strong); border-radius: 6px; color: var(--text); font-size: .92em; text-align: left; }

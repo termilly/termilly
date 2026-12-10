@@ -10,6 +10,8 @@ const CHOICE = '[data-choice]';
 const KEYED = 'keyed';
 /** The choice the agent's pointer was on when the card was drawn (compactcard.js). */
 const PICKED = 'picked';
+/** A choice's key: one digit. */
+const DIGIT = /^\d$/;
 /** The keys that move along the choices, and by how much. */
 const STEP = Object.freeze({ ArrowDown: 1, ArrowUp: -1 });
 
@@ -18,9 +20,14 @@ const STEP = Object.freeze({ ArrowDown: 1, ArrowUp: -1 });
  * @param {HTMLElement} view the compact view
  * @param {KeyboardEvent} e
  * @param {(key: string, menu: string) => void} press picks a choice of the card's menu, as its button does
+ * @param {(key: string) => boolean} [typed] goes to the card's box for a typed answer that has this key: true if there is one
  */
-export function cardKey(view, e, press) {
+export function cardKey(view, e, press, typed) {
   if (e.shiftKey || e.ctrlKey || e.altKey || e.metaKey) return false;
+  if (DIGIT.test(e.key) && typed?.(e.key)) {
+    e.preventDefault(); // the digit is the box's key, not its first word
+    return true;
+  }
   const card = /** @type {HTMLElement | null} */ (view.querySelector(`${CARD}[data-menu]`));
   const menu = card?.dataset.menu ?? '';
   const choices = card && menu ? /** @type {HTMLElement[]} */ ([...card.querySelectorAll(CHOICE)]) : [];

@@ -5,7 +5,7 @@
 // the plan) and a button per choice that presses that number, and Preview shows all the prompt says. Pure: screen
 // lines in, a menu out; a menu in, HTML out.
 
-import { escapeHtml } from './ui.js';
+import { escapeHtml, ICONS } from './ui.js';
 
 /**
  * A choice: "  2. Yes, and don't ask again", with the pointer on the one picked now ("> 1. Yes", "› 1. Yes"), or an
@@ -57,17 +57,25 @@ const TICKING = new RegExp(`(?<=${BLOCK_COUNTDOWN.trim().split(' ').join('(?: |"
 const HASH_SEED = 0x811c9dc5;
 const HASH_PRIME = 0x01000193;
 const HASH_BASE = 36;
+/**
+ * Claude Code's row under a question's choices where the user types an answer of their own ("Type something else";
+ * "Type something." before 2.1.345), word for word: a choice that only starts so ("Type something manually") is one.
+ * Its number moves there and the words typed take its place; Enter sends them.
+ */
+const TYPED_ROW = /^Type something(?: else)?\.?$/i;
+/** What the card's box for a typed answer says while it's empty. */
+const TYPED_PLACEHOLDER = 'Type something else';
 /** Indented at least this much under a choice, a line belongs to it (a description, or its wrapped words). */
 const UNDER_CHOICE = 3;
 
 /**
  * @typedef {{ key: string, label: string, detail: string, picked: boolean }} MenuChoice
- * @typedef {{ title: string, context: string[], choices: MenuChoice[], whole?: string | null, start?: number, prompt?: string[], cut?: boolean, shortened?: boolean, asked?: number }} Menu
+ * @typedef {{ title: string, context: string[], choices: MenuChoice[], whole?: string | null, start?: number, prompt?: string[], cut?: boolean, shortened?: boolean, asked?: number, typed?: string }} Menu
  *   whole: everything the prompt says, from where it starts (not cut for showing), which tells it from another; null
  *   when its start is off the lines read (keyedByWhatShows gives it one); start: the row of the screen the prompt
  *   starts on, -1 when that's off the screen; prompt: its lines above the choices as drawn, uncut, for its preview;
  *   cut: its start is lost, so prompt has only what shows; shortened: the agent drew it with lines left out; asked:
- *   which of the agent's questions it is, when known
+ *   which of the agent's questions it is, when known; typed: the key of its row where an answer is typed (TYPED_ROW)
  */
 
 /** What starts a prompt above its choices: Claude Code's rule, Codex's gap of blank lines, or either (a rule first). */
@@ -105,7 +113,8 @@ export function readMenu(lines, { screenTop = 0, startsAt = PROMPT_START.either 
   const start = codex ? codex.start : promptStart(rows, first, startsAt);
   const whole = start < 0 ? null : JSON.stringify([rows.slice(start, first).map(r => r.trim()), choices.map(c => [c.key, c.label, c.detail])]);
   const prompt = dedent(rows.slice(Math.max(start, 0), first));
-  return { title, context, choices, whole, start: start < screenTop ? -1 : start - screenTop, prompt, shortened: prompt.some(line => SHORTENED.test(line.trim())) };
+  const typed = choices.find(c => TYPED_ROW.test(c.label))?.key;
+  return { title, context, choices: choices.filter(c => c.key !== typed), ...(typed ? { typed } : {}), whole, start: start < screenTop ? -1 : start - screenTop, prompt, shortened: prompt.some(line => SHORTENED.test(line.trim())) };
 }
 
 /**
@@ -364,6 +373,8 @@ export function questionMenu(question) {
     title: question.question,
     context: [],
     choices: question.options.map((o, i) => ({ key: String(i + 1), label: o.label, detail: o.description ?? '', picked: false })),
+    // Its row for a typed answer comes right after its choices; a question with several picks is read off the screen.
+    ...(question.multi ? {} : { typed: String(question.options.length + 1) }),
   };
 }
 
@@ -438,8 +449,16 @@ function menuCardHtml(menu, name, classes) {
   // the terminal answers it.
   const key = menuKey(menu);
   const choices = key ? menu.choices.map(choiceHtml).join('') : '';
+  const typed = key && menu.typed ? typedHtml(menu.typed) : '';
   const preview = key ? `<button class="${classes.preview}" title="All the prompt says">Preview</button>` : '';
   const tools = `${preview}<button class="${classes.open}">Open terminal</button>`;
   return `<div class="cv-card" data-menu="${key}"><div class="cv-question">${menu.title ? escapeHtml(menu.title) : `${name} asks`}</div>`
-    + `${context ? `<div class="cv-context">${context}</div>` : ''}<div class="cv-choices">${choices}${tools}</div></div>`;
+    + `${context ? `<div class="cv-context">${context}</div>` : ''}<div class="cv-choices">${choices}${tools}</div>${typed}</div>`;
 }
+
+/**
+ * The box where the user types an answer of their own, like the agent's own row for it: its key, then the words.
+ * @param {string} key
+ */
+const typedHtml = key => `<div class="cv-typed"><kbd>${key}</kbd><input class="cv-typed-input" type="text" data-typed="${key}" placeholder="${TYPED_PLACEHOLDER}" spellcheck="false">`
+  + `<button class="cv-typed-send" title="Send this answer">${ICONS.send}</button></div>`;

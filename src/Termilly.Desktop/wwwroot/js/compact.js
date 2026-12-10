@@ -9,7 +9,7 @@ import { PAGE, HOST } from './protocol.js';
 import { wireFeedScrollToEnd } from './scrolltoend.js';
 import { showScrollbarWhileScrolling } from './feedscroll.js';
 import { send, onHost } from './host.js';
-import { state, on, emit, runningAgent, runsClaude, persist, EVENTS } from './store.js';
+import { state, on, emit, runningAgent, runsClaude, persist, agentChanged, EVENTS } from './store.js';
 import { AGENT_STATE, AGENT_KIND, COMPACT_LIMIT, COMPACT_VERB, CLAUDE_TOOL, HOOK_EVENT, SETTING_VALUES } from './constants.js';
 import { agentKind } from './agentkinds.js';
 import { escapeHtml, ICONS } from './ui.js';
@@ -35,6 +35,8 @@ import { readMenu, questionMenu, cardHtml, menuKey, stillAsks, keyedByWhatShows,
 import { wireInput } from './compactinput.js';
 import { COMPOSER_HTML, INPUT, SEND_BUTTON, VIEW_CHIP, showSendOrStop, stopsShown, takesKeyboardOnShow } from './compactcomposer.js';
 import { cardKey } from './compactcardkeys.js';
+import { wireTypedAnswer, focusTyped, typedDraft, keepTypedDraft } from './compactanswer.js';
+import { stoppedNow } from './compactstop.js';
 import { wireViewMenu, setSelectAll } from './termclipboard.js';
 import { selectVisible, selectInSight, selectInView } from './termselect.js';
 import { liveRow, typedPrompt, inputLine, inputRow, inputShown, suggestedPrompt, screenRows, rowsWithScrollback, drawerHolds, coverTerminal, isMenuPointer, NO_DRAWER } from './compactdrawer.js';
@@ -513,6 +515,7 @@ function build(tab) {
     if (choice) pick(tab, choice.dataset.choice ?? '', card?.dataset.menu ?? '');
     if (target.closest?.(PREVIEW)) preview(tab, card?.dataset.menu ?? '');
   });
+  wireTypedAnswer(el, (key, text, menu) => answerTyped(tab, key, text, menu));
   wireCtrl(el);
   // Copy-on-select is the terminal's (termclipboard.js); the right-click menu is the terminal's too, with the view's
   // selection and links, and pasting into the prompt box.
@@ -541,7 +544,7 @@ function wireBox(tab, el, input, sendNow) {
     passKey: data => passKey(tab, data),
     agent: () => runningAgent(tab),
     folder: () => tab.agent?.folder ?? tab.cwd ?? tab.lastCwd ?? null,
-    cardKey: e => cardKey(el, e, (key, menu) => pick(tab, key, menu)),
+    cardKey: e => cardKey(el, e, (key, menu) => pick(tab, key, menu), key => focusTyped(el, key)),
     suggestion: () => compactOf(tab).suggestion ?? null,
     hasPictures: () => shownPictures(el).length > 0,
   });
@@ -818,11 +821,13 @@ function draw(tab) {
   // card moves the focus about, which draws the view again), and a selection in the feed would be lost.
   if (drawn.get(feed) !== html) {
     const scrolled = cardScroll(feed);
+    const typed = typedDraft(feed);
     // The list of changed files a footer opened goes with the footer.
     closeAnchoredIn(feed);
     feed.innerHTML = html;
     drawn.set(feed, html);
     keepCardScroll(feed, scrolled);
+    keepTypedDraft(feed, typed);
   }
   countTimes(tab, feed);
   if (following) feed.scrollTop = feed.scrollHeight;
@@ -1160,18 +1165,56 @@ function questionOf(tab) {
 export function pick(tab, key, shown, opened = null) {
   if (!(waitsForAnswer(tab) || !atPrompt(tab)) || tab.exited) return;
   const menu = menuOf(tab);
-  const c = compactOf(tab);
   const now = menu ? menuKey(menu) : '';
   const same = opened ? stillAsks(menu, opened, key) : now === shown && menu?.choices.some(choice => choice.key === key);
-  if (!menu || !now || !same
-      || (c.picked?.menu === now && Date.now() - c.picked.at < REPICK_MS)) {
-    render(tab);
-    return;
-  }
-  c.picked = { menu: now, at: Date.now() };
+  if (!menu || !claim(tab, now, !!same)) return;
   send(PAGE.input, { id: tab.id, data: key });
   // Answered, as from the keyboard: no longer waiting. Not while Claude Code goes on to its next question or review.
   if (menu.last !== false) agentInput(tab, key);
+}
+
+/**
+ * Takes the menu the agent asks now for an answer, once (its key pressed twice would answer the next question too):
+ * false, and the card drawn again, when it isn't the one the card showed or was just answered.
+ * @param {Tab} tab
+ * @param {string} now the menu it asks now, by menuKey
+ * @param {boolean} same whether that's the one the card showed, and it has what was picked
+ */
+function claim(tab, now, same) {
+  const c = compactOf(tab);
+  if (!now || !same || (c.picked?.menu === now && Date.now() - c.picked.at < REPICK_MS)) {
+    render(tab);
+    return false;
+  }
+  c.picked = { menu: now, at: Date.now() };
+  return true;
+}
+
+/** After its row's key, the agent takes a moment to move there before words typed take its place. */
+const TYPED_ROW_MS = 200;
+
+/**
+ * Answers the question the agent waits on in the user's own words, as they would: the key of its row for a typed
+ * answer, the words, then Enter. Only while it still asks what the card showed, and once per menu (as pick).
+ * @param {Tab} tab
+ * @param {string} key the row's key
+ * @param {string} text
+ * @param {string} shown the card's menu, by menuKey
+ */
+async function answerTyped(tab, key, text, shown) {
+  if (!waitsForAnswer(tab) || tab.exited) return;
+  const menu = menuOf(tab);
+  const now = menu ? menuKey(menu) : '';
+  if (!menu || !claim(tab, now, now === shown && menu.typed === key)) return;
+  send(PAGE.input, { id: tab.id, data: key });
+  // Esc meanwhile (the question dismissed) or the agent gone: the rest would go to its prompt as a new one.
+  await new Promise(resolve => setTimeout(resolve, TYPED_ROW_MS));
+  if (!waitsForAnswer(tab) || tab.exited) return;
+  send(PAGE.input, { id: tab.id, data: asTyped(text) });
+  await beforeEnter(tab, true, true);
+  if (!waitsForAnswer(tab) || tab.exited) return;
+  send(PAGE.input, { id: tab.id, data: ENTER });
+  if (menu.last !== false) agentInput(tab, ENTER);
 }
 
 /**
@@ -1343,9 +1386,24 @@ onHost(HOST.compactLines, m => {
   if (!tab) return;
   const c = compactOf(tab);
   if (m.session !== c.session) return; // an answer for a session the view has left
+  // Asked before the lines are taken in: they join the ones known.
+  const stop = !m.reset && stoppedNow(c.lines, m.lines);
   takeLines(c, m);
+  if (stop) stopped(tab);
   render(tab);
 });
+
+/**
+ * The session file says the turn was stopped: the agent no longer works. Its progress report goes too, which Claude Code
+ * doesn't always clear when stopped, or its spinner would turn on.
+ * @param {Tab} tab
+ */
+function stopped(tab) {
+  if (tab.agent?.state !== AGENT_STATE.working) return;
+  tab.agent.state = AGENT_STATE.idle;
+  tab.progress = null;
+  agentChanged(tab);
+}
 
 // The agent started, changed session (a /clear, a resume), changed state or left: the view follows.
 on(EVENTS.agent, apply);
