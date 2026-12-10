@@ -3,7 +3,7 @@
 // stay laid out so their terminals keep the right size), the split layout inside it, and tab actions.
 
 import { PAGE } from './protocol.js';
-import { movedOut } from './dragout.js';
+import { movedOut, takeFocus } from './dragout.js';
 import { SETTING_VALUES } from './constants.js';
 import { send, request, platform, PLATFORM, mac } from './host.js';
 import {
@@ -1723,6 +1723,7 @@ function followDrag(header, e, { begin, move, end }) {
  * @param {PanelDrag} drag
  */
 export function wireDragOut(header, panel, drag) {
+  header.addEventListener('pointerdown', e => { if (e.button === 0 && !targetOf(e).closest(CONTROLS)) takeFocus(panel); });
   if (systemDrag) return wireSystemPanelDrag(header, drag);
   header.addEventListener('pointerdown', e => {
     if (e.button !== 0 || panel.ownerDocument !== document || targetOf(e).closest(CONTROLS)) return;

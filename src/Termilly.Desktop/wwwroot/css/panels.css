@@ -68,7 +68,8 @@ body:not([data-layout="minimal"]) .files-head + .files-bar { padding-top: 8px; }
 .files-note:hover { background: none; }
 /* The search's line above what it found: one line, cut short; the folder's whole path is its tooltip. */
 .files-status { display: flex; gap: 8px; align-items: center; height: 26px; padding: 0 6px; overflow: hidden; color: var(--muted); font-size: 12px; white-space: nowrap; text-overflow: ellipsis; }
-.files-panel:focus { outline: none; }
+/* A panel holds the focus itself after a press on its title bar (js/dragout.js takeFocus): no ring for that. */
+:is(.notepad-panel, .files-panel):focus { outline: none; }
 
 /* ---- Clipboard (js/clipboard.js): a sidebar, docked on the far right, between the notification center and the Files
    panel (--clips-dock on #workspace). It borrows the Files panel's head, grip and search box. The notification center

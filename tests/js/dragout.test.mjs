@@ -25,3 +25,25 @@ test('a fifth or more out, in any direction, goes out', () => {
 test('nothing to measure goes nowhere', () => {
   assert.equal(movedOut({ width: 0, height: 0 }, 50, 50), false);
 });
+
+const { takeFocus } = await import('../../src/Termilly.Desktop/wwwroot/js/dragout.js');
+const panelWith = inside => {
+  const panel = { tabIndex: -1, hasAttribute: () => false, setAttribute: (k, v) => { panel[k] = v; }, focused: false,
+    focus() { this.focused = true; }, contains: el => el === inside, ownerDocument: { activeElement: null } };
+  return panel;
+};
+
+test('a press on a panel\'s title bar makes it the one in use, as a click inside it does', () => {
+  const panel = panelWith({});
+  takeFocus(panel);
+  assert.equal(panel.focused, true);
+  assert.equal(panel.tabindex, '-1', 'it can hold the focus without joining the Tab order');
+});
+
+test('a panel that has the keyboard already keeps it where it is', () => {
+  const field = {};
+  const panel = panelWith(field);
+  panel.ownerDocument.activeElement = field;
+  takeFocus(panel);
+  assert.equal(panel.focused, false);
+});

@@ -393,6 +393,8 @@ function markActive(d, doc) {
   const set = (/** @type {boolean} */ on) => doc.body.classList.toggle(ACTIVE_CLASS, on);
   win.addEventListener('focus', () => set(true), { signal });
   win.addEventListener('blur', () => set(false), { signal });
+  // A press on the title bar moves the window and may not hand the page the focus: it's the window in use all the same.
+  d.header?.addEventListener('pointerdown', () => set(true), { signal });
   signal.addEventListener(ABORT, () => set(false));
   set(doc.hasFocus());
 }

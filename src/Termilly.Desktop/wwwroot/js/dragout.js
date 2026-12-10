@@ -17,3 +17,17 @@ export function movedOut(from, dx, dy) {
   const kept = Math.max(0, from.width - Math.abs(dx)) * Math.max(0, from.height - Math.abs(dy));
   return area - kept >= area * OUT_SHARE;
 }
+
+/** What lets a panel hold the focus itself, without joining the Tab order. */
+const TABINDEX = 'tabindex';
+
+/**
+ * A press on a panel's title bar makes it the one in use, as a click inside it does (its :focus-within look): the panel
+ * takes the focus, unless something in it has it already.
+ * @param {HTMLElement} panel
+ */
+export function takeFocus(panel) {
+  if (panel.contains(panel.ownerDocument.activeElement)) return;
+  if (!panel.hasAttribute(TABINDEX)) panel.setAttribute(TABINDEX, '-1');
+  panel.focus({ preventScroll: true });
+}
