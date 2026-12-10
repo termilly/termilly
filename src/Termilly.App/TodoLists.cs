@@ -200,7 +200,7 @@ internal sealed class TodoLists(Vault vault)
     private void Write()
     {
         var saved = new Saved(_lists.ToDictionary(p => p.Key, p => new KeptListFile(p.Value.Tasks, p.Value.Rev)));
-        vault.WriteSealed(Path, JsonSerializer.Serialize(saved, JsonOptions));
+        vault.WriteSealed(Path, JsonSerializer.Serialize(saved, JsonOptions), keepPrevious: true);
     }
 
     private static IEnumerable<JsonObject> OwnersIn(JsonNode state) =>

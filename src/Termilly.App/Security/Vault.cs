@@ -53,8 +53,20 @@ internal sealed class Vault
     /// <summary>A file of the vault's own in the data folder (sync settings, the last snapshot).</summary>
     public string PathOf(string fileName) => Path.Combine(_dir, fileName);
 
-    /// <summary>An encrypted JSON file, opened; null when it's missing, the vault is locked, or it's damaged or from another key.</summary>
-    public JsonDocument? ReadJson(string path)
+    /// <summary>
+    /// An encrypted JSON file, opened; null when it's missing, the vault is locked, or it's damaged or from another key.
+    /// A damaged one written with keepPrevious gives its previous save instead.
+    /// </summary>
+    public JsonDocument? ReadJson(string path) => OpenJson(path) ?? OpenJson(AppPaths.PreviousOf(path));
+
+    /// <summary>Whether an encrypted JSON file opens: there, from this key, and undamaged.</summary>
+    private bool Opens(string path)
+    {
+        using var doc = OpenJson(path);
+        return doc is not null;
+    }
+
+    private JsonDocument? OpenJson(string path)
     {
         try
         {
@@ -67,11 +79,15 @@ internal sealed class Vault
     }
 
     /// <summary>Writes <paramref name="text"/> encrypted. Never while locked: that would replace data the recovery code can still bring back.</summary>
-    public void WriteSealed(string path, string text)
+    /// <param name="path">The file.</param>
+    /// <param name="text">What it holds.</param>
+    /// <param name="keepPrevious">The save it replaces is kept beside it, for <see cref="ReadJson"/> to fall back on.</param>
+    public void WriteSealed(string path, string text, bool keepPrevious = false)
     {
         if (Key is { } key)
         {
-            AppPaths.WriteAtomically(path, Sealed.Seal(key, text));
+            // A damaged save isn't kept as the previous one: the good one already there stays instead.
+            AppPaths.WriteAtomically(path, Sealed.Seal(key, text), keepPrevious && Opens(path));
         }
     }
 

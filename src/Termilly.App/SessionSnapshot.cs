@@ -45,7 +45,8 @@ internal sealed class SessionSnapshot(Vault vault)
                 tab[TerminalRecordFields.Lines] = new JsonArray(text.Select(l => (JsonNode)l).ToArray());
             }
         }
-        vault.WriteSealed(FilePath, root.ToJsonString());
+        // Written every half minute: a sudden stop is most likely to catch it, so the save before stays too.
+        vault.WriteSealed(FilePath, root.ToJsonString(), keepPrevious: true);
     }
 
     /// <summary>The last snapshot; null when there's none, or it's damaged or from another key.</summary>

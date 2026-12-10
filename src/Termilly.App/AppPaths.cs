@@ -1,4 +1,5 @@
 using System.IO;
+using System.Text;
 
 namespace Termilly.Desktop;
 
@@ -9,6 +10,8 @@ internal static class AppPaths
 {
     /// <summary>What a file being written is called until it's swapped in.</summary>
     private const string TempExtension = ".tmp";
+    /// <summary>What a file's previous save is called, where it keeps one (<see cref="PreviousOf"/>).</summary>
+    private const string PreviousExtension = ".previous";
     private const string LogsFolderName = "logs";
     private const string RecordingsFolderName = "recordings";
 
@@ -53,26 +56,41 @@ internal static class AppPaths
     /// <summary>A program's file name on this system: "ssh.exe" on Windows, "ssh" elsewhere.</summary>
     public static string Exe(string name) => OperatingSystem.IsWindows() ? name + AgentLookup.WindowsExe : name;
 
-    /// <summary>Writes to a temp file and swaps it in, so a crash mid-write never leaves a truncated file.</summary>
     /// <summary>A plain text file's extension.</summary>
     public const string TextExtension = ".txt";
 
-    public static void WriteAtomically(string path, string contents)
+    /// <summary>
+    /// Writes to a temp file, on the disk itself, and swaps it in, so neither a crash mid-write nor a sudden stop
+    /// after it (a blue screen, a power cut) leaves a truncated or zeroed file: without the flush, the swap can reach
+    /// the disk before the data does.
+    /// </summary>
+    public static void WriteAtomically(string path, string contents) => WriteAtomically(path, Encoding.UTF8.GetBytes(contents));
+
+    /// <inheritdoc cref="WriteAtomically(string, string)"/>
+    /// <param name="path">The file.</param>
+    /// <param name="contents">What it holds.</param>
+    /// <param name="keepPrevious">The save it replaces stays beside it (<see cref="PreviousOf"/>), to read if this one
+    /// is ever damaged anyway.</param>
+    public static void WriteAtomically(string path, byte[] contents, bool keepPrevious = false)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         var temp = path + TempExtension;
-        File.WriteAllText(temp, contents);
+        using (var file = new FileStream(temp, FileMode.Create, FileAccess.Write, FileShare.None))
+        {
+            file.Write(contents);
+            file.Flush(flushToDisk: true);
+        }
+        // Two renames rather than File.Replace: no copy (that needs room, on a disk without hard links) and no merge of
+        // permissions (a share can refuse it). Stopped between them, there's only the previous save, which a read takes.
+        if (keepPrevious && File.Exists(path))
+        {
+            File.Move(path, PreviousOf(path), overwrite: true);
+        }
         File.Move(temp, path, overwrite: true);
     }
 
-    /// <inheritdoc cref="WriteAtomically(string, string)"/>
-    public static void WriteAtomically(string path, byte[] contents)
-    {
-        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        var temp = path + TempExtension;
-        File.WriteAllBytes(temp, contents);
-        File.Move(temp, path, overwrite: true);
-    }
+    /// <summary>Where a file written with keepPrevious keeps the save before its newest.</summary>
+    public static string PreviousOf(string path) => path + PreviousExtension;
 
     /// <summary>Resolves a start folder (environment variables and a leading ~ allowed), or the user profile.</summary>
     public static string ResolveWorkingDirectory(string? requested)
