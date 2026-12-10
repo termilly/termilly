@@ -106,22 +106,26 @@ internal sealed class CompactFiles(PageChannel page, TerminalSessions terminals,
         {
             return [];
         }
-        // find's exit code says little (an unreadable folder, head closing the pipe): what it listed is the answer.
-        var files = result.Text.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-            .Where(line => line.StartsWith(Here, StringComparison.Ordinal))
-            .Select(line => line[Here.Length..]);
+        // find's exit code says little (an unreadable folder, head closing the pipe): what it listed is the answer. Each
+        // name ends in a NUL (a name may hold anything else); the last piece is a name cut short, or nothing.
+        var files = result.Text.Split('\0')[..^1]
+            .Where(name => name.StartsWith(Here, StringComparison.Ordinal))
+            .Select(name => name[Here.Length..]);
         return Best(files.Where(path => path.Contains(text, StringComparison.OrdinalIgnoreCase)), text);
     }
 
     /// <summary>What find prints before each path under the folder it starts in.</summary>
     private const string Here = "./";
 
+    /// <summary>The most find may list from a server, in bytes (about <see cref="MostVisited"/> paths).</summary>
+    private const int MostListed = 4 << 20;
+
     /// <summary>The shell command that lists a folder's files on a server (the home folder for none), in sh.</summary>
     internal static string FindCommand(string dir)
     {
         var pruned = string.Join(" -o ", Skipped.Order(StringComparer.Ordinal).Select(name => $"-name {SshGitRunner.Quote(name)}"));
         var into = dir.Length == 0 ? "cd" : $"cd {SshGitRunner.Quote(dir)}";
-        return "sh -c " + SshGitRunner.Quote($"{into} && find . \\( {pruned} \\) -prune -o -type f -print 2>/dev/null | head -n {MostVisited}");
+        return "sh -c " + SshGitRunner.Quote($"{into} && find . \\( {pruned} \\) -prune -o -type f -print0 2>/dev/null | head -c {MostListed}");
     }
 
     /// <summary>The best of the files found, best first.</summary>

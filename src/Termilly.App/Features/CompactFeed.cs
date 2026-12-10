@@ -22,6 +22,8 @@ internal sealed class CompactFeed : IMessageHandler, IDisposable
     private readonly Lock _lock = new();
     private readonly IRepeating _reads;
     private int _ticking;
+    /// <summary>Set once the feed is disposed: no read starts after, so nothing is opened that nobody would end.</summary>
+    private bool _disposed;
 
     public CompactFeed(PageChannel page, AgentSessionReaders sessions, TerminalSessions terminals, IProgramStarter programs)
         : this(page.Post, (pane, agent) => SourceOf(sessions, SshServer.Of(terminals.ProfileOf(pane)), agent, programs), work => new TimerRepeating(work))
@@ -85,7 +87,7 @@ internal sealed class CompactFeed : IMessageHandler, IDisposable
     /// <summary>Reads every followed file once and sends what changed (the timer's work; tests call it directly).</summary>
     public void Tick()
     {
-        if (Interlocked.Exchange(ref _ticking, 1) == 1)
+        if (Volatile.Read(ref _disposed) || Interlocked.Exchange(ref _ticking, 1) == 1)
         {
             return;
         }
@@ -147,6 +149,7 @@ internal sealed class CompactFeed : IMessageHandler, IDisposable
 
     public void Dispose()
     {
+        Volatile.Write(ref _disposed, true);
         _reads.Dispose();
         lock (_lock)
         {

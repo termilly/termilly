@@ -1,3 +1,4 @@
+using System.IO;
 using System.Text;
 using Termilly.Desktop.Features;
 using Termilly.Desktop.Messaging;
@@ -83,8 +84,8 @@ public sealed class CompactRemoteTests
 
         var started = Assert.Single(ssh.Started);
         Assert.Equal(SessionProfiles.SshCommand, started.File);
-        Assert.Contains("-o BatchMode=yes", started.CommandLine);
         Assert.Contains("-p 2222 me@box ", started.CommandLine);
+        Assert.DoesNotContain("BatchMode", started.CommandLine); // the profile's password helper needs ssh to ask
         Assert.Contains($"/*/{Session}.jsonl", started.CommandLine);
         Assert.Contains("tail -c +1 -F", started.CommandLine);
         Assert.Equal("pass", started.Environment!["SSH_ASKPASS"]);
@@ -189,11 +190,11 @@ public sealed class CompactRemoteTests
     [Fact]
     public async Task The_at_picker_of_an_ssh_terminal_offers_the_servers_files_best_first()
     {
-        var find = new FakeFind("./src/app/notes.txt\n./README.md\n./src/App.cs\n./web/myapp.js\n");
+        var find = new FakeFind("./src/app/notes.txt\0./README.md\0./src/App.cs\0./web/my\napp.js\0./cut sh");
 
         var found = await CompactFiles.FindOnServerAsync(find, Server, "/home/me/my app", "app");
 
-        Assert.Equal(["src/App.cs", "web/myapp.js", "src/app/notes.txt"], found);
+        Assert.Equal(["src/App.cs", "web/my\napp.js", "src/app/notes.txt"], found); // a name cut short by the limit is left out
         var asked = Assert.Single(find.Asked);
         Assert.Contains("-p 2222 me@box ", asked.CommandLine);
         Assert.Contains("cd '\\''/home/me/my app'\\''", asked.CommandLine); // quoted for sh inside sh -c's own quotes
@@ -207,5 +208,81 @@ public sealed class CompactRemoteTests
         var find = new FakeFind("", new ProcessTimeoutException("ssh"));
 
         Assert.Empty(await CompactFiles.FindOnServerAsync(find, Server, "/home/me", "x"));
+    }
+
+    [Fact]
+    public void A_profile_without_a_password_helper_never_waits_for_a_password()
+    {
+        var request = new SshServer("me@box", null).Running("true");
+
+        Assert.Contains("-o BatchMode=yes", request.CommandLine);
+    }
+
+    /// <summary>sh on this computer, standing in for the server's (on Windows only where Git's is on PATH).</summary>
+    private static string? Sh() =>
+        (System.Environment.GetEnvironmentVariable("PATH") ?? "").Split(Path.PathSeparator)
+            .Select(dir => Path.Combine(dir, OperatingSystem.IsWindows() ? "sh.exe" : "sh")).FirstOrDefault(File.Exists);
+
+    /// <summary>What ssh hands the server's shell: the command as one word, run there as sh would.</summary>
+    private static ProcessRequest OnSh(string sh, string command, Dictionary<string, string>? env = null) =>
+        new(sh, ["-c", command]) { Environment = env, Timeout = TimeSpan.FromSeconds(20) };
+
+    [Fact]
+    public void The_follow_command_waits_for_the_transcript_reads_it_from_a_byte_and_ends_when_the_connection_does()
+    {
+        if (Sh() is not { } sh)
+        {
+            return;
+        }
+        var config = Path.Combine(Path.GetTempPath(), "termilly-remote-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            var folder = Directory.CreateDirectory(Path.Combine(config, "projects", "-home-me-app")).FullName;
+            var env = new Dictionary<string, string> { ["CLAUDE_CONFIG_DIR"] = config.Replace('\\', '/') };
+            using (var program = new ProgramStarter().Start(OnSh(sh, RemoteClaudeSource.FollowCommand(Session, 3), env)))
+            {
+                Thread.Sleep(500);
+                File.WriteAllText(Path.Combine(folder, Session + ".jsonl"), "abcdef\n"); // written after the follow began
+                var output = "";
+                for (var waited = 0; waited < 100 && !output.Contains('\n'); waited++)
+                {
+                    Thread.Sleep(100);
+                    output += Encoding.UTF8.GetString(program.TakeOutput());
+                }
+                Assert.Equal("def\n", output);
+            }
+            // The connection's input ends at once: the follow ends with it, rather than running on.
+            var ended = TestServices.Runner.Run(OnSh(sh, RemoteClaudeSource.FollowCommand(Session, 0), env) with { Input = "" });
+            Assert.True(ended.ExitCode >= 0);
+        }
+        finally
+        {
+            Directory.Delete(config, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void The_find_command_lists_every_file_by_its_whole_name_and_skips_the_folders_never_meant()
+    {
+        if (Sh() is not { } sh)
+        {
+            return;
+        }
+        var dir = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "termilly-find-" + Guid.NewGuid().ToString("N") + " x")).FullName;
+        try
+        {
+            Directory.CreateDirectory(Path.Combine(dir, "src"));
+            Directory.CreateDirectory(Path.Combine(dir, "node_modules", "lib"));
+            File.WriteAllText(Path.Combine(dir, "src", "it's here.cs"), "");
+            File.WriteAllText(Path.Combine(dir, "node_modules", "lib", "here.js"), "");
+
+            var listed = TestServices.Runner.Run(OnSh(sh, CompactFiles.FindCommand(dir.Replace('\\', '/')))).Text;
+
+            Assert.Equal(["./src/it's here.cs"], listed.Split('\0')[..^1]);
+        }
+        finally
+        {
+            Directory.Delete(dir, recursive: true);
+        }
     }
 }

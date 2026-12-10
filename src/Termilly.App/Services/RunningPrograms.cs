@@ -17,7 +17,10 @@ internal interface IRunningProgram : IDisposable
 /// <summary>Starts programs that run on (see <see cref="IRunningProgram"/>); <see cref="IProcessRunner"/> runs them to their end.</summary>
 internal interface IProgramStarter
 {
-    /// <summary>Starts it hidden, with nothing to type into; throws <see cref="ProgramMissingException"/>.</summary>
+    /// <summary>
+    /// Starts it hidden; throws <see cref="ProgramMissingException"/>. Its input stays open, with nothing typed, until
+    /// it's disposed: ssh passes that on, so what runs on the server can tell when the connection ends.
+    /// </summary>
     IRunningProgram Start(ProcessRequest request);
 }
 
@@ -28,6 +31,8 @@ internal sealed class ProgramStarter : IProgramStarter
     private sealed class RunningProgram : IRunningProgram
     {
         private const int Chunk = 64 << 10;
+        /// <summary>How long it may take to end once its input has, in milliseconds.</summary>
+        private const int EndWait = 2000;
 
         private readonly Process _process;
         private readonly MemoryStream _output = new();
@@ -37,7 +42,6 @@ internal sealed class ProgramStarter : IProgramStarter
         public RunningProgram(Process process)
         {
             _process = process;
-            process.StandardInput.Close();
             _ = process.StandardError.ReadToEndAsync(); // drained, so a chatty program never blocks on it
             _reading = Task.Run(ReadAsync);
         }
@@ -76,9 +80,21 @@ internal sealed class ProgramStarter : IProgramStarter
 
         public void Dispose()
         {
+            // Its input ends first: ssh ends the server's side with it and leaves. Only one that stays is killed.
             try
             {
-                _process.Kill(entireProcessTree: true);
+                _process.StandardInput.Close();
+            }
+            catch (IOException)
+            {
+                // it had ended already
+            }
+            try
+            {
+                if (!_process.WaitForExit(EndWait))
+                {
+                    _process.Kill(entireProcessTree: true);
+                }
             }
             catch (Exception e) when (e is InvalidOperationException or Win32Exception)
             {

@@ -19,10 +19,13 @@ internal sealed record SshServer(string Arguments, IReadOnlyDictionary<string, s
             : null;
     }
 
-    /// <summary>ssh running a shell command there, with nothing to type into (BatchMode: a password nobody can type fails).</summary>
+    /// <summary>
+    /// ssh running a shell command there. With no way to answer, a password or a new host key fails at once (BatchMode),
+    /// unless the profile has Termilly's password helper, which needs ssh to ask (as OneShot.cs).
+    /// </summary>
     public ProcessRequest Running(string command) => new(SessionProfiles.SshCommand, [])
     {
-        CommandLine = $"-T -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=15 {Arguments} {SshGitRunner.QuoteArgument(command)}",
+        CommandLine = $"-T -o ConnectTimeout=15 -o ServerAliveInterval=15{(Environment?.ContainsKey(SshConnections.AskPassProgram) == true ? "" : " -o BatchMode=yes")} {Arguments} {SshGitRunner.QuoteArgument(command)}",
         Environment = Environment,
     };
 }
@@ -50,13 +53,15 @@ internal sealed partial class RemoteClaudeSource(SshServer server, IProgramStart
 
     /// <summary>
     /// The shell command that waits for the session's transcript and follows it from a byte (tail counts from 1). It runs
-    /// in sh, whatever the user's own shell there is.
+    /// in sh, whatever the user's own shell there is. Without a terminal, a dropped connection ends nothing on the server
+    /// by itself (an idle tail -F never writes to notice): the follow runs in the background while cat waits on the
+    /// connection's input, which this end keeps open, and ends it when the input does.
     /// </summary>
     internal static string FollowCommand(string session, long from) =>
         "sh -c " + SshGitRunner.Quote(
-            "d=\"${CLAUDE_CONFIG_DIR:-$HOME/.claude}/projects\"; while :; do " +
+            "d=\"${CLAUDE_CONFIG_DIR:-$HOME/.claude}/projects\"; ( while :; do " +
             $"for f in \"$d\"/*/{session}.jsonl; do if [ -f \"$f\" ]; then exec tail -c +{from + 1} -F \"$f\"; fi; done; " +
-            $"sleep {LookEverySeconds}; done");
+            $"sleep {LookEverySeconds}; done ) & w=$!; cat >/dev/null; kill $w");
 
     private sealed class RemoteSession(SshServer server, IProgramStarter programs, string session) : ICompactSession
     {
@@ -123,7 +128,10 @@ internal sealed partial class RemoteClaudeSource(SshServer server, IProgramStart
             lock (_lock)
             {
                 _disposed = true;
-                _tail?.Dispose();
+                if (_tail is { } tail)
+                {
+                    _ = Task.Run(tail.Dispose); // it may take a moment to end: not on the page's messages
+                }
                 _tail = null;
             }
         }
