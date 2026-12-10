@@ -4,6 +4,7 @@
 
 import { PAGE } from './protocol.js';
 import { movedOut, takeFocus } from './dragout.js';
+import { keepElementScroll } from './scrollkeep.js';
 import { SETTING_VALUES } from './constants.js';
 import { send, request, platform, PLATFORM, mac } from './host.js';
 import {
@@ -641,7 +642,7 @@ export function bringBack(tab, focus = true) {
  */
 const asideScroll = new WeakMap();
 /** And where what scrolls in its pane was (its agent view's feed). */
-/** @type {WeakMap<Tab, Array<[Element, number, number]>>} */
+/** @type {WeakMap<Tab, Array<() => void>>} */
 const asideScrolled = new WeakMap();
 
 /**
@@ -825,30 +826,28 @@ export function restoreFocus() {
 const SCROLLERS = '*';
 
 /**
- * The elements under one that are scrolled, and where to: an element off the page loses its scroll, so it's noted
- * before the layout is drawn again (or a terminal set aside) and put back after.
+ * The elements under one that are scrolled, each with what puts back what it shows: an element off the page loses its
+ * scroll, and laid out at another width its lines wrap again, so it's noted before the layout is drawn again (or a
+ * terminal set aside) and shown again after, the same row at its top or its end (keepElementScroll).
  * @param {Element} root
- * @returns {Array<[Element, number, number]>}
+ * @returns {Array<() => void>}
  */
 function scrolledIn(root) {
-  /** @type {Array<[Element, number, number]>} */
+  /** @type {Array<() => void>} */
   const found = [];
   for (const el of root.querySelectorAll(SCROLLERS)) {
-    if (el.scrollTop || el.scrollLeft) found.push([el, el.scrollTop, el.scrollLeft]);
+    const restore = keepElementScroll(el);
+    if (restore) found.push(restore);
   }
   return found;
 }
 
 /**
- * Puts back where the elements were scrolled to, those on the page again.
- * @param {Array<[Element, number, number]>} scrolled
+ * Shows again what the elements showed, those on the page again.
+ * @param {Array<() => void>} scrolled
  */
 function rescroll(scrolled) {
-  for (const [el, top, left] of scrolled) {
-    if (!el.isConnected) continue;
-    el.scrollTop = top;
-    el.scrollLeft = left;
-  }
+  for (const restore of scrolled) restore();
 }
 
 /**

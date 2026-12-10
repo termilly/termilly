@@ -2,6 +2,7 @@
 // xterm.js terminals: one per tab, each bridged to a shell session on the host (keyed by tab id).
 
 import { PAGE, HOST } from './protocol.js';
+import { keepTermScroll } from './scrollkeep.js';
 import { send, sendWithFiles, onHost, droppedPaths, platform, PLATFORM, mac } from './host.js';
 import {
   state, on, emit, wsById, activityChanged, agentChanged, COMMAND_DELAY, noteDir, persist, lastFolderOf, GROUPS, isSsh,
@@ -1326,8 +1327,21 @@ export function scheduleFit() {
   cancelAnimationFrame(fitFrame);
   fitFrame = requestAnimationFrame(() => {
     // One a phone shows keeps the phone's size (js/phone.js).
-    for (const tab of state.tabs.values()) if (!tab.phoneSize) tab.view?.fit?.fit();
+    for (const tab of state.tabs.values()) if (!tab.phoneSize) fitKeepingScroll(tab);
   });
 }
 
 window.addEventListener('resize', scheduleFit);
+
+/**
+ * Fits a terminal to its pane, still showing the same top line (or its end): at another width its lines wrap again,
+ * and the rows it was scrolled to would show something else.
+ * @param {Tab} tab
+ */
+function fitKeepingScroll(tab) {
+  const view = tab.view;
+  if (!view?.fit) return;
+  const shown = view.term ? keepTermScroll(view.term) : null;
+  view.fit.fit();
+  shown?.();
+}
