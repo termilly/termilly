@@ -71,7 +71,6 @@ body.detached-window > .team-page { position: static; border: 0; border-radius: 
 .tm-meta > span { display: inline-flex; flex: 0 1 auto; gap: 5px; align-items: center; min-width: 0; overflow: hidden; white-space: nowrap; }
 .tm-meta > .tm-keep { flex: none; }
 .tm-meta > span > b { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-weight: 400; }
-.tm-ws-dot { display: inline-block; width: 8px; height: 8px; border-radius: 3px; flex: none; }
 .tm-head-tools { gap: 6px; }
 .tm-head-tools .btn { height: 28px; }
 /* 2px more padding below than above lifts the words and the bell 1px: the words look centred there, and the bell,

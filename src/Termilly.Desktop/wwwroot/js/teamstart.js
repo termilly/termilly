@@ -5,7 +5,7 @@
 // so every run has one home, its plan shown there as steps.
 
 import { emit, on, EVENTS } from './store.js';
-import { escapeHtml, cssColor, ICONS } from './ui.js';
+import { escapeHtml, ICONS } from './ui.js';
 import { dropdown, isOpen } from './popups.js';
 import { findTask } from './todo.js';
 import { teams } from './teamstate.js';
@@ -83,23 +83,18 @@ function chipsHtml() {
 /** A field in the goal's bar: an icon and what it holds. @param {string} field @param {string} icon @param {string} value @param {string} hint @param {string} title */
 const pill = (field, icon, value, hint, title) => `<label class="tm-pill${field === FIELD.folder ? ' wide' : ''}" title="${title}">${iconHtml(icon)}<input data-tm-field="${field}" value="${escapeHtml(value)}" placeholder="${hint}" spellcheck="false" aria-label="${title}"></label>`;
 
-/**
- * The page's bar for a new run.
- * @param {Workspace} ws
- */
-export const startTopHtml = ws => `<div class="tm-bar-row"><span class="title-icon">${TEAM_ICON}</span><input class="files-title tm-caption" data-tm-field="${FIELD.caption}" data-draft="${form.draft}" value="${escapeHtml(form.caption)}" placeholder="New team run" aria-label="Run name" title="What the run is called in the sidebar" spellcheck="false">
-  <span class="tm-meta"><span class="tm-keep"><i class="tm-ws-dot" style="background:${cssColor(ws.color)}"></i>${escapeHtml(ws.name)}</span></span></div>`;
+/** The page's bar for a new run: the run's name. The goal's heading under it names the workspace. */
+export const startTopHtml = () => `<div class="tm-bar-row"><span class="title-icon">${TEAM_ICON}</span><input class="files-title tm-caption" data-tm-field="${FIELD.caption}" data-draft="${form.draft}" value="${escapeHtml(form.caption)}" placeholder="New team run" aria-label="Run name" title="What the run is called in the sidebar" spellcheck="false"></div>`;
 
 /**
  * Draws the page's bar for a new run; for the same draft its caption field stays as it is, so a redraw (a GitHub answer
  * coming in) never takes it from under the caret.
  * @param {HTMLElement} top
- * @param {Workspace} ws
  */
-export function drawStartTop(top, ws) {
+export function drawStartTop(top) {
   const caption = /** @type {HTMLInputElement | null} */ (top.querySelector('.tm-caption'));
   if (caption?.dataset.draft !== String(form.draft)) {
-    top.innerHTML = startTopHtml(ws);
+    top.innerHTML = startTopHtml();
     return;
   }
   if (caption !== caption.ownerDocument.activeElement) caption.value = form.caption;

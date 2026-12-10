@@ -89,7 +89,7 @@ const { teams } = await import(`${js}teamstate.js`);
 const { savedGoals } = await import(`${js}savedgoals.js`);
 const { openPickList } = await import(`${js}teamstartpick.js`);
 const { forgetPickIssues } = await import(`${js}teampick.js`);
-const { addFrom, drawStart, beginStart, inputStart, clickStart, drawPickList, openStart, startFormOf, dropStart, onPickListChanged, START_SOURCE } = await import(`${js}teamstart.js`);
+const { addFrom, startTopHtml, drawStart, beginStart, inputStart, clickStart, drawPickList, openStart, startFormOf, dropStart, onPickListChanged, START_SOURCE } = await import(`${js}teamstart.js`);
 const { discardDraft } = await import(`${js}teamstartform.js`);
 const { forgetGitHub } = await import(`${js}github.js`);
 await import(`${js}teampage.js`);
@@ -1215,4 +1215,10 @@ test('a repository-level 404 after a successful status does not confirm an issue
   assert.deepEqual(startFormOf().issues, [7]);
   const html = []; drawStart({ querySelector: () => element(), set innerHTML(v) { html.push(v); } }, ws);
   assert.match(html[0], /^(?!.*done or gone).*Left out, GitHub is not available: 2 issues./s);
+});
+
+test('the new run\'s bar holds its name and no workspace: the goal\'s heading names that already', () => {
+  const html = startTopHtml();
+  assert.match(html, /tm-caption/);
+  assert.doesNotMatch(html, /tm-meta|tm-ws-dot/);
 });

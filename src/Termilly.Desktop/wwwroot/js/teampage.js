@@ -72,7 +72,7 @@ function render(changed = false) {
   // A form being typed in isn't drawn again under the caret when a run elsewhere changes.
   const typing = main.ownerDocument.activeElement;
   if (changed && main.querySelector('.tm-start') && (main.contains(typing) || top.contains(typing))) return;
-  drawStartTop(top, /** @type {Workspace} */ (ws));
+  drawStartTop(top);
   drawStart(main, /** @type {Workspace} */ (ws));
   setWindowTitle(WINDOW_KEY, START_TITLE);
 }
