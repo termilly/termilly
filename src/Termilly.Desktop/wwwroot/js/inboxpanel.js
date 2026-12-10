@@ -140,7 +140,7 @@ function draw() {
       <span class="files-tools">
         ${autoOpenButtonHtml(Boolean(getSetting(OPEN_SETTING)), ICONS.sidePanelOpen)}
         <button class="pane-btn" data-inbox="${ACTION.clearAll}" data-f="${ACTION.clearAll}" title="Clear all"${all.some(e => !e.waiting) ? '' : ' disabled'}>${ICONS.trash}</button>
-        <button class="pane-btn" data-inbox="${ACTION.close}" data-f="${ACTION.close}" title="Close (${KEYS_TEXT})">${ICONS.close}</button>
+        <button class="pane-btn" data-inbox="${ACTION.close}" data-f="${ACTION.close}" title="Close (${KEYS_TEXT})">${ICONS.closeTerminal}</button>
       </span>
     </div>
     ${tabsHtml(tab, tabCountsOf(all))}

@@ -3,7 +3,7 @@
 // its own it opens in, and what every part of it uses to show something: the title, which right side shows, git's
 // own words when something failed.
 
-import { escapeHtml } from './ui.js';
+import { escapeHtml, ICONS } from './ui.js';
 import { modal } from './dialogs.js';
 import { DIFF_SIDE, GITHUB_UNAVAILABLE } from './constants.js';
 import { byId, find, field, resizeByGrip } from './dom.js';

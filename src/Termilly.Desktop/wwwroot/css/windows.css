@@ -30,9 +30,9 @@ body.detached-window .pane-header .env-chip { display: none; }
 /* As a terminal's buttons: 22px, so a hovered or lit one has the same room above and below in the 30px title bar. */
 .detached-controls > button { width: 22px; height: 22px; padding: 0; border-radius: 6px; }
 /* The Notepad's divider after New page, as the one before the window's buttons. */
-body.detached-window .files-head .np-sep { height: 18px; margin: 0 0 0 1px; background: var(--border-strong); }
+body.detached-window :is(.files-head .np-sep, .pane-header .pane-sep, .pane-header .detach-btn) { display: none; }
 /* As far from the icon on each side: Return's reaches 2px nearer its button's edge than Minimize's. */
-.detached-controls > .separator { margin: 0 0 0 2px; }
+.detached-controls > .separator { height: 16px; margin: 0 4px 0 6px; }
 /* The pin while the window is kept on top. */
 .detached-controls > button.on { background: var(--pressed); color: var(--accent); }
 /* The docked tools' title bars, the sidebar's (sidebar.css) and the Snippets, Schedules and Git windows' are a terminal's
@@ -62,8 +62,8 @@ body.detached-window .files-head .np-sep { height: 18px; margin: 0 0 0 1px; back
 :is(.notepad-panel, .files-panel, .clips-panel, .inbox-panel):focus-within { border-color: var(--border-strong); box-shadow: 0 0 0 1px var(--accent-soft); }
 :is(.notepad-panel, .files-panel, .clips-panel, .inbox-panel) > .files-head > .files-tools { padding-bottom: 1px; }
 .snippets-win > .set-head > .cw-sub, .git-win > .set-head > .cw-sub { font-size: 12px; }
-.snippets-win > .set-head > .btn.small, .git-win > .set-head > .gw-actions > .btn.small { height: 22px; }
+.git-win > .set-head > .gw-actions > .btn.small { height: 22px; }
 .snippets-win > .set-head > .set-close, .git-win > .set-head > .set-close { width: 22px; height: 22px; border-radius: 6px; }
-.snippets-win > .set-head > .set-close svg, .git-win > .set-head > .set-close svg { width: 10px; height: 10px; }
+.snippets-win > .set-head > :is(.set-close, .pane-btn) svg, .git-win > .set-head > .set-close svg { width: 16px; height: 16px; stroke-width: 1; }
 .snippets-win { background: var(--surface); }
 .detached-controls svg[viewBox="0 0 16 16"] { width: 16px; height: 16px; stroke-width: 1; }

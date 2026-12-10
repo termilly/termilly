@@ -39,10 +39,11 @@
 .files-ws { margin-left: 4px; color: var(--faint); font-size: var(--detail-size); font-weight: 400; }
 /* Refresh, New folder and Collapse before the ×: 16px icons at a 1px stroke, on the pixel grid. */
 .files-tools { display: flex; flex-shrink: 0; gap: 2px; align-items: center; }
-.files-tools .pane-btn { opacity: 1; }
+.files-tools .pane-btn { opacity: 0.6; }
+/* As a terminal's: full while the panel or window is pointed at or has the keyboard. */
+:is(.notepad-panel, .files-panel, .clips-panel, .inbox-panel, .snippets-win, .git-win):is(:hover, :focus-within) :is(.files-tools .pane-btn, .set-head .pane-btn, .set-head .set-close) { opacity: 1; }
 .files-tools .pane-btn:disabled { opacity: 0.35; }
 .files-tools .pane-btn svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1; }
-.files-tools .pane-btn:last-child svg { width: 10px; height: 10px; stroke-width: 1.4; }
 .files-bar { display: flex; gap: 6px; align-items: center; padding: 4px 10px 6px; }
 /* Room under the title bar's line. */
 body:not([data-layout="minimal"]) .files-head + .files-bar { padding-top: 8px; }

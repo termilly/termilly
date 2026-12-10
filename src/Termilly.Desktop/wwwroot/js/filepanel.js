@@ -258,7 +258,7 @@ function follow(tab) {
     <div class="files-head">
       ${titleIconHtml(filesButton)}
       ${titleHtml(tab)}
-      <span class="files-tools"><button class="pane-btn" data-files="${FILES_ACTION.close}" title="Close">${ICONS.close}</button></span>
+      <span class="files-tools"><button class="pane-btn" data-files="${FILES_ACTION.close}" title="Close">${ICONS.closeTerminal}</button></span>
     </div>
     <div class="files-none">${escapeHtml(whyNoFiles(tab))}</div>`;
 }
@@ -460,7 +460,7 @@ function render() {
         <button class="pane-btn" data-files="${FILES_ACTION.refresh}" title="Refresh">${REFRESH_ICON}</button>
         <button class="pane-btn" data-files="${FILES_ACTION.mkdir}" title="New folder in the folder selected"${target ? '' : ' disabled'}>${ICONS.plus}</button>
         <button class="pane-btn" data-files="${FILES_ACTION.fold}" title="${folded ? 'Open the folders to the shell’s folder' : 'Collapse all folders'}">${folded ? EXPAND_ICON : COLLAPSE_ICON}</button>
-        <button class="pane-btn" data-files="${FILES_ACTION.close}" title="Close">${ICONS.close}</button>
+        <button class="pane-btn" data-files="${FILES_ACTION.close}" title="Close">${ICONS.closeTerminal}</button>
       </span>
     </div>
     <div class="files-bar">

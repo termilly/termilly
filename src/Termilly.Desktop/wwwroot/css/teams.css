@@ -315,7 +315,7 @@ body.detached-window > .team-page { position: static; border: 0; border-radius: 
 
 /* A member's terminal on the run's page: its name, what it does, the agent view and Stop; nothing that files it
    elsewhere (tags, a note, Set aside), no menu, and no Close (js/closeterminal.js). */
-.pane-header.team-member :is(.pane-tags, .pane-note, .menu-btn, .prompts-btn, .note-btn, .tag-btn, .aside-btn, .close-btn) { display: none; }
+.pane-header.team-member :is(.pane-tags, .pane-note, .menu-btn, .prompts-btn, .note-btn, .tag-btn, .aside-btn, .pane-sep, .detach-btn, .close-btn) { display: none; }
 
 /* A run's rows in the notification center (js/teaminbox.js): the team's icon before the run's name, the plan in short
    or the goal's numbers under it, and its buttons. */

@@ -137,7 +137,7 @@ panel.innerHTML = `
       <button class="pane-btn" data-td="${ACTION.settings}" title="To do settings" aria-haspopup="menu">${ICONS.settings}</button>
       <span class="np-sep"></span>
       <button class="pane-btn" data-td="${ACTION.detach}" title="Detach to a window">${ICONS.detach}</button>
-      <button class="pane-btn" data-td="${ACTION.close}" title="Close (Ctrl+Shift+K)">${ICONS.close}</button>
+      <button class="pane-btn" data-td="${ACTION.close}" title="Close (Ctrl+Shift+K)">${ICONS.closeTerminal}</button>
     </span>
   </div>
   <div class="td-main"><div class="td-view">

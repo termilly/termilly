@@ -9,7 +9,7 @@ import { state, on, emit, persist, newId, unattendedAgents, EVENTS } from './sto
 import { restoreFocus, newTab } from './panes.js';
 import { closeAll, dropdown, showMenu } from './popups.js';
 import { modal, pickFolder, noticeDialog, CONFIRM_DIALOG } from './dialogs.js';
-import { escapeHtml, COPIED } from './ui.js';
+import { escapeHtml, COPIED, ICONS } from './ui.js';
 import { fuzzyMatch } from './fuzzy.js';
 import { askValues, placeholders, unfilled, filled, NAME_WORDS } from './snippets.js';
 import { pickSnippet, endSnippetPick, groupsOf } from './snippetpick.js';
@@ -47,7 +47,6 @@ const NUMBERS = new Set(['limitMinutes', 'keepDays', 'every']);
 const MAX_EVERY = Object.freeze({ minutes: 1440, hours: 24 });
 /** A run's output, under its row. */
 const OUTPUT = '.sch-output';
-const CLOSE = '<svg viewBox="0 0 12 12"><path d="M2.5 2.5l7 7M9.5 2.5l-7 7"/></svg>';
 
 const layer = document.createElement('div');
 layer.className = 'modal-layer settings-layer snippets-layer';
@@ -59,8 +58,8 @@ layer.innerHTML = `
       <h2 id="sch-title">${NAME}</h2>
       <span class="cw-sub sch-count"></span>
       <span class="spacer"></span>
-      <button class="btn small" data-sch="${ACTION.add}">New schedule</button>
-      <button class="set-close" data-sch="${ACTION.close}" title="Close (Esc)">${CLOSE}</button>
+      <button class="pane-btn" data-sch="${ACTION.add}" title="New schedule">${ICONS.plus}</button>
+      <button class="set-close" data-sch="${ACTION.close}" title="Close (Esc)">${ICONS.closeTerminal}</button>
     </div>
     <div class="cw-main">
       <div class="cw-side sw-side">

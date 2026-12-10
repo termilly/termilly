@@ -36,7 +36,7 @@
 .git-win > .set-head > .gw-refresh { opacity: 1; }
 .git-win > .set-head > .gw-refresh svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1; }
 .git-win > .set-head > .gw-actions { gap: 4px; }
-.gw-branch { display: inline-flex; align-items: center; gap: 6px; min-width: 0; color: var(--muted); font: 11.5px var(--mono); white-space: nowrap; }
+.gw-branch { display: inline-flex; align-items: center; gap: 6px; min-width: 0; color: var(--muted); font-size: 12px; white-space: nowrap; }
 .gw-branch-name { overflow: hidden; text-overflow: clip; }
 .gw-ab { flex: none; color: var(--attention); font: 11px var(--mono); }
 .gw-tabbar { display: flex; flex: none; align-items: center; padding: 8px 10px; border-bottom: 1px solid var(--border); }

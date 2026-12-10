@@ -37,7 +37,6 @@ import { detach, closeWindow, focusWindow, isDetached } from './windows.js';
  * @typedef {{ s: ListedSnippet | Draft, where: string, isDraft?: boolean }} Entry
  */
 
-const CLOSE = '<svg viewBox="0 0 12 12"><path d="M2.5 2.5l7 7M9.5 2.5l-7 7"/></svg>';
 
 /** The window's buttons (their data-sw). */
 const ACTION = Object.freeze({
@@ -61,8 +60,8 @@ layer.innerHTML = `
       <h2 id="sw-title">Snippets</h2>
       <span class="cw-sub sw-count"></span>
       <span class="spacer"></span>
-      <button class="btn small" data-sw="${ACTION.new}">New snippet</button>
-      <button class="set-close" data-sw="${ACTION.close}" title="Close (Esc)">${CLOSE}</button>
+      <button class="pane-btn" data-sw="${ACTION.new}" title="New snippet">${ICONS.plus}</button>
+      <button class="set-close" data-sw="${ACTION.close}" title="Close (Esc)">${ICONS.closeTerminal}</button>
     </div>
     <div class="cw-main">
       <div class="cw-side sw-side">

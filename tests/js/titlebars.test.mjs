@@ -1,0 +1,41 @@
+// One title bar for terminals and the tool windows (research/mockups/titlebars, A): the same close, icon buttons only,
+// an Open in a window button on terminals, and one line before the window's own buttons.
+// Run with: node --test tests/js/titlebars.test.mjs
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+
+const root = new URL('../../src/Termilly.Desktop/wwwroot/', import.meta.url);
+const read = path => readFileSync(new URL(path, root), 'utf8');
+
+/** Each title bar's close button, by the file that draws it and the attribute it is found by. */
+const CLOSES = [
+  ['js/header.js', /class="pane-btn close-btn"[^>]*>\$\{ICONS\.(\w+)\}/],
+  ['js/notepad.js', /data-np="\$\{NOTEPAD_ACTION\.close\}"[^>]*>\$\{ICONS\.(\w+)\}/],
+  ['js/todopanel.js', /data-td="\$\{ACTION\.close\}"[^>]*>\$\{ICONS\.(\w+)\}/],
+  ['js/clipboard.js', /data-clips="\$\{PANEL_ACTION\.close\}"[^>]*>\$\{ICONS\.(\w+)\}/],
+  ['js/inboxpanel.js', /data-inbox="\$\{ACTION\.close\}"[^>]*>\$\{ICONS\.(\w+)\}/],
+  ['js/filepanel.js', /data-files="\$\{FILES_ACTION\.close\}"[^>]*>\$\{ICONS\.(\w+)\}/],
+  ['js/snippetswindow.js', /data-sw="\$\{ACTION\.close\}"[^>]*>\$\{ICONS\.(\w+)\}/],
+  ['js/scheduleswindow.js', /data-sch="\$\{ACTION\.close\}"[^>]*>\$\{ICONS\.(\w+)\}/],
+  ['js/gitwindowparts.js', /data-gw="\$\{HEAD_BUTTON\.close\}"[^>]*>\$\{ICONS\.(\w+)\}/],
+];
+
+test('every title bar closes with the same cross', () => {
+  for (const [file, re] of CLOSES) assert.equal(re.exec(read(file))?.[1], 'closeTerminal', file);
+});
+
+test('Snippets and Schedules add with a + button named in its tooltip, not words in the bar', () => {
+  assert.match(read('js/snippetswindow.js'), /class="pane-btn" data-sw="\$\{ACTION\.new\}" title="New snippet">\$\{ICONS\.plus\}/);
+  assert.match(read('js/scheduleswindow.js'), /class="pane-btn" data-sch="\$\{ACTION\.add\}" title="New schedule">\$\{ICONS\.plus\}/);
+});
+
+test('a terminal\'s bar has Open in a window before its close, after a line', () => {
+  assert.match(read('js/header.js'), /<i class="pane-sep"><\/i>\s*<button class="pane-btn detach-btn"[^>]*>\$\{ICONS\.detach\}<\/button>\s*<button class="pane-btn close-btn"/);
+});
+
+test('in a window, the window\'s buttons start with the one line, and the tools\' own line goes', () => {
+  const js = read('js/windows.js');
+  assert.ok(js.indexOf('controls.append(separator)') < js.indexOf('controls.append(pinButton('), 'the line comes before the pin');
+  assert.match(read('css/windows.css'), /body\.detached-window :is\(\.files-head \.np-sep, \.pane-header \.pane-sep, \.pane-header \.detach-btn\) \{ display: none; \}/);
+});

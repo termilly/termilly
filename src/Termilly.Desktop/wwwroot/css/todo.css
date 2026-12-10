@@ -7,7 +7,7 @@
 .todo-panel[data-side="top"] { bottom: auto; }
 .todo-panel[data-side="bottom"] { top: auto; }
 .todo-panel .files-title { flex: none; }
-.td-pick { display: inline-flex; align-items: center; gap: 2px; min-width: 0; height: 22px; margin-left: 6px; padding: 0 4px 0 8px; border: 1px solid var(--border); border-radius: 6px; background: none; color: var(--text); font: inherit; font-size: var(--title-size); cursor: pointer; }
+.td-pick { display: inline-flex; align-items: center; gap: 2px; min-width: 0; height: 22px; margin-left: 6px; padding: 0 4px 0 8px; border: 1px solid transparent; border-radius: 6px; background: none; color: var(--text); font: inherit; font-size: var(--title-size); cursor: pointer; }
 .td-pick:hover { background: var(--hover); }
 .td-pick svg:not(.badge-mark) { flex: none; width: 12px; height: 12px; fill: none; stroke: currentColor; }
 .td-pick-name { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }

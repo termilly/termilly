@@ -6,7 +6,7 @@
 
 import { state, on, activityOf, EVENTS, wsById } from './store.js';
 import { tabBadgeHtml, tagChipHtml, escapeHtml, ICONS, activityHtml } from './ui.js';
-import { setAsideTab, setHeaderBuilder, SET_ASIDE_LABEL } from './panes.js';
+import { setAsideTab, setHeaderBuilder, detachTab, SET_ASIDE_LABEL, DETACH_LABEL } from './panes.js';
 import { isCandidate, isReceiving, toggleReceiver } from './broadcast.js';
 import { notesFor, noteTitle, firstLine, editHostNote, NOTE_KIND } from './notes.js';
 import { openTodo, markedList, tabHover, terminalList, workspaceList } from './todo.js';
@@ -58,6 +58,8 @@ const HEADER_HTML = `
       <button class="pane-btn note-btn" hidden>${ICONS.todo}</button>
       <button class="pane-btn tag-btn" title="Tags">${ICONS.tag}</button>
       <button class="pane-btn aside-btn" title="${SET_ASIDE_LABEL}">${ICONS.setAside}</button>
+      <i class="pane-sep"></i>
+      <button class="pane-btn detach-btn" title="${DETACH_LABEL}">${ICONS.detach}</button>
       <button class="pane-btn close-btn" title="Close terminal (Ctrl+Shift+W)">${ICONS.closeTerminal}</button>
     </span>`;
 
@@ -96,6 +98,7 @@ function wireHeader(tab, header) {
   click('.menu-btn', e => openTabMenu(tab, /** @type {HTMLElement} */ (e.currentTarget)));
   click(TAG_BUTTON, e => openTagPicker(tab, /** @type {HTMLElement} */ (e.currentTarget)));
   click('.aside-btn', () => setAsideTab(tab));
+  click('.detach-btn', () => detachTab(tab));
   click('.close-btn', () => closeByHand(tab));
   click(BROADCAST_TOGGLE, () => toggleReceiver(tab));
   click(LOG_CHIP, e => openLogMenu(tab, /** @type {HTMLElement} */ (e.currentTarget)));

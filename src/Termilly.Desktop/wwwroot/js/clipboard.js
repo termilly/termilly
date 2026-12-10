@@ -367,7 +367,7 @@ function render() {
         ${switchHtml(PANEL_ACTION.keep, 'Listen', keeping, 'Watch Clipboard')}
         ${focusOnlySwitch()}
         <button class="pane-btn" data-clips="${PANEL_ACTION.clear}" title="Clear history (pinned clips stay)"${clips.some(c => !c.pinned) ? '' : ' disabled'}>${ICONS.trash}</button>
-        <button class="pane-btn" data-clips="${PANEL_ACTION.close}" title="Close (${KEYS_TEXT})">${ICONS.close}</button>
+        <button class="pane-btn" data-clips="${PANEL_ACTION.close}" title="Close (${KEYS_TEXT})">${ICONS.closeTerminal}</button>
       </span>
     </div>
     <div class="files-bar"><input class="field files-search" type="search" placeholder="Search clips" spellcheck="false" autocomplete="off" data-clips-search value="${escapeHtml(query)}"></div>

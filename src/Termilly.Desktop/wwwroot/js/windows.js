@@ -325,7 +325,10 @@ function addChrome(d, doc) {
     send(PAGE.window, { action, name: NAME_PREFIX + d.key, edge: edge || null });
   const controls = doc.createElement('div');
   controls.className = 'window-controls detached-controls';
-  // The pin that keeps the window above every other one, Return, a separator, then the window's own buttons.
+  // One line after what the window shows, then the pin (kept above every other window), Return, the window's buttons.
+  const separator = doc.createElement('div');
+  separator.className = 'separator';
+  controls.append(separator);
   controls.append(pinButton(doc, d.key, act));
   hideOwnClose(d.header, signal);
   if (d.returnable !== false) {
@@ -335,9 +338,6 @@ function addChrome(d, doc) {
     back.addEventListener('click', () => closeWindow(d.key));
     controls.append(back);
   }
-  const separator = doc.createElement('div');
-  separator.className = 'separator';
-  if (!mac) controls.append(separator);
   // macOS: the traffic lights at the start of the header, as the main window's; Return and the pin stay at the end.
   const lights = mac ? doc.createElement('div') : controls;
   if (mac) {
