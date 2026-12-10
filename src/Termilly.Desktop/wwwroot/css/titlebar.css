@@ -65,13 +65,13 @@ body:not([data-sidebar="open"]) .crumb { opacity: 1; transform: none; }
   height: 28px;
   padding: 0 8px 0 10px;
   border: 1px solid transparent;
-  border-radius: 8px;
-  background: var(--raised);
-  color: var(--faint);
+  border-radius: 7px;
+  background: var(--chip);
+  color: var(--muted);
   text-align: left;
   transition: background 0.15s, color 0.15s;
 }
-.searchbox:hover { background: var(--raised-2); color: var(--muted); }
+.searchbox:hover { background: var(--chip-hover); color: var(--text); }
 .searchbox svg { width: 14px; height: 14px; flex: none; stroke-width: 1.5; }
 .searchbox > span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 
