@@ -190,6 +190,23 @@ export async function sendSnippet(snippet, values, targets, beforeSend) {
 }
 
 /**
+ * Puts a prompt in an agent's input, sent at once with `sendNow` (a production terminal asks first, as a command
+ * does). Returns the terminal, or null when it went nowhere: the terminal closed, or its agent is gone (in the shell
+ * left, its lines would run as commands).
+ * @param {string} text
+ * @param {Tab} tab
+ * @param {boolean} sendNow
+ * @param {(tab: Tab) => void} [beforeSend]
+ */
+async function sendPrompt(text, tab, sendNow, beforeSend) {
+  if (tab.exited || !runningAgent(tab)) return null;
+  if (sendNow && !(await confirmProduction([tab], 'Send the prompt', text))) return null;
+  beforeSend?.(tab);
+  putPrompt(tab, text, sendNow);
+  return [tab];
+}
+
+/**
  * Notes that a snippet or task was run now, for the list's order (the most recent first).
  * @param {string} id
  */
@@ -215,8 +232,9 @@ export async function runSnippet(snippet, { tab = focusedTab(), where, enter } =
   const kind = { fills: fillsKnown(snippet), prompt };
   const known = await knownValues(all, kind, tab);
   // In the Termilly view the task is picked in the box, at the caret (compactinput.js): {{todo}} stays for it.
-  const inBox = prompt && !!tab && fillsKnown(snippet) && boxShows(tab);
-  const leftForBox = inBox ? Object.fromEntries(all.filter(p => isTodo(p.name) && !Object.hasOwn(known.values, p.name)).map(p => [p.name, `{{${p.name}}}`])) : {};
+  const inBox = prompt && !!tab && boxShows(tab);
+  const tasksToPick = knownIn(all.map(p => p.name), kind).filter(n => isTodo(n) && !Object.hasOwn(known.values, n));
+  const leftForBox = inBox ? Object.fromEntries(tasksToPick.map(n => [n, `{{${n}}}`])) : {};
   const names = all.filter(p => !Object.hasOwn(known.values, p.name) && !Object.hasOwn(leftForBox, p.name));
   // A prompt goes to the one agent it was asked for in; a command can go to the broadcast or a tag too.
   const options = prompt ? [] : targetOptions();
@@ -231,10 +249,10 @@ export async function runSnippet(snippet, { tab = focusedTab(), where, enter } =
   }
   markUsed(snippet.id);
   if (prompt) {
-    if (!tab || tab.exited) return null;
     // With a task still to pick in the box, it waits for it instead of going as it is.
-    putPrompt(tab, fill(snippet.command, values), snippet.enter !== false && !Object.keys(leftForBox).length);
-    return [tab];
+    const sent = tab ? await sendPrompt(fill(snippet.command, values), tab, snippet.enter !== false && !Object.keys(leftForBox).length) : null;
+    if (!sent && !(tab && runningAgent(tab))) showToast({ text: NO_AGENT }); // its agent ended while the form was open
+    return sent;
   }
   const sent = await sendSnippet(snippet, values, targetsFor(where ?? TARGET.focused, tab));
   if (sent?.length === 1) sent[0].view?.term.focus();
@@ -611,8 +629,9 @@ export async function runForApi({ name, tab, vars, beforeSend }) {
   if (isPrompt(snippet)) {
     // A prompt goes in the agent's input as one text, not line by line as a command's lines go.
     if (!runningAgent(tab)) throw new Error(`Snippet ${name} is a prompt, and terminal ${tab.id} runs no agent.`);
-    beforeSend?.(tab);
-    putPrompt(tab, fill(snippet.command, vars ?? {}), snippet.enter !== false);
+    if (!(await sendPrompt(fill(snippet.command, vars ?? {}), tab, snippet.enter !== false, beforeSend))) {
+      throw new Error(`Terminal ${tab.id} is on production, and the user said no.`);
+    }
     return { id: tab.id, command: fill(snippet.command, vars ?? {}) };
   }
   const sent = await sendSnippet(snippet, vars ?? {}, [tab], beforeSend);
