@@ -38,9 +38,14 @@ before(async () => {
     tab.agent = { source: 'hooks', kind: 'claude', state: 'idle' };
     tab.view.term.write(`\r\n> ${prompt}\r\n${replies.join('\r\n')}\r\n`);
     const { openViewMenu } = await t.import('compact.js');
-    openViewMenu(tab, tab.view.header.querySelector('.menu-btn'));
-    await t.waitFor('.menu-row');
-    [...t.$$('.menu-row')].find(r => r.textContent.includes('Compact')).click();
+    // On Native the amounts are greyed: Termilly first, then Compact.
+    const pick = async label => {
+      openViewMenu(tab, tab.view.header.querySelector('.menu-btn'));
+      await t.waitFor('.menu-row');
+      [...t.$$('.menu-row')].find(r => r.textContent.trim() === label).click();
+    };
+    await pick('Termilly');
+    await pick('Compact');
     await t.waitFor('.cv-prompt');
   }, PROMPT, SAID, PHRASE, FILLER);
 });
@@ -58,6 +63,8 @@ const goTo = (view, query) => app.eval(async (t, view, query) => {
   openPalette({ filter: view, query });
   await t.waitFor('.res');
   await t.waitFor('.pv-actions [data-act="go"]');
+  // A mark left from the step before is not this one's.
+  for (const el of t.$$('.cv-found')) el.classList.remove('cv-found');
   t.$('.pv-actions [data-act="go"]').click();
   await new Promise(r => setTimeout(r, 300));
   const box = feed.getBoundingClientRect();

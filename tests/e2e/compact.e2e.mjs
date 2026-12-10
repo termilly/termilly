@@ -327,9 +327,9 @@ test('the chip under the message box names the view, picks views and styles; the
   await until(() => app.eval(t => !t.$('.view-btn').hidden), 'the title bar button is back with the agent\'s own screen');
   // On Native the amounts are greyed and Style is gone; Termilly comes back in the amount it had.
   await app.click(viewSwitch());
-  assert.equal(await app.eval(t => t.$('.context-menu .menu-row').some(r => r.textContent.includes('Style'))), false, 'Style is offered on Native');
-  assert.equal(await app.eval(t => t.$('.context-menu .menu-row').find(r => r.textContent.includes('Full')).disabled), true, 'Full can be picked on Native');
-  await clickText(app, '.menu-row', 'Termilly');
+  assert.equal(await app.eval(t => [...t.$$('.context-menu .menu-row')].some(r => r.textContent.includes('Style'))), false, 'Style is offered on Native');
+  assert.equal(await app.eval(t => [...t.$$('.context-menu .menu-row')].find(r => r.textContent.includes('Full')).disabled), true, 'Full can be picked on Native');
+  await clickText(app, '.context-menu .menu-row', 'Termilly');
   await until(async () => await app.text('.cv-view .cv-view-name') === 'Minimal', 'Termilly came back in Minimal');
   await pickView(app, 'Full');
   assert.equal(await app.text('.cv-view .cv-view-name'), 'Full');
