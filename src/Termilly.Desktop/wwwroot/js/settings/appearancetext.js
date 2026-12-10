@@ -8,13 +8,14 @@ import { TERM_FONT_VAR } from '../themes.js';
 import { cssString, ICONS } from '../ui.js';
 import { setSetting, updateSettings, MIN_ZOOM, MAX_ZOOM, ZOOM_STEP, DEFAULT_ZOOM } from '../preferences.js';
 import { row, seg, toggle, group } from './controls.js';
+import { cursorChoice, lineHeightChoice } from './appearancepictures.js';
 import { SECTION, body, layer } from './page.js';
 import { SETTING_VALUES } from '../constants.js';
 import { agentFontSize, setAgentFontSize, followTerminalFont } from '../agentfont.js';
 import { field, find, targetOf } from '../dom.js';
 
 /** The choices of the settings used here (C#'s SettingValues). */
-const { textSmoothing, cursorStyle } = SETTING_VALUES;
+const { textSmoothing } = SETTING_VALUES;
 
 /** The font settings the one font list picks for: the terminals', the agents' (the Termilly view's) and the app's. */
 const TERMINAL_FONT = 'terminal.fontFamily';
@@ -264,9 +265,9 @@ const TEXT = {
       // ClearType is Windows' own; on Linux the desktop's font settings decide.
       + (sys.name === SYSTEM_NAME.linux ? '' : row('Text smoothing', 'Without GPU rendering only.',
         seg('terminal.textSmoothing', [[textSmoothing.grayscale, 'Greyscale'], [textSmoothing.clearType, 'ClearType']])))
-      + row('Line height', '', seg('terminal.lineHeight', [['1', '1.0'], ['1.2', '1.2'], ['1.4', '1.4'], ['1.6', '1.6']])))
+      + row('Line height', '', lineHeightChoice(), { stack: true }))
     + group('Cursor',
-      row('Style', '', seg('terminal.cursorStyle', [[cursorStyle.bar, 'Bar'], [cursorStyle.block, 'Block'], [cursorStyle.underline, 'Underline']]))
+      row('Style', '', cursorChoice(), { stack: true })
       + row('Blink', '', toggle('terminal.cursorBlink'))),
   opened: revealChosenFonts,
   drawn: renderFontLists,

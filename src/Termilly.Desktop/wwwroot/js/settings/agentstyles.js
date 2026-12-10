@@ -2,10 +2,11 @@
 // Settings › Terminal › Agents: the Termilly view's styles, each with a small picture of it, drawn at its size on whole pixels.
 
 import { SETTING_VALUES } from '../constants.js';
+import { pictureSeg } from './controls.js';
 
 const { agentStyle } = SETTING_VALUES;
 
-/* The pictures' classes (css/agentview.css): your prompt is strong, steps are ok, bad or live, and a line is an outline. */
+/* The pictures' classes (css/settings.css .seg.pictures): your prompt is strong, steps are ok, bad or live, and a line is an outline. */
 const MARGIN = '<path class="live" d="M8 8h10v2h-10z"/><path class="strong" d="M24 8h44v2h-44z"/><path class="bad" d="M10 28h8v2h-8zM82 28h8v2h-8z"/>'
   + '<path d="M6 18h12v2h-12zM24 18h36v2h-36zM82 18h8v2h-8zM24 28h40v2h-40zM24 34h28v2h-28zM24 40h34v2h-34z"/>';
 const THREAD = '<path class="line" d="M9.5 9v32"/><path class="strong" d="M7 6h5v5h-5zM20 8h46v2h-46z"/><path class="ok" d="M7 16h5v5h-5z"/>'
@@ -24,5 +25,4 @@ export const STYLES = Object.freeze([
 ]);
 
 /** The choice of a style, bound to its setting. */
-export const styleChoice = () => `<span class="seg agent-styles" data-setting="agents.viewStyle">${STYLES.map(s =>
-  `<button data-value="${s.style}"><svg viewBox="0 0 96 48" aria-hidden="true">${s.picture}</svg><span>${s.label}</span></button>`).join('')}</span>`;
+export const styleChoice = () => pictureSeg('agents.viewStyle', STYLES.map(s => [s.style, s.label, s.picture]));

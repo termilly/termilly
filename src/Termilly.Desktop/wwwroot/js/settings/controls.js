@@ -65,6 +65,15 @@ export const seg = (key, options, how = {}) => `
     `<button data-value="${value}">${icon ?? ''}${label}</button>`).join('')}</span>`;
 
 /**
+ * A segmented choice bound to a setting, each choice a small picture over its label (css/settings.css .seg.pictures).
+ * Options: [value, label, the picture's SVG content, drawn in a 96 by 48 box].
+ * @param {string} key
+ * @param {Array<[string, string, string]>} options
+ */
+export const pictureSeg = (key, options) => `<span class="seg pictures" data-setting="${key}">${options.map(([value, label, picture]) =>
+  `<button data-value="${value}"><svg viewBox="0 0 96 48" aria-hidden="true">${picture}</svg><span>${label}</span></button>`).join('')}</span>`;
+
+/**
  * Buttons that each turn their own setting on and off, side by side like a segmented choice: where something shows,
  * in any number of places (none: nowhere). Options: [setting key, label].
  * @param {Array<[string, string]>} options

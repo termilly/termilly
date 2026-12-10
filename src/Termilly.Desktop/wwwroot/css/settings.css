@@ -346,3 +346,27 @@ textarea.field { height: auto; padding: 7px 10px; line-height: 1.5; resize: vert
 .mem-table td { padding: 4px 6px; border-bottom: 1px solid var(--border); font-variant-numeric: tabular-nums; }
 .mem-table td + td, .mem-table th + th { text-align: right; }
 .mem-ws { color: var(--faint); font-size: 11.5px; }
+
+/* A choice as pictures (js/settings/controls.js pictureSeg): Settings › Appearance's Layout and Text choices
+   (js/settings/appearancepictures.js) and the Termilly view's styles (js/settings/agentstyles.js). Each picture is
+   drawn at its size; its paths' classes say what they stand for. */
+.seg.pictures { flex-wrap: wrap; gap: 8px; box-shadow: none; }
+.seg.pictures button { display: grid; gap: 6px; justify-items: start; padding: 6px; border-radius: 9px; box-shadow: inset 0 0 0 1px var(--border); }
+.seg.pictures button.on { background: var(--accent-fill); box-shadow: inset 0 0 0 2px var(--accent); }
+.seg.pictures svg { width: 96px; height: 48px; border-radius: 4px; background: var(--term-bg); }
+.seg.pictures path { fill: var(--faint); stroke: none; }
+.seg.pictures path.strong { fill: var(--text-strong); }
+.seg.pictures path.live { fill: var(--accent); }
+.seg.pictures path.ok { fill: var(--ok); }
+.seg.pictures path.bad { fill: var(--danger); }
+.seg.pictures path.panel { fill: color-mix(in srgb, var(--text) 10%, var(--term-bg)); }
+.seg.pictures path.hover { fill: color-mix(in srgb, var(--text) 7%, var(--term-bg)); }
+.seg.pictures path.soft { fill: var(--accent-fill); }
+.seg.pictures path.softer { fill: color-mix(in srgb, var(--accent-fill) 45%, transparent); }
+.seg.pictures path.text { fill: var(--text); }
+.seg.pictures path.on { fill: var(--on-accent); }
+.seg.pictures path.code { fill: var(--file-code, var(--hl-attr)); }
+.seg.pictures :is(.line, .ring, .softring, .tick) { fill: none; stroke-width: 1; }
+.seg.pictures .softring { stroke: var(--accent-soft); }
+.seg.pictures .line { stroke: var(--border-strong); }
+.seg.pictures :is(.ring, .tick) { stroke: var(--accent); }

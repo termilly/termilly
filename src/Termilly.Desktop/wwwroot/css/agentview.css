@@ -112,15 +112,3 @@
 [data-style="terminals"] .cv-tool[data-toggle] { padding-block: 3px; background: var(--header); }
 [data-style="terminals"] .cv-step.failed:has(> .cv-tool[data-toggle]) { border-color: color-mix(in srgb, var(--danger) 50%, var(--border)); }
 [data-style="terminals"] .cv-under { padding: 6px 10px; border-top: 1px solid var(--border); }
-
-/* ---- Settings › Terminal › Agents: the styles' pictures (js/settings/agentstyles.js) ---- */
-.seg.agent-styles { flex-wrap: wrap; gap: 8px; box-shadow: none; }
-.seg.agent-styles button { display: grid; gap: 6px; justify-items: start; padding: 6px; border-radius: 9px; box-shadow: inset 0 0 0 1px var(--border); }
-.seg.agent-styles button.on { background: var(--accent-fill); box-shadow: inset 0 0 0 2px var(--accent); }
-.agent-styles svg { width: 96px; height: 48px; border-radius: 4px; background: var(--term-bg); }
-.agent-styles path { fill: var(--faint); stroke: none; }
-.agent-styles .line { fill: none; stroke: var(--border-strong); stroke-width: 1; }
-.agent-styles path.strong { fill: var(--text-strong); }
-.agent-styles path.ok { fill: var(--ok); }
-.agent-styles path.live { fill: var(--accent); }
-.agent-styles path.bad { fill: var(--danger); }
