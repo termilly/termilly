@@ -5,6 +5,7 @@
 import { ICONS } from './ui.js';
 import { SEPARATOR } from './popups.js';
 import { VIEWS, TERMILLY_VIEW } from './agentview.js';
+import { SETTING_VALUES } from './constants.js';
 import { STYLES } from './settings/agentstyles.js';
 
 export { VIEW_CHIP } from './compactcomposer.js';
@@ -32,3 +33,10 @@ export function viewMenuItems({ shown, style, onView, onStyle }) {
   return [{ label: TERMILLY_VIEW, heading: true }, ...views.slice(0, -1), SEPARATOR, ...views.slice(-1), SEPARATOR,
     { label: STYLE_LABEL, title: 'How the Termilly view is drawn, in every terminal', submenu: styles }];
 }
+
+/**
+ * Whether the title bar's view button shows: where an agent runs, while the message line's chip isn't there to pick
+ * with (the agent's own screen shows, or its rows do under the view: the drawer).
+ * @param {{ agent: boolean, shown: string, drawer: boolean }} now
+ */
+export const titleButtonShows = ({ agent, shown, drawer }) => agent && (shown === SETTING_VALUES.agentView.full || drawer);

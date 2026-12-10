@@ -329,13 +329,6 @@ test('the chip under the message box names the view, picks views and styles; the
   assert.equal(await app.text('.cv-view .cv-view-name'), 'Detailed');
 }));
 
-test('while the agent\'s own rows show under the view, the title bar button stands in for the hidden chip', () => scenario('compact-view-chip-drawer', approval, async app => {
-  await until(() => app.eval(t => t.$('.compact-view').classList.contains('drawer')), 'the drawer with the agent\'s menu');
-  assert.equal(await app.eval(t => t.$('.view-btn').hidden), false, 'the title bar button shows');
-  await waitOnQuestion(app);
-  await until(() => app.eval(t => t.$('.view-btn').hidden), 'the chip again, the title bar button hidden');
-}, { waiting: false, ready: '.compact-view' }));
-
 test('Detailed shows what a command printed and an edit changed, in each style, and a click folds it', () => scenario('compact-detailed', approval, async app => {
   await pickView(app, 'Detailed');
   await app.eval(async t => {

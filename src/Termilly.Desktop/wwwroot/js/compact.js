@@ -12,7 +12,7 @@ import { AGENT_STATE, AGENT_KIND, COMPACT_LIMIT, COMPACT_VERB, CLAUDE_TOOL, HOOK
 import { agentKind } from './agentkinds.js';
 import { escapeHtml, ICONS } from './ui.js';
 import { showMenu, closeAnchoredIn, SIDE } from './popups.js';
-import { viewChipHtml, viewMenuItems } from './agentviewmenu.js';
+import { viewChipHtml, viewMenuItems, titleButtonShows } from './agentviewmenu.js';
 import { setSetting } from './preferences.js';
 import { STYLE_SETTING } from './settings/agentstyles.js';
 import { repoOf } from './gitstatus.js';
@@ -1204,7 +1204,7 @@ export function updateSwitch(tab) {
   }
   const button = /** @type {HTMLElement | null | undefined} */ (tab.view?.header?.querySelector(VIEW_BUTTON));
   if (!button) return;
-  button.hidden = !hasCompact(tab) || (shownView(tab) !== VIEW.full && !tab.compact?.drawer);
+  button.hidden = !titleButtonShows({ agent: hasCompact(tab), shown: shownView(tab), drawer: !!tab.compact?.drawer });
   const shown = VIEWS.find(v => v.view === shownView(tab)) ?? VIEWS[VIEWS.length - 1];
   const html = `${shown.icon}<span class="view-caret">${ICONS.caret}</span>`;
   if (button.dataset.view !== shown.view) {

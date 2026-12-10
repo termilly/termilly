@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import './domstub.mjs';
 
 const js = '../../src/Termilly.Desktop/wwwroot/js';
-const { viewChipHtml, viewMenuItems, VIEW_CHIP } = await import(`${js}/agentviewmenu.js`);
+const { viewChipHtml, viewMenuItems, VIEW_CHIP, titleButtonShows } = await import(`${js}/agentviewmenu.js`);
 const { COMPOSER_HTML } = await import(`${js}/compactcomposer.js`);
 const { SETTING_VALUES } = await import(`${js}/constants.js`);
 const { agentView, agentStyle } = SETTING_VALUES;
@@ -36,4 +36,11 @@ test('the menu: the three amounts, Native, then Style with the four styles, the 
   items.find(i => i.label === 'Detailed').action();
   styles.find(s => s.label === 'Thread').action();
   assert.deepEqual(picked, [agentView.detailed, agentStyle.thread]);
+});
+
+test('the title bar button shows only where the chip can\'t be used: the agent\'s own screen, or its rows under the view', () => {
+  assert.equal(titleButtonShows({ agent: true, shown: agentView.full, drawer: false }), true);
+  assert.equal(titleButtonShows({ agent: true, shown: agentView.compact, drawer: false }), false);
+  assert.equal(titleButtonShows({ agent: true, shown: agentView.minimal, drawer: true }), true);
+  assert.equal(titleButtonShows({ agent: false, shown: agentView.full, drawer: false }), false);
 });
