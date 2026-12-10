@@ -60,7 +60,7 @@ const HEADER_HTML = `
       <button class="pane-btn aside-btn" title="${SET_ASIDE_LABEL}">${ICONS.setAside}</button>
       <i class="pane-sep"></i>
       <button class="pane-btn detach-btn" title="${DETACH_LABEL}">${ICONS.detach}</button>
-      <button class="pane-btn close-btn" title="Close terminal (Ctrl+Shift+W)">${ICONS.closeTerminal}</button>
+      <button class="pane-btn close-btn" title="Close terminal (Ctrl+Shift+W)">${ICONS.closeWindow}</button>
     </span>`;
 
 setHeaderBuilder(tab => buildHeader(tab));

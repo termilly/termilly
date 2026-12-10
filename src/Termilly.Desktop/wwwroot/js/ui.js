@@ -5,7 +5,7 @@ import { BADGES, PROFILE_SOURCES, state, tagColor, profileOf, runningAgent, sour
 import { DAY_MS, WEEK_DAYS } from './util.js';
 import { BADGE_PICTURES, BADGE_VECTORS } from './badgeicons.js';
 import { agentKind } from './agentkinds.js';
-import { RETURN_ICON } from './windows.js';
+import { RETURN_ICON, DETACH_ICON, CLOSE_ICON } from './windows.js';
 
 /** The class of a badge at its usual size, in lists and headers. */
 /** A badge's sizes. */
@@ -213,6 +213,8 @@ export const ICONS = {
   setAside: '<svg viewBox="0 0 16 16"><path d="M1.5 8.5c1.5-3 3.8-4.5 6.5-4.5s5 1.5 6.5 4.5c-1.5 3-3.8 4.5-6.5 4.5s-5-1.5-6.5-4.5z"/><circle cx="8" cy="8.5" r="2"/><path d="M2.5 2.5l11 12"/></svg>',
   /** Closing a terminal, from its header: as tall as the header's other icons (ICONS.close is the 10px one panels use). */
   closeTerminal: '<svg viewBox="0 0 16 16"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9"/></svg>',
+  /** Every title bar's close, the window's own cross (index.html .window-controls). */
+  closeWindow: CLOSE_ICON,
   more: '<svg viewBox="0 0 16 16"><rect x="3" y="7" width="2" height="2" rx=".5" fill="currentColor" stroke="none"/><rect x="7" y="7" width="2" height="2" rx=".5" fill="currentColor" stroke="none"/><rect x="11" y="7" width="2" height="2" rx=".5" fill="currentColor" stroke="none"/></svg>',
   hash: '<svg viewBox="0 0 16 16"><path d="M6.5 3v10M10.5 3v10M3 6.5h10M3 10.5h10"/></svg>',
   puzzle: '<svg viewBox="0 0 16 16"><path d="M6.5 3a1.5 1.5 0 0 1 3 0v1.5h3v3H11a1.5 1.5 0 0 0 0 3h1.5v3h-3V12a1.5 1.5 0 0 0-3 0v1.5h-4v-3H4a1.5 1.5 0 0 0 0-3H2.5v-3h4z"/></svg>',
@@ -258,7 +260,7 @@ export const ICONS = {
   tag: '<svg viewBox="0 0 16 16"><path d="M3.5 3.5h4l5 5-4 4-5-5z"/><rect x="5" y="5" width="2" height="2" rx=".5" fill="currentColor" stroke="none"/></svg>',
   rename: '<svg viewBox="0 0 16 16"><path d="M2.5 12.5H6l6.5-6.5-3-3-7 7z"/></svg>',
   // Into a window of its own (an arrow leaving a frame open at its corner), and back (an arrow going in).
-  detach: '<svg viewBox="0 0 16 16"><path d="M7.5 2.5h-5v11h11v-5"/><path d="M10.5 2.5h3v3M13.5 2.5l-6 6"/></svg>',
+  detach: DETACH_ICON,
   attach: RETURN_ICON,
   move: '<svg viewBox="0 0 16 16"><rect x="2.5" y="3.5" width="11" height="10" rx="2"/><path d="M5.5 8.5h6M9.5 6.5l2 2-2 2"/></svg>',
   history: '<svg viewBox="0 0 16 16"><path d="M3.5 8.5a5 5 0 1 0 1.46-3.54M3.5 4v2.5H6"/><path d="M8.5 6v2.5l2 1.5"/></svg>',

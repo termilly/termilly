@@ -54,7 +54,7 @@ layer.innerHTML = `
       <span class="spacer"></span>
       <span class="gw-actions"></span>
       <button class="pane-btn gw-refresh" data-gw="${HEAD_BUTTON.refresh}" title="Refresh (F5)">${REFRESH}</button>
-      <button class="set-close" data-gw="${HEAD_BUTTON.close}" title="Close (Esc)">${ICONS.closeTerminal}</button>
+      <button class="set-close" data-gw="${HEAD_BUTTON.close}" title="Close (Esc)">${ICONS.closeWindow}</button>
     </div>
     <div class="gw-tabbar">
       <span class="seg gw-tabs" role="tablist">

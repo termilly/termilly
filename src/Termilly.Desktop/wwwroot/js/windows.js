@@ -57,7 +57,12 @@ export const OFFSET_PX = 24;
 /** A page going away: a detached window's closing, or the main page's. */
 const PAGE_GONE = 'pagehide';
 /** Return's icon (back into the main window), 16px at a 1px line: an arrow going into a frame. ui.js's ICONS.attach. */
-export const RETURN_ICON = '<svg viewBox="0 0 16 16"><path d="M8.5 2.5h5v11h-11v-5"/><path d="M2.5 2.5l5 5M7.5 3.5v4h-4"/></svg>';
+/** The frame Open in a window and Return share, its arrow going out (ui.js ICONS.detach) or coming back in. */
+const WINDOW_FRAME = '<path d="M7.5 2.5h-5v11h11v-5"/>';
+export const DETACH_ICON = `<svg viewBox="0 0 16 16">${WINDOW_FRAME}<path d="M10.5 2.5h3v3M13.5 2.5l-6 6"/></svg>`;
+export const RETURN_ICON = `<svg viewBox="0 0 16 16">${WINDOW_FRAME}<path d="M13.5 2.5l-6 6M7.5 5.5v3h3"/></svg>`;
+/** The window's close, as its title bar draws it, for every title bar's own close too (ui.js ICONS.closeWindow). */
+export const CLOSE_ICON = '<svg viewBox="0 0 12 12"><path d="M2.5 2.5l7 7M9.5 2.5l-7 7"/></svg>';
 export const RETURN_LABEL = 'Back to the main window';
 /** The pin that keeps a window above every other one: 16px at a 1px line, on the pixel grid. */
 const PIN_ICON = '<svg viewBox="0 0 16 16"><path d="M5.5 2.5h5M6.5 2.5v4l-2 2v1h7v-1l-2-2v-4M8 9.5v4"/></svg>';
@@ -255,6 +260,7 @@ function ready(win) {
   doc.body.append(d.el);
   for (const install of installers) install(doc);
   addChrome(d, doc);
+  markActive(d, doc);
   win.addEventListener('focus', () => { here = doc; });
   win.addEventListener('resize', () => {
     showMaximized(d);
@@ -309,7 +315,7 @@ function hideOwnClose(header, signal) {
   const own = /** @type {HTMLElement | null} */ (header.querySelector(`:scope > .${OWN_CLOSE}`));
   if (!own) return;
   own.hidden = true;
-  signal.addEventListener('abort', () => { own.hidden = false; });
+  signal.addEventListener(ABORT, () => { own.hidden = false; });
 }
 
 /**
@@ -367,6 +373,28 @@ function addChrome(d, doc) {
     doc.body.append(copy);
   }
   showMaximized(d);
+}
+
+/** A chrome's signal, once the window goes. */
+const ABORT = 'abort';
+/** The class a window's body has while it is the window in use (css/windows.css lights its title bar then). */
+const ACTIVE_CLASS = 'window-active';
+
+/**
+ * Lights the title bar whenever the window has the focus, wherever in it the click was, and dims it when another window
+ * takes it; undone with the chrome.
+ * @param {Detached} d
+ * @param {Document} doc
+ */
+function markActive(d, doc) {
+  const win = doc.defaultView;
+  if (!win || !d.chrome) return;
+  const { signal } = d.chrome;
+  const set = (/** @type {boolean} */ on) => doc.body.classList.toggle(ACTIVE_CLASS, on);
+  win.addEventListener('focus', () => set(true), { signal });
+  win.addEventListener('blur', () => set(false), { signal });
+  signal.addEventListener(ABORT, () => set(false));
+  set(doc.hasFocus());
 }
 
 /**

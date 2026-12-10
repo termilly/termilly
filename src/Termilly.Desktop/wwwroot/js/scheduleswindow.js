@@ -59,7 +59,7 @@ layer.innerHTML = `
       <span class="cw-sub sch-count"></span>
       <span class="spacer"></span>
       <button class="pane-btn" data-sch="${ACTION.add}" title="New schedule">${ICONS.plus}</button>
-      <button class="set-close" data-sch="${ACTION.close}" title="Close (Esc)">${ICONS.closeTerminal}</button>
+      <button class="set-close" data-sch="${ACTION.close}" title="Close (Esc)">${ICONS.closeWindow}</button>
     </div>
     <div class="cw-main">
       <div class="cw-side sw-side">

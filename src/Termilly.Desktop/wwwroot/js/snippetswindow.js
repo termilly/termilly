@@ -61,7 +61,7 @@ layer.innerHTML = `
       <span class="cw-sub sw-count"></span>
       <span class="spacer"></span>
       <button class="pane-btn" data-sw="${ACTION.new}" title="New snippet">${ICONS.plus}</button>
-      <button class="set-close" data-sw="${ACTION.close}" title="Close (Esc)">${ICONS.closeTerminal}</button>
+      <button class="set-close" data-sw="${ACTION.close}" title="Close (Esc)">${ICONS.closeWindow}</button>
     </div>
     <div class="cw-main">
       <div class="cw-side sw-side">

@@ -21,8 +21,8 @@ const CLOSES = [
   ['js/gitwindowparts.js', /data-gw="\$\{HEAD_BUTTON\.close\}"[^>]*>\$\{ICONS\.(\w+)\}/],
 ];
 
-test('every title bar closes with the same cross', () => {
-  for (const [file, re] of CLOSES) assert.equal(re.exec(read(file))?.[1], 'closeTerminal', file);
+test('every title bar closes with the window\'s own cross', () => {
+  for (const [file, re] of CLOSES) assert.equal(re.exec(read(file))?.[1], 'closeWindow', file);
 });
 
 test('Snippets and Schedules add with a + button named in its tooltip, not words in the bar', () => {
@@ -38,4 +38,19 @@ test('in a window, the window\'s buttons start with the one line, and the tools\
   const js = read('js/windows.js');
   assert.ok(js.indexOf('controls.append(separator)') < js.indexOf('controls.append(pinButton('), 'the line comes before the pin');
   assert.match(read('css/windows.css'), /body\.detached-window :is\(\.files-head \.np-sep, \.pane-header \.pane-sep, \.pane-header \.detach-btn\) \{ display: none; \}/);
+});
+
+test('Return is Open in a window\'s frame with its arrow coming back in', async () => {
+  await import('./domstub.mjs');
+  const { RETURN_ICON, DETACH_ICON } = await import(new URL('js/windows.js', root).href);
+  const frame = svg => /<path d="([^"]+)"\/>/.exec(svg)?.[1];
+  assert.equal(frame(RETURN_ICON), frame(DETACH_ICON));
+  assert.notEqual(RETURN_ICON, DETACH_ICON);
+});
+
+test('a window\'s title bar is square, and lights whenever the window has the focus', () => {
+  const css = read('css/windows.css');
+  assert.match(css, /body\.detached-window :is\(\.notepad-panel[^{]*\.set-head \{ border-radius: 0; \}/);
+  assert.match(css, /body\.detached-window\.window-active :is\(\.pane-title, \.files-title, \.set-head > h2\) \{ color: var\(--text\); \}/);
+  assert.match(read('js/windows.js'), /addEventListener\('focus', \(\) => set\(true\)/);
 });

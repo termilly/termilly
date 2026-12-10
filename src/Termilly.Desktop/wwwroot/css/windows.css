@@ -24,6 +24,12 @@ body.detached-window [data-np="detach"], body.detached-window [data-np="close"],
 body.detached-window [data-td="detach"], body.detached-window [data-td="close"],
 body.detached-window [data-sw="detach"], body.detached-window [data-sw="close"] { display: none; }
 body.detached-window .pane-header { cursor: default; }
+/* A window has square corners: so has its title bar (docked, a tool's top follows its rounded panel). */
+body.detached-window :is(.notepad-panel, .files-panel, .clips-panel, .inbox-panel) > .files-head, body.detached-window :is(.snippets-win, .git-win) > .set-head { border-radius: 0; }
+/* The window in use (js/windows.js markActive): its title lit and its buttons full, as the terminal or tool in use in the
+   main window, wherever in it the click was. */
+body.detached-window.window-active :is(.pane-title, .files-title, .set-head > h2) { color: var(--text); }
+body.detached-window.window-active :is(.pane-btn, .set-close) { opacity: 1; }
 /* Its environment (a production tag’s chip) stays with its tags after the name, not again before it. */
 body.detached-window .pane-header .env-chip { display: none; }
 .detached-controls { display: flex; flex: none; gap: 2px; align-items: center; margin-left: -6px; padding-bottom: 1px; }
@@ -64,6 +70,6 @@ body.detached-window :is(.files-head .np-sep, .pane-header .pane-sep, .pane-head
 .snippets-win > .set-head > .cw-sub, .git-win > .set-head > .cw-sub { font-size: 12px; }
 .git-win > .set-head > .gw-actions > .btn.small { height: 22px; }
 .snippets-win > .set-head > .set-close, .git-win > .set-head > .set-close { width: 22px; height: 22px; border-radius: 6px; }
-.snippets-win > .set-head > :is(.set-close, .pane-btn) svg, .git-win > .set-head > .set-close svg { width: 16px; height: 16px; stroke-width: 1; }
+.snippets-win > .set-head > .pane-btn > svg:not([viewBox="0 0 12 12"]) { width: 16px; height: 16px; stroke-width: 1; }
 .snippets-win { background: var(--surface); }
 .detached-controls svg[viewBox="0 0 16 16"] { width: 16px; height: 16px; stroke-width: 1; }
