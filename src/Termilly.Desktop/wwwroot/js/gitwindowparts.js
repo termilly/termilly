@@ -12,7 +12,6 @@ import { CONFLICT } from './gitsearch.js';
 import { hostPreview } from './gitagent.js';
 import { gw, ui, GIT_TAB } from './gitwindowstate.js';
 
-const CLOSE = '<svg viewBox="0 0 12 12"><path d="M2.5 2.5l7 7M9.5 2.5l-7 7"/></svg>';
 export const CHEVRON = '<svg viewBox="0 0 12 12"><path d="M4.5 3L7.5 6 4.5 9"/></svg>';
 const REFRESH = '<svg viewBox="0 0 16 16"><path d="M13.5 8a5.5 5.5 0 1 1-1.6-3.9M13.5 2.5v3h-3"/></svg>';
 /** The buttons in the window's head (data-gw). */
@@ -55,7 +54,7 @@ layer.innerHTML = `
       <span class="spacer"></span>
       <span class="gw-actions"></span>
       <button class="pane-btn gw-refresh" data-gw="${HEAD_BUTTON.refresh}" title="Refresh (F5)">${REFRESH}</button>
-      <button class="set-close" data-gw="${HEAD_BUTTON.close}" title="Close (Esc)">${CLOSE}</button>
+      <button class="set-close" data-gw="${HEAD_BUTTON.close}" title="Close (Esc)">${ICONS.closeTerminal}</button>
     </div>
     <div class="gw-tabbar">
       <span class="seg gw-tabs" role="tablist">
