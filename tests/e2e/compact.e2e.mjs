@@ -183,6 +183,18 @@ test("Codex's update offer is a card, also under a session the view already show
   await received(app, '2');
 }));
 
+// Codex 0.175's hooks review: its input line shows first, and the review takes its place about a second later.
+const hooksReview = ['', '  Hooks need review', '  9 hooks are new or changed.', '  Hooks can run outside the sandbox after you trust them.', '', '',
+  '› 1. Review hooks', '  2. Trust all and continue', "  3. Continue without trusting (hooks won't run)", '', '  enter confirm · esc skip'];
+const inputFirst = { firstLines: ['', '  >_ OpenAI Codex', '', '› Ask Codex to do anything'], drawAfterMs: 2500 };
+
+test("Codex's hooks review, shown after its input line, is a card, never the live terminal", () => scenario('compact-hooks-review', hooksReview, async app => {
+  assert.equal(await app.text('.cv-question'), 'Hooks need review');
+  assert.equal(await app.eval(t => t.$('.compact-view').classList.contains('drawer')), false);
+  await app.click('.cv-choice[data-choice="3"]');
+  await received(app, '3');
+}, { prompt: inputFirst }));
+
 test('Codex starting with no menu (an update it runs) says so under a resumed session, with the terminal a click away', () => scenario('compact-updating', ['', 'Updating Codex via `npm install -g @openai/codex`...'], async app => {
   await resumed(app);
   await app.waitFor('.cv-prompt');

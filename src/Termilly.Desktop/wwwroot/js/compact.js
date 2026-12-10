@@ -118,7 +118,7 @@ const VIEW_HTML = `
  * A terminal's compact view: what the host sent of its session, the elements showing it, and the prompt being typed.
  * @typedef {{ lines: CompactLine[], session: string | null, el: HTMLElement | null, frame: number, frameWin: Window | null, sending: Promise<void>, writes: { dispose(): void } | null,
  *   picked?: { menu: string, at: number }, ready?: boolean, drawer?: boolean, drawerFrame?: number, drawerWin?: Window,
- *   resizes?: { dispose(): void }, drawerRow?: number, drawerMenu?: boolean, started?: boolean, sendingNow?: number, sentAt?: number, asked?: number, askedBy?: object | null, waiting?: boolean,
+ *   resizes?: { dispose(): void }, drawerRow?: number, drawerMenu?: boolean, started?: boolean, runningSince?: number, sendingNow?: number, sentAt?: number, asked?: number, askedBy?: object | null, waiting?: boolean,
  *   keys?: import('./compacttyped.js').TypedKeys, keysTerm?: object, suggestion?: string | null, takeLater?: number, toggled?: Map<string, boolean>, counting?: number }} CompactState
  *   drawerMenu: whether a list of the agent's own opened the drawer; started: whether the agent has shown its input line since it started; sendingNow: how many prompts the prompt box is typing into the agent; asked: how many questions the agent has asked; askedBy: the report that asked the last one; keys: the keys typed into keysTerm since its last Enter; suggestion: the prompt the agent suggests, which the empty box shows; takeLater: the timer that moves typed words into the box once an Enter has settled; toggled: what the user opened or closed in the feed; counting: the timer that counts a running step's time
  */
@@ -459,7 +459,7 @@ function rowTop(view, row) {
  * @param {Tab} tab
  */
 function shownMenu(tab) {
-  const menu = waitsForAnswer(tab) ? menuOf(tab) : !atPrompt(tab) ? screenMenu(tab) : null;
+  const menu = waitsForAnswer(tab) ? menuOf(tab) : startMenu(tab);
   const key = menu ? menuKey(menu) : '';
   // The card drawn now, not only the menu read now: a new question waits a frame for its card.
   const drawn = /** @type {HTMLElement | null | undefined} */ (compactOf(tab).el?.querySelector(CARD))?.dataset.menu;
@@ -655,14 +655,37 @@ function atPrompt(tab) {
 const isStarting = tab => !tab.exited && !tab.agent && !agentKind(runningAgent(tab)).hookAtStart && !noteStarted(tab);
 
 /**
- * A menu an agent shows as it starts, before its input line (Codex's update offer, its cursor parked at the bottom),
- * and only one a card can show. Its own lists after that (/model) are the drawer's.
+ * A menu an agent with no hooks at start (Codex) shows of itself before its first report (its update offer, its hooks
+ * review), and only one a card can show: the feed's card, never the drawer. Codex may show its input line first and
+ * the menu a moment later, so the input line having shown doesn't end this; the user's Enter does: a list after that
+ * (/model) is one they asked for, the drawer's.
  * @param {Tab} tab
  */
 function startMenu(tab) {
-  if (!isStarting(tab)) return null;
+  if (tab.exited || tab.agent || !runningAgent(tab) || agentKind(runningAgent(tab)).hookAtStart || enteredSinceStart(tab)) return null;
   const menu = screenMenu(tab);
   return menu && menuKey(menu) ? menu : null;
+}
+
+/**
+ * Whether the user has pressed Enter in the agent (in its terminal, or sent a prompt from the box) since it started.
+ * @param {Tab} tab
+ */
+function enteredSinceStart(tab) {
+  const c = compactOf(tab);
+  return Math.max(c.keys?.enteredAt ?? 0, c.sentAt ?? 0) > noteRunning(tab);
+}
+
+/**
+ * Notes when the agent's program was first seen running in the terminal, and forgets it (and that its input line
+ * showed) once it has left; 0 while none runs.
+ * @param {Tab} tab
+ */
+function noteRunning(tab) {
+  const c = compactOf(tab);
+  if (runningAgent(tab)) c.runningSince ||= Date.now();
+  else Object.assign(c, { started: false, runningSince: 0 });
+  return c.runningSince ?? 0;
 }
 
 /**
@@ -673,6 +696,7 @@ function startMenu(tab) {
 function noteStarted(tab) {
   const c = compactOf(tab);
   const agent = runningAgent(tab);
+  noteRunning(tab);
   if (!c.started && agent && showsInput(tab, agentKind(agent)) && !isMenuPointer(cursorRow(tab))) c.started = true;
   return !!c.started;
 }
@@ -1261,7 +1285,7 @@ function workingHtml(tab) {
   if (tab.agent?.state === AGENT_STATE.working) return `<div class="cv-working">${workingGlyphHtml(state.settings.agents.working)}${name} is working</div>`;
   // Started again on a session the feed already shows (a resume): a menu it shows first comes under it, or else the
   // note that what it shows is in the terminal (an update it runs).
-  return isStarting(tab) ? startingHtml(tab, name) : '';
+  return startMenu(tab) || isStarting(tab) ? startingHtml(tab, name) : '';
 }
 
 /**
@@ -1281,8 +1305,10 @@ function emptyHtml(tab) {
  * @param {string} name the agent's short name, escaped
  */
 function startingHtml(tab, name) {
-  const menu = screenMenu(tab);
-  if (menu && menuKey(menu)) return cardHtml(menu, name, CARD_BUTTONS);
+  const menu = startMenu(tab);
+  if (menu) return cardHtml(menu, name, CARD_BUTTONS);
+  // A list the user asked for before the agent's first report is the drawer's: nothing to say above it.
+  if (enteredSinceStart(tab) && screenMenu(tab)) return '';
   return `<div class="cv-empty">${name} is starting. Anything it asks first is in the terminal.<br><button class="${OPEN_TERMINAL.slice(1)}">Open terminal</button></div>`;
 }
 
@@ -1427,7 +1453,7 @@ on(EVENTS.settings, () => {
 // Termilly saw the agent's program start or stop (a session restored at start: Codex reports nothing before its first
 // prompt), so the view comes or goes with it.
 on(EVENTS.tab, tab => {
-  if (tab.compact && !runningAgent(tab)) tab.compact.started = false;
+  if (tab.compact) noteRunning(tab);
   if (tab.view && isCompact(tab) !== tab.view.el.classList.contains(SHOWN_CLASS)) apply(tab);
 });
 on(EVENTS.tabClosed, tab => {

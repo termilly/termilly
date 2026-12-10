@@ -94,6 +94,9 @@ const draw = () => {
   if (script.prompt.footer) process.stdout.write('\x1b7\r\n' + script.prompt.footer.join('\r\n') + '\x1b8');
   log({ event: 'ready', raw: !!process.stdin.isTTY });
 };
+// What it shows meanwhile, when asked for (Codex 0.175: its input line, a moment before its hooks review), the cursor
+// left on its last row.
+if (script.prompt.firstLines) process.stdout.write('\x1b[2J\x1b[H' + script.prompt.firstLines.join('\r\n'));
 if (script.prompt.drawAfterMs) setTimeout(draw, script.prompt.drawAfterMs);
 else draw();
 
