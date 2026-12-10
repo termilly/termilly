@@ -43,17 +43,17 @@
 /* The same space under the title as a dialog's first field (.dialog-field). */
 .snippet-list [data-search] { width: 100%; margin-top: 12px; }
 
-/* The snippets window (js/snippetswindow.js): the list on the left, the selected one's editor on the right. */
+/* The snippets window (js/snippetswindow.js), and Schedules built on it: the list on the left, the editor on the right. */
 .settings.snippets-win { flex-direction: column; width: min(1080px, calc(100vw - 48px)); height: min(720px, calc(100vh - 60px)); }
 .snippets-win .set-head { flex: none; gap: 10px; }
 .snippets-win .set-head .spacer { flex: 1; }
 .snippets-win .set-close { margin-left: 0; }
 .snippets-win .btn[hidden] { display: none; }
+.snippets-win code { font-family: var(--term-font); }
 .sw-side { border-right: 1px solid var(--border); }
 .sw-list { flex: 1; min-height: 0; padding: 4px 6px 8px; overflow-y: auto; outline: none; }
 .sw-list::-webkit-scrollbar { width: 8px; }
 .sw-list::-webkit-scrollbar-thumb { border: 2px solid var(--surface); border-radius: 4px; background: var(--scroll-thumb); }
-.sw-group { padding: 10px 8px 4px; overflow: hidden; color: var(--muted); font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-overflow: ellipsis; text-transform: uppercase; white-space: nowrap; }
 .sw-row { display: flex; flex-direction: column; gap: 2px; padding: 6px 8px; border-radius: 7px; cursor: pointer; }
 .sw-row:hover { background: var(--hover); }
 .sw-row.selected { background: var(--accent-fill); }
@@ -69,23 +69,56 @@
 .sw-edit .dialog-actions { margin-top: auto; padding-top: 12px; }
 .sw-edit .dialog-actions .spacer { flex: 1; }
 .sw-none { margin: auto; }
-.sw-vars { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; }
-.sw-vars:empty { display: none; }
-.sw-var { padding: 1px 6px; border-radius: 4px; background: var(--hover); font: 11.5px var(--term-font); }
-.sw-vars-head { margin-right: 4px; color: var(--muted); font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; }
-.snippets-win code { font-family: var(--term-font); }
-/* Commands and Prompts (js/snippetswindow.js): tabs in the title bar, each with how many it holds. */
-.sw-tabs { align-self: stretch; align-items: flex-end; margin-left: 12px; }
-.sw-tabs .set-tab b { margin-left: 5px; color: var(--faint); font-size: 11.5px; font-weight: 400; }
-/* A prompt is prose: the app's font, a taller box. */
-.sw-edit .snippet-command.sw-prompt { min-height: 160px; font-family: var(--ui-font); line-height: 1.5; }
-/* The values Termilly fills in (js/snippetfields.js): chips that add {{name}} at the caret, and the filled-in ones. */
-.sw-known { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; margin: 2px 0 4px; }
-.sw-known-head { width: 100%; color: var(--faint); font-size: 11.5px; }
-.sw-chip { padding: 1px 7px; border: 1px solid var(--border); border-radius: 5px; color: var(--muted); font: 11.5px var(--term-font); }
-.sw-chip:hover { border-color: var(--border-strong); color: var(--text); }
-.sw-var.known { color: var(--accent); }
-.sw-var small { margin-left: 5px; color: var(--faint); font-family: var(--ui-font); }
+
+/* The Snippets window itself, in the Git window's look: Commands and Prompts as tabs with their counts, the bar that
+   picks where to look, rows with where each is kept, and a flat editor (one edged box, plain rows under it). */
+.sn-tabs .sn-count { margin-left: 5px; color: var(--faint); font-weight: 400; }
+.sn-side { display: flex; flex-direction: column; width: 360px; flex: none; border-right: 1px solid var(--border); }
+.sn-bar { padding: 0 10px 8px; }
+.sn-places { min-width: 0; overflow: hidden; }
+.sn-places button { white-space: nowrap; }
+.sn-row { flex-direction: column; align-items: stretch; gap: 2px; height: auto; margin-bottom: 2px; padding: 8px 12px; }
+.gw-list:focus-visible .sn-row.selected, .gw-list:focus .sn-row.selected { box-shadow: inset 0 0 0 1px var(--accent); }
+.sn-row-top { display: flex; gap: 8px; align-items: baseline; min-width: 0; }
+.sn-row-name { flex: 1; min-width: 0; overflow: hidden; color: var(--text); font-weight: 500; text-overflow: ellipsis; }
+.sn-row.selected .sn-row-name { color: var(--text-strong); }
+.sn-where { display: inline-flex; flex: none; gap: 4px; align-items: center; color: var(--faint); font-size: 11px; }
+.sn-where svg { width: 11px; height: 11px; }
+.sn-cmd { overflow: hidden; color: var(--muted); font: 11.5px var(--term-font); text-overflow: ellipsis; white-space: nowrap; }
+.sn-empty { padding: 14px 8px; }
+.sn-edit { display: flex; flex: 1; flex-direction: column; min-width: 0; overflow-y: auto; }
+.sn-none { margin: auto; }
+.sn-head { display: flex; flex: none; gap: 16px; align-items: flex-start; padding: 18px 22px 0; }
+.sn-head-text { flex: 1; min-width: 0; }
+.sn-actions { display: flex; flex: none; gap: 6px; align-items: center; }
+.sn-run { display: inline-flex; gap: 6px; align-items: center; }
+.sn-run svg { width: 12px; height: 12px; }
+.sn-title, .sn-name { color: var(--text-strong); font: 500 16px var(--ui-font); }
+.sn-title { overflow-wrap: anywhere; }
+.sn-name { width: 100%; margin-left: -7px; padding: 2px 6px; border: 1px solid transparent; border-radius: 6px; background: none; outline: none; }
+.sn-name:hover { border-color: var(--field-border); }
+.sn-name:focus { border-color: var(--accent); }
+.sn-sub { margin-top: 4px; overflow-wrap: anywhere; color: var(--muted); font-size: 12px; }
+.sn-sub code, .sn-body code { font-size: 11.5px; }
+.sn-dirty { color: var(--accent); }
+.sn-body { display: flex; flex-direction: column; gap: 10px; padding: 18px 22px 22px; }
+/* Its own height, not squeezed by the column when the editor scrolls: otherwise dragging its corner does nothing. */
+.sn-text { flex: none; width: 100%; min-height: 72px; resize: vertical; font: 12px/1.55 var(--term-font); }
+.sn-text.sn-prose { min-height: 120px; font: 12.5px/1.55 var(--ui-font); }
+.sn-code { margin: 0; padding: 10px 12px; overflow-wrap: anywhere; border-radius: 7px; background: var(--term-bg); color: var(--term-text); font: 12px/1.55 var(--term-font); white-space: pre-wrap; }
+.sn-under { display: flex; gap: 12px; align-items: center; justify-content: space-between; margin-top: -2px; }
+.sn-uses { min-width: 0; color: var(--muted); font-size: 12px; }
+.sn-var.known { color: var(--accent); }
+.sn-under .btn { flex: none; }
+.sn-fields { display: flex; flex-direction: column; margin-top: 12px; }
+.sn-frow { display: flex; gap: 12px; align-items: center; min-height: 40px; }
+.sn-frow[hidden] { display: none; }
+.sn-flabel { flex: 1; color: var(--text); font-size: 12.5px; }
+.sn-frow > .field, .sn-frow > .dropdown { width: 300px; flex: none; font-size: 12.5px; }
+.sn-hint { color: var(--faint); font-size: 12px; }
+.sn-dim { margin: 0; color: var(--muted); font-size: 12px; }
+.sn-link { padding: 0; color: var(--accent); font-size: inherit; cursor: pointer; }
+.sn-link:hover { text-decoration: underline; }
 /* The run form: why a value Termilly knows couldn't be filled in. */
 .snippet-why { margin-left: 6px; color: var(--faint); font-weight: 400; }
 
