@@ -113,6 +113,8 @@ button.sb-item:hover, button.sb-item.open { background: var(--hover); color: var
 .compact-view { position: absolute; inset: 0; z-index: 5; display: flex; flex-direction: column; background: var(--surface); font-size: var(--cv-size, 14px); font-family: var(--cv-font, var(--mono)); }
 .compact-view[hidden] { display: none; }
 /* The feed ends 4px above the prompt box, so its scrollbars (the horizontal one and the vertical one's end) sit up off the edge. */
+/* The feed and its Scroll to end button (js/scrolltoend.js), which stays put while the feed is drawn anew. */
+.cv-feed-wrap { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .cv-feed { --cv-side: 14px; flex: 1; min-height: 0; margin-bottom: 4px; overflow: auto; padding: 10px var(--cv-side) 6px; color: var(--text); font-size: 1em; line-height: 1.5; -webkit-user-select: text; user-select: text; }
 /* Its scrollbar is the Native view's: xterm's square thumb in the terminal's colours, as wide as its ruler and shown
    under the mouse and while it scrolls (js/scrollvars.js, js/feedscroll.js). */

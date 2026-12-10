@@ -3,18 +3,10 @@
 // Run with: node --test tests/js/scrolltoend.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { inCorner, scrolledUp, wireScrollToEnd, CORNER_PX, SCROLL_TO_END_ICON } from '../../src/Termilly.Desktop/wwwroot/js/scrolltoend.js';
+import fs from 'node:fs';
+import { scrolledUp, wireScrollToEnd, wireFeedScrollToEnd, feedScrolledUp, SCROLL_TO_END_ICON } from '../../src/Termilly.Desktop/wwwroot/js/scrolltoend.js';
 
 const BOX = { left: 0, top: 0, right: 800, bottom: 600 };
-
-test('the corner is the lower-right square of CORNER_PX', () => {
-  assert.equal(inCorner(BOX, 790, 590), true);
-  assert.equal(inCorner(BOX, BOX.right - CORNER_PX, BOX.bottom - CORNER_PX), true);
-  assert.equal(inCorner(BOX, BOX.right - CORNER_PX - 1, 590), false);
-  assert.equal(inCorner(BOX, 790, BOX.bottom - CORNER_PX - 1), false);
-  assert.equal(inCorner(BOX, 10, 10), false);
-  assert.equal(inCorner(BOX, 801, 590), false);
-});
 
 test('scrolled up means the view is above the end of the buffer', () => {
   assert.equal(scrolledUp({ viewportY: 10, baseY: 50 }), true);
@@ -55,11 +47,11 @@ function fakeTerminal() {
 
 const SHOWN = 'shown';
 
-test('the button shows in the corner while scrolled up, and hides when the pointer leaves', () => {
+test('the button shows while scrolled up and the pointer is over the terminal, and hides when it leaves', () => {
   const { term, button } = fakeTerminal();
   assert.equal(button.attrs['aria-label'], 'Scroll to end');
   term.element.listeners.mousemove({ clientX: 100, clientY: 100 });
-  assert.equal(button.classList.contains(SHOWN), false);
+  assert.equal(button.classList.contains(SHOWN), true, 'anywhere over it: the button is at the bottom middle');
   term.element.listeners.mousemove({ clientX: 790, clientY: 590 });
   assert.equal(button.classList.contains(SHOWN), true);
   term.element.listeners.mouseleave();
@@ -88,4 +80,33 @@ test('the icon is an arrow down onto a line, no circle (the button is round alre
   assert.match(SCROLL_TO_END_ICON, /M3 12\.5h9/);
   // Square ends, so no stroke spills half a pixel past its run.
   assert.match(SCROLL_TO_END_ICON, /stroke-linecap="butt"/);
+});
+
+test('the Termilly view\'s feed is scrolled up when its end is out of sight', () => {
+  assert.equal(feedScrolledUp({ scrollTop: 0, scrollHeight: 1000, clientHeight: 200 }), true);
+  assert.equal(feedScrolledUp({ scrollTop: 800, scrollHeight: 1000, clientHeight: 200 }), false);
+  assert.equal(feedScrolledUp({ scrollTop: 799, scrollHeight: 1000, clientHeight: 200 }), false, 'a pixel short is the end');
+});
+
+test('the Termilly view has the button too: over its feed while scrolled up, and a click takes the feed to its end', () => {
+  const doc = { createElement: () => fakeElement(doc) };
+  const wrap = fakeElement(doc);
+  const feed = { ...fakeElement(doc), scrollTop: 0, scrollHeight: 1000, clientHeight: 200 };
+  wireFeedScrollToEnd(feed, wrap);
+  const button = wrap.children[0];
+  wrap.listeners.mousemove({ clientX: 100, clientY: 100 });
+  assert.equal(button.classList.contains(SHOWN), true);
+  button.listeners.click();
+  assert.equal(feed.scrollTop, 800);
+  feed.listeners.scroll();
+  assert.equal(button.classList.contains(SHOWN), false);
+  wrap.listeners.mouseleave();
+  feed.scrollTop = 0;
+  feed.listeners.scroll();
+  assert.equal(button.classList.contains(SHOWN), false, 'not with the pointer away');
+});
+
+test('the button sits at the bottom middle, in both views, clear of the chat\'s right edge', () => {
+  const css = fs.readFileSync(new URL('../../src/Termilly.Desktop/wwwroot/css/panes.css', import.meta.url), 'utf8');
+  assert.match(css, /:is\(\.xterm, \.cv-feed-wrap\) > \.scroll-to-end \{ position: absolute; left: 50%; bottom: 12px; transform: translateX\(-50%\);/);
 });

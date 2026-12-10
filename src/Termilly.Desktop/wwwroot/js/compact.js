@@ -6,6 +6,7 @@
 // much of the agent shows, and in which style).
 
 import { PAGE, HOST } from './protocol.js';
+import { wireFeedScrollToEnd } from './scrolltoend.js';
 import { showScrollbarWhileScrolling } from './feedscroll.js';
 import { send, onHost } from './host.js';
 import { state, on, emit, runningAgent, runsClaude, persist, EVENTS } from './store.js';
@@ -77,6 +78,7 @@ const SHOWN_CLASS = 'compact-on';
 /** The prompt box. */
 /** The feed: the lines, and the card for a question. */
 const FEED = '.cv-feed';
+const FEED_WRAP = '.cv-feed-wrap';
 /** The user's prompts in the feed. */
 const PROMPT = '.cv-prompt';
 /** A card's button that shows all its question says. */
@@ -106,7 +108,7 @@ const PASTE_START = '\x1b[200~';
 const PASTE_END = '\x1b[201~';
 
 const VIEW_HTML = `
-  <div class="cv-feed" tabindex="-1"></div>
+  <div class="cv-feed-wrap"><div class="cv-feed" tabindex="-1"></div></div>
   <div class="cv-live">Live terminal below: keys go to the agent</div>
   <div class="cv-picks" hidden></div>
   ${COMPOSER_HTML}`;
@@ -518,6 +520,7 @@ function build(tab) {
   el.addEventListener('mouseup', e => e.stopPropagation());
   wireViewMenu(el, view.body, input, () => selectInSight(find(el, FEED)));
   showScrollbarWhileScrolling(find(el, FEED));
+  wireFeedScrollToEnd(find(el, FEED), find(el, FEED_WRAP));
   // The terminal underneath still takes the focus when its pane is clicked or focused (panes.js): the prompt box
   // takes it instead while the view shows.
   view.body.addEventListener('focusin', e => {

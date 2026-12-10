@@ -270,13 +270,13 @@
 .pane-body:not(.phone-sized) .xterm.with-line-info { padding-left: calc(var(--term-pad-left) + var(--line-info-width, 0px) + 6px); }
 .pane-body:not(.phone-sized) .xterm.with-line-info > .line-info { display: block; }
 
-/* Scroll to end (js/scrolltoend.js): a round button in the lower-right corner, left of the scrollbar, while the pointer is
-   there and the terminal is scrolled up. */
-.xterm > .scroll-to-end { position: absolute; right: 20px; bottom: 12px; z-index: 6; width: 28px; height: 28px; padding: 0; display: grid; place-items: center; border: 1px solid var(--border-strong); border-radius: 50%; background: var(--raised-2); color: var(--muted); cursor: pointer; opacity: 0; pointer-events: none; transition: opacity 0.12s; }
-.xterm > .scroll-to-end.shown { opacity: 1; pointer-events: auto; }
-.xterm > .scroll-to-end:hover { color: var(--text-strong); border-color: var(--accent-soft); }
-.xterm > .scroll-to-end svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1; }
-.xterm > .scroll-to-end svg path { shape-rendering: crispEdges; }
+/* Scroll to end (js/scrolltoend.js): a round button at the bottom middle of a terminal or its Termilly view's feed, clear of
+   the chat at the sides, while the pointer is over it and it is scrolled up. */
+:is(.xterm, .cv-feed-wrap) > .scroll-to-end { position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); z-index: 6; width: 28px; height: 28px; padding: 0; display: grid; place-items: center; border: 1px solid var(--border-strong); border-radius: 50%; background: var(--raised-2); color: var(--muted); cursor: pointer; opacity: 0; pointer-events: none; transition: opacity 0.12s; }
+:is(.xterm, .cv-feed-wrap) > .scroll-to-end.shown { opacity: 1; pointer-events: auto; }
+:is(.xterm, .cv-feed-wrap) > .scroll-to-end:hover { color: var(--text-strong); border-color: var(--accent-soft); }
+:is(.xterm, .cv-feed-wrap) > .scroll-to-end svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1; }
+:is(.xterm, .cv-feed-wrap) > .scroll-to-end svg path { shape-rendering: crispEdges; }
 
 /* Greyscale anti-aliasing for terminal text (Settings › Appearance › Text smoothing). Chromium smooths text
    with ClearType unless it sits on its own compositing layer; ClearType's coloured fringes make coloured text
