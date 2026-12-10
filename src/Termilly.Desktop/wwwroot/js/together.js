@@ -355,9 +355,16 @@ function isReady(tab, quietSince) {
 export function showsInput(tab, kind) {
   const mark = kind.inputMark;
   if (!mark) return true;
+  return cursorRow(tab).trimStart().startsWith(mark);
+}
+
+/**
+ * The row a terminal's cursor is on, as text.
+ * @param {Tab} tab
+ */
+export function cursorRow(tab) {
   const buffer = tab.view?.term?.buffer.active;
-  const row = buffer?.getLine(buffer.baseY + buffer.cursorY)?.translateToString(true) ?? '';
-  return row.trimStart().startsWith(mark);
+  return buffer?.getLine(buffer.baseY + buffer.cursorY)?.translateToString(true) ?? '';
 }
 
 /**

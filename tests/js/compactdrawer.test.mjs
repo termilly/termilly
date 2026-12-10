@@ -9,7 +9,7 @@ globalThis.window = /** @type {any} */ ({ addEventListener() {}, external: { rec
 globalThis.document = /** @type {any} */ ({ documentElement: { dataset: {} }, addEventListener() {}, querySelector: () => null, querySelectorAll: () => [] });
 globalThis.localStorage = /** @type {any} */ ({ getItem: () => null, setItem() {} });
 globalThis.addEventListener = () => {};
-const { drawerHolds, liveRow, typedPrompt, suggestedPrompt, inputLine, inputRow } = await import('../../src/Termilly.Desktop/wwwroot/js/compactdrawer.js');
+const { drawerHolds, liveRow, typedPrompt, suggestedPrompt, inputLine, inputRow, isMenuPointer } = await import('../../src/Termilly.Desktop/wwwroot/js/compactdrawer.js');
 
 /**
  * A terminal showing these rows, with no scrollback, and its cursor on a row.
@@ -238,4 +238,11 @@ test('a panel whose rule scrolled just above the screen opens the drawer on the 
   term.buffer.active.baseY = 4;
   // The screen is the rows from the panel's title down; the cursor counts from the screen's top.
   assert.deepEqual(liveRow(/** @type {any} */ ({ view: { term }, agent: { state: 'idle', kind: 'claude', source: 'hooks' } })), { row: 0, menu: true });
+});
+
+test("Codex drawing a menu a row at a time: its pointer on the first choice isn't its input line, though it starts with the same mark", () => {
+  assert.equal(isMenuPointer('› 1. Review hooks'), true);
+  assert.equal(isMenuPointer('  › 2. Trust all and continue'), true);
+  assert.equal(isMenuPointer('› Explain this codebase'), false);
+  assert.equal(isMenuPointer('›'), false);
 });

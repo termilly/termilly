@@ -26,7 +26,7 @@ import { agentFont, agentFontSize } from './agentfont.js';
 import { elapsedText } from './compactsteps.js';
 import { agentInput, fontStack, isTerminalReply } from './terminals.js';
 import { beforeEnter } from './api.js';
-import { showsInput } from './together.js';
+import { showsInput, cursorRow } from './together.js';
 import { linesHtml, OPEN_TERMINAL, GOTO, CHANGES_BUTTON } from './compactlines.js';
 import { picturesOf, takenWords, sendParts } from './pictureline.js';
 import { wirePictures, showPictures, shownPictures, removingPicture } from './compactpictures.js';
@@ -37,7 +37,7 @@ import { COMPOSER_HTML, INPUT, SEND_BUTTON, VIEW_CHIP, showSendOrStop, stopsShow
 import { cardKey } from './compactcardkeys.js';
 import { wireViewMenu, setSelectAll } from './termclipboard.js';
 import { selectVisible, selectInSight, selectInView } from './termselect.js';
-import { liveRow, typedPrompt, inputLine, inputRow, inputShown, suggestedPrompt, screenRows, rowsWithScrollback, drawerHolds, coverTerminal, NO_DRAWER } from './compactdrawer.js';
+import { liveRow, typedPrompt, inputLine, inputRow, inputShown, suggestedPrompt, screenRows, rowsWithScrollback, drawerHolds, coverTerminal, isMenuPointer, NO_DRAWER } from './compactdrawer.js';
 import { showPreview } from './compactpreview.js';
 import { followKeys, exactText, forgetDraft, addToDraft, goesAsPaste } from './compacttyped.js';
 import { setPromptBox, PASTE_START, PASTE_END } from './agentbox.js';
@@ -662,13 +662,14 @@ function startMenu(tab) {
 }
 
 /**
- * Whether the agent has shown its input line since it started, noting it once it does.
+ * Whether the agent has shown its input line since it started, noting it once it does. Not a menu it draws as it starts
+ * (Codex's pointer on its first choice starts with the same mark): noted then, it would never show as a card.
  * @param {Tab} tab
  */
 function noteStarted(tab) {
   const c = compactOf(tab);
   const agent = runningAgent(tab);
-  if (!c.started && agent && showsInput(tab, agentKind(agent))) c.started = true;
+  if (!c.started && agent && showsInput(tab, agentKind(agent)) && !isMenuPointer(cursorRow(tab))) c.started = true;
   return !!c.started;
 }
 
