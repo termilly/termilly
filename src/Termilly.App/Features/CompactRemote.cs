@@ -35,7 +35,8 @@ internal sealed record SshServer(string Arguments, IReadOnlyDictionary<string, s
 /// (~/.claude/projects/&lt;folder&gt;/&lt;session&gt;.jsonl) followed over one ssh connection with tail -F. A dropped
 /// connection is opened again after a while, from where the last one stopped.
 /// </summary>
-internal sealed partial class RemoteClaudeSource(SshServer server, IProgramStarter programs) : ICompactSource
+/// <param name="reader">What reads its lines, a new one for each session.</param>
+internal sealed partial class RemoteClaudeSource(SshServer server, IProgramStarter programs, Func<ICompactReader> reader) : ICompactSource
 {
     /// <summary>A line longer than this (a huge tool result) is passed over, as on this computer.</summary>
     private const int MaxLine = 16 << 20;
@@ -49,7 +50,7 @@ internal sealed partial class RemoteClaudeSource(SshServer server, IProgramStart
     private static partial Regex SessionId();
 
     public ICompactSession? Open(string session) =>
-        SessionId().IsMatch(session) ? new RemoteSession(server, programs, session) : null;
+        SessionId().IsMatch(session) ? new RemoteSession(server, programs, session, reader()) : null;
 
     /// <summary>
     /// The shell command that waits for the session's transcript and follows it from a byte (tail counts from 1). It runs
@@ -63,10 +64,9 @@ internal sealed partial class RemoteClaudeSource(SshServer server, IProgramStart
             $"for f in \"$d\"/*/{session}.jsonl; do if [ -f \"$f\" ]; then exec tail -c +{from + 1} -F \"$f\"; fi; done; " +
             $"sleep {LookEverySeconds}; done ) & w=$!; cat >/dev/null; kill $w");
 
-    private sealed class RemoteSession(SshServer server, IProgramStarter programs, string session) : ICompactSession
+    private sealed class RemoteSession(SshServer server, IProgramStarter programs, string session, ICompactReader reader) : ICompactSession
     {
         private readonly LineSplitter _lines = new(MaxLine);
-        private readonly ICompactReader _reader = new CompactClaude();
         private readonly Lock _lock = new();
         private IRunningProgram? _tail;
         private bool _disposed;
@@ -99,10 +99,10 @@ internal sealed partial class RemoteClaudeSource(SshServer server, IProgramStart
             _received += output.Length;
             _lines.Feed(output, line =>
             {
-                _reader.Read(line, log);
+                reader.Read(line, log);
                 return true;
             });
-            _reader.Settle(log);
+            reader.Settle(log);
             if (ended)
             {
                 _tail.Dispose();

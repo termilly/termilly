@@ -43,7 +43,7 @@ internal sealed class AgentSessionReaders(IReadOnlyList<AgentSessions> all)
         new AgentSessions(AgentDefinitions.Claude)
         {
             Compact = new CompactFileSource(session => UsageTracker.FindTranscript(UsageTracker.ProjectsDirectory(), session), () => new CompactClaude()),
-            CompactOnServer = (server, programs) => new RemoteClaudeSource(server, programs),
+            CompactOnServer = (server, programs) => new RemoteClaudeSource(server, programs, () => new CompactClaude()),
             Tasks = claudeTasks,
             Usage = new AgentUsage(s => s.ClaudeUsage, _ => UsageTracker.ClaudeSource(UsageTracker.ProjectsDirectory())),
         },

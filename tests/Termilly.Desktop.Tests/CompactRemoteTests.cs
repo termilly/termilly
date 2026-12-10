@@ -63,7 +63,7 @@ public sealed class CompactRemoteTests
     }
 
     private static CompactFeed Feed(FakeSsh ssh, List<ToPage.CompactLines> sent) =>
-        new(sent.Add, (_, _) => new RemoteClaudeSource(Server, ssh), _ => new NoRepeat());
+        new(sent.Add, (_, _) => new RemoteClaudeSource(Server, ssh, () => new CompactClaude()), _ => new NoRepeat());
 
     private static string Texts(List<ToPage.CompactLines> sent) =>
         string.Join(" / ", sent.Select(m => string.Join("|", m.Lines.Select(l => l.Text))));
@@ -144,7 +144,7 @@ public sealed class CompactRemoteTests
     public void A_session_id_that_isnt_one_never_reaches_the_servers_shell()
     {
         var ssh = new FakeSsh();
-        var source = new RemoteClaudeSource(Server, ssh);
+        var source = new RemoteClaudeSource(Server, ssh, () => new CompactClaude());
 
         Assert.Null(source.Open("x; rm -rf ~"));
         Assert.Null(source.Open("$(id)"));
