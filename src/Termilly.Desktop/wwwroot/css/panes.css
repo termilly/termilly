@@ -185,7 +185,7 @@
 .pane-btn.view-btn { grid-auto-flow: column; gap: 1px; width: auto; padding: 0 3px; }
 .pane-btn.view-btn > svg { width: 16px; height: 16px; stroke-width: 1; }
 .view-caret { display: grid; }
-.view-caret svg { width: 16px; height: 16px; }
+.view-caret svg { width: 8px; height: 8px; stroke-width: 1; }
 
 /* My prompts (js/myprompts.js): by day, newest first. */
 .prompts-pop { width: 440px; padding: 0; }

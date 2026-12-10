@@ -212,13 +212,6 @@ export const ICONS = {
   // Hide (js/panes.js setAsideTab): a crossed eye; the terminal stays in its workspace's list, dimmed, with this eye.
   setAside: '<svg viewBox="0 0 16 16"><path d="M1.5 8.5c1.5-3 3.8-4.5 6.5-4.5s5 1.5 6.5 4.5c-1.5 3-3.8 4.5-6.5 4.5s-5-1.5-6.5-4.5z"/><circle cx="8" cy="8.5" r="2"/><path d="M2.5 2.5l11 12"/></svg>',
   /** Closing a terminal, from its header: as tall as the header's other icons (ICONS.close is the 10px one panels use). */
-  // The terminal title bar's own icons (2026-12-10), drawn at 16px with a 1.25 round line; the line width is inline so the
-  // buttons' own stroke-width rules don't thin it.
-  titleTerminal: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" style="stroke-width:1.25"><rect x="1.5" y="2.5" width="13" height="11" rx="1.5"/><path d="M4.5 5.5 7 8 4.5 10.5"/><path d="M9 10.5h3"/></svg>',
-  titlePrompts: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" style="stroke-width:1.25"><path d="M3 2.5h10a1.5 1.5 0 0 1 1.5 1.5v6a1.5 1.5 0 0 1-1.5 1.5H7L3.5 14v-2.5H3A1.5 1.5 0 0 1 1.5 10V4A1.5 1.5 0 0 1 3 2.5Z"/><path d="M5 5.5h6"/><path d="M5 8h4"/></svg>',
-  titleCaret: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" style="stroke-width:1.25"><path d="M4 6l4 4 4-4"/></svg>',
-  titleTag: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" style="stroke-width:1.25"><path d="M2 2h5.5l6.5 6.5-5.5 5.5L2 7.5Z"/><circle cx="5.3" cy="5.3" r="1"/></svg>',
-  titleClose: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" style="stroke-width:1.25"><path d="M3.5 3.5l9 9 M12.5 3.5l-9 9"/></svg>',
   closeTerminal: '<svg viewBox="0 0 16 16"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9"/></svg>',
   more: '<svg viewBox="0 0 16 16"><rect x="3" y="7" width="2" height="2" rx=".5" fill="currentColor" stroke="none"/><rect x="7" y="7" width="2" height="2" rx=".5" fill="currentColor" stroke="none"/><rect x="11" y="7" width="2" height="2" rx=".5" fill="currentColor" stroke="none"/></svg>',
   hash: '<svg viewBox="0 0 16 16"><path d="M6.5 3v10M10.5 3v10M3 6.5h10M3 10.5h10"/></svg>',
