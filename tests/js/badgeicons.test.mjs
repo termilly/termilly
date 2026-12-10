@@ -87,17 +87,19 @@ test('the agents and shells of the + menu are all 14 pixels on their longest sid
 
 test('OpenCode is its logo: a frame a quarter of its width thick, its opening filled from the bottom by the half-strength block, wall to wall', () => {
   for (const [size, rows] of Object.entries(BADGE_PICTURES[PROFILE_ICON.openCode])) {
-    const ink = rows.filter(row => /[#+]/.test(row));
+    const top = rows.findIndex(row => /[#+]/.test(row));
+    const ink = rows.slice(top, rows.length - top);
     const left = ink[0].indexOf('#');
     const width = ink[0].lastIndexOf('#') - left + 1;
     const wall = width / 4;
     const frame = '#'.repeat(width);
     const open = (/** @type {string} */ inside) => `${'#'.repeat(wall)}${inside.repeat(width - 2 * wall)}${'#'.repeat(wall)}`;
     const body = ink.map(row => row.slice(left, left + width));
+    assert.ok(ink.every(row => !/[#+]/.test(row.slice(0, left) + row.slice(left + width))), size);
     const middle = body.slice(wall, -wall);
     const block = middle.filter(row => row === open('+')).length;
     assert.deepEqual([...body.slice(0, wall), ...body.slice(-wall)], Array(2 * wall).fill(frame), size);
     assert.deepEqual(middle, [...Array(middle.length - block).fill(open('.')), ...Array(block).fill(open('+'))], size);
-    assert.ok(block >= middle.length / 2 && block < middle.length, size);
+    assert.equal(block, Math.round(middle.length * 2 / 3), size); // the logo's block fills two thirds of the opening
   }
 });
