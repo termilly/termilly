@@ -1,5 +1,5 @@
 // Tests for the view picker in the agent's message line (js/agentviewmenu.js): the chip names the view that shows, and
-// its menu has the Termilly view's amounts, the agent's own screen, and the styles.
+// its menu picks the view (Termilly or Native), how much Termilly shows, and its style.
 // Run with: node --test tests/js/agentviewmenu.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -19,23 +19,46 @@ test('the chip shows the view\'s icon and name', () => {
   const html = viewChipHtml(agentView.minimal);
   assert.match(html, /<svg/);
   assert.match(html, />Minimal</);
-  assert.match(viewChipHtml(agentView.detailed), />Detailed</);
+  assert.match(viewChipHtml(agentView.detailed), />Full</);
 });
 
-test('the menu: the three amounts, Native, then Style with the four styles, the ones on picked', () => {
+const menuOf = (shown, amount, picked = []) => viewMenuItems({ shown, amount, style: agentStyle.terminals, onView: v => picked.push(v), onStyle: st => picked.push(st) });
+const rowsOf = items => items.filter(item => typeof item === 'object' && item.label);
+
+test('the menu: View (Termilly, Native), then Show (Minimal, Compact, Full), then the style, the ones on picked', () => {
   const picked = [];
-  const items = viewMenuItems({ shown: agentView.compact, style: agentStyle.terminals, onView: v => picked.push(v), onStyle: s => picked.push(s) });
-  const labels = items.map(i => (typeof i === 'object' ? i.label : i));
-  assert.deepEqual(labels.filter(l => typeof l === 'string' && l !== 'separator').slice(0, 5), ['Termilly', 'Minimal', 'Compact', 'Detailed', 'Native']);
-  assert.equal(items.find(i => i.label === 'Compact').picked, true);
-  assert.equal(items.find(i => i.label === 'Minimal').picked, false);
-  const style = items.find(i => i.label === 'Style');
-  const styles = style.submenu();
+  const items = menuOf(agentView.compact, agentView.compact, picked);
+  assert.deepEqual(rowsOf(items).map(i => i.label), ['View', 'Termilly', 'Native', 'Show', 'Minimal', 'Compact', 'Full', 'Style: Small terminals']);
+  assert.deepEqual(rowsOf(items).filter(i => i.heading).map(i => i.label), ['View', 'Show']);
+  const row = label => items.find(i => i.label === label);
+  assert.deepEqual(['Termilly', 'Native', 'Minimal', 'Compact', 'Full'].map(l => row(l).picked), [true, false, false, true, false]);
+  assert.ok(['Minimal', 'Compact', 'Full'].every(l => !row(l).disabled));
+  row('Full').action();
+  row('Native').action();
+  assert.deepEqual(picked, [agentView.detailed, agentView.full]);
+});
+
+test('the styles each show the picture Settings has, the one in use picked', () => {
+  const picked = [];
+  const styles = menuOf(agentView.minimal, agentView.minimal, picked).find(i => i.label?.startsWith('Style')).submenu();
   assert.deepEqual(styles.map(s => s.label), ['Margin', 'Thread', 'Chapters', 'Small terminals']);
+  for (const s of styles) assert.match(s.icon, /class="style-pic"><svg viewBox="0 0 96 48"/);
   assert.equal(styles.find(s => s.label === 'Small terminals').picked, true);
-  items.find(i => i.label === 'Detailed').action();
   styles.find(s => s.label === 'Thread').action();
-  assert.deepEqual(picked, [agentView.detailed, agentStyle.thread]);
+  assert.deepEqual(picked, [agentStyle.thread]);
+});
+
+test('on Native: Show is greyed with the amount Termilly comes back in, no Style, and Termilly goes back to that amount', () => {
+  const picked = [];
+  const items = menuOf(agentView.full, agentView.detailed, picked);
+  const row = label => items.find(i => i.label === label);
+  assert.deepEqual([row('Termilly').picked, row('Native').picked], [false, true]);
+  assert.ok(['Minimal', 'Compact', 'Full'].every(l => row(l).disabled));
+  assert.equal(row('Full').picked, true);
+  assert.equal(items.some(i => i.label?.startsWith('Style')), false);
+  assert.notEqual(items.at(-1), 'separator', 'the menu does not end in a line');
+  row('Termilly').action();
+  assert.deepEqual(picked, [agentView.detailed]);
 });
 
 test('the title bar button shows only where the chip can\'t be used: the agent\'s own screen, or its rows under the view', () => {

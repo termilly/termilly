@@ -354,19 +354,19 @@ textarea.field { height: auto; padding: 7px 10px; line-height: 1.5; resize: vert
 .seg.pictures button { display: grid; gap: 6px; justify-items: start; padding: 6px; border-radius: 9px; box-shadow: inset 0 0 0 1px var(--border); }
 .seg.pictures button.on { background: var(--accent-fill); box-shadow: inset 0 0 0 2px var(--accent); }
 .seg.pictures svg { width: 96px; height: 48px; border-radius: 4px; background: var(--term-bg); }
-.seg.pictures path { fill: var(--faint); stroke: none; }
-.seg.pictures path.strong { fill: var(--text-strong); }
-.seg.pictures path.live { fill: var(--accent); }
-.seg.pictures path.ok { fill: var(--ok); }
-.seg.pictures path.bad { fill: var(--danger); }
-.seg.pictures path.panel { fill: color-mix(in srgb, var(--text) 10%, var(--term-bg)); }
-.seg.pictures path.hover { fill: color-mix(in srgb, var(--text) 7%, var(--term-bg)); }
-.seg.pictures path.soft { fill: var(--accent-fill); }
-.seg.pictures path.softer { fill: color-mix(in srgb, var(--accent-fill) 45%, transparent); }
-.seg.pictures path.text { fill: var(--text); }
-.seg.pictures path.on { fill: var(--on-accent); }
-.seg.pictures path.code { fill: var(--file-code, var(--hl-attr)); }
-.seg.pictures :is(.line, .ring, .softring, .tick) { fill: none; stroke-width: 1; }
-.seg.pictures .softring { stroke: var(--accent-soft); }
-.seg.pictures .line { stroke: var(--border-strong); }
-.seg.pictures :is(.ring, .tick) { stroke: var(--accent); }
+:is(.seg.pictures, .style-pic) path { fill: var(--faint); stroke: none; }
+:is(.seg.pictures, .style-pic) path.strong { fill: var(--text-strong); }
+:is(.seg.pictures, .style-pic) path.live { fill: var(--accent); }
+:is(.seg.pictures, .style-pic) path.ok { fill: var(--ok); }
+:is(.seg.pictures, .style-pic) path.bad { fill: var(--danger); }
+:is(.seg.pictures, .style-pic) path.panel { fill: color-mix(in srgb, var(--text) 10%, var(--term-bg)); }
+:is(.seg.pictures, .style-pic) path.hover { fill: color-mix(in srgb, var(--text) 7%, var(--term-bg)); }
+:is(.seg.pictures, .style-pic) path.soft { fill: var(--accent-fill); }
+:is(.seg.pictures, .style-pic) path.softer { fill: color-mix(in srgb, var(--accent-fill) 45%, transparent); }
+:is(.seg.pictures, .style-pic) path.text { fill: var(--text); }
+:is(.seg.pictures, .style-pic) path.on { fill: var(--on-accent); }
+:is(.seg.pictures, .style-pic) path.code { fill: var(--file-code, var(--hl-attr)); }
+:is(.seg.pictures, .style-pic) :is(.line, .ring, .softring, .tick) { fill: none; stroke-width: 1; }
+:is(.seg.pictures, .style-pic) .softring { stroke: var(--accent-soft); }
+:is(.seg.pictures, .style-pic) .line { stroke: var(--border-strong); }
+:is(.seg.pictures, .style-pic) :is(.ring, .tick) { stroke: var(--accent); }

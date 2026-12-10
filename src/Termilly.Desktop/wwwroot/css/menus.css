@@ -146,6 +146,10 @@
 .menu-icon { display: grid; flex: none; place-items: center; width: 16px; height: 16px; color: var(--muted); }
 /* Icons are drawn on a 16px grid (ui.js ICONS): shown at that size with a 1px stroke, they stay sharp. */
 .menu-icon svg { width: 16px; height: 16px; stroke-width: 1; }
+/* A style's picture (the agent view menu's Style), drawn at Settings' size; its colours are settings.css's. */
+.menu-row:has(.style-pic) { height: 58px; }
+.menu-icon:has(> .style-pic) { width: auto; height: auto; }
+.menu-icon .style-pic svg { display: block; width: 96px; height: 48px; border-radius: 4px; background: var(--term-bg); box-shadow: inset 0 0 0 1px var(--border); }
 /* A tick in the accent: a checkbox's, or a pick-one row's that shows one (a row keeping its icon keeps its colour). */
 .menu-row[role="menuitemcheckbox"] .menu-icon, .menu-icon.tick { color: var(--accent); }
 /* A pick-one group's choice without a tick (Settings › Appearance › Layout, js/popups.js): a soft or solid accent

@@ -24,6 +24,12 @@ export const STYLES = Object.freeze([
   { style: agentStyle.terminals, label: 'Small terminals', picture: TERMINALS },
 ]);
 
+/**
+ * A style's picture as a menu row's icon (js/agentviewmenu.js), drawn as Settings draws it.
+ * @param {string} picture
+ */
+export const stylePicture = picture => `<span class="style-pic"><svg viewBox="0 0 96 48" aria-hidden="true">${picture}</svg></span>`;
+
 /** The setting that holds the style, as the Settings controls name it. */
 export const STYLE_SETTING = 'agents.viewStyle';
 

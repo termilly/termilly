@@ -77,7 +77,7 @@ const autocompleteRows = () => row('Suggest commands from history', 'Grey text a
 /** What new agents show, and how the Termilly view draws it. */
 const agentViewRows = () => row('New agents open in', 'Change it for one terminal in its title bar.', seg('agents.openIn', VIEWS.map(v => [v.view, v.label])),
   { keywords: 'agent claude codex view minimal compact detailed full termilly output' })
-  + row('Termilly view style', 'For Minimal, Compact and Detailed.', styleChoice(),
+  + row('Termilly view style', 'For Minimal, Compact and Full.', styleChoice(),
     { stack: true, keywords: 'agent claude codex view style margin thread chapters small terminals look output' });
 
 /** What agents report, what they may do, and how they show. */

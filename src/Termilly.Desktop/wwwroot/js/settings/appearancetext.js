@@ -102,7 +102,7 @@ const FONT_TARGETS = {
   [AGENT_FONT]: {
     label: 'Agents', icon: ICONS.viewDetailed, fonts: () => uiFonts, fallback: 'monospace',
     unset: { label: 'Same as terminal', note: 'Same as terminal', css: `var(${TERM_FONT_VAR})` },
-    desc: 'Minimal, Compact and Detailed views',
+    desc: 'Minimal, Compact and Full views',
     sample: 'I read the failing test and fixed the date check.<br><span class="font-sample-dim">Edited</span> src/schedule.js <span class="font-sample-add">+4</span> <span class="font-sample-del">-2</span>',
     sized: true,
     size: () => textSize(agentFontSize(), PLAIN_SIZE_TITLES),

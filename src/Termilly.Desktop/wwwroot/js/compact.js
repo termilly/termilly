@@ -18,7 +18,7 @@ import { STYLE_SETTING } from './settings/agentstyles.js';
 import { repoOf } from './gitstatus.js';
 import { GIT_TAB } from './gitwindowstate.js';
 import { find } from './dom.js';
-import { VIEWS, pickedView, savedView, styleNow } from './agentview.js';
+import { VIEWS, pickedView, savedView, styleNow, keepAmount, amountFor } from './agentview.js';
 import { agentFont, agentFontSize } from './agentfont.js';
 import { elapsedText } from './compactsteps.js';
 import { agentInput, fontStack, isTerminalReply } from './terminals.js';
@@ -158,6 +158,7 @@ export const hasCompact = tab => !!runningAgent(tab) && agentKind(runningAgent(t
 function setView(tab, view) {
   const was = pickedView(tab);
   if (was === view) return;
+  keepAmount(tab, was);
   tab.compactView = savedView(view);
   persist();
   // Between the amounts only what the feed shows changes.
@@ -1215,13 +1216,13 @@ export function updateSwitch(tab) {
 }
 
 /**
- * The view pickers' menu: the Termilly view's amounts, then the agent's own screen, then the styles, the ones on ticked.
+ * The view pickers' menu: Termilly or Native, how much Termilly shows, then its styles, the ones on ticked.
  * @param {Tab} tab
  * @param {HTMLElement} anchor
  * @param {'below' | 'above'} [side] where it opens: above the message line's chip
  */
 export function openViewMenu(tab, anchor, side = SIDE.below) {
-  const items = viewMenuItems({ shown: shownView(tab), style: styleNow(), onView: view => setView(tab, view), onStyle: style => setSetting(STYLE_SETTING, style) });
+  const items = viewMenuItems({ shown: shownView(tab), amount: amountFor(tab), style: styleNow(), onView: view => setView(tab, view), onStyle: style => setSetting(STYLE_SETTING, style) });
   showMenu(items, anchor, { side });
 }
 

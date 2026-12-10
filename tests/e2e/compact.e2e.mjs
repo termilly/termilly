@@ -325,12 +325,18 @@ test('the chip under the message box names the view, picks views and styles; the
   await until(async () => await app.text('.cv-view .cv-view-name') === 'Minimal', 'the chip says Minimal');
   await pickView(app, 'Native');
   await until(() => app.eval(t => !t.$('.view-btn').hidden), 'the title bar button is back with the agent\'s own screen');
-  await pickView(app, 'Detailed');
-  assert.equal(await app.text('.cv-view .cv-view-name'), 'Detailed');
+  // On Native the amounts are greyed and Style is gone; Termilly comes back in the amount it had.
+  await app.click(viewSwitch());
+  assert.equal(await app.eval(t => t.$('.context-menu .menu-row').some(r => r.textContent.includes('Style'))), false, 'Style is offered on Native');
+  assert.equal(await app.eval(t => t.$('.context-menu .menu-row').find(r => r.textContent.includes('Full')).disabled), true, 'Full can be picked on Native');
+  await clickText(app, '.menu-row', 'Termilly');
+  await until(async () => await app.text('.cv-view .cv-view-name') === 'Minimal', 'Termilly came back in Minimal');
+  await pickView(app, 'Full');
+  assert.equal(await app.text('.cv-view .cv-view-name'), 'Full');
 }));
 
 test('Detailed shows what a command printed and an edit changed, in each style, and a click folds it', () => scenario('compact-detailed', approval, async app => {
-  await pickView(app, 'Detailed');
+  await pickView(app, 'Full');
   await app.eval(async t => {
     const { state } = await t.import('store.js');
     const { HOST } = await t.import('protocol.js');
