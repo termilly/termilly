@@ -54,11 +54,11 @@ const HEADER_HTML = `
       <button class="pane-btn agent-stop-btn" title="Stop the agent (Esc)" aria-label="Stop" hidden>${ICONS.stopSquare}</button>
       <button class="pane-btn menu-btn" title="Terminal menu">${ICONS.more}</button>
       <button class="pane-btn view-btn" aria-haspopup="menu" hidden></button>
-      <button class="pane-btn prompts-btn" title="${PROMPTS_TITLE}" hidden>${ICONS.prompts}</button>
+      <button class="pane-btn prompts-btn" title="${PROMPTS_TITLE}" hidden>${ICONS.titlePrompts}</button>
       <button class="pane-btn note-btn" hidden>${ICONS.todo}</button>
-      <button class="pane-btn tag-btn" title="Tags">${ICONS.tag}</button>
+      <button class="pane-btn tag-btn" title="Tags">${ICONS.titleTag}</button>
       <button class="pane-btn aside-btn" title="${SET_ASIDE_LABEL}">${ICONS.setAside}</button>
-      <button class="pane-btn close-btn" title="Close terminal (Ctrl+Shift+W)">${ICONS.closeTerminal}</button>
+      <button class="pane-btn close-btn" title="Close terminal (Ctrl+Shift+W)">${ICONS.titleClose}</button>
     </span>`;
 
 setHeaderBuilder(tab => buildHeader(tab));

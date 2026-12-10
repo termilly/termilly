@@ -1240,7 +1240,7 @@ export function updateSwitch(tab) {
   if (!button) return;
   button.hidden = !titleButtonShows({ agent: hasCompact(tab), shown: shownView(tab), drawer: !!tab.compact?.drawer });
   const shown = VIEWS.find(v => v.view === shownView(tab)) ?? VIEWS[VIEWS.length - 1];
-  const html = `${shown.icon}<span class="view-caret">${ICONS.caret}</span>`;
+  const html = `${shown.view === VIEW.full ? ICONS.titleTerminal : shown.icon}<span class="view-caret">${ICONS.titleCaret}</span>`;
   if (button.dataset.view !== shown.view) {
     button.innerHTML = html;
     button.dataset.view = shown.view;
