@@ -21,7 +21,9 @@ import { byId, targetOf } from './dom.js';
 import { toggleWrap } from './preview.js';
 import { fileMatches, fileRowHtml, filePreviewHtml, openFile, stillLooking } from './palettefiles.js';
 import { systemClipboard } from './sysclipboard.js';
-import { revealTextInView } from './compact.js';
+import { revealPrintedInView, showTerminalScreen } from './compact.js';
+import { printedText, isCopy } from './printedline.js';
+import { toastHere, TOAST } from './toasts.js';
 import { typingPause } from './typingpause.js';
 
 /**
@@ -858,8 +860,37 @@ function stepMatch(by) {
  */
 function showMatch(tab, lines, line, query) {
   const text = parseQuery(query).text;
-  const low = text.toLowerCase();
-  if (revealTextInView(tab, text, lines.slice(line + 1).filter(l => l.toLowerCase().includes(low)).length)) return;
+  const printed = printedText(lines[line] ?? '');
+  const newer = lines.slice(line + 1).filter(l => isCopy(printedText(l), printed)).length;
+  if (revealPrintedInView(tab, printed, newer)) return;
+  // Earlier output: search keeps it, the terminal doesn't have it any more.
+  if (lines.rows?.[line] === undefined) {
+    toastHere({ text: GONE_FROM_TERMINAL, state: TOAST.done });
+    return;
+  }
+  // A line the agent view doesn't have: the terminal's own screen shows it, once it's drawn.
+  if (showTerminalScreen(tab)) afterDrawn(() => scrollToMatch(tab, lines, line, text));
+  else scrollToMatch(tab, lines, line, text);
+}
+
+/** Said when a line search found has left the terminal (its earlier output). */
+const GONE_FROM_TERMINAL = 'That line is no longer in the terminal';
+
+/**
+ * Runs once the page has drawn twice: a terminal just shown has its size then, and the layout has put back what it
+ * showed before (its end), which a scroll made sooner would lose.
+ * @param {() => void} fn
+ */
+const afterDrawn = fn => requestAnimationFrame(() => requestAnimationFrame(fn));
+
+/**
+ * Scrolls the terminal to a line of its output and selects the words searched for in it.
+ * @param {Tab} tab
+ * @param {Lines} lines
+ * @param {number} line
+ * @param {string} text the words searched for
+ */
+function scrollToMatch(tab, lines, line, text) {
   const term = tab.view?.term;
   const row = lines.rows?.[line];
   if (!term || row === undefined) return;

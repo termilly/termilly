@@ -41,6 +41,7 @@ import { liveRow, typedPrompt, inputLine, inputRow, inputShown, suggestedPrompt,
 import { showPreview } from './compactpreview.js';
 import { followKeys, exactText, forgetDraft, addToDraft, goesAsPaste } from './compacttyped.js';
 import { setPromptBox, PASTE_START, PASTE_END } from './agentbox.js';
+import { pickSame } from './printedline.js';
 
 /** @typedef {import('./compactlines.js').CompactLine} CompactLine */
 
@@ -775,6 +776,18 @@ function render(tab) {
 }
 
 /**
+ * Draws the view now, in place of a draw waiting for the next frame: that one would draw the lines again over what is
+ * done to them meanwhile (a line found marked).
+ * @param {Tab} tab
+ */
+function drawNow(tab) {
+  const c = compactOf(tab);
+  if (c.frame && c.frameWin && !c.frameWin.closed) c.frameWin.cancelAnimationFrame(c.frame);
+  c.frame = 0;
+  draw(tab);
+}
+
+/**
  * What each feed shows now, as drawn.
  * @type {WeakMap<HTMLElement, string>}
  */
@@ -876,20 +889,36 @@ export function revealInView(tab, text, nth) {
 }
 
 /**
- * Scrolls the compact or minimal view to a line with these words anywhere in it and marks it for a moment (search's
- * jump to what a terminal printed: the terminal it would scroll is hidden under the view). False when the terminal
- * shows its own screen, or the view doesn't have the words (the minimal view leaves out tools and words on the way).
+ * Scrolls the compact or minimal view to the line a terminal printed and marks it for a moment (search's jump to it:
+ * the terminal it would scroll is hidden under the view). False when the terminal shows its own screen, or the view
+ * doesn't have that line (it keeps only so many lines; for a step, not even in Tools): only a line with the
+ * same words counts, not one that shares a word with it (printedline.js).
  * @param {Tab} tab
- * @param {string} text
- * @param {number} fromNewest which of the lines with them, newest first
+ * @param {string} printed printedText of the terminal's line
+ * @param {number} newer how many copies of it the terminal printed after it (isCopy)
  */
-export function revealTextInView(tab, text, fromNewest) {
-  const want = flat(text);
-  if (!want) return false;
-  return revealPicked(tab, lines => {
-    const hits = lines.filter(el => shownText(el).includes(want));
-    return hits[Math.max(0, hits.length - 1 - fromNewest)];
-  });
+export function revealPrintedInView(tab, printed, newer) {
+  /** @param {HTMLElement[]} lines */
+  const pick = lines => pickSame(lines, printed, newer, shownText);
+  if (revealPicked(tab, pick)) return true;
+  // A step's line in an amount without the steps: Tools shows it; if Tools hasn't it either, the amount stays.
+  const amount = pickedView(tab);
+  if (!isCompact(tab) || showsSteps(amount)) return false;
+  setView(tab, VIEW.compact);
+  if (revealPicked(tab, pick)) return true;
+  setView(tab, amount);
+  return false;
+}
+
+/**
+ * Shows a terminal's own screen in place of its agent view (search's jump to a line the view doesn't have). True when
+ * it switched; the terminal is drawn at its next frame.
+ * @param {Tab} tab
+ */
+export function showTerminalScreen(tab) {
+  if (!isCompact(tab)) return false;
+  setView(tab, VIEW.full);
+  return true;
 }
 
 /** A line's words as the view's search reads them: a tool's or thought's whole text is in its title. @param {HTMLElement} el */
@@ -904,7 +933,7 @@ const shownText = el => flat((el.matches(TITLED) ? el.title : el.textContent) ??
 function revealPicked(tab, pick) {
   const c = compactOf(tab);
   if (!isCompact(tab) || !c.el || c.el.hidden) return false;
-  draw(tab);
+  drawNow(tab);
   const hit = pick([.../** @type {NodeListOf<HTMLElement>} */ (c.el.querySelectorAll(FINDABLE))]);
   if (!hit) return false;
   // In a folded chapter: opened first, then found again in what's drawn.
