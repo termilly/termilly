@@ -62,7 +62,7 @@ const FIELD = Object.freeze({ folder: 'folder', branch: 'branch', check: 'check'
 const MANAGE_TEAMS = 'Manage teams';
 const manageTeams = () => emit(EVENTS.openSettings, SECTION.teams);
 /** What a click on the start page asks for, by its data-tm-start. */
-const ACT = Object.freeze({ start: 'start', editTeams: 'editTeams', unpick: 'unpick', add: 'add', save: 'save' });
+const ACT = Object.freeze({ start: 'start', unpick: 'unpick', add: 'add', save: 'save' });
 /** The Add button in the goal's bar. */
 const ADD_BUTTON = '.tm-add-button';
 /** Said in the Saved goal menu until the host has sent the goals. */
@@ -129,7 +129,6 @@ export function drawStart(main, ws) {
     ${form.note ? `<div class="tm-note">${escapeHtml(form.note)}</div>` : ''}
     <div class="tm-composer"><div class="tm-goal-chips">${chipsHtml()}</div><textarea class="tm-goal-box" rows="3" placeholder="${count ? 'Add anything the team should know' : 'The goal, and how to tell it\'s done'}">${escapeHtml(form.goal)}</textarea>
       <div class="tm-bar"><button class="btn ${ADD_BUTTON.slice(1)}" data-tm-start="${ACT.add}">${iconHtml(ICONS.plus)}Add</button><select class="field tm-team-pick" aria-label="Team">${teams.list.map(t => `<option value="${escapeHtml(t.id)}"${t.id === form.team ? ' selected' : ''}>${escapeHtml(t.name)}</option>`).join('')}</select>
-        <button class="pane-btn" data-tm-start="${ACT.editTeams}" title="Edit teams">${ICONS.rename}</button>
         ${pill(FIELD.folder, ICONS.folder, form.folder, 'Folder', 'Folder')}${pill(FIELD.branch, ICONS.git, form.branch, 'Its current branch', 'From branch')}${pill(FIELD.check, ICONS.tick, form.check, 'No check', 'Check before accepting')}
         <button class="btn tm-save-button" data-tm-start="${ACT.save}" title="Save as a goal to start again later">${iconHtml(ICONS.star)}Save goal</button><button class="btn primary tm-start-button" data-tm-start="${ACT.start}">Start</button></div></div>
     <div class="tm-team-line-slot">${teamLineHtml(teams.list.find(t => t.id === form.team))}</div>
@@ -254,7 +253,6 @@ export function clickStart(target, then) {
   else if (act?.dataset.tmStart === ACT.unpick) toggleOut(act.dataset.kind ?? '', act.dataset.id ?? '');
   else if (act?.dataset.tmStart === ACT.add) return openAdd(act, then);
   else if (act?.dataset.tmStart === ACT.save) return openSavePopover(act);
-  else if (act?.dataset.tmStart === ACT.editTeams) return manageTeams();
   else if (act?.dataset.tmStart === ACT.start) return void start(then.ws, then.openRun);
   else return;
   then.redraw();

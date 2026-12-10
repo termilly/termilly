@@ -3,7 +3,6 @@
 // chip, and the line that names the team.
 
 import { escapeHtml, ICONS } from './ui.js';
-import { SEPARATOR } from './popups.js';
 import { iconHtml, TEAM_AGENT_LOOK, TEAM_ICON } from './teamviews.js';
 import { TEAM_AGENT } from './constants.js';
 
@@ -11,27 +10,21 @@ import { TEAM_AGENT } from './constants.js';
 export const ADD_KIND = Object.freeze({ file: 'file', todo: 'todo', issues: 'issues', saved: 'saved' });
 /** Where a file chip's click goes in the start page's click handler (the data-kind of a chip). */
 export const FILE_CHIP_KIND = 'files';
-/** Said beside a way in that isn't built yet. */
-const LATER = 'Later';
 /** The extensions of the files a goal can be made from. */
 const MARKDOWN = /\.(md|markdown)$/i;
 
 /**
- * The Add menu's entries: what each opens, then Jira and Linear, which are not built yet.
+ * The Add menu's entries, each with what it opens.
  * @param {Record<string, () => void>} handlers by ADD_KIND
  * @returns {import('./popups.js').MenuEntry[]}
  */
 export function addMenuItems(handlers) {
   const live = (/** @type {string} */ label, /** @type {string} */ icon, /** @type {string} */ kind) => ({ label, icon, action: handlers[kind] });
-  const later = (/** @type {string} */ label) => ({ label, icon: ICONS.link, hint: LATER, disabled: true });
   return [
     live('A Markdown file', ICONS.markdown, ADD_KIND.file),
     live('To do task', ICONS.todo, ADD_KIND.todo),
     live('GitHub issue', ICONS.git, ADD_KIND.issues),
     live('Saved goal', ICONS.star, ADD_KIND.saved),
-    SEPARATOR,
-    later('Jira'),
-    later('Linear'),
   ];
 }
 

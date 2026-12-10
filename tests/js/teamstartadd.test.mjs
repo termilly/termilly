@@ -11,16 +11,15 @@ globalThis.localStorage = { getItem: () => null, setItem: nothing };
 
 const js = '../../src/Termilly.Desktop/wwwroot/js/';
 const { addMenuItems, ADD_KIND, fileChipHtml, relativeTo, teamLineHtml, markdownOnly, linesWord, savedFill } = await import(`${js}teamstartadd.js`);
-const { SEPARATOR } = await import(`${js}popups.js`);
 
 const asked = [];
 const handlers = Object.fromEntries(Object.values(ADD_KIND).map(kind => [kind, () => asked.push(kind)]));
-const rows = () => addMenuItems(handlers).filter(entry => entry !== SEPARATOR);
+const rows = () => addMenuItems(handlers);
 
-test('the Add menu offers a Markdown file, To do task, GitHub issue and Saved goal, then Jira and Linear as Later', () => {
-  assert.deepEqual(rows().map(r => r.label), ['A Markdown file', 'To do task', 'GitHub issue', 'Saved goal', 'Jira', 'Linear']);
-  for (const row of rows().slice(0, 4)) assert.ok(row.icon.startsWith('<svg viewBox="0 0 16 16">'), row.label);
-  for (const row of rows().slice(4)) assert.deepEqual([row.disabled, row.hint, row.action], [true, 'Later', undefined]);
+test('the Add menu offers a Markdown file, To do task, GitHub issue and Saved goal, and nothing that is not built yet', () => {
+  assert.deepEqual(rows().map(r => r.label), ['A Markdown file', 'To do task', 'GitHub issue', 'Saved goal']);
+  for (const row of rows()) assert.ok(row.icon.startsWith('<svg viewBox="0 0 16 16">'), row.label);
+  for (const row of rows()) assert.ok(!row.disabled && typeof row.action === 'function', row.label);
 });
 
 test('no Add item ends in an ellipsis or has an em dash', () => {

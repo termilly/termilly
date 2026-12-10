@@ -13,6 +13,7 @@ import { execFileSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { startApp } from './harness.mjs';
+import { manageTeams } from './startmenus.mjs';
 
 let app;
 let repo;
@@ -166,7 +167,7 @@ const formLook = () => app.eval(t => ({
 const teamName = () => app.eval(t => t.$('.set-teams .tm-team-name').value);
 
 step('Edit teams opens Settings at Teams: the teams as tabs that wrap, and the picked one in the app\'s own fields', async () => {
-  await app.click(`${PAGE} [data-tm-start="editTeams"]`);
+  await manageTeams(app, PAGE);
   await app.waitFor(`${FORM} .tm-form .tm-mem-row .field.dropdown`);
   assert.equal(await app.eval(t => t.$('.set-teams .tm-team-list').ownerDocument.defaultView.getComputedStyle(t.$('.set-teams .tm-team-list')).flexWrap), 'wrap');
   assert.equal(await count(`${FORM} .tm-team-list .tm-tab`), 3);

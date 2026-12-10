@@ -5,6 +5,22 @@ import { until } from './gitsteps.mjs';
 export const START = 'Start team run';
 export const START_FILE = 'Start team run with this file';
 export const MENU_ROW = '.context-menu .menu-row';
+/** The team picker's own entry that opens Settings at Teams. */
+const MANAGE_TEAMS = 'Manage teams';
+
+/**
+ * Opens Settings at Teams from the start page, through the team picker's Manage teams entry.
+ * @param {any} app
+ * @param {string} page the start page's selector
+ */
+export async function manageTeams(app, page) {
+  await app.click(`${page} button.tm-team-pick`);
+  await until(() => app.eval((t, sel, want) => {
+    const row = t.$$(sel).find(r => r.textContent.includes(want));
+    row?.click();
+    return Boolean(row);
+  }, MENU_ROW, MANAGE_TEAMS), `the ${MANAGE_TEAMS} entry`);
+}
 const THEMES = ['dark', 'light'];
 /** How long a menu's fade takes to finish before it is shot (ms). */
 const FADE_MS = 400;

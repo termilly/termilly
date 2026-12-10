@@ -9,6 +9,7 @@ import { execFileSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { startApp } from './harness.mjs';
+import { manageTeams } from './startmenus.mjs';
 
 let app;
 let repo;
@@ -91,7 +92,7 @@ step('house rules, the Builder\'s instructions and a Docs writer are saved as a 
   await app.click('#profile-menu [data-new="teamRun"]');
   await app.waitFor('.popover.context-menu .menu-row', { text: 'Write a goal' });
   await app.eval(t => [...t.$$('.popover.context-menu .menu-row')].find(r => r.textContent.includes('Write a goal')).click());
-  await app.click(`${PAGE} [data-tm-start="editTeams"]`);
+  await manageTeams(app, PAGE);
   await app.click(`${FORM} .tm-team-list [data-tm-edit="build-review"]`);
   const named = (/** @type {string} */ name) => until(() => app.eval(t => t.$('.set-teams .tm-team-name').value), shown => shown === name, `${name} is not shown`);
   await named('Build and review');

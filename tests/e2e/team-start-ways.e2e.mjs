@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { startApp } from './harness.mjs';
 import { makeRepo } from './repo.mjs';
 import { noTour, clickText, until } from './gitsteps.mjs';
-import { menuSteps, START_FILE, MENU_ROW } from './startmenus.mjs';
+import { manageTeams, menuSteps, START_FILE, MENU_ROW } from './startmenus.mjs';
 
 const PAGE = '.team-page';
 const PLAN = `${PAGE} button`;
@@ -137,7 +137,7 @@ step('a goal saved from the start page is in Settings, in the submenu, and start
   await app.type('.tm-save-pop [data-save-name]', GOAL_NAME);
   await app.click('.tm-save-pop [data-save="save"]');
   await app.waitFor('.toast', { text: `Saved “${GOAL_NAME}”` });
-  await app.click(`${PAGE} [data-tm-start="editTeams"]`);
+  await manageTeams(app, PAGE);
   await app.waitFor('.set-teams');
   await app.waitFor('.set-teams .tm-saved', { text: GOAL_NAME });
   await shootBoth('settings-saved-goals');

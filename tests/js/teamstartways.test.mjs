@@ -437,7 +437,7 @@ test('the Add button opens the menu of ways to add, at the button', () => {
   freshForm();
   menus.length = 0;
   press(actOf('add'));
-  assert.deepEqual(menuOf().map(e => e.label), ['A Markdown file', 'To do task', 'GitHub issue', 'Saved goal', 'Jira', 'Linear']);
+  assert.deepEqual(menuOf().map(e => e.label), ['A Markdown file', 'To do task', 'GitHub issue', 'Saved goal']);
   assert.ok(menus[0].anchor);
 });
 
