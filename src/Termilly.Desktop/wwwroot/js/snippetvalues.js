@@ -30,7 +30,8 @@ const NOTHING_CHANGED = 'none';
 
 /**
  * What a snippet's known names come to in a terminal: the values read, and why the others couldn't be.
- * @typedef {{ values: Record<string, string>, why: Record<string, string> }} Known
+ * The values filled in, why others couldn't be, and the task's names the run form offers the tasks for (one list).
+ * @typedef {{ values: Record<string, string>, why: Record<string, string>, tasks?: string[] }} Known
  */
 
 /**

@@ -28,12 +28,13 @@ export function promptPicks(tab, typed) {
 
 /**
  * Puts a picked prompt in the box (its run form first when it asks for values); its {{todo}} stays for the task list.
+ * False when it didn't go in (the run form was cancelled).
  * @param {Tab} tab
  * @param {string} id
  */
-export function usePrompt(tab, id) {
+export async function usePrompt(tab, id) {
   const snippet = allSnippets(tab).find(s => s.id === id);
-  if (snippet) runSnippet(snippet, { tab, enter: false });
+  return !!snippet && !!(await runSnippet(snippet, { tab, enter: false }));
 }
 
 /**

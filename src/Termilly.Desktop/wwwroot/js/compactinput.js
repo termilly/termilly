@@ -165,7 +165,7 @@ function findWord(s, hooks) {
     s.timer = window.setTimeout(() => findFiles(s, /** @type {string} */ (hooks.folder()), file[2]), FILE_DELAY_MS);
   } else if (tasks.length) {
     s.word = { kind: WORD.todo, start: 0 };
-    show(s, tasks);
+    show(s, tasks, tasks.length); // every open task: it can't be narrowed by typing, the list scrolls
   } else close(s);
 }
 
@@ -185,9 +185,10 @@ async function findFiles(s, dir, text) {
 /**
  * @param {InputState} s
  * @param {Pick[]} picks
+ * @param {number} [most]
  */
-function show(s, picks) {
-  s.picks = picks.slice(0, MAX_SHOWN);
+function show(s, picks, most = MAX_SHOWN) {
+  s.picks = picks.slice(0, most);
   s.at = 0;
   draw(s);
 }
@@ -217,18 +218,27 @@ function close(s) {
  */
 function takeWhole(s, kind, id, after) {
   close(s);
+  const value = s.input.value;
   if (kind === WORD.snippet) {
-    s.input.value = after;
-    s.input.setSelectionRange(0, 0);
-    s.input.dispatchEvent(new Event('input'));
-    usePrompt(s.tab, id);
+    putText(s, after, 0);
+    // Cancelled in its run form: what was typed comes back.
+    usePrompt(s.tab, id).then(went => { if (!went && s.input.value === after) putText(s, value, value.length - after.length); });
     return;
   }
-  // The caret keeps its place counted from the end: filled-in values before it move it on, none after it.
-  const fromEnd = s.input.value.length - (s.input.selectionStart ?? s.input.value.length);
-  const text = withTask(s.input.value, id);
+  // The caret stays after what it was after: values filled in before it move it on, those after it don't.
+  const caret = s.input.selectionStart ?? value.length;
+  putText(s, withTask(value, id), withTask(value.slice(0, caret), id).length);
+}
+
+/**
+ * The box's text, the caret, and the box fitted to it.
+ * @param {InputState} s
+ * @param {string} text
+ * @param {number} caret
+ */
+function putText(s, text, caret) {
   s.input.value = text;
-  s.input.setSelectionRange(Math.max(0, text.length - fromEnd), Math.max(0, text.length - fromEnd));
+  s.input.setSelectionRange(caret, caret);
   s.input.dispatchEvent(new Event('input'));
 }
 

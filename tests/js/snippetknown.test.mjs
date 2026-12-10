@@ -61,6 +61,7 @@ test('a text still has a task to pick while any {{todo}} part is in it', () => {
   assert.ok(hasTodo('{{todo=kmx1}}'));
   assert.ok(!hasTodo('Work on {{repo}}'));
   assert.ok(!hasTodo('{{todos}}'));
+  assert.ok(!hasTodo('{{todo.custom}}'), 'a part the task has not is no task to pick');
   assert.ok(hasTodo('a {{todo}}') && hasTodo('a {{todo}}'), 'asking twice gives the same answer');
 });
 

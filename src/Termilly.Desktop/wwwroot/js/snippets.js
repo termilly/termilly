@@ -7,7 +7,7 @@
 
 import { PAGE } from './protocol.js';
 import { send } from './host.js';
-import { state, emit, persist, GROUPS, EVENTS } from './store.js';
+import { state, emit, persist, runningAgent, GROUPS, EVENTS } from './store.js';
 import { modal } from './dialogs.js';
 import { escapeHtml } from './ui.js';
 import { focusedTab } from './panes.js';
@@ -50,6 +50,8 @@ export const RUN_LABEL = 'Run';
 /** A prompt's button: it goes in the agent's input (and is sent at once when it says so). */
 export const PROMPT_LABEL = 'Put in the agent’s input';
 export const SEND_LABEL = 'Send';
+/** Why a prompt didn't go anywhere. */
+const NO_AGENT = 'A prompt goes to an agent: the focused terminal runs none.';
 /** A prompt's "Press Enter after it". */
 export const SEND_NOW_LABEL = 'Send right away';
 /** How placeholders are written, under the editors' text. */
@@ -205,7 +207,13 @@ export async function runSnippet(snippet, { tab = focusedTab(), where, enter } =
   if (enter === false) snippet = { ...snippet, enter: false };
   const prompt = isPrompt(snippet);
   const all = placeholders(snippet.command);
-  const known = await knownValues(all, { fills: fillsKnown(snippet), prompt }, tab);
+  // A prompt is for an agent: in a shell it would run as commands.
+  if (prompt && !(tab && runningAgent(tab))) {
+    showToast({ text: NO_AGENT });
+    return null;
+  }
+  const kind = { fills: fillsKnown(snippet), prompt };
+  const known = await knownValues(all, kind, tab);
   // In the Termilly view the task is picked in the box, at the caret (compactinput.js): {{todo}} stays for it.
   const inBox = prompt && !!tab && fillsKnown(snippet) && boxShows(tab);
   const leftForBox = inBox ? Object.fromEntries(all.filter(p => isTodo(p.name) && !Object.hasOwn(known.values, p.name)).map(p => [p.name, `{{${p.name}}}`])) : {};
@@ -215,15 +223,17 @@ export async function runSnippet(snippet, { tab = focusedTab(), where, enter } =
   /** @type {Record<string, string>} */
   let values = { ...leftForBox, ...known.values };
   if (names.length || (!where && options.length > 1)) {
-    const answer = await askValues(snippet, names, options, [], {}, known);
+    const tasks = knownIn(names.map(p => p.name), kind).filter(isTodo);
+    const answer = await askValues(snippet, names, options, [], {}, { ...known, tasks });
     if (!answer) return null;
-    values = { ...values, ...withTask(answer.values) };
+    values = { ...values, ...(tasks.length ? withTask(answer.values) : answer.values) };
     where = answer.where;
   }
   markUsed(snippet.id);
   if (prompt) {
     if (!tab || tab.exited) return null;
-    putPrompt(tab, fill(snippet.command, values), snippet.enter !== false);
+    // With a task still to pick in the box, it waits for it instead of going as it is.
+    putPrompt(tab, fill(snippet.command, values), snippet.enter !== false && !Object.keys(leftForBox).length);
     return [tab];
   }
   const sent = await sendSnippet(snippet, values, targetsFor(where ?? TARGET.focused, tab));
@@ -267,9 +277,10 @@ export function scopeLabel(snippet) {
  * @param {boolean} first
  * @param {boolean} [defaults] filled in with the default when there's no value (a schedule's aren't)
  * @param {string} [why]
+ * @param {boolean} [tasks] {{todo}} stands for the task's parts: offered as the open tasks
  */
-function valueField(p, remembered, input, first, defaults = true, why = '') {
-  if (p.name === TODO) return taskField(remembered, first, why);
+function valueField(p, remembered, input, first, defaults = true, why = '', tasks = false) {
+  if (p.name === TODO && tasks) return taskField(remembered, first, why);
   const label = `${escapeHtml(input?.description || p.name)}${why ? ` <span class="snippet-why">${escapeHtml(why)}</span>` : ''}`;
   const value = remembered ?? (defaults ? input?.default ?? p.def : '');
   if (input?.options?.length) {
@@ -294,12 +305,13 @@ function taskField(remembered, first, why) {
 }
 
 /**
- * The placeholders the run form asks for: the task's parts ({{todo.text}}, {{todo.id}}) as the one task they're all
- * of, asked once.
+ * The placeholders the run form asks for: the task's parts it fills ({{todo.text}}, {{todo.id}}) as the one task they're
+ * all of, asked once. Any other is a field as before: a snippet that doesn't fill, a schedule's, a VS Code input.
  * @param {Placeholder[]} names
+ * @param {string[]} tasks
  */
-const formNames = names => {
-  const rest = names.filter(p => !isTodo(p.name));
+const formNames = (names, tasks) => {
+  const rest = names.filter(p => !tasks.includes(p.name));
   return rest.length === names.length ? names : [...rest, { name: TODO, def: '' }];
 };
 
@@ -317,7 +329,7 @@ const promptOk = (/** @type {SnippetSetting} */ s) => (s.enter === false ? PROMP
  * @returns {Promise<{ values: Record<string, string>, where: string } | null>}
  */
 export function askValues(snippet, asked, options, inputs = [], { given, ok, required = false } = {}, known = { values: {}, why: {} }) {
-  const names = formNames(asked);
+  const names = formNames(asked, known.tasks ?? []);
   /** @type {Record<string, string>} */
   const remembered = given ?? state.settings.data.snippetValues?.[snippet.id] ?? {};
   const inputOf = (/** @type {string} */ name) => inputs.find(i => i.id === name);
@@ -325,7 +337,7 @@ export function askValues(snippet, asked, options, inputs = [], { given, ok, req
   return modal('snippet-run', `
     <h3>${escapeHtml(snippet.name)}</h3>
     <pre class="snippet-preview" data-preview></pre>
-    ${names.map((p, i) => valueField(p, ownValue(remembered, p.name), inputOf(p.name), i === 0, !required, known.why[p.name])).join('')}
+    ${names.map((p, i) => valueField(p, ownValue(remembered, p.name), inputOf(p.name), i === 0, !required, known.why[p.name], !!known.tasks?.length)).join('')}
     ${options.length > 1 ? `<label class="dialog-field">Run in
       <select class="field" data-where>${options.map(([v, l]) => `<option value="${escapeHtml(v)}">${escapeHtml(l)}</option>`).join('')}</select></label>` : ''}
     <div class="dialog-actions">
@@ -337,7 +349,7 @@ export function askValues(snippet, asked, options, inputs = [], { given, ok, req
     const okButton = /** @type {HTMLButtonElement} */ (find(dialog, '[data-ok]'));
     const blocked = () => required && unfilled(snippet.command, read()).length > 0;
     const preview = () => {
-      find(dialog, '[data-preview]').textContent = fill(snippet.command, { ...known.values, ...withTask(read()) });
+      find(dialog, '[data-preview]').textContent = fill(snippet.command, { ...known.values, ...(known.tasks?.length ? withTask(read()) : read()) });
       okButton.disabled = blocked();
     };
     dialog.addEventListener('input', preview);
@@ -399,7 +411,7 @@ export function editSnippet({ command = '', where, kind = SNIPPET_KIND.command }
   const prompt = kind === SNIPPET_KIND.prompt;
   return modal('snippet-edit', `
     <h3>${prompt ? 'New prompt' : 'New snippet'}</h3>
-    <input type="hidden" name="${SNIPPET_FIELD.kind}" value="${escapeHtml(kind)}"><input type="checkbox" name="${SNIPPET_FIELD.fill}" checked hidden>
+    <input type="hidden" name="${SNIPPET_FIELD.kind}" value="${escapeHtml(kind)}"><input type="checkbox" name="${SNIPPET_FIELD.fill}" ${prompt ? 'checked' : ''} hidden>
     <label class="dialog-field">Name<input class="field" name="name" placeholder="${prompt ? 'Review my changes' : 'Tail pod logs'}" autofocus></label>
     <label class="dialog-field">${prompt ? 'Prompt' : 'Command'}<textarea class="field snippet-command" name="command" rows="${prompt ? PROMPT_ROWS : COMMAND_ROWS}" spellcheck="false" placeholder="${prompt ? PROMPT_EXAMPLE : COMMAND_EXAMPLE}">${escapeHtml(command)}</textarea></label>
     <p class="dialog-sub">${VALUES_HINT}</p>
@@ -596,6 +608,13 @@ export async function runForApi({ name, tab, vars, beforeSend }) {
   if (!snippet) throw new Error(`No snippet named ${name}.`);
   const missing = missingValues(snippet.command, vars);
   if (missing.length) throw new Error(`The snippet needs values for: ${missing.join(', ')}.`);
+  if (isPrompt(snippet)) {
+    // A prompt goes in the agent's input as one text, not line by line as a command's lines go.
+    if (!runningAgent(tab)) throw new Error(`Snippet ${name} is a prompt, and terminal ${tab.id} runs no agent.`);
+    beforeSend?.(tab);
+    putPrompt(tab, fill(snippet.command, vars ?? {}), snippet.enter !== false);
+    return { id: tab.id, command: fill(snippet.command, vars ?? {}) };
+  }
   const sent = await sendSnippet(snippet, vars ?? {}, [tab], beforeSend);
   if (!sent) throw new Error(`Terminal ${tab.id} is on production, and the user said no.`);
   return { id: tab.id, command: fill(snippet.command, vars ?? {}) };

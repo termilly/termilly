@@ -610,6 +610,7 @@ function putInBox(tab, text, sendNow) {
   if (!isCompact(tab) || !el) return false;
   const input = /** @type {HTMLTextAreaElement} */ (find(el, INPUT));
   const start = input.selectionStart ?? input.value.length, end = input.selectionEnd ?? start;
+  text = text.replace(/\r\n?/g, '\n'); // as the box keeps it, so the caret lands where the text ends
   input.value = input.value.slice(0, start) + text + input.value.slice(end);
   input.setSelectionRange(start + text.length, start + text.length);
   input.dispatchEvent(new Event('input')); // the box fits its text, and Send shows

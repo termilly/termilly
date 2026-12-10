@@ -94,8 +94,8 @@ export const lastLines = (text, count = OUTPUT_LINES) => text.split(/\r?\n/).sli
 export const today = (now = new Date()) =>
   `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
 
-/** A {{todo}} still in a text (or {{todo.text}}, {{todo.id}}, ...): the task is yet to be picked. */
-const TODO_TOKEN = /\{\{\s*(todo(?:\.[\w-]+)?)\s*(?:=[^}]*)?\}\}/g;
+/** A {{todo}} still in a text (or {{todo.text}}, {{todo.items}}, {{todo.id}}): the task is yet to be picked. */
+const TODO_TOKEN = /\{\{\s*(todo(?:\.(?:text|items|id))?)\s*(?:=[^}]*)?\}\}/g;
 
 /**
  * Whether a text still has a {{todo}} in it.
