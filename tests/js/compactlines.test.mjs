@@ -196,3 +196,23 @@ test('a footer\'s changed files are a button to them; a turn that changed nothin
   assert.match(linesHtml([prompt, tool('1', 'Edit', 'a.cs', '+2'), end]), /<button class="cv-changes"[^>]*>1 file /);
   assert.doesNotMatch(linesHtml([prompt, tool('1', 'Read', 'a.cs', '2 lines'), end]), /cv-changes/);
 });
+
+test('the messages view shows the prompts and every reply, the words on the way too, but no steps or thinking', () => {
+  const html = linesHtml([
+    line('p1', 'prompt', 'Fix it'),
+    line('t', 'thinking', 'hmm'),
+    line('r1', 'reply', 'Let me look'),
+    tool('1', 'Edit', 'a.cs', '+2 -1'),
+    line('r2', 'reply', 'Fixed a.cs.'),
+    line('e', 'end', '', { detail: '41s' }),
+  ], NONE, { amount: 'messages' });
+  assert.match(html, /cv-prompt">Fix it<\/div><div class="cv-reply">Let me look<\/div><div class="cv-reply">Fixed a\.cs\.<\/div><div class="cv-end">41s/);
+  assert.match(html, /1 file <span class="cv-add">\+2<\/span>/);
+  assert.doesNotMatch(html, /cv-tool|cv-thinking/);
+});
+
+test('the messages view shows the words of the turn still running as they come', () => {
+  const html = linesHtml([line('p', 'prompt', 'Go'), line('r1', 'reply', 'Looking'), tool('1', 'Read', 'b.cs', '3 lines', { done: false })],
+    NONE, { amount: 'messages', live: true });
+  assert.match(html, /cv-prompt">Go<\/div><div class="cv-reply">Looking<\/div>$/);
+});

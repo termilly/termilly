@@ -29,11 +29,11 @@ test('the blinking colon: four frames on the 16px grid, the T in each, the colon
   assert.deepEqual(frames.map(f => [f.has(top), f.has(low)]), [[true, true], [false, true], [true, true], [true, false]]);
 });
 
-test('the orbiting dot: twelve frames, the bottom dot stays, every cell whole pixels inside the grid', () => {
+test('the orbiting dot: twelve frames, the top dot stays, every cell whole pixels inside the grid', () => {
   const frames = framesOf(workingGlyphHtml(agentWorking.orbit));
   assert.equal(frames.length, 12);
   for (const f of frames) {
-    assert.ok(f.has('10,10') && f.has('11,11'), 'the bottom dot');
+    assert.ok(f.has('10,6') && f.has('11,7'), 'the top dot');
     for (const cell of f) for (const n of cell.split(',').map(Number)) assert.ok(n >= 0 && n < 16, cell);
   }
 });
@@ -57,4 +57,13 @@ test('Settings offers the dot, the blinking colon and the orbiting dot, each wit
   assert.deepEqual([...html.matchAll(/<span>([^<]+)<\/span><\/button>/g)].map(m => m[1]), ['Dot', 'Blinking colon', 'Orbiting dot']);
   assert.match(workingMarkAt(agentWorking.orbit, 14, 16), /^<svg x="14" y="16" class="cv-mark-frames"/);
   assert.equal(workingMarkAt(agentWorking.dot, 14, 16), '');
+});
+
+test('the dot goes round clockwise: left along the bottom first, right along the top later', () => {
+  const frames = framesOf(workingGlyphHtml(agentWorking.orbit, 0));
+  const still = new Set([...frames[0]].filter(c => frames.every(f => f.has(c))));
+  const at = k => [...frames[k]].filter(c => !still.has(c)).map(c => c.split(',').map(Number))
+    .reduce(([x, y], [a, b]) => [Math.min(x, a), Math.min(y, b)], [99, 99]);
+  assert.ok(at(2)[0] < at(1)[0] && at(1)[1] >= 12, 'leftwards along the bottom');
+  assert.ok(at(8)[0] > at(7)[0] && at(7)[1] <= 1, 'rightwards along the top');
 });

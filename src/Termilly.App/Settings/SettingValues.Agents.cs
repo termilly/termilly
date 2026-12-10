@@ -10,11 +10,13 @@ internal static partial class SettingValues
     public static class AgentView
     {
         public const string Minimal = "minimal";
+        /// <summary>Your prompts and all the agent says, with no steps.</summary>
+        public const string Messages = "messages";
         public const string Compact = "compact";
         public const string Detailed = "detailed";
         public const string Full = "full";
         public const string Default = Detailed;
-        public static readonly IReadOnlyList<string> All = [Minimal, Compact, Detailed, Full];
+        public static readonly IReadOnlyList<string> All = [Minimal, Messages, Compact, Detailed, Full];
     }
 
     /// <summary>How the Termilly view draws an agent's steps (css/agentview.css): all but the agent's own screen.</summary>

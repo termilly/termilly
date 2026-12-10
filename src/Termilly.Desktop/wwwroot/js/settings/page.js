@@ -39,6 +39,7 @@ export const SECTION = Object.freeze({
   appearanceBackground: 'appearance-background',
   appearanceText: 'appearance-text',
   appearanceLayout: 'appearance-layout',
+  appearanceAgents: 'appearance-agents',
   terminal: 'terminal',
   notifications: 'notifications',
   ssh: 'ssh',

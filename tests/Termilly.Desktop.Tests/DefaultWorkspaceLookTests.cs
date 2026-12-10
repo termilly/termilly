@@ -54,6 +54,13 @@ public sealed class DefaultWorkspaceLookTests : IDisposable
     }
 
     [Fact]
+    public void New_agents_can_open_in_Messages()
+    {
+        File.WriteAllText(SettingsPath, """{ "version": 2, "agents": { "openIn": "messages" } }""");
+        Assert.Equal(SettingValues.AgentView.Messages, SettingsFile.Load(SettingsPath).Agents.OpenIn);
+    }
+
+    [Fact]
     public void A_new_installation_shows_a_working_agent_by_the_blinking_colon_and_an_older_file_by_the_dot()
     {
         Assert.Equal(SettingValues.AgentWorking.Blink, SettingsFile.Load(SettingsPath).Agents.Working);

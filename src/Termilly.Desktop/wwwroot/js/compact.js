@@ -19,7 +19,7 @@ import { STYLE_SETTING } from './settings/agentstyles.js';
 import { repoOf } from './gitstatus.js';
 import { GIT_TAB } from './gitwindowstate.js';
 import { find } from './dom.js';
-import { VIEWS, pickedView, savedView, styleNow, keepAmount, amountFor } from './agentview.js';
+import { VIEWS, pickedView, savedView, styleNow, keepAmount, amountFor, showsSteps } from './agentview.js';
 import { agentFont, agentFontSize } from './agentfont.js';
 import { elapsedText } from './compactsteps.js';
 import { agentInput, fontStack, isTerminalReply } from './terminals.js';
@@ -1108,7 +1108,7 @@ function preview(tab, shown) {
  * Whether a step the feed shows says the agent works.
  * @param {Tab} tab
  */
-const stepRuns = tab => tab.agent?.state === AGENT_STATE.working && pickedView(tab) !== VIEW.minimal && compactOf(tab).lines.at(-1)?.done === false;
+const stepRuns = tab => tab.agent?.state === AGENT_STATE.working && showsSteps(pickedView(tab)) && compactOf(tab).lines.at(-1)?.done === false;
 
 /**
  * The agent's state under the newest line: working, or the card for the question it waits on.

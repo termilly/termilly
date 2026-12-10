@@ -1,5 +1,5 @@
 // @ts-check
-// Settings › Terminal › Agents: what shows beside "is working" in the Termilly view, each choice a small picture of that
+// Settings › Appearance › Agents: what shows beside "is working" in the Termilly view, each choice a small picture of that
 // line with its sign moving as it does there (js/agentworking.js).
 
 import { SETTING_VALUES } from '../constants.js';

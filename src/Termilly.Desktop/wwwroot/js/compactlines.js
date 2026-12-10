@@ -9,6 +9,7 @@
 import { escapeHtml, ICONS } from './ui.js';
 import { findWebLinks } from './webaddress.js';
 import { COMPACT_KIND, COMPACT_VERB, SETTING_VALUES } from './constants.js';
+import { showsSteps } from './agentview.js';
 import { underOf, resultOf, toggleAttrs, TOGGLE } from './compactsteps.js';
 import { chaptersHtml } from './compactchapters.js';
 
@@ -297,6 +298,11 @@ function turnsOf(lines) {
   return turns;
 }
 
+/** The kinds of line the messages view shows. */
+const SAID = new Set([COMPACT_KIND.prompt, COMPACT_KIND.reply, COMPACT_KIND.end, COMPACT_KIND.interrupted].map(String));
+/** What the messages view shows: prompts, replies, and how a turn ended. @param {CompactLine} line */
+const said = line => SAID.has(line.kind);
+
 /**
  * What the minimal view shows of a turn: its prompt and, once it's over, the agent's final answer and how it ended.
  * A turn is over when it ended or was stopped, when a newer one follows, or when the agent no longer works on it.
@@ -332,8 +338,8 @@ function answerOf(turn, ending) {
 }
 
 /**
- * Every line as HTML, oldest first. The minimal view shows only the prompts and the agents' final answers (finalOf);
- * a turn's footer still sums up all it changed.
+ * Every line as HTML, oldest first. The minimal view shows only the prompts and the agents' final answers (finalOf), the
+ * messages view the prompts and all the agents say (said); a turn's footer still sums up all it changed.
  * @param {CompactLine[]} lines
  * @param {LineLinks} [links] the paths found in them, and how web addresses open
  * @param {How} [how]
@@ -341,15 +347,16 @@ function answerOf(turn, ending) {
 export function linesHtml(lines, links = NO_LINKS, how = {}) {
   const turns = turnsOf(foldLines(lines));
   const minimal = how.amount === agentView.minimal;
+  const quiet = !showsSteps(how.amount ?? '');
   const firstPrompt = turns.findIndex(turn => turn[0].kind === COMPACT_KIND.prompt);
   return turns.map((turn, i) => {
     const newest = i === turns.length - 1;
     const place = { first: i === firstPrompt, last: newest };
     const here = { ...how, live: !!how.live && newest };
-    const shown = minimal ? new Set(finalOf(turn, here.live)) : null;
+    const shown = minimal ? new Set(finalOf(turn, here.live)) : quiet ? new Set(turn.filter(said)) : null;
     const drawn = turn.flatMap((line, at) => (!shown || shown.has(line)
       ? [{ line, state: stateOf(line), html: lineHtml(line, line.kind === COMPACT_KIND.end ? turn.slice(0, at) : [], links, here, place) }]
       : []));
-    return how.style === agentStyle.chapters && !minimal ? chaptersHtml(drawn, here, newest) : drawn.map(d => d.html).join('');
+    return how.style === agentStyle.chapters && !quiet ? chaptersHtml(drawn, here, newest) : drawn.map(d => d.html).join('');
   }).join('');
 }

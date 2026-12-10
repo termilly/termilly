@@ -92,3 +92,7 @@ test('chapters fold the steps beside the words they followed, all but the newest
 test('Minimal has no steps to fold, in any style', () => {
   assert.doesNotMatch(draw(TURNS, { amount: 'minimal', style: 'chapters' }), /cv-chapter|cv-step/);
 });
+
+test('Messages has no steps to fold, in any style', () => {
+  assert.doesNotMatch(draw(TURNS, { amount: 'messages', style: 'chapters' }), /cv-chapter|cv-step/);
+});

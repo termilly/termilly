@@ -990,11 +990,12 @@ export const SETTING_VALUES = Object.freeze({
   }),
   agentView: Object.freeze({
     minimal: 'minimal',
+    messages: 'messages',
     compact: 'compact',
     detailed: 'detailed',
     full: 'full',
     default: 'detailed',
-    all: Object.freeze(['minimal', 'compact', 'detailed', 'full']),
+    all: Object.freeze(['minimal', 'messages', 'compact', 'detailed', 'full']),
   }),
   agentStyle: Object.freeze({
     margin: 'margin',

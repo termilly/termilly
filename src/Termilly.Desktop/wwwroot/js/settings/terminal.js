@@ -12,9 +12,6 @@ import { SECTION } from './page.js';
 import { triggerList, triggerActions, triggerClick, triggerChange, triggerInput } from './triggers.js';
 import { shellList, profileActions, profileClick } from './profiles.js';
 import { SETTING_VALUES } from '../constants.js';
-import { VIEWS } from '../agentview.js';
-import { styleChoice } from './agentstyles.js';
-import { workingChoice } from './agentworkingpick.js';
 import { targetOf } from '../dom.js';
 
 /** The choices of the settings used here (C#'s SettingValues). */
@@ -75,14 +72,6 @@ const mouseRows = () => row('Copy on select', 'Selecting text copies it.', toggl
 const autocompleteRows = () => row('Suggest commands from history', 'Grey text after the cursor. → takes it, Ctrl+→ one word.', toggle(AUTOCOMPLETE), { keywords: 'autocomplete suggest suggestion complete history ghost inline' })
   + row('Words on the screen in the list', 'The list (Ctrl+Shift+Space) also offers words on screen.', toggle('terminal.autocompleteScreenWords'), { keywords: 'autocomplete suggest list words screen', needs: AUTOCOMPLETE });
 
-/** What new agents show, and how the Termilly view draws it. */
-const agentViewRows = () => row('New agents open in', 'Change it for one terminal in its title bar.', seg('agents.openIn', VIEWS.map(v => [v.view, v.label])),
-  { keywords: 'agent claude codex view minimal compact detailed full termilly output' })
-  + row('Termilly view style', 'For Minimal, Compact and Full.', styleChoice(),
-    { stack: true, keywords: 'agent claude codex view style margin thread chapters small terminals look output' })
-  + row('While an agent works', 'What shows beside "is working" in the Termilly view.', workingChoice(),
-    { stack: true, keywords: 'agent working busy spinner animation dot colon orbit blink logo' });
-
 /** What agents report, what they may do, and how they show. */
 const agentRows = () => row('Agent integration', 'Claude Code and Codex report what they’re doing. New terminals only.', toggle('agents.integration'))
   + row('Agents can read other terminals', 'Secrets are redacted.', toggle('agents.readDefault'), { keywords: 'agent read output mcp terminal other watch wait' })
@@ -125,7 +114,7 @@ const TERMINAL = {
     + group('Mouse and clipboard', mouseRows())
     + group('Clipboard history', clipRows())
     + group('Autocomplete', autocompleteRows())
-    + group('Agents', agentViewRows() + agentRows())
+    + group('Agents', agentRows())
     + group('Background tasks', backgroundTaskRows())
     + group('Status bar', statusBarRows())
     + group('Production safety', row('Ask before pasting', 'Into a production terminal.',

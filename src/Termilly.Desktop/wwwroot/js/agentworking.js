@@ -20,8 +20,9 @@ const block = (x0, y0, w, h) => Array.from({ length: w * h }, (_, i) => [x0 + (i
 const T = [...block(3, 4, 6, 2), ...block(5, 6, 2, 6)];
 const DOT_TOP = block(10, 6, 2, 2);
 const DOT_LOW = block(10, 10, 2, 2);
-/** Where the top dot goes round the T, a frame at each, ending back in the colon. */
-const ROUND = [[10, 6], [10, 3], [8, 1], [5, 1], [2, 1], [0, 3], [0, 7], [1, 11], [3, 13], [7, 13], [9, 12], [10, 10]];
+/** Where the bottom dot goes round the T, clockwise, a frame at each: out under it, up its left, over its top and down
+ * the colon's right, back into the colon. */
+const ROUND = [[10, 10], [8, 13], [4, 13], [1, 11], [0, 7], [0, 3], [2, 1], [6, 1], [10, 1], [13, 3], [13, 7], [12, 11]];
 
 /** @param {number[][]} cells */
 const pixels = cells => cells.map(([x, y]) => `<rect x="${x}" y="${y}" width="1" height="1"/>`).join('');
@@ -29,7 +30,7 @@ const pixels = cells => cells.map(([x, y]) => `<rect x="${x}" y="${y}" width="1"
 /** The frames of each animation, as the cells each one fills. @type {Readonly<Record<string, { seconds: number, cells: number[][][] }>>} */
 const FRAMES = Object.freeze({
   [agentWorking.blink]: { seconds: BLINK_SECONDS, cells: [[...T, ...DOT_TOP, ...DOT_LOW], [...T, ...DOT_LOW], [...T, ...DOT_TOP, ...DOT_LOW], [...T, ...DOT_TOP]] },
-  [agentWorking.orbit]: { seconds: ORBIT_SECONDS, cells: ROUND.map(([x, y]) => [...T, ...DOT_LOW, ...block(x, y, 2, 2)]) },
+  [agentWorking.orbit]: { seconds: ORBIT_SECONDS, cells: ROUND.map(([x, y]) => [...T, ...DOT_TOP, ...block(x, y, 2, 2)]) },
 });
 
 /** Seconds on the page's clock, so a mark drawn again (the feed redraws often) picks up where the last one was. */

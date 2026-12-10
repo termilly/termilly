@@ -282,7 +282,7 @@ interface Tab {
   /** An agent has run in it. */
   agentSeen?: boolean;
   /** How much of its agent the Termilly view shows instead of the terminal, true being Compact (js/agentview.js); kept across restarts. */
-  compactView?: boolean | 'minimal' | 'detailed';
+  compactView?: boolean | 'minimal' | 'messages' | 'detailed';
   /** It shows the time each line arrived, left of its output (js/lineinfo.js); kept across restarts. */
   lineTimes?: boolean;
   /** It shows each line's number, left of its output (js/lineinfo.js); kept across restarts. */

@@ -1,7 +1,7 @@
 // @ts-check
 // How much of an agent shows in its terminal, and how: the Termilly view (js/compact.js) in three amounts, Minimal, Compact
 // and Full, or Native, the agent's own screen. The view is each terminal's, picked in its title bar; the style the Termilly
-// view is drawn in (css/agentview.css) and the view new terminals open in are Settings › Terminal › Agents'.
+// view is drawn in (css/agentview.css) and the view new terminals open in are Settings › Appearance › Agents.
 
 import { state, isRemote } from './store.js';
 import { SETTING_VALUES } from './constants.js';
@@ -18,6 +18,7 @@ export const TERMILLY_VIEW = Object.freeze({ label: 'Termilly', icon: ICONS.view
  */
 export const VIEWS = Object.freeze([
   { view: agentView.minimal, label: 'Minimal', icon: ICONS.viewMinimal, title: 'Your prompts and the final answers' },
+  { view: agentView.messages, label: 'Messages', icon: ICONS.viewMessages, title: 'Your prompts and everything the agent says' },
   { view: agentView.compact, label: 'Compact', icon: ICONS.viewCompact, title: 'A line per step' },
   { view: agentView.detailed, label: 'Full', icon: ICONS.viewDetailed, title: 'Each step with what it printed or changed' },
   { view: agentView.full, label: 'Native', icon: ICONS.viewFull, title: 'The agent’s own screen' },
@@ -35,7 +36,13 @@ export const pickedView = tab => (tab.compactView === true ? agentView.compact :
  * @param {string} view
  * @returns {Tab['compactView']}
  */
-export const savedView = view => (view === agentView.compact ? true : view === agentView.minimal || view === agentView.detailed ? view : undefined);
+export const savedView = view => (view === agentView.compact ? true : view === agentView.full || !VIEWS.some(v => v.view === view) ? undefined : /** @type {Tab['compactView']} */ (view));
+
+/**
+ * Whether an amount shows the agent's steps: all but Minimal and Messages, which show only what is said.
+ * @param {string} amount
+ */
+export const showsSteps = amount => amount !== agentView.minimal && amount !== agentView.messages;
 
 /**
  * The view a new terminal's agent opens in, as the terminal keeps it. Full where the agent's session isn't on this computer
