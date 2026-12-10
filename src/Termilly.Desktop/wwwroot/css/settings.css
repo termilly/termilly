@@ -176,6 +176,15 @@ code.path { color: var(--text); font-size: 11.5px; word-break: break-all; }
 .pal-input svg { width: 18px; height: 18px; flex: none; stroke-width: 1.6; color: var(--muted); }
 .pal-input input { flex: 1; border: 0; outline: none; background: none; color: var(--text-strong); font: 16px var(--ui-font); -webkit-user-select: text; user-select: text; }
 .pal-input input::placeholder { color: var(--faint); }
+/* Searching (js/typingpause.js): a glow running along the box's bottom edge. Moved by transform, so the compositor keeps
+   it running while the search holds the page. */
+.pal-input { position: relative; }
+.pal-searching { position: absolute; right: 0; bottom: -1px; left: 0; height: 2px; overflow: hidden; pointer-events: none; }
+.pal-searching[hidden] { display: none; }
+.pal-searching::before { content: ""; position: absolute; top: 0; bottom: 0; width: 30%; background: linear-gradient(90deg, transparent, var(--accent), transparent); animation: pal-searching 1.1s ease-in-out infinite; will-change: transform; }
+@keyframes pal-searching { from { transform: translateX(-100%); } to { transform: translateX(340%); } }
+@media (prefers-reduced-motion: reduce) { .pal-searching::before { animation-duration: 3.3s; } }
+.pal-stale .pal-main { pointer-events: none; }
 
 .pal-filters { display: flex; flex-wrap: wrap; gap: 6px; padding: 10px 16px; border-bottom: 1px solid var(--border); }
 .fchip {

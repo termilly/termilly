@@ -22,6 +22,7 @@ import { toggleWrap } from './preview.js';
 import { fileMatches, fileRowHtml, filePreviewHtml, openFile, stillLooking } from './palettefiles.js';
 import { systemClipboard } from './sysclipboard.js';
 import { revealTextInView } from './compact.js';
+import { typingPause } from './typingpause.js';
 
 /**
  * A closed terminal the host keeps (Host_history's entries), as panes.js recordHistory sent it.
@@ -82,6 +83,13 @@ import { revealTextInView } from './compact.js';
 
 const layer = byId('palette-layer');
 const input = /** @type {HTMLInputElement} */ (byId('pal-input'));
+/** The search window's class while its results wait for a search of the text as typed. */
+const STALE = 'pal-stale';
+/** The line running along the search box's bottom edge while a search waits for a pause in typing, or runs. */
+const searchingLine = Object.assign(document.createElement('span'), { className: 'pal-searching', hidden: true });
+input.parentElement?.append(searchingLine); // none in a test's page
+// While a search waits, the results shown are for the text before the last keys: they take no hover, click or button.
+const pause = typingPause({ run: () => run(), show: on => { searchingLine.hidden = !on; layer.classList.toggle(STALE, on); } });
 const filtersEl = byId('pal-filters');
 const resultsEl = byId('pal-results');
 const previewEl = byId('pal-preview');
@@ -156,14 +164,14 @@ export function setCommands(fn) {
 let ranHistory = [];
 onHost(HOST.historyCommands, m => {
   ranHistory = Array.isArray(m.entries) ? m.entries : [];
-  if (!layer.hidden && filter === PALETTE_VIEW.ran) run();
+  if (!layer.hidden && filter === PALETTE_VIEW.ran) pause.refresh();
 });
 
 on(EVENTS.history, () => { historyStale = true; });
 onHost(HOST.history, m => {
   history = Array.isArray(m.entries) ? m.entries : [];
   historyStale = false;
-  if (!layer.hidden) run();
+  if (!layer.hidden) pause.refresh();
 });
 
 export const isPaletteOpen = () => !layer.hidden;
@@ -182,7 +190,7 @@ export function openPalette({ filter: initialFilter = PALETTE_VIEW.all, query = 
   layer.hidden = false;
   if (historyStale) send(PAGE.historyList);
   send(PAGE.historyCommands);
-  run();
+  pause.runNow();
   input.focus();
   input.setSelectionRange(input.value.length, input.value.length);
 }
@@ -190,6 +198,7 @@ export function openPalette({ filter: initialFilter = PALETTE_VIEW.all, query = 
 export function closePalette() {
   if (layer.hidden) return;
   layer.hidden = true;
+  pause.cancel();
   lineCache = new Map();
   earlierFor = '';
   earlierFound = new Map();
@@ -244,7 +253,7 @@ function searchEarlier(text) {
     if (layer.hidden || parseQuery(input.value).text !== text) return;
     earlierFor = text;
     earlierFound = new Map((m?.hits ?? []).map((/** @type {{ id: string, lines: string[] }} */ h) => [h.id, h.lines]));
-    run();
+    pause.refresh();
   }, EARLIER_WAIT_MS);
 }
 
@@ -460,7 +469,7 @@ const standIn = entry => /** @type {Tab} */ (/** @type {unknown} */ ({ id: entry
 const filesFound = text => fileMatches([
   ...[...state.tabs.values()].filter(t => !t.virtual).map(tab => ({ tab, lines: lineCache.get(tab.id) ?? [] })),
   ...history.filter(e => !e.noHistory && e.lines?.length).map(entry => ({ tab: standIn(entry), lines: /** @type {string[]} */ (entry.lines), entry })),
-], text, () => { if (!layer.hidden && (filter === PALETTE_VIEW.files || filter === PALETTE_VIEW.all)) run(); });
+], text, () => { if (!layer.hidden && (filter === PALETTE_VIEW.files || filter === PALETTE_VIEW.all)) pause.refresh(); });
 
 /** How long a reopened terminal takes to show its old output and scroll to it, before the line is found in it (ms). */
 const REOPENED_AFTER_MS = 2200;
@@ -923,11 +932,15 @@ function forget(entry) {
 
 input.addEventListener('input', () => {
   selected = 0;
-  run();
+  pause.typed();
 });
+
+/** The keys that act on the results: a search still waiting for a pause in typing runs before them. */
+const ON_RESULTS = new Set(['ArrowDown', 'ArrowUp', 'Enter']);
 
 input.addEventListener('keydown', e => {
   e.stopPropagation(); // keep app shortcuts out while typing
+  if (ON_RESULTS.has(e.key)) pause.flush();
   if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
     e.preventDefault();
     if (!results.length) return;
@@ -945,7 +958,7 @@ input.addEventListener('keydown', e => {
     const i = FILTERS.findIndex(([id]) => id === filter);
     filter = FILTERS[(i + (e.shiftKey ? -1 : 1) + FILTERS.length) % FILTERS.length][0];
     selected = 0;
-    run();
+    pause.runNow();
   }
 });
 
@@ -955,7 +968,7 @@ filtersEl.addEventListener('click', e => {
   if (chip) filter = /** @type {string} */ (chip.dataset.filter);
   else return;
   selected = 0;
-  run();
+  pause.runNow();
 });
 
 resultsEl.addEventListener('mousedown', e => e.preventDefault());
