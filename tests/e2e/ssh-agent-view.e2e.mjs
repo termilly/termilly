@@ -10,6 +10,7 @@ import { mkdtemp, mkdir, writeFile, appendFile, readFile, rm, chmod } from 'node
 import { execFileSync } from 'node:child_process';
 import { startApp } from './harness.mjs';
 import { until, clickText, skipTour } from './gitsteps.mjs';
+import { viewSwitch } from './viewswitch.mjs';
 
 const SESSION = '0b5c1d2e-3f40-4a5b-8c6d-7e8f90a1b2c3';
 
@@ -79,7 +80,7 @@ test('an SSH terminal running Claude shows its session from the server, and @ li
   }, id), 'the terminal runs Claude, in that session');
 
   // The view comes on: the session's lines come from the server, through ssh.
-  await app.click(`.pane[data-tab="${id}"] .view-btn`);
+  await app.click(viewSwitch(`.pane[data-tab="${id}"]`));
   await clickText(app, '.menu-row', 'Compact');
   await until(() => app.eval(t => t.$$('.cv-prompt').some(p => p.textContent.includes('Fix the build on the server'))), 'the prompt from the server');
   const follow = (await asked()).find(c => c.includes(`${SESSION}.jsonl`));
@@ -105,7 +106,7 @@ test('an SSH terminal running Claude shows its session from the server, and @ li
   assert.ok((await asked()).some(c => c.includes('find .') && c.includes('-print0')), 'the files found over ssh');
 
   // The view goes off: the connection ends, and nothing is left following on the server.
-  await app.click(`.pane[data-tab="${id}"] .view-btn`);
+  await app.click(viewSwitch(`.pane[data-tab="${id}"]`));
   await clickText(app, '.menu-row', 'Native');
   await until(() => following().length === 0, 'nothing left following the transcript on the server');
   failed = false;

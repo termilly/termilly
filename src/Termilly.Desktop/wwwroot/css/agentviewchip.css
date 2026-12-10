@@ -1,0 +1,10 @@
+/* The view picker in the agent's message line (js/agentviewmenu.js): the box takes the first row, and the row under it
+   starts with the view's icon and name, then the hints and Send at its right. */
+.cv-composer > .cv-input { flex-basis: 100%; }
+.cv-view { display: inline-flex; flex: none; gap: 5px; align-items: center; height: 24px; margin: 0 auto 0 -6px; padding: 0 6px 0 5px; border-radius: 6px; color: var(--muted); font: 12px var(--ui-font); }
+.cv-view:is(:hover, [aria-expanded="true"]) { background: var(--hover); color: var(--text); }
+.cv-view:empty { display: none; }
+.cv-view svg { display: block; flex: none; width: 16px; height: 16px; stroke-width: 1; }
+/* The title bar button's caret, turned up: the menu opens above. */
+.cv-view-caret { display: grid; transform: scaleY(-1); }
+.cv-view .cv-view-caret svg { width: 8px; height: 8px; }

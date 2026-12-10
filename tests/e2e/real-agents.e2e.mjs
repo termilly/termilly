@@ -9,6 +9,7 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { startApp } from './harness.mjs';
 import { until } from './process.mjs';
+import { viewSwitch } from './viewswitch.mjs';
 
 const REAL = process.env.E2E_REAL_AGENTS === '1';
 /** A reply long enough to wrap and redraw, short enough to cost next to nothing. */
@@ -75,7 +76,7 @@ const ask = text => app.eval(async (t, text) => {
 
 /** @param {string} label */
 async function pickView(label) {
-  await app.click('.view-btn');
+  await app.click(viewSwitch());
   await app.eval(async (t, label) => {
     const row = t.$$('.menu-row').find(r => r.textContent?.trim().startsWith(label));
     if (!row) throw new Error(`No ${label} in the view menu`);

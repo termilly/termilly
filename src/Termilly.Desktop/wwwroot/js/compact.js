@@ -11,11 +11,14 @@ import { state, on, emit, runningAgent, runsClaude, persist, EVENTS } from './st
 import { AGENT_STATE, AGENT_KIND, COMPACT_LIMIT, COMPACT_VERB, CLAUDE_TOOL, HOOK_EVENT, SETTING_VALUES } from './constants.js';
 import { agentKind } from './agentkinds.js';
 import { escapeHtml, ICONS } from './ui.js';
-import { showMenu, SEPARATOR, closeAnchoredIn } from './popups.js';
+import { showMenu, closeAnchoredIn, SIDE } from './popups.js';
+import { viewChipHtml, viewMenuItems } from './agentviewmenu.js';
+import { setSetting } from './preferences.js';
+import { STYLE_SETTING } from './settings/agentstyles.js';
 import { repoOf } from './gitstatus.js';
 import { GIT_TAB } from './gitwindowstate.js';
 import { find } from './dom.js';
-import { VIEWS, TERMILLY_VIEW, pickedView, savedView, styleNow } from './agentview.js';
+import { VIEWS, pickedView, savedView, styleNow } from './agentview.js';
 import { agentFont, agentFontSize } from './agentfont.js';
 import { elapsedText } from './compactsteps.js';
 import { agentInput, fontStack, isTerminalReply } from './terminals.js';
@@ -27,7 +30,7 @@ import { wirePictures, showPictures, shownPictures, removingPicture } from './co
 import { lineLinks, clickLink, wireCtrl } from './compactlinks.js';
 import { readMenu, questionMenu, cardHtml, menuKey, stillAsks, keyedByWhatShows, PROMPT_START } from './compactcard.js';
 import { wireInput } from './compactinput.js';
-import { COMPOSER_HTML, INPUT, SEND_BUTTON, showSendOrStop, stopsShown, takesKeyboardOnShow } from './compactcomposer.js';
+import { COMPOSER_HTML, INPUT, SEND_BUTTON, VIEW_CHIP, showSendOrStop, stopsShown, takesKeyboardOnShow } from './compactcomposer.js';
 import { cardKey } from './compactcardkeys.js';
 import { wireViewMenu, setSelectAll } from './termclipboard.js';
 import { selectVisible, selectInSight, selectInView } from './termselect.js';
@@ -492,6 +495,8 @@ function build(tab) {
     fitInput(input, find(el, FEED));
   });
   find(el, SEND_BUTTON).addEventListener('click', () => (stopsShown(el) ? passKey(tab, ESCAPE) : sendNow()));
+  const chip = find(el, VIEW_CHIP);
+  chip.addEventListener('click', () => openViewMenu(tab, chip, SIDE.above));
   // Buttons drawn in the feed are handled here: a terminal in a window of its own has that window's elements.
   el.addEventListener('click', e => {
     const target = /** @type {Element} */ (e.target);
@@ -1186,13 +1191,19 @@ const suggestionOf = tab => (runningAgent(tab) && agentKind(runningAgent(tab)).s
 const shownView = tab => (isCompact(tab) ? pickedView(tab) : VIEW.full);
 
 /**
- * The header's view button: shown where an agent runs, with the icon of the view that shows.
+ * The view pickers: the chip in the message line while the Termilly view shows, and the header's button while the agent's
+ * own screen does (the message line isn't there then), with the icon of the view that shows.
  * @param {Tab} tab
  */
 export function updateSwitch(tab) {
+  const chip = /** @type {HTMLElement | null | undefined} */ (tab.compact?.el?.querySelector(VIEW_CHIP));
+  if (chip && chip.dataset.view !== shownView(tab)) {
+    chip.innerHTML = viewChipHtml(shownView(tab));
+    chip.dataset.view = shownView(tab);
+  }
   const button = /** @type {HTMLElement | null | undefined} */ (tab.view?.header?.querySelector(VIEW_BUTTON));
   if (!button) return;
-  button.hidden = !hasCompact(tab);
+  button.hidden = !hasCompact(tab) || shownView(tab) !== VIEW.full;
   const shown = VIEWS.find(v => v.view === shownView(tab)) ?? VIEWS[VIEWS.length - 1];
   const html = `${shown.icon}<span class="view-caret">${ICONS.caret}</span>`;
   if (button.dataset.view !== shown.view) {
@@ -1203,14 +1214,14 @@ export function updateSwitch(tab) {
 }
 
 /**
- * The view button's menu: the Termilly view's amounts, then the agent's own screen, the one that shows ticked.
+ * The view pickers' menu: the Termilly view's amounts, then the agent's own screen, then the styles, the ones on ticked.
  * @param {Tab} tab
  * @param {HTMLElement} anchor
+ * @param {'below' | 'above'} [side] where it opens: above the message line's chip
  */
-export function openViewMenu(tab, anchor) {
-  const shown = shownView(tab);
-  const items = VIEWS.map(v => ({ label: v.label, icon: v.icon, title: v.title, picked: v.view === shown, pickHint: ICONS.tick, action: () => setView(tab, v.view) }));
-  showMenu([{ label: TERMILLY_VIEW, heading: true }, ...items.slice(0, -1), SEPARATOR, ...items.slice(-1)], anchor);
+export function openViewMenu(tab, anchor, side = SIDE.below) {
+  const items = viewMenuItems({ shown: shownView(tab), style: styleNow(), onView: view => setView(tab, view), onStyle: style => setSetting(STYLE_SETTING, style) });
+  showMenu(items, anchor, { side });
 }
 
 /**

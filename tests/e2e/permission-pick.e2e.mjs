@@ -10,6 +10,7 @@ import { test, before, after } from 'node:test';
 import { existsSync, rmSync } from 'node:fs';
 import { startApp } from './harness.mjs';
 import { until } from './process.mjs';
+import { viewSwitch } from './viewswitch.mjs';
 
 const REAL = process.env.E2E_REAL_AGENTS === '1';
 /** How long the real agent may take to start and to answer. */
@@ -78,7 +79,7 @@ const ask = text => app.eval(async (t, text) => {
 
 /** @param {string} label */
 async function pickView(label) {
-  await app.click('.view-btn');
+  await app.click(viewSwitch());
   await app.eval(async (t, label) => {
     const row = t.$$('.menu-row').find(r => r.textContent?.trim().startsWith(label));
     if (!row) throw new Error(`No ${label} in the view menu`);

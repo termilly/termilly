@@ -24,5 +24,8 @@ export const STYLES = Object.freeze([
   { style: agentStyle.terminals, label: 'Small terminals', picture: TERMINALS },
 ]);
 
+/** The setting that holds the style, as the Settings controls name it. */
+export const STYLE_SETTING = 'agents.viewStyle';
+
 /** The choice of a style, bound to its setting. */
-export const styleChoice = () => pictureSeg('agents.viewStyle', STYLES.map(s => [s.style, s.label, s.picture]));
+export const styleChoice = () => pictureSeg(STYLE_SETTING, STYLES.map(s => [s.style, s.label, s.picture]));

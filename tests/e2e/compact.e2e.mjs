@@ -6,6 +6,7 @@ import { readFile } from 'node:fs/promises';
 import { startApp } from './harness.mjs';
 import { makeRepo } from './repo.mjs';
 import { until, clickText, skipTour, menu } from './gitsteps.mjs';
+import { viewSwitch } from './viewswitch.mjs';
 
 const question = 'Would you like to run the following command?';
 const choices = ['› 1. Yes, proceed (y)', "  2. Yes, and don't ask again for commands that start", '     with `git init` (p)', '  3. No, and tell Codex what to do differently (esc)'];
@@ -306,11 +307,27 @@ const narrowTerminals = (app, right) => app.eval(async (t, r) => {
   (await t.import('terminals.js')).scheduleFit();
 }, right);
 
-/** Picks a view from the terminal's view button, as the user does. */
+/** Picks a view from the terminal's view picker, as the user does. */
 async function pickView(app, label) {
-  await app.click('.view-btn');
+  await app.click(viewSwitch());
   await clickText(app, '.menu-row', label);
 }
+
+test('the chip under the message box names the view, picks views and styles; the title bar button is for Native', () => scenario('compact-view-chip', approval, async app => {
+  assert.equal(await app.text('.cv-view .cv-view-name'), 'Compact');
+  assert.equal(await app.eval(t => t.$('.view-btn').hidden), true, 'the title bar button hides while the chip is there');
+  await app.screenshot('view-chip');
+  await app.click('.cv-view');
+  await clickText(app, '.menu-row', 'Style');
+  await clickText(app, '.menu-row', 'Thread');
+  await until(() => app.eval(async t => (await t.import('store.js')).state.settings.agents.viewStyle === 'thread'), 'the style picked from the chip');
+  await pickView(app, 'Minimal');
+  await until(async () => await app.text('.cv-view .cv-view-name') === 'Minimal', 'the chip says Minimal');
+  await pickView(app, 'Native');
+  await until(() => app.eval(t => !t.$('.view-btn').hidden), 'the title bar button is back with the agent\'s own screen');
+  await pickView(app, 'Detailed');
+  assert.equal(await app.text('.cv-view .cv-view-name'), 'Detailed');
+}));
 
 test('Detailed shows what a command printed and an edit changed, in each style, and a click folds it', () => scenario('compact-detailed', approval, async app => {
   await pickView(app, 'Detailed');
