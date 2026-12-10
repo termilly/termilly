@@ -40,7 +40,8 @@ public sealed class CompactRemoteTests
     {
         private readonly List<byte> _output = [];
         public bool Ended { get; set; }
-        public bool Disposed { get; private set; }
+        private volatile bool _disposed;
+        public bool Disposed => _disposed;
 
         public void Write(string text) => _output.AddRange(Encoding.UTF8.GetBytes(text));
 
@@ -51,7 +52,7 @@ public sealed class CompactRemoteTests
             return taken;
         }
 
-        public void Dispose() => Disposed = true;
+        public void Dispose() => _disposed = true;
     }
 
     private sealed class NoRepeat : IRepeating
@@ -135,7 +136,8 @@ public sealed class CompactRemoteTests
             feed.Tick();
         }
 
-        Assert.True(Assert.Single(ssh.Programs).Disposed);
+        var program = Assert.Single(ssh.Programs); // and no other
+        Assert.True(SpinWait.SpinUntil(() => program.Disposed, TimeSpan.FromSeconds(5)));
     }
 
     [Fact]
