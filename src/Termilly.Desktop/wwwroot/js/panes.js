@@ -3,6 +3,7 @@
 // stay laid out so their terminals keep the right size), the split layout inside it, and tab actions.
 
 import { PAGE } from './protocol.js';
+import { movedOut } from './dragout.js';
 import { SETTING_VALUES } from './constants.js';
 import { send, request, platform, PLATFORM, mac } from './host.js';
 import {
@@ -1603,6 +1604,8 @@ function trackDrag(tab, header, e) {
   /** @type {Drop | null} */
   let drop = null;
   let outside = false;
+  /** Where the terminal was as the drag began: a fifth of it out of there, and over nowhere else to land, it goes out. */
+  const from = /** @type {TabView} */ (tab.view).el.getBoundingClientRect();
   followDrag(header, e, {
     // A lone terminal can go nowhere but out into a window of its own; that works too.
     begin: () => beginDrag(tab, e),
@@ -1610,6 +1613,7 @@ function trackDrag(tab, header, e) {
       // Out of the main window (its picture follows the pointer there): let go, it opens in a window of its own.
       outside = followsPicture && outOfWindow(x, y);
       drop = outside ? null : findDropTarget(tab, x, y);
+      if (!outside && !drop && !tab.detached && movedOut(from, x - e.clientX, y - e.clientY)) drop = windowDrop(tab, x, y);
       showDrop(drop);
     },
     end: (commit, screen) => {
@@ -1728,6 +1732,22 @@ export function wireDragOut(header, panel, drag) {
 }
 
 /**
+ * Where a dragged panel lands now: another dock it's over, however far it went; or out into a window of its own once a
+ * fifth of it has left where it was (over its own dock or nowhere); else nowhere yet.
+ * @param {PanelDrag} drag
+ * @param {DOMRect} from where it was as the drag began
+ * @param {PointerEvent} e the press that began the drag
+ * @param {number} x
+ * @param {number} y
+ * @returns {{ out: boolean, spot: DockSpot | null }}
+ */
+function panelLanding(drag, from, e, x, y) {
+  const found = drag.dockAt(x, y);
+  const out = (!found || found.side === drag.side()) && movedOut(from, x - e.clientX, y - e.clientY);
+  return { out, spot: out ? null : found };
+}
+
+/**
  * Follows one press on a panel's title bar (pointer drag; Windows, macOS).
  * @param {HTMLElement} header
  * @param {HTMLElement} panel
@@ -1743,6 +1763,7 @@ function trackPanelDrag(header, panel, drag, e) {
   let pickedUp = false;
   /** @type {{ x: number, y: number } | null} */
   let last = null;
+  const from = panel.getBoundingClientRect(); // where it was as the drag began (panelLanding)
   /**
    * Near an edge it docks there, outlined. Anywhere else: out into a window of its own (its picture shows where, on
    * Windows; an outline elsewhere).
@@ -1766,8 +1787,7 @@ function trackPanelDrag(header, panel, drag, e) {
       });
     },
     move: (x, y) => {
-      spot = drag.dockAt(x, y);
-      out = !spot;
+      ({ out, spot } = panelLanding(drag, from, e, x, y));
       last = { x, y };
       if (pickedUp) outline(x, y);
     },

@@ -1,0 +1,27 @@
+// Tests for when a dragged terminal or panel goes out into a window of its own (js/dragout.js): once a fifth of it is
+// out of where it was.
+// Run with: node --test tests/js/dragout.test.mjs
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+
+const { movedOut } = await import('../../src/Termilly.Desktop/wwwroot/js/dragout.js');
+const box = { width: 400, height: 300 };
+
+test('a drag that leaves less than a fifth of it out stays', () => {
+  assert.equal(movedOut(box, 0, 0), false);
+  assert.equal(movedOut(box, 79, 0), false);
+  assert.equal(movedOut(box, 0, -59), false);
+});
+
+test('a fifth or more out, in any direction, goes out', () => {
+  assert.equal(movedOut(box, 80, 0), true);
+  assert.equal(movedOut(box, -80, 0), true);
+  assert.equal(movedOut(box, 0, 60), true);
+  assert.equal(movedOut(box, 0, -60), true);
+  assert.equal(movedOut(box, 45, 35), true, 'diagonally, what is out of both sides counts');
+  assert.equal(movedOut(box, 1000, 1000), true);
+});
+
+test('nothing to measure goes nowhere', () => {
+  assert.equal(movedOut({ width: 0, height: 0 }, 50, 50), false);
+});
