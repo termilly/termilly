@@ -1775,11 +1775,11 @@ function trackPanelDrag(header, panel, drag, e) {
   let last = null;
   const from = panel.getBoundingClientRect(); // where it was as the drag began (panelLanding)
   /**
-   * Near an edge it docks there, outlined. Out of where it was: the window it goes out into, outlined where it opens.
+   * Near an edge it docks there, outlined. Out of where it was: the window it goes out into, outlined where it opens (on Windows its picture shows it).
    */
   const outline = () => {
     if (spot && spot.side !== drag.side()) showOutline(spot.zone, ZONE.window, null, spot.label);
-    else showOutline(out && last ? openingAt(from, last.x, last.y) : null, ZONE.window);
+    else showOutline(out && last && !followsPicture ? openingAt(from, last.x, last.y) : null, ZONE.window);
   };
   followDrag(header, e, {
     begin: () => {
@@ -2176,7 +2176,8 @@ function showDrop(drop) {
     }
   }
   // A terminal going out into a window of its own shows its picture in the outline.
-  showOutline(drop?.rect ?? null, drop?.zone ?? ZONE.center, drop?.zone === ZONE.window && drop.target === dragged && !drop.inPlace ? shot : null);
+  // On Windows the dragged picture is the window's preview: an outline over it would only blur its edges.
+  showOutline(drop?.inPlace && followsPicture ? null : drop?.rect ?? null, drop?.zone ?? ZONE.center, drop?.zone === ZONE.window && drop.target === dragged && !drop.inPlace ? shot : null);
 }
 
 /**

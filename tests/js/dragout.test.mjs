@@ -66,7 +66,9 @@ test('going out, the outline is the window it opens in: its size, where it opens
   const panes = fs.readFileSync(new URL('../../src/Termilly.Desktop/wwwroot/js/panes.js', import.meta.url), 'utf8');
   assert.match(panes, /movedOut\(from, x - e\.clientX, y - e\.clientY\)\) drop = \{ target: tab, zone: ZONE\.window, rect: openingAt\(from, x, y\), inPlace: true \};/);
   assert.match(panes, /drop\.target === dragged && !drop\.inPlace \? shot : null/);
-  assert.match(panes, /else showOutline\(out && last \? openingAt\(from, last\.x, last\.y\) : null, ZONE\.window\);/);
+  assert.match(panes, /else showOutline\(out && last && !followsPicture \? openingAt\(from, last\.x, last\.y\) : null, ZONE\.window\);/);
+  // On Windows the dragged picture is the window's preview: an outline over it only blurs its edges.
+  assert.match(panes, /showOutline\(drop\?\.inPlace && followsPicture \? null : drop\?\.rect \?\? null,/);
   assert.match(panes, /const at = followsPicture \? \{ x: x - grip\.x, y: y - grip\.y \} : \{ x: x - OFFSET_PX, y: y - OFFSET_PX \};/);
 });
 
