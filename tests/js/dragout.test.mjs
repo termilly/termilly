@@ -3,6 +3,7 @@
 // Run with: node --test tests/js/dragout.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 
 const { movedOut } = await import('../../src/Termilly.Desktop/wwwroot/js/dragout.js');
 const box = { width: 400, height: 300 };
@@ -59,4 +60,11 @@ test('a press on a window\'s title bar shown over the page (macOS) lights it; on
   assert.equal(box.focused, false, 'a press on a button');
   listeners.pointerdown({ button: 0, target: { closest: () => null } });
   assert.equal(box.focused, true);
+});
+
+test('going out, the whole terminal or panel lights where it was, with no small window drawn', () => {
+  const panes = fs.readFileSync(new URL('../../src/Termilly.Desktop/wwwroot/js/panes.js', import.meta.url), 'utf8');
+  assert.match(panes, /movedOut\(from, x - e\.clientX, y - e\.clientY\)\) drop = \{ target: tab, zone: ZONE\.window, rect: from, inPlace: true \};/);
+  assert.match(panes, /drop\.target === dragged && !drop\.inPlace \? shot : null/);
+  assert.match(panes, /else showOutline\(out \? from : null, ZONE\.window\);/);
 });

@@ -84,7 +84,7 @@ const JPEG = 'image/jpeg';
  * Where a dragged pane would land: the pane it goes to, the zone, and the area the drop preview covers. Out into a
  * window of its own, `over` is the pane whose compass cell it's on (none at the app window's edge). home: a detached
  * terminal back into a workspace with nothing on screen (target is itself).
- * @typedef {{ target: Tab, zone: Zone, rect: DOMRect, over?: Tab, home?: boolean }} Drop
+ * @typedef {{ target: Tab, zone: Zone, rect: DOMRect, over?: Tab, home?: boolean, inPlace?: boolean }} Drop
  */
 
 /**
@@ -1613,7 +1613,7 @@ function trackDrag(tab, header, e) {
       // Out of the main window (its picture follows the pointer there): let go, it opens in a window of its own.
       outside = followsPicture && outOfWindow(x, y);
       drop = outside ? null : findDropTarget(tab, x, y);
-      if (!outside && !drop && !tab.detached && movedOut(from, x - e.clientX, y - e.clientY)) drop = windowDrop(tab, x, y);
+      if (!outside && !drop && !tab.detached && movedOut(from, x - e.clientX, y - e.clientY)) drop = { target: tab, zone: ZONE.window, rect: from, inPlace: true };
       showDrop(drop);
     },
     end: (commit, screen) => {
@@ -1760,20 +1760,17 @@ function trackPanelDrag(header, panel, drag, e) {
   let live = false;
   /** @type {DockSpot | null} */
   let spot = null;
-  /** The picture is taken, so the label and outlines may show; where the pointer was until then. */
+  /** The picture is taken, so the label and outlines may show; whether the pointer moved until then. */
   let pickedUp = false;
-  /** @type {{ x: number, y: number } | null} */
-  let last = null;
+  let moved = false;
   const from = panel.getBoundingClientRect(); // where it was as the drag began (panelLanding)
   /**
-   * Near an edge it docks there, outlined. Anywhere else: out into a window of its own (its picture shows where, on
-   * Windows; an outline elsewhere).
-   * @param {number} x
-   * @param {number} y
+   * Near an edge it docks there, outlined. Out of where it was: the whole panel lights there, as it goes out into a
+   * window of its own (on Windows its picture shows where).
    */
-  const outline = (x, y) => {
+  const outline = () => {
     if (spot && spot.side !== drag.side()) showOutline(spot.zone, ZONE.window, null, spot.label);
-    else showOutline(out && !followsPicture && !outOfWindow(x, y) ? windowOutline(panel, x, y) : null, ZONE.window);
+    else showOutline(out ? from : null, ZONE.window);
   };
   followDrag(header, e, {
     begin: () => {
@@ -1784,13 +1781,13 @@ function trackPanelDrag(header, panel, drag, e) {
         if (!live) return;
         pickedUp = true;
         document.body.classList.add(DRAGGING_PANE);
-        if (last) outline(last.x, last.y);
+        if (moved) outline();
       });
     },
     move: (x, y) => {
       ({ out, spot } = panelLanding(drag, from, e, x, y));
-      last = { x, y };
-      if (pickedUp) outline(x, y);
+      moved = true;
+      if (pickedUp) outline();
     },
     end: (commit, screen) => {
       live = false;
@@ -2158,7 +2155,7 @@ function showDrop(drop) {
     }
   }
   // A terminal going out into a window of its own shows its picture in the outline.
-  showOutline(drop?.rect ?? null, drop?.zone ?? ZONE.center, drop?.zone === ZONE.window && drop.target === dragged ? shot : null);
+  showOutline(drop?.rect ?? null, drop?.zone ?? ZONE.center, drop?.zone === ZONE.window && drop.target === dragged && !drop.inPlace ? shot : null);
 }
 
 /**
