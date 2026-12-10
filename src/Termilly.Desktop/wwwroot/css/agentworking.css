@@ -1,7 +1,8 @@
 /* Termilly's T: beside "is working" in the Termilly view (js/agentworking.js): its frames stacked, each shown in turn
    for its share of the round with no in-between, so the pixels stay on the grid. */
 /* In the line's own colour, so it follows the theme; a pixel up to sit level with the words. */
-.cv-glyph { display: inline-grid; flex: none; place-items: center; color: inherit; }
+/* The dot and the marks take the same 16px box, so the words after them start at the same place. */
+.cv-glyph { display: inline-grid; flex: none; place-items: center; width: 16px; height: 16px; color: inherit; }
 .cv-glyph svg { display: block; overflow: hidden; position: relative; top: -1px; }
 .cv-mark-frames rect { fill: currentColor; stroke: none; }
 .seg.pictures .cv-mark-frames { color: var(--accent); }

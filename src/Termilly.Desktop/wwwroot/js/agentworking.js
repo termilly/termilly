@@ -57,7 +57,7 @@ function markHtml({ seconds, cells }, now, at = '') {
  */
 export function workingGlyphHtml(kind, now = clockSeconds()) {
   const how = FRAMES[kind];
-  return how ? `<span class="cv-glyph" data-glyph="${kind}">${markHtml(how, now)}</span>` : '<i></i>';
+  return `<span class="cv-glyph" data-glyph="${how ? kind : agentWorking.dot}">${how ? markHtml(how, now) : '<i></i>'}</span>`;
 }
 
 /**

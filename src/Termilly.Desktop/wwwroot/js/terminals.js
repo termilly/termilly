@@ -41,7 +41,7 @@ import { wireScrollToEnd } from './scrolltoend.js';
 import { systemClipboard } from './sysclipboard.js';
 import { textOfBase64 } from './util.js';
 import { wireAgentColors } from './agentcolors.js';
-import { programReported, programLeft } from './agentstatus.js';
+import { programReported, programLeft, agentLeft } from './agentstatus.js';
 
 /**
  * A theme plugin's terminal colours (state.pluginThemes).
@@ -695,8 +695,8 @@ onHost(HOST.busy, m => {
   if (tab.start?.resumeSession && tab.start.done && agentOfProgram(interactiveBefore) && !agentOfProgram(tab.interactive)) {
     tab.start.resumeSession = null;
   }
-  // An agent that spoke for itself and is gone (Copilot says nothing as it exits; one that crashed can't).
-  if (!tab.busy && tab.agent && agentOfProgram(interactiveBefore) === tab.agent.kind && agentOfProgram(tab.interactive) !== tab.agent.kind) programLeft(tab);
+  // An agent whose program the host saw go (Copilot and Codex say nothing as they exit; one that crashed can't).
+  if (!tab.busy && tab.agent && agentOfProgram(interactiveBefore) === tab.agent.kind && agentOfProgram(tab.interactive) !== tab.agent.kind) agentLeft(tab);
   if (tab.busy !== before || tab.interactive !== interactiveBefore) activityChanged(tab, !before !== !tab.busy || !interactiveBefore !== !tab.interactive);
 });
 

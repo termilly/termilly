@@ -3,6 +3,7 @@
 // Run with: node --test tests/js/agentworking.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import './domstub.mjs';
 
 const js = '../../src/Termilly.Desktop/wwwroot/js';
@@ -14,9 +15,12 @@ const { agentWorking } = SETTING_VALUES;
 /** The frames of a mark, each as the set of cells it fills. @param {string} html */
 const framesOf = html => [...html.matchAll(/<g [^>]*>(.*?)<\/g>/g)].map(m => new Set([...m[1].matchAll(/x="(\d+)" y="(\d+)"/g)].map(c => `${c[1]},${c[2]}`)));
 
-test('the dot stays the pulsing dot it was', () => {
-  assert.equal(workingGlyphHtml(agentWorking.dot), '<i></i>');
-  assert.equal(workingGlyphHtml('anything else'), '<i></i>');
+test('the dot stays the pulsing dot it was, in the same box as the marks, so the words after start at the same place', () => {
+  const DOT = '<span class="cv-glyph" data-glyph="dot"><i></i></span>';
+  assert.equal(workingGlyphHtml(agentWorking.dot), DOT);
+  assert.equal(workingGlyphHtml('anything else'), DOT);
+  const css = fs.readFileSync(new URL('../../src/Termilly.Desktop/wwwroot/css/agentworking.css', import.meta.url), 'utf8');
+  assert.match(css, /\.cv-glyph \{ display: inline-grid; flex: none; place-items: center; width: 16px; height: 16px;/);
 });
 
 test('the blinking colon: four frames on the 16px grid, the T in each, the colon whole, bottom, whole, top', () => {

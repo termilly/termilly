@@ -76,8 +76,17 @@ export function programReported(tab, data) {
  * @param {Tab} tab
  */
 export function programLeft(tab) {
-  if (!speaksForItself(tab)) return;
-  recordReport(tab, { source: AGENT_SOURCE.program, state: AGENT_STATE.exited });
+  if (speaksForItself(tab)) agentLeft(tab);
+}
+
+/**
+ * The agent's program is gone, whoever reported it: Codex's hooks say nothing as it exits, and Claude Code's last one
+ * (SessionEnd) may not come, so without this its terminal would show it working on (the Termilly view's mark).
+ * @param {Tab} tab
+ */
+export function agentLeft(tab) {
+  if (!tab.agent) return;
+  recordReport(tab, { source: tab.agent.source, state: AGENT_STATE.exited });
   tab.agent = null;
   agentChanged(tab);
 }
