@@ -92,9 +92,6 @@ function gitHtml(tab) {
     + `<button class="sb-item sb-branch" data-sb="branch" title="${escapeHtml(`${repoTitle(repo)}\nClick to switch branches`)}">${ICONS.git}<span class="sb-branch-name">${escapeHtml(name)}</span>${repo.changed ? '<i class="sb-dirty"></i>' : ''}${CHEVRON_UP}</button>`;
 }
 
-/** Marks an agent's bar, which looks the same in the Termilly view and on the agent's own screen (css/statusbar.css). */
-export const AGENT_BAR = 'sb-agent';
-
 /** @param {Tab} tab */
 export function updateStatusBar(tab) {
   const bar = tab.view?.status;
@@ -102,7 +99,6 @@ export function updateStatusBar(tab) {
   bar.hidden = state.settings.terminal.statusBar === false || !!tab.virtual;
   if (bar.hidden) return;
   bar.dataset.state = barState(tab) ?? '';
-  bar.classList.toggle(AGENT_BAR, !!runningAgent(tab));
   setHtmlIfChanged(bar, `${agentHtml(tab)}<span class="sb-fill"></span>${changesHtml(tab)}${gitHtml(tab)}`);
 }
 
