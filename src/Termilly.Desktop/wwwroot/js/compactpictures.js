@@ -44,9 +44,11 @@ const NOT_REMOVED = 'The picture is still there. Open the terminal to remove it'
 
 /**
  * @typedef {{ el: HTMLElement, input: HTMLTextAreaElement, term: () => any, line: () => string | null,
- *   row: () => string | null, canSend: () => boolean, type: (data: string) => void, renumbers: () => boolean }} PictureHooks
+ *   row: () => string | null, lineShown: () => boolean, canSend: () => boolean, type: (data: string) => void,
+ *   renumbers: () => boolean }} PictureHooks
  *   el: the view; line: the agent's input line as the screen shows it; row: the same when it fits on one row, the
- *   only time its steps are known for a removal; canSend: whether the agent takes keys for its
+ *   only time its steps are known for a removal; lineShown: whether the agent shows its input line, empty or not (line
+ *   is null for an empty one too); canSend: whether the agent takes keys for its
  *   line now; type: sends keys to the agent; renumbers: whether it numbers its pictures again after a removal
  */
 
@@ -155,10 +157,11 @@ async function removePicture(h, picture) {
   showPictures(h.el, picturesOf(line));
   const before = picturesOf(line).length;
   h.type(keys);
-  // One fewer in a line still shown: a line cleared for a moment, as an agent redraws it, is no proof.
+  // One fewer in a line still shown, an empty one when it was the last: a line gone for a moment, as an agent redraws
+  // it, is no proof.
   const gone = await shows(h, () => {
     const now = h.line();
-    return now !== null && picturesOf(now).length === before - 1;
+    return (now !== null || h.lineShown()) && picturesOf(now ?? '').length === before - 1;
   }, REMOVE_WITHIN_MS);
   removing.delete(h.el);
   showPictures(h.el, picturesOf(h.line() ?? ''));

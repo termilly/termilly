@@ -36,7 +36,7 @@ import { COMPOSER_HTML, INPUT, SEND_BUTTON, VIEW_CHIP, showSendOrStop, stopsShow
 import { cardKey } from './compactcardkeys.js';
 import { wireViewMenu, setSelectAll } from './termclipboard.js';
 import { selectVisible, selectInSight, selectInView } from './termselect.js';
-import { liveRow, typedPrompt, inputLine, inputRow, suggestedPrompt, screenRows, rowsWithScrollback, drawerHolds, coverTerminal, NO_DRAWER } from './compactdrawer.js';
+import { liveRow, typedPrompt, inputLine, inputRow, inputShown, suggestedPrompt, screenRows, rowsWithScrollback, drawerHolds, coverTerminal, NO_DRAWER } from './compactdrawer.js';
 import { showPreview } from './compactpreview.js';
 import { followKeys, exactText, forgetDraft, addToDraft, goesAsPaste } from './compacttyped.js';
 
@@ -548,6 +548,7 @@ function wireBox(tab, el, input, sendNow) {
     term: () => tab.view?.term,
     line: () => (tab.view?.term ? inputLine(tab.view.term) : null),
     row: () => (tab.view?.term ? inputRow(tab.view.term) : null),
+    lineShown: () => !!tab.view?.term && inputShown(tab.view.term),
     // Not while it starts, asks or has left, nor while the box types a prompt into its line.
     canSend: () => canSend(tab) && !compactOf(tab).sendingNow,
     type: data => send(PAGE.input, { id: tab.id, data }),

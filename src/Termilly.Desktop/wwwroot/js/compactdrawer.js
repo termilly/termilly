@@ -186,6 +186,15 @@ export function typedPrompt(term, exact = screen => screen) {
 export const inputLine = term => readInput(term)?.screen ?? null;
 
 /**
+ * Whether the agent shows its input line now, empty or not (inputLine is null for an empty one too).
+ * @param {any} term xterm's Terminal
+ */
+export function inputShown(term) {
+  const area = inputArea(term);
+  return !!area && area.end >= term.buffer.active.cursorY;
+}
+
+/**
  * The input line as inputLine reads it, when it fits on one row: only then are its steps known for keys that delete or
  * move in it (pictureline.js), as where a wrapped one breaks (a space, a new line or none) is a guess.
  * @param {any} term xterm's Terminal
