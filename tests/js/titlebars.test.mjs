@@ -26,7 +26,8 @@ test('every title bar closes with the window\'s own cross', () => {
 });
 
 test('Snippets and Schedules add with a + button named in its tooltip, not words in the bar', () => {
-  assert.match(read('js/snippetswindow.js'), /class="pane-btn" data-sw="\$\{ACTION\.new\}" title="New snippet">\$\{ICONS\.plus\}/);
+  assert.match(read('js/snippetswindow.js'), /class="pane-btn" data-sw="\$\{ACTION\.new\}" title="New command">\$\{ICONS\.plus\}/);
+  assert.match(read('js/snippetswindow.js'), /\.title = kind === SNIPPET_KIND\.prompt \? 'New prompt' : 'New command'/, 'the Prompts tab names its own');
   assert.match(read('js/scheduleswindow.js'), /class="pane-btn" data-sch="\$\{ACTION\.add\}" title="New schedule">\$\{ICONS\.plus\}/);
 });
 

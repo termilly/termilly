@@ -10,6 +10,7 @@
 import { on, EVENTS } from './store.js';
 import { addInputHook, isTerminalReply } from './terminals.js';
 import { allSnippets, placeholders, runSnippetIn, scopeLabel } from './snippets.js';
+import { isPrompt } from './snippetkinds.js';
 import { escapeHtml } from './ui.js';
 import { find, XTERM_SCREEN } from './dom.js';
 import { SNIPPET_PREFIX, startsPrefix, hasPrefix, matchSnippets } from './snippetmatch.js';
@@ -60,7 +61,8 @@ const canStart = (tab, term) => (untouched.has(tab) || inputEmpty(tab)) && !!tab
   && term.buffer.active.type === NORMAL_BUFFER;
 
 /** The snippets that match what's typed after `snippet:`. */
-const matches = () => matchSnippets(allSnippets(/** @type {Tab} */ (held.tab)), held.text.slice(SNIPPET_PREFIX.length));
+// At a shell's prompt, commands only: a saved prompt is for an agent (snippetkinds.js).
+const matches = () => matchSnippets(allSnippets(/** @type {Tab} */ (held.tab)).filter(s => !isPrompt(s)), held.text.slice(SNIPPET_PREFIX.length));
 
 function clear() {
   held = { tab: null, term: null, text: '', index: 0 };

@@ -11,6 +11,7 @@ import { escapeHtml } from './ui.js';
 import { find } from './dom.js';
 import { AGENT_KIND } from './constants.js';
 import { INPUT } from './compactcomposer.js';
+import { SNIPPET_WORD, promptPicks, usePrompt, taskPicks, withTask } from './compactsnippets.js';
 
 /** The keys that go to the agent from an empty box, as its terminal would get them. */
 const PASS_KEYS = Object.freeze({ Escape: '\x1b', ArrowUp: '\x1b[A', ArrowDown: '\x1b[B', Enter: '\r' });
@@ -24,7 +25,7 @@ const FILE_WORD = /(^|\s)@(\S*)$/;
 /** A file search waits this long after the last key. */
 const FILE_DELAY_MS = 150;
 /** What the word at the caret is: a command, or a file. */
-const WORD = Object.freeze({ command: 'command', file: 'file' });
+const WORD = Object.freeze({ command: 'command', file: 'file', snippet: 'snippet', todo: 'todo' });
 /** The list's item the keys are on. */
 const ON = 'on';
 /** The list shows at most this many. */
@@ -53,7 +54,7 @@ const COMMANDS = Object.freeze({
 /**
  * @typedef {{ value: string, label: string, detail: string }} Pick
  * @typedef {{ tab: Tab, input: HTMLTextAreaElement, list: HTMLElement, picks: Pick[], at: number,
- *   word: { kind: string, start: number } | null, timer: number, asked: number }} InputState
+ *   word: { kind: string, start: number } | null, timer: number, asked: number, leftTodo: boolean }} InputState
  * @typedef {{ submit: () => void, passKey: (data: string) => void, agent: () => string | null, folder: () => string | null,
  *   cardKey: (e: KeyboardEvent) => boolean, suggestion: () => string | null, hasPictures: () => boolean }} InputHooks
  */
@@ -67,7 +68,7 @@ const COMMANDS = Object.freeze({
 export function wireInput(tab, el, hooks) {
   const input = /** @type {HTMLTextAreaElement} */ (find(el, INPUT));
   /** @type {InputState} */
-  const s = { tab, input, list: find(el, '.cv-picks'), picks: [], at: 0, word: null, timer: 0, asked: 0 };
+  const s = { tab, input, list: find(el, '.cv-picks'), picks: [], at: 0, word: null, timer: 0, asked: 0, leftTodo: false };
   input.addEventListener('keydown', e => onKey(s, e, hooks));
   input.addEventListener('input', () => findWord(s, hooks));
   // A click in the list moves the focus about (the pane gives its terminal the focus, which hands it back to the box):
@@ -127,8 +128,11 @@ function listKey(s, e) {
     s.at = (s.at + (e.key === 'ArrowDown' ? 1 : -1) + s.picks.length) % s.picks.length;
     draw(s);
   } else if ((e.key === 'Enter' && !e.shiftKey) || e.key === 'Tab') take(s, s.at);
-  else if (e.key === 'Escape') close(s);
-  else return false;
+  else if (e.key === 'Escape') {
+    // Esc on the task list leaves the {{todo}} as it is, and the list away until it's typed again.
+    s.leftTodo = s.word?.kind === WORD.todo;
+    close(s);
+  } else return false;
   return true;
 }
 
@@ -141,8 +145,15 @@ function findWord(s, hooks) {
   const before = s.input.value.slice(0, s.input.selectionStart ?? s.input.value.length);
   const command = COMMAND_WORD.exec(before);
   const file = FILE_WORD.exec(before);
+  const snippet = SNIPPET_WORD.exec(before);
+  const todo = taskPicks(s.input.value);
+  if (!todo.length) s.leftTodo = false;
+  const tasks = s.leftTodo ? [] : todo;
   clearTimeout(s.timer);
-  if (command) {
+  if (snippet) {
+    s.word = { kind: WORD.snippet, start: 0 };
+    show(s, promptPicks(s.tab, snippet[1]));
+  } else if (command) {
     s.word = { kind: WORD.command, start: 0 };
     const typed = `/${command[1]}`.toLowerCase();
     show(s, (COMMANDS[hooks.agent() ?? ''] ?? []).filter(([name]) => name.startsWith(typed)).map(([name, detail]) => ({ value: name, label: name, detail })));
@@ -152,6 +163,9 @@ function findWord(s, hooks) {
     s.asked++;
     show(s, []);
     s.timer = window.setTimeout(() => findFiles(s, /** @type {string} */ (hooks.folder()), file[2]), FILE_DELAY_MS);
+  } else if (tasks.length) {
+    s.word = { kind: WORD.todo, start: 0 };
+    show(s, tasks);
   } else close(s);
 }
 
@@ -195,6 +209,30 @@ function close(s) {
 }
 
 /**
+ * A saved prompt in place of "snippet:", or a task for the box's {{todo}}s, the caret where the prompt ends.
+ * @param {InputState} s
+ * @param {string} kind
+ * @param {string} id the prompt's, or the task's
+ * @param {string} after what's after the caret
+ */
+function takeWhole(s, kind, id, after) {
+  close(s);
+  if (kind === WORD.snippet) {
+    s.input.value = after;
+    s.input.setSelectionRange(0, 0);
+    s.input.dispatchEvent(new Event('input'));
+    usePrompt(s.tab, id);
+    return;
+  }
+  // The caret keeps its place counted from the end: filled-in values before it move it on, none after it.
+  const fromEnd = s.input.value.length - (s.input.selectionStart ?? s.input.value.length);
+  const text = withTask(s.input.value, id);
+  s.input.value = text;
+  s.input.setSelectionRange(Math.max(0, text.length - fromEnd), Math.max(0, text.length - fromEnd));
+  s.input.dispatchEvent(new Event('input'));
+}
+
+/**
  * Puts a pick in the box in place of the word it was for, with a space after it.
  * @param {InputState} s
  * @param {number} i
@@ -205,6 +243,10 @@ function take(s, i) {
   if (!pick || !word) return;
   const value = s.input.value;
   const caret = s.input.selectionStart ?? value.length;
+  if (word.kind === WORD.snippet || word.kind === WORD.todo) {
+    takeWhole(s, word.kind, pick.value, value.slice(caret));
+    return;
+  }
   const text = `${pick.value} `;
   s.input.value = value.slice(0, word.start) + text + value.slice(caret);
   s.input.setSelectionRange(word.start + text.length, word.start + text.length);

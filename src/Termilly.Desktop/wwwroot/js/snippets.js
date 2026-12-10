@@ -19,6 +19,12 @@ import { showToast } from './toasts.js';
 import {
   SOURCE, REPO_FILE, LAYOUT_FILE, repoAt, repoOfTab, repoSnippets, loadRepo, saveRepo, folderOfTab,
 } from './reposnippets.js';
+import { isPrompt, fillsKnown, kindFields, kindOf, SNIPPET_KIND } from './snippetkinds.js';
+import { isTodo, knownIn, TODO } from './snippetknown.js';
+import { knownValues, valuesOfTask } from './snippetvalues.js';
+import { putPrompt, boxShows } from './agentbox.js';
+import { findTask } from './todo.js';
+import { taskChoices } from './snippettasks.js';
 
 /** @typedef {import('./reposnippets.js').ListedSnippet} Snippet */
 /** @typedef {import('./reposnippets.js').Repo} Repo */
@@ -35,12 +41,24 @@ export const IN_REPO = 'repo:';
 const TARGET = Object.freeze({ focused: 'focused', broadcast: 'broadcast', tagPrefix: 'tag:' });
 /** The editors' fields, by their name attribute (a saved snippet's properties, where it's kept, and git). */
 export const SNIPPET_FIELD = Object.freeze({
-  name: 'name', command: 'command', description: 'description', enter: 'enter', where: 'where', onlyMe: 'onlyMe',
+  name: 'name', command: 'command', description: 'description', enter: 'enter', where: 'where', onlyMe: 'onlyMe', kind: 'kind', fill: 'fill',
 });
 /** A snippet saved without a name is named after this many words of its command. */
 export const NAME_WORDS = 3;
 /** The button that runs a snippet (one that doesn't press Enter says "Type it"). */
 export const RUN_LABEL = 'Run';
+/** A prompt's button: it goes in the agent's input (and is sent at once when it says so). */
+export const PROMPT_LABEL = 'Put in the agent’s input';
+export const SEND_LABEL = 'Send';
+/** A prompt's "Press Enter after it". */
+export const SEND_NOW_LABEL = 'Send right away';
+/** How placeholders are written, under the editors' text. */
+export const VALUES_HINT = 'Write <code>{{name}}</code> for a value to ask for when it’s used, <code>{{name=default}}</code> with a default. Don’t put secrets in a snippet.';
+/** The editors' examples, and how tall their text box is. */
+export const COMMAND_EXAMPLE = 'kubectl logs -f {{pod}} -n {{namespace=default}}';
+export const PROMPT_EXAMPLE = 'Review the changes on {{branch}} against {{base=develop}}. List what you find, most serious first.';
+const COMMAND_ROWS = 3;
+export const PROMPT_ROWS = 8;
 /** What "Keep it in" calls this computer's snippets. */
 export const THIS_COMPUTER = 'This computer';
 
@@ -185,20 +203,41 @@ export function markUsed(id) {
  */
 export async function runSnippet(snippet, { tab = focusedTab(), where, enter } = {}) {
   if (enter === false) snippet = { ...snippet, enter: false };
-  const names = placeholders(snippet.command);
-  const options = targetOptions();
+  const prompt = isPrompt(snippet);
+  const all = placeholders(snippet.command);
+  const known = await knownValues(all, { fills: fillsKnown(snippet), prompt }, tab);
+  // In the Termilly view the task is picked in the box, at the caret (compactinput.js): {{todo}} stays for it.
+  const inBox = prompt && !!tab && fillsKnown(snippet) && boxShows(tab);
+  const leftForBox = inBox ? Object.fromEntries(all.filter(p => isTodo(p.name) && !Object.hasOwn(known.values, p.name)).map(p => [p.name, `{{${p.name}}}`])) : {};
+  const names = all.filter(p => !Object.hasOwn(known.values, p.name) && !Object.hasOwn(leftForBox, p.name));
+  // A prompt goes to the one agent it was asked for in; a command can go to the broadcast or a tag too.
+  const options = prompt ? [] : targetOptions();
   /** @type {Record<string, string>} */
-  let values = {};
+  let values = { ...leftForBox, ...known.values };
   if (names.length || (!where && options.length > 1)) {
-    const answer = await askValues(snippet, names, options);
+    const answer = await askValues(snippet, names, options, [], {}, known);
     if (!answer) return null;
-    values = answer.values;
+    values = { ...values, ...withTask(answer.values) };
     where = answer.where;
   }
   markUsed(snippet.id);
+  if (prompt) {
+    if (!tab || tab.exited) return null;
+    putPrompt(tab, fill(snippet.command, values), snippet.enter !== false);
+    return [tab];
+  }
   const sent = await sendSnippet(snippet, values, targetsFor(where ?? TARGET.focused, tab));
   if (sent?.length === 1) sent[0].view?.term.focus();
   return sent;
+}
+
+/**
+ * The run form's values with the task picked for {{todo}} (its id) turned into the task's values, its parts too.
+ * @param {Record<string, string>} values
+ */
+function withTask(values) {
+  const found = Object.hasOwn(values, TODO) ? findTask(values[TODO]) : null;
+  return found ? { ...values, ...valuesOfTask(found.task) } : values;
 }
 
 /**
@@ -221,14 +260,17 @@ export function scopeLabel(snippet) {
 
 /**
  * A field of the run form: a placeholder's value, or a task input's (a list to pick from, a password, what it asks).
+ * A value Termilly knows but couldn't read says why beside its name.
  * @param {Placeholder} p
  * @param {string | undefined} remembered
  * @param {TaskInput | undefined} input
  * @param {boolean} first
  * @param {boolean} [defaults] filled in with the default when there's no value (a schedule's aren't)
+ * @param {string} [why]
  */
-function valueField(p, remembered, input, first, defaults = true) {
-  const label = escapeHtml(input?.description || p.name);
+function valueField(p, remembered, input, first, defaults = true, why = '') {
+  if (p.name === TODO) return taskField(remembered, first, why);
+  const label = `${escapeHtml(input?.description || p.name)}${why ? ` <span class="snippet-why">${escapeHtml(why)}</span>` : ''}`;
   const value = remembered ?? (defaults ? input?.default ?? p.def : '');
   if (input?.options?.length) {
     return `<label class="dialog-field">${label}<select class="field" data-var="${escapeHtml(p.name)}">${input.options
@@ -239,23 +281,51 @@ function valueField(p, remembered, input, first, defaults = true) {
 }
 
 /**
+ * The run form's field for {{todo}} and its parts: the open tasks to pick from, the last one picked first.
+ * @param {string | undefined} remembered the id picked last time
+ * @param {boolean} first
+ * @param {string} why
+ */
+function taskField(remembered, first, why) {
+  const choices = taskChoices();
+  if (!choices.length) return `<p class="dialog-sub">No open To do tasks to pick for <code>{{${TODO}}}</code>.</p>`;
+  return `<label class="dialog-field">To do task${why ? ` <span class="snippet-why">${escapeHtml(why)}</span>` : ''}<select class="field" data-var="${TODO}" ${first ? 'autofocus' : ''}>${choices
+    .map(c => `<option value="${escapeHtml(c.id)}"${c.id === remembered ? ' selected' : ''}>${escapeHtml(c.label)}</option>`).join('')}</select></label>`;
+}
+
+/**
+ * The placeholders the run form asks for: the task's parts ({{todo.text}}, {{todo.id}}) as the one task they're all
+ * of, asked once.
+ * @param {Placeholder[]} names
+ */
+const formNames = names => {
+  const rest = names.filter(p => !isTodo(p.name));
+  return rest.length === names.length ? names : [...rest, { name: TODO, def: '' }];
+};
+
+/** What a prompt's run form says on its button: it's put in the agent's input, or sent. */
+const promptOk = (/** @type {SnippetSetting} */ s) => (s.enter === false ? PROMPT_LABEL : SEND_LABEL);
+
+/**
  * The run form: a field per placeholder (last values remembered, a password never) and where it goes.
  * @param {SnippetSetting} snippet
- * @param {Placeholder[]} names
+ * @param {Placeholder[]} asked
  * @param {string[][]} options
  * @param {TaskInput[]} [inputs] a task's inputs, by their id
  * @param {ValuesForm} [form] how a schedule asks instead of a run
+ * @param {import('./snippetvalues.js').Known} [known] the values Termilly filled in, and why it couldn't fill others
  * @returns {Promise<{ values: Record<string, string>, where: string } | null>}
  */
-export function askValues(snippet, names, options, inputs = [], { given, ok, required = false } = {}) {
+export function askValues(snippet, asked, options, inputs = [], { given, ok, required = false } = {}, known = { values: {}, why: {} }) {
+  const names = formNames(asked);
   /** @type {Record<string, string>} */
   const remembered = given ?? state.settings.data.snippetValues?.[snippet.id] ?? {};
   const inputOf = (/** @type {string} */ name) => inputs.find(i => i.id === name);
-  const okLabel = ok ?? (snippet.enter === false ? 'Type it' : RUN_LABEL);
+  const okLabel = ok ?? (isPrompt(snippet) ? promptOk(snippet) : snippet.enter === false ? 'Type it' : RUN_LABEL);
   return modal('snippet-run', `
     <h3>${escapeHtml(snippet.name)}</h3>
     <pre class="snippet-preview" data-preview></pre>
-    ${names.map((p, i) => valueField(p, ownValue(remembered, p.name), inputOf(p.name), i === 0, !required)).join('')}
+    ${names.map((p, i) => valueField(p, ownValue(remembered, p.name), inputOf(p.name), i === 0, !required, known.why[p.name])).join('')}
     ${options.length > 1 ? `<label class="dialog-field">Run in
       <select class="field" data-where>${options.map(([v, l]) => `<option value="${escapeHtml(v)}">${escapeHtml(l)}</option>`).join('')}</select></label>` : ''}
     <div class="dialog-actions">
@@ -267,7 +337,7 @@ export function askValues(snippet, names, options, inputs = [], { given, ok, req
     const okButton = /** @type {HTMLButtonElement} */ (find(dialog, '[data-ok]'));
     const blocked = () => required && unfilled(snippet.command, read()).length > 0;
     const preview = () => {
-      find(dialog, '[data-preview]').textContent = fill(snippet.command, read());
+      find(dialog, '[data-preview]').textContent = fill(snippet.command, { ...known.values, ...withTask(read()) });
       okButton.disabled = blocked();
     };
     dialog.addEventListener('input', preview);
@@ -319,20 +389,23 @@ export function whereHtml(where, repo) {
 }
 
 /**
- * The editor for a new snippet ("Save as snippet", a search with no match): name, command, description, Enter, and
- * where it's kept (this repository first, when the focused terminal is in one).
- * @param {{ command?: string, where?: Tab }} [options] where: the terminal it came from; the focused one when not given
+ * The editor for a new snippet ("Save as snippet", a search with no match): name, command (or prompt), description,
+ * Enter, and where it's kept (this repository first, when the focused terminal is in one).
+ * @param {{ command?: string, where?: Tab, kind?: string }} [options] where: the terminal it came from; the focused one
+ *   when not given. kind: a prompt's editor says Prompt and Send right away.
  */
-export function editSnippet({ command = '', where } = {}) {
+export function editSnippet({ command = '', where, kind = SNIPPET_KIND.command } = {}) {
   const repo = repoHere(where);
+  const prompt = kind === SNIPPET_KIND.prompt;
   return modal('snippet-edit', `
-    <h3>New snippet</h3>
-    <label class="dialog-field">Name<input class="field" name="name" placeholder="Tail pod logs" autofocus></label>
-    <label class="dialog-field">Command<textarea class="field snippet-command" name="command" rows="3" spellcheck="false" placeholder="kubectl logs -f {{pod}} -n {{namespace=default}}">${escapeHtml(command)}</textarea></label>
-    <p class="dialog-sub">Write <code>{{name}}</code> for a value to ask for when it runs, <code>{{name=default}}</code> with a default. Don’t put secrets in a snippet.</p>
+    <h3>${prompt ? 'New prompt' : 'New snippet'}</h3>
+    <input type="hidden" name="${SNIPPET_FIELD.kind}" value="${escapeHtml(kind)}"><input type="checkbox" name="${SNIPPET_FIELD.fill}" checked hidden>
+    <label class="dialog-field">Name<input class="field" name="name" placeholder="${prompt ? 'Review my changes' : 'Tail pod logs'}" autofocus></label>
+    <label class="dialog-field">${prompt ? 'Prompt' : 'Command'}<textarea class="field snippet-command" name="command" rows="${prompt ? PROMPT_ROWS : COMMAND_ROWS}" spellcheck="false" placeholder="${prompt ? PROMPT_EXAMPLE : COMMAND_EXAMPLE}">${escapeHtml(command)}</textarea></label>
+    <p class="dialog-sub">${VALUES_HINT}</p>
     <label class="dialog-field">Description<input class="field" name="description" placeholder="optional"></label>
     ${whereHtml(repo ? `${IN_REPO}${repo.root}` : SOURCE.global, repo)}
-    <label class="note-pin"><input type="checkbox" name="enter" checked> Press Enter after it</label>
+    <label class="note-pin"><input type="checkbox" name="enter" ${prompt ? '' : 'checked'}> ${prompt ? SEND_NOW_LABEL : 'Press Enter after it'}</label>
     <div class="dialog-actions">
       <span class="spacer"></span>
       <button class="btn" data-cancel>Cancel</button>
@@ -354,6 +427,18 @@ export function editSnippet({ command = '', where } = {}) {
 }
 
 /**
+ * The fill a snippet keeps: only when its text uses a value Termilly knows and the box says other than its kind does
+ * by itself (a prompt fills, a command asks), so a file gets no fill line it doesn't need.
+ * @param {string} command
+ * @param {boolean} prompt
+ * @param {boolean | undefined} checked "Fill in what Termilly knows"
+ */
+function fillToKeep(command, prompt, checked) {
+  const uses = knownIn(placeholders(command).map(p => p.name), { fills: true, prompt }).length > 0;
+  return uses && checked !== undefined && checked !== prompt ? checked : null;
+}
+
+/**
  * A snippet from an editor's fields (null without a command); the name falls back to the command's first words, and a
  * description left empty isn't kept.
  * @param {(name: string) => HTMLInputElement} field
@@ -363,9 +448,11 @@ export function editSnippet({ command = '', where } = {}) {
 export function readEditor(field, id) {
   const command = field(SNIPPET_FIELD.command).value.trim();
   if (!command) return null;
+  const kind = field(SNIPPET_FIELD.kind)?.value;
   return /** @type {SnippetSetting} */ ({
     id, name: field(SNIPPET_FIELD.name).value.trim() || command.split(/\s+/).slice(0, NAME_WORDS).join(' '),
     command, description: field(SNIPPET_FIELD.description).value.trim() || undefined, enter: field(SNIPPET_FIELD.enter).checked,
+    ...kindFields({ kind, fill: fillToKeep(command, kind === SNIPPET_KIND.prompt, field(SNIPPET_FIELD.fill)?.checked) }),
   });
 }
 
@@ -497,7 +584,7 @@ export const snippetCommands = () => allSnippets().map(s => ({
 }));
 
 /** The snippets for `termilly snippet list` and the MCP server. */
-export const listForApi = () => allSnippets().map(s => ({ name: s.name, command: s.command, description: s.description ?? null, variables: placeholders(s.command), scope: s.scope }));
+export const listForApi = () => allSnippets().map(s => ({ name: s.name, command: s.command, description: s.description ?? null, variables: placeholders(s.command), scope: s.scope, kind: kindOf(s) }));
 
 /**
  * Runs a snippet by name in a terminal for the API; every placeholder needs a value or a default.

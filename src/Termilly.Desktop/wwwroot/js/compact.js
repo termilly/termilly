@@ -40,6 +40,7 @@ import { selectVisible, selectInSight, selectInView } from './termselect.js';
 import { liveRow, typedPrompt, inputLine, inputRow, inputShown, suggestedPrompt, screenRows, rowsWithScrollback, drawerHolds, coverTerminal, NO_DRAWER } from './compactdrawer.js';
 import { showPreview } from './compactpreview.js';
 import { followKeys, exactText, forgetDraft, addToDraft, goesAsPaste } from './compacttyped.js';
+import { setPromptBox, PASTE_START, PASTE_END } from './agentbox.js';
 
 /** @typedef {import('./compactlines.js').CompactLine} CompactLine */
 
@@ -103,9 +104,6 @@ const FOLLOW_SLACK_PX = 40;
 /** The view's text size and font (js/agentfont.js; app.css sizes the rest from it). */
 const TEXT_SIZE = '--cv-size';
 const TEXT_FONT = '--cv-font';
-/** Bracketed paste: a text of several lines goes in as one, so its newlines don't send it line by line. */
-const PASTE_START = '\x1b[200~';
-const PASTE_END = '\x1b[201~';
 
 const VIEW_HTML = `
   <div class="cv-feed-wrap"><div class="cv-feed" tabindex="-1"></div></div>
@@ -599,6 +597,30 @@ const isFollowing = feed => feed.scrollHeight - feed.scrollTop - feed.clientHeig
 function focusInput(tab) {
   /** @type {HTMLTextAreaElement | null | undefined} */ (compactOf(tab).el?.querySelector(INPUT))?.focus();
 }
+
+/**
+ * Puts a saved prompt in the prompt box (snippets, through agentbox.js), at the caret in place of what's selected, the
+ * caret after it; with `sendNow`, sends the box too. False when the view doesn't show in that terminal.
+ * @param {Tab} tab
+ * @param {string} text
+ * @param {boolean} sendNow
+ */
+function putInBox(tab, text, sendNow) {
+  const el = compactOf(tab).el;
+  if (!isCompact(tab) || !el) return false;
+  const input = /** @type {HTMLTextAreaElement} */ (find(el, INPUT));
+  const start = input.selectionStart ?? input.value.length, end = input.selectionEnd ?? start;
+  input.value = input.value.slice(0, start) + text + input.value.slice(end);
+  input.setSelectionRange(start + text.length, start + text.length);
+  input.dispatchEvent(new Event('input')); // the box fits its text, and Send shows
+  focusInput(tab);
+  if (sendNow) {
+    submit(tab, input);
+    showSendOrStopFollowing(tab, el);
+  }
+  return true;
+}
+setPromptBox({ shows: tab => isCompact(tab) && !!compactOf(tab).el, put: putInBox });
 
 /**
  * Whether the agent waits on a question of its own (a permission, a choice): what's typed would answer it, so the

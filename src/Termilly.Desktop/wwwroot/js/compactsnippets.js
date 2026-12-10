@@ -1,0 +1,56 @@
+// @ts-check
+// What the Termilly view's box offers besides commands and files (js/compactinput.js): its saved prompts after
+// "snippet:", and, while a prompt put in it still has a {{todo}}, the To do tasks to fill it with.
+
+import { allSnippets, runSnippet } from './snippets.js';
+import { isPrompt } from './snippetkinds.js';
+import { SNIPPET_PREFIX, matchSnippets } from './snippetmatch.js';
+import { hasTodo, fillTodo } from './snippetknown.js';
+import { valuesOfTask } from './snippetvalues.js';
+import { taskChoices } from './snippettasks.js';
+import { findTask } from './todo.js';
+
+/** "snippet:" and what's typed after it, as the box's whole text before the caret. */
+export const SNIPPET_WORD = new RegExp(`^${SNIPPET_PREFIX}(\\S*)$`, 'i');
+/** A pick's first line of a prompt is cut to this many characters. */
+const DETAIL_CHARS = 80;
+
+/**
+ * The prompts whose name matches what's typed after "snippet:", for the box's list.
+ * @param {Tab} tab
+ * @param {string} typed
+ * @returns {{ value: string, label: string, detail: string }[]}
+ */
+export function promptPicks(tab, typed) {
+  return matchSnippets(allSnippets(tab).filter(isPrompt), typed)
+    .map(s => ({ value: s.id, label: s.name, detail: s.description || s.command.split('\n')[0].slice(0, DETAIL_CHARS) }));
+}
+
+/**
+ * Puts a picked prompt in the box (its run form first when it asks for values); its {{todo}} stays for the task list.
+ * @param {Tab} tab
+ * @param {string} id
+ */
+export function usePrompt(tab, id) {
+  const snippet = allSnippets(tab).find(s => s.id === id);
+  if (snippet) runSnippet(snippet, { tab, enter: false });
+}
+
+/**
+ * The tasks to fill a {{todo}} with, while the box has one.
+ * @param {string} text the box's text
+ * @returns {{ value: string, label: string, detail: string }[]}
+ */
+export const taskPicks = text => (hasTodo(text)
+  ? taskChoices().map(c => ({ value: c.id, label: c.text, detail: [c.where, c.items].filter(Boolean).join(' · ') }))
+  : []);
+
+/**
+ * The box's text with its {{todo}}s filled in with a task's values; as it was when the task is gone.
+ * @param {string} text
+ * @param {string} id
+ */
+export function withTask(text, id) {
+  const found = findTask(id);
+  return found ? fillTodo(text, valuesOfTask(found.task)) : text;
+}

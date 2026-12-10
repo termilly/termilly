@@ -6,7 +6,8 @@
 // does), Alt+Enter types it without Enter, Ctrl+Enter runs it in a new terminal. With nothing matching, Enter saves
 // what was typed as a new snippet.
 
-import { state, on, emit, EVENTS } from './store.js';
+import { state, on, emit, runningAgent, EVENTS } from './store.js';
+import { kindFor, kindOf, isPrompt, SNIPPET_KIND } from './snippetkinds.js';
 import { focusedTab } from './panes.js';
 import { openPopover, closePopover, placeAgain, SIDE } from './popups.js';
 import { hereDoc } from './windows.js';
@@ -72,21 +73,27 @@ function byUse(rows) {
   return [...rows].sort((a, b) => (used[b.id] ?? 0) - (used[a.id] ?? 0));
 }
 
-/** The groups for the focused terminal: its repository's (when it's in one), this computer's, the repository's tasks. */
+/**
+ * The groups for the focused terminal: its repository's (when it's in one), this computer's, the repository's tasks.
+ * An agent's terminal is offered prompts, a shell's commands (snippetkinds.js).
+ */
 function groups() {
   if (pick.for) return pick.for.groups();
   const tab = focusedTab();
   const repo = repoOfTab(tab);
+  const kind = kindFor(tab ? runningAgent(tab) : null);
+  const prompts = kind === SNIPPET_KIND.prompt;
+  const ofKind = (/** @type {ListedSnippet[]} */ rows) => byUse(rows.filter(s => kindOf(s) === kind));
   /** @type {Group[]} */
   const list = [];
   if (repo) {
     list.push({
-      key: SOURCE.repo, title: 'This repo', file: REPO_FILE, rows: byUse([...repo.snippets, ...repo.shared]),
-      empty: `No snippets in this repo yet. New keeps them in <code>${REPO_FILE}</code>, shared with everyone who clones it.`,
+      key: SOURCE.repo, title: 'This repo', file: REPO_FILE, rows: ofKind([...repo.snippets, ...repo.shared]),
+      empty: `No ${prompts ? 'prompts' : 'snippets'} in this repo yet. New keeps them in <code>${REPO_FILE}</code>, shared with everyone who clones it.`,
     });
   }
-  list.push({ key: SOURCE.global, title: 'This computer', file: '', rows: byUse(globalSnippets()) });
-  if (repo?.tasks.length) list.push({ key: SOURCE.task, title: 'VS Code tasks', file: taskFiles(repo.allTasks), rows: byUse(repo.tasks) });
+  list.push({ key: SOURCE.global, title: 'This computer', file: '', rows: ofKind(globalSnippets()) });
+  if (repo?.tasks.length && !prompts) list.push({ key: SOURCE.task, title: 'VS Code tasks', file: taskFiles(repo.allTasks), rows: byUse(repo.tasks) });
   return list;
 }
 
@@ -109,7 +116,7 @@ function rowHtml(s, i, q) {
   return `<div class="sp-row${i === pick.cursor ? ' sel' : ''}" data-i="${i}" role="option" title="${escapeHtml(`${s.command}${s.description ? `\n${s.description}` : ''}`)}">
     <span class="sp-text"><span class="sp-name">${marked(s.name, q)}</span><code class="sp-cmd">${marked(s.command, q)}</code></span>
     ${meta ? `<span class="sp-meta">${escapeHtml(meta)}</span>` : ''}
-    ${pick.for ? '' : `<span class="sp-acts">${s.task || s.scope === SOURCE.shared ? '' : `<button data-sp="${ACT.edit}" title="Edit">${EDIT_ICON}</button>`}<button data-sp="${ACT.newTerminal}" title="Run in a new terminal (Ctrl+Enter)">${NEW_TERMINAL_ICON}</button></span>`}
+    ${pick.for ? '' : `<span class="sp-acts">${s.task || s.scope === SOURCE.shared ? '' : `<button data-sp="${ACT.edit}" title="Edit">${EDIT_ICON}</button>`}${isPrompt(s) ? '' : `<button data-sp="${ACT.newTerminal}" title="Run in a new terminal (Ctrl+Enter)">${NEW_TERMINAL_ICON}</button>`}</span>`}
   </div>`;
 }
 
@@ -205,7 +212,8 @@ input.addEventListener('keydown', e => {
     if (!pick.shown.length) {
       if (!q || pick.for) return;
       closePopover(pop);
-      setTimeout(() => editSnippet({ command: q }));
+      const tab = focusedTab();
+      setTimeout(() => editSnippet({ command: q, kind: kindFor(tab ? runningAgent(tab) : null) }));
       return;
     }
     run(pick.cursor, e.ctrlKey ? RUN_MODE.newTerminal : e.altKey ? RUN_MODE.typeOnly : RUN_MODE.focused);

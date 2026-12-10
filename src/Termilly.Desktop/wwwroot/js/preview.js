@@ -176,6 +176,8 @@ export const isPreviewOpen = () => !!view;
 /** Long lines wrap, or not: Settings › Change preview › Wrap long lines, which the Git window's diffs follow too. */
 export const toggleWrap = () => updateSettings(GROUPS.changes, { wrap: !settings().changes.wrap });
 export const previewTab = () => view?.tab ?? null;
+/** The file the preview shows now, by its path; null when it shows none. */
+export const previewedFile = () => view?.path ?? null;
 
 /** Puts the preview in the Git window (container), or, with null, closes it there when the window closes.
  * @param {HTMLElement | null} container

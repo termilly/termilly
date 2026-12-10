@@ -5,7 +5,9 @@
 // saved asks about them). A task, and a snippet the repository's .termilly.yml lists, are shown as they are: they're
 // changed in their file. It opens from the snippets list's New and Manage (js/snippetpick.js) and the palette.
 
-import { state, on, persist, EVENTS } from './store.js';
+import { state, on, persist, runningAgent, EVENTS } from './store.js';
+import { SNIPPET_KIND, kindOf, kindFor, fillsKnown, kindFields } from './snippetkinds.js';
+import { chipsHtml, fillHtml, usedHtml, fillableIn, insertName, CHIP, CHIPS_SLOT } from './snippetfields.js';
 import { onTitlePress, SET_HEAD } from './dragout.js';
 import { focusedTab, restoreFocus } from './panes.js';
 import { closeAll, dropdown } from './popups.js';
@@ -16,7 +18,8 @@ import { PAGE } from './protocol.js';
 import { send } from './host.js';
 import {
   placeholders, saveSnippet, newSnippetId, globalSnippets, repoHere, whereHtml, whereOf, readEditor,
-  SNIPPET_SCOPE, SNIPPET_FIELD, IN_REPO, RUN_LABEL, THIS_COMPUTER,
+  SNIPPET_SCOPE, SNIPPET_FIELD, IN_REPO, RUN_LABEL, THIS_COMPUTER, PROMPT_LABEL, SEND_LABEL, SEND_NOW_LABEL, VALUES_HINT,
+  COMMAND_EXAMPLE, PROMPT_EXAMPLE, PROMPT_ROWS,
 } from './snippets.js';
 import { REPO_FILE, LAYOUT_FILE, TASKS_FILE, taskFiles } from './reposnippets.js';
 import { runAny } from './taskrun.js';
@@ -29,7 +32,7 @@ import { detach, closeWindow, focusWindow, isDetached } from './windows.js';
 /**
  * A new snippet not saved yet, with where it's to be kept ('global', or IN_REPO and a repository's folder).
  * @typedef {{ id: string, name: string, command: string, description?: string | null, enter: boolean,
- *   where: string }} Draft
+ *   where: string, kind: string | null, fill: boolean | null }} Draft
  */
 
 /**
@@ -38,6 +41,11 @@ import { detach, closeWindow, focusWindow, isDetached } from './windows.js';
  * @typedef {{ s: ListedSnippet | Draft, where: string, isDraft?: boolean }} Entry
  */
 
+
+/** The tabs: commands and prompts, by their kind (data-kind). */
+const KIND_TABS = Object.freeze([[SNIPPET_KIND.command, 'Commands'], [SNIPPET_KIND.prompt, 'Prompts']]);
+/** A command's text box is this many rows tall. */
+const COMMAND_ROWS = 5;
 
 /** The window's buttons (their data-sw). */
 const ACTION = Object.freeze({
@@ -59,9 +67,9 @@ layer.innerHTML = `
     <div class="set-head">
       <span class="title-icon sw-icon"></span>
       <h2 id="sw-title">Snippets</h2>
-      <span class="cw-sub sw-count"></span>
+      <span class="set-tabs sw-tabs" role="tablist" aria-label="Kind"></span>
       <span class="spacer"></span>
-      <button class="pane-btn" data-sw="${ACTION.new}" title="New snippet">${ICONS.plus}</button>
+      <button class="pane-btn" data-sw="${ACTION.new}" title="New command">${ICONS.plus}</button>
       <button class="set-close" data-sw="${ACTION.close}" title="Close (Esc)">${ICONS.closeWindow}</button>
     </div>
     <div class="cw-main">
@@ -98,6 +106,8 @@ let draft = null; // a new snippet not saved yet: { id, name, command, descripti
 let shown = []; // the rows in the list's order (not those in a closed group)
 /** The groups closed by hand (their where); while searching, every group with a match is open. */
 const collapsed = new Set();
+/** The tab shown: commands or prompts. */
+let kind = /** @type {string} */ (SNIPPET_KIND.command);
 
 const isOpen = () => !layer.hidden || isDetached(WINDOW_KEY);
 
@@ -105,10 +115,10 @@ const isOpen = () => !layer.hidden || isDetached(WINDOW_KEY);
 const isFromFile = (/** @type {Entry} */ e) => e.where === SNIPPET_SCOPE.task || e.where === SNIPPET_SCOPE.shared;
 
 /**
- * Every snippet with where it's kept: the focused terminal's repository's, this computer's, then its tasks.
+ * Every snippet of both kinds with where it's kept: the focused terminal's repository's, this computer's, then its tasks.
  * @returns {Entry[]}
  */
-function everySnippet() {
+function bothKinds() {
   const repo = repoHere();
   return [
     ...(repo?.snippets ?? []).map(s => ({ s, where: whereOf(s) })),
@@ -116,6 +126,32 @@ function everySnippet() {
     ...globalSnippets().map(s => ({ s, where: SNIPPET_SCOPE.global })),
     ...(repo?.tasks ?? []).map(s => ({ s, where: SNIPPET_SCOPE.task })),
   ];
+}
+
+/** The snippets of the tab shown: its commands (tasks with them), or its prompts. */
+const everySnippet = () => bothKinds().filter(e => kindOf(e.s) === kind);
+
+/** The tabs, with how many of each kind there are. */
+function renderTabs() {
+  const all = bothKinds();
+  $('.sw-tabs').innerHTML = KIND_TABS.map(([k, label]) => `<button class="set-tab${k === kind ? ' on' : ''}" role="tab" aria-selected="${k === kind}" data-kind="${k}">${label}<b>${all.filter(e => kindOf(e.s) === k).length}</b></button>`).join('');
+  find(box, `[data-sw="${ACTION.new}"]`).title = kind === SNIPPET_KIND.prompt ? 'New prompt' : 'New command';
+  searchEl.placeholder = kind === SNIPPET_KIND.prompt ? 'Search prompts' : 'Search snippets and tasks';
+}
+
+/**
+ * Shows the other tab, once the snippet on screen is saved or let go; its first snippet.
+ * @param {string} next
+ */
+async function showKind(next) {
+  if (next === kind || !(await leave())) return;
+  kind = next;
+  draft = null;
+  selectedId = null;
+  renderTabs();
+  renderList();
+  select(shown[0]?.s.id ?? null);
+  if (!shown.length) renderEditor();
 }
 
 /**
@@ -162,8 +198,7 @@ function renderList() {
   const all = everySnippet();
   if (draft) all.unshift({ s: draft, where: draft.where, isDraft: true });
   const matching = all.filter(e => e.isDraft || !q || fuzzyMatch(q, `${e.s.name} ${e.s.command} ${e.s.description ?? ''}`));
-  const saved = all.filter(e => !e.isDraft && !isFromFile(e)).length;
-  $('.sw-count').textContent = `${saved} snippet${saved === 1 ? '' : 's'}`;
+  renderTabs();
   shown = [];
   let html = '';
   for (const [where, rows] of byGroup(matching)) {
@@ -172,9 +207,14 @@ function renderList() {
     if (open) html += rows.map(rowHtml).join('');
     if (open) shown.push(...rows);
   }
-  listEl.innerHTML = matching.length ? html : `<p class="set-desc sw-empty">${q ? 'No snippet matches.' : 'No snippets yet. Make one with New snippet, or use “Save the last command as a snippet” in a terminal’s menu.'}</p>`;
+  listEl.innerHTML = matching.length ? html : `<p class="set-desc sw-empty">${q ? 'Nothing matches.' : emptyText()}</p>`;
   listEl.querySelector('.sw-row.selected')?.scrollIntoView({ block: 'nearest' });
 }
+
+/** What the list says with nothing in the tab shown. */
+const emptyText = () => (kind === SNIPPET_KIND.prompt
+  ? 'No prompts yet. Make one with New prompt: it goes in an agent’s input, from the snippets list or snippet: in the Termilly view.'
+  : 'No snippets yet. Make one with New command, or use “Save the last command as a snippet” in a terminal’s menu.');
 
 /**
  * Opens a closed group, or closes an open one.
@@ -230,6 +270,33 @@ function fileEntryHtml(e) {
     </div>`;
 }
 
+/**
+ * The editor of a snippet saved here, or a new one: a prompt's with its tall box and the values Termilly fills in.
+ * @param {Entry} e
+ */
+function formHtml(e) {
+  const { s, where } = e;
+  const prompt = kindOf(s) === SNIPPET_KIND.prompt;
+  return `
+    <input type="hidden" name="${SNIPPET_FIELD.kind}" value="${kindOf(s)}">
+    <label class="dialog-field">Name<input class="field" name="name" value="${escapeHtml(s.name)}" placeholder="${prompt ? 'Review my changes' : 'Tail pod logs'}" spellcheck="false"></label>
+    <label class="dialog-field">${prompt ? 'Prompt' : 'Command'}<textarea class="field snippet-command${prompt ? ' sw-prompt' : ''}" name="command" rows="${prompt ? PROMPT_ROWS : COMMAND_ROWS}" spellcheck="false" placeholder="${escapeHtml(prompt ? PROMPT_EXAMPLE : COMMAND_EXAMPLE)}">${escapeHtml(s.command)}</textarea></label>
+    <div class="${CHIPS_SLOT}">${chipsHtml(prompt)}</div>
+    <p class="dialog-sub">${VALUES_HINT}</p>
+    <label class="dialog-field">Description<input class="field" name="description" value="${escapeHtml(s.description ?? '')}" placeholder="optional"></label>
+    ${whereHtml(where, repoHere())}
+    <label class="note-pin"><input type="checkbox" name="enter" ${s.enter === false ? '' : 'checked'}> ${prompt ? SEND_NOW_LABEL : 'Press Enter after it'}</label>
+    ${fillHtml(fillsKnown(s))}
+    <div class="sw-vars"></div>
+    <div class="dialog-actions">
+      <button class="btn" data-sw="${ACTION.delete}">${e.isDraft ? 'Discard' : 'Delete'}</button>
+      <button class="btn" data-sw="${ACTION.duplicate}"${e.isDraft ? ' hidden' : ''}>Duplicate</button>
+      <span class="spacer"></span>
+      <button class="btn" data-sw="${ACTION.save}" title="Save (Ctrl+S)">Save</button>
+      <button class="btn primary" data-sw="${ACTION.run}">${RUN_LABEL}</button>
+    </div>`;
+}
+
 function renderEditor() {
   const e = current();
   if (!e) {
@@ -240,22 +307,7 @@ function renderEditor() {
     editEl.innerHTML = fileEntryHtml(e);
     return;
   }
-  const { s, where } = e;
-  editEl.innerHTML = `
-    <label class="dialog-field">Name<input class="field" name="name" value="${escapeHtml(s.name)}" placeholder="Tail pod logs" spellcheck="false"></label>
-    <label class="dialog-field">Command<textarea class="field snippet-command" name="command" rows="5" spellcheck="false" placeholder="kubectl logs -f {{pod}} -n {{namespace=default}}">${escapeHtml(s.command)}</textarea></label>
-    <p class="dialog-sub">Write <code>{{name}}</code> for a value to ask for when it runs, <code>{{name=default}}</code> with a default. Don’t put secrets in a snippet.</p>
-    <label class="dialog-field">Description<input class="field" name="description" value="${escapeHtml(s.description ?? '')}" placeholder="optional"></label>
-    ${whereHtml(where, repoHere())}
-    <label class="note-pin"><input type="checkbox" name="enter" ${s.enter === false ? '' : 'checked'}> Press Enter after it</label>
-    <div class="sw-vars"></div>
-    <div class="dialog-actions">
-      <button class="btn" data-sw="${ACTION.delete}">${e.isDraft ? 'Discard' : 'Delete'}</button>
-      <button class="btn" data-sw="${ACTION.duplicate}"${e.isDraft ? ' hidden' : ''}>Duplicate</button>
-      <span class="spacer"></span>
-      <button class="btn" data-sw="${ACTION.save}" title="Save (Ctrl+S)">Save</button>
-      <button class="btn primary" data-sw="${ACTION.run}">${RUN_LABEL}</button>
-    </div>`;
+  editEl.innerHTML = formHtml(e);
   dropdown(/** @type {HTMLSelectElement} */ (editEl.querySelector(`select[name="${SNIPPET_FIELD.where}"]`)));
   renderState();
 }
@@ -274,6 +326,8 @@ function read() {
     enter: field(SNIPPET_FIELD.enter).checked,
     where: field(SNIPPET_FIELD.where).value,
     onlyMe: field(SNIPPET_FIELD.onlyMe)?.checked ?? false,
+    prompt: field(SNIPPET_FIELD.kind).value === SNIPPET_KIND.prompt,
+    fill: field(SNIPPET_FIELD.fill).checked,
   };
 }
 
@@ -284,23 +338,28 @@ function isDirty() {
   const now = read();
   if (e.isDraft) return !!(now.name || now.command || now.description);
   return now.name !== e.s.name || now.command !== e.s.command || (now.description ?? '') !== (e.s.description ?? '')
-    || now.enter !== (e.s.enter !== false) || now.where !== e.where || now.onlyMe !== (repoHere()?.onlyMe ?? false);
+    || now.enter !== (e.s.enter !== false) || now.where !== e.where || now.onlyMe !== (repoHere()?.onlyMe ?? false)
+    || (fillableIn(placeholders(now.command), now.prompt).length > 0 && now.fill !== fillsKnown(e.s));
 }
 
 /** The variables the command uses, "Only for me" only for a repository, and what Save and Run can do now. */
 function renderState() {
   if (!editEl.querySelector('[name="name"]')) return;
-  const { command, enter, where } = read();
+  const { command, enter, where, prompt, fill } = read();
   editEl.querySelector('[data-only-me]')?.toggleAttribute('hidden', !where.startsWith(IN_REPO));
   const vars = placeholders(command);
-  find(editEl, '.sw-vars').innerHTML = vars.length
-    ? `<span class="sw-vars-head">Variables used</span>${vars.map(v => `<code class="sw-var">${escapeHtml(v.name)}${v.def ? ` = ${escapeHtml(v.def)}` : ''}</code>`).join('')}` : '';
+  const fillable = fillableIn(vars, prompt);
+  find(editEl, '[data-fill-row]').hidden = !fillable.length;
+  find(editEl, '[data-fill-names]').textContent = fillable.join(', ');
+  find(editEl, '.sw-vars').innerHTML = usedHtml(vars, { fills: fill, prompt });
   const dirty = isDirty();
   /** @type {HTMLButtonElement} */ (editEl.querySelector(`[data-sw="${ACTION.save}"]`)).disabled = !dirty || !command;
   const run = /** @type {HTMLButtonElement} */ (editEl.querySelector(`[data-sw="${ACTION.run}"]`));
-  run.disabled = dirty || !command || !focusedTab();
-  run.title = dirty ? 'Save the changes first' : 'Run it in the focused terminal';
-  run.textContent = enter ? RUN_LABEL : 'Type it';
+  const tab = focusedTab();
+  const agent = !!tab && !!runningAgent(tab);
+  run.disabled = dirty || !command || !tab || (prompt && !agent);
+  run.title = dirty ? 'Save the changes first' : prompt && !agent ? 'The focused terminal runs no agent' : prompt ? 'Into the focused agent’s input' : 'Run it in the focused terminal';
+  run.textContent = prompt ? (enter ? SEND_LABEL : PROMPT_LABEL) : enter ? RUN_LABEL : 'Type it';
 }
 
 /** Saves what the editor holds; false when it can't (no command). The name falls back to the command's first words. */
@@ -387,7 +446,11 @@ async function go(id, { focusList = false } = {}) {
 async function newSnippet(from = {}) {
   if (!(await leave())) return;
   const repo = repoHere();
-  draft = { id: newSnippetId(), name: '', command: '', description: undefined, enter: true, where: repo ? `${IN_REPO}${repo.root}` : SNIPPET_SCOPE.global, ...from };
+  const prompt = kind === SNIPPET_KIND.prompt;
+  draft = {
+    id: newSnippetId(), name: '', command: '', description: undefined, enter: !prompt, where: repo ? `${IN_REPO}${repo.root}` : SNIPPET_SCOPE.global,
+    kind: prompt ? SNIPPET_KIND.prompt : null, fill: true, ...from,
+  };
   searchEl.value = '';
   selectedId = null;
   select(draft.id);
@@ -442,7 +505,7 @@ const fileOf = e => (e.where === SNIPPET_SCOPE.task ? /** @type {ListedSnippet} 
 function copyAsSnippet() {
   const e = current();
   if (!e) return;
-  newSnippet({ name: e.s.name, command: e.s.command, description: e.where === SNIPPET_SCOPE.task ? undefined : e.s.description });
+  newSnippet({ name: e.s.name, command: e.s.command, description: e.where === SNIPPET_SCOPE.task ? undefined : e.s.description, ...kindFields(e.s) });
 }
 
 // ---- Opening and closing ----
@@ -466,6 +529,7 @@ export function openSnippetsWindow({ id = null, create = false } = {}) {
   draft = null;
   selectedId = null;
   editEl.innerHTML = '';
+  kind = kindToOpen(id);
   renderList();
   if (create) newSnippet();
   else {
@@ -480,6 +544,17 @@ export function openSnippetsWindow({ id = null, create = false } = {}) {
     layer.style.visibility = '';
     focusOnOpen.focus();
   }
+}
+
+/**
+ * The tab the window opens on: the asked-for snippet's, else the focused terminal's (prompts for an agent's).
+ * @param {string | null} id
+ */
+function kindToOpen(id) {
+  const asked = id ? bothKinds().find(e => e.s.id === id) : null;
+  if (asked) return kindOf(asked.s);
+  const tab = focusedTab();
+  return kindFor(tab ? runningAgent(tab) : null);
 }
 
 /** What gets the keyboard once the window has opened in its own window. */
@@ -580,6 +655,10 @@ on(EVENTS.workspaces, () => { if (isOpen() && !saving) renderList(); });
 // ---- Mouse and keys ----
 
 box.addEventListener('click', e => {
+  const tab = /** @type {HTMLElement | null} */ (targetOf(e).closest('[data-kind]'));
+  if (tab) { showKind(/** @type {string} */ (tab.dataset.kind)); return; }
+  const chip = /** @type {HTMLElement | null} */ (targetOf(e).closest(`[${CHIP}]`));
+  if (chip) { insertName(/** @type {HTMLTextAreaElement} */ (editEl.querySelector(`[name="${SNIPPET_FIELD.command}"]`)), chip.getAttribute(CHIP) ?? ''); return; }
   const group = /** @type {HTMLElement | null} */ (targetOf(e).closest('.sw-group'));
   if (group) { toggleGroup(/** @type {string} */ (group.dataset.group)); return; }
   const row = /** @type {HTMLElement | null} */ (targetOf(e).closest('.sw-row'));

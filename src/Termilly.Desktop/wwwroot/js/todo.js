@@ -370,6 +370,12 @@ function allLists() {
 }
 
 /**
+ * Every task there is, with its list, list by list.
+ * @returns {{ ref: ListRef, task: TodoTask }[]}
+ */
+export const everyTask = () => allLists().flatMap(ref => tasksOf(ref).map(task => ({ ref, task })));
+
+/**
  * A task, wherever it is, and its list.
  * @param {string} id
  * @returns {{ ref: ListRef, task: TodoTask } | null}

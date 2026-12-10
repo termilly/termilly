@@ -8,6 +8,7 @@ import { state } from './store.js';
 import { focusedTab, newTab } from './panes.js';
 import { askValues, placeholders, fill, markUsed, sendSnippet, runSnippet } from './snippets.js';
 import { repoByRoot, folderOfTab } from './reposnippets.js';
+import { isPrompt } from './snippetkinds.js';
 
 /** @typedef {import('./reposnippets.js').ListedSnippet} ListedSnippet */
 /** @typedef {import('./reposnippets.js').RepoTask} RepoTask */
@@ -116,6 +117,8 @@ export function chainLines(chain, start, root) {
 export async function runAny(snippet, mode = RUN_MODE.focused) {
   if (snippet.task) return runTask(snippet, mode === RUN_MODE.focused ? RUN_MODE.newTerminal : mode);
   const tab = focusedTab();
+  // A prompt goes in the focused agent's input: a new terminal would run it as a command.
+  if (isPrompt(snippet)) return tab ? runSnippet(snippet, { tab, enter: mode !== RUN_MODE.typeOnly }) : null;
   if (mode !== RUN_MODE.newTerminal && tab) return runSnippet(snippet, { tab, enter: mode !== RUN_MODE.typeOnly });
   const values = await valuesFor(snippet);
   return values && openWith(snippet, values, { cwd: folderOfTab(tab) ?? snippet.root });
