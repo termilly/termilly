@@ -835,22 +835,54 @@ const flat = s => s.replace(/\s+/g, ' ').trim().toLowerCase();
  * @param {number} nth which of the lines starting so, oldest first (a prompt sent twice)
  */
 export function revealInView(tab, text, nth) {
+  const want = flat(text).slice(0, FIND_CHARS);
+  if (!want) return false;
+  return revealPicked(tab, lines => {
+    const hits = lines.filter(el => {
+      const shown = shownText(el);
+      return shown.startsWith(want) || (shown.length >= FIND_CHARS / 2 && want.startsWith(shown));
+    });
+    return hits[Math.min(nth, hits.length - 1)];
+  });
+}
+
+/**
+ * Scrolls the compact or minimal view to a line with these words anywhere in it and marks it for a moment (search's
+ * jump to what a terminal printed: the terminal it would scroll is hidden under the view). False when the terminal
+ * shows its own screen, or the view doesn't have the words (the minimal view leaves out tools and words on the way).
+ * @param {Tab} tab
+ * @param {string} text
+ * @param {number} fromNewest which of the lines with them, newest first
+ */
+export function revealTextInView(tab, text, fromNewest) {
+  const want = flat(text);
+  if (!want) return false;
+  return revealPicked(tab, lines => {
+    const hits = lines.filter(el => shownText(el).includes(want));
+    return hits[Math.max(0, hits.length - 1 - fromNewest)];
+  });
+}
+
+/** A line's words as the view's search reads them: a tool's or thought's whole text is in its title. @param {HTMLElement} el */
+const shownText = el => flat((el.matches(TITLED) ? el.title : el.textContent) ?? '');
+
+/**
+ * Scrolls the view to the line picked from its findable lines (in a folded chapter, opened first) and marks it.
+ * @param {Tab} tab
+ * @param {(lines: HTMLElement[]) => HTMLElement | undefined} pick
+ * @returns {boolean} false when the view isn't shown or none was picked
+ */
+function revealPicked(tab, pick) {
   const c = compactOf(tab);
   if (!isCompact(tab) || !c.el || c.el.hidden) return false;
   draw(tab);
-  const want = flat(text).slice(0, FIND_CHARS);
-  if (!want) return false;
-  const hits = [.../** @type {NodeListOf<HTMLElement>} */ (c.el.querySelectorAll(FINDABLE))].filter(el => {
-    const shown = flat((el.matches(TITLED) ? el.title : el.textContent) ?? '');
-    return shown.startsWith(want) || (shown.length >= FIND_CHARS / 2 && want.startsWith(shown));
-  });
-  const hit = hits[Math.min(nth, hits.length - 1)];
+  const hit = pick([.../** @type {NodeListOf<HTMLElement>} */ (c.el.querySelectorAll(FINDABLE))]);
   if (!hit) return false;
   // In a folded chapter: opened first, then found again in what's drawn.
   const folded = /** @type {HTMLElement | null | undefined} */ (hit.closest(FOLDED_STEPS)?.previousElementSibling);
   if (folded?.dataset.toggle) {
     (c.toggled ??= new Map()).set(folded.dataset.toggle, true);
-    return revealInView(tab, text, nth);
+    return revealPicked(tab, pick);
   }
   hit.scrollIntoView({ block: 'center' });
   mark(hit, FOUND_CLASS);

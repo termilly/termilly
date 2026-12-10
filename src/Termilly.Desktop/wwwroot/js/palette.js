@@ -21,6 +21,7 @@ import { byId, targetOf } from './dom.js';
 import { toggleWrap } from './preview.js';
 import { fileMatches, fileRowHtml, filePreviewHtml, openFile, stillLooking } from './palettefiles.js';
 import { systemClipboard } from './sysclipboard.js';
+import { revealTextInView } from './compact.js';
 
 /**
  * A closed terminal the host keeps (Host_history's entries), as panes.js recordHistory sent it.
@@ -839,18 +840,21 @@ function stepMatch(by) {
 }
 
 /**
- * Scrolls an open terminal to a matching line and selects the match in it.
+ * Scrolls an open terminal to a matching line and selects the match in it; an agent's terminal in the Termilly view
+ * has its view scrolled instead (the terminal is hidden under it), to the same match counted from the newest.
  * @param {Tab} tab
  * @param {Lines} lines
  * @param {number} line
  * @param {string} query
  */
 function showMatch(tab, lines, line, query) {
+  const text = parseQuery(query).text;
+  const low = text.toLowerCase();
+  if (revealTextInView(tab, text, lines.slice(line + 1).filter(l => l.toLowerCase().includes(low)).length)) return;
   const term = tab.view?.term;
   const row = lines.rows?.[line];
   if (!term || row === undefined) return;
   term.scrollToLine(Math.max(0, row - SCROLL_CONTEXT_ROWS));
-  const text = parseQuery(query).text;
   const col = text ? lines[line].toLowerCase().indexOf(text) : -1;
   if (col >= 0) term.select(col % term.cols, row + Math.floor(col / term.cols), text.length);
 }
