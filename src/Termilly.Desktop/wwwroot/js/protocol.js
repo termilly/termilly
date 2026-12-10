@@ -423,7 +423,7 @@ export const HOST = Object.freeze({
 /** @typedef {{ id: string, name: string, description: string|null, icon: string, source: string, tags: Array<string>, startCommand?: string|null, shellIcon?: string|null }} ProfileSummary */
 /** @typedef {{ version: string, date: string|null, notes: string|null, installable: boolean, endsShells: boolean, linux: boolean }} UpdateAvailable */
 /** @typedef {{ state: string, percent: number, message: string|null, command: string|null }} UpdateProgress */
-/** @typedef {{ name: string, command: string, description?: string|null, enter?: boolean|null }} RepoSnippet */
+/** @typedef {{ name: string, command: string, description?: string|null, enter?: boolean|null, kind?: string|null, fill?: boolean|null }} RepoSnippet */
 /** @typedef {{ label: string, command: string, cwd: string|null, env: Object<string, string>|null, group: string|null, isDefault: boolean, hidden: boolean, dependsOn: Array<string>, file: string }} RepoTask */
 /** @typedef {{ id: string, description: string|null, default: string|null, options: Array<string>|null, password: boolean, file: string }} TaskInput */
 /** @typedef {{ path: string, lines: number }} StartFile */

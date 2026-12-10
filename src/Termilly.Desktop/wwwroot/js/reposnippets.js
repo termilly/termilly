@@ -10,6 +10,7 @@ import { PAGE, HOST } from './protocol.js';
 import { request, onHost } from './host.js';
 import { state, emit, wsById, isRemote, EVENTS } from './store.js';
 import { remoteGit } from './remotehost.js';
+import { kindFields } from './snippetkinds.js';
 
 /** @typedef {import('./protocol.js').RepoSnippet} RepoSnippet */
 /** @typedef {import('./protocol.js').RepoTask} RepoTask */
@@ -90,7 +91,7 @@ function listed(source, root, list) {
   const seen = new Set();
   return list.map(s => ({
     id: idOf(source, root, s.name, seen), name: s.name, command: s.command, description: s.description ?? null,
-    enter: s.enter !== false, scope: source, root,
+    enter: s.enter !== false, ...kindFields(s), scope: source, root,
   }));
 }
 
@@ -111,7 +112,7 @@ function listedTasks(root, tasks, inputs) {
       return {
         // A tasks.json task keeps the id it always had (and so its uses); a workspace file's has the file in its source.
         id: idOf(own ? SOURCE.task : `${SOURCE.task}@${t.file}`, root, t.label, seen), name: t.label, command: t.command,
-        description: [group, own ? null : t.file].filter(Boolean).join(' · ') || null, enter: true, scope: SOURCE.task, root,
+        description: [group, own ? null : t.file].filter(Boolean).join(' · ') || null, enter: true, kind: null, fill: null, scope: SOURCE.task, root,
         task: t, inputs: inputs.filter(i => i.file === t.file),
       };
     });
@@ -199,14 +200,14 @@ export const repoSnippets = repo => (repo ? [...repo.snippets, ...repo.shared] :
 export async function saveRepo(root, list, onlyMe) {
   const repo = repos.get(root);
   if (repo) {
-    repo.snippets = listed(SOURCE.repo, root, list.map(s => ({ name: s.name, command: s.command, description: s.description ?? null, enter: s.enter })));
+    repo.snippets = listed(SOURCE.repo, root, list.map(s => ({ name: s.name, command: s.command, description: s.description ?? null, enter: s.enter, ...kindFields(s) })));
     repo.onlyMe = onlyMe;
     emit(EVENTS.snippets);
   }
   saves.pending.set(root, (saves.pending.get(root) ?? 0) + 1);
   const m = await request(PAGE.reposnippetsSave, {
     root, onlyMe,
-    snippets: list.map(s => ({ name: s.name, command: s.command, description: s.description || null, enter: s.enter === false ? false : null })),
+    snippets: list.map(s => ({ name: s.name, command: s.command, description: s.description || null, enter: s.enter === false ? false : null, ...kindFields(s) })),
   });
   const left = /** @type {number} */ (saves.pending.get(root)) - 1;
   if (left) saves.pending.set(root, left);

@@ -932,6 +932,12 @@ export const SETTING_VALUES = Object.freeze({
     default: 'custom',
     all: Object.freeze(['custom', 'powershell', 'cmd', 'bash', 'wsl', 'ssh']),
   }),
+  snippetKind: Object.freeze({
+    command: 'command',
+    prompt: 'prompt',
+    default: 'command',
+    all: Object.freeze(['command', 'prompt']),
+  }),
   changePlacement: Object.freeze({
     split: 'split',
     panel: 'panel',

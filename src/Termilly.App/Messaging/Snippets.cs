@@ -4,8 +4,12 @@ namespace Termilly.Desktop.Messaging;
 // .termilly/snippets.yml, the ones its .termilly.yml shares, and its VS Code tasks (.vscode/tasks.json and the
 // workspace files in its folder, *.code-workspace).
 
-/// <summary>A saved command as a repository keeps it: name and command, optionally a description and enter: false.</summary>
-internal sealed record RepoSnippet(string Name, string Command, string? Description = null, bool? Enter = null);
+/// <summary>
+/// A saved command or prompt as a repository keeps it: name and command, optionally a description, enter: false, its
+/// kind (SettingValues.SnippetKind's, none for a command) and fill (SnippetSetting's).
+/// </summary>
+internal sealed record RepoSnippet(string Name, string Command, string? Description = null, bool? Enter = null,
+    string? Kind = null, bool? Fill = null);
 
 /// <summary>
 /// A VS Code task, as Termilly runs it: its command with args (quoted), variables filled in and each ${input:id} as a

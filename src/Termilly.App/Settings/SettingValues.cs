@@ -392,4 +392,16 @@ internal static partial class SettingValues
         public static readonly IReadOnlyList<string> All =
             [ProfileIcons.Custom, ProfileIcons.PowerShell, ProfileIcons.Cmd, ProfileIcons.Bash, ProfileIcons.Wsl, ProfileIcons.Ssh];
     }
+
+    /// <summary>
+    /// What a snippet is (js/snippetkinds.js): a command, run at a shell's prompt, or a prompt, put in an agent's input.
+    /// A snippet without a kind is a command, as every snippet was before prompts.
+    /// </summary>
+    public static class SnippetKind
+    {
+        public const string Command = "command";
+        public const string Prompt = "prompt";
+        public const string Default = Command;
+        public static readonly IReadOnlyList<string> All = [Command, Prompt];
+    }
 }

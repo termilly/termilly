@@ -27,7 +27,7 @@ internal static class RepoSnippets
     private const string CommonDirFile = "commondir";
     /// <summary>The line in .git/info/exclude that keeps the folder out of git.</summary>
     private const string ExcludeLine = "/" + Folder + "/";
-    private const string Header = "# Snippets for this repository, shown by Termilly's snippets button. {{name}} asks for a value when it runs.\n";
+    private const string Header = "# Snippets for this repository, shown by Termilly's snippets button. {{name}} asks for a value when it runs;\n# kind: prompt makes one a prompt for an agent, and fill: true fills in what Termilly knows ({{repo}}, {{branch}}).\n";
 
     public static string SnippetsPath(string root) => Path.Combine(root, Folder, FileName);
     public static string TasksPath(string root) => Path.Combine(root, VsCodeTasks.Folder, VsCodeTasks.FileName);
@@ -112,7 +112,7 @@ internal static class RepoSnippets
         SetOnlyMe(root, onlyMe);
     }
 
-    /// <summary>The file's text: name and command first, a description, and enter only when it's false.</summary>
+    /// <summary>The file's text: name and command first, a description, enter only when it's false, a prompt's kind and fill when set.</summary>
     public static string ToYaml(IReadOnlyList<RepoSnippet> snippets)
     {
         var list = snippets.Select(s =>
@@ -125,6 +125,14 @@ internal static class RepoSnippets
             if (s.Enter == false)
             {
                 entry[WorkspaceLayout.Keys.Enter] = false;
+            }
+            if (s.Kind is { } kind && kind != SettingValues.SnippetKind.Default)
+            {
+                entry[WorkspaceLayout.Keys.Kind] = kind;
+            }
+            if (s.Fill is { } fill)
+            {
+                entry[WorkspaceLayout.Keys.Fill] = fill;
             }
             return entry;
         }).ToList();

@@ -48,13 +48,19 @@ internal sealed record CustomTheme(string Id, string Name, string Background, st
 /// <summary>One day in the agent cost ledger (js/cost.js): the total, and per workspace name.</summary>
 internal sealed record CostDay(double Total, IReadOnlyDictionary<string, double>? Ws = null);
 
-/// <summary>A saved command with {{placeholders}} (js/snippets.js); Enter pressed after it unless told not to.</summary>
+/// <summary>
+/// A saved command or prompt with {{placeholders}} (js/snippets.js); Enter pressed after it unless told not to. Kind is
+/// SettingValues.SnippetKind's (none: a command). Fill: whether the values Termilly knows ({{repo}}, {{branch}}) are
+/// filled in rather than asked for; none means a prompt's are and a command's aren't, as before there were any.
+/// </summary>
 internal sealed record SnippetSetting(
     string Id,
     string Name,
     string Command,
     string? Description = null,
-    bool Enter = true);
+    bool Enter = true,
+    string? Kind = null,
+    bool? Fill = null);
 
 /// <summary>
 /// An environment terminals can be on (js/environments.js): production, staging. A terminal is on it when tagged

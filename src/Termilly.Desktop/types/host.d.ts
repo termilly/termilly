@@ -406,13 +406,15 @@ interface CostDay {
   ws: Record<string, number> | null;
 }
 
-/** A saved command with {{placeholders}} (js/snippets.js); Enter pressed after it unless told not to. */
+/** A saved command or prompt with {{placeholders}} (js/snippets.js); Enter pressed after it unless told not to. Kind is SettingValues.SnippetKind's (none: a command). Fill: whether the values Termilly knows ({{repo}}, {{branch}}) are filled in rather than asked for; none means a prompt's are and a command's aren't, as before there were any. */
 interface SnippetSetting {
   id: string;
   name: string;
   command: string;
   description: string | null;
   enter: boolean;
+  kind: string | null;
+  fill: boolean | null;
 }
 
 /** An environment terminals can be on (js/environments.js): production, staging. A terminal is on it when tagged with its id, or its SSH host matches one of the glob patterns (*-prod*, 10.20.*). */

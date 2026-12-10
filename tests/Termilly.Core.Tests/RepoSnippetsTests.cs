@@ -66,6 +66,35 @@ public sealed class RepoSnippetsTests : IDisposable
     }
 
     [Fact]
+    public void A_prompt_keeps_its_kind_and_fill_and_a_command_writes_neither()
+    {
+        RepoSnippet[] snippets =
+        [
+            new("Build", "dotnet build"),
+            new("Review", "Review {{branch}} against {{base=develop}}.", Kind: SettingValues.SnippetKind.Prompt, Fill: true),
+            new("Ask", "Explain {{selection}}", Kind: SettingValues.SnippetKind.Prompt, Fill: false),
+        ];
+
+        RepoSnippets.Write(_repo, snippets, onlyMe: false);
+        var found = RepoSnippets.Read(null, _repo).Snippets;
+
+        Assert.Null(found[0].Kind);
+        Assert.Null(found[0].Fill);
+        Assert.Equal(SettingValues.SnippetKind.Prompt, found[1].Kind);
+        Assert.True(found[1].Fill);
+        Assert.False(found[2].Fill);
+        Assert.DoesNotContain("kind: command", File.ReadAllText(RepoSnippets.SnippetsPath(_repo)));
+    }
+
+    [Fact]
+    public void A_kind_Termilly_does_not_know_is_read_as_a_command()
+    {
+        var found = WorkspaceLayout.SnippetsOf("snippets:\n- name: X\n  command: x\n  kind: macro\n", []);
+
+        Assert.Null(Assert.Single(found).Kind);
+    }
+
+    [Fact]
     public void Only_for_me_puts_the_folder_in_git_exclude_and_takes_it_out_again()
     {
         Write(".git/info/exclude", "# git's own\nnode_modules/\n");
