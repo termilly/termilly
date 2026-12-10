@@ -4,6 +4,7 @@
 // own words when something failed.
 
 import { escapeHtml, ICONS } from './ui.js';
+import { onTitlePress } from './dragout.js';
 import { modal } from './dialogs.js';
 import { DIFF_SIDE, GITHUB_UNAVAILABLE } from './constants.js';
 import { byId, find, field, resizeByGrip } from './dom.js';
@@ -112,6 +113,7 @@ export const els = Object.freeze({
 });
 
 resizeByGrip(find(box, GRIP), els.sideEl, SIDE_MIN_PX, SIDE_MAX_PX);
+onTitlePress(/** @type {HTMLElement} */ (box.firstElementChild), box);
 
 /** The window of its own the Git window always opens in (over the main window where there can be none). */
 export const frame = ownWindow({

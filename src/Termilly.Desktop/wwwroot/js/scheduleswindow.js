@@ -4,6 +4,7 @@
 // window of its own where the system has them, as the Snippets window is.
 
 import { PAGE } from './protocol.js';
+import { onTitlePress, SET_HEAD } from './dragout.js';
 import { send } from './host.js';
 import { state, on, emit, persist, newId, unattendedAgents, EVENTS } from './store.js';
 import { restoreFocus, newTab } from './panes.js';
@@ -78,6 +79,7 @@ layer.innerHTML = `
   </div>`;
 document.body.append(layer);
 const box = find(layer, '.schedules-win');
+onTitlePress(find(box, SET_HEAD), box);
 const head = /** @type {HTMLElement} */ (box.firstElementChild);
 const searchEl = /** @type {HTMLInputElement} */ (find(box, '[data-sch-search]'));
 const listEl = find(box, '.sch-list');

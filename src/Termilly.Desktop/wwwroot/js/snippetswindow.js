@@ -6,6 +6,7 @@
 // changed in their file. It opens from the snippets list's New and Manage (js/snippetpick.js) and the palette.
 
 import { state, on, persist, EVENTS } from './store.js';
+import { onTitlePress, SET_HEAD } from './dragout.js';
 import { focusedTab, restoreFocus } from './panes.js';
 import { closeAll, dropdown } from './popups.js';
 import { escapeHtml, ICONS } from './ui.js';
@@ -84,7 +85,8 @@ const searchEl = /** @type {HTMLInputElement} */ ($('[data-sw-search]'));
 const listEl = $('.sw-list');
 const editEl = $('.sw-edit');
 /** Its header: its title bar in a window of its own, and what drags it out into one. */
-const head = $('.set-head');
+const head = $(SET_HEAD);
+onTitlePress(head, box);
 /** The title bar's button that opens the snippets list. */
 const openButton = byId(SNIPPETS_BUTTON);
 

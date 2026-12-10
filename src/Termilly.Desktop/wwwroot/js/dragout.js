@@ -31,3 +31,22 @@ export function takeFocus(panel) {
   if (!panel.hasAttribute(TABINDEX)) panel.setAttribute(TABINDEX, '-1');
   panel.focus({ preventScroll: true });
 }
+
+/** The title bar of the Snippets, Schedules and Git windows. */
+export const SET_HEAD = '.set-head';
+
+/** What in a title bar takes a press for itself. */
+const CONTROLS = 'button, input, select, textarea';
+
+/**
+ * Makes a press on a title bar light its window or panel (takeFocus), except on its buttons and fields: for the Snippets,
+ * Schedules and Git windows, which show over the page where there are no windows of their own (macOS).
+ * @param {HTMLElement} header
+ * @param {HTMLElement} box what lights
+ */
+export function onTitlePress(header, box) {
+  header.addEventListener('pointerdown', e => {
+    const target = /** @type {Element} */ (e.target);
+    if (e.button === 0 && !target.closest(CONTROLS)) takeFocus(box);
+  });
+}

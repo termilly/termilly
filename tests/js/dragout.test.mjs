@@ -47,3 +47,16 @@ test('a panel that has the keyboard already keeps it where it is', () => {
   takeFocus(panel);
   assert.equal(panel.focused, false);
 });
+
+const { onTitlePress } = await import('../../src/Termilly.Desktop/wwwroot/js/dragout.js');
+
+test('a press on a window\'s title bar shown over the page (macOS) lights it; on its buttons, the button keeps it', () => {
+  const listeners = {};
+  const header = { addEventListener: (type, fn) => { listeners[type] = fn; } };
+  const box = panelWith({});
+  onTitlePress(header, box);
+  listeners.pointerdown({ button: 0, target: { closest: () => ({}) } });
+  assert.equal(box.focused, false, 'a press on a button');
+  listeners.pointerdown({ button: 0, target: { closest: () => null } });
+  assert.equal(box.focused, true);
+});
