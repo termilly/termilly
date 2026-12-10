@@ -100,13 +100,25 @@ function picturesAlone(term) {
 /**
  * Whether a drawer open from a row still shows what the user works in: the cursor's row is in it, and it isn't all
  * blank. A prompt of the agent's own that closed (a rating it asked for, answered) moves its input line up out of the
- * drawer and leaves blank rows behind.
+ * drawer and leaves blank rows behind. Nor does it once the input line is empty again: a command of the agent's own
+ * run there (/model fable) ends with no turn that would close the drawer, and the prompt box would stay hidden.
  * @param {any} term xterm's Terminal
  * @param {number} row
  */
 export function drawerHolds(term, row) {
-  if (row < 0 || term.buffer.active.cursorY < row) return false;
+  if (row < 0 || term.buffer.active.cursorY < row || inputEmpty(term)) return false;
   return screenRows(term).slice(row).some(line => line.trim());
+}
+
+/**
+ * Whether the agent shows its input line with nothing typed in it (at most its own hint or suggestion, drawn dim),
+ * wherever the cursor is (Claude Code may park it on the footer below). Not known, so not empty, while its end
+ * doesn't show (the agent is half way through drawing it).
+ * @param {any} term xterm's Terminal
+ */
+function inputEmpty(term) {
+  const area = inputArea(term);
+  return !!area && area.end >= area.top && (area.dim || !area.lines.some(line => line));
 }
 
 /**

@@ -17,7 +17,7 @@ const { drawerHolds, liveRow, typedPrompt, suggestedPrompt, inputLine, inputRow,
  * @param {number} cursorY
  */
 const termOf = (rows, cursorY) => ({
-  buffer: { active: { baseY: 0, length: rows.length, cursorY, getLine: (/** @type {number} */ y) => ({ translateToString: () => rows[y] }) } },
+  buffer: { active: { baseY: 0, length: rows.length, cursorY, getLine: (/** @type {number} */ y) => ({ translateToString: () => rows[y], getCell: () => ({ isDim: () => false }) }) } },
 });
 
 const RULE = '─'.repeat(40);
@@ -35,6 +35,16 @@ test('a rating prompt answered: the input line moved up out of the drawer, which
 test('only blank rows left in the drawer close it, wherever the cursor is', () => {
   const term = termOf(['● Done.', RULE, '> ', RULE, '', '', ''], 6);
   assert.equal(drawerHolds(term, 4), false);
+});
+
+test('a command of its own run from the drawer (/model fable): the input line is empty again, which closes it', () => {
+  const rows = ['> /model fable', '  ⎿  Set model to Fable 5.2', '', RULE, '> ', RULE, '  ctx 0%', '  ⏵⏵ auto mode on'];
+  assert.equal(drawerHolds(termOf(rows, 4), 0), false);
+  assert.equal(drawerHolds(termOf(rows, 7), 0), false, 'with the cursor parked on the footer too');
+});
+
+test("an input line whose end isn't drawn yet isn't known to be empty: the drawer stays", () => {
+  assert.equal(drawerHolds(termOf(['', '> first line', '  second line'], 2), 0), true);
 });
 
 test('no drawer row: nothing to hold', () => {
@@ -69,7 +79,12 @@ const typedTerm = (rows, cursorY, cursorX, dimRow = -1) => {
   return term;
 };
 
-const CLAUDE_FOOTER = ['  Opus 5.5', '  ⏵⏵ auto mode on (shift+tab to cycle)'];
+test("the agent's hint in an empty input line doesn't keep the drawer", () => {
+  const term = typedTerm(['● Done.', '', RULE, '> Try "fix the tests"', RULE, '  ? for shortcuts'], 3, 2, 3);
+  assert.equal(drawerHolds(term, 2), false);
+});
+
+const CLAUDE_FOOTER =['  Opus 5.5', '  ⏵⏵ auto mode on (shift+tab to cycle)'];
 const CODEX_FOOTER = ['', '  GPT-6.2-Sol default · /tmp', '  ← for agents · ? for shortcuts'];
 
 test("Claude Code's unsent prompt: wrapped rows run on, a new line stays one, and its keys clear it", () => {
