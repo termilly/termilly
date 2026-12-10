@@ -271,7 +271,7 @@ const gotoHtml = place => `<span class="cv-gotos">`
  */
 function lineHtml(line, turn, links, how, place) {
   switch (line.kind) {
-    case COMPACT_KIND.prompt: return `<div class="cv-prompt">${linkedHtml(line.text, links.paths(line), { plainClick: links.plainClick })}${timeHtml(line)}${gotoHtml(place)}</div>${cutHtml(line)}`;
+    case COMPACT_KIND.prompt: return `<div class="cv-prompt">${linkedHtml(line.text, links.paths(line), { plainClick: links.plainClick })}<span class="cv-meta">${timeHtml(line)}${gotoHtml(place)}</span></div>${cutHtml(line)}`;
     case COMPACT_KIND.reply: return `<div class="cv-reply">${wordsHtml(line.text, links.paths(line), links.plainClick)}${timeHtml(line)}</div>${cutHtml(line)}`;
     case COMPACT_KIND.thinking: return `<div class="cv-thinking" title="${escapeHtml(line.text)}">${escapeHtml(line.text.split('\n')[0])}</div>`;
     case COMPACT_KIND.tool: return toolHtml(line, links, how);

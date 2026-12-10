@@ -10,8 +10,10 @@ globalThis.document = /** @type {any} */ ({ documentElement: { dataset: {} }, ad
 globalThis.localStorage = /** @type {any} */ ({ getItem: () => null, setItem() {} });
 globalThis.addEventListener = () => {};
 const { foldLines, turnChanges, wordsHtml, linesHtml: drawLines } = await import('../../src/Termilly.Desktop/wwwroot/js/compactlines.js');
-/** The lines without each prompt's buttons to the prompts around it, which only their own test looks at. */
-const linesHtml = (/** @type {Parameters<typeof drawLines>} */ ...args) => drawLines(...args).replace(/<span class="cv-gotos">.*?<\/span>/g, '');
+/** The lines without each prompt's buttons to the prompts around it and the span holding them with its time, which
+ * only their own tests look at. */
+const linesHtml = (/** @type {Parameters<typeof drawLines>} */ ...args) => drawLines(...args)
+  .replace(/<span class="cv-gotos">.*?<\/span>/g, '').replace(/<span class="cv-meta">(.*?)<\/span>/g, '$1');
 
 const tool = (key, verb, text, detail, extra = {}) => ({ key, kind: 'tool', verb, text, detail, failed: false, done: true, ...extra });
 
@@ -180,6 +182,12 @@ test('each prompt has buttons to the prompt before and after it; the first has n
   const html = drawLines([prompt('a', 'One'), tool('1', 'Read', 'a.cs', '2 lines'), prompt('b', 'Two'), prompt('c', 'Three')]);
   const buttons = [...html.matchAll(/<button class="cv-goto" data-goto="(-1|1)"[^>]*?( disabled)?>/g)].map(m => `${m[1]}${m[2] ? ' off' : ''}`);
   assert.deepEqual(buttons, ['-1 off', '1', '-1', '1', '-1', '1 off']);
+});
+
+test('a prompt\'s time and its arrows sit together after its words, so a style can move them out of the prompt\'s box', () => {
+  const at = Date.UTC(2026, 11, 10, 0, 23, 14);
+  const html = drawLines([{ key: 'p', kind: 'prompt', text: 'Go', failed: false, done: true, at }]);
+  assert.match(html, /^<div class="cv-prompt">Go<span class="cv-meta"><time class="cv-time" [^>]*><\/time><span class="cv-gotos">.*<\/span><\/span><\/div>$/);
 });
 
 test('a footer\'s changed files are a button to them; a turn that changed nothing has none', () => {

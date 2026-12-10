@@ -20,6 +20,8 @@
 .cv-prompt.cv-reached { animation: cv-reached 1.4s ease-out; }
 @keyframes cv-reached { 0%, 35% { color: var(--accent); text-shadow: 0 0 10px var(--accent-soft); } 100% { text-shadow: none; } }
 @media (prefers-reduced-motion: reduce) { .cv-prompt.cv-reached { animation-duration: .01s; } }
+/* A prompt's time and arrows: laid out as if loose in the prompt, except where a style moves them (Small terminals). */
+.cv-meta { display: contents; }
 .cv-time { margin-left: 1ch; color: var(--faint); font-weight: 400; font-variant-numeric: tabular-nums; white-space: nowrap; -webkit-user-select: none; user-select: none; }
 .cv-time::before { font-size: .85em; content: attr(data-time); }
 /* A prompt's buttons to the prompts before and after it, while it's hovered or one has the keyboard; its words keep
@@ -64,7 +66,7 @@
 [data-style="margin"] .cv-time { position: absolute; left: calc(-1 * (var(--cv-verb) + var(--cv-gap))); width: var(--cv-verb); margin: 0; text-align: right; }
 [data-style="margin"] .cv-prompt .cv-time { top: 1.5em; }
 [data-style="margin"] .cv-reply .cv-time { top: 0; }
-[data-style="margin"] .cv-prompt:has(> .cv-time) { min-height: 3em; }
+[data-style="margin"] .cv-prompt:has(> .cv-meta > .cv-time) { min-height: 3em; }
 [data-style="margin"] .cv-tool { grid-template-columns: var(--cv-verb) minmax(0, 1fr) auto; column-gap: var(--cv-gap); margin-left: calc(-1 * (var(--cv-verb) + var(--cv-gap))); }
 [data-style="margin"] .cv-dot { display: none; }
 [data-style="margin"] .cv-verb { color: var(--faint); text-align: right; }
@@ -103,9 +105,13 @@
 /* ---- Small terminals: each command in a terminal of its own, with its title bar; your prompt on the right ---- */
 [data-style="terminals"] .cv-prompt { width: fit-content; max-width: 78%; margin: 18px 0 12px auto; padding: 7px 11px; border: 1px solid var(--border-strong); border-radius: 8px; background: var(--raised); }
 [data-style="terminals"] .cv-prompt:first-child { margin-top: 2px; }
-/* Inside the bubble's right end, so a narrow pane can't push them out of sight. */
-[data-style="terminals"] .cv-prompt { padding-right: calc(8px + 3.2em); }
-[data-style="terminals"] .cv-gotos { top: 4px; right: 4px; background: none; }
+/* The box holds only your words, padded evenly. Its time sits under its right end, the arrows before the time on
+   hover; the meta's top padding bridges the gap, so the pointer keeps the arrows on its way down to them. */
+[data-style="terminals"] .cv-prompt { margin-bottom: calc(10px + 1.5em); padding-right: 11px; }
+[data-style="terminals"] .cv-meta { position: absolute; top: calc(100% + 1px); right: 2px; display: flex; flex-direction: row-reverse; gap: 4px; align-items: center; padding-top: 2px; font-weight: 400; white-space: nowrap; }
+[data-style="terminals"] .cv-meta .cv-time { margin: 0; }
+[data-style="terminals"] .cv-gotos { position: static; background: none; }
+[data-style="terminals"] .cv-goto { width: 1.4em; height: 1.4em; }
 [data-style="terminals"] .cv-tool { grid-template-columns: 7px auto minmax(0, 1fr) auto; column-gap: 10px; padding: 0 10px; }
 [data-style="terminals"] .cv-dot { align-self: start; margin-top: calc(0.75em - 3px); width: 7px; height: 7px; }
 [data-style="terminals"] .cv-step:has(> .cv-tool[data-toggle]) { margin: 8px 0; overflow: hidden; border: 1px solid var(--border-strong); border-radius: 7px; }
