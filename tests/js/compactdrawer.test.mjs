@@ -240,9 +240,11 @@ test('a panel whose rule scrolled just above the screen opens the drawer on the 
   assert.deepEqual(liveRow(/** @type {any} */ ({ view: { term }, agent: { state: 'idle', kind: 'claude', source: 'hooks' } })), { row: 0, menu: true });
 });
 
-test("Codex drawing a menu a row at a time: its pointer on the first choice isn't its input line, though it starts with the same mark", () => {
+test("Codex drawing a menu a row at a time: its pointer on the first choice, whole or cut off, isn't its input line, though it starts with the same mark", () => {
   assert.equal(isMenuPointer('› 1. Review hooks'), true);
   assert.equal(isMenuPointer('  › 2. Trust all and continue'), true);
   assert.equal(isMenuPointer('› Explain this codebase'), false);
-  assert.equal(isMenuPointer('›'), false);
+  assert.equal(isMenuPointer('›'), true, 'drawn up to its mark');
+  assert.equal(isMenuPointer('› 1.'), true, 'drawn up to its number');
+  assert.equal(isMenuPointer('› 12 files changed'), false);
 });

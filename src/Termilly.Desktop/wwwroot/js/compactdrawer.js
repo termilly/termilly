@@ -16,12 +16,15 @@ const PICTURE_START = /^\[Image #\d+\]/;
 /** What starts an agent's input line (Claude Code's ">", Codex's "›"), and what may stand before it. */
 const INPUT_MARK = /^\s*[>›❯]\s*/;
 
-/** A menu's pointer on a numbered choice ("› 1. Review hooks"): starts with the input line's mark, but isn't it. */
-const MENU_POINTER = /^\s*[>›❯]\s*\d+\.\s/;
+/**
+ * A menu's pointer on a numbered choice ("› 1. Review hooks"), or as much of one as is drawn yet ("›", "› 1."): starts
+ * with the input line's mark, but isn't it. Codex's empty input line shows a hint after its mark, so a bare mark isn't it.
+ */
+const MENU_POINTER = /^\s*[>›❯]\s*(\d+(\.(\s|$)|$)|$)/;
 
 /**
- * Whether a row is a menu's pointer on one of its choices. Codex draws a menu a row at a time, so its first choice may
- * show alone for a moment, before there's enough of it to read as a menu.
+ * Whether a row is, or may be becoming, a menu's pointer on one of its choices. Codex draws a menu a row at a time, so
+ * its first choice may show alone, or cut off, before there's enough of it to read as a menu.
  * @param {string} row
  */
 export const isMenuPointer = row => MENU_POINTER.test(row);
