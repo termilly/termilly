@@ -62,9 +62,10 @@ test('a press on a window\'s title bar shown over the page (macOS) lights it; on
   assert.equal(box.focused, true);
 });
 
-test('going out, the whole terminal or panel lights where it was, with no small window drawn', () => {
+test('going out, the outline is the window it opens in: its size, where it opens, with no small preview', () => {
   const panes = fs.readFileSync(new URL('../../src/Termilly.Desktop/wwwroot/js/panes.js', import.meta.url), 'utf8');
-  assert.match(panes, /movedOut\(from, x - e\.clientX, y - e\.clientY\)\) drop = \{ target: tab, zone: ZONE\.window, rect: from, inPlace: true \};/);
+  assert.match(panes, /movedOut\(from, x - e\.clientX, y - e\.clientY\)\) drop = \{ target: tab, zone: ZONE\.window, rect: openingAt\(from, x, y\), inPlace: true \};/);
   assert.match(panes, /drop\.target === dragged && !drop\.inPlace \? shot : null/);
-  assert.match(panes, /else showOutline\(out \? from : null, ZONE\.window\);/);
+  assert.match(panes, /else showOutline\(out && last \? openingAt\(from, last\.x, last\.y\) : null, ZONE\.window\);/);
+  assert.match(panes, /const at = followsPicture \? \{ x: x - grip\.x, y: y - grip\.y \} : \{ x: x - OFFSET_PX, y: y - OFFSET_PX \};/);
 });

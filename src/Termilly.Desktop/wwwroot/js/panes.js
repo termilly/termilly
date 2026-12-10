@@ -1613,7 +1613,7 @@ function trackDrag(tab, header, e) {
       // Out of the main window (its picture follows the pointer there): let go, it opens in a window of its own.
       outside = followsPicture && outOfWindow(x, y);
       drop = outside ? null : findDropTarget(tab, x, y);
-      if (!outside && !drop && !tab.detached && movedOut(from, x - e.clientX, y - e.clientY)) drop = { target: tab, zone: ZONE.window, rect: from, inPlace: true };
+      if (!outside && !drop && !tab.detached && movedOut(from, x - e.clientX, y - e.clientY)) drop = { target: tab, zone: ZONE.window, rect: openingAt(from, x, y), inPlace: true };
       showDrop(drop);
     },
     end: (commit, screen) => {
@@ -1760,17 +1760,17 @@ function trackPanelDrag(header, panel, drag, e) {
   let live = false;
   /** @type {DockSpot | null} */
   let spot = null;
-  /** The picture is taken, so the label and outlines may show; whether the pointer moved until then. */
+  /** The picture is taken, so the label and outlines may show; where the pointer was until then. */
   let pickedUp = false;
-  let moved = false;
+  /** @type {{ x: number, y: number } | null} */
+  let last = null;
   const from = panel.getBoundingClientRect(); // where it was as the drag began (panelLanding)
   /**
-   * Near an edge it docks there, outlined. Out of where it was: the whole panel lights there, as it goes out into a
-   * window of its own (on Windows its picture shows where).
+   * Near an edge it docks there, outlined. Out of where it was: the window it goes out into, outlined where it opens.
    */
   const outline = () => {
     if (spot && spot.side !== drag.side()) showOutline(spot.zone, ZONE.window, null, spot.label);
-    else showOutline(out ? from : null, ZONE.window);
+    else showOutline(out && last ? openingAt(from, last.x, last.y) : null, ZONE.window);
   };
   followDrag(header, e, {
     begin: () => {
@@ -1781,12 +1781,12 @@ function trackPanelDrag(header, panel, drag, e) {
         if (!live) return;
         pickedUp = true;
         document.body.classList.add(DRAGGING_PANE);
-        if (moved) outline();
+        outline();
       });
     },
     move: (x, y) => {
       ({ out, spot } = panelLanding(drag, from, e, x, y));
-      moved = true;
+      last = { x, y };
       if (pickedUp) outline();
     },
     end: (commit, screen) => {
@@ -2119,6 +2119,18 @@ function windowOutline(el, x, y, fullSize = false) {
   const left = Math.max(0, Math.min(innerWidth - w, x - OFFSET_PX));
   const top = Math.max(0, Math.min(innerHeight - h, y - OFFSET_PX));
   return new DOMRect(left, top, w, h);
+}
+
+/**
+ * The window a terminal or panel dragged out opens in, let go at x, y: its size, where it opens (on Windows where its
+ * picture is, held where the pointer took it; elsewhere just before the pointer, js/windows.js).
+ * @param {DOMRect} from its place as the drag began (its size)
+ * @param {number} x
+ * @param {number} y
+ */
+function openingAt(from, x, y) {
+  const at = followsPicture ? { x: x - grip.x, y: y - grip.y } : { x: x - OFFSET_PX, y: y - OFFSET_PX };
+  return new DOMRect(at.x, at.y, from.width, from.height);
 }
 
 /**
