@@ -254,7 +254,7 @@ public sealed class CompactFeedTests : IDisposable
         var path = Path.Combine(_dir, "s.jsonl");
         File.WriteAllText(path, User("u1", "\"First\"") + "\n");
         var sent = new List<ToPage.CompactLines>();
-        using var feed = new CompactFeed(sent.Add, _ => new CompactFileSource(_ => path, () => new CompactClaude()), ByHand);
+        using var feed = new CompactFeed(sent.Add, (_, _) => new CompactFileSource(_ => path, () => new CompactClaude()), ByHand);
 
         feed.Watch(new FromPage.CompactWatch("pane", "session-1", "claude"));
         feed.Tick();
@@ -275,7 +275,7 @@ public sealed class CompactFeedTests : IDisposable
     {
         var path = Path.Combine(_dir, "later.jsonl");
         var sent = new List<ToPage.CompactLines>();
-        using var feed = new CompactFeed(sent.Add, _ => new CompactFileSource(_ => File.Exists(path) ? path : null, () => new CompactCodex()), ByHand);
+        using var feed = new CompactFeed(sent.Add, (_, _) => new CompactFileSource(_ => File.Exists(path) ? path : null, () => new CompactCodex()), ByHand);
 
         feed.Watch(new FromPage.CompactWatch("pane", "session-2", "codex"));
         feed.Tick();

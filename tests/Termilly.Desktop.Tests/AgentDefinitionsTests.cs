@@ -112,7 +112,7 @@ public sealed class AgentDefinitionsTests
     {
         var sent = new List<ToPage.CompactLines>();
         var asked = new List<string>();
-        using var feed = new CompactFeed(sent.Add, agent => { asked.Add(agent); return null; }, _ => new NoRepeat());
+        using var feed = new CompactFeed(sent.Add, (_, agent) => { asked.Add(agent); return null; }, _ => new NoRepeat());
         feed.Watch(new FromPage.CompactWatch("p1", "s1", "something"));
         feed.Watch(new FromPage.CompactWatch("p2", "s2", "codex"));
         feed.Watch(new FromPage.CompactWatch("p3", "s3"));

@@ -456,7 +456,7 @@ export const HOST = Object.freeze({
 /** @typedef {{ requestId?: string|null }} Page_clipRead */
 /** @typedef {{ requestId?: string|null, id?: string, as?: string }} Page_clipTake */
 /** @typedef {{  }} Page_codexModels */
-/** @typedef {{ requestId?: string|null, dir?: string|null, text?: string|null }} Page_compactFiles */
+/** @typedef {{ requestId?: string|null, dir?: string|null, text?: string|null, id?: string|null }} Page_compactFiles */
 /** @typedef {{ id?: string, session?: string|null, agent?: string|null }} Page_compactWatch */
 /** @typedef {{  }} Page_dataDirOpen */
 /** @typedef {{  }} Page_deviceAsk */

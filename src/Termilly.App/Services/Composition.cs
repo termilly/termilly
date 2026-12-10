@@ -31,6 +31,7 @@ internal static class Composition
         .AddSingleton<HistorySync>()
         // Programs Termilly runs, and what it reads with them.
         .AddSingleton<IProcessRunner, ProcessRunner>()
+        .AddSingleton<IProgramStarter, ProgramStarter>()
         .AddSingleton(_ => UpdateDownload.Create())
         .AddSingleton<LocalGit>()
         .AddSingleton<LocalGitRunner>()

@@ -13,6 +13,9 @@ internal sealed record AgentSessions(AgentDefinition Agent)
     /// <summary>Its sessions as the compact view's lines.</summary>
     public ICompactSource? Compact { get; init; }
 
+    /// <summary>The same for an SSH terminal: its sessions on that server, read over ssh.</summary>
+    public Func<SshServer, IProgramStarter, ICompactSource>? CompactOnServer { get; init; }
+
     /// <summary>How its background commands go.</summary>
     public ITaskOutput? Tasks { get; init; }
 
@@ -40,6 +43,7 @@ internal sealed class AgentSessionReaders(IReadOnlyList<AgentSessions> all)
         new AgentSessions(AgentDefinitions.Claude)
         {
             Compact = new CompactFileSource(session => UsageTracker.FindTranscript(UsageTracker.ProjectsDirectory(), session), () => new CompactClaude()),
+            CompactOnServer = (server, programs) => new RemoteClaudeSource(server, programs),
             Tasks = claudeTasks,
             Usage = new AgentUsage(s => s.ClaudeUsage, _ => UsageTracker.ClaudeSource(UsageTracker.ProjectsDirectory())),
         },

@@ -163,7 +163,7 @@ function findWord(s, hooks) {
  */
 async function findFiles(s, dir, text) {
   const asked = ++s.asked;
-  const m = await request(PAGE.compactFiles, { dir, text });
+  const m = await request(PAGE.compactFiles, { id: s.tab.id, dir, text });
   if (asked !== s.asked || s.word?.kind !== WORD.file) return;
   show(s, (m.paths ?? []).map((/** @type {string} */ path) => ({ value: `@${path}`, label: path, detail: '' })));
 }

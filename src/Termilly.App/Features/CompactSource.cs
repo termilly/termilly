@@ -7,8 +7,8 @@ internal interface ICompactSource
     ICompactSession? Open(string session);
 }
 
-/// <summary>One session, read again and again as it grows.</summary>
-internal interface ICompactSession
+/// <summary>One session, read again and again as it grows; disposed once no view follows it (a connection it holds ends).</summary>
+internal interface ICompactSession : IDisposable
 {
     /// <summary>Adds to the log what came since the last call.</summary>
     void Read(CompactLog log);
@@ -34,6 +34,11 @@ internal sealed class CompactFileSource(Func<string, string?> find, Func<ICompac
                 return true;
             });
             reader.Settle(log);
+        }
+
+        public void Dispose()
+        {
+            // a file is opened only while it's read
         }
     }
 }

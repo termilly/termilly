@@ -9,9 +9,10 @@ namespace Termilly.Desktop.Features;
 /// The compact view's @ picker (js/compactinput.js): the files under the agent's folder whose path holds what was
 /// typed after the @, best first (the name starts with it, then the name holds it, then the path; shorter first).
 /// Folders that are never what's meant (.git, node_modules, build output) are skipped, and the walk stops after
-/// <see cref="MostVisited"/> entries, so a home folder can't keep it busy.
+/// <see cref="MostVisited"/> entries, so a home folder can't keep it busy. On an SSH terminal they're the server's,
+/// found there with find over the terminal's own ssh settings.
 /// </summary>
-internal sealed class CompactFiles(PageChannel page) : IMessageHandler, IDisposable
+internal sealed class CompactFiles(PageChannel page, TerminalSessions terminals, IProcessRunner runner) : IMessageHandler, IDisposable
 {
     /// <summary>At most this many are offered.</summary>
     public const int MostFound = 40;
@@ -25,6 +26,9 @@ internal sealed class CompactFiles(PageChannel page) : IMessageHandler, IDisposa
         "__pycache__", ".next", ".cache", ".idea", ".vs", "packages",
     };
 
+    /// <summary>How long the server's find may take before what it found so far is the answer.</summary>
+    private static readonly TimeSpan ServerTimeout = TimeSpan.FromSeconds(10);
+
     /// <summary>The walk running now: a newer question stops it (the user typed on).</summary>
     private CancellationTokenSource? _walking;
 
@@ -34,7 +38,14 @@ internal sealed class CompactFiles(PageChannel page) : IMessageHandler, IDisposa
         Interlocked.Exchange(ref _walking, cancel)?.Cancel();
         // Every question gets its answer (a stopped one, what it found so far), so none waits on the page for good;
         // the page uses only the answer to its latest.
-        _ = Task.Run(() => page.Post(new ToPage.CompactFilesFound(m.RequestId, Find(m.Dir ?? "", m.Text ?? "", cancel.Token))));
+        _ = Task.Run(async () =>
+        {
+            var (dir, text) = (m.Dir ?? "", m.Text ?? "");
+            var found = SshServer.Of(m.Id is { } id ? terminals.ProfileOf(id) : null) is { } server
+                ? await FindOnServerAsync(runner, server, dir, text, cancel.Token).ConfigureAwait(false)
+                : Find(dir, text, cancel.Token);
+            page.Post(new ToPage.CompactFilesFound(m.RequestId, found));
+        });
     });
 
     public void Dispose() => Interlocked.Exchange(ref _walking, null)?.Cancel();
@@ -77,9 +88,46 @@ internal sealed class CompactFiles(PageChannel page) : IMessageHandler, IDisposa
         {
             // the folder went away mid-walk: what was found stands
         }
-        return found.OrderBy(path => Rank(path, text)).ThenBy(path => path.Length).ThenBy(path => path, StringComparer.Ordinal)
-            .Take(MostFound).ToList();
+        return Best(found, text);
     }
+
+    /// <summary>
+    /// The same on a server: find there lists the folder's files (the skipped folders pruned, at most
+    /// <see cref="MostVisited"/>); none when it can't be reached in time or the question was overtaken.
+    /// </summary>
+    public static async Task<IReadOnlyList<string>> FindOnServerAsync(IProcessRunner runner, SshServer server, string dir, string text, CancellationToken stop = default)
+    {
+        ProcessResult result;
+        try
+        {
+            result = await runner.RunAsync(server.Running(FindCommand(dir)) with { Timeout = ServerTimeout }, stop).ConfigureAwait(false);
+        }
+        catch (Exception e) when (e is ProgramMissingException or ProcessTimeoutException or OperationCanceledException or IOException)
+        {
+            return [];
+        }
+        // find's exit code says little (an unreadable folder, head closing the pipe): what it listed is the answer.
+        var files = result.Text.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Where(line => line.StartsWith(Here, StringComparison.Ordinal))
+            .Select(line => line[Here.Length..]);
+        return Best(files.Where(path => path.Contains(text, StringComparison.OrdinalIgnoreCase)), text);
+    }
+
+    /// <summary>What find prints before each path under the folder it starts in.</summary>
+    private const string Here = "./";
+
+    /// <summary>The shell command that lists a folder's files on a server (the home folder for none), in sh.</summary>
+    internal static string FindCommand(string dir)
+    {
+        var pruned = string.Join(" -o ", Skipped.Order(StringComparer.Ordinal).Select(name => $"-name {SshGitRunner.Quote(name)}"));
+        var into = dir.Length == 0 ? "cd" : $"cd {SshGitRunner.Quote(dir)}";
+        return "sh -c " + SshGitRunner.Quote($"{into} && find . \\( {pruned} \\) -prune -o -type f -print 2>/dev/null | head -n {MostVisited}");
+    }
+
+    /// <summary>The best of the files found, best first.</summary>
+    private static List<string> Best(IEnumerable<string> found, string text) =>
+        found.OrderBy(path => Rank(path, text)).ThenBy(path => path.Length).ThenBy(path => path, StringComparer.Ordinal)
+            .Take(MostFound).ToList();
 
     /// <summary>0 when the file's name starts with the text, 1 when its name holds it, 2 when only its folders do.</summary>
     private static int Rank(string path, string text)

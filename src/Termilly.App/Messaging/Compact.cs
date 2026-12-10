@@ -15,7 +15,7 @@ internal static partial class FromPage
     }
 
     /// <summary>The files under <see cref="Dir"/> whose path holds <see cref="Text"/>, for the view's @ picker.</summary>
-    internal sealed record CompactFiles(string? RequestId = null, string? Dir = null, string? Text = null) : IPageMessage
+    internal sealed record CompactFiles(string? RequestId = null, string? Dir = null, string? Text = null, string? Id = null) : IPageMessage
     {
         public static string Type => "compact:files";
     }

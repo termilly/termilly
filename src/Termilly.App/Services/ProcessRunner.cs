@@ -129,7 +129,8 @@ internal sealed class ProcessRunner : IProcessRunner
         }
     }
 
-    private static Process Start(ProcessRequest request)
+    /// <summary>Starts the program hidden, its input and output redirected; throws <see cref="ProgramMissingException"/>.</summary>
+    internal static Process Start(ProcessRequest request)
     {
         var start = new ProcessStartInfo(request.File)
         {
