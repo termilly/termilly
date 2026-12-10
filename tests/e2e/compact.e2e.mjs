@@ -107,7 +107,7 @@ async function scenario(name, lines, body, { waiting = false, ready = '.cv-choic
         }).observe(globalThis.document.body, { attributes: true, attributeFilter: ['class'], subtree: true });
       });
     }
-    await pickView(app, 'Compact');
+    await pickView(app, 'Tools');
     if (waiting) await waitOnQuestion(app);
     await app.waitFor(ready);
     await until(async () => await app.eval(t => t.$('.cv-input').value) === taken, `the prompt box holds "${taken}"`);
@@ -229,7 +229,7 @@ test("the prompt box's text goes back into the terminal as the Native view comes
   await pickView(app, 'Native');
   await inputLineShows(app, '› fix the tests now');
   assert.equal(await app.eval(t => t.$('.cv-input').value), '', 'the box gave it away');
-  await pickView(app, 'Compact');
+  await pickView(app, 'Tools');
   await until(async () => await app.eval(t => t.$('.cv-input').value) === 'fix the tests now', 'the box has it again');
   await inputLineShows(app, '› ');
   assert.equal((await events(app)).some(e => e.event === 'prompt'), false, 'nothing was sent');
@@ -241,7 +241,7 @@ test('the next prompt typed right after an Enter still moves into the box when t
   await typeInTerminal(app, 'first', '› first');
   await typeInTerminal(app, '\r', '› ');
   await typeInTerminal(app, 'second draft', '› second draft');
-  await pickView(app, 'Compact'); // within the moment after Enter, while the screen may still show the sent prompt
+  await pickView(app, 'Tools'); // within the moment after Enter, while the screen may still show the sent prompt
   await until(async () => await app.eval(t => t.$('.cv-input').value) === 'second draft', 'the box holds the second draft');
   await inputLineShows(app, '› ');
   assert.deepEqual((await events(app)).filter(e => e.event === 'prompt').map(e => e.text), ['first'], 'only the first was sent');
@@ -314,7 +314,7 @@ async function pickView(app, label) {
 }
 
 test('the chip under the message box names the view, picks views and styles; the title bar button is for Native', () => scenario('compact-view-chip', approval, async app => {
-  assert.equal(await app.text('.cv-view .cv-view-name'), 'Compact');
+  assert.equal(await app.text('.cv-view .cv-view-name'), 'Tools');
   assert.equal(await app.eval(t => t.$('.view-btn').hidden), true, 'the title bar button hides while the chip is there');
   await app.screenshot('view-chip');
   await app.click('.cv-view');

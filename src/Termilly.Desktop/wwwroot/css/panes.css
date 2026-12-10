@@ -178,6 +178,8 @@
 }
 .pane:hover .pane-btn, .pane.focused .pane-btn { opacity: 1; }
 .pane-btn:hover, .pane-btn.open { background: var(--hover); color: var(--text); opacity: 1; }
+/* Closing a terminal goes red, as the window's Close does (css/inbox.css .window-controls). */
+.pane-btn.close-btn:hover { background: var(--danger); color: #ffffff; }
 .pane-btn svg { width: 10px; height: 10px; stroke-width: 1.4; }
 /* The terminal header's icons (js/header.js) are drawn for 16px at a 1px line, all in the same 10px-tall box. */
 .pane-btn:is(.menu-btn, .note-btn, .tag-btn, .prompts-btn, .aside-btn, .detach-btn) svg { width: 16px; height: 16px; stroke-width: 1; }

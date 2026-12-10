@@ -54,3 +54,7 @@ test('a window\'s title bar is square, and lights whenever the window has the fo
   assert.match(css, /body\.detached-window\.window-active :is\(\.pane-title, \.files-title, \.set-head > h2\) \{ color: var\(--text\); \}/);
   assert.match(read('js/windows.js'), /addEventListener\('focus', \(\) => set\(true\)/);
 });
+
+test('a terminal\'s close goes red under the mouse, as the window\'s Close does', () => {
+  assert.match(read('css/panes.css'), /\.pane-btn\.close-btn:hover \{ background: var\(--danger\); color: #ffffff; \}/);
+});

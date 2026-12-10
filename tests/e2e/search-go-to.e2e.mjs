@@ -38,14 +38,14 @@ before(async () => {
     tab.agent = { source: 'hooks', kind: 'claude', state: 'idle' };
     tab.view.term.write(`\r\n> ${prompt}\r\n${replies.join('\r\n')}\r\n`);
     const { openViewMenu } = await t.import('compact.js');
-    // On Native the amounts are greyed: Termilly first, then Compact.
+    // On Native the amounts are greyed: Termilly first, then Tools.
     const pick = async label => {
       openViewMenu(tab, tab.view.header.querySelector('.menu-btn'));
       await t.waitFor('.menu-row');
       [...t.$$('.menu-row')].find(r => r.textContent.trim() === label).click();
     };
     await pick('Termilly');
-    await pick('Compact');
+    await pick('Tools');
     await t.waitFor('.cv-prompt');
   }, PROMPT, SAID, PHRASE, FILLER);
 });

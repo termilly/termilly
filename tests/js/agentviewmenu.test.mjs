@@ -25,14 +25,14 @@ test('the chip shows the view\'s icon and name', () => {
 const menuOf = (shown, amount, picked = []) => viewMenuItems({ shown, amount, style: agentStyle.terminals, onView: v => picked.push(v), onStyle: st => picked.push(st) });
 const rowsOf = items => items.filter(item => typeof item === 'object' && item.label);
 
-test('the menu: View (Termilly, Native), then Show (Minimal, Messages, Compact, Full), then the style, the ones on picked', () => {
+test('the menu: View (Termilly, Native), then Show (Minimal, Messages, Tools, Full), then the style, the ones on picked', () => {
   const picked = [];
   const items = menuOf(agentView.compact, agentView.compact, picked);
-  assert.deepEqual(rowsOf(items).map(i => i.label), ['View', 'Termilly', 'Native', 'Show', 'Minimal', 'Messages', 'Compact', 'Full', 'Style: Small terminals']);
+  assert.deepEqual(rowsOf(items).map(i => i.label), ['View', 'Termilly', 'Native', 'Show', 'Minimal', 'Messages', 'Tools', 'Full', 'Style: Small terminals']);
   assert.deepEqual(rowsOf(items).filter(i => i.heading).map(i => i.label), ['View', 'Show']);
   const row = label => items.find(i => i.label === label);
-  assert.deepEqual(['Termilly', 'Native', 'Minimal', 'Messages', 'Compact', 'Full'].map(l => row(l).picked), [true, false, false, false, true, false]);
-  assert.ok(['Minimal', 'Messages', 'Compact', 'Full'].every(l => !row(l).disabled));
+  assert.deepEqual(['Termilly', 'Native', 'Minimal', 'Messages', 'Tools', 'Full'].map(l => row(l).picked), [true, false, false, false, true, false]);
+  assert.ok(['Minimal', 'Messages', 'Tools', 'Full'].every(l => !row(l).disabled));
   row('Full').action();
   row('Native').action();
   assert.deepEqual(picked, [agentView.detailed, agentView.full]);
@@ -53,7 +53,7 @@ test('on Native: Show is greyed with the amount Termilly comes back in, no Style
   const items = menuOf(agentView.full, agentView.detailed, picked);
   const row = label => items.find(i => i.label === label);
   assert.deepEqual([row('Termilly').picked, row('Native').picked], [false, true]);
-  assert.ok(['Minimal', 'Compact', 'Full'].every(l => row(l).disabled));
+  assert.ok(['Minimal', 'Tools', 'Full'].every(l => row(l).disabled));
   assert.equal(row('Full').picked, true);
   assert.equal(items.some(i => i.label?.startsWith('Style')), false);
   assert.notEqual(items.at(-1), 'separator', 'the menu does not end in a line');

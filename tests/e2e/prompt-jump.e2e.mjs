@@ -43,7 +43,7 @@ before(async () => {
 
 after(async () => { await app?.stop({ failed }); });
 
-for (const view of ['Compact', 'Minimal']) {
+for (const view of ['Tools', 'Minimal']) {
   step(`in the ${view} view, a prompt picked in My prompts is scrolled to and marked there`, async () => {
     await app.eval(async (t, view) => {
       const { state } = await t.import('store.js');

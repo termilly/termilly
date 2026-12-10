@@ -447,7 +447,7 @@ step('on hover, an agent terminal in its compact view shows its bar over the vie
     tab.agent = { source: 'hooks', kind: 'claude', state: 'idle' };
     openViewMenu(tab, tab.view.header.querySelector('.menu-btn'));
     await t.waitFor('.menu-row');
-    [...t.$$('.menu-row')].find(r => r.textContent.includes('Compact')).click();
+    [...t.$$('.menu-row')].find(r => r.textContent.includes('Tools')).click();
     await t.waitFor('.ws-layer.active .compact-view:not([hidden])');
   });
   const pane = await app.eval(() => { const r = globalThis.document.querySelector('.ws-layer.active .pane.compact-on').getBoundingClientRect(); return { x: r.left + r.width / 2, top: r.top }; });

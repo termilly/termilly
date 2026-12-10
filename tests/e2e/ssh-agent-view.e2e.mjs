@@ -81,7 +81,7 @@ test('an SSH terminal running Claude shows its session from the server, and @ li
 
   // The view comes on: the session's lines come from the server, through ssh.
   await app.click(viewSwitch(`.pane[data-tab="${id}"]`));
-  await clickText(app, '.menu-row', 'Compact');
+  await clickText(app, '.menu-row', 'Tools');
   await until(() => app.eval(t => t.$$('.cv-prompt').some(p => p.textContent.includes('Fix the build on the server'))), 'the prompt from the server');
   const follow = (await asked()).find(c => c.includes(`${SESSION}.jsonl`));
   assert.ok(follow?.includes('tail -c +1 -F'), `the transcript followed over ssh (${await asked()})`);

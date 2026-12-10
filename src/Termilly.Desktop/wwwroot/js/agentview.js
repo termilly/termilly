@@ -19,7 +19,7 @@ export const TERMILLY_VIEW = Object.freeze({ label: 'Termilly', icon: ICONS.view
 export const VIEWS = Object.freeze([
   { view: agentView.minimal, label: 'Minimal', icon: ICONS.viewMinimal, title: 'Your prompts and the final answers' },
   { view: agentView.messages, label: 'Messages', icon: ICONS.viewMessages, title: 'Your prompts and everything the agent says' },
-  { view: agentView.compact, label: 'Compact', icon: ICONS.viewCompact, title: 'A line per step' },
+  { view: agentView.compact, label: 'Tools', icon: ICONS.viewCompact, title: 'A line per step' },
   { view: agentView.detailed, label: 'Full', icon: ICONS.viewDetailed, title: 'Each step with what it printed or changed' },
   { view: agentView.full, label: 'Native', icon: ICONS.viewFull, title: 'The agent’s own screen' },
 ]);
