@@ -34,13 +34,13 @@ test('the cover says whether the agent starts or resumes, by its name', () => {
   assert.equal(coverTitle({ kind: 'codex', session: 'abc', fresh: false }), 'Resuming Codex');
 });
 
-test('the cover holds the agent\'s badge, its title, and how to see the terminal; later, that it\'s slow', () => {
+test('the cover holds only the agent\'s badge and its title; once it\'s slow, that it is and how to see the terminal', () => {
   const html = coverHtml({ kind: 'claude', session: null, fresh: true }, false);
   assert.match(html, /data-icon="claude"/);
   assert.match(html, /Starting Claude Code/);
-  assert.match(html, /<kbd>Esc<\/kbd> shows the terminal/);
+  assert.doesNotMatch(html, /Esc|longer than usual|<button/);
   const slow = coverHtml({ kind: 'claude', session: null, fresh: true }, true);
   assert.match(slow, /It's taking longer than usual\./);
-  assert.match(slow, /Show terminal/);
-  assert.doesNotMatch(slow, /<kbd>Esc<\/kbd>/);
+  assert.match(slow, /<kbd>Esc<\/kbd> shows the terminal/);
+  assert.doesNotMatch(slow, /<button|Show terminal/);
 });

@@ -1,7 +1,7 @@
 // @ts-check
 // What an agent terminal shows while its agent starts or resumes (resuming.js runs the waiting): a cover over the
 // terminal with the agent's badge in a turning ring, so the shell typing `claude` or `codex resume ...` isn't seen.
-// After a while it says it's slow and offers the terminal. An agent that didn't start leaves a bar over the terminal.
+// After a while it says it's slow, and that Esc shows the terminal. An agent that didn't start leaves a bar over the terminal.
 
 import { on, isRemote, EVENTS } from './store.js';
 import { agentKind, agentOfCommand } from './agentkinds.js';
@@ -10,10 +10,8 @@ import { badgeHtml, ICONS, escapeHtml, BADGE_SIZE } from './ui.js';
 /** The cover over the terminal (resume.e2e.mjs looks for it), and the bar when the agent didn't start. */
 export const COVER_CLASS = 'resume-overlay';
 const DIDNT_START_CLASS = 'agent-didnt-start';
-/** Still starting after this long: it says so, and offers the terminal. */
+/** Still starting after this long: it says so, and how to see the terminal. */
 const SLOW_MS = 15_000;
-/** The cover's button that shows the terminal. */
-const SHOW = '[data-start="show"]';
 
 /**
  * @typedef {{ kind: string, session: string | null, fresh?: boolean }} Waiting what resuming.js waits for (tab.resuming)
@@ -37,16 +35,14 @@ export function startingAgent(tab) {
 export const coverTitle = waiting => `${waiting.fresh ? 'Starting' : 'Resuming'} ${agentKind(waiting.kind).name}`;
 
 /**
- * The cover's insides: the badge in its ring and the title, then how to see the terminal (Esc), or once it's slow,
- * that it is and a button for it.
+ * The cover's insides: the badge in its ring and the title; once it's slow, that it is and how to see the terminal
+ * (Esc). Before then nothing else, as most agents start well within it.
  * @param {Waiting} waiting
  * @param {boolean} slow
  */
 export function coverHtml(waiting, slow) {
   const badge = badgeHtml({ icon: agentKind(waiting.kind).icon }, `${BADGE_SIZE.large} start-badge`);
-  const after = slow
-    ? `<span class="start-slow">It's taking longer than usual.</span><button class="btn" data-start="show">Show terminal</button>`
-    : '<span class="start-hint"><kbd>Esc</kbd> shows the terminal</span>';
+  const after = slow ? `<span class="start-slow">It's taking longer than usual.</span><span class="start-hint"><kbd>Esc</kbd> shows the terminal</span>` : '';
   return `<span class="start-ring">${badge}</span><span class="start-title">${escapeHtml(coverTitle(waiting))}</span>${after}`;
 }
 
@@ -54,12 +50,10 @@ export function coverHtml(waiting, slow) {
 const slowTimers = new WeakMap();
 
 /**
- * Covers the terminal while resuming.js waits for its agent (once its view is there). show: what Esc does, for the
- * cover's own button.
+ * Covers the terminal while resuming.js waits for its agent (once its view is there).
  * @param {Tab} tab
- * @param {{ show: () => void }} actions
  */
-export function drawCover(tab, { show }) {
+export function drawCover(tab) {
   const body = tab.view?.body;
   const waiting = tab.resuming;
   if (!body || !waiting || body.querySelector(`.${COVER_CLASS}`)) return;
@@ -67,12 +61,10 @@ export function drawCover(tab, { show }) {
   cover.className = COVER_CLASS;
   cover.innerHTML = coverHtml(waiting, false);
   cover.addEventListener('mousedown', e => {
-    if (/** @type {Element} */ (e.target).closest?.(SHOW)) return;
     // A click keeps the keyboard with the terminal, where Esc is heard.
     e.preventDefault();
     tab.view?.term?.focus();
   });
-  cover.addEventListener('click', e => { if (/** @type {Element} */ (e.target).closest?.(SHOW)) show(); });
   body.append(cover);
   slowTimers.set(tab, window.setTimeout(() => { if (tab.resuming) cover.innerHTML = coverHtml(tab.resuming, true); }, SLOW_MS));
 }

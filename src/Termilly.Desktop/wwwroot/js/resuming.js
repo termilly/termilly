@@ -31,7 +31,7 @@ export const CANCEL_KEY = '\x1b';
 export function startResuming(tab, session, kind, early = false) {
   tab.resuming = { session, kind, command: null, retried: false, timer: 0, early };
   resumeStep(tab.id, `${kind} waits for its terminal`);
-  drawOverlay(tab);
+  drawCover(tab);
 }
 
 /**
@@ -45,7 +45,7 @@ function startStarting(tab, kind) {
   tab.resuming = r;
   r.timer = window.setTimeout(() => { if (tab.resuming === r && !settling.has(tab)) done(tab, false, 'still not running, the terminal shown'); }, FRESH_MAX_MS);
   resumeStep(tab.id, `${kind} starts`);
-  drawOverlay(tab);
+  drawCover(tab);
 }
 
 /** @param {Tab | null | undefined} tab */
@@ -282,15 +282,12 @@ const resumedTabs = new WeakSet();
  */
 export const wasResumed = tab => resumedTabs.has(tab);
 
-/** @param {Tab} tab */
-const drawOverlay = tab => drawCover(tab, { show: () => cancelResume(tab) });
-
 // Its view is made after the snapshot is read: the overlay goes on once it's there. A new agent's terminal is covered
 // from the start too.
 on(EVENTS.terminalOpened, tab => {
   const kind = startingAgent(tab);
   if (kind) startStarting(tab, kind);
-  else drawOverlay(tab);
+  else drawCover(tab);
 });
 // The session is back. Claude Code's hooks report in once it has loaded it (SessionStart). Codex's first hook waits
 // for a prompt, which the overlay holds back: once its program runs (the host sees it), the session is back when its
