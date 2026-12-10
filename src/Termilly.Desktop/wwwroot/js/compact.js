@@ -425,6 +425,7 @@ function placeDrawer(tab) {
   coverTerminal(view.term.element, view.body, c.el.hidden ? null : covers);
   if (open === !!c.drawer) return;
   c.drawer = open;
+  updateSwitch(tab); // the drawer hides the message line's view chip: the title bar button stands in
   // The prompt box shows again (the drawer hid it, and it wasn't fitted to a resize meanwhile): its height for its text.
   if (!open) refitInput(c.el);
   // Only a pane that has the keyboard hands it over: a drawer opening in another pane mustn't take what's typed here.
@@ -1192,7 +1193,7 @@ const shownView = tab => (isCompact(tab) ? pickedView(tab) : VIEW.full);
 
 /**
  * The view pickers: the chip in the message line while the Termilly view shows, and the header's button while the agent's
- * own screen does (the message line isn't there then), with the icon of the view that shows.
+ * own screen does, or its rows show under the view (the drawer): the message line isn't there then. Both show the view's icon.
  * @param {Tab} tab
  */
 export function updateSwitch(tab) {
@@ -1203,7 +1204,7 @@ export function updateSwitch(tab) {
   }
   const button = /** @type {HTMLElement | null | undefined} */ (tab.view?.header?.querySelector(VIEW_BUTTON));
   if (!button) return;
-  button.hidden = !hasCompact(tab) || shownView(tab) !== VIEW.full;
+  button.hidden = !hasCompact(tab) || (shownView(tab) !== VIEW.full && !tab.compact?.drawer);
   const shown = VIEWS.find(v => v.view === shownView(tab)) ?? VIEWS[VIEWS.length - 1];
   const html = `${shown.icon}<span class="view-caret">${ICONS.caret}</span>`;
   if (button.dataset.view !== shown.view) {
