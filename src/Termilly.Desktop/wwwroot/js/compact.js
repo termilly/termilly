@@ -414,11 +414,12 @@ function placeDrawer(tab) {
   // they typed, or onto its second line, says nothing of whether there are words there). Not once a list of the
   // agent's own that opened it has gone (a rating it asked for, answered), nor over rows that no longer hold the input
   // line: the prompt box would stay hidden behind them.
-  const stays = !!c.drawer && !c.drawerMenu && view.term.element?.contains(view.body.ownerDocument.activeElement) && !tab.exited
+  // Not for a menu as the agent starts (Codex's update offer): that's the feed's card, which an open drawer gives way to.
+  const card = !!startMenu(tab);
+  const stays = !!c.drawer && !c.drawerMenu && !card && view.term.element?.contains(view.body.ownerDocument.activeElement) && !tab.exited
     && tab.agent?.state !== AGENT_STATE.working && tab.agent?.state !== AGENT_STATE.needsInput
     && drawerHolds(view.term, c.drawerRow ?? -1);
-  // Not for a menu as the agent starts (Codex's update offer): that's the feed's card.
-  const found = isCompact(tab) && !c.sendingNow && !startMenu(tab) ? liveRow(tab) : NO_DRAWER;
+  const found = isCompact(tab) && !c.sendingNow && !card ? liveRow(tab, isStarting(tab)) : NO_DRAWER;
   const row = found.row < 0 && stays && isCompact(tab) ? c.drawerRow ?? -1 : found.row;
   if (found.row >= 0) c.drawerMenu = found.menu;
   c.drawerRow = row;

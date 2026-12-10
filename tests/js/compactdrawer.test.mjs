@@ -64,6 +64,21 @@ test('words typed in the input line open the drawer, not as a list', () => {
   assert.deepEqual(liveRow(/** @type {any} */ ({ view: { term }, agent: { state: 'idle' } })), { row: 1, menu: false });
 });
 
+test("a start menu half drawn (Codex's hooks review, its pointer's row alone) isn't words typed: no drawer", () => {
+  const rows = ['PS D:\\repo> codex', '', '  Hooks need review', '  9 hooks are new or changed.', '', '', '› 1. Review hooks'];
+  for (const [last, cursorX] of /** @type {[string, number][]} */ ([['› 1. Review hooks', 17], ['› 1.', 4], ['›', 1]])) {
+    const term = termOf([...rows.slice(0, -1), last], 6);
+    term.buffer.active.cursorX = cursorX;
+    assert.equal(liveRow(/** @type {any} */ ({ view: { term } }), true).row, -1, last);
+  }
+});
+
+test('a prompt that starts with a number, typed once the agent has started, opens the drawer', () => {
+  const term = termOf(['● Done.', '', '› 1. Fix the tests', '', '  ← for agents'], 2);
+  term.buffer.active.cursorX = 18;
+  assert.deepEqual(liveRow(/** @type {any} */ ({ view: { term }, agent: { state: 'idle' } })), { row: 1, menu: false });
+});
+
 /**
  * A terminal of 60 columns showing these rows, its cursor at a column of a row; a dim row's text is drawn dim (as an
  * agent draws the hint in an empty input line).
