@@ -343,3 +343,8 @@ test('a choice that only starts like the typed-answer row stays a choice', () =>
   assert.deepEqual(menu?.choices.map(c => c.key), ['1', '2']);
   assert.equal(menu?.typed, undefined);
 });
+
+test('Enter in the typed-answer box is the box\'s, not a dialog\'s (the notification center\'s Preview shows it too)', () => {
+  const html = cardHtml(/** @type {any} */ (readMenu(TYPED_ANSWER_SCREEN)), 'Claude', { open: 'o', preview: 'p' });
+  assert.match(html, /<div class="cv-typed" data-no-enter>/);
+});

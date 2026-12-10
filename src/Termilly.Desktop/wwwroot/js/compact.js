@@ -1200,21 +1200,25 @@ const TYPED_ROW_MS = 200;
  * @param {string} key the row's key
  * @param {string} text
  * @param {string} shown the card's menu, by menuKey
+ * @returns {Promise<boolean>} whether it was all typed (not when the question changed or was dismissed meanwhile)
  */
-async function answerTyped(tab, key, text, shown) {
-  if (!waitsForAnswer(tab) || tab.exited) return;
+export async function answerTyped(tab, key, text, shown) {
+  if (!waitsForAnswer(tab) || tab.exited) return false;
   const menu = menuOf(tab);
   const now = menu ? menuKey(menu) : '';
-  if (!menu || !claim(tab, now, now === shown && menu.typed === key)) return;
+  if (!menu || !claim(tab, now, now === shown && menu.typed === key)) return false;
+  // Its key changes as the words replace the row's label; which question it is doesn't.
+  const stillThis = () => waitsForAnswer(tab) && !tab.exited && menuOf(tab)?.title === menu.title && menuOf(tab)?.asked === menu.asked;
   send(PAGE.input, { id: tab.id, data: key });
-  // Esc meanwhile (the question dismissed) or the agent gone: the rest would go to its prompt as a new one.
+  // Esc meanwhile (the question dismissed), another question, or the agent gone: the rest would go there.
   await new Promise(resolve => setTimeout(resolve, TYPED_ROW_MS));
-  if (!waitsForAnswer(tab) || tab.exited) return;
+  if (!stillThis()) return false;
   send(PAGE.input, { id: tab.id, data: asTyped(text) });
   await beforeEnter(tab, true, true);
-  if (!waitsForAnswer(tab) || tab.exited) return;
+  if (!stillThis()) return false;
   send(PAGE.input, { id: tab.id, data: ENTER });
   if (menu.last !== false) agentInput(tab, ENTER);
+  return true;
 }
 
 /**
@@ -1235,7 +1239,8 @@ function preview(tab, shown) {
     render(tab);
     return;
   }
-  showPreview(menu, agentKind(runningAgent(tab)).short, key => pick(tab, key, shown, menu), tab.agent?.asked);
+  showPreview(menu, agentKind(runningAgent(tab)).short, key => pick(tab, key, shown, menu), tab.agent?.asked,
+    (key, text) => answerTyped(tab, key, text, shown));
 }
 
 /**

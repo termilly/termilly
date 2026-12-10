@@ -10,6 +10,7 @@ import { AGENT_STATE } from './constants.js';
 import { asksPermission } from './inboxanswered.js';
 import { agentInput } from './terminals.js';
 import { beforeEnter } from './api.js';
+import { menuKey } from './compactcard.js';
 
 /** Claude Code's permission prompt: Enter takes "Yes", 2 "Yes, and don't ask again", Esc "No, and tell Claude". */
 const KEYS = Object.freeze({ approve: '\r', reject: '\x1b' });
@@ -25,6 +26,8 @@ const PROMPT_LINES = 40;
 export const ANSWER = Object.freeze({ approve: 'approve', always: 'always', reject: 'reject', reply: 'reply' });
 /** After Esc, Claude Code takes a moment to show its prompt for what to do instead; then the text, then Enter. */
 const AFTER_ESC_MS = 400;
+/** Why a reply to a question didn't all go: the agent moved on meanwhile. */
+const CHANGED = 'The question changed while sending. Check the terminal.';
 /** The states in which an agent waits for the user. */
 /** @type {Set<string>} */
 const WAITING_STATES = new Set([AGENT_STATE.needsInput, AGENT_STATE.attention, AGENT_STATE.error]);
@@ -69,6 +72,15 @@ export async function answerAgent({ pane, choice, text }) {
   if (choice === ANSWER.reply) {
     if (!text?.trim()) throw new Error('The reply is empty.');
     if (!isWaiting(tab)) throw new Error('That terminal isn’t waiting for you any more.');
+    // A question with a row for words of the user's own gets them there: typed over its choices, words that start
+    // with a choice's number would pick that choice.
+    // The view only when it's needed: it brings the whole page with it (the phone's and the panel's tests load this).
+    const { menuOf, answerTyped } = await import('./compact.js');
+    const question = tab.agent?.state === AGENT_STATE.needsInput ? menuOf(tab) : null;
+    if (question?.typed) {
+      if (!await answerTyped(tab, question.typed, text.trim(), menuKey(question))) throw new Error(CHANGED);
+      return { answered: choice };
+    }
     // A permission prompt first gets "No, tell Claude what to do instead" (Esc); then the words, then Enter.
     if (awaitsPermission(tab)) {
       send(PAGE.input, { id: tab.id, data: KEYS.reject });

@@ -1,10 +1,11 @@
 // @ts-check
 // The notification center's Preview (js/inboxpanel.js): why a terminal needs the user, in the Compact view's preview
 // dialog (js/compactpreview.js). The question its agent waits on as Compact reads it (the whole command, the diff, the
-// plan, with its choices to pick), else what its screen shows now.
+// plan, with its choices to pick, and a box for an answer in the user's own words where it has a row for one), else
+// what its screen shows now.
 
 import { runningAgent, tabTitle } from './store.js';
-import { menuOf, pick } from './compact.js';
+import { menuOf, pick, answerTyped } from './compact.js';
 import { menuKey } from './compactcard.js';
 import { showPreview } from './compactpreview.js';
 import { screenRows } from './compactdrawer.js';
@@ -37,7 +38,10 @@ export function previewWaiting(tab, detail) {
   // Only for the question it was opened on: a newer one can look the same, and pick can't tell them apart. Not the
   // report itself: the agent reports again while it asks (Claude Code's Notification), and the question stays.
   const askedAt = tab.agent?.askedAt;
+  const same = () => !!askedAt && tab.agent?.askedAt === askedAt;
   showPreview(menu, agent ? agentKind(agent).short : tabTitle(tab), key => {
-    if (askedAt && tab.agent?.askedAt === askedAt) pick(tab, key, shown, menu);
-  }, tab.agent?.asked);
+    if (same()) pick(tab, key, shown, menu);
+  }, tab.agent?.asked, (key, text) => {
+    if (same()) answerTyped(tab, key, text, shown);
+  });
 }

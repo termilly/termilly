@@ -457,8 +457,9 @@ function menuCardHtml(menu, name, classes) {
 }
 
 /**
- * The box where the user types an answer of their own, like the agent's own row for it: its key, then the words.
+ * The box where the user types an answer of their own, like the agent's own row for it: its key, then the words. Also
+ * in the Preview dialog (compactpreview.js), whose Enter would close it: Enter here is the box's (data-no-enter).
  * @param {string} key
  */
-const typedHtml = key => `<div class="cv-typed"><kbd>${key}</kbd><input class="cv-typed-input" type="text" data-typed="${key}" placeholder="${TYPED_PLACEHOLDER}" spellcheck="false">`
+export const typedHtml = key => `<div class="cv-typed" data-no-enter><kbd>${key}</kbd><input class="cv-typed-input" type="text" data-typed="${key}" placeholder="${TYPED_PLACEHOLDER}" spellcheck="false">`
   + `<button class="cv-typed-send" title="Send this answer">${ICONS.send}</button></div>`;

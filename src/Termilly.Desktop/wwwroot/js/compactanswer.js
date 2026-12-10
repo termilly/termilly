@@ -32,16 +32,36 @@ function sendFrom(input, answer) {
  */
 export function wireTypedAnswer(el, answer) {
   el.addEventListener('keydown', e => {
-    const input = /** @type {HTMLInputElement | null} */ (/** @type {Element} */ (e.target).closest?.(TYPED));
-    if (!input || e.key !== 'Enter' || e.isComposing) return;
+    if (!typedEnter(e)) return;
     e.preventDefault();
-    sendFrom(input, answer);
+    sendFrom(/** @type {HTMLInputElement} */ (e.target), answer);
   });
   el.addEventListener('click', e => {
-    const button = /** @type {Element} */ (e.target).closest?.(TYPED_SEND);
-    const input = /** @type {HTMLInputElement | null | undefined} */ (button?.parentElement?.querySelector(TYPED));
+    const input = sendPressed(/** @type {Element} */ (e.target));
     if (input) sendFrom(input, answer);
   });
+}
+
+/**
+ * Whether a key is Enter in a typed-answer box (not one that ends composing a character).
+ * @param {KeyboardEvent} e
+ */
+export const typedEnter = e => e.key === 'Enter' && !e.isComposing && !!/** @type {Element} */ (e.target).closest?.(TYPED);
+
+/**
+ * Whether a key was typed in a typed-answer box, where a choice's number is a word, not a pick.
+ * @param {KeyboardEvent} e
+ */
+export const inTypedBox = e => !!/** @type {Element} */ (e.target).closest?.(TYPED);
+
+/**
+ * The box whose send button was clicked; null for any other click.
+ * @param {Element} target
+ * @returns {HTMLInputElement | null}
+ */
+export function sendPressed(target) {
+  const button = target.closest?.(TYPED_SEND);
+  return /** @type {HTMLInputElement | null} */ (button?.parentElement?.querySelector(TYPED) ?? null);
 }
 
 /**
