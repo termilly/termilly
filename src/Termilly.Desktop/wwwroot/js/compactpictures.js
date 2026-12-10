@@ -29,6 +29,12 @@ const IMAGE_TYPE = 'image/';
  */
 const PASTE_WITHIN_MS = 8000;
 const REMOVE_WITHIN_MS = 2000;
+/**
+ * How long after a Ctrl+V the picture is asked for: Windows lets one program at a time open the clipboard, and the
+ * paste holds it while the page reads it, so the agent asked at once (Claude Code through PowerShell) found it shut,
+ * took long and failed, while Alt+V, with no paste, was quick.
+ */
+export const PASTE_SETTLE_MS = 250;
 /** The key that pastes a picture besides Ctrl+V: Alt+V, Ctrl+V on macOS. */
 const PICTURE_LETTER = 'v';
 /** The 8px cross on a glyph, on whole and half pixels at its size. */
@@ -84,7 +90,7 @@ export function wirePictures(h) {
     // A copy with words too (a spreadsheet's cells) pastes its words; Alt+V takes its picture.
     if (!picture || data?.getData('text/plain').trim()) return;
     e.preventDefault();
-    void pastePicture(h);
+    setTimeout(() => void pastePicture(h), PASTE_SETTLE_MS);
   });
   h.input.addEventListener('keydown', e => onKey(h, e));
   // A glyph clicked leaves the keyboard in the box.
