@@ -1,7 +1,14 @@
 namespace Termilly.Agent;
 
-/// <summary>What a start of an agent can use: the hook settings' path, the helper's own programs, and the system.</summary>
-internal sealed record AgentLaunch(string Settings, string HookProgram, string CliProgram, bool Windows);
+/// <summary>
+/// What a start of an agent can use: the hook settings' path, the helper's own programs, the system, and the agent's real
+/// program and the arguments the user gave it (none where a launch is only measured).
+/// </summary>
+internal sealed record AgentLaunch(string Settings, string HookProgram, string CliProgram, bool Windows)
+{
+    public string? Agent { get; init; }
+    public IReadOnlyList<string>? UserArguments { get; init; }
+}
 
 /// <summary>How an agent is started so that it has Termilly's hooks and MCP server, with the user's own config left alone.</summary>
 internal interface IAgentStarter
@@ -44,7 +51,7 @@ internal static class HelperAgents
     public static readonly IReadOnlyList<HelperAgent> All =
     [
         new(AgentDefinitions.Claude, new ClaudeStarter(), new ClaudeEvents()),
-        new(AgentDefinitions.Codex, new CodexStarter(), new CodexEvents()),
+        new(AgentDefinitions.Codex, new CodexStarter(new CodexInstall()), new CodexEvents()),
         new(AgentDefinitions.Copilot, new PlainStarter(), new NoEvents()),
         new(AgentDefinitions.OpenCode, OpenCodeStarter.ForThisUser(), new NoEvents()),
     ];

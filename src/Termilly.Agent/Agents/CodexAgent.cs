@@ -2,11 +2,29 @@ using System.Text;
 
 namespace Termilly.Agent;
 
-/// <summary>What Codex gets: Termilly's hooks and MCP server as -c values, and the hooks' program in a variable.</summary>
-internal sealed class CodexStarter : IAgentStarter
+/// <summary>
+/// What Codex gets: Termilly's hooks and MCP server, and the hooks' program in a variable. From Codex 0.175, which takes
+/// only a few old keys with -c and drops the rest (hooks among them), as a profile file of Termilly's own in Codex's
+/// config folder (-p termilly); before it, and where that can't be used, as -c values.
+/// </summary>
+internal sealed class CodexStarter(ICodexInstall install) : IAgentStarter
 {
     /// <summary>Codex's option that sets one config value for this run.</summary>
     private const string ConfigOption = "-c";
+
+    /// <summary>Codex's option that lays a profile file (CODEX_HOME/name.config.toml) over the user's config.</summary>
+    private const string ProfileOption = "-p";
+    private const string ProfileLongOption = "--profile";
+
+    /// <summary>Termilly's profile: its file, termilly.config.toml, holds the same settings the -c values give.</summary>
+    internal const string ProfileName = "termilly";
+    private const string ProfileFileEnd = ".config.toml";
+
+    /// <summary>The first Codex that reads -p as a profile file, and drops hooks given with -c.</summary>
+    private static readonly Version ProfilesSince = new(0, 175, 0);
+
+    /// <summary>What the profile file starts with, so whoever opens it knows where it's from.</summary>
+    private const string ProfileHeader = "# Termilly's settings for Codex in its terminals (hooks, MCP server). Termilly rewrites this file; edits are lost.";
 
     /// <summary>The termilly MCP server's name in Codex's config, which Codex puts before its tools' names.</summary>
     private const string CodexMcpServer = "termilly";
@@ -33,27 +51,64 @@ internal sealed class CodexStarter : IAgentStarter
     /// </remarks>
     public IReadOnlyList<string> Arguments(AgentLaunch launch)
     {
+        var values = ConfigValues(launch);
+        var own = launch.UserArguments ?? [];
+        if (launch.Agent is { } codex && TakesProfile(own) && !HasOwnProfile(own) && install.VersionOf(codex) >= ProfilesSince
+            && install.Write(Path.Combine(install.Home, ProfileName + ProfileFileEnd), string.Join('\n', [ProfileHeader, .. values]) + '\n'))
+        {
+            return [ProfileOption, ProfileName];
+        }
+        return [.. values.SelectMany(value => new[] { ConfigOption, value })];
+    }
+
+    /// <summary>Where Codex's options end: what follows is its prompt's words, whatever they look like.</summary>
+    private const string EndOfOptions = "--";
+
+    /// <summary>
+    /// Codex's commands that take -p (the sessions: a new one, exec, resume, fork, review). Its others (login, update,
+    /// features) refuse it, and have no hooks to run: they get the -c values, as before.
+    /// </summary>
+    private static readonly HashSet<string> ProfileCommands = ["exec", "e", "resume", "fork", "review"];
+    private static readonly HashSet<string> OtherCommands =
+    [
+        "agents", "login", "logout", "mcp", "plugin", "app-server", "remote-control", "app", "completion", "update",
+        "doctor", "sandbox", "debug", "archive", "delete", "migrate-rollouts", "migrate-nfs-db", "unarchive",
+        "exec-server", "features", "help",
+    ];
+
+    /// <summary>Whether this run of Codex takes -p: a session, or a prompt (a first word that names no command of its).</summary>
+    private static bool TakesProfile(IReadOnlyList<string> args) =>
+        args.FirstOrDefault(a => !a.StartsWith('-')) is not { } first || ProfileCommands.Contains(first) || !OtherCommands.Contains(first);
+
+    /// <summary>
+    /// Whether the user picked a profile of their own (-p work, --profile=work), before the end of the options: Codex
+    /// takes one, so Termilly's gives way, with the -c values in its place.
+    /// </summary>
+    private static bool HasOwnProfile(IReadOnlyList<string> args) => args.TakeWhile(a => a != EndOfOptions).Any(a =>
+        a == ProfileOption || a == ProfileLongOption || a.StartsWith(ProfileLongOption + '=', StringComparison.Ordinal)
+        || (a.StartsWith(ProfileOption, StringComparison.Ordinal) && !a.StartsWith(EndOfOptions, StringComparison.Ordinal)));
+
+    /// <summary>Termilly's settings for Codex as config lines (key=value), each also a -c value.</summary>
+    private static List<string> ConfigValues(AgentLaunch launch)
+    {
         var program = launch.Windows ? $"& $env:{Protocol.HookProgramVariable}" : $"\"${Protocol.HookProgramVariable}\"";
         var args = new List<string>();
         foreach (var (name, tools) in HookEvents.Codex)
         {
             var command = $"{program} {HookCommands.Hook} {Protocol.Version} {name} {AgentKinds.Codex}";
             var matcher = tools ? "matcher='*'," : "";
-            args.Add(ConfigOption);
             args.Add($"hooks.{name}=[{{{matcher}hooks=[{{type='command',command={Toml(command)},timeout={CodexHookTimeoutSeconds}}}]}}]");
         }
         // Codex passes MCP servers only the variables named: these say which terminal and Termilly window it's in, and
         // whether it's a team member's (without that one a Codex member got no team tools, and couldn't report). Its tools
         // are approved, as Claude Code uses them: they guard themselves (typing into a terminal or running something works
         // only when Termilly's Settings allow it), so Codex asking first on each was a question with no new answer.
-        args.Add(ConfigOption);
         args.Add($"mcp_servers.{CodexMcpServer}={{command={Toml(launch.CliProgram)},args=['{AgentCommands.Mcp}']," +
             $"env_vars=['{Protocol.PaneVariable}','{Protocol.PipeVariable}','{TerminalEnvironment.TeamMember}'],tool_timeout_sec={CodexToolTimeoutSeconds}," +
             $"default_tools_approval_mode='{CodexApproveTools}'}}");
         // Inline, as Claude Code is, rather than on the alternate screen: there Codex takes the mouse, so Termilly's
         // right-click menu, its file and web links, selecting and the scrollback (searching it, history) didn't work.
         // A -c of the user's own after these still wins.
-        args.Add(ConfigOption);
         args.Add($"{CodexAltScreen}='{CodexAltScreenNever}'");
         return args;
     }

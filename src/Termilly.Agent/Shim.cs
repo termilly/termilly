@@ -31,7 +31,11 @@ internal static class Shim
         var settings = Environment.GetEnvironmentVariable(Protocol.SettingsVariable);
         if (Environment.GetEnvironmentVariable(Protocol.ShimVariable) != "1" && File.Exists(settings))
         {
-            var launch = new AgentLaunch(settings!, Beside(AgentExecutables.Hook), Beside(AgentExecutables.Cli), OperatingSystem.IsWindows());
+            var launch = new AgentLaunch(settings!, Beside(AgentExecutables.Hook), Beside(AgentExecutables.Cli), OperatingSystem.IsWindows())
+            {
+                Agent = real,
+                UserArguments = args,
+            };
             foreach (var arg in agent.Starter.Arguments(launch))
             {
                 start.ArgumentList.Add(arg);

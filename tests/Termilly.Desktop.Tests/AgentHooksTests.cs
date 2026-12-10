@@ -80,12 +80,12 @@ public sealed class AgentHooksTests : IDisposable
     /// <summary>What a start can use, with the parts a test is about.</summary>
     private static AgentLaunch Launch(string settings = "", string hook = "", string cli = "", bool windows = true) => new(settings, hook, cli, windows);
 
-    private static IReadOnlyList<string> Codex(string cli, bool windows) => new CodexStarter().Arguments(Launch(cli: cli, windows: windows));
+    private static IReadOnlyList<string> Codex(string cli, bool windows) => new CodexStarter(new FakeCodexInstall(null)).Arguments(Launch(cli: cli, windows: windows));
 
     [Fact]
     public void Only_codex_gets_the_hook_program_in_a_variable()
     {
-        Assert.Equal(new Dictionary<string, string> { ["TERMILLY_HOOK_EXE"] = "h.exe" }, new CodexStarter().Variables(Launch(hook: "h.exe")));
+        Assert.Equal(new Dictionary<string, string> { ["TERMILLY_HOOK_EXE"] = "h.exe" }, new CodexStarter(new FakeCodexInstall(null)).Variables(Launch(hook: "h.exe")));
         Assert.Empty(((IAgentStarter)new ClaudeStarter()).Variables(Launch(hook: "h.exe")));
     }
 
@@ -146,6 +146,64 @@ public sealed class AgentHooksTests : IDisposable
     public void Codex_hooks_elsewhere_run_the_helper_through_sh() =>
         Assert.Contains("""hooks.Stop=[{hooks=[{type='command',command='"$TERMILLY_HOOK_EXE" hook 1 Stop codex',timeout=3}]}]""",
             Codex("/opt/termilly", windows: false));
+
+    private static IReadOnlyList<string> CodexStarting(FakeCodexInstall install, params string[] own) =>
+        new CodexStarter(install).Arguments(Launch(cli: @"C:\a\termilly.exe") with { Agent = @"C:\npm\codex.cmd", UserArguments = own });
+
+    [Fact]
+    public void Codex_from_0_175_gets_termillys_settings_as_its_own_profile_file_since_it_drops_most_of_c()
+    {
+        var install = new FakeCodexInstall(new Version(0, 175, 0));
+        Assert.Equal(["-p", "termilly"], CodexStarting(install));
+        Assert.Equal([@"C:\npm\codex.cmd"], install.Asked);
+        var (path, text) = Assert.Single(install.Written);
+        Assert.Equal(Path.Combine("home", ".codex", "termilly.config.toml"), path);
+        // The same settings the -c values gave, a line each: hooks, the MCP server, the inline screen.
+        var legacy = CodexStarting(new FakeCodexInstall(new Version(0, 174, 2))).Where((_, i) => i % 2 == 1);
+        Assert.All(legacy, value => Assert.Contains(value, text.Split('\n').Select(l => l.TrimEnd('\r'))));
+        Assert.Contains("""hooks.SessionStart=[{hooks=[{type='command',command='& $env:TERMILLY_HOOK_EXE hook 1 SessionStart codex',timeout=3}]}]""", text, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Older_codex_a_profile_of_the_users_own_or_a_file_that_cant_be_written_keep_the_c_values()
+    {
+        static bool AllC(IReadOnlyList<string> args) => args.Count > 2 && args.Where((_, i) => i % 2 == 0).All(a => a == "-c");
+        Assert.True(AllC(CodexStarting(new FakeCodexInstall(new Version(0, 174, 0)))));
+        Assert.True(AllC(CodexStarting(new FakeCodexInstall(null))));
+        Assert.True(AllC(CodexStarting(new FakeCodexInstall(new Version(0, 175, 0), writes: false))));
+        foreach (var own in new[] { new[] { "-p", "work" }, ["--profile", "work"], ["--profile=work"], ["-pwork"] })
+        {
+            var install = new FakeCodexInstall(new Version(0, 176, 0));
+            Assert.True(AllC(CodexStarting(install, own)));
+            Assert.Empty(install.Written);
+        }
+    }
+
+    [Fact]
+    public void Codex_gets_the_profile_for_its_sessions_and_a_prompt_but_c_for_commands_that_refuse_p()
+    {
+        static bool Profile(params string[] own) => CodexStarting(new FakeCodexInstall(new Version(0, 175, 0)), own).SequenceEqual(["-p", "termilly"]);
+        Assert.True(Profile("exec", "fix it"));
+        Assert.True(Profile("resume", "--last"));
+        Assert.True(Profile("fix the failing test"));
+        Assert.True(Profile("exec", "--", "-print this"));
+        Assert.False(Profile("login"));
+        Assert.False(Profile("features", "list"));
+    }
+
+    [Fact]
+    public void Codexs_folder_gets_termillys_file_once_and_a_file_of_the_users_own_is_left_alone()
+    {
+        Directory.CreateDirectory(_dir);
+        var path = Path.Combine(_dir, "termilly.config.toml");
+        var install = new CodexInstall();
+        Assert.True(install.Write(path, "# ours\nline=1\n"));
+        Assert.True(install.Write(path, "# ours\nline=2\n"));
+        Assert.Equal("# ours\nline=2\n", File.ReadAllText(path));
+        File.WriteAllText(path, "model='mine'\n");
+        Assert.False(install.Write(path, "# ours\nline=3\n"));
+        Assert.Equal("model='mine'\n", File.ReadAllText(path));
+    }
 
     // ---- The hooks Termilly adds to Claude Code ----
 
