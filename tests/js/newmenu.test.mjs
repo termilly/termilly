@@ -42,6 +42,11 @@ test('one list: agents, then shells, with the hosts behind entries of their own'
   assert.equal(items.innerHTML.split('Default').length, 2);
 });
 
+test('rows show no shortcut digits, no keys on hover and no counts of their submenus', () => {
+  reset();
+  assert.doesNotMatch(items.innerHTML, /new-digit|new-keys|<kbd|Ctrl|>\s*\d+\s*</);
+});
+
 /** Clicks an entry of the menu, by its data-new. */
 const clickEntry = make => items.dispatch('click', { target: { closest: () => ({ dataset: { i: String(shown().rows.indexOf(make)) } }) } });
 /** The title of the dialog open, which is then closed. */

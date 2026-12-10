@@ -150,10 +150,7 @@ body.detached-window > .team-page { position: static; border: 0; border-radius: 
 .new-row[data-new="teamRun"] .new-glyph { color: var(--team); }
 .new-detail { margin-left: 8px; color: var(--muted); font-size: var(--detail-size); }
 .new-note { flex: none; color: var(--faint); font-size: var(--detail-size); }
-.new-digit, .new-arrow { flex: none; width: 18px; color: var(--muted); font-size: var(--title-size); text-align: center; }
-.new-keys { display: none; flex: none; gap: 3px; }
-.new-row.sel .new-keys { display: flex; }
-.new-row.sel :is(.new-digit, .new-default) { display: none; }
+.new-arrow { flex: none; width: 18px; color: var(--muted); font-size: var(--title-size); text-align: center; }
 /* Its hosts' submenu: where each is right after its name, its number at the end. */
 .new-hosts { max-width: 380px; }
 .new-hosts .menu-label { flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; }

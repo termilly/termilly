@@ -105,7 +105,7 @@ step('a shell picked from the title bar\'s + opens in the workspace in front', a
   assert.equal((await menuNow()).shown, false);
 });
 
-step('the shortcut a row shows opens it while the find box has the keys', async () => {
+step('Ctrl+Shift+digit opens a profile while the find box has the keys', async () => {
   const count = (/** @type {Awaited<ReturnType<typeof workspaces>>} */ w) => w.list.find(x => x.id === w.active).tabs;
   const before = count(await workspaces());
   await app.click('#new-button');

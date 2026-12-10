@@ -7,10 +7,10 @@
 // here in its right-click menu (this menu opens beside that one), in that one.
 
 import { state, emit, on, wsById, defaultProfile, EVENTS } from './store.js';
-import { newMenuGroups, shortcutDigit } from './newkinds.js';
+import { newMenuGroups } from './newkinds.js';
 import { PAGE } from './protocol.js';
 import { send } from './host.js';
-import { escapeHtml, badgeHtml, keysHtml, ICONS } from './ui.js';
+import { escapeHtml, badgeHtml, ICONS } from './ui.js';
 import { byId, targetOf } from './dom.js';
 import { fuzzyMatch, markMatch } from './fuzzy.js';
 import { walkList, markRow } from './listcursor.js';
@@ -40,9 +40,9 @@ const LABEL = Object.freeze({
 });
 
 /**
- * A row: a profile, or another entry (make, with its icon). detail: shown after its name; count: how many its submenu has;
- * submenu: the entries beside it.
- * @typedef {{ name: string, profile?: SessionProfile, detail?: string, make?: string, icon?: string, count?: number, submenu?: () => MenuEntry[] }} Row
+ * A row: a profile, or another entry (make, with its icon). detail: shown after its name; submenu: the entries
+ * beside it.
+ * @typedef {{ name: string, profile?: SessionProfile, detail?: string, make?: string, icon?: string, submenu?: () => MenuEntry[] }} Row
  * @typedef {{ label: string, rows: Row[] }} Group rows under a heading, or under a line when it has no label
  */
 
@@ -76,7 +76,7 @@ const hostRow = profile => ({ name: profile.name, profile, detail: profile.descr
 /** Hosts as a submenu's entries. @param {SessionProfile[]} profiles @returns {MenuEntry[]} */
 const hostEntries = profiles => profiles.map(p => ({
   label: p.name, icon: badgeHtml(p), title: p.description,
-  hint: `<span class="new-detail">${escapeHtml(p.description ?? '')}</span><span class="new-digit">${shortcutDigit(state.profiles, p) ?? ''}</span>`,
+  hint: `<span class="new-detail">${escapeHtml(p.description ?? '')}</span>`,
   action: () => newTab({ profile: p.id, wsId: targetId() }),
 }));
 
@@ -107,9 +107,9 @@ function wholeMenu() {
   /** @type {Row[]} */
   const others = [
     computerRow,
-    { name: LABEL.ssh, make: MAKE.ssh, icon: NEW_MENU_ICONS.hosts, count: ssh.length, submenu: () => sshEntries(ssh) },
+    { name: LABEL.ssh, make: MAKE.ssh, icon: NEW_MENU_ICONS.hosts, submenu: () => sshEntries(ssh) },
   ];
-  if (devices.length || findsContainers()) others.push({ name: LABEL.devices, make: MAKE.devices, icon: NEW_MENU_ICONS.devices, count: devices.length, submenu: () => deviceEntries(devices) });
+  if (devices.length || findsContainers()) others.push({ name: LABEL.devices, make: MAKE.devices, icon: NEW_MENU_ICONS.devices, submenu: () => deviceEntries(devices) });
   return [
     { label: LABEL.agents, rows: [...agents.map(profileRow), ...agentRows()] },
     { label: LABEL.terminals, rows: terminals.map(profileRow) },
@@ -139,14 +139,13 @@ function everything() {
 const scoreOf = (row, q) => fuzzyMatch(q, `${row.name} ${row.profile?.description ?? ''}`)?.score ?? null;
 
 /** @param {Row} row @param {number} i @param {string} q */
-function rowHtml({ name, profile, detail, make, icon, count, submenu }, i, q) {
-  const digit = profile ? shortcutDigit(state.profiles, profile) : null;
+function rowHtml({ name, profile, detail, make, icon, submenu }, i, q) {
   const what = profile ? `data-profile="${escapeHtml(profile.id)}" title="${escapeHtml(profile.description ?? '')}"` : `data-new="${make}"`;
   return `<div class="menu-row new-row${i === list.cursor ? ` ${SELECTED}` : ''}" role="option" id="${ROW_ID}${i}" data-i="${i}" ${what}${submenu ? ' aria-haspopup="menu"' : ''}>
     ${profile ? badgeHtml(profile) : `<span class="new-glyph">${icon}</span>`}
     <span class="menu-label">${markMatch(name, q, escapeHtml)}${detail ? `<span class="new-detail">${escapeHtml(detail)}</span>` : ''}</span>
-    ${profile && profile.id === defaultProfile() ? '<span class="new-note new-default">Default</span>' : ''}${count ? `<span class="new-note">${count}</span>` : ''}
-    ${digit ? `<span class="new-digit">${digit}</span><span class="new-keys">${keysHtml(`Ctrl Shift ${digit}`)}</span>` : ''}${submenu ? '<span class="new-arrow">›</span>' : ''}</div>`;
+    ${profile && profile.id === defaultProfile() ? '<span class="new-note new-default">Default</span>' : ''}
+    ${submenu ? '<span class="new-arrow">›</span>' : ''}</div>`;
 }
 
 /** The groups' rows under their headings; the first heading says which workspace, when it isn't the one in front. @param {Group[]} groups @param {string} q */
@@ -295,7 +294,7 @@ input.addEventListener('input', () => {
 });
 walkList({ input, list: items, row: ROW, cursor: () => list.cursor, count: () => list.rows.length, pick, enter: openAt });
 input.addEventListener('keydown', e => {
-  // The shortcuts the rows show work here too (js/main.js leaves the keys typed in a field alone).
+  // Ctrl+Shift+digit opens a profile here too (js/main.js leaves the keys typed in a field alone).
   const digit = e.ctrlKey && e.shiftKey && !e.altKey ? DIGIT.exec(e.code)?.[1] : null;
   const profile = digit ? state.profiles[Number(digit) - 1] : null;
   if (profile) {
