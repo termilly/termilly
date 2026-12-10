@@ -43,6 +43,17 @@ public sealed class DefaultWorkspaceLookTests : IDisposable
     }
 
     [Fact]
+    public void A_new_installation_opens_agents_in_Minimal_with_small_terminals_and_an_older_file_keeps_Detailed_and_Margin()
+    {
+        var fresh = SettingsFile.Load(SettingsPath).Agents;
+        Assert.Equal((SettingValues.AgentView.Minimal, SettingValues.AgentStyle.Terminals), (fresh.OpenIn, fresh.ViewStyle));
+
+        File.WriteAllText(SettingsPath, """{ "version": 2, "interface": { "layout": "normal" } }""");
+        var older = SettingsFile.Load(SettingsPath).Agents;
+        Assert.Equal((SettingValues.AgentView.Detailed, SettingValues.AgentStyle.Margin), (older.OpenIn, older.ViewStyle));
+    }
+
+    [Fact]
     public void Saved_settings_keep_them_on()
     {
         SettingsFile.Save(new AppSettings { Interface = new() { WorkspaceDots = true, TreeLines = true } }, SettingsPath);

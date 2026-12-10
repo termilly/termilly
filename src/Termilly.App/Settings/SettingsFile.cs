@@ -56,8 +56,9 @@ internal static class SettingsFile
     /// <summary>
     /// The defaults on a system. A Mac keeps the fonts it had before Geist and 13px became the defaults: the system's
     /// own for the app, and 14px terminals. Workspaces start without colour dots and tree lines, and with the full row
-    /// highlighted, here rather than in InterfaceSettings: a file saved before those settings existed has no value for
-    /// them, and keeps the dots and lines on and the highlight on the terminal.
+    /// highlighted; agents open in Minimal with small terminals. These are set here rather than in the groups: a file saved
+    /// before those settings existed has no value for them, and keeps the dots and lines on, the highlight on the terminal,
+    /// and agents in Detailed with the Margin style.
     /// </summary>
     internal static AppSettings DefaultsFor(bool mac)
     {
@@ -69,6 +70,11 @@ internal static class SettingsFile
                 WorkspaceDots = false,
                 TreeLines = false,
                 SidebarMark = SettingValues.SidebarMark.Row,
+            },
+            Agents = plain.Agents with
+            {
+                OpenIn = SettingValues.AgentView.Minimal,
+                ViewStyle = SettingValues.AgentStyle.Terminals,
             },
         };
         return mac
