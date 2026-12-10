@@ -33,7 +33,7 @@ internal sealed partial class CodexInstall : ICodexInstall
     /// <summary>How long Codex may take to say its version before the start goes on without it.</summary>
     private static readonly TimeSpan VersionWait = TimeSpan.FromSeconds(5);
 
-    [GeneratedRegex(@"(\d+)\.(\d+)\.(\d+)")]
+    [GeneratedRegex(@"\d+\.\d+\.\d+")]
     private static partial Regex VersionNumber();
 
     public string Home => Environment.GetEnvironmentVariable(HomeVariable) is { Length: > 0 } home
@@ -61,7 +61,7 @@ internal sealed partial class CodexInstall : ICodexInstall
                 return null;
             }
             return VersionNumber().Match(output.Result) is { Success: true } m
-                ? new Version(int.Parse(m.Groups[1].Value), int.Parse(m.Groups[2].Value), int.Parse(m.Groups[3].Value))
+                ? Version.Parse(m.Value)
                 : null;
         }
         catch (Exception e) when (e is Win32Exception or InvalidOperationException or IOException)
