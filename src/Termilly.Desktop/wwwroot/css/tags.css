@@ -122,6 +122,8 @@ body.dragging-pane.picture-drag #drag-ghost { display: none; }
 #drop-preview span { position: relative; }
 /* Shown afresh (js/panes.js): at its place at once, not sliding from where it was last. */
 #drop-preview.placing { transition: none; }
+/* A window's outline follows the pointer (js/panes.js): only its fading in and out is eased. */
+#drop-preview.follows { transition: opacity 0.12s; }
 #drop-preview span {
   padding: 4px 10px;
   border-radius: 6px;

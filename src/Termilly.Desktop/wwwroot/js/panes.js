@@ -41,6 +41,8 @@ const DRAG_SOURCE = 'drag-source';
 /** The drop preview while it's shown, and while it's put in place without sliding there. */
 const VISIBLE = 'visible';
 const PLACING = 'placing';
+/** The outline of a window going out follows the pointer: no sliding after it (css/tags.css). */
+const FOLLOWS = 'follows';
 /** A strip tab whose terminal wants attention. */
 const ATTENTION = 'attention';
 
@@ -345,6 +347,7 @@ export function closeTab(tab) {
   if (!state.tabs.has(tab.id)) return;
   // Its window goes with it (one still opening too); the pane isn't wanted back.
   tab.detached = false;
+  keepScroll(tab);
   closeWindow(windowKey(tab), { quiet: true });
   const ws = wsById(tab.wsId);
   if (!ws) {
@@ -468,6 +471,8 @@ export function detachTab(tab, at, place) {
   const ws = wsById(tab.wsId);
   if (!ws || !tab.view || tab.detached) return;
   const { el } = tab.view;
+  // Moved to another page its scroll is lost, the terminal's and its agent view's, as a hidden one's (restoreScroll).
+  keepScroll(tab);
   detach(windowKey(tab), {
     // It remembers its place: it opens there again (after a restart too, reopenWindows).
     el, title: tabTitle(tab), at, place, remember: true, onClosed: () => attachTab(tab), onResize: scheduleFit, onMoved: () => moved(tab),
@@ -501,6 +506,7 @@ function moved(tab) {
   takeBackHeader(tab);
   view.el.classList.remove(TAB_HIDDEN);
   rehome(tab);
+  restoreScroll(tab);
   view.term?.focus();
   if (!ws) return;
   // The workspace's focus moves to a terminal still in it.
@@ -518,12 +524,14 @@ function moved(tab) {
 export function attachTab(tab) {
   if (!tab.detached) return;
   tab.detached = false;
+  keepScroll(tab);
   closeWindow(windowKey(tab), { quiet: true });
   persist();
   const ws = wsById(tab.wsId);
   if (!ws || !state.tabs.has(tab.id)) return;
   renderWorkspace(ws);
   rehome(tab);
+  restoreScroll(tab);
   emit(EVENTS.tab, tab);
   emit(EVENTS.workspaces);
   if (ws.id === state.activeId) focusTab(tab); else ws.focusId = tab.id;
@@ -618,6 +626,7 @@ export function bringBack(tab, focus = true) {
   tab.setAside = undefined;
   renderWorkspace(ws);
   rehome(tab);
+  restoreScroll(tab);
   emit(EVENTS.tab, tab);
   emit(EVENTS.workspaces);
   persist();
@@ -636,7 +645,7 @@ const asideScroll = new WeakMap();
 const asideScrolled = new WeakMap();
 
 /**
- * Notes where a terminal is scrolled to as it's set aside: off the page, its scroll is lost.
+ * Notes where a terminal is scrolled to as it's set aside or moves to another window: off the page, its scroll is lost.
  * @param {Tab} tab
  */
 function keepScroll(tab) {
@@ -2198,6 +2207,7 @@ function showOutline(r, zone, picture = null, label = ZONE_LABELS[zone]) {
   // Shown afresh, it's at its place at once rather than sliding from where it was last.
   const appearing = !dropPreview.classList.contains(VISIBLE);
   dropPreview.classList.toggle(PLACING, appearing);
+  dropPreview.classList.toggle(FOLLOWS, zone === ZONE.window);
   Object.assign(dropPreview.style, { left: `${box.x}px`, top: `${box.y}px`, width: `${box.w}px`, height: `${box.h}px` });
   /** @type {Element} */ (dropPreview.firstElementChild).textContent = label;
   dropPreview.classList.add(VISIBLE);

@@ -58,3 +58,10 @@ test('a window\'s title bar is square, and lights whenever the window has the fo
 test('a terminal\'s close goes red under the mouse, as the window\'s Close does', () => {
   assert.match(read('css/panes.css'), /\.pane-btn\.close-btn:hover \{ background: var\(--danger\); color: #ffffff; \}/);
 });
+
+test('a terminal moved into a window of its own or back keeps where it and its agent view were scrolled', () => {
+  const panes = read('js/panes.js');
+  assert.match(panes, /export function detachTab[\s\S]*?keepScroll\(tab\);\s*detach\(/);
+  assert.match(panes, /function moved\(tab\) \{[\s\S]*?rehome\(tab\);\s*restoreScroll\(tab\);/);
+  assert.match(panes, /export function attachTab[\s\S]*?keepScroll\(tab\);\s*closeWindow\([\s\S]*?rehome\(tab\);\s*restoreScroll\(tab\);/);
+});

@@ -69,3 +69,10 @@ test('going out, the outline is the window it opens in: its size, where it opens
   assert.match(panes, /else showOutline\(out && last \? openingAt\(from, last\.x, last\.y\) : null, ZONE\.window\);/);
   assert.match(panes, /const at = followsPicture \? \{ x: x - grip\.x, y: y - grip\.y \} : \{ x: x - OFFSET_PX, y: y - OFFSET_PX \};/);
 });
+
+test('the window\'s outline keeps up with the pointer: it doesn\'t slide after it as a split\'s outline does', () => {
+  const panes = fs.readFileSync(new URL('../../src/Termilly.Desktop/wwwroot/js/panes.js', import.meta.url), 'utf8');
+  const css = fs.readFileSync(new URL('../../src/Termilly.Desktop/wwwroot/css/tags.css', import.meta.url), 'utf8');
+  assert.match(panes, /dropPreview\.classList\.toggle\(FOLLOWS, zone === ZONE\.window\);/);
+  assert.match(css, /#drop-preview\.follows \{ transition: opacity 0\.12s; \}/);
+});
