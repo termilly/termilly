@@ -63,11 +63,9 @@ const tabNow = () => (shownTab === ALL_AGENTS || agentTabs().includes(shownTab) 
 /**
  * Shows the picks of the tab that shows: the ticks, what's under a step, whether the agent follows All agents, and
  * the sample turn drawn with them.
- * @param {HTMLElement} body
+ * @param {HTMLElement} root the designer
  */
-export function customViewSync(body) {
-  const root = /** @type {HTMLElement | null} */ (body.querySelector(PART.root));
-  if (!root) return;
+function show(root) {
   const custom = state.settings.agents.customView;
   const tab = tabNow();
   const agent = tab === ALL_AGENTS ? null : tab;
@@ -89,6 +87,15 @@ export function customViewSync(body) {
   setHtmlIfChanged(find(root, PART.feed), `<div class="cv-lines">${linesHtml([...SAMPLE_TURN], undefined, { amount: agentView.custom, picks, style: styleNow() })}</div>`);
 }
 
+/**
+ * Shows the settings in the designer, where the page has one.
+ * @param {HTMLElement} body
+ */
+export function customViewSync(body) {
+  const root = /** @type {HTMLElement | null} */ (body.querySelector(PART.root));
+  if (root) show(root);
+}
+
 /** @param {CustomView} custom */
 const save = custom => updateSettings(GROUPS.agents, { customView: custom });
 
@@ -107,7 +114,7 @@ export function customViewClick(e) {
   const [tabButton, under, from] = [hit(PART.tab), hit(PART.under), hit(PART.from)];
   if (tabButton) {
     shownTab = tabButton.dataset.vdTab ?? ALL_AGENTS;
-    customViewSync(root);
+    show(root);
   } else if (hit(PART.follow)) {
     save(setApart(custom, tab, !isApart(custom, tab)));
   } else if (under) {
