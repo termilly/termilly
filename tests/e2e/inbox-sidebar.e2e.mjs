@@ -84,6 +84,20 @@ step('the button docks the notification center on the right, and no dropdown ope
   assert.equal(await app.eval(async t => (await t.import('store.js')).state.inbox.open), true);
 });
 
+step('one thing looks selected at a time: the notification center in focus, the terminal\'s ring goes; back in the terminal, it returns', async () => {
+  /** The ring of the terminal in use, and whether the notification center shows its own. */
+  const rings = () => app.eval(t => ({
+    terminal: getComputedStyle(t.$('.pane.focused')).boxShadow !== 'none',
+    panel: getComputedStyle(t.$('.inbox-panel')).boxShadow !== 'none',
+  }));
+  await app.eval(t => t.$('.inbox-panel').focus());
+  await until(async () => !(await rings()).terminal, 'the terminal steps back');
+  assert.deepEqual(await rings(), { terminal: false, panel: true });
+  await app.eval(t => t.$('.pane.focused .xterm-helper-textarea').focus());
+  await until(async () => (await rings()).terminal, 'the terminal is selected again');
+  assert.deepEqual(await rings(), { terminal: true, panel: false });
+});
+
 step('each note is in its status\'s group: Needs you, Errors, Done, then Schedules', async () => {
   await agentSays('asks', { state: 'needs-input', tool: 'Bash', target: 'npm test' });
   await agentSays('fails', { state: 'error', reason: 'Connection refused', unread: true });
