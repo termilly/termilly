@@ -31,7 +31,7 @@
 .sub-row.done .sub-icon { color: var(--ok, #7ee787); }
 .sub-row.unknown .sub-icon { color: var(--muted); }
 .sub-row.error .sub-icon { color: var(--danger, #ff7b72); }
-.sub-spin, .busy-spin { flex: none; width: 9px; height: 9px; border: 1.5px solid var(--accent); border-right-color: transparent; border-radius: 50%; corner-shape: round; animation: sub-spin 0.9s linear infinite; }
+.sub-spin, .busy-spin { flex: none; width: 9px; height: 9px; border: 1.5px solid var(--accent); border-right-color: transparent; border-radius: 50%; animation: sub-spin 0.9s linear infinite; }
 @keyframes sub-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .sub-spin, .busy-spin { animation: none; } }
 .sub-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -41,7 +41,7 @@
 .sub-tool { flex: none; padding: 0 5px; border-radius: 4px; background: var(--accent-fill); color: var(--text); font-size: 10.5px; }
 .sub-tool.needs, .sub-row.needs .sub-icon { background: color-mix(in srgb, var(--attention) 22%, transparent); color: var(--attention); }
 .sub-time { flex: none; font-variant-numeric: tabular-nums; font-size: var(--detail-size); }
-.sub-badge { padding: 0 5px; border-radius: 8px; corner-shape: round; background: var(--accent-fill); color: var(--accent); font-size: 10px; font-weight: 600; line-height: 15px; white-space: nowrap; }
+.sub-badge { padding: 0 5px; border-radius: 8px; background: var(--accent-fill); color: var(--accent); font-size: 10px; font-weight: 600; line-height: 15px; white-space: nowrap; }
 
 /* Agent cost (js/cost.js). */
 .cost-chip { padding: 0 4px; border-radius: 4px; color: var(--muted); font-size: 10.5px; font-variant-numeric: tabular-nums; }
@@ -67,12 +67,12 @@
 .ws-row .ws-name { flex: 0 1 auto; min-width: 48px; }
 
 /* The output viewer (js/viewer.js): a panel over the right edge, like the change preview's. */
-.viewer-panel { position: absolute; top: 0; right: 0; bottom: 0; z-index: 56; display: flex; width: min(58vw, 960px); min-width: 340px; box-shadow: var(--shadow-pop); border-radius: var(--radius); corner-shape: var(--corner-surface); }
+.viewer-panel { position: absolute; top: 0; right: 0; bottom: 0; z-index: 56; display: flex; width: min(58vw, 960px); min-width: 340px; box-shadow: var(--shadow-pop); border-radius: var(--radius); }
 .viewer-panel[hidden] { display: none; }
 .viewer { flex: 1; border-color: var(--border-strong); }
 .vw-icon svg { width: 13px; height: 13px; color: var(--accent); }
 .vw-name { max-width: 380px; font-family: var(--mono); font-size: 12px; }
-.vw-live { padding: 0 6px; border-radius: 8px; corner-shape: var(--corner-surface); background: color-mix(in srgb, var(--ok, #7ee787) 18%, transparent); color: var(--ok, #7ee787); font-size: 10px; font-weight: 700; text-transform: uppercase; }
+.vw-live { padding: 0 6px; border-radius: 8px; background: color-mix(in srgb, var(--ok, #7ee787) 18%, transparent); color: var(--ok, #7ee787); font-size: 10px; font-weight: 700; text-transform: uppercase; }
 .vw-live[hidden] { display: none; }
 .vw-count { margin-left: auto; color: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
 .vw-bar { display: flex; flex: none; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px 8px; border-bottom: 1px solid var(--border); background: var(--surface); }
@@ -110,7 +110,7 @@
 [data-theme="light"] .vw-n { color: #8250df; }
 
 /* Terminals working together (js/together.js): who's reading or typing here just now. */
-.access-mark { flex: none; padding: 0 7px; border-radius: 8px; corner-shape: var(--corner-surface); background: color-mix(in srgb, var(--accent) 18%, transparent); color: var(--text); font-size: 10.5px; line-height: 17px; white-space: nowrap; animation: access-in 0.3s ease-out; }
+.access-mark { flex: none; padding: 0 7px; border-radius: 8px; background: color-mix(in srgb, var(--accent) 18%, transparent); color: var(--text); font-size: 10.5px; line-height: 17px; white-space: nowrap; animation: access-in 0.3s ease-out; }
 .access-mark[hidden] { display: none; }
 /* Allow everything (js/allowmark.js): the open lock drawn at its own 16px, then the words; a click turns it off. */
 .allow-mark { display: inline-flex; align-items: center; gap: 2px; margin-right: 6px; padding-left: 3px; border: 0; font-family: inherit; cursor: pointer; }
@@ -121,7 +121,7 @@
 
 /* Replay (js/replay.js): the player over the window. */
 .replay-layer { z-index: 90; }
-.replay { display: flex; flex-direction: column; max-width: calc(100vw - 48px); max-height: calc(100vh - 48px); overflow: hidden; border: 1px solid var(--border-strong); border-radius: var(--radius); corner-shape: var(--corner-surface); background: var(--surface); box-shadow: var(--shadow-pop); }
+.replay { display: flex; flex-direction: column; max-width: calc(100vw - 48px); max-height: calc(100vh - 48px); overflow: hidden; border: 1px solid var(--border-strong); border-radius: var(--radius); background: var(--surface); box-shadow: var(--shadow-pop); }
 .rp-icon svg { width: 13px; height: 13px; color: var(--accent); }
 .rp-sub { margin-left: 8px; color: var(--muted); font-size: 11px; }
 .rp-screen { flex: 1; min-height: 0; overflow: auto; padding: 8px 10px; background: #0a0a0a; }
@@ -136,11 +136,11 @@
 .log-chip { color: var(--accent); }
 
 /* SSH reconnect (js/reconnect.js): the bar over a terminal whose connection dropped. */
-.reconnect-bar { position: absolute; top: 38px; left: 50%; z-index: 6; display: flex; align-items: center; gap: 10px; max-width: calc(100% - 24px); padding: 7px 8px 7px 12px; transform: translateX(-50%); border: 1px solid color-mix(in srgb, var(--attention) 50%, transparent); border-radius: 9px; corner-shape: var(--corner-surface); background: color-mix(in srgb, var(--attention) 12%, var(--surface)); box-shadow: var(--shadow-pop); font-size: 12.5px; white-space: nowrap; }
-.rc-dot { width: 8px; height: 8px; border-radius: 50%; corner-shape: round; background: var(--attention); animation: rec-blink 1.2s ease-in-out infinite; }
+.reconnect-bar { position: absolute; top: 38px; left: 50%; z-index: 6; display: flex; align-items: center; gap: 10px; max-width: calc(100% - 24px); padding: 7px 8px 7px 12px; transform: translateX(-50%); border: 1px solid color-mix(in srgb, var(--attention) 50%, transparent); border-radius: 9px; background: color-mix(in srgb, var(--attention) 12%, var(--surface)); box-shadow: var(--shadow-pop); font-size: 12.5px; white-space: nowrap; }
+.rc-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--attention); animation: rec-blink 1.2s ease-in-out infinite; }
 .rc-text { overflow: hidden; text-overflow: ellipsis; }
 /* "Set up Termilly on this host" (js/remotehost.js): an offer, not a problem, so in the accent rather than yellow. */
-.remote-bar, .ssh-save-bar { position: absolute; top: 38px; left: 50%; z-index: 6; display: flex; align-items: center; gap: 10px; max-width: calc(100% - 24px); padding: 7px 8px 7px 12px; transform: translateX(-50%); border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent); border-radius: 9px; corner-shape: var(--corner-surface); background: color-mix(in srgb, var(--accent) 10%, var(--surface)); box-shadow: var(--shadow-pop); font-size: 12.5px; white-space: nowrap; }
+.remote-bar, .ssh-save-bar { position: absolute; top: 38px; left: 50%; z-index: 6; display: flex; align-items: center; gap: 10px; max-width: calc(100% - 24px); padding: 7px 8px 7px 12px; transform: translateX(-50%); border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent); border-radius: 9px; background: color-mix(in srgb, var(--accent) 10%, var(--surface)); box-shadow: var(--shadow-pop); font-size: 12.5px; white-space: nowrap; }
 .remote-bar .rb-text, .ssh-save-bar .rb-text { overflow: hidden; text-overflow: ellipsis; }
 /* Both bars at once (the password asked, the host not set up yet): the second sits under the first. */
 .remote-bar ~ .ssh-save-bar, .ssh-save-bar ~ .remote-bar { top: 84px; }
@@ -162,6 +162,6 @@
 .task-note.failed { color: var(--danger, #ff7b72); }
 .task-row.failed .sub-icon { color: var(--danger, #ff7b72); }
 .task-row.done .sub-icon { color: var(--ok, #7ee787); }
-.tasks-chip { display: inline-flex; flex: none; align-items: center; gap: 5px; height: 18px; padding: 0 7px; border: 1px solid color-mix(in srgb, var(--accent) 40%, transparent); border-radius: 9px; corner-shape: round; background: var(--accent-fill); color: var(--text); font-size: 11px; line-height: 16px; cursor: pointer; }
+.tasks-chip { display: inline-flex; flex: none; align-items: center; gap: 5px; height: 18px; padding: 0 7px; border: 1px solid color-mix(in srgb, var(--accent) 40%, transparent); border-radius: 9px; background: var(--accent-fill); color: var(--text); font-size: 11px; line-height: 16px; cursor: pointer; }
 .tasks-chip[hidden] { display: none; }
 .tasks-chip:hover { border-color: var(--accent); }

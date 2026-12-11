@@ -8,7 +8,7 @@
   width: 320px;
   height: min(500px, calc(100vh - 16px));
   border: 1px solid var(--border-strong);
-  border-radius: 12px; corner-shape: var(--corner-surface);
+  border-radius: 12px;
   background: var(--raised);
   box-shadow: var(--shadow-pop);
   animation: pop-in 0.12s ease-out;

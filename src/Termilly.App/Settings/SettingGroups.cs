@@ -126,8 +126,8 @@ internal sealed record InterfaceSettings
     public string FileIcons { get; init; } = SettingValues.FileIcons.Default;
     /// <summary>The title bar logo's colours (<see cref="SettingValues.LogoColors"/>).</summary>
     public string LogoColors { get; init; } = SettingValues.LogoColors.Default;
-    /// <summary>The shape of the app's corners (<see cref="SettingValues.Corners"/>).</summary>
-    public string Corners { get; init; } = SettingValues.Corners.Default;
+    /// <summary>Space and rounded corners between the sidebar, terminals and docked panels (Normal layout); off, they meet on a line.</summary>
+    public bool PanelGaps { get; init; } = true;
     /// <summary>Each workspace's colour dot: in the sidebar (Normal) and on the dock's workspace button (Minimal).</summary>
     public bool WorkspaceDots { get; init; } = true;
     /// <summary>Workspaces' names in the sidebar are in their own colours.</summary>
@@ -193,7 +193,6 @@ internal sealed record InterfaceSettings
         TabMark = SettingChecks.OneOf(TabMark, SettingValues.TabMark.All, SettingValues.TabMark.Default),
         FileIcons = SettingChecks.OneOf(FileIcons, SettingValues.FileIcons.All, SettingValues.FileIcons.Default),
         LogoColors = SettingChecks.OneOf(LogoColors, SettingValues.LogoColors.All, SettingValues.LogoColors.Default),
-        Corners = SettingChecks.OneOf(Corners, SettingValues.Corners.All, SettingValues.Corners.Default),
         SidebarMark = SettingChecks.OneOf(SidebarMark, SettingValues.SidebarMark.All, SettingValues.SidebarMark.Default),
         WorkspaceMark = SettingChecks.OneOf(WorkspaceMark, SettingValues.WorkspaceMark.All, SettingValues.WorkspaceMark.Default),
         MenuPick = SettingChecks.OneOf(MenuPick, SettingValues.MenuPick.All, SettingValues.MenuPick.Default),

@@ -130,7 +130,7 @@ body[data-sidebar="open"] #titlebar:has(> .tb-left > .toolbar) .crumb { display:
 body.moving-bar, body.moving-bar * { cursor: grabbing !important; -webkit-user-select: none; user-select: none; }
 /* While it's dragged the whole bar lights up, so it's plain what's moving and where it lands; no single button looks
    hovered. A shadow, not a border, so nothing in the layout moves. */
-body.moving-bar .toolbar.moving { border-radius: 8px; corner-shape: var(--corner-surface); background: var(--accent-fill); box-shadow: 0 0 0 1px var(--accent); }
+body.moving-bar .toolbar.moving { border-radius: 8px; background: var(--accent-fill); box-shadow: 0 0 0 1px var(--accent); }
 body.moving-bar .toolbar.moving .tool { background: none; color: var(--text); }
 
 .tool, .window-controls button {

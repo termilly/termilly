@@ -44,7 +44,7 @@ body[data-layout="minimal"][data-pane-names="hover"] .pane.task-open[data-task-p
 .task-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .task-kind { flex: none; padding: 0 5px; border-radius: 4px; background: var(--hover); color: var(--muted); font-size: 10.5px; font-weight: 400; line-height: 16px; }
 .task-time { flex: none; color: var(--muted); font-size: 11px; font-weight: 400; font-variant-numeric: tabular-nums; }
-.task-count { flex: none; padding: 0 5px; border-radius: 8px; corner-shape: round; background: var(--accent-fill); color: var(--accent); font-size: 10.5px; line-height: 15px; }
+.task-count { flex: none; padding: 0 5px; border-radius: 8px; background: var(--accent-fill); color: var(--accent); font-size: 10.5px; line-height: 15px; }
 .task-mark { display: grid; flex: none; place-items: center; width: 12px; font-size: 11px; }
 .task-mark.done { color: var(--ok, #7ee787); }
 .task-mark.failed { color: var(--danger, #ff7b72); }

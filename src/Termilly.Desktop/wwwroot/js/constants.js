@@ -719,7 +719,7 @@ export const UPDATE_STATE = Object.freeze({
   byHand: 'byHand',
 });
 
-/** C#: SettingValues (Settings/SettingValues.cs, Settings/SettingValues.Changes.cs, Settings/SettingValues.Agents.cs, Settings/SettingValues.Logo.cs, Settings/SettingValues.Corners.cs). */
+/** C#: SettingValues (Settings/SettingValues.cs, Settings/SettingValues.Changes.cs, Settings/SettingValues.Agents.cs, Settings/SettingValues.Logo.cs). */
 export const SETTING_VALUES = Object.freeze({
   theme: Object.freeze({
     dark: 'dark',
@@ -1043,14 +1043,6 @@ export const SETTING_VALUES = Object.freeze({
     raisedText: 'raised-text',
     default: 'original',
     all: Object.freeze(['original', 'accent', 'text', 'muted', 'raised-accent', 'raised-text']),
-  }),
-  corners: Object.freeze({
-    rounded: 'rounded',
-    cut: 'cut',
-    cutSurfaces: 'cut-surfaces',
-    cutSquare: 'cut-square',
-    default: 'rounded',
-    all: Object.freeze(['rounded', 'cut', 'cut-surfaces', 'cut-square']),
   }),
 });
 

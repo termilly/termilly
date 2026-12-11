@@ -5,6 +5,9 @@
 /* What terminals and the tools beside them share: the name line's height and insets, and the edge of the one in use. */
 body[data-layout="minimal"] { --gap: 1px; --strip: 32px; --name-line: 24px; --name-line-pad: 0 4px 0 10px; --in-use-edge: inset 2px 0 0 var(--accent); }
 
+/* Normal with Settings › Appearance › Layout › Gaps between panels off (js/panelgaps.js) is joined as Minimal is: the
+   rules below that say so name both. What is Normal's alone is in css/joined.css. */
+
 /* ---- The strip ---- */
 
 /* Two columns, not Normal's three: with the search box gone from the middle one, the window's buttons would move into it. */
@@ -42,25 +45,25 @@ body[data-layout="minimal"] :is(.mini-aside, .mini-needs):hover { background: va
    on the left). */
 body[data-layout="minimal"] .mini-needs:not([hidden])::after { content: ""; width: 1px; height: 16px; margin-left: 6px; background: var(--border-strong); }
 :root[data-os="mac"] body[data-layout="minimal"] .mini-needs::after { display: none; }
-.mini-needs-dot { width: 7px; height: 7px; border-radius: 50%; corner-shape: round; background: var(--attention); }
+.mini-needs-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--attention); }
 
 /* ---- Terminals: a 1px line between them, no frames ---- */
 
-body[data-layout="minimal"] #workspace { background: var(--border); }
-body[data-layout="minimal"] .pane { border: 0; border-radius: 0; box-shadow: none; animation: none; }
+body:is([data-layout="minimal"], [data-panels="joined"]) #workspace { background: var(--border); }
+body:is([data-layout="minimal"], [data-panels="joined"]) .pane { border: 0; border-radius: 0; box-shadow: none; animation: none; }
 /* A team's page takes the terminals' place: square and with no frame, as they are. */
-body[data-layout="minimal"] .team-page { border: 0; border-radius: 0; }
+body:is([data-layout="minimal"], [data-panels="joined"]) .team-page { border: 0; border-radius: 0; }
 /* Drawn over the terminal (its canvas would cover a shadow on the pane): the accent edge of the one in focus, and the
    amber or red frame of one that needs you or failed. */
-body[data-layout="minimal"] .pane::after { content: ""; position: absolute; inset: 0; z-index: 5; pointer-events: none; }
-body[data-layout="minimal"] .pane.focused::after { box-shadow: var(--in-use-edge); }
-body[data-layout="minimal"] .pane[data-activity="needs"]::after { box-shadow: inset 0 0 0 1px var(--attention); }
-body[data-layout="minimal"] .pane[data-activity="error"]::after { box-shadow: inset 0 0 0 1px var(--danger); }
+body:is([data-layout="minimal"], [data-panels="joined"]) .pane::after { content: ""; position: absolute; inset: 0; z-index: 5; pointer-events: none; }
+body:is([data-layout="minimal"], [data-panels="joined"]) .pane.focused::after { box-shadow: var(--in-use-edge); }
+body:is([data-layout="minimal"], [data-panels="joined"]) .pane[data-activity="needs"]::after { box-shadow: inset 0 0 0 1px var(--attention); }
+body:is([data-layout="minimal"], [data-panels="joined"]) .pane[data-activity="error"]::after { box-shadow: inset 0 0 0 1px var(--danger); }
 /* The 1px gap is too thin to grab: the divider's handle reaches 3px either side of it, above what the terminals draw
    over themselves (the Compact view, the focus edge), which would otherwise take the side it reaches into. */
-body[data-layout="minimal"] .divider { z-index: 6; }
-body[data-layout="minimal"] .divider::before { content: ""; position: absolute; inset: 0 -3px; z-index: 2; }
-body[data-layout="minimal"] .split.column > .divider::before { inset: -3px 0; }
+body:is([data-layout="minimal"], [data-panels="joined"]) .divider { z-index: 6; }
+body:is([data-layout="minimal"], [data-panels="joined"]) .divider::before { content: ""; position: absolute; inset: 0 -3px; z-index: 2; }
+body:is([data-layout="minimal"], [data-panels="joined"]) .split.column > .divider::before { inset: -3px 0; }
 body[data-layout="minimal"] .bar-off { display: none !important; }
 
 /* A name line: 24px, dim, its buttons only on the terminal you're in or the one under the mouse (Stop always). */
@@ -78,7 +81,7 @@ body[data-layout="minimal"][data-pane-names="hover"] .pane > .pane-header {
   height: 28px;
   padding: var(--name-line-pad);
   border: 1px solid var(--border-strong);
-  border-radius: 8px; corner-shape: var(--corner-surface);
+  border-radius: 8px;
   background: var(--raised);
   box-shadow: var(--shadow-pop);
   opacity: 0;
@@ -116,7 +119,7 @@ body[data-layout="minimal"][data-pane-names="hover"] .pane:not(.bar-near) > .pan
   gap: 2px;
   padding: 4px;
   border: 1px solid var(--border-strong);
-  border-radius: 12px; corner-shape: var(--corner-surface);
+  border-radius: 12px;
   background: var(--raised);
   box-shadow: var(--shadow-pop);
   transition: opacity 0.16s, transform 0.16s var(--ease);
@@ -149,7 +152,7 @@ body[data-layout="minimal"][data-pane-names="hover"] .pane:not(.bar-near) > .pan
   gap: 7px;
   height: 30px;
   padding: 0 8px 0 10px;
-  border-radius: 8px; corner-shape: var(--corner-surface);
+  border-radius: 8px;
   color: var(--text);
   font-size: 12.5px;
   white-space: nowrap;
@@ -165,7 +168,7 @@ body[data-layout="minimal"][data-pane-names="hover"] .pane:not(.bar-near) > .pan
 :root.no-ws-dots .dock:not([data-side="left"], [data-side="right"]) .dock-ws-dot { display: none; }
 :root.no-ws-dots .dock:is([data-side="left"], [data-side="right"]) .dock-ws-dot { background: var(--muted) !important; }
 /* Another workspace works (accent) or needs you (amber). */
-.dock-badge { position: absolute; top: 2px; right: 2px; width: 7px; height: 7px; border-radius: 50%; corner-shape: round; background: var(--accent); }
+.dock-badge { position: absolute; top: 2px; right: 2px; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
 .dock-badge[data-state="needs-input"] { background: var(--attention); }
 .dock-badge[hidden] { display: none; }
 
@@ -184,19 +187,19 @@ body[data-layout="minimal"][data-pane-names="hover"] .pane:not(.bar-near) > .pan
 /* ---- Tools beside the terminals: Notepad, To do, Clipboard, Files and the File Explorer (not in a window of their own) ---- */
 
 /* Flush against the terminals with the same 1px line between them (the workspace showing through the gap), no frame. */
-body[data-layout="minimal"] :is(.notepad-panel, .clips-panel, .files-panel, .inbox-panel) { border: 0; border-radius: 0; background: var(--surface); }
+body:is([data-layout="minimal"], [data-panels="joined"]) :is(.notepad-panel, .clips-panel, .files-panel, .inbox-panel) { border: 0; border-radius: 0; background: var(--surface); }
 /* In use, the 1px line between the tool and what's before it turns accent (not Normal's ring): drawn outside the
    tool, in the line's own place, never on the tool. The line is on the side the terminals are. */
-body[data-layout="minimal"] :is(.notepad-panel, .clips-panel, .files-panel, .inbox-panel):focus-within { box-shadow: -1px 0 0 var(--accent); }
-body[data-layout="minimal"] .notepad-panel[data-side="left"]:focus-within { box-shadow: 1px 0 0 var(--accent); }
-body[data-layout="minimal"] .notepad-panel[data-side="top"]:focus-within { box-shadow: 0 1px 0 var(--accent); }
-body[data-layout="minimal"] .notepad-panel[data-side="bottom"]:focus-within { box-shadow: 0 -1px 0 var(--accent); }
+body:is([data-layout="minimal"], [data-panels="joined"]) :is(.notepad-panel, .clips-panel, .files-panel, .inbox-panel):focus-within { box-shadow: -1px 0 0 var(--accent); }
+body:is([data-layout="minimal"], [data-panels="joined"]) .notepad-panel[data-side="left"]:focus-within { box-shadow: 1px 0 0 var(--accent); }
+body:is([data-layout="minimal"], [data-panels="joined"]) .notepad-panel[data-side="top"]:focus-within { box-shadow: 0 1px 0 var(--accent); }
+body:is([data-layout="minimal"], [data-panels="joined"]) .notepad-panel[data-side="bottom"]:focus-within { box-shadow: 0 -1px 0 var(--accent); }
 /* The 1px line is too thin to grab: a tool's grip reaches 3px either side of it (as a divider's does), and under the
    mouse the line itself turns accent, 1px, in its own place. */
-body[data-layout="minimal"] .files-grip { --beside: -4px; --reach: 7px; width: var(--reach); }
-body[data-layout="minimal"] .files-grip::after { left: 3px; width: 1px; border-radius: 0; }
-body[data-layout="minimal"] .notepad-panel:is([data-side="top"], [data-side="bottom"]) > .files-grip { width: auto; height: var(--reach); }
-body[data-layout="minimal"] .notepad-panel:is([data-side="top"], [data-side="bottom"]) > .files-grip::after { top: 3px; left: 0; width: auto; height: 1px; }
+body:is([data-layout="minimal"], [data-panels="joined"]) .files-grip { --beside: -4px; --reach: 7px; width: var(--reach); }
+body:is([data-layout="minimal"], [data-panels="joined"]) .files-grip::after { left: 3px; width: 1px; border-radius: 0; }
+body:is([data-layout="minimal"], [data-panels="joined"]) .notepad-panel:is([data-side="top"], [data-side="bottom"]) > .files-grip { width: auto; height: var(--reach); }
+body:is([data-layout="minimal"], [data-panels="joined"]) .notepad-panel:is([data-side="top"], [data-side="bottom"]) > .files-grip::after { top: 3px; left: 0; width: auto; height: 1px; }
 /* Their title bar is a name line like a terminal's: 24px, the name dim until the tool is in use (windows.css). */
 body[data-layout="minimal"] :is(.notepad-panel, .clips-panel, .files-panel, .inbox-panel) > .files-head {
   height: var(--name-line);
@@ -209,7 +212,7 @@ body[data-layout="minimal"] :is(.notepad-panel, .clips-panel, .files-panel, .inb
 /* Faded, not taken away, so Tab still reaches them (and its focus shows them). */
 body[data-layout="minimal"] :is(.notepad-panel, .clips-panel, .files-panel, .inbox-panel):not(:hover, :focus-within) > .files-head .files-tools > :is(.pane-btn, .np-sep) { opacity: 0; pointer-events: none; }
 /* The File Explorer over the right edge: a 1px line against the terminals, not a floating card. */
-body[data-layout="minimal"] .preview-panel { border-radius: 0; box-shadow: -1px 0 0 var(--border); }
+body:is([data-layout="minimal"], [data-panels="joined"]) .preview-panel { border-radius: 0; box-shadow: -1px 0 0 var(--border); }
 /* Its name as a terminal's on its line, not bold. */
 body[data-layout="minimal"] .preview-pane .pv-name { font-weight: 500; }
 /* On hover, the preview's long bar shows only from this square in its top right corner (js/minimal.js), where its

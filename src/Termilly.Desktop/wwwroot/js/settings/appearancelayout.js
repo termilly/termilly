@@ -1,6 +1,6 @@
 // @ts-check
 // Settings › Appearance › Layout: Normal or Minimal, terminal names in Minimal, how workspaces look in the sidebar and dock,
-// the title bar logo and the corners' shape (trials), the Files panel's icons, how menus mark the chosen item, and on Linux the windowing system.
+// the title bar logo (a trial), the Files panel's icons, how menus mark the chosen item, and on Linux the windowing system.
 
 import { sys, SYSTEM_NAME } from '../host.js';
 import { ICONS } from '../ui.js';
@@ -9,10 +9,9 @@ import { pictureChoice } from './appearancepictures.js';
 import { SECTION } from './page.js';
 import { SETTING_VALUES } from '../constants.js';
 import { LAYOUT_SETTING } from '../panebar.js';
-import { CORNERS_CAN_BE_CUT } from '../corners.js';
 
 /** The choices of the settings used here (C#'s SettingValues). */
-const { layout, paneNames, menuPick, tabMark, minimalButtons, fileIcons, sidebarMark, workspaceMark, logoColors, corners } = SETTING_VALUES;
+const { layout, paneNames, menuPick, tabMark, minimalButtons, fileIcons, sidebarMark, workspaceMark, logoColors } = SETTING_VALUES;
 
 /** Linux, not macOS (the same build, and the same page's 'linux'). */
 const onLinux = sys.name === SYSTEM_NAME.linux && !/Mac/.test(navigator.platform);
@@ -29,6 +28,7 @@ const LAYOUT = {
     + row('Quick bar in Minimal', 'Its buttons in the strip, after the workspace.', toggle('interface.minimalQuickBar'), { keywords: 'quick bar shortcuts minimal strip' })
     + row('Terminal names', 'In Minimal: always, or when the mouse is near a terminal’s top.',
       pictureChoice('interface.paneNames', [[paneNames.line, 'Line'], [paneNames.hover, 'On hover']]), { stack: true, keywords: 'header name bar hover line minimal' })
+    + row('Gaps between panels', 'Space and rounded corners around the sidebar, terminals and panels.', toggle('interface.panelGaps'), { keywords: 'gap gaps spacing space rounded corners radius square flat joined panels sidebar terminals minimal' })
     + row('Tabbed terminals', 'How terminals in tabs mark the one on screen.',
       pictureChoice('interface.tabMark', [[tabMark.line, 'Line'], [tabMark.outline, 'Outline'], [tabMark.joined, 'Joined'], [tabMark.soft, 'Soft']]), { stack: true, keywords: 'tab tabs shown active selected accent line outline border joined soft' }))
     // A trial: once its colours are picked, this goes.
@@ -36,11 +36,6 @@ const LAYOUT = {
       row('Colours', 'As drawn, or the square and the letters in the theme’s colours.',
         seg('interface.logoColors', [[logoColors.original, 'As drawn'], [logoColors.accent, 'Accent'], [logoColors.text, 'Text'], [logoColors.muted, 'Muted'],
           [logoColors.raisedAccent, 'Accent letters'], [logoColors.raisedText, 'Text letters']]), { keywords: 'logo title bar icon colour color square letters accent' }))
-    // A trial: once a shape is picked, this goes. Offered only where the engine can cut a corner.
-    + (CORNERS_CAN_BE_CUT ? group('Corners',
-      row('Shape', 'Rounded, or cut at the top left and bottom right.',
-        seg('interface.corners', [[corners.rounded, 'Rounded'], [corners.cut, 'Cut'], [corners.cutSurfaces, 'Cut panels'],
-          [corners.cutSquare, 'Cut panels, square controls']]), { keywords: 'corner corners radius rounded cut bevel square shape' })) : '')
     + group('Workspaces',
       row('Colour dots', 'Each workspace’s colour, in the sidebar, menus and dock.', toggle('interface.workspaceDots'), { keywords: 'workspace color colour dot square sidebar dock minimal' })
       + row('Colour names', 'Each workspace’s name in its colour, in the sidebar.', toggle('interface.workspaceNameColors'), { keywords: 'workspace color colour name text sidebar' })

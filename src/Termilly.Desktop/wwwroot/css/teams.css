@@ -16,7 +16,7 @@
   flex-direction: column;
   overflow: hidden;
   border: 1px solid var(--border);
-  border-radius: var(--radius); corner-shape: var(--corner-surface);
+  border-radius: var(--radius);
   background: var(--surface);
 }
 .team-page[hidden] { display: none; }
@@ -54,8 +54,8 @@ body.detached-window > .team-page { position: static; border: 0; border-radius: 
 .tm-bar-sub > .tm-switch { --seg-gap: 14px; }
 .tm-bar-sub > .tm-switch button { padding: 0; font-size: 12px; }
 /* The state and its cost together; the dot is lit while the run works. */
-.tm-status { flex: none; display: inline-flex; gap: 6px; align-items: center; height: 22px; padding: 0 9px; border-radius: 11px; corner-shape: round; background: var(--raised-2); font-size: 12px; white-space: nowrap; }
-.tm-status-dot { width: 6px; height: 6px; border-radius: 50%; corner-shape: round; background: var(--muted); }
+.tm-status { flex: none; display: inline-flex; gap: 6px; align-items: center; height: 22px; padding: 0 9px; border-radius: 11px; background: var(--raised-2); font-size: 12px; white-space: nowrap; }
+.tm-status-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--muted); }
 .tm-status[data-state="running"] .tm-status-dot { background: var(--team); box-shadow: 0 0 0 3px var(--team-ring); }
 .tm-status-cost { color: var(--muted); }
 @container (max-width: 480px) { .tm-status-cost { display: none; } }
@@ -75,9 +75,9 @@ body.detached-window > .team-page { position: static; border: 0; border-radius: 
 .tm-head-tools .btn { height: 28px; }
 /* 2px more padding below than above lifts the words and the bell 1px: the words look centred there, and the bell,
    whose drawing sits low in its box, lines up with them. */
-.tm-chip-needs { display: inline-flex; align-items: center; gap: 5px; height: 24px; padding: 0 9px 2px; border-radius: 12px; corner-shape: round; background: var(--attention); color: var(--on-attention); font-size: 11.5px; font-weight: 700; white-space: nowrap; }
+.tm-chip-needs { display: inline-flex; align-items: center; gap: 5px; height: 24px; padding: 0 9px 2px; border-radius: 12px; background: var(--attention); color: var(--on-attention); font-size: 11.5px; font-weight: 700; white-space: nowrap; }
 .tm-chip-needs:hover { filter: brightness(1.08); }
-.tm-need, .tm-done, .tm-error { min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; corner-shape: round; background: var(--attention); color: var(--on-attention); font-size: 10px; font-weight: 700; display: inline-grid; place-items: center; flex: none; }
+.tm-need, .tm-done, .tm-error { min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; background: var(--attention); color: var(--on-attention); font-size: 10px; font-weight: 700; display: inline-grid; place-items: center; flex: none; }
 /* What's done: a count (the notification center's Done tab) or a done run's tick, as needs you's but green. */
 .tm-done { background: var(--ok); color: var(--on-ok); }
 .tm-done[role="img"] { width: 16px; padding: 0; }
@@ -181,7 +181,7 @@ body.detached-window > .team-page { position: static; border: 0; border-radius: 
 .tm-start { flex: 1; padding: 26px 34px; display: flex; flex-direction: column; gap: 16px; overflow-y: auto; }
 .tm-start h2 { margin: 0; font-size: 20px; font-weight: 600; color: var(--text-strong); }
 .tm-start .tm-sub { margin-top: -10px; }
-.tm-composer { border: 1px solid var(--border-strong); border-radius: 12px; corner-shape: var(--corner-surface); background: var(--bg); }
+.tm-composer { border: 1px solid var(--border-strong); border-radius: 12px; background: var(--bg); }
 .tm-composer:focus-within { border-color: color-mix(in srgb, var(--accent) 70%, var(--border-strong)); }
 .tm-goal-box { display: block; width: 100%; min-height: 92px; padding: 14px 16px; border: 0; outline: none; resize: vertical; background: none; color: var(--text-strong); font: 14px/1.5 var(--ui-font); }
 .tm-goal-box::placeholder { color: var(--faint); }
@@ -241,14 +241,14 @@ body.detached-window > .team-page { position: static; border: 0; border-radius: 
 .tm-start > .tm-check-line + .tm-check-line { margin-top: -6px; }
 
 .tm-section .pane-btn svg { width: 12px; height: 12px; }
-.tm-note { display: flex; gap: 8px; align-items: center; padding: 8px 12px; border: 1px solid var(--border); border-radius: 9px; corner-shape: var(--corner-surface); background: var(--raised); color: var(--text); font-size: 12.5px; }
+.tm-note { display: flex; gap: 8px; align-items: center; padding: 8px 12px; border: 1px solid var(--border); border-radius: 9px; background: var(--raised); color: var(--text); font-size: 12.5px; }
 .tm-note .ic { color: var(--team); }
 
 /* A run: what waits on you (the plan; everything in a window of its own), the goal, the Map or the Line, the tasks
    under the Map, the members' terminals you show, and Activity at the foot. */
 .tm-asks { display: flex; flex-direction: column; gap: 8px; flex: none; max-height: 40%; padding: 10px 12px; border-bottom: 1px solid var(--border); overflow-y: auto; }
 .tm-asks:empty { display: none; }
-.tm-ask { border: 1px solid var(--ask-border); border-radius: 12px; corner-shape: var(--corner-surface); background: linear-gradient(var(--ask-fill), var(--ask-fill)), var(--surface); padding: 11px 14px 12px; display: flex; flex-direction: column; gap: 7px; }
+.tm-ask { border: 1px solid var(--ask-border); border-radius: 12px; background: linear-gradient(var(--ask-fill), var(--ask-fill)), var(--surface); padding: 11px 14px 12px; display: flex; flex-direction: column; gap: 7px; }
 .tm-ask-head { display: flex; gap: 8px; align-items: center; font-weight: 600; font-size: 13.5px; color: var(--text-strong); }
 .tm-needs.done { background: color-mix(in srgb, var(--ok) 18%, transparent); color: var(--ok); }
 .tm-needs { margin-left: auto; padding: 1px 8px; border-radius: 6px; background: color-mix(in srgb, var(--attention) 18%, transparent); color: var(--attention); font-size: 11px; font-weight: 600; }

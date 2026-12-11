@@ -6,7 +6,7 @@
 
 /* Claude Code's warning: a head of its own, tinted, over the dialog's own head. */
 .ask-warning { display: flex; flex: none; align-items: flex-start; gap: 10px; margin: -18px -20px 12px; padding: 14px 20px;
-  border-bottom: 1px solid color-mix(in srgb, var(--attention) 30%, var(--border)); border-radius: 14px 14px 0 0; corner-shape: var(--corner-surface);
+  border-bottom: 1px solid color-mix(in srgb, var(--attention) 30%, var(--border)); border-radius: 14px 14px 0 0;
   background: color-mix(in srgb, var(--attention) 9%, var(--raised)); }
 .ask-warning > svg { flex: none; margin-top: 2px; color: var(--attention); }
 
@@ -17,7 +17,7 @@
 .ask-title p { margin: 2px 0 0; color: var(--muted); font-size: 12.5px; line-height: 1.45; overflow-wrap: anywhere; }
 .ask-warning svg, .ask-head svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1; }
 .ask-views { flex: none; --seg-gap: 14px; font-size: 12.5px; }
-.ask-timer { display: inline-flex; flex: none; align-items: center; gap: 5px; padding: 2px 8px; border-radius: 999px; corner-shape: round;
+.ask-timer { display: inline-flex; flex: none; align-items: center; gap: 5px; padding: 2px 8px; border-radius: 999px;
   background: color-mix(in srgb, var(--attention) 14%, transparent); color: var(--attention); font: 12px var(--mono); font-variant-numeric: tabular-nums; }
 .ask-timer svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 1.2; }
 .ask-close { display: grid; flex: none; place-items: center; width: 26px; height: 26px; border-radius: 6px; color: var(--muted); }
@@ -28,12 +28,12 @@
 .ask-body { flex: 1 1 auto; min-height: 0; margin-top: 12px; overflow: auto; }
 .ask-body [hidden] { display: none; }
 .ask-note { margin: 0 0 8px; color: var(--muted); font-size: 12.5px; }
-.ask-code { padding: 8px 12px 8px 18px; border: 1px solid var(--border); border-radius: 8px; corner-shape: var(--corner-surface); background: var(--term-bg); color: var(--term-text);
+.ask-code { padding: 8px 12px 8px 18px; border: 1px solid var(--border); border-radius: 8px; background: var(--term-bg); color: var(--term-text);
   font: 12px/1.5 var(--mono); -webkit-user-select: text; user-select: text; }
 /* A long line wraps, its later rows indented under its start, so the command's own lines stay apart. */
 .ask-line { display: block; padding-left: 3ch; text-indent: -3ch; white-space: pre-wrap; overflow-wrap: anywhere; }
 
-.ask-steps { margin: 0; padding: 0; border: 1px solid var(--border); border-radius: 8px; corner-shape: var(--corner-surface); list-style: none; }
+.ask-steps { margin: 0; padding: 0; border: 1px solid var(--border); border-radius: 8px; list-style: none; }
 .ask-steps > li { display: grid; grid-template-columns: 18px 1fr; gap: 10px; padding: 9px 12px; border-top: 1px solid var(--border); }
 .ask-steps > li:first-child { border-top: 0; }
 .ask-steps .ask-steps { margin-top: 8px; }

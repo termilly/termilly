@@ -13,7 +13,7 @@
 .tm-pfrom-link { padding: 0; border: 0; background: none; font: inherit; cursor: pointer; }
 .tm-pfrom-link:hover { color: var(--text); }
 /* A plan of one task that is the goal: one line, not the goal again (research/mockups/team-plan-tidy A). */
-.tm-pone { display: flex; align-items: flex-start; gap: 10px; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius); corner-shape: var(--corner-surface); }
+.tm-pone { display: flex; align-items: flex-start; gap: 10px; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius); }
 .tm-pone > .ic { margin-top: 2px; color: var(--ok); }
 .tm-pone b { color: var(--text-strong); font-size: 13px; font-weight: 600; }
 .tm-pone-who { margin-top: 2px; color: var(--muted); font-size: 12.5px; }
@@ -26,12 +26,12 @@
 .tm-pfacts .tm-stat span.tm-check-ok { color: var(--ok); }
 .tm-pfacts .tm-stat span.tm-check-bad { color: var(--danger-text); }
 .tm-check-out { display: flex; flex: 1 0 100%; gap: 12px; align-items: flex-end; min-width: 0; }
-.tm-check-out pre { flex: 1; min-width: 0; max-height: 220px; margin: 0; padding: 8px 10px; overflow: auto; border: 1px solid var(--border); border-radius: 8px; corner-shape: var(--corner-surface); background: var(--bg); color: var(--text); font: 11.5px/1.5 var(--mono); }
+.tm-check-out pre { flex: 1; min-width: 0; max-height: 220px; margin: 0; padding: 8px 10px; overflow: auto; border: 1px solid var(--border); border-radius: 8px; background: var(--bg); color: var(--text); font: 11.5px/1.5 var(--mono); }
 .tm-ask .tm-check-out { flex: none; margin: 8px 0; }
 .tm-ptask { padding: 9px 0; border-bottom: 1px solid var(--border); }
 .tm-ptask-head { display: flex; align-items: center; gap: 8px; color: var(--text-strong); font-size: 13px; }
 .tm-ptask-head b { font-weight: 600; }
-.tm-pafter { padding: 0 7px; border-radius: 9px; corner-shape: var(--corner-surface); background: var(--raised-2, var(--raised)); color: var(--muted); font-size: 11px; white-space: nowrap; }
+.tm-pafter { padding: 0 7px; border-radius: 9px; background: var(--raised-2, var(--raised)); color: var(--muted); font-size: 11px; white-space: nowrap; }
 .tm-pafter.first { color: var(--ok); }
 .tm-prole { display: inline-flex; align-items: center; gap: 5px; margin-left: auto; color: var(--muted); font-size: 11.5px; }
 .tm-pdid, .tm-pdone, .tm-pfiles { margin: 3px 0 0 30px; }
@@ -44,13 +44,13 @@
 .tm-pout { display: flex; flex-direction: column; gap: 4px; color: var(--text); font-size: 12.5px; }
 .tm-pout div { display: flex; align-items: center; gap: 6px; }
 .tm-pout .ic { color: var(--muted); }
-.tm-pq { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 8px; padding: 9px 12px; border: 1px solid var(--ask-border); border-radius: 9px; corner-shape: var(--corner-surface); background: linear-gradient(var(--ask-fill), var(--ask-fill)), var(--surface); }
+.tm-pq { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 8px; padding: 9px 12px; border: 1px solid var(--ask-border); border-radius: 9px; background: linear-gradient(var(--ask-fill), var(--ask-fill)), var(--surface); }
 .tm-pq-text { flex: 1 1 260px; display: flex; flex-direction: column; gap: 2px; color: var(--text-strong); font-size: 12.5px; }
 .tm-psug { color: var(--muted); font-size: 11.5px; }
 .tm-pq-answers { display: flex; flex-wrap: wrap; gap: 6px; }
 .tm-pq-answers .btn.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 18%, transparent); color: var(--text-strong); }
 .tm-pq-answers .field { min-width: 220px; }
-.tm-plan-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius); corner-shape: var(--corner-surface); background: var(--surface); }
+.tm-plan-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
 .tm-plan-foot .tm-reply { flex: 0 1 460px; }
 .tm-plan-foot .tm-abort { margin-left: auto; }
 .tm-abort, .inbox-team-tools [data-danger] { color: var(--danger-text); }
@@ -71,7 +71,7 @@
 
 /* The goal and the approach in short, each with its whole text in a box (js/teamshort.js, research/mockups/team-pages 2A). */
 .tm-short { color: var(--text); font-size: 13.5px; line-height: 1.55; overflow-wrap: anywhere; }
-.tm-fold { margin-top: 8px; border: 1px solid var(--border); border-radius: var(--radius); corner-shape: var(--corner-surface); background: var(--raised); }
+.tm-fold { margin-top: 8px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--raised); }
 .tm-fold-head { display: flex; align-items: center; gap: 6px; width: 100%; height: 32px; padding: 0 10px; color: var(--text); font-size: 12.5px; text-align: left; }
 :is(.tm-plan, .tm-sum) .tm-fold-head .ic svg { display: block; width: 12px; height: 12px; }
 .tm-fold-n { margin-left: auto; overflow: hidden; color: var(--muted); font-size: 11.5px; text-overflow: ellipsis; white-space: nowrap; }

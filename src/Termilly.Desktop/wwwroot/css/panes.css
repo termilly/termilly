@@ -60,7 +60,7 @@
   overflow: hidden;
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: var(--radius); corner-shape: var(--corner-surface);
+  border-radius: var(--radius);
   transition: border-color 0.15s, box-shadow 0.15s, opacity 0.15s;
 }
 
@@ -90,7 +90,7 @@
   inset: 0;
   z-index: 6;
   pointer-events: none;
-  border-radius: inherit; corner-shape: inherit;
+  border-radius: inherit;
   opacity: 0;
   background: color-mix(in srgb, var(--accent) 32%, transparent);
   box-shadow: inset 0 0 0 3px var(--accent), inset 0 0 32px color-mix(in srgb, var(--accent) 70%, transparent);
@@ -140,7 +140,7 @@
   overflow: hidden;
   max-width: 220px;
   padding: 0 7px;
-  border-radius: 8px; corner-shape: var(--corner-surface);
+  border-radius: 8px;
   background: var(--accent-fill);
   color: var(--text);
   font-size: var(--detail-size);
@@ -209,7 +209,7 @@
 .prompts-filter input:focus { border-color: var(--accent); }
 .prompts-list { max-height: min(480px, 65vh); }
 .prompts-day { position: sticky; top: 0; z-index: 1; padding: 8px 8px 4px; background: var(--raised); color: var(--faint); font-size: 11px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; }
-.prompt-row { display: grid; grid-template-columns: auto minmax(0, 1fr) 20px; align-items: start; gap: 8px; padding: 6px 6px 6px 8px; border-radius: 8px; corner-shape: var(--corner-surface); cursor: pointer; outline: none; }
+.prompt-row { display: grid; grid-template-columns: auto minmax(0, 1fr) 20px; align-items: start; gap: 8px; padding: 6px 6px 6px 8px; border-radius: 8px; cursor: pointer; outline: none; }
 .prompt-row:hover, .prompt-row:focus { background: var(--hover); }
 .prompt-row.gone { cursor: pointer; }
 .prompt-row.gone .prompt-text { color: var(--faint); }
@@ -243,8 +243,8 @@
 /* A phone shows this terminal, at the phone's size (js/phone.js): the terminal drawn in a phone in the middle of the
    pane (its island, its home bar), with the phone's name and address under it. */
 .pane-body.phone-sized { display: flex; flex-direction: column; align-items: safe center; justify-content: safe center; gap: 12px; padding: 16px; overflow: auto; }
-.pane-body.phone-sized > .xterm { flex: none; overflow: hidden; padding: 34px 8px 24px; border: 9px solid #050506; border-radius: 44px; corner-shape: var(--corner-surface); box-shadow: 0 0 0 2px #55555d, 0 0 0 3px #1c1c20, 0 16px 40px rgba(0, 0, 0, 0.45); }
-.pane-body.phone-sized > .xterm::before { content: ''; position: absolute; top: 8px; left: 50%; z-index: 10; width: 84px; height: 22px; border-radius: 11px; corner-shape: round; background: #000; transform: translateX(-50%); pointer-events: none; }
+.pane-body.phone-sized > .xterm { flex: none; overflow: hidden; padding: 34px 8px 24px; border: 9px solid #050506; border-radius: 44px; box-shadow: 0 0 0 2px #55555d, 0 0 0 3px #1c1c20, 0 16px 40px rgba(0, 0, 0, 0.45); }
+.pane-body.phone-sized > .xterm::before { content: ''; position: absolute; top: 8px; left: 50%; z-index: 10; width: 84px; height: 22px; border-radius: 11px; background: #000; transform: translateX(-50%); pointer-events: none; }
 .pane-body.phone-sized > .xterm::after { content: ''; position: absolute; bottom: 8px; left: 50%; z-index: 10; width: 30%; height: 4px; border-radius: 2px; background: var(--muted); opacity: 0.7; transform: translateX(-50%); pointer-events: none; }
 /* Another Termilly computer shows it: no phone around it, only what it is and "Open on" under it. */
 .pane-body.phone-sized.by-computer { padding: 0; }
@@ -253,11 +253,11 @@
 /* Scrolled across another computer's size: its label and covers stay in view (js/phone.js followScroll). */
 .pane-body.phone-sized.by-computer > :is(.size-who, .pc-paused, .pc-lost) { translate: var(--pane-scroll-x, 0) var(--pane-scroll-y, 0); }
 .pane-body.phone-sized.by-computer > .xterm::before, .pane-body.phone-sized.by-computer > .xterm::after { content: none; }
-.size-who { flex: none; display: flex; align-items: center; gap: 8px; padding: 3px 4px 3px 10px; border-radius: 999px; corner-shape: round; background: var(--accent); color: #fff; font-size: 12px; font-weight: 600; }
+.size-who { flex: none; display: flex; align-items: center; gap: 8px; padding: 3px 4px 3px 10px; border-radius: 999px; background: var(--accent); color: #fff; font-size: 12px; font-weight: 600; }
 .size-who:not(:has(button)) { padding-right: 10px; }
 /* Fit here only while the remote terminal is drawn smaller than Settings' font, or doesn't fit (js/phone.js). */
 .pane-body:not(.shrunk) > .size-who.fit-offer { display: none; }
-.size-who button { height: 20px; padding: 0 8px; border-radius: 10px; corner-shape: round; background: rgba(0, 0, 0, 0.25); color: #fff; font-size: 11.5px; font-weight: 600; }
+.size-who button { height: 20px; padding: 0 8px; border-radius: 10px; background: rgba(0, 0, 0, 0.25); color: #fff; font-size: 11.5px; font-weight: 600; }
 .size-who button:hover { background: rgba(0, 0, 0, 0.4); }
 .pc-paused, .pc-lost { position: absolute; inset: 0; z-index: 20; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; background: color-mix(in srgb, var(--bg) 70%, transparent); color: var(--text); font-size: 13px; text-align: center; }
 .pc-paused p, .pc-lost p { margin: 0; }
@@ -275,7 +275,7 @@
 
 /* Scroll to end (js/scrolltoend.js): a round button at the bottom middle of a terminal or its Termilly view's feed, clear of
    the chat at the sides, while the pointer is over it and it is scrolled up. */
-:is(.xterm, .cv-feed-wrap) > .scroll-to-end { position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); z-index: 6; width: 28px; height: 28px; padding: 0; display: grid; place-items: center; border: 1px solid var(--border-strong); border-radius: 50%; corner-shape: round; background: var(--raised-2); color: var(--muted); cursor: pointer; opacity: 0; pointer-events: none; transition: opacity 0.12s; }
+:is(.xterm, .cv-feed-wrap) > .scroll-to-end { position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); z-index: 6; width: 28px; height: 28px; padding: 0; display: grid; place-items: center; border: 1px solid var(--border-strong); border-radius: 50%; background: var(--raised-2); color: var(--muted); cursor: pointer; opacity: 0; pointer-events: none; transition: opacity 0.12s; }
 :is(.xterm, .cv-feed-wrap) > .scroll-to-end.shown { opacity: 1; pointer-events: auto; }
 :is(.xterm, .cv-feed-wrap) > .scroll-to-end:hover { color: var(--text-strong); border-color: var(--accent-soft); }
 :is(.xterm, .cv-feed-wrap) > .scroll-to-end svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1; }

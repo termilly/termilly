@@ -1,7 +1,6 @@
 /* The page's styles, one file per part of the app (css/), in this order: later rules win over earlier ones. Detached
    windows (js/windows.js) load this file too. */
 @import url("css/base.css");
-@import url("css/corners.css");
 @import url("css/titlebar.css");
 @import url("css/terminals.css");
 @import url("css/hints.css");
@@ -50,4 +49,5 @@
 @import url("css/customview.css");
 @import url("css/askdialog.css");
 @import url("css/minimal.css");
+@import url("css/joined.css");
 @import url("css/backgrounds.css");

@@ -12,7 +12,7 @@
 .act-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .act-item.off .act-name { opacity: 0.55; }
 /* The dot of an action with changes not saved. */
-.act-dot { display: none; flex: none; width: 6px; height: 6px; border-radius: 50%; corner-shape: round; background: var(--accent); }
+.act-dot { display: none; flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
 .act-item.unsaved .act-dot { display: block; }
 .act-chord { display: flex; flex: none; gap: 3px; margin-left: auto; }
 .act-off { flex: none; margin-left: auto; color: var(--muted); font-size: var(--detail-size); }

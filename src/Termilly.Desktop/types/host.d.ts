@@ -115,8 +115,8 @@ interface InterfaceSettings {
   fileIcons: string;
   /** The title bar logo's colours (). */
   logoColors: string;
-  /** The shape of the app's corners (). */
-  corners: string;
+  /** Space and rounded corners between the sidebar, terminals and docked panels (Normal layout); off, they meet on a line. */
+  panelGaps: boolean;
   /** Each workspace's colour dot: in the sidebar (Normal) and on the dock's workspace button (Minimal). */
   workspaceDots: boolean;
   /** Workspaces' names in the sidebar are in their own colours. */

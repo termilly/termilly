@@ -23,7 +23,7 @@
 .cw-icon svg { width: 13px; height: 13px; stroke-width: 1.4; }
 .cw-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .cw-folder .cw-name { color: var(--muted); }
-.cw-count { flex: none; padding: 0 6px; border-radius: 8px; corner-shape: round; background: var(--hover); color: var(--muted); font-size: 10.5px; font-variant-numeric: tabular-nums; }
+.cw-count { flex: none; padding: 0 6px; border-radius: 8px; background: var(--hover); color: var(--muted); font-size: 10.5px; font-variant-numeric: tabular-nums; }
 .cw-what { flex: none; font: 11px var(--mono); }
 .cw-what .pv-badge { margin: 0; }
 .preview-pane.in-window { flex: 1; min-width: 0; border: 0; border-radius: 0; }
@@ -119,7 +119,7 @@
 .gw-right { display: flex; flex: 1; flex-direction: column; min-width: 0; min-height: 0; outline: none; }
 .gw-message { padding: 28px 20px; color: var(--muted); font-size: 13px; text-align: center; }
 /* What git said when an action failed (js/gitwindow.js), in its own words, in a popup. */
-.git-error-text { max-height: 260px; margin: 0 0 16px; padding: 10px 12px; overflow: auto; border-radius: 8px; corner-shape: var(--corner-surface); background: color-mix(in srgb, var(--danger) 10%, var(--surface)); color: var(--danger-text); font: 12px/1.45 Consolas, "Cascadia Mono", monospace; white-space: pre-wrap; }
+.git-error-text { max-height: 260px; margin: 0 0 16px; padding: 10px 12px; overflow: auto; border-radius: 8px; background: color-mix(in srgb, var(--danger) 10%, var(--surface)); color: var(--danger-text); font: 12px/1.45 Consolas, "Cascadia Mono", monospace; white-space: pre-wrap; }
 .gw-diff-head { display: flex; flex: none; align-items: center; gap: 8px; min-height: 36px; padding: 0 12px; border-bottom: 1px solid var(--border); background: var(--header); }
 .gw-side-label { flex: none; padding: 0 6px; border-radius: 4px; background: var(--hover); color: var(--muted); font-size: 11px; }
 .gw-diff-path { flex: 1; min-width: 0; overflow: hidden; color: var(--text); font: 12px var(--mono); text-overflow: ellipsis; white-space: nowrap; direction: rtl; text-align: left; }
@@ -149,7 +149,7 @@
 .gw-commit-diff { display: flex; flex: 1; flex-direction: column; min-height: 0; }
 .gw-branch-log { flex: 1; min-height: 0; padding: 4px; overflow: auto; }
 .cu-meter { position: relative; width: 26px; height: 4px; overflow: hidden; border-radius: 2px; background: var(--border-strong); }
-.cu-meter i { position: absolute; inset: 0 auto 0 0; border-radius: inherit; corner-shape: inherit; background: var(--accent); }
+.cu-meter i { position: absolute; inset: 0 auto 0 0; border-radius: inherit; background: var(--accent); }
 .cu-meter.high i { background: var(--attention, #f2cc60); }
 .cu-meter.full i { background: var(--danger, #ff7b72); }
 .cu-meter.big { width: 100%; height: 6px; border-radius: 3px; }

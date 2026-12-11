@@ -1,0 +1,17 @@
+/* Normal with no gaps (Settings › Appearance › Layout › Gaps between panels, js/panelgaps.js): the sidebar, the
+   terminals and the tools beside them meet on a 1px line, square, as Minimal's do. The terminals' and tools' part is
+   Minimal's own rules (minimal.css, which name both); here is what only Normal has. */
+
+body[data-panels="joined"]:not([data-layout="minimal"]) { --gap: 1px; --in-use-edge: inset 2px 0 0 var(--accent); }
+
+/* The lines are the body showing through: under the title bar, beside the sidebar, between the toolbars. */
+body[data-panels="joined"]:not([data-layout="minimal"]) #app-body { padding: 1px 0 0; background: var(--border); }
+body[data-panels="joined"]:not([data-layout="minimal"]) #sidebar { border: 0; border-radius: 0; box-shadow: none; }
+body[data-panels="joined"]:not([data-layout="minimal"]) .bar-dock[data-side="bottom"] { margin: 0; }
+body[data-panels="joined"]:not([data-layout="minimal"]) .bar-dock { background: var(--bg); }
+
+/* The line beside the sidebar is too thin to grab: its handle reaches 3px either side, and the line itself turns
+   accent under the mouse, as a divider's does. */
+body[data-panels="joined"]:not([data-layout="minimal"]) #sidebar-gap { z-index: 6; }
+body[data-panels="joined"]:not([data-layout="minimal"]) #sidebar-gap::before { content: ""; position: absolute; inset: 0 -3px; }
+body[data-panels="joined"]:not([data-layout="minimal"]) #sidebar-gap::after { left: 0; width: 1px; border-radius: 0; }

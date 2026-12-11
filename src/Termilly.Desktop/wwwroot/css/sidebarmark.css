@@ -17,7 +17,7 @@
 /* Block: the open workspace and what's in it, on one soft background. The 4px other workspaces have under them are half in
    the block and half below it, so nothing moves as another is opened. Its rows reach the block's right side, with no
    round corners there. */
-:root[data-sidebar-mark="block"] .ws-item:has(> .ws-row.active.open) { overflow: hidden; margin-bottom: 2px; padding-bottom: 2px; border-radius: 8px; corner-shape: var(--corner-surface); background: color-mix(in srgb, var(--hover) 65%, transparent); }
+:root[data-sidebar-mark="block"] .ws-item:has(> .ws-row.active.open) { overflow: hidden; margin-bottom: 2px; padding-bottom: 2px; border-radius: 8px; background: color-mix(in srgb, var(--hover) 65%, transparent); }
 /* The last one's 4px are part of the space before the next computer (their margins collapse): so is the block's end. */
 :root[data-sidebar-mark="block"] .mc-tree > .ws-item:last-child:has(> .ws-row.active.open) { margin-bottom: -2px; }
 :root[data-sidebar-mark="block"] .ws-item > .ws-row.active + .tab-tree { margin-bottom: 0; }
