@@ -90,7 +90,7 @@
   inset: 0;
   z-index: 6;
   pointer-events: none;
-  border-radius: inherit;
+  border-radius: inherit; corner-shape: inherit;
   opacity: 0;
   background: color-mix(in srgb, var(--accent) 32%, transparent);
   box-shadow: inset 0 0 0 3px var(--accent), inset 0 0 32px color-mix(in srgb, var(--accent) 70%, transparent);
@@ -244,7 +244,7 @@
    pane (its island, its home bar), with the phone's name and address under it. */
 .pane-body.phone-sized { display: flex; flex-direction: column; align-items: safe center; justify-content: safe center; gap: 12px; padding: 16px; overflow: auto; }
 .pane-body.phone-sized > .xterm { flex: none; overflow: hidden; padding: 34px 8px 24px; border: 9px solid #050506; border-radius: 44px; corner-shape: var(--corner-surface); box-shadow: 0 0 0 2px #55555d, 0 0 0 3px #1c1c20, 0 16px 40px rgba(0, 0, 0, 0.45); }
-.pane-body.phone-sized > .xterm::before { content: ''; position: absolute; top: 8px; left: 50%; z-index: 10; width: 84px; height: 22px; border-radius: 11px; corner-shape: var(--corner-surface); background: #000; transform: translateX(-50%); pointer-events: none; }
+.pane-body.phone-sized > .xterm::before { content: ''; position: absolute; top: 8px; left: 50%; z-index: 10; width: 84px; height: 22px; border-radius: 11px; corner-shape: round; background: #000; transform: translateX(-50%); pointer-events: none; }
 .pane-body.phone-sized > .xterm::after { content: ''; position: absolute; bottom: 8px; left: 50%; z-index: 10; width: 30%; height: 4px; border-radius: 2px; background: var(--muted); opacity: 0.7; transform: translateX(-50%); pointer-events: none; }
 /* Another Termilly computer shows it: no phone around it, only what it is and "Open on" under it. */
 .pane-body.phone-sized.by-computer { padding: 0; }

@@ -26,7 +26,7 @@ test('a circle or a pill keeps its shape whatever the corners setting', () => {
   assert.deepEqual(unsaid.map(r => `${r.file}: ${r.size}`), []);
 });
 
-test('a surface says its corners follow the setting, or stay round', () => {
-  const unsaid = roundings().filter(r => isSurface(r.size) && !/corner-shape:\s*(round|var\(--corner-surface\))/.test(r.rest));
+test('a rounding of a surface\'s size says whose it is: a surface\'s, a control\'s, or one that stays round', () => {
+  const unsaid = roundings().filter(r => isSurface(r.size) && !/corner-shape:\s*(round|var\(--corner-(surface|control)\))/.test(r.rest));
   assert.deepEqual(unsaid.map(r => `${r.file}: ${r.size}`), []);
 });

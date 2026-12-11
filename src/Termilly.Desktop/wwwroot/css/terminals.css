@@ -143,7 +143,7 @@ body:is([data-tab-mark="outline"], [data-tab-mark="joined"], [data-tab-mark="sof
   inset: -1px -1px 0;
   height: auto;
   border: 1px solid var(--accent);
-  border-radius: inherit;
+  border-radius: inherit; corner-shape: inherit;
   background: none;
   clip-path: inset(0 0 1px);
   pointer-events: none;

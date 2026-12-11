@@ -114,7 +114,7 @@ body.dragging-pane.picture-drag #drag-ghost { display: none; }
   content: "";
   position: absolute;
   inset: 0;
-  border-radius: inherit;
+  border-radius: inherit; corner-shape: inherit;
   /* Its own shape: a window wider than the terminal (the narrowest a window opens) shows it from the left. */
   background: var(--shot) left top / contain no-repeat;
   opacity: 0.3;
