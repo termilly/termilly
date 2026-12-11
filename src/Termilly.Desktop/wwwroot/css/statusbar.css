@@ -12,7 +12,7 @@
 .window-statusbar { padding: 0 8px; }
 /* Termilly's logo, the title bar's drawing at 14px: inside the bar's height, which stays as it is. */
 .sb-item.sb-app { padding: 0 4px; }
-.sb-logo { top: 0; width: 14px; height: 14px; }
+.pane-statusbar .sb-item.sb-app .sb-logo { top: 0; width: 14px; height: 14px; stroke: none; }
 .sb-item.sb-version { color: var(--faint); }
 .sb-item.sb-who { padding-right: 0; color: var(--faint); }
 .sb-limits { display: inline-flex; flex: none; align-items: center; gap: 1px; }
