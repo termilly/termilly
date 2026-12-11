@@ -13,3 +13,7 @@ test('each row has an icon, and either opens a page of Termilly\'s or does somet
     assert.ok(row.command ? !row.url : /^https:\/\/(termilly\.com\/|github\.com\/termilly\/termilly\/|discord\.gg\/)/.test(row.url ?? ''), row.label);
   }
 });
+
+test('Discord\'s row shows Discord\'s own mark', () => {
+  assert.equal(APP_MENU.find(row => row.label === 'Discord').icon, 'discord');
+});

@@ -20,6 +20,6 @@ export const APP_MENU = Object.freeze([
   { label: 'Docs', icon: 'book', url: PRODUCT.docsUrl },
   { label: 'Changelog', icon: 'note', url: PRODUCT.changelogUrl },
   { label: 'GitHub', icon: 'github', url: PRODUCT.repositoryUrl },
-  { label: 'Discord', icon: 'chat', url: PRODUCT.discordUrl },
+  { label: 'Discord', icon: 'discord', url: PRODUCT.discordUrl },
   { label: 'Check for an update', icon: 'update', command: APP_COMMAND.update },
 ]);

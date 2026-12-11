@@ -13,6 +13,7 @@ Termilly includes the components below, each under its own license. Termilly its
 | [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) | 1.4.4 | MIT | `wwwroot/lib/qrcode.js` |
 | Codex badge: OpenAI's mark as an SVG path, from [Orca](https://github.com/stablyai/orca) | - | MIT | `wwwroot/js/badgeicons.js` (`BADGE_VECTORS`) |
 | GitHub Copilot badge: GitHub's mark as an SVG path, from [Octicons](https://github.com/primer/octicons) | - | MIT | `wwwroot/js/badgeicons.js` (`BADGE_VECTORS`) |
+| Discord's mark as an SVG path, from [Simple Icons](https://github.com/simple-icons/simple-icons) | - | CC0-1.0; the mark is a trademark of Discord Inc. | `wwwroot/js/ui.js` (`ICONS.discord`) |
 | [YamlDotNet](https://github.com/aaubry/YamlDotNet) | 16.3.0 | MIT | `YamlDotNet.dll` |
 | System.IO.Ports, Microsoft.Extensions.DependencyInjection ([.NET](https://github.com/dotnet/runtime)) | 10.0 | MIT | `System.IO.Ports.dll`, `Microsoft.Extensions.DependencyInjection*.dll` |
 | [Windows Terminal's ConPTY](https://github.com/microsoft/terminal) (`Microsoft.Windows.Console.ConPTY`) | 1.25.260930003 | MIT | Windows: `conpty\conpty.dll`, `conpty\x64\OpenConsole.exe` |
