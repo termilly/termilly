@@ -5,6 +5,8 @@
 /** Marks a whole-pixel icon: css/panes.css keeps it at the 16px it was drawn for. */
 export const PIXEL_ICON_CLASS = 'px-icon';
 const VIEW_BOX = '0 0 16 16';
+/** A full pixel in a picture written as rows of text. */
+const ROW_PIXEL = '#';
 
 /** Whole-pixel boxes, written "x y w h, x y w h", as one path. */
 const boxes = (/** @type {string} */ list) => list.split(',').map(box => {
@@ -19,3 +21,7 @@ export const stair = (/** @type {number} */ x, /** @type {number} */ y, /** @typ
 /** The icon of these box lists, one path each (so two icons can share their first part, a frame). */
 export const pixelIcon = (/** @type {string[]} */ ...lists) =>
   `<svg viewBox="${VIEW_BOX}" class="${PIXEL_ICON_CLASS}">${lists.map(list => `<path d="${boxes(list)}" fill="currentColor" stroke="none"/>`).join('')}</svg>`;
+
+/** The icon of a picture written as rows of text, '#' a pixel (js/badgeicons.js), so a badge and an icon share one drawing. */
+export const pixelIconOfRows = (/** @type {string[]} */ rows) =>
+  pixelIcon(rows.flatMap((row, y) => [...row].map((p, x) => (p === ROW_PIXEL ? `${x} ${y} 1 1` : ''))).filter(Boolean).join(','));

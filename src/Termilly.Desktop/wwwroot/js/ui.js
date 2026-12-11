@@ -4,9 +4,10 @@
 import { BADGES, PROFILE_SOURCES, state, tagColor, profileOf, runningAgent, sourceOf, isSsh } from './store.js';
 import { DAY_MS, WEEK_DAYS } from './util.js';
 import { BADGE_PICTURES, BADGE_VECTORS } from './badgeicons.js';
+import { PROFILE_ICON } from './constants.js';
 import { agentKind } from './agentkinds.js';
 import { RETURN_ICON, DETACH_ICON, CLOSE_ICON } from './windows.js';
-import { pixelIcon, stair } from './pixelicon.js';
+import { pixelIcon, pixelIconOfRows, stair } from './pixelicon.js';
 
 /** The screen the agent views are drawn in: 12 by 10 pixels, its corners left out. */
 const VIEW_SCREEN = '3 3 10 1,3 12 10 1,2 4 1 8,13 4 1 8';
@@ -228,7 +229,7 @@ export const ICONS = {
   more: pixelIcon('3 7 2 2,7 7 2 2,11 7 2 2'),
   hash: '<svg viewBox="0 0 16 16"><path d="M6.5 3v10M10.5 3v10M3 6.5h10M3 10.5h10"/></svg>',
   puzzle: '<svg viewBox="0 0 16 16"><path d="M6.5 3a1.5 1.5 0 0 1 3 0v1.5h3v3H11a1.5 1.5 0 0 0 0 3h1.5v3h-3V12a1.5 1.5 0 0 0-3 0v1.5h-4v-3H4a1.5 1.5 0 0 0 0-3H2.5v-3h4z"/></svg>',
-  ssh: '<svg viewBox="0 0 16 16"><circle cx="5.5" cy="10.5" r="3"/><path d="M7.6 8.4L13 3M11 5l1.5 1.5M9.5 6.5L11 8"/></svg>',
+  ssh: pixelIconOfRows(BADGE_PICTURES[PROFILE_ICON.ssh].large),
   serial: '<svg viewBox="0 0 16 16"><rect x="2.5" y="5.5" width="11" height="5" rx="1.5"/><rect x="4" y="7" width="2" height="2" fill="currentColor" stroke="none"/><rect x="7" y="7" width="2" height="2" fill="currentColor" stroke="none"/><rect x="10" y="7" width="2" height="2" fill="currentColor" stroke="none"/></svg>',
   diff: '<svg viewBox="0 0 16 16"><path d="M4.5 2.5v6M1.5 5.5h6M8.5 11.5h6"/><path d="M10 2.5l-4 11"/></svg>',
   processes: '<svg viewBox="0 0 16 16"><path d="M2.5 3.5h11M2.5 7.5h11M2.5 11.5h7"/></svg>',

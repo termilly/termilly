@@ -20,6 +20,8 @@
 .set-nav-item:hover, .set-nav-item:focus-visible { background: var(--hover); color: var(--text); }
 .set-nav-item.on { background: var(--accent-fill); color: var(--text-strong); }
 .set-nav-item svg { width: 15px; height: 15px; flex: none; stroke-width: 1.4; }
+/* A whole-pixel icon (js/pixelicon.js, SSH's letters) stays at the 16px it was drawn for. */
+.set-nav-item svg.px-icon { width: 16px; height: 16px; }
 .set-nav-item.on svg { color: var(--accent); }
 
 .set-main { display: flex; flex: 1; flex-direction: column; min-width: 0; }

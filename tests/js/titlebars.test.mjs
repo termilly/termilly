@@ -99,3 +99,13 @@ test('the window\'s own Close and the Settings close are the title bars\' close,
   assert.doesNotMatch(controls, /\d\.\d/);
   assert.match(read('css/inbox.css'), /\.window-controls svg\.px-icon \{ width: 16px; height: 16px; \}/);
 });
+
+test('SSH is its three letters, one drawing for the badge and the icon', async () => {
+  await import('./domstub.mjs');
+  const { ICONS } = await import(new URL('js/ui.js', root).href);
+  const { BADGE_PICTURES } = await import(new URL('js/badgeicons.js', root).href);
+  const pixels = BADGE_PICTURES.ssh.large.join('').split('#').length - 1;
+  assert.equal(ICONS.ssh.split('M').length - 1, pixels);
+  assert.ok(ICONS.ssh.includes('class="px-icon"'));
+  assert.match(read('css/settings.css'), /\.set-nav-item svg\.px-icon \{ width: 16px; height: 16px; \}/);
+});
