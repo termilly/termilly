@@ -214,7 +214,8 @@ button.sb-item:hover, button.sb-item.open { background: var(--hover); color: var
 .cv-composer:has(> .cv-input:placeholder-shown) .cv-tool-btn[data-cv-tool="copy"],
 .cv-composer:has(> .cv-input:not(:placeholder-shown)) .cv-tool-btn[data-cv-tool="command"],
 .cv-composer:has(> .cv-input[readonly]) .cv-key { color: var(--faint); pointer-events: none; }
-.context-menu.cv-prompts-menu { max-width: min(420px, calc(100vw - 16px)); overflow-y: auto; scrollbar-width: thin; overscroll-behavior: contain; }
+.context-menu.cv-prompts-menu { max-width: min(420px, calc(100vw - 16px)); overflow-y: auto; overscroll-behavior: contain; }
+.context-menu.cv-prompts-menu:not(.scrolls) { scrollbar-width: thin; }
 .cv-prompts-menu .menu-row { min-width: 0; }
 .cv-prompts-menu .menu-label { min-width: 0; }
 .cv-prompts-menu .menu-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
