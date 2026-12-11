@@ -68,17 +68,16 @@ test('a terminal moved into a window of its own or back keeps where it and its a
   assert.match(panes, /export function attachTab[\s\S]*?keepScroll\(tab\);\s*closeWindow\([\s\S]*?rehome\(tab\);\s*restoreScroll\(tab\);/);
 });
 
-test('the title bar icons are whole pixels at 16px, all but Hide', async () => {
+test('the title bar icons are whole pixels at 16px', async () => {
   await import('./domstub.mjs');
   const { ICONS } = await import(new URL('js/ui.js', root).href);
   const { PIXEL_ICON_CLASS } = await import(new URL('js/pixelicon.js', root).href);
-  const pixel = ['more', 'stopSquare', 'prompts', 'todo', 'tag', 'detach', 'attach', 'closeWindow', 'viewMinimal', 'viewDetailed', 'viewCustom', 'viewCompact', 'viewFull'];
+  const pixel = ['more', 'setAside', 'stopSquare', 'prompts', 'todo', 'tag', 'detach', 'attach', 'closeWindow', 'viewMinimal', 'viewDetailed', 'viewCustom', 'viewCompact', 'viewFull'];
   for (const name of pixel) {
     assert.ok(ICONS[name].includes(`class="${PIXEL_ICON_CLASS}"`), name);
     assert.doesNotMatch(ICONS[name], /\d\.\d/, `${name} has a part between two pixels`);
     assert.doesNotMatch(ICONS[name], /stroke="currentColor"|<circle|<rect/, name);
   }
-  assert.ok(!ICONS.setAside.includes(PIXEL_ICON_CLASS), 'Hide keeps its drawing');
   assert.match(read('css/panes.css'), /:is\(\.pane-btn, \.set-close\) > svg\.px-icon\.px-icon \{ width: 16px; height: 16px; \}/);
 });
 
