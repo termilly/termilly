@@ -11,8 +11,9 @@ if (process.env.TERMILLY_TEAM && !(agent === 'codex' && args[0] === 'app-server'
   await runMember(String(args.at(-1) ?? ''), at >= 0 ? args[at + 1] ?? null : null);
   await new Promise(() => {}); // it lives as long as its terminal
 }
-// A worker's terminal (TERMILLY_WORKER): it does what its prompt, its last argument, says (worker.mjs).
-if (process.env.TERMILLY_WORKER && !(agent === 'codex' && args[0] === 'app-server')) {
+// A worker's terminal (TERMILLY_WORKER): it does what its prompt, its last argument, says (worker.mjs). Not the
+// shim's `codex --version` before it, which is no agent.
+if (process.env.TERMILLY_WORKER && args[0] !== '--version' && !(agent === 'codex' && args[0] === 'app-server')) {
   const { runWorker } = await import('./worker.mjs');
   await runWorker(String(args.at(-1) ?? ''));
   await new Promise(() => {}); // it lives as long as its terminal

@@ -871,7 +871,7 @@ function draw(tab) {
   const following = isFollowing(feed);
   const html = c.lines.length || waitsForAnswer(tab)
     ? `<div class="cv-lines">${linesHtml(c.lines, lineLinks(tab, c.lines, () => render(tab)), howDrawn(tab))}</div>${workersHtml(tab)}${workingHtml(tab)}`
-    : emptyHtml(tab);
+    : `${emptyHtml(tab)}${workersHtml(tab)}`;
   // Drawn again only when it changed: new elements under a pressed mouse button would lose its click (a press on a
   // card moves the focus about, which draws the view again), and a selection in the feed would be lost.
   if (drawn.get(feed) !== html) {

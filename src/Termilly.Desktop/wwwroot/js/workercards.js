@@ -2,7 +2,7 @@
 // An agent's workers in its chat (js/compact.js): a card for each one still at it, under the lines. A click opens the
 // worker's terminal. One that reported or stopped has no card: what it said is in the chat, typed to the agent.
 
-import { state, tabTitle } from './store.js';
+import { state, tabTitle, runningAgent } from './store.js';
 import { focusTab } from './panes.js';
 import { escapeHtml } from './ui.js';
 import { targetOf } from './dom.js';
@@ -20,7 +20,8 @@ const OPEN_TITLE = 'Open its terminal';
  */
 function stateText(worker, parent) {
   if (worker.state === WORKER_STATE.needsYou) return 'Needs you';
-  if (worker.state === WORKER_STATE.asked) return `Asked ${parent?.agent?.kind ? agentKind(parent.agent.kind).short : parent ? tabTitle(parent) : 'its agent'}`;
+  const starter = parent && runningAgent(parent);
+  if (worker.state === WORKER_STATE.asked) return `Asked ${starter ? agentKind(starter).short : parent ? tabTitle(parent) : 'its agent'}`;
   return 'Working';
 }
 
