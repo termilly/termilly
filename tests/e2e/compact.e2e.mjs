@@ -541,7 +541,7 @@ test('the box has the two keys with no words, a copy of its text, and the saved 
   });
   await app.click('[data-cv-tool="copy"]');
   const said = await until(() => app.eval(t => t.$('.toasts .toast')?.textContent), 'the note');
-  assert.equal(said, 'Copied');
+  assert.equal(said.trim(), 'Copied');
   assert.deepEqual(await app.eval(() => globalThis.copiedText), ['copy me\nwhole']);
   assert.equal(await app.eval(t => t.$('.cv-input').value), 'copy me\nwhole', 'the text stays in the box');
   await app.click('[data-cv-tool="prompts"]');
