@@ -76,6 +76,15 @@ internal static partial class FromPage
         public static string Type => "codex:models";
     }
 
+    /// <summary>
+    /// "Allow everything" turned on or off for a terminal: its agent runs every command without asking (IAllowEverything).
+    /// The page sends it again for a terminal it restores with it on.
+    /// </summary>
+    internal sealed record AllowEverything(string Id = "", bool On = false) : IPageMessage
+    {
+        public static string Type => "agent:allowEverything";
+    }
+
     /// <summary>The page's answer to what the host asked it (<see cref="ToPage.PageCall"/>): a result, or an error.</summary>
     internal sealed record ApiResult(string? RequestId = null, JsonElement? Result = null, string? Error = null) : IPageMessage
     {
