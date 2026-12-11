@@ -25,14 +25,14 @@ test('the chip shows the view\'s icon and name', () => {
 const menuOf = (shown, amount, picked = []) => viewMenuItems({ shown, amount, style: agentStyle.terminals, onView: v => picked.push(v), onStyle: st => picked.push(st) });
 const rowsOf = items => items.filter(item => typeof item === 'object' && item.label);
 
-test('the menu: View (Termilly, Native), then Show (Minimal, Messages, Tools, Full), then the style, the ones on picked', () => {
+test('the menu: View (Termilly, Native), then Show (Minimal, Full, Custom), then the style, the ones on picked', () => {
   const picked = [];
-  const items = menuOf(agentView.compact, agentView.compact, picked);
-  assert.deepEqual(rowsOf(items).map(i => i.label), ['View', 'Termilly', 'Native', 'Show', 'Minimal', 'Messages', 'Tools', 'Full', 'Style: Small terminals']);
+  const items = menuOf(agentView.custom, agentView.custom, picked);
+  assert.deepEqual(rowsOf(items).map(i => i.label), ['View', 'Termilly', 'Native', 'Show', 'Minimal', 'Full', 'Custom', 'Style: Small terminals']);
   assert.deepEqual(rowsOf(items).filter(i => i.heading).map(i => i.label), ['View', 'Show']);
   const row = label => items.find(i => i.label === label);
-  assert.deepEqual(['Termilly', 'Native', 'Minimal', 'Messages', 'Tools', 'Full'].map(l => row(l).picked), [true, false, false, false, true, false]);
-  assert.ok(['Minimal', 'Messages', 'Tools', 'Full'].every(l => !row(l).disabled));
+  assert.deepEqual(['Termilly', 'Native', 'Minimal', 'Full', 'Custom'].map(l => row(l).picked), [true, false, false, false, true]);
+  assert.ok(['Minimal', 'Full', 'Custom'].every(l => !row(l).disabled));
   row('Full').action();
   row('Native').action();
   assert.deepEqual(picked, [agentView.detailed, agentView.full]);
@@ -53,7 +53,7 @@ test('on Native: Show is greyed with the amount Termilly comes back in, no Style
   const items = menuOf(agentView.full, agentView.detailed, picked);
   const row = label => items.find(i => i.label === label);
   assert.deepEqual([row('Termilly').picked, row('Native').picked], [false, true]);
-  assert.ok(['Minimal', 'Tools', 'Full'].every(l => row(l).disabled));
+  assert.ok(['Minimal', 'Full', 'Custom'].every(l => row(l).disabled));
   assert.equal(row('Full').picked, true);
   assert.equal(items.some(i => i.label?.startsWith('Style')), false);
   assert.notEqual(items.at(-1), 'separator', 'the menu does not end in a line');
@@ -63,7 +63,7 @@ test('on Native: Show is greyed with the amount Termilly comes back in, no Style
 
 test('the title bar button shows only where the chip can\'t be used: the agent\'s own screen, or its rows under the view', () => {
   assert.equal(titleButtonShows({ agent: true, shown: agentView.full, drawer: false }), true);
-  assert.equal(titleButtonShows({ agent: true, shown: agentView.compact, drawer: false }), false);
+  assert.equal(titleButtonShows({ agent: true, shown: agentView.custom, drawer: false }), false);
   assert.equal(titleButtonShows({ agent: true, shown: agentView.minimal, drawer: true }), true);
   assert.equal(titleButtonShows({ agent: false, shown: agentView.full, drawer: false }), false);
 });

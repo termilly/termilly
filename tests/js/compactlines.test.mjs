@@ -197,7 +197,11 @@ test('a footer\'s changed files are a button to them; a turn that changed nothin
   assert.doesNotMatch(linesHtml([prompt, tool('1', 'Read', 'a.cs', '2 lines'), end]), /cv-changes/);
 });
 
-test('the messages view shows the prompts and the thinking and every reply, the words on the way too, but no steps', () => {
+/** The Custom view's picks: every kind of line, but for the ones named. */
+const picksWithout = (...off) => ({ ...Object.fromEntries(['words', 'thinking', 'read', 'search', 'edit', 'run', 'other', 'time', 'end'].map(p => [p, !off.includes(p)])), under: 'failed' });
+const STEP_PICKS = ['read', 'search', 'edit', 'run', 'other'];
+
+test('Custom without steps shows the prompts, the thinking and every reply, the words on the way too', () => {
   const html = linesHtml([
     line('p1', 'prompt', 'Fix it'),
     line('t', 'thinking', 'hmm'),
@@ -205,14 +209,60 @@ test('the messages view shows the prompts and the thinking and every reply, the 
     tool('1', 'Edit', 'a.cs', '+2 -1'),
     line('r2', 'reply', 'Fixed a.cs.'),
     line('e', 'end', '', { detail: '41s' }),
-  ], NONE, { amount: 'messages' });
+  ], NONE, { amount: 'custom', picks: picksWithout(...STEP_PICKS) });
   assert.match(html, /cv-prompt">Fix it<\/div><div class="cv-thinking" title="hmm">hmm<\/div><div class="cv-reply">Let me look<\/div><div class="cv-reply">Fixed a\.cs\.<\/div><div class="cv-end">41s/);
   assert.match(html, /1 file <span class="cv-add">\+2<\/span>/);
   assert.doesNotMatch(html, /cv-tool/);
 });
 
-test('the messages view shows the words of the turn still running as they come', () => {
+test('Custom without steps shows the words of the turn still running as they come', () => {
   const html = linesHtml([line('p', 'prompt', 'Go'), line('r1', 'reply', 'Looking'), tool('1', 'Read', 'b.cs', '3 lines', { done: false })],
-    NONE, { amount: 'messages', live: true });
+    NONE, { amount: 'custom', picks: picksWithout(...STEP_PICKS), live: true });
   assert.match(html, /cv-prompt">Go<\/div><div class="cv-reply">Looking<\/div>$/);
+});
+
+const TURN = [
+  line('p', 'prompt', 'Fix it', { at: 1765444440000 }),
+  line('t', 'thinking', 'hmm'),
+  line('r1', 'reply', 'Let me look', { final: false }),
+  tool('1', 'Read', 'a.cs', '9 lines'),
+  tool('2', 'Search', 'needle', '2 matches'),
+  tool('3', 'Edit', 'a.cs', '+2 -1'),
+  tool('4', 'Test', 'npm test', 'ok'),
+  tool('5', 'MCP', 'termilly finish_task', 'done'),
+  line('r2', 'reply', 'Fixed a.cs.', { final: true }),
+  line('e', 'end', '', { detail: '41s' }),
+];
+/** The verbs of the steps drawn, in order. */
+const verbs = html => [...html.matchAll(/cv-verb">(\w+)</g)].map(m => m[1]);
+const custom = (...off) => linesHtml(TURN, NONE, { amount: 'custom', picks: picksWithout(...off) });
+
+test('Custom shows each kind of step only while it is picked: reads, searches, edits, commands and tests, other tools', () => {
+  assert.deepEqual(verbs(custom()), ['Read', 'Search', 'Edit', 'Test', 'MCP']);
+  assert.deepEqual(verbs(custom('read')), ['Search', 'Edit', 'Test', 'MCP']);
+  assert.deepEqual(verbs(custom('search', 'run')), ['Read', 'Edit', 'MCP']);
+  assert.deepEqual(verbs(custom('edit', 'other')), ['Read', 'Search', 'Test']);
+});
+
+test('Custom always shows the prompt and the final answer; thinking, the words on the way, times and the footer go by their picks', () => {
+  const bare = custom('words', 'thinking', 'time', 'end', ...STEP_PICKS);
+  assert.match(bare, /cv-prompt">Fix it<\/div><div class="cv-reply">Fixed a\.cs\.<\/div>$/);
+  assert.match(custom('thinking'), /cv-reply">Let me look/);
+  assert.doesNotMatch(custom('thinking'), /cv-thinking/);
+  assert.doesNotMatch(custom('words'), /Let me look/);
+  assert.match(custom(), /<time class="cv-time"/);
+  assert.doesNotMatch(custom('time'), /cv-time/);
+  assert.match(custom('time'), /cv-end">41s/);
+  assert.doesNotMatch(custom('end'), /cv-end/);
+});
+
+test('Custom without the words on the way waits for the final answer while the turn runs, and says a turn was stopped', () => {
+  const running = [line('p', 'prompt', 'Go'), line('r1', 'reply', 'Looking'), tool('1', 'Read', 'b.cs', '3 lines')];
+  const how = { amount: 'custom', picks: picksWithout('words') };
+  assert.doesNotMatch(linesHtml(running, NONE, { ...how, live: true }), /Looking/);
+  assert.match(linesHtml([...running, line('i', 'interrupted', '')], NONE, how), /cv-note">Stopped/);
+});
+
+test('Custom with no picks given shows what Tools did: every line, and only a failed command\'s output', () => {
+  assert.deepEqual(verbs(linesHtml(TURN, NONE, { amount: 'custom' })), ['Read', 'Search', 'Edit', 'Test', 'MCP']);
 });

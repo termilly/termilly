@@ -530,6 +530,8 @@ internal sealed record AgentSettings
 
     /// <summary>The view agents in new terminals open in (js/agentview.js).</summary>
     public string OpenIn { get; init; } = SettingValues.AgentView.Default;
+    /// <summary>What the Custom view shows, for all agents and for the ones set apart (Settings › Appearance › Agents).</summary>
+    public CustomView CustomView { get; init; } = new();
     /// <summary>How the Termilly view draws an agent's steps.</summary>
     public string ViewStyle { get; init; } = SettingValues.AgentStyle.Default;
     /// <summary>What shows beside "is working" in the Termilly view (js/agentworking.js).</summary>
@@ -539,9 +541,22 @@ internal sealed record AgentSettings
     /// <summary>The Termilly view's text size in pixels; null: the terminals'.</summary>
     public double? FontSize { get; init; }
 
+    /// <summary>Views there were before the Custom one, which shows what they did: a line per step, or only what's said.</summary>
+    private const string OldSteps = "compact";
+    private const string OldMessages = "messages";
+
+    /// <summary>
+    /// Whether the Custom view is as it starts. Messages had no steps, so the Custom view that takes its place starts
+    /// without them, but not once the user has picked its lines.
+    /// </summary>
+    private bool CustomIsUnset => CustomView is null || (CustomView.Agents is null or { Count: 0 } && (CustomView.All ?? new()) == new ViewPicks());
+
     public AgentSettings Normalize() => this with
     {
-        OpenIn = SettingChecks.OneOf(OpenIn, SettingValues.AgentView.All, SettingValues.AgentView.Default),
+        OpenIn = OpenIn is OldSteps or OldMessages
+            ? SettingValues.AgentView.Custom
+            : SettingChecks.OneOf(OpenIn, SettingValues.AgentView.All, SettingValues.AgentView.Default),
+        CustomView = (OpenIn == OldMessages && CustomIsUnset ? new CustomView { All = ViewPicks.WithoutSteps } : CustomView ?? new()).Normalize(),
         ViewStyle = SettingChecks.OneOf(ViewStyle, SettingValues.AgentStyle.All, SettingValues.AgentStyle.Default),
         Working = SettingChecks.OneOf(Working, SettingValues.AgentWorking.All, SettingValues.AgentWorking.Default),
         Font = SettingChecks.Trimmed(Font),

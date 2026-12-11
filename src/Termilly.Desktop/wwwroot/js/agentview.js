@@ -1,11 +1,13 @@
 // @ts-check
-// How much of an agent shows in its terminal, and how: the Termilly view (js/compact.js) in three amounts, Minimal, Compact
-// and Full, or Native, the agent's own screen. The view is each terminal's, picked in its title bar; the style the Termilly
-// view is drawn in (css/agentview.css) and the view new terminals open in are Settings › Appearance › Agents.
+// How much of an agent shows in its terminal, and how: the Termilly view (js/compact.js) in three amounts, Minimal, Full and
+// Custom (the kinds of line picked in Settings, js/customview.js), or Native, the agent's own screen. The view is each
+// terminal's, picked in its title bar; the style the Termilly view is drawn in (css/agentview.css), the view new terminals
+// open in and Custom's picks are Settings › Appearance › Agents.
 
-import { state, isRemote } from './store.js';
+import { state, isRemote, runningAgent } from './store.js';
 import { SETTING_VALUES } from './constants.js';
 import { ICONS } from './ui.js';
+import { picksFor, STEP_PICKS, DEFAULT_PICKS } from './customview.js';
 
 const { agentView, agentStyle } = SETTING_VALUES;
 
@@ -18,31 +20,40 @@ export const TERMILLY_VIEW = Object.freeze({ label: 'Termilly', icon: ICONS.view
  */
 export const VIEWS = Object.freeze([
   { view: agentView.minimal, label: 'Minimal', icon: ICONS.viewMinimal, title: 'Your prompts and the final answers' },
-  { view: agentView.messages, label: 'Messages', icon: ICONS.viewMessages, title: 'Your prompts and everything the agent says' },
-  { view: agentView.compact, label: 'Tools', icon: ICONS.viewCompact, title: 'A line per step' },
   { view: agentView.detailed, label: 'Full', icon: ICONS.viewDetailed, title: 'Each step with what it printed or changed' },
+  { view: agentView.custom, label: 'Custom', icon: ICONS.viewCustom, title: 'The lines picked in Settings' },
   { view: agentView.full, label: 'Native', icon: ICONS.viewFull, title: 'The agent’s own screen' },
 ]);
 
+/** @param {unknown} view */
+const isView = view => VIEWS.some(v => v.view === view);
+
 /**
- * The view picked for a terminal (Compact is saved as true, as before there were others).
+ * The view picked for a terminal: none saved is Native. One saved that is no view now (Tools, saved as true, and
+ * Messages, which Custom took the place of) is Custom.
  * @param {Tab} tab
  * @returns {string} one of SETTING_VALUES.agentView
  */
-export const pickedView = tab => (tab.compactView === true ? agentView.compact : tab.compactView || agentView.full);
+export const pickedView = tab => (!tab.compactView ? agentView.full : isView(tab.compactView) ? /** @type {string} */ (tab.compactView) : agentView.custom);
 
 /**
- * A view as a terminal keeps it: none for Full.
+ * A view as a terminal keeps it: none for Native.
  * @param {string} view
  * @returns {Tab['compactView']}
  */
-export const savedView = view => (view === agentView.compact ? true : view === agentView.full || !VIEWS.some(v => v.view === view) ? undefined : /** @type {Tab['compactView']} */ (view));
+export const savedView = view => (view === agentView.full || !isView(view) ? undefined : /** @type {Tab['compactView']} */ (view));
 
 /**
- * Whether an amount shows the agent's steps: all but Minimal and Messages, which show only what is said.
- * @param {string} amount
+ * The picks a terminal's Custom view shows: its agent's own when that agent is set apart, else the ones for all agents.
+ * @param {Tab} tab
  */
-export const showsSteps = amount => amount !== agentView.minimal && amount !== agentView.messages;
+export const picksOf = tab => picksFor(state.settings.agents.customView, runningAgent(tab));
+
+/**
+ * Whether a view shows the agent's steps: Full, and Custom with a kind of step picked.
+ * @param {{ amount?: string, picks?: Readonly<ViewPicks> }} how
+ */
+export const showsSteps = ({ amount, picks = DEFAULT_PICKS }) => amount === agentView.detailed || (amount === agentView.custom && STEP_PICKS.some(p => picks[p]));
 
 /**
  * The view a new terminal's agent opens in, as the terminal keeps it. Full where the agent's session isn't on this computer

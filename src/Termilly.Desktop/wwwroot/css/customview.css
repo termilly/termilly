@@ -1,0 +1,34 @@
+/* Settings › Appearance › Agents: the Custom view's designer (js/settings/customviewpick.js). Tabs for all agents and each
+   agent, the kinds of line to tick, and beside them a turn drawn as the view would. */
+.vd { min-width: 0; }
+.vd .seg.vd-tabs { display: flex; margin-bottom: 12px; }
+.vd-tabs button { display: inline-flex; gap: 6px; align-items: center; }
+/* A dot on an agent's tab: it has picks of its own. */
+.vd-own { flex: none; width: 5px; height: 5px; border-radius: 50%; background: var(--accent); }
+.vd-tabs button:not(.own) .vd-own { display: none; }
+.vd-same { display: flex; gap: 12px; align-items: center; justify-content: space-between; margin-bottom: 12px; padding-bottom: 12px; border-bottom: 1px solid color-mix(in srgb, var(--border) 60%, transparent); color: var(--muted); }
+.vd-same[hidden] { display: none; }
+.vd-split { display: grid; grid-template-columns: 190px minmax(0, 1fr); gap: 24px; }
+/* An agent that follows All agents shows those picks, not to be changed here. */
+.vd-split.follows :is(.vd-list, .vd-from) { opacity: 0.45; pointer-events: none; }
+
+.vd-group { margin: 12px 0 4px; color: var(--faint); font-size: 11px; }
+.vd-group:first-child { margin-top: 0; }
+.vd-item { position: relative; display: flex; gap: 8px; align-items: center; height: 24px; cursor: pointer; }
+/* The box itself is the app's own (.check); this one keeps the keyboard and screen readers working. */
+.vd-item input { position: absolute; opacity: 0; pointer-events: none; }
+.vd-item input:focus-visible + .check { outline: 2px solid var(--accent); outline-offset: 2px; }
+.vd-item input:disabled:checked + .check { opacity: 0.45; }
+.vd-item:has(input:disabled) { cursor: default; }
+.vd .seg.vd-under { --seg-gap: 12px; }
+
+.vd-side { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.vd-from { display: flex; gap: 12px; align-items: center; color: var(--muted); }
+/* The preview: the Termilly view itself, in a frame, at a size that fits the page. */
+.vd-preview { position: relative; height: 420px; overflow: hidden; border: 1px solid var(--border); border-radius: 8px; }
+.vd-preview .compact-view { z-index: 0; --cv-size: 12px; }
+.vd-preview .cv-feed { margin: 0; }
+
+@media (max-width: 700px) {
+  .vd-split { grid-template-columns: minmax(0, 1fr); }
+}

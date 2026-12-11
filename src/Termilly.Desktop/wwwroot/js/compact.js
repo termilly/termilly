@@ -21,7 +21,7 @@ import { STYLE_SETTING } from './settings/agentstyles.js';
 import { repoOf } from './gitstatus.js';
 import { GIT_TAB } from './gitwindowstate.js';
 import { find } from './dom.js';
-import { VIEWS, pickedView, savedView, styleNow, keepAmount, amountFor, showsSteps } from './agentview.js';
+import { VIEWS, pickedView, savedView, styleNow, keepAmount, amountFor, showsSteps, picksOf } from './agentview.js';
 import { agentFont, agentFontSize } from './agentfont.js';
 import { elapsedText } from './compactsteps.js';
 import { agentInput, fontStack, isTerminalReply } from './terminals.js';
@@ -850,7 +850,7 @@ const drawn = new WeakMap();
  * @returns {import('./compactsteps.js').How}
  */
 const howDrawn = tab => ({
-  amount: pickedView(tab), style: styleNow(), toggled: compactOf(tab).toggled,
+  amount: pickedView(tab), style: styleNow(), toggled: compactOf(tab).toggled, picks: picksOf(tab),
   live: waitsForAnswer(tab) || tab.agent?.state === AGENT_STATE.working,
 });
 
@@ -944,7 +944,7 @@ export function revealInView(tab, text, nth) {
 /**
  * Scrolls the compact or minimal view to the line a terminal printed and marks it for a moment (search's jump to it:
  * the terminal it would scroll is hidden under the view). False when the terminal shows its own screen, or the view
- * doesn't have that line (it keeps only so many lines; for a step, not even in Tools): only a line with the
+ * doesn't have that line (it keeps only so many lines; for a step, not even in Full): only a line with the
  * same words counts, not one that shares a word with it (printedline.js).
  * @param {Tab} tab
  * @param {string} printed printedText of the terminal's line
@@ -954,10 +954,10 @@ export function revealPrintedInView(tab, printed, newer) {
   /** @param {HTMLElement[]} lines */
   const pick = lines => pickSame(lines, printed, newer, shownText);
   if (revealPicked(tab, pick)) return true;
-  // A step's line in an amount without the steps: Tools shows it; if Tools hasn't it either, the amount stays.
+  // A step's line in an amount without the steps: Full shows it; if Full hasn't it either, the amount stays.
   const amount = pickedView(tab);
-  if (!isCompact(tab) || showsSteps(amount)) return false;
-  setView(tab, VIEW.compact);
+  if (!isCompact(tab) || amount === VIEW.detailed) return false;
+  setView(tab, VIEW.detailed);
   if (revealPicked(tab, pick)) return true;
   setView(tab, amount);
   return false;
@@ -1321,7 +1321,7 @@ function preview(tab, shown) {
  * Whether a step the feed shows says the agent works.
  * @param {Tab} tab
  */
-const stepRuns = tab => tab.agent?.state === AGENT_STATE.working && showsSteps(pickedView(tab)) && compactOf(tab).lines.at(-1)?.done === false;
+const stepRuns = tab => tab.agent?.state === AGENT_STATE.working && showsSteps(howDrawn(tab)) && compactOf(tab).lines.at(-1)?.done === false;
 
 /**
  * The agent's state under the newest line: working, or the card for the question it waits on.

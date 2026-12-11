@@ -996,12 +996,18 @@ export const SETTING_VALUES = Object.freeze({
   }),
   agentView: Object.freeze({
     minimal: 'minimal',
-    messages: 'messages',
-    compact: 'compact',
     detailed: 'detailed',
+    custom: 'custom',
     full: 'full',
     default: 'detailed',
-    all: Object.freeze(['minimal', 'messages', 'compact', 'detailed', 'full']),
+    all: Object.freeze(['minimal', 'detailed', 'custom', 'full']),
+  }),
+  viewUnder: Object.freeze({
+    none: 'none',
+    failed: 'failed',
+    everything: 'all',
+    default: 'failed',
+    all: Object.freeze(['none', 'failed', 'all']),
   }),
   agentStyle: Object.freeze({
     margin: 'margin',

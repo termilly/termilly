@@ -110,7 +110,7 @@ async function notificationCenterPreview() {
 }
 
 step('a choice clicked in the Compact card\'s Preview reaches the agent', async () => {
-  await pickView('Tools');
+  await pickView('Custom');
   await yesFromPreview(STEPS.compact, async () => '.cv-card .cv-preview-btn');
 });
 

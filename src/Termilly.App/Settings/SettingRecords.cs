@@ -25,6 +25,58 @@ internal static class CustomThemeLimits
 }
 
 /// <summary>
+/// The kinds of line the Custom view shows (js/customview.js); your prompts and the final answer always show. As it
+/// starts: every kind, and under a step only why a command failed.
+/// </summary>
+internal sealed record ViewPicks
+{
+    /// <summary>What the agent says before its final answer.</summary>
+    public bool Words { get; init; } = true;
+    public bool Thinking { get; init; } = true;
+    /// <summary>Steps that read or list files.</summary>
+    public bool Read { get; init; } = true;
+    /// <summary>Searches, in the files and on the web.</summary>
+    public bool Search { get; init; } = true;
+    /// <summary>Edits and new files.</summary>
+    public bool Edit { get; init; } = true;
+    /// <summary>Commands and tests.</summary>
+    public bool Run { get; init; } = true;
+    /// <summary>Every other step: subagents, plans, questions, MCP tools.</summary>
+    public bool Other { get; init; } = true;
+    /// <summary>When a prompt or a reply was written.</summary>
+    public bool Time { get; init; } = true;
+    /// <summary>A turn's footer: how long it took and what it changed.</summary>
+    public bool End { get; init; } = true;
+    /// <summary>What shows under a step (SettingValues.ViewUnder).</summary>
+    public string Under { get; init; } = SettingValues.ViewUnder.Default;
+
+    /// <summary>Only what is said: no steps, and so nothing under them.</summary>
+    public static ViewPicks WithoutSteps => new() { Read = false, Search = false, Edit = false, Run = false, Other = false, Under = SettingValues.ViewUnder.None };
+
+    public ViewPicks Normalize() => this with { Under = SettingChecks.OneOf(Under, SettingValues.ViewUnder.All, SettingValues.ViewUnder.Default) };
+}
+
+/// <summary>
+/// The Custom view's picks: the ones all agents show, and those of each agent set apart, by its kind (AgentKinds). An
+/// agent with none follows All.
+/// </summary>
+internal sealed record CustomView
+{
+    public ViewPicks All { get; init; } = new();
+    public IReadOnlyDictionary<string, ViewPicks>? Agents { get; init; }
+
+    private static readonly string[] Kinds = [AgentKinds.Claude, AgentKinds.Codex, AgentKinds.Copilot, AgentKinds.OpenCode];
+
+    public CustomView Normalize() => this with
+    {
+        All = (All ?? new()).Normalize(),
+        Agents = (Agents ?? new Dictionary<string, ViewPicks>())
+            .Where(a => Kinds.Contains(a.Key) && a.Value is not null)
+            .ToDictionary(a => a.Key, a => a.Value.Normalize()),
+    };
+}
+
+/// <summary>
 /// A colour scheme imported from another terminal (Settings › Appearance › Theme): its terminal colours (#RRGGBB, the
 /// 16 ANSI ones in order); the page works out the app's colours from them (js/themes.js).
 /// </summary>

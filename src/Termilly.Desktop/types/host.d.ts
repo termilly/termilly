@@ -315,6 +315,8 @@ interface AgentSettings {
   askView: string;
   /** The view agents in new terminals open in (js/agentview.js). */
   openIn: string;
+  /** What the Custom view shows, for all agents and for the ones set apart (Settings › Appearance › Agents). */
+  customView: CustomView;
   /** How the Termilly view draws an agent's steps. */
   viewStyle: string;
   /** What shows beside "is working" in the Termilly view (js/agentworking.js). */
@@ -388,6 +390,35 @@ interface ThemeWindowColors {
   accent: string;
   light: boolean;
   id: string | null;
+}
+
+/** The kinds of line the Custom view shows (js/customview.js); your prompts and the final answer always show. As it starts: every kind, and under a step only why a command failed. */
+interface ViewPicks {
+  /** What the agent says before its final answer. */
+  words: boolean;
+  thinking: boolean;
+  /** Steps that read or list files. */
+  read: boolean;
+  /** Searches, in the files and on the web. */
+  search: boolean;
+  /** Edits and new files. */
+  edit: boolean;
+  /** Commands and tests. */
+  run: boolean;
+  /** Every other step: subagents, plans, questions, MCP tools. */
+  other: boolean;
+  /** When a prompt or a reply was written. */
+  time: boolean;
+  /** A turn's footer: how long it took and what it changed. */
+  end: boolean;
+  /** What shows under a step (SettingValues.ViewUnder). */
+  under: string;
+}
+
+/** The Custom view's picks: the ones all agents show, and those of each agent set apart, by its kind (AgentKinds). An agent with none follows All. */
+interface CustomView {
+  all: ViewPicks;
+  agents: Record<string, ViewPicks> | null;
 }
 
 /** A colour scheme imported from another terminal (Settings › Appearance › Theme): its terminal colours (#RRGGBB, the 16 ANSI ones in order); the page works out the app's colours from them (js/themes.js). */

@@ -4,19 +4,30 @@ namespace Termilly.Desktop;
 internal static partial class SettingValues
 {
     /// <summary>
-    /// How much of an agent's terminal shows (js/agentview.js): the prompts and final answers, a line per step as well, what
-    /// each step printed or changed too, or the agent's own screen. The default is what new terminals open in.
+    /// How much of an agent's terminal shows (js/agentview.js): the prompts and final answers, every step with what it
+    /// printed or changed, the lines the user picked (ViewPicks), or the agent's own screen. The default is what new
+    /// terminals open in.
     /// </summary>
     public static class AgentView
     {
         public const string Minimal = "minimal";
-        /// <summary>Your prompts and all the agent says, with no steps.</summary>
-        public const string Messages = "messages";
-        public const string Compact = "compact";
         public const string Detailed = "detailed";
+        /// <summary>The kinds of line picked in Settings › Appearance › Agents.</summary>
+        public const string Custom = "custom";
         public const string Full = "full";
         public const string Default = Detailed;
-        public static readonly IReadOnlyList<string> All = [Minimal, Messages, Compact, Detailed, Full];
+        public static readonly IReadOnlyList<string> All = [Minimal, Detailed, Custom, Full];
+    }
+
+    /// <summary>What the Custom view shows under a step, of what it printed or changed (js/compactsteps.js).</summary>
+    public static class ViewUnder
+    {
+        public const string None = "none";
+        /// <summary>Only why a command failed.</summary>
+        public const string Failed = "failed";
+        public const string Everything = "all";
+        public const string Default = Failed;
+        public static readonly IReadOnlyList<string> All = [None, Failed, Everything];
     }
 
     /// <summary>How the Termilly view draws an agent's steps (css/agentview.css): all but the agent's own screen.</summary>

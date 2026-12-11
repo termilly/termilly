@@ -122,7 +122,7 @@ step('its reply is drawn whole, and again after the pane is resized', async () =
 });
 
 step('Compact and Minimal show the same reply', async () => {
-  for (const [label, view] of [['Tools', true], ['Minimal', 'minimal']]) {
+  for (const [label, view] of [['Custom', 'custom'], ['Minimal', 'minimal']]) {
     await pickView(label);
     // In that view, and the words in the agent's reply, not only in the prompt that asked for them.
     await until(() => app.eval(async (t, words, view) => {
@@ -135,7 +135,7 @@ step('Compact and Minimal show the same reply', async () => {
 });
 
 step('the prompt box keeps its text across the views, and nothing is sent', async () => {
-  await pickView('Tools');
+  await pickView('Custom');
   await app.eval((t, draft) => {
     const input = /** @type {HTMLTextAreaElement} */ (t.$('.cv-input'));
     input.value = draft;
@@ -143,7 +143,7 @@ step('the prompt box keeps its text across the views, and nothing is sent', asyn
   }, DRAFT);
   await pickView('Native');
   await until(async () => (await screen()).some(line => line.includes(DRAFT)), { description: "in the agent's input line" });
-  await pickView('Tools');
+  await pickView('Custom');
   await until(async () => (await app.eval(t => /** @type {HTMLTextAreaElement} */ (t.$('.cv-input')).value)) === DRAFT, { description: 'back in the box' });
   await app.eval(t => {
     const input = /** @type {HTMLTextAreaElement} */ (t.$('.cv-input'));

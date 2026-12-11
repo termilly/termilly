@@ -54,10 +54,40 @@ public sealed class DefaultWorkspaceLookTests : IDisposable
     }
 
     [Fact]
-    public void New_agents_can_open_in_Messages()
+    public void The_Custom_view_starts_with_every_kind_of_line_and_only_a_failed_commands_output()
+    {
+        var custom = SettingsFile.Load(SettingsPath).Agents.CustomView;
+        Assert.Equal(new ViewPicks(), custom.All);
+        Assert.Equal(SettingValues.ViewUnder.Failed, custom.All.Under);
+        Assert.Empty(custom.Agents!);
+    }
+
+    [Fact]
+    public void Agents_that_opened_in_Tools_open_in_Custom_which_shows_the_same()
+    {
+        File.WriteAllText(SettingsPath, """{ "version": 2, "agents": { "openIn": "compact" } }""");
+        var agents = SettingsFile.Load(SettingsPath).Agents;
+        Assert.Equal((SettingValues.AgentView.Custom, new ViewPicks()), (agents.OpenIn, agents.CustomView.All));
+    }
+
+    [Fact]
+    public void Agents_that_opened_in_Messages_open_in_Custom_without_steps_unless_Custom_was_set()
     {
         File.WriteAllText(SettingsPath, """{ "version": 2, "agents": { "openIn": "messages" } }""");
-        Assert.Equal(SettingValues.AgentView.Messages, SettingsFile.Load(SettingsPath).Agents.OpenIn);
+        var agents = SettingsFile.Load(SettingsPath).Agents;
+        Assert.Equal((SettingValues.AgentView.Custom, ViewPicks.WithoutSteps), (agents.OpenIn, agents.CustomView.All));
+
+        File.WriteAllText(SettingsPath, """{ "version": 2, "agents": { "openIn": "messages", "customView": { "all": { "thinking": false } } } }""");
+        Assert.Equal(new ViewPicks { Thinking = false }, SettingsFile.Load(SettingsPath).Agents.CustomView.All);
+    }
+
+    [Fact]
+    public void An_agent_set_apart_keeps_its_own_picks_and_one_Termilly_doesnt_know_is_dropped()
+    {
+        File.WriteAllText(SettingsPath, """{ "version": 2, "agents": { "customView": { "agents": { "codex": { "read": false, "under": "everything?" }, "robot": {} } } } }""");
+        var custom = SettingsFile.Load(SettingsPath).Agents.CustomView;
+        Assert.Equal(new ViewPicks { Read = false }, Assert.Single(custom.Agents!).Value);
+        Assert.Equal("codex", custom.Agents!.Keys.Single());
     }
 
     [Fact]

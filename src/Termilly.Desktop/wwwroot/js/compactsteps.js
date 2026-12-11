@@ -1,7 +1,7 @@
 // @ts-check
 // What's under a step's line in the Termilly view (js/compactlines.js): the end of what a command printed, an edit's changes,
-// and the rest of a command longer than its line. Detailed shows them, Compact only a failed command's output, and a click on
-// the line shows or hides them. Pure: a line in, HTML out.
+// and the rest of a command longer than its line. Full shows them, Custom what its picks say (as it starts, only a failed
+// command's output), and a click on the line shows or hides them. Pure: a line in, HTML out.
 
 import { escapeHtml } from './ui.js';
 import { SETTING_VALUES, COMPACT_VERB } from './constants.js';
@@ -9,11 +9,18 @@ import { SETTING_VALUES, COMPACT_VERB } from './constants.js';
 /** @typedef {import('./protocol.js').Host_compactLines['lines'][number]} CompactLine */
 /**
  * How the lines are drawn: how much of them (one of SETTING_VALUES.agentView) and in which style (agentStyle), whether the
- * agent works on the newest turn, and what the user opened or closed (by data-toggle's value).
- * @typedef {{ amount?: string, style?: string, live?: boolean, toggled?: Map<string, boolean> }} How
+ * agent works on the newest turn, what the user opened or closed (by data-toggle's value), and the Custom view's picks.
+ * @typedef {{ amount?: string, style?: string, live?: boolean, toggled?: Map<string, boolean>, picks?: Readonly<ViewPicks> }} How
  */
 
-const { agentView } = SETTING_VALUES;
+const { agentView, viewUnder } = SETTING_VALUES;
+
+/**
+ * What a view shows under its steps before any click (one of SETTING_VALUES.viewUnder): Full everything, Custom what
+ * its picks say, and else only why a command failed.
+ * @param {How} how
+ */
+const underShown = how => (how.amount === agentView.detailed ? viewUnder.everything : how.amount === agentView.custom ? how.picks?.under ?? viewUnder.default : viewUnder.failed);
 /** How many lines show before a click on the rest: an output's last, an edit's and a command's first. */
 const SHOWN = Object.freeze({ output: 4, diff: 14, command: 3 });
 /** A hunk's header: the lines it starts at, before and after (Codex leaves them out at times). */
@@ -132,7 +139,8 @@ function commandHtml(command, line, how) {
 export function underOf(line, how) {
   const { output, diff, command } = line.step ?? {};
   if (!output && !diff && !command) return { has: false, open: false, html: '' };
-  const open = isOpen(how, TOGGLE.step, line.key, how.amount === agentView.detailed || (!!line.failed && !!output));
+  const shown = underShown(how);
+  const open = isOpen(how, TOGGLE.step, line.key, shown === viewUnder.everything || (shown === viewUnder.failed && !!line.failed && !!output));
   if (!open) return { has: true, open, html: '' };
   const html = (command ? commandHtml(command, line, how) : '') + (output ? outputHtml(output, line, how) : '') + (diff ? diffHtml(diff, line, how) : '');
   return { has: true, open, html: `<div class="cv-under">${html}</div>` };
