@@ -13,5 +13,13 @@ body[data-panels="joined"]:not([data-layout="minimal"]) .bar-dock { background: 
 /* The line beside the sidebar is too thin to grab: its handle reaches 3px either side, and the line itself turns
    accent under the mouse, as a divider's does. */
 body[data-panels="joined"]:not([data-layout="minimal"]) #sidebar-gap { z-index: 6; }
-body[data-panels="joined"]:not([data-layout="minimal"]) #sidebar-gap::before { content: ""; position: absolute; inset: 0 -3px; }
+body[data-sidebar="open"][data-panels="joined"]:not([data-layout="minimal"]) #sidebar-gap::before { content: ""; position: absolute; inset: 0 -3px; }
 body[data-panels="joined"]:not([data-layout="minimal"]) #sidebar-gap::after { left: 0; width: 1px; border-radius: 0; }
+
+/* Square panels have square title bars. */
+body[data-panels="joined"]:not([data-layout="minimal"]) :is(.notepad-panel, .clips-panel, .files-panel, .inbox-panel) > .files-head { border-radius: 0; }
+
+/* A see-through window or a picture behind it (backgrounds.css): the body covers nothing, and the line beside the
+   sidebar is the gap's own, as the terminals' dividers are. */
+:root:is([data-see-through], [data-backdrop]) body[data-panels="joined"]:not([data-layout="minimal"]) #app-body { background: transparent; }
+:root:is([data-see-through], [data-backdrop]) body[data-panels="joined"]:not([data-layout="minimal"]) #sidebar-gap { background: var(--border); }
