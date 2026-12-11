@@ -26,6 +26,27 @@ public sealed class GitStatusTests
     }
 
     [Fact]
+    public void A_linked_worktree_is_told_from_the_repository_and_from_a_submodule()
+    {
+        var dir = Directory.CreateTempSubdirectory("termilly-worktree-");
+        try
+        {
+            var (repo, worktree, submodule) = (dir.CreateSubdirectory("repo"), dir.CreateSubdirectory("tree"), dir.CreateSubdirectory("sub"));
+            repo.CreateSubdirectory(".git");
+            File.WriteAllText(Path.Combine(worktree.FullName, ".git"), "gitdir: D:/repo/.git/worktrees/tree\n");
+            File.WriteAllText(Path.Combine(submodule.FullName, ".git"), "gitdir: ../.git/modules/sub\n");
+
+            Assert.False(GitStatus.IsWorktree(repo.FullName));
+            Assert.True(GitStatus.IsWorktree(worktree.FullName));
+            Assert.False(GitStatus.IsWorktree(submodule.FullName));
+        }
+        finally
+        {
+            dir.Delete(recursive: true);
+        }
+    }
+
+    [Fact]
     public void The_repository_root_is_where_dot_git_is()
     {
         var root = Path.Combine(Path.GetTempPath(), $"termilly-git-{Guid.NewGuid():N}");

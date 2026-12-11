@@ -44,8 +44,6 @@
 :root:is([data-logo-colors="raised-accent"], [data-logo-colors="raised-text"]) .logo-square { fill: var(--border-strong); }
 :root[data-logo-colors="raised-accent"] .logo-letters { fill: var(--accent); }
 :root[data-logo-colors="raised-text"] .logo-letters { fill: var(--text); }
-/* The version sits close to the icon (5px, not the row's 9px); centred, its digits line up with the icon's middle. */
-.brand-version { margin-left: -4px; }
 
 /* Which workspace is on screen: only while the sidebar is closed. */
 .crumb {

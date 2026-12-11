@@ -9,6 +9,7 @@ import { focusedTab, newTab } from './panes.js';
 import { askValues, placeholders, fill, markUsed, sendSnippet, runSnippet } from './snippets.js';
 import { repoByRoot, folderOfTab } from './reposnippets.js';
 import { isPrompt } from './snippetkinds.js';
+import { cdLine } from './util.js';
 
 /** @typedef {import('./reposnippets.js').ListedSnippet} ListedSnippet */
 /** @typedef {import('./reposnippets.js').RepoTask} RepoTask */
@@ -101,7 +102,7 @@ export function chainLines(chain, start, root) {
   for (const t of chain) {
     const dir = inRepo(t.cwd, root);
     if (dir && dir !== here) {
-      lines.push(`cd "${dir}"`);
+      lines.push(cdLine(dir));
       here = dir;
     }
     if (t.command) lines.push(t.command);

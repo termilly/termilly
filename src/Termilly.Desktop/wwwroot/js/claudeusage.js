@@ -128,7 +128,7 @@ export const sessionKind = tab => runningAgent(tab) ?? tab.agent?.kind ?? AGENT_
  * A limit window of the plan a terminal's agent runs on, still running (Claude Code drops one once it has reset), or null.
  * @param {'fiveHour' | 'sevenDay'} name
  * @param {string} kind the agent (AGENT_KIND)
- * @param {Tab} tab
+ * @param {Tab | null} tab null for the account signed in on this PC
  */
 export function windowOf(name, kind, tab) {
   const w = state.settings.agents.claudeLimits ? planLimits(kind, tab)?.[name] : null;
@@ -221,8 +221,9 @@ const meterHtml = (percent, meters) => (meters ? `<span class="cu-meter ${level(
  * meters off, numbers only ("ctx 38%"), coloured as the meter would be. A click on any shows the details.
  * @param {Tab} tab
  * @param {boolean} meters
+ * @param {boolean} plan whether the plan's limits are on this bar (else the window's bar has them: windowbar.js)
  */
-export function statusUsageHtml(tab, meters) {
+export function statusUsageHtml(tab, meters, plan) {
   const u = usageOf(tab);
   const kind = sessionKind(tab);
   const cost = agentKind(kind).usage?.statusLine ? costOf(tab) : null;
@@ -231,8 +232,7 @@ export function statusUsageHtml(tab, meters) {
   const shown = state.settings.terminal.statusContext !== false && (u ? !!(u.contextWindow || tab.claude?.context) : !!tab.claude?.context);
   const context = shown ? contextOf(tab, u)?.percent ?? null : null;
   return (context === null ? '' : `<button class="sb-item sb-usage ${meters ? '' : level(context)}" data-sb="usage" title="${escapeHtml(usageTitle(tab, u))}">${meters ? '' : 'ctx '}${meterHtml(context, meters)}<span>${context}%</span></button>`)
-    + (state.settings.terminal.statusFiveHour !== false ? planItemHtml(PLAN_WINDOW.fiveHour, kind, meters, tab) : '')
-    + (state.settings.terminal.statusWeek !== false ? planItemHtml(PLAN_WINDOW.sevenDay, kind, meters, tab) : '')
+    + (plan ? planItemsHtml(kind, meters, tab) : '')
     + (cost && costText(cost) ? `<span class="sb-item sb-cost" title="${escapeHtml(costTitle(cost, tab))}">${escapeHtml(costText(cost))}</span>` : '');
 }
 
@@ -240,11 +240,22 @@ export function statusUsageHtml(tab, meters) {
 const WINDOW_LABEL = Object.freeze({ [PLAN_WINDOW.fiveHour]: ['5h', '5-hour limit'], [PLAN_WINDOW.sevenDay]: ['wk', 'Weekly limit'] });
 
 /**
+ * The plan's limits in a status bar, those Settings has on: the 5-hour one, then the weekly one.
+ * @param {string} kind the agent (AGENT_KIND)
+ * @param {boolean} meters
+ * @param {Tab | null} tab the terminal whose account's they are; null for the account signed in on this PC
+ */
+export function planItemsHtml(kind, meters, tab) {
+  return (state.settings.terminal.statusFiveHour !== false ? planItemHtml(PLAN_WINDOW.fiveHour, kind, meters, tab) : '')
+    + (state.settings.terminal.statusWeek !== false ? planItemHtml(PLAN_WINDOW.sevenDay, kind, meters, tab) : '');
+}
+
+/**
  * One of the plan's windows in the status bar: how much of it is used, and when it resets on hover.
  * @param {'fiveHour' | 'sevenDay'} name
  * @param {string} kind the agent (AGENT_KIND)
  * @param {boolean} meters
- * @param {Tab} tab
+ * @param {Tab | null} tab
  */
 function planItemHtml(name, kind, meters, tab) {
   const w = windowOf(name, kind, tab);

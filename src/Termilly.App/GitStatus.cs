@@ -4,8 +4,12 @@ using Termilly.Desktop.Services;
 
 namespace Termilly.Desktop;
 
-/// <summary>A repository's state for the sidebar: branch, changed files, ahead and behind its upstream, last commit.</summary>
-internal sealed record GitState(string Root, string? Branch, bool Detached, int Changed, int Ahead, int Behind, string? Upstream, string? LastCommit);
+/// <summary>
+/// A repository's state for the status bars: branch, changed files, ahead and behind its upstream, last commit, and
+/// whether its folder is a linked worktree of another one (git worktree add).
+/// </summary>
+internal sealed record GitState(string Root, string? Branch, bool Detached, int Changed, int Ahead, int Behind, string? Upstream, string? LastCommit,
+    bool Worktree = false);
 
 /// <summary>A folder the sidebar shows and the repository it's in (null when it isn't in one).</summary>
 internal sealed record GitFolderState(string Folder, GitState? State);
@@ -51,6 +55,23 @@ internal sealed class GitStatus(LocalGit git)
         return null;
     }
 
+    /// <summary>In a linked worktree .git is a file pointing into the repository's .git/worktrees (a submodule's points into modules).</summary>
+    private const string WorktreesFolder = "/worktrees/";
+
+    /// <summary>Whether a repository root is a linked worktree of another repository.</summary>
+    public static bool IsWorktree(string root)
+    {
+        try
+        {
+            var dotGit = Path.Combine(root, GitCommands.DotGit);
+            return File.Exists(dotGit) && File.ReadAllText(dotGit).Replace('\\', '/').Contains(WorktreesFolder, StringComparison.Ordinal);
+        }
+        catch (Exception e) when (Storage.IsFileError(e))
+        {
+            return false; // unreadable: said to be a repository of its own
+        }
+    }
+
     /// <summary>The state of the repository a folder is in (cached a few seconds unless <paramref name="force"/>), or null.</summary>
     public GitState? Of(string? folder, bool force = false)
     {
@@ -75,7 +96,7 @@ internal sealed class GitStatus(LocalGit git)
             {
                 // A repository without commits yet.
             }
-            state = Parse(root, porcelain, last);
+            state = Parse(root, porcelain, last) with { Worktree = IsWorktree(root) };
         }
         catch (IOException)
         {

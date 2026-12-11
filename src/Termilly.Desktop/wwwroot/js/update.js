@@ -10,7 +10,7 @@ import { state, GROUPS } from './store.js';
 import { showMenu, SEPARATOR } from './popups.js';
 import { confirmDialog, modal, CONFIRM_DIALOG } from './dialogs.js';
 import { escapeHtml, formatWhen } from './ui.js';
-import { byId } from './dom.js';
+import { byId, find } from './dom.js';
 import { updateSettings } from './preferences.js';
 import { systemClipboard } from './sysclipboard.js';
 
@@ -36,15 +36,14 @@ const CHIP = 'update-chip';
 /** The class of the notice's menus. */
 const MENU = 'update-menu';
 
-/** The version beside the name in the title bar. */
-const version = byId('app-version');
 
 const chip = document.createElement('button');
 chip.className = CHIP;
 chip.id = CHIP;
 chip.hidden = true;
-// Right after the version, with the brand row’s gap (9px) between them.
-version.after(chip);
+// Right after the logo, with the brand row’s gap (9px) between them. The running version is on the window's status
+// bar (windowbar.js).
+find(byId('titlebar'), '.logo').after(chip);
 
 /** The notice's icon: an arrow down into a tray. */
 const ICON = '<svg viewBox="0 0 16 16"><path d="M8 2.5v8M4.5 7L8 10.5 11.5 7M3 13.5h10"/></svg>';
@@ -73,8 +72,6 @@ function chipText() {
 }
 
 function render() {
-  // The running version, next to the name in the title bar.
-  version.textContent = updateStatus.current;
   const available = updateStatus.available;
   // A version the user skipped stays out of sight, unless they asked for it before skipping.
   const show = !!available && (state.settings.uiState.skippedVersion !== available.version || !!progressOf());

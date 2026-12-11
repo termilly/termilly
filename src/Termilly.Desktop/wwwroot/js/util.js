@@ -106,3 +106,9 @@ export function linesOf(text) {
 export function textOfBase64(encoded) {
   try { return new TextDecoder().decode(Uint8Array.from(atob(encoded), c => c.charCodeAt(0))); } catch { return null; }
 }
+
+/**
+ * The line that takes a shell to a folder.
+ * @param {string} folder
+ */
+export const cdLine = folder => `cd "${folder}"`;

@@ -73,14 +73,14 @@ async function ask(type, payload) {
 }
 
 /**
- * Opens the picker over a terminal's branch in its status bar.
- * @param {Tab} tab
+ * Opens the picker over a branch in a status bar: a terminal's, or the window's for the workspace's repository.
+ * @param {Tab | null} tab the terminal, or null for the window's bar
  * @param {HTMLElement} anchor
+ * @param {import('./gitstatus.js').RepoState | null} [repo] the repository; a terminal's own when left out
  */
-export async function openBranchPicker(tab, anchor) {
-  const repo = tabRepo(tab);
+export async function openBranchPicker(tab, anchor, repo = tab ? tabRepo(tab) : null) {
   if (!repo) return;
-  Object.assign(picker, { tab, root: repo.root, remote: onServer(tab) ? tab.id : undefined, current: repo.branch ?? null, branches: [], shown: [], cursor: 0, busy: false });
+  Object.assign(picker, { tab, root: repo.root, remote: tab && onServer(tab) ? tab.id : undefined, current: repo.branch ?? null, branches: [], shown: [], cursor: 0, busy: false });
   setMode(MODE.pick);
   showError(null);
   listEl.innerHTML = '<div class="bp-empty">Loading</div>';

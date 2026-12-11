@@ -14,7 +14,8 @@ import { remoteGit } from './remotehost.js';
 /**
  * A repository's state, as GitStatus.cs (or a server's shell, remotehost.js) reports it.
  * @typedef {{ root: string, branch?: string | null, detached?: boolean, upstream?: string | null, ahead?: number,
- *   behind?: number, changed?: number, lastCommit?: string | null, remote?: boolean }} RepoState
+ *   behind?: number, changed?: number, lastCommit?: string | null, remote?: boolean, worktree?: boolean }} RepoState
+ * worktree: its folder is a linked worktree of another repository.
  */
 
 /**
@@ -149,6 +150,22 @@ const folderOf = (tab, ws) => tab.cwd ?? tab.startCwd ?? ws.cwd;
  * @returns {RepoState | null}
  */
 const tabGit = (tab, ws) => remoteGit(tab) ?? (isRemote(tab) ? null : gitOf(folderOf(tab, ws)));
+
+/**
+ * The folder a terminal works in now, or null when its workspace is gone.
+ * @param {Tab} tab
+ */
+export const tabFolder = tab => {
+  const ws = wsById(tab.wsId);
+  return ws ? folderOf(tab, ws) : null;
+};
+
+/**
+ * The repository a workspace's folder is in, for the window's status bar; null when it's in none, on another
+ * computer, or git status is off.
+ * @param {Workspace | null | undefined} ws
+ */
+export const workspaceRepo = ws => (gitOn() && ws ? gitOf(ws.cwd) : null);
 
 /**
  * The repository a terminal works in, for its status bar; null when it's in none, or git status is off.

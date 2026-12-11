@@ -1,23 +1,29 @@
 // @ts-check
-// A terminal's status bar (Settings › Terminal › Status bar), laid out as Visual Studio's: on the left the agent's
-// session (its model, which opens the model picker, how full its context is, the plan's 5-hour limit, the cost), on
-// the right the files the agent changed, how the branch stands against its upstream, the repository and the branch
-// (which opens the branch picker). With "Colour by state" on, the bar takes the colour of what the agent is doing.
+// A terminal's status bar (Settings › Terminal › Status bar): what is this terminal's own. On the left the agent's
+// session (its model, which opens the model picker, how full its context is, the cost), on the right the files the
+// agent changed. The window's bar (windowbar.js) says the plan's limits and the workspace's repository and branch once,
+// so here they show only where they differ (statusplace.js): another account's limits, a worktree's branch, or that
+// the terminal left the workspace's folder. A terminal with nothing of its own to say has no bar. With "Colour by
+// state" on, the bar takes the colour of what the agent is doing.
 
-import { state, on, emit, runningAgent, GROUPS, EVENTS } from './store.js';
+import { state, on, emit, runningAgent, wsById, isRemote, GROUPS, EVENTS } from './store.js';
 import { setStatusBuilder } from './panes.js';
 import { statusUsageHtml, usageOf, modelName, openUsage, sessionKind, sessionShown } from './claudeusage.js';
-import { tabRepo, repoTitle, DETACHED_LABEL } from './gitstatus.js';
+import { tabRepo, tabFolder, workspaceRepo } from './gitstatus.js';
+import { repoHtml, branchHtml, aheadBehindHtml, folderName, CHEVRON_UP, BRANCH_ITEM } from './statusgit.js';
+import { gitPart, isInside, GIT_PART } from './statusplace.js';
+import { planLimits } from './plan.js';
+import { showMenu } from './popups.js';
+import { send } from './host.js';
+import { PAGE } from './protocol.js';
+import { cdLine } from './util.js';
 import { openBranchPicker } from './branchpicker.js';
 import { openModelPicker, pickedModel, picksModel, startModelOf } from './modelpicker.js';
 import { agentKind } from './agentkinds.js';
 import { escapeHtml, ICONS } from './ui.js';
-import { setHtmlIfChanged, targetOf } from './dom.js';
+import { setHtmlIfChanged, targetOf, SIDE } from './dom.js';
 import { updateSettings } from './preferences.js';
 import { AGENT_STATE } from './constants.js';
-
-/** The chevron after a picker's item: it opens upwards, over the terminal. */
-const CHEVRON_UP = '<svg class="chev" viewBox="0 0 8 8"><path d="M1.5 5.5L4 3l2.5 2.5"/></svg>';
 
 /** What the agent is doing, for the bar's colour and its word: working, waiting for you, or failed. */
 const BAR_STATE = Object.freeze({ working: 'working', needs: 'needs', failed: 'failed' });
@@ -47,6 +53,14 @@ function startName(kind) {
 }
 
 /**
+ * Whether a terminal's bar carries the plan's limits itself: in a window of its own (no window bar there), or when
+ * they aren't the ones the window's bar shows (an agent on another computer, another account).
+ * @param {Tab} tab
+ * @param {string} kind the agent (AGENT_KIND)
+ */
+const ownLimits = (tab, kind) => !!tab.detached || planLimits(kind, tab) !== planLimits(kind, null);
+
+/**
  * The left side: the agent's model (a button: the model picker), then its usage. Before the first reply there's no
  * usage yet, and the model's button says the agent's name.
  * @param {Tab} tab
@@ -63,7 +77,7 @@ function agentHtml(tab) {
     + (picksModel(kind)
       ? `<button class="sb-item sb-model" data-sb="model" title="${escapeHtml(`${agentKind(kind).name}${model ? `: ${model}` : ''}. Click to change the model.`)}"><b>${escapeHtml(name)}</b>${CHEVRON_UP}</button>`
       : `<span class="sb-item sb-model" title="${escapeHtml(agentKind(kind).name)}"><b>${escapeHtml(name)}</b></span>`)
-    + statusUsageHtml(tab, state.settings.terminal.statusMeters !== false);
+    + statusUsageHtml(tab, state.settings.terminal.statusMeters !== false, ownLimits(tab, kind));
 }
 
 /**
@@ -78,28 +92,47 @@ function changesHtml(tab) {
 }
 
 /**
- * The right side: how the branch stands against its upstream, the repository's folder name, and the branch.
+ * That a terminal left its workspace's folder, and for where: a shell's is a button that offers the way back, an
+ * agent's only says it (a cd can't be typed into an agent).
+ * @param {Tab} tab
+ * @param {string} folder where it is now
+ */
+function outsideHtml(tab, folder) {
+  const said = `${ICONS.warning}<span class="sb-outside-name">${escapeHtml(folderName(folder))}</span>`;
+  const where = `Outside the workspace’s folder: ${folder}`;
+  return runningAgent(tab)
+    ? `<span class="sb-item sb-outside" title="${escapeHtml(where)}">${said}</span>`
+    : `<button class="sb-item sb-outside" data-sb="outside" title="${escapeHtml(`${where}\nClick to go back.`)}">${said}${CHEVRON_UP}</button>`;
+}
+
+/**
+ * The right side: git, where this terminal's differs from what the window's bar says (statusplace.js).
  * @param {Tab} tab
  */
 function gitHtml(tab) {
-  const repo = tabRepo(tab);
-  if (!repo) return '';
-  const name = repo.detached ? DETACHED_LABEL : repo.branch ?? '?';
-  const folder = repo.root.split(/[\\/]/).filter(Boolean).pop() ?? repo.root;
-  const ab = `${repo.ahead ? `↑${repo.ahead}` : ''}${repo.ahead && repo.behind ? ' ' : ''}${repo.behind ? `↓${repo.behind}` : ''}`;
-  return (ab ? `<span class="sb-item sb-ab" title="${escapeHtml(`${repo.ahead ?? 0} to push, ${repo.behind ?? 0} to pull`)}">${ab}</span>` : '')
-    + `<span class="sb-sep"></span><span class="sb-item sb-repo" title="${escapeHtml(repo.root)}">${escapeHtml(folder)}</span><span class="sb-sep"></span>`
-    + `<button class="sb-item sb-branch" data-sb="branch" title="${escapeHtml(`${repoTitle(repo)}\nClick to switch branches`)}">${ICONS.git}<span class="sb-branch-name">${escapeHtml(name)}</span>${repo.changed ? '<i class="sb-dirty"></i>' : ''}${CHEVRON_UP}</button>`;
+  const ws = wsById(tab.wsId);
+  const own = tabRepo(tab);
+  const folder = tabFolder(tab);
+  const inside = isRemote(tab) || isInside(folder, ws?.cwd);
+  switch (gitPart({ own, workspace: workspaceRepo(ws), inside, ownWindow: !!tab.detached })) {
+    case GIT_PART.full: return repoHtml(/** @type {import('./gitstatus.js').RepoState} */ (own));
+    case GIT_PART.branch: return own ? aheadBehindHtml(own) + branchHtml(own) : '';
+    case GIT_PART.outside: return outsideHtml(tab, folder ?? '') + (own ? branchHtml(own) : '');
+    default: return '';
+  }
 }
 
 /** @param {Tab} tab */
 export function updateStatusBar(tab) {
   const bar = tab.view?.status;
   if (!bar) return;
-  bar.hidden = state.settings.terminal.statusBar === false || !!tab.virtual;
+  const shown = state.settings.terminal.statusBar !== false && !tab.virtual;
+  const [left, right] = shown ? [agentHtml(tab), changesHtml(tab) + gitHtml(tab)] : ['', ''];
+  // Nothing of its own to say (a shell in the workspace's folder): no bar, the window's says the rest.
+  bar.hidden = !left && !right;
   if (bar.hidden) return;
   bar.dataset.state = barState(tab) ?? '';
-  setHtmlIfChanged(bar, `${agentHtml(tab)}<span class="sb-fill"></span>${changesHtml(tab)}${gitHtml(tab)}`);
+  setHtmlIfChanged(bar, `${left}<span class="sb-fill"></span>${right}`);
 }
 
 /**
@@ -115,8 +148,21 @@ function onClick(tab, e) {
     case 'usage': openUsage(tab, item); break;
     // js/changes.js lists them (it can't be imported from here without a cycle through the preview).
     case 'changes': emit(EVENTS.openChangedFiles, { tab, anchor: item }); break;
-    case 'branch': openBranchPicker(tab, item); break;
+    case BRANCH_ITEM: openBranchPicker(tab, item); break;
+    case 'outside': offerWayBack(tab, item); break;
   }
+}
+
+/**
+ * The way back to the workspace's folder, for a shell that left it: a menu of one row, so a click on the bar alone
+ * types nothing.
+ * @param {Tab} tab
+ * @param {HTMLElement} anchor
+ */
+function offerWayBack(tab, anchor) {
+  const folder = wsById(tab.wsId)?.cwd;
+  if (!folder) return;
+  showMenu([{ label: `Go back to ${folderName(folder)}`, action: () => send(PAGE.input, { id: tab.id, data: `${cdLine(folder)}\r` }) }], anchor, { side: SIDE.above });
 }
 
 setStatusBuilder(tab => {
@@ -134,6 +180,7 @@ setStatusBuilder(tab => {
 const updateAll = () => { for (const tab of state.tabs.values()) updateStatusBar(tab); };
 
 on(EVENTS.tab, updateStatusBar);
+on(EVENTS.cwd, updateStatusBar); // the shell moved: in or out of the workspace's folder
 on(EVENTS.changes, updateStatusBar);
 on(EVENTS.claudeUsage, updateStatusBar);
 on(EVENTS.workspaces, updateAll); // a repository's state came, or the terminals moved

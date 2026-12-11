@@ -32,7 +32,7 @@ const FIVE_HOUR = 'terminal.statusFiveHour';
 const WEEK = 'terminal.statusWeek';
 
 /** The status bar's rows: the bar itself, what's on it (each agent's session, the plan's limits, the branch), and how. */
-const statusBarRows = () => row('Status bar', 'A bar under each terminal.', toggle(STATUS_BAR), { keywords: 'status bar footer branch model context' })
+const statusBarRows = () => row('Status bar', 'One for the window, and one under a terminal for what is its own.', toggle(STATUS_BAR), { keywords: 'status bar footer branch model context' })
   + row('Claude Code session', 'Model, context and tokens. Click the model to change it.', toggle('agents.claudeUsage'), { keywords: 'claude usage model context tokens', needs: STATUS_BAR })
   + row('Codex session', 'Model, context and tokens, from Codex’s session files.', toggle('agents.codexUsage'), { keywords: 'codex usage model context tokens openai', needs: STATUS_BAR })
   + row('Context', 'How full the agent’s context is.', toggle('terminal.statusContext'), { keywords: 'status bar context tokens', needs: STATUS_BAR })

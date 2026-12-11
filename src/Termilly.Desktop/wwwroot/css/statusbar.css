@@ -8,6 +8,17 @@
   font-size: var(--detail-size); font-variant-numeric: tabular-nums; white-space: nowrap;
 }
 .pane-statusbar[hidden] { display: none; }
+/* The window's bar (js/windowbar.js), under everything: the same bar, with the window's edge for padding. */
+.window-statusbar { padding: 0 8px; }
+.sb-version { color: var(--faint); }
+.sb-who { padding-right: 0; color: var(--faint); }
+.sb-limits { display: inline-flex; flex: none; align-items: center; gap: 1px; }
+.sb-count i { width: 6px; height: 6px; border-radius: 50%; corner-shape: round; background: var(--accent); }
+.sb-count[data-count="needs"] { color: var(--attention); }
+.sb-count[data-count="needs"] i { background: var(--attention); }
+/* A terminal that left its workspace's folder (js/statusbar.js): where it is, in the attention colour. */
+.sb-outside { flex: 0 1 auto; min-width: 0; color: var(--attention); }
+.sb-outside-name { overflow: hidden; max-width: 180px; text-overflow: ellipsis; }
 .sb-fill { flex: 1; min-width: 4px; }
 .sb-item { display: inline-flex; flex: none; align-items: center; gap: 5px; height: 18px; padding: 0 6px; border-radius: 4px; color: var(--muted); }
 button.sb-item:hover, button.sb-item.open { background: var(--hover); color: var(--text); }
