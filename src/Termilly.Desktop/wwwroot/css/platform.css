@@ -48,6 +48,9 @@
   background: var(--bg); cursor: default; -webkit-user-select: none; user-select: none;
 }
 #loader[hidden] { display: none; }
+/* The first terminal is up (js/startupline.js): it fades over the page, which already takes the pointer. */
+#loader.leaving { opacity: 0; pointer-events: none; transition: opacity 0.16s linear; }
+#loader.leaving .loader-fill { transition-duration: 0.16s; }
 #loader img { margin-bottom: 14px; }
 .loader-track { width: 96px; height: 2px; background: var(--border-strong); }
 .loader-fill { width: 0; height: 100%; background: var(--accent); transition: width 0.35s ease-out; }
