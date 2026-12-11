@@ -12,8 +12,10 @@ import { savedFill } from './teamstartadd.js';
 const NAME_LENGTH = 40;
 
 /**
- * The saved goal a start form makes: its words, files, tasks, issues (as owner/repo#number), team, folder, branch and check.
- * @param {{ goal: string, team: string, folder: string, branch: string, check: string, files: string[], tasks: string[], issues: number[] }} form
+ * The saved goal a start form makes: its words, files, tasks, issues (as owner/repo#number), team, folder, branch, check
+ * and Allow everything.
+ * @param {{ goal: string, team: string, folder: string, branch: string, check: string, files: string[], tasks: string[], issues: number[],
+ *   allowEverything?: boolean }} form
  * @param {string} name
  * @param {string} id
  * @param {string[]} issues the picked issues as owner/repo#number (issueRefOf)
@@ -21,7 +23,7 @@ const NAME_LENGTH = 40;
  */
 export const savedGoalOf = (form, name, id, issues) => ({
   id, name: name.trim(), goal: form.goal, files: [...form.files], tasks: [...form.tasks], issues: [...issues],
-  teamId: form.team, folder: form.folder, branch: form.branch, check: form.check,
+  teamId: form.team, folder: form.folder, branch: form.branch, check: form.check, allowEverything: !!form.allowEverything,
 });
 
 /** The name offered for a goal: its first line. @param {string} goal */

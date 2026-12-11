@@ -57,7 +57,9 @@ export const pickListClosed = redraw => { if (listOpen === redraw) listOpen = nu
 const drawNow = redraw => (listOpen ? listOpen() : redraw());
 
 /** The start form's fields, by their data-tm-field. */
-const FIELD = Object.freeze({ folder: 'folder', branch: 'branch', check: 'check', show: 'show', search: 'search', caption: 'caption' });
+const FIELD = Object.freeze({ folder: 'folder', branch: 'branch', check: 'check', show: 'show', allowEverything: 'allowEverything', search: 'search', caption: 'caption' });
+/** Under the Allow everything switch: what it does, and what still waits for you. */
+const ALLOW_EVERYTHING_HINT = 'Members run every command without asking. You still approve the plan and the end.';
 /** The team picker's last row: the teams' page in Settings. */
 const MANAGE_TEAMS = 'Manage teams';
 const manageTeams = () => emit(EVENTS.openSettings, SECTION.teams);
@@ -132,7 +134,8 @@ export function drawStart(main, ws) {
         ${pill(FIELD.folder, ICONS.folder, form.folder, 'Folder', 'Folder')}${pill(FIELD.branch, ICONS.git, form.branch, 'Its current branch', 'From branch')}${pill(FIELD.check, ICONS.tick, form.check, 'No check', 'Check before accepting')}
         <button class="btn tm-save-button" data-tm-start="${ACT.save}" title="Save as a goal to start again later">${iconHtml(ICONS.star)}Save goal</button><button class="btn primary tm-start-button" data-tm-start="${ACT.start}">Start</button></div></div>
     <div class="tm-team-line-slot">${teamLineHtml(teams.list.find(t => t.id === form.team))}</div>
-    <button class="tm-check-line" role="switch" aria-checked="${form.show}" data-tm-field="${FIELD.show}"><span class="switch"><span></span></span>Show the members' terminals from the start</button></div>`;
+    <button class="tm-check-line" role="switch" aria-checked="${form.show}" data-tm-field="${FIELD.show}"><span class="switch"><span></span></span>Show the members' terminals from the start</button>
+    <button class="tm-check-line" role="switch" aria-checked="${form.allowEverything}" data-tm-field="${FIELD.allowEverything}"><span class="switch"><span></span></span>Allow everything<span class="tm-check-hint">${ALLOW_EVERYTHING_HINT}</span></button></div>`;
   if (add) main.querySelector(ADD_BUTTON)?.replaceWith(add);
   dropdown(/** @type {HTMLSelectElement} */ (main.querySelector('.tm-team-pick')), undefined, [{ label: MANAGE_TEAMS, action: manageTeams }]);
   offerCheck(() => showCheck(main));
@@ -250,6 +253,7 @@ export function clickStart(target, then) {
     form.search = '';
     if (source === START_SOURCE.issues) showIssues(then.redraw);
   } else if (target.closest(`[data-tm-field="${FIELD.show}"]`)) form.show = !form.show;
+  else if (target.closest(`[data-tm-field="${FIELD.allowEverything}"]`)) form.allowEverything = !form.allowEverything;
   else if (act?.dataset.tmStart === ACT.unpick) toggleOut(act.dataset.kind ?? '', act.dataset.id ?? '');
   else if (act?.dataset.tmStart === ACT.add) return openAdd(act, then);
   else if (act?.dataset.tmStart === ACT.save) return openSavePopover(act);

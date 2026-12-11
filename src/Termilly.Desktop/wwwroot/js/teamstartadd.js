@@ -77,6 +77,7 @@ export const issueStubs = refs => refs.map(ref => ({ number: Number(ref.split('#
  */
 export const savedFill = goal => ({
   goal: goal.goal, team: goal.teamId, folder: goal.folder, branch: goal.branch, check: goal.check, files: goal.files, tasks: goal.tasks, issues: issueStubs(goal.issues),
+  allowEverything: !!goal.allowEverything, // off in a goal saved before there was one
 });
 
 const ROLE_WORD = (/** @type {string} */ role) => role[0].toUpperCase() + role.slice(1);

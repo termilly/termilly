@@ -17,8 +17,12 @@ const formNow = { goal: 'Keep the menu', team: 't1', folder: 'D:/repo', branch: 
 test('a saved goal keeps the words, files, tasks, issues as owner/repo#number, team, folder, branch and check', () => {
   assert.deepEqual(savedGoalOf(formNow, 'My goal', 'id1', ['acme/app#4', 'acme/app#9']), {
     id: 'id1', name: 'My goal', goal: 'Keep the menu', files: ['D:/repo/a.md'], tasks: ['k1', 'k2'], issues: ['acme/app#4', 'acme/app#9'],
-    teamId: 't1', folder: 'D:/repo', branch: 'main', check: 'npm test',
+    teamId: 't1', folder: 'D:/repo', branch: 'main', check: 'npm test', allowEverything: false,
   });
+});
+
+test('a saved goal keeps Allow everything when it is on', () => {
+  assert.equal(savedGoalOf({ ...formNow, allowEverything: true }, 'n', 'id3', []).allowEverything, true);
 });
 
 test('a name is trimmed, and a goal with no issues needs no repository', () => {
