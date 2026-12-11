@@ -437,9 +437,10 @@ function placeDrawer(tab) {
   // The prompt box shows again (the drawer hid it, and it wasn't fitted to a resize meanwhile): its height for its text.
   if (!open) refitInput(c.el);
   // Only a pane that has the keyboard hands it over: a drawer opening in another pane mustn't take what's typed here.
-  // The active terminal's has it too when nothing does: a card's button, pressed, went with its card.
+  // The active terminal's has it too when nothing does (a card's button, pressed, went with its card), as has one
+  // alone in a window of its own.
   const focused = view.body.ownerDocument.activeElement;
-  const here = view.body.contains(focused) || (focused === view.body.ownerDocument.body && state.workspaces.some(ws => ws.focusId === tab.id));
+  const here = view.body.contains(focused) || (focused === view.body.ownerDocument.body && (!!tab.detached || state.workspaces.some(ws => ws.focusId === tab.id)));
   if (open && here) view.term.focus();
   else if (!open && here && isCompact(tab)) focusInput(tab);
 }
