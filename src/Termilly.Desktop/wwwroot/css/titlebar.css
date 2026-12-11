@@ -29,26 +29,22 @@
   pointer-events: none;
 }
 
-/* The wordmark takes the brand's colour, so it follows the theme. */
-.wordmark {
-  width: 62px;
-  height: 16px;
-  flex: none;
-  background-color: currentColor;
-  -webkit-mask: url(../assets/wordmark-16.svg) no-repeat;
-  mask: url(../assets/wordmark-16.svg) no-repeat;
+/* The name and version in TT Fors Trial bold italic. It is a trial font, not bundled: only machines that
+   have it installed show it; the rest use the app's font. */
+.brand-name, .brand-version {
+  font-family: 'TT Fors Trial', var(--ui-font);
+  font-style: italic;
+  font-weight: 700;
+  letter-spacing: 0;
+  line-height: 1;
 }
-/* The version follows the wordmark as a word would (5px, not the row's 9px), on its baseline (1px down).
-   TT Fors Trial is a trial font, not bundled: only machines that have it installed show it. */
+.brand-name { font-size: 14px; }
+/* The version follows the name as a word would (5px, not the row's 9px), on its baseline (1px down). */
 .brand-version {
   position: relative;
   top: 1px;
   margin-left: -4px;
-  font-family: 'TT Fors Trial', var(--ui-font);
   font-size: 12px;
-  font-style: italic;
-  font-weight: 700;
-  line-height: 1;
 }
 
 /* Which workspace is on screen: only while the sidebar is closed. */

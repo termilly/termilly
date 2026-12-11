@@ -85,7 +85,7 @@ step('a new version\'s notice shows on the strip, without the rest of the brand'
     const box = chip.getBoundingClientRect();
     const strip = globalThis.document.getElementById('titlebar').getBoundingClientRect();
     const crumb = globalThis.document.getElementById('crumb').getBoundingClientRect();
-    return { chip: box.width > 0 && box.top >= strip.top && box.bottom <= strip.bottom && box.left >= crumb.right, logo: css(globalThis.document.querySelector('#titlebar .brand .wordmark')), brand: css(globalThis.document.querySelector('#titlebar .brand')) };
+    return { chip: box.width > 0 && box.top >= strip.top && box.bottom <= strip.bottom && box.left >= crumb.right, logo: css(globalThis.document.querySelector('#titlebar .brand .brand-name')), brand: css(globalThis.document.querySelector('#titlebar .brand')) };
   }, shown);
   assert.deepEqual(await look(true), { chip: true, logo: 'none', brand: 'flex' });
   await pause(1000); // the screenshot grabs the screen, which WebKit repaints a moment later
