@@ -149,7 +149,7 @@ function tabRowHtml(tab, ws) {
 
 /**
  * A workspace's terminals in the list, in their order: a hidden one (panes.js setAsideTab) stays in its place, dimmed,
- * with a crossed eye; a click on it shows it again (research/mockups/hide-terminal A).
+ * with Hide's moon; a click on it shows it again (research/mockups/hide-terminal A).
  * @param {Workspace} ws
  * @param {Tab[]} tabs
  */

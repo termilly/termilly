@@ -219,8 +219,8 @@ export const ICONS = {
   // Drawn on the pixel grid for 16px at a 1px stroke (menus show them that way): straight lines sit on .5, dots
   // are whole-pixel squares, so they stay sharp instead of smearing across two pixels.
   cross: '<svg viewBox="0 0 16 16"><path d="M4.5 4.5l7 7M11.5 4.5l-7 7"/></svg>',
-  // Hide (js/panes.js setAsideTab): a crossed eye; the terminal stays in its workspace's list, dimmed, with this eye.
-  setAside: pixelIcon(`7 4 3 1,10 5 2 1,3 6 1 1,12 6 1 1,2 7 1 1,13 7 1 1,1 8 1 1,14 8 1 1,2 9 1 1,13 9 1 1,3 10 1 1,4 11 2 1,6 12 4 1,7 7 2 3,${stair(2, 2, 12, 1, 1)}`),
+  // Hide (js/panes.js setAsideTab): a moon in outline; the terminal stays in its workspace's list, dimmed, with this moon.
+  setAside: pixelIcon('6 2 2 1,4 3 2 1,3 4 1 1,2 5 1 6,3 11 1 1,4 12 2 1,6 13 4 1,10 12 2 1,12 11 1 1,13 10 1 1,7 3 1 1,6 4 1 3,7 7 1 1,8 8 1 1,9 9 4 1'),
   /** Closing a terminal, from its header: as tall as the header's other icons (ICONS.close is the 10px one panels use). */
   closeTerminal: '<svg viewBox="0 0 16 16"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9"/></svg>',
   /** Every title bar's close, the window's own cross (index.html .window-controls). */
