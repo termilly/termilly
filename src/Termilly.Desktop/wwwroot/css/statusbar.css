@@ -203,12 +203,16 @@ button.sb-item:hover, button.sb-item.open { background: var(--hover); color: var
 .cv-pic:hover { background: var(--border-strong); }
 .cv-pic:hover .x { color: var(--text-strong); }
 .cv-composer:has(> .cv-pics:not([hidden])) .cv-send:not(.stops) { background: var(--accent); color: var(--on-accent); }
-/* What / and @ do, while the box is empty and takes text, where there's room for it. */
+/* The keys for commands and files, while the box is empty and takes text, where there's room for them. */
 .cv-hints { display: flex; flex: none; align-self: center; gap: 5px; align-items: center; color: var(--faint); font: 11.5px var(--ui-font); white-space: nowrap; }
 .cv-hints kbd { padding: 1px 5px; border: 0; border-radius: 4px; background: var(--hover); color: var(--muted); font: 11px var(--ui-font); }
-.cv-hints kbd + kbd, .cv-hints kbd:not(:first-child) { margin-left: 6px; }
 .cv-input:is(:not(:placeholder-shown), [readonly]) ~ .cv-hints { display: none; }
 @container (max-width: 420px) { .cv-hints { display: none; } }
+/* Saved prompts and a copy of the box's text (js/compacttools.js); nothing to copy from an empty box. */
+.cv-tool-btn { display: grid; flex: none; place-items: center; width: 24px; height: 24px; border-radius: 5px; color: var(--muted); }
+.cv-tool-btn:hover { background: var(--hover); color: var(--text); }
+.cv-tool-btn svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1; }
+.cv-composer:has(> .cv-input:placeholder-shown) .cv-tool-btn[data-cv-tool="copy"] { color: var(--faint); pointer-events: none; }
 /* A message typed while the agent works: it waits for the turn to end. */
 .cv-queued { flex-basis: 100%; color: var(--accent); font: 11.5px var(--ui-font); }
 .cv-queued[hidden] { display: none; }

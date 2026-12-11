@@ -34,6 +34,7 @@ import { lineLinks, clickLink, wireCtrl } from './compactlinks.js';
 import { readMenu, questionMenu, cardHtml, menuKey, stillAsks, keyedByWhatShows, PROMPT_START } from './compactcard.js';
 import { wireInput } from './compactinput.js';
 import { COMPOSER_HTML, INPUT, SEND_BUTTON, showSendOrStop, stopsShown, takesKeyboardOnShow } from './compactcomposer.js';
+import { wireTools } from './compacttools.js';
 import { cardKey } from './compactcardkeys.js';
 import { wireTypedAnswer, focusTyped, typedDraft, keepTypedDraft } from './compactanswer.js';
 import { stoppedNow } from './compactstop.js';
@@ -539,6 +540,7 @@ function build(tab) {
     if (target.closest?.(PREVIEW)) preview(tab, card?.dataset.menu ?? '');
     if (target.closest?.(ALLOW_ALL)) emit(EVENTS.allowAll, tab);
   });
+  wireTools(tab, el);
   wireTypedAnswer(el, (key, text, menu) => answerTyped(tab, key, text, menu));
   wireCtrl(el);
   // Copy-on-select is the terminal's (termclipboard.js); the right-click menu is the terminal's too, with the view's

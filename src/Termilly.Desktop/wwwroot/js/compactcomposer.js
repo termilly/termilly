@@ -1,5 +1,6 @@
 // @ts-check
-// The compact view's message line (js/compact.js): the box, hints at its right while it's empty, and one round button
+// The compact view's message line (js/compact.js): the box, hints at its right while it's empty, two small buttons (saved prompts,
+// copy the text) and one round button
 // that sends, or stops the agent while it works and nothing is typed. Claude Code and Codex queue a message sent while
 // they work, so one typed meanwhile says it waits.
 
@@ -11,6 +12,11 @@ const STOP_TITLE = 'Stop (Esc)';
 /** The line's box and its button. */
 export const INPUT = '.cv-input';
 export const SEND_BUTTON = '.cv-send';
+/** The small buttons beside the box: the saved prompts, and a copy of the box's text (js/compacttools.js). */
+export const PROMPTS_BUTTON = '[data-cv-tool="prompts"]';
+export const COPY_BUTTON = '[data-cv-tool="copy"]';
+const PROMPTS_TITLE = 'Saved prompts';
+const COPY_TITLE = 'Copy the text';
 /** The button's class while it stops the agent: the stop square shows instead of the arrow. */
 const STOPS = 'stops';
 
@@ -19,7 +25,9 @@ export const COMPOSER_HTML = `
     <div class="cv-pics" hidden></div>
     <textarea class="cv-input" rows="1" spellcheck="false"></textarea>
     <span class="cv-gap"></span>
-    <span class="cv-hints" aria-hidden="true"><kbd>/</kbd> commands <kbd>@</kbd> files</span>
+    <span class="cv-hints" aria-hidden="true"><kbd>/</kbd><kbd>@</kbd></span>
+    <button class="cv-tool-btn" data-cv-tool="prompts" title="${PROMPTS_TITLE}">${ICONS.snippet}</button>
+    <button class="cv-tool-btn" data-cv-tool="copy" title="${COPY_TITLE}">${ICONS.copy}</button>
     <button class="cv-send" title="${SEND_TITLE}">${ICONS.send}${ICONS.stopSquare}</button>
     <div class="cv-queued" hidden></div>
   </div>`;

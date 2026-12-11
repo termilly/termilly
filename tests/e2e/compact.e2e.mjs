@@ -528,6 +528,31 @@ test('pictures pasted from the prompt box show over its text, never as the termi
   assert.equal(await app.eval(() => globalThis.drawerOpened), 0, 'the terminal never showed under the view');
 }, pictureOptions));
 
+test('the box has the two keys with no words, a copy of its text, and the saved prompts in a menu', () => scenario('compact-tools', ['', '  >_ OpenAI Codex', ''], async app => {
+  assert.equal(await app.eval(t => t.$('.cv-hints').textContent), '/@');
+  const before = await app.eval(t => globalThis.getComputedStyle(t.$('[data-cv-tool="copy"]')).pointerEvents);
+  assert.equal(before, 'none', 'nothing to copy from an empty box');
+  await app.eval(t => {
+    globalThis.copiedText = [];
+    Object.defineProperty(globalThis.navigator, 'clipboard', { configurable: true, value: { writeText: async text => { globalThis.copiedText.push(text); } } });
+    const input = t.$('.cv-input');
+    input.value = 'copy me\nwhole';
+    input.dispatchEvent(new globalThis.Event('input'));
+  });
+  await app.click('[data-cv-tool="copy"]');
+  const said = await until(() => app.eval(t => t.$('.toasts .toast')?.textContent), 'the note');
+  assert.equal(said, 'Copied');
+  assert.deepEqual(await app.eval(() => globalThis.copiedText), ['copy me\nwhole']);
+  assert.equal(await app.eval(t => t.$('.cv-input').value), 'copy me\nwhole', 'the text stays in the box');
+  await app.click('[data-cv-tool="prompts"]');
+  await app.waitFor('.menu-row');
+  const rows = await app.eval(t => Array.from(t.$$('.menu-row')).map(r => r.textContent.trim()));
+  assert.deepEqual(rows, ['No saved prompts', 'Manage snippets']);
+  const place = await app.eval(t => ({ menu: t.$('.menu-row').getBoundingClientRect().bottom, button: t.$('[data-cv-tool="prompts"]').getBoundingClientRect().top }));
+  assert.ok(place.menu <= place.button, 'the menu opens over the button');
+  await app.screenshot('compact-tools');
+}, pictureOptions));
+
 test('pictures alone are sent, and Backspace at the start of the box takes the last one', () => scenario('compact-pictures-alone', ['', '  >_ OpenAI Codex', ''], async app => {
   await pastePicture(app);
   await until(async () => await glyphs(app) === '1', 'a glyph for the picture');

@@ -15,9 +15,11 @@ function view(text) {
   return el;
 }
 
-test('the line has the box, hints for commands and files, and one button with both arrow and stop', () => {
+test('the line has the box, the two keys with no words beside them, saved prompts, copy, and one button with both arrow and stop', () => {
   assert.match(COMPOSER_HTML, /class="cv-input"/);
-  assert.match(COMPOSER_HTML, /<kbd>\/<\/kbd> commands <kbd>@<\/kbd> files/);
+  assert.match(COMPOSER_HTML, /<kbd>\/<\/kbd><kbd>@<\/kbd><\/span>/);
+  assert.doesNotMatch(COMPOSER_HTML, /commands|files/);
+  assert.match(COMPOSER_HTML, /cv-hints[\s\S]*data-cv-tool="prompts"[^>]*>\s*<svg[\s\S]*data-cv-tool="copy"[^>]*>\s*<svg[\s\S]*class="cv-send"/);
   assert.match(COMPOSER_HTML, /class="cv-send"[^>]*>.*<svg.*<svg/s);
 });
 
