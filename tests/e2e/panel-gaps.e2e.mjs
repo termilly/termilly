@@ -27,14 +27,14 @@ const gaps = on => app.eval(async (t, panelGaps) => {
   prefs.updateSettings('interface', { panelGaps });
 }, on);
 
-/** How the sidebar and the first terminal are framed, and the room between them. */
+/** How the sidebar and the first terminal are framed, and the room between the sidebar and the terminals' area. */
 const look = () => app.eval(t => {
   const style = (/** @type {string} */ s) => /** @type {Window} */ (t.$(s).ownerDocument.defaultView).getComputedStyle(t.$(s));
   const box = (/** @type {string} */ s) => t.$(s).getBoundingClientRect();
   return {
     paneRadius: style('.pane').borderTopLeftRadius, paneBorder: style('.pane').borderTopWidth,
     sidebarRadius: style('#sidebar').borderTopLeftRadius,
-    between: Math.round(box('.pane').left - box('#sidebar').right), sidebarLeft: Math.round(box('#sidebar').left),
+    between: Math.round(box('#workspace').left - box('#sidebar').right), sidebarLeft: Math.round(box('#sidebar').left),
   };
 });
 
@@ -49,7 +49,7 @@ step('off, the sidebar and the terminal meet on a line, square; on, they are as 
   const before = await look();
   assert.notEqual(before.paneRadius, '0px');
   await gaps(false);
-  await until(async () => (await look()).between === 1, 'a 1px line between the sidebar and the terminal');
+  await until(async () => (await look()).paneRadius === '0px', 'square terminals');
   assert.deepEqual(await look(), { paneRadius: '0px', paneBorder: '0px', sidebarRadius: '0px', between: 1, sidebarLeft: 0 });
   await app.screenshot('joined');
   await gaps(true);
