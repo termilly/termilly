@@ -355,6 +355,8 @@ internal sealed record TeamRun
     public List<PlanQuestion> PlanQuestions { get; set; } = [];
     /// <summary>Auto accept: each task the Reviewer approves goes in by itself. Off when a run starts; a team that doesn't ask needs none.</summary>
     public bool AutoAccept { get; set; }
+    /// <summary>Allow everything: members other than the Reviewer run every command without asking, until it's turned off or the run ends.</summary>
+    public bool AllowEverything { get; set; }
     /// <summary>The tasks accepted, in the order they went in: only the last one's merge can be undone.</summary>
     public List<int> Accepted { get; init; } = [];
     public decimal Cost { get; set; }

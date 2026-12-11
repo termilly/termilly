@@ -316,6 +316,8 @@ export const TEAM_ACTION = Object.freeze({
   sendBack: 'sendBack',
   autoAccept: 'autoAccept',
   noAutoAccept: 'noAutoAccept',
+  allowEverything: 'allowEverything',
+  noAllowEverything: 'noAllowEverything',
   undoAccept: 'undoAccept',
   answer: 'answer',
   closeGoal: 'closeGoal',

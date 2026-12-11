@@ -18,6 +18,9 @@ internal static class TeamActions
     /// <summary>Auto accept for this run on, and off again.</summary>
     public const string AutoAccept = "autoAccept";
     public const string NoAutoAccept = "noAutoAccept";
+    /// <summary>Allow everything for this run on, and off again.</summary>
+    public const string AllowEverything = "allowEverything";
+    public const string NoAllowEverything = "noAllowEverything";
     /// <summary>Take the last task Auto accept took in back out of the team branch.</summary>
     public const string UndoAccept = "undoAccept";
     public const string Answer = "answer";
@@ -49,7 +52,7 @@ internal static class TeamActions
     /// <summary>Undo the merge commit of your branch into the team branch.</summary>
     public const string UndoMergeCommit = "undoMergeCommit";
     public static readonly string[] All = [Approve, AboutPlan, Land, Answer, CloseGoal, Pause, Unpause, CloseForNow, Resume, Retry, Show, MoveTo, Delete, Abort, Finish, UndoMerge, CloseRun, FinishAgain,
-        ResolveConflicts, MergeCommitted, UndoMergeCommit, SendBack, AutoAccept, NoAutoAccept, UndoAccept, CheckAgain];
+        ResolveConflicts, MergeCommitted, UndoMergeCommit, SendBack, AutoAccept, NoAutoAccept, UndoAccept, CheckAgain, AllowEverything, NoAllowEverything];
 }
 
 internal static partial class FromPage
@@ -80,10 +83,11 @@ internal static partial class FromPage
     /// <param name="Check">Null where there's no field for it: the one you typed for the repository, if you did.</param>
     /// <param name="KeepCheck">You typed or cleared the check yourself: the next run in the repository starts with it.</param>
     /// <param name="Caption">What you called the run on the start page: its name, in place of the goal's first line.</param>
+    /// <param name="AllowEverything">The start page's Allow everything: members run every command without asking.</param>
     internal sealed record TeamStart(
         string RequestId = "", string TeamId = "", string Goal = "", string Folder = "", string BaseBranch = "", string? Check = null, bool Show = false,
         string? TodoTask = null, string? TodoOwner = null, string? Workspace = null, IReadOnlyList<string>? AlsoTasks = null,
-        string? TodoTitle = null, IReadOnlyList<string?>? Files = null, bool KeepCheck = false, string? Caption = null) : IPageMessage
+        string? TodoTitle = null, IReadOnlyList<string?>? Files = null, bool KeepCheck = false, string? Caption = null, bool AllowEverything = false) : IPageMessage
     {
         public static string Type => "team:start";
     }
@@ -148,8 +152,10 @@ internal static partial class ToPage
     }
 
     /// <summary>Opens a member's terminal in the run's workspace, hidden unless <see cref="Shown"/>; the page answers with TeamMemberOpened.</summary>
+    /// <param name="AllowEverything">Its agent starts running every command without asking.</param>
     internal sealed record TeamOpen(
-        string Run, string Member, string Name, string Agent, string Model, bool ReadOnly, string Folder, string Prompt, string? Resume, bool Shown, string Launch) : IHostMessage
+        string Run, string Member, string Name, string Agent, string Model, bool ReadOnly, string Folder, string Prompt, string? Resume, bool Shown, string Launch,
+        bool AllowEverything = false) : IHostMessage
     {
         public static string Type => "team:open";
     }

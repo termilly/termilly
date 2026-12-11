@@ -85,6 +85,26 @@ internal sealed partial class TeamEngine
         }
     });
 
+    /// <summary>
+    /// Allow everything for this run: members started from now on run every command without asking (the Reviewer
+    /// stays read-only). Turning it on says how many members' commands waited; the plan, questions and accepting don't change.
+    /// </summary>
+    public void SetAllowEverything(string runId, bool on) => Change(runId, run =>
+    {
+        if (run.State is RunStates.Finished or RunStates.Done)
+        {
+            throw new TeamRuleException("The run is over.");
+        }
+        if (on && !run.AllowEverything)
+        {
+            var waiting = run.Members.Count(m => m is { State: MemberStates.Asking } && m.Role != TeamRoles.Reviewer);
+            Say(run, TeamParties.You, TeamParties.Termilly, MessageKinds.Note, AllowEverythingOn(waiting));
+        }
+        run.AllowEverything = on;
+    });
+
+    internal static string AllowEverythingOn(int waiting) => $"Allow everything is on: {waiting} waiting commands allowed. Members no longer ask.";
+
     private void TurnOnAutoAccept(TeamRun run)
     {
         run.AutoAccept = true;

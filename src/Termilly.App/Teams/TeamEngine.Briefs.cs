@@ -26,7 +26,9 @@ internal sealed partial class TeamEngine
         member.Brief = brief;
         var typed = prompt.Length <= MaxTypedBrief && !LosesYourLines(run.Team, prompt) ? prompt : TeamBriefs.ReadBrief(member);
         member.Launch = NewId();
-        terminals.Open(new MemberLaunch(run.Id, member.Id, member.Name, member.Agent, member.Model, member.Role == TeamRoles.Reviewer, folder, Plain(typed), member.Session, member.Shown, member.Launch));
+        var reviewer = member.Role == TeamRoles.Reviewer;
+        terminals.Open(new MemberLaunch(run.Id, member.Id, member.Name, member.Agent, member.Model, reviewer, folder, Plain(typed), member.Session, member.Shown, member.Launch,
+            AllowEverything: run.AllowEverything && !reviewer));
     }
 
     /// <summary>
