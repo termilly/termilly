@@ -1215,9 +1215,36 @@ export function pick(tab, key, shown, opened = null) {
   const now = menu ? menuKey(menu) : '';
   const same = opened ? stillAsks(menu, opened, key) : now === shown && menu?.choices.some(choice => choice.key === key);
   if (!menu || !claim(tab, now, !!same)) return;
-  send(PAGE.input, { id: tab.id, data: key });
+  // A menu as the agent starts: its number may only move the pointer there (Codex's hooks review, where Enter
+  // confirms), so Enter takes the choice the pointer is on, now or once the number has moved it there.
+  const starting = !waitsForAnswer(tab);
+  const pointed = starting && !!menu.choices.find(choice => choice.key === key)?.picked;
+  send(PAGE.input, { id: tab.id, data: pointed ? ENTER : key });
+  if (starting && !pointed) confirmOncePointed(tab, key, now);
   // Answered, as from the keyboard: no longer waiting. Not while Claude Code goes on to its next question or review.
   if (menu.last !== false) agentInput(tab, key);
+}
+
+/** How often a start menu is looked at for its pointer to reach the choice picked, and for how long at most (ms). */
+const POINTER_CHECK_MS = 100;
+const POINTER_WAIT_MS = 1500;
+
+/**
+ * Presses Enter once a start menu's pointer is on the choice whose number was pressed: only while it's still the
+ * menu the card showed (a number that took the choice at once has moved the screen on, and gets no Enter).
+ * @param {Tab} tab
+ * @param {string} key the choice's number
+ * @param {string} shown the menu, by menuKey
+ */
+function confirmOncePointed(tab, key, shown) {
+  const until = Date.now() + POINTER_WAIT_MS;
+  const check = () => {
+    const menu = tab.exited ? null : startMenu(tab);
+    if (!menu || menuKey(menu) !== shown) return;
+    if (menu.choices.find(choice => choice.key === key)?.picked) send(PAGE.input, { id: tab.id, data: ENTER });
+    else if (Date.now() < until) setTimeout(check, POINTER_CHECK_MS);
+  };
+  setTimeout(check, POINTER_CHECK_MS);
 }
 
 /**

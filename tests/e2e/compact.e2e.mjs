@@ -195,6 +195,14 @@ test("Codex's hooks review, shown after its input line, is a card, never the liv
   await received(app, '3');
 }, { prompt: inputFirst }));
 
+test("a start menu whose number only moves the pointer (Codex's hooks review) gets Enter after it, from its card", () => scenario('compact-hooks-enter', hooksReview, async app => {
+  await app.click('.cv-choice[data-choice="2"]');
+  await until(async () => (await events(app)).some(e => e.event === 'exit' && e.reason === 'pick'), 'fake received pick');
+  const log = await events(app);
+  assert.deepEqual(log.filter(e => e.event === 'key').map(e => e.sequence), ['2', '\r']);
+  assert.equal(log.find(e => e.event === 'exit').pick, '2');
+}, { prompt: { ...inputFirst, digitMoves: true } }));
+
 // What "Review hooks" leads to in Codex 0.175: a table with its pointer on a row, no numbered choices, the cursor under it.
 const hooksTable = ['', '  Hooks', '  Lifecycle hooks from config and enabled plugins.', '', '  Event                 Installed   Active      Review',
   '', '› PreToolUse            1           0           1', '  PermissionRequest     1           0           1', '', '  t trust all · enter review · esc close', ''];

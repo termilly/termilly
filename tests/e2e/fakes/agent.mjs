@@ -36,6 +36,10 @@ const mark = script.prompt.input;
 let typed = '';
 process.stdin.on('keypress', (text, key) => {
   log({ event: 'key', text: text ?? '', sequence: key.sequence, name: key.name ?? null });
+  if (script.prompt.digitMoves) {
+    movePointer(text, key);
+    return;
+  }
   if ((script.prompt.picks ?? ['1', '2', '3']).includes(text)) finish('pick', text);
   if (!mark) return;
   if (script.prompt.pictures) {
@@ -55,6 +59,17 @@ process.stdin.on('keypress', (text, key) => {
   setTimeout(() => process.stdout.write(`\r\x1b[2K${mark}${typed}`), script.prompt.echoMs ?? 0);
 });
 process.stdin.resume();
+
+// With prompt.digitMoves, a menu whose numbers only move its pointer, as Codex's hooks review: Enter takes the choice
+// the pointer is on.
+let pointed = '1';
+const menuLines = () => script.prompt.lines.map(line => line.replace(/^[› ] (\d)\./, (_, n) => `${n === pointed ? '›' : ' '} ${n}.`));
+function movePointer(text, key) {
+  if (key.name === 'return') finish('pick', pointed);
+  if (!/^\d$/.test(text ?? '')) return;
+  pointed = text;
+  process.stdout.write('\x1b[2J\x1b[H' + menuLines().join('\r\n') + '\r\n');
+}
 
 // With prompt.pictures, an input line that holds pictures as the agents do: Ctrl+V adds "[Image #N]" at the caret
 // (with a space after it when pictures.space, as Codex), which is one step for Left, Right and Backspace; with
