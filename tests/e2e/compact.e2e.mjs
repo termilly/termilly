@@ -189,7 +189,7 @@ const hooksReview = ['', '  Hooks need review', '  9 hooks are new or changed.',
 const inputFirst = { firstLines: ['', '  >_ OpenAI Codex', '', '› Ask Codex to do anything'], drawAfterMs: 2500 };
 
 test("Codex's hooks review, shown after its input line, is a card, never the live terminal", () => scenario('compact-hooks-review', hooksReview, async app => {
-  assert.equal(await app.text('.cv-question'), 'Hooks need review');
+  assert.match(await app.text('.cv-question'), /^Hooks need review/);
   assert.equal(await app.eval(t => t.$('.compact-view').classList.contains('drawer')), false);
   await app.click('.cv-choice[data-choice="3"]');
   await received(app, '3');

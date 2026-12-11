@@ -638,13 +638,14 @@ const waitsForAnswer = tab => tab.agent?.state === AGENT_STATE.needsInput;
 /**
  * Whether the agent is at its own prompt, so what's typed is a prompt: its hooks have reported (Claude Code's do as it
  * starts), or it's Codex, whose hooks report only once it's asked something, and its input line shows. Before that an
- * agent may show a screen of its own (Claude Code's "Do you trust this folder?"), which typing would answer.
+ * agent may show a screen of its own (Claude Code's "Do you trust this folder?"), which typing would answer. So would
+ * it a menu as it starts, whose pointer on a choice ("› 1. Review hooks") starts like the input line.
  * @param {Tab} tab
  */
 function atPrompt(tab) {
   if (runsClaude(tab)) return true;
   const kind = agentKind(runningAgent(tab));
-  return !kind.hookAtStart && showsInput(tab, kind);
+  return !kind.hookAtStart && showsInput(tab, kind) && !startMenu(tab);
 }
 
 /**
