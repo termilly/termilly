@@ -79,7 +79,7 @@ test('the Custom view shows the lines ticked in Settings, for all agents or one 
       const pick = async label => {
         openViewMenu(shown, shown.view.header.querySelector('.menu-btn'));
         await t.waitFor('.menu-row');
-        [...t.$('.menu-row')].find(r => r.textContent.trim() === label).click();
+        [...t.$$('.menu-row')].find(r => r.textContent.trim() === label).click();
       };
       await pick('Termilly');
       await pick('Custom');
