@@ -73,7 +73,7 @@ const NO_SAVED_GOALS = 'No saved goals';
 /** What's picked, as chips over the goal: a click takes one out. */
 function chipsHtml() {
   const chip = (/** @type {string} */ kind, /** @type {string} */ id, /** @type {string} */ text) =>
-    `<button class="tm-goal-chip" data-tm-start="${ACT.unpick}" data-kind="${kind}" data-id="${escapeHtml(id)}" title="Take it out">${iconHtml(kind === START_SOURCE.todo ? ICONS.todo : ICONS.git)}<span>${escapeHtml(text)}</span>${iconHtml(ICONS.close)}</button>`;
+    `<button class="tm-goal-chip" data-tm-start="${ACT.unpick}" data-kind="${kind}" data-id="${escapeHtml(id)}" title="Take it out">${iconHtml(kind === START_SOURCE.todo ? ICONS.todoSmall : ICONS.git)}<span>${escapeHtml(text)}</span>${iconHtml(ICONS.close)}</button>`;
   const tasks = [...form.picked].map(id => findTask(id)?.task).filter(t => !!t).map(t => chip(START_SOURCE.todo, /** @type {TodoTask} */ (t).id, /** @type {TodoTask} */ (t).text));
   const issues = [...form.issues.values()].map(i => chip(START_SOURCE.issues, String(i.number), `#${i.number} ${i.title}`));
   const files = form.files.map(path => fileChipHtml(path, form.folder, form.lines.get(path)));

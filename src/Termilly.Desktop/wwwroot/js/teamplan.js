@@ -152,8 +152,8 @@ function questionsHtml(run, plan, draftOf) {
 
 /** From To do: a link to its list, or only words where there's no To do panel. @param {boolean} link */
 const fromHtml = link => (link
-  ? `<button class="tm-pfrom tm-pfrom-link" data-tm="${PLAN_ACT.fromTodo}" title="Show the task in To do">${iconHtml(ICONS.todo)}From To do</button>`
-  : `<div class="tm-pfrom">${iconHtml(ICONS.todo)}From To do</div>`);
+  ? `<button class="tm-pfrom tm-pfrom-link" data-tm="${PLAN_ACT.fromTodo}" title="Show the task in To do">${iconHtml(ICONS.todoSmall)}From To do</button>`
+  : `<div class="tm-pfrom">${iconHtml(ICONS.todoSmall)}From To do</div>`);
 
 /**
  * The plan's parts, between what's above and below them.

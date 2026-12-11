@@ -10,6 +10,7 @@
 // buttons, copied), and the window's edges resize it, as the main window's do (the host moves and sizes it).
 
 import { PAGE, HOST } from './protocol.js';
+import { pixelIcon, stair } from './pixelicon.js';
 import { send, onHost, mac } from './host.js';
 import { MAC_LIGHTS, MAC_LIGHT_ORDER } from './macwindow.js';
 import { WINDOW_ACTION, DETACHED_WINDOW } from './constants.js';
@@ -56,13 +57,12 @@ const WATCH_MS = 1000;
 export const OFFSET_PX = 24;
 /** A page going away: a detached window's closing, or the main page's. */
 const PAGE_GONE = 'pagehide';
-/** Return's icon (back into the main window), 16px at a 1px line: an arrow going into a frame. ui.js's ICONS.attach. */
-/** The frame Open in a window and Return share, its arrow going out (ui.js ICONS.detach) or coming back in. */
-const WINDOW_FRAME = '<path d="M7.5 2.5h-5v11h11v-5"/>';
-export const DETACH_ICON = `<svg viewBox="0 0 16 16">${WINDOW_FRAME}<path d="M10.5 2.5h3v3M13.5 2.5l-6 6"/></svg>`;
-export const RETURN_ICON = `<svg viewBox="0 0 16 16">${WINDOW_FRAME}<path d="M13.5 2.5l-6 6M7.5 5.5v3h3"/></svg>`;
-/** The window's close, as its title bar draws it, for every title bar's own close too (ui.js ICONS.closeWindow). */
-export const CLOSE_ICON = '<svg viewBox="0 0 12 12"><path d="M2.5 2.5l7 7M9.5 2.5l-7 7"/></svg>';
+/** The frame Open in a window and Return share, its arrow going out (ui.js ICONS.detach) or coming back in (ICONS.attach). */
+const WINDOW_FRAME = '2 5 5 1,2 6 1 8,3 13 8 1,10 9 1 4';
+export const DETACH_ICON = pixelIcon(WINDOW_FRAME, `9 2 5 1,13 3 1 4,${stair(12, 3, 6, -1, 1)}`);
+export const RETURN_ICON = pixelIcon(WINDOW_FRAME, `8 4 1 4,9 7 3 1,${stair(13, 2, 5, -1, 1)}`);
+/** Every title bar's own close (ui.js ICONS.closeWindow): a cross of single pixels. */
+export const CLOSE_ICON = pixelIcon(`${stair(4, 4, 8, 1, 1)},${stair(11, 4, 8, -1, 1)}`);
 export const RETURN_LABEL = 'Back to the main window';
 /** The pin that keeps a window above every other one: 16px at a 1px line, on the pixel grid. */
 const PIN_ICON = '<svg viewBox="0 0 16 16"><path d="M5.5 2.5h5M6.5 2.5v4l-2 2v1h7v-1l-2-2v-4M8 9.5v4"/></svg>';

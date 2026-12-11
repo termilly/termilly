@@ -44,7 +44,8 @@ test('in a window, the window\'s buttons start with the one line, and the tools\
 test('Return is Open in a window\'s frame with its arrow coming back in', async () => {
   await import('./domstub.mjs');
   const { RETURN_ICON, DETACH_ICON } = await import(new URL('js/windows.js', root).href);
-  const frame = svg => /<path d="([^"]+)"\/>/.exec(svg)?.[1];
+  const frame = svg => /<path d="([^"]+)"/.exec(svg)?.[1];
+  assert.ok(frame(DETACH_ICON));
   assert.equal(frame(RETURN_ICON), frame(DETACH_ICON));
   assert.notEqual(RETURN_ICON, DETACH_ICON);
 });
@@ -65,4 +66,25 @@ test('a terminal moved into a window of its own or back keeps where it and its a
   assert.match(panes, /export function detachTab[\s\S]*?keepScroll\(tab\);\s*detach\(/);
   assert.match(panes, /function moved\(tab\) \{[\s\S]*?rehome\(tab\);\s*restoreScroll\(tab\);/);
   assert.match(panes, /export function attachTab[\s\S]*?keepScroll\(tab\);\s*closeWindow\([\s\S]*?rehome\(tab\);\s*restoreScroll\(tab\);/);
+});
+
+test('the title bar icons are whole pixels at 16px, all but Hide', async () => {
+  await import('./domstub.mjs');
+  const { ICONS } = await import(new URL('js/ui.js', root).href);
+  const { PIXEL_ICON_CLASS } = await import(new URL('js/pixelicon.js', root).href);
+  const pixel = ['more', 'stopSquare', 'prompts', 'todo', 'tag', 'detach', 'attach', 'closeWindow', 'viewMinimal', 'viewDetailed', 'viewCustom', 'viewCompact', 'viewFull'];
+  for (const name of pixel) {
+    assert.ok(ICONS[name].includes(`class="${PIXEL_ICON_CLASS}"`), name);
+    assert.doesNotMatch(ICONS[name], /\d\.\d/, `${name} has a part between two pixels`);
+    assert.doesNotMatch(ICONS[name], /stroke="currentColor"|<circle|<rect/, name);
+  }
+  assert.ok(!ICONS.setAside.includes(PIXEL_ICON_CLASS), 'Hide keeps its drawing');
+  assert.match(read('css/panes.css'), /:is\(\.pane-btn, \.set-close\) > svg\.px-icon\.px-icon \{ width: 16px; height: 16px; \}/);
+});
+
+test('the small To do marks keep the line drawing', async () => {
+  await import('./domstub.mjs');
+  const { ICONS } = await import(new URL('js/ui.js', root).href);
+  assert.ok(!ICONS.todoSmall.includes('px-icon'));
+  assert.match(read('js/sidebar.js'), /ICONS\.todoSmall/);
 });

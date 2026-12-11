@@ -18,7 +18,7 @@ const rows = () => addMenuItems(handlers);
 
 test('the Add menu offers a Markdown file, To do task, GitHub issue and Saved goal, and nothing that is not built yet', () => {
   assert.deepEqual(rows().map(r => r.label), ['A Markdown file', 'To do task', 'GitHub issue', 'Saved goal']);
-  for (const row of rows()) assert.ok(row.icon.startsWith('<svg viewBox="0 0 16 16">'), row.label);
+  for (const row of rows()) assert.ok(row.icon.startsWith('<svg viewBox="0 0 16 16"'), row.label);
   for (const row of rows()) assert.ok(!row.disabled && typeof row.action === 'function', row.label);
 });
 

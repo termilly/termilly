@@ -185,6 +185,9 @@
 .pane-btn:is(.menu-btn, .note-btn, .tag-btn, .prompts-btn, .aside-btn, .detach-btn) svg { width: 16px; height: 16px; stroke-width: 1; }
 /* Every title bar's close is the window's cross (index.html .window-controls): 12px at a 1.3 line. */
 :is(.pane-btn, .set-close) > svg[viewBox="0 0 12 12"] { width: 12px; height: 12px; stroke-width: 1.3; }
+/* A whole-pixel icon (js/pixelicon.js) stays at the 16px it was drawn for in any button, whatever that button's other
+   icons measure: at another size its pixels would land between the screen's. The class twice outweighs those rules. */
+:is(.pane-btn, .set-close) > svg.px-icon.px-icon { width: 16px; height: 16px; }
 /* Only while the terminal has a note. */
 .pane-btn:is(.note-btn, .td-note-btn, .prompts-btn, .view-btn)[hidden] { display: none; }
 /* The agent view button (compact.js): the view's 16px icon and an 8px caret, both drawn for those sizes. */

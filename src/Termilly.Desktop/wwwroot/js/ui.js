@@ -6,6 +6,10 @@ import { DAY_MS, WEEK_DAYS } from './util.js';
 import { BADGE_PICTURES, BADGE_VECTORS } from './badgeicons.js';
 import { agentKind } from './agentkinds.js';
 import { RETURN_ICON, DETACH_ICON, CLOSE_ICON } from './windows.js';
+import { pixelIcon, stair } from './pixelicon.js';
+
+/** The screen the agent views are drawn in: 12 by 10 pixels, its corners left out. */
+const VIEW_SCREEN = '3 3 10 1,3 12 10 1,2 4 1 8,13 4 1 8';
 
 /** The class of a badge at its usual size, in lists and headers. */
 /** A badge's sizes. */
@@ -221,7 +225,7 @@ export const ICONS = {
   closeTerminal: '<svg viewBox="0 0 16 16"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9"/></svg>',
   /** Every title bar's close, the window's own cross (index.html .window-controls). */
   closeWindow: CLOSE_ICON,
-  more: '<svg viewBox="0 0 16 16"><rect x="3" y="7" width="2" height="2" rx=".5" fill="currentColor" stroke="none"/><rect x="7" y="7" width="2" height="2" rx=".5" fill="currentColor" stroke="none"/><rect x="11" y="7" width="2" height="2" rx=".5" fill="currentColor" stroke="none"/></svg>',
+  more: pixelIcon('3 7 2 2,7 7 2 2,11 7 2 2'),
   hash: '<svg viewBox="0 0 16 16"><path d="M6.5 3v10M10.5 3v10M3 6.5h10M3 10.5h10"/></svg>',
   puzzle: '<svg viewBox="0 0 16 16"><path d="M6.5 3a1.5 1.5 0 0 1 3 0v1.5h3v3H11a1.5 1.5 0 0 0 0 3h1.5v3h-3V12a1.5 1.5 0 0 0-3 0v1.5h-4v-3H4a1.5 1.5 0 0 0 0-3H2.5v-3h4z"/></svg>',
   ssh: '<svg viewBox="0 0 16 16"><circle cx="5.5" cy="10.5" r="3"/><path d="M7.6 8.4L13 3M11 5l1.5 1.5M9.5 6.5L11 8"/></svg>',
@@ -235,7 +239,7 @@ export const ICONS = {
   // The title bar's Stop: a solid 6px square, on whole pixels (research/mockups/terminal-titlebar-stop A).
   /** An arrow up: send what's typed. */
   send: '<svg viewBox="0 0 16 16"><path d="M8.5 13.5v-10M4.5 7.5l4-4 4 4"/></svg>',
-  stopSquare: '<svg viewBox="0 0 16 16"><rect x="5" y="5" width="6" height="6" rx="1" fill="currentColor" stroke="none"/></svg>',
+  stopSquare: pixelIcon('5 5 6 6'),
   chevronUp: '<svg viewBox="0 0 16 16"><path d="M3.5 10L8 5.5 12.5 10"/></svg>',
   reset: '<svg viewBox="0 0 16 16"><path d="M3.5 8.5a4.5 4.5 0 1 0 1.3-3.2M3.5 2.5v3h3"/></svg>',
   chevronDown: '<svg viewBox="0 0 16 16"><path d="M3.5 6L8 10.5 12.5 6"/></svg>',
@@ -246,7 +250,9 @@ export const ICONS = {
   pin: '<svg viewBox="0 0 16 16"><path d="M5.5 2.5h5M6.5 2.5v5l-2 2v1h7v-1l-2-2v-5M8 10.5v4"/></svg>',
   // Notification center Auto-open: a side panel with chevrons sliding out of it.
   sidePanelOpen: '<svg viewBox="0 0 16 16"><rect x="1.5" y="2.5" width="13" height="11" rx="1.25"/><path d="M10.5 2.5v11M5.5 6L3.5 8l2 2M8 6L6 8l2 2"/></svg>',
-  todo: '<svg viewBox="0 0 16 16"><path d="M2.5 5.5l1 1 2-2M2.5 8.5l1 1 2-2M2.5 11.5l1 1 2-2M7.5 5.5h6M7.5 8.5h6M7.5 11.5h6"/></svg>',
+  todo: pixelIcon('2 5 1 1,3 6 1 1,4 5 1 1,5 4 1 1,7 5 6 1,2 10 1 1,3 11 1 1,4 10 1 1,5 9 1 1,7 10 6 1'),
+  /** The list at 12 to 14px (the sidebar's mark, a team's chips), where whole pixels drawn for 16px would blur. */
+  todoSmall: '<svg viewBox="0 0 16 16"><path d="M2.5 5.5l1 1 2-2M2.5 8.5l1 1 2-2M2.5 11.5l1 1 2-2M7.5 5.5h6M7.5 8.5h6M7.5 11.5h6"/></svg>',
   chevronLeft: '<svg viewBox="0 0 16 16"><path d="M10 3.5L5.5 8l4.5 4.5"/></svg>',
   chevronRight: '<svg viewBox="0 0 16 16"><path d="M6 3.5L10.5 8 6 12.5"/></svg>',
   /** A sidebar row's fold, drawn for its 11px (css/sidebar.css .ws-chev). */
@@ -263,7 +269,7 @@ export const ICONS = {
   /** A speech bubble: asking an agent. */
   ask: '<svg viewBox="0 0 16 16"><path d="M2.5 3.5h11v7h-6l-3 2.5v-2.5h-2z"/><path d="M5.5 6.5h5M5.5 8.5h3"/></svg>',
   broadcast: '<svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="1.5"/><path d="M5 5a4.2 4.2 0 0 0 0 6M11 5a4.2 4.2 0 0 1 0 6M3 3a7 7 0 0 0 0 10M13 3a7 7 0 0 1 0 10"/></svg>',
-  tag: '<svg viewBox="0 0 16 16"><path d="M3.5 3.5h4l5 5-4 4-5-5z"/><rect x="5" y="5" width="2" height="2" rx=".5" fill="currentColor" stroke="none"/></svg>',
+  tag: pixelIcon(`2 2 6 1,2 3 1 5,${stair(8, 3, 6, 1, 1)},${stair(3, 8, 6, 1, 1)},${stair(12, 9, 4, -1, 1)},4 4 2 2`),
   rename: '<svg viewBox="0 0 16 16"><path d="M2.5 12.5H6l6.5-6.5-3-3-7 7z"/></svg>',
   // Into a window of its own (an arrow leaving a frame open at its corner), and back (an arrow going in).
   detach: DETACH_ICON,
@@ -303,17 +309,17 @@ export const ICONS = {
   // A split's new half, shaded: to the right, or below (the task viewer's list).
   splitRight: '<svg viewBox="0 0 16 16"><path d="M2.5 3.5h11v9h-11zM8.5 3.5v9"/><rect x="9" y="4" width="4" height="8" fill="currentColor" stroke="none" opacity=".45"/></svg>',
   splitDown: '<svg viewBox="0 0 16 16"><path d="M2.5 3.5h11v9h-11zM2.5 8.5h11"/><rect x="3" y="9" width="10" height="3" fill="currentColor" stroke="none" opacity=".45"/></svg>',
-  viewMinimal: '<svg viewBox="0 0 16 16"><path d="M2.5 3.5h11v9h-11z"/><path d="M8.5 6.5h3M4.5 9.5h5"/></svg>',
+  viewMinimal: pixelIcon(`${VIEW_SCREEN},8 6 3 1,5 9 5 1`),
   // Custom: two sliders, each with its knob somewhere else.
-  viewCustom: '<svg viewBox="0 0 16 16"><path d="M2.5 3.5h11v9h-11z"/><path d="M4.5 6.5h7M4.5 9.5h7"/><rect x="9" y="5" width="1" height="3" fill="currentColor" stroke="none"/><rect x="6" y="8" width="1" height="3" fill="currentColor" stroke="none"/></svg>',
-  viewCompact: '<svg viewBox="0 0 16 16"><path d="M2.5 3.5h11v9h-11z"/><rect x="4" y="5" width="1" height="1" fill="currentColor" stroke="none"/><rect x="4" y="7" width="1" height="1" fill="currentColor" stroke="none"/><rect x="4" y="9" width="1" height="1" fill="currentColor" stroke="none"/><path d="M6.5 5.5h5M6.5 7.5h4M6.5 9.5h5"/></svg>',
-  viewDetailed: '<svg viewBox="0 0 16 16"><path d="M2.5 3.5h11v9h-11z"/><rect x="4" y="5" width="1" height="1" fill="currentColor" stroke="none"/><path d="M6.5 5.5h5"/><rect x="6" y="7" width="6" height="4" fill="currentColor" stroke="none"/></svg>',
-  viewFull: '<svg viewBox="0 0 16 16"><path d="M2.5 3.5h11v9h-11z"/><path d="M5 6.5l1.5 1.5L5 9.5M8.5 9.5h2.5"/></svg>',
+  viewCustom: pixelIcon(`${VIEW_SCREEN},4 6 8 1,9 5 1 3,4 9 8 1,6 8 1 3`),
+  viewCompact: pixelIcon(`${VIEW_SCREEN},4 5 1 1,6 5 5 1,4 7 1 1,6 7 4 1,4 9 1 1,6 9 5 1`),
+  viewDetailed: pixelIcon(`${VIEW_SCREEN},4 5 1 1,6 5 5 1,6 7 6 4`),
+  viewFull: pixelIcon(`${VIEW_SCREEN},5 6 1 1,6 7 1 1,5 8 1 1,8 9 3 1`),
   /** A small caret beside a button's icon: it opens a menu. Drawn for 8px. */
   caret: '<svg viewBox="0 0 8 8"><path d="M1.5 3l2.5 2.5L6.5 3"/></svg>',
   /** A tick in a menu's hint column, drawn for 12px. */
   tick: '<svg viewBox="0 0 12 12"><path d="M2.5 6.5l2 2 5-5"/></svg>',
-  prompts: '<svg viewBox="0 0 16 16"><path d="M2.5 3.5h11v6h-6l-3 3v-3h-2z"/><path d="M5.5 5.5h5M5.5 7.5h3"/></svg>',
+  prompts: pixelIcon('3 3 10 1,2 4 1 5,13 4 1 5,3 9 1 1,4 9 1 4,5 11 1 1,6 10 1 1,7 9 6 1,5 5 6 1,5 7 4 1'),
   /** Braces: a snippet (as on termilly.com). */
   snippet: '<svg viewBox="0 0 16 16"><path d="M6.5 2.5h-1a1 1 0 0 0-1 1v3L3 8l1.5 1.5v3a1 1 0 0 0 1 1h1M9.5 2.5h1a1 1 0 0 1 1 1v3L13 8l-1.5 1.5v3a1 1 0 0 1-1 1h-1"/></svg>',
   /** A lightning bolt: an action (as on termilly.com). */
