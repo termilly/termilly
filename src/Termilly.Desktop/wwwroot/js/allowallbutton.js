@@ -14,6 +14,12 @@ export const ALLOW_ALL_LABEL = 'Allow all from now on';
 /** The class of every "Allow all from now on" button: its open lock, drawn at the 16 pixels it's made for. */
 export const ALLOW_ALL_CLASS = 'allow-all-btn';
 
+/** What the header's mark says, and the open lock's tooltip on a terminal's or a team run's sidebar row. */
+export const MARK_TEXT = 'Allows everything';
+
+/** The open lock on a sidebar row (a terminal's, js/allowmark.js; a team run's, js/teamrows.js). */
+export const ALLOW_LOCK_HTML = `<span class="allow-lock" title="${MARK_TEXT}">${ICONS.unlock}</span>`;
+
 /** Tools whose prompt is a choice for the user, not a permission: allowing everything never answers them. */
 export const NOT_PERMISSIONS = new Set(/** @type {string[]} */ ([CLAUDE_TOOL.askUserQuestion, CLAUDE_TOOL.exitPlanMode]));
 

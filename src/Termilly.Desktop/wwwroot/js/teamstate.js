@@ -136,6 +136,9 @@ export const goalAsk = run => run.inbox.find(i => openForYou(i) && i.kind === TE
 /** The states of a run you finished or closed for good. */
 const OVER = new Set(/** @type {string[]} */ ([RUN_STATE.finished, RUN_STATE.done]));
 
+/** Whether you finished the run or closed it for good. @param {TeamRun} run */
+export const runIsOver = run => OVER.has(run.state);
+
 /** Whether a run's work is done: its goal looks met (Show the summary is in Done), or you finished it. @param {TeamRun} run */
 export const runIsDone = run => !!goalAsk(run) || OVER.has(run.state);
 

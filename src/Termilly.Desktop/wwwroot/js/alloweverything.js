@@ -13,6 +13,8 @@ import { answerAgent, ANSWER } from './agentanswer.js';
 import { allowsEverything as ownFlag, offersAllowAll, waitsOnPermission } from './allowallbutton.js';
 import { memberAllowsEverything, teamAction } from './teamstate.js';
 import { TEAM_ACTION } from './constants.js';
+import { allowRunFromMember } from './teamallow.js';
+import { showToast, TOAST } from './toasts.js';
 
 /**
  * Whether the terminal's agent runs every command without asking: its own flag, or its team run's.
@@ -47,11 +49,13 @@ export function setAllowEverything(tab, on) {
 
 /**
  * "Allow all from now on" pressed: the terminal allows everything, which answers its prompt Yes now. No extra
- * question: the user picked it on the very prompt.
+ * question: the user picked it on the very prompt. A team member's turns on its whole run, which asks once, as the run
+ * bar does.
  * @param {Tab} tab
  */
 export function allowAllFromNow(tab) {
-  if (offersAllowAll(tab)) setAllowEverything(tab, true);
+  if (tab.team) allowRunFromMember(tab).catch((/** @type {Error} */ e) => showToast({ text: e.message, state: TOAST.failed }));
+  else if (offersAllowAll(tab)) setAllowEverything(tab, true);
 }
 
 /** @param {Tab} tab */

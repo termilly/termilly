@@ -7,9 +7,9 @@ import { agentKind } from './agentkinds.js';
 import { ICONS } from './ui.js';
 import { find } from './dom.js';
 import { allowsEverything, setAllowEverything } from './alloweverything.js';
+import { ALLOW_LOCK_HTML, MARK_TEXT } from './allowallbutton.js';
 
 const MENU_LABEL = 'Allow everything';
-const MARK_TEXT = 'Allows everything';
 
 /** The header's mark while it's on (header.js has ALLOW_MARK_HTML). */
 export const ALLOW_MARK = '.allow-mark';
@@ -52,4 +52,4 @@ export const wireAllowMark = (tab, header) => find(header, ALLOW_MARK).addEventL
  * The open lock on the terminal's sidebar row while it's on, nothing otherwise.
  * @param {Tab} tab
  */
-export const allowLockHtml = tab => (allowsEverything(tab) ? `<span class="allow-lock" title="${MARK_TEXT}">${ICONS.unlock}</span>` : '');
+export const allowLockHtml = tab => (allowsEverything(tab) ? ALLOW_LOCK_HTML : '');

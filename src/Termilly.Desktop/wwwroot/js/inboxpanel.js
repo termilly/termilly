@@ -256,7 +256,8 @@ function allowAll(row) {
   const tab = state.tabs.get(row.dataset.pane ?? '');
   if (!tab) return;
   emit(EVENTS.allowAll, tab);
-  clear(/** @type {string} */ (row.dataset.key));
+  // A member's asks first and may be cancelled: its row goes once the run's flag answers the prompt.
+  if (!tab.team) clear(/** @type {string} */ (row.dataset.key));
 }
 
 /**
