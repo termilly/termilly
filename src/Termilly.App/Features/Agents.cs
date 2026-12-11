@@ -31,6 +31,8 @@ internal sealed class AgentMonitor : IStartable, IDisposable
     private readonly BackgroundTasks _tasks;
     /// <summary>Agent teams, told their members' states and costs.</summary>
     private readonly IAgentListener _listener;
+    /// <summary>Terminals whose agent runs every command without asking: their permission hook is answered allow.</summary>
+    private readonly IAllowEverything _allowed;
     private readonly Lock _claudeFilesGate = new();
     private AgentHooks? _hooks;
     private ClaudeAgentsPoller? _poller;
@@ -45,9 +47,10 @@ internal sealed class AgentMonitor : IStartable, IDisposable
     public AgentMonitor(
         PageChannel page, ISettingsStore settings, TerminalSessions terminals, ChangeStore changes, IProcessRunner runner,
         ClaudePlan claudePlan, PageApi api, BackgroundHost host, EarlyShells early, BackgroundTasks tasks, IAgentListener listener,
-        AgentSessionReaders sessions)
+        AgentSessionReaders sessions, IAllowEverything allowed)
     {
         _tasks = tasks;
+        _allowed = allowed;
         _listener = listener;
         _sessions = sessions;
         (_page, _settings, _terminals, _changes, _runner, _claudePlan, _api, _host) = (page, settings, terminals, changes, runner, claudePlan, api, host);
@@ -79,7 +82,7 @@ internal sealed class AgentMonitor : IStartable, IDisposable
     {
         // The pipe always listens: the termilly command and MCP server use it too. Agent integration decides whether
         // terminals get the claude shim, and so whether hooks report at all.
-        _hooks ??= new AgentHooks(OnEvent, _host.PipeName, _api.HandleAsync, OnEdit);
+        _hooks ??= new AgentHooks(OnEvent, _host.PipeName, _api.HandleAsync, OnEdit, _allowed);
         if (Settings.Agents.Integration && File.Exists(AgentHooks.HookExe))
         {
             WriteClaudeFiles();

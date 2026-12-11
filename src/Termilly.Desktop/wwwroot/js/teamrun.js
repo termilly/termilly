@@ -25,6 +25,7 @@ import { RUN_VIEW, viewOf, viewBeforeStart } from './teamrunview.js';
 import { drawPlanning, leavePlanning, clickPlanning } from './teamplanning.js';
 import { acceptedLinesHtml, youText } from './teamaccept.js';
 import { clickAccept } from './teamacceptact.js';
+import { setRunAllowEverything } from './teamallow.js';
 import { toggleFold, FOLD_ACT } from './teamshort.js';
 import { LINK_HREF } from './markdown.js';
 import { patchHtml } from './patchdom.js';
@@ -256,6 +257,10 @@ export function clickRun(run, target, redraw) {
   if (clickPlan(run, button, what, { draftOf, redraw })) return null;
   if (clickPlanning(run, what, redraw)) return null;
   if (clickAccept(run, button, what, { draftOf, dropDraft, redraw })) return null;
+  if (what === TEAM_ACTION.allowEverything || what === TEAM_ACTION.noAllowEverything) {
+    setRunAllowEverything(run, what === TEAM_ACTION.allowEverything).catch((/** @type {Error} */ e) => showToast({ text: e.message, state: TOAST.failed }));
+    return null;
+  }
   if (what === FOLD_ACT) return toggleFold(run.id, button.dataset.fold ?? ''), redraw(), null;
   if (what === ACT_CLICK.fold || what === ACT_CLICK.filter) {
     const activity = summaryActivityOf(run.id);

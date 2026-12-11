@@ -15,6 +15,7 @@ export const START_SOURCE = Object.freeze({ todo: 'todo', issues: 'issues', file
 export const form = {
   /** What the run is called, as you typed it: its sidebar row's name, and the run's once started. */ caption: '',
   ws: '', goal: '', team: '', folder: '', branch: '', check: '', show: false,
+  /** Members run every command without asking: off unless switched on, or a saved goal had it. */ allowEverything: false,
   /** @type {string} */ source: START_SOURCE.todo,
   search: '',
   /** @type {Set<string>} */ picked: new Set(),
@@ -46,7 +47,8 @@ export function beginStart(ws) {
   if (form.ws === ws.id) return;
   form.draft++;
   form.checking = Promise.resolve(); // the old draft's check is not waited for: its answer is dropped
-  Object.assign(form, { ws: ws.id, caption: '', goal: '', folder: folderOf(ws), branch: '', check: '', ownCheck: false, typedCheck: false, offering: Promise.resolve(), search: '', note: '', source: START_SOURCE.todo });
+  // Allow everything never carries over to a new draft: each run's is switched on for it.
+  Object.assign(form, { ws: ws.id, caption: '', goal: '', folder: folderOf(ws), branch: '', check: '', allowEverything: false, ownCheck: false, typedCheck: false, offering: Promise.resolve(), search: '', note: '', source: START_SOURCE.todo });
   form.picked.clear();
   form.issues.clear();
   form.files = [];
@@ -56,7 +58,7 @@ export function beginStart(ws) {
 /**
  * What a way in fills the start page with: each field is optional; a saved goal fills what the others leave out.
  * @typedef {{ goal?: string, team?: string, folder?: string, branch?: string, check?: string, tasks?: string[], files?: string[],
- *   issues?: import('./github.js').IssueRow[] }} StartFill
+ *   issues?: import('./github.js').IssueRow[], allowEverything?: boolean }} StartFill
  * @typedef {StartFill & { saved?: StartFill }} StartPrefill
  */
 
@@ -74,8 +76,9 @@ export function openStart(wsId, prefill) {
   beginStart(ws);
   const { saved, ...own } = prefill;
   const fill = { ...saved, ...own };
-  // The team and the terminals switch are the draft's too: an unrelated earlier one must not carry over.
-  Object.assign(form, { goal: fill.goal ?? '', branch: fill.branch ?? '', check: fill.check ?? '', ownCheck: !!fill.check, team: fill.team ?? '', show: false, note: '' });
+  // The team and the switches are the draft's too: an unrelated earlier one must not carry over.
+  Object.assign(form, { goal: fill.goal ?? '', branch: fill.branch ?? '', check: fill.check ?? '', ownCheck: !!fill.check, team: fill.team ?? '', show: false,
+    allowEverything: !!fill.allowEverything, note: '' });
   if (fill.folder) form.folder = fill.folder;
   for (const id of fill.tasks ?? []) form.picked.add(id);
   for (const issue of fill.issues ?? []) form.issues.set(issue.number, issue);
@@ -86,7 +89,7 @@ export function openStart(wsId, prefill) {
 
 /** What the form holds now, as plain values. */
 export const startFormOf = () => ({ ws: form.ws, caption: form.caption, goal: form.goal, team: form.team, folder: form.folder, branch: form.branch, check: form.check, show: form.show,
-  files: [...form.files], tasks: [...form.picked], issues: [...form.issues.keys()] });
+  allowEverything: form.allowEverything, files: [...form.files], tasks: [...form.picked], issues: [...form.issues.keys()] });
 
 
 /** How many of the goal's words name a draft with no caption. */

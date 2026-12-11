@@ -26,6 +26,11 @@ const PROMPT_LINES = 40;
 export const ANSWER = Object.freeze({ approve: 'approve', always: 'always', reject: 'reject', reply: 'reply' });
 /** After Esc, Claude Code takes a moment to show its prompt for what to do instead; then the text, then Enter. */
 const AFTER_ESC_MS = 400;
+/** Why nothing was typed: the terminal closed, or its prompt went (answered at the PC, the agent moved on). */
+export const NOT_ANSWERED = Object.freeze({
+  gone: 'That terminal is gone.',
+  noLongerAsks: 'That terminal isn’t waiting for a yes or no any more.',
+});
 /** Why a reply to a question didn't all go: the agent moved on meanwhile. */
 const CHANGED = 'The question changed while sending. Check the terminal.';
 /** The states in which an agent waits for the user. */
@@ -68,7 +73,7 @@ const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
  */
 export async function answerAgent({ pane, choice, text }) {
   const tab = state.tabs.get(pane ?? '');
-  if (!tab || tab.exited) throw new Error('That terminal is gone.');
+  if (!tab || tab.exited) throw new Error(NOT_ANSWERED.gone);
   if (choice === ANSWER.reply) {
     if (!text?.trim()) throw new Error('The reply is empty.');
     if (!isWaiting(tab)) throw new Error('That terminal isn’t waiting for you any more.');
@@ -92,7 +97,7 @@ export async function answerAgent({ pane, choice, text }) {
     agentInput(tab, '\r');
     return { answered: choice };
   }
-  if (!awaitsPermission(tab)) throw new Error('That terminal isn’t waiting for a yes or no any more.');
+  if (!awaitsPermission(tab)) throw new Error(NOT_ANSWERED.noLongerAsks);
   const key = choice === ANSWER.always ? alwaysKey(tab) : /** @type {Record<string, string>} */ (KEYS)[choice ?? ''];
   if (!key) throw new Error(choice === ANSWER.always ? 'This prompt has no "don\'t ask again". Nothing was typed.' : 'Not an answer.');
   send(PAGE.input, { id: tab.id, data: key });

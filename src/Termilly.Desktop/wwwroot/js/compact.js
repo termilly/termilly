@@ -41,6 +41,7 @@ import { wireViewMenu, setSelectAll } from './termclipboard.js';
 import { selectVisible, selectInSight, selectInView } from './termselect.js';
 import { liveRow, typedPrompt, inputLine, inputRow, inputShown, suggestedPrompt, screenRows, rowsWithScrollback, drawerHolds, coverTerminal, isMenuPointer, NO_DRAWER } from './compactdrawer.js';
 import { showPreview } from './compactpreview.js';
+import { offersAllowAll, allowAllHtml } from './allowallbutton.js';
 import { followKeys, exactText, forgetDraft, addToDraft, goesAsPaste } from './compacttyped.js';
 import { setPromptBox, PASTE_START, PASTE_END } from './agentbox.js';
 import { pickSame } from './printedline.js';
@@ -89,6 +90,8 @@ const PROMPT = '.cv-prompt';
 const PREVIEW = '.cv-preview-btn';
 /** The classes of a card's buttons that show the terminal and the preview. */
 const CARD_BUTTONS = Object.freeze({ open: OPEN_TERMINAL.slice(1), preview: PREVIEW.slice(1) });
+/** A permission card's "Allow all from now on". */
+const ALLOW_ALL = '.cv-allow-all';
 /** A prompt taller than the screen is looked for this many rows up the terminal's scrollback. */
 const SCROLLBACK_ROWS = 500;
 /**
@@ -534,6 +537,7 @@ function build(tab) {
     const card = /** @type {HTMLElement | null} */ (target.closest?.(CARD));
     if (choice) pick(tab, choice.dataset.choice ?? '', card?.dataset.menu ?? '');
     if (target.closest?.(PREVIEW)) preview(tab, card?.dataset.menu ?? '');
+    if (target.closest?.(ALLOW_ALL)) emit(EVENTS.allowAll, tab);
   });
   wireTypedAnswer(el, (key, text, menu) => answerTyped(tab, key, text, menu));
   wireCtrl(el);
@@ -1298,7 +1302,8 @@ export async function answerTyped(tab, key, text, shown) {
  * @param {Tab} tab
  * @param {string} name the agent's short name, escaped
  */
-const cardOf = (tab, name) => cardHtml(menuOf(tab), name, CARD_BUTTONS);
+const cardOf = (tab, name) => cardHtml(menuOf(tab), name, CARD_BUTTONS,
+  offersAllowAll(tab) ? allowAllHtml(ALLOW_ALL.slice(1)) : '');
 
 /**
  * Shows all the question on a card says, with its choices: only while the agent still shows the menu the card did.

@@ -67,7 +67,12 @@ test('the team line names the team and its members by role, with an agent that i
 
 test('a saved goal fills every field, its issues as numbers', () => {
   const fill = savedFill({ id: 's', name: 'N', goal: 'G', files: ['a.md'], tasks: ['k1'], issues: ['o/r#7', 'bad'], teamId: 't', folder: 'D:/f', branch: 'b', check: 'c' });
-  assert.deepEqual({ ...fill, issues: fill.issues.map(i => i.number) }, { goal: 'G', team: 't', folder: 'D:/f', branch: 'b', check: 'c', files: ['a.md'], tasks: ['k1'], issues: [7] });
+  assert.deepEqual({ ...fill, issues: fill.issues.map(i => i.number) }, { goal: 'G', team: 't', folder: 'D:/f', branch: 'b', check: 'c', files: ['a.md'], tasks: ['k1'], issues: [7], allowEverything: false });
+});
+
+test('a saved goal fills Allow everything as it was saved', () => {
+  const goal = { id: 's', name: 'N', goal: 'G', files: [], tasks: [], issues: [], teamId: 't', folder: 'D:/f', branch: 'b', check: 'c' };
+  assert.equal(savedFill({ ...goal, allowEverything: true }).allowEverything, true);
 });
 
 test('the team line is empty when there is no team', () => {

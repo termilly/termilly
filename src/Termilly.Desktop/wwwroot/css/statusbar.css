@@ -211,6 +211,11 @@ button.sb-item:hover, button.sb-item.open { background: var(--hover); color: var
 .cv-choice, .cv-card .cv-open-terminal, .cv-card .cv-preview-btn { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; min-height: 26px; padding: 3px 10px; border: 1px solid var(--border-strong); border-radius: 6px; color: var(--text); font-size: .92em; text-align: left; }
 .cv-choice:hover, .cv-card .cv-open-terminal:hover, .cv-card .cv-preview-btn:hover { background: var(--hover); }
 .cv-card .cv-preview-btn { margin-left: auto; border-color: transparent; color: var(--muted); }
+/* "Allow all from now on" on a permission card and its notification (js/alloweverything.js): the open lock at the 16
+   pixels it's drawn for, with 1px strokes, so it stays crisp. */
+.cv-card .cv-allow-all { display: inline-flex; align-items: center; gap: 6px; min-height: 26px; padding: 3px 10px; border: 1px solid var(--border-strong); border-radius: 6px; color: var(--text); font-size: .92em; }
+.cv-card .cv-allow-all:hover { background: var(--hover); }
+.allow-all-btn svg { flex: none; width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1; }
 .cv-choice.picked { border-color: var(--accent); }
 /* The choice the arrow keys are on (compactcardkeys.js): it alone is lit, over the agent's own pointer. */
 .cv-choice.keyed { border-color: var(--accent); background: var(--accent-fill); }

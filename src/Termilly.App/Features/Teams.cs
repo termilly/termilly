@@ -8,7 +8,7 @@ namespace Termilly.Desktop.Features;
 /// <summary>The members' terminals and what the page shows of runs, through page messages: the page owns terminals.</summary>
 internal sealed class TeamPageBridge(PageChannel page) : ITeamTerminals, ITeamView
 {
-    public void Open(MemberLaunch l) => page.Post(new ToPage.TeamOpen(l.Run, l.Member, l.Name, l.Agent, l.Model, l.ReadOnly, l.Folder, l.Prompt, l.Resume, l.Shown, l.Launch));
+    public void Open(MemberLaunch l) => page.Post(new ToPage.TeamOpen(l.Run, l.Member, l.Name, l.Agent, l.Model, l.ReadOnly, l.Folder, l.Prompt, l.Resume, l.Shown, l.Launch, l.AllowEverything));
 
     public void Type(string pane, string text) => page.Post(new ToPage.TeamType(pane, text));
 
@@ -69,7 +69,7 @@ internal sealed class TeamsHandler(PageChannel page, TeamEngine engine, ITeamDef
             try
             {
                 var todo = m.TodoTask is { Length: > 0 } t ? new RunTodo(t, m.TodoOwner) : null;
-                var run = engine.Start(new RunStart(m.TeamId, m.Goal, m.Folder, m.BaseBranch, m.Check ?? checks.Typed(m.Folder), m.Show, todo, Workspace: m.Workspace, Also: m.AlsoTasks, Title: m.TodoTitle ?? "", Files: m.Files, Caption: m.Caption ?? ""));
+                var run = engine.Start(new RunStart(m.TeamId, m.Goal, m.Folder, m.BaseBranch, m.Check ?? checks.Typed(m.Folder), m.Show, todo, Workspace: m.Workspace, Also: m.AlsoTasks, Title: m.TodoTitle ?? "", Files: m.Files, Caption: m.Caption ?? "", AllowEverything: m.AllowEverything));
                 page.Post(new ToPage.TeamStarted(m.RequestId, run.Id, null));
                 if (m is { KeepCheck: true, Check: { } typed })
                 {
@@ -160,6 +160,8 @@ internal sealed class TeamsHandler(PageChannel page, TeamEngine engine, ITeamDef
             case TeamActions.SendBack when m.Task is { } n: engine.SendBack(m.Run, n, m.Text ?? ""); break;
             case TeamActions.AutoAccept: engine.SetAutoAccept(m.Run, on: true); break;
             case TeamActions.NoAutoAccept: engine.SetAutoAccept(m.Run, on: false); break;
+            case TeamActions.AllowEverything: engine.SetAllowEverything(m.Run, on: true); break;
+            case TeamActions.NoAllowEverything: engine.SetAllowEverything(m.Run, on: false); break;
             case TeamActions.UndoAccept when m.Task is { } n: engine.UndoAccept(m.Run, n); break;
             case TeamActions.UndoMergeCommit: engine.UndoMergeCommit(m.Run); break;
             default: throw new TeamRuleException($"Unknown action {m.Action}.");

@@ -380,7 +380,7 @@ test('openStart with a prefill resets the form for the workspace and fills each 
   emit(EVENTS.startRun, { workspace: ws.id, prefill: { goal: 'New words', files: ['D:/b.md'], tasks: ['k2'], issues: [ISSUE], team: 'other' } });
   assert.equal(state.teamPage?.start, ws.id);
   assert.match(runRowsHtml(ws), /run-row new/);
-  assert.deepEqual(startFormOf(), { ws: ws.id, caption: '', goal: 'New words', team: 'other', folder: FOLDER, branch: '', check: '', show: false, files: ['D:/b.md'], tasks: ['k2'], issues: [7] });
+  assert.deepEqual(startFormOf(), { ws: ws.id, caption: '', goal: 'New words', team: 'other', folder: FOLDER, branch: '', check: '', show: false, allowEverything: false, files: ['D:/b.md'], tasks: ['k2'], issues: [7] });
 });
 
 test('a prefill without a field leaves that field empty, not what the form had', () => {
@@ -395,7 +395,7 @@ test('a prefill without a field leaves that field empty, not what the form had',
 test('a saved goal fills the words, the team, folder, branch, check and every source', () => {
   freshForm();
   emit(EVENTS.startRun, { workspace: ws.id, prefill: { saved: SAVED } });
-  assert.deepEqual(startFormOf(), { ws: ws.id, caption: '', goal: 'Saved words', team: 'other', folder: 'D:/saved', branch: 'dev', check: 'make', show: false, files: ['D:/a.md'], tasks: ['k2'], issues: [7] });
+  assert.deepEqual(startFormOf(), { ws: ws.id, caption: '', goal: 'Saved words', team: 'other', folder: 'D:/saved', branch: 'dev', check: 'make', show: false, allowEverything: false, files: ['D:/a.md'], tasks: ['k2'], issues: [7] });
 });
 
 test('explicit prefill fields win over the saved goal under them', () => {
@@ -1221,4 +1221,54 @@ test('the new run\'s bar holds its name and no workspace: the goal\'s heading na
   const html = startTopHtml();
   assert.match(html, /tm-caption/);
   assert.doesNotMatch(html, /tm-meta|tm-ws-dot/);
+});
+
+// Allow everything on the start page: members run every command without asking.
+const ALLOW = target({ '[data-tm-field="allowEverything"]': {} });
+const drawnStart = () => { const html = []; drawStart({ querySelector: () => element(), set innerHTML(v) { html.push(v); } }, ws); return html[0]; };
+
+// Drawn only after Start: drawing asks the host for the folder's check, which this host never answers, and Start waits for it.
+test('Allow everything is off by default: Start sends no flag and the switch shows off', async () => {
+  freshForm();
+  assert.equal(startFormOf().allowEverything, false);
+  inputStart(input('tm-goal-box', 'Make it'), () => {});
+  press(actOf('start'));
+  await settle();
+  assert.equal('allowEverything' in startBody()[0], false);
+  freshForm();
+  assert.match(drawnStart(), /role="switch" aria-checked="false" data-tm-field="allowEverything"><span class="switch"><span><\/span><\/span>Allow everything<span class="tm-check-hint">Members run every command without asking. You still approve the plan and the end.<\/span>/);
+});
+
+test('Allow everything switched on is sent with the start and shows on; the next run\'s form starts off', async () => {
+  freshForm();
+  press(ALLOW);
+  inputStart(input('tm-goal-box', 'Make it'), () => {});
+  press(actOf('start'));
+  await settle();
+  assert.equal(startBody()[0].allowEverything, true);
+  drawnStart(); // the started run's form was let go: the next one is new
+  assert.equal(startFormOf().allowEverything, false);
+});
+
+test('Allow everything switched on shows on', () => {
+  freshForm();
+  typed('check', 'npm test'); // a typed check is not asked of the host
+  press(ALLOW);
+  assert.match(drawnStart(), /aria-checked="true" data-tm-field="allowEverything"/);
+});
+
+test('Allow everything sits under the terminals switch', () => {
+  freshForm();
+  const html = drawnStart();
+  assert.ok(html.indexOf('data-tm-field="show"') < html.indexOf('data-tm-field="allowEverything"'));
+});
+
+test('a saved goal with Allow everything fills the switch again; a prefill without it starts off, a bare open keeps it', () => {
+  freshForm();
+  emit(EVENTS.startRun, { workspace: ws.id, prefill: { saved: { ...SAVED, allowEverything: true } } });
+  assert.equal(startFormOf().allowEverything, true);
+  emit(EVENTS.startRun, ws.id);
+  assert.equal(startFormOf().allowEverything, true);
+  emit(EVENTS.startRun, { workspace: ws.id, prefill: { saved: SAVED } });
+  assert.equal(startFormOf().allowEverything, false);
 });

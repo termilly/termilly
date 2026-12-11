@@ -15,12 +15,13 @@ namespace Termilly.Desktop;
 /// the session belongs to, as its shell sees it (also on a server), and <see cref="Source"/> why it started
 /// (SessionSources). <see cref="Agent"/> is which agent reported it
 /// (AgentKinds). For Account (a server's): the <see cref="Account"/> its session runs on.
-/// For PermissionRequest of a shell tool: the <see cref="Command"/> it asks the user to allow, exactly.
+/// For PermissionRequest of a shell tool: the <see cref="Command"/> it asks the user to allow, exactly. <see cref="Allowed"/>:
+/// a PermissionRequest the hook answers allow, as the terminal allows everything, so nobody is asked.
 /// </summary>
 internal sealed record AgentEvent(string Pane, string Event, string? Session, string? Tool, string? Message, string? Reason,
     string? File = null, string? Cwd = null, IReadOnlyList<string>? Dirs = null, string? Target = null, Subagent? Subagent = null,
     StatusReport? Status = null, string? Folder = null, string? Prompt = null, string Agent = AgentKinds.Claude, ShellTask? Task = null,
-    string? Source = null, ClaudeAccount? Account = null, string? Command = null);
+    string? Source = null, ClaudeAccount? Account = null, string? Command = null, bool Allowed = false);
 
 /// <summary>
 /// A shell command an agent runs in the background: its call (ToolUseId), what it runs and why, and once started the
@@ -77,6 +78,8 @@ internal enum HookReply
     Ok,
     /// <summary>Known, and please send the edit itself (see <see cref="EditContent"/>).</summary>
     SendEdit,
+    /// <summary>Known, and the terminal allows everything: Claude Code runs what it asks for (a PermissionRequest).</summary>
+    Allow,
 }
 
 /// <summary>
@@ -144,6 +147,8 @@ internal sealed class AgentHooks : IDisposable
         HookEvents.SessionStart or HookEvents.Interrupt => AgentStates.Idle,
         HookEvents.PreToolUse when e.Tool == ClaudeTools.AskUserQuestion => AgentStates.NeedsInput,
         HookEvents.UserPromptSubmit or HookEvents.PreToolUse or HookEvents.PostToolUse or HookEvents.PreCompact => AgentStates.Working,
+        // Answered allow by the hook: the agent works on, nobody is asked.
+        HookEvents.PermissionRequest when e.Allowed => null,
         HookEvents.PermissionRequest => AgentStates.NeedsInput,
         HookEvents.Stop => AgentStates.Done,
         HookEvents.StopFailure => AgentStates.Error,
@@ -312,17 +317,20 @@ internal sealed class AgentHooks : IDisposable
     private readonly Func<AgentEvent, HookReply> _received;
     private readonly Func<JsonObject, Task<JsonObject>>? _api;
     private readonly Action<EditContent>? _edit;
+    private readonly IAllowEverything? _allowed;
     private readonly CancellationTokenSource _stop = new();
 
     /// <param name="received">Called on a pool thread for every event, before the hook gets its answer.</param>
     /// <param name="api">Answers API requests ({ api: method, ... }) from the termilly command and MCP server.</param>
     /// <param name="edit">Gets the edits that <paramref name="received"/> asked for with <see cref="HookReply.SendEdit"/>.</param>
+    /// <param name="allowed">Terminals whose Claude Code's permission requests are answered allow.</param>
     public AgentHooks(Func<AgentEvent, HookReply> received, string? pipeName = null,
-        Func<JsonObject, Task<JsonObject>>? api = null, Action<EditContent>? edit = null)
+        Func<JsonObject, Task<JsonObject>>? api = null, Action<EditContent>? edit = null, IAllowEverything? allowed = null)
     {
         _received = received;
         _api = api;
         _edit = edit;
+        _allowed = allowed;
         PipeName = PipeFor(pipeName);
         _ = Task.Run(AcceptAsync);
     }
@@ -392,10 +400,11 @@ internal sealed class AgentHooks : IDisposable
                 }
                 else
                 {
-                    reply = (Parse(line) is { } e ? _received(e) : HookReply.Unknown) switch
+                    reply = (Parse(line) is { } e ? Answer(e) : HookReply.Unknown) switch
                     {
                         HookReply.Ok => HookReplies.Ok,
                         HookReply.SendEdit => HookReplies.SendEdit,
+                        HookReply.Allow => HookReplies.Allow,
                         _ => HookReplies.Unknown,
                     };
                 }
@@ -407,6 +416,17 @@ internal sealed class AgentHooks : IDisposable
                 // The hook gave up or the window is closing; the next event will tell.
             }
         }
+    }
+
+    /// <summary>
+    /// What a hook event is answered. Claude Code's permission request from a terminal that allows everything is answered
+    /// allow (once the window knows the terminal); Codex's approvals are answered elsewhere, and every other event as before.
+    /// </summary>
+    private HookReply Answer(AgentEvent e)
+    {
+        var allow = e.Event == HookEvents.PermissionRequest && e.Agent == AgentKinds.Claude && _allowed?.Allows(e.Pane) == true;
+        var reply = _received(allow ? e with { Allowed = true } : e);
+        return allow && reply != HookReply.Unknown ? HookReply.Allow : reply;
     }
 
     /// <summary>

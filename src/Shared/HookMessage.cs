@@ -110,9 +110,12 @@ internal static class HookReplies
     public const string Unknown = "{\"ok\":false}";
     /// <summary>Known, and please send the edit itself (the change preview's "full edit" mode).</summary>
     public const string SendEdit = "{\"ok\":true,\"send\":\"edit\"}";
+    /// <summary>Known, and the terminal allows everything: the hook tells Claude Code to run what it asks for.</summary>
+    public const string Allow = "{\"ok\":true,\"allow\":true}";
 
     public const string OkMark = "\"ok\":true";
     public const string SendEditMark = "\"send\":\"edit\"";
+    public const string AllowMark = "\"allow\":true";
 }
 
 /// <summary>How long each side of the pipe waits.</summary>

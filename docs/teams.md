@@ -49,6 +49,19 @@ workspace; a run gives it a goal and a git repository, in the workspace it's sta
   accepted by itself can be undone while no other was accepted after it: its merge is taken out, Auto accept turns off
   and the task waits for you again. A task built on an undone one can only be accepted after it. A team that doesn't ask
   before accepting (Settings › Teams) has no switch.
+- **Allow everything**: members run every command without asking. A switch on the start page (off by default, kept in
+  saved goals) and on the run bar beside Auto accept; it lasts until the run ends or you turn it off. The first turn-on
+  in a run asks once ("Allow everything for the rest of this run?"); a run started with it on doesn't ask. Turning it
+  on answers the members' prompts waiting now, and Activity says "Allow everything is on: N waiting commands allowed.
+  Members no longer ask." Members started from then on (fixes, new builders) start with Claude Code's
+  `bypassPermissions` or Codex's Full Access, and Termilly's permission hook answers allow for the rest. The Reviewer
+  stays read-only. The plan, members' questions, accepting tasks (when Auto accept is off) and the end of the run still
+  wait for you; deny rules in the agents' own settings still hold. While it's on, the run's sidebar row has an open
+  lock. A member's permission prompt in the notification center (and on the phone) has "Allow all from now on" beside
+  Allow, which turns it on for the whole run, asking once as the bar does. A single agent terminal (Claude Code,
+  Codex) has its own: Allow everything in its terminal menu, or Allow all from now on on its prompt (no extra question);
+  the header then says "Allows everything" (a click turns it off) and its sidebar row has the lock. It stays on until
+  turned off or the terminal closes, and is kept with the tab over a restart.
 - **What needs you** is answered in the notification center's Teams tab (the page's yellow chip opens it), and shows
   as a desktop notification while Termilly isn't in front, and on the phone: the plan, a question the Orchestrator
   passed on (or one it didn't answer within 10 minutes), Land, a design pick, closing the goal, a builder that stopped
@@ -99,7 +112,7 @@ workspace; a run gives it a goal and a git repository, in the workspace it's sta
   in the sidebar, `teamstart.js` is the start page, `settings/teams.js` the teams in Settings
   (`teamform.js`, drawn by `teamformview.js`, with `teamswitch.js`, `teaminstructions.js`, `teamspecialist.js` and `teamrolefiles.js`).
 - Tests: `tests/Termilly.Desktop.Tests/Team*.cs`, `TodoListsTests.cs`, `tests/e2e/teams.e2e.mjs` and
-  `tests/e2e/team-pages.e2e.mjs`, `tests/e2e/team-roles.e2e.mjs`, whose fake members (`tests/e2e/fakes/teammember.mjs`) play their roles through the real pipe.
+  `tests/e2e/team-pages.e2e.mjs`, `tests/e2e/team-roles.e2e.mjs`, `tests/e2e/allow-everything-team.e2e.mjs`, whose fake members (`tests/e2e/fakes/teammember.mjs`) play their roles through the real pipe.
 
 ## Not yet
 

@@ -90,6 +90,7 @@ internal static class Composition
         .AddSingleton<TeamEngine>()
         .AddSingleton<TeamApi>()
         .AddSingleton<IAgentListener, TeamAgentListener>()
+        .AddSingleton<IAllowEverything, AllowEverythingTerminals>()
         .AddStartable<AgentMonitor>()
         // After the agent hooks listen: the agents it starts report to them (EarlyAgents).
         .AddSingleton<EarlyShells>()
@@ -123,6 +124,7 @@ internal static class Composition
         .AddHandler<SecurityHandler>()
         .AddHandler<RemoteHandler>()
         .AddHandler<CodexModelsHandler>()
+        .AddHandler<AllowEverythingHandler>()
         .AddHandler<RepoSnippetsHandler>()
         .AddSingleton<IPlanRefresh, ClaudePlanRefresh>()
         .AddSingleton<IPlanRefresh, CodexPlanRefresh>()

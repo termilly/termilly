@@ -25,6 +25,7 @@ import { updateSwitch, openViewMenu, VIEW_BUTTON } from './compact.js';
 import { markBarParts } from './panebar.js';
 import { showTaskChip } from './backgroundtasks.js';
 import { openTaskViewer } from './taskviewer.js';
+import { ALLOW_MARK_HTML, showAllowMark, wireAllowMark } from './allowmark.js';
 
 /** The header's parts that change with the terminal (HEADER_HTML has them). */
 const PINNED_NOTE = '.pane-note';
@@ -46,6 +47,7 @@ const HEADER_HTML = `
     <span class="pane-tags"></span>
     <button class="pane-note" hidden></button>
     <span class="access-mark" hidden></span>
+    ${ALLOW_MARK_HTML}
     <button class="rec-chip cast-chip" title="Recording (asciicast). Click to stop." hidden><span class="rec-dot"></span>REC</button>
     <button class="rec-chip log-chip" title="Logging to a file" hidden><span class="rec-dot"></span>LOG</button>
     <button class="bc-toggle" hidden></button>
@@ -108,6 +110,7 @@ function wireHeader(tab, header) {
   click(NOTE_BUTTON, () => openTodo(markedList(tab) ?? terminalList(tab)));
   click(VIEW_BUTTON, e => openViewMenu(tab, /** @type {HTMLElement} */ (e.currentTarget)));
   click(PROMPTS_BUTTON, e => openPrompts(tab, /** @type {HTMLElement} */ (e.currentTarget)));
+  wireAllowMark(tab, header);
   click(PINNED_NOTE, e => openPinned(tab, /** @type {string} */ (/** @type {HTMLElement} */ (e.currentTarget).dataset.kind)));
   header.addEventListener('contextmenu', e => {
     // Its name being edited gets the text menu (js/browsermenu.js), not the tab's.
@@ -169,6 +172,7 @@ function showChips(tab, header) {
   const access = find(header, '.access-mark');
   access.hidden = !tab.access?.mark;
   access.textContent = accessMarkText(tab);
+  showAllowMark(tab, header);
   const cast = find(header, CAST_CHIP);
   cast.hidden = !isRecording(tab);
   if (isRecording(tab)) cast.title = `Recording to ${recordingFile(tab)}. Click to stop.`;

@@ -95,6 +95,24 @@ public sealed class PhoneTests : IDisposable
     public void Alerts_go_only_to_known_push_services(string endpoint, bool allowed) =>
         Assert.Equal(allowed, PhoneAppApi.IsPushService(endpoint));
 
+    // ---- Answers to an agent ----
+
+    [Theory]
+    [InlineData("approve", true)]
+    [InlineData("always", true)]
+    [InlineData("reject", true)]
+    [InlineData("reply", true)]
+    [InlineData("allowAll", true)] // "Allow all from now on": the page turns the terminal's flag on
+    [InlineData("type rm -rf", false)]
+    [InlineData("", false)]
+    [InlineData(null, false)]
+    public void A_phone_may_send_only_the_known_answers(string? choice, bool allowed) =>
+        Assert.Equal(allowed, Features.PhoneHandler.CanAnswer(choice, ""));
+
+    [Fact]
+    public void A_reply_too_long_is_refused() =>
+        Assert.False(Features.PhoneHandler.CanAnswer("reply", new string('x', 4001)));
+
     // ---- Agent alerts ----
 
     [Theory]

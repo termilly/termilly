@@ -37,8 +37,9 @@ return args switch
     _ => Usage(),
 };
 
-// A hook must never get in the agent's way: it prints nothing (some events read stdout as instructions), always
-// exits 0, and gives up after a second if Termilly doesn't answer.
+// A hook must never get in the agent's way: it prints nothing (some events read stdout as instructions) except the
+// allow decision of a terminal that allows everything (HookDecision), always exits 0, and gives up after a second if
+// Termilly doesn't answer.
 static int Hook(string version, string hookEvent, string agent)
 {
     var pane = Environment.GetEnvironmentVariable(Protocol.PaneVariable);
@@ -80,6 +81,12 @@ static int Hook(string version, string hookEvent, string agent)
     if (read.Event == HookEvents.PostToolUse && reply?.Contains(HookReplies.SendEditMark) == true)
     {
         Protocol.Send(pipe, Protocol.EditMessage(pane, read.Payload), PipeTimeouts.Edit);
+    }
+    // A terminal that allows everything: Claude runs what it asks for, nobody is asked.
+    if (HookDecision.For(agent, read.Event, reply) is { } decision)
+    {
+        Console.Out.WriteLine(decision);
+        Console.Out.Flush();
     }
     return 0;
 }

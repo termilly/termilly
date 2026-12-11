@@ -9,6 +9,8 @@ import { isLive } from './inbox.js';
 import { awaitsPermission, isWaiting, ANSWER } from './agentanswer.js';
 import { tabBadgeHtml, escapeHtml, cssColor, ICONS } from './ui.js';
 import { AGENT_STATE } from './constants.js';
+import { offersAllowAll, allowAllHtml } from './allowallbutton.js';
+import { memberOffersAllowAll } from './teamallow.js';
 import { DOT } from './inboxgroups.js';
 import { STATUS, isDimmed } from './inboxhistory.js';
 import { TEAM_OPEN, TEAM_SUMMARY } from './teamevents.js';
@@ -30,6 +32,8 @@ const CLEAR_LABEL = 'Clear';
 const ACKNOWLEDGE = 'Acknowledge';
 /** What a seen row says after its words: watched as it happened, or opened since. */
 const SEEN = Object.freeze({ watched: 'Seen: you were looking', opened: 'Seen' });
+/** A terminal's permission row's "Allow all from now on" (inboxpanel.js answers it). */
+export const ALLOW_ALL_DATA = 'data-allow-all';
 /** The tooltip of an entry's Preview button. */
 const PREVIEW_TIP = 'Why it needs you: all the agent asks';
 
@@ -105,7 +109,9 @@ function answerHtml(n, tab, ctx) {
   }
   const off = ctx.busy(n.key) ? ' disabled' : '';
   const body = awaitsPermission(tab)
-    ? `<button class="btn small primary" data-answer="${ANSWER.approve}" data-f="${key}:a"${off}>Allow</button><button class="btn small" data-answer="${ANSWER.reject}" data-f="${key}:r"${off}>Deny</button>`
+    ? `<button class="btn small primary" data-answer="${ANSWER.approve}" data-f="${key}:a"${off}>Allow</button>`
+      + (offersAllowAll(tab) || memberOffersAllowAll(tab) ? allowAllHtml('btn small', `${ALLOW_ALL_DATA} data-f="${key}:all"${off}`) : '')
+      + `<button class="btn small" data-answer="${ANSWER.reject}" data-f="${key}:r"${off}>Deny</button>`
     : `<input class="field inbox-reply" placeholder="Reply" spellcheck="false" autocomplete="off" data-draft="${key}" data-f="${key}:t" value="${escapeHtml(ctx.draft(n.key))}"${off}><button class="btn small" data-answer="${ANSWER.reply}" data-f="${key}:s"${off}>Send</button>`;
   const preview = `<button class="btn small" data-preview data-f="${key}:p" title="${PREVIEW_TIP}">Preview</button>`;
   return `<div class="inbox-answer">${body}${preview}</div>${failHtml(n.key, ctx.failure(n.key))}`;

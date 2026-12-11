@@ -18,8 +18,8 @@ const CODEX_NO_SESSION = '--ephemeral';
 /** Codex's sandboxes: reading only (a prompt that may not change files, a review), or writing in its folder. */
 const CODEX_READ_ONLY = Object.freeze(['--sandbox', 'read-only']);
 const CODEX_CHANGES = Object.freeze(['--sandbox', 'workspace-write']);
-/** Everything is allowed, as Claude Code's EVERYTHING. */
-const CODEX_EVERYTHING = Object.freeze(['--dangerously-bypass-approvals-and-sandbox']);
+/** Everything is allowed, as Claude Code's EVERYTHING: Codex's Full Access. */
+export const CODEX_EVERYTHING = Object.freeze(['--dangerously-bypass-approvals-and-sandbox']);
 /** Codex's word for a prompt that comes as its input. */
 const CODEX_FROM_INPUT = '-';
 
