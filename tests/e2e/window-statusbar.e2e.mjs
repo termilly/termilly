@@ -35,6 +35,19 @@ const type = line => app.eval(async (t, data) => {
   send(PAGE.input, { id: [...state.tabs.values()][0].id, data });
 }, `${line}\r`);
 
+/**
+ * Makes the folder the first terminal's shell is in its workspace's folder (a new workspace has none, and so nothing to
+ * leave). Returns that folder, once the shell said where it is.
+ */
+const workspaceHere = () => until(() => app.eval(async t => {
+  const { state, wsById, emit, EVENTS } = await t.import('store.js');
+  const tab = [...state.tabs.values()][0];
+  if (!tab.cwd) return null;
+  /** @type {any} */ (wsById(tab.wsId)).cwd = tab.cwd;
+  emit(EVENTS.workspaces);
+  return tab.cwd;
+}), 'the shell’s folder');
+
 /** Whether the first terminal's own bar shows. */
 const terminalBarShown = () => app.eval((t, s) => { const bar = t.$(s); return !!bar && !bar.hidden; }, TERMINAL_BAR);
 
@@ -57,6 +70,11 @@ step('a shell in the workspace’s folder has no bar of its own', async () => {
 });
 
 step('a shell that leaves the workspace’s folder says so in its bar, and the click offers the way back', async () => {
+  // A line first, so the shell says where it is.
+  await type('true');
+  const home = await workspaceHere();
+  assert.notEqual(home, ELSEWHERE);
+  assert.equal(await terminalBarShown(), false);
   await type(`cd ${ELSEWHERE}`);
   const name = await until(() => app.eval((t, s) => t.$(s)?.textContent, OUTSIDE), 'the notice in the terminal’s bar');
   assert.equal(name.trim(), ELSEWHERE.slice(1));
