@@ -37,6 +37,7 @@ export const PAGE = Object.freeze({
   compactWatch: 'compact:watch',
   dataDirOpen: 'dataDir:open',
   deviceAsk: 'device:ask',
+  dialogPickFiles: 'dialog:pickFiles',
   dialogPickFolder: 'dialog:pickFolder',
   earlierAdd: 'earlier:add',
   earlierDelete: 'earlier:delete',
@@ -287,6 +288,7 @@ export const HOST = Object.freeze({
   filesListing: 'files:listing',
   filesQueued: 'files:queued',
   filesTree: 'files:tree',
+  filesPicked: 'filesPicked',
   focusTerminal: 'focusTerminal',
   folderPicked: 'folderPicked',
   fonts: 'fonts',
@@ -462,6 +464,7 @@ export const HOST = Object.freeze({
 /** @typedef {{ id?: string, session?: string|null, agent?: string|null }} Page_compactWatch */
 /** @typedef {{  }} Page_dataDirOpen */
 /** @typedef {{  }} Page_deviceAsk */
+/** @typedef {{ requestId?: string|null, initial?: string|null, window?: string|null }} Page_dialogPickFiles */
 /** @typedef {{ requestId?: string|null, initial?: string|null, window?: string|null }} Page_dialogPickFolder */
 /** @typedef {{ id?: string, lines?: Array<string>|null }} Page_earlierAdd */
 /** @typedef {{ id?: string }} Page_earlierDelete */
@@ -718,6 +721,7 @@ export const HOST = Object.freeze({
 /** @typedef {Host_filesListing_0|Host_filesListing_1} Host_filesListing */
 /** @typedef {{ requestId: string|null, files: Array<string|null> }} Host_filesQueued */
 /** @typedef {{ requestId: string|null, branches: Array<any>, error?: string|null }} Host_filesTree */
+/** @typedef {{ requestId: string|null, paths: Array<string> }} Host_filesPicked */
 /** @typedef {{ id: string }} Host_focusTerminal */
 /** @typedef {{ requestId: string|null, path: string|null }} Host_folderPicked */
 /** @typedef {{ fonts: Array<string>, uiFonts: Array<string>, boldFonts: Array<string> }} Host_fonts */
@@ -888,6 +892,7 @@ export const HOST = Object.freeze({
  *   'compact:watch': Page_compactWatch,
  *   'dataDir:open': Page_dataDirOpen,
  *   'device:ask': Page_deviceAsk,
+ *   'dialog:pickFiles': Page_dialogPickFiles,
  *   'dialog:pickFolder': Page_dialogPickFolder,
  *   'earlier:add': Page_earlierAdd,
  *   'earlier:delete': Page_earlierDelete,
@@ -1138,6 +1143,7 @@ export const HOST = Object.freeze({
  *   'files:listing': Host_filesListing,
  *   'files:queued': Host_filesQueued,
  *   'files:tree': Host_filesTree,
+ *   'filesPicked': Host_filesPicked,
  *   'focusTerminal': Host_focusTerminal,
  *   'folderPicked': Host_folderPicked,
  *   'fonts': Host_fonts,

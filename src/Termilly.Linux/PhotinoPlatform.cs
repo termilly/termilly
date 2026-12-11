@@ -113,6 +113,9 @@ internal abstract class PhotinoPlatform(Action<string> send, string? startFolder
     public async Task<string?> PickFolderAsync(string title, string initial, string? over = null) =>
         _window is null ? null : (await _window.ShowOpenFolderAsync(title, initial, false).ConfigureAwait(false))?.FirstOrDefault();
 
+    public async Task<IReadOnlyList<string>> PickFilesAsync(string title, string initial, string? over = null) =>
+        _window is null ? [] : await _window.ShowOpenFileAsync(title, initial, true, [("All files", ["*"])]).ConfigureAwait(false) ?? [];
+
     public async Task<string?> PickLayoutToSaveAsync(string fileName)
     {
         if (_window is null)

@@ -75,6 +75,12 @@ internal sealed class WindowsPlatform(MainWindow window) :
         return Task.FromResult(dialog.ShowDialog(window.WindowNamed(over)) == true ? dialog.FolderName : null);
     }
 
+    public Task<IReadOnlyList<string>> PickFilesAsync(string title, string initial, string? over = null)
+    {
+        var dialog = new Microsoft.Win32.OpenFileDialog { Title = title, InitialDirectory = initial, Multiselect = true };
+        return Task.FromResult<IReadOnlyList<string>>(dialog.ShowDialog(window.WindowNamed(over)) == true ? dialog.FileNames : []);
+    }
+
     public Task<string?> PickLayoutToSaveAsync(string fileName)
     {
         var dialog = new Microsoft.Win32.SaveFileDialog

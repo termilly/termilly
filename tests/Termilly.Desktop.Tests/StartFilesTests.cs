@@ -34,6 +34,9 @@ public sealed class StartFilesTests : IDisposable
 
         public Task<string?> PickTextToOpenAsync() => throw new NotSupportedException();
         public Task<string?> PickFolderAsync(string title, string initial, string? over = null) => throw new NotSupportedException();
+
+        public Task<IReadOnlyList<string>> PickFilesAsync(string title, string initial, string? over = null) => throw new NotSupportedException();
+
         public Task<string?> PickLayoutToSaveAsync(string fileName) => throw new NotSupportedException();
         public Task<string?> PickLayoutToOpenAsync() => throw new NotSupportedException();
         public Task<string?> PickZipToSaveAsync(string fileName) => throw new NotSupportedException();

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 const js = '../../src/Termilly.Desktop/wwwroot/js';
-const { BOX_KEY, typedKey, roomAbove } = await import(`${js}/compactkeyrules.js`);
+const { BOX_KEY, typedKey, roomAbove, mention, withMentions } = await import(`${js}/compactkeyrules.js`);
 
 test('the / button starts a command in an empty box only', () => {
   assert.deepEqual(typedKey('', 0, BOX_KEY.command), { text: '/', caret: 1 });
@@ -21,4 +21,18 @@ test('the @ button types an @ at the caret, after a space when it would touch a 
 test('a menu over a button gets the room between the window\'s edge and the button', () => {
   assert.equal(roomAbove(300.6, 8, 6), 286);
   assert.equal(roomAbove(10, 8, 6), 0);
+});
+
+test('a picked file is named from the agent\'s folder when it is in it, else by its whole path', () => {
+  assert.equal(mention('D:\\work\\app\\src\\main.js', 'D:\\work\\app'), '@src/main.js');
+  assert.equal(mention('d:\\Work\\App\\readme.md', 'D:\\work\\app\\'), '@readme.md');
+  assert.equal(mention('/home/me/app/src/a.c', '/home/me/app'), '@src/a.c');
+  assert.equal(mention('/home/me/application/a.c', '/home/me/app'), '@/home/me/application/a.c');
+  assert.equal(mention('C:\\other\\notes.txt', null), '@C:/other/notes.txt');
+});
+
+test('picked files go in at the caret, a space after each', () => {
+  assert.deepEqual(withMentions('', 0, ['@a.js']), { text: '@a.js ', caret: 6 });
+  assert.deepEqual(withMentions('see', 3, ['@a.js', '@b.js']), { text: 'see @a.js @b.js ', caret: 16 });
+  assert.deepEqual(withMentions('see  end', 4, ['@a.js']), { text: 'see @a.js  end', caret: 10 });
 });

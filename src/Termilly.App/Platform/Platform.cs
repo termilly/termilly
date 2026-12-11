@@ -61,6 +61,9 @@ internal interface IFileDialogs
     /// <param name="over">The page's window it's over: a detached one by its name, else the main window.</param>
     Task<string?> PickFolderAsync(string title, string initial, string? over = null);
 
+    /// <summary>Any files, to name to an agent (the Termilly view's @ button); none when cancelled.</summary>
+    Task<IReadOnlyList<string>> PickFilesAsync(string title, string initial, string? over = null);
+
     /// <summary>Where to export a workspace layout (a .termilly.yml file).</summary>
     Task<string?> PickLayoutToSaveAsync(string fileName);
 

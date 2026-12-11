@@ -255,6 +255,7 @@ internal sealed class SecurityHandler(
 internal sealed class WindowHandler : IMessageHandler
 {
     private const string FolderPickerTitle = "Choose the folder new terminals start in";
+    private const string FilePickerTitle = "Files for the agent";
     private static readonly string[] WebSchemes = [Uri.UriSchemeHttp, Uri.UriSchemeHttps];
     /// <summary>The files Ctrl+click opens in the browser rather than the File Explorer (js/changes.js WEB_PAGE).</summary>
     private static readonly string[] WebPages = [".html", ".htm"];
@@ -318,6 +319,7 @@ internal sealed class WindowHandler : IMessageHandler
         });
         router.On<FromPage.DataDirOpen>(_ => _desktop.OpenFolder(AppPaths.DataDirectory));
         router.On<FromPage.PickFolder>(m => PickFolderAsync(m.RequestId, m.Initial, m.Window));
+        router.On<FromPage.PickFiles>(PickFilesAsync);
     }
 
     /// <summary>The page reported in: tmux clients a reloaded page had are gone, and folders handed over meanwhile open.</summary>
@@ -333,5 +335,11 @@ internal sealed class WindowHandler : IMessageHandler
     {
         var path = await _dialogs.PickFolderAsync(FolderPickerTitle, AppPaths.ResolveWorkingDirectory(initial), window).ConfigureAwait(false);
         _page.Post(new ToPage.FolderPicked(requestId, path));
+    }
+
+    private async Task PickFilesAsync(FromPage.PickFiles m)
+    {
+        var paths = await _dialogs.PickFilesAsync(FilePickerTitle, AppPaths.ResolveWorkingDirectory(m.Initial), m.Window).ConfigureAwait(false);
+        _page.Post(new ToPage.FilesPicked(m.RequestId, paths));
     }
 }

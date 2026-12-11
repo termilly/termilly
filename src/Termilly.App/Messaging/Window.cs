@@ -172,6 +172,12 @@ internal static partial class FromPage
         public static string Type => "dialog:pickFolder";
     }
 
+    /// <summary>A picker for any files, starting in a folder; Window as for <see cref="PickFolder"/>.</summary>
+    internal sealed record PickFiles(string? RequestId = null, string? Initial = null, string? Window = null) : IPageMessage
+    {
+        public static string Type => "dialog:pickFiles";
+    }
+
     internal sealed record MemoryMeasure : IPageMessage
     {
         public static string Type => "memory:measure";
@@ -241,6 +247,12 @@ internal static partial class ToPage
     internal sealed record FolderPicked(string? RequestId, string? Path) : IHostMessage
     {
         public static string Type => "folderPicked";
+    }
+
+    /// <summary>The files picked for <see cref="FromPage.PickFiles"/>; none when cancelled.</summary>
+    internal sealed record FilesPicked(string? RequestId, IReadOnlyList<string> Paths) : IHostMessage
+    {
+        public static string Type => "filesPicked";
     }
 
     /// <summary>The window is closing: the page sends a last snapshot of its terminals.</summary>

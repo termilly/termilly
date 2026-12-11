@@ -1,13 +1,16 @@
 // @ts-check
-// The small buttons beside the Termilly view's box (js/compactcomposer.js): / and @ type themselves, so the box lists
-// commands or files as if the user had typed them; the saved prompts, in a menu over the button; and a copy of what
+// The small buttons beside the Termilly view's box (js/compactcomposer.js): / types itself, so the box lists the
+// commands as if the user had typed it; @ opens the system's file dialog in the agent's folder and names the picked
+// files in the box (where the agent's files aren't on this computer it types itself, for the box's own list); the saved prompts, in a menu over the button; and a copy of what
 // the box holds.
 
 import { ICONS, COPIED } from './ui.js';
 import { find } from './dom.js';
 import { showMenu, placeAgain, SIDE, SEPARATOR } from './popups.js';
 import { WINDOW_EDGE } from './menutab.js';
-import { typedKey, roomAbove } from './compactkeyrules.js';
+import { BOX_KEY, typedKey, roomAbove, mention, withMentions } from './compactkeyrules.js';
+import { pickFiles } from './dialogs.js';
+import { isRemote } from './store.js';
 import { showToast } from './toasts.js';
 import { copyOut } from './textmenu.js';
 import { INPUT, KEY_BUTTONS, PROMPTS_BUTTON, COPY_BUTTON } from './compactcomposer.js';
@@ -39,7 +42,21 @@ export const promptRows = (picks, use, manage) => [
 ];
 
 /**
- * Wires the two buttons of a view.
+ * The box's text with the files picked in the system's dialog named at the caret; null when none was picked.
+ * @param {Tab} tab
+ * @param {HTMLElement} el the view
+ * @param {HTMLTextAreaElement} input
+ * @param {() => number} caret
+ */
+async function pickedFiles(tab, el, input, caret) {
+  const folder = tab.agent?.folder ?? tab.cwd ?? tab.lastCwd ?? null;
+  // Over the window the view is in: a terminal in a window of its own has that window's name.
+  const paths = await pickFiles(folder ?? undefined, el.ownerDocument === document ? undefined : el.ownerDocument.defaultView?.name);
+  return paths.length ? withMentions(input.value, caret(), paths.map(p => mention(p, folder))) : null;
+}
+
+/**
+ * Wires the small buttons of a view.
  * @param {Tab} tab
  * @param {HTMLElement} el the view
  */
@@ -56,9 +73,11 @@ export function wireTools(tab, el) {
   for (const button of /** @type {NodeListOf<HTMLElement>} */ (el.querySelectorAll(KEY_BUTTONS))) {
     // The box keeps the keyboard: its list of commands or files closes when it loses it.
     button.addEventListener('mousedown', e => e.preventDefault());
-    button.addEventListener('click', () => {
+    button.addEventListener('click', async () => {
       if (input.readOnly) return;
-      const typed = typedKey(input.value, input.selectionStart ?? input.value.length, button.textContent ?? '');
+      const key = button.textContent ?? '';
+      const caret = () => input.selectionStart ?? input.value.length;
+      const typed = key === BOX_KEY.file && !isRemote(tab) ? await pickedFiles(tab, el, input, caret) : typedKey(input.value, caret(), key);
       if (!typed) return;
       input.value = typed.text;
       input.focus();

@@ -539,8 +539,11 @@ test('the box has four evenly spaced buttons: / and @ type themselves, a copy of
   assert.equal(await app.eval(t => t.$('.cv-input').value), '/');
   await until(() => app.eval(t => !!t.$('.cv-picks:not([hidden]) .cv-pick')), 'the commands list');
   assert.equal(await app.eval(t => globalThis.document.activeElement === t.$('.cv-input')), true, 'the box keeps the keyboard');
-  // With text in the box / has no use; @ goes in at the caret, after a space.
-  await app.eval(t => {
+  // With text in the box / has no use. Where the agent's files aren't on this computer, @ goes in at the caret, after
+  // a space, for the box's own list (here the system's file dialog would open instead, which no test can answer).
+  await app.eval(async t => {
+    const { state } = await t.import('store.js');
+    for (const tab of state.tabs.values()) tab.remoteCwd = '/srv/app';
     const input = t.$('.cv-input');
     input.value = 'look at';
     input.setSelectionRange(7, 7);
@@ -549,7 +552,9 @@ test('the box has four evenly spaced buttons: / and @ type themselves, a copy of
   assert.equal(await app.eval(t => globalThis.getComputedStyle(t.$('[data-cv-tool="command"]')).pointerEvents), 'none');
   await app.click('[data-cv-tool="file"]');
   assert.equal(await app.eval(t => t.$('.cv-input').value), 'look at @');
-  await app.eval(t => {
+  await app.eval(async t => {
+    const { state } = await t.import('store.js');
+    for (const tab of state.tabs.values()) tab.remoteCwd = null;
     const input = t.$('.cv-input');
     input.value = '';
     input.dispatchEvent(new globalThis.Event('input'));
