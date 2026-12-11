@@ -7,7 +7,7 @@
   angle. Large sizes come out the same as the vector.
 
   Usage: powershell -File branding/make-icon.ps1
-  Writes into the repo: the Windows .ico, the start-up and closing marks, the About mark, the Linux hicolor
+  Writes into the repo: the Windows .ico, the start-up and closing marks, the title bar and About marks, the Linux hicolor
   icons and the macOS icon sources.
 #>
 $ErrorActionPreference = 'Stop'
@@ -29,7 +29,8 @@ $Box = @{ X = 38.5; Y = 27.0; Size = 513.0 }
 $IcoSizes = 16, 20, 24, 30, 32, 36, 40, 48, 64, 72, 96, 128, 256
 $LoaderSizes = 20, 24, 30, 32, 36, 40, 48, 56, 60, 64, 72, 80, 84, 96, 112, 128
 $HicolorSizes = 16, 24, 32, 48, 64, 96, 128, 256
-$AboutSize = 40
+# The title bar (1x, 1.5x, 2x) and Settings, About (40).
+$WebSizes = 20, 30, 40
 $MacSizes = 512, 1024
 $DocsSize = 128
 
@@ -143,7 +144,7 @@ $Glyphs = @(Get-Commands ([System.IO.File]::ReadAllText($Source)))
 
 Save-Ico $IcoSizes @((Join-Path $PSScriptRoot 'termilly.ico'), (Join-Path $Repo 'src/Termilly.Desktop/Assets/termilly.ico'))
 foreach ($size in $LoaderSizes) { Save-Png $size (Join-Path $Repo "src/Termilly.Desktop/Assets/loader/mark-$size.png") }
-Save-Png $AboutSize (Join-Path $Repo "src/Termilly.Desktop/wwwroot/assets/mark-$AboutSize.png")
+foreach ($size in $WebSizes) { Save-Png $size (Join-Path $Repo "src/Termilly.Desktop/wwwroot/assets/mark-$size.png") }
 foreach ($size in $HicolorSizes) { Save-Png $size (Join-Path $Repo "src/Termilly.Linux/icons/hicolor/${size}x$size/apps/termilly.png") }
 Copy-Item $Source (Join-Path $Repo 'src/Termilly.Linux/icons/hicolor/scalable/apps/termilly.svg')
 foreach ($size in $MacSizes) { Save-Png $size (Join-Path $Repo "installer/mac/icons/termilly-$size.png") }

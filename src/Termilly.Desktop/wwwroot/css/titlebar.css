@@ -29,23 +29,9 @@
   pointer-events: none;
 }
 
-/* The name and version in TT Fors Trial bold italic. It is a trial font, not bundled: only machines that
-   have it installed show it; the rest use the app's font. */
-.brand-name, .brand-version {
-  font-family: 'TT Fors Trial', var(--ui-font);
-  font-style: italic;
-  font-weight: 700;
-  letter-spacing: 0;
-  line-height: 1;
-}
-.brand-name { font-size: 14px; }
-/* The version follows the name as a word would (5px, not the row's 9px), on its baseline (1px down). */
-.brand-version {
-  position: relative;
-  top: 1px;
-  margin-left: -4px;
-  font-size: 12px;
-}
+.logo { width: 20px; height: 20px; flex: none; }
+/* The version sits close to the icon (5px, not the row's 9px); centred, its digits line up with the icon's middle. */
+.brand-version { margin-left: -4px; }
 
 /* Which workspace is on screen: only while the sidebar is closed. */
 .crumb {
