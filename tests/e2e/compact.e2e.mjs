@@ -530,8 +530,8 @@ test('pictures pasted from the prompt box show over its text, never as the termi
 
 test('the box has four evenly spaced buttons: / and @ type themselves, a copy of its text, and the saved prompts in a menu that fits the window', () => scenario('compact-tools', ['', '  >_ OpenAI Codex', ''], async app => {
   const gaps = await app.eval(t => {
-    const boxes = Array.from(t.$$('.cv-tools .cv-tool-btn')).map(b => b.getBoundingClientRect());
-    return { texts: Array.from(t.$$('.cv-tools .cv-tool-btn')).map(b => b.textContent.trim()), gaps: boxes.slice(1).map((b, i) => Math.round(b.left - boxes[i].right)), sizes: boxes.map(b => Math.round(b.width)) };
+    const boxes = Array.from(t.$$('.cv-tools .cv-tool-btn:not([hidden])')).map(b => b.getBoundingClientRect());
+    return { texts: Array.from(t.$$('.cv-tools .cv-tool-btn:not([hidden])')).map(b => b.textContent.trim()), gaps: boxes.slice(1).map((b, i) => Math.round(b.left - boxes[i].right)), sizes: boxes.map(b => Math.round(b.width)) };
   });
   assert.deepEqual(gaps, { texts: ['/', '@', '', ''], gaps: [2, 2, 2], sizes: [24, 24, 24, 24] });
   // / lists the agent's commands, as if typed.
@@ -598,6 +598,36 @@ test('the box has four evenly spaced buttons: / and @ type themselves, a copy of
   assert.deepEqual(fit, { rows: 41, top: true, left: true, right: true, over: true, narrow: true, scrolls: true });
   await new Promise(r => setTimeout(r, 400));
   await app.screenshot('compact-tools-many');
+}, pictureOptions));
+
+test('for Claude the box has a permission mode button: the mode its status line names, and the four modes in a menu', () => scenario('compact-mode', ['', '  >_ OpenAI Codex', ''], async app => {
+  assert.equal(await app.eval(t => t.$('[data-cv-tool="mode"]').hidden), true, 'no button for Codex');
+  await app.eval(async t => {
+    const { state, agentChanged } = await t.import('store.js');
+    const { AGENT_STATE, AGENT_KIND, AGENT_SOURCE } = await t.import('constants.js');
+    const tab = [...state.tabs.values()].find(tab => tab.view?.term && tab.compactView);
+    await new Promise(done => tab.view.term.write('\r\n\r\n  \u23f5\u23f5 accept edits on (shift+tab to cycle)', done));
+    tab.agent = { state: AGENT_STATE.idle, source: AGENT_SOURCE.hooks, kind: AGENT_KIND.claude };
+    agentChanged(tab);
+  });
+  await until(() => app.eval(t => t.$('[data-cv-tool="mode"]').dataset.mode === 'acceptEdits'), 'the button with Accept edits');
+  const button = await app.eval(t => {
+    const b = t.$('[data-cv-tool="mode"]');
+    const boxes = Array.from(t.$$('.cv-tools .cv-tool-btn:not([hidden])')).map(x => x.getBoundingClientRect());
+    return { hidden: b.hidden, title: b.title, icon: !!b.querySelector('svg'), first: t.$('.cv-tools .cv-tool-btn:not([hidden])') === b, gaps: boxes.slice(1).map((x, i) => Math.round(x.left - boxes[i].right)) };
+  });
+  assert.deepEqual(button, { hidden: false, title: 'Permissions: Accept edits', icon: true, first: true, gaps: [2, 2, 2, 2] });
+  await app.click('[data-cv-tool="mode"]');
+  await app.waitFor('.context-menu .menu-row');
+  const rows = await app.eval(t => Array.from(t.$$('.context-menu .menu-row')).map(r => ({ label: r.querySelector('.menu-label').textContent.trim(), icon: !!r.querySelector('svg'), picked: r.classList.contains('picked') })));
+  assert.deepEqual(rows, [
+    { label: 'Ask for approval', icon: true, picked: false }, { label: 'Accept edits', icon: true, picked: true },
+    { label: 'Approve for me', icon: true, picked: false }, { label: 'Full access', icon: true, picked: false },
+  ]);
+  const place = await app.eval(t => ({ menu: t.$('.context-menu').getBoundingClientRect().bottom, button: t.$('[data-cv-tool="mode"]').getBoundingClientRect().top }));
+  assert.ok(place.menu <= place.button, 'the menu opens over the button');
+  await new Promise(r => setTimeout(r, 400));
+  await app.screenshot('compact-mode');
 }, pictureOptions));
 
 test('pictures alone are sent, and Backspace at the start of the box takes the last one', () => scenario('compact-pictures-alone', ['', '  >_ OpenAI Codex', ''], async app => {

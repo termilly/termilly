@@ -35,6 +35,7 @@ import { readMenu, questionMenu, cardHtml, menuKey, stillAsks, keyedByWhatShows,
 import { wireInput } from './compactinput.js';
 import { COMPOSER_HTML, INPUT, SEND_BUTTON, showSendOrStop, stopsShown, takesKeyboardOnShow } from './compactcomposer.js';
 import { wireTools } from './compacttools.js';
+import { wireMode, showMode } from './compactmode.js';
 import { cardKey } from './compactcardkeys.js';
 import { wireTypedAnswer, focusTyped, typedDraft, keepTypedDraft } from './compactanswer.js';
 import { stoppedNow } from './compactstop.js';
@@ -541,6 +542,7 @@ function build(tab) {
     if (target.closest?.(ALLOW_ALL)) emit(EVENTS.allowAll, tab);
   });
   wireTools(tab, el);
+  wireMode(tab, el, data => passKey(tab, data));
   wireTypedAnswer(el, (key, text, menu) => answerTyped(tab, key, text, menu));
   wireCtrl(el);
   // Copy-on-select is the terminal's (termclipboard.js); the right-click menu is the terminal's too, with the view's
@@ -1387,6 +1389,7 @@ function updateComposer(tab, el) {
   // Read-only, not disabled: its keys still go to the agent (Esc, Up and Down, Enter on a question's choices).
   input.readOnly = waiting || starting || !!tab.exited;
   showPictures(el, isCompact(tab) ? picturesOf(pictureLine(tab) ?? '') : []);
+  showMode(tab, el);
   showSendOrStopFollowing(tab, el);
 }
 

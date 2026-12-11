@@ -11,12 +11,11 @@ import { escapeHtml } from './ui.js';
 import { find } from './dom.js';
 import { AGENT_KIND } from './constants.js';
 import { INPUT } from './compactcomposer.js';
+import { BACK_TAB } from './compactmoderules.js';
 import { SNIPPET_WORD, promptPicks, usePrompt, taskPicks, withTask } from './compactsnippets.js';
 
 /** The keys that go to the agent from an empty box, as its terminal would get them. */
 const PASS_KEYS = Object.freeze({ Escape: '\x1b', ArrowUp: '\x1b[A', ArrowDown: '\x1b[B', Enter: '\r' });
-/** Shift+Tab, as a terminal sends it. */
-const BACK_TAB = '\x1b[Z';
 /** The key that takes the prompt the agent suggests, as in its own input line. */
 const ARROW_RIGHT = 'ArrowRight';
 /** The word being typed at the caret: a command at the box's start, or a file after an @. */

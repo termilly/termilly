@@ -19,6 +19,7 @@ test('the line has the box, four small buttons (/, @, saved prompts, copy) and o
   assert.match(COMPOSER_HTML, /class="cv-input"/);
   assert.match(COMPOSER_HTML, /data-cv-tool="command"[^>]*>\/<\/button>\s*<button[^>]*data-cv-tool="file"[^>]*>@<\/button>/);
   assert.match(COMPOSER_HTML, /class="cv-tools"[\s\S]*data-cv-tool="file"[\s\S]*data-cv-tool="prompts"[^>]*>\s*<svg[\s\S]*data-cv-tool="copy"[^>]*>\s*<svg[\s\S]*class="cv-send"/);
+  assert.match(COMPOSER_HTML, /class="cv-tools">\s*<button class="cv-tool-btn cv-mode" data-cv-tool="mode" hidden>/, 'the mode button, for Claude only, comes first');
   assert.match(COMPOSER_HTML, /class="cv-send"[^>]*>.*<svg.*<svg/s);
 });
 

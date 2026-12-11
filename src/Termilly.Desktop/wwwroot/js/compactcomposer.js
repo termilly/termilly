@@ -15,6 +15,8 @@ export const INPUT = '.cv-input';
 export const SEND_BUTTON = '.cv-send';
 /** The small buttons beside the box: the two keys, the saved prompts, and a copy of the box's text (js/compacttools.js). */
 export const KEY_BUTTONS = '.cv-key';
+/** Claude Code's permission mode (js/compactmode.js). */
+export const MODE_BUTTON = '[data-cv-tool="mode"]';
 export const PROMPTS_BUTTON = '[data-cv-tool="prompts"]';
 export const COPY_BUTTON = '[data-cv-tool="copy"]';
 const COMMANDS_TITLE = 'Commands';
@@ -30,6 +32,7 @@ export const COMPOSER_HTML = `
     <textarea class="cv-input" rows="1" spellcheck="false"></textarea>
     <span class="cv-gap"></span>
     <span class="cv-tools">
+      <button class="cv-tool-btn cv-mode" data-cv-tool="mode" hidden></button>
       <button class="cv-tool-btn cv-key" data-cv-tool="command" title="${COMMANDS_TITLE}">${BOX_KEY.command}</button>
       <button class="cv-tool-btn cv-key" data-cv-tool="file" title="${FILES_TITLE}">${BOX_KEY.file}</button>
       <button class="cv-tool-btn" data-cv-tool="prompts" title="${PROMPTS_TITLE}">${ICONS.snippet}</button>

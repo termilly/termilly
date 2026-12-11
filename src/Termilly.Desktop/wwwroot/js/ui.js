@@ -330,6 +330,10 @@ export const ICONS = {
   snippet: '<svg viewBox="0 0 16 16"><path d="M6.5 2.5h-1a1 1 0 0 0-1 1v3L3 8l1.5 1.5v3a1 1 0 0 0 1 1h1M9.5 2.5h1a1 1 0 0 1 1 1v3L13 8l-1.5 1.5v3a1 1 0 0 1-1 1h-1"/></svg>',
   /** A lightning bolt: an action (as on termilly.com). */
   action: '<svg viewBox="0 0 16 16"><path d="M9 1.5l-6 8h4.5l-1 5 6.5-8H8.5z"/></svg>',
+  // A raised hand: stop and ask. A shield with a tick: checked for you. A shield with a warning: nothing is checked.
+  hand: '<svg viewBox="0 0 16 16"><path d="M5.5 8.5v-4a1 1 0 0 1 2 0v3M7.5 7.5v-4a1 1 0 0 1 2 0v4M9.5 7.5v-3a1 1 0 0 1 2 0v5.5a4 4 0 0 1-4 4h-.5a3.5 3.5 0 0 1-3-1.7l-1.8-3.1a1 1 0 0 1 1.7-1l1.1 1.3"/></svg>',
+  shieldCheck: '<svg viewBox="0 0 16 16"><path d="M8.5 1.5l5 2v4c0 3.2-2.1 5.6-5 7-2.9-1.4-5-3.8-5-7v-4z"/><path d="M6 8l2 2 3-3.5"/></svg>',
+  shieldAlert: '<svg viewBox="0 0 16 16"><path d="M8.5 1.5l5 2v4c0 3.2-2.1 5.6-5 7-2.9-1.4-5-3.8-5-7v-4z"/><path d="M8.5 5v3.5M8.5 10.5v.5"/></svg>',
   // An open book: the docs.
   book: '<svg viewBox="0 0 16 16"><path d="M8.5 4.5v9M8.5 4.5c-1-1-2.5-1.5-6-1.5v9c3.5 0 5 .5 6 1.5 1-1 2.5-1.5 6-1.5v-9c-3.5 0-5 .5-6 1.5z"/></svg>',
   // Discord's mark, as Discord draws it (path from Simple Icons, CC0); a trademark of Discord Inc.

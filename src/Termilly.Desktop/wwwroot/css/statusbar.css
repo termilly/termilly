@@ -210,6 +210,10 @@ button.sb-item:hover, button.sb-item.open { background: var(--hover); color: var
 .cv-tool-btn { display: grid; flex: none; place-items: center; width: 24px; height: 24px; border-radius: 5px; color: var(--muted); }
 .cv-tool-btn:hover { background: var(--hover); color: var(--text); }
 .cv-tool-btn svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1; }
+.cv-tool-btn[hidden] { display: none; }
+/* Claude Code's permission mode (js/compactmode.js): Full access warns, on the button and in its menu. */
+.cv-mode[data-mode="bypassPermissions"], .cv-mode[data-mode="bypassPermissions"]:hover,
+.cv-mode-menu .menu-row:last-child:not(:disabled), .cv-mode-menu .menu-row:last-child:not(:disabled) .menu-icon { color: var(--attention); }
 .cv-key { font: 13px/1 var(--ui-font); }
 .cv-composer:has(> .cv-input:placeholder-shown) .cv-tool-btn[data-cv-tool="copy"],
 .cv-composer:has(> .cv-input:not(:placeholder-shown)) .cv-tool-btn[data-cv-tool="command"],
