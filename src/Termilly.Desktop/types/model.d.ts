@@ -289,6 +289,8 @@ interface Tab {
   lineNumbers?: boolean;
   /** Its news goes to the notification center even while it's in focus (js/inbox.js); kept across restarts. */
   alwaysNotify?: boolean;
+  /** Its agent runs every command without asking (js/alloweverything.js); kept across restarts, gone with the terminal. */
+  allowEverything?: boolean;
   /** Set aside (js/panes.js setAsideTab): out of the layout, listed under its workspace until brought back; when. */
   setAside?: number;
   /** Its compact view's lines and elements (js/compact.js). */
