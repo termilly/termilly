@@ -87,4 +87,5 @@ test('the small To do marks keep the line drawing', async () => {
   const { ICONS } = await import(new URL('js/ui.js', root).href);
   assert.ok(!ICONS.todoSmall.includes('px-icon'));
   assert.match(read('js/sidebar.js'), /ICONS\.todoSmall/);
+  assert.ok(!ICONS.agentFont.includes('px-icon'), 'the 13px font tab too');
 });

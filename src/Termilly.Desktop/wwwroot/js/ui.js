@@ -315,6 +315,8 @@ export const ICONS = {
   viewCompact: pixelIcon(`${VIEW_SCREEN},4 5 1 1,6 5 5 1,4 7 1 1,6 7 4 1,4 9 1 1,6 9 5 1`),
   viewDetailed: pixelIcon(`${VIEW_SCREEN},4 5 1 1,6 5 5 1,6 7 6 4`),
   viewFull: pixelIcon(`${VIEW_SCREEN},5 6 1 1,6 7 1 1,5 8 1 1,8 9 3 1`),
+  /** The Agents tab among the 13px font tabs (Settings, Appearance): Full's view in lines, as whole pixels would blur there. */
+  agentFont: '<svg viewBox="0 0 16 16"><path d="M2.5 3.5h11v9h-11z"/><rect x="4" y="5" width="1" height="1" fill="currentColor" stroke="none"/><path d="M6.5 5.5h5"/><rect x="6" y="7" width="6" height="4" fill="currentColor" stroke="none"/></svg>',
   /** A small caret beside a button's icon: it opens a menu. Drawn for 8px. */
   caret: '<svg viewBox="0 0 8 8"><path d="M1.5 3l2.5 2.5L6.5 3"/></svg>',
   /** A tick in a menu's hint column, drawn for 12px. */
