@@ -91,18 +91,28 @@ function changesHtml(tab) {
   return `<button class="sb-item sb-changes${count ? '' : ' sb-none'}" data-sb="changes" title="${escapeHtml(title)}">${ICONS.rename}<span>${count}</span></button>`;
 }
 
+/** What the notice's button is called (data-sb), for the click that offers the way back. */
+const OUTSIDE_ITEM = 'outside';
+
 /**
- * That a terminal left its workspace's folder, and for where: a shell's is a button that offers the way back, an
- * agent's only says it (a cd can't be typed into an agent).
+ * Whether a cd can be typed into a terminal now: a shell at its prompt, not an agent nor a program that would take
+ * the line for its own.
+ * @param {Tab} tab
+ */
+const takesCommand = tab => !runningAgent(tab) && !tab.busy && !tab.running;
+
+/**
+ * That a terminal left its workspace's folder, and for where: a shell's at its prompt is a button that offers the way
+ * back; otherwise it only says it.
  * @param {Tab} tab
  * @param {string} folder where it is now
  */
 function outsideHtml(tab, folder) {
   const said = `${ICONS.warning}<span class="sb-outside-name">${escapeHtml(folderName(folder))}</span>`;
   const where = `Outside the workspace’s folder: ${folder}`;
-  return runningAgent(tab)
+  return !takesCommand(tab)
     ? `<span class="sb-item sb-outside" title="${escapeHtml(where)}">${said}</span>`
-    : `<button class="sb-item sb-outside" data-sb="outside" title="${escapeHtml(`${where}\nClick to go back.`)}">${said}${CHEVRON_UP}</button>`;
+    : `<button class="sb-item sb-outside" data-sb="${OUTSIDE_ITEM}" title="${escapeHtml(`${where}\nClick to go back.`)}">${said}${CHEVRON_UP}</button>`;
 }
 
 /**
@@ -149,7 +159,7 @@ function onClick(tab, e) {
     // js/changes.js lists them (it can't be imported from here without a cycle through the preview).
     case 'changes': emit(EVENTS.openChangedFiles, { tab, anchor: item }); break;
     case BRANCH_ITEM: openBranchPicker(tab, item); break;
-    case 'outside': offerWayBack(tab, item); break;
+    case OUTSIDE_ITEM: offerWayBack(tab, item); break;
   }
 }
 
@@ -161,7 +171,7 @@ function onClick(tab, e) {
  */
 function offerWayBack(tab, anchor) {
   const folder = wsById(tab.wsId)?.cwd;
-  if (!folder) return;
+  if (!folder || !takesCommand(tab)) return;
   showMenu([{ label: `Go back to ${folderName(folder)}`, action: () => send(PAGE.input, { id: tab.id, data: `${cdLine(folder)}\r` }) }], anchor, { side: SIDE.above });
 }
 

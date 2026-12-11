@@ -21,11 +21,12 @@ export const GIT_PART = Object.freeze({ none: 'none', branch: 'branch', outside:
 export function gitPart({ own, workspace, inside, ownWindow }) {
   // No window bar speaks for these: a server's repository isn't the workspace's, a window of its own has no bar.
   if (ownWindow || own?.remote) return own ? GIT_PART.full : GIT_PART.none;
-  if (own && workspace && own.root === workspace.root) return GIT_PART.none;
+  // No repository on the window's bar: a terminal's own stays whole, as it was before there was a window bar.
+  if (!workspace && own) return GIT_PART.full;
+  if (own && own.root === workspace?.root) return GIT_PART.none;
   if (own?.worktree) return GIT_PART.branch;
   if (!inside) return GIT_PART.outside;
-  if (!own) return GIT_PART.none;
-  return workspace ? GIT_PART.branch : GIT_PART.full;
+  return own ? GIT_PART.branch : GIT_PART.none;
 }
 
 /** A path with a drive letter or a backslash is Windows': its letters' case doesn't count. */

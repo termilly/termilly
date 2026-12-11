@@ -6,6 +6,7 @@
 
 import { state, on, runningAgent, wsById, isRemote, EVENTS } from './store.js';
 import { planItemsHtml, sessionShown, openUsage } from './claudeusage.js';
+import { planLimits } from './plan.js';
 import { workspaceRepo } from './gitstatus.js';
 import { openBranchPicker } from './branchpicker.js';
 import { repoHtml, BRANCH_ITEM } from './statusgit.js';
@@ -62,7 +63,8 @@ bar.addEventListener('click', e => {
   if (!item) return;
   if (item.dataset.sb === BRANCH_ITEM) return void openBranchPicker(null, item, shownRepo());
   const kind = /** @type {HTMLElement | null} */ (item.closest('[data-kind]'))?.dataset.kind;
-  const tab = kind ? terminalOf(kind) : undefined;
+  // The details of a terminal on the same account as the bar's figures, so the two agree.
+  const tab = kind ? [...state.tabs.values()].find(t => !t.virtual && runningAgent(t) === kind && planLimits(kind, t) === planLimits(kind, null)) : undefined;
   if (tab) openUsage(tab, item);
 });
 
@@ -76,6 +78,7 @@ function later() {
 
 update();
 on(EVENTS.tab, later);
+on(EVENTS.tabClosed, later);
 on(EVENTS.workspaces, later); // a repository's state came, the workspace on screen changed, a terminal opened or closed
 on(EVENTS.planChanged, later);
 on(EVENTS.claudeUsage, later);

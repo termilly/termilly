@@ -33,6 +33,9 @@ test('a workspace with no repository: a terminal shows its own, whole, as before
   assert.equal(gitPart({ ...here, workspace: null, own: OTHER }), GIT_PART.full);
   assert.equal(gitPart({ ...here, workspace: null, own: null }), GIT_PART.none);
   assert.equal(gitPart({ ...here, workspace: null, own: null, inside: false }), GIT_PART.outside);
+  // Its repository whole says where it is: in a worktree or outside the folder too.
+  assert.equal(gitPart({ ...here, workspace: null, own: WORKTREE }), GIT_PART.full);
+  assert.equal(gitPart({ ...here, workspace: null, own: OTHER, inside: false }), GIT_PART.full);
 });
 
 test('a terminal on a server, or in a window of its own, keeps the whole git part', () => {
