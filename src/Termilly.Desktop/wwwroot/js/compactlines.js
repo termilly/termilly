@@ -299,8 +299,8 @@ function turnsOf(lines) {
 }
 
 /** The kinds of line the messages view shows. */
-const SAID = new Set([COMPACT_KIND.prompt, COMPACT_KIND.reply, COMPACT_KIND.end, COMPACT_KIND.interrupted].map(String));
-/** What the messages view shows: prompts, replies, and how a turn ended. @param {CompactLine} line */
+const SAID = new Set([COMPACT_KIND.prompt, COMPACT_KIND.thinking, COMPACT_KIND.reply, COMPACT_KIND.end, COMPACT_KIND.interrupted].map(String));
+/** What the messages view shows: prompts, thinking, replies, and how a turn ended. @param {CompactLine} line */
 const said = line => SAID.has(line.kind);
 
 /**
@@ -339,7 +339,7 @@ function answerOf(turn, ending) {
 
 /**
  * Every line as HTML, oldest first. The minimal view shows only the prompts and the agents' final answers (finalOf), the
- * messages view the prompts and all the agents say (said); a turn's footer still sums up all it changed.
+ * messages view the prompts and all the agents say and think (said); a turn's footer still sums up all it changed.
  * @param {CompactLine[]} lines
  * @param {LineLinks} [links] the paths found in them, and how web addresses open
  * @param {How} [how]
