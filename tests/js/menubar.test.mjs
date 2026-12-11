@@ -60,8 +60,8 @@ const LINES = ['$ lk', 'command not found', '$'];
 const SCREEN_ROWS = 10;
 /** The rows above the ones in sight. */
 const SCROLLED = 5;
-/** Select All takes these, as Select all does on every system: none scrolled away, none under the prompt. */
-const IN_SIGHT = [SCROLLED, SCROLLED + LINES.length - 1];
+/** Select All takes these, as Select all does on every system: from the first row, scrolled away or not, to the prompt. */
+const WHOLE_OUTPUT = [0, SCROLLED + LINES.length - 1];
 
 /** An xterm that notes what's selected in it. @param {string} id */
 const xterm = id => ({
@@ -168,7 +168,7 @@ const RUNS = {
   fontLarger: () => ['fontLarger', document.activeElement],
   fontSmaller: () => ['fontSmaller', document.activeElement],
   fontReset: () => ['fontReset', document.activeElement],
-  selectAllText: () => ['select front', ...IN_SIGHT],
+  selectAllText: () => ['select front', ...WHOLE_OUTPUT],
 };
 const { closeTerminal, renameTerminal, splitRight, splitDown, selectAllText } = MENU_COMMAND;
 
@@ -210,7 +210,7 @@ test('a team member’s terminal is left alone, also as the one its workspace ha
   const member = terminal('member', { team: { run: 'r1', member: 'b1' } });
   assert.deepEqual(toldAfter(() => focusIn(member)), [SELECT]);
   changesNothing();
-  assert.deepEqual(pick(selectAllText), [['select member', ...IN_SIGHT]]);
+  assert.deepEqual(pick(selectAllText), [['select member', ...WHOLE_OUTPUT]]);
   state.workspaces[0].focusId = member.id;
   assert.deepEqual(toldAfter(() => emit(EVENTS.focus, member)), []);
   changesNothing();
@@ -219,7 +219,7 @@ test('a team member’s terminal is left alone, also as the one its workspace ha
 test('Scratch is left alone', () => {
   assert.deepEqual(toldAfter(() => focusIn(terminal('scratch', { wsId: null }))), [SELECT]);
   changesNothing();
-  assert.deepEqual(pick(selectAllText), [['select scratch', ...IN_SIGHT]]);
+  assert.deepEqual(pick(selectAllText), [['select scratch', ...WHOLE_OUTPUT]]);
 });
 
 test('a covered workspace’s terminal is left alone, with the keys still in it too', () => {
@@ -247,7 +247,7 @@ test('in a terminal’s own window, the commands are for that one', async () => 
   const doc = await ownWindow('own1');
   assert.deepEqual(toldAfter(() => focusIn(detached, doc)), [NO_SPLIT]);
   assert.deepEqual(pick(closeTerminal), [['closeTerminal', detached]]);
-  assert.deepEqual(pick(selectAllText), [['select detached', ...IN_SIGHT]]);
+  assert.deepEqual(pick(selectAllText), [['select detached', ...WHOLE_OUTPUT]]);
   assert.deepEqual(pick(splitRight), []);
   assert.deepEqual(toldAfter(() => bringToFront(document)), [ALL]);
   assert.deepEqual(pick(closeTerminal), [['closeTerminal', front]]);
@@ -346,7 +346,7 @@ test('Select All in an agent view’s prompt box selects what’s written there,
   focusField({ tab: front });
   assert.deepEqual(pick(selectAllText), [['in the field', 'selectAll']]);
   focusField({ tab: front, value: '' });
-  assert.deepEqual(pick(selectAllText), [['select front', ...IN_SIGHT]]);
+  assert.deepEqual(pick(selectAllText), [['select front', ...WHOLE_OUTPUT]]);
 });
 
 test('Select All with no terminal is only for a text field', () => {

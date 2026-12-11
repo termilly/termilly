@@ -36,7 +36,7 @@ export const KEYMAP = Object.freeze([
   [MENU_COMMAND.splitRight, 'Terminals', 'Split right', 'Alt+Shift+='],
   [MENU_COMMAND.splitDown, 'Terminals', 'Split down', 'Alt+Shift+-'],
   ['suggestions', 'Terminals', 'Command suggestions at the prompt', 'Ctrl+Shift+Space'],
-  ['selectAll', 'Terminals', 'Select all visible text', 'Ctrl+Shift+A'],
+  ['selectAll', 'Terminals', 'Select all text', 'Ctrl+Shift+A'],
   ['broadcastWorkspace', 'Terminals', 'Broadcast input to the workspace (on / off)', 'Ctrl+Shift+I'],
   [MENU_COMMAND.newWorkspace, 'Workspaces', 'New workspace', 'Ctrl+Shift+N'],
   [MENU_COMMAND.toggleSidebar, 'Workspaces', 'Show or hide the sidebar', 'Ctrl+Shift+B'],

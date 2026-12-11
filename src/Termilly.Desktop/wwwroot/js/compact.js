@@ -38,7 +38,7 @@ import { cardKey } from './compactcardkeys.js';
 import { wireTypedAnswer, focusTyped, typedDraft, keepTypedDraft } from './compactanswer.js';
 import { stoppedNow } from './compactstop.js';
 import { wireViewMenu, setSelectAll } from './termclipboard.js';
-import { selectVisible, selectInSight, selectInView } from './termselect.js';
+import { selectWhole, selectFeed, selectInView } from './termselect.js';
 import { liveRow, typedPrompt, inputLine, inputRow, inputShown, suggestedPrompt, screenRows, rowsWithScrollback, drawerHolds, coverTerminal, isMenuPointer, NO_DRAWER } from './compactdrawer.js';
 import { showPreview } from './compactpreview.js';
 import { offersAllowAll, allowAllHtml } from './allowallbutton.js';
@@ -140,17 +140,17 @@ export const isCompact = tab => !!tab.compactView && hasCompact(tab);
 
 /**
  * Select all in the terminal (the keys, and its own right-click menu): while its Compact or Minimal view shows, the
- * terminal rows its drawer leaves uncovered, or with the drawer shut the feed's lines in sight; else the terminal's rows
- * in sight. False when there's no terminal, so the keys go on.
+ * terminal rows its drawer leaves uncovered, or with the drawer shut the whole feed; else the terminal's whole
+ * output. False when there's no terminal, so the keys go on.
  * @param {Tab | null} tab
  */
 export function selectAllShown(tab) {
   if (!tab) return false;
   const c = isCompact(tab) ? compactOf(tab) : null;
-  if (!c?.el || c.el.hidden) return selectVisible(tab.view?.term);
+  if (!c?.el || c.el.hidden) return selectWhole(tab.view?.term);
   return selectInView({ term: tab.view?.term, feed: find(c.el, FEED), drawerRow: c.drawer ? c.drawerRow ?? 0 : null });
 }
-setSelectAll((term, tab) => (tab ? selectAllShown(tab) : selectVisible(term)));
+setSelectAll((term, tab) => (tab ? selectAllShown(tab) : selectWhole(term)));
 
 /**
  * Whether the header shows the switch: an agent runs in the terminal, and its sessions can be read.
@@ -544,7 +544,7 @@ function build(tab) {
   // Copy-on-select is the terminal's (termclipboard.js); the right-click menu is the terminal's too, with the view's
   // selection and links, and pasting into the prompt box.
   el.addEventListener('mouseup', e => e.stopPropagation());
-  wireViewMenu(el, view.body, input, () => selectInSight(find(el, FEED)));
+  wireViewMenu(el, view.body, input, () => selectFeed(find(el, FEED)));
   showScrollbarWhileScrolling(find(el, FEED));
   wireFeedScrollToEnd(find(el, FEED), find(el, FEED_WRAP));
   // The terminal underneath still takes the focus when its pane is clicked or focused (panes.js): the prompt box

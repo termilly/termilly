@@ -206,8 +206,6 @@ button.sb-item:hover, button.sb-item.open { background: var(--hover); color: var
 .cv-typed-send { display: grid; flex: none; place-items: center; width: 22px; height: 22px; border-radius: 50%; corner-shape: round; background: var(--accent); color: var(--on-accent); }
 .cv-typed-send svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1; }
 .cv-typed:has(> .cv-typed-input:placeholder-shown) .cv-typed-send { background: var(--hover); color: var(--faint); }
-/* What Select all found out of sight (js/termselect.js): left out of its selection. */
-.cv-feed .out-of-sight, .cv-feed .out-of-sight * { -webkit-user-select: none; user-select: none; }
 .cv-choice, .cv-card .cv-open-terminal, .cv-card .cv-preview-btn { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; min-height: 26px; padding: 3px 10px; border: 1px solid var(--border-strong); border-radius: 6px; color: var(--text); font-size: .92em; text-align: left; }
 .cv-choice:hover, .cv-card .cv-open-terminal:hover, .cv-card .cv-preview-btn:hover { background: var(--hover); }
 .cv-card .cv-preview-btn { margin-left: auto; border-color: transparent; color: var(--muted); }

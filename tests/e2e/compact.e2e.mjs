@@ -466,7 +466,7 @@ const wrapping = ['', '', `  ${rowsOf('q')}?`, '', `  ${rowsOf('c')}`, '', ...ch
 /** The height of a row in the card's scroll boxes, set on them (the context has its own font and line height). */
 const ROW_PX = 20;
 
-test("the card's menu Select all, then Copy, copies only the rows its question and context show", () => scenario('compact-select-all', wrapping, async app => {
+test("the card's menu Select all, then Copy, copies the whole question and context, the rows scrolled away too", () => scenario('compact-select-all', wrapping, async app => {
   assert.equal(await app.text('.cv-question'), `${rowsOf('q')}?`);
   assert.deepEqual(await app.eval(t => t.$$('.cv-context > div').map(e => e.textContent)), [rowsOf('c')]);
   await app.eval((t, rowPx) => {
@@ -489,9 +489,8 @@ test("the card's menu Select all, then Copy, copies only the rows its question a
   await menu(app, '.cv-card', 'Select all');
   await menu(app, '.cv-card', 'Copy');
   const copied = await until(() => app.eval(() => globalThis.e2eCopied), 'Copy wrote the clipboard');
-  const shown = copied.split(/\s+/).filter(Boolean);
-  assert.deepEqual(shown.slice(0, 8), ['q2', 'bbbbbbbb', 'q3', 'cccccccc', 'c2', 'bbbbbbbb', 'c3', 'cccccccc'], copied);
-  for (const hidden of ['q1', 'q4', 'c1', 'c4', 'aaaaaaaa', 'dddddddd', 'dddddddd?']) assert.ok(!shown.includes(hidden), `${hidden} was copied: ${copied}`);
+  const words = copied.split(/\s+/).filter(Boolean);
+  assert.deepEqual(words.slice(0, 16), [...rowsOf('q').split(' ').slice(0, 7), 'dddddddd?', ...rowsOf('c').split(' ')], copied);
 }, { waiting: true }));
 
 /** Codex's input line holding pictures (the fake's prompt.pictures): a space after each, numbered again after a removal. */

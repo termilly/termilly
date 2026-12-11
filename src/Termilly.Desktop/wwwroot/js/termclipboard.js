@@ -10,7 +10,7 @@ import { showToast } from './toasts.js';
 import { ICONS } from './ui.js';
 import { typeInto, selectionInside } from './dom.js';
 import { systemClipboard, readClipboardText } from './sysclipboard.js';
-import { selectVisible, SELECT_ALL_LABEL } from './termselect.js';
+import { selectWhole, SELECT_ALL_LABEL } from './termselect.js';
 import { keysOf, KEY_ID } from './keymap.js';
 
 /** The word for pasting, on the menu and on the production question (terminals.js). */
@@ -59,11 +59,11 @@ export function setClipHooks(entries, onCopy) {
 }
 
 /**
- * Select all on a terminal's own right-click menu: the rows in sight, unless a view over it says otherwise (compact.js:
+ * Select all on a terminal's own right-click menu: its whole output, unless a view over it says otherwise (compact.js:
  * only the rows its drawer leaves uncovered).
  * @type {(term: any, tab: Tab | null) => unknown}
  */
-let selectAllIn = term => selectVisible(term);
+let selectAllIn = term => selectWhole(term);
 
 /**
  * Sets what Select all on a terminal's own right-click menu selects.
