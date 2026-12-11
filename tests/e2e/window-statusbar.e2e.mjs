@@ -76,11 +76,11 @@ step('the logo fits the bar, whose height stays, and opens Termilly’s menu', a
   assert.deepEqual(sizes, { bar: BAR_HEIGHT, logo: LOGO_SIZE, inside: true });
   await app.eval((t, s) => t.$(`${s} .sb-app`).click(), WINDOW_BAR);
   const rows = await until(async () => {
-    const labels = await app.eval(t => [...t.$('.context-menu .menu-row .menu-label')].map(e => e.textContent));
+    const labels = await app.eval(t => Array.from(t.$$('.context-menu .menu-row .menu-label')).map(e => e.textContent));
     return labels.length ? labels : null;
   }, 'Termilly’s menu');
   assert.deepEqual(rows, ['Settings', 'Open an issue', 'Docs', 'Changelog', 'GitHub', 'Check for an update']);
-  assert.equal(await app.eval(t => [...t.$('.context-menu .menu-row')].every(r => !!r.querySelector('svg'))), true);
+  assert.equal(await app.eval(t => Array.from(t.$$('.context-menu .menu-row')).every(r => !!r.querySelector('svg'))), true);
   await app.screenshot('app-menu');
   await app.eval(t => t.$('.context-menu .menu-row').click());
   await app.waitFor('#settings-layer .settings');
