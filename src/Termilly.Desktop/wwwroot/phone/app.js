@@ -21,7 +21,7 @@ const app = /** @type {HTMLElement} */ (document.getElementById('app'));
 /** What the PC says about this phone. */
 /** @typedef {{ paired: boolean, locked?: boolean, pushKey?: string, alerts?: boolean, build?: string }} Me */
 /** What a terminal waits for (js/phone.js). */
-/** @typedef {{ kind: string, tool: string | null, target: string | null, text: string, at: number, always?: boolean }} Waiting */
+/** @typedef {{ kind: string, tool: string | null, target: string | null, text: string, at: number, always?: boolean, allowAll?: boolean }} Waiting */
 /** A terminal as the PC describes it (js/phone.js). */
 /** @typedef {{ id: string, ws: string, title: string, icon: string, badge: string, mark: string | null, agent: string | null, activity: string | null, percent: number | null, hint: string | null, line: string | null, waiting: Waiting | null, production: boolean, cols: number | null, rows: number | null }} Terminal */
 /** @typedef {import('./theme.js').Themed & { typing?: boolean, snippets?: import('./snippets.js').PhoneSnippet[], clips?: import('./clips.js').PhoneClip[], notes?: import('./tabs.js').Note[], questions?: import('./questions.js').PhoneQuestion[], workspaces: { id: string, name: string, color: string, cwd: string | null }[], terminals: Terminal[], places?: import('./manage.js').Place[], activeWs?: string }} Snapshot */
@@ -35,7 +35,16 @@ const FORBIDDEN = 403;
 /** What the app's buttons do (data-do). */
 const DO = Object.freeze({ retry: 'retry', on: 'on', off: 'off', test: 'test', open: 'open', term: 'term', close: 'close', answer: 'answer', reply: 'reply', send: 'send', clearNote: 'clearNote', clearNotes: 'clearNotes' });
 /** The answers to an agent (Features/Phone.cs checks them). */
-const CHOICE = Object.freeze({ approve: 'approve', always: 'always', reject: 'reject', reply: 'reply' });
+const CHOICE = Object.freeze({ approve: 'approve', always: 'always', reject: 'reject', allowAll: 'allowAll', reply: 'reply' });
+/** The answer that turns on Allow everything for the terminal: its prompt and the ones after are answered Yes. */
+const ALLOW_ALL_LABEL = 'Allow all from now on';
+/**
+ * The "Allow all from now on" button, for a prompt that offers it.
+ * @param {Terminal} t
+ * @param {string} classes
+ */
+const allowAllButton = (t, classes) => (t.waiting?.allowAll
+  ? `<button class="${classes}" data-do="${DO.answer}" data-choice="${CHOICE.allowAll}" data-id="${t.id}">${ALLOW_ALL_LABEL}</button>` : '');
 /** What a terminal waits for (js/phone.js). */
 const WAITING = Object.freeze({ permission: 'permission', question: 'question', attention: 'attention', error: 'error' });
 /** Messages from the PC on the live connection (PhoneLive.Kinds). */
@@ -175,7 +184,7 @@ function cardHtml(t) {
   const ws = wsOf(t.ws);
   const what = w.kind === WAITING.permission ? `Allow ${esc(w.tool)}${w.target ? `: <code>${esc(w.target)}</code>` : '?'}` : esc(w.text);
   const actions = w.kind === WAITING.permission
-    ? `<button class="btn danger" data-do="${DO.answer}" data-choice="${CHOICE.reject}" data-id="${t.id}">Reject</button><button class="btn primary" data-do="${DO.answer}" data-choice="${CHOICE.approve}" data-id="${t.id}">Approve</button>`
+    ? `<button class="btn danger" data-do="${DO.answer}" data-choice="${CHOICE.reject}" data-id="${t.id}">Reject</button>${allowAllButton(t, 'btn all')}<button class="btn primary" data-do="${DO.answer}" data-choice="${CHOICE.approve}" data-id="${t.id}">Approve</button>`
     : `<button class="btn" data-do="${DO.reply}" data-id="${t.id}">Reply</button><button class="btn" data-do="${DO.term}" data-id="${t.id}">Open</button>`;
   return `<div class="waiting" data-do="${DO.open}" data-id="${t.id}">
     <div class="w-head">${badge(t)}<span class="w-title">${esc(t.title)}</span><span class="w-ws">${esc(ws?.name)} · ${age(w.at)}</span></div>
@@ -332,6 +341,7 @@ function renderSheet() {
       ${t.production ? '<p class="warn">This terminal is tagged prod.</p>' : ''}
       <button class="ibtn fill" data-do="${DO.answer}" data-choice="${CHOICE.approve}" data-id="${t.id}">Approve</button>
       ${w.always ? `<button class="ibtn" data-do="${DO.answer}" data-choice="${CHOICE.always}" data-id="${t.id}">Approve and don't ask again</button>` : ''}
+      ${allowAllButton(t, 'ibtn')}
       <button class="ibtn red" data-do="${DO.answer}" data-choice="${CHOICE.reject}" data-id="${t.id}">Reject</button>`;
   } else if (w) {
     body = `<div class="meta">${w.kind === WAITING.error ? 'Stopped with an error' : 'Waiting for you'}</div><div class="said">${esc(w.text)}</div>`;

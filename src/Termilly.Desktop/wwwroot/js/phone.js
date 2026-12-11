@@ -1,16 +1,17 @@
 // @ts-check
 // Termilly on a phone (Features/Phone.cs, phone/app.js, docs/phone.md): what the phones show, sent to the host
 // whenever a terminal or agent changes (the host passes it to each phone that has the app open), and a phone's
-// answer to an agent: Approve, Approve and don't ask again, Reject, or a reply in its own words. The terminal is
-// checked to still be waiting before anything is typed.
+// answer to an agent: Approve, Approve and don't ask again, Allow all from now on, Reject, or a reply in its own words.
+// The terminal is checked to still be waiting before anything is typed.
 
 import { PAGE, HOST } from './protocol.js';
 import { send, onHost } from './host.js';
-import { state, on, wsById, tabTitle, profileOf, activityOf, runningAgent, markSeen, isSsh, BADGES, EVENTS } from './store.js';
+import { state, on, emit, wsById, tabTitle, profileOf, activityOf, runningAgent, markSeen, isSsh, BADGES, EVENTS } from './store.js';
 import { entryDetail, notesForPhone } from './inbox.js';
 import { questionsForPhone, answerQuestion, clearQuestions } from './questions.js';
 import { AGENT_STATE } from './constants.js';
-import { answerAgent, awaitsPermission, alwaysKey } from './agentanswer.js';
+import { answerAgent, awaitsPermission, alwaysKey, NOT_ANSWERED } from './agentanswer.js';
+import { offersAllowAll } from './allowallbutton.js';
 import { debounce } from './util.js';
 import { isProduction } from './environments.js';
 import { screenOf } from './termscreen.js';
@@ -46,7 +47,7 @@ const badgeOf = icon => /** @type {Record<string, string>} */ (BADGES)[icon] ?? 
  * What a terminal waits for, or null.
  * @param {Tab} tab
  */
-function waitingFor(tab) {
+export function waitingFor(tab) {
   const a = tab.agent;
   if (!a) return null;
   const kind = awaitsPermission(tab) ? WAITING.permission
@@ -54,7 +55,24 @@ function waitingFor(tab) {
     : a.state === AGENT_STATE.attention ? WAITING.attention
     : a.state === AGENT_STATE.error ? WAITING.error : null;
   return kind && { kind, tool: a.tool ?? null, target: a.target ?? null, text: entryDetail(tab), at: a.at,
-    always: kind === WAITING.permission && !!alwaysKey(tab) };
+    always: kind === WAITING.permission && !!alwaysKey(tab), allowAll: offersAllowAll(tab) };
+}
+
+/** The phone's "Allow all from now on" (Features/Phone.cs Choices): the terminal's flag, not a key. */
+const ALLOW_ALL = 'allowAll';
+
+/**
+ * A phone's answer to an agent. "Allow all from now on" turns the terminal's flag on, as its button on the PC does
+ * (js/alloweverything.js), which answers the prompt Yes now; the rest are typed (js/agentanswer.js).
+ * @param {{ pane?: string, choice?: string, text?: string }} args
+ */
+async function answerFromPhone(args) {
+  if (args.choice !== ALLOW_ALL) return answerAgent(args);
+  const tab = state.tabs.get(args.pane ?? '');
+  if (!tab || tab.exited) throw new Error(NOT_ANSWERED.gone);
+  if (!offersAllowAll(tab)) throw new Error(NOT_ANSWERED.noLongerAsks);
+  emit(EVENTS.allowAll, tab);
+  return { answered: ALLOW_ALL };
 }
 
 /** @param {Tab} tab */
@@ -423,7 +441,7 @@ onHost(HOST.phoneQuestion, m => {
 
 onHost(HOST.phoneAnswer, async m => {
   try {
-    send(PAGE.apiResult, { requestId: m.requestId, result: await answerAgent(m.args ?? {}) });
+    send(PAGE.apiResult, { requestId: m.requestId, result: await answerFromPhone(m.args ?? {}) });
   } catch (e) {
     send(PAGE.apiResult, { requestId: m.requestId, error: /** @type {Error} */ (e).message });
   }

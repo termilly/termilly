@@ -196,8 +196,14 @@ internal sealed class PhoneHandler : IMessageHandler, IStartable, IDisposable
         };
     }
 
-    /// <summary>What a phone may ask: an answer to a waiting agent (approve, always, reject), or a reply in its own words.</summary>
-    private static readonly string[] Choices = ["approve", "always", "reject", "reply"];
+    /// <summary>
+    /// What a phone may ask: an answer to a waiting agent (approve, always, reject), "Allow all from now on" (allowAll:
+    /// the terminal allows everything, which answers Yes now), or a reply in its own words.
+    /// </summary>
+    private static readonly string[] Choices = ["approve", "always", "reject", "allowAll", "reply"];
+
+    /// <summary>Whether a phone may send this answer to an agent: a known choice, with a reply not too long.</summary>
+    internal static bool CanAnswer(string? choice, string text) => Choices.Contains(choice) && text.Length <= MaxReply;
     /// <summary>The fields of a phone's answer to an agent, and of what it hears back.</summary>
     private static class Answer
     {
@@ -293,7 +299,7 @@ internal sealed class PhoneHandler : IMessageHandler, IStartable, IDisposable
     {
         var choice = message[Answer.Choice].AsText();
         var text = message[Answer.Text].AsText() ?? "";
-        if (!Choices.Contains(choice) || text.Length > MaxReply)
+        if (!CanAnswer(choice, text))
         {
             return new JsonObject { [Answer.Ok] = false, [Answer.Error] = "Not something a phone can ask." };
         }
