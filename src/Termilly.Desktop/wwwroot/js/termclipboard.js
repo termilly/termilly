@@ -153,7 +153,7 @@ export function wireClipboard(term, body, paste, agentHere = () => false) {
  * @param {MouseEvent} e
  * @param {HTMLElement} body the terminal's element
  * @param {{ selection: string, link: string | null, paste: (text: string) => void, selectAll: () => unknown }} at what's
- *   selected, the link under the mouse, how this view pastes, and how it selects all it shows
+ *   selected, the link under the mouse, how this view pastes, and how it selects all its text
  */
 function showTerminalMenu(e, body, { selection, link, paste, selectAll }) {
   /** @param {string} text @param {boolean} isLink */
@@ -187,7 +187,7 @@ function showTerminalMenu(e, body, { selection, link, paste, selectAll }) {
  * @param {HTMLElement} el the view
  * @param {HTMLElement} body the terminal's element, which the view sits in
  * @param {HTMLTextAreaElement} input the view's prompt box
- * @param {() => unknown} selectAll selects what the view shows
+ * @param {() => unknown} selectAll selects all the view holds
  */
 export function wireViewMenu(el, body, input, selectAll) {
   el.addEventListener('contextmenu', e => {

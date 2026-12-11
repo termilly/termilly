@@ -490,7 +490,8 @@ test("the card's menu Select all, then Copy, copies the whole question and conte
   await menu(app, '.cv-card', 'Copy');
   const copied = await until(() => app.eval(() => globalThis.e2eCopied), 'Copy wrote the clipboard');
   const words = copied.split(/\s+/).filter(Boolean);
-  assert.deepEqual(words.slice(0, 16), [...rowsOf('q').split(' ').slice(0, 7), 'dddddddd?', ...rowsOf('c').split(' ')], copied);
+  const whole = `${rowsOf('q')}? ${rowsOf('c')}`.split(' ');
+  assert.deepEqual(words.slice(0, whole.length), whole, copied);
 }, { waiting: true }));
 
 /** Codex's input line holding pictures (the fake's prompt.pictures): a space after each, numbered again after a removal. */
