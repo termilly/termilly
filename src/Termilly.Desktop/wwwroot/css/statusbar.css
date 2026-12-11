@@ -171,6 +171,18 @@ button.sb-item:hover, button.sb-item.open { background: var(--hover); color: var
 .cv-sep { margin: 0 8px; }
 .cv-note { margin: 6px 0 10px; color: var(--faint); font-size: .92em; }
 .cv-note .link-btn { font-size: inherit; }
+/* An agent's workers still at it (js/workercards.js). */
+.cv-workers { display: grid; gap: 6px; margin: 8px 0 4px; }
+.cv-worker { display: grid; gap: 4px; width: 100%; padding: 6px 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--muted); font: inherit; text-align: left; cursor: pointer; }
+.cv-worker:hover { border-color: var(--border-strong); }
+.cv-worker-top { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.cv-worker-dot { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
+.cv-worker.needs-you .cv-worker-dot { background: var(--attention); }
+.cv-worker-who { color: var(--text); }
+.cv-worker-job { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cv-worker-state { flex: none; }
+.cv-worker.needs-you .cv-worker-state { color: var(--attention); }
+.cv-worker-says { white-space: normal; }
 .cv-working { display: flex; align-items: center; gap: 8px; margin: 8px 0 4px; color: var(--accent); font-size: .92em; }
 .cv-working i { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 3px var(--accent-fill); animation: cv-pulse 1.4s infinite; }
 /* The prompt box and the status bar under it are one floor: no box, one hairline over it, and how the agent is

@@ -36,6 +36,7 @@ import { wireInput } from './compactinput.js';
 import { COMPOSER_HTML, INPUT, SEND_BUTTON, showSendOrStop, stopsShown, takesKeyboardOnShow } from './compactcomposer.js';
 import { wireTools } from './compacttools.js';
 import { wireMode, showMode } from './compactmode.js';
+import { workersHtml, wireWorkers } from './workercards.js';
 import { cardKey } from './compactcardkeys.js';
 import { wireTypedAnswer, focusTyped, typedDraft, keepTypedDraft } from './compactanswer.js';
 import { stoppedNow } from './compactstop.js';
@@ -543,6 +544,7 @@ function build(tab) {
   });
   wireTools(tab, el);
   wireMode(tab, el, data => passKey(tab, data));
+  wireWorkers(el);
   wireTypedAnswer(el, (key, text, menu) => answerTyped(tab, key, text, menu));
   wireCtrl(el);
   // Copy-on-select is the terminal's (termclipboard.js); the right-click menu is the terminal's too, with the view's
@@ -868,7 +870,7 @@ function draw(tab) {
   const feed = find(c.el, FEED);
   const following = isFollowing(feed);
   const html = c.lines.length || waitsForAnswer(tab)
-    ? `<div class="cv-lines">${linesHtml(c.lines, lineLinks(tab, c.lines, () => render(tab)), howDrawn(tab))}</div>${workingHtml(tab)}`
+    ? `<div class="cv-lines">${linesHtml(c.lines, lineLinks(tab, c.lines, () => render(tab)), howDrawn(tab))}</div>${workersHtml(tab)}${workingHtml(tab)}`
     : emptyHtml(tab);
   // Drawn again only when it changed: new elements under a pressed mouse button would lose its click (a press on a
   // card moves the focus about, which draws the view again), and a selection in the feed would be lost.
@@ -1496,6 +1498,8 @@ function stopped(tab) {
 // The agent started, changed session (a /clear, a resume), changed state or left: the view follows.
 on(EVENTS.agent, apply);
 on(EVENTS.terminalOpened, apply);
+// Its workers changed (js/workers.js): their cards follow.
+on(EVENTS.workers, tab => { if (tab.compact?.el) render(tab); });
 on(EVENTS.settings, () => {
   for (const tab of state.tabs.values()) {
     const c = tab.compact;

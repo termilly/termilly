@@ -80,6 +80,14 @@ internal static class ApiMethods
     public const string TeamStart = "team_start";
     public static readonly IReadOnlyList<string> Team = [TeamBoard, TeamBrief, TeamGoalLine, TeamPlan, TeamReport, TeamAnswer, TeamPass, TeamReview, TeamPost, TeamDone, TeamList, TeamStart];
 
+    /// <summary>
+    /// Workers (the page's js/workers.js): an agent starts another on part of its job (the user's typing switch must be on);
+    /// the worker reports back or asks its starter, which Termilly types to it.
+    /// </summary>
+    public const string WorkerStart = "worker_start";
+    public const string WorkerReport = "worker_report";
+    public const string WorkerAsk = "worker_ask";
+
     /// <summary>The methods that type into a terminal: they need Settings › Terminal › API, and may wait on the user.</summary>
     public static readonly IReadOnlyList<string> Typing = [Send, Snippet, Ask];
 
@@ -154,6 +162,8 @@ internal static class ApiFields
     public const string Run = "run";
     public const string ToolName = "tool_name";
     public const string Input = "input";
+    /// <summary>Where a worker works: here (its starter's folder) or worktree.</summary>
+    public const string Where = "where";
     // Agent teams.
     public const string Plan = "plan";
     public const string After = "after";

@@ -101,7 +101,8 @@ function hibernate(tab) {
  */
 export function restAside(tab) {
   const now = tab.agent?.state;
-  if (tab.setAside && live(tab) && resumable(tab) && (now === AGENT_STATE.idle || now === AGENT_STATE.done)) hibernate(tab);
+  // A worker (js/workers.js) starts hidden and stays awake there: the agent that started it types to it.
+  if (tab.setAside && !tab.worker && live(tab) && resumable(tab) && (now === AGENT_STATE.idle || now === AGENT_STATE.done)) hibernate(tab);
 }
 
 /**

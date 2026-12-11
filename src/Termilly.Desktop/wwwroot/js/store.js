@@ -335,6 +335,8 @@ export const EVENTS = Object.freeze({
   tabClosed: 'tabClosed',
   /** Agent teams or a run changed (js/teamstate.js): the run, when it's one. */
   teams: 'teams',
+  /** An agent's workers changed (js/workers.js): the terminal of the agent that started them. */
+  workers: 'workers',
   /** The saved goals came or changed (js/savedgoals.js). */
   savedGoals: 'savedGoals',
   /** A team member's terminal was gone to (a notification, the palette, a click): its run's page shows it (js/teampage.js). */

@@ -38,6 +38,7 @@ import { patchHtml } from './patchdom.js';
 import { pairedCount, computersHtml } from './remotepc.js';
 import { addComputer } from './addcomputer.js';
 import { THIS_PC, thisKind, machineIcon, kindMenu } from './machines.js';
+import { nested } from './workerrules.js';
 import { openTaskViewer } from './taskviewer.js';
 import { countCircleHtml, COUNT_KIND } from './countcircles.js';
 import { unclear } from './tasklist.js';
@@ -135,12 +136,12 @@ const markHtml = (attr, id, hover, tasks) => `<span class="note-mark" ${attr}="$
  * @param {Tab} tab
  * @param {Workspace} ws
  */
-function tabRowHtml(tab, ws) {
+function tabRowHtml(tab, ws, child = false) {
   const focused = ws.id === state.activeId && ws.focusId === tab.id && !pageInFront();
   const env = environmentOf(tab);
   // Only what the row doesn't show: its name is there already (cut short, fullNamesInRows has it whole).
   const tip = [tab.setAside && HIDDEN_TITLE, env?.label].filter(Boolean).join(' · ');
-  return `<button class="tab-row${focused ? ' focused' : ''}${isUnread(tab) ? ' unread' : ''}${env ? ' env' : ''}${tab.setAside ? ' hidden-tab' : ''}" data-tab="${escapeHtml(tab.id)}"${tip ? ` title="${escapeHtml(tip)}"` : ''}${env ? ` style="--env:${cssColor(env.color)}"` : ''}>
+  return `<button class="tab-row${focused ? ' focused' : ''}${isUnread(tab) ? ' unread' : ''}${env ? ' env' : ''}${tab.setAside ? ' hidden-tab' : ''}${child ? ' worker-row' : ''}" data-tab="${escapeHtml(tab.id)}"${tip ? ` title="${escapeHtml(tip)}"` : ''}${env ? ` style="--env:${cssColor(env.color)}"` : ''}>
     ${tabBadgeHtml(tab)}<span class="name">${escapeHtml(shownName(tab))}</span>${allowLockHtml(tab)}${markedList(tab) ? markHtml('data-note-tab', tab.id, tabHover(tab), tab.tasks) : ''}
     <span class="chips">${tabProjectHtml(tab)}${tab.tags.map(t => tagChipHtml(t, { mini: true })).join('')}${tab.tags.length > 1
       ? `<span class="tag mini more-tags" data-more-tags title="Show all tags">+${tab.tags.length - 1}</span>` : ''}${costText(costOf(tab)) ? `<span class="cost-chip" title="${escapeHtml(costTitle(costOf(tab), tab))}">${escapeHtml(costText(costOf(tab)))}</span>` : ''}${runningSubagents(tab) ? `<span class="sub-badge" title="Subagents running">${runningSubagents(tab)} agent${runningSubagents(tab) === 1 ? '' : 's'}</span>` : ''}${tab.attention ? '<span class="attn"></span>' : ''}${activityHtml(activityOf(tab), MINI_ACTIVITY)}</span>
@@ -156,7 +157,8 @@ function tabRowHtml(tab, ws) {
  */
 function treeHtml(ws, tabs) {
   if (!tabs.length) return '<div class="tab-empty">No terminals</div>';
-  return tabs.map(t => tabRowHtml(t, ws)).join('');
+  // A worker comes right under the agent that started it (js/workerrules.js).
+  return nested(tabs).map(r => tabRowHtml(r.tab, ws, r.child)).join('');
 }
 
 /** A tab name keeps at least this much room before its tags collapse to the first one and "+N". */

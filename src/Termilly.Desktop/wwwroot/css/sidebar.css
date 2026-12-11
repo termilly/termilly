@@ -210,6 +210,8 @@ button:is(.mc-row, .mc-ws) { width: 100%; text-align: left; }
 /* A hidden terminal (js/sidebar.js treeHtml): in its place, dimmed, with a crossed eye at its end. */
 .tab-row.hidden-tab { opacity: .55; }
 .tab-row.hidden-tab:hover { opacity: 1; }
+/* A worker, under the agent that started it (js/workers.js). */
+.tab-row.worker-row { padding-left: 22px; }
 .tab-eye { display: grid; flex: none; color: var(--muted); }
 /* Allow everything on (js/allowmark.js): an open lock right after the name. */
 .allow-lock { display: grid; flex: none; margin-left: 4px; color: var(--muted); }

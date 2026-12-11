@@ -139,7 +139,7 @@ internal static class PipeTimeouts
     /// <summary>How long a call to <paramref name="method"/> may take.</summary>
     public static TimeSpan ForApi(string? method) => method switch
     {
-        ApiMethods.Send or ApiMethods.Snippet or ApiMethods.Wait or ApiMethods.Ask or ApiMethods.AgentAsk => ApiWaiting,
+        ApiMethods.Send or ApiMethods.Snippet or ApiMethods.Wait or ApiMethods.Ask or ApiMethods.AgentAsk or ApiMethods.WorkerStart => ApiWaiting,
         ApiMethods.TaskAsk => Asking,
         ApiMethods.Notify => Question,
         _ => Api,
@@ -155,6 +155,8 @@ internal static class TerminalEnvironment
     public const string Pipe = "TERMILLY_PIPE";
     /// <summary>Set in an agent team member's terminal: its MCP server offers the team tools (Termilly.Agent/Mcp.cs).</summary>
     public const string TeamMember = "TERMILLY_TEAM";
+    /// <summary>Set in a worker's terminal to the terminal that started it: its MCP server offers report_back and ask_parent (Termilly.Agent/Mcp.Workers.cs).</summary>
+    public const string Worker = "TERMILLY_WORKER";
     /// <summary>The run out of sight an MCP server serves: it offers only ask_permission, for that run (Termilly.Agent/Mcp.cs).</summary>
     public const string Run = "TERMILLY_RUN";
     /// <summary>Claude Code settings file holding Termilly's hooks; the shim passes it with --settings.</summary>

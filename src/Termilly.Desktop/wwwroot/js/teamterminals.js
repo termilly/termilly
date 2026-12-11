@@ -5,18 +5,17 @@
 
 import { PAGE, HOST } from './protocol.js';
 import { send, onHost } from './host.js';
-import { state, on, emit, newId, defaultProfile, runningAgent, sourceOf, EVENTS } from './store.js';
+import { state, on, emit, newId, defaultProfile, sourceOf, EVENTS } from './store.js';
 import { newTab, closeTab, moveTab, lendLayer, rehomeTab } from './panes.js';
 import { commandLine } from './quoting.js';
-import { beforeEnter } from './enterwait.js';
-import { AGENT_STATE, PROFILE_ICON, PROFILE_SOURCE, TEAM_ACTION } from './constants.js';
+import { typeToAgent } from './agenttyping.js';
+import { PROFILE_ICON, PROFILE_SOURCE, TEAM_ACTION } from './constants.js';
 import { agentWords } from './teamagentwords.js';
 import { teamAction, TEAM_ID } from './teamstate.js';
 import { showToast, TOAST } from './toasts.js';
 
 /** What a member's terminal has in its environment: its MCP server offers the team tools (Shared/HookMessage.cs). */
 const TEAM_ENV = 'TERMILLY_TEAM';
-const PASTE = Object.freeze({ start: '\x1b[200~', end: '\x1b[201~' });
 const SPACE_COLOR = '#5ec4b6';
 
 /**
@@ -44,7 +43,7 @@ export const memberTab = (run, member) => [...state.tabs.values()].find(t => t.t
  * The shell a member starts in: the default one when it's a shell on this computer, else the first that is. Its worktree
  * is here, and so is Termilly's pipe: an SSH host's or a container's shell wouldn't reach either.
  */
-function localProfile() {
+export function localProfile() {
   const id = defaultProfile();
   const isLocal = (/** @type {SessionProfile | undefined} */ p) => !!p && sourceOf(p) === PROFILE_SOURCE.local;
   const picked = state.profiles.find(p => p.id === id);
@@ -61,53 +60,10 @@ onHost(HOST.teamOpen, m => {
   emit(EVENTS.teams);
 });
 
-/** Lines waiting for a member's open permission prompt to be answered. @type {Set<() => void>} */
-const held = new Set();
-
-/**
- * Once a terminal's agent has no open permission prompt: what's typed into one answers it.
- * @param {Tab} tab
- * @returns {Promise<void>}
- */
-async function promptAnswered(tab) {
-  while (state.tabs.get(tab.id) === tab && tab.agent?.state === AGENT_STATE.needsInput) {
-    await new Promise(resolve => { held.add(() => resolve(undefined)); });
-  }
-}
-
-/** Those waiting look again: an agent moved on, or a terminal closed. */
-function lookAgain() {
-  const waiting = [...held];
-  held.clear();
-  for (const go of waiting) go();
-}
-on(EVENTS.agent, lookAgain);
-on(EVENTS.tabClosed, lookAgain);
-
-/** Each terminal's line being typed now, so the next waits for its Enter. @type {WeakMap<Tab, Promise<void>>} */
-const typing = new WeakMap();
-
 onHost(HOST.teamType, m => {
   const tab = state.tabs.get(m.pane);
-  if (tab) typing.set(tab, (typing.get(tab) ?? Promise.resolve()).then(() => typeLine(tab, m.text)));
+  if (tab) typeToAgent(tab, m.text);
 });
-
-/**
- * Types a line into a member's agent and sends it.
- * @param {Tab} tab
- * @param {string} text
- */
-async function typeLine(tab, text) {
-  await promptAnswered(tab);
-  // Only into its agent: one that ended leaves its shell there, which would run the line as a command.
-  if (state.tabs.get(tab.id) !== tab || !runningAgent(tab)) return;
-  // Pasted, then Enter once the agent has taken it in (an Enter in the paste only adds a line).
-  send(PAGE.input, { id: tab.id, data: `${PASTE.start}${text.replace(/\s*\r?\n\s*/g, ' ')}${PASTE.end}` });
-  await beforeEnter(tab);
-  await promptAnswered(tab);
-  // Its agent may have ended meanwhile: the Enter would run the line in its shell.
-  if (state.tabs.get(tab.id) === tab && runningAgent(tab)) send(PAGE.input, { id: tab.id, data: '\r' });
-}
 
 onHost(HOST.teamClose, m => {
   const tab = state.tabs.get(m.pane);

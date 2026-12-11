@@ -59,6 +59,7 @@ import './todoagent.js';
 import './scheduleagent.js';
 import './notepadagent.js';
 import './agentask.js';
+import './workers.js';
 import { openAgentRules } from './agentrules.js';
 import { toggleClips, initClips } from './clipboard.js';
 import { chordOf, commandOf, keyHint, KEY_ID } from './keymap.js';

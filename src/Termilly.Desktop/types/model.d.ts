@@ -205,12 +205,31 @@ interface FitHere {
   run: () => void;
 }
 
+/** A worker: an agent another agent started for part of its job (js/workerrules.js). */
+interface WorkerInfo {
+  /** The terminal of the agent that started it. */
+  parent: string;
+  agent: string;
+  /** Its job in a few words. */
+  job: string;
+  /** WORKER_STATE. */
+  state: string;
+  /** Whether its agent has begun a turn, and whether one is open now. */
+  started: boolean;
+  turnOpen: boolean;
+  /** What it reported, and what it asks its starter. */
+  report: string | null;
+  question: string | null;
+}
+
 interface Tab {
   id: string;
   /** The workspace it's in. */
   wsId: string;
   /** An agent team member's terminal: its run and member (js/teamterminals.js). */
   team?: { run: string, member: string };
+  /** A worker's terminal: the agent that started it, its job and where it stands (js/workers.js). */
+  worker?: WorkerInfo;
   /** The shell profile it runs. */
   profile: string;
   /** Its own name; null shows the shell's. */

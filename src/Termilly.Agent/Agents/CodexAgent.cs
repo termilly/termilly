@@ -104,7 +104,7 @@ internal sealed class CodexStarter(ICodexInstall install) : IAgentStarter
         // are approved, as Claude Code uses them: they guard themselves (typing into a terminal or running something works
         // only when Termilly's Settings allow it), so Codex asking first on each was a question with no new answer.
         args.Add($"mcp_servers.{CodexMcpServer}={{command={Toml(launch.CliProgram)},args=['{AgentCommands.Mcp}']," +
-            $"env_vars=['{Protocol.PaneVariable}','{Protocol.PipeVariable}','{TerminalEnvironment.TeamMember}'],tool_timeout_sec={CodexToolTimeoutSeconds}," +
+            $"env_vars=['{Protocol.PaneVariable}','{Protocol.PipeVariable}','{TerminalEnvironment.TeamMember}','{TerminalEnvironment.Worker}'],tool_timeout_sec={CodexToolTimeoutSeconds}," +
             $"default_tools_approval_mode='{CodexApproveTools}'}}");
         // Inline, as Claude Code is, rather than on the alternate screen: there Codex takes the mouse, so Termilly's
         // right-click menu, its file and web links, selecting and the scrollback (searching it, history) didn't work.

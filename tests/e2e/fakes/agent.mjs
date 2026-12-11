@@ -11,6 +11,12 @@ if (process.env.TERMILLY_TEAM && !(agent === 'codex' && args[0] === 'app-server'
   await runMember(String(args.at(-1) ?? ''), at >= 0 ? args[at + 1] ?? null : null);
   await new Promise(() => {}); // it lives as long as its terminal
 }
+// A worker's terminal (TERMILLY_WORKER): it does what its prompt, its last argument, says (worker.mjs).
+if (process.env.TERMILLY_WORKER && !(agent === 'codex' && args[0] === 'app-server')) {
+  const { runWorker } = await import('./worker.mjs');
+  await runWorker(String(args.at(-1) ?? ''));
+  await new Promise(() => {}); // it lives as long as its terminal
+}
 const scripts = process.env.E2E_AGENTS ? JSON.parse(readFileSync(process.env.E2E_AGENTS, 'utf8')) : {};
 // The agent typed in a terminal, not `codex app-server`, which Termilly starts on its own for the account's limits:
 // given the script, it would log Termilly's JSON on its stdin as typed keys. It finds no limits and ends.
