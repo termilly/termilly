@@ -33,7 +33,8 @@
    letters in it. Its colours are its own, or two of the theme's, the square's and the letters' (Settings › Appearance ›
    Layout; js/titlebarlogo.js). A trial: once one is picked, the others go. */
 /* stroke: none, as the app's icons are drawn with lines (base.css svg) and the logo is filled shapes with no outline. */
-.logo { width: 20px; height: 20px; flex: none; stroke: none; }
+/* 1px above the row's middle: beside the version's digits it reads as centred there. */
+.logo { position: relative; top: -1px; width: 20px; height: 20px; flex: none; stroke: none; }
 .logo-square { fill: #111111; }
 .logo-letters { fill: #ffffff; }
 :root[data-logo-colors="accent"] .logo-square { fill: var(--accent); }
