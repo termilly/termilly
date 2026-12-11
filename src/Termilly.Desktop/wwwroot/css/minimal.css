@@ -3,7 +3,7 @@
    body[data-layout="minimal"], so Normal is untouched. */
 
 /* What terminals and the tools beside them share: the name line's height and insets, and the edge of the one in use. */
-body[data-layout="minimal"] { --gap: 1px; --strip: 32px; --name-line: 24px; --name-line-pad: 0 4px 0 10px; --in-use-edge: inset 2px 0 0 var(--accent); }
+body[data-layout="minimal"] { --gap: 1px; --strip: 32px; --name-line: 24px; --name-line-pad: 0 4px 0 10px; --in-use-edge: inset 1px 0 0 var(--accent); }
 
 /* Normal with Settings › Appearance › Layout › Gaps between panels off (js/panelgaps.js) is joined as Minimal is: the
    rules below that say so name both. What is Normal's alone is in css/joined.css. */
