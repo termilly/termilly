@@ -19,7 +19,7 @@ const TITLE_LENGTH = 120;
 /**
  * What a run is started with, as it was when Start was pressed: the form may change while GitHub is asked.
  * @typedef {{ ws: Workspace, caption: string, goal: string, team: string, folder: string, branch: string, check: string, keepCheck: boolean, show: boolean,
- *   picked: string[], issues: number[], files: string[], root: string }} Draft
+ *   allowEverything: boolean, picked: string[], issues: number[], files: string[], root: string }} Draft
  */
 
 /**
@@ -99,7 +99,7 @@ export async function start(ws, openRun) {
 async function startFrom(ws, openRun, formDraft) {
   /** @type {Draft} */
   const draft = { ws, caption: form.caption.trim(), goal: form.goal.trim(), team: form.team, folder: form.folder.trim(), branch: form.branch.trim(), check: form.check.trim(), keepCheck: form.typedCheck, show: form.show,
-    picked: [...form.picked], issues: [...form.issues.keys()], files: [...form.files], root: issueRoot() };
+    allowEverything: form.allowEverything, picked: [...form.picked], issues: [...form.issues.keys()], files: [...form.files], root: issueRoot() };
   if (!draft.goal && !draft.picked.length && !draft.issues.length && !draft.files.length) return showToast({ text: 'Say what the team should build, or pick it below', state: TOAST.failed });
   if (!draft.folder) return showToast({ text: 'Pick the folder it works in', state: TOAST.failed });
   try {
@@ -130,6 +130,7 @@ async function startDraft(draft, formDraft) {
   return startRun({
     teamId: draft.team, goal, folder: draft.folder, workspace: draft.ws.id, baseBranch: draft.branch, check: draft.check, show: draft.show,
     ...(draft.keepCheck ? { keepCheck: true } : {}),
+    ...(draft.allowEverything ? { allowEverything: true } : {}),
     todoTask: home.task.id, todoOwner: home.owner, todoTitle: title, alsoTasks: picked.slice(1).map(p => p.task.id),
     // Only when there are files, or a caption: a start without them is exactly what it always was.
     ...(draft.files.length ? { files: draft.files } : {}),

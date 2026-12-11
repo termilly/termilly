@@ -235,7 +235,10 @@ body.detached-window > .team-page { position: static; border: 0; border-radius: 
 .tm-pick-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tm-pick-sub { overflow: hidden; color: var(--muted); font-size: 11.5px; text-overflow: ellipsis; white-space: nowrap; }
 .tm-pick-none { padding: 18px 12px; color: var(--faint); font-size: 12.5px; text-align: center; }
-.tm-start > .tm-check-line { flex: none; align-self: flex-start; }
+.tm-start > .tm-check-line { flex: none; align-self: flex-start; flex-wrap: wrap; }
+/* Under the switch's words, lined up with them past the switch (34px) and the gap (10px), and close under them. */
+.tm-check-hint { flex-basis: 100%; margin-top: -6px; padding-left: 44px; color: var(--muted); font-size: 12px; }
+.tm-start > .tm-check-line + .tm-check-line { margin-top: -6px; }
 
 .tm-section .pane-btn svg { width: 12px; height: 12px; }
 .tm-note { display: flex; gap: 8px; align-items: center; padding: 8px 12px; border: 1px solid var(--border); border-radius: 9px; background: var(--raised); color: var(--text); font-size: 12.5px; }

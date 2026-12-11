@@ -641,7 +641,7 @@ export const HOST = Object.freeze({
 /** @typedef {{ requestId?: string, folder?: string }} Page_teamCheckAsk */
 /** @typedef {{ pane?: string }} Page_teamMemberClosed */
 /** @typedef {{ run?: string, member?: string, pane?: string, launch?: string }} Page_teamMemberOpened */
-/** @typedef {{ requestId?: string, teamId?: string, goal?: string, folder?: string, baseBranch?: string, check?: string|null, show?: boolean, todoTask?: string|null, todoOwner?: string|null, workspace?: string|null, alsoTasks?: Array<string>|null, todoTitle?: string|null, files?: Array<string|null>|null, keepCheck?: boolean, caption?: string|null }} Page_teamStart */
+/** @typedef {{ requestId?: string, teamId?: string, goal?: string, folder?: string, baseBranch?: string, check?: string|null, show?: boolean, todoTask?: string|null, todoOwner?: string|null, workspace?: string|null, alsoTasks?: Array<string>|null, todoTitle?: string|null, files?: Array<string|null>|null, keepCheck?: boolean, caption?: string|null, allowEverything?: boolean }} Page_teamStart */
 /** @typedef {{ id?: string, requestId?: string }} Page_teamsDelete */
 /** @typedef {{  }} Page_teamsLoad */
 /** @typedef {{ team?: any|null, requestId?: string }} Page_teamsSave */
@@ -825,7 +825,7 @@ export const HOST = Object.freeze({
 /** @typedef {{ pane: string }} Host_teamClose */
 /** @typedef {{ requestId: string, error: string|null, refused?: any|null }} Host_teamDone */
 /** @typedef {{ run: string, runName: string, item: any, again: boolean }} Host_teamNeedsYou */
-/** @typedef {{ run: string, member: string, name: string, agent: string, model: string, readOnly: boolean, folder: string, prompt: string, resume: string|null, shown: boolean, launch: string }} Host_teamOpen */
+/** @typedef {{ run: string, member: string, name: string, agent: string, model: string, readOnly: boolean, folder: string, prompt: string, resume: string|null, shown: boolean, launch: string, allowEverything?: boolean }} Host_teamOpen */
 /** @typedef {{ run: any }} Host_teamRun */
 /** @typedef {{ requestId: string, run: string|null, error: string|null }} Host_teamStarted */
 /** @typedef {{ pane: string }} Host_teamStillAsks */

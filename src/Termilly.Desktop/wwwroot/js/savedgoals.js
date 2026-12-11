@@ -8,7 +8,7 @@ import { emit, EVENTS } from './store.js';
 
 /**
  * @typedef {{ id: string, name: string, goal: string, files: string[], tasks: string[], issues: string[], teamId: string,
- *   folder: string, branch: string, check: string }} SavedGoal
+ *   folder: string, branch: string, check: string, allowEverything?: boolean }} SavedGoal
  */
 
 /** What the page knows of saved goals: filled when asked, then kept up as they change. */
