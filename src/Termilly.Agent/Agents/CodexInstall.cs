@@ -15,7 +15,8 @@ internal interface ICodexInstall
 
     /// <summary>
     /// Writes a file there, unless it already holds this text; false when it can't be written, or a file there isn't
-    /// one this wrote (its first line isn't the text's).
+    /// one this wrote (its first line isn't the text's). What Codex added to the file since (its tables after the
+    /// text: the hooks the user told it to trust) stays, or Codex would ask to review them at every start.
     /// </summary>
     bool Write(string path, string text);
 }
@@ -70,6 +71,9 @@ internal sealed partial class CodexInstall : ICodexInstall
         }
     }
 
+    /// <summary>Where a table starts in a TOML file: Termilly's own lines are values, with no table among them.</summary>
+    private const string TableStart = "\n[";
+
     public bool Write(string path, string text)
     {
         try
@@ -77,13 +81,16 @@ internal sealed partial class CodexInstall : ICodexInstall
             if (File.Exists(path))
             {
                 var there = File.ReadAllText(path);
-                if (there == text)
-                {
-                    return true;
-                }
                 if (!there.StartsWith(text[..(text.IndexOf('\n') is var end and >= 0 ? end : text.Length)], StringComparison.Ordinal))
                 {
                     return false;
+                }
+                // Codex's tables, from the blank line before the first.
+                var tables = there.IndexOf(TableStart, StringComparison.Ordinal);
+                text += tables > 0 && there[tables - 1] == '\n' ? there[tables..] : tables >= 0 ? there[(tables + 1)..] : "";
+                if (there == text)
+                {
+                    return true;
                 }
             }
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);

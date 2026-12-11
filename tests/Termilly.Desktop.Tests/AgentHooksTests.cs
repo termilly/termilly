@@ -205,6 +205,23 @@ public sealed class AgentHooksTests : IDisposable
         Assert.Equal("model='mine'\n", File.ReadAllText(path));
     }
 
+    [Fact]
+    public void Termillys_file_in_Codexs_folder_keeps_the_hooks_Codex_was_told_to_trust()
+    {
+        Directory.CreateDirectory(_dir);
+        var path = Path.Combine(_dir, "termilly.config.toml");
+        var install = new CodexInstall();
+        Assert.True(install.Write(path, "# ours\nline=1\n"));
+        // What Codex adds once the user picks "Trust all and continue": tables after Termilly's lines.
+        const string trusted = "\n[hooks.state]\n\n[hooks.state.'termilly.config.toml:stop:0:0']\ntrusted_hash = \"sha256:44ce\"\n";
+        File.AppendAllText(path, trusted);
+
+        Assert.True(install.Write(path, "# ours\nline=1\n"));
+        Assert.Equal("# ours\nline=1\n" + trusted, File.ReadAllText(path));
+        Assert.True(install.Write(path, "# ours\nline=2\n"));
+        Assert.Equal("# ours\nline=2\n" + trusted, File.ReadAllText(path));
+    }
+
     // ---- The hooks Termilly adds to Claude Code ----
 
     [Fact]
