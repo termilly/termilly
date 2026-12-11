@@ -195,6 +195,15 @@ test("Codex's hooks review, shown after its input line, is a card, never the liv
   await received(app, '3');
 }, { prompt: inputFirst }));
 
+// What "Review hooks" leads to in Codex 0.175: a table with its pointer on a row, no numbered choices, the cursor under it.
+const hooksTable = ['', '  Hooks', '  Lifecycle hooks from config and enabled plugins.', '', '  Event                 Installed   Active      Review',
+  '', '› PreToolUse            1           0           1', '  PermissionRequest     1           0           1', '', '  t trust all · enter review · esc close', ''];
+
+test("a screen of Codex's own that no card can show, after its input line showed, is the live terminal", () => scenario('compact-own-screen', hooksTable, async app => {
+  assert.equal(await app.eval(t => t.$$('.cv-choice').length), 0, 'no card');
+  assert.equal(await app.eval(t => t.$('.cv-open-terminal')), null, 'nor the note of an agent starting');
+}, { ready: '.compact-view.drawer', prompt: inputFirst }));
+
 test('Codex starting with no menu (an update it runs) says so under a resumed session, with the terminal a click away', () => scenario('compact-updating', ['', 'Updating Codex via `npm install -g @openai/codex`...'], async app => {
   await resumed(app);
   await app.waitFor('.cv-prompt');

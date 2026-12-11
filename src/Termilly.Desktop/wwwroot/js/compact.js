@@ -419,7 +419,8 @@ function placeDrawer(tab) {
   const stays = !!c.drawer && !c.drawerMenu && !card && view.term.element?.contains(view.body.ownerDocument.activeElement) && !tab.exited
     && tab.agent?.state !== AGENT_STATE.working && tab.agent?.state !== AGENT_STATE.needsInput
     && drawerHolds(view.term, c.drawerRow ?? -1);
-  const found = isCompact(tab) && !c.sendingNow && !card ? liveRow(tab, isStarting(tab)) : NO_DRAWER;
+  const live = isCompact(tab) && !c.sendingNow && !card ? liveRow(tab, isStarting(tab)) : NO_DRAWER;
+  const found = live.row < 0 && showsOwnScreen(tab) ? OWN_SCREEN : live;
   const row = found.row < 0 && stays && isCompact(tab) ? c.drawerRow ?? -1 : found.row;
   if (found.row >= 0) c.drawerMenu = found.menu;
   c.drawerRow = row;
@@ -436,9 +437,28 @@ function placeDrawer(tab) {
   // The prompt box shows again (the drawer hid it, and it wasn't fitted to a resize meanwhile): its height for its text.
   if (!open) refitInput(c.el);
   // Only a pane that has the keyboard hands it over: a drawer opening in another pane mustn't take what's typed here.
-  const here = view.body.contains(view.body.ownerDocument.activeElement);
+  // The active terminal's has it too when nothing does: a card's button, pressed, went with its card.
+  const focused = view.body.ownerDocument.activeElement;
+  const here = view.body.contains(focused) || (focused === view.body.ownerDocument.body && state.workspaces.some(ws => ws.focusId === tab.id));
   if (open && here) view.term.focus();
   else if (!open && here && isCompact(tab)) focusInput(tab);
+}
+
+/** The drawer for a screen of the agent's own: all of it but its first row (blank on Codex's), as a list's. */
+const OWN_SCREEN = Object.freeze({ row: 1, menu: true });
+
+/**
+ * Whether an agent with no hooks at start (Codex), before its first report, shows a screen of its own that no card
+ * can show (its hooks table after "Review hooks", a picker without numbers): its input line showed, and the cursor is
+ * off it now. The drawer's: the feed has nothing to say of it. Not as it starts (the feed's note, with the terminal a
+ * click away), nor while a prompt from the box is on its way.
+ * @param {Tab} tab
+ */
+function showsOwnScreen(tab) {
+  const c = compactOf(tab);
+  const kind = agentKind(runningAgent(tab));
+  if (!isCompact(tab) || c.sendingNow || tab.exited || tab.agent || !runningAgent(tab) || kind.hookAtStart || !kind.inputMark) return false;
+  return !!c.started && !showsInput(tab, kind) && !startMenu(tab);
 }
 
 /**
@@ -1308,6 +1328,8 @@ function emptyHtml(tab) {
 function startingHtml(tab, name) {
   const menu = startMenu(tab);
   if (menu) return cardHtml(menu, name, CARD_BUTTONS);
+  // A screen of its own the drawer shows whole: nothing to say above it.
+  if (showsOwnScreen(tab)) return '';
   // A list the user asked for before the agent's first report is the drawer's: nothing to say above it.
   if (enteredSinceStart(tab) && screenMenu(tab)) return '';
   return `<div class="cv-empty">${name} is starting. Anything it asks first is in the terminal.<br><button class="${OPEN_TERMINAL.slice(1)}">Open terminal</button></div>`;
