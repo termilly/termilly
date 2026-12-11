@@ -17,12 +17,12 @@ export const ALLOW_MARK_HTML = `<button class="access-mark allow-mark" title="It
 
 /**
  * The menu has it for a terminal running an agent that can work with nobody watching (Claude Code, Codex), and for one
- * that has it on, so it can be turned off.
+ * that has it on, so it can be turned off. A team member's is turned on for its whole run, on the run bar.
  * @param {Tab} tab
  */
 function offersAllowEverything(tab) {
   const agent = runningAgent(tab);
-  return allowsEverything(tab) || (!!agent && agentKind(agent).unattended);
+  return allowsEverything(tab) || (!tab.team && !!agent && agentKind(agent).unattended);
 }
 
 /**

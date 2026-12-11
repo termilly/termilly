@@ -3,15 +3,22 @@
 // allow for Claude Code (AllowEverything.cs); where no hook asks (Codex, a Claude Code the hooks don't reach), the
 // prompt on screen is answered Yes here, once. Questions, plan approvals and prompts wanting words still wait for the
 // user. Saved with the terminal while it's open (store.js), off for new terminals. "Allow all from now on" on a prompt
-// (js/allowallbutton.js) turns it on.
+// (js/allowallbutton.js) turns it on. A team member's terminal allows everything while its run does (the Reviewer
+// never): it follows the run's flag rather than keeping one of its own.
 
 import { PAGE } from './protocol.js';
 import { send } from './host.js';
-import { on, emit, persist, EVENTS } from './store.js';
+import { state, on, emit, persist, EVENTS } from './store.js';
 import { answerAgent, ANSWER } from './agentanswer.js';
-import { allowsEverything, offersAllowAll, waitsOnPermission } from './allowallbutton.js';
+import { allowsEverything as ownFlag, offersAllowAll, waitsOnPermission } from './allowallbutton.js';
+import { memberAllowsEverything, teamAction } from './teamstate.js';
+import { TEAM_ACTION } from './constants.js';
 
-export { allowsEverything };
+/**
+ * Whether the terminal's agent runs every command without asking: its own flag, or its team run's.
+ * @param {Tab} tab
+ */
+export const allowsEverything = tab => ownFlag(tab) || memberAllowsEverything(tab.team);
 
 /** Each terminal's prompt answered last (when it began asking): a prompt reported again isn't answered twice. */
 /** @type {WeakMap<Tab, number | null | undefined>} */
@@ -24,6 +31,13 @@ const answered = new WeakMap();
  * @param {boolean} on
  */
 export function setAllowEverything(tab, on) {
+  // A member follows its run: turning it off there turns the run's off. On goes through the run bar, which asks once.
+  if (tab.team) {
+    if (!on && memberAllowsEverything(tab.team)) {
+      teamAction(tab.team.run, TEAM_ACTION.noAllowEverything).catch((/** @type {Error} */ e) => console.warn(`Allow everything: ${e.message}`));
+    }
+    return;
+  }
   tab.allowEverything = on || undefined;
   tellHost(tab);
   emit(EVENTS.tab, tab);
@@ -59,7 +73,25 @@ function answerWaiting(tab) {
   });
 }
 
+/** What the host was last told of each member's terminal: a run changes often, and the host hears only of a turn. */
+/** @type {WeakMap<Tab, boolean>} */
+const memberTold = new WeakMap();
+
+/** A run changed: its members' terminals that now allow everything, or no longer do, are redrawn and the host told. */
+function followRuns() {
+  for (const tab of state.tabs.values()) {
+    if (!tab.team) continue;
+    const now = allowsEverything(tab);
+    if ((memberTold.get(tab) ?? false) === now) continue;
+    memberTold.set(tab, now);
+    tellHost(tab);
+    emit(EVENTS.tab, tab);
+    answerWaiting(tab);
+  }
+}
+
 on(EVENTS.agent, answerWaiting);
+on(EVENTS.teams, followRuns);
 on(EVENTS.allowAll, allowAllFromNow);
 // A terminal restored with it on: the host forgot it with its last run, so it's told again once the shell starts.
 on(EVENTS.terminalOpened, (/** @type {Tab} */ tab) => { if (allowsEverything(tab)) tellHost(tab); });

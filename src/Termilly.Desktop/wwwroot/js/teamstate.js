@@ -5,7 +5,7 @@
 import { PAGE, HOST } from './protocol.js';
 import { send, onHost } from './host.js';
 import { state, on, emit, newId, EVENTS } from './store.js';
-import { RUN_STATE, TEAM_ACTION, TEAM_INBOX } from './constants.js';
+import { RUN_STATE, TEAM_ACTION, TEAM_INBOX, TEAM_ROLE } from './constants.js';
 import { runHolding, runHoldingTask } from './todolock.js';
 
 /**
@@ -45,7 +45,7 @@ import { runHolding, runHoldingTask } from './todolock.js';
  *   inbox: InboxItem[], messages: TeamMessage[], planNote: string, planLeftOut?: string[], planQuestions?: PlanQuestion[], cost: number, started: string,
  *   todo: { task: string, owner: string | null } | null, title?: string, asked?: string, files?: string[], alsoTodo: string[], workspace: string | null, checkedAt?: string | null,
  *   startCheck?: RunStartCheck | null, limits?: RunLimit[], goalLine?: string, planShort?: string, autoAccept?: boolean, accepted?: number[],
- *   summary?: RunSummary | null, finish?: RunFinish | null, resolve?: RunResolve | null }} TeamRun
+ *   summary?: RunSummary | null, finish?: RunFinish | null, resolve?: RunResolve | null, allowEverything?: boolean }} TeamRun
  */
 
 /** What the page knows of teams: filled from the host at the start, then kept up as runs change. */
@@ -67,6 +67,19 @@ export const teamRunHolding = task => runHoldingTask(teams.runs, task);
 
 /** @param {string} id */
 export const runById = id => teams.runs.find(r => r.id === id) ?? null;
+
+/**
+ * Whether a member's terminal runs every command without asking: its run allows everything and isn't over (OVER: the
+ * host refuses Allow everything for those too, TeamEngine.SetAllowEverything), and it isn't
+ * the Reviewer, who stays read-only.
+ * @param {{ run: string, member: string } | null | undefined} team the terminal's team part
+ */
+export function memberAllowsEverything(team) {
+  const run = team ? runById(team.run) : null;
+  if (!run?.allowEverything || OVER.has(run.state)) return false;
+  const member = run.members.find(m => m.id === team?.member);
+  return !!member && member.role !== TEAM_ROLE.reviewer;
+}
 
 /** A title that ends in its own stop: no colon after it. */
 const ENDS_IN_STOP = /[.:?!]$/;
