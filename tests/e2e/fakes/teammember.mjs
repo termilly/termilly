@@ -101,6 +101,34 @@ async function briefOf(started) {
   return brief;
 }
 
+/** A builder's question, with "Ask a question first." in the goal (allow-everything-team.e2e.mjs). */
+const QUESTION = 'Should task one keep the old file?';
+const QUESTION_CHOICES = ['Keep it', 'Remove it'];
+/** Words in the goal that make a builder ask: for a command's permission (as its hook), or the user a question. */
+const ASKS = /Ask (permission for each task|a question first)\./;
+
+/** The task whose permission prompt waits for its answer, typed into the terminal (Enter is Yes). @type {number | null} */
+let asking = null;
+
+/**
+ * Asks to run a command, as Claude Code's PermissionRequest hook does: true when Termilly answered allow (its terminal
+ * allows everything), so it runs on with nobody asked.
+ * @param {number} n
+ */
+async function askPermission(n) {
+  const reply = /** @type {{ allow?: boolean } | null} */ (await send({ event: 'PermissionRequest', session, tool: 'Bash', target: `rm -rf build-${n}` }));
+  log({ permission: n, allowed: reply?.allow === true });
+  return reply?.allow === true;
+}
+
+/** A builder's task: built, committed and reported. @param {string} brief @param {number} n */
+async function buildTask(brief, n) {
+  rounds.set(n, (rounds.get(n) ?? 0) + 1);
+  await hold(brief, 'build', n);
+  const commit = build(n, rounds.get(n) ?? 1);
+  await call('team_report', { state: 'done', commit, summary: `task ${n} written` });
+}
+
 /** @param {string} brief */
 async function turn(brief, first) {
   await working();
@@ -117,12 +145,17 @@ async function turn(brief, first) {
     await call('team_done', { summary: 'Both tasks are done.' });
   } else if (/You may change only these files/.test(brief)) {
     await buildWithinLimit(Number(/#(\d+)/.exec(brief)?.[1] ?? 1));
-  } else if (/You are a builder/.test(brief) || /came back/.test(brief)) {
+  } else if (/You are a builder/.test(brief) && ASKS.test(brief)) {
     const n = Number(/#(\d+)/.exec(brief)?.[1] ?? 1);
-    rounds.set(n, (rounds.get(n) ?? 0) + 1);
-    await hold(brief, 'build', n);
-    const commit = build(n, rounds.get(n) ?? 1);
-    await call('team_report', { state: 'done', commit, summary: `task ${n} written` });
+    // Not allowed: it waits on its prompt, as an agent does, with no Stop; the answer typed into it goes on.
+    if (/Ask permission for each task\./.test(brief) && !await askPermission(n)) {
+      asking = n;
+      return;
+    }
+    if (/Ask a question first\./.test(brief)) await call('team_report', { state: 'blocked', question: QUESTION, choices: QUESTION_CHOICES, recommended: QUESTION_CHOICES[0] });
+    else await buildTask(brief, n);
+  } else if (/You are a builder/.test(brief) || /came back/.test(brief)) {
+    await buildTask(brief, Number(/#(\d+)/.exec(brief)?.[1] ?? 1));
   } else if (/You are the Reviewer/.test(brief)) {
     const commit = /at commit ([0-9a-f]{7,})/.exec(brief)?.[1] ?? '';
     await hold(brief, 'review', Number(/#([0-9]+)/.exec(brief)?.[1] ?? 1));
@@ -133,6 +166,16 @@ async function turn(brief, first) {
 
 /** How many times each task was built here. @type {Map<number, number>} */
 const rounds = new Map();
+
+/** Its permission prompt was answered Yes (Enter): the command runs, and the task goes on to its end. */
+async function answered() {
+  const n = /** @type {number} */ (asking);
+  asking = null;
+  log({ permissionAnswered: n });
+  await working();
+  await buildTask('', n);
+  await stop();
+}
 
 /**
  * Runs the member: its brief is the first turn; each line typed into it, another.
@@ -156,7 +199,8 @@ export async function runMember(started, resume = null) {
     const line = typed;
     typed = '';
     log({ typed: line });
-    if (line.trim()) await turn(line, false);
+    if (asking !== null && !line.trim()) await answered();
+    else if (line.trim()) await turn(line, false);
   });
   process.stdin.resume();
 }
