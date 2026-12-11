@@ -9,7 +9,7 @@ import { state, persist, on, emit, getSetting, EVENTS } from './store.js';
 import { allNotes, watchNotes, clear, markOpened, restoreHistory, button } from './inbox.js';
 import { answerAgent, ANSWER } from './agentanswer.js';
 import { answerQuestion } from './questions.js';
-import { noteEntry, scheduleEntry } from './inboxrows.js';
+import { noteEntry, scheduleEntry, ALLOW_ALL_DATA } from './inboxrows.js';
 import { questionEntry, replyOf, toggleOpened, answerKey, noteKey, CARD_ACTION } from './questioncards.js';
 import { groupsOf, groupHtml, rowsOf, historyHtml } from './inboxgroups.js';
 import { STATUS } from './inboxhistory.js';
@@ -249,6 +249,17 @@ function answer(row, choice) {
 }
 
 /**
+ * "Allow all from now on" on a note: its terminal allows everything, which answers the prompt Yes now.
+ * @param {HTMLElement} row
+ */
+function allowAll(row) {
+  const tab = state.tabs.get(row.dataset.pane ?? '');
+  if (!tab) return;
+  emit(EVENTS.allowAll, tab);
+  clear(/** @type {string} */ (row.dataset.key));
+}
+
+/**
  * A card's button: an answer to the agent's question, or a part of the card opened or closed.
  * @param {HTMLElement} el
  */
@@ -284,6 +295,7 @@ function onAction(el) {
   const row = /** @type {HTMLElement | null} */ (el.closest(ROW));
   if (el.dataset.q) cardAction(el);
   else if (el.dataset.answer && row) answer(row, el.dataset.answer);
+  else if (el.dataset.allowAll !== undefined && row) allowAll(row);
   else if (el.dataset.preview !== undefined && row) preview(row);
   else if (el.dataset.clear) clear(el.dataset.clear);
   else if (el.dataset.fold) fold(el.dataset.fold);
@@ -309,7 +321,7 @@ panel.addEventListener('click', e => {
     if (teamButton.dataset.opened) markOpened(teamButton.dataset.opened);
     return teamFeedClick(teamButton);
   }
-  const el = /** @type {HTMLElement | null} */ (targetOf(e).closest('[data-q], [data-answer], [data-preview], [data-clear], [data-fold], [data-plan-tasks], [data-clear-group], [data-inbox], [data-run], [data-tab], [data-opened]'));
+  const el = /** @type {HTMLElement | null} */ (targetOf(e).closest(`[data-q], [data-answer], [${ALLOW_ALL_DATA}], [data-preview], [data-clear], [data-fold], [data-plan-tasks], [data-clear-group], [data-inbox], [data-run], [data-tab], [data-opened]`));
   if (el) onAction(el);
 });
 panel.addEventListener('compositionstart', () => { composing = true; });
