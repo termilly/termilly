@@ -1035,19 +1035,14 @@ export const SETTING_VALUES = Object.freeze({
     all: Object.freeze(['dot', 'blink', 'orbit']),
   }),
   logoColors: Object.freeze({
+    original: 'original',
     accent: 'accent',
     text: 'text',
     muted: 'muted',
     raisedAccent: 'raised-accent',
     raisedText: 'raised-text',
-    default: 'accent',
-    all: Object.freeze(['accent', 'text', 'muted', 'raised-accent', 'raised-text']),
-  }),
-  logoLetters: Object.freeze({
-    tight: 'tight',
-    roomy: 'roomy',
-    default: 'tight',
-    all: Object.freeze(['tight', 'roomy']),
+    default: 'original',
+    all: Object.freeze(['original', 'accent', 'text', 'muted', 'raised-accent', 'raised-text']),
   }),
   corners: Object.freeze({
     rounded: 'rounded',

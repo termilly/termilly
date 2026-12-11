@@ -29,18 +29,20 @@
   pointer-events: none;
 }
 
-/* The logo in two theme colours, the square's and the letters' (Settings › Appearance › Layout; js/titlebarlogo.js).
-   A trial: once a pair and a letter size are picked, the others go. */
-.logo { width: 20px; height: 20px; flex: none; }
-.logo-square { fill: var(--accent); }
-.logo g { fill: var(--bg); }
-.logo-roomy, :root[data-logo-letters="roomy"] .logo-tight { display: none; }
-:root[data-logo-letters="roomy"] .logo-roomy { display: inline; }
+/* The logo, drawn as its own file draws it (termilly-logo-concepts 02-soft-square, index.html): a square with the
+   letters in it. Its colours are its own, or two of the theme's, the square's and the letters' (Settings › Appearance ›
+   Layout; js/titlebarlogo.js). A trial: once one is picked, the others go. */
+/* stroke: none, as the app's icons are drawn with lines (base.css svg) and the logo is filled shapes with no outline. */
+.logo { width: 20px; height: 20px; flex: none; stroke: none; }
+.logo-square { fill: #111111; }
+.logo-letters { fill: #ffffff; }
+:root[data-logo-colors="accent"] .logo-square { fill: var(--accent); }
 :root[data-logo-colors="text"] .logo-square { fill: var(--text); }
 :root[data-logo-colors="muted"] .logo-square { fill: var(--muted); }
+:root:is([data-logo-colors="accent"], [data-logo-colors="text"], [data-logo-colors="muted"]) .logo-letters { fill: var(--bg); }
 :root:is([data-logo-colors="raised-accent"], [data-logo-colors="raised-text"]) .logo-square { fill: var(--border-strong); }
-:root[data-logo-colors="raised-accent"] .logo g { fill: var(--accent); }
-:root[data-logo-colors="raised-text"] .logo g { fill: var(--text); }
+:root[data-logo-colors="raised-accent"] .logo-letters { fill: var(--accent); }
+:root[data-logo-colors="raised-text"] .logo-letters { fill: var(--text); }
 /* The version sits close to the icon (5px, not the row's 9px); centred, its digits line up with the icon's middle. */
 .brand-version { margin-left: -4px; }
 

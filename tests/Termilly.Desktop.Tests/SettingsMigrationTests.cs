@@ -228,13 +228,12 @@ public sealed class SettingsMigrationTests : IDisposable
     }
 
     [Theory]
-    [InlineData("""{ }""", SettingValues.LogoColors.Accent, SettingValues.LogoLetters.Tight)]
-    [InlineData("""{ "logoColors": "raised-text", "logoLetters": "roomy" }""", SettingValues.LogoColors.RaisedText, SettingValues.LogoLetters.Roomy)]
-    [InlineData("""{ "logoColors": "rainbow", "logoLetters": "huge" }""", SettingValues.LogoColors.Accent, SettingValues.LogoLetters.Tight)]
-    public void Title_bar_logo_keeps_a_known_look(string saved, string colors, string letters)
+    [InlineData("""{ }""", SettingValues.LogoColors.Original)]
+    [InlineData("""{ "logoColors": "raised-text" }""", SettingValues.LogoColors.RaisedText)]
+    [InlineData("""{ "logoColors": "rainbow" }""", SettingValues.LogoColors.Original)]
+    public void Title_bar_logo_keeps_known_colours_and_starts_as_drawn(string saved, string colors)
     {
-        var look = new AppSettings().WithGroup("interface", JsonElement.Parse(saved)).Interface;
-        Assert.Equal((colors, letters), (look.LogoColors, look.LogoLetters));
+        Assert.Equal(colors, new AppSettings().WithGroup("interface", JsonElement.Parse(saved)).Interface.LogoColors);
     }
 
     [Theory]

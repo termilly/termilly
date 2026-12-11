@@ -12,7 +12,7 @@ import { LAYOUT_SETTING } from '../panebar.js';
 import { CORNERS_CAN_BE_CUT } from '../corners.js';
 
 /** The choices of the settings used here (C#'s SettingValues). */
-const { layout, paneNames, menuPick, tabMark, minimalButtons, fileIcons, sidebarMark, workspaceMark, logoColors, logoLetters, corners } = SETTING_VALUES;
+const { layout, paneNames, menuPick, tabMark, minimalButtons, fileIcons, sidebarMark, workspaceMark, logoColors, corners } = SETTING_VALUES;
 
 /** Linux, not macOS (the same build, and the same page's 'linux'). */
 const onLinux = sys.name === SYSTEM_NAME.linux && !/Mac/.test(navigator.platform);
@@ -31,13 +31,11 @@ const LAYOUT = {
       pictureChoice('interface.paneNames', [[paneNames.line, 'Line'], [paneNames.hover, 'On hover']]), { stack: true, keywords: 'header name bar hover line minimal' })
     + row('Tabbed terminals', 'How terminals in tabs mark the one on screen.',
       pictureChoice('interface.tabMark', [[tabMark.line, 'Line'], [tabMark.outline, 'Outline'], [tabMark.joined, 'Joined'], [tabMark.soft, 'Soft']]), { stack: true, keywords: 'tab tabs shown active selected accent line outline border joined soft' }))
-    // A trial: once a pair of colours and a letter size are picked, these go.
+    // A trial: once its colours are picked, this goes.
     + group('Title bar logo',
-      row('Colours', 'The square, then the letters, in the theme’s colours.',
-        seg('interface.logoColors', [[logoColors.accent, 'Accent'], [logoColors.text, 'Text'], [logoColors.muted, 'Muted'],
-          [logoColors.raisedAccent, 'Accent letters'], [logoColors.raisedText, 'Text letters']]), { keywords: 'logo title bar icon colour color square letters accent' })
-      + row('Letters', 'How much of the square they fill.',
-        seg('interface.logoLetters', [[logoLetters.tight, 'Tight'], [logoLetters.roomy, 'Roomy']]), { keywords: 'logo title bar icon letters size tight roomy' }))
+      row('Colours', 'As drawn, or the square and the letters in the theme’s colours.',
+        seg('interface.logoColors', [[logoColors.original, 'As drawn'], [logoColors.accent, 'Accent'], [logoColors.text, 'Text'], [logoColors.muted, 'Muted'],
+          [logoColors.raisedAccent, 'Accent letters'], [logoColors.raisedText, 'Text letters']]), { keywords: 'logo title bar icon colour color square letters accent' }))
     // A trial: once a shape is picked, this goes. Offered only where the engine can cut a corner.
     + (CORNERS_CAN_BE_CUT ? group('Corners',
       row('Shape', 'Rounded, or cut at the top left and bottom right.',

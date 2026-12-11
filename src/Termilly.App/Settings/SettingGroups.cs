@@ -124,10 +124,8 @@ internal sealed record InterfaceSettings
     public string TabMark { get; init; } = SettingValues.TabMark.Default;
     /// <summary>The Files panel's icons in colour or grey (<see cref="SettingValues.FileIcons"/>).</summary>
     public string FileIcons { get; init; } = SettingValues.FileIcons.Default;
-    /// <summary>The title bar logo's theme colours (<see cref="SettingValues.LogoColors"/>).</summary>
+    /// <summary>The title bar logo's colours (<see cref="SettingValues.LogoColors"/>).</summary>
     public string LogoColors { get; init; } = SettingValues.LogoColors.Default;
-    /// <summary>How much of the logo's square its letters fill (<see cref="SettingValues.LogoLetters"/>).</summary>
-    public string LogoLetters { get; init; } = SettingValues.LogoLetters.Default;
     /// <summary>The shape of the app's corners (<see cref="SettingValues.Corners"/>).</summary>
     public string Corners { get; init; } = SettingValues.Corners.Default;
     /// <summary>Each workspace's colour dot: in the sidebar (Normal) and on the dock's workspace button (Minimal).</summary>
@@ -195,7 +193,6 @@ internal sealed record InterfaceSettings
         TabMark = SettingChecks.OneOf(TabMark, SettingValues.TabMark.All, SettingValues.TabMark.Default),
         FileIcons = SettingChecks.OneOf(FileIcons, SettingValues.FileIcons.All, SettingValues.FileIcons.Default),
         LogoColors = SettingChecks.OneOf(LogoColors, SettingValues.LogoColors.All, SettingValues.LogoColors.Default),
-        LogoLetters = SettingChecks.OneOf(LogoLetters, SettingValues.LogoLetters.All, SettingValues.LogoLetters.Default),
         Corners = SettingChecks.OneOf(Corners, SettingValues.Corners.All, SettingValues.Corners.Default),
         SidebarMark = SettingChecks.OneOf(SidebarMark, SettingValues.SidebarMark.All, SettingValues.SidebarMark.Default),
         WorkspaceMark = SettingChecks.OneOf(WorkspaceMark, SettingValues.WorkspaceMark.All, SettingValues.WorkspaceMark.Default),
