@@ -545,10 +545,10 @@ test('the box has the two keys with no words, a copy of its text, and the saved 
   assert.deepEqual(await app.eval(() => globalThis.copiedText), ['copy me\nwhole']);
   assert.equal(await app.eval(t => t.$('.cv-input').value), 'copy me\nwhole', 'the text stays in the box');
   await app.click('[data-cv-tool="prompts"]');
-  await app.waitFor('.menu-row');
-  const rows = await app.eval(t => Array.from(t.$$('.menu-row')).map(r => r.textContent.trim()));
+  await app.waitFor('.context-menu .menu-row');
+  const rows = await app.eval(t => Array.from(t.$$('.context-menu .menu-row .menu-label')).map(r => r.textContent.trim()));
   assert.deepEqual(rows, ['No saved prompts', 'Manage snippets']);
-  const place = await app.eval(t => ({ menu: t.$('.menu-row').getBoundingClientRect().bottom, button: t.$('[data-cv-tool="prompts"]').getBoundingClientRect().top }));
+  const place = await app.eval(t => ({ menu: t.$('.context-menu .menu-row').getBoundingClientRect().bottom, button: t.$('[data-cv-tool="prompts"]').getBoundingClientRect().top }));
   assert.ok(place.menu <= place.button, 'the menu opens over the button');
   await app.screenshot('compact-tools');
 }, pictureOptions));
