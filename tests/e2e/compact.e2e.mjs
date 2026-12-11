@@ -342,26 +342,29 @@ async function pickView(app, label) {
   await clickText(app, '.menu-row', label);
 }
 
-test('the chip under the message box names the view, picks views and styles; the title bar button is for Native', () => scenario('compact-view-chip', approval, async app => {
-  assert.equal(await app.text('.cv-view .cv-view-name'), 'Custom');
-  assert.equal(await app.eval(t => t.$('.view-btn').hidden), true, 'the title bar button hides while the chip is there');
-  await app.screenshot('view-chip');
-  await app.click('.cv-view');
+test('the title bar button names the view and picks views and styles, in Termilly and in Native', () => scenario('compact-view-chip', approval, async app => {
+  const viewTitle = () => app.eval(t => t.$('.view-btn').title);
+  assert.equal(await app.eval(t => t.$$('.cv-view').length), 0, 'no picker under the message box');
+  assert.equal(await app.eval(t => t.$('.view-btn').hidden), false, 'the title bar button shows in the Termilly view');
+  assert.equal(await viewTitle(), 'View: Custom');
+  await app.screenshot('view-button');
+  await app.click(viewSwitch());
   await clickText(app, '.menu-row', 'Style');
   await clickText(app, '.menu-row', 'Thread');
-  await until(() => app.eval(async t => (await t.import('store.js')).state.settings.agents.viewStyle === 'thread'), 'the style picked from the chip');
+  await until(() => app.eval(async t => (await t.import('store.js')).state.settings.agents.viewStyle === 'thread'), 'the style picked from the button');
   await pickView(app, 'Minimal');
-  await until(async () => await app.text('.cv-view .cv-view-name') === 'Minimal', 'the chip says Minimal');
+  await until(async () => await viewTitle() === 'View: Minimal', 'the button says Minimal');
   await pickView(app, 'Native');
-  await until(() => app.eval(t => !t.$('.view-btn').hidden), 'the title bar button is back with the agent\'s own screen');
+  await until(async () => await viewTitle() === 'View: Native', 'the button says Native');
+  assert.equal(await app.eval(t => t.$('.view-btn').hidden), false, 'the same button stays with the agent\'s own screen');
   // On Native the amounts are greyed and Style is gone; Termilly comes back in the amount it had.
   await app.click(viewSwitch());
   assert.equal(await app.eval(t => [...t.$$('.context-menu .menu-row')].some(r => r.textContent.includes('Style'))), false, 'Style is offered on Native');
   assert.equal(await app.eval(t => [...t.$$('.context-menu .menu-row')].find(r => r.textContent.includes('Full')).disabled), true, 'Full can be picked on Native');
   await clickText(app, '.context-menu .menu-row', 'Termilly');
-  await until(async () => await app.text('.cv-view .cv-view-name') === 'Minimal', 'Termilly came back in Minimal');
+  await until(async () => await viewTitle() === 'View: Minimal', 'Termilly came back in Minimal');
   await pickView(app, 'Full');
-  assert.equal(await app.text('.cv-view .cv-view-name'), 'Full');
+  await until(async () => await viewTitle() === 'View: Full', 'the button says Full');
 }));
 
 test('Detailed shows what a command printed and an edit changed, in each style, and a click folds it', () => scenario('compact-detailed', approval, async app => {

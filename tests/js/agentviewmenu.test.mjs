@@ -6,20 +6,17 @@ import assert from 'node:assert/strict';
 import './domstub.mjs';
 
 const js = '../../src/Termilly.Desktop/wwwroot/js';
-const { viewChipHtml, viewMenuItems, VIEW_CHIP, titleButtonShows } = await import(`${js}/agentviewmenu.js`);
+const { viewMenuItems } = await import(`${js}/agentviewmenu.js`);
+const { readFileSync } = await import('node:fs');
+const source = name => readFileSync(new URL(`${js}/${name}`, import.meta.url), 'utf8');
 const { COMPOSER_HTML } = await import(`${js}/compactcomposer.js`);
 const { SETTING_VALUES } = await import(`${js}/constants.js`);
 const { agentView, agentStyle } = SETTING_VALUES;
 
-test('the message line has the view chip, before the hints', () => {
-  assert.match(COMPOSER_HTML, new RegExp(`class="${VIEW_CHIP.slice(1)}"[\\s\\S]*class="cv-hints"`));
-});
-
-test('the chip shows the view\'s icon and name', () => {
-  const html = viewChipHtml(agentView.minimal);
-  assert.match(html, /<svg/);
-  assert.match(html, />Minimal</);
-  assert.match(viewChipHtml(agentView.detailed), />Full</);
+test('the view picker is in one place, the title bar: the message line has none', () => {
+  assert.doesNotMatch(COMPOSER_HTML, /cv-view/);
+  assert.match(COMPOSER_HTML, /class="cv-gap"[\s\S]*class="cv-hints"/);
+  assert.match(source('header.js'), /class="pane-btn view-btn"/);
 });
 
 const menuOf = (shown, amount, picked = []) => viewMenuItems({ shown, amount, style: agentStyle.terminals, onView: v => picked.push(v), onStyle: st => picked.push(st) });
@@ -61,9 +58,6 @@ test('on Native: Show is greyed with the amount Termilly comes back in, no Style
   assert.deepEqual(picked, [agentView.detailed]);
 });
 
-test('the title bar button shows only where the chip can\'t be used: the agent\'s own screen, or its rows under the view', () => {
-  assert.equal(titleButtonShows({ agent: true, shown: agentView.full, drawer: false }), true);
-  assert.equal(titleButtonShows({ agent: true, shown: agentView.custom, drawer: false }), false);
-  assert.equal(titleButtonShows({ agent: true, shown: agentView.minimal, drawer: true }), true);
-  assert.equal(titleButtonShows({ agent: false, shown: agentView.full, drawer: false }), false);
+test('the title bar button shows wherever an agent runs, whatever the view', () => {
+  assert.match(source('compact.js'), /button\.hidden = !hasCompact\(tab\);/);
 });

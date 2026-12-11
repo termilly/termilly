@@ -1,27 +1,17 @@
 // @ts-check
-// The view picker in the agent's message line (js/compactcomposer.js): a chip with the view that shows, whose menu picks
-// the view (Termilly or Native), how much Termilly shows, and the style it is drawn in.
+// The view picker's menu, opened from the terminal's title bar (js/header.js) in every view: it picks the view
+// (Termilly or Native), how much Termilly shows, and the style it is drawn in.
 
 import { ICONS } from './ui.js';
 import { SEPARATOR } from './popups.js';
-import { VIEWS, TERMILLY_VIEW, NATIVE, AMOUNTS } from './agentview.js';
+import { TERMILLY_VIEW, NATIVE, AMOUNTS } from './agentview.js';
 import { SETTING_VALUES } from './constants.js';
 import { STYLES, stylePicture } from './settings/agentstyles.js';
 
-export { VIEW_CHIP } from './compactcomposer.js';
 /** The menu's headings, over the view and over the amounts. */
 const HEADING = Object.freeze({ view: 'View', show: 'Show' });
 /** The menu's last entry, which opens the styles, before the style in use. */
 const STYLE_LABEL = 'Style';
-
-/**
- * The chip's icon and name for the view that shows, and an arrow: its menu opens upwards.
- * @param {string} view one of SETTING_VALUES.agentView
- */
-export function viewChipHtml(view) {
-  const shown = VIEWS.find(v => v.view === view) ?? VIEWS[0];
-  return `${shown.icon}<span class="cv-view-name">${shown.label}</span><span class="cv-view-caret">${ICONS.caret}</span>`;
-}
 
 /**
  * The menu's entries: the view, Termilly or Native; how much Termilly shows (greyed on Native, with the amount it comes
@@ -43,10 +33,3 @@ export function viewMenuItems({ shown, amount, style, onView, onStyle }) {
   return [{ label: HEADING.view, heading: true }, choice(TERMILLY_VIEW, !native, amount), choice(NATIVE, native, NATIVE.view), SEPARATOR,
     { label: HEADING.show, heading: true }, ...amounts, ...styleRows];
 }
-
-/**
- * Whether the title bar's view button shows: where an agent runs, while the message line's chip isn't there to pick
- * with (the agent's own screen shows, or its rows do under the view: the drawer).
- * @param {{ agent: boolean, shown: string, drawer: boolean }} now
- */
-export const titleButtonShows = ({ agent, shown, drawer }) => agent && (shown === SETTING_VALUES.agentView.full || drawer);

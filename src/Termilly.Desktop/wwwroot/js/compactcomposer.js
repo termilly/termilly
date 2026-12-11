@@ -11,8 +11,6 @@ const STOP_TITLE = 'Stop (Esc)';
 /** The line's box and its button. */
 export const INPUT = '.cv-input';
 export const SEND_BUTTON = '.cv-send';
-/** The view picker under the box (js/agentviewmenu.js). */
-export const VIEW_CHIP = '.cv-view';
 /** The button's class while it stops the agent: the stop square shows instead of the arrow. */
 const STOPS = 'stops';
 
@@ -20,7 +18,7 @@ export const COMPOSER_HTML = `
   <div class="cv-composer">
     <div class="cv-pics" hidden></div>
     <textarea class="cv-input" rows="1" spellcheck="false"></textarea>
-    <button class="cv-view" aria-haspopup="menu"></button>
+    <span class="cv-gap"></span>
     <span class="cv-hints" aria-hidden="true"><kbd>/</kbd> commands <kbd>@</kbd> files</span>
     <button class="cv-send" title="${SEND_TITLE}">${ICONS.send}${ICONS.stopSquare}</button>
     <div class="cv-queued" hidden></div>
