@@ -7,6 +7,7 @@
 export const PAGE = Object.freeze({
   actionDefaults: 'action:defaults',
   actionRun: 'action:run',
+  agentAllowEverything: 'agent:allowEverything',
   agentTaskOutputEarlier: 'agent:taskOutputEarlier',
   agentTaskOutputLatest: 'agent:taskOutputLatest',
   agentTaskOutputWatch: 'agent:taskOutputWatch',
@@ -431,6 +432,7 @@ export const HOST = Object.freeze({
 
 /** @typedef {{  }} Page_actionDefaults */
 /** @typedef {{ id?: string|null, selection?: string|null, folder?: string|null, port?: number|null, image?: string|null }} Page_actionRun */
+/** @typedef {{ id?: string, on?: boolean }} Page_agentAllowEverything */
 /** @typedef {{ path?: string|null, before?: number }} Page_agentTaskOutputEarlier */
 /** @typedef {{ path?: string|null }} Page_agentTaskOutputLatest */
 /** @typedef {{ paths?: Array<string>|null }} Page_agentTaskOutputWatch */
@@ -856,6 +858,7 @@ export const HOST = Object.freeze({
  * @typedef {{
  *   'action:defaults': Page_actionDefaults,
  *   'action:run': Page_actionRun,
+ *   'agent:allowEverything': Page_agentAllowEverything,
  *   'agent:taskOutputEarlier': Page_agentTaskOutputEarlier,
  *   'agent:taskOutputLatest': Page_agentTaskOutputLatest,
  *   'agent:taskOutputWatch': Page_agentTaskOutputWatch,
