@@ -6,9 +6,9 @@ import assert from 'node:assert/strict';
 import './domstub.mjs';
 
 const js = '../../src/Termilly.Desktop/wwwroot/js';
-const { pickedView, savedView, openingView, styleNow, showsSteps, picksOf, VIEWS } = await import(`${js}/agentview.js`);
+const { pickedView, savedView, openingView, styleNow, showsSteps, showsStep, picksOf, VIEWS } = await import(`${js}/agentview.js`);
 const { PRESETS } = await import(`${js}/customview.js`);
-const { diffLines, elapsedText } = await import(`${js}/compactsteps.js`);
+const { diffLines, elapsedText, underShown } = await import(`${js}/compactsteps.js`);
 const { linesHtml } = await import(`${js}/compactlines.js`);
 const { state } = await import(`${js}/store.js`);
 
@@ -116,6 +116,19 @@ test('a view shows steps when it is Full, or Custom with a kind of step picked',
   assert.deepEqual([showsSteps({ amount: 'minimal' }), showsSteps({ amount: 'detailed' }), showsSteps({ amount: 'custom', picks: picks() }),
     showsSteps({ amount: 'custom', picks: picks(NO_STEPS) }), showsSteps({ amount: 'custom', picks: picks({ ...NO_STEPS, edit: true }) })],
   [false, true, true, false, true]);
+});
+
+test('a view shows a step when it is Full, or Custom with that step\'s kind picked', () => {
+  const run = tool('1', 'Run', 'make', null, { done: false });
+  const read = tool('2', 'Read', 'a', null, { done: false });
+  const noCommands = { amount: 'custom', picks: picks({ run: false }) };
+  assert.deepEqual([showsStep({ amount: 'minimal' }, run), showsStep({ amount: 'detailed' }, run), showsStep(noCommands, run), showsStep(noCommands, read)],
+    [false, true, false, true]);
+});
+
+test('what a view shows under its steps: Full everything, Custom what its picks say, as it starts why a command failed', () => {
+  assert.deepEqual([underShown({ amount: 'detailed' }), underShown({ amount: 'custom', picks: picks({ under: 'all' }) }), underShown({ amount: 'custom', picks: picks({ under: 'none' }) }),
+    underShown({ amount: 'custom' })], ['all', 'all', 'none', 'failed']);
 });
 
 test('a terminal\'s Custom view shows its agent\'s own picks when it is set apart, else the ones for all agents', () => {

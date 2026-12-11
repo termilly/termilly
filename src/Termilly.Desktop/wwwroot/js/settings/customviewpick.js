@@ -82,8 +82,10 @@ function show(root) {
     box.checked = picks[/** @type {import('../customview.js').Pick} */ (box.dataset.vdPick)];
     box.disabled = follows;
   }
-  for (const button of /** @type {NodeListOf<HTMLElement>} */ (root.querySelectorAll(PART.under))) button.classList.toggle(CLASS.on, button.dataset.vdUnder === picks.under);
-  find(root, PART.view).dataset.style = styleNow();
+  for (const button of /** @type {NodeListOf<HTMLButtonElement>} */ (root.querySelectorAll(PART.under))) button.classList.toggle(CLASS.on, button.dataset.vdUnder === picks.under);
+  // Not by the keyboard either, while the agent follows All agents.
+  for (const button of /** @type {NodeListOf<HTMLButtonElement>} */ (root.querySelectorAll(`${PART.under}, ${PART.from}`))) button.disabled = follows;
+  Object.assign(find(root, PART.view).dataset, { style: styleNow(), under: picks.under });
   setHtmlIfChanged(find(root, PART.feed), `<div class="cv-lines">${linesHtml([...SAMPLE_TURN], undefined, { amount: agentView.custom, picks, style: styleNow() })}</div>`);
 }
 

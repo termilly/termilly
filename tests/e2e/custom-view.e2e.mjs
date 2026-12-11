@@ -44,6 +44,7 @@ test('the Custom view shows the lines ticked in Settings, for all agents or one 
     await app.waitFor(`${DESIGNER} .vd-same:not([hidden])`);
     assert.equal(await app.eval((t, sel) => t.$(sel).getAttribute('aria-checked'), FOLLOW), 'true');
     assert.equal(await count(app, `${DESIGNER} .vd-split.follows`), 1, 'its ticks are those of All agents, not to be changed');
+    assert.equal(await count(app, `${DESIGNER} :is([data-vd-pick], [data-vd-under], [data-vd-from]):not(:disabled)`), 0, 'not by the keyboard either');
     await app.click(FOLLOW);
     await until(async () => (await custom(app)).agents?.codex?.thinking === false, 'Codex set apart, starting from All agents');
     assert.equal(await count(app, `${tab('codex')}.own`), 1, 'its tab is marked');
@@ -74,9 +75,14 @@ test('the Custom view shows the lines ticked in Settings, for all agents or one 
         { key: 'r', kind: 'reply', text: 'Done.', final: true }, { key: 'e', kind: 'end', text: '', detail: '5s' }];
       shown.compact = { lines, session: null, el: null, frame: 0, frameWin: null, sending: Promise.resolve(), writes: null };
       shown.agent = { source: 'hooks', kind: 'claude', state: 'idle' };
-      openViewMenu(shown, shown.view.header.querySelector('.menu-btn'));
-      await t.waitFor('.menu-row');
-      [...t.$$('.menu-row')].find(r => r.textContent.trim() === 'Custom').click();
+      // On Native the amounts are greyed: Termilly first, then Custom.
+      const pick = async label => {
+        openViewMenu(shown, shown.view.header.querySelector('.menu-btn'));
+        await t.waitFor('.menu-row');
+        [...t.$('.menu-row')].find(r => r.textContent.trim() === label).click();
+      };
+      await pick('Termilly');
+      await pick('Custom');
       await t.waitFor('.pane .cv-prompt');
     });
     assert.deepEqual([await count(app, '.pane .cv-step'), await count(app, '.pane .cv-thinking')], [1, 0], 'steps show, thinking is off');

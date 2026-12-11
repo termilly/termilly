@@ -20,7 +20,7 @@ const { agentView, viewUnder } = SETTING_VALUES;
  * its picks say, and else only why a command failed.
  * @param {How} how
  */
-const underShown = how => (how.amount === agentView.detailed ? viewUnder.everything : how.amount === agentView.custom ? how.picks?.under ?? viewUnder.default : viewUnder.failed);
+export const underShown = how => (how.amount === agentView.detailed ? viewUnder.everything : how.amount === agentView.custom ? how.picks?.under ?? viewUnder.default : viewUnder.failed);
 /** How many lines show before a click on the rest: an output's last, an edit's and a command's first. */
 const SHOWN = Object.freeze({ output: 4, diff: 14, command: 3 });
 /** A hunk's header: the lines it starts at, before and after (Codex leaves them out at times). */

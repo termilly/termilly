@@ -21,9 +21,9 @@ import { STYLE_SETTING } from './settings/agentstyles.js';
 import { repoOf } from './gitstatus.js';
 import { GIT_TAB } from './gitwindowstate.js';
 import { find } from './dom.js';
-import { VIEWS, pickedView, savedView, styleNow, keepAmount, amountFor, showsSteps, picksOf } from './agentview.js';
+import { VIEWS, pickedView, savedView, styleNow, keepAmount, amountFor, showsStep, picksOf } from './agentview.js';
 import { agentFont, agentFontSize } from './agentfont.js';
-import { elapsedText } from './compactsteps.js';
+import { elapsedText, underShown } from './compactsteps.js';
 import { agentInput, fontStack, isTerminalReply } from './terminals.js';
 import { beforeEnter } from './api.js';
 import { showsInput, cursorRow } from './together.js';
@@ -858,7 +858,7 @@ const howDrawn = tab => ({
 function draw(tab) {
   const c = compactOf(tab);
   if (!c.el || c.el.hidden) return;
-  Object.assign(c.el.dataset, { style: styleNow(), amount: pickedView(tab) });
+  Object.assign(c.el.dataset, { style: styleNow(), amount: pickedView(tab), under: underShown(howDrawn(tab)) });
   const feed = find(c.el, FEED);
   const following = isFollowing(feed);
   const html = c.lines.length || waitsForAnswer(tab)
@@ -1318,10 +1318,13 @@ function preview(tab, shown) {
 }
 
 /**
- * Whether a step the feed shows says the agent works.
+ * Whether a step the feed shows says the agent works: the newest line is a step still running, of a kind the view shows.
  * @param {Tab} tab
  */
-const stepRuns = tab => tab.agent?.state === AGENT_STATE.working && showsSteps(howDrawn(tab)) && compactOf(tab).lines.at(-1)?.done === false;
+function stepRuns(tab) {
+  const newest = compactOf(tab).lines.at(-1);
+  return tab.agent?.state === AGENT_STATE.working && newest?.done === false && showsStep(howDrawn(tab), newest);
+}
 
 /**
  * The agent's state under the newest line: working, or the card for the question it waits on.

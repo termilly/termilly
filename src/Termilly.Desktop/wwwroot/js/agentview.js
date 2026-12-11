@@ -7,7 +7,7 @@
 import { state, isRemote, runningAgent } from './store.js';
 import { SETTING_VALUES } from './constants.js';
 import { ICONS } from './ui.js';
-import { picksFor, STEP_PICKS, DEFAULT_PICKS } from './customview.js';
+import { picksFor, pickOfStep, STEP_PICKS, DEFAULT_PICKS } from './customview.js';
 
 const { agentView, agentStyle } = SETTING_VALUES;
 
@@ -54,6 +54,13 @@ export const picksOf = tab => picksFor(state.settings.agents.customView, running
  * @param {{ amount?: string, picks?: Readonly<ViewPicks> }} how
  */
 export const showsSteps = ({ amount, picks = DEFAULT_PICKS }) => amount === agentView.detailed || (amount === agentView.custom && STEP_PICKS.some(p => picks[p]));
+
+/**
+ * Whether a view shows one step: Full, and Custom with that step's kind picked.
+ * @param {{ amount?: string, picks?: Readonly<ViewPicks> }} how
+ * @param {{ verb?: string | null }} step
+ */
+export const showsStep = ({ amount, picks = DEFAULT_PICKS }, step) => amount === agentView.detailed || (amount === agentView.custom && picks[pickOfStep(step)]);
 
 /**
  * The view a new terminal's agent opens in, as the terminal keeps it. Full where the agent's session isn't on this computer

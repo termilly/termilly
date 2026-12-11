@@ -1,5 +1,5 @@
 /* The Termilly view's styles (js/agentview.js): Margin, Thread, Chapters and Small terminals, on the Compact view's base
-   (statusbar.css). The view says its style and how much it shows: data-style, data-amount. */
+   (statusbar.css). The view says its style, how much it shows and what shows under a step: data-style, data-amount, data-under. */
 
 /* ---- What every style shares ---- */
 .compact-view { --cv-verb: 6.5ch; --cv-gap: 16px; }
@@ -34,8 +34,8 @@
 .cv-goto:hover:not(:disabled) { background: var(--hover); color: var(--text); }
 .cv-goto:disabled { color: var(--border-strong); cursor: default; }
 .compact-view .cv-dot { border-radius: 0; }
-/* Detailed shows a long command whole; the others cut it at the pane's edge. */
-[data-amount="detailed"] .cv-subject { line-height: inherit; white-space: pre-wrap; overflow-wrap: anywhere; }
+/* A view that shows everything under a step (Full, or Custom set so) shows a long command whole; the others cut it at the pane's edge. */
+[data-under="all"] .cv-subject { line-height: inherit; white-space: pre-wrap; overflow-wrap: anywhere; }
 /* A footer's changed files: a link to them (the list of the files the agent changed, or the Git window). */
 .cv-changes { padding: 0; color: inherit; font: inherit; text-align: left; }
 .cv-changes:hover { color: var(--text); text-decoration: underline; }
