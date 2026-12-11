@@ -203,16 +203,21 @@ button.sb-item:hover, button.sb-item.open { background: var(--hover); color: var
 .cv-pic:hover { background: var(--border-strong); }
 .cv-pic:hover .x { color: var(--text-strong); }
 .cv-composer:has(> .cv-pics:not([hidden])) .cv-send:not(.stops) { background: var(--accent); color: var(--on-accent); }
-/* The keys for commands and files, while the box is empty and takes text, where there's room for them. */
-.cv-hints { display: flex; flex: none; align-self: center; gap: 5px; align-items: center; color: var(--faint); font: 11.5px var(--ui-font); white-space: nowrap; }
-.cv-hints kbd { padding: 1px 5px; border: 0; border-radius: 4px; background: var(--hover); color: var(--muted); font: 11px var(--ui-font); }
-.cv-input:is(:not(:placeholder-shown), [readonly]) ~ .cv-hints { display: none; }
-@container (max-width: 420px) { .cv-hints { display: none; } }
-/* Saved prompts and a copy of the box's text (js/compacttools.js); nothing to copy from an empty box. */
+/* Four small buttons, evenly spaced (js/compacttools.js): / lists the commands, @ the files, then the saved prompts
+   and a copy of the box's text. / only starts an empty box; nothing to copy from an empty one; no keys while the box
+   takes no text. */
+.cv-tools { display: flex; flex: none; align-items: center; gap: 2px; }
 .cv-tool-btn { display: grid; flex: none; place-items: center; width: 24px; height: 24px; border-radius: 5px; color: var(--muted); }
 .cv-tool-btn:hover { background: var(--hover); color: var(--text); }
 .cv-tool-btn svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1; }
-.cv-composer:has(> .cv-input:placeholder-shown) .cv-tool-btn[data-cv-tool="copy"] { color: var(--faint); pointer-events: none; }
+.cv-key { font: 13px/1 var(--ui-font); }
+.cv-composer:has(> .cv-input:placeholder-shown) .cv-tool-btn[data-cv-tool="copy"],
+.cv-composer:has(> .cv-input:not(:placeholder-shown)) .cv-tool-btn[data-cv-tool="command"],
+.cv-composer:has(> .cv-input[readonly]) .cv-key { color: var(--faint); pointer-events: none; }
+.context-menu.cv-prompts-menu { max-width: min(420px, calc(100vw - 16px)); overflow-y: auto; scrollbar-width: thin; overscroll-behavior: contain; }
+.cv-prompts-menu .menu-row { min-width: 0; }
+.cv-prompts-menu .menu-label { min-width: 0; }
+.cv-prompts-menu .menu-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* A message typed while the agent works: it waits for the turn to end. */
 .cv-queued { flex-basis: 100%; color: var(--accent); font: 11.5px var(--ui-font); }
 .cv-queued[hidden] { display: none; }

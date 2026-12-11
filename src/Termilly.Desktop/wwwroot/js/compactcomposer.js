@@ -1,20 +1,24 @@
 // @ts-check
-// The compact view's message line (js/compact.js): the box, hints at its right while it's empty, two small buttons (saved prompts,
-// copy the text) and one round button
+// The compact view's message line (js/compact.js): the box, four small buttons at its right (/ for commands, @ for files,
+// saved prompts, copy the text) and one round button
 // that sends, or stops the agent while it works and nothing is typed. Claude Code and Codex queue a message sent while
 // they work, so one typed meanwhile says it waits.
 
 import { ICONS } from './ui.js';
 import { find } from './dom.js';
+import { BOX_KEY } from './compactkeyrules.js';
 
 const SEND_TITLE = 'Send (Enter). Shift+Enter adds a line';
 const STOP_TITLE = 'Stop (Esc)';
 /** The line's box and its button. */
 export const INPUT = '.cv-input';
 export const SEND_BUTTON = '.cv-send';
-/** The small buttons beside the box: the saved prompts, and a copy of the box's text (js/compacttools.js). */
+/** The small buttons beside the box: the two keys, the saved prompts, and a copy of the box's text (js/compacttools.js). */
+export const KEY_BUTTONS = '.cv-key';
 export const PROMPTS_BUTTON = '[data-cv-tool="prompts"]';
 export const COPY_BUTTON = '[data-cv-tool="copy"]';
+const COMMANDS_TITLE = 'Commands';
+const FILES_TITLE = 'Files';
 const PROMPTS_TITLE = 'Saved prompts';
 const COPY_TITLE = 'Copy the text';
 /** The button's class while it stops the agent: the stop square shows instead of the arrow. */
@@ -25,9 +29,12 @@ export const COMPOSER_HTML = `
     <div class="cv-pics" hidden></div>
     <textarea class="cv-input" rows="1" spellcheck="false"></textarea>
     <span class="cv-gap"></span>
-    <span class="cv-hints" aria-hidden="true"><kbd>/</kbd><kbd>@</kbd></span>
-    <button class="cv-tool-btn" data-cv-tool="prompts" title="${PROMPTS_TITLE}">${ICONS.snippet}</button>
-    <button class="cv-tool-btn" data-cv-tool="copy" title="${COPY_TITLE}">${ICONS.copy}</button>
+    <span class="cv-tools">
+      <button class="cv-tool-btn cv-key" data-cv-tool="command" title="${COMMANDS_TITLE}">${BOX_KEY.command}</button>
+      <button class="cv-tool-btn cv-key" data-cv-tool="file" title="${FILES_TITLE}">${BOX_KEY.file}</button>
+      <button class="cv-tool-btn" data-cv-tool="prompts" title="${PROMPTS_TITLE}">${ICONS.snippet}</button>
+      <button class="cv-tool-btn" data-cv-tool="copy" title="${COPY_TITLE}">${ICONS.copy}</button>
+    </span>
     <button class="cv-send" title="${SEND_TITLE}">${ICONS.send}${ICONS.stopSquare}</button>
     <div class="cv-queued" hidden></div>
   </div>`;

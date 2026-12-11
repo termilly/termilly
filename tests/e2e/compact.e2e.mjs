@@ -528,8 +528,32 @@ test('pictures pasted from the prompt box show over its text, never as the termi
   assert.equal(await app.eval(() => globalThis.drawerOpened), 0, 'the terminal never showed under the view');
 }, pictureOptions));
 
-test('the box has the two keys with no words, a copy of its text, and the saved prompts in a menu', () => scenario('compact-tools', ['', '  >_ OpenAI Codex', ''], async app => {
-  assert.equal(await app.eval(t => t.$('.cv-hints').textContent), '/@');
+test('the box has four evenly spaced buttons: / and @ type themselves, a copy of its text, and the saved prompts in a menu that fits the window', () => scenario('compact-tools', ['', '  >_ OpenAI Codex', ''], async app => {
+  const gaps = await app.eval(t => {
+    const boxes = Array.from(t.$$('.cv-tools .cv-tool-btn')).map(b => b.getBoundingClientRect());
+    return { texts: Array.from(t.$$('.cv-tools .cv-tool-btn')).map(b => b.textContent.trim()), gaps: boxes.slice(1).map((b, i) => Math.round(b.left - boxes[i].right)), sizes: boxes.map(b => Math.round(b.width)) };
+  });
+  assert.deepEqual(gaps, { texts: ['/', '@', '', ''], gaps: [2, 2, 2], sizes: [24, 24, 24, 24] });
+  // / lists the agent's commands, as if typed.
+  await app.click('[data-cv-tool="command"]');
+  assert.equal(await app.eval(t => t.$('.cv-input').value), '/');
+  await until(() => app.eval(t => !!t.$('.cv-picks:not([hidden]) .cv-pick')), 'the commands list');
+  assert.equal(await app.eval(t => globalThis.document.activeElement === t.$('.cv-input')), true, 'the box keeps the keyboard');
+  // With text in the box / has no use; @ goes in at the caret, after a space.
+  await app.eval(t => {
+    const input = t.$('.cv-input');
+    input.value = 'look at';
+    input.setSelectionRange(7, 7);
+    input.dispatchEvent(new globalThis.Event('input'));
+  });
+  assert.equal(await app.eval(t => globalThis.getComputedStyle(t.$('[data-cv-tool="command"]')).pointerEvents), 'none');
+  await app.click('[data-cv-tool="file"]');
+  assert.equal(await app.eval(t => t.$('.cv-input').value), 'look at @');
+  await app.eval(t => {
+    const input = t.$('.cv-input');
+    input.value = '';
+    input.dispatchEvent(new globalThis.Event('input'));
+  });
   const before = await app.eval(t => globalThis.getComputedStyle(t.$('[data-cv-tool="copy"]')).pointerEvents);
   assert.equal(before, 'none', 'nothing to copy from an empty box');
   await app.eval(t => {
@@ -551,6 +575,24 @@ test('the box has the two keys with no words, a copy of its text, and the saved 
   const place = await app.eval(t => ({ menu: t.$('.context-menu .menu-row').getBoundingClientRect().bottom, button: t.$('[data-cv-tool="prompts"]').getBoundingClientRect().top }));
   assert.ok(place.menu <= place.button, 'the menu opens over the button');
   await app.screenshot('compact-tools');
+  // Many prompts with long names: the menu stays in the window, over the button, and scrolls.
+  await app.eval(async t => {
+    (await t.import('popups.js')).closePopover(t.$('.context-menu'));
+    const { state } = await t.import('store.js');
+    state.settings.commands.snippets = Array.from({ length: 40 }, (_, i) => ({ id: `p${i}`, name: `Prompt ${i} ${'with a very long name '.repeat(6)}`, command: `Do thing ${i} ${'and explain it at length '.repeat(8)}`, kind: 'prompt' }));
+  });
+  await until(() => app.eval(t => !t.$('.context-menu')), 'the first menu closed');
+  await app.click('[data-cv-tool="prompts"]');
+  await app.waitFor('.context-menu .menu-row');
+  const fit = await app.eval(t => {
+    const menu = t.$('.context-menu');
+    const m = menu.getBoundingClientRect();
+    const b = t.$('[data-cv-tool="prompts"]').getBoundingClientRect();
+    return { rows: t.$$('.context-menu .menu-row').length, top: m.top >= 0, left: m.left >= 0, right: m.right <= globalThis.innerWidth, over: m.bottom <= b.top, narrow: m.width <= 420, scrolls: menu.scrollHeight > menu.clientHeight };
+  });
+  assert.deepEqual(fit, { rows: 41, top: true, left: true, right: true, over: true, narrow: true, scrolls: true });
+  await new Promise(r => setTimeout(r, 400));
+  await app.screenshot('compact-tools-many');
 }, pictureOptions));
 
 test('pictures alone are sent, and Backspace at the start of the box takes the last one', () => scenario('compact-pictures-alone', ['', '  >_ OpenAI Codex', ''], async app => {
