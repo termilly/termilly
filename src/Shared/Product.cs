@@ -10,6 +10,8 @@ internal static class Product
     public const string ChangelogUrl = "https://termilly.com/changelog/";
     /// <summary>The source, on GitHub.</summary>
     public const string RepositoryUrl = "https://github.com/termilly/termilly/";
+    /// <summary>The invitation to Termilly's Discord.</summary>
+    public const string DiscordUrl = "https://discord.gg/5pqWUdMCeN";
     /// <summary>The environment variable that puts the data folder elsewhere (test runs, test installs).</summary>
     public const string DataDirVariable = "TERMILLY_DATA_DIR";
 }

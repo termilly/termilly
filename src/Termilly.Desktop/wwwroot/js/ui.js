@@ -332,6 +332,8 @@ export const ICONS = {
   action: '<svg viewBox="0 0 16 16"><path d="M9 1.5l-6 8h4.5l-1 5 6.5-8H8.5z"/></svg>',
   // An open book: the docs.
   book: '<svg viewBox="0 0 16 16"><path d="M8.5 4.5v9M8.5 4.5c-1-1-2.5-1.5-6-1.5v9c3.5 0 5 .5 6 1.5 1-1 2.5-1.5 6-1.5v-9c-3.5 0-5 .5-6 1.5z"/></svg>',
+  // A speech bubble: where people talk (Discord).
+  chat: '<svg viewBox="0 0 16 16"><path d="M2.5 3.5h11v8h-6l-3 2.5v-2.5h-2z"/></svg>',
   // An arrow down onto a line: a new version to fetch.
   update: '<svg viewBox="0 0 16 16"><path d="M8.5 2.5v8M5.5 7.5l3 3 3-3M3.5 13.5h10"/></svg>',
   // GitHub's mark, from Octicons (github.com/primer/octicons, MIT; THIRD-PARTY-NOTICES.md has its notice).

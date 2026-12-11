@@ -1106,6 +1106,7 @@ export const PRODUCT = Object.freeze({
   docsUrl: 'https://termilly.com/docs/',
   changelogUrl: 'https://termilly.com/changelog/',
   repositoryUrl: 'https://github.com/termilly/termilly/',
+  discordUrl: 'https://discord.gg/5pqWUdMCeN',
   dataDirVariable: 'TERMILLY_DATA_DIR',
 });
 
