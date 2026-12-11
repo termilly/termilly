@@ -116,17 +116,17 @@ const PIXEL = Object.freeze({ full: '#', half: '+' });
 /** How strong a half-strength pixel is. */
 const HALF_TONE = 0.5;
 
+/** One 1px square per `pixel` character in a picture's rows, as a path. */
+const pixelsPath = (/** @type {string[]} */ rows, /** @type {string} */ pixel) =>
+  rows.map((row, y) => [...row].map((p, x) => (p === pixel ? `M${x} ${y}h1v1h-1z` : '')).join('')).join('');
+
 /**
  * A picture of whole pixels, as an SVG at its own size, which keeps it sharp.
  * @param {string[]} rows
  */
 function pixelPicture(rows) {
-  let full = '';
-  let half = '';
-  rows.forEach((row, y) => [...row].forEach((p, x) => {
-    if (p === PIXEL.full) full += `M${x} ${y}h1v1h-1z`;
-    else if (p === PIXEL.half) half += `M${x} ${y}h1v1h-1z`;
-  }));
+  const full = pixelsPath(rows, PIXEL.full);
+  const half = pixelsPath(rows, PIXEL.half);
   const [w, h] = [rows[0].length, rows.length];
   const halfPath = half ? `<path fill="currentColor" fill-opacity="${HALF_TONE}" stroke="none" d="${half}"/>` : '';
   return `<svg class="badge-mark" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" shape-rendering="crispEdges"><path fill="currentColor" stroke="none" d="${full}"/>${halfPath}</svg>`;
@@ -161,8 +161,9 @@ const VECTOR_PX = Object.freeze({ small: 14, large: 18 });
 const vectorPicture = (vector, px) => `<svg class="badge-mark" viewBox="${vector.viewBox}" width="${px}" height="${px}">`
   + `<path fill="currentColor" fill-rule="evenodd" stroke="none" d="${vector.path}"/></svg>`;
 
-/** The key on an agent's badge when the agent runs at the other end of an SSH connection: a 13 by 9 tag, pixel by pixel. */
-const OVER_SSH_MARK = '<span class="badge-corner"><svg viewBox="0 0 13 9" shape-rendering="crispEdges"><rect x="2" y="2" width="1" height="1"/><rect x="3" y="2" width="1" height="1"/><rect x="4" y="2" width="1" height="1"/><rect x="5" y="2" width="1" height="1"/><rect x="2" y="3" width="1" height="1"/><rect x="5" y="3" width="1" height="1"/><rect x="6" y="3" width="1" height="1"/><rect x="7" y="3" width="1" height="1"/><rect x="8" y="3" width="1" height="1"/><rect x="9" y="3" width="1" height="1"/><rect x="10" y="3" width="1" height="1"/><rect x="2" y="4" width="1" height="1"/><rect x="5" y="4" width="1" height="1"/><rect x="7" y="4" width="1" height="1"/><rect x="9" y="4" width="1" height="1"/><rect x="2" y="5" width="1" height="1"/><rect x="3" y="5" width="1" height="1"/><rect x="4" y="5" width="1" height="1"/><rect x="5" y="5" width="1" height="1"/></svg></span>';
+/** SSH's letters on an agent's badge when the agent runs at the other end of an SSH connection: a 13 by 9 tag, pixel by pixel. */
+const OVER_SSH_ROWS = ['.............', '.............', '.###.###.#.#.', '.#...#...#.#.', '.###.###.###.', '...#...#.#.#.', '.###.###.#.#.', '.............', '.............'];
+const OVER_SSH_MARK = `<span class="badge-corner"><svg viewBox="0 0 ${OVER_SSH_ROWS[0].length} ${OVER_SSH_ROWS.length}" shape-rendering="crispEdges"><path d="${pixelsPath(OVER_SSH_ROWS, PIXEL.full)}"/></svg></span>`;
 
 /**
  * A terminal's badge: its shell's, or the agent's while one runs in it, whatever terminal it started in (back to the

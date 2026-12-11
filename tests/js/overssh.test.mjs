@@ -1,4 +1,4 @@
-// An agent's badge in a terminal: a key on its corner when the agent runs at the other end of an SSH connection.
+// An agent's badge in a terminal: SSH's letters on its corner when the agent runs at the other end of an SSH connection.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import './domstub.mjs';
@@ -14,10 +14,13 @@ const CLAUDE = { source: 'hooks', kind: 'claude' };
 const terminal = (profile, agent = null) => /** @type {any} */ ({ id: 't', profile, agent });
 const CORNER = 'class="badge-corner"';
 
-test('Claude over SSH shows Claude with the key on its corner', () => {
+test('Claude over SSH shows Claude with SSH\'s letters on its corner', () => {
   const html = tabBadgeHtml(terminal('ssh:optiplex', CLAUDE));
   assert.match(html, /data-icon="claude"/);
   assert.ok(html.includes(CORNER));
+  const corner = html.slice(html.indexOf(CORNER));
+  assert.match(corner, /viewBox="0 0 13 9"/);
+  assert.equal(corner.split('h1v1h-1z').length - 1, 33, 'S, S and H at 3 by 5, 11 pixels each');
   assert.ok(html.includes('title="Claude Code is running over SSH"'));
 });
 
