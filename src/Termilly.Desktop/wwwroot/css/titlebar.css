@@ -29,7 +29,15 @@
   pointer-events: none;
 }
 
-.logo { width: 20px; height: 20px; }
+/* The mark takes the name's colour, so it follows the theme. */
+.logo {
+  width: 20px;
+  height: 20px;
+  flex: none;
+  background-color: currentColor;
+  -webkit-mask: url(../assets/logo-20.svg) no-repeat;
+  mask: url(../assets/logo-20.svg) no-repeat;
+}
 /* The version follows the name as a word would: closer than the logo’s gap (5px, not 9px). */
 .brand-version { margin-left: -4px; }
 
