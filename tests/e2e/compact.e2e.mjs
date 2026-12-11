@@ -619,7 +619,7 @@ test('for Claude the box has a permission mode button: the mode its status line 
   assert.deepEqual(button, { hidden: false, title: 'Permissions: Accept edits', icon: true, first: true, gaps: [2, 2, 2, 2] });
   await app.click('[data-cv-tool="mode"]');
   await app.waitFor('.context-menu .menu-row');
-  const rows = await app.eval(t => Array.from(t.$$('.context-menu .menu-row')).map(r => ({ label: r.querySelector('.menu-label').textContent.trim(), icon: !!r.querySelector('svg'), picked: r.classList.contains('picked') })));
+  const rows = await app.eval(t => Array.from(t.$$('.context-menu .menu-row')).map(r => ({ label: r.querySelector('.menu-label').textContent.trim(), icon: !!r.querySelector('svg'), picked: r.getAttribute('aria-checked') === 'true' })));
   assert.deepEqual(rows, [
     { label: 'Ask for approval', icon: true, picked: false }, { label: 'Accept edits', icon: true, picked: true },
     { label: 'Approve for me', icon: true, picked: false }, { label: 'Full access', icon: true, picked: false },
