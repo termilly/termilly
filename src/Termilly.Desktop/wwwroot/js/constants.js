@@ -1104,6 +1104,8 @@ export const CLIP_FORM = Object.freeze({
 export const PRODUCT = Object.freeze({
   name: 'Termilly',
   docsUrl: 'https://termilly.com/docs/',
+  changelogUrl: 'https://termilly.com/changelog/',
+  repositoryUrl: 'https://github.com/termilly/termilly/',
   dataDirVariable: 'TERMILLY_DATA_DIR',
 });
 

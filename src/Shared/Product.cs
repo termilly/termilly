@@ -6,6 +6,10 @@ internal static class Product
     public const string Name = "Termilly";
     /// <summary>The docs on the website; a section is its #id (Settings’ help button opens one).</summary>
     public const string DocsUrl = "https://termilly.com/docs/";
+    /// <summary>What changed in each version, on the website; a version is its #v1.2.3.</summary>
+    public const string ChangelogUrl = "https://termilly.com/changelog/";
+    /// <summary>The source, on GitHub.</summary>
+    public const string RepositoryUrl = "https://github.com/termilly/termilly/";
     /// <summary>The environment variable that puts the data folder elsewhere (test runs, test installs).</summary>
     public const string DataDirVariable = "TERMILLY_DATA_DIR";
 }

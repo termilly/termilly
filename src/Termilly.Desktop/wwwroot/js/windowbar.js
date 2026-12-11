@@ -1,10 +1,10 @@
 // @ts-check
 // The window's status bar, under everything (Settings › Terminal › Status bar): what every terminal's bar used to
-// repeat, said once. Termilly's version, how many agents work and wait for you, each agent's plan limits (the account
+// repeat, said once. Termilly's logo (a menu: Settings, the website's pages, the update check), its version, how many agents work and wait for you, each agent's plan limits (the account
 // signed in on this PC), and on the right the repository and branch of the workspace on screen, which opens the branch
 // picker. A terminal's own bar (statusbar.js) keeps what is its own.
 
-import { state, on, runningAgent, wsById, isRemote, EVENTS } from './store.js';
+import { state, on, emit, runningAgent, wsById, isRemote, EVENTS } from './store.js';
 import { planItemsHtml, sessionShown, openUsage } from './claudeusage.js';
 import { planLimits } from './plan.js';
 import { workspaceRepo } from './gitstatus.js';
@@ -12,12 +12,39 @@ import { openBranchPicker } from './branchpicker.js';
 import { repoHtml, BRANCH_ITEM } from './statusgit.js';
 import { agentCounts } from './statusplace.js';
 import { agentKind } from './agentkinds.js';
-import { onUpdateStatus, updateStatus } from './update.js';
-import { escapeHtml } from './ui.js';
-import { byId, setHtmlIfChanged, targetOf } from './dom.js';
+import { onUpdateStatus, updateStatus, checkForUpdates, titlebarLogo } from './update.js';
+import { APP_MENU, APP_COMMAND } from './appmenurules.js';
+import { showMenu } from './popups.js';
+import { send } from './host.js';
+import { PAGE } from './protocol.js';
+import { escapeHtml, ICONS } from './ui.js';
+import { byId, setHtmlIfChanged, targetOf, SIDE } from './dom.js';
 import { AGENT_KIND } from './constants.js';
 
 const bar = byId('window-statusbar');
+
+/** What the logo's button is called (data-sb), for the click that opens Termilly's menu. */
+const APP_ITEM = 'app';
+
+/** The title bar's logo, the same drawing, at the bar's size (statusbar.css). */
+const logo = /** @type {Element} */ (titlebarLogo().cloneNode(true));
+logo.classList.add('sb-logo');
+const APP_BUTTON = `<button class="sb-item sb-app" data-sb="${APP_ITEM}" title="Termilly" >${logo.outerHTML}</button>`;
+
+/** What a row of the menu does in the app. @type {Record<string, () => void>} */
+const APP_RUNS = {
+  [APP_COMMAND.settings]: () => emit(EVENTS.openSettings),
+  [APP_COMMAND.update]: checkForUpdates,
+};
+
+/** @param {HTMLElement} anchor the logo's button */
+function openAppMenu(anchor) {
+  showMenu(APP_MENU.map(row => ({
+    label: row.label,
+    icon: /** @type {Record<string, string>} */ (ICONS)[row.icon],
+    action: row.command ? APP_RUNS[row.command] : () => send(PAGE.openUrl, { url: row.url }),
+  })), anchor, { side: SIDE.above });
+}
 
 /** The agents whose plan limits the bar shows, in this order. */
 const LIMIT_AGENTS = [AGENT_KIND.claude, AGENT_KIND.codex];
@@ -53,7 +80,7 @@ function update() {
   if (bar.hidden) return;
   const version = updateStatus.current;
   const repo = shownRepo();
-  setHtmlIfChanged(bar, (version ? `<span class="sb-item sb-version" title="${escapeHtml(`Termilly ${version}`)}">${escapeHtml(version)}</span>` : '')
+  setHtmlIfChanged(bar, APP_BUTTON + (version ? `<span class="sb-item sb-version" title="${escapeHtml(`Termilly ${version}`)}">${escapeHtml(version)}</span>` : '')
     + countsHtml() + LIMIT_AGENTS.map(limitsHtml).join('')
     + `<span class="sb-fill"></span>${repo ? repoHtml(repo) : ''}`);
 }
@@ -61,6 +88,7 @@ function update() {
 bar.addEventListener('click', e => {
   const item = /** @type {HTMLElement | null} */ (targetOf(e).closest('[data-sb]'));
   if (!item) return;
+  if (item.dataset.sb === APP_ITEM) return void openAppMenu(item);
   if (item.dataset.sb === BRANCH_ITEM) return void openBranchPicker(null, item, shownRepo());
   const kind = /** @type {HTMLElement | null} */ (item.closest('[data-kind]'))?.dataset.kind;
   // The details of a terminal on the same account as the bar's figures, so the two agree.

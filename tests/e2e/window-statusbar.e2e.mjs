@@ -1,4 +1,4 @@
-// The window's status bar: Termilly's version first (and no longer in the title bar), and a shell's own bar only when
+// The window's status bar: Termilly's logo (a menu) and version first (the version no longer in the title bar), and a shell's own bar only when
 // it has something of its own to say: that it left the workspace's folder, with the way back.
 // Run with: npm run e2e (on Linux, under Xvfb).
 // Covers: js/windowbar.js js/statusbar.js js/statusplace.js js/statusgit.js js/update.js
@@ -10,6 +10,9 @@ import { until } from './gitsteps.mjs';
 const WINDOW_BAR = '#window-statusbar';
 const TERMINAL_BAR = '.pane .pane-statusbar';
 const OUTSIDE = `${TERMINAL_BAR} .sb-outside`;
+/** The bar's height, as every status bar's, and the logo's in it. */
+const BAR_HEIGHT = 23;
+const LOGO_SIZE = 14;
 /** A folder that is surely not the workspace's. */
 const ELSEWHERE = '/tmp';
 
@@ -58,11 +61,30 @@ before(async () => {
 
 after(async () => { await app?.stop({ failed }); });
 
-step('the window’s bar starts with the version, which the title bar no longer has', async () => {
-  const first = await until(() => app.eval((t, s) => t.$(`${s} > .sb-item`)?.textContent, WINDOW_BAR), 'the bar’s first item');
-  assert.match(first, /^\d+\.\d+/);
-  assert.equal(await app.eval((t, s) => t.$(`${s} > .sb-item`).classList.contains('sb-version'), WINDOW_BAR), true);
+step('the window’s bar starts with the logo, then the version, which the title bar no longer has', async () => {
+  const version = await until(() => app.eval((t, s) => t.$(`${s} > .sb-app + .sb-version`)?.textContent, WINDOW_BAR), 'the version after the logo');
+  assert.match(version, /^\d+\.\d+/);
+  assert.equal(await app.eval((t, s) => t.$(`${s} > .sb-item`).classList.contains('sb-app'), WINDOW_BAR), true);
   assert.equal(await app.eval(t => !!t.$('#titlebar #app-version, #titlebar .brand-version')), false);
+});
+
+step('the logo fits the bar, whose height stays, and opens Termilly’s menu', async () => {
+  const sizes = await app.eval((t, s) => {
+    const box = (/** @type {string} */ q) => t.$(q).getBoundingClientRect();
+    return { bar: box(s).height, logo: box(`${s} .sb-logo`).height, inside: box(`${s} .sb-logo`).top > box(s).top && box(`${s} .sb-logo`).bottom < box(s).bottom };
+  }, WINDOW_BAR);
+  assert.deepEqual(sizes, { bar: BAR_HEIGHT, logo: LOGO_SIZE, inside: true });
+  await app.eval((t, s) => t.$(`${s} .sb-app`).click(), WINDOW_BAR);
+  const rows = await until(async () => {
+    const labels = await app.eval(t => [...t.$('.context-menu .menu-row .menu-label')].map(e => e.textContent));
+    return labels.length ? labels : null;
+  }, 'Termilly’s menu');
+  assert.deepEqual(rows, ['Settings', 'Open an issue', 'Docs', 'Changelog', 'GitHub', 'Check for an update']);
+  assert.equal(await app.eval(t => [...t.$('.context-menu .menu-row')].every(r => !!r.querySelector('svg'))), true);
+  await app.screenshot('app-menu');
+  await app.eval(t => t.$('.context-menu .menu-row').click());
+  await app.waitFor('#settings-layer .settings');
+  await app.eval(async t => (await t.import('settings.js')).toggleSettings());
 });
 
 step('a shell in the workspace’s folder has no bar of its own', async () => {

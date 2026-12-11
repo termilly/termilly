@@ -41,9 +41,12 @@ const chip = document.createElement('button');
 chip.className = CHIP;
 chip.id = CHIP;
 chip.hidden = true;
+/** The title bar's logo: the drawing the window's status bar shows too (windowbar.js). */
+export const titlebarLogo = () => find(byId('titlebar'), '.logo');
+
 // Right after the logo, with the brand row’s gap (9px) between them. The running version is on the window's status
 // bar (windowbar.js).
-find(byId('titlebar'), '.logo').after(chip);
+titlebarLogo().after(chip);
 
 /** The notice's icon: an arrow down into a tray. */
 const ICON = '<svg viewBox="0 0 16 16"><path d="M8 2.5v8M4.5 7L8 10.5 11.5 7M3 13.5h10"/></svg>';
