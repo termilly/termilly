@@ -7,6 +7,7 @@ import { TEAM_ACTION, RUN_STATE, START_CHECK } from './constants.js';
 import { asksOf } from './teamstate.js';
 import { iconHtml, runPlaceHtml, TEAM_ICON } from './teamviews.js';
 import { autoAcceptHtml } from './teamaccept.js';
+import { allowEverythingHtml } from './teamallow.js';
 import { RUN_VIEW, viewOf, viewBeforeStart } from './teamrunview.js';
 import { waitingText } from './teamlimits.js';
 
@@ -40,7 +41,7 @@ function statusHtml(run, live) {
 }
 
 /**
- * What you can do with the run from its bar: what waits on you, Auto accept, Pause or Go on, Abort, Close for now or Resume.
+ * What you can do with the run from its bar: what waits on you, Auto accept, Allow everything, Pause or Go on, Abort, Close for now or Resume.
  * @param {import('./teamstate.js').TeamRun} run
  * @param {boolean} away the page is in a window of its own
  * @param {boolean} live
@@ -57,7 +58,7 @@ function actionsHtml(run, away, live) {
   const chip = waiting && !away ? `<button class="tm-chip-needs" data-tm="${PAGE_ACT.needs}" title="Answer in the notification center">${iconHtml(ICONS.bell)}${waiting} need${waiting === 1 ? 's' : ''} you</button>` : '';
   const own = away ? '' : `<button class="pane-btn" data-tm="${PAGE_ACT.ownWindow}" title="Move to its own window">${ICONS.detach}</button>`;
   const auto = autoAcceptHtml(run, { label: 'Auto accept', cls: 'tm-bar-auto', act: action => `data-tm="${action}"` });
-  return `<span class="files-tools tm-head-tools">${chip}${auto}${pause}${abort}${close}${own}</span>`;
+  return `<span class="files-tools tm-head-tools">${chip}${auto}${allowEverythingHtml(run)}${pause}${abort}${close}${own}</span>`;
 }
 
 /**

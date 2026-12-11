@@ -12,6 +12,7 @@ import { questionsForPhone, answerQuestion, clearQuestions } from './questions.j
 import { AGENT_STATE } from './constants.js';
 import { answerAgent, awaitsPermission, alwaysKey, NOT_ANSWERED } from './agentanswer.js';
 import { offersAllowAll } from './allowallbutton.js';
+import { memberOffersAllowAll, allowRunFromMember } from './teamallow.js';
 import { debounce } from './util.js';
 import { isProduction } from './environments.js';
 import { screenOf } from './termscreen.js';
@@ -55,7 +56,7 @@ export function waitingFor(tab) {
     : a.state === AGENT_STATE.attention ? WAITING.attention
     : a.state === AGENT_STATE.error ? WAITING.error : null;
   return kind && { kind, tool: a.tool ?? null, target: a.target ?? null, text: entryDetail(tab), at: a.at,
-    always: kind === WAITING.permission && !!alwaysKey(tab), allowAll: offersAllowAll(tab) };
+    always: kind === WAITING.permission && !!alwaysKey(tab), allowAll: offersAllowAll(tab) || memberOffersAllowAll(tab) };
 }
 
 /** The phone's "Allow all from now on" (Features/Phone.cs Choices): the terminal's flag, not a key. */
@@ -63,15 +64,17 @@ const ALLOW_ALL = 'allowAll';
 
 /**
  * A phone's answer to an agent. "Allow all from now on" turns the terminal's flag on, as its button on the PC does
- * (js/alloweverything.js), which answers the prompt Yes now; the rest are typed (js/agentanswer.js).
+ * (js/alloweverything.js), which answers the prompt Yes now; the rest are typed (js/agentanswer.js). A team member's
+ * turns on its whole run without the PC's question, which nobody at the phone would see: the button says what it does.
  * @param {{ pane?: string, choice?: string, text?: string }} args
  */
 async function answerFromPhone(args) {
   if (args.choice !== ALLOW_ALL) return answerAgent(args);
   const tab = state.tabs.get(args.pane ?? '');
   if (!tab || tab.exited) throw new Error(NOT_ANSWERED.gone);
-  if (!offersAllowAll(tab)) throw new Error(NOT_ANSWERED.noLongerAsks);
-  emit(EVENTS.allowAll, tab);
+  if (memberOffersAllowAll(tab)) await allowRunFromMember(tab, { ask: false });
+  else if (offersAllowAll(tab)) emit(EVENTS.allowAll, tab);
+  else throw new Error(NOT_ANSWERED.noLongerAsks);
   return { answered: ALLOW_ALL };
 }
 

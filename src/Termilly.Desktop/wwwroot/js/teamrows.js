@@ -17,6 +17,7 @@ import { showsLine, fileLine } from './agentline.js';
 import { memberDoing } from './teamrun.js';
 import { runDoneHtml, runMembersHtml } from './teamrundone.js';
 import { memberTab, showMember } from './teamterminals.js';
+import { runLockHtml } from './teamallow.js';
 import { countCircleHtml, COUNT_KIND } from './countcircles.js';
 import { limitClockHtml, waitingText, waitsText } from './teamlimits.js';
 import { draftName, draftWorkspace, discardDraft } from './teamstartform.js';
@@ -108,7 +109,7 @@ function runRowHtml(run) {
   const members = open ? runMembersHtml(run, started.map(m => memberRowHtml(run, m)).join('')) : '';
   return `<div class="tab-row run-row${shown ? ' focused' : ''}${open ? ' open' : ''}${asks ? ' asks' : ''}" data-run="${id}" role="button" tabindex="-1" title="${escapeHtml(`${run.name}: ${run.team.name}, in ${run.folder}`)}">
       <button class="ws-chev run-chev" data-run-fold="${id}" title="${open ? 'Hide its members' : 'Show its members'}" tabindex="-1">${CHEVRON}</button>
-      ${runIconHtml(run, asks)}<span class="name">${escapeHtml(run.name)}</span><span class="chips">${runProgressHtml(run)}${runDoneHtml(run)}</span></div>
+      ${runIconHtml(run, asks)}<span class="name">${escapeHtml(run.name)}</span>${runLockHtml(run)}<span class="chips">${runProgressHtml(run)}${runDoneHtml(run)}</span></div>
     ${members ? `<div class="run-members">${members}</div>` : ''}`;
 }
 
