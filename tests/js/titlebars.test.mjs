@@ -89,3 +89,14 @@ test('the small To do marks keep the line drawing', async () => {
   assert.match(read('js/sidebar.js'), /ICONS\.todoSmall/);
   assert.ok(!ICONS.agentFont.includes('px-icon'), 'the 13px font tab too');
 });
+
+test('the window\'s own Close and the Settings close are the title bars\' close, and the window\'s buttons are whole pixels', async () => {
+  await import('./domstub.mjs');
+  const { CLOSE_ICON } = await import(new URL('js/windows.js', root).href);
+  const html = read('index.html');
+  assert.equal(html.split(CLOSE_ICON).length - 1, 2, 'the window and Settings');
+  const controls = html.slice(html.indexOf('data-window="minimize"'), html.indexOf('data-window="close"'));
+  assert.equal((controls.match(/class="px-icon/g) ?? []).length, 3, 'Minimize, Maximize, Restore');
+  assert.doesNotMatch(controls, /\d\.\d/);
+  assert.match(read('css/inbox.css'), /\.window-controls svg\.px-icon \{ width: 16px; height: 16px; \}/);
+});

@@ -244,6 +244,8 @@
 .inbox-foot kbd { font-size: 10px; }
 
 .window-controls svg { width: 12px; height: 12px; stroke-width: 1.3; }
+/* Minimize, Maximize and Close are whole-pixel icons (js/pixelicon.js), kept at the 16px they were drawn for. */
+.window-controls svg.px-icon { width: 16px; height: 16px; }
 .window-controls button.close:hover { background: var(--danger); color: #ffffff; }
 
 .icon-restore { display: none; }
