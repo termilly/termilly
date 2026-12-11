@@ -113,6 +113,10 @@ interface InterfaceSettings {
   tabMark: string;
   /** The Files panel's icons in colour or grey (). */
   fileIcons: string;
+  /** The title bar logo's theme colours (). */
+  logoColors: string;
+  /** How much of the logo's square its letters fill (). */
+  logoLetters: string;
   /** Each workspace's colour dot: in the sidebar (Normal) and on the dock's workspace button (Minimal). */
   workspaceDots: boolean;
   /** Workspaces' names in the sidebar are in their own colours. */

@@ -1,17 +1,17 @@
 // @ts-check
 // Settings › Appearance › Layout: Normal or Minimal, terminal names in Minimal, how workspaces look in the sidebar and dock,
-// the Files panel's icons, how menus mark the chosen item, and on Linux the windowing system.
+// the title bar logo (a trial), the Files panel's icons, how menus mark the chosen item, and on Linux the windowing system.
 
 import { sys, SYSTEM_NAME } from '../host.js';
 import { ICONS } from '../ui.js';
-import { row, toggle, group } from './controls.js';
+import { row, toggle, group, seg } from './controls.js';
 import { pictureChoice } from './appearancepictures.js';
 import { SECTION } from './page.js';
 import { SETTING_VALUES } from '../constants.js';
 import { LAYOUT_SETTING } from '../panebar.js';
 
 /** The choices of the settings used here (C#'s SettingValues). */
-const { layout, paneNames, menuPick, tabMark, minimalButtons, fileIcons, sidebarMark, workspaceMark } = SETTING_VALUES;
+const { layout, paneNames, menuPick, tabMark, minimalButtons, fileIcons, sidebarMark, workspaceMark, logoColors, logoLetters } = SETTING_VALUES;
 
 /** Linux, not macOS (the same build, and the same page's 'linux'). */
 const onLinux = sys.name === SYSTEM_NAME.linux && !/Mac/.test(navigator.platform);
@@ -30,6 +30,13 @@ const LAYOUT = {
       pictureChoice('interface.paneNames', [[paneNames.line, 'Line'], [paneNames.hover, 'On hover']]), { stack: true, keywords: 'header name bar hover line minimal' })
     + row('Tabbed terminals', 'How terminals in tabs mark the one on screen.',
       pictureChoice('interface.tabMark', [[tabMark.line, 'Line'], [tabMark.outline, 'Outline'], [tabMark.joined, 'Joined'], [tabMark.soft, 'Soft']]), { stack: true, keywords: 'tab tabs shown active selected accent line outline border joined soft' }))
+    // A trial: once a pair of colours and a letter size are picked, these go.
+    + group('Title bar logo',
+      row('Colours', 'The square, then the letters, in the theme’s colours.',
+        seg('interface.logoColors', [[logoColors.accent, 'Accent'], [logoColors.text, 'Text'], [logoColors.muted, 'Muted'],
+          [logoColors.raisedAccent, 'Accent letters'], [logoColors.raisedText, 'Text letters']]), { keywords: 'logo title bar icon colour color square letters accent' })
+      + row('Letters', 'How much of the square they fill.',
+        seg('interface.logoLetters', [[logoLetters.tight, 'Tight'], [logoLetters.roomy, 'Roomy']]), { keywords: 'logo title bar icon letters size tight roomy' }))
     + group('Workspaces',
       row('Colour dots', 'Each workspace’s colour, in the sidebar, menus and dock.', toggle('interface.workspaceDots'), { keywords: 'workspace color colour dot square sidebar dock minimal' })
       + row('Colour names', 'Each workspace’s name in its colour, in the sidebar.', toggle('interface.workspaceNameColors'), { keywords: 'workspace color colour name text sidebar' })
