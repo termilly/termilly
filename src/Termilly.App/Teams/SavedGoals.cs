@@ -8,9 +8,10 @@ namespace Termilly.Desktop.Teams;
 /// <param name="Files">Paths of the Markdown files picked.</param>
 /// <param name="Tasks">Ids of the To do tasks picked.</param>
 /// <param name="Issues">The GitHub issues picked, as owner/repo#number.</param>
+/// <param name="AllowEverything">The start page's Allow everything; off in a goal saved before there was one.</param>
 internal sealed record SavedGoal(
     string Id, string Name, string Goal = "", IReadOnlyList<string> Files = null!, IReadOnlyList<string> Tasks = null!, IReadOnlyList<string> Issues = null!,
-    string TeamId = "", string Folder = "", string Branch = "", string Check = "")
+    string TeamId = "", string Folder = "", string Branch = "", string Check = "", bool AllowEverything = false)
 {
     /// <summary>The same goal with the lists a partial file left out as empty ones.</summary>
     public SavedGoal Whole() => this with { Files = Files ?? [], Tasks = Tasks ?? [], Issues = Issues ?? [] };

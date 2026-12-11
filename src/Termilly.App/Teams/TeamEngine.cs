@@ -9,9 +9,11 @@ namespace Termilly.Desktop.Teams;
 /// <param name="Workspace">The workspace it was started in.</param>
 /// <param name="Also">The other To do tasks picked for it, besides the one its plan shows in.</param>
 /// <param name="Files">Markdown files whose text is added to the goal when the run starts.</param>
+/// <param name="AllowEverything">Members run every command without asking from the start.</param>
 internal sealed record RunStart(
     string TeamId, string Goal, string Folder, string BaseBranch, string Check, bool Show, RunTodo? Todo, bool AskPlan = false,
-    string? Workspace = null, IReadOnlyList<string>? Also = null, string Title = "", IReadOnlyList<string?>? Files = null, string Caption = "")
+    string? Workspace = null, IReadOnlyList<string>? Also = null, string Title = "", IReadOnlyList<string?>? Files = null, string Caption = "",
+    bool AllowEverything = false)
 {
     /// <summary>Every To do task the run takes: the one its plan shows in, then the others.</summary>
     public IReadOnlyList<string> TodoTasks => [.. Todo is { } home ? new[] { home.Task } : [], .. Also ?? []];
@@ -95,7 +97,7 @@ internal sealed partial class TeamEngine(
             Id = id, TeamId = team.Id, Team = team, Goal = TeamGoal.WithFiles(start.Goal, start.Folder, start.Files ?? [], files), Asked = start.Files is { Count: > 0 } ? start.Goal.Trim() : "", Files = TeamGoal.Paths(start.Files), Title = start.Title.Trim(), Name = name, Folder = start.Folder, BaseBranch = baseBranch,
             TeamBranch = teamBranch, Check = start.Check.Trim(), ShowTerminals = start.Show, Todo = start.Todo, Started = clock.GetUtcNow(),
             AlsoTodo = [.. start.Also ?? []], Workspace = start.Workspace, StartCheck = start.Check.Trim().Length > 0 ? new RunStartCheck() : null,
-            Members = MembersOf(team, start.Show),
+            Members = MembersOf(team, start.Show), AllowEverything = start.AllowEverything,
         };
         run.LandingFolder = git.StartTeamBranch(start.Folder, teamBranch, baseBranch);
         lock (_lock)
