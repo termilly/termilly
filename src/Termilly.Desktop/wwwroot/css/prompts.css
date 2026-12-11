@@ -12,22 +12,22 @@
 .prompts-reader[hidden] { display: none; }
 .prompts-reader-head { display: flex; align-items: center; gap: 8px; padding: 0 10px 8px; }
 .prompts-reader-what { flex: 1; min-width: 0; color: var(--muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.prompts-reader-text { max-height: min(480px, 65vh); overflow: auto; margin: 0 10px 10px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--text); font-size: 12.5px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; outline: none; }
+.prompts-reader-text { max-height: min(480px, 65vh); overflow: auto; margin: 0 10px 10px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; corner-shape: var(--corner-surface); background: var(--surface); color: var(--text); font-size: 12.5px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; outline: none; }
 .prompts-reader-text:focus-visible { border-color: var(--accent); }
 .prompts-reader-foot:empty { display: none; }
 /* A step: its time, its dot (a reply's is plain; a tool's is green, red when it failed), its text and Copy. */
-.step-row { display: grid; align-self: stretch; grid-template-columns: auto 8px minmax(0, 1fr) 20px; align-items: start; gap: 8px; padding: 6px 6px 6px 8px; border-radius: 8px; cursor: pointer; outline: none; }
+.step-row { display: grid; align-self: stretch; grid-template-columns: auto 8px minmax(0, 1fr) 20px; align-items: start; gap: 8px; padding: 6px 6px 6px 8px; border-radius: 8px; corner-shape: var(--corner-surface); cursor: pointer; outline: none; }
 .step-row:hover, .step-row:focus { background: var(--hover); }
 .step-row:hover .prompt-copy { opacity: 1; }
 .step-row.gone { cursor: pointer; }
 .step-row.gone .step-text { color: var(--faint); }
-.step-mark { width: 7px; height: 7px; margin-top: 5px; border-radius: 50%; background: var(--text); }
+.step-mark { width: 7px; height: 7px; margin-top: 5px; border-radius: 50%; corner-shape: round; background: var(--text); }
 .step-row.step-is-tool .step-mark { background: var(--ok); }
 .step-row.step-is-tool.failed .step-mark { background: var(--danger); }
 .step-text { display: -webkit-box; overflow: hidden; color: var(--text); font-size: 12.5px; line-height: 1.45; white-space: pre-wrap; word-break: break-word; -webkit-box-orient: vertical; -webkit-line-clamp: 8; }
 .step-row.step-is-tool .step-text { color: var(--muted); font: 12px/1.45 var(--mono); -webkit-line-clamp: 2; }
 .step-tool { color: var(--text); font-weight: 600; }
-.step-last { display: inline-block; margin-right: 6px; padding: 0 6px; border-radius: 9px; background: var(--accent-fill); color: var(--text); font: 600 10.5px/16px var(--ui-font); vertical-align: 1px; }
+.step-last { display: inline-block; margin-right: 6px; padding: 0 6px; border-radius: 9px; corner-shape: var(--corner-surface); background: var(--accent-fill); color: var(--text); font: 600 10.5px/16px var(--ui-font); vertical-align: 1px; }
 /* Under a prompt: its steps, indented past the prompt's time. */
 .turn-steps { display: flex; flex-direction: column; margin: -2px 0 6px 34px; padding-left: 8px; border-left: 2px solid var(--border-strong); }
 .step-row.nested { grid-template-columns: 0 8px minmax(0, 1fr) 20px; padding-left: 4px; }

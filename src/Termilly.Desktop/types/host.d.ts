@@ -117,6 +117,8 @@ interface InterfaceSettings {
   logoColors: string;
   /** How much of the logo's square its letters fill (). */
   logoLetters: string;
+  /** The shape of the app's corners (). */
+  corners: string;
   /** Each workspace's colour dot: in the sidebar (Normal) and on the dock's workspace button (Minimal). */
   workspaceDots: boolean;
   /** Workspaces' names in the sidebar are in their own colours. */

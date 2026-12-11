@@ -238,6 +238,17 @@ public sealed class SettingsMigrationTests : IDisposable
     }
 
     [Theory]
+    [InlineData("""{ }""", SettingValues.Corners.Rounded)]
+    [InlineData("""{ "corners": "cut" }""", SettingValues.Corners.Cut)]
+    [InlineData("""{ "corners": "cut-surfaces" }""", SettingValues.Corners.CutSurfaces)]
+    [InlineData("""{ "corners": "cut-square" }""", SettingValues.Corners.CutSquare)]
+    [InlineData("""{ "corners": "wavy" }""", SettingValues.Corners.Rounded)]
+    public void Corners_keep_a_known_shape(string saved, string shape)
+    {
+        Assert.Equal(shape, new AppSettings().WithGroup("interface", JsonElement.Parse(saved)).Interface.Corners);
+    }
+
+    [Theory]
     [InlineData("""{ }""", SettingValues.NewTerminals.Split)]
     [InlineData("""{ "newTerminals": "tab" }""", SettingValues.NewTerminals.Tab)]
     [InlineData("""{ "newTerminals": "window" }""", SettingValues.NewTerminals.Split)]

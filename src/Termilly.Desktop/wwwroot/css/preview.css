@@ -10,7 +10,7 @@
   box-sizing: border-box;
   width: var(--size);
   height: var(--size);
-  border-radius: 50%;
+  border-radius: 50%; corner-shape: round;
 }
 .activity.mini { --size: 9px; }
 /* Working, no percentage: a rotating arc. */
@@ -28,7 +28,7 @@
 }
 .activity.error { --c: var(--danger); }
 /* A hibernated agent: a crescent moon. */
-.activity.hibernated { border-radius: 50%; box-shadow: inset -3px -1px 0 0 var(--muted); transform: rotate(-20deg); }
+.activity.hibernated { border-radius: 50%; corner-shape: round; box-shadow: inset -3px -1px 0 0 var(--muted); transform: rotate(-20deg); }
 .activity.paused { --c: var(--attention); }
 /* An agent waiting for the user: a pulsing amber dot with a ring around it. */
 .activity.needs {
@@ -161,7 +161,7 @@
   width: min(56vw, 900px);
   min-width: 320px;
   box-shadow: var(--shadow-pop);
-  border-radius: var(--radius);
+  border-radius: var(--radius); corner-shape: var(--corner-surface);
 }
 .preview-panel[hidden], .preview-float[hidden] { display: none; }
 .preview-panel .preview-pane { border-color: var(--border-strong); }
@@ -178,7 +178,7 @@
   min-height: 200px;
   overflow: hidden;
   resize: both;
-  border-radius: var(--radius);
+  border-radius: var(--radius); corner-shape: var(--corner-surface);
   box-shadow: var(--shadow-pop);
 }
 .preview-float .preview-pane { border-color: var(--accent-soft); }
@@ -193,7 +193,7 @@
 .changes-pop .inbox-list { max-height: min(420px, 60vh); }
 .change-row {
   display: grid; grid-template-columns: minmax(0, 1fr) auto auto 20px; align-items: center; gap: 8px;
-  padding: 6px 6px 6px 8px; border-radius: 8px; cursor: pointer; outline: none;
+  padding: 6px 6px 6px 8px; border-radius: 8px; corner-shape: var(--corner-surface); cursor: pointer; outline: none;
 }
 .change-row:hover, .change-row:focus-visible, .change-row:focus { background: var(--hover); }
 .change-text { display: flex; flex-direction: column; min-width: 0; }

@@ -42,7 +42,7 @@ body[data-layout="minimal"] :is(.mini-aside, .mini-needs):hover { background: va
    on the left). */
 body[data-layout="minimal"] .mini-needs:not([hidden])::after { content: ""; width: 1px; height: 16px; margin-left: 6px; background: var(--border-strong); }
 :root[data-os="mac"] body[data-layout="minimal"] .mini-needs::after { display: none; }
-.mini-needs-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--attention); }
+.mini-needs-dot { width: 7px; height: 7px; border-radius: 50%; corner-shape: round; background: var(--attention); }
 
 /* ---- Terminals: a 1px line between them, no frames ---- */
 
@@ -78,7 +78,7 @@ body[data-layout="minimal"][data-pane-names="hover"] .pane > .pane-header {
   height: 28px;
   padding: var(--name-line-pad);
   border: 1px solid var(--border-strong);
-  border-radius: 8px;
+  border-radius: 8px; corner-shape: var(--corner-surface);
   background: var(--raised);
   box-shadow: var(--shadow-pop);
   opacity: 0;
@@ -116,7 +116,7 @@ body[data-layout="minimal"][data-pane-names="hover"] .pane:not(.bar-near) > .pan
   gap: 2px;
   padding: 4px;
   border: 1px solid var(--border-strong);
-  border-radius: 12px;
+  border-radius: 12px; corner-shape: var(--corner-surface);
   background: var(--raised);
   box-shadow: var(--shadow-pop);
   transition: opacity 0.16s, transform 0.16s var(--ease);
@@ -149,7 +149,7 @@ body[data-layout="minimal"][data-pane-names="hover"] .pane:not(.bar-near) > .pan
   gap: 7px;
   height: 30px;
   padding: 0 8px 0 10px;
-  border-radius: 8px;
+  border-radius: 8px; corner-shape: var(--corner-surface);
   color: var(--text);
   font-size: 12.5px;
   white-space: nowrap;
@@ -165,7 +165,7 @@ body[data-layout="minimal"][data-pane-names="hover"] .pane:not(.bar-near) > .pan
 :root.no-ws-dots .dock:not([data-side="left"], [data-side="right"]) .dock-ws-dot { display: none; }
 :root.no-ws-dots .dock:is([data-side="left"], [data-side="right"]) .dock-ws-dot { background: var(--muted) !important; }
 /* Another workspace works (accent) or needs you (amber). */
-.dock-badge { position: absolute; top: 2px; right: 2px; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
+.dock-badge { position: absolute; top: 2px; right: 2px; width: 7px; height: 7px; border-radius: 50%; corner-shape: round; background: var(--accent); }
 .dock-badge[data-state="needs-input"] { background: var(--attention); }
 .dock-badge[hidden] { display: none; }
 

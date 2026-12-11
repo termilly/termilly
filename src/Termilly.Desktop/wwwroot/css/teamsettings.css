@@ -26,7 +26,7 @@
 
 /* Its sides go 8px out, so the words line up with the page and the rows' backgrounds have room around them. */
 .tm-mem-table { margin: 0 -8px; }
-.tm-mem-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr) minmax(0, 0.9fr) minmax(0, 1.45fr) minmax(0, 0.85fr) 24px; gap: 4px; align-items: center; min-height: 34px; border-radius: 8px; }
+.tm-mem-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr) minmax(0, 0.9fr) minmax(0, 1.45fr) minmax(0, 0.85fr) 24px; gap: 4px; align-items: center; min-height: 34px; border-radius: 8px; corner-shape: var(--corner-surface); }
 .tm-mem-row.head { min-height: 0; margin-bottom: 4px; color: var(--muted); font-size: 12px; }
 .tm-mem-row.head span, .tm-mem-table > :is(.tm-adds, .tm-hint) { padding: 0 8px; }
 .tm-mem-row:not(.head):hover { background: color-mix(in srgb, var(--hover) 55%, transparent); }
@@ -57,7 +57,7 @@
 
 /* Saved goals, under the team. */
 .tm-saved-list { display: flex; flex-direction: column; margin: 0 -8px; }
-.tm-saved { display: flex; align-items: center; gap: 8px; min-height: 34px; padding: 0 8px; border-radius: 8px; }
+.tm-saved { display: flex; align-items: center; gap: 8px; min-height: 34px; padding: 0 8px; border-radius: 8px; corner-shape: var(--corner-surface); }
 .tm-saved:hover { background: color-mix(in srgb, var(--hover) 55%, transparent); }
 .tm-saved-name { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .tm-saved-team { margin-right: auto; color: var(--muted); font-size: 12px; white-space: nowrap; }
@@ -69,5 +69,5 @@
    24px below, so nothing shows under the box. */
 .tm-save-bar { position: sticky; bottom: -24px; z-index: 1; margin: auto -16px -24px; padding: 0 8px 14px; background: var(--raised); }
 .tm-save-bar[hidden] { display: none; }
-.tm-save-bar > div { display: flex; gap: 8px; align-items: center; padding: 8px 8px 8px 14px; border-radius: 10px; background: var(--raised-2); box-shadow: 0 6px 20px rgb(0 0 0 / 0.18); }
+.tm-save-bar > div { display: flex; gap: 8px; align-items: center; padding: 8px 8px 8px 14px; border-radius: 10px; corner-shape: var(--corner-surface); background: var(--raised-2); box-shadow: 0 6px 20px rgb(0 0 0 / 0.18); }
 .tm-save-bar span { margin-right: auto; }

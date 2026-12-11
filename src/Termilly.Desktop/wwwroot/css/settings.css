@@ -8,7 +8,7 @@
   height: min(720px, calc(100vh - 80px));
   overflow: hidden;
   border: 1px solid var(--border-strong);
-  border-radius: 14px;
+  border-radius: 14px; corner-shape: var(--corner-surface);
   background: var(--raised);
   box-shadow: var(--shadow-modal);
   animation: pop-in 0.14s ease-out;
@@ -59,7 +59,7 @@
 .dialog.theme-manage { width: 380px; }
 /* Over .dialog-check's own margin (github.css, read after this file). */
 .theme-manage .tm-all { margin: 10px 0 6px 9px; color: var(--muted); }
-.tm-list { display: flex; flex-direction: column; max-height: min(320px, calc(100vh - 220px)); padding: 4px 8px; overflow-y: auto; border: 1px solid var(--border); border-radius: 8px; }
+.tm-list { display: flex; flex-direction: column; max-height: min(320px, calc(100vh - 220px)); padding: 4px 8px; overflow-y: auto; border: 1px solid var(--border); border-radius: 8px; corner-shape: var(--corner-surface); }
 .tm-search { width: 100%; margin-top: 12px; }
 .theme-manage .tm-row { margin: 0; padding: 2px 0; }
 .tm-row[hidden] { display: none; }
@@ -73,12 +73,12 @@
 .si-body { display: flex; gap: 18px; margin-top: 14px; }
 .si-pick { display: flex; flex: 1.1; flex-direction: column; gap: 10px; min-width: 0; }
 .si-show { flex: 1; min-width: 0; }
-.si-drop { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 16px; border: 1.5px dashed var(--border-strong); border-radius: 10px; text-align: center; }
+.si-drop { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 16px; border: 1.5px dashed var(--border-strong); border-radius: 10px; corner-shape: var(--corner-surface); text-align: center; }
 .si-drop .dialog-sub { margin: 0; }
 .si-buttons { display: flex; gap: 8px; }
 .si-collection { display: flex; flex-direction: column; gap: 8px; }
 .si-collection[hidden], .si-search[hidden] { display: none; }
-.si-list { display: flex; flex-direction: column; max-height: 220px; padding: 4px; overflow-y: auto; border: 1px solid var(--border); border-radius: 8px; }
+.si-list { display: flex; flex-direction: column; max-height: 220px; padding: 4px; overflow-y: auto; border: 1px solid var(--border); border-radius: 8px; corner-shape: var(--corner-surface); }
 .si-item { display: flex; align-items: center; gap: 2px; min-width: 0; }
 .si-tick { flex: none; margin: 0 4px; accent-color: var(--accent); }
 .si-all { margin: 0 0 -2px 5px; color: var(--muted); }
@@ -90,7 +90,7 @@
 .si-label { flex: none; }
 .si-place { overflow: hidden; color: var(--muted); font-size: 11.5px; text-overflow: ellipsis; white-space: nowrap; }
 .si-name { display: block; margin-bottom: 8px; font-size: 13px; }
-.si-term { padding: 10px 12px; border-radius: 8px; font: 12px/1.6 var(--mono); white-space: pre; }
+.si-term { padding: 10px 12px; border-radius: 8px; corner-shape: var(--corner-surface); font: 12px/1.6 var(--mono); white-space: pre; }
 .si-cursor { display: inline-block; width: 7px; height: 13px; vertical-align: -2px; }
 .si-swatches { display: grid; grid-template-columns: repeat(8, 1fr); gap: 3px; margin-top: 8px; }
 .si-swatches i { height: 14px; border-radius: 3px; }
@@ -132,14 +132,14 @@
 .set-status.ok { color: var(--ok); }
 code.path { color: var(--text); font-size: 11.5px; word-break: break-all; }
 .kbd-or { margin: 0 4px; color: var(--faint); font-size: 11px; }
-.set-body .font-list { max-height: 210px; border: 1px solid var(--border); border-radius: 8px; padding: 4px; }
+.set-body .font-list { max-height: 210px; border: 1px solid var(--border); border-radius: 8px; corner-shape: var(--corner-surface); padding: 4px; }
 
-.secure-card { display: flex; gap: 14px; margin: 14px 0 6px; padding: 14px 16px; border: 1px solid color-mix(in srgb, var(--ok) 35%, transparent); border-radius: 10px; background: color-mix(in srgb, var(--ok) 8%, transparent); }
-.secure-icon { display: grid; flex: none; place-items: center; width: 32px; height: 32px; border-radius: 9px; background: color-mix(in srgb, var(--ok) 16%, transparent); color: var(--ok); }
+.secure-card { display: flex; gap: 14px; margin: 14px 0 6px; padding: 14px 16px; border: 1px solid color-mix(in srgb, var(--ok) 35%, transparent); border-radius: 10px; corner-shape: var(--corner-surface); background: color-mix(in srgb, var(--ok) 8%, transparent); }
+.secure-icon { display: grid; flex: none; place-items: center; width: 32px; height: 32px; border-radius: 9px; corner-shape: var(--corner-surface); background: color-mix(in srgb, var(--ok) 16%, transparent); color: var(--ok); }
 .secure-icon svg { width: 16px; height: 16px; stroke-width: 1.6; }
 
 .shell-list { display: flex; flex-direction: column; gap: 2px; margin: 8px 0; }
-.shell-item { display: flex; align-items: center; gap: 10px; padding: 6px 8px; border-radius: 8px; }
+.shell-item { display: flex; align-items: center; gap: 10px; padding: 6px 8px; border-radius: 8px; corner-shape: var(--corner-surface); }
 .shell-item .label { display: flex; flex: 1; flex-direction: column; min-width: 0; }
 .shell-item .name { font-size: 13px; }
 .shell-item .description { overflow: hidden; color: var(--muted); font-size: 11.5px; white-space: nowrap; text-overflow: ellipsis; }
@@ -168,7 +168,7 @@ code.path { color: var(--text); font-size: 11.5px; word-break: break-all; }
   max-height: calc(100vh - 110px);
   overflow: hidden;
   border: 1px solid var(--border-strong);
-  border-radius: 14px;
+  border-radius: 14px; corner-shape: var(--corner-surface);
   background: var(--raised);
   box-shadow: var(--shadow-modal);
   animation: pop-in 0.14s ease-out;
@@ -212,7 +212,7 @@ code.path { color: var(--text); font-size: 11.5px; word-break: break-all; }
 .pal-results::-webkit-scrollbar-thumb { border-radius: 3px; background: var(--scroll-thumb); }
 .res-group { display: flex; padding: 10px 10px 4px; color: var(--muted); font-size: 10.5px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; }
 .res-group span { margin-left: auto; color: var(--faint); }
-.res { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 8px; cursor: pointer; }
+.res { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 8px; corner-shape: var(--corner-surface); cursor: pointer; }
 .res.sel { background: var(--accent-fill); box-shadow: inset 0 0 0 1px var(--accent-soft); }
 .res-main { flex: 1; min-width: 0; }
 .res-line1 { display: flex; align-items: center; gap: 6px; font-size: 13px; white-space: nowrap; }
@@ -233,7 +233,7 @@ code.path { color: var(--text); font-size: 11.5px; word-break: break-all; }
 .res-keys { display: flex; gap: 3px; align-items: center; }
 .res-empty { padding: 30px 12px; color: var(--faint); text-align: center; }
 .state { display: inline-flex; align-items: center; gap: 5px; }
-.state::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--ok); }
+.state::before { content: ""; width: 6px; height: 6px; border-radius: 50%; corner-shape: round; background: var(--ok); }
 .state.closed::before { background: var(--faint); }
 .ws-tile {
   display: grid;
@@ -290,7 +290,7 @@ mark { border-radius: 3px; background: var(--mark-bg); color: var(--text-strong)
   justify-content: center;
   gap: 6px;
   border: 1px dashed var(--border-strong);
-  border-radius: var(--radius);
+  border-radius: var(--radius); corner-shape: var(--corner-surface);
   color: var(--muted);
 }
 body.workspaceless .no-workspaces { display: flex; }
@@ -341,7 +341,7 @@ textarea.field { height: auto; padding: 7px 10px; line-height: 1.5; resize: vert
 .size-control.font-size-steps { gap: 4px; }
 .font-size-steps button { width: 24px; height: 24px; border-color: transparent; }
 .font-size-steps #font-size-value { width: 40px; color: var(--muted); text-align: center; }
-.font-card { padding: 12px 14px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
+.font-card { padding: 12px 14px; border: 1px solid var(--border); border-radius: var(--radius); corner-shape: var(--corner-surface); background: var(--surface); }
 .font-card-head { display: flex; gap: 10px; align-items: baseline; }
 .font-card-name { color: var(--text-strong); font-size: 14px; }
 .font-card-desc { flex: 1; color: var(--muted); }
@@ -367,7 +367,7 @@ textarea.field { height: auto; padding: 7px 10px; line-height: 1.5; resize: vert
    (js/settings/appearancepictures.js) and the Termilly view's styles (js/settings/agentstyles.js). Each picture is
    drawn at its size; its paths' classes say what they stand for. */
 .seg.pictures { flex-wrap: wrap; gap: 8px; box-shadow: none; }
-.seg.pictures button { display: grid; gap: 6px; justify-items: start; padding: 6px; border-radius: 9px; box-shadow: inset 0 0 0 1px var(--border); }
+.seg.pictures button { display: grid; gap: 6px; justify-items: start; padding: 6px; border-radius: 9px; corner-shape: var(--corner-surface); box-shadow: inset 0 0 0 1px var(--border); }
 .seg.pictures button.on { background: var(--accent-fill); box-shadow: inset 0 0 0 2px var(--accent); }
 .seg.pictures svg { width: 96px; height: 48px; border-radius: 4px; background: var(--term-bg); }
 :is(.seg.pictures, .style-pic) path { fill: var(--faint); stroke: none; }

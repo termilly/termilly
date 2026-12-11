@@ -128,6 +128,8 @@ internal sealed record InterfaceSettings
     public string LogoColors { get; init; } = SettingValues.LogoColors.Default;
     /// <summary>How much of the logo's square its letters fill (<see cref="SettingValues.LogoLetters"/>).</summary>
     public string LogoLetters { get; init; } = SettingValues.LogoLetters.Default;
+    /// <summary>The shape of the app's corners (<see cref="SettingValues.Corners"/>).</summary>
+    public string Corners { get; init; } = SettingValues.Corners.Default;
     /// <summary>Each workspace's colour dot: in the sidebar (Normal) and on the dock's workspace button (Minimal).</summary>
     public bool WorkspaceDots { get; init; } = true;
     /// <summary>Workspaces' names in the sidebar are in their own colours.</summary>
@@ -194,6 +196,7 @@ internal sealed record InterfaceSettings
         FileIcons = SettingChecks.OneOf(FileIcons, SettingValues.FileIcons.All, SettingValues.FileIcons.Default),
         LogoColors = SettingChecks.OneOf(LogoColors, SettingValues.LogoColors.All, SettingValues.LogoColors.Default),
         LogoLetters = SettingChecks.OneOf(LogoLetters, SettingValues.LogoLetters.All, SettingValues.LogoLetters.Default),
+        Corners = SettingChecks.OneOf(Corners, SettingValues.Corners.All, SettingValues.Corners.Default),
         SidebarMark = SettingChecks.OneOf(SidebarMark, SettingValues.SidebarMark.All, SettingValues.SidebarMark.Default),
         WorkspaceMark = SettingChecks.OneOf(WorkspaceMark, SettingValues.WorkspaceMark.All, SettingValues.WorkspaceMark.Default),
         MenuPick = SettingChecks.OneOf(MenuPick, SettingValues.MenuPick.All, SettingValues.MenuPick.Default),

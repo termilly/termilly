@@ -4,7 +4,7 @@
 .vd .seg.vd-tabs { display: flex; margin-bottom: 12px; }
 .vd-tabs button { display: inline-flex; gap: 6px; align-items: center; }
 /* A dot on an agent's tab: it has picks of its own. */
-.vd-own { flex: none; width: 5px; height: 5px; border-radius: 50%; background: var(--accent); }
+.vd-own { flex: none; width: 5px; height: 5px; border-radius: 50%; corner-shape: round; background: var(--accent); }
 .vd-tabs button:not(.own) .vd-own { display: none; }
 .vd-same { display: flex; gap: 12px; align-items: center; justify-content: space-between; margin-bottom: 12px; padding-bottom: 12px; border-bottom: 1px solid color-mix(in srgb, var(--border) 60%, transparent); color: var(--muted); }
 .vd-same[hidden] { display: none; }
@@ -25,7 +25,7 @@
 .vd-side { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .vd-from { display: flex; gap: 12px; align-items: center; color: var(--muted); }
 /* The preview: the Termilly view itself, in a frame, at a size that fits the page. */
-.vd-preview { position: relative; height: 420px; overflow: hidden; border: 1px solid var(--border); border-radius: 8px; }
+.vd-preview { position: relative; height: 420px; overflow: hidden; border: 1px solid var(--border); border-radius: 8px; corner-shape: var(--corner-surface); }
 .vd-preview .compact-view { z-index: 0; --cv-size: 12px; }
 .vd-preview .cv-feed { margin: 0; }
 

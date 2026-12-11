@@ -28,10 +28,10 @@
 .tm-contract-head b { flex: none; color: var(--text); font-weight: 600; }
 .tm-contract-body { padding: 0 12px 8px 34px; color: var(--muted); font: 12px/1.55 var(--mono); }
 .tm-contract-body p { margin: 0 0 3px; }
-.tm-notice { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border: 1px solid color-mix(in srgb, var(--attention) 40%, transparent); border-radius: 9px; background: color-mix(in srgb, var(--attention) 7%, transparent); color: var(--text); font-size: 12.5px; }
+.tm-notice { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border: 1px solid color-mix(in srgb, var(--attention) 40%, transparent); border-radius: 9px; corner-shape: var(--corner-surface); background: color-mix(in srgb, var(--attention) 7%, transparent); color: var(--text); font-size: 12.5px; }
 .tm-notice b { color: var(--text-strong); }
 .tm-notice > div:first-of-type { flex: 1; min-width: 0; }
-.tm-notice-dot { flex: none; width: 8px; height: 8px; margin-top: 5px; border-radius: 50%; background: var(--attention); }
+.tm-notice-dot { flex: none; width: 8px; height: 8px; margin-top: 5px; border-radius: 50%; corner-shape: round; background: var(--attention); }
 .tm-diff { margin-top: 6px; font: 12px/1.5 var(--mono); }
 .tm-diff .del { color: var(--danger-text); }
 .tm-diff .add { color: var(--ok); }

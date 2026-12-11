@@ -103,7 +103,7 @@
 [data-style="chapters"] .cv-under { margin-left: calc(var(--cv-verb) + 10px); }
 
 /* ---- Small terminals: each command in a terminal of its own, with its title bar; your prompt on the right ---- */
-[data-style="terminals"] .cv-prompt { width: fit-content; max-width: 78%; margin: 18px 0 12px auto; padding: 7px 11px; border: 1px solid var(--border-strong); border-radius: 8px; background: var(--raised); }
+[data-style="terminals"] .cv-prompt { width: fit-content; max-width: 78%; margin: 18px 0 12px auto; padding: 7px 11px; border: 1px solid var(--border-strong); border-radius: 8px; corner-shape: var(--corner-surface); background: var(--raised); }
 [data-style="terminals"] .cv-prompt:first-child { margin-top: 2px; }
 /* The box holds only your words, padded evenly. Its time sits under its right end, the arrows before the time on
    hover; the meta's top padding bridges the gap, so the pointer keeps the arrows on its way down to them. */

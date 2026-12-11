@@ -7,7 +7,7 @@
 .tm-routes .r-asking { stroke: color-mix(in srgb, var(--attention) 70%, transparent); stroke-width: 1.5; }
 .tm-bracket { position: absolute; border: 1.5px dashed color-mix(in srgb, var(--team) 65%, transparent); border-top: 0; pointer-events: none; }
 /* One height, with the bar or without: the brackets start at the cards' lower edge (js/teamviews.js CARD_HALF_PX). */
-.tm-node { position: absolute; box-sizing: border-box; height: 54px; transform: translate(-50%, -50%); display: grid; align-items: center; padding: 0 10px; border: 1px solid var(--border-strong); border-radius: 12px; background: var(--raised); color: inherit; font: inherit; text-align: center; transition: border-color 0.3s, opacity 0.3s, box-shadow 0.3s; }
+.tm-node { position: absolute; box-sizing: border-box; height: 54px; transform: translate(-50%, -50%); display: grid; align-items: center; padding: 0 10px; border: 1px solid var(--border-strong); border-radius: 12px; corner-shape: var(--corner-surface); background: var(--raised); color: inherit; font: inherit; text-align: center; transition: border-color 0.3s, opacity 0.3s, box-shadow 0.3s; }
 /* Only boxes to patch the Map by (js/teamviews.js drawMap). */
 .tm-map, .tm-brackets { display: contents; }
 /* With a terminal the card is a button: under the pointer it says what a click does. */
@@ -44,14 +44,14 @@ button.tm-node:hover .tm-card-does { display: block; }
 /* A member not at work is dimmed in what it shows, not as a whole: its card still hides the routes behind it. */
 :is(.tm-node.st-off, .tm-node.st-waiting, .tm-node.st-limited) > * { opacity: 0.7; }
 @keyframes tm-slide { from { transform: translateX(-100%); } to { transform: translateX(300%); } }
-.tm-chip { position: absolute; z-index: 3; transform: translate(-50%, -50%); padding: 1px 8px; border: 1px solid currentColor; border-radius: 10px; background: var(--surface); font-size: 11px; white-space: nowrap; max-width: 220px; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
+.tm-chip { position: absolute; z-index: 3; transform: translate(-50%, -50%); padding: 1px 8px; border: 1px solid currentColor; border-radius: 10px; corner-shape: round; background: var(--surface); font-size: 11px; white-space: nowrap; max-width: 220px; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
 
 /* The Line: a column per stage. */
 .tm-line { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; padding: 10px; flex: 1; min-height: 0; overflow-y: auto; }
 .tm-col { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .tm-col-head { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: 10.5px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; }
 .tm-count { color: var(--faint); }
-.tm-task { border: 1px solid var(--border-strong); border-radius: 9px; background: var(--raised); padding: 7px 9px; display: flex; flex-direction: column; gap: 4px; }
+.tm-task { border: 1px solid var(--border-strong); border-radius: 9px; corner-shape: var(--corner-surface); background: var(--raised); padding: 7px 9px; display: flex; flex-direction: column; gap: 4px; }
 .tm-task.s-review, .tm-task.s-approved { border-color: var(--ask-border); }
 .tm-task.s-landed { opacity: 0.7; }
 .tm-task.s-sent-back, .tm-task.s-failed { border-color: var(--danger); }

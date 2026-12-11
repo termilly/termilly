@@ -12,11 +12,11 @@
    (not when maximised). */
 :root[data-corners="round"] { background: transparent; }
 /* contain: paint clips what's fixed over the whole window too (a dialog's dimmed layer, the loader) to the corners. */
-:root[data-corners="round"] body:not(.maximized) { border-radius: var(--radius); contain: paint; }
-:root[data-corners="round"] body:not(.maximized)::after { border-radius: var(--radius); }
+:root[data-corners="round"] body:not(.maximized) { border-radius: var(--radius); corner-shape: var(--corner-surface); contain: paint; }
+:root[data-corners="round"] body:not(.maximized)::after { border-radius: var(--radius); corner-shape: var(--corner-surface); }
 
 /* macOS: the host rounds the windows' corners (MacWindows; square while maximized), and the 1px frame follows them. */
-:root[data-os="mac"] body:not(.maximized)::after { border-radius: var(--radius); }
+:root[data-os="mac"] body:not(.maximized)::after { border-radius: var(--radius); corner-shape: var(--corner-surface); }
 
 /* macOS: the traffic lights (js/macwindow.js) at the start of the title bar and of a detached window's header: red,
    yellow and green circles whose signs show while the pointer is over them, grey while the window isn't in front. */
@@ -25,7 +25,7 @@
 :root[data-os="mac"] #titlebar .tb-right > .separator:last-child { display: none; }
 :root[data-os="mac"] .detached-window .mac-lights { flex: none; margin: 0 10px 0 4px; }
 :root[data-os="mac"] .mac-lights button {
-  width: 12px; height: 12px; padding: 0; border-radius: 50%;
+  width: 12px; height: 12px; padding: 0; border-radius: 50%; corner-shape: round;
   box-shadow: inset 0 0 0 0.5px rgb(0 0 0 / 0.2); color: transparent; transition: none;
 }
 :root[data-os="mac"] .mac-lights button[data-window="close"],
