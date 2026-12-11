@@ -211,7 +211,9 @@ button:is(.mc-row, .mc-ws) { width: 100%; text-align: left; }
 .tab-row.hidden-tab { opacity: .55; }
 .tab-row.hidden-tab:hover { opacity: 1; }
 .tab-eye { display: grid; flex: none; color: var(--muted); }
-.tab-eye svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1; }
+/* Allow everything on (js/allowmark.js): an open lock right after the name. */
+.allow-lock { display: grid; flex: none; margin-left: 4px; color: var(--muted); }
+.tab-eye svg, .allow-lock svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1; }
 
 /* New output out of sight: grey, so yellow only ever means "needs you". */
 .attn {
