@@ -12,11 +12,11 @@ export const MODE = Object.freeze({ ask: 'default', edits: 'acceptEdits', auto: 
 
 /**
  * The modes on offer, in the menu's order, by what they mean to the user; each with its icon's name (ICONS, js/ui.js).
- * @type {readonly { id: string, label: string, icon: 'hand' | 'rename' | 'shieldCheck' | 'shieldAlert' }[]}
+ * @type {readonly { id: string, label: string, icon: 'shieldAsk' | 'shieldEdit' | 'shieldCheck' | 'shieldAlert' }[]}
  */
 export const MODES = Object.freeze([
-  { id: MODE.ask, label: 'Ask for approval', icon: 'hand' },
-  { id: MODE.edits, label: 'Accept edits', icon: 'rename' },
+  { id: MODE.ask, label: 'Ask for approval', icon: 'shieldAsk' },
+  { id: MODE.edits, label: 'Accept edits', icon: 'shieldEdit' },
   { id: MODE.auto, label: 'Approve for me', icon: 'shieldCheck' },
   { id: MODE.full, label: 'Full access', icon: 'shieldAlert' },
 ]);

@@ -7,6 +7,7 @@ const { MODE, MODES, modeOnScreen, reachMode } = await import(`${js}/compactmode
 test('the menu offers the four modes, in order', () => {
   assert.deepEqual(MODES.map(m => m.label), ['Ask for approval', 'Accept edits', 'Approve for me', 'Full access']);
   assert.deepEqual(MODES.map(m => m.id), ['default', 'acceptEdits', 'auto', 'bypassPermissions']);
+  assert.deepEqual(MODES.map(m => m.icon), ['shieldAsk', 'shieldEdit', 'shieldCheck', 'shieldAlert'], 'one shield, a different mark inside');
 });
 
 test('the mode is read from the status line at the screen\'s end, and asks when it names none', () => {
