@@ -30,8 +30,11 @@ const CHANGES = Object.freeze(['--permission-mode', 'acceptEdits']);
  * run and refuses risky ones. The user's settings still allow what they allow.
  */
 const CHANGES_UNASKED = Object.freeze(['--permission-mode', 'auto']);
-/** Everything is allowed: where nobody can be asked (on a server), and To do's Allow all in Silent runs is on. */
-const EVERYTHING = Object.freeze(['--permission-mode', 'bypassPermissions']);
+/**
+ * Everything is allowed: where nobody can be asked (on a server), To do's Allow all in Silent runs is on, and a team
+ * run's members while it allows everything (js/teamagentwords.js).
+ */
+export const EVERYTHING =Object.freeze(['--permission-mode', 'bypassPermissions']);
 /**
  * A review of another agent's work: the tools that read, and git's commands that only show (what changed is in git diff).
  * Anything else it tries is refused, as nobody is asked.

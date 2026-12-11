@@ -118,3 +118,62 @@ test('a terminal restored with it on tells the host again when its shell starts;
   assert.deepEqual(told(flagged), [true]);
   assert.deepEqual(told(plain), []);
 });
+
+// A team member's terminal: it allows everything while its run does, unless it's the Reviewer.
+const { receiveFromHost } = await import(`${js}/host.js`);
+const { HOST } = await import(`${js}/protocol.js`);
+const { TEAM_ROLE, RUN_STATE } = await import(`${js}/constants.js`);
+
+let runs = 0;
+/** A running team run with a builder and a reviewer, each in a terminal whose agent waits on a permission prompt. */
+function runAsking(allowEverything = false) {
+  const run = { id: `run${++runs}`, state: RUN_STATE.running, allowEverything, members: [
+    { id: 'b1', role: TEAM_ROLE.builder }, { id: 'r1', role: TEAM_ROLE.reviewer }] };
+  const builder = tabAsking({ team: { run: run.id, member: 'b1' } });
+  const reviewer = tabAsking({ team: { run: run.id, member: 'r1' } });
+  receiveFromHost({ type: HOST.teamRun, run });
+  return { run, builder, reviewer };
+}
+const runChanges = run => receiveFromHost({ type: HOST.teamRun, run: { ...run } });
+
+test("turning a run's flag on answers its builder's waiting prompt and tells the host; the reviewer still asks", async () => {
+  const { run, builder, reviewer } = runAsking();
+  assert.equal(allowsEverything(builder), false);
+  runChanges({ ...run, allowEverything: true });
+  await settle();
+  assert.equal(allowsEverything(builder), true);
+  assert.equal(allowsEverything(reviewer), false);
+  assert.deepEqual(typed(builder), [YES]);
+  assert.deepEqual(told(builder), [true]);
+  assert.deepEqual(typed(reviewer), []);
+  assert.deepEqual(told(reviewer), []);
+});
+
+test("a member's next prompt is answered while the run allows everything, and not after it's turned off", async () => {
+  const { run, builder } = runAsking(true);
+  await settle();
+  assert.deepEqual(typed(builder), [YES]);
+  runChanges({ ...run, allowEverything: false });
+  assert.equal(allowsEverything(builder), false);
+  assert.deepEqual(told(builder), [true, false]);
+  Object.assign(builder.agent, { state: AGENT_STATE.needsInput, askedAt: builder.agent.askedAt + 1000 });
+  emit(EVENTS.agent, builder);
+  await settle();
+  assert.deepEqual(typed(builder), [YES]);
+});
+
+test("a run that's over allows nothing more", () => {
+  const { run, builder } = runAsking(true);
+  runChanges({ ...run, state: RUN_STATE.done });
+  assert.equal(allowsEverything(builder), false);
+});
+
+test("turning it off on a member's terminal turns its run's off; a member never keeps a flag of its own", () => {
+  const { run, builder, reviewer } = runAsking(true);
+  setAllowEverything(builder, false);
+  const sent = sentToHost.filter(m => m.type === PAGE.teamAction && m.action.endsWith('llowEverything'));
+  assert.deepEqual(sent.map(m => [m.run, m.action]), [[run.id, 'noAllowEverything']]);
+  setAllowEverything(reviewer, true);
+  assert.equal(reviewer.allowEverything, undefined);
+  assert.equal(allowsEverything(reviewer), false);
+});
