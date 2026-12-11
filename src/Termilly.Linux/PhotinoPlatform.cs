@@ -65,6 +65,11 @@ internal abstract class PhotinoPlatform(Action<string> send, string? startFolder
     {
     }
 
+    /// <summary>The page fills its own start-up screen's line (js/startupline.js): nothing to do here.</summary>
+    public void WorkspaceSent()
+    {
+    }
+
     /// <summary>
     /// The page shows its own start-up screen (js/loader.js): nothing to take away. It hears the window's state now,
     /// which changed before it listened when the window opened maximized.

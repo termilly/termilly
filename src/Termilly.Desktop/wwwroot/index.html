@@ -7,11 +7,11 @@
   <link rel="stylesheet" href="app.css">
 </head>
 <body data-sidebar="open">
-  <!-- Start-up loader, for Linux: types "Loading..." until the first terminal is ready, like the one the Windows
-       window draws over the page (js/loader.js). Drag it to move the window. -->
+  <!-- Start-up loader, for Linux and macOS: the mark over a line that fills until the first terminal is ready, like
+       the one the Windows window draws over the page (js/loader.js). Drag it to move the window. -->
   <div id="loader" hidden>
     <img width="48" height="48" alt="">
-    <div class="loader-line"><span class="loader-size" aria-hidden="true">Loading...<span class="loader-caret"></span></span><span class="loader-typed"><span class="loader-text"></span><span class="loader-caret"></span></span></div>
+    <div class="loader-track"><div class="loader-fill"></div></div>
   </div>
   <script src="js/loader.js"></script>
   <header id="titlebar">

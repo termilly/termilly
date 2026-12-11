@@ -45,7 +45,7 @@ public partial class MainWindow : Window
     /// <summary>How long a closing window waits for the page's last snapshot.</summary>
     private static readonly TimeSpan SnapshotWait = TimeSpan.FromSeconds(1.5);
     private const string WebViewFolder = "WebView2";
-    private readonly StartupLoader _loader;
+    private readonly StartupLine _line;
     private WindowPlacement.Target? _target;
     private readonly DispatcherTimer _revealFallback;
     private bool _closing;
@@ -81,7 +81,9 @@ public partial class MainWindow : Window
         Stage.SizeChanged += (_, _) => FitPageToWindow();
         ApplyTheme();
 
-        _loader = StartupLoader.StartIn(this, Loader, LoaderMark, LoaderText, LoaderCaret);
+        StartupMark.ShowIn(this, Loader, LoaderMark);
+        _line = new StartupLine(LoaderTrack, LoaderFill);
+        _line.Show(StartupLinePercent.Window);
 
         _revealFallback = StartRevealFallback();
 
@@ -117,7 +119,7 @@ public partial class MainWindow : Window
 
     /// <summary>
     /// Colours the window and start-up screen to match the page's theme, so a light theme doesn't start with a black
-    /// flash. Matches --bg, --text and --accent in app.css.
+    /// flash. Matches --bg and --accent in app.css.
     /// </summary>
     private void ApplyTheme()
     {
@@ -129,8 +131,8 @@ public partial class MainWindow : Window
         // No frame while starting: the start-up screen may fill the whole screen (a window closed maximized).
         // The frame is drawn in the background's colour rather than taken away, so the page keeps its size.
         Frame.BorderBrush = Loader.Visibility == Visibility.Visible ? background : Brush(colors.Frame);
-        LoaderText.Foreground = Brush(colors.Text);
-        LoaderCaret.Fill = Brush(colors.Accent);
+        LoaderTrack.Background = Brush(colors.Frame);
+        LoaderFill.Fill = Brush(colors.Accent);
         Web.DefaultBackgroundColor = System.Drawing.ColorTranslator.FromHtml(colors.Background);
         ApplyBackdrop();
     }
@@ -169,12 +171,12 @@ public partial class MainWindow : Window
             Canvas.SetLeft(Web, 0);
             Canvas.SetTop(Web, 0);
             Loader.Visibility = Visibility.Collapsed;
-            _loader.Stop();
             Frame.BorderBrush = Brush(_theme.Palette.Frame);
             Activate();
             Web.Focus();
             RaiseDetached();
         };
+        _line.Show(StartupLinePercent.FirstTerminal, RevealFade);
         LoaderBox.BeginAnimation(OpacityProperty, fade);
     }
 
@@ -230,6 +232,7 @@ public partial class MainWindow : Window
         core.NavigationCompleted += (_, _) =>
         {
             StartupLog.Mark("page loaded");
+            _line.Show(StartupLinePercent.Page);
             PostWindowState();
         };
         core.Navigate($"https://{HostName}/index.html");

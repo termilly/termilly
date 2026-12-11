@@ -49,6 +49,8 @@ internal sealed class WindowsPlatform(MainWindow window) :
 
     public void ShowBadge(int count) => window.ShowBadge(count);
 
+    public void WorkspaceSent() => window.ShowStartupLine(StartupLinePercent.Workspace);
+
     public void PageReady()
     {
         window.RevealPage();

@@ -12,6 +12,7 @@ import {
 } from './store.js';
 import { setWindowState } from './windowshown.js';
 import { scriptsLoaded } from './startuplog.js';
+import { showStartupLine, endStartupScreen } from './startupline.js';
 import { setFocusRestorer } from './popups.js';
 import { setKeyHandler, scheduleFit, clearActivity, keptRunning, holdOpening, openHeld } from './terminals.js';
 import { consoleDefaults } from './consolecolors.js';
@@ -110,7 +111,7 @@ import { keysHtml } from './ui.js';
 import { updateSettings, DEFAULT_ZOOM, MIN_ZOOM, MAX_ZOOM, ZOOM_STEP } from './preferences.js';
 import { openNewWorkspace } from './newworkspace.js';
 import { remoteGit } from './remotehost.js';
-import { AGENT_KIND, AGENT_STATE, MENU_COMMAND, SETTING_VALUES, WINDOW_ACTION } from './constants.js';
+import { AGENT_KIND, AGENT_STATE, MENU_COMMAND, SETTING_VALUES, STARTUP_LINE_PERCENT, WINDOW_ACTION } from './constants.js';
 import { recordReport } from './agentturns.js';
 import { agentReported } from './agentstatus.js';
 import { inEachDocument } from './windows.js';
@@ -128,7 +129,6 @@ const { restoreSession, theme } = SETTING_VALUES;
 
 /** The name of the first workspace, made when there is nothing to restore. */
 const FIRST_WORKSPACE_NAME = 'workspace';
-const LOADER_ID = 'loader';
 /** The start of a digit key's code (Digit1), before the digit. */
 const DIGIT_CODE = 'Digit';
 /** The keys that zoom in and out with Ctrl, and split with Alt+Shift (by their codes: = and -, and the keypad's). */
@@ -480,12 +480,8 @@ function signalReady() {
   send(PAGE.ready);
   send(PAGE.testReady);
   openHeld();
-  const loader = document.getElementById(LOADER_ID); // Linux's (js/loader.js); Windows's is the window's own
-  if (loader) {
-    // js/loader.js keeps its timer on the element.
-    clearTimeout(/** @type {HTMLElement & { timer?: number }} */ (loader).timer);
-    loader.remove();
-  }
+  endStartupScreen(); // Linux's and macOS's (js/loader.js); Windows's is the window's own
+
 }
 
 // The page is laid out while the host keeps it hidden; refit once it can actually be seen.
@@ -652,6 +648,7 @@ onHost(HOST.settings, m => {
     return;
   }
   // The host sends liveSessions; protocol.js's Host_settings misnames it.
+  showStartupLine(STARTUP_LINE_PERCENT.workspace);
   loadBackdropInfo(); // the effects this system has, and where background pictures load from
   boot(m.workspaces, m.snapshot,
     /** @type {{ liveSessions?: string[] }} */ (/** @type {unknown} */ (m)).liveSessions ?? [], m.earlyStarted ?? []);
@@ -671,3 +668,4 @@ onHost(HOST.profiles, m => {
 
 send(PAGE.settingsLoad);
 scriptsLoaded(); // every module has run by now: the page's own share of the start
+showStartupLine(STARTUP_LINE_PERCENT.page);

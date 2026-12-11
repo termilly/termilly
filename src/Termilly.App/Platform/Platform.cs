@@ -36,6 +36,9 @@ internal interface IAppWindow
     /// <summary>How many terminals need the user, for the taskbar or dock (0: none).</summary>
     void ShowBadge(int count);
 
+    /// <summary>The saved workspaces went to the page: a start-up screen the window draws itself moves on.</summary>
+    void WorkspaceSent();
+
     /// <summary>The page reported in (its first terminal is on screen).</summary>
     void PageReady();
 

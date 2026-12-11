@@ -92,6 +92,14 @@ export const DEVICE_KIND = Object.freeze({
   all: Object.freeze(['desktop', 'laptop', 'server', 'cloud', 'unknown']),
 });
 
+/** C#: StartupLinePercent (StartupLinePercent.cs). */
+export const STARTUP_LINE_PERCENT = Object.freeze({
+  window: 15,
+  page: 40,
+  workspace: 70,
+  firstTerminal: 100,
+});
+
 /** C#: ProfileSources (ProfileKinds.cs). */
 export const PROFILE_SOURCE = Object.freeze({
   local: 'local',
