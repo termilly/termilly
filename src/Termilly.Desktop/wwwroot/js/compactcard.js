@@ -384,10 +384,11 @@ export function questionMenu(question) {
  * @param {Menu | null} menu
  * @param {string} name the agent's short name, escaped
  * @param {{ open: string, preview: string }} classes the classes of the buttons that show the terminal and the preview
+ * @param {string} [allowAll] the "Allow all from now on" button, before Preview, for a permission prompt
  */
-export function cardHtml(menu, name, classes) {
-  if (menu) return menuCardHtml(menu, name, classes);
-  return `<div class="cv-card"><div class="cv-question">${name} needs you</div><div class="cv-choices"><button class="${classes.open}">Open terminal</button></div></div>`;
+export function cardHtml(menu, name, classes, allowAll = '') {
+  if (menu) return menuCardHtml(menu, name, classes, allowAll);
+  return `<div class="cv-card"><div class="cv-question">${name} needs you</div><div class="cv-choices">${allowAll}<button class="${classes.open}">Open terminal</button></div></div>`;
 }
 
 /**
@@ -441,8 +442,9 @@ export function menuKey(menu) {
  * @param {Menu} menu
  * @param {string} name the agent's short name, escaped
  * @param {{ open: string, preview: string }} classes
+ * @param {string} allowAll
  */
-function menuCardHtml(menu, name, classes) {
+function menuCardHtml(menu, name, classes, allowAll) {
   // A plan's blank lines keep its paragraphs apart.
   const context = menu.context.map(line => (line ? `<div>${escapeHtml(line)}</div>` : '<br>')).join('');
   // A menu that can't be told from another gets no buttons, nor a preview (it opens only on a card it can check):
@@ -451,7 +453,7 @@ function menuCardHtml(menu, name, classes) {
   const choices = key ? menu.choices.map(choiceHtml).join('') : '';
   const typed = key && menu.typed ? typedHtml(menu.typed) : '';
   const preview = key ? `<button class="${classes.preview}" title="All the prompt says">Preview</button>` : '';
-  const tools = `${preview}<button class="${classes.open}">Open terminal</button>`;
+  const tools = `${allowAll}${preview}<button class="${classes.open}">Open terminal</button>`;
   return `<div class="cv-card" data-menu="${key}"><div class="cv-question">${menu.title ? escapeHtml(menu.title) : `${name} asks`}</div>`
     + `${context ? `<div class="cv-context">${context}</div>` : ''}<div class="cv-choices">${choices}${tools}</div>${typed}</div>`;
 }

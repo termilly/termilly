@@ -277,6 +277,8 @@ export const newId = prefix => `${prefix}${Date.now().toString(36)}${(counter++)
 /** The page's events (on, emit): what changed, or what a module asks another to do. */
 export const EVENTS = Object.freeze({
   agent: 'agent',
+  /** "Allow all from now on" pressed on a terminal's prompt (its tab): js/alloweverything.js turns the flag on. */
+  allowAll: 'allowAll',
   /** The window's background changed whether the terminals draw one of their own (js/backgrounds.js). */
   backdrop: 'backdrop',
   changes: 'changes',
