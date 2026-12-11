@@ -85,12 +85,12 @@ step('a new version\'s notice shows on the strip, without the rest of the brand'
     const box = chip.getBoundingClientRect();
     const strip = globalThis.document.getElementById('titlebar').getBoundingClientRect();
     const crumb = globalThis.document.getElementById('crumb').getBoundingClientRect();
-    return { chip: box.width > 0 && box.top >= strip.top && box.bottom <= strip.bottom && box.left >= crumb.right, logo: css(globalThis.document.querySelector('#titlebar .brand .logo')), brand: css(globalThis.document.querySelector('#titlebar .brand')) };
+    return { chip: box.width > 0 && box.top >= strip.top && box.bottom <= strip.bottom && box.left >= crumb.right, logo: !!globalThis.document.querySelector('#titlebar .logo'), brand: css(globalThis.document.querySelector('#titlebar .brand')) };
   }, shown);
-  assert.deepEqual(await look(true), { chip: true, logo: 'none', brand: 'flex' });
+  assert.deepEqual(await look(true), { chip: true, logo: false, brand: 'flex' });
   await pause(1000); // the screenshot grabs the screen, which WebKit repaints a moment later
   await app.screenshot('02b-minimal-update');
-  assert.deepEqual(await look(false), { chip: false, logo: 'none', brand: 'none' });
+  assert.deepEqual(await look(false), { chip: false, logo: false, brand: 'none' });
 });
 
 step('switching workspaces keeps the strip, the window buttons and the dock as they were', async () => {

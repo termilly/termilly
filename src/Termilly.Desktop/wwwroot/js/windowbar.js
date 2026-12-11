@@ -1,8 +1,8 @@
 // @ts-check
 // The window's status bar, under everything (Settings › Terminal › Status bar): what every terminal's bar used to
-// repeat, said once. Termilly's logo (a menu: Settings, the website's pages, the update check), its version, how many agents work and wait for you, each agent's plan limits (the account
-// signed in on this PC), and on the right the repository and branch of the workspace on screen, which opens the branch
-// picker. A terminal's own bar (statusbar.js) keeps what is its own.
+// repeat, said once. Termilly's logo (a menu: Settings, the website's pages, the update check), its version, how many
+// agents work and wait for you, each agent's plan limits (the account signed in on this PC), and on the right the
+// repository and branch of the workspace on screen, which opens the branch picker. A terminal's own bar (statusbar.js) keeps what is its own.
 
 import { state, on, emit, runningAgent, wsById, isRemote, EVENTS } from './store.js';
 import { planItemsHtml, sessionShown, openUsage } from './claudeusage.js';
@@ -12,7 +12,8 @@ import { openBranchPicker } from './branchpicker.js';
 import { repoHtml, BRANCH_ITEM } from './statusgit.js';
 import { agentCounts } from './statusplace.js';
 import { agentKind } from './agentkinds.js';
-import { onUpdateStatus, updateStatus, checkForUpdates, titlebarLogo } from './update.js';
+import { onUpdateStatus, updateStatus, checkForUpdates } from './update.js';
+import { APP_LOGO } from './applogo.js';
 import { APP_MENU, APP_COMMAND } from './appmenurules.js';
 import { showMenu } from './popups.js';
 import { send } from './host.js';
@@ -26,10 +27,7 @@ const bar = byId('window-statusbar');
 /** What the logo's button is called (data-sb), for the click that opens Termilly's menu. */
 const APP_ITEM = 'app';
 
-/** The title bar's logo, the same drawing, at the bar's size (statusbar.css). */
-const logo = /** @type {Element} */ (titlebarLogo().cloneNode(true));
-logo.classList.add('sb-logo');
-const APP_BUTTON = `<button class="sb-item sb-app" data-sb="${APP_ITEM}" title="Termilly" >${logo.outerHTML}</button>`;
+const APP_BUTTON = `<button class="sb-item sb-app" data-sb="${APP_ITEM}" title="Termilly">${APP_LOGO}</button>`;
 
 /** What a row of the menu does in the app. @type {Record<string, () => void>} */
 const APP_RUNS = {

@@ -65,7 +65,7 @@ step('the window’s bar starts with the logo, then the version, which the title
   const version = await until(() => app.eval((t, s) => t.$(`${s} > .sb-app + .sb-version`)?.textContent, WINDOW_BAR), 'the version after the logo');
   assert.match(version, /^\d+\.\d+/);
   assert.equal(await app.eval((t, s) => t.$(`${s} > .sb-item`).classList.contains('sb-app'), WINDOW_BAR), true);
-  assert.equal(await app.eval(t => !!t.$('#titlebar #app-version, #titlebar .brand-version')), false);
+  assert.equal(await app.eval(t => !!t.$('#titlebar #app-version, #titlebar .brand-version, #titlebar .logo')), false);
 });
 
 step('the logo fits the bar, whose height stays, and opens Termilly’s menu', async () => {

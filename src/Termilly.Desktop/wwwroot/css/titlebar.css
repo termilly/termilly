@@ -21,29 +21,13 @@
   display: flex;
   align-items: center;
   gap: 9px;
-  /* Lines the logo up with the sidebar's left border below it (the gap to the window's edge, less 8px of titlebar padding). */
+  /* Lines the notice up with the sidebar's left border below it (the gap to the window's edge, less 8px of titlebar padding). */
   margin-left: calc(var(--gap) - 8px);
   color: var(--muted);
   font-weight: 600;
   letter-spacing: 0.2px;
   pointer-events: none;
 }
-
-/* The logo, drawn as its own file draws it (termilly-logo-concepts 02-soft-square, index.html): a square with the
-   letters in it. Its colours are its own, or two of the theme's, the square's and the letters' (Settings › Appearance ›
-   Layout; js/titlebarlogo.js). A trial: once one is picked, the others go. */
-/* stroke: none, as the app's icons are drawn with lines (base.css svg) and the logo is filled shapes with no outline. */
-/* 1px above the row's middle: beside the version's digits it reads as centred there. */
-.logo { position: relative; top: -1px; width: 20px; height: 20px; flex: none; stroke: none; }
-.logo-square { fill: #111111; }
-.logo-letters { fill: #ffffff; }
-:root[data-logo-colors="accent"] .logo-square { fill: var(--accent); }
-:root[data-logo-colors="text"] .logo-square { fill: var(--text); }
-:root[data-logo-colors="muted"] .logo-square { fill: var(--muted); }
-:root:is([data-logo-colors="accent"], [data-logo-colors="text"], [data-logo-colors="muted"]) .logo-letters { fill: var(--bg); }
-:root:is([data-logo-colors="raised-accent"], [data-logo-colors="raised-text"]) .logo-square { fill: var(--border-strong); }
-:root[data-logo-colors="raised-accent"] .logo-letters { fill: var(--accent); }
-:root[data-logo-colors="raised-text"] .logo-letters { fill: var(--text); }
 
 /* Which workspace is on screen: only while the sidebar is closed. */
 .crumb {
@@ -123,10 +107,8 @@ body:not([data-sidebar="open"]) .crumb { opacity: 1; transform: none; }
 /* There the workspace's name takes no room while it's hidden (the sidebar is open), and in a narrow window the app's name
    goes (js/toolbar.js). */
 body[data-sidebar="open"] #titlebar:has(> .tb-left > .toolbar) .crumb { display: none; }
-/* The brand goes in a narrow window, in Minimal's strip and on macOS (the Finder names the app), but not the update
-   notice in it (js/update.js): a new version always shows. The brand takes no room while the notice is hidden too. */
-:is(#titlebar.tight, body[data-layout="minimal"] #titlebar, :root[data-os="mac"] #titlebar) .brand > :not(.update-chip),
-:is(#titlebar.tight, body[data-layout="minimal"] #titlebar, :root[data-os="mac"] #titlebar) .brand:not(:has(> .update-chip:not([hidden]))) { display: none; }
+/* The brand holds the update notice alone (js/update.js), and takes no room while the notice is hidden. */
+.brand:not(:has(> .update-chip:not([hidden]))) { display: none; }
 body.moving-bar, body.moving-bar * { cursor: grabbing !important; -webkit-user-select: none; user-select: none; }
 /* While it's dragged the whole bar lights up, so it's plain what's moving and where it lands; no single button looks
    hovered. A shadow, not a border, so nothing in the layout moves. */

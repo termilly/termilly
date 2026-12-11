@@ -11,7 +11,7 @@
 import { state, persist } from './store.js';
 import { showMenu, closeAll } from './popups.js';
 import { scheduleFit } from './terminals.js';
-import { find, targetOf, isAcross, nearestEdge, swallowNextClick, DOCK_SIDE } from './dom.js';
+import { find, targetOf, isAcross, nearestEdge, swallowNextClick, DOCK_SIDE, BRAND } from './dom.js';
 import { BESIDE, fraction, placeOf, seeded, formerPlace, sameSpot, inOrder, passing, sequenceOf,
   besideIn, lastIn, pastAt } from './barplace.js';
 
@@ -102,7 +102,7 @@ const home = find(document, '#titlebar .tb-right');
 const homeNext = find(home, ':scope > .separator');
 /** ...and left of it, after the app's name (before the workspace's name, shown while the sidebar is closed). */
 const leftHome = find(document, '#titlebar .tb-left');
-const brand = find(leftHome, '.brand');
+const brand = find(leftHome, BRAND);
 const search = find(document, '#search-button');
 /** The strips they dock in on the other edges (index.html), by edge. */
 const strips = /** @type {Record<string, HTMLElement>} */ (Object.fromEntries(

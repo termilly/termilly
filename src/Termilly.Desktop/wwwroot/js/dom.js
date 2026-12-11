@@ -391,3 +391,6 @@ export function fullNamesInRows(list, rows, names) {
     else row.removeAttribute(TIP_HEAD_ATTR);
   });
 }
+
+/** The title bar's left end, where the new version's notice is (update.js) and the toolbar docks after (toolbar.js). */
+export const BRAND = '.brand';
