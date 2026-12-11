@@ -21,6 +21,10 @@ mark.set-hit { border-radius: 2px; background: var(--accent-soft); color: inheri
 .brand .update-chip { margin-right: 0; font-weight: 400; letter-spacing: 0; pointer-events: auto; }
 .update-chip:hover:not(:disabled), .update-chip.open { border-color: var(--accent); }
 .update-chip:disabled { cursor: default; opacity: 0.7; }
+/* On the window's status bar, after the running version (js/windowbar.js): an item of the bar, in the accent fill. */
+.pane-statusbar .update-chip { flex: none; gap: 5px; height: 18px; margin: 0; padding: 0 6px; border: 0; border-radius: 4px; font-size: inherit; }
+.pane-statusbar .update-chip:hover:not(:disabled), .pane-statusbar .update-chip.open { background: color-mix(in srgb, var(--accent-fill), var(--accent) 12%); }
+.pane-statusbar .update-chip svg { width: 12px; height: 12px; stroke-width: 1.4; }
 .update-chip svg { width: 13px; height: 13px; color: var(--accent); stroke-width: 1.6; }
 .update-about { display: block; }
 .update-command { margin: 4px 0 14px; padding: 8px 10px; overflow-x: auto; border: 1px solid var(--border); border-radius: 8px; background: var(--term-bg); color: var(--term-text); font: 12px/1.5 var(--mono); white-space: pre; -webkit-user-select: text; user-select: text; }

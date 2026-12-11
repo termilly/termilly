@@ -12,7 +12,7 @@ import { openBranchPicker } from './branchpicker.js';
 import { repoHtml, BRANCH_ITEM } from './statusgit.js';
 import { agentCounts } from './statusplace.js';
 import { agentKind } from './agentkinds.js';
-import { onUpdateStatus, updateStatus, checkForUpdates } from './update.js';
+import { onUpdateStatus, updateStatus, checkForUpdatesAloud, placeUpdateNotice } from './update.js';
 import { APP_LOGO } from './applogo.js';
 import { APP_MENU, APP_COMMAND } from './appmenurules.js';
 import { showMenu } from './popups.js';
@@ -24,6 +24,10 @@ import { AGENT_KIND } from './constants.js';
 
 const bar = byId('window-statusbar');
 
+/** The bar's items the new version's notice follows: the running version, else the logo's button. */
+const VERSION_ITEM = '.sb-version';
+const APP_BUTTON_ITEM = '.sb-app';
+
 /** What the logo's button is called (data-sb), for the click that opens Termilly's menu. */
 const APP_ITEM = 'app';
 
@@ -32,7 +36,7 @@ const APP_BUTTON = `<button class="sb-item sb-app" data-sb="${APP_ITEM}" title="
 /** What a row of the menu does in the app. @type {Record<string, () => void>} */
 const APP_RUNS = {
   [APP_COMMAND.settings]: () => emit(EVENTS.openSettings),
-  [APP_COMMAND.update]: checkForUpdates,
+  [APP_COMMAND.update]: checkForUpdatesAloud,
 };
 
 /** @param {HTMLElement} anchor the logo's button */
@@ -75,12 +79,15 @@ const shownRepo = () => workspaceRepo(wsById(state.activeId));
 
 function update() {
   bar.hidden = state.settings.terminal.statusBar === false;
-  if (bar.hidden) return;
+  // No bar: the new version's notice is the title bar's.
+  if (bar.hidden) return void placeUpdateNotice(null);
   const version = updateStatus.current;
   const repo = shownRepo();
   setHtmlIfChanged(bar, APP_BUTTON + (version ? `<span class="sb-item sb-version" title="${escapeHtml(`Termilly ${version}`)}">${escapeHtml(version)}</span>` : '')
     + countsHtml() + LIMIT_AGENTS.map(limitsHtml).join('')
     + `<span class="sb-fill"></span>${repo ? repoHtml(repo) : ''}`);
+  // The new version's notice follows the running version (or the logo, until the version is known).
+  placeUpdateNotice(bar.querySelector(VERSION_ITEM) ?? bar.querySelector(APP_BUTTON_ITEM));
 }
 
 bar.addEventListener('click', e => {

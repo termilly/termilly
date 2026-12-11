@@ -87,6 +87,47 @@ step('the logo fits the bar, whose height stays, and opens Termilly’s menu', a
   await app.eval(async t => (await t.import('settings.js')).toggleSettings());
 });
 
+/** The host's word on updates, as it sends it. @param {{ version: string } | null} available */
+const updateStatus = available => app.eval((t, a) => t.fromHost('update:status', { current: '1.10.1', checkedAt: 1, available: a && { ...a, installable: true } }), available);
+/** Where the new version's notice is, and what it says. */
+const notice = () => app.eval((t, s) => {
+  const chip = t.$('#update-chip');
+  return { shown: !chip.hidden, text: chip.textContent, afterVersion: chip.previousElementSibling?.classList.contains('sb-version') === true && chip.parentElement === t.$(s),
+    inTitleBar: !!chip.closest('#titlebar'), barHeight: t.$(s).getBoundingClientRect().height };
+}, WINDOW_BAR);
+
+step('a new version’s notice follows the version on the bar, and goes to the title bar while there is no bar', async () => {
+  await updateStatus({ version: '9.9.0' });
+  await until(async () => (await notice()).shown, 'the notice');
+  assert.deepEqual(await notice(), { shown: true, text: 'Update 9.9', afterVersion: true, inTitleBar: false, barHeight: BAR_HEIGHT });
+  await app.screenshot('update-notice');
+  // Its menu opens upwards, inside the window.
+  await app.eval(t => t.$('#update-chip').click());
+  const menu = await until(() => app.eval(t => { const m = t.$('.update-menu'); return m ? { above: m.getBoundingClientRect().bottom <= t.$('#update-chip').getBoundingClientRect().top + 1, top: m.getBoundingClientRect().top >= 0 } : null; }), 'the notice’s menu');
+  assert.deepEqual(menu, { above: true, top: true });
+  await app.key('.update-menu', 'Escape');
+  const bars = (/** @type {boolean} */ on) => app.eval(async (t, statusBar) => { (await t.import('preferences.js')).updateSettings('terminal', { statusBar }); }, on);
+  await bars(false);
+  await until(async () => (await notice()).inTitleBar, 'the notice in the title bar');
+  await bars(true);
+  await until(async () => (await notice()).afterVersion, 'the notice back on the bar');
+  await updateStatus(null);
+  await until(async () => !(await notice()).shown, 'the notice gone');
+});
+
+step('Check for an update from the logo’s menu says so when there is nothing newer', async () => {
+  // The host's answer follows the click at once, before the real one (which then says nothing more).
+  await app.eval((t, s) => {
+    t.$(`${s} .sb-app`).click();
+    const rows = Array.from(t.$$('.context-menu .menu-row'));
+    rows[rows.length - 1].click();
+    t.fromHost('update:status', { current: '1.10.1', checkedAt: 1, available: null });
+  }, WINDOW_BAR);
+  const said = await until(() => app.eval(t => t.$('.toasts .toast')?.textContent), 'the note');
+  assert.equal(said.trim(), 'You are up to date!');
+  await app.screenshot('up-to-date');
+});
+
 step('a shell in the workspace’s folder has no bar of its own', async () => {
   assert.equal(await terminalBarShown(), false);
 });

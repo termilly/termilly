@@ -10,7 +10,9 @@ import { state, GROUPS } from './store.js';
 import { showMenu, SEPARATOR } from './popups.js';
 import { confirmDialog, modal, CONFIRM_DIALOG } from './dialogs.js';
 import { escapeHtml, formatWhen } from './ui.js';
-import { byId, find, BRAND } from './dom.js';
+import { byId, find, BRAND, SIDE } from './dom.js';
+import { showToast } from './toasts.js';
+import { checkAnswer, availableText, CHECK_FAILED } from './updaterules.js';
 import { updateSettings } from './preferences.js';
 import { systemClipboard } from './sysclipboard.js';
 
@@ -31,19 +33,39 @@ const listeners = new Set();
  */
 export const onUpdateStatus = fn => listeners.add(fn);
 
-/** The title bar's update notice: its class and its id. */
+/** The update notice (the status bar's, or the title bar's while there is no status bar): its class and its id. */
 const CHIP = 'update-chip';
 /** The class of the notice's menus. */
 const MENU = 'update-menu';
 
 
+/** Whether the user asked for the check that is under way, and so gets its answer in a note. */
+let askedAloud = false;
+
 const chip = document.createElement('button');
 chip.className = CHIP;
 chip.id = CHIP;
 chip.hidden = true;
-// The title bar's left end is its place; the logo and the running version are on the window's status bar
-// (windowbar.js).
-find(byId('titlebar'), BRAND).append(chip);
+/** The title bar's left end: the notice's place while the window has no status bar. */
+const brand = find(byId('titlebar'), BRAND);
+brand.append(chip);
+/** Whether the notice is on the window's status bar, at the window's bottom: its menus open upwards there. */
+let onStatusBar = false;
+
+/**
+ * Puts the notice on the window's status bar, after the running version (windowbar.js), or back in the title bar.
+ * @param {Element | null} version the item it follows, or null for the title bar
+ */
+export function placeUpdateNotice(version) {
+  onStatusBar = !!version;
+  if (version) { if (version.nextElementSibling !== chip) version.after(chip); }
+  else if (chip.parentElement !== brand) brand.append(chip);
+}
+
+/** The notice's menu, opening away from the edge the notice is on. @param {import('./popups.js').MenuEntry[]} items */
+const noticeMenu = items => showMenu(items, chip, { className: MENU, side: onStatusBar ? SIDE.above : SIDE.below });
+/** Where the notice is, as Settings › About says it. */
+const noticePlace = () => (onStatusBar ? 'status bar' : 'title bar');
 
 /** The notice's icon: an arrow down into a tray. */
 const ICON = '<svg viewBox="0 0 16 16"><path d="M8 2.5v8M4.5 7L8 10.5 11.5 7M3 13.5h10"/></svg>';
@@ -138,8 +160,8 @@ chip.addEventListener('click', () => {
   if (!updateStatus.available) return;
   if (progress?.state === UPDATE_STATE.ready) void restartToUpdate();
   else if (progress?.state === UPDATE_STATE.byHand && progress.command) void installByHand(progress.command);
-  else if (progress?.state === UPDATE_STATE.downloading) showMenu([{ label: 'Cancel download', action: () => send(PAGE.updateCancel) }], chip, { className: MENU });
-  else if (progress?.state !== UPDATE_STATE.installing) showMenu(offerMenu(), chip, { className: MENU });
+  else if (progress?.state === UPDATE_STATE.downloading) noticeMenu([{ label: 'Cancel download', action: () => send(PAGE.updateCancel) }]);
+  else if (progress?.state !== UPDATE_STATE.installing) noticeMenu(offerMenu());
 });
 
 onHost(HOST.updateStatus, m => {
@@ -147,6 +169,10 @@ onHost(HOST.updateStatus, m => {
   else updateStatus = { .../** @type {import('./protocol.js').Host_updateStatus_1} */ (m), checking: false };
   render();
   for (const fn of listeners) fn(updateStatus);
+  if (!updateStatus.checking && askedAloud) {
+    askedAloud = false;
+    showToast({ text: checkAnswer(updateStatus) });
+  }
 });
 
 /** What Settings › About says about an update the user asked for. */
@@ -154,10 +180,10 @@ function progressText() {
   const progress = progressOf();
   switch (progress?.state) {
     case UPDATE_STATE.downloading: return `Downloading the update: ${progress.percent}%.`;
-    case UPDATE_STATE.ready: return 'The update is downloaded: Restart to update in the title bar installs it.';
+    case UPDATE_STATE.ready: return `The update is downloaded: Restart to update in the ${noticePlace()} installs it.`;
     case UPDATE_STATE.installing: return 'Installing the update.';
     case UPDATE_STATE.failed: return progress.message ?? 'The update failed.';
-    case UPDATE_STATE.byHand: return 'The update is downloaded: install it from a terminal (the title bar has the command).';
+    case UPDATE_STATE.byHand: return `The update is downloaded: install it from a terminal (the ${noticePlace()} has the command).`;
     default: return null;
   }
 }
@@ -167,12 +193,18 @@ export function updateAboutHtml() {
   const s = updateStatus;
   const when = s.checkedAt ? `Last checked ${formatWhen(s.checkedAt)}.` : 'Not checked yet.';
   const result = s.checking ? 'Checking…'
-    : s.failed ? 'Couldn’t reach the update server; it tries again later.'
-    : progressText() ?? (s.available ? `Termilly ${s.available.version} is available.`
+    : s.failed ? CHECK_FAILED
+    : progressText() ?? (s.available ? availableText(s.available.version)
     : s.checkedAt ? 'You have the latest version.' : '');
   return `<span class="update-about">${escapeHtml(result)} ${when}</span>`;
 }
 
 export const checkForUpdates = () => send(PAGE.updateCheck);
+
+/** A check whose answer is said in a note once it's done (the logo's menu): up to date, a newer version, or no answer. */
+export function checkForUpdatesAloud() {
+  askedAloud = true;
+  checkForUpdates();
+}
 
 send(PAGE.updateStatus);

@@ -76,7 +76,15 @@ step('Minimal moves the toolbar into a hidden dock and the sidebar away', async 
   await app.screenshot('02-minimal-hidden');
 });
 
-step('a new version\'s notice shows on the strip, without the rest of the brand', async () => {
+/** Switches the status bars the way Settings does. @param {boolean} on */
+const statusBar = on => app.eval(async (t, statusBar) => {
+  (await t.import('preferences.js')).updateSettings('terminal', { statusBar });
+}, on);
+
+step('with no status bar, a new version\'s notice shows on the strip, without the rest of the brand', async () => {
+  // With the status bar, the notice is there (window-statusbar.e2e.mjs).
+  await statusBar(false);
+  await until(() => app.eval(t => !!t.$('#titlebar .brand > #update-chip')), 'the notice back in the strip');
   const look = shown => app.eval((t, shown) => {
     const chip = globalThis.document.getElementById('update-chip');
     chip.hidden = !shown;
@@ -91,6 +99,7 @@ step('a new version\'s notice shows on the strip, without the rest of the brand'
   await pause(1000); // the screenshot grabs the screen, which WebKit repaints a moment later
   await app.screenshot('02b-minimal-update');
   assert.deepEqual(await look(false), { chip: false, logo: false, brand: 'none' });
+  await statusBar(true);
 });
 
 step('switching workspaces keeps the strip, the window buttons and the dock as they were', async () => {
