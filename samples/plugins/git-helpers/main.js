@@ -1,5 +1,5 @@
 // A sample Termilly plugin. It runs sandboxed: `termilly` is all it can reach.
-// Typing into a terminal needs Settings › Terminal › "Let scripts and agents type".
+// Typing into a terminal needs Settings › Agents › "Let scripts and agents type".
 
 const type = (pane, text) => termilly.call('send', { pane, text, enter: false });
 

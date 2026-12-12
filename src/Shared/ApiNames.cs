@@ -88,7 +88,7 @@ internal static class ApiMethods
     public const string WorkerReport = "worker_report";
     public const string WorkerAsk = "worker_ask";
 
-    /// <summary>The methods that type into a terminal: they need Settings › Terminal › API, and may wait on the user.</summary>
+    /// <summary>The methods that type into a terminal: they need Settings › Agents, and may wait on the user.</summary>
     public static readonly IReadOnlyList<string> Typing = [Send, Snippet, Ask];
 
     /// <summary>The methods that make something run later or now, or change what runs: they need the same setting as typing.</summary>

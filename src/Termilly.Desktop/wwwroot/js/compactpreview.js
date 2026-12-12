@@ -1,7 +1,7 @@
 // @ts-check
 // A compact view card's preview (js/compact.js), also the notification center's (js/inboxpreview.js): all the
 // question the agent waits on says, in a dialog with its choices. A command is shown whole again, or read out as steps
-// (the Command / Steps switch, which is Settings › Terminal › Agents' "Show a command as"); Claude Code's warning comes
+// (the Command / Steps switch, which is Settings › Agents › "Show a command as"); Claude Code's warning comes
 // first and makes refusing the default; its countdown runs on. Other prompts show their lines.
 
 import { modal } from './dialogs.js';

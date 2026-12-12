@@ -3,7 +3,7 @@
 // estimate from the transcript's tokens (Pricing.cs) until that comes; subagents' estimates from their own
 // transcripts. Totals per workspace, and per day in a small ledger (Settings) for "today" and "this week". For Pro
 // and Max plans the dollars are what the work would cost on the API, not a bill: labelled "API value".
-// Settings › Terminal › Agent cost: dollars, tokens only, or off.
+// Settings › Agents › Agent cost: dollars, tokens only, or off.
 
 import { HOST } from './protocol.js';
 import { onHost } from './host.js';

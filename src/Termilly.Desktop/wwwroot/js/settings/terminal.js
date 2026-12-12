@@ -1,13 +1,13 @@
 // @ts-check
-// Settings › Terminal: the default shell, scrollback, listening ports, agents, production safety, logs, recordings, triggers and the
+// Settings › Terminal: the default shell, scrollback, listening ports, production safety, logs, recordings, triggers and the
 // shell profiles. Notifications and sounds have their own page (notifications.js).
 
 import { sys, SYSTEM_NAME } from '../host.js';
-import { state, isSshProfile, activityChanged, emit, GROUPS, EVENTS } from '../store.js';
+import { state, isSshProfile, activityChanged, GROUPS } from '../store.js';
 import { escapeHtml, ICONS, profileOptionsHtml } from '../ui.js';
 import { environments } from '../environments.js';
 import { updateSettings } from '../preferences.js';
-import { row, seg, toggle, group, choices, flags, OFF_LABEL } from './controls.js';
+import { row, seg, toggle, group, choices } from './controls.js';
 import { SECTION } from './page.js';
 import { triggerList, triggerActions, triggerClick, triggerChange, triggerInput } from './triggers.js';
 import { shellList, profileActions, profileClick } from './profiles.js';
@@ -15,7 +15,7 @@ import { SETTING_VALUES } from '../constants.js';
 import { targetOf } from '../dom.js';
 
 /** The choices of the settings used here (C#'s SettingValues). */
-const { hiddenScrollback, costDisplay, agentLine, askView, taskView, agentWorkIn, agentBranchNames, agentWorktreeLimit, agentLimit, prodPaste, logFormat, linkClick, clipLimit, newTerminals } = SETTING_VALUES;
+const { hiddenScrollback, prodPaste, logFormat, linkClick, clipLimit, newTerminals } = SETTING_VALUES;
 
 /** Clipboard's rows: keeping copies, from other apps too, after a restart, how many. */
 const clipRows = () => row('Keep copies', 'Paste them again from the Clipboard panel (Ctrl+Shift+X).', toggle('clips.enabled'), { keywords: 'clipboard history copy paste' })
@@ -27,8 +27,6 @@ const clipRows = () => row('Keep copies', 'Paste them again from the Clipboard p
 const STATUS_BAR = 'terminal.statusBar';
 /** The autocomplete rows that need it on. */
 const AUTOCOMPLETE = 'terminal.autocomplete';
-/** The branch of a merged worktree can only go with it. */
-const MERGE_REMOVES = 'agents.mergeRemovesWorktree';
 /** The plan's two windows in the bar: with either on, Termilly reads the limits (agents.claudeLimits follows them, statusbar.js). */
 const FIVE_HOUR = 'terminal.statusFiveHour';
 const WEEK = 'terminal.statusWeek';
@@ -74,36 +72,6 @@ const mouseRows = () => row('Copy on select', 'Selecting text copies it.', toggl
 const autocompleteRows = () => row('Suggest commands from history', 'Grey text after the cursor. → takes it, Ctrl+→ one word.', toggle(AUTOCOMPLETE), { keywords: 'autocomplete suggest suggestion complete history ghost inline' })
   + row('Words on the screen in the list', 'The list (Ctrl+Shift+Space) also offers words on screen.', toggle('terminal.autocompleteScreenWords'), { keywords: 'autocomplete suggest list words screen', needs: AUTOCOMPLETE });
 
-/** What agents report, what they may do, and how they show. */
-const agentRows = () => row('Agent integration', 'Claude Code and Codex report what they’re doing. New terminals only.', toggle('agents.integration'))
-  + row('Agents can read other terminals', 'Secrets are redacted.', toggle('agents.readDefault'), { keywords: 'agent read output mcp terminal other watch wait' })
-  + row('Let scripts and agents type', 'They can open terminals and type into them.', toggle('agents.apiAllowInput'))
-  + row('Agent cost', 'In the sidebar and the status bar.',
-    seg('agents.costDisplay', [[costDisplay.cost, 'Dollars'], [costDisplay.tokens, 'Tokens'], [costDisplay.off, OFF_LABEL]]), { keywords: 'agent claude cost price dollars tokens spend usage budget' })
-  + row('Agent activity line', 'What the agent is doing, under its row in the sidebar.',
-    seg('agents.line', [[agentLine.on, 'On'], [agentLine.off, OFF_LABEL]]), { keywords: 'agent claude activity status line sidebar' })
-  + row('Context aware terminal naming', 'Its agent names the first prompt in up to five words, until you name one.',
-    toggle('agents.nameByTask'), { keywords: 'agent claude codex terminal name title task rename automatic context aware' })
-  + row('New agents work in', 'A worktree is made at the first prompt. The chat box can change it.',
-    seg('agents.workIn', [[agentWorkIn.folder, 'This folder'], [agentWorkIn.worktree, 'Their own worktree']]), { keywords: 'agent claude codex worktree branch folder parallel start new own' })
-  + row('Branch names', '{task} is where the first prompt’s words go.',
-    `<input class="field" data-setting-text="agents.branchNames" value="${escapeHtml(state.settings.agents.branchNames ?? '')}" placeholder="${agentBranchNames.default}" spellcheck="false" aria-label="Branch names">`,
-    { keywords: 'agent worktree branch name prefix task' })
-  + row('Worktrees at once', 'Past this many, no new worktree is made.',
-    seg('agents.worktreeLimit', choices(agentWorktreeLimit.all, limit => (limit ? String(limit) : 'No limit'))), { keywords: 'agent worktree limit most parallel at once' })
-  + row('After a merge, remove the worktree', 'Its terminal closes.', toggle(MERGE_REMOVES), { keywords: 'agent worktree merge remove clean up done' })
-  + row('After a merge, delete the branch', '', toggle('agents.mergeDeletesBranch'), { keywords: 'agent worktree merge delete branch done', needs: MERGE_REMOVES })
-  + row('Show a command as', 'Steps reads a chain out step by step. Also on the dialog’s switch.',
-    seg('agents.askView', [[askView.command, 'Command'], [askView.steps, 'Steps']]), { keywords: 'agent claude permission ask command steps dialog preview' })
-  + row('Live agents', 'Above this many, idle agents in other workspaces sleep.',
-    seg('agents.limit', choices(agentLimit.all, limit => (limit ? String(limit) : 'No limit'))));
-
-/** An agent's subagents and background tasks: where they're listed, and where one shows live. */
-const backgroundTaskRows = () => row('Where to show background tasks', '',
-  flags([['agents.tasksInSidebar', 'Workspace'], ['agents.tasksInBar', 'Terminal bar']]), { keywords: 'background task agent command running review test server sidebar chip bar' })
-  + row('Show a task', '', seg('agents.taskView', [[taskView.beside, 'Beside the terminal'], [taskView.below, 'Below the terminal']]),
-    { keywords: 'background task subagent live output viewer beside below split' });
-
 /** A row per environment (production, staging) with its host patterns, comma-separated. */
 function envPatternRows() {
   return environments().map(env => row(`${escapeHtml(env.label[0] + env.label.slice(1).toLowerCase())} hosts`,
@@ -127,8 +95,6 @@ const TERMINAL = {
     + group('Mouse and clipboard', mouseRows())
     + group('Clipboard history', clipRows())
     + group('Autocomplete', autocompleteRows())
-    + group('Agents', agentRows())
-    + group('Background tasks', backgroundTaskRows())
     + group('Status bar', statusBarRows())
     + group('Production safety', row('Ask before pasting', 'Into a production terminal.',
         seg('safety.prodPaste', [[prodPaste.always, 'Always'], [prodPaste.multiline, 'Several lines or risky'], [prodPaste.dangerous, 'Risky words'], [prodPaste.never, 'Never']]), { keywords: 'production prod safety confirm paste rm drop delete' })
@@ -169,8 +135,7 @@ const TERMINAL = {
   },
   input: triggerInput,
   changed(key) {
-    if (key === 'interface.showActivity' || key === 'agents.tasksInSidebar') for (const tab of state.tabs.values()) activityChanged(tab, true);
-    if (key === 'agents.nameByTask') for (const tab of state.tabs.values()) emit(EVENTS.tab, tab);
+    if (key === 'interface.showActivity') for (const tab of state.tabs.values()) activityChanged(tab, true);
   },
 };
 

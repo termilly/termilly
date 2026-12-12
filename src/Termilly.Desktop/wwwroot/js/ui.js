@@ -304,6 +304,8 @@ export const ICONS = {
   remote: '<svg viewBox="0 0 16 16"><path d="M8.5 10.5h-6a1 1 0 0 1-1-1v-6a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v2M4.5 13.5h4"/><rect x="10.5" y="7.5" width="4" height="7" rx="1"/></svg>',
   terminal: '<svg viewBox="0 0 16 16"><rect x="1.5" y="2.5" width="13" height="11" rx="2"/><path d="M4.5 6.5l2 1.5-2 1.5M8 9.5h3.5"/></svg>',
   workspaces: '<svg viewBox="0 0 16 16"><rect x="2.5" y="2.5" width="11" height="11" rx="2"/><path d="M6.5 2.5v11"/></svg>',
+  // An agent (Settings): a head with two eyes, every line on the pixel grid.
+  agents: '<svg viewBox="0 0 16 16"><rect x="3.5" y="4.5" width="9" height="8" rx="1.5"/><path d="M6.5 4.5v-2h3v2M1.5 7.5v3M14.5 7.5v3M6.5 10.5h3"/><rect x="6" y="7" width="1" height="1" fill="currentColor" stroke="none"/><rect x="9" y="7" width="1" height="1" fill="currentColor" stroke="none"/></svg>',
   keyboard: '<svg viewBox="0 0 16 16"><rect x="1.5" y="3.5" width="13" height="9" rx="1.5"/><path d="M5.5 9.5h5"/><rect x="4" y="6" width="1" height="1" fill="currentColor" stroke="none"/><rect x="6" y="6" width="1" height="1" fill="currentColor" stroke="none"/><rect x="8" y="6" width="1" height="1" fill="currentColor" stroke="none"/><rect x="10" y="6" width="1" height="1" fill="currentColor" stroke="none"/><rect x="12" y="6" width="1" height="1" fill="currentColor" stroke="none"/></svg>',
   info: '<svg viewBox="0 0 16 16"><circle cx="8.5" cy="8.5" r="5.5"/><path d="M8.5 8v3"/><rect x="8" y="5.5" width="1" height="1" fill="currentColor" stroke="none"/></svg>',
   sun: '<svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="2.8"/><path d="M8 1.8v1.4M8 12.8v1.4M1.8 8h1.4M12.8 8h1.4M3.6 3.6l1 1M11.4 11.4l1 1M3.6 12.4l1-1M11.4 4.6l1-1"/></svg>',

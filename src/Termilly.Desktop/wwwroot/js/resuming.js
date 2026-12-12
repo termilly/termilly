@@ -116,7 +116,7 @@ const typedLine = term => {
   return text.trimEnd();
 };
 
-/** Whether the agents report through their hooks (Settings › Terminal › Agent integration): off, Claude's don't. */
+/** Whether the agents report through their hooks (Settings › Agents › Agent integration): off, Claude's don't. */
 const hooksOn = () => state.settings.agents.integration !== false;
 
 /**

@@ -156,7 +156,7 @@ public sealed class ApiTests
     [InlineData("worker_start")]
     public void Changing_schedules_or_starting_a_team_is_refused_while_typing_is_off(string method)
     {
-        Assert.Contains("Settings › Terminal", Termilly.Desktop.Features.PageApi.SwitchedOff(method, [], allowInput: false));
+        Assert.Contains("Settings › Agents", Termilly.Desktop.Features.PageApi.SwitchedOff(method, [], allowInput: false));
         Assert.Null(Termilly.Desktop.Features.PageApi.SwitchedOff(method, [], allowInput: true));
     }
 

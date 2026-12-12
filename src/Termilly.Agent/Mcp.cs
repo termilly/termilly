@@ -6,7 +6,7 @@ namespace Termilly.Agent;
 /// <summary>
 /// `termilly mcp`: an MCP server over stdio (one JSON-RPC message a line) that lets a coding agent see Termilly's
 /// terminals, search the command history and report a status. Typing into terminals, and opening one that runs a
-/// command, work only when Termilly's Settings allow it (Settings › Terminal › API), so by default it's read-only; those
+/// command, work only when Termilly's Settings allow it (Settings › Agents), so by default it's read-only; those
 /// tools are listed anyway and a call says how to turn it on. Claude Code and Codex started in a Termilly terminal get it
 /// on their own (the shim, Shim.cs); elsewhere: claude mcp add termilly -- termilly mcp
 /// </summary>
@@ -160,7 +160,7 @@ internal static partial class Mcp
     /// What the tools that type or make something run say first. They're listed whether or not the user allows it, so an
     /// agent knows they're there; while it's off, a call says so and where it's turned on, which the agent can tell the user.
     /// </summary>
-    private const string NeedsTyping = "Needs the user's 'Let scripts and agents type' switch (Termilly: Settings › Terminal); while it's off, the call says so, so tell the user where to turn it on. ";
+    private const string NeedsTyping = "Needs the user's 'Let scripts and agents type' switch (Termilly: Settings › Agents); while it's off, the call says so, so tell the user where to turn it on. ";
 
     /// <summary>
     /// To do: the user's tasks, which an agent reads, adds to, ticks and finishes, and edits or deletes when the user asks
@@ -208,7 +208,7 @@ internal static partial class Mcp
 
     /// <summary>
     /// Schedules: commands, snippets and agent prompts that run on time. Any agent may list them; adding, changing or deleting one,
-    /// running one now or turning one on or off needs typing allowed (Settings › Terminal), as it makes something run.
+    /// running one now or turning one on or off needs typing allowed (Settings › Agents), as it makes something run.
     /// </summary>
     private static IEnumerable<JsonNode> ScheduleTools()
     {
@@ -314,7 +314,7 @@ internal static partial class Mcp
             Properties((ApiFields.Pane, Types.String, "Terminal id from list_terminals"), (ApiFields.Text, Types.String, "The command line, or the prompt for the agent there"), (ApiFields.TimeoutSeconds, Types.Integer, "Give up waiting after this many seconds (default 60, at most 100)")), [ApiFields.Pane, ApiFields.Text]);
         yield return Tool(ToolNames.RunSnippet, NeedsTyping + "Runs one of the user's snippets in a terminal, with values for its {{variables}} (those with a default can be left out).",
             Properties((ApiFields.Name, Types.String, "Snippet name from list_snippets"), (ApiFields.Pane, Types.String, "Terminal id"), (ApiFields.Vars, Types.Object, "Values for the snippet's variables")), [ApiFields.Name, ApiFields.Pane]);
-        yield return Tool(ToolNames.OpenTerminal, "Opens a new terminal, optionally running a command. With a command, it needs the user's 'Let scripts and agents type' switch (Termilly: Settings › Terminal); while it's off, the call says so, so tell the user where to turn it on.",
+        yield return Tool(ToolNames.OpenTerminal, "Opens a new terminal, optionally running a command. With a command, it needs the user's 'Let scripts and agents type' switch (Termilly: Settings › Agents); while it's off, the call says so, so tell the user where to turn it on.",
             Properties((ApiFields.Profile, Types.String, "Shell name or id"), (ApiFields.Cwd, Types.String, "Start folder"), (ApiFields.Name, Types.String, "Title"), (ApiFields.Workspace, Types.String, "Workspace name"), (ApiFields.Command, Types.String, "Command line to run, typed into the shell as is: quote its arguments for that shell (in PowerShell, 'single quotes' around text with spaces or brackets)")));
         yield return Tool(ToolNames.SendToTerminal, NeedsTyping + "Types text into a terminal, optionally pressing Enter.",
             Properties((ApiFields.Pane, Types.String, "Terminal id"), (ApiFields.Text, Types.String, "What to type"), (ApiFields.Enter, Types.Boolean, "Press Enter after it")), [ApiFields.Pane, ApiFields.Text]);

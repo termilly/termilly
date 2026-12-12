@@ -1,8 +1,8 @@
 // @ts-check
 // Settings for agents' worktrees (research/mockups/worktrees, Settings): how their branches are named, and that a
-// merged worktree is removed with its branch. The rows are in Settings, Terminal, Agents.
+// merged worktree is removed with its branch. The rows are in Settings, Agents, Worktrees.
 // Run with: npm run e2e (on Linux, under Xvfb; see tests/e2e/harness.mjs).
-// Covers: js/worksin.js js/worksinrules.js js/worktreedone.js js/worktree.js js/settings/terminal.js
+// Covers: js/worksin.js js/worksinrules.js js/worktreedone.js js/worktree.js js/settings/agents.js
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -130,7 +130,7 @@ step('a merge removes the worktree and its branch: the terminal closes, the work
 });
 
 step('Settings has the rows, the branch of a merged worktree only with its worktree', async () => {
-  await app.eval(async t => (await t.import('settings.js')).openSettings('terminal'));
+  await app.eval(async t => (await t.import('settings.js')).openSettings('agents'));
   const row = name => app.eval((t, name) => {
     const el = [...globalThis.document.querySelectorAll('.set-row')].find(r => r.textContent.trim().startsWith(name));
     return el ? { value: el.querySelector('input')?.value ?? el.querySelector('.switch')?.getAttribute('aria-checked') ?? el.querySelector('.seg .active')?.textContent, greyed: el.classList.contains('needs-off') } : null;

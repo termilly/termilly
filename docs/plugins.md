@@ -45,7 +45,7 @@ Methods for `call`:
 - `open {profile, cwd, name, workspace, command}`: opens a terminal.
 - `send {pane, text, enter}`: types into a terminal.
 
-`open` and `send` need Settings › Terminal › "Let scripts and agents type", the same rule as the CLI.
+`open` and `send` need Settings › Agents › "Let scripts and agents type", the same rule as the CLI.
 
 If the script throws (while loading, or in a handler) or doesn't finish loading within 3 seconds, the plugin is
 stopped. Settings › Plugins then shows it as disabled, with the error. The rest of Termilly carries on.

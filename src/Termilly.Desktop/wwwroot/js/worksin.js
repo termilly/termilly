@@ -1,7 +1,7 @@
 // @ts-check
 // Where a new agent works (rules: js/worksinrules.js): beside the Termilly view's box, an agent that has no prompt yet
 // says whether it will work in this folder or in a git worktree of its own, and a click changes it for this
-// terminal (Settings › Terminal › Agents says what it starts as). With a worktree picked, sending the first prompt
+// terminal (Settings › Agents says what it starts as). With a worktree picked, sending the first prompt
 // makes it (a branch named after the prompt, the folder Worktrees.cs puts beside the repository), starts the same
 // agent there in this terminal's place, and types the prompt once it's ready. After that the button only names the
 // branch.

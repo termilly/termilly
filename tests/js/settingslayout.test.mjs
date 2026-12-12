@@ -157,9 +157,24 @@ test('Terminal comes before Teams in the nav', () => {
 
 test('every Terminal row is under a named group', () => {
   assert.doesNotMatch(source('terminal.js'), /group\(''/);
-  for (const heading of ['Shell', 'Output', 'Mouse and clipboard', 'Clipboard history', 'Agents', 'Status bar']) {
+  for (const heading of ['Shell', 'Output', 'Mouse and clipboard', 'Clipboard history', 'Status bar']) {
     assert.match(source('terminal.js'), new RegExp(`group\\('${heading}'`), heading);
   }
+});
+
+test('Agents has a page of its own, between Terminal and Teams', () => {
+  const order = navOrder();
+  assert.equal(order.indexOf('agents'), order.indexOf('terminal') + 1, order.join(', '));
+  assert.equal(order.indexOf('teams'), order.indexOf('agents') + 1, order.join(', '));
+  for (const heading of ['General', 'What agents may do', 'Worktrees', 'Background tasks']) {
+    assert.match(source('agents.js'), new RegExp(`group\\('${heading}'`), heading);
+  }
+});
+
+test('the Terminal page keeps none of the settings that moved to Agents', () => {
+  const moved = [...source('agents.js').matchAll(/'(agents\.\w+)'/g)].map(m => m[1]);
+  assert.ok(moved.includes('agents.integration') && moved.includes('agents.workIn') && moved.includes('agents.tasksInBar'), moved.join(', '));
+  for (const key of moved) assert.ok(!source('terminal.js').includes(`'${key}'`), key);
 });
 
 test('descriptions are found, written out and filled in', () => {

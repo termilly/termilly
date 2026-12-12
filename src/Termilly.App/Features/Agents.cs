@@ -8,7 +8,7 @@ namespace Termilly.Desktop.Features;
 /// <summary>
 /// Coding agents in the terminals: Claude Code's hooks (AgentHooks, a pipe that also serves the termilly command and
 /// MCP server), the `claude agents` fallback for unhooked Claude Code, each session's token use, Claude's own cost,
-/// context and plan limits, and subagents. Follows Settings › Terminal › Agent integration and Claude usage.
+/// context and plan limits, and subagents. Follows Settings › Agents › Agent integration and Claude usage.
 /// </summary>
 internal sealed class AgentMonitor : IStartable, IDisposable
 {

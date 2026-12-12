@@ -67,7 +67,7 @@ internal sealed class PageApi(PageChannel page, ISettingsStore settings, IAppWin
         }
     }
 
-    /// <summary>Answers one request on a pool thread. Typing into a terminal needs Settings › Terminal › API.</summary>
+    /// <summary>Answers one request on a pool thread. Typing into a terminal needs Settings › Agents.</summary>
     public async Task<JsonObject> HandleAsync(JsonObject request)
     {
         var method = request[ApiFields.Method]!.ToString();
@@ -169,18 +169,18 @@ internal sealed class PageApi(PageChannel page, ISettingsStore settings, IAppWin
     }
 
     /// <summary>
-    /// Why a request is refused while Settings › Terminal › Let scripts and agents type is off, or null when it isn't (or the
+    /// Why a request is refused while Settings › Agents › Let scripts and agents type is off, or null when it isn't (or the
     /// switch is on): typing into a terminal, making a schedule run, and opening a terminal that runs a command, which is as
     /// good as typing one, whoever asks (an agent's MCP tool or the termilly command its shell runs). Opening a folder
     /// ("Open in Termilly") needs nothing.
     /// </summary>
     internal static string? SwitchedOff(string method, JsonObject request, bool allowInput) => allowInput ? null : method switch
     {
-        ApiMethods.Open when RunsCommand(request) => "Opening a terminal that runs a command from scripts and agents is off. Turn it on in Termilly: Settings › Terminal › Let scripts and agents type.",
-        _ when ApiMethods.Typing.Contains(method) => "Typing into terminals from scripts and agents is off. Turn it on in Termilly: Settings › Terminal › Let scripts and agents type.",
-        ApiMethods.WorkerStart => "Starting a worker from agents is off. Turn it on in Termilly: Settings › Terminal › Let scripts and agents type.",
-        ApiMethods.TeamStart => "Starting an agent team from agents is off. Turn it on in Termilly: Settings › Terminal › Let scripts and agents type.",
-        _ when ApiMethods.Scheduling.Contains(method) => "Adding, changing and running schedules from agents is off. Turn it on in Termilly: Settings › Terminal › Let scripts and agents type.",
+        ApiMethods.Open when RunsCommand(request) => "Opening a terminal that runs a command from scripts and agents is off. Turn it on in Termilly: Settings › Agents › Let scripts and agents type.",
+        _ when ApiMethods.Typing.Contains(method) => "Typing into terminals from scripts and agents is off. Turn it on in Termilly: Settings › Agents › Let scripts and agents type.",
+        ApiMethods.WorkerStart => "Starting a worker from agents is off. Turn it on in Termilly: Settings › Agents › Let scripts and agents type.",
+        ApiMethods.TeamStart => "Starting an agent team from agents is off. Turn it on in Termilly: Settings › Agents › Let scripts and agents type.",
+        _ when ApiMethods.Scheduling.Contains(method) => "Adding, changing and running schedules from agents is off. Turn it on in Termilly: Settings › Agents › Let scripts and agents type.",
         _ => null,
     };
 

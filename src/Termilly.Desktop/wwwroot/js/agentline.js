@@ -91,7 +91,7 @@ const FILE_LINE = /^(Editing|Writing|Reading) .*[\\/]/;
 export const fileLine = line => line.replace(FILE_LINE, '$1 ');
 
 /**
- * Whether the sidebar shows a terminal's activity line (Settings › Terminal › Agent activity line).
+ * Whether the sidebar shows a terminal's activity line (Settings › Agents › Agent activity line).
  * @param {Tab} tab
  */
 export function showsLine(tab) {

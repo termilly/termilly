@@ -113,8 +113,8 @@ test('a background task keeps the spinner, shows its row and chip, and holds "do
     await soon(async () => (await agentNow(app)).state === 'done', 'the turn ended');
     assert.deepEqual(await agentNow(app), { spin: 'spin', state: 'done', held: true });
 
-    // Settings › Terminal: Workspace off takes the rows away, the chip stays; on again brings them back.
-    await app.eval(async t => (await t.import('settings.js')).openSettings('terminal'));
+    // Settings › Agents: Workspace off takes the rows away, the chip stays; on again brings them back.
+    await app.eval(async t => (await t.import('settings.js')).openSettings('agents'));
     await app.click('[data-flag="agents.tasksInSidebar"]');
     await app.waitFor('.task-row', { gone: true });
     await app.waitFor('.tasks-chip', { text: '1 task' });
@@ -201,7 +201,7 @@ test("a task's row shows it live beside the terminal, below as Settings says, an
     await writeFile(output, 'Checking the callers\n', { flag: 'a' });
     await app.waitFor('.task-viewer .task-output', { text: 'Checking the callers' });
 
-    // Settings › Terminal › Background tasks › Show a task: Below moves it under the terminal.
+    // Settings › Agents › Background tasks › Show a task: Below moves it under the terminal.
     await app.eval(async t => (await t.import('preferences.js')).updateSettings('agents', { taskView: 'below' }));
     await app.waitFor('.pane.task-open[data-task-place="below"] .task-viewer');
 

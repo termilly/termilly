@@ -192,7 +192,7 @@ window.addEventListener('message', e => {
       try {
         // Workers are an agent's: a plugin is no terminal's agent, and could name any terminal as the one that asks.
         if (Object.values(WORKER_METHOD).includes(m.method)) throw new Error('Workers are started by agents, not plugins.');
-        if ((m.method === 'send' || m.method === 'open' || m.method === 'snippet') && !state.settings.agents.apiAllowInput) throw new Error('Opening and typing into terminals is off (Settings › Terminal › Let scripts and agents type).');
+        if ((m.method === 'send' || m.method === 'open' || m.method === 'snippet') && !state.settings.agents.apiAllowInput) throw new Error('Opening and typing into terminals is off (Settings › Agents › Let scripts and agents type).');
         result = await callApi(String(m.method), m.args ?? {});
       } catch (err) {
         error = /** @type {Error} */ (err).message;

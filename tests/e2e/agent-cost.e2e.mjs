@@ -1,4 +1,4 @@
-// An agent's cost in the sidebar (js/cost.js, js/sidebar.js) follows Settings › Terminal › Agent cost at once, without
+// An agent's cost in the sidebar (js/cost.js, js/sidebar.js) follows Settings › Agents › Agent cost at once, without
 // anything else having to draw the sidebar again; so does Listening ports. Run with: npm run e2e (on Linux, under Xvfb).
 // Covers: js/cost.js js/claudeusage.js js/statusbar*.js js/settings/agents*.js src/Termilly.App/Features/Agents.cs src/Termilly.App/ClaudeCost*.cs
 import { test, before, after } from 'node:test';
@@ -57,7 +57,7 @@ before(async () => {
     emit(EVENTS.tab, tab);
   });
   await app.waitFor('#sidebar .cost-chip');
-  await app.eval(async t => (await t.import('settings.js')).openSettings('terminal'));
+  await app.eval(async t => (await t.import('settings.js')).openSettings('agents'));
 });
 
 after(async () => { await app?.stop({ failed }); });
@@ -80,6 +80,8 @@ step('Listening ports off takes a terminal\'s port out of the sidebar at once', 
     send(PAGE.input, { id: [...state.tabs.values()][0].id, data: 'python3 -m http.server 47819 --bind 127.0.0.1\r' });
   });
   await app.waitFor('#sidebar .port-chip', { timeoutMs: 20_000 });
+  await app.eval(async t => (await t.import('settings.js')).openSettings('terminal'));
+  await app.waitFor('[data-setting="terminal.ports"]');
   const portShown = () => app.eval(async t => {
     const frame = () => new Promise(r => globalThis.requestAnimationFrame(() => r(undefined)));
     const { state } = await t.import('store.js');

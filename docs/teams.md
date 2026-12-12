@@ -11,7 +11,7 @@ workspace; a run gives it a goal and a git repository, in the workspace it's sta
   folded workspace shows a yellow count while one of its runs waits on you. A finished run leaves the list.
 - **Start a run**: Start a team run in the + menu (the title bar's makes it in the workspace in front; the + on a
   workspace's row in the sidebar, in that one), the workspace's right-click menu, To do's Implement card (Or a team),
-  a GitHub issue's Implement (Who does it), or by asking an agent (`start_team`, behind Settings › Terminal › Let
+  a GitHub issue's Implement (Who does it), or by asking an agent (`start_team`, behind Settings › Agents › Let
   scripts and agents type). The start page takes the whole terminals' area: write a goal, or tick tasks from that
   workspace's To do and issues from the folder's GitHub repository (several make one run), pick the team, the folder,
   the branch to start from and the check that must pass before anything lands (the one you typed for that repository
