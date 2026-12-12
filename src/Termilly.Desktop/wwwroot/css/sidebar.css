@@ -213,8 +213,9 @@ button:is(.mc-row, .mc-ws) { width: 100%; text-align: left; }
 .tab-eye { display: grid; flex: none; color: var(--muted); }
 /* Allow everything on (js/allowmark.js): an open lock right after the name. */
 .allow-lock { display: grid; flex: none; margin-left: 4px; color: var(--muted); }
-/* On a terminal's row (not a team run's), one pixel further from the name. */
-.tab-row:not(.run-row) > .allow-lock { margin-left: 5px; }
+/* On a terminal's row (not a team run's), one pixel further right: from the name, and into the room before the row's
+   marks, so it moves that pixel when a long name is cut short too. */
+.tab-row:not(.run-row) > .allow-lock { margin: 0 -1px 0 5px; }
 /* With no activity mark on the row it stands in that mark's place: the mark takes 17px with its margins, the lock's
    16px box one less, so it gets the one pixel (whole pixels keep it sharp). */
 .tab-row .chips > .allow-lock.at-end { margin: 0 1px 0 0; }

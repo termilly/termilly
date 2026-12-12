@@ -103,5 +103,6 @@ test('the lock takes the activity mark\'s place at the row\'s end, and stays aft
   assert.deepEqual(lockOnRow(tab, false), { afterName: '', atEnd: '' });
   assert.deepEqual(lockOnRow(tab, true), { afterName: '', atEnd: '' });
   assert.match(source('sidebar.js'), /<span class="name">\$\{escapeHtml\(shownName\(tab\)\)\}<\/span>\$\{lock\.afterName\}/);
-  assert.match(source('sidebar.js'), /\$\{activity\}\$\{lock\.atEnd\}<\/span>/);
+  // The stop button swaps with the spinner inside the chips, so nothing before them moves on hover.
+  assert.match(source('sidebar.js'), /\$\{activity\}\$\{stop\}\$\{lock\.atEnd\}<\/span>/);
 });

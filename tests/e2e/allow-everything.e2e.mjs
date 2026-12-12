@@ -123,6 +123,23 @@ step('turned on from the menu, the waiting prompt is answered Yes, and the mark 
   assert.equal(row.inChips, !row.activity);
   assert.equal(row.atEnd, !row.activity);
   assert.equal(row.afterName, row.activity);
+  // Pointed at, the stop button takes the spinner's slot: the lock and the row's end stay where they were.
+  const hover = await app.eval(() => {
+    const el = /** @type {HTMLElement} */ (globalThis.document.querySelector('.tab-row:has(.allow-lock)'));
+    const spin = /** @type {HTMLElement | null} */ (el.querySelector('.chips .activity.spin')), stop = /** @type {HTMLElement | null} */ (el.querySelector('.chips .agent-stop'));
+    const lock = el.querySelector('.allow-lock'), chips = el.querySelector('.chips');
+    if (!spin || !stop || !lock || !chips) return null;
+    const at = () => ({ lock: lock.getBoundingClientRect().left, chips: chips.getBoundingClientRect().left, end: chips.getBoundingClientRect().right });
+    const before = at();
+    // What the row's :hover rules do (css/agents.css), which no real pointer is here to set off.
+    spin.style.display = 'none';
+    stop.style.display = 'inline-block';
+    const after = at();
+    spin.style.display = '';
+    stop.style.display = '';
+    return { before, after };
+  });
+  if (hover) assert.deepEqual(hover.after, hover.before);
   // In the mark's place, the lock's middle is the mark's (to half a pixel: it sits on whole pixels) and nothing else moves.
   const swap = await app.eval(() => {
     const el = /** @type {HTMLElement} */ (globalThis.document.querySelector('.tab-row:has(.allow-lock)'));

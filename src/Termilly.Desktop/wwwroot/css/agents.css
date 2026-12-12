@@ -13,9 +13,11 @@
 .agent-line.error { color: var(--danger, #ff7b72); }
 .agent-stop { display: none; flex: none; width: 16px; height: 16px; border-radius: 4px; background: color-mix(in srgb, var(--danger, #ff7b72) 18%, transparent); position: relative; }
 .agent-stop::after { content: ''; position: absolute; inset: 5px; border-radius: 1px; background: var(--danger, #ff7b72); }
-/* In place of the ring that says it works, so the row's end stays still. */
+/* In place of the ring that says it works, in the same slot (the ring takes 17px with its margins, the button 16px and
+   one of margin), so the row's end and what comes before it stay still. */
 .tab-row:hover .agent-stop { display: inline-block; }
-.tab-row:hover:has(> .agent-stop) .activity.spin { display: none; }
+.tab-row:hover:has(.agent-stop) .activity.spin { display: none; }
+.tab-row .chips > .agent-stop { margin-right: 1px; }
 .agent-stop:hover { background: color-mix(in srgb, var(--danger, #ff7b72) 35%, transparent); }
 /* A quiet square like the other buttons, tinted red; solid red when pointed at (research/mockups/terminal-titlebar-stop A). */
 .pane-btn.agent-stop-btn { background: color-mix(in srgb, var(--danger) 14%, transparent); color: var(--danger-text); opacity: 1; }
