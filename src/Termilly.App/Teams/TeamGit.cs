@@ -17,7 +17,6 @@ internal sealed partial class TeamGit(LocalGit git, IProcessRunner runner) : ITe
     /// <summary>How much of a failed check's output goes back to the builder.</summary>
     private const int TailLines = 15;
     private const string Head = "HEAD";
-    private const string WindowsShell = "cmd.exe";
     /// <summary>Makes rev-parse name a commit, never a tree or a tag object.</summary>
     private const string CommitSuffix = "^{commit}";
     private const string BranchRef = "refs/heads/";
@@ -365,7 +364,7 @@ internal sealed partial class TeamGit(LocalGit git, IProcessRunner runner) : ITe
 
     /// <summary>The check, through the system's shell, as typed.</summary>
     private static ProcessRequest CheckRequest(string folder, string check) =>
-        (OperatingSystem.IsWindows() ? new ProcessRequest(WindowsShell, ["/d", "/s", "/c", check]) : new ProcessRequest("/bin/sh", ["-c", check]))
+        (OperatingSystem.IsWindows() ? new ProcessRequest(SystemShell.Windows, ["/d", "/s", "/c", check]) : new ProcessRequest(SystemShell.Unix, [SystemShell.UnixCommandOption, check]))
         with { WorkingDirectory = folder, Timeout = CheckTimeout };
 
     private static string Tail(string output, string between)

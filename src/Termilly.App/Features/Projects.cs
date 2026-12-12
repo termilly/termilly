@@ -234,7 +234,7 @@ internal sealed class GitHandler(
 }
 
 /// <summary>"New agent in worktree" (Worktrees.cs, js/worktree.js): creating, checking and removing an agent's worktree.</summary>
-internal sealed class WorktreeHandler(PageChannel page, Worktrees worktrees) : IMessageHandler
+internal sealed class WorktreeHandler(PageChannel page, Worktrees worktrees, WorktreeSetup setup) : IMessageHandler
 {
     public void Register(MessageRouter router)
     {
@@ -254,6 +254,23 @@ internal sealed class WorktreeHandler(PageChannel page, Worktrees worktrees) : I
             worktrees.Remove(m.Repo ?? "", m.Path ?? "", m.Branch ?? "", m.DeleteBranch, m.Force);
             page.Post(new ToPage.WorktreeDone(m.RequestId));
         }));
+        // Started here, not on a worker: a Stop that follows at once finds it running.
+        router.On<FromPage.WorktreeSetup>(m => _ = SetUpAsync(m));
+        router.On<FromPage.WorktreeSetupStop>(m => setup.Stop(m.Path ?? ""));
+    }
+
+    /// <summary>Runs a worktree's set-up command, and answers how it ended.</summary>
+    private async Task SetUpAsync(FromPage.WorktreeSetup m)
+    {
+        try
+        {
+            var ended = await setup.RunAsync(m.Path ?? "", m.Command ?? "").ConfigureAwait(false);
+            page.Post(new ToPage.WorktreeSetupDone(m.RequestId, ended.ExitCode, ended.Output, ended.Stopped));
+        }
+        catch (Exception ex) when (Storage.IsFileError(ex))
+        {
+            page.Post(new ToPage.WorktreeFailed(m.RequestId, ex.Message));
+        }
     }
 
     /// <summary>Runs <paramref name="work"/> in the background; it answers, or its error does.</summary>

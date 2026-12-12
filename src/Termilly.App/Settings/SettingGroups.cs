@@ -503,6 +503,10 @@ internal sealed record SshSettings
 /// <summary>Coding agents: the hooks, how many run before idle ones hibernate, reading terminals, the API, cost and usage.</summary>
 internal sealed record AgentSettings
 {
+    /// <summary>The most repositories with a set-up command of their own, and the longest a folder or a command may be.</summary>
+    private const int MaxSetupCommands = 200;
+    private const int MaxSetupText = 2000;
+
     /// <summary>Agent integration: Claude Code's hooks in Termilly's terminals.</summary>
     public bool Integration { get; init; } = true;
     public int Limit { get; init; } = SettingValues.AgentLimit.Default;
@@ -537,6 +541,11 @@ internal sealed record AgentSettings
     public string TaskView { get; init; } = SettingValues.TaskView.Default;
     /// <summary>Where new agents work until their box says otherwise: this folder, or a worktree of their own (js/worksin.js).</summary>
     public string WorkIn { get; init; } = SettingValues.AgentWorkIn.Default;
+    /// <summary>
+    /// Each repository's set-up command, by its folder (js/worktreesetuprules.js repoKey): run in a new worktree
+    /// before its agent starts (WorktreeSetup.cs).
+    /// </summary>
+    public IReadOnlyDictionary<string, string>? SetupCommands { get; init; }
     /// <summary>The permission dialog shows a command as written, or as steps (js/compactpreview.js).</summary>
     public string AskView { get; init; } = SettingValues.AskView.Default;
 
@@ -576,6 +585,9 @@ internal sealed record AgentSettings
         AskView = SettingChecks.OneOf(AskView, SettingValues.AskView.All, SettingValues.AskView.Default),
         TaskView = SettingChecks.OneOf(TaskView, SettingValues.TaskView.All, SettingValues.TaskView.Default),
         WorkIn = SettingChecks.OneOf(WorkIn, SettingValues.AgentWorkIn.All, SettingValues.AgentWorkIn.Default),
+        SetupCommands = (SetupCommands ?? new Dictionary<string, string>())
+            .Where(c => c.Key.Length is > 0 and <= MaxSetupText && !string.IsNullOrWhiteSpace(c.Value) && c.Value.Length <= MaxSetupText)
+            .Take(MaxSetupCommands).ToDictionary(c => c.Key, c => c.Value.Trim()),
         Limit = SettingChecks.OneOf(Limit, SettingValues.AgentLimit.All, SettingValues.AgentLimit.Default),
         // The old "This workspace" choice is gone: it shows everywhere now.
         Line = SettingChecks.OneOf(Line, SettingValues.AgentLine.All, SettingValues.AgentLine.Default),

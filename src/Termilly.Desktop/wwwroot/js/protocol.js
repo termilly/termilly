@@ -241,6 +241,8 @@ export const PAGE = Object.freeze({
   windowDragPicture: 'window:dragPicture',
   worktreeCreate: 'worktree:create',
   worktreeRemove: 'worktree:remove',
+  worktreeSetup: 'worktree:setup',
+  worktreeSetupStop: 'worktree:setupStop',
   worktreeStatus: 'worktree:status',
 });
 
@@ -670,6 +672,8 @@ export const HOST = Object.freeze({
 /** @typedef {{ image?: string|null, x?: number, y?: number, width?: number, height?: number }} Page_windowDragPicture */
 /** @typedef {{ requestId?: string|null, folder?: string|null, branch?: string|null, base?: string|null }} Page_worktreeCreate */
 /** @typedef {{ requestId?: string|null, repo?: string|null, path?: string|null, branch?: string|null, deleteBranch?: boolean, force?: boolean }} Page_worktreeRemove */
+/** @typedef {{ requestId?: string|null, path?: string|null, command?: string|null }} Page_worktreeSetup */
+/** @typedef {{ path?: string|null }} Page_worktreeSetupStop */
 /** @typedef {{ requestId?: string|null, repo?: string|null, path?: string|null, branch?: string|null }} Page_worktreeStatus */
 
 /** @typedef {{ actions: Array<any> }} Host_actionDefaults */
@@ -859,8 +863,9 @@ export const HOST = Object.freeze({
 /** @typedef {{ requestId: string|null, repo: string, path: string, branch: string, copied: any, ok: boolean }} Host_worktreeReply_0 */
 /** @typedef {{ requestId: string|null, status: any, ok: boolean }} Host_worktreeReply_1 */
 /** @typedef {{ requestId: string|null, ok: boolean }} Host_worktreeReply_2 */
-/** @typedef {{ requestId: string|null, message: string, ok: boolean }} Host_worktreeReply_3 */
-/** @typedef {Host_worktreeReply_0|Host_worktreeReply_1|Host_worktreeReply_2|Host_worktreeReply_3} Host_worktreeReply */
+/** @typedef {{ requestId: string|null, exitCode: number, output: string, stopped: boolean, ok: boolean }} Host_worktreeReply_3 */
+/** @typedef {{ requestId: string|null, message: string, ok: boolean }} Host_worktreeReply_4 */
+/** @typedef {Host_worktreeReply_0|Host_worktreeReply_1|Host_worktreeReply_2|Host_worktreeReply_3|Host_worktreeReply_4} Host_worktreeReply */
 
 /**
  * @typedef {{
@@ -1100,6 +1105,8 @@ export const HOST = Object.freeze({
  *   'window:dragPicture': Page_windowDragPicture,
  *   'worktree:create': Page_worktreeCreate,
  *   'worktree:remove': Page_worktreeRemove,
+ *   'worktree:setup': Page_worktreeSetup,
+ *   'worktree:setupStop': Page_worktreeSetupStop,
  *   'worktree:status': Page_worktreeStatus,
  * }} PageMessages
  */

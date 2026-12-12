@@ -233,6 +233,18 @@ internal static partial class FromPage
     {
         public static string Type => "worktree:remove";
     }
+
+    /// <summary>Runs a repository's set-up command in a new worktree (WorktreeSetup.cs); answered when it ends.</summary>
+    internal sealed record WorktreeSetup(string? RequestId = null, string? Path = null, string? Command = null) : IPageMessage
+    {
+        public static string Type => "worktree:setup";
+    }
+
+    /// <summary>Ends the set-up command running in a worktree: its WorktreeSetup is answered as stopped.</summary>
+    internal sealed record WorktreeSetupStop(string? Path = null) : IPageMessage
+    {
+        public static string Type => "worktree:setupStop";
+    }
 }
 
 internal static partial class ToPage
@@ -325,6 +337,14 @@ internal static partial class ToPage
     }
 
     internal sealed record WorktreeDone(string? RequestId) : IHostMessage
+    {
+        public static string Type => "worktree:reply";
+
+        public bool Ok { get; } = true;
+    }
+
+    /// <summary>How a worktree's set-up command ended.</summary>
+    internal sealed record WorktreeSetupDone(string? RequestId, int ExitCode, string Output, bool Stopped) : IHostMessage
     {
         public static string Type => "worktree:reply";
 

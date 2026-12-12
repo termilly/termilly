@@ -183,6 +183,19 @@ button.sb-item:hover, button.sb-item.open { background: var(--hover); color: var
 .cv-worker-state { flex: none; }
 .cv-worker.needs-you .cv-worker-state { color: var(--attention); }
 .cv-worker-says { white-space: normal; }
+/* A new worktree's set-up command at work, in the chat its prompt came from (js/worktreesetup.js). */
+.cv-setup { display: grid; gap: 6px; margin: 8px 0 4px; padding: 6px 10px 8px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--muted); }
+.cv-setup-top { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.cv-setup-dot { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
+.cv-setup.failed .cv-setup-dot { background: var(--danger); }
+.cv-setup.stopped .cv-setup-dot { background: var(--muted); }
+.cv-setup-who { flex: none; color: var(--text); }
+.cv-setup-job { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cv-setup-state { flex: none; }
+.cv-setup.failed .cv-setup-state { color: var(--danger); }
+.cv-setup-out { overflow: auto; max-height: 160px; margin: 0; padding-top: 6px; border-top: 1px solid var(--border); font: inherit; white-space: pre-wrap; overflow-wrap: anywhere; }
+.cv-setup-acts { display: flex; flex-wrap: wrap; gap: 6px; }
+.cv-setup-note { color: var(--faint); }
 .cv-working { display: flex; align-items: center; gap: 8px; margin: 8px 0 4px; color: var(--accent); font-size: .92em; }
 .cv-working i { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 3px var(--accent-fill); animation: cv-pulse 1.4s infinite; }
 /* The prompt box and the status bar under it are one floor: no box, one hairline over it, and how the agent is

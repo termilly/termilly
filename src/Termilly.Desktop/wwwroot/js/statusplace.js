@@ -30,10 +30,10 @@ export function gitPart({ own, workspace, inside, ownWindow }) {
 }
 
 /** A path with a drive letter or a backslash is Windows': its letters' case doesn't count. */
-const WINDOWS_PATH = /^[a-zA-Z]:|\\/;
+export const WINDOWS_PATH = /^[a-zA-Z]:|\\/;
 
 /** @param {string} path with forward slashes and no slash at its end */
-const plain = path => path.replace(/\\/g, '/').replace(/\/+$/, '');
+export const plain = path => path.replace(/\\/g, '/').replace(/\/+$/, '');
 
 /**
  * Whether a folder is the workspace's or under it. A folder nobody knows counts as inside: nothing to warn about.

@@ -19,12 +19,16 @@ import { repoOf, tabFolder } from './gitstatus.js';
 import { markWorktree } from './worktree.js';
 import { terminalReady } from './together.js';
 import { copyOut } from './textmenu.js';
+import { setUp, setupCommand, editSetupCommand, SETUP_END } from './worktreesetup.js';
+import { folderName } from './statusgit.js';
 import { WORKS_IN, WORKS_IN_LABEL, WORKS_IN_DETAIL, MOST_TRIES, offered, worksIn, branchOf, numbered } from './worksinrules.js';
 
 /** The button beside the box (js/compactcomposer.js). */
 export const WHERE_BUTTON = '[data-cv-tool="where"]';
 /** The picked row's mark, at its end; its icon stays. */
 const NOW = '•';
+/** What the menu says of a repository with no set-up command. */
+const NO_COMMAND = 'None';
 /** What git and the host say of a branch or folder that's there already: the next name is tried. */
 const TAKEN = /already exists/i;
 /**
@@ -109,7 +113,10 @@ export function wireWorksIn(tab, el, changed) {
         changed();
       },
     }));
-    showMenu([{ label: 'Works in', heading: true }, ...rows], button, { side: SIDE.above });
+    const repo = repoOf(tabFolder(tab))?.root;
+    // What a new worktree of this repository runs before the agent starts (js/worktreesetup.js).
+    const setup = repo ? [{ label: 'Set-up command', detail: setupCommand(repo) || NO_COMMAND, icon: ICONS.terminal, action: () => { editSetupCommand(repo, folderName(repo)); } }] : [];
+    showMenu([{ label: 'Works in', heading: true }, ...rows, ...setup], button, { side: SIDE.above });
   });
 }
 
@@ -154,6 +161,24 @@ export async function sendToWorktree(tab, prompt, type) {
 }
 
 /**
+ * Sets a new worktree up with its repository's command, when it has one (js/worktreesetup.js). A worktree the user
+ * then didn't want is removed, with its branch: nothing was done in it.
+ * @param {Tab} tab the terminal the prompt came from: its chat shows the set-up
+ * @param {{ repo: string, path: string, branch: string }} made
+ * @param {string} prompt
+ * @returns {Promise<string>} one of SETUP_END
+ */
+async function setUpWorktree(tab, made, prompt) {
+  const command = setupCommand(made.repo);
+  if (!command) return SETUP_END.go;
+  const end = await setUp(tab, made, command, prompt);
+  if (end !== SETUP_END.remove) return end;
+  const gone = await request(PAGE.worktreeRemove, { repo: made.repo, path: made.path, branch: made.branch, deleteBranch: true, force: true });
+  if (!gone.ok) showToast({ text: `The worktree couldn’t be removed: ${gone.message}` }, tab.view?.el.ownerDocument ?? document);
+  return end;
+}
+
+/**
  * @param {Tab} tab
  * @param {string} prompt
  * @param {(tab: Tab, prompt: string) => unknown} type
@@ -167,6 +192,14 @@ async function moveToWorktree(tab, prompt, type) {
     return false;
   }
   if (!state.tabs.has(tab.id)) return true; // closed meanwhile: the worktree is there, in the Git window
+  const end = await setUpWorktree(tab, made, prompt);
+  if (end === SETUP_END.remove) return false; // the prompt is back in the box
+  if (end === SETUP_END.closed || !state.tabs.has(tab.id)) {
+    // Its terminal was closed while the worktree was set up: the prompt it never got isn't lost.
+    copyOut(prompt, SOURCE);
+    showToast({ text: 'The terminal was closed before the worktree was set up. Your prompt is copied.' });
+    return true;
+  }
   // A profile that starts this agent itself (Claude Code's) does so there too; else the agent's own command is typed.
   const starts = state.profiles.find(p => p.id === tab.profile)?.startCommand;
   const next = markWorktree(newTab({ wsId: tab.wsId, profile: tab.profile, cwd: made.path, command: !agent || agentOfCommand(starts) === agent ? null : AGENTS[agent].program }), made);

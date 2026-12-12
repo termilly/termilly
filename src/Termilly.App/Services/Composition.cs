@@ -38,6 +38,7 @@ internal static class Composition
         .AddSingleton<IGitHub, GitHub>()
         .AddSingleton<GitStatus>()
         .AddSingleton<Worktrees>()
+        .AddSingleton<WorktreeSetup>()
         .AddSingleton<Sftp>()
         .AddSingleton<FileCopies>()
         .AddSingleton<FolderTree>()

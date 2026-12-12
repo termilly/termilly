@@ -39,6 +39,7 @@ import { wireMode, showMode } from './compactmode.js';
 import { showToast } from './toasts.js';
 import { wireWorksIn, showWorksIn, startsInWorktree, sendToWorktree, isMoving } from './worksin.js';
 import { workersHtml, wireWorkers } from './workercards.js';
+import { setupHtml, wireSetup } from './worktreesetup.js';
 import { cardKey } from './compactcardkeys.js';
 import { wireTypedAnswer, focusTyped, typedDraft, keepTypedDraft } from './compactanswer.js';
 import { stoppedNow } from './compactstop.js';
@@ -547,7 +548,7 @@ function build(tab) {
   wireTools(tab, el);
   wireMode(tab, el, data => passKey(tab, data));
   wireWorksIn(tab, el, () => showWorksIn(tab, el, hasPrompt(tab)));
-  wireWorkers(el);
+  wireCards(tab, el);
   wireTypedAnswer(el, (key, text, menu) => answerTyped(tab, key, text, menu));
   wireCtrl(el);
   // Copy-on-select is the terminal's (termclipboard.js); the right-click menu is the terminal's too, with the view's
@@ -762,6 +763,16 @@ function submit(tab, input) {
 }
 
 /**
+ * The cards under the lines: an agent's workers, and a new worktree being set up.
+ * @param {Tab} tab
+ * @param {HTMLElement} el the view
+ */
+function wireCards(tab, el) {
+  wireWorkers(el);
+  wireSetup(tab, el, () => render(tab));
+}
+
+/**
  * A first prompt for a worktree of its own (js/worksin.js) goes there, with the agent; when the worktree can't be made
  * the prompt is back in the box. Pictures are in this terminal's agent already and can't follow: the words go first.
  * @param {Tab} tab
@@ -777,7 +788,8 @@ async function submitToWorktree(tab, input, text) {
   input.value = '';
   if (c.el) fitInput(input, find(c.el, FEED));
   const sent = await sendToWorktree(tab, text, typePrompt);
-  if (!sent && !input.value) input.value = text;
+  // Back in the box, before anything typed meanwhile.
+  if (!sent) input.value = input.value ? `${text}\n${input.value}` : text;
 }
 
 /**
@@ -896,8 +908,8 @@ function draw(tab) {
   const feed = find(c.el, FEED);
   const following = isFollowing(feed);
   const html = c.lines.length || waitsForAnswer(tab)
-    ? `<div class="cv-lines">${linesHtml(c.lines, lineLinks(tab, c.lines, () => render(tab)), howDrawn(tab))}</div>${workersHtml(tab)}${workingHtml(tab)}`
-    : `${emptyHtml(tab)}${workersHtml(tab)}`;
+    ? `<div class="cv-lines">${linesHtml(c.lines, lineLinks(tab, c.lines, () => render(tab)), howDrawn(tab))}</div>${workersHtml(tab)}${setupHtml(tab)}${workingHtml(tab)}`
+    : `${setupHtml(tab) || emptyHtml(tab)}${workersHtml(tab)}`;
   // Drawn again only when it changed: new elements under a pressed mouse button would lose its click (a press on a
   // card moves the focus about, which draws the view again), and a selection in the feed would be lost.
   if (drawn.get(feed) !== html) {
