@@ -193,6 +193,6 @@ keptStep('More\'s right-click has only the place choice, and a row inside More c
 step('Normal gives the buttons back to the title bar', async () => {
   await setInterface({ layout: 'normal' });
   await until(async () => (await strip()).groups.length === 0, 'the strip gave them back');
-  const back = await app.eval(() => !!globalThis.document.querySelector('#titlebar .tb-right > .toolbar, #titlebar .bar-dock .toolbar, .bar-dock .toolbar'));
+  const back = await app.eval(() => !!globalThis.document.querySelector('#titlebar .tb-side > .toolbar, .bar-dock .toolbar'));
   assert.ok(back, 'in the title bar\'s own places');
 });

@@ -13,7 +13,7 @@ import { showMenu, closeAll } from './popups.js';
 import { scheduleFit } from './terminals.js';
 import { find, targetOf, isAcross, nearestEdge, swallowNextClick, DOCK_SIDE, BRAND } from './dom.js';
 import { BESIDE, fraction, placeOf, seeded, formerPlace, sameSpot, inOrder, passing, sequenceOf,
-  besideIn, lastIn, pastAt } from './barplace.js';
+  besideIn, lastIn, pastAt, TERMINAL_GROUP } from './barplace.js';
 
 /** @typedef {import('./barplace.js').BarPlace} BarPlace */
 /** @typedef {import('./store.js').ToolbarState} ToolbarState */
@@ -50,7 +50,7 @@ const TIGHT = 'tight';
  * The groups besides the rest, by their names in the saved places (store.js toolPlaces) and their ids: New terminal
  * with the two splits, which always move together.
  */
-const TERMINAL = 'terminal';
+const TERMINAL = TERMINAL_GROUP;
 const TOOLS = Object.freeze([[TERMINAL, '#terminal-tools']]);
 /**
  * The names its buttons' places were saved under when each moved alone, the one to start from first: an upgraded

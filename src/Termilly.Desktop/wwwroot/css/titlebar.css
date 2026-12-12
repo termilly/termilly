@@ -103,6 +103,9 @@ body:not([data-sidebar="open"]) .crumb { opacity: 1; transform: none; }
    the right. */
 #titlebar:has(> .tb-left > .toolbar) { grid-template-columns: minmax(max-content, 1fr) auto minmax(max-content, 1fr); }
 #titlebar .tb-left > .brand + .toolbar { flex: none; margin-left: 12px; }
+/* With no notice before them they start as far from the window's left edge as from its top and bottom: 7px, one less
+   than the title bar's padding. Not on macOS, where the window's own buttons come first. */
+:root:not([data-os="mac"]) #titlebar .tb-left > .brand:not(:has(> .update-chip:not([hidden]))) + .toolbar { margin-left: -1px; }
 #titlebar .tb-left > .toolbar { flex: none; }
 /* There the workspace's name takes no room while it's hidden (the sidebar is open), and in a narrow window the app's name
    goes (js/toolbar.js). */

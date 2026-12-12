@@ -15,7 +15,20 @@ export const DEFAULT_AT = Object.freeze({ top: 1, left: 0, right: 0, bottom: 0.5
 /** Where on the left of the search box it goes when that's picked from its menu: next to the app's name. */
 export const LEFT_AT = 0;
 
-/** @typedef {import('./store.js').ToolbarState} ToolbarState */
+/** New terminal with the two splits: the group's name in the saved places of groups besides the rest (store.js toolPlaces). */
+export const TERMINAL_GROUP = 'terminal';
+
+/**
+ * Where every group starts on a new installation: in the title bar, left of the search box, from its start. A setup
+ * from before keeps its own (right of the search box until moved).
+ */
+export const FRESH_PLACE = Object.freeze({ side: TOP, beside: BESIDE.left, at: LEFT_AT });
+
+/**
+ * A group as saved: the edge of the window it's docked on (top unless moved), and where along it, from 0 at its start
+ * (left or top) to 1 at its end; on the top edge, which side of the search box (right unless moved).
+ * @typedef {{ side?: string, at?: number, beside?: string }} ToolbarState
+ */
 /** @typedef {{ side: string, beside: string, at: number }} BarPlace */
 
 /** @param {number} n */

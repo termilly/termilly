@@ -139,10 +139,20 @@ before(() => start());
 
 after(async () => { await app?.stop({ failed }); });
 
+step('a new installation has both groups left of the search box, as far from the left edge as from the top and bottom', async () => {
+  const w = await where();
+  for (const id of GROUPS) assert.equal(w[id].in, TITLE_LEFT, id);
+  assert.ok(w[TERM].left < w[MAIN].left, 'New terminal and the splits come first');
+  const bar = await app.eval(t => t.$('#titlebar').getBoundingClientRect().height);
+  assert.equal(w[TERM].left, w[TERM].top, 'left as top');
+  assert.equal(w[TERM].left, bar - w[TERM].bottom, 'left as bottom');
+  await app.screenshot('fresh-toolbar');
+});
+
 step('New terminal and the splits are one group, right beside the rest', async () => {
   assert.deepEqual(await termButtonGroups(), [TERM, TERM, TERM]);
   const w = await where();
-  for (const id of GROUPS) assert.equal(w[id].in, TITLE_RIGHT, id);
+  for (const id of GROUPS) assert.equal(w[id].in, TITLE_LEFT, id);
   assert.ok(apart(w));
   const gap = w[MAIN].left - w[TERM].right;
   assert.ok(gap >= 0 && gap < 24, `they touch (gap ${gap})`);

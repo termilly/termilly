@@ -15,6 +15,7 @@ import { windowInFront } from './windowshown.js';
 import { agentKind, agentOfProgram, agentOfCommand, AGENTS, AGENT_PROGRAMS } from './agentkinds.js';
 import { keepPlaces, keepPins, whenHostCloses } from './windows.js';
 import { sourceOf } from './newkinds.js';
+import { FRESH_PLACE, TERMINAL_GROUP } from './barplace.js';
 
 /** The kinds of node in a workspace's layout tree (see the top of this file). */
 export const NODE = Object.freeze({ leaf: 'leaf', split: 'split', tabs: 'tabs', preview: 'preview' });
@@ -140,11 +141,7 @@ const quickButtons = kinds => kinds.map(kind => ({ kind }));
  *   detached?: boolean, numbers?: boolean, highlight?: boolean, fontSize?: number, side?: string, height?: number }} NotepadState
  */
 
-/**
- * A group of the title bar's buttons (js/toolbar.js): the edge of the window it's docked on (top unless moved), and where along
- * it, from 0 at its start (left or top) to 1 at its end; on the top edge, which side of the search box (right unless moved).
- * @typedef {{ side?: string, at?: number, beside?: string }} ToolbarState
- */
+/** A group of the title bar's buttons as saved (js/toolbar.js, js/barplace.js). @typedef {import('./barplace.js').ToolbarState} ToolbarState */
 
 /**
  * Minimal's floating dock (js/dock.js): the edge it floats on (top unless moved), and whether it hides to a line
@@ -1127,6 +1124,9 @@ function savedFolds(saved) {
 export function restore(saved) {
   if (!saved || saved.version !== 1) {
     state.tags = SUGGESTED_TAGS.map(([name, color]) => ({ name, color }));
+    // A new installation: the title bar's buttons start on the left, New terminal and the splits first (js/toolbar.js).
+    state.toolbar = { ...FRESH_PLACE };
+    state.toolPlaces = { [TERMINAL_GROUP]: { ...FRESH_PLACE } };
     return false;
   }
   // Tags, sidebar settings and the Notepad survive even when every workspace was closed.
