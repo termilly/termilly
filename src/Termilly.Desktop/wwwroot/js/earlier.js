@@ -23,6 +23,8 @@ const ERASES = [2, 3];
 const START_LINES = 5000;
 /** Lines compared at a time, the window getting a turn between (a redraw can bring thousands). */
 const SLICE = 300;
+/** The screen with the scrollback, not a full-screen program's own. */
+const NORMAL = 'normal';
 
 /**
  * Per terminal: the first row not sent yet (a marker, so it stays on its row as the top drops rows), what's kept
@@ -82,7 +84,8 @@ function rowsOf(buffer, from, to) {
 function agentRuns(tab, e) {
   const runs = !!runningAgent(tab);
   const term = tab.view?.term;
-  if (runs === e.agent || !term) return e.agent;
+  // On the other screen (a full-screen program's) a marker would land there and go with it: noted once it's left.
+  if (runs === e.agent || !term || term.buffer.active.type !== NORMAL) return runs;
   e.agent = runs;
   const buffer = term.buffer.normal;
   const shellRow = buffer.baseY + buffer.cursorY;
@@ -100,7 +103,7 @@ function agentRuns(tab, e) {
  */
 function nearlyFull(tab) {
   const e = earlier.get(tab), term = tab.view?.term;
-  if (!e || !term || agentRuns(tab, e) || term.buffer.active.type !== 'normal') return;
+  if (!e || !term || agentRuns(tab, e) || term.buffer.active.type !== NORMAL) return;
   const buffer = term.buffer.normal;
   if (buffer.length < term.rows + term.options.scrollback) return;
   const from = firstRow(e);
@@ -120,7 +123,7 @@ function nearlyFull(tab) {
  */
 function wiped(tab) {
   const e = earlier.get(tab), term = tab.view?.term;
-  if (!e || !term || agentRuns(tab, e) || term.buffer.active.type !== 'normal') return;
+  if (!e || !term || agentRuns(tab, e) || term.buffer.active.type !== NORMAL) return;
   const buffer = term.buffer.normal;
   const { lines } = rowsOf(buffer, firstRow(e), buffer.length);
   while (lines.length && !lines[lines.length - 1]) lines.pop();

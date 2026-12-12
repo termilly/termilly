@@ -97,6 +97,22 @@ test('an agent started in a shell: what the shell showed before is kept, the age
   assert.deepEqual(kept(tab), ['PS> npm test', '12 passing']);
 });
 
+test('an agent that exits on its full screen is passed over once the screen of the shell is back', async () => {
+  const tab = terminal(['PS> codex']);
+  agentStarts(tab);
+  await settle();
+  sentToHost.length = 0;
+  tab.rows.push('agent output left behind');
+  tab.view.term.buffer.active.type = 'alternate';
+  agentExits(tab);
+  tab.view.term.buffer.active.type = 'normal';
+  tab.lineFeed();
+  tab.rows.push('PS> dir');
+  tab.wipe();
+  await settle();
+  assert.deepEqual(kept(tab), ['PS> dir']);
+});
+
 test('after the agent exits the shell is kept again, from there', async () => {
   const tab = terminal(['PS> claude']);
   agentStarts(tab);
