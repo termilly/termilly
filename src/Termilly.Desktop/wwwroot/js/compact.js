@@ -48,6 +48,7 @@ import { selectWhole, selectFeed, selectInView } from './termselect.js';
 import { liveRow, typedPrompt, inputLine, inputRow, inputShown, suggestedPrompt, screenRows, rowsWithScrollback, drawerHolds, coverTerminal, isMenuPointer, NO_DRAWER } from './compactdrawer.js';
 import { settling } from './sizesettling.js';
 import { setCovered } from './terminalcover.js';
+import { followOnResize } from './feedfollow.js';
 import { showPreview } from './compactpreview.js';
 import { offersAllowAll, allowAllHtml } from './allowallbutton.js';
 import { followKeys, exactText, forgetDraft, addToDraft, goesAsPaste } from './compacttyped.js';
@@ -338,7 +339,7 @@ function apply(tab) {
   view.el.classList.toggle(SHOWN_CLASS, shown);
   const c = compactOf(tab);
   const appearing = shown && (!c.el || c.el.hidden === true);
-  if (shown && !c.el) c.el = build(tab);
+  if (shown && !c.el) c.el = watched(build(tab));
   const showing = !!c.el && shown && c.el.hidden;
   if (c.el) c.el.hidden = !shown;
   // Shown again: its prompt box takes the height its text needs at the pane's size now.
@@ -640,6 +641,16 @@ function fitInput(input, feed) {
   input.style.height = 'auto';
   input.style.height = `${input.scrollHeight}px`;
   if (following) feed.scrollTop = feed.scrollHeight;
+}
+
+/**
+ * A view just built, its feed kept at its newest line as the pane changes size and its prompt box fitted to its text
+ * at each size: by the view's own size, since its terminal may take a new size only once that settles.
+ * @param {HTMLElement} el the view
+ */
+function watched(el) {
+  followOnResize(find(el, FEED), { isFollowing, onResized: () => refitInput(el) });
+  return el;
 }
 
 /**

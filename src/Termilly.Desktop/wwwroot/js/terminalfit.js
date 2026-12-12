@@ -5,7 +5,7 @@
 // the size goes on changing, the terminals in sight follow each frame, a long history takes its new width once the
 // size settles, and the terminals out of sight are fitted after that, one a frame. A single change (a workspace
 // switched to, a terminal split or moved) fits those in sight fully at once. A terminal wholly covered by its agent's
-// view (js/terminalcover.js) doesn't follow at all while the size goes on changing: each new height has it size its
+// view (js/terminalcover.js) doesn't follow at all, and takes its size once that settles: each new height has it size its
 // drawing surface again (on Windows about 3 ms a terminal, of a frame's 7), for rows nobody sees.
 import { keepTermScroll } from './scrollkeep.js';
 
@@ -80,7 +80,7 @@ export function fitScheduler({ tabs, inSight, waits, fit, frame, cancelFrame, la
     const live = now() - fittedAt < SETTLE_MS;
     frameId = frame(() => {
       fittedAt = now();
-      for (const tab of shown()) if (!(live && waits(tab))) fit(tab, live);
+      for (const tab of shown()) if (!waits(tab)) fit(tab, live);
     });
     settleId = later(settle, SETTLE_MS);
   };

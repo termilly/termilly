@@ -150,9 +150,12 @@ test('while the size goes on changing, a terminal covered by its Chat view waits
   assert.deepEqual(h.fitted, ['a', 'b']);
 });
 
-test('a single change fits a covered terminal at once too', () => {
+// At once, its size told to the agent would be the first of a drag's: the agent would draw itself twice.
+test('a single change fits a covered terminal once the size settles, not before', () => {
   const h = harness([{ id: 'b', shown: true, covered: true }]);
   h.schedule();
   h.runFrames();
+  assert.deepEqual(h.fitted, []);
+  h.settle();
   assert.deepEqual(h.fitted, ['b']);
 });
