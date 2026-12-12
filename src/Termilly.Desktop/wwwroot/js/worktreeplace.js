@@ -7,6 +7,7 @@ import { state, runningAgent, isRemote, wsById } from './store.js';
 import { tabRepo, workspaceRepo } from './gitstatus.js';
 import { showsLine } from './agentline.js';
 import { escapeHtml, ICONS } from './ui.js';
+import { doneRowLine } from './worktreedone.js';
 import { LINE, shortBranch, branchLine, namesBranch, lineOf, sameFolder } from './worktreeplacerules.js';
 
 /** @typedef {import('./gitstatus.js').RepoState} RepoState */
@@ -57,7 +58,8 @@ export function branchLineHtml(tab) {
   const { repo, inWorktree, branch } = placeOf(tab);
   if (!namesBranch({ inWorktree, agent: !!runningAgent(tab), branch, besideWorktree: !inWorktree && besideWorktree(tab, repo) })) return '';
   if (lineOf({ state: tab.agent?.state, activity: showsLine(tab) }) === LINE.activity) return '';
-  const line = branchLine({ branch: /** @type {string} */ (branch), changed: repo?.changed, ahead: repo?.ahead });
+  // A branch that is ready (or merged) says so in place of its name (js/worktreedone.js).
+  const line = doneRowLine(tab) ?? branchLine({ branch: /** @type {string} */ (branch), changed: repo?.changed, ahead: repo?.ahead });
   return `<div class="agent-line branch-line" data-tab="${escapeHtml(tab.id)}" title="${escapeHtml(`Branch ${branch}`)}">${escapeHtml(line)}</div>`;
 }
 

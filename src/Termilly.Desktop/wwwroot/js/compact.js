@@ -40,6 +40,7 @@ import { showToast } from './toasts.js';
 import { wireWorksIn, showWorksIn, startsInWorktree, sendToWorktree, isMoving } from './worksin.js';
 import { workersHtml, wireWorkers } from './workercards.js';
 import { setupHtml, wireSetup } from './worktreesetup.js';
+import { doneHtml, wireDone } from './worktreedone.js';
 import { cardKey } from './compactcardkeys.js';
 import { wireTypedAnswer, focusTyped, typedDraft, keepTypedDraft } from './compactanswer.js';
 import { stoppedNow } from './compactstop.js';
@@ -763,13 +764,14 @@ function submit(tab, input) {
 }
 
 /**
- * The cards under the lines: an agent's workers, and a new worktree being set up.
+ * The cards under the lines: an agent's workers, a new worktree being set up, and what a worktree's branch holds.
  * @param {Tab} tab
  * @param {HTMLElement} el the view
  */
 function wireCards(tab, el) {
   wireWorkers(el);
   wireSetup(tab, el, () => render(tab));
+  wireDone(tab, el, () => render(tab), text => typePrompt(tab, text));
 }
 
 /**
@@ -908,8 +910,8 @@ function draw(tab) {
   const feed = find(c.el, FEED);
   const following = isFollowing(feed);
   const html = c.lines.length || waitsForAnswer(tab)
-    ? `<div class="cv-lines">${linesHtml(c.lines, lineLinks(tab, c.lines, () => render(tab)), howDrawn(tab))}</div>${workersHtml(tab)}${setupHtml(tab)}${workingHtml(tab)}`
-    : `${setupHtml(tab) || emptyHtml(tab)}${workersHtml(tab)}`;
+    ? `<div class="cv-lines">${linesHtml(c.lines, lineLinks(tab, c.lines, () => render(tab)), howDrawn(tab))}</div>${workersHtml(tab)}${setupHtml(tab)}${doneHtml(tab)}${workingHtml(tab)}`
+    : `${setupHtml(tab) || emptyHtml(tab)}${workersHtml(tab)}${doneHtml(tab)}`;
   // Drawn again only when it changed: new elements under a pressed mouse button would lose its click (a press on a
   // card moves the focus about, which draws the view again), and a selection in the feed would be lost.
   if (drawn.get(feed) !== html) {

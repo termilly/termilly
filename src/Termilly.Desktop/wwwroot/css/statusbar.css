@@ -196,6 +196,22 @@ button.sb-item:hover, button.sb-item.open { background: var(--hover); color: var
 .cv-setup-out { overflow: auto; max-height: 160px; margin: 0; padding-top: 6px; border-top: 1px solid var(--border); font: inherit; white-space: pre-wrap; overflow-wrap: anywhere; }
 .cv-setup-acts { display: flex; flex-wrap: wrap; gap: 6px; }
 .cv-setup-note { color: var(--faint); }
+/* What an agent's worktree holds and where it goes, under its last answer (js/worktreedone.js). */
+.cv-done { display: grid; gap: 6px; margin: 8px 0 4px; padding: 6px 10px 8px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--muted); }
+.cv-done-top { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.cv-done-top svg { flex: none; width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1; }
+.cv-done-who { flex: 0 1 auto; min-width: 0; overflow: hidden; color: var(--text); text-overflow: ellipsis; white-space: nowrap; }
+.cv-done-job { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cv-done-state { flex: none; }
+.cv-done.ready .cv-done-state, .cv-done.uncommitted .cv-done-state, .cv-done.merged .cv-done-state { color: var(--ok); }
+.cv-done.conflicts .cv-done-state, .cv-done-warn { color: var(--attention); }
+.cv-done-files { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; padding-top: 6px; border-top: 1px solid var(--border); }
+.cv-done-file { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cv-done-lines { text-align: right; white-space: nowrap; }
+.cv-done-add { color: var(--ok); }
+.cv-done-del { color: var(--danger); }
+.cv-done-acts { display: flex; flex-wrap: wrap; gap: 6px; }
+.cv-done-note { color: var(--faint); }
 .cv-working { display: flex; align-items: center; gap: 8px; margin: 8px 0 4px; color: var(--accent); font-size: .92em; }
 .cv-working i { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 3px var(--accent-fill); animation: cv-pulse 1.4s infinite; }
 /* The prompt box and the status bar under it are one floor: no box, one hairline over it, and how the agent is

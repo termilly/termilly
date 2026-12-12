@@ -234,7 +234,7 @@ internal sealed class GitHandler(
 }
 
 /// <summary>"New agent in worktree" (Worktrees.cs, js/worktree.js): creating, checking and removing an agent's worktree.</summary>
-internal sealed class WorktreeHandler(PageChannel page, Worktrees worktrees, WorktreeSetup setup) : IMessageHandler
+internal sealed class WorktreeHandler(PageChannel page, Worktrees worktrees, WorktreeSetup setup, WorktreeWork work) : IMessageHandler
 {
     public void Register(MessageRouter router)
     {
@@ -252,6 +252,18 @@ internal sealed class WorktreeHandler(PageChannel page, Worktrees worktrees, Wor
         router.On<FromPage.WorktreeRemove>(m => Answer(m.RequestId, () =>
         {
             worktrees.Remove(m.Repo ?? "", m.Path ?? "", m.Branch ?? "", m.DeleteBranch, m.Force);
+            page.Post(new ToPage.WorktreeDone(m.RequestId));
+        }));
+        router.On<FromPage.WorktreeWork>(m => Answer(m.RequestId, () =>
+            page.Post(new ToPage.WorktreeWorkInfo(m.RequestId, work.Info(m.Repo ?? "", m.Path ?? "", m.Branch ?? "")))));
+        router.On<FromPage.WorktreeMerge>(m => Answer(m.RequestId, () =>
+        {
+            var merged = work.Merge(m.Repo ?? "", m.Branch ?? "", m.Into ?? "");
+            page.Post(new ToPage.WorktreeMerged(m.RequestId, merged.Commit, merged.Base, merged.Commits));
+        }));
+        router.On<FromPage.WorktreeUndoMerge>(m => Answer(m.RequestId, () =>
+        {
+            work.UndoMerge(m.Repo ?? "", m.Commit ?? "", m.Into ?? "");
             page.Post(new ToPage.WorktreeDone(m.RequestId));
         }));
         // Started here, not on a worker: a Stop that follows at once finds it running.

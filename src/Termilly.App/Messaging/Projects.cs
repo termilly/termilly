@@ -234,6 +234,24 @@ internal static partial class FromPage
         public static string Type => "worktree:remove";
     }
 
+    /// <summary>What an agent's worktree holds, for its done card (WorktreeWork.cs).</summary>
+    internal sealed record WorktreeWork(string? RequestId = null, string? Repo = null, string? Path = null, string? Branch = null) : IPageMessage
+    {
+        public static string Type => "worktree:work";
+    }
+
+    /// <summary>Merges a worktree's branch into the branch the repository's folder is on: Into, the one the card named.</summary>
+    internal sealed record WorktreeMerge(string? RequestId = null, string? Repo = null, string? Branch = null, string? Into = null) : IPageMessage
+    {
+        public static string Type => "worktree:merge";
+    }
+
+    /// <summary>Takes a merge out again, while nothing came after it.</summary>
+    internal sealed record WorktreeUndoMerge(string? RequestId = null, string? Repo = null, string? Commit = null, string? Into = null) : IPageMessage
+    {
+        public static string Type => "worktree:undoMerge";
+    }
+
     /// <summary>Runs a repository's set-up command in a new worktree (WorktreeSetup.cs); answered when it ends.</summary>
     internal sealed record WorktreeSetup(string? RequestId = null, string? Path = null, string? Command = null) : IPageMessage
     {
@@ -337,6 +355,22 @@ internal static partial class ToPage
     }
 
     internal sealed record WorktreeDone(string? RequestId) : IHostMessage
+    {
+        public static string Type => "worktree:reply";
+
+        public bool Ok { get; } = true;
+    }
+
+    /// <summary>What a worktree's branch holds.</summary>
+    internal sealed record WorktreeWorkInfo(string? RequestId, object Work) : IHostMessage
+    {
+        public static string Type => "worktree:reply";
+
+        public bool Ok { get; } = true;
+    }
+
+    /// <summary>A branch merged: the merge's commit, where it went, how many commits it brought.</summary>
+    internal sealed record WorktreeMerged(string? RequestId, string Commit, string Base, int Commits) : IHostMessage
     {
         public static string Type => "worktree:reply";
 

@@ -257,7 +257,7 @@ interface Tab {
   /** A layout's command for its first prompt. */
   startCommand?: string | null;
   /** The git worktree it was made for (js/worktree.js). */
-  worktree?: { repo: string; path: string; branch: string; copied?: number } | null;
+  worktree?: { repo: string; path: string; branch: string; copied?: number; merged?: import('../wwwroot/js/worktreedonerules.js').Merged | null } | null;
   /** Whether agents may read it, when its menu says (js/together.js). */
   agentRead?: boolean;
   /** The terminal whose agent or script opened this one (the API's open): it may read it and type into it (js/together.js). */

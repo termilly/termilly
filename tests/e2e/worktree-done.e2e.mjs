@@ -1,0 +1,195 @@
+// @ts-check
+// The done card of an agent in a worktree (research/mockups/worktrees, Done A): under the agent's last answer the card
+// says what its branch holds, and sends the work on: the changes in the Git window, a merge into the repository's
+// branch (with Undo), the agent asked to commit what isn't, a pull request, or the worktree cleaned up.
+// Run with: npm run e2e (on Linux, under Xvfb; see tests/e2e/harness.mjs).
+// Covers: js/worktreedone.js js/worktreedonerules.js js/worktreeplace.js src/Termilly.App/WorktreeWork.cs
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { readFile } from 'node:fs/promises';
+import { startApp } from './harness.mjs';
+import { makeRepo } from './repo.mjs';
+import { until } from './gitsteps.mjs';
+
+let app;
+let repo;
+let tree = '';
+let failed = false;
+
+/** A test that marks the run failed (with a screenshot of the moment) when it throws. @param {string} name @param {() => Promise<void>} run */
+const step = (name, run) => test(name, async () => {
+  try {
+    await run();
+  } catch (e) {
+    failed = true;
+    await app?.screenshot(name.replace(/\W+/g, '-')).catch(() => null);
+    throw e;
+  }
+});
+
+/** The prompts the fake Codex was sent. */
+async function prompts() {
+  try {
+    return (await readFile(path.join(app.dataDir, 'keys.jsonl'), 'utf8')).trim().split('\n').filter(Boolean).map(l => JSON.parse(l)).filter(e => e.event === 'prompt').map(e => e.text);
+  } catch { return []; }
+}
+
+/** The Termilly view of the terminal in use. */
+async function termillyView() {
+  await app.click('.pane.focused .view-btn:not([hidden])');
+  await until(() => app.eval(() => [...globalThis.document.querySelectorAll('.context-menu .menu-row')].some(r => r.textContent.trim().startsWith('Termilly'))), 'the view menu');
+  await app.eval(() => [...globalThis.document.querySelectorAll('.context-menu .menu-row')].find(r => r.textContent.trim().startsWith('Termilly')).click());
+  await app.waitFor('.pane.focused .compact-view:not([hidden]) .cv-input:not([readonly])');
+}
+
+/** A file committed in a folder. */
+async function commit(folder, file, text, message) {
+  fs.writeFileSync(path.join(folder, file), text);
+  await repo.git('-C', folder, 'add', file);
+  await repo.git('-C', folder, 'commit', '-q', '-m', message);
+}
+
+/** The agent's turn ends: the page looks at the worktree again. */
+const turnEnds = () => app.eval(async t => {
+  const { emit, EVENTS } = await t.import('store.js');
+  emit(EVENTS.agent, (await t.import('panes.js')).focusedTab());
+});
+
+/** The done card in the chat in use (null when there is none), and the terminal's line in the sidebar. */
+const card = () => app.eval(async t => {
+  const doc = globalThis.document;
+  const el = doc.querySelector('.pane.focused .cv-done');
+  const text = (/** @type {string} */ sel) => el?.querySelector(sel)?.textContent ?? '';
+  const id = (await t.import('panes.js')).focusedTab()?.id;
+  return {
+    card: el ? { state: el.className.replace('cv-done ', ''), who: text('.cv-done-who'), job: text('.cv-done-job'), says: text('.cv-done-state'), warn: text('.cv-done-warn'),
+      files: [...el.querySelectorAll('.cv-done-files > span')].map(s => s.textContent.trim()), buttons: [...el.querySelectorAll('button')].map(b => b.textContent) } : null,
+    line: doc.querySelector(`.branch-line[data-tab="${id}"]`)?.textContent ?? null,
+  };
+});
+
+/** Clicks a button of the card. @param {string} label */
+async function press(label) {
+  const button = () => app.eval((t, label) => {
+    const b = [...globalThis.document.querySelectorAll('.pane.focused .cv-done button')].find(x => x.textContent === label);
+    if (!b || b.disabled) return false;
+    b.click();
+    return true;
+  }, label);
+  await until(button, `the button ${label}`);
+}
+
+before(async () => {
+  repo = await makeRepo({ files: { 'a.txt': 'one\ntwo\n' } });
+  tree = path.join(`${repo.path}.worktrees`, 'agent-add-a-readme');
+  app = await startApp({ name: 'worktree-done', folder: repo.path, agents: { codex: { stdout: '', prompt: { lines: ['Fake Codex'], input: '› ', picks: [], timeoutMs: 600_000 } } } });
+  await app.waitFor('.pane .xterm');
+  await app.eval(async (t, folder) => {
+    const { state, wsById, emit, EVENTS, GROUPS } = await t.import('store.js');
+    const { updateSettings } = await t.import('preferences.js');
+    updateSettings(GROUPS.uiState, { tourSeen: true });
+    updateSettings('agents', { workIn: 'worktree' });
+    /** @type {any} */ (wsById(state.activeId)).cwd = folder;
+    emit(EVENTS.workspaces);
+    const { focusedTab } = await t.import('panes.js');
+    (await t.import('terminals.js')).typeAtPrompt(focusedTab(), 'codex');
+  }, repo.path);
+  await until(async () => (await app.agentCalls()).some(c => c.agent === 'codex' && c.args?.length > 1), 'Codex itself started');
+  await termillyView();
+  await app.eval(() => {
+    const input = globalThis.document.querySelector('.pane.focused .compact-view:not([hidden]) .cv-input');
+    input.value = 'Add a readme';
+    input.dispatchEvent(new globalThis.Event('input', { bubbles: true }));
+    globalThis.document.querySelector('.pane.focused .compact-view:not([hidden]) .cv-send').click();
+  });
+  await until(() => app.eval(async t => (await t.import('panes.js')).focusedTab()?.worktree?.branch === 'agent/add-a-readme'), 'the terminal in the worktree');
+  await until(async () => (await prompts()).includes('Add a readme'), 'the prompt reached the agent');
+  await termillyView();
+});
+
+after(async () => {
+  await app?.stop({ failed });
+  await repo?.dispose();
+});
+
+step('no card while the branch holds nothing', async () => {
+  await turnEnds();
+  await new Promise(r => setTimeout(r, 1000));
+  assert.equal((await card()).card, null);
+});
+
+step('a turn that ends with commits shows the card: the branch, its files, and where the work can go', async () => {
+  await commit(tree, 'README.md', 'Hello\n', 'Add a readme');
+  await turnEnds();
+  await until(async () => (await card()).card?.state === 'ready', 'the card, ready');
+  assert.deepEqual(await card(), {
+    card: { state: 'ready', who: 'agent/add-a-readme', job: '1 commit, 1 file · from main', says: 'Ready', warn: '', files: ['README.md', '+1'],
+      buttons: ['Open a pull request', 'Merge into main', 'See the changes', 'Discard the worktree'] },
+    line: 'Ready · 1 commit',
+  });
+  await app.screenshot('done-ready');
+});
+
+step('files that are not committed hold it back: the agent is asked to commit them', async () => {
+  fs.writeFileSync(path.join(tree, 'notes.txt'), 'x\n');
+  await turnEnds();
+  await until(async () => (await card()).card?.state === 'uncommitted', 'the card, with a file not committed');
+  const now = (await card()).card;
+  assert.equal(now.warn, '1 file is changed and not committed. It stays out of a pull request or a merge.');
+  assert.deepEqual(now.buttons, ['Ask Codex to commit it', 'Open a pull request without it', 'See the changes']);
+  await app.screenshot('done-uncommitted');
+  await press('Ask Codex to commit it');
+  await until(async () => (await prompts()).includes('Commit the changes that are not committed yet.'), 'the agent was asked');
+  fs.rmSync(path.join(tree, 'notes.txt'));
+  await turnEnds();
+  await until(async () => (await card()).card?.state === 'ready', 'the card, ready again');
+});
+
+step('See the changes opens the Git window on the worktree, with everything on the branch', async () => {
+  await press('See the changes');
+  await app.waitFor('.git-win .gw-branch', { text: 'agent/add-a-readme' });
+  await app.waitFor('.git-win', { text: 'README.md' });
+  await new Promise(r => setTimeout(r, 400));
+  await app.screenshot('done-git-window');
+  await app.eval(async t => (await t.import('gitwindow.js')).closeGitWindow());
+});
+
+step('a pull request needs GitHub: without it the card says why', async () => {
+  await press('Open a pull request');
+  await app.waitFor('.toast');
+  assert.equal((await card()).card.state, 'ready');
+});
+
+step('Discard the worktree asks first, with the Clean up worktree dialog', async () => {
+  await press('Discard the worktree');
+  await app.waitFor('h3', { text: 'Clean up worktree' });
+  await app.eval(() => [...globalThis.document.querySelectorAll('h3')].find(h => h.textContent === 'Clean up worktree').closest('.modal, dialog, .dialog').querySelector('[data-cancel]').click());
+  assert.ok(fs.existsSync(tree));
+});
+
+step('Merge into main brings the work into the repository, and Undo the merge takes it out again', async () => {
+  await press('Merge into main');
+  await until(() => fs.existsSync(path.join(repo.path, 'README.md')), 'the file in the repository');
+  await until(async () => (await card()).card?.state === 'merged', 'the card, merged');
+  assert.deepEqual(await card(), { card: { state: 'merged', who: 'Merged into main', job: '1 commit', says: 'Done', warn: '', files: [], buttons: ['Undo the merge', 'Clean up worktree'] }, line: 'Merged into main' });
+  await app.screenshot('done-merged');
+  await press('Undo the merge');
+  await until(() => !fs.existsSync(path.join(repo.path, 'README.md')), 'the file out of the repository again');
+  await until(async () => (await card()).card?.state === 'ready', 'the card, ready again');
+  assert.doesNotMatch(await repo.git('log', '-1', '--format=%s'), /^Merge/, 'the merge commit is gone');
+});
+
+step('a branch that would conflict says so, and offers to ask the agent to update it', async () => {
+  await commit(tree, 'a.txt', 'one\nTWO there\n', 'There');
+  await commit(repo.path, 'a.txt', 'one\nTWO here\n', 'Here');
+  await turnEnds();
+  await until(async () => (await card()).card?.state === 'conflicts', 'the card, with conflicts');
+  const now = (await card()).card;
+  assert.equal(now.warn, '1 file would conflict with main: a.txt');
+  assert.equal(now.says, 'Conflicts');
+  assert.deepEqual(now.buttons, ['Ask Codex to update the branch', 'Open a pull request anyway', 'See the changes']);
+  await press('Ask Codex to update the branch');
+  await until(async () => (await prompts()).includes('Merge the latest main into this branch and resolve the conflicts.'), 'the agent was asked');
+});
