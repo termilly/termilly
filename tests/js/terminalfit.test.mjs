@@ -50,6 +50,7 @@ test('a terminal with no size to take (not laid out) is left alone', () => {
 const harness = tabs => {
   const frames = [];
   let timer = null;
+  let clock = 0;
   const fitted = [];
   const schedule = fitScheduler({
     tabs: () => tabs,
@@ -59,17 +60,53 @@ const harness = tabs => {
     cancelFrame: n => { frames[n - 1] = null; },
     later: f => { timer = f; return 1; },
     cancelLater: () => { timer = null; },
+    now: () => clock,
   });
   const runFrames = () => { while (frames.some(Boolean)) { const i = frames.findIndex(Boolean); const f = frames[i]; frames[i] = null; f(); } };
-  return { schedule, fitted, runFrames, settle: () => { const f = timer; timer = null; f?.(); }, nextFrame: () => { const i = frames.findIndex(Boolean); const f = frames[i]; frames[i] = null; f?.(); } };
+  return { tick: ms => { clock += ms; }, schedule, fitted, runFrames, settle: () => { const f = timer; timer = null; f?.(); }, nextFrame: () => { const i = frames.findIndex(Boolean); const f = frames[i]; frames[i] = null; f?.(); } };
 };
 
-test('while the size changes only the terminals in sight are fitted, live, once a frame', () => {
+test('a single change fits the terminals in sight fully at once, however many times it asks', () => {
   const h = harness([{ id: 'a', shown: true }, { id: 'b', shown: false }]);
+  h.schedule();
+  h.tick(1);
+  h.schedule();
+  h.runFrames();
+  assert.deepEqual(h.fitted, ['a']);
+});
+
+test('while the size goes on changing only the terminals in sight are fitted, live, once a frame', () => {
+  const h = harness([{ id: 'a', shown: true }, { id: 'b', shown: false }]);
+  h.schedule();
+  h.runFrames();
+  h.fitted.length = 0;
+  h.tick(16);
   h.schedule();
   h.schedule();
   h.runFrames();
   assert.deepEqual(h.fitted, ['a live']);
+});
+
+test('a change well after the last is a single change again', () => {
+  const h = harness([{ id: 'a', shown: true }]);
+  h.schedule();
+  h.tick(1000);
+  h.schedule();
+  h.runFrames();
+  assert.deepEqual(h.fitted, ['a']);
+});
+
+test('a terminal closed, or taken by a phone, before its turn out of sight is left alone', () => {
+  const tabs = [{ id: 'a', shown: true }, { id: 'b', shown: false }, { id: 'c', shown: false }];
+  const h = harness(tabs);
+  h.schedule();
+  h.runFrames();
+  h.settle();
+  tabs.splice(1, 1);
+  h.fitted.length = 0;
+  h.nextFrame();
+  h.nextFrame();
+  assert.deepEqual(h.fitted, ['c']);
 });
 
 test('once the size settles, those in sight are fitted fully, then the others one a frame', () => {
@@ -92,6 +129,7 @@ test('a new change of size stops the fitting of those out of sight and starts ag
   h.settle();
   h.nextFrame(); // b
   h.fitted.length = 0;
+  h.tick(16);
   h.schedule();
   h.runFrames();
   assert.deepEqual(h.fitted, ['a live']);

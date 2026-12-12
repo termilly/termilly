@@ -1,9 +1,10 @@
 // @ts-check
 // Fitting terminals to their panes while the window, the sidebar or a split changes size. Wrapping a terminal's
 // history again at a new width costs time in proportion to its length (tens of milliseconds for a few thousand lines),
-// and every workspace stays laid out (css/panes.css), so fitting them all each frame made resizing lag. Now the
-// terminals in sight follow each frame, a long history takes its new width once the size settles, and the terminals
-// out of sight are fitted after that, one a frame.
+// and every workspace stays laid out (css/panes.css), so fitting them all each frame made resizing lag. Now, while
+// the size goes on changing, the terminals in sight follow each frame, a long history takes its new width once the
+// size settles, and the terminals out of sight are fitted after that, one a frame. A single change (a workspace
+// switched to, a terminal split or moved) fits those in sight fully at once.
 import { keepTermScroll } from './scrollkeep.js';
 
 /** A history longer than this keeps its width until the size settles (VS Code does the same). */
@@ -40,6 +41,7 @@ export function fitTerminal(tab, live) {
  *   cancelFrame: (n: number) => void,
  *   later: (f: () => void, ms: number) => number,
  *   cancelLater: (n: number) => void,
+ *   now: () => number,
  * }} FitParts
  */
 
@@ -48,16 +50,18 @@ export function fitTerminal(tab, live) {
  * @param {FitParts} parts
  * @returns {() => void}
  */
-export function fitScheduler({ tabs, inSight, fit, frame, cancelFrame, later, cancelLater }) {
+export function fitScheduler({ tabs, inSight, fit, frame, cancelFrame, later, cancelLater, now }) {
   let frameId = 0;
   let settleId = 0;
   let restId = 0;
+  let fittedAt = -Infinity;
   const shown = () => [...tabs()].filter(inSight);
   /** @param {Tab[]} queue */
   const fitRest = queue => {
     const tab = queue.shift();
     if (!tab) return;
-    fit(tab, false);
+    // Asked again: closed meanwhile, or a phone took its size (js/phone.js).
+    if ([...tabs()].includes(tab)) fit(tab, false);
     restId = frame(() => fitRest(queue));
   };
   const settle = () => {
@@ -69,7 +73,12 @@ export function fitScheduler({ tabs, inSight, fit, frame, cancelFrame, later, ca
     cancelFrame(frameId);
     cancelFrame(restId);
     cancelLater(settleId);
-    frameId = frame(() => { for (const tab of shown()) fit(tab, true); });
+    // Calls before the first frame are still one change; once a frame has fitted, more are the size going on changing.
+    const live = now() - fittedAt < SETTLE_MS;
+    frameId = frame(() => {
+      fittedAt = now();
+      for (const tab of shown()) fit(tab, live);
+    });
     settleId = later(settle, SETTLE_MS);
   };
 }

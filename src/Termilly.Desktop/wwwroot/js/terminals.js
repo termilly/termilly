@@ -1333,13 +1333,24 @@ export function scheduleFit() {
 let fitter = /** @type {(() => void) | null} */ (null);
 const fitSoon = () => (fitter ??= fitScheduler({
   tabs: () => [...state.tabs.values()].filter(tab => !tab.phoneSize),
-  inSight: tab => tab.wsId === state.activeId || !!tab.detached,
+  inSight: shownNow,
   fit: fitTerminal,
   frame: f => requestAnimationFrame(f),
   cancelFrame: n => cancelAnimationFrame(n),
   later: (f, ms) => window.setTimeout(f, ms),
   cancelLater: n => clearTimeout(n),
+  now: () => performance.now(),
 }))();
+
+/**
+ * Whether a terminal shows: in the workspace in front, in a window of its own, or on a team run's page.
+ * @param {Tab} tab
+ */
+function shownNow(tab) {
+  const el = tab.view?.term?.element;
+  if (el?.checkVisibility) return el.checkVisibility({ visibilityProperty: true });
+  return tab.wsId === state.activeId || !!tab.detached;
+}
 
 window.addEventListener('resize', scheduleFit);
 
