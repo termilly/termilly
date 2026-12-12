@@ -4,7 +4,8 @@
 // followed. So whether it followed is noted before the size changes: after each scroll, and after each change of size.
 
 /**
- * @typedef {{ scrollTop: number, scrollHeight: number, addEventListener: (name: string, f: () => void, options?: object) => void }} Feed
+ * @typedef {{ scrollTop: number, scrollHeight: number, clientHeight: number, clientWidth: number,
+ *   addEventListener: (name: string, f: () => void, options?: object) => void }} Feed
  */
 
 /**
@@ -17,11 +18,27 @@
  */
 export function followOnResize(feed, { isFollowing, onResized, Observer = ResizeObserver }) {
   let followed = isFollowing(feed);
-  feed.addEventListener('scroll', () => { followed = isFollowing(feed); }, { passive: true });
+  let seen = sizeOf(feed);
+  feed.addEventListener('scroll', () => {
+    // At a size not seen yet (a scroll heard a frame late, in a fast drag) its end may be out of sight already.
+    if (sameSize(seen, sizeOf(feed))) followed = isFollowing(feed);
+  }, { passive: true });
   new Observer(() => {
+    seen = sizeOf(feed);
+    // Its view hidden: it has no size, and no place to be scrolled to; it's as it was when the view shows again.
+    if (!seen.width && !seen.height) return;
     if (followed) feed.scrollTop = feed.scrollHeight;
     onResized();
     if (followed) feed.scrollTop = feed.scrollHeight;
     followed = isFollowing(feed);
   }).observe(/** @type {any} */ (feed));
 }
+
+/** @param {Feed} feed */
+const sizeOf = feed => ({ width: feed.clientWidth, height: feed.clientHeight });
+
+/**
+ * @param {{ width: number, height: number }} a
+ * @param {{ width: number, height: number }} b
+ */
+const sameSize = (a, b) => a.width === b.width && a.height === b.height;
