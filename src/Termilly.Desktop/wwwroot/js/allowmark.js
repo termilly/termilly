@@ -7,7 +7,7 @@ import { agentKind } from './agentkinds.js';
 import { ICONS } from './ui.js';
 import { find } from './dom.js';
 import { allowsEverything, setAllowEverything } from './alloweverything.js';
-import { ALLOW_LOCK_HTML, MARK_TEXT } from './allowallbutton.js';
+import { ALLOW_LOCK_HTML, LOCK_CLASS, MARK_TEXT } from './allowallbutton.js';
 
 const MENU_LABEL = 'Allow everything';
 
@@ -53,3 +53,19 @@ export const wireAllowMark = (tab, header) => find(header, ALLOW_MARK).addEventL
  * @param {Tab} tab
  */
 export const allowLockHtml = tab => (allowsEverything(tab) ? ALLOW_LOCK_HTML : '');
+
+/** The lock's class where it stands in for the row's activity mark, at the row's end (css/sidebar.css). */
+const AT_END = 'at-end';
+
+/**
+ * Where the lock goes on the terminal's sidebar row: in the activity mark's place at the row's end while the row
+ * shows none, after the name while it shows one.
+ * @param {Tab} tab
+ * @param {boolean} hasActivity whether the row shows an activity mark (a spinner, a tick)
+ * @returns {{ afterName: string, atEnd: string }}
+ */
+export function lockOnRow(tab, hasActivity) {
+  const lock = allowLockHtml(tab);
+  if (hasActivity) return { afterName: lock, atEnd: '' };
+  return { afterName: '', atEnd: lock.replace(`class="${LOCK_CLASS}"`, `class="${LOCK_CLASS} ${AT_END}"`) };
+}

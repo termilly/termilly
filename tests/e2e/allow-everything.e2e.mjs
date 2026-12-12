@@ -113,6 +113,34 @@ step('turned on from the menu, the waiting prompt is answered Yes, and the mark 
   assert.equal(now.on, true);
   assert.equal(now.mark, MARK);
   assert.equal(now.lock, MARK);
+  // The lock stands in the activity mark's place at the row's end while the row shows none, after the name otherwise.
+  const row = await app.eval(() => {
+    const lock = globalThis.document.querySelector('.tab-row .allow-lock');
+    const el = lock.closest('.tab-row');
+    return { activity: !!el.querySelector('.chips .activity'), inChips: !!lock.closest('.chips'), atEnd: lock.classList.contains('at-end'),
+      afterName: lock.previousElementSibling?.classList.contains('name') === true };
+  });
+  assert.equal(row.inChips, !row.activity);
+  assert.equal(row.atEnd, !row.activity);
+  assert.equal(row.afterName, row.activity);
+  // In the mark's place, the lock's middle is the mark's (to half a pixel: it sits on whole pixels) and nothing else moves.
+  const swap = await app.eval(() => {
+    const el = /** @type {HTMLElement} */ (globalThis.document.querySelector('.tab-row:has(.allow-lock)'));
+    const mid = (/** @type {Element} */ e) => { const b = e.getBoundingClientRect(); return (b.left + b.right) / 2; };
+    const mark = el.querySelector('.chips .activity'), lock = el.querySelector('.allow-lock'), chips = el.querySelector('.chips');
+    if (!mark || !lock || !chips) return null;
+    const before = { mark: mid(mark), chipsRight: chips.getBoundingClientRect().right };
+    mark.remove();
+    lock.classList.add('at-end');
+    chips.append(lock);
+    return { ...before, lock: mid(lock), chipsRightAfter: chips.getBoundingClientRect().right };
+  });
+  // Only while the row still shows its mark: once it's gone the lock is at the end already (checked above).
+  if (swap) {
+    assert.ok(Math.abs(swap.lock - swap.mark) <= 0.5, JSON.stringify(swap));
+    assert.equal(swap.chipsRightAfter, swap.chipsRight);
+  }
+  await app.eval(async t => (await t.import('sidebar.js')).render());
   await app.screenshot('allow-everything-on');
 });
 

@@ -14,7 +14,7 @@ const { PAGE } = await import(`${js}/protocol.js`);
 const { ICONS } = await import(`${js}/ui.js`);
 const { openTabMenu } = await import(`${js}/tabmenu.js`);
 const { buildHeader } = await import(`${js}/header.js`);
-const { allowLockHtml, ALLOW_MARK, ALLOW_MARK_HTML } =await import(`${js}/allowmark.js`);
+const { allowLockHtml, lockOnRow, ALLOW_MARK, ALLOW_MARK_HTML } =await import(`${js}/allowmark.js`);
 const source = name => readFileSync(new URL(`${js}/${name}`, import.meta.url), 'utf8');
 
 const LABEL = 'Allow everything';
@@ -92,6 +92,16 @@ test("the sidebar row has the open lock while it's on, titled Allows everything"
   const lock = allowLockHtml(tab);
   assert.ok(lock.includes('title="Allows everything"'));
   assert.ok(lock.includes(ICONS.unlock));
-  // Right after the terminal's name, as in the mockup.
-  assert.match(source('sidebar.js'), /<span class="name">\$\{escapeHtml\(shownName\(tab\)\)\}<\/span>\$\{allowLockHtml\(tab\)\}/);
+});
+
+test('the lock takes the activity mark\'s place at the row\'s end, and stays after the name while one shows', () => {
+  const tab = terminal(AGENT_KIND.claude);
+  tab.allowEverything = true;
+  assert.deepEqual(lockOnRow(tab, false), { afterName: '', atEnd: allowLockHtml(tab).replace('class="allow-lock"', 'class="allow-lock at-end"') });
+  assert.deepEqual(lockOnRow(tab, true), { afterName: allowLockHtml(tab), atEnd: '' });
+  tab.allowEverything = false;
+  assert.deepEqual(lockOnRow(tab, false), { afterName: '', atEnd: '' });
+  assert.deepEqual(lockOnRow(tab, true), { afterName: '', atEnd: '' });
+  assert.match(source('sidebar.js'), /<span class="name">\$\{escapeHtml\(shownName\(tab\)\)\}<\/span>\$\{lock\.afterName\}/);
+  assert.match(source('sidebar.js'), /\$\{activity\}\$\{lock\.atEnd\}<\/span>/);
 });
