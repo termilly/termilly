@@ -46,6 +46,7 @@ import { stoppedNow } from './compactstop.js';
 import { wireViewMenu, setSelectAll } from './termclipboard.js';
 import { selectWhole, selectFeed, selectInView } from './termselect.js';
 import { liveRow, typedPrompt, inputLine, inputRow, inputShown, suggestedPrompt, screenRows, rowsWithScrollback, drawerHolds, coverTerminal, isMenuPointer, NO_DRAWER } from './compactdrawer.js';
+import { settling } from './sizesettling.js';
 import { showPreview } from './compactpreview.js';
 import { offersAllowAll, allowAllHtml } from './allowallbutton.js';
 import { followKeys, exactText, forgetDraft, addToDraft, goesAsPaste } from './compacttyped.js';
@@ -126,7 +127,7 @@ const VIEW_HTML = `
 /**
  * A terminal's compact view: what the host sent of its session, the elements showing it, and the prompt being typed.
  * @typedef {{ lines: CompactLine[], session: string | null, el: HTMLElement | null, frame: number, frameWin: Window | null, sending: Promise<void>, writes: { dispose(): void } | null,
- *   picked?: { menu: string, at: number }, ready?: boolean, drawer?: boolean, drawerFrame?: number, drawerWin?: Window,
+ *   picked?: { menu: string, at: number }, ready?: boolean, drawer?: boolean, drawerFrame?: number, settleTimer?: number, drawerWin?: Window,
  *   resizes?: { dispose(): void }, drawerRow?: number, drawerMenu?: boolean, started?: boolean, runningSince?: number, sendingNow?: number, sentAt?: number, asked?: number, askedBy?: object | null, waiting?: boolean,
  *   keys?: import('./compacttyped.js').TypedKeys, keysTerm?: object, suggestion?: string | null, takeLater?: number, toggled?: Map<string, boolean>, counting?: number }} CompactState
  *   drawerMenu: whether a list of the agent's own opened the drawer; started: whether the agent has shown its input line since it started; sendingNow: how many prompts the prompt box is typing into the agent; asked: how many questions the agent has asked; askedBy: the report that asked the last one; keys: the keys typed into keysTerm since its last Enter; suggestion: the prompt the agent suggests, which the empty box shows; takeLater: the timer that moves typed words into the box once an Enter has settled; toggled: what the user opened or closed in the feed; counting: the timer that counts a running step's time
@@ -429,7 +430,8 @@ function placeDrawer(tab) {
     && tab.agent?.state !== AGENT_STATE.working && tab.agent?.state !== AGENT_STATE.needsInput
     && drawerHolds(view.term, c.drawerRow ?? -1);
   const live = isCompact(tab) && !c.sendingNow && !card ? liveRow(tab, isStarting(tab)) : NO_DRAWER;
-  const found = live.row < 0 && showsOwnScreen(tab) ? OWN_SCREEN : live;
+  const read = live.row < 0 && showsOwnScreen(tab) ? OWN_SCREEN : live;
+  const found = c.drawer || read.row < 0 || !readLater(tab) ? read : NO_DRAWER;
   const row = found.row < 0 && stays && isCompact(tab) ? c.drawerRow ?? -1 : found.row;
   if (found.row >= 0) c.drawerMenu = found.menu;
   c.drawerRow = row;
@@ -452,6 +454,24 @@ function placeDrawer(tab) {
   const here = view.body.contains(focused) || (focused === view.body.ownerDocument.body && (!!tab.detached || state.workspaces.some(ws => ws.focusId === tab.id)));
   if (open && here) view.term.focus();
   else if (!open && here && isCompact(tab)) focusInput(tab);
+}
+
+/**
+ * Whether a closed drawer waits before opening: the terminal's size just changed, and until the agent has drawn itself
+ * again its screen is half old and half new (js/sizesettling.js: Claude Code's wrapped rules read as a panel of its
+ * own, and the terminal showed through the view for a moment). The drawer is placed again once it has settled.
+ * @param {Tab} tab
+ */
+function readLater(tab) {
+  const wait = settling.msLeft(tab);
+  const c = compactOf(tab);
+  if (wait && !c.settleTimer) {
+    c.settleTimer = window.setTimeout(() => {
+      c.settleTimer = 0;
+      placeDrawerSoon(tab);
+    }, wait);
+  }
+  return wait > 0;
 }
 
 /** The drawer for a screen of the agent's own: all of it but its first row (blank on Codex's), as a list's. */

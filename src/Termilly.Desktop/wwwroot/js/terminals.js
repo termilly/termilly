@@ -3,6 +3,7 @@
 
 import { PAGE, HOST } from './protocol.js';
 import { fitScheduler, fitTerminal } from './terminalfit.js';
+import { settling } from './sizesettling.js';
 import { send, sendWithFiles, onHost, droppedPaths, platform, PLATFORM, mac } from './host.js';
 import {
   state, on, emit, wsById, activityChanged, agentChanged, COMMAND_DELAY, noteDir, persist, lastFolderOf, GROUPS, isSsh,
@@ -471,6 +472,7 @@ function wireInput(tab, term) {
     }
   });
   term.onResize((/** @type {{ cols: number, rows: number }} */ { cols, rows }) => {
+    settling.resized(tab);
     clearTimeout(resizing.get(tab.id));
     resizing.set(tab.id, window.setTimeout(() => {
       resizing.delete(tab.id);
