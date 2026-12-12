@@ -39,6 +39,14 @@
 .gw-branch { display: inline-flex; align-items: center; gap: 6px; min-width: 0; color: var(--muted); font-size: 12px; white-space: nowrap; }
 .gw-branch-name { overflow: hidden; text-overflow: clip; }
 .gw-ab { flex: none; color: var(--attention); font: 11px var(--mono); }
+/* With another worktree to show, the branch is the picker's button (js/gitworktrees.js): the terminal working in the
+   one shown, its branch, and a caret. */
+.gw-branch.pick { height: 22px; padding: 0 6px 0 8px; border: 1px solid var(--border-strong); border-radius: 5px; cursor: pointer; }
+.gw-branch.pick:hover, .gw-branch.pick:focus-visible { background: var(--hover); color: var(--text); outline: none; }
+.gw-pick-name { color: var(--text); }
+.gw-pick-caret { display: grid; flex: none; place-items: center; }
+.gw-pick-caret svg { width: 8px; height: 8px; fill: none; stroke: currentColor; stroke-width: 1; }
+.popover.gw-worktree-menu { min-width: 300px; max-width: 420px; }
 .gw-tabbar { display: flex; flex: none; align-items: center; padding: 8px 10px; border-bottom: 1px solid var(--border); }
 .gw-tabs { --seg-gap: 14px; }
 .gw-tabs button { padding: 3px 0 5px; font-size: 12px; }

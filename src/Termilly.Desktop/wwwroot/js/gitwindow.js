@@ -40,6 +40,7 @@ import { showsConflict } from './gitconflictview.js';
 import { changeItems, renderList, selectFirst, searchChanged, cursorOnAgentFile } from './gitlist.js';
 import { loadHistory, loadBranches, showIssuesTab, showLocalTab } from './gitloaders.js';
 import { searchScope, endSearch } from './gitsearchui.js';
+import { drawBranch, plainBranch, loadWorktrees } from './gitworktrees.js';
 import './gitactions.js'; // the file and branch menus
 import './gitwindowkeys.js'; // the window's clicks and keys
 
@@ -55,7 +56,7 @@ const PRUNE_BUTTON = '<button class="btn small" data-prune title="Delete branche
 const REFRESH_DELAY = 600;
 /** What the side list is called, by tab, for screen readers. */
 const LIST_LABEL = Object.freeze({ agent: 'Files Claude changed', changes: 'Changed files', history: 'Commits', branches: 'Branches', local: 'Local history', issues: 'Issues' });
-const { box, repoEl, branchEl, searchEl, listEl, rightEl, actionsEl, issueBarEl, issuePagerEl, historyBarEl, commitBoxEl } = els;
+const { box, repoEl, searchEl, listEl, rightEl, actionsEl, issueBarEl, issuePagerEl, historyBarEl, commitBoxEl } = els;
 
 /**
  * Asks, beside git and without holding it up, whether the repository is on GitHub (once a window opening) and
@@ -91,6 +92,7 @@ function refreshAll() {
   resetLocal();
   resetChecks();
   gw.pullRequestOf = null;
+  gw.worktrees = []; // listed again, for the title's picker
   const { filter } = issues;
   resetIssues();
   issues.filter = filter; // what the box says still filters
@@ -126,6 +128,7 @@ function forgetShown() {
 export async function openGitWindow(forFolder, { show = GIT_TAB.changes, remote = null, agent: forAgent = null, path = null, commit = null } = {}) {
   if (!forFolder && !forAgent) return;
   closeAll();
+  if (gw.server !== (remote || null)) gw.worktrees = []; // another machine's: its folders may be named the same
   gw.folder = forFolder ?? null;
   gw.server = remote || null;
   gw.tab = commit ? GIT_TAB.history : forAgent || show !== GIT_TAB.agent ? show : GIT_TAB.changes;
@@ -136,7 +139,7 @@ export async function openGitWindow(forFolder, { show = GIT_TAB.changes, remote 
   const opening = ++gw.opening;
   frame.show();
   showTitle(GIT_TITLE);
-  branchEl.innerHTML = '';
+  plainBranch();
   actionsEl.innerHTML = '';
   commitBoxEl.innerHTML = '';
   listEl.innerHTML = '<div class="gw-empty">Loading</div>';
@@ -156,7 +159,7 @@ export function openRemoteGitNotice() {
   Object.assign(gw, { folder: null, server: null, repo: null, items: [], selection: null, diffState: null, cursor: -1 });
   frame.show();
   showTitle(GIT_TITLE);
-  branchEl.innerHTML = '';
+  plainBranch();
   listEl.innerHTML = '<div class="gw-empty">This terminal\'s server hasn\'t said which repository it\'s in. Set up Termilly on this host (in the terminal\'s menu), then cd into a repository.</div>';
   rightEl.innerHTML = '';
   listEl.focus();
@@ -205,7 +208,7 @@ function noRepository(e) {
   gw.repo = null;
   if (agent.tab) return showAgentOnly(); // a terminal's changes, outside a repository
   showTitle(GIT_TITLE);
-  branchEl.innerHTML = '';
+  plainBranch();
   listEl.innerHTML = `<div class="gw-empty">${escapeHtml(e.message)}</div>`;
   rightEl.innerHTML = `<div class="gw-message">${escapeHtml(e.message === 'Not in a git repository.' ? `Not in a git repository: ${gw.folder}` : e.message)}</div>`;
 }
@@ -228,12 +231,17 @@ function refreshChanges() {
 async function refresh() {
   if (!isOpen()) return;
   if (!gw.folder) return showAgentOnly();
+  const asked = gw.opening;
   try {
-    gw.repo = await ask(PAGE.gitviewStatus, { folder: gw.folder });
+    const repo = await ask(PAGE.gitviewStatus, { folder: gw.folder });
+    if (asked !== gw.opening) return; // the window moved to another folder, or closed, meanwhile
+    gw.repo = repo;
   } catch (e) {
+    if (asked !== gw.opening) return;
     return noRepository(/** @type {Error} */ (e));
   }
   loadGitHub(); // draws the head and tabs again when GitHub answers
+  loadWorktrees(); // and the title's branch, when there's another worktree to show
   if (gw.tab === GIT_TAB.issues && !onGitHub()) gw.tab = GIT_TAB.changes;
   renderHead();
   renderTabs();
@@ -266,10 +274,7 @@ function renderHead() {
   const repo = repoNow();
   showTitle(repo.name);
   repoEl.title = repo.root;
-  const ab = [repo.ahead ? `↑${repo.ahead}` : '', repo.behind ? `↓${repo.behind}` : ''].filter(Boolean).join(' ');
-  const name = repo.detached ? 'detached HEAD' : repo.branch;
-  branchEl.innerHTML = `<span class="gw-branch-name">${escapeHtml(name ?? '')}</span>${ab ? `<span class="gw-ab">${ab}</span>` : ''}`;
-  branchEl.title = repo.upstream ? `Tracking ${repo.upstream}` : 'No upstream';
+  drawBranch(repo);
   const n = changeCount();
   find(box, `[data-gw-tab="${GIT_TAB.changes}"]`).textContent = n ? `Changes ${n}` : 'Changes';
   const ctx = writeContext();
@@ -324,8 +329,7 @@ function showAgentOnly() {
   gw.tab = GIT_TAB.agent;
   showTitle(AGENT_TITLE);
   repoEl.title = '';
-  branchEl.textContent = agent.tab ? tabTitle(agent.tab) : '';
-  branchEl.title = '';
+  plainBranch(agent.tab ? tabTitle(agent.tab) : '');
   renderTabs();
   if (searching()) runSearch(found.text, searchScope(), ask, searchChanged);
   else showAgentTab();
@@ -370,7 +374,10 @@ const refreshSoon = () => {
   if (isOpen() && gw.tab === GIT_TAB.changes && !searching()) refreshLater();
 };
 
-Object.assign(ui, { refresh, refreshAll, renderTabs, switchTab, showAgentTab, loadHistory, close: closeGitWindow, closed, refreshSoon });
+/** The window on another folder of the repository (a worktree picked in the title), on the tab it shows; Agent changes are a terminal's, so Changes then. */
+const showFolder = (/** @type {string} */ folder) => openGitWindow(folder, { show: gw.tab === GIT_TAB.agent ? GIT_TAB.changes : gw.tab, remote: gw.server });
+
+Object.assign(ui, { refresh, refreshAll, renderTabs, switchTab, showAgentTab, loadHistory, close: closeGitWindow, closed, refreshSoon, showFolder });
 
 // A command ended (a commit, a checkout, an edit) or the window came back: the working tree may have moved on.
 on(EVENTS.commandEnding, refreshSoon);
