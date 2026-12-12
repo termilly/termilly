@@ -1040,6 +1040,14 @@ export const SETTING_VALUES = Object.freeze({
     default: 'folder',
     all: Object.freeze(['folder', 'worktree']),
   }),
+  agentBranchNames: Object.freeze({
+    task: '{task}',
+    default: 'agent/{task}',
+  }),
+  agentWorktreeLimit: Object.freeze({
+    default: 6,
+    all: Object.freeze([0, 2, 4, 6, 8, 12]),
+  }),
   logoColors: Object.freeze({
     original: 'original',
     accent: 'accent',

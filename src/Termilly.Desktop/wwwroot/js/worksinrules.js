@@ -12,8 +12,9 @@ export const WORKS_IN = Object.freeze({ folder: SETTING_VALUES.agentWorkIn.folde
 export const WORKS_IN_LABEL = Object.freeze({ [WORKS_IN.folder]: 'This folder', [WORKS_IN.worktree]: 'Its own worktree' });
 export const WORKS_IN_DETAIL = Object.freeze({ [WORKS_IN.folder]: 'Beside your own changes', [WORKS_IN.worktree]: 'A new branch in a folder of its own' });
 
-/** What every such branch starts with, the words of a prompt it takes, and its words' length at most. */
-export const BRANCH_START = 'agent/';
+/** How branches are named until Settings say otherwise, and where the prompt's words go in a name. */
+const { default: DEFAULT_NAMES, task: TASK } = SETTING_VALUES.agentBranchNames;
+/** The words of a prompt a branch takes, and their length at most. */
 const BRANCH_WORDS = 5;
 const BRANCH_LENGTH = 40;
 /** A prompt with no letters to name a branch by. */
@@ -40,15 +41,35 @@ export function worksIn(picked, setting) {
 }
 
 /**
- * The branch a first prompt names: its first line's first words, in plain letters.
- * @param {string} prompt
+ * How branches are named: what Settings say, when it has a place for the prompt's words; else as ever.
+ * @param {string | null | undefined} names
  */
-export function branchOf(prompt) {
+const usable = names => (names?.trim().includes(TASK) ? names.trim() : DEFAULT_NAMES);
+
+/**
+ * What such branches start with ("agent/"): a row names a branch without it.
+ * @param {string | null | undefined} names how Settings name branches
+ */
+export const branchStart = names => usable(names).split(TASK)[0];
+
+/**
+ * Whether as many worktrees are in use as Settings allow (0: no limit).
+ * @param {number} inUse
+ * @param {number} limit
+ */
+export const atLimit = (inUse, limit) => limit > 0 && inUse >= limit;
+
+/**
+ * The branch a first prompt names: its first line's first words, in plain letters, where Settings' name has {task}.
+ * @param {string} prompt
+ * @param {string | null} [names] how Settings name branches
+ */
+export function branchOf(prompt, names) {
   const line = prompt.trim().split(/\r?\n/)[0] ?? '';
   // Letters with marks lose them (š is s), the rest that isn't a letter or a digit parts words.
   const words = line.normalize('NFD').replace(/\p{M}+/gu, '').toLowerCase().split(/[^a-z0-9]+/).filter(Boolean).slice(0, BRANCH_WORDS);
   while (words.length > 1 && words.join('-').length > BRANCH_LENGTH) words.pop();
-  return `${BRANCH_START}${words.join('-').slice(0, BRANCH_LENGTH) || NO_WORDS}`;
+  return usable(names).replace(TASK, words.join('-').slice(0, BRANCH_LENGTH) || NO_WORDS);
 }
 
 /** A taken branch's next name. @param {string} branch @param {number} n from 2 */

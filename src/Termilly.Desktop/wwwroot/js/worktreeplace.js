@@ -9,6 +9,7 @@ import { showsLine } from './agentline.js';
 import { escapeHtml, ICONS } from './ui.js';
 import { doneRowLine } from './worktreedone.js';
 import { LINE, shortBranch, branchLine, namesBranch, lineOf, sameFolder } from './worktreeplacerules.js';
+import { branchStart } from './worksinrules.js';
 
 /** @typedef {import('./gitstatus.js').RepoState} RepoState */
 
@@ -49,6 +50,9 @@ export function worktreeMarkHtml(tab) {
   return inWorktree ? `<span class="wt-mark" title="${escapeHtml(branch ? hover(branch) : NO_BRANCH)}">${ICONS.git}</span>` : '';
 }
 
+/** What Termilly's branches start with, as Settings name them: a row leaves it out. */
+const namedStart = () => branchStart(state.settings.agents.branchNames);
+
 /**
  * A row's second line when it names the branch: nothing when the row names none, or while what the agent does comes
  * first (the caller shows that line then, as before).
@@ -59,7 +63,7 @@ export function branchLineHtml(tab) {
   if (!namesBranch({ inWorktree, agent: !!runningAgent(tab), branch, besideWorktree: !inWorktree && besideWorktree(tab, repo) })) return '';
   if (lineOf({ state: tab.agent?.state, activity: showsLine(tab) }) === LINE.activity) return '';
   // A branch that is ready (or merged) says so in place of its name (js/worktreedone.js).
-  const line = doneRowLine(tab) ?? branchLine({ branch: /** @type {string} */ (branch), changed: repo?.changed, ahead: repo?.ahead });
+  const line = doneRowLine(tab) ?? branchLine({ branch: /** @type {string} */ (branch), changed: repo?.changed, ahead: repo?.ahead, start: namedStart() });
   return `<div class="agent-line branch-line" data-tab="${escapeHtml(tab.id)}" title="${escapeHtml(`Branch ${branch}`)}">${escapeHtml(line)}</div>`;
 }
 
@@ -72,7 +76,7 @@ export function branchLineHtml(tab) {
 export function titleBranch(tab) {
   const { inWorktree, branch } = placeOf(tab);
   if (!inWorktree) return null;
-  return branch ? { text: shortBranch(branch), title: hover(branch) } : { text: '', title: NO_BRANCH };
+  return branch ? { text: shortBranch(branch, namedStart()), title: hover(branch) } : { text: '', title: NO_BRANCH };
 }
 
 /**

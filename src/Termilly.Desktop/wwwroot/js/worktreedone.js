@@ -16,7 +16,7 @@ import { showToast } from './toasts.js';
 import { askOn, GIT_TAB } from './gitwindowstate.js';
 import { gitHubOf, askGitHub, whyNoGitHub } from './github.js';
 import { openPush, openPullRequest, canPush } from './gitwrite.js';
-import { openCleanup } from './worktree.js';
+import { openCleanup, removeWorktree } from './worktree.js';
 import { DONE, DO, PROMPT, stateOf, actionsOf, summary, stateWord, warning, labelOf, rowLine } from './worktreedonerules.js';
 
 /** @typedef {import('./worktreedonerules.js').Work} Work */
@@ -188,6 +188,18 @@ async function merge(tab, wt, doc) {
   wt.merged = { commit: merged.commit, base: merged.base, commits: merged.commits };
   persist();
   emit(EVENTS.gitChanged);
+  if (state.settings.agents.mergeRemovesWorktree) await removeMerged(wt, merged.base, doc);
+}
+
+/**
+ * Settings remove a merged worktree (and its branch): its terminals close, and a note says what went.
+ * @param {NonNullable<Tab['worktree']>} wt
+ * @param {string} base
+ * @param {Document} doc
+ */
+async function removeMerged(wt, base, doc) {
+  const gone = await removeWorktree(wt, { deleteBranch: state.settings.agents.mergeDeletesBranch, force: false });
+  showToast({ text: gone.ok ? `Merged into ${base}. The worktree is removed.` : `Merged into ${base}. The worktree couldn’t be removed: ${gone.message}` }, doc);
 }
 
 /**

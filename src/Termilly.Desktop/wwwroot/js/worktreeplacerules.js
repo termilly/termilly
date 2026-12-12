@@ -4,7 +4,7 @@
 // a worktree beside it. Rules only: no page.
 
 import { AGENT_STATE } from './constants.js';
-import { BRANCH_START } from './worksinrules.js';
+import { branchStart } from './worksinrules.js';
 import { isInside } from './statusplace.js';
 
 /** What a row's second line says: what the agent does, or the branch it is on. */
@@ -16,15 +16,16 @@ const BETWEEN = ' · ';
 /**
  * A branch as a narrow row names it: one Termilly named (agent/…) without that start.
  * @param {string} branch
+ * @param {string} [start] what Termilly's branches start with (Settings can name them otherwise)
  */
-export const shortBranch = branch => (branch.startsWith(BRANCH_START) && branch.length > BRANCH_START.length ? branch.slice(BRANCH_START.length) : branch);
+export const shortBranch = (branch, start = branchStart(null)) => (start && branch.startsWith(start) && branch.length > start.length ? branch.slice(start.length) : branch);
 
 /**
  * The row's line: the branch, the files changed and not committed, the commits not pushed.
- * @param {{ branch: string, changed?: number, ahead?: number }} at
+ * @param {{ branch: string, changed?: number, ahead?: number, start?: string }} at start: what Termilly's branches start with
  */
-export function branchLine({ branch, changed, ahead }) {
-  return [shortBranch(branch), changed ? `${changed} changed` : '', ahead ? `↑${ahead}` : ''].filter(Boolean).join(BETWEEN);
+export function branchLine({ branch, changed, ahead, start }) {
+  return [shortBranch(branch, start), changed ? `${changed} changed` : '', ahead ? `↑${ahead}` : ''].filter(Boolean).join(BETWEEN);
 }
 
 /**

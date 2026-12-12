@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-const { WORKS_IN, offered, worksIn, branchOf, numbered, MOST_TRIES } = await import('../../src/Termilly.Desktop/wwwroot/js/worksinrules.js');
+const { WORKS_IN, offered, worksIn, branchOf, numbered, MOST_TRIES, branchStart, atLimit } = await import('../../src/Termilly.Desktop/wwwroot/js/worksinrules.js');
 
 /** An agent that just started in a repository's folder on this computer. */
 const FRESH = { agent: 'claude', remote: false, team: false, worker: false, inWorktree: false, inRepo: true, prompted: false };
@@ -47,4 +47,22 @@ test('a prompt with no letters, and a very long word, still make a branch', () =
 test('a name that is taken is tried again with a number, a few times', () => {
   assert.equal(numbered('agent/fix-login', 2), 'agent/fix-login-2');
   assert.ok(MOST_TRIES > 1);
+});
+
+test('Settings name the branches: {task} is where the prompt\'s words go', () => {
+  assert.equal(branchOf('Fix the login page', 'alex/{task}'), 'alex/fix-the-login-page');
+  assert.equal(branchOf('Fix the login page', '{task}'), 'fix-the-login-page');
+  assert.equal(branchOf('Fix the login page', 'wip/{task}-ai'), 'wip/fix-the-login-page-ai');
+  assert.equal(branchOf('Fix the login page', '  '), 'agent/fix-the-login-page', 'nothing set: as before');
+  assert.equal(branchOf('Fix the login page', 'feature/'), 'agent/fix-the-login-page', 'no place for the words: as before');
+  assert.equal(branchOf('Fix the login page', undefined), 'agent/fix-the-login-page');
+  assert.equal(branchStart('alex/{task}'), 'alex/');
+  assert.equal(branchStart('{task}'), '');
+  assert.equal(branchStart(null), 'agent/');
+});
+
+test('past the limit no new worktree is made; 0 is no limit', () => {
+  assert.equal(atLimit(5, 6), false);
+  assert.equal(atLimit(6, 6), true);
+  assert.equal(atLimit(40, 0), false);
 });

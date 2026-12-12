@@ -62,4 +62,18 @@ internal static partial class SettingValues
         public const string Default = Folder;
         public static readonly IReadOnlyList<string> All = [Folder, Worktree];
     }
+
+    /// <summary>How the branch of an agent's worktree is named: Task is where the first prompt's words go (js/worksinrules.js).</summary>
+    public static class AgentBranchNames
+    {
+        public const string Task = "{task}";
+        public const string Default = "agent/{task}";
+    }
+
+    /// <summary>How many worktrees agents may work in at once before no new one is made (js/worksin.js); 0: no limit.</summary>
+    public static class AgentWorktreeLimit
+    {
+        public const int Default = 6;
+        public static readonly IReadOnlyList<int> All = [0, 2, 4, Default, 8, 12];
+    }
 }

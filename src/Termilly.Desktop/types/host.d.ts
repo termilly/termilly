@@ -321,6 +321,14 @@ interface AgentSettings {
   workIn: string;
   /** Each repository's set-up command, by its folder (js/worktreesetuprules.js repoKey): run in a new worktree before its agent starts (WorktreeSetup.cs). */
   setupCommands: Record<string, string> | null;
+  /** How the branch of an agent's worktree is named; null: SettingValues.AgentBranchNames.Default. */
+  branchNames: string | null;
+  /** How many worktrees agents may work in at once; 0: no limit. */
+  worktreeLimit: number;
+  /** After the done card merged a branch, its worktree is removed (its terminals close). */
+  mergeRemovesWorktree: boolean;
+  /** With the worktree, a merged branch goes too. */
+  mergeDeletesBranch: boolean;
   /** The permission dialog shows a command as written, or as steps (js/compactpreview.js). */
   askView: string;
   /** The view agents in new terminals open in (js/agentview.js). */

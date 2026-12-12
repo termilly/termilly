@@ -139,6 +139,17 @@ export function markWorktree(tab, m) {
 export const tabsIn = worktree => [...state.tabs.values()].filter(t => t.worktree?.path === worktree.path);
 
 /**
+ * Removes a worktree. A shell sitting in the folder would keep Windows from deleting it, so its terminals close first.
+ * @param {NonNullable<Tab['worktree']>} wt
+ * @param {{ deleteBranch: boolean, force: boolean }} how
+ */
+export async function removeWorktree(wt, how) {
+  for (const t of tabsIn(wt)) closeTab(t);
+  await new Promise(r => setTimeout(r, CLOSE_GRACE_MS));
+  return request(PAGE.worktreeRemove, { repo: wt.repo, path: wt.path, branch: wt.branch, ...how });
+}
+
+/**
  * Clean up worktree: its state, then closing its terminals and removing it.
  * @param {Tab} tab
  */
@@ -169,10 +180,7 @@ export async function openCleanup(tab) {
     const error = find(dialog, '[data-error]');
     const submit = async () => {
       const deleteBranch = fieldIn(dialog, '[data-branch]').checked;
-      // A shell sitting in the folder would keep Windows from deleting it, so the terminals close first.
-      for (const t of tabsIn(wt)) closeTab(t);
-      await new Promise(r => setTimeout(r, CLOSE_GRACE_MS));
-      const m = await request(PAGE.worktreeRemove, { ...wt, deleteBranch, force: !!status?.changes || (deleteBranch && !status?.merged) });
+      const m = await removeWorktree(wt, { deleteBranch, force: !!status?.changes || (deleteBranch && !status?.merged) });
       if (!m.ok) {
         showError(error, m.message);
         return;

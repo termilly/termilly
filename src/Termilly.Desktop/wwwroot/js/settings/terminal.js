@@ -15,7 +15,7 @@ import { SETTING_VALUES } from '../constants.js';
 import { targetOf } from '../dom.js';
 
 /** The choices of the settings used here (C#'s SettingValues). */
-const { hiddenScrollback, costDisplay, agentLine, askView, taskView, agentWorkIn, agentLimit, prodPaste, logFormat, linkClick, clipLimit, newTerminals } = SETTING_VALUES;
+const { hiddenScrollback, costDisplay, agentLine, askView, taskView, agentWorkIn, agentBranchNames, agentWorktreeLimit, agentLimit, prodPaste, logFormat, linkClick, clipLimit, newTerminals } = SETTING_VALUES;
 
 /** Clipboard's rows: keeping copies, from other apps too, after a restart, how many. */
 const clipRows = () => row('Keep copies', 'Paste them again from the Clipboard panel (Ctrl+Shift+X).', toggle('clips.enabled'), { keywords: 'clipboard history copy paste' })
@@ -27,6 +27,8 @@ const clipRows = () => row('Keep copies', 'Paste them again from the Clipboard p
 const STATUS_BAR = 'terminal.statusBar';
 /** The autocomplete rows that need it on. */
 const AUTOCOMPLETE = 'terminal.autocomplete';
+/** The branch of a merged worktree can only go with it. */
+const MERGE_REMOVES = 'agents.mergeRemovesWorktree';
 /** The plan's two windows in the bar: with either on, Termilly reads the limits (agents.claudeLimits follows them, statusbar.js). */
 const FIVE_HOUR = 'terminal.statusFiveHour';
 const WEEK = 'terminal.statusWeek';
@@ -84,6 +86,13 @@ const agentRows = () => row('Agent integration', 'Claude Code and Codex report w
     toggle('agents.nameByTask'), { keywords: 'agent claude codex terminal name title task rename automatic context aware' })
   + row('New agents work in', 'A worktree is made at the first prompt. The chat box can change it.',
     seg('agents.workIn', [[agentWorkIn.folder, 'This folder'], [agentWorkIn.worktree, 'Their own worktree']]), { keywords: 'agent claude codex worktree branch folder parallel start new own' })
+  + row('Branch names', '{task} is where the first prompt’s words go.',
+    `<input class="field" data-setting-text="agents.branchNames" value="${escapeHtml(state.settings.agents.branchNames ?? '')}" placeholder="${agentBranchNames.default}" spellcheck="false" aria-label="Branch names">`,
+    { keywords: 'agent worktree branch name prefix task' })
+  + row('Worktrees at once', 'Past this many, no new worktree is made.',
+    seg('agents.worktreeLimit', choices(agentWorktreeLimit.all, limit => (limit ? String(limit) : 'No limit'))), { keywords: 'agent worktree limit most parallel at once' })
+  + row('After a merge, remove the worktree', 'Its terminal closes.', toggle(MERGE_REMOVES), { keywords: 'agent worktree merge remove clean up done' })
+  + row('After a merge, delete the branch', '', toggle('agents.mergeDeletesBranch'), { keywords: 'agent worktree merge delete branch done', needs: MERGE_REMOVES })
   + row('Show a command as', 'Steps reads a chain out step by step. Also on the dialog’s switch.',
     seg('agents.askView', [[askView.command, 'Command'], [askView.steps, 'Steps']]), { keywords: 'agent claude permission ask command steps dialog preview' })
   + row('Live agents', 'Above this many, idle agents in other workspaces sleep.',

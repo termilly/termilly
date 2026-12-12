@@ -506,6 +506,7 @@ internal sealed record AgentSettings
     /// <summary>The most repositories with a set-up command of their own, and the longest a folder or a command may be.</summary>
     private const int MaxSetupCommands = 200;
     private const int MaxSetupText = 2000;
+    private const int MaxBranchNames = 80;
 
     /// <summary>Agent integration: Claude Code's hooks in Termilly's terminals.</summary>
     public bool Integration { get; init; } = true;
@@ -546,6 +547,14 @@ internal sealed record AgentSettings
     /// before its agent starts (WorktreeSetup.cs).
     /// </summary>
     public IReadOnlyDictionary<string, string>? SetupCommands { get; init; }
+    /// <summary>How the branch of an agent's worktree is named; null: SettingValues.AgentBranchNames.Default.</summary>
+    public string? BranchNames { get; init; }
+    /// <summary>How many worktrees agents may work in at once; 0: no limit.</summary>
+    public int WorktreeLimit { get; init; } = SettingValues.AgentWorktreeLimit.Default;
+    /// <summary>After the done card merged a branch, its worktree is removed (its terminals close).</summary>
+    public bool MergeRemovesWorktree { get; init; }
+    /// <summary>With the worktree, a merged branch goes too.</summary>
+    public bool MergeDeletesBranch { get; init; } = true;
     /// <summary>The permission dialog shows a command as written, or as steps (js/compactpreview.js).</summary>
     public string AskView { get; init; } = SettingValues.AskView.Default;
 
@@ -585,6 +594,8 @@ internal sealed record AgentSettings
         AskView = SettingChecks.OneOf(AskView, SettingValues.AskView.All, SettingValues.AskView.Default),
         TaskView = SettingChecks.OneOf(TaskView, SettingValues.TaskView.All, SettingValues.TaskView.Default),
         WorkIn = SettingChecks.OneOf(WorkIn, SettingValues.AgentWorkIn.All, SettingValues.AgentWorkIn.Default),
+        BranchNames = SettingChecks.Trimmed(BranchNames) is { Length: > 0 and <= MaxBranchNames } names && names.Contains(SettingValues.AgentBranchNames.Task, StringComparison.Ordinal) ? names : null,
+        WorktreeLimit = SettingChecks.OneOf(WorktreeLimit, SettingValues.AgentWorktreeLimit.All, SettingValues.AgentWorktreeLimit.Default),
         SetupCommands = (SetupCommands ?? new Dictionary<string, string>())
             .Where(c => c.Key.Length is > 0 and <= MaxSetupText && !string.IsNullOrWhiteSpace(c.Value) && c.Value.Length <= MaxSetupText)
             .Take(MaxSetupCommands).ToDictionary(c => c.Key, c => c.Value.Trim()),

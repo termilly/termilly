@@ -10,6 +10,9 @@ test('a branch Termilly named is shown without its start; any other stays whole'
   assert.equal(shortBranch('agent/move-terminal-window'), 'move-terminal-window');
   assert.equal(shortBranch('feature/one-titlebar'), 'feature/one-titlebar');
   assert.equal(shortBranch('agent/'), 'agent/');
+  assert.equal(shortBranch('alex/fix-login', 'alex/'), 'fix-login', 'the start Settings name is the one left out');
+  assert.equal(shortBranch('agent/fix-login', 'alex/'), 'agent/fix-login');
+  assert.equal(shortBranch('fix-login', ''), 'fix-login');
 });
 
 test('the line names the branch, then what is new on it', () => {

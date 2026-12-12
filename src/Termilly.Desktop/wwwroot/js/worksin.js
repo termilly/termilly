@@ -21,7 +21,7 @@ import { terminalReady } from './together.js';
 import { copyOut } from './textmenu.js';
 import { setUp, setupCommand, editSetupCommand, SETUP_END } from './worktreesetup.js';
 import { folderName } from './statusgit.js';
-import { WORKS_IN, WORKS_IN_LABEL, WORKS_IN_DETAIL, MOST_TRIES, offered, worksIn, branchOf, numbered } from './worksinrules.js';
+import { WORKS_IN, WORKS_IN_LABEL, WORKS_IN_DETAIL, MOST_TRIES, offered, worksIn, branchOf, numbered, atLimit } from './worksinrules.js';
 
 /** The button beside the box (js/compactcomposer.js). */
 export const WHERE_BUTTON = '[data-cv-tool="where"]';
@@ -133,7 +133,7 @@ export const startsInWorktree = (tab, prompted) => offers(tab, prompted) && plac
  * @param {string} prompt
  */
 async function makeWorktree(folder, prompt) {
-  const branch = branchOf(prompt);
+  const branch = branchOf(prompt, state.settings.agents.branchNames);
   let made = await request(PAGE.worktreeCreate, { folder, branch });
   for (let n = 2; !made.ok && TAKEN.test(made.message) && n <= MOST_TRIES; n++) {
     made = await request(PAGE.worktreeCreate, { folder, branch: numbered(branch, n) });
@@ -186,6 +186,11 @@ async function setUpWorktree(tab, made, prompt) {
 async function moveToWorktree(tab, prompt, type) {
   const agent = runningAgent(tab);
   const doc = tab.view?.el.ownerDocument ?? document;
+  const inUse = new Set([...state.tabs.values()].map(t => t.worktree?.path).filter(Boolean)).size;
+  if (atLimit(inUse, state.settings.agents.worktreeLimit)) {
+    showToast({ text: `${inUse} worktrees are in use, the most Settings allow. Clean one up, or work in this folder.` }, doc);
+    return false;
+  }
   const made = await makeWorktree(tabFolder(tab), prompt);
   if (!made.ok) {
     showToast({ text: `The worktree couldn’t be made: ${made.message}` }, doc);
