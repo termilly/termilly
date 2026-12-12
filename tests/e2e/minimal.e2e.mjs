@@ -78,7 +78,7 @@ step('Minimal moves the toolbar into a hidden dock and the sidebar away', async 
 
 /** Switches the status bars the way Settings does. @param {boolean} on */
 const statusBar = on => app.eval(async (t, statusBar) => {
-  (await t.import('preferences.js')).updateSettings('terminal', { statusBar });
+  (await t.import('preferences.js')).updateSettings('interface', { windowStatusBar: statusBar });
 }, on);
 
 step('with no status bar, a new version\'s notice shows on the strip, without the rest of the brand', async () => {

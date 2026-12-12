@@ -29,6 +29,7 @@ const LAYOUT = {
     + row('Terminal names', 'In Minimal: always, or when the mouse is near a terminal’s top.',
       pictureChoice('interface.paneNames', [[paneNames.line, 'Line'], [paneNames.hover, 'On hover']]), { stack: true, keywords: 'header name bar hover line minimal' })
     + row('Gaps between panels', 'Space and rounded corners around the sidebar, terminals and panels.', toggle('interface.panelGaps'), { keywords: 'gap gaps spacing space rounded corners radius square flat joined panels sidebar terminals minimal' })
+    + row('Window status bar', 'Along the window’s bottom: the version, plan limits and the branch.', toggle('interface.windowStatusBar'), { keywords: 'status bar footer bottom window version limits branch' })
     + row('Tabbed terminals', 'How terminals in tabs mark the one on screen.',
       pictureChoice('interface.tabMark', [[tabMark.line, 'Line'], [tabMark.outline, 'Outline'], [tabMark.joined, 'Joined'], [tabMark.soft, 'Soft']]), { stack: true, keywords: 'tab tabs shown active selected accent line outline border joined soft' }))
     // A trial: once its colours are picked, this goes.

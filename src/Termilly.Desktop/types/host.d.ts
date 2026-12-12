@@ -78,7 +78,7 @@ interface TerminalSettings {
   colors: string | null;
   /** A terminal's row shows the ports its programs listen on. */
   ports: boolean;
-  /** A bar under each terminal: its agent's session, files changed, the git branch (js/statusbar.js). */
+  /** A bar under each terminal: its agent's session, files changed, the git branch (js/statusbar.js). The window's bar has its own switch. */
   statusBar: boolean;
   /** The status bar shows how full the agent's context is. */
   statusContext: boolean;
@@ -117,6 +117,8 @@ interface InterfaceSettings {
   logoColors: string;
   /** Space and rounded corners between the sidebar, terminals and docked panels (Normal layout); off, they meet on a line. */
   panelGaps: boolean;
+  /** The bar along the window's bottom: the version, the plan's limits, the branch (js/windowbar.js). The terminals' bars have their own switch. */
+  windowStatusBar: boolean;
   /** Each workspace's colour dot: in the sidebar (Normal) and on the dock's workspace button (Minimal). */
   workspaceDots: boolean;
   /** Workspaces' names in the sidebar are in their own colours. */

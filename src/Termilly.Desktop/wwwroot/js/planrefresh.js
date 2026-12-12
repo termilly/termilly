@@ -11,6 +11,7 @@ import { state, runningAgent, on, EVENTS } from './store.js';
 import { planLimits, localPlanLimits, refreshedByThisPc } from './plan.js';
 import { MINUTE_MS, SECOND_MS, debounce } from './util.js';
 import { agentKind } from './agentkinds.js';
+import { limitsShown } from './statusbarrules.js';
 
 /** How often the figures' age is looked at, and how soon after an agent starts in a terminal. */
 const CHECK_MS = MINUTE_MS;
@@ -23,7 +24,7 @@ const asked = new Map();
 const wanted = kind => {
   const a = state.settings.agents;
   const { usage } = agentKind(kind);
-  return !!(state.settings.terminal.statusBar !== false && a.integration && a.claudeLimits && a.refreshLimits && usage && a[usage.setting]);
+  return !!(limitsShown(state.settings) && a.integration && a.claudeLimits && a.refreshLimits && usage && a[usage.setting]);
 };
 
 /**

@@ -34,16 +34,16 @@ const FIVE_HOUR = 'terminal.statusFiveHour';
 const WEEK = 'terminal.statusWeek';
 
 /** The status bar's rows: the bar itself, what's on it (each agent's session, the plan's limits, the branch), and how. */
-const statusBarRows = () => row('Status bar', 'One for the window, and one under a terminal for what is its own.', toggle(STATUS_BAR), { keywords: 'status bar footer branch model context' })
-  + row('Claude Code session', 'Model, context and tokens. Click the model to change it.', toggle('agents.claudeUsage'), { keywords: 'claude usage model context tokens', needs: STATUS_BAR })
-  + row('Codex session', 'Model, context and tokens, from Codex’s session files.', toggle('agents.codexUsage'), { keywords: 'codex usage model context tokens openai', needs: STATUS_BAR })
+const statusBarRows = () => row('Status bar', 'Under a terminal, for what is its own. The window’s is in Appearance › Layout.', toggle(STATUS_BAR), { keywords: 'status bar footer branch model context' })
+  + row('Claude Code session', 'Model, context and tokens. Click the model to change it.', toggle('agents.claudeUsage'), { keywords: 'claude usage model context tokens' })
+  + row('Codex session', 'Model, context and tokens, from Codex’s session files.', toggle('agents.codexUsage'), { keywords: 'codex usage model context tokens openai' })
   + row('Context', 'How full the agent’s context is.', toggle('terminal.statusContext'), { keywords: 'status bar context tokens', needs: STATUS_BAR })
-  + row('5-hour usage', 'How much of your plan’s 5-hour limit is used.', toggle(FIVE_HOUR), { keywords: 'plan limit usage 5-hour session daily', needs: STATUS_BAR })
-  + row('Weekly usage', 'How much of your plan’s weekly limit is used.', toggle(WEEK), { keywords: 'plan limit usage weekly week', needs: STATUS_BAR })
-  + row('Keep limits up to date', 'Claude’s cost a tiny Haiku prompt, at most every 15 minutes.', toggle('agents.refreshLimits'), { keywords: 'plan limit usage refresh haiku 5-hour weekly', needs: `${STATUS_BAR},agents.claudeLimits` })
-  + row('Meters', 'Context and limits as bars. Off: numbers only.', toggle('terminal.statusMeters'), { keywords: 'status bar meter numbers', needs: STATUS_BAR })
+  + row('5-hour usage', 'How much of your plan’s 5-hour limit is used.', toggle(FIVE_HOUR), { keywords: 'plan limit usage 5-hour session daily' })
+  + row('Weekly usage', 'How much of your plan’s weekly limit is used.', toggle(WEEK), { keywords: 'plan limit usage weekly week' })
+  + row('Keep limits up to date', 'Claude’s cost a tiny Haiku prompt, at most every 15 minutes.', toggle('agents.refreshLimits'), { keywords: 'plan limit usage refresh haiku 5-hour weekly', needs: 'agents.claudeLimits' })
+  + row('Meters', 'Context and limits as bars. Off: numbers only.', toggle('terminal.statusMeters'), { keywords: 'status bar meter numbers' })
   + row('Colour by state', 'Working, needs you or failed.', toggle('terminal.statusStateColor'), { keywords: 'status bar colour color state working needs', needs: STATUS_BAR })
-  + row('Git branch', 'With its changes and ↑↓. Click to switch.', toggle('interface.gitStatus'), { keywords: 'git branch dirty changes ahead behind upstream repository worktree switch', needs: STATUS_BAR });
+  + row('Git branch', 'With its changes and ↑↓. Click to switch.', toggle('interface.gitStatus'), { keywords: 'git branch dirty changes ahead behind upstream repository worktree switch' });
 
 /** Which shell new terminals start, where they open, and what the + menu offers. */
 const shellRows = () => row('Default shell', 'For new terminals and Ctrl+Shift+T.', `

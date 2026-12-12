@@ -13,6 +13,7 @@ import { tabRepo, tabFolder } from './gitstatus.js';
 import { windowRepo } from './worktreeplace.js';
 import { repoHtml, branchHtml, aheadBehindHtml, folderName, CHEVRON_UP, BRANCH_ITEM } from './statusgit.js';
 import { gitPart, isInside, GIT_PART } from './statusplace.js';
+import { terminalBarsShown, noWindowBarFor } from './statusbarrules.js';
 import { planLimits } from './plan.js';
 import { showMenu } from './popups.js';
 import { send } from './host.js';
@@ -54,12 +55,12 @@ function startName(kind) {
 }
 
 /**
- * Whether a terminal's bar carries the plan's limits itself: in a window of its own (no window bar there), or when
+ * Whether a terminal's bar carries the plan's limits itself: with no window bar for it (statusbarrules.js), or when
  * they aren't the ones the window's bar shows (an agent on another computer, another account).
  * @param {Tab} tab
  * @param {string} kind the agent (AGENT_KIND)
  */
-const ownLimits = (tab, kind) => !!tab.detached || planLimits(kind, tab) !== planLimits(kind, null);
+const ownLimits = (tab, kind) => noWindowBarFor(tab, state.settings) || planLimits(kind, tab) !== planLimits(kind, null);
 
 /**
  * The left side: the agent's model (a button: the model picker), then its usage. Before the first reply there's no
@@ -125,7 +126,7 @@ function gitHtml(tab) {
   const own = tabRepo(tab);
   const folder = tabFolder(tab);
   const inside = isRemote(tab) || isInside(folder, ws?.cwd);
-  switch (gitPart({ own, workspace: windowRepo(ws).repo, inside, ownWindow: !!tab.detached })) {
+  switch (gitPart({ own, workspace: windowRepo(ws).repo, inside, ownWindow: noWindowBarFor(tab, state.settings) })) {
     case GIT_PART.full: return repoHtml(/** @type {import('./gitstatus.js').RepoState} */ (own));
     case GIT_PART.branch: return own ? aheadBehindHtml(own) + branchHtml(own) : '';
     case GIT_PART.outside: return outsideHtml(tab, folder ?? '') + (own ? branchHtml(own) : '');
@@ -137,7 +138,7 @@ function gitHtml(tab) {
 export function updateStatusBar(tab) {
   const bar = tab.view?.status;
   if (!bar) return;
-  const shown = state.settings.terminal.statusBar !== false && !tab.virtual;
+  const shown = terminalBarsShown(state.settings) && !tab.virtual;
   const [left, right] = shown ? [agentHtml(tab), changesHtml(tab) + gitHtml(tab)] : ['', ''];
   // Nothing of its own to say (a shell in the workspace's folder): no bar, the window's says the rest.
   bar.hidden = !left && !right;

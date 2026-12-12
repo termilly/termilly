@@ -21,6 +21,7 @@ import { PAGE } from './protocol.js';
 import { escapeHtml, ICONS } from './ui.js';
 import { byId, setHtmlIfChanged, targetOf, SIDE } from './dom.js';
 import { AGENT_KIND } from './constants.js';
+import { windowBarShown } from './statusbarrules.js';
 
 const bar = byId('window-statusbar');
 
@@ -85,7 +86,7 @@ const shownRepo = () => shownWindowRepo().repo;
 const worktreeHtml = (repo, base) => `${aheadBehindHtml(repo)}<span class="sb-sep"></span><span class="sb-item sb-worktree" title="${escapeHtml(repo.root)}">${escapeHtml(`worktree of ${base.detached || !base.branch ? folderName(base.root) : base.branch}`)}</span><span class="sb-sep"></span>${branchHtml(repo)}`;
 
 function update() {
-  bar.hidden = state.settings.terminal.statusBar === false;
+  bar.hidden = !windowBarShown(state.settings);
   // No bar: the new version's notice is the title bar's.
   if (bar.hidden) return void placeUpdateNotice(null);
   const version = updateStatus.current;

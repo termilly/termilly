@@ -106,7 +106,7 @@ step('a new version’s notice follows the version on the bar, and goes to the t
   const menu = await until(() => app.eval(t => { const m = t.$('.update-menu'); return m ? { above: m.getBoundingClientRect().bottom <= t.$('#update-chip').getBoundingClientRect().top + 1, top: m.getBoundingClientRect().top >= 0 } : null; }), 'the notice’s menu');
   assert.deepEqual(menu, { above: true, top: true });
   await app.key('.update-menu', 'Escape');
-  const bars = (/** @type {boolean} */ on) => app.eval(async (t, statusBar) => { (await t.import('preferences.js')).updateSettings('terminal', { statusBar }); }, on);
+  const bars = (/** @type {boolean} */ on) => app.eval(async (t, statusBar) => { (await t.import('preferences.js')).updateSettings('interface', { windowStatusBar: statusBar }); }, on);
   await bars(false);
   await until(async () => (await notice()).inTitleBar, 'the notice in the title bar');
   await bars(true);
