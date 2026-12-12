@@ -491,8 +491,6 @@ function wireInput(tab, term) {
 function wireNotifications(tab, term) {
   // A replay of a kept shell's old output (main.js) doesn't ring or notify again.
   const alert = (/** @type {string} */ message) => { if (!tab.replaying) agentAlert(tab, message); };
-  // Claude Code names its topic in the title: the terminal may be named after it (taskname.js).
-  term.onTitleChange((/** @type {string} */ title) => { if (!tab.replaying) emit(EVENTS.terminalTitle, { tab, title }); });
   // OSC 9;4;state;percent: progress an app reports (Claude Code, winget, PowerShell progress bars), the sequence
   // Windows Terminal draws its tab spinner from. OSC 9;<text> is a notification (ConEmu's, which Codex sends);
   // OSC 9;1 to 9;12 are other ConEmu commands (9;9 is the working folder), left alone.

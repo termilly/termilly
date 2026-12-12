@@ -333,8 +333,6 @@ export const EVENTS = Object.freeze({
   snippets: 'snippets',
   tab: 'tab',
   tabClosed: 'tabClosed',
-  /** A program in a terminal set its title (OSC 0 or 2), not in a replay: { tab, title } (js/taskname.js). */
-  terminalTitle: 'terminalTitle',
   /** Agent teams or a run changed (js/teamstate.js): the run, when it's one. */
   teams: 'teams',
   /** An agent's workers changed (js/workers.js): the terminal of the agent that started them. */
@@ -1041,7 +1039,7 @@ function serialize() {
       const { id, wsId, profile, name, tags, noHistory, startCwd, env, startCommand, worktree, note, tasks, tasksRev, agentRead, agentType, openedBy, agentSessions, promptsClearedAt, stepsClearedAt, compactView, setAside, lineTimes, lineNumbers, alwaysNotify, allowEverything, taskName, taskNameOff } = t;
       // In a window of its own: it opens in one again after a restart, where it was (windowPlaces).
       const windowed = t.detached || t.windowed || undefined;
-      return { id, wsId, profile, name, tags, noHistory, startCwd, env, startCommand, worktree, note, tasks, tasksRev, agentRead, agentType, openedBy, agentSessions, promptsClearedAt: promptsClearedAt || undefined, stepsClearedAt: stepsClearedAt && Object.keys(stepsClearedAt).length ? stepsClearedAt : undefined, lastCwd: lastFolderOf(t) ?? undefined, windowed, compactView, setAside, lineTimes, lineNumbers, alwaysNotify, allowEverything, taskName: taskName && { session: taskName.session, name: taskName.name, from: taskName.from }, taskNameOff };
+      return { id, wsId, profile, name, tags, noHistory, startCwd, env, startCommand, worktree, note, tasks, tasksRev, agentRead, agentType, openedBy, agentSessions, promptsClearedAt: promptsClearedAt || undefined, stepsClearedAt: stepsClearedAt && Object.keys(stepsClearedAt).length ? stepsClearedAt : undefined, lastCwd: lastFolderOf(t) ?? undefined, windowed, compactView, setAside, lineTimes, lineNumbers, alwaysNotify, allowEverything, taskName: taskName && { session: taskName.session, name: taskName.name }, taskNameOff };
     }),
   };
 }

@@ -101,14 +101,11 @@ interface Note {
 }
 
 /** A workspace's own background: BACKGROUND.workspaceKind, with its gradient's name or picture's file. */
-/** The name of what an agent's session works on (js/taskname.js), and where it came from (TASK_NAME_FROM). */
+/** The name of what an agent's session works on: its first prompt's first words (js/taskname.js). */
 interface TaskName {
   /** The session it names, or null when the agent didn't say. */
   session: string | null;
   name: string;
-  from: string;
-  /** Its agent was asked for a better name (not kept across restarts). */
-  asked?: boolean;
 }
 
 interface WorkspaceBackground {

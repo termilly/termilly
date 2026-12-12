@@ -525,8 +525,8 @@ internal sealed record AgentSettings
     /// </summary>
     public bool RefreshLimits { get; init; } = true;
     /// <summary>
-    /// An agent terminal the user didn't name is called after its task, in up to three words: the agent's own title, else
-    /// a name its agent gives the first prompt (Features/TaskNames.cs), else the prompt's first words (js/taskname.js).
+    /// An agent terminal the user didn't name is called after its task: the first three words of its session's first
+    /// prompt (js/taskname.js).
     /// </summary>
     public bool NameByTask { get; init; } = true;
     /// <summary>An agent's background tasks as rows under its terminal in the sidebar (Features/BackgroundTasks.cs).</summary>
