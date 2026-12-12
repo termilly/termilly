@@ -37,6 +37,8 @@ const look = () => app.eval(t => {
     between: Math.round(box('#workspace').left - box('#sidebar').right), sidebarLeft: Math.round(box('#sidebar').left),
     // The room between the sidebar's title bar and the sidebar's own right edge.
     headShort: Math.round(box('#sidebar').right - box('.side-head').right - parseFloat(style('#sidebar').borderRightWidth)),
+    // The room right of a row in the list: a Full row highlight reaches 6px past it, to the sidebar's edge (sidebarmark.css).
+    rowRoom: Math.round(box('#sidebar').right - box('.side-list > :is(.ws-item, .mc-item)').right - parseFloat(style('#sidebar').borderRightWidth)),
   };
 });
 
@@ -50,9 +52,10 @@ after(async () => { await app?.stop({ failed }); });
 step('off, the sidebar and the terminal meet on a line, square; on, they are as before', async () => {
   const before = await look();
   assert.notEqual(before.paneRadius, '0px');
+  assert.equal(before.rowRoom, 6);
   await gaps(false);
   await until(async () => (await look()).paneRadius === '0px', 'square terminals');
-  assert.deepEqual(await look(), { paneRadius: '0px', paneBorder: '0px', sidebarRadius: '0px', between: 1, sidebarLeft: 0, headShort: 0 });
+  assert.deepEqual(await look(), { paneRadius: '0px', paneBorder: '0px', sidebarRadius: '0px', between: 1, sidebarLeft: 0, headShort: 0, rowRoom: 6 });
   // The terminal in use: a 1px accent edge on its left, as a docked panel's.
   const edge = await app.eval(t => /** @type {Window} */ (t.$('.pane.focused').ownerDocument.defaultView).getComputedStyle(t.$('.pane.focused'), '::after').boxShadow);
   assert.match(edge, /\b1px 0px 0px 0px inset$|^inset 1px 0px 0px 0px\b|\) 1px 0px 0px 0px inset/);
