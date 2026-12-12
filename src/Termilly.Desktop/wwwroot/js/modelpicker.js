@@ -152,7 +152,11 @@ function effortFooter(tab, state) {
     const current = shownEffort(tab);
     footer.innerHTML = effortSliderHtml({ levels: CLAUDE_EFFORTS, current, ...state });
     const slider = /** @type {HTMLElement} */ (footer.querySelector(EFFORT_SLIDER));
-    wireEffortSlider(slider, { levels: CLAUDE_EFFORTS, current, onPick: level => { void typeEffort(tab, level); draw(); slider.focus(); } });
+    wireEffortSlider(slider, { levels: CLAUDE_EFFORTS, current, onPick: level => {
+      void typeEffort(tab, level);
+      draw();
+      /** @type {HTMLElement} */ (footer.querySelector(EFFORT_SLIDER)).focus(); // the new slider keeps the keys
+    } });
   };
   draw();
   return footer;
