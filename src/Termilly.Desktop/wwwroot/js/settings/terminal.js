@@ -80,8 +80,8 @@ const agentRows = () => row('Agent integration', 'Claude Code and Codex report w
     seg('agents.costDisplay', [[costDisplay.cost, 'Dollars'], [costDisplay.tokens, 'Tokens'], [costDisplay.off, OFF_LABEL]]), { keywords: 'agent claude cost price dollars tokens spend usage budget' })
   + row('Agent activity line', 'What the agent is doing, under its row in the sidebar.',
     seg('agents.line', [[agentLine.on, 'On'], [agentLine.off, OFF_LABEL]]), { keywords: 'agent claude activity status line sidebar' })
-  + row('Name agent terminals by their task', 'Its agent names the first prompt in up to five words, until you name one.',
-    toggle('agents.nameByTask'), { keywords: 'agent claude codex terminal name title task rename automatic' })
+  + row('Context aware terminal naming', 'Its agent names the first prompt in up to five words, until you name one.',
+    toggle('agents.nameByTask'), { keywords: 'agent claude codex terminal name title task rename automatic context aware' })
   + row('Show a command as', 'Steps reads a chain out step by step. Also on the dialog’s switch.',
     seg('agents.askView', [[askView.command, 'Command'], [askView.steps, 'Steps']]), { keywords: 'agent claude permission ask command steps dialog preview' })
   + row('Live agents', 'Above this many, idle agents in other workspaces sleep.',
