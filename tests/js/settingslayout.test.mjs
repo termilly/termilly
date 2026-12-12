@@ -144,10 +144,16 @@ function descriptions() {
 
 /** The sections' names in the nav's order, as sections.js lists them. */
 function navOrder() {
-  const list = /\[(appearance,[^\]]+)\]\.map/.exec(source('sections.js'));
+  const list = /\[(workspaces,[^\]]+)\]\.map/.exec(source('sections.js'));
   assert.ok(list, 'the nav list in sections.js');
   return list[1].split(',').map(name => name.trim());
 }
+
+test('General (the workspaces section) comes first, named General, and Settings opens on it', () => {
+  assert.equal(navOrder()[0], 'workspaces');
+  assert.match(source('workspaces.js'), /label: 'General'/);
+  assert.match(source('page.js'), /export const page = \{ current: SECTION\.workspaces \};/);
+});
 
 test('Terminal comes before Teams in the nav', () => {
   const order = navOrder();

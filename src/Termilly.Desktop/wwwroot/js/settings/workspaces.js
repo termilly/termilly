@@ -1,5 +1,5 @@
 // @ts-check
-// Settings › Workspaces: background shells, what comes back at start, and what Minimize and Close do.
+// Settings › General (the section's id is still workspaces): background shells, what comes back at start, and what Minimize and Close do.
 
 import { PAGE } from '../protocol.js';
 import { send, request, sys, SYSTEM_NAME } from '../host.js';
@@ -100,7 +100,7 @@ async function startFresh() {
 /** @type {import('./page.js').Section} */
 const WORKSPACES = {
   id: SECTION.workspaces,
-  label: 'Workspaces', icon: ICONS.workspaces,
+  label: 'General', icon: ICONS.workspaces,
   html: () => group('', row('Keep shells running when Termilly closes', 'Shells keep running when the window closes or updates.',
       toggle(BACKGROUND_SHELLS))
     + row('Start it when you sign in', `Start the background process when you sign in to ${sys.name}.`, toggle('session.backgroundAtSignIn'))

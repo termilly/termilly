@@ -112,7 +112,7 @@ onHost(HOST.snapshotRequest, async () => {
 });
 
 /**
- * Its shell ended with the background host (Settings › Workspaces turned it off or stopped its shells): an agent that
+ * Its shell ended with the background host (Settings › General turned it off or stopped its shells): an agent that
  * had a conversation there resumes in its folder when the terminal starts again, at a key, a reconnect or Termilly's
  * next start (the snapshot keeps tab.start's session). Called before the exit forgets the agent.
  * @param {Tab} tab

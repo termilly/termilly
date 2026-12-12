@@ -1,7 +1,7 @@
 // @ts-check
 // Quitting while something still runs (QuitGate.cs): whenever the user quits, the host asks (quit:ask) and this
 // answers. A running command, or an agent at work or waiting for you, stops when Termilly quits, unless the background
-// process keeps the shells. So then, as Settings › Workspaces allow, it asks first. The question counts down and quits
+// process keeps the shells. So then, as Settings › General allow, it asks first. The question counts down and quits
 // by itself if nobody answers (closing for the night shouldn't hang on it).
 
 import { PAGE, HOST } from './protocol.js';

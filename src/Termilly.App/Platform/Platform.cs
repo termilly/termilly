@@ -179,7 +179,7 @@ internal interface ISystemProcesses
     bool IsBrowserEngine(ProcessEntry process);
 }
 
-/// <summary>Starting the background host when the user signs in (Settings › Workspaces).</summary>
+/// <summary>Starting the background host when the user signs in (Settings › General).</summary>
 internal interface ISignInStart
 {
     void Set(bool wanted, string hostExe);

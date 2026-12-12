@@ -66,7 +66,7 @@ export const button = /** @type {HTMLElement} */ (document.getElementById('setti
  * The open (or last open) section.
  * @type {{ current: string }}
  */
-export const page = { current: SECTION.appearance };
+export const page = { current: SECTION.workspaces };
 
 /** Global shortcuts another app already owns (the host couldn't register them); their rows say so. */
 export const takenChords = new Set();

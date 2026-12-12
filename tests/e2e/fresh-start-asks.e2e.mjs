@@ -1,5 +1,5 @@
 // @ts-check
-// Settings, Workspaces, When Termilly starts: picking Fresh asks first, because the next start then drops the saved
+// Settings, General, When Termilly starts: picking Fresh asks first, because the next start then drops the saved
 // workspaces, their terminals, output and To do lists for good. Cancel leaves the setting as it was; the other
 // choices (which drop nothing that can't come back from a setting) don't ask.
 // Run with: npm run e2e (on Linux, under Xvfb; see tests/e2e/harness.mjs).

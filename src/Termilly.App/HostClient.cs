@@ -16,7 +16,7 @@ internal interface IShellSession : IDisposable
 
 /// <summary>
 /// The window's side of the background host (Termilly.Host): starts it if it isn't running, and runs shells in it
-/// so they outlive the window (Settings › Workspaces › Keep shells running). Output for each shell goes to the
+/// so they outlive the window (Settings › General › Keep shells running). Output for each shell goes to the
 /// session that asked for it.
 /// </summary>
 internal sealed class HostClient : IDisposable

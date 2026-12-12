@@ -45,7 +45,7 @@ does what DPAPI does on Windows. `TERMILLY_DEVTOOLS=1` turns on WebKit's inspect
   history sync, agent worktrees, plugins, recovery code flows.
 - Saved SSH passwords in the system keyring (GNOME Keyring, KWallet: libsecret);
   ssh reads a saved password through Termilly's askpass helper.
-- Background shells (Settings › Workspaces › Keep shells running): the host process (host/termilly-host, in a
+- Background shells (Settings › General › Keep shells running): the host process (host/termilly-host, in a
   session of its own) runs the terminals, so closing or crashing the window doesn't end them, and the next window
   takes them back with the output it missed. "Start it when you sign in" adds an XDG autostart entry.
 - The ports a terminal's programs listen on, on its sidebar row, from /proc (LinuxPorts.cs).

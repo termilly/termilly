@@ -57,4 +57,4 @@ const DOCS = Object.freeze({
 
 /** @type {Record<string, import('./page.js').Section>} by id, in the nav's order */
 export const SECTIONS = Object.fromEntries(
-  [appearance, appearanceBackground, appearanceText, appearanceLayout, appearanceAgents, workspaces, terminal, agents, teams, notifications, keyboard, changes, actions, phone, ssh, serial, plugins, privacy, history, about].map(s => [s.id, { ...s, docs: DOCS[s.id] }]));
+  [workspaces, appearance, appearanceBackground, appearanceText, appearanceLayout, appearanceAgents, terminal, agents, teams, notifications, keyboard, changes, actions, phone, ssh, serial, plugins, privacy, history, about].map(s => [s.id, { ...s, docs: DOCS[s.id] }]));
