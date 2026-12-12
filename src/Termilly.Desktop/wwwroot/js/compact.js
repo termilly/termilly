@@ -431,7 +431,9 @@ function placeDrawer(tab) {
     && drawerHolds(view.term, c.drawerRow ?? -1);
   const live = isCompact(tab) && !c.sendingNow && !card ? liveRow(tab, isStarting(tab)) : NO_DRAWER;
   const read = live.row < 0 && showsOwnScreen(tab) ? OWN_SCREEN : live;
-  const found = c.drawer || read.row < 0 || !readLater(tab) ? read : NO_DRAWER;
+  // While the size settles the drawer stays as it is, open or closed: what the screen says then isn't to be trusted.
+  const changes = (read.row >= 0) !== !!c.drawer;
+  const found = changes && readLater(tab) ? (c.drawer ? { row: c.drawerRow ?? -1, menu: !!c.drawerMenu } : NO_DRAWER) : read;
   const row = found.row < 0 && stays && isCompact(tab) ? c.drawerRow ?? -1 : found.row;
   if (found.row >= 0) c.drawerMenu = found.menu;
   c.drawerRow = row;
@@ -457,7 +459,7 @@ function placeDrawer(tab) {
 }
 
 /**
- * Whether a closed drawer waits before opening: the terminal's size just changed, and until the agent has drawn itself
+ * Whether the drawer waits before opening or closing: the terminal's size just changed, and until the agent has drawn itself
  * again its screen is half old and half new (js/sizesettling.js: Claude Code's wrapped rules read as a panel of its
  * own, and the terminal showed through the view for a moment). The drawer is placed again once it has settled.
  * @param {Tab} tab
@@ -468,7 +470,7 @@ function readLater(tab) {
   if (wait && !c.settleTimer) {
     c.settleTimer = window.setTimeout(() => {
       c.settleTimer = 0;
-      placeDrawerSoon(tab);
+      if (state.tabs.get(tab.id) === tab) placeDrawerSoon(tab); // not one closed meanwhile
     }, wait);
   }
   return wait > 0;
