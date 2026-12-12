@@ -1,0 +1,98 @@
+// Tests for fitting terminals to their panes while the window, the sidebar or a split changes size (js/terminalfit.js):
+// the terminals in sight follow at once, a long history is wrapped again only once the size settles, and the
+// terminals of the workspaces out of sight are fitted after that, one a frame.
+// Run with: node --test tests/js/terminalfit.test.mjs
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+
+const { fitScheduler, fitTerminal, LIVE_REWRAP_LINES } = await import('../../src/Termilly.Desktop/wwwroot/js/terminalfit.js');
+
+/** A terminal of cols x rows holding a history of the given length, proposed to become `to`. */
+const termOf = (cols, rows, lines, to) => {
+  const term = { cols, rows, calls: [], buffer: { active: { length: lines, viewportY: lines, baseY: lines, cursorY: 0 } },
+    resize(c, r) { this.calls.push(`resize ${c}x${r}`); this.cols = c; this.rows = r; },
+    scrollToBottom() { this.calls.push('bottom'); }, registerMarker: () => null };
+  const fit = { proposeDimensions: () => to, fit() { term.resize(to.cols, to.rows); } };
+  return { id: `t${cols}${rows}${lines}`, view: { term, fit } };
+};
+
+test('a short history is wrapped again at once, live or not', () => {
+  const tab = termOf(80, 24, LIVE_REWRAP_LINES, { cols: 70, rows: 20 });
+  fitTerminal(tab, true);
+  assert.deepEqual(tab.view.term.calls, ['resize 70x20', 'bottom']);
+});
+
+test('live, a long history keeps its width and only takes the new height', () => {
+  const tab = termOf(80, 24, LIVE_REWRAP_LINES + 1, { cols: 70, rows: 20 });
+  fitTerminal(tab, true);
+  assert.deepEqual(tab.view.term.calls, ['resize 80x20', 'bottom']);
+});
+
+test('live, a long history whose height stays is left alone', () => {
+  const tab = termOf(80, 24, 5000, { cols: 70, rows: 24 });
+  fitTerminal(tab, true);
+  assert.deepEqual(tab.view.term.calls, []);
+});
+
+test('settled, a long history takes the new width too', () => {
+  const tab = termOf(80, 24, 5000, { cols: 70, rows: 20 });
+  fitTerminal(tab, false);
+  assert.deepEqual(tab.view.term.calls, ['resize 70x20', 'bottom']);
+});
+
+test('a terminal with no size to take (not laid out) is left alone', () => {
+  const tab = termOf(80, 24, 10, undefined);
+  fitTerminal(tab, false);
+  assert.deepEqual(tab.view.term.calls, []);
+});
+
+/** A scheduler over fake frames and timers, recording which terminal was fitted how. */
+const harness = tabs => {
+  const frames = [];
+  let timer = null;
+  const fitted = [];
+  const schedule = fitScheduler({
+    tabs: () => tabs,
+    inSight: tab => tab.shown,
+    fit: (tab, live) => fitted.push(`${tab.id}${live ? ' live' : ''}`),
+    frame: f => frames.push(f) && frames.length,
+    cancelFrame: n => { frames[n - 1] = null; },
+    later: f => { timer = f; return 1; },
+    cancelLater: () => { timer = null; },
+  });
+  const runFrames = () => { while (frames.some(Boolean)) { const i = frames.findIndex(Boolean); const f = frames[i]; frames[i] = null; f(); } };
+  return { schedule, fitted, runFrames, settle: () => { const f = timer; timer = null; f?.(); }, nextFrame: () => { const i = frames.findIndex(Boolean); const f = frames[i]; frames[i] = null; f?.(); } };
+};
+
+test('while the size changes only the terminals in sight are fitted, live, once a frame', () => {
+  const h = harness([{ id: 'a', shown: true }, { id: 'b', shown: false }]);
+  h.schedule();
+  h.schedule();
+  h.runFrames();
+  assert.deepEqual(h.fitted, ['a live']);
+});
+
+test('once the size settles, those in sight are fitted fully, then the others one a frame', () => {
+  const h = harness([{ id: 'a', shown: true }, { id: 'b', shown: false }, { id: 'c', shown: false }]);
+  h.schedule();
+  h.runFrames();
+  h.fitted.length = 0;
+  h.settle();
+  assert.deepEqual(h.fitted, ['a']);
+  h.nextFrame();
+  assert.deepEqual(h.fitted, ['a', 'b']);
+  h.nextFrame();
+  assert.deepEqual(h.fitted, ['a', 'b', 'c']);
+});
+
+test('a new change of size stops the fitting of those out of sight and starts again', () => {
+  const h = harness([{ id: 'a', shown: true }, { id: 'b', shown: false }, { id: 'c', shown: false }]);
+  h.schedule();
+  h.runFrames();
+  h.settle();
+  h.nextFrame(); // b
+  h.fitted.length = 0;
+  h.schedule();
+  h.runFrames();
+  assert.deepEqual(h.fitted, ['a live']);
+});

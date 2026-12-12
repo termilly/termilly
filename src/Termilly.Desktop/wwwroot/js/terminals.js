@@ -2,7 +2,7 @@
 // xterm.js terminals: one per tab, each bridged to a shell session on the host (keyed by tab id).
 
 import { PAGE, HOST } from './protocol.js';
-import { keepTermScroll } from './scrollkeep.js';
+import { fitScheduler, fitTerminal } from './terminalfit.js';
 import { send, sendWithFiles, onHost, droppedPaths, platform, PLATFORM, mac } from './host.js';
 import {
   state, on, emit, wsById, activityChanged, agentChanged, COMMAND_DELAY, noteDir, persist, lastFolderOf, GROUPS, isSsh,
@@ -1322,28 +1322,24 @@ on(EVENTS.workspaces, () => {
 /** Called when Windows switches between light and dark app mode (matters for the "system" theme). */
 export { onSystemThemeChange } from './themes.js';
 
-let fitFrame = 0;
-
-/** Refits every open terminal to its pane on the next frame (cheap; many calls in a frame fit once). */
+/**
+ * Refits the open terminals to their panes: those in sight on the next frame, the rest once the size settles (many
+ * calls in a frame fit once; js/terminalfit.js). One a phone shows keeps the phone's size (js/phone.js).
+ */
 export function scheduleFit() {
-  cancelAnimationFrame(fitFrame);
-  fitFrame = requestAnimationFrame(() => {
-    // One a phone shows keeps the phone's size (js/phone.js).
-    for (const tab of state.tabs.values()) if (!tab.phoneSize) fitKeepingScroll(tab);
-  });
+  fitSoon();
 }
+// Made on first use, once the page has its window and state.
+let fitter = /** @type {(() => void) | null} */ (null);
+const fitSoon = () => (fitter ??= fitScheduler({
+  tabs: () => [...state.tabs.values()].filter(tab => !tab.phoneSize),
+  inSight: tab => tab.wsId === state.activeId || !!tab.detached,
+  fit: fitTerminal,
+  frame: f => requestAnimationFrame(f),
+  cancelFrame: n => cancelAnimationFrame(n),
+  later: (f, ms) => window.setTimeout(f, ms),
+  cancelLater: n => clearTimeout(n),
+}))();
 
 window.addEventListener('resize', scheduleFit);
 
-/**
- * Fits a terminal to its pane, still showing the same top line (or its end): at another width its lines wrap again,
- * and the rows it was scrolled to would show something else.
- * @param {Tab} tab
- */
-function fitKeepingScroll(tab) {
-  const view = tab.view;
-  if (!view?.fit) return;
-  const shown = view.term ? keepTermScroll(view.term) : null;
-  view.fit.fit();
-  shown?.();
-}
