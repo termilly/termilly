@@ -1,7 +1,7 @@
 /* The plan before a run starts (js/teamplan.js, research/mockups/team-plan 2A): written out in place of the Map, with
    a change to send, Abort and Approve the plan below the plan's last part, not docked; and its short card in the notification center. */
 .tm-plan { flex: 1; min-height: 0; display: flex; flex-direction: column; }
-.tm-plan-main { flex: 1; min-height: 0; overflow-y: auto; padding: 16px 20px 20px; scrollbar-width: thin; }
+.tm-plan-main { flex: 1; min-height: 0; overflow-y: auto; padding: 16px 20px 20px; }
 .tm-plan-main > .tm-sum-lab:first-child { margin-top: 0; }
 .tm-plan .ic svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.5; }
 .tm-plan-back { margin-bottom: 12px; }
@@ -78,4 +78,4 @@
 /* The goal's own headings are small here: the page has its headings already. */
 :is(.tm-fold-body, .tm-wait-goal).gh-md :is(h1, h2, h3, h4, h5, h6) { margin: 12px 0 4px; padding: 0; border: 0; font-size: 14px; }
 :is(.tm-fold-body, .tm-wait-goal).gh-md > :first-child { margin-top: 0; }
-.tm-fold-body.gh-md { max-height: 240px; overflow-y: auto; padding: 10px 14px; border-top: 1px solid var(--border); line-height: 1.55; scrollbar-width: thin; }
+.tm-fold-body.gh-md { max-height: 240px; overflow-y: auto; padding: 10px 14px; border-top: 1px solid var(--border); line-height: 1.55; }

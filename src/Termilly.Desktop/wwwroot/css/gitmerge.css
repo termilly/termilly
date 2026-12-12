@@ -32,9 +32,6 @@
 .mc-where { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mc-pane .pv-scroll { overflow: scroll; container-type: inline-size; }
 .mc-pane .pv-rows { min-width: max-content; }
-.mc-pane .pv-scroll::-webkit-scrollbar { width: 10px; height: 10px; }
-.mc-pane .pv-scroll::-webkit-scrollbar-thumb { border: 2px solid var(--term-surface, var(--term-bg)); border-radius: 5px; background: var(--scroll-thumb); }
-.mc-pane .pv-scroll::-webkit-scrollbar-corner { background: transparent; }
 
 /* A side's conflicting lines, and the bar above them (the Stage/Discard bar's look). */
 .mc-ours .pv-row.mc-c { background: color-mix(in srgb, var(--mc-team) 12%, transparent); box-shadow: inset 3px 0 0 var(--mc-team); }

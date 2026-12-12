@@ -67,7 +67,7 @@ body[data-sidebar="rail"] .side-rail { opacity: 1; pointer-events: auto; }
   flex: none;
   height: 30px;
   margin-bottom: 5px;
-  padding: 0 10px 0 12px; /* the + over the rows' icons */
+  padding: 0 calc(var(--scroll-width) + 4px) 0 12px; /* the + over the rows' icons */
   border-bottom: 1px solid var(--border);
   background: var(--header);
   color: var(--muted);
@@ -87,9 +87,9 @@ body[data-sidebar="rail"] .side-rail { opacity: 1; pointer-events: auto; }
 .side-btn svg { width: 14px; height: 14px; stroke-width: 1; }
 
 .side-list { flex: 1; padding: 0 0 6px 6px; overflow: hidden auto; }
-/* As wide with a scrollbar as without (the sidebar less its borders and 6px on each side): the scrollbar takes the 6px
-   at the right, so the icons there stay in line with the header's +. */
-.side-list > :is(.ws-item, .mc-item, .mc-add) { width: calc(var(--sidebar-width) - 14px); }
+/* As wide with a scrollbar as without (the sidebar less its borders, 6px at the left and the scrollbar's width at the
+   right): the scrollbar takes the room at the right, so the icons there stay in line with the header's +. */
+.side-list > :is(.ws-item, .mc-item, .mc-add) { width: calc(var(--sidebar-width) - 8px - var(--scroll-width)); }
 
 /*
  * Discovered's list (js/discoveredmenu.js): the find box and Add a computer stay put; Pinned and the rest scroll each on
@@ -101,7 +101,7 @@ body[data-sidebar="rail"] .side-rail { opacity: 1; pointer-events: auto; }
 .dc-head { display: flex; flex: none; align-items: center; justify-content: space-between; padding: 7px 8px 3px; color: var(--muted); font-size: var(--detail-size); font-weight: 500; }
 .dc-head[hidden] { display: none; }
 .dc-count { font-weight: 400; }
-.dc-list { min-height: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--border-strong) transparent; }
+.dc-list { min-height: 0; overflow-y: auto; }
 .dc-list[hidden] { display: none; }
 .dc-pinned { flex: 0 1 auto; min-height: 60px; max-height: 150px; }
 .dc-rest { flex: 1 1 auto; min-height: 90px; }
@@ -126,8 +126,6 @@ body[data-sidebar="rail"] .side-rail { opacity: 1; pointer-events: auto; }
 .menu-icon .badge.small { width: 16px; height: 16px; font-size: 7.5px; }
 /* A pixel word (COM, SSH, WSL) or mark (Codex) keeps its own size: stretched to the menu's 16px icons, it outgrew its tile. */
 .menu-icon .badge-mark { width: auto; height: auto; }
-.side-list::-webkit-scrollbar { width: 6px; }
-.side-list::-webkit-scrollbar-thumb { border-radius: 3px; background: var(--scroll-thumb); }
 
 .ws-row {
   display: flex;

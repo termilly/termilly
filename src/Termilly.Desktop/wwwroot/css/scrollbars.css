@@ -1,0 +1,11 @@
+/* One scrollbar for the whole app: the terminal's (xterm's). A square thumb in the terminal's colours, as wide as its
+   ruler, on no track, shown under the mouse and while a list scrolls (js/scrollvars.js sets the colours, js/feedscroll.js
+   marks a list that scrolls). A part that wants none still hides its own (display: none). */
+:root { --scroll-width: var(--term-scroll-width, 8px); }
+
+::-webkit-scrollbar { width: var(--scroll-width); height: var(--scroll-width); background: transparent; }
+::-webkit-scrollbar-thumb { background: transparent; }
+:is(:hover, .scrolling)::-webkit-scrollbar-thumb { background: var(--term-scroll-thumb, color-mix(in srgb, var(--text) 12%, transparent)); }
+::-webkit-scrollbar-thumb:hover { background: var(--term-scroll-hover, color-mix(in srgb, var(--text) 20%, transparent)); }
+::-webkit-scrollbar-thumb:active { background: var(--term-scroll-active, color-mix(in srgb, var(--text) 28%, transparent)); }
+::-webkit-scrollbar-corner { background: transparent; }

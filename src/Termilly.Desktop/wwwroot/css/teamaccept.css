@@ -14,7 +14,7 @@
 .tm-acc-facts .ok { color: var(--ok); }
 :is(.tm-accept, .tm-accepted) .ic { flex: none; }
 :is(.tm-accept, .tm-accepted) .ic svg { display: block; width: 14px; height: 14px; fill: none; stroke: currentColor; }
-.tm-acc-files { max-height: 180px; margin-top: 10px; padding: 8px 10px; overflow-y: auto; border: 1px solid var(--border); border-radius: 8px; background: var(--bg); scrollbar-width: thin; }
+.tm-acc-files { max-height: 180px; margin-top: 10px; padding: 8px 10px; overflow-y: auto; border: 1px solid var(--border); border-radius: 8px; background: var(--bg); }
 .tm-acc-sub { margin-bottom: 4px; color: var(--muted); font-size: 11.5px; font-weight: 600; }
 .tm-acc-file { display: flex; align-items: center; gap: 8px; color: var(--text); font: 12px/1.7 var(--mono); }
 .tm-acc-file .ic { color: var(--muted); }
@@ -26,7 +26,7 @@
 .tm-acc-means b { color: var(--text); font-weight: 500; overflow-wrap: anywhere; }
 .tm-acc-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--border); }
 .tm-acc-btns { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-left: auto; }
-.tm-accepted-list { display: flex; flex: none; flex-direction: column; gap: 6px; max-height: 118px; margin: 2px 12px; overflow-y: auto; scrollbar-width: thin; }
+.tm-accepted-list { display: flex; flex: none; flex-direction: column; gap: 6px; max-height: 118px; margin: 2px 12px; overflow-y: auto; }
 /* With a card over them they scroll with it, not in a box of their own inside the asks' one. */
 .tm-asks:has(> :is(.tm-accept, .tm-ask)) > .tm-accepted-list { max-height: none; }
 .tm-accepted { display: flex; flex: none; align-items: center; gap: 10px; padding: 8px 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--raised); color: var(--muted); font-size: 12.5px; }

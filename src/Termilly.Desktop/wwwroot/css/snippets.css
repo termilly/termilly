@@ -52,8 +52,6 @@
 .snippets-win code { font-family: var(--term-font); }
 .sw-side { border-right: 1px solid var(--border); }
 .sw-list { flex: 1; min-height: 0; padding: 4px 6px 8px; overflow-y: auto; outline: none; }
-.sw-list::-webkit-scrollbar { width: 8px; }
-.sw-list::-webkit-scrollbar-thumb { border: 2px solid var(--surface); border-radius: 4px; background: var(--scroll-thumb); }
 .sw-row { display: flex; flex-direction: column; gap: 2px; padding: 6px 8px; border-radius: 7px; cursor: pointer; }
 .sw-row:hover { background: var(--hover); }
 .sw-row.selected { background: var(--accent-fill); }

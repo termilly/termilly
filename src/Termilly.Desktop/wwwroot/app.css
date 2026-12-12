@@ -1,6 +1,7 @@
 /* The page's styles, one file per part of the app (css/), in this order: later rules win over earlier ones. Detached
    windows (js/windows.js) load this file too. */
 @import url("css/base.css");
+@import url("css/scrollbars.css");
 @import url("css/titlebar.css");
 @import url("css/terminals.css");
 @import url("css/hints.css");

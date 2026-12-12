@@ -7,7 +7,6 @@
 
 import { PAGE, HOST } from './protocol.js';
 import { wireFeedScrollToEnd } from './scrolltoend.js';
-import { showScrollbarWhileScrolling } from './feedscroll.js';
 import { send, onHost } from './host.js';
 import { state, on, emit, runningAgent, runsClaude, persist, agentChanged, EVENTS } from './store.js';
 import { AGENT_STATE, AGENT_KIND, COMPACT_LIMIT, COMPACT_VERB, CLAUDE_TOOL, HOOK_EVENT, SETTING_VALUES } from './constants.js';
@@ -556,7 +555,6 @@ function build(tab) {
   // selection and links, and pasting into the prompt box.
   el.addEventListener('mouseup', e => e.stopPropagation());
   wireViewMenu(el, view.body, input, () => selectFeed(find(el, FEED)));
-  showScrollbarWhileScrolling(find(el, FEED));
   wireFeedScrollToEnd(find(el, FEED), find(el, FEED_WRAP));
   // The terminal underneath still takes the focus when its pane is clicked or focused (panes.js): the prompt box
   // takes it instead while the view shows.

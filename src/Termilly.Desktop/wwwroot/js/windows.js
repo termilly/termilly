@@ -14,6 +14,7 @@ import { pixelIcon, stair } from './pixelicon.js';
 import { send, onHost, mac } from './host.js';
 import { MAC_LIGHTS, MAC_LIGHT_ORDER } from './macwindow.js';
 import { WINDOW_ACTION, DETACHED_WINDOW } from './constants.js';
+import { showScrollbarsWhileScrolling } from './feedscroll.js';
 
 /**
  * A detached window: what it shows, its title, and what happens around it. onMoved runs once the element is in it
@@ -237,6 +238,7 @@ function build(win) {
   Object.assign(win, { termillyClose: () => askClose(win.name) });
   // Shown while its styles load, before the page's own listeners are in (ready): no browser menu meanwhile either.
   doc.addEventListener('contextmenu', e => { if (!entryOf(win)?.ready) e.preventDefault(); });
+  showScrollbarsWhileScrolling(doc);
   Promise.all(loaded).then(() => ready(win));
 }
 

@@ -15,7 +15,7 @@
 .tm-wait-line { max-width: 100%; min-height: 1.6em; margin: 12px 0 0; overflow: hidden; color: var(--text); font-size: 13.5px; line-height: 1.6; text-align: center; text-overflow: ellipsis; white-space: nowrap; }
 .tm-wait-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 18px; }
 .tm-wait-links .link-btn { font-size: 12.5px; }
-.tm-wait-goal.gh-md { width: 100%; max-height: 300px; overflow-y: auto; padding: 12px 18px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--raised); line-height: 1.55; scrollbar-width: thin; }
+.tm-wait-goal.gh-md { width: 100%; max-height: 300px; overflow-y: auto; padding: 12px 18px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--raised); line-height: 1.55; }
 .tm-wait-row { display: flex; flex: none; align-items: center; gap: 10px; padding: 10px 16px; border-bottom: 1px solid var(--border); color: var(--text-strong); font-size: 13px; }
 .tm-wait-row b { font-weight: 600; }
 .tm-wait-row .tm-wait-links { margin-left: auto; }

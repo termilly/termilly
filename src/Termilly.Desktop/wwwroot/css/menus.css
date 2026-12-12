@@ -47,8 +47,6 @@
   margin-top: 6px;
   overflow-y: auto;
 }
-.font-list::-webkit-scrollbar { width: 8px; }
-.font-list::-webkit-scrollbar-thumb { border: 2px solid var(--raised); border-radius: 4px; background: var(--scroll-thumb); }
 
 .font-option {
   display: flex;

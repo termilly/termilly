@@ -9,8 +9,8 @@ body[data-panels="joined"]:not([data-layout="minimal"]) #app-body { padding: 1px
 body[data-panels="joined"]:not([data-layout="minimal"]) #sidebar { border: 0; border-radius: 0; box-shadow: none; }
 /* With no frame, what is in the sidebar is as wide as the sidebar (sidebar.css leaves the frame's 2px). */
 body[data-panels="joined"]:not([data-layout="minimal"]) .side-open { width: var(--sidebar-width); }
-/* So are the rows, less the 6px on each side: a Full row highlight (sidebarmark.css) then ends on the line. */
-body[data-panels="joined"]:not([data-layout="minimal"]) .side-list > :is(.ws-item, .mc-item, .mc-add) { width: calc(var(--sidebar-width) - 12px); }
+/* So are the rows, less the 6px at the left and the scrollbar's room at the right: a Full row highlight (sidebarmark.css) then ends on the line. */
+body[data-panels="joined"]:not([data-layout="minimal"]) .side-list > :is(.ws-item, .mc-item, .mc-add) { width: calc(var(--sidebar-width) - 6px - var(--scroll-width)); }
 body[data-panels="joined"]:not([data-layout="minimal"]) .bar-dock[data-side="bottom"] { margin: 0; }
 body[data-panels="joined"]:not([data-layout="minimal"]) .bar-dock { background: var(--bg); }
 

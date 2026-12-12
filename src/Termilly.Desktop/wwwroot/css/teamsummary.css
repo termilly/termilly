@@ -5,8 +5,8 @@
 .tm-main.tm-summary-mode :is(.tm-tasks, .tm-terms, .tm-activity) { display: none; }
 .tm-sum { flex: 1; min-height: 0; display: flex; }
 .tm-sum-left { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-.tm-sum-main { flex: 1; min-height: 0; min-width: 0; overflow-y: auto; padding: 16px 20px 20px; scrollbar-width: thin; }
-.tm-sum-side { width: 320px; flex: none; overflow-y: auto; padding: 16px 18px; border-left: 1px solid var(--border); scrollbar-width: thin; }
+.tm-sum-main { flex: 1; min-height: 0; min-width: 0; overflow-y: auto; padding: 16px 20px 20px; }
+.tm-sum-side { width: 320px; flex: none; overflow-y: auto; padding: 16px 18px; border-left: 1px solid var(--border); }
 .tm-sum-lab { margin: 18px 0 8px; color: var(--muted); font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; }
 .tm-sum-side > .tm-sum-lab:first-child { margin-top: 0; }
 .tm-sum-picked { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }

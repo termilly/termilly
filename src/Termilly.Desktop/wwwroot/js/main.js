@@ -10,6 +10,7 @@ import './menulook.js';
 import './titlebarlogo.js';
 import './windowbar.js';
 import './panelgaps.js';
+import { showScrollbarsWhileScrolling } from './feedscroll.js';
 import {
   state, restore, newId, emit, saveNow, WORKSPACE_COLORS, agentChanged, markSeen, GROUPS, EVENTS, SPLIT, runsClaude, wsById,
 } from './store.js';
@@ -165,6 +166,7 @@ const READY_PAINT_MS = 150;
 const READY_AT_MOST_MS = 5000;
 
 setFocusRestorer(restoreFocus);
+showScrollbarsWhileScrolling(document);
 
 
 /** Ctrl+Shift+D and the palette commands for the change preview (Settings › Change preview). */
