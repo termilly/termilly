@@ -1,7 +1,8 @@
 // @ts-check
 // A fake worker (tests/e2e/workers.e2e.mjs): started by fakes/agent.mjs in a worker's terminal (TERMILLY_WORKER set), it
 // does what its prompt says, as a real agent would through Termilly's worker tools and hooks. "Ask first." makes it ask
-// its starter and report once the answer is typed; "Say nothing." ends its turn with no report; else it reports.
+// its starter and report once the answer is typed; "Say nothing." ends its turn with no report; "Exit at once." quits
+// before a turn; else it reports.
 import { connect } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -41,6 +42,8 @@ async function call(method, args) {
 export async function runWorker(prompt) {
   process.stdout.write('Fake worker started\r\n');
   log({ prompt });
+  // Its agent quits before a turn, as one that crashes at its start.
+  if (/Exit at once\./.test(prompt)) process.exit(1);
   await send({ event: 'UserPromptSubmit', session });
   if (/Say nothing\./.test(prompt)) return send({ event: 'Stop', session });
   if (!/Ask first\./.test(prompt)) {

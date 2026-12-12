@@ -133,6 +133,20 @@ step('a worker that stops without a report has its starter told', async () => {
   await until(async () => (await prompts()).some(p => /Your worker Codex \(Look around, terminal \w+\) stopped without a report/.test(p)), 'the starter was told');
 });
 
+step('a worker whose agent quits before a turn, or is closed with a question open, has its starter told', async () => {
+  const told = async job => (await prompts()).some(p => p.includes(`(${job}, terminal`) && p.includes('stopped without a report'));
+  const quit = await call('worker_start', { agent: 'claude', name: 'Quit early', prompt: 'Exit at once.' });
+  await until(async () => (await workers()).find(w => w.id === quit.id)?.state === 'stopped', 'the worker that quit is stopped');
+  await until(() => told('Quit early'), 'the starter was told it quit');
+  const asks = await call('worker_start', { agent: 'claude', name: 'Ask and go', prompt: 'Ask first.' });
+  await until(async () => (await workers()).find(w => w.id === asks.id)?.state === 'asked', 'the worker asked');
+  await app.eval(async (t, id) => {
+    const { state } = await t.import('store.js');
+    (await t.import('panes.js')).closeTab(state.tabs.get(id));
+  }, asks.id);
+  await until(() => told('Ask and go'), 'the starter was told it is gone');
+});
+
 step('a worker cannot start workers, and a click on its row shows it', async () => {
   const [first] = await workers();
   const refused = await app.eval(async (t, from) => {

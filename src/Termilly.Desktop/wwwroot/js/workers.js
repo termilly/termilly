@@ -6,7 +6,7 @@
 
 import { PAGE } from './protocol.js';
 import { request } from './host.js';
-import { state, on, emit, newId, wsById, isRemote, installedAgents, EVENTS } from './store.js';
+import { state, on, emit, newId, wsById, isRemote, installedAgents, runningAgent, EVENTS } from './store.js';
 import { newTab, setAsideTab, focusTab, focusedTab } from './panes.js';
 import { addApiMethods } from './api.js';
 import { commandLine } from './quoting.js';
@@ -15,8 +15,8 @@ import { agentWords } from './teamagentwords.js';
 import { localProfile } from './teamterminals.js';
 import { markWorktree } from './worktree.js';
 import { typeToAgent } from './agenttyping.js';
-import { AGENT_STATE, PROFILE_ICON } from './constants.js';
-import { WORKER_ENV, WORKER_STATE, WHERE, JOB_LENGTH, isLive, refusal, workerPrompt, branchFor, afterAgent, reportLine, askLine, stoppedLine } from './workerrules.js';
+import { PROFILE_ICON } from './constants.js';
+import { WORKER_ENV, WORKER_METHOD, WORKER_STATE, WHERE, JOB_LENGTH, isLive, refusal, workerPrompt, branchFor, afterAgent, stopped, reportLine, askLine, stoppedLine } from './workerrules.js';
 
 /** The longest report typed to a starter; the rest is in the worker's terminal. */
 const REPORT_LENGTH = 4000;
@@ -44,15 +44,28 @@ function changed(tab) {
   if (parent) emit(EVENTS.workers, parent);
 }
 
+/** Lines for a starter whose agent isn't running now (it ended, or its terminal sleeps): typed once it is. @type {WeakMap<Tab, string[]>} */
+const waiting = new WeakMap();
+
 /**
- * Types a line to a worker's starter; false when it's gone.
+ * Types a line to a worker's starter, now or once its agent runs again; false when its terminal is gone.
  * @param {Tab & { worker: WorkerInfo }} tab
  * @param {string} line
  */
 function wake(tab, line) {
   const parent = state.tabs.get(tab.worker.parent);
-  if (parent) typeToAgent(parent, line);
-  return !!parent;
+  if (!parent) return false;
+  if (runningAgent(parent)) typeToAgent(parent, line);
+  else waiting.set(parent, [...(waiting.get(parent) ?? []), line]);
+  return true;
+}
+
+/** A starter's agent runs again: what its workers said meanwhile is typed. @param {Tab} parent */
+function typeWaiting(parent) {
+  const lines = waiting.get(parent);
+  if (!lines?.length || !runningAgent(parent)) return;
+  waiting.delete(parent);
+  for (const line of lines) typeToAgent(parent, line);
 }
 
 /**
@@ -161,13 +174,25 @@ function follow(tab, agentState) {
   changed(worker);
 }
 
-on(EVENTS.agent, (/** @type {Tab | undefined} */ tab) => { if (tab?.worker) follow(tab, tab.agent?.state ?? AGENT_STATE.exited); });
-// Closed while still at it, even before its first turn: its starter would wait for ever.
-on(EVENTS.tabClosed, (/** @type {Tab} */ tab) => {
-  if (tab.worker && isLive(tab.worker.state)) {
-    tab.worker = { ...tab.worker, started: true };
-    follow(tab, AGENT_STATE.exited);
-  }
-});
+/**
+ * A worker's agent is gone for good (its terminal closed, or its command ended) while it was still at it, even before
+ * its first turn or with a question open: its starter would wait for ever.
+ * @param {Tab} tab
+ */
+function ended(tab) {
+  if (!tab.worker || !isLive(tab.worker.state)) return;
+  const worker = /** @type {Tab & { worker: WorkerInfo }} */ (tab);
+  worker.worker = stopped(worker.worker);
+  wake(worker, stoppedLine(nameOf(worker)));
+  changed(worker);
+}
 
-addApiMethods({ worker_start: start, worker_report: report, worker_ask: askParent });
+on(EVENTS.agent, (/** @type {Tab | undefined} */ tab) => {
+  if (tab?.worker) follow(tab, tab.agent?.state);
+  if (tab) typeWaiting(tab);
+});
+on(EVENTS.tabClosed, ended);
+// The command that started its agent ended: the agent quit, crashed or never started.
+on(EVENTS.commandEnding, (/** @type {{ tab: Tab }} */ { tab }) => ended(tab));
+
+addApiMethods({ [WORKER_METHOD.start]: start, [WORKER_METHOD.report]: report, [WORKER_METHOD.ask]: askParent });

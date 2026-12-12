@@ -7,6 +7,9 @@ import { AGENT_STATE, AGENT_KIND } from './constants.js';
 /** What a worker's terminal has in its environment: the terminal that started it. Its MCP server offers report_back and ask_parent (Shared/HookMessage.cs). */
 export const WORKER_ENV = 'TERMILLY_WORKER';
 
+/** The API's methods for workers (C#: ApiMethods.WorkerStart and the two after it). */
+export const WORKER_METHOD = Object.freeze({ start: 'worker_start', report: 'worker_report', ask: 'worker_ask' });
+
 /** Where a worker stands. */
 export const WORKER_STATE = Object.freeze({ working: 'working', needsYou: 'needs-you', asked: 'asked', done: 'done', stopped: 'stopped' });
 
@@ -52,11 +55,14 @@ export function refusal({ agent, job, prompt, where, installed, live, fromWorker
 const BRIEF = 'You are a worker another agent started in Termilly. When you are finished, call the termilly tool report_back with what you did or found: '
   + 'that agent reads only this. If you need its decision first, call ask_parent and end your turn; the answer is typed to you.';
 
+/** Put before a job that starts with a dash, which the agent's command line would read as an option. */
+const JOB_START = 'Your job: ';
+
 /**
  * A worker's first prompt: its job, then how to report.
  * @param {string} prompt
  */
-export const workerPrompt = prompt => `${prompt.trim()}\n${BRIEF}`;
+export const workerPrompt = prompt => `${prompt.trim().startsWith('-') ? JOB_START : ''}${prompt.trim()}\n${BRIEF}`;
 
 /**
  * The branch of a worker's worktree: its job in plain letters, and its terminal, so two never share one.
@@ -74,7 +80,7 @@ const TURN_OVER = new Set(/** @type {string[]} */ ([AGENT_STATE.idle, AGENT_STAT
 /**
  * A worker after its agent changed state. One that reported or stopped stays so. A turn that ends with no report and no
  * question means it stopped; before its first turn it's only starting. One that asked waits through the end of the turn
- * that asked, and works again when a new turn starts (its answer was typed).
+ * that asked, and works again when a new turn starts (its answer was typed); its agent gone, it can't be answered.
  * @template {{ state: string, started: boolean, turnOpen: boolean }} W
  * @param {W} w
  * @param {string | null | undefined} agentState
@@ -87,9 +93,17 @@ export function afterAgent(w, agentState) {
     return { ...w, state: agentState === AGENT_STATE.needsInput ? WORKER_STATE.needsYou : WORKER_STATE.working, started: true, turnOpen: true };
   }
   if (!TURN_OVER.has(agentState ?? '') || !w.started) return w;
-  if (w.state === WORKER_STATE.asked) return { ...w, turnOpen: false };
-  return { ...w, state: WORKER_STATE.stopped, turnOpen: false };
+  if (w.state === WORKER_STATE.asked && agentState !== AGENT_STATE.exited) return { ...w, turnOpen: false };
+  return stopped(w);
 }
+
+/**
+ * A worker that ended with no report.
+ * @template {{ state: string, turnOpen: boolean }} W
+ * @param {W} w
+ * @returns {W}
+ */
+export const stopped = w => ({ ...w, state: WORKER_STATE.stopped, turnOpen: false });
 
 /** Typed into an agent on one line: a line break there would send it early. @param {string} text */
 const oneLine = text => text.trim().replace(/\s*\r?\n\s*/g, ' ');

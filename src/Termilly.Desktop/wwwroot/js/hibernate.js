@@ -12,6 +12,7 @@ import { beforeEnter } from './enterwait.js';
 import { agentKind } from './agentkinds.js';
 import { AGENT_KIND, AGENT_STATE } from './constants.js';
 import { SECOND_MS, MINUTE_MS } from './util.js';
+import { isLive } from './workerrules.js';
 
 /** How long an agent has to be idle before it may be hibernated, unless a test changes it. */
 const DEFAULT_IDLE_MS = 5 * MINUTE_MS;
@@ -46,6 +47,14 @@ const idle = tab =>
     || /** @type {AgentInfo} */ (tab.agent).state === AGENT_STATE.done)
   && Date.now() - (/** @type {AgentInfo} */ (tab.agent).at ?? 0) >= IDLE_FOR;
 
+/**
+ * A worker still at it, or an agent with one (js/workers.js): ended, the one couldn't be answered and the other couldn't
+ * be woken with the report.
+ * @param {Tab} tab
+ */
+const tiedToWorker = tab => (!!tab.worker && isLive(tab.worker.state))
+  || [...state.tabs.values()].some(t => t.worker?.parent === tab.id && isLive(t.worker.state));
+
 /** Ends agents beyond the limit, idle longest first, never one in the workspace on screen. */
 export function enforceLimit() {
   const limit = state.settings.agents.limit ?? 0;
@@ -55,7 +64,7 @@ export function enforceLimit() {
   if (excess <= 0) return;
   const candidates = running
     // One in a window of its own is in sight, whatever workspace is shown.
-    .filter(t => t.wsId !== state.activeId && !t.detached && idle(t) && resumable(t))
+    .filter(t => t.wsId !== state.activeId && !t.detached && idle(t) && resumable(t) && !tiedToWorker(t))
     .sort((a, b) => (/** @type {AgentInfo} */ (a.agent).at ?? 0) - (/** @type {AgentInfo} */ (b.agent).at ?? 0));
   for (const tab of candidates) {
     if (excess-- <= 0) break;
@@ -102,7 +111,7 @@ function hibernate(tab) {
 export function restAside(tab) {
   const now = tab.agent?.state;
   // A worker (js/workers.js) starts hidden and stays awake there: the agent that started it types to it.
-  if (tab.setAside && !tab.worker && live(tab) && resumable(tab) && (now === AGENT_STATE.idle || now === AGENT_STATE.done)) hibernate(tab);
+  if (tab.setAside && !tab.worker && !tiedToWorker(tab) && live(tab) && resumable(tab) && (now === AGENT_STATE.idle || now === AGENT_STATE.done)) hibernate(tab);
 }
 
 /**
