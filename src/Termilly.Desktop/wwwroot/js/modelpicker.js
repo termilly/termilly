@@ -29,10 +29,11 @@ export const OLDER_MODELS = 'Older models';
 const PICKER_CLASS = 'model-picker';
 
 /**
- * The model the session runs now (its id, "claude-opus-5-5" or "gpt-6.1-sol"), as its last reply said.
+ * The model the session runs now (its id, "claude-opus-5-5" or "gpt-6.1-sol"), as its last reply said, else as its
+ * status line said (on a server or in WSL there's no transcript; the status bar names the same one).
  * @param {Tab} tab
  */
-const currentModel = tab => usageOf(tab)?.model ?? '';
+const currentModel = tab => usageOf(tab)?.model ?? tab.claude?.model ?? '';
 
 /** The model an agent's new session starts with, where it says so (Codex). @type {Readonly<Record<string, () => string | null | undefined>>} */
 const START_MODEL = Object.freeze({ [AGENT_KIND.codex]: codexStartModel });
