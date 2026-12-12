@@ -13,7 +13,7 @@ export const WORKS_IN_LABEL = Object.freeze({ [WORKS_IN.folder]: 'This folder', 
 export const WORKS_IN_DETAIL = Object.freeze({ [WORKS_IN.folder]: 'Beside your own changes', [WORKS_IN.worktree]: 'A new branch in a folder of its own' });
 
 /** What every such branch starts with, the words of a prompt it takes, and its words' length at most. */
-const BRANCH_START = 'agent/';
+export const BRANCH_START = 'agent/';
 const BRANCH_WORDS = 5;
 const BRANCH_LENGTH = 40;
 /** A prompt with no letters to name a branch by. */

@@ -215,7 +215,9 @@ button:is(.mc-row, .mc-ws) { width: 100%; text-align: left; }
 .tab-eye { display: grid; flex: none; color: var(--muted); }
 /* Allow everything on (js/allowmark.js): an open lock right after the name. */
 .allow-lock { display: grid; flex: none; margin-left: 4px; color: var(--muted); }
-.tab-eye svg, .allow-lock svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1; }
+/* A terminal in a worktree: the branch mark at its row's end (js/worktreeplace.js). */
+.wt-mark { display: grid; flex: none; color: var(--faint); }
+.tab-eye svg, .allow-lock svg, .wt-mark svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1; }
 
 /* New output out of sight: grey, so yellow only ever means "needs you". */
 .attn {

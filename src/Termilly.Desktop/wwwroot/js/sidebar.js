@@ -26,6 +26,7 @@ import { subagentRowsHtml, runningSubagents } from './subagents.js';
 import { taskRowsHtml } from './taskrows.js';
 import { costOf, costText, costTitle, workspaceCost, dollars, costMode } from './cost.js';
 import { tabProjectHtml, openPort, repoOf } from './gitstatus.js';
+import { worktreeMarkHtml, branchLineHtml } from './worktreeplace.js';
 import { openNewWorkspace } from './newworkspace.js';
 import { SETTING_VALUES } from './constants.js';
 import { TEAM_ICON } from './teamviews.js';
@@ -141,12 +142,14 @@ function tabRowHtml(tab, ws, child = false) {
   const env = environmentOf(tab);
   // Only what the row doesn't show: its name is there already (cut short, fullNamesInRows has it whole).
   const tip = [tab.setAside && HIDDEN_TITLE, env?.label].filter(Boolean).join(' · ');
+  // A terminal in a worktree names its branch on the line, unless its agent is at something (js/worktreeplace.js).
+  const branch = branchLineHtml(tab);
   return `<button class="tab-row${focused ? ' focused' : ''}${isUnread(tab) ? ' unread' : ''}${env ? ' env' : ''}${tab.setAside ? ' hidden-tab' : ''}${child ? ' worker-row' : ''}" data-tab="${escapeHtml(tab.id)}"${tip ? ` title="${escapeHtml(tip)}"` : ''}${env ? ` style="--env:${cssColor(env.color)}"` : ''}>
     ${tabBadgeHtml(tab)}<span class="name">${escapeHtml(shownName(tab))}</span>${allowLockHtml(tab)}${markedList(tab) ? markHtml('data-note-tab', tab.id, tabHover(tab), tab.tasks) : ''}
     <span class="chips">${tabProjectHtml(tab)}${tab.tags.map(t => tagChipHtml(t, { mini: true })).join('')}${tab.tags.length > 1
       ? `<span class="tag mini more-tags" data-more-tags title="Show all tags">+${tab.tags.length - 1}</span>` : ''}${costText(costOf(tab)) ? `<span class="cost-chip" title="${escapeHtml(costTitle(costOf(tab), tab))}">${escapeHtml(costText(costOf(tab)))}</span>` : ''}${runningSubagents(tab) ? `<span class="sub-badge" title="Subagents running">${runningSubagents(tab)} agent${runningSubagents(tab) === 1 ? '' : 's'}</span>` : ''}${tab.attention ? '<span class="attn"></span>' : ''}${activityHtml(activityOf(tab), MINI_ACTIVITY)}</span>
-    ${isAgentWorking(tab) ? `<span class="agent-stop" data-stop="${escapeHtml(tab.id)}" title="${stopTitle(tab)}" role="button"></span>` : ''}${tab.setAside ? `<span class="tab-eye">${ICONS.setAside}</span>` : ''}
-  </button>${showsLine(tab) ? `<div class="agent-line ${escapeHtml(/** @type {AgentInfo} */ (tab.agent).state)}" data-tab="${escapeHtml(tab.id)}" title="${escapeHtml(/** @type {AgentInfo} */ (tab.agent).line)}">${escapeHtml(/** @type {AgentInfo} */ (tab.agent).line)}</div>` : ''}${subagentRowsHtml(tab)}${taskRowsHtml(tab)}`;
+    ${isAgentWorking(tab) ? `<span class="agent-stop" data-stop="${escapeHtml(tab.id)}" title="${stopTitle(tab)}" role="button"></span>` : ''}${worktreeMarkHtml(tab)}${tab.setAside ? `<span class="tab-eye">${ICONS.setAside}</span>` : ''}
+  </button>${branch || !showsLine(tab) ? branch : `<div class="agent-line ${escapeHtml(/** @type {AgentInfo} */ (tab.agent).state)}" data-tab="${escapeHtml(tab.id)}" title="${escapeHtml(/** @type {AgentInfo} */ (tab.agent).line)}">${escapeHtml(/** @type {AgentInfo} */ (tab.agent).line)}</div>`}${subagentRowsHtml(tab)}${taskRowsHtml(tab)}`;
 }
 
 /**

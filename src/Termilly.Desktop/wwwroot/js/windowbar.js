@@ -4,12 +4,12 @@
 // agents work and wait for you, each agent's plan limits (the account signed in on this PC), and on the right the
 // repository and branch of the workspace on screen, which opens the branch picker. A terminal's own bar (statusbar.js) keeps what is its own.
 
-import { state, on, emit, runningAgent, wsById, isRemote, EVENTS } from './store.js';
+import { state, on, emit, runningAgent, isRemote, EVENTS } from './store.js';
 import { planItemsHtml, sessionShown, openUsage } from './claudeusage.js';
 import { planLimits } from './plan.js';
-import { workspaceRepo } from './gitstatus.js';
+import { shownWindowRepo } from './worktreeplace.js';
 import { openBranchPicker } from './branchpicker.js';
-import { repoHtml, BRANCH_ITEM } from './statusgit.js';
+import { repoHtml, branchHtml, aheadBehindHtml, folderName, BRANCH_ITEM } from './statusgit.js';
 import { agentCounts } from './statusplace.js';
 import { agentKind } from './agentkinds.js';
 import { onUpdateStatus, updateStatus, checkForUpdatesAloud, placeUpdateNotice } from './update.js';
@@ -75,17 +75,24 @@ function limitsHtml(kind) {
 }
 
 /** The repository of the workspace on screen, or null. */
-const shownRepo = () => workspaceRepo(wsById(state.activeId));
+const shownRepo = () => shownWindowRepo().repo;
+
+/**
+ * The git part while the terminal in use works in a worktree: whose worktree it is, then its branch.
+ * @param {import('./gitstatus.js').RepoState} repo the worktree
+ * @param {import('./gitstatus.js').RepoState} base the workspace's repository
+ */
+const worktreeHtml = (repo, base) => `${aheadBehindHtml(repo)}<span class="sb-sep"></span><span class="sb-item sb-worktree" title="${escapeHtml(repo.root)}">${escapeHtml(`worktree of ${base.detached || !base.branch ? folderName(base.root) : base.branch}`)}</span><span class="sb-sep"></span>${branchHtml(repo)}`;
 
 function update() {
   bar.hidden = state.settings.terminal.statusBar === false;
   // No bar: the new version's notice is the title bar's.
   if (bar.hidden) return void placeUpdateNotice(null);
   const version = updateStatus.current;
-  const repo = shownRepo();
+  const { repo, base } = shownWindowRepo();
   setHtmlIfChanged(bar, APP_BUTTON + (version ? `<span class="sb-item sb-version" title="${escapeHtml(`Termilly ${version}`)}">${escapeHtml(version)}</span>` : '')
     + countsHtml() + LIMIT_AGENTS.map(limitsHtml).join('')
-    + `<span class="sb-fill"></span>${repo ? repoHtml(repo) : ''}`);
+    + `<span class="sb-fill"></span>${repo ? (base ? worktreeHtml(repo, base) : repoHtml(repo)) : ''}`);
   // The new version's notice follows the running version (or the logo, until the version is known).
   placeUpdateNotice(bar.querySelector(VERSION_ITEM) ?? bar.querySelector(APP_BUTTON_ITEM));
 }
@@ -112,6 +119,7 @@ function later() {
 update();
 on(EVENTS.tab, later);
 on(EVENTS.tabClosed, later);
+on(EVENTS.focus, later); // the terminal in use may be in a worktree: the bar follows it there (js/worktreeplace.js)
 on(EVENTS.workspaces, later); // a repository's state came, the workspace on screen changed, a terminal opened or closed
 on(EVENTS.planChanged, later);
 on(EVENTS.claudeUsage, later);

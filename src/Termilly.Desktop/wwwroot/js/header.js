@@ -20,6 +20,7 @@ import { beginRename, shownName, PANE_NAME } from './rename.js';
 import { openTagPicker } from './tagpicker.js';
 import { openTabMenu, TAG_BUTTON } from './tabmenu.js';
 import { find, setHtmlIfChanged, targetOf, fullNameWhenCut } from './dom.js';
+import { titleBranch } from './worktreeplace.js';
 import { openPrompts, hasPrompts, PROMPTS_TITLE } from './myprompts.js';
 import { updateSwitch, openViewMenu, VIEW_BUTTON } from './compact.js';
 import { markBarParts } from './panebar.js';
@@ -44,6 +45,7 @@ const RECEIVING_CLASS = 'broadcast';
 
 const HEADER_HTML = `
     <span class="pane-title"><span class="env-chip" hidden></span><span class="badge-slot"></span><span class="pane-name"></span><span class="activity-slot"></span><span class="pane-status" hidden></span></span>
+    <span class="pane-worktree" hidden></span>
     <span class="pane-tags"></span>
     <button class="pane-note" hidden></button>
     <span class="access-mark" hidden></span>
@@ -136,6 +138,7 @@ export function updateHeader(tab) {
   showChips(tab, header);
   showNotes(tab, header);
   showStatus(tab, header);
+  showWorktree(tab, header);
   header.classList.toggle('no-history', !!tab.noHistory);
   showBroadcast(tab, header);
   showActivity(tab, header);
@@ -229,6 +232,19 @@ function showStatus(tab, header) {
 }
 
 /**
+ * The branch of the worktree a terminal works in, with the worktree's mark (research/mockups/worktrees, See A).
+ * @param {Tab} tab
+ * @param {HTMLElement} header
+ */
+function showWorktree(tab, header) {
+  const mark = find(header, '.pane-worktree');
+  const branch = titleBranch(tab);
+  mark.hidden = !branch;
+  mark.title = branch?.title ?? '';
+  setHtmlIfChanged(mark, branch ? `${ICONS.git}<span>${escapeHtml(branch.text)}</span>` : '');
+}
+
+/**
  * Broadcast: terminals in scope get an in/out switch, and the ones receiving get a stripe.
  * @param {Tab} tab
  * @param {HTMLElement} header
@@ -258,5 +274,9 @@ function showActivity(tab, header) {
 }
 
 on(EVENTS.tab, updateHeader);
+// Git said where a terminal is, or its shell moved: the worktree's branch in the title follows.
+for (const event of [EVENTS.workspaces, EVENTS.cwd]) {
+  on(event, () => { for (const tab of state.tabs.values()) if (tab.view?.header) showWorktree(tab, tab.view.header); });
+}
 on(EVENTS.tags, () => { for (const tab of state.tabs.values()) updateHeader(tab); });
 on(EVENTS.settings, () => { for (const tab of state.tabs.values()) updateHeader(tab); });

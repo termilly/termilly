@@ -157,6 +157,12 @@
   text-overflow: ellipsis;
 }
 
+/* The worktree a terminal works in: the mark and its branch, after the name (js/worktreeplace.js). */
+.pane-worktree { display: flex; flex: 0 1 auto; align-items: center; gap: 4px; min-width: 0; overflow: hidden; color: var(--faint); font-size: var(--detail-size); white-space: nowrap; }
+.pane-worktree[hidden] { display: none; }
+.pane-worktree svg { flex: none; width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1; }
+.pane-worktree span { overflow: hidden; text-overflow: ellipsis; }
+
 .pane-tags { display: flex; gap: 4px; min-width: 0; overflow: hidden; }
 
 /* The 1px under the buttons keeps them on whole pixels: the header has 29px inside its border, 22px buttons centred in

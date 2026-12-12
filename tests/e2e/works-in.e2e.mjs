@@ -3,7 +3,9 @@
 // prompt yet says "This folder" or "Its own worktree"; with a worktree picked, the first prompt makes it (a branch
 // named after the prompt), the agent starts there in the terminal's place and gets the prompt.
 // Run with: npm run e2e (on Linux, under Xvfb; see tests/e2e/harness.mjs).
-// Covers: js/worksin.js js/worksinrules.js js/compact.js src/Termilly.App/Worktrees.cs
+// A terminal in a worktree says so (See A): the mark and the branch on its row, the branch in its title bar, and the
+// window's status bar follows the terminal in use into its worktree.
+// Covers: js/worksin.js js/worksinrules.js js/compact.js js/worktreeplace.js js/worktreeplacerules.js js/windowbar.js src/Termilly.App/Worktrees.cs
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -47,6 +49,22 @@ const terminals = () => app.eval(async t => {
   return [...state.tabs.values()].map(tab => ({ id: tab.id, cwd: tab.startCwd, branch: tab.worktree?.branch ?? null }));
 });
 
+/**
+ * Where the page says the terminal in use works: its row's mark and second line, its title bar's branch, and the
+ * window's status bar.
+ */
+const place = () => app.eval(async t => {
+  const doc = globalThis.document;
+  const id = (await t.import('panes.js')).focusedTab()?.id;
+  const row = doc.querySelector(`.tab-row[data-tab="${id}"]`);
+  const text = (/** @type {string} */ sel) => doc.querySelector(sel)?.textContent ?? null;
+  const title = doc.querySelector('.pane.focused .pane-worktree');
+  return {
+    mark: !!row?.querySelector('.wt-mark'), line: text(`.branch-line[data-tab="${id}"]`), title: title && !title.hidden ? title.textContent : null,
+    bar: [text('#window-statusbar .sb-worktree'), text('#window-statusbar .sb-branch-name')],
+  };
+});
+
 /** The terminal in use. */
 const focusedId = () => app.eval(async t => (await t.import('panes.js')).focusedTab()?.id);
 
@@ -76,10 +94,13 @@ before(async () => {
   repo = await makeRepo({ files: { 'a.txt': 'a\n' } });
   app = await startApp({ name: 'works-in', folder: repo.path, agents: { codex: { stdout: '', prompt: { lines: ['Fake Codex'], input: '› ', picks: [], timeoutMs: 600_000 } } } });
   await app.waitFor('.pane .xterm');
-  await app.eval(async t => {
-    const { GROUPS } = await t.import('store.js');
+  await app.eval(async (t, folder) => {
+    const { state, wsById, emit, EVENTS, GROUPS } = await t.import('store.js');
     (await t.import('preferences.js')).updateSettings(GROUPS.uiState, { tourSeen: true });
-  });
+    // The workspace is the repository's, as one opened for it is: the window's bar names its branch.
+    /** @type {any} */ (wsById(state.activeId)).cwd = folder;
+    emit(EVENTS.workspaces);
+  }, repo.path);
   await startCodex(1);
 });
 
@@ -90,6 +111,8 @@ after(async () => {
 
 step('a new agent\'s box says This folder, and a click picks a worktree of its own', async () => {
   await until(async () => (await where())?.text === 'This folder', 'the button');
+  await until(async () => (await place()).bar[1] === 'main', 'the window\'s bar on main');
+  assert.deepEqual(await place(), { mark: false, line: null, title: null, bar: [null, 'main'] }, 'a terminal in the repository itself says nothing more');
   await app.click('.pane.focused .compact-view:not([hidden]) [data-cv-tool="where"]');
   await app.waitFor('.context-menu:not([hidden]) .menu-row');
   const rows = await app.eval(() => [...globalThis.document.querySelectorAll('.context-menu .menu-name')].map(r => r.textContent));
@@ -118,6 +141,16 @@ step('the first prompt makes the worktree, starts the agent there in the termina
   await until(async () => (await keys()).some(e => e.event === 'prompt' && e.text === 'Fix the login page'), 'the prompt reached the agent');
 });
 
+step('the terminal says where it works: on its row, in its title bar and on the window\'s status bar', async () => {
+  await until(async () => (await place()).bar[0] !== null, 'the window\'s bar in the worktree');
+  assert.deepEqual(await place(), { mark: true, line: 'fix-the-login-page', title: 'fix-the-login-page', bar: ['worktree of main', 'agent/fix-the-login-page'] });
+  // A file the agent would change: the row counts it.
+  fs.writeFileSync(path.join(`${repo.path}.worktrees`, 'agent-fix-the-login-page', 'new.txt'), 'x\n');
+  // Git is asked again every 15 s while the window is in front (and at once when an agent's hook reports a change).
+  await until(async () => (await place()).line === 'fix-the-login-page · 1 changed', 'the change on the row', 30_000);
+  await app.screenshot('works-in-row');
+});
+
 step('an agent in a worktree only names its branch: nothing to pick', async () => {
   await app.click('.pane.focused .view-btn:not([hidden])');
   await until(() => app.eval(() => [...globalThis.document.querySelectorAll('.context-menu .menu-row')].some(r => r.textContent.trim().startsWith('Termilly'))), 'the view menu');
@@ -137,6 +170,9 @@ step('Settings start new agents in a worktree; a second prompt of the same words
   await app.waitFor('.pane.focused .xterm');
   await startCodex(3);
   await until(async () => (await where())?.text === 'Its own worktree', 'the setting on the button');
+  // The terminal in use is in the repository itself again: the bar is the workspace's, and beside a worktree the agent names its branch.
+  await until(async () => (await place()).line === 'main', 'the branch on the row');
+  assert.deepEqual(await place(), { mark: false, line: 'main', title: null, bar: [null, 'main'] });
   await sendPrompt('Fix the login page');
   await until(async () => (await terminals()).some(x => x.branch === 'agent/fix-the-login-page-2'), 'the second worktree, numbered');
   assert.ok(fs.existsSync(`${repo.path}.worktrees${path.sep}agent-fix-the-login-page-2`));

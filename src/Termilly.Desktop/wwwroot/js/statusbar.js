@@ -9,7 +9,8 @@
 import { state, on, emit, runningAgent, wsById, isRemote, GROUPS, EVENTS } from './store.js';
 import { setStatusBuilder } from './panes.js';
 import { statusUsageHtml, usageOf, modelName, openUsage, sessionKind, sessionShown } from './claudeusage.js';
-import { tabRepo, tabFolder, workspaceRepo } from './gitstatus.js';
+import { tabRepo, tabFolder } from './gitstatus.js';
+import { windowRepo } from './worktreeplace.js';
 import { repoHtml, branchHtml, aheadBehindHtml, folderName, CHEVRON_UP, BRANCH_ITEM } from './statusgit.js';
 import { gitPart, isInside, GIT_PART } from './statusplace.js';
 import { planLimits } from './plan.js';
@@ -124,7 +125,7 @@ function gitHtml(tab) {
   const own = tabRepo(tab);
   const folder = tabFolder(tab);
   const inside = isRemote(tab) || isInside(folder, ws?.cwd);
-  switch (gitPart({ own, workspace: workspaceRepo(ws), inside, ownWindow: !!tab.detached })) {
+  switch (gitPart({ own, workspace: windowRepo(ws).repo, inside, ownWindow: !!tab.detached })) {
     case GIT_PART.full: return repoHtml(/** @type {import('./gitstatus.js').RepoState} */ (own));
     case GIT_PART.branch: return own ? aheadBehindHtml(own) + branchHtml(own) : '';
     case GIT_PART.outside: return outsideHtml(tab, folder ?? '') + (own ? branchHtml(own) : '');
@@ -194,6 +195,7 @@ on(EVENTS.cwd, updateStatusBar); // the shell moved: in or out of the workspace'
 on(EVENTS.changes, updateStatusBar);
 on(EVENTS.claudeUsage, updateStatusBar);
 on(EVENTS.workspaces, updateAll); // a repository's state came, or the terminals moved
+on(EVENTS.focus, updateAll); // the window's bar follows the terminal in use into its worktree: the others say what differs
 on(EVENTS.planChanged, updateAll);
 on(EVENTS.settings, () => {
   followLimits();

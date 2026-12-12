@@ -105,6 +105,8 @@ onHost(HOST.portsTerminals, m => {
 // workspace changed; and every 15 s while Termilly is in front.
 on(EVENTS.commandEnding, () => { refreshGit(true); refreshPorts(); });
 on(EVENTS.gitChanged, () => refreshGit(true)); // the Git window changed a repository
+// An agent in a worktree changed files: its row counts them (js/worktreeplace.js).
+on(EVENTS.changes, tab => { if (/** @type {Tab | undefined} */ (tab)?.worktree) refreshGit(true); });
 on(EVENTS.commandStarted, () => setTimeout(refreshPorts, PORTS_AFTER_START_MS)); // a server takes a moment to listen
 on(EVENTS.workspaces, () => { if (!refreshing) { refreshing = true; refreshGit(); setTimeout(() => { refreshing = false; }, WORKSPACES_QUIET_MS); } });
 let refreshing = false;
