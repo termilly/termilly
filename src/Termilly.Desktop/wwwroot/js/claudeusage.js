@@ -48,8 +48,9 @@ const FULL_PERCENT = 90;
  * @typedef {{ session: string | null, used: number, size: number, tokens: number | null }} ClaudeContext
  */
 /**
- * Claude's figures for a terminal (tab.claude): from the transcript, and from the status line (with its model).
- * @typedef {{ usage: ClaudeUsage | null, context: ClaudeContext | null, model?: string | null }} ClaudeFigures
+ * Claude's figures for a terminal (tab.claude): from the transcript, and from the status line (with its model and its
+ * effort level, Shared/EffortLevels.cs).
+ * @typedef {{ usage: ClaudeUsage | null, context: ClaudeContext | null, model?: string | null, effort?: string | null }} ClaudeFigures
  */
 
 /**
@@ -100,6 +101,7 @@ onHost(HOST.claudeContext, m => {
   if (!tab) return;
   claudeOf(tab).context = { session: m.session ?? null, used: m.used, size: m.size, tokens: m.tokens ?? null };
   if (m.model) claudeOf(tab).model = m.model;
+  if (m.effort) claudeOf(tab).effort = m.effort;
   learnWindow(tab);
   emit(EVENTS.claudeUsage, tab);
   if (!pop.hidden && popTab === tab) fillUsage(tab);

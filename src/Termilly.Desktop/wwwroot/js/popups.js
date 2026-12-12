@@ -289,7 +289,7 @@ inEachDocument(doc => {
 const CHECK = '<svg viewBox="0 0 16 16"><path d="M4 8.5l2.5 2.5L12 5.5"/></svg>';
 /** The tick a row that keeps its icon shows at its end instead (a hint's size, 12px). */
 export const HINT_CHECK = '<svg class="pick-tick" viewBox="0 0 12 12"><path d="M2.5 6.5l2.5 2.5 4.5-5"/></svg>';
-const CHEVRON = '<svg viewBox="0 0 12 12"><path d="M4.5 3L7.5 6 4.5 9"/></svg>';
+export const CHEVRON = '<svg viewBox="0 0 12 12"><path d="M4.5 3L7.5 6 4.5 9"/></svg>';
 
 /**
  * How a pick-one group marks its chosen row (C#'s SettingValues.MenuPick): the root element's data-menu-pick, which
@@ -336,12 +336,12 @@ function menuLayout(items) {
  * submenu: () => items }, or 'separator'. Arrow keys move, Enter/Space run, Right opens a submenu. keepFocus leaves the
  * keyboard focus where it is (a text box keeps showing its selection), and refocus says where it goes on closing. alone: picking
  * from it closes only it, not the popover it was opened over (a card it picks for stays put instead of closing and opening again).
- * onClose runs as it closes.
+ * onClose runs as it closes. footer goes under the rows: a control of its own (the model picker's effort slider).
  * @param {MenuEntry[]} items
  * @param {Anchor} anchor
- * @param {{ side?: 'below' | 'right' | 'left' | 'above', nested?: boolean, alone?: boolean, className?: string, keepFocus?: boolean, refocus?: () => void, onClose?: () => void }} [options]
+ * @param {{ side?: 'below' | 'right' | 'left' | 'above', nested?: boolean, alone?: boolean, className?: string, keepFocus?: boolean, refocus?: () => void, onClose?: () => void, footer?: HTMLElement }} [options]
  */
-export function showMenu(items, anchor, { side = SIDE.below, nested = false, alone = false, className = '', keepFocus = false, refocus, onClose } = {}) {
+export function showMenu(items, anchor, { side = SIDE.below, nested = false, alone = false, className = '', keepFocus = false, refocus, onClose, footer } = {}) {
   const menu = document.createElement('div');
   if (alone) menu.dataset.alone = '1';
   const { noIcons, ticksAtEnd } = menuLayout(items);
@@ -352,6 +352,7 @@ export function showMenu(items, anchor, { side = SIDE.below, nested = false, alo
     if (item === SEPARATOR) menu.insertAdjacentHTML('beforeend', '<div class="menu-separator"></div>');
     else menu.append(item.heading ? headingRow(item.label) : menuRow(menu, item, ticksAtEnd));
   }
+  if (footer) menu.append(footer);
 
   // Picking from a menu that leaves the focus where it is doesn't take it either: a name being edited would lose it,
   // and end, before the pick (Paste, Select all) could act on it.

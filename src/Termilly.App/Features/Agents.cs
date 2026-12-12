@@ -294,7 +294,7 @@ internal sealed class AgentMonitor : IStartable, IDisposable
         if (e.Status?.Context is { } context && settings.Agents.ClaudeUsage)
         {
             // Claude Code's own context figures for this terminal's session; the page prefers them to the transcript's.
-            _page.Post(new ToPage.ContextReport(e.Pane, e.Session, context.Used, context.Size, context.Tokens, e.Status.Model));
+            _page.Post(new ToPage.ContextReport(e.Pane, e.Session, context.Used, context.Size, context.Tokens, e.Status.Model, e.Status.Effort));
         }
     }
 

@@ -1,23 +1,32 @@
 // @ts-check
-// The status bar's model picker: the models the agent in a terminal can switch to, its current one ticked. Picking one
-// types the agent's own command for it into the terminal (/model opus, /model gpt-6.1-sol), as the user would; the
-// agent then says what it did. Only between turns: typed while the agent works, it would land in its prompt instead.
+// The status bar's model picker: the models the agent in a terminal can switch to, under who makes them, its current
+// one ticked; Claude Code's older models fold away, and its effort is a slider under them. Picking types the agent's own
+// command into the terminal (/model opus, /model gpt-6.1-sol, /effort high), as the user would; the agent then says
+// what it did. Only between turns: typed while the agent works, it would land in its prompt instead.
 
 import { PAGE } from './protocol.js';
 import { send } from './host.js';
 import { emit, EVENTS } from './store.js';
-import { showMenu, SIDE } from './popups.js';
+import { showMenu, SIDE, CHEVRON } from './popups.js';
 import { usageOf } from './claudeusage.js';
 import { freshCodexModels, codexStartModel } from './codexmodels.js';
 import { beforeEnter } from './api.js';
 import { isAgentWorking } from './agentline.js';
 import { agentKind } from './agentkinds.js';
-import { escapeHtml } from './ui.js';
 import { AGENT_KIND } from './constants.js';
-import { CLAUDE_MODELS, runsClaudeModel } from './agentmodels.js';
+import { CLAUDE_MODELS, CLAUDE_OLDER_MODELS, CLAUDE_EFFORTS, runsClaudeModel } from './agentmodels.js';
+import { effortSliderHtml, wireEffortSlider, EFFORT_SLIDER } from './effortslider.js';
 
-/** The agents' command that changes the model. */
+/** The agents' command that changes the model, and Claude Code's that changes its effort. */
 const MODEL_COMMAND = '/model';
+const EFFORT_COMMAND = '/effort';
+
+/** Who makes each agent's models: the heading over them. */
+const MAKER = Object.freeze({ [AGENT_KIND.claude]: 'Anthropic', [AGENT_KIND.codex]: 'OpenAI' });
+/** The row that unfolds Claude Code's older models, and the heading over them once unfolded. */
+export const OLDER_MODELS = 'Older models';
+/** The picker's class (css/menus.css: narrow). */
+const PICKER_CLASS = 'model-picker';
 
 /**
  * The model the session runs now (its id, "claude-opus-5-5" or "gpt-6.1-sol"), as its last reply said.
@@ -55,31 +64,98 @@ export function pickedModel(tab) {
 }
 
 /**
- * Types a model command into the terminal, then Enter once the agent has taken it in.
+ * The effort level just picked in a terminal, and the one its status line said then: until it says another, the
+ * status bar and the slider show the pick.
+ * @type {Map<string, { level: string, from: string | null }>}
+ */
+const pickedEffort = new Map();
+
+/** The effort its Claude Code's status line last said. @param {Tab} tab */
+const reportedEffort = tab => tab.claude?.effort ?? null;
+
+/**
+ * The effort a terminal's Claude Code runs at: the one just picked, else the one its status line said; null before either.
+ * @param {Tab} tab
+ */
+export function shownEffort(tab) {
+  const pick = pickedEffort.get(tab.id);
+  if (pick && reportedEffort(tab) !== pick.from) pickedEffort.delete(tab.id);
+  return pickedEffort.get(tab.id)?.level ?? reportedEffort(tab);
+}
+
+/**
+ * Types an agent's command into the terminal, then Enter once the agent has taken it in.
+ * @param {Tab} tab
+ * @param {string} command
+ */
+async function typeCommand(tab, command) {
+  send(PAGE.input, { id: tab.id, data: command });
+  await beforeEnter(tab);
+  send(PAGE.input, { id: tab.id, data: '\r' });
+}
+
+/**
+ * Switches the model: its command, and the pick kept for the status bar meanwhile.
  * @param {Tab} tab
  * @param {string} model
  * @param {string} name what the status bar calls it meanwhile
  */
 async function typeModel(tab, model, name) {
-  send(PAGE.input, { id: tab.id, data: `${MODEL_COMMAND} ${model}` });
-  await beforeEnter(tab);
-  send(PAGE.input, { id: tab.id, data: '\r' });
+  await typeCommand(tab, `${MODEL_COMMAND} ${model}`);
   picked.set(tab.id, { model, name, from: currentModel(tab) });
   emit(EVENTS.claudeUsage, tab);
 }
 
 /**
- * Claude Code's choices: an alias is ticked when the session runs its model (family and version) or it was just picked.
+ * Switches Claude Code's effort (it keeps it as its default for new sessions too, as /model does the model).
+ * @param {Tab} tab
+ * @param {string} level
+ */
+async function typeEffort(tab, level) {
+  pickedEffort.set(tab.id, { level, from: reportedEffort(tab) });
+  emit(EVENTS.claudeUsage, tab);
+  await typeCommand(tab, `${EFFORT_COMMAND} ${level}`);
+}
+
+/**
+ * Claude Code's choices, names only: the newest of each family, then its older models, folded unless asked for or one
+ * runs. A model is ticked when the session runs it (family and version) or it was just picked.
+ * @param {string} model the model to tick
+ * @param {{ disabled: boolean, title: string }} state
+ * @param {boolean} older whether the older models were unfolded
+ * @param {(alias: string, label: string) => void} pick
+ * @param {() => void} unfold
+ * @returns {import('./popups.js').MenuItem[]}
+ */
+export function claudeModelItems(model, state, older, pick, unfold) {
+  /** @param {{ alias: string, label: string }} m @returns {import('./popups.js').MenuItem} */
+  const item = m => ({ label: m.label, picked: runsClaudeModel(m, model), ...state, action: () => pick(m.alias, m.label) });
+  const shown = older || CLAUDE_OLDER_MODELS.some(m => runsClaudeModel(m, model));
+  return [
+    { label: MAKER[AGENT_KIND.claude], heading: true },
+    ...CLAUDE_MODELS.map(item),
+    ...(shown
+      ? [{ label: OLDER_MODELS, heading: true }, ...CLAUDE_OLDER_MODELS.map(item)]
+      : [{ label: OLDER_MODELS, hint: CHEVRON, action: unfold }]),
+  ];
+}
+
+/**
+ * The effort slider under Claude Code's models: picking a level types it and moves the slider at once.
  * @param {Tab} tab
  * @param {{ disabled: boolean, title: string }} state
- * @returns {import('./popups.js').MenuEntry[]}
  */
-function claudeItems(tab, state) {
-  const model = tickedModel(tab, AGENT_KIND.claude);
-  return CLAUDE_MODELS.map(m => ({
-    label: m.label, hint: escapeHtml(m.hint), picked: runsClaudeModel(m, model), ...state,
-    action: () => typeModel(tab, m.alias, m.label),
-  }));
+function effortFooter(tab, state) {
+  const footer = document.createElement('div');
+  footer.className = 'menu-footer';
+  const draw = () => {
+    const current = shownEffort(tab);
+    footer.innerHTML = effortSliderHtml({ levels: CLAUDE_EFFORTS, current, ...state });
+    const slider = /** @type {HTMLElement} */ (footer.querySelector(EFFORT_SLIDER));
+    wireEffortSlider(slider, { levels: CLAUDE_EFFORTS, current, onPick: level => { void typeEffort(tab, level); draw(); slider.focus(); } });
+  };
+  draw();
+  return footer;
 }
 
 /**
@@ -92,22 +168,41 @@ function claudeItems(tab, state) {
 function codexItems(tab, state, models) {
   const model = tickedModel(tab, AGENT_KIND.codex);
   if (!models.length) return [{ label: 'Codex hasn’t listed its models yet', disabled: true, title: 'Run codex once, or open this again in a moment' }];
-  return models.map(m => ({
+  return [{ label: MAKER[AGENT_KIND.codex], heading: true }, ...models.map(m => ({
     label: m.name, picked: m.slug === model, ...state, title: state.title || (m.description ?? ''),
     action: () => typeModel(tab, m.slug, m.name),
-  }));
+  }))];
 }
 
 /**
- * Each agent's models to pick from. Codex's list is read fresh each time (it may have fetched new models), and waited for:
- * before a session's first prompt nothing else has asked for it yet.
- * @type {Readonly<Record<string, (tab: Tab) => Promise<(state: { disabled: boolean, title: string }) => import('./popups.js').MenuEntry[]>>>}
+ * What the picker shows for an agent: its models, and a control under them (Claude Code's effort slider).
+ * @typedef {{ items: import('./popups.js').MenuEntry[], footer?: HTMLElement }} PickerParts
+ * @typedef {{ disabled: boolean, title: string }} PickState
+ * @typedef {{ tab: Tab, anchor: HTMLElement, older: boolean }} PickerAt
+ */
+
+/**
+ * Claude Code's picker: its models, and its effort under them.
+ * @param {PickerAt} at
+ * @param {PickState} state
+ * @returns {PickerParts}
+ */
+function claudePicker({ tab, anchor, older }, state) {
+  const model = tickedModel(tab, AGENT_KIND.claude);
+  const unfold = () => setTimeout(() => void openModelPicker(tab, anchor, AGENT_KIND.claude, { older: true }));
+  return { items: claudeModelItems(model, state, older, (alias, label) => typeModel(tab, alias, label), unfold), footer: effortFooter(tab, state) };
+}
+
+/**
+ * Each agent's picker. Codex's list is read fresh each time (it may have fetched new models), and waited for: before a
+ * session's first prompt nothing else has asked for it yet.
+ * @type {Readonly<Record<string, (at: PickerAt) => Promise<(state: PickState) => PickerParts>>>}
  */
 const MODELS_OF = Object.freeze({
-  [AGENT_KIND.claude]: async tab => state => claudeItems(tab, state),
-  [AGENT_KIND.codex]: async tab => {
+  [AGENT_KIND.claude]: async at => state => claudePicker(at, state),
+  [AGENT_KIND.codex]: async ({ tab }) => {
     const models = await freshCodexModels();
-    return state => codexItems(tab, state, models);
+    return state => ({ items: codexItems(tab, state, models) });
   },
 });
 
@@ -119,11 +214,13 @@ export const picksModel = kind => !!MODELS_OF[kind];
  * @param {Tab} tab
  * @param {HTMLElement} anchor
  * @param {string} kind the agent running there (AGENT_KIND)
+ * @param {{ older?: boolean }} [options] older: Claude Code's older models unfolded
  */
-export async function openModelPicker(tab, anchor, kind) {
-  const items = await MODELS_OF[kind]?.(tab);
-  if (!items || !anchor.isConnected) return;
+export async function openModelPicker(tab, anchor, kind, { older = false } = {}) {
+  const parts = await MODELS_OF[kind]?.({ tab, anchor, older });
+  if (!parts || !anchor.isConnected) return;
   const busy = isAgentWorking(tab);
   const state = { disabled: busy, title: busy ? `${agentKind(kind).short} is working. The model changes between turns.` : '' };
-  showMenu(items(state), anchor, { side: SIDE.above });
+  const { items, footer } = parts(state);
+  showMenu(items, anchor, { side: SIDE.above, className: PICKER_CLASS, footer });
 }

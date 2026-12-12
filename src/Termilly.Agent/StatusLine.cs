@@ -60,6 +60,8 @@ internal static class StatusLine
         public const string Cwd = "cwd";
         public const string Model = "model";
         public const string Id = "id";
+        public const string Effort = "effort";
+        public const string Level = "level";
     }
 
     public static int Run(string version, Stream stdin, TextWriter stdout)
@@ -86,7 +88,7 @@ internal static class StatusLine
     }
 
     /// <summary>
-    /// The one-line message for Termilly: the session, its model, its plan limits, its context figures and its cost.
+    /// The one-line message for Termilly: the session, its model and effort, its plan limits, its context figures and its cost.
     /// Nothing else in the status line's input (folders, transcript path) is passed on. termilly-hook.sh builds the same
     /// message on a server.
     /// </summary>
@@ -112,6 +114,10 @@ internal static class StatusLine
         if (payload?[Input.Model]?[Input.Id] is JsonValue model && model.TryGetValue<string>(out var modelId) && modelId.Length is > 0 and <= MaxSession)
         {
             message[HookMessage.Fields.Model] = modelId;
+        }
+        if (payload?[Input.Effort] is JsonObject effortOf && effortOf[Input.Level] is JsonValue effort && effort.TryGetValue<string>(out var level) && EffortLevels.Has(level))
+        {
+            message[HookMessage.Fields.Effort] = level;
         }
         // Claude Code's own context figures (what its /context and status line go by): percent used, window size, and
         // the tokens in context after the last reply.

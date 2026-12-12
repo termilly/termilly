@@ -5,7 +5,7 @@ namespace Termilly.Desktop;
 
 /// <summary>
 /// What a status line message reports (Termilly.Agent/StatusLine.cs on this PC, shell/remote/termilly-hook.sh on a
-/// server): the plan's limits, the context, Claude's cost and its model. A server's comes as text in its terminal,
+/// server): the plan's limits, the context, Claude's cost, its model and its effort. A server's comes as text in its terminal,
 /// which anything printed there can forge, so every figure is kept within bounds here, not only where it was sent.
 /// </summary>
 internal static class AgentStatus
@@ -26,7 +26,10 @@ internal static class AgentStatus
             ? new ClaudeCost(Math.Clamp(usd, 0, MaxCostUsd), CostOf(message, Fields.DurationMs) is { } ms ? Math.Max(0, ms) : null)
             : null;
         var model = message[Fields.Model] is JsonValue m && m.TryGetValue<string>(out var id) && id.Length is > 0 and <= MaxModel ? id : null;
-        return limits is null && context is null && cost is null && model is null ? null : new StatusReport(limits, context, cost, model);
+        var effort = message[Fields.Effort] is JsonValue e && e.TryGetValue<string>(out var level) && EffortLevels.Has(level) ? level : null;
+        return limits is null && context is null && cost is null && model is null && effort is null
+            ? null
+            : new StatusReport(limits, context, cost, model, effort);
     }
 
     /// <summary>The context figures a status line message carries; null for other messages and older Claude Code.</summary>

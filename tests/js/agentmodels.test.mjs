@@ -54,3 +54,23 @@ test('a kept model named like a listed one says its id, so two rows never read t
   assert.deepEqual(keptModelChoices(listed, 'claude-sonnet-4-5', 'Sonnet 4.5'), { '': 'Default', opus: 'Opus 5.5', 'claude-sonnet-4-5': 'Sonnet 4.5' });
   assert.deepEqual(keptModelChoices(listed, 'opus', 'Opus 5.5'), listed);
 });
+
+test('older Claude models are named by their full ids, as /model takes them, and ticked like the newest', async () => {
+  const { CLAUDE_OLDER_MODELS } = await import('../../src/Termilly.Desktop/wwwroot/js/agentmodels.js');
+  for (const m of CLAUDE_OLDER_MODELS) {
+    assert.match(m.alias, /^claude-(fable|opus|sonnet|haiku)-\d+(-\d+)?$/, m.alias);
+    assert.equal(claudeModelName(m.alias), m.label);
+    assert.ok(runsClaudeModel(m, m.alias), m.alias);
+  }
+  const labels = CLAUDE_OLDER_MODELS.map(m => m.label);
+  assert.ok(labels.includes('Opus 4.8'));
+  assert.ok(!labels.some(l => CLAUDE_MODELS.some(n => n.label === l)), 'none of them is one of the newest');
+});
+
+test('Claude Code’s effort levels, by the names the picker and the status bar give them', async () => {
+  const { CLAUDE_EFFORTS, effortLabel } = await import('../../src/Termilly.Desktop/wwwroot/js/agentmodels.js');
+  assert.deepEqual(CLAUDE_EFFORTS, ['low', 'medium', 'high', 'xhigh', 'max']);
+  assert.equal(effortLabel('xhigh'), 'Extra high');
+  assert.equal(effortLabel('medium'), 'Medium');
+  assert.equal(effortLabel('turbo'), null);
+});

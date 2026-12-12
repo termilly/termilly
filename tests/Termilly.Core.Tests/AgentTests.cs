@@ -175,4 +175,17 @@ public sealed class AgentTests : IDisposable
         var line = StatusLine.Message("p1", """{ "session_id": "s1", "model": { "id": "claude-opus-5-5", "display_name": "Opus" } }""");
         Assert.Equal("claude-opus-5-5", AgentHooks.Parse(line)!.Status!.Model);
     }
+
+    [Fact]
+    public void The_status_line_passes_the_effort_on()
+    {
+        var line = StatusLine.Message("p1", """{ "session_id": "s1", "effort": { "level": "xhigh" } }""");
+        Assert.Equal("xhigh", AgentHooks.Parse(line)!.Status!.Effort);
+    }
+
+    [Theory]
+    [InlineData("""{ "session_id": "s1", "effort": { "level": "turbo" } }""")]
+    [InlineData("""{ "session_id": "s1", "effort": "high" }""")]
+    public void An_effort_Claude_Code_doesnt_have_isnt_passed_on(string payload) =>
+        Assert.Null(AgentHooks.Parse(StatusLine.Message("p1", payload))?.Status?.Effort);
 }

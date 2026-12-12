@@ -39,7 +39,7 @@ internal sealed record ShellTask(string? ToolUseId, string? Command, string? Des
 }
 
 /// <summary>What Termilly's status line reports (Termilly.Agent/StatusLine.cs): the plan's limits, the context, Claude's cost.</summary>
-internal sealed record StatusReport(PlanLimits? Limits, ContextFigures? Context, ClaudeCost? Cost, string? Model = null);
+internal sealed record StatusReport(PlanLimits? Limits, ContextFigures? Context, ClaudeCost? Cost, string? Model = null, string? Effort = null);
 
 /// <summary>Claude's own figure for a session's cost (what /cost shows), and how long it has run.</summary>
 internal sealed record ClaudeCost(double Usd, double? DurationMs);

@@ -6,7 +6,7 @@
 # Like the local hook it never gets in Claude's way: it prints nothing, always exits 0, and passes on only the few
 # payload fields Termilly shows (the same as Protocol.Message), never tool input or file contents. The prompt the user
 # sent (UserPromptSubmit) is passed on for My prompts, cut shorter than the local hook's to fit the report.
-# As the status line (Termilly.Agent/StatusLine.cs does the same on this PC) it reports the session's model, plan
+# As the status line (Termilly.Agent/StatusLine.cs does the same on this PC) it reports the session's model, effort, plan
 # limits, context and cost, then runs the user's own status line and prints what that prints.
 # Once a session starts it also reports the account it runs on (account below), in the background.
 
@@ -73,6 +73,9 @@ if usd is not None:
 model = text(obj(p, "model"), "id", 100)
 if model:
     m["model"] = model
+effort = text(obj(p, "effort"), "level", 10)
+if effort:  # the app keeps only the levels Claude Code has (EffortLevels)
+    m["effort"] = effort
 if m:
     session = text(p, "session_id", 100)
     if session:

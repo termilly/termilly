@@ -78,6 +78,8 @@ internal static class HookMessage
         public const string Usd = "usd";
         public const string DurationMs = "durationMs";
         public const string Model = "model";
+        /// <summary>The status line's effort level (EffortLevels).</summary>
+        public const string Effort = "effort";
 
         // A server's Claude account (Account): its organization, how it pays, its plan, and the machine it runs on.
         public const string Account = "account";

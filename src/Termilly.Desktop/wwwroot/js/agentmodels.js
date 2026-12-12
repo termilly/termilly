@@ -1,6 +1,7 @@
 // @ts-check
 // The models each coding agent can run, for every picker that offers them: the status bar's model picker and a team
-// member's model in Settings. Claude Code's are its aliases; Codex's are its own list (js/codexmodels.js).
+// member's model in Settings. Claude Code's are its aliases, its older models and its effort levels; Codex's are its own
+// list (js/codexmodels.js).
 
 import { AGENT_KIND } from './constants.js';
 
@@ -21,6 +22,29 @@ export const CLAUDE_MODELS = Object.freeze([
   { alias: 'sonnet', label: 'Sonnet 5.5', hint: 'Newest Sonnet' },
   { alias: 'haiku', label: 'Haiku 5.5', hint: 'Newest Haiku, the fastest' },
 ]);
+
+/**
+ * Older Claude models, by the full ids Claude Code's /model takes (it refuses some older ones, such as claude-sonnet-4-5,
+ * so those aren't here). Named as the status bar names them; by family, newest first.
+ */
+export const CLAUDE_OLDER_MODELS = Object.freeze([
+  ['claude-fable-5-1', 'Fable 5.1'], ['claude-fable-5', 'Fable 5'],
+  ['claude-opus-5', 'Opus 5'], ['claude-opus-4-8', 'Opus 4.8'], ['claude-opus-4-7', 'Opus 4.7'], ['claude-opus-4-6', 'Opus 4.6'],
+  ['claude-opus-4-5', 'Opus 4.5'],
+  ['claude-sonnet-5', 'Sonnet 5'], ['claude-sonnet-4-6', 'Sonnet 4.6'],
+  ['claude-haiku-4-5', 'Haiku 4.5'],
+].map(([alias, label]) => Object.freeze({ alias, label })));
+
+/** Claude Code's effort levels (/effort), least first: the host keeps the same list (Shared/EffortLevels.cs). */
+export const CLAUDE_EFFORTS = Object.freeze(['low', 'medium', 'high', 'xhigh', 'max']);
+/** What the picker and the status bar call each level. */
+const EFFORT_LABELS = Object.freeze({ low: 'Low', medium: 'Medium', high: 'High', xhigh: 'Extra high', max: 'Max' });
+
+/**
+ * An effort level by its name ("xhigh" → "Extra high"), or null for one Claude Code doesn't have.
+ * @param {string | null | undefined} level
+ */
+export const effortLabel = level => (level && Object.hasOwn(EFFORT_LABELS, level) ? EFFORT_LABELS[/** @type {keyof typeof EFFORT_LABELS} */ (level)] : null);
 
 /**
  * A Claude model id by the name the status bar gives it: "claude-opus-5-5" → "Opus 5.5", "claude-sonnet-4-5-20250929"

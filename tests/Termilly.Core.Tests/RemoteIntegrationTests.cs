@@ -478,12 +478,13 @@ public sealed class RemoteIntegrationTests : IDisposable
             return; // the Windows build's own copy: Termilly.Desktop.Tests
         }
         // Limits, context and cost are this terminal's own Claude's, wherever it runs: they stay (files and folders don't).
-        var sent = Base64("""{"session":"s1","model":"claude-opus-5-5","limits":{"fiveHour":{"used":23.5,"resetsAt":1738425600}},"context":{"used":8,"size":200000,"tokens":15500},"cost":{"usd":0.5,"durationMs":45000},"cwd":"/srv"}""");
+        var sent = Base64("""{"session":"s1","model":"claude-opus-5-5","effort":"max","limits":{"fiveHour":{"used":23.5,"resetsAt":1738425600}},"context":{"used":8,"size":200000,"tokens":15500},"cost":{"usd":0.5,"durationMs":45000},"cwd":"/srv"}""");
         var e = AgentHooks.ParseRemote("tab-1", "StatusLine", sent)!;
         Assert.Equal(new PlanWindow(23.5, 1738425600), e.Status!.Limits!.FiveHour);
         Assert.Equal(new ContextFigures(8, 200_000, 15_500), e.Status.Context);
         Assert.Equal(new ClaudeCost(0.5, 45000), e.Status.Cost);
         Assert.Equal("claude-opus-5-5", e.Status.Model);
+        Assert.Equal("max", e.Status.Effort);
         Assert.Null(e.Cwd);
 
         // Anything printed in the terminal can send this: a cost goes into the day's totals, so it's kept in bounds.
@@ -553,7 +554,7 @@ public sealed class RemoteIntegrationTests : IDisposable
         var claude = Directory.CreateDirectory(Path.Combine(_home, ".claude")).FullName;
         File.WriteAllText(Path.Combine(claude, "settings.json"), """{ "statusLine": { "type": "command", "command": "cat >/dev/null; echo my-line-$((40+2))" } }""");
         const string payload = """
-            {"session_id":"abc","transcript_path":"/home/me/secret.jsonl","model":{"id":"claude-opus-5-5","display_name":"Opus"},
+            {"session_id":"abc","transcript_path":"/home/me/secret.jsonl","model":{"id":"claude-opus-5-5","display_name":"Opus"},"effort":{"level":"high"},
              "rate_limits":{"five_hour":{"used_percentage":23.5,"resets_at":1738425600},"seven_day":{"used_percentage":41.2,"resets_at":1738857600}},
              "context_window":{"used_percentage":8,"context_window_size":200000,"total_input_tokens":15500},
              "cost":{"total_cost_usd":0.0123,"total_duration_ms":45000}}
@@ -572,5 +573,6 @@ public sealed class RemoteIntegrationTests : IDisposable
         Assert.Equal(new ContextFigures(8, 200_000, 15_500), e.Status.Context);
         Assert.Equal(0.0123, e.Status.Cost!.Usd);
         Assert.Equal("claude-opus-5-5", e.Status.Model);
+        Assert.Equal("high", e.Status.Effort);
     }
 }
