@@ -4,7 +4,9 @@
 // and every workspace stays laid out (css/panes.css), so fitting them all each frame made resizing lag. Now, while
 // the size goes on changing, the terminals in sight follow each frame, a long history takes its new width once the
 // size settles, and the terminals out of sight are fitted after that, one a frame. A single change (a workspace
-// switched to, a terminal split or moved) fits those in sight fully at once.
+// switched to, a terminal split or moved) fits those in sight fully at once. A terminal wholly covered by its agent's
+// view (js/terminalcover.js) doesn't follow at all while the size goes on changing: each new height has it size its
+// drawing surface again (on Windows about 3 ms a terminal, of a frame's 7), for rows nobody sees.
 import { keepTermScroll } from './scrollkeep.js';
 
 /** A history longer than this keeps its width until the size settles (VS Code does the same). */
@@ -36,6 +38,7 @@ export function fitTerminal(tab, live) {
  * @typedef {{
  *   tabs: () => Iterable<Tab>,
  *   inSight: (tab: Tab) => boolean,
+ *   waits: (tab: Tab) => boolean,
  *   fit: (tab: Tab, live: boolean) => void,
  *   frame: (f: () => void) => number,
  *   cancelFrame: (n: number) => void,
@@ -50,7 +53,7 @@ export function fitTerminal(tab, live) {
  * @param {FitParts} parts
  * @returns {() => void}
  */
-export function fitScheduler({ tabs, inSight, fit, frame, cancelFrame, later, cancelLater, now }) {
+export function fitScheduler({ tabs, inSight, waits, fit, frame, cancelFrame, later, cancelLater, now }) {
   let frameId = 0;
   let settleId = 0;
   let restId = 0;
@@ -77,7 +80,7 @@ export function fitScheduler({ tabs, inSight, fit, frame, cancelFrame, later, ca
     const live = now() - fittedAt < SETTLE_MS;
     frameId = frame(() => {
       fittedAt = now();
-      for (const tab of shown()) fit(tab, live);
+      for (const tab of shown()) if (!(live && waits(tab))) fit(tab, live);
     });
     settleId = later(settle, SETTLE_MS);
   };

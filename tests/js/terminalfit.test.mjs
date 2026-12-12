@@ -55,6 +55,7 @@ const harness = tabs => {
   const schedule = fitScheduler({
     tabs: () => tabs,
     inSight: tab => tab.shown,
+    waits: tab => !!tab.covered,
     fit: (tab, live) => fitted.push(`${tab.id}${live ? ' live' : ''}`),
     frame: f => frames.push(f) && frames.length,
     cancelFrame: n => { frames[n - 1] = null; },
@@ -133,4 +134,25 @@ test('a new change of size stops the fitting of those out of sight and starts ag
   h.schedule();
   h.runFrames();
   assert.deepEqual(h.fitted, ['a live']);
+});
+
+test('while the size goes on changing, a terminal covered by its Chat view waits; settled, it is fitted', () => {
+  const h = harness([{ id: 'a', shown: true }, { id: 'b', shown: true, covered: true }]);
+  h.schedule();
+  h.runFrames();
+  h.fitted.length = 0;
+  h.tick(16);
+  h.schedule();
+  h.runFrames();
+  assert.deepEqual(h.fitted, ['a live']);
+  h.fitted.length = 0;
+  h.settle();
+  assert.deepEqual(h.fitted, ['a', 'b']);
+});
+
+test('a single change fits a covered terminal at once too', () => {
+  const h = harness([{ id: 'b', shown: true, covered: true }]);
+  h.schedule();
+  h.runFrames();
+  assert.deepEqual(h.fitted, ['b']);
 });

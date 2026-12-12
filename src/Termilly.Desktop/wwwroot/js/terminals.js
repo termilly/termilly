@@ -4,6 +4,7 @@
 import { PAGE, HOST } from './protocol.js';
 import { fitScheduler, fitTerminal } from './terminalfit.js';
 import { settling } from './sizesettling.js';
+import { isCovered } from './terminalcover.js';
 import { send, sendWithFiles, onHost, droppedPaths, platform, PLATFORM, mac } from './host.js';
 import {
   state, on, emit, wsById, activityChanged, agentChanged, COMMAND_DELAY, noteDir, persist, lastFolderOf, GROUPS, isSsh,
@@ -1336,6 +1337,7 @@ let fitter = /** @type {(() => void) | null} */ (null);
 const fitSoon = () => (fitter ??= fitScheduler({
   tabs: () => [...state.tabs.values()].filter(tab => !tab.phoneSize),
   inSight: shownNow,
+  waits: isCovered,
   fit: fitTerminal,
   frame: f => requestAnimationFrame(f),
   cancelFrame: n => cancelAnimationFrame(n),
