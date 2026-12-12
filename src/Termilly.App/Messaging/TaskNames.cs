@@ -5,8 +5,12 @@ namespace Termilly.Desktop.Messaging;
 
 internal static partial class FromPage
 {
-    /// <summary>A name for the task in a terminal, from the first prompt of its agent's session (AgentKinds).</summary>
-    internal sealed record TaskNameAsk(string Id = "", string? Session = null, string Agent = "", string Prompt = "") : IPageMessage
+    /// <summary>
+    /// A name for the topic of a terminal's agent session (AgentKinds), asked after each prompt: its name so far (null
+    /// before one), its last prompts oldest first, and which prompt of the session this is, so a late answer is known.
+    /// </summary>
+    internal sealed record TaskNameAsk(string Id = "", string? Session = null, string Agent = "", string? Name = null,
+        IReadOnlyList<string>? Prompts = null, int Turn = 0) : IPageMessage
     {
         public static string Type => "taskname:ask";
     }
@@ -14,8 +18,8 @@ internal static partial class FromPage
 
 internal static partial class ToPage
 {
-    /// <summary>The agent's name for the task in a terminal's session, as it answered (the page shortens it).</summary>
-    internal sealed record TaskNamed(string Id, string? Session, string Name) : IHostMessage
+    /// <summary>The agent's name for a terminal session's topic as of a prompt (Turn), as it answered (the page shortens it).</summary>
+    internal sealed record TaskNamed(string Id, string? Session, string Name, int Turn) : IHostMessage
     {
         public static string Type => "taskname:named";
     }

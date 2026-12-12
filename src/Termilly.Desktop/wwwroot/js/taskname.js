@@ -1,9 +1,9 @@
 // @ts-check
 // Agent terminals named by their task. While the user gives a terminal no name of its own, its agent's session is called
-// after its first prompt, in place of "Claude Code" or "Codex" (store.js tabTitle): the prompt's first words at once,
-// then the name in a few words its agent gives that prompt ("Release notes for 1.11.0", Features/TaskNames.cs). Only the
-// prompt is read, never the conversation: a name from the whole context said less about what was asked. A name is given
-// once a session: a new session (/clear) is named again by its own first prompt.
+// after its topic, in place of "Claude Code" or "Codex" (store.js tabTitle): the first prompt's first words at once,
+// then after every prompt the name in a few words its agent gives the session's topic ("Release notes for 1.11.0",
+// Features/TaskNames.cs). Only the user's own last prompts and the name so far are sent, never the agent's replies: a
+// name from the whole conversation said less about what was asked. A new session (/clear) starts its own name.
 
 import { state, emit, persist, runningAgent, showsAgentName, EVENTS } from './store.js';
 import { send, onHost } from './host.js';
@@ -20,6 +20,9 @@ const MAX_WORDS = 5;
 const MAX_LENGTH = 40;
 /** The sessions whose names a terminal keeps, so one resumed is called as before (as many as myprompts.js keeps). */
 const KEPT_NAMES = 20;
+/** A session's last prompts sent for its name, and how much of each: enough to tell its topic, little to keep. */
+const KEPT_PROMPTS = 6;
+const PROMPT_CHARS = 400;
 
 /** Words a prompt often starts with that say nothing of its task, skipped when its first words name it. */
 const FILLER = new Set(['please', 'pls', 'hey', 'hi', 'ok', 'okay', 'so', 'now', 'can', 'could', 'would', 'will', 'you',
@@ -65,7 +68,7 @@ const sessionOf = tab => tab.agent?.session ?? null;
 /** @param {Tab} tab @param {string | null} session */
 const taskOf = (tab, session) => tab.taskNames?.find(t => t.session === session);
 
-/** @param {Tab} tab @param {TaskName} task the session's name, new or changed */
+/** @param {Tab} tab @param {TaskName} task the session's name and prompts, new or changed */
 function setTaskName(tab, task) {
   tab.taskNames = [...(tab.taskNames ?? []).filter(t => t.session !== task.session), task].slice(-KEPT_NAMES);
   emit(EVENTS.tab, tab);
@@ -74,19 +77,23 @@ function setTaskName(tab, task) {
 
 /**
  * An agent's report (main.js): a session's first prompt names it by its first words, and while the terminal is named by
- * its task its agent is asked for a name for that prompt (the host asks only Claude Code and Codex). The first prompt is
- * kept as the session's even while the terminal has a name of its own, so a later prompt is never taken for it. An agent
- * in WSL or on another computer runs under another sign-in, so this computer's isn't asked: it keeps the first words.
+ * its task its agent is asked after every prompt for a name for the session's topic (the host asks only Claude Code and
+ * Codex). Prompts are kept even while the terminal has a name of its own, so the topic is known once that is cleared. An
+ * agent in WSL or on another computer runs under another sign-in, so this computer's isn't asked: it keeps the first words.
  * @param {Tab} tab
  * @param {{ event?: string, prompt?: string | null }} m
  */
 export function taskNameReport(tab, m) {
   if (m.event !== HOOK_EVENT.userPromptSubmit || !m.prompt || !state.settings.agents.nameByTask || tab.virtual || tab.team) return;
   const session = sessionOf(tab);
-  if (taskOf(tab, session)) return;
   const agent = runningAgent(tab);
-  setTaskName(tab, { session, name: firstWords(m.prompt) ?? agentName(agent) });
-  if (agent && !tab.agent?.remote && namedByTask(tab)) send(PAGE.tasknameAsk, { id: tab.id, session, agent, prompt: m.prompt });
+  const was = taskOf(tab, session);
+  const name = was?.name ?? firstWords(m.prompt) ?? agentName(agent);
+  const prompts = [...(was?.prompts ?? []), m.prompt.slice(0, PROMPT_CHARS)].slice(-KEPT_PROMPTS);
+  const turns = (was?.turns ?? 0) + 1;
+  setTaskName(tab, { session, name, prompts, turns });
+  if (!agent || tab.agent?.remote || !namedByTask(tab)) return;
+  send(PAGE.tasknameAsk, { id: tab.id, session, agent, name: name === agentName(agent) ? null : name, prompts, turn: turns });
 }
 
 /**
@@ -95,12 +102,13 @@ export function taskNameReport(tab, m) {
  */
 const agentName = agent => agentKind(agent).name;
 
-// The agent's name for the first prompt replaces its first words, while it's still that session's and nobody named it.
+// The agent's name for the topic replaces the one before, unless a newer prompt was sent since or someone named it.
 onHost(HOST.tasknameNamed, m => {
   const tab = state.tabs.get(m.id);
+  const task = tab && taskOf(tab, m.session);
   const name = shortName(m.name);
-  if (!tab || !name || !taskOf(tab, m.session) || !namedByTask(tab)) return;
-  setTaskName(tab, { session: m.session, name });
+  if (!tab || !task || !name || task.turns !== m.turn || !namedByTask(tab)) return;
+  if (name !== task.name) setTaskName(tab, { ...task, name });
 });
 
 /**

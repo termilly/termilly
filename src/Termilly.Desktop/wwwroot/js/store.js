@@ -1039,7 +1039,7 @@ function serialize() {
       const { id, wsId, profile, name, tags, noHistory, startCwd, env, startCommand, worktree, note, tasks, tasksRev, agentRead, agentType, openedBy, agentSessions, promptsClearedAt, stepsClearedAt, compactView, setAside, lineTimes, lineNumbers, alwaysNotify, allowEverything, taskNames, taskNameOff } = t;
       // In a window of its own: it opens in one again after a restart, where it was (windowPlaces).
       const windowed = t.detached || t.windowed || undefined;
-      return { id, wsId, profile, name, tags, noHistory, startCwd, env, startCommand, worktree, note, tasks, tasksRev, agentRead, agentType, openedBy, agentSessions, promptsClearedAt: promptsClearedAt || undefined, stepsClearedAt: stepsClearedAt && Object.keys(stepsClearedAt).length ? stepsClearedAt : undefined, lastCwd: lastFolderOf(t) ?? undefined, windowed, compactView, setAside, lineTimes, lineNumbers, alwaysNotify, allowEverything, taskNames: taskNames?.length ? taskNames.map(t => ({ session: t.session, name: t.name })) : undefined, taskNameOff };
+      return { id, wsId, profile, name, tags, noHistory, startCwd, env, startCommand, worktree, note, tasks, tasksRev, agentRead, agentType, openedBy, agentSessions, promptsClearedAt: promptsClearedAt || undefined, stepsClearedAt: stepsClearedAt && Object.keys(stepsClearedAt).length ? stepsClearedAt : undefined, lastCwd: lastFolderOf(t) ?? undefined, windowed, compactView, setAside, lineTimes, lineNumbers, alwaysNotify, allowEverything, taskNames: taskNames?.length ? taskNames.map(t => ({ session: t.session, name: t.name, prompts: t.prompts, turns: t.turns })) : undefined, taskNameOff };
     }),
   };
 }

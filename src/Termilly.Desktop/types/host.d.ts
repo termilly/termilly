@@ -311,7 +311,7 @@ interface AgentSettings {
   claudeLimits: boolean;
   /** The limits asked for while Termilly is in front, so they're always there: Codex's for free, Claude's with a tiny Haiku prompt at most every 15 minutes (Features/PlanRefresh.cs). */
   refreshLimits: boolean;
-  /** An agent terminal the user didn't name is called after its task: a name in a few words its agent gives the session's first prompt (Features/TaskNames.cs), and that prompt's first words until it comes (js/taskname.js). */
+  /** An agent terminal the user didn't name is called after its task: a name in a few words its agent gives the session's topic after each prompt (Features/TaskNames.cs), and the first prompt's first words until one comes (js/taskname.js). */
   nameByTask: boolean;
   /** An agent's background tasks as rows under its terminal in the sidebar (Features/BackgroundTasks.cs). */
   tasksInSidebar: boolean;

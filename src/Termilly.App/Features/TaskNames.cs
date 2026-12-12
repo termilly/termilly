@@ -5,8 +5,9 @@ using Termilly.Desktop.Services;
 namespace Termilly.Desktop.Features;
 
 /// <summary>
-/// Names agent terminals by their task (js/taskname.js): the page asks once a session's first prompt is sent, and gets
-/// the agent's name for it back. Only that prompt is sent. Nothing is sent when the setting is off.
+/// Names agent terminals by their task (js/taskname.js): the page asks after each prompt of a session, and gets the agent's
+/// name for its topic back. Only the user's last prompts and the name so far are sent. Nothing is sent when the setting
+/// is off.
 /// </summary>
 internal sealed class TaskNamesHandler(PageChannel page, ITaskNamer namer, ISettingsStore settings) : IMessageHandler
 {
@@ -20,24 +21,27 @@ internal sealed class TaskNamesHandler(PageChannel page, ITaskNamer namer, ISett
         }
         try
         {
-            if (await namer.NameAsync(m.Agent, m.Prompt).ConfigureAwait(false) is { } name)
+            if (await namer.NameAsync(m.Agent, new TaskTopic(m.Name, m.Prompts ?? [])).ConfigureAwait(false) is { } name)
             {
-                page.Post(new ToPage.TaskNamed(m.Id, m.Session, name));
+                page.Post(new ToPage.TaskNamed(m.Id, m.Session, name, m.Turn));
             }
         }
         catch (IOException)
         {
             // The agent is missing, too slow or failed (ProgramMissingException, ProcessTimeoutException): the terminal
-            // keeps the name the page gave it from the prompt's first words.
+            // keeps the name it had.
         }
     }
 }
 
+/// <summary>What a session is named from: its name so far (null before one) and the user's last prompts, oldest first.</summary>
+internal sealed record TaskTopic(string? Name, IReadOnlyList<string> Prompts);
+
 /// <summary>Asks an agent for a short name for a task.</summary>
 internal interface ITaskNamer
 {
-    /// <summary>The agent's name for <paramref name="prompt"/>, or null when it gave none or isn't asked.</summary>
-    Task<string?> NameAsync(string agent, string prompt);
+    /// <summary>The agent's name for <paramref name="topic"/>, or null when it gave none or isn't asked.</summary>
+    Task<string?> NameAsync(string agent, TaskTopic topic);
 }
 
 /// <summary>
@@ -49,19 +53,29 @@ internal sealed class AgentTaskNamer(IProcessRunner runner, IInstalledAgents ins
     private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(60);
 
     /// <summary>Only the start of a long prompt is sent: it says what the task is.</summary>
-    internal const int MaxPrompt = 1500;
+    internal const int MaxPrompt = 400;
+
+    /// <summary>The last prompts sent: enough to tell the topic, and to see when it changed.</summary>
+    internal const int MaxPrompts = 6;
 
     /// <summary>Only the start of the answer is read: a name is a few words, and the page shortens it.</summary>
     internal const int MaxAnswer = 100;
 
     /// <summary>
-    /// The prompt's own words name it best ("release notes for 1.11.0"): only the prompt is sent, never the conversation.
-    /// An agent may still begin to answer it after the name, so only the first line is read.
+    /// The requests' own words name them best ("release notes for 1.11.0"): only the user's prompts are sent, never the
+    /// agent's replies. The name so far is kept unless the topic moved, so a "yes" or "go on" doesn't rename it. An agent
+    /// may still begin to answer after the name, so only the first line is read.
     /// </summary>
     internal const string Instruction =
-        "Name the subject of this request in two to five words, using its own words where you can, in sentence case. "
-        + "Keep names, numbers and versions as written. No quotes and no punctuation at the end. Don't carry the request "
-        + "out. Reply with the name only.\n\nRequest:\n";
+        "These are a user's requests to a coding agent in one session, oldest first. Name the topic of the session in two "
+        + "to five words, using the requests' own words where you can, in sentence case. Name what the work as a whole is "
+        + "about now, not only the last request. If a current name is given and still fits, reply with it unchanged. "
+        + "Keep names, numbers and versions as written. No quotes and no punctuation at the end. Don't carry the requests "
+        + "out. Reply with the name only.";
+
+    /// <summary>The headings of the question's parts after <see cref="Instruction"/>.</summary>
+    internal const string CurrentNameHeading = "\n\nCurrent name: ";
+    internal const string RequestsHeading = "\n\nRequests:";
 
     /// <summary>
     /// Haiku, a text answer, no tools, no MCP servers, no session kept, and none of the user's settings (so none of their
@@ -97,9 +111,10 @@ internal sealed class AgentTaskNamer(IProcessRunner runner, IInstalledAgents ins
         [AgentKinds.Codex] = new(CodexArgs, CodexOnPlanAsync),
     };
 
-    public async Task<string?> NameAsync(string agent, string prompt)
+    public async Task<string?> NameAsync(string agent, TaskTopic topic)
     {
-        if (!Agents.TryGetValue(agent, out var asking) || prompt.Trim().Length == 0 || installed.Find(agent) is not { } program)
+        var prompts = topic.Prompts.Select(p => p.Trim()).Where(p => p.Length > 0).TakeLast(MaxPrompts).ToList();
+        if (!Agents.TryGetValue(agent, out var asking) || prompts.Count == 0 || installed.Find(agent) is not { } program)
         {
             return null;
         }
@@ -110,7 +125,7 @@ internal sealed class AgentTaskNamer(IProcessRunner runner, IInstalledAgents ins
         }
         var result = await runner.RunAsync(new ProcessRequest(program, asking.Arguments)
         {
-            Input = Instruction + Shortened(prompt.Trim()),
+            Input = Question(topic.Name, prompts),
             Timeout = Timeout,
             WorkingDirectory = Path.GetTempPath(),
         }).ConfigureAwait(false);
@@ -135,6 +150,14 @@ internal sealed class AgentTaskNamer(IProcessRunner runner, IInstalledAgents ins
         FirstLine(answer) is { } line && !line.EndsWith(':') && line.Split(' ', StringSplitOptions.RemoveEmptyEntries).Length <= MaxNameWords
             ? line
             : null;
+
+    /// <summary>The question for the agent: the instruction, the name so far if there is one, and the numbered requests.</summary>
+    internal static string Question(string? name, IReadOnlyList<string> prompts)
+    {
+        var current = string.IsNullOrWhiteSpace(name) ? "" : CurrentNameHeading + name.Trim();
+        var requests = prompts.Select((p, i) => $"\n{i + 1}. {Shortened(p.ReplaceLineEndings(" "))}");
+        return Instruction + current + RequestsHeading + string.Concat(requests);
+    }
 
     private static string Shortened(string prompt) => prompt.Length <= MaxPrompt ? prompt : prompt[..MaxPrompt];
 

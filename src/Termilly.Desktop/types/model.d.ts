@@ -101,11 +101,15 @@ interface Note {
 }
 
 /** A workspace's own background: BACKGROUND.workspaceKind, with its gradient's name or picture's file. */
-/** The name of what an agent's session works on: its first prompt's first words (js/taskname.js). */
+/** The name of what an agent's session works on: its topic, as its agent names it after each prompt (js/taskname.js). */
 interface TaskName {
   /** The session it names, or null when the agent didn't say. */
   session: string | null;
   name: string;
+  /** The user's last prompts in the session, shortened, oldest first: what its name is asked from. */
+  prompts?: string[];
+  /** How many prompts the session had, so an answer to an earlier one is known. */
+  turns?: number;
 }
 
 interface WorkspaceBackground {
