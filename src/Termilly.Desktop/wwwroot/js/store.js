@@ -441,13 +441,13 @@ const SHELL_SOURCES = [PROFILE_SOURCE.local, PROFILE_SOURCE.wsl];
 
 /**
  * The name of the task its agent's session works on (js/taskname.js), while names by task are on, or null. A new session
- * has none until its first prompt.
+ * has none until its first prompt; one resumed has its own again.
  * @param {Tab} tab
  */
 function taskTitle(tab) {
-  const task = tab.taskName;
-  const current = task && task.session === (tab.agent?.session ?? null);
-  return current && state.settings.agents.nameByTask && !tab.taskNameOff ? task.name : null;
+  const session = tab.agent?.session ?? null;
+  const task = tab.taskNames?.find(t => t.session === session);
+  return task && state.settings.agents.nameByTask && !tab.taskNameOff ? task.name : null;
 }
 
 /**
@@ -1036,10 +1036,10 @@ function serialize() {
     workspaces: state.workspaces.filter(w => !w.tmux).map(({ id, name, color, cwd, focusId, root, note, tasks, tasksRev, snippets, collapsed, copyTo, background }) => ({ id, name, color, cwd, focusId, tasks, tasksRev, root: withoutPreview(root), note, snippets, collapsed: collapsed || undefined, copyTo, background })),
     // A team member's terminal isn't saved: its run opens it again, resuming its session (Teams/TeamEngine.cs).
     tabs: [...state.tabs.values()].filter(t => !t.virtual && !t.team).map(t => {
-      const { id, wsId, profile, name, tags, noHistory, startCwd, env, startCommand, worktree, note, tasks, tasksRev, agentRead, agentType, openedBy, agentSessions, promptsClearedAt, stepsClearedAt, compactView, setAside, lineTimes, lineNumbers, alwaysNotify, allowEverything, taskName, taskNameOff } = t;
+      const { id, wsId, profile, name, tags, noHistory, startCwd, env, startCommand, worktree, note, tasks, tasksRev, agentRead, agentType, openedBy, agentSessions, promptsClearedAt, stepsClearedAt, compactView, setAside, lineTimes, lineNumbers, alwaysNotify, allowEverything, taskNames, taskNameOff } = t;
       // In a window of its own: it opens in one again after a restart, where it was (windowPlaces).
       const windowed = t.detached || t.windowed || undefined;
-      return { id, wsId, profile, name, tags, noHistory, startCwd, env, startCommand, worktree, note, tasks, tasksRev, agentRead, agentType, openedBy, agentSessions, promptsClearedAt: promptsClearedAt || undefined, stepsClearedAt: stepsClearedAt && Object.keys(stepsClearedAt).length ? stepsClearedAt : undefined, lastCwd: lastFolderOf(t) ?? undefined, windowed, compactView, setAside, lineTimes, lineNumbers, alwaysNotify, allowEverything, taskName: taskName && { session: taskName.session, name: taskName.name }, taskNameOff };
+      return { id, wsId, profile, name, tags, noHistory, startCwd, env, startCommand, worktree, note, tasks, tasksRev, agentRead, agentType, openedBy, agentSessions, promptsClearedAt: promptsClearedAt || undefined, stepsClearedAt: stepsClearedAt && Object.keys(stepsClearedAt).length ? stepsClearedAt : undefined, lastCwd: lastFolderOf(t) ?? undefined, windowed, compactView, setAside, lineTimes, lineNumbers, alwaysNotify, allowEverything, taskNames: taskNames?.length ? taskNames.map(t => ({ session: t.session, name: t.name })) : undefined, taskNameOff };
     }),
   };
 }

@@ -317,8 +317,11 @@ interface Tab {
   alwaysNotify?: boolean;
   /** Its agent runs every command without asking (js/alloweverything.js); kept across restarts, gone with the terminal. */
   allowEverything?: boolean;
-  /** What its agent's session works on, as its name while the user gave it none (js/taskname.js); kept across restarts. */
-  taskName?: TaskName;
+  /**
+   * What its agent's last sessions work on, the newest last: the running one's is its name while the user gave it none
+   * (js/taskname.js); kept across restarts.
+   */
+  taskNames?: TaskName[];
   /** It isn't named by its task, whatever Settings say (js/taskname.js); kept across restarts. */
   taskNameOff?: boolean;
   /** Set aside (js/panes.js setAsideTab): out of the layout, listed under its workspace until brought back; when. */
