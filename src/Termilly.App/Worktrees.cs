@@ -28,6 +28,8 @@ internal sealed partial class Worktrees(LocalGit git)
     private const string LockSuffix = ".lock";
     private const string RemoveWorktree = "remove";
     private const string ParentFolder = "..";
+    /// <summary>What parts a path here: git and .worktreeinclude write "/", which Windows reads as "\".</summary>
+    private static readonly char Separator = System.IO.Path.DirectorySeparatorChar;
     /// <summary>What to copy into a new worktree, in the repository's root.</summary>
     private const string IncludeList = ".worktreeinclude";
 
@@ -102,7 +104,7 @@ internal sealed partial class Worktrees(LocalGit git)
     /// <summary>Creates the branch (from what the repository has checked out) and its worktree, and copies the included files.</summary>
     public WorktreeInfo Create(string folder, string typedBranch, string? start = null)
     {
-        var repo = git.Text(folder, GitCommands.RevParse, GitCommands.Options.ShowTopLevel).Replace('/', '\\');
+        var repo = git.Text(folder, GitCommands.RevParse, GitCommands.Options.ShowTopLevel).Replace('/', Separator);
         var branch = BranchName(typedBranch);
         if (branch.Length == 0)
         {
@@ -155,12 +157,13 @@ internal sealed partial class Worktrees(LocalGit git)
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var raw in patterns)
         {
-            var pattern = raw.Trim().Replace('/', '\\').TrimStart('\\');
-            if (pattern.Length == 0 || pattern.StartsWith('#') || pattern.Split('\\').Contains(ParentFolder))
+            // Written with either slash, read as this system's: a backslash is no separator on Linux and macOS.
+            var pattern = raw.Trim().Replace('/', Separator).Replace('\\', Separator).TrimStart(Separator);
+            if (pattern.Length == 0 || pattern.StartsWith('#') || pattern.Split(Separator).Contains(ParentFolder))
             {
                 continue;
             }
-            var full = System.IO.Path.Combine(repo, pattern.TrimEnd('\\'));
+            var full = System.IO.Path.Combine(repo, pattern.TrimEnd(Separator));
             IEnumerable<string> files;
             if (File.Exists(full))
             {
@@ -185,7 +188,7 @@ internal sealed partial class Worktrees(LocalGit git)
             foreach (var file in files)
             {
                 var rel = System.IO.Path.GetRelativePath(repo, file);
-                if (!rel.Split('\\').Contains(GitCommands.DotGit) && seen.Add(rel))
+                if (!rel.Split(Separator).Contains(GitCommands.DotGit) && seen.Add(rel))
                 {
                     yield return rel;
                 }

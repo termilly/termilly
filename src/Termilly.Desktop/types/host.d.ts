@@ -317,6 +317,8 @@ interface AgentSettings {
   tasksInBar: boolean;
   /** Where the task viewer shows a subagent or background task (js/taskviewer.js). */
   taskView: string;
+  /** Where new agents work until their box says otherwise: this folder, or a worktree of their own (js/worksin.js). */
+  workIn: string;
   /** The permission dialog shows a command as written, or as steps (js/compactpreview.js). */
   askView: string;
   /** The view agents in new terminals open in (js/agentview.js). */

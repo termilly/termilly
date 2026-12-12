@@ -535,6 +535,8 @@ internal sealed record AgentSettings
     public bool TasksInBar { get; init; } = true;
     /// <summary>Where the task viewer shows a subagent or background task (js/taskviewer.js).</summary>
     public string TaskView { get; init; } = SettingValues.TaskView.Default;
+    /// <summary>Where new agents work until their box says otherwise: this folder, or a worktree of their own (js/worksin.js).</summary>
+    public string WorkIn { get; init; } = SettingValues.AgentWorkIn.Default;
     /// <summary>The permission dialog shows a command as written, or as steps (js/compactpreview.js).</summary>
     public string AskView { get; init; } = SettingValues.AskView.Default;
 
@@ -573,6 +575,7 @@ internal sealed record AgentSettings
         FontSize = FontSize is { } size ? TerminalSettings.AllowedFontSize(size) : null,
         AskView = SettingChecks.OneOf(AskView, SettingValues.AskView.All, SettingValues.AskView.Default),
         TaskView = SettingChecks.OneOf(TaskView, SettingValues.TaskView.All, SettingValues.TaskView.Default),
+        WorkIn = SettingChecks.OneOf(WorkIn, SettingValues.AgentWorkIn.All, SettingValues.AgentWorkIn.Default),
         Limit = SettingChecks.OneOf(Limit, SettingValues.AgentLimit.All, SettingValues.AgentLimit.Default),
         // The old "This workspace" choice is gone: it shows everywhere now.
         Line = SettingChecks.OneOf(Line, SettingValues.AgentLine.All, SettingValues.AgentLine.Default),

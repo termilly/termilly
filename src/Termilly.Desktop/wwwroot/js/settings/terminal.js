@@ -15,7 +15,7 @@ import { SETTING_VALUES } from '../constants.js';
 import { targetOf } from '../dom.js';
 
 /** The choices of the settings used here (C#'s SettingValues). */
-const { hiddenScrollback, costDisplay, agentLine, askView, taskView, agentLimit, prodPaste, logFormat, linkClick, clipLimit, newTerminals } = SETTING_VALUES;
+const { hiddenScrollback, costDisplay, agentLine, askView, taskView, agentWorkIn, agentLimit, prodPaste, logFormat, linkClick, clipLimit, newTerminals } = SETTING_VALUES;
 
 /** Clipboard's rows: keeping copies, from other apps too, after a restart, how many. */
 const clipRows = () => row('Keep copies', 'Paste them again from the Clipboard panel (Ctrl+Shift+X).', toggle('clips.enabled'), { keywords: 'clipboard history copy paste' })
@@ -82,6 +82,8 @@ const agentRows = () => row('Agent integration', 'Claude Code and Codex report w
     seg('agents.line', [[agentLine.on, 'On'], [agentLine.off, OFF_LABEL]]), { keywords: 'agent claude activity status line sidebar' })
   + row('Context aware terminal naming', 'Its agent names the first prompt in up to five words, until you name one.',
     toggle('agents.nameByTask'), { keywords: 'agent claude codex terminal name title task rename automatic context aware' })
+  + row('New agents work in', 'A worktree is made at the first prompt. The chat box can change it.',
+    seg('agents.workIn', [[agentWorkIn.folder, 'This folder'], [agentWorkIn.worktree, 'Their own worktree']]), { keywords: 'agent claude codex worktree branch folder parallel start new own' })
   + row('Show a command as', 'Steps reads a chain out step by step. Also on the dialog’s switch.',
     seg('agents.askView', [[askView.command, 'Command'], [askView.steps, 'Steps']]), { keywords: 'agent claude permission ask command steps dialog preview' })
   + row('Live agents', 'Above this many, idle agents in other workspaces sleep.',

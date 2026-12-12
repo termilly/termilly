@@ -36,6 +36,8 @@ import { wireInput } from './compactinput.js';
 import { COMPOSER_HTML, INPUT, SEND_BUTTON, showSendOrStop, stopsShown, takesKeyboardOnShow } from './compactcomposer.js';
 import { wireTools } from './compacttools.js';
 import { wireMode, showMode } from './compactmode.js';
+import { showToast } from './toasts.js';
+import { wireWorksIn, showWorksIn, startsInWorktree, sendToWorktree, isMoving } from './worksin.js';
 import { workersHtml, wireWorkers } from './workercards.js';
 import { cardKey } from './compactcardkeys.js';
 import { wireTypedAnswer, focusTyped, typedDraft, keepTypedDraft } from './compactanswer.js';
@@ -544,6 +546,7 @@ function build(tab) {
   });
   wireTools(tab, el);
   wireMode(tab, el, data => passKey(tab, data));
+  wireWorksIn(tab, el, () => showWorksIn(tab, el, hasPrompt(tab)));
   wireWorkers(el);
   wireTypedAnswer(el, (key, text, menu) => answerTyped(tab, key, text, menu));
   wireCtrl(el);
@@ -738,6 +741,9 @@ function noteStarted(tab) {
  */
 const canSend = tab => !tab.exited && !!runningAgent(tab) && atPrompt(tab) && !waitsForAnswer(tab);
 
+/** Whether the terminal's session has a prompt already: anything in its feed. @param {Tab} tab */
+const hasPrompt = tab => compactOf(tab).lines.length > 0;
+
 /**
  * Sends the prompt box's text to the agent. One prompt at a time per terminal: a second one sent while the first
  * waits for its Enter would run into it.
@@ -748,10 +754,30 @@ function submit(tab, input) {
   const text = input.value.trim();
   const c = compactOf(tab);
   // Pictures alone can be sent too.
-  if ((!text && !(c.el && shownPictures(c.el).length)) || !canSend(tab) || (c.el && removingPicture(c.el))) return;
+  if ((!text && !(c.el && shownPictures(c.el).length)) || !canSend(tab) || (c.el && removingPicture(c.el)) || isMoving(tab)) return;
+  if (startsInWorktree(tab, hasPrompt(tab))) return void submitToWorktree(tab, input, text);
   input.value = '';
   if (c.el) fitInput(input, find(c.el, FEED));
   c.sending = c.sending.then(() => typePrompt(tab, text));
+}
+
+/**
+ * A first prompt for a worktree of its own (js/worksin.js) goes there, with the agent; when the worktree can't be made
+ * the prompt is back in the box. Pictures are in this terminal's agent already and can't follow: the words go first.
+ * @param {Tab} tab
+ * @param {HTMLTextAreaElement} input
+ * @param {string} text
+ */
+async function submitToWorktree(tab, input, text) {
+  const c = compactOf(tab);
+  if (!text || (c.el && shownPictures(c.el).length)) {
+    showToast({ text: 'Pictures can’t go with the first prompt into a new worktree. Send the words first, then the pictures.' }, input.ownerDocument);
+    return;
+  }
+  input.value = '';
+  if (c.el) fitInput(input, find(c.el, FEED));
+  const sent = await sendToWorktree(tab, text, typePrompt);
+  if (!sent && !input.value) input.value = text;
 }
 
 /**
@@ -1392,6 +1418,7 @@ function updateComposer(tab, el) {
   input.readOnly = waiting || starting || !!tab.exited;
   showPictures(el, isCompact(tab) ? picturesOf(pictureLine(tab) ?? '') : []);
   showMode(tab, el);
+  showWorksIn(tab, el, hasPrompt(tab));
   showSendOrStopFollowing(tab, el);
 }
 

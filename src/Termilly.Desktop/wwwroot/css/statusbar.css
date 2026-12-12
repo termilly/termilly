@@ -223,6 +223,12 @@ button.sb-item:hover, button.sb-item.open { background: var(--hover); color: var
 .cv-tool-btn:hover { background: var(--hover); color: var(--text); }
 .cv-tool-btn svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1; }
 .cv-tool-btn[hidden] { display: none; }
+/* Where the agent works (js/worksin.js): its icon and a few words; with a worktree picked or in use, in the accent. */
+.cv-where { display: flex; gap: 5px; font-family: var(--ui-font, inherit); width: auto; max-width: 220px; padding: 0 7px; font-size: var(--detail-size); white-space: nowrap; }
+.cv-where[data-place="worktree"] { color: var(--accent); }
+.cv-where:disabled { cursor: default; }
+.cv-where:disabled:hover { background: none; color: var(--accent); }
+.cv-where-text { overflow: hidden; text-overflow: ellipsis; }
 /* Claude Code's permission mode (js/compactmode.js): Full access warns, on the button and in its menu. */
 .cv-mode[data-mode="bypassPermissions"], .cv-mode[data-mode="bypassPermissions"]:hover,
 .cv-mode-menu .menu-row:last-child:not(:disabled), .cv-mode-menu .menu-row:last-child:not(:disabled) .menu-icon { color: var(--attention); }

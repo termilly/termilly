@@ -53,4 +53,13 @@ internal static partial class SettingValues
         public const string Default = Dot;
         public static readonly IReadOnlyList<string> All = [Dot, Blink, Orbit];
     }
+
+    /// <summary>Where a new agent works: in the folder its terminal opened in, or in a git worktree of its own, made at its first prompt (js/worksin.js).</summary>
+    public static class AgentWorkIn
+    {
+        public const string Folder = "folder";
+        public const string Worktree = "worktree";
+        public const string Default = Folder;
+        public static readonly IReadOnlyList<string> All = [Folder, Worktree];
+    }
 }

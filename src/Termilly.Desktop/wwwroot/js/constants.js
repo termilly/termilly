@@ -1034,6 +1034,12 @@ export const SETTING_VALUES = Object.freeze({
     default: 'dot',
     all: Object.freeze(['dot', 'blink', 'orbit']),
   }),
+  agentWorkIn: Object.freeze({
+    folder: 'folder',
+    worktree: 'worktree',
+    default: 'folder',
+    all: Object.freeze(['folder', 'worktree']),
+  }),
   logoColors: Object.freeze({
     original: 'original',
     accent: 'accent',

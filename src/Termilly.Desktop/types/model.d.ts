@@ -324,6 +324,8 @@ interface Tab {
   taskNames?: TaskName[];
   /** It isn't named by its task, whatever Settings say (js/taskname.js); kept across restarts. */
   taskNameOff?: boolean;
+  /** Where its new agent will work, picked beside its box: this folder or a worktree of its own (js/worksin.js). */
+  worksIn?: string;
   /** Set aside (js/panes.js setAsideTab): out of the layout, listed under its workspace until brought back; when. */
   setAside?: number;
   /** Its compact view's lines and elements (js/compact.js). */

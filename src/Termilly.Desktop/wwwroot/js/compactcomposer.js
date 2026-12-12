@@ -33,6 +33,7 @@ export const COMPOSER_HTML = `
     <span class="cv-gap"></span>
     <span class="cv-tools">
       <button class="cv-tool-btn cv-mode" data-cv-tool="mode" hidden></button>
+      <button class="cv-tool-btn cv-where" data-cv-tool="where" hidden></button>
       <button class="cv-tool-btn cv-key" data-cv-tool="command" title="${COMMANDS_TITLE}">${BOX_KEY.command}</button>
       <button class="cv-tool-btn cv-key" data-cv-tool="file" title="${FILES_TITLE}">${BOX_KEY.file}</button>
       <button class="cv-tool-btn" data-cv-tool="prompts" title="${PROMPTS_TITLE}">${ICONS.snippet}</button>

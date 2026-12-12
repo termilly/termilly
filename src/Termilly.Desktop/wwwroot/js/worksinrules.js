@@ -1,0 +1,55 @@
+// @ts-check
+// Where a new agent works, as rules (js/worksin.js draws the choice and acts on it): in the folder its terminal
+// opened in, or in a git worktree of its own, made when its first prompt is sent and named after that prompt. When
+// the box offers the choice, what a terminal starts as, and the branch. No DOM.
+
+import { SETTING_VALUES } from './constants.js';
+
+/** The two places (C#'s SettingValues.AgentWorkIn). */
+export const WORKS_IN = Object.freeze({ folder: SETTING_VALUES.agentWorkIn.folder, worktree: SETTING_VALUES.agentWorkIn.worktree });
+
+/** What the choice calls them, and says under each. */
+export const WORKS_IN_LABEL = Object.freeze({ [WORKS_IN.folder]: 'This folder', [WORKS_IN.worktree]: 'Its own worktree' });
+export const WORKS_IN_DETAIL = Object.freeze({ [WORKS_IN.folder]: 'Beside your own changes', [WORKS_IN.worktree]: 'A new branch in a folder of its own' });
+
+/** What every such branch starts with, the words of a prompt it takes, and its words' length at most. */
+const BRANCH_START = 'agent/';
+const BRANCH_WORDS = 5;
+const BRANCH_LENGTH = 40;
+/** A prompt with no letters to name a branch by. */
+const NO_WORDS = 'task';
+/** How many names are tried when one is taken (fix-login, fix-login-2, ...). */
+export const MOST_TRIES = 5;
+
+/**
+ * Whether an agent's box offers the choice: it just started (no prompt yet) in a repository's folder on this
+ * computer, and nothing placed it already (a worktree, a team run, the agent that started it as a worker).
+ * @param {{ agent: string | null, remote: boolean, team: boolean, worker: boolean, inWorktree: boolean, inRepo: boolean,
+ *   prompted: boolean }} at
+ */
+export const offered = at => !!at.agent && !at.remote && !at.team && !at.worker && !at.inWorktree && at.inRepo && !at.prompted;
+
+/**
+ * Where a terminal's agent works: what its box picked, else what Settings say.
+ * @param {string | null | undefined} picked
+ * @param {string | null | undefined} setting
+ */
+export function worksIn(picked, setting) {
+  const known = (/** @type {string | null | undefined} */ value) => (value === WORKS_IN.folder || value === WORKS_IN.worktree ? value : null);
+  return known(picked) ?? known(setting) ?? WORKS_IN.folder;
+}
+
+/**
+ * The branch a first prompt names: its first line's first words, in plain letters.
+ * @param {string} prompt
+ */
+export function branchOf(prompt) {
+  const line = prompt.trim().split(/\r?\n/)[0] ?? '';
+  // Letters with marks lose them (š is s), the rest that isn't a letter or a digit parts words.
+  const words = line.normalize('NFD').replace(/\p{M}+/gu, '').toLowerCase().split(/[^a-z0-9]+/).filter(Boolean).slice(0, BRANCH_WORDS);
+  while (words.length > 1 && words.join('-').length > BRANCH_LENGTH) words.pop();
+  return `${BRANCH_START}${words.join('-').slice(0, BRANCH_LENGTH) || NO_WORDS}`;
+}
+
+/** A taken branch's next name. @param {string} branch @param {number} n from 2 */
+export const numbered = (branch, n) => `${branch}-${n}`;
