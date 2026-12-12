@@ -14,6 +14,7 @@ import {
 } from './store.js';
 import { ICONS, tabBadgeHtml, activityHtml } from './ui.js';
 import { openTerminal, disposeTerminal, bufferLines, scheduleFit, prepareStart, holdBack, isHeld } from './terminals.js';
+import { savedWhenClosed } from './agentoutput.js';
 import { wake, restAside } from './hibernate.js';
 import { byId, find, targetOf, WORKSPACE_ID, CANVAS_2D, dragPointer, onMiddleClick, opensMenu, keepingSelectionIn, fullNameWhenCut } from './dom.js';
 import { ENV_CLASS, ENV_COLOR } from './environments.js';
@@ -397,7 +398,8 @@ function shownIn(node) {
 function recordHistory(tab) {
   const ws = wsById(tab.wsId);
   const keepsOutput = !tab.noHistory && !!state.settings.session.saveOutput;
-  const lines = keepsOutput ? bufferLines(tab) : [];
+  // An agent's screen isn't saved (js/agentoutput.js); what its shell showed before it started is, as earlier output.
+  const lines = keepsOutput && savedWhenClosed(tab) ? bufferLines(tab) : [];
   // Its earlier output (js/earlier.js) stays with the entry; when output isn't kept, it goes.
   if (!keepsOutput) send(PAGE.earlierDelete, { id: tab.id });
   send(PAGE.historyAdd, {

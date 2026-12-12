@@ -16,6 +16,7 @@ import { resumableKind } from './agentkinds.js';
 import { AGENT_KIND, SETTING_VALUES, SNAPSHOT_FIELD } from './constants.js';
 import { showClosing, painted } from './closing.js';
 import { resumeCommand, attachFor } from './resume.js';
+import { savedInSnapshot } from './agentoutput.js';
 
 /** The choices of the settings used here (C#'s SettingValues). */
 const { restoreSession } = SETTING_VALUES;
@@ -72,7 +73,8 @@ function snapshot() {
     if ((!tab.view?.term && !waiting) || tab.noHistory) continue;
     // A session still waiting to resume (its shell hasn't shown a prompt yet) is kept for the next start too.
     const session = tab.agent?.session ?? tab.hibernated?.session ?? tab.start?.resumeSession;
-    const lines = waiting ? waiting.lines : bufferLines(tab); // the whole scrollback: it all comes back
+    // The whole scrollback: it all comes back. Not Claude Code's, which draws its session again (js/agentoutput.js).
+    const lines = waiting ? waiting.lines : savedInSnapshot(tab) ? bufferLines(tab) : [];
     const agentSession = session && SESSION_ID.test(session) ? session : null;
     const agentFolder = tab.agent?.folder ?? tab.hibernated?.folder ?? tab.start?.resumeFolder ?? null;
     // The agent of the session kept, from the same place as the session.
