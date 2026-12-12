@@ -214,12 +214,18 @@ internal static partial class ToPage
     }
 
     /// <summary>
-    /// Claude Code's own context figures for this terminal's session, and its model and effort (EffortLevels); the page prefers them to the
+    /// Claude Code's own context figures for this terminal's session, and its model; the page prefers them to the
     /// transcript's, and on a server they're all there is.
     /// </summary>
-    internal sealed record ContextReport(string Id, string? Session, double Used, long Size, long? Tokens, string? Model = null, string? Effort = null) : IHostMessage
+    internal sealed record ContextReport(string Id, string? Session, double Used, long Size, long? Tokens, string? Model = null) : IHostMessage
     {
         public static string Type => "claude:context";
+    }
+
+    /// <summary>The effort level Claude Code's status line says this terminal's session runs at (EffortLevels).</summary>
+    internal sealed record EffortReport(string Id, string? Session, string Effort) : IHostMessage
+    {
+        public static string Type => "claude:effort";
     }
 
     /// <summary>The line to type on a server, and the installer it then reads (js/remotehost.js).</summary>

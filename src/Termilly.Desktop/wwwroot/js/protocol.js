@@ -278,6 +278,7 @@ export const HOST = Object.freeze({
   claudeAccount: 'claude:account',
   claudeContext: 'claude:context',
   claudeCost: 'claude:cost',
+  claudeEffort: 'claude:effort',
   claudeLimits: 'claude:limits',
   claudePlan: 'claude:plan',
   claudeUsage: 'claude:usage',
@@ -715,8 +716,9 @@ export const HOST = Object.freeze({
 /** @typedef {{ id: string, files: any }} Host_changesList */
 /** @typedef {{ requestId: string|null, path: string|null, line: number|null, error: string|null, folder?: boolean }} Host_changesResolved */
 /** @typedef {{ id: string, session: string|null, org: string|null, billing: string|null, plan: string|null, machine: string|null }} Host_claudeAccount */
-/** @typedef {{ id: string, session: string|null, used: number, size: number, tokens: number|null, model?: string|null, effort?: string|null }} Host_claudeContext */
+/** @typedef {{ id: string, session: string|null, used: number, size: number, tokens: number|null, model?: string|null }} Host_claudeContext */
 /** @typedef {{ id: string, session: string|null, usd: number, durationMs: number|null }} Host_claudeCost */
+/** @typedef {{ id: string, session: string|null, effort: string }} Host_claudeEffort */
 /** @typedef {{ id: string|null, session: string|null, fiveHour: any|null, sevenDay: any|null }} Host_claudeLimits */
 /** @typedef {{ subscription: string|null, authMethod: string|null, org?: string|null, billing?: string|null }} Host_claudePlan */
 /** @typedef {{ id: string, usage: any }} Host_claudeUsage */
@@ -1167,6 +1169,7 @@ export const HOST = Object.freeze({
  *   'claude:account': Host_claudeAccount,
  *   'claude:context': Host_claudeContext,
  *   'claude:cost': Host_claudeCost,
+ *   'claude:effort': Host_claudeEffort,
  *   'claude:limits': Host_claudeLimits,
  *   'claude:plan': Host_claudePlan,
  *   'claude:usage': Host_claudeUsage,

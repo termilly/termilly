@@ -15,6 +15,7 @@
 .effort-stop.on { background: var(--accent); }
 .effort-knob { position: absolute; top: 1px; width: 14px; height: 14px; margin-left: -7px; border-radius: 50%; border: 2px solid var(--accent); background: var(--surface); box-sizing: border-box; }
 .effort-slider:focus-visible .effort-knob { box-shadow: 0 0 0 3px var(--accent-fill); }
+.effort-slider:focus-visible .effort-rail { background: var(--accent-fill); }
 .effort-labels { position: relative; height: 16px; margin-top: 2px; color: var(--faint); font-size: 11px; }
 .effort-label { position: absolute; transform: translateX(-50%); white-space: nowrap; }
 .effort-label:first-child { transform: none; }

@@ -47,7 +47,8 @@ before(async () => {
     const tab = [...state.tabs.values()][0];
     tab.agent = { state: AGENT_STATE.idle, source: AGENT_SOURCE.hooks, kind: AGENT_KIND.claude, session: 's1' };
     agentChanged(tab);
-    t.fromHost('claude:context', { id: tab.id, session: 's1', used: 12, size: 200000, tokens: 24000, model: 'claude-opus-5-5', effort: 'high' });
+    t.fromHost('claude:context', { id: tab.id, session: 's1', used: 12, size: 200000, tokens: 24000, model: 'claude-opus-5-5' });
+    t.fromHost('claude:effort', { id: tab.id, session: 's1', effort: 'high' });
   });
 });
 

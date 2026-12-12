@@ -50,7 +50,7 @@ const FULL_PERCENT = 90;
 /**
  * Claude's figures for a terminal (tab.claude): from the transcript, and from the status line (with its model and its
  * effort level, Shared/EffortLevels.cs).
- * @typedef {{ usage: ClaudeUsage | null, context: ClaudeContext | null, model?: string | null, effort?: string | null }} ClaudeFigures
+ * @typedef {{ usage: ClaudeUsage | null, context: ClaudeContext | null, model?: string | null, effort?: { level: string, session: string | null } | null }} ClaudeFigures
  */
 
 /**
@@ -101,10 +101,17 @@ onHost(HOST.claudeContext, m => {
   if (!tab) return;
   claudeOf(tab).context = { session: m.session ?? null, used: m.used, size: m.size, tokens: m.tokens ?? null };
   if (m.model) claudeOf(tab).model = m.model;
-  if (m.effort) claudeOf(tab).effort = m.effort;
   learnWindow(tab);
   emit(EVENTS.claudeUsage, tab);
   if (!pop.hidden && popTab === tab) fillUsage(tab);
+});
+
+// The effort level Claude Code's status line says a terminal's session runs at (the model picker shows it).
+onHost(HOST.claudeEffort, m => {
+  const tab = state.tabs.get(m.id);
+  if (!tab) return;
+  claudeOf(tab).effort = { level: m.effort, session: m.session ?? null };
+  emit(EVENTS.claudeUsage, tab);
 });
 
 // The plan figures age while nobody's replies bring new ones: redraw now and then so "as of" and the dimming follow.

@@ -6,7 +6,7 @@
 
 import { PAGE } from './protocol.js';
 import { send } from './host.js';
-import { emit, EVENTS } from './store.js';
+import { emit, EVENTS, runningAgent } from './store.js';
 import { showMenu, SIDE, CHEVRON } from './popups.js';
 import { usageOf } from './claudeusage.js';
 import { freshCodexModels, codexStartModel } from './codexmodels.js';
@@ -25,15 +25,23 @@ const EFFORT_COMMAND = '/effort';
 const MAKER = Object.freeze({ [AGENT_KIND.claude]: 'Anthropic', [AGENT_KIND.codex]: 'OpenAI' });
 /** The row that unfolds Claude Code's older models, and the heading over them once unfolded. */
 export const OLDER_MODELS = 'Older models';
-/** The picker's class (css/menus.css: narrow). */
+/** The picker's class (css/modelpicker.css: narrow). */
 const PICKER_CLASS = 'model-picker';
+/** The status bar's model item, the picker's anchor (js/statusbar.js). */
+const MODEL_ITEM = '[data-sb="model"]';
+/** The role of a part of the menu that isn't one of its items. */
+const PRESENTATION = 'presentation';
+/** How long a picked effort shows while the status line keeps saying the old one: Claude Code didn't take it. */
+const PICK_KEPT_MS = 15_000;
+/** What the picker's rows and slider say while the agent works. @param {string} kind */
+const busyTitle = kind => `${agentKind(kind).short} is working. The model changes between turns.`;
 
 /**
  * The model the session runs now (its id, "claude-opus-5-5" or "gpt-6.1-sol"), as its last reply said, else as its
  * status line said (on a server or in WSL there's no transcript; the status bar names the same one).
  * @param {Tab} tab
  */
-const currentModel = tab => usageOf(tab)?.model ?? tab.claude?.model ?? '';
+const currentModel = tab => usageOf(tab)?.model ?? (runningAgent(tab) === AGENT_KIND.claude ? tab.claude?.model : null) ?? '';
 
 /** The model an agent's new session starts with, where it says so (Codex). @type {Readonly<Record<string, () => string | null | undefined>>} */
 const START_MODEL = Object.freeze({ [AGENT_KIND.codex]: codexStartModel });
@@ -66,13 +74,17 @@ export function pickedModel(tab) {
 
 /**
  * The effort level just picked in a terminal, and the one its status line said then: until it says another, the
- * status bar and the slider show the pick.
- * @type {Map<string, { level: string, from: string | null }>}
+ * status bar and the slider show the pick. If the
+ * status line goes on saying the old one past PICK_KEPT_MS, Claude Code didn't take it, and the pick is dropped.
+ * @type {Map<string, { level: string, from: string | null, at: number }>}
  */
 const pickedEffort = new Map();
 
-/** The effort its Claude Code's status line last said. @param {Tab} tab */
-const reportedEffort = tab => tab.claude?.effort ?? null;
+/** The effort its Claude Code's status line last said, for the session it runs now. @param {Tab} tab */
+const reportedEffort = tab => {
+  const said = tab.claude?.effort;
+  return said && (!said.session || !tab.agent?.session || said.session === tab.agent.session) ? said.level : null;
+};
 
 /**
  * The effort a terminal's Claude Code runs at: the one just picked, else the one its status line said; null before either.
@@ -80,9 +92,16 @@ const reportedEffort = tab => tab.claude?.effort ?? null;
  */
 export function shownEffort(tab) {
   const pick = pickedEffort.get(tab.id);
-  if (pick && reportedEffort(tab) !== pick.from) pickedEffort.delete(tab.id);
+  if (pick && (reportedEffort(tab) !== pick.from || Date.now() - pick.at > PICK_KEPT_MS)) pickedEffort.delete(tab.id);
   return pickedEffort.get(tab.id)?.level ?? reportedEffort(tab);
 }
+
+/**
+ * Efforts being typed into a terminal: while one is on its way, the last one picked meanwhile waits and is typed after
+ * it (two commands typed at once would run together on one line).
+ * @type {Map<string, { next: string | null }>}
+ */
+const typingEffort = new Map();
 
 /**
  * Types an agent's command into the terminal, then Enter once the agent has taken it in.
@@ -113,9 +132,24 @@ async function typeModel(tab, model, name) {
  * @param {string} level
  */
 async function typeEffort(tab, level) {
-  pickedEffort.set(tab.id, { level, from: reportedEffort(tab) });
+  pickedEffort.set(tab.id, { level, from: reportedEffort(tab), at: Date.now() });
   emit(EVENTS.claudeUsage, tab);
-  await typeCommand(tab, `${EFFORT_COMMAND} ${level}`);
+  const typing = typingEffort.get(tab.id);
+  if (typing) {
+    typing.next = level;
+    return;
+  }
+  const queue = { next: /** @type {string | null} */ (level) };
+  typingEffort.set(tab.id, queue);
+  try {
+    while (queue.next) {
+      const now = queue.next;
+      queue.next = null;
+      await typeCommand(tab, `${EFFORT_COMMAND} ${now}`);
+    }
+  } finally {
+    typingEffort.delete(tab.id);
+  }
 }
 
 /**
@@ -142,23 +176,26 @@ export function claudeModelItems(model, state, older, pick, unfold) {
 }
 
 /**
- * The effort slider under Claude Code's models: picking a level types it and moves the slider at once.
+ * The effort slider under Claude Code's models: picking a level types it and moves the slider at once. Whether the
+ * agent works is asked at each pick and each time the pointer comes over it, not only when the picker opened.
  * @param {Tab} tab
- * @param {{ disabled: boolean, title: string }} state
  */
-function effortFooter(tab, state) {
+function effortFooter(tab) {
   const footer = document.createElement('div');
   footer.className = 'menu-footer';
-  const draw = () => {
+  footer.setAttribute('role', PRESENTATION); // not one of the menu's items: the slider inside says what it is
+  const draw = (focus = false) => {
     const current = shownEffort(tab);
-    footer.innerHTML = effortSliderHtml({ levels: CLAUDE_EFFORTS, current, ...state });
+    const busy = isAgentWorking(tab);
+    footer.innerHTML = effortSliderHtml({ levels: CLAUDE_EFFORTS, current, disabled: busy, title: busy ? busyTitle(AGENT_KIND.claude) : '' });
     const slider = /** @type {HTMLElement} */ (footer.querySelector(EFFORT_SLIDER));
     wireEffortSlider(slider, { levels: CLAUDE_EFFORTS, current, onPick: level => {
-      void typeEffort(tab, level);
-      draw();
-      /** @type {HTMLElement} */ (footer.querySelector(EFFORT_SLIDER)).focus(); // the new slider keeps the keys
+      if (!isAgentWorking(tab)) void typeEffort(tab, level);
+      draw(true);
     } });
+    if (focus) slider.focus(); // the new slider keeps the keys
   };
+  footer.addEventListener('mouseenter', () => draw(footer.contains(footer.ownerDocument.activeElement)));
   draw();
   return footer;
 }
@@ -194,8 +231,12 @@ function codexItems(tab, state, models) {
  */
 function claudePicker({ tab, anchor, older }, state) {
   const model = tickedModel(tab, AGENT_KIND.claude);
-  const unfold = () => setTimeout(() => void openModelPicker(tab, anchor, AGENT_KIND.claude, { older: true }));
-  return { items: claudeModelItems(model, state, older, (alias, label) => typeModel(tab, alias, label), unfold), footer: effortFooter(tab, state) };
+  // The status bar may have drawn its item again meanwhile: the picker opens over the one there now.
+  const unfold = () => setTimeout(() => {
+    const now = anchor.isConnected ? anchor : /** @type {HTMLElement | null} */ (tab.view?.status?.querySelector(MODEL_ITEM) ?? null);
+    if (now) void openModelPicker(tab, now, AGENT_KIND.claude, { older: true });
+  });
+  return { items: claudeModelItems(model, state, older, (alias, label) => typeModel(tab, alias, label), unfold), footer: effortFooter(tab) };
 }
 
 /**
@@ -225,7 +266,8 @@ export async function openModelPicker(tab, anchor, kind, { older = false } = {})
   const parts = await MODELS_OF[kind]?.({ tab, anchor, older });
   if (!parts || !anchor.isConnected) return;
   const busy = isAgentWorking(tab);
-  const state = { disabled: busy, title: busy ? `${agentKind(kind).short} is working. The model changes between turns.` : '' };
-  const { items, footer } = parts(state);
-  showMenu(items, anchor, { side: SIDE.above, className: PICKER_CLASS, footer });
+  const { items, footer } = parts({ disabled: busy, title: busy ? busyTitle(kind) : '' });
+  const menu = showMenu(items, anchor, { side: SIDE.above, className: PICKER_CLASS, footer });
+  // Unfolded, the keys start at the first older model.
+  if (older) /** @type {HTMLElement | null} */ (Array.from(menu.querySelectorAll('.menu-group')).at(-1)?.nextElementSibling ?? null)?.focus();
 }

@@ -29,7 +29,7 @@ export function effortSliderHtml({ levels, current, disabled, title = '' }) {
     ? `<span class="effort-label${i === now ? ' current' : ''}" style="left:${at(i, levels.length)}">${escapeHtml(named(level))}</span>`
     : '')).join('');
   return `<div class="effort-slider" role="slider" tabindex="0" aria-label="Effort" aria-valuemin="0" aria-valuemax="${levels.length - 1}"`
-    + ` aria-valuenow="${Math.max(now, 0)}" aria-valuetext="${escapeHtml(current ? named(current) : '')}"`
+    + `${now >= 0 ? ` aria-valuenow="${now}" aria-valuetext="${escapeHtml(named(levels[now]))}"` : ''}`
     + `${disabled ? ` ${DISABLED_ATTR}="true"` : ''}${title ? ` title="${escapeHtml(title)}"` : ''}>`
     + `<div class="effort-top"><b>Effort</b><span class="effort-value">${escapeHtml(current ? named(current) : '')}</span></div>`
     + `<div class="effort-track"><span class="effort-rail"></span>`

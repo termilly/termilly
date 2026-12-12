@@ -24,6 +24,7 @@ test('before the agent says its effort, the slider shows no level picked', () =>
   const html = effortSliderHtml({ levels: LEVELS, current: null, disabled: false });
   assert.match(html, /<span class="effort-value"><\/span>/);
   assert.doesNotMatch(html, /effort-knob/);
+  assert.doesNotMatch(html, /aria-valuenow/);
   assert.deepEqual([...html.matchAll(/<span class="effort-label[^"]*"[^>]*>([^<]+)</g)].map(m => m[1]), ['Low', 'Max']);
 });
 
