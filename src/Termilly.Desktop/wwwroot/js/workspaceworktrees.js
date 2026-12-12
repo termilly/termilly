@@ -1,0 +1,79 @@
+// @ts-check
+// A workspace's say on worktrees (rules: js/worksinrules.js): whether its new agents each get a worktree of their own
+// (js/worktreeopen.js makes it as the terminal opens) and the branch those start from. Set in New workspace, changed
+// from the workspace's menu; a mark on its row in the list says it is on. Offered for a workspace whose folder is a
+// repository on this computer.
+
+import { PAGE } from './protocol.js';
+import { request } from './host.js';
+import { persist, emit, EVENTS } from './store.js';
+import { ICONS, escapeHtml } from './ui.js';
+import { showMenu } from './popups.js';
+import { showToast } from './toasts.js';
+import { repoOf } from './gitstatus.js';
+import { WORKS_IN, WORKSPACE_WORKS_IN_LABEL, worksIn } from './worksinrules.js';
+import { CHECKED_OUT, SOURCE, startChoices } from './newworkspacerules.js';
+
+const WORK_IN_LABEL = 'Agents work in';
+const FROM_LABEL = 'Worktrees start from';
+/** What the menu's row says of a workspace that names no branch. */
+const FOLLOWS = 'The branch checked out';
+
+/** Whether a workspace's new agents each get a worktree. @param {Workspace} ws */
+export const worktreesOn = ws => worksIn(null, ws.agentsWorkIn) === WORKS_IN.worktree;
+
+/** Whether the choice is a workspace's to make: its folder is a repository here, and it isn't a team run's or another computer's. @param {Workspace} ws */
+const offered = ws => !!ws.cwd && !!repoOf(ws.cwd) && !ws.team && !ws.remote && !ws.tmux;
+
+/**
+ * The mark on a workspace's row, before its To do count: its agents get a worktree each. It only tells.
+ * @param {Workspace} ws
+ */
+export function workspaceWorktreeMarkHtml(ws) {
+  if (!worktreesOn(ws) || !offered(ws)) return '';
+  return `<span class="wt-mark ws-wt" title="${escapeHtml(`New agents here get a worktree of their own, from ${ws.worktreesFrom || FOLLOWS.toLowerCase()}`)}">${ICONS.git}</span>`;
+}
+
+/**
+ * @param {Workspace} ws
+ * @param {Partial<Pick<Workspace, 'agentsWorkIn' | 'worktreesFrom'>>} change
+ */
+function set(ws, change) {
+  Object.assign(ws, change);
+  persist();
+  emit(EVENTS.workspaces);
+}
+
+/**
+ * Asks which branch a workspace's worktrees start from: the one checked out, or one of the repository's.
+ * @param {Workspace} ws
+ * @param {import('./popups.js').Anchor} at
+ */
+async function pickStart(ws, at) {
+  const found = await request(PAGE.repoFolder, { folder: ws.cwd });
+  if (!found.ok || !found.isRepo) return void showToast({ text: 'The workspace’s folder is not a git repository.' });
+  const now = ws.worktreesFrom || CHECKED_OUT;
+  showMenu([{ label: FROM_LABEL, heading: true }, ...startChoices({ source: SOURCE.folder, current: found.current, branches: found.branches }).map(([value, label]) => ({
+    label, picked: value === now, action: () => set(ws, { worktreesFrom: value || null }),
+  }))], at);
+}
+
+/**
+ * The two rows of a workspace's menu; none where the choice isn't offered.
+ * @param {Workspace} ws
+ * @param {import('./popups.js').Anchor} at where the menu opened: the branches open there
+ * @returns {import('./popups.js').MenuEntry[]}
+ */
+export function worktreeMenuItems(ws, at) {
+  if (!offered(ws)) return [];
+  const now = worksIn(null, ws.agentsWorkIn);
+  return [
+    {
+      label: WORK_IN_LABEL, icon: ICONS.git,
+      submenu: () => [WORKS_IN.folder, WORKS_IN.worktree].map(place => ({
+        label: WORKSPACE_WORKS_IN_LABEL[place], picked: place === now, action: () => set(ws, { agentsWorkIn: place === WORKS_IN.worktree ? place : undefined }),
+      })),
+    },
+    ...(worktreesOn(ws) ? [{ label: FROM_LABEL, hint: escapeHtml(ws.worktreesFrom || FOLLOWS), action: () => pickStart(ws, at) }] : []),
+  ];
+}

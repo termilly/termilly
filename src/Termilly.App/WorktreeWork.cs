@@ -50,10 +50,10 @@ internal sealed class WorktreeWork(LocalGit git)
     /// <summary>numstat's line has three parts: added, removed, and the path (which may hold tabs of its own).</summary>
     private const int NumStatParts = 3;
 
-    /// <summary>What the worktree's branch holds against the branch the repository's folder is on.</summary>
-    public WorkInfo Info(string repo, string path, string branch)
+    /// <summary>What the worktree's branch holds against its base (<see cref="Worktrees.BaseOf"/>).</summary>
+    public WorkInfo Info(string repo, string path, string branch, string? into = null)
     {
-        var into = git.Text(repo, GitCommands.RevParse, GitCommands.Options.AbbrevRef, GitCommands.Head);
+        into = Worktrees.BaseOf(git, repo, into);
         var commits = int.Parse(git.Text(repo, GitCommands.RevList, Count, into + GitCommands.Range + branch), CultureInfo.InvariantCulture);
         var files = git.Text(repo, Diff, NumStat, into + SinceParting + branch).Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(FileOf).ToList();
         var exists = Directory.Exists(path);

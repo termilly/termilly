@@ -89,8 +89,8 @@ before(async () => {
     const { state, wsById, emit, EVENTS, GROUPS } = await t.import('store.js');
     const { updateSettings } = await t.import('preferences.js');
     updateSettings(GROUPS.uiState, { tourSeen: true });
-    updateSettings('agents', { workIn: 'worktree', branchNames: 'alex/{task}', mergeRemovesWorktree: true });
-    /** @type {any} */ (wsById(state.activeId)).cwd = folder;
+    updateSettings('agents', { branchNames: 'alex/{task}', mergeRemovesWorktree: true });
+    Object.assign(/** @type {any} */ (wsById(state.activeId)), { cwd: folder, agentsWorkIn: 'worktree' });
     emit(EVENTS.workspaces);
     const { focusedTab } = await t.import('panes.js');
     (await t.import('terminals.js')).typeAtPrompt(focusedTab(), 'codex');

@@ -7,7 +7,7 @@
 
 import { PAGE } from './protocol.js';
 import { request } from './host.js';
-import { state, wsById, defaultProfile, persist, emit, EVENTS, installedAgents } from './store.js';
+import { state, wsById, defaultProfile, persist, emit, EVENTS, installedAgents, runningAgent } from './store.js';
 import { AGENTS, agentOfCommand } from './agentkinds.js';
 import { escapeHtml, profileOptionsHtml } from './ui.js';
 import { modal, pickFolder, CONFIRM_DIALOG, FORM_DIALOG } from './dialogs.js';
@@ -133,6 +133,13 @@ export function markWorktree(tab, m) {
 }
 
 /**
+ * Whether a terminal's agent is in a worktree made as it opened (js/worktreeopen.js) that no prompt has named yet: its
+ * box still offers the folder.
+ * @param {Tab} tab
+ */
+export const awaitsName = tab => !!tab.worktree?.unnamed && !!runningAgent(tab);
+
+/**
  * The terminals working in a worktree.
  * @param {{ path: string }} worktree
  */
@@ -144,10 +151,24 @@ export const tabsIn = worktree => [...state.tabs.values()].filter(t => t.worktre
  * @param {{ deleteBranch: boolean, force: boolean }} how
  */
 export async function removeWorktree(wt, how) {
-  for (const t of tabsIn(wt)) closeTab(t);
-  await new Promise(r => setTimeout(r, CLOSE_GRACE_MS));
-  return request(PAGE.worktreeRemove, { repo: wt.repo, path: wt.path, branch: wt.branch, ...how });
+  removing.add(wt.path);
+  try {
+    for (const t of tabsIn(wt)) closeTab(t);
+    await new Promise(r => setTimeout(r, CLOSE_GRACE_MS));
+    return await request(PAGE.worktreeRemove, { repo: wt.repo, path: wt.path, branch: wt.branch, ...how });
+  } finally {
+    removing.delete(wt.path);
+  }
 }
+
+/** The worktrees being removed, by folder: closing their terminals is part of it. @type {Set<string>} */
+const removing = new Set();
+
+/**
+ * Whether a worktree is being removed right now, so its terminals closing asks nothing more (js/worktreeclose.js).
+ * @param {{ path: string }} worktree
+ */
+export const isBeingRemoved = worktree => removing.has(worktree.path);
 
 /**
  * Clean up worktree: its state, then closing its terminals and removing it.
@@ -156,7 +177,7 @@ export async function removeWorktree(wt, how) {
 export async function openCleanup(tab) {
   const wt = tab.worktree;
   if (!wt) return;
-  const answer = await request(PAGE.worktreeStatus, wt);
+  const answer = await request(PAGE.worktreeStatus, { repo: wt.repo, path: wt.path, branch: wt.branch, into: wt.base ?? null });
   const status = answer.status;
   const lines = !answer.ok ? [`<p class="dialog-error">${escapeHtml(answer.message)}</p>`] : [
     status.merged

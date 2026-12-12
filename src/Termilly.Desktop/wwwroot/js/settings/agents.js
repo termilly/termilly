@@ -9,7 +9,7 @@ import { SECTION } from './page.js';
 import { SETTING_VALUES } from '../constants.js';
 
 /** The choices of the settings used here (C#'s SettingValues). */
-const { costDisplay, agentLine, askView, taskView, agentWorkIn, agentBranchNames, agentWorktreeLimit, agentLimit } = SETTING_VALUES;
+const { costDisplay, agentLine, askView, taskView, agentBranchNames, agentWorktreeLimit, agentLimit } = SETTING_VALUES;
 
 /** The branch of a merged worktree can only go with it. */
 const MERGE_REMOVES = 'agents.mergeRemovesWorktree';
@@ -31,10 +31,11 @@ const mayRows = () => row('Agents can read other terminals', 'Secrets are redact
   + row('Show a command as', 'Steps reads a chain out step by step. Also on the dialog’s switch.',
     seg('agents.askView', [[askView.command, 'Command'], [askView.steps, 'Steps']]), { keywords: 'agent claude permission ask command steps dialog preview' });
 
-/** The worktree a new agent can work in: whether, its branch's name, how many, and what a merge leaves. */
-const worktreeRows = () => row('New agents work in', 'A worktree is made at the first prompt. The chat box can change it.',
-    seg('agents.workIn', [[agentWorkIn.folder, 'This folder'], [agentWorkIn.worktree, 'Their own worktree']]), { keywords: 'agent claude codex worktree branch folder parallel start new own' })
-  + row('Branch names', '{task} is where the first prompt’s words go.',
+/**
+ * The worktrees agents work in: their branches' names, how many, and what a merge leaves. Whether a workspace's
+ * agents get one each is the workspace's to say (its menu, and New workspace).
+ */
+const worktreeRows = () => row('Branch names', '{task} is where the first prompt’s words go.',
     `<input class="field" data-setting-text="agents.branchNames" value="${escapeHtml(state.settings.agents.branchNames ?? '')}" placeholder="${agentBranchNames.default}" spellcheck="false" aria-label="Branch names">`,
     { keywords: 'agent worktree branch name prefix task' })
   + row('Worktrees at once', 'Past this many, no new worktree is made.',

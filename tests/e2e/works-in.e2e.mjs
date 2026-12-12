@@ -192,16 +192,18 @@ step('an agent in a worktree only names its branch: nothing to pick', async () =
   await app.screenshot('works-in-branch');
 });
 
-step('Settings start new agents in a worktree; a second prompt of the same words gets a branch of its own', async () => {
+step('the workspace starts new agents in a worktree; a second prompt of the same words gets a branch of its own', async () => {
   const count = (await terminals()).length;
   await app.eval(async (t, folder) => {
-    (await t.import('preferences.js')).updateSettings('agents', { workIn: 'worktree' });
+    const { state, wsById, emit, EVENTS } = await t.import('store.js');
+    /** @type {any} */ (wsById(state.activeId)).agentsWorkIn = 'worktree';
+    emit(EVENTS.workspaces);
     (await t.import('panes.js')).newTab({ cwd: folder });
   }, repo.path);
   await until(async () => (await terminals()).length === count + 1, 'another terminal');
   await app.waitFor('.pane.focused .xterm');
   await startCodex();
-  await until(async () => (await where())?.text === 'Its own worktree', 'the setting on the button');
+  await until(async () => (await where())?.text === 'Its own worktree', 'the workspace’s choice on the button');
   // The terminal in use is in the repository itself again: the bar is the workspace's, and beside a worktree the agent names its branch.
   await until(async () => (await place()).line === 'main', 'the branch on the row');
   assert.deepEqual(await place(), { mark: false, line: 'main', title: null, bar: [null, 'main'] });

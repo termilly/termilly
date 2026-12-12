@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-const { WORKS_IN, offered, worksIn, branchOf, numbered, MOST_TRIES, branchStart, atLimit } = await import('../../src/Termilly.Desktop/wwwroot/js/worksinrules.js');
+const { WORKS_IN, offered, worksIn, branchOf, numbered, MOST_TRIES, branchStart, atLimit, placedAtOpen, placeholder, freePlaceholder } = await import('../../src/Termilly.Desktop/wwwroot/js/worksinrules.js');
 
 /** An agent that just started in a repository's folder on this computer. */
 const FRESH = { agent: 'claude', remote: false, team: false, worker: false, inWorktree: false, inRepo: true, prompted: false };
@@ -65,4 +65,21 @@ test('past the limit no new worktree is made; 0 is no limit', () => {
   assert.equal(atLimit(5, 6), false);
   assert.equal(atLimit(6, 6), true);
   assert.equal(atLimit(40, 0), false);
+});
+
+test('a terminal that opens gets a worktree when its workspace says so, it runs an agent here, and nothing placed it', () => {
+  const at = { workspace: WORKS_IN.worktree, agent: 'claude', remote: false, plain: true };
+  assert.equal(placedAtOpen(at), true);
+  assert.equal(placedAtOpen({ ...at, workspace: undefined }), false, 'a workspace that says nothing: this folder');
+  assert.equal(placedAtOpen({ ...at, workspace: WORKS_IN.folder }), false);
+  assert.equal(placedAtOpen({ ...at, agent: null }), false, 'a shell');
+  assert.equal(placedAtOpen({ ...at, remote: true }), false);
+  assert.equal(placedAtOpen({ ...at, plain: false }), false, 'a folder or command of its own');
+});
+
+test('its branch has a placeholder name until the first prompt, the first one free', () => {
+  assert.equal(placeholder(null, 1), 'agent/task-1');
+  assert.equal(placeholder('alex/{task}', 3), 'alex/task-3');
+  assert.equal(freePlaceholder(null, []), 1);
+  assert.equal(freePlaceholder(null, ['agent/task-1', undefined, 'agent/task-2', 'agent/fix']), 3);
 });

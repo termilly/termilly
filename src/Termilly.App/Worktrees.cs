@@ -27,6 +27,7 @@ internal sealed partial class Worktrees(LocalGit git)
     /// <summary>The end git reserves for its lock files: not part of a branch name.</summary>
     private const string LockSuffix = ".lock";
     private const string RemoveWorktree = "remove";
+    private const string MoveBranch = "-m";
     private const string ParentFolder = "..";
     /// <summary>What parts a path here: git and .worktreeinclude write "/", which Windows reads as "\".</summary>
     private static readonly char Separator = System.IO.Path.DirectorySeparatorChar;
@@ -118,7 +119,7 @@ internal sealed partial class Worktrees(LocalGit git)
         var arguments = new List<string> { GitCommands.Worktree, GitCommands.Add, GitCommands.Options.NewBranch, branch, path };
         if (!string.IsNullOrWhiteSpace(start))
         {
-            arguments.Add(git.Text(repo, GitCommands.RevParse, GitCommands.Verify, GitCommands.Options.EndOfOptions, start + "^{commit}"));
+            arguments.Add(git.Text(repo, GitCommands.RevParse, GitCommands.Verify, GitCommands.Options.EndOfOptions, BranchRef(git, repo, start.Trim()) + "^{commit}"));
         }
         git.Text(repo, [.. arguments]);
         var copied = CopyIncluded(repo, path);
@@ -196,10 +197,40 @@ internal sealed partial class Worktrees(LocalGit git)
         }
     }
 
-    /// <summary>The worktree's branch, whether it's merged into the repository's checked-out branch, and uncommitted changes.</summary>
-    public WorktreeStatus Status(string repo, string path, string branch)
+    /// <summary>Gives a worktree's branch another name (its folder keeps the one it has), and says the name git got.</summary>
+    public string Rename(string repo, string branch, string typed)
     {
-        var baseBranch = git.Text(repo, GitCommands.RevParse, GitCommands.Options.AbbrevRef, GitCommands.Head);
+        var name = BranchName(typed);
+        if (name.Length == 0)
+        {
+            throw new IOException("That isn't a usable branch name.");
+        }
+        git.Text(repo, GitCommands.Branch, MoveBranch, GitCommands.Options.EndOfOptions, branch, name);
+        return name;
+    }
+
+    /// <summary>
+    /// The branch a worktree's work is held against: the one named (<paramref name="into"/>, what its workspace starts
+    /// worktrees from), else the one the repository's folder is on.
+    /// </summary>
+    public static string BaseOf(LocalGit git, string repo, string? into) =>
+        string.IsNullOrWhiteSpace(into) ? git.Text(repo, GitCommands.RevParse, GitCommands.Options.AbbrevRef, GitCommands.Head) : BranchRef(git, repo, into.Trim());
+
+    /// <summary>
+    /// A branch as git finds it here: by its name when the repository has it, else the copy of origin's ("origin/develop":
+    /// a fresh clone has only the branch it checked out as its own).
+    /// </summary>
+    public static string BranchRef(LocalGit git, string repo, string branch)
+    {
+        bool Has(string reference) => git.Result(repo, GitCommands.RevParse, GitCommands.Verify, GitCommands.QuietLong, reference).Succeeded;
+        var remote = GitCommands.Origin + "/" + branch;
+        return !Has(GitCommands.Refs.HeadsPrefix + branch) && Has(GitCommands.Refs.RemotesPrefix + remote) ? remote : branch;
+    }
+
+    /// <summary>The worktree's branch, whether it's merged into its base (<see cref="BaseOf"/>), and uncommitted changes.</summary>
+    public WorktreeStatus Status(string repo, string path, string branch, string? into = null)
+    {
+        var baseBranch = BaseOf(git, repo, into);
         var merged = git.Text(repo, GitCommands.Branch, "--merged", baseBranch, "--format=%(refname:short)")
             .Split('\n').Select(l => l.Trim()).Contains(branch);
         if (!Directory.Exists(path))

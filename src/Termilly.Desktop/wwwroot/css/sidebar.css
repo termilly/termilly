@@ -221,6 +221,9 @@ button:is(.mc-row, .mc-ws) { width: 100%; text-align: left; }
 .tab-row .chips > .allow-lock.at-end { margin: 0 1px 0 0; }
 /* A terminal in a worktree: the branch mark at its row's end (js/worktreeplace.js). */
 .wt-mark { display: grid; flex: none; color: var(--faint); }
+/* On a workspace's row: its agents get a worktree each. As near its name as the To do count is. */
+.ws-row > .ws-wt { margin-left: -4px; }
+.ws-row > .ws-wt + .note-mark { margin-left: -2px; }
 .tab-eye svg, .allow-lock svg, .wt-mark svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1; }
 
 /* New output out of sight: grey, so yellow only ever means "needs you". */

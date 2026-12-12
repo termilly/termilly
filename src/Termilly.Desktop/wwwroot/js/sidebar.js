@@ -27,6 +27,7 @@ import { taskRowsHtml } from './taskrows.js';
 import { costOf, costText, costTitle, workspaceCost, dollars, costMode } from './cost.js';
 import { tabProjectHtml, openPort, repoOf } from './gitstatus.js';
 import { worktreeMarkHtml, branchLineHtml } from './worktreeplace.js';
+import { workspaceWorktreeMarkHtml, worktreeMenuItems } from './workspaceworktrees.js';
 import { openNewWorkspace } from './newworkspace.js';
 import { overlayScrollbar } from './overlayscroll.js';
 import { SETTING_VALUES } from './constants.js';
@@ -257,7 +258,7 @@ function workspaceHtml(ws, i) {
       <div class="ws-row${active ? ' active' : ''}${open ? ' open' : ''}${unread ? ' unread' : ''}" data-ws="${escapeHtml(ws.id)}" style="--ws-color:${cssColor(ws.color)}" role="button" tabindex="-1"${i < 9 ? ` title="Ctrl+Alt+${i + 1}"` : ''}>
         <button class="ws-chev" data-collapse="${escapeHtml(ws.id)}" title="${open ? 'Hide tabs' : 'Show tabs'}" tabindex="-1">${CHEVRON}</button>
         <span class="ws-dot" style="background:${cssColor(ws.color)}"></span>
-        <span class="ws-name">${escapeHtml(ws.name)}</span>${isMarked(workspaceList(ws)) ? markHtml('data-note-ws', ws.id, workspaceHover(ws), ws.tasks) : ''}
+        <span class="ws-name">${escapeHtml(ws.name)}</span>${workspaceWorktreeMarkHtml(ws)}${isMarked(workspaceList(ws)) ? markHtml('data-note-ws', ws.id, workspaceHover(ws), ws.tasks) : ''}
         <span class="ws-end">${costMode() === costDisplay.cost && workspaceCost(ws) >= 0.005 ? `<span class="ws-cost" title="What this workspace’s agents have cost so far">${dollars(workspaceCost(ws))}</span>` : ''}
         ${!open && hasAttention(ws) ? '<span class="attn"></span>' : ''}${!open ? wsActivityHtml(ws) : ''}${waiting ? countCircleHtml(COUNT_KIND.needs, waiting, `${waiting} in its team runs need${waiting === 1 ? 's' : ''} you`) : ''}
         <button class="ws-new" data-new-in="${escapeHtml(ws.id)}" title="New terminal, agent or team run here" tabindex="-1">${ROW_PLUS}</button></span>
@@ -351,18 +352,20 @@ function hideFlyout() {
  * @param {Workspace} ws
  * @param {import('./popups.js').Anchor} at
  */
-export const openWorkspaceMenu = (ws, at) => showMenu(workspaceMenuItems(ws), at);
+export const openWorkspaceMenu = (ws, at) => showMenu(workspaceMenuItems(ws, at), at);
 
 /**
  * A workspace's menu entries (exported for the tests).
  * @param {Workspace} ws
+ * @param {import('./popups.js').Anchor} [at] where the menu opens
  * @returns {import('./popups.js').MenuEntry[]}
  */
-export function workspaceMenuItems(ws) {
+export function workspaceMenuItems(ws, at = { x: 0, y: 0 }) {
   return [
     { label: 'New terminal here', icon: ICONS.plus, panel: (row, beside) => openNewMenu(row, ws.id, beside) },
     { label: 'New default terminal here', icon: ICONS.terminal, action: () => newTab({ wsId: ws.id }) },
     { label: 'Start a team run here', icon: TEAM_ICON, action: () => emit(EVENTS.startRun, ws.id) },
+    ...worktreeMenuItems(ws, at),
     { label: RENAME_LABEL, icon: ICONS.rename, action: () => beginWorkspaceRename(ws) },
     { label: NOTE_LABEL, icon: ICONS.todo, action: () => openTodo(workspaceList(ws)) },
     ...(repoOf(ws.cwd) ? [{ label: GIT_LABEL, icon: ICONS.git, hint: '<kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>G</kbd>', action: () => emit(EVENTS.openGit, { folder: ws.cwd }) }] : []),

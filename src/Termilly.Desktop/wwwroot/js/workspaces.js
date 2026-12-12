@@ -18,15 +18,19 @@ const MAX_MADE_NAME = 36;
 
 /**
  * Creates a workspace and switches to it (unless `stay`). startWith: 'tab' opens one terminal, 'empty' none.
- * @param {{ name?: string, color?: string, cwd?: string | null, startWith?: string, profile?: string, stay?: boolean }} [options]
+ * agentsWorkIn and worktreesFrom: where its agents work and the branch their worktrees start from (js/worksinrules.js).
+ * @param {{ name?: string, color?: string, cwd?: string | null, startWith?: string, profile?: string, stay?: boolean, agentsWorkIn?: string,
+ *   worktreesFrom?: string | null }} [options]
  * @returns {Workspace}
  */
-export function createWorkspace({ name, color, cwd = null, startWith = START_WITH.tab, profile, stay = false } = {}) {
+export function createWorkspace({ name, color, cwd = null, startWith = START_WITH.tab, profile, stay = false, agentsWorkIn, worktreesFrom } = {}) {
   const ws = {
     id: newId('w'),
     name: name?.trim() || nextName(),
     color: color ?? WORKSPACE_COLORS[state.workspaces.length % WORKSPACE_COLORS.length],
     cwd: cwd?.trim() || null,
+    ...(agentsWorkIn ? { agentsWorkIn } : {}),
+    ...(worktreesFrom ? { worktreesFrom } : {}),
     focusId: null,
     root: null,
   };

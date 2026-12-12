@@ -230,6 +230,8 @@ export function newTab({ profile = defaultProfile(), wsId = state.activeId, dir,
     startCwd: cwd, virtual, ...(env ? { env } : {}), ...(team ? { team } : {}),
   });
   if (!restore) tab.compactView = openingView(tab);
+  // Before its view starts its shell: a workspace whose agents get a worktree each holds the start for it.
+  emit(EVENTS.placing, { tab, plain: !restore && !cwd && !command && !virtual && !team && !env });
   // A reopened terminal's output; a command from the API (termilly open), or the profile's own (Claude Code: claude).
   prepareStart(tab, { output: restore ?? null, command: command ?? (restore ? null : state.profiles.find(p => p.id === profile)?.startCommand ?? null) });
   state.tabs.set(tab.id, tab);

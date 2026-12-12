@@ -1,7 +1,8 @@
 // @ts-check
 // Where a new agent works, as rules (js/worksin.js draws the choice and acts on it): in the folder its terminal
-// opened in, or in a git worktree of its own, made when its first prompt is sent and named after that prompt. When
-// the box offers the choice, what a terminal starts as, and the branch. No DOM.
+// opened in, or in a git worktree of its own. Its workspace says which; a workspace of worktrees makes one as an
+// agent's terminal opens (js/worktreeopen.js), with a placeholder's branch the first prompt then names. The box
+// can change it for one terminal. When the box offers the choice, what a terminal starts as, and the branch. No DOM.
 
 import { SETTING_VALUES } from './constants.js';
 
@@ -10,6 +11,8 @@ export const WORKS_IN = Object.freeze({ folder: SETTING_VALUES.agentWorkIn.folde
 
 /** What the choice calls them, and says under each. */
 export const WORKS_IN_LABEL = Object.freeze({ [WORKS_IN.folder]: 'This folder', [WORKS_IN.worktree]: 'Its own worktree' });
+/** The same two for a workspace, whose agents are many. */
+export const WORKSPACE_WORKS_IN_LABEL = Object.freeze({ [WORKS_IN.folder]: 'This folder', [WORKS_IN.worktree]: 'Their own worktree' });
 export const WORKS_IN_DETAIL = Object.freeze({ [WORKS_IN.folder]: 'Beside your own changes', [WORKS_IN.worktree]: 'A new branch in a folder of its own' });
 
 /** How branches are named until Settings say otherwise, and where the prompt's words go in a name. */
@@ -21,23 +24,52 @@ const BRANCH_LENGTH = 40;
 const NO_WORDS = 'task';
 /** How many names are tried when one is taken (fix-login, fix-login-2, ...). */
 export const MOST_TRIES = 5;
+/** How many placeholder names are tried for a terminal that opens (task-1, task-2, ...). */
+export const MOST_PLACEHOLDERS = 30;
 
 /**
  * Whether an agent's box offers the choice: it just started (no prompt yet) in a repository's folder on this
- * computer, and nothing placed it already (a worktree, a team run, the agent that started it as a worker).
+ * computer, and nothing placed it already (a worktree, a team run, the agent that started it as a worker). A worktree
+ * made as the terminal opened doesn't count as placed until the first prompt: the terminal can still go to the folder.
  * @param {{ agent: string | null, remote: boolean, team: boolean, worker: boolean, inWorktree: boolean, inRepo: boolean,
  *   prompted: boolean }} at
  */
 export const offered = at => !!at.agent && !at.remote && !at.team && !at.worker && !at.inWorktree && at.inRepo && !at.prompted;
 
 /**
- * Where a terminal's agent works: what its box picked, else what Settings say.
+ * Where a terminal's agent works: what its box picked, else what its workspace says.
  * @param {string | null | undefined} picked
- * @param {string | null | undefined} setting
+ * @param {string | null | undefined} workspace
  */
-export function worksIn(picked, setting) {
+export function worksIn(picked, workspace) {
   const known = (/** @type {string | null | undefined} */ value) => (value === WORKS_IN.folder || value === WORKS_IN.worktree ? value : null);
-  return known(picked) ?? known(setting) ?? WORKS_IN.folder;
+  return known(picked) ?? known(workspace) ?? WORKS_IN.folder;
+}
+
+/**
+ * Whether a terminal that opens gets a worktree first: its workspace's agents work in worktrees, it runs an agent
+ * from its start on this computer, and nothing said where or what it runs (`plain`).
+ * @param {{ workspace: string | null | undefined, agent: string | null, remote: boolean, plain: boolean }} at
+ */
+export const placedAtOpen = at => worksIn(null, at.workspace) === WORKS_IN.worktree && !!at.agent && !at.remote && at.plain;
+
+/**
+ * The branch of a worktree made before there is a prompt to name it by: "agent/task-1".
+ * @param {string | null | undefined} names how Settings name branches
+ * @param {number} n from 1
+ */
+export const placeholder = (names, n) => usable(names).replace(TASK, `${NO_WORDS}-${n}`);
+
+/**
+ * The first placeholder no listed branch has.
+ * @param {string | null | undefined} names
+ * @param {(string | null | undefined)[]} taken branches in use
+ * @param {number} [from]
+ */
+export function freePlaceholder(names, taken, from = 1) {
+  let n = from;
+  while (taken.includes(placeholder(names, n))) n++;
+  return n;
 }
 
 /**

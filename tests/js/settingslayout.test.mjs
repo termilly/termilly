@@ -179,7 +179,7 @@ test('Agents has a page of its own, between Terminal and Teams', () => {
 
 test('the Terminal page keeps none of the settings that moved to Agents', () => {
   const moved = [...source('agents.js').matchAll(/'(agents\.\w+)'/g)].map(m => m[1]);
-  assert.ok(moved.includes('agents.integration') && moved.includes('agents.workIn') && moved.includes('agents.tasksInBar'), moved.join(', '));
+  assert.ok(moved.includes('agents.integration') && moved.includes('agents.worktreeLimit') && moved.includes('agents.tasksInBar'), moved.join(', '));
   for (const key of moved) assert.ok(!source('terminal.js').includes(`'${key}'`), key);
 });
 

@@ -85,7 +85,7 @@ export async function lookAtWork(tab) {
   if (k.asked) return void (k.again = true);
   k.asked = true;
   try {
-    const answer = await request(PAGE.worktreeWork, { repo: wt.repo, path: wt.path, branch: wt.branch });
+    const answer = await request(PAGE.worktreeWork, { repo: wt.repo, path: wt.path, branch: wt.branch, into: wt.base ?? null });
     k.work = answer.ok ? answer.work : null;
     k.pr = k.work ? await pullRequestOf(wt, k.work) : null;
   } finally {

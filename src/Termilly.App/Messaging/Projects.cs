@@ -223,7 +223,8 @@ internal static partial class FromPage
         public static string Type => "worktree:create";
     }
 
-    internal sealed record WorktreeStatus(string? RequestId = null, string? Repo = null, string? Path = null, string? Branch = null) : IPageMessage
+    /// <summary>Into: the branch it is held against, when not the one the repository's folder is on.</summary>
+    internal sealed record WorktreeStatus(string? RequestId = null, string? Repo = null, string? Path = null, string? Branch = null, string? Into = null) : IPageMessage
     {
         public static string Type => "worktree:status";
     }
@@ -235,7 +236,7 @@ internal static partial class FromPage
     }
 
     /// <summary>What an agent's worktree holds, for its done card (WorktreeWork.cs).</summary>
-    internal sealed record WorktreeWork(string? RequestId = null, string? Repo = null, string? Path = null, string? Branch = null) : IPageMessage
+    internal sealed record WorktreeWork(string? RequestId = null, string? Repo = null, string? Path = null, string? Branch = null, string? Into = null) : IPageMessage
     {
         public static string Type => "worktree:work";
     }
@@ -250,6 +251,36 @@ internal static partial class FromPage
     internal sealed record WorktreeUndoMerge(string? RequestId = null, string? Repo = null, string? Commit = null, string? Into = null) : IPageMessage
     {
         public static string Type => "worktree:undoMerge";
+    }
+
+    /// <summary>Names a worktree's branch after its first prompt (it starts with a placeholder's).</summary>
+    internal sealed record WorktreeRename(string? RequestId = null, string? Repo = null, string? Branch = null, string? To = null) : IPageMessage
+    {
+        public static string Type => "worktree:rename";
+    }
+
+    /// <summary>The branches of the repository at an address, for a workspace that will clone it (RepoClone.cs).</summary>
+    internal sealed record RepoBranches(string? RequestId = null, string? Url = null) : IPageMessage
+    {
+        public static string Type => "repo:branches";
+    }
+
+    /// <summary>What a folder is to git: whether a repository, and its branches.</summary>
+    internal sealed record RepoFolder(string? RequestId = null, string? Folder = null) : IPageMessage
+    {
+        public static string Type => "repo:folder";
+    }
+
+    /// <summary>Clones a repository into a folder; answered when it ends.</summary>
+    internal sealed record RepoClone(string? RequestId = null, string? Url = null, string? Into = null) : IPageMessage
+    {
+        public static string Type => "repo:clone";
+    }
+
+    /// <summary>Ends the clone into a folder: its RepoClone is answered as stopped.</summary>
+    internal sealed record RepoCloneStop(string? Into = null) : IPageMessage
+    {
+        public static string Type => "repo:cloneStop";
     }
 
     /// <summary>Runs a repository's set-up command in a new worktree (WorktreeSetup.cs); answered when it ends.</summary>
@@ -388,6 +419,46 @@ internal static partial class ToPage
     internal sealed record WorktreeFailed(string? RequestId, string Message) : IHostMessage
     {
         public static string Type => "worktree:reply";
+
+        public bool Ok { get; }
+    }
+
+    /// <summary>A worktree's branch got its name.</summary>
+    internal sealed record WorktreeRenamed(string? RequestId, string Name) : IHostMessage
+    {
+        public static string Type => "worktree:reply";
+
+        public bool Ok { get; } = true;
+    }
+
+    /// <summary>A repository's branches, by its address: the one it checks out by itself, and all of them.</summary>
+    internal sealed record RepoBranchList(string? RequestId, string? Default, IReadOnlyList<string> Branches) : IHostMessage
+    {
+        public static string Type => "repo:reply";
+
+        public bool Ok { get; } = true;
+    }
+
+    /// <summary>What a folder is to git; Home is the user's folder, where a first clone goes.</summary>
+    internal sealed record RepoFolderInfo(string? RequestId, bool IsRepo, string? Current, IReadOnlyList<string> Branches, string Home) : IHostMessage
+    {
+        public static string Type => "repo:reply";
+
+        public bool Ok { get; } = true;
+    }
+
+    /// <summary>A repository was cloned into Path.</summary>
+    internal sealed record RepoCloned(string? RequestId, string Path) : IHostMessage
+    {
+        public static string Type => "repo:reply";
+
+        public bool Ok { get; } = true;
+    }
+
+    /// <summary>It couldn't be done; Stopped when the user ended the clone.</summary>
+    internal sealed record RepoFailed(string? RequestId, string Message, bool Stopped = false) : IHostMessage
+    {
+        public static string Type => "repo:reply";
 
         public bool Ok { get; }
     }

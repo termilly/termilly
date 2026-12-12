@@ -159,6 +159,10 @@ export const PAGE = Object.freeze({
   remoteHook: 'remote:hook',
   remoteInstall: 'remote:install',
   remoteRemove: 'remote:remove',
+  repoBranches: 'repo:branches',
+  repoClone: 'repo:clone',
+  repoCloneStop: 'repo:cloneStop',
+  repoFolder: 'repo:folder',
   reposnippetsGet: 'reposnippets:get',
   reposnippetsSave: 'reposnippets:save',
   resize: 'resize',
@@ -242,6 +246,7 @@ export const PAGE = Object.freeze({
   worktreeCreate: 'worktree:create',
   worktreeMerge: 'worktree:merge',
   worktreeRemove: 'worktree:remove',
+  worktreeRename: 'worktree:rename',
   worktreeSetup: 'worktree:setup',
   worktreeSetupStop: 'worktree:setupStop',
   worktreeStatus: 'worktree:status',
@@ -353,6 +358,7 @@ export const HOST = Object.freeze({
   remoteInstall: 'remote:install',
   remoteRemove: 'remote:remove',
   replay: 'replay',
+  repoReply: 'repo:reply',
   reposnippetsChanged: 'reposnippets:changed',
   reposnippetsFound: 'reposnippets:found',
   reposnippetsSaved: 'reposnippets:saved',
@@ -593,6 +599,10 @@ export const HOST = Object.freeze({
 /** @typedef {{ id?: string, event?: string|null, payload?: string|null }} Page_remoteHook */
 /** @typedef {{ id?: string }} Page_remoteInstall */
 /** @typedef {{ id?: string }} Page_remoteRemove */
+/** @typedef {{ requestId?: string|null, url?: string|null }} Page_repoBranches */
+/** @typedef {{ requestId?: string|null, url?: string|null, into?: string|null }} Page_repoClone */
+/** @typedef {{ into?: string|null }} Page_repoCloneStop */
+/** @typedef {{ requestId?: string|null, folder?: string|null }} Page_repoFolder */
 /** @typedef {{ requestId?: string|null, folder?: string|null }} Page_reposnippetsGet */
 /** @typedef {{ requestId?: string|null, root?: string|null, snippets?: Array<RepoSnippet>|null, onlyMe?: boolean }} Page_reposnippetsSave */
 /** @typedef {{ id?: string, cols?: number, rows?: number }} Page_resize */
@@ -676,11 +686,12 @@ export const HOST = Object.freeze({
 /** @typedef {{ requestId?: string|null, folder?: string|null, branch?: string|null, base?: string|null }} Page_worktreeCreate */
 /** @typedef {{ requestId?: string|null, repo?: string|null, branch?: string|null, into?: string|null }} Page_worktreeMerge */
 /** @typedef {{ requestId?: string|null, repo?: string|null, path?: string|null, branch?: string|null, deleteBranch?: boolean, force?: boolean }} Page_worktreeRemove */
+/** @typedef {{ requestId?: string|null, repo?: string|null, branch?: string|null, to?: string|null }} Page_worktreeRename */
 /** @typedef {{ requestId?: string|null, path?: string|null, command?: string|null }} Page_worktreeSetup */
 /** @typedef {{ path?: string|null }} Page_worktreeSetupStop */
-/** @typedef {{ requestId?: string|null, repo?: string|null, path?: string|null, branch?: string|null }} Page_worktreeStatus */
+/** @typedef {{ requestId?: string|null, repo?: string|null, path?: string|null, branch?: string|null, into?: string|null }} Page_worktreeStatus */
 /** @typedef {{ requestId?: string|null, repo?: string|null, commit?: string|null, into?: string|null }} Page_worktreeUndoMerge */
-/** @typedef {{ requestId?: string|null, repo?: string|null, path?: string|null, branch?: string|null }} Page_worktreeWork */
+/** @typedef {{ requestId?: string|null, repo?: string|null, path?: string|null, branch?: string|null, into?: string|null }} Page_worktreeWork */
 
 /** @typedef {{ actions: Array<any> }} Host_actionDefaults */
 /** @typedef {{ name: string, message: string }} Host_actionFailed */
@@ -805,6 +816,11 @@ export const HOST = Object.freeze({
 /** @typedef {Host_remoteInstall_0|Host_remoteInstall_1} Host_remoteInstall */
 /** @typedef {{ id: string, command: string }} Host_remoteRemove */
 /** @typedef {{ id: string, data: string }} Host_replay */
+/** @typedef {{ requestId: string|null, default: string|null, branches: Array<string>, ok: boolean }} Host_repoReply_0 */
+/** @typedef {{ requestId: string|null, isRepo: boolean, current: string|null, branches: Array<string>, home: string, ok: boolean }} Host_repoReply_1 */
+/** @typedef {{ requestId: string|null, path: string, ok: boolean }} Host_repoReply_2 */
+/** @typedef {{ requestId: string|null, message: string, stopped?: boolean, ok: boolean }} Host_repoReply_3 */
+/** @typedef {Host_repoReply_0|Host_repoReply_1|Host_repoReply_2|Host_repoReply_3} Host_repoReply */
 /** @typedef {{ root: string }} Host_reposnippetsChanged */
 /** @typedef {{ requestId: string|null, root: string|null, snippets: Array<RepoSnippet>, shared: Array<RepoSnippet>, tasks: Array<RepoTask>, inputs: Array<TaskInput>, onlyMe: boolean, warnings: Array<string> }} Host_reposnippetsFound */
 /** @typedef {{ requestId: string|null, error: string|null }} Host_reposnippetsSaved */
@@ -873,7 +889,8 @@ export const HOST = Object.freeze({
 /** @typedef {{ requestId: string|null, commit: string, base: string, commits: number, ok: boolean }} Host_worktreeReply_4 */
 /** @typedef {{ requestId: string|null, exitCode: number, output: string, stopped: boolean, ok: boolean }} Host_worktreeReply_5 */
 /** @typedef {{ requestId: string|null, message: string, ok: boolean }} Host_worktreeReply_6 */
-/** @typedef {Host_worktreeReply_0|Host_worktreeReply_1|Host_worktreeReply_2|Host_worktreeReply_3|Host_worktreeReply_4|Host_worktreeReply_5|Host_worktreeReply_6} Host_worktreeReply */
+/** @typedef {{ requestId: string|null, name: string, ok: boolean }} Host_worktreeReply_7 */
+/** @typedef {Host_worktreeReply_0|Host_worktreeReply_1|Host_worktreeReply_2|Host_worktreeReply_3|Host_worktreeReply_4|Host_worktreeReply_5|Host_worktreeReply_6|Host_worktreeReply_7} Host_worktreeReply */
 
 /**
  * @typedef {{
@@ -1031,6 +1048,10 @@ export const HOST = Object.freeze({
  *   'remote:hook': Page_remoteHook,
  *   'remote:install': Page_remoteInstall,
  *   'remote:remove': Page_remoteRemove,
+ *   'repo:branches': Page_repoBranches,
+ *   'repo:clone': Page_repoClone,
+ *   'repo:cloneStop': Page_repoCloneStop,
+ *   'repo:folder': Page_repoFolder,
  *   'reposnippets:get': Page_reposnippetsGet,
  *   'reposnippets:save': Page_reposnippetsSave,
  *   'resize': Page_resize,
@@ -1114,6 +1135,7 @@ export const HOST = Object.freeze({
  *   'worktree:create': Page_worktreeCreate,
  *   'worktree:merge': Page_worktreeMerge,
  *   'worktree:remove': Page_worktreeRemove,
+ *   'worktree:rename': Page_worktreeRename,
  *   'worktree:setup': Page_worktreeSetup,
  *   'worktree:setupStop': Page_worktreeSetupStop,
  *   'worktree:status': Page_worktreeStatus,
@@ -1225,6 +1247,7 @@ export const HOST = Object.freeze({
  *   'remote:install': Host_remoteInstall,
  *   'remote:remove': Host_remoteRemove,
  *   'replay': Host_replay,
+ *   'repo:reply': Host_repoReply,
  *   'reposnippets:changed': Host_reposnippetsChanged,
  *   'reposnippets:found': Host_reposnippetsFound,
  *   'reposnippets:saved': Host_reposnippetsSaved,

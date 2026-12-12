@@ -319,8 +319,6 @@ interface AgentSettings {
   tasksInBar: boolean;
   /** Where the task viewer shows a subagent or background task (js/taskviewer.js). */
   taskView: string;
-  /** Where new agents work until their box says otherwise: this folder, or a worktree of their own (js/worksin.js). */
-  workIn: string;
   /** Each repository's set-up command, by its folder (js/worktreesetuprules.js repoKey): run in a new worktree before its agent starts (WorktreeSetup.cs). */
   setupCommands: Record<string, string> | null;
   /** How the branch of an agent's worktree is named; null: SettingValues.AgentBranchNames.Default. */

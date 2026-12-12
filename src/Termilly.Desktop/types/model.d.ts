@@ -122,6 +122,10 @@ interface Workspace {
   color: string;
   /** Its folder: where its terminals start. */
   cwd: string | null;
+  /** Where its new agents work (js/worksinrules.js WORKS_IN): this folder, or each in a worktree of its own. None: this folder. */
+  agentsWorkIn?: string;
+  /** The branch its agents' worktrees start from; none: the one its folder has checked out. */
+  worktreesFrom?: string | null;
   focusId: string | null;
   root: LayoutNode | null;
   note?: Note | null;
@@ -257,7 +261,11 @@ interface Tab {
   /** A layout's command for its first prompt. */
   startCommand?: string | null;
   /** The git worktree it was made for (js/worktree.js). */
-  worktree?: { repo: string; path: string; branch: string; copied?: number; merged?: import('../wwwroot/js/worktreedonerules.js').Merged | null } | null;
+  worktree?: { repo: string; path: string; branch: string; copied?: number;
+    /** The branch it started from and is held against; none: the one the repository's folder is on. */
+    base?: string | null;
+    /** Made when the terminal opened: its branch has a placeholder's name until the first prompt names it. */
+    unnamed?: boolean; merged?: import('../wwwroot/js/worktreedonerules.js').Merged | null } | null;
   /** Whether agents may read it, when its menu says (js/together.js). */
   agentRead?: boolean;
   /** The terminal whose agent or script opened this one (the API's open): it may read it and type into it (js/together.js). */
@@ -324,6 +332,8 @@ interface Tab {
   taskNames?: TaskName[];
   /** It isn't named by its task, whatever Settings say (js/taskname.js); kept across restarts. */
   taskNameOff?: boolean;
+  /** Its worktree is being made and set up: its shell starts once this settles (js/worktreeopen.js). Never saved. */
+  placing?: Promise<unknown> | null;
   /** Where its new agent will work, picked beside its box: this folder or a worktree of its own (js/worksin.js). */
   worksIn?: string;
   /** Set aside (js/panes.js setAsideTab): out of the layout, listed under its workspace until brought back; when. */

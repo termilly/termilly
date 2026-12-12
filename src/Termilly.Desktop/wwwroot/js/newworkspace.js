@@ -1,9 +1,11 @@
 // @ts-check
-// The New workspace dialog: a name, a colour, a folder (with the layout a project offers) and, from a tab's menu, that
-// tab to move into it.
+// The New workspace dialog: a folder or a repository to clone (js/newworkspacesource.js), a name, a colour, the
+// layout a project's folder offers and, from a tab's menu, that tab to move into it.
 
 import { state, WORKSPACE_COLORS, defaultProfile } from './store.js';
-import { modal, pickFolder, FORM_DIALOG } from './dialogs.js';
+import { modal, FORM_DIALOG } from './dialogs.js';
+import { newSourceForm, sourceHtml, worktreeRowsHtml, wireSource, folderOf, stopClone, worktreeChoice } from './newworkspacesource.js';
+import { CREATE_LABEL, SOURCE } from './newworkspacerules.js';
 import { profileOptionsHtml } from './ui.js';
 import { createWorkspace, nameTaken, nameTakenMessage, MAX_WORKSPACE_NAME } from './workspaces.js';
 import { moveTab } from './panes.js';
@@ -14,8 +16,9 @@ import { field, find, targetOf } from './dom.js';
 const START = Object.freeze({ tab: 'tab', empty: 'empty' });
 
 /**
- * What the dialog's choices hold: the colour picked and what the workspace starts with (START).
- * @typedef {{ color: string, startWith: string }} NewWorkspaceForm
+ * What the dialog's choices hold: the colour picked, what the workspace starts with (START), and where its folder
+ * comes from.
+ * @typedef {{ color: string, startWith: string, source: import('./newworkspacesource.js').SourceForm }} NewWorkspaceForm
  */
 
 /**
@@ -27,6 +30,7 @@ function newWorkspaceHtml(color, askStart) {
   return `
     <h3>New workspace</h3>
     <p class="dialog-sub">Group the terminals for one project or task.</p>
+    ${sourceHtml()}
     <label class="dialog-field">Name
       <input class="field" name="name" placeholder="e.g. billing-service" maxlength="${MAX_WORKSPACE_NAME}" spellcheck="false" autofocus>
     </label>
@@ -35,12 +39,7 @@ function newWorkspaceHtml(color, askStart) {
       <div class="swatches" role="radiogroup">${WORKSPACE_COLORS.map(c =>
         `<button class="swatch${c === color ? ' on' : ''}" data-color="${c}" style="background:${c}" role="radio" aria-checked="${c === color}" aria-label="Colour"></button>`).join('')}</div>
     </div>
-    <label class="dialog-field">Start folder
-      <span class="field-row">
-        <input class="field" name="cwd" placeholder="Your user folder" spellcheck="false">
-        <button class="btn" data-browse data-no-enter>Browse</button>
-      </span>
-    </label>
+    ${worktreeRowsHtml()}
     ${askStart ? `
     <div class="dialog-field">Start with
       <span class="field-row">
@@ -53,7 +52,7 @@ function newWorkspaceHtml(color, askStart) {
     </div>` : ''}
     <div class="dialog-actions">
       <button class="btn" data-cancel data-no-enter>Cancel</button>
-      <button class="btn primary" data-ok>Create workspace</button>
+      <button class="btn primary" data-ok>${CREATE_LABEL[SOURCE.folder]}</button>
     </div>`;
 }
 
@@ -63,9 +62,9 @@ function newWorkspaceHtml(color, askStart) {
  */
 export function openNewWorkspace({ moveTab: tabToMove } = {}) {
   const color = WORKSPACE_COLORS[state.workspaces.length % WORKSPACE_COLORS.length];
-  return modal(FORM_DIALOG, newWorkspaceHtml(color, !tabToMove), (dialog, close) => {
-    /** @type {NewWorkspaceForm} */
-    const form = { color, startWith: START.tab };
+  /** @type {NewWorkspaceForm} */
+  const form = { color, startWith: START.tab, source: newSourceForm() };
+  const closed = modal(FORM_DIALOG, newWorkspaceHtml(color, !tabToMove), (dialog, close) => {
     wireChoices(dialog, form);
     const nameInput = field(dialog, '[name=name]');
     const nameError = find(dialog, '[data-name-error]');
@@ -74,7 +73,8 @@ export function openNewWorkspace({ moveTab: tabToMove } = {}) {
       nameInput.classList.remove('invalid');
     });
 
-    const submit = () => {
+    const submit = async () => {
+      if (form.source.cloning) return;
       if (nameInput.value.trim() && nameTaken(nameInput.value)) {
         nameError.textContent = nameTakenMessage(nameInput.value);
         nameError.hidden = false;
@@ -82,14 +82,19 @@ export function openNewWorkspace({ moveTab: tabToMove } = {}) {
         nameInput.select();
         return;
       }
-      close(create(dialog, form, tabToMove));
+      // A repository is cloned first: one that can't be leaves the dialog open, saying why.
+      const cwd = await folderOf(dialog, form.source);
+      if (cwd !== null && dialog.isConnected) close(create(dialog, form, cwd, tabToMove));
     };
     return { submit };
   });
+  // Closed over a clone (Cancel, Escape): the clone ends with it, and leaves nothing.
+  closed.then(() => stopClone(form.source));
+  return closed;
 }
 
 /**
- * The colour swatches, "Start with" and the folder's Browse button.
+ * The colour swatches, "Start with" and where the folder comes from.
  * @param {HTMLElement} dialog
  * @param {NewWorkspaceForm} form
  */
@@ -110,24 +115,22 @@ function wireChoices(dialog, form) {
     for (const o of dialog.querySelectorAll('[data-start] [data-value]')) o.classList.toggle('on', o === option);
     /** @type {HTMLSelectElement} */ (dialog.querySelector('[name=profile]')).disabled = form.startWith !== START.tab;
   });
-  const cwdInput = field(dialog, '[name=cwd]');
-  find(dialog, '[data-browse]').addEventListener('click', async () => {
-    const path = await pickFolder(cwdInput.value);
-    if (path) cwdInput.value = path;
-  });
+  wireSource(dialog, form.source);
 }
 
 /**
  * Creates the workspace the dialog describes, with the moved tab or what it starts with.
  * @param {HTMLElement} dialog
  * @param {NewWorkspaceForm} form
+ * @param {string} cwd its folder: the one typed, or the one a repository was cloned into
  * @param {Tab} [tabToMove]
  */
-function create(dialog, form, tabToMove) {
+function create(dialog, form, cwd, tabToMove) {
   const ws = createWorkspace({
     name: field(dialog, '[name=name]').value,
     color: form.color,
-    cwd: field(dialog, '[name=cwd]').value,
+    cwd,
+    ...worktreeChoice(dialog, form.source),
     startWith: tabToMove ? START.empty : form.startWith,
     profile: /** @type {HTMLSelectElement | null} */ (dialog.querySelector('[name=profile]'))?.value,
   });

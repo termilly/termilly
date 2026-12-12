@@ -542,8 +542,6 @@ internal sealed record AgentSettings
     public bool TasksInBar { get; init; } = true;
     /// <summary>Where the task viewer shows a subagent or background task (js/taskviewer.js).</summary>
     public string TaskView { get; init; } = SettingValues.TaskView.Default;
-    /// <summary>Where new agents work until their box says otherwise: this folder, or a worktree of their own (js/worksin.js).</summary>
-    public string WorkIn { get; init; } = SettingValues.AgentWorkIn.Default;
     /// <summary>
     /// Each repository's set-up command, by its folder (js/worktreesetuprules.js repoKey): run in a new worktree
     /// before its agent starts (WorktreeSetup.cs).
@@ -595,7 +593,6 @@ internal sealed record AgentSettings
         FontSize = FontSize is { } size ? TerminalSettings.AllowedFontSize(size) : null,
         AskView = SettingChecks.OneOf(AskView, SettingValues.AskView.All, SettingValues.AskView.Default),
         TaskView = SettingChecks.OneOf(TaskView, SettingValues.TaskView.All, SettingValues.TaskView.Default),
-        WorkIn = SettingChecks.OneOf(WorkIn, SettingValues.AgentWorkIn.All, SettingValues.AgentWorkIn.Default),
         BranchNames = SettingChecks.Trimmed(BranchNames) is { Length: > 0 and <= MaxBranchNames } names && names.Contains(SettingValues.AgentBranchNames.Task, StringComparison.Ordinal) ? names : null,
         WorktreeLimit = SettingChecks.OneOf(WorktreeLimit, SettingValues.AgentWorktreeLimit.All, SettingValues.AgentWorktreeLimit.Default),
         SetupCommands = (SetupCommands ?? new Dictionary<string, string>())

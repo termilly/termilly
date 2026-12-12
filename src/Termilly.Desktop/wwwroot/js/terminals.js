@@ -366,7 +366,9 @@ export function openTerminal(tab) {
     view?.then(() => { if (tab.resuming) resumeStep(tab.id, 'saved output written'); });
   }
   scanFrom(tab, term.buffer.normal.baseY + term.buffer.normal.cursorY); // old output isn't news for triggers
-  startShell(tab);
+  // A terminal whose worktree is still being made (js/worktreeopen.js) starts its shell there, once it is.
+  if (tab.placing) void tab.placing.then(() => { if (state.tabs.get(tab.id) === tab && tab.view?.term === term) startShell(tab); });
+  else startShell(tab);
   // The new shell clears its screen on start; once it has, scroll to where the terminal was. An agent's session that's
   // already back is at the end (resuming.js scrolled there), which stays.
   if (view) setTimeout(() => view.then(top => scrollRestored(term, wasResumed(tab) ? null : top)), RESTORED_SCROLL_AFTER_MS);

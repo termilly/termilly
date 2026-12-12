@@ -1,14 +1,15 @@
 // @ts-check
 // Where a new agent works (rules: js/worksinrules.js): beside the Termilly view's box, an agent that has no prompt yet
 // says whether it will work in this folder or in a git worktree of its own, and a click changes it for this
-// terminal (Settings › Agents says what it starts as). With a worktree picked, sending the first prompt
-// makes it (a branch named after the prompt, the folder Worktrees.cs puts beside the repository), starts the same
-// agent there in this terminal's place, and types the prompt once it's ready. After that the button only names the
-// branch.
+// terminal (its workspace says what it starts as). In a workspace of worktrees the terminal opened in one already
+// (js/worktreeopen.js): picking the folder opens the agent there instead, and the empty worktree goes. Elsewhere,
+// with a worktree picked, sending the first prompt makes it (a branch named after the prompt, the folder
+// Worktrees.cs puts beside the repository), starts the same agent there in this terminal's place, and types the
+// prompt once it's ready. After that the button only names the branch.
 
 import { PAGE } from './protocol.js';
 import { request } from './host.js';
-import { state, runningAgent, isRemote } from './store.js';
+import { state, runningAgent, isRemote, wsById } from './store.js';
 import { ICONS } from './ui.js';
 import { find } from './dom.js';
 import { showMenu, SIDE } from './popups.js';
@@ -16,7 +17,7 @@ import { showToast } from './toasts.js';
 import { newTab, closeTab } from './panes.js';
 import { AGENTS, agentOfCommand } from './agentkinds.js';
 import { repoOf, tabFolder } from './gitstatus.js';
-import { markWorktree } from './worktree.js';
+import { markWorktree, awaitsName } from './worktree.js';
 import { terminalReady } from './together.js';
 import { copyOut } from './textmenu.js';
 import { setUp, setupCommand, editSetupCommand, SETUP_END } from './worktreesetup.js';
@@ -47,8 +48,8 @@ export const isMoving = tab => moving.has(tab);
 /** @param {string} place */
 const iconOf = place => (place === WORKS_IN.worktree ? ICONS.git : ICONS.folder);
 
-/** Where the terminal's agent will work. @param {Tab} tab */
-const placeOf = tab => worksIn(tab.worksIn, state.settings.agents.workIn);
+/** Where the terminal's agent will work: in the worktree it opened in, else what its box picked or its workspace says. @param {Tab} tab */
+const placeOf = tab => (awaitsName(tab) ? WORKS_IN.worktree : worksIn(tab.worksIn, wsById(tab.wsId)?.agentsWorkIn));
 
 /**
  * Whether the box offers the choice.
@@ -60,7 +61,7 @@ function offers(tab, prompted) {
   // A terminal in a window of its own stays there: its agent works where it started.
   return offered({
     agent: tab.exited || tab.detached ? null : runningAgent(tab), remote: isRemote(tab), team: !!tab.team, worker: !!tab.worker,
-    inWorktree: !!tab.worktree || !!repo?.worktree, inRepo: !!repo, prompted,
+    inWorktree: !awaitsName(tab) && (!!tab.worktree || !!repo?.worktree), inRepo: !!repo, prompted,
   });
 }
 
@@ -109,6 +110,7 @@ export function wireWorksIn(tab, el, changed) {
     const rows = [WORKS_IN.folder, WORKS_IN.worktree].map(place => ({
       label: WORKS_IN_LABEL[place], detail: WORKS_IN_DETAIL[place], icon: iconOf(place), picked: place === now, pickHint: NOW,
       action: () => {
+        if (place === WORKS_IN.folder && awaitsName(tab)) return void toFolder(tab);
         tab.worksIn = place;
         changed();
       },
@@ -125,18 +127,32 @@ export function wireWorksIn(tab, el, changed) {
  * @param {Tab} tab
  * @param {boolean} prompted
  */
-export const startsInWorktree = (tab, prompted) => offers(tab, prompted) && placeOf(tab) === WORKS_IN.worktree;
+export const startsInWorktree = (tab, prompted) => !tab.worktree && offers(tab, prompted) && placeOf(tab) === WORKS_IN.worktree;
+
+/**
+ * Opens a terminal's agent in the repository's folder instead of the worktree it opened in: the same profile there,
+ * in this terminal's place. The worktree, with nothing in it, goes as its terminal closes (js/worktreeclose.js).
+ * @param {Tab} tab
+ */
+function toFolder(tab) {
+  const next = newTab({ wsId: tab.wsId, profile: tab.profile, cwd: wsById(tab.wsId)?.cwd ?? tab.worktree?.repo ?? null });
+  next.worksIn = WORKS_IN.folder;
+  // The one it replaces had nothing in it: no entry in the closed terminals' history.
+  tab.noHistory = true;
+  closeTab(tab);
+}
 
 /**
  * Makes the worktree a prompt names; a name that's taken is tried again with a number.
  * @param {string | null} folder
  * @param {string} prompt
+ * @param {string | null} base the branch it starts from: what the workspace names, else the one checked out
  */
-async function makeWorktree(folder, prompt) {
+async function makeWorktree(folder, prompt, base) {
   const branch = branchOf(prompt, state.settings.agents.branchNames);
-  let made = await request(PAGE.worktreeCreate, { folder, branch });
+  let made = await request(PAGE.worktreeCreate, { folder, branch, base });
   for (let n = 2; !made.ok && TAKEN.test(made.message) && n <= MOST_TRIES; n++) {
-    made = await request(PAGE.worktreeCreate, { folder, branch: numbered(branch, n) });
+    made = await request(PAGE.worktreeCreate, { folder, branch: numbered(branch, n), base });
   }
   return made;
 }
@@ -191,7 +207,8 @@ async function moveToWorktree(tab, prompt, type) {
     showToast({ text: `${inUse} worktrees are in use, the most Settings allow. Clean one up, or work in this folder.` }, doc);
     return false;
   }
-  const made = await makeWorktree(tabFolder(tab), prompt);
+  const base = wsById(tab.wsId)?.worktreesFrom || null;
+  const made = await makeWorktree(tabFolder(tab), prompt, base);
   if (!made.ok) {
     showToast({ text: `The worktree couldn’t be made: ${made.message}` }, doc);
     return false;
@@ -208,6 +225,7 @@ async function moveToWorktree(tab, prompt, type) {
   // A profile that starts this agent itself (Claude Code's) does so there too; else the agent's own command is typed.
   const starts = state.profiles.find(p => p.id === tab.profile)?.startCommand;
   const next = markWorktree(newTab({ wsId: tab.wsId, profile: tab.profile, cwd: made.path, command: !agent || agentOfCommand(starts) === agent ? null : AGENTS[agent].program }), made);
+  if (base && next.worktree) next.worktree.base = base;
   // The one it replaces had nothing in it: no entry in the closed terminals' history.
   tab.noHistory = true;
   closeTab(tab);

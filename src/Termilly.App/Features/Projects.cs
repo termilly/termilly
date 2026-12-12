@@ -248,14 +248,14 @@ internal sealed class WorktreeHandler(PageChannel page, Worktrees worktrees, Wor
             page.Post(new ToPage.WorktreeCreated(m.RequestId, created.Repo, created.Path, created.Branch, created.Copied));
         }));
         router.On<FromPage.WorktreeStatus>(m => Answer(m.RequestId, () =>
-            page.Post(new ToPage.WorktreeState(m.RequestId, worktrees.Status(m.Repo ?? "", m.Path ?? "", m.Branch ?? "")))));
+            page.Post(new ToPage.WorktreeState(m.RequestId, worktrees.Status(m.Repo ?? "", m.Path ?? "", m.Branch ?? "", m.Into)))));
         router.On<FromPage.WorktreeRemove>(m => Answer(m.RequestId, () =>
         {
             worktrees.Remove(m.Repo ?? "", m.Path ?? "", m.Branch ?? "", m.DeleteBranch, m.Force);
             page.Post(new ToPage.WorktreeDone(m.RequestId));
         }));
         router.On<FromPage.WorktreeWork>(m => Answer(m.RequestId, () =>
-            page.Post(new ToPage.WorktreeWorkInfo(m.RequestId, work.Info(m.Repo ?? "", m.Path ?? "", m.Branch ?? "")))));
+            page.Post(new ToPage.WorktreeWorkInfo(m.RequestId, work.Info(m.Repo ?? "", m.Path ?? "", m.Branch ?? "", m.Into)))));
         router.On<FromPage.WorktreeMerge>(m => Answer(m.RequestId, () =>
         {
             var merged = work.Merge(m.Repo ?? "", m.Branch ?? "", m.Into ?? "");
@@ -266,6 +266,8 @@ internal sealed class WorktreeHandler(PageChannel page, Worktrees worktrees, Wor
             work.UndoMerge(m.Repo ?? "", m.Commit ?? "", m.Into ?? "");
             page.Post(new ToPage.WorktreeDone(m.RequestId));
         }));
+        router.On<FromPage.WorktreeRename>(m => Answer(m.RequestId, () =>
+            page.Post(new ToPage.WorktreeRenamed(m.RequestId, worktrees.Rename(m.Repo ?? "", m.Branch ?? "", m.To ?? "")))));
         // Started here, not on a worker: a Stop that follows at once finds it running.
         router.On<FromPage.WorktreeSetup>(m => _ = SetUpAsync(m));
         router.On<FromPage.WorktreeSetupStop>(m => setup.Stop(m.Path ?? ""));
@@ -376,4 +378,55 @@ internal sealed class LayoutHandler(PageChannel page, IFileDialogs dialogs) : IM
             page.Post(new ToPage.ImportedLayout(requestId, layout, warnings, path));
         }
     }
+}
+
+/// <summary>A repository for a new workspace (RepoClone.cs, js/newworkspacesource.js): its branches, a folder's, and the clone.</summary>
+internal sealed class RepoHandler(PageChannel page, RepoClone repos) : IMessageHandler
+{
+    public void Register(MessageRouter router)
+    {
+        router.On<FromPage.RepoBranches>(m => Answer(m.RequestId, () =>
+        {
+            var found = repos.Branches(m.Url ?? "");
+            page.Post(new ToPage.RepoBranchList(m.RequestId, found.Default, found.Branches));
+        }));
+        router.On<FromPage.RepoFolder>(m => Answer(m.RequestId, () =>
+        {
+            var found = repos.Folder(m.Folder ?? "");
+            page.Post(new ToPage.RepoFolderInfo(m.RequestId, found.IsRepo, found.Current, found.Branches, Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)));
+        }));
+        // Started here, not on a worker: a Stop that follows at once finds it running.
+        router.On<FromPage.RepoClone>(m => _ = CloneAsync(m));
+        router.On<FromPage.RepoCloneStop>(m => repos.Stop(m.Into ?? ""));
+    }
+
+    /// <summary>Clones, and answers with the folder, or why not.</summary>
+    private async Task CloneAsync(FromPage.RepoClone m)
+    {
+        try
+        {
+            page.Post(new ToPage.RepoCloned(m.RequestId, await repos.CloneAsync(m.Url ?? "", m.Into ?? "").ConfigureAwait(false)));
+        }
+        catch (OperationCanceledException)
+        {
+            page.Post(new ToPage.RepoFailed(m.RequestId, "The clone was stopped.", Stopped: true));
+        }
+        catch (Exception ex) when (Storage.IsFileError(ex) || ex is ArgumentException)
+        {
+            page.Post(new ToPage.RepoFailed(m.RequestId, ex.Message));
+        }
+    }
+
+    /// <summary>Runs <paramref name="work"/> in the background; it answers, or its error does.</summary>
+    private void Answer(string? requestId, Action work) => _ = Task.Run(() =>
+    {
+        try
+        {
+            work();
+        }
+        catch (Exception ex) when (Storage.IsFileError(ex) || ex is ArgumentException)
+        {
+            page.Post(new ToPage.RepoFailed(requestId, ex.Message));
+        }
+    });
 }
