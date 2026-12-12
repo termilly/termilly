@@ -23,7 +23,7 @@ internal sealed class TaskNamesHandler(PageChannel page, ITaskNamer namer, ISett
         {
             if (await namer.NameAsync(m.Agent, new TaskTopic(m.Name, m.Prompts ?? [])).ConfigureAwait(false) is { } name)
             {
-                page.Post(new ToPage.TaskNamed(m.Id, m.Session, name, m.Turn));
+                page.Post(new ToPage.TaskNamed(m.Id, m.Session, name, m.Request));
             }
         }
         catch (IOException)
@@ -142,14 +142,20 @@ internal sealed class AgentTaskNamer(IProcessRunner runner, IInstalledAgents ins
         return result.Succeeded && (result.Error + result.Text).Contains(CodexOnPlan, StringComparison.Ordinal);
     }
 
+    /// <summary>A name ends without these (it was asked to): an answer that ends with one is a sentence or leads into more.</summary>
+    private static readonly char[] SentenceEnds = ['.', '!', '?', ':', ';'];
+
     /// <summary>
     /// The name in an answer: its first line, unless that is a sentence (the agent answering the prompt, or refusing) or
-    /// leads into more (ends with a colon).
+    /// leads into more. A name may end in a version ("1.11.0"), so a dot after a digit still ends one.
     /// </summary>
     internal static string? Name(string answer) =>
-        FirstLine(answer) is { } line && !line.EndsWith(':') && line.Split(' ', StringSplitOptions.RemoveEmptyEntries).Length <= MaxNameWords
+        FirstLine(answer) is { } line && !EndsLikeSentence(line) && line.Split(' ', StringSplitOptions.RemoveEmptyEntries).Length <= MaxNameWords
             ? line
             : null;
+
+    private static bool EndsLikeSentence(string line) =>
+        SentenceEnds.Contains(line[^1]) && !(line[^1] == '.' && line.Length > 1 && char.IsDigit(line[^2]));
 
     /// <summary>The question for the agent: the instruction, the name so far if there is one, and the numbered requests.</summary>
     internal static string Question(string? name, IReadOnlyList<string> prompts)

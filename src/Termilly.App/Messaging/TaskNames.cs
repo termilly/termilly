@@ -7,10 +7,10 @@ internal static partial class FromPage
 {
     /// <summary>
     /// A name for the topic of a terminal's agent session (AgentKinds), asked after each prompt: its name so far (null
-    /// before one), its last prompts oldest first, and which prompt of the session this is, so a late answer is known.
+    /// before one), its last prompts oldest first, and the question's number, so a late answer is known.
     /// </summary>
     internal sealed record TaskNameAsk(string Id = "", string? Session = null, string Agent = "", string? Name = null,
-        IReadOnlyList<string>? Prompts = null, int Turn = 0) : IPageMessage
+        IReadOnlyList<string>? Prompts = null, int Request = 0) : IPageMessage
     {
         public static string Type => "taskname:ask";
     }
@@ -18,8 +18,8 @@ internal static partial class FromPage
 
 internal static partial class ToPage
 {
-    /// <summary>The agent's name for a terminal session's topic as of a prompt (Turn), as it answered (the page shortens it).</summary>
-    internal sealed record TaskNamed(string Id, string? Session, string Name, int Turn) : IHostMessage
+    /// <summary>The agent's name for a terminal session's topic, answering question Request (the page shortens it).</summary>
+    internal sealed record TaskNamed(string Id, string? Session, string Name, int Request) : IHostMessage
     {
         public static string Type => "taskname:named";
     }

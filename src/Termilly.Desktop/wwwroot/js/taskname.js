@@ -5,7 +5,7 @@
 // Features/TaskNames.cs). Only the user's own last prompts and the name so far are sent, never the agent's replies: a
 // name from the whole conversation said less about what was asked. A new session (/clear) starts its own name.
 
-import { state, emit, persist, runningAgent, showsAgentName, EVENTS } from './store.js';
+import { state, emit, on, persist, runningAgent, showsAgentName, EVENTS } from './store.js';
 import { send, onHost } from './host.js';
 import { PAGE, HOST } from './protocol.js';
 import { HOOK_EVENT } from './constants.js';
@@ -20,7 +20,11 @@ const MAX_WORDS = 5;
 const MAX_LENGTH = 40;
 /** The sessions whose names a terminal keeps, so one resumed is called as before (as many as myprompts.js keeps). */
 const KEPT_NAMES = 20;
-/** A session's last prompts sent for its name, and how much of each: enough to tell its topic, little to keep. */
+/**
+ * A session's last prompts sent for its name, and how much of each: enough to tell its topic. They're kept in memory
+ * only, never saved, so they outlive neither a restart nor the terminal; a terminal that keeps no history keeps only the
+ * latest.
+ */
 const KEPT_PROMPTS = 6;
 const PROMPT_CHARS = 400;
 
@@ -68,7 +72,26 @@ const sessionOf = tab => tab.agent?.session ?? null;
 /** @param {Tab} tab @param {string | null} session */
 const taskOf = (tab, session) => tab.taskNames?.find(t => t.session === session);
 
-/** @param {Tab} tab @param {TaskName} task the session's name and prompts, new or changed */
+/** Prompts by terminal and session (key()), oldest first. @type {Map<string, string[]>} */
+const promptsKept = new Map();
+/**
+ * The last question sent by terminal and session: an answer to any other is late, a newer prompt having been sent (or
+ * none asked for it). Numbered across the page, so a session named again later never takes an old answer for its own.
+ * @type {Map<string, number>}
+ */
+const lastAsked = new Map();
+let asks = 0;
+
+/** @param {Tab} tab @param {string | null} session */
+const key = (tab, session) => `${tab.id}\n${session ?? ''}`;
+
+// A closed terminal's prompts go with it.
+on(EVENTS.tabClosed, (/** @type {Tab | undefined} */ tab) => {
+  if (!tab) return;
+  for (const map of [promptsKept, lastAsked]) for (const at of map.keys()) if (at.startsWith(`${tab.id}\n`)) map.delete(at);
+});
+
+/** @param {Tab} tab @param {TaskName} task the session's name, new or changed */
 function setTaskName(tab, task) {
   tab.taskNames = [...(tab.taskNames ?? []).filter(t => t.session !== task.session), task].slice(-KEPT_NAMES);
   emit(EVENTS.tab, tab);
@@ -89,11 +112,14 @@ export function taskNameReport(tab, m) {
   const agent = runningAgent(tab);
   const was = taskOf(tab, session);
   const name = was?.name ?? firstWords(m.prompt) ?? agentName(agent);
-  const prompts = [...(was?.prompts ?? []), m.prompt.slice(0, PROMPT_CHARS)].slice(-KEPT_PROMPTS);
-  const turns = (was?.turns ?? 0) + 1;
-  setTaskName(tab, { session, name, prompts, turns });
+  if (!was) setTaskName(tab, { session, name });
+  const at = key(tab, session);
+  const prompts = [...(tab.noHistory ? [] : promptsKept.get(at) ?? []), m.prompt.slice(0, PROMPT_CHARS)].slice(-KEPT_PROMPTS);
+  promptsKept.set(at, prompts);
+  lastAsked.delete(at);
   if (!agent || tab.agent?.remote || !namedByTask(tab)) return;
-  send(PAGE.tasknameAsk, { id: tab.id, session, agent, name: name === agentName(agent) ? null : name, prompts, turn: turns });
+  lastAsked.set(at, ++asks);
+  send(PAGE.tasknameAsk, { id: tab.id, session, agent, name: name === agentName(agent) ? null : name, prompts, request: asks });
 }
 
 /**
@@ -107,7 +133,7 @@ onHost(HOST.tasknameNamed, m => {
   const tab = state.tabs.get(m.id);
   const task = tab && taskOf(tab, m.session);
   const name = shortName(m.name);
-  if (!tab || !task || !name || task.turns !== m.turn || !namedByTask(tab)) return;
+  if (!tab || !task || !name || lastAsked.get(key(tab, m.session)) !== m.request || !namedByTask(tab)) return;
   if (name !== task.name) setTaskName(tab, { ...task, name });
 });
 

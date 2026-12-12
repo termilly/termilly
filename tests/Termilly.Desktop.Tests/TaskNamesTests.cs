@@ -84,6 +84,8 @@ public class TaskNamesTests
     [Theory]
     [InlineData("I can't help with renaming, but here is how to fix the login page")]
     [InlineData("Here are the steps:")]
+    [InlineData("I will do that.")]
+    [InlineData("Sure!")]
     public async Task An_answer_instead_of_a_name_gives_no_name(string answer)
     {
         var runner = new AgentRunner(Subscribed, answer);
@@ -139,7 +141,7 @@ public class TaskNamesTests
         Assert.Contains("\"taskname:named\"", sent, StringComparison.Ordinal);
         Assert.Contains("\"Fix Login\"", sent, StringComparison.Ordinal);
         Assert.Contains("\"s1\"", sent, StringComparison.Ordinal);
-        Assert.Contains("\"turn\":3", sent, StringComparison.Ordinal);
+        Assert.Contains("\"request\":3", sent, StringComparison.Ordinal);
     }
 
     [Fact]

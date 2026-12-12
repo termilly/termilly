@@ -647,7 +647,7 @@ export const HOST = Object.freeze({
 /** @typedef {{ requestId?: string|null, task?: string }} Page_taskFilesPick */
 /** @typedef {{ requestId?: string|null, task?: string, name?: string }} Page_taskFilesPicture */
 /** @typedef {{ requestId?: string|null, task?: string, name?: string, text?: string|null, data?: string|null }} Page_taskFilesWrite */
-/** @typedef {{ id?: string, session?: string|null, agent?: string, name?: string|null, prompts?: Array<string>|null, turn?: number }} Page_tasknameAsk */
+/** @typedef {{ id?: string, session?: string|null, agent?: string, name?: string|null, prompts?: Array<string>|null, request?: number }} Page_tasknameAsk */
 /** @typedef {{ requestId?: string, run?: string, action?: string, task?: number|null, item?: string|null, text?: string|null, member?: string|null, shown?: boolean, finish?: any|null, answers?: Array<string>|null }} Page_teamAction */
 /** @typedef {{ requestId?: string, folder?: string }} Page_teamCheckAsk */
 /** @typedef {{ pane?: string }} Page_teamMemberClosed */
@@ -838,7 +838,7 @@ export const HOST = Object.freeze({
 /** @typedef {{ requestId: string|null, files: Array<TaskFileView>, error?: string|null }} Host_taskFilesAdded */
 /** @typedef {{ requestId: string|null, folder: string }} Host_taskFilesFolder */
 /** @typedef {{ requestId: string|null, picture: string|null }} Host_taskFilesPicture */
-/** @typedef {{ id: string, session: string|null, name: string, turn: number }} Host_tasknameNamed */
+/** @typedef {{ id: string, session: string|null, name: string, request: number }} Host_tasknameNamed */
 /** @typedef {{ requestId: string, check: string }} Host_teamCheckOffer */
 /** @typedef {{ pane: string }} Host_teamClose */
 /** @typedef {{ requestId: string, error: string|null, refused?: any|null }} Host_teamDone */

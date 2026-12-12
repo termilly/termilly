@@ -33,7 +33,7 @@ function prompted(tab, session = 's1', prompt = PROMPT) {
 const asked = tab => sentToHost.filter(m => m.type === PAGE.tasknameAsk && m.id === tab.id);
 /** The answer to the last question sent for a session. @param {any} tab @param {string} name @param {string} [session] */
 const named = (tab, name, session = 's1') => receiveFromHost({ type: HOST.tasknameNamed, id: tab.id, session, name,
-  turn: asked(tab).filter(m => m.session === session).at(-1)?.turn ?? 1 });
+  request: asked(tab).filter(m => m.session === session).at(-1)?.request ?? 0 });
 
 beforeEach(() => {
   sentToHost.length = 0;
@@ -70,8 +70,8 @@ test('the first prompt names the terminal by its first words, for Claude Code an
 test('its agent is asked to name the first prompt, and its name replaces the first words', () => {
   const tab = agentTab(AGENT_KIND.claude);
   prompted(tab, 's1', 'what would be the release notes for 1.11.0 ? put it in a notepad');
-  assert.deepEqual(asked(tab).map(m => [m.agent, m.session, m.name, m.prompts, m.turn]),
-    [[AGENT_KIND.claude, 's1', 'What would be', ['what would be the release notes for 1.11.0 ? put it in a notepad'], 1]]);
+  assert.deepEqual(asked(tab).map(m => [m.agent, m.session, m.name, m.prompts]),
+    [[AGENT_KIND.claude, 's1', 'What would be', ['what would be the release notes for 1.11.0 ? put it in a notepad']]]);
   named(tab, 'Release notes for 1.11.0');
   assert.equal(tabTitle(tab), 'Release notes for 1.11.0');
 });
@@ -81,8 +81,10 @@ test('every prompt asks again, with the session’s prompts so far and its name 
   prompted(tab);
   named(tab, 'Login memory fix');
   prompted(tab, 's1', 'Now write the tests');
-  assert.deepEqual(asked(tab).at(-1), { type: PAGE.tasknameAsk, id: tab.id, session: 's1', agent: AGENT_KIND.codex,
-    name: 'Login memory fix', prompts: [PROMPT, 'Now write the tests'], turn: 2 });
+  const { request, ...last } = asked(tab).at(-1);
+  assert.deepEqual(last, { type: PAGE.tasknameAsk, id: tab.id, session: 's1', agent: AGENT_KIND.codex,
+    name: 'Login memory fix', prompts: [PROMPT, 'Now write the tests'] });
+  assert.ok(request > asked(tab)[0].request);
   named(tab, 'Login memory fix and tests');
   assert.equal(tabTitle(tab), 'Login memory fix and tests');
   assert.equal(sentToHost.filter(m => m.type !== PAGE.stateSave && m.type !== PAGE.tasknameAsk).length, 0);
@@ -91,8 +93,7 @@ test('every prompt asks again, with the session’s prompts so far and its name 
 test('only the last prompts are sent, each shortened', () => {
   const tab = agentTab(AGENT_KIND.claude);
   for (let i = 1; i <= 8; i++) prompted(tab, 's1', `step ${i} ${'x'.repeat(1000)}`);
-  const { prompts, turn } = asked(tab).at(-1);
-  assert.equal(turn, 8);
+  const { prompts } = asked(tab).at(-1);
   assert.equal(prompts.length, 6);
   assert.ok(prompts[0].startsWith('step 3 '));
   assert.ok(prompts.every((/** @type {string} */ p) => p.length === 400));
@@ -102,10 +103,29 @@ test('an answer to an earlier prompt, after a newer one was sent, changes nothin
   const tab = agentTab(AGENT_KIND.claude);
   prompted(tab);
   prompted(tab, 's1', 'Now the release notes');
-  receiveFromHost({ type: HOST.tasknameNamed, id: tab.id, session: 's1', name: 'Login memory fix', turn: 1 });
+  receiveFromHost({ type: HOST.tasknameNamed, id: tab.id, session: 's1', name: 'Login memory fix', request: asked(tab)[0].request });
   assert.equal(tabTitle(tab), 'Fix the login');
   named(tab, 'Login fix and release notes');
   assert.equal(tabTitle(tab), 'Login fix and release notes');
+});
+
+test('a prompt sent while naming is off makes an answer still on its way late', () => {
+  const tab = agentTab(AGENT_KIND.claude);
+  prompted(tab);
+  const early = asked(tab)[0].request;
+  tab.taskNameOff = true;
+  prompted(tab, 's1', 'Now the release notes');
+  tab.taskNameOff = undefined;
+  receiveFromHost({ type: HOST.tasknameNamed, id: tab.id, session: 's1', name: 'Login memory fix', request: early });
+  assert.equal(tabTitle(tab), 'Fix the login');
+});
+
+test('prompts aren’t saved, and a terminal that keeps no history sends only its latest', () => {
+  const tab = agentTab(AGENT_KIND.claude, { noHistory: true });
+  prompted(tab);
+  prompted(tab, 's1', 'Now the release notes');
+  assert.deepEqual(asked(tab).at(-1).prompts, ['Now the release notes']);
+  assert.deepEqual(tab.taskNames, [{ session: 's1', name: 'Fix the login' }]);
 });
 
 test('an agent’s name is at most five words', () => {
@@ -248,5 +268,5 @@ test('the task name is kept across restarts', () => {
   tab.wsId = 'w1';
   saveNow();
   const saved = sentToHost.filter(m => m.type === PAGE.stateSave).at(-1).state.tabs.find((/** @type {any} */ t) => t.id === tab.id);
-  assert.deepEqual(saved.taskNames, [{ session: 's1', name: 'Fix the login', prompts: [PROMPT], turns: 1 }]);
+  assert.deepEqual(saved.taskNames, [{ session: 's1', name: 'Fix the login' }]);
 });
