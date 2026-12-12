@@ -64,6 +64,10 @@ body:is([data-layout="minimal"], [data-panels="joined"]) .pane[data-activity="er
 body:is([data-layout="minimal"], [data-panels="joined"]) .divider { z-index: 6; }
 body:is([data-layout="minimal"], [data-panels="joined"]) .divider::before { content: ""; position: absolute; inset: 0 -3px; z-index: 2; }
 body:is([data-layout="minimal"], [data-panels="joined"]) .split.column > .divider::before { inset: -3px 0; }
+/* Under the mouse the line itself turns accent, as the one beside the sidebar does (joined.css): panes.css draws that
+   mark 2px wide in the middle of a wide gap, which here would sit beside the line. */
+body:is([data-layout="minimal"], [data-panels="joined"]) .split.row > .divider::after { left: 0; width: 1px; border-radius: 0; }
+body:is([data-layout="minimal"], [data-panels="joined"]) .split.column > .divider::after { top: 0; height: 1px; border-radius: 0; }
 body[data-layout="minimal"] .bar-off { display: none !important; }
 
 /* A name line: 24px, dim, its buttons only on the terminal you're in or the one under the mouse (Stop always). */

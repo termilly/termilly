@@ -61,3 +61,26 @@ step('off, the sidebar and the terminal meet on a line, square; on, they are as 
   await until(async () => (await look()).between === before.between, 'the gap back');
   assert.deepEqual(await look(), before);
 });
+
+step('off, a divider between terminals lights up on its own line, not beside it', async () => {
+  await app.eval(async t => {
+    const { newTab } = await t.import('panes.js');
+    newTab({ dir: 'column' });
+    newTab({ dir: 'row' });
+  });
+  /** Where each divider's highlight is drawn in it: its offset and thickness across the divider. */
+  const marks = () => app.eval(t => Object.fromEntries(['row', 'column'].map(dir => {
+    const divider = t.$(`.split.${dir} > .divider`);
+    const mark = /** @type {Window} */ (divider.ownerDocument.defaultView).getComputedStyle(divider, '::after');
+    return [dir, dir === 'row' ? [mark.left, mark.width, mark.borderTopLeftRadius] : [mark.top, mark.height, mark.borderTopLeftRadius]];
+  })));
+  await app.waitFor('.split.row > .divider');
+  const wide = { row: ['2px', '2px', '2px'], column: ['2px', '2px', '2px'] };
+  assert.deepEqual(await marks(), wide, 'with gaps, in the middle of the gap as before');
+  await gaps(false);
+  await until(async () => (await look()).paneRadius === '0px', 'square terminals');
+  assert.deepEqual(await marks(), { row: ['0px', '1px', '0px'], column: ['0px', '1px', '0px'] });
+  await gaps(true);
+  await until(async () => (await look()).paneRadius !== '0px', 'the gaps back');
+  assert.deepEqual(await marks(), wide);
+});
