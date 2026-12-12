@@ -9,3 +9,13 @@
 ::-webkit-scrollbar-thumb:hover { background: var(--term-scroll-hover, color-mix(in srgb, var(--text) 20%, transparent)); }
 ::-webkit-scrollbar-thumb:active { background: var(--term-scroll-active, color-mix(in srgb, var(--text) 28%, transparent)); }
 ::-webkit-scrollbar-corner { background: transparent; }
+
+/* A list whose rows reach its right edge (the sidebar's): its scrollbar is drawn over them (js/overlayscroll.js), so it
+   takes no room of its own, as the terminal's doesn't. */
+.overlay-scroll { scrollbar-width: none; }
+.overlay-scroll::-webkit-scrollbar { display: none; }
+.overlay-thumb { position: absolute; right: 0; z-index: 3; width: var(--scroll-width); background: transparent; }
+.overlay-thumb[hidden] { display: none; }
+.overlay-scroll:is(:hover, .scrolling) + .overlay-thumb, .overlay-thumb:hover { background: var(--term-scroll-thumb, color-mix(in srgb, var(--text) 12%, transparent)); }
+.overlay-scroll + .overlay-thumb:hover { background: var(--term-scroll-hover, color-mix(in srgb, var(--text) 20%, transparent)); }
+.overlay-scroll + .overlay-thumb.dragging { background: var(--term-scroll-active, color-mix(in srgb, var(--text) 28%, transparent)); }

@@ -28,6 +28,7 @@ import { costOf, costText, costTitle, workspaceCost, dollars, costMode } from '.
 import { tabProjectHtml, openPort, repoOf } from './gitstatus.js';
 import { worktreeMarkHtml, branchLineHtml } from './worktreeplace.js';
 import { openNewWorkspace } from './newworkspace.js';
+import { overlayScrollbar } from './overlayscroll.js';
 import { SETTING_VALUES } from './constants.js';
 import { TEAM_ICON } from './teamviews.js';
 import { byId, find, targetOf, dragPointer, showError, MOUSE_OVER, CRUMB_ID, WORKSPACE_LIST_ID, fullNamesInRows } from './dom.js';
@@ -620,6 +621,7 @@ sidebar.addEventListener('transitionend', e => {
 });
 
 export function initSidebar() {
+  overlayScrollbar(list);
   applyMode();
   applyWidth();
   render();
