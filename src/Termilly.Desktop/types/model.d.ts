@@ -101,6 +101,16 @@ interface Note {
 }
 
 /** A workspace's own background: BACKGROUND.workspaceKind, with its gradient's name or picture's file. */
+/** The name of what an agent's session works on (js/taskname.js), and where it came from (TASK_NAME_FROM). */
+interface TaskName {
+  /** The session it names, or null when the agent didn't say. */
+  session: string | null;
+  name: string;
+  from: string;
+  /** Its agent was asked for a better name (not kept across restarts). */
+  asked?: boolean;
+}
+
 interface WorkspaceBackground {
   kind: string;
   gradient?: string;
@@ -310,6 +320,10 @@ interface Tab {
   alwaysNotify?: boolean;
   /** Its agent runs every command without asking (js/alloweverything.js); kept across restarts, gone with the terminal. */
   allowEverything?: boolean;
+  /** What its agent's session works on, as its name while the user gave it none (js/taskname.js); kept across restarts. */
+  taskName?: TaskName;
+  /** It isn't named by its task, whatever Settings say (js/taskname.js); kept across restarts. */
+  taskNameOff?: boolean;
   /** Set aside (js/panes.js setAsideTab): out of the layout, listed under its workspace until brought back; when. */
   setAside?: number;
   /** Its compact view's lines and elements (js/compact.js). */

@@ -121,6 +121,7 @@ import { recordReport } from './agentturns.js';
 import { agentReported } from './agentstatus.js';
 import { inEachDocument } from './windows.js';
 import { rememberSession, recordPrompt } from './myprompts.js';
+import { taskNameReport } from './taskname.js';
 import './tooltips.js';
 import { outputArrived } from './reprint.js';
 import { byId, find, targetOf, WORKSPACE_ID, TITLEBAR_ID } from './dom.js';
@@ -551,6 +552,7 @@ onHost(HOST.agent, report => {
     };
   rememberSession(tab);
   recordPrompt(tab, /** @type {Partial<Host_agent_1>} */ (m));
+  taskNameReport(tab, /** @type {Partial<Host_agent_1>} */ (m));
   // Its shell is back, and its prompt may have come before this report, while the agent's output didn't count.
   if (!tab.agent) noteOutput(tab);
   agentReported(tab, reportedBefore);

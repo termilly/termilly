@@ -333,6 +333,8 @@ export const EVENTS = Object.freeze({
   snippets: 'snippets',
   tab: 'tab',
   tabClosed: 'tabClosed',
+  /** A program in a terminal set its title (OSC 0 or 2), not in a replay: { tab, title } (js/taskname.js). */
+  terminalTitle: 'terminalTitle',
   /** Agent teams or a run changed (js/teamstate.js): the run, when it's one. */
   teams: 'teams',
   /** An agent's workers changed (js/workers.js): the terminal of the agent that started them. */
@@ -440,13 +442,34 @@ export const shellTitle = tab => tab.name || profileOf(tab)?.name || DEFAULT_TAB
 const SHELL_SOURCES = [PROFILE_SOURCE.local, PROFILE_SOURCE.wsl];
 
 /**
- * The agent's name, for a terminal called after its shell while one runs in it (as its badge shows), or null.
+ * The name of the task its agent's session works on (js/taskname.js), while names by task are on, or null. A new session
+ * has none until its first prompt.
+ * @param {Tab} tab
+ */
+function taskTitle(tab) {
+  const task = tab.taskName;
+  const current = task && task.session === (tab.agent?.session ?? null);
+  return current && state.settings.agents.nameByTask && !tab.taskNameOff ? task.name : null;
+}
+
+/**
+ * Whether a terminal shows its agent's name (or its task's) while one runs: its shell is local or WSL's, not a server's
+ * or one the user named.
+ * @param {Tab} tab
+ */
+export function showsAgentName(tab) {
+  const profile = profileOf(tab);
+  return !!profile && SHELL_SOURCES.includes(sourceOf(profile));
+}
+
+/**
+ * The agent's name, for a terminal called after its shell while one runs in it (as its badge shows), or null: its task's
+ * when it has one.
  * @param {Tab} tab
  */
 function agentTitle(tab) {
   const agent = tab.virtual ? null : runningAgent(tab);
-  const profile = profileOf(tab);
-  return agent && profile && SHELL_SOURCES.includes(sourceOf(profile)) ? agentKind(agent).name : null;
+  return agent && showsAgentName(tab) ? taskTitle(tab) ?? agentKind(agent).name : null;
 }
 
 /**
@@ -1015,10 +1038,10 @@ function serialize() {
     workspaces: state.workspaces.filter(w => !w.tmux).map(({ id, name, color, cwd, focusId, root, note, tasks, tasksRev, snippets, collapsed, copyTo, background }) => ({ id, name, color, cwd, focusId, tasks, tasksRev, root: withoutPreview(root), note, snippets, collapsed: collapsed || undefined, copyTo, background })),
     // A team member's terminal isn't saved: its run opens it again, resuming its session (Teams/TeamEngine.cs).
     tabs: [...state.tabs.values()].filter(t => !t.virtual && !t.team).map(t => {
-      const { id, wsId, profile, name, tags, noHistory, startCwd, env, startCommand, worktree, note, tasks, tasksRev, agentRead, agentType, openedBy, agentSessions, promptsClearedAt, stepsClearedAt, compactView, setAside, lineTimes, lineNumbers, alwaysNotify, allowEverything } = t;
+      const { id, wsId, profile, name, tags, noHistory, startCwd, env, startCommand, worktree, note, tasks, tasksRev, agentRead, agentType, openedBy, agentSessions, promptsClearedAt, stepsClearedAt, compactView, setAside, lineTimes, lineNumbers, alwaysNotify, allowEverything, taskName, taskNameOff } = t;
       // In a window of its own: it opens in one again after a restart, where it was (windowPlaces).
       const windowed = t.detached || t.windowed || undefined;
-      return { id, wsId, profile, name, tags, noHistory, startCwd, env, startCommand, worktree, note, tasks, tasksRev, agentRead, agentType, openedBy, agentSessions, promptsClearedAt: promptsClearedAt || undefined, stepsClearedAt: stepsClearedAt && Object.keys(stepsClearedAt).length ? stepsClearedAt : undefined, lastCwd: lastFolderOf(t) ?? undefined, windowed, compactView, setAside, lineTimes, lineNumbers, alwaysNotify, allowEverything };
+      return { id, wsId, profile, name, tags, noHistory, startCwd, env, startCommand, worktree, note, tasks, tasksRev, agentRead, agentType, openedBy, agentSessions, promptsClearedAt: promptsClearedAt || undefined, stepsClearedAt: stepsClearedAt && Object.keys(stepsClearedAt).length ? stepsClearedAt : undefined, lastCwd: lastFolderOf(t) ?? undefined, windowed, compactView, setAside, lineTimes, lineNumbers, alwaysNotify, allowEverything, taskName: taskName && { session: taskName.session, name: taskName.name, from: taskName.from }, taskNameOff };
     }),
   };
 }

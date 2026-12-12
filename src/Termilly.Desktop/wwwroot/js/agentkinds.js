@@ -56,6 +56,8 @@ import { MINUTE_MS } from './util.js';
  *   becomes "#1"), as Codex does; Claude Code counts on through the session
  * @property {boolean} panelsUnderRule whether its "/" commands draw a panel without numbers in its input box's place, under
  *   a rule from the screen's left edge (Claude Code's /config, /mcp), which the views open the terminal on (compactdrawer.js)
+ * @property {boolean} titlesItsTopic whether it names its session's topic in the terminal's title ("✳ Fix Login Bug"), as
+ *   Claude Code does: the terminal is named after it, and the agent isn't asked for a name (taskname.js)
  */
 
 /** The keys that interrupt an agent where it is, and what they're called. */
@@ -69,7 +71,7 @@ const INTERRUPT = Object.freeze({
 const BASICS = Object.freeze({
   resume: null, exit: null, hookAtStart: false, inputMark: null, enterAfterQuiet: false, interrupt: INTERRUPT.esc, status: null,
   usage: null, limits: null, compact: false, suggestsPrompts: false, reprintsOnResize: false, setsColors: false, fills: [], unattended: false, asksUnattended: false, takesPrompt: false, renumbersPictures: false, spacesPictures: false,
-  panelsUnderRule: false,
+  panelsUnderRule: false, titlesItsTopic: false,
 });
 
 /** @type {Readonly<Record<string, AgentKind>>} */
@@ -82,7 +84,7 @@ export const AGENTS = Object.freeze({
     // A refresh takes a tiny Haiku prompt, so not often.
     limits: { command: '/usage', maxAgeMs: 15 * MINUTE_MS, byAccount: true, plans: 'Pro and Max plans' },
     compact: true, suggestsPrompts: true, reprintsOnResize: true, setsColors: false, fills: [], unattended: true, asksUnattended: true, takesPrompt: true,
-    renumbersPictures: false, spacesPictures: false, panelsUnderRule: true,
+    renumbersPictures: false, spacesPictures: false, panelsUnderRule: true, titlesItsTopic: true,
   },
   [AGENT_KIND.codex]: {
     name: AGENT_KIND.codexName, short: AGENT_KIND.codexName, icon: PROFILE_ICON.codex, program: AGENT_KIND.codex,
@@ -91,7 +93,7 @@ export const AGENTS = Object.freeze({
     usage: { setting: 'codexUsage', statusLine: false, cacheWritten: false, turns: 'Requests' },
     limits: { command: '/status', maxAgeMs: 5 * MINUTE_MS, byAccount: false, plans: '' },
     compact: true, suggestsPrompts: false, reprintsOnResize: false, setsColors: false, fills: [], unattended: true, asksUnattended: false, takesPrompt: true,
-    renumbersPictures: true, spacesPictures: true, panelsUnderRule: false,
+    renumbersPictures: true, spacesPictures: true, panelsUnderRule: false, titlesItsTopic: false,
   },
   [AGENT_KIND.copilot]: {
     ...BASICS, name: AGENT_KIND.copilotName, short: 'Copilot', icon: PROFILE_ICON.copilot, program: AGENT_KIND.copilot,

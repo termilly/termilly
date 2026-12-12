@@ -524,6 +524,11 @@ internal sealed record AgentSettings
     /// Haiku prompt at most every 15 minutes (Features/PlanRefresh.cs).
     /// </summary>
     public bool RefreshLimits { get; init; } = true;
+    /// <summary>
+    /// An agent terminal the user didn't name is called after its task, in up to three words: the agent's own title, else
+    /// a name its agent gives the first prompt (Features/TaskNames.cs), else the prompt's first words (js/taskname.js).
+    /// </summary>
+    public bool NameByTask { get; init; } = true;
     /// <summary>An agent's background tasks as rows under its terminal in the sidebar (Features/BackgroundTasks.cs).</summary>
     public bool TasksInSidebar { get; init; } = true;
     /// <summary>An agent's background tasks as a chip in its terminal's bar, which lists them.</summary>

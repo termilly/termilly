@@ -3,7 +3,7 @@
 // shell profiles. Notifications and sounds have their own page (notifications.js).
 
 import { sys, SYSTEM_NAME } from '../host.js';
-import { state, isSshProfile, activityChanged, GROUPS } from '../store.js';
+import { state, isSshProfile, activityChanged, emit, GROUPS, EVENTS } from '../store.js';
 import { escapeHtml, ICONS, profileOptionsHtml } from '../ui.js';
 import { environments } from '../environments.js';
 import { updateSettings } from '../preferences.js';
@@ -80,6 +80,8 @@ const agentRows = () => row('Agent integration', 'Claude Code and Codex report w
     seg('agents.costDisplay', [[costDisplay.cost, 'Dollars'], [costDisplay.tokens, 'Tokens'], [costDisplay.off, OFF_LABEL]]), { keywords: 'agent claude cost price dollars tokens spend usage budget' })
   + row('Agent activity line', 'What the agent is doing, under its row in the sidebar.',
     seg('agents.line', [[agentLine.on, 'On'], [agentLine.off, OFF_LABEL]]), { keywords: 'agent claude activity status line sidebar' })
+  + row('Name agent terminals by their task', 'Up to three words, until you name one. Claude Code’s own title, or a name its agent gives.',
+    toggle('agents.nameByTask'), { keywords: 'agent claude codex terminal name title task rename automatic' })
   + row('Show a command as', 'Steps reads a chain out step by step. Also on the dialog’s switch.',
     seg('agents.askView', [[askView.command, 'Command'], [askView.steps, 'Steps']]), { keywords: 'agent claude permission ask command steps dialog preview' })
   + row('Live agents', 'Above this many, idle agents in other workspaces sleep.',
@@ -157,6 +159,7 @@ const TERMINAL = {
   input: triggerInput,
   changed(key) {
     if (key === 'interface.showActivity' || key === 'agents.tasksInSidebar') for (const tab of state.tabs.values()) activityChanged(tab, true);
+    if (key === 'agents.nameByTask') for (const tab of state.tabs.values()) emit(EVENTS.tab, tab);
   },
 };
 

@@ -213,6 +213,7 @@ export const PAGE = Object.freeze({
   taskFilesPick: 'taskFiles:pick',
   taskFilesPicture: 'taskFiles:picture',
   taskFilesWrite: 'taskFiles:write',
+  tasknameAsk: 'taskname:ask',
   teamAction: 'team:action',
   teamCheckAsk: 'team:checkAsk',
   teamMemberClosed: 'team:memberClosed',
@@ -378,6 +379,7 @@ export const HOST = Object.freeze({
   taskFilesAdded: 'taskFiles:added',
   taskFilesFolder: 'taskFiles:folder',
   taskFilesPicture: 'taskFiles:picture',
+  tasknameNamed: 'taskname:named',
   teamCheckOffer: 'team:checkOffer',
   teamClose: 'team:close',
   teamDone: 'team:done',
@@ -640,6 +642,7 @@ export const HOST = Object.freeze({
 /** @typedef {{ requestId?: string|null, task?: string }} Page_taskFilesPick */
 /** @typedef {{ requestId?: string|null, task?: string, name?: string }} Page_taskFilesPicture */
 /** @typedef {{ requestId?: string|null, task?: string, name?: string, text?: string|null, data?: string|null }} Page_taskFilesWrite */
+/** @typedef {{ id?: string, session?: string|null, agent?: string, prompt?: string }} Page_tasknameAsk */
 /** @typedef {{ requestId?: string, run?: string, action?: string, task?: number|null, item?: string|null, text?: string|null, member?: string|null, shown?: boolean, finish?: any|null, answers?: Array<string>|null }} Page_teamAction */
 /** @typedef {{ requestId?: string, folder?: string }} Page_teamCheckAsk */
 /** @typedef {{ pane?: string }} Page_teamMemberClosed */
@@ -825,6 +828,7 @@ export const HOST = Object.freeze({
 /** @typedef {{ requestId: string|null, files: Array<TaskFileView>, error?: string|null }} Host_taskFilesAdded */
 /** @typedef {{ requestId: string|null, folder: string }} Host_taskFilesFolder */
 /** @typedef {{ requestId: string|null, picture: string|null }} Host_taskFilesPicture */
+/** @typedef {{ id: string, session: string|null, name: string }} Host_tasknameNamed */
 /** @typedef {{ requestId: string, check: string }} Host_teamCheckOffer */
 /** @typedef {{ pane: string }} Host_teamClose */
 /** @typedef {{ requestId: string, error: string|null, refused?: any|null }} Host_teamDone */
@@ -1068,6 +1072,7 @@ export const HOST = Object.freeze({
  *   'taskFiles:pick': Page_taskFilesPick,
  *   'taskFiles:picture': Page_taskFilesPicture,
  *   'taskFiles:write': Page_taskFilesWrite,
+ *   'taskname:ask': Page_tasknameAsk,
  *   'team:action': Page_teamAction,
  *   'team:checkAsk': Page_teamCheckAsk,
  *   'team:memberClosed': Page_teamMemberClosed,
@@ -1233,6 +1238,7 @@ export const HOST = Object.freeze({
  *   'taskFiles:added': Host_taskFilesAdded,
  *   'taskFiles:folder': Host_taskFilesFolder,
  *   'taskFiles:picture': Host_taskFilesPicture,
+ *   'taskname:named': Host_tasknameNamed,
  *   'team:checkOffer': Host_teamCheckOffer,
  *   'team:close': Host_teamClose,
  *   'team:done': Host_teamDone,
