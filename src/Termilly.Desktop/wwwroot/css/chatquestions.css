@@ -1,0 +1,8 @@
+/* What an agent asks through Termilly, in its Chat (js/compactquestions.js): the card is the permission card's
+   (.cv-card); under its buttons, where else it can be answered. Once answered, and for an update, one line. */
+.cq-where { margin-top: 8px; color: var(--faint); font-size: .88em; }
+.cq-line { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; margin: 8px 0; padding: 6px 10px; border-radius: 6px; background: var(--hover); font-size: .95em; }
+.cq-asked { color: var(--muted); }
+.cq-said { color: var(--text-strong); }
+.cq-info button { padding: 0; color: var(--accent); font: inherit; }
+.cq-info button:hover { text-decoration: underline; }

@@ -41,6 +41,8 @@ import { wireMode, showMode } from './compactmode.js';
 import { showToast } from './toasts.js';
 import { wireWorksIn, showWorksIn, startsInWorktree, sendToWorktree, isMoving } from './worksin.js';
 import { workersHtml, wireWorkers } from './workercards.js';
+import { questionsHtml, waitingIn, wireQuestions, questionKey } from './compactquestions.js';
+import { watchQuestions } from './questions.js';
 import { setupHtml, wireSetup } from './worktreesetup.js';
 import { doneHtml, wireDone } from './worktreedone.js';
 import { cardKey } from './compactcardkeys.js';
@@ -605,7 +607,7 @@ function wireBox(tab, el, input, sendNow) {
     passKey: data => passKey(tab, data),
     agent: () => runningAgent(tab),
     folder: () => agentFolder(tab),
-    cardKey: e => cardKey(el, e, (key, menu) => pick(tab, key, menu), key => focusTyped(el, key)),
+    cardKey: e => cardKey(el, e, (key, menu) => pick(tab, key, menu), key => focusTyped(el, key)) || questionKey(el, e),
     suggestion: () => compactOf(tab).suggestion ?? null,
     hasPictures: () => shownPictures(el).length > 0,
     // The user's own: not the lines Termilly typed into the agent (a worker's report, a team member's note).
@@ -806,12 +808,14 @@ function submit(tab, input) {
 }
 
 /**
- * The cards under the lines: an agent's workers, a new worktree being set up, and what a worktree's branch holds.
+ * The cards under the lines: an agent's workers, a new worktree being set up, what a worktree's branch holds, and what
+ * the agent asks through Termilly.
  * @param {Tab} tab
  * @param {HTMLElement} el the view
  */
 function wireCards(tab, el) {
   wireWorkers(el);
+  wireQuestions(el);
   wireSetup(tab, el, () => render(tab));
   wireDone(tab, el, () => render(tab), text => typePrompt(tab, text));
 }
@@ -944,6 +948,15 @@ const howDrawn = tab => ({
   live: waitsForAnswer(tab) || tab.agent?.state === AGENT_STATE.working,
 });
 
+/**
+ * What the agent asked through Termilly, at the feed's end (compactquestions.js): what it asked since the newest line.
+ * @param {Tab} tab
+ */
+function askedHtml(tab) {
+  const newest = compactOf(tab).lines.reduce((at, line) => Math.max(at, line.at ?? 0), 0);
+  return questionsHtml(tab, agentKind(runningAgent(tab)).short, newest);
+}
+
 /** @param {Tab} tab */
 function draw(tab) {
   const c = compactOf(tab);
@@ -952,8 +965,8 @@ function draw(tab) {
   const feed = find(c.el, FEED);
   const following = isFollowing(feed);
   const html = c.lines.length || waitsForAnswer(tab)
-    ? `<div class="cv-lines">${linesHtml(c.lines, lineLinks(tab, c.lines, () => render(tab)), howDrawn(tab))}</div>${workersHtml(tab)}${setupHtml(tab)}${doneHtml(tab)}${workingHtml(tab)}`
-    : `${setupHtml(tab) || emptyHtml(tab)}${workersHtml(tab)}${doneHtml(tab)}`;
+    ? `<div class="cv-lines">${linesHtml(c.lines, lineLinks(tab, c.lines, () => render(tab)), howDrawn(tab))}</div>${workersHtml(tab)}${setupHtml(tab)}${doneHtml(tab)}${workingHtml(tab)}${askedHtml(tab)}`
+    : `${setupHtml(tab) || emptyHtml(tab)}${workersHtml(tab)}${doneHtml(tab)}${askedHtml(tab)}`;
   // Drawn again only when it changed: new elements under a pressed mouse button would lose its click (a press on a
   // card moves the focus about, which draws the view again), and a selection in the feed would be lost.
   if (drawn.get(feed) !== html) {
@@ -1424,7 +1437,8 @@ function stepRuns(tab) {
 function workingHtml(tab) {
   const name = escapeHtml(agentKind(runningAgent(tab)).short);
   if (waitsForAnswer(tab)) return cardOf(tab, name);
-  if (stepRuns(tab)) return '';
+  // It waits for an answer to its own question, whose card says so.
+  if (waitingIn(tab) || stepRuns(tab)) return '';
   if (tab.agent?.state === AGENT_STATE.working) return `<div class="cv-working">${workingGlyphHtml(state.settings.agents.working)}${name} is working</div>`;
   // Started again on a session the feed already shows (a resume): a menu it shows first comes under it, or else the
   // note that what it shows is in the terminal (an update it runs).
@@ -1593,6 +1607,8 @@ on(EVENTS.settings, () => {
     }
   }
 });
+// A question asked, answered or put away: the Chats show it.
+watchQuestions(() => { for (const tab of state.tabs.values()) if (tab.compact?.el) render(tab); });
 // Termilly saw the agent's program start or stop (a session restored at start: Codex reports nothing before its first
 // prompt), so the view comes or goes with it.
 on(EVENTS.tab, tab => {

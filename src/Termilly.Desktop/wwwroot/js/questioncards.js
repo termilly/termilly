@@ -7,6 +7,7 @@
 import { state } from './store.js';
 import { escapeHtml } from './ui.js';
 import { QUESTION_STATUS } from './questions.js';
+import { ANSWER_LABEL } from './questionreply.js';
 import { titleLineHtml, clearHtml, failHtml } from './inboxrows.js';
 import { DOT } from './inboxgroups.js';
 import { STATUS } from './inboxhistory.js';
@@ -75,7 +76,7 @@ function askHtml(q, ctx) {
   const noteBox = isOpen(q.id, OPENED.note) ? `<div class="q-line">${boxHtml(noteKey(q.id), 'Note for the agent', ctx)}</div>` : '';
   if (q.ui === QUESTION_KIND.options) return `${choicesHtml(q)}<div class="q-line">${details}${note}</div>${noteBox}`;
   if (q.ui === QUESTION_KIND.approve) {
-    return `<div class="q-line">${buttonHtml(q.id, CARD_ACTION.deny, 'Deny')}${buttonHtml(q.id, CARD_ACTION.approve, 'Approve', 'primary')}${details}${note}</div>${noteBox}`;
+    return `<div class="q-line">${buttonHtml(q.id, CARD_ACTION.deny, ANSWER_LABEL.deny)}${buttonHtml(q.id, CARD_ACTION.approve, ANSWER_LABEL.approve, 'primary')}${details}${note}</div>${noteBox}`;
   }
   if (q.ui === QUESTION_KIND.ask) {
     const chips = q.suggestions.map(s => buttonHtml(q.id, CARD_ACTION.pick, escapeHtml(s), CLASS.chip, s)).join('');
