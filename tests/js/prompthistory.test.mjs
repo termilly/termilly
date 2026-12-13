@@ -22,13 +22,13 @@ test('Down goes back to newer ones, and past the newest to the empty box', () =>
   const h = promptHistory();
   h.up(box(''), SENT);
   h.up(box('third'), SENT);
-  assert.equal(h.down(box('second\nwith a second line')), 'third');
-  assert.equal(h.down(box('third')), '');
-  assert.equal(h.down(box('')), null);
+  assert.equal(h.down(box('second\nwith a second line'), SENT), 'third');
+  assert.equal(h.down(box('third'), SENT), '');
+  assert.equal(h.down(box(''), SENT), null);
 });
 
 test('Down without going up first is left to the box', () => {
-  assert.equal(promptHistory().down(box('')), null);
+  assert.equal(promptHistory().down(box(''), SENT), null);
 });
 
 test('words typed in the box are not replaced: Up and Down move in them', () => {
@@ -50,9 +50,9 @@ test('in a prompt of several lines Up goes up its lines first, Down down them', 
   assert.equal(h.up(box('third'), SENT), two);
   assert.equal(h.up(box(two), SENT), null, 'the caret at its end is on its last line');
   assert.equal(h.up(box(two, 3), SENT), 'first', 'on its first line');
-  h.down(box('first'));
-  assert.equal(h.down(box(two, 3)), null, 'on its first line Down moves down it');
-  assert.equal(h.down(box(two)), 'third');
+  h.down(box('first'), SENT);
+  assert.equal(h.down(box(two, 3), SENT), null, 'on its first line Down moves down it');
+  assert.equal(h.down(box(two), SENT), 'third');
 });
 
 test('the same prompt sent twice in a row is shown once', () => {
@@ -63,4 +63,21 @@ test('the same prompt sent twice in a row is shown once', () => {
 
 test('no prompts yet: Up is left to the box', () => {
   assert.equal(promptHistory().up(box(''), []), null);
+});
+
+test('words typed into the box end the walk, even the same words as the prompt shown', () => {
+  const h = promptHistory();
+  h.up(box(''), SENT);
+  h.typed();
+  assert.equal(h.down(box('third'), SENT), null);
+  assert.equal(h.up(box('third'), SENT), null);
+});
+
+test('the prompts changing meanwhile (another session) start the walk again from the newest', () => {
+  const h = promptHistory();
+  h.up(box(''), SENT);
+  h.up(box('third'), SENT);
+  const other = ['another session'];
+  assert.equal(h.up(box('second\nwith a second line', 0), other), null, 'the box shows a prompt of the other list: the words are the user\'s');
+  assert.equal(h.up(box(''), other), 'another session');
 });

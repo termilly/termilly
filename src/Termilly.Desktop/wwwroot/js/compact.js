@@ -32,6 +32,7 @@ import { wirePictures, showPictures, shownPictures, removingPicture } from './co
 import { lineLinks, clickLink, wireCtrl } from './compactlinks.js';
 import { readMenu, questionMenu, cardHtml, menuKey, stillAsks, keyedByWhatShows, PROMPT_START } from './compactcard.js';
 import { wireInput } from './compactinput.js';
+import { typedByTermilly } from './typedbytermilly.js';
 import { COMPOSER_HTML, INPUT, SEND_BUTTON, showSendOrStop, stopsShown, takesKeyboardOnShow } from './compactcomposer.js';
 import { wireTools } from './compacttools.js';
 import { wireMode, showMode } from './compactmode.js';
@@ -605,7 +606,8 @@ function wireBox(tab, el, input, sendNow) {
     cardKey: e => cardKey(el, e, (key, menu) => pick(tab, key, menu), key => focusTyped(el, key)),
     suggestion: () => compactOf(tab).suggestion ?? null,
     hasPictures: () => shownPictures(el).length > 0,
-    prompts: () => compactOf(tab).lines.filter(line => line.kind === COMPACT_KIND.prompt).map(line => line.text),
+    // The user's own: not the lines Termilly typed into the agent (a worker's report, a team member's note).
+    prompts: () => compactOf(tab).lines.filter(line => line.kind === COMPACT_KIND.prompt && !typedByTermilly(tab, line.text)).map(line => line.text),
     ownScreen: () => !!compactOf(tab).drawer,
   });
   wirePictures({

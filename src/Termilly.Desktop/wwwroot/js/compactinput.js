@@ -57,7 +57,7 @@ const COMMANDS = Object.freeze({
  * @typedef {{ value: string, label: string, detail: string }} Pick
  * @typedef {{ tab: Tab, input: HTMLTextAreaElement, list: HTMLElement, picks: Pick[], at: number,
  *   word: { kind: string, start: number } | null, timer: number, asked: number, leftTodo: boolean,
- *   history: ReturnType<typeof promptHistory> }} InputState
+ *   history: ReturnType<typeof promptHistory>, recalling: boolean }} InputState
  * @typedef {{ submit: () => void, passKey: (data: string) => void, agent: () => string | null, folder: () => string | null,
  *   cardKey: (e: KeyboardEvent) => boolean, suggestion: () => string | null, hasPictures: () => boolean,
  *   prompts: () => string[], ownScreen: () => boolean }} InputHooks
@@ -73,9 +73,12 @@ const COMMANDS = Object.freeze({
 export function wireInput(tab, el, hooks) {
   const input = /** @type {HTMLTextAreaElement} */ (find(el, INPUT));
   /** @type {InputState} */
-  const s = { tab, input, list: find(el, '.cv-picks'), picks: [], at: 0, word: null, timer: 0, asked: 0, leftTodo: false, history: promptHistory() };
+  const s = { tab, input, list: find(el, '.cv-picks'), picks: [], at: 0, word: null, timer: 0, asked: 0, leftTodo: false, history: promptHistory(), recalling: false };
   input.addEventListener('keydown', e => onKey(s, e, hooks));
-  input.addEventListener('input', () => findWord(s, hooks));
+  input.addEventListener('input', () => {
+    if (!s.recalling) s.history.typed();
+    findWord(s, hooks);
+  });
   // A click in the list moves the focus about (the pane gives its terminal the focus, which hands it back to the box):
   // the list closes only if the box is left for good.
   input.addEventListener('blur', () => setTimeout(() => { if (input.ownerDocument.activeElement !== input) close(s); }));
@@ -139,11 +142,13 @@ function historyKey(s, e, hooks) {
   if ((!up && e.key !== ARROWS.down) || e.shiftKey || e.ctrlKey || e.altKey || e.metaKey) return false;
   if (hooks.ownScreen() || hooks.hasPictures() || s.input.readOnly) return false;
   const box = { value: s.input.value, caret: s.input.selectionStart ?? s.input.value.length };
-  const text = up ? s.history.up(box, hooks.prompts()) : s.history.down(box);
+  const text = up ? s.history.up(box, hooks.prompts()) : s.history.down(box, hooks.prompts());
   if (text === null) return !s.input.value;
   s.input.value = text;
   s.input.setSelectionRange(text.length, text.length);
+  s.recalling = true;
   s.input.dispatchEvent(new Event('input')); // the box fits its text
+  s.recalling = false;
   close(s); // a prompt brought back that starts with / or @ isn't being typed: no list
   return true;
 }

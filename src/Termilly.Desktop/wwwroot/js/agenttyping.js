@@ -8,6 +8,7 @@ import { send } from './host.js';
 import { state, on, runningAgent, EVENTS } from './store.js';
 import { beforeEnter } from './enterwait.js';
 import { AGENT_STATE } from './constants.js';
+import { noteTyped } from './typedbytermilly.js';
 
 const PASTE = Object.freeze({ start: '\x1b[200~', end: '\x1b[201~' });
 
@@ -44,6 +45,7 @@ const typing = new WeakMap();
  * @returns {Promise<void>} done once it's in, or dropped because no agent is there
  */
 export function typeToAgent(tab, text) {
+  noteTyped(tab, text);
   const typed = (typing.get(tab) ?? Promise.resolve()).then(() => typeLine(tab, text));
   typing.set(tab, typed);
   return typed;
