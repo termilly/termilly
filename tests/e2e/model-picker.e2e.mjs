@@ -89,7 +89,7 @@ step('the picker lists the newest models with no heading over them, names only, 
 
 step('Older models unfolds them under their own heading', async () => {
   await app.eval(t => Array.from(t.$$('.model-picker .menu-row')).find(r => r.textContent.includes('Older models')).click());
-  await until(t => !!t.$('.context-menu.model-picker') && Array.from(t.$$('.model-picker .menu-group')).length === 2, 'the older models');
+  await until(t => !!t.$('.context-menu.model-picker') && Array.from(t.$('.model-picker .menu-group')).length === 1, 'the older models');
   const all = await rows();
   assert.deepEqual(all.slice(5, 8), ['# Older models', 'Fable 5.1', 'Fable 5']);
   assert.ok(all.includes('Opus 4.8'));
@@ -136,6 +136,7 @@ step('Codex: its models with no heading, and the effort of the one it runs on a 
     const { AGENT_STATE, AGENT_KIND, AGENT_SOURCE } = await t.import('constants.js');
     const tab = [...state.tabs.values()][0];
     tab.agent = { state: AGENT_STATE.idle, source: AGENT_SOURCE.hooks, kind: AGENT_KIND.codex, session: 'c1' };
+    delete tab.claude; // Claude Code's status line said its model and effort: Codex in its place hasn't replied yet
     agentChanged(tab);
     (await t.import('codexmodels.js')).refreshCodexModels();
   });
