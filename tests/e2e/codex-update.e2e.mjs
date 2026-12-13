@@ -5,8 +5,11 @@ import assert from 'node:assert/strict';
 import { startApp } from './harness.mjs';
 import { until } from './process.mjs';
 
-/** What Codex 0.177.3 prints after "Update now", then it ends. The fake does so on every start. */
-const UPDATED = 'Updating Codex via `npm install -g @openai/codex`...\r\nchanged 2 packages in 16s\r\n\r\n🎉 Update ran successfully! Please restart Codex.\r\n';
+/**
+ * What Codex 0.177.3 prints after "Update now", then it ends, after wiping the screen and scrollback as it starts
+ * (which takes the mark where the command's output began). The fake does so on every start.
+ */
+const UPDATED = '\x1b[H\x1b[2J\x1b[3J' + 'Updating Codex via `npm install -g @openai/codex`...\r\nchanged 2 packages in 16s\r\n\r\n🎉 Update ran successfully! Please restart Codex.\r\n';
 
 let app;
 let failed = false;

@@ -8,6 +8,8 @@ import { AGENT_KIND } from './constants.js';
 
 /** What Codex prints last as it ends after a good update (0.177). */
 const UPDATED = /Update ran successfully!\s*Please restart Codex\.?$/;
+/** Rows read up to the cursor: Codex's last line is among them, wrapped or not. */
+const LAST_ROWS = 12;
 /** More than one command on the line: typed again, all of them would run again. */
 const SEVERAL = /[;&|\n`]|\$\(/;
 /** Codex's commands that never show the update offer: only Codex itself, maybe resuming a session, does. */
@@ -17,7 +19,7 @@ const NOT_THE_APP = new Set(['exec', 'e', 'login', 'logout', 'mcp', 'mcp-server'
  * The command to start Codex again with, or null: the command that ended was Codex itself and nothing else, it ended
  * well, its output's last line says it updated, and it wasn't Codex started again already.
  * @param {{ command: string, lines: string[], exitCode: number | null, startedAgain: boolean }} ended
- *   lines: the command's own output; startedAgain: Termilly typed this command after an update
+ *   lines: the terminal's last lines as it ended; startedAgain: Termilly typed this command after an update
  */
 export function restartCommand({ command, lines, exitCode, startedAgain }) {
   const words = command.trim().split(/\s+/);
@@ -28,17 +30,17 @@ export function restartCommand({ command, lines, exitCode, startedAgain }) {
 }
 
 /**
- * A command's output lines, from where it started to the cursor, each line whole (rows the terminal wrapped joined).
+ * The last lines up to a terminal's cursor as a command ends, each whole (rows the terminal wrapped joined). Not from
+ * the mark where its output began: Codex wipes the screen and scrollback as it starts, and that mark goes, or is moved
+ * to the bottom. Only the last line counts (restartCommand), and that one is the command's own.
  * @param {any} term xterm
- * @param {{ outputMarker?: any, outputOffset?: number }} run
  */
-export function outputLines(term, run) {
+export function lastLines(term) {
   const buffer = term.buffer.active;
-  if (!run.outputMarker || run.outputMarker.isDisposed) return [];
   const end = buffer.baseY + buffer.cursorY;
   /** @type {string[]} */
   const lines = [];
-  for (let y = run.outputMarker.line + (run.outputOffset ?? 0); y <= end; y++) {
+  for (let y = Math.max(0, end - LAST_ROWS); y <= end; y++) {
     const line = buffer.getLine(y);
     if (!line) continue;
     const text = line.translateToString(true);

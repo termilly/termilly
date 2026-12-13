@@ -42,3 +42,26 @@ test('Codex started again after an update that ends so too is left for the user'
 test('a shell without exit codes still counts the update', () => {
   assert.equal(ended({ exitCode: null }), 'codex');
 });
+
+const { lastLines } = await import('../../src/Termilly.Desktop/wwwroot/js/codexupdate.js');
+
+/** A terminal holding these rows, its cursor on the last; a row starting with '~' continues the one above. */
+function termOf(rows) {
+  const lines = rows.map(row => ({ isWrapped: row.startsWith('~'), translateToString: () => row.replace(/^~/, '') }));
+  return { buffer: { active: { baseY: 0, cursorY: rows.length - 1, getLine: y => lines[y] } } };
+}
+
+// Read up to the cursor, not from the mark where the output began: Codex wipes the screen and scrollback as it
+// starts, and that mark goes or is moved to the bottom (seen on Windows: the command's output read as one empty row).
+test("the terminal's last lines are read up to the cursor, rows it wrapped joined, and say Codex updated", () => {
+  const term = termOf(['PS> codex resume 01a2', 'Updating Codex', 'changed 2 packages', '🎉 Update ran successfully!', '~ Please restart Codex.', '']);
+  const lines = lastLines(term);
+  assert.deepEqual(lines.slice(-2), ['🎉 Update ran successfully! Please restart Codex.', '']);
+  assert.equal(restartCommand({ command: 'codex resume 01a2', lines, exitCode: 0, startedAgain: false }), 'codex resume 01a2');
+});
+
+test('only the last rows are read', () => {
+  const rows = Array.from({ length: 40 }, (_, i) => `row ${i}`);
+  const lines = lastLines(termOf(rows));
+  assert.ok(lines.length < 20 && lines.at(-1) === 'row 39');
+});
