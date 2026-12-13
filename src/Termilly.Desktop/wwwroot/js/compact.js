@@ -9,7 +9,7 @@ import { PAGE, HOST } from './protocol.js';
 import { wireFeedScrollToEnd } from './scrolltoend.js';
 import { send, onHost } from './host.js';
 import { state, on, emit, runningAgent, runsClaude, persist, agentChanged, EVENTS } from './store.js';
-import { AGENT_STATE, AGENT_KIND, COMPACT_LIMIT, COMPACT_VERB, CLAUDE_TOOL, HOOK_EVENT, SETTING_VALUES } from './constants.js';
+import { AGENT_STATE, AGENT_KIND, COMPACT_KIND, COMPACT_LIMIT, COMPACT_VERB, CLAUDE_TOOL, HOOK_EVENT, SETTING_VALUES } from './constants.js';
 import { agentKind } from './agentkinds.js';
 import { escapeHtml, ICONS } from './ui.js';
 import { showMenu, closeAnchoredIn } from './popups.js';
@@ -605,6 +605,8 @@ function wireBox(tab, el, input, sendNow) {
     cardKey: e => cardKey(el, e, (key, menu) => pick(tab, key, menu), key => focusTyped(el, key)),
     suggestion: () => compactOf(tab).suggestion ?? null,
     hasPictures: () => shownPictures(el).length > 0,
+    prompts: () => compactOf(tab).lines.filter(line => line.kind === COMPACT_KIND.prompt).map(line => line.text),
+    ownScreen: () => !!compactOf(tab).drawer,
   });
   wirePictures({
     el, input,

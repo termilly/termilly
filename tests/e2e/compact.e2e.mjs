@@ -220,6 +220,27 @@ test('Codex starting with no menu (an update it runs) says so under a resumed se
   await app.waitFor('.compact-view', { gone: true });
 }, { ready: '.cv-empty .cv-open-terminal' }));
 
+test('Up and Down in the prompt box bring back the earlier prompts, as the agent\'s own input line does', () => scenario('compact-history', ['', '  >_ OpenAI Codex', ''], async app => {
+  await app.eval(async t => {
+    const { state, agentChanged } = await t.import('store.js');
+    const tab = [...state.tabs.values()].find(tab => tab.view?.term && tab.compactView);
+    tab.compact.lines = [{ key: 'p1', kind: 'prompt', text: 'the first prompt' }, { key: 'r1', kind: 'reply', text: 'done' },
+      { key: 'p2', kind: 'prompt', text: 'the second prompt' }];
+    agentChanged(tab);
+  });
+  await app.waitFor('.cv-prompt');
+  const box = () => app.eval(t => t.$('.cv-input').value);
+  await app.key('.cv-input', 'ArrowUp');
+  assert.equal(await box(), 'the second prompt');
+  await app.key('.cv-input', 'ArrowUp');
+  assert.equal(await box(), 'the first prompt');
+  await app.key('.cv-input', 'ArrowDown');
+  assert.equal(await box(), 'the second prompt');
+  await app.key('.cv-input', 'ArrowDown');
+  assert.equal(await box(), '');
+  assert.deepEqual((await events(app)).filter(e => e.event === 'key'), [], 'no arrow reached Codex');
+}, { ready: '.cv-input:not([readonly])' }));
+
 test('Send from the prompt box never shows the terminal under it while Codex takes the prompt', () => scenario('compact-send', ['', '  >_ OpenAI Codex', ''], async app => {
   // Counts each time the drawer opens (the terminal's rows showing under the view).
   await app.eval(t => {

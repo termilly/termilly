@@ -1,7 +1,7 @@
 // @ts-check
 // The compact view's prompt box (js/compact.js): Enter sends what's in it. With nothing in it, the keys an agent's
-// own screen answers go to the agent: Esc (stop, back), Shift+Tab (its mode), Up and Down (its menus, its history)
-// and Enter (pick). A prompt the agent suggests shows dim in the empty box, and Right arrow puts it in to edit or
+// own screen answers go to the agent: Esc (stop, back), Shift+Tab (its mode), Up and Down while its own screen shows
+// (a menu, a panel) and Enter (pick). Otherwise Up and Down bring back the earlier prompts (prompthistory.js). A prompt the agent suggests shows dim in the empty box, and Right arrow puts it in to edit or
 // send. "/" at the start lists the agent's commands, and "@" offers the files of its folder, in a list
 // above the box: Up and Down move in it, Enter or Tab takes one, Esc closes it.
 
@@ -13,9 +13,12 @@ import { AGENT_KIND } from './constants.js';
 import { INPUT } from './compactcomposer.js';
 import { BACK_TAB } from './compactmoderules.js';
 import { SNIPPET_WORD, promptPicks, usePrompt, taskPicks, withTask } from './compactsnippets.js';
+import { promptHistory } from './prompthistory.js';
 
 /** The keys that go to the agent from an empty box, as its terminal would get them. */
 const PASS_KEYS = Object.freeze({ Escape: '\x1b', ArrowUp: '\x1b[A', ArrowDown: '\x1b[B', Enter: '\r' });
+/** The keys that walk through the earlier prompts, unless the agent's own screen shows. */
+const ARROWS = Object.freeze({ up: 'ArrowUp', down: 'ArrowDown' });
 /** The key that takes the prompt the agent suggests, as in its own input line. */
 const ARROW_RIGHT = 'ArrowRight';
 /** The word being typed at the caret: a command at the box's start, or a file after an @. */
@@ -53,9 +56,12 @@ const COMMANDS = Object.freeze({
 /**
  * @typedef {{ value: string, label: string, detail: string }} Pick
  * @typedef {{ tab: Tab, input: HTMLTextAreaElement, list: HTMLElement, picks: Pick[], at: number,
- *   word: { kind: string, start: number } | null, timer: number, asked: number, leftTodo: boolean }} InputState
+ *   word: { kind: string, start: number } | null, timer: number, asked: number, leftTodo: boolean,
+ *   history: ReturnType<typeof promptHistory> }} InputState
  * @typedef {{ submit: () => void, passKey: (data: string) => void, agent: () => string | null, folder: () => string | null,
- *   cardKey: (e: KeyboardEvent) => boolean, suggestion: () => string | null, hasPictures: () => boolean }} InputHooks
+ *   cardKey: (e: KeyboardEvent) => boolean, suggestion: () => string | null, hasPictures: () => boolean,
+ *   prompts: () => string[], ownScreen: () => boolean }} InputHooks
+ *   prompts: the prompts sent so far, oldest first; ownScreen: whether the agent's own screen shows (a menu, a panel)
  */
 
 /**
@@ -67,7 +73,7 @@ const COMMANDS = Object.freeze({
 export function wireInput(tab, el, hooks) {
   const input = /** @type {HTMLTextAreaElement} */ (find(el, INPUT));
   /** @type {InputState} */
-  const s = { tab, input, list: find(el, '.cv-picks'), picks: [], at: 0, word: null, timer: 0, asked: 0, leftTodo: false };
+  const s = { tab, input, list: find(el, '.cv-picks'), picks: [], at: 0, word: null, timer: 0, asked: 0, leftTodo: false, history: promptHistory() };
   input.addEventListener('keydown', e => onKey(s, e, hooks));
   input.addEventListener('input', () => findWord(s, hooks));
   // A click in the list moves the focus about (the pane gives its terminal the focus, which hands it back to the box):
@@ -99,6 +105,10 @@ function onKey(s, e, hooks) {
     e.preventDefault();
     return;
   }
+  if (historyKey(s, e, hooks)) {
+    e.preventDefault();
+    return;
+  }
   const suggestion = empty && !s.input.readOnly && e.key === ARROW_RIGHT && !e.shiftKey && !e.ctrlKey && !e.altKey && !e.metaKey ? hooks.suggestion() : null;
   if (suggestion) {
     e.preventDefault();
@@ -115,6 +125,27 @@ function onKey(s, e, hooks) {
     e.preventDefault();
     hooks.submit();
   }
+}
+
+/**
+ * Up or Down, unless the agent's own screen shows: an earlier prompt in the box, true when the key was taken. An empty
+ * box with none to bring back keeps the key too (the agent's own history would only show in its hidden input line).
+ * @param {InputState} s
+ * @param {KeyboardEvent} e
+ * @param {InputHooks} hooks
+ */
+function historyKey(s, e, hooks) {
+  const up = e.key === ARROWS.up;
+  if ((!up && e.key !== ARROWS.down) || e.shiftKey || e.ctrlKey || e.altKey || e.metaKey) return false;
+  if (hooks.ownScreen() || hooks.hasPictures() || s.input.readOnly) return false;
+  const box = { value: s.input.value, caret: s.input.selectionStart ?? s.input.value.length };
+  const text = up ? s.history.up(box, hooks.prompts()) : s.history.down(box);
+  if (text === null) return !s.input.value;
+  s.input.value = text;
+  s.input.setSelectionRange(text.length, text.length);
+  s.input.dispatchEvent(new Event('input')); // the box fits its text
+  close(s); // a prompt brought back that starts with / or @ isn't being typed: no list
+  return true;
 }
 
 /**
