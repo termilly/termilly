@@ -1,10 +1,12 @@
 // @ts-check
 // An agent's reply in the Chat view, with its tables drawn as tables. The rest of a reply stays as its words (bold,
 // code and links: js/compactlines.js); a table written inside a code fence stays as written.
-import { isTable, tableAt, tableHtml } from './mdtable.js';
+import { isTable, tableAt, tableHtml, cellsOf } from './mdtable.js';
 
 /** A code fence's line: three or more backticks or tildes. */
-const FENCE = /^ {0,3}(?:`{3,}|~{3,})/;
+const FENCE = /^ {0,3}(`{3,}|~{3,})/;
+/** Between a table's cells and rows, so its text reads as words apart (a search's jump to a row, a copy). */
+const CELL_GAP = ' ';
 
 /**
  * A link in a text, by character offset (compactlines.js's TextLink).
@@ -31,7 +33,7 @@ export function replyHtml(text, links, words) {
   for (const found of tablesIn(lines, starts)) {
     // The line break before a table and the one after it are the table's own: it's drawn on lines of its own.
     html += part(at, Math.max(at, found.from - 1));
-    html += tableHtml(found.table, (cell, row) => part(starts[found.line + row] + cell.start, starts[found.line + row] + cell.start + cell.text.length));
+    html += tableHtml(found.table, (cell, row) => part(starts[found.line + row] + cell.start, starts[found.line + row] + cell.start + cell.text.length), CELL_GAP);
     at = Math.min(text.length, found.to + 1);
   }
   return html + part(at, text.length);
@@ -45,10 +47,13 @@ export function replyHtml(text, links, words) {
  */
 function tablesIn(lines, starts) {
   const found = [];
-  let fenced = false;
+  let fence = '';
   for (let i = 0; i < lines.length; i++) {
-    if (FENCE.test(lines[i])) fenced = !fenced;
-    else if (!fenced && isTable(lines, i)) {
+    const marks = FENCE.exec(lines[i])?.[1] ?? '';
+    // A fence is closed by its own marks, as many or more: a shorter run inside it is its text.
+    if (fence) fence = marks.startsWith(fence) ? '' : fence;
+    else if (marks) fence = marks;
+    else if (isReplyTable(lines, i)) {
       const table = tableAt(lines, i);
       found.push({ table, line: i, from: starts[i], to: starts[table.next] - 1 });
       i = table.next - 1;
@@ -56,6 +61,14 @@ function tablesIn(lines, starts) {
   }
   return found;
 }
+
+/**
+ * Whether a table starts on a line of a reply: as isTable, and the line of dashes has a part for each column of the
+ * head (a command with a bar, then a rule under it, is no table).
+ * @param {string[]} lines
+ * @param {number} at
+ */
+const isReplyTable = (lines, at) => isTable(lines, at) && cellsOf(lines[at]).length === cellsOf(lines[at + 1]).length;
 
 /**
  * The links inside a part of the text, by their offset in that part.

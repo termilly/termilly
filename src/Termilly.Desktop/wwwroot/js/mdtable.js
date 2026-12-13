@@ -38,8 +38,9 @@ export function cellsOf(line) {
   const all = edges.slice(0, -1).map((edge, i) => cell(line, edge + 1, edges[i + 1]));
   // A bar that opens or closes the line parts nothing: what's outside it is no cell.
   const from = line.trimStart().startsWith('|') ? 1 : 0;
-  const to = bars.length && !line.slice(bars[bars.length - 1] + 1).trim() ? all.length - 1 : all.length;
-  return all.slice(from, Math.max(to, from));
+  // The bar that opens a line doesn't close it too: a line of one bar has one empty cell.
+  const closed = bars.length > from && !line.slice(bars[bars.length - 1] + 1).trim();
+  return all.slice(from, closed ? all.length - 1 : all.length);
 }
 
 /**
@@ -72,11 +73,13 @@ export function tableAt(lines, at) {
  * A table as HTML, its cells drawn by the caller.
  * @param {Table} table
  * @param {(cell: Cell, row: number) => string} cellHtml row: the line the cell is on, counted from the table's head (0)
+ * @param {string} [gap] what's written between cells and between rows: nothing shows of it, but the table's text
+ *   (what a search or a copy reads) has its cells apart
  */
-export function tableHtml(table, cellHtml) {
+export function tableHtml(table, cellHtml, gap = '') {
   const row = (/** @type {Cell[]} */ cells, /** @type {string} */ tag, /** @type {number} */ n) => `<tr>${cells.map((c, i) =>
-    `<${tag}${table.aligns[i] ? ` style="text-align:${table.aligns[i]}"` : ''}>${cellHtml(c, n)}</${tag}>`).join('')}</tr>`;
+    `<${tag}${table.aligns[i] ? ` style="text-align:${table.aligns[i]}"` : ''}>${cellHtml(c, n)}</${tag}>`).join(gap)}</tr>`;
   // The line of dashes is between the head and the first row.
   const body = table.rows.map((cells, i) => row(cells, 'td', i + 2));
-  return `<div class="md-table"><table><thead>${row(table.head, 'th', 0)}</thead><tbody>${body.join('')}</tbody></table></div>`;
+  return `<div class="md-table"><table><thead>${row(table.head, 'th', 0)}</thead>${gap}<tbody>${body.join(gap)}</tbody></table></div>`;
 }

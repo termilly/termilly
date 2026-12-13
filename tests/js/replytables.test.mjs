@@ -18,8 +18,8 @@ test('a reply without a table is drawn as its words, whole', () => {
 
 test('a table is drawn as a table, its cells as words, the text around it without the line breaks next to it', () => {
   const html = replyHtml(`Measured:\n\n${TABLE}\n\nDone.`, [], words);
-  assert.equal(html, '[Measured:\n]<div class="md-table"><table><thead><tr><th>[Code]</th><th style="text-align:right">[Runs]</th></tr></thead>'
-    + '<tbody><tr><td>[Before]</td><td style="text-align:right">[1 of 6]</td></tr><tr><td>[Now]</td><td style="text-align:right">[2 of 9]</td></tr></tbody></table></div>[\nDone.]');
+  assert.equal(html, '[Measured:\n]<div class="md-table"><table><thead><tr><th>[Code]</th> <th style="text-align:right">[Runs]</th></tr></thead> '
+    + '<tbody><tr><td>[Before]</td> <td style="text-align:right">[1 of 6]</td></tr> <tr><td>[Now]</td> <td style="text-align:right">[2 of 9]</td></tr></tbody></table></div>[\nDone.]');
 });
 
 test('a reply that is only a table has no words around it', () => {
@@ -43,7 +43,7 @@ test('a table written inside a code fence stays as written', () => {
 
 test('a table still being written shows the rows it has', () => {
   const html = replyHtml('| A | B |\n|---|---|\n| 1 | 2 |\n| 3', [], words);
-  assert.match(html, /<td>\[1\]<\/td><td>\[2\]<\/td><\/tr><tr><td>\[3\]<\/td><\/tr>/);
+  assert.match(html, /<td>\[1\]<\/td> <td>\[2\]<\/td><\/tr> <tr><td>\[3\]<\/td><\/tr>/);
 });
 
 test('a table is read with where each cell is on its line', () => {
@@ -59,4 +59,20 @@ test('a table is read with where each cell is on its line', () => {
 
 test('an escaped bar is part of its cell', () => {
   assert.deepEqual(tableAt(['| a \\| b | c |', '|---|---|'], 0).head.map(c => c.text), ['a \\| b', 'c']);
+});
+
+test('a command with a bar and a rule under it is no table', () => {
+  const text = 'git log | head\n---\nnext';
+  assert.equal(replyHtml(text, [], words), `[${text}]`);
+});
+
+test('three backticks inside a fence of four are its text: a table there stays as written, one after the fence is drawn', () => {
+  const text = `\`\`\`\`\n\`\`\`\n${TABLE}\n\`\`\`\`\n${TABLE}`;
+  const html = replyHtml(text, [], words);
+  assert.equal(html.split('<table>').length - 1, 1);
+  assert.ok(html.startsWith('[````\n```\n| Code'));
+});
+
+test('a line of one bar has one empty cell, one of two bars too', () => {
+  assert.deepEqual(tableAt(['| a |', '|---|', '|', '||'], 0).rows.map(r => r.map(c => c.text)), [[''], ['']]);
 });
