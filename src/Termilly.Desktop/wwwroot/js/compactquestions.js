@@ -6,7 +6,7 @@
 import { emit, EVENTS } from './store.js';
 import { send } from './host.js';
 import { PAGE } from './protocol.js';
-import { QUESTION_KIND } from './constants.js';
+import { QUESTION_KIND, QUESTION_LIMIT } from './constants.js';
 import { ICONS, escapeHtml } from './ui.js';
 import { targetOf } from './dom.js';
 import { allQuestions, answerQuestion, questionById, QUESTION_STATUS } from './questions.js';
@@ -47,7 +47,7 @@ function cardHtml(q) {
   const id = escapeHtml(q.id);
   const details = q.details ? `<div class="cv-context"><div>${escapeHtml(q.details)}</div></div>` : '';
   const typedKey = q.suggestions.length + 1;
-  const typed = q.ui === QUESTION_KIND.ask ? `<div class="cv-typed" data-no-enter><kbd>${typedKey}</kbd><input class="cv-typed-input" type="text" data-ask-key="${typedKey}" placeholder="${TYPED_PLACEHOLDER}" spellcheck="false">`
+  const typed = q.ui === QUESTION_KIND.ask ? `<div class="cv-typed" data-no-enter><kbd>${typedKey}</kbd><input class="cv-typed-input" type="text" data-ask-key="${typedKey}" maxlength="${QUESTION_LIMIT.maxAnswer}" placeholder="${TYPED_PLACEHOLDER}" spellcheck="false">`
     + `<button class="cv-typed-send" title="${SEND_TITLE}">${ICONS.send}</button></div>` : '';
   return `<div class="cv-card cq-card" data-menu="${id}" data-ask="${id}"><div class="cv-question">${escapeHtml(q.title)}</div>${details}`
     + `<div class="cv-choices">${choicesHtml(q)}<button class="cv-open-terminal" data-ask-center>${CENTER_LABEL}</button></div>${typed}<div class="cq-where">${BOTH_PLACES}</div></div>`;
@@ -70,7 +70,7 @@ function lineHtml(q, name) {
 const questionsOf = tab => allQuestions().filter(q => q.tabId === tab.id).reverse(); // oldest first
 
 /**
- * What the Chat shows of its agent's questions, at its end: the answered ones and updates asked since its newest line,
+ * What the Chat shows of its agent's questions, at its end: those answered, and updates, since its newest line,
  * then a card for each that waits.
  * @param {Tab} tab
  * @param {string} name the agent's short name
@@ -78,7 +78,7 @@ const questionsOf = tab => allQuestions().filter(q => q.tabId === tab.id).revers
  */
 export function questionsHtml(tab, name, newest) {
   const mine = questionsOf(tab);
-  const done = mine.filter(q => q.status !== QUESTION_STATUS.waiting && q.at >= newest).map(q => lineHtml(q, name));
+  const done = mine.filter(q => q.status !== QUESTION_STATUS.waiting && (q.answeredAt ?? q.at) >= newest).map(q => lineHtml(q, name));
   const cards = mine.filter(q => q.status === QUESTION_STATUS.waiting).map(cardHtml);
   return [...done, ...cards].join('');
 }

@@ -9,6 +9,7 @@ const js = '../../src/Termilly.Desktop/wwwroot/js';
 const { state } = await import(`${js}/store.js`);
 const { callApi } = await import(`${js}/api.js`);
 const { questionById, clearQuestions } = await import(`${js}/questions.js`);
+const { QUESTION_LIMIT } = await import(`${js}/constants.js`);
 const { questionsHtml, waitingIn, answerFromChat, questionKey } = await import(`${js}/compactquestions.js`);
 
 const TAB = 'chat-tab';
@@ -107,4 +108,19 @@ test('a digit pressed from the prompt box picks that choice, or goes to the box 
   assert.deepEqual(focused, ['box']);
   assert.equal(questionKey(/** @type {any} */ (view), /** @type {any} */ (key('x'))), false);
   assert.equal(questionKey(/** @type {any} */ ({ querySelector: () => null }), /** @type {any} */ (key('1'))), false);
+});
+
+test('an answer shows as a line even when the chat moved on while the question waited', async () => {
+  const q = ask(OPTIONS);
+  // Asked a while ago.
+  const asked = (/** @type {any} */ (questionById(q.id)).at -= 60_000);
+  answerFromChat(q.id, { pick: 'Now' });
+  await q.heard;
+  // A line came after it was asked, before it was answered.
+  assert.match(questionsHtml(state.tabs.get(TAB), 'Claude', asked + 1), /You: Now/);
+});
+
+test('the box for words takes no more than an answer may hold', () => {
+  ask({ ui: 'ask', title: 'Say what?' });
+  assert.match(questionsHtml(state.tabs.get(TAB), 'Claude', 0), new RegExp(`maxlength="${QUESTION_LIMIT.maxAnswer}"`));
 });
