@@ -128,7 +128,7 @@ import { nameWorktree } from './worktreeopen.js';
 import './worktreeclose.js';
 import './tooltips.js';
 import { outputArrived } from './reprint.js';
-import { byId, find, targetOf, WORKSPACE_ID, TITLEBAR_ID } from './dom.js';
+import { byId, find, targetOf, TITLEBAR_ID } from './dom.js';
 import { loadBackdropInfo } from './backgrounds.js';
 
 /** @typedef {import('./keycommands.js').KeysIn} KeysIn */
@@ -411,14 +411,6 @@ inEachDocument(doc => doc.addEventListener('keydown', e => {
   if (!target.closest?.(COMPACT_INPUT) && target.closest?.('.xterm, input, select, textarea')) return;
   if (runShortcut(e)) e.preventDefault();
 }));
-
-// Ctrl+wheel zooms the font, like most terminals.
-byId(WORKSPACE_ID).addEventListener('wheel', e => {
-  if (!e.ctrlKey || /** @type {HTMLElement} */ (e.target).closest?.('.notepad-panel')) return; // the Notepad sizes its own text
-  e.preventDefault();
-  e.stopPropagation(); // keep xterm from also scrolling
-  if (e.deltaY < 0) commands.fontLarger(e.target); else commands.fontSmaller(e.target);
-}, { passive: false, capture: true });
 
 // ---- Window chrome (forwarded to the host) ----
 

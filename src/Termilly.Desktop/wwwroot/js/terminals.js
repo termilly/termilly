@@ -47,6 +47,7 @@ import { textOfBase64 } from './util.js';
 import { kittyReader, kittyQueryReply, NOTICE } from './kittynotify.js';
 import { wireAgentColors } from './agentcolors.js';
 import { programReported, programLeft, agentLeft } from './agentstatus.js';
+import { progressOf, sameProgress } from './progressreport.js';
 
 /**
  * A theme plugin's terminal colours (state.pluginThemes).
@@ -540,8 +541,6 @@ function wireNotifications(tab, term) {
   });
 }
 
-const MAX_PERCENT = 100;
-
 /**
  * A program reported its progress (OSC 9;4): state 0 clears it, 1 is a percentage, 2 an error, 3 working, 4 paused.
  * True: the sequence was handled.
@@ -550,13 +549,16 @@ const MAX_PERCENT = 100;
  * @param {number} percent
  */
 function progressReported(tab, progressState, percent) {
-  const before = tab.progress?.state ?? 0;
-  tab.progress = progressState ? { state: progressState, percent: Math.min(MAX_PERCENT, percent) } : null;
+  const was = tab.progress;
+  const agentWas = tab.agent?.state;
+  tab.progress = progressOf(progressState, percent);
   // Claude Code clears its progress whenever it stops working, including when a prompt is denied or a turn
   // interrupted, which no hook reports. Stop (done) may come just before or after this.
   // An agent that speaks for itself (Copilot sends both) says when it stops.
   if (!progressState && tab.agent?.state === AGENT_STATE.working && tab.agent.source !== AGENT_SOURCE.program) tab.agent.state = AGENT_STATE.idle;
-  activityChanged(tab, before !== progressState);
+  // A repeat changes nothing: each change draws every terminal's title, the sidebar and the status bars again.
+  if (sameProgress(was, tab.progress) && tab.agent?.state === agentWas) return true;
+  activityChanged(tab, (was?.state ?? 0) !== progressState);
   return true;
 }
 

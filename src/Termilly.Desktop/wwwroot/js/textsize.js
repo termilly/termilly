@@ -1,5 +1,5 @@
 // @ts-check
-// Bigger and smaller text (Ctrl + and -, Ctrl+wheel, the palette, the menu bar): the terminals', or the Chat view's
+// Bigger and smaller text (Ctrl + and -, the palette, the menu bar): the terminals', or the Chat view's
 // where that shows and has a size of its own (js/agentfont.js).
 
 import { state, GROUPS } from './store.js';
@@ -29,7 +29,7 @@ function isForAgents(keysIn) {
 
 /**
  * @param {number} by in pixels
- * @param {KeysIn} keysIn where the keys were pressed, or the wheel turned
+ * @param {KeysIn} keysIn where the keys were pressed
  */
 export function stepTextSize(by, keysIn) {
   if (isForAgents(keysIn)) setAgentFontSize(agentFontSize() + by);
