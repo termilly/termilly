@@ -2,7 +2,6 @@
 // What is said where, now that the window has a status bar of its own (windowbar.js): it says the workspace's
 // repository and branch once, so a terminal's bar (statusbar.js) says git only where it differs. Rules only: no page.
 
-import { AGENT_STATE } from './constants.js';
 
 /** @typedef {import('./gitstatus.js').RepoState} RepoState */
 
@@ -45,18 +44,4 @@ export function isInside(folder, base) {
   const fold = WINDOWS_PATH.test(base) ? (/** @type {string} */ s) => s.toLowerCase() : (/** @type {string} */ s) => s;
   const [inner, outer] = [fold(plain(folder)), fold(plain(base))];
   return inner === outer || inner.startsWith(`${outer}/`);
-}
-
-/**
- * How many agents are working and how many wait for the user, over every terminal.
- * @param {Iterable<Tab>} tabs
- */
-export function agentCounts(tabs) {
-  const counts = { working: 0, needs: 0 };
-  for (const tab of tabs) {
-    if (tab.virtual) continue;
-    if (tab.agent?.state === AGENT_STATE.working) counts.working++;
-    else if (tab.agent?.state === AGENT_STATE.needsInput) counts.needs++;
-  }
-  return counts;
 }

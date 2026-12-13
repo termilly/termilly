@@ -10,7 +10,8 @@ import { planLimits } from './plan.js';
 import { shownWindowRepo } from './worktreeplace.js';
 import { openBranchPicker } from './branchpicker.js';
 import { repoHtml, branchHtml, aheadBehindHtml, folderName, BRANCH_ITEM } from './statusgit.js';
-import { agentCounts } from './statusplace.js';
+import { windowCounts } from './windowcounts.js';
+import { watchNotes } from './inbox.js';
 import { agentKind } from './agentkinds.js';
 import { onUpdateStatus, updateStatus, checkForUpdatesAloud, placeUpdateNotice } from './update.js';
 import { APP_LOGO } from './applogo.js';
@@ -58,11 +59,11 @@ const LIMIT_AGENTS = [AGENT_KIND.claude, AGENT_KIND.codex];
  */
 const terminalOf = kind => [...state.tabs.values()].find(tab => !tab.virtual && !isRemote(tab) && runningAgent(tab) === kind);
 
-/** How many agents work and how many wait for the user, each left out at none. */
+/** How many terminals work and how many things wait for the user, each left out at none. */
 function countsHtml() {
-  const { working, needs } = agentCounts(state.tabs.values());
-  return (working ? `<span class="sb-item sb-count" data-count="working" title="Agents working, in every workspace"><i></i>${working} working</span>` : '')
-    + (needs ? `<span class="sb-item sb-count" data-count="needs" title="Agents waiting for you, in every workspace"><i></i>${needs} ${needs === 1 ? 'needs' : 'need'} you</span>` : '');
+  const { working, needs } = windowCounts();
+  return (working ? `<span class="sb-item sb-count" data-count="working" title="Terminals working, on every computer"><i></i>${working} working</span>` : '')
+    + (needs ? `<span class="sb-item sb-count" data-count="needs" title="Waiting for you in the notification center"><i></i>${needs} ${needs === 1 ? 'needs' : 'need'} you</span>` : '');
 }
 
 /**
@@ -125,4 +126,6 @@ on(EVENTS.workspaces, later); // a repository's state came, the workspace on scr
 on(EVENTS.planChanged, later);
 on(EVENTS.claudeUsage, later);
 on(EVENTS.settings, later);
+on(EVENTS.computers, later); // a paired computer's terminals started or stopped working
+watchNotes(later); // what needs you, as the notification center counts it
 onUpdateStatus(later);

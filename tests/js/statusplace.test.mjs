@@ -1,10 +1,9 @@
 // What a terminal's status bar still says about git once the window's bar says the workspace's (js/statusplace.js),
-// whether a folder is inside the workspace's, and the window bar's count of agents.
+// whether a folder is inside the workspace's.
 // Run with: node --test tests/js/statusplace.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { gitPart, GIT_PART, isInside, agentCounts } from '../../src/Termilly.Desktop/wwwroot/js/statusplace.js';
-import { AGENT_STATE } from '../../src/Termilly.Desktop/wwwroot/js/constants.js';
+import { gitPart, GIT_PART, isInside } from '../../src/Termilly.Desktop/wwwroot/js/statusplace.js';
 
 const WORKSPACE = { root: 'D:\\Development\\termilly', branch: 'main' };
 const WORKTREE = { root: 'D:\\Development\\termilly.worktrees\\team', branch: 'team/x', worktree: true };
@@ -56,13 +55,4 @@ test('a folder is inside the workspace’s when it is that folder or under it', 
 test('a folder nobody knows counts as inside: nothing to warn about', () => {
   assert.equal(isInside(null, 'D:\\x'), true);
   assert.equal(isInside('D:\\x', undefined), true);
-});
-
-test('the window’s bar counts the agents working and those waiting for you, not terminals that only look like one', () => {
-  const tabs = [
-    { agent: { state: AGENT_STATE.working } }, { agent: { state: AGENT_STATE.working } },
-    { agent: { state: AGENT_STATE.needsInput } }, { agent: { state: AGENT_STATE.idle } }, {},
-    { agent: { state: AGENT_STATE.working }, virtual: true },
-  ];
-  assert.deepEqual(agentCounts(/** @type {any} */ (tabs)), { working: 2, needs: 1 });
 });

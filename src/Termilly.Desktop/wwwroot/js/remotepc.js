@@ -185,6 +185,9 @@ function computerHtml(pc) {
   return `<div class="mc-item">${head}${open ? `<div class="mc-tree">${workspacesHtml(pc, s)}</div>` : ''}</div>`;
 }
 
+/** What each terminal on the reachable paired computers is doing (its sidebar row's spinner or dot), for the window bar. */
+export const remoteActivities = () => pcs.filter(pc => pc.online).flatMap(pc => stateOf(pc).terminals.map(t => t.activity ?? null));
+
 /** How many computers are paired: with any, the sidebar lists workspaces by computer. */
 export const pairedCount = () => pcs.length;
 
