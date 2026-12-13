@@ -2,7 +2,7 @@
 // snippets match the name typed after it. Run with: node --test tests/js/snippetmatch.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { startsPrefix, hasPrefix, matchSnippets, stepPick, isManagePick } from '../../src/Termilly.Desktop/wwwroot/js/snippetmatch.js';
+import { startsPrefix, hasPrefix, matchSnippets, stepPick, isManagePick, pickAfterBackspace } from '../../src/Termilly.Desktop/wwwroot/js/snippetmatch.js';
 
 test('the start of snippet: can still become it, anything else can\'t', () => {
   for (const typed of ['s', 'sn', 'snip', 'snippet', 'snippet:', 'SNIP']) assert.ok(startsPrefix(typed), typed);
@@ -38,4 +38,13 @@ test('Up and Down go round the matches and Manage snippets after them', () => {
   assert.ok(isManagePick(2, 2));
   assert.ok(!isManagePick(1, 2));
   assert.ok(isManagePick(0, 0));
+});
+
+test('Backspace keeps Manage snippets only when it was picked over matches', () => {
+  // Down to Manage snippets after two matches; backspace shows five: it stays on Manage snippets.
+  assert.equal(pickAfterBackspace(2, 2, 5), 5);
+  // On the second match, it stays there.
+  assert.equal(pickAfterBackspace(1, 2, 5), 1);
+  // No match, so Manage snippets was only the one row there: a match coming back is picked.
+  assert.equal(pickAfterBackspace(0, 0, 3), 0);
 });

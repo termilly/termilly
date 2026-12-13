@@ -14,7 +14,7 @@ import { allSnippets, placeholders, runSnippetIn, scopeLabel } from './snippets.
 import { isPrompt } from './snippetkinds.js';
 import { escapeHtml, ICONS } from './ui.js';
 import { find, XTERM_SCREEN } from './dom.js';
-import { SNIPPET_PREFIX, startsPrefix, hasPrefix, matchSnippets, stepPick, isManagePick } from './snippetmatch.js';
+import { SNIPPET_PREFIX, startsPrefix, hasPrefix, matchSnippets, stepPick, isManagePick, pickAfterBackspace } from './snippetmatch.js';
 import { openSnippetsWindow, MANAGE_SNIPPETS } from './snippetswindow.js';
 import { inputEmpty } from './commands.js';
 
@@ -141,11 +141,9 @@ function holdKey(e) {
     return true;
   }
   if (e.key === KEY.backspace) {
-    // More snippets match now: Manage snippets, if picked, stays picked rather than a snippet taking its place.
-    const onManage = isManagePick(held.index, drawnCount);
     held.text = held.text.slice(0, -1);
     if (!held.text) clear();
-    else if (onManage) held.index = shownCount();
+    else held.index = pickAfterBackspace(held.index, drawnCount, shownCount());
     return true;
   }
   if (hasPrefix(held.text) && pickKey(e)) return true;

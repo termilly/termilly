@@ -53,3 +53,13 @@ export const stepPick = (index, matchCount, down) => (index + (down ? 1 : -1) + 
  * @param {number} matchCount
  */
 export const isManagePick = (index, matchCount) => index === matchCount;
+
+/**
+ * The row picked once Backspace has changed the matches: Manage snippets stays picked if it was picked over matches;
+ * with no match it was the only row, not a pick, so the first match comes back picked. Any other row stays.
+ * @param {number} index the row picked before
+ * @param {number} countBefore how many matches were shown before
+ * @param {number} countAfter how many are shown now
+ */
+export const pickAfterBackspace = (index, countBefore, countAfter) =>
+  (countBefore > 0 && isManagePick(index, countBefore) ? countAfter : index);
