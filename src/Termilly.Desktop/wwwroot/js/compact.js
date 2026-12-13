@@ -25,6 +25,7 @@ import { VIEWS, pickedView, savedView, styleNow, keepAmount, amountFor, showsSte
 import { agentFont, agentFontSize } from './agentfont.js';
 import { elapsedText, underShown } from './compactsteps.js';
 import { agentInput, fontStack, isTerminalReply } from './terminals.js';
+import { agentFolder, spacedNames } from './compactdrop.js';
 import { beforeEnter } from './api.js';
 import { showsInput, cursorRow } from './together.js';
 import { linesHtml, OPEN_TERMINAL, GOTO, CHANGES_BUTTON } from './compactlines.js';
@@ -603,7 +604,7 @@ function wireBox(tab, el, input, sendNow) {
     submit: sendNow,
     passKey: data => passKey(tab, data),
     agent: () => runningAgent(tab),
-    folder: () => tab.agent?.folder ?? tab.cwd ?? tab.lastCwd ?? null,
+    folder: () => agentFolder(tab),
     cardKey: e => cardKey(el, e, (key, menu) => pick(tab, key, menu), key => focusTyped(el, key)),
     suggestion: () => compactOf(tab).suggestion ?? null,
     hasPictures: () => shownPictures(el).length > 0,
@@ -676,18 +677,21 @@ function focusInput(tab) {
 }
 
 /**
- * Puts a saved prompt in the prompt box (snippets, through agentbox.js), at the caret in place of what's selected, the
- * caret after it; with `sendNow`, sends the box too. False when the view doesn't show in that terminal.
+ * Puts a saved prompt (snippets) or dropped files' names (compactdrop.js) in the prompt box, through agentbox.js, at
+ * the caret in place of what's selected, the caret after it; `apart` keeps it from touching the words around. With
+ * `sendNow`, sends the box too. False when the view doesn't show in that terminal.
  * @param {Tab} tab
  * @param {string} text
  * @param {boolean} sendNow
+ * @param {boolean} [apart]
  */
-function putInBox(tab, text, sendNow) {
+function putInBox(tab, text, sendNow, apart = false) {
   const el = compactOf(tab).el;
   if (!isCompact(tab) || !el) return false;
   const input = /** @type {HTMLTextAreaElement} */ (find(el, INPUT));
   const start = input.selectionStart ?? input.value.length, end = input.selectionEnd ?? start;
   text = text.replace(/\r\n?/g, '\n'); // as the box keeps it, so the caret lands where the text ends
+  if (apart) text = spacedNames(input.value, start, end, text);
   input.value = input.value.slice(0, start) + text + input.value.slice(end);
   input.setSelectionRange(start + text.length, start + text.length);
   input.dispatchEvent(new Event('input')); // the box fits its text, and Send shows

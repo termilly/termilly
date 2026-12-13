@@ -15,6 +15,7 @@ import { promptStarted, inputStarted, commandStarted, commandEnded, commandRepor
 import { scanOutput, scanFrom, screenCleared } from './triggers.js';
 import { sizeTold } from './reprint.js';
 import { quotePaths } from './quoting.js';
+import { dropInChat } from './compactdrop.js';
 import { isWsl } from './filepaths.js';
 import { remoteReport, remoteHook, isRemoteHook, remotePrompt, watchRemote } from './remotehost.js';
 import { modal } from './dialogs.js';
@@ -1054,10 +1055,11 @@ function wireDropAndPaste(tab, term) {
       return;
     }
     // Files and folders from the Files panel: it asks whether to copy them here or type their names.
-    if (e.dataTransfer?.getData(PATH_DRAG)) {
+    const panelPaths = e.dataTransfer?.getData(PATH_DRAG);
+    if (panelPaths) {
       e.preventDefault();
       e.stopPropagation();
-      emit(EVENTS.panelDrop, { tab, x: e.clientX, y: e.clientY });
+      if (!dropInChat(tab, panelPaths.split('\n'))) emit(EVENTS.panelDrop, { tab, x: e.clientX, y: e.clientY });
       return;
     }
     if (!e.dataTransfer?.files.length) return;
@@ -1128,7 +1130,7 @@ function checkPaste(tab, text) {
  * @param {string[]} paths
  */
 export async function typePaths(tab, paths) {
-  if (!paths.length || tab.exited) return;
+  if (!paths.length || tab.exited || dropInChat(tab, paths)) return;
   const profile = state.profiles.find(p => p.id === tab.profile);
   // A shell in WSL (`wsl` typed in PowerShell, a profile of the user's) takes paths as Linux has them, whatever its badge.
   const text = `${quotePaths(paths, isWsl(tab) ? PROFILE_ICON.wsl : profile?.shellIcon ?? profile?.icon)} `;
