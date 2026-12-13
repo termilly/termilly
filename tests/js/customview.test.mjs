@@ -57,12 +57,12 @@ test('picks that are missing show as Custom starts', () => {
   assert.equal(picksFor({ all: START.all, agents: null }, null), START.all);
 });
 
-test('the designer has a tab for all agents and one for each agent installed that has a Termilly view; none installed, no tabs', async () => {
+test('the designer has a tab for all agents and one for each agent installed that has a Chat view; none installed, no tabs', async () => {
   const { state } = await import(`${js}/store.js`);
   const { customViewHtml } = await import(`${js}/settings/customviewpick.js`);
   const tabs = () => [...customViewHtml().matchAll(/data-vd-tab="(\w+)"/g)].map(m => m[1]);
   state.profiles = [{ id: 'bash', startCommand: null }, { id: 'a', startCommand: 'claude' }, { id: 'b', startCommand: 'codex --yolo' }, { id: 'c', startCommand: 'copilot' }];
-  assert.deepEqual(tabs(), [ALL_AGENTS, 'claude', 'codex'], 'Copilot has no Termilly view, so no tab');
+  assert.deepEqual(tabs(), [ALL_AGENTS, 'claude', 'codex'], 'Copilot has no Chat view, so no tab');
   const html = customViewHtml();
   assert.deepEqual([...html.matchAll(/data-vd-pick="(\w+)"/g)].map(m => m[1]), Object.values(PICK), 'a tick for every kind of line');
   assert.equal([...html.matchAll(/checked disabled/g)].length, 2, 'your prompts and the final answer are always shown');

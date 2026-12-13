@@ -1,5 +1,5 @@
 // @ts-check
-// What a click on the Termilly view's "/" and "@" buttons types (js/compacttools.js), and how tall the saved prompts'
+// What a click on the Chat view's "/" and "@" buttons types (js/compacttools.js), and how tall the saved prompts'
 // menu may be over its button. Rules only, no page.
 
 /** The two keys: a command starts the box's text, a file goes anywhere in it. */

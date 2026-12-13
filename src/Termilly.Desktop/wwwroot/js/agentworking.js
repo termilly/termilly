@@ -1,5 +1,5 @@
 // @ts-check
-// What shows beside "is working" in the Termilly view (js/compact.js): today's pulsing dot, or Termilly's T: mark with
+// What shows beside "is working" in the Chat view (js/compact.js): today's pulsing dot, or Termilly's T: mark with
 // its colon blinking, or with its top dot going round it (Settings, agents.working). The mark is the app icon's, halved
 // onto a 16px grid; each frame is whole pixels, shown in turn with no in-between (css/agentworking.css), so it stays crisp.
 

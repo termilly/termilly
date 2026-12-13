@@ -1,4 +1,4 @@
-// Every terminal's status bar looks the same (css/statusbar.css): the agent's Termilly view doesn't restyle it.
+// Every terminal's status bar looks the same (css/statusbar.css): the agent's Chat view doesn't restyle it.
 // Run with: node --test tests/js/statusbarlook.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

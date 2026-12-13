@@ -24,7 +24,7 @@
 
 .vd-side { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .vd-from { display: flex; gap: 12px; align-items: center; color: var(--muted); }
-/* The preview: the Termilly view itself, in a frame, at a size that fits the page. */
+/* The preview: the Chat view itself, in a frame, at a size that fits the page. */
 .vd-preview { position: relative; height: 420px; overflow: hidden; border: 1px solid var(--border); border-radius: 8px; }
 .vd-preview .compact-view { z-index: 0; --cv-size: 12px; }
 .vd-preview .cv-feed { margin: 0; }

@@ -1,5 +1,5 @@
 // @ts-check
-// Bigger and smaller text (Ctrl + and -, Ctrl+wheel, the palette, the menu bar): the terminals', or the Termilly view's
+// Bigger and smaller text (Ctrl + and -, Ctrl+wheel, the palette, the menu bar): the terminals', or the Chat view's
 // where that shows and has a size of its own (js/agentfont.js).
 
 import { state, GROUPS } from './store.js';
@@ -11,11 +11,11 @@ import { layer as settingsLayer } from './settings/page.js';
 
 /** @typedef {import('./keycommands.js').KeysIn} KeysIn */
 
-/** A terminal's own screen: under the Termilly view, in sight while its drawer is open. */
+/** A terminal's own screen: under the Chat view, in sight while its drawer is open. */
 const TERMINAL_SCREEN = '.xterm';
 
 /**
- * Whether the size to change is the Termilly view's own. Not from the terminal's screen in its drawer, nor from the
+ * Whether the size to change is the Chat view's own. Not from the terminal's screen in its drawer, nor from the
  * Settings page: the terminal behind it is out of sight.
  * @param {KeysIn} keysIn
  */

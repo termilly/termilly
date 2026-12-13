@@ -1,5 +1,5 @@
 // Tests for an agent whose program has gone (js/agentstatus.js agentLeft): whoever reported it, its terminal shows no
-// agent after (the Termilly view's "is working" goes with it). Codex says nothing as it exits; Claude Code's last hook
+// agent after (the Chat view's "is working" goes with it). Codex says nothing as it exits; Claude Code's last hook
 // may never come.
 // Run with: node --test tests/js/agentleft.test.mjs
 import { test } from 'node:test';

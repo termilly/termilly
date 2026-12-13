@@ -186,7 +186,7 @@ function renderList() {
 
 /** What the list says with nothing in the tab shown. */
 const emptyText = () => (kind === SNIPPET_KIND.prompt
-  ? 'No prompts yet. Make one with New prompt: it goes in an agent’s input, from the snippets list or snippet: in the Termilly view.'
+  ? 'No prompts yet. Make one with New prompt: it goes in an agent’s input, from the snippets list or snippet: in the Chat view.'
   : 'No snippets yet. Make one with New command, or use “Save the last command as a snippet” in a terminal’s menu.');
 
 /** @param {string | null} id */

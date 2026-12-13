@@ -17,7 +17,7 @@ import { field, find, targetOf } from '../dom.js';
 /** The choices of the settings used here (C#'s SettingValues). */
 const { textSmoothing } = SETTING_VALUES;
 
-/** The font settings the one font list picks for: the terminals', the agents' (the Termilly view's) and the app's. */
+/** The font settings the one font list picks for: the terminals', the agents' (the Chat view's) and the app's. */
 const TERMINAL_FONT = 'terminal.fontFamily';
 const AGENT_FONT = 'agents.font';
 const APP_FONT = 'interface.font';

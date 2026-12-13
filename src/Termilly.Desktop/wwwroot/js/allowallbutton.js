@@ -1,5 +1,5 @@
 // @ts-check
-// "Allow all from now on" on a terminal's permission prompt: its Termilly view card (compact.js) and its row in the
+// "Allow all from now on" on a terminal's permission prompt: its Chat view card (compact.js) and its row in the
 // notification center (inboxrows.js). Pressed, it emits EVENTS.allowAll and js/alloweverything.js turns the terminal's
 // flag on, which answers the prompt Yes now. Kept apart from that module, which answers prompts, so the card's module
 // doesn't import what imports it.

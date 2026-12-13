@@ -357,7 +357,7 @@ textarea.field { height: auto; padding: 7px 10px; line-height: 1.5; resize: vert
 .mem-ws { color: var(--faint); font-size: 11.5px; }
 
 /* A choice as pictures (js/settings/controls.js pictureSeg): Settings › Appearance's Layout and Text choices
-   (js/settings/appearancepictures.js) and the Termilly view's styles (js/settings/agentstyles.js). Each picture is
+   (js/settings/appearancepictures.js) and the Chat view's styles (js/settings/agentstyles.js). Each picture is
    drawn at its size; its paths' classes say what they stand for. */
 .seg.pictures { flex-wrap: wrap; gap: 8px; box-shadow: none; }
 .seg.pictures button { display: grid; gap: 6px; justify-items: start; padding: 6px; border-radius: 9px; box-shadow: inset 0 0 0 1px var(--border); }

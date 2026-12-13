@@ -1,4 +1,4 @@
-/* The Termilly view's styles (js/agentview.js): Margin, Thread, Chapters and Small terminals, on the Compact view's base
+/* The Chat view's styles (js/agentview.js): Margin, Thread, Chapters and Small terminals, on the Compact view's base
    (statusbar.css). The view says its style, how much it shows and what shows under a step: data-style, data-amount, data-under. */
 
 /* ---- What every style shares ---- */

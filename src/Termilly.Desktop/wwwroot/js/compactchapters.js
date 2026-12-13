@@ -1,5 +1,5 @@
 // @ts-check
-// The Termilly view's chapters style (js/compactlines.js): the steps that followed each of the agent's words fold into a row
+// The Chat view's chapters style (js/compactlines.js): the steps that followed each of the agent's words fold into a row
 // of marks beside them, and only the newest are open. Pure: drawn lines in, HTML out.
 
 import { COMPACT_KIND } from './constants.js';

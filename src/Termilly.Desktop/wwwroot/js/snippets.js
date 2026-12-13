@@ -231,7 +231,7 @@ export async function runSnippet(snippet, { tab = focusedTab(), where, enter } =
   }
   const kind = { fills: fillsKnown(snippet), prompt };
   const known = await knownValues(all, kind, tab);
-  // In the Termilly view the task is picked in the box, at the caret (compactinput.js): {{todo}} stays for it.
+  // In the Chat view the task is picked in the box, at the caret (compactinput.js): {{todo}} stays for it.
   const inBox = prompt && !!tab && boxShows(tab);
   const tasksToPick = knownIn(all.map(p => p.name), kind).filter(n => isTodo(n) && !Object.hasOwn(known.values, n));
   const leftForBox = inBox ? Object.fromEntries(tasksToPick.map(n => [n, `{{${n}}}`])) : {};

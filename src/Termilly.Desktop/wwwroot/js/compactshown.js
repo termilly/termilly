@@ -1,5 +1,5 @@
 // @ts-check
-// Which of a turn's lines the Termilly view shows (js/compactlines.js draws them): Minimal the prompt and the final answer,
+// Which of a turn's lines the Chat view shows (js/compactlines.js draws them): Minimal the prompt and the final answer,
 // Custom the kinds picked in Settings (js/customview.js), Full all of them. Pure: lines in, lines out.
 
 import { COMPACT_KIND, SETTING_VALUES } from './constants.js';

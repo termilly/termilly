@@ -1,7 +1,7 @@
 // @ts-check
-// How much of an agent shows in its terminal, and how: the Termilly view (js/compact.js) in three amounts, Minimal, Full and
+// How much of an agent shows in its terminal, and how: the Chat view (js/compact.js) in three amounts, Minimal, Full and
 // Custom (the kinds of line picked in Settings, js/customview.js), or Native, the agent's own screen. The view is each
-// terminal's, picked in its title bar; the style the Termilly view is drawn in (css/agentview.css), the view new terminals
+// terminal's, picked in its title bar; the style the Chat view is drawn in (css/agentview.css), the view new terminals
 // open in and Custom's picks are Settings › Appearance › Agents.
 
 import { state, isRemote, runningAgent } from './store.js';
@@ -11,8 +11,8 @@ import { picksFor, pickOfStep, STEP_PICKS, DEFAULT_PICKS } from './customview.js
 
 const { agentView, agentStyle } = SETTING_VALUES;
 
-/** The Termilly view, as the view menu names it beside Native. */
-export const TERMILLY_VIEW = Object.freeze({ label: 'Termilly', icon: ICONS.viewCompact, title: 'Your prompts and its answers, as a chat' });
+/** The Chat view, as the view menu names it beside Native. */
+export const CHAT_VIEW = Object.freeze({ label: 'Chat', icon: ICONS.viewCompact, title: 'Your prompts and its answers, as a chat' });
 
 /**
  * Each view as the title bar's button, its menu and Settings show it.
@@ -69,14 +69,14 @@ export const showsStep = ({ amount, picks = DEFAULT_PICKS }, step) => amount ===
  */
 export const openingView = tab => (tab.virtual || tab.team || isRemote(tab) ? undefined : savedView(state.settings.agents.openIn));
 
-/** The Termilly view's amounts: every view but Native. */
+/** The Chat view's amounts: every view but Native. */
 export const AMOUNTS = Object.freeze(VIEWS.filter(v => v.view !== agentView.full));
 /** Native, the agent's own screen. */
 export const NATIVE = /** @type {typeof VIEWS[number]} */ (VIEWS.find(v => v.view === agentView.full));
 /** @param {string | undefined} view */
 const isAmount = view => AMOUNTS.some(v => v.view === view);
 
-/** The amount each terminal's Termilly view last showed, for going back to it from Native (until the app restarts). @type {WeakMap<Tab, string>} */
+/** The amount each terminal's Chat view last showed, for going back to it from Native (until the app restarts). @type {WeakMap<Tab, string>} */
 const lastAmounts = new WeakMap();
 
 /**
@@ -89,7 +89,7 @@ export function keepAmount(tab, view) {
 }
 
 /**
- * The amount the Termilly view shows, or would on Native: the last one, else the one new agents open in, else Minimal.
+ * The amount the Chat view shows, or would on Native: the last one, else the one new agents open in, else Minimal.
  * @param {Tab} tab
  */
 export function amountFor(tab) {
@@ -99,5 +99,5 @@ export function amountFor(tab) {
   return lastAmounts.get(tab) ?? (isAmount(opening) ? opening : agentView.minimal);
 }
 
-/** The style the Termilly view is drawn in. */
+/** The style the Chat view is drawn in. */
 export const styleNow = () => (agentStyle.all.includes(state.settings.agents.viewStyle) ? state.settings.agents.viewStyle : agentStyle.default);

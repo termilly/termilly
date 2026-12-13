@@ -2,7 +2,7 @@
 // A terminal's size settling. When its size changes, the terminal wraps what it shows again at once, its program
 // hears of the new size a moment later (js/terminals.js), and an agent then wipes its screen and draws itself again.
 // Until that's done the screen is half old and half new: Claude Code's rules, wrapped onto two rows, read as a panel
-// of its own, and the Termilly view opened its drawer on the terminal for a moment (js/compact.js). Nothing should be
+// of its own, and the Chat view opened its drawer on the terminal for a moment (js/compact.js). Nothing should be
 // read into the screen until it has settled.
 
 /**

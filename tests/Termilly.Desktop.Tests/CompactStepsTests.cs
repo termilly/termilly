@@ -6,7 +6,7 @@ using Xunit;
 
 namespace Termilly.Desktop.Tests;
 
-/// <summary>What's under a tool's line in the Termilly view: what a command printed, what an edit changed, how long it took.</summary>
+/// <summary>What's under a tool's line in the Chat view: what a command printed, what an edit changed, how long it took.</summary>
 public class CompactStepsTests
 {
     private static CompactLine Last(ICompactReader reader, params string[] lines)

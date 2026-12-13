@@ -82,13 +82,13 @@ test('the icon is an arrow down onto a line, no circle (the button is round alre
   assert.match(SCROLL_TO_END_ICON, /stroke-linecap="butt"/);
 });
 
-test('the Termilly view\'s feed is scrolled up when its end is out of sight', () => {
+test('the Chat view\'s feed is scrolled up when its end is out of sight', () => {
   assert.equal(feedScrolledUp({ scrollTop: 0, scrollHeight: 1000, clientHeight: 200 }), true);
   assert.equal(feedScrolledUp({ scrollTop: 800, scrollHeight: 1000, clientHeight: 200 }), false);
   assert.equal(feedScrolledUp({ scrollTop: 799, scrollHeight: 1000, clientHeight: 200 }), false, 'a pixel short is the end');
 });
 
-test('the Termilly view has the button too: over its feed while scrolled up, and a click takes the feed to its end', () => {
+test('the Chat view has the button too: over its feed while scrolled up, and a click takes the feed to its end', () => {
   const doc = { createElement: () => fakeElement(doc) };
   const wrap = fakeElement(doc);
   const feed = { ...fakeElement(doc), scrollTop: 0, scrollHeight: 1000, clientHeight: 200 };

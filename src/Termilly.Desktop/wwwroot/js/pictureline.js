@@ -1,5 +1,5 @@
 // @ts-check
-// The pictures in an agent's input line, as Claude Code and Codex both show them ("[Image #2]"), for the Termilly view's
+// The pictures in an agent's input line, as Claude Code and Codex both show them ("[Image #2]"), for the Chat view's
 // prompt box (js/compactpictures.js). The pictures themselves stay in that line, the only place that holds them; these
 // are the keys that move about it. Each picture is one step for the agent's caret (Left, Right, Backspace), whatever
 // its width, and so is every other character, a line break too. Pure: the line as the screen shows it in, keys out.

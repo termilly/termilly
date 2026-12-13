@@ -81,7 +81,7 @@ export function programLeft(tab) {
 
 /**
  * The agent's program is gone, whoever reported it: Codex's hooks say nothing as it exits, and Claude Code's last one
- * (SessionEnd) may not come, so without this its terminal would show it working on (the Termilly view's mark).
+ * (SessionEnd) may not come, so without this its terminal would show it working on (the Chat view's mark).
  * @param {Tab} tab
  */
 export function agentLeft(tab) {

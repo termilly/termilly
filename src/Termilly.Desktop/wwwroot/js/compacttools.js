@@ -1,5 +1,5 @@
 // @ts-check
-// The small buttons beside the Termilly view's box (js/compactcomposer.js): / types itself, so the box lists the
+// The small buttons beside the Chat view's box (js/compactcomposer.js): / types itself, so the box lists the
 // commands as if the user had typed it; @ opens the system's file dialog in the agent's folder and names the picked
 // files in the box (where the agent's files aren't on this computer it types itself, for the box's own list); the saved prompts, in a menu over the button; and a copy of what
 // the box holds.

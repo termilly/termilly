@@ -1,4 +1,4 @@
-// Search's "Go to it in the terminal" on an agent's terminal in the Termilly view: what was found is scrolled to and
+// Search's "Go to it in the terminal" on an agent's terminal in the Chat view: what was found is scrolled to and
 // marked in the view (the terminal under it is hidden), not in the terminal. Run with: npm run e2e (on Linux, under Xvfb).
 // Covers: js/palette.js js/compact.js
 import { test, before, after } from 'node:test';
@@ -44,7 +44,7 @@ before(async () => {
       await t.waitFor('.menu-row');
       [...t.$$('.menu-row')].find(r => r.textContent.trim() === label).click();
     };
-    await pick('Termilly');
+    await pick('Chat');
     await pick('Custom');
     await t.waitFor('.cv-prompt');
   }, PROMPT, SAID, PHRASE, FILLER);

@@ -1,6 +1,6 @@
 // @ts-check
 // Settings › Appearance › Agents: the Custom view's designer. A tab for all agents and one for each agent installed
-// here that has a Termilly view; under it the kinds of line to tick, and beside them a turn drawn as the view would
+// here that has a Chat view; under it the kinds of line to tick, and beside them a turn drawn as the view would
 // (customviewsample.js). An agent's tab follows All agents until it is set apart (js/customview.js).
 
 import { state, GROUPS, installedAgents } from '../store.js';
@@ -36,7 +36,7 @@ const UNDER_CHOICES = Object.freeze([[viewUnder.none, 'Nothing'], [viewUnder.fai
 /** The tab that shows: ALL_AGENTS, or an agent's kind. Each time Settings is drawn it is the one last looked at. */
 let shownTab = ALL_AGENTS;
 
-/** The agents with a tab: installed here, with a Termilly view to show. */
+/** The agents with a tab: installed here, with a Chat view to show. */
 const agentTabs = () => installedAgents().filter(kind => AGENTS[kind].compact);
 
 /** @param {string | null} pick @param {string} label */

@@ -851,7 +851,7 @@ function stepMatch(by) {
 }
 
 /**
- * Scrolls an open terminal to a matching line and selects the match in it; an agent's terminal in the Termilly view
+ * Scrolls an open terminal to a matching line and selects the match in it; an agent's terminal in the Chat view
  * has its view scrolled instead (the terminal is hidden under it), to the same match counted from the newest.
  * @param {Tab} tab
  * @param {Lines} lines

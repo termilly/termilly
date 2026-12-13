@@ -1,5 +1,5 @@
 // Tests for "Allow all from now on" (src/Termilly.Desktop/wwwroot/js/alloweverything.js): on a terminal's permission
-// prompt only, in the Termilly view's card (before Preview, compactcard.js) and on its row in the notification center
+// prompt only, in the Chat view's card (before Preview, compactcard.js) and on its row in the notification center
 // (between Allow and Deny, inboxrows.js); not on questions, plans, nor a team member's prompt. Pressed, the terminal
 // allows everything and its prompt is answered Yes, once (EVENTS.allowAll, answered by alloweverything.js).
 // Run with: node --test tests/js/allowallbutton.test.mjs

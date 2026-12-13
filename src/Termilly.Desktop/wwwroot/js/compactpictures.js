@@ -1,5 +1,5 @@
 // @ts-check
-// Pictures in the Termilly view's prompt box (js/compact.js): each picture in the agent's input line shows as a small
+// Pictures in the Chat view's prompt box (js/compact.js): each picture in the agent's input line shows as a small
 // glyph in a row over the box's text, with its number. The pictures stay in that line, the only place that holds them,
 // so the glyphs are read off it (pictureline.js) and Full always shows the same ones. A click on a glyph, or Backspace
 // at the start of the text, removes that picture there; Ctrl+V with a picture and no text on the clipboard, or Alt+V

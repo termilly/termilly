@@ -1,4 +1,4 @@
-/* Termilly's T: beside "is working" in the Termilly view (js/agentworking.js): its frames stacked, each shown in turn
+/* Termilly's T: beside "is working" in the Chat view (js/agentworking.js): its frames stacked, each shown in turn
    for its share of the round with no in-between, so the pixels stay on the grid. */
 /* In the line's own colour, so it follows the theme; a pixel up to sit level with the words. */
 /* The dot and the marks take the same 16px box, so the words after them start at the same place. */

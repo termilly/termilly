@@ -112,8 +112,8 @@ step('a worker that asks shows on a card, and goes on when its starter answers',
   await until(async () => (await prompts()).some(p => /asks: Tests too\? Answer it with send_to_terminal to terminal/.test(p)), 'the question was typed to the starter');
   // The chat, where the cards are: the fake draws its own screen, so the starter opened in the Native view.
   await app.click('.view-btn:not([hidden])');
-  await until(() => app.eval(() => [...globalThis.document.querySelectorAll('.context-menu .menu-row')].some(r => r.textContent.trim().startsWith('Termilly'))), 'the view menu');
-  await app.eval(() => [...globalThis.document.querySelectorAll('.context-menu .menu-row')].find(r => r.textContent.trim().startsWith('Termilly')).click());
+  await until(() => app.eval(() => [...globalThis.document.querySelectorAll('.context-menu .menu-row')].some(r => r.textContent.trim().startsWith('Chat'))), 'the view menu');
+  await app.eval(() => [...globalThis.document.querySelectorAll('.context-menu .menu-row')].find(r => r.textContent.trim().startsWith('Chat')).click());
   await until(async () => (await cards()).length === 1, 'its card shows');
   assert.deepEqual(await cards(), ['Claude | Run the tests | Asked Codex | Tests too?']);
   await until(() => app.eval(() => !globalThis.document.querySelector('.context-menu') && globalThis.document.querySelector('.cv-worker').getBoundingClientRect().height > 0), 'the card in sight');

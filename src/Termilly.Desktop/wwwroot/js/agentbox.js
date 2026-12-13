@@ -1,5 +1,5 @@
 // @ts-check
-// Where a saved prompt goes in an agent's terminal: the Termilly view's prompt box when the view shows (compact.js says
+// Where a saved prompt goes in an agent's terminal: the Chat view's prompt box when the view shows (compact.js says
 // how, at its start: it can't be imported from here, it already leads to snippets.js), else the agent's own input line,
 // pasted there as one piece so its newlines don't send it line by line.
 
@@ -7,7 +7,7 @@ import { PAGE } from './protocol.js';
 import { send } from './host.js';
 
 /**
- * The Termilly view's box: whether it shows in a terminal, and how it takes a prompt (true when it took it).
+ * The Chat view's box: whether it shows in a terminal, and how it takes a prompt (true when it took it).
  * @typedef {{ shows: (tab: Tab) => boolean, put: (tab: Tab, text: string, sendNow: boolean) => boolean }} PromptBox
  */
 
@@ -23,7 +23,7 @@ export function setPromptBox(given) {
 }
 
 /**
- * Whether a prompt for this terminal goes in the Termilly view's box (where {{todo}} is picked at the caret).
+ * Whether a prompt for this terminal goes in the Chat view's box (where {{todo}} is picked at the caret).
  * @param {Tab} tab
  */
 export const boxShows = tab => box.shows(tab);
@@ -35,7 +35,7 @@ export const PASTE_END = '\x1b[201~';
 const ENTER_AFTER_MS = 200;
 
 /**
- * Puts a prompt in an agent's input: the Termilly view's box, or its own line. With `sendNow`, Enter sends it too.
+ * Puts a prompt in an agent's input: the Chat view's box, or its own line. With `sendNow`, Enter sends it too.
  * @param {Tab} tab
  * @param {string} text
  * @param {boolean} sendNow

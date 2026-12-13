@@ -1,5 +1,5 @@
 // @ts-check
-// What's under a step's line in the Termilly view (js/compactlines.js): the end of what a command printed, an edit's changes,
+// What's under a step's line in the Chat view (js/compactlines.js): the end of what a command printed, an edit's changes,
 // and the rest of a command longer than its line. Full shows them, Custom what its picks say (as it starts, only a failed
 // command's output), and a click on the line shows or hides them. Pure: a line in, HTML out.
 

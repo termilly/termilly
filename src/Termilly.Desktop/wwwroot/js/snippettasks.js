@@ -1,7 +1,7 @@
 // @ts-check
 // The To do tasks a snippet's {{todo}} can be: the open ones (not done), those of the focused terminal's workspace and
 // its terminals first, then the rest list by list, each with where it is and how far its sub-items are. The run form
-// offers them in a list; the Termilly view's box at the caret (compactinput.js).
+// offers them in a list; the Chat view's box at the caret (compactinput.js).
 
 import { state } from './store.js';
 import { focusedTab } from './panes.js';

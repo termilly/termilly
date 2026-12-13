@@ -342,10 +342,10 @@ async function pickView(app, label) {
   await clickText(app, '.menu-row', label);
 }
 
-test('the title bar button names the view and picks views and styles, in Termilly and in Native', () => scenario('compact-view-chip', approval, async app => {
+test('the title bar button names the view and picks views and styles, in Chat and in Native', () => scenario('compact-view-chip', approval, async app => {
   const viewTitle = () => app.eval(t => t.$('.view-btn').title);
   assert.equal(await app.eval(t => t.$$('.cv-view').length), 0, 'no picker under the message box');
-  assert.equal(await app.eval(t => t.$('.view-btn').hidden), false, 'the title bar button shows in the Termilly view');
+  assert.equal(await app.eval(t => t.$('.view-btn').hidden), false, 'the title bar button shows in the Chat view');
   assert.equal(await viewTitle(), 'View: Custom');
   await app.screenshot('view-button');
   await app.click(viewSwitch());
@@ -361,7 +361,7 @@ test('the title bar button names the view and picks views and styles, in Termill
   await app.click(viewSwitch());
   assert.equal(await app.eval(t => [...t.$$('.context-menu .menu-row')].some(r => r.textContent.includes('Style'))), false, 'Style is offered on Native');
   assert.equal(await app.eval(t => [...t.$$('.context-menu .menu-row')].find(r => r.textContent.includes('Full')).disabled), true, 'Full can be picked on Native');
-  await clickText(app, '.context-menu .menu-row', 'Termilly');
+  await clickText(app, '.context-menu .menu-row', 'Chat');
   await until(async () => await viewTitle() === 'View: Minimal', 'Termilly came back in Minimal');
   await pickView(app, 'Full');
   await until(async () => await viewTitle() === 'View: Full', 'the button says Full');

@@ -279,7 +279,7 @@
 .pane-body:not(.phone-sized) .xterm.with-line-info { padding-left: calc(var(--term-pad-left) + var(--line-info-width, 0px) + 6px); }
 .pane-body:not(.phone-sized) .xterm.with-line-info > .line-info { display: block; }
 
-/* Scroll to end (js/scrolltoend.js): a round button at the bottom middle of a terminal or its Termilly view's feed, clear of
+/* Scroll to end (js/scrolltoend.js): a round button at the bottom middle of a terminal or its Chat view's feed, clear of
    the chat at the sides, while the pointer is over it and it is scrolled up. */
 :is(.xterm, .cv-feed-wrap) > .scroll-to-end { position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); z-index: 6; width: 28px; height: 28px; padding: 0; display: grid; place-items: center; border: 1px solid var(--border-strong); border-radius: 50%; background: var(--raised-2); color: var(--muted); cursor: pointer; opacity: 0; pointer-events: none; transition: opacity 0.12s; }
 :is(.xterm, .cv-feed-wrap) > .scroll-to-end.shown { opacity: 1; pointer-events: auto; }

@@ -335,13 +335,13 @@ interface AgentSettings {
   openIn: string;
   /** What the Custom view shows, for all agents and for the ones set apart (Settings › Appearance › Agents). */
   customView: CustomView;
-  /** How the Termilly view draws an agent's steps. */
+  /** How the Chat view draws an agent's steps. */
   viewStyle: string;
-  /** What shows beside "is working" in the Termilly view (js/agentworking.js). */
+  /** What shows beside "is working" in the Chat view (js/agentworking.js). */
   working: string;
-  /** The Termilly view's font (js/agentfont.js); null: the terminals'. */
+  /** The Chat view's font (js/agentfont.js); null: the terminals'. */
   font: string | null;
-  /** The Termilly view's text size in pixels; null: the terminals'. */
+  /** The Chat view's text size in pixels; null: the terminals'. */
   fontSize: number | null;
 }
 

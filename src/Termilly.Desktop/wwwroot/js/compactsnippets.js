@@ -1,5 +1,5 @@
 // @ts-check
-// What the Termilly view's box offers besides commands and files (js/compactinput.js): its saved prompts after
+// What the Chat view's box offers besides commands and files (js/compactinput.js): its saved prompts after
 // "snippet:", and, while a prompt put in it still has a {{todo}}, the To do tasks to fill it with.
 
 import { allSnippets, runSnippet } from './snippets.js';

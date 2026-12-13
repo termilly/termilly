@@ -1,5 +1,5 @@
 // @ts-check
-// Where a new agent works (research/mockups/worktrees, Start A): beside the Termilly view's box, an agent with no
+// Where a new agent works (research/mockups/worktrees, Start A): beside the Chat view's box, an agent with no
 // prompt yet says "This folder" or "Its own worktree"; with a worktree picked, the first prompt makes it (a branch
 // named after the prompt), the agent starts there in the terminal's place and gets the prompt.
 // Run with: npm run e2e (on Linux, under Xvfb; see tests/e2e/harness.mjs).
@@ -78,7 +78,7 @@ const card = () => app.eval(() => {
 /** Clicks a button of the set-up card. @param {string} label */
 const press = label => app.eval((t, label) => [...globalThis.document.querySelectorAll('.pane.focused .cv-setup button')].find(b => b.textContent === label).click(), label);
 
-/** A new terminal in the repository with Codex in the Termilly view. */
+/** A new terminal in the repository with Codex in the Chat view. */
 async function newAgent() {
   const before = (await terminals()).map(x => x.id);
   await app.eval(async (t, folder) => { (await t.import('panes.js')).newTab({ cwd: folder }); }, repo.path);
@@ -98,7 +98,7 @@ const setCommand = command => app.eval(async (t, folder, command) => {
 /** The terminal in use. */
 const focusedId = () => app.eval(async t => (await t.import('panes.js')).focusedTab()?.id);
 
-/** Types codex at the shell of the terminal in use, waits for it, and shows it in the Termilly view. */
+/** Types codex at the shell of the terminal in use, waits for it, and shows it in the Chat view. */
 async function startCodex() {
   const started = async () => (await app.agentCalls()).filter(c => c.agent === 'codex' && c.args?.length > 1).length;
   const before = await started();
@@ -109,8 +109,8 @@ async function startCodex() {
   // The shim asks Codex its version first, which the fake answers as an agent would: the agent is the start after it.
   await until(async () => (await started()) > before, 'Codex itself started');
   await app.click('.pane.focused .view-btn:not([hidden])');
-  await until(() => app.eval(() => [...globalThis.document.querySelectorAll('.context-menu .menu-row')].some(r => r.textContent.trim().startsWith('Termilly'))), 'the view menu');
-  await app.eval(() => [...globalThis.document.querySelectorAll('.context-menu .menu-row')].find(r => r.textContent.trim().startsWith('Termilly')).click());
+  await until(() => app.eval(() => [...globalThis.document.querySelectorAll('.context-menu .menu-row')].some(r => r.textContent.trim().startsWith('Chat'))), 'the view menu');
+  await app.eval(() => [...globalThis.document.querySelectorAll('.context-menu .menu-row')].find(r => r.textContent.trim().startsWith('Chat')).click());
   await app.waitFor('.pane.focused .compact-view:not([hidden]) .cv-input:not([readonly])');
 }
 
@@ -185,8 +185,8 @@ step('the terminal says where it works: on its row, in its title bar and on the 
 
 step('an agent in a worktree only names its branch: nothing to pick', async () => {
   await app.click('.pane.focused .view-btn:not([hidden])');
-  await until(() => app.eval(() => [...globalThis.document.querySelectorAll('.context-menu .menu-row')].some(r => r.textContent.trim().startsWith('Termilly'))), 'the view menu');
-  await app.eval(() => [...globalThis.document.querySelectorAll('.context-menu .menu-row')].find(r => r.textContent.trim().startsWith('Termilly')).click());
+  await until(() => app.eval(() => [...globalThis.document.querySelectorAll('.context-menu .menu-row')].some(r => r.textContent.trim().startsWith('Chat'))), 'the view menu');
+  await app.eval(() => [...globalThis.document.querySelectorAll('.context-menu .menu-row')].find(r => r.textContent.trim().startsWith('Chat')).click());
   await until(async () => (await where())?.fixed === true, 'the button, fixed');
   assert.deepEqual(await where(), { text: 'agent/fix-the-login-page', place: 'worktree', fixed: true });
   await app.screenshot('works-in-branch');

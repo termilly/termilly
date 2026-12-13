@@ -56,7 +56,7 @@ async function gitOf(tab) {
 }
 
 /**
- * The text selected in a terminal: in its screen, or in its Termilly view.
+ * The text selected in a terminal: in its screen, or in its Chat view.
  * @param {Tab} tab
  */
 function selectionIn(tab) {
@@ -134,7 +134,7 @@ function taskFor(tab, placeholders) {
 
 /**
  * The known values a snippet uses, read for a terminal. The task's come from the task the terminal works on (or the
- * one its default names); with none, they're asked for (the run form, or the Termilly view's box, offers the tasks).
+ * one its default names); with none, they're asked for (the run form, or the Chat view's box, offers the tasks).
  * @param {{ name: string, def: string }[]} placeholders the snippet's
  * @param {{ fills: boolean, prompt: boolean }} snippet
  * @param {Tab | null} tab

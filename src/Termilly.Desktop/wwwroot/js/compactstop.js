@@ -1,5 +1,5 @@
 // @ts-check
-// Whether the agent's session file says its turn was just stopped (Esc, or the Termilly view's Stop). No hook reports
+// Whether the agent's session file says its turn was just stopped (Esc, or the Chat view's Stop). No hook reports
 // that, and Claude Code doesn't always clear its progress report when it happens, so the agent would show as working
 // until its next turn. Pure: the lines known and the lines that came, in; yes or no, out.
 

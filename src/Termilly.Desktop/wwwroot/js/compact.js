@@ -1516,7 +1516,7 @@ export function updateSwitch(tab) {
 }
 
 /**
- * The view picker's menu: Termilly or Native, how much Termilly shows, then its styles, the ones on ticked.
+ * The view picker's menu: Chat or Native, how much Chat shows, then its styles, the ones on ticked.
  * @param {Tab} tab
  * @param {HTMLElement} anchor
  */

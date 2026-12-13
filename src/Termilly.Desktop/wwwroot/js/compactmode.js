@@ -1,5 +1,5 @@
 // @ts-check
-// The permission mode button beside the Termilly view's box (js/compactcomposer.js), for Claude Code: it shows the
+// The permission mode button beside the Chat view's box (js/compactcomposer.js), for Claude Code: it shows the
 // mode Claude's status line names, and its menu switches it by pressing Shift+Tab for the user until Claude shows the
 // picked one (js/compactmoderules.js). Other agents have no such round of modes: no button for them.
 

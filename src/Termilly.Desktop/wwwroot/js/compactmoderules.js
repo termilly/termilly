@@ -1,5 +1,5 @@
 // @ts-check
-// Claude Code's permission modes, as the Termilly view's box offers them (js/compactmode.js): which one its status
+// Claude Code's permission modes, as the Chat view's box offers them (js/compactmode.js): which one its status
 // line shows, and how Shift+Tab reaches another. Claude has no command for it: Shift+Tab goes round the modes the
 // session offers (Full access only when it was started with it allowed), so the way there is to press and look.
 // Rules only, no page.

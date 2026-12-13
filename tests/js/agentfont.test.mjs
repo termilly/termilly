@@ -1,4 +1,4 @@
-// Tests for the agents' font (js/agentfont.js, js/textsize.js, Settings › Appearance › Text): the Termilly view follows the
+// Tests for the agents' font (js/agentfont.js, js/textsize.js, Settings › Appearance › Text): the Chat view follows the
 // terminals' font and size until it has its own, and Full and the terminals never take the agents'.
 // Run with: node --test tests/js/agentfont.test.mjs
 import { test, beforeEach } from 'node:test';

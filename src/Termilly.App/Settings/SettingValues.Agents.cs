@@ -30,7 +30,7 @@ internal static partial class SettingValues
         public static readonly IReadOnlyList<string> All = [None, Failed, Everything];
     }
 
-    /// <summary>How the Termilly view draws an agent's steps (css/agentview.css): all but the agent's own screen.</summary>
+    /// <summary>How the Chat view draws an agent's steps (css/agentview.css): all but the agent's own screen.</summary>
     public static class AgentStyle
     {
         public const string Margin = "margin";
@@ -42,7 +42,7 @@ internal static partial class SettingValues
     }
 
     /// <summary>
-    /// What shows beside "is working" in the Termilly view (css/agentworking.css): a pulsing dot, Termilly's T: with its
+    /// What shows beside "is working" in the Chat view (css/agentworking.css): a pulsing dot, Termilly's T: with its
     /// colon blinking, or with a dot going round it.
     /// </summary>
     public static class AgentWorking

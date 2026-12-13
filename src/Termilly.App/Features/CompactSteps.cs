@@ -4,7 +4,7 @@ using Termilly.Desktop.Messaging;
 
 namespace Termilly.Desktop.Features;
 
-/// <summary>What's under a tool's line in the Termilly view, the same for every agent: the end of what a command printed, an edit's changes, how long it took.</summary>
+/// <summary>What's under a tool's line in the Chat view, the same for every agent: the end of what a command printed, an edit's changes, how long it took.</summary>
 internal static partial class CompactSteps
 {
     /// <summary>The most of a command's output sent: its last lines, up to this many and this long in all.</summary>

@@ -1,4 +1,4 @@
-// Tests for what shows beside "is working" in the Termilly view (js/agentworking.js) and its choice in Settings
+// Tests for what shows beside "is working" in the Chat view (js/agentworking.js) and its choice in Settings
 // (js/settings/agentworkingpick.js).
 // Run with: node --test tests/js/agentworking.test.mjs
 import { test } from 'node:test';

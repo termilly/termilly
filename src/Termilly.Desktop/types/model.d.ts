@@ -315,7 +315,7 @@ interface Tab {
   agentReply?: { turn: number; text: string | null };
   /** An agent has run in it. */
   agentSeen?: boolean;
-  /** How much of its agent the Termilly view shows instead of the terminal, true being Tools from before Custom took its place (js/agentview.js); kept across restarts. */
+  /** How much of its agent the Chat view shows instead of the terminal, true being Tools from before Custom took its place (js/agentview.js); kept across restarts. */
   compactView?: boolean | 'minimal' | 'messages' | 'detailed' | 'custom';
   /** It shows the time each line arrived, left of its output (js/lineinfo.js); kept across restarts. */
   lineTimes?: boolean;

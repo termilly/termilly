@@ -81,7 +81,7 @@ test('the Custom view shows the lines ticked in Settings, for all agents or one 
         await t.waitFor('.menu-row');
         [...t.$$('.menu-row')].find(r => r.textContent.trim() === label).click();
       };
-      await pick('Termilly');
+      await pick('Chat');
       await pick('Custom');
       await t.waitFor('.pane .cv-prompt');
     });

@@ -1,5 +1,5 @@
 // @ts-check
-// Settings › Appearance › Agents: the Termilly view's styles, each with a small picture of it, drawn at its size on whole pixels.
+// Settings › Appearance › Agents: the Chat view's styles, each with a small picture of it, drawn at its size on whole pixels.
 
 import { SETTING_VALUES } from '../constants.js';
 import { pictureSeg } from './controls.js';

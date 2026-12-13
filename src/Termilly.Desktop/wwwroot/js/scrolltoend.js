@@ -71,7 +71,7 @@ export function wireScrollToEnd(term) {
 }
 
 /**
- * Adds the button to the Termilly view's feed, in `wrap`, the box around it (the feed's own content is drawn anew).
+ * Adds the button to the Chat view's feed, in `wrap`, the box around it (the feed's own content is drawn anew).
  * @param {HTMLElement} feed
  * @param {HTMLElement} wrap
  */

@@ -1,5 +1,5 @@
 // @ts-check
-// The font and text size of the Termilly view (js/compact.js: Minimal, Compact and Detailed). Until the user picks one
+// The font and text size of the Chat view (js/compact.js: Minimal, Compact and Detailed). Until the user picks one
 // (Settings › Appearance › Text, Agents) each is the terminals'. Full is the terminal itself, so it's always in theirs.
 
 import { state, GROUPS } from './store.js';

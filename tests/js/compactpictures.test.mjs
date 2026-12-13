@@ -1,4 +1,4 @@
-// Tests for pasting a picture into the Termilly view's prompt box (js/compactpictures.js).
+// Tests for pasting a picture into the Chat view's prompt box (js/compactpictures.js).
 // Run with: node --test tests/js/compactpictures.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

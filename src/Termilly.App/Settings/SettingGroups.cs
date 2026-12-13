@@ -562,13 +562,13 @@ internal sealed record AgentSettings
     public string OpenIn { get; init; } = SettingValues.AgentView.Default;
     /// <summary>What the Custom view shows, for all agents and for the ones set apart (Settings › Appearance › Agents).</summary>
     public CustomView CustomView { get; init; } = new();
-    /// <summary>How the Termilly view draws an agent's steps.</summary>
+    /// <summary>How the Chat view draws an agent's steps.</summary>
     public string ViewStyle { get; init; } = SettingValues.AgentStyle.Default;
-    /// <summary>What shows beside "is working" in the Termilly view (js/agentworking.js).</summary>
+    /// <summary>What shows beside "is working" in the Chat view (js/agentworking.js).</summary>
     public string Working { get; init; } = SettingValues.AgentWorking.Default;
-    /// <summary>The Termilly view's font (js/agentfont.js); null: the terminals'.</summary>
+    /// <summary>The Chat view's font (js/agentfont.js); null: the terminals'.</summary>
     public string? Font { get; init; }
-    /// <summary>The Termilly view's text size in pixels; null: the terminals'.</summary>
+    /// <summary>The Chat view's text size in pixels; null: the terminals'.</summary>
     public double? FontSize { get; init; }
 
     /// <summary>Views there were before the Custom one, which shows what they did: a line per step, or only what's said.</summary>

@@ -1,5 +1,5 @@
 // Tests for the view picker in the agent's message line (js/agentviewmenu.js): the chip names the view that shows, and
-// its menu picks the view (Termilly or Native), how much Termilly shows, and its style.
+// its menu picks the view (Chat or Native), how much Chat shows, and its style.
 // Run with: node --test tests/js/agentviewmenu.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -25,10 +25,10 @@ const rowsOf = items => items.filter(item => typeof item === 'object' && item.la
 test('the menu: View (Termilly, Native), then Show (Minimal, Full, Custom), then the style, the ones on picked', () => {
   const picked = [];
   const items = menuOf(agentView.custom, agentView.custom, picked);
-  assert.deepEqual(rowsOf(items).map(i => i.label), ['View', 'Termilly', 'Native', 'Show', 'Minimal', 'Full', 'Custom', 'Style: Small terminals']);
+  assert.deepEqual(rowsOf(items).map(i => i.label), ['View', 'Chat', 'Native', 'Show', 'Minimal', 'Full', 'Custom', 'Style: Small terminals']);
   assert.deepEqual(rowsOf(items).filter(i => i.heading).map(i => i.label), ['View', 'Show']);
   const row = label => items.find(i => i.label === label);
-  assert.deepEqual(['Termilly', 'Native', 'Minimal', 'Full', 'Custom'].map(l => row(l).picked), [true, false, false, false, true]);
+  assert.deepEqual(['Chat', 'Native', 'Minimal', 'Full', 'Custom'].map(l => row(l).picked), [true, false, false, false, true]);
   assert.ok(['Minimal', 'Full', 'Custom'].every(l => !row(l).disabled));
   row('Full').action();
   row('Native').action();
@@ -49,12 +49,12 @@ test('on Native: Show is greyed with the amount Termilly comes back in, no Style
   const picked = [];
   const items = menuOf(agentView.full, agentView.detailed, picked);
   const row = label => items.find(i => i.label === label);
-  assert.deepEqual([row('Termilly').picked, row('Native').picked], [false, true]);
+  assert.deepEqual([row('Chat').picked, row('Native').picked], [false, true]);
   assert.ok(['Minimal', 'Full', 'Custom'].every(l => row(l).disabled));
   assert.equal(row('Full').picked, true);
   assert.equal(items.some(i => i.label?.startsWith('Style')), false);
   assert.notEqual(items.at(-1), 'separator', 'the menu does not end in a line');
-  row('Termilly').action();
+  row('Chat').action();
   assert.deepEqual(picked, [agentView.detailed]);
 });
 

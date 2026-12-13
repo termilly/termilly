@@ -35,11 +35,11 @@ async function prompts() {
   } catch { return []; }
 }
 
-/** The Termilly view of the terminal in use. */
+/** The Chat view of the terminal in use. */
 async function termillyView() {
   await app.click('.pane.focused .view-btn:not([hidden])');
-  await until(() => app.eval(() => [...globalThis.document.querySelectorAll('.context-menu .menu-row')].some(r => r.textContent.trim().startsWith('Termilly'))), 'the view menu');
-  await app.eval(() => [...globalThis.document.querySelectorAll('.context-menu .menu-row')].find(r => r.textContent.trim().startsWith('Termilly')).click());
+  await until(() => app.eval(() => [...globalThis.document.querySelectorAll('.context-menu .menu-row')].some(r => r.textContent.trim().startsWith('Chat'))), 'the view menu');
+  await app.eval(() => [...globalThis.document.querySelectorAll('.context-menu .menu-row')].find(r => r.textContent.trim().startsWith('Chat')).click());
   await app.waitFor('.pane.focused .compact-view:not([hidden]) .cv-input:not([readonly])');
 }
 

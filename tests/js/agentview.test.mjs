@@ -1,4 +1,4 @@
-// Tests for the Termilly view: how much of an agent shows and which view a new terminal opens in (js/agentview.js), what's
+// Tests for the Chat view: how much of an agent shows and which view a new terminal opens in (js/agentview.js), what's
 // under a step (js/compactsteps.js) and the chapters style (js/compactchapters.js), as js/compactlines.js draws them.
 // Run with: node --test tests/js/agentview.test.mjs
 import { test } from 'node:test';

@@ -1,5 +1,5 @@
 // @ts-check
-// Where a new agent works (rules: js/worksinrules.js): beside the Termilly view's box, an agent that has no prompt yet
+// Where a new agent works (rules: js/worksinrules.js): beside the Chat view's box, an agent that has no prompt yet
 // says whether it will work in this folder or in a git worktree of its own, and a click changes it for this
 // terminal (its workspace says what it starts as). In a workspace of worktrees the terminal opened in one already
 // (js/worktreeopen.js): picking the folder opens the agent there instead, and the empty worktree goes. Elsewhere,
