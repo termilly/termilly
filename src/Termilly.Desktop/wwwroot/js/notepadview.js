@@ -186,7 +186,11 @@ function wireLineSelect(v, moved) {
     };
     select(e);
     const doc = area.ownerDocument;
-    const up = () => doc.removeEventListener('mousemove', select);
+    const up = () => {
+      doc.removeEventListener('mousemove', select);
+      // Let go anywhere, past the box too: the page keeps the lines selected (js/notepad.js keeps it on select).
+      area.dispatchEvent(new Event('select'));
+    };
     doc.addEventListener('mousemove', select);
     doc.addEventListener('mouseup', up, { once: true });
   });
