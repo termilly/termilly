@@ -471,6 +471,9 @@ function copyAsSnippet() {
 /** Opens the window, on a given snippet (by id), a new one, or the first. */
 on(EVENTS.openSnippets, options => openSnippetsWindow(options));
 
+/** The way to this window at the end of both snippet lists: the shell's `snippet:` list and the Chat view's saved prompts. */
+export const MANAGE_SNIPPETS = 'Manage snippets';
+
 /** @param {{ id?: string | null, create?: boolean }} [options] */
 export function openSnippetsWindow({ id = null, create = false } = {}) {
   closeAll();

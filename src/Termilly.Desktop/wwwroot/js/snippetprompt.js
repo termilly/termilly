@@ -2,8 +2,9 @@
 // `snippet:name` typed at an empty prompt runs that snippet. The keys never reach the shell: from the first letter
 // that could start `snippet:`, they wait here and show over the prompt as if the shell had echoed them. The first key
 // that doesn't fit sends them on, in order, so "ssh" or "set" types as usual. Once `snippet:` is there, a list at the
-// cursor shows the matching snippets with their commands and the values they ask for: Up and Down pick, Tab or Enter
-// runs it (the run form asks for its values first), Esc types what was held at the prompt after all.
+// cursor shows the matching snippets with their commands and the values they ask for, then Manage snippets under a
+// line, as the Chat view's saved prompts menu ends: Up and Down pick, Tab or Enter runs it (the run form asks for its
+// values first) or opens the Snippets window, Esc types what was held at the prompt after all.
 // Only at a prompt the shell marked (shell integration) with nothing typed since (or all of it deleted again), on
 // the normal screen (not vim's), in a terminal with its own shell (not a tmux pane).
 
@@ -11,9 +12,10 @@ import { on, EVENTS } from './store.js';
 import { addInputHook, isTerminalReply } from './terminals.js';
 import { allSnippets, placeholders, runSnippetIn, scopeLabel } from './snippets.js';
 import { isPrompt } from './snippetkinds.js';
-import { escapeHtml } from './ui.js';
+import { escapeHtml, ICONS } from './ui.js';
 import { find, XTERM_SCREEN } from './dom.js';
-import { SNIPPET_PREFIX, startsPrefix, hasPrefix, matchSnippets } from './snippetmatch.js';
+import { SNIPPET_PREFIX, startsPrefix, hasPrefix, matchSnippets, stepPick, isManagePick } from './snippetmatch.js';
+import { openSnippetsWindow, MANAGE_SNIPPETS } from './snippetswindow.js';
 import { inputEmpty } from './commands.js';
 
 /** How many matches the list shows. */
@@ -64,6 +66,9 @@ const canStart = (tab, term) => (untouched.has(tab) || inputEmpty(tab)) && !!tab
 // At a shell's prompt, commands only: a saved prompt is for an agent (snippetkinds.js).
 const matches = () => matchSnippets(allSnippets(/** @type {Tab} */ (held.tab)).filter(s => !isPrompt(s)), held.text.slice(SNIPPET_PREFIX.length));
 
+/** How many matches the list shows: Manage snippets is the row after them. */
+const shownCount = () => Math.min(matches().length, MAX_SHOWN);
+
 function clear() {
   held = { tab: null, term: null, text: '', index: 0 };
   typed.hidden = true;
@@ -77,8 +82,18 @@ function release() {
   if (text) term.input(text, true);
 }
 
-/** Runs the picked snippet in the terminal it was typed in; nothing typed reaches the shell. */
+/** Opens the Snippets window; what was typed is dropped, so the prompt stays empty. */
+function manage() {
+  clear();
+  openSnippetsWindow();
+}
+
+/** Runs the picked snippet in the terminal it was typed in, or opens the Snippets window; nothing typed reaches the shell. */
 function take() {
+  if (isManagePick(held.index, shownCount())) {
+    manage();
+    return;
+  }
   const snippet = matches()[held.index];
   if (!snippet) return;
   const tab = /** @type {Tab} */ (held.tab);
@@ -124,8 +139,11 @@ function holdKey(e) {
     return true;
   }
   if (e.key === KEY.backspace) {
+    // More snippets match now: Manage snippets, if picked, stays picked rather than a snippet taking its place.
+    const onManage = isManagePick(held.index, shownCount());
     held.text = held.text.slice(0, -1);
     if (!held.text) clear();
+    else if (onManage) held.index = shownCount();
     return true;
   }
   if (hasPrefix(held.text) && pickKey(e)) return true;
@@ -139,9 +157,8 @@ function holdKey(e) {
  */
 function pickKey(e) {
   if (e.ctrlKey || e.altKey || e.metaKey) return false;
-  const count = Math.min(matches().length, MAX_SHOWN);
   if (e.key === KEY.down || e.key === KEY.up) {
-    if (count) held.index = (held.index + (e.key === KEY.down ? 1 : -1) + count) % count;
+    held.index = stepPick(held.index, shownCount(), e.key === KEY.down);
   } else if (e.key === KEY.enter || e.key === KEY.tab) {
     take();
   } else if (e.key === KEY.escape) {
@@ -189,13 +206,15 @@ function draw() {
 }
 
 /**
- * The list's rows: name, where it's kept, the command and the values it asks for.
+ * The list's rows: name, where it's kept, the command and the values it asks for; then Manage snippets under a line.
  * @param {import('./snippets.js').Snippet[]} shown
  */
 function listHtml(shown) {
   const query = held.text.slice(SNIPPET_PREFIX.length);
+  const manageRow = `<div class="menu-separator"></div><div class="menu-row${isManagePick(held.index, shown.length) ? ' on' : ''}" data-manage>
+    <span class="menu-icon">${ICONS.settings}</span><span class="menu-label">${MANAGE_SNIPPETS}</span></div>`;
   if (!shown.length) {
-    return `<p class="set-desc snippet-empty">No snippet matches “${escapeHtml(query)}”. Esc types it at the prompt.</p>`;
+    return `<p class="set-desc snippet-empty">No snippet matches “${escapeHtml(query)}”. Esc types it at the prompt.</p>${manageRow}`;
   }
   const rows = shown.map((s, i) => {
     const vars = placeholders(s.command);
@@ -205,7 +224,7 @@ function listHtml(shown) {
         ${vars.length ? `<div class="snippet-vars">${vars.map(v => `<span class="snippet-var">${escapeHtml(v.def ? `${v.name} = ${v.def}` : v.name)}</span>`).join('')}</div>` : ''}</div>
     </div>`;
   });
-  return `${rows.join('')}<p class="snippet-suggest-foot"><kbd>↑</kbd><kbd>↓</kbd> pick, <kbd>Enter</kbd> runs, <kbd>Esc</kbd> types it as text</p>`;
+  return `${rows.join('')}${manageRow}`;
 }
 
 // A click anywhere else gives the held keys to the shell, as typed.
@@ -213,10 +232,15 @@ document.addEventListener('mousedown', e => {
   if (held.tab && !list.contains(/** @type {Node} */ (e.target))) release();
 }, true);
 
-// A click on a row runs it; mousedown is kept so the terminal keeps the keyboard.
+// A click on a row runs it, or opens the Snippets window; mousedown is kept so the terminal keeps the keyboard.
 list.addEventListener('mousedown', e => {
   e.preventDefault();
-  const row = /** @type {HTMLElement | null} */ (/** @type {HTMLElement} */ (e.target).closest('[data-i]'));
+  const target = /** @type {HTMLElement} */ (e.target);
+  if (held.tab && target.closest('[data-manage]')) {
+    manage();
+    return;
+  }
+  const row = /** @type {HTMLElement | null} */ (target.closest('[data-i]'));
   if (!row || !held.tab) return;
   held.index = Number(row.dataset.i);
   take();

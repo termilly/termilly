@@ -2,7 +2,7 @@
 // snippets match the name typed after it. Run with: node --test tests/js/snippetmatch.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { startsPrefix, hasPrefix, matchSnippets } from '../../src/Termilly.Desktop/wwwroot/js/snippetmatch.js';
+import { startsPrefix, hasPrefix, matchSnippets, stepPick, isManagePick } from '../../src/Termilly.Desktop/wwwroot/js/snippetmatch.js';
 
 test('the start of snippet: can still become it, anything else can\'t', () => {
   for (const typed of ['s', 'sn', 'snip', 'snippet', 'snippet:', 'SNIP']) assert.ok(startsPrefix(typed), typed);
@@ -26,4 +26,16 @@ test('an exact name first, then names that start with it, then names that contai
 test('nothing typed yet lists every snippet, in order; no match lists none', () => {
   assert.deepEqual(matchSnippets(snippets, ''), snippets);
   assert.deepEqual(matchSnippets(snippets, 'zz'), []);
+});
+
+test('Up and Down go round the matches and Manage snippets after them', () => {
+  // Two matches, then Manage snippets: three rows.
+  assert.equal(stepPick(0, 2, true), 1);
+  assert.equal(stepPick(1, 2, true), 2, 'Down from the last match reaches Manage snippets');
+  assert.equal(stepPick(2, 2, true), 0, 'and wraps to the first match');
+  assert.equal(stepPick(0, 2, false), 2, 'Up from the first match reaches Manage snippets');
+  assert.equal(stepPick(0, 0, true), 0, 'with no match, Manage snippets is the only row');
+  assert.ok(isManagePick(2, 2));
+  assert.ok(!isManagePick(1, 2));
+  assert.ok(isManagePick(0, 0));
 });

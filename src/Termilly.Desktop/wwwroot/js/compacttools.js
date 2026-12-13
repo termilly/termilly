@@ -15,19 +15,18 @@ import { showToast } from './toasts.js';
 import { copyOut } from './textmenu.js';
 import { INPUT, KEY_BUTTONS, PROMPTS_BUTTON, COPY_BUTTON } from './compactcomposer.js';
 import { promptPicks, usePrompt } from './compactsnippets.js';
-import { openSnippetsWindow } from './snippetswindow.js';
+import { openSnippetsWindow, MANAGE_SNIPPETS } from './snippetswindow.js';
 
 /** Who copied, as Clipboard shows it. */
 const SOURCE = 'Prompt box';
 const NO_PROMPTS = 'No saved prompts';
-const MANAGE = 'Manage snippets';
 /** The prompts' menu: no wider than the window, and it scrolls in the room over its button (css/statusbar.css). */
 const PROMPTS_MENU = 'cv-prompts-menu';
 /** Between the menu and its button, in px. */
 const MENU_GAP = 6;
 
 /**
- * The menu's rows: each saved prompt, then the way to the Snippets window.
+ * The menu's rows: each saved prompt (no icon, it would be the same on every row), then the way to the Snippets window.
  * @param {{ value: string, label: string, detail: string }[]} picks
  * @param {(id: string) => unknown} use takes the picked prompt
  * @param {() => unknown} manage
@@ -35,10 +34,10 @@ const MENU_GAP = 6;
  */
 export const promptRows = (picks, use, manage) => [
   ...(picks.length
-    ? picks.map(p => ({ label: p.label, detail: p.detail, icon: ICONS.snippet, action: () => use(p.value) }))
+    ? picks.map(p => ({ label: p.label, detail: p.detail, action: () => use(p.value) }))
     : [{ label: NO_PROMPTS, disabled: true }]),
   SEPARATOR,
-  { label: MANAGE, icon: ICONS.settings, action: manage },
+  { label: MANAGE_SNIPPETS, icon: ICONS.settings, action: manage },
 ];
 
 /**
