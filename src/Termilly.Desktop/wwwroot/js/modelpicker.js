@@ -108,7 +108,8 @@ const codexModelOf = tab => codexModels().find(m => m.slug === tickedModel(tab, 
 function codexShownEffort(tab) {
   const pick = codexEffort.get(tab.id);
   const session = tab.agent?.session ?? null;
-  if (pick && pick.session && session && pick.session !== session) codexEffort.delete(tab.id);
+  if (pick && !pick.session) pick.session = session; // picked before Codex said its session: this one
+  else if (pick && session && pick.session !== session) codexEffort.delete(tab.id);
   return codexEffort.has(tab.id) ? codexEffort.get(tab.id)?.level ?? null : codexStartEffort(codexModelOf(tab));
 }
 
@@ -145,9 +146,10 @@ async function typeCommand(tab, command) {
  * @param {string} [options] what the command takes after the model (Codex's effort)
  */
 async function typeModel(tab, model, name, options = '') {
-  await typeInTurn(tab, `${MODEL_COMMAND} ${model}${options}`);
+  // Kept at once: a model picked while this one is still being typed is the later pick, and must stay the one shown.
   picked.set(tab.id, { model, name, from: currentModel(tab) });
   emit(EVENTS.claudeUsage, tab);
+  await typeInTurn(tab, `${MODEL_COMMAND} ${model}${options}`);
 }
 
 /**
@@ -297,7 +299,8 @@ function codexItems(tab, state, models) {
  */
 function codexPicker(tab, state, models) {
   const model = models.find(m => m.slug === tickedModel(tab, AGENT_KIND.codex));
-  const levels = model?.efforts ?? [];
+  // A model with one effort has nothing to pick.
+  const levels = (model?.efforts?.length ?? 0) > 1 ? model?.efforts ?? [] : [];
   return {
     items: codexItems(tab, state, models),
     footer: model && levels.length ? effortFooter(tab, AGENT_KIND.codex, { levels, current: () => codexShownEffort(tab), pick: level => void typeCodexEffort(tab, model, level) }) : undefined,

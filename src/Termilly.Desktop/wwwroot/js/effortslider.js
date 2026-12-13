@@ -63,15 +63,15 @@ function labelsHtml(levels, now) {
  * Shows a level on a slider in place, without picking it: while the pointer drags, the slider stays the same element.
  * @param {HTMLElement} slider
  * @param {readonly string[]} levels
- * @param {string} level
+ * @param {string | null} level null: none (the agent hasn't said)
  */
 function showLevel(slider, levels, level) {
-  const now = levels.indexOf(level);
+  const now = level ? levels.indexOf(level) : -1;
   /** @type {HTMLElement} */ (slider.querySelector(RAIL)).innerHTML = trackHtml(levels, now);
   /** @type {HTMLElement} */ (slider.querySelector(LABELS)).innerHTML = labelsHtml(levels, now);
-  /** @type {HTMLElement} */ (slider.querySelector(VALUE)).textContent = named(level);
-  slider.ariaValueNow = String(now);
-  slider.ariaValueText = named(level);
+  /** @type {HTMLElement} */ (slider.querySelector(VALUE)).textContent = level ? named(level) : '';
+  slider.ariaValueNow = now >= 0 ? String(now) : null;
+  slider.ariaValueText = level ? named(level) : null;
 }
 
 /**
@@ -131,7 +131,7 @@ export function wireEffortSlider(slider, { levels, current, onPick }) {
   slider.addEventListener('pointercancel', () => {
     if (dragged === null) return;
     dragged = null;
-    if (current) showLevel(slider, levels, current); // back to the level it runs at
+    showLevel(slider, levels, current); // back to the level it runs at
   });
   slider.addEventListener('keydown', e => {
     const step = STEP_KEYS[/** @type {KeyboardEvent} */ (e).key];

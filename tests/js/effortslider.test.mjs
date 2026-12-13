@@ -100,3 +100,13 @@ test('let go on the level it runs at, cancelled, or disabled, the slider picks n
   assert.equal(disabled.parts['.effort-value'].textContent, '');
   assert.deepEqual(picks, []);
 });
+
+test('a drag cancelled before the agent said its effort goes back to no level shown', () => {
+  const slider = fakeSlider();
+  wireEffortSlider(/** @type {any} */ (slider), { levels: LEVELS, current: null, onPick: () => assert.fail('picked') });
+  slider.fire('pointerdown', 100);
+  assert.equal(slider.parts['.effort-value'].textContent, 'Max');
+  slider.fire('pointercancel');
+  assert.equal(slider.parts['.effort-value'].textContent, '');
+  assert.doesNotMatch(slider.parts['.effort-track'].innerHTML, /effort-knob/);
+});
