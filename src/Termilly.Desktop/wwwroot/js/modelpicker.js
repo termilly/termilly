@@ -120,11 +120,11 @@ function codexShownEffort(tab) {
 export const shownEffortOf = (tab, kind) => (kind === AGENT_KIND.claude ? shownEffort(tab) : kind === AGENT_KIND.codex ? codexShownEffort(tab) : null);
 
 /**
- * Effort commands being typed into a terminal: while one is on its way, the last one picked meanwhile waits and is
- * typed after it (two commands typed at once would run together on one line).
- * @type {Map<string, { next: string | null }>}
+ * The picker's commands waiting in a terminal while one is being typed (two typed at once would run together on one
+ * line): each is typed after the one before; of the same command, only the last picked meanwhile.
+ * @type {Map<string, string[]>}
  */
-const typingEffort = new Map();
+const waitingCommands = new Map();
 
 /**
  * Types an agent's command into the terminal, then Enter once the agent has taken it in.
@@ -145,7 +145,7 @@ async function typeCommand(tab, command) {
  * @param {string} [options] what the command takes after the model (Codex's effort)
  */
 async function typeModel(tab, model, name, options = '') {
-  await typeCommand(tab, `${MODEL_COMMAND} ${model}${options}`);
+  await typeInTurn(tab, `${MODEL_COMMAND} ${model}${options}`);
   picked.set(tab.id, { model, name, from: currentModel(tab) });
   emit(EVENTS.claudeUsage, tab);
 }
@@ -158,30 +158,28 @@ async function typeModel(tab, model, name, options = '') {
 function typeEffort(tab, level) {
   pickedEffort.set(tab.id, { level, from: reportedEffort(tab), at: Date.now() });
   emit(EVENTS.claudeUsage, tab);
-  return typeEffortCommand(tab, `${EFFORT_COMMAND} ${level}`);
+  return typeInTurn(tab, `${EFFORT_COMMAND} ${level}`);
 }
 
+/** A command's name, its first word. @param {string} command */
+const commandName = command => command.split(' ', 1)[0];
+
 /**
- * Types an effort command, after the one on its way if there is one.
+ * Types one of the picker's commands, after the one on its way if there is one.
  * @param {Tab} tab
  * @param {string} command
  */
-async function typeEffortCommand(tab, command) {
-  const typing = typingEffort.get(tab.id);
-  if (typing) {
-    typing.next = command;
+async function typeInTurn(tab, command) {
+  const waiting = waitingCommands.get(tab.id);
+  if (waiting) {
+    waitingCommands.set(tab.id, [...waiting.filter(c => commandName(c) !== commandName(command)), command]);
     return;
   }
-  const queue = { next: /** @type {string | null} */ (command) };
-  typingEffort.set(tab.id, queue);
+  waitingCommands.set(tab.id, []);
   try {
-    while (queue.next) {
-      const now = queue.next;
-      queue.next = null;
-      await typeCommand(tab, now);
-    }
+    for (let next = /** @type {string | undefined} */ (command); next; next = waitingCommands.get(tab.id)?.shift()) await typeCommand(tab, next);
   } finally {
-    typingEffort.delete(tab.id);
+    waitingCommands.delete(tab.id);
   }
 }
 
@@ -217,7 +215,7 @@ function typeCodexEffort(tab, model, level) {
   const { options, effort } = codexModelCommand(model, level);
   codexEffort.set(tab.id, { level: effort, session: tab.agent?.session ?? null });
   emit(EVENTS.claudeUsage, tab);
-  return typeEffortCommand(tab, `${MODEL_COMMAND} ${model.slug}${options}`);
+  return typeInTurn(tab, `${MODEL_COMMAND} ${model.slug}${options}`);
 }
 
 /**
