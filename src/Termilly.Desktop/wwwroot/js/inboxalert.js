@@ -4,7 +4,7 @@
 // edge of the terminals has a dot per notification, coloured by kind; one that needs the user or failed, or a team's
 // finished work (js/inboxballoon.js), peeks out of it for a few seconds. A click on the tab opens the center, on the
 // peek opens it at that notification. Only what needs the user or failed alerts. With the center's own switch on
-// (js/inboxautoopen.js), an alert opens the center instead, leaving the keys where the user types.
+// (js/inboxautoopen.js), anything new, finished work too, opens the center instead, leaving the keys where the user types.
 
 import { state, on, emit, wsById, tabTitle, getSetting, EVENTS } from './store.js';
 import { allNotes, watchNotes, teamAsks, questionUnread, button } from './inbox.js';
@@ -19,7 +19,6 @@ import { runById } from './teamstate.js';
 import { toggleInbox, watchInboxOpen, inboxShown } from './inboxpanel.js';
 import { flash } from './arrived.js';
 import { OPEN_SETTING } from './inboxautoopen.js';
-import { TEAM_INBOX } from './constants.js';
 import { isMinimal } from './panebar.js';
 import { byId, WORKSPACE_ID } from './dom.js';
 import { escapeHtml, tabBadgeHtml, cssColor, ICONS } from './ui.js';
@@ -27,8 +26,9 @@ import { SECOND_MS } from './util.js';
 
 /**
  * A notification as the alert shows it: its key in the center, its dot, its terminal (or a name of its own), what it
- * says and when, and when a team's finished work was (null for the rest).
- * @typedef {{ key: string, dot: string, tabId: string | null, name: string, text: string, at: number, finishedAt: number | null }} Item
+ * says and when, and when a team's finished work was (null for the rest). taken: its time is when Termilly took it, not
+ * when it happened (a run's accepted task, js/teamevents.js).
+ * @typedef {{ key: string, dot: string, tabId: string | null, name: string, text: string, at: number, finishedAt: number | null, taken?: boolean }} Item
  */
 
 /** How long a peek shows (longer while the mouse is on it). */
@@ -54,7 +54,7 @@ function items() {
   return [
     ...notes.filter(n => n.status === STATUS.needs || !n.seen).map(n => ({ key: n.key, dot: statusDot(n.status), tabId: n.tabId,
       name: n.team ? [n.team.runName, n.team.who].filter(Boolean).join(' · ') : n.name ?? '', text: n.detail, at: n.at,
-      finishedAt: n.team ? finishedAt(n, runById(n.team.run)) : null })),
+      finishedAt: n.team ? finishedAt(n, runById(n.team.run)) : null, taken: !!n.team && !n.team.item })),
     ...scheduleNotes.map(n => ({ key: n.id, dot: n.failed ? DOT.error : DOT.schedule, tabId: null, name: n.title, text: n.detail, at: n.at, finishedAt: null })),
     ...questions.filter(questionUnread).map(q => ({ key: q.id, dot: questionDot(q), tabId: q.tabId, name: AGENT_NAME, text: q.title, at: q.at, finishedAt: null })),
     ...teamAsks().map(({ run, item }) => ({ key: teamAskKey(run.id, item.id), dot: DOT.ask, tabId: null, name: `${run.name} · ${whoOf(run, item, nameOf)}`,
@@ -126,16 +126,21 @@ function hidePeek() {
  * @param {Item} item
  */
 function alertOf(item) {
-  if (getSetting(OPEN_SETTING)) emit(EVENTS.openInbox, { question: item.key });
-  else if (isMinimal()) showPeek(item);
+  if (isMinimal()) showPeek(item);
   else flash(button, BUTTON_FLASH_MS);
 }
 
-/** @param {Item[]} fresh what just came in, with the center closed */
+/** @param {Item[]} fresh what just came in, with the center closed, newest first */
 function announce(fresh) {
   const alert = fresh.find(i => ALERTS.has(i.dot) && i.at >= startedAt);
+  // The switch is "show it whenever something lands": what needs the user first, else the newest of the rest. A row
+  // whose time is only when it was taken counts by when its work finished: a task you accepted, or one from before
+  // the start, doesn't open it.
+  const happenedNow = (/** @type {Item} */ i) => (i.taken ? i.finishedAt !== null && i.finishedAt >= startedAt : i.at >= startedAt);
+  const opens = getSetting(OPEN_SETTING) ? alert ?? fresh.find(happenedNow) : null;
+  if (opens) return emit(EVENTS.openInbox, { question: opens.key });
   if (alert) return alertOf(alert);
-  // Finished work never flashes the button or opens the center.
+  // Without the switch, finished work never flashes the button or opens the center.
   const finished = isMinimal() ? finishedBalloon(fresh, peeking, startedAt) : null;
   if (finished) showPeek(finished);
 }
@@ -148,9 +153,9 @@ function announce(fresh) {
  * @param {() => void} notice
  */
 export function noticeUnlessBalloon(run, ask, notice) {
-  // None for one from before the start (passed to you only now); with the center's switch on, what alerts opens the
+  // None for one from before the start (passed to you only now); with the center's switch on, anything new opens the
   // center instead.
-  const mayBalloon = isMinimal() && !inboxShown() && Date.parse(ask.at) >= startedAt && (ask.kind === TEAM_INBOX.goal || !getSetting(OPEN_SETTING));
+  const mayBalloon = isMinimal() && !inboxShown() && Date.parse(ask.at) >= startedAt && !getSetting(OPEN_SETTING);
   if (mayBalloon) held.set(askRowKey(run, ask), notice);
   else notice();
 }

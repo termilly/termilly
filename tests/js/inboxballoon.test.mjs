@@ -7,13 +7,13 @@ import { made } from './domstub.mjs';
 
 const js = '../../src/Termilly.Desktop/wwwroot/js';
 await import(`${js}/inboxalert.js`);
-const { state, emit, EVENTS } = await import(`${js}/store.js`);
+const { state, emit, agentChanged, EVENTS } = await import(`${js}/store.js`);
 const { teams } = await import(`${js}/teamstate.js`);
 const { button } = await import(`${js}/inbox.js`);
 const { inboxShown, toggleInbox } = await import(`${js}/inboxpanel.js`);
 const { OPEN_SETTING } = await import(`${js}/inboxautoopen.js`);
 const { setSetting } = await import(`${js}/preferences.js`);
-const { TEAM_INBOX, TEAM_TASK_STATE, TEAM_ROLE, TEAM_MESSAGE, RUN_STATE } = await import(`${js}/constants.js`);
+const { TEAM_INBOX, TEAM_TASK_STATE, TEAM_ROLE, TEAM_MESSAGE, RUN_STATE, AGENT_STATE } = await import(`${js}/constants.js`);
 
 /** Longer than a balloon stays. */
 const GONE_MS = 6000;
@@ -121,7 +121,6 @@ test('a failed task replaces a finished one', () => {
 
 test('in Normal a finished run neither flashes the button nor opens the center', () => {
   state.settings.interface.layout = 'normal';
-  setSetting(OPEN_SETTING, true);
   let flashes = 0;
   const append = button.append;
   button.append = () => { flashes++; };
@@ -131,12 +130,42 @@ test('in Normal a finished run neither flashes the button nor opens the center',
   assert.equal(inboxShown(), false);
 });
 
-test('with the Open switch on, Minimal still shows its balloon and the center stays closed', () => {
-  setSetting(OPEN_SETTING, true);
-  arrive(finished('Quietly done'));
-  assert.equal(inboxShown(), false);
-  assert.match(says(), /Quietly done/);
-});
+for (const layout of ['normal', 'minimal']) {
+  test(`with the Open switch on, a finished run opens the center in ${layout}, with no balloon`, () => {
+    state.settings.interface.layout = layout;
+    setSetting(OPEN_SETTING, true);
+    arrive(finished('Done, so it shows'));
+    assert.equal(inboxShown(), true);
+    assert.equal(says(), '');
+  });
+
+  test(`with the Open switch on, a task the team accepted itself opens the center in ${layout}`, () => {
+    state.settings.interface.layout = layout;
+    setSetting(OPEN_SETTING, true);
+    arrive(accepted());
+    assert.equal(inboxShown(), true);
+  });
+
+  test(`with the Open switch on, a task you accepted, or one from before the start, does not open it in ${layout}`, () => {
+    state.settings.interface.layout = layout;
+    setSetting(OPEN_SETTING, true);
+    const old = accepted();
+    old.messages = [landedAt(1, before())];
+    arrive(accepted({}), old);
+    assert.equal(inboxShown(), false);
+  });
+
+  test(`with the Open switch on, an agent that finished opens the center in ${layout}`, () => {
+    state.settings.interface.layout = layout;
+    setSetting(OPEN_SETTING, true);
+    const tab = /** @type {any} */ ({ id: `done-${layout}`, wsId: 'w1', name: 'claude', tags: [] });
+    state.tabs.set(tab.id, tab);
+    tab.agent = { state: AGENT_STATE.done, at: Date.now() + 1, unread: true };
+    agentChanged(tab);
+    emit(EVENTS.tab, tab); // what the next frame does (store.js activityChanged); the stub page has no frames
+    assert.equal(inboxShown(), true);
+  });
+}
 
 test('a click on it opens the center at its row, from another tab and a folded group', () => {
   state.inbox.tab = 'errors';

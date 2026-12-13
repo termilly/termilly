@@ -127,12 +127,15 @@ test('a finished run that loses to what needs you keeps its notice', () => {
   assert.equal(noticed(), 1);
 });
 
-test('with the Open switch on, what needs you keeps its notice, a finished run has its balloon only', () => {
+test('with the Open switch on, a finished run opens the center and keeps its notice, as what needs you does', () => {
   setSetting(OPEN_SETTING, true);
   ask1(TEAM_INBOX.goal, 'All done');
-  assert.equal(noticed(), 0);
-  ask1(TEAM_INBOX.question, 'Which format?');
+  assert.equal(inboxShown(), true);
+  assert.equal(says(), '');
   assert.equal(noticed(), 1);
+  toggleInbox();
+  ask1(TEAM_INBOX.question, 'Which format?');
+  assert.equal(noticed(), 2);
 });
 
 test('a question from before the start, passed to you only now, keeps its notice', () => {
