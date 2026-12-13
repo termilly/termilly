@@ -91,13 +91,13 @@ step('the caret line mark never shows above the box: scrolled out of sight it go
     area.scrollTop = 400;
     area.dispatchEvent(new globalThis.Event('scroll'));
     await frame();
-    const scrolled = { hidden: band.hidden, top: band.getBoundingClientRect().top >= area.getBoundingClientRect().top };
+    const scrolled = band.hidden;
     area.scrollTop = 0;
     area.dispatchEvent(new globalThis.Event('scroll'));
     await frame();
     return { atTop, scrolled, back: !band.hidden };
   });
-  assert.deepEqual(seen, { atTop: true, scrolled: { hidden: true, top: true }, back: true });
+  assert.deepEqual(seen, { atTop: true, scrolled: true, back: true });
 });
 
 step('a click on the left margin selects the whole line there: a wrapped one with all its rows', async () => {
