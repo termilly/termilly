@@ -239,7 +239,7 @@ test('Up and Down in the prompt box bring back the earlier prompts, as the agent
   await app.key('.cv-input', 'ArrowDown');
   assert.equal(await box(), '');
   assert.deepEqual((await events(app)).filter(e => e.event === 'key'), [], 'no arrow reached Codex');
-}, { ready: '.cv-input:not([readonly])' }));
+}, { ready: '.cv-input:not([readonly])', prompt: { input: '› ', picks: [] } }));
 
 test('Send from the prompt box never shows the terminal under it while Codex takes the prompt', () => scenario('compact-send', ['', '  >_ OpenAI Codex', ''], async app => {
   // Counts each time the drawer opens (the terminal's rows showing under the view).
