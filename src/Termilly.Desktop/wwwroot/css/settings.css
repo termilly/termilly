@@ -146,6 +146,23 @@ code.path { color: var(--text); font-size: 11.5px; word-break: break-all; }
 .key-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 7px 0; font-size: 13px; }
 .key-row + .key-row { border-top: 1px solid color-mix(in srgb, var(--border) 60%, transparent); }
 
+/* Settings › Keyboard (js/settings/keyboard.js): no lines, plain headings, keys as soft caps (.soft-keys). A shortcut's
+   whole row is its button; the keys button in it takes the keyboard, so the row shows its focus. */
+.kb-page .set-group { padding: 0; }
+.kb-page .set-group + .set-group { border-top: 0; }
+.kb-page .set-group h4 { margin: 20px 0 4px; font-size: var(--detail-size); font-weight: 500; letter-spacing: 0; text-transform: none; }
+.kb-page .key-row { min-height: 30px; margin: 0 -10px; padding: 0 10px; border: 0; border-radius: 6px; font-size: var(--title-size); }
+.kb-page .key-row + .key-row { border-top: 0; }
+.kb-page .key-row[data-key-id] { cursor: pointer; }
+.kb-page .key-row[data-key-id]:is(:hover, :focus-within) { background: var(--hover); }
+.kb-page .key-row:has(.act-keys:focus-visible) { outline: 2px solid var(--accent); outline-offset: -2px; }
+.kb-page :is(.act-keys, .act-keys:hover) { gap: 3px; height: auto; min-width: 0; padding: 0; border: 0; background: none; color: var(--faint); font-size: var(--title-size); }
+.kb-page .act-keys:focus-visible { outline: none; }
+.kb-page .act-keys:is(.changed, .capturing) { color: var(--accent); }
+.kb-page .act-keys.changed kbd { background: var(--accent-fill); color: var(--accent); }
+.kb-page :is(.key-reset, .key-reset:hover) { width: 22px; height: 22px; padding: 0; border: 0; background: none; opacity: 0; }
+.kb-page .key-row:is(:hover, :focus-within) .key-reset { opacity: 1; }
+
 .about-head { display: flex; align-items: center; gap: 14px; padding: 18px 0 10px; }
 .about-name { font-size: 16px; font-weight: 600; }
 

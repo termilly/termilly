@@ -2,6 +2,7 @@
 // Settings › Keyboard: every shortcut, by what it's for. Termilly's own can be given other keys (a click, then the
 // keys), have none (Ctrl+click, or Backspace while choosing) or go back to their default; Clear all and Reset to
 // defaults do it for every one. The families of keys (1-9, the arrows, text size) and the clipboard's stay as they are.
+// The whole row of a shortcut is its button; the keys button in it is what the keyboard reaches (Tab, Enter).
 
 import { state, GROUPS } from '../store.js';
 import { ICONS, keysHtml, escapeHtml } from '../ui.js';
@@ -45,13 +46,16 @@ function shortcutRow(id, label) {
     <button class="btn small act-keys${changed ? ' changed' : ''}" data-key-edit title="Click, then press the keys. Backspace, or Ctrl+click, removes them.">${keys ? chordHtml(keys) : 'None'}</button></span></div>`;
 }
 
-/** @param {string} label @param {string} keys */
-const fixedRow = (label, keys) => `<div class="key-row"><span>${escapeHtml(label)}</span><span class="keys">${keysHtml(keys)}</span></div>`;
+/**
+ * A row whose keys can't be changed here: it looks like the others but doesn't light up or click.
+ * @param {string} label @param {string} keysMarkup
+ */
+const fixedRow = (label, keysMarkup) => `<div class="key-row fixed"><span>${escapeHtml(label)}</span><span class="keys">${keysMarkup}</span></div>`;
 
 /** The keys the user gave their actions (Settings › Actions). */
 function actionKeys() {
   const withKeys = enabledActions().filter(a => a.shortcut);
-  return withKeys.length ? group('Your actions', withKeys.map(a => `<div class="key-row"><span>${escapeHtml(a.name)}</span><span class="keys">${chordHtml(/** @type {string} */ (a.shortcut))}</span></div>`).join('')) : '';
+  return withKeys.length ? group('Your actions', withKeys.map(a => fixedRow(a.name, chordHtml(/** @type {string} */ (a.shortcut)))).join('')) : '';
 }
 
 /**
@@ -66,16 +70,19 @@ function chosen(id, chord) {
   else setKeys(id, chord);
 }
 
+/** The page's own look (css/settings.css): quiet rows, keys as soft caps. */
+const PAGE_CLASS = 'kb-page soft-keys';
+
 /** @type {import('./page.js').Section} */
 const KEYBOARD = {
   id: SECTION.keyboard,
   label: 'Keyboard', icon: ICONS.keyboard,
   tools: () => `<button class="btn small" data-action="keysClearAll">Clear all</button>
     <button class="btn small" data-action="keysReset">Reset to defaults</button>`,
-  html: () => GROUP_ORDER.map(heading => group(heading,
+  html: () => `<div class="${PAGE_CLASS}">${GROUP_ORDER.map(heading => group(heading,
     KEYMAP.filter(([, g]) => g === heading).map(([id, , label]) => shortcutRow(id, label)).join(''))).join('')
-    + group('Fixed keys', FIXED.map(([label, keys]) => fixedRow(label, keys)).join(''))
-    + actionKeys(),
+    + group('Fixed keys', FIXED.map(([label, keys]) => fixedRow(label, keysHtml(keys))).join(''))
+    + actionKeys()}</div>`,
   actions: {
     keysClearAll: async () => {
       if (!await confirmDialog({ title: 'Clear every shortcut?', body: 'Termilly’s shortcuts lose their keys (the fixed keys stay). Reset to defaults brings them back.', confirm: 'Clear all' })) return;
@@ -93,12 +100,14 @@ const KEYBOARD = {
     const id = row?.dataset.keyId;
     if (!id) return false;
     if (targetOf(e).closest('[data-key-reset]')) setKeys(id, defaultOf(id));
-    else if (targetOf(e).closest('[data-key-edit]') && e.ctrlKey) setKeys(id, '');
-    else if (targetOf(e).closest('[data-key-edit]')) {
-      captureKeys(/** @type {HTMLButtonElement} */ (targetOf(e).closest('[data-key-edit]')), {
-        chosen: chord => chosen(id, chord), cleared: () => setKeys(id, ''), cancelled: redraw,
-      });
-    } else return false;
+    else if (e.ctrlKey) setKeys(id, '');
+    else {
+      const keysButton = /** @type {HTMLButtonElement | null} */ (targetOf(e).closest('[data-key-edit]') ?? row?.querySelector('[data-key-edit]'));
+      if (!keysButton) return false;
+      // Focused, so leaving it (a click elsewhere) puts the old keys back, as after a click on it.
+      keysButton.focus();
+      captureKeys(keysButton, { chosen: chord => chosen(id, chord), cleared: () => setKeys(id, ''), cancelled: redraw });
+    }
     return true;
   },
 };

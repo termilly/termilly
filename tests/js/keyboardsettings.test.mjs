@@ -151,8 +151,31 @@ test('fixed keys, an action\'s keys and keys with no Ctrl or Alt are not taken',
   }
 });
 
-test('a click elsewhere in a row, or outside the rows, is not the page\'s', () => {
+test('a click outside the rows is not the page\'s', () => {
   assert.equal(KEYBOARD.click({ target: { closest: () => null }, ctrlKey: false }), false);
+});
+
+test('the whole row is the button: a click on its name waits for keys on the row\'s keys button, with the focus', () => {
+  const { button, handled } = clickRow(RENAME, 'name');
+  assert.equal(handled, true);
+  assert.equal(button.textContent, 'Press the keys');
+  assert.equal(button.focused, 1, 'focused, so leaving it or Esc puts it back');
+  press('k', { ctrlKey: true, altKey: true });
+  assert.equal(shortcuts()[RENAME], 'Ctrl+Alt+K');
+});
+
+test('Ctrl+click anywhere in the row removes the keys', () => {
+  clickRow(RENAME, 'name', { ctrlKey: true });
+  assert.equal(shortcuts()[RENAME], '');
+  assert.equal(onKey, null);
+});
+
+test('the page wears the quiet look; only Termilly\'s shortcut rows are buttons', () => {
+  const html = KEYBOARD.html();
+  assert.match(html, /^<div class="kb-page soft-keys">/);
+  assert.equal((html.match(/class="key-row"/g) ?? []).length, (html.match(/data-key-id=/g) ?? []).length);
+  assert.match(html, /class="key-row fixed"><span>New terminal with shell/);
+  assert.match(html, /class="key-row fixed"><span>Open in VS Code/);
 });
 
 test('a changed shortcut shows its keys marked and a reset; an unchanged one shows neither', () => {
