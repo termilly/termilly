@@ -122,4 +122,4 @@
 .cv-reply .md-table { margin: 6px 0; overflow-x: auto; white-space: normal; overflow-wrap: normal; }
 .cv-reply table { border-collapse: collapse; }
 .cv-reply :is(th, td) { padding: 4px 10px; border: 1px solid var(--border); text-align: left; vertical-align: top; }
-.cv-reply th { background: var(--surface); font-weight: 500; }
+.cv-reply th { background: var(--surface); color: var(--text-strong); font-weight: 500; }
