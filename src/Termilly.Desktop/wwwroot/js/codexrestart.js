@@ -1,19 +1,20 @@
 // @ts-check
-// Starts Codex again in its terminal after it updated itself and ended (codexupdate.js says when).
+// Starts Codex again in its terminal after it updated itself and ended (codexupdate.js says when). Not in a terminal
+// Termilly runs for an agent of its own (a worker, a team member): those are started and watched by their own code.
 import { on, EVENTS } from './store.js';
 import { typeAtPrompt } from './terminals.js';
-import { restartCommand, lastLines } from './codexupdate.js';
+import { restartCommand, outputLines } from './codexupdate.js';
 
-/** When each terminal last started Codex again. @type {WeakMap<object, number>} */
-const restarted = new WeakMap();
+/** Terminals where the next command to end is the Codex Termilly started again. @type {WeakSet<object>} */
+const startedAgain = new WeakSet();
 
 on(EVENTS.commandEnding, (/** @type {{ tab: Tab, exitCode: number | null }} */ { tab, exitCode }) => {
   const term = tab.view?.term;
-  const command = tab.running?.command ?? '';
-  if (!term || tab.exited) return;
-  const now = Date.now();
-  const again = restartCommand({ command, lines: lastLines(term), exitCode, now, lastRestart: restarted.get(tab) ?? null });
-  if (!again) return;
-  restarted.set(tab, now);
-  typeAtPrompt(tab, again);
+  const run = tab.running;
+  const again = startedAgain.delete(tab);
+  if (!term || !run || tab.exited || tab.worker || tab.team) return;
+  const command = restartCommand({ command: run.command ?? '', lines: outputLines(term, run), exitCode, startedAgain: again });
+  if (!command) return;
+  startedAgain.add(tab);
+  typeAtPrompt(tab, command);
 });
