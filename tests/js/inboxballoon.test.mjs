@@ -12,6 +12,7 @@ const { teams } = await import(`${js}/teamstate.js`);
 const { button } = await import(`${js}/inbox.js`);
 const { inboxShown, toggleInbox } = await import(`${js}/inboxpanel.js`);
 const { OPEN_SETTING } = await import(`${js}/inboxautoopen.js`);
+const { setWindowState } = await import(`${js}/windowshown.js`);
 const { setSetting } = await import(`${js}/preferences.js`);
 const { TEAM_INBOX, TEAM_TASK_STATE, TEAM_ROLE, TEAM_MESSAGE, RUN_STATE, AGENT_STATE } = await import(`${js}/constants.js`);
 
@@ -163,6 +164,21 @@ for (const layout of ['normal', 'minimal']) {
     tab.agent = { state: AGENT_STATE.done, at: Date.now() + 1, unread: true };
     agentChanged(tab);
     emit(EVENTS.tab, tab); // what the next frame does (store.js activityChanged); the stub page has no frames
+    assert.equal(inboxShown(), true);
+  });
+
+  test(`with the Open switch on, an agent that finished in front of you opens the center too in ${layout}`, () => {
+    state.settings.interface.layout = layout;
+    setSetting(OPEN_SETTING, true);
+    // In the workspace on screen, the window in front: in view, so its Done lands in the center already seen.
+    setWindowState({ minimized: false, active: true });
+    state.activeId = 'w-shown';
+    const tab = /** @type {any} */ ({ id: `seen-${layout}`, wsId: 'w-shown', name: 'claude', tags: [] });
+    state.tabs.set(tab.id, tab);
+    tab.agent = { state: AGENT_STATE.done, at: Date.now() + 1 };
+    agentChanged(tab);
+    emit(EVENTS.tab, tab);
+    assert.equal(tab.agent.unread, false);
     assert.equal(inboxShown(), true);
   });
 }

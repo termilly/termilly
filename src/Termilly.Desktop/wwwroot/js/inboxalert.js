@@ -48,15 +48,20 @@ byId(WORKSPACE_ID).append(edge);
 const peekEl = /** @type {HTMLElement} */ (edge.querySelector('.inbox-peek'));
 const tabEl = /** @type {HTMLElement} */ (edge.querySelector('.inbox-edge-tab'));
 
-/** Every notification still news (what needs the user, what's unread), newest first. @returns {Item[]} */
-function items() {
+/**
+ * Every notification still news (what needs the user, what's unread), newest first; with everything, the ones already
+ * seen as well (a terminal that finished in front of the user lands in the center seen).
+ * @param {boolean} [everything]
+ * @returns {Item[]}
+ */
+function items(everything = false) {
   const { notes, scheduleNotes, questions } = allNotes();
   return [
-    ...notes.filter(n => n.status === STATUS.needs || !n.seen).map(n => ({ key: n.key, dot: statusDot(n.status), tabId: n.tabId,
+    ...notes.filter(n => everything || n.status === STATUS.needs || !n.seen).map(n => ({ key: n.key, dot: statusDot(n.status), tabId: n.tabId,
       name: n.team ? [n.team.runName, n.team.who].filter(Boolean).join(' · ') : n.name ?? '', text: n.detail, at: n.at,
-      finishedAt: n.team ? finishedAt(n, runById(n.team.run)) : null, taken: !!n.team && !n.team.item })),
+      finishedAt: n.team ? finishedAt(n, runById(n.team.run)) : null, taken: !n.tabId && !!n.team && !n.team.item })),
     ...scheduleNotes.map(n => ({ key: n.id, dot: n.failed ? DOT.error : DOT.schedule, tabId: null, name: n.title, text: n.detail, at: n.at, finishedAt: null })),
-    ...questions.filter(questionUnread).map(q => ({ key: q.id, dot: questionDot(q), tabId: q.tabId, name: AGENT_NAME, text: q.title, at: q.at, finishedAt: null })),
+    ...questions.filter(q => everything || questionUnread(q)).map(q => ({ key: q.id, dot: questionDot(q), tabId: q.tabId, name: AGENT_NAME, text: q.title, at: q.at, finishedAt: null })),
     ...teamAsks().map(({ run, item }) => ({ key: teamAskKey(run.id, item.id), dot: DOT.ask, tabId: null, name: `${run.name} · ${whoOf(run, item, nameOf)}`,
       text: item.text, at: Date.parse(item.at) || 0, finishedAt: null })),
   ].sort((a, b) => b.at - a.at);
@@ -66,6 +71,8 @@ function items() {
 /** Only what comes in from now alerts: rows restored from before (saved errors, a run's past) don't. */
 const startedAt = Date.now();
 let known = new Set(items().map(i => i.key));
+/** The keys of everything in the center, seen or not: the switch opens it for whatever lands there. */
+let landed = new Set(items(true).map(i => i.key));
 /** The notification peeking now, and when its peek goes. */
 let peeking = /** @type {Item | null} */ (null);
 let peekTimer = 0;
@@ -130,14 +137,17 @@ function alertOf(item) {
   else flash(button, BUTTON_FLASH_MS);
 }
 
-/** @param {Item[]} fresh what just came in, with the center closed, newest first */
-function announce(fresh) {
+/**
+ * @param {Item[]} fresh what just came in that's news, with the center closed, newest first
+ * @param {Item[]} arrived all that just came in, news or already seen, newest first
+ */
+function announce(fresh, arrived) {
   const alert = fresh.find(i => ALERTS.has(i.dot) && i.at >= startedAt);
   // The switch is "show it whenever something lands": what needs the user first, else the newest of the rest. A row
   // whose time is only when it was taken counts by when its work finished: a task you accepted, or one from before
   // the start, doesn't open it.
   const happenedNow = (/** @type {Item} */ i) => (i.taken ? i.finishedAt !== null && i.finishedAt >= startedAt : i.at >= startedAt);
-  const opens = getSetting(OPEN_SETTING) ? alert ?? fresh.find(happenedNow) : null;
+  const opens = getSetting(OPEN_SETTING) ? alert ?? arrived.find(happenedNow) : null;
   if (opens) return emit(EVENTS.openInbox, { question: opens.key });
   if (alert) return alertOf(alert);
   // Without the switch, finished work never flashes the button or opens the center.
@@ -187,10 +197,13 @@ watchNotes(() => {
   const all = items();
   const fresh = all.filter(i => !known.has(i.key));
   known = new Set(all.map(i => i.key));
+  const everything = items(true);
+  const arrived = everything.filter(i => !landed.has(i.key));
+  landed = new Set(everything.map(i => i.key));
   drawEdge();
   // Asked first: what comes in may itself open the center.
   const onScreen = inboxShown();
-  if (!onScreen) announce(fresh);
+  if (!onScreen) announce(fresh, arrived);
   giveHeld(onScreen);
 });
 watchInboxOpen(drawEdge);
