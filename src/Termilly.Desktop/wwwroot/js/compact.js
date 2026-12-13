@@ -5,6 +5,7 @@
 // the agent; a switch in the pane's header (header.js) flips between the views, remembered per terminal (agentview.js: how
 // much of the agent shows, and in which style).
 
+import { isSettingCommand } from './settingturns.js';
 import { PAGE, HOST } from './protocol.js';
 import { wireFeedScrollToEnd } from './scrolltoend.js';
 import { send, onHost } from './host.js';
@@ -607,7 +608,7 @@ function wireBox(tab, el, input, sendNow) {
     suggestion: () => compactOf(tab).suggestion ?? null,
     hasPictures: () => shownPictures(el).length > 0,
     // The user's own: not the lines Termilly typed into the agent (a worker's report, a team member's note).
-    prompts: () => compactOf(tab).lines.filter(line => line.kind === COMPACT_KIND.prompt && !typedByTermilly(tab, line.text)).map(line => line.text),
+    prompts: () => compactOf(tab).lines.filter(line => line.kind === COMPACT_KIND.prompt && !typedByTermilly(tab, line.text) && !isSettingCommand(line.text)).map(line => line.text),
     ownScreen: () => !!compactOf(tab).drawer,
   });
   wirePictures({

@@ -20,13 +20,13 @@ import { send } from './host.js';
 import { PAGE } from './protocol.js';
 import { cdLine } from './util.js';
 import { openBranchPicker } from './branchpicker.js';
-import { openModelPicker, pickedModel, picksModel, startModelOf, shownEffort } from './modelpicker.js';
+import { openModelPicker, pickedModel, picksModel, startModelOf, shownEffortOf } from './modelpicker.js';
 import { effortLabel } from './agentmodels.js';
 import { agentKind } from './agentkinds.js';
 import { escapeHtml, ICONS } from './ui.js';
 import { setHtmlIfChanged, targetOf, SIDE } from './dom.js';
 import { updateSettings } from './preferences.js';
-import { AGENT_STATE, AGENT_KIND } from './constants.js';
+import { AGENT_STATE } from './constants.js';
 
 /** What the agent is doing, for the bar's colour and its word: working, waiting for you, or failed. */
 const BAR_STATE = Object.freeze({ working: 'working', needs: 'needs', failed: 'failed' });
@@ -75,7 +75,7 @@ function agentHtml(tab) {
   // On a server or in WSL there's no transcript: the model its status line reported.
   const model = usage?.model ?? tab.claude?.model;
   const name = pickedModel(tab) ?? (model ? modelName(model) : startName(kind));
-  const effort = kind === AGENT_KIND.claude ? effortLabel(shownEffort(tab)) : null;
+  const effort = effortLabel(shownEffortOf(tab, kind));
   const named = `<b>${escapeHtml(name)}</b>${effort ? `<span class="sb-effort">· ${escapeHtml(effort)}</span>` : ''}`;
   const word = barState(tab);
   return (word ? `<span class="sb-item sb-state"><i></i>${STATE_WORDS[word]}</span>` : '')

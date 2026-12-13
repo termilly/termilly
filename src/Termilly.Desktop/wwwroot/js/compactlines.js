@@ -6,6 +6,7 @@
 // folds the steps beside the words they followed (compactchapters.js). A prompt and a reply show when they were written,
 // and a prompt has buttons to the user's prompt before and after it (compact.js scrolls). Pure: lines in, HTML out.
 
+import { withoutSettingTurns } from './settingturns.js';
 import { escapeHtml, ICONS } from './ui.js';
 import { findWebLinks } from './webaddress.js';
 import { COMPACT_KIND, COMPACT_VERB, SETTING_VALUES } from './constants.js';
@@ -309,7 +310,7 @@ function turnsOf(lines) {
  * @param {How} [how]
  */
 export function linesHtml(lines, links = NO_LINKS, how = {}) {
-  const turns = turnsOf(foldLines(lines));
+  const turns = turnsOf(foldLines(withoutSettingTurns(lines)));
   const quiet = !showsSteps(how);
   const firstPrompt = turns.findIndex(turn => turn[0].kind === COMPACT_KIND.prompt);
   return turns.map((turn, i) => {

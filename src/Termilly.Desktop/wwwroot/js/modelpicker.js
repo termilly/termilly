@@ -1,15 +1,15 @@
 // @ts-check
-// The status bar's model picker: the models the agent in a terminal can switch to, under who makes them, its current
-// one ticked; Claude Code's older models fold away, and its effort is a slider under them. Picking types the agent's own
-// command into the terminal (/model opus, /model gpt-6.1-sol, /effort high), as the user would; the agent then says
-// what it did. Only between turns: typed while the agent works, it would land in its prompt instead.
+// The status bar's model picker: the models the agent in a terminal can switch to, its current one ticked; Claude
+// Code's older models fold away, and the agent's effort is a slider under them. Picking types the agent's own command
+// into the terminal (/model opus, /effort high, /model gpt-6.1-sol --reasoning=high), as the user would. Only between
+// turns: typed while the agent works, it would land in its prompt instead.
 
 import { PAGE } from './protocol.js';
 import { send } from './host.js';
 import { emit, EVENTS, runningAgent } from './store.js';
 import { showMenu, SIDE, CHEVRON } from './popups.js';
 import { usageOf } from './claudeusage.js';
-import { freshCodexModels, codexStartModel } from './codexmodels.js';
+import { freshCodexModels, codexStartModel, codexModels, codexStartEffort } from './codexmodels.js';
 import { beforeEnter } from './api.js';
 import { isAgentWorking } from './agentline.js';
 import { agentKind } from './agentkinds.js';
@@ -17,12 +17,10 @@ import { AGENT_KIND } from './constants.js';
 import { CLAUDE_MODELS, CLAUDE_OLDER_MODELS, CLAUDE_EFFORTS, runsClaudeModel } from './agentmodels.js';
 import { effortSliderHtml, wireEffortSlider, EFFORT_SLIDER } from './effortslider.js';
 
-/** The agents' command that changes the model, and Claude Code's that changes its effort. */
+/** The agents' command that changes the model, Claude Code's that changes its effort, and how Codex's /model takes one. */
 const MODEL_COMMAND = '/model';
 const EFFORT_COMMAND = '/effort';
-
-/** Who makes each agent's models: the heading over them. */
-const MAKER = Object.freeze({ [AGENT_KIND.claude]: 'Anthropic', [AGENT_KIND.codex]: 'OpenAI' });
+const CODEX_EFFORT_OPTION = '--reasoning=';
 /** The row that unfolds Claude Code's older models, and the heading over them once unfolded. */
 export const OLDER_MODELS = 'Older models';
 /** The picker's class (css/modelpicker.css: narrow). */
@@ -97,8 +95,33 @@ export function shownEffort(tab) {
 }
 
 /**
- * Efforts being typed into a terminal: while one is on its way, the last one picked meanwhile waits and is typed after
- * it (two commands typed at once would run together on one line).
+ * The effort just picked for a terminal's Codex, and the session it was picked in: Codex's files don't say which effort
+ * a session runs, so until the session changes the picker and the status bar show the pick.
+ * @type {Map<string, { level: string | null, session: string | null }>}
+ */
+const codexEffort = new Map();
+
+/** The Codex model ticked in a terminal, from Codex's list. @param {Tab} tab */
+const codexModelOf = tab => codexModels().find(m => m.slug === tickedModel(tab, AGENT_KIND.codex));
+
+/** The effort a terminal's Codex runs at: the one just picked in this session, else the one it starts with. @param {Tab} tab */
+function codexShownEffort(tab) {
+  const pick = codexEffort.get(tab.id);
+  const session = tab.agent?.session ?? null;
+  if (pick && pick.session && session && pick.session !== session) codexEffort.delete(tab.id);
+  return codexEffort.has(tab.id) ? codexEffort.get(tab.id)?.level ?? null : codexStartEffort(codexModelOf(tab));
+}
+
+/**
+ * The effort the agent in a terminal runs at, for the status bar: null where it isn't known.
+ * @param {Tab} tab
+ * @param {string} kind
+ */
+export const shownEffortOf = (tab, kind) => (kind === AGENT_KIND.claude ? shownEffort(tab) : kind === AGENT_KIND.codex ? codexShownEffort(tab) : null);
+
+/**
+ * Effort commands being typed into a terminal: while one is on its way, the last one picked meanwhile waits and is
+ * typed after it (two commands typed at once would run together on one line).
  * @type {Map<string, { next: string | null }>}
  */
 const typingEffort = new Map();
@@ -119,9 +142,10 @@ async function typeCommand(tab, command) {
  * @param {Tab} tab
  * @param {string} model
  * @param {string} name what the status bar calls it meanwhile
+ * @param {string} [options] what the command takes after the model (Codex's effort)
  */
-async function typeModel(tab, model, name) {
-  await typeCommand(tab, `${MODEL_COMMAND} ${model}`);
+async function typeModel(tab, model, name, options = '') {
+  await typeCommand(tab, `${MODEL_COMMAND} ${model}${options}`);
   picked.set(tab.id, { model, name, from: currentModel(tab) });
   emit(EVENTS.claudeUsage, tab);
 }
@@ -131,25 +155,69 @@ async function typeModel(tab, model, name) {
  * @param {Tab} tab
  * @param {string} level
  */
-async function typeEffort(tab, level) {
+function typeEffort(tab, level) {
   pickedEffort.set(tab.id, { level, from: reportedEffort(tab), at: Date.now() });
   emit(EVENTS.claudeUsage, tab);
+  return typeEffortCommand(tab, `${EFFORT_COMMAND} ${level}`);
+}
+
+/**
+ * Types an effort command, after the one on its way if there is one.
+ * @param {Tab} tab
+ * @param {string} command
+ */
+async function typeEffortCommand(tab, command) {
   const typing = typingEffort.get(tab.id);
   if (typing) {
-    typing.next = level;
+    typing.next = command;
     return;
   }
-  const queue = { next: /** @type {string | null} */ (level) };
+  const queue = { next: /** @type {string | null} */ (command) };
   typingEffort.set(tab.id, queue);
   try {
     while (queue.next) {
       const now = queue.next;
       queue.next = null;
-      await typeCommand(tab, `${EFFORT_COMMAND} ${now}`);
+      await typeCommand(tab, now);
     }
   } finally {
     typingEffort.delete(tab.id);
   }
+}
+
+/**
+ * Codex's /model with the effort it should run at, when the model takes that effort; without, Codex uses the model's own.
+ * @param {import('./codexmodels.js').CodexModel} model
+ * @param {string | null} level
+ */
+export function codexModelCommand(model, level) {
+  const effort = level && model.efforts?.includes(level) ? level : null;
+  return { options: effort ? ` ${CODEX_EFFORT_OPTION}${effort}` : '', effort: effort ?? model.defaultEffort ?? null };
+}
+
+/**
+ * Switches Codex's model, keeping its effort where the new model takes it.
+ * @param {Tab} tab
+ * @param {import('./codexmodels.js').CodexModel} model
+ * @param {string | null} level
+ */
+async function typeCodexModel(tab, model, level) {
+  const { options, effort } = codexModelCommand(model, level);
+  codexEffort.set(tab.id, { level: effort, session: tab.agent?.session ?? null });
+  await typeModel(tab, model.slug, model.name, options);
+}
+
+/**
+ * Switches Codex's effort: its /model again, for the model it runs, with the effort.
+ * @param {Tab} tab
+ * @param {import('./codexmodels.js').CodexModel} model
+ * @param {string} level
+ */
+function typeCodexEffort(tab, model, level) {
+  const { options, effort } = codexModelCommand(model, level);
+  codexEffort.set(tab.id, { level: effort, session: tab.agent?.session ?? null });
+  emit(EVENTS.claudeUsage, tab);
+  return typeEffortCommand(tab, `${MODEL_COMMAND} ${model.slug}${options}`);
 }
 
 /**
@@ -167,7 +235,6 @@ export function claudeModelItems(model, state, older, pick, unfold) {
   const item = m => ({ label: m.label, picked: runsClaudeModel(m, model), ...state, action: () => pick(m.alias, m.label) });
   const shown = older || CLAUDE_OLDER_MODELS.some(m => runsClaudeModel(m, model));
   return [
-    { label: MAKER[AGENT_KIND.claude], heading: true },
     ...CLAUDE_MODELS.map(item),
     ...(shown
       ? [{ label: OLDER_MODELS, heading: true }, ...CLAUDE_OLDER_MODELS.map(item)]
@@ -176,21 +243,28 @@ export function claudeModelItems(model, state, older, pick, unfold) {
 }
 
 /**
- * The effort slider under Claude Code's models: picking a level types it and moves the slider at once. Whether the
- * agent works is asked at each pick and each time the pointer comes over it, not only when the picker opened.
- * @param {Tab} tab
+ * An agent's efforts for the slider: its levels, the one it runs at, and what picking one does.
+ * @typedef {{ levels: readonly string[], current: () => string | null, pick: (level: string) => void }} EffortControl
  */
-function effortFooter(tab) {
+
+/**
+ * The effort slider under the models: picking a level types it and moves the slider at once. Whether the agent works
+ * is asked at each pick and each time the pointer comes over it, not only when the picker opened.
+ * @param {Tab} tab
+ * @param {string} kind
+ * @param {EffortControl} control
+ */
+function effortFooter(tab, kind, { levels, current: shown, pick }) {
   const footer = document.createElement('div');
   footer.className = 'menu-footer';
   footer.setAttribute('role', PRESENTATION); // not one of the menu's items: the slider inside says what it is
   const draw = (focus = false) => {
-    const current = shownEffort(tab);
+    const current = shown();
     const busy = isAgentWorking(tab);
-    footer.innerHTML = effortSliderHtml({ levels: CLAUDE_EFFORTS, current, disabled: busy, title: busy ? busyTitle(AGENT_KIND.claude) : '' });
+    footer.innerHTML = effortSliderHtml({ levels, current, disabled: busy, title: busy ? busyTitle(kind) : '' });
     const slider = /** @type {HTMLElement} */ (footer.querySelector(EFFORT_SLIDER));
-    wireEffortSlider(slider, { levels: CLAUDE_EFFORTS, current, onPick: level => {
-      if (!isAgentWorking(tab)) void typeEffort(tab, level);
+    wireEffortSlider(slider, { levels, current, onPick: level => {
+      if (!isAgentWorking(tab)) pick(level);
       draw(true);
     } });
     if (focus) slider.focus(); // the new slider keeps the keys
@@ -201,7 +275,7 @@ function effortFooter(tab) {
 }
 
 /**
- * Codex's choices: the models its own /model lists, from its cache.
+ * Codex's choices: the models its own /model lists, from its cache. Picking one keeps the effort where it can.
  * @param {Tab} tab
  * @param {{ disabled: boolean, title: string }} state
  * @param {import('./codexmodels.js').CodexModel[]} models
@@ -210,14 +284,30 @@ function effortFooter(tab) {
 function codexItems(tab, state, models) {
   const model = tickedModel(tab, AGENT_KIND.codex);
   if (!models.length) return [{ label: 'Codex hasn’t listed its models yet', disabled: true, title: 'Run codex once, or open this again in a moment' }];
-  return [{ label: MAKER[AGENT_KIND.codex], heading: true }, ...models.map(m => ({
+  return models.map(m => ({
     label: m.name, picked: m.slug === model, ...state, title: state.title || (m.description ?? ''),
-    action: () => typeModel(tab, m.slug, m.name),
-  }))];
+    action: () => typeCodexModel(tab, m, codexShownEffort(tab)),
+  }));
 }
 
 /**
- * What the picker shows for an agent: its models, and a control under them (Claude Code's effort slider).
+ * Codex's picker: its models, and the effort of the one it runs under them (none for a model that has no efforts).
+ * @param {Tab} tab
+ * @param {PickState} state
+ * @param {import('./codexmodels.js').CodexModel[]} models
+ * @returns {PickerParts}
+ */
+function codexPicker(tab, state, models) {
+  const model = models.find(m => m.slug === tickedModel(tab, AGENT_KIND.codex));
+  const levels = model?.efforts ?? [];
+  return {
+    items: codexItems(tab, state, models),
+    footer: model && levels.length ? effortFooter(tab, AGENT_KIND.codex, { levels, current: () => codexShownEffort(tab), pick: level => void typeCodexEffort(tab, model, level) }) : undefined,
+  };
+}
+
+/**
+ * What the picker shows for an agent: its models, and its effort slider under them.
  * @typedef {{ items: import('./popups.js').MenuEntry[], footer?: HTMLElement }} PickerParts
  * @typedef {{ disabled: boolean, title: string }} PickState
  * @typedef {{ tab: Tab, anchor: HTMLElement, older: boolean }} PickerAt
@@ -236,7 +326,8 @@ function claudePicker({ tab, anchor, older }, state) {
     const now = anchor.isConnected ? anchor : /** @type {HTMLElement | null} */ (tab.view?.status?.querySelector(MODEL_ITEM) ?? null);
     if (now) void openModelPicker(tab, now, AGENT_KIND.claude, { older: true });
   });
-  return { items: claudeModelItems(model, state, older, (alias, label) => typeModel(tab, alias, label), unfold), footer: effortFooter(tab) };
+  const effort = { levels: CLAUDE_EFFORTS, current: () => shownEffort(tab), pick: (/** @type {string} */ level) => void typeEffort(tab, level) };
+  return { items: claudeModelItems(model, state, older, (alias, label) => typeModel(tab, alias, label), unfold), footer: effortFooter(tab, AGENT_KIND.claude, effort) };
 }
 
 /**
@@ -248,7 +339,7 @@ const MODELS_OF = Object.freeze({
   [AGENT_KIND.claude]: async at => state => claudePicker(at, state),
   [AGENT_KIND.codex]: async ({ tab }) => {
     const models = await freshCodexModels();
-    return state => ({ items: codexItems(tab, state, models) });
+    return state => codexPicker(tab, state, models);
   },
 });
 

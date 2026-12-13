@@ -30,8 +30,8 @@ internal static class CodexFiles
     public static string SessionsDirectory() => Path.Combine(Home(), Sessions);
 }
 
-/// <summary>A model Codex offers in its /model list.</summary>
-internal sealed record CodexModel(string Slug, string Name, string? Description);
+/// <summary>A model Codex offers in its /model list, with the reasoning efforts it takes (least first) and its own default.</summary>
+internal sealed record CodexModel(string Slug, string Name, string? Description, IReadOnlyList<string> Efforts, string? DefaultEffort);
 
 /// <summary>Codex's models, from its cache of what the account may use (the ones its own /model lists).</summary>
 internal static partial class CodexModels
@@ -69,6 +69,25 @@ internal static partial class CodexModels
     [GeneratedRegex("""^\s*model\s*=\s*["']([^"']+)["']""")]
     private static partial Regex ModelLine();
 
+    /// <summary>The reasoning effort config.toml sets for every session (a line before its first [table]); null when none.</summary>
+    public static string? DefaultEffort(string? home = null)
+    {
+        try
+        {
+            return File.ReadLines(Path.Combine(home ?? CodexFiles.Home(), Config))
+                .TakeWhile(line => !line.TrimStart().StartsWith('['))
+                .Select(line => EffortLine().Match(line))
+                .FirstOrDefault(m => m.Success)?.Groups[1].Value;
+        }
+        catch (Exception e) when (Storage.IsFileError(e))
+        {
+            return null; // no config: each model's own default
+        }
+    }
+
+    [GeneratedRegex("""^\s*model_reasoning_effort\s*=\s*["']([^"']+)["']""")]
+    private static partial Regex EffortLine();
+
     public static IReadOnlyList<CodexModel> Read(string? home = null)
     {
         try
@@ -88,8 +107,15 @@ internal static partial class CodexModels
         models.EnumerateArray()
             .Where(m => m.ValueKind == JsonValueKind.Object && Json.Str(m, Fields.Visibility) == Listed && Json.Str(m, Fields.Slug) is not null)
             .OrderBy(m => Json.Num(m, Fields.Priority))
-            .Select(m => new CodexModel(Json.Str(m, Fields.Slug)!, Json.Str(m, Fields.DisplayName) ?? Json.Str(m, Fields.Slug)!, Json.Str(m, Fields.Description)))
+            .Select(m => new CodexModel(Json.Str(m, Fields.Slug)!, Json.Str(m, Fields.DisplayName) ?? Json.Str(m, Fields.Slug)!, Json.Str(m, Fields.Description),
+                Efforts(m), Json.Str(m, Fields.DefaultEffort)))
             .ToList();
+
+    /// <summary>A model's reasoning efforts, as Codex lists them (least first).</summary>
+    private static List<string> Efforts(JsonElement model) =>
+        model.TryGetProperty(Fields.Efforts, out var levels) && levels.ValueKind == JsonValueKind.Array
+            ? levels.EnumerateArray().Where(l => l.ValueKind == JsonValueKind.Object).Select(l => Json.Str(l, Fields.Effort)).OfType<string>().ToList()
+            : [];
 
     private static class Fields
     {
@@ -99,6 +125,9 @@ internal static partial class CodexModels
         public const string Description = "description";
         public const string Visibility = "visibility";
         public const string Priority = "priority";
+        public const string Efforts = "supported_reasoning_levels";
+        public const string Effort = "effort";
+        public const string DefaultEffort = "default_reasoning_level";
     }
 }
 

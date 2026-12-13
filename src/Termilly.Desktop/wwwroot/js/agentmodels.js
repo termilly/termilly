@@ -37,11 +37,13 @@ export const CLAUDE_OLDER_MODELS = Object.freeze([
 
 /** Claude Code's effort levels (/effort), least first: the host keeps the same list (Shared/EffortLevels.cs). */
 export const CLAUDE_EFFORTS = Object.freeze(['low', 'medium', 'high', 'xhigh', 'max']);
-/** What the picker and the status bar call each level. */
-const EFFORT_LABELS = Object.freeze({ low: 'Low', medium: 'Medium', high: 'High', xhigh: 'Extra high', max: 'Max' });
+/** What the picker and the status bar call each level: Claude Code's, and the others Codex has. */
+const EFFORT_LABELS = Object.freeze({
+  none: 'None', minimal: 'Minimal', low: 'Low', medium: 'Medium', high: 'High', xhigh: 'Extra high', max: 'Max', ultra: 'Ultra', persistent: 'Persistent',
+});
 
 /**
- * An effort level by its name ("xhigh" → "Extra high"), or null for one Claude Code doesn't have.
+ * An effort level by its name ("xhigh" → "Extra high"), or null for one neither agent has.
  * @param {string | null | undefined} level
  */
 export const effortLabel = level => (level && Object.hasOwn(EFFORT_LABELS, level) ? EFFORT_LABELS[/** @type {keyof typeof EFFORT_LABELS} */ (level)] : null);

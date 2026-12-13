@@ -5,19 +5,18 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import './domstub.mjs';
 
-const { claudeModelItems, OLDER_MODELS } = await import('../../src/Termilly.Desktop/wwwroot/js/modelpicker.js');
+const { claudeModelItems, codexModelCommand, OLDER_MODELS } = await import('../../src/Termilly.Desktop/wwwroot/js/modelpicker.js');
 const { CLAUDE_MODELS, CLAUDE_OLDER_MODELS } = await import('../../src/Termilly.Desktop/wwwroot/js/agentmodels.js');
 const STATE = { disabled: false, title: '' };
 const nothing = () => {};
 
-test('the newest models come under Anthropic, by name only, the running one ticked; the older ones folded', () => {
+test('the newest models come first, by name only, with no heading over them, the running one ticked; the older ones folded', () => {
   const items = claudeModelItems('claude-opus-5-5', STATE, false, nothing, nothing);
-  assert.deepEqual(items[0], { label: 'Anthropic', heading: true });
-  const models = items.slice(1, 1 + CLAUDE_MODELS.length);
+  const models = items.slice(0, CLAUDE_MODELS.length);
   assert.deepEqual(models.map(i => i.label), CLAUDE_MODELS.map(m => m.label));
   assert.ok(models.every(i => !i.hint && !i.heading));
   assert.deepEqual(models.filter(i => i.picked).map(i => i.label), ['Opus 5.5']);
-  assert.equal(items.length, CLAUDE_MODELS.length + 2);
+  assert.equal(items.length, CLAUDE_MODELS.length + 1);
   assert.equal(items.at(-1)?.label, OLDER_MODELS);
   assert.ok(items.at(-1)?.action);
 });
@@ -43,4 +42,12 @@ test('picking a model passes its alias or id; unfolding asks for the older ones'
   claudeModelItems('', STATE, true, alias => picks.push(alias), nothing).find(i => i.label === 'Opus 4.8')?.action?.();
   assert.deepEqual(picks, ['fable', 'claude-opus-4-8']);
   assert.equal(unfolded, 1);
+});
+
+test('Codex is switched with its effort where the new model takes it, else at the model\u2019s own', () => {
+  const model = { slug: 'gpt-6-luna', name: 'GPT-6-Luna', efforts: ['low', 'medium', 'high'], defaultEffort: 'medium' };
+  assert.deepEqual(codexModelCommand(model, 'high'), { options: ' --reasoning=high', effort: 'high' });
+  assert.deepEqual(codexModelCommand(model, 'ultra'), { options: '', effort: 'medium' });
+  assert.deepEqual(codexModelCommand(model, null), { options: '', effort: 'medium' });
+  assert.deepEqual(codexModelCommand({ slug: 'x', name: 'X' }, 'high'), { options: '', effort: null });
 });

@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import './domstub.mjs';
 
-const { effortSliderHtml, effortAt, stepEffort } = await import('../../src/Termilly.Desktop/wwwroot/js/effortslider.js');
+const { effortSliderHtml, effortAt, stepEffort, wireEffortSlider } = await import('../../src/Termilly.Desktop/wwwroot/js/effortslider.js');
 const LEVELS = ['low', 'medium', 'high', 'xhigh', 'max'];
 
 test('the slider names its ends and the current level, the current one on top too', () => {
@@ -47,4 +47,56 @@ test('the arrow keys step one level and stop at the ends; with none picked they 
   assert.equal(stepEffort(LEVELS, 'max', 1), 'max');
   assert.equal(stepEffort(LEVELS, 'low', -1), 'low');
   assert.equal(stepEffort(LEVELS, null, 1), 'high');
+});
+
+/** A slider as the page has it: its rail 100px wide from x=0, and what each part shows. */
+function fakeSlider({ disabled = false } = {}) {
+  const parts = { '.effort-track': { innerHTML: '', getBoundingClientRect: () => ({ left: 0, width: 100 }) }, '.effort-labels': { innerHTML: '' }, '.effort-value': { textContent: '' } };
+  const on = /** @type {Record<string, Function>} */ ({});
+  const attrs = /** @type {Record<string, string>} */ (disabled ? { 'aria-disabled': 'true' } : {});
+  return {
+    parts, attrs,
+    addEventListener: (/** @type {string} */ type, /** @type {Function} */ fn) => { on[type] = fn; },
+    querySelector: (/** @type {keyof typeof parts} */ sel) => parts[sel],
+    getAttribute: (/** @type {string} */ k) => attrs[k] ?? null,
+    setAttribute: (/** @type {string} */ k, /** @type {string} */ v) => { attrs[k] = v; },
+    fire: (/** @type {string} */ type, x = 0) => on[type]({ clientX: x, button: 0, pointerId: 1 }),
+  };
+}
+
+test('dragged, the slider shows the level under the pointer and picks it only when let go', () => {
+  const slider = fakeSlider();
+  const picks = /** @type {string[]} */ ([]);
+  wireEffortSlider(/** @type {any} */ (slider), { levels: LEVELS, current: 'low', onPick: level => picks.push(level) });
+  slider.fire('pointerdown', 30);
+  slider.fire('pointermove', 74);
+  assert.equal(slider.parts['.effort-value'].textContent, 'Extra high');
+  assert.equal(/** @type {any} */ (slider).ariaValueNow, '3');
+  assert.match(slider.parts['.effort-track'].innerHTML, /effort-knob" style="left:75%/);
+  assert.match(slider.parts['.effort-labels'].innerHTML, /current[^>]*>Extra high/);
+  assert.deepEqual(picks, []);
+  slider.fire('pointerup');
+  assert.deepEqual(picks, ['xhigh']);
+  slider.fire('pointermove', 100); // let go: moving no longer changes it
+  assert.equal(slider.parts['.effort-value'].textContent, 'Extra high');
+});
+
+test('let go on the level it runs at, cancelled, or disabled, the slider picks nothing', () => {
+  const picks = /** @type {string[]} */ ([]);
+  const same = fakeSlider();
+  wireEffortSlider(/** @type {any} */ (same), { levels: LEVELS, current: 'high', onPick: level => picks.push(level) });
+  same.fire('pointerdown', 50);
+  same.fire('pointerup');
+  const cancelled = fakeSlider();
+  wireEffortSlider(/** @type {any} */ (cancelled), { levels: LEVELS, current: 'high', onPick: level => picks.push(level) });
+  cancelled.fire('pointerdown', 100);
+  cancelled.fire('pointercancel');
+  assert.equal(cancelled.parts['.effort-value'].textContent, 'High');
+  cancelled.fire('pointerup');
+  const disabled = fakeSlider({ disabled: true });
+  wireEffortSlider(/** @type {any} */ (disabled), { levels: LEVELS, current: 'high', onPick: level => picks.push(level) });
+  disabled.fire('pointerdown', 0);
+  disabled.fire('pointerup');
+  assert.equal(disabled.parts['.effort-value'].textContent, '');
+  assert.deepEqual(picks, []);
 });

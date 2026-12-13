@@ -375,7 +375,7 @@ internal sealed class CodexModelsHandler(PageChannel page) : IMessageHandler
         router.On<FromPage.CodexModelsAsk>(_ => Task.Run(() =>
         {
             var models = CodexModels.Read();
-            page.Post(new ToPage.CodexModelList(models, CodexModels.Default(models)));
+            page.Post(new ToPage.CodexModelList(models, CodexModels.Default(models), CodexModels.DefaultEffort()));
         }));
 }
 

@@ -726,7 +726,7 @@ export const HOST = Object.freeze({
 /** @typedef {{ requestId: string|null, text: string|null, error?: string|null }} Host_clipTaken */
 /** @typedef {{ requestId: string|null, text: string|null }} Host_clipText */
 /** @typedef {{ fiveHour: any|null, sevenDay: any|null }} Host_codexLimits */
-/** @typedef {{ models: Array<any>, default: string|null }} Host_codexModels */
+/** @typedef {{ models: Array<any>, default: string|null, effort: string|null }} Host_codexModels */
 /** @typedef {{ requestId: string|null, paths: Array<string> }} Host_compactFilesFound */
 /** @typedef {{ id: string, session: string, lines: Array<CompactLine>, reset: boolean }} Host_compactLines */
 /** @typedef {{ kind: string }} Host_deviceKind */

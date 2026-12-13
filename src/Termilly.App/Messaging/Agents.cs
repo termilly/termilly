@@ -183,7 +183,8 @@ internal static partial class ToPage
 
     /// <summary>The models Codex offers (its /model list), for the status bar's model picker.</summary>
     /// <param name="Default">The model a new session starts with (Codex says which it runs only with its first reply).</param>
-    internal sealed record CodexModelList(IReadOnlyList<CodexModel> Models, string? Default) : IHostMessage
+    /// <param name="Effort">The reasoning effort config.toml sets for every session; null for each model's own default.</param>
+    internal sealed record CodexModelList(IReadOnlyList<CodexModel> Models, string? Default, string? Effort) : IHostMessage
     {
         public static string Type => "codex:models";
     }
