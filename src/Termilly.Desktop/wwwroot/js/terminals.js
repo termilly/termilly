@@ -44,6 +44,7 @@ import { wireLineInfo, resetLineInfo } from './lineinfo.js';
 import { wireScrollToEnd } from './scrolltoend.js';
 import { systemClipboard } from './sysclipboard.js';
 import { textOfBase64 } from './util.js';
+import { kittyReader, kittyQueryReply, NOTICE } from './kittynotify.js';
 import { wireAgentColors } from './agentcolors.js';
 import { programReported, programLeft, agentLeft } from './agentstatus.js';
 
@@ -515,8 +516,11 @@ function wireNotifications(tab, term) {
     alert([title, body].filter(Boolean).join(': '));
     return true;
   });
+  const kittyNotice = kittyReader();
   term.parser.registerOscHandler(OSC.kittyNotify, (/** @type {string} */ data) => {
-    alert(kittyNotification(data));
+    const notice = kittyNotice(data);
+    if (notice?.kind === NOTICE.text) alert(notice.text);
+    else if (notice?.kind === NOTICE.query && !tab.replaying) send(PAGE.input, { id: tab.id, data: kittyQueryReply(notice.id) });
     return true;
   });
   // Its question (`?`: is this understood?) isn't answered: these agents report without it, and Claude Code, told yes,
@@ -876,18 +880,6 @@ export function agentAlert(tab, message) {
 /** Termilly's version, for XTVERSION replies (from the host's settings message). */
 let appVersion = '1.0.0';
 onHost(HOST.settings, m => { if (m.about?.version) appVersion = m.about.version; });
-
-/**
- * The text of an OSC 99 notification (kitty's: `key=value:…;payload`, base64 when e=1).
- * @param {string} data
- */
-function kittyNotification(data) {
-  const split = data.indexOf(';');
-  const meta = split < 0 ? '' : data.slice(0, split);
-  const payload = split < 0 ? data : data.slice(split + 1);
-  if (!/(^|:)e=1(:|$)/.test(meta)) return payload;
-  return textOfBase64(payload) ?? '';
-}
 
 /** Most an OSC 52 copy may carry (base64 characters, about 750 KB of text): more is ignored. */
 const CLIPBOARD_LIMIT = 1 << 20;
