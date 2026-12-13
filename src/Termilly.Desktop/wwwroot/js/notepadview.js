@@ -2,9 +2,11 @@
 // How the Notepad (js/notepad.js) shows a page, around its text box: the text's size (Ctrl+wheel, Ctrl+= - 0, as in
 // terminals), line numbers on the left (following wrapped lines), the caret's line marked, and a status bar with the
 // page's characters and lines, the caret's line and column, and what's selected. With word wrap a line may take more
-// than one row, so where each line starts is measured in a copy of the text laid out as the box lays it out.
+// than one row, so where each line starts is measured in a copy of the text laid out as the box lays it out. A click on
+// the box's left margin selects the line there, a drag from it the lines it passes.
 
 import { escapeHtml } from './ui.js';
+import { bandInView, lineAtY, linesSpan } from './notepadlines.js';
 
 /** The text's size in pixels: its default, and how small and big Ctrl+wheel takes it. */
 export const NP_FONT = Object.freeze({ default: 13, min: 8, max: 32 });
@@ -19,6 +21,8 @@ const SIZE_KEYS = Object.freeze({ Equal: 1, NumpadAdd: 1, Minus: -1, NumpadSubtr
 const SIZE_VAR = '--np-size';
 const LINE_HEIGHT = 1.5;
 const ARIA_HIDDEN = 'aria-hidden';
+/** The pointer over the left margin, where a click selects lines: an arrow, as code editors show there. */
+const MARGIN_CURSOR = 'default';
 
 /**
  * What the view works with: the text box, the editor around it, what holds the editor (the text's size is set there and
@@ -97,10 +101,12 @@ function place(v) {
   const padTop = parseFloat(getComputedStyle(area).paddingTop) || 0;
   const caret = lineCol(area.value, area.selectionStart).line - 1;
   const scrolled = area.scrollTop;
-  band.hidden = !v.highlight() || area.hidden;
-  if (!band.hidden) {
-    band.style.top = `${padTop + (tops[caret] ?? 0) - scrolled}px`;
-    band.style.height = `${heights[caret] ?? 0}px`;
+  // Only where the box shows text: a line scrolled above it would mark the toolbar.
+  const mark = bandInView(padTop + (tops[caret] ?? 0) - scrolled, heights[caret] ?? 0, area.clientHeight);
+  band.hidden = !v.highlight() || area.hidden || !mark;
+  if (mark && !band.hidden) {
+    band.style.top = `${mark.top}px`;
+    band.style.height = `${mark.height}px`;
   }
   if (!on || area.hidden) return void (gutter.innerHTML = '');
   const bottom = scrolled + area.clientHeight;
@@ -141,6 +147,52 @@ function resize(v, px) {
 }
 
 /**
+ * Whether a pointer is over the box's left margin (the line numbers, or the room before the text without them).
+ * @param {HTMLTextAreaElement} area
+ * @param {MouseEvent} e
+ */
+const inMargin = (area, e) => e.clientX - area.getBoundingClientRect().left < (parseFloat(getComputedStyle(area).paddingLeft) || 0);
+
+/**
+ * The line under a pointer, by where each line's rows are.
+ * @param {View} v
+ * @param {MouseEvent} e
+ */
+function lineUnder(v, e) {
+  const { area } = v;
+  const padTop = parseFloat(getComputedStyle(area).paddingTop) || 0;
+  return lineAtY(v.tops, v.heights, e.clientY - area.getBoundingClientRect().top - padTop + area.scrollTop);
+}
+
+/**
+ * A click on the left margin selects the line there (all its rows when it wraps, and its line break); held and
+ * dragged, every line from there to the pointer.
+ * @param {View} v
+ * @param {() => void} moved what follows the caret
+ */
+function wireLineSelect(v, moved) {
+  const { area } = v;
+  area.addEventListener('mousemove', e => { if (!e.buttons) area.style.cursor = inMargin(area, e) ? MARGIN_CURSOR : ''; });
+  area.addEventListener('mousedown', e => {
+    if (e.button !== 0 || !inMargin(area, e)) return;
+    e.preventDefault(); // not the box's own caret placing
+    area.focus();
+    const first = lineUnder(v, e);
+    const select = (/** @type {MouseEvent} */ at) => {
+      const last = lineUnder(v, at);
+      const { start, end } = linesSpan(area.value, first, last);
+      area.setSelectionRange(start, end, last < first ? 'backward' : 'forward');
+      moved();
+    };
+    select(e);
+    const doc = area.ownerDocument;
+    const up = () => doc.removeEventListener('mousemove', select);
+    doc.addEventListener('mousemove', select);
+    doc.addEventListener('mouseup', up, { once: true });
+  });
+}
+
+/**
  * Follows the text box: typing, scrolling, the caret moving, a resize, and Ctrl+wheel.
  * @param {View} v
  */
@@ -159,6 +211,7 @@ function wire(v) {
   // the next frame, and the mark stayed on the line the caret left. keyup is there for a WebKitGTK too old to send it.
   for (const kind of ['keydown', 'keyup', 'selectionchange', 'mousedown', 'mouseup', 'select', 'focus']) area.addEventListener(kind, moved);
   area.addEventListener('mousemove', e => { if (e.buttons) moved(); });
+  wireLineSelect(v, moved);
   new ResizeObserver(() => layout(v)).observe(area);
   // Ctrl+wheel: the text bigger or smaller, as in terminals (the page doesn't zoom).
   sized.addEventListener('wheel', e => {
