@@ -102,3 +102,14 @@ test('a box that is typed in is kept only as it was: one standing for something 
   patchChildren(list, page('<div><input data-team-text="q2" value=""></div>'));
   assert.notEqual(list.childNodes[0].childNodes[0], box, 'what was typed for q1 does not go to q2');
 });
+
+test('a Chat whose reply grows keeps its earlier lines as they were: only the growing reply\'s text is written', () => {
+  const chat = reply => `<div class="cv-lines"><div class="cv-prompt">fix it</div><div class="cv-tool">Read a.cs</div><div class="cv-reply">${reply}</div></div>`;
+  const feed = page(chat('Looking'));
+  const [prompt, tool, growing] = feed.childNodes[0].childNodes;
+  writes = [];
+  patchChildren(feed, page(chat('Looking at a.cs')));
+  assert.deepEqual(feed.childNodes[0].childNodes, [prompt, tool, growing]);
+  assert.equal(growing.childNodes[0].nodeValue, 'Looking at a.cs');
+  assert.deepEqual(writes, []);
+});

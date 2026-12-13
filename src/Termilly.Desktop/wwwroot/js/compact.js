@@ -59,6 +59,7 @@ import { offersAllowAll, allowAllHtml } from './allowallbutton.js';
 import { followKeys, exactText, forgetDraft, addToDraft, goesAsPaste } from './compacttyped.js';
 import { setPromptBox, PASTE_START, PASTE_END } from './agentbox.js';
 import { pickSame } from './printedline.js';
+import { patchHtml } from './patchdom.js';
 
 /** @typedef {import('./compactlines.js').CompactLine} CompactLine */
 
@@ -974,7 +975,9 @@ function draw(tab) {
     const typed = typedDraft(feed);
     // The list of changed files a footer opened goes with the footer.
     closeAnchoredIn(feed);
-    feed.innerHTML = html;
+    // Patched, not replaced: while the agent works this runs several times a second, and a whole new feed each time
+    // had the page lay out the whole Chat again, so scrolling lagged. Lines that stay the same are kept as they are.
+    patchHtml(feed, html);
     drawn.set(feed, html);
     keepCardScroll(feed, scrolled);
     keepTypedDraft(feed, typed);
