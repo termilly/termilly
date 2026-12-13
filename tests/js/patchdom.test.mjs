@@ -113,3 +113,11 @@ test('a Chat whose reply grows keeps its earlier lines as they were: only the gr
   assert.equal(growing.childNodes[0].nodeValue, 'Looking at a.cs');
   assert.deepEqual(writes, []);
 });
+
+test('a Chat card for another question is a new card: the answer box typed in for the last one isn\'t kept', () => {
+  const card = menu => `<div class="cv-card" data-menu="${menu}"><div class="cv-question">Pick</div><input class="cv-answer"></div>`;
+  const feed = page(card('q1'));
+  const old = feed.childNodes[0];
+  patchChildren(feed, page(card('q2')));
+  assert.notEqual(feed.childNodes[0], old);
+});

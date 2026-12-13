@@ -4,7 +4,7 @@
 // spinners in it keep turning instead of starting over.
 
 /** The attributes that say which thing an element stands for: a different value there means a different row. */
-const IDENTITY = ['data-ws', 'data-tab'];
+const IDENTITY = ['data-ws', 'data-tab', 'data-menu'];
 /** Node.ELEMENT_NODE, named here so the module also runs where there's no DOM (its tests). */
 const ELEMENT_NODE = 1;
 /** Boxes the user types in: what's typed is their value, not an attribute, so one is kept only when nothing about it changed. */
