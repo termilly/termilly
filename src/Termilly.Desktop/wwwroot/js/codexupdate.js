@@ -6,12 +6,12 @@
 import { agentOfCommand } from './agentkinds.js';
 import { AGENT_KIND } from './constants.js';
 
-/** What Codex prints last as it ends after a good update (0.177). */
-const UPDATED = /Update ran successfully!\s*Please restart Codex\.?$/;
+/** What Codex prints last as it ends after a good update (0.177); a space where a narrow terminal wrapped it is lost. */
+const UPDATED = /Update\s*ran\s*successfully!\s*Please\s*restart\s*Codex\.?$/;
 /** Rows read up to the cursor: Codex's last line is among them, wrapped or not. */
 const LAST_ROWS = 12;
-/** More than one command on the line: typed again, all of them would run again. */
-const SEVERAL = /[;&|\n`]|\$\(/;
+/** More than Codex on the line (other commands, redirects, a comment): typed again, all of it would run again. */
+const SEVERAL = /[;&|\n`<>#]|\$\(/;
 /** Codex's commands that never show the update offer: only Codex itself, maybe resuming a session, does. */
 const NOT_THE_APP = new Set(['exec', 'e', 'login', 'logout', 'mcp', 'mcp-server', 'app-server', 'apply', 'a', 'completion', 'debug', 'sandbox', 'cloud', 'features', '--version', '-V', '--help', '-h', 'help']);
 

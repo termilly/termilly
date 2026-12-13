@@ -65,3 +65,14 @@ test('only the last rows are read', () => {
   const lines = lastLines(termOf(rows));
   assert.ok(lines.length < 20 && lines.at(-1) === 'row 39');
 });
+
+test('a narrow terminal that wrapped the words where a space was still says Codex updated', () => {
+  assert.equal(ended({ lines: ['Update ran successfully! Please', 'restart Codex.'].join('').split('\n') }), 'codex');
+  assert.equal(ended({ lines: ['🎉 Update ran successfully! Pleaserestart Codex.'] }), 'codex');
+});
+
+test('a Codex line with a redirect or a comment, whose echo could end with the words, is left as it is', () => {
+  const line = 'codex > /dev/null --version # Update ran successfully! Please restart Codex.';
+  assert.equal(ended({ command: line, lines: [line] }), null);
+  assert.equal(ended({ command: 'codex < prompt.txt' }), null);
+});
