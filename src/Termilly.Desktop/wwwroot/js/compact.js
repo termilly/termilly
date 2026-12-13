@@ -39,6 +39,7 @@ import { COMPOSER_HTML, INPUT, SEND_BUTTON, showSendOrStop, stopsShown, takesKey
 import { wireTools } from './compacttools.js';
 import { wireMode, showMode } from './compactmode.js';
 import { showToast } from './toasts.js';
+import { asksPermission } from './inboxanswered.js';
 import { wireWorksIn, showWorksIn, startsInWorktree, sendToWorktree, isMoving } from './worksin.js';
 import { workersHtml, wireWorkers } from './workercards.js';
 import { questionsHtml, waitingIn, wireQuestions, questionKey } from './compactquestions.js';
@@ -103,8 +104,13 @@ const FEED_WRAP = '.cv-feed-wrap';
 const PROMPT = '.cv-prompt';
 /** A card's button that shows all its question says. */
 const PREVIEW = '.cv-preview-btn';
-/** The classes of a card's buttons that show the terminal and the preview. */
-const CARD_BUTTONS = Object.freeze({ open: OPEN_TERMINAL.slice(1), preview: PREVIEW.slice(1) });
+/** A permission card's Allow and Deny, when its prompt wasn't read off the screen (the hook answers them). */
+const ALLOW = '.cv-allow';
+const DENY = '.cv-deny';
+/** Each of them and whether it allows. @type {[string, boolean][]} */
+const PERMISSION_ANSWERS = [[ALLOW, true], [DENY, false]];
+/** The classes of a card's buttons that show the terminal and the preview, and of Allow and Deny. */
+const CARD_BUTTONS = Object.freeze({ open: OPEN_TERMINAL.slice(1), preview: PREVIEW.slice(1), allow: ALLOW.slice(1), deny: DENY.slice(1) });
 /** A permission card's "Allow all from now on". */
 const ALLOW_ALL = '.cv-allow-all';
 /** A prompt taller than the screen is looked for this many rows up the terminal's scrollback. */
@@ -575,6 +581,7 @@ function build(tab) {
     if (choice) pick(tab, choice.dataset.choice ?? '', card?.dataset.menu ?? '');
     if (target.closest?.(PREVIEW)) preview(tab, card?.dataset.menu ?? '');
     if (target.closest?.(ALLOW_ALL)) emit(EVENTS.allowAll, tab);
+    for (const [button, allow] of PERMISSION_ANSWERS) if (target.closest?.(button)) emit(EVENTS.answerPermission, { tab, allow, doc: el.ownerDocument });
   });
   wireTools(tab, el);
   wireMode(tab, el, data => passKey(tab, data));
@@ -1407,7 +1414,7 @@ export async function answerTyped(tab, key, text, shown) {
  * @param {string} name the agent's short name, escaped
  */
 const cardOf = (tab, name) => cardHtml(menuOf(tab), name, CARD_BUTTONS,
-  offersAllowAll(tab) ? allowAllHtml(ALLOW_ALL.slice(1)) : '');
+  offersAllowAll(tab) ? allowAllHtml(ALLOW_ALL.slice(1)) : '', asksPermission(tab.agent));
 
 /**
  * Shows all the question on a card says, with its choices: only while the agent still shows the menu the card did.

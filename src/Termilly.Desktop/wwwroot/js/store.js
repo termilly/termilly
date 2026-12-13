@@ -276,6 +276,8 @@ export const EVENTS = Object.freeze({
   agent: 'agent',
   /** "Allow all from now on" pressed on a terminal's prompt (its tab): js/alloweverything.js turns the flag on. */
   allowAll: 'allowAll',
+  /** Allow or Deny pressed on a Chat card's permission prompt ({ tab, allow, doc }): js/agentanswer.js answers it. */
+  answerPermission: 'answerPermission',
   /** The window's background changed whether the terminals draw one of their own (js/backgrounds.js). */
   backdrop: 'backdrop',
   changes: 'changes',

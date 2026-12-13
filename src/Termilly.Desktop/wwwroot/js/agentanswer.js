@@ -5,7 +5,8 @@
 
 import { PAGE } from './protocol.js';
 import { send } from './host.js';
-import { state } from './store.js';
+import { state, on, EVENTS } from './store.js';
+import { showToast } from './toasts.js';
 import { AGENT_STATE } from './constants.js';
 import { asksPermission } from './inboxanswered.js';
 import { agentInput } from './terminals.js';
@@ -104,3 +105,10 @@ export async function answerAgent({ pane, choice, text }) {
   agentInput(tab, key); // answered, as from the keyboard here: no longer waiting
   return { answered: choice };
 }
+
+// Allow or Deny on a Chat card (js/compact.js), answered as the notification center answers it; what stops it is said
+// in a toast in the card's window.
+on(EVENTS.answerPermission, (/** @type {{ tab: Tab, allow: boolean, doc: Document }} */ { tab, allow, doc }) => {
+  answerAgent({ pane: tab.id, choice: allow ? ANSWER.approve : ANSWER.reject })
+    .catch((/** @type {Error} */ e) => showToast({ text: e.message }, doc));
+});

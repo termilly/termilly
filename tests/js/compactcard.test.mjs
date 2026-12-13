@@ -244,6 +244,14 @@ test('the preview has all the prompt says; a question without one has its title 
   assert.match(cardHtml(/** @type {any} */ (menu), 'Claude', { open: 'o', preview: 'p' }), /class="p"[^>]*>Preview</);
 });
 
+test("a permission whose prompt wasn't read off the screen gets Allow and Deny, as the notification center has", () => {
+  const classes = { open: 'o', preview: 'p', allow: 'a', deny: 'd' };
+  const html = cardHtml(null, 'Claude', classes, '<button class="all">All</button>', true);
+  assert.match(html, /<button class="cv-choice a">Allow<\/button><button class="all">All<\/button><button class="cv-choice d">Deny<\/button><button class="o">Open terminal<\/button>/);
+  // Not a permission: as it was.
+  assert.equal(cardHtml(null, 'Claude', classes), '<div class="cv-card"><div class="cv-question">Claude needs you</div><div class="cv-choices"><button class="o">Open terminal</button></div></div>');
+});
+
 test('blank lines inside a command do not end the prompt where a rule starts it', () => {
   const prompt = command => ['─'.repeat(20), 'Bash command', command, '', '', 'echo done', '', 'Do you want to proceed?', '> 1. Yes', '  2. No'];
   assert.notEqual(menuKey(readMenu(prompt('rm -rf a'))), menuKey(readMenu(prompt('rm -rf b'))));

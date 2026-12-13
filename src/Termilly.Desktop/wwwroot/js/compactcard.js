@@ -383,12 +383,17 @@ export function questionMenu(question) {
  * check them again before pressing it), Preview for all the prompt says, and the terminal for what the card can't show.
  * @param {Menu | null} menu
  * @param {string} name the agent's short name, escaped
- * @param {{ open: string, preview: string }} classes the classes of the buttons that show the terminal and the preview
+ * @param {{ open: string, preview: string, allow?: string, deny?: string }} classes the classes of the buttons that show
+ *   the terminal and the preview, and of Allow and Deny
  * @param {string} [allowAll] the "Allow all from now on" button, before Preview, for a permission prompt
+ * @param {boolean} [permission] a permission prompt: with no menu read off the screen, the card answers it with Allow
+ *   and Deny, as the notification center does (the hook knows what it asks)
  */
-export function cardHtml(menu, name, classes, allowAll = '') {
+export function cardHtml(menu, name, classes, allowAll = '', permission = false) {
   if (menu) return menuCardHtml(menu, name, classes, allowAll);
-  return `<div class="cv-card"><div class="cv-question">${name} needs you</div><div class="cv-choices">${allowAll}<button class="${classes.open}">Open terminal</button></div></div>`;
+  const answers = permission
+    ? `<button class="cv-choice ${classes.allow}">Allow</button>${allowAll}<button class="cv-choice ${classes.deny}">Deny</button>` : allowAll;
+  return `<div class="cv-card"><div class="cv-question">${name} needs you</div><div class="cv-choices">${answers}<button class="${classes.open}">Open terminal</button></div></div>`;
 }
 
 /**
