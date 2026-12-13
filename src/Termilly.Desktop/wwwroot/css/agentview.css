@@ -118,3 +118,8 @@
 [data-style="terminals"] .cv-tool[data-toggle] { padding-block: 3px; background: var(--header); }
 [data-style="terminals"] .cv-step.failed:has(> .cv-tool[data-toggle]) { border-color: color-mix(in srgb, var(--danger) 50%, var(--border)); }
 [data-style="terminals"] .cv-under { padding: 6px 10px; border-top: 1px solid var(--border); }
+/* A table in a reply (js/replytables.js): on lines of its own, as wide as its words; one too wide scrolls sideways. */
+.cv-reply .md-table { margin: 6px 0; overflow-x: auto; white-space: normal; overflow-wrap: normal; }
+.cv-reply table { border-collapse: collapse; }
+.cv-reply :is(th, td) { padding: 4px 10px; border: 1px solid var(--border); text-align: left; vertical-align: top; }
+.cv-reply th { background: var(--surface); font-weight: 500; }

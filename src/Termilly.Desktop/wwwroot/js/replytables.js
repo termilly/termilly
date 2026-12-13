@@ -1,0 +1,66 @@
+// @ts-check
+// An agent's reply in the Chat view, with its tables drawn as tables. The rest of a reply stays as its words (bold,
+// code and links: js/compactlines.js); a table written inside a code fence stays as written.
+import { isTable, tableAt, tableHtml } from './mdtable.js';
+
+/** A code fence's line: three or more backticks or tildes. */
+const FENCE = /^ {0,3}(?:`{3,}|~{3,})/;
+
+/**
+ * A link in a text, by character offset (compactlines.js's TextLink).
+ * @typedef {{ start: number, end: number, text: string, title?: string, web?: boolean }} TextLink
+ */
+/**
+ * A table found in a reply: what it is, the line it starts on, and where it is in the text.
+ * @typedef {{ table: import('./mdtable.js').Table, line: number, from: number, to: number }} Found
+ */
+
+/**
+ * A reply as HTML: its words as the caller draws them, its tables as tables with each cell's words drawn the same way.
+ * @param {string} text
+ * @param {TextLink[]} links the links in the text, by offset
+ * @param {(text: string, links: TextLink[]) => string} words draws a part of the text, with the links in that part
+ */
+export function replyHtml(text, links, words) {
+  const lines = text.split('\n');
+  const starts = [0];
+  for (const line of lines) starts.push(starts[starts.length - 1] + line.length + 1);
+  const part = (/** @type {number} */ from, /** @type {number} */ to) => (to > from ? words(text.slice(from, to), linksIn(links, from, to)) : '');
+  let html = '';
+  let at = 0;
+  for (const found of tablesIn(lines, starts)) {
+    // The line break before a table and the one after it are the table's own: it's drawn on lines of its own.
+    html += part(at, Math.max(at, found.from - 1));
+    html += tableHtml(found.table, (cell, row) => part(starts[found.line + row] + cell.start, starts[found.line + row] + cell.start + cell.text.length));
+    at = Math.min(text.length, found.to + 1);
+  }
+  return html + part(at, text.length);
+}
+
+/**
+ * The tables in a reply's lines, outside its code fences.
+ * @param {string[]} lines
+ * @param {number[]} starts where each line starts in the text
+ * @returns {Found[]}
+ */
+function tablesIn(lines, starts) {
+  const found = [];
+  let fenced = false;
+  for (let i = 0; i < lines.length; i++) {
+    if (FENCE.test(lines[i])) fenced = !fenced;
+    else if (!fenced && isTable(lines, i)) {
+      const table = tableAt(lines, i);
+      found.push({ table, line: i, from: starts[i], to: starts[table.next] - 1 });
+      i = table.next - 1;
+    }
+  }
+  return found;
+}
+
+/**
+ * The links inside a part of the text, by their offset in that part.
+ * @param {TextLink[]} links
+ * @param {number} from
+ * @param {number} to
+ */
+const linksIn = (links, from, to) => links.filter(l => l.start >= from && l.end <= to).map(l => ({ ...l, start: l.start - from, end: l.end - from }));

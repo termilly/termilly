@@ -10,6 +10,7 @@
 import { escapeHtml } from './ui.js';
 import { findWebLinks } from './webaddress.js';
 import { highlightLines, languageOf } from './highlight.js';
+import { isTable, tableAt, tableHtml } from './mdtable.js';
 
 /** The attribute a link keeps its address in. */
 export const LINK_HREF = 'data-href';
@@ -22,12 +23,8 @@ const HEADING = /^ {0,3}(#{1,6})\s+(.*?)(?:\s+#+)?\s*$/;
 const RULE = /^ {0,3}([-*_])(?:\s*\1){2,}\s*$/;
 const QUOTE = /^ {0,3}> ?/;
 const ITEM = /^( *)([-*+]|(\d{1,9})[.)])(?:\s+(.*))?$/;
-const TABLE_LINE = /^\s*\|?\s*:?-+:?\s*(?:\|\s*:?-+:?\s*)*\|?\s*$/;
 const TASK = /^\[([ xX])\]\s+/;
 const HEADING_TAGS = ['h1', 'h2', 'h3', 'h4', 'h5', 'h6'];
-/** A table column's alignment, from the line under its head: ":--:" centres it, "--:" puts it right. */
-const CENTRE = 'center';
-const RIGHT = 'right';
 /** Tags left out quietly, keeping what they hold. */
 const LAYOUT_TAGS = /<\/?(?:details|summary|p|div|span|sub|sup|kbd|picture|source|center|b|strong|i|em|ins|code)\b[^>]*>/gi;
 const IMG_TAG = /<img\b[^>]*?\bsrc=["']([^"']+)["'][^>]*>/gi;
@@ -222,21 +219,10 @@ function itemHtml(body) {
   return `<li${task ? ' class="md-task"' : ''}>${box}${html}</li>`;
 }
 
-/** @param {string[]} lines @param {number} at */
-const isTable = (lines, at) => lines[at].includes('|') && at + 1 < lines.length && TABLE_LINE.test(lines[at + 1]) && lines[at + 1].includes('-');
-
-/** @param {string} line */
-const cells = line => line.trim().replace(/^\|/, '').replace(/(?<!\\)\|$/, '').split(/(?<!\\)\|/).map(c => c.trim());
-
 /** @param {string[]} lines @param {number} at @returns {Read} */
 function table(lines, at) {
-  const aligns = cells(lines[at + 1]).map(c => (c.startsWith(':') && c.endsWith(':') ? CENTRE : c.endsWith(':') ? RIGHT : ''));
-  const row = (/** @type {string} */ line, /** @type {string} */ tag) => `<tr>${cells(line).map((c, i) =>
-    `<${tag}${aligns[i] ? ` style="text-align:${aligns[i]}"` : ''}>${inlineHtml(c)}</${tag}>`).join('')}</tr>`;
-  let end = at + 2;
-  const body = [];
-  while (end < lines.length && lines[end].trim() && lines[end].includes('|')) body.push(row(lines[end++], 'td'));
-  return { html: `<div class="md-table"><table><thead>${row(lines[at], 'th')}</thead><tbody>${body.join('')}</tbody></table></div>`, next: end };
+  const read = tableAt(lines, at);
+  return { html: tableHtml(read, cell => inlineHtml(cell.text)), next: read.next };
 }
 
 /** Lines up to a blank one or another block's start, their breaks kept. @param {string[]} lines @param {number} at @returns {Read} */
