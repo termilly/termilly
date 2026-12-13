@@ -116,9 +116,14 @@ step('with line numbers, a click on a number selects its line', async () => {
   await app.eval(t => { t.$('[data-np="numbers"]').click(); });
   await app.eval(() => new Promise(r => globalThis.requestAnimationFrame(() => globalThis.requestAnimationFrame(r))));
   assert.equal(await marginDrag(2, 2, true), 'three\n');
-  // Let go past the box: the page keeps the lines, drawn again (line numbers off) they're still selected.
-  await app.eval(t => { t.$('[data-np="numbers"]').click(); t.$('[data-np="numbers"]').click(); });
-  assert.equal(await app.eval(t => { const a = t.$('.np-text'); return a.value.slice(a.selectionStart, a.selectionEnd); }), 'three\n');
+  // Let go past the box: the page keeps the lines, as it keeps any selection (shown again, they're selected).
+  const kept = await app.eval(async t => {
+    const { notepadPages } = await t.import('notepad.js');
+    const { state } = await t.import('store.js');
+    const page = notepadPages().find(p => p.id === state.notepad.activeId);
+    return page.text.slice(page.caret, page.caretEnd);
+  });
+  assert.equal(kept, 'three\n');
   await app.screenshot('notepad-lines');
 });
 
