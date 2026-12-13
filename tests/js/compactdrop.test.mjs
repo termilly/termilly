@@ -54,3 +54,13 @@ test('with no Chat view, the terminal types them as before', async () => {
   await typePaths(terminal('full'), ['D:\\repo\\a.js']);
   assert.equal(typed().at(-1), '"D:\\repo\\a.js" ');
 });
+
+test('an agent at a drive\'s or the disk\'s root still gets paths from there', () => {
+  assert.equal(droppedText(['C:\\src\\a.js'], 'C:\\'), 'src\\a.js');
+  assert.equal(droppedText(['/etc/hosts'], '/'), 'etc/hosts');
+});
+
+test('case counts in Linux and macOS paths, not in Windows ones', () => {
+  assert.equal(droppedText(['/repo/a.js'], '/Repo'), '/repo/a.js');
+  assert.equal(droppedText(['d:\\REPO\\a.js'], 'D:\\repo'), 'a.js');
+});
