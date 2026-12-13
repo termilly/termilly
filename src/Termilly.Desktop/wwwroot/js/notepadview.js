@@ -178,21 +178,31 @@ function wireLineSelect(v, moved) {
     e.preventDefault(); // not the box's own caret placing
     area.focus();
     const first = lineUnder(v, e);
-    const select = (/** @type {MouseEvent} */ at) => {
-      const last = lineUnder(v, at);
+    let pointer = e;
+    const select = () => {
+      const last = lineUnder(v, pointer);
       const { start, end } = linesSpan(area.value, first, last);
       area.setSelectionRange(start, end, last < first ? 'backward' : 'forward');
       moved();
     };
-    select(e);
     const doc = area.ownerDocument;
+    const follow = (/** @type {MouseEvent} */ at) => {
+      // Let go where the page didn't hear it (another window): the drag is over.
+      if (!(at.buttons & 1)) return void up();
+      pointer = at;
+      select();
+    };
     const up = () => {
-      doc.removeEventListener('mousemove', select);
+      doc.removeEventListener('mousemove', follow);
+      doc.removeEventListener('mouseup', up);
+      area.removeEventListener('scroll', select);
       // Let go anywhere, past the box too: the page keeps the lines selected (js/notepad.js keeps it on select).
       area.dispatchEvent(new Event('select'));
     };
-    doc.addEventListener('mousemove', select);
-    doc.addEventListener('mouseup', up, { once: true });
+    select();
+    doc.addEventListener('mousemove', follow);
+    doc.addEventListener('mouseup', up);
+    area.addEventListener('scroll', select, { passive: true }); // the wheel turned mid-drag: the line under the pointer moved
   });
 }
 
