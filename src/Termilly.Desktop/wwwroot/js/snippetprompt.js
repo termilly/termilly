@@ -68,6 +68,8 @@ const matches = () => matchSnippets(allSnippets(/** @type {Tab} */ (held.tab)).f
 
 /** How many matches the list shows: Manage snippets is the row after them. */
 const shownCount = () => Math.min(matches().length, MAX_SHOWN);
+/** How many it showed when last drawn: the keys go by what's on screen, though snippets may change meanwhile. */
+let drawnCount = 0;
 
 function clear() {
   held = { tab: null, term: null, text: '', index: 0 };
@@ -90,7 +92,7 @@ function manage() {
 
 /** Runs the picked snippet in the terminal it was typed in, or opens the Snippets window; nothing typed reaches the shell. */
 function take() {
-  if (isManagePick(held.index, shownCount())) {
+  if (isManagePick(held.index, drawnCount)) {
     manage();
     return;
   }
@@ -140,7 +142,7 @@ function holdKey(e) {
   }
   if (e.key === KEY.backspace) {
     // More snippets match now: Manage snippets, if picked, stays picked rather than a snippet taking its place.
-    const onManage = isManagePick(held.index, shownCount());
+    const onManage = isManagePick(held.index, drawnCount);
     held.text = held.text.slice(0, -1);
     if (!held.text) clear();
     else if (onManage) held.index = shownCount();
@@ -158,7 +160,7 @@ function holdKey(e) {
 function pickKey(e) {
   if (e.ctrlKey || e.altKey || e.metaKey) return false;
   if (e.key === KEY.down || e.key === KEY.up) {
-    held.index = stepPick(held.index, shownCount(), e.key === KEY.down);
+    held.index = stepPick(held.index, drawnCount, e.key === KEY.down);
   } else if (e.key === KEY.enter || e.key === KEY.tab) {
     take();
   } else if (e.key === KEY.escape) {
@@ -198,7 +200,9 @@ function draw() {
     list.hidden = true;
     return;
   }
-  list.innerHTML = listHtml(matches().slice(0, MAX_SHOWN));
+  const shown = matches().slice(0, MAX_SHOWN);
+  drawnCount = shown.length;
+  list.innerHTML = listHtml(shown);
   list.hidden = false;
   const below = at.top + at.height + GAP_PX;
   const top = below + list.offsetHeight > innerHeight ? at.top - list.offsetHeight - GAP_PX : below;
