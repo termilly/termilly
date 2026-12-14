@@ -85,6 +85,10 @@ test('a title bar button\'s count is the same circle: its size, ink and centring
   // Only where it sits is its own: no size, font or ink that could differ from the other circles'.
   assert.equal(ruleOf(await cssOf('inbox.css'), '.tool-count').trim(), 'position: absolute; top: 2px; right: 1px;');
   for (const file of ['js/inbox.js', 'js/scheduleswindow.js']) assert.match(await read(file), /setCountCircle\(/);
+  // An empty count stays out of sight: the circles' display rule weighs more than a plain [hidden] one.
+  assert.equal(ruleOf(await cssOf('inbox.css'), '.tool-count[hidden]').trim(), 'display: none !important;');
+  // Schedules' count is on the accent, whose ink the theme works out.
+  assert.match(ruleOf(await cssOf('inbox.css'), '#schedules-button .tool-count'), /background: var\(--accent\); color: var\(--on-accent\);/);
 });
 
 test('a count that ends in a sign (9+) leans by its digit alone', async () => {

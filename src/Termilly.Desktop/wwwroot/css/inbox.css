@@ -51,12 +51,13 @@
 .inbox-button, #todo-button, #schedules-button { position: relative; }
 /* To do's open tasks while it's closed: the notification centre's count, in the accent (news, not a call for
    attention). */
-#schedules-button .tool-count { background: var(--accent); }
+#schedules-button .tool-count { background: var(--accent); color: var(--on-accent); }
 .inbox-button.has-items { color: var(--attention); }
 /* A count on a title bar button: the app's count circle (css/teams.css .tm-need: its size, its ink, its digits in
    the middle), at the button's corner. */
 .tool-count { position: absolute; top: 2px; right: 1px; }
-.tool-count[hidden] { display: none; }
+/* Over the circles' own display, which the measured centring sets with more weight (css/teams.css). */
+.tool-count[hidden] { display: none !important; }
 
 /* ---- The notification center (js/inboxpanel.js): a sidebar, docked like the Clipboard (css/panels.css), on the
    window's edge. Tabs, then the groups by status (js/inboxgroups.js). ---- */
