@@ -10,7 +10,7 @@
 .mc-merging svg { width: 16px; height: 16px; fill: none; stroke: var(--attention); stroke-width: 1; }
 .mc-merging i { margin-left: 8px; color: var(--attention); font-style: normal; }
 .mc-note { color: var(--muted); }
-.mc-sep { width: 1px; height: 18px; margin: 0 4px; background: var(--border-strong); }
+.mc-sep { width: var(--hairline); height: 18px; margin: 0 4px; background: var(--border-strong); }
 .gw-merge-bar .btn[disabled] { opacity: .45; }
 .gw-commitbox.mc-merging .gw-commit-row { display: none; }
 

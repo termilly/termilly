@@ -97,7 +97,7 @@ a.td-link:hover { text-decoration: underline; }
 .td-log time { color: var(--muted); font-size: 11.5px; }
 
 /* ---- Where something dragged goes ---- */
-.td-over, .td-task.td-over:hover { background: color-mix(in srgb, var(--accent) 12%, transparent); box-shadow: inset 0 0 0 1px var(--accent); }
+.td-over, .td-task.td-over:hover { background: color-mix(in srgb, var(--accent) 12%, transparent); box-shadow: inset 0 0 0 var(--hairline) var(--accent); }
 .td-over::after { content: attr(data-over); position: absolute; right: 6px; bottom: 4px; z-index: 2; padding: 1px 8px; border-radius: 999px; background: var(--accent); color: var(--on-accent); font-size: 11px; font-weight: 600; pointer-events: none; }
 .td-new-row { display: flex; gap: 7px; align-items: center; margin: 2px 6px; padding: 6px; border: 1px dashed var(--accent); border-radius: 6px; color: var(--accent); font-size: 12.5px; pointer-events: none; }
 .td-new-row[hidden] { display: none; }

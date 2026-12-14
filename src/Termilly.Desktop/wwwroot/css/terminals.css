@@ -129,7 +129,7 @@
 /* The shown tab's straight accent line along its bottom edge, under its name. */
 .strip-tab.active::before { content: ""; position: absolute; bottom: 0; left: 0; right: 0; height: 2px; background: var(--accent); }
 /* In Normal it runs from the tab's one outer edge to the other (placed from inside the frame). */
-body:not([data-layout="minimal"]) .strip-tab.active::before { left: -1px; right: -1px; }
+body:not([data-layout="minimal"]) .strip-tab.active::before { left: calc(-1 * var(--hairline)); right: calc(-1 * var(--hairline)); }
 /* A group's first tab starts where its terminal does: in Normal, and in Minimal for the marks that frame the tab
    (Minimal's line keeps its strip as it was). */
 body:not([data-layout="minimal"]) .tab-group .tab-strip,
@@ -140,43 +140,43 @@ body:is([data-tab-mark="outline"], [data-tab-mark="joined"], [data-tab-mark="sof
    sides carried down the last pixel. Outline: in the accent. */
 body:is([data-tab-mark="outline"], [data-tab-mark="joined"], [data-tab-mark="soft"]) .tab-group .strip-tab.active { border-color: transparent; }
 body:is([data-tab-mark="outline"], [data-tab-mark="joined"], [data-tab-mark="soft"]) .tab-group .strip-tab.active::before {
-  inset: -1px -1px 0;
+  inset: calc(-1 * var(--hairline)) calc(-1 * var(--hairline)) 0;
   height: auto;
   border: 1px solid var(--accent);
   border-radius: inherit;
   background: none;
-  clip-path: inset(0 0 1px);
+  clip-path: inset(0 0 var(--hairline));
   pointer-events: none;
 }
 body:is([data-tab-mark="outline"], [data-tab-mark="joined"], [data-tab-mark="soft"]) .tab-group .strip-tab.active::after {
   content: "";
   position: absolute;
-  inset: auto -1px 0;
-  height: 1px;
+  inset: auto calc(-1 * var(--hairline)) 0;
+  height: var(--hairline);
   border: solid var(--accent);
   border-width: 0 1px;
   pointer-events: none;
 }
 /* Joined and Soft: the tab and its terminal are one shape. The strip lies 1px over the terminal's top edge, which the
    shown tab covers and the others, a pixel shorter, leave in sight. */
-body:is([data-tab-mark="joined"], [data-tab-mark="soft"]) .tab-group > .tab-strip-bar { position: relative; z-index: 1; margin-bottom: -1px; }
+body:is([data-tab-mark="joined"], [data-tab-mark="soft"]) .tab-group > .tab-strip-bar { position: relative; z-index: 1; margin-bottom: calc(-1 * var(--hairline)); }
 body:is([data-tab-mark="joined"], [data-tab-mark="soft"]) .tab-group .tab-strip { align-items: flex-start; }
-body:is([data-tab-mark="joined"], [data-tab-mark="soft"]) .tab-group .strip-tab:not(.active) { height: 29px; }
+body:is([data-tab-mark="joined"], [data-tab-mark="soft"]) .tab-group .strip-tab:not(.active) { height: calc(30px - var(--hairline)); }
 /* Joined: the terminal in use takes the accent edge too, in place of its soft ring (one waiting for you keeps its own). */
 body[data-tab-mark="joined"] .tab-group-body > .pane.focused:not([data-activity="needs"]) { border-color: var(--accent); box-shadow: none; }
 /* Minimal's terminals have no frame: the accent edge is drawn over the terminal, in place of its in-use edge (one that needs you or failed keeps its own frame). */
-body:is([data-layout="minimal"], [data-panels="joined"])[data-tab-mark="joined"] .tab-group-body > .pane.focused:not([data-activity="needs"], [data-activity="error"])::after { box-shadow: inset 0 0 0 1px var(--accent); }
+body:is([data-layout="minimal"], [data-panels="joined"])[data-tab-mark="joined"] .tab-group-body > .pane.focused:not([data-activity="needs"], [data-activity="error"])::after { border-color: var(--accent); }
 /* Soft: the tab takes the edge and the ring a terminal in use has. The ring lies a pixel outside the tab, so the strip
    (which cuts off what leaves it) starts a pixel earlier, above and to the left; it stops where the terminal's own
    ring takes over, a pixel above the terminal's edge. */
-body[data-tab-mark="soft"] .tab-group .tab-strip { height: 31px; margin: -1px 0 0 -1px; padding: 1px 2px 0 1px; }
-body[data-tab-mark="soft"] .tab-group .strip-tab.active::before { border-color: var(--border-strong); box-shadow: 0 0 0 1px var(--accent-soft); clip-path: inset(-1px -1px 2px); }
-body[data-tab-mark="soft"] .tab-group .strip-tab.active::after { height: 2px; border-color: var(--border-strong); }
+body[data-tab-mark="soft"] .tab-group .tab-strip { height: calc(30px + var(--hairline)); margin: calc(-1 * var(--hairline)) 0 0 calc(-1 * var(--hairline)); padding: var(--hairline) 2px 0 var(--hairline); }
+body[data-tab-mark="soft"] .tab-group .strip-tab.active::before { border-color: var(--border-strong); box-shadow: 0 0 0 var(--hairline) var(--accent-soft); clip-path: inset(calc(-1 * var(--hairline)) calc(-1 * var(--hairline)) calc(2 * var(--hairline))); }
+body[data-tab-mark="soft"] .tab-group .strip-tab.active::after { height: calc(2 * var(--hairline)); border-color: var(--border-strong); }
 /* Minimal's terminals have no frame: the edge Normal gives the terminal in use is drawn over it, in place of its
    in-use edge, and the soft ring lies around it (in the gap between terminals), so the tab's shape carries on around
    it. One that needs you or failed keeps its own frame. */
-body:is([data-layout="minimal"], [data-panels="joined"])[data-tab-mark="soft"] .tab-group-body > .pane.focused:not([data-activity="needs"], [data-activity="error"]) { box-shadow: 0 0 0 1px var(--accent-soft); }
-body:is([data-layout="minimal"], [data-panels="joined"])[data-tab-mark="soft"] .tab-group-body > .pane.focused:not([data-activity="needs"], [data-activity="error"])::after { box-shadow: inset 0 0 0 1px var(--border-strong); }
+body:is([data-layout="minimal"], [data-panels="joined"])[data-tab-mark="soft"] .tab-group-body > .pane.focused:not([data-activity="needs"], [data-activity="error"]) { box-shadow: 0 0 0 var(--hairline) var(--accent-soft); }
+body:is([data-layout="minimal"], [data-panels="joined"])[data-tab-mark="soft"] .tab-group-body > .pane.focused:not([data-activity="needs"], [data-activity="error"])::after { border-color: var(--border-strong); }
 .strip-name { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .strip-badge, .strip-activity { display: flex; flex: none; align-items: center; }
 .strip-activity:empty { display: none; }

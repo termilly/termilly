@@ -14,6 +14,6 @@ test('the terminal in use is marked by the line beside it turning accent, not by
   const fs = await import('node:fs');
   const css = fs.readFileSync(new URL('../../src/Termilly.Desktop/wwwroot/css/minimal.css', import.meta.url), 'utf8');
   // A terminal with a line at its left: right of a divider, or beside the open sidebar in Normal.
-  assert.match(css, /\.split\.row > \.divider \+ \.cell \.cell\) > \.pane[^{]*\{ --in-use-edge: none; \}/);
-  assert.match(css, /::before \{ content: ""; position: absolute; top: 0; bottom: 0; left: -1px; width: 1px;[^}]*background: var\(--accent\)/);
+  assert.match(css, /\.split\.row > \.divider \+ \.cell \.cell\) > \.pane[^{]*\{ --in-use-edge: transparent; \}/);
+  assert.match(css, /::before \{ content: ""; position: absolute; top: 0; bottom: 0; left: calc\(-1 \* var\(--hairline\)\); width: var\(--hairline\);[^}]*background: var\(--accent\)/);
 });

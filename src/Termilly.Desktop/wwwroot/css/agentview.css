@@ -75,7 +75,7 @@
 
 /* ---- Thread: every step hangs on one line, a square in its state's colour ---- */
 [data-style="thread"] .cv-lines { padding-left: 22px; }
-[data-style="thread"] .cv-lines:not(:empty)::before { position: absolute; top: 10px; bottom: 6px; left: 5px; width: 1px; background: var(--border-strong); content: ""; }
+[data-style="thread"] .cv-lines:not(:empty)::before { position: absolute; top: 10px; bottom: 6px; left: 5px; width: var(--hairline); background: var(--border-strong); content: ""; }
 [data-style="thread"] .cv-feed > :is(.cv-card, .cv-working) { margin-left: 22px; }
 [data-style="thread"] .cv-prompt { position: relative; margin-top: 18px; font-weight: 700; }
 [data-style="thread"] .cv-prompt:first-child { margin-top: 2px; }

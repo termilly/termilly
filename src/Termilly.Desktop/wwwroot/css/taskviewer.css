@@ -26,11 +26,11 @@ body[data-layout="minimal"][data-pane-names="hover"] .pane.task-open[data-task-p
 .task-part { flex-direction: column; }
 .task-split[data-dir="down"] { flex-direction: column; }
 .task-split-handle { position: relative; flex: none; background: var(--border-strong); }
-.task-split[data-dir="right"] > .task-split-handle { width: 1px; cursor: col-resize; }
-.task-split[data-dir="down"] > .task-split-handle { height: 1px; cursor: row-resize; }
+.task-split[data-dir="right"] > .task-split-handle { width: var(--hairline); cursor: col-resize; }
+.task-split[data-dir="down"] > .task-split-handle { height: var(--hairline); cursor: row-resize; }
 /* A wider grip than the line it shows. */
 .task-split-handle::before { content: ''; position: absolute; inset: -3px; z-index: 1; }
-.task-part.active > .task-bar { box-shadow: inset 0 -1px 0 var(--accent); }
+.task-part.active > .task-bar { box-shadow: inset 0 calc(-1 * var(--hairline)) 0 var(--accent); }
 
 /* The bar: what's shown, then Stop, Own window, Close. */
 .task-bar, .task-window-head { display: flex; flex: none; align-items: center; gap: 6px; height: 32px; padding: 0 6px; border-bottom: 1px solid var(--border); background: var(--header); font-size: 12px; }

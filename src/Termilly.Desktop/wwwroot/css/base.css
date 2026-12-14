@@ -50,9 +50,12 @@
   --chip: var(--hover);
   --chip-hover: color-mix(in srgb, var(--text) 10%, transparent);
   /* A picked chip: the accent's fill, and a faint ring of it so it reads on light themes too. */
-  --chip-on-ring: inset 0 0 0 1px color-mix(in srgb, var(--accent) 45%, transparent);
+  --chip-on-ring: inset 0 0 0 var(--hairline) color-mix(in srgb, var(--accent) 45%, transparent);
   /* A field's and a button's edge: between the soft and the strong border. */
   --field-border: color-mix(in srgb, var(--border) 50%, var(--border-strong));
+  /* A line's width: a 1px border's on this display, in CSS pixels (js/hairline.js sets it for the window's scale).
+     Lines drawn as boxes, gaps and shadows use it, so they stay one device pixel at 125% or 150%, as borders do. */
+  --hairline: 1px;
   --gap: 6px;
   --mono: Consolas, "Cascadia Mono", "DejaVu Sans Mono", monospace;
   /* The app's own text; Settings › Appearance › App font puts a chosen family in front (settings.js). */
@@ -222,7 +225,7 @@ select.field { padding-right: 6px; }
 
 /* A choice of one, and tabs: words, an accent line under the picked one, a hairline under the row. Both lines are
    shadows inside the row, so a choice takes no more room than its words. */
-.seg { display: inline-flex; gap: var(--seg-gap); box-shadow: inset 0 -1px 0 var(--border); --seg-gap: 18px; }
+.seg { display: inline-flex; gap: var(--seg-gap); box-shadow: inset 0 calc(-1 * var(--hairline)) 0 var(--border); --seg-gap: 18px; }
 .seg button { padding: 5px 0 7px; color: var(--muted); white-space: nowrap; box-shadow: inset 0 -2px 0 transparent; transition: color 0.15s, box-shadow 0.15s; }
 /* Not where the picking is by sight: a swatch or an icon keeps its own colour under the mouse. */
 .seg:not(.swatch-choice, [data-icon-choice]) button:not(.on):hover { color: var(--text); }
@@ -232,11 +235,11 @@ select.field { padding-right: 6px; }
 /* Picked by sight, not by a word (colour swatches, icons): a frame, the picked one a box in it. */
 .seg:is(.swatch-choice, [data-icon-choice]) { gap: 3px; padding: 3px; border: 1px solid var(--border-strong); border-radius: 8px; background: var(--surface); box-shadow: none; }
 .seg:is(.swatch-choice, [data-icon-choice]) button { border-radius: 6px; box-shadow: none; }
-.seg[data-icon-choice] button.on { background: var(--raised-2); box-shadow: inset 0 0 0 1px var(--border-strong); }
+.seg[data-icon-choice] button.on { background: var(--raised-2); box-shadow: inset 0 0 0 var(--hairline) var(--border-strong); }
 /* The theme picker (settings.js themeCards): a small window in each theme's colours, its name under it. */
 .seg.theme-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 8px; width: 100%; box-shadow: none; }
 /* min-width: 0, so a long name is cut short (…) instead of widening its column. */
-.seg.theme-cards button { display: flex; flex-direction: column; align-items: stretch; gap: 6px; min-width: 0; padding: 5px; border-radius: 9px; color: var(--muted); box-shadow: inset 0 0 0 1px var(--border); }
+.seg.theme-cards button { display: flex; flex-direction: column; align-items: stretch; gap: 6px; min-width: 0; padding: 5px; border-radius: 9px; color: var(--muted); box-shadow: inset 0 0 0 var(--hairline) var(--border); }
 .seg.theme-cards button:hover { background: var(--hover); color: var(--text); }
 .seg.theme-cards button.on { background: var(--accent-fill); color: var(--text-strong); box-shadow: inset 0 0 0 2px var(--accent); }
 .tc-name { overflow: hidden; padding: 0 2px; font-size: 12px; text-align: left; text-overflow: ellipsis; white-space: nowrap; }

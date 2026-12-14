@@ -5,7 +5,7 @@
 .snippet-items { display: flex; flex-direction: column; gap: 2px; max-height: 360px; margin-top: 10px; overflow-y: auto; }
 .snippet-item { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 8px; cursor: pointer; }
 .snippet-item.on, .snippet-item:hover { background: var(--hover); }
-.snippet-item.on { box-shadow: inset 0 0 0 1px var(--accent-soft); }
+.snippet-item.on { box-shadow: inset 0 0 0 var(--hairline) var(--accent-soft); }
 .snippet-text { flex: 1; min-width: 0; }
 .snippet-name { display: flex; align-items: baseline; gap: 8px; font-size: 13px; font-weight: 500; }
 .snippet-scope { color: var(--muted); font-size: 11px; font-weight: 400; }
@@ -22,7 +22,7 @@
 .snippet-var { padding: 1px 6px; border: 1px solid var(--border); border-radius: 5px; color: var(--muted); font: 11px var(--term-font); }
 /* Manage snippets at the end, as in a menu (css/menus.css); Up and Down pick it like a snippet. */
 .snippet-suggest .menu-row { cursor: pointer; }
-.snippet-suggest .menu-row.on { background: var(--hover); box-shadow: inset 0 0 0 1px var(--accent-soft); }
+.snippet-suggest .menu-row.on { background: var(--hover); box-shadow: inset 0 0 0 var(--hairline) var(--accent-soft); }
 /* The Chat view's saved prompts menu (js/compacttools.js, css/statusbar.css): prompts have no icon, so no empty column either. */
 .cv-prompts-menu .menu-icon:empty { display: none; }
 /* Autocomplete (js/autocomplete.js): the grey rest of a command after the cursor, and the list under it */
@@ -58,7 +58,7 @@
 .sw-row { display: flex; flex-direction: column; gap: 2px; padding: 6px 8px; border-radius: 7px; cursor: pointer; }
 .sw-row:hover { background: var(--hover); }
 .sw-row.selected { background: var(--accent-fill); }
-.sw-list:focus-visible .sw-row.selected, .sw-list:focus .sw-row.selected { box-shadow: inset 0 0 0 1px var(--accent); }
+.sw-list:focus-visible .sw-row.selected, .sw-list:focus .sw-row.selected { box-shadow: inset 0 0 0 var(--hairline) var(--accent); }
 .sw-name { overflow: hidden; color: var(--text); font-size: 13px; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
 .sw-row.selected .sw-name { color: var(--text-strong); }
 .sw-cmd { overflow: hidden; color: var(--muted); font: 11.5px var(--term-font); text-overflow: ellipsis; white-space: nowrap; }
@@ -81,7 +81,7 @@
 .sn-places button { white-space: nowrap; }
 .sn-places [data-place="repo"] { max-width: 140px; overflow: hidden; text-overflow: ellipsis; }
 .sn-row { flex-direction: column; align-items: stretch; gap: 2px; height: auto; margin-bottom: 2px; padding: 8px 12px; }
-.gw-list:focus-visible .sn-row.selected, .gw-list:focus .sn-row.selected { box-shadow: inset 0 0 0 1px var(--accent); }
+.gw-list:focus-visible .sn-row.selected, .gw-list:focus .sn-row.selected { box-shadow: inset 0 0 0 var(--hairline) var(--accent); }
 .sn-row-top { display: flex; gap: 8px; align-items: baseline; min-width: 0; }
 .sn-row-name { flex: 1; min-width: 0; overflow: hidden; color: var(--text); font-weight: 500; text-overflow: ellipsis; }
 .sn-row.selected .sn-row-name { color: var(--text-strong); }

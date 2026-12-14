@@ -81,7 +81,7 @@
 .gh-md .md-task { list-style: none; }
 .gh-md .md-task input { margin: 0 6px 0 -20px; vertical-align: -2px; }
 .gh-md blockquote { padding: 0 12px; border-left: 3px solid var(--border-strong); color: var(--muted); }
-.gh-md hr { height: 1px; margin: 16px 0; border: 0; background: var(--border); }
+.gh-md hr { height: var(--hairline); margin: 16px 0; border: 0; background: var(--border); }
 .gh-md code { padding: 1px 5px; border-radius: 4px; background: var(--hover); font: 12px var(--mono); }
 .gh-md .md-code { padding: 10px 12px; overflow: auto; border-radius: 6px; background: var(--term-bg); color: var(--term-text); font: 12px/1.5 var(--mono); white-space: pre; }
 .gh-md .md-code code { padding: 0; background: none; font: inherit; }

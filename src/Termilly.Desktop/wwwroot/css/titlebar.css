@@ -78,13 +78,13 @@ body:not([data-sidebar="open"]) .crumb { opacity: 1; transform: none; }
 
 
 .separator {
-  width: 1px;
+  width: var(--hairline);
   height: 18px;
   margin: 0 8px;
   background: var(--border-strong);
 }
 /* The groups (js/toolbar.js) side by side: a divider between New terminal with the splits and the rest. */
-:is(.tool-group + .toolbar:not(.tool-group), .toolbar:not(.tool-group) + .tool-group)::before { content: ""; flex: none; align-self: center; width: 1px; height: 18px; margin: 0 6px 0 8px; background: var(--border-strong); }
+:is(.tool-group + .toolbar:not(.tool-group), .toolbar:not(.tool-group) + .tool-group)::before { content: ""; flex: none; align-self: center; width: var(--hairline); height: 18px; margin: 0 6px 0 8px; background: var(--border-strong); }
 
 /* The title bar's buttons docked on another edge of the window (js/toolbar.js): a strip of their own there, beside the
    sidebar and the terminals or under them. They slide along it (a transform, so the layout doesn't move). */
@@ -96,7 +96,7 @@ body:not([data-sidebar="open"]) .crumb { opacity: 1; transform: none; }
 .bar-dock[data-side="bottom"] { height: 28px; margin: 0 var(--gap) var(--gap); }
 .bar-dock .toolbar { flex: none; }
 .toolbar[data-side="left"], .toolbar[data-side="right"] { flex-direction: column; }
-:is(.toolbar[data-side="left"], .toolbar[data-side="right"]) + .toolbar::before { width: 18px; height: 1px; margin: 8px 0 6px; }
+:is(.toolbar[data-side="left"], .toolbar[data-side="right"]) + .toolbar::before { width: 18px; height: var(--hairline); margin: 8px 0 6px; }
 /* With none of them right of the search box, the divider between them and the window's buttons has nothing to divide. */
 #titlebar .tb-right:not(:has(> .toolbar)) > .separator { display: none; }
 /* Left of the search box, the left column keeps their room and the search box moves right, as it moves left for them on
@@ -115,7 +115,7 @@ body[data-sidebar="open"] #titlebar:has(> .tb-left > .toolbar) .crumb { display:
 body.moving-bar, body.moving-bar * { cursor: grabbing !important; -webkit-user-select: none; user-select: none; }
 /* While it's dragged the whole bar lights up, so it's plain what's moving and where it lands; no single button looks
    hovered. A shadow, not a border, so nothing in the layout moves. */
-body.moving-bar .toolbar.moving { border-radius: 8px; background: var(--accent-fill); box-shadow: 0 0 0 1px var(--accent); }
+body.moving-bar .toolbar.moving { border-radius: 8px; background: var(--accent-fill); box-shadow: 0 0 0 var(--hairline) var(--accent); }
 body.moving-bar .toolbar.moving .tool { background: none; color: var(--text); }
 
 .tool, .window-controls button {

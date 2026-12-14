@@ -3,7 +3,7 @@
    body[data-layout="minimal"], so Normal is untouched. */
 
 /* What terminals and the tools beside them share: the name line's height and insets, and the edge of the one in use. */
-body[data-layout="minimal"] { --gap: 1px; --strip: 32px; --name-line: 24px; --name-line-pad: 0 4px 0 10px; --in-use-edge: inset 1px 0 0 var(--accent); }
+body[data-layout="minimal"] { --gap: var(--hairline); --strip: 32px; --name-line: 24px; --name-line-pad: 0 4px 0 10px; --in-use-edge: var(--accent); }
 
 /* Normal with Settings › Appearance › Layout › Gaps between panels off (js/panelgaps.js) is joined as Minimal is: the
    rules below that say so name both. What is Normal's alone is in css/joined.css. */
@@ -43,7 +43,7 @@ body[data-layout="minimal"] :is(.mini-aside, .mini-needs):hover { background: va
 .mini-aside svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1; }
 /* Who needs you: at the right, before the window's buttons, ending with a divider (none on macOS, whose buttons are
    on the left). */
-body[data-layout="minimal"] .mini-needs:not([hidden])::after { content: ""; width: 1px; height: 16px; margin-left: 6px; background: var(--border-strong); }
+body[data-layout="minimal"] .mini-needs:not([hidden])::after { content: ""; width: var(--hairline); height: 16px; margin-left: 6px; background: var(--border-strong); }
 :root[data-os="mac"] body[data-layout="minimal"] .mini-needs::after { display: none; }
 .mini-needs-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--attention); }
 
@@ -54,19 +54,20 @@ body:is([data-layout="minimal"], [data-panels="joined"]) .pane { border: 0; bord
 /* A team's page takes the terminals' place: square and with no frame, as they are. */
 body:is([data-layout="minimal"], [data-panels="joined"]) .team-page { border: 0; border-radius: 0; }
 /* Drawn over the terminal (its canvas would cover a shadow on the pane): the accent edge of the one in focus, and the
-   amber or red frame of one that needs you or failed. */
-body:is([data-layout="minimal"], [data-panels="joined"]) .pane::after { content: ""; position: absolute; inset: 0; z-index: 5; pointer-events: none; }
-body:is([data-layout="minimal"], [data-panels="joined"]) .pane.focused::after { box-shadow: var(--in-use-edge); }
-body:is([data-layout="minimal"], [data-panels="joined"]) .pane[data-activity="needs"]::after { box-shadow: inset 0 0 0 1px var(--attention); }
-body:is([data-layout="minimal"], [data-panels="joined"]) .pane[data-activity="error"]::after { box-shadow: inset 0 0 0 1px var(--danger); }
+   amber or red frame of one that needs you or failed. A border, not a shadow: a border keeps to whole device pixels
+   where a terminal starts part way into one (at 125% or 150%), where a shadow would blur. */
+body:is([data-layout="minimal"], [data-panels="joined"]) .pane::after { content: ""; position: absolute; inset: 0; z-index: 5; box-sizing: border-box; border: var(--hairline) solid transparent; pointer-events: none; }
+body:is([data-layout="minimal"], [data-panels="joined"]) .pane.focused::after { border-left-color: var(--in-use-edge); }
+body:is([data-layout="minimal"], [data-panels="joined"]) .pane[data-activity="needs"]::after { border-color: var(--attention); }
+body:is([data-layout="minimal"], [data-panels="joined"]) .pane[data-activity="error"]::after { border-color: var(--danger); }
 /* A terminal with a line at its left (right of a divider, beside the sidebar in Normal, the window's edge in Minimal): that line itself turns
    accent, drawn by what holds the terminal over the gap, so there is one line, not an accent one beside a grey one. A
    terminal at the layout's left edge keeps its own edge, as do tabbed ones (their mark is terminals.css's) and the
    amber and red frames; none shows while a docked tool has the focus (windows.css). */
-body:is([data-layout="minimal"], [data-panels="joined"]) :is(.split.row > .divider + .cell, .split.row > .divider + .cell .cell) > .pane, body:is([data-layout="minimal"], :is([data-sidebar="open"], [data-sidebar="rail"])[data-panels="joined"]) :is(.cell, .ws-layer) > .pane { --in-use-edge: none; }
+body:is([data-layout="minimal"], [data-panels="joined"]) :is(.split.row > .divider + .cell, .split.row > .divider + .cell .cell) > .pane, body:is([data-layout="minimal"], :is([data-sidebar="open"], [data-sidebar="rail"])[data-panels="joined"]) :is(.cell, .ws-layer) > .pane { --in-use-edge: transparent; }
 body:is([data-layout="minimal"], [data-panels="joined"]) :is(.split.row > .divider + .cell, .split.row > .divider + .cell .cell):has(> .pane.focused), body:is([data-layout="minimal"], :is([data-sidebar="open"], [data-sidebar="rail"])[data-panels="joined"]) .cell:has(> .pane.focused) { position: relative; }
 body:is([data-layout="minimal"], [data-panels="joined"]):not(:has(:is(.notepad-panel, .files-panel, .clips-panel, .inbox-panel):focus-within)) :is(.split.row > .divider + .cell, .split.row > .divider + .cell .cell):has(> .pane.focused:not([data-activity="needs"], [data-activity="error"]))::before,
-body:is([data-layout="minimal"], :is([data-sidebar="open"], [data-sidebar="rail"])[data-panels="joined"]):not(:has(:is(.notepad-panel, .files-panel, .clips-panel, .inbox-panel):focus-within)) :is(.cell, .ws-layer):has(> .pane.focused:not([data-activity="needs"], [data-activity="error"]))::before { content: ""; position: absolute; top: 0; bottom: 0; left: -1px; width: 1px; z-index: 7; pointer-events: none; background: var(--accent); }
+body:is([data-layout="minimal"], :is([data-sidebar="open"], [data-sidebar="rail"])[data-panels="joined"]):not(:has(:is(.notepad-panel, .files-panel, .clips-panel, .inbox-panel):focus-within)) :is(.cell, .ws-layer):has(> .pane.focused:not([data-activity="needs"], [data-activity="error"]))::before { content: ""; position: absolute; top: 0; bottom: 0; left: calc(-1 * var(--hairline)); width: var(--hairline); z-index: 7; pointer-events: none; background: var(--accent); }
 /* The 1px gap is too thin to grab: the divider's handle reaches 3px either side of it, above what the terminals draw
    over themselves (the Compact view, the focus edge), which would otherwise take the side it reaches into. */
 body:is([data-layout="minimal"], [data-panels="joined"]) .divider { z-index: 6; }
@@ -74,8 +75,8 @@ body:is([data-layout="minimal"], [data-panels="joined"]) .divider::before { cont
 body:is([data-layout="minimal"], [data-panels="joined"]) .split.column > .divider::before { inset: -3px 0; }
 /* Under the mouse the line itself turns accent, as the one beside the sidebar does (joined.css): panes.css draws that
    mark 2px wide in the middle of a wide gap, which here would sit beside the line. */
-body:is([data-layout="minimal"], [data-panels="joined"]) .split.row > .divider::after { left: 0; width: 1px; border-radius: 0; }
-body:is([data-layout="minimal"], [data-panels="joined"]) .split.column > .divider::after { top: 0; height: 1px; border-radius: 0; }
+body:is([data-layout="minimal"], [data-panels="joined"]) .split.row > .divider::after { left: 0; width: var(--hairline); border-radius: 0; }
+body:is([data-layout="minimal"], [data-panels="joined"]) .split.column > .divider::after { top: 0; height: var(--hairline); border-radius: 0; }
 body[data-layout="minimal"] .bar-off { display: none !important; }
 
 /* A name line: 24px, dim, its buttons only on the terminal you're in or the one under the mouse (Stop always). */
@@ -151,11 +152,11 @@ body[data-layout="minimal"][data-pane-names="hover"] .pane:not(.bar-near) > .pan
 .dock.tucked[data-side="bottom"] { transform: translate(var(--back), 8px); }
 .dock.tucked[data-side="left"] { transform: translate(-8px, var(--back)); }
 .dock.tucked[data-side="right"] { transform: translate(8px, var(--back)); }
-.dock.moving { cursor: grabbing; box-shadow: 0 0 0 1px var(--accent), var(--shadow-pop); }
+.dock.moving { cursor: grabbing; box-shadow: 0 0 0 var(--hairline) var(--accent), var(--shadow-pop); }
 .dock .toolbar { flex: none; }
 .dock-tools { display: contents; }
-.dock-sep { flex: none; width: 1px; height: 18px; margin: 0 4px; background: var(--border-strong); }
-.dock:is([data-side="left"], [data-side="right"]) .dock-sep { width: 18px; height: 1px; margin: 4px 0; }
+.dock-sep { flex: none; width: var(--hairline); height: 18px; margin: 0 4px; background: var(--border-strong); }
+.dock:is([data-side="left"], [data-side="right"]) .dock-sep { width: 18px; height: var(--hairline); margin: 4px 0; }
 
 .dock-ws {
   position: relative;
@@ -202,16 +203,16 @@ body[data-layout="minimal"][data-pane-names="hover"] .pane:not(.bar-near) > .pan
 body:is([data-layout="minimal"], [data-panels="joined"]) :is(.notepad-panel, .clips-panel, .files-panel, .inbox-panel) { border: 0; border-radius: 0; background: var(--surface); }
 /* In use, the 1px line between the tool and what's before it turns accent (not Normal's ring): drawn outside the
    tool, in the line's own place, never on the tool. The line is on the side the terminals are. */
-body:is([data-layout="minimal"], [data-panels="joined"]) :is(.notepad-panel, .clips-panel, .files-panel, .inbox-panel):focus-within { box-shadow: -1px 0 0 var(--accent); }
-body:is([data-layout="minimal"], [data-panels="joined"]) .notepad-panel[data-side="left"]:focus-within { box-shadow: 1px 0 0 var(--accent); }
-body:is([data-layout="minimal"], [data-panels="joined"]) .notepad-panel[data-side="top"]:focus-within { box-shadow: 0 1px 0 var(--accent); }
-body:is([data-layout="minimal"], [data-panels="joined"]) .notepad-panel[data-side="bottom"]:focus-within { box-shadow: 0 -1px 0 var(--accent); }
+body:is([data-layout="minimal"], [data-panels="joined"]) :is(.notepad-panel, .clips-panel, .files-panel, .inbox-panel):focus-within { box-shadow: calc(-1 * var(--hairline)) 0 0 var(--accent); }
+body:is([data-layout="minimal"], [data-panels="joined"]) .notepad-panel[data-side="left"]:focus-within { box-shadow: var(--hairline) 0 0 var(--accent); }
+body:is([data-layout="minimal"], [data-panels="joined"]) .notepad-panel[data-side="top"]:focus-within { box-shadow: 0 var(--hairline) 0 var(--accent); }
+body:is([data-layout="minimal"], [data-panels="joined"]) .notepad-panel[data-side="bottom"]:focus-within { box-shadow: 0 calc(-1 * var(--hairline)) 0 var(--accent); }
 /* The 1px line is too thin to grab: a tool's grip reaches 3px either side of it (as a divider's does), and under the
    mouse the line itself turns accent, 1px, in its own place. */
-body:is([data-layout="minimal"], [data-panels="joined"]) .files-grip { --beside: -4px; --reach: 7px; width: var(--reach); }
-body:is([data-layout="minimal"], [data-panels="joined"]) .files-grip::after { left: 3px; width: 1px; border-radius: 0; }
+body:is([data-layout="minimal"], [data-panels="joined"]) .files-grip { --beside: calc(-3px - var(--hairline)); --reach: calc(6px + var(--hairline)); width: var(--reach); }
+body:is([data-layout="minimal"], [data-panels="joined"]) .files-grip::after { left: 3px; width: var(--hairline); border-radius: 0; }
 body:is([data-layout="minimal"], [data-panels="joined"]) .notepad-panel:is([data-side="top"], [data-side="bottom"]) > .files-grip { width: auto; height: var(--reach); }
-body:is([data-layout="minimal"], [data-panels="joined"]) .notepad-panel:is([data-side="top"], [data-side="bottom"]) > .files-grip::after { top: 3px; left: 0; width: auto; height: 1px; }
+body:is([data-layout="minimal"], [data-panels="joined"]) .notepad-panel:is([data-side="top"], [data-side="bottom"]) > .files-grip::after { top: 3px; left: 0; width: auto; height: var(--hairline); }
 /* Their title bar is a name line like a terminal's: 24px, the name dim until the tool is in use (windows.css). */
 body[data-layout="minimal"] :is(.notepad-panel, .clips-panel, .files-panel, .inbox-panel) > .files-head {
   height: var(--name-line);
@@ -224,7 +225,7 @@ body[data-layout="minimal"] :is(.notepad-panel, .clips-panel, .files-panel, .inb
 /* Faded, not taken away, so Tab still reaches them (and its focus shows them). */
 body[data-layout="minimal"] :is(.notepad-panel, .clips-panel, .files-panel, .inbox-panel):not(:hover, :focus-within) > .files-head .files-tools > :is(.pane-btn, .np-sep) { opacity: 0; pointer-events: none; }
 /* The File Explorer over the right edge: a 1px line against the terminals, not a floating card. */
-body:is([data-layout="minimal"], [data-panels="joined"]) .preview-panel { border-radius: 0; box-shadow: -1px 0 0 var(--border); }
+body:is([data-layout="minimal"], [data-panels="joined"]) .preview-panel { border-radius: 0; box-shadow: calc(-1 * var(--hairline)) 0 0 var(--border); }
 /* Its name as a terminal's on its line, not bold. */
 body[data-layout="minimal"] .preview-pane .pv-name { font-weight: 500; }
 /* On hover, the preview's long bar shows only from this square in its top right corner (js/minimal.js), where its

@@ -10,6 +10,7 @@ import './menulook.js';
 import './titlebarlogo.js';
 import './windowbar.js';
 import './panelgaps.js';
+import './hairline.js';
 import { showScrollbarsWhileScrolling } from './feedscroll.js';
 import {
   state, restore, newId, emit, saveNow, WORKSPACE_COLORS, agentChanged, markSeen, GROUPS, EVENTS, SPLIT, runsClaude, wsById,

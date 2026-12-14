@@ -23,7 +23,7 @@
 .link-btn:hover { text-decoration: underline; }
 .hist-bar { display: flex; height: 8px; margin: 14px 0 4px; overflow: hidden; border-radius: 4px; background: var(--raised-2); }
 .hist-bar i { display: block; height: 100%; }
-.hist-bar i + i { box-shadow: -1px 0 0 var(--raised); }
+.hist-bar i + i { box-shadow: calc(-1 * var(--hairline)) 0 0 var(--raised); }
 .hist-kinds { width: 100%; border-collapse: collapse; }
 .hist-kinds td { height: 32px; padding: 0 8px; border-top: 1px solid color-mix(in srgb, var(--border) 60%, transparent); }
 .hist-kinds tr:first-child td { border-top: 0; }

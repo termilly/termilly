@@ -23,7 +23,7 @@
 .files-panel[hidden] { display: none; }
 /* A docked tool's edge is dragged as the divider between two terminals is (panes.css): the grip is the gap beside the
    tool (past its 1px frame), outside it, and shows the same 2px line under the mouse. Nothing is drawn on the tool. */
-.files-grip { --beside: calc(-1px - var(--gap)); position: absolute; top: 0; bottom: 0; left: var(--beside); z-index: 1; width: var(--gap); cursor: ew-resize; }
+.files-grip { --beside: calc(calc(-1 * var(--hairline)) - var(--gap)); position: absolute; top: 0; bottom: 0; left: var(--beside); z-index: 1; width: var(--gap); cursor: ew-resize; }
 .files-grip::after { content: ""; position: absolute; top: 0; bottom: 0; left: 2px; width: 2px; border-radius: 2px; background: var(--accent); opacity: 0; transition: opacity 0.15s; }
 .files-grip:hover::after { opacity: 1; }
 .files-drive { width: 16px; height: 16px; margin-right: 6px; stroke-width: 1; vertical-align: -3px; }
@@ -174,7 +174,7 @@ body:not([data-layout="minimal"]) .files-head + .files-bar { padding-top: 8px; }
 .np-toolbar { padding: 3px 6px; border-bottom: 1px solid var(--border); }
 .np-toolbar .pane-btn:last-child svg { width: 16px; height: 16px; stroke-width: 1; }
 .np-toolbar[hidden], .np-tabbar[hidden], .np-status[hidden] { display: none; }
-.np-sep { flex: none; width: 1px; height: 16px; margin: 0 4px; background: var(--border-strong); }
+.np-sep { flex: none; width: var(--hairline); height: 16px; margin: 0 4px; background: var(--border-strong); }
 /* A Markdown page's formatting tools (js/notepadformat.js), before the view switch in its row: what doesn't fit goes
    into More, so nothing wraps or scrolls. */
 .np-format { flex: 1 1 0; min-width: 0; overflow: hidden; }

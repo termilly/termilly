@@ -66,13 +66,13 @@
 
 .pane.focused {
   border-color: var(--border-strong);
-  box-shadow: 0 0 0 1px var(--accent-soft);
+  box-shadow: 0 0 0 var(--hairline) var(--accent-soft);
 }
 
 /* An agent waiting for the user: an amber ring that breathes, so a waiting pane stands out in a busy layout. */
 .pane[data-activity="needs"] {
   border-color: var(--attention);
-  box-shadow: 0 0 0 1px color-mix(in srgb, var(--attention) 55%, transparent);
+  box-shadow: 0 0 0 var(--hairline) color-mix(in srgb, var(--attention) 55%, transparent);
   animation: pane-needs 2s ease-in-out infinite;
 }
 @keyframes pane-needs {
@@ -108,8 +108,8 @@
 }
 
 /* An app reported an error or a pause (OSC 9;4), or an agent stopped with an error: the whole pane says so. */
-.pane[data-activity="error"] { border-color: var(--danger); box-shadow: 0 0 0 1px color-mix(in srgb, var(--danger) 45%, transparent); }
-.pane[data-activity="paused"] { border-color: var(--attention); box-shadow: 0 0 0 1px color-mix(in srgb, var(--attention) 40%, transparent); }
+.pane[data-activity="error"] { border-color: var(--danger); box-shadow: 0 0 0 var(--hairline) color-mix(in srgb, var(--danger) 45%, transparent); }
+.pane[data-activity="paused"] { border-color: var(--attention); box-shadow: 0 0 0 var(--hairline) color-mix(in srgb, var(--attention) 40%, transparent); }
 
 .pane-header {
   display: flex;
@@ -169,7 +169,7 @@
    that would sit half a pixel off and blur their icons. */
 .pane-actions { display: flex; flex: none; gap: 2px; align-items: center; margin-left: auto; padding-bottom: 1px; }
 /* The line before Open in a window and Close, as the tools' (.np-sep). */
-.pane-sep { flex: none; width: 1px; height: 16px; margin: 0 4px; background: var(--border-strong); }
+.pane-sep { flex: none; width: var(--hairline); height: 16px; margin: 0 4px; background: var(--border-strong); }
 .pane-btn {
   display: grid;
   place-items: center;
