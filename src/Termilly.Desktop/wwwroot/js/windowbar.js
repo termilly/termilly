@@ -20,7 +20,7 @@ import { APP_MENU, APP_COMMAND } from './appmenurules.js';
 import { showMenu } from './popups.js';
 import { send } from './host.js';
 import { PAGE } from './protocol.js';
-import { escapeHtml, ICONS } from './ui.js';
+import { escapeHtml, badgeHtml, ICONS } from './ui.js';
 import { byId, setHtmlIfChanged, targetOf, SIDE } from './dom.js';
 import { AGENT_KIND } from './constants.js';
 import { windowBarShown } from './statusbarrules.js';
@@ -79,13 +79,13 @@ function countsHtml() {
 }
 
 /**
- * An agent's plan limits, after its name; nothing while no terminal runs it here, or none came yet.
+ * An agent's plan limits, after its badge; nothing while no terminal runs it here, or none came yet.
  * @param {string} kind the agent (AGENT_KIND)
  */
 function limitsHtml(kind) {
   if (!terminalOf(kind) || !sessionShown(kind)) return '';
   const items = planItemsHtml(kind, state.settings.terminal.statusMeters !== false, null);
-  return items ? `<span class="sb-sep"></span><span class="sb-limits" data-kind="${kind}"><span class="sb-item sb-who">${escapeHtml(agentKind(kind).short)}</span>${items}</span>` : '';
+  return items ? `<span class="sb-sep"></span><span class="sb-limits" data-kind="${kind}"><span class="sb-item sb-who">${badgeHtml({ icon: agentKind(kind).icon }, undefined, agentKind(kind).name)}</span>${items}</span>` : '';
 }
 
 /** The repository of the workspace on screen, or null. */
