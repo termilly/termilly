@@ -1,4 +1,4 @@
-/* Settings search, the update notice, notes, production safety and session logging. */
+/* Settings search, the update notice, notes, and production safety. */
 
 /* Settings search (js/settings.js): the box in the nav, results grouped by section, the picked match. */
 .set-search { width: 100%; margin: 0 0 10px; }
@@ -65,10 +65,5 @@ textarea.field.note-text { flex: 1; width: 100%; min-height: 120px; resize: none
 .prod-confirm .env-chip { font-size: 11px; line-height: 18px; }
 .env-patterns { width: 260px; border-left: 3px solid var(--env); }
 
-/* Session logging (js/logging.js): the REC chip on a logging terminal's header. */
-.rec-chip { display: inline-flex; flex: none; align-items: center; gap: 4px; padding: 0 6px; border-radius: 4px; color: var(--danger, #ff7b72); font-size: 10px; font-weight: 700; letter-spacing: 0.06em; line-height: 16px; }
-.rec-chip[hidden] { display: none; }
-.rec-chip:hover { background: color-mix(in srgb, var(--danger, #ff7b72) 15%, transparent); }
-.rec-dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; animation: rec-blink 1.6s ease-in-out infinite; }
+/* The blink of a dot that waits (.rc-dot, css/agents.css). */
 @keyframes rec-blink { 50% { opacity: 0.35; } }
-@media (prefers-reduced-motion: reduce) { .rec-dot { animation: none; } }

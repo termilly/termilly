@@ -21,10 +21,6 @@ interface AppSettings {
   session: SessionSettings;
   /** Production safety and the paste warning. */
   safety: SafetySettings;
-  /** Terminal logs. */
-  logging: LoggingSettings;
-  /** Recordings. */
-  recording: RecordingSettings;
   /** SSH connections and forwards. */
   ssh: SshSettings;
   /** Coding agents. */
@@ -260,29 +256,6 @@ interface SafetySettings {
   pasteWarning: boolean;
   /** The terminals (profile ids) the paste warning is off for. */
   pasteWarningOff: string[] | null;
-}
-
-/** Terminal logs: where, in which format, with timestamps, redacted, for how long, for which terminals. */
-interface LoggingSettings {
-  /** Null: Documents\Termilly\logs. */
-  folder: string | null;
-  format: string;
-  timestamps: boolean;
-  redact: boolean;
-  /** 0: logs are kept. */
-  keepDays: number;
-  /** Terminals with these tags, or of these profiles, are logged from the start. */
-  tags: string[] | null;
-  profiles: string[] | null;
-}
-
-/** Recordings (asciicast): where, redacted, agents' terminals recorded too, and the size they stop at. */
-interface RecordingSettings {
-  /** Null: Documents\Termilly\recordings. */
-  folder: string | null;
-  redact: boolean;
-  agents: boolean;
-  maxMb: number;
 }
 
 /** SSH: keepalives, reconnecting, tmux on each host, the connections and port forwards defined in Settings. */

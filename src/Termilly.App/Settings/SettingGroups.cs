@@ -462,37 +462,6 @@ internal sealed record SafetySettings
     public SafetySettings Normalize() => this;
 }
 
-/// <summary>Terminal logs: where, in which format, with timestamps, redacted, for how long, for which terminals.</summary>
-internal sealed record LoggingSettings
-{
-    /// <summary>Null: Documents\Termilly\logs.</summary>
-    public string? Folder { get; init; }
-    public string Format { get; init; } = SettingValues.LogFormat.Default;
-    public bool Timestamps { get; init; }
-    public bool Redact { get; init; } = true;
-    /// <summary>0: logs are kept.</summary>
-    public int KeepDays { get; init; }
-    /// <summary>Terminals with these tags, or of these profiles, are logged from the start.</summary>
-    public IReadOnlyList<string>? Tags { get; init; }
-    public IReadOnlyList<string>? Profiles { get; init; }
-
-    public LoggingSettings Normalize() => this;
-}
-
-/// <summary>Recordings (asciicast): where, redacted, agents' terminals recorded too, and the size they stop at.</summary>
-internal sealed record RecordingSettings
-{
-    public const int DefaultMaxMb = 100;
-
-    /// <summary>Null: Documents\Termilly\recordings.</summary>
-    public string? Folder { get; init; }
-    public bool Redact { get; init; } = true;
-    public bool Agents { get; init; }
-    public int MaxMb { get; init; } = DefaultMaxMb;
-
-    public RecordingSettings Normalize() => this;
-}
-
 /// <summary>SSH: keepalives, reconnecting, tmux on each host, the connections and port forwards defined in Settings.</summary>
 internal sealed record SshSettings
 {

@@ -13,19 +13,15 @@ internal static class AppPaths
     /// <summary>What a file's previous save is called, where it keeps one (<see cref="PreviousOf"/>).</summary>
     private const string PreviousExtension = ".previous";
     private const string LogsFolderName = "logs";
-    private const string RecordingsFolderName = "recordings";
 
     /// <summary>%LOCALAPPDATA%\Termilly: settings, workspaces, session history and the WebView profile (see <see cref="DataFolder"/>).</summary>
     public static string DataDirectory => DataFolder.Path;
 
-    /// <summary>Documents\Termilly: where logs and recordings go unless Settings say otherwise.</summary>
+    /// <summary>Documents\Termilly: where serial console logs and schedule reports go.</summary>
     public static string DocumentsFolder => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), Product.Name);
 
-    /// <summary>Documents\Termilly\logs: terminal logs and serial console logs.</summary>
+    /// <summary>Documents\Termilly\logs: serial console logs.</summary>
     public static string LogsFolder => Path.Combine(DocumentsFolder, LogsFolderName);
-
-    /// <summary>Documents\Termilly\recordings.</summary>
-    public static string RecordingsFolder => Path.Combine(DocumentsFolder, RecordingsFolderName);
 
     /// <summary>The page's files, next to the app.</summary>
     public static string WebRoot { get; } = Path.Combine(AppContext.BaseDirectory, "wwwroot");

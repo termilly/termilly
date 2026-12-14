@@ -121,22 +121,6 @@
 @keyframes access-in { from { opacity: 0; transform: translateY(-2px); } }
 .pane-btn.vw-send { width: auto; padding: 0 8px; border: 1px solid var(--accent-soft); color: var(--accent); font-size: 11px; font-weight: 600; opacity: 1; }
 
-/* Replay (js/replay.js): the player over the window. */
-.replay-layer { z-index: 90; }
-.replay { display: flex; flex-direction: column; max-width: calc(100vw - 48px); max-height: calc(100vh - 48px); overflow: hidden; border: 1px solid var(--border-strong); border-radius: var(--radius); background: var(--surface); box-shadow: var(--shadow-pop); }
-.rp-icon svg { width: 13px; height: 13px; color: var(--accent); }
-.rp-sub { margin-left: 8px; color: var(--muted); font-size: 11px; }
-.rp-screen { flex: 1; min-height: 0; overflow: auto; padding: 8px 10px; background: #0a0a0a; }
-.rp-bar { display: flex; flex: none; align-items: center; gap: 10px; padding: 8px 10px; border-top: 1px solid var(--border); }
-.rp-play { min-width: 64px; }
-.rp-time { flex: none; color: var(--muted); font-size: 11.5px; font-variant-numeric: tabular-nums; }
-.rp-track { position: relative; flex: 1; min-width: 160px; }
-.rp-seek { width: 100%; accent-color: var(--accent); }
-.rp-marks { position: absolute; inset: 0 7px; pointer-events: none; }
-.rp-marks i { position: absolute; top: -3px; width: 2px; height: 7px; margin-left: -1px; border-radius: 1px; background: var(--ok, #7ee787); pointer-events: auto; }
-.rp-idle { display: inline-flex; align-items: center; gap: 5px; color: var(--muted); font-size: 11.5px; white-space: nowrap; }
-.log-chip { color: var(--accent); }
-
 /* SSH reconnect (js/reconnect.js): the bar over a terminal whose connection dropped. */
 .reconnect-bar { position: absolute; top: 38px; left: 50%; z-index: 6; display: flex; align-items: center; gap: 10px; max-width: calc(100% - 24px); padding: 7px 8px 7px 12px; transform: translateX(-50%); border: 1px solid color-mix(in srgb, var(--attention) 50%, transparent); border-radius: 9px; background: color-mix(in srgb, var(--attention) 12%, var(--surface)); box-shadow: var(--shadow-pop); font-size: 12.5px; white-space: nowrap; }
 .rc-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--attention); animation: rec-blink 1.2s ease-in-out infinite; }

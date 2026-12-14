@@ -532,9 +532,9 @@ step('a member\'s terminal has a bare title bar that can\'t be dragged, and a ri
   const bar = await app.eval(t => {
     const header = t.$('.team-page .tm-terms .pane .pane-header');
     const shown = (/** @type {string} */ part) => (header.querySelector(part)?.getClientRects().length ?? 0) > 0;
-    return { tag: shown('.tag-btn'), aside: shown('.aside-btn'), menu: shown('.menu-btn'), draggable: header.draggable, name: shown('.pane-name') };
+    return { aside: shown('.aside-btn'), menu: shown('.menu-btn'), draggable: header.draggable, name: shown('.pane-name') };
   });
-  assert.deepEqual(bar, { tag: false, aside: false, menu: false, draggable: false, name: true });
+  assert.deepEqual(bar, { aside: false, menu: false, draggable: false, name: true });
   const menuRows = () => app.eval(t => t.$$('.menu-row').map(r => r.textContent.trim()));
   await app.eval(t => t.contextmenu('.team-page .tm-terms .pane .pane-header'));
   await new Promise(resolve => setTimeout(resolve, SETTLE_MS));

@@ -177,21 +177,6 @@
     "pasteWarning": true,
     "pasteWarningOff": null
   },
-  "logging": {
-    "folder": null,
-    "format": "plain",
-    "timestamps": false,
-    "redact": true,
-    "keepDays": 0,
-    "tags": null,
-    "profiles": null
-  },
-  "recording": {
-    "folder": null,
-    "redact": true,
-    "agents": false,
-    "maxMb": 100
-  },
   "ssh": {
     "keepAlive": true,
     "reconnect": true,

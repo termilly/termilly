@@ -26,12 +26,10 @@ export const isMinimal = () => state.settings.interface.layout === layout.minima
 const PARTS = /** @type {const} */ ([
   ['badge', 'Shell badge', '.badge-slot'],
   ['name', 'Name', '.pane-name'],
-  ['tags', 'Tags', '.pane-tags'],
   ['note', 'Pinned note', '.pane-note'],
   ['view', 'Agent view switch', '.view-btn'],
   ['prompts', 'My prompts', '.prompts-btn'],
   ['todo', 'To do', '.note-btn'],
-  ['tag', 'Tag button', '.tag-btn'],
   ['menu', 'Menu button', '.menu-btn'],
 ]);
 
