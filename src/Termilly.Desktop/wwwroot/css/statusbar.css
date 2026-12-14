@@ -1,6 +1,6 @@
 /* A terminal's status bar, the branch picker and the Compact view. */
 
-/* A terminal's status bar (js/statusbar.js), Notepad's height (.np-status: 4px + 11.5px text + 4px, and its line):
+/* A terminal's status bar (js/statusbar.js), Notepad's height (.np-status: 4px + its text, the same size, + 4px, and its line):
    the agent's session on the left, the files it changed, the repository and the branch on the right. */
 .pane-statusbar {
   display: flex; flex: none; align-items: center; gap: 1px; height: 23px; padding: 0 4px; overflow: hidden;
@@ -143,7 +143,7 @@ button.sb-item:hover, button.sb-item.open { background: var(--hover); color: var
 :root[data-theme="light"] .cv-link:hover { color: #1b7c83; }
 .cv-ctrl .cv-link:hover, .cv-link[data-plain]:hover { cursor: pointer; }
 .cv-reply code { padding: 0 3px; border-radius: 3px; background: var(--raised-2); color: var(--text); font: 1em var(--cv-font); }
-.cv-thinking { margin: 6px 0; overflow: hidden; color: var(--faint); font-style: italic; white-space: nowrap; text-overflow: ellipsis; }
+.cv-thinking { margin: 6px 0; color: var(--faint); font-style: italic; white-space: pre-wrap; overflow-wrap: anywhere; }
 .cv-tool { display: grid; grid-template-columns: 6px 4.2em minmax(0, 1fr) auto; align-items: center; column-gap: 8px; height: 1.76em; margin: 0 -6px; padding: 0 6px; border-radius: 5px; }
 .cv-tool:hover { background: var(--hover); }
 .cv-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--faint); }

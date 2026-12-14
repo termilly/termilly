@@ -1,6 +1,6 @@
 // @ts-check
 // The compact view's lines as HTML (js/compact.js shows them): the user's prompt at the top of each turn, the agent's
-// words, its thinking as one dim line, a line per tool with what came of it, and a footer when the turn ends with how
+// words, its thinking in dim words, a line per tool with what came of it, and a footer when the turn ends with how
 // long it took and what it changed. Reads in a row fold into one line ("+2 files"). Which lines a view shows is
 // compactshown.js's; Full shows what's under each step too (compactsteps.js). The chapters style
 // folds the steps beside the words they followed (compactchapters.js). A prompt and a reply show when they were written,
@@ -24,6 +24,12 @@ const { agentView, agentStyle } = SETTING_VALUES;
 const CHANGES = /^(?:\+(\d+))?\s*(?:-(\d+))?$/;
 /** A footer's button to the files its turn changed (compact.js opens them). */
 export const CHANGES_BUTTON = '.cv-changes';
+/**
+ * Whether a footer's changed files open the Git window on the agent's own changes: when a list of them is kept, and
+ * outside a repository (where the window has nothing else); else on the repository's changes.
+ * @param {{ kept: boolean, inRepo: boolean }} where
+ */
+export const showsAgentChanges = ({ kept, inRepo }) => kept || !inRepo;
 /** A prompt's buttons to the user's prompt before (-1) and after (1) it, which compact.js scrolls to. */
 export const GOTO = Object.freeze({ selector: '.cv-goto', before: -1, after: 1 });
 /** Which of the prompts a prompt is: the first has no prompt before it, the last none after. */
@@ -278,7 +284,7 @@ function lineHtml(line, turn, links, how, place) {
   switch (line.kind) {
     case COMPACT_KIND.prompt: return `<div class="cv-prompt">${linkedHtml(line.text, links.paths(line), { plainClick: links.plainClick })}<span class="cv-meta">${timeHtml(line, how)}${gotoHtml(place)}</span></div>${cutHtml(line)}`;
     case COMPACT_KIND.reply: return `<div class="cv-reply">${replyHtml(line.text, links.paths(line), (text, paths) => wordsHtml(text, paths, links.plainClick))}${timeHtml(line, how)}</div>${cutHtml(line)}`;
-    case COMPACT_KIND.thinking: return `<div class="cv-thinking" title="${escapeHtml(line.text)}">${escapeHtml(line.text.split('\n')[0])}</div>`;
+    case COMPACT_KIND.thinking: return `<div class="cv-thinking">${escapeHtml(line.text)}</div>`;
     case COMPACT_KIND.tool: return toolHtml(line, links, how);
     case COMPACT_KIND.end: return endHtml(line, turn);
     case COMPACT_KIND.interrupted: return '<div class="cv-note">Stopped</div>';

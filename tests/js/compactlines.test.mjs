@@ -9,7 +9,7 @@ globalThis.window = /** @type {any} */ ({ addEventListener() {}, external: { rec
 globalThis.document = /** @type {any} */ ({ documentElement: { dataset: {} }, addEventListener() {}, querySelector: () => null, querySelectorAll: () => [] });
 globalThis.localStorage = /** @type {any} */ ({ getItem: () => null, setItem() {} });
 globalThis.addEventListener = () => {};
-const { foldLines, turnChanges, wordsHtml, linesHtml: drawLines } = await import('../../src/Termilly.Desktop/wwwroot/js/compactlines.js');
+const { foldLines, turnChanges, wordsHtml, showsAgentChanges, linesHtml: drawLines } = await import('../../src/Termilly.Desktop/wwwroot/js/compactlines.js');
 /** The lines without each prompt's buttons to the prompts around it and the span holding them with its time, which
  * only their own tests look at. */
 const linesHtml = (/** @type {Parameters<typeof drawLines>} */ ...args) => drawLines(...args)
@@ -204,13 +204,14 @@ const STEP_PICKS = ['read', 'search', 'edit', 'run', 'other'];
 test('Custom without steps shows the prompts, the thinking and every reply, the words on the way too', () => {
   const html = linesHtml([
     line('p1', 'prompt', 'Fix it'),
-    line('t', 'thinking', 'hmm'),
+    line('t', 'thinking', 'hmm\nand <more>'),
     line('r1', 'reply', 'Let me look'),
     tool('1', 'Edit', 'a.cs', '+2 -1'),
     line('r2', 'reply', 'Fixed a.cs.'),
     line('e', 'end', '', { detail: '41s' }),
   ], NONE, { amount: 'custom', picks: picksWithout(...STEP_PICKS) });
-  assert.match(html, /cv-prompt">Fix it<\/div><div class="cv-thinking" title="hmm">hmm<\/div><div class="cv-reply">Let me look<\/div><div class="cv-reply">Fixed a\.cs\.<\/div><div class="cv-end">41s/);
+  // A thought shows whole, every line of it, with no tooltip to repeat it.
+  assert.match(html, /cv-prompt">Fix it<\/div><div class="cv-thinking">hmm\nand &lt;more&gt;<\/div><div class="cv-reply">Let me look<\/div><div class="cv-reply">Fixed a\.cs\.<\/div><div class="cv-end">41s/);
   assert.match(html, /1 file <span class="cv-add">\+2<\/span>/);
   assert.doesNotMatch(html, /cv-tool/);
 });
@@ -265,4 +266,11 @@ test('Custom without the words on the way waits for the final answer while the t
 
 test('Custom with no picks given shows what Tools did: every line, and only a failed command\'s output', () => {
   assert.deepEqual(verbs(linesHtml(TURN, NONE, { amount: 'custom' })), ['Read', 'Search', 'Edit', 'Test', 'MCP']);
+});
+
+test('a footer\'s changed files open the Git window: the agent\'s own when a list is kept, else the repository\'s', () => {
+  assert.equal(showsAgentChanges({ kept: true, inRepo: true }), true);
+  assert.equal(showsAgentChanges({ kept: false, inRepo: true }), false);
+  // Outside a repository the window has the agent's changes alone.
+  assert.equal(showsAgentChanges({ kept: false, inRepo: false }), true);
 });

@@ -28,7 +28,7 @@ import { agentInput, fontStack, isTerminalReply } from './terminals.js';
 import { agentFolder, spacedNames } from './compactdrop.js';
 import { beforeEnter } from './api.js';
 import { showsInput, cursorRow } from './together.js';
-import { linesHtml, OPEN_TERMINAL, GOTO, CHANGES_BUTTON } from './compactlines.js';
+import { linesHtml, OPEN_TERMINAL, GOTO, CHANGES_BUTTON, showsAgentChanges } from './compactlines.js';
 import { picturesOf, takenWords, sendParts } from './pictureline.js';
 import { wirePictures, showPictures, shownPictures, removingPicture } from './compactpictures.js';
 import { lineLinks, clickLink, wireCtrl } from './compactlinks.js';
@@ -64,9 +64,9 @@ import { patchHtml } from './patchdom.js';
 
 /** @typedef {import('./compactlines.js').CompactLine} CompactLine */
 
-/** The feed's lines a jump from My prompts can land on (a tool's and thinking's whole text is their title). */
+/** The feed's lines a jump from My prompts can land on (a tool's whole text is its title). */
 const FINDABLE = '.cv-prompt, .cv-reply, .cv-tool, .cv-thinking';
-const TITLED = '.cv-tool, .cv-thinking';
+const TITLED = '.cv-tool';
 /** How many of its first characters a line is matched by, and how long the one found stays marked (ms). */
 const FIND_CHARS = 60;
 const FOUND_CLASS = 'cv-found';
@@ -1087,7 +1087,7 @@ export function showTerminalScreen(tab) {
   return true;
 }
 
-/** A line's words as the view's search reads them: a tool's or thought's whole text is in its title. @param {HTMLElement} el */
+/** A line's words as the view's search reads them: a tool's whole text is in its title. @param {HTMLElement} el */
 const shownText = el => flat((el.matches(TITLED) ? el.title : el.textContent) ?? '');
 
 /**
@@ -1125,17 +1125,16 @@ function pressLink(tab, target) {
 }
 
 /**
- * A footer's changed files, when it was clicked: the list of the files the agent changed here, by the footer, as the
- * status bar's button opens it; when the change preview keeps no list, the Git window's changes of the folder's repository.
+ * A footer's changed files, when it was clicked: the Git window, on the files the agent changed here; when the change
+ * preview keeps no list, on the changes of the folder's repository.
  * @param {Tab} tab
  * @param {Element} target what was clicked
  */
 function openChanges(tab, target) {
-  const button = target.closest?.(CHANGES_BUTTON);
-  if (!button) return;
-  if (state.settings.changes.enabled && tab.changes?.length) emit(EVENTS.openChangedFiles, { tab, anchor: button });
-  else if (repoOf(tab.cwd)) emit(EVENTS.openGit, { folder: tab.cwd, show: GIT_TAB.changes, agent: tab });
-  else emit(EVENTS.openAgentChanges, { tab });
+  if (!target.closest?.(CHANGES_BUTTON)) return;
+  const kept = state.settings.changes.enabled && !!tab.changes?.length;
+  if (showsAgentChanges({ kept, inRepo: !!repoOf(tab.cwd) })) emit(EVENTS.openAgentChanges, { tab });
+  else emit(EVENTS.openGit, { folder: tab.cwd, show: GIT_TAB.changes, agent: tab });
 }
 
 /** The timers that take each marked line's mark away. */
