@@ -44,8 +44,8 @@ internal sealed class ClaudeConversations(string projects) : IConversationSource
 
     public string Agent => AgentKinds.Claude;
 
-    public IReadOnlyList<ConversationFile>? List(IReadOnlyCollection<string> folders) => TranscriptLines.Sessions(
-        TranscriptLines.Files(projects, Pattern, SearchOption.AllDirectories)
+    public ConversationListing? List(IReadOnlyCollection<string> folders) => TranscriptLines.Sessions(
+        TranscriptLines.Files(projects, Pattern, SearchOption.AllDirectories)?
             .Where(f => f.Directory?.Parent is { } parent && FolderNames.Same(Path.GetFullPath(parent.FullName), Path.GetFullPath(projects))),
         f => Path.GetFileNameWithoutExtension(f.Name));
 
@@ -56,21 +56,24 @@ internal sealed class ClaudeConversations(string projects) : IConversationSource
         string? customTitle = null;
         foreach (var root in TranscriptLines.Objects(file.Key, Wanted))
         {
-            switch (root[Fields.Type].AsText())
+            TranscriptLines.Safely(() =>
             {
-                case Types.User:
-                    ReadUser(root, built);
-                    break;
-                case Types.Assistant:
-                    ReadAssistant(root, built);
-                    break;
-                case Types.AiTitle:
-                    aiTitle = root[Fields.AiTitle].AsText() ?? aiTitle;
-                    break;
-                case Types.CustomTitle:
-                    customTitle = root[Fields.CustomTitle].AsText() ?? customTitle;
-                    break;
-            }
+                switch (root[Fields.Type].AsText())
+                {
+                    case Types.User:
+                        ReadUser(root, built);
+                        break;
+                    case Types.Assistant:
+                        ReadAssistant(root, built);
+                        break;
+                    case Types.AiTitle:
+                        aiTitle = root[Fields.AiTitle].AsText() ?? aiTitle;
+                        break;
+                    case Types.CustomTitle:
+                        customTitle = root[Fields.CustomTitle].AsText() ?? customTitle;
+                        break;
+                }
+            });
         }
         built.Title = customTitle ?? aiTitle;
         return built.Build();

@@ -25,7 +25,7 @@ public sealed class ConversationSourcesTests : IDisposable
 
     private static Conversation ReadOnly(IConversationSource source)
     {
-        var file = Assert.Single(source.List([])!);
+        var file = Assert.Single(source.List([])!.Files);
         return Assert.IsType<Conversation>(source.Read(file));
     }
 
@@ -60,7 +60,7 @@ public sealed class ConversationSourcesTests : IDisposable
             """{"type":"custom-title","customTitle":"Mine"}""");
         Write("projects/q/bbbbbbbb-2.jsonl", """{"type":"ai-title","aiTitle":"Empty"}""");
         var source = new ClaudeConversations(Path.Combine(_dir, "projects"));
-        var files = source.List([])!.OrderBy(f => f.Session).ToArray();
+        var files = source.List([])!.Files.OrderBy(f => f.Session).ToArray();
 
         var c = source.Read(files[0])!;
         Assert.Equal(("Mine", true), (c.Info.Title, c.Info.Background));
@@ -134,13 +134,13 @@ public sealed class ConversationSourcesTests : IDisposable
         var runner = new FakeOpenCode();
         var source = new OpenCodeConversations(database, runner, () => "opencode", TimeProvider.System, Path.Combine(_dir, "no-temp"));
 
-        var file = Assert.Single(source.List([worktree, repo])!);
+        var file = Assert.Single(source.List([worktree, repo])!.Files);
         var c = source.Read(file)!;
 
         Assert.Equal(repo, Assert.Single(runner.Asked, r => r.Arguments[1] == "list").WorkingDirectory);
         Assert.Equal(("ses_a1b2c3d4", "Codebase first impressions", @"D:\work", "big-pickle"), (c.Info.Session, c.Info.Title, c.Info.Folder, c.Info.Model));
         Assert.Equal([(Speaker.You, "how does it look?"), (Speaker.Agent, "Tidy.")], c.Turns.Select(t => (t.Who, t.Text)));
-        Assert.Single(source.List([repo])!); // not asked again: the database didn't change
+        Assert.Single(source.List([repo])!.Files); // not asked again: the database didn't change
         Assert.Single(runner.Asked, r => r.Arguments[1] == "list");
     }
 
@@ -149,7 +149,7 @@ public sealed class ConversationSourcesTests : IDisposable
     {
         var runner = new FakeOpenCode();
         var source = new OpenCodeConversations(Write("opencode.db", "x"), runner, () => null, TimeProvider.System);
-        Assert.Empty(source.List([_dir])!);
+        Assert.Null(source.List([_dir]));
         Assert.Empty(runner.Asked);
     }
 
@@ -158,7 +158,7 @@ public sealed class ConversationSourcesTests : IDisposable
     {
         Write("projects/p/abcdefgh;calc.jsonl", """{"type":"user","message":{"content":"hi"}}""");
         Write("projects/p/abcdefgh-ok.jsonl", """{"type":"user","message":{"content":"hi"}}""");
-        Assert.Equal(["abcdefgh-ok"], new ClaudeConversations(Path.Combine(_dir, "projects")).List([])!.Select(f => f.Session));
+        Assert.Equal(["abcdefgh-ok"], new ClaudeConversations(Path.Combine(_dir, "projects")).List([])!.Files.Select(f => f.Session));
     }
 
     [Fact]
@@ -180,7 +180,7 @@ public sealed class ConversationSourcesTests : IDisposable
             """{"timestamp":"2026-12-13T05:36:52Z","type":"response_item","payload":{"type":"message","role":"user","content":[{"type":"input_text","text":"hi"}]}}""");
         Write("codex/session_index.jsonl", $$"""{"id":"{{s}}","thread_name":"Old"}""");
         var source = new CodexConversations(Path.Combine(_dir, "codex"));
-        var file = Assert.Single(source.List([])!);
+        var file = Assert.Single(source.List([])!.Files);
 
         Write("codex/session_index.jsonl", $$"""{"id":"{{s}}","thread_name":"Old"}""", $$"""{"id":"{{s}}","thread_name":"New"}""");
         source.List([]);
@@ -193,13 +193,26 @@ public sealed class ConversationSourcesTests : IDisposable
     {
         var database = Write("opencode.db", "x");
         var none = new OpenCodeConversations(database, new FakeOpenCode(), () => "opencode", TimeProvider.System, Path.Combine(_dir, "no-temp"));
-        Assert.Null(none.List([])); // no folder to ask yet: what the index knows stays
+        var nothing = none.List([])!; // no folder to ask yet: none listed, and none gone
+        Assert.Equal((0, false, 0), (nothing.Files.Count, nothing.Complete, nothing.Removed?.Count ?? 0));
 
         var repo = Directory.CreateDirectory(Path.Combine(_dir, "repo")).FullName;
         var failing = new FailingExport();
         var source = new OpenCodeConversations(database, failing, () => "opencode", TimeProvider.System, Path.Combine(_dir, "no-temp"));
-        var file = Assert.Single(source.List([repo])!);
+        var file = Assert.Single(source.List([repo])!.Files);
         Assert.Throws<IOException>(() => source.Read(file));
+    }
+
+
+    [Fact]
+    public void A_line_shaped_otherwise_is_skipped_and_the_rest_of_the_conversation_kept()
+    {
+        Write("projects/p/abcdefgh-2.jsonl",
+            """{"type":"user","message":{"content":"first"}}""",
+            """{"type":"user","message":"unexpected"}""",
+            """{"type":"assistant","isSidechain":"yes","message":{"content":[{"type":"text","text":"reply"}]}}""");
+        var c = ReadOnly(new ClaudeConversations(Path.Combine(_dir, "projects")));
+        Assert.Equal(["first", "reply"], c.Turns.Select(t => t.Text));
     }
 
     private sealed class FailingExport : IProcessRunner

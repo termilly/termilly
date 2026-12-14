@@ -15,6 +15,8 @@ internal sealed record ConversationQuery(
 {
     public const int DefaultLimit = 50;
     public const int MostLimit = 500;
+    /// <summary>since: beyond this is all of it (and a number of days far larger would overflow a time span).</summary>
+    public const int MostDays = 100 * 366;
 }
 
 /// <summary>A turn with the searched words, cut to the part around the first of them.</summary>
@@ -74,14 +76,13 @@ internal static class ConversationSearch
         && (string.IsNullOrEmpty(q.Agent) || string.Equals(info.Agent, q.Agent, StringComparison.OrdinalIgnoreCase))
         && Has(info.Folder, q.In)
         && Has(info.Branch, q.Branch)
-        && (q.SinceDays is not { } days || (info.LastAt ?? 0) >= now - TimeSpan.FromDays(days).Ticks / TimeSpan.TicksPerMillisecond);
+        && (q.SinceDays is not { } days || days >= ConversationQuery.MostDays
+            || (info.LastAt ?? 0) >= now - TimeSpan.FromDays(Math.Max(0, days)).Ticks / TimeSpan.TicksPerMillisecond);
 
     private static bool Has(string? value, string? part) =>
         string.IsNullOrEmpty(part) || (value?.Replace('\\', '/').Contains(part.Replace('\\', '/'), StringComparison.OrdinalIgnoreCase) ?? false);
 
-    private static bool IsHere(ConversationInfo info, string? here) =>
-        !string.IsNullOrEmpty(here) && info.Folder is { } folder
-        && string.Equals(Path.TrimEndingDirectorySeparator(folder), Path.TrimEndingDirectorySeparator(here), StringComparison.OrdinalIgnoreCase);
+    private static bool IsHere(ConversationInfo info, string? here) => FolderNames.Same(info.Folder, here);
 
     /// <summary>The conversation when it has every word, with its best place and the turns that have the first.</summary>
     private static (ConversationHit, Place)? Match(Conversation c, string[] words, string? who)

@@ -95,16 +95,16 @@ internal sealed class ConversationIndex(
     private bool RefreshSource(IConversationSource source)
     {
         // Null: the agent couldn't say (OpenCode not asked yet, or it failed): what's known stays.
-        if (source.List(Folders()) is not { } files)
+        if (source.List(Folders()) is not { } listing)
         {
             return false;
         }
         var changed = false;
-        foreach (var file in files)
+        foreach (var file in listing.Files)
         {
             changed |= RefreshFile(source, file);
         }
-        return DropGone(source, files) || changed;
+        return DropGone(source, listing) || changed;
     }
 
     private bool RefreshFile(IConversationSource source, ConversationFile file)
@@ -128,7 +128,13 @@ internal sealed class ConversationIndex(
     /// <summary>A conversation renamed apart from its transcript (Codex's index, Copilot's workspace file) takes its new name.</summary>
     private bool Retitle(IConversationSource source, CachedConversation known)
     {
-        if (known.Conversation is not { } c || source.Title(known.File) is not { } title || title == c.Info.Title)
+        if (!source.NamesApart || known.Conversation is not { } c)
+        {
+            return false;
+        }
+        // A name taken away: the conversation is named by its first prompt again.
+        var title = source.Title(known.File) ?? ConversationBuilder.Untitled(c.Turns);
+        if (title == c.Info.Title)
         {
             return false;
         }
@@ -139,12 +145,15 @@ internal sealed class ConversationIndex(
         return true;
     }
 
-    private bool DropGone(IConversationSource source, IReadOnlyList<ConversationFile> files)
+    private bool DropGone(IConversationSource source, ConversationListing listing)
     {
-        var keys = new HashSet<string>(files.Select(f => f.Key), StringComparer.Ordinal);
+        var keys = new HashSet<string>(listing.Files.Select(f => f.Key), StringComparer.Ordinal);
+        var removed = new HashSet<string>(listing.Removed ?? [], StringComparer.Ordinal);
         lock (_gate)
         {
-            var gone = _all.Values.Where(c => c.Agent == source.Agent && !keys.Contains(c.File.Key)).Select(c => c.File.Key).ToArray();
+            var gone = _all.Values
+                .Where(c => c.Agent == source.Agent && (listing.Complete ? !keys.Contains(c.File.Key) : removed.Contains(c.File.Key)))
+                .Select(c => c.File.Key).ToArray();
             foreach (var key in gone)
             {
                 _all.Remove(key);

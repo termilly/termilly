@@ -53,8 +53,9 @@ let askedFor = '';
 /** @type {ConversationResult[]} */
 let found = [];
 let foundTotal = 0;
-/** The query the rows shown answer. */
-let answered = '';
+/** Each search asked is numbered: only the newest one's answer is taken, and the rows are its. */
+let asked = 0;
+let answered = -1;
 let ready = true;
 /** @type {() => void} */
 let redraw = () => {};
@@ -88,7 +89,19 @@ export const conversationsLoading = () => !ready;
 export const conversationsTotal = () => foundTotal;
 
 /** Whether the list shown is for the search as typed: until the host answers, its rows can't be opened. */
-export const conversationsCurrent = () => answered === askedFor;
+export const conversationsCurrent = () => answered === asked;
+
+/** What runs once the search on its way is answered (Enter pressed before it was). @type {(() => void) | null} */
+let afterAnswer = null;
+
+/** Runs <fn> once the rows are the answer to the search as typed: now, or when it comes. @param {() => void} fn */
+export function whenAnswered(fn) {
+  if (answered === asked) fn();
+  else afterAnswer = fn;
+}
+
+/** Whether a search is on its way: the list isn't empty yet, only waiting. */
+export const conversationsSearching = () => answered !== asked;
 
 /**
  * What a search's text asks: its words, and what narrows it (agent:codex in:termilly since:7d me:login).
@@ -140,23 +153,29 @@ export function conversationsFound(text, limit, drawAgain) {
   const key = JSON.stringify(query);
   if (key !== askedFor) {
     askedFor = key;
+    const number = ++asked;
     request(PAGE.conversationsSearch, { query }).then(m => {
-      if (askedFor !== key) return;
+      if (number !== asked) return;
       found = (m.results?.hits ?? []).map((/** @type {any} */ h) => ({ kind: 'conversations', info: h.info, snippets: h.snippets ?? [], matches: h.matches ?? 0 }));
       foundTotal = m.results?.total ?? found.length;
       ready = !!m.ready;
-      answered = key;
+      answered = number;
       drawAgain();
+      const waiting = afterAnswer;
+      afterAnswer = null;
+      waiting?.();
     });
   }
-  // Rows for another search are never shown: Enter would resume a conversation that no longer matches.
-  return answered === key ? found : [];
+  // Until the answer comes the last rows stay, so the list doesn't flash empty; they can't be opened meanwhile
+  // (conversationsCurrent), or Enter would resume one that no longer matches.
+  return found;
 }
 
 /** Forgets the last answer, so the next search asks again (the search window closed). */
 export function forgetConversations() {
   askedFor = '';
-  answered = '';
+  asked++;
+  afterAnswer = null;
   found = [];
   turns.clear();
 }
@@ -259,11 +278,11 @@ const resumable = r => SESSION_ID.test(r.info.session) && AGENT_KIND.all.include
 /** What resumes it, typed at a shell. @param {ConversationResult} r */
 export const resumeCommand = r => (resumable(r) ? resumeAgentCommand(r.info.session, r.info.agent) ?? '' : '');
 
-/** A shell on this computer: the default one, unless that connects to a server. */
+/** A shell on this computer: the default one, unless that connects to a server; null when there's none. */
 const localProfile = () => {
   const preferred = defaultProfile();
   if (!isSshProfile(state.profiles.find(p => p.id === preferred))) return preferred;
-  return state.profiles.find(p => !isSshProfile(p) && !p.startCommand)?.id ?? preferred;
+  return state.profiles.find(p => !isSshProfile(p) && !p.startCommand)?.id ?? null;
 };
 
 /** Whether two folders are the same; Windows and the Mac ignore case, Linux doesn't. @param {string | null | undefined} a @param {string | null | undefined} b */
@@ -278,11 +297,12 @@ const sameFolder = (a, b) => {
  * @param {ConversationResult} r
  */
 export function resumeConversation(r) {
-  if (!resumable(r)) return null;
+  const profile = localProfile();
+  if (!resumable(r) || !profile) return null;
   const folder = r.info.folder;
   const ws = state.workspaces.find(w => sameFolder(w.cwd, folder)) ?? wsById(state.activeId);
   return newTab({
-    profile: localProfile(),
+    profile,
     wsId: ws?.id ?? state.activeId,
     setUp: t => resumeWhenReopened(t, { session: r.info.session, kind: r.info.agent, folder }),
   });

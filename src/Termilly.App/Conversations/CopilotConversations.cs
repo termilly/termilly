@@ -41,8 +41,10 @@ internal sealed class CopilotConversations(string sessions) : IConversationSourc
 
     public string Agent => AgentKinds.Copilot;
 
-    public IReadOnlyList<ConversationFile>? List(IReadOnlyCollection<string> folders) => TranscriptLines.Sessions(
-        TranscriptLines.Files(sessions, CopilotFiles.Events, SearchOption.AllDirectories)
+    public bool NamesApart => true;
+
+    public ConversationListing? List(IReadOnlyCollection<string> folders) => TranscriptLines.Sessions(
+        TranscriptLines.Files(sessions, CopilotFiles.Events, SearchOption.AllDirectories)?
             .Where(f => f.Directory?.Parent is { } parent && FolderNames.Same(Path.GetFullPath(parent.FullName), Path.GetFullPath(sessions))),
         f => f.Directory!.Name);
 
@@ -53,31 +55,34 @@ internal sealed class CopilotConversations(string sessions) : IConversationSourc
         var built = new ConversationBuilder(Agent, file.Session);
         foreach (var root in TranscriptLines.Objects(file.Key, Wanted))
         {
-            if (root[Fields.Data] is not JsonObject data)
+            TranscriptLines.Safely(() =>
             {
-                continue;
-            }
-            var at = TranscriptLines.Time(root[Fields.Timestamp]);
-            switch (root[Fields.Type].AsText())
-            {
-                case Types.Start:
-                    built.Saw(at);
-                    built.FolderOnce(data[Fields.Context]?[Fields.Cwd].AsText());
-                    break;
-                case Types.ContextChanged:
-                    built.FolderOnce(data[Fields.Cwd].AsText());
-                    break;
-                case Types.ModelChange:
-                    built.Model = data[Fields.NewModel].AsText() ?? built.Model;
-                    break;
-                case Types.User:
-                    built.Add(Speaker.You, TranscriptLines.Words(data[Fields.Content]), at);
-                    break;
-                case Types.Assistant:
-                    built.Model = data[Fields.Model].AsText() ?? built.Model;
-                    built.Add(Speaker.Agent, TranscriptLines.Words(data[Fields.Content]), at);
-                    break;
-            }
+                if (root[Fields.Data] is not JsonObject data)
+                {
+                    return;
+                }
+                var at = TranscriptLines.Time(root[Fields.Timestamp]);
+                switch (root[Fields.Type].AsText())
+                {
+                    case Types.Start:
+                        built.Saw(at);
+                        built.FolderOnce(data[Fields.Context]?[Fields.Cwd].AsText());
+                        break;
+                    case Types.ContextChanged:
+                        built.FolderOnce(data[Fields.Cwd].AsText());
+                        break;
+                    case Types.ModelChange:
+                        built.Model = data[Fields.NewModel].AsText() ?? built.Model;
+                        break;
+                    case Types.User:
+                        built.Add(Speaker.You, TranscriptLines.Words(data[Fields.Content]), at);
+                        break;
+                    case Types.Assistant:
+                        built.Model = data[Fields.Model].AsText() ?? built.Model;
+                        built.Add(Speaker.Agent, TranscriptLines.Words(data[Fields.Content]), at);
+                        break;
+                }
+            });
         }
         built.Title = NameOf(Path.GetDirectoryName(file.Key)!);
         return built.Build();

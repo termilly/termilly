@@ -76,19 +76,21 @@ public sealed class ConversationIndexTests : IDisposable
         Assert.Contains("needle", cut);
     }
 
-    private sealed class Source(string agent) : IConversationSource
+    private sealed class Source(string agent, string folder = @"D:\work") : IConversationSource
     {
         public List<ConversationFile> Files { get; } = [];
         public List<string> Read { get; } = [];
 
         public string Agent => agent;
 
-        public IReadOnlyList<ConversationFile> List(IReadOnlyCollection<string> folders) => Files.ToArray();
+        public bool Complete { get; set; } = true;
+
+        public ConversationListing? List(IReadOnlyCollection<string> folders) => new(Files.ToArray(), Complete);
 
         Conversation? IConversationSource.Read(ConversationFile file)
         {
             Read.Add(file.Session);
-            return C(file.Session, "about " + file.Session, @"D:\work", file.Written, agent: agent, turns: [(Speaker.You, "hello " + file.Session)]);
+            return C(file.Session, "about " + file.Session, folder, file.Written, agent: agent, turns: [(Speaker.You, "hello " + file.Session)]);
         }
     }
 
@@ -160,7 +162,7 @@ public sealed class ConversationIndexTests : IDisposable
 
         public string Agent => agent;
 
-        public IReadOnlyList<ConversationFile>? List(IReadOnlyCollection<string> folders) => [new ConversationFile("k1", "s1", Size, Now)];
+        public ConversationListing? List(IReadOnlyCollection<string> folders) => new([new ConversationFile("k1", "s1", Size, Now)]);
 
         public Conversation? Read(ConversationFile file) =>
             Locked ? throw new IOException("in use") : C(file.Session, "t", @"D:\work", Now, agent: agent, turns: [(Speaker.You, "hello")]);
@@ -194,10 +196,33 @@ public sealed class ConversationIndexTests : IDisposable
     [Fact]
     public void Conversations_run_in_the_temporary_folder_count_as_Termillys_own()
     {
-        var source = new Source(AgentKinds.Copilot);
+        var temp = Path.Combine(_dir, "temp");
+        var source = new Source(AgentKinds.Copilot, Path.Combine(temp, "naming"));
         source.Files.Add(new ConversationFile("k1", "s1", 10, Now));
-        var index = new ConversationIndex([source], new SealedConversationCache(Vault.Open(_dir)), new Own(), TimeProvider.System, temporaryFolder: @"D:\");
+        var index = new ConversationIndex([source], new SealedConversationCache(Vault.Open(_dir)), new Own(), TimeProvider.System, temporaryFolder: temp);
         index.Refresh();
-        Assert.Empty(index.Search(new ConversationQuery("hello")).Hits); // its folder, D:\work, is under D:\
+        Assert.Empty(index.Search(new ConversationQuery("hello")).Hits);
+        Assert.Single(index.Search(new ConversationQuery("hello", Background: true)).Hits);
+    }
+
+    [Fact]
+    public void A_listing_that_isnt_complete_drops_only_what_it_says_is_removed()
+    {
+        var source = new Source(AgentKinds.OpenCode);
+        source.Files.AddRange([new ConversationFile("k1", "s1", 0, Now), new ConversationFile("k2", "s2", 0, Now)]);
+        var index = new ConversationIndex([source], new SealedConversationCache(Vault.Open(_dir)), new Own(), TimeProvider.System);
+        index.Refresh();
+
+        source.Complete = false;
+        source.Files.RemoveAt(1);
+        index.Refresh();
+
+        Assert.Equal(2, index.Search(new ConversationQuery("hello")).Total);
+    }
+
+    [Fact]
+    public void A_huge_since_means_all_of_it_rather_than_failing()
+    {
+        Assert.Equal(3, ConversationSearch.Search(All, new ConversationQuery("", SinceDays: 20_000_000), Now).Total);
     }
 }

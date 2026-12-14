@@ -62,47 +62,58 @@ internal sealed class OpenCodeConversations(
     private sealed record Listed(string Id, string Project, string? Title, string? Folder, long Created, long Updated);
 
     private readonly Dictionary<string, Listed> _listed = new(StringComparer.Ordinal);
-    /// <summary>Whether a list came back since the start: until then it can't say which sessions there are.</summary>
-    private bool _known;
+    /// <summary>The projects asked since the start: one not asked yet is asked at the next look.</summary>
+    private readonly HashSet<string> _asked = new(FolderNames.Comparer);
+    /// <summary>Sessions a project's list no longer had, until the index hears of it.</summary>
+    private readonly HashSet<string> _removed = new(StringComparer.Ordinal);
     private DateTime _databaseWritten = DateTime.MinValue;
     private DateTimeOffset _listedAt = DateTimeOffset.MinValue;
 
     public string Agent => AgentKinds.OpenCode;
 
-    public IReadOnlyList<ConversationFile>? List(IReadOnlyCollection<string> folders)
+    /// <summary>
+    /// The sessions of the projects asked: never all of OpenCode's (a project not asked, or one that failed, keeps
+    /// what's known of it), so only those a project's list dropped count as gone.
+    /// </summary>
+    public ConversationListing? List(IReadOnlyCollection<string> folders)
     {
         if (program() is not { } opencode || !File.Exists(database))
         {
-            return [];
+            return null;
         }
+        var projects = Projects(folders.Concat(_listed.Values.Select(l => l.Project)), temporaryFolder ?? Path.GetTempPath()).ToArray();
         var written = LastWritten();
-        if (written > _databaseWritten && clock.GetUtcNow() - _listedAt >= ListGap)
+        var due = written > _databaseWritten && clock.GetUtcNow() - _listedAt >= ListGap;
+        var toAsk = due ? projects : projects.Where(p => !_asked.Contains(p)).ToArray();
+        if (toAsk.Length > 0)
         {
-            ListAll(opencode, folders, written);
+            Ask(opencode, toAsk, due ? written : null);
         }
-        return _known ? _listed.Values.Select(s => new ConversationFile(Prefix + s.Id, s.Id, 0, s.Updated)).ToArray() : null;
+        var removed = _removed.Select(id => Prefix + id).ToArray();
+        _removed.Clear();
+        return new ConversationListing(_listed.Values.Select(s => new ConversationFile(Prefix + s.Id, s.Id, 0, s.Updated)).ToArray(), Complete: false, removed);
     }
 
     /// <summary>
-    /// Asks each project for its sessions: the folders given, and those its sessions were in. A project that answers
-    /// loses the sessions it no longer has; one that fails keeps them, and the next look asks again.
+    /// Asks projects for their sessions. A project that answers loses the sessions it no longer has; one that fails
+    /// keeps them, and is asked again at the next look.
     /// </summary>
-    private void ListAll(string opencode, IReadOnlyCollection<string> folders, DateTime written)
+    private void Ask(string opencode, IReadOnlyList<string> projects, DateTime? written)
     {
-        var projects = Projects(folders.Concat(_listed.Values.Select(l => l.Project)), temporaryFolder ?? Path.GetTempPath()).ToArray();
-        if (projects.Length == 0)
-        {
-            return;
-        }
         _listedAt = clock.GetUtcNow();
         var allAnswered = true;
         foreach (var project in projects)
         {
-            allAnswered &= ListIn(opencode, project);
+            var answered = ListIn(opencode, project);
+            if (answered)
+            {
+                _asked.Add(project);
+            }
+            allAnswered &= answered;
         }
-        if (allAnswered)
+        if (allAnswered && written is { } time)
         {
-            _databaseWritten = written;
+            _databaseWritten = time;
         }
     }
 
@@ -155,8 +166,8 @@ internal sealed class OpenCodeConversations(
         foreach (var gone in _listed.Values.Where(l => FolderNames.Same(l.Project, project) && !now.Contains(l.Id)).Select(l => l.Id).ToArray())
         {
             _listed.Remove(gone);
+            _removed.Add(gone);
         }
-        _known = true;
         return true;
     }
 

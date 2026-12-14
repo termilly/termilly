@@ -30,7 +30,7 @@ import { resumeWhenReopened } from './snapshot.js';
 import { isAgentEntry } from './closedagents.js';
 import {
   conversationsFound, conversationRowHtml, conversationPreviewHtml, resumeConversation, resumeCommand, forgetConversations,
-  showOwnConversations, showsOwnConversations, conversationsLoading, conversationsTotal, conversationsCurrent,
+  showOwnConversations, showsOwnConversations, conversationsLoading, conversationsTotal, conversationsCurrent, conversationsSearching, whenAnswered,
   CONVERSATIONS_IN_ALL, CONVERSATIONS_LISTED,
 } from './paletteconversations.js';
 
@@ -730,6 +730,8 @@ function run() {
   results = [];
   const looking = filter === PALETTE_VIEW.files ? stillLooking() : 0;
   const reading = filter === PALETTE_VIEW.conversations && conversationsLoading() && !groups.conversations?.length;
+  // A search on its way isn't "Nothing matches" yet.
+  const waiting = filter === PALETTE_VIEW.conversations && conversationsSearching();
   narrowEl.innerHTML = filter === PALETTE_VIEW.conversations ? CONVERSATION_WORDS : TERMINAL_WORDS;
   let html = looking ? `<div class="res-total">Looking up ${looking} path${looking === 1 ? '' : 's'} the terminals printed</div>`
     : reading ? '<div class="res-total">Reading the agents’ conversations…</div>' : q.text ? totalHtml(groups) : '';
@@ -745,7 +747,7 @@ function run() {
     }
   }
   if (!results.length) {
-    html += `<div class="res-empty">${looking || reading ? '' : input.value.trim() ? 'Nothing matches' : 'Nothing here yet'}</div>`;
+    html += `<div class="res-empty">${looking || reading || waiting ? '' : input.value.trim() ? 'Nothing matches' : 'Nothing here yet'}</div>`;
   }
   selected = Math.min(selected, Math.max(0, results.length - 1));
   resultsEl.innerHTML = html;
@@ -754,7 +756,7 @@ function run() {
   /** @type {Record<string, number>} */
   const counts = { [PALETTE_VIEW.all]: 0 };
   for (const [kind, list] of Object.entries(groups)) counts[kind] = countOf(kind, list);
-  counts.all = Object.values(groups).reduce((n, list) => n + list.length, 0);
+  counts.all = Object.entries(groups).reduce((n, [kind, list]) => n + countOf(kind, list), 0);
   const ownView = /** @type {Record<string, string>} */ (OWN_VIEWS)[filter];
   filtersEl.innerHTML = (ownView ? `<span class="fview">${ownView}</span>` : '') + FILTERS.map(([id, label]) =>
     `<button class="fchip${id === filter ? ' on' : ''}" data-filter="${id}">${label}${id === filter || counts[id] ? ` <span>${counts[id] ?? 0}</span>` : ''}</button>`).join('')
@@ -866,6 +868,11 @@ function renderPreview(q = parseQuery(input.value)) {
 /** @param {PaletteResult} [r] */
 function activate(r = results[selected]) {
   if (!r) return;
+  // A conversation's row from before the last keys waits for the answer, and the row selected then is opened.
+  if (r.kind === KIND.conversations && !conversationsCurrent()) {
+    whenAnswered(() => activate());
+    return;
+  }
   closePalette();
   if (r.kind === KIND.open) {
     focusTab(r.tab);
@@ -879,7 +886,7 @@ function activate(r = results[selected]) {
   } else if (r.kind === KIND.files) {
     goToPrinted(r);
   } else if (r.kind === KIND.conversations) {
-    if (conversationsCurrent()) resumeConversation(r);
+    resumeConversation(r);
   } else if (r.kind === KIND.ran) {
     insertCommand(r.entry.command);
   } else {

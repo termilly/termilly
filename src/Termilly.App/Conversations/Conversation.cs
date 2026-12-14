@@ -31,6 +31,12 @@ internal sealed record Conversation(ConversationInfo Info, IReadOnlyList<Convers
 /// </summary>
 internal sealed record ConversationFile(string Key, string Session, long Size, long Written);
 
+/// <summary>
+/// An agent's conversations as it listed them. <paramref name="Complete"/>: it listed them all, so one missing is gone;
+/// otherwise only <paramref name="Removed"/> (keys) are.
+/// </summary>
+internal sealed record ConversationListing(IReadOnlyList<ConversationFile> Files, bool Complete = true, IReadOnlyCollection<string>? Removed = null);
+
 /// <summary>One agent's past conversations on this computer.</summary>
 internal interface IConversationSource
 {
@@ -41,12 +47,15 @@ internal interface IConversationSource
     /// Its conversations as they are now; <paramref name="folders"/> are the folders the user works in. Null when it
     /// can't tell now: what's known of it stays.
     /// </summary>
-    IReadOnlyList<ConversationFile>? List(IReadOnlyCollection<string> folders);
+    ConversationListing? List(IReadOnlyCollection<string> folders);
 
     /// <summary>One of them, read; null when it has nothing to show (no prompt) or can't be read.</summary>
     Conversation? Read(ConversationFile file);
 
-    /// <summary>A conversation's name where the agent keeps it apart from the transcript; null when it doesn't.</summary>
+    /// <summary>Whether the agent keeps names apart from the transcripts (<see cref="Title"/>).</summary>
+    bool NamesApart => false;
+
+    /// <summary>A conversation's name where the agent keeps it apart from the transcript; null when it has none now.</summary>
     string? Title(ConversationFile file) => null;
 }
 
@@ -125,10 +134,13 @@ internal sealed class ConversationBuilder(string agent, string session)
         {
             return null;
         }
-        var title = string.IsNullOrWhiteSpace(Title) ? FirstLine(_turns.First(t => t.Who == Speaker.You).Text) : Title.Trim();
+        var title = string.IsNullOrWhiteSpace(Title) ? Untitled(_turns) : Title.Trim();
         var info = new ConversationInfo(agent, session, title, Folder, Branch, Model, StartedAt, LastAt, Background, prompts);
         return new Conversation(info, _turns.ToArray());
     }
+
+    /// <summary>The name of a conversation with none of its own: the first line of its first prompt.</summary>
+    public static string Untitled(IEnumerable<ConversationTurn> turns) => FirstLine(turns.FirstOrDefault(t => t.Who == Speaker.You)?.Text ?? "");
 
     private static string FirstLine(string text)
     {

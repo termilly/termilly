@@ -61,7 +61,9 @@ internal sealed class CodexConversations(string home) : IConversationSource
 
     private string Sessions => Path.Combine(home, CodexFiles.Sessions);
 
-    public IReadOnlyList<ConversationFile>? List(IReadOnlyCollection<string> folders)
+    public bool NamesApart => true;
+
+    public ConversationListing? List(IReadOnlyCollection<string> folders)
     {
         ReadNames();
         return TranscriptLines.Sessions(TranscriptLines.Files(Sessions, Pattern, SearchOption.AllDirectories), f => SessionOf(f.Name));
@@ -107,23 +109,26 @@ internal sealed class CodexConversations(string home) : IConversationSource
         var built = new ConversationBuilder(Agent, file.Session);
         foreach (var root in TranscriptLines.Objects(file.Key, Wanted))
         {
-            if (root[Fields.Payload] is not JsonObject payload)
+            TranscriptLines.Safely(() =>
             {
-                continue;
-            }
-            var at = TranscriptLines.Time(root[Fields.Timestamp]);
-            switch (root[Fields.Type].AsText())
-            {
-                case Types.Meta:
-                    ReadMeta(payload, built, at);
-                    break;
-                case Types.TurnContext:
-                    built.Model = payload[Fields.Model].AsText() ?? built.Model;
-                    break;
-                case Types.Item when payload[Fields.Type].AsText() == Types.Message:
-                    ReadMessage(payload, built, at);
-                    break;
-            }
+                if (root[Fields.Payload] is not JsonObject payload)
+                {
+                    return;
+                }
+                var at = TranscriptLines.Time(root[Fields.Timestamp]);
+                switch (root[Fields.Type].AsText())
+                {
+                    case Types.Meta:
+                        ReadMeta(payload, built, at);
+                        break;
+                    case Types.TurnContext:
+                        built.Model = payload[Fields.Model].AsText() ?? built.Model;
+                        break;
+                    case Types.Item when payload[Fields.Type].AsText() == Types.Message:
+                        ReadMessage(payload, built, at);
+                        break;
+                }
+            });
         }
         built.Title = _names.GetValueOrDefault(file.Session);
         return built.Build();

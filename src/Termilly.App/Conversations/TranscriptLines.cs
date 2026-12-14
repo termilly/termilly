@@ -63,8 +63,8 @@ internal static partial class TranscriptLines
         new(file.FullName, session, file.Length, file.LastWriteTimeUtc.Ticks);
 
     /// <summary>Files as conversations' places, each named by its session; those whose name isn't a session id are left out.</summary>
-    public static ConversationFile[] Sessions(IEnumerable<FileInfo> files, Func<FileInfo, string> session) =>
-        files.Select(f => FileOf(f, session(f))).Where(f => FolderNames.IsSessionId(f.Session)).ToArray();
+    public static ConversationListing? Sessions(IEnumerable<FileInfo>? files, Func<FileInfo, string> session) =>
+        files is null ? null : new(files.Select(f => FileOf(f, session(f))).Where(f => FolderNames.IsSessionId(f.Session)).ToArray());
 
     /// <summary>An ISO time as Unix milliseconds.</summary>
     public static long? Time(JsonNode? value) =>
@@ -103,11 +103,12 @@ internal static partial class TranscriptLines
     /// </summary>
     public static bool IsAdded(string text) => AddedTag().IsMatch(text);
 
-    [GeneratedRegex(@"^\s*<(environment_context|user_instructions|turn_aborted|user_shell_command|current_datetime|command-name|command-message|command-args|local-command-(stdout|stderr|caveat)|system-reminder|task-notification|bash-(input|stdout|stderr)|user-prompt-submit-hook)\b")]
+    [GeneratedRegex(@"^\s*<(environment_context|user_instructions|turn_aborted|user_shell_command|current_datetime|command-name|command-message|command-args|local-command-(stdout|stderr|caveat)|system-reminder|task-notification|bash-(input|stdout|stderr)|user-prompt-submit-hook)[\s>/]")]
     private static partial Regex AddedTag();
 
     /// <summary>The files under a folder matching a pattern; none when the folder isn't there or can't be read.</summary>
-    public static IEnumerable<FileInfo> Files(string folder, string pattern, SearchOption depth)
+    /// <summary>Null when the folder is there but couldn't be read: the conversations in it aren't gone.</summary>
+    public static FileInfo[]? Files(string folder, string pattern, SearchOption depth)
     {
         if (!Directory.Exists(folder))
         {
@@ -123,7 +124,23 @@ internal static partial class TranscriptLines
         }
         catch (Exception e) when (Storage.IsFileError(e))
         {
-            return [];
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// Runs one line's reading: a line shaped other than the agent writes it (a field of another type) is skipped, and
+    /// the rest of the conversation is still read.
+    /// </summary>
+    public static void Safely(Action read)
+    {
+        try
+        {
+            read();
+        }
+        catch (Exception e) when (e is InvalidOperationException or FormatException)
+        {
+            // Not as the agent writes it: this line has nothing for search.
         }
     }
 }
