@@ -10,6 +10,9 @@ internal static class AgentKinds
     public const string Copilot = "copilot";
     public const string OpenCode = "opencode";
 
+    /// <summary>Every agent, in the order Termilly offers them.</summary>
+    public static readonly IReadOnlyList<string> All = [Claude, Codex, Copilot, OpenCode];
+
     /// <summary>Their names in what Termilly says.</summary>
     public const string ClaudeName = "Claude Code";
     public const string CodexName = "Codex";

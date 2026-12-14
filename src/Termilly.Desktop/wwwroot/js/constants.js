@@ -92,6 +92,13 @@ export const DEVICE_KIND = Object.freeze({
   all: Object.freeze(['desktop', 'laptop', 'server', 'cloud', 'unknown']),
 });
 
+/** C#: Speaker (Conversations/Conversation.cs). */
+export const SPEAKER = Object.freeze({
+  you: 'you',
+  agent: 'agent',
+  all: Object.freeze(['you', 'agent']),
+});
+
 /** C#: StartupLinePercent (StartupLinePercent.cs). */
 export const STARTUP_LINE_PERCENT = Object.freeze({
   window: 15,
@@ -510,6 +517,7 @@ export const AGENT_KIND = Object.freeze({
   codex: 'codex',
   copilot: 'copilot',
   openCode: 'opencode',
+  all: Object.freeze(['claude', 'codex', 'copilot', 'opencode']),
   claudeName: 'Claude Code',
   codexName: 'Codex',
   copilotName: 'GitHub Copilot',

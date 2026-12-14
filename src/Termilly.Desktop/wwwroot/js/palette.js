@@ -28,6 +28,11 @@ import { typingPause } from './typingpause.js';
 import { savedAgentSession } from './agentsession.js';
 import { resumeWhenReopened } from './snapshot.js';
 import { isAgentEntry } from './closedagents.js';
+import {
+  conversationsFound, conversationRowHtml, conversationPreviewHtml, resumeConversation, resumeCommand, forgetConversations,
+  showOwnConversations, showsOwnConversations, conversationsLoading, conversationsTotal, conversationsCurrent, conversationsSearching, whenAnswered,
+  CONVERSATIONS_IN_ALL, CONVERSATIONS_LISTED,
+} from './paletteconversations.js';
 
 /**
  * A closed terminal the host keeps (Host_history's entries), as panes.js recordHistory sent it.
@@ -84,7 +89,8 @@ import { isAgentEntry } from './closedagents.js';
  */
 /**
  * A row the palette shows.
- * @typedef {OpenResult | ClosedResult | WorkspaceResult | CommandResult | RanResult | GoResult | import('./palettefiles.js').FileResult} PaletteResult
+ * @typedef {OpenResult | ClosedResult | WorkspaceResult | CommandResult | RanResult | GoResult | import('./palettefiles.js').FileResult
+ *   | import('./paletteconversations.js').ConversationResult} PaletteResult
  */
 
 const layer = byId('palette-layer');
@@ -101,7 +107,7 @@ const resultsEl = byId('pal-results');
 const previewEl = byId('pal-preview');
 
 /** The kinds of result, in the order the palette lists their groups. */
-const KIND = Object.freeze({ files: 'files', open: 'open', closed: 'closed', workspaces: 'workspaces', commands: 'commands', go: 'go', ran: 'ran' });
+const KIND = Object.freeze({ files: 'files', open: 'open', closed: 'closed', conversations: 'conversations', workspaces: 'workspaces', commands: 'commands', go: 'go', ran: 'ran' });
 /** The palette's views (its filter chips): everything, or one kind of result; or the closed terminals that ran an agent. */
 export const PALETTE_VIEW = Object.freeze({ all: 'all', closedAgents: 'closedAgents', ...KIND });
 /** The kinds of place "Go to" offers, and its row that makes a new workspace. */
@@ -129,14 +135,14 @@ const SCROLL_CONTEXT_ROWS = 3;
 
 const FILTERS = [
   [PALETTE_VIEW.all, 'All'], [PALETTE_VIEW.open, 'Open'], [PALETTE_VIEW.closed, 'Recently closed'],
-  [PALETTE_VIEW.workspaces, 'Workspaces'], [PALETTE_VIEW.files, 'Files'],
+  [PALETTE_VIEW.conversations, 'Conversations'], [PALETTE_VIEW.workspaces, 'Workspaces'], [PALETTE_VIEW.files, 'Files'],
 ];
 /** @type {Record<string, string>} */
-const GROUP_TITLES = { open: 'Open terminals', closed: 'Recently closed', workspaces: 'Workspaces', commands: 'Commands', go: 'Go to', ran: 'Commands run', files: 'Files, folders and web addresses' };
+const GROUP_TITLES = { open: 'Open terminals', closed: 'Recently closed', workspaces: 'Workspaces', commands: 'Commands', go: 'Go to', ran: 'Commands run', files: 'Files, folders and web addresses', conversations: 'Past conversations' };
 /** The views opened by their own keys, named where the chips are (they have no chip). */
 const OWN_VIEWS = { [PALETTE_VIEW.ran]: 'Command history', [PALETTE_VIEW.go]: 'Go to', [PALETTE_VIEW.closedAgents]: 'Recently closed Agents' };
 /** @type {Record<string, number>} */
-const LIMITS = { open: 40, closed: 40, workspaces: 12, commands: 12, go: 60, ran: 200, files: 300 };
+const LIMITS = { open: 40, closed: 40, conversations: CONVERSATIONS_LISTED, workspaces: 12, commands: 12, go: 60, ran: 200, files: 300 };
 /** How many of a terminal's matching lines are listed under it (the newest); the preview steps through the rest. */
 const MOST_HITS = 50;
 /** How many files the All view lists (the Files chip lists them all). */
@@ -208,6 +214,7 @@ export function closePalette() {
   lineCache = new Map();
   earlierFor = '';
   earlierFound = new Map();
+  forgetConversations();
   restoreFocus();
 }
 
@@ -506,13 +513,15 @@ function search() {
   if (filter === PALETTE_VIEW.go) return { q: parseQuery(''), groups: { go: goPlaces(input.value) } };
   if (filter === PALETTE_VIEW.ran) return { q: parseQuery(''), groups: { ran: ranResults(input.value) } };
   if (filter === PALETTE_VIEW.files) return { q: parseQuery(''), groups: { files: filesFound(input.value) } };
+  if (filter === PALETTE_VIEW.conversations) return { q: parseQuery(''), groups: { conversations: conversationsFound(input.value, LIMITS.conversations, drawAgain) } };
   const q = parseQuery(input.value);
   searchEarlier(q.text);
   /**
    * @type {{ open: OpenResult[], closed: ClosedResult[], workspaces: WorkspaceResult[],
-   *   commands: CommandResult[], files: import('./palettefiles.js').FileResult[] }}
+   *   commands: CommandResult[], files: import('./palettefiles.js').FileResult[],
+   *   conversations: import('./paletteconversations.js').ConversationResult[] }}
    */
-  const groups = { open: [], closed: [], workspaces: [], commands: [], files: [] };
+  const groups = { open: [], closed: [], workspaces: [], commands: [], files: [], conversations: [] };
   /** @param {string} kind */
   const want = kind => filter === PALETTE_VIEW.all || filter === kind || (kind === KIND.closed && filter === PALETTE_VIEW.closedAgents);
 
@@ -520,6 +529,8 @@ function search() {
   if (want(KIND.closed)) groups.closed = closedMatches(q);
   // The files, folders and web addresses printed, when there's text to look for (the Files chip lists them all).
   if (filter === PALETTE_VIEW.all && q.text && !q.tag && !q.ws && !q.shell) groups.files = filesFound(q.text);
+  // Past conversations with the agents, when there's text to look for (the Conversations chip lists them all).
+  if (filter === PALETTE_VIEW.all && q.text && !q.tag && !q.ws && !q.shell) groups.conversations = conversationsFound(q.text, CONVERSATIONS_IN_ALL, drawAgain);
 
   const hasFilter = q.tag || q.ws || q.shell;
   if (want(KIND.workspaces) && !hasFilter) {
@@ -669,7 +680,8 @@ const commandRowHtml = (r, q) => `<span class="cmd-icon">${r.cmd.icon ?? ICONS.p
  * How each kind of result is drawn; anything else is a command.
  * @type {Record<string, RowHtml>}
  */
-const ROW_HTML = { open: terminalRowHtml, closed: terminalRowHtml, ran: ranRowHtml, go: goRowHtml, workspaces: workspaceRowHtml, files: r => fileRowHtml(r, input.value) };
+const ROW_HTML = { open: terminalRowHtml, closed: terminalRowHtml, ran: ranRowHtml, go: goRowHtml, workspaces: workspaceRowHtml, files: r => fileRowHtml(r, input.value),
+  conversations: r => conversationRowHtml(r, input.value) };
 
 /**
  * @param {PaletteResult} r
@@ -678,17 +690,38 @@ const ROW_HTML = { open: terminalRowHtml, closed: terminalRowHtml, ran: ranRowHt
  */
 const rowHtml = (r, index, q) => resultRow(index, (ROW_HTML[r.kind] ?? /** @type {RowHtml} */ (commandRowHtml))(r, q));
 
+/** The Conversations view's switch: Termilly's own sessions (team members, workers, reviews) listed too. */
+const OWN_SWITCH = 'data-own-conversations';
+/** The footer's narrowing words: the Conversations view has its own. */
+const narrowEl = byId('pal-narrow');
+const TERMINAL_WORDS = '<code>tag:</code> <code>ws:</code> <code>shell:</code> narrow';
+const CONVERSATION_WORDS = '<code>agent:</code> <code>in:</code> <code>branch:</code> <code>since:7d</code> <code>me:</code> <code>said:</code> narrow';
+const ownSwitchHtml = () => `<button class="fchip fown" role="switch" aria-checked="${showsOwnConversations()}" ${OWN_SWITCH}
+  title="Also list sessions Termilly started: team members, workers and reviews">Termilly’s own<span class="switch"><span></span></span></button>`;
+
+/**
+ * How many of a kind matched: the conversations the host found in all, of which only the best are listed.
+ * @param {string} kind
+ * @param {PaletteResult[]} list
+ */
+const countOf = (kind, list) => (kind === KIND.conversations && list.length ? conversationsTotal() : list.length);
+
+/** Draws the results again when an answer comes, while the search window is open. */
+const drawAgain = () => { if (!layer.hidden) pause.refresh(); };
+
 /** @type {Record<string, string>} */
 const PLACEHOLDERS = {
   go: 'Go to a workspace, folder, closed terminal or SSH host',
   ran: 'Search commands you ran · failed · in:folder',
   files: 'Files, folders and web addresses in the output · a name, or a pattern like *.txt',
   closedAgents: 'Search closed agents, their workspaces and output',
+  conversations: 'Search past agent conversations · agent: in: branch: since:7d me: said:',
   default: 'Search terminals, closed sessions, output and commands',
 };
 
 /** How many of a kind of result the view lists: Recently closed Agents lists them all. @param {string} kind */
 const limitOf = kind => (kind === KIND.files && filter === PALETTE_VIEW.all ? FILES_IN_ALL
+  : kind === KIND.conversations && filter === PALETTE_VIEW.all ? CONVERSATIONS_IN_ALL
   : filter === PALETTE_VIEW.closedAgents ? Infinity : LIMITS[kind]);
 
 function run() {
@@ -696,12 +729,17 @@ function run() {
   const { q, groups } = search();
   results = [];
   const looking = filter === PALETTE_VIEW.files ? stillLooking() : 0;
-  let html = looking ? `<div class="res-total">Looking up ${looking} path${looking === 1 ? '' : 's'} the terminals printed</div>` : q.text ? totalHtml(groups) : '';
+  const reading = filter === PALETTE_VIEW.conversations && conversationsLoading() && !groups.conversations?.length;
+  // A search on its way isn't "Nothing matches" yet.
+  const waiting = filter === PALETTE_VIEW.conversations && conversationsSearching();
+  narrowEl.innerHTML = filter === PALETTE_VIEW.conversations ? CONVERSATION_WORDS : TERMINAL_WORDS;
+  let html = looking ? `<div class="res-total">Looking up ${looking} path${looking === 1 ? '' : 's'} the terminals printed</div>`
+    : reading ? '<div class="res-total">Reading the agents’ conversations…</div>' : q.text ? totalHtml(groups) : '';
   for (const kind of Object.values(KIND)) {
     const list = groups[kind] ?? [];
     if (!list.length) continue;
     const shown = list.slice(0, limitOf(kind));
-    html += `<div class="res-group">${GROUP_TITLES[kind]}<span>${list.length}</span></div>`;
+    html += `<div class="res-group">${GROUP_TITLES[kind]}<span>${countOf(kind, list)}</span></div>`;
     for (const r of shown) {
       html += rowHtml(r, results.length, q);
       results.push(r);
@@ -709,7 +747,7 @@ function run() {
     }
   }
   if (!results.length) {
-    html += `<div class="res-empty">${looking ? '' : input.value.trim() ? 'Nothing matches' : 'Nothing here yet'}</div>`;
+    html += `<div class="res-empty">${looking || reading || waiting ? '' : input.value.trim() ? 'Nothing matches' : 'Nothing here yet'}</div>`;
   }
   selected = Math.min(selected, Math.max(0, results.length - 1));
   resultsEl.innerHTML = html;
@@ -717,11 +755,12 @@ function run() {
 
   /** @type {Record<string, number>} */
   const counts = { [PALETTE_VIEW.all]: 0 };
-  for (const [kind, list] of Object.entries(groups)) counts[kind] = list.length;
-  counts.all = Object.values(groups).reduce((n, list) => n + list.length, 0);
+  for (const [kind, list] of Object.entries(groups)) counts[kind] = countOf(kind, list);
+  counts.all = Object.entries(groups).reduce((n, [kind, list]) => n + countOf(kind, list), 0);
   const ownView = /** @type {Record<string, string>} */ (OWN_VIEWS)[filter];
   filtersEl.innerHTML = (ownView ? `<span class="fview">${ownView}</span>` : '') + FILTERS.map(([id, label]) =>
-    `<button class="fchip${id === filter ? ' on' : ''}" data-filter="${id}">${label}${id === filter || counts[id] ? ` <span>${counts[id] ?? 0}</span>` : ''}</button>`).join('');
+    `<button class="fchip${id === filter ? ' on' : ''}" data-filter="${id}">${label}${id === filter || counts[id] ? ` <span>${counts[id] ?? 0}</span>` : ''}</button>`).join('')
+    + (filter === PALETTE_VIEW.conversations ? ownSwitchHtml() : '');
   renderPreview(q);
 }
 
@@ -785,6 +824,10 @@ function renderPreview(q = parseQuery(input.value)) {
     previewEl.innerHTML = filePreviewHtml(r);
     return;
   }
+  if (r.kind === KIND.conversations) {
+    previewEl.innerHTML = conversationPreviewHtml(r, input.value);
+    return;
+  }
   if (r.kind === KIND.ran) {
     const e = r.entry;
     previewEl.innerHTML = `
@@ -825,6 +868,11 @@ function renderPreview(q = parseQuery(input.value)) {
 /** @param {PaletteResult} [r] */
 function activate(r = results[selected]) {
   if (!r) return;
+  // A conversation's row from before the last keys waits for the answer, and the row selected then is opened.
+  if (r.kind === KIND.conversations && !conversationsCurrent()) {
+    whenAnswered(() => activate());
+    return;
+  }
   closePalette();
   if (r.kind === KIND.open) {
     focusTab(r.tab);
@@ -837,6 +885,8 @@ function activate(r = results[selected]) {
     goTo(r);
   } else if (r.kind === KIND.files) {
     goToPrinted(r);
+  } else if (r.kind === KIND.conversations) {
+    resumeConversation(r);
   } else if (r.kind === KIND.ran) {
     insertCommand(r.entry.command);
   } else {
@@ -1009,6 +1059,11 @@ input.addEventListener('keydown', e => {
 
 filtersEl.addEventListener('mousedown', e => e.preventDefault()); // keep focus in the input
 filtersEl.addEventListener('click', e => {
+  if (targetOf(e).closest(`[${OWN_SWITCH}]`)) {
+    showOwnConversations(!showsOwnConversations());
+    pause.runNow();
+    return;
+  }
   const chip = /** @type {HTMLElement | null} */ (targetOf(e).closest('[data-filter]'));
   if (chip) filter = /** @type {string} */ (chip.dataset.filter);
   else return;
@@ -1046,9 +1101,10 @@ previewEl.addEventListener('click', e => {
     renderPreview();
     input.focus();
   }
-  else if (act === ACT.copy && (results[selected]?.kind === KIND.ran || results[selected]?.kind === KIND.files)) {
+  else if (act === ACT.copy && (results[selected]?.kind === KIND.ran || results[selected]?.kind === KIND.files || results[selected]?.kind === KIND.conversations)) {
     const r = results[selected];
-    systemClipboard().writeText(r.kind === KIND.ran ? r.entry.command : /** @type {import('./palettefiles.js').FileResult} */ (r).path);
+    systemClipboard().writeText(r.kind === KIND.ran ? r.entry.command : r.kind === KIND.conversations ? resumeCommand(r)
+      : /** @type {import('./palettefiles.js').FileResult} */ (r).path);
     input.focus();
   }
   else if (act === ACT.forget) {

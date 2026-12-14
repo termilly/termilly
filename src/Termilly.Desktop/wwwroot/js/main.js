@@ -8,6 +8,7 @@ import './browsermenu.js';
 import './workspacelook.js';
 import './menulook.js';
 import './titlebarlogo.js';
+import './ownconversations.js';
 import './windowbar.js';
 import './panelgaps.js';
 import './hairline.js';

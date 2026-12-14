@@ -1,0 +1,79 @@
+using Termilly.Desktop.Conversations;
+using Termilly.Desktop.Messaging;
+using Termilly.Desktop.Security;
+using Termilly.Desktop.Services;
+
+namespace Termilly.Desktop.Features;
+
+/// <summary>
+/// The search window's past conversations: searched and read from the index, which a search refreshes when it's been
+/// a while, out of the page's way. While history is locked there are none: they hold what was said.
+/// </summary>
+internal sealed class ConversationsHandler(PageChannel page, Vault vault, ConversationIndex index, IOwnConversations own) : IMessageHandler
+{
+    /// <summary>The preview shows this many turns at most.</summary>
+    public const int MostTurns = 50;
+
+    /// <summary>The newest search asked: one typed over before it ran isn't worth running.</summary>
+    private long _latest;
+
+    public void Register(MessageRouter router)
+    {
+        router.On<FromPage.ConversationsSearch>(m =>
+        {
+            var asked = Interlocked.Increment(ref _latest);
+            Task.Run(() => Search(m, asked));
+        });
+        router.On<FromPage.ConversationRead>(m => Task.Run(() => Read(m)));
+        router.On<FromPage.ConversationOwn>(m =>
+        {
+            if (AgentKinds.All.Contains(m.Agent) && m.Session.Length > 0)
+            {
+                own.Add(m.Agent, m.Session);
+            }
+        });
+    }
+
+    private void Read(FromPage.ConversationRead m)
+    {
+        if (vault.IsLocked || index.Find(m.Agent, m.Session) is not { } c)
+        {
+            page.Post(new ToPage.ConversationTurns(m.RequestId, null, 0, 0));
+            return;
+        }
+        var from = Math.Clamp(m.From, 0, c.Turns.Count);
+        var count = Math.Clamp(m.Count, 0, MostTurns);
+        page.Post(new ToPage.ConversationTurns(m.RequestId, c.Turns.Skip(from).Take(count).ToArray(), from, c.Turns.Count));
+    }
+
+    private void Search(FromPage.ConversationsSearch m, long asked)
+    {
+        if (asked != Interlocked.Read(ref _latest))
+        {
+            page.Post(new ToPage.ConversationsFound(m.RequestId, new ConversationResults([], 0), index.Ready));
+            return;
+        }
+        index.SawFolder(m.Query?.Here);
+        if (vault.IsLocked)
+        {
+            page.Post(new ToPage.ConversationsFound(m.RequestId, new ConversationResults([], 0), Ready: true));
+            return;
+        }
+        if (!index.Fresh)
+        {
+            _ = Task.Run(Refresh);
+        }
+        page.Post(new ToPage.ConversationsFound(m.RequestId, index.Search(m.Query ?? new ConversationQuery()), index.Ready));
+    }
+
+    private void Refresh()
+    {
+        var wasReady = index.Ready;
+        var changed = false;
+        Storage.Try(() => changed = index.Refresh());
+        if (changed || (!wasReady && index.Ready))
+        {
+            page.Post(new ToPage.ConversationsChanged());
+        }
+    }
+}
