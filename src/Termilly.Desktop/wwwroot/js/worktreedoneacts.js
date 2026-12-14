@@ -19,21 +19,46 @@ const AFTER = SETTING_VALUES.afterMerge;
 /** What each way a merge got there says, after "Merged into main.". @type {Record<string, string>} */
 const PLACE_NOTE = { moved: 'The branch was moved ahead; no folder was touched.', aside: 'Done in a worktree made for it, removed after.' };
 
+/** The steps of a merge the card shows while it runs, by their place in mergeSteps' list. */
+export const MERGE_STEP = Object.freeze({ merge: 0, close: 1 });
+/** How long the card says the terminal closes before it does, so the step can be read. */
+const CLOSING_SHOWN_MS = 700;
+
+/**
+ * What a merge into `into` does, step by step: the merge, then what Settings › Agents › After a merge leaves.
+ * @param {string} into
+ */
+export function mergeSteps(into) {
+  const after = state.settings.agents.afterMerge;
+  const merging = `Merging into ${into}`;
+  if (after === AFTER.keep) return [merging];
+  return [merging, 'Closing this terminal', after === AFTER.removeBranch ? 'Removing the worktree and its branch' : 'Removing the worktree'];
+}
+
 /**
  * Merges the branch into `into` as `kind` says; the card then says so, with Undo. What a merge leaves is the setting's.
+ * shown: told each step (MERGE_STEP) as it starts, for the card.
  * @param {Tab} tab
  * @param {Worktree} wt
  * @param {{ into: string, kind: string }} how
  * @param {Document} doc
+ * @param {(step: number) => void} [shown]
  */
-export async function merge(tab, wt, { into, kind }, doc) {
+export async function merge(tab, wt, { into, kind }, doc, shown) {
+  shown?.(MERGE_STEP.merge);
   const merged = await request(PAGE.worktreeMerge, { repo: wt.repo, path: wt.path, branch: wt.branch, into, kind, message: tabTitle(tab) });
   if (!merged.ok) return void showToast({ text: merged.message }, doc);
   wt.merged = { commit: merged.commit, base: merged.base, commits: merged.commits, before: merged.before, place: merged.place, head: merged.head };
   persist();
   emit(EVENTS.gitChanged);
   const after = state.settings.agents.afterMerge;
-  if (after !== AFTER.keep) return void await removeMerged(wt, merged.base, after === AFTER.removeBranch, doc);
+  if (after !== AFTER.keep) {
+    if (shown) {
+      shown(MERGE_STEP.close);
+      await new Promise(r => setTimeout(r, CLOSING_SHOWN_MS));
+    }
+    return void await removeMerged(wt, merged.base, after === AFTER.removeBranch, doc);
+  }
   const note = PLACE_NOTE[merged.place];
   if (note) showToast({ text: `Merged into ${merged.base}. ${note}` }, doc);
 }

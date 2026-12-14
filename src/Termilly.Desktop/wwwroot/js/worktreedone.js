@@ -19,8 +19,8 @@ import { openCleanup } from './worktree.js';
 import { commandFor, withCommand } from './worktreesetuprules.js';
 import { DONE, DO, PROMPT, stateOf, actionsOf, summary, stateWord, warning, labelOf, rowLine, mergedNote, againSummary, behindLine } from './worktreedonerules.js';
 import { ROUTE, KIND_WORD, routesOf, suggestedRoute } from './worktreeroutes.js';
-import { CARD, CARD_DO, PICK, topHtml, askingHtml, allFilesListHtml } from './worktreedonecard.js';
-import { merge, undoMerge, updateBranch, seeChanges, mergeTargets } from './worktreedoneacts.js';
+import { CARD, CARD_DO, PICK, topHtml, askingHtml, progressHtml, allFilesListHtml } from './worktreedonecard.js';
+import { merge, mergeSteps, undoMerge, updateBranch, seeChanges, mergeTargets } from './worktreedoneacts.js';
 import { openRequest, REQUEST_RESULT } from './worktreerequest.js';
 import { reviewOf, reviewHtml, reviewAct, startReview, openReviewPick, reviewerOf, pickLabel } from './worktreereview.js';
 import { requestCardHtml, requestAct, unpushedOf } from './worktreerequestcard.js';
@@ -36,10 +36,11 @@ import { setAside } from './worktreeaside.js';
  * user set on the card: route, the way picked (null: the suggested one); allFiles, filter, folded: Show all, its
  * filter and folded folders; into, kind: the merge's target and kind (null: the base, the setting's); resting: Keep
  * working folded the card into a line. unpushed: the branch's commits its pull request doesn't have yet; poll: the
- * next look while a request is open (its checks and review change on GitHub).
+ * next look while a request is open (its checks and review change on GitHub). progress: a merge under way, its steps
+ * and the one it is at; the card shows them in place of its ways.
  * @typedef {{ work: Work | null, pr: PullRequest | null, asked: boolean, again: boolean, acting: boolean, github: boolean,
  *   route: string | null, allFiles: boolean, filter: string, folded: Set<string>, into: string | null, kind: string | null, resting: boolean,
- *   unpushed: number, poll: ReturnType<typeof setTimeout> | null }} Known
+ *   unpushed: number, poll: ReturnType<typeof setTimeout> | null, progress: { steps: string[], at: number } | null }} Known
  */
 
 /** @type {WeakMap<Tab, Known>} */
@@ -60,7 +61,7 @@ const REQUEST_REFRESH_MS = 60_000;
 const knownOf = tab => {
   let k = known.get(tab);
   if (!k) {
-    k = { work: null, pr: null, asked: false, again: false, acting: false, github: false, route: null, allFiles: false, filter: '', folded: new Set(), into: null, kind: null, resting: false, unpushed: 0, poll: null };
+    k = { work: null, pr: null, asked: false, again: false, acting: false, github: false, route: null, allFiles: false, filter: '', folded: new Set(), into: null, kind: null, resting: false, unpushed: 0, poll: null, progress: null };
     known.set(tab, k);
   }
   return k;
@@ -232,6 +233,7 @@ function restingHtml(tab, now, work) {
 export function doneHtml(tab) {
   if (!has(tab)) return '';
   const k = knownOf(tab);
+  if (k.progress) return progressHtml(tab.worktree?.branch ?? '', k.work ? summary(k.work) : '', k.progress);
   const now = stateNow(tab);
   if (now === DONE.none) return '';
   if (reviewOf(tab)) return reviewHtml(tab);
@@ -259,6 +261,23 @@ function rememberRoute(wt, route) {
 }
 
 /**
+ * A merge into `into`, its steps shown on the card in place of the ways while it runs.
+ * @param {Tab} tab
+ * @param {NonNullable<Tab['worktree']>} wt
+ * @param {string} into
+ * @param {Document} doc
+ * @param {string} [kind] the card's pick, or the setting's, when not given
+ */
+async function mergeShown(tab, wt, into, doc, kind) {
+  const k = knownOf(tab);
+  const shown = (/** @type {number} */ at) => {
+    k.progress = { steps: mergeSteps(into), at };
+    redraws.get(tab)?.();
+  };
+  await merge(tab, wt, { into, kind: kind ?? k.kind ?? state.settings.agents.mergeKind }, doc, shown);
+}
+
+/**
  * Does the picked way.
  * @param {Tab} tab
  * @param {NonNullable<Tab['worktree']>} wt
@@ -271,7 +290,7 @@ async function go(tab, wt, doc) {
   const route = routeOf(tab, routes);
   rememberRoute(wt, route);
   if (route === ROUTE.merge && now === DONE.conflicts) await typers.get(tab)?.(PROMPT.update(k.work?.base ?? ''));
-  else if (route === ROUTE.merge) await merge(tab, wt, { into: k.into ?? k.work?.base ?? '', kind: k.kind ?? state.settings.agents.mergeKind }, doc);
+  else if (route === ROUTE.merge) await mergeShown(tab, wt, k.into ?? k.work?.base ?? '', doc);
   else if (route === ROUTE.keep) k.resting = true;
   else if (route === ROUTE.pullRequest || route === ROUTE.push) await startRequest(tab, wt, doc, route === ROUTE.push);
   else if (route === ROUTE.aside) setAside(tab, k.work);
@@ -291,7 +310,7 @@ async function startRequest(tab, wt, doc, pushOnly) {
   const ended = await openRequest(tab, wt, k.work, doc, { pushOnly });
   if (ended !== REQUEST_RESULT.mergeHere) return;
   k.route = ROUTE.merge;
-  await merge(tab, wt, { into: k.work.base, kind: k.kind ?? state.settings.agents.mergeKind }, doc);
+  await mergeShown(tab, wt, k.work.base, doc);
 }
 
 /**
@@ -315,6 +334,7 @@ async function act(tab, action) {
     if (!(await requestAct(tab, action, { pr: k.pr, work: k.work, doc }))) await cardAct(tab, wt, action, doc);
   } finally {
     k.acting = false;
+    k.progress = null;
   }
   if (!state.tabs.has(tab.id)) return;
   // The buttons are back at once; what the branch holds now follows.
@@ -339,7 +359,7 @@ async function cardAct(tab, wt, action, doc) {
   else if (action === DO.pr) await startRequest(tab, wt, doc, false);
   else if (action === DO.undo) await undoMerge(wt, doc);
   else if (action === DO.keep) k.resting = true;
-  else if (action === DO.mergeNew && wt.merged) await merge(tab, wt, { into: wt.merged.base, kind: state.settings.agents.mergeKind }, doc);
+  else if (action === DO.mergeNew && wt.merged) await mergeShown(tab, wt, wt.merged.base, doc, state.settings.agents.mergeKind);
   else if (action === DO.updateBranch && k.work && !(await updateBranch(wt, k.work.base, doc))) await typers.get(tab)?.(PROMPT.update(k.work.base));
   else if (action === DO.discard || action === DO.cleanup) await openCleanup(tab);
 }

@@ -7,10 +7,10 @@
 .toast[data-state="failed"] .toast-text { color: var(--danger-text); }
 .toast-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .toast .toast-close { flex: none; opacity: 1; }
-.toast-spinner, .files-searching { flex: none; width: 12px; height: 12px; border: 2px solid var(--border-strong); border-top-color: var(--accent); border-radius: 50%; animation: toast-spin .8s linear infinite; }
+.toast-spinner, .files-searching, .cv-step-spin { flex: none; width: 12px; height: 12px; border: 2px solid var(--border-strong); border-top-color: var(--accent); border-radius: 50%; animation: toast-spin .8s linear infinite; }
 @keyframes toast-in { from { opacity: 0; transform: translateY(8px); } }
 @keyframes toast-spin { to { transform: rotate(360deg); } }
-@media (prefers-reduced-motion: reduce) { .toast { animation: none; } .toast-spinner, .files-searching { animation-duration: 2.4s; } }
+@media (prefers-reduced-motion: reduce) { .toast { animation: none; } .toast-spinner, .files-searching, .cv-step-spin { animation-duration: 2.4s; } }
 
 /* ---- Settings › Privacy › History (js/settings/history.js) and its dialogs (js/historyclear.js) ---- */
 :root { --history-closed: #8b7bff; --history-earlier: #5aa9ff; --history-snapshot: #f2a33a; --history-commands: #4fbf67; --history-synced: #3fb8c2; }

@@ -134,6 +134,18 @@ function buttonsHtml(v) {
 }
 
 /**
+ * The card while a merge runs: the ways and buttons give way to its steps, the one under way with a spinner.
+ * @param {string} branch
+ * @param {string} job what the branch holds
+ * @param {{ steps: string[], at: number }} progress
+ */
+export function progressHtml(branch, job, { steps, at }) {
+  const mark = (/** @type {number} */ i) => i < at ? ICONS.tick : i === at ? '<span class="cv-step-spin"></span>' : '<span class="cv-step-dot"></span>';
+  const rows = steps.map((step, i) => `<div class="cv-step${i < at ? ' done' : i === at ? ' now' : ''}">${mark(i)}<span>${escapeHtml(step)}</span></div>`).join('');
+  return `<div class="cv-done working">${topHtml(ICONS.git, branch, job, '')}<div class="cv-steps">${rows}</div></div>`;
+}
+
+/**
  * The card while it asks where the work goes.
  * @param {CardView} v
  */
