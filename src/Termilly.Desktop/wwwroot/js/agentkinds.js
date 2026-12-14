@@ -50,6 +50,8 @@ import { MINUTE_MS } from './util.js';
  * @property {boolean} setsColors whether it asks the terminal for a background of its own, which is left out (agentcolors.js)
  * @property {readonly number[]} fills the colours (0xrrggbb) of the bar it paints behind its input line, which is left out (agentfills.js)
  * @property {boolean} unattended whether it can run with nobody watching (agentcli.js UNATTENDED)
+ * @property {boolean} allowsAll whether its terminal can let it run every command without asking as it works (allowmark.js):
+ *   its permission prompts are answered for it (Claude Code's and Copilot's hooks, Codex's approvals)
  * @property {boolean} asksUnattended whether such a run can ask the user, through the host
  * @property {boolean} takesPrompt whether its command starts a session on a prompt given as its argument (To do's Implement)
  * @property {boolean} spacesPictures whether its input line puts a space after each picture pasted in, as Codex does
@@ -72,7 +74,7 @@ const INTERRUPT = Object.freeze({
 /** What an agent has when nothing more is written for it: its badge and its name. */
 const BASICS = Object.freeze({
   resume: null, exit: null, hookAtStart: false, inputMark: null, enterAfterQuiet: false, interrupt: INTERRUPT.esc, status: null,
-  usage: null, limits: null, compact: false, suggestsPrompts: false, reprintsOnResize: false, setsColors: false, fills: [], unattended: false, asksUnattended: false, takesPrompt: false, renumbersPictures: false, spacesPictures: false,
+  usage: null, limits: null, compact: false, suggestsPrompts: false, reprintsOnResize: false, setsColors: false, fills: [], unattended: false, allowsAll: false, asksUnattended: false, takesPrompt: false, renumbersPictures: false, spacesPictures: false,
   panelsUnderRule: false,
 });
 
@@ -85,7 +87,7 @@ export const AGENTS = Object.freeze({
     usage: { setting: 'claudeUsage', statusLine: true, cacheWritten: true, turns: 'Replies' },
     // A refresh takes a tiny Haiku prompt, so not often.
     limits: { command: '/usage', maxAgeMs: 15 * MINUTE_MS, byAccount: true, plans: 'Pro and Max plans' },
-    compact: true, suggestsPrompts: true, reprintsOnResize: true, setsColors: false, fills: [], unattended: true, asksUnattended: true, takesPrompt: true,
+    compact: true, suggestsPrompts: true, reprintsOnResize: true, setsColors: false, fills: [], unattended: true, allowsAll: true, asksUnattended: true, takesPrompt: true,
     renumbersPictures: false, spacesPictures: false, panelsUnderRule: true,
   },
   [AGENT_KIND.codex]: {
@@ -94,7 +96,7 @@ export const AGENTS = Object.freeze({
     interrupt: INTERRUPT.esc, status: null,
     usage: { setting: 'codexUsage', statusLine: false, cacheWritten: false, turns: 'Requests' },
     limits: { command: '/status', maxAgeMs: 5 * MINUTE_MS, byAccount: false, plans: '' },
-    compact: true, suggestsPrompts: false, reprintsOnResize: false, setsColors: false, fills: [], unattended: true, asksUnattended: false, takesPrompt: true,
+    compact: true, suggestsPrompts: false, reprintsOnResize: false, setsColors: false, fills: [], unattended: true, allowsAll: true, asksUnattended: false, takesPrompt: true,
     renumbersPictures: true, spacesPictures: true, panelsUnderRule: false,
   },
   [AGENT_KIND.copilot]: {
@@ -102,6 +104,8 @@ export const AGENTS = Object.freeze({
     // Its hooks (a plugin of Termilly's, CopilotAgent.cs) say its session. A resumed one reports only at its first prompt,
     // as Codex does, so its input line says it's there.
     resume: session => `copilot --resume=${session}`, exit: '/exit', hookAtStart: false, inputMark: '❯',
+    // copilot -p runs it out of sight (copilotcli.js); -i starts a session on a prompt (teamagentwords.js).
+    unattended: true, takesPrompt: true, allowsAll: true,
     // Its GitHub theme's, on a dark background and on a light one.
     setsColors: true, fills: [0x141b22, 0xe8e9eb], interrupt: INTERRUPT.ctrlC, status: { idleEndsTurn: false, saysExit: false, recordsSession: false },
   },
@@ -109,6 +113,8 @@ export const AGENTS = Object.freeze({
     ...BASICS, name: AGENT_KIND.openCodeName, short: AGENT_KIND.openCodeName, icon: PROFILE_ICON.openCode, program: AGENT_KIND.openCode,
     // Its record of a busy session is named by the session's id (agentstatus.js), which --session resumes.
     resume: session => `opencode --session ${session}`, exit: '/exit',
+    // opencode run runs it out of sight (opencodecli.js); --prompt starts a session on a prompt (teamagentwords.js).
+    unattended: true, takesPrompt: true,
     interrupt: INTERRUPT.escTwice, status: { idleEndsTurn: true, saysExit: true, recordsSession: true },
   },
 });

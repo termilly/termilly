@@ -195,10 +195,12 @@ internal static class TeamParties
     public const string Termilly = "termilly";
 }
 
-/// <summary>The agents a member can be.</summary>
+/// <summary>The agents a member can be: every agent Termilly knows (AgentKinds).</summary>
 internal static class TeamAgents
 {
-    public const string Claude = "claude";
-    public const string Codex = "codex";
-    public static readonly string[] All = [Claude, Codex];
+    public const string Claude = AgentKinds.Claude;
+    public const string Codex = AgentKinds.Codex;
+    public const string Copilot = AgentKinds.Copilot;
+    public const string OpenCode = AgentKinds.OpenCode;
+    public static readonly string[] All = [Claude, Codex, Copilot, OpenCode];
 }

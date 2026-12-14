@@ -2,7 +2,8 @@
 // A worker: an agent that another agent started for part of its job, which reports back by itself (js/workers.js). The
 // rules here are plain: when one may start, how it follows its agent, and what its starter is woken with.
 
-import { AGENT_STATE, AGENT_KIND } from './constants.js';
+import { AGENT_STATE } from './constants.js';
+import { STARTED_AGENTS } from './teamagentwords.js';
 
 /** What a worker's terminal has in its environment: the terminal that started it. Its MCP server offers report_back and ask_parent (Shared/HookMessage.cs). */
 export const WORKER_ENV = 'TERMILLY_WORKER';
@@ -17,7 +18,7 @@ export const WORKER_STATE = Object.freeze({ working: 'working', needsYou: 'needs
 export const WHERE = Object.freeze({ here: 'here', worktree: 'worktree' });
 
 /** The agents that can be workers. */
-export const WORKER_AGENTS = Object.freeze(/** @type {string[]} */ ([AGENT_KIND.claude, AGENT_KIND.codex]));
+export const WORKER_AGENTS = STARTED_AGENTS;
 
 /** How many workers one agent has at a time. */
 export const MOST_WORKERS = 4;
@@ -42,7 +43,7 @@ export const isLive = state => state === WORKER_STATE.working || state === WORKE
 export function refusal({ agent, job, prompt, where, installed, live, fromWorker, remote }) {
   if (fromWorker) return 'A worker can’t start workers. Do it yourself, or say so in report_back.';
   if (remote) return 'Workers start on this computer only, and this terminal works on another one.';
-  if (!WORKER_AGENTS.includes(agent)) return `agent is ${WORKER_AGENTS.join(' or ')}.`;
+  if (!WORKER_AGENTS.includes(agent)) return `agent is ${WORKER_AGENTS.slice(0, -1).join(', ')} or ${WORKER_AGENTS.at(-1)}.`;
   if (!installed.includes(agent)) return `${agent} isn’t installed on this computer.`;
   if (!job.trim()) return 'Give the worker a name: its job in a few words.';
   if (!prompt.trim()) return 'Give the worker a prompt: all it needs to do the job.';

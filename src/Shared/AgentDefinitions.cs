@@ -21,6 +21,23 @@ internal sealed record AgentDefinition(string Id, string Name, string ShortName)
 
     /// <summary>The tool it asks the user a question with: it needs them then, though no permission is asked.</summary>
     public string QuestionTool { get; init; } = ClaudeTools.AskUserQuestion;
+
+    /// <summary>
+    /// What its PermissionRequest hook prints to run the command without asking, in a terminal that allows everything;
+    /// null for one whose hooks can't be answered so (Codex's approvals are answered elsewhere).
+    /// </summary>
+    public string? PermissionAllow { get; init; }
+}
+
+/// <summary>What a PermissionRequest hook prints to allow the command, in each agent's own words.</summary>
+internal static class PermissionAnswers
+{
+    /// <summary>Claude Code's: code.claude.com/docs/en/hooks, PermissionRequest.</summary>
+    public const string ClaudeAllow =
+        "{\"hookSpecificOutput\":{\"hookEventName\":\"" + HookEvents.PermissionRequest + "\",\"decision\":{\"behavior\":\"allow\"}}}";
+
+    /// <summary>Copilot's: the behavior alone.</summary>
+    public const string CopilotAllow = "{\"behavior\":\"allow\"}";
 }
 
 /// <summary>The agents Termilly knows. A new one is added here, and gets only what is written for it.</summary>
@@ -30,6 +47,7 @@ internal static class AgentDefinitions
     {
         MarksBackgroundCommands = true,
         SaysLimitReached = true,
+        PermissionAllow = PermissionAnswers.ClaudeAllow,
     };
 
     public static readonly AgentDefinition Codex = new(AgentKinds.Codex, AgentKinds.CodexName, AgentKinds.CodexName);
@@ -37,12 +55,16 @@ internal static class AgentDefinitions
     public static readonly AgentDefinition Copilot = new(AgentKinds.Copilot, AgentKinds.CopilotName, "Copilot")
     {
         QuestionTool = CopilotTools.AskUser,
+        PermissionAllow = PermissionAnswers.CopilotAllow,
     };
 
     public static readonly AgentDefinition OpenCode = new(AgentKinds.OpenCode, AgentKinds.OpenCodeName, AgentKinds.OpenCodeName);
 
     /// <summary>Every agent, in the order they're offered.</summary>
     public static readonly IReadOnlyList<AgentDefinition> All = [Claude, Codex, Copilot, OpenCode];
+
+    /// <summary>Their ids as a sentence names them: claude, codex, copilot or opencode.</summary>
+    public static string IdList => $"{string.Join(", ", All.SkipLast(1).Select(a => a.Id))} or {All[^1].Id}";
 
     /// <summary>The agent of an id or a program's name, whatever its case; null for anything else.</summary>
     public static AgentDefinition? Find(string? id) => All.FirstOrDefault(a => a.Id.Equals(id, StringComparison.OrdinalIgnoreCase));

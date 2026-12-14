@@ -268,12 +268,6 @@ export const TEAM_PARTY = Object.freeze({
   termilly: 'termilly',
 });
 
-/** C#: TeamAgents (Teams/TeamWords.cs). */
-export const TEAM_AGENT = Object.freeze({
-  claude: 'claude',
-  codex: 'codex',
-});
-
 /** C#: StartCheckStates (Teams/TeamWords.cs). */
 export const START_CHECK = Object.freeze({
   running: 'running',
@@ -520,6 +514,21 @@ export const AGENT_KIND = Object.freeze({
   codexName: 'Codex',
   copilotName: 'GitHub Copilot',
   openCodeName: 'OpenCode',
+});
+
+/** C#: AgentStartVariables (../Shared/AgentLookup.cs). */
+export const AGENT_START_VARIABLE = Object.freeze({
+  model: 'TERMILLY_AGENT_MODEL',
+  readOnly: 'TERMILLY_AGENT_READ_ONLY',
+  on: '1',
+});
+
+/** C#: TeamAgents (Teams/TeamWords.cs). */
+export const TEAM_AGENT = Object.freeze({
+  claude: 'claude',
+  codex: 'codex',
+  copilot: 'copilot',
+  openCode: 'opencode',
 });
 
 /** C#: CodexTools (../Shared/ClaudeTools.cs). */

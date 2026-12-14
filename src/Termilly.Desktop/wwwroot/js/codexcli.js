@@ -3,6 +3,7 @@
 
 import { AGENT_KIND } from './constants.js';
 import { sessionId } from './agentrun.js';
+import { eventsIn } from './jsonlines.js';
 
 /** Codex without a conversation: one prompt, in any folder. Its events as JSON lines, where its answer is read. */
 const CODEX_RUN = Object.freeze([AGENT_KIND.codex, 'exec']);
@@ -60,17 +61,7 @@ const CODEX_EVENT = Object.freeze({ item: 'item.completed', message: 'agent_mess
  * @returns {import('./agentrun.js').AgentResult | null}
  */
 function readCodex(output) {
-  /** @type {any[]} */
-  const events = [];
-  for (const line of output.split(/\r?\n/)) {
-    const text = line.trim();
-    if (!text.startsWith('{"type"')) continue;
-    try {
-      events.push(JSON.parse(text));
-    } catch (e) {
-      if (!(e instanceof SyntaxError)) throw e;
-    }
-  }
+  const events = eventsIn(output);
   if (!events.length) return null;
   const reply = events.findLast(e => e.type === CODEX_EVENT.item && e.item?.type === CODEX_EVENT.message)?.item.text ?? '';
   const error = events.findLast(e => e.type === CODEX_EVENT.failed || e.type === CODEX_EVENT.error);

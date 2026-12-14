@@ -56,7 +56,7 @@ internal sealed class OpenCodeStarter(Func<string, string?> variable, Func<strin
         }
         if (GetsServer(launch))
         {
-            values[Config] = OpenCodeConfig.WithMcp(launch.CliProgram).ToJsonString();
+            values[Config] = OpenCodeConfig.For(launch.CliProgram, variable(AgentStartVariables.Model), variable(AgentStartVariables.ReadOnly) == AgentStartVariables.On).ToJsonString();
         }
         return values;
     }
@@ -113,12 +113,17 @@ internal sealed class OpenCodeStarter(Func<string, string?> variable, Func<strin
     }
 }
 
-/// <summary>Termilly's part of OpenCode's config: its MCP server, started as Claude Code's is (termilly mcp).</summary>
+/// <summary>
+/// Termilly's part of OpenCode's config: its MCP server, started as Claude Code's is (termilly mcp), and the model and
+/// read-only its terminal asks for (a team member's, a worker's), which its command can't say.
+/// </summary>
 internal static class OpenCodeConfig
 {
     /// <summary>The server's name, which OpenCode puts before its tools' names (termilly.list_terminals).</summary>
     internal const string Server = "termilly";
     private const string McpCommand = "mcp";
+    /// <summary>OpenCode's own agent that only reads and plans.</summary>
+    private const string PlanAgent = "plan";
 
     private static class Keys
     {
@@ -127,14 +132,28 @@ internal static class OpenCodeConfig
         public const string Local = "local";
         public const string Command = "command";
         public const string Enabled = "enabled";
+        public const string Model = "model";
+        public const string DefaultAgent = "default_agent";
     }
 
-    /// <summary>The config with Termilly's MCP server, the helper at <paramref name="cli"/>.</summary>
-    public static JsonObject WithMcp(string cli) => new()
+    /// <summary>The config with Termilly's MCP server, the helper at <paramref name="cli"/>, and what its terminal asks for.</summary>
+    public static JsonObject For(string cli, string? model, bool readOnly)
     {
-        [Keys.Mcp] = new JsonObject
+        var config = new JsonObject
         {
-            [Server] = new JsonObject { [Keys.Type] = Keys.Local, [Keys.Command] = new JsonArray(cli, McpCommand), [Keys.Enabled] = true },
-        },
-    };
+            [Keys.Mcp] = new JsonObject
+            {
+                [Server] = new JsonObject { [Keys.Type] = Keys.Local, [Keys.Command] = new JsonArray(cli, McpCommand), [Keys.Enabled] = true },
+            },
+        };
+        if (!string.IsNullOrWhiteSpace(model))
+        {
+            config[Keys.Model] = model;
+        }
+        if (readOnly)
+        {
+            config[Keys.DefaultAgent] = PlanAgent;
+        }
+        return config;
+    }
 }

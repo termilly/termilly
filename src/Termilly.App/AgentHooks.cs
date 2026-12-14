@@ -419,12 +419,13 @@ internal sealed class AgentHooks : IDisposable
     }
 
     /// <summary>
-    /// What a hook event is answered. Claude Code's permission request from a terminal that allows everything is answered
-    /// allow (once the window knows the terminal); Codex's approvals are answered elsewhere, and every other event as before.
+    /// What a hook event is answered. A permission request from a terminal that allows everything is answered allow (once
+    /// the window knows the terminal), when its agent's hook can be answered so; Codex's approvals are answered elsewhere,
+    /// and every other event as before.
     /// </summary>
     private HookReply Answer(AgentEvent e)
     {
-        var allow = e.Event == HookEvents.PermissionRequest && e.Agent == AgentKinds.Claude && _allowed?.Allows(e.Pane) == true;
+        var allow = e.Event == HookEvents.PermissionRequest && AgentDefinitions.Named(e.Agent)?.PermissionAllow is not null && _allowed?.Allows(e.Pane) == true;
         var reply = _received(allow ? e with { Allowed = true } : e);
         return allow && reply != HookReply.Unknown ? HookReply.Allow : reply;
     }

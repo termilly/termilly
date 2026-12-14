@@ -56,7 +56,10 @@ test('Copilot and OpenCode are known by their program, and offered only for what
   assert.equal(resumableKind('copilot'), 'copilot');
   assert.equal(agentKind('copilot').resume?.('7d1e2f30'), 'copilot --resume=7d1e2f30');
   assert.deepEqual([agentKind('copilot').name, agentKind('opencode').name], ['GitHub Copilot', 'OpenCode']);
-  assert.deepEqual([...KNOWN_AGENTS], ['claude', 'codex']);
+  // Each starts on a prompt its own way (teamagentwords.js), so To do's Implement offers all four.
+  assert.deepEqual([...KNOWN_AGENTS], ['claude', 'codex', 'copilot', 'opencode']);
+  // Copilot's hooks take an allow; OpenCode's permission prompts can't be answered for it.
+  assert.deepEqual(['claude', 'codex', 'copilot', 'opencode'].map(kind => agentKind(kind).allowsAll), [true, true, true, false]);
 });
 
 // An agent with the basics only: what it lacks is left out, never done as Claude Code does it.

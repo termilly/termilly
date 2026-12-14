@@ -1,12 +1,14 @@
 // @ts-check
 // An agent's command line, for runs with nobody watching (js/schedules.js, js/todorun.js): how it's asked, and what its answer
-// says. Each agent's own part is in its module (claudecli.js, codexcli.js).
+// says. Each agent's own part is in its module (claudecli.js, codexcli.js, copilotcli.js, opencodecli.js).
 
 import { PROFILE_ICON, AGENT_KIND } from './constants.js';
 import { commandLine } from './quoting.js';
 import { sessionId } from './agentrun.js';
 import { claudeCli } from './claudecli.js';
 import { codexCli } from './codexcli.js';
+import { copilotCli } from './copilotcli.js';
+import { openCodeCli } from './opencodecli.js';
 
 /** @typedef {import('./agentrun.js').AgentResult} AgentResult */
 
@@ -19,7 +21,7 @@ const NOTICE_CHARS = 280;
  * The agents that can run with nobody watching (agentkinds.js says so too: unattended).
  * @type {Readonly<Record<string, import('./agentrun.js').UnattendedAgent>>}
  */
-export const UNATTENDED = Object.freeze({ [AGENT_KIND.claude]: claudeCli, [AGENT_KIND.codex]: codexCli });
+export const UNATTENDED = Object.freeze({ [AGENT_KIND.claude]: claudeCli, [AGENT_KIND.codex]: codexCli, [AGENT_KIND.copilot]: copilotCli, [AGENT_KIND.openCode]: openCodeCli });
 
 /**
  * An agent's part, or undefined when it can't run with nobody watching. None named is Claude Code (what was saved before there were others).

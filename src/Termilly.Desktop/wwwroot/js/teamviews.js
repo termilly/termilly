@@ -84,13 +84,15 @@ export const iconHtml = (svg, cls = '') => `<span class="ic${cls ? ` ${cls}` : '
 export const TEAM_AGENT_LOOK = Object.freeze({
   [TEAM_AGENT.claude]: Object.freeze({ name: AGENT_KIND.claudeName, icon: PROFILE_ICON.claude }),
   [TEAM_AGENT.codex]: Object.freeze({ name: AGENT_KIND.codexName, icon: PROFILE_ICON.codex }),
+  [TEAM_AGENT.copilot]: Object.freeze({ name: AGENT_KIND.copilotName, icon: PROFILE_ICON.copilot }),
+  [TEAM_AGENT.openCode]: Object.freeze({ name: AGENT_KIND.openCodeName, icon: PROFILE_ICON.openCode }),
 });
 /** The class every member's agent badge has, beside its size. */
 const AGENT_BADGE_CLASS = 'tm-agent';
 
 /** An agent as its badge, as its terminals show it. @param {string} agent */
 export function agentBadge(agent) {
-  const look = TEAM_AGENT_LOOK[agent === TEAM_AGENT.codex ? TEAM_AGENT.codex : TEAM_AGENT.claude];
+  const look = /** @type {Record<string, { name: string, icon: string }>} */ (TEAM_AGENT_LOOK)[agent] ?? TEAM_AGENT_LOOK[TEAM_AGENT.claude];
   return badgeHtml({ icon: look.icon }, `${BADGE_SIZE.small} ${AGENT_BADGE_CLASS}`, look.name);
 }
 

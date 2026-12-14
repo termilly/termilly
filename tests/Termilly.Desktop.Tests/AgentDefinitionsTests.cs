@@ -154,6 +154,19 @@ public sealed class AgentDefinitionsTests
         Assert.False(starter.Variables(Launch with { UserArguments = [command] }).ContainsKey("OPENCODE_CONFIG_CONTENT"));
     }
 
+    /// <summary>OpenCode's command takes no model or read-only: what Termilly put in the terminal goes to its config.</summary>
+    [Fact]
+    public void An_opencode_session_gets_the_model_and_plan_agent_its_terminal_says()
+    {
+        var values = new Dictionary<string, string> { ["TERMILLY_AGENT_MODEL"] = "opencode/big-pickle", ["TERMILLY_AGENT_READ_ONLY"] = "1" };
+        var config = System.Text.Json.Nodes.JsonNode.Parse(new OpenCodeStarter(values.GetValueOrDefault, _ => null).Variables(Launch)["OPENCODE_CONFIG_CONTENT"])!;
+        Assert.Equal("opencode/big-pickle", (string?)config["model"]);
+        Assert.Equal("plan", (string?)config["default_agent"]);
+        var plain = System.Text.Json.Nodes.JsonNode.Parse(new OpenCodeStarter(_ => null, _ => null).Variables(Launch)["OPENCODE_CONFIG_CONTENT"])!;
+        Assert.Null(plain["model"]);
+        Assert.Null(plain["default_agent"]);
+    }
+
     [Fact]
     public void Opencodes_config_variable_of_the_users_own_stays()
     {
