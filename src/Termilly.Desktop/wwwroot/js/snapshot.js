@@ -12,7 +12,7 @@ import { bufferLines, scrolledBack, prepareStart, isHeld, localFolder } from './
 import { markHibernated } from './hibernate.js';
 import { startResuming, resumeTyped } from './resuming.js';
 import { resumeStep } from './startuplog.js';
-import { resumableKind } from './agentkinds.js';
+import { resumableKind, SESSION_ID } from './agentkinds.js';
 import { AGENT_KIND, SETTING_VALUES, SNAPSHOT_FIELD } from './constants.js';
 import { showClosing, painted } from './closing.js';
 import { resumeCommand, attachFor } from './resume.js';
@@ -22,7 +22,6 @@ import { savedInSnapshot } from './agentoutput.js';
 const { restoreSession } = SETTING_VALUES;
 
 const EVERY = 30000;
-const SESSION_ID = /^[0-9a-f][0-9a-f-]{7,63}$/i;
 
 /**
  * Where a saved terminal was scrolled to: lines back from the end, or null for the bottom (also when the snapshot

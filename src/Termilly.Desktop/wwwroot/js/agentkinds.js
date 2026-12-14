@@ -17,6 +17,7 @@ import { MINUTE_MS } from './util.js';
  * @typedef {object} AgentStatusKind what it tells its terminal of its state (agentstatus.js)
  * @property {boolean} idleEndsTurn whether it says idle when its turn is over, never done
  * @property {boolean} saysExit whether it takes its state back as it exits
+ * @property {boolean} recordsSession whether its record of a session is named by the session's id, which resumes it
  *
  * @typedef {object} AgentLimitsKind its plan's 5-hour and weekly limits
  * @property {string} command its own command that shows them
@@ -57,6 +58,9 @@ import { MINUTE_MS } from './util.js';
  * @property {boolean} panelsUnderRule whether its "/" commands draw a panel without numbers in its input box's place, under
  *   a rule from the screen's left edge (Claude Code's /config, /mcp), which the views open the terminal on (compactdrawer.js)
  */
+
+/** A session id a resume command can carry: Claude Code's and Codex's UUIDs, OpenCode's ses_ ones. */
+export const SESSION_ID = /^[A-Za-z0-9][A-Za-z0-9_-]{7,63}$/;
 
 /** The keys that interrupt an agent where it is, and what they're called. */
 const INTERRUPT = Object.freeze({
@@ -99,11 +103,13 @@ export const AGENTS = Object.freeze({
     // as Codex does, so its input line says it's there.
     resume: session => `copilot --resume=${session}`, exit: '/exit', hookAtStart: false, inputMark: '❯',
     // Its GitHub theme's, on a dark background and on a light one.
-    setsColors: true, fills: [0x141b22, 0xe8e9eb], interrupt: INTERRUPT.ctrlC, status: { idleEndsTurn: false, saysExit: false },
+    setsColors: true, fills: [0x141b22, 0xe8e9eb], interrupt: INTERRUPT.ctrlC, status: { idleEndsTurn: false, saysExit: false, recordsSession: false },
   },
   [AGENT_KIND.openCode]: {
     ...BASICS, name: AGENT_KIND.openCodeName, short: AGENT_KIND.openCodeName, icon: PROFILE_ICON.openCode, program: AGENT_KIND.openCode,
-    interrupt: INTERRUPT.escTwice, status: { idleEndsTurn: true, saysExit: true },
+    // Its record of a busy session is named by the session's id (agentstatus.js), which --session resumes.
+    resume: session => `opencode --session ${session}`, exit: '/exit',
+    interrupt: INTERRUPT.escTwice, status: { idleEndsTurn: true, saysExit: true, recordsSession: true },
   },
 });
 

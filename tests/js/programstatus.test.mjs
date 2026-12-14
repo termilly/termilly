@@ -6,7 +6,7 @@ import './domstub.mjs';
 
 const { readProgramStatus } = await import('../../src/Termilly.Desktop/wwwroot/js/programstatus.js');
 const { programReported, programLeft } = await import('../../src/Termilly.Desktop/wwwroot/js/agentstatus.js');
-const { runsClaude, runningAgent, activityOf, on, EVENTS } = await import('../../src/Termilly.Desktop/wwwroot/js/store.js');
+const { runsClaude, runningAgent, activityOf, on, EVENTS, resumeAgentCommand } = await import('../../src/Termilly.Desktop/wwwroot/js/store.js');
 
 const base64 = (/** @type {string} */ text) => Buffer.from(text).toString('base64');
 const TITLE = `title=${base64('Fix the login page')}`;
@@ -51,6 +51,25 @@ test('OpenCode works, asks, works and is done: it says idle after work, never do
   assert.equal(tab.agentTurns, 1, 'one turn, with the permission in it');
   assert.equal(runningAgent(tab), 'opencode');
   assert.equal(activityOf(tab)?.title, 'OpenCode finished: your turn');
+});
+
+test('OpenCode\'s record of its busy session names it: that session resumes', () => {
+  const tab = terminal();
+  states(tab, OPENCODE_TURN.slice(0, 2));
+  assert.equal(tab.agent.session, undefined, 'no session before its record');
+  states(tab, OPENCODE_TURN.slice(2));
+  assert.equal(tab.agent.session, 'ses_da91c0aefffeiktdkq2EuK5WKh');
+  assert.equal(tab.agent.hadTurn, true);
+  assert.equal(tab.agent.state, 'done', 'a session record changes no state');
+  assert.equal(resumeAgentCommand(tab.agent.session, 'opencode'), 'opencode --session ses_da91c0aefffeiktdkq2EuK5WKh');
+  states(tab, ['state=working:app=copilot', `state=working:${SESSION}:app=copilot`]);
+  assert.equal(tab.agent.session, undefined, 'another agent in the terminal: its session is not OpenCode\'s, and Copilot\'s records name none');
+});
+
+test('a session record with a name no resume command can carry is left out', () => {
+  const tab = terminal();
+  states(tab, ['state=working:app=opencode', 'state=working:id=a.b:app=opencode']);
+  assert.equal(tab.agent.session, undefined);
 });
 
 test('Copilot works, asks, works and is done', () => {

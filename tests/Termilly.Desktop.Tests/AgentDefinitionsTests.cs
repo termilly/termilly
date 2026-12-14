@@ -117,14 +117,50 @@ public sealed class AgentDefinitionsTests
     {
         var asked = "";
         var starter = new OpenCodeStarter(name => name == "XDG_CONFIG_HOME" ? "config" : null, path => { asked = path; return file; });
-        Assert.Empty(starter.Arguments(Launch));
         Assert.Equal(settings, starter.Variables(Launch).GetValueOrDefault("OPENCODE_CLI_CONFIG_CONTENT"));
         Assert.Equal(Path.Combine("config", "opencode", "cli.json"), asked);
     }
 
     [Fact]
     public void OpenCode_settings_the_user_gives_in_the_variable_stay() =>
-        Assert.Empty(new OpenCodeStarter(name => name == "OPENCODE_CLI_CONFIG_CONTENT" ? "{}" : null, _ => null).Variables(Launch));
+        Assert.False(new OpenCodeStarter(name => name == "OPENCODE_CLI_CONFIG_CONTENT" ? "{}" : null, _ => null).Variables(Launch).ContainsKey("OPENCODE_CLI_CONFIG_CONTENT"));
+
+    /// <summary>An OpenCode session runs on a server of its own, which reads Termilly's MCP server from the config variable.</summary>
+    [Theory]
+    [InlineData("")]
+    [InlineData("--continue")]
+    [InlineData("run|Fix it")]
+    [InlineData("mini")]
+    [InlineData(@"C:\work")]
+    public void An_opencode_session_gets_termillys_mcp_server(string words)
+    {
+        var starter = new OpenCodeStarter(_ => null, _ => null);
+        var launch = Launch with { UserArguments = words.Split('|', StringSplitOptions.RemoveEmptyEntries) };
+        Assert.Equal(["--standalone"], starter.Arguments(launch));
+        var config = System.Text.Json.Nodes.JsonNode.Parse(starter.Variables(launch)["OPENCODE_CONFIG_CONTENT"])!;
+        Assert.Equal("cli", (string?)config["mcp"]!["termilly"]!["command"]![0]);
+        Assert.Equal("mcp", (string?)config["mcp"]!["termilly"]!["command"]![1]);
+        Assert.Equal("local", (string?)config["mcp"]!["termilly"]!["type"]);
+    }
+
+    [Theory]
+    [InlineData("models")]
+    [InlineData("auth")]
+    [InlineData("upgrade")]
+    public void Opencodes_other_commands_get_no_server(string command)
+    {
+        var starter = new OpenCodeStarter(_ => null, _ => null);
+        Assert.Empty(starter.Arguments(Launch with { UserArguments = [command] }));
+        Assert.False(starter.Variables(Launch with { UserArguments = [command] }).ContainsKey("OPENCODE_CONFIG_CONTENT"));
+    }
+
+    [Fact]
+    public void Opencodes_config_variable_of_the_users_own_stays()
+    {
+        var starter = new OpenCodeStarter(name => name == "OPENCODE_CONFIG_CONTENT" ? "{}" : null, _ => null);
+        Assert.Empty(starter.Arguments(Launch));
+        Assert.False(starter.Variables(Launch).ContainsKey("OPENCODE_CONFIG_CONTENT"));
+    }
 
     /// <summary>An agent's shim is the helper under its name: each build and the Linux package must have it.</summary>
     [Theory]
