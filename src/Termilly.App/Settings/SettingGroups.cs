@@ -529,6 +529,10 @@ internal sealed record AgentSettings
     public bool ClaudeUsage { get; init; } = true;
     /// <summary>A Codex terminal's status bar shows its session (read from Codex's rollout files).</summary>
     public bool CodexUsage { get; init; } = true;
+    /// <summary>A GitHub Copilot terminal's status bar shows its session (read from Copilot's session events).</summary>
+    public bool CopilotUsage { get; init; } = true;
+    /// <summary>An OpenCode terminal's status bar shows its session (OpenCode's own export of it).</summary>
+    public bool OpenCodeUsage { get; init; } = true;
     /// <summary>The plan's 5-hour and weekly limits, Claude's and Codex's.</summary>
     public bool ClaudeLimits { get; init; } = true;
     /// <summary>

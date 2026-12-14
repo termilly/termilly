@@ -35,6 +35,8 @@ const WEEK = 'terminal.statusWeek';
 const statusBarRows = () => row('Status bar', 'Under a terminal, for what is its own. The window’s is in Appearance › Layout.', toggle(STATUS_BAR), { keywords: 'status bar footer branch model context' })
   + row('Claude Code session', 'Model, context and tokens. Click the model to change it.', toggle('agents.claudeUsage'), { keywords: 'claude usage model context tokens' })
   + row('Codex session', 'Model, context and tokens, from Codex’s session files.', toggle('agents.codexUsage'), { keywords: 'codex usage model context tokens openai' })
+  + row('Copilot session', 'Model, context and tokens, from Copilot’s session files.', toggle('agents.copilotUsage'), { keywords: 'copilot github usage model context tokens' })
+  + row('OpenCode session', 'Model and tokens, from OpenCode’s own export.', toggle('agents.openCodeUsage'), { keywords: 'opencode usage model tokens' })
   + row('Context', 'How full the agent’s context is.', toggle('terminal.statusContext'), { keywords: 'status bar context tokens', needs: STATUS_BAR })
   + row('5-hour usage', 'How much of your plan’s 5-hour limit is used.', toggle(FIVE_HOUR), { keywords: 'plan limit usage 5-hour session daily' })
   + row('Weekly usage', 'How much of your plan’s weekly limit is used.', toggle(WEEK), { keywords: 'plan limit usage weekly week' })

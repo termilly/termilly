@@ -176,26 +176,12 @@ internal sealed class CodexRollout(string path, string session, Action<PlanLimit
         {
             return false;
         }
-        try
+        return EventLine.Read(line, Fields.Payload, (type, payload, at) => type switch
         {
-            using var doc = JsonDocument.Parse(line.ToArray());
-            var root = doc.RootElement;
-            if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty(Fields.Payload, out var payload) || payload.ValueKind != JsonValueKind.Object)
-            {
-                return false;
-            }
-            var at = Json.Str(root, Fields.Timestamp) is { } stamp && DateTimeOffset.TryParse(stamp, out var when) ? when : (DateTimeOffset?)null;
-            return Json.Str(root, Fields.Type) switch
-            {
-                SessionMeta => Meta(payload, at),
-                TurnContext => Turn(payload),
-                _ => Json.Str(payload, Fields.Type) == TokenCount && Count(payload, at),
-            };
-        }
-        catch (JsonException)
-        {
-            return false; // a line still being written, or not JSON
-        }
+            SessionMeta => Meta(payload, at),
+            TurnContext => Turn(payload),
+            _ => Json.Str(payload, Fields.Type) == TokenCount && Count(payload, at),
+        });
     }
 
     private bool Meta(JsonElement payload, DateTimeOffset? at)
@@ -267,7 +253,6 @@ internal sealed class CodexRollout(string path, string session, Action<PlanLimit
     /// <summary>The rollout fields read.</summary>
     private static class Fields
     {
-        public const string Timestamp = "timestamp";
         public const string Type = "type";
         public const string Payload = "payload";
         public const string Cwd = "cwd";
@@ -287,6 +272,36 @@ internal sealed class CodexRollout(string path, string session, Action<PlanLimit
         public const string UsedPercent = "used_percent";
         public const string WindowMinutes = "window_minutes";
         public const string ResetsAt = "resets_at";
+    }
+}
+
+/// <summary>
+/// One line of an agent's session events (Codex's rollouts, Copilot's events): an object with its type, its time and a
+/// body. A line still being written, or not JSON, says nothing.
+/// </summary>
+internal static class EventLine
+{
+    private const string Type = "type";
+    private const string Timestamp = "timestamp";
+
+    /// <summary>Hands <paramref name="handle"/> the line's type, its <paramref name="body"/> object and its time.</summary>
+    public static bool Read(ReadOnlySpan<byte> line, string body, Func<string?, JsonElement, DateTimeOffset?, bool> handle)
+    {
+        try
+        {
+            using var doc = JsonDocument.Parse(line.ToArray());
+            var root = doc.RootElement;
+            if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty(body, out var element) || element.ValueKind != JsonValueKind.Object)
+            {
+                return false;
+            }
+            var at = Json.Str(root, Timestamp) is { } stamp && DateTimeOffset.TryParse(stamp, out var when) ? when : (DateTimeOffset?)null;
+            return handle(Json.Str(root, Type), element, at);
+        }
+        catch (JsonException)
+        {
+            return false;
+        }
     }
 }
 

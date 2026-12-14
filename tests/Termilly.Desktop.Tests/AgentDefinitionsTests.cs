@@ -214,10 +214,12 @@ public sealed class AgentDefinitionsTests
     [Fact]
     public void Every_agents_sessions_are_read_once()
     {
-        var readers = AgentSessionReaders.ForThisUser(new ClaudeTaskOutput());
+        var readers = AgentSessionReaders.ForThisUser(new ClaudeTaskOutput(), new Services.ProcessRunner(), new Services.InstalledAgents());
         Assert.Equal(readers.All.Count, readers.All.DistinctBy(a => a.Agent.Id).Count());
         Assert.NotNull(readers.Of("claude")?.Compact);
         Assert.NotNull(readers.Of("codex")?.Compact);
+        // Every agent's status bar has its session: Copilot's from its events, OpenCode's from its export.
+        Assert.All(["claude", "codex", "copilot", "opencode"], id => Assert.NotNull(readers.Of(id)?.Usage));
         Assert.Null(readers.Of("something"));
     }
 }

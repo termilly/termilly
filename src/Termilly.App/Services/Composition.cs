@@ -100,7 +100,8 @@ internal static class Composition
         // Each agent's sessions: the compact view, token use, and its background commands, whose processes Stop ends.
         .AddSingleton(TimeProvider.System)
         .AddSingleton(_ => new ClaudeTaskOutput())
-        .AddSingleton(p => AgentSessionReaders.ForThisUser(p.GetRequiredService<ClaudeTaskOutput>()))
+        .AddSingleton(p => AgentSessionReaders.ForThisUser(
+            p.GetRequiredService<ClaudeTaskOutput>(), p.GetRequiredService<IProcessRunner>(), p.GetRequiredService<IInstalledAgents>()))
         .AddSingleton<ITaskProcesses, TaskProcesses>()
         .AddSingleton<ISavedTasks, SavedTasksFile>()
         .AddHandler<BackgroundTasks>()
@@ -127,6 +128,7 @@ internal static class Composition
         .AddHandler<SecurityHandler>()
         .AddHandler<RemoteHandler>()
         .AddHandler<CodexModelsHandler>()
+        .AddHandler<CopilotModelsHandler>()
         .AddHandler<AllowEverythingHandler>()
         .AddHandler<RepoSnippetsHandler>()
         .AddSingleton<IPlanRefresh, ClaudePlanRefresh>()

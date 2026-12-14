@@ -2,7 +2,7 @@
 // Termilly's pseudo console, recorded against a stand-in model, and what a terminal makes of them.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import './domstub.mjs';
+import { sentToHost } from './domstub.mjs';
 
 const { readProgramStatus } = await import('../../src/Termilly.Desktop/wwwroot/js/programstatus.js');
 const { programReported, programLeft } = await import('../../src/Termilly.Desktop/wwwroot/js/agentstatus.js');
@@ -54,6 +54,7 @@ test('OpenCode works, asks, works and is done: it says idle after work, never do
 });
 
 test('OpenCode\'s record of its busy session names it: that session resumes', () => {
+  sentToHost.length = 0;
   const tab = terminal();
   states(tab, OPENCODE_TURN.slice(0, 2));
   assert.equal(tab.agent.session, undefined, 'no session before its record');
@@ -62,6 +63,12 @@ test('OpenCode\'s record of its busy session names it: that session resumes', ()
   assert.equal(tab.agent.hadTurn, true);
   assert.equal(tab.agent.state, 'done', 'a session record changes no state');
   assert.equal(resumeAgentCommand(tab.agent.session, 'opencode'), 'opencode --session ses_da91c0aefffeiktdkq2EuK5WKh');
+  // The host is told once, to follow its token use (the status bar), and again when it leaves.
+  const told = () => sentToHost.filter(m => m.type === 'agent:session' && m.id === tab.id).map(m => m.session);
+  assert.deepEqual(told(), ['ses_da91c0aefffeiktdkq2EuK5WKh']);
+  programLeft(tab);
+  assert.deepEqual(told(), ['ses_da91c0aefffeiktdkq2EuK5WKh', null]);
+  states(tab, OPENCODE_TURN);
   states(tab, ['state=working:app=copilot', `state=working:${SESSION}:app=copilot`]);
   assert.equal(tab.agent.session, undefined, 'another agent in the terminal: its session is not OpenCode\'s, and Copilot\'s records name none');
 });

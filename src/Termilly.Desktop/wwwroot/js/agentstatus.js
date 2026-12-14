@@ -9,6 +9,8 @@ import { recordReport } from './agentturns.js';
 import { askedSince } from './inboxanswered.js';
 import { PROGRAM_STATE, readProgramStatus } from './programstatus.js';
 import { agentChanged, emit, EVENTS, runsClaude } from './store.js';
+import { send } from './host.js';
+import { PAGE } from './protocol.js';
 
 /** @type {Readonly<Record<string, string>>} */
 const STATE_OF = Object.freeze({
@@ -76,6 +78,10 @@ export function programReported(tab, data) {
   agentChanged(tab);
 }
 
+/** The session the host was last told of, for each terminal whose agent names its session in its records. */
+/** @type {WeakMap<Tab, string>} */
+const hostTold = new WeakMap();
+
 /**
  * A session's own record named it: the terminal's agent works in that session, which has had a turn (it was busy). Only
  * an agent whose records are named so, and only the one that speaks for this terminal.
@@ -92,6 +98,12 @@ function sessionRecorded(tab, status) {
     tab.agent = { ...agent, session: id, hadTurn: true };
     agentChanged(tab);
   }
+  // The host follows its token use, as it does a hook's session's (the status bar): told once for each session, also
+  // for one the terminal knew already (resumed at a start).
+  if (hostTold.get(tab) !== id) {
+    hostTold.set(tab, id);
+    send(PAGE.agentSession, { id: tab.id, agent: status.app, session: id });
+  }
   if (status.title && kind.untitled && !kind.untitled.test(status.title)) agentNamedTask(tab, status.title);
 }
 
@@ -100,7 +112,12 @@ function sessionRecorded(tab, status) {
  * @param {Tab} tab
  */
 export function programLeft(tab) {
-  if (speaksForItself(tab)) agentLeft(tab);
+  if (!speaksForItself(tab)) return;
+  const agent = tab.agent;
+  // The host stops following the session it was told of.
+  if (hostTold.has(tab) && agent?.kind) send(PAGE.agentSession, { id: tab.id, agent: agent.kind, session: null });
+  hostTold.delete(tab);
+  agentLeft(tab);
 }
 
 /**

@@ -37,8 +37,8 @@ internal sealed class AgentSessionReaders(IReadOnlyList<AgentSessions> all)
     /// <summary>The agent's, by its id (AgentKinds); null for one whose sessions aren't read.</summary>
     public AgentSessions? Of(string agent) => All.FirstOrDefault(a => a.Agent.Id == agent);
 
-    /// <summary>The app's own: Claude Code's transcripts and task files, Codex's rollouts.</summary>
-    public static AgentSessionReaders ForThisUser(ClaudeTaskOutput claudeTasks) => new(
+    /// <summary>The app's own: Claude Code's transcripts and task files, Codex's rollouts, Copilot's events, OpenCode's exports.</summary>
+    public static AgentSessionReaders ForThisUser(ClaudeTaskOutput claudeTasks, IProcessRunner runner, IInstalledAgents installed) => new(
     [
         new AgentSessions(AgentDefinitions.Claude)
         {
@@ -53,6 +53,15 @@ internal sealed class AgentSessionReaders(IReadOnlyList<AgentSessions> all)
             Tasks = new CodexTaskOutput(),
             Usage = new AgentUsage(s => s.CodexUsage, limits => CodexFiles.Source(CodexFiles.SessionsDirectory(), limits),
                 (page, limits) => page.Post(new ToPage.CodexLimitsReport(limits.FiveHour, limits.SevenDay))),
+        },
+        new AgentSessions(AgentDefinitions.Copilot)
+        {
+            Usage = new AgentUsage(s => s.CopilotUsage, _ => CopilotFiles.Source(CopilotFiles.SessionsDirectory())),
+        },
+        new AgentSessions(AgentDefinitions.OpenCode)
+        {
+            Usage = new AgentUsage(s => s.OpenCodeUsage,
+                _ => OpenCodeFiles.Source(OpenCodeFiles.DatabasePath(), runner, () => installed.Find(AgentKinds.OpenCode))),
         },
     ]);
 }

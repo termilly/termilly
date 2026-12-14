@@ -8,6 +8,7 @@ export const PAGE = Object.freeze({
   actionDefaults: 'action:defaults',
   actionRun: 'action:run',
   agentAllowEverything: 'agent:allowEverything',
+  agentSession: 'agent:session',
   agentTaskOutputEarlier: 'agent:taskOutputEarlier',
   agentTaskOutputLatest: 'agent:taskOutputLatest',
   agentTaskOutputWatch: 'agent:taskOutputWatch',
@@ -35,6 +36,7 @@ export const PAGE = Object.freeze({
   codexModels: 'codex:models',
   compactFiles: 'compact:files',
   compactWatch: 'compact:watch',
+  copilotModels: 'copilot:models',
   dataDirOpen: 'dataDir:open',
   deviceAsk: 'device:ask',
   dialogPickFiles: 'dialog:pickFiles',
@@ -289,6 +291,7 @@ export const HOST = Object.freeze({
   codexModels: 'codex:models',
   compactFilesFound: 'compact:filesFound',
   compactLines: 'compact:lines',
+  copilotModels: 'copilot:models',
   deviceKind: 'device:kind',
   earlierFound: 'earlier:found',
   earlierTail: 'earlier:tail',
@@ -449,6 +452,7 @@ export const HOST = Object.freeze({
 /** @typedef {{  }} Page_actionDefaults */
 /** @typedef {{ id?: string|null, selection?: string|null, folder?: string|null, port?: number|null, image?: string|null }} Page_actionRun */
 /** @typedef {{ id?: string, on?: boolean }} Page_agentAllowEverything */
+/** @typedef {{ id?: string, agent?: string, session?: string|null }} Page_agentSession */
 /** @typedef {{ path?: string|null, before?: number }} Page_agentTaskOutputEarlier */
 /** @typedef {{ path?: string|null }} Page_agentTaskOutputLatest */
 /** @typedef {{ paths?: Array<string>|null }} Page_agentTaskOutputWatch */
@@ -476,6 +480,7 @@ export const HOST = Object.freeze({
 /** @typedef {{  }} Page_codexModels */
 /** @typedef {{ requestId?: string|null, dir?: string|null, text?: string|null, id?: string|null }} Page_compactFiles */
 /** @typedef {{ id?: string, session?: string|null, agent?: string|null }} Page_compactWatch */
+/** @typedef {{  }} Page_copilotModels */
 /** @typedef {{  }} Page_dataDirOpen */
 /** @typedef {{  }} Page_deviceAsk */
 /** @typedef {{ requestId?: string|null, initial?: string|null, window?: string|null }} Page_dialogPickFiles */
@@ -729,6 +734,7 @@ export const HOST = Object.freeze({
 /** @typedef {{ models: Array<any>, default: string|null, effort: string|null }} Host_codexModels */
 /** @typedef {{ requestId: string|null, paths: Array<string> }} Host_compactFilesFound */
 /** @typedef {{ id: string, session: string, lines: Array<CompactLine>, reset: boolean }} Host_compactLines */
+/** @typedef {{ models: Array<string> }} Host_copilotModels */
 /** @typedef {{ kind: string }} Host_deviceKind */
 /** @typedef {{ requestId: string|null, hits: Array<any> }} Host_earlierFound */
 /** @typedef {{ requestId: string|null, lines: Array<string> }} Host_earlierTail */
@@ -899,6 +905,7 @@ export const HOST = Object.freeze({
  *   'action:defaults': Page_actionDefaults,
  *   'action:run': Page_actionRun,
  *   'agent:allowEverything': Page_agentAllowEverything,
+ *   'agent:session': Page_agentSession,
  *   'agent:taskOutputEarlier': Page_agentTaskOutputEarlier,
  *   'agent:taskOutputLatest': Page_agentTaskOutputLatest,
  *   'agent:taskOutputWatch': Page_agentTaskOutputWatch,
@@ -926,6 +933,7 @@ export const HOST = Object.freeze({
  *   'codex:models': Page_codexModels,
  *   'compact:files': Page_compactFiles,
  *   'compact:watch': Page_compactWatch,
+ *   'copilot:models': Page_copilotModels,
  *   'dataDir:open': Page_dataDirOpen,
  *   'device:ask': Page_deviceAsk,
  *   'dialog:pickFiles': Page_dialogPickFiles,
@@ -1180,6 +1188,7 @@ export const HOST = Object.freeze({
  *   'codex:models': Host_codexModels,
  *   'compact:filesFound': Host_compactFilesFound,
  *   'compact:lines': Host_compactLines,
+ *   'copilot:models': Host_copilotModels,
  *   'device:kind': Host_deviceKind,
  *   'earlier:found': Host_earlierFound,
  *   'earlier:tail': Host_earlierTail,

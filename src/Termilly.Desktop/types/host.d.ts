@@ -309,6 +309,10 @@ interface AgentSettings {
   claudeUsage: boolean;
   /** A Codex terminal's status bar shows its session (read from Codex's rollout files). */
   codexUsage: boolean;
+  /** A GitHub Copilot terminal's status bar shows its session (read from Copilot's session events). */
+  copilotUsage: boolean;
+  /** An OpenCode terminal's status bar shows its session (OpenCode's own export of it). */
+  openCodeUsage: boolean;
   /** The plan's 5-hour and weekly limits, Claude's and Codex's. */
   claudeLimits: boolean;
   /** The limits asked for while Termilly is in front, so they're always there: Codex's for free, Claude's with a tiny Haiku prompt at most every 15 minutes (Features/PlanRefresh.cs). */
