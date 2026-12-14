@@ -26,7 +26,7 @@ const COVERS = /^\/\/ Covers:(.*)$/m;
  * What the end-to-end tests run on: a change to any of it can break any of them. The harness, the scripts that pick and
  * run the tests, the page's packages, and what builds the app from outside src/ (the page bundle, MSBuild's shared files).
  */
-const RUNS_ALL = [/^tests\/e2e\/(?!.*\.e2e\.mjs$)/, /^scripts\/e2e-/, /^scripts\/(bundle\.mjs|BundlePage\.targets)$/,
+const RUNS_ALL = [/^tests\/e2e\/(?!.*\.e2e\.mjs$)/, /^scripts\/e2e-/, /^scripts\/(bundle\.mjs|BundlePage\.targets|ensure-esbuild\.mjs)$/,
   /^package(-lock)?\.json$/, /^Directory\.[^/]+\.(props|targets)$/, /^global\.json$/, /^[^/]+\.slnx?$/, /^nuget\.config$/i];
 /** The app: what tests can cover. */
 const APP = /^src\//;
