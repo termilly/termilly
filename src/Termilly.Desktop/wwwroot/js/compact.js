@@ -29,6 +29,7 @@ import { agentInput, fontStack, isTerminalReply } from './terminals.js';
 import { agentFolder, spacedNames } from './compactdrop.js';
 import { beforeEnter } from './api.js';
 import { showsInput, cursorRow } from './together.js';
+import { replyCopyText } from './replytables.js';
 import { linesHtml, OPEN_TERMINAL, GOTO, CHANGES_BUTTON, COPY_REPLY, showsAgentChanges } from './compactlines.js';
 import { picturesOf, takenWords, sendParts } from './pictureline.js';
 import { wirePictures, showPictures, shownPictures, removingPicture } from './compactpictures.js';
@@ -1149,7 +1150,7 @@ function copyReply(tab, target) {
   if (!button) return false;
   const reply = compactOf(tab).lines.find(line => line.kind === COMPACT_KIND.reply && line.key === button.dataset.reply);
   if (reply) {
-    copyOut(reply.text, REPLY_SOURCE);
+    copyOut(replyCopyText(reply.text), REPLY_SOURCE);
     showToast({ text: COPIED }, target.ownerDocument);
   }
   return true;

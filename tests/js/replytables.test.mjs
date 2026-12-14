@@ -91,3 +91,13 @@ test('three backticks inside a fence of four are its text: a table there stays a
 test('a line of one bar has one empty cell, one of two bars too', () => {
   assert.deepEqual(tableAt(['| a |', '|---|', '|', '||'], 0).rows.map(r => r.map(c => c.text)), [[''], ['']]);
 });
+
+test('a reply copied whole has its tables as Copy as text writes them, the rest as written', async () => {
+  const { replyCopyText } = await import('../../src/Termilly.Desktop/wwwroot/js/replytables.js');
+  const { tableText } = await import('../../src/Termilly.Desktop/wwwroot/js/tabletext.js');
+  const lines = TABLE.split('\n');
+  const fenced = '```\n' + TABLE + '\n```';
+  assert.equal(replyCopyText(`Measured:\n\n${TABLE}\n\nDone.\n${fenced}`),
+    `Measured:\n\n${tableText(tableAt(lines, 0))}\n\nDone.\n${fenced}`);
+  assert.equal(replyCopyText('No table | here.'), 'No table | here.');
+});
