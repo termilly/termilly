@@ -48,7 +48,7 @@ interface TerminalSettings {
   lineHeight: number;
   scrollback: number;
   textSmoothing: string;
-  /** How bright its text is (). */
+  /** How bright its text is: steps dimmer or brighter than the theme's own colour, 0 for that colour. */
   textBrightness: number;
   /** Terminals drawn on the GPU (xterm's WebGL add-on, js/gpu.js): smoother scrolling; text is greyscale-smoothed then. */
   gpuRendering: boolean;
@@ -150,7 +150,7 @@ interface InterfaceSettings {
   runAsX11: boolean;
   /** The whole app's size, in percent (Ctrl+Shift+= and -): its text, icons and terminals together, in every window. */
   zoom: number;
-  /** How bright its text is (). */
+  /** How bright its text is: steps dimmer or brighter than the theme's own colour, 0 for that colour. */
   textBrightness: number;
   /** Termilly's shortcuts with keys of the user's own (js/keymap.js, Settings › Keyboard): a shortcut's id to its keys ("Ctrl+Shift+T"), "" for none. One not here has its default. */
   shortcuts: Record<string, string> | null;
@@ -340,7 +340,7 @@ interface AgentSettings {
   font: string | null;
   /** The Chat view's text size in pixels; null: the terminals'. */
   fontSize: number | null;
-  /** How bright its text is (). */
+  /** How bright its text is: steps dimmer or brighter than the theme's own colour, 0 for that colour. */
   textBrightness: number;
 }
 

@@ -55,7 +55,7 @@ export function applySettings() {
     if (current.vars[name]) root.style.setProperty(name, current.vars[name]);
     else root.style.removeProperty(name);
   }
-  applyTextBrightness(root, current.vars, { app: state.settings.interface.textBrightness ?? 0, agents: state.settings.agents.textBrightness ?? 0, light: current.base === theme.light });
+  applyTextBrightness(root, { app: state.settings.interface.textBrightness ?? 0, agents: state.settings.agents.textBrightness ?? 0, light: current.base === theme.light });
   // The host colours its window and start-up loader with these before the page draws (saved with the settings).
   const windowColors = { ...current.window, light: current.base === theme.light, id: current.id };
   if (JSON.stringify(state.settings.uiState.windowColors) !== JSON.stringify(windowColors)) {

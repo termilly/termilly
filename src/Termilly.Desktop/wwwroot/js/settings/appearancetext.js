@@ -10,6 +10,7 @@ import { setSetting, updateSettings } from '../preferences.js';
 import { zoomStepsHtml, zoomOf } from '../zoomrules.js';
 import { syncZoomSteps } from '../zoomsteps.js';
 import { allowedBrightness, brightnessText, textVariables } from '../textbrightness.js';
+import { terminalSampleColours } from '../terminals.js';
 import { row, seg, toggle, group } from './controls.js';
 import { cursorChoice, lineHeightChoice } from './appearancepictures.js';
 import { SECTION, body, layer } from './page.js';
@@ -86,6 +87,7 @@ const textSize = (px, titles) => ({ value: px, step: FONT_STEP, text: `${px}px`,
  * @property {() => Size} [size] none for the app's: Zoom is its size
  * @property {(value: number) => void} [setSize]
  * @property {string} brightness the setting of its text's brightness
+ * @property {(level: number) => [string, string][]} [colours] the sample's text colours at a level; else the app's
  */
 /** @type {Record<string, FontTarget>} */
 const FONT_TARGETS = {
@@ -95,6 +97,7 @@ const FONT_TARGETS = {
     size: () => textSize(state.settings.terminal.fontSize, TEXT_SIZE_TITLES),
     setSize: value => updateSettings(GROUPS.terminal, { fontSize: value }),
     brightness: 'terminal.textBrightness',
+    colours: terminalSampleColours,
   },
   [AGENT_FONT]: {
     label: 'Agents', icon: ICONS.agentFont, fonts: () => uiFonts, fallback: 'monospace',
@@ -161,7 +164,7 @@ function renderFontLists(root) {
  */
 function showFontTarget(key) {
   fontTarget = key;
-  syncFonts(body); // the size beside it is the one of what it picks now
+  syncFonts(body); // the card's size and brightness are now the ones of what it picks
   const picker = /** @type {HTMLElement | null} */ (body.querySelector(FONT_PICKER));
   if (!picker) return;
   picker.dataset.fontSetting = key;
@@ -219,7 +222,8 @@ function showPickedFont(root) {
   sample.innerHTML = target.sample;
   sample.style.fontFamily = fontCss(target, font);
   sample.style.fontSize = size ? `${size.value}px` : '';
-  for (const [name, value] of textVariables(brightness, currentTheme().base === THEME_BASE.light)) sample.style.setProperty(name, value);
+  const colours = target.colours ?? (level => textVariables(level, currentTheme().base === THEME_BASE.light));
+  for (const [name, value] of colours(brightness)) sample.style.setProperty(name, value);
   find(root, '#font-change').textContent = fontListOpen ? LIST_BUTTON.shut : LIST_BUTTON.open;
 }
 

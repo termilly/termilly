@@ -29,7 +29,7 @@ internal sealed record TerminalSettings
     public double LineHeight { get; init; } = DefaultLineHeight;
     public int Scrollback { get; init; } = DefaultScrollback;
     public string TextSmoothing { get; init; } = SettingValues.TextSmoothing.Default;
-    /// <summary>How bright its text is (<see cref="SettingValues.TextBrightness"/>).</summary>
+    /// <summary>How bright its text is: steps dimmer or brighter than the theme's own colour, 0 for that colour.</summary>
     public int TextBrightness { get; init; } = SettingValues.TextBrightness.Default;
     /// <summary>Terminals drawn on the GPU (xterm's WebGL add-on, js/gpu.js): smoother scrolling; text is greyscale-smoothed then.</summary>
     public bool GpuRendering { get; init; } = true;
@@ -176,7 +176,7 @@ internal sealed record InterfaceSettings
     /// The whole app's size, in percent (Ctrl+Shift+= and -): its text, icons and terminals together, in every window.
     /// </summary>
     public int Zoom { get; init; } = DefaultZoom;
-    /// <summary>How bright its text is (<see cref="SettingValues.TextBrightness"/>).</summary>
+    /// <summary>How bright its text is: steps dimmer or brighter than the theme's own colour, 0 for that colour.</summary>
     public int TextBrightness { get; init; } = SettingValues.TextBrightness.Default;
 
     public const int DefaultZoom = 100;
@@ -573,7 +573,7 @@ internal sealed record AgentSettings
     public string? Font { get; init; }
     /// <summary>The Chat view's text size in pixels; null: the terminals'.</summary>
     public double? FontSize { get; init; }
-    /// <summary>How bright its text is (<see cref="SettingValues.TextBrightness"/>).</summary>
+    /// <summary>How bright its text is: steps dimmer or brighter than the theme's own colour, 0 for that colour.</summary>
     public int TextBrightness { get; init; } = SettingValues.TextBrightness.Default;
 
     /// <summary>Views there were before the Custom one, which shows what they did: a line per step, or only what's said.</summary>

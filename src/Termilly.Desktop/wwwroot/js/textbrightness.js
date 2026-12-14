@@ -4,28 +4,29 @@
 // dark theme and black on a light one (brighter), so brighter always stands out more.
 
 import { SETTING_VALUES } from './constants.js';
-import { blend } from './colour.js';
+import { blendAny, solidOf } from './colour.js';
 
 export const BRIGHTNESS = SETTING_VALUES.textBrightness;
-/** How far one step moves a colour, in percent. */
 const SHARE_PER_STEP = 15;
 const PERCENT = 100;
-/** Where brighter goes: full white on a dark theme, black on a light one. */
+/** Pure white and black, not the theme's strongest text, so the top step is visibly brighter on every theme. */
 const FULL = Object.freeze({ dark: '#ffffff', light: '#000000' });
-/** The app's text colours (base.css, a theme's vars). The Chat view gets its own copy of each (CHAT_PREFIX). */
-export const TEXT_VARIABLES = Object.freeze(['--text', '--text-strong', '--text-name', '--muted', '--faint']);
-/** The Chat view's copies, which statusbar.css hands to its text while the root has CHAT_OWN: '--text' → '--cv-text'. */
+/** The app's text colours (base.css, a theme's vars), all in THEME_VARIABLES, so a theme change resets them first. */
+export const TEXT_VAR = Object.freeze({ text: '--text', strong: '--text-strong', name: '--text-name', muted: '--muted', faint: '--faint' });
+const TEXT_VARIABLES = Object.values(TEXT_VAR);
+/**
+ * The Chat view's copies ('--text' → '--cv-text'), which statusbar.css hands to its text while the root has CHAT_OWN.
+ * The view dims toward its own background, so it keeps them even at the app's level: else changing the app's level
+ * would change the view's text too.
+ */
 const CHAT_PREFIX = '--cv-';
-/** The root's mark that the Chat view's text is brighter or dimmer than the app's (data-chat-text). */
 const CHAT_OWN = 'chatText';
-/** The theme's own colours, kept on the root as they are before any step: '--text' → '--theme-text'. */
+/** The theme's own colours, before any step ('--text' → '--theme-text'), which a sample in Settings starts from. */
 const THEME_PREFIX = '--theme-';
-/** What the app's text dims toward, and the Chat view's and a sample's (the background they sit on). */
 const DIM_TO = Object.freeze({ app: 'var(--bg)', card: 'var(--surface)' });
-/** The terminal colours that are text: its foreground and the 16 ANSI colours, not its background, cursor or selection. */
+/** Text only: the background, cursor and selection keep the theme's colours. */
 const TERMINAL_TEXT = Object.freeze(['foreground', 'black', 'red', 'green', 'yellow', 'blue', 'magenta', 'cyan', 'white',
   'brightBlack', 'brightRed', 'brightGreen', 'brightYellow', 'brightBlue', 'brightMagenta', 'brightCyan', 'brightWhite']);
-const HEX_COLOUR = /^#[0-9a-f]{6}$/i;
 
 /** @param {number} level */
 export const brightnessText = level => (level === 0 ? 'Normal' : `${level < 0 ? 'Dimmer' : 'Brighter'} ${Math.abs(level)}`);
@@ -54,8 +55,8 @@ export function brightnessCss(base, level, dimTo, fullTo) {
 const terminalCopies = new WeakMap();
 
 /**
- * A terminal theme with its text colours a number of steps dimmer or brighter. The terminals need plain #rrggbb; a
- * colour written another way is left as it is.
+ * A terminal theme with its text colours a number of steps dimmer or brighter. A plugin's colours may be written as
+ * #rgb, rgb() or rgba() too; one written by name is left as it is.
  * @param {Record<string, string>} theme
  * @param {number} level
  * @param {boolean} light
@@ -66,31 +67,26 @@ export function brighterTerminal(theme, level, light) {
   const copies = terminalCopies.get(theme);
   const key = `${level}|${light}`;
   if (!copies.has(key)) {
-    const toward = level < 0 ? theme.background : fullOf(light);
+    const toward = level < 0 ? solidOf(theme.background)?.hex : fullOf(light);
     const share = PERCENT - SHARE_PER_STEP * Math.abs(level);
-    const moved = TERMINAL_TEXT.filter(name => HEX_COLOUR.test(theme[name] ?? '') && HEX_COLOUR.test(toward ?? ''))
-      .map(name => [name, blend(theme[name], toward, share)]);
+    const moved = toward ? TERMINAL_TEXT.map(name => [name, theme[name] && blendAny(theme[name], toward, share)]).filter(([, value]) => value) : [];
     copies.set(key, { ...theme, ...Object.fromEntries(moved) });
   }
   return copies.get(key);
 }
 
 /**
- * Sets the app's text colours and, when the agents' level is another, the Chat view's copies of them on the page's
- * root, from the theme's own (its vars, else base.css's). Detached windows take the root's style from the main window.
- * @param {HTMLElement} root
- * @param {Record<string, string>} themeVars
+ * Sets the app's text colours and the Chat view's copies of them on the page's root, from the theme's own: the caller
+ * has just put the theme's colours back (settings.js), so these never step from an earlier step. Detached windows
+ * take the root's style from the main window.
+ * @param {{ style: Pick<CSSStyleDeclaration, 'setProperty' | 'removeProperty'>, dataset: DOMStringMap }} root
  * @param {{ app: number, agents: number, light: boolean }} levels
  */
-export function applyTextBrightness(root, themeVars, levels) {
-  for (const name of TEXT_VARIABLES) {
-    if (themeVars[name]) root.style.setProperty(name, themeVars[name]);
-    else root.style.removeProperty(name);
-  }
-  const own = getComputedStyle(root);
+export function applyTextBrightness(root, levels) {
+  const own = getComputedStyle(/** @type {Element} */ (/** @type {unknown} */ (root)));
   const bases = TEXT_VARIABLES.map(name => /** @type {const} */ ([name, own.getPropertyValue(name).trim()])).filter(([, base]) => base);
   const full = fullOf(levels.light);
-  const chatOwn = levels.agents !== levels.app;
+  const chatOwn = levels.agents !== 0 || levels.app !== 0;
   for (const [name, base] of bases) {
     root.style.setProperty(THEME_PREFIX + name.slice(2), base);
     if (levels.app) root.style.setProperty(name, brightnessCss(base, levels.app, DIM_TO.app, full));

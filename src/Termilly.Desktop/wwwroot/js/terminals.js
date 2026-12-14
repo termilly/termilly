@@ -22,7 +22,7 @@ import { modal } from './dialogs.js';
 import { escapeHtml } from './ui.js';
 import { pasteNeedsConfirm, confirmProduction } from './environments.js';
 import { currentTheme, themeId, themeById, THEME_BASE } from './themes.js';
-import { brighterTerminal } from './textbrightness.js';
+import { brighterTerminal, TEXT_VAR } from './textbrightness.js';
 import { scrollbarVars } from './scrollvars.js';
 import { clearTerminals } from './backgrounds.js';
 import { updateSettings } from './preferences.js';
@@ -148,6 +148,17 @@ function clearTheme(theme) {
 
 /** The terminal colours with the terminals' text as bright as Settings › Appearance › Text says. */
 const shownTheme = () => brighterTerminal(termTheme(), state.settings.terminal.textBrightness ?? 0, lightTerminal());
+
+/**
+ * The Terminal sample's colours in Settings: the terminal's text and dim text at a level, from its own colours (a
+ * plugin's may be light on a dark app), so the sample moves the way the terminals do.
+ * @param {number} level
+ * @returns {[string, string][]}
+ */
+export const terminalSampleColours = level => {
+  const theme = brighterTerminal(termTheme(), level, lightTerminal());
+  return /** @type {[string, string][]} */ ([[TEXT_VAR.text, theme.foreground], [TEXT_VAR.muted, theme.brightBlack ?? theme.foreground]]).filter(([, value]) => value);
+};
 
 /** Terminal options that come from Settings. */
 const settingsOptions = () => ({

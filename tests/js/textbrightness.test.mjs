@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import './domstub.mjs';
 
 const js = '../../src/Termilly.Desktop/wwwroot/js';
-const { brightnessCss, brighterTerminal, brightnessText, textVariables, BRIGHTNESS } = await import(`${js}/textbrightness.js`);
+const { brightnessCss, brighterTerminal, brightnessText, textVariables, applyTextBrightness, BRIGHTNESS } = await import(`${js}/textbrightness.js`);
 const { default: TEXT } = await import(`${js}/settings/appearancetext.js`);
 const { state } = await import(`${js}/store.js`);
 const { body } = await import(`${js}/settings/page.js`);
@@ -44,11 +44,13 @@ test('a terminal\'s text and its 16 colours move, its background and cursor stay
   assert.equal(brighterTerminal(theme, 1, false), brighter, 'the same theme object, so the terminals aren\'t redrawn for nothing');
 });
 
-test('a colour that isn\'t #rrggbb is left as it is', () => {
-  const theme = { background: '#101010', foreground: 'rgb(200, 200, 200)', red: '#c04040' };
-  const brighter = brighterTerminal(theme, 2, false);
-  assert.equal(brighter.foreground, theme.foreground);
-  assert.notEqual(brighter.red, theme.red);
+test('a plugin\'s colours move whichever way they are written, keeping their see-through part', () => {
+  const theme = { background: 'rgb(16, 16, 16)', foreground: 'rgb(192, 192, 192)', red: '#c44', blue: 'rgba(64, 64, 192, 0.5)', green: 'teal' };
+  const dimmer = brighterTerminal(theme, -1, false);
+  assert.equal(dimmer.foreground, '#a6a6a6');
+  assert.equal(dimmer.red, '#b03c3c'); // #cc4444 toward #101010
+  assert.equal(dimmer.blue, 'rgba(57, 57, 166, 0.5)');
+  assert.equal(dimmer.green, 'teal', 'a colour by name stays as it is');
 });
 
 /** Clicks the element matching one selector on the Text page. */
@@ -87,4 +89,30 @@ test('the sample is drawn as bright as the font the switch is on, from the theme
   sample.style = { setProperty: (name, value) => { set[name] = value; } };
   pickTarget(AGENTS);
   assert.equal(set['--text'], 'color-mix(in oklab, var(--theme-text) 70%, #ffffff)');
+});
+
+/** A root element that keeps what is set on it, with the theme's colours as base.css gives them. */
+function fakeRoot() {
+  const props = new Map();
+  const dataset = /** @type {Record<string, string>} */ ({});
+  globalThis.getComputedStyle = () => ({ getPropertyValue: name => (name.startsWith('--') ? '#808080' : '') });
+  return { props, dataset, style: { setProperty: (n, v) => props.set(n, v), removeProperty: n => props.delete(n) } };
+}
+
+test('the Chat view keeps its own colours whatever the app\'s level, so changing the app leaves it alone', () => {
+  const root = fakeRoot();
+  applyTextBrightness(root, { app: -1, agents: -2, light: false });
+  const before = root.props.get('--cv-text');
+  applyTextBrightness(root, { app: -2, agents: -2, light: false });
+  assert.equal(root.props.get('--cv-text'), before);
+  assert.equal(root.dataset.chatText, '');
+  applyTextBrightness(root, { app: 0, agents: 0, light: false });
+  assert.equal(root.dataset.chatText, undefined, 'all at Normal: nothing of its own');
+});
+
+test('the Terminal sample is drawn in the terminal\'s own colours at its level', async () => {
+  const { terminalSampleColours } = await import(`${js}/terminals.js`);
+  const colours = Object.fromEntries(terminalSampleColours(0));
+  assert.ok(colours['--text'] && colours['--muted'], JSON.stringify(colours));
+  assert.notEqual(Object.fromEntries(terminalSampleColours(3))['--text'], colours['--text']);
 });
