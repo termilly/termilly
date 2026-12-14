@@ -136,6 +136,7 @@ internal static class Composition
         .AddHandler<PlanRefreshHandler>()
         .AddHandler<ChangesHandler>()
         .AddHandler<PromptsHandler>()
+        .AddSingleton<ICopilotAccount, CopilotAccount>()
         .AddSingleton<ITaskNamer, AgentTaskNamer>()
         .AddHandler<TaskNamesHandler>()
         .AddHandler<CompactFeed>()

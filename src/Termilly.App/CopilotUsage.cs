@@ -17,10 +17,26 @@ internal static partial class CopilotFiles
     private const string ModelsField = "availableModels";
     private const string Data = "data";
 
-    public static string Home() =>
-        Environment.GetEnvironmentVariable(HomeVariable) is { } set && !string.IsNullOrWhiteSpace(set)
+    /// <summary>The file of model providers the user added in Copilot's /model, in its home.</summary>
+    public const string ProvidersFile = "providers.json";
+
+    /// <summary>Variables that send Copilot's prompts to a provider of the user's own (BYOK), or to none (offline).</summary>
+    private static readonly string[] OwnProviderVariables = ["COPILOT_PROVIDER_BASE_URL", "COPILOT_PROVIDERS_CONFIG", "COPILOT_OFFLINE"];
+
+    public static string Home() => Home(Environment.GetEnvironmentVariable);
+
+    private static string Home(Func<string, string?> variable) =>
+        variable(HomeVariable) is { } set && !string.IsNullOrWhiteSpace(set)
             ? set
             : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), Folder);
+
+    /// <summary>
+    /// Whether Copilot's prompts go to GitHub's plan: not when a provider of the user's own is set (a variable, or one
+    /// added in /model), whose prompts can each be billed.
+    /// </summary>
+    public static bool OnGitHubPlan(Func<string, string?> variable, Func<string, bool> exists) =>
+        !OwnProviderVariables.Any(name => !string.IsNullOrWhiteSpace(variable(name)))
+        && !exists(Path.Combine(Home(variable), ProvidersFile));
 
     public static string SessionsDirectory() => Path.Combine(Home(), Sessions);
 
@@ -182,4 +198,17 @@ internal sealed class CopilotSessionUsage(string path, string session) : IUsageR
         public const string CacheWriteTokens = "cacheWriteTokens";
         public const string MaxPromptTokens = "maxPromptTokens";
     }
+}
+
+/// <summary>How GitHub Copilot is signed in, as far as what its prompts cost.</summary>
+internal interface ICopilotAccount
+{
+    /// <summary>Whether its prompts go to GitHub's plan, not to a provider of the user's own.</summary>
+    bool OnGitHubPlan();
+}
+
+/// <summary>Copilot's sign-in, read from this process's variables and Copilot's home.</summary>
+internal sealed class CopilotAccount : ICopilotAccount
+{
+    public bool OnGitHubPlan() => CopilotFiles.OnGitHubPlan(Environment.GetEnvironmentVariable, File.Exists);
 }

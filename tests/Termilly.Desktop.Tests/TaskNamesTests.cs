@@ -119,7 +119,7 @@ public class TaskNamesTests
     public async Task An_agent_that_isnt_installed_isnt_asked()
     {
         var runner = new AgentRunner(Subscribed, "Login Fix");
-        Assert.Null(await new AgentTaskNamer(runner, new Installed(null), new ClaudePlan(runner)).NameAsync(AgentKinds.Codex, First));
+        Assert.Null(await new AgentTaskNamer(runner, new Installed(null), new ClaudePlan(runner), new CopilotSignIn(true)).NameAsync(AgentKinds.Codex, First));
         Assert.Empty(runner.Asked);
     }
 
@@ -177,7 +177,36 @@ public class TaskNamesTests
         Assert.Empty(sink.Sent);
     }
 
-    private static AgentTaskNamer NewNamer(AgentRunner runner) => new(runner, new Installed("/fake/agent"), new ClaudePlan(runner));
+    private static AgentTaskNamer NewNamer(AgentRunner runner, bool copilotOnPlan = true) =>
+        new(runner, new Installed("/fake/agent"), new ClaudePlan(runner), new CopilotSignIn(copilotOnPlan));
+
+    private sealed class CopilotSignIn(bool onPlan) : ICopilotAccount
+    {
+        public bool OnGitHubPlan() => onPlan;
+    }
+
+    /// <summary>Copilot with a model provider of the user's own (an API key) bills each question: it isn't asked.</summary>
+    [Fact]
+    public async Task Copilot_with_its_own_provider_is_not_asked()
+    {
+        var runner = new AgentRunner(Subscribed, "Login Fix");
+        Assert.Null(await NewNamer(runner, copilotOnPlan: false).NameAsync(AgentKinds.Copilot, First));
+        Assert.Empty(runner.Asked);
+    }
+
+    /// <summary>Copilot is on GitHub's plan unless a provider of the user's own is set, in a variable or in its providers file.</summary>
+    [Theory]
+    [InlineData("", false, true)]
+    [InlineData("COPILOT_PROVIDER_BASE_URL", false, false)]
+    [InlineData("COPILOT_PROVIDERS_CONFIG", false, false)]
+    [InlineData("COPILOT_OFFLINE", false, false)]
+    [InlineData("", true, false)]
+    public void Copilot_is_on_githubs_plan_without_a_provider_of_the_users(string set, bool providersFile, bool onPlan)
+    {
+        var home = System.IO.Path.Combine("x", ".copilot");
+        Assert.Equal(onPlan, CopilotFiles.OnGitHubPlan(name => name == set ? "true" : name == CopilotFiles.HomeVariable ? home : null,
+            path => providersFile && path == System.IO.Path.Combine(home, CopilotFiles.ProvidersFile)));
+    }
 
     /// <summary>
     /// Answers `claude auth status` with <paramref name="authStatus"/>, `codex login status` with <paramref name="codexStatus"/>

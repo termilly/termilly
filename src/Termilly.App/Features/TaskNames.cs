@@ -48,7 +48,7 @@ internal interface ITaskNamer
 /// Asks the terminal's own agent, so the prompt goes nowhere it hadn't gone already: Claude Code's Haiku, or Codex at low
 /// effort. Other agents aren't asked. Neither keeps a session, uses tools, or runs the user's hooks.
 /// </summary>
-internal sealed class AgentTaskNamer(IProcessRunner runner, IInstalledAgents installed, ClaudePlan plan) : ITaskNamer
+internal sealed class AgentTaskNamer(IProcessRunner runner, IInstalledAgents installed, ClaudePlan plan, ICopilotAccount copilot) : ITaskNamer
 {
     private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(60);
 
@@ -119,8 +119,8 @@ internal sealed class AgentTaskNamer(IProcessRunner runner, IInstalledAgents ins
         [AgentKinds.Copilot] = new(CopilotArgs, OnCopilotPlan),
     };
 
-    /// <summary>Copilot is only ever signed in to a plan: no prompt of its is billed by itself.</summary>
-    private static Task<bool> OnCopilotPlan(string copilot) => Task.FromResult(true);
+    /// <summary>Copilot on GitHub's plan: not with a model provider of the user's own, whose prompts can each be billed.</summary>
+    private Task<bool> OnCopilotPlan(string program) => Task.FromResult(copilot.OnGitHubPlan());
 
     public async Task<string?> NameAsync(string agent, TaskTopic topic)
     {

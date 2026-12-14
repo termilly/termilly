@@ -167,10 +167,32 @@ public sealed class AgentDefinitionsTests
         Assert.Null(plain["default_agent"]);
     }
 
+    /// <summary>
+    /// The user's own config variable keeps all it says; Termilly's server, and a Reviewer's plan agent and model, are
+    /// added to it, so a read-only member stays read-only whatever the user set.
+    /// </summary>
     [Fact]
-    public void Opencodes_config_variable_of_the_users_own_stays()
+    public void Opencodes_config_variable_of_the_users_own_gets_termillys_part_too()
     {
-        var starter = new OpenCodeStarter(name => name == "OPENCODE_CONFIG_CONTENT" ? "{}" : null, _ => null);
+        var values = new Dictionary<string, string>
+        {
+            ["OPENCODE_CONFIG_CONTENT"] = """{"theme":"mine","default_agent":"build","mcp":{"other":{"type":"local","command":["x"]}}}""",
+            ["TERMILLY_AGENT_READ_ONLY"] = "1",
+        };
+        var starter = new OpenCodeStarter(values.GetValueOrDefault, _ => null);
+        Assert.Equal(["--standalone"], starter.Arguments(Launch));
+        var config = System.Text.Json.Nodes.JsonNode.Parse(starter.Variables(Launch)["OPENCODE_CONFIG_CONTENT"])!;
+        Assert.Equal("mine", (string?)config["theme"]);
+        Assert.Equal("plan", (string?)config["default_agent"]);
+        Assert.NotNull(config["mcp"]!["other"]);
+        Assert.NotNull(config["mcp"]!["termilly"]);
+    }
+
+    /// <summary>A variable that isn't a JSON object can't be added to: it stays as the user set it, and OpenCode says what's wrong.</summary>
+    [Fact]
+    public void Opencodes_config_variable_that_isnt_json_stays_as_it_is()
+    {
+        var starter = new OpenCodeStarter(name => name == "OPENCODE_CONFIG_CONTENT" ? "not json" : null, _ => null);
         Assert.Empty(starter.Arguments(Launch));
         Assert.False(starter.Variables(Launch).ContainsKey("OPENCODE_CONFIG_CONTENT"));
     }

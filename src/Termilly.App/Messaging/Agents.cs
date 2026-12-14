@@ -77,12 +77,12 @@ internal static partial class FromPage
     }
 
     /// <summary>
-    /// An agent that reports without hooks (OpenCode) named its session in a terminal, or left it (Session null): its
-    /// token use is followed as a hook's session's is.
+    /// An agent that reports without hooks (OpenCode) changed state in a terminal (AgentStates), in its session when
+    /// known: heard as a hook's event is, for a team member's turns and its token use.
     /// </summary>
-    internal sealed record AgentSessionSeen(string Id, string Agent, string? Session) : IPageMessage
+    internal sealed record AgentReported(string Id, string Agent, string? Session, string State) : IPageMessage
     {
-        public static string Type => "agent:session";
+        public static string Type => "agent:reported";
     }
 
     /// <summary>The status bar's model picker wants the models GitHub Copilot's account may use.</summary>

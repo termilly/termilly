@@ -54,20 +54,40 @@ internal sealed class OpenCodeStarter(Func<string, string?> variable, Func<strin
         {
             values[Settings] = $"{{{string.Join(',', missing)}}}";
         }
-        if (GetsServer(launch))
+        if (GetsServer(launch) && UsersConfig() is { } own)
         {
-            values[Config] = OpenCodeConfig.For(launch.CliProgram, variable(AgentStartVariables.Model), variable(AgentStartVariables.ReadOnly) == AgentStartVariables.On).ToJsonString();
+            values[Config] = OpenCodeConfig.Over(own, launch.CliProgram, variable(AgentStartVariables.Model), variable(AgentStartVariables.ReadOnly) == AgentStartVariables.On).ToJsonString();
         }
         return values;
     }
 
     /// <summary>
     /// Whether this run is a session that gets Termilly's server: OpenCode itself (no command, or a folder to start in),
-    /// mini or run. Not when the user set the config variable themselves: theirs stays, as it is.
+    /// mini or run, unless the user's own config variable can't be added to.
     /// </summary>
     private bool GetsServer(AgentLaunch launch) =>
-        string.IsNullOrEmpty(variable(Config))
+        UsersConfig() is not null
         && ((launch.UserArguments ?? []).FirstOrDefault(a => !a.StartsWith('-')) is not { } first || SessionCommands.Contains(first) || !OtherCommands.Contains(first));
+
+    /// <summary>
+    /// The config the user put in the variable themselves, which Termilly's part is added to: empty when there's none;
+    /// null when it isn't a JSON object (then it stays as it is, and OpenCode says what's wrong).
+    /// </summary>
+    private JsonObject? UsersConfig()
+    {
+        if (variable(Config) is not { Length: > 0 } own)
+        {
+            return [];
+        }
+        try
+        {
+            return JsonNode.Parse(own, documentOptions: Jsonc) as JsonObject;
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
 
     /// <summary>The settings of ours the user's file leaves open, as JSON; none when it can't be read.</summary>
     private List<string> Missing()
@@ -137,15 +157,20 @@ internal static class OpenCodeConfig
     }
 
     /// <summary>The config with Termilly's MCP server, the helper at <paramref name="cli"/>, and what its terminal asks for.</summary>
-    public static JsonObject For(string cli, string? model, bool readOnly)
+    public static JsonObject For(string cli, string? model, bool readOnly) => Over([], cli, model, readOnly);
+
+    /// <summary>
+    /// <paramref name="config"/> (the user's own) with Termilly's part added: its MCP server beside theirs, and the model
+    /// and plan agent its terminal asks for over theirs, so a read-only member stays read-only.
+    /// </summary>
+    public static JsonObject Over(JsonObject config, string cli, string? model, bool readOnly)
     {
-        var config = new JsonObject
+        if (config[Keys.Mcp] is not JsonObject servers)
         {
-            [Keys.Mcp] = new JsonObject
-            {
-                [Server] = new JsonObject { [Keys.Type] = Keys.Local, [Keys.Command] = new JsonArray(cli, McpCommand), [Keys.Enabled] = true },
-            },
-        };
+            servers = [];
+            config[Keys.Mcp] = servers;
+        }
+        servers[Server] = new JsonObject { [Keys.Type] = Keys.Local, [Keys.Command] = new JsonArray(cli, McpCommand), [Keys.Enabled] = true };
         if (!string.IsNullOrWhiteSpace(model))
         {
             config[Keys.Model] = model;

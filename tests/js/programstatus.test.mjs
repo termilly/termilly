@@ -63,11 +63,16 @@ test('OpenCode\'s record of its busy session names it: that session resumes', ()
   assert.equal(tab.agent.hadTurn, true);
   assert.equal(tab.agent.state, 'done', 'a session record changes no state');
   assert.equal(resumeAgentCommand(tab.agent.session, 'opencode'), 'opencode --session ses_da91c0aefffeiktdkq2EuK5WKh');
-  // The host is told once, to follow its token use (the status bar), and again when it leaves.
-  const told = () => sentToHost.filter(m => m.type === 'agent:session' && m.id === tab.id).map(m => m.session);
-  assert.deepEqual(told(), ['ses_da91c0aefffeiktdkq2EuK5WKh']);
+  // The host hears each new state with its session, as it would a hook's (a team member's turns, the status bar), and
+  // that it left.
+  const told = () => sentToHost.filter(m => m.type === 'agent:reported' && m.id === tab.id).map(m => `${m.state} ${m.session}`);
+  assert.deepEqual(told(), ['idle null', 'working null', 'working ses_da91c0aefffeiktdkq2EuK5WKh', 'needs-input ses_da91c0aefffeiktdkq2EuK5WKh',
+    'working ses_da91c0aefffeiktdkq2EuK5WKh', 'done ses_da91c0aefffeiktdkq2EuK5WKh']);
   programLeft(tab);
-  assert.deepEqual(told(), ['ses_da91c0aefffeiktdkq2EuK5WKh', null]);
+  assert.equal(told().at(-1), 'exited null');
+  sentToHost.length = 0;
+  states(terminal(), COPILOT_TURN);
+  assert.equal(sentToHost.filter(m => m.type === 'agent:reported').length, 0, 'Copilot\'s hooks tell the host itself');
   states(tab, OPENCODE_TURN);
   states(tab, ['state=working:app=copilot', `state=working:${SESSION}:app=copilot`]);
   assert.equal(tab.agent.session, undefined, 'another agent in the terminal: its session is not OpenCode\'s, and Copilot\'s records name none');

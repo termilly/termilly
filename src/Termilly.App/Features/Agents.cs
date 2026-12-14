@@ -194,9 +194,19 @@ internal sealed class AgentMonitor : IStartable, IDisposable
     /// </summary>
     public void OnRemoteEvent(AgentEvent e) => OnEvent(e, remote: true);
 
-    /// <summary>The page saw an agent's session in a terminal without hooks (its own reports); null: it left.</summary>
-    public void OnSessionSeen(string pane, string agent, string? session) =>
-        Track(pane, session, session is null ? AgentStates.Exited : AgentStates.Idle, agent);
+    /// <summary>
+    /// An agent without hooks changed state, as the page read it from its own reports: its token use is followed and the
+    /// listener (a team) hears of it, as of a hook's event. Only a state Termilly knows is passed on.
+    /// </summary>
+    public void OnReported(string pane, string agent, string? session, string state)
+    {
+        if (!AgentStates.Reported.Contains(state) || AgentDefinitions.Named(agent) is null)
+        {
+            return;
+        }
+        Track(pane, session, state, agent);
+        _listener.Changed(pane, state, session);
+    }
 
     private HookReply OnEvent(AgentEvent e, bool remote)
     {
@@ -410,7 +420,7 @@ internal sealed class RemoteHandler(PageChannel page, AgentMonitor agents) : IMe
                 _ = _remoteEvents.Add(remoteEvent);
             }
         });
-        router.On<FromPage.AgentSessionSeen>(m => agents.OnSessionSeen(m.Id, m.Agent, m.Session));
+        router.On<FromPage.AgentReported>(m => agents.OnReported(m.Id, m.Agent, m.Session, m.State));
         router.On<FromPage.RemoteInstall>(m => Task.Run(() => PostInstall(m.Id)));
         router.On<FromPage.RemoteRemove>(m => page.Post(new ToPage.RemoteRemove(m.Id, RemoteIntegration.RemoveCommand)));
     }
