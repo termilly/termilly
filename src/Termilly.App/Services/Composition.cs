@@ -1,3 +1,4 @@
+using Termilly.Desktop.Conversations;
 using Microsoft.Extensions.DependencyInjection;
 using Termilly.Desktop.Features;
 using Termilly.Desktop.Messaging;
@@ -126,6 +127,8 @@ internal static class Composition
         .AddHandler<SettingsHandler>()
         .AddHandler<HistoryHandler>()
         .AddHandler<EarlierHandler>()
+        .AddConversations()
+        .AddHandler<ConversationsHandler>()
         .AddHandler<HistoryManageHandler>()
         .AddHandler<SecurityHandler>()
         .AddHandler<RemoteHandler>()

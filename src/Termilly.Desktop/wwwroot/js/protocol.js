@@ -36,6 +36,9 @@ export const PAGE = Object.freeze({
   codexModels: 'codex:models',
   compactFiles: 'compact:files',
   compactWatch: 'compact:watch',
+  conversationsOwn: 'conversations:own',
+  conversationsRead: 'conversations:read',
+  conversationsSearch: 'conversations:search',
   copilotModels: 'copilot:models',
   dataDirOpen: 'dataDir:open',
   deviceAsk: 'device:ask',
@@ -285,6 +288,9 @@ export const HOST = Object.freeze({
   codexModels: 'codex:models',
   compactFilesFound: 'compact:filesFound',
   compactLines: 'compact:lines',
+  conversationsChanged: 'conversations:changed',
+  conversationsFound: 'conversations:found',
+  conversationsTurns: 'conversations:turns',
   copilotModels: 'copilot:models',
   deviceKind: 'device:kind',
   earlierFound: 'earlier:found',
@@ -470,6 +476,9 @@ export const HOST = Object.freeze({
 /** @typedef {{  }} Page_codexModels */
 /** @typedef {{ requestId?: string|null, dir?: string|null, text?: string|null, id?: string|null }} Page_compactFiles */
 /** @typedef {{ id?: string, session?: string|null, agent?: string|null }} Page_compactWatch */
+/** @typedef {{ agent?: string, session?: string }} Page_conversationsOwn */
+/** @typedef {{ requestId?: string|null, agent?: string, session?: string }} Page_conversationsRead */
+/** @typedef {{ requestId?: string|null, query?: any|null }} Page_conversationsSearch */
 /** @typedef {{  }} Page_copilotModels */
 /** @typedef {{  }} Page_dataDirOpen */
 /** @typedef {{  }} Page_deviceAsk */
@@ -718,6 +727,9 @@ export const HOST = Object.freeze({
 /** @typedef {{ models: Array<any>, default: string|null, effort: string|null }} Host_codexModels */
 /** @typedef {{ requestId: string|null, paths: Array<string> }} Host_compactFilesFound */
 /** @typedef {{ id: string, session: string, lines: Array<CompactLine>, reset: boolean }} Host_compactLines */
+/** @typedef {{  }} Host_conversationsChanged */
+/** @typedef {{ requestId: string|null, results: any, ready: boolean }} Host_conversationsFound */
+/** @typedef {{ requestId: string|null, conversation: any|null }} Host_conversationsTurns */
 /** @typedef {{ models: Array<string> }} Host_copilotModels */
 /** @typedef {{ kind: string }} Host_deviceKind */
 /** @typedef {{ requestId: string|null, hits: Array<any> }} Host_earlierFound */
@@ -907,6 +919,9 @@ export const HOST = Object.freeze({
  *   'codex:models': Page_codexModels,
  *   'compact:files': Page_compactFiles,
  *   'compact:watch': Page_compactWatch,
+ *   'conversations:own': Page_conversationsOwn,
+ *   'conversations:read': Page_conversationsRead,
+ *   'conversations:search': Page_conversationsSearch,
  *   'copilot:models': Page_copilotModels,
  *   'dataDir:open': Page_dataDirOpen,
  *   'device:ask': Page_deviceAsk,
@@ -1156,6 +1171,9 @@ export const HOST = Object.freeze({
  *   'codex:models': Host_codexModels,
  *   'compact:filesFound': Host_compactFilesFound,
  *   'compact:lines': Host_compactLines,
+ *   'conversations:changed': Host_conversationsChanged,
+ *   'conversations:found': Host_conversationsFound,
+ *   'conversations:turns': Host_conversationsTurns,
  *   'copilot:models': Host_copilotModels,
  *   'device:kind': Host_deviceKind,
  *   'earlier:found': Host_earlierFound,

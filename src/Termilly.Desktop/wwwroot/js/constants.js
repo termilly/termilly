@@ -510,6 +510,7 @@ export const AGENT_KIND = Object.freeze({
   codex: 'codex',
   copilot: 'copilot',
   openCode: 'opencode',
+  all: Object.freeze(['claude', 'codex', 'copilot', 'opencode']),
   claudeName: 'Claude Code',
   codexName: 'Codex',
   copilotName: 'GitHub Copilot',

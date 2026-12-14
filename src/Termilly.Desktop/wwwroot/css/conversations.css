@@ -1,0 +1,14 @@
+/* Search's past conversations (js/paletteconversations.js): the switch for Termilly's own sessions, and a
+   conversation's turns in the preview, the user's set apart from the agent's. */
+.fchip.fown { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; }
+.fchip.fown .switch { width: 24px; height: 14px; border-radius: 7px; }
+.fchip.fown .switch span { top: 2px; left: 2px; width: 10px; height: 10px; }
+.fchip.fown[aria-checked="true"] .switch { background: var(--accent); }
+.fchip.fown[aria-checked="true"] .switch span { transform: translateX(10px); }
+
+.pv-chat { flex: 1; display: flex; flex-direction: column; gap: 10px; padding: 12px 14px; overflow-y: auto; -webkit-user-select: text; user-select: text; }
+.pv-turn { display: flex; flex-direction: column; gap: 3px; }
+.pv-who { color: var(--faint); font-size: 11px; font-weight: 600; }
+.pv-said { color: var(--text); font-size: 12.5px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+.pv-turn.you .pv-said { padding: 6px 10px; border-radius: 8px; background: var(--accent-fill); }
+.res-folder { max-width: 140px; overflow: hidden; text-overflow: ellipsis; }

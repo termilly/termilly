@@ -1,0 +1,154 @@
+using System.IO;
+using Termilly.Desktop.Conversations;
+using Termilly.Desktop.Security;
+using Termilly.Shared;
+
+namespace Termilly.Desktop.Tests;
+
+/// <summary>Searching past conversations, and the index that reads only what changed and keeps a sealed cache.</summary>
+public sealed class ConversationIndexTests : IDisposable
+{
+    private const long Day = 24 * 60 * 60 * 1000L;
+    private static readonly long Now = DateTimeOffset.Parse("2026-12-14T12:00:00Z", System.Globalization.CultureInfo.InvariantCulture).ToUnixTimeMilliseconds();
+    private readonly string _dir = Path.Combine(Path.GetTempPath(), "termilly-index-" + Guid.NewGuid().ToString("N"));
+
+    public void Dispose()
+    {
+        if (Directory.Exists(_dir))
+        {
+            Directory.Delete(_dir, recursive: true);
+        }
+    }
+
+    private static Conversation C(string session, string? title, string folder, long lastAt, bool background = false,
+        string agent = AgentKinds.Claude, string branch = "main", params (string Who, string Text)[] turns) =>
+        new(new ConversationInfo(agent, session, title, folder, branch, null, lastAt, lastAt, background, turns.Count(t => t.Who == Speaker.You)),
+            turns.Select(t => new ConversationTurn(t.Who, t.Text, lastAt)).ToArray());
+
+    private static readonly Conversation[] All =
+    [
+        C("a", "Fix the login page", @"D:\work", Now - Day, turns: [(Speaker.You, "the button is off"), (Speaker.Agent, "moved it")]),
+        C("b", "Tidy", @"D:\other", Now - 2 * Day, turns: [(Speaker.You, "rename login to sign in"), (Speaker.Agent, "done")]),
+        C("c", "Review", @"D:\work", Now, background: true, agent: AgentKinds.Codex, turns: [(Speaker.You, "review"), (Speaker.Agent, "login looks fine")]),
+        C("d", "Old", @"D:\work.worktrees\x", Now - 40 * Day, agent: AgentKinds.Codex, branch: "feature/old", turns: [(Speaker.You, "x"), (Speaker.Agent, "the login form")]),
+    ];
+
+    private static string[] Sessions(ConversationQuery q) =>
+        ConversationSearch.Search(All, q, Now).Hits.Select(h => h.Info.Session).ToArray();
+
+    [Fact]
+    public void A_title_match_beats_a_prompt_which_beats_a_reply_and_background_sessions_are_left_out()
+    {
+        Assert.Equal(["a", "b", "d"], Sessions(new ConversationQuery("login")));
+        Assert.Equal(["a", "b", "c", "d"], Sessions(new ConversationQuery("login", Background: true)));
+        Assert.Equal(["a", "b", "d"], Sessions(new ConversationQuery(""))); // newest first
+    }
+
+    [Fact]
+    public void Filters_narrow_it_down()
+    {
+        Assert.Equal(["d"], Sessions(new ConversationQuery("login", Agent: "codex")));
+        Assert.Equal(["a", "d"], Sessions(new ConversationQuery("login", In: "D:/work")));
+        Assert.Equal(["d"], Sessions(new ConversationQuery("", Branch: "old")));
+        Assert.Equal(["a", "b"], Sessions(new ConversationQuery("login", SinceDays: 7)));
+        Assert.Equal(["b"], Sessions(new ConversationQuery("login", Who: Speaker.You)));
+        Assert.Equal(["d"], Sessions(new ConversationQuery("login", Who: Speaker.Agent)));
+        Assert.Empty(Sessions(new ConversationQuery("login nowhere")));
+    }
+
+    [Fact]
+    public void Conversations_in_the_folder_the_user_is_in_come_first_among_equals()
+    {
+        Assert.Equal(["b", "a"], Sessions(new ConversationQuery("", Here: @"D:\other")).Take(2));
+    }
+
+    [Fact]
+    public void A_hit_shows_the_turns_with_the_words_cut_around_them()
+    {
+        var hit = ConversationSearch.Search(All, new ConversationQuery("login"), Now).Hits.Single(h => h.Info.Session == "b");
+        var snippet = Assert.Single(hit.Snippets);
+        Assert.Equal((Speaker.You, "rename login to sign in", 0), (snippet.Who, snippet.Text, snippet.Turn));
+
+        var longText = new string('a', 500) + " needle " + new string('b', 500);
+        var cut = ConversationSearch.Excerpt(longText, ["needle"]);
+        Assert.StartsWith(ConversationSearch.Cut, cut);
+        Assert.EndsWith(ConversationSearch.Cut, cut);
+        Assert.Contains("needle", cut);
+    }
+
+    private sealed class Source(string agent) : IConversationSource
+    {
+        public List<ConversationFile> Files { get; } = [];
+        public List<string> Read { get; } = [];
+
+        public string Agent => agent;
+
+        public IReadOnlyList<ConversationFile> List(IReadOnlyCollection<string> folders) => Files.ToArray();
+
+        Conversation? IConversationSource.Read(ConversationFile file)
+        {
+            Read.Add(file.Session);
+            return C(file.Session, "about " + file.Session, @"D:\work", file.Written, agent: agent, turns: [(Speaker.You, "hello " + file.Session)]);
+        }
+    }
+
+    private sealed class Own : IOwnConversations
+    {
+        public HashSet<string> Sessions { get; } = [];
+
+        public bool Contains(string agent, string session) => Sessions.Contains(session);
+
+        public bool Add(string agent, string session) => Sessions.Add(session);
+    }
+
+    [Fact]
+    public void Only_changed_transcripts_are_read_again_gone_ones_drop_and_the_cache_survives_a_restart()
+    {
+        var vault = Vault.Open(_dir);
+        var source = new Source(AgentKinds.Claude);
+        source.Files.AddRange([new ConversationFile("k1", "s1", 10, Now), new ConversationFile("k2", "s2", 10, Now)]);
+        var index = new ConversationIndex([source], new SealedConversationCache(vault), new Own(), TimeProvider.System);
+
+        Assert.True(index.Refresh());
+        source.Files[0] = source.Files[0] with { Size = 20 };
+        source.Files.RemoveAt(1);
+        Assert.True(index.Refresh());
+        Assert.False(index.Refresh());
+
+        Assert.Equal(["s1", "s2", "s1"], source.Read);
+        Assert.Equal(["s1"], index.Search(new ConversationQuery("hello")).Hits.Select(h => h.Info.Session));
+
+        var again = new ConversationIndex([new Source(AgentKinds.Claude)], new SealedConversationCache(vault), new Own(), TimeProvider.System);
+        Assert.Equal(["s1"], again.Search(new ConversationQuery("hello")).Hits.Select(h => h.Info.Session)); // from the cache
+        Assert.DoesNotContain("hello", File.ReadAllText(Path.Combine(vault.HistoryDirectory, "conversations.tmc")));
+    }
+
+    [Fact]
+    public void Sessions_Termilly_started_count_as_background()
+    {
+        var source = new Source(AgentKinds.Claude);
+        source.Files.Add(new ConversationFile("k1", "s1", 10, Now));
+        var own = new Own();
+        var index = new ConversationIndex([source], new SealedConversationCache(Vault.Open(_dir)), own, TimeProvider.System);
+        index.Refresh();
+
+        own.Add(AgentKinds.Claude, "s1");
+
+        Assert.Empty(index.Search(new ConversationQuery("hello")).Hits);
+        Assert.True(Assert.Single(index.Search(new ConversationQuery("hello", Background: true)).Hits).Info.Background);
+    }
+
+    [Fact]
+    public void Termilly_own_sessions_are_kept_in_a_file_the_newest_kept()
+    {
+        Directory.CreateDirectory(_dir);
+        var path = Path.Combine(_dir, "own.txt");
+        var own = new OwnConversationsFile(path);
+        Assert.True(own.Add(AgentKinds.Codex, "s1"));
+        Assert.False(own.Add(AgentKinds.Codex, "s1"));
+
+        var again = new OwnConversationsFile(path);
+        Assert.True(again.Contains(AgentKinds.Codex, "s1"));
+        Assert.False(again.Contains(AgentKinds.Claude, "s1"));
+    }
+}
