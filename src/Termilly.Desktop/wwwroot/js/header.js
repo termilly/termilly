@@ -1,24 +1,21 @@
 // @ts-check
-// A pane's header: shell badge, tab name (double-click to rename), tag chips, what's going on in the terminal (an
-// environment, notes, recording, results, broadcast), Stop while an agent works, and its buttons. Its agent's session,
+// A pane's header: shell badge, tab name (double-click to rename), what's going on in the terminal (an
+// environment, notes, results, broadcast), Stop while an agent works, and its buttons. Its agent's session,
 // the files it changed and the git branch are in its status bar (statusbar.js). The tag picker, the menu and renaming
 // are modules of their own.
 
 import { state, on, activityOf, EVENTS, wsById } from './store.js';
-import { tabBadgeHtml, tagChipHtml, escapeHtml, ICONS, activityHtml } from './ui.js';
+import { tabBadgeHtml, escapeHtml, ICONS, activityHtml } from './ui.js';
 import { setAsideTab, setHeaderBuilder, detachTab, SET_ASIDE_LABEL, DETACH_LABEL } from './panes.js';
 import { isCandidate, isReceiving, toggleReceiver } from './broadcast.js';
 import { notesFor, noteTitle, firstLine, editHostNote, NOTE_KIND } from './notes.js';
 import { openTodo, markedList, tabHover, terminalList, workspaceList } from './todo.js';
 import { environmentOf, ENV_CLASS, ENV_COLOR } from './environments.js';
-import { isLogging, openLogMenu, logFile } from './logging.js';
 import { isAgentWorking, stopAgent, stopTitle } from './agentline.js';
 import { accessMarkText } from './together.js';
-import { isRecording, toggleRecording, recordingFile } from './replay.js';
 import { closeByHand } from './closeterminal.js';
 import { beginRename, shownName, PANE_NAME } from './rename.js';
-import { openTagPicker } from './tagpicker.js';
-import { openTabMenu, TAG_BUTTON } from './tabmenu.js';
+import { openTabMenu } from './tabmenu.js';
 import { find, setHtmlIfChanged, targetOf, fullNameWhenCut } from './dom.js';
 import { titleBranch } from './worktreeplace.js';
 import { openPrompts, hasPrompts, PROMPTS_TITLE } from './myprompts.js';
@@ -30,8 +27,6 @@ import { ALLOW_MARK_HTML, showAllowMark, wireAllowMark } from './allowmark.js';
 
 /** The header's parts that change with the terminal (HEADER_HTML has them). */
 const PINNED_NOTE = '.pane-note';
-const CAST_CHIP = '.cast-chip';
-const LOG_CHIP = '.log-chip';
 const TASKS_CHIP = '.tasks-chip';
 const BROADCAST_TOGGLE = '.bc-toggle';
 const STOP_BUTTON = '.agent-stop-btn';
@@ -46,12 +41,9 @@ const RECEIVING_CLASS = 'broadcast';
 const HEADER_HTML = `
     <span class="pane-title"><span class="env-chip" hidden></span><span class="badge-slot"></span><span class="pane-name"></span><span class="activity-slot"></span><span class="pane-status" hidden></span></span>
     <span class="pane-worktree" hidden></span>
-    <span class="pane-tags"></span>
     <button class="pane-note" hidden></button>
     <span class="access-mark" hidden></span>
     ${ALLOW_MARK_HTML}
-    <button class="rec-chip cast-chip" title="Recording (asciicast). Click to stop." hidden><span class="rec-dot"></span>REC</button>
-    <button class="rec-chip log-chip" title="Logging to a file" hidden><span class="rec-dot"></span>LOG</button>
     <button class="bc-toggle" hidden></button>
     <button class="tasks-chip" title="Background tasks: show them live" hidden></button>
     <span class="pane-actions">
@@ -60,7 +52,6 @@ const HEADER_HTML = `
       <button class="pane-btn view-btn" aria-haspopup="menu" hidden></button>
       <button class="pane-btn prompts-btn" title="${PROMPTS_TITLE}" hidden>${ICONS.prompts}</button>
       <button class="pane-btn note-btn" hidden>${ICONS.todo}</button>
-      <button class="pane-btn tag-btn" title="Tags">${ICONS.tag}</button>
       <i class="pane-sep"></i>
       <button class="pane-btn detach-btn" title="${DETACH_LABEL}">${ICONS.detach}</button>
       <button class="pane-btn aside-btn" title="${SET_ASIDE_LABEL}">${ICONS.setAside}</button>
@@ -72,7 +63,7 @@ setHeaderBuilder(tab => buildHeader(tab));
 /** @param {Tab} tab */
 export function buildHeader(tab) {
   const header = document.createElement('div');
-  // A team member's terminal belongs to its run: no tags, notes, Set aside, Close or menu on its title bar (css/teams.css).
+  // A team member's terminal belongs to its run: notes, Set aside, Close or menu on its title bar (css/teams.css).
   header.className = tab.team ? `pane-header ${MEMBER_CLASS}` : 'pane-header';
   header.innerHTML = HEADER_HTML;
   wireHeader(tab, header);
@@ -100,13 +91,10 @@ function wireHeader(tab, header) {
   });
   // The same menu as a right-click on the header.
   click('.menu-btn', e => openTabMenu(tab, /** @type {HTMLElement} */ (e.currentTarget)));
-  click(TAG_BUTTON, e => openTagPicker(tab, /** @type {HTMLElement} */ (e.currentTarget)));
   click('.aside-btn', () => setAsideTab(tab));
   click('.detach-btn', () => detachTab(tab));
   click('.close-btn', () => closeByHand(tab));
   click(BROADCAST_TOGGLE, () => toggleReceiver(tab));
-  click(LOG_CHIP, e => openLogMenu(tab, /** @type {HTMLElement} */ (e.currentTarget)));
-  click(CAST_CHIP, () => toggleRecording(tab));
   click(TASKS_CHIP, () => openTaskViewer(tab));
   click(STOP_BUTTON, () => stopAgent(tab));
   click(NOTE_BUTTON, () => openTodo(markedList(tab) ?? terminalList(tab)));
@@ -130,7 +118,6 @@ export function updateHeader(tab) {
   showEnvironment(tab, header);
   const name = /** @type {HTMLElement | null} */ (header.querySelector(PANE_NAME));
   if (name) name.textContent = shownName(tab);
-  find(header, '.pane-tags').innerHTML = tab.tags.map(t => tagChipHtml(t)).join('');
   find(header, STOP_BUTTON).hidden = !isAgentWorking(tab);
   find(header, STOP_BUTTON).title = stopTitle(tab);
   find(header, PROMPTS_BUTTON).hidden = !hasPrompts(tab);
@@ -166,7 +153,7 @@ function showEnvironment(tab, header) {
 }
 
 /**
- * What commands here produced, another agent's access, and the REC chips for a recording and a log.
+ * What commands here produced, another agent's access, and its background tasks.
  * @param {Tab} tab
  * @param {HTMLElement} header
  */
@@ -176,13 +163,6 @@ function showChips(tab, header) {
   access.hidden = !tab.access?.mark;
   access.textContent = accessMarkText(tab);
   showAllowMark(tab, header);
-  const cast = find(header, CAST_CHIP);
-  cast.hidden = !isRecording(tab);
-  if (isRecording(tab)) cast.title = `Recording to ${recordingFile(tab)}. Click to stop.`;
-  // Logging to a file (logging.js): its menu shows the file or stops.
-  const rec = find(header, LOG_CHIP);
-  rec.hidden = !isLogging(tab);
-  if (isLogging(tab)) rec.title = `Logging to ${logFile(tab)}`;
   // The agent's background tasks while they run (backgroundtasks.js).
   showTaskChip(tab, find(header, TASKS_CHIP));
 }

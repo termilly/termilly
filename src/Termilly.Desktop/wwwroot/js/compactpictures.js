@@ -25,9 +25,10 @@ const FILE_ITEM = 'file';
 const IMAGE_TYPE = 'image/';
 /**
  * How long a picture asked for may take to show in the agent's line: on Windows Claude Code reads the clipboard
- * through PowerShell, a few seconds when it starts cold. And how long a removal may take.
+ * through PowerShell (4-6 s measured just to look at it, more on a busy or cold machine), then saves and shrinks the
+ * picture; 8 s reported pictures that came in after all. And how long a removal may take.
  */
-const PASTE_WITHIN_MS = 8000;
+const PASTE_WITHIN_MS = 30000;
 const REMOVE_WITHIN_MS = 2000;
 /**
  * How long after a Ctrl+V the picture is asked for: Windows lets one program at a time open the clipboard, and the

@@ -1,68 +1,9 @@
 namespace Termilly.Desktop.Messaging;
 
-// Recordings and session logs, history sync between PCs, and the vault's
-// recovery code.
+// History sync between PCs, and the vault's recovery code.
 
 internal static partial class FromPage
 {
-    /// <param name="Seed">The screen as it is now, so the recording starts with it.</param>
-    internal sealed record RecStart(string Id = "", int Cols = RecStart.DefaultCols, int Rows = RecStart.DefaultRows, string? Title = null,
-        string? Seed = null) : IPageMessage
-    {
-        public const int DefaultCols = 80;
-        public const int DefaultRows = 24;
-
-        public static string Type => "rec:start";
-    }
-
-    internal sealed record RecStop(string Id = "") : IPageMessage
-    {
-        public static string Type => "rec:stop";
-    }
-
-    /// <summary>A chapter mark in the recording (a command started).</summary>
-    internal sealed record RecMark(string Id = "", string? Label = null) : IPageMessage
-    {
-        public static string Type => "rec:mark";
-    }
-
-    internal sealed record RecList : IPageMessage
-    {
-        public static string Type => "rec:list";
-    }
-
-    internal sealed record RecLoad(string? Path = null) : IPageMessage
-    {
-        public static string Type => "rec:load";
-    }
-
-    /// <summary>Shows a recording in the file manager, or the recordings folder.</summary>
-    internal sealed record RecReveal(string? Path = null) : IPageMessage
-    {
-        public static string Type => "rec:reveal";
-    }
-
-    internal sealed record LogStart(string Id = "", string? Workspace = null, string? Name = null) : IPageMessage
-    {
-        public static string Type => "log:start";
-    }
-
-    /// <summary>Lines for a plain-text log: the page's own, without the terminal's escape sequences.</summary>
-    internal sealed record LogLines(string Id = "", IReadOnlyList<string>? Lines = null) : IPageMessage
-    {
-        public static string Type => "log:lines";
-    }
-
-    internal sealed record LogStop(string Id = "") : IPageMessage
-    {
-        public static string Type => "log:stop";
-    }
-
-    internal sealed record LogReveal(string Id = "") : IPageMessage
-    {
-        public static string Type => "log:reveal";
-    }
-
     internal sealed record SyncStatus : IPageMessage
     {
         public static string Type => "sync:status";
@@ -136,62 +77,6 @@ internal static partial class FromPage
 
 internal static partial class ToPage
 {
-    internal sealed record RecStatus(string Id, string? Path) : IHostMessage
-    {
-        public static string Type => "rec:status";
-    }
-
-    internal sealed record RecFailed(string Id, string Error) : IHostMessage
-    {
-        public static string Type => "rec:status";
-
-        public string? Path { get; }
-    }
-
-    /// <summary>A recording reached its size limit and stopped; <see cref="Full"/> is its file.</summary>
-    internal sealed record RecFull(string Id, string Full) : IHostMessage
-    {
-        public static string Type => "rec:status";
-
-        public string? Path { get; }
-    }
-
-    internal sealed record RecList(IReadOnlyList<RecordingFile> Items) : IHostMessage
-    {
-        public static string Type => "rec:list";
-    }
-
-    /// <summary>A recording's text for the player (js/replay.js).</summary>
-    internal sealed record RecData(string Path, string Name, string Text) : IHostMessage
-    {
-        public static string Type => "rec:data";
-    }
-
-    internal sealed record RecDataFailed(string? Path, string Error) : IHostMessage
-    {
-        public static string Type => "rec:data";
-    }
-
-    /// <param name="Raw">The log keeps the terminal's bytes (escape sequences and all), not plain text.</param>
-    internal sealed record LogStatus(string Id, string Path, bool Raw) : IHostMessage
-    {
-        public static string Type => "log:status";
-    }
-
-    internal sealed record LogStopped(string Id) : IHostMessage
-    {
-        public static string Type => "log:status";
-
-        public string? Path { get; }
-    }
-
-    internal sealed record LogFailed(string Id, string Error) : IHostMessage
-    {
-        public static string Type => "log:status";
-
-        public string? Path { get; }
-    }
-
     /// <param name="Code">The sync code, when one is to be shown.</param>
     /// <param name="Rotated">The code was just changed (the other PCs need the new one).</param>
     internal sealed record SyncStatus(object Status, string? Code, bool Rotated, string? Message) : IHostMessage

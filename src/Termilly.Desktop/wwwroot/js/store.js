@@ -48,8 +48,6 @@ export const GROUPS = Object.freeze({
   notifications: 'notifications',
   session: 'session',
   safety: 'safety',
-  logging: 'logging',
-  recording: 'recording',
   ssh: 'ssh',
   agents: 'agents',
   changes: 'changes',

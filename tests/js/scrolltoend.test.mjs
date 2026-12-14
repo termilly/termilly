@@ -1,5 +1,5 @@
 // Tests for the Scroll to end button (src/Termilly.Desktop/wwwroot/js/scrolltoend.js): it shows in a terminal's
-// lower-right corner while the terminal is scrolled up, and a click scrolls to the end.
+// bottom middle while the terminal is scrolled up and the pointer is in its bottom third, and a click scrolls to the end.
 // Run with: node --test tests/js/scrolltoend.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -39,6 +39,7 @@ function fakeTerminal() {
     onScroll: fn => handlers.scroll.push(fn),
     focused: false,
     scrollToBottom() { this.buffer.active.viewportY = this.buffer.active.baseY; handlers.scroll.forEach(fn => fn()); },
+    scrollUp() { this.buffer.active.viewportY = 0; handlers.scroll.forEach(fn => fn()); },
     focus() { this.focused = true; },
   };
   wireScrollToEnd(term);
@@ -47,14 +48,43 @@ function fakeTerminal() {
 
 const SHOWN = 'shown';
 
-test('the button shows while scrolled up and the pointer is over the terminal, and hides when it leaves', () => {
+test('the button shows while scrolled up and the pointer is in the terminal\'s bottom third, and hides when it leaves', () => {
   const { term, button } = fakeTerminal();
   assert.equal(button.attrs['aria-label'], 'Scroll to end');
   term.element.listeners.mousemove({ clientX: 100, clientY: 100 });
-  assert.equal(button.classList.contains(SHOWN), true, 'anywhere over it: the button is at the bottom middle');
+  assert.equal(button.classList.contains(SHOWN), false, 'in the top two thirds it stays out of the way');
+  term.element.listeners.mousemove({ clientX: 100, clientY: 399 });
+  assert.equal(button.classList.contains(SHOWN), false, 'just above the bottom third');
+  term.element.listeners.mousemove({ clientX: 100, clientY: 400 });
+  assert.equal(button.classList.contains(SHOWN), true, 'the bottom third starts at two thirds of the height');
   term.element.listeners.mousemove({ clientX: 790, clientY: 590 });
   assert.equal(button.classList.contains(SHOWN), true);
+  term.element.listeners.mousemove({ clientX: 790, clientY: 200 });
+  assert.equal(button.classList.contains(SHOWN), false, 'moving back up hides it');
+  term.element.listeners.mousemove({ clientX: 790, clientY: 590 });
   term.element.listeners.mouseleave();
+  assert.equal(button.classList.contains(SHOWN), false);
+});
+
+test('the bottom third is measured from where the terminal is on the page', () => {
+  const { term, button } = fakeTerminal();
+  term.element.getBoundingClientRect = () => ({ left: 0, top: 300, right: 800, bottom: 600 });
+  term.element.listeners.mousemove({ clientX: 100, clientY: 450 });
+  assert.equal(button.classList.contains(SHOWN), false);
+  term.element.listeners.mousemove({ clientX: 100, clientY: 500 });
+  assert.equal(button.classList.contains(SHOWN), true);
+});
+
+test('scrolling up with the pointer already in the bottom third shows it, and not with it higher up', () => {
+  const { term, button } = fakeTerminal();
+  term.scrollToBottom();
+  term.element.listeners.mousemove({ clientX: 100, clientY: 500 });
+  assert.equal(button.classList.contains(SHOWN), false);
+  term.scrollUp();
+  assert.equal(button.classList.contains(SHOWN), true);
+  term.scrollToBottom();
+  term.element.listeners.mousemove({ clientX: 100, clientY: 100 });
+  term.scrollUp();
   assert.equal(button.classList.contains(SHOWN), false);
 });
 
@@ -88,13 +118,15 @@ test('the Chat view\'s feed is scrolled up when its end is out of sight', () => 
   assert.equal(feedScrolledUp({ scrollTop: 799, scrollHeight: 1000, clientHeight: 200 }), false, 'a pixel short is the end');
 });
 
-test('the Chat view has the button too: over its feed while scrolled up, and a click takes the feed to its end', () => {
+test('the Chat view has the button too: in its feed\'s bottom third while scrolled up, and a click takes the feed to its end', () => {
   const doc = { createElement: () => fakeElement(doc) };
   const wrap = fakeElement(doc);
   const feed = { ...fakeElement(doc), scrollTop: 0, scrollHeight: 1000, clientHeight: 200 };
   wireFeedScrollToEnd(feed, wrap);
   const button = wrap.children[0];
   wrap.listeners.mousemove({ clientX: 100, clientY: 100 });
+  assert.equal(button.classList.contains(SHOWN), false, 'not in the top two thirds');
+  wrap.listeners.mousemove({ clientX: 100, clientY: 500 });
   assert.equal(button.classList.contains(SHOWN), true);
   button.listeners.click();
   assert.equal(feed.scrollTop, 800);

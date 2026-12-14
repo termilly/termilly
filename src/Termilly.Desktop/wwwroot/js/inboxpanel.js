@@ -9,7 +9,10 @@ import { state, persist, on, emit, getSetting, EVENTS } from './store.js';
 import { allNotes, watchNotes, clear, markOpened, restoreHistory, button } from './inbox.js';
 import { answerAgent, ANSWER } from './agentanswer.js';
 import { answerQuestion } from './questions.js';
-import { noteEntry, scheduleEntry, ALLOW_ALL_DATA } from './inboxrows.js';
+import { noteEntry, ALLOW_ALL_DATA } from './inboxrows.js';
+import { inboxRuns, RUN_OUTPUT_BUTTONS } from './inboxruns.js';
+import { reportText } from './schedulereport.js';
+import { systemClipboard } from './sysclipboard.js';
 import { questionEntry, replyOf, toggleOpened, answerKey, noteKey, CARD_ACTION } from './questioncards.js';
 import { groupsOf, groupHtml, rowsOf, historyHtml } from './inboxgroups.js';
 import { STATUS } from './inboxhistory.js';
@@ -48,6 +51,7 @@ const OLD_KEYS = ['source', 'filter'];
 /** The groups that fold. @type {Set<string>} */
 const FOLDS = new Set(Object.values(STATUS));
 const KEYS_TEXT = 'Ctrl+Alt+A';
+const SCHEDULE_OUTPUT_SETTING = 'notifications.scheduleOutput';
 /** The card parts a button opens or closes. @type {Set<string>} */
 const TOGGLES = new Set([CARD_ACTION.more, CARD_ACTION.note, CARD_ACTION.details]);
 
@@ -71,10 +75,12 @@ panel.hidden = true;
 panel.tabIndex = -1;
 byId(WORKSPACE_ID).append(panel);
 
+const runs = inboxRuns({ read: reportText, copy: text => systemClipboard().writeText(text), style: () => getSetting(SCHEDULE_OUTPUT_SETTING), changed: () => draw() });
+
 /** Every entry, newest first: the terminals', the runs', the schedules' and the agents' questions alike. */
 function entries() {
   const { notes, scheduleNotes, questions } = allNotes();
-  return [...notes.map(n => noteEntry(n, ctx)), ...scheduleNotes.map(scheduleEntry), ...questions.map(q => questionEntry(q, ctx)), ...teamAskEntries()]
+  return [...notes.map(n => noteEntry(n, ctx)), ...runs.entries(scheduleNotes), ...questions.map(q => questionEntry(q, ctx)), ...teamAskEntries()]
     .sort((a, b) => b.at - a.at);
 }
 
@@ -98,6 +104,7 @@ function giveFocusBack(was) {
 
 /** Drafts, errors and folds of entries that are gone go with them. @param {ReturnType<typeof entries>} all */
 function forgetGone(all) {
+  runs.keep(allNotes().scheduleNotes);
   const kept = new Set(all.map(e => e.key));
   for (const key of failures.keys()) if (!kept.has(key)) failures.delete(key);
   for (const key of drafts.keys()) if (![...kept].some(k => key === k || key === answerKey(k) || key === noteKey(k))) drafts.delete(key);
@@ -294,6 +301,7 @@ function foldPlan(plan) {
 /** @param {HTMLElement} el */
 function onAction(el) {
   const row = /** @type {HTMLElement | null} */ (el.closest(ROW));
+  if (runs.click(el)) return;
   if (el.dataset.q) cardAction(el);
   else if (el.dataset.answer && row) answer(row, el.dataset.answer);
   else if (el.dataset.allowAll !== undefined && row) allowAll(row);
@@ -322,7 +330,7 @@ panel.addEventListener('click', e => {
     if (teamButton.dataset.opened) markOpened(teamButton.dataset.opened);
     return teamFeedClick(teamButton);
   }
-  const el = /** @type {HTMLElement | null} */ (targetOf(e).closest(`[data-q], [data-answer], [${ALLOW_ALL_DATA}], [data-preview], [data-clear], [data-fold], [data-plan-tasks], [data-clear-group], [data-inbox], [data-run], [data-tab], [data-opened]`));
+  const el = /** @type {HTMLElement | null} */ (targetOf(e).closest(`[data-q], [data-answer], [${ALLOW_ALL_DATA}], [data-preview], [data-clear], [data-fold], [data-plan-tasks], [data-clear-group], [data-inbox], [data-run], [data-tab], [data-opened], ${RUN_OUTPUT_BUTTONS}`));
   if (el) onAction(el);
 });
 panel.addEventListener('compositionstart', () => { composing = true; });

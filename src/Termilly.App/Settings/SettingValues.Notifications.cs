@@ -27,6 +27,18 @@ internal static partial class SettingValues
         public static readonly IReadOnlyList<string> All = CenterWhen.All;
     }
 
+    /// <summary>
+    /// What a schedule's row in the notification center shows of its run's output (js/inboxschedule.js): its last line
+    /// with a button for the whole of it, or its last lines.
+    /// </summary>
+    public static class ScheduleOutput
+    {
+        public const string LastLine = "last-line";
+        public const string LastLines = "last-lines";
+        public const string Default = LastLine;
+        public static readonly IReadOnlyList<string> All = [LastLine, LastLines];
+    }
+
     /// <summary>A notification sound: off, or one of the pings in wwwroot/sounds (ping-1.mp3…), by its file name.</summary>
     public static class Sound
     {

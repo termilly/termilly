@@ -8,8 +8,7 @@ const TABLE_LINE = /^\s*\|?\s*:?-+:?\s*(?:\|\s*:?-+:?\s*)*\|?\s*$/;
 /** A bar that parts two cells: one not escaped. */
 const BAR = /(?<!\\)\|/g;
 /** A table column's alignment, from the line under its head: ":--:" centres it, "--:" puts it right. */
-const CENTRE = 'center';
-const RIGHT = 'right';
+export const ALIGN = Object.freeze({ left: '', centre: 'center', right: 'right' });
 
 /**
  * A cell: its words, and where they start on its line.
@@ -62,7 +61,7 @@ function cell(line, from, to) {
  * @returns {Table}
  */
 export function tableAt(lines, at) {
-  const aligns = cellsOf(lines[at + 1]).map(c => (c.text.startsWith(':') && c.text.endsWith(':') ? CENTRE : c.text.endsWith(':') ? RIGHT : ''));
+  const aligns = cellsOf(lines[at + 1]).map(c => (c.text.startsWith(':') && c.text.endsWith(':') ? ALIGN.centre : c.text.endsWith(':') ? ALIGN.right : ALIGN.left));
   let next = at + 2;
   const rows = [];
   while (next < lines.length && lines[next].trim() && lines[next].includes('|')) rows.push(cellsOf(lines[next++]));

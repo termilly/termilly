@@ -32,10 +32,6 @@ internal sealed record AppSettings
     public SessionSettings Session { get; init; } = new();
     /// <summary>Production safety and the paste warning.</summary>
     public SafetySettings Safety { get; init; } = new();
-    /// <summary>Terminal logs.</summary>
-    public LoggingSettings Logging { get; init; } = new();
-    /// <summary>Recordings.</summary>
-    public RecordingSettings Recording { get; init; } = new();
     /// <summary>SSH connections and forwards.</summary>
     public SshSettings Ssh { get; init; } = new();
     /// <summary>Coding agents.</summary>
@@ -65,8 +61,6 @@ internal sealed record AppSettings
         Notifications = (Notifications ?? new()).Normalize(),
         Session = (Session ?? new()).Normalize(),
         Safety = (Safety ?? new()).Normalize(),
-        Logging = (Logging ?? new()).Normalize(),
-        Recording = (Recording ?? new()).Normalize(),
         Ssh = (Ssh ?? new()).Normalize(),
         Agents = (Agents ?? new()).Normalize(),
         Changes = (Changes ?? new()).Normalize(),
@@ -97,8 +91,6 @@ internal sealed record AppSettings
         [GroupName(nameof(Notifications))] = (s, v) => s with { Notifications = Read<NotificationSettings>(v) },
         [GroupName(nameof(Session))] = (s, v) => s with { Session = Read<SessionSettings>(v) },
         [GroupName(nameof(Safety))] = (s, v) => s with { Safety = Read<SafetySettings>(v) },
-        [GroupName(nameof(Logging))] = (s, v) => s with { Logging = Read<LoggingSettings>(v) },
-        [GroupName(nameof(Recording))] = (s, v) => s with { Recording = Read<RecordingSettings>(v) },
         [GroupName(nameof(Ssh))] = (s, v) => s with { Ssh = Read<SshSettings>(v) },
         [GroupName(nameof(Agents))] = (s, v) => s with { Agents = Read<AgentSettings>(v) },
         [GroupName(nameof(Changes))] = (s, v) => s with { Changes = Read<ChangeSettings>(v) },

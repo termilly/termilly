@@ -14,6 +14,7 @@ import { TEAM_ICON } from './teamviews.js';
 import { portsOf, workspaceRepo, DETACHED_LABEL } from './gitstatus.js';
 import { remoteTerminalsByComputer } from './remotepc.js';
 import { closedTerminals } from './closedterminals.js';
+import { isAgentEntry } from './closedagents.js';
 import { waitingQuestions } from './questions.js';
 import { GROUP } from './sidebargrouprules.js';
 
@@ -25,7 +26,7 @@ import { GROUP } from './sidebargrouprules.js';
 
 /** What a click on a row does, by the attribute it carries. Some are the list's own: its handlers take those rows. */
 export const GO = Object.freeze({
-  tab: 'data-group-tab', question: 'data-group-question', schedule: 'data-group-schedule', repo: 'data-group-repo', closed: 'data-group-closed',
+  tab: 'data-group-tab', question: 'data-group-question', closedAll: 'data-group-closed-all', schedule: 'data-group-schedule', repo: 'data-group-repo', closed: 'data-group-closed',
   /** The list's own: a team run's row, a paired computer's terminal, a port. */
   run: 'data-run', remote: 'data-pc-terminal', port: 'data-port',
 });
@@ -85,7 +86,7 @@ function changeRows() {
 }
 
 /** @returns {GroupRow[]} */
-const closedRows = () => closedTerminals().map(e => ({
+const closedRows = () => closedTerminals().filter(isAgentEntry).map(e => ({
   go: GO.closed, id: e.id, icon: badgeHtml(state.profiles.find(p => p.id === e.profile) ?? null),
   name: e.customName ?? e.name ?? DEFAULT_TAB_TITLE, what: e.wsName ?? '', end: endHtml(formatWhen(e.closedAt)),
 }));

@@ -182,7 +182,7 @@ export function commandStarted(tab) {
     markMarker: markBelowBlankLines(term, commands),
   };
   commands.reported = null;
-  emit(EVENTS.commandStarted, tab); // a session log marks it (logging.js)
+  emit(EVENTS.commandStarted, tab);
   // What was typed isn't output: triggers start looking after the command line.
   scanFrom(tab, buffer.baseY + buffer.cursorY + (buffer.cursorX > 0 ? 1 : 0));
 }

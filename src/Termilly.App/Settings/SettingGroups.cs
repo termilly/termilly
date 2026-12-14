@@ -138,6 +138,8 @@ internal sealed record InterfaceSettings
     public bool WorkspaceNameColors { get; init; }
     /// <summary>The line down the sidebar that ties a workspace's terminals to it (Normal).</summary>
     public bool TreeLines { get; init; } = true;
+    /// <summary>How many closed agents the sidebar lists (<see cref="SettingValues.RecentlyClosedRows"/>).</summary>
+    public int RecentlyClosedRows { get; init; } = SettingValues.RecentlyClosedRows.Default;
     /// <summary>How the sidebar marks the terminal you're in (<see cref="SettingValues.SidebarMark"/>).</summary>
     public string SidebarMark { get; init; } = SettingValues.SidebarMark.Default;
     /// <summary>How the sidebar marks the open workspace (<see cref="SettingValues.WorkspaceMark"/>).</summary>
@@ -197,6 +199,7 @@ internal sealed record InterfaceSettings
         TabMark = SettingChecks.OneOf(TabMark, SettingValues.TabMark.All, SettingValues.TabMark.Default),
         FileIcons = SettingChecks.OneOf(FileIcons, SettingValues.FileIcons.All, SettingValues.FileIcons.Default),
         LogoColors = SettingChecks.OneOf(LogoColors, SettingValues.LogoColors.All, SettingValues.LogoColors.Default),
+        RecentlyClosedRows = SettingChecks.OneOf(RecentlyClosedRows, SettingValues.RecentlyClosedRows.All, SettingValues.RecentlyClosedRows.Default),
         SidebarMark = SettingChecks.OneOf(SidebarMark, SettingValues.SidebarMark.All, SettingValues.SidebarMark.Default),
         WorkspaceMark = SettingChecks.OneOf(WorkspaceMark, SettingValues.WorkspaceMark.All, SettingValues.WorkspaceMark.Default),
         MenuPick = SettingChecks.OneOf(MenuPick, SettingValues.MenuPick.All, SettingValues.MenuPick.Default),
@@ -395,6 +398,8 @@ internal sealed record NotificationSettings
     public bool OpenCenter { get; init; }
     /// <summary>When a terminal's news goes to the notification center (js/inbox.js).</summary>
     public string CenterWhen { get; init; } = SettingValues.CenterWhen.Default;
+    /// <summary>What a schedule's row in the notification center shows of its run's output (js/inboxschedule.js).</summary>
+    public string ScheduleOutput { get; init; } = SettingValues.ScheduleOutput.Default;
     /// <summary>The sound (wwwroot/sounds, js/sounds.js) when an agent needs the user or wants attention; Off by choosing none.</summary>
     public string SoundNeedsInput { get; init; } = SettingValues.Sound.Ping1;
     /// <summary>When the sounds play (js/sounds.js), by where the user is: the same choices as <see cref="CenterWhen"/>.</summary>
@@ -410,6 +415,7 @@ internal sealed record NotificationSettings
     public NotificationSettings Normalize() => this with
     {
         CenterWhen = SettingChecks.OneOf(CenterWhen, SettingValues.CenterWhen.All, SettingValues.CenterWhen.Default),
+        ScheduleOutput = SettingChecks.OneOf(ScheduleOutput, SettingValues.ScheduleOutput.All, SettingValues.ScheduleOutput.Default),
         SoundWhen = SettingChecks.OneOf(SoundWhen, SettingValues.SoundWhen.All, SettingValues.SoundWhen.Default),
         SoundNeedsInput = SettingChecks.OneOf(SoundNeedsInput, SettingValues.Sound.All, SettingValues.Sound.Ping1),
         SoundError = SettingChecks.OneOf(SoundError, SettingValues.Sound.All, SettingValues.Sound.None),
@@ -457,37 +463,6 @@ internal sealed record SafetySettings
     public IReadOnlyList<string>? PasteWarningOff { get; init; }
 
     public SafetySettings Normalize() => this;
-}
-
-/// <summary>Terminal logs: where, in which format, with timestamps, redacted, for how long, for which terminals.</summary>
-internal sealed record LoggingSettings
-{
-    /// <summary>Null: Documents\Termilly\logs.</summary>
-    public string? Folder { get; init; }
-    public string Format { get; init; } = SettingValues.LogFormat.Default;
-    public bool Timestamps { get; init; }
-    public bool Redact { get; init; } = true;
-    /// <summary>0: logs are kept.</summary>
-    public int KeepDays { get; init; }
-    /// <summary>Terminals with these tags, or of these profiles, are logged from the start.</summary>
-    public IReadOnlyList<string>? Tags { get; init; }
-    public IReadOnlyList<string>? Profiles { get; init; }
-
-    public LoggingSettings Normalize() => this;
-}
-
-/// <summary>Recordings (asciicast): where, redacted, agents' terminals recorded too, and the size they stop at.</summary>
-internal sealed record RecordingSettings
-{
-    public const int DefaultMaxMb = 100;
-
-    /// <summary>Null: Documents\Termilly\recordings.</summary>
-    public string? Folder { get; init; }
-    public bool Redact { get; init; } = true;
-    public bool Agents { get; init; }
-    public int MaxMb { get; init; } = DefaultMaxMb;
-
-    public RecordingSettings Normalize() => this;
 }
 
 /// <summary>SSH: keepalives, reconnecting, tmux on each host, the connections and port forwards defined in Settings.</summary>

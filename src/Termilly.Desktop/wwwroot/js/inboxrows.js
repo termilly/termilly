@@ -90,7 +90,7 @@ const terminalFromHtml = (tab, name, wsId) => (tab
 export const titleLineHtml = (tab, name, at) => `<span class="inbox-title">${terminalFromHtml(tab, name)}${ageHtml(at)}</span>`;
 
 /** @param {string} dot */
-const dotHtml = dot => `<span class="inbox-dot ${dot}"></span>`;
+export const dotHtml = dot => `<span class="inbox-dot ${dot}"></span>`;
 
 /** @param {string} key @param {string | undefined} fail */
 export const failHtml = (key, fail) => (fail ? `<div class="inbox-fail" data-fail="${escapeHtml(key)}">${escapeHtml(fail)}</div>` : '');
@@ -152,18 +152,4 @@ export function noteEntry(n, ctx) {
       <span class="inbox-text"><span class="inbox-title">${from}${ageHtml(n.at)}</span><span class="inbox-detail">${plainWordsHtml(n.detail)}${seen}</span></span>
     </button>${needs ? '' : clearHtml(n.key)}${below}</div>`;
   return { at: n.at, html, key: n.key, status: n.status, tabId: n.tabId, dot, unread, waiting: needs };
-}
-
-/**
- * A schedule's run: a click opens its report. A failed one has a red dot: its group has both kinds.
- * @param {import('./inbox.js').ScheduleNote} n
- * @returns {import('./inboxgroups.js').Entry}
- */
-export function scheduleEntry(n) {
-  const dot = n.failed ? DOT.error : DOT.schedule;
-  const html = `<div class="inbox-row"><button class="inbox-item unread" data-run="${escapeHtml(n.id)}" data-f="${escapeHtml(n.id)}:i">
-    ${n.failed ? dotHtml(dot) : ''}
-    <span class="inbox-text">${titleLineHtml(null, n.title, n.at)}<span class="inbox-detail">${plainWordsHtml(n.detail)}</span></span>
-  </button>${clearHtml(n.id)}</div>`;
-  return { at: n.at, html, key: n.id, status: STATUS.schedule, tabId: null, dot, unread: true, waiting: false };
 }

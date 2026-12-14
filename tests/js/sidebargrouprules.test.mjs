@@ -4,16 +4,16 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-const { GROUP, GROUP_ORDER, GROUP_TITLE, DEFAULT_GROUPS, cleanedGroups, withShown, withFolded, withAllFolded, allFolded, groupsToDraw } = await import('../../src/Termilly.Desktop/wwwroot/js/sidebargrouprules.js');
+const { GROUP, GROUP_ORDER, GROUP_TITLE, DEFAULT_GROUPS, cleanedGroups, withShown, withFolded, withAllFolded, allFolded, groupsToDraw, withMoved } = await import('../../src/Termilly.Desktop/wwwroot/js/sidebargrouprules.js');
 
 test('six groups, each with a title, in the menu\'s order', () => {
   assert.deepEqual(GROUP_ORDER, [GROUP.waiting, GROUP.coming, GROUP.runs, GROUP.ports, GROUP.changes, GROUP.closed]);
-  assert.deepEqual(GROUP_ORDER.map(id => GROUP_TITLE[id]), ['Waiting for you', 'Coming up', 'Team runs', 'Open ports', 'Not committed', 'Recently closed']);
+  assert.deepEqual(GROUP_ORDER.map(id => GROUP_TITLE[id]), ['Waiting for you', 'Coming up', 'Team runs', 'Open ports', 'Not committed', 'Recently closed Agents']);
 });
 
 test('a saved choice keeps only groups that exist; none saved is the default', () => {
   assert.deepEqual(cleanedGroups(undefined), DEFAULT_GROUPS);
-  assert.deepEqual(cleanedGroups({ shown: [GROUP.ports, 'gone'], folded: ['gone', GROUP.ports], hideEmpty: false }), { shown: [GROUP.ports], folded: [GROUP.ports], hideEmpty: false });
+  assert.deepEqual(cleanedGroups({ shown: [GROUP.ports, 'gone'], folded: ['gone', GROUP.ports], hideEmpty: false }), { shown: [GROUP.ports], folded: [GROUP.ports], hideEmpty: false, order: GROUP_ORDER });
 });
 
 test('a tick shows a group and another takes it away, kept in the menu\'s order', () => {
@@ -44,4 +44,24 @@ test('the groups drawn: the shown ones in order, an empty one left out while Hid
   const some = { shown: [GROUP.waiting, GROUP.runs, GROUP.ports], folded: [GROUP.ports], hideEmpty: true };
   assert.deepEqual(groupsToDraw(some, count), [{ id: GROUP.waiting, count: 2, open: true }, { id: GROUP.ports, count: 3, open: false }]);
   assert.deepEqual(groupsToDraw({ ...some, hideEmpty: false }, count).map(g => g.id), [GROUP.waiting, GROUP.runs, GROUP.ports]);
+});
+
+test('a saved order is kept; groups it misses go at the end, unknown ones are left out', () => {
+  const order = [GROUP.closed, 'gone', GROUP.runs];
+  assert.deepEqual(cleanedGroups({ shown: [], order }).order, [GROUP.closed, GROUP.runs, GROUP.waiting, GROUP.coming, GROUP.ports, GROUP.changes]);
+  assert.deepEqual(cleanedGroups({ shown: [] }).order, GROUP_ORDER, 'a choice saved before groups could move keeps the menu\'s order');
+});
+
+test('a dragged group goes before the one it is dropped on, or last', () => {
+  const some = cleanedGroups({ shown: [GROUP.waiting, GROUP.runs, GROUP.closed] });
+  assert.deepEqual(withMoved(some, GROUP.closed, GROUP.waiting).order, [GROUP.closed, GROUP.waiting, GROUP.coming, GROUP.runs, GROUP.ports, GROUP.changes]);
+  assert.deepEqual(withMoved(some, GROUP.waiting, null).order, [GROUP.coming, GROUP.runs, GROUP.ports, GROUP.changes, GROUP.closed, GROUP.waiting]);
+  assert.equal(withMoved(some, GROUP.runs, GROUP.runs), some, 'dropped on itself, nothing moves');
+  assert.equal(withMoved(some, 'gone', GROUP.runs), some);
+});
+
+test('the groups drawn and the ticks follow the order', () => {
+  const some = withMoved(cleanedGroups({ shown: [GROUP.waiting, GROUP.runs], hideEmpty: false }), GROUP.runs, GROUP.waiting);
+  assert.deepEqual(groupsToDraw(some, () => 0).map(g => g.id), [GROUP.runs, GROUP.waiting]);
+  assert.deepEqual(withShown(some, GROUP.closed).shown, [GROUP.runs, GROUP.waiting, GROUP.closed]);
 });

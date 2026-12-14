@@ -31,7 +31,7 @@ import { inFocus } from './focusnow.js';
 /** An entry in the notification center: one event, as it was then. @typedef {import('./inboxhistory.js').HistoryRow} Note */
 /**
  * What schedules said (js/schedules.js): a run needs no terminal, so these have none. A click opens its report.
- * @typedef {{ id: string, title: string, detail: string, failed: boolean, at: number }} ScheduleNote
+ * @typedef {{ id: string, title: string, detail: string, failed: boolean, at: number, ran?: boolean }} ScheduleNote
  */
 
 /** What needs the user from terminals, newest first: kept in memory, as the agents say it again after a restart. @type {Note[]} */

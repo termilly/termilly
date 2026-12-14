@@ -766,6 +766,8 @@ export function holdStart(tab, until) {
  * @param {{ output?: any, command?: string | null, resumeSession?: string | null, resumeKind?: string | null, afterHost?: string | null, resumeFolder?: string | null }} fields
  */
 export function prepareStart(tab, fields) {
+  // Its conversation is there already: closed before the agent's next turn, it's kept all the same (agentsession.js).
+  if (fields.resumeSession) tab.resumedSession = fields.resumeSession;
   Object.assign(startOf(tab), Object.fromEntries(Object.entries(fields).filter(([, value]) => value !== undefined)));
 }
 

@@ -25,12 +25,16 @@ import { revealPrintedInView, showTerminalScreen } from './compact.js';
 import { printedText, isCopy } from './printedline.js';
 import { toastHere, TOAST } from './toasts.js';
 import { typingPause } from './typingpause.js';
+import { savedAgentSession } from './agentsession.js';
+import { resumeWhenReopened } from './snapshot.js';
+import { isAgentEntry } from './closedagents.js';
 
 /**
  * A closed terminal the host keeps (Host_history's entries), as panes.js recordHistory sent it.
  * @typedef {{ id: string, name: string, customName?: string | null, profile: string, tags?: string[] | null,
  *   note?: Note | null, wsId?: string | null, wsName?: string | null, cwd?: string | null, closedAt: number, closedBy?: string | null, noHistory?: boolean,
- *   lines?: string[] | null, earlier?: string | null, tasks?: TodoTask[] }} HistoryEntry
+ *   lines?: string[] | null, earlier?: string | null, tasks?: TodoTask[], agentSession?: string, agentKind?: string,
+ *   agentFolder?: string | null }} HistoryEntry
  */
 /**
  * A command a terminal ran (Host_historyCommands' entries), as commands.js sent it; host is the PC it ran on, when
@@ -98,8 +102,8 @@ const previewEl = byId('pal-preview');
 
 /** The kinds of result, in the order the palette lists their groups. */
 const KIND = Object.freeze({ files: 'files', open: 'open', closed: 'closed', workspaces: 'workspaces', commands: 'commands', go: 'go', ran: 'ran' });
-/** The palette's views (its filter chips): everything, or one kind of result. */
-export const PALETTE_VIEW = Object.freeze({ all: 'all', ...KIND });
+/** The palette's views (its filter chips): everything, or one kind of result; or the closed terminals that ran an agent. */
+export const PALETTE_VIEW = Object.freeze({ all: 'all', closedAgents: 'closedAgents', ...KIND });
 /** The kinds of place "Go to" offers, and its row that makes a new workspace. */
 const PLACE = Object.freeze({ workspace: 'workspace', folder: 'folder', ssh: 'ssh', closed: 'closed', new: 'new' });
 /** What a terminal's search matched on, and how that ranks (lower is better; with no text, all rank the same). */
@@ -130,7 +134,7 @@ const FILTERS = [
 /** @type {Record<string, string>} */
 const GROUP_TITLES = { open: 'Open terminals', closed: 'Recently closed', workspaces: 'Workspaces', commands: 'Commands', go: 'Go to', ran: 'Commands run', files: 'Files, folders and web addresses' };
 /** The views opened by their own keys, named where the chips are (they have no chip). */
-const OWN_VIEWS = { [PALETTE_VIEW.ran]: 'Command history', [PALETTE_VIEW.go]: 'Go to' };
+const OWN_VIEWS = { [PALETTE_VIEW.ran]: 'Command history', [PALETTE_VIEW.go]: 'Go to', [PALETTE_VIEW.closedAgents]: 'Recently closed Agents' };
 /** @type {Record<string, number>} */
 const LIMITS = { open: 40, closed: 40, workspaces: 12, commands: 12, go: 60, ran: 200, files: 300 };
 /** How many of a terminal's matching lines are listed under it (the newest); the preview steps through the rest. */
@@ -446,6 +450,7 @@ function closedMatches(q) {
   /** @type {ClosedResult[]} */
   const found = [];
   for (const entry of history) {
+    if (filter === PALETTE_VIEW.closedAgents && !isAgentEntry(entry)) continue;
     const profile = state.profiles.find(p => p.id === entry.profile);
     const lines = withEarlier(entry.earlier, entry.lines ?? []);
     if (!passesFilters(q, { tags: entry.tags ?? [], wsName: entry.wsName, shell: [profile?.name ?? '', profile?.icon ?? ''] })) continue;
@@ -509,7 +514,7 @@ function search() {
    */
   const groups = { open: [], closed: [], workspaces: [], commands: [], files: [] };
   /** @param {string} kind */
-  const want = kind => filter === PALETTE_VIEW.all || filter === kind;
+  const want = kind => filter === PALETTE_VIEW.all || filter === kind || (kind === KIND.closed && filter === PALETTE_VIEW.closedAgents);
 
   if (want(KIND.open)) groups.open = openMatches(q);
   if (want(KIND.closed)) groups.closed = closedMatches(q);
@@ -678,8 +683,13 @@ const PLACEHOLDERS = {
   go: 'Go to a workspace, folder, closed terminal or SSH host',
   ran: 'Search commands you ran · failed · in:folder',
   files: 'Files, folders and web addresses in the output · a name, or a pattern like *.txt',
+  closedAgents: 'Search closed agents, their workspaces and output',
   default: 'Search terminals, closed sessions, output and commands',
 };
+
+/** How many of a kind of result the view lists: Recently closed Agents lists them all. @param {string} kind */
+const limitOf = kind => (kind === KIND.files && filter === PALETTE_VIEW.all ? FILES_IN_ALL
+  : filter === PALETTE_VIEW.closedAgents ? Infinity : LIMITS[kind]);
 
 function run() {
   input.placeholder = PLACEHOLDERS[filter] ?? PLACEHOLDERS.default;
@@ -690,7 +700,7 @@ function run() {
   for (const kind of Object.values(KIND)) {
     const list = groups[kind] ?? [];
     if (!list.length) continue;
-    const shown = list.slice(0, kind === KIND.files && filter === PALETTE_VIEW.all ? FILES_IN_ALL : LIMITS[kind]);
+    const shown = list.slice(0, limitOf(kind));
     html += `<div class="res-group">${GROUP_TITLES[kind]}<span>${list.length}</span></div>`;
     for (const r of shown) {
       html += rowHtml(r, results.length, q);
@@ -929,7 +939,7 @@ async function openFolder(dir) {
 }
 
 /** Reopens a closed session: same shell, name and tags, in its workspace if it still exists, with the
- *  saved output shown above the new prompt. The history entry is used up.
+ *  saved output shown above the new prompt, and its agent's conversation resumed. The history entry is used up.
  * @param {HistoryEntry} entry
  * @returns {Tab}
  */
@@ -937,6 +947,7 @@ export function reopen(entry) {
   for (const tag of entry.tags ?? []) ensureTag(tag);
   const ws = wsById(entry.wsId) ?? ensureActiveWorkspace();
   if (ws.id !== state.activeId) switchWorkspace(ws.id);
+  const agent = savedAgentSession(entry);
   const tab = newTab({
     wsId: ws.id,
     profile: entry.profile,
@@ -945,6 +956,7 @@ export function reopen(entry) {
     note: entry.note ?? null,
     tasks: entry.tasks,
     restore: entry.lines?.length ? { lines: entry.lines, closedAt: entry.closedAt } : undefined,
+    setUp: agent ? t => resumeWhenReopened(t, agent) : undefined,
   });
   // Its earlier output comes along.
   if (entry.earlier) send(PAGE.earlierMove, { from: entry.earlier, to: tab.id });

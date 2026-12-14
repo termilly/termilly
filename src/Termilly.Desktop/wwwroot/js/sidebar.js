@@ -52,6 +52,7 @@ import { lockOnRow } from './allowmark.js';
 import { keepsTab, keepsRemote, sidebarFilter } from './sidebarfilter.js';
 import { isFiltering, keepsRuns } from './sidebarfilterrules.js';
 import { groupsHtml, onGroupClick } from './sidebargroups.js';
+import { wireGroupDrag } from './sidebargroupdrag.js';
 import { drawSidebarBar } from './sidebarbar.js';
 
 /** The + on a workspace's row: drawn at its own 13px, an odd size, so its lines are on whole pixels and in the middle. */
@@ -72,6 +73,7 @@ const RESIZING = 'resizing-sidebar';
 
 const sidebar = byId('sidebar');
 const list = byId(WORKSPACE_LIST_ID);
+wireGroupDrag(list);
 const rail = byId('ws-rail');
 const flyout = byId('ws-flyout');
 // In the sidebar header, and atop the icon rail.
@@ -323,7 +325,7 @@ for (const event of [EVENTS.workspaces, EVENTS.tab, EVENTS.tags, EVENTS.focus, E
  */
 const shownSettings = () => {
   const { agents, interface: ui, terminal, safety } = state.settings;
-  return JSON.stringify([costMode(), agents.line, agents.tasksInSidebar, ui.showActivity, terminal.ports, safety.environments]);
+  return JSON.stringify([costMode(), agents.line, agents.tasksInSidebar, ui.showActivity, ui.recentlyClosedRows, terminal.ports, safety.environments]);
 };
 // Settings change often in the background (saves of the window's state, the cost ledger): drawn again only when one the
 // rows show did, so focus, a click under way and a menu's row stay as they are otherwise.

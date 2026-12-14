@@ -62,3 +62,11 @@ test("the box takes the keyboard as the view first shows, only from its own pane
   assert.equal(takesKeyboardOnShow({ appearing: true, paneHasKeyboard: true, drawerOpen: true }), false); // the drawer's keys go to the terminal
   assert.equal(takesKeyboardOnShow({ appearing: false, paneHasKeyboard: true, drawerOpen: false }), false); // already showing: focus left as it is
 });
+
+test('a click in the Chat gives the box the keyboard, unless it selected text, hit a control or the drawer is open', async () => {
+  const { clickTakesBox } = await import(`${js}/compactcomposer.js`);
+  assert.equal(clickTakesBox({ selecting: false, onControl: false, drawerOpen: false }), true); // a click in the feed
+  assert.equal(clickTakesBox({ selecting: true, onControl: false, drawerOpen: false }), false); // text being selected stays selected
+  assert.equal(clickTakesBox({ selecting: false, onControl: true, drawerOpen: false }), false); // a button, link or field keeps its click
+  assert.equal(clickTakesBox({ selecting: false, onControl: false, drawerOpen: true }), false); // the drawer's keys go to the terminal
+});

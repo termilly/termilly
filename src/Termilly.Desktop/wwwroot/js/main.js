@@ -104,7 +104,6 @@ import './cost.js';
 import './quit.js';
 import './gitstatus.js';
 import { openViewer } from './viewer.js';
-import { openRecordings, openRewind } from './replay.js';
 import { handleExit as handleSshExit } from './reconnect.js';
 import { openAttach } from './tmux.js';
 import { applySettings, toggleSettings, toggleTheme, settingEntries, openSetting } from './settings.js';
@@ -113,8 +112,7 @@ import './statusbar.js';
 import './planrefresh.js';
 import { beginRename } from './rename.js';
 import { closeByHand } from './closeterminal.js';
-import { TAG_BUTTON } from './tabmenu.js';
-import { openTagPicker } from './tagpicker.js';
+import { openTerminalTags } from './tabmenu.js';
 import { keysHtml } from './ui.js';
 import { updateSettings, DEFAULT_ZOOM, ZOOM_STEP } from './preferences.js';
 import { clampZoom, zoomOf } from './zoomrules.js';
@@ -201,9 +199,7 @@ const commands = {
   renameTerminal: () => renameIfAny(terminalInSight()),
   tagTerminal: () => {
     const tab = terminalInSight();
-    if (tab) {
-      openTagPicker(tab, /** @type {Element} */ (/** @type {TabView} */ (tab.view).header.querySelector(TAG_BUTTON)));
-    }
+    if (tab) openTerminalTags(tab);
   },
   newWorkspace: () => openNewWorkspace(),
   toggleSidebar,
@@ -254,8 +250,6 @@ setCommands(() => [
   { label: 'Copy the last command’s output', keywords: 'clipboard result', run: commands.copyLastOutput },
   { label: 'Stop all agents in this workspace', keywords: 'interrupt escape claude codex halt', run: () => setTimeout(() => stopAllAgents()) },
   { label: 'Open the last command’s output in a viewer', keywords: 'output viewer filter follow log json grep tail', run: () => setTimeout(() => openViewer(focusedTab())) },
-  { label: 'Open a recording', keywords: 'replay asciicast cast asciinema recording play', run: () => setTimeout(openRecordings) },
-  { label: 'Rewind this terminal', keywords: 'replay instant back history screen earlier', run: () => setTimeout(() => focusedTab() && openRewind(/** @type {Tab} */ (focusedTab()))) },
   { label: 'Attach tmux', keywords: 'tmux control mode -CC attach session server remote panes windows wsl ssh', run: () => setTimeout(openAttach) },
   { label: 'Run a snippet or task', keywords: 'snippets saved commands run snippet macro button bar vs code tasks repo', hint: keyHint(KEY_ID.snippets), run: () => setTimeout(openSnippetPick) },
   { label: 'Schedules', keywords: 'schedule cron timer run on time report recurring nightly', hint: keyHint(KEY_ID.schedules), run: () => setTimeout(toggleSchedules) },

@@ -203,6 +203,14 @@ internal static partial class SettingValues
         public const int DaysPerMonth = 30;
     }
 
+    /// <summary>How many closed agents the sidebar's Recently closed Agents group lists; Show all opens the rest in search.</summary>
+    public static class RecentlyClosedRows
+    {
+        public const int Default = 5;
+        /// <summary>The choices Settings offers.</summary>
+        public static readonly IReadOnlyList<int> All = [Default, 10, 20, 50];
+    }
+
     /// <summary>The most clips Clipboard keeps that aren't pinned (Settings › Terminal › Clipboard).</summary>
     public static class ClipLimit
     {
@@ -269,14 +277,6 @@ internal static partial class SettingValues
     {
         public const int Default = 12;
         public static readonly IReadOnlyList<int> All = [0, 4, 8, Default];
-    }
-
-    /// <summary>Terminal logs: plain text (escape codes stripped, commands marked) or raw.</summary>
-    public static class LogFormat
-    {
-        public const string Plain = "plain";
-        public const string Raw = "raw";
-        public const string Default = Plain;
     }
 
     /// <summary>When pasting into a production terminal asks first (js/environments.js decides; the host only keeps it).</summary>

@@ -128,3 +128,9 @@
 .cv-reply-tools { display: flex; margin: -2px 0 6px; }
 /* In a chapter's heading the button goes under the reply too, not beside it. */
 .cv-chapter-head > .cv-reply-tools { order: 1; flex-basis: 100%; margin: 0; }
+/* A table's copy buttons, under it (js/tablecopy.js). The labels come from aria-label, so a search or a copy of the
+   reply doesn't read them as its words. */
+.cv-table-tools { display: flex; gap: 2px; margin: -2px 0 6px; white-space: normal; user-select: none; }
+.cv-table-copy { padding: 1px 6px; border-radius: 5px; color: var(--muted); font-size: 0.9em; }
+.cv-table-copy::after { content: attr(aria-label); }
+.cv-table-copy:hover { background: var(--hover); color: var(--text); }

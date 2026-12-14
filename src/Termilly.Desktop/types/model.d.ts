@@ -355,6 +355,8 @@ interface Tab {
   promptsClearedAt?: number | null;
   /** When its Replies and its Tool calls were last cleared, each on its own (by AgentStepKind): older ones are hidden. */
   stepsClearedAt?: Record<string, number>;
+  /** The last agent session resumed in it (js/terminals.js prepareStart): a conversation, with or without a turn since. */
+  resumedSession?: string | null;
   /** Its agent was ended, to resume (js/hibernate.js). */
   hibernated?: { session: string; at: number; folder?: string | null; kind?: string } | null;
   /**
@@ -416,12 +418,6 @@ interface Tab {
   scan?: import('../wwwroot/js/triggers.js').TriggerScan;
   /** Its one-off alerts (js/triggers.js). */
   alerts?: import('../wwwroot/js/triggers.js').OneOffAlerts;
-  /** Its session log (js/logging.js). */
-  log?: import('../wwwroot/js/logging.js').SessionLog;
-  /** Its recording (js/replay.js). */
-  recording?: import('../wwwroot/js/replay.js').Recording;
-  /** Its recent output kept in memory (js/replay.js). */
-  rewind?: import('../wwwroot/js/replay.js').RewindBuffer;
   /** Its agent's subagents (js/subagents.js). */
   subagents?: import('../wwwroot/js/subagents.js').Subagents;
   /** Its finished subagents and tasks the task viewer lists till cleared, by key (js/tasklist.js). */

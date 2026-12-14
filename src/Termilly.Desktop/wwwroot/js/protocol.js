@@ -111,10 +111,6 @@ export const PAGE = Object.freeze({
   layoutImport: 'layout:import',
   layoutProbe: 'layout:probe',
   limitsRefresh: 'limits:refresh',
-  logLines: 'log:lines',
-  logReveal: 'log:reveal',
-  logStart: 'log:start',
-  logStop: 'log:stop',
   memoryMeasure: 'memory:measure',
   menuState: 'menu:state',
   notepadOpen: 'notepad:open',
@@ -152,12 +148,6 @@ export const PAGE = Object.freeze({
   promptsList: 'prompts:list',
   quitAnswer: 'quit:answer',
   ready: 'ready',
-  recList: 'rec:list',
-  recLoad: 'rec:load',
-  recMark: 'rec:mark',
-  recReveal: 'rec:reveal',
-  recStart: 'rec:start',
-  recStop: 'rec:stop',
   remoteHook: 'remote:hook',
   remoteInstall: 'remote:install',
   remoteRemove: 'remote:remove',
@@ -328,7 +318,6 @@ export const HOST = Object.freeze({
   layoutError: 'layout:error',
   layoutExported: 'layout:exported',
   layoutFound: 'layout:found',
-  logStatus: 'log:status',
   memory: 'memory',
   menuCommand: 'menu:command',
   notepadOpened: 'notepad:opened',
@@ -360,9 +349,6 @@ export const HOST = Object.freeze({
   profiles: 'profiles',
   promptsListed: 'prompts:listed',
   quitAsk: 'quit:ask',
-  recData: 'rec:data',
-  recList: 'rec:list',
-  recStatus: 'rec:status',
   remoteInstall: 'remote:install',
   remoteRemove: 'remote:remove',
   replay: 'replay',
@@ -559,10 +545,6 @@ export const HOST = Object.freeze({
 /** @typedef {{  }} Page_layoutImport */
 /** @typedef {{ requestId?: string|null, dir?: string|null }} Page_layoutProbe */
 /** @typedef {{ agent?: string|null }} Page_limitsRefresh */
-/** @typedef {{ id?: string, lines?: Array<string>|null }} Page_logLines */
-/** @typedef {{ id?: string }} Page_logReveal */
-/** @typedef {{ id?: string, workspace?: string|null, name?: string|null }} Page_logStart */
-/** @typedef {{ id?: string }} Page_logStop */
 /** @typedef {{  }} Page_memoryMeasure */
 /** @typedef {{ canChange?: boolean, canSplit?: boolean, canSelect?: boolean }} Page_menuState */
 /** @typedef {{ requestId?: string|null, path?: string|null }} Page_notepadOpen */
@@ -600,12 +582,6 @@ export const HOST = Object.freeze({
 /** @typedef {{ requestId?: string|null, id?: string|null, sessions?: Array<string>|null }} Page_promptsList */
 /** @typedef {{ answer?: string|null }} Page_quitAnswer */
 /** @typedef {{  }} Page_ready */
-/** @typedef {{  }} Page_recList */
-/** @typedef {{ path?: string|null }} Page_recLoad */
-/** @typedef {{ id?: string, label?: string|null }} Page_recMark */
-/** @typedef {{ path?: string|null }} Page_recReveal */
-/** @typedef {{ id?: string, cols?: number, rows?: number, title?: string|null, seed?: string|null }} Page_recStart */
-/** @typedef {{ id?: string }} Page_recStop */
 /** @typedef {{ id?: string, event?: string|null, payload?: string|null }} Page_remoteHook */
 /** @typedef {{ id?: string }} Page_remoteInstall */
 /** @typedef {{ id?: string }} Page_remoteRemove */
@@ -784,10 +760,6 @@ export const HOST = Object.freeze({
 /** @typedef {{ requestId: string|null, layout: any|null, warnings: Array<string>, path: string }} Host_layoutFound_0 */
 /** @typedef {{ requestId: string|null, layout: any|null }} Host_layoutFound_1 */
 /** @typedef {Host_layoutFound_0|Host_layoutFound_1} Host_layoutFound */
-/** @typedef {{ id: string, path: string, raw: boolean }} Host_logStatus_0 */
-/** @typedef {{ id: string, path: string|null }} Host_logStatus_1 */
-/** @typedef {{ id: string, error: string, path: string|null }} Host_logStatus_2 */
-/** @typedef {Host_logStatus_0|Host_logStatus_1|Host_logStatus_2} Host_logStatus */
 /** @typedef {{ sessions: Object<string, number>, app: number, webView: number }} Host_memory */
 /** @typedef {{ id: string }} Host_menuCommand */
 /** @typedef {{ requestId: string|null, path: string|null, text?: string|null, error?: string|null }} Host_notepadOpened */
@@ -819,14 +791,6 @@ export const HOST = Object.freeze({
 /** @typedef {{ profiles: Array<ProfileSummary> }} Host_profiles */
 /** @typedef {{ requestId: string|null, prompts: Array<AgentPrompt>, error?: string|null, steps?: Array<AgentStep>|null }} Host_promptsListed */
 /** @typedef {{  }} Host_quitAsk */
-/** @typedef {{ path: string, name: string, text: string }} Host_recData_0 */
-/** @typedef {{ path: string|null, error: string }} Host_recData_1 */
-/** @typedef {Host_recData_0|Host_recData_1} Host_recData */
-/** @typedef {{ items: Array<any> }} Host_recList */
-/** @typedef {{ id: string, path: string|null }} Host_recStatus_0 */
-/** @typedef {{ id: string, error: string, path: string|null }} Host_recStatus_1 */
-/** @typedef {{ id: string, full: string, path: string|null }} Host_recStatus_2 */
-/** @typedef {Host_recStatus_0|Host_recStatus_1|Host_recStatus_2} Host_recStatus */
 /** @typedef {{ id: string, command: string, payload: string }} Host_remoteInstall_0 */
 /** @typedef {{ id: string, error: string }} Host_remoteInstall_1 */
 /** @typedef {Host_remoteInstall_0|Host_remoteInstall_1} Host_remoteInstall */
@@ -1018,10 +982,6 @@ export const HOST = Object.freeze({
  *   'layout:import': Page_layoutImport,
  *   'layout:probe': Page_layoutProbe,
  *   'limits:refresh': Page_limitsRefresh,
- *   'log:lines': Page_logLines,
- *   'log:reveal': Page_logReveal,
- *   'log:start': Page_logStart,
- *   'log:stop': Page_logStop,
  *   'memory:measure': Page_memoryMeasure,
  *   'menu:state': Page_menuState,
  *   'notepad:open': Page_notepadOpen,
@@ -1059,12 +1019,6 @@ export const HOST = Object.freeze({
  *   'prompts:list': Page_promptsList,
  *   'quit:answer': Page_quitAnswer,
  *   'ready': Page_ready,
- *   'rec:list': Page_recList,
- *   'rec:load': Page_recLoad,
- *   'rec:mark': Page_recMark,
- *   'rec:reveal': Page_recReveal,
- *   'rec:start': Page_recStart,
- *   'rec:stop': Page_recStop,
  *   'remote:hook': Page_remoteHook,
  *   'remote:install': Page_remoteInstall,
  *   'remote:remove': Page_remoteRemove,
@@ -1235,7 +1189,6 @@ export const HOST = Object.freeze({
  *   'layout:error': Host_layoutError,
  *   'layout:exported': Host_layoutExported,
  *   'layout:found': Host_layoutFound,
- *   'log:status': Host_logStatus,
  *   'memory': Host_memory,
  *   'menu:command': Host_menuCommand,
  *   'notepad:opened': Host_notepadOpened,
@@ -1267,9 +1220,6 @@ export const HOST = Object.freeze({
  *   'profiles': Host_profiles,
  *   'prompts:listed': Host_promptsListed,
  *   'quit:ask': Host_quitAsk,
- *   'rec:data': Host_recData,
- *   'rec:list': Host_recList,
- *   'rec:status': Host_recStatus,
  *   'remote:install': Host_remoteInstall,
  *   'remote:remove': Host_remoteRemove,
  *   'replay': Host_replay,

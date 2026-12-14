@@ -832,6 +832,10 @@ export const SETTING_VALUES = Object.freeze({
     max: 36500,
     daysPerMonth: 30,
   }),
+  recentlyClosedRows: Object.freeze({
+    default: 5,
+    all: Object.freeze([5, 10, 20, 50]),
+  }),
   clipLimit: Object.freeze({
     default: 100,
     min: 10,
@@ -874,11 +878,6 @@ export const SETTING_VALUES = Object.freeze({
   agentLimit: Object.freeze({
     default: 12,
     all: Object.freeze([0, 4, 8, 12]),
-  }),
-  logFormat: Object.freeze({
-    plain: 'plain',
-    raw: 'raw',
-    default: 'plain',
   }),
   prodPaste: Object.freeze({
     always: 'always',
@@ -1086,6 +1085,12 @@ export const SETTING_VALUES = Object.freeze({
   soundWhen: Object.freeze({
     default: 'workspace',
     all: Object.freeze(['always', 'terminal', 'workspace', 'app']),
+  }),
+  scheduleOutput: Object.freeze({
+    lastLine: 'last-line',
+    lastLines: 'last-lines',
+    default: 'last-line',
+    all: Object.freeze(['last-line', 'last-lines']),
   }),
   sound: Object.freeze({
     none: 'none',
