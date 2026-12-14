@@ -116,7 +116,8 @@ import { closeByHand } from './closeterminal.js';
 import { TAG_BUTTON } from './tabmenu.js';
 import { openTagPicker } from './tagpicker.js';
 import { keysHtml } from './ui.js';
-import { updateSettings, DEFAULT_ZOOM, MIN_ZOOM, MAX_ZOOM, ZOOM_STEP } from './preferences.js';
+import { updateSettings, DEFAULT_ZOOM, ZOOM_STEP } from './preferences.js';
+import { clampZoom, zoomOf } from './zoomrules.js';
 import { openNewWorkspace } from './newworkspace.js';
 import { remoteGit } from './remotehost.js';
 import { AGENT_KIND, AGENT_STATE, MENU_COMMAND, SETTING_VALUES, STARTUP_LINE_PERCENT, WINDOW_ACTION } from './constants.js';
@@ -152,7 +153,7 @@ const ZERO_KEYS = ['Digit0', 'Numpad0'];
  * @param {number} step
  */
 const zoomBy = step => updateSettings(GROUPS.interface, {
-  zoom: Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, (state.settings.interface.zoom ?? DEFAULT_ZOOM) + step)),
+  zoom: clampZoom(zoomOf(state.settings) + step),
 });
 const MINUS_KEYS = ['Minus', 'NumpadSubtract'];
 /**
@@ -404,12 +405,15 @@ setKeyHandler(e => {
   return !swallowKeypress;
 });
 
+/** Where keys are text, so no shortcut: a terminal and the fields. Not a slider, which takes no text. */
+const TYPED_INTO = '.xterm, input:not([type="range"]), select, textarea';
+
 // Shortcuts when no terminal has focus (e.g. an empty workspace), except while typing in a field; in a detached
 // window too. The compact view's prompt box stands in for its terminal, so they work there as in the terminal.
 inEachDocument(doc => doc.addEventListener('keydown', e => {
   // The target may be the document itself, which has no closest(). The prompt box is inside its terminal's element.
   const target = /** @type {HTMLElement} */ (e.target);
-  if (!target.closest?.(COMPACT_INPUT) && target.closest?.('.xterm, input, select, textarea')) return;
+  if (!target.closest?.(COMPACT_INPUT) && target.closest?.(TYPED_INTO)) return;
   if (runShortcut(e)) e.preventDefault();
 }));
 

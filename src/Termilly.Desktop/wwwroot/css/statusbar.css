@@ -9,7 +9,7 @@
 }
 .pane-statusbar[hidden] { display: none; }
 /* The window's bar (js/windowbar.js), under everything: the same bar, with the window's edge for padding. */
-.window-statusbar { padding: 0 8px; }
+.window-statusbar { padding: 0 8px; container-type: inline-size; }
 /* Termilly's logo (js/applogo.js) at 14px: inside the bar's height, which stays as it is. stroke: none, as the app's
    icons are drawn with lines and the logo is filled shapes with no outline. */
 .sb-item.sb-app { padding: 0 4px; }
@@ -35,6 +35,13 @@
 .sb-item.sb-outside { flex: 0 1 auto; min-width: 0; color: var(--attention); }
 .sb-outside-name { overflow: hidden; max-width: 180px; text-overflow: ellipsis; }
 .sb-fill { flex: 1; min-width: 4px; }
+/* The app's zoom at the window bar's end (js/windowbar.js): Settings' slider, smaller, and its percentage. */
+.sb-zoom { display: inline-flex; flex: none; align-items: center; }
+.sb-zoom .zoom-slider { flex: none; width: 72px; height: 3px; margin: 0 2px 0 6px; }
+.sb-zoom .zoom-slider::-webkit-slider-thumb { width: 9px; height: 9px; border: 0; }
+.sb-zoom .zoom-value { justify-content: flex-end; min-width: 40px; }
+/* A narrow bar (a small window, a big zoom) keeps the percentage and lets the slider go. */
+@container (max-width: 640px) { .sb-zoom .zoom-slider { display: none; } }
 .sb-item { display: inline-flex; flex: none; align-items: center; gap: 5px; height: 18px; padding: 0 6px; border-radius: 4px; color: var(--muted); }
 button.sb-item:hover, button.sb-item.open { background: var(--hover); color: var(--text); }
 /* The model, as the terminal's title (.pane-title): bright only in the terminal in use. */

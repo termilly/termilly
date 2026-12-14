@@ -6,7 +6,9 @@ import { onHost, sys, SYSTEM_NAME } from '../host.js';
 import { state, getSetting, GROUPS } from '../store.js';
 import { TERM_FONT_VAR } from '../themes.js';
 import { cssString, ICONS } from '../ui.js';
-import { setSetting, updateSettings, MIN_ZOOM, MAX_ZOOM, ZOOM_STEP, DEFAULT_ZOOM } from '../preferences.js';
+import { setSetting, updateSettings, ZOOM_STEP } from '../preferences.js';
+import { zoomSliderHtml, zoomOf, zoomText } from '../zoomrules.js';
+import { setZoom, syncZoomSliders } from '../zoomslider.js';
 import { row, seg, toggle, group } from './controls.js';
 import { cursorChoice, lineHeightChoice } from './appearancepictures.js';
 import { SECTION, body, layer } from './page.js';
@@ -72,8 +74,8 @@ const textSize = (px, titles) => ({ value: px, step: FONT_STEP, text: `${px}px`,
 
 /** The whole app's size, its text, icons and terminals together (zoom, in percent). */
 function appSize() {
-  const zoom = state.settings.interface.zoom ?? DEFAULT_ZOOM;
-  return { value: zoom, step: ZOOM_STEP, text: `${zoom}%`, titles: APP_SIZE_TITLES };
+  const zoom = zoomOf(state.settings);
+  return { value: zoom, step: ZOOM_STEP, text: zoomText(zoom), titles: APP_SIZE_TITLES };
 }
 
 /**
@@ -115,7 +117,7 @@ const FONT_TARGETS = {
       : { label: 'Windows default (Corbel)', note: 'Windows default', css: 'var(--ui-default-font)' },
     sample: 'Workspaces · Settings · Notifications', sized: false,
     size: appSize,
-    setSize: value => updateSettings(GROUPS.interface, { zoom: Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, value)) }),
+    setSize: setZoom,
   },
 };
 
@@ -186,6 +188,7 @@ function revealChosenFonts() {
  * @param {HTMLElement} root
  */
 function syncFonts(root) {
+  syncZoomSliders(root);
   if (root.querySelector('#font-card')) showPickedFont(root);
   for (const picker of /** @type {NodeListOf<HTMLElement>} */ (root.querySelectorAll(FONT_PICKER))) {
     const chosen = getSetting(/** @type {string} */ (picker.dataset.fontSetting)) ?? '';
@@ -256,7 +259,9 @@ const TEXT = {
           </div>
           <div class="font-sample" id="font-sample"></div>
           ${fontPicker(fontTarget)}
-        </div>`, { stack: true, keywords: 'font family typeface terminal agent agents minimal compact detailed app size zoom bigger smaller' })))
+        </div>`, { stack: true, keywords: 'font family typeface terminal agent agents minimal compact detailed app size zoom bigger smaller' })
+      + row('Zoom', 'The whole app: text, icons and terminals.',
+        `<div class="size-control">${zoomSliderHtml(zoomOf(state.settings), 'set-range-value')}</div>`, { keywords: 'zoom app size scale bigger smaller percent' })))
     + group('Terminal text',
       row('GPU rendering', 'Drawn by the graphics card: smoother and faster. Greyscale text.',
         toggle('terminal.gpuRendering'), { keywords: 'gpu webgl renderer performance frame rate fps smooth scroll', needs: '!terminal.lowMemory' })

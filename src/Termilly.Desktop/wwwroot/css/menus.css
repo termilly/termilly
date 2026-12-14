@@ -83,6 +83,11 @@
 .size-control button:hover { background: var(--hover); color: var(--text); }
 .size-control button svg { width: 12px; height: 12px; stroke-width: 1.4; }
 #font-size-value, .set-range-value { width: 36px; text-align: right; font-variant-numeric: tabular-nums; }
+/* The zoom's percentage is a button (it goes back to 100%), drawn as the other sliders' values. */
+.size-control button.zoom-value { display: block; width: 40px; height: auto; padding: 0; border: 0; color: inherit; }
+.size-control button.zoom-value:hover { background: none; color: var(--accent); }
+/* The keyboard on a zoom slider: a ring around its thumb, as the effort slider's. */
+.zoom-slider:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 3px var(--accent-fill); }
 
 #font-size-range, .set-range {
   flex: 1;

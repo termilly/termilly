@@ -2,7 +2,8 @@
 // The window's status bar, under everything (Settings › Terminal › Status bar): what every terminal's bar used to
 // repeat, said once. Termilly's logo (a menu: Settings, the website's pages, the update check), its version, how many
 // agents work and wait for you, each agent's plan limits (the account signed in on this PC), and on the right the
-// repository and branch of the workspace on screen, which opens the branch picker. A terminal's own bar (statusbar.js) keeps what is its own.
+// repository and branch of the workspace on screen, which opens the branch picker, then the app's zoom as a slider.
+// A terminal's own bar (statusbar.js) keeps what is its own.
 
 import { state, on, emit, runningAgent, isRemote, EVENTS } from './store.js';
 import { planItemsHtml, sessionShown, openUsage } from './claudeusage.js';
@@ -23,6 +24,8 @@ import { escapeHtml, ICONS } from './ui.js';
 import { byId, setHtmlIfChanged, targetOf, SIDE } from './dom.js';
 import { AGENT_KIND } from './constants.js';
 import { windowBarShown } from './statusbarrules.js';
+import { zoomSliderHtml, zoomOf } from './zoomrules.js';
+import { ZOOM_SLIDER_HELD, ZOOM_CONTROLS } from './zoomslider.js';
 
 const bar = byId('window-statusbar');
 
@@ -86,15 +89,26 @@ const shownRepo = () => shownWindowRepo().repo;
  */
 const worktreeHtml = (repo, base) => `${aheadBehindHtml(repo)}<span class="sb-sep"></span><span class="sb-item sb-worktree" title="${escapeHtml(repo.root)}">${escapeHtml(`worktree of ${base.detached || !base.branch ? folderName(base.root) : base.branch}`)}</span><span class="sb-sep"></span>${branchHtml(repo)}`;
 
+/** The app's zoom at the bar's end: the slider, and the percentage, which goes back to 100%. */
+const zoomHtml = () => `<span class="sb-sep"></span><span class="sb-zoom">${zoomSliderHtml(zoomOf(state.settings), 'sb-item')}</span>`;
+
+/** Which of the zoom's controls the keyboard is on (its selector), if one of the bar's. */
+const zoomControlInUse = () => ZOOM_CONTROLS.find(control => bar.contains(document.activeElement) && document.activeElement?.matches(control));
+
 function update() {
   bar.hidden = !windowBarShown(state.settings);
+  // A redraw would take the slider out of the hand that drags it: once it's let go.
+  if (bar.querySelector(ZOOM_SLIDER_HELD)) return void addEventListener('pointerup', later, { once: true });
+  const inUse = zoomControlInUse();
   // No bar: the new version's notice is the title bar's.
   if (bar.hidden) return void placeUpdateNotice(null);
   const version = updateStatus.current;
   const { repo, base } = shownWindowRepo();
   setHtmlIfChanged(bar, APP_BUTTON + (version ? `<span class="sb-item sb-version" title="${escapeHtml(`Termilly ${version}`)}">${escapeHtml(version)}</span>` : '')
     + countsHtml() + LIMIT_AGENTS.map(limitsHtml).join('')
-    + `<span class="sb-fill"></span>${repo ? (base ? worktreeHtml(repo, base) : repoHtml(repo)) : ''}`);
+    + `<span class="sb-fill"></span>${repo ? (base ? worktreeHtml(repo, base) : repoHtml(repo)) : ''}${zoomHtml()}`);
+  // The keyboard stays on the zoom control it was on, drawn anew: the arrow keys go on moving the slider.
+  if (inUse && !zoomControlInUse()) /** @type {HTMLElement | null} */ (bar.querySelector(inUse))?.focus();
   // The new version's notice follows the running version (or the logo, until the version is known).
   placeUpdateNotice(bar.querySelector(VERSION_ITEM) ?? bar.querySelector(APP_BUTTON_ITEM));
 }
