@@ -30,7 +30,8 @@ import { resumeWhenReopened } from './snapshot.js';
 import { isAgentEntry } from './closedagents.js';
 import {
   conversationsFound, conversationRowHtml, conversationPreviewHtml, resumeConversation, resumeCommand, forgetConversations,
-  showOwnConversations, showsOwnConversations, conversationsLoading, CONVERSATIONS_IN_ALL,
+  showOwnConversations, showsOwnConversations, conversationsLoading, conversationsTotal, conversationsCurrent,
+  CONVERSATIONS_IN_ALL, CONVERSATIONS_LISTED,
 } from './paletteconversations.js';
 
 /**
@@ -141,7 +142,7 @@ const GROUP_TITLES = { open: 'Open terminals', closed: 'Recently closed', worksp
 /** The views opened by their own keys, named where the chips are (they have no chip). */
 const OWN_VIEWS = { [PALETTE_VIEW.ran]: 'Command history', [PALETTE_VIEW.go]: 'Go to', [PALETTE_VIEW.closedAgents]: 'Recently closed Agents' };
 /** @type {Record<string, number>} */
-const LIMITS = { open: 40, closed: 40, conversations: 100, workspaces: 12, commands: 12, go: 60, ran: 200, files: 300 };
+const LIMITS = { open: 40, closed: 40, conversations: CONVERSATIONS_LISTED, workspaces: 12, commands: 12, go: 60, ran: 200, files: 300 };
 /** How many of a terminal's matching lines are listed under it (the newest); the preview steps through the rest. */
 const MOST_HITS = 50;
 /** How many files the All view lists (the Files chip lists them all). */
@@ -698,6 +699,13 @@ const CONVERSATION_WORDS = '<code>agent:</code> <code>in:</code> <code>branch:</
 const ownSwitchHtml = () => `<button class="fchip fown" role="switch" aria-checked="${showsOwnConversations()}" ${OWN_SWITCH}
   title="Also list sessions Termilly started: team members, workers and reviews">Termilly’s own<span class="switch"><span></span></span></button>`;
 
+/**
+ * How many of a kind matched: the conversations the host found in all, of which only the best are listed.
+ * @param {string} kind
+ * @param {PaletteResult[]} list
+ */
+const countOf = (kind, list) => (kind === KIND.conversations && list.length ? conversationsTotal() : list.length);
+
 /** Draws the results again when an answer comes, while the search window is open. */
 const drawAgain = () => { if (!layer.hidden) pause.refresh(); };
 
@@ -729,7 +737,7 @@ function run() {
     const list = groups[kind] ?? [];
     if (!list.length) continue;
     const shown = list.slice(0, limitOf(kind));
-    html += `<div class="res-group">${GROUP_TITLES[kind]}<span>${list.length}</span></div>`;
+    html += `<div class="res-group">${GROUP_TITLES[kind]}<span>${countOf(kind, list)}</span></div>`;
     for (const r of shown) {
       html += rowHtml(r, results.length, q);
       results.push(r);
@@ -745,7 +753,7 @@ function run() {
 
   /** @type {Record<string, number>} */
   const counts = { [PALETTE_VIEW.all]: 0 };
-  for (const [kind, list] of Object.entries(groups)) counts[kind] = list.length;
+  for (const [kind, list] of Object.entries(groups)) counts[kind] = countOf(kind, list);
   counts.all = Object.values(groups).reduce((n, list) => n + list.length, 0);
   const ownView = /** @type {Record<string, string>} */ (OWN_VIEWS)[filter];
   filtersEl.innerHTML = (ownView ? `<span class="fview">${ownView}</span>` : '') + FILTERS.map(([id, label]) =>
@@ -871,7 +879,7 @@ function activate(r = results[selected]) {
   } else if (r.kind === KIND.files) {
     goToPrinted(r);
   } else if (r.kind === KIND.conversations) {
-    resumeConversation(r);
+    if (conversationsCurrent()) resumeConversation(r);
   } else if (r.kind === KIND.ran) {
     insertCommand(r.entry.command);
   } else {

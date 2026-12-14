@@ -11,11 +11,20 @@ namespace Termilly.Desktop.Features;
 /// </summary>
 internal sealed class ConversationsHandler(PageChannel page, Vault vault, ConversationIndex index, IOwnConversations own) : IMessageHandler
 {
+    /// <summary>The preview shows this many turns at most.</summary>
+    public const int MostTurns = 50;
+
+    /// <summary>The newest search asked: one typed over before it ran isn't worth running.</summary>
+    private long _latest;
+
     public void Register(MessageRouter router)
     {
-        router.On<FromPage.ConversationsSearch>(m => Task.Run(() => Search(m)));
-        router.On<FromPage.ConversationRead>(m => Task.Run(() =>
-            page.Post(new ToPage.ConversationTurns(m.RequestId, vault.IsLocked ? null : index.Find(m.Agent, m.Session)))));
+        router.On<FromPage.ConversationsSearch>(m =>
+        {
+            var asked = Interlocked.Increment(ref _latest);
+            Task.Run(() => Search(m, asked));
+        });
+        router.On<FromPage.ConversationRead>(m => Task.Run(() => Read(m)));
         router.On<FromPage.ConversationOwn>(m =>
         {
             if (AgentKinds.All.Contains(m.Agent) && m.Session.Length > 0)
@@ -25,8 +34,26 @@ internal sealed class ConversationsHandler(PageChannel page, Vault vault, Conver
         });
     }
 
-    private void Search(FromPage.ConversationsSearch m)
+    private void Read(FromPage.ConversationRead m)
     {
+        if (vault.IsLocked || index.Find(m.Agent, m.Session) is not { } c)
+        {
+            page.Post(new ToPage.ConversationTurns(m.RequestId, null, 0, 0));
+            return;
+        }
+        var from = Math.Clamp(m.From, 0, c.Turns.Count);
+        var count = Math.Clamp(m.Count, 0, MostTurns);
+        page.Post(new ToPage.ConversationTurns(m.RequestId, c.Turns.Skip(from).Take(count).ToArray(), from, c.Turns.Count));
+    }
+
+    private void Search(FromPage.ConversationsSearch m, long asked)
+    {
+        if (asked != Interlocked.Read(ref _latest))
+        {
+            page.Post(new ToPage.ConversationsFound(m.RequestId, new ConversationResults([], 0), index.Ready));
+            return;
+        }
+        index.SawFolder(m.Query?.Here);
         if (vault.IsLocked)
         {
             page.Post(new ToPage.ConversationsFound(m.RequestId, new ConversationResults([], 0), Ready: true));

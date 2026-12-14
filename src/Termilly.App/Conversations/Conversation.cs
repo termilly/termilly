@@ -1,3 +1,6 @@
+using System.IO;
+using System.Text.RegularExpressions;
+
 namespace Termilly.Desktop.Conversations;
 
 /// <summary>Who said a turn of a conversation: the user, or the agent.</summary>
@@ -34,11 +37,40 @@ internal interface IConversationSource
     /// <summary>The agent (AgentKinds).</summary>
     string Agent { get; }
 
-    /// <summary>Its conversations as they are now; <paramref name="folders"/> are the folders the user works in.</summary>
-    IReadOnlyList<ConversationFile> List(IReadOnlyCollection<string> folders);
+    /// <summary>
+    /// Its conversations as they are now; <paramref name="folders"/> are the folders the user works in. Null when it
+    /// can't tell now: what's known of it stays.
+    /// </summary>
+    IReadOnlyList<ConversationFile>? List(IReadOnlyCollection<string> folders);
 
     /// <summary>One of them, read; null when it has nothing to show (no prompt) or can't be read.</summary>
     Conversation? Read(ConversationFile file);
+
+    /// <summary>A conversation's name where the agent keeps it apart from the transcript; null when it doesn't.</summary>
+    string? Title(ConversationFile file) => null;
+}
+
+/// <summary>Folders and session ids as the agents give them.</summary>
+internal static partial class FolderNames
+{
+    /// <summary>Folder names differ only in case on Linux; Windows and macOS ignore case.</summary>
+    public static StringComparer Comparer => OperatingSystem.IsLinux() ? StringComparer.Ordinal : StringComparer.OrdinalIgnoreCase;
+
+    public static StringComparison Comparison => OperatingSystem.IsLinux() ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase;
+
+    /// <summary>Whether two folders are the same one, a trailing separator or not.</summary>
+    public static bool Same(string? a, string? b) =>
+        a is not null && b is not null
+        && string.Equals(Path.TrimEndingDirectorySeparator(a), Path.TrimEndingDirectorySeparator(b), Comparison);
+
+    /// <summary>
+    /// A session id as resuming types it (js/agentkinds.js SESSION_ID): anything else, named so by a file or another
+    /// program, is left out, so it can never put words of its own on a command line.
+    /// </summary>
+    public static bool IsSessionId(string session) => SessionId().IsMatch(session);
+
+    [GeneratedRegex("^[A-Za-z0-9][A-Za-z0-9_-]{7,63}$")]
+    private static partial Regex SessionId();
 }
 
 /// <summary>Gathers a conversation's details and turns as a source reads it, then makes it.</summary>

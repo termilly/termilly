@@ -6,10 +6,10 @@
 // unless the user asks for them.
 
 import { PAGE, HOST } from './protocol.js';
-import { request, onHost } from './host.js';
-import { state, wsById, resumeAgentCommand } from './store.js';
-import { agentKind } from './agentkinds.js';
-import { AGENT_KIND } from './constants.js';
+import { request, onHost, platform, PLATFORM, mac } from './host.js';
+import { state, wsById, resumeAgentCommand, isSshProfile, defaultProfile } from './store.js';
+import { agentKind, SESSION_ID } from './agentkinds.js';
+import { AGENT_KIND, SPEAKER } from './constants.js';
 import { badgeHtml, escapeHtml, formatWhen } from './ui.js';
 import { focusedTab, newTab } from './panes.js';
 import { resumeWhenReopened } from './snapshot.js';
@@ -31,8 +31,6 @@ import { resumeWhenReopened } from './snapshot.js';
  *   who: string | null, background: boolean, here: string | null, limit: number }} ConversationQuery
  */
 
-/** Who said a turn (Speaker.cs). */
-const SPEAKER = Object.freeze({ you: 'you', agent: 'agent' });
 /** The narrowing words: a word with nothing after its colon still counts (me: alone means "in my prompts"). */
 const WORD = Object.freeze({ agent: 'agent', in: 'in', branch: 'branch', since: 'since', me: 'me', said: 'said' });
 const NARROWING = new RegExp(`^(${Object.values(WORD).join('|')}):(.*)$`);
@@ -41,7 +39,7 @@ const SINCE = /^(\d+)([dw]?)$/;
 const DAYS_IN = Object.freeze({ d: 1, w: 7, '': 1 });
 /** How many the All view lists, and the Conversations view. */
 export const CONVERSATIONS_IN_ALL = 5;
-const MOST_LISTED = 100;
+export const CONVERSATIONS_LISTED = 100;
 /** Turns the preview shows before the first one with the words, and in all. */
 const TURNS_BEFORE = 2;
 const TURNS_SHOWN = 12;
@@ -55,10 +53,15 @@ let askedFor = '';
 /** @type {ConversationResult[]} */
 let found = [];
 let foundTotal = 0;
+/** The query the rows shown answer. */
+let answered = '';
 let ready = true;
 /** @type {() => void} */
 let redraw = () => {};
-/** Each conversation's turns, once read for the preview. @type {Map<string, ConversationTurn[] | null>} */
+/**
+ * The turns read for the preview, by conversation and the turn they start at (null while they come).
+ * @type {Map<string, { turns: ConversationTurn[], total: number } | null>}
+ */
 const turns = new Map();
 
 const keyOf = (/** @type {ConversationInfo} */ info) => `${info.agent} ${info.session}`;
@@ -83,6 +86,9 @@ export const conversationsLoading = () => !ready;
 
 /** How many matched in all, beyond those listed. */
 export const conversationsTotal = () => foundTotal;
+
+/** Whether the list shown is for the search as typed: until the host answers, its rows can't be opened. */
+export const conversationsCurrent = () => answered === askedFor;
 
 /**
  * What a search's text asks: its words, and what narrows it (agent:codex in:termilly since:7d me:login).
@@ -130,7 +136,7 @@ function hereFolder() {
  */
 export function conversationsFound(text, limit, drawAgain) {
   redraw = drawAgain;
-  const query = conversationQuery(text, Math.min(limit, MOST_LISTED));
+  const query = conversationQuery(text, Math.min(limit, CONVERSATIONS_LISTED));
   const key = JSON.stringify(query);
   if (key !== askedFor) {
     askedFor = key;
@@ -139,16 +145,20 @@ export function conversationsFound(text, limit, drawAgain) {
       found = (m.results?.hits ?? []).map((/** @type {any} */ h) => ({ kind: 'conversations', info: h.info, snippets: h.snippets ?? [], matches: h.matches ?? 0 }));
       foundTotal = m.results?.total ?? found.length;
       ready = !!m.ready;
+      answered = key;
       drawAgain();
     });
   }
-  return found;
+  // Rows for another search are never shown: Enter would resume a conversation that no longer matches.
+  return answered === key ? found : [];
 }
 
 /** Forgets the last answer, so the next search asks again (the search window closed). */
 export function forgetConversations() {
   askedFor = '';
+  answered = '';
   found = [];
+  turns.clear();
 }
 
 /** The searched words, lower-case, without the narrowing ones. @param {string} text */
@@ -224,37 +234,55 @@ export function conversationPreviewHtml(r, text) {
  * @param {string[]} words
  */
 function turnsHtml(r, words) {
-  const key = keyOf(r.info);
+  const from = Math.max(0, (r.snippets[0]?.turn ?? 0) - TURNS_BEFORE);
+  const key = `${keyOf(r.info)} ${from}`;
   if (!turns.has(key)) {
     turns.set(key, null);
-    request(PAGE.conversationsRead, { agent: r.info.agent, session: r.info.session }).then(m => {
-      turns.set(key, m.conversation?.turns ?? []);
+    request(PAGE.conversationsRead, { agent: r.info.agent, session: r.info.session, from, count: TURNS_SHOWN }).then(m => {
+      turns.set(key, { turns: m.turns ?? [], total: m.total ?? 0 });
       redraw();
     });
   }
-  const all = turns.get(key);
-  if (!all) return '<div class="pv-note">Loading…</div>';
-  if (!all.length) return '<div class="pv-note">This conversation is no longer there.</div>';
-  const from = Math.max(0, (r.snippets[0]?.turn ?? 0) - TURNS_BEFORE);
-  return `<div class="pv-chat">${all.slice(from, from + TURNS_SHOWN).map(t => {
+  const read = turns.get(key);
+  if (!read) return '<div class="pv-note">Loading…</div>';
+  if (!read.turns.length) return '<div class="pv-note">This conversation is no longer there.</div>';
+  return `<div class="pv-chat">${read.turns.map(t => {
     const said = t.text.length > TURN_CHARACTERS ? t.text.slice(0, TURN_CHARACTERS) + '…' : t.text;
     const who = t.who === SPEAKER.you ? 'You' : agentKind(r.info.agent).short;
     return `<div class="pv-turn ${t.who}"><div class="pv-who">${who}</div><div class="pv-said">${markWords(said, words)}</div></div>`;
   }).join('')}</div>`;
 }
 
+/** Whether it can be resumed: its session is one the agent's resume takes, and nothing more. @param {ConversationResult} r */
+const resumable = r => SESSION_ID.test(r.info.session) && AGENT_KIND.all.includes(r.info.agent);
+
 /** What resumes it, typed at a shell. @param {ConversationResult} r */
-export const resumeCommand = r => resumeAgentCommand(r.info.session, r.info.agent) ?? '';
+export const resumeCommand = r => (resumable(r) ? resumeAgentCommand(r.info.session, r.info.agent) ?? '' : '');
+
+/** A shell on this computer: the default one, unless that connects to a server. */
+const localProfile = () => {
+  const preferred = defaultProfile();
+  if (!isSshProfile(state.profiles.find(p => p.id === preferred))) return preferred;
+  return state.profiles.find(p => !isSshProfile(p) && !p.startCommand)?.id ?? preferred;
+};
+
+/** Whether two folders are the same; Windows and the Mac ignore case, Linux doesn't. @param {string | null | undefined} a @param {string | null | undefined} b */
+const sameFolder = (a, b) => {
+  if (!a || !b) return false;
+  const trim = (/** @type {string} */ f) => f.replace(/[\\/]+$/, '');
+  return platform === PLATFORM.windows || mac ? trim(a).toLowerCase() === trim(b).toLowerCase() : trim(a) === trim(b);
+};
 
 /**
  * Resumes the conversation in a new terminal, in its folder, in the workspace for that folder when there is one.
  * @param {ConversationResult} r
  */
 export function resumeConversation(r) {
+  if (!resumable(r)) return null;
   const folder = r.info.folder;
-  const same = (/** @type {string | null | undefined} */ a) => !!a && !!folder && a.replace(/[\\/]+$/, '').toLowerCase() === folder.replace(/[\\/]+$/, '').toLowerCase();
-  const ws = state.workspaces.find(w => same(w.cwd)) ?? wsById(state.activeId);
+  const ws = state.workspaces.find(w => sameFolder(w.cwd, folder)) ?? wsById(state.activeId);
   return newTab({
+    profile: localProfile(),
     wsId: ws?.id ?? state.activeId,
     setUp: t => resumeWhenReopened(t, { session: r.info.session, kind: r.info.agent, folder }),
   });

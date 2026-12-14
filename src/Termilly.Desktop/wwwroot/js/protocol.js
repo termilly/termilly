@@ -477,7 +477,7 @@ export const HOST = Object.freeze({
 /** @typedef {{ requestId?: string|null, dir?: string|null, text?: string|null, id?: string|null }} Page_compactFiles */
 /** @typedef {{ id?: string, session?: string|null, agent?: string|null }} Page_compactWatch */
 /** @typedef {{ agent?: string, session?: string }} Page_conversationsOwn */
-/** @typedef {{ requestId?: string|null, agent?: string, session?: string }} Page_conversationsRead */
+/** @typedef {{ requestId?: string|null, agent?: string, session?: string, from?: number, count?: number }} Page_conversationsRead */
 /** @typedef {{ requestId?: string|null, query?: any|null }} Page_conversationsSearch */
 /** @typedef {{  }} Page_copilotModels */
 /** @typedef {{  }} Page_dataDirOpen */
@@ -729,7 +729,7 @@ export const HOST = Object.freeze({
 /** @typedef {{ id: string, session: string, lines: Array<CompactLine>, reset: boolean }} Host_compactLines */
 /** @typedef {{  }} Host_conversationsChanged */
 /** @typedef {{ requestId: string|null, results: any, ready: boolean }} Host_conversationsFound */
-/** @typedef {{ requestId: string|null, conversation: any|null }} Host_conversationsTurns */
+/** @typedef {{ requestId: string|null, turns: Array<any>|null, from: number, total: number }} Host_conversationsTurns */
 /** @typedef {{ models: Array<string> }} Host_copilotModels */
 /** @typedef {{ kind: string }} Host_deviceKind */
 /** @typedef {{ requestId: string|null, hits: Array<any> }} Host_earlierFound */

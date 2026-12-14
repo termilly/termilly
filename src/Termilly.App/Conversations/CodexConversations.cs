@@ -55,19 +55,19 @@ internal sealed class CodexConversations(string home) : IConversationSource
 
     private static readonly string[] Wanted = ["\"type\":\"session_meta\"", "\"type\":\"turn_context\"", "\"type\":\"message\""];
 
-    private readonly Dictionary<string, string> _names = new(StringComparer.Ordinal);
+    private Dictionary<string, string> _names = new(StringComparer.Ordinal);
 
     public string Agent => AgentKinds.Codex;
 
     private string Sessions => Path.Combine(home, CodexFiles.Sessions);
 
-    public IReadOnlyList<ConversationFile> List(IReadOnlyCollection<string> folders)
+    public IReadOnlyList<ConversationFile>? List(IReadOnlyCollection<string> folders)
     {
         ReadNames();
-        return TranscriptLines.Files(Sessions, Pattern, SearchOption.AllDirectories)
-            .Select(f => TranscriptLines.FileOf(f, SessionOf(f.Name)))
-            .ToArray();
+        return TranscriptLines.Sessions(TranscriptLines.Files(Sessions, Pattern, SearchOption.AllDirectories), f => SessionOf(f.Name));
     }
+
+    public string? Title(ConversationFile file) => _names.GetValueOrDefault(file.Session);
 
     /// <summary>The session in a rollout's name: rollout-2026-12-11T02-00-49-&lt;uuid&gt;.jsonl.</summary>
     internal static string SessionOf(string fileName)
@@ -83,16 +83,18 @@ internal sealed class CodexConversations(string home) : IConversationSource
         {
             return;
         }
+        var names = new Dictionary<string, string>(StringComparer.Ordinal);
         try
         {
             foreach (var line in TranscriptLines.Read(path))
             {
-                if (TranscriptLines.Parse(line) is { } entry && TranscriptLines.Text(entry[Fields.Id]) is { } id
-                    && TranscriptLines.Text(entry[Fields.ThreadName]) is { Length: > 0 } name)
+                if (TranscriptLines.Parse(line) is { } entry && entry[Fields.Id].AsText() is { } id
+                    && entry[Fields.ThreadName].AsText() is { Length: > 0 } name)
                 {
-                    _names[id] = name;
+                    names[id] = name;
                 }
             }
+            _names = names;
         }
         catch (Exception e) when (Storage.IsFileError(e))
         {
@@ -110,15 +112,15 @@ internal sealed class CodexConversations(string home) : IConversationSource
                 continue;
             }
             var at = TranscriptLines.Time(root[Fields.Timestamp]);
-            switch (TranscriptLines.Text(root[Fields.Type]))
+            switch (root[Fields.Type].AsText())
             {
                 case Types.Meta:
                     ReadMeta(payload, built, at);
                     break;
                 case Types.TurnContext:
-                    built.Model = TranscriptLines.Text(payload[Fields.Model]) ?? built.Model;
+                    built.Model = payload[Fields.Model].AsText() ?? built.Model;
                     break;
-                case Types.Item when TranscriptLines.Text(payload[Fields.Type]) == Types.Message:
+                case Types.Item when payload[Fields.Type].AsText() == Types.Message:
                     ReadMessage(payload, built, at);
                     break;
             }
@@ -130,9 +132,9 @@ internal sealed class CodexConversations(string home) : IConversationSource
     private static void ReadMeta(JsonObject payload, ConversationBuilder built, long? at)
     {
         built.Saw(at);
-        built.FolderOnce(TranscriptLines.Text(payload[Fields.Cwd]));
-        built.Branch = TranscriptLines.Text(payload[Fields.Git]?[Fields.Branch]) ?? built.Branch;
-        if (TranscriptLines.Text(payload[Fields.Source]) is { } source && !ByHand.Contains(source))
+        built.FolderOnce(payload[Fields.Cwd].AsText());
+        built.Branch = payload[Fields.Git]?[Fields.Branch].AsText() ?? built.Branch;
+        if (payload[Fields.Source].AsText() is { } source && !ByHand.Contains(source))
         {
             built.Background = true;
         }
@@ -141,7 +143,7 @@ internal sealed class CodexConversations(string home) : IConversationSource
     private static void ReadMessage(JsonObject payload, ConversationBuilder built, long? at)
     {
         var content = payload[Fields.Content];
-        switch (TranscriptLines.Text(payload[Fields.Role]))
+        switch (payload[Fields.Role].AsText())
         {
             case Roles.User:
                 var asked = TranscriptLines.Words(content, Types.Input);

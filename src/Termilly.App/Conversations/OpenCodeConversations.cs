@@ -59,42 +59,58 @@ internal sealed class OpenCodeConversations(
     }
 
     /// <summary>A session as its project's list gave it.</summary>
-    private sealed record Listed(string Id, string? Title, string? Folder, long Created, long Updated);
+    private sealed record Listed(string Id, string Project, string? Title, string? Folder, long Created, long Updated);
 
     private readonly Dictionary<string, Listed> _listed = new(StringComparer.Ordinal);
+    /// <summary>Whether a list came back since the start: until then it can't say which sessions there are.</summary>
+    private bool _known;
     private DateTime _databaseWritten = DateTime.MinValue;
     private DateTimeOffset _listedAt = DateTimeOffset.MinValue;
 
     public string Agent => AgentKinds.OpenCode;
 
-    public IReadOnlyList<ConversationFile> List(IReadOnlyCollection<string> folders)
+    public IReadOnlyList<ConversationFile>? List(IReadOnlyCollection<string> folders)
     {
-        if (program() is { } opencode && File.Exists(database) && Due())
+        if (program() is not { } opencode || !File.Exists(database))
         {
-            foreach (var folder in Projects(folders, temporaryFolder ?? Path.GetTempPath()))
-            {
-                ListIn(opencode, folder);
-            }
-            _listedAt = clock.GetUtcNow();
+            return [];
         }
-        return _listed.Values.Select(s => new ConversationFile(Prefix + s.Id, s.Id, 0, s.Updated)).ToArray();
+        var written = LastWritten();
+        if (written > _databaseWritten && clock.GetUtcNow() - _listedAt >= ListGap)
+        {
+            ListAll(opencode, folders, written);
+        }
+        return _known ? _listed.Values.Select(s => new ConversationFile(Prefix + s.Id, s.Id, 0, s.Updated)).ToArray() : null;
     }
 
-    /// <summary>OpenCode wrote since the last list, and that was a while ago.</summary>
-    private bool Due()
+    /// <summary>
+    /// Asks each project for its sessions: the folders given, and those its sessions were in. A project that answers
+    /// loses the sessions it no longer has; one that fails keeps them, and the next look asks again.
+    /// </summary>
+    private void ListAll(string opencode, IReadOnlyCollection<string> folders, DateTime written)
+    {
+        var projects = Projects(folders.Concat(_listed.Values.Select(l => l.Project)), temporaryFolder ?? Path.GetTempPath()).ToArray();
+        if (projects.Length == 0)
+        {
+            return;
+        }
+        _listedAt = clock.GetUtcNow();
+        var allAnswered = true;
+        foreach (var project in projects)
+        {
+            allAnswered &= ListIn(opencode, project);
+        }
+        if (allAnswered)
+        {
+            _databaseWritten = written;
+        }
+    }
+
+    private DateTime LastWritten()
     {
         var log = database + WriteAheadLog;
         var written = File.GetLastWriteTimeUtc(database);
-        if (File.Exists(log) && File.GetLastWriteTimeUtc(log) > written)
-        {
-            written = File.GetLastWriteTimeUtc(log);
-        }
-        if (written <= _databaseWritten || clock.GetUtcNow() - _listedAt < ListGap)
-        {
-            return false;
-        }
-        _databaseWritten = written;
-        return true;
+        return File.Exists(log) && File.GetLastWriteTimeUtc(log) > written ? File.GetLastWriteTimeUtc(log) : written;
     }
 
     /// <summary>
@@ -104,35 +120,44 @@ internal sealed class OpenCodeConversations(
     internal static IEnumerable<string> Projects(IEnumerable<string> folders, string temp)
     {
         return folders
-            .Where(f => !f.StartsWith(temp, StringComparison.OrdinalIgnoreCase))
+            .Where(f => !f.StartsWith(temp, FolderNames.Comparison))
             .Select(RepositoryOf)
+            .Distinct(FolderNames.Comparer)
             .Where(Directory.Exists)
-            .Distinct(StringComparer.OrdinalIgnoreCase)
             .Take(MostFolders);
     }
 
     private static string RepositoryOf(string folder)
     {
         var parent = Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(folder));
-        return parent is not null && parent.EndsWith(WorktreesSuffix, StringComparison.OrdinalIgnoreCase)
+        return parent is not null && parent.EndsWith(WorktreesSuffix, FolderNames.Comparison)
             ? parent[..^WorktreesSuffix.Length]
             : folder;
     }
 
-    private void ListIn(string opencode, string folder)
+    /// <summary>One project's sessions; false when OpenCode didn't answer.</summary>
+    private bool ListIn(string opencode, string project)
     {
-        if (Run(opencode, folder, [Words.Session, Words.List, Words.Format, Words.Json, Words.Count, MostSessions]) is not JsonArray sessions)
+        if (Run(opencode, project, [Words.Session, Words.List, Words.Format, Words.Json, Words.Count, MostSessions]) is not JsonArray sessions)
         {
-            return;
+            return false;
         }
+        var now = new HashSet<string>(StringComparer.Ordinal);
         foreach (var s in sessions.OfType<JsonObject>())
         {
-            if (TranscriptLines.Text(s[Fields.Id]) is { } id)
+            if (s[Fields.Id].AsText() is { } id && FolderNames.IsSessionId(id))
             {
-                _listed[id] = new Listed(id, TranscriptLines.Text(s[Fields.Title]), TranscriptLines.Text(s[Fields.Directory]),
-                    Number(s[Fields.Created]) ?? 0, Number(s[Fields.Updated]) ?? 0);
+                now.Add(id);
+                _listed[id] = new Listed(id, project, s[Fields.Title].AsText(), s[Fields.Directory].AsText(),
+                    s[Fields.Created].AsLong() ?? 0, s[Fields.Updated].AsLong() ?? 0);
             }
         }
+        foreach (var gone in _listed.Values.Where(l => FolderNames.Same(l.Project, project) && !now.Contains(l.Id)).Select(l => l.Id).ToArray())
+        {
+            _listed.Remove(gone);
+        }
+        _known = true;
+        return true;
     }
 
     private JsonNode? Run(string opencode, string folder, IReadOnlyList<string> arguments)
@@ -150,15 +175,15 @@ internal sealed class OpenCodeConversations(
         }
     }
 
-    private static long? Number(JsonNode? value) => value is JsonValue v && v.TryGetValue<long>(out var n) ? n : null;
-
     public Conversation? Read(ConversationFile file)
     {
-        if (program() is not { } opencode || !_listed.TryGetValue(file.Session, out var listed)
-            || Run(opencode, Path.GetTempPath(), [Words.Session, Words.Export, listed.Id]) is not JsonObject export)
+        if (program() is not { } opencode || !_listed.TryGetValue(file.Session, out var listed))
         {
             return null;
         }
+        // An export that fails (OpenCode busy, gone for a moment) is tried again: the session itself is still there.
+        var export = Run(opencode, Path.GetTempPath(), [Words.Session, Words.Export, listed.Id]) as JsonObject
+            ?? throw new IOException("OpenCode didn't export the session.");
         var built = new ConversationBuilder(Agent, listed.Id) { Title = listed.Title };
         built.FolderOnce(listed.Folder);
         built.Saw(listed.Created);
@@ -172,14 +197,14 @@ internal sealed class OpenCodeConversations(
 
     private static void ReadMessage(JsonObject message, ConversationBuilder built)
     {
-        var at = Number(message[Fields.Time]?[Fields.Created]);
-        switch (TranscriptLines.Text(message[Fields.Type]))
+        var at = message[Fields.Time]?[Fields.Created].AsLong();
+        switch (message[Fields.Type].AsText())
         {
             case Types.User:
-                built.Add(Speaker.You, TranscriptLines.Text(message[Fields.Text]), at);
+                built.Add(Speaker.You, message[Fields.Text].AsText(), at);
                 break;
             case Types.Assistant:
-                built.Model = TranscriptLines.Text(message[Fields.Model]?[Fields.Id]) ?? built.Model;
+                built.Model = message[Fields.Model]?[Fields.Id].AsText() ?? built.Model;
                 built.Add(Speaker.Agent, TranscriptLines.Words(message[Fields.Content], Types.Text), at);
                 break;
         }

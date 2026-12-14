@@ -45,12 +45,18 @@ test('every searched word is marked, and the text escaped', () => {
 test('a row shows its title, the turn with the words, when and where, and resumes by the agent\'s own command', () => {
   const r = {
     kind: 'conversations', matches: 1,
-    info: { agent: 'codex', session: '01a2', title: 'Fix <login>', folder: 'D:\\work\\app', branch: 'main', model: null, startedAt: 1, lastAt: Date.now(), background: true, prompts: 2 },
+    info: { agent: 'codex', session: '01a2b3c4-d5', title: 'Fix <login>', folder: 'D:\\work\\app', branch: 'main', model: null, startedAt: 1, lastAt: Date.now(), background: true, prompts: 2 },
     snippets: [{ who: 'you', text: 'why does login fail', turn: 0 }],
   };
   const html = conversationRowHtml(r, 'login');
   assert.match(html, /Fix &lt;<mark>login<\/mark>&gt;/);
   assert.match(html, /You: why does <mark>login<\/mark> fail/);
   assert.match(html, /Termilly · app/);
-  assert.equal(resumeCommand(r), 'codex resume 01a2');
+  assert.equal(resumeCommand(r), 'codex resume 01a2b3c4-d5');
+});
+
+test('a session id with anything but letters, digits, - and _ is never resumed or copied', () => {
+  const r = { kind: 'conversations', matches: 0, snippets: [],
+    info: { agent: 'claude', session: 'abcdefgh; rm -rf ~', title: 't', folder: null, branch: null, model: null, startedAt: null, lastAt: null, background: false, prompts: 1 } };
+  assert.equal(resumeCommand(r), '');
 });

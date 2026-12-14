@@ -1,5 +1,7 @@
 using System.IO;
 using System.Text.Json.Nodes;
+using YamlDotNet.Core;
+using YamlDotNet.RepresentationModel;
 using Termilly.Desktop.Services;
 
 namespace Termilly.Desktop.Conversations;
@@ -11,8 +13,8 @@ namespace Termilly.Desktop.Conversations;
 internal sealed class CopilotConversations(string sessions) : IConversationSource
 {
     private const string WorkspaceFile = "workspace.yaml";
-    /// <summary>workspace.yaml's line with the session's name.</summary>
-    private const string NameLine = "name:";
+    /// <summary>workspace.yaml's field with the session's name.</summary>
+    private const string NameField = "name";
 
     private static class Fields
     {
@@ -39,11 +41,12 @@ internal sealed class CopilotConversations(string sessions) : IConversationSourc
 
     public string Agent => AgentKinds.Copilot;
 
-    public IReadOnlyList<ConversationFile> List(IReadOnlyCollection<string> folders) =>
+    public IReadOnlyList<ConversationFile>? List(IReadOnlyCollection<string> folders) => TranscriptLines.Sessions(
         TranscriptLines.Files(sessions, CopilotFiles.Events, SearchOption.AllDirectories)
-            .Where(f => f.Directory?.Parent is { } parent && Path.GetFullPath(parent.FullName) == Path.GetFullPath(sessions))
-            .Select(f => TranscriptLines.FileOf(f, f.Directory!.Name))
-            .ToArray();
+            .Where(f => f.Directory?.Parent is { } parent && FolderNames.Same(Path.GetFullPath(parent.FullName), Path.GetFullPath(sessions))),
+        f => f.Directory!.Name);
+
+    public string? Title(ConversationFile file) => NameOf(Path.GetDirectoryName(file.Key)!);
 
     public Conversation? Read(ConversationFile file)
     {
@@ -55,23 +58,23 @@ internal sealed class CopilotConversations(string sessions) : IConversationSourc
                 continue;
             }
             var at = TranscriptLines.Time(root[Fields.Timestamp]);
-            switch (TranscriptLines.Text(root[Fields.Type]))
+            switch (root[Fields.Type].AsText())
             {
                 case Types.Start:
                     built.Saw(at);
-                    built.FolderOnce(TranscriptLines.Text(data[Fields.Context]?[Fields.Cwd]));
+                    built.FolderOnce(data[Fields.Context]?[Fields.Cwd].AsText());
                     break;
                 case Types.ContextChanged:
-                    built.FolderOnce(TranscriptLines.Text(data[Fields.Cwd]));
+                    built.FolderOnce(data[Fields.Cwd].AsText());
                     break;
                 case Types.ModelChange:
-                    built.Model = TranscriptLines.Text(data[Fields.NewModel]) ?? built.Model;
+                    built.Model = data[Fields.NewModel].AsText() ?? built.Model;
                     break;
                 case Types.User:
                     built.Add(Speaker.You, TranscriptLines.Words(data[Fields.Content]), at);
                     break;
                 case Types.Assistant:
-                    built.Model = TranscriptLines.Text(data[Fields.Model]) ?? built.Model;
+                    built.Model = data[Fields.Model].AsText() ?? built.Model;
                     built.Add(Speaker.Agent, TranscriptLines.Words(data[Fields.Content]), at);
                     break;
             }
@@ -80,17 +83,24 @@ internal sealed class CopilotConversations(string sessions) : IConversationSourc
         return built.Build();
     }
 
-    /// <summary>The session's name from workspace.yaml: one plain line, so no YAML reader for it.</summary>
+    /// <summary>The session's name from workspace.yaml: a plain line, or a block of lines when it's long.</summary>
     private static string? NameOf(string folder)
     {
         var path = Path.Combine(folder, WorkspaceFile);
         try
         {
-            return File.Exists(path)
-                ? File.ReadLines(path).FirstOrDefault(l => l.StartsWith(NameLine, StringComparison.Ordinal))?[NameLine.Length..].Trim()
+            if (!File.Exists(path))
+            {
+                return null;
+            }
+            var yaml = new YamlStream();
+            yaml.Load(new StringReader(File.ReadAllText(path)));
+            return yaml.Documents.FirstOrDefault()?.RootNode is YamlMappingNode root
+                && root.Children.TryGetValue(new YamlScalarNode(NameField), out var name) && name is YamlScalarNode { Value: { Length: > 0 } text }
+                ? text.Split('\n', 2)[0].Trim()
                 : null;
         }
-        catch (Exception e) when (Storage.IsFileError(e))
+        catch (Exception e) when (Storage.IsFileError(e) || e is YamlException)
         {
             return null;
         }

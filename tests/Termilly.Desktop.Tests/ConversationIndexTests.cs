@@ -151,4 +151,53 @@ public sealed class ConversationIndexTests : IDisposable
         Assert.True(again.Contains(AgentKinds.Codex, "s1"));
         Assert.False(again.Contains(AgentKinds.Claude, "s1"));
     }
+
+    private sealed class LockedOnce(string agent) : IConversationSource
+    {
+        public bool Locked { get; set; }
+
+        public long Size { get; set; } = 10;
+
+        public string Agent => agent;
+
+        public IReadOnlyList<ConversationFile>? List(IReadOnlyCollection<string> folders) => [new ConversationFile("k1", "s1", Size, Now)];
+
+        public Conversation? Read(ConversationFile file) =>
+            Locked ? throw new IOException("in use") : C(file.Session, "t", @"D:\work", Now, agent: agent, turns: [(Speaker.You, "hello")]);
+    }
+
+    [Fact]
+    public void A_transcript_locked_for_a_moment_keeps_what_was_read_and_is_read_again_later()
+    {
+        var source = new LockedOnce(AgentKinds.Claude);
+        var index = new ConversationIndex([source], new SealedConversationCache(Vault.Open(_dir)), new Own(), TimeProvider.System);
+        index.Refresh();
+
+        source.Locked = true;
+        source.Size = 20; // written to while in use
+        index.Refresh();
+        Assert.Single(index.Search(new ConversationQuery("hello")).Hits);
+
+        source.Locked = false;
+        Assert.True(index.Refresh()); // not marked read: read again now it opens
+    }
+
+    [Fact]
+    public void A_new_index_is_not_fresh_so_the_first_search_reads_the_transcripts()
+    {
+        var index = new ConversationIndex([new Source(AgentKinds.Claude)], new SealedConversationCache(Vault.Open(_dir)), new Own(), TimeProvider.System);
+        Assert.False(index.Fresh);
+        index.Refresh();
+        Assert.True(index.Fresh);
+    }
+
+    [Fact]
+    public void Conversations_run_in_the_temporary_folder_count_as_Termillys_own()
+    {
+        var source = new Source(AgentKinds.Copilot);
+        source.Files.Add(new ConversationFile("k1", "s1", 10, Now));
+        var index = new ConversationIndex([source], new SealedConversationCache(Vault.Open(_dir)), new Own(), TimeProvider.System, temporaryFolder: @"D:\");
+        index.Refresh();
+        Assert.Empty(index.Search(new ConversationQuery("hello")).Hits); // its folder, D:\work, is under D:\
+    }
 }

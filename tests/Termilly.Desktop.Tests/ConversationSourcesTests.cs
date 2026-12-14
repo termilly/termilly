@@ -25,7 +25,7 @@ public sealed class ConversationSourcesTests : IDisposable
 
     private static Conversation ReadOnly(IConversationSource source)
     {
-        var file = Assert.Single(source.List([]));
+        var file = Assert.Single(source.List([])!);
         return Assert.IsType<Conversation>(source.Read(file));
     }
 
@@ -54,13 +54,13 @@ public sealed class ConversationSourcesTests : IDisposable
     [Fact]
     public void Claude_print_mode_is_background_a_custom_title_wins_and_no_prompt_means_nothing_to_show()
     {
-        Write("projects/p/a.jsonl",
+        Write("projects/p/aaaaaaaa-1.jsonl",
             """{"type":"user","message":{"content":"review this"},"entrypoint":"sdk-cli","timestamp":"2026-12-01T10:00:00Z"}""",
             """{"type":"ai-title","aiTitle":"Review"}""",
             """{"type":"custom-title","customTitle":"Mine"}""");
-        Write("projects/q/b.jsonl", """{"type":"ai-title","aiTitle":"Empty"}""");
+        Write("projects/q/bbbbbbbb-2.jsonl", """{"type":"ai-title","aiTitle":"Empty"}""");
         var source = new ClaudeConversations(Path.Combine(_dir, "projects"));
-        var files = source.List([]).OrderBy(f => f.Session).ToArray();
+        var files = source.List([])!.OrderBy(f => f.Session).ToArray();
 
         var c = source.Read(files[0])!;
         Assert.Equal(("Mine", true), (c.Info.Title, c.Info.Background));
@@ -117,8 +117,8 @@ public sealed class ConversationSourcesTests : IDisposable
         {
             Asked.Add(request);
             var text = request.Arguments[1] == "list"
-                ? """[{"id":"ses_a1","title":"Codebase first impressions","updated":1796859835185,"created":1796859631345,"directory":"D:\\work"}]"""
-                : """{"info":{"id":"ses_a1"},"messages":[{"type":"user","text":"how does it look?","time":{"created":1796859631430}},{"type":"assistant","model":{"id":"big-pickle"},"content":[{"type":"reasoning","text":"hm"},{"type":"text","text":"Tidy."}],"time":{"created":1796859638584}}]}""";
+                ? """[{"id":"ses_a1b2c3d4","title":"Codebase first impressions","updated":1796859835185,"created":1796859631345,"directory":"D:\\work"}]"""
+                : """{"info":{"id":"ses_a1b2c3d4"},"messages":[{"type":"user","text":"how does it look?","time":{"created":1796859631430}},{"type":"assistant","model":{"id":"big-pickle"},"content":[{"type":"reasoning","text":"hm"},{"type":"text","text":"Tidy."}],"time":{"created":1796859638584}}]}""";
             return new ProcessResult(0, Encoding.UTF8.GetBytes(text), "", false);
         }
 
@@ -134,13 +134,13 @@ public sealed class ConversationSourcesTests : IDisposable
         var runner = new FakeOpenCode();
         var source = new OpenCodeConversations(database, runner, () => "opencode", TimeProvider.System, Path.Combine(_dir, "no-temp"));
 
-        var file = Assert.Single(source.List([worktree, repo]));
+        var file = Assert.Single(source.List([worktree, repo])!);
         var c = source.Read(file)!;
 
         Assert.Equal(repo, Assert.Single(runner.Asked, r => r.Arguments[1] == "list").WorkingDirectory);
-        Assert.Equal(("ses_a1", "Codebase first impressions", @"D:\work", "big-pickle"), (c.Info.Session, c.Info.Title, c.Info.Folder, c.Info.Model));
+        Assert.Equal(("ses_a1b2c3d4", "Codebase first impressions", @"D:\work", "big-pickle"), (c.Info.Session, c.Info.Title, c.Info.Folder, c.Info.Model));
         Assert.Equal([(Speaker.You, "how does it look?"), (Speaker.Agent, "Tidy.")], c.Turns.Select(t => (t.Who, t.Text)));
-        Assert.Single(source.List([repo])); // not asked again: the database didn't change
+        Assert.Single(source.List([repo])!); // not asked again: the database didn't change
         Assert.Single(runner.Asked, r => r.Arguments[1] == "list");
     }
 
@@ -149,7 +149,66 @@ public sealed class ConversationSourcesTests : IDisposable
     {
         var runner = new FakeOpenCode();
         var source = new OpenCodeConversations(Write("opencode.db", "x"), runner, () => null, TimeProvider.System);
-        Assert.Empty(source.List([_dir]));
+        Assert.Empty(source.List([_dir])!);
         Assert.Empty(runner.Asked);
+    }
+
+    [Fact]
+    public void Files_not_named_by_a_session_id_are_left_out_so_they_never_reach_a_command_line()
+    {
+        Write("projects/p/abcdefgh;calc.jsonl", """{"type":"user","message":{"content":"hi"}}""");
+        Write("projects/p/abcdefgh-ok.jsonl", """{"type":"user","message":{"content":"hi"}}""");
+        Assert.Equal(["abcdefgh-ok"], new ClaudeConversations(Path.Combine(_dir, "projects")).List([])!.Select(f => f.Session));
+    }
+
+    [Fact]
+    public void A_prompt_that_starts_with_markup_is_the_users_while_the_agents_own_tags_are_left_out()
+    {
+        Write("projects/p/abcdefgh-1.jsonl",
+            """{"type": "user", "message": {"content": "<div> is centred wrong"}}""",
+            """{"type":"user","message":{"content":"<system-reminder>added</system-reminder>"}}""",
+            """{"type":"user","message":{"content":"<local-command-stdout>x</local-command-stdout>"}}""");
+        var c = ReadOnly(new ClaudeConversations(Path.Combine(_dir, "projects")));
+        Assert.Equal(["<div> is centred wrong"], c.Turns.Select(t => t.Text)); // written with spaces, and still read
+    }
+
+    [Fact]
+    public void A_renamed_Codex_thread_is_named_anew_without_reading_its_rollout_again()
+    {
+        const string s = "01a26de7-5d87-70e3-8011-57d23b580ae9";
+        Write($"codex/sessions/2026/12/13/rollout-2026-12-13T05-36-49-{s}.jsonl",
+            """{"timestamp":"2026-12-13T05:36:52Z","type":"response_item","payload":{"type":"message","role":"user","content":[{"type":"input_text","text":"hi"}]}}""");
+        Write("codex/session_index.jsonl", $$"""{"id":"{{s}}","thread_name":"Old"}""");
+        var source = new CodexConversations(Path.Combine(_dir, "codex"));
+        var file = Assert.Single(source.List([])!);
+
+        Write("codex/session_index.jsonl", $$"""{"id":"{{s}}","thread_name":"Old"}""", $$"""{"id":"{{s}}","thread_name":"New"}""");
+        source.List([]);
+
+        Assert.Equal("New", ((IConversationSource)source).Title(file));
+    }
+
+    [Fact]
+    public void OpenCode_cant_tell_before_it_listed_and_a_failed_export_is_tried_again()
+    {
+        var database = Write("opencode.db", "x");
+        var none = new OpenCodeConversations(database, new FakeOpenCode(), () => "opencode", TimeProvider.System, Path.Combine(_dir, "no-temp"));
+        Assert.Null(none.List([])); // no folder to ask yet: what the index knows stays
+
+        var repo = Directory.CreateDirectory(Path.Combine(_dir, "repo")).FullName;
+        var failing = new FailingExport();
+        var source = new OpenCodeConversations(database, failing, () => "opencode", TimeProvider.System, Path.Combine(_dir, "no-temp"));
+        var file = Assert.Single(source.List([repo])!);
+        Assert.Throws<IOException>(() => source.Read(file));
+    }
+
+    private sealed class FailingExport : IProcessRunner
+    {
+        private readonly FakeOpenCode _list = new();
+
+        public ProcessResult Run(ProcessRequest request) =>
+            request.Arguments[1] == "list" ? _list.Run(request) : new ProcessResult(1, [], "busy", false);
+
+        public Task<ProcessResult> RunAsync(ProcessRequest request, CancellationToken cancel = default) => Task.FromResult(Run(request));
     }
 }

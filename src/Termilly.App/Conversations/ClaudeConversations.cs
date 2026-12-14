@@ -44,15 +44,10 @@ internal sealed class ClaudeConversations(string projects) : IConversationSource
 
     public string Agent => AgentKinds.Claude;
 
-    public IReadOnlyList<ConversationFile> List(IReadOnlyCollection<string> folders) =>
+    public IReadOnlyList<ConversationFile>? List(IReadOnlyCollection<string> folders) => TranscriptLines.Sessions(
         TranscriptLines.Files(projects, Pattern, SearchOption.AllDirectories)
-            .Where(f => f.Directory?.Parent is { } parent && SameFolder(parent.FullName, projects))
-            .Select(f => TranscriptLines.FileOf(f, Path.GetFileNameWithoutExtension(f.Name)))
-            .ToArray();
-
-    private static bool SameFolder(string a, string b) =>
-        string.Equals(Path.TrimEndingDirectorySeparator(Path.GetFullPath(a)), Path.TrimEndingDirectorySeparator(Path.GetFullPath(b)),
-            OperatingSystem.IsLinux() ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase);
+            .Where(f => f.Directory?.Parent is { } parent && FolderNames.Same(Path.GetFullPath(parent.FullName), Path.GetFullPath(projects))),
+        f => Path.GetFileNameWithoutExtension(f.Name));
 
     public Conversation? Read(ConversationFile file)
     {
@@ -61,7 +56,7 @@ internal sealed class ClaudeConversations(string projects) : IConversationSource
         string? customTitle = null;
         foreach (var root in TranscriptLines.Objects(file.Key, Wanted))
         {
-            switch (TranscriptLines.Text(root[Fields.Type]))
+            switch (root[Fields.Type].AsText())
             {
                 case Types.User:
                     ReadUser(root, built);
@@ -70,10 +65,10 @@ internal sealed class ClaudeConversations(string projects) : IConversationSource
                     ReadAssistant(root, built);
                     break;
                 case Types.AiTitle:
-                    aiTitle = TranscriptLines.Text(root[Fields.AiTitle]) ?? aiTitle;
+                    aiTitle = root[Fields.AiTitle].AsText() ?? aiTitle;
                     break;
                 case Types.CustomTitle:
-                    customTitle = TranscriptLines.Text(root[Fields.CustomTitle]) ?? customTitle;
+                    customTitle = root[Fields.CustomTitle].AsText() ?? customTitle;
                     break;
             }
         }
@@ -84,13 +79,13 @@ internal sealed class ClaudeConversations(string projects) : IConversationSource
     /// <summary>Where and how the session runs, said on each of its lines.</summary>
     private static bool Common(JsonObject root, ConversationBuilder built)
     {
-        if (TranscriptLines.Flag(root[Fields.Sidechain]))
+        if (root[Fields.Sidechain].AsBool() == true)
         {
             return false;
         }
-        built.FolderOnce(TranscriptLines.Text(root[Fields.Cwd]));
-        built.Branch = TranscriptLines.Text(root[Fields.Branch]) is { Length: > 0 } branch ? branch : built.Branch;
-        if (TranscriptLines.Text(root[Fields.EntryPoint]) is { } entry && entry != Interactive)
+        built.FolderOnce(root[Fields.Cwd].AsText());
+        built.Branch = root[Fields.Branch].AsText() is { Length: > 0 } branch ? branch : built.Branch;
+        if (root[Fields.EntryPoint].AsText() is { } entry && entry != Interactive)
         {
             built.Background = true;
         }
@@ -99,7 +94,7 @@ internal sealed class ClaudeConversations(string projects) : IConversationSource
 
     private static void ReadUser(JsonObject root, ConversationBuilder built)
     {
-        if (!Common(root, built) || TranscriptLines.Flag(root[Fields.Meta]))
+        if (!Common(root, built) || root[Fields.Meta].AsBool() == true)
         {
             return;
         }
@@ -114,7 +109,7 @@ internal sealed class ClaudeConversations(string projects) : IConversationSource
             return;
         }
         var message = root[Fields.Message];
-        built.Model = TranscriptLines.Text(message?[Fields.Model]) ?? built.Model;
+        built.Model = message?[Fields.Model].AsText() ?? built.Model;
         var at = TranscriptLines.Time(root[Fields.Timestamp]);
         built.Add(Speaker.Agent, TranscriptLines.Words(message?[Fields.Content], Types.Text), at);
     }

@@ -3,13 +3,17 @@ using System.IO;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
 using Termilly.Desktop.Services;
 
 namespace Termilly.Desktop.Conversations;
 
 /// <summary>Reading an agent's transcript: a JSON object per line, written while the agent runs.</summary>
-internal static class TranscriptLines
+internal static partial class TranscriptLines
 {
+    /// <summary>What separates a field's name from its value: nothing in the agents' own lines, a space in some writers'.</summary>
+    private const string Compact = "\":\"";
+    private const string Spaced = "\": \"";
     /// <summary>The fields of a content block, as Claude Code and Codex write them.</summary>
     private const string TypeField = "type";
     private const string TextField = "text";
@@ -31,9 +35,10 @@ internal static class TranscriptLines
     /// </summary>
     public static IEnumerable<JsonObject> Objects(string path, IReadOnlyList<string> wanted)
     {
+        var marks = wanted.Concat(wanted.Select(w => w.Replace(Compact, Spaced, StringComparison.Ordinal))).Distinct().ToArray();
         foreach (var line in Read(path))
         {
-            if (wanted.Any(w => line.Contains(w, StringComparison.Ordinal)) && Parse(line) is { } root)
+            if (marks.Any(w => line.Contains(w, StringComparison.Ordinal)) && Parse(line) is { } root)
             {
                 yield return root;
             }
@@ -57,6 +62,10 @@ internal static class TranscriptLines
     public static ConversationFile FileOf(FileInfo file, string session) =>
         new(file.FullName, session, file.Length, file.LastWriteTimeUtc.Ticks);
 
+    /// <summary>Files as conversations' places, each named by its session; those whose name isn't a session id are left out.</summary>
+    public static ConversationFile[] Sessions(IEnumerable<FileInfo> files, Func<FileInfo, string> session) =>
+        files.Select(f => FileOf(f, session(f))).Where(f => FolderNames.IsSessionId(f.Session)).ToArray();
+
     /// <summary>An ISO time as Unix milliseconds.</summary>
     public static long? Time(JsonNode? value) =>
         value is JsonValue v && v.TryGetValue<string>(out var text)
@@ -64,11 +73,7 @@ internal static class TranscriptLines
             ? at.ToUnixTimeMilliseconds()
             : null;
 
-    /// <summary>Whether a field is true.</summary>
-    public static bool Flag(JsonNode? value) => value is JsonValue v && v.TryGetValue<bool>(out var on) && on;
 
-    /// <summary>A string field, or null.</summary>
-    public static string? Text(JsonNode? value) => value is JsonValue v && v.TryGetValue<string>(out var text) ? text : null;
 
     /// <summary>
     /// The words of a message's content: the content itself when it's a string, else its blocks of the given types
@@ -76,7 +81,7 @@ internal static class TranscriptLines
     /// </summary>
     public static string? Words(JsonNode? content, params string[] blockTypes)
     {
-        if (Text(content) is { } plain)
+        if (content.AsText() is { } plain)
         {
             return IsAdded(plain) ? null : plain;
         }
@@ -85,15 +90,21 @@ internal static class TranscriptLines
             return null;
         }
         var parts = blocks.OfType<JsonObject>()
-            .Where(b => Text(b[TypeField]) is { } type && blockTypes.Contains(type))
-            .Select(b => Text(b[TextField]))
+            .Where(b => b[TypeField].AsText() is { } type && blockTypes.Contains(type))
+            .Select(b => b[TextField].AsText())
             .Where(t => t is not null && !IsAdded(t))
             .ToArray();
         return parts.Length == 0 ? null : string.Join("\n\n", parts);
     }
 
-    /// <summary>Text the agent or Termilly put there, not the user: it opens with a tag such as &lt;environment_context&gt;.</summary>
-    public static bool IsAdded(string text) => text.AsSpan().TrimStart().StartsWith("<", StringComparison.Ordinal);
+    /// <summary>
+    /// Text the agent or Termilly put there, not the user: it opens with one of the agents' own tags
+    /// (&lt;environment_context&gt;, &lt;command-name&gt;, &lt;system-reminder&gt;…). A prompt that starts with other markup is the user's.
+    /// </summary>
+    public static bool IsAdded(string text) => AddedTag().IsMatch(text);
+
+    [GeneratedRegex(@"^\s*<(environment_context|user_instructions|turn_aborted|user_shell_command|current_datetime|command-name|command-message|command-args|local-command-(stdout|stderr|caveat)|system-reminder|task-notification|bash-(input|stdout|stderr)|user-prompt-submit-hook)\b")]
+    private static partial Regex AddedTag();
 
     /// <summary>The files under a folder matching a pattern; none when the folder isn't there or can't be read.</summary>
     public static IEnumerable<FileInfo> Files(string folder, string pattern, SearchOption depth)

@@ -13,8 +13,11 @@ internal static partial class FromPage
         public static string Type => "conversations:search";
     }
 
-    /// <summary>One conversation's turns, for the preview (answered with conversations:turns).</summary>
-    internal sealed record ConversationRead(string? RequestId = null, string Agent = "", string Session = "") : IPageMessage
+    /// <summary>
+    /// Some of a conversation's turns, for the preview: <paramref name="Count"/> from turn <paramref name="From"/>
+    /// (answered with conversations:turns).
+    /// </summary>
+    internal sealed record ConversationRead(string? RequestId = null, string Agent = "", string Session = "", int From = 0, int Count = 0) : IPageMessage
     {
         public static string Type => "conversations:read";
     }
@@ -37,8 +40,8 @@ internal static partial class ToPage
         public static string Type => "conversations:found";
     }
 
-    /// <summary>A conversation's turns; null when it's no longer there.</summary>
-    internal sealed record ConversationTurns(string? RequestId, Conversation? Conversation) : IHostMessage
+    /// <summary>The turns asked for, from <paramref name="From"/>, and how many it has in all; null when it's no longer there.</summary>
+    internal sealed record ConversationTurns(string? RequestId, IReadOnlyList<ConversationTurn>? Turns, int From, int Total) : IHostMessage
     {
         public static string Type => "conversations:turns";
     }
