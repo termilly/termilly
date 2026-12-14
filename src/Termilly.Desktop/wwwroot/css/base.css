@@ -67,7 +67,7 @@
   /* Two weights: names and what's said about them are regular; medium (500) is for a title, a heading, a computer or
      group, the one in use and one with news. */
   /* What's said about a name beside it (its workspace, a count, an age), and the heading over a list. */
-  --detail-size: 11.5px;
+  --detail-size: 10.5px;
   --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
 }
 

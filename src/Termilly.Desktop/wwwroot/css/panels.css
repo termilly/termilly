@@ -157,10 +157,13 @@ body:not([data-layout="minimal"]) .files-head + .files-bar { padding-top: 8px; }
 .notepad-panel:is([data-side="top"], [data-side="bottom"]) > .files-grip::after { top: 2px; right: 0; bottom: auto; left: 0; width: auto; height: 2px; }
 /* The tabs, with < and > when they don't fit (js/panes.js stripBar). */
 .np-tabbar { height: auto; padding: 0 4px; border-bottom: 1px solid var(--border); }
-.np-tabbar .np-tabs { flex: 1; min-width: 0; gap: 16px; padding: 0 8px; border-bottom: 0; }
+.np-tabbar .np-tabs { flex: 1; min-width: 0; gap: 18px; padding: 2px 8px 0; border-bottom: 0; }
 /* The pages' tabs take the choices' look (base.css .seg), not the File Explorer's boxed tabs they borrow: a page's
-   name, an accent line under the open one, reaching down to the bar's own line. */
-.np-tabs .pv-tab { gap: 4px; height: 30px; padding: 0; border: 0; color: var(--muted); border-radius: 0; box-shadow: inset 0 -2px 0 transparent; transition: color 0.15s, box-shadow 0.15s; }
+   name, an accent line under the open one, reaching down to the bar's own line. Spaced and sized as the
+   notification center's tabs (css/inbox.css .inbox-tabs), so the two panels side by side line up. */
+.np-tabs .pv-tab { gap: 4px; height: auto; padding: 7px 0 8px; border: 0; color: var(--muted); font-size: var(--title-size); border-radius: 0; box-shadow: inset 0 -2px 0 transparent; transition: color 0.15s, box-shadow 0.15s; }
+/* The close button is taller than the name: it mustn't make the tab taller than a notification tab. */
+.np-tabs .pv-tab-close { margin-block: -2px; }
 .np-tabs .pv-tab:hover { background: none; color: var(--text); }
 .np-tabs .pv-tab.on { background: none; color: var(--text-strong); box-shadow: inset 0 -2px 0 var(--accent); }
 /* The page: a text box over a layer that draws its text with the links coloured (js/notepadlinks.js). Both have the
@@ -184,7 +187,7 @@ body:not([data-layout="minimal"]) .files-head + .files-bar { padding-top: 8px; }
 :is(.np-format, .menu-icon) svg .f { fill: currentColor; stroke: none; }
 .np-status {
   display: flex; flex-wrap: wrap; gap: 2px 14px; padding: 4px 12px; border-top: 1px solid var(--border);
-  border-radius: 0 0 var(--radius) var(--radius); color: var(--muted); font-size: 11.5px; font-variant-numeric: tabular-nums;
+  border-radius: 0 0 var(--radius) var(--radius); color: var(--muted); font-size: var(--detail-size); font-variant-numeric: tabular-nums;
 }
 /* Where each line starts is measured in a hidden copy of the text (js/notepadview.js); line numbers show in a column
    on the left, the text moved over for it, and the caret's line is marked behind the text. */
