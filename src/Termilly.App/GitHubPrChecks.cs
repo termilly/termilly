@@ -25,7 +25,7 @@ internal static class GitHubPrChecks
         var (passed, failed, pending) = (0, 0, 0);
         foreach (var check in pr[Rollup]?.AsArray() ?? [])
         {
-            var said = check?[Conclusion]?.GetValue<string>() is { Length: > 0 } conclusion ? conclusion : check?[StateField]?.GetValue<string>() ?? "";
+            var said = check?[Conclusion].AsText() is { Length: > 0 } conclusion ? conclusion : check?[StateField].AsText() ?? "";
             if (Passed.Contains(said))
             {
                 passed++;

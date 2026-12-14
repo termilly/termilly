@@ -87,8 +87,8 @@ step('the button docks the notification center on the right, and no dropdown ope
 step('one thing looks selected at a time: the notification center in focus, the terminal\'s ring goes; back in the terminal, it returns', async () => {
   /** The ring of the terminal in use, and whether the notification center shows its own. */
   const rings = () => app.eval(t => ({
-    terminal: getComputedStyle(t.$('.pane.focused')).boxShadow !== 'none',
-    panel: getComputedStyle(t.$('.inbox-panel')).boxShadow !== 'none',
+    terminal: globalThis.getComputedStyle(t.$('.pane.focused')).boxShadow !== 'none',
+    panel: globalThis.getComputedStyle(t.$('.inbox-panel')).boxShadow !== 'none',
   }));
   await app.eval(t => t.$('.inbox-panel').focus());
   await until(async () => !(await rings()).terminal, 'the terminal steps back');

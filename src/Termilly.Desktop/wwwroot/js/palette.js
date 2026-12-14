@@ -1031,7 +1031,7 @@ function showWorkspace(wsId) {
  * @param {import('./inboxchat.js').ResumeWhere} where
  * @returns {Tab | null}
  */
-export function resumeConversation(saved, { wsId, name, profile }) {
+export function resumeChat(saved, { wsId, name, profile }) {
   if (profile && !state.profiles.some(p => p.id === profile)) return null;
   const ws = showWorkspace(wsId);
   return newTab({ wsId: ws.id, profile: profile ?? undefined, name: name || null, setUp: t => resumeWhenReopened(t, saved) });

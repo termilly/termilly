@@ -34,7 +34,7 @@ import { SIDEBAR_DOCK } from './sidebardock.js';
 import { inboxReplies, replyScrolls, REPLY_BUTTONS } from './inboxreplies.js';
 import { chatOpener, chatTabOf } from './inboxchat.js';
 import { freshClosedTerminals, closedTerminalUsed } from './closedterminals.js';
-import { reopen, resumeConversation } from './palette.js';
+import { reopen, resumeChat } from './palette.js';
 import { LINK_HREF } from './markdown.js';
 
 const ACTION = Object.freeze({ clearAll: 'clearAll', close: 'close' });
@@ -89,7 +89,7 @@ const openChat = chatOpener({
     closedTerminalUsed(entry.id);
     return reopen(entry);
   },
-  resume: resumeConversation,
+  resume: resumeChat,
   arrive: arriveAt,
 });
 const replies = inboxReplies({

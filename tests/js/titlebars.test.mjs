@@ -31,8 +31,8 @@ test('Snippets and Schedules add with a + button named in its tooltip, not words
   assert.match(read('js/scheduleswindow.js'), /class="pane-btn" data-sch="\$\{ACTION\.add\}" title="New schedule">\$\{ICONS\.plus\}/);
 });
 
-test('a terminal\'s bar has Open in a window before its close, after a line', () => {
-  assert.match(read('js/header.js'), /<i class="pane-sep"><\/i>\s*<button class="pane-btn detach-btn"[^>]*>\$\{ICONS\.detach\}<\/button>\s*<button class="pane-btn close-btn"/);
+test('a terminal\'s bar has Open in a window, then Hide, before its close, after a line', () => {
+  assert.match(read('js/header.js'), /<i class="pane-sep"><\/i>\s*<button class="pane-btn detach-btn"[^>]*>\$\{ICONS\.detach\}<\/button>\s*<button class="pane-btn aside-btn"[^>]*>\$\{ICONS\.setAside\}<\/button>\s*<button class="pane-btn close-btn"/);
 });
 
 test('in a window, the window\'s buttons start with the one line, and the tools\' own line goes', () => {
