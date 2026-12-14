@@ -10,6 +10,7 @@ import { panelsOf } from './panelrules.js';
 function apply() {
   const now = panelsOf(state.settings.interface);
   const body = document.body;
+  body.classList.toggle('full-pane-outline', !!now && state.settings.interface.fullPaneOutline);
   if (body.dataset.panels === now) return;
   if (now) body.dataset.panels = now;
   else delete body.dataset.panels;

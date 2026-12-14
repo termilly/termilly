@@ -115,6 +115,7 @@ interface InterfaceSettings {
   logoColors: string;
   /** Space and rounded corners between the sidebar, terminals and docked panels (Normal layout); off, they meet on a line. */
   panelGaps: boolean;
+  fullPaneOutline: boolean;
   /** The bar along the window's bottom: the version, the plan's limits, the branch (js/windowbar.js). The terminals' bars have their own switch. */
   windowStatusBar: boolean;
   /** Each workspace's colour dot: in the sidebar (Normal) and on the dock's workspace button (Minimal). */

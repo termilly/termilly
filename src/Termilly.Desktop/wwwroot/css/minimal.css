@@ -57,6 +57,8 @@ body:is([data-layout="minimal"], [data-panels="joined"]) .team-page { border: 0;
    amber or red frame of one that needs you or failed. A border, not a shadow: a border keeps to whole device pixels
    where a terminal starts part way into one (at 125% or 150%), where a shadow would blur. */
 body:is([data-layout="minimal"], [data-panels="joined"]) .pane::after { content: ""; position: absolute; inset: 0; z-index: 5; box-sizing: border-box; border: var(--hairline) solid transparent; pointer-events: none; }
+/* Keep the left edge on the shared divider when present, even with a full outline. */
+body.full-pane-outline .pane.focused::after { border-color: var(--accent); }
 body:is([data-layout="minimal"], [data-panels="joined"]) .pane.focused::after { border-left-color: var(--in-use-edge); }
 body:is([data-layout="minimal"], [data-panels="joined"]) .pane[data-activity="needs"]::after { border-color: var(--attention); }
 body:is([data-layout="minimal"], [data-panels="joined"]) .pane[data-activity="error"]::after { border-color: var(--danger); }

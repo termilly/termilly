@@ -56,9 +56,24 @@ step('off, the sidebar and the terminal meet on a line, square; on, they are as 
   await gaps(false);
   await until(async () => (await look()).paneRadius === '0px', 'square terminals');
   assert.deepEqual(await look(), { paneRadius: '0px', paneBorder: '0px', sidebarRadius: '0px', between: 1, sidebarLeft: 0, headShort: 0, rowRoom: 6 });
-  // The terminal in use: a 1px accent edge on its left, as a docked panel's.
-  const edge = await app.eval(t => /** @type {Window} */ (t.$('.pane.focused').ownerDocument.defaultView).getComputedStyle(t.$('.pane.focused'), '::after').boxShadow);
-  assert.match(edge, /\b1px 0px 0px 0px inset$|^inset 1px 0px 0px 0px\b|\) 1px 0px 0px 0px inset/);
+  // The sidebar divider supplies the left edge in both styles.
+  const frame = () => app.eval(t => {
+    const pane = t.$('.pane.focused');
+    const win = /** @type {Window} */ (pane.ownerDocument.defaultView);
+    const edge = win.getComputedStyle(pane.parentElement, '::before').backgroundColor;
+    const border = win.getComputedStyle(pane, '::after');
+    return { edge, sides: [border.borderTopColor, border.borderRightColor, border.borderBottomColor] };
+  });
+  const clear = 'rgba(0, 0, 0, 0)';
+  const { edge, sides } = await frame();
+  assert.notEqual(edge, clear);
+  assert.deepEqual(sides, [clear, clear, clear]);
+  await app.eval(async t => {
+    const prefs = await t.import('preferences.js');
+    prefs.updateSettings('interface', { fullPaneOutline: true });
+  });
+  await until(async () => (await frame()).sides[0] === edge, 'full pane outline');
+  assert.deepEqual(await frame(), { edge, sides: [edge, edge, edge] });
   await app.screenshot('joined');
   await gaps(true);
   await until(async () => (await look()).between === before.between, 'the gap back');

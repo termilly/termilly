@@ -133,6 +133,8 @@ internal sealed record InterfaceSettings
     public string LogoColors { get; init; } = SettingValues.LogoColors.Default;
     /// <summary>Space and rounded corners between the sidebar, terminals and docked panels (Normal layout); off, they meet on a line.</summary>
     public bool PanelGaps { get; init; } = true;
+    /// <summary>With gaps off, outline the focused pane on all four sides.</summary>
+    public bool FullPaneOutline { get; init; }
     /// <summary>The bar along the window's bottom: the version, the plan's limits, the branch (js/windowbar.js). The terminals' bars have their own switch.</summary>
     public bool WindowStatusBar { get; init; } = true;
     /// <summary>Each workspace's colour dot: in the sidebar (Normal) and on the dock's workspace button (Minimal).</summary>
