@@ -1,7 +1,8 @@
 // @ts-check
 // A terminal's background tasks (backgroundtasks.js) as rows under it in the sidebar, as subagents have, and the parts
-// the chip's list shares with them: a task's name, mark, time and Stop. A row's hover shows the task's whole name in
-// bold, as the row may cut it, above the command it runs.
+// the chip's list shares with them: a task's name, mark, time and Stop. A row, the task viewer and a task window name
+// a task by its short title; the row's hover shows its whole name in bold above the command it runs, and the viewer
+// says the same above the task's output (taskMetaHtml).
 
 import { state } from './store.js';
 import { escapeHtml } from './ui.js';
@@ -24,6 +25,38 @@ const sidebarShown = () => state.settings.agents.tasksInSidebar !== false;
  */
 export const nameOf = task => task.description || task.command || 'Background task';
 
+/** The most a title is long: enough to tell tasks apart on a title bar. */
+export const TITLE_MAX = 80;
+const MORE = '…';
+
+/**
+ * A task's name in short, for a row or a title bar: its first line, cut at a word when long. A command may run over
+ * many lines (a here-document), which is no title.
+ * @param {TaskView} task
+ */
+export function titleOf(task) {
+  const line = nameOf(task).split('\n').map(l => l.trim()).find(Boolean) ?? '';
+  if (line.length <= TITLE_MAX) return line;
+  const cut = line.slice(0, TITLE_MAX - MORE.length);
+  const atWord = cut.lastIndexOf(' ');
+  return (atWord > 0 ? cut.slice(0, atWord) : cut).trimEnd() + MORE;
+}
+
+/** @param {TaskView} task */
+const exitOf = task => (task.state === TASK_STATE.failed ? `Exited with code ${task.exitCode}` : '');
+
+/**
+ * What the task viewer says of a task above its output, as the row's hover does: why the agent started it, the whole
+ * command on all its lines, and a failed exit. Nothing for a task that has none of them.
+ * @param {TaskView} task
+ */
+export function taskMetaHtml(task) {
+  const parts = (task.description ? `<div class="task-why">${escapeHtml(task.description)}</div>` : '')
+    + (task.command ? `<pre class="task-command">${escapeHtml(task.command)}</pre>` : '')
+    + (exitOf(task) ? `<div class="task-exit">${escapeHtml(exitOf(task))}</div>` : '');
+  return parts ? `<div class="task-meta">${parts}</div>` : '';
+}
+
 /**
  * How long it has run, or ran.
  * @param {TaskView} task
@@ -35,8 +68,7 @@ const ranFor = task => clock((task.endedAt ?? Date.now()) - task.startedAt);
  * name, and its output's last line.
  * @param {TaskView} task
  */
-const hoverOf = task => [task.command === nameOf(task) ? '' : task.command, task.lastLine,
-  task.state === TASK_STATE.failed ? `Exited with code ${task.exitCode}` : ''].filter(Boolean).join('\n');
+const hoverOf = task => [task.command === nameOf(task) ? '' : task.command, task.lastLine, exitOf(task)].filter(Boolean).join('\n');
 
 /** What a running task says after Stop: on its way to its end, or nothing found to end. */
 const STOPPING_TEXT = 'Stopping…';
@@ -73,7 +105,7 @@ export function taskRowsHtml(tab) {
     const { attr, classes } = rowParts(tab, taskKey(task.id));
     return `<div class="sub-row task-row ${escapeHtml(task.state)}${classes}" data-tab="${escapeHtml(tab.id)}" ${attr}
       ${TIP_HEAD_ATTR}="${escapeHtml(nameOf(task))}" title="${escapeHtml(hoverOf(task))}">
-      <span class="sub-icon">${ICON[task.state] ?? ''}</span><span class="sub-name"><b>${escapeHtml(nameOf(task))}</b></span>
+      <span class="sub-icon">${ICON[task.state] ?? ''}</span><span class="sub-name"><b>${escapeHtml(titleOf(task))}</b></span>
       ${timeHtml(task)}${stopHtml(tab, task)}</div>`;
   };
   return `<div class="sub-rows">${tasks.map(row).join('')}</div>`;

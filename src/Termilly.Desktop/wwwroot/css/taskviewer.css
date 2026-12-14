@@ -52,7 +52,14 @@ body[data-layout="minimal"][data-pane-names="hover"] .pane.task-open[data-task-p
 
 /* What's shown: a task's command and output, a subagent's steps and reply. */
 .task-body { display: flex; flex: 1; flex-direction: column; min-height: 0; }
-.task-meta { flex: none; overflow: hidden; padding: 4px 12px; border-bottom: 1px solid var(--border); color: var(--muted); font: 11px var(--mono); text-overflow: ellipsis; white-space: nowrap; }
+/* What a task says of itself above its output (js/taskrows.js taskMetaHtml): why it runs, its whole command on all
+   its lines, a failed exit. A long command scrolls in its share, and leaves the output the rest. */
+.task-about { display: flex; flex: 0 1 auto; flex-direction: column; min-height: 0; max-height: 45%; }
+.task-meta { flex: 0 1 auto; min-height: 0; overflow: auto; padding: 6px 12px; border-bottom: 1px solid var(--border); color: var(--muted); font-size: 12px; user-select: text; }
+.task-why { color: var(--text); }
+.task-command { margin: 0; font: 11px/1.5 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+.task-why + .task-command, .task-exit { margin-top: 4px; }
+.task-exit { color: var(--danger-text); }
 .task-paging { display: flex; flex: none; gap: 6px; padding: 4px 12px; border-bottom: 1px solid var(--border); }
 .task-paging[hidden], .task-paging .btn[hidden] { display: none; }
 .task-output { flex: 1; min-height: 0; margin: 0; padding: 6px 12px; overflow: auto; color: var(--text); font: 11.5px/1.5 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }

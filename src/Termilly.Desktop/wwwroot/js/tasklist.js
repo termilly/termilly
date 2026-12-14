@@ -5,7 +5,7 @@
 
 import { TASK_STATE } from './constants.js';
 import { ROW_STATE } from './subagents.js';
-import { nameOf } from './taskrows.js';
+import { titleOf } from './taskrows.js';
 import { taskKey, subagentKey } from './taskkeys.js';
 import { on, EVENTS } from './store.js';
 
@@ -31,7 +31,7 @@ export const KIND_LABEL = Object.freeze({ [TASK_KIND.task]: 'Task', [TASK_KIND.s
 
 /** @param {TaskView} task @returns {TaskItem} */
 const fromTask = task => ({
-  key: taskKey(task.id), kind: TASK_KIND.task, name: nameOf(task), state: task.state, startedAt: task.startedAt,
+  key: taskKey(task.id), kind: TASK_KIND.task, name: titleOf(task), state: task.state, startedAt: task.startedAt,
   endedAt: task.endedAt ?? undefined, task,
 });
 

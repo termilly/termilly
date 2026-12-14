@@ -1,6 +1,7 @@
 // @ts-check
 // What the task viewer (js/taskviewer.js) and a task window (js/taskwindow.js) show of one subagent or background task.
-// A task: the command it runs, then its output, live from its file (js/taskfeed.js). A subagent: what it was asked,
+// A task: why it runs and its whole command, as its row's hover says them, then its output, live from its file
+// (js/taskfeed.js). A subagent: what it was asked,
 // each of its tool calls as it makes them, then its reply.
 
 import { escapeHtml } from './ui.js';
@@ -9,6 +10,7 @@ import { followOutput, showEarlier, showLatest, textOf, hasEarlier, OUTPUT_CHANG
 import { clock } from './subagents.js';
 import { TASK_STATE } from './constants.js';
 import { TASK_KIND } from './tasklist.js';
+import { taskMetaHtml } from './taskrows.js';
 
 /** What shows while there's no output to show. */
 const NO_OUTPUT_YET = 'No output yet';
@@ -16,6 +18,8 @@ const OUTPUT_AT_END = 'Its output shows when it ends.';
 const REPLY_AT_END = 'Its reply shows here when it finishes.';
 const SHOW_EARLIER = 'Show earlier output';
 const SHOW_LATEST = 'Back to latest';
+/** What a task says of itself above its output. */
+const ABOUT = '.task-about';
 /** A subagent's list of steps, which keeps its place as it's drawn again. */
 const STEPS = '.task-steps';
 /** How near the bottom counts as at it: the output then keeps following. */
@@ -57,7 +61,7 @@ export function mountTaskBody(el, item) {
  */
 function taskBody(el, item) {
   const task = /** @type {TaskView} */ (item.task);
-  el.innerHTML = `${task.command ? `<div class="task-meta">${escapeHtml(task.command)}</div>` : ''}
+  el.innerHTML = `<div class="task-about">${taskMetaHtml(task)}</div>
     <div class="task-paging" hidden><button class="btn small task-earlier" hidden>${SHOW_EARLIER}</button>
     <button class="btn small task-latest" hidden>${SHOW_LATEST}</button></div><pre class="task-output"></pre>`;
   const out = /** @type {HTMLElement} */ (el.querySelector('.task-output'));
@@ -67,7 +71,7 @@ function taskBody(el, item) {
     const ended = task.state !== TASK_STATE.running;
     out.textContent = ended ? task.lastLine ?? '' : OUTPUT_AT_END;
     out.classList.toggle('empty', !ended || !task.lastLine);
-    return { update: next => { out.textContent = next.task?.lastLine ?? out.textContent; }, dispose: () => {} };
+    return { update: next => { showAbout(el, next); out.textContent = next.task?.lastLine ?? out.textContent; }, dispose: () => {} };
   }
   out.textContent = NO_OUTPUT_YET;
   out.classList.add('empty');
@@ -85,7 +89,17 @@ function taskBody(el, item) {
     else out.textContent = textOf(win);
     if (follow) out.scrollTop = out.scrollHeight;
   });
-  return { update: () => {}, dispose: stop };
+  return { update: next => showAbout(el, next), dispose: stop };
+}
+
+/**
+ * What's said above the output, again as the task changes: how it ended comes after it's shown.
+ * @param {HTMLElement} el
+ * @param {import('./tasklist.js').TaskItem} item
+ */
+function showAbout(el, item) {
+  const about = el.querySelector(ABOUT);
+  if (about && item.task) patchHtml(/** @type {HTMLElement} */ (about), taskMetaHtml(item.task));
 }
 
 /**
