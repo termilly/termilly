@@ -9,6 +9,7 @@ import { HOST, PAGE } from './protocol.js';
 import { onHost, send } from './host.js';
 import { state, on, emit, persist, tabTitle, getSetting, EVENTS } from './store.js';
 import { countText } from './ui.js';
+import { setCountCircle } from './countcircles.js';
 import { focusedTab, isCovered } from './panes.js';
 import { arriveAt } from './arrived.js';
 import { AGENT_STATE, TEAM_INBOX } from './constants.js';
@@ -349,7 +350,7 @@ function refresh() {
   dropAnswered();
   for (const tab of state.tabs.values()) take(tab);
   const size = needsCount();
-  count.textContent = countText(size);
+  setCountCircle(count, countText(size));
   count.hidden = !size;
   updateBadge(size);
   button.classList.toggle('has-items', size > 0);

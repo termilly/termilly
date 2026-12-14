@@ -87,7 +87,7 @@ body.detached-window > .team-page { position: static; border: 0; border-radius: 
    js/countcircles.js works out, from the font, the line height that puts the digits' ink in the middle, and how far
    each circle's ink leans (--count-shift), which the padding takes back. Until it has, the grid's centring above
    stays; the tick (role=img) is a drawing, centred by the grid. */
-:root[data-count-centre="measured"] :is(.tm-need, .tm-done:not([role="img"]), .tm-error) { display: inline-block; box-sizing: border-box; line-height: var(--count-line); text-align: center; padding: 0 calc(4px + var(--count-shift, 0px) + var(--count-nudge, 0px)) 0 calc(4px - var(--count-shift, 0px) - var(--count-nudge, 0px)); }
+:root[data-count-centre="measured"] :is(.tm-need, .tm-done:not([role="img"]), .tm-error) { display: inline-block; box-sizing: border-box; line-height: var(--count-line); text-align: center; padding: 0 calc(4px + var(--count-shift, 0px)) 0 calc(4px - var(--count-shift, 0px)); }
 .tm-done svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
 .tm-progress { display: inline-flex; align-items: center; gap: 5px; color: var(--muted); font-size: 11px; flex: none; }
 .tm-progress i { width: 26px; height: 3px; border-radius: 2px; background: var(--border-strong); overflow: hidden; }

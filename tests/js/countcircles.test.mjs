@@ -66,16 +66,31 @@ test('a circle leans back by half its first digit\'s left bearing less its last 
   assert.equal(countCircleHtml(COUNT_KIND.done, 7), '<span class="tm-done" style="--count-shift: calc((var(--count-lsb-7, 0px) - var(--count-rsb-7, 0px)) / 2)">7</span>');
   const teams = await cssOf('teams.css');
   const rule = ruleOf(teams, ':root[data-count-centre="measured"] :is(.tm-need, .tm-done:not([role="img"]), .tm-error)');
-  // Ink right of the middle (a positive shift) takes padding from the left and gives it to the right; a nudge (none
-  // unless a place sets one) moves the number further left the same way.
-  assert.match(rule, /padding: 0 calc\(4px \+ var\(--count-shift, 0px\) \+ var\(--count-nudge, 0px\)\) 0 calc\(4px - var\(--count-shift, 0px\) - var\(--count-nudge, 0px\)\);/);
+  // Ink right of the middle (a positive shift) takes padding from the left and gives it to the right.
+  assert.match(rule, /padding: 0 calc\(4px \+ var\(--count-shift, 0px\)\) 0 calc\(4px - var\(--count-shift, 0px\)\);/);
 });
 
-test('the notification center\'s tab counts: circles at the label\'s line, Needs you 1px left, Done and Errors in the measured middle', async () => {
+test('every circle has its number in the measured middle: none is nudged off it, the notification center\'s tabs\' neither', async () => {
   const inbox = await cssOf('inbox.css');
-  assert.match(ruleOf(inbox, '.inbox-tabs .tm-need'), /--count-nudge: 1px;/);
-  assert.doesNotMatch(ruleOf(inbox, '.inbox-tabs .tm-need'), /top:/);
-  assert.doesNotMatch(inbox, /tm-(?:done|error)[^{}]*[{][^}]*--count-nudge/);
+  assert.doesNotMatch(inbox, /--count-nudge/);
+  assert.doesNotMatch(await cssOf('teams.css'), /--count-nudge/);
+  assert.doesNotMatch(inbox, /\.inbox-tabs \.tm-(?:need|done|error)[^{}]*[{][^}]*(?:top|padding):/);
+});
+
+test('a title bar button\'s count is the same circle: its size, ink and centring, placed at the button\'s corner', async () => {
+  const read = async path => (await import('node:fs')).readFileSync(new URL(`../../src/Termilly.Desktop/wwwroot/${path}`, import.meta.url), 'utf8');
+  const html = await read('index.html');
+  assert.equal(html.match(/class="tool-count[^"]*"/g).length, 2);
+  assert.equal(html.match(/class="tool-count tm-need"/g).length, 2);
+  // Only where it sits is its own: no size, font or ink that could differ from the other circles'.
+  assert.equal(ruleOf(await cssOf('inbox.css'), '.tool-count').trim(), 'position: absolute; top: 2px; right: 1px;');
+  for (const file of ['js/inbox.js', 'js/scheduleswindow.js']) assert.match(await read(file), /setCountCircle\(/);
+});
+
+test('a count that ends in a sign (9+) leans by its digit alone', async () => {
+  const { countShift } = await import('../../src/Termilly.Desktop/wwwroot/js/countcircles.js');
+  assert.equal(countShift('9+'), 'calc((var(--count-lsb-9, 0px) - 0px) / 2)');
+  assert.equal(countShift('12'), 'calc((var(--count-lsb-1, 0px) - var(--count-rsb-2, 0px)) / 2)');
 });
 
 test('without a page to measure, nothing is switched', async () => {

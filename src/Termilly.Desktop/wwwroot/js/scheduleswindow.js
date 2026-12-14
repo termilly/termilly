@@ -15,6 +15,7 @@ import { fuzzyMatch } from './fuzzy.js';
 import { askValues, placeholders, unfilled, filled, NAME_WORDS } from './snippets.js';
 import { pickSnippet, endSnippetPick, groupsOf } from './snippetpick.js';
 import { byId, find, targetOf, TOOL_COUNT, SCHEDULES_BUTTON_ID } from './dom.js';
+import { setCountCircle } from './countcircles.js';
 import { detach, closeWindow, focusWindow, isDetached, windowName, growWindow } from './windows.js';
 import { fitBox } from './scheduleboxsize.js';
 import { readReport, shownText } from './schedulereport.js';
@@ -747,7 +748,7 @@ function followOutsideChange() {
 
 const newsCame = () => {
   const count = runningNow().length;
-  runningCount.textContent = String(count);
+  setCountCircle(runningCount, count);
   runningCount.hidden = !count;
   if (!isOpen()) return;
   renderList();

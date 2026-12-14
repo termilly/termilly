@@ -38,8 +38,26 @@ const TRY_STEPS = 6;
  */
 export function countCircleHtml(kind, count, title = '') {
   const text = String(count);
-  const shift = `calc((var(${COUNT_LEFT_VAR}${text[0]}, 0px) - var(${COUNT_RIGHT_VAR}${text.at(-1)}, 0px)) / 2)`;
-  return `<span class="${kind}" style="${COUNT_SHIFT_VAR}: ${shift}"${title ? ` title="${title}"` : ''}>${text}</span>`;
+  return `<span class="${kind}" style="${COUNT_SHIFT_VAR}: ${countShift(text)}"${title ? ` title="${title}"` : ''}>${text}</span>`;
+}
+
+/**
+ * How far a circle's ink leans right of its middle: half its first character's left bearing less its last one's right
+ * one. Only digits are measured; another character (the + of "9+") counts as having none.
+ * @param {string} text what the circle says
+ */
+export function countShift(text) {
+  const bearing = (/** @type {string} */ name, /** @type {string | undefined} */ char) => (char && DIGITS.includes(char) ? `var(${name}${char}, 0px)` : '0px');
+  return `calc((${bearing(COUNT_LEFT_VAR, text[0])} - ${bearing(COUNT_RIGHT_VAR, text.at(-1))}) / 2)`;
+}
+
+/**
+ * Writes a count into a circle that is already on the page (a title bar button's), centred as countCircleHtml's.
+ * @param {HTMLElement} circle @param {number | string} count
+ */
+export function setCountCircle(circle, count) {
+  circle.textContent = String(count);
+  circle.style.setProperty(COUNT_SHIFT_VAR, countShift(String(count)));
 }
 
 /**

@@ -53,20 +53,9 @@
    attention). */
 #schedules-button .tool-count { background: var(--accent); }
 .inbox-button.has-items { color: var(--attention); }
-.tool-count {
-  position: absolute;
-  top: 2px;
-  right: 1px;
-  min-width: 15px;
-  height: 15px;
-  padding: 0 4px;
-  border-radius: 8px;
-  background: var(--attention);
-  color: var(--on-accent);
-  font: 700 9.5px/15px var(--ui-font);
-  text-align: center;
-  font-variant-numeric: tabular-nums;
-}
+/* A count on a title bar button: the app's count circle (css/teams.css .tm-need: its size, its ink, its digits in
+   the middle), at the button's corner. */
+.tool-count { position: absolute; top: 2px; right: 1px; }
 .tool-count[hidden] { display: none; }
 
 /* ---- The notification center (js/inboxpanel.js): a sidebar, docked like the Clipboard (css/panels.css), on the
@@ -76,9 +65,6 @@
 /* The tabs (js/inboxtabs.js): Needs you's count in amber, Done's in green, Errors' in red. */
 .inbox-tabs { margin: 2px 12px 6px; --seg-gap: 18px; }
 .inbox-tabs button { padding: 7px 0 8px; font-size: var(--title-size); }
-/* Needs you's number 1px left of the measured middle (--count-nudge, css/teams.css): there it looks centred in the
-   circle. Done's and Errors' look centred in the measured middle itself. */
-.inbox-tabs .tm-need { --count-nudge: 1px; }
 /* A group by status: its name in its colour; its head folds it away; its Clear clears what it shows. */
 .inbox-group.needs .inbox-group-fold .name { color: var(--attention); }
 .inbox-group.errors .inbox-group-fold .name { color: var(--danger-text); }
