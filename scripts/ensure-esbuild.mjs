@@ -22,6 +22,8 @@ const INSTALL_COMMAND = 'npm ci --no-audit --no-fund';
 const EXIT_FAILED = 1;
 /** Who holds a lock: a file in its folder, so a holder whose lock was taken over doesn't remove the new one. */
 const OWNER_FILE = 'owner';
+/** What renaming onto a lock folder that's there says: EPERM on Windows, ENOTEMPTY or EEXIST elsewhere. */
+const LOCK_TAKEN_CODES = ['EEXIST', 'ENOTEMPTY', 'EPERM'];
 
 /**
  * Whether the packages are installed: esbuild there, and npm done. npm writes node_modules/.package-lock.json last,
@@ -91,8 +93,16 @@ export function dirLock(lockPath, { staleMs, waitMs, sleep = sleepFor }) {
       if (e.code === 'ENOENT') return;
       throw e;
     }
-    if (readIfThere(path.join(aside, OWNER_FILE)) === seenOwner) fs.rmSync(aside, { recursive: true, force: true });
-    else fs.renameSync(aside, lockPath);
+    if (readIfThere(path.join(aside, OWNER_FILE)) === seenOwner) {
+      fs.rmSync(aside, { recursive: true, force: true });
+      return;
+    }
+    try {
+      fs.renameSync(aside, lockPath);
+    } catch (e) {
+      // A third build took the lock in that moment: it holds it now, and the one moved aside stays in the temp folder.
+      if (!LOCK_TAKEN_CODES.includes(e.code)) throw e;
+    }
   };
   return {
     acquire() {
