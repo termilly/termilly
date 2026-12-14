@@ -102,7 +102,7 @@ before(async () => {
   }, repo.path);
   await until(async () => (await app.agentCalls()).some(c => c.agent === 'codex' && c.args?.length > 1), 'Codex itself started');
   // The chat, where the cards are: the fake draws its own screen, so the starter opened in the Native view.
-  await app.click('.pane.focused .view-btn:not([hidden])');
+  await app.click('.view-btn:not([hidden])');
   await until(() => app.eval(() => [...globalThis.document.querySelectorAll('.context-menu .menu-row')].some(r => r.textContent.trim().startsWith('Chat'))), 'the view menu');
   await app.eval(() => [...globalThis.document.querySelectorAll('.context-menu .menu-row')].find(r => r.textContent.trim().startsWith('Chat')).click());
 });
