@@ -12,6 +12,12 @@ internal static class Product
     public const string RepositoryUrl = "https://github.com/termilly/termilly/";
     /// <summary>The invitation to Termilly's Discord.</summary>
     public const string DiscordUrl = "https://discord.gg/5pqWUdMCeN";
+    /// <summary>Termilly's page on LinkedIn.</summary>
+    public const string LinkedInUrl = "https://www.linkedin.com/company/termilly";
+    /// <summary>Termilly's subreddit.</summary>
+    public const string RedditUrl = "https://www.reddit.com/r/termilly/";
+    /// <summary>Termilly's page on Product Hunt.</summary>
+    public const string ProductHuntUrl = "https://www.producthunt.com/products/termilly";
     /// <summary>The environment variable that puts the data folder elsewhere (test runs, test installs).</summary>
     public const string DataDirVariable = "TERMILLY_DATA_DIR";
 }
