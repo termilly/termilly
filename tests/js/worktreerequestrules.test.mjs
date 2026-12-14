@@ -14,6 +14,7 @@ test('a base not on origin: what pushing would publish, and the ways out', () =>
   const at = { branch: 'agent/notepad-scrollbar', base: 'bugfix/1.11.0', into: 'develop', agentCommits: 3, total: 217 };
   assert.equal(publishWarning(at, false), 'bugfix/1.11.0 isn’t on origin. Pushing this branch would publish its 214 commits too.');
   assert.equal(publishWarning(at, true), 'bugfix/1.11.0 isn’t on origin. Pushing would publish its 214 commits too.');
+  assert.equal(publishWarning({ ...at, baseOnOrigin: true }, false), 'bugfix/1.11.0 has 214 commits origin hasn’t. Pushing this branch would publish them too.');
   assert.deepEqual(publishChoices(at, false), [
     { value: PUBLISH.only, title: 'Only the agent’s 3 commits, onto develop', small: 'A new branch from origin/develop with just them. Stops if they don’t apply.' },
     { value: PUBLISH.withBase, title: 'Push bugfix/1.11.0 too', small: 'The request into develop holds all 217 commits.' },

@@ -13,8 +13,9 @@ import { count } from './worktreedonerules.js';
 /** @typedef {{ hash: string, subject: string }} Commit */
 /**
  * What a publish is about: the agent's branch, the branch it started from (not on origin), the request's target, the
- * agent's own commits, and all the commits pushing the branch would publish.
- * @typedef {{ branch: string, base: string, into: string, agentCommits: number, total: number }} Publish
+ * agent's own commits, and all the commits pushing the branch would publish. baseOnOrigin: origin has the base, only
+ * not all of its commits.
+ * @typedef {{ branch: string, base: string, into: string, agentCommits: number, total: number, baseOnOrigin?: boolean }} Publish
  */
 
 /** When the base isn't on origin: only the agent's commits, the base with them, or a merge here after all. */
@@ -38,8 +39,11 @@ const FOLDED_COMMITS = 5;
  * @param {Publish} p
  * @param {boolean} pushOnly
  */
-export const publishWarning = (p, pushOnly) =>
-  `${p.base} isn’t on origin. Pushing ${pushOnly ? '' : 'this branch '}would publish its ${p.total - p.agentCommits} commits too.`;
+export function publishWarning(p, pushOnly) {
+  const pushing = `Pushing ${pushOnly ? '' : 'this branch '}would publish`;
+  const theirs = p.total - p.agentCommits;
+  return p.baseOnOrigin ? `${p.base} has ${theirs} commits origin hasn’t. ${pushing} them too.` : `${p.base} isn’t on origin. ${pushing} its ${theirs} commits too.`;
+}
 
 /**
  * The ways out, the first picked.

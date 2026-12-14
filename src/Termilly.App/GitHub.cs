@@ -62,6 +62,7 @@ internal sealed partial class GitHub(IProcessRunner runner, LocalGitRunner git) 
     private const string PrFields = "number,url,state," + GitHubPrChecks.Fields;
     private const string BaseRefName = "baseRefName";
     private const string ReviewDecision = "reviewDecision";
+    private const string OpenState = "OPEN";
     private static readonly TimeSpan ReadTimeout = TimeSpan.FromSeconds(30);
     private static readonly TimeSpan CreateTimeout = TimeSpan.FromSeconds(60);
 
@@ -137,7 +138,9 @@ internal sealed partial class GitHub(IProcessRunner runner, LocalGitRunner git) 
     public GitHubPullRequest? PrFor(string root, string? branch)
     {
         var json = Parse(Checked(git.CheckRoot(root), [GitHubWords.Pr, GitHubWords.List, GitHubWords.Head, Required(branch), GitHubWords.StateFlag, GitHubIssueStates.All, GitHubWords.Json, PrFields]));
-        return json!.AsArray().FirstOrDefault() is { } pr ? PullRequest(pr) : null;
+        // A branch name used again keeps its old requests: the open one is the one meant.
+        var requests = json!.AsArray();
+        return (requests.FirstOrDefault(r => r?[GitHubWords.State].AsText() == OpenState) ?? requests.FirstOrDefault()) is { } pr ? PullRequest(pr) : null;
     }
 
     public GitHubCreatedPr PrCreate(string root, FromPage.GitHubPrCreate message)

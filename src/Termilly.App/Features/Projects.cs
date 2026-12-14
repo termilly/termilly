@@ -261,11 +261,25 @@ internal sealed class WorktreeHandler(PageChannel page, Worktrees worktrees, Wor
             var merged = merger.Merge(m.Repo ?? "", m.Path ?? "", m.Branch ?? "", m.Into ?? "", m.Kind ?? SettingValues.MergeKind.Default, m.Message);
             page.Post(new ToPage.WorktreeMerged(m.RequestId, merged.Commit, merged.Base, merged.Commits, merged.Before, merged.Place, merged.Head));
         }));
+        RegisterPublishing(router);
+        router.On<FromPage.WorktreeRename>(m => Answer(m.RequestId, () =>
+            page.Post(new ToPage.WorktreeRenamed(m.RequestId, worktrees.Rename(m.Repo ?? "", m.Branch ?? "", m.To ?? "")))));
+        // Started here, not on a worker: a Stop that follows at once finds it running.
+        router.On<FromPage.WorktreeSetup>(m => _ = SetUpAsync(m));
+        router.On<FromPage.WorktreeSetupStop>(m => setup.Stop(m.Path ?? ""));
+    }
+
+    /// <summary>The done card's ways out past a merge: the agent's commits, pushing them, bringing the base in.</summary>
+    private void RegisterPublishing(MessageRouter router)
+    {
         router.On<FromPage.WorktreeCommits>(m => Answer(m.RequestId, () =>
-            page.Post(new ToPage.WorktreeCommitList(m.RequestId, work.Commits(m.Repo ?? "", m.Branch ?? "", m.Into)))));
+        {
+            var commits = work.Commits(m.Repo ?? "", m.Branch ?? "", m.Into);
+            page.Post(new ToPage.WorktreeCommitList(m.RequestId, commits.Commits, commits.Total));
+        }));
         router.On<FromPage.WorktreePushOnto>(m => Answer(m.RequestId, () =>
         {
-            publisher.PushOnto(m.Repo ?? "", m.Branch ?? "", m.From ?? "", m.Onto ?? "");
+            publisher.PushOnto(m.Repo ?? "", m.Branch ?? "", m.From ?? "", m.Onto ?? "", m.Head ?? "");
             page.Post(new ToPage.WorktreeDone(m.RequestId));
         }));
         router.On<FromPage.WorktreePullBase>(m => Answer(m.RequestId, () =>
@@ -280,11 +294,6 @@ internal sealed class WorktreeHandler(PageChannel page, Worktrees worktrees, Wor
             merger.Undo(m.Repo ?? "", m.Commit ?? "", m.Into ?? "", m.Before);
             page.Post(new ToPage.WorktreeDone(m.RequestId));
         }));
-        router.On<FromPage.WorktreeRename>(m => Answer(m.RequestId, () =>
-            page.Post(new ToPage.WorktreeRenamed(m.RequestId, worktrees.Rename(m.Repo ?? "", m.Branch ?? "", m.To ?? "")))));
-        // Started here, not on a worker: a Stop that follows at once finds it running.
-        router.On<FromPage.WorktreeSetup>(m => _ = SetUpAsync(m));
-        router.On<FromPage.WorktreeSetupStop>(m => setup.Stop(m.Path ?? ""));
     }
 
     /// <summary>Runs a worktree's set-up command, and answers how it ended.</summary>

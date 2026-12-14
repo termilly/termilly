@@ -15,6 +15,9 @@ internal sealed record WorkFile(string Path, int Added, int Removed);
 /// <summary>One of the agent's commits, for the pull request dialog's list.</summary>
 internal sealed record WorkCommit(string Hash, string Subject);
 
+/// <summary>The agent's commits, newest first, as many as the dialog lists; Total: all of them.</summary>
+internal sealed record WorkCommits(IReadOnlyList<WorkCommit> Commits, int Total);
+
 internal sealed record WorkInfo(string Branch, string Base, string From, string Head, int Commits, IReadOnlyList<WorkFile> Files, int Uncommitted, IReadOnlyList<string>? Conflicts, bool Exists,
     bool BaseOnRemote = false, int Behind = 0, int? Ahead = null);
 
@@ -44,6 +47,8 @@ internal sealed partial class WorktreeWork(LocalGit git)
     private const int MostCommits = 1000;
     private const string MaxCount = "--max-count=";
     private const string CommitLine = "--format=%H%x00%s";
+    private const string CheckRefFormat = "check-ref-format";
+    private const string BranchOption = "--branch";
     /// <summary>origin's copies of the branches: the remote the card means (pushes and pull requests go there).</summary>
     private const string OriginPrefix = "refs/remotes/origin/";
 
@@ -53,13 +58,31 @@ internal sealed partial class WorktreeWork(LocalGit git)
     /// commits out of the base). Ignored unless the branch still holds it.
     /// </param>
     /// <summary>The agent's commits on <paramref name="branch"/> that <paramref name="into"/> hasn't, newest first (at most <see cref="MostCommits"/>).</summary>
-    public IReadOnlyList<WorkCommit> Commits(string repo, string branch, string? into)
+    public WorkCommits Commits(string repo, string branch, string? into)
     {
+        RequireBranchName(git, repo, branch);
+        if (into is not null)
+        {
+            RequireBranchName(git, repo, into);
+        }
         into = Worktrees.BaseOf(git, repo, into);
         var range = LocalOrAsIs(git, repo, into) + GitCommands.Range + Heads(branch);
-        return git.Text(repo, GitCommands.Log, CommitLine, MaxCount + MostCommits.ToString(CultureInfo.InvariantCulture), range)
+        var commits = git.Text(repo, GitCommands.Log, CommitLine, MaxCount + MostCommits.ToString(CultureInfo.InvariantCulture), range)
             .Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(l => l.TrimEnd('\r').Split('\0')).Where(p => p.Length == 2)
             .Select(p => new WorkCommit(p[0], p[1])).ToList();
+        return new WorkCommits(commits, int.Parse(git.Text(repo, GitCommands.RevList, Count, range), CultureInfo.InvariantCulture));
+    }
+
+    /// <summary>
+    /// Refuses what isn't a plain branch name: one that git would read as an option ("--output=x") or as a revision
+    /// ("main~1") never reaches it as a branch.
+    /// </summary>
+    internal static void RequireBranchName(LocalGit git, string repo, string name)
+    {
+        if (name.StartsWith('-') || !git.Result(repo, CheckRefFormat, BranchOption, name).Succeeded)
+        {
+            throw new IOException($"{name} isn't a branch name.");
+        }
     }
 
     public WorkInfo Info(string repo, string path, string branch, string? into = null, string? since = null)

@@ -697,7 +697,7 @@ export const HOST = Object.freeze({
 /** @typedef {{ requestId?: string|null, folder?: string|null, branch?: string|null, base?: string|null }} Page_worktreeCreate */
 /** @typedef {{ requestId?: string|null, repo?: string|null, path?: string|null, branch?: string|null, into?: string|null, kind?: string|null, message?: string|null }} Page_worktreeMerge */
 /** @typedef {{ requestId?: string|null, repo?: string|null, branch?: string|null }} Page_worktreePullBase */
-/** @typedef {{ requestId?: string|null, repo?: string|null, branch?: string|null, from?: string|null, onto?: string|null }} Page_worktreePushOnto */
+/** @typedef {{ requestId?: string|null, repo?: string|null, branch?: string|null, from?: string|null, onto?: string|null, head?: string|null }} Page_worktreePushOnto */
 /** @typedef {{ requestId?: string|null, repo?: string|null, path?: string|null, branch?: string|null, deleteBranch?: boolean, force?: boolean, branchMerged?: boolean }} Page_worktreeRemove */
 /** @typedef {{ requestId?: string|null, repo?: string|null, branch?: string|null, to?: string|null }} Page_worktreeRename */
 /** @typedef {{ requestId?: string|null, path?: string|null, command?: string|null }} Page_worktreeSetup */
@@ -902,7 +902,7 @@ export const HOST = Object.freeze({
 /** @typedef {{ requestId: string|null, status: any, ok: boolean }} Host_worktreeReply_1 */
 /** @typedef {{ requestId: string|null, ok: boolean }} Host_worktreeReply_2 */
 /** @typedef {{ requestId: string|null, updated: boolean, ok: boolean }} Host_worktreeReply_3 */
-/** @typedef {{ requestId: string|null, commits: Array<any>, ok: boolean }} Host_worktreeReply_4 */
+/** @typedef {{ requestId: string|null, commits: Array<any>, total: number, ok: boolean }} Host_worktreeReply_4 */
 /** @typedef {{ requestId: string|null, work: any, ok: boolean }} Host_worktreeReply_5 */
 /** @typedef {{ requestId: string|null, commit: string, base: string, commits: number, before: string, place: string, head: string, ok: boolean }} Host_worktreeReply_6 */
 /** @typedef {{ requestId: string|null, exitCode: number, output: string, stopped: boolean, ok: boolean }} Host_worktreeReply_7 */

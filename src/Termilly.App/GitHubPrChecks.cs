@@ -14,7 +14,7 @@ internal static class GitHubPrChecks
 
     private static readonly HashSet<string> Passed = new(StringComparer.OrdinalIgnoreCase) { "SUCCESS", "NEUTRAL", "SKIPPED" };
     private static readonly HashSet<string> Failed = new(StringComparer.OrdinalIgnoreCase)
-        { "FAILURE", "ERROR", "CANCELLED", "TIMED_OUT", "ACTION_REQUIRED", "STARTUP_FAILURE" };
+        { "FAILURE", "ERROR", "CANCELLED", "TIMED_OUT", "ACTION_REQUIRED", "STARTUP_FAILURE", "STALE" };
 
     /// <summary>The fields gh is asked for besides number, url and state.</summary>
     public const string Fields = "baseRefName,reviewDecision," + Rollup;

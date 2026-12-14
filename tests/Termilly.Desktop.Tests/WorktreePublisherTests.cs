@@ -62,8 +62,10 @@ public sealed class WorktreePublisherTests : IDisposable
         Commit(Tree, "b.txt", "b\n", "Add b");
         Commit(Tree, "c.txt", "c\n", "Add c");
         var commits = _work.Commits(Repo, Branch, Local);
-        Assert.Equal(["Add c", "Add b"], commits.Select(c => c.Subject));
-        Assert.Equal(Git(Tree, "rev-parse", "HEAD"), commits[0].Hash);
+        Assert.Equal(["Add c", "Add b"], commits.Commits.Select(c => c.Subject));
+        Assert.Equal((Git(Tree, "rev-parse", "HEAD"), 2), (commits.Commits[0].Hash, commits.Total));
+        Assert.Throws<IOException>(() => _work.Commits(Repo, Branch, "--output=x"));
+        Assert.Throws<IOException>(() => _work.Commits(Repo, Branch, "main~1"));
     }
 
     [Fact]
@@ -72,18 +74,33 @@ public sealed class WorktreePublisherTests : IDisposable
         Commit(Tree, "b.txt", "b\n", "Add b");
         Commit(Tree, "c.txt", "c\n", "Add c");
         var head = Git(Tree, "rev-parse", "HEAD");
-        _publisher.PushOnto(Repo, Branch, Local, "develop");
+        // A commit made after the dialog showed what goes isn't pushed with it.
+        Commit(Tree, "d.txt", "d\n", "Add d, later");
+        _publisher.PushOnto(Repo, Branch, Local, "develop", head);
+        Git(Tree, "reset", "-q", "--hard", head);
         Assert.Equal(["Add c", "Add b"], Git(Origin, "log", "--format=%s", "develop.." + Branch).Split('\n').Select(l => l.TrimEnd('\r')));
         Assert.Equal("", Git(Origin, "branch", "--list", Local));
         Assert.Equal(head, Git(Tree, "rev-parse", "HEAD"));
         Assert.Equal(2, Git(Repo, "worktree", "list").Split('\n', StringSplitOptions.RemoveEmptyEntries).Length);
     }
 
+    /// <summary>Pushed that way once already: a new commit goes on top of what origin has, not as a second copy of it all.</summary>
+    [Fact]
+    public void ALaterPushPutsOnlyTheNewCommitsOnOriginsBranch()
+    {
+        Commit(Tree, "b.txt", "b\n", "Add b");
+        _publisher.PushOnto(Repo, Branch, Local, "develop", Git(Tree, "rev-parse", "HEAD"));
+        var first = Git(Origin, "rev-parse", Branch);
+        Commit(Tree, "c.txt", "c\n", "Add c");
+        _publisher.PushOnto(Repo, Branch, Local, "develop", Git(Tree, "rev-parse", "HEAD"));
+        Assert.Equal(["Add c"], Git(Origin, "log", "--format=%s", first + ".." + Branch).Split('\n').Select(l => l.TrimEnd('\r')));
+    }
+
     [Fact]
     public void CommitsThatDontApplyOntoOriginsBranchPushNothing()
     {
         Commit(Tree, "local.txt", "mine, changed by the agent\n", "Change local");
-        Assert.Throws<IOException>(() => _publisher.PushOnto(Repo, Branch, Local, "develop"));
+        Assert.Throws<IOException>(() => _publisher.PushOnto(Repo, Branch, Local, "develop", Git(Tree, "rev-parse", "HEAD")));
         Assert.Equal("", Git(Origin, "branch", "--list", Branch));
         Assert.Equal(2, Git(Repo, "worktree", "list").Split('\n', StringSplitOptions.RemoveEmptyEntries).Length);
     }
@@ -114,5 +131,20 @@ public sealed class WorktreePublisherTests : IDisposable
         var mine = Git(Repo, "rev-parse", "refs/heads/develop");
         Assert.Throws<IOException>(() => _publisher.PullBase(Repo, "develop"));
         Assert.Equal(mine, Git(Repo, "rev-parse", "refs/heads/develop"));
+    }
+
+    /// <summary>A merge on the agent's branch (Update the branch) can't be replayed alone: nothing goes, and it says so.</summary>
+    [Fact]
+    public void ABranchWithAMergeIsntPutOntoOriginsBranch()
+    {
+        Commit(Tree, "b.txt", "b\n", "Add b");
+        Git(Repo, "checkout", "-q", Local);
+        Commit(Repo, "local3.txt", "mine\n", "local three");
+        Git(Repo, "checkout", "-q", "main");
+        Git(Tree, "merge", "-q", "--no-edit", Local);
+        var error = Assert.Throws<IOException>(() => _publisher.PushOnto(Repo, Branch, Local, "develop", Git(Tree, "rev-parse", "HEAD")));
+        Assert.Contains("merge", error.Message, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal("", Git(Origin, "branch", "--list", Branch));
+        Assert.Throws<IOException>(() => _publisher.PushOnto(Repo, Branch, Local, "develop~1", Git(Tree, "rev-parse", "HEAD")));
     }
 }

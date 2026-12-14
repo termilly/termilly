@@ -28,16 +28,20 @@ const LIST = 'data-commits';
 const SHOW = Object.freeze({ all: 'data-show-all', fewer: 'data-show-fewer' });
 /** The agent's summary goes into the description; past this it's cut. */
 const MOST_BODY = 4000;
+const WAYS = 'data-ways';
+/** The worktrees being pushed from a dialog: a second dialog waits for the first to end. @type {Set<string>} */
+const publishing = new Set();
 
 /**
- * The agent's commits, newest first, against a branch; none when git can't say.
+ * The agent's commits against a branch: newest first, as many as the list shows, and how many there are in all.
  * @param {Worktree} wt
  * @param {string} into
- * @returns {Promise<Commit[]>}
+ * @returns {Promise<{ commits: Commit[], total: number }>}
  */
 async function commitsOf(wt, into) {
   const m = await request(PAGE.worktreeCommits, { repo: wt.repo, branch: wt.branch, into });
-  return m.ok ? m.commits : [];
+  if (!m.ok) throw new Error(m.message);
+  return { commits: m.commits, total: m.total };
 }
 
 /**
@@ -50,13 +54,22 @@ function listHtml(commits, view) {
   if (view.all) {
     const words = view.filter.trim().toLowerCase();
     const found = commits.filter(c => !words || c.subject.toLowerCase().includes(words) || c.hash.startsWith(words));
-    return `<div class="wt-req-filter"><input class="field small" name="${FIELD.filter}" value="${escapeHtml(view.filter)}" placeholder="Filter commits" spellcheck="false">`
-      + `<button class="link-btn" ${SHOW.fewer}>Show fewer</button></div><div class="gw-push-list wt-req-all">${found.map(row).join('') || '<div class="dialog-sub">No commit matches.</div>'}</div>`;
+    return `<div class="wt-req-filter"><input class="field small" name="${FIELD.filter}" value="${escapeHtml(view.filter)}" placeholder="Filter commits" spellcheck="false" data-no-enter>`
+      + `<button class="link-btn" ${SHOW.fewer} data-no-enter>Show fewer</button></div><div class="gw-push-list wt-req-all">${found.map(row).join('') || '<div class="dialog-sub">No commit matches.</div>'}</div>`;
   }
   const { shown, more } = foldCommits(commits);
-  const rest = more ? `<div class="wt-req-more"><span>and ${more} more</span><button class="link-btn" ${SHOW.all}>Show all ${commits.length}</button></div>` : '';
+  const rest = more ? `<div class="wt-req-more"><span>and ${more} more</span><button class="link-btn" ${SHOW.all} data-no-enter>Show all ${commits.length}</button></div>` : '';
   return `<div class="gw-push-list">${shown.map(row).join('')}${rest}</div>`;
 }
+
+/**
+ * The ways out when pushing the branch would publish more than the agent's commits, the first picked; none otherwise.
+ * @param {{ value: string, title: string, small: string }[]} choices
+ * @param {string} warning
+ */
+const waysHtml = (choices, warning) => (choices.length ? `<div class="wt-req-ways"><p class="gw-warn">${escapeHtml(warning)}</p>${choices.map((c, i) =>
+  `<label class="cv-route${i === 0 ? ' on' : ''}"><input type="radio" name="${FIELD.way}" value="${c.value}"${i === 0 ? ' checked' : ''}>`
+  + `<span class="cv-route-text"><span class="cv-route-title">${escapeHtml(c.title)}</span><span class="cv-route-small">${escapeHtml(c.small)}</span></span></label>`).join('')}</div>` : '');
 
 /**
  * The dialog's inside.
@@ -65,9 +78,7 @@ function listHtml(commits, view) {
  */
 function dialogHtml(v) {
   const where = v.pushOnly ? 'To origin, a new branch there' : `${escapeHtml(v.wt.branch)} on origin`;
-  const ways = v.choices.length ? `<div class="wt-req-ways"><p class="gw-warn">${escapeHtml(v.warning)}</p>${v.choices.map((c, i) =>
-    `<label class="cv-route${i === 0 ? ' on' : ''}"><input type="radio" name="${FIELD.way}" value="${c.value}"${i === 0 ? ' checked' : ''}>`
-    + `<span class="cv-route-text"><span class="cv-route-title">${escapeHtml(c.title)}</span><span class="cv-route-small">${escapeHtml(c.small)}</span></span></label>`).join('')}</div>` : '';
+  const ways = `<div ${WAYS}>${waysHtml(v.choices, v.warning)}</div>`;
   const request = v.pushOnly ? '' : `<label class="dialog-field">Title<input class="field" name="${FIELD.title}" value="${escapeHtml(v.title)}" autofocus></label>
     <label class="dialog-field">Description<textarea class="field" name="${FIELD.body}" rows="5">${escapeHtml(v.body)}</textarea></label>`;
   return `<h3>${v.pushOnly ? `Push ${escapeHtml(v.wt.branch)}` : 'Open a pull request'}</h3>
@@ -93,14 +104,14 @@ function dialogHtml(v) {
  */
 async function lookUp(tab, wt, work, pushOnly) {
   const github = await gitHubOf(wt.repo);
-  const onOrigin = originBranchesOf(await askOn(null, PAGE.gitviewBranches, { root: wt.repo }).catch(() => []));
+  const onOrigin = originBranchesOf(await askOn(null, PAGE.gitviewBranches, { root: wt.repo }));
   const target = targetOf(onOrigin, { defaultBranch: github.defaultBranch, base: work.base, baseOnRemote: !!work.baseOnRemote });
-  // origin has nothing yet: the branch goes as it is, with nothing of origin's to leave out.
-  const asItIs = !!work.baseOnRemote || target === null;
+  // As it is: origin has the base with all its commits, or has nothing yet (so there is nothing of its to leave out).
+  const asItIs = target === null || (!!work.baseOnRemote && !work.ahead);
   const into = target ?? work.base;
-  const commits = await commitsOf(wt, work.base);
-  const total = asItIs ? commits.length : (await commitsOf(wt, `origin/${into}`)).length;
-  const publish = { branch: wt.branch, base: work.base, into, agentCommits: commits.length, total };
+  const { commits, total: agentCommits } = await commitsOf(wt, work.base);
+  const total = asItIs ? agentCommits : (await commitsOf(wt, `origin/${into}`)).total;
+  const publish = { branch: wt.branch, base: work.base, into, agentCommits, total, baseOnOrigin: !!work.baseOnRemote, head: commits[0]?.hash ?? '' };
   const summary = (tab.agent?.message ?? tab.agentReply?.text ?? '').trim().slice(0, MOST_BODY);
   return {
     github, publish, view: {
@@ -121,7 +132,20 @@ async function lookUp(tab, wt, work, pushOnly) {
  * @param {{ pushOnly: boolean }} how
  */
 export async function openRequest(tab, wt, work, doc, { pushOnly }) {
-  const { github, publish, view, asItIs } = await lookUp(tab, wt, work, pushOnly);
+  if (publishing.has(wt.path)) {
+    showToast({ text: `${wt.branch} is being pushed.` }, doc);
+    return null;
+  }
+  /** @type {Awaited<ReturnType<typeof lookUp>>} */
+  let found;
+  try {
+    found = await lookUp(tab, wt, work, pushOnly);
+  } catch (e) {
+    // Without what would be pushed, nothing is offered: a guess could publish more than the agent's work.
+    showToast({ text: /** @type {Error} */ (e).message }, doc);
+    return null;
+  }
+  const { github, publish, view, asItIs } = found;
   if (!pushOnly && !github.available) {
     showToast({ text: whyNoGitHub(github) }, doc);
     return null;
@@ -147,7 +171,8 @@ export async function openRequest(tab, wt, work, doc, { pushOnly }) {
       redrawList();
       field(dialog, `[name=${FIELD.filter}]`).setSelectionRange(at, at);
     });
-    dialog.addEventListener('change', () => {
+    dialog.addEventListener('change', e => {
+      if (/** @type {HTMLInputElement} */ (e.target).name === FIELD.into && !asItIs) return void retarget(dialog, wt, publish, pushOnly);
       for (const row of dialog.querySelectorAll('.wt-req-ways .cv-route')) row.classList.toggle('on', !!row.querySelector('input')?.checked);
     });
     const submit = submitter(dialog, close, { wt, publish, pushOnly, asItIs, doc });
@@ -156,13 +181,36 @@ export async function openRequest(tab, wt, work, doc, { pushOnly }) {
 }
 
 /**
+ * Another target typed: what pushing would publish onto it, counted again, and the ways out with it. Until that's
+ * known, Push waits.
+ * @param {HTMLElement} dialog
+ * @param {Worktree} wt
+ * @param {import('./worktreerequestrules.js').Publish & { head: string }} publish changed in place
+ * @param {boolean} pushOnly
+ */
+async function retarget(dialog, wt, publish, pushOnly) {
+  const ok = /** @type {HTMLButtonElement} */ (find(dialog, '[data-ok]'));
+  const into = field(dialog, `[name=${FIELD.into}]`).value.trim();
+  ok.disabled = true;
+  try {
+    Object.assign(publish, { into, total: (await commitsOf(wt, `origin/${into}`)).total });
+    find(dialog, `[${WAYS}]`).innerHTML = waysHtml(publishChoices(publish, pushOnly), publishWarning(publish, pushOnly));
+    ok.disabled = false;
+  } catch (e) {
+    showError(find(dialog, '[data-error]'), `${into} isn’t on origin. ${/** @type {Error} */ (e).message}`);
+  }
+}
+
+/**
  * What Push (and open) does: the ways out first, then the push, then the request, each a step in the dialog.
  * @param {HTMLElement} dialog
  * @param {(result: string | null) => void} close
- * @param {{ wt: Worktree, publish: import('./worktreerequestrules.js').Publish, pushOnly: boolean, asItIs: boolean, doc: Document }} at
+ * @param {{ wt: Worktree, publish: import('./worktreerequestrules.js').Publish & { head: string }, pushOnly: boolean, asItIs: boolean, doc: Document }} at
  *   asItIs: the branch goes as it is (origin has its base, or nothing yet)
  */
 function submitter(dialog, close, { wt, publish, pushOnly, asItIs, doc }) {
+  // Pushed once already: trying again after the request failed only opens it.
+  let pushed = false;
   const ok = /** @type {HTMLButtonElement} */ (find(dialog, '[data-ok]'));
   const steps = find(dialog, '.wt-req-steps');
   const value = (/** @type {string} */ name) => field(dialog, `[name=${name}]`)?.value.trim() ?? '';
@@ -177,9 +225,13 @@ function submitter(dialog, close, { wt, publish, pushOnly, asItIs, doc }) {
     const into = pushOnly ? publish.into : value(FIELD.into);
     if (!pushOnly && (!into || !value(FIELD.title))) return field(dialog, `[name=${into ? FIELD.title : FIELD.into}]`).focus();
     ok.disabled = true;
+    publishing.add(wt.path);
     try {
-      await push(wt, way, { ...publish, into });
-      step(pushedStep(way === PUBLISH.only ? publish.agentCommits : publish.total));
+      if (!pushed) {
+        await push(wt, way, { ...publish, into });
+        pushed = true;
+        step(pushedStep(way === PUBLISH.only ? publish.agentCommits : publish.total));
+      }
       if (pushOnly) {
         showToast({ text: `Pushed ${wt.branch} to origin` }, doc);
         return void close(REQUEST_RESULT.done);
@@ -194,6 +246,8 @@ function submitter(dialog, close, { wt, publish, pushOnly, asItIs, doc }) {
     } catch (e) {
       showError(find(dialog, '[data-error]'), /** @type {Error} */ (e).message);
       ok.disabled = false;
+    } finally {
+      publishing.delete(wt.path);
     }
   };
 }
@@ -202,10 +256,10 @@ function submitter(dialog, close, { wt, publish, pushOnly, asItIs, doc }) {
  * The push the way picked asks for: only the agent's commits onto origin's target, or the branch as it is.
  * @param {Worktree} wt
  * @param {string} way
- * @param {import('./worktreerequestrules.js').Publish} publish
+ * @param {import('./worktreerequestrules.js').Publish & { head: string }} publish
  */
 async function push(wt, way, publish) {
   if (way !== PUBLISH.only) return void await askOn(null, PAGE.gitviewPush, { root: wt.path });
-  const pushed = await request(PAGE.worktreePushOnto, { repo: wt.repo, branch: wt.branch, from: publish.base, onto: publish.into });
+  const pushed = await request(PAGE.worktreePushOnto, { repo: wt.repo, branch: wt.branch, from: publish.base, onto: publish.into, head: publish.head });
   if (!pushed.ok) throw new Error(pushed.message);
 }

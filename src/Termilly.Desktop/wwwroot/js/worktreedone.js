@@ -84,15 +84,17 @@ function changed(tab) {
 }
 
 /**
- * The branch's pull request, when GitHub is there and the branch has commits; null otherwise (only a hint).
+ * The branch's pull request, when GitHub is there and the branch has commits; null otherwise (only a hint). When GitHub
+ * can't be asked for a moment, the request known before stays.
  * @param {NonNullable<Tab['worktree']>} wt
  * @param {Work} work
  * @param {boolean} github
+ * @param {PullRequest | null} before
  * @returns {Promise<PullRequest | null>}
  */
-async function pullRequestOf(wt, work, github) {
+async function pullRequestOf(wt, work, github, before) {
   if (!work.commits || !github) return null;
-  return askGitHub(PAGE.githubPrFor, { root: wt.repo, branch: wt.branch }).catch(() => null);
+  return askGitHub(PAGE.githubPrFor, { root: wt.repo, branch: wt.branch }).catch(() => before);
 }
 
 /**
@@ -110,7 +112,7 @@ export async function lookAtWork(tab) {
     const answer = await request(PAGE.worktreeWork, { repo: wt.repo, path: wt.path, branch: wt.branch, into: k.into ?? wt.merged?.base ?? wt.base ?? null, since: wt.merged?.head ?? null });
     k.work = answer.ok ? answer.work : null;
     k.github = !!k.work && (await gitHubOf(wt.repo)).available;
-    k.pr = k.work ? await pullRequestOf(wt, k.work, k.github) : null;
+    k.pr = k.work ? await pullRequestOf(wt, k.work, k.github, k.pr ?? null) : null;
     k.unpushed = await unpushedOf(wt, k.pr);
   } finally {
     k.asked = false;
