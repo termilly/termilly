@@ -179,6 +179,10 @@ button.sb-item:hover, button.sb-item.open { background: var(--hover); color: var
 .cv-worker-state { flex: none; }
 .cv-worker.needs-you .cv-worker-state { color: var(--attention); }
 .cv-worker-says { white-space: normal; }
+.cv-worker.reviewing .cv-worker-dot { background: var(--muted); }
+.cv-worker-done { display: grid; gap: 4px; }
+.cv-worker-done .cv-done { margin: 0; }
+.cv-worker-from { overflow: hidden; color: var(--muted); font-size: var(--detail-size); text-overflow: ellipsis; white-space: nowrap; }
 /* A new worktree's set-up command at work, in the chat its prompt came from (js/worktreesetup.js). */
 .cv-setup { display: grid; gap: 6px; margin: 8px 0 4px; padding: 6px 10px 8px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--muted); }
 .cv-setup-top { display: flex; align-items: center; gap: 8px; min-width: 0; }

@@ -164,6 +164,9 @@ internal static class ApiFields
     public const string Input = "input";
     /// <summary>Where a worker works: here (its starter's folder) or worktree.</summary>
     public const string Where = "where";
+    /// <summary>Who reviews a worker's branch before its report goes on, and where its worktree branches from.</summary>
+    public const string Review = "review";
+    public const string BranchFrom = "branch_from";
     // Agent teams.
     public const string Plan = "plan";
     public const string After = "after";

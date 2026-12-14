@@ -207,8 +207,21 @@ button:is(.mc-row, .mc-ws) { width: 100%; text-align: left; }
 /* A hidden terminal (js/sidebar.js treeHtml): in its place, dimmed, with a crossed eye at its end. */
 .tab-row.hidden-tab { opacity: .55; }
 .tab-row.hidden-tab:hover { opacity: 1; }
-/* A worker, under the agent that started it (js/workers.js). */
-.tab-row.worker-row { padding-left: 22px; }
+/* Workers, under the agent that started them (js/workerrows.js): a line from the agent's mark down their rows, and
+   "N workers" that folds them. */
+.tab-row.worker-row { padding-left: 16px; }
+.worker-tree { position: relative; margin-left: 14px; }
+.worker-tree::before { content: ''; position: absolute; top: 0; bottom: 10px; left: 0; border-left: var(--hairline) solid var(--border-strong); }
+.worker-tree > .tab-row.worker-row:not(.env)::before { content: ''; position: absolute; top: 50%; left: 0; width: 9px; border-top: var(--hairline) solid var(--border-strong); }
+.worker-tree > .tab-row.worker-row { position: relative; }
+.worker-tree > .agent-line { margin-left: 41px; }
+.worker-fold { display: flex; align-items: center; gap: 4px; height: 18px; margin: -1px 0 1px 14px; padding: 0 6px 0 2px; border-radius: 5px; color: var(--faint); font-size: var(--detail-size); }
+.worker-fold:hover { background: var(--hover); color: var(--text); }
+.worker-fold svg { width: 11px; height: 11px; stroke-width: 1.7; transition: transform 0.15s; }
+.worker-fold.folded svg { transform: rotate(-90deg); }
+.worker-fold-need { width: 6px; height: 6px; margin-left: 2px; border-radius: 50%; background: var(--attention); }
+.agent-line.worker-line.done { color: var(--ok, #7ee787); }
+.agent-line.worker-line.stopped { color: var(--danger, #ff7b72); }
 .tab-eye { display: grid; flex: none; color: var(--muted); }
 /* Allow everything on (js/allowmark.js): an open lock right after the name. */
 .allow-lock { display: grid; flex: none; margin-left: 4px; color: var(--muted); }

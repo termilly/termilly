@@ -126,6 +126,8 @@ interface Workspace {
   agentsWorkIn?: string;
   /** The branch its agents' worktrees start from; none: the one its folder has checked out. */
   worktreesFrom?: string | null;
+  /** The agent that reviews a worker's branch before its report goes on, when start_worker names none (js/workerreview.js); none: no review. */
+  reviewWorkers?: string;
   /** Agents' worktrees set aside from their done card: their terminals closed, the worktrees kept (js/worktreeaside.js). */
   setAside?: import('../wwwroot/js/worktreeaside.js').SetAside[];
   focusId: string | null;
@@ -237,6 +239,10 @@ interface WorkerInfo {
   question: string | null;
   /** Its report goes to the done card's review (js/worktreereview.js), not to its starter's agent, which nobody asks. */
   toCard?: boolean;
+  /** The agent that reviews its branch before its report goes on (js/workerreview.js), how often notes went back to it, and what the last review found. */
+  review?: string | null;
+  rounds?: number;
+  reviewed?: string | null;
 }
 
 interface Tab {
@@ -247,6 +253,8 @@ interface Tab {
   team?: { run: string, member: string };
   /** A worker's terminal: the agent that started it, its job and where it stands (js/workers.js). */
   worker?: WorkerInfo;
+  /** Its workers are folded under its row in the list (js/workerrows.js). */
+  workersFolded?: boolean;
   /** The shell profile it runs. */
   profile: string;
   /** Its own name; null shows the shell's. */

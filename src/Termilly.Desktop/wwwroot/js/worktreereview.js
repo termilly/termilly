@@ -17,7 +17,7 @@ import { readReview } from './todoplan.js';
 import { WORKER_STATE, WORKER_ENV, isLive } from './workerrules.js';
 import { PROFILE_ICON } from './constants.js';
 import { CARD, PICK, topHtml, fieldHtml } from './worktreedonecard.js';
-import { REVIEW_STATE, pickWords, notesLine, branchReviewPrompt, fixNotesPrompt, firstReviewer } from './worktreereviewrules.js';
+import { REVIEW_STATE, REVIEWED, pickWords, notesLine, branchReviewPrompt, fixNotesPrompt, firstReviewer } from './worktreereviewrules.js';
 import { modelNameOf, openAgentPicker, pickableAgents } from './agentpicker.js';
 
 /** @typedef {import('./worktreereviewrules.js').AgentPick} AgentPick */
@@ -26,8 +26,10 @@ import { modelNameOf, openAgentPicker, pickableAgents } from './agentpicker.js';
 
 /**
  * A review of a terminal's branch. reviewer: the reviewer's terminal, a worker whose report comes here (js/workers.js);
- * notes: what it said; fixer: who fixes them; redraw: draws the card again.
- * @typedef {{ reviewer: string, pick: AgentPick, base: string, state: string, notes: AgentReview | null, fixer: AgentPick, redraw: () => void }} Review
+ * notes: what it said; fixer: who fixes them; redraw: draws the card again; done: told once it's over (a worker's
+ * review, js/workerreview.js).
+ * @typedef {{ reviewer: string, pick: AgentPick, base: string, state: string, notes: AgentReview | null, fixer: AgentPick, redraw: () => void,
+ *   done?: (review: Review) => void }} Review
  */
 
 /** The card's buttons for a review. */
@@ -44,6 +46,9 @@ const SHOWN_NOTE_LINES = 8;
 
 /** @param {Tab} tab */
 export const reviewOf = tab => reviews.get(tab.id) ?? null;
+
+/** A review is over with: its card goes. @param {Tab} tab */
+export const dropReview = tab => void reviews.delete(tab.id);
 
 /** A pick as its field says it. @param {AgentPick} pick */
 export const pickLabel = pick => pickWords(pick, modelNameOf(pick));
@@ -116,10 +121,12 @@ function startIn(tab, pick, { prompt, readOnly, job, env = {} }) {
  * @param {Worktree} wt
  * @param {string} base the branch the work is compared with
  * @param {() => void} redraw
+ * @param {{ pick?: AgentPick, done?: (review: Review) => void }} [given] a reviewer set already (a worker's), and what
+ *   is told once it's over; none: the card's pick, kept for the repository's next card
  */
-export function startReview(tab, wt, base, redraw) {
-  const pick = reviewerOf(tab);
-  rememberReviewer(wt.repo, pick);
+export function startReview(tab, wt, base, redraw, given = {}) {
+  const pick = given.pick ?? reviewerOf(tab);
+  if (!given.pick) rememberReviewer(wt.repo, pick);
   picked.delete(tab.id);
   const inUse = focusedTab();
   const by = runningAgent(tab) ?? '';
@@ -131,6 +138,7 @@ export function startReview(tab, wt, base, redraw) {
   if (inUse && inUse !== reviewer) focusTab(inUse);
   reviews.set(tab.id, {
     reviewer: reviewer.id, pick, base, state: REVIEW_STATE.running, notes: null, fixer: { agent: by || (pickableAgents()[0] ?? pick.agent), model: '', effort: '' }, redraw,
+    ...(given.done ? { done: given.done } : {}),
   });
 }
 
@@ -145,6 +153,7 @@ function finish(review, reviewer) {
   review.notes = reply ? readReview(review.pick.agent, reply) : null;
   review.state = reply ? REVIEW_STATE.reviewed : REVIEW_STATE.stopped;
   review.redraw();
+  review.done?.(review);
 }
 
 /**
@@ -187,7 +196,7 @@ export function reviewHtml(tab) {
       + `<div class="cv-done-acts"><span class="cv-done-gap"></span>${open}${button(REVIEW_DO.skip, 'Go on without')}</div></div>`;
   }
   const notes = review.notes;
-  const top = topHtml(ICONS.git, tab.worktree?.branch ?? '', `Review by ${name}`, 'Reviewed');
+  const top = topHtml(ICONS.git, tab.worktree?.branch ?? '', `Review by ${name}`, REVIEWED);
   if (!notes || notes.agrees) {
     const line = notes ? notesLine(name, notes) : `${name} stopped without a review.`;
     return `<div class="cv-done reviewed">${top}<div class="cv-done-note">${escapeHtml(line)}</div>`

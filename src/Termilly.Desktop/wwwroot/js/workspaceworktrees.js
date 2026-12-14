@@ -6,7 +6,9 @@
 
 import { PAGE } from './protocol.js';
 import { request } from './host.js';
-import { persist, emit, EVENTS } from './store.js';
+import { persist, emit, installedAgents, EVENTS } from './store.js';
+import { agentKind } from './agentkinds.js';
+import { WORKER_AGENTS } from './workerrules.js';
 import { ICONS, escapeHtml } from './ui.js';
 import { showMenu } from './popups.js';
 import { showToast } from './toasts.js';
@@ -16,6 +18,8 @@ import { CHECKED_OUT, SOURCE, startChoices } from './newworkspacerules.js';
 
 const WORK_IN_LABEL = 'Agents work in';
 const FROM_LABEL = 'Worktrees start from';
+const REVIEW_LABEL = 'Review worker branches';
+const REVIEW_NONE = 'Off';
 /** What the menu's row says of a workspace that names no branch. */
 const FOLLOWS = 'The branch checked out';
 
@@ -36,7 +40,7 @@ export function workspaceWorktreeMarkHtml(ws) {
 
 /**
  * @param {Workspace} ws
- * @param {Partial<Pick<Workspace, 'agentsWorkIn' | 'worktreesFrom'>>} change
+ * @param {Partial<Pick<Workspace, 'agentsWorkIn' | 'worktreesFrom' | 'reviewWorkers'>>} change
  */
 function set(ws, change) {
   Object.assign(ws, change);
@@ -59,7 +63,22 @@ async function pickStart(ws, at) {
 }
 
 /**
- * The two rows of a workspace's menu; none where the choice isn't offered.
+ * Which agent reviews a worker's branch here when its starter names none (js/workerreview.js): off, or one installed.
+ * @param {Workspace} ws
+ * @returns {import('./popups.js').MenuEntry}
+ */
+function reviewItem(ws) {
+  const now = ws.reviewWorkers ?? '';
+  const agents = installedAgents().filter(kind => WORKER_AGENTS.includes(kind));
+  return {
+    label: REVIEW_LABEL, hint: escapeHtml(now ? agentKind(now).short : REVIEW_NONE),
+    submenu: () => [{ label: REVIEW_NONE, picked: !now, action: () => set(ws, { reviewWorkers: undefined }) },
+      ...agents.map(kind => ({ label: agentKind(kind).name, picked: kind === now, action: () => set(ws, { reviewWorkers: kind }) }))],
+  };
+}
+
+/**
+ * The rows of a workspace's menu; none where the choice isn't offered.
  * @param {Workspace} ws
  * @param {import('./popups.js').Anchor} at where the menu opened: the branches open there
  * @returns {import('./popups.js').MenuEntry[]}
@@ -75,5 +94,6 @@ export function worktreeMenuItems(ws, at) {
       })),
     },
     ...(worktreesOn(ws) ? [{ label: FROM_LABEL, hint: escapeHtml(ws.worktreesFrom || FOLLOWS), action: () => pickStart(ws, at) }] : []),
+    reviewItem(ws),
   ];
 }

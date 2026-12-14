@@ -12,6 +12,9 @@ import { VERDICT_ASK } from './todoplan.js';
  * @typedef {{ agent: string, model: string, effort: string }} AgentPick
  */
 
+/** What a card or row says of work a review is over with. */
+export const REVIEWED = 'Reviewed';
+
 /** Where a review is: its agent at it, done with a reply, or gone with none. */
 export const REVIEW_STATE = Object.freeze({ running: 'running', reviewed: 'reviewed', stopped: 'stopped' });
 

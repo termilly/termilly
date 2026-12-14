@@ -91,3 +91,73 @@ test('in the sidebar a worker comes right under its agent', () => {
     [['a', false], ['w1', true], ['w2', true], ['b', false], ['c', false], ['lost', false]]);
   assert.deepEqual(nested([a, b]).map(r => r.tab), [a, b], 'no workers: the list as it was');
 });
+
+const more = await import(`${js}/workerrules.js`);
+const { BRANCH_FROM, REVIEW_OFF, REVIEW_NEXT, reviewerFor, afterReview, reportLine: report, workerLine, families, foldOf } = more;
+
+test('a worker starts from its agent\'s branch or the workspace\'s, and a review needs a worktree', () => {
+  assert.equal(refusal(ask({ where: WHERE.worktree, branchFrom: BRANCH_FROM.workspace })), null);
+  assert.match(refusal(ask({ where: WHERE.worktree, branchFrom: 'main' })), /branch_from is starter or workspace/);
+  assert.equal(refusal(ask({ where: WHERE.worktree, review: 'claude' })), null);
+  assert.match(refusal(ask({ where: WHERE.worktree, review: 'gemini' })), /review is/);
+  assert.match(refusal(ask({ where: WHERE.worktree, review: 'opencode', installed: ['claude', 'codex'] })), /opencode isn’t installed/);
+  assert.match(refusal(ask({ where: WHERE.here, review: 'claude' })), /where = worktree/);
+});
+
+test('the reviewer is the one the agent names, else the workspace\'s, and only for a worktree', () => {
+  assert.equal(reviewerFor({ asked: 'codex', workspace: 'claude', where: WHERE.worktree }), 'codex');
+  assert.equal(reviewerFor({ asked: '', workspace: 'claude', where: WHERE.worktree }), 'claude');
+  assert.equal(reviewerFor({ asked: REVIEW_OFF, workspace: 'claude', where: WHERE.worktree }), null);
+  assert.equal(reviewerFor({ asked: '', workspace: '', where: WHERE.worktree }), null);
+  assert.equal(reviewerFor({ asked: '', workspace: 'claude', where: WHERE.here }), null, 'nothing to review in the starter\'s own folder');
+});
+
+test('a reviewed worker is told to commit, and what a review leads to', () => {
+  assert.match(workerPrompt('Fix it.', true), /Commit your work before report_back/);
+  assert.doesNotMatch(workerPrompt('Fix it.'), /Commit your work/);
+  assert.equal(afterReview({ rounds: 0, problems: false }), REVIEW_NEXT.done);
+  assert.equal(afterReview({ rounds: 0, problems: true }), REVIEW_NEXT.fix);
+  assert.equal(afterReview({ rounds: 1, problems: true }), REVIEW_NEXT.user, 'one round of fixes, then it is the user\'s');
+});
+
+test('a reviewed report says so to the agent', () => {
+  const w = { agentName: 'Codex', job: 'withSession', pane: 't4' };
+  assert.equal(report(w, 'Done.', 'Claude found nothing to change'), '[Termilly] Your worker Codex (withSession, terminal t4) reports (Claude found nothing to change): Done.');
+});
+
+test('a worker\'s row says where it stands once its own agent is quiet', () => {
+  const name = 'Codex';
+  assert.equal(workerLine({ state: WORKER_STATE.working, rounds: 0 }, name), null, 'working: the agent\'s own line');
+  assert.equal(workerLine({ state: WORKER_STATE.reviewing, rounds: 0 }, name), 'In review by Codex');
+  assert.equal(workerLine({ state: WORKER_STATE.working, rounds: 1 }, name), 'Fixing review notes');
+  assert.equal(workerLine({ state: WORKER_STATE.done, reviewed: 'Codex found nothing to change' }, name), 'Reviewed');
+  assert.equal(workerLine({ state: WORKER_STATE.done }, name), 'Reported');
+  assert.equal(workerLine({ state: WORKER_STATE.stopped }, name), 'Stopped without a report');
+  assert.ok(isLive(WORKER_STATE.reviewing), 'in review still counts toward the four');
+});
+
+test('a worker in review stays so whatever its agent does', () => {
+  const reviewing = { state: WORKER_STATE.reviewing, started: true, turnOpen: false };
+  assert.equal(afterAgent(reviewing, AGENT_STATE.idle), reviewing);
+  assert.equal(afterAgent(reviewing, AGENT_STATE.working), reviewing);
+});
+
+test('in the sidebar an agent\'s workers fold under it, and one that needs you shows folded', () => {
+  const tab = (id, parent, state = WORKER_STATE.working) => ({ id, ...(parent ? { worker: { parent, state } } : {}) });
+  const [a, w1, b, w2] = [tab('a'), tab('w1', 'a'), tab('b'), tab('w2', 'a', WORKER_STATE.needsYou)];
+  assert.deepEqual(families([a, w1, b, w2]).map(f => [f.tab.id, f.workers.map(w => w.id)]), [['a', ['w1', 'w2']], ['b', []]]);
+  assert.deepEqual(foldOf([w1, w2]), { count: 2, needsYou: true });
+  assert.deepEqual(foldOf([w1]), { count: 1, needsYou: false });
+});
+
+test('a worker\'s reviewer is listed with the agent that started the worker', () => {
+  const tab = (id, parent) => ({ id, ...(parent ? { worker: { parent, state: WORKER_STATE.working } } : {}) });
+  const [a, w, r, loop] = [tab('a'), tab('w', 'a'), tab('r', 'w'), tab('loop', 'loop')];
+  assert.deepEqual(families([a, w, r, loop]).map(f => [f.tab.id, f.workers.map(x => x.id)]), [['a', ['w', 'r']], ['loop', []]]);
+});
+
+test('the agent hears which way the user sent its worker\'s branch', () => {
+  const { routeLine } = more;
+  assert.equal(routeLine({ agentName: 'Codex', job: 'withSession', pane: 't4' }, 'Open a pull request', 'worker/with-session-w3'),
+    '[Termilly] For your worker Codex (withSession, terminal t4) the user picked: Open a pull request, for its branch worker/with-session-w3. Don\'t do that yourself.');
+});

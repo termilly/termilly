@@ -4,6 +4,7 @@
 
 import { AGENT_STATE } from './constants.js';
 import { STARTED_AGENTS } from './teamagentwords.js';
+import { REVIEWED } from './worktreereviewrules.js';
 
 /** What a worker's terminal has in its environment: the terminal that started it. Its MCP server offers report_back and ask_parent (Shared/HookMessage.cs). */
 export const WORKER_ENV = 'TERMILLY_WORKER';
@@ -12,10 +13,22 @@ export const WORKER_ENV = 'TERMILLY_WORKER';
 export const WORKER_METHOD = Object.freeze({ start: 'worker_start', report: 'worker_report', ask: 'worker_ask' });
 
 /** Where a worker stands. */
-export const WORKER_STATE = Object.freeze({ working: 'working', needsYou: 'needs-you', asked: 'asked', done: 'done', stopped: 'stopped' });
+export const WORKER_STATE = Object.freeze({ working: 'working', needsYou: 'needs-you', asked: 'asked', reviewing: 'reviewing', done: 'done', stopped: 'stopped' });
 
 /** Where a worker works: its starter's folder, or a worktree of its own on a new branch. */
 export const WHERE = Object.freeze({ here: 'here', worktree: 'worktree' });
+
+/** Where a worker's worktree branches from: its starter's branch, or the one the workspace's worktrees start from. */
+export const BRANCH_FROM = Object.freeze({ starter: 'starter', workspace: 'workspace' });
+
+/** What start_worker's review says for no review, even where the workspace asks for one. */
+export const REVIEW_OFF = 'none';
+
+/** What a finished review leads to: the card comes to the user, or the notes go back to the worker to fix. */
+export const REVIEW_NEXT = Object.freeze({ done: 'done', fix: 'fix', user: 'user' });
+
+/** How often a review's notes go back to a worker by themselves; after that, the user decides. */
+const FIX_ROUNDS = 1;
 
 /** The agents that can be workers. */
 export const WORKER_AGENTS = STARTED_AGENTS;
@@ -34,13 +47,14 @@ const BRANCH_WORDS = 40;
  * Still at it: not yet reported, and not stopped.
  * @param {string} state
  */
-export const isLive = state => state === WORKER_STATE.working || state === WORKER_STATE.needsYou || state === WORKER_STATE.asked;
+export const isLive = state => state === WORKER_STATE.working || state === WORKER_STATE.needsYou || state === WORKER_STATE.asked || state === WORKER_STATE.reviewing;
 
 /**
  * Why a worker can't start, as the asking agent reads it; null when it can.
- * @param {{ agent: string, job: string, prompt: string, where: string, installed: string[], live: number, fromWorker: boolean, remote: boolean }} ask
+ * @param {{ agent: string, job: string, prompt: string, where: string, branchFrom?: string, review?: string, installed: string[], live: number, fromWorker: boolean, remote: boolean }} ask
+ *   review: the reviewer the agent named (empty: none named)
  */
-export function refusal({ agent, job, prompt, where, installed, live, fromWorker, remote }) {
+export function refusal({ agent, job, prompt, where, branchFrom = BRANCH_FROM.starter, review = '', installed, live, fromWorker, remote }) {
   if (fromWorker) return 'A worker can’t start workers. Do it yourself, or say so in report_back.';
   if (remote) return 'Workers start on this computer only, and this terminal works on another one.';
   if (!WORKER_AGENTS.includes(agent)) return `agent is ${WORKER_AGENTS.slice(0, -1).join(', ')} or ${WORKER_AGENTS.at(-1)}.`;
@@ -48,13 +62,52 @@ export function refusal({ agent, job, prompt, where, installed, live, fromWorker
   if (!job.trim()) return 'Give the worker a name: its job in a few words.';
   if (!prompt.trim()) return 'Give the worker a prompt: all it needs to do the job.';
   if (where !== WHERE.here && where !== WHERE.worktree) return `where is ${WHERE.here} or ${WHERE.worktree}.`;
+  if (branchFrom !== BRANCH_FROM.starter && branchFrom !== BRANCH_FROM.workspace) return `branch_from is ${BRANCH_FROM.starter} or ${BRANCH_FROM.workspace}.`;
+  const reviewRefused = review && review !== REVIEW_OFF ? reviewRefusal(review, installed, where) : null;
+  if (reviewRefused) return reviewRefused;
   if (live >= MOST_WORKERS) return `You have ${MOST_WORKERS} workers at work already. Start another once one reports.`;
   return null;
+}
+
+/**
+ * Why the reviewer named can't review, or null.
+ * @param {string} review
+ * @param {string[]} installed
+ * @param {string} where
+ */
+function reviewRefusal(review, installed, where) {
+  if (!WORKER_AGENTS.includes(review)) return `review is ${WORKER_AGENTS.join(', ')} or ${REVIEW_OFF}.`;
+  if (!installed.includes(review)) return `${review} isn’t installed on this computer.`;
+  if (where !== WHERE.worktree) return 'A review reads the worker’s own branch: use where = worktree.';
+  return null;
+}
+
+/**
+ * Who reviews a worker's branch: the agent named in start_worker, else the workspace's choice; none outside a worktree,
+ * or when the agent said none.
+ * @param {{ asked: string, workspace: string | null | undefined, where: string }} pick
+ * @returns {string | null}
+ */
+export function reviewerFor({ asked, workspace, where }) {
+  if (where !== WHERE.worktree || asked === REVIEW_OFF) return null;
+  return asked || workspace || null;
+}
+
+/**
+ * What a finished review leads to: no problems, the card; problems, back to the worker once, then to the user.
+ * @param {{ rounds: number, problems: boolean }} review rounds: how often notes went back already
+ */
+export function afterReview({ rounds, problems }) {
+  if (!problems) return REVIEW_NEXT.done;
+  return rounds < FIX_ROUNDS ? REVIEW_NEXT.fix : REVIEW_NEXT.user;
 }
 
 /** What a worker is told after its job: how its work gets back. */
 const BRIEF = 'You are a worker another agent started in Termilly. When you are finished, call the termilly tool report_back with what you did or found: '
   + 'that agent reads only this. If you need its decision first, call ask_parent and end your turn; the answer is typed to you.';
+
+/** What a worker whose branch is reviewed is also told. */
+const REVIEWED_BRIEF = ' Commit your work before report_back: another agent reviews your branch first, and its notes may come back to you to fix.';
 
 /** Put before a job that starts with a dash, which the agent's command line would read as an option. */
 const JOB_START = 'Your job: ';
@@ -62,8 +115,9 @@ const JOB_START = 'Your job: ';
 /**
  * A worker's first prompt: its job, then how to report.
  * @param {string} prompt
+ * @param {boolean} [reviewed] its branch is reviewed before its report goes on
  */
-export const workerPrompt = prompt => `${prompt.trim().startsWith('-') ? JOB_START : ''}${prompt.trim()}\n${BRIEF}`;
+export const workerPrompt = (prompt, reviewed = false) => `${prompt.trim().startsWith('-') ? JOB_START : ''}${prompt.trim()}\n${BRIEF}${reviewed ? REVIEWED_BRIEF : ''}`;
 
 /**
  * The branch of a worker's worktree: its job in plain letters, and its terminal, so two never share one.
@@ -88,7 +142,8 @@ const TURN_OVER = new Set(/** @type {string[]} */ ([AGENT_STATE.idle, AGENT_STAT
  * @returns {W}
  */
 export function afterAgent(w, agentState) {
-  if (!isLive(w.state)) return w;
+  // Reported and in review: its agent is quiet until the notes come back (or the card goes to the user).
+  if (!isLive(w.state) || w.state === WORKER_STATE.reviewing) return w;
   if (agentState === AGENT_STATE.working || agentState === AGENT_STATE.needsInput) {
     if (w.state === WORKER_STATE.asked && w.turnOpen) return w;
     return { ...w, state: agentState === AGENT_STATE.needsInput ? WORKER_STATE.needsYou : WORKER_STATE.working, started: true, turnOpen: true };
@@ -118,8 +173,9 @@ const named = w => `[Termilly] Your worker ${w.agentName} (${w.job}, terminal ${
  * What a worker's starter is woken with when it reports.
  * @param {WorkerName} w
  * @param {string} report
+ * @param {string} [reviewed] what its branch's review found, when it had one
  */
-export const reportLine = (w, report) => `${named(w)} reports: ${oneLine(report)}`;
+export const reportLine = (w, report, reviewed) => `${named(w)} reports${reviewed ? ` (${reviewed})` : ''}: ${oneLine(report)}`;
 
 /**
  * What a worker's starter is woken with when the worker asks it something.
@@ -135,14 +191,60 @@ export const askLine = (w, question) => `${named(w)} asks: ${oneLine(question)} 
 export const stoppedLine = w => `${named(w)} stopped without a report. read_terminal_output shows where it got to.`;
 
 /**
- * A workspace's terminals as the sidebar lists them: each worker right under the agent that started it, in their order;
- * one whose starter isn't in the list stays where it was.
+ * What a worker's starter is told when the user picked a way for the worker's branch on its card.
+ * @param {WorkerName} w
+ * @param {string} choice the way, as the card names it
+ * @param {string} branch
+ */
+export const routeLine = (w, choice, branch) => `[Termilly] For your worker ${w.agentName} (${w.job}, terminal ${w.pane}) the user picked: ${choice}, for its branch ${branch}. Don't do that yourself.`;
+
+/**
+ * What a worker's row says in place of its agent's line, once that agent is quiet; null while it works or asks (its
+ * agent's own line says more then).
+ * @param {{ state: string, rounds?: number, reviewed?: string | null }} w
+ * @param {string} reviewer the reviewer's short name
+ */
+export function workerLine(w, reviewer) {
+  if (w.state === WORKER_STATE.reviewing) return `In review by ${reviewer}`;
+  if (w.state === WORKER_STATE.working && (w.rounds ?? 0) > 0) return 'Fixing review notes';
+  if (w.state === WORKER_STATE.done) return w.reviewed ? REVIEWED : 'Reported';
+  if (w.state === WORKER_STATE.stopped) return 'Stopped without a report';
+  return null;
+}
+
+/**
+ * A workspace's terminals as the sidebar lists them: each with the workers it started, in their order, and theirs (a
+ * worker's reviewer). A worker whose starter isn't in the list stands on its own.
+ * @template {{ id: string, worker?: { parent: string } | null }} T
+ * @param {T[]} tabs
+ * @returns {{ tab: T, workers: T[] }[]}
+ */
+export function families(tabs) {
+  const byId = new Map(tabs.map(t => [t.id, t]));
+  const rootOf = (/** @type {T} */ t) => {
+    const seen = new Set([t.id]);
+    let at = t;
+    for (let up = at.worker ? byId.get(at.worker.parent) : undefined; up && !seen.has(up.id); up = up.worker ? byId.get(up.worker.parent) : undefined) {
+      seen.add(up.id);
+      at = up;
+    }
+    return at;
+  };
+  const roots = new Map(tabs.map(t => [t.id, rootOf(t)]));
+  return tabs.filter(t => roots.get(t.id) === t).map(t => ({ tab: t, workers: tabs.filter(c => c !== t && roots.get(c.id) === t) }));
+}
+
+/**
+ * The same, one row each: a worker right under the agent that started it.
  * @template {{ id: string, worker?: { parent: string } | null }} T
  * @param {T[]} tabs
  * @returns {{ tab: T, child: boolean }[]}
  */
-export function nested(tabs) {
-  const ids = new Set(tabs.map(t => t.id));
-  const isChild = (/** @type {T} */ t) => !!t.worker && ids.has(t.worker.parent) && t.worker.parent !== t.id;
-  return tabs.filter(t => !isChild(t)).flatMap(t => [{ tab: t, child: false }, ...tabs.filter(c => isChild(c) && c.worker?.parent === t.id).map(c => ({ tab: c, child: true }))]);
-}
+export const nested = tabs => families(tabs).flatMap(f => [{ tab: f.tab, child: false }, ...f.workers.map(w => ({ tab: w, child: true }))]);
+
+/**
+ * What a folded agent's row says of its workers: how many (a worker's reviewer isn't one), and whether one waits on
+ * the user.
+ * @param {{ worker?: { state: string, toCard?: boolean } | null }[]} workers
+ */
+export const foldOf = workers => ({ count: workers.filter(w => !w.worker?.toCard).length, needsYou: workers.some(w => w.worker?.state === WORKER_STATE.needsYou) });

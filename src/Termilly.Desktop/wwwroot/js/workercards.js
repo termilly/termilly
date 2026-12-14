@@ -1,6 +1,8 @@
 // @ts-check
 // An agent's workers in its chat (js/compact.js): a card for each one still at it, under the lines. A click opens the
-// worker's terminal. One that reported or stopped has no card: what it said is in the chat, typed to the agent.
+// worker's terminal. One that reported or stopped has no card of its own: what it said is in the chat, typed to the
+// agent. One that worked in a worktree has its branch's done card there instead (js/worktreedone.js), once it reported
+// and its branch was reviewed (js/workerreview.js).
 
 import { state, tabTitle, runningAgent } from './store.js';
 import { focusTab } from './panes.js';
@@ -8,10 +10,13 @@ import { escapeHtml } from './ui.js';
 import { targetOf } from './dom.js';
 import { agentKind } from './agentkinds.js';
 import { workersOf } from './workers.js';
-import { WORKER_STATE, isLive } from './workerrules.js';
+import { workerDoneHtml, WORKER_CARD } from './worktreedone.js';
+import { WORKER_STATE, isLive, workerLine } from './workerrules.js';
 
 const CARD = '[data-worker]';
 const OPEN_TITLE = 'Open its terminal';
+
+/** @typedef {Tab & { worker: WorkerInfo }} Worker */
 
 /**
  * What a card says of where its worker stands.
@@ -22,20 +27,36 @@ function stateText(worker, parent) {
   if (worker.state === WORKER_STATE.needsYou) return 'Needs you';
   const starter = parent && runningAgent(parent);
   if (worker.state === WORKER_STATE.asked) return `Asked ${starter ? agentKind(starter).short : parent ? tabTitle(parent) : 'its agent'}`;
-  return 'Working';
+  return workerLine(worker, agentKind(worker.review ?? '').short) ?? 'Working';
+}
+
+/** @param {Worker} t */
+const liveCardHtml = t => `<button class="cv-worker ${escapeHtml(t.worker.state)}" data-worker="${escapeHtml(t.id)}" title="${OPEN_TITLE}">`
+  + `<span class="cv-worker-top"><span class="cv-worker-dot"></span><span class="cv-worker-who">${escapeHtml(agentKind(t.worker.agent).short)}</span>`
+  + `<span class="cv-worker-job">${escapeHtml(t.worker.job)}</span><span class="cv-worker-state">${escapeHtml(stateText(t.worker, state.tabs.get(t.worker.parent)))}</span></span>`
+  + `${t.worker.question ? `<span class="cv-worker-says">${escapeHtml(t.worker.question)}</span>` : ''}</button>`;
+
+/**
+ * A worker's branch card, under a line saying whose it is and what its review found.
+ * @param {Worker} t
+ */
+function doneCardHtml(t) {
+  const card = workerDoneHtml(t);
+  if (!card) return '';
+  const from = [agentKind(t.worker.agent).short, t.worker.job, t.worker.reviewed].filter(Boolean).join(' · ');
+  return `<div class="cv-worker-done" ${WORKER_CARD}="${escapeHtml(t.id)}"><div class="cv-worker-from">${escapeHtml(from)}</div>${card}</div>`;
 }
 
 /**
- * The cards of an agent's workers that are still at it; nothing when it has none.
+ * The cards of an agent's workers: one for each still at it, then the branch of each that reported from a worktree;
+ * nothing when it has none.
  * @param {Tab} tab the agent's terminal
  */
 export function workersHtml(tab) {
-  const live = workersOf(tab).filter(t => isLive(t.worker.state));
-  if (!live.length) return '';
-  return `<div class="cv-workers">${live.map(t => `<button class="cv-worker ${escapeHtml(t.worker.state)}" data-worker="${escapeHtml(t.id)}" title="${OPEN_TITLE}">`
-    + `<span class="cv-worker-top"><span class="cv-worker-dot"></span><span class="cv-worker-who">${escapeHtml(agentKind(t.worker.agent).short)}</span>`
-    + `<span class="cv-worker-job">${escapeHtml(t.worker.job)}</span><span class="cv-worker-state">${escapeHtml(stateText(t.worker, tab))}</span></span>`
-    + `${t.worker.question ? `<span class="cv-worker-says">${escapeHtml(t.worker.question)}</span>` : ''}</button>`).join('')}</div>`;
+  const all = workersOf(tab);
+  const live = all.filter(t => isLive(t.worker.state)).map(liveCardHtml).join('');
+  const done = all.filter(t => !isLive(t.worker.state) && t.worktree).map(doneCardHtml).join('');
+  return live || done ? `<div class="cv-workers">${live}${done}</div>` : '';
 }
 
 /**

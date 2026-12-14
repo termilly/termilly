@@ -42,7 +42,8 @@ import { patchHtml } from './patchdom.js';
 import { pairedCount, computersHtml } from './remotepc.js';
 import { addComputer } from './addcomputer.js';
 import { THIS_PC, thisKind, machineIcon, kindMenu } from './machines.js';
-import { nested } from './workerrules.js';
+import { families } from './workerrules.js';
+import { familyHtml, workerLineHtml, onWorkerFoldClick } from './workerrows.js';
 import { openTaskViewer } from './taskviewer.js';
 import { countCircleHtml, COUNT_KIND } from './countcircles.js';
 import { unclear } from './tasklist.js';
@@ -153,6 +154,8 @@ function tabRowHtml(tab, ws, child = false) {
   const tip = [tab.setAside && HIDDEN_TITLE, env?.label].filter(Boolean).join(' · ');
   // A terminal in a worktree names its branch on the line, unless its agent is at something (js/worktreeplace.js).
   const branch = branchLineHtml(tab);
+  // A worker that reported, is in review or stopped says so in place of both (js/workerrows.js).
+  const ownLine = child ? workerLineHtml(tab) : '';
   const activity = activityHtml(activityOf(tab), MINI_ACTIVITY);
   // The lock stands where the activity mark does while the row shows none (js/allowmark.js).
   const lock = lockOnRow(tab, !!activity);
@@ -163,7 +166,7 @@ function tabRowHtml(tab, ws, child = false) {
     <span class="chips">${tabProjectHtml(tab)}${tab.tags.map(t => tagChipHtml(t, { mini: true })).join('')}${tab.tags.length > 1
       ? `<span class="tag mini more-tags" data-more-tags title="Show all tags">+${tab.tags.length - 1}</span>` : ''}${costText(costOf(tab)) ? `<span class="cost-chip" title="${escapeHtml(costTitle(costOf(tab), tab))}">${escapeHtml(costText(costOf(tab)))}</span>` : ''}${runningSubagents(tab) ? `<span class="sub-badge" title="Subagents running">${runningSubagents(tab)} agent${runningSubagents(tab) === 1 ? '' : 's'}</span>` : ''}${tab.attention ? '<span class="attn"></span>' : ''}${worktreeMarkHtml(tab)}${activity}${stop}${lock.atEnd}</span>
     ${tab.setAside ? `<span class="tab-eye">${ICONS.setAside}</span>` : ''}
-  </button>${branch || !showsLine(tab) ? branch : `<div class="agent-line ${escapeHtml(/** @type {AgentInfo} */ (tab.agent).state)}" data-tab="${escapeHtml(tab.id)}" title="${escapeHtml(/** @type {AgentInfo} */ (tab.agent).line)}">${escapeHtml(/** @type {AgentInfo} */ (tab.agent).line)}</div>`}${subagentRowsHtml(tab)}${taskRowsHtml(tab)}`;
+  </button>${ownLine || branch || !showsLine(tab) ? ownLine || branch : `<div class="agent-line ${escapeHtml(/** @type {AgentInfo} */ (tab.agent).state)}" data-tab="${escapeHtml(tab.id)}" title="${escapeHtml(/** @type {AgentInfo} */ (tab.agent).line)}">${escapeHtml(/** @type {AgentInfo} */ (tab.agent).line)}</div>`}${subagentRowsHtml(tab)}${taskRowsHtml(tab)}`;
 }
 
 /**
@@ -176,8 +179,8 @@ function tabRowHtml(tab, ws, child = false) {
 function treeHtml(ws, tabs, filtered = false) {
   // Filtered (the list, not the rail's flyout), a workspace is listed for what the filter keeps: it doesn't say it has no terminals.
   if (!tabs.length) return filtered ? '' : '<div class="tab-empty">No terminals</div>';
-  // A worker comes right under the agent that started it (js/workerrules.js).
-  return nested(tabs).map(r => tabRowHtml(r.tab, ws, r.child)).join('');
+  // A worker comes right under the agent that started it (js/workerrows.js).
+  return families(tabs).map(f => familyHtml(f, (tab, child) => tabRowHtml(tab, ws, child))).join('');
 }
 
 /** A tab name keeps at least this much room before its tags collapse to the first one and "+N". */
@@ -527,7 +530,7 @@ list.addEventListener('click', e => {
   }
   const newIn = /** @type {HTMLElement | null} */ (targetOf(e).closest('[data-new-in]'));
   if (newIn) return openNewMenu(newIn, newIn.dataset.newIn);
-  if (onGroupClick(e) || onRunClick(e) || onNoteClick(e) || onMoreTagsClick(e) || onTabClick(e)) return;
+  if (onWorkerFoldClick(e, render) || onGroupClick(e) || onRunClick(e) || onNoteClick(e) || onMoreTagsClick(e) || onTabClick(e)) return;
   const row = /** @type {HTMLElement | null} */ (targetOf(e).closest(WS_ROW));
   if (row && !targetOf(e).closest('input')) switchWorkspace(/** @type {string} */ (row.dataset.ws));
 });

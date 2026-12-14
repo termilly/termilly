@@ -26,6 +26,9 @@ import { reviewOf, reviewHtml, reviewAct, startReview, openReviewPick, reviewerO
 import { requestCardHtml, requestAct, unpushedOf } from './worktreerequestcard.js';
 import { REQUEST_STATE } from './worktreerequestrules.js';
 import { setAside } from './worktreeaside.js';
+import { typeToAgent } from './agenttyping.js';
+import { isLive, routeLine } from './workerrules.js';
+import { rowOf } from './worktreeroutes.js';
 
 /** @typedef {import('./worktreedonerules.js').Work} Work */
 /** @typedef {import('./worktreedonerules.js').PullRequest} PullRequest */
@@ -67,8 +70,29 @@ const knownOf = tab => {
   return k;
 };
 
-/** Whether a terminal has a done card to keep: an agent in a worktree Termilly made, on this computer. @param {Tab} tab */
-const has = tab => !!tab.worktree && !isRemote(tab) && !tab.team && !tab.worker;
+/**
+ * Whether a terminal has a done card to keep: an agent in a worktree Termilly made, on this computer. A worker's shows
+ * in its starter's chat (js/workercards.js); a reviewer's work has none.
+ * @param {Tab} tab
+ */
+const has = tab => !!tab.worktree && !isRemote(tab) && !tab.team && !tab.worker?.toCard;
+
+/**
+ * What draws a terminal's card again: its chat's, or for a worker its starter's.
+ * @param {Tab} tab
+ * @returns {() => void}
+ */
+const redrawOf = tab => {
+  const chat = tab.worker ? state.tabs.get(tab.worker.parent) : tab;
+  return (chat && redraws.get(chat)) ?? (() => {});
+};
+
+/**
+ * What types a prompt to the agent that did a terminal's work: as its chat box would, or for a worker straight into it.
+ * @param {Tab} tab
+ * @returns {(text: string) => unknown}
+ */
+const typerOf = tab => (tab.worker ? text => typeToAgent(tab, text) : typers.get(tab) ?? (() => {}));
 
 /** @param {Tab} tab */
 const stateNow = tab => {
@@ -81,7 +105,7 @@ const stateNow = tab => {
  * @param {Tab} tab
  */
 function changed(tab) {
-  redraws.get(tab)?.();
+  redrawOf(tab)();
   emit(EVENTS.tab, tab);
 }
 
@@ -136,7 +160,7 @@ on(EVENTS.agent, tab => {
   if (!has(t)) return;
   if (isAgentWorking(t)) {
     knownOf(t).resting = false;
-    redraws.get(t)?.();
+    redrawOf(t)();
   } else lookAtWork(t);
 });
 
@@ -227,10 +251,23 @@ function restingHtml(tab, now, work) {
 }
 
 /**
- * The done card of a terminal's worktree; nothing while its branch holds nothing.
+ * The done card of a terminal's worktree, in its own chat; nothing while its branch holds nothing. A worker's isn't
+ * there: it's in its starter's chat.
  * @param {Tab} tab
  */
-export function doneHtml(tab) {
+export const doneHtml = tab => (tab.worker ? '' : cardHtml(tab));
+
+/**
+ * A worker's done card, for its starter's chat: once it reported (and its branch was reviewed, if it is).
+ * @param {Tab & { worker: WorkerInfo }} tab
+ */
+export const workerDoneHtml = tab => (isLive(tab.worker.state) ? '' : cardHtml(tab));
+
+/**
+ * The card itself.
+ * @param {Tab} tab
+ */
+function cardHtml(tab) {
   if (!has(tab)) return '';
   const k = knownOf(tab);
   if (k.progress) return progressHtml(tab.worktree?.branch ?? '', k.work ? summary(k.work) : '', k.progress);
@@ -272,7 +309,7 @@ async function mergeShown(tab, wt, into, doc, kind) {
   const k = knownOf(tab);
   const shown = (/** @type {number} */ at) => {
     k.progress = { steps: mergeSteps(into), at };
-    redraws.get(tab)?.();
+    redrawOf(tab)();
   };
   await merge(tab, wt, { into, kind: kind ?? k.kind ?? state.settings.agents.mergeKind }, doc, shown);
 }
@@ -289,12 +326,24 @@ async function go(tab, wt, doc) {
   const routes = k.work ? routesOf(now, k.work) : [];
   const route = routeOf(tab, routes);
   rememberRoute(wt, route);
-  if (route === ROUTE.merge && now === DONE.conflicts) await typers.get(tab)?.(PROMPT.update(k.work?.base ?? ''));
+  if (route === ROUTE.merge && now === DONE.conflicts) await typerOf(tab)(PROMPT.update(k.work?.base ?? ''));
   else if (route === ROUTE.merge) await mergeShown(tab, wt, k.into ?? k.work?.base ?? '', doc);
   else if (route === ROUTE.keep) k.resting = true;
   else if (route === ROUTE.pullRequest || route === ROUTE.push) await startRequest(tab, wt, doc, route === ROUTE.push);
   else if (route === ROUTE.aside) setAside(tab, k.work);
-  else if (route === ROUTE.review && k.work) startReview(tab, wt, k.into ?? k.work.base, () => redraws.get(tab)?.());
+  else if (route === ROUTE.review && k.work) startReview(tab, wt, k.into ?? k.work.base, () => redrawOf(tab)());
+  if (tab.worker) tellStarter(tab, route === ROUTE.merge ? `${rowOf(route, '').title} ${k.into ?? k.work?.base ?? ''}`.trim() : rowOf(route, '').title);
+}
+
+/**
+ * A worker's starter hears what the user did with the worker's branch, so it doesn't do it again.
+ * @param {Tab} tab
+ * @param {string} choice
+ */
+function tellStarter(tab, choice) {
+  const parent = tab.worker ? state.tabs.get(tab.worker.parent) : undefined;
+  if (!tab.worker || !parent || !runningAgent(parent)) return;
+  void typeToAgent(parent, routeLine({ agentName: agentKind(tab.worker.agent).short, job: tab.worker.job, pane: tab.id }, choice, tab.worktree?.branch ?? ''));
 }
 
 /**
@@ -321,15 +370,16 @@ async function startRequest(tab, wt, doc, pushOnly) {
 async function act(tab, action) {
   const wt = tab.worktree;
   const k = knownOf(tab);
-  if (!wt || k.acting || reviewAct(tab, action, text => typers.get(tab)?.(text))) return;
-  const doc = tab.view?.el.ownerDocument ?? document;
+  if (!wt || k.acting || reviewAct(tab, action, text => typerOf(tab)(text))) return;
+  // A worker's card is in its starter's chat: its dialogs open in that window.
+  const doc = (tab.worker ? state.tabs.get(tab.worker.parent) : tab)?.view?.el.ownerDocument ?? document;
   if (action === CARD_DO.allFiles || action === CARD_DO.fewerFiles || action === UNFOLD) {
     if (action === UNFOLD) k.resting = false;
     else k.allFiles = action === CARD_DO.allFiles;
-    return void redraws.get(tab)?.();
+    return void redrawOf(tab)();
   }
   k.acting = true;
-  redraws.get(tab)?.();
+  redrawOf(tab)();
   try {
     if (!(await requestAct(tab, action, { pr: k.pr, work: k.work, doc }))) await cardAct(tab, wt, action, doc);
   } finally {
@@ -338,7 +388,7 @@ async function act(tab, action) {
   }
   if (!state.tabs.has(tab.id)) return;
   // The buttons are back at once; what the branch holds now follows.
-  redraws.get(tab)?.();
+  redrawOf(tab)();
   await lookAtWork(tab);
 }
 
@@ -354,13 +404,13 @@ async function cardAct(tab, wt, action, doc) {
   if (action === CARD_DO.go) await go(tab, wt, doc);
   else if (action === DO.see) seeChanges(wt, k.work);
   else if (action === DO.openPr && k.pr) send(PAGE.openUrl, { url: k.pr.url });
-  else if (action === DO.commit) await typers.get(tab)?.(PROMPT.commit);
-  else if (action === DO.update) await typers.get(tab)?.(PROMPT.update(k.work?.base ?? ''));
+  else if (action === DO.commit) await typerOf(tab)(PROMPT.commit);
+  else if (action === DO.update) await typerOf(tab)(PROMPT.update(k.work?.base ?? ''));
   else if (action === DO.pr) await startRequest(tab, wt, doc, false);
   else if (action === DO.undo) await undoMerge(wt, doc);
   else if (action === DO.keep) k.resting = true;
   else if (action === DO.mergeNew && wt.merged) await mergeShown(tab, wt, wt.merged.base, doc, state.settings.agents.mergeKind);
-  else if (action === DO.updateBranch && k.work && !(await updateBranch(wt, k.work.base, doc))) await typers.get(tab)?.(PROMPT.update(k.work.base));
+  else if (action === DO.updateBranch && k.work && !(await updateBranch(wt, k.work.base, doc))) await typerOf(tab)(PROMPT.update(k.work.base));
   else if (action === DO.discard || action === DO.cleanup) await openCleanup(tab);
 }
 
@@ -373,7 +423,7 @@ async function cardAct(tab, wt, action, doc) {
 async function openPick(tab, pick, field) {
   const wt = tab.worktree;
   const k = knownOf(tab);
-  if (!wt || !k.work || openReviewPick(tab, pick, field, () => redraws.get(tab)?.())) return;
+  if (!wt || !k.work || openReviewPick(tab, pick, field, () => redrawOf(tab)())) return;
   const n = k.work.commits;
   const commits = `${n} commit${n === 1 ? '' : 's'}`;
   /** @type {Record<string, string>} */
@@ -381,7 +431,7 @@ async function openPick(tab, pick, field) {
   const kind = k.kind ?? state.settings.agents.mergeKind;
   const into = k.into ?? k.work.base;
   const items = pick === PICK.kind
-    ? Object.keys(KIND_WORD).map(value => ({ label: KIND_WORD[value], hint: escapeHtml(hints[value]), picked: value === kind, action: () => { k.kind = value; redraws.get(tab)?.(); } }))
+    ? Object.keys(KIND_WORD).map(value => ({ label: KIND_WORD[value], hint: escapeHtml(hints[value]), picked: value === kind, action: () => { k.kind = value; redrawOf(tab)(); } }))
     : (await mergeTargets(wt)).map(name => ({ label: name, picked: name === into, action: () => { k.into = name; lookAtWork(tab); } }));
   if (field.isConnected) showMenu(items, field, { side: SIDE.below });
 }
@@ -397,40 +447,71 @@ function listChanged(tab, el) {
   if (list && k.work) list.innerHTML = allFilesListHtml(k.work.files, k.filter, k.folded);
 }
 
+/** What holds a worker's card in its starter's chat, naming the worker (js/workercards.js). */
+export const WORKER_CARD = 'data-done-of';
+
 /**
- * Wires the card's controls in a terminal's chat, and looks at its worktree.
+ * Whose card an event in a chat is in, and the card's own part of the chat: a worker's, or the chat's terminal's.
+ * @param {Tab} tab the chat's terminal
+ * @param {HTMLElement} el the chat
+ * @param {Element} target
+ * @returns {{ owner: Tab, scope: HTMLElement }}
+ */
+function ownerOf(tab, el, target) {
+  const box = /** @type {HTMLElement | null} */ (target.closest(`[${WORKER_CARD}]`));
+  const worker = box ? state.tabs.get(box.getAttribute(WORKER_CARD) ?? '') : undefined;
+  return worker && box ? { owner: worker, scope: box } : { owner: tab, scope: el };
+}
+
+/**
+ * A click on a card: a field's menu, a folder of Show all's list, or a button.
+ * @param {Tab} owner
+ * @param {HTMLElement} scope
+ * @param {Element} target
+ */
+function clicked(owner, scope, target) {
+  const pick = /** @type {HTMLElement | null} */ (target.closest(`[${CARD.pick}]`));
+  if (pick) return void openPick(owner, pick.getAttribute(CARD.pick) ?? '', pick);
+  const folder = target.closest(`[${CARD.folder}]`)?.getAttribute(CARD.folder);
+  if (folder !== undefined && folder !== null) {
+    const folded = knownOf(owner).folded;
+    if (!folded.delete(folder)) folded.add(folder);
+    return void listChanged(owner, scope);
+  }
+  const action = target.closest(`[${CARD.action}]`)?.getAttribute(CARD.action);
+  if (action) act(owner, action);
+}
+
+/**
+ * Wires the cards in a terminal's chat, its own and its workers', and looks at its worktree. A worker's own chat
+ * draws no card, so it wires none.
  * @param {Tab} tab
  * @param {HTMLElement} el the chat
  * @param {() => void} draw draws the chat again
  * @param {(text: string) => unknown} type types a prompt to the agent, as the chat box would
  */
 export function wireDone(tab, el, draw, type) {
+  if (tab.worker) return;
   redraws.set(tab, draw);
   typers.set(tab, type);
   el.addEventListener('click', e => {
     const target = targetOf(e);
-    const pick = /** @type {HTMLElement | null} */ (target.closest(`[${CARD.pick}]`));
-    if (pick) return void openPick(tab, pick.getAttribute(CARD.pick) ?? '', pick);
-    const folder = target.closest(`[${CARD.folder}]`)?.getAttribute(CARD.folder);
-    if (folder !== undefined && folder !== null) {
-      const folded = knownOf(tab).folded;
-      if (!folded.delete(folder)) folded.add(folder);
-      return void listChanged(tab, el);
-    }
-    const action = target.closest(`[${CARD.action}]`)?.getAttribute(CARD.action);
-    if (action) act(tab, action);
+    const { owner, scope } = ownerOf(tab, el, target);
+    clicked(owner, scope, target);
   });
   el.addEventListener('change', e => {
-    const route = /** @type {HTMLElement} */ (e.target).getAttribute?.(CARD.route);
+    const target = /** @type {HTMLElement} */ (e.target);
+    const route = target.getAttribute?.(CARD.route);
     if (!route) return;
-    knownOf(tab).route = route;
+    knownOf(ownerOf(tab, el, target).owner).route = route;
     draw();
   });
   el.addEventListener('input', e => {
     const input = /** @type {HTMLInputElement} */ (e.target);
     if (!input.hasAttribute?.(CARD.filter)) return;
-    knownOf(tab).filter = input.value;
-    listChanged(tab, el);
+    const { owner, scope } = ownerOf(tab, el, input);
+    knownOf(owner).filter = input.value;
+    listChanged(owner, scope);
   });
   lookAtWork(tab);
 }

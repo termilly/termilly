@@ -168,6 +168,15 @@ public sealed class ApiTests
         Assert.Equal(["report_back", "ask_parent"], Names(inWorker: true));
     }
 
+    [Fact]
+    public void Start_worker_takes_a_reviewer_and_where_its_branch_starts_but_needs_neither()
+    {
+        var tool = Mcp.WorkerTools(inWorker: false).Single();
+        var properties = tool!["inputSchema"]!["properties"]!.AsObject().Select(p => p.Key).ToList();
+        Assert.Equal(["agent", "name", "prompt", "where", "branch_from", "review"], properties);
+        Assert.Equal(["agent", "name", "prompt"], tool["inputSchema"]!["required"]!.AsArray().Select(r => r!.GetValue<string>()));
+    }
+
     [Theory]
     [InlineData("start_worker", "worker_start")]
     [InlineData("report_back", "worker_report")]
