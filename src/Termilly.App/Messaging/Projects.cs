@@ -241,6 +241,18 @@ internal static partial class FromPage
         public static string Type => "worktree:work";
     }
 
+    /// <summary>The agent's commits on Branch that Into hasn't, newest first: the pull request dialog's list.</summary>
+    internal sealed record WorktreeCommits(string? RequestId = null, string? Repo = null, string? Branch = null, string? Into = null) : IPageMessage
+    {
+        public static string Type => "worktree:commits";
+    }
+
+    /// <summary>Only the agent's commits on Branch since From, put onto origin's Onto and pushed as Branch.</summary>
+    internal sealed record WorktreePushOnto(string? RequestId = null, string? Repo = null, string? Branch = null, string? From = null, string? Onto = null) : IPageMessage
+    {
+        public static string Type => "worktree:pushOnto";
+    }
+
     /// <summary>
     /// Merges a worktree's branch (its folder Path) into the local branch Into, as Kind says (SettingValues.MergeKind);
     /// Message names a squashed commit.
@@ -404,6 +416,14 @@ internal static partial class ToPage
 
     /// <summary>The branch was brought up to date (Updated), or wasn't, as it would conflict: the agent is asked then.</summary>
     internal sealed record WorktreeUpdated(string? RequestId, bool Updated) : IHostMessage
+    {
+        public static string Type => "worktree:reply";
+
+        public bool Ok { get; } = true;
+    }
+
+    /// <summary>The agent's commits, newest first.</summary>
+    internal sealed record WorktreeCommitList(string? RequestId, IReadOnlyList<WorkCommit> Commits) : IHostMessage
     {
         public static string Type => "worktree:reply";
 

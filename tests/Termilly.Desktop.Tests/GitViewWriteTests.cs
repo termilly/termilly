@@ -178,6 +178,18 @@ public sealed class GitViewWriteTests : IDisposable
         Assert.Null(empty.PrFor(Repo, "absent"));
     }
 
+    /// <summary>The done card's request card: where it goes, its checks counted by how they stand, and the review.</summary>
+    [Fact]
+    public void A_pull_requests_checks_and_review_are_counted()
+    {
+        Git("remote", "set-url", "origin", "git@github.com:a/b.git");
+        const string json = "[{\"number\":214,\"url\":\"https://github.com/a/b/pull/214\",\"state\":\"OPEN\",\"baseRefName\":\"develop\",\"reviewDecision\":\"REVIEW_REQUIRED\","
+            + "\"statusCheckRollup\":[{\"status\":\"COMPLETED\",\"conclusion\":\"SUCCESS\"},{\"status\":\"COMPLETED\",\"conclusion\":\"SKIPPED\"},"
+            + "{\"status\":\"COMPLETED\",\"conclusion\":\"FAILURE\"},{\"status\":\"IN_PROGRESS\",\"conclusion\":\"\"},{\"state\":\"SUCCESS\"},{\"state\":\"PENDING\"}]}]";
+        var github = new GitHub(new RecordingRunner(_ => new ProcessResult(0, Encoding.UTF8.GetBytes(json), "", false)), TestServices.GitRunner);
+        Assert.Equal(new GitHubPullRequest(214, "https://github.com/a/b/pull/214", "OPEN", "develop", Passed: 3, Failed: 1, Pending: 2, Review: "REVIEW_REQUIRED"), github.PrFor(Repo, "fix"));
+    }
+
     [Fact]
     public void Ssh_writes_quote_text_and_preserve_long_hook_errors()
     {

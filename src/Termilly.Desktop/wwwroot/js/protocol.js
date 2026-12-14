@@ -245,8 +245,10 @@ export const PAGE = Object.freeze({
   window: 'window',
   windowCapture: 'window:capture',
   windowDragPicture: 'window:dragPicture',
+  worktreeCommits: 'worktree:commits',
   worktreeCreate: 'worktree:create',
   worktreeMerge: 'worktree:merge',
+  worktreePushOnto: 'worktree:pushOnto',
   worktreeRemove: 'worktree:remove',
   worktreeRename: 'worktree:rename',
   worktreeSetup: 'worktree:setup',
@@ -690,8 +692,10 @@ export const HOST = Object.freeze({
 /** @typedef {{ action?: string|null, edge?: string|null, name?: string|null, by?: number|null }} Page_window */
 /** @typedef {{ requestId?: string|null }} Page_windowCapture */
 /** @typedef {{ image?: string|null, x?: number, y?: number, width?: number, height?: number }} Page_windowDragPicture */
+/** @typedef {{ requestId?: string|null, repo?: string|null, branch?: string|null, into?: string|null }} Page_worktreeCommits */
 /** @typedef {{ requestId?: string|null, folder?: string|null, branch?: string|null, base?: string|null }} Page_worktreeCreate */
 /** @typedef {{ requestId?: string|null, repo?: string|null, path?: string|null, branch?: string|null, into?: string|null, kind?: string|null, message?: string|null }} Page_worktreeMerge */
+/** @typedef {{ requestId?: string|null, repo?: string|null, branch?: string|null, from?: string|null, onto?: string|null }} Page_worktreePushOnto */
 /** @typedef {{ requestId?: string|null, repo?: string|null, path?: string|null, branch?: string|null, deleteBranch?: boolean, force?: boolean, branchMerged?: boolean }} Page_worktreeRemove */
 /** @typedef {{ requestId?: string|null, repo?: string|null, branch?: string|null, to?: string|null }} Page_worktreeRename */
 /** @typedef {{ requestId?: string|null, path?: string|null, command?: string|null }} Page_worktreeSetup */
@@ -896,12 +900,13 @@ export const HOST = Object.freeze({
 /** @typedef {{ requestId: string|null, status: any, ok: boolean }} Host_worktreeReply_1 */
 /** @typedef {{ requestId: string|null, ok: boolean }} Host_worktreeReply_2 */
 /** @typedef {{ requestId: string|null, updated: boolean, ok: boolean }} Host_worktreeReply_3 */
-/** @typedef {{ requestId: string|null, work: any, ok: boolean }} Host_worktreeReply_4 */
-/** @typedef {{ requestId: string|null, commit: string, base: string, commits: number, before: string, place: string, head: string, ok: boolean }} Host_worktreeReply_5 */
-/** @typedef {{ requestId: string|null, exitCode: number, output: string, stopped: boolean, ok: boolean }} Host_worktreeReply_6 */
-/** @typedef {{ requestId: string|null, message: string, ok: boolean }} Host_worktreeReply_7 */
-/** @typedef {{ requestId: string|null, name: string, ok: boolean }} Host_worktreeReply_8 */
-/** @typedef {Host_worktreeReply_0|Host_worktreeReply_1|Host_worktreeReply_2|Host_worktreeReply_3|Host_worktreeReply_4|Host_worktreeReply_5|Host_worktreeReply_6|Host_worktreeReply_7|Host_worktreeReply_8} Host_worktreeReply */
+/** @typedef {{ requestId: string|null, commits: Array<any>, ok: boolean }} Host_worktreeReply_4 */
+/** @typedef {{ requestId: string|null, work: any, ok: boolean }} Host_worktreeReply_5 */
+/** @typedef {{ requestId: string|null, commit: string, base: string, commits: number, before: string, place: string, head: string, ok: boolean }} Host_worktreeReply_6 */
+/** @typedef {{ requestId: string|null, exitCode: number, output: string, stopped: boolean, ok: boolean }} Host_worktreeReply_7 */
+/** @typedef {{ requestId: string|null, message: string, ok: boolean }} Host_worktreeReply_8 */
+/** @typedef {{ requestId: string|null, name: string, ok: boolean }} Host_worktreeReply_9 */
+/** @typedef {Host_worktreeReply_0|Host_worktreeReply_1|Host_worktreeReply_2|Host_worktreeReply_3|Host_worktreeReply_4|Host_worktreeReply_5|Host_worktreeReply_6|Host_worktreeReply_7|Host_worktreeReply_8|Host_worktreeReply_9} Host_worktreeReply */
 
 /**
  * @typedef {{
@@ -1145,8 +1150,10 @@ export const HOST = Object.freeze({
  *   'window': Page_window,
  *   'window:capture': Page_windowCapture,
  *   'window:dragPicture': Page_windowDragPicture,
+ *   'worktree:commits': Page_worktreeCommits,
  *   'worktree:create': Page_worktreeCreate,
  *   'worktree:merge': Page_worktreeMerge,
+ *   'worktree:pushOnto': Page_worktreePushOnto,
  *   'worktree:remove': Page_worktreeRemove,
  *   'worktree:rename': Page_worktreeRename,
  *   'worktree:setup': Page_worktreeSetup,

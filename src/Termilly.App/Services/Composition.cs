@@ -41,6 +41,7 @@ internal static class Composition
         .AddSingleton<WorktreeSetup>()
         .AddSingleton<WorktreeWork>()
         .AddSingleton<WorktreeMerger>()
+        .AddSingleton<WorktreePublisher>()
         .AddSingleton<RepoClone>()
         .AddSingleton<Sftp>()
         .AddSingleton<FileCopies>()

@@ -36,7 +36,8 @@ internal static class GitHubIssueActions
 
 internal sealed record GitHubAvailability(bool Available, string? Reason = null, string? Repo = null,
     string? DefaultBranch = null, bool? IsPublic = null, string? Login = null);
-internal sealed record GitHubPullRequest(int Number, string Url, string State);
+/// <summary>A branch's pull request: where it goes (Base), its checks counted, and the review GitHub asks for or gave.</summary>
+internal sealed record GitHubPullRequest(int Number, string Url, string State, string? Base = null, int Passed = 0, int Failed = 0, int Pending = 0, string? Review = null);
 internal sealed record GitHubCreatedPr(int Number, string Url);
 
 internal interface IGitHub
@@ -58,7 +59,9 @@ internal sealed partial class GitHub(IProcessRunner runner, LocalGitRunner git) 
 {
     internal const string Program = "gh";
     private const string DetailFields = "number,title,state,body,labels,author,createdAt,url,comments";
-    private const string PrFields = "number,url,state";
+    private const string PrFields = "number,url,state," + GitHubPrChecks.Fields;
+    private const string BaseRefName = "baseRefName";
+    private const string ReviewDecision = "reviewDecision";
     private static readonly TimeSpan ReadTimeout = TimeSpan.FromSeconds(30);
     private static readonly TimeSpan CreateTimeout = TimeSpan.FromSeconds(60);
 
@@ -208,7 +211,12 @@ internal sealed partial class GitHub(IProcessRunner runner, LocalGitRunner git) 
     }
 
     private static JsonNode Parse(string json) => JsonNode.Parse(json) ?? throw new JsonException("GitHub returned no data.");
-    private static GitHubPullRequest PullRequest(JsonNode pr) => new(pr[GitHubWords.Number].AsInt()!.Value, pr[GitHubWords.Url].AsText()!, pr[GitHubWords.State].AsText()!);
+    private static GitHubPullRequest PullRequest(JsonNode pr)
+    {
+        var (passed, failed, pending) = GitHubPrChecks.Count(pr);
+        return new(pr[GitHubWords.Number].AsInt()!.Value, pr[GitHubWords.Url].AsText()!, pr[GitHubWords.State].AsText()!,
+            pr[BaseRefName].AsText(), passed, failed, pending, pr[ReviewDecision].AsText() is { Length: > 0 } review ? review : null);
+    }
     private static string Required(string? value) => !string.IsNullOrWhiteSpace(value) ? value : throw new ArgumentException("A required value is empty.");
     private static string Number(int number) => number > 0 ? number.ToString(CultureInfo.InvariantCulture) : throw new ArgumentException("Invalid issue number.");
 

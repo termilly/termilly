@@ -12,6 +12,9 @@ internal sealed record WorkFile(string Path, int Added, int Removed);
 /// committed, and the files a merge would conflict in (null when this git can't say). From and Head are the commits
 /// the branch parted at and stands at: between them is what the branch did.
 /// </summary>
+/// <summary>One of the agent's commits, for the pull request dialog's list.</summary>
+internal sealed record WorkCommit(string Hash, string Subject);
+
 internal sealed record WorkInfo(string Branch, string Base, string From, string Head, int Commits, IReadOnlyList<WorkFile> Files, int Uncommitted, IReadOnlyList<string>? Conflicts, bool Exists,
     bool BaseOnRemote = false, int Behind = 0, int? Ahead = null);
 
@@ -37,6 +40,10 @@ internal sealed partial class WorktreeWork(LocalGit git)
     private const string Binary = "-";
     /// <summary>numstat's line has three parts: added, removed, and the path (which may hold tabs of its own).</summary>
     private const int NumStatParts = 3;
+    /// <summary>The most commits the pull request dialog lists; its filter finds among these.</summary>
+    private const int MostCommits = 1000;
+    private const string MaxCount = "--max-count=";
+    private const string CommitLine = "--format=%H%x00%s";
     /// <summary>origin's copies of the branches: the remote the card means (pushes and pull requests go there).</summary>
     private const string OriginPrefix = "refs/remotes/origin/";
 
@@ -45,6 +52,16 @@ internal sealed partial class WorktreeWork(LocalGit git)
     /// Where the branch was at the card's last merge: only what came after it counts (a squash leaves the branch's
     /// commits out of the base). Ignored unless the branch still holds it.
     /// </param>
+    /// <summary>The agent's commits on <paramref name="branch"/> that <paramref name="into"/> hasn't, newest first (at most <see cref="MostCommits"/>).</summary>
+    public IReadOnlyList<WorkCommit> Commits(string repo, string branch, string? into)
+    {
+        into = Worktrees.BaseOf(git, repo, into);
+        var range = LocalOrAsIs(git, repo, into) + GitCommands.Range + Heads(branch);
+        return git.Text(repo, GitCommands.Log, CommitLine, MaxCount + MostCommits.ToString(CultureInfo.InvariantCulture), range)
+            .Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(l => l.TrimEnd('\r').Split('\0')).Where(p => p.Length == 2)
+            .Select(p => new WorkCommit(p[0], p[1])).ToList();
+    }
+
     public WorkInfo Info(string repo, string path, string branch, string? into = null, string? since = null)
     {
         into = Worktrees.BaseOf(git, repo, into);

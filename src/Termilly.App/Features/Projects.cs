@@ -234,7 +234,7 @@ internal sealed class GitHandler(
 }
 
 /// <summary>"New agent in worktree" (Worktrees.cs, js/worktree.js): creating, checking and removing an agent's worktree.</summary>
-internal sealed class WorktreeHandler(PageChannel page, Worktrees worktrees, WorktreeSetup setup, WorktreeWork work, WorktreeMerger merger) : IMessageHandler
+internal sealed class WorktreeHandler(PageChannel page, Worktrees worktrees, WorktreeSetup setup, WorktreeWork work, WorktreeMerger merger, WorktreePublisher publisher) : IMessageHandler
 {
     public void Register(MessageRouter router)
     {
@@ -260,6 +260,13 @@ internal sealed class WorktreeHandler(PageChannel page, Worktrees worktrees, Wor
         {
             var merged = merger.Merge(m.Repo ?? "", m.Path ?? "", m.Branch ?? "", m.Into ?? "", m.Kind ?? SettingValues.MergeKind.Default, m.Message);
             page.Post(new ToPage.WorktreeMerged(m.RequestId, merged.Commit, merged.Base, merged.Commits, merged.Before, merged.Place, merged.Head));
+        }));
+        router.On<FromPage.WorktreeCommits>(m => Answer(m.RequestId, () =>
+            page.Post(new ToPage.WorktreeCommitList(m.RequestId, work.Commits(m.Repo ?? "", m.Branch ?? "", m.Into)))));
+        router.On<FromPage.WorktreePushOnto>(m => Answer(m.RequestId, () =>
+        {
+            publisher.PushOnto(m.Repo ?? "", m.Branch ?? "", m.From ?? "", m.Onto ?? "");
+            page.Post(new ToPage.WorktreeDone(m.RequestId));
         }));
         router.On<FromPage.WorktreeUpdate>(m => Answer(m.RequestId, () =>
             page.Post(new ToPage.WorktreeUpdated(m.RequestId, merger.Update(m.Path ?? "", m.Into ?? "")))));

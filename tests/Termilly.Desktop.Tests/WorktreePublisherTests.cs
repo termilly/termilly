@@ -1,0 +1,90 @@
+using System.IO;
+
+namespace Termilly.Desktop.Tests;
+
+/// <summary>
+/// What a pull request from the done card publishes (WorktreePublisher.cs): the agent's own commits listed, and, when
+/// the branch it started from isn't on origin, only those commits put onto origin's branch, so nothing else goes out.
+/// </summary>
+public sealed class WorktreePublisherTests : IDisposable
+{
+    private readonly string _root = Path.Combine(Path.GetTempPath(), "termilly-publish-" + Guid.NewGuid().ToString("N"));
+    private readonly WorktreeWork _work = new(TestServices.Git);
+    private readonly WorktreePublisher _publisher = new(TestServices.Git, TestServices.GitRunner);
+    private const string Branch = "agent/fix";
+    private const string Local = "bugfix";
+
+    private string Origin => Path.Combine(_root, "origin.git");
+    private string Repo => Path.Combine(_root, "repo");
+    private string Tree => Path.Combine(_root, "repo.worktrees", "agent-fix");
+
+    public WorktreePublisherTests()
+    {
+        Directory.CreateDirectory(Repo);
+        Git(_root, "init", "-q", "--bare", "-b", "main", Origin);
+        Git(Repo, "init", "-q", "-b", "main");
+        Git(Repo, "config", "user.name", "Test");
+        Git(Repo, "config", "user.email", "test@example.com");
+        Commit(Repo, "a.txt", "one\n", "first");
+        Git(Repo, "branch", "develop");
+        Git(Repo, "remote", "add", "origin", Origin);
+        Git(Repo, "push", "-q", "origin", "main", "develop");
+        Git(Repo, "fetch", "-q", "origin");
+        // A branch of the user's that origin doesn't have, two commits past develop; the agent's worktree starts there.
+        Git(Repo, "checkout", "-q", "-b", Local, "develop");
+        Commit(Repo, "local.txt", "mine\n", "local one");
+        Commit(Repo, "local2.txt", "mine\n", "local two");
+        Git(Repo, "checkout", "-q", "main");
+        Git(Repo, "worktree", "add", "-q", "-b", Branch, Tree, Local);
+    }
+
+    public void Dispose()
+    {
+        foreach (var file in Directory.EnumerateFiles(_root, "*", SearchOption.AllDirectories))
+        {
+            File.SetAttributes(file, FileAttributes.Normal);
+        }
+        Directory.Delete(_root, recursive: true);
+    }
+
+    private static string Git(string folder, params string[] args) => TestServices.Git.Text(folder, args);
+
+    private static void Commit(string folder, string file, string text, string message)
+    {
+        File.WriteAllText(Path.Combine(folder, file), text);
+        Git(folder, "add", file);
+        Git(folder, "commit", "-q", "-m", message);
+    }
+
+    [Fact]
+    public void TheAgentsCommitsAreListedNewestFirst()
+    {
+        Commit(Tree, "b.txt", "b\n", "Add b");
+        Commit(Tree, "c.txt", "c\n", "Add c");
+        var commits = _work.Commits(Repo, Branch, Local);
+        Assert.Equal(["Add c", "Add b"], commits.Select(c => c.Subject));
+        Assert.Equal(Git(Tree, "rev-parse", "HEAD"), commits[0].Hash);
+    }
+
+    [Fact]
+    public void OnlyTheAgentsCommitsGoOntoOriginsBranch()
+    {
+        Commit(Tree, "b.txt", "b\n", "Add b");
+        Commit(Tree, "c.txt", "c\n", "Add c");
+        var head = Git(Tree, "rev-parse", "HEAD");
+        _publisher.PushOnto(Repo, Branch, Local, "develop");
+        Assert.Equal(["Add c", "Add b"], Git(Origin, "log", "--format=%s", "develop.." + Branch).Split('\n').Select(l => l.TrimEnd('\r')));
+        Assert.Equal("", Git(Origin, "branch", "--list", Local));
+        Assert.Equal(head, Git(Tree, "rev-parse", "HEAD"));
+        Assert.Equal(2, Git(Repo, "worktree", "list").Split('\n', StringSplitOptions.RemoveEmptyEntries).Length);
+    }
+
+    [Fact]
+    public void CommitsThatDontApplyOntoOriginsBranchPushNothing()
+    {
+        Commit(Tree, "local.txt", "mine, changed by the agent\n", "Change local");
+        Assert.Throws<IOException>(() => _publisher.PushOnto(Repo, Branch, Local, "develop"));
+        Assert.Equal("", Git(Origin, "branch", "--list", Branch));
+        Assert.Equal(2, Git(Repo, "worktree", "list").Split('\n', StringSplitOptions.RemoveEmptyEntries).Length);
+    }
+}
