@@ -43,10 +43,10 @@ public sealed class DefaultWorkspaceLookTests : IDisposable
     }
 
     [Fact]
-    public void A_new_installation_opens_agents_in_Minimal_with_small_terminals_and_an_older_file_keeps_Detailed_and_Margin()
+    public void A_new_installation_opens_agents_in_Custom_with_small_terminals_and_an_older_file_keeps_Detailed_and_Margin()
     {
         var fresh = SettingsFile.Load(SettingsPath).Agents;
-        Assert.Equal((SettingValues.AgentView.Minimal, SettingValues.AgentStyle.Terminals), (fresh.OpenIn, fresh.ViewStyle));
+        Assert.Equal((SettingValues.AgentView.Custom, SettingValues.AgentStyle.Terminals), (fresh.OpenIn, fresh.ViewStyle));
 
         File.WriteAllText(SettingsPath, """{ "version": 2, "interface": { "layout": "normal" } }""");
         var older = SettingsFile.Load(SettingsPath).Agents;
@@ -54,8 +54,9 @@ public sealed class DefaultWorkspaceLookTests : IDisposable
     }
 
     [Fact]
-    public void The_Custom_view_starts_with_every_kind_of_line_and_only_a_failed_commands_output()
+    public void A_file_from_before_the_Custom_view_gets_every_kind_of_line_and_only_a_failed_commands_output()
     {
+        File.WriteAllText(SettingsPath, """{ "version": 2, "interface": { "layout": "normal" } }""");
         var custom = SettingsFile.Load(SettingsPath).Agents.CustomView;
         Assert.Equal(new ViewPicks(), custom.All);
         Assert.Equal(SettingValues.ViewUnder.Failed, custom.All.Under);
@@ -91,9 +92,9 @@ public sealed class DefaultWorkspaceLookTests : IDisposable
     }
 
     [Fact]
-    public void A_new_installation_shows_a_working_agent_by_the_blinking_colon_and_an_older_file_by_the_dot()
+    public void A_working_agent_shows_by_the_dot_on_a_new_installation_and_in_an_older_file()
     {
-        Assert.Equal(SettingValues.AgentWorking.Blink, SettingsFile.Load(SettingsPath).Agents.Working);
+        Assert.Equal(SettingValues.AgentWorking.Dot, SettingsFile.Load(SettingsPath).Agents.Working);
 
         File.WriteAllText(SettingsPath, """{ "version": 2, "agents": { "openIn": "compact" } }""");
         Assert.Equal(SettingValues.AgentWorking.Dot, SettingsFile.Load(SettingsPath).Agents.Working);

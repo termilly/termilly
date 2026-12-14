@@ -16,8 +16,8 @@ internal static partial class SettingValues
         public const string System = "system";
         public const string Default = Dark;
         /// <summary>
-        /// What a first start has: Dark on Windows, the system's light or dark mode on Linux and macOS (an invalid
-        /// saved theme becomes it too).
+        /// What a settings file without a theme has: Dark on Windows, the system's light or dark mode on Linux and macOS
+        /// (an invalid saved theme becomes it too). A new installation on Windows starts in Graphite (NewInstallDefaults).
         /// </summary>
         public static string FirstStart => OperatingSystem.IsWindows() ? Dark : System;
     }

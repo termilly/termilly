@@ -8,6 +8,8 @@ internal sealed record TerminalSettings
 {
     public const string DefaultFont = "Consolas";
     public const double DefaultFontSize = 13;
+    /// <summary>What a new installation starts at, and Ctrl+0 goes back to (NewInstallDefaults; js/constants.js).</summary>
+    public const double NewInstallFontSize = 12;
     /// <summary>A Mac's terminals start as they did before 13px became the default (SettingsFile.DefaultsFor).</summary>
     public const double MacDefaultFontSize = 14;
     public const double MinFontSize = 8;

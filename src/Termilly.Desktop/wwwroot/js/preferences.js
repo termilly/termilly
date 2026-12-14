@@ -11,8 +11,8 @@ import { TERMINAL_SETTINGS, INTERFACE_SETTINGS } from './constants.js';
 
 /** The terminals' text size: the sizes the host accepts (C#: TerminalSettings). */
 export const { minFontSize: MIN_FONT_SIZE, maxFontSize: MAX_FONT_SIZE } = TERMINAL_SETTINGS;
-/** The size Ctrl+0 goes back to: the host's default, a Mac's own (SettingsFile.DefaultsFor). */
-export const DEFAULT_FONT_SIZE = mac ? TERMINAL_SETTINGS.macDefaultFontSize : TERMINAL_SETTINGS.defaultFontSize;
+/** The size Ctrl+0 goes back to: a new installation's, a Mac's own (C#: NewInstallDefaults). */
+export const DEFAULT_FONT_SIZE = mac ? TERMINAL_SETTINGS.macDefaultFontSize : TERMINAL_SETTINGS.newInstallFontSize;
 /** The whole app's size in percent (Ctrl+Shift+= and -, Settings › Appearance): as designed, its range and a step. */
 export const { defaultZoom: DEFAULT_ZOOM, minZoom: MIN_ZOOM, maxZoom: MAX_ZOOM, zoomStep: ZOOM_STEP } = INTERFACE_SETTINGS;
 /** How long changes gather before they're saved. */

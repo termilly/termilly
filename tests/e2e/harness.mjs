@@ -13,6 +13,19 @@ import { processesWith } from './procs.mjs';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const fakes = path.join(root, 'tests/e2e/fakes');
 const out = path.join(root, 'tests/e2e/out');
+/** A Mac's own terminal size (C#: TerminalSettings.MacDefaultFontSize). */
+const MAC_FONT_SIZE = 14;
+
+/**
+ * The settings every test starts from: the ones the suite was written with, kept apart from what a new installation
+ * starts with (C#: NewInstallDefaults, which has its own tests), so changing that doesn't change what the tests see.
+ * The theme is left out, so each system keeps its own; a Mac keeps the system's font and its 14px terminals.
+ */
+async function suiteSettings() {
+  const settings = JSON.parse(await readFile(path.join(root, 'tests/e2e/suite-settings.json'), 'utf8'));
+  if (process.platform === 'darwin') { settings.interface.font = null; settings.terminal.fontSize = MAC_FONT_SIZE; }
+  return JSON.stringify(settings);
+}
 
 /**
  * The view agents open in, for the terminals open already too: their own screen, which most tests read and type in, unless
@@ -149,6 +162,7 @@ export async function startApp({ folder, gh = {}, agents = {}, env = {}, name = 
   const app = makeApp();
   try {
     await mkdir(home, { recursive: true });
+    if (!reused) await writeFile(path.join(dataDir, 'settings.json'), await suiteSettings());
     if (realAgents) await giveRealAgents(dataDir, home, folder);
     await Promise.all([writeFile(gitConfig, ''), writeFile(scenario, JSON.stringify(gh)), writeFile(agentScripts, JSON.stringify(agents))]);
     if (process.platform !== 'win32') await Promise.all(['gh', 'claude', 'codex', 'docker', 'kubectl'].map(file => chmod(path.join(fakes, file), 0o755)));

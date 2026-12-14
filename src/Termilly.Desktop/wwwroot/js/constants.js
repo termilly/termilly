@@ -1064,6 +1064,7 @@ export const SETTING_VALUES = Object.freeze({
 export const TERMINAL_SETTINGS = Object.freeze({
   defaultFont: 'Consolas',
   defaultFontSize: 13,
+  newInstallFontSize: 12,
   macDefaultFontSize: 14,
   minFontSize: 8,
   maxFontSize: 32,

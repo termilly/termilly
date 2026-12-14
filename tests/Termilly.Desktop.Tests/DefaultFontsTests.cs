@@ -3,7 +3,7 @@ using System.IO;
 namespace Termilly.Desktop.Tests;
 
 /// <summary>
-/// The fonts a new installation starts with (Geist for the app, Consolas at 13px for terminals; a Mac as before), while
+/// The fonts a new installation starts with (Geist for the app, Consolas at 12px for terminals; a Mac as before), while
 /// one that saved its settings keeps the fonts it has: settings.json holds every value, the app font's "system default"
 /// (null) too.
 /// </summary>
@@ -16,10 +16,10 @@ public sealed class DefaultFontsTests : IDisposable
     public void Dispose() => Directory.Delete(_dir, recursive: true);
 
     [Fact]
-    public void A_new_installation_starts_with_Geist_and_Consolas_at_13px()
+    public void A_new_installation_starts_with_Geist_and_Consolas_at_12px()
     {
         var settings = SettingsFile.Load(Path.Combine(_dir, "settings.json"));
-        Assert.Equal(("Geist", "Consolas", 13.0), (settings.Interface.Font, settings.Terminal.FontFamily, settings.Terminal.FontSize));
+        Assert.Equal(("Geist", "Consolas", 12.0), (settings.Interface.Font, settings.Terminal.FontFamily, settings.Terminal.FontSize));
     }
 
     [Fact]
@@ -28,7 +28,7 @@ public sealed class DefaultFontsTests : IDisposable
         // The system's font for the app; Consolas (missing there, so the page's fallback) at 14px for terminals.
         var settings = SettingsFile.DefaultsFor(mac: true);
         Assert.Equal((null, "Consolas", 14.0), (settings.Interface.Font, settings.Terminal.FontFamily, settings.Terminal.FontSize));
-        Assert.Equal(("Geist", 13.0), (SettingsFile.DefaultsFor(mac: false).Interface.Font, SettingsFile.DefaultsFor(mac: false).Terminal.FontSize));
+        Assert.Equal(("Geist", 12.0), (SettingsFile.DefaultsFor(mac: false).Interface.Font, SettingsFile.DefaultsFor(mac: false).Terminal.FontSize));
     }
 
     [Fact]
