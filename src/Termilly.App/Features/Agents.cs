@@ -196,15 +196,20 @@ internal sealed class AgentMonitor : IStartable, IDisposable
 
     /// <summary>
     /// An agent without hooks changed state, as the page read it from its own reports: its token use is followed and the
-    /// listener (a team) hears of it, as of a hook's event. Only a state Termilly knows is passed on.
+    /// listener (a team) hears of it, as of a hook's event, and of its moving to another session itself. Only a state
+    /// Termilly knows is passed on.
     /// </summary>
-    public void OnReported(string pane, string agent, string? session, string state)
+    public void OnReported(string pane, string agent, string? session, string state, bool replaced)
     {
         if (!AgentStates.Reported.Contains(state) || AgentDefinitions.Named(agent) is null)
         {
             return;
         }
         Track(pane, session, state, agent);
+        if (replaced && session is { Length: > 0 })
+        {
+            _listener.SessionReplaced(pane, session);
+        }
         _listener.Changed(pane, state, session);
     }
 
@@ -420,7 +425,7 @@ internal sealed class RemoteHandler(PageChannel page, AgentMonitor agents) : IMe
                 _ = _remoteEvents.Add(remoteEvent);
             }
         });
-        router.On<FromPage.AgentReported>(m => agents.OnReported(m.Id, m.Agent, m.Session, m.State));
+        router.On<FromPage.AgentReported>(m => agents.OnReported(m.Id, m.Agent, m.Session, m.State, m.Replaced));
         router.On<FromPage.RemoteInstall>(m => Task.Run(() => PostInstall(m.Id)));
         router.On<FromPage.RemoteRemove>(m => page.Post(new ToPage.RemoteRemove(m.Id, RemoteIntegration.RemoveCommand)));
     }

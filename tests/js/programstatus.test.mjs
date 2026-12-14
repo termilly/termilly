@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { sentToHost } from './domstub.mjs';
 
 const { readProgramStatus } = await import('../../src/Termilly.Desktop/wwwroot/js/programstatus.js');
-const { programReported, programLeft } = await import('../../src/Termilly.Desktop/wwwroot/js/agentstatus.js');
+const { programReported, programLeft, agentLeft } = await import('../../src/Termilly.Desktop/wwwroot/js/agentstatus.js');
 const { runsClaude, runningAgent, activityOf, on, EVENTS, resumeAgentCommand } = await import('../../src/Termilly.Desktop/wwwroot/js/store.js');
 
 const base64 = (/** @type {string} */ text) => Buffer.from(text).toString('base64');
@@ -68,8 +68,18 @@ test('OpenCode\'s record of its busy session names it: that session resumes', ()
   const told = () => sentToHost.filter(m => m.type === 'agent:reported' && m.id === tab.id).map(m => `${m.state} ${m.session}`);
   assert.deepEqual(told(), ['idle null', 'working null', 'working ses_da91c0aefffeiktdkq2EuK5WKh', 'needs-input ses_da91c0aefffeiktdkq2EuK5WKh',
     'working ses_da91c0aefffeiktdkq2EuK5WKh', 'done ses_da91c0aefffeiktdkq2EuK5WKh']);
+  // Its own /new moves it to another session: the host hears the old one was replaced (a team member follows it).
+  const replaced = () => sentToHost.filter(m => m.type === 'agent:reported' && m.id === tab.id && m.replaced).map(m => m.session);
+  assert.deepEqual(replaced(), []);
+  states(tab, ['state=working:id=ses_db02c0aefffeiktdkq2EuK5WKz:app=opencode']);
+  assert.deepEqual(replaced(), ['ses_db02c0aefffeiktdkq2EuK5WKz']);
   programLeft(tab);
   assert.equal(told().at(-1), 'exited null');
+  // A crash: the host saw its program go, with no record of its leaving.
+  const crashed = terminal();
+  states(crashed, OPENCODE_TURN);
+  agentLeft(crashed);
+  assert.equal(sentToHost.filter(m => m.type === 'agent:reported' && m.id === crashed.id).at(-1)?.state, 'exited');
   sentToHost.length = 0;
   states(terminal(), COPILOT_TURN);
   assert.equal(sentToHost.filter(m => m.type === 'agent:reported').length, 0, 'Copilot\'s hooks tell the host itself');

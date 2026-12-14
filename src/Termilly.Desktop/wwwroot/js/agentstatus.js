@@ -80,7 +80,7 @@ export function programReported(tab, data) {
 }
 
 /** What the host was last told of each terminal whose agent has no hooks: its state and session. */
-/** @type {WeakMap<Tab, string>} */
+/** @type {WeakMap<Tab, { state: string, session: string | null }>} */
 const hostTold = new WeakMap();
 
 /**
@@ -93,10 +93,12 @@ function tellHost(tab) {
   const agent = tab.agent;
   if (!agent?.kind || !AGENTS[agent.kind]?.status?.recordsSession) return;
   const session = agent.session ?? null;
-  const said = `${agent.state} ${session}`;
-  if (hostTold.get(tab) === said) return;
-  hostTold.set(tab, said);
-  send(PAGE.agentReported, { id: tab.id, agent: agent.kind, session, state: agent.state });
+  const before = hostTold.get(tab);
+  if (before?.state === agent.state && before.session === session) return;
+  hostTold.set(tab, { state: agent.state, session });
+  // Its own /new moved it on from the session the host knew (a team member follows it there, as after Claude's /clear).
+  const replaced = !!(before?.session && session && before.session !== session);
+  send(PAGE.agentReported, { id: tab.id, agent: agent.kind, session, state: agent.state, replaced });
 }
 
 /**
@@ -126,10 +128,6 @@ function sessionRecorded(tab, status) {
  */
 export function programLeft(tab) {
   if (!speaksForItself(tab)) return;
-  const agent = tab.agent;
-  // The host stops following it.
-  if (hostTold.has(tab) && agent?.kind) send(PAGE.agentReported, { id: tab.id, agent: agent.kind, session: null, state: AGENT_STATE.exited });
-  hostTold.delete(tab);
   agentLeft(tab);
 }
 
@@ -140,6 +138,9 @@ export function programLeft(tab) {
  */
 export function agentLeft(tab) {
   if (!tab.agent) return;
+  // The host stops following it (a team member's agent ended), also when it crashed without a word.
+  if (hostTold.has(tab)) send(PAGE.agentReported, { id: tab.id, agent: tab.agent.kind, session: null, state: AGENT_STATE.exited, replaced: false });
+  hostTold.delete(tab);
   recordReport(tab, { source: tab.agent.source, state: AGENT_STATE.exited });
   tab.agent = null;
   agentChanged(tab);

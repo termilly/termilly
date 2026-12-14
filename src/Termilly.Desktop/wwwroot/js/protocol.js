@@ -452,7 +452,7 @@ export const HOST = Object.freeze({
 /** @typedef {{  }} Page_actionDefaults */
 /** @typedef {{ id?: string|null, selection?: string|null, folder?: string|null, port?: number|null, image?: string|null }} Page_actionRun */
 /** @typedef {{ id?: string, on?: boolean }} Page_agentAllowEverything */
-/** @typedef {{ id?: string, agent?: string, session?: string|null, state?: string }} Page_agentReported */
+/** @typedef {{ id?: string, agent?: string, session?: string|null, state?: string, replaced?: boolean }} Page_agentReported */
 /** @typedef {{ path?: string|null, before?: number }} Page_agentTaskOutputEarlier */
 /** @typedef {{ path?: string|null }} Page_agentTaskOutputLatest */
 /** @typedef {{ paths?: Array<string>|null }} Page_agentTaskOutputWatch */

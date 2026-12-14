@@ -78,9 +78,10 @@ internal static partial class FromPage
 
     /// <summary>
     /// An agent that reports without hooks (OpenCode) changed state in a terminal (AgentStates), in its session when
-    /// known: heard as a hook's event is, for a team member's turns and its token use.
+    /// known: heard as a hook's event is, for a team member's turns and its token use. Replaced: its own /new moved it on
+    /// from the session it was in.
     /// </summary>
-    internal sealed record AgentReported(string Id, string Agent, string? Session, string State) : IPageMessage
+    internal sealed record AgentReported(string Id, string Agent, string? Session, string State, bool Replaced) : IPageMessage
     {
         public static string Type => "agent:reported";
     }
