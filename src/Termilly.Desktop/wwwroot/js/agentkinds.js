@@ -18,6 +18,8 @@ import { MINUTE_MS } from './util.js';
  * @property {boolean} idleEndsTurn whether it says idle when its turn is over, never done
  * @property {boolean} saysExit whether it takes its state back as it exits
  * @property {boolean} recordsSession whether its record of a session is named by the session's id, which resumes it
+ * @property {RegExp | null} untitled the title it gives a session it hasn't named yet; null when its records carry no
+ *   title of its own (then a title is no name for the terminal)
  *
  * @typedef {object} AgentLimitsKind its plan's 5-hour and weekly limits
  * @property {string} command its own command that shows them
@@ -107,7 +109,7 @@ export const AGENTS = Object.freeze({
     // copilot -p runs it out of sight (copilotcli.js); -i starts a session on a prompt (teamagentwords.js).
     unattended: true, takesPrompt: true, allowsAll: true,
     // Its GitHub theme's, on a dark background and on a light one.
-    setsColors: true, fills: [0x141b22, 0xe8e9eb], interrupt: INTERRUPT.ctrlC, status: { idleEndsTurn: false, saysExit: false, recordsSession: false },
+    setsColors: true, fills: [0x141b22, 0xe8e9eb], interrupt: INTERRUPT.ctrlC, status: { idleEndsTurn: false, saysExit: false, recordsSession: false, untitled: null },
   },
   [AGENT_KIND.openCode]: {
     ...BASICS, name: AGENT_KIND.openCodeName, short: AGENT_KIND.openCodeName, icon: PROFILE_ICON.openCode, program: AGENT_KIND.openCode,
@@ -115,7 +117,8 @@ export const AGENTS = Object.freeze({
     resume: session => `opencode --session ${session}`, exit: '/exit',
     // opencode run runs it out of sight (opencodecli.js); --prompt starts a session on a prompt (teamagentwords.js).
     unattended: true, takesPrompt: true,
-    interrupt: INTERRUPT.escTwice, status: { idleEndsTurn: true, saysExit: true, recordsSession: true },
+    // It names its sessions itself: the terminal takes that name (taskname.js), as it would Termilly's.
+    interrupt: INTERRUPT.escTwice, status: { idleEndsTurn: true, saysExit: true, recordsSession: true, untitled: /^(New|Child|Untitled) session\b/ },
   },
 });
 

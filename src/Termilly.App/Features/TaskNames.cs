@@ -93,6 +93,13 @@ internal sealed class AgentTaskNamer(IProcessRunner runner, IInstalledAgents ins
         ["exec", "--skip-git-repo-check", "--sandbox", "read-only", "--ephemeral", "-c", "model_reasoning_effort=low",
          "-c", "notify=[]", "-c", "mcp_servers={}", "-"];
 
+    /// <summary>
+    /// Copilot reads the question as its input (no -p) and prints only its answer (-s); it can't change files or run a
+    /// command, asks nobody, and reads no MCP server or instructions file of the folder's.
+    /// </summary>
+    internal static readonly IReadOnlyList<string> CopilotArgs =
+        ["-s", "--no-ask-user", "--deny-tool=write", "--deny-tool=shell", "--disable-builtin-mcps", "--no-custom-instructions"];
+
     /// <summary>`codex login status`, and what it says (on stderr) when Codex is signed in with a ChatGPT plan.</summary>
     internal static readonly IReadOnlyList<string> CodexLoginStatus = ["login", "status"];
     internal const string CodexOnPlan = "ChatGPT";
@@ -109,7 +116,11 @@ internal sealed class AgentTaskNamer(IProcessRunner runner, IInstalledAgents ins
     {
         [AgentKinds.Claude] = new(ClaudeArgs, ClaudeOnPlanAsync),
         [AgentKinds.Codex] = new(CodexArgs, CodexOnPlanAsync),
+        [AgentKinds.Copilot] = new(CopilotArgs, OnCopilotPlan),
     };
+
+    /// <summary>Copilot is only ever signed in to a plan: no prompt of its is billed by itself.</summary>
+    private static Task<bool> OnCopilotPlan(string copilot) => Task.FromResult(true);
 
     public async Task<string?> NameAsync(string agent, TaskTopic topic)
     {

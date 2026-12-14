@@ -128,6 +128,19 @@ export function taskNameReport(tab, m) {
  */
 const agentName = agent => agentKind(agent).name;
 
+/**
+ * An agent that names its sessions itself (OpenCode) gave the terminal's session a name: it's the terminal's, as
+ * Termilly's would be, unless the user named the terminal or turned naming off. Nothing is asked.
+ * @param {Tab} tab
+ * @param {string} title
+ */
+export function agentNamedTask(tab, title) {
+  const session = sessionOf(tab);
+  const name = shortName(title);
+  if (!session || !name || !namedByTask(tab) || taskOf(tab, session)?.name === name) return;
+  setTaskName(tab, { session, name });
+}
+
 // The agent's name for the topic replaces the one before, unless a newer prompt was sent since or someone named it.
 onHost(HOST.tasknameNamed, m => {
   const tab = state.tabs.get(m.id);

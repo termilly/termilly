@@ -29,6 +29,7 @@ const DIRECTION = /[؜‎‏‪-‮⁦-⁩]/g;
  * @property {string | null} id which of the program's records it is; null for the program itself
  * @property {string | null} app the program: opencode
  * @property {string | null} message what it's doing or waiting for
+ * @property {string | null} title what it calls the session (OpenCode's own name for it)
  */
 
 /** @param {string} id */
@@ -60,5 +61,5 @@ export function readProgramStatus(data) {
   const message = textOf(values.get(KEY.message) ?? '', LIMIT.message);
   const title = textOf(values.get(KEY.title) ?? '', LIMIT.title);
   if (!STATES.has(state) || (id !== null && !isId(id)) || message === null || title === null) return null;
-  return { state, id, app: NAME.test(app) ? app : null, message: message || null };
+  return { state, id, app: NAME.test(app) ? app : null, message: message || null, title: title || null };
 }

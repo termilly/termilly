@@ -92,8 +92,21 @@ public class TaskNamesTests
         Assert.Null(await NewNamer(runner).NameAsync(AgentKinds.Claude, First));
     }
 
+    /// <summary>Copilot reads the question as its input, prints only its answer, and can change and run nothing.</summary>
+    [Fact]
+    public async Task Copilot_is_asked_quietly_reading_only()
+    {
+        var runner = new AgentRunner(Subscribed, "Login Fix");
+        Assert.Equal("Login Fix", await NewNamer(runner).NameAsync(AgentKinds.Copilot, First));
+        var asked = Assert.Single(runner.Asked).Arguments;
+        Assert.Equal(AgentTaskNamer.CopilotArgs, asked);
+        Assert.Contains("--deny-tool=write", asked);
+        Assert.Contains("--deny-tool=shell", asked);
+    }
+
+    /// <summary>OpenCode names its sessions itself: the page takes its name (js/taskname.js), nothing is asked.</summary>
     [Theory]
-    [InlineData(AgentKinds.Copilot)]
+    [InlineData(AgentKinds.OpenCode)]
     [InlineData("")]
     public async Task Other_agents_send_the_prompt_nowhere(string agent)
     {

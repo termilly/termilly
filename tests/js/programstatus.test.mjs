@@ -31,7 +31,7 @@ const states = (tab, reports) => reports.map(r => { programReported(tab, r); ret
 
 test('a report is read by its keys, in any order, with unknown and malformed ones left out', () => {
   assert.deepEqual(readProgramStatus(`app=opencode:new=1:state=blocked:kind=question:Bad=2:nothing:${TITLE}:msg=${base64('Größe?').replace(/=+$/, '')}`),
-    { state: 'blocked', id: null, app: 'opencode', message: 'Größe?' });
+    { state: 'blocked', id: null, app: 'opencode', message: 'Größe?', title: 'Fix the login page' });
   assert.equal(readProgramStatus('state=idle:state=working')?.state, 'working', 'the last one wins');
   assert.equal(readProgramStatus('state=working:id=build/test')?.id, 'build/test');
   assert.equal(readProgramStatus('state=working:app=a b')?.app, null);

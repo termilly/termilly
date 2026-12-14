@@ -4,6 +4,7 @@
 
 import { AGENT_SOURCE, AGENT_STATE } from './constants.js';
 import { AGENTS, agentOfProgram, SESSION_ID } from './agentkinds.js';
+import { agentNamedTask } from './taskname.js';
 import { recordReport } from './agentturns.js';
 import { askedSince } from './inboxanswered.js';
 import { PROGRAM_STATE, readProgramStatus } from './programstatus.js';
@@ -84,10 +85,14 @@ export function programReported(tab, data) {
 function sessionRecorded(tab, status) {
   const agent = tab.agent;
   const id = status.id ?? '';
-  if (!agent || !speaksForItself(tab) || !status.app || agent.kind !== status.app || !AGENTS[status.app]?.status?.recordsSession) return;
-  if (status.state === PROGRAM_STATE.clear || agent.session === id || !SESSION_ID.test(id)) return;
-  tab.agent = { ...agent, session: id, hadTurn: true };
-  agentChanged(tab);
+  const kind = status.app ? AGENTS[status.app]?.status : null;
+  if (!agent || !speaksForItself(tab) || !kind?.recordsSession || agent.kind !== status.app) return;
+  if (status.state === PROGRAM_STATE.clear || !SESSION_ID.test(id)) return;
+  if (agent.session !== id) {
+    tab.agent = { ...agent, session: id, hadTurn: true };
+    agentChanged(tab);
+  }
+  if (status.title && kind.untitled && !kind.untitled.test(status.title)) agentNamedTask(tab, status.title);
 }
 
 /**
