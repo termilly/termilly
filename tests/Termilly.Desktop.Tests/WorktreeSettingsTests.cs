@@ -23,8 +23,36 @@ public class WorktreeSettingsTests
     public void AMergeLeavesTheWorktreeUntilSettingsSayOtherwise()
     {
         var settings = new AgentSettings().Normalize();
-        Assert.False(settings.MergeRemovesWorktree);
-        Assert.True(settings.MergeDeletesBranch);
+        Assert.Equal(SettingValues.AfterMerge.Keep, settings.AfterMerge);
+        Assert.Equal(SettingValues.MergeKind.Merge, settings.MergeKind);
+        Assert.Equal(SettingValues.FinishSuggest.Last, settings.FinishSuggest);
+        Assert.False(settings.DraftPullRequests);
         Assert.Equal(SettingValues.AgentWorktreeLimit.Default, settings.WorktreeLimit);
+    }
+
+    /// <summary>The two switches there were before become the one choice, as they were set.</summary>
+    [Theory]
+    [InlineData(false, true, SettingValues.AfterMerge.Keep)]
+    [InlineData(true, false, SettingValues.AfterMerge.Remove)]
+    [InlineData(true, true, SettingValues.AfterMerge.RemoveBranch)]
+    public void TheOldSwitchesBecomeWhatAMergeLeaves(bool removes, bool deletes, string after)
+    {
+        var settings = new AgentSettings { MergeRemovesWorktree = removes, MergeDeletesBranch = deletes }.Normalize();
+        Assert.Equal(after, settings.AfterMerge);
+        Assert.Equal(after, (settings with { MergeRemovesWorktree = false }).Normalize().AfterMerge);
+    }
+
+    [Fact]
+    public void FinishChoicesAreOnesTheCardHas()
+    {
+        var settings = new AgentSettings
+        {
+            MergeKind = "octopus", AfterMerge = "burn", FinishSuggest = "push",
+            FinishLast = new Dictionary<string, string> { ["/r/a"] = SettingValues.FinishRoute.Review, ["/r/b"] = "nowhere", [""] = SettingValues.FinishRoute.Merge },
+        }.Normalize();
+        Assert.Equal(SettingValues.MergeKind.Merge, settings.MergeKind);
+        Assert.Equal(SettingValues.AfterMerge.Keep, settings.AfterMerge);
+        Assert.Equal(SettingValues.FinishSuggest.Last, settings.FinishSuggest);
+        Assert.Equal(new Dictionary<string, string> { ["/r/a"] = SettingValues.FinishRoute.Review }, settings.FinishLast);
     }
 }

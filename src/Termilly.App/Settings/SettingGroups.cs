@@ -560,10 +560,21 @@ internal sealed record AgentSettings
     public string? BranchNames { get; init; }
     /// <summary>How many worktrees agents may work in at once; 0: no limit.</summary>
     public int WorktreeLimit { get; init; } = SettingValues.AgentWorktreeLimit.Default;
-    /// <summary>After the done card merged a branch, its worktree is removed (its terminals close).</summary>
-    public bool MergeRemovesWorktree { get; init; }
-    /// <summary>With the worktree, a merged branch goes too.</summary>
-    public bool MergeDeletesBranch { get; init; } = true;
+    /// <summary>The switches there were before <see cref="AfterMerge"/>: read once into it, then not written again.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public bool? MergeRemovesWorktree { get; init; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public bool? MergeDeletesBranch { get; init; }
+    /// <summary>What a merge from the done card leaves (SettingValues.AfterMerge); null in a file from before it.</summary>
+    public string? AfterMerge { get; init; }
+    /// <summary>How the done card merges a branch (SettingValues.MergeKind).</summary>
+    public string MergeKind { get; init; } = SettingValues.MergeKind.Default;
+    /// <summary>Which way the done card picks first (SettingValues.FinishSuggest).</summary>
+    public string FinishSuggest { get; init; } = SettingValues.FinishSuggest.Default;
+    /// <summary>The way last picked on a done card, by repository folder (js/worktreesetuprules.js repoKey).</summary>
+    public IReadOnlyDictionary<string, string>? FinishLast { get; init; }
+    /// <summary>Pull requests opened from the done card start as drafts.</summary>
+    public bool DraftPullRequests { get; init; }
     /// <summary>The permission dialog shows a command as written, or as steps (js/compactpreview.js).</summary>
     public string AskView { get; init; } = SettingValues.AskView.Default;
 
@@ -588,6 +599,10 @@ internal sealed record AgentSettings
     /// Whether the Custom view is as it starts. Messages had no steps, so the Custom view that takes its place starts
     /// without them, but not once the user has picked its lines.
     /// </summary>
+    /// <summary>What the switches there were before said a merge leaves (the branch went with the worktree unless turned off).</summary>
+    private string OldAfterMerge => MergeRemovesWorktree != true ? SettingValues.AfterMerge.Keep
+        : MergeDeletesBranch == false ? SettingValues.AfterMerge.Remove : SettingValues.AfterMerge.RemoveBranch;
+
     private bool CustomIsUnset => CustomView is null || (CustomView.Agents is null or { Count: 0 } && (CustomView.All ?? new()) == new ViewPicks());
 
     public AgentSettings Normalize() => this with
@@ -604,6 +619,14 @@ internal sealed record AgentSettings
         TaskView = SettingChecks.OneOf(TaskView, SettingValues.TaskView.All, SettingValues.TaskView.Default),
         BranchNames = SettingChecks.Trimmed(BranchNames) is { Length: > 0 and <= MaxBranchNames } names && names.Contains(SettingValues.AgentBranchNames.Task, StringComparison.Ordinal) ? names : null,
         WorktreeLimit = SettingChecks.OneOf(WorktreeLimit, SettingValues.AgentWorktreeLimit.All, SettingValues.AgentWorktreeLimit.Default),
+        AfterMerge = SettingChecks.OneOf(AfterMerge ?? OldAfterMerge, SettingValues.AfterMerge.All, SettingValues.AfterMerge.Default),
+        MergeRemovesWorktree = null,
+        MergeDeletesBranch = null,
+        MergeKind = SettingChecks.OneOf(MergeKind, SettingValues.MergeKind.All, SettingValues.MergeKind.Default),
+        FinishSuggest = SettingChecks.OneOf(FinishSuggest, SettingValues.FinishSuggest.All, SettingValues.FinishSuggest.Default),
+        FinishLast = (FinishLast ?? new Dictionary<string, string>())
+            .Where(c => c.Key.Length is > 0 and <= MaxSetupText && SettingValues.FinishRoute.All.Contains(c.Value))
+            .Take(MaxSetupCommands).ToDictionary(c => c.Key, c => c.Value),
         SetupCommands = (SetupCommands ?? new Dictionary<string, string>())
             .Where(c => c.Key.Length is > 0 and <= MaxSetupText && !string.IsNullOrWhiteSpace(c.Value) && c.Value.Length <= MaxSetupText)
             .Take(MaxSetupCommands).ToDictionary(c => c.Key, c => c.Value.Trim()),

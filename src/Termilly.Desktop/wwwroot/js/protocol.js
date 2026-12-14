@@ -690,14 +690,14 @@ export const HOST = Object.freeze({
 /** @typedef {{ requestId?: string|null }} Page_windowCapture */
 /** @typedef {{ image?: string|null, x?: number, y?: number, width?: number, height?: number }} Page_windowDragPicture */
 /** @typedef {{ requestId?: string|null, folder?: string|null, branch?: string|null, base?: string|null }} Page_worktreeCreate */
-/** @typedef {{ requestId?: string|null, repo?: string|null, branch?: string|null, into?: string|null }} Page_worktreeMerge */
-/** @typedef {{ requestId?: string|null, repo?: string|null, path?: string|null, branch?: string|null, deleteBranch?: boolean, force?: boolean }} Page_worktreeRemove */
+/** @typedef {{ requestId?: string|null, repo?: string|null, path?: string|null, branch?: string|null, into?: string|null, kind?: string|null, message?: string|null }} Page_worktreeMerge */
+/** @typedef {{ requestId?: string|null, repo?: string|null, path?: string|null, branch?: string|null, deleteBranch?: boolean, force?: boolean, branchMerged?: boolean }} Page_worktreeRemove */
 /** @typedef {{ requestId?: string|null, repo?: string|null, branch?: string|null, to?: string|null }} Page_worktreeRename */
 /** @typedef {{ requestId?: string|null, path?: string|null, command?: string|null }} Page_worktreeSetup */
 /** @typedef {{ path?: string|null }} Page_worktreeSetupStop */
 /** @typedef {{ requestId?: string|null, repo?: string|null, path?: string|null, branch?: string|null, into?: string|null }} Page_worktreeStatus */
-/** @typedef {{ requestId?: string|null, repo?: string|null, commit?: string|null, into?: string|null }} Page_worktreeUndoMerge */
-/** @typedef {{ requestId?: string|null, repo?: string|null, path?: string|null, branch?: string|null, into?: string|null }} Page_worktreeWork */
+/** @typedef {{ requestId?: string|null, repo?: string|null, commit?: string|null, into?: string|null, before?: string|null }} Page_worktreeUndoMerge */
+/** @typedef {{ requestId?: string|null, repo?: string|null, path?: string|null, branch?: string|null, into?: string|null, since?: string|null }} Page_worktreeWork */
 
 /** @typedef {{ actions: Array<any> }} Host_actionDefaults */
 /** @typedef {{ name: string, message: string }} Host_actionFailed */
@@ -894,7 +894,7 @@ export const HOST = Object.freeze({
 /** @typedef {{ requestId: string|null, status: any, ok: boolean }} Host_worktreeReply_1 */
 /** @typedef {{ requestId: string|null, ok: boolean }} Host_worktreeReply_2 */
 /** @typedef {{ requestId: string|null, work: any, ok: boolean }} Host_worktreeReply_3 */
-/** @typedef {{ requestId: string|null, commit: string, base: string, commits: number, ok: boolean }} Host_worktreeReply_4 */
+/** @typedef {{ requestId: string|null, commit: string, base: string, commits: number, before: string, place: string, head: string, ok: boolean }} Host_worktreeReply_4 */
 /** @typedef {{ requestId: string|null, exitCode: number, output: string, stopped: boolean, ok: boolean }} Host_worktreeReply_5 */
 /** @typedef {{ requestId: string|null, message: string, ok: boolean }} Host_worktreeReply_6 */
 /** @typedef {{ requestId: string|null, name: string, ok: boolean }} Host_worktreeReply_7 */

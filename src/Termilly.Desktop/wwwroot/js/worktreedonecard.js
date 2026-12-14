@@ -1,0 +1,144 @@
+// @ts-check
+// How the done card of an agent's worktree looks (research/mockups/worktrees-finish, B): what the branch holds, the
+// files (folded, or all by folder with a filter), where the work goes as a list of ways, and one button. Markup only:
+// worktreedone.js keeps the state and does what the buttons say.
+
+import { escapeHtml, ICONS } from './ui.js';
+import { thousands } from './util.js';
+import { CHEVRON_DOWN } from './popups.js';
+import { DONE, summary, stateWord, labelOf, DO } from './worktreedonerules.js';
+import { ROUTE, KIND_WORD, rowOf, buttonOf, foldFiles, filesByFolder } from './worktreeroutes.js';
+
+/** @typedef {import('./worktreedonerules.js').Work} Work */
+/** @typedef {import('./worktreeroutes.js').WorkFile} WorkFile */
+
+/** What the card's controls say they do (worktreedone.js reads these). */
+export const CARD = Object.freeze({
+  /** A button of the card: its action (DO or a route's button). */
+  action: 'data-done',
+  /** A way picked in the list. */
+  route: 'data-done-route',
+  /** A field that opens a menu: which one. */
+  pick: 'data-done-pick',
+  /** A folder of Show all's list that folds. */
+  folder: 'data-done-folder',
+  /** The filter of Show all's list. */
+  filter: 'data-done-filter',
+  /** Show all's list, drawn again as the filter changes. */
+  list: 'cv-done-list',
+});
+
+/** The card's own buttons, beside the ways'. */
+export const CARD_DO = Object.freeze({ go: 'go', allFiles: 'all-files', fewerFiles: 'fewer-files' });
+/** The fields that open a menu. */
+export const PICK = Object.freeze({ into: 'into', kind: 'kind' });
+
+
+/**
+ * What the card is drawn from. route: the way picked; allFiles: Show all is open, with its filter and the folders
+ * folded; into, kind: the merge's target and kind.
+ * @typedef {{ state: string, work: Work, branch: string, agent: string, acting: boolean, warn: string,
+ *   routes: string[], route: string, allFiles: boolean, filter: string, folded: Set<string>, into: string, kind: string }} CardView
+ */
+
+/**
+ * The card's first line: the mark, who, what, and how it stands.
+ * @param {string} icon
+ * @param {string} who
+ * @param {string} job
+ * @param {string} says
+ */
+export const topHtml = (icon, who, job, says) => `<div class="cv-done-top">${icon}<span class="cv-done-who">${escapeHtml(who)}</span><span class="cv-done-job">${escapeHtml(job)}</span>`
+  + `<span class="cv-done-state">${escapeHtml(says)}</span></div>`;
+
+/** @param {WorkFile} f @param {string} [name] */
+const fileRow = (f, name = f.path) => `<span class="cv-done-file" title="${escapeHtml(f.path)}">${escapeHtml(name)}</span>`
+  + `<span class="cv-done-lines">${f.added ? `<span class="cv-done-add">+${f.added}</span>` : ''}${f.removed ? ` <span class="cv-done-del">-${f.removed}</span>` : ''}</span>`;
+
+
+/**
+ * The files folded: up to six, then the rest counted with the totals, and Show all.
+ * @param {WorkFile[]} files
+ */
+function foldedHtml(files) {
+  const { shown, more, added, removed } = foldFiles(files);
+  const rest = more ? `<div class="cv-done-more"><span>and ${more} more file${more === 1 ? '' : 's'}</span>`
+    + `<span class="cv-done-lines"><span class="cv-done-add">+${thousands(added)}</span>${removed ? ` <span class="cv-done-del">-${thousands(removed)}</span>` : ''} in all</span>`
+    + `<button class="link-btn" ${CARD.action}="${CARD_DO.allFiles}">Show all</button></div>` : '';
+  return `<div class="cv-done-files">${shown.map(f => fileRow(f)).join('')}</div>${rest}`;
+}
+
+/**
+ * Show all's list: by folder, a folder folds; only the files whose path has the filter.
+ * @param {WorkFile[]} files
+ * @param {string} filter
+ * @param {Set<string>} folded
+ */
+export function allFilesListHtml(files, filter, folded) {
+  const groups = filesByFolder(files, filter);
+  if (!groups.length) return '<div class="cv-done-none">No file matches.</div>';
+  return groups.map(g => {
+    const open = !folded.has(g.folder);
+    const head = g.folder ? `<button class="cv-done-folder${open ? ' open' : ''}" ${CARD.folder}="${escapeHtml(g.folder)}">${CHEVRON_DOWN}`
+      + `<span class="cv-done-file">${escapeHtml(g.folder)}</span><span class="cv-done-count">${g.files.length} file${g.files.length === 1 ? '' : 's'}</span></button>` : '';
+    return `${head}${open ? `<div class="cv-done-files${g.folder ? ' in' : ''}">${g.files.map(f => fileRow(f, f.name)).join('')}</div>` : ''}`;
+  }).join('');
+}
+
+/**
+ * Show all: the filter and Show fewer, then the list, which scrolls inside the card.
+ * @param {CardView} v
+ */
+const allHtml = v => `<div class="cv-done-filterbar"><input class="field small" ${CARD.filter} value="${escapeHtml(v.filter)}" placeholder="Filter files" spellcheck="false" aria-label="Filter files">`
+  + `<button class="link-btn" ${CARD.action}="${CARD_DO.fewerFiles}">Show fewer</button></div>`
+  + `<div class="${CARD.list}">${allFilesListHtml(v.work.files, v.filter, v.folded)}</div>`;
+
+/**
+ * A field that opens a menu, in the app's dropdown look.
+ * @param {string} pick
+ * @param {string} text
+ * @param {boolean} off
+ */
+const fieldHtml = (pick, text, off) => `<button type="button" class="field dropdown small" ${CARD.pick}="${pick}"${off ? ' disabled' : ''}>`
+  + `<span class="dropdown-label">${escapeHtml(text)}</span><span class="dropdown-chevron">${CHEVRON_DOWN}</span></button>`;
+
+/**
+ * A way in the list: its mark, what it is and means, and its own fields when it has them.
+ * @param {CardView} v
+ * @param {string} route
+ */
+function routeHtml(v, route) {
+  const picked = route === v.route;
+  const row = rowOf(route, v.into);
+  const into = route === ROUTE.merge ? ` ${fieldHtml(PICK.into, v.into, v.acting)}` : '';
+  const options = route === ROUTE.merge ? `<span class="cv-route-opt">${fieldHtml(PICK.kind, KIND_WORD[v.kind] ?? v.kind, v.acting)}</span>` : '';
+  return `<label class="cv-route${picked ? ' on' : ''}"><input type="radio" name="cv-route" ${CARD.route}="${route}"${picked ? ' checked' : ''}${v.acting ? ' disabled' : ''}>`
+    + `<span class="cv-route-text"><span class="cv-route-title">${escapeHtml(row.title)}${into}</span><span class="cv-route-small">${escapeHtml(row.small)}</span></span>${options}</label>`;
+}
+
+/**
+ * The card's buttons: See the changes and Discard on the left, the picked way's on the right; asking the agent to
+ * commit first when files aren't committed.
+ * @param {CardView} v
+ */
+function buttonsHtml(v) {
+  const off = v.acting ? ' disabled' : '';
+  const button = (/** @type {string} */ action, /** @type {string} */ text, primary = false) =>
+    `<button class="btn small${primary ? ' primary' : ''}" ${CARD.action}="${action}"${off}>${escapeHtml(text)}</button>`;
+  const at = { state: v.state, base: v.into, agent: v.agent };
+  const commit = v.state === DONE.uncommitted ? button(DO.commit, labelOf(DO.commit, at)) : '';
+  const go = v.routes.length ? button(CARD_DO.go, buttonOf(v.route, at), true) : '';
+  return `<div class="cv-done-acts">${button(DO.see, labelOf(DO.see, at))}${button(DO.discard, 'Discard')}<span class="cv-done-gap"></span>${commit}${go}</div>`;
+}
+
+/**
+ * The card while it asks where the work goes.
+ * @param {CardView} v
+ */
+export function askingHtml(v) {
+  const top = topHtml(ICONS.git, v.branch, summary(v.work), stateWord(v.state));
+  const files = !v.work.files.length ? '' : v.allFiles ? allHtml(v) : foldedHtml(v.work.files);
+  const warn = v.warn ? `<div class="cv-done-warn">${escapeHtml(v.warn)}</div>` : '';
+  const routes = v.routes.length ? `<div class="cv-done-ask">Where does the work go?</div><div class="cv-routes">${v.routes.map(r => routeHtml(v, r)).join('')}</div>` : '';
+  return `<div class="cv-done ${v.state}">${top}${files}${warn}${routes}${buttonsHtml(v)}</div>`;
+}

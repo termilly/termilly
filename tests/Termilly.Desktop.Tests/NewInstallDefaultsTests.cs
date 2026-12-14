@@ -57,8 +57,8 @@ public sealed class NewInstallDefaultsTests : IDisposable
         Assert.Equal((SettingValues.AgentView.Custom, ViewPicks.WithoutSteps), (agents.OpenIn, agents.CustomView.All));
         Assert.Equal((NewInstallDefaults.AgentFont, null), (agents.Font, agents.FontSize));
         Assert.Equal(
-            (SettingValues.AgentLine.Off, SettingValues.CostDisplay.Off, true, SettingValues.AskView.Steps, SettingValues.AgentWorking.Dot),
-            (agents.Line, agents.CostDisplay, agents.MergeRemovesWorktree, agents.AskView, agents.Working));
+            (SettingValues.AgentLine.Off, SettingValues.CostDisplay.Off, SettingValues.AfterMerge.RemoveBranch, SettingValues.AskView.Steps, SettingValues.AgentWorking.Dot),
+            (agents.Line, agents.CostDisplay, agents.AfterMerge, agents.AskView, agents.Working));
     }
 
     [Fact]

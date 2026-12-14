@@ -10,6 +10,7 @@ public sealed class WorktreeWorkTests : IDisposable
 {
     private readonly string _root = Path.Combine(Path.GetTempPath(), "termilly-work-" + Guid.NewGuid().ToString("N"));
     private readonly WorktreeWork _work = new(TestServices.Git);
+    private readonly WorktreeMerger _merger = new(TestServices.Git);
     private const string Branch = "agent/fix";
 
     private string Repo => Path.Combine(_root, "repo");
@@ -65,6 +66,25 @@ public sealed class WorktreeWorkTests : IDisposable
         Assert.Empty(info.Conflicts!);
     }
 
+    /// <summary>
+    /// Whether a remote has the base (pushing the branch would publish only the agent's commits), and how many commits
+    /// the base has that the branch doesn't (the card's Update the branch).
+    /// </summary>
+    [Fact]
+    public void TheBaseSaysWhetherARemoteHasItAndHowFarItMovedOn()
+    {
+        var info = _work.Info(Repo, Tree, Branch);
+        Assert.Equal((false, 0), (info.BaseOnRemote, info.Behind));
+        Commit(Repo, "b.txt", "new\n", "on main");
+        Commit(Repo, "c.txt", "new\n", "on main again");
+        Git(Repo, "update-ref", "refs/remotes/origin/main", "main");
+        info = _work.Info(Repo, Tree, Branch);
+        Assert.Equal((true, 2), (info.BaseOnRemote, info.Behind));
+        Git(Repo, "update-ref", "refs/remotes/origin/other", "main");
+        Git(Repo, "update-ref", "-d", "refs/remotes/origin/main");
+        Assert.False(_work.Info(Repo, Tree, Branch).BaseOnRemote);
+    }
+
     [Fact]
     public void AChangeToTheSameLinesOnBothSidesWouldConflict()
     {
@@ -77,11 +97,11 @@ public sealed class WorktreeWorkTests : IDisposable
     public void MergingBringsTheBranchIntoTheRepositorysBranchAndUndoTakesItOut()
     {
         Commit(Tree, "b.txt", "new\n", "another");
-        var merged = _work.Merge(Repo, Branch, "main");
+        var merged = Merge("main");
         Assert.Equal(("main", 1), (merged.Base, merged.Commits));
         Assert.True(File.Exists(Path.Combine(Repo, "b.txt")));
         Assert.Equal(merged.Commit, Git(Repo, "rev-parse", "HEAD"));
-        _work.UndoMerge(Repo, merged.Commit, "main");
+        Undo(merged);
         Assert.False(File.Exists(Path.Combine(Repo, "b.txt")));
         Assert.Equal("first", Git(Repo, "log", "-1", "--format=%s"));
     }
@@ -92,7 +112,7 @@ public sealed class WorktreeWorkTests : IDisposable
         Commit(Tree, "a.txt", "one\nTWO here\n", "there");
         Commit(Repo, "a.txt", "one\nTWO main\n", "here");
         var before = Git(Repo, "rev-parse", "HEAD");
-        Assert.Contains("conflict", Assert.Throws<IOException>(() => _work.Merge(Repo, Branch, "main")).Message, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("conflict", Assert.Throws<IOException>(() => Merge("main")).Message, StringComparison.OrdinalIgnoreCase);
         Assert.Equal(before, Git(Repo, "rev-parse", "HEAD"));
         Assert.Equal("", Git(Repo, "status", "--porcelain"));
     }
@@ -101,19 +121,110 @@ public sealed class WorktreeWorkTests : IDisposable
     public void UndoIsRefusedOnceSomethingCameAfterTheMerge()
     {
         Commit(Tree, "b.txt", "new\n", "another");
-        var merged = _work.Merge(Repo, Branch, "main");
+        var merged = Merge("main");
         Commit(Repo, "d.txt", "later\n", "later");
-        Assert.Throws<IOException>(() => _work.UndoMerge(Repo, merged.Commit, "main"));
+        Assert.Throws<IOException>(() => Undo(merged));
         Assert.True(File.Exists(Path.Combine(Repo, "b.txt")));
     }
 
+    private MergedWork Merge(string into, string kind = SettingValues.MergeKind.Merge, string? message = null) =>
+        _merger.Merge(Repo, Tree, Branch, into, kind, message);
+
+    private void Undo(MergedWork merged) => _merger.Undo(Repo, merged.Commit, merged.Base, merged.Before);
+
+    /// <summary>Into a branch the folder isn't on: done in a worktree made for it, and the folder isn't touched.</summary>
     [Fact]
-    public void AMergeIsRefusedWhenTheRepositoryIsOnAnotherBranchThanTheCardSaid()
+    public void AMergeIntoABranchCheckedOutNowhereLeavesTheFolderAlone()
     {
         Commit(Tree, "b.txt", "new\n", "another");
         Git(Repo, "switch", "-q", "-c", "release");
-        Assert.Contains("release", Assert.Throws<IOException>(() => _work.Merge(Repo, Branch, "main")).Message);
+        var merged = Merge("main");
+        Assert.Equal(MergePlaces.Aside, merged.Place);
         Assert.False(File.Exists(Path.Combine(Repo, "b.txt")));
+        Assert.Equal("release", Git(Repo, "branch", "--show-current"));
+        Assert.Equal(merged.Commit, Git(Repo, "rev-parse", "main"));
+        Assert.Equal(2, Git(Repo, "worktree", "list").Split('\n').Length);
+        Undo(merged);
+        Assert.Equal(merged.Before, Git(Repo, "rev-parse", "main"));
+    }
+
+    /// <summary>A squash that conflicts, or one in the way of the user's own changes, leaves the folder as it was, staged changes too.</summary>
+    [Fact]
+    public void ASquashThatCantBeDoneLeavesTheFolderAsItWas()
+    {
+        Commit(Tree, "a.txt", "one\nTWO here\n", "there");
+        Commit(Repo, "a.txt", "one\nTWO main\n", "here");
+        var before = Git(Repo, "rev-parse", "HEAD");
+        Assert.Contains("conflict", Assert.Throws<IOException>(() => Merge("main", SettingValues.MergeKind.Squash)).Message, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal(before, Git(Repo, "rev-parse", "HEAD"));
+        Assert.Equal("", Git(Repo, "status", "--porcelain"));
+        File.WriteAllText(Path.Combine(Repo, "staged.txt"), "mine");
+        Git(Repo, "add", "staged.txt");
+        Assert.Throws<IOException>(() => Merge("main", SettingValues.MergeKind.Squash));
+        Assert.Equal("A  staged.txt", Git(Repo, "status", "--porcelain"));
+        Git(Repo, "reset", "-q");
+        File.Delete(Path.Combine(Repo, "staged.txt"));
+        File.WriteAllText(Path.Combine(Repo, "a.txt"), "edited by me\n");
+        Assert.Throws<IOException>(() => Merge("main", SettingValues.MergeKind.Squash));
+        Assert.Equal("edited by me", File.ReadAllText(Path.Combine(Repo, "a.txt")).TrimEnd());
+    }
+
+    [Fact]
+    public void SquashMakesOneCommitNamedAfterTheTask()
+    {
+        Commit(Tree, "b.txt", "new\n", "one");
+        Commit(Tree, "c.txt", "new\n", "two");
+        var merged = Merge("main", SettingValues.MergeKind.Squash, "Fix the login");
+        Assert.Equal((2, MergePlaces.Here), (merged.Commits, merged.Place));
+        Assert.Equal(Git(Repo, "rev-parse", Branch), merged.Head);
+        Assert.Equal(0, _work.Info(Repo, Tree, Branch, "main", since: merged.Head).Commits);
+        Commit(Tree, "e.txt", "new\n", "three");
+        var next = _work.Info(Repo, Tree, Branch, "main", since: merged.Head);
+        Assert.Equal((1, "e.txt"), (next.Commits, Assert.Single(next.Files).Path));
+        Assert.Equal("Fix the login", Git(Repo, "log", "-1", "--format=%s"));
+        Assert.Equal("1", Git(Repo, "rev-list", "--count", merged.Before + "..main"));
+        Undo(merged);
+        Assert.False(File.Exists(Path.Combine(Repo, "c.txt")));
+    }
+
+    /// <summary>
+    /// A squashed branch isn't merged as git sees it, so the plain delete refuses it; the card knows its work went in,
+    /// and After a merge › Remove it and the branch removes it all the same.
+    /// </summary>
+    [Fact]
+    public void ASquashedBranchGoesWithItsWorktreeWhenTheCardMergedIt()
+    {
+        Commit(Tree, "b.txt", "new\n", "one");
+        Merge("main", SettingValues.MergeKind.Squash, "Fix");
+        var worktrees = new Worktrees(TestServices.Git);
+        Assert.Throws<IOException>(() => worktrees.Remove(Repo, Tree, Branch, deleteBranch: true, force: false));
+        Assert.False(Directory.Exists(Tree), "the worktree went before the branch was refused");
+        worktrees.Remove(Repo, Tree, Branch, deleteBranch: true, force: false, branchMerged: true);
+        Assert.Equal("", Git(Repo, "branch", "--list", Branch));
+    }
+
+    [Fact]
+    public void RebaseMovesTheBranchUpWithNoMergeCommit()
+    {
+        Commit(Tree, "b.txt", "new\n", "mine");
+        Commit(Repo, "d.txt", "new\n", "theirs");
+        Git(Repo, "switch", "-q", "-c", "release");
+        var merged = Merge("main", SettingValues.MergeKind.Rebase);
+        Assert.Equal(MergePlaces.Moved, merged.Place);
+        Assert.Equal(Git(Repo, "rev-parse", Branch), Git(Repo, "rev-parse", "main"));
+        Assert.Equal("mine|theirs", Git(Repo, "log", "-2", "--format=%s", "main").Replace("\r", "").Replace('\n', '|'));
+        Undo(merged);
+        Assert.Equal(merged.Before, Git(Repo, "rev-parse", "main"));
+    }
+
+    [Fact]
+    public void ABranchCheckedOutInAnotherWorktreeOrNoBranchIsRefused()
+    {
+        Commit(Tree, "b.txt", "new\n", "another");
+        Git(Repo, "worktree", "add", "-q", "-b", "other", Path.Combine(_root, "other"));
+        Assert.Contains("checked out", Assert.Throws<IOException>(() => Merge("other")).Message);
+        Assert.Throws<IOException>(() => Merge("nowhere"));
+        Assert.Throws<IOException>(() => Merge(Branch));
     }
 
     [Fact]
@@ -125,7 +236,7 @@ public sealed class WorktreeWorkTests : IDisposable
         Git(Repo, "switch", "-q", "main");
         Commit(Repo, "a.txt", "one\nTWO main\n", "main");
         Assert.Throws<IOException>(() => Git(Repo, "merge", "side"));
-        Assert.Throws<IOException>(() => _work.Merge(Repo, Branch, "main"));
+        Assert.Throws<IOException>(() => Merge("main"));
         Assert.True(Worktrees.InMerge(TestServices.Git, Repo), "the user's own merge is still under way");
     }
 
@@ -138,27 +249,24 @@ public sealed class WorktreeWorkTests : IDisposable
         Git(Tree, "add", "-f", ".env");
         Git(Tree, "commit", "-q", "-m", "track env");
         File.WriteAllText(Path.Combine(Repo, ".env"), "mine");
-        Assert.Throws<IOException>(() => _work.Merge(Repo, Branch, "main"));
+        Assert.Throws<IOException>(() => Merge("main"));
         Assert.Equal("mine", File.ReadAllText(Path.Combine(Repo, ".env")));
     }
 
     [Fact]
-    public void UndoIsRefusedOnAnotherBranchOnceTheMergeWasPushedOrWithStagedChanges()
+    public void UndoIsRefusedOnceTheMergeWasPushedOrWithStagedChanges()
     {
         Commit(Tree, "b.txt", "new\n", "another");
-        var merged = _work.Merge(Repo, Branch, "main");
+        var merged = Merge("main");
         File.WriteAllText(Path.Combine(Repo, "staged.txt"), "staged");
         Git(Repo, "add", "staged.txt");
-        Assert.Contains("staged", Assert.Throws<IOException>(() => _work.UndoMerge(Repo, merged.Commit, "main")).Message);
+        Assert.Contains("staged", Assert.Throws<IOException>(() => Undo(merged)).Message);
         Git(Repo, "rm", "-q", "--cached", "staged.txt");
-        Git(Repo, "switch", "-q", "-c", "other");
-        Assert.Throws<IOException>(() => _work.UndoMerge(Repo, merged.Commit, "main"));
-        Git(Repo, "switch", "-q", "main");
         var origin = Path.Combine(_root, "origin.git");
         Git(_root, "init", "-q", "--bare", origin);
         Git(Repo, "remote", "add", "origin", origin);
         Git(Repo, "push", "-q", "origin", "main");
-        Assert.Contains("pushed", Assert.Throws<IOException>(() => _work.UndoMerge(Repo, merged.Commit, "main")).Message);
+        Assert.Contains("pushed", Assert.Throws<IOException>(() => Undo(merged)).Message);
         Assert.True(File.Exists(Path.Combine(Repo, "b.txt")));
     }
 
@@ -166,9 +274,9 @@ public sealed class WorktreeWorkTests : IDisposable
     public void UndoKeepsWhatIsNotCommittedInTheRepository()
     {
         Commit(Tree, "b.txt", "new\n", "another");
-        var merged = _work.Merge(Repo, Branch, "main");
+        var merged = Merge("main");
         File.WriteAllText(Path.Combine(Repo, "mine.txt"), "mine");
-        _work.UndoMerge(Repo, merged.Commit, "main");
+        Undo(merged);
         Assert.Equal("mine", File.ReadAllText(Path.Combine(Repo, "mine.txt")));
     }
 }

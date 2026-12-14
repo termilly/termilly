@@ -89,7 +89,7 @@ before(async () => {
     const { state, wsById, emit, EVENTS, GROUPS } = await t.import('store.js');
     const { updateSettings } = await t.import('preferences.js');
     updateSettings(GROUPS.uiState, { tourSeen: true });
-    updateSettings('agents', { branchNames: 'alex/{task}', mergeRemovesWorktree: true });
+    updateSettings('agents', { branchNames: 'alex/{task}', afterMerge: 'remove-branch' });
     Object.assign(/** @type {any} */ (wsById(state.activeId)), { cwd: folder, agentsWorkIn: 'worktree' });
     emit(EVENTS.workspaces);
     const { focusedTab } = await t.import('panes.js');
@@ -121,7 +121,7 @@ step('the branch is named as Settings say, and rows name it without its start', 
 step('a merge removes the worktree and its branch: the terminal closes, the work is in the repository', async () => {
   await commit(tree, 'README.md', 'Hello\n', 'Add a readme');
   await turnEnds();
-  await press('Merge into main');
+  await press('Merge');
   await until(() => fs.existsSync(path.join(repo.path, 'README.md')), 'the file in the repository');
   await until(() => !fs.existsSync(tree), 'the worktree gone');
   await app.waitFor('.toast', { text: 'Merged into main. The worktree is removed.' });
@@ -129,7 +129,7 @@ step('a merge removes the worktree and its branch: the terminal closes, the work
   assert.equal(await app.eval(async t => [...(await t.import('store.js')).state.tabs.values()].filter(x => x.worktree).length), 0, 'its terminal closed');
 });
 
-step('Settings has the rows, the branch of a merged worktree only with its worktree', async () => {
+step('Settings has the rows of where the work goes when an agent is done', async () => {
   await app.eval(async t => (await t.import('settings.js')).openSettings('agents'));
   const row = name => app.eval((t, name) => {
     const el = [...globalThis.document.querySelectorAll('.set-row')].find(r => r.textContent.trim().startsWith(name));
@@ -137,8 +137,9 @@ step('Settings has the rows, the branch of a merged worktree only with its workt
   }, name);
   await until(async () => (await row('Branch names'))?.value === 'alex/{task}', 'Branch names, as set');
   assert.ok(await row('Worktrees at once'));
-  assert.equal((await row('After a merge, remove the worktree')).value, 'true');
-  assert.equal((await row('After a merge, delete the branch')).value, 'true');
+  assert.equal((await row('After a merge')).value, 'Remove it and the branch');
+  assert.equal((await row('Merge kind')).value, 'Merge');
+  assert.equal((await row('When an agent is done, suggest')).value, 'Last used');
   await app.eval(() => globalThis.document.querySelector('[data-setting-text="agents.branchNames"]').scrollIntoView({ block: 'center' }));
   await new Promise(r => setTimeout(r, 600));
   await app.screenshot('settings-worktrees');

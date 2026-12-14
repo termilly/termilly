@@ -12,6 +12,7 @@ import { SECTION } from './page.js';
 import { triggerList, triggerActions, triggerClick, triggerChange, triggerInput } from './triggers.js';
 import { shellList, profileActions, profileClick } from './profiles.js';
 import { SETTING_VALUES } from '../constants.js';
+import { thousands } from '../util.js';
 import { targetOf } from '../dom.js';
 
 /** The choices of the settings used here (C#'s SettingValues). */
@@ -57,7 +58,7 @@ const shellRows = () => row('Default shell', 'For new terminals and Ctrl+Shift+T
 const outputRows = () => row('Scrollback', 'Lines each terminal keeps.',
   seg('terminal.scrollback', [['1000', '1,000'], ['5000', '5,000'], ['10000', '10,000'], ['50000', '50,000']]))
   + row('Scrollback out of sight', 'Fewer lines in other workspaces, to save memory.',
-    seg('session.hiddenScrollback', choices(hiddenScrollback.all, lines => (lines ? lines.toLocaleString('en-US') : 'Same'))))
+    seg('session.hiddenScrollback', choices(hiddenScrollback.all, lines => (lines ? thousands(lines) : 'Same'))))
   + row('Inline images', 'Pictures programs print (Sixel, iTerm2). New terminals only.', toggle('terminal.inlineImages'))
   + row('Line times', 'The time each line arrived. New terminals only.', toggle('terminal.lineTimes'), { keywords: 'time timestamp clock line column gutter' })
   + row('Line numbers', 'A number beside each line. New terminals only.', toggle('terminal.lineNumbers'), { keywords: 'line number count column gutter' })

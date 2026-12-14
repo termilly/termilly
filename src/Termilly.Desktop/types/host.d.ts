@@ -331,10 +331,18 @@ interface AgentSettings {
   branchNames: string | null;
   /** How many worktrees agents may work in at once; 0: no limit. */
   worktreeLimit: number;
-  /** After the done card merged a branch, its worktree is removed (its terminals close). */
-  mergeRemovesWorktree: boolean;
-  /** With the worktree, a merged branch goes too. */
-  mergeDeletesBranch: boolean;
+  mergeRemovesWorktree: boolean | null;
+  mergeDeletesBranch: boolean | null;
+  /** What a merge from the done card leaves (SettingValues.AfterMerge); null in a file from before it. */
+  afterMerge: string | null;
+  /** How the done card merges a branch (SettingValues.MergeKind). */
+  mergeKind: string;
+  /** Which way the done card picks first (SettingValues.FinishSuggest). */
+  finishSuggest: string;
+  /** The way last picked on a done card, by repository folder (js/worktreesetuprules.js repoKey). */
+  finishLast: Record<string, string> | null;
+  /** Pull requests opened from the done card start as drafts. */
+  draftPullRequests: boolean;
   /** The permission dialog shows a command as written, or as steps (js/compactpreview.js). */
   askView: string;
   /** The view agents in new terminals open in (js/agentview.js). */

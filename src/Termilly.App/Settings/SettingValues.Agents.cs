@@ -63,6 +63,51 @@ internal static partial class SettingValues
         public static readonly IReadOnlyList<string> All = [Folder, Worktree];
     }
 
+    /// <summary>
+    /// Where the work of an agent in a worktree goes, the done card's ways (js/worktreedonerules.js): merged here, kept
+    /// on for another round, a pull request, the branch pushed, a review first, or set aside for later.
+    /// </summary>
+    public static class FinishRoute
+    {
+        public const string Merge = "merge";
+        public const string Keep = "keep";
+        public const string PullRequest = "pr";
+        public const string Push = "push";
+        public const string Review = "review";
+        public const string Aside = "aside";
+        public static readonly IReadOnlyList<string> All = [Merge, Keep, PullRequest, Push, Review, Aside];
+    }
+
+    /// <summary>Which way the done card picks first: merge here, a pull request, or the one last used in the repository.</summary>
+    public static class FinishSuggest
+    {
+        public const string Merge = FinishRoute.Merge;
+        public const string PullRequest = FinishRoute.PullRequest;
+        public const string Last = "last";
+        public const string Default = Last;
+        public static readonly IReadOnlyList<string> All = [Merge, PullRequest, Last];
+    }
+
+    /// <summary>How the done card merges a branch: a merge commit, squashed into one commit, or rebased on top.</summary>
+    public static class MergeKind
+    {
+        public const string Merge = "merge";
+        public const string Squash = "squash";
+        public const string Rebase = "rebase";
+        public const string Default = Merge;
+        public static readonly IReadOnlyList<string> All = [Merge, Squash, Rebase];
+    }
+
+    /// <summary>What a merge from the done card leaves: the worktree, nothing (its terminal closes), or not even its branch.</summary>
+    public static class AfterMerge
+    {
+        public const string Keep = "keep";
+        public const string Remove = "remove";
+        public const string RemoveBranch = "remove-branch";
+        public const string Default = Keep;
+        public static readonly IReadOnlyList<string> All = [Keep, Remove, RemoveBranch];
+    }
+
     /// <summary>How the branch of an agent's worktree is named: Task is where the first prompt's words go (js/worksinrules.js).</summary>
     public static class AgentBranchNames
     {

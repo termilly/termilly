@@ -230,25 +230,29 @@ internal static partial class FromPage
     }
 
     internal sealed record WorktreeRemove(string? RequestId = null, string? Repo = null, string? Path = null, string? Branch = null,
-        bool DeleteBranch = false, bool Force = false) : IPageMessage
+        bool DeleteBranch = false, bool Force = false, bool BranchMerged = false) : IPageMessage
     {
         public static string Type => "worktree:remove";
     }
 
     /// <summary>What an agent's worktree holds, for its done card (WorktreeWork.cs).</summary>
-    internal sealed record WorktreeWork(string? RequestId = null, string? Repo = null, string? Path = null, string? Branch = null, string? Into = null) : IPageMessage
+    internal sealed record WorktreeWork(string? RequestId = null, string? Repo = null, string? Path = null, string? Branch = null, string? Into = null, string? Since = null) : IPageMessage
     {
         public static string Type => "worktree:work";
     }
 
-    /// <summary>Merges a worktree's branch into the branch the repository's folder is on: Into, the one the card named.</summary>
-    internal sealed record WorktreeMerge(string? RequestId = null, string? Repo = null, string? Branch = null, string? Into = null) : IPageMessage
+    /// <summary>
+    /// Merges a worktree's branch (its folder Path) into the local branch Into, as Kind says (SettingValues.MergeKind);
+    /// Message names a squashed commit.
+    /// </summary>
+    internal sealed record WorktreeMerge(string? RequestId = null, string? Repo = null, string? Path = null, string? Branch = null, string? Into = null,
+        string? Kind = null, string? Message = null) : IPageMessage
     {
         public static string Type => "worktree:merge";
     }
 
-    /// <summary>Takes a merge out again, while nothing came after it.</summary>
-    internal sealed record WorktreeUndoMerge(string? RequestId = null, string? Repo = null, string? Commit = null, string? Into = null) : IPageMessage
+    /// <summary>Takes a merge out again, while nothing came after it: Into goes back to Before (null: the merge commit's first parent).</summary>
+    internal sealed record WorktreeUndoMerge(string? RequestId = null, string? Repo = null, string? Commit = null, string? Into = null, string? Before = null) : IPageMessage
     {
         public static string Type => "worktree:undoMerge";
     }
@@ -400,8 +404,8 @@ internal static partial class ToPage
         public bool Ok { get; } = true;
     }
 
-    /// <summary>A branch merged: the merge's commit, where it went, how many commits it brought.</summary>
-    internal sealed record WorktreeMerged(string? RequestId, string Commit, string Base, int Commits) : IHostMessage
+    /// <summary>A branch merged: where the branch is now and was before, where it went, how many commits it brought, and how (MergePlaces).</summary>
+    internal sealed record WorktreeMerged(string? RequestId, string Commit, string Base, int Commits, string Before, string Place, string Head) : IHostMessage
     {
         public static string Type => "worktree:reply";
 

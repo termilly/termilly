@@ -5,11 +5,16 @@
 /**
  * What a worktree's branch holds (WorktreeWork.cs): against `base`, the branch the repository's folder is on.
  * conflicts: the files a merge would conflict in; null when git can't say. from, head: the commits the branch parted
- * at and stands at.
+ * at and stands at. baseOnRemote: a remote has the base branch; behind: the base's commits the branch doesn't have.
  * @typedef {{ branch: string, base: string, from: string, head: string, commits: number, files: { path: string, added: number, removed: number }[],
- *   uncommitted: number, conflicts: string[] | null, exists: boolean }} Work
+ *   uncommitted: number, conflicts: string[] | null, exists: boolean, baseOnRemote?: boolean, behind?: number }} Work
  */
-/** A merge done from the card: the merge's commit (what Undo takes out), where it went, how many commits it brought. @typedef {{ commit: string, base: string, commits: number }} Merged */
+/**
+ * A merge done from the card: where the branch it went into is now and was before (what Undo puts it back to; none for
+ * a merge from before it was kept), how many commits it brought, how it got there (WorktreeMerger.cs MergePlaces), and
+ * where the agent's branch was then: the next round's commits are counted from there.
+ * @typedef {{ commit: string, base: string, commits: number, before?: string, place?: string, head?: string }} Merged
+ */
 /** The branch's pull request, as GitHub says. @typedef {{ number: number, url: string, state: string }} PullRequest */
 
 /**
