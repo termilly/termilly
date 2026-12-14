@@ -72,7 +72,7 @@ const card = () => app.eval(async t => {
 /** Clicks a button of the card. @param {string} label */
 async function press(label) {
   const button = () => app.eval((t, label) => {
-    const b = [...globalThis.document.querySelectorAll('.pane.focused .cv-done button')].find(x => x.textContent === label);
+    const b = [...globalThis.document.querySelectorAll('.pane.focused .cv-done button:not([data-done-pick])')].find(x => x.textContent === label);
     if (!b || b.disabled) return false;
     b.click();
     return true;
@@ -133,7 +133,7 @@ step('Settings has the rows of where the work goes when an agent is done', async
   await app.eval(async t => (await t.import('settings.js')).openSettings('agents'));
   const row = name => app.eval((t, name) => {
     const el = [...globalThis.document.querySelectorAll('.set-row')].find(r => r.textContent.trim().startsWith(name));
-    return el ? { value: el.querySelector('input')?.value ?? el.querySelector('.switch')?.getAttribute('aria-checked') ?? el.querySelector('.seg .active')?.textContent, greyed: el.classList.contains('needs-off') } : null;
+    return el ? { value: el.querySelector('input')?.value ?? el.querySelector('.switch')?.getAttribute('aria-checked') ?? el.querySelector('.seg .active')?.textContent ?? el.querySelector('.dropdown-label')?.textContent, greyed: el.classList.contains('needs-off') } : null;
   }, name);
   await until(async () => (await row('Branch names'))?.value === 'alex/{task}', 'Branch names, as set');
   assert.ok(await row('Worktrees at once'));
