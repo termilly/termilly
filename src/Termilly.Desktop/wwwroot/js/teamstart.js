@@ -15,7 +15,7 @@ import { SECTION } from './settings/page.js';
 import { savedGoals, loadSavedGoals } from './savedgoals.js';
 import { addMenuItems, ADD_KIND, FILE_CHIP_KIND, fileChipHtml, teamLineHtml } from './teamstartadd.js';
 import { pickMarkdown, readMarkdown, readDropped } from './teamstartfiles.js';
-import { form, issueRoot, beginStart, openStart as openForm, startFormOf, START_SOURCE, draftName } from './teamstartform.js';
+import { form, issueRoot, beginStart, openStart as openForm, startFormOf, START_SOURCE, draftName, discardDraft } from './teamstartform.js';
 import { todoListHtml, issueListHtml, todoRows, taken } from './teamstartlist.js';
 import { start } from './teamstartrun.js';
 import { offerCheck, typeCheck } from './teamstartcheck.js';
@@ -64,7 +64,7 @@ const ALLOW_EVERYTHING_HINT = 'Members run every command without asking. You sti
 const MANAGE_TEAMS = 'Manage teams';
 const manageTeams = () => emit(EVENTS.openSettings, SECTION.teams);
 /** What a click on the start page asks for, by its data-tm-start. */
-const ACT = Object.freeze({ start: 'start', unpick: 'unpick', add: 'add', save: 'save' });
+const ACT = Object.freeze({ start: 'start', unpick: 'unpick', add: 'add', save: 'save', cancel: 'cancel' });
 /** The Add button in the goal's bar. */
 const ADD_BUTTON = '.tm-add-button';
 /** Said in the Saved goal menu until the host has sent the goals. */
@@ -132,7 +132,7 @@ export function drawStart(main, ws) {
     <div class="tm-composer"><div class="tm-goal-chips">${chipsHtml()}</div><textarea class="tm-goal-box" rows="3" placeholder="${count ? 'Add anything the team should know' : 'The goal, and how to tell it\'s done'}">${escapeHtml(form.goal)}</textarea>
       <div class="tm-bar"><button class="btn ${ADD_BUTTON.slice(1)}" data-tm-start="${ACT.add}">${iconHtml(ICONS.plus)}Add</button><select class="field tm-team-pick" aria-label="Team">${teams.list.map(t => `<option value="${escapeHtml(t.id)}"${t.id === form.team ? ' selected' : ''}>${escapeHtml(t.name)}</option>`).join('')}</select>
         ${pill(FIELD.folder, ICONS.folder, form.folder, 'Folder', 'Folder')}${pill(FIELD.branch, ICONS.git, form.branch, 'Its current branch', 'From branch')}${pill(FIELD.check, ICONS.tick, form.check, 'No check', 'Check before accepting')}
-        <button class="btn tm-save-button" data-tm-start="${ACT.save}" title="Save as a goal to start again later">${iconHtml(ICONS.star)}Save goal</button><button class="btn primary tm-start-button" data-tm-start="${ACT.start}">Start</button></div></div>
+        <button class="btn tm-cancel-button" data-tm-start="${ACT.cancel}">Cancel</button><button class="btn tm-save-button" data-tm-start="${ACT.save}" title="Save as a goal to start again later">${iconHtml(ICONS.star)}Save goal</button><button class="btn primary tm-start-button" data-tm-start="${ACT.start}">Start</button></div></div>
     <div class="tm-team-line-slot">${teamLineHtml(teams.list.find(t => t.id === form.team))}</div>
     <button class="tm-check-line" role="switch" aria-checked="${form.show}" data-tm-field="${FIELD.show}"><span class="switch"><span></span></span>Show the members' terminals from the start</button>
     <button class="tm-check-line" role="switch" aria-checked="${form.allowEverything}" data-tm-field="${FIELD.allowEverything}"><span class="switch"><span></span></span>Allow everything<span class="tm-check-hint">${ALLOW_EVERYTHING_HINT}</span></button></div>`;
@@ -237,10 +237,10 @@ function toggle(kind, id) {
 }
 
 /**
- * A click on the start page: a row ticked, the source switched, Add, Edit teams, or Start. openMenu shows a menu at an
- * element, openPick the To do or issue list in the Add menu's place.
+ * A click on the start page: a row ticked, the source switched, Add, Edit teams, Cancel or Start. openMenu shows a menu at an
+ * element, openPick the To do or issue list in the Add menu's place, leave goes back to the terminals.
  * @param {HTMLElement} target
- * @param {{ redraw: () => void, openRun: (id: string) => void, ws: Workspace,
+ * @param {{ redraw: () => void, openRun: (id: string) => void, leave: () => void, ws: Workspace,
  *   openMenu: (items: import('./popups.js').MenuEntry[], anchor: HTMLElement) => HTMLElement | void, openPick: (anchor: HTMLElement) => void }} then
  */
 export function clickStart(target, then) {
@@ -258,8 +258,15 @@ export function clickStart(target, then) {
   else if (act?.dataset.tmStart === ACT.add) return openAdd(act, then);
   else if (act?.dataset.tmStart === ACT.save) return openSavePopover(act);
   else if (act?.dataset.tmStart === ACT.start) return void start(then.ws, then.openRun);
+  else if (act?.dataset.tmStart === ACT.cancel) return cancel(then);
   else return;
   then.redraw();
+}
+
+/** Cancel: the draft is put away, as its row's cross does in the list, and the page gives way to the terminals. @param {Parameters<typeof clickStart>[1]} then */
+function cancel(then) {
+  discardDraft(then.ws.id);
+  then.leave();
 }
 
 /** Takes a picked task, issue or file out. @param {string} kind @param {string} id */

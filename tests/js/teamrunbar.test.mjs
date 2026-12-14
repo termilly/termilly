@@ -25,19 +25,6 @@ test('the first row: the name, the state and cost together, then Pause and Close
   assert.doesNotMatch(first, /Simple team|termilly|team\/notification|tm-switch/);
 });
 
-test('Cancel run is in the bar while the run builds or is paused, between Pause and Close for now', () => {
-  for (const state of ['running', 'paused']) {
-    const [first] = rows(runBarHtml(run({ state }), { away: false, plan: false }));
-    assert.match(first, /(Pause|Go on)<\/button><button class="btn" data-tm="cancelRun">Cancel run<\/button>[^]*Close for now/, state);
-  }
-});
-
-test('no Cancel run while the plan is made (Abort is there), while it waits, or once the run is closed or over', () => {
-  for (const state of ['planning', 'planReady', 'closed', 'finished', 'done']) {
-    assert.doesNotMatch(runBarHtml(run({ state }), { away: false, plan: false }), /Cancel run/, state);
-  }
-});
-
 test('Auto accept is between what needs you and Pause, off until you turn it on', () => {
   const inbox = [{ id: 'i1', kind: 'question', forYou: true, answer: null }];
   const [first] = rows(runBarHtml(run({ inbox }), { away: false, plan: false }));

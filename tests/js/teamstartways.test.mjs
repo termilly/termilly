@@ -1272,3 +1272,16 @@ test('a saved goal with Allow everything fills the switch again; a prefill witho
   emit(EVENTS.startRun, { workspace: ws.id, prefill: { saved: SAVED } });
   assert.equal(startFormOf().allowEverything, false);
 });
+
+test('Cancel sits before Save goal and Start; a click puts the draft away and leaves the page', () => {
+  freshForm();
+  typed('goal', 'Half a thought');
+  const html = []; drawStart({ querySelector: () => element(), set innerHTML(v) { html.push(v); } }, ws);
+  assert.match(html.at(-1), /<button class="btn tm-cancel-button" data-tm-start="cancel">Cancel<\/button><button class="btn tm-save-button"[^>]*>.*Save goal<\/button><button class="btn primary tm-start-button"/);
+  let left = 0;
+  clickStart(actOf('cancel'), { redraw() {}, openRun() {}, ws, openMenu() {}, openPick() {}, leave: () => { left++; } });
+  assert.equal(left, 1, 'the page goes back to the terminals');
+  assert.equal(startFormOf().ws, '', 'the draft is put away, as its row\'s cross does');
+  beginStart(ws);
+  assert.equal(startFormOf().goal, '', 'opened again, the page starts empty');
+});

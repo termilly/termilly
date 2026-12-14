@@ -196,7 +196,9 @@ body.detached-window > .team-page { position: static; border: 0; border-radius: 
 .tm-bar .btn:not(.primary) { border-color: transparent; color: var(--muted); }
 .tm-bar .btn:not(.primary):hover { color: var(--text); }
 .tm-bar .tm-start-button { margin-left: auto; height: 28px; }
+.tm-bar .tm-cancel-button { margin-left: auto; height: 28px; }
 .tm-bar .tm-save-button { margin-left: auto; height: 28px; }
+.tm-bar .tm-cancel-button + .tm-save-button { margin-left: 0; }
 .tm-bar .tm-save-button .ic svg { width: 14px; height: 14px; }
 .tm-bar .tm-save-button + .tm-start-button { margin-left: 0; }
 /* The Save goal popover. */

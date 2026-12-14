@@ -165,7 +165,7 @@ page.addEventListener('click', e => {
  * @returns {Parameters<typeof clickStart>[1]}
  */
 const startThen = ws => ({
-  redraw: render, openRun, ws,
+  redraw: render, openRun, leave, ws,
   // Below the bar, as menus open; above it only when there's no room below.
   openMenu: (items, anchor) => showMenu(items, anchor, { side: SIDE.below }),
   openPick: anchor => openPickList(anchor, ws, startThen(ws)),
