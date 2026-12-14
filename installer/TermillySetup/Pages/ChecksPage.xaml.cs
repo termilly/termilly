@@ -36,10 +36,7 @@ public partial class ChecksPage : UserControl
     private void Refresh()
     {
         var items = Checks.Run(_options, _payload);
-        foreach (var item in items)
-        {
-            Log.Write($"check: {item.Title}: {item.Tag} {item.Detail}");
-        }
+        Checks.WriteToLog(items);
         Items.Children.Clear();
         for (var i = 0; i < items.Count; i++)
         {

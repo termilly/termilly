@@ -1,0 +1,32 @@
+<!-- Light colours: Termilly's own Light theme (src/Termilly.Desktop/wwwroot/css/base.css :root[data-theme="light"]).
+     Controls use them as DynamicResource. -->
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <SolidColorBrush x:Key="Bg" Color="#F3F3F5" />
+    <SolidColorBrush x:Key="Surface" Color="#FFFFFF" />
+    <SolidColorBrush x:Key="Header" Color="#F7F7F9" />
+    <SolidColorBrush x:Key="Raised" Color="#FFFFFF" />
+    <SolidColorBrush x:Key="Raised2" Color="#F0F0F3" />
+    <SolidColorBrush x:Key="Border" Color="#E4E4E9" />
+    <SolidColorBrush x:Key="BorderStrong" Color="#D0D0D8" />
+    <SolidColorBrush x:Key="Hover" Color="#0F141428" />
+    <SolidColorBrush x:Key="Pressed" Color="#1A141428" />
+    <SolidColorBrush x:Key="Text" Color="#1D1D22" />
+    <SolidColorBrush x:Key="TextStrong" Color="#111114" />
+    <SolidColorBrush x:Key="Muted" Color="#5F5F6A" />
+    <SolidColorBrush x:Key="Faint" Color="#73737E" />
+    <SolidColorBrush x:Key="Accent" Color="#6D5CF0" />
+    <SolidColorBrush x:Key="AccentFill" Color="#1F6D5CF0" />
+    <SolidColorBrush x:Key="OnAccent" Color="#FFFFFF" />
+    <SolidColorBrush x:Key="Attention" Color="#C98A00" />
+    <SolidColorBrush x:Key="AttentionFill" Color="#24C98A00" />
+    <SolidColorBrush x:Key="Danger" Color="#D93A40" />
+    <SolidColorBrush x:Key="DangerText" Color="#C4282E" />
+    <SolidColorBrush x:Key="DangerFill" Color="#1CD93A40" />
+    <SolidColorBrush x:Key="Ok" Color="#1F9D3A" />
+    <SolidColorBrush x:Key="OkFill" Color="#1F1F9D3A" />
+    <SolidColorBrush x:Key="Track" Color="#DCDCE2" />
+    <SolidColorBrush x:Key="TermBg" Color="#FAFAFB" />
+    <SolidColorBrush x:Key="TermText" Color="#2A2A30" />
+    <SolidColorBrush x:Key="Thumb" Color="#FFFFFF" />
+</ResourceDictionary>

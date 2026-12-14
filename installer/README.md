@@ -1,6 +1,6 @@
 # Termilly Setup
 
-`TermillySetup.exe` installs Termilly on Windows 10 (1903+) and 11, 64-bit. It's a WPF program on .NET Framework 4.8, which every supported Windows already has, so setup itself needs nothing installed first. It looks like Termilly: same colours, controls and logo, in Termilly's dark theme.
+`TermillySetup.exe` installs Termilly on Windows 10 (1903+) and 11, 64-bit. It's a WPF program on .NET Framework 4.8, which every supported Windows already has, so setup itself needs nothing installed first. It looks like Termilly: its Light theme, controls and logo, in Geist (carried inside setup) and Consolas. One window, the Pill: Install is one click from the first page, with Options and the license as links; it stops at the checks only when one needs you, and the Done page links to the docs and Termilly's social places.
 
 ## Building
 
