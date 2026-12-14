@@ -12,42 +12,22 @@ using Termilly.Setup.Pages;
 
 namespace Termilly.Setup;
 
-// The setup window's parts: the step rail, the button bar, the error page and the window itself.
+// The setup window's parts: the Pill and the links under it, the error page and the window itself.
 public partial class MainWindow
 {
-    /// <summary>The button bar's words that come back on several pages.</summary>
-    private const string NextText = "Next";
+    /// <summary>The words under the Pill that come back on several pages.</summary>
     private const string BackText = "Back";
     private const string CancelText = "Cancel";
     private const string CloseText = "Close";
-    private const string SetupRailTitle = "SETUP";
 
     /// <summary>Theme/*.xaml's styles and brushes the window uses by name.</summary>
     private static class Styles
     {
-        public const string Primary = "Primary";
-        public const string Ghost = "Ghost";
-        public const string Danger = "DangerButton";
+        public const string Pill = "Pill";
+        public const string DangerPill = "DangerPill";
+        public const string FooterLink = "FooterLink";
         public const string Link = "Link";
         public const string Fine = "Fine";
-    }
-
-    /// <summary>The rail's width, and the size of a step's numbered dot and its number.</summary>
-    private const double RailWidth = 188;
-    private const double DotSize = 18;
-    private const double DotNumberSize = 10;
-    private const double StepGap = 10;
-    /// <summary>A step's row: its padding, rounded corners and the gap below it.</summary>
-    private static readonly Thickness StepPadding = new(8, 7, 8, 7);
-    private const double StepRadius = 7;
-    private static readonly Thickness StepMargin = new(0, 0, 0, 2);
-
-    /// <summary>A step on the rail: done (a tick), the current one (in the accent) or still to come.</summary>
-    private enum StepState
-    {
-        Done,
-        Current,
-        ToCome,
     }
 
     // ---- Error ----
@@ -55,100 +35,40 @@ public partial class MainWindow
     private void ShowError(SetupException error, Action? retry, string lead = "Setup can't continue.")
     {
         var page = new ErrorPage(error, lead);
-        Show(page, Steps.Children.Count > 0 ? InstallFlow : null, (int)InstallStage.Install);
-        var buttons = new List<Button> { Ghost(CloseText, Close) };
-        if (retry is not null)
-        {
-            buttons.Add(Primary("Retry", retry));
-        }
+        Show(page);
+
         var links = new StackPanel { Orientation = Orientation.Horizontal };
         links.Children.Add(LinkButton("Copy details", () => Clipboard.SetText($"{error.Message}\n{error.Detail}\n\n{Log.All}")));
         links.Children.Add(new TextBlock { Text = " · ", Foreground = (Brush)FindResource(ThemeBrushes.Faint) });
         links.Children.Add(LinkButton("Open log", () => Process.Start(new ProcessStartInfo("notepad.exe", Elevation.Quote(Log.FilePath)))));
-        Footer(links, buttons.ToArray());
+        Footer(retry is null ? null : Pill("Retry", retry), links, Link(CloseText, Close, isDefault: retry is null));
     }
 
     // ---- Window parts ----
 
-    private void Show(FrameworkElement page, string[]? flow, int step, string railTitle = SetupRailTitle)
-    {
-        Page.Content = page;
-        RailColumn.Width = flow is null ? new GridLength(0) : new GridLength(RailWidth);
-        Rail.Visibility = flow is null ? Visibility.Collapsed : Visibility.Visible;
-        RailTitle.Text = railTitle;
-        Steps.Children.Clear();
-        if (flow is null)
-        {
-            return;
-        }
-        for (var i = 0; i < flow.Length; i++)
-        {
-            Steps.Children.Add(StepItem(i + 1, flow[i], i < step ? StepState.Done : i == step ? StepState.Current : StepState.ToCome));
-        }
-    }
+    private void Show(FrameworkElement page) => Page.Content = page;
 
-    /// <summary>One step on the rail: its numbered dot (a tick once done) and its name.</summary>
-    private static Border StepItem(int number, string name, StepState state)
+    /// <summary>
+    /// The window's bottom: the Pill (the page's main button, or what stands in for it, like the install's progress)
+    /// and, under it, a note on the left and the page's other choices as links on the right.
+    /// </summary>
+    private void Footer(UIElement? pill, UIElement? left, params Button[] links)
     {
-        var dot = new Border { Width = DotSize, Height = DotSize, CornerRadius = new CornerRadius(DotSize / 2), BorderThickness = new Thickness(1) };
-        var dotText = new TextBlock
-        {
-            Text = state == StepState.Done ? "✓" : number.ToString(System.Globalization.CultureInfo.InvariantCulture),
-            FontSize = DotNumberSize, FontWeight = FontWeights.SemiBold, HorizontalAlignment = HorizontalAlignment.Center,
-            VerticalAlignment = VerticalAlignment.Center,
-        };
-        dot.Child = dotText;
-        var label = new TextBlock { Text = name, Margin = new Thickness(StepGap, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
-        var row = new StackPanel { Orientation = Orientation.Horizontal };
-        row.Children.Add(dot);
-        row.Children.Add(label);
-        var item = new Border { Padding = StepPadding, CornerRadius = new CornerRadius(StepRadius), Margin = StepMargin, Child = row };
-        Colour(state, item, dot, dotText, label);
-        return item;
-    }
-
-    /// <summary>A step's colours for its state.</summary>
-    private static void Colour(StepState state, Border item, Border dot, TextBlock dotText, TextBlock label)
-    {
-        switch (state)
-        {
-            case StepState.Done:
-                dot.SetResourceReference(Border.BackgroundProperty, ThemeBrushes.AccentFill);
-                dot.BorderBrush = System.Windows.Media.Brushes.Transparent;
-                dotText.SetResourceReference(TextBlock.ForegroundProperty, ThemeBrushes.Accent);
-                label.SetResourceReference(TextBlock.ForegroundProperty, ThemeBrushes.Text);
-                break;
-            case StepState.Current:
-                item.SetResourceReference(Border.BackgroundProperty, ThemeBrushes.AccentFill);
-                dot.SetResourceReference(Border.BackgroundProperty, ThemeBrushes.Accent);
-                dot.SetResourceReference(Border.BorderBrushProperty, ThemeBrushes.Accent);
-                dotText.SetResourceReference(TextBlock.ForegroundProperty, ThemeBrushes.OnAccent);
-                label.SetResourceReference(TextBlock.ForegroundProperty, ThemeBrushes.TextStrong);
-                label.FontWeight = FontWeights.SemiBold;
-                break;
-            default:
-                dot.SetResourceReference(Border.BorderBrushProperty, ThemeBrushes.BorderStrong);
-                dotText.SetResourceReference(TextBlock.ForegroundProperty, ThemeBrushes.Muted);
-                label.SetResourceReference(TextBlock.ForegroundProperty, ThemeBrushes.Muted);
-                break;
-        }
-    }
-
-    private void Footer(UIElement? left, params Button[] buttons)
-    {
+        PillArea.Content = pill;
         FooterLeft.Content = left;
-        FooterButtons.Children.Clear();
-        foreach (var b in buttons)
+        FooterLinks.Children.Clear();
+        foreach (var link in links)
         {
-            FooterButtons.Children.Add(b);
+            FooterLinks.Children.Add(link);
         }
         CloseButton.IsEnabled = !_busy;
     }
 
-    /// <summary>The page's main button (Enter presses it).</summary>
-    private Button Primary(string text, Action click) => Button(text, Styles.Primary, click, isDefault: true);
+    /// <summary>The page's main button, the Pill (Enter presses it).</summary>
+    private Button Pill(string text, Action click) => Button(text, Styles.Pill, click, isDefault: true);
 
-    private Button Ghost(string text, Action click, bool isDefault = false) => Button(text, Styles.Ghost, click, isDefault);
+    /// <summary>A choice under the Pill, as a link.</summary>
+    private Button Link(string text, Action click, bool isDefault = false) => Button(text, Styles.FooterLink, click, isDefault);
 
     private Button Button(string text, string style, Action click, bool isDefault = false)
     {

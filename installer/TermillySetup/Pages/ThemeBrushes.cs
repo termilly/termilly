@@ -9,6 +9,7 @@ internal static class ThemeBrushes
     public const string Faint = "Faint";
     public const string Border = "Border";
     public const string BorderStrong = "BorderStrong";
+    public const string Raised2 = "Raised2";
     public const string Accent = "Accent";
     public const string AccentFill = "AccentFill";
     public const string OnAccent = "OnAccent";

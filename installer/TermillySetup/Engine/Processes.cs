@@ -37,6 +37,21 @@ internal static class Processes
     }
 
     /// <summary>
+    /// Opens a web page in the user's browser, through Explorer so it doesn't run as administrator when setup does.
+    /// </summary>
+    public static void OpenLink(string url)
+    {
+        try
+        {
+            Process.Start(new ProcessStartInfo("explorer.exe", Elevation.Quote(url)) { UseShellExecute = false })?.Dispose();
+        }
+        catch (Exception e) when (e is System.ComponentModel.Win32Exception or InvalidOperationException)
+        {
+            Log.Write($"couldn't open {url}: {e.Message}");
+        }
+    }
+
+    /// <summary>
     /// Starts the installed Termilly in <paramref name="dir"/> through Explorer, so it runs as the signed-in user even
     /// when setup runs as administrator. False (and logged) when it couldn't. <paramref name="direct"/>: started by setup
     /// itself, with setup's environment (a test install, --no-windows-integration, keeps its own data folder that way).
