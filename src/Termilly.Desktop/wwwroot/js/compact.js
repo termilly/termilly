@@ -12,7 +12,8 @@ import { send, onHost } from './host.js';
 import { state, on, emit, runningAgent, runsClaude, persist, agentChanged, EVENTS } from './store.js';
 import { AGENT_STATE, AGENT_KIND, COMPACT_KIND, COMPACT_LIMIT, COMPACT_VERB, CLAUDE_TOOL, HOOK_EVENT, SETTING_VALUES } from './constants.js';
 import { agentKind } from './agentkinds.js';
-import { escapeHtml, ICONS } from './ui.js';
+import { escapeHtml, ICONS, COPIED } from './ui.js';
+import { copyOut } from './textmenu.js';
 import { showMenu, closeAnchoredIn } from './popups.js';
 import { viewMenuItems } from './agentviewmenu.js';
 import { workingGlyphHtml } from './agentworking.js';
@@ -28,7 +29,7 @@ import { agentInput, fontStack, isTerminalReply } from './terminals.js';
 import { agentFolder, spacedNames } from './compactdrop.js';
 import { beforeEnter } from './api.js';
 import { showsInput, cursorRow } from './together.js';
-import { linesHtml, OPEN_TERMINAL, GOTO, CHANGES_BUTTON, showsAgentChanges } from './compactlines.js';
+import { linesHtml, OPEN_TERMINAL, GOTO, CHANGES_BUTTON, COPY_REPLY, showsAgentChanges } from './compactlines.js';
 import { picturesOf, takenWords, sendParts } from './pictureline.js';
 import { wirePictures, showPictures, shownPictures, removingPicture } from './compactpictures.js';
 import { lineLinks, clickLink, wireCtrl } from './compactlinks.js';
@@ -65,6 +66,8 @@ import { patchHtml } from './patchdom.js';
 /** @typedef {import('./compactlines.js').CompactLine} CompactLine */
 
 /** The feed's lines a jump from My prompts can land on (a tool's whole text is its title). */
+/** Who copied a reply, as Clipboard shows it. */
+const REPLY_SOURCE = 'Chat';
 const FINDABLE = '.cv-prompt, .cv-reply, .cv-tool, .cv-thinking';
 const TITLED = '.cv-tool';
 /** How many of its first characters a line is matched by, and how long the one found stays marked (ms). */
@@ -573,7 +576,7 @@ function build(tab) {
   // Buttons drawn in the feed are handled here: a terminal in a window of its own has that window's elements.
   el.addEventListener('click', e => {
     const target = /** @type {Element} */ (e.target);
-    if (clickLink(tab, e)) return;
+    if (clickLink(tab, e) || copyReply(tab, target)) return;
     pressLink(tab, target);
     toggle(tab, target);
     const choice = /** @type {HTMLElement | null} */ (target.closest?.(CHOICE));
@@ -1122,6 +1125,24 @@ function pressLink(tab, target) {
   if (target.closest?.(OPEN_TERMINAL)) setView(tab, VIEW.full);
   goToPrompt(target);
   openChanges(tab, target);
+}
+
+/**
+ * A reply's copy button, when it was clicked: the reply's text to the clipboard. Handled first, so a click on
+ * it in a chapter's heading doesn't fold the chapter too.
+ * @param {Tab} tab
+ * @param {Element} target what was clicked
+ * @returns {boolean} whether it was the button
+ */
+function copyReply(tab, target) {
+  const button = /** @type {HTMLElement | null} */ (target.closest?.(COPY_REPLY));
+  if (!button) return false;
+  const reply = compactOf(tab).lines.find(line => line.kind === COMPACT_KIND.reply && line.key === button.dataset.reply);
+  if (reply) {
+    copyOut(reply.text, REPLY_SOURCE);
+    showToast({ text: COPIED }, target.ownerDocument);
+  }
+  return true;
 }
 
 /**
