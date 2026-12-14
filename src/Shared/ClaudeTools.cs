@@ -45,3 +45,10 @@ internal static class CodexTools
     /// <summary>Codex's edit: a patch (its tool_input's command) that adds, changes, moves or deletes files.</summary>
     public const string ApplyPatch = "apply_patch";
 }
+
+/// <summary>The GitHub Copilot tools Termilly knows by name (its hooks call its shell tool Bash, as Claude Code's).</summary>
+internal static class CopilotTools
+{
+    /// <summary>Copilot asking the user a question in its form (--no-ask-user turns it off).</summary>
+    public const string AskUser = "ask_user";
+}

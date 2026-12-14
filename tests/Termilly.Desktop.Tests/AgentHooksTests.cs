@@ -3,6 +3,7 @@ extern alias agent;
 using System.IO;
 using System.Text.Json.Nodes;
 using agent::Termilly.Agent;
+using Termilly.Shared;
 
 namespace Termilly.Desktop.Tests;
 
@@ -46,6 +47,39 @@ public sealed class AgentHooksTests : IDisposable
     [Fact]
     public void Claude_asking_a_question_needs_the_user() =>
         Assert.Equal("needs-input", AgentHooks.StateFor(Event("PreToolUse", "AskUserQuestion")));
+
+    [Fact]
+    public void Each_agent_asks_with_its_own_question_tool()
+    {
+        Assert.Equal("needs-input", AgentHooks.StateFor(Event("PreToolUse", "ask_user") with { Agent = "copilot" }));
+        Assert.Equal("working", AgentHooks.StateFor(Event("PreToolUse", "AskUserQuestion") with { Agent = "copilot" }));
+        Assert.Equal("working", AgentHooks.StateFor(Event("PreToolUse", "ask_user")));
+    }
+
+    /// <summary>Copilot's events come as Claude Code's do: the same states, and its session.</summary>
+    [Fact]
+    public void A_copilot_event_says_it_is_copilots()
+    {
+        const string Prompt = """{"hook_event_name":"UserPromptSubmit","session_id":"13d6ee90-bd62-47c3-b24a-70133836d9e3","cwd":"C:\\w","prompt":"Run echo hi"}""";
+        var copilot = AgentHooks.Parse(Protocol.Message("p", "UserPromptSubmit", Prompt, "copilot"))!;
+        Assert.Equal("copilot", copilot.Agent);
+        Assert.Equal("13d6ee90-bd62-47c3-b24a-70133836d9e3", copilot.Session);
+        Assert.Equal("Run echo hi", copilot.Prompt);
+        Assert.Equal("working", AgentHooks.StateFor(copilot));
+    }
+
+    [Fact]
+    public void Copilots_plugin_runs_the_helper_for_each_event()
+    {
+        var hooks = CopilotPlugin.Hooks(@"C:\T\agent\termilly-hook.exe")["hooks"]!.AsObject();
+        Assert.Equal(HookEvents.Copilot.Select(e => e.Event), hooks.Select(h => h.Key));
+        var stop = hooks["Stop"]![0]!;
+        Assert.Equal("& \"C:/T/agent/termilly-hook.exe\" hook 1 Stop copilot", (string?)stop["powershell"]);
+        Assert.Equal("\"C:/T/agent/termilly-hook.exe\" hook 1 Stop copilot", (string?)stop["bash"]);
+        Assert.Null(stop["matcher"]);
+        Assert.Equal(".*", (string?)hooks["PreToolUse"]![0]!["matcher"]);
+        Assert.Equal("*", (string?)CopilotPlugin.Mcp()["mcpServers"]!["termilly"]!["tools"]![0]);
+    }
 
     // ---- Codex ----
 

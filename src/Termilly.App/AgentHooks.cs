@@ -145,7 +145,7 @@ internal sealed class AgentHooks : IDisposable
         HookEvents.SubagentStart or HookEvents.SubagentStop => null,
         // Codex's Interrupt (Esc) ends the turn without a Stop: it waits for the next prompt.
         HookEvents.SessionStart or HookEvents.Interrupt => AgentStates.Idle,
-        HookEvents.PreToolUse when e.Tool == ClaudeTools.AskUserQuestion => AgentStates.NeedsInput,
+        HookEvents.PreToolUse when e.Tool is { } tool && tool == AgentDefinitions.Named(e.Agent)?.QuestionTool => AgentStates.NeedsInput,
         HookEvents.UserPromptSubmit or HookEvents.PreToolUse or HookEvents.PostToolUse or HookEvents.PreCompact => AgentStates.Working,
         // Answered allow by the hook: the agent works on, nobody is asked.
         HookEvents.PermissionRequest when e.Allowed => null,

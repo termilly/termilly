@@ -48,8 +48,11 @@ test('Copilot and OpenCode are known by their program, and offered only for what
   for (const kind of ['copilot', 'opencode']) {
     assert.equal(agentOfProgram(`${kind}.exe`), kind);
     assert.equal(agentKind(kind).icon, kind);
-    assert.equal(resumableKind(kind), null);
   }
+  assert.equal(resumableKind('opencode'), null);
+  // Copilot's hooks say its session: it resumes as Claude Code and Codex do.
+  assert.equal(resumableKind('copilot'), 'copilot');
+  assert.equal(agentKind('copilot').resume?.('7d1e2f30'), 'copilot --resume=7d1e2f30');
   assert.deepEqual([agentKind('copilot').name, agentKind('opencode').name], ['GitHub Copilot', 'OpenCode']);
   assert.deepEqual([...KNOWN_AGENTS], ['claude', 'codex']);
 });

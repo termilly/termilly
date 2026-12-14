@@ -95,6 +95,9 @@ export const AGENTS = Object.freeze({
   },
   [AGENT_KIND.copilot]: {
     ...BASICS, name: AGENT_KIND.copilotName, short: 'Copilot', icon: PROFILE_ICON.copilot, program: AGENT_KIND.copilot,
+    // Its hooks (a plugin of Termilly's, CopilotAgent.cs) say its session. A resumed one reports only at its first prompt,
+    // as Codex does, so its input line says it's there.
+    resume: session => `copilot --resume=${session}`, exit: '/exit', hookAtStart: false, inputMark: '❯',
     // Its GitHub theme's, on a dark background and on a light one.
     setsColors: true, fills: [0x141b22, 0xe8e9eb], interrupt: INTERRUPT.ctrlC, status: { idleEndsTurn: false, saysExit: false },
   },

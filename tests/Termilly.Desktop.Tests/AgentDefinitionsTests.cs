@@ -53,12 +53,52 @@ public sealed class AgentDefinitionsTests
 
     private static readonly AgentLaunch Launch = new("settings", "hook", "cli", OperatingSystem.IsWindows());
 
+    private static readonly AgentLaunch CopilotLaunch = new(Path.Combine("data", "agent", "claude-settings.json"), "hook", "cli", OperatingSystem.IsWindows());
+
     [Fact]
-    public void Copilot_starts_with_nothing_added()
+    public void Copilot_gets_termillys_hooks_and_mcp_server_for_its_run()
     {
-        var copilot = HelperAgents.Find("copilot")!;
-        Assert.Empty(copilot.Starter.Arguments(Launch));
-        Assert.Empty(copilot.Starter.Variables(Launch));
+        var folder = Path.Combine("data", "agent");
+        var args = new CopilotStarter(_ => true).Arguments(CopilotLaunch with { UserArguments = ["--model", "gpt-5.5"] });
+        Assert.Equal(["--plugin-dir", Path.Combine(folder, "copilot-plugin"), "--additional-mcp-config", "@" + Path.Combine(folder, "copilot-mcp.json"),
+            "--allow-tool", "termilly"], args);
+        Assert.Empty(((IAgentStarter)new CopilotStarter(_ => true)).Variables(CopilotLaunch));
+    }
+
+    [Fact]
+    public void Copilot_gets_only_what_termilly_wrote()
+    {
+        var args = new CopilotStarter(path => path.EndsWith("copilot-plugin", StringComparison.Ordinal)).Arguments(CopilotLaunch);
+        Assert.Equal(["--plugin-dir", Path.Combine("data", "agent", "copilot-plugin")], args);
+        Assert.Empty(new CopilotStarter(_ => false).Arguments(CopilotLaunch));
+    }
+
+    [Theory]
+    [InlineData("login")]
+    [InlineData("update")]
+    [InlineData("mcp")]
+    public void Copilots_own_commands_get_nothing(string command) =>
+        Assert.Empty(new CopilotStarter(_ => true).Arguments(CopilotLaunch with { UserArguments = [command] }));
+
+    [Fact]
+    public void Copilots_permission_request_gets_claude_codes_fields()
+    {
+        var read = new CopilotEvents().Read("PermissionRequest",
+            """{"hookName":"permissionRequest","sessionId":"s1","toolName":"powershell","toolInput":{"command":"echo hi"},"cwd":"C:\\w"}""")!;
+        var fields = System.Text.Json.Nodes.JsonNode.Parse(read.Payload!)!.AsObject();
+        Assert.Equal("s1", (string?)fields["session_id"]);
+        Assert.Equal("powershell", (string?)fields["tool_name"]);
+        Assert.Equal("echo hi", (string?)fields["tool_input"]!["command"]);
+        Assert.Equal("PermissionRequest", (string?)fields["hook_event_name"]);
+        Assert.Null(fields["sessionId"]);
+    }
+
+    [Fact]
+    public void Copilots_other_events_pass_as_they_come_and_a_subagents_are_left_out()
+    {
+        const string Stop = """{"hook_event_name":"Stop","session_id":"s1"}""";
+        Assert.Equal(Stop, new CopilotEvents().Read("Stop", Stop)!.Payload);
+        Assert.Null(new CopilotEvents().Read("PreToolUse", """{"session_id":"s1","agent_id":"a1","tool_name":"Bash"}"""));
     }
 
     private const string Colours = "\"theme\":{\"name\":\"system\"}";

@@ -86,6 +86,7 @@ internal sealed class AgentMonitor : IStartable, IDisposable
         if (Settings.Agents.Integration && File.Exists(AgentHooks.HookExe))
         {
             WriteClaudeFiles();
+            Storage.Try(() => CopilotPlugin.Write(Path.GetDirectoryName(AgentHooks.ClaudeSettingsPath)!, AgentHooks.HookExe));
         }
 
         if (Settings.Agents.Integration && _poller is null && ClaudeAgentsPoller.FindClaude() is { } claude)

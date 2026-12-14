@@ -1,0 +1,106 @@
+using System.Text.Json;
+using System.Text.Json.Nodes;
+
+namespace Termilly.Agent;
+
+/// <summary>
+/// What GitHub Copilot gets, for this run only: Termilly's hooks as a plugin (--plugin-dir, the folder the app writes next
+/// to the settings) and Termilly's MCP server (--additional-mcp-config), whose tools it may use without asking, as Claude
+/// Code and Codex do: they guard themselves. Copilot's own commands (login, update, mcp) get nothing; they run no session.
+/// </summary>
+/// <param name="exists">Whether a file or folder is there.</param>
+internal sealed class CopilotStarter(Func<string, bool> exists) : IAgentStarter
+{
+    private const string PluginOption = "--plugin-dir";
+    private const string McpOption = "--additional-mcp-config";
+    /// <summary>Copilot reads the MCP option's value from a file when it starts with this.</summary>
+    private const string FileMark = "@";
+    private const string AllowOption = "--allow-tool";
+
+    /// <summary>The name Termilly's MCP server has in Copilot's config, which also allows all of its tools as a rule.</summary>
+    internal const string McpServer = "termilly";
+
+    /// <summary>Copilot's commands, which run no session (copilot help).</summary>
+    private static readonly HashSet<string> Commands =
+    [
+        "app", "login", "help", "init", "config", "update", "version", "workflow", "sessions", "memories", "plugin", "mcp",
+        "skill", "instruction", "lsp", "sandbox", "completion",
+    ];
+
+    /// <summary>The one the helper uses: the files on this computer.</summary>
+    public static CopilotStarter ForThisUser() => new(path => File.Exists(path) || Directory.Exists(path));
+
+    public IReadOnlyList<string> Arguments(AgentLaunch launch)
+    {
+        if ((launch.UserArguments ?? []).FirstOrDefault(a => !a.StartsWith('-')) is { } first && Commands.Contains(first))
+        {
+            return [];
+        }
+        var folder = Path.GetDirectoryName(launch.Settings) ?? "";
+        var args = new List<string>();
+        var plugin = Path.Combine(folder, AgentFiles.CopilotPlugin);
+        if (exists(plugin))
+        {
+            args.AddRange([PluginOption, plugin]);
+        }
+        var mcp = Path.Combine(folder, AgentFiles.CopilotMcp);
+        if (exists(mcp))
+        {
+            args.AddRange([McpOption, FileMark + mcp, AllowOption, McpServer]);
+        }
+        return args;
+    }
+}
+
+/// <summary>
+/// Copilot's events have Claude Code's names and fields, but for PermissionRequest, which keeps Copilot's own (toolName,
+/// sessionId): it gets Claude Code's here. A subagent's own events are left out, as Codex's are.
+/// </summary>
+internal sealed class CopilotEvents : IAgentEvents
+{
+    /// <summary>Copilot's PermissionRequest fields, and the Claude Code field each one is.</summary>
+    private static readonly (string Theirs, string Ours)[] PermissionFields =
+    [
+        ("sessionId", "session_id"), ("toolName", "tool_name"), ("toolInput", "tool_input"),
+    ];
+
+    /// <summary>The field that names the event, as Claude Code's payloads have it.</summary>
+    private const string EventField = "hook_event_name";
+
+    public AgentHookEvent? Read(string hookEvent, string? payload)
+    {
+        if (Protocol.HasSubagent(payload))
+        {
+            return null;
+        }
+        return new(hookEvent, hookEvent == HookEvents.PermissionRequest ? ClaudeFields(payload) : payload);
+    }
+
+    /// <summary>A PermissionRequest's payload with Claude Code's fields in place of Copilot's; as it came when it isn't JSON.</summary>
+    internal static string? ClaudeFields(string? payload)
+    {
+        JsonObject? fields;
+        try
+        {
+            fields = payload is null ? null : JsonNode.Parse(payload) as JsonObject;
+        }
+        catch (JsonException)
+        {
+            return payload;
+        }
+        if (fields is null)
+        {
+            return payload;
+        }
+        foreach (var (theirs, ours) in PermissionFields)
+        {
+            if (fields[theirs] is { } value && fields[ours] is null)
+            {
+                fields.Remove(theirs);
+                fields[ours] = value;
+            }
+        }
+        fields[EventField] = HookEvents.PermissionRequest;
+        return fields.ToJsonString();
+    }
+}

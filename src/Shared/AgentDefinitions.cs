@@ -18,6 +18,9 @@ internal sealed record AgentDefinition(string Id, string Name, string ShortName)
 
     /// <summary>Whether it says itself that its plan's limit stopped it; else only its figures, used up, show that.</summary>
     public bool SaysLimitReached { get; init; }
+
+    /// <summary>The tool it asks the user a question with: it needs them then, though no permission is asked.</summary>
+    public string QuestionTool { get; init; } = ClaudeTools.AskUserQuestion;
 }
 
 /// <summary>The agents Termilly knows. A new one is added here, and gets only what is written for it.</summary>
@@ -31,7 +34,10 @@ internal static class AgentDefinitions
 
     public static readonly AgentDefinition Codex = new(AgentKinds.Codex, AgentKinds.CodexName, AgentKinds.CodexName);
 
-    public static readonly AgentDefinition Copilot = new(AgentKinds.Copilot, AgentKinds.CopilotName, "Copilot");
+    public static readonly AgentDefinition Copilot = new(AgentKinds.Copilot, AgentKinds.CopilotName, "Copilot")
+    {
+        QuestionTool = CopilotTools.AskUser,
+    };
 
     public static readonly AgentDefinition OpenCode = new(AgentKinds.OpenCode, AgentKinds.OpenCodeName, AgentKinds.OpenCodeName);
 
