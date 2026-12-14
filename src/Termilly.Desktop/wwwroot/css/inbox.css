@@ -66,8 +66,6 @@
 /* The tabs (js/inboxtabs.js): Needs you's count in amber, Done's in green, Errors' in red. */
 .inbox-tabs { margin: 2px 12px 6px; --seg-gap: 18px; }
 .inbox-tabs button { padding: 7px 0 8px; font-size: var(--title-size); }
-/* A tab's count sat a pixel high beside its name. */
-.inbox-tabs button > :is(.tm-need, .tm-done, .tm-error) { position: relative; top: 1px; }
 /* A group by status: its name in its colour; its head folds it away; its Clear clears what it shows. */
 .inbox-group.needs .inbox-group-fold .name { color: var(--attention); }
 .inbox-group.errors .inbox-group-fold .name { color: var(--danger-text); }
@@ -92,7 +90,7 @@
 .inbox-group-fold > svg, .inbox-group-fold .title-icon svg { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1; color: var(--muted); }
 .inbox-group-fold .title-icon { margin: 0; color: var(--muted); }
 /* Its smaller text centres high beside the name; 1px down sits it on the name's line. */
-.inbox-group-count { position: relative; top: 0; color: var(--faint); font-size: var(--detail-size); font-weight: 400; font-variant-numeric: tabular-nums; }
+.inbox-group-count { position: relative; top: 1px; color: var(--faint); font-size: var(--detail-size); font-weight: 400; font-variant-numeric: tabular-nums; }
 .inbox-group-clear { flex: none; height: 22px; padding: 0 8px; border-radius: 6px; color: var(--muted); font-size: var(--detail-size); }
 .inbox-group-clear:hover, .inbox-group-clear:focus-visible { background: var(--hover); color: var(--text); outline: none; }
 /* Normal, the center closed (js/inboxalert.js): the pane's flash (panes.css) kept within the button, a thin ring and a
