@@ -44,13 +44,22 @@ const APP_RUNS = {
   [APP_COMMAND.update]: checkForUpdatesAloud,
 };
 
+/**
+ * A row of the menu as showMenu takes it: a submenu, what it does in the app, or the page it opens.
+ * @param {import('./appmenurules.js').AppMenuRow} row
+ * @returns {import('./popups.js').MenuItem}
+ */
+const appMenuItem = row => ({
+  label: row.label,
+  icon: /** @type {Record<string, string>} */ (ICONS)[row.icon],
+  ...(row.rows
+    ? { submenu: () => (row.rows ?? []).map(appMenuItem) }
+    : { action: row.command ? APP_RUNS[row.command] : () => send(PAGE.openUrl, { url: row.url }) }),
+});
+
 /** @param {HTMLElement} anchor the logo's button */
 function openAppMenu(anchor) {
-  showMenu(APP_MENU.map(row => ({
-    label: row.label,
-    icon: /** @type {Record<string, string>} */ (ICONS)[row.icon],
-    action: row.command ? APP_RUNS[row.command] : () => send(PAGE.openUrl, { url: row.url }),
-  })), anchor, { side: SIDE.above });
+  showMenu(APP_MENU.map(appMenuItem), anchor, { side: SIDE.above });
 }
 
 /** The agents whose plan limits the bar shows, in this order. */

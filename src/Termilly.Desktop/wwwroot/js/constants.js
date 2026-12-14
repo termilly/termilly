@@ -1170,6 +1170,9 @@ export const PRODUCT = Object.freeze({
   changelogUrl: 'https://termilly.com/changelog/',
   repositoryUrl: 'https://github.com/termilly/termilly/',
   discordUrl: 'https://discord.gg/5pqWUdMCeN',
+  linkedInUrl: 'https://www.linkedin.com/company/termilly',
+  redditUrl: 'https://www.reddit.com/r/termilly/',
+  productHuntUrl: 'https://www.producthunt.com/products/termilly',
   dataDirVariable: 'TERMILLY_DATA_DIR',
 });
 
