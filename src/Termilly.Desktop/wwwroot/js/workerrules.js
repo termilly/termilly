@@ -111,12 +111,16 @@ export function afterReview({ rounds, problems, gone = false }) {
 export const fixRound = w => ({ ...w, state: WORKER_STATE.working, rounds: (w.rounds ?? 0) + 1, report: null, started: false, turnOpen: false });
 
 /**
- * A worker whose agent is gone for good: stopped, unless it had reported and its branch is in review, where the report
- * still goes on once the review is over.
+ * A worker whose agent is gone for good: stopped, unless it had reported and its branch is in review. Then its report
+ * still goes on: once the review is over, or, its terminal closed (and the review with it), now.
  * @param {WorkerInfo} w
+ * @param {boolean} [closed] its terminal is closed
  * @returns {WorkerInfo}
  */
-export const quitInReview = w => (w.state === WORKER_STATE.reviewing ? { ...w, gone: true } : stopped(w));
+export function quitInReview(w, closed = false) {
+  if (w.state !== WORKER_STATE.reviewing) return stopped(w);
+  return closed ? { ...w, state: WORKER_STATE.done } : { ...w, gone: true };
+}
 
 /** What a worker is told after its job: how its work gets back. */
 const BRIEF = 'You are a worker another agent started in Termilly. When you are finished, call the termilly tool report_back with what you did or found: '

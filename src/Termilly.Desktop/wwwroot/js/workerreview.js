@@ -4,6 +4,7 @@
 // does (js/worktreereview.js). No problems: the starter is woken with the report and the card comes to the user.
 // Problems: the notes go back to the worker once; after that, the card comes with them (Fix them with).
 
+import { state } from './store.js';
 import { agentKind } from './agentkinds.js';
 import { typeToAgent } from './agenttyping.js';
 import { startReview, dropReview } from './worktreereview.js';
@@ -34,7 +35,27 @@ export function reviewBranch(tab, then) {
   if (!wt || !reviewer) return void then.passOn('');
   tab.worker = { ...tab.worker, state: WORKER_STATE.reviewing };
   // Against the branch it came from, as the card holds it: with no base named, the one its repository has checked out.
-  void baseOf(tab).then(base => startReview(tab, wt, base, then.changed, { pick: { agent: reviewer, model: '', effort: '' }, done: review => reviewed(tab, review, then) }));
+  void baseOf(tab).then(base => {
+    // Closed meanwhile, its report went on (js/workers.js ended).
+    if (!state.tabs.has(tab.id) || tab.worker.state !== WORKER_STATE.reviewing) return;
+    // Nothing to read it against: the report goes on unreviewed rather than with a review of nothing.
+    if (!base) return void passOnUnreviewed(tab, agentKind(reviewer).short, then);
+    startReview(tab, wt, base, then.changed, { pick: { agent: reviewer, model: '', effort: '' }, done: review => reviewed(tab, review, then) });
+  });
+}
+
+/** What a report says of a review that didn't come. @param {string} name the reviewer's */
+const unreviewed = name => `${name} stopped without a review`;
+
+/**
+ * The report goes on with no review.
+ * @param {Worker} tab
+ * @param {string} name the reviewer's
+ * @param {Then} then
+ */
+function passOnUnreviewed(tab, name, then) {
+  tab.worker = { ...tab.worker, state: WORKER_STATE.done, reviewed: unreviewed(name) };
+  then.passOn(unreviewed(name));
 }
 
 /**
@@ -47,7 +68,7 @@ function reviewed(tab, review, then) {
   if (tab.worker?.state !== WORKER_STATE.reviewing) return;
   const name = agentKind(review.pick.agent).short;
   const notes = review.notes;
-  const said = notes ? notesLine(name, notes).replace(/\.$/, '') : `${name} stopped without a review`;
+  const said = notes ? notesLine(name, notes).replace(/\.$/, '') : unreviewed(name);
   const next = afterReview({ rounds: tab.worker.rounds ?? 0, problems: !!notes && !notes.agrees, gone: !!tab.worker.gone });
   if (next === REVIEW_NEXT.fix && notes) {
     dropReview(tab);

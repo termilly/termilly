@@ -184,3 +184,10 @@ test('the fix round is a turn of its own: the last turn ending late doesn\'t sto
   const working = afterAgent(fixing, AGENT_STATE.working);
   assert.equal(afterAgent(working, AGENT_STATE.idle).state, WORKER_STATE.stopped, 'its own turn ending without a report');
 });
+
+test('a worker closed while its branch is reviewed has reported: its report goes on now, as the review closes with it', () => {
+  const w = { ...fresh, state: WORKER_STATE.reviewing, report: 'Done.', rounds: 0 };
+  assert.equal(quitInReview(w, true).state, WORKER_STATE.done);
+  assert.equal(quitInReview(w, true).report, 'Done.');
+  assert.equal(quitInReview({ ...fresh, state: WORKER_STATE.working }, true).state, WORKER_STATE.stopped);
+});

@@ -282,10 +282,10 @@ function restingHtml(tab, now, work) {
 
 /**
  * The done card of a terminal's worktree, in its own chat; nothing while its branch holds nothing. A worker's isn't
- * there while its starter is: it's in the starter's chat.
+ * there while its starter is: it's in the starter's chat. Either way, a worker's shows once it reported.
  * @param {Tab} tab
  */
-export const doneHtml = tab => (chatOf(tab) === tab ? cardHtml(tab) : '');
+export const doneHtml = tab => (chatOf(tab) === tab && !(tab.worker && isLive(tab.worker.state)) ? cardHtml(tab) : '');
 
 /**
  * A worker's done card, for its starter's chat: once it reported (and its branch was reviewed, if it is).
@@ -401,8 +401,8 @@ async function act(tab, action) {
   const wt = tab.worktree;
   const k = knownOf(tab);
   if (!wt || k.acting || reviewAct(tab, action, text => typerOf(tab)(text))) return;
-  // A worker's card is in its starter's chat: its dialogs open in that window.
-  const doc = (tab.worker ? state.tabs.get(tab.worker.parent) : tab)?.view?.el.ownerDocument ?? document;
+  // A worker's card is in its starter's chat, while that is there: its dialogs open in that window.
+  const doc = chatOf(tab).view?.el.ownerDocument ?? document;
   if (action === CARD_DO.allFiles || action === CARD_DO.fewerFiles || action === UNFOLD) {
     if (action === UNFOLD) k.resting = false;
     else k.allFiles = action === CARD_DO.allFiles;

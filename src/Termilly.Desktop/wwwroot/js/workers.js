@@ -178,7 +178,7 @@ function report({ summary, from }) {
 function passOn(tab, text, reviewed) {
   const heard = wake(tab, reportLine(nameOf(tab), text, reviewed));
   changed(tab);
-  if (tab.worktree && !tab.worker.toCard) void lookAtWork(tab);
+  if (tab.worktree && !tab.worker.toCard && state.tabs.has(tab.id)) void lookAtWork(tab);
   return heard;
 }
 
@@ -223,9 +223,10 @@ function follow(tab, agentState) {
 function ended(tab) {
   if (!tab.worker || !isLive(tab.worker.state)) return;
   const worker = /** @type {Tab & { worker: WorkerInfo }} */ (tab);
-  worker.worker = quitInReview(worker.worker);
-  // In review, it had reported: its report goes on once the review is over.
+  worker.worker = quitInReview(worker.worker, !state.tabs.has(worker.id));
+  // In review, it had reported: its report goes on once the review is over, or now when the review closed with it.
   if (worker.worker.state === WORKER_STATE.stopped) wake(worker, stoppedLine(nameOf(worker)));
+  if (worker.worker.state === WORKER_STATE.done) return void passOn(worker, worker.worker.report ?? '', '');
   changed(worker);
 }
 
