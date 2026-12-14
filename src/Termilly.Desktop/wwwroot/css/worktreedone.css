@@ -33,6 +33,14 @@
 .cv-done-line .cv-done-top { flex: 1; min-width: 0; }
 .cv-done-line > svg { flex: none; width: 12px; height: 12px; fill: none; stroke: var(--muted); stroke-width: 1.6; }
 .cv-done-behind { display: flex; align-items: center; gap: 8px; margin-top: 6px; color: var(--muted); }
+/* While a merge runs: its steps, the one under way with the spinner (css/history.css), the ones done ticked. */
+.cv-steps { display: grid; gap: 4px; padding-top: 6px; border-top: 1px solid var(--border); }
+.cv-step { display: flex; align-items: center; gap: 8px; color: var(--faint); }
+.cv-step.now { color: var(--text); }
+.cv-step.done { color: var(--muted); }
+.cv-step > svg { flex: none; width: 12px; height: 12px; fill: none; stroke: var(--ok); stroke-width: 1.5; }
+.cv-step-dot { flex: none; width: 12px; height: 12px; display: grid; place-items: center; }
+.cv-step-dot::after { content: ""; width: 4px; height: 4px; border-radius: 50%; background: var(--border-strong); }
 
 /* The done card's pull request and push dialog (js/worktreerequest.js). */
 .wt-req-ways { display: grid; gap: 1px; margin: 8px 0; padding: 8px; border: 1px solid var(--border); border-radius: 6px; }
