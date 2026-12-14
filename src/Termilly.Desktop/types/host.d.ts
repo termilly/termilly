@@ -222,6 +222,8 @@ interface NotificationSettings {
   openCenter: boolean;
   /** When a terminal's news goes to the notification center (js/inbox.js). */
   centerWhen: string;
+  /** What a schedule's row in the notification center shows of its run's output (js/inboxschedule.js). */
+  scheduleOutput: string;
   /** The sound (wwwroot/sounds, js/sounds.js) when an agent needs the user or wants attention; Off by choosing none. */
   soundNeedsInput: string;
   /** When the sounds play (js/sounds.js), by where the user is: the same choices as . */

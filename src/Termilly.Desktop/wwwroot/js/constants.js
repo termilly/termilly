@@ -1052,6 +1052,12 @@ export const SETTING_VALUES = Object.freeze({
     default: 'workspace',
     all: Object.freeze(['always', 'terminal', 'workspace', 'app']),
   }),
+  scheduleOutput: Object.freeze({
+    lastLine: 'last-line',
+    lastLines: 'last-lines',
+    default: 'last-line',
+    all: Object.freeze(['last-line', 'last-lines']),
+  }),
   sound: Object.freeze({
     none: 'none',
     ping1: 'ping-1',

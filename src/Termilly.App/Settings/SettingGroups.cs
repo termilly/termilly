@@ -398,6 +398,8 @@ internal sealed record NotificationSettings
     public bool OpenCenter { get; init; }
     /// <summary>When a terminal's news goes to the notification center (js/inbox.js).</summary>
     public string CenterWhen { get; init; } = SettingValues.CenterWhen.Default;
+    /// <summary>What a schedule's row in the notification center shows of its run's output (js/inboxschedule.js).</summary>
+    public string ScheduleOutput { get; init; } = SettingValues.ScheduleOutput.Default;
     /// <summary>The sound (wwwroot/sounds, js/sounds.js) when an agent needs the user or wants attention; Off by choosing none.</summary>
     public string SoundNeedsInput { get; init; } = SettingValues.Sound.Ping1;
     /// <summary>When the sounds play (js/sounds.js), by where the user is: the same choices as <see cref="CenterWhen"/>.</summary>
@@ -413,6 +415,7 @@ internal sealed record NotificationSettings
     public NotificationSettings Normalize() => this with
     {
         CenterWhen = SettingChecks.OneOf(CenterWhen, SettingValues.CenterWhen.All, SettingValues.CenterWhen.Default),
+        ScheduleOutput = SettingChecks.OneOf(ScheduleOutput, SettingValues.ScheduleOutput.All, SettingValues.ScheduleOutput.Default),
         SoundWhen = SettingChecks.OneOf(SoundWhen, SettingValues.SoundWhen.All, SettingValues.SoundWhen.Default),
         SoundNeedsInput = SettingChecks.OneOf(SoundNeedsInput, SettingValues.Sound.All, SettingValues.Sound.Ping1),
         SoundError = SettingChecks.OneOf(SoundError, SettingValues.Sound.All, SettingValues.Sound.None),

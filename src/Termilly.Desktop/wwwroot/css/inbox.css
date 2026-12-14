@@ -255,3 +255,21 @@ body.maximized .icon-maximize { display: none; }
 .edge.ne { top: 0; right: 0; cursor: nesw-resize; }
 .edge.sw { bottom: 0; left: 0; cursor: nesw-resize; }
 body.maximized .edge { display: none; }
+/* A schedule's run (js/inboxschedule.js): the chevron that opens its output sits at the row's end, and its × moves left
+   of it, over the age. The output reads as a terminal's, and scrolls past twelve lines. */
+.inbox-run.has-expand .inbox-title { padding-right: 20px; }
+.inbox-panel .inbox-run.has-expand > .inbox-clear { right: 24px; }
+.inbox-panel .inbox-expand { position: absolute; top: 3px; right: 2px; }
+.inbox-expand svg, .inbox-more svg { width: 16px; height: 16px; flex: none; stroke-width: 1; }
+.inbox-expand.open svg { transform: rotate(180deg); }
+.inbox-run-output { margin: 0 6px 6px; }
+.inbox-run-output.dotted { margin-left: 23px; }
+.inbox-output { max-height: calc(12 * 1.45em); margin: 0; padding: 6px 8px; overflow: auto; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg); color: var(--text); font-family: var(--mono); font-size: 11.5px; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
+.inbox-output.tail { color: var(--muted); }
+.inbox-output-note { color: var(--faint); font-size: 12px; }
+.inbox-output-tools { display: flex; align-items: center; justify-content: space-between; margin-top: 4px; }
+.inbox-link, .inbox-more { padding: 0; border: 0; background: none; color: var(--accent); font: inherit; font-size: 12px; cursor: pointer; }
+.inbox-more { display: inline-flex; align-items: center; gap: 1px; margin: 2px 0 0 -4px; }
+.inbox-more + .inbox-output { margin-top: 2px; }
+.inbox-more.open svg { transform: rotate(90deg); }
+.inbox-link:hover, .inbox-more:hover { text-decoration: underline; }

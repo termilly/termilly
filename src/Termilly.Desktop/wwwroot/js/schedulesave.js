@@ -6,11 +6,8 @@ import { PAGE, HOST } from './protocol.js';
 import { send, onHost } from './host.js';
 import { state, emit, EVENTS } from './store.js';
 import { addToPage } from './notepad.js';
-import { reportHeading, fileFor, RUN } from './schedulerules.js';
+import { reportHeading, fileFor, hasRan } from './schedulerules.js';
 
-/** Runs that have something to keep. A missed or skipped run never ran. */
-/** @type {Set<string>} */
-const RAN = new Set([RUN.worked, RUN.failed, RUN.stopped, RUN.sent]);
 
 /**
  * Keeps a run's report where its schedule asks.
@@ -19,7 +16,7 @@ const RAN = new Set([RUN.worked, RUN.failed, RUN.stopped, RUN.sent]);
  * @param {string} text the output as text, or an agent's reply
  */
 export function saveReport(schedule, run, text) {
-  if (!RAN.has(run.status) || (!schedule.toNotepad && !schedule.toFile)) return;
+  if (!hasRan(run.status) || (!schedule.toNotepad && !schedule.toFile)) return;
   const report = `${reportHeading(run.name, run.at, run.status)}\n\n${text.trim() || run.summary || '(no output)'}\n`;
   if (schedule.toNotepad && schedule.notepadPage.trim()) addToPage(schedule.notepadPage.trim(), report);
   if (schedule.toFile && schedule.file.trim()) send(PAGE.scheduleSaveFile, { runId: run.id, path: fileFor(schedule.file.trim(), run.at, run.name), text: report });
