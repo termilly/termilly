@@ -212,6 +212,35 @@ internal sealed class WorktreeMerger(LocalGit git)
     }
 
     /// <summary>
+    /// Brings <paramref name="branch"/> up to origin's copy, just fetched: in the repository's folder when it's on it,
+    /// else by moving the branch. Refused when the branch has commits origin hasn't, or is checked out elsewhere.
+    /// </summary>
+    public void FastForward(string repo, string branch)
+    {
+        var remote = GitCommands.Refs.RemotesPrefix + GitCommands.Origin + "/" + branch;
+        var folder = CheckedOutIn(repo, branch);
+        if (folder is not null && !SameFolder(folder, repo))
+        {
+            throw new IOException($"{branch} is checked out in {folder}. Pull it there.");
+        }
+        var mine = git.Text(repo, GitCommands.RevParse, Heads(branch));
+        if (!git.Result(repo, GitCommands.MergeBase, GitCommands.IsAncestor, mine, remote).Succeeded)
+        {
+            throw new IOException($"{branch} has commits origin hasn't. Nothing was pulled.");
+        }
+        if (folder is null)
+        {
+            git.Text(repo, GitCommands.UpdateRef, Heads(branch), remote, mine);
+            return;
+        }
+        if (InTheMiddle(repo))
+        {
+            throw new IOException($"The repository's folder {Busy}");
+        }
+        git.Text(repo, GitCommands.Merge, FastForwardOnly, NoOverwriteIgnore, remote);
+    }
+
+    /// <summary>
     /// Update the branch: <paramref name="into"/>'s new commits merged into the agent's branch in its worktree. False,
     /// and nothing changed, when they conflict: the agent is asked instead.
     /// </summary>

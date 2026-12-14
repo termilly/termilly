@@ -247,6 +247,12 @@ internal static partial class FromPage
         public static string Type => "worktree:commits";
     }
 
+    /// <summary>Branch brought up to origin's, after its pull request was merged on GitHub.</summary>
+    internal sealed record WorktreePullBase(string? RequestId = null, string? Repo = null, string? Branch = null) : IPageMessage
+    {
+        public static string Type => "worktree:pullBase";
+    }
+
     /// <summary>Only the agent's commits on Branch since From, put onto origin's Onto and pushed as Branch.</summary>
     internal sealed record WorktreePushOnto(string? RequestId = null, string? Repo = null, string? Branch = null, string? From = null, string? Onto = null) : IPageMessage
     {

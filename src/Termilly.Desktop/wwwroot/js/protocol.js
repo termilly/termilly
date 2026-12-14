@@ -248,6 +248,7 @@ export const PAGE = Object.freeze({
   worktreeCommits: 'worktree:commits',
   worktreeCreate: 'worktree:create',
   worktreeMerge: 'worktree:merge',
+  worktreePullBase: 'worktree:pullBase',
   worktreePushOnto: 'worktree:pushOnto',
   worktreeRemove: 'worktree:remove',
   worktreeRename: 'worktree:rename',
@@ -695,6 +696,7 @@ export const HOST = Object.freeze({
 /** @typedef {{ requestId?: string|null, repo?: string|null, branch?: string|null, into?: string|null }} Page_worktreeCommits */
 /** @typedef {{ requestId?: string|null, folder?: string|null, branch?: string|null, base?: string|null }} Page_worktreeCreate */
 /** @typedef {{ requestId?: string|null, repo?: string|null, path?: string|null, branch?: string|null, into?: string|null, kind?: string|null, message?: string|null }} Page_worktreeMerge */
+/** @typedef {{ requestId?: string|null, repo?: string|null, branch?: string|null }} Page_worktreePullBase */
 /** @typedef {{ requestId?: string|null, repo?: string|null, branch?: string|null, from?: string|null, onto?: string|null }} Page_worktreePushOnto */
 /** @typedef {{ requestId?: string|null, repo?: string|null, path?: string|null, branch?: string|null, deleteBranch?: boolean, force?: boolean, branchMerged?: boolean }} Page_worktreeRemove */
 /** @typedef {{ requestId?: string|null, repo?: string|null, branch?: string|null, to?: string|null }} Page_worktreeRename */
@@ -1153,6 +1155,7 @@ export const HOST = Object.freeze({
  *   'worktree:commits': Page_worktreeCommits,
  *   'worktree:create': Page_worktreeCreate,
  *   'worktree:merge': Page_worktreeMerge,
+ *   'worktree:pullBase': Page_worktreePullBase,
  *   'worktree:pushOnto': Page_worktreePushOnto,
  *   'worktree:remove': Page_worktreeRemove,
  *   'worktree:rename': Page_worktreeRename,

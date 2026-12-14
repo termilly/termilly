@@ -71,7 +71,7 @@ export function actionsOf(state, work) {
  * @param {number} n
  * @param {string} one what one of them is called
  */
-const count = (n, one) => `${n} ${one}${n === 1 ? '' : 's'}`;
+export const count = (n, one) => `${n} ${one}${n === 1 ? '' : 's'}`;
 
 /**
  * What the branch holds, in a line: "2 commits, 3 files · from main".

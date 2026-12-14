@@ -10,7 +10,7 @@ public sealed class WorktreePublisherTests : IDisposable
 {
     private readonly string _root = Path.Combine(Path.GetTempPath(), "termilly-publish-" + Guid.NewGuid().ToString("N"));
     private readonly WorktreeWork _work = new(TestServices.Git);
-    private readonly WorktreePublisher _publisher = new(TestServices.Git, TestServices.GitRunner);
+    private readonly WorktreePublisher _publisher = new(TestServices.Git, TestServices.GitRunner, new WorktreeMerger(TestServices.Git));
     private const string Branch = "agent/fix";
     private const string Local = "bugfix";
 
@@ -86,5 +86,33 @@ public sealed class WorktreePublisherTests : IDisposable
         Assert.Throws<IOException>(() => _publisher.PushOnto(Repo, Branch, Local, "develop"));
         Assert.Equal("", Git(Origin, "branch", "--list", Branch));
         Assert.Equal(2, Git(Repo, "worktree", "list").Split('\n', StringSplitOptions.RemoveEmptyEntries).Length);
+    }
+
+    /// <summary>After the request was merged on GitHub: the base brought up to origin's, checked out here or nowhere.</summary>
+    [Fact]
+    public void PullingTheBaseBringsItUpToOrigins()
+    {
+        var other = Path.Combine(_root, "other");
+        Git(_root, "clone", "-q", Origin, other);
+        Git(other, "config", "user.name", "Test");
+        Git(other, "config", "user.email", "test@example.com");
+        Git(other, "checkout", "-q", "develop");
+        Commit(other, "merged.txt", "merged on GitHub\n", "Merge pull request #1");
+        Git(other, "checkout", "-q", "main");
+        Commit(other, "m.txt", "m\n", "main moves");
+        Git(other, "push", "-q", "origin", "develop", "main");
+        _publisher.PullBase(Repo, "develop");
+        Assert.Equal(Git(other, "rev-parse", "develop"), Git(Repo, "rev-parse", "refs/heads/develop"));
+        _publisher.PullBase(Repo, "main");
+        Assert.True(File.Exists(Path.Combine(Repo, "m.txt")));
+        Git(Repo, "checkout", "-q", "develop");
+        Commit(Repo, "mine.txt", "mine\n", "mine, not on origin");
+        Git(Repo, "checkout", "-q", "main");
+        Git(other, "checkout", "-q", "develop");
+        Commit(other, "theirs.txt", "theirs\n", "theirs");
+        Git(other, "push", "-q", "origin", "develop");
+        var mine = Git(Repo, "rev-parse", "refs/heads/develop");
+        Assert.Throws<IOException>(() => _publisher.PullBase(Repo, "develop"));
+        Assert.Equal(mine, Git(Repo, "rev-parse", "refs/heads/develop"));
     }
 }

@@ -268,6 +268,11 @@ internal sealed class WorktreeHandler(PageChannel page, Worktrees worktrees, Wor
             publisher.PushOnto(m.Repo ?? "", m.Branch ?? "", m.From ?? "", m.Onto ?? "");
             page.Post(new ToPage.WorktreeDone(m.RequestId));
         }));
+        router.On<FromPage.WorktreePullBase>(m => Answer(m.RequestId, () =>
+        {
+            publisher.PullBase(m.Repo ?? "", m.Branch ?? "");
+            page.Post(new ToPage.WorktreeDone(m.RequestId));
+        }));
         router.On<FromPage.WorktreeUpdate>(m => Answer(m.RequestId, () =>
             page.Post(new ToPage.WorktreeUpdated(m.RequestId, merger.Update(m.Path ?? "", m.Into ?? "")))));
         router.On<FromPage.WorktreeUndoMerge>(m => Answer(m.RequestId, () =>

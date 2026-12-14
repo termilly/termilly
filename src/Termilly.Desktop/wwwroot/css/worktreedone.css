@@ -33,3 +33,13 @@
 .cv-done-line .cv-done-top { flex: 1; min-width: 0; }
 .cv-done-line > svg { flex: none; width: 12px; height: 12px; fill: none; stroke: var(--muted); stroke-width: 1.6; }
 .cv-done-behind { display: flex; align-items: center; gap: 8px; margin-top: 6px; color: var(--muted); }
+
+/* The done card's pull request and push dialog (js/worktreerequest.js). */
+.wt-req-ways { display: grid; gap: 1px; margin: 8px 0; padding: 8px; border: 1px solid var(--border); border-radius: 6px; }
+.wt-req-ways .gw-warn { margin: 0 0 4px; color: var(--attention); }
+.wt-req-more { display: flex; align-items: center; gap: 8px; margin-top: 4px; color: var(--muted); }
+.wt-req-more .link-btn { margin-left: auto; }
+.wt-req-filter { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
+.wt-req-filter .field { flex: 1; }
+.wt-req-all { height: 180px; }
+.wt-req-steps { display: grid; gap: 4px; margin-top: 8px; color: var(--text); }

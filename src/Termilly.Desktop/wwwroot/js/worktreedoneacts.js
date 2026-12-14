@@ -1,15 +1,13 @@
 // @ts-check
 // What the done card of an agent's worktree does (worktreedone.js draws it): a merge into any local branch, as its
-// kind says, and Undo; a pull request or a push with the Git window's own dialogs; the changes in the Git window; what
+// kind says, and Undo; the branch brought up to its base; the changes in the Git window; what
 // a merge leaves (Settings › Agents › After a merge).
 
 import { PAGE } from './protocol.js';
 import { request } from './host.js';
 import { state, persist, emit, EVENTS, tabTitle } from './store.js';
 import { showToast } from './toasts.js';
-import { askOn, GIT_TAB } from './gitwindowstate.js';
-import { gitHubOf, whyNoGitHub } from './github.js';
-import { openPush, openPullRequest, canPush } from './gitwrite.js';
+import { GIT_TAB } from './gitwindowstate.js';
 import { removeWorktree } from './worktree.js';
 import { SETTING_VALUES } from './constants.js';
 
@@ -20,44 +18,6 @@ const AFTER = SETTING_VALUES.afterMerge;
 
 /** What each way a merge got there says, after "Merged into main.". @type {Record<string, string>} */
 const PLACE_NOTE = { moved: 'The branch was moved ahead; no folder was touched.', aside: 'Done in a worktree made for it, removed after.' };
-
-/**
- * The Git window's context for the worktree: its status, and how it asks the host.
- * @param {Worktree} wt
- * @param {Document} doc
- * @param {import('./github.js').GitHubStatus} github
- */
-async function writeContext(wt, doc, github) {
-  /** @type {import('./gitsafety.js').Ask} */
-  const ask = (type, payload) => askOn(null, type, payload);
-  const repo = await ask(PAGE.gitviewStatus, { folder: wt.path });
-  /** @type {import('./gitwrite.js').WriteContext} */
-  const ctx = { repo, ask, refresh: async () => {}, showGitError: async text => { showToast({ text }, doc); }, github };
-  return ctx;
-}
-
-/**
- * A pull request for the branch, with the Git window's own dialogs: Push first when there is something to push (it
- * asks, and Create pull request follows), else Create pull request.
- * @param {Worktree} wt
- * @param {Document} doc
- */
-export async function pullRequest(wt, doc) {
-  const github = await gitHubOf(wt.repo);
-  if (!github.available) return void showToast({ text: whyNoGitHub(github) }, doc);
-  const ctx = await writeContext(wt, doc, github);
-  await (canPush(ctx.repo) ? openPush(ctx) : openPullRequest(ctx));
-}
-
-/**
- * Pushes the branch only, with the Git window's Push dialog.
- * @param {Worktree} wt
- * @param {Document} doc
- */
-export async function pushOnly(wt, doc) {
-  const github = await gitHubOf(wt.repo);
-  await openPush(await writeContext(wt, doc, github));
-}
 
 /**
  * Merges the branch into `into` as `kind` says; the card then says so, with Undo. What a merge leaves is the setting's.

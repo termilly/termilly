@@ -9,8 +9,9 @@ namespace Termilly.Desktop;
 /// commits are put onto origin's copy of the target, in a worktree made for it, and pushed under the agent's branch
 /// name. The agent's branch and folder stay as they are.
 /// </summary>
-internal sealed class WorktreePublisher(LocalGit git, LocalGitRunner runner)
+internal sealed class WorktreePublisher(LocalGit git, LocalGitRunner runner, WorktreeMerger merger)
 {
+    private const string Fetch = "fetch";
     private const string Detach = "--detach";
     private const string CherryPick = "cherry-pick";
     private const string Abort = "--abort";
@@ -47,6 +48,16 @@ internal sealed class WorktreePublisher(LocalGit git, LocalGitRunner runner)
         {
             git.Result(repo, GitCommands.Worktree, GitCommands.RemoveWorktree, GitCommands.Options.Force, folder);
         }
+    }
+
+    /// <summary>
+    /// Pull <paramref name="branch"/> after its pull request was merged on GitHub: origin's copy fetched, then the
+    /// branch brought up to it (<see cref="WorktreeMerger.FastForward"/>).
+    /// </summary>
+    public void PullBase(string repo, string branch)
+    {
+        runner.Write(repo, [Fetch, GitCommands.Origin, WorktreeWork.Heads(branch) + ":" + GitCommands.Refs.RemotesPrefix + GitCommands.Origin + "/" + branch], PushTimeout);
+        merger.FastForward(repo, branch);
     }
 
     /// <summary>The commits, oldest first, on the detached copy of origin's branch; none of them when one doesn't apply.</summary>

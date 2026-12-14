@@ -20,7 +20,10 @@ import { commandFor, withCommand } from './worktreesetuprules.js';
 import { DONE, DO, PROMPT, stateOf, actionsOf, summary, stateWord, warning, labelOf, rowLine, mergedNote, againSummary, behindLine } from './worktreedonerules.js';
 import { ROUTE, KIND_WORD, routesOf, suggestedRoute } from './worktreeroutes.js';
 import { CARD, CARD_DO, PICK, topHtml, askingHtml, allFilesListHtml } from './worktreedonecard.js';
-import { pullRequest, pushOnly, merge, undoMerge, updateBranch, seeChanges, mergeTargets } from './worktreedoneacts.js';
+import { merge, undoMerge, updateBranch, seeChanges, mergeTargets } from './worktreedoneacts.js';
+import { openRequest, REQUEST_RESULT } from './worktreerequest.js';
+import { requestCardHtml, requestAct, unpushedOf } from './worktreerequestcard.js';
+import { REQUEST_STATE } from './worktreerequestrules.js';
 import { setAside } from './worktreeaside.js';
 
 /** @typedef {import('./worktreedonerules.js').Work} Work */
@@ -31,9 +34,11 @@ import { setAside } from './worktreeaside.js';
  * follows; acting: a button's work is under way, and the buttons wait. github: the repository is on GitHub. What the
  * user set on the card: route, the way picked (null: the suggested one); allFiles, filter, folded: Show all, its
  * filter and folded folders; into, kind: the merge's target and kind (null: the base, the setting's); resting: Keep
- * working folded the card into a line.
+ * working folded the card into a line. unpushed: the branch's commits its pull request doesn't have yet; poll: the
+ * next look while a request is open (its checks and review change on GitHub).
  * @typedef {{ work: Work | null, pr: PullRequest | null, asked: boolean, again: boolean, acting: boolean, github: boolean,
- *   route: string | null, allFiles: boolean, filter: string, folded: Set<string>, into: string | null, kind: string | null, resting: boolean }} Known
+ *   route: string | null, allFiles: boolean, filter: string, folded: Set<string>, into: string | null, kind: string | null, resting: boolean,
+ *   unpushed: number, poll: ReturnType<typeof setTimeout> | null }} Known
  */
 
 /** @type {WeakMap<Tab, Known>} */
@@ -47,12 +52,14 @@ const typers = new WeakMap();
 const BUILT = new Set(/** @type {string[]} */ ([ROUTE.merge, ROUTE.keep, ROUTE.pullRequest, ROUTE.push, ROUTE.aside]));
 /** A folded card's line opens it again. */
 const UNFOLD = 'unfold';
+/** While a pull request is open, the card looks again this often. */
+const REQUEST_REFRESH_MS = 60_000;
 
 /** @param {Tab} tab */
 const knownOf = tab => {
   let k = known.get(tab);
   if (!k) {
-    k = { work: null, pr: null, asked: false, again: false, acting: false, github: false, route: null, allFiles: false, filter: '', folded: new Set(), into: null, kind: null, resting: false };
+    k = { work: null, pr: null, asked: false, again: false, acting: false, github: false, route: null, allFiles: false, filter: '', folded: new Set(), into: null, kind: null, resting: false, unpushed: 0, poll: null };
     known.set(tab, k);
   }
   return k;
@@ -104,11 +111,14 @@ export async function lookAtWork(tab) {
     k.work = answer.ok ? answer.work : null;
     k.github = !!k.work && (await gitHubOf(wt.repo)).available;
     k.pr = k.work ? await pullRequestOf(wt, k.work, k.github) : null;
+    k.unpushed = await unpushedOf(wt, k.pr);
   } finally {
     k.asked = false;
   }
   if (!state.tabs.has(tab.id)) return;
   changed(tab);
+  clearTimeout(k.poll ?? undefined);
+  k.poll = k.pr?.state === REQUEST_STATE.open ? setTimeout(() => state.tabs.has(tab.id) && lookAtWork(tab), REQUEST_REFRESH_MS) : null;
   if (k.again) {
     k.again = false;
     lookAtWork(tab);
@@ -159,6 +169,7 @@ function routeOf(tab, routes) {
  */
 function plainHtml(tab, now) {
   const k = knownOf(tab);
+  if (now === DONE.pr && k.pr) return requestCardHtml({ pr: k.pr, unpushed: k.unpushed, acting: k.acting });
   const merged = tab.worktree?.merged;
   const base = merged?.base ?? k.work?.base ?? '';
   const agent = agentKind(runningAgent(tab) ?? '').short;
@@ -256,9 +267,24 @@ async function go(tab, wt, doc) {
   if (route === ROUTE.merge && now === DONE.conflicts) await typers.get(tab)?.(PROMPT.update(k.work?.base ?? ''));
   else if (route === ROUTE.merge) await merge(tab, wt, { into: k.into ?? k.work?.base ?? '', kind: k.kind ?? state.settings.agents.mergeKind }, doc);
   else if (route === ROUTE.keep) k.resting = true;
-  else if (route === ROUTE.pullRequest) await pullRequest(wt, doc);
-  else if (route === ROUTE.push) await pushOnly(wt, doc);
+  else if (route === ROUTE.pullRequest || route === ROUTE.push) await startRequest(tab, wt, doc, route === ROUTE.push);
   else if (route === ROUTE.aside) setAside(tab, k.work);
+}
+
+/**
+ * The pull request or push dialog; a merge here when it was picked there instead.
+ * @param {Tab} tab
+ * @param {NonNullable<Tab['worktree']>} wt
+ * @param {Document} doc
+ * @param {boolean} pushOnly
+ */
+async function startRequest(tab, wt, doc, pushOnly) {
+  const k = knownOf(tab);
+  if (!k.work) return;
+  const ended = await openRequest(tab, wt, k.work, doc, { pushOnly });
+  if (ended !== REQUEST_RESULT.mergeHere) return;
+  k.route = ROUTE.merge;
+  await merge(tab, wt, { into: k.work.base, kind: k.kind ?? state.settings.agents.mergeKind }, doc);
 }
 
 /**
@@ -279,17 +305,7 @@ async function act(tab, action) {
   k.acting = true;
   redraws.get(tab)?.();
   try {
-    if (action === CARD_DO.go) await go(tab, wt, doc);
-    else if (action === DO.see) seeChanges(wt, k.work);
-    else if (action === DO.openPr && k.pr) send(PAGE.openUrl, { url: k.pr.url });
-    else if (action === DO.commit) await typers.get(tab)?.(PROMPT.commit);
-    else if (action === DO.update) await typers.get(tab)?.(PROMPT.update(k.work?.base ?? ''));
-    else if (action === DO.pr) await pullRequest(wt, doc);
-    else if (action === DO.undo) await undoMerge(wt, doc);
-    else if (action === DO.keep) k.resting = true;
-    else if (action === DO.mergeNew && wt.merged) await merge(tab, wt, { into: wt.merged.base, kind: state.settings.agents.mergeKind }, doc);
-    else if (action === DO.updateBranch && k.work && !(await updateBranch(wt, k.work.base, doc))) await typers.get(tab)?.(PROMPT.update(k.work.base));
-    else if (action === DO.discard || action === DO.cleanup) await openCleanup(tab);
+    if (!(await requestAct(tab, action, { pr: k.pr, work: k.work, doc }))) await cardAct(tab, wt, action, doc);
   } finally {
     k.acting = false;
   }
@@ -297,6 +313,28 @@ async function act(tab, action) {
   // The buttons are back at once; what the branch holds now follows.
   redraws.get(tab)?.();
   await lookAtWork(tab);
+}
+
+/**
+ * Does what one of the card's own buttons says (the request card's are js/worktreerequestcard.js's).
+ * @param {Tab} tab
+ * @param {NonNullable<Tab['worktree']>} wt
+ * @param {string} action
+ * @param {Document} doc
+ */
+async function cardAct(tab, wt, action, doc) {
+  const k = knownOf(tab);
+  if (action === CARD_DO.go) await go(tab, wt, doc);
+  else if (action === DO.see) seeChanges(wt, k.work);
+  else if (action === DO.openPr && k.pr) send(PAGE.openUrl, { url: k.pr.url });
+  else if (action === DO.commit) await typers.get(tab)?.(PROMPT.commit);
+  else if (action === DO.update) await typers.get(tab)?.(PROMPT.update(k.work?.base ?? ''));
+  else if (action === DO.pr) await startRequest(tab, wt, doc, false);
+  else if (action === DO.undo) await undoMerge(wt, doc);
+  else if (action === DO.keep) k.resting = true;
+  else if (action === DO.mergeNew && wt.merged) await merge(tab, wt, { into: wt.merged.base, kind: state.settings.agents.mergeKind }, doc);
+  else if (action === DO.updateBranch && k.work && !(await updateBranch(wt, k.work.base, doc))) await typers.get(tab)?.(PROMPT.update(k.work.base));
+  else if (action === DO.discard || action === DO.cleanup) await openCleanup(tab);
 }
 
 /**
