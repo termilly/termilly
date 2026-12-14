@@ -12,7 +12,9 @@ import { RUN_VIEW, viewOf, viewBeforeStart } from './teamrunview.js';
 import { waitingText } from './teamlimits.js';
 
 /** What the page does itself with a click here (besides TEAM_ACTION, which the host does). */
-export const PAGE_ACT = Object.freeze({ ownWindow: 'ownWindow', needs: 'needs' });
+export const PAGE_ACT = Object.freeze({ ownWindow: 'ownWindow', needs: 'needs', cancelRun: 'cancelRun' });
+/** Cancel's button, and the confirm button of its question (js/teamcancel.js). */
+export const CANCEL_RUN_LABEL = 'Cancel run';
 /** How each run state reads in the bar. @type {Readonly<Record<string, string>>} */
 const STATE_WORD = Object.freeze({
   [RUN_STATE.planning]: 'Planning', [RUN_STATE.planReady]: 'Plan waits for you', [RUN_STATE.running]: 'Building',
@@ -41,7 +43,7 @@ function statusHtml(run, live) {
 }
 
 /**
- * What you can do with the run from its bar: what waits on you, Auto accept, Allow everything, Pause or Go on, Abort, Close for now or Resume.
+ * What you can do with the run from its bar: what waits on you, Auto accept, Allow everything, Pause or Go on, Abort or Cancel run, Close for now or Resume.
  * @param {import('./teamstate.js').TeamRun} run
  * @param {boolean} away the page is in a window of its own
  * @param {boolean} live
@@ -52,13 +54,16 @@ function actionsHtml(run, away, live) {
     : run.state === RUN_STATE.paused ? `<button class="btn" data-tm="${TEAM_ACTION.unpause}">Go on</button>` : '';
   // While the Orchestrator plans there's no plan to Abort beside yet: Abort is in the bar.
   const abort = run.state === RUN_STATE.planning ? `<button class="btn" data-tm="${TEAM_ACTION.abort}">Abort</button>` : '';
+  // Once tasks are built Abort is refused: Cancel run stops the run and keeps what it built.
+  const building = run.state === RUN_STATE.running || run.state === RUN_STATE.paused;
+  const cancel = building ? `<button class="btn" data-tm="${PAGE_ACT.cancelRun}">${CANCEL_RUN_LABEL}</button>` : '';
   const close = run.state === RUN_STATE.closed ? `<button class="btn primary" data-tm="${TEAM_ACTION.resume}">Resume</button>`
     : live ? `<button class="btn" data-tm="${TEAM_ACTION.closeForNow}">Close for now</button>` : '';
   // In its own window what waits on you is on the page; in the main one it's in the notification center.
   const chip = waiting && !away ? `<button class="tm-chip-needs" data-tm="${PAGE_ACT.needs}" title="Answer in the notification center">${iconHtml(ICONS.bell)}${waiting} need${waiting === 1 ? 's' : ''} you</button>` : '';
   const own = away ? '' : `<button class="pane-btn" data-tm="${PAGE_ACT.ownWindow}" title="Move to its own window">${ICONS.detach}</button>`;
   const auto = autoAcceptHtml(run, { label: 'Auto accept', cls: 'tm-bar-auto', act: action => `data-tm="${action}"` });
-  return `<span class="files-tools tm-head-tools">${chip}${auto}${allowEverythingHtml(run)}${pause}${abort}${close}${own}</span>`;
+  return `<span class="files-tools tm-head-tools">${chip}${auto}${allowEverythingHtml(run)}${pause}${abort}${cancel}${close}${own}</span>`;
 }
 
 /**

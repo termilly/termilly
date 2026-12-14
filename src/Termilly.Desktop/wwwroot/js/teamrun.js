@@ -32,6 +32,7 @@ import { patchHtml } from './patchdom.js';
 
 import { runBarHtml, PAGE_ACT } from './teamrunbar.js';
 import { askHtml, draftOf, dropDraft } from './teamasks.js';
+import { cancelRun } from './teamcancel.js';
 import { waitsText } from './teamlimits.js';
 
 export { RUN_VIEW, ownView } from './teamrunview.js';
@@ -252,6 +253,7 @@ export function clickRun(run, target, redraw) {
   if (!button || !what) return null;
   if (what === PAGE_ACT.ownWindow) return what;
   if (what === PAGE_ACT.needs) return emit(EVENTS.openInbox, { teams: true }), null;
+  if (what === PAGE_ACT.cancelRun) return void cancelRun(run), null;
   if (clickSummary(run, button, what)) return null;
   if (clickUnder(run, button, what, redraw)) return null;
   if (clickPlan(run, button, what, { draftOf, redraw })) return null;
