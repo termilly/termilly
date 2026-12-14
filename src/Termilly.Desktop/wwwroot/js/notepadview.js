@@ -6,7 +6,7 @@
 // the box's left margin selects the line there, a drag from it the lines it passes.
 
 import { escapeHtml } from './ui.js';
-import { bandInView, lineAtY, linesSpan } from './notepadlines.js';
+import { bandInView, lineAtY, linesSpan, spotAt, SPOT } from './notepadlines.js';
 
 /** The text's size in pixels: its default, and how small and big Ctrl+wheel takes it. */
 export const NP_FONT = Object.freeze({ default: 13, min: 8, max: 32 });
@@ -21,8 +21,6 @@ const SIZE_KEYS = Object.freeze({ Equal: 1, NumpadAdd: 1, Minus: -1, NumpadSubtr
 const SIZE_VAR = '--np-size';
 const LINE_HEIGHT = 1.5;
 const ARIA_HIDDEN = 'aria-hidden';
-/** The pointer over the left margin, where a click selects lines: an arrow, as code editors show there. */
-const MARGIN_CURSOR = 'default';
 
 /**
  * What the view works with: the text box, the editor around it, what holds the editor (the text's size is set there and
@@ -147,11 +145,34 @@ function resize(v, px) {
 }
 
 /**
- * Whether a pointer is over the box's left margin (the line numbers, or the room before the text without them).
- * @param {HTMLTextAreaElement} area
+ * What a pointer is over in a box: its scroll bars, its left margin (the line numbers, or the room before the text
+ * without them) when it has one, or the text.
+ * @param {HTMLElement} el
  * @param {MouseEvent} e
+ * @param {boolean} withMargin
  */
-const inMargin = (area, e) => e.clientX - area.getBoundingClientRect().left < (parseFloat(getComputedStyle(area).paddingLeft) || 0);
+function spotUnder(el, e, withMargin) {
+  const rect = el.getBoundingClientRect();
+  const margin = withMargin ? parseFloat(getComputedStyle(el).paddingLeft) || 0 : 0;
+  const box = { width: el.clientWidth, height: el.clientHeight, margin };
+  return spotAt(box, e.clientX - rect.left - el.clientLeft, e.clientY - rect.top - el.clientTop);
+}
+
+/**
+ * Keeps a box's data-spot on what the pointer is over, so its pointer shows it (css/panels.css): an arrow on the scroll
+ * bars, not the text beam, and with a margin, there the arrow turned right, as code editors show where a click selects
+ * lines.
+ * @param {HTMLElement} el
+ * @param {boolean} withMargin
+ */
+export function wireSpot(el, withMargin) {
+  /** @param {MouseEvent} e */
+  const show = e => { el.dataset.spot = spotUnder(el, e, withMargin); };
+  // Not while a button is held (a drag keeps its pointer); let go, it shows what it's over now.
+  el.addEventListener('mousemove', e => { if (!e.buttons) show(e); });
+  el.addEventListener('mouseup', show);
+  el.addEventListener('mouseleave', () => { delete el.dataset.spot; });
+}
 
 /**
  * The line under a pointer, by where each line's rows are.
@@ -172,9 +193,9 @@ function lineUnder(v, e) {
  */
 function wireLineSelect(v, moved) {
   const { area } = v;
-  area.addEventListener('mousemove', e => { if (!e.buttons) area.style.cursor = inMargin(area, e) ? MARGIN_CURSOR : ''; });
+  wireSpot(area, true);
   area.addEventListener('mousedown', e => {
-    if (e.button !== 0 || !inMargin(area, e)) return;
+    if (e.button !== 0 || spotUnder(area, e, true) !== SPOT.margin) return;
     e.preventDefault(); // not the box's own caret placing
     area.focus();
     const first = lineUnder(v, e);

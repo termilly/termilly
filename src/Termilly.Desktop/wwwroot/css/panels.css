@@ -173,6 +173,13 @@ body:not([data-layout="minimal"]) .files-head + .files-bar { padding-top: 8px; }
 /* Close under the toolbar, as an editor's text is. */
 .np-text, .np-layer, .np-measure { margin: 0; padding: 8px 4px 8px 14px; font: var(--np-size, 13px)/1.5 var(--mono); tab-size: 4; white-space: pre-wrap; overflow-wrap: break-word; }
 .np-text { position: relative; z-index: 1; flex: 1; min-width: 0; border: 0; outline: none; background: transparent; color: var(--text); resize: none; }
+/* The pointer by what it's over (js/notepadview.js: wireSpot): an arrow on the scroll bars, not the text beam, and on
+   the left margin, where a click selects lines, the arrow turned right, as code editors show there. Drawn on whole
+   pixels at the system arrow's size, its tip the hot spot. */
+.np-text[data-spot="scrollbar"] { cursor: default; }
+.np-text[data-spot="margin"] {
+  cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='13' height='20' viewBox='0 0 13 20'%3E%3Cpath d='M12.5.5v16l-4-4-3 6-2-1 3-6H.5z' fill='%23000' stroke='%23fff' stroke-linejoin='miter'/%3E%3C/svg%3E") 12 0, default;
+}
 /* The page's toolbar under the tabs (its file, copying to a note, its view switches) and its status bar at the foot. */
 .np-toolbar { padding: 3px 6px; border-bottom: 1px solid var(--border); }
 .np-toolbar .pane-btn:last-child svg { width: 16px; height: 16px; stroke-width: 1; }

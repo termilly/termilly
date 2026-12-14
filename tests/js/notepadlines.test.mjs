@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-const { bandInView, lineAtY, linesSpan } = await import('../../src/Termilly.Desktop/wwwroot/js/notepadlines.js');
+const { bandInView, lineAtY, linesSpan, spotAt, SPOT } = await import('../../src/Termilly.Desktop/wwwroot/js/notepadlines.js');
 
 test('the caret line mark stays inside the box: cut at its edges, none when scrolled out of sight', () => {
   assert.deepEqual(bandInView(40, 20, 300), { top: 40, height: 20 });
@@ -32,4 +32,14 @@ test('whole lines run up to the next line, the line break with them; the last to
   assert.deepEqual(linesSpan(text, 2, 2), { start: 16, end: 21 });
   assert.deepEqual(linesSpan(text, 2, 0), { start: 0, end: 21 });
   assert.deepEqual(linesSpan('', 0, 0), { start: 0, end: 0 });
+});
+
+test('the pointer over the box: its scroll bars, its left margin (where a click selects lines), or the text', () => {
+  const box = { width: 300, height: 200, margin: 14 }; // inside the scroll bars, and the text's left padding
+  assert.equal(spotAt(box, 100, 50), SPOT.text);
+  assert.equal(spotAt(box, 5, 50), SPOT.margin);
+  assert.equal(spotAt(box, 305, 50), SPOT.scrollbar); // the upright bar, past the text's width
+  assert.equal(spotAt(box, 100, 204), SPOT.scrollbar); // the bar along the foot (no word wrap)
+  assert.equal(spotAt(box, 5, 204), SPOT.scrollbar); // the bar wins over the margin above it
+  assert.equal(spotAt({ ...box, margin: 0 }, 0, 50), SPOT.text); // no margin (a Markdown page as it reads)
 });

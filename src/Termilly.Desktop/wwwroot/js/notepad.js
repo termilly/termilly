@@ -17,7 +17,7 @@ import { padLinks } from './notepadlinks.js';
 import { KEY_ID } from './keymap.js';
 import { copyOut as copyFrom, textBoxMenu } from './textmenu.js';
 import { dockPanel, NOTEPAD_DOCK } from './dockpanel.js';
-import { padView, NP_FONT } from './notepadview.js';
+import { padView, NP_FONT, wireSpot } from './notepadview.js';
 import { addToTodoItem } from './todomenu.js';
 import { fileStartItems, workspaceOfPath } from './teamstartentry.js';
 import { VIEW_DEFAULTS, CARRIED_VIEWS, viewOf, markdownForFile, mdViewOf, setMdView, MD_VIEW, previewWhenMarkdown } from './notepadviews.js';
@@ -136,6 +136,7 @@ const view = padView(area, find(panel, '.np-status'), {
 /** A Markdown page's row under the toolbar: its formatting tools, then its view switch. */
 const mdBar = find(panel, '.np-mdbar');
 const previewEl = find(panel, '.np-preview');
+wireSpot(previewEl, false);
 /** The Rich view: the page as it reads, written in; each change becomes the page's text, as typing in the box does. */
 const rich = new RichEditor(previewEl, {
   onEdit: text => {
