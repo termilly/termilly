@@ -127,7 +127,7 @@ step('a worker\'s branch comes back as the done card in its starter\'s chat; the
   await until(async () => (await doneCard(started.id))?.ways.length > 0, 'its card in the starter\'s chat');
   const card = await doneCard(started.id);
   assert.equal(card.from, 'Claude · Plain branch');
-  assert.ok(card.ways.includes('Merge into'), card.ways.join(', '));
+  assert.equal(card.ways[0], 'Merge into main', 'into the starter\'s branch');
   await app.screenshot('worker-done-card');
   await sendWay(started.id, 'Keep working on this branch');
   await until(async () => (await prompts()).some(p => /For your worker Claude \(Plain branch, terminal \w+\) the user picked: Keep working on this branch, for its branch worker\/plain-branch-/.test(p)), 'the starter was told');
@@ -160,7 +160,9 @@ step('with the workspace\'s reviewer, the branch is reviewed, sent back once, an
   await until(async () => (await worker(started.id))?.state === 'done', 'the fix was reviewed and passed');
   const done = await worker(started.id);
   assert.equal(done.reviewed, 'Codex found nothing to change');
-  const woken = (await prompts()).filter(p => p.includes('(Reviewed branch, terminal'));
+  const heard = async () => (await prompts()).filter(p => p.includes('(Reviewed branch, terminal'));
+  await until(async () => (await heard()).length > 0, 'the starter was woken');
+  const woken = await heard();
   assert.equal(woken.length, 1, 'the starter heard only once, after the review');
   assert.match(woken[0], /reports \(Codex found nothing to change\): Fixed the review notes\./);
   await until(async () => (await doneCard(started.id))?.ways.length > 0, 'its card in the starter\'s chat');
