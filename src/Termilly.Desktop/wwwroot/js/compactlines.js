@@ -30,7 +30,7 @@ export const CHANGES_BUTTON = '.cv-changes';
  * @param {{ kept: boolean, inRepo: boolean }} where
  */
 export const showsAgentChanges = ({ kept, inRepo }) => kept || !inRepo;
-/** The button under the newest reply that copies it (compact.js copies it). */
+/** The button under each turn's last reply that copies it (compact.js copies it). */
 export const COPY_REPLY = '.cv-copy-reply';
 /**
  * The button's line under a reply; it names the reply by its key.
@@ -40,7 +40,7 @@ const copyReplyHtml = line => `<div class="cv-reply-tools"><button class="cv-too
 /** A prompt's buttons to the user's prompt before (-1) and after (1) it, which compact.js scrolls to. */
 export const GOTO = Object.freeze({ selector: '.cv-goto', before: -1, after: 1 });
 /** Which of the prompts a prompt is: the first has no prompt before it, the last none after. */
-/** @typedef {{ first: boolean, last: boolean, reply?: CompactLine }} PromptPlace reply: the newest reply */
+/** @typedef {{ first: boolean, last: boolean, reply?: CompactLine }} PromptPlace reply: the turn's last reply */
 
 /** A tool line's state, its class. */
 const STATE = Object.freeze({ running: 'running', failed: 'failed', worked: 'worked' });
@@ -331,10 +331,10 @@ export function linesHtml(lines, links = NO_LINKS, how = {}) {
     const shown = shownLines(turn, heres[i]);
     return shown ? turn.filter(line => shown.has(line)) : turn;
   });
-  // The copy button goes under the newest reply the view shows.
-  const reply = shownTurns.flat().findLast(line => line.kind === COMPACT_KIND.reply);
   return shownTurns.map((turn, i) => {
     const newest = i === turns.length - 1;
+    // Each turn's copy button goes under its last reply the view shows.
+    const reply = turn.findLast(line => line.kind === COMPACT_KIND.reply);
     const place = { first: i === firstPrompt, last: newest, reply };
     const here = heres[i];
     // A footer sums up all its turn changed, shown or not.
