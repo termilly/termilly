@@ -48,6 +48,8 @@ interface TerminalSettings {
   lineHeight: number;
   scrollback: number;
   textSmoothing: string;
+  /** How bright its text is (). */
+  textBrightness: number;
   /** Terminals drawn on the GPU (xterm's WebGL add-on, js/gpu.js): smoother scrolling; text is greyscale-smoothed then. */
   gpuRendering: boolean;
   /** No graphics card for the window or its terminals (Windows: WebView2's --disable-gpu, Linux: WebKit's compositing off; macOS can only draw terminals on the CPU): least memory and no VRAM, more CPU for fast output. Applies at the next start. */
@@ -148,6 +150,8 @@ interface InterfaceSettings {
   runAsX11: boolean;
   /** The whole app's size, in percent (Ctrl+Shift+= and -): its text, icons and terminals together, in every window. */
   zoom: number;
+  /** How bright its text is (). */
+  textBrightness: number;
   /** Termilly's shortcuts with keys of the user's own (js/keymap.js, Settings › Keyboard): a shortcut's id to its keys ("Ctrl+Shift+T"), "" for none. One not here has its default. */
   shortcuts: Record<string, string> | null;
 }
@@ -336,6 +340,8 @@ interface AgentSettings {
   font: string | null;
   /** The Chat view's text size in pixels; null: the terminals'. */
   fontSize: number | null;
+  /** How bright its text is (). */
+  textBrightness: number;
 }
 
 /** The change preview (Changes/, js/preview.js): where it opens, what it compares, and how it shows a change. */

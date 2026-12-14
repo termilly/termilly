@@ -6,6 +6,7 @@ import { state, on, emit, getSetting, GROUPS, EVENTS } from './store.js';
 import { closeAll, dropdown } from './popups.js';
 import { applyTerminalSettings, isLight, onSystemThemeChange } from './terminals.js';
 import { THEME_VARIABLES, currentTheme, TERM_FONT_VAR } from './themes.js';
+import { applyTextBrightness } from './textbrightness.js';
 import { cssString, escapeHtml } from './ui.js';
 import { compileTriggers } from './triggers.js';
 import { applyBackdrop } from './backgrounds.js';
@@ -54,6 +55,7 @@ export function applySettings() {
     if (current.vars[name]) root.style.setProperty(name, current.vars[name]);
     else root.style.removeProperty(name);
   }
+  applyTextBrightness(root, current.vars, { app: state.settings.interface.textBrightness ?? 0, agents: state.settings.agents.textBrightness ?? 0, light: current.base === theme.light });
   // The host colours its window and start-up loader with these before the page draws (saved with the settings).
   const windowColors = { ...current.window, light: current.base === theme.light, id: current.id };
   if (JSON.stringify(state.settings.uiState.windowColors) !== JSON.stringify(windowColors)) {

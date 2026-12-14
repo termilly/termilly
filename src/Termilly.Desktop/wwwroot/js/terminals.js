@@ -22,6 +22,7 @@ import { modal } from './dialogs.js';
 import { escapeHtml } from './ui.js';
 import { pasteNeedsConfirm, confirmProduction } from './environments.js';
 import { currentTheme, themeId, themeById, THEME_BASE } from './themes.js';
+import { brighterTerminal } from './textbrightness.js';
 import { scrollbarVars } from './scrollvars.js';
 import { clearTerminals } from './backgrounds.js';
 import { updateSettings } from './preferences.js';
@@ -145,6 +146,9 @@ function clearTheme(theme) {
   return clearThemes.get(theme);
 }
 
+/** The terminal colours with the terminals' text as bright as Settings › Appearance › Text says. */
+const shownTheme = () => brighterTerminal(termTheme(), state.settings.terminal.textBrightness ?? 0, lightTerminal());
+
 /** Terminal options that come from Settings. */
 const settingsOptions = () => ({
   fontFamily: fontStack(state.settings.terminal.fontFamily),
@@ -154,7 +158,7 @@ const settingsOptions = () => ({
   cursorBlink: state.settings.terminal.cursorBlink,
   cursorStyle: state.settings.terminal.cursorStyle,
   scrollback: state.settings.terminal.scrollback,
-  theme: clearTerminals() ? clearTheme(termTheme()) : termTheme(),
+  theme: clearTerminals() ? clearTheme(shownTheme()) : shownTheme(),
   allowTransparency: clearTerminals(),
   minimumContrastRatio: lightTerminal() ? CONTRAST.light : CONTRAST.dark,
 });

@@ -847,6 +847,11 @@ export const SETTING_VALUES = Object.freeze({
     max: 36500,
     daysPerMonth: 30,
   }),
+  textBrightness: Object.freeze({
+    default: 0,
+    min: -3,
+    max: 3,
+  }),
   recentlyClosedRows: Object.freeze({
     default: 5,
     all: Object.freeze([5, 10, 20, 50]),

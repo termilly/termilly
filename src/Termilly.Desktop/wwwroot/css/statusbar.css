@@ -131,6 +131,8 @@ button.sb-item:hover, button.sb-item.open { background: var(--hover); color: var
 
 /* ---- Compact view (js/compact.js): an agent's steps one line each, over its terminal ---- */
 .compact-view { position: absolute; inset: 0; z-index: 5; display: flex; flex-direction: column; background: var(--surface); font-size: var(--cv-size, 14px); font-family: var(--cv-font, var(--mono)); }
+/* The agents' text brightness when it isn't the app's (Settings › Appearance › Text, js/textbrightness.js). */
+:root[data-chat-text] .compact-view { color: var(--text); --text: var(--cv-text); --text-strong: var(--cv-text-strong); --text-name: var(--cv-text-name); --muted: var(--cv-muted); --faint: var(--cv-faint); }
 .compact-view[hidden] { display: none; }
 /* The feed ends 4px above the prompt box, so its scrollbars (the horizontal one and the vertical one's end) sit up off the edge. */
 /* The feed and its Scroll to end button (js/scrolltoend.js), which stays put while the feed is drawn anew. */
