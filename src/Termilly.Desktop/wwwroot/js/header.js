@@ -1,6 +1,6 @@
 // @ts-check
-// A pane's header: shell badge, tab name (double-click to rename), tag chips, what's going on in the terminal (an
-// environment, notes, recording, results, broadcast), Stop while an agent works, and its buttons. Its agent's session,
+// A pane's header: shell badge, tab name (double-click to rename), what's going on in the terminal (an
+// environment, notes, results, broadcast), Stop while an agent works, and its buttons. Its agent's session,
 // the files it changed and the git branch are in its status bar (statusbar.js). The tag picker, the menu and renaming
 // are modules of their own.
 
