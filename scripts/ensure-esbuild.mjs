@@ -81,6 +81,19 @@ export function dirLock(lockPath, { staleMs, waitMs, sleep = sleepFor }) {
       throw e;
     }
   };
+  // Moved aside first, then checked: two builds can both find the lock stale, and the second mustn't remove the lock
+  // the first has just taken. A lock that turns out fresh goes back; if another was taken meanwhile, it's left aside.
+  const clearStale = (seenOwner) => {
+    const aside = `${lockPath}.${token}`;
+    try {
+      fs.renameSync(lockPath, aside);
+    } catch (e) {
+      if (e.code === 'ENOENT') return;
+      throw e;
+    }
+    if (readIfThere(path.join(aside, OWNER_FILE)) === seenOwner) fs.rmSync(aside, { recursive: true, force: true });
+    else fs.renameSync(aside, lockPath);
+  };
   return {
     acquire() {
       for (;;) {
@@ -91,7 +104,8 @@ export function dirLock(lockPath, { staleMs, waitMs, sleep = sleepFor }) {
         } catch (e) {
           if (e.code !== 'EEXIST') throw e;
         }
-        if (isStale()) fs.rmSync(lockPath, { recursive: true, force: true });
+        const seenOwner = readIfThere(owner);
+        if (isStale()) clearStale(seenOwner);
         else sleep(waitMs);
       }
     },
@@ -114,4 +128,5 @@ function main() {
   if (ensureEsbuild({ isReady: () => isInstalled(root), install, lock }) === Outcome.failed) process.exitCode = EXIT_FAILED;
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main();
+// Real paths: through a linked folder argv[1] and the module's own path differ, and skipping main() would exit 0 unchecked.
+if (process.argv[1] && fs.realpathSync(process.argv[1]) === fs.realpathSync(fileURLToPath(import.meta.url))) main();
