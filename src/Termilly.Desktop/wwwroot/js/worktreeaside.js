@@ -22,6 +22,9 @@ import { timeAgo } from './util.js';
 /** The worktrees whose terminals are closing to be set aside: their closing asks nothing (js/worktreeclose.js). @type {Set<string>} */
 const closing = new Set();
 
+/** The set-aside worktrees being opened: a second Open while git looks opens nothing more. @type {Set<string>} */
+const opening = new Set();
+
 /** Whether a worktree's terminal is closing to be set aside. @param {{ path: string }} wt */
 export const isSettingAside = wt => closing.has(wt.path);
 
@@ -68,6 +71,20 @@ function heldLine(s) {
  * @param {SetAside} s
  */
 async function openAside(ws, s) {
+  if (opening.has(s.path)) return;
+  opening.add(s.path);
+  try {
+    await reopen(ws, s);
+  } finally {
+    opening.delete(s.path);
+  }
+}
+
+/**
+ * @param {Workspace} ws
+ * @param {SetAside} s
+ */
+async function reopen(ws, s) {
   const look = await request(PAGE.worktreeWork, { repo: s.repo, path: s.path, branch: s.branch, into: s.base ?? null });
   // Git that couldn't answer leaves it listed, to try again.
   if (!look.ok) return void showToast({ text: look.message });

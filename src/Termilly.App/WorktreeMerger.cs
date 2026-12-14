@@ -53,8 +53,10 @@ internal sealed class WorktreeMerger(LocalGit git)
     private const string RebaseApplyDir = "rebase-apply";
     private const string Busy = "is in the middle of a merge, rebase or cherry-pick. Finish or abort it first.";
 
-    /// <summary>A branch by its full name: a tag named like it is never what is meant.</summary>
-    private static string Heads(string branch) => GitCommands.Refs.HeadsPrefix + branch;
+    private const string CherryPickHead = "CHERRY_PICK_HEAD";
+    private const string RevertHead = "REVERT_HEAD";
+
+    private static string Heads(string branch) => WorktreeWork.Heads(branch);
 
     /// <summary>Merges <paramref name="branch"/> (its worktree at <paramref name="path"/>) into <paramref name="into"/>.</summary>
     public MergedWork Merge(string repo, string path, string branch, string into, string kind, string? message)
@@ -85,7 +87,11 @@ internal sealed class WorktreeMerger(LocalGit git)
 
     /// <summary>Whether a folder has a merge, rebase or cherry-pick of its own going: nothing is started over it.</summary>
     private bool InTheMiddle(string folder) =>
-        Worktrees.InMerge(git, folder) || HasUnmerged(folder) || new[] { RebaseMergeDir, RebaseApplyDir }.Any(d => Directory.Exists(GitPathOf(folder, d)));
+        Worktrees.InMerge(git, folder) || HasUnmerged(folder) || new[] { CherryPickHead, RevertHead }.Any(h => Has(folder, h))
+        || new[] { RebaseMergeDir, RebaseApplyDir }.Any(d => Directory.Exists(GitPathOf(folder, d)));
+
+    /// <summary>Whether a ref like CHERRY_PICK_HEAD is there: a pick the user has going, conflicts resolved or not.</summary>
+    private bool Has(string folder, string name) => git.Result(folder, GitCommands.RevParse, GitCommands.Options.Quiet, GitCommands.Verify, name).Succeeded;
 
     private string GitPathOf(string folder, string name) => Path.GetFullPath(git.Text(folder, GitCommands.RevParse, GitCommands.GitPath, name), folder);
 
@@ -174,6 +180,11 @@ internal sealed class WorktreeMerger(LocalGit git)
         if (InTheMiddle(path))
         {
             throw new IOException($"The worktree {Busy}");
+        }
+        // Before the branch is rewritten: the folder it then goes into must be free too.
+        if (here && InTheMiddle(repo))
+        {
+            throw new IOException($"The repository's folder {Busy}");
         }
         try
         {

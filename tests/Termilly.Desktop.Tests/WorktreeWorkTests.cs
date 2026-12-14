@@ -217,6 +217,12 @@ public sealed class WorktreeWorkTests : IDisposable
         Assert.False(TestServices.Git.Result(Repo, "cherry-pick", "side").Succeeded);
         Assert.Throws<IOException>(() => Merge("main"));
         Assert.NotEqual("", Git(Repo, "ls-files", "--unmerged"));
+        File.WriteAllText(Path.Combine(Repo, "a.txt"), "one\nBOTH\n");
+        Git(Repo, "add", "a.txt");
+        Assert.Throws<IOException>(() => Merge("main"));
+        Assert.Throws<IOException>(() => Merge("main", SettingValues.MergeKind.Rebase));
+        Assert.Equal(Git(Tree, "rev-parse", "HEAD"), Git(Repo, "rev-parse", Branch + "^{commit}"));
+        Assert.Equal("1", Git(Repo, "rev-list", "--count", "main.." + Branch));
     }
 
     /// <summary>Update the branch leaves a merge the user has going in the worktree as it is.</summary>

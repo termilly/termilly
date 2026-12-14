@@ -48,19 +48,21 @@ internal sealed partial class WorktreeWork(LocalGit git)
     public WorkInfo Info(string repo, string path, string branch, string? into = null, string? since = null)
     {
         into = Worktrees.BaseOf(git, repo, into);
+        // By their full names: a tag named like either is never what is meant.
+        var (i, b) = (LocalOrAsIs(git, repo, into), Heads(branch));
         var after = since is not null && CommitId().IsMatch(since)
-            && git.Result(repo, GitCommands.MergeBase, GitCommands.IsAncestor, since, branch).Succeeded ? since : null;
-        var commits = int.Parse(git.Text(repo, GitCommands.RevList, Count, (after ?? into) + GitCommands.Range + branch), CultureInfo.InvariantCulture);
-        var files = git.Text(repo, Diff, NumStat, after is null ? into + SinceParting + branch : after + GitCommands.Range + branch)
+            && git.Result(repo, GitCommands.MergeBase, GitCommands.IsAncestor, since, b).Succeeded ? since : null;
+        var commits = int.Parse(git.Text(repo, GitCommands.RevList, Count, (after ?? i) + GitCommands.Range + b), CultureInfo.InvariantCulture);
+        var files = git.Text(repo, Diff, NumStat, after is null ? i + SinceParting + b : after + GitCommands.Range + b)
             .Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(FileOf).ToList();
         var exists = Directory.Exists(path);
         var uncommitted = exists ? git.Text(path, GitCommands.Status, GitCommands.Options.Porcelain).Split('\n', StringSplitOptions.RemoveEmptyEntries).Length : 0;
-        var from = after ?? git.Text(repo, GitCommands.MergeBase, into, branch);
-        var head = git.Text(repo, GitCommands.RevParse, branch);
-        var behind = int.Parse(git.Text(repo, GitCommands.RevList, Count, branch + GitCommands.Range + into), CultureInfo.InvariantCulture);
+        var from = after ?? git.Text(repo, GitCommands.MergeBase, i, b);
+        var head = git.Text(repo, GitCommands.RevParse, b);
+        var behind = int.Parse(git.Text(repo, GitCommands.RevList, Count, b + GitCommands.Range + i), CultureInfo.InvariantCulture);
         var remote = RemoteOf(repo, into);
-        int? ahead = remote is null ? null : int.Parse(git.Text(repo, GitCommands.RevList, Count, remote + GitCommands.Range + into), CultureInfo.InvariantCulture);
-        return new WorkInfo(branch, into, from, head, commits, files, uncommitted, commits > 0 ? Conflicts(repo, into, branch) : [], exists,
+        int? ahead = remote is null ? null : int.Parse(git.Text(repo, GitCommands.RevList, Count, remote + GitCommands.Range + i), CultureInfo.InvariantCulture);
+        return new WorkInfo(branch, into, from, head, commits, files, uncommitted, commits > 0 ? Conflicts(repo, i, b) : [], exists,
             remote is not null, behind, ahead);
     }
 
@@ -99,7 +101,7 @@ internal sealed partial class WorktreeWork(LocalGit git)
     /// </summary>
     internal static string? InTheWay(LocalGit git, string repo, string into, string branch)
     {
-        var there = git.Text(repo, Diff, GitCommands.NameOnly, AddedOnly, into + SinceParting + branch).Split('\n', StringSplitOptions.RemoveEmptyEntries)
+        var there = git.Text(repo, Diff, GitCommands.NameOnly, AddedOnly, LocalOrAsIs(git, repo, into) + SinceParting + Heads(branch)).Split('\n', StringSplitOptions.RemoveEmptyEntries)
             .Select(p => p.TrimEnd('\r')).Where(p => File.Exists(Path.Combine(repo, p))).ToList();
         if (there.Count == 0)
         {
@@ -108,6 +110,13 @@ internal sealed partial class WorktreeWork(LocalGit git)
         var tracked = git.Text(repo, [GitCommands.ListFiles, GitCommands.Options.Paths, .. there]).Split('\n').Select(p => p.TrimEnd('\r')).ToHashSet(StringComparer.Ordinal);
         return there.FirstOrDefault(p => !tracked.Contains(p));
     }
+
+    /// <summary>A local branch by its full name: a tag named like it is never what is meant.</summary>
+    internal static string Heads(string branch) => GitCommands.Refs.HeadsPrefix + branch;
+
+    /// <summary>A base by its full name when it is a local branch; one of origin's (a fresh clone's origin/develop) as it is.</summary>
+    private static string LocalOrAsIs(LocalGit git, string repo, string name) =>
+        git.Result(repo, GitCommands.RevParse, GitCommands.Verify, GitCommands.QuietLong, Heads(name)).Succeeded ? Heads(name) : name;
 
     /// <summary>A commit's full or short id: nothing else reaches git as one.</summary>
     [System.Text.RegularExpressions.GeneratedRegex("^[0-9a-f]{7,64}$")]
