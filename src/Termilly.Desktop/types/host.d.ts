@@ -222,6 +222,8 @@ interface NotificationSettings {
   centerWhen: string;
   /** The sound (wwwroot/sounds, js/sounds.js) when an agent needs the user or wants attention; Off by choosing none. */
   soundNeedsInput: string;
+  /** When the sounds play (js/sounds.js), by where the user is: the same choices as . */
+  soundWhen: string;
   soundError: string;
   soundDone: string;
   /** When quitting asks first, because something is still running. */

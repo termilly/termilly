@@ -151,6 +151,7 @@
     "jumpHotkey": false,
     "openCenter": false,
     "centerWhen": "always",
+    "soundWhen": "workspace",
     "soundNeedsInput": "ping-1",
     "soundError": "none",
     "soundDone": "none",

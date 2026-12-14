@@ -719,7 +719,7 @@ export const UPDATE_STATE = Object.freeze({
   byHand: 'byHand',
 });
 
-/** C#: SettingValues (Settings/SettingValues.cs, Settings/SettingValues.Changes.cs, Settings/SettingValues.Agents.cs, Settings/SettingValues.Logo.cs). */
+/** C#: SettingValues (Settings/SettingValues.cs, Settings/SettingValues.Changes.cs, Settings/SettingValues.Agents.cs, Settings/SettingValues.Logo.cs, Settings/SettingValues.Notifications.cs). */
 export const SETTING_VALUES = Object.freeze({
   theme: Object.freeze({
     dark: 'dark',
@@ -804,28 +804,6 @@ export const SETTING_VALUES = Object.freeze({
     keep: 'keep',
     default: 'keep',
     all: Object.freeze(['fit', 'keep']),
-  }),
-  centerWhen: Object.freeze({
-    always: 'always',
-    terminal: 'terminal',
-    workspace: 'workspace',
-    app: 'app',
-    default: 'always',
-    all: Object.freeze(['always', 'terminal', 'workspace', 'app']),
-  }),
-  sound: Object.freeze({
-    none: 'none',
-    ping1: 'ping-1',
-    ping2: 'ping-2',
-    ping3: 'ping-3',
-    ping4: 'ping-4',
-    ping5: 'ping-5',
-    all: Object.freeze(['none', 'ping-1', 'ping-2', 'ping-3', 'ping-4', 'ping-5']),
-  }),
-  soundVolume: Object.freeze({
-    min: 0,
-    max: 100,
-    default: 60,
   }),
   newTerminals: Object.freeze({
     split: 'split',
@@ -1057,6 +1035,32 @@ export const SETTING_VALUES = Object.freeze({
     raisedText: 'raised-text',
     default: 'original',
     all: Object.freeze(['original', 'accent', 'text', 'muted', 'raised-accent', 'raised-text']),
+  }),
+  centerWhen: Object.freeze({
+    always: 'always',
+    terminal: 'terminal',
+    workspace: 'workspace',
+    app: 'app',
+    default: 'always',
+    all: Object.freeze(['always', 'terminal', 'workspace', 'app']),
+  }),
+  soundWhen: Object.freeze({
+    default: 'workspace',
+    all: Object.freeze(['always', 'terminal', 'workspace', 'app']),
+  }),
+  sound: Object.freeze({
+    none: 'none',
+    ping1: 'ping-1',
+    ping2: 'ping-2',
+    ping3: 'ping-3',
+    ping4: 'ping-4',
+    ping5: 'ping-5',
+    all: Object.freeze(['none', 'ping-1', 'ping-2', 'ping-3', 'ping-4', 'ping-5']),
+  }),
+  soundVolume: Object.freeze({
+    min: 0,
+    max: 100,
+    default: 60,
   }),
 });
 
