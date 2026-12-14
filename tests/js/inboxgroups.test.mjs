@@ -6,7 +6,8 @@ import assert from 'node:assert/strict';
 // A page for inboxgroups.js, inboxrows.js and what they import, so it's loaded before them.
 import './domstub.mjs';
 
-const { noteEntry, scheduleEntry } = await import('../../src/Termilly.Desktop/wwwroot/js/inboxrows.js');
+const { noteEntry } = await import('../../src/Termilly.Desktop/wwwroot/js/inboxrows.js');
+const { scheduleEntry: runEntry } = await import('../../src/Termilly.Desktop/wwwroot/js/inboxschedule.js');
 const { historyHtml, groupHtml } = await import('../../src/Termilly.Desktop/wwwroot/js/inboxgroups.js');
 const { STATUS } = await import('../../src/Termilly.Desktop/wwwroot/js/inboxhistory.js');
 
@@ -41,6 +42,7 @@ test('Done and Errors show more of what was said than All', () => {
 test('a row has no dot, its tab or its group says what it is; a failed schedule keeps its red one', () => {
   for (const status of [STATUS.done, STATUS.error, STATUS.needs]) assert.doesNotMatch(note('Finished', status), /inbox-dot/);
   const ran = { id: 's', title: 'Nightly: done', detail: 'ok', failed: false, at: NOW };
+  const scheduleEntry = n => runEntry(n, { style: '', open: false, output: undefined });
   assert.doesNotMatch(scheduleEntry(ran).html, /inbox-dot/);
   assert.match(scheduleEntry({ ...ran, failed: true }).html, /inbox-dot err/);
 });

@@ -18,7 +18,7 @@ import { plainText } from './schedulereport.js';
 import { reviewersOf, startReviews, stopReviews } from './schedulereview.js';
 import { runInNewTerminal, runInTerminal, stopInTerminal, finishTerminal, terminalsFor, TERMINAL_TURN } from './scheduleterminal.js';
 import {
-  nextRun, newSchedule, statusOf, summaryOf, shouldTell, sortRuns, clearRuns, RUN, RUN_LABEL, WHAT, WHERE, WHEN, MISSED, GRACE_MS,
+  nextRun, newSchedule, statusOf, summaryOf, shouldTell, hasRan, sortRuns, clearRuns, RUN, RUN_LABEL, WHAT, WHERE, WHEN, MISSED, GRACE_MS,
 } from './schedulerules.js';
 
 const MINUTE_S = 60;
@@ -320,7 +320,7 @@ function tell(schedule, run, notice) {
   const title = `${schedule.name}: ${RUN_LABEL[run.status].toLowerCase()}`;
   const body = notice ?? run.summary;
   send(PAGE.notify, { id: run.id, title, body });
-  addScheduleNote({ id: run.id, title, detail: body, failed: run.status !== RUN.worked, at: Date.now() });
+  addScheduleNote({ id: run.id, title, detail: body, failed: run.status !== RUN.worked, at: Date.now(), ran: hasRan(run.status) });
   if (schedule.phone) send(PAGE.phoneAlert, { id: run.id, state: PHONE_STATE, title, body, inFront: windowInFront() });
 }
 

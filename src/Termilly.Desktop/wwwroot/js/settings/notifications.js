@@ -14,7 +14,7 @@ import { playSound } from '../sounds.js';
 import { row, toggle, group, setRange } from './controls.js';
 import { SECTION, body, takenChords } from './page.js';
 
-const { sound, soundVolume, centerWhen } = SETTING_VALUES;
+const { sound, soundVolume, centerWhen, scheduleOutput } = SETTING_VALUES;
 
 /** The sound settings' keys start with this. */
 const SOUND_SETTING = 'notifications.sound';
@@ -35,6 +35,13 @@ const WHEN_CHOICES = [
   [centerWhen.terminal, 'When the terminal isn’t in focus'],
   [centerWhen.workspace, 'When the workspace isn’t in focus'],
   [centerWhen.app, 'When Termilly isn’t in focus'],
+];
+/** What a schedule's row in the notification center shows of its run's output (js/inboxschedule.js). */
+const OUTPUT_SETTING = 'notifications.scheduleOutput';
+const OUTPUT_LABEL = 'Schedule output';
+const OUTPUT_CHOICES = [
+  [scheduleOutput.lastLine, 'Last line, expand for all'],
+  [scheduleOutput.lastLines, 'Last three lines'],
 ];
 const SOUND_WHEN_SETTING = 'notifications.soundWhen';
 const SOUND_WHEN_LABEL = 'Play sounds';
@@ -118,7 +125,8 @@ const NOTIFICATIONS = {
   html: () => group('Show notifications when', row('Agent needs you', '', toggle('notifications.needsInput'), { keywords: 'notification toast agent waits permission input attention' })
       + row('Agent stopped with an error', '', toggle('notifications.error'), { keywords: 'notification toast error' })
       + row('Agent finished', '', toggle('notifications.done'), { keywords: 'notification toast done finished' }))
-    + group('Notification center', row(WHEN_LABEL, 'For one terminal: Always send notifications in its menu.', picker(WHEN_SETTING, WHEN_CHOICES, WHEN_LABEL), { keywords: 'notification center inbox when always focus focused terminal workspace termilly in view skip' }))
+    + group('Notification center', row(WHEN_LABEL, 'For one terminal: Always send notifications in its menu.', picker(WHEN_SETTING, WHEN_CHOICES, WHEN_LABEL), { keywords: 'notification center inbox when always focus focused terminal workspace termilly in view skip' })
+      + row(OUTPUT_LABEL, '', picker(OUTPUT_SETTING, OUTPUT_CHOICES, OUTPUT_LABEL), { keywords: 'notification center schedule run output lines expand show all' }))
     + group('Shortcut', row('Next terminal that needs you, from any app', takenChords.has(JUMP_CHORD)
         ? '<span class="warn">Another app uses Ctrl Alt J. Inside Termilly, Ctrl Shift J works.</span>'
         : 'Ctrl Alt J, bringing Termilly forward. Inside it: Ctrl Shift J.',
