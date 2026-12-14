@@ -13,7 +13,7 @@ const { AGENT_STATE } = await import(`${js}/constants.js`);
 const { HOST } = await import(`${js}/protocol.js`);
 const { keepsTab, keepsRemote, setFilter, sidebarFilter, filterMenuItems, filterLineHtml } = await import(`${js}/sidebarfilter.js`);
 const { SHOW, KIND, NO_FILTER } = await import(`${js}/sidebarfilterrules.js`);
-const { groupsHtml, groupsMenuItems, onGroupClick } = await import(`${js}/sidebargroups.js`);
+const { groupsHtml, groupsMenuItems, onGroupClick, moveGroup } = await import(`${js}/sidebargroups.js`);
 const { GROUP } = await import(`${js}/sidebargrouprules.js`);
 
 const leaf = (/** @type {string} */ tabId) => ({ kind: 'leaf', tabId });
@@ -73,7 +73,7 @@ test('the line under the bar names the filter and says how many it hides; none w
 test('Waiting for you lists the terminals that need you, with their workspace; an empty group is left out', () => {
   state.sidebar.groups = { shown: [GROUP.waiting, GROUP.ports], folded: [], hideEmpty: true };
   const html = groupsHtml();
-  assert.match(html, /data-group-fold="waiting" aria-expanded="true">.*<span>Waiting for you<\/span><i>1<\/i>/);
+  assert.match(html, /data-group-fold="waiting" aria-expanded="true" draggable="true">.*<span>Waiting for you<\/span><i>1<\/i>/);
   assert.match(html, /class="tab-row sg-row" data-group-tab="asks">.*<span class="name">asks<\/span><span class="sg-what">acme-api<\/span>/);
   assert.doesNotMatch(html, /Open ports/);
   state.sidebar.groups.hideEmpty = false;
@@ -128,4 +128,12 @@ test('Recently closed Agents lists only agents, as many as Settings says, then S
   assert.match(listed, /Recently closed<span>7<\/span>/, 'search lists every closed agent, no shells');
   assert.match(globalThis.document.getElementById('pal-filters')?.innerHTML ?? '', /<span class="fview">Recently closed Agents<\/span>/);
   closePalette();
+});
+
+test('a heading dropped before another moves its group there, under the list and in the menu, and is saved', () => {
+  state.sidebar.groups = { shown: [GROUP.waiting, GROUP.ports], folded: [], hideEmpty: false };
+  moveGroup(GROUP.ports, GROUP.waiting);
+  assert.deepEqual([...groupsHtml().matchAll(/data-group="(\w+)"/g)].map(m => m[1]), [GROUP.ports, GROUP.waiting]);
+  assert.deepEqual(groupsMenuItems().slice(1, 3).map(i => /** @type {any} */ (i).label), ['Open ports', 'Waiting for you']);
+  assert.equal(state.sidebar.groups?.order?.[0], GROUP.ports);
 });
