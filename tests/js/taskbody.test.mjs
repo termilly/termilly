@@ -98,3 +98,22 @@ test('Back to latest goes to the end, though the user had scrolled to the top, a
   assert.ok(atBottom(out));
   body.dispose();
 });
+
+test("a task read only as it ends (no output file): its last line once ended, and no waiting text when it said nothing", () => {
+  const out = new FakeElement();
+  const el = Object.assign(new FakeElement(), { querySelector: selector => (selector === '.task-output' ? out : null), set innerHTML(_) {} });
+  const item = state => ({ kind: TASK_KIND.task, state, task: { id: 'c1', command: 'codex review', state } });
+  const body = mountTaskBody(/** @type {any} */ (el), /** @type {any} */ (item(TASK_STATE.running)));
+  assert.equal(out.textContent, 'Its output shows when it ends.');
+  body.update(/** @type {any} */ (item(TASK_STATE.running)));
+  assert.equal(out.textContent, 'Its output shows when it ends.');
+  // It ended without a word: the waiting text goes.
+  body.update(/** @type {any} */ (item(TASK_STATE.done)));
+  assert.equal(out.textContent, '');
+  assert.equal(out.classes.has('empty'), true);
+  const ended = item(TASK_STATE.done);
+  ended.task.lastLine = 'No findings';
+  body.update(/** @type {any} */ (ended));
+  assert.equal(out.textContent, 'No findings');
+  assert.equal(out.classes.has('empty'), false);
+});

@@ -18,8 +18,9 @@ const OUTPUT_AT_END = 'Its output shows when it ends.';
 const REPLY_AT_END = 'Its reply shows here when it finishes.';
 const SHOW_EARLIER = 'Show earlier output';
 const SHOW_LATEST = 'Back to latest';
-/** What a task says of itself above its output. */
+/** What a task says of itself above its output, and the output. */
 const ABOUT = '.task-about';
+const OUTPUT = '.task-output';
 /** A subagent's list of steps, which keeps its place as it's drawn again. */
 const STEPS = '.task-steps';
 /** How near the bottom counts as at it: the output then keeps following. */
@@ -64,14 +65,14 @@ function taskBody(el, item) {
   el.innerHTML = `<div class="task-about">${taskMetaHtml(task)}</div>
     <div class="task-paging" hidden><button class="btn small task-earlier" hidden>${SHOW_EARLIER}</button>
     <button class="btn small task-latest" hidden>${SHOW_LATEST}</button></div><pre class="task-output"></pre>`;
-  const out = /** @type {HTMLElement} */ (el.querySelector('.task-output'));
+  const out = /** @type {HTMLElement} */ (el.querySelector(OUTPUT));
   const file = task.outputFile;
   if (!file) {
     // Codex's tasks: their output is read only as they end.
     const ended = task.state !== TASK_STATE.running;
     out.textContent = ended ? task.lastLine ?? '' : OUTPUT_AT_END;
     out.classList.toggle('empty', !ended || !task.lastLine);
-    return { update: next => { showAbout(el, next); out.textContent = next.task?.lastLine ?? out.textContent; }, dispose: () => {} };
+    return { update: next => { showAbout(el, next); showEnd(out, next.task); }, dispose: () => {} };
   }
   out.textContent = NO_OUTPUT_YET;
   out.classList.add('empty');
@@ -99,7 +100,25 @@ function taskBody(el, item) {
  */
 function showAbout(el, item) {
   const about = el.querySelector(ABOUT);
-  if (about && item.task) patchHtml(/** @type {HTMLElement} */ (about), taskMetaHtml(item.task));
+  if (!about || !item.task) return;
+  // A line more above (how it ended) takes height from the output: at its end, it stays there and goes on following.
+  const out = el.querySelector(OUTPUT);
+  const atEnd = !!out && out.scrollHeight - out.scrollTop - out.clientHeight <= AT_BOTTOM_PX;
+  patchHtml(/** @type {HTMLElement} */ (about), taskMetaHtml(item.task));
+  if (out && atEnd) out.scrollTop = out.scrollHeight;
+}
+
+/**
+ * A task whose output is read only as it ends (Codex's): its last line once it has ended, or nothing when it said
+ * nothing. Written only when it changed, so a selection in it stays.
+ * @param {HTMLElement} out
+ * @param {TaskView | undefined} task
+ */
+function showEnd(out, task) {
+  if (!task || task.state === TASK_STATE.running) return;
+  const text = task.lastLine ?? '';
+  if (out.textContent !== text) out.textContent = text;
+  out.classList.toggle('empty', !text);
 }
 
 /**
