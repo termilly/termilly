@@ -25,7 +25,7 @@ import { byId, setHtmlIfChanged, targetOf, SIDE } from './dom.js';
 import { AGENT_KIND } from './constants.js';
 import { windowBarShown } from './statusbarrules.js';
 import { zoomSliderHtml, zoomOf } from './zoomrules.js';
-import { ZOOM_SLIDER_HELD, ZOOM_CONTROLS } from './zoomslider.js';
+import { zoomDragged, onZoomDragEnd, syncZoomSliders, ZOOM_CONTROLS } from './zoomslider.js';
 
 const bar = byId('window-statusbar');
 
@@ -97,8 +97,8 @@ const zoomControlInUse = () => ZOOM_CONTROLS.find(control => bar.contains(docume
 
 function update() {
   bar.hidden = !windowBarShown(state.settings);
-  // A redraw would take the slider out of the hand that drags it: once it's let go.
-  if (bar.querySelector(ZOOM_SLIDER_HELD)) return void addEventListener('pointerup', later, { once: true });
+  // The bar grows and shrinks with the zoom being dragged; its slider follows, and the rest waits until it's let go.
+  if (zoomDragged()) return void syncZoomSliders(bar);
   const inUse = zoomControlInUse();
   // No bar: the new version's notice is the title bar's.
   if (bar.hidden) return void placeUpdateNotice(null);
@@ -143,3 +143,4 @@ on(EVENTS.settings, later);
 on(EVENTS.computers, later); // a paired computer's terminals started or stopped working
 watchNotes(later); // what needs you, as the notification center counts it
 onUpdateStatus(later);
+onZoomDragEnd(later);

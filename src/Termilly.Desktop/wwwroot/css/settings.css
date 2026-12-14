@@ -14,7 +14,9 @@
   animation: pop-in 0.14s ease-out;
 }
 
-.set-nav { display: flex; flex: none; flex-direction: column; gap: 2px; width: 210px; padding: 14px 10px; border-right: 1px solid var(--border); background: var(--surface); }
+/* A short window (a big zoom) scrolls the list; its rows keep their height, the title and the search box too. */
+.set-nav { display: flex; flex: none; flex-direction: column; gap: 2px; width: 210px; padding: 14px 10px; overflow-y: auto; border-right: 1px solid var(--border); background: var(--surface); }
+.set-nav > * { flex: none; }
 .set-nav-head { padding: 4px 10px 12px; color: var(--muted); font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; }
 .set-nav-item { display: flex; align-items: center; gap: 10px; padding: 7px 10px; border-radius: 7px; outline: none; color: var(--muted); font-size: 13px; text-align: left; }
 .set-nav-item:hover, .set-nav-item:focus-visible { background: var(--hover); color: var(--text); }

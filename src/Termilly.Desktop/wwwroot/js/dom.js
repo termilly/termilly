@@ -143,7 +143,7 @@ export function dragPointer(el, e, move, done) {
 }
 
 /** What ends a drag: the button let go, or the capture lost without it. */
-const DRAG_ENDS = ['pointerup', 'lostpointercapture'];
+export const DRAG_ENDS = ['pointerup', 'lostpointercapture'];
 
 /** The class of a docked panel's grip, on its left edge. */
 export const DOCK_GRIP = 'files-grip';

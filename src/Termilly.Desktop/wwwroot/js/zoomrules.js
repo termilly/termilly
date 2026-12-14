@@ -21,6 +21,33 @@ export const zoomOf = settings => settings.interface?.zoom ?? defaultZoom;
 /** @param {number} percent */
 export const zoomText = percent => `${percent}%`;
 
+/** The zoom's steps: the slider's stops. @param {number} percent */
+const toStep = percent => Math.round(percent / zoomStep) * zoomStep;
+
+/**
+ * The zoom under the pointer on a slider's track. Both are parts of the window's width (0 to 1), which zooming leaves
+ * as they are: the page's own pixels change size with every step, so they can't say where the pointer is.
+ * @param {number} pointer where the pointer is across the window
+ * @param {{ left: number, width: number }} track where the track was when the drag began
+ */
+export const zoomAtPointer = (pointer, track) => clampZoom(toStep(minZoom + ((pointer - track.left) / track.width) * (maxZoom - minZoom)));
+
+/**
+ * Where a zoom is on a track, across the window: zoomAtPointer the other way round.
+ * @param {number} percent
+ * @param {{ left: number, width: number }} track
+ */
+export const pointerAtZoom = (percent, track) => track.left + ((clampZoom(percent) - minZoom) / (maxZoom - minZoom)) * track.width;
+
+/**
+ * How far from the knob's middle the pointer took hold of it, across the window: the drag keeps that distance, so
+ * taking hold moves nothing. 0 for a press elsewhere on the track, which brings the knob to the pointer.
+ * @param {number} pointer where the pointer went down
+ * @param {number} percent the zoom then
+ * @param {{ left: number, width: number }} track
+ */
+export const grabOffset = (pointer, percent, track) => (Math.abs(zoomAtPointer(pointer, track) - percent) <= zoomStep ? pointer - pointerAtZoom(percent, track) : 0);
+
 /** How much of the slider's track is filled at a zoom (the --fill of .set-range). @param {number} percent */
 export const zoomFill = percent => `${((clampZoom(percent) - minZoom) / (maxZoom - minZoom)) * PERCENT}%`;
 
