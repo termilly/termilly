@@ -7,8 +7,8 @@ import { state, getSetting, GROUPS } from '../store.js';
 import { TERM_FONT_VAR } from '../themes.js';
 import { cssString, ICONS } from '../ui.js';
 import { setSetting, updateSettings, ZOOM_STEP } from '../preferences.js';
-import { zoomSliderHtml, zoomOf, zoomText } from '../zoomrules.js';
-import { setZoom, syncZoomSliders } from '../zoomslider.js';
+import { zoomStepsHtml, zoomOf, zoomText } from '../zoomrules.js';
+import { setZoom, syncZoomSteps } from '../zoomsteps.js';
 import { row, seg, toggle, group } from './controls.js';
 import { cursorChoice, lineHeightChoice } from './appearancepictures.js';
 import { SECTION, body, layer } from './page.js';
@@ -188,7 +188,7 @@ function revealChosenFonts() {
  * @param {HTMLElement} root
  */
 function syncFonts(root) {
-  syncZoomSliders(root);
+  syncZoomSteps(root);
   if (root.querySelector('#font-card')) showPickedFont(root);
   for (const picker of /** @type {NodeListOf<HTMLElement>} */ (root.querySelectorAll(FONT_PICKER))) {
     const chosen = getSetting(/** @type {string} */ (picker.dataset.fontSetting)) ?? '';
@@ -261,7 +261,7 @@ const TEXT = {
           ${fontPicker(fontTarget)}
         </div>`, { stack: true, keywords: 'font family typeface terminal agent agents minimal compact detailed app size zoom bigger smaller' })
       + row('Zoom', 'The whole app: text, icons and terminals.',
-        `<div class="size-control">${zoomSliderHtml(zoomOf(state.settings), 'set-range-value')}</div>`, { keywords: 'zoom app size scale bigger smaller percent' })))
+        `<div class="size-control font-size-steps zoom-steps">${zoomStepsHtml(zoomOf(state.settings))}</div>`, { keywords: 'zoom app size scale bigger smaller percent' })))
     + group('Terminal text',
       row('GPU rendering', 'Drawn by the graphics card: smoother and faster. Greyscale text.',
         toggle('terminal.gpuRendering'), { keywords: 'gpu webgl renderer performance frame rate fps smooth scroll', needs: '!terminal.lowMemory' })

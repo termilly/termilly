@@ -1,10 +1,10 @@
-// Tests for the app's zoom slider (js/zoomrules.js): the window status bar's and the Settings row's are the same one.
+// Tests for the app's zoom buttons (js/zoomrules.js): the window status bar's and the Settings row's are the same ones.
 // Run with: node --test tests/js/zoomrules.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 
-const { clampZoom, zoomOf, zoomText, zoomAtPointer, pointerAtZoom, grabOffset, zoomSliderHtml, ZOOM_SLIDER_CLASS, ZOOM_VALUE_CLASS } = await import('../../src/Termilly.Desktop/wwwroot/js/zoomrules.js');
+const { clampZoom, zoomOf, zoomStepped, zoomText, zoomStepsHtml, ZOOM_OUT_CLASS, ZOOM_IN_CLASS, ZOOM_VALUE_CLASS } = await import('../../src/Termilly.Desktop/wwwroot/js/zoomrules.js');
 const { INTERFACE_SETTINGS } = await import('../../src/Termilly.Desktop/wwwroot/js/constants.js');
 const { minZoom, maxZoom, defaultZoom, zoomStep } = INTERFACE_SETTINGS;
 
@@ -22,51 +22,27 @@ test('settings without a zoom are at the designed size', () => {
   assert.equal(zoomOf({ interface: { zoom: 150 } }), 150);
 });
 
-test('the slider spans the range in steps and says its percentage', () => {
-  const html = zoomSliderHtml(120);
-  assert.match(html, new RegExp(`class="[^"]*${ZOOM_SLIDER_CLASS}[^"]*" type="range" min="${minZoom}" max="${maxZoom}" step="${zoomStep}" value="120"`));
-  assert.match(html, new RegExp(`class="[^"]*${ZOOM_VALUE_CLASS}[^"]*"[^>]*>120%<`));
+test('- and + go one step, and stop at the ends', () => {
+  assert.equal(zoomStepped(defaultZoom, 1), defaultZoom + zoomStep);
+  assert.equal(zoomStepped(defaultZoom, -1), defaultZoom - zoomStep);
+  assert.equal(zoomStepped(maxZoom, 1), maxZoom);
+  assert.equal(zoomStepped(minZoom, -1), minZoom);
+});
+
+test('the control is -, the percentage, +, in that order, and no slider', () => {
+  const html = zoomStepsHtml(120);
+  const order = [ZOOM_OUT_CLASS, ZOOM_VALUE_CLASS, ZOOM_IN_CLASS].map(c => html.indexOf(`class="${c}"`));
+  assert.ok(order[0] >= 0 && order[0] < order[1] && order[1] < order[2], html);
+  assert.match(html, new RegExp(`class="${ZOOM_VALUE_CLASS}"[^>]*>120%<`));
   assert.equal(zoomText(120), '120%');
+  assert.doesNotMatch(html, /type="range"/);
 });
 
-test('the track is filled up to the value', () => {
-  assert.match(zoomSliderHtml(minZoom), /--fill:0%/);
-  assert.match(zoomSliderHtml(maxZoom), /--fill:100%/);
-});
-
-test('the window status bar and Settings both show the slider', () => {
-  assert.match(read('js/windowbar.js'), /zoomSliderHtml\(zoomOf\(state\.settings\)/);
-  assert.match(read('js/settings/appearancetext.js'), /zoomSliderHtml\(zoomOf\(state\.settings\)/);
-});
-
-test('the zoom under the pointer is read off the track as it was when the drag began, in steps', () => {
-  // A track from 40% to 60% of the window's width.
-  const track = { left: 0.4, width: 0.2 };
-  assert.equal(zoomAtPointer(0.4, track), minZoom);
-  assert.equal(zoomAtPointer(0.6, track), maxZoom);
-  assert.equal(zoomAtPointer(track.left + track.width * ((defaultZoom - minZoom) / (maxZoom - minZoom)), track), defaultZoom);
-  assert.equal(zoomAtPointer(0.1, track), minZoom);
-  assert.equal(zoomAtPointer(0.9, track), maxZoom);
-  assert.equal(zoomAtPointer(0.5 + 0.003, track) % zoomStep, 0);
-});
-
-test('taking hold of the knob moves nothing, and a press elsewhere on the track brings the knob there', () => {
-  const track = { left: 0.4, width: 0.2 };
-  const knob = pointerAtZoom(defaultZoom, track);
-  // A little off the knob's middle: the drag keeps that distance.
-  const held = knob + 0.004;
-  const offset = grabOffset(held, defaultZoom, track);
-  assert.equal(zoomAtPointer(held - offset, track), defaultZoom);
-  assert.equal(zoomAtPointer(pointerAtZoom(maxZoom, track) + 0.004 - offset, track), maxZoom);
-  // The knob at an end, held anywhere on it: no step away from the end.
-  assert.equal(zoomAtPointer(0.404 - grabOffset(0.404, minZoom, track), track), minZoom);
-  assert.equal(grabOffset(pointerAtZoom(maxZoom, track), defaultZoom, track), 0);
-});
-
-test('a drag ends when the pointer is taken away, not only when it is let go', () => {
-  const js = read('js/zoomslider.js');
-  assert.match(js, /for \(const type of \[\.\.\.DRAG_ENDS, 'pointercancel'\]\) document\.addEventListener\(type, endDrag\);/);
-  assert.match(js, /addEventListener\('blur', endDrag\)/);
+test('the window status bar and Settings both show it, and neither a slider', () => {
+  for (const file of ['js/windowbar.js', 'js/settings/appearancetext.js']) {
+    assert.match(read(file), /zoomStepsHtml\(zoomOf\(state\.settings\)/);
+    assert.doesNotMatch(read(file), /zoom-slider|zoomSlider/);
+  }
 });
 
 test('a short Settings window scrolls its list, whose rows keep their height', () => {

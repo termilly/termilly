@@ -405,15 +405,12 @@ setKeyHandler(e => {
   return !swallowKeypress;
 });
 
-/** Where keys are text, so no shortcut: a terminal and the fields. Not a slider, which takes no text. */
-const TYPED_INTO = '.xterm, input:not([type="range"]), select, textarea';
-
 // Shortcuts when no terminal has focus (e.g. an empty workspace), except while typing in a field; in a detached
 // window too. The compact view's prompt box stands in for its terminal, so they work there as in the terminal.
 inEachDocument(doc => doc.addEventListener('keydown', e => {
   // The target may be the document itself, which has no closest(). The prompt box is inside its terminal's element.
   const target = /** @type {HTMLElement} */ (e.target);
-  if (!target.closest?.(COMPACT_INPUT) && target.closest?.(TYPED_INTO)) return;
+  if (!target.closest?.(COMPACT_INPUT) && target.closest?.('.xterm, input, select, textarea')) return;
   if (runShortcut(e)) e.preventDefault();
 }));
 
