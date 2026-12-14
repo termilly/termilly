@@ -94,8 +94,10 @@ const EARLIER_SETUP_QUICK_BAR = [QUICK_KIND.history, QUICK_KIND.discovered];
 const quickButtons = kinds => kinds.map(kind => ({ kind }));
 
 /**
- * The sidebar: open or closed (and what it shows then), its width, and whether This PC is folded in it.
- * @typedef {{ open: boolean, width?: number, localFolded?: boolean }} SidebarState
+ * The sidebar: open or closed (and what it shows then), its width, whether This PC is folded in it, the filter on
+ * its list (js/sidebarfilter.js) and the groups under it (js/sidebargroups.js).
+ * @typedef {{ open: boolean, width?: number, localFolded?: boolean, filter?: import('./sidebarfilterrules.js').SidebarFilter,
+ *   groups?: import('./sidebargrouprules.js').SidebarGroups }} SidebarState
  */
 
 /**

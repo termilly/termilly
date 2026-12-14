@@ -5,7 +5,7 @@
 import { PAGE, HOST } from './protocol.js';
 import { send, onHost, request } from './host.js';
 import {
-  state, on, wsById, tabsOf, tabTitle, profileOf, ensureTag, isSshProfile, EVENTS, DEFAULT_TAB_TITLE,
+  state, on, emit, wsById, tabsOf, tabTitle, profileOf, ensureTag, isSshProfile, EVENTS, DEFAULT_TAB_TITLE,
 } from './store.js';
 import { closeAll } from './popups.js';
 import { badgeHtml, tabBadgeHtml, tagChipHtml, escapeHtml, highlight, snippet, formatWhen, ICONS, BADGE_SIZE } from './ui.js';
@@ -933,7 +933,7 @@ async function openFolder(dir) {
  * @param {HistoryEntry} entry
  * @returns {Tab}
  */
-function reopen(entry) {
+export function reopen(entry) {
   for (const tag of entry.tags ?? []) ensureTag(tag);
   const ws = wsById(entry.wsId) ?? ensureActiveWorkspace();
   if (ws.id !== state.activeId) switchWorkspace(ws.id);
@@ -957,6 +957,8 @@ function forget(entry) {
   send(PAGE.historyDelete, { id: entry.id });
   if (entry.earlier) send(PAGE.earlierDelete, { id: entry.earlier });
   history = history.filter(e => e.id !== entry.id);
+  // The sidebar's Recently closed group lists them too (js/closedterminals.js).
+  emit(EVENTS.history);
 }
 
 // ---- Events ----

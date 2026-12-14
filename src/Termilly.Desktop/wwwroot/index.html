@@ -110,6 +110,8 @@
         <div class="side-head">
           <span>Workspaces</span>
           <div class="side-actions">
+            <button class="side-btn" id="ws-filter" title="Filter the list" aria-haspopup="menu"></button>
+            <button class="side-btn" id="ws-groups" title="Groups under the list" aria-haspopup="menu"></button>
             <button class="side-btn sidebar-toggle" aria-pressed="true" title="Hide workspaces (Ctrl+Shift+B)">
               <svg viewBox="0 0 14 14"><rect x="1.5" y="2.5" width="11" height="9" rx="1.5"/><path d="M5.5 2.5v9"/></svg>
             </button>
@@ -118,6 +120,7 @@
             </button>
           </div>
         </div>
+        <div class="side-filter" id="ws-filter-line" hidden></div>
         <div class="side-list" id="ws-list"></div>
         <button class="side-foot" data-open-captures hidden>
           <svg viewBox="0 0 16 16"><path d="M3 3.5h10M3 6.5h10M3 9.5h6M3 12.5h4"/></svg>

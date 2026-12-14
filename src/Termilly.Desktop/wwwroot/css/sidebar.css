@@ -319,3 +319,29 @@ button:is(.mc-row, .mc-ws) { width: 100%; text-align: left; }
 .fly-head { display: flex; align-items: center; gap: 8px; padding: 6px 8px 8px; font-size: var(--title-size); font-weight: 500; }
 .fly-key { display: flex; gap: 2px; margin-left: auto; font-weight: 400; }
 .fly-key kbd { min-width: 0; padding: 0 3px; font-size: 9.5px; }
+
+/* ---- The filter on the list (js/sidebarbar.js): the funnel's dot while one is on, and the line that names it ---- */
+#ws-filter.filtering { position: relative; color: var(--text); }
+#ws-filter.filtering::after { content: ""; position: absolute; top: 3px; right: 3px; width: 5px; height: 5px; border-radius: 50%; background: var(--accent); }
+.side-filter { display: flex; flex: none; gap: 8px; align-items: center; padding: 6px 12px 2px; font-size: var(--detail-size); }
+.side-filter[hidden] { display: none; }
+.side-chip { display: inline-flex; gap: 4px; align-items: center; min-width: 0; height: 20px; padding: 0 3px 0 8px; border-radius: 999px; background: var(--accent-fill); color: var(--accent); white-space: nowrap; }
+.side-chip button { display: grid; flex: none; place-items: center; width: 16px; height: 16px; border-radius: 50%; color: inherit; }
+.side-chip button:hover { background: color-mix(in srgb, var(--accent) 22%, transparent); }
+.side-chip svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 1; }
+.side-hidden { color: var(--faint); white-space: nowrap; }
+
+/* ---- Groups under the list (js/sidebargroups.js): a line, a heading that folds with its number, rows as a terminal's ---- */
+.side-list > .sg-group { width: calc(var(--sidebar-width) - 8px - var(--scroll-width)); margin-top: 8px; padding-top: 6px; border-top: 1px solid var(--border); }
+body[data-panels="joined"]:not([data-layout="minimal"]) .side-list > .sg-group { width: calc(var(--sidebar-width) - 6px - var(--scroll-width)); }
+.sg-head { display: flex; gap: 6px; align-items: center; width: 100%; height: 24px; padding: 0 8px 0 4px; border-radius: 6px; color: var(--muted); font-size: var(--detail-size); text-align: left; }
+.sg-head:hover { background: var(--hover); color: var(--text); }
+.sg-head.open .ws-chev { transform: rotate(90deg); }
+.sg-head i { margin-left: auto; color: var(--faint); font-style: normal; font-variant-numeric: tabular-nums; }
+.tab-row.sg-row { padding-left: 25px; }
+.sg-row .name { flex: 0 1 auto; }
+.sg-what { flex: 1 1 0; min-width: 0; overflow: hidden; color: var(--faint); font-size: var(--detail-size); white-space: nowrap; text-overflow: ellipsis; }
+.sg-end { flex: none; margin-left: auto; color: var(--faint); font-size: var(--detail-size); font-variant-numeric: tabular-nums; }
+.sg-icon { display: grid; flex: none; place-items: center; width: 16px; height: 16px; color: var(--muted); }
+.sg-icon svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1; }
+.sg-open svg { display: block; width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1; }

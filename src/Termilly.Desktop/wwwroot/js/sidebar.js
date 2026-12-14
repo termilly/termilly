@@ -48,6 +48,10 @@ import { unclear } from './tasklist.js';
 import { TASK_KEY_ATTR } from './taskkeys.js';
 import { workspaceLetters } from './workspaceletters.js';
 import { lockOnRow } from './allowmark.js';
+import { keepsTab, keepsRemote, sidebarFilter } from './sidebarfilter.js';
+import { isFiltering, keepsRuns } from './sidebarfilterrules.js';
+import { groupsHtml, onGroupClick } from './sidebargroups.js';
+import { drawSidebarBar } from './sidebarbar.js';
 
 /** The + on a workspace's row: drawn at its own 13px, an odd size, so its lines are on whole pixels and in the middle. */
 const ROW_PLUS = '<svg viewBox="0 0 13 13"><path d="M6.5 2v9M2 6.5h9"/></svg>';
@@ -164,9 +168,11 @@ function tabRowHtml(tab, ws, child = false) {
  * with Hide's dotted screen; a click on it shows it again (research/mockups/hide-terminal A).
  * @param {Workspace} ws
  * @param {Tab[]} tabs
+ * @param {boolean} [filtered] the list with a filter on (js/sidebarfilter.js)
  */
-function treeHtml(ws, tabs) {
-  if (!tabs.length) return '<div class="tab-empty">No terminals</div>';
+function treeHtml(ws, tabs, filtered = false) {
+  // Filtered (the list, not the rail's flyout), a workspace is listed for what the filter keeps: it doesn't say it has no terminals.
+  if (!tabs.length) return filtered ? '' : '<div class="tab-empty">No terminals</div>';
   // A worker comes right under the agent that started it (js/workerrules.js).
   return nested(tabs).map(r => tabRowHtml(r.tab, ws, r.child)).join('');
 }
@@ -221,6 +227,7 @@ export function render() {
   document.body.classList.toggle(NO_WORKSPACES, !state.workspaces.length);
   // Patched, not replaced: the row under the pointer keeps its hover while spinners elsewhere redraw the list.
   patchHtml(list, listHtml());
+  drawSidebarBar();
   renderRail();
   renderCrumb();
   fitTags(list);
@@ -235,11 +242,11 @@ export function render() {
  */
 function listHtml() {
   const workspaces = state.workspaces.map(workspaceHtml).join('');
-  if (!pairedCount()) return workspaces;
+  if (!pairedCount()) return workspaces + groupsHtml();
   const open = !state.sidebar.localFolded;
   return `<div class="mc-item"><button class="ws-row mc-row${open ? ' open' : ''}" data-machine="${THIS_PC}" aria-expanded="${open}">
       <span class="ws-chev">${CHEVRON}</span><span class="mc-icon">${machineIcon(thisKind())}</span><span class="mc-name">This PC</span>
-    </button>${open ? `<div class="mc-tree">${workspaces}</div>` : ''}</div>${computersHtml()}`;
+    </button>${open ? `<div class="mc-tree">${workspaces}</div>` : ''}</div>${computersHtml(isFiltering(sidebarFilter()) ? keepsRemote : null)}${groupsHtml()}`;
 }
 
 /**
@@ -251,7 +258,11 @@ function workspaceHtml(ws, i) {
   const active = ws.id === state.activeId;
   // Each workspace stays open or closed as the user left it, active or not (saved with the workspace).
   const open = !ws.collapsed;
-  const tabs = tabsOf(ws);
+  // With a filter on: the terminals it keeps, its team runs when it keeps those, and no workspace with neither.
+  const filter = sidebarFilter();
+  const tabs = isFiltering(filter) ? tabsOf(ws).filter(keepsTab) : tabsOf(ws);
+  const runs = keepsRuns(filter, waitingIn(ws)) ? runRowsHtml(ws) : '';
+  if (isFiltering(filter) && !tabs.length && !runs) return '';
   const unread = unreadCount(ws);
   const waiting = open ? 0 : waitingIn(ws);
   return `<div class="ws-item" data-ws="${escapeHtml(ws.id)}">
@@ -263,7 +274,7 @@ function workspaceHtml(ws, i) {
         ${!open && hasAttention(ws) ? '<span class="attn"></span>' : ''}${!open ? wsActivityHtml(ws) : ''}${waiting ? countCircleHtml(COUNT_KIND.needs, waiting, `${waiting} in its team runs need${waiting === 1 ? 's' : ''} you`) : ''}
         <button class="ws-new" data-new-in="${escapeHtml(ws.id)}" title="New terminal, agent or team run here" tabindex="-1">${ROW_PLUS}</button></span>
       </div>
-      ${open ? `<div class="tab-tree">${treeHtml(ws, tabs)}${runRowsHtml(ws)}</div>` : ''}
+      ${open ? `<div class="tab-tree">${treeHtml(ws, tabs, isFiltering(filter))}${runs}</div>` : ''}
     </div>`;
 }
 
@@ -302,7 +313,8 @@ const renderSoon = () => {
   cancelAnimationFrame(frame);
   frame = requestAnimationFrame(render);
 };
-for (const event of [EVENTS.workspaces, EVENTS.tab, EVENTS.tags, EVENTS.focus, EVENTS.teams, EVENTS.teamPage, EVENTS.machines, EVENTS.computers]) on(event, renderSoon);
+// The sidebar's own event: its filter or its groups changed. The schedules: the Coming up group names the next ones.
+for (const event of [EVENTS.workspaces, EVENTS.tab, EVENTS.tags, EVENTS.focus, EVENTS.teams, EVENTS.teamPage, EVENTS.machines, EVENTS.computers, EVENTS.sidebar, EVENTS.schedules, EVENTS.scheduleClock]) on(event, renderSoon);
 
 /**
  * The settings the rows show, as one value to compare: agent cost, the activity line, background tasks, the spinner,
@@ -511,7 +523,7 @@ list.addEventListener('click', e => {
   }
   const newIn = /** @type {HTMLElement | null} */ (targetOf(e).closest('[data-new-in]'));
   if (newIn) return openNewMenu(newIn, newIn.dataset.newIn);
-  if (onRunClick(e) || onNoteClick(e) || onMoreTagsClick(e) || onTabClick(e)) return;
+  if (onGroupClick(e) || onRunClick(e) || onNoteClick(e) || onMoreTagsClick(e) || onTabClick(e)) return;
   const row = /** @type {HTMLElement | null} */ (targetOf(e).closest(WS_ROW));
   if (row && !targetOf(e).closest('input')) switchWorkspace(/** @type {string} */ (row.dataset.ws));
 });
