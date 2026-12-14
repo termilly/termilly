@@ -15,8 +15,8 @@ import { VERDICT_ASK } from './todoplan.js';
 /** Where a review is: its agent at it, done with a reply, or gone with none. */
 export const REVIEW_STATE = Object.freeze({ running: 'running', reviewed: 'reviewed', stopped: 'stopped' });
 
-/** Termilly's tool a reviewer reports with, at the end of the name each agent gives it (mcp__termilly__report_back). */
-const REPORT_TOOL = /(^|[_-])report_back$/;
+/** Termilly's tool a reviewer reports with, as each agent names it (Claude Code's mcp__termilly__report_back, Copilot's termilly-report_back): another server's tool of that name isn't it. */
+const REPORT_TOOL = /^(mcp__termilly__|termilly-)report_back$/;
 
 /**
  * Whether a permission an agent asks for is for its report: the one a reviewer nobody watches gets without the user.

@@ -189,6 +189,11 @@ step('Keep working folds the card to a line, which opens it again', async () => 
 });
 
 step('Review first starts the reviewer read-only out of sight; the card comes back with its notes', async () => {
+  // The fake Codex reviews: the reviewer last picked in this repository (else it'd be another agent than Codex).
+  await app.eval(async (t, folder) => {
+    const { GROUPS } = await t.import('store.js');
+    (await t.import('preferences.js')).updateSettings(GROUPS.agents, { finishReviewer: { [folder]: { agent: 'codex', model: '', effort: '' } } });
+  }, repo.path);
   await pickWay('Review first');
   assert.equal(await app.eval(() => globalThis.document.querySelector('.pane.focused .cv-done [data-done-pick=reviewer]')?.textContent.trim()), 'Codex');
   await press('Start the review');

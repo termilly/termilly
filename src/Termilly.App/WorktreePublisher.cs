@@ -51,6 +51,10 @@ internal sealed class WorktreePublisher(LocalGit git, LocalGitRunner runner, Wor
         }
         // Pushed this way before: what origin's branch has already is left out, and the rest goes on top of it.
         var pushedBefore = OriginsCopy(repo, branch);
+        if (pushedBefore is not null && !git.Result(repo, GitCommands.MergeBase, GitCommands.IsAncestor, originOnto, pushedBefore).Succeeded)
+        {
+            throw new IOException($"origin's {branch} went onto another branch than {onto}. Nothing was pushed.");
+        }
         var commits = Lines(git.Text(repo, GitCommands.RevList, Reverse, range));
         if (pushedBefore is not null)
         {

@@ -48,5 +48,7 @@ test('the only ask a reviewer gets through unasked is its report, as each agent 
   assert.equal(asksToReport('termilly-report_back'), true);
   assert.equal(asksToReport('Bash'), false);
   assert.equal(asksToReport('mcp__termilly__send_to_terminal'), false);
+  assert.equal(asksToReport('mcp__other__report_back'), false);
+  assert.equal(asksToReport('other-report_back'), false);
   assert.equal(asksToReport(null), false);
 });

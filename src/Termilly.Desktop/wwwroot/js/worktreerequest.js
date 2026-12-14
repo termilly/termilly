@@ -31,6 +31,8 @@ const MOST_BODY = 4000;
 const WAYS = 'data-ways';
 /** The worktrees being pushed from a dialog: a second dialog waits for the first to end. @type {Set<string>} */
 const publishing = new Set();
+/** Each dialog's target look-ups, counted. @type {WeakMap<HTMLElement, number>} */
+const lookups = new WeakMap();
 
 /**
  * The agent's commits against a branch: newest first, as many as the list shows, and how many there are in all.
@@ -191,13 +193,18 @@ export async function openRequest(tab, wt, work, doc, { pushOnly }) {
 async function retarget(dialog, wt, publish, pushOnly) {
   const ok = /** @type {HTMLButtonElement} */ (find(dialog, '[data-ok]'));
   const into = field(dialog, `[name=${FIELD.into}]`).value.trim();
+  // Typed on meanwhile: only the last target's count counts.
+  const asked = (lookups.get(dialog) ?? 0) + 1;
+  lookups.set(dialog, asked);
   ok.disabled = true;
   try {
-    Object.assign(publish, { into, total: (await commitsOf(wt, `origin/${into}`)).total });
+    const { total } = await commitsOf(wt, `origin/${into}`);
+    if (lookups.get(dialog) !== asked) return;
+    Object.assign(publish, { into, total });
     find(dialog, `[${WAYS}]`).innerHTML = waysHtml(publishChoices(publish, pushOnly), publishWarning(publish, pushOnly));
     ok.disabled = false;
   } catch (e) {
-    showError(find(dialog, '[data-error]'), `${into} isn’t on origin. ${/** @type {Error} */ (e).message}`);
+    if (lookups.get(dialog) === asked) showError(find(dialog, '[data-error]'), `${into} isn’t on origin. ${/** @type {Error} */ (e).message}`);
   }
 }
 
@@ -230,6 +237,8 @@ function submitter(dialog, close, { wt, publish, pushOnly, asItIs, doc }) {
       if (!pushed) {
         await push(wt, way, { ...publish, into });
         pushed = true;
+        // Pushed: what went and where stay as they are for the request, tried again or not.
+        for (const input of dialog.querySelectorAll(`[name=${FIELD.into}], [name=${FIELD.way}]`)) /** @type {HTMLInputElement} */ (input).disabled = true;
         step(pushedStep(way === PUBLISH.only ? publish.agentCommits : publish.total));
       }
       if (pushOnly) {

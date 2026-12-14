@@ -224,7 +224,11 @@ export function reviewAct(tab, action, type) {
   if (!review || !(/** @type {string[]} */ (Object.values(REVIEW_DO))).includes(action)) return false;
   const reviewer = state.tabs.get(review.reviewer);
   if (action === REVIEW_DO.open) {
-    if (reviewer) bringBack(reviewer);
+    // Shown once already, it's still focused again.
+    if (reviewer) {
+      bringBack(reviewer);
+      focusTab(reviewer);
+    }
     return true;
   }
   if (action === REVIEW_DO.fix && review.notes) fix(tab, review, review.notes, type);

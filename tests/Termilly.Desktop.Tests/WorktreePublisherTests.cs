@@ -96,6 +96,21 @@ public sealed class WorktreePublisherTests : IDisposable
         Assert.Equal(["Add c"], Git(Origin, "log", "--format=%s", first + ".." + Branch).Split('\n').Select(l => l.TrimEnd('\r')));
     }
 
+    /// <summary>origin's copy of the branch went onto another target: a push onto this one refuses, not builds on it.</summary>
+    [Fact]
+    public void APushOntoAnotherTargetThanOriginsCopyRefuses()
+    {
+        Commit(Tree, "b.txt", "b\n", "Add b");
+        _publisher.PushOnto(Repo, Branch, Local, "develop", Git(Tree, "rev-parse", "HEAD"));
+        var first = Git(Origin, "rev-parse", Branch);
+        Commit(Tree, "c.txt", "c\n", "Add c");
+        Commit(Repo, "m.txt", "m\n", "main moves on");
+        Git(Repo, "push", "-q", "origin", "main");
+        Git(Repo, "fetch", "-q", "origin");
+        Assert.Throws<IOException>(() => _publisher.PushOnto(Repo, Branch, Local, "main", Git(Tree, "rev-parse", "HEAD")));
+        Assert.Equal(first, Git(Origin, "rev-parse", Branch));
+    }
+
     [Fact]
     public void CommitsThatDontApplyOntoOriginsBranchPushNothing()
     {

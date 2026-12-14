@@ -139,7 +139,8 @@ function report({ summary, from }) {
   const tab = workerFrom(from, 'report_back');
   const said = String(summary ?? '').trim();
   if (!said) throw new Error('Say what you did or found, in summary.');
-  const text = said.length > REPORT_LENGTH ? `${said.slice(0, REPORT_LENGTH)}${CUT}` : said;
+  // A review for the done card is kept whole: its verdict comes last.
+  const text = said.length > REPORT_LENGTH && !tab.worker.toCard ? `${said.slice(0, REPORT_LENGTH)}${CUT}` : said;
   tab.worker = { ...tab.worker, state: WORKER_STATE.done, report: text, question: null };
   const heard = wake(tab, reportLine(nameOf(tab), text));
   changed(tab);
