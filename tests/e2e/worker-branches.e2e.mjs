@@ -96,7 +96,8 @@ before(async () => {
     (await t.import('preferences.js')).updateSettings(GROUPS.uiState, { tourSeen: true });
     Object.assign(/** @type {any} */ (wsById(state.activeId)), { cwd: folder });
     emit(EVENTS.workspaces);
-    const tab = [...state.tabs.values()].find(x => x.view?.term);
+    // --open made a terminal in the repository, and it has the keyboard.
+    const tab = (await t.import('panes.js')).focusedTab();
     tab.name = 'Starter';
     (await t.import('terminals.js')).typeAtPrompt(tab, 'codex');
   }, repo.path);
@@ -133,11 +134,12 @@ step('a worker\'s branch comes back as the done card in its starter\'s chat; the
 });
 
 step('workers fold under their starter, each with a line saying where it stands', async () => {
-  assert.deepEqual((await list()).slice(0, 3), ['Starter', '[1 worker]', '> Claude · Plain branch']);
+  const under = async () => { const rows = await list(); return rows.slice(rows.indexOf('Starter'), rows.indexOf('Starter') + 3); };
+  assert.deepEqual(await under(), ['Starter', '[1 worker]', '> Claude · Plain branch']);
   assert.ok((await list()).includes('  Reported'), (await list()).join(' / '));
   await app.click('.worker-fold');
   await until(async () => !(await list()).includes('> Claude · Plain branch'), 'folded');
-  assert.equal((await list())[1], '[1 worker]');
+  assert.deepEqual((await under()).slice(0, 2), ['Starter', '[1 worker]']);
   await app.click('.worker-fold');
   await until(async () => (await list()).includes('> Claude · Plain branch'), 'shown again');
 });
