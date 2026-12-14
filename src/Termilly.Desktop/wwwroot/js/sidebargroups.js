@@ -3,24 +3,35 @@
 // heading that folds it and says how many it has. Which show is picked in the menu of the groups button in the
 // Workspaces bar, and saved with the sidebar. Rules: js/sidebargrouprules.js; rows: js/sidebargrouprows.js.
 
-import { state, persist, emit, EVENTS } from './store.js';
+import { state, persist, emit, getSetting, EVENTS } from './store.js';
 import { escapeHtml, ICONS } from './ui.js';
 import { SEPARATOR } from './popups.js';
 import { targetOf } from './dom.js';
 import { focusTab } from './panes.js';
 import { openSchedules } from './scheduleswindow.js';
 import { GIT_TAB } from './gitwindowstate.js';
-import { reopen } from './palette.js';
+import { reopen, openPalette, PALETTE_VIEW } from './palette.js';
 import { closedTerminal, closedTerminalUsed } from './closedterminals.js';
 import { watchQuestions } from './questions.js';
 import { rowsOf, GO } from './sidebargrouprows.js';
-import { GROUP_ORDER, GROUP_TITLE, cleanedGroups, withShown, withFolded, withAllFolded, allFolded, groupsToDraw } from './sidebargrouprules.js';
+import { GROUP, GROUP_ORDER, GROUP_TITLE, cleanedGroups, withShown, withFolded, withAllFolded, allFolded, groupsToDraw } from './sidebargrouprules.js';
 
 /** @typedef {import('./sidebargrouprules.js').SidebarGroups} SidebarGroups */
 /** @typedef {import('./sidebargrouprows.js').GroupRow} GroupRow */
 
-/** A group lists this many rows; its heading counts them all. */
+/** A group lists this many rows; its heading counts them all. Recently closed Agents lists as many as Settings says. */
 const MAX_ROWS = 5;
+const CLOSED_ROWS_SETTING = 'interface.recentlyClosedRows';
+
+/** How many rows a group lists. @param {string} id */
+const rowsShown = id => (id === GROUP.closed ? Number(getSetting(CLOSED_ROWS_SETTING)) || MAX_ROWS : MAX_ROWS);
+
+/**
+ * The row after Recently closed Agents' last when it has more than it lists: search opens on all of them.
+ * @param {string} id @param {number} count
+ */
+const showAllHtml = (id, count) => (id === GROUP.closed && count > rowsShown(id)
+  ? `<button class="tab-row sg-row sg-all" ${GO.closedAll}><span class="name">Show all ${count}</span></button>` : '');
 /** A group's heading, by which a click folds it. */
 const FOLD = 'data-group-fold';
 
@@ -46,7 +57,7 @@ export function groupsHtml() {
   const rows = new Map(groups().shown.map(id => [id, rowsOf(id)]));
   return groupsToDraw(groups(), id => rows.get(id)?.length ?? 0).map(g => `<div class="sg-group">`
     + `<button class="sg-head${g.open ? ' open' : ''}" ${FOLD}="${g.id}" aria-expanded="${g.open}"><span class="ws-chev">${ICONS.rowChevron}</span><span>${GROUP_TITLE[g.id]}</span><i>${g.count}</i></button>`
-    + `${g.open ? /** @type {GroupRow[]} */ (rows.get(g.id)).slice(0, MAX_ROWS).map(rowHtml).join('') : ''}</div>`).join('');
+    + `${g.open ? /** @type {GroupRow[]} */ (rows.get(g.id)).slice(0, rowsShown(g.id)).map(rowHtml).join('') + showAllHtml(g.id, g.count) : ''}</div>`).join('');
 }
 
 /**
@@ -89,6 +100,7 @@ export function onGroupClick(e) {
   else if (schedule) openSchedules({ scheduleId: schedule });
   else if (repo) emit(EVENTS.openGit, { folder: repo, show: GIT_TAB.changes });
   else if (closed) openClosed(closed);
+  else if (target.closest(`[${GO.closedAll}]`)) openPalette({ filter: PALETTE_VIEW.closedAgents });
   else return false;
   return true;
 }

@@ -823,6 +823,10 @@ export const SETTING_VALUES = Object.freeze({
     max: 36500,
     daysPerMonth: 30,
   }),
+  recentlyClosedRows: Object.freeze({
+    default: 5,
+    all: Object.freeze([5, 10, 20, 50]),
+  }),
   clipLimit: Object.freeze({
     default: 100,
     min: 10,

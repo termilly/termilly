@@ -343,6 +343,9 @@ body[data-panels="joined"]:not([data-layout="minimal"]) .side-list > .sg-group {
 .sg-head.open .ws-chev { transform: rotate(90deg); }
 .sg-head i { margin-left: auto; color: var(--faint); font-style: normal; font-variant-numeric: tabular-nums; }
 .tab-row.sg-row { padding-left: 25px; }
+/* Recently closed Agents' Show all: quieter than the rows above it. */
+.sg-all .name { color: var(--muted); }
+.sg-all:hover .name { color: var(--text); }
 .sg-row .name { flex: 0 1 auto; }
 .sg-what { flex: 1 1 0; min-width: 0; overflow: hidden; color: var(--faint); font-size: var(--detail-size); white-space: nowrap; text-overflow: ellipsis; }
 .sg-end { flex: none; margin-left: auto; color: var(--faint); font-size: var(--detail-size); font-variant-numeric: tabular-nums; }

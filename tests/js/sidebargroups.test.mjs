@@ -94,7 +94,7 @@ test('a folded group is its heading alone, and a click on the heading folds and 
 
 test('the groups menu ticks what shows, counts each group, and its ticks change what shows', () => {
   state.sidebar.groups = { shown: [GROUP.waiting], folded: [], hideEmpty: true };
-  assert.deepEqual(labels(groupsMenuItems()), ['Waiting for you:1:true', 'Coming up:0:false', 'Team runs:0:false', 'Open ports:0:false', 'Not committed:0:false', 'Recently closed:0:false', 'Fold all::false', 'Hide when empty::true']);
+  assert.deepEqual(labels(groupsMenuItems()), ['Waiting for you:1:true', 'Coming up:0:false', 'Team runs:0:false', 'Open ports:0:false', 'Not committed:0:false', 'Recently closed Agents:0:false', 'Fold all::false', 'Hide when empty::true']);
   const pick = (/** @type {string} */ label) => /** @type {any} */ (groupsMenuItems().find(i => typeof i === 'object' && i.label === label)).action();
   pick('Open ports');
   assert.deepEqual(state.sidebar.groups?.shown, [GROUP.waiting, GROUP.ports]);
@@ -102,4 +102,30 @@ test('the groups menu ticks what shows, counts each group, and its ticks change 
   assert.deepEqual(state.sidebar.groups?.folded, [GROUP.waiting, GROUP.ports]);
   pick('Hide when empty');
   assert.equal(state.sidebar.groups?.hideEmpty, false);
+});
+
+test('Recently closed Agents lists only agents, as many as Settings says, then Show all opens search on all of them', async () => {
+  const { isPaletteOpen, closePalette } = await import(`${js}/palette.js`);
+  const closed = (/** @type {number} */ i, /** @type {object} */ more) => ({ id: `c${i}`, name: `task ${i}`, profile: 'pwsh', closedAt: 1000 - i, ...more });
+  const entries = [...Array.from({ length: 7 }, (_, i) => closed(i, { agentKind: 'claude', agentSession: `s${i}` })), closed(7, {}), closed(8, {})];
+  entries[6] = closed(6, { agentSession: '0123abcd-0000-4000-8000-000000000000' }); // closed before entries named their agent
+  state.sidebar.groups = { shown: [GROUP.closed], folded: [], hideEmpty: false };
+  /** @type {any} */ (state.settings.interface).recentlyClosedRows = 5;
+  groupsHtml(); // asks the host for the list
+  hear(JSON.stringify({ type: HOST.history, entries }));
+  const html = groupsHtml();
+  assert.match(html, /<span>Recently closed Agents<\/span><i>7<\/i>/, 'the plain shells are not counted');
+  assert.equal((html.match(/data-group-closed="/g) ?? []).length, 5);
+  assert.doesNotMatch(html, /data-group-closed="c7"/);
+  assert.match(html, /data-group-closed-all><span class="name">Show all 7<\/span>/);
+  /** @type {any} */ (state.settings.interface).recentlyClosedRows = 10;
+  assert.equal((groupsHtml().match(/data-group-closed="/g) ?? []).length, 7);
+  assert.doesNotMatch(groupsHtml(), /Show all/, 'none when every one is listed');
+  const click = { target: { closest: (/** @type {string} */ sel) => (sel === '[data-group-closed-all]' ? {} : null) } };
+  assert.equal(onGroupClick(/** @type {any} */ (click)), true);
+  assert.equal(isPaletteOpen(), true);
+  const listed = globalThis.document.getElementById('pal-results')?.innerHTML ?? '';
+  assert.match(listed, /Recently closed<span>7<\/span>/, 'search lists every closed agent, no shells');
+  assert.match(globalThis.document.getElementById('pal-filters')?.innerHTML ?? '', /<span class="fview">Recently closed Agents<\/span>/);
+  closePalette();
 });

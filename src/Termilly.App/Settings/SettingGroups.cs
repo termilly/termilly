@@ -138,6 +138,8 @@ internal sealed record InterfaceSettings
     public bool WorkspaceNameColors { get; init; }
     /// <summary>The line down the sidebar that ties a workspace's terminals to it (Normal).</summary>
     public bool TreeLines { get; init; } = true;
+    /// <summary>How many closed agents the sidebar lists (<see cref="SettingValues.RecentlyClosedRows"/>).</summary>
+    public int RecentlyClosedRows { get; init; } = SettingValues.RecentlyClosedRows.Default;
     /// <summary>How the sidebar marks the terminal you're in (<see cref="SettingValues.SidebarMark"/>).</summary>
     public string SidebarMark { get; init; } = SettingValues.SidebarMark.Default;
     /// <summary>How the sidebar marks the open workspace (<see cref="SettingValues.WorkspaceMark"/>).</summary>
@@ -197,6 +199,7 @@ internal sealed record InterfaceSettings
         TabMark = SettingChecks.OneOf(TabMark, SettingValues.TabMark.All, SettingValues.TabMark.Default),
         FileIcons = SettingChecks.OneOf(FileIcons, SettingValues.FileIcons.All, SettingValues.FileIcons.Default),
         LogoColors = SettingChecks.OneOf(LogoColors, SettingValues.LogoColors.All, SettingValues.LogoColors.Default),
+        RecentlyClosedRows = SettingChecks.OneOf(RecentlyClosedRows, SettingValues.RecentlyClosedRows.All, SettingValues.RecentlyClosedRows.Default),
         SidebarMark = SettingChecks.OneOf(SidebarMark, SettingValues.SidebarMark.All, SettingValues.SidebarMark.Default),
         WorkspaceMark = SettingChecks.OneOf(WorkspaceMark, SettingValues.WorkspaceMark.All, SettingValues.WorkspaceMark.Default),
         MenuPick = SettingChecks.OneOf(MenuPick, SettingValues.MenuPick.All, SettingValues.MenuPick.Default),
