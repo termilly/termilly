@@ -84,7 +84,7 @@ before(async () => {
 after(async () => { await app?.stop({ failed }); });
 
 step('a worker is refused without an agent, a job or a prompt', async () => {
-  assert.match((await call('worker_start', { agent: 'gemini', name: 'Review', prompt: 'x' })).error, /claude or codex/);
+  assert.match((await call('worker_start', { agent: 'gemini', name: 'Review', prompt: 'x' })).error, /agent is claude, codex, copilot or opencode/);
   assert.match((await call('worker_start', { agent: 'claude', name: '', prompt: 'x' })).error, /name/);
   assert.match((await call('worker_start', { agent: 'claude', name: 'Review', prompt: '' })).error, /prompt/);
   assert.deepEqual(await workers(), []);

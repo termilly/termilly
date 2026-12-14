@@ -597,7 +597,7 @@ flyout.addEventListener('mouseleave', e => {
   if (!sidebar.contains(/** @type {Node | null} */ (e.relatedTarget))) hideFlyout();
 });
 flyout.addEventListener('click', e => {
-  if (onMoreTagsClick(e)) return;
+  if (onMoreTagsClick(e) || onWorkerFoldClick(e, render)) return;
   if (onNoteClick(e) || onTabClick(e)) hideFlyout();
 });
 

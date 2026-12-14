@@ -161,3 +161,26 @@ test('the agent hears which way the user sent its worker\'s branch', () => {
   assert.equal(routeLine({ agentName: 'Codex', job: 'withSession', pane: 't4' }, 'Open a pull request', 'worker/with-session-w3'),
     '[Termilly] For your worker Codex (withSession, terminal t4) the user picked: Open a pull request, for its branch worker/with-session-w3. Don\'t do that yourself.');
 });
+
+const { fixRound, quitInReview } = more;
+
+test('a worker that quit while its branch is reviewed keeps its report: the notes go to the user, not back to it', () => {
+  const w = { ...fresh, state: WORKER_STATE.reviewing, report: 'Done.', rounds: 0 };
+  const quit = quitInReview(w);
+  assert.equal(quit.state, WORKER_STATE.reviewing, 'the review goes on');
+  assert.equal(quit.report, 'Done.');
+  assert.equal(afterReview({ rounds: 0, problems: true, gone: quit.gone }), REVIEW_NEXT.user);
+  assert.equal(afterReview({ rounds: 0, problems: false, gone: true }), REVIEW_NEXT.done);
+  assert.equal(quitInReview({ ...fresh, state: WORKER_STATE.working }).state, WORKER_STATE.stopped, 'at work: it stopped');
+});
+
+test('the fix round is a turn of its own: the last turn ending late doesn\'t stop it', () => {
+  const w = { ...fresh, state: WORKER_STATE.reviewing, started: true, turnOpen: true, report: 'Done.', rounds: 0 };
+  const fixing = fixRound(w);
+  assert.equal(fixing.state, WORKER_STATE.working);
+  assert.equal(fixing.rounds, 1);
+  assert.equal(fixing.report, null);
+  assert.equal(afterAgent(fixing, AGENT_STATE.idle).state, WORKER_STATE.working, 'the idle of the turn it reported in');
+  const working = afterAgent(fixing, AGENT_STATE.working);
+  assert.equal(afterAgent(working, AGENT_STATE.idle).state, WORKER_STATE.stopped, 'its own turn ending without a report');
+});

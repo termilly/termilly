@@ -21,11 +21,14 @@ const FOLD = 'data-worker-fold';
 export function familyHtml({ tab, workers }, rowHtml) {
   if (!workers.length) return rowHtml(tab, false);
   const { count, needsYou } = foldOf(workers);
+  const tree = `<div class="worker-tree">${workers.map(w => rowHtml(w, true)).join('')}</div>`;
+  // Only a reviewer for its done card (Review first): no workers to fold, but the reviewer stays under it.
+  if (!count) return `${rowHtml(tab, false)}${tree}`;
   const folded = !!tab.workersFolded;
   const word = `${count} worker${count === 1 ? '' : 's'}`;
   const fold = `<button class="worker-fold${folded ? ' folded' : ''}" ${FOLD}="${escapeHtml(tab.id)}" aria-expanded="${!folded}" title="${folded ? 'Show' : 'Hide'} its workers">`
     + `${CHEVRON_DOWN}<span>${word}</span>${folded && needsYou ? '<span class="worker-fold-need" title="A worker needs you"></span>' : ''}</button>`;
-  return `${rowHtml(tab, false)}${fold}${folded ? '' : `<div class="worker-tree">${workers.map(w => rowHtml(w, true)).join('')}</div>`}`;
+  return `${rowHtml(tab, false)}${fold}${folded ? '' : tree}`;
 }
 
 /**

@@ -188,3 +188,24 @@ step('a worker can branch from where the workspace\'s worktrees start', async ()
   assert.equal(started.error, undefined);
   assert.equal((await worker(started.id)).base, 'develop', 'its card holds the work against develop');
 });
+
+step('a closed worker\'s card leaves its starter\'s chat', async () => {
+  const id = await app.eval(async t => [...(await t.import('store.js')).state.tabs.values()].find(x => x.worker?.job === 'Plain branch')?.id);
+  assert.ok(await doneCard(id), 'its card before');
+  await app.eval(async (t, id) => (await t.import('panes.js')).closeTab((await t.import('store.js')).state.tabs.get(id)), id);
+  await until(async () => (await doneCard(id)) === null, 'its card gone');
+});
+
+step('with its starter closed, a worker\'s card is in its own chat', async () => {
+  const shows = () => app.eval(async t => {
+    const { state } = await t.import('store.js');
+    const reviewed = [...state.tabs.values()].find(x => x.worker?.job === 'Reviewed branch');
+    return (await t.import('worktreedone.js')).doneHtml(reviewed).includes('cv-done');
+  });
+  assert.equal(await shows(), false, 'in the starter\'s chat while it is there');
+  await app.eval(async t => {
+    const { state } = await t.import('store.js');
+    (await t.import('panes.js')).closeTab([...state.tabs.values()].find(x => x.name === 'Starter'));
+  });
+  await until(shows, 'its own chat draws it');
+});

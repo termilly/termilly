@@ -6,7 +6,7 @@
 
 import { PAGE } from './protocol.js';
 import { request } from './host.js';
-import { state, on, emit, newId, wsById, isRemote, installedAgents, runningAgent, EVENTS } from './store.js';
+import { state, on, emit, newId, wsById, isRemote, installedAgents, EVENTS } from './store.js';
 import { newTab, setAsideTab, focusTab, focusedTab } from './panes.js';
 import { addApiMethods } from './api.js';
 import { commandLine } from './quoting.js';
@@ -14,15 +14,17 @@ import { agentKind } from './agentkinds.js';
 import { agentWords, agentVariables } from './teamagentwords.js';
 import { localProfile } from './teamterminals.js';
 import { markWorktree } from './worktree.js';
-import { typeToAgent } from './agenttyping.js';
+import { tellStarter, typeWaiting } from './workerwake.js';
 import { PROFILE_ICON } from './constants.js';
 import { lookAtWork } from './worktreedone.js';
 import { reviewBranch } from './workerreview.js';
-import { WORKER_ENV, WORKER_METHOD, WORKER_STATE, WHERE, BRANCH_FROM, JOB_LENGTH, isLive, refusal, reviewerFor, workerPrompt, branchFor, afterAgent, stopped, reportLine, askLine, stoppedLine } from './workerrules.js';
+import { WORKER_ENV, WORKER_METHOD, WORKER_STATE, WHERE, BRANCH_FROM, JOB_LENGTH, isLive, refusal, reviewerFor, workerPrompt, branchFor, afterAgent, quitInReview, reportLine, askLine, stoppedLine } from './workerrules.js';
 
 /** The longest report typed to a starter; the rest is in the worker's terminal. */
 const REPORT_LENGTH = 4000;
 const CUT = ' (cut here: read_terminal_output has the rest)';
+/** Said to a worker that calls a tool while its report is held for the review. */
+const IN_REVIEW = 'Your branch is being reviewed. End your turn: if there are notes, they are typed to you.';
 /** What a worktree's branch is keyed with. */
 const BRANCH_KEY = 'w';
 
@@ -46,9 +48,6 @@ function changed(tab) {
   if (parent) emit(EVENTS.workers, parent);
 }
 
-/** Lines for a starter whose agent isn't running now (it ended, or its terminal sleeps): typed once it is. @type {WeakMap<Tab, string[]>} */
-const waiting = new WeakMap();
-
 /**
  * Types a line to a worker's starter, now or once its agent runs again; false when its terminal is gone.
  * @param {Tab & { worker: WorkerInfo }} tab
@@ -59,17 +58,8 @@ function wake(tab, line) {
   if (!parent) return false;
   // A reviewer for the done card: the card reads its report, and its starter's agent isn't asked anything.
   if (tab.worker.toCard) return true;
-  if (runningAgent(parent)) typeToAgent(parent, line);
-  else waiting.set(parent, [...(waiting.get(parent) ?? []), line]);
+  tellStarter(parent, line);
   return true;
-}
-
-/** A starter's agent runs again: what its workers said meanwhile is typed. @param {Tab} parent */
-function typeWaiting(parent) {
-  const lines = waiting.get(parent);
-  if (!lines?.length || !runningAgent(parent)) return;
-  waiting.delete(parent);
-  for (const line of lines) typeToAgent(parent, line);
 }
 
 /**
@@ -163,7 +153,7 @@ function report({ summary, from }) {
   const tab = workerFrom(from, 'report_back');
   const said = String(summary ?? '').trim();
   if (!said) throw new Error('Say what you did or found, in summary.');
-  if (tab.worker.state === WORKER_STATE.reviewing) throw new Error('Your branch is being reviewed. End your turn: if there are notes, they are typed to you.');
+  if (tab.worker.state === WORKER_STATE.reviewing) throw new Error(IN_REVIEW);
   // A review for the done card is kept whole: its verdict comes last.
   const text = said.length > REPORT_LENGTH && !tab.worker.toCard ? `${said.slice(0, REPORT_LENGTH)}${CUT}` : said;
   tab.worker = { ...tab.worker, report: text, question: null };
@@ -201,6 +191,7 @@ function askParent({ question, from }) {
   const asked = String(question ?? '').trim();
   if (tab.worker.toCard) throw new Error('Nobody answers questions in this review. Decide as well as you can and say so in report_back.');
   if (!asked) throw new Error('Say what you need decided, in question.');
+  if (tab.worker.state === WORKER_STATE.reviewing) throw new Error(IN_REVIEW);
   if (!state.tabs.has(tab.worker.parent)) throw new Error('The agent that started you is gone. Decide as well as you can and say so in report_back, or ask the user with notify_user.');
   tab.worker = { ...tab.worker, state: WORKER_STATE.asked, started: true, turnOpen: true, question: asked };
   wake(tab, askLine(nameOf(tab), asked));
@@ -232,8 +223,9 @@ function follow(tab, agentState) {
 function ended(tab) {
   if (!tab.worker || !isLive(tab.worker.state)) return;
   const worker = /** @type {Tab & { worker: WorkerInfo }} */ (tab);
-  worker.worker = stopped(worker.worker);
-  wake(worker, stoppedLine(nameOf(worker)));
+  worker.worker = quitInReview(worker.worker);
+  // In review, it had reported: its report goes on once the review is over.
+  if (worker.worker.state === WORKER_STATE.stopped) wake(worker, stoppedLine(nameOf(worker)));
   changed(worker);
 }
 

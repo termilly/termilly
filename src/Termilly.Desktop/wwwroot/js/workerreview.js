@@ -8,7 +8,8 @@ import { agentKind } from './agentkinds.js';
 import { typeToAgent } from './agenttyping.js';
 import { startReview, dropReview } from './worktreereview.js';
 import { notesLine, fixNotesPrompt } from './worktreereviewrules.js';
-import { WORKER_STATE, REVIEW_NEXT, afterReview } from './workerrules.js';
+import { baseOf } from './worktreedone.js';
+import { WORKER_STATE, REVIEW_NEXT, afterReview, fixRound } from './workerrules.js';
 
 /** @typedef {Tab & { worker: WorkerInfo }} Worker */
 /** @typedef {import('./worktreereview.js').Review} Review */
@@ -32,7 +33,8 @@ export function reviewBranch(tab, then) {
   const reviewer = tab.worker.review;
   if (!wt || !reviewer) return void then.passOn('');
   tab.worker = { ...tab.worker, state: WORKER_STATE.reviewing };
-  startReview(tab, wt, wt.base ?? '', then.changed, { pick: { agent: reviewer, model: '', effort: '' }, done: review => reviewed(tab, review, then) });
+  // Against the branch it came from, as the card holds it: with no base named, the one its repository has checked out.
+  void baseOf(tab).then(base => startReview(tab, wt, base, then.changed, { pick: { agent: reviewer, model: '', effort: '' }, done: review => reviewed(tab, review, then) }));
 }
 
 /**
@@ -46,10 +48,10 @@ function reviewed(tab, review, then) {
   const name = agentKind(review.pick.agent).short;
   const notes = review.notes;
   const said = notes ? notesLine(name, notes).replace(/\.$/, '') : `${name} stopped without a review`;
-  const next = afterReview({ rounds: tab.worker.rounds ?? 0, problems: !!notes && !notes.agrees });
+  const next = afterReview({ rounds: tab.worker.rounds ?? 0, problems: !!notes && !notes.agrees, gone: !!tab.worker.gone });
   if (next === REVIEW_NEXT.fix && notes) {
     dropReview(tab);
-    tab.worker = { ...tab.worker, state: WORKER_STATE.working, rounds: (tab.worker.rounds ?? 0) + 1, report: null };
+    tab.worker = fixRound(tab.worker);
     void typeToAgent(tab, fixNotesPrompt(notes, null) + REPORT_AGAIN);
     return then.changed();
   }

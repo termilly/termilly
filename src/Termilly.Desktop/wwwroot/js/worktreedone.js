@@ -28,6 +28,7 @@ import { REQUEST_STATE } from './worktreerequestrules.js';
 import { setAside } from './worktreeaside.js';
 import { typeToAgent } from './agenttyping.js';
 import { isLive, routeLine } from './workerrules.js';
+import { tellStarter } from './workerwake.js';
 import { rowOf } from './worktreeroutes.js';
 
 /** @typedef {import('./worktreedonerules.js').Work} Work */
@@ -78,14 +79,18 @@ const knownOf = tab => {
 const has = tab => !!tab.worktree && !isRemote(tab) && !tab.team && !tab.worker?.toCard;
 
 /**
- * What draws a terminal's card again: its chat's, or for a worker its starter's.
+ * The chat a terminal's card is in: a worker's is in its starter's, while that is there; else in its own.
+ * @param {Tab} tab
+ * @returns {Tab}
+ */
+const chatOf = tab => (tab.worker && state.tabs.get(tab.worker.parent)) || tab;
+
+/**
+ * What draws a terminal's card again: the chat it is in.
  * @param {Tab} tab
  * @returns {() => void}
  */
-const redrawOf = tab => {
-  const chat = tab.worker ? state.tabs.get(tab.worker.parent) : tab;
-  return (chat && redraws.get(chat)) ?? (() => {});
-};
+const redrawOf = tab => redraws.get(chatOf(tab)) ?? (() => {});
 
 /**
  * What types a prompt to the agent that did a terminal's work: as its chat box would, or for a worker straight into it.
@@ -124,6 +129,25 @@ async function pullRequestOf(wt, work, github, before) {
 }
 
 /**
+ * What a worktree's branch holds against another (null: the one its repository has checked out).
+ * @param {NonNullable<Tab['worktree']>} wt
+ * @param {string | null} into
+ * @param {string | null} since only what came after this commit
+ */
+const askWork = (wt, into, since = null) => request(PAGE.worktreeWork, { repo: wt.repo, path: wt.path, branch: wt.branch, into, since });
+
+/**
+ * The branch a terminal's worktree is held against: the one it came from, else the one its repository has checked out.
+ * @param {Tab} tab
+ */
+export async function baseOf(tab) {
+  const wt = tab.worktree;
+  if (!wt || wt.base) return wt?.base ?? '';
+  const answer = await askWork(wt, null);
+  return answer.ok ? answer.work.base : '';
+}
+
+/**
  * Looks at what a terminal's worktree holds against the merge's target, and draws its card. One look at a time: a
  * second asked meanwhile follows.
  * @param {Tab} tab
@@ -135,7 +159,7 @@ export async function lookAtWork(tab) {
   if (k.asked) return void (k.again = true);
   k.asked = true;
   try {
-    const answer = await request(PAGE.worktreeWork, { repo: wt.repo, path: wt.path, branch: wt.branch, into: k.into ?? wt.merged?.base ?? wt.base ?? null, since: wt.merged?.head ?? null });
+    const answer = await askWork(wt, k.into ?? wt.merged?.base ?? wt.base ?? null, wt.merged?.head ?? null);
     k.work = answer.ok ? answer.work : null;
     k.github = !!k.work && (await gitHubOf(wt.repo)).available;
     k.pr = k.work ? await pullRequestOf(wt, k.work, k.github, k.pr ?? null) : null;
@@ -152,6 +176,12 @@ export async function lookAtWork(tab) {
     lookAtWork(tab);
   }
 }
+
+// A worker closed: its card leaves its starter's chat. A starter closed: its workers' cards come to their own chats.
+on(EVENTS.tabClosed, (/** @type {Tab} */ closed) => {
+  if (closed.worker) redrawOf(closed)();
+  for (const t of state.tabs.values()) if (t.worker?.parent === closed.id) redrawOf(t)();
+});
 
 // A turn ended: what the branch holds now. While the agent works, the card only says so; a card folded by Keep
 // working opens again for what the next turn did.
@@ -252,10 +282,10 @@ function restingHtml(tab, now, work) {
 
 /**
  * The done card of a terminal's worktree, in its own chat; nothing while its branch holds nothing. A worker's isn't
- * there: it's in its starter's chat.
+ * there while its starter is: it's in the starter's chat.
  * @param {Tab} tab
  */
-export const doneHtml = tab => (tab.worker ? '' : cardHtml(tab));
+export const doneHtml = tab => (chatOf(tab) === tab ? cardHtml(tab) : '');
 
 /**
  * A worker's done card, for its starter's chat: once it reported (and its branch was reviewed, if it is).
@@ -332,7 +362,7 @@ async function go(tab, wt, doc) {
   else if (route === ROUTE.pullRequest || route === ROUTE.push) await startRequest(tab, wt, doc, route === ROUTE.push);
   else if (route === ROUTE.aside) setAside(tab, k.work);
   else if (route === ROUTE.review && k.work) startReview(tab, wt, k.into ?? k.work.base, () => redrawOf(tab)());
-  if (tab.worker) tellStarter(tab, route === ROUTE.merge ? `${rowOf(route, '').title} ${k.into ?? k.work?.base ?? ''}`.trim() : rowOf(route, '').title);
+  if (tab.worker) tellRoute(tab, route === ROUTE.merge ? `${rowOf(route, '').title} ${k.into ?? k.work?.base ?? ''}`.trim() : rowOf(route, '').title);
 }
 
 /**
@@ -340,10 +370,10 @@ async function go(tab, wt, doc) {
  * @param {Tab} tab
  * @param {string} choice
  */
-function tellStarter(tab, choice) {
+function tellRoute(tab, choice) {
   const parent = tab.worker ? state.tabs.get(tab.worker.parent) : undefined;
-  if (!tab.worker || !parent || !runningAgent(parent)) return;
-  void typeToAgent(parent, routeLine({ agentName: agentKind(tab.worker.agent).short, job: tab.worker.job, pane: tab.id }, choice, tab.worktree?.branch ?? ''));
+  if (!tab.worker || !parent) return;
+  tellStarter(parent, routeLine({ agentName: agentKind(tab.worker.agent).short, job: tab.worker.job, pane: tab.id }, choice, tab.worktree?.branch ?? ''));
 }
 
 /**
@@ -443,7 +473,9 @@ async function openPick(tab, pick, field) {
  */
 function listChanged(tab, el) {
   const k = knownOf(tab);
-  const list = el.querySelector(`.${CARD.list}`);
+  // The list of this card, not of a worker's card in the same chat.
+  const box = el.closest(`[${WORKER_CARD}]`);
+  const list = [...el.querySelectorAll(`.${CARD.list}`)].find(l => l.closest(`[${WORKER_CARD}]`) === box);
   if (list && k.work) list.innerHTML = allFilesListHtml(k.work.files, k.filter, k.folded);
 }
 
@@ -455,12 +487,13 @@ export const WORKER_CARD = 'data-done-of';
  * @param {Tab} tab the chat's terminal
  * @param {HTMLElement} el the chat
  * @param {Element} target
- * @returns {{ owner: Tab, scope: HTMLElement }}
+ * @returns {{ owner: Tab, scope: HTMLElement } | null} null: a worker's card whose worker is gone
  */
 function ownerOf(tab, el, target) {
   const box = /** @type {HTMLElement | null} */ (target.closest(`[${WORKER_CARD}]`));
-  const worker = box ? state.tabs.get(box.getAttribute(WORKER_CARD) ?? '') : undefined;
-  return worker && box ? { owner: worker, scope: box } : { owner: tab, scope: el };
+  if (!box) return { owner: tab, scope: el };
+  const worker = state.tabs.get(box.getAttribute(WORKER_CARD) ?? '');
+  return worker ? { owner: worker, scope: box } : null;
 }
 
 /**
@@ -484,34 +517,36 @@ function clicked(owner, scope, target) {
 
 /**
  * Wires the cards in a terminal's chat, its own and its workers', and looks at its worktree. A worker's own chat
- * draws no card, so it wires none.
+ * draws its card only once its starter is gone.
  * @param {Tab} tab
  * @param {HTMLElement} el the chat
  * @param {() => void} draw draws the chat again
  * @param {(text: string) => unknown} type types a prompt to the agent, as the chat box would
  */
 export function wireDone(tab, el, draw, type) {
-  if (tab.worker) return;
   redraws.set(tab, draw);
   typers.set(tab, type);
   el.addEventListener('click', e => {
     const target = targetOf(e);
-    const { owner, scope } = ownerOf(tab, el, target);
-    clicked(owner, scope, target);
+    const of = ownerOf(tab, el, target);
+    if (of) clicked(of.owner, of.scope, target);
   });
   el.addEventListener('change', e => {
     const target = /** @type {HTMLElement} */ (e.target);
     const route = target.getAttribute?.(CARD.route);
     if (!route) return;
-    knownOf(ownerOf(tab, el, target).owner).route = route;
+    const of = ownerOf(tab, el, target);
+    if (!of) return;
+    knownOf(of.owner).route = route;
     draw();
   });
   el.addEventListener('input', e => {
     const input = /** @type {HTMLInputElement} */ (e.target);
     if (!input.hasAttribute?.(CARD.filter)) return;
-    const { owner, scope } = ownerOf(tab, el, input);
-    knownOf(owner).filter = input.value;
-    listChanged(owner, scope);
+    const of = ownerOf(tab, el, input);
+    if (!of) return;
+    knownOf(of.owner).filter = input.value;
+    listChanged(of.owner, of.scope);
   });
   lookAtWork(tab);
 }

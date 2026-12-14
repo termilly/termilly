@@ -95,12 +95,28 @@ export function reviewerFor({ asked, workspace, where }) {
 
 /**
  * What a finished review leads to: no problems, the card; problems, back to the worker once, then to the user.
- * @param {{ rounds: number, problems: boolean }} review rounds: how often notes went back already
+ * @param {{ rounds: number, problems: boolean, gone?: boolean }} review rounds: how often notes went back already;
+ *   gone: the worker's agent quit meanwhile, so nobody would fix them
  */
-export function afterReview({ rounds, problems }) {
+export function afterReview({ rounds, problems, gone = false }) {
   if (!problems) return REVIEW_NEXT.done;
-  return rounds < FIX_ROUNDS ? REVIEW_NEXT.fix : REVIEW_NEXT.user;
+  return rounds < FIX_ROUNDS && !gone ? REVIEW_NEXT.fix : REVIEW_NEXT.user;
 }
+
+/**
+ * A worker sent back to fix its review's notes. Its turn starts afresh: the turn it reported in may end after this.
+ * @param {WorkerInfo} w
+ * @returns {WorkerInfo}
+ */
+export const fixRound = w => ({ ...w, state: WORKER_STATE.working, rounds: (w.rounds ?? 0) + 1, report: null, started: false, turnOpen: false });
+
+/**
+ * A worker whose agent is gone for good: stopped, unless it had reported and its branch is in review, where the report
+ * still goes on once the review is over.
+ * @param {WorkerInfo} w
+ * @returns {WorkerInfo}
+ */
+export const quitInReview = w => (w.state === WORKER_STATE.reviewing ? { ...w, gone: true } : stopped(w));
 
 /** What a worker is told after its job: how its work gets back. */
 const BRIEF = 'You are a worker another agent started in Termilly. When you are finished, call the termilly tool report_back with what you did or found: '

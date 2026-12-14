@@ -243,6 +243,8 @@ interface WorkerInfo {
   review?: string | null;
   rounds?: number;
   reviewed?: string | null;
+  /** Its agent quit while its branch was in review: the report goes on, and nobody fixes notes. */
+  gone?: boolean;
 }
 
 interface Tab {
