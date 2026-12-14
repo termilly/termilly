@@ -68,11 +68,13 @@ function heldLine(s) {
  * @param {SetAside} s
  */
 async function openAside(ws, s) {
+  const look = await request(PAGE.worktreeWork, { repo: s.repo, path: s.path, branch: s.branch, into: s.base ?? null });
+  // Git that couldn't answer leaves it listed, to try again.
+  if (!look.ok) return void showToast({ text: look.message });
   ws.setAside = (ws.setAside ?? []).filter(x => x.path !== s.path);
   persist();
   emit(EVENTS.workspaces);
-  const look = await request(PAGE.worktreeWork, { repo: s.repo, path: s.path, branch: s.branch, into: s.base ?? null });
-  if (!look.ok || !look.work?.exists) return void showToast({ text: `The worktree ${s.branch} is gone.` });
+  if (!look.work?.exists) return void showToast({ text: `The worktree ${s.branch} is gone.` });
   const command = (s.session && s.agent && resumeAgentCommand(s.session, s.agent)) || (s.agent ? agentKind(s.agent).program : null);
   const tab = newTab({ wsId: ws.id, cwd: s.path, name: s.title || null, command });
   tab.worktree = { repo: s.repo, path: s.path, branch: s.branch, ...(s.base ? { base: s.base } : {}) };

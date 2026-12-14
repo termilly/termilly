@@ -37,11 +37,8 @@ internal sealed partial class WorktreeWork(LocalGit git)
     private const string Binary = "-";
     /// <summary>numstat's line has three parts: added, removed, and the path (which may hold tabs of its own).</summary>
     private const int NumStatParts = 3;
-    private const string ForEachRef = "for-each-ref";
-    private const string RefName = "--format=%(refname)";
-    private const string RemotesPrefix = "refs/remotes/";
-    /// <summary>refs/remotes/&lt;remote&gt;/: the slashes before a branch's own.</summary>
-    private const int RemoteRefSlashes = 3;
+    /// <summary>origin's copies of the branches: the remote the card means (pushes and pull requests go there).</summary>
+    private const string OriginPrefix = "refs/remotes/origin/";
 
     /// <summary>What the worktree's branch holds against its base (<see cref="Worktrees.BaseOf"/>).</summary>
     /// <param name="since">
@@ -68,12 +65,11 @@ internal sealed partial class WorktreeWork(LocalGit git)
     }
 
     /// <summary>
-    /// A remote's copy of the branch, or null: with one, pushing a branch made from it publishes only what's new, and
+    /// origin's copy of the branch, or null: with one, pushing a branch made from it publishes only what's new, and
     /// the merged card says how far ahead of it the branch is.
     /// </summary>
     private string? RemoteOf(string repo, string branch) =>
-        git.Text(repo, ForEachRef, RefName, RemotesPrefix).Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(r => r.TrimEnd('\r'))
-            .FirstOrDefault(r => r.EndsWith('/' + branch, StringComparison.Ordinal) && r.Count(c => c == '/') == RemoteRefSlashes + branch.Count(c => c == '/'));
+        git.Result(repo, GitCommands.RevParse, GitCommands.Verify, GitCommands.QuietLong, OriginPrefix + branch).Succeeded ? OriginPrefix + branch : null;
 
     /// <summary>numstat's line: added, removed, path, with tabs between.</summary>
     private static WorkFile FileOf(string line)
@@ -115,5 +111,5 @@ internal sealed partial class WorktreeWork(LocalGit git)
 
     /// <summary>A commit's full or short id: nothing else reaches git as one.</summary>
     [System.Text.RegularExpressions.GeneratedRegex("^[0-9a-f]{7,64}$")]
-    private static partial System.Text.RegularExpressions.Regex CommitId();
+    internal static partial System.Text.RegularExpressions.Regex CommitId();
 }

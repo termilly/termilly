@@ -47,6 +47,14 @@ internal sealed class WorktreeMerger(LocalGit git)
     private const string WorktreeLine = "worktree ";
     private const string BranchLine = "branch ";
     private const string TempPrefix = "termilly-merge-";
+    /// <summary>merge: never over a file of the user's that git ignores.</summary>
+    private const string NoOverwriteIgnore = "--no-overwrite-ignore";
+    private const string RebaseMergeDir = "rebase-merge";
+    private const string RebaseApplyDir = "rebase-apply";
+    private const string Busy = "is in the middle of a merge, rebase or cherry-pick. Finish or abort it first.";
+
+    /// <summary>A branch by its full name: a tag named like it is never what is meant.</summary>
+    private static string Heads(string branch) => GitCommands.Refs.HeadsPrefix + branch;
 
     /// <summary>Merges <paramref name="branch"/> (its worktree at <paramref name="path"/>) into <paramref name="into"/>.</summary>
     public MergedWork Merge(string repo, string path, string branch, string into, string kind, string? message)
@@ -55,7 +63,7 @@ internal sealed class WorktreeMerger(LocalGit git)
         {
             throw new IOException($"{into} isn't a branch here to merge into.");
         }
-        var commits = CountOf(repo, into + GitCommands.Range + branch);
+        var commits = CountOf(repo, Heads(into) + GitCommands.Range + Heads(branch));
         if (commits == 0)
         {
             throw new IOException($"{branch} has nothing that isn't in {into}.");
@@ -65,14 +73,30 @@ internal sealed class WorktreeMerger(LocalGit git)
         {
             throw new IOException($"{into} is checked out in {folder}. Merge it there, or pick another branch.");
         }
-        var before = git.Text(repo, GitCommands.RevParse, into);
+        var before = git.Text(repo, GitCommands.RevParse, Heads(into));
         if (kind == SettingValues.MergeKind.Rebase)
         {
             return RebaseOnto(repo, path, branch, into, before, commits, folder is not null);
         }
         var place = folder is not null ? MergePlaces.Here : MergePlaces.Aside;
         var commit = folder is not null ? MergeIn(repo, branch, into, kind, message) : InTemporaryWorktree(repo, into, f => MergeIn(f, branch, into, kind, message));
-        return new MergedWork(commit, into, commits, before, place, git.Text(repo, GitCommands.RevParse, branch));
+        return new MergedWork(commit, into, commits, before, place, git.Text(repo, GitCommands.RevParse, Heads(branch)));
+    }
+
+    /// <summary>Whether a folder has a merge, rebase or cherry-pick of its own going: nothing is started over it.</summary>
+    private bool InTheMiddle(string folder) =>
+        Worktrees.InMerge(git, folder) || HasUnmerged(folder) || new[] { RebaseMergeDir, RebaseApplyDir }.Any(d => Directory.Exists(GitPathOf(folder, d)));
+
+    private string GitPathOf(string folder, string name) => Path.GetFullPath(git.Text(folder, GitCommands.RevParse, GitCommands.GitPath, name), folder);
+
+    /// <summary>Refuses a worktree that isn't on the agent's branch any more: what's done there would be to another branch.</summary>
+    private void RequireOn(string path, string branch)
+    {
+        var on = git.Result(path, GitCommands.SymbolicRef, GitCommands.Options.Quiet, GitCommands.Head);
+        if (!on.Succeeded || System.Text.Encoding.UTF8.GetString(on.Output).Trim() != Heads(branch))
+        {
+            throw new IOException($"The worktree isn't on {branch} any more. Nothing was changed.");
+        }
     }
 
     private int CountOf(string repo, string range) =>
@@ -102,9 +126,9 @@ internal sealed class WorktreeMerger(LocalGit git)
     /// <summary>A merge commit, or one squashed commit, in a folder on <paramref name="into"/>; nothing changes when it would conflict.</summary>
     private string MergeIn(string folder, string branch, string into, string kind, string? message)
     {
-        if (Worktrees.InMerge(git, folder))
+        if (InTheMiddle(folder))
         {
-            throw new IOException("The repository's folder is in the middle of a merge. Finish or abort it first.");
+            throw new IOException($"The repository's folder {Busy}");
         }
         if (WorktreeWork.InTheWay(git, folder, into, branch) is { } file)
         {
@@ -113,7 +137,7 @@ internal sealed class WorktreeMerger(LocalGit git)
         var squash = kind == SettingValues.MergeKind.Squash;
         try
         {
-            string[] merge = squash ? [GitCommands.Merge, SquashOption, branch] : [GitCommands.Merge, NoFastForward, NoEdit, branch];
+            string[] merge = squash ? [GitCommands.Merge, SquashOption, NoOverwriteIgnore, Heads(branch)] : [GitCommands.Merge, NoFastForward, NoEdit, NoOverwriteIgnore, Heads(branch)];
             git.Text(folder, merge);
         }
         catch (IOException e) when (Worktrees.InMerge(git, folder) || HasUnmerged(folder))
@@ -125,7 +149,16 @@ internal sealed class WorktreeMerger(LocalGit git)
         }
         if (squash)
         {
-            git.Text(folder, Commit, MessageOption, string.IsNullOrWhiteSpace(message) ? branch : message.Trim());
+            try
+            {
+                git.Text(folder, Commit, MessageOption, string.IsNullOrWhiteSpace(message) ? branch : message.Trim());
+            }
+            catch (IOException e)
+            {
+                // A commit hook said no: the squash's changes go out of the user's folder again.
+                git.Text(folder, GitCommands.Reset, ResetMerge);
+                throw new IOException($"The commit was refused, so nothing was merged: {e.Message}", e);
+            }
         }
         return git.Text(folder, GitCommands.RevParse, GitCommands.Head);
     }
@@ -137,27 +170,32 @@ internal sealed class WorktreeMerger(LocalGit git)
         {
             throw new IOException("The worktree is gone, so its commits can't be rebased. Merge or squash instead.");
         }
+        RequireOn(path, branch);
+        if (InTheMiddle(path))
+        {
+            throw new IOException($"The worktree {Busy}");
+        }
         try
         {
-            git.Text(path, Rebase, into);
+            git.Text(path, Rebase, Heads(into));
         }
         catch (IOException e)
         {
             git.Result(path, Rebase, Abort);
             throw new IOException($"{branch} conflicts with {into}, or its worktree has changes not committed. Nothing was merged.", e);
         }
-        var head = git.Text(repo, GitCommands.RevParse, branch);
+        var head = git.Text(repo, GitCommands.RevParse, Heads(branch));
         if (here)
         {
             if (WorktreeWork.InTheWay(git, repo, into, branch) is { } file)
             {
                 throw new IOException($"{file} in the repository's folder isn't in git and would be overwritten. The branch was rebased, nothing was merged.");
             }
-            git.Text(repo, GitCommands.Merge, FastForwardOnly, branch);
+            git.Text(repo, GitCommands.Merge, FastForwardOnly, NoOverwriteIgnore, Heads(branch));
         }
         else
         {
-            git.Text(repo, GitCommands.UpdateRef, GitCommands.Refs.HeadsPrefix + into, head, before);
+            git.Text(repo, GitCommands.UpdateRef, Heads(into), head, before);
         }
         return new MergedWork(head, into, commits, before, here ? MergePlaces.Here : MergePlaces.Moved, head);
     }
@@ -168,13 +206,17 @@ internal sealed class WorktreeMerger(LocalGit git)
     /// </summary>
     public bool Update(string path, string into)
     {
-        if (!git.Result(path, GitCommands.RevParse, GitCommands.Verify, GitCommands.QuietLong, GitCommands.Refs.HeadsPrefix + into).Succeeded)
+        if (!git.Result(path, GitCommands.RevParse, GitCommands.Verify, GitCommands.QuietLong, Heads(into)).Succeeded)
         {
             throw new IOException($"{into} isn't a branch here.");
         }
+        if (InTheMiddle(path))
+        {
+            throw new IOException($"The worktree {Busy}");
+        }
         try
         {
-            git.Text(path, GitCommands.Merge, NoEdit, into);
+            git.Text(path, GitCommands.Merge, NoEdit, NoOverwriteIgnore, Heads(into));
             return true;
         }
         catch (IOException) when (Worktrees.InMerge(git, path))
@@ -208,13 +250,21 @@ internal sealed class WorktreeMerger(LocalGit git)
     /// </summary>
     public void Undo(string repo, string commit, string into, string? before)
     {
+        if (!WorktreeWork.CommitId().IsMatch(commit) || (!string.IsNullOrEmpty(before) && !WorktreeWork.CommitId().IsMatch(before)))
+        {
+            throw new IOException("The merge isn't one this card knows. It can't be undone here.");
+        }
         var back = string.IsNullOrEmpty(before) ? commit + "^1" : before;
+        if (!git.Result(repo, GitCommands.MergeBase, GitCommands.IsAncestor, back, commit).Succeeded || git.Text(repo, GitCommands.RevParse, back) == commit)
+        {
+            throw new IOException("The branch wasn't there before the merge. It can't be undone here.");
+        }
         var folder = CheckedOutIn(repo, into);
         if (folder is not null && !SameFolder(folder, repo))
         {
             throw new IOException($"{into} is checked out in {folder} now. The merge can't be undone here.");
         }
-        if (git.Text(repo, GitCommands.RevParse, GitCommands.Refs.HeadsPrefix + into) != commit)
+        if (git.Text(repo, GitCommands.RevParse, Heads(into)) != commit)
         {
             throw new IOException("Something was committed after the merge. It can't be undone here.");
         }
@@ -224,7 +274,7 @@ internal sealed class WorktreeMerger(LocalGit git)
         }
         if (folder is null)
         {
-            git.Text(repo, GitCommands.UpdateRef, GitCommands.Refs.HeadsPrefix + into, back, commit);
+            git.Text(repo, GitCommands.UpdateRef, Heads(into), back, commit);
             return;
         }
         if (!git.Result(repo, WorktreeWork.Diff, GitCommands.Cached, GitCommands.QuietLong).Succeeded)

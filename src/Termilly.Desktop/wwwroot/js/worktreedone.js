@@ -132,9 +132,10 @@ on(EVENTS.agent, tab => {
  */
 export function doneRowLine(tab) {
   if (!has(tab)) return null;
-  const merged = tab.worktree?.merged;
-  const work = merged ?? known.get(tab)?.work;
-  return work ? rowLine(stateNow(tab), work) : null;
+  const now = stateNow(tab);
+  // The merge's own count only while it is what the card says; new commits since it count for themselves.
+  const work = now === DONE.merged ? tab.worktree?.merged : known.get(tab)?.work;
+  return work ? rowLine(now, work) : null;
 }
 
 /**

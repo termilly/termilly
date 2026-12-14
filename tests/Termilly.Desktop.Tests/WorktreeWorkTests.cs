@@ -186,6 +186,80 @@ public sealed class WorktreeWorkTests : IDisposable
         Assert.Equal("edited by me", File.ReadAllText(Path.Combine(Repo, "a.txt")).TrimEnd());
     }
 
+    /// <summary>A commit hook that says no: the squash it stopped leaves nothing staged in the user's folder.</summary>
+    [Fact]
+    public void ASquashWhoseCommitFailsLeavesNothingStaged()
+    {
+        Commit(Tree, "b.txt", "new\n", "one");
+        var hooks = Path.Combine(_root, "hooks");
+        Directory.CreateDirectory(hooks);
+        File.WriteAllText(Path.Combine(hooks, "pre-commit"), "#!/bin/sh\nexit 1\n");
+        if (!OperatingSystem.IsWindows())
+        {
+            File.SetUnixFileMode(Path.Combine(hooks, "pre-commit"), UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        }
+        Git(Repo, "config", "core.hooksPath", hooks);
+        var before = Git(Repo, "rev-parse", "HEAD");
+        Assert.Throws<IOException>(() => Merge("main", SettingValues.MergeKind.Squash));
+        Assert.Equal(before, Git(Repo, "rev-parse", "HEAD"));
+        Assert.Equal("", Git(Repo, "status", "--porcelain"));
+    }
+
+    /// <summary>Files left in conflict by the user's own cherry-pick or rebase stay theirs: nothing starts over them.</summary>
+    [Fact]
+    public void AMergeLeavesTheUsersOwnConflictAlone()
+    {
+        Commit(Tree, "b.txt", "new\n", "one");
+        Git(Repo, "checkout", "-q", "-b", "side");
+        Commit(Repo, "a.txt", "one\nSIDE\n", "side");
+        Git(Repo, "checkout", "-q", "main");
+        Commit(Repo, "a.txt", "one\nMAIN\n", "main");
+        Assert.False(TestServices.Git.Result(Repo, "cherry-pick", "side").Succeeded);
+        Assert.Throws<IOException>(() => Merge("main"));
+        Assert.NotEqual("", Git(Repo, "ls-files", "--unmerged"));
+    }
+
+    /// <summary>Update the branch leaves a merge the user has going in the worktree as it is.</summary>
+    [Fact]
+    public void UpdateLeavesTheUsersOwnMergeAlone()
+    {
+        Commit(Tree, "a.txt", "one\nTWO here\n", "there");
+        Commit(Repo, "a.txt", "one\nTWO main\n", "here");
+        Assert.False(TestServices.Git.Result(Tree, "merge", "main").Succeeded);
+        Assert.Throws<IOException>(() => _merger.Update(Tree, "main"));
+        Assert.True(Worktrees.InMerge(TestServices.Git, Tree));
+    }
+
+    /// <summary>The worktree switched to another branch: a rebase there would rewrite the wrong one.</summary>
+    [Fact]
+    public void ARebaseIsRefusedWhenTheWorktreeIsOnAnotherBranch()
+    {
+        Commit(Tree, "b.txt", "new\n", "one");
+        Git(Tree, "checkout", "-q", "-b", "other");
+        Commit(Tree, "c.txt", "other\n", "other");
+        var main = Git(Repo, "rev-parse", "main");
+        Assert.Throws<IOException>(() => Merge("main", SettingValues.MergeKind.Rebase));
+        Assert.Equal(main, Git(Repo, "rev-parse", "main"));
+    }
+
+    /// <summary>A tag named like a branch is never what a merge or undo means.</summary>
+    [Fact]
+    public void ATagNamedLikeABranchIsNotMerged()
+    {
+        Commit(Tree, "b.txt", "new\n", "one");
+        Git(Repo, "tag", Branch, "main");
+        Git(Repo, "tag", "develop", "main");
+        Git(Repo, "branch", "develop", "main");
+        var merged = Merge("main");
+        Assert.True(File.Exists(Path.Combine(Repo, "b.txt")));
+        Assert.Equal(1, merged.Commits);
+        Assert.Throws<IOException>(() => _merger.Undo(Repo, merged.Commit, merged.Base, "--hard"));
+        Commit(Tree, "later.txt", "later\n", "after the merge");
+        Assert.Throws<IOException>(() => _merger.Undo(Repo, merged.Commit, merged.Base, Git(Tree, "rev-parse", "HEAD")));
+        Undo(merged);
+        Assert.False(File.Exists(Path.Combine(Repo, "b.txt")));
+    }
+
     [Fact]
     public void SquashMakesOneCommitNamedAfterTheTask()
     {
