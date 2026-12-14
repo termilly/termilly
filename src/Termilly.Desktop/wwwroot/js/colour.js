@@ -61,3 +61,45 @@ export function readable(hex, towards, back, ratio) {
   }
   return towards;
 }
+
+/** The ways a plugin may write a colour (Plugins.cs ColorPattern): #rgb, #rgba, #rrggbb, #rrggbbaa, rgb() and rgba(). */
+const SHORT_HEX = /^#([0-9a-f]{3,4})$/i;
+const LONG_HEX = /^#([0-9a-f]{6}|[0-9a-f]{8})$/i;
+const RGB_FUNCTION = /^rgba?\(\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)\s*(?:,\s*([\d.]+)\s*)?\)$/i;
+const HEX_DIGITS = 2;
+const RGB_LENGTH = 6;
+/** Where rgba()'s opacity is among RGB_FUNCTION's groups, after red, green and blue. */
+const ALPHA_GROUP = 4;
+
+/** @param {number[]} channels red, green and blue, 0 to 255 */
+const hexOf = channels => `#${channels.map(v => Math.round(Math.min(CHANNEL_MAX, Math.max(0, v))).toString(HEX).padStart(HEX_DIGITS, '0')).join('')}`;
+
+/**
+ * A colour as #rrggbb and how opaque it is (0 to 1), or null for one written another way (a name, a var()).
+ * @param {string} colour
+ * @returns {{ hex: string, alpha: number } | null}
+ */
+export function solidOf(colour) {
+  const text = (colour ?? '').trim();
+  const short = SHORT_HEX.exec(text);
+  const long = short ? `#${[...short[1]].map(d => d + d).join('')}` : LONG_HEX.exec(text)?.[0];
+  if (long) {
+    const alpha = long.length > RGB_LENGTH + 1 ? parseInt(long.slice(RGB_LENGTH + 1), HEX) / CHANNEL_MAX : 1;
+    return { hex: long.slice(0, RGB_LENGTH + 1).toLowerCase(), alpha };
+  }
+  const fn = RGB_FUNCTION.exec(text);
+  if (!fn) return null;
+  return { hex: hexOf(fn.slice(1, ALPHA_GROUP).map(Number)), alpha: fn[ALPHA_GROUP] === undefined ? 1 : Number(fn[ALPHA_GROUP]) };
+}
+
+/**
+ * A colour written any way solidOf reads, moved toward a #rrggbb one, keeping how opaque it was: #rrggbb when it was
+ * solid, else rgba(). Null when it can't be read.
+ * @param {string} colour @param {string} towards #rrggbb @param {number} share of `colour` kept, in percent
+ */
+export function blendAny(colour, towards, share) {
+  const from = solidOf(colour);
+  if (!from) return null;
+  const mixed = blend(from.hex, towards, share);
+  return from.alpha === 1 ? mixed : `rgba(${rgb(mixed).join(', ')}, ${from.alpha})`;
+}

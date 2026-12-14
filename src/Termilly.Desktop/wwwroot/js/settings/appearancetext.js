@@ -4,11 +4,13 @@
 import { HOST } from '../protocol.js';
 import { onHost, sys, SYSTEM_NAME } from '../host.js';
 import { state, getSetting, GROUPS } from '../store.js';
-import { TERM_FONT_VAR } from '../themes.js';
+import { TERM_FONT_VAR, currentTheme, THEME_BASE } from '../themes.js';
 import { cssString, ICONS } from '../ui.js';
-import { setSetting, updateSettings, ZOOM_STEP } from '../preferences.js';
-import { zoomStepsHtml, zoomOf, zoomText } from '../zoomrules.js';
-import { setZoom, syncZoomSteps } from '../zoomsteps.js';
+import { setSetting, updateSettings } from '../preferences.js';
+import { zoomStepsHtml, zoomOf } from '../zoomrules.js';
+import { syncZoomSteps } from '../zoomsteps.js';
+import { allowedBrightness, brightnessText, textVariables } from '../textbrightness.js';
+import { terminalSampleColours } from '../terminals.js';
 import { row, seg, toggle, group } from './controls.js';
 import { cursorChoice, lineHeightChoice } from './appearancepictures.js';
 import { SECTION, body, layer } from './page.js';
@@ -53,9 +55,8 @@ const fontPicker = key => `
 
 /** A step of the size buttons for text, in pixels. */
 const FONT_STEP = 1;
-/** The size buttons' tooltips with the keys that do the same, for the terminals' text and for the whole app. */
+/** The size buttons' tooltips with the keys that do the same, for the terminals' text. */
 const TEXT_SIZE_TITLES = { smaller: 'Smaller (Ctrl -)', larger: 'Larger (Ctrl +)' };
-const APP_SIZE_TITLES = { smaller: 'Smaller (Ctrl Shift -)', larger: 'Larger (Ctrl Shift +)' };
 /** The agents' size has no keys of its own on this page: there Ctrl + and - are the terminals'. */
 const PLAIN_SIZE_TITLES = { smaller: 'Smaller', larger: 'Larger' };
 
@@ -72,14 +73,8 @@ const PLAIN_SIZE_TITLES = { smaller: 'Smaller', larger: 'Larger' };
  */
 const textSize = (px, titles) => ({ value: px, step: FONT_STEP, text: `${px}px`, titles });
 
-/** The whole app's size, its text, icons and terminals together (zoom, in percent). */
-function appSize() {
-  const zoom = zoomOf(state.settings);
-  return { value: zoom, step: ZOOM_STEP, text: zoomText(zoom), titles: APP_SIZE_TITLES };
-}
-
 /**
- * What the switch picks between: the fonts the list shows and the size beside it. The agents' font can go back to the
+ * What the switch picks between: the fonts the list shows, and the size and brightness in the card. The agents' font can go back to the
  * terminals', and the app's to the system's default ('' → null; unset, its name in the note and its look in the list).
  * @typedef {object} FontTarget
  * @property {string} label
@@ -89,35 +84,37 @@ function appSize() {
  * @property {{ label: string, note: string, css: string }} [unset]
  * @property {string} [desc] beside the font's name, while it's picked
  * @property {string} sample a few words as they look where the font is used (HTML)
- * @property {boolean} sized whether the sample takes the size (the app's zooms the whole page instead)
- * @property {() => Size} size
- * @property {(value: number) => void} setSize
+ * @property {() => Size} [size] none for the app's: Zoom is its size
+ * @property {(value: number) => void} [setSize]
+ * @property {string} brightness the setting of its text's brightness
+ * @property {(level: number) => [string, string][]} [colours] the sample's text colours at a level; else the app's
  */
 /** @type {Record<string, FontTarget>} */
 const FONT_TARGETS = {
   [TERMINAL_FONT]: {
     label: 'Terminal', icon: ICONS.terminal, fonts: () => installedFonts, fallback: 'monospace',
-    sample: '<span class="font-sample-dim">~/project</span> $ git status<br>On branch main', sized: true,
+    sample: '<span class="font-sample-dim">~/project</span> $ git status<br>On branch main',
     size: () => textSize(state.settings.terminal.fontSize, TEXT_SIZE_TITLES),
     setSize: value => updateSettings(GROUPS.terminal, { fontSize: value }),
+    brightness: 'terminal.textBrightness',
+    colours: terminalSampleColours,
   },
   [AGENT_FONT]: {
     label: 'Agents', icon: ICONS.agentFont, fonts: () => uiFonts, fallback: 'monospace',
     unset: { label: 'Same as terminal', note: 'Same as terminal', css: `var(${TERM_FONT_VAR})` },
     desc: 'Every view but Native',
     sample: 'I read the failing test and fixed the date check.<br><span class="font-sample-dim">Edited</span> src/schedule.js <span class="font-sample-add">+4</span> <span class="font-sample-del">-2</span>',
-    sized: true,
     size: () => textSize(agentFontSize(), PLAIN_SIZE_TITLES),
     setSize: setAgentFontSize,
+    brightness: 'agents.textBrightness',
   },
   [APP_FONT]: {
     label: 'App', icon: ICONS.appearance, fonts: () => uiFonts, fallback: 'sans-serif',
     unset: sys.name === SYSTEM_NAME.linux
       ? { label: 'System default', note: 'System default', css: 'var(--ui-default-font)' }
       : { label: 'Windows default (Corbel)', note: 'Windows default', css: 'var(--ui-default-font)' },
-    sample: 'Workspaces · Settings · Notifications', sized: false,
-    size: appSize,
-    setSize: setZoom,
+    sample: 'Workspaces · Settings · Notifications',
+    brightness: 'interface.textBrightness',
   },
 };
 
@@ -167,7 +164,7 @@ function renderFontLists(root) {
  */
 function showFontTarget(key) {
   fontTarget = key;
-  syncFonts(body); // the size beside it is the one of what it picks now
+  syncFonts(body); // the card's size and brightness are now the ones of what it picks
   const picker = /** @type {HTMLElement | null} */ (body.querySelector(FONT_PICKER));
   if (!picker) return;
   picker.dataset.fontSetting = key;
@@ -202,15 +199,20 @@ function syncFonts(root) {
 }
 
 /**
- * The card under the switch: the picked font by name and a sample in it, its size, and Change or Done.
+ * The card under the switch: the picked font by name and a sample in it, Change or Done, its size and brightness.
  * @param {HTMLElement} root
  */
 function showPickedFont(root) {
   const target = FONT_TARGETS[fontTarget];
-  const size = target.size();
-  find(root, '#font-size-value').textContent = size.text;
-  find(root, '#font-smaller').title = size.titles.smaller;
-  find(root, '#font-larger').title = size.titles.larger;
+  const size = target.size?.();
+  find(root, '#font-size-row').hidden = !size;
+  if (size) {
+    find(root, '#font-size-value').textContent = size.text;
+    find(root, '#font-smaller').title = size.titles.smaller;
+    find(root, '#font-larger').title = size.titles.larger;
+  }
+  const brightness = getSetting(target.brightness) ?? 0;
+  find(root, '#font-brightness-value').textContent = brightnessText(brightness);
   const font = getSetting(fontTarget) ?? '';
   const name = find(root, '#font-card-name');
   name.textContent = font || target.unset?.note || '';
@@ -219,9 +221,30 @@ function showPickedFont(root) {
   const sample = find(root, '#font-sample');
   sample.innerHTML = target.sample;
   sample.style.fontFamily = fontCss(target, font);
-  sample.style.fontSize = target.sized ? `${size.value}px` : '';
+  sample.style.fontSize = size ? `${size.value}px` : '';
+  const colours = target.colours ?? (level => textVariables(level, currentTheme().base === THEME_BASE.light));
+  for (const [name, value] of colours(brightness)) sample.style.setProperty(name, value);
   find(root, '#font-change').textContent = fontListOpen ? LIST_BUTTON.shut : LIST_BUTTON.open;
 }
+
+/** The brightness buttons' tooltips. */
+const BRIGHTNESS_TITLES = Object.freeze({ smaller: 'Dimmer', larger: 'Brighter' });
+const MINUS_ICON = '<svg viewBox="0 0 12 12"><path d="M2.5 6h7"/></svg>';
+const PLUS_ICON = '<svg viewBox="0 0 12 12"><path d="M6 2.5v7M2.5 6h7"/></svg>';
+
+/**
+ * A line in the font card: its name, then - its value + (ids for the line, the buttons and the value).
+ * @param {{ id: string, label: string, less: string, value: string, more: string, titles: Size['titles'] }} line
+ */
+const cardSteps = ({ id, label, less, value, more, titles }) => `
+          <div class="font-card-row" id="${id}">
+            <span class="font-card-label">${label}</span>
+            <div class="size-control font-size-steps">
+              <button id="${less}" title="${titles.smaller}">${MINUS_ICON}</button>
+              <span class="font-step-value" id="${value}"></span>
+              <button id="${more}" title="${titles.larger}">${PLUS_ICON}</button>
+            </div>
+          </div>`;
 
 /** Opens or shuts the font list under the picked font. */
 function toggleFontList() {
@@ -240,17 +263,12 @@ function toggleFontList() {
 const TEXT = {
   id: SECTION.appearanceText,
   label: 'Text', tab: 'Text', parent: SECTION.appearance, icon: ICONS.appearance,
-  // The switch picks which font the card shows and - and + size; one font list, shut until Change, sets it.
+  // The switch picks which font the card shows, with its size and brightness; one font list, shut until Change, sets it.
   html: () => (fontListOpen = false, group('Font', row('', '', `
         <div class="font-head">
           <span class="seg font-target" role="tablist" aria-label="Font for">
             ${Object.entries(FONT_TARGETS).map(([key, { label, icon }]) => `<button data-font-target="${key}" role="tab">${icon}${label}</button>`).join('')}
           </span>
-          <div class="size-control font-size-steps">
-            <button id="font-smaller" title="Smaller"><svg viewBox="0 0 12 12"><path d="M2.5 6h7"/></svg></button>
-            <span id="font-size-value"></span>
-            <button id="font-larger" title="Larger"><svg viewBox="0 0 12 12"><path d="M6 2.5v7M2.5 6h7"/></svg></button>
-          </div>
         </div>
         <div class="font-card" id="font-card">
           <div class="font-card-head">
@@ -258,8 +276,10 @@ const TEXT = {
             <button class="btn" id="font-change">${LIST_BUTTON.open}</button>
           </div>
           <div class="font-sample" id="font-sample"></div>
+          ${cardSteps({ id: 'font-size-row', label: 'Size', less: 'font-smaller', value: 'font-size-value', more: 'font-larger', titles: PLAIN_SIZE_TITLES })}
+          ${cardSteps({ id: 'font-brightness-row', label: 'Brightness', less: 'font-dimmer', value: 'font-brightness-value', more: 'font-brighter', titles: BRIGHTNESS_TITLES })}
           ${fontPicker(fontTarget)}
-        </div>`, { stack: true, keywords: 'font family typeface terminal agent agents minimal compact detailed app size zoom bigger smaller' })
+        </div>`, { stack: true, keywords: 'font family typeface terminal agent agents minimal compact detailed app size bigger smaller brightness brighter dimmer contrast intensity' })
       + row('Zoom', 'The whole app: text, icons and terminals.',
         `<div class="size-control font-size-steps zoom-steps">${zoomStepsHtml(zoomOf(state.settings))}</div>`, { keywords: 'zoom app size scale bigger smaller percent' })))
     + group('Terminal text',
@@ -294,10 +314,16 @@ const TEXT = {
       showFontTarget(/** @type {string} */ (target.dataset.fontTarget));
       return true;
     }
+    const { size, setSize, brightness } = FONT_TARGETS[fontTarget];
+    const bright = targetOf(e).closest('#font-brighter') ? 1 : targetOf(e).closest('#font-dimmer') ? -1 : 0;
+    if (bright) {
+      setSetting(brightness, allowedBrightness((getSetting(brightness) ?? 0) + bright));
+      return true;
+    }
     const by = targetOf(e).closest('#font-larger') ? 1 : targetOf(e).closest('#font-smaller') ? -1 : 0;
-    const { size, setSize } = FONT_TARGETS[fontTarget];
-    if (by) setSize(size().value + by * size().step);
-    return !!by;
+    if (!by || !size || !setSize) return false;
+    setSize(size().value + by * size().step);
+    return true;
   },
   input(e) {
     if (targetOf(e).classList.contains('font-search')) renderFontLists(body);
