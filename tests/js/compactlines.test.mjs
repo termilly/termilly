@@ -10,10 +10,38 @@ globalThis.document = /** @type {any} */ ({ documentElement: { dataset: {} }, ad
 globalThis.localStorage = /** @type {any} */ ({ getItem: () => null, setItem() {} });
 globalThis.addEventListener = () => {};
 const { foldLines, turnChanges, wordsHtml, showsAgentChanges, linesHtml: drawLines } = await import('../../src/Termilly.Desktop/wwwroot/js/compactlines.js');
-/** The lines without each prompt's buttons to the prompts around it and the span holding them with its time, which
- * only their own tests look at. */
+/** The lines without each prompt's buttons to the prompts around it and the span holding them with its time, and
+ * without the newest reply's copy button, which only their own tests look at. */
 const linesHtml = (/** @type {Parameters<typeof drawLines>} */ ...args) => drawLines(...args)
-  .replace(/<span class="cv-gotos">.*?<\/span>/g, '').replace(/<span class="cv-meta">(.*?)<\/span>/g, '$1');
+  .replace(/<span class="cv-gotos">.*?<\/span>/g, '').replace(/<span class="cv-meta">(.*?)<\/span>/g, '$1')
+  .replace(/<div class="cv-reply-tools">.*?<\/div>/g, '');
+
+test('only the newest reply has a copy button under it, naming that reply', () => {
+  const lines = [
+    { key: 'p1', kind: 'prompt', text: 'One', failed: false, done: true },
+    { key: 'r1', kind: 'reply', text: 'First', failed: false, done: true },
+    { key: 'p2', kind: 'prompt', text: 'Two', failed: false, done: true },
+    { key: 'r2', kind: 'reply', text: 'Second', failed: false, done: true },
+    tool('1', 'Edit', 'a.cs', '+2 -1'),
+  ];
+  const html = drawLines(lines);
+  assert.equal(html.match(/cv-copy-reply/g)?.length, 1);
+  assert.match(html, /cv-reply">Second<\/div><div class="cv-reply-tools"><button class="cv-tool-btn cv-copy-reply" data-reply="r2"/);
+  assert.doesNotMatch(drawLines(lines.slice(0, 1)), /cv-copy-reply/);
+});
+
+test('the copy button goes under the newest reply the view shows, not under one it hides', () => {
+  const lines = [
+    { key: 'p1', kind: 'prompt', text: 'One', failed: false, done: true },
+    { key: 'r1', kind: 'reply', text: 'Answer', failed: false, done: true },
+    { key: 'p2', kind: 'prompt', text: 'Two', failed: false, done: true },
+    { key: 'r2', kind: 'reply', text: 'Looking', failed: false, done: true },
+  ];
+  // Minimal shows no words of a turn still being worked on.
+  const html = drawLines(lines, undefined, { amount: 'minimal', live: true });
+  assert.doesNotMatch(html, /Looking/);
+  assert.match(html, /data-reply="r1"/);
+});
 
 const tool = (key, verb, text, detail, extra = {}) => ({ key, kind: 'tool', verb, text, detail, failed: false, done: true, ...extra });
 

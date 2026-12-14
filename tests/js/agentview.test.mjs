@@ -92,7 +92,7 @@ test('chapters fold the steps beside the words they followed, all but the newest
   assert.deepEqual([...html.matchAll(/data-toggle="chapter:(\w+)" aria-expanded="(\w+)"/g)].map(m => [m[1], m[2]]), [['0', 'false'], ['w1', 'false'], ['w2', 'true']]);
   assert.match(html, /cv-mark failed"><\/i><span>1 step</);
   assert.equal([...html.matchAll(/cv-chapter-steps" hidden/g)].length, 2);
-  assert.match(html, /<div class="cv-reply">Done<\/div>$/); // words with no steps stay as they are
+  assert.match(html, /<div class="cv-reply">Done<\/div><div class="cv-reply-tools">.*<\/div>$/); // words with no steps stay as they are
   assert.match(draw(TURNS, { amount: 'custom', style: 'chapters', toggled: new Map([['chapter:w1', true]]) }), /chapter:w1" aria-expanded="true"/);
 });
 
