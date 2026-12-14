@@ -5,6 +5,21 @@
 
 const LF = '\n';
 
+/** What the pointer is over in the box, each with its own pointer (css/panels.css: .np-text[data-spot]). */
+export const SPOT = Object.freeze({ text: 'text', margin: 'margin', scrollbar: 'scrollbar' });
+
+/**
+ * What a point in the box is over: its scroll bars (an arrow, not the text beam), its left margin (where a click
+ * selects lines), or the text.
+ * @param {{ width: number, height: number, margin: number }} box its size inside the scroll bars, and its left margin
+ * @param {number} x from the box's left
+ * @param {number} y from the box's top
+ */
+export function spotAt(box, x, y) {
+  if (x >= box.width || y >= box.height) return SPOT.scrollbar;
+  return x < box.margin ? SPOT.margin : SPOT.text;
+}
+
 /**
  * The caret's line mark kept inside the box: cut where the line goes past its top or bottom, none when the line is out
  * of sight (scrolled above the box, it showed over the toolbar).

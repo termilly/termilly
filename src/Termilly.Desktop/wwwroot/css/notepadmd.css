@@ -31,6 +31,8 @@
 
 /* Rich: the page as it reads, written in (js/notepadrich.js). Each block sits in a box of its own, which takes no room. */
 .np-preview.md-editing { cursor: text; caret-color: var(--text-strong); }
+/* On its scroll bars an arrow, not the text beam (js/notepadview.js: wireSpot). */
+.np-preview[data-spot="scrollbar"] { cursor: default; }
 .np-preview.gh-md > [data-md-chunk]:first-child > :first-child { margin-top: 0; }
 .np-preview.gh-md > [data-md-chunk]:last-child > :last-child { margin-bottom: 0; }
 .np-preview.md-editing .md-link { cursor: pointer; }
