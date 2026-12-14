@@ -66,6 +66,8 @@
 /* The tabs (js/inboxtabs.js): Needs you's count in amber, Done's in green, Errors' in red. */
 .inbox-tabs { margin: 2px 12px 6px; --seg-gap: 18px; }
 .inbox-tabs button { padding: 7px 0 8px; font-size: var(--title-size); }
+/* A tab's count sat a pixel high beside its name. */
+.inbox-tabs button > :is(.tm-need, .tm-done, .tm-error) { position: relative; top: 1px; }
 /* A group by status: its name in its colour; its head folds it away; its Clear clears what it shows. */
 .inbox-group.needs .inbox-group-fold .name { color: var(--attention); }
 .inbox-group.errors .inbox-group-fold .name { color: var(--danger-text); }
