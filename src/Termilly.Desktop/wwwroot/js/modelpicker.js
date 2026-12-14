@@ -16,7 +16,7 @@ import { isAgentWorking } from './agentline.js';
 import { agentKind } from './agentkinds.js';
 import { AGENT_KIND } from './constants.js';
 import { CLAUDE_MODELS, CLAUDE_OLDER_MODELS, CLAUDE_EFFORTS, runsClaudeModel } from './agentmodels.js';
-import { effortSliderHtml, wireEffortSlider, EFFORT_SLIDER } from './effortslider.js';
+import { effortSliderHtml, wireEffortSlider, effortFooterBox, EFFORT_SLIDER } from './effortslider.js';
 
 /** The agents' command that changes the model, Claude Code's that changes its effort, and how Codex's /model takes one. */
 const MODEL_COMMAND = '/model';
@@ -29,7 +29,6 @@ const PICKER_CLASS = 'model-picker';
 /** The status bar's model item, the picker's anchor (js/statusbar.js). */
 const MODEL_ITEM = '[data-sb="model"]';
 /** The role of a part of the menu that isn't one of its items. */
-const PRESENTATION = 'presentation';
 /** How long a picked effort shows while the status line keeps saying the old one: Claude Code didn't take it. */
 const PICK_KEPT_MS = 15_000;
 /** What the picker's rows and slider say while the agent works. @param {string} kind */
@@ -259,9 +258,7 @@ export function claudeModelItems(model, state, older, pick, unfold) {
  * @param {EffortControl} control
  */
 function effortFooter(tab, kind, { levels, current: shown, pick }) {
-  const footer = document.createElement('div');
-  footer.className = 'menu-footer';
-  footer.setAttribute('role', PRESENTATION); // not one of the menu's items: the slider inside says what it is
+  const footer = effortFooterBox();
   const draw = (focus = false) => {
     const current = shown();
     const busy = isAgentWorking(tab);

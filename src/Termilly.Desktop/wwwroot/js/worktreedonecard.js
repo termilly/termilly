@@ -31,14 +31,15 @@ export const CARD = Object.freeze({
 /** The card's own buttons, beside the ways'. */
 export const CARD_DO = Object.freeze({ go: 'go', allFiles: 'all-files', fewerFiles: 'fewer-files' });
 /** The fields that open a menu. */
-export const PICK = Object.freeze({ into: 'into', kind: 'kind' });
+export const PICK = Object.freeze({ into: 'into', kind: 'kind', reviewer: 'reviewer', fixer: 'fixer' });
 
 
 /**
  * What the card is drawn from. route: the way picked; allFiles: Show all is open, with its filter and the folders
- * folded; into, kind: the merge's target and kind; behind: how far the base moved on, for Update the branch.
+ * folded; into, kind: the merge's target and kind; behind: how far the base moved on, for Update the branch; reviewer:
+ * the reviewer picked, in words.
  * @typedef {{ state: string, work: Work, branch: string, agent: string, acting: boolean, warn: string, behind?: string,
- *   routes: string[], route: string, allFiles: boolean, filter: string, folded: Set<string>, into: string, kind: string }} CardView
+ *   routes: string[], route: string, allFiles: boolean, filter: string, folded: Set<string>, into: string, kind: string, reviewer: string }} CardView
  */
 
 /**
@@ -99,7 +100,7 @@ const allHtml = v => `<div class="cv-done-filterbar"><input class="field small" 
  * @param {string} text
  * @param {boolean} off
  */
-const fieldHtml = (pick, text, off) => `<button type="button" class="field dropdown small" ${CARD.pick}="${pick}"${off ? ' disabled' : ''}>`
+export const fieldHtml = (pick, text, off) => `<button type="button" class="field dropdown small" ${CARD.pick}="${pick}"${off ? ' disabled' : ''}>`
   + `<span class="dropdown-label">${escapeHtml(text)}</span><span class="dropdown-chevron">${CHEVRON_DOWN}</span></button>`;
 
 /**
@@ -111,7 +112,8 @@ function routeHtml(v, route) {
   const picked = route === v.route;
   const row = rowOf(route, v.into);
   const into = route === ROUTE.merge ? ` ${fieldHtml(PICK.into, v.into, v.acting)}` : '';
-  const options = route === ROUTE.merge ? `<span class="cv-route-opt">${fieldHtml(PICK.kind, KIND_WORD[v.kind] ?? v.kind, v.acting)}</span>` : '';
+  const field = route === ROUTE.merge ? fieldHtml(PICK.kind, KIND_WORD[v.kind] ?? v.kind, v.acting) : route === ROUTE.review ? fieldHtml(PICK.reviewer, v.reviewer, v.acting) : '';
+  const options = field ? `<span class="cv-route-opt">${field}</span>` : '';
   return `<label class="cv-route${picked ? ' on' : ''}"><input type="radio" name="cv-route" ${CARD.route}="${route}"${picked ? ' checked' : ''}${v.acting ? ' disabled' : ''}>`
     + `<span class="cv-route-text"><span class="cv-route-title">${escapeHtml(row.title)}${into}</span><span class="cv-route-small">${escapeHtml(row.small)}</span></span>${options}</label>`;
 }

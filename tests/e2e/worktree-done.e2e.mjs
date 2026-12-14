@@ -3,7 +3,7 @@
 // says what its branch holds, and sends the work on: the changes in the Git window, a merge into the repository's
 // branch (with Undo), the agent asked to commit what isn't, a pull request, or the worktree cleaned up.
 // Run with: npm run e2e (on Linux, under Xvfb; see tests/e2e/harness.mjs).
-// Covers: js/worktreedone.js js/worktreedonerules.js js/worktreeplace.js src/Termilly.App/WorktreeWork.cs
+// Covers: js/worktreedone.js js/worktreedonerules.js js/worktreeplace.js js/worktreereview.js src/Termilly.App/WorktreeWork.cs
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -139,7 +139,7 @@ step('a turn that ends with commits shows the card: the branch, its files, and w
   await until(async () => (await card()).card?.state === 'ready', 'the card, ready');
   assert.deepEqual(await card(), {
     card: { state: 'ready', who: 'agent/add-a-readme', job: '1 commit, 1 file · from main', says: 'Ready', warn: '', note: '', files: ['README.md', '+1'],
-      ways: ['Merge into main', 'Keep working on this branch', 'Open a pull request', 'Push the branch only', 'Set aside for later'], picked: 'Merge into main',
+      ways: ['Merge into main', 'Keep working on this branch', 'Open a pull request', 'Push the branch only', 'Review first', 'Set aside for later'], picked: 'Merge into main',
       buttons: ['See the changes', 'Discard', 'Merge'] },
     line: 'Ready · 1 commit',
   });
@@ -185,6 +185,26 @@ step('Keep working folds the card to a line, which opens it again', async () => 
   assert.equal((await card()).card.job, '1 commit, not merged');
   await app.eval(() => globalThis.document.querySelector('.pane.focused .cv-done-line').click());
   await until(async () => (await card()).card?.state === 'ready', 'the card, open again');
+  await pickWay('Merge into');
+});
+
+step('Review first starts the reviewer read-only out of sight; the card comes back with its notes', async () => {
+  await pickWay('Review first');
+  assert.equal(await app.eval(() => globalThis.document.querySelector('.pane.focused .cv-done [data-done-pick=reviewer]')?.textContent.trim()), 'Codex');
+  await press('Start the review');
+  await until(async () => (await card()).card?.says === 'Reviewing', 'the card, reviewing');
+  await until(async () => (await app.agentCalls()).some(c => c.agent === 'codex' && c.args?.includes('read-only') && c.args.some(a => a.includes('report_back'))), 'the reviewer started read-only');
+  // Its report, as report_back gives it.
+  await app.eval(async t => {
+    const { state, emit, EVENTS } = await t.import('store.js');
+    const reviewer = [...state.tabs.values()].find(x => x.worker?.toCard);
+    reviewer.worker = { ...reviewer.worker, state: 'done', report: '1. README.md: no title\nVERDICT: FINDINGS 1' };
+    emit(EVENTS.workers, state.tabs.get(reviewer.worker.parent));
+  });
+  await until(async () => (await card()).card?.says === 'Reviewed', 'the card, reviewed');
+  assert.deepEqual((await card()).card.buttons, ['Fix them with', 'Codex', 'Open the review', 'Go on without']);
+  await press('Go on without');
+  await until(async () => (await card()).card?.state === 'ready', 'the card, ready again');
   await pickWay('Merge into');
 });
 

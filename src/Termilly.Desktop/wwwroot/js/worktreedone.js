@@ -22,6 +22,7 @@ import { ROUTE, KIND_WORD, routesOf, suggestedRoute } from './worktreeroutes.js'
 import { CARD, CARD_DO, PICK, topHtml, askingHtml, allFilesListHtml } from './worktreedonecard.js';
 import { merge, undoMerge, updateBranch, seeChanges, mergeTargets } from './worktreedoneacts.js';
 import { openRequest, REQUEST_RESULT } from './worktreerequest.js';
+import { reviewOf, reviewHtml, reviewAct, startReview, openReviewPick, reviewerOf, pickLabel } from './worktreereview.js';
 import { requestCardHtml, requestAct, unpushedOf } from './worktreerequestcard.js';
 import { REQUEST_STATE } from './worktreerequestrules.js';
 import { setAside } from './worktreeaside.js';
@@ -49,7 +50,7 @@ const redraws = new WeakMap();
 const typers = new WeakMap();
 
 /** The ways that do something on this card yet. */
-const BUILT = new Set(/** @type {string[]} */ ([ROUTE.merge, ROUTE.keep, ROUTE.pullRequest, ROUTE.push, ROUTE.aside]));
+const BUILT = new Set(/** @type {string[]} */ ([ROUTE.merge, ROUTE.keep, ROUTE.pullRequest, ROUTE.push, ROUTE.review, ROUTE.aside]));
 /** A folded card's line opens it again. */
 const UNFOLD = 'unfold';
 /** While a pull request is open, the card looks again this often. */
@@ -232,7 +233,9 @@ export function doneHtml(tab) {
   if (!has(tab)) return '';
   const k = knownOf(tab);
   const now = stateNow(tab);
-  if (now === DONE.none || (!k.work && !tab.worktree?.merged)) return '';
+  if (now === DONE.none) return '';
+  if (reviewOf(tab)) return reviewHtml(tab);
+  if (!k.work && !tab.worktree?.merged) return '';
   const work = /** @type {Work} */ (k.work);
   if (k.resting) return restingHtml(tab, now, work);
   const routes = work ? routesOf(now, work).filter(r => BUILT.has(r)) : [];
@@ -241,6 +244,7 @@ export function doneHtml(tab) {
     state: now, work, branch: tab.worktree?.branch ?? '', agent: agentKind(runningAgent(tab) ?? '').short, acting: k.acting, warn: warning(now, work),
     behind: now === DONE.conflicts ? '' : behindLine(work),
     routes, route: routeOf(tab, routes), allFiles: k.allFiles, filter: k.filter, folded: k.folded, into: k.into ?? work.base, kind: k.kind ?? state.settings.agents.mergeKind,
+    reviewer: pickLabel(reviewerOf(tab)),
   });
 }
 
@@ -271,6 +275,7 @@ async function go(tab, wt, doc) {
   else if (route === ROUTE.keep) k.resting = true;
   else if (route === ROUTE.pullRequest || route === ROUTE.push) await startRequest(tab, wt, doc, route === ROUTE.push);
   else if (route === ROUTE.aside) setAside(tab, k.work);
+  else if (route === ROUTE.review && k.work) startReview(tab, wt, k.into ?? k.work.base, () => redraws.get(tab)?.());
 }
 
 /**
@@ -297,7 +302,7 @@ async function startRequest(tab, wt, doc, pushOnly) {
 async function act(tab, action) {
   const wt = tab.worktree;
   const k = knownOf(tab);
-  if (!wt || k.acting) return;
+  if (!wt || k.acting || reviewAct(tab, action, text => typers.get(tab)?.(text))) return;
   const doc = tab.view?.el.ownerDocument ?? document;
   if (action === CARD_DO.allFiles || action === CARD_DO.fewerFiles || action === UNFOLD) {
     if (action === UNFOLD) k.resting = false;
@@ -348,7 +353,7 @@ async function cardAct(tab, wt, action, doc) {
 async function openPick(tab, pick, field) {
   const wt = tab.worktree;
   const k = knownOf(tab);
-  if (!wt || !k.work) return;
+  if (!wt || !k.work || openReviewPick(tab, pick, field, () => redraws.get(tab)?.())) return;
   const n = k.work.commits;
   const commits = `${n} commit${n === 1 ? '' : 's'}`;
   /** @type {Record<string, string>} */

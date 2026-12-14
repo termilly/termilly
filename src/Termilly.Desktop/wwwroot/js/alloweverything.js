@@ -15,6 +15,7 @@ import { memberAllowsEverything, teamAction } from './teamstate.js';
 import { TEAM_ACTION } from './constants.js';
 import { allowRunFromMember } from './teamallow.js';
 import { showToast, TOAST } from './toasts.js';
+import { asksToReport } from './worktreereviewrules.js';
 
 /**
  * Whether the terminal's agent runs every command without asking: its own flag, or its team run's.
@@ -62,13 +63,20 @@ export function allowAllFromNow(tab) {
 const tellHost = tab => send(PAGE.agentAllowEverything, { id: tab.id, on: allowsEverything(tab) });
 
 /**
- * Answers Yes to the permission prompt the terminal's agent waits on, when it allows everything and hasn't had this
- * prompt answered yet.
+ * Whether a prompt is a done card's reviewer asking to report (js/worktreereview.js): nobody watches its terminal, and
+ * Claude Code in plan mode asks before any MCP tool. Its other prompts wait for the user.
+ * @param {Tab} tab
+ */
+const reviewerReports = tab => !!tab.worker?.toCard && asksToReport(tab.agent?.tool);
+
+/**
+ * Answers Yes to the permission prompt the terminal's agent waits on, when it allows everything (or it's a reviewer's
+ * report) and hasn't had this prompt answered yet.
  * @param {Tab} tab
  */
 function answerWaiting(tab) {
   const agent = tab.agent;
-  if (!allowsEverything(tab) || !waitsOnPermission(agent)) return;
+  if (!(allowsEverything(tab) || reviewerReports(tab)) || !waitsOnPermission(agent)) return;
   if (answered.has(tab) && answered.get(tab) === agent?.askedAt) return;
   answered.set(tab, agent?.askedAt);
   answerAgent({ pane: tab.id, choice: ANSWER.approve }).catch((/** @type {Error} */ e) => {

@@ -29,7 +29,7 @@ const BRANCH_KEY = 'w';
  * @param {Tab} parent
  * @returns {(Tab & { worker: WorkerInfo })[]}
  */
-export const workersOf = parent => /** @type {(Tab & { worker: WorkerInfo })[]} */ ([...state.tabs.values()].filter(t => t.worker?.parent === parent.id));
+export const workersOf = parent => /** @type {(Tab & { worker: WorkerInfo })[]} */ ([...state.tabs.values()].filter(t => t.worker?.parent === parent.id && !t.worker.toCard));
 
 /** @param {Tab & { worker: WorkerInfo }} tab */
 const nameOf = tab => ({ agentName: agentKind(tab.worker.agent).short, job: tab.worker.job, pane: tab.id });
@@ -55,6 +55,8 @@ const waiting = new WeakMap();
 function wake(tab, line) {
   const parent = state.tabs.get(tab.worker.parent);
   if (!parent) return false;
+  // A reviewer for the done card: the card reads its report, and its starter's agent isn't asked anything.
+  if (tab.worker.toCard) return true;
   if (runningAgent(parent)) typeToAgent(parent, line);
   else waiting.set(parent, [...(waiting.get(parent) ?? []), line]);
   return true;
@@ -141,6 +143,7 @@ function report({ summary, from }) {
   tab.worker = { ...tab.worker, state: WORKER_STATE.done, report: text, question: null };
   const heard = wake(tab, reportLine(nameOf(tab), text));
   changed(tab);
+  if (tab.worker.toCard) return { reported: heard, next: 'End your turn: the user has your review.' };
   return { reported: heard, next: heard ? 'End your turn: the agent that started you has your report.' : 'The agent that started you is gone, so nobody read this. End your turn; the user finds your work in this terminal.' };
 }
 
@@ -151,6 +154,7 @@ function report({ summary, from }) {
 function askParent({ question, from }) {
   const tab = workerFrom(from, 'ask_parent');
   const asked = String(question ?? '').trim();
+  if (tab.worker.toCard) throw new Error('Nobody answers questions in this review. Decide as well as you can and say so in report_back.');
   if (!asked) throw new Error('Say what you need decided, in question.');
   if (!state.tabs.has(tab.worker.parent)) throw new Error('The agent that started you is gone. Decide as well as you can and say so in report_back, or ask the user with notify_user.');
   tab.worker = { ...tab.worker, state: WORKER_STATE.asked, started: true, turnOpen: true, question: asked };

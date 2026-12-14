@@ -341,6 +341,8 @@ interface AgentSettings {
   finishSuggest: string;
   /** The way last picked on a done card, by repository folder (js/worktreesetuprules.js repoKey). */
   finishLast: Record<string, string> | null;
+  /** The reviewer last picked on a done card's Review first, by repository folder. */
+  finishReviewer: Record<string, AgentPick> | null;
   /** Pull requests opened from the done card start as drafts. */
   draftPullRequests: boolean;
   /** The permission dialog shows a command as written, or as steps (js/compactpreview.js). */
@@ -520,6 +522,13 @@ interface ActionSetting {
   shortcut: string | null;
   menu: boolean;
   enabled: boolean;
+}
+
+/** An agent picked to start on something later (the done card's reviewer, js/worktreereviewrules.js): its kind (ProfileIcons' agents), its model and its effort, each empty for the agent's own. */
+interface AgentPick {
+  agent: string;
+  model: string | null;
+  effort: string | null;
 }
 
 /** The window's background (Settings › Appearance › Background): how see-through it is and what shows through, and a picture behind the terminals or the whole window. The defaults are a solid window with no picture, as before. */

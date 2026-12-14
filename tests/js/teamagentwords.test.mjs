@@ -74,3 +74,18 @@ test('To do\'s Implement gives each agent its prompt its own way, as written', (
   assert.deepEqual(['claude', 'codex', 'copilot', 'opencode'].map(kind => promptWords(kind, text)),
     [[text], [text], ['-i', text], ['--prompt', text]]);
 });
+
+test('an agent picked with an effort starts at it, each its own way; without one, as before', () => {
+  assert.deepEqual(agentWords(member({ agent: 'claude', model: 'opus', effort: 'high', readOnly: true })), ['claude', '--model', 'opus', '--effort', 'high', '--permission-mode', 'plan', 'Do it']);
+  assert.deepEqual(agentWords(member({ model: 'gpt-5.5', effort: 'xhigh', readOnly: true })),
+    ['codex', '-m', 'gpt-5.5', '-c', 'model_reasoning_effort=xhigh', '--sandbox', 'read-only', '--ask-for-approval', 'never', 'Do it']);
+  assert.deepEqual(agentWords(member({ agent: 'copilot', effort: 'low' })), ['copilot', '--reasoning-effort', 'low', '-i', 'Do it']);
+  assert.deepEqual(agentWords(member({ agent: 'opencode', effort: 'low' })), ['opencode', '--prompt', 'Do it']);
+});
+
+// Claude Code in plan mode asks before any MCP tool whatever it's allowed: js/worktreereview.js answers that one.
+test('a read-only reviewer that reports back may call report_back without asking: nobody watches its terminal', () => {
+  assert.deepEqual(agentWords(member({ agent: 'claude', readOnly: true, reports: true })), ['claude', '--permission-mode', 'plan', 'Do it']);
+  assert.deepEqual(agentWords(member({ agent: 'copilot', readOnly: true, reports: true })), ['copilot', '--deny-tool=write', '--allow-tool=termilly(report_back)', '-i', 'Do it']);
+  assert.deepEqual(agentWords(member({ readOnly: true, reports: true })), ['codex', '--sandbox', 'read-only', '--ask-for-approval', 'never', 'Do it']);
+});

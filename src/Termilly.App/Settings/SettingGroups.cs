@@ -573,6 +573,8 @@ internal sealed record AgentSettings
     public string FinishSuggest { get; init; } = SettingValues.FinishSuggest.Default;
     /// <summary>The way last picked on a done card, by repository folder (js/worktreesetuprules.js repoKey).</summary>
     public IReadOnlyDictionary<string, string>? FinishLast { get; init; }
+    /// <summary>The reviewer last picked on a done card's Review first, by repository folder.</summary>
+    public IReadOnlyDictionary<string, AgentPick>? FinishReviewer { get; init; }
     /// <summary>Pull requests opened from the done card start as drafts.</summary>
     public bool DraftPullRequests { get; init; }
     /// <summary>The permission dialog shows a command as written, or as steps (js/compactpreview.js).</summary>
@@ -627,6 +629,10 @@ internal sealed record AgentSettings
         FinishLast = (FinishLast ?? new Dictionary<string, string>())
             .Where(c => c.Key.Length is > 0 and <= MaxSetupText && SettingValues.FinishRoute.All.Contains(c.Value))
             .Take(MaxSetupCommands).ToDictionary(c => c.Key, c => c.Value),
+        FinishReviewer = (FinishReviewer ?? new Dictionary<string, AgentPick>())
+            .Select(c => (c.Key, Pick: c.Value?.Normalize()))
+            .Where(c => c.Key.Length is > 0 and <= MaxSetupText && c.Pick is not null)
+            .Take(MaxSetupCommands).ToDictionary(c => c.Key, c => c.Pick!),
         SetupCommands = (SetupCommands ?? new Dictionary<string, string>())
             .Where(c => c.Key.Length is > 0 and <= MaxSetupText && !string.IsNullOrWhiteSpace(c.Value) && c.Value.Length <= MaxSetupText)
             .Take(MaxSetupCommands).ToDictionary(c => c.Key, c => c.Value.Trim()),

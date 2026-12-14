@@ -233,6 +233,8 @@ interface WorkerInfo {
   /** What it reported, and what it asks its starter. */
   report: string | null;
   question: string | null;
+  /** Its report goes to the done card's review (js/worktreereview.js), not to its starter's agent, which nobody asks. */
+  toCard?: boolean;
 }
 
 interface Tab {

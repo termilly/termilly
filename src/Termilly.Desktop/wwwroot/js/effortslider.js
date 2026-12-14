@@ -8,6 +8,14 @@ import { effortLabel } from './agentmodels.js';
 
 /** The slider's parts. */
 export const EFFORT_SLIDER = '.effort-slider';
+
+/** A menu's footer for the slider: not one of the menu's items, as the slider inside says what it is. */
+export function effortFooterBox() {
+  const footer = document.createElement('div');
+  footer.className = 'menu-footer';
+  footer.setAttribute('role', 'presentation');
+  return footer;
+}
 const RAIL = '.effort-track';
 const VALUE = '.effort-value';
 const LABELS = '.effort-labels';

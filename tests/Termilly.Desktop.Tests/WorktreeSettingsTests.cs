@@ -55,4 +55,21 @@ public class WorktreeSettingsTests
         Assert.Equal(SettingValues.FinishSuggest.Last, settings.FinishSuggest);
         Assert.Equal(new Dictionary<string, string> { ["/r/a"] = SettingValues.FinishRoute.Review }, settings.FinishLast);
     }
+
+    /// <summary>The reviewer last picked, by repository: only agents Termilly starts, with a model and effort that fit.</summary>
+    [Fact]
+    public void ARemembersReviewerIsOneTheCardCanStart()
+    {
+        var settings = new AgentSettings
+        {
+            FinishReviewer = new Dictionary<string, AgentPick>
+            {
+                ["/r/a"] = new("codex", "gpt-5.5", "high"),
+                ["/r/b"] = new("vim", "", ""),
+                ["/r/c"] = new("claude", new string('m', 300), "hard; rm"),
+                [""] = new("claude", "", ""),
+            },
+        }.Normalize();
+        Assert.Equal(new Dictionary<string, AgentPick> { ["/r/a"] = new("codex", "gpt-5.5", "high"), ["/r/c"] = new("claude", "", "") }, settings.FinishReviewer);
+    }
 }
