@@ -27,10 +27,18 @@ export const select = (options, picked, cls) => `<select class="field ${cls}" ar
  * @returns {Record<string, string>}
  */
 export function modelChoices(m) {
-  const listed = m.agent === TEAM_AGENT.codex
-    ? codexModels().map(x => [x.slug, x.name])
-    : CLAUDE_MODELS.filter(x => x.alias !== CLAUDE_DEFAULT_ALIAS).map(x => [x.alias, x.label]);
+  const listed = MODEL_LISTS[m.agent]?.() ?? [];
   const choices = Object.fromEntries([['', DEFAULT_MODEL_LABEL], ...listed]);
-  // Named as the status bar names it ("claude-sonnet-4-5-20250929" → "Sonnet 4.5"); the id stays the value saved.
-  return keptModelChoices(choices, m.model, m.agent === TEAM_AGENT.claude ? claudeModelName(m.model) : m.model);
+  return keptModelChoices(choices, m.model, (MODEL_NAMES[m.agent] ?? (id => id))(m.model));
 }
+
+/** The models each agent lists, as [value saved, name]; one without a list offers its default and what it has kept. */
+/** @type {Readonly<Record<string, () => string[][]>>} */
+const MODEL_LISTS = Object.freeze({
+  [TEAM_AGENT.claude]: () => CLAUDE_MODELS.filter(x => x.alias !== CLAUDE_DEFAULT_ALIAS).map(x => [x.alias, x.label]),
+  [TEAM_AGENT.codex]: () => codexModels().map(x => [x.slug, x.name]),
+});
+
+/** A kept model's name, as the status bar names it ("claude-sonnet-4-5-20250929" → "Sonnet 4.5"); the id stays the value saved. */
+/** @type {Readonly<Record<string, (id: string) => string>>} */
+const MODEL_NAMES = Object.freeze({ [TEAM_AGENT.claude]: claudeModelName });

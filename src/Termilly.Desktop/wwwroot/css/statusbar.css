@@ -199,9 +199,6 @@ button.sb-item:hover, button.sb-item.open { background: var(--hover); color: var
 .cv-done-who { flex: 0 1 auto; min-width: 0; overflow: hidden; color: var(--text); text-overflow: ellipsis; white-space: nowrap; }
 .cv-done-job { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cv-done-state { flex: none; }
-[data-done-fold] { cursor: pointer; }
-.cv-done-chevron { display: flex; flex: none; padding: 0; border: 0; background: none; color: var(--faint); cursor: pointer; }
-[data-done-fold]:hover .cv-done-chevron, .cv-done-chevron:focus-visible { color: var(--text); }
 .cv-done.ready .cv-done-state, .cv-done.uncommitted .cv-done-state, .cv-done.merged .cv-done-state { color: var(--ok); }
 .cv-done.conflicts .cv-done-state, .cv-done-warn { color: var(--attention); }
 .cv-done-files { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; padding-top: 6px; border-top: 1px solid var(--border); }
@@ -211,6 +208,11 @@ button.sb-item:hover, button.sb-item.open { background: var(--hover); color: var
 .cv-done-del { color: var(--danger); }
 .cv-done-acts { display: flex; flex-wrap: wrap; gap: 6px; }
 .cv-done-note { color: var(--faint); }
+/* Review first (js/worktreereview.js): the reviewer at it, then its notes. */
+.cv-done.reviewing .cv-done-state { display: flex; align-items: center; gap: 6px; color: var(--accent); }
+.cv-done.reviewed .cv-done-state, .cv-done.reviewing.asks .cv-done-state { color: var(--attention); }
+.cv-done-said { color: var(--text); }
+.cv-done-notes { max-height: 12em; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
 .cv-working { display: flex; align-items: center; gap: 8px; margin: 8px 0 4px; color: var(--accent); font-size: .92em; }
 .cv-working i { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 3px var(--accent-fill); animation: cv-pulse 1.4s infinite; }
 /* The prompt box and the status bar under it are one floor: no box, one hairline over it, and how the agent is

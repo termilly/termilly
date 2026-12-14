@@ -268,12 +268,6 @@ export const TEAM_PARTY = Object.freeze({
   termilly: 'termilly',
 });
 
-/** C#: TeamAgents (Teams/TeamWords.cs). */
-export const TEAM_AGENT = Object.freeze({
-  claude: 'claude',
-  codex: 'codex',
-});
-
 /** C#: StartCheckStates (Teams/TeamWords.cs). */
 export const START_CHECK = Object.freeze({
   running: 'running',
@@ -520,6 +514,21 @@ export const AGENT_KIND = Object.freeze({
   codexName: 'Codex',
   copilotName: 'GitHub Copilot',
   openCodeName: 'OpenCode',
+});
+
+/** C#: AgentStartVariables (../Shared/AgentLookup.cs). */
+export const AGENT_START_VARIABLE = Object.freeze({
+  model: 'TERMILLY_AGENT_MODEL',
+  readOnly: 'TERMILLY_AGENT_READ_ONLY',
+  on: '1',
+});
+
+/** C#: TeamAgents (Teams/TeamWords.cs). */
+export const TEAM_AGENT = Object.freeze({
+  claude: 'claude',
+  codex: 'codex',
+  copilot: 'copilot',
+  openCode: 'opencode',
 });
 
 /** C#: CodexTools (../Shared/ClaudeTools.cs). */
@@ -1016,6 +1025,36 @@ export const SETTING_VALUES = Object.freeze({
     worktree: 'worktree',
     default: 'folder',
     all: Object.freeze(['folder', 'worktree']),
+  }),
+  finishRoute: Object.freeze({
+    merge: 'merge',
+    keep: 'keep',
+    pullRequest: 'pr',
+    push: 'push',
+    review: 'review',
+    aside: 'aside',
+    all: Object.freeze(['merge', 'keep', 'pr', 'push', 'review', 'aside']),
+  }),
+  finishSuggest: Object.freeze({
+    merge: 'merge',
+    pullRequest: 'pr',
+    last: 'last',
+    default: 'last',
+    all: Object.freeze(['merge', 'pr', 'last']),
+  }),
+  mergeKind: Object.freeze({
+    merge: 'merge',
+    squash: 'squash',
+    rebase: 'rebase',
+    default: 'merge',
+    all: Object.freeze(['merge', 'squash', 'rebase']),
+  }),
+  afterMerge: Object.freeze({
+    keep: 'keep',
+    remove: 'remove',
+    removeBranch: 'remove-branch',
+    default: 'keep',
+    all: Object.freeze(['keep', 'remove', 'remove-branch']),
   }),
   agentBranchNames: Object.freeze({
     task: '{task}',

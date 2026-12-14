@@ -48,7 +48,7 @@ internal interface ITaskNamer
 /// Asks the terminal's own agent, so the prompt goes nowhere it hadn't gone already: Claude Code's Haiku, or Codex at low
 /// effort. Other agents aren't asked. Neither keeps a session, uses tools, or runs the user's hooks.
 /// </summary>
-internal sealed class AgentTaskNamer(IProcessRunner runner, IInstalledAgents installed, ClaudePlan plan) : ITaskNamer
+internal sealed class AgentTaskNamer(IProcessRunner runner, IInstalledAgents installed, ClaudePlan plan, ICopilotAccount copilot) : ITaskNamer
 {
     private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(60);
 
@@ -93,6 +93,13 @@ internal sealed class AgentTaskNamer(IProcessRunner runner, IInstalledAgents ins
         ["exec", "--skip-git-repo-check", "--sandbox", "read-only", "--ephemeral", "-c", "model_reasoning_effort=low",
          "-c", "notify=[]", "-c", "mcp_servers={}", "-"];
 
+    /// <summary>
+    /// Copilot reads the question as its input (no -p) and prints only its answer (-s); it can't change files or run a
+    /// command, asks nobody, and reads no MCP server or instructions file of the folder's.
+    /// </summary>
+    internal static readonly IReadOnlyList<string> CopilotArgs =
+        ["-s", "--no-ask-user", "--deny-tool=write", "--deny-tool=shell", "--disable-builtin-mcps", "--no-custom-instructions"];
+
     /// <summary>`codex login status`, and what it says (on stderr) when Codex is signed in with a ChatGPT plan.</summary>
     internal static readonly IReadOnlyList<string> CodexLoginStatus = ["login", "status"];
     internal const string CodexOnPlan = "ChatGPT";
@@ -109,7 +116,11 @@ internal sealed class AgentTaskNamer(IProcessRunner runner, IInstalledAgents ins
     {
         [AgentKinds.Claude] = new(ClaudeArgs, ClaudeOnPlanAsync),
         [AgentKinds.Codex] = new(CodexArgs, CodexOnPlanAsync),
+        [AgentKinds.Copilot] = new(CopilotArgs, OnCopilotPlan),
     };
+
+    /// <summary>Copilot on GitHub's plan: not with a model provider of the user's own, whose prompts can each be billed.</summary>
+    private Task<bool> OnCopilotPlan(string program) => Task.FromResult(copilot.OnGitHubPlan());
 
     public async Task<string?> NameAsync(string agent, TaskTopic topic)
     {

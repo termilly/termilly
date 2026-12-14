@@ -7,12 +7,10 @@ import { escapeHtml, ICONS } from '../ui.js';
 import { row, seg, toggle, group, choices, flags, OFF_LABEL } from './controls.js';
 import { SECTION } from './page.js';
 import { SETTING_VALUES } from '../constants.js';
+import { KIND_WORD } from '../worktreeroutes.js';
 
 /** The choices of the settings used here (C#'s SettingValues). */
-const { costDisplay, agentLine, askView, taskView, agentBranchNames, agentWorktreeLimit, agentLimit } = SETTING_VALUES;
-
-/** The branch of a merged worktree can only go with it. */
-const MERGE_REMOVES = 'agents.mergeRemovesWorktree';
+const { costDisplay, agentLine, askView, taskView, agentBranchNames, agentWorktreeLimit, agentLimit, finishSuggest, mergeKind, afterMerge } = SETTING_VALUES;
 
 /** What agents report, and how much of it shows. */
 const generalRows = () => row('Agent integration', 'Claude Code and Codex report what they’re doing. New terminals only.', toggle('agents.integration'))
@@ -40,8 +38,18 @@ const worktreeRows = () => row('Branch names', '{task} is where the first prompt
     { keywords: 'agent worktree branch name prefix task' })
   + row('Worktrees at once', 'Past this many, no new worktree is made.',
     seg('agents.worktreeLimit', choices(agentWorktreeLimit.all, limit => (limit ? String(limit) : 'No limit'))), { keywords: 'agent worktree limit most parallel at once' })
-  + row('After a merge, remove the worktree', 'Its terminal closes.', toggle(MERGE_REMOVES), { keywords: 'agent worktree merge remove clean up done' })
-  + row('After a merge, delete the branch', '', toggle('agents.mergeDeletesBranch'), { keywords: 'agent worktree merge delete branch done', needs: MERGE_REMOVES });
+  + finishRows();
+
+/** Where the work goes when an agent is done in a worktree: the done card's first pick, how it merges, what a merge leaves. */
+const finishRows = () => row('When an agent is done, suggest', 'The card picks this first. Last used remembers your pick per repository.',
+    seg('agents.finishSuggest', [[finishSuggest.merge, 'Merge here'], [finishSuggest.pullRequest, 'Pull request'], [finishSuggest.last, 'Last used']]),
+    { keywords: 'agent worktree done card suggest merge pull request last' })
+  + row('Merge kind', '', seg('agents.mergeKind', mergeKind.all.map(kind => [kind, KIND_WORD[kind]])),
+    { keywords: 'agent worktree merge squash rebase kind' })
+  + row('After a merge', 'Keep working leaves the worktree for more rounds.',
+    seg('agents.afterMerge', [[afterMerge.keep, 'Keep the worktree'], [afterMerge.remove, 'Remove it'], [afterMerge.removeBranch, 'Remove it and the branch']]),
+    { keywords: 'agent worktree merge remove clean up delete branch done' })
+  + row('Pull requests start as drafts', '', toggle('agents.draftPullRequests'), { keywords: 'agent worktree pull request draft github' });
 
 /** An agent's subagents and background tasks: where they're listed, and where one shows live. */
 const backgroundTaskRows = () => row('Where to show background tasks', '',

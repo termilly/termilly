@@ -5,7 +5,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-const { DONE, DO, stateOf, actionsOf, summary, stateWord, warning, labelOf, rowLine, PROMPT } = await import('../../src/Termilly.Desktop/wwwroot/js/worktreedonerules.js');
+const { DONE, DO, stateOf, actionsOf, summary, stateWord, warning, labelOf, rowLine, PROMPT, mergedNote, behindLine, againSummary } = await import('../../src/Termilly.Desktop/wwwroot/js/worktreedonerules.js');
 
 /** A branch with two commits and three files, all committed, that merges cleanly. */
 const WORK = { branch: 'agent/move-terminal', base: 'main', from: 'aaa', head: 'bbb', commits: 2, files: [{ path: 'a.js', added: 4, removed: 1 }, { path: 'b.js', added: 1, removed: 0 }, { path: 'c.js', added: 9, removed: 0 }], uncommitted: 0, conflicts: [], exists: true };
@@ -29,7 +29,7 @@ test('the card follows the work: working, ready, not committed, conflicts, pull 
   assert.equal(stateOf(at({ merged: MERGED, work: NOTHING_NEW })), DONE.merged);
   assert.equal(stateOf(at({ merged: MERGED, work: NOTHING_NEW, busy: true })), DONE.merged, 'merged stays said while the agent goes on');
   assert.equal(stateOf(at({ merged: MERGED, work: null })), DONE.merged, 'and before the branch was looked at');
-  assert.equal(stateOf(at({ merged: MERGED })), DONE.ready, 'commits made after the merge are new work');
+  assert.equal(stateOf(at({ merged: MERGED })), DONE.again, 'commits made after the merge are new work, counted since it');
   assert.equal(stateOf(at({ work: { ...WORK, conflicts: null } })), DONE.ready, 'a git that can\'t say whether it conflicts doesn\'t hold the work back');
 });
 
@@ -39,7 +39,8 @@ test('each state has its buttons', () => {
   assert.deepEqual(actionsOf(DONE.uncommitted, { ...WORK, uncommitted: 1 }), [DO.commit, DO.pr, DO.see]);
   assert.deepEqual(actionsOf(DONE.uncommitted, { ...WORK, commits: 0, uncommitted: 1 }), [DO.commit, DO.see, DO.discard], 'nothing committed: no pull request to open');
   assert.deepEqual(actionsOf(DONE.conflicts, WORK), [DO.update, DO.pr, DO.see]);
-  assert.deepEqual(actionsOf(DONE.merged, WORK), [DO.undo, DO.cleanup]);
+  assert.deepEqual(actionsOf(DONE.merged, WORK), [DO.keep, DO.cleanup, DO.undo]);
+  assert.deepEqual(actionsOf(DONE.again, WORK), [DO.mergeNew, DO.keep, DO.see]);
   assert.deepEqual(actionsOf(DONE.pr, WORK), [DO.openPr, DO.see, DO.cleanup]);
 });
 
@@ -76,7 +77,10 @@ test('the buttons name the agent and the branch they act on', () => {
   assert.equal(say(DO.see, DONE.ready), 'See the changes');
   assert.equal(say(DO.discard, DONE.ready), 'Discard the worktree');
   assert.equal(say(DO.undo, DONE.merged), 'Undo the merge');
-  assert.equal(say(DO.cleanup, DONE.merged), 'Clean up worktree');
+  assert.equal(say(DO.cleanup, DONE.merged), 'Clean up');
+  assert.equal(say(DO.keep, DONE.merged), 'Keep working');
+  assert.equal(labelOf(DO.mergeNew, { state: DONE.again, base: 'main', agent: 'Claude', commits: 2 }), 'Merge the 2 new commits');
+  assert.equal(labelOf(DO.mergeNew, { state: DONE.again, base: 'main', agent: 'Claude', commits: 1 }), 'Merge the new commit');
   assert.equal(say(DO.cleanup, DONE.pr), 'Remove the worktree now');
   assert.equal(say(DO.openPr, DONE.pr), 'Open on GitHub');
 });
@@ -90,6 +94,22 @@ test('the sidebar\'s line says a ready branch is ready', () => {
   assert.equal(rowLine(DONE.ready, WORK), 'Ready · 2 commits');
   assert.equal(rowLine(DONE.ready, { ...WORK, commits: 1 }), 'Ready · 1 commit');
   assert.equal(rowLine(DONE.merged, WORK), 'Merged into main');
+  assert.equal(rowLine(DONE.again, WORK), 'Ready · 2 commits', 'new commits since a merge');
   assert.equal(rowLine(DONE.working, WORK), null);
   assert.equal(rowLine(DONE.uncommitted, WORK), null);
+});
+
+test('after a merge: whether the base is pushed, and the next round counted since it', () => {
+  assert.equal(mergedNote({ ...WORK, baseOnRemote: true, ahead: 218 }), 'Not pushed. main is 218 commits ahead of origin.');
+  assert.equal(mergedNote({ ...WORK, baseOnRemote: true, ahead: 1 }), 'Not pushed. main is 1 commit ahead of origin.');
+  assert.equal(mergedNote({ ...WORK, baseOnRemote: false }), 'Not pushed. main isn’t on origin.');
+  assert.equal(mergedNote({ ...WORK, baseOnRemote: true, ahead: 0 }), '');
+  assert.equal(againSummary(WORK, 'main'), '2 new commits since the merge · into main');
+  assert.equal(againSummary({ ...WORK, commits: 1 }, 'main'), '1 new commit since the merge · into main');
+});
+
+test('a base that moved on says how far, for Update the branch', () => {
+  assert.equal(behindLine({ ...WORK, behind: 4 }), 'main has 4 new commits');
+  assert.equal(behindLine({ ...WORK, behind: 1 }), 'main has 1 new commit');
+  assert.equal(behindLine({ ...WORK, behind: 0 }), '');
 });

@@ -165,3 +165,26 @@ internal sealed record ActionSetting(
     string? Shortcut = null,
     bool Menu = false,
     bool Enabled = true);
+
+/// <summary>
+/// An agent picked to start on something later (the done card's reviewer, js/worktreereviewrules.js): its kind
+/// (ProfileIcons' agents), its model and its effort, each empty for the agent's own.
+/// </summary>
+internal sealed record AgentPick(string Agent, string? Model, string? Effort)
+{
+    private const int MaxModel = 200;
+    private const int MaxEffort = 16;
+    private const string ModelMarks = "._/:-";
+    private static readonly string[] Agents = [ProfileIcons.Claude, ProfileIcons.Codex, ProfileIcons.Copilot, ProfileIcons.OpenCode];
+
+    /// <summary>A model's name as the agents write them: letters, digits and . _ / : - only.</summary>
+    private static bool IsModel(string? model) => model is { Length: > 0 and <= MaxModel } && model.All(c => char.IsAsciiLetterOrDigit(c) || ModelMarks.Contains(c));
+
+    /// <summary>An effort level: a lower-case word (the agents' own lists differ, Codex's has none and minimal).</summary>
+    private static bool IsEffort(string? effort) => effort is { Length: > 0 and <= MaxEffort } && effort.All(char.IsAsciiLetterLower);
+
+    /// <summary>This pick as it can be started, or null when its agent isn't one Termilly starts.</summary>
+    public AgentPick? Normalize() => Agents.Contains(Agent, StringComparer.Ordinal)
+        ? new AgentPick(Agent, IsModel(Model) ? Model : "", IsEffort(Effort) ? Effort : "")
+        : null;
+}

@@ -1,32 +1,45 @@
 // @ts-check
-// The done card of an agent in a worktree (research/mockups/worktrees, Done A): under the agent's last answer, what
-// its branch holds (WorktreeWork.cs) and where the work goes: a pull request (the Git window's own Push and Create
-// pull request), a merge into the branch the repository's folder is on (with Undo), the changes in the Git window, or
-// away with it. It is looked at again when a turn ends; while the agent works the card only says so. The rules are
-// worktreedonerules.js.
+// The done card of an agent in a worktree (research/mockups/worktrees-finish, B): under the agent's last answer, what
+// its branch holds (WorktreeWork.cs) and where the work goes, as a list of ways with one button: merged here into any
+// local branch (with Undo), kept on for another round, a pull request, the branch pushed. It is looked at again when a
+// turn ends; while the agent works the card only says so. The rules are worktreedonerules.js and worktreeroutes.js, the
+// markup worktreedonecard.js, what the buttons do worktreedoneacts.js.
 
 import { PAGE } from './protocol.js';
 import { request, send } from './host.js';
-import { state, runningAgent, isRemote, persist, on, emit, EVENTS } from './store.js';
+import { state, runningAgent, isRemote, on, emit, EVENTS, GROUPS } from './store.js';
+import { updateSettings } from './preferences.js';
 import { isAgentWorking } from './agentline.js';
 import { agentKind } from './agentkinds.js';
 import { escapeHtml, ICONS } from './ui.js';
 import { targetOf } from './dom.js';
-import { showToast } from './toasts.js';
-import { askOn, GIT_TAB } from './gitwindowstate.js';
-import { gitHubOf, askGitHub, whyNoGitHub } from './github.js';
-import { openPush, openPullRequest, canPush } from './gitwrite.js';
-import { openCleanup, removeWorktree } from './worktree.js';
-import { DONE, DO, PROMPT, stateOf, actionsOf, summary, stateWord, warning, labelOf, rowLine } from './worktreedonerules.js';
+import { showMenu, SIDE, CHEVRON_DOWN } from './popups.js';
+import { gitHubOf, askGitHub } from './github.js';
+import { openCleanup } from './worktree.js';
+import { commandFor, withCommand } from './worktreesetuprules.js';
+import { DONE, DO, PROMPT, stateOf, actionsOf, summary, stateWord, warning, labelOf, rowLine, mergedNote, againSummary, behindLine } from './worktreedonerules.js';
+import { ROUTE, KIND_WORD, routesOf, suggestedRoute } from './worktreeroutes.js';
+import { CARD, CARD_DO, PICK, topHtml, askingHtml, allFilesListHtml } from './worktreedonecard.js';
+import { merge, undoMerge, updateBranch, seeChanges, mergeTargets } from './worktreedoneacts.js';
+import { openRequest, REQUEST_RESULT } from './worktreerequest.js';
+import { reviewOf, reviewHtml, reviewAct, startReview, openReviewPick, reviewerOf, pickLabel } from './worktreereview.js';
+import { requestCardHtml, requestAct, unpushedOf } from './worktreerequestcard.js';
+import { REQUEST_STATE } from './worktreerequestrules.js';
+import { setAside } from './worktreeaside.js';
 
 /** @typedef {import('./worktreedonerules.js').Work} Work */
 /** @typedef {import('./worktreedonerules.js').PullRequest} PullRequest */
 
 /**
  * What is known of a terminal's worktree. asked: a look is under way; again: something changed meanwhile, so another
- * follows; acting: a button's work is under way, and the buttons wait; filesOpen: the file list was opened or folded by
- * hand (null: as its length says).
- * @typedef {{ work: Work | null, pr: PullRequest | null, asked: boolean, again: boolean, acting: boolean, filesOpen: boolean | null }} Known
+ * follows; acting: a button's work is under way, and the buttons wait. github: the repository is on GitHub. What the
+ * user set on the card: route, the way picked (null: the suggested one); allFiles, filter, folded: Show all, its
+ * filter and folded folders; into, kind: the merge's target and kind (null: the base, the setting's); resting: Keep
+ * working folded the card into a line. unpushed: the branch's commits its pull request doesn't have yet; poll: the
+ * next look while a request is open (its checks and review change on GitHub).
+ * @typedef {{ work: Work | null, pr: PullRequest | null, asked: boolean, again: boolean, acting: boolean, github: boolean,
+ *   route: string | null, allFiles: boolean, filter: string, folded: Set<string>, into: string | null, kind: string | null, resting: boolean,
+ *   unpushed: number, poll: ReturnType<typeof setTimeout> | null }} Known
  */
 
 /** @type {WeakMap<Tab, Known>} */
@@ -36,17 +49,20 @@ const redraws = new WeakMap();
 /** What types a prompt to a terminal's agent, as its chat box would. @type {WeakMap<Tab, (text: string) => unknown>} */
 const typers = new WeakMap();
 
-/** The card's buttons say what they do in this. */
-const ACTION_ATTR = 'data-done';
-/** The card's first line folds and opens the file list. */
-const FOLD_ATTR = 'data-done-fold';
-/** A longer file list starts folded, so the card's buttons stay in sight. */
-const FILES_SHOWN_OPEN = 10;
+/** The ways that do something on this card yet. */
+const BUILT = new Set(/** @type {string[]} */ ([ROUTE.merge, ROUTE.keep, ROUTE.pullRequest, ROUTE.push, ROUTE.review, ROUTE.aside]));
+/** A folded card's line opens it again. */
+const UNFOLD = 'unfold';
+/** While a pull request is open, the card looks again this often. */
+const REQUEST_REFRESH_MS = 60_000;
 
 /** @param {Tab} tab */
 const knownOf = tab => {
   let k = known.get(tab);
-  if (!k) known.set(tab, k = { work: null, pr: null, asked: false, again: false, acting: false, filesOpen: null });
+  if (!k) {
+    k = { work: null, pr: null, asked: false, again: false, acting: false, github: false, route: null, allFiles: false, filter: '', folded: new Set(), into: null, kind: null, resting: false, unpushed: 0, poll: null };
+    known.set(tab, k);
+  }
   return k;
 };
 
@@ -69,18 +85,22 @@ function changed(tab) {
 }
 
 /**
- * The branch's pull request, when GitHub is there and the branch has commits; null otherwise (only a hint).
+ * The branch's pull request, when GitHub is there and the branch has commits; null otherwise (only a hint). When GitHub
+ * can't be asked for a moment, the request known before stays.
  * @param {NonNullable<Tab['worktree']>} wt
  * @param {Work} work
+ * @param {boolean} github
+ * @param {PullRequest | null} before
  * @returns {Promise<PullRequest | null>}
  */
-async function pullRequestOf(wt, work) {
-  if (!work.commits || !(await gitHubOf(wt.repo)).available) return null;
-  return askGitHub(PAGE.githubPrFor, { root: wt.repo, branch: wt.branch }).catch(() => null);
+async function pullRequestOf(wt, work, github, before) {
+  if (!work.commits || !github) return null;
+  return askGitHub(PAGE.githubPrFor, { root: wt.repo, branch: wt.branch }).catch(() => before);
 }
 
 /**
- * Looks at what a terminal's worktree holds, and draws its card. One look at a time: a second asked meanwhile follows.
+ * Looks at what a terminal's worktree holds against the merge's target, and draws its card. One look at a time: a
+ * second asked meanwhile follows.
  * @param {Tab} tab
  */
 export async function lookAtWork(tab) {
@@ -90,26 +110,33 @@ export async function lookAtWork(tab) {
   if (k.asked) return void (k.again = true);
   k.asked = true;
   try {
-    const answer = await request(PAGE.worktreeWork, { repo: wt.repo, path: wt.path, branch: wt.branch, into: wt.base ?? null });
+    const answer = await request(PAGE.worktreeWork, { repo: wt.repo, path: wt.path, branch: wt.branch, into: k.into ?? wt.merged?.base ?? wt.base ?? null, since: wt.merged?.head ?? null });
     k.work = answer.ok ? answer.work : null;
-    k.pr = k.work ? await pullRequestOf(wt, k.work) : null;
+    k.github = !!k.work && (await gitHubOf(wt.repo)).available;
+    k.pr = k.work ? await pullRequestOf(wt, k.work, k.github, k.pr ?? null) : null;
+    k.unpushed = await unpushedOf(wt, k.pr);
   } finally {
     k.asked = false;
   }
   if (!state.tabs.has(tab.id)) return;
   changed(tab);
+  clearTimeout(k.poll ?? undefined);
+  k.poll = k.pr?.state === REQUEST_STATE.open ? setTimeout(() => state.tabs.has(tab.id) && lookAtWork(tab), REQUEST_REFRESH_MS) : null;
   if (k.again) {
     k.again = false;
     lookAtWork(tab);
   }
 }
 
-// A turn ended: what the branch holds now. While the agent works, the card only says so.
+// A turn ended: what the branch holds now. While the agent works, the card only says so; a card folded by Keep
+// working opens again for what the next turn did.
 on(EVENTS.agent, tab => {
   const t = /** @type {Tab} */ (tab);
   if (!has(t)) return;
-  if (isAgentWorking(t)) redraws.get(t)?.();
-  else lookAtWork(t);
+  if (isAgentWorking(t)) {
+    knownOf(t).resting = false;
+    redraws.get(t)?.();
+  } else lookAtWork(t);
 });
 
 /**
@@ -118,51 +145,84 @@ on(EVENTS.agent, tab => {
  */
 export function doneRowLine(tab) {
   if (!has(tab)) return null;
-  const merged = tab.worktree?.merged;
-  const work = merged ?? known.get(tab)?.work;
-  return work ? rowLine(stateNow(tab), work) : null;
+  const now = stateNow(tab);
+  // The merge's own count only while it is what the card says; new commits since it count for themselves.
+  const work = now === DONE.merged ? tab.worktree?.merged : known.get(tab)?.work;
+  return work ? rowLine(now, work) : null;
 }
 
 /**
- * The changed files, each with its lines added and removed.
- * @param {Work} work
- */
-const filesHtml = work => `<div class="cv-done-files">${work.files.map(f => `<span class="cv-done-file" title="${escapeHtml(f.path)}">${escapeHtml(f.path)}</span>`
-  + `<span class="cv-done-lines">${f.added ? `<span class="cv-done-add">+${f.added}</span>` : ''}${f.removed ? ` <span class="cv-done-del">-${f.removed}</span>` : ''}</span>`).join('')}</div>`;
-
-/**
- * The chevron that folds the file list, or opens it.
- * @param {boolean} open
- */
-const foldHtml = open => `<button class="cv-done-chevron" aria-expanded="${open}" title="${open ? 'Hide files' : 'Show files'}">${open ? ICONS.chevronUp : ICONS.chevronDown}</button>`;
-
-/**
- * The card's first line: the mark, who, what, and how it stands; with a file list, the whole line folds it.
- * @param {string} icon
- * @param {string} who
- * @param {string} job
- * @param {string} says
- * @param {boolean | null} [open] whether the file list is open; null when there is none
- */
-const topHtml = (icon, who, job, says, open = null) => `<div class="cv-done-top"${open === null ? '' : ` ${FOLD_ATTR}`}>${icon}<span class="cv-done-who">${escapeHtml(who)}</span>`
-  + `<span class="cv-done-job">${escapeHtml(job)}</span><span class="cv-done-state">${escapeHtml(says)}</span>${open === null ? '' : foldHtml(open)}</div>`;
-
-/**
- * Whether a terminal's file list is open: as it was opened or folded by hand, else open while short.
- * @param {Known} k
- * @param {Work} work
- */
-const filesOpen = (k, work) => k.filesOpen ?? work.files.length <= FILES_SHOWN_OPEN;
-
-/**
- * Folds or opens a terminal's file list.
+ * The way picked on the card: the user's, else the suggested one.
  * @param {Tab} tab
+ * @param {string[]} routes
  */
-function toggleFiles(tab) {
+function routeOf(tab, routes) {
   const k = knownOf(tab);
-  if (!k.work) return;
-  k.filesOpen = !filesOpen(k, k.work);
-  redraws.get(tab)?.();
+  if (k.route && routes.includes(k.route)) return k.route;
+  const agents = state.settings.agents;
+  const last = commandFor(agents.finishLast, tab.worktree?.repo ?? '') || null;
+  const picked = suggestedRoute({ setting: agents.finishSuggest, last, github: k.github, baseOnOrigin: !!k.work?.baseOnRemote });
+  return routes.includes(picked) ? picked : routes[0] ?? '';
+}
+
+/**
+ * The card when it doesn't ask where the work goes: while the agent works, after a merge, with a pull request.
+ * @param {Tab} tab
+ * @param {string} now
+ */
+function plainHtml(tab, now) {
+  const k = knownOf(tab);
+  if (now === DONE.pr && k.pr) return requestCardHtml({ pr: k.pr, unpushed: k.unpushed, acting: k.acting });
+  const merged = tab.worktree?.merged;
+  const base = merged?.base ?? k.work?.base ?? '';
+  const agent = agentKind(runningAgent(tab) ?? '').short;
+  const work = /** @type {Work} */ (k.work ?? { commits: 0, files: [], uncommitted: 0, conflicts: [], base, baseOnRemote: true });
+  const buttons = actionsOf(now, work).map((action, i) => `<button class="btn small${i === 0 && action !== DO.undo && action !== DO.openPr ? ' primary' : ''}" ${CARD.action}="${action}"${k.acting ? ' disabled' : ''}>${escapeHtml(labelOf(action, { state: now, base, agent, commits: work.commits }))}</button>`).join('');
+  return `<div class="cv-done ${now}">${plainTopHtml(tab, now, work)}${plainNoteHtml(tab, now, work)}${buttons ? `<div class="cv-done-acts">${buttons}</div>` : ''}</div>`;
+}
+
+/**
+ * The plain card's first line: the merge, the pull request, or the branch.
+ * @param {Tab} tab
+ * @param {string} now
+ * @param {Work} work
+ */
+function plainTopHtml(tab, now, work) {
+  const k = knownOf(tab);
+  const merged = tab.worktree?.merged;
+  const branch = tab.worktree?.branch ?? '';
+  if (now === DONE.merged && merged) return topHtml(ICONS.tick, `Merged into ${merged.base}`, `${merged.commits} commit${merged.commits === 1 ? '' : 's'}`, stateWord(now));
+  if (now === DONE.again && merged) return topHtml(ICONS.git, branch, againSummary(work, merged.base), stateWord(now));
+  if (now === DONE.pr && k.pr) return topHtml(ICONS.git, `Pull request #${k.pr.number}`, branch, stateWord(now, k.pr));
+  return topHtml(ICONS.git, branch, k.work ? summary(k.work) : '', stateWord(now));
+}
+
+/**
+ * The line under it: the merge isn't pushed, what was merged before, or where a pull request leaves the worktree.
+ * @param {Tab} tab
+ * @param {string} now
+ * @param {Work} work
+ */
+function plainNoteHtml(tab, now, work) {
+  const merged = tab.worktree?.merged;
+  const note = now === DONE.merged && knownOf(tab).work ? mergedNote(work)
+    : now === DONE.again && merged ? `${merged.commits} commit${merged.commits === 1 ? '' : 's'} merged earlier`
+      : now === DONE.pr ? 'The worktree stays until the request is merged or closed.' : '';
+  return note ? `<div class="cv-done-note">${escapeHtml(note)}</div>` : '';
+}
+
+/**
+ * The card folded by Keep working: one line, which opens it again.
+ * @param {Tab} tab
+ * @param {string} now
+ * @param {Work | null} work
+ */
+function restingHtml(tab, now, work) {
+  const merged = tab.worktree?.merged;
+  const commits = work?.commits ?? 0;
+  const what = now === DONE.merged && merged ? `merged into ${merged.base}` : `${commits} commit${commits === 1 ? '' : 's'}, not merged`;
+  return `<div class="cv-done resting"><button class="cv-done-line" ${CARD.action}="${UNFOLD}">${topHtml(ICONS.git, tab.worktree?.branch ?? '', what, 'Options')}`
+    + `${CHEVRON_DOWN}</button></div>`;
 }
 
 /**
@@ -173,87 +233,65 @@ export function doneHtml(tab) {
   if (!has(tab)) return '';
   const k = knownOf(tab);
   const now = stateNow(tab);
-  const merged = tab.worktree?.merged;
-  if (now === DONE.none || (!k.work && !merged)) return '';
-  const base = merged?.base ?? k.work?.base ?? '';
-  const agent = agentKind(runningAgent(tab) ?? '').short;
-  const work = /** @type {Work} */ (k.work ?? { commits: 0, files: [], uncommitted: 0, conflicts: [], base });
-  const showsFiles = now !== DONE.merged && now !== DONE.pr && work.files.length > 0;
-  const open = showsFiles ? filesOpen(k, work) : null;
-  const top = now === DONE.merged && merged ? topHtml(ICONS.tick, `Merged into ${merged.base}`, `${merged.commits} commit${merged.commits === 1 ? '' : 's'}`, stateWord(now))
-    : now === DONE.pr && k.pr ? topHtml(ICONS.git, `Pull request #${k.pr.number}`, tab.worktree?.branch ?? '', stateWord(now, k.pr))
-      : topHtml(ICONS.git, tab.worktree?.branch ?? '', k.work ? summary(k.work) : '', stateWord(now), open);
-  const warn = warning(now, work);
-  const buttons = actionsOf(now, work).map((action, i) => `<button class="btn small${i === 0 && action !== DO.undo && action !== DO.openPr ? ' primary' : ''}" ${ACTION_ATTR}="${action}"${k.acting ? ' disabled' : ''}>${escapeHtml(labelOf(action, { state: now, base, agent }))}</button>`).join('');
-  return `<div class="cv-done ${now}">${top}${open ? filesHtml(work) : ''}${warn ? `<div class="cv-done-warn">${escapeHtml(warn)}</div>` : ''}`
-    + `${now === DONE.pr ? '<div class="cv-done-note">The worktree stays until the request is merged or closed.</div>' : ''}${buttons ? `<div class="cv-done-acts">${buttons}</div>` : ''}</div>`;
+  if (now === DONE.none) return '';
+  if (reviewOf(tab)) return reviewHtml(tab);
+  if (!k.work && !tab.worktree?.merged) return '';
+  const work = /** @type {Work} */ (k.work);
+  if (k.resting) return restingHtml(tab, now, work);
+  const routes = work ? routesOf(now, work).filter(r => BUILT.has(r)) : [];
+  if (!routes.length) return plainHtml(tab, now);
+  return askingHtml({
+    state: now, work, branch: tab.worktree?.branch ?? '', agent: agentKind(runningAgent(tab) ?? '').short, acting: k.acting, warn: warning(now, work),
+    behind: now === DONE.conflicts ? '' : behindLine(work),
+    routes, route: routeOf(tab, routes), allFiles: k.allFiles, filter: k.filter, folded: k.folded, into: k.into ?? work.base, kind: k.kind ?? state.settings.agents.mergeKind,
+    reviewer: pickLabel(reviewerOf(tab)),
+  });
 }
 
 /**
- * A pull request for the branch, with the Git window's own dialogs: Push first when there is something to push (it
- * asks, and Create pull request follows), else Create pull request.
+ * Remembers the way picked in the repository, for the next card (Settings › Agents › When an agent is done, suggest).
  * @param {NonNullable<Tab['worktree']>} wt
- * @param {Document} doc
+ * @param {string} route
  */
-async function pullRequest(wt, doc) {
-  const github = await gitHubOf(wt.repo);
-  if (!github.available) return void showToast({ text: whyNoGitHub(github) }, doc);
-  /** @type {import('./gitsafety.js').Ask} */
-  const ask = (type, payload) => askOn(null, type, payload);
-  const repo = await ask(PAGE.gitviewStatus, { folder: wt.path });
-  /** @type {import('./gitwrite.js').WriteContext} */
-  const ctx = { repo, ask, refresh: async () => {}, showGitError: async text => { showToast({ text }, doc); }, github };
-  await (canPush(repo) ? openPush(ctx) : openPullRequest(ctx));
+function rememberRoute(wt, route) {
+  const agents = state.settings.agents;
+  if (commandFor(agents.finishLast, wt.repo) !== route) updateSettings(GROUPS.agents, { finishLast: withCommand(agents.finishLast, wt.repo, route) });
 }
 
 /**
- * Merges the branch into the one the repository's folder is on; the card then says so, with Undo.
+ * Does the picked way.
  * @param {Tab} tab
  * @param {NonNullable<Tab['worktree']>} wt
  * @param {Document} doc
  */
-async function merge(tab, wt, doc) {
-  // Into the branch the button named: the folder may be on another by now, and the host refuses then.
-  const merged = await request(PAGE.worktreeMerge, { repo: wt.repo, branch: wt.branch, into: knownOf(tab).work?.base });
-  if (!merged.ok) return void showToast({ text: merged.message }, doc);
-  wt.merged = { commit: merged.commit, base: merged.base, commits: merged.commits };
-  persist();
-  emit(EVENTS.gitChanged);
-  if (state.settings.agents.mergeRemovesWorktree) await removeMerged(wt, merged.base, doc);
+async function go(tab, wt, doc) {
+  const k = knownOf(tab);
+  const now = stateNow(tab);
+  const routes = k.work ? routesOf(now, k.work) : [];
+  const route = routeOf(tab, routes);
+  rememberRoute(wt, route);
+  if (route === ROUTE.merge && now === DONE.conflicts) await typers.get(tab)?.(PROMPT.update(k.work?.base ?? ''));
+  else if (route === ROUTE.merge) await merge(tab, wt, { into: k.into ?? k.work?.base ?? '', kind: k.kind ?? state.settings.agents.mergeKind }, doc);
+  else if (route === ROUTE.keep) k.resting = true;
+  else if (route === ROUTE.pullRequest || route === ROUTE.push) await startRequest(tab, wt, doc, route === ROUTE.push);
+  else if (route === ROUTE.aside) setAside(tab, k.work);
+  else if (route === ROUTE.review && k.work) startReview(tab, wt, k.into ?? k.work.base, () => redraws.get(tab)?.());
 }
 
 /**
- * Settings remove a merged worktree (and its branch): its terminals close, and a note says what went.
- * @param {NonNullable<Tab['worktree']>} wt
- * @param {string} base
- * @param {Document} doc
- */
-async function removeMerged(wt, base, doc) {
-  const gone = await removeWorktree(wt, { deleteBranch: state.settings.agents.mergeDeletesBranch, force: false });
-  showToast({ text: gone.ok ? `Merged into ${base}. The worktree is removed.` : `Merged into ${base}. The worktree couldn’t be removed: ${gone.message}` }, doc);
-}
-
-/**
- * Takes the card's merge out again.
+ * The pull request or push dialog; a merge here when it was picked there instead.
+ * @param {Tab} tab
  * @param {NonNullable<Tab['worktree']>} wt
  * @param {Document} doc
+ * @param {boolean} pushOnly
  */
-async function undoMerge(wt, doc) {
-  const undone = await request(PAGE.worktreeUndoMerge, { repo: wt.repo, commit: wt.merged?.commit, into: wt.merged?.base });
-  if (!undone.ok) return void showToast({ text: undone.message }, doc);
-  wt.merged = null;
-  persist();
-  emit(EVENTS.gitChanged);
-}
-
-/**
- * The changes in the Git window, on the worktree: everything on the branch, or what isn't committed when that is all.
- * @param {NonNullable<Tab['worktree']>} wt
- * @param {Work | null} work
- */
-function seeChanges(wt, work) {
-  if (work?.commits) emit(EVENTS.openGit, { folder: wt.path, show: GIT_TAB.history, commit: { hash: work.head, since: work.from, title: `On ${wt.branch}` } });
-  else emit(EVENTS.openGit, { folder: wt.path, show: GIT_TAB.changes });
+async function startRequest(tab, wt, doc, pushOnly) {
+  const k = knownOf(tab);
+  if (!k.work) return;
+  const ended = await openRequest(tab, wt, k.work, doc, { pushOnly });
+  if (ended !== REQUEST_RESULT.mergeHere) return;
+  k.route = ROUTE.merge;
+  await merge(tab, wt, { into: k.work.base, kind: k.kind ?? state.settings.agents.mergeKind }, doc);
 }
 
 /**
@@ -264,19 +302,17 @@ function seeChanges(wt, work) {
 async function act(tab, action) {
   const wt = tab.worktree;
   const k = knownOf(tab);
-  if (!wt || k.acting) return;
+  if (!wt || k.acting || reviewAct(tab, action, text => typers.get(tab)?.(text))) return;
   const doc = tab.view?.el.ownerDocument ?? document;
+  if (action === CARD_DO.allFiles || action === CARD_DO.fewerFiles || action === UNFOLD) {
+    if (action === UNFOLD) k.resting = false;
+    else k.allFiles = action === CARD_DO.allFiles;
+    return void redraws.get(tab)?.();
+  }
   k.acting = true;
   redraws.get(tab)?.();
   try {
-    if (action === DO.see) seeChanges(wt, k.work);
-    else if (action === DO.openPr && k.pr) send(PAGE.openUrl, { url: k.pr.url });
-    else if (action === DO.commit) await typers.get(tab)?.(PROMPT.commit);
-    else if (action === DO.update) await typers.get(tab)?.(PROMPT.update(k.work?.base ?? ''));
-    else if (action === DO.pr) await pullRequest(wt, doc);
-    else if (action === DO.merge) await merge(tab, wt, doc);
-    else if (action === DO.undo) await undoMerge(wt, doc);
-    else if (action === DO.discard || action === DO.cleanup) await openCleanup(tab);
+    if (!(await requestAct(tab, action, { pr: k.pr, work: k.work, doc }))) await cardAct(tab, wt, action, doc);
   } finally {
     k.acting = false;
   }
@@ -287,7 +323,62 @@ async function act(tab, action) {
 }
 
 /**
- * Wires the card's buttons in a terminal's chat, and looks at its worktree.
+ * Does what one of the card's own buttons says (the request card's are js/worktreerequestcard.js's).
+ * @param {Tab} tab
+ * @param {NonNullable<Tab['worktree']>} wt
+ * @param {string} action
+ * @param {Document} doc
+ */
+async function cardAct(tab, wt, action, doc) {
+  const k = knownOf(tab);
+  if (action === CARD_DO.go) await go(tab, wt, doc);
+  else if (action === DO.see) seeChanges(wt, k.work);
+  else if (action === DO.openPr && k.pr) send(PAGE.openUrl, { url: k.pr.url });
+  else if (action === DO.commit) await typers.get(tab)?.(PROMPT.commit);
+  else if (action === DO.update) await typers.get(tab)?.(PROMPT.update(k.work?.base ?? ''));
+  else if (action === DO.pr) await startRequest(tab, wt, doc, false);
+  else if (action === DO.undo) await undoMerge(wt, doc);
+  else if (action === DO.keep) k.resting = true;
+  else if (action === DO.mergeNew && wt.merged) await merge(tab, wt, { into: wt.merged.base, kind: state.settings.agents.mergeKind }, doc);
+  else if (action === DO.updateBranch && k.work && !(await updateBranch(wt, k.work.base, doc))) await typers.get(tab)?.(PROMPT.update(k.work.base));
+  else if (action === DO.discard || action === DO.cleanup) await openCleanup(tab);
+}
+
+/**
+ * Opens the menu of a field on the card: the merge's target branch, or its kind.
+ * @param {Tab} tab
+ * @param {string} pick
+ * @param {HTMLElement} field
+ */
+async function openPick(tab, pick, field) {
+  const wt = tab.worktree;
+  const k = knownOf(tab);
+  if (!wt || !k.work || openReviewPick(tab, pick, field, () => redraws.get(tab)?.())) return;
+  const n = k.work.commits;
+  const commits = `${n} commit${n === 1 ? '' : 's'}`;
+  /** @type {Record<string, string>} */
+  const hints = { merge: `The ${commits} as they are, plus a merge commit`, squash: 'One commit named after the task', rebase: `The ${commits} on top, no merge commit` };
+  const kind = k.kind ?? state.settings.agents.mergeKind;
+  const into = k.into ?? k.work.base;
+  const items = pick === PICK.kind
+    ? Object.keys(KIND_WORD).map(value => ({ label: KIND_WORD[value], hint: escapeHtml(hints[value]), picked: value === kind, action: () => { k.kind = value; redraws.get(tab)?.(); } }))
+    : (await mergeTargets(wt)).map(name => ({ label: name, picked: name === into, action: () => { k.into = name; lookAtWork(tab); } }));
+  if (field.isConnected) showMenu(items, field, { side: SIDE.below });
+}
+
+/**
+ * Draws Show all's list again, as its filter or a folder changed: only the list, so the filter keeps the keyboard.
+ * @param {Tab} tab
+ * @param {HTMLElement} el
+ */
+function listChanged(tab, el) {
+  const k = knownOf(tab);
+  const list = el.querySelector(`.${CARD.list}`);
+  if (list && k.work) list.innerHTML = allFilesListHtml(k.work.files, k.filter, k.folded);
+}
+
+/**
+ * Wires the card's controls in a terminal's chat, and looks at its worktree.
  * @param {Tab} tab
  * @param {HTMLElement} el the chat
  * @param {() => void} draw draws the chat again
@@ -297,9 +388,29 @@ export function wireDone(tab, el, draw, type) {
   redraws.set(tab, draw);
   typers.set(tab, type);
   el.addEventListener('click', e => {
-    const action = /** @type {HTMLElement | null} */ (targetOf(e).closest(`[${ACTION_ATTR}]`))?.getAttribute(ACTION_ATTR);
+    const target = targetOf(e);
+    const pick = /** @type {HTMLElement | null} */ (target.closest(`[${CARD.pick}]`));
+    if (pick) return void openPick(tab, pick.getAttribute(CARD.pick) ?? '', pick);
+    const folder = target.closest(`[${CARD.folder}]`)?.getAttribute(CARD.folder);
+    if (folder !== undefined && folder !== null) {
+      const folded = knownOf(tab).folded;
+      if (!folded.delete(folder)) folded.add(folder);
+      return void listChanged(tab, el);
+    }
+    const action = target.closest(`[${CARD.action}]`)?.getAttribute(CARD.action);
     if (action) act(tab, action);
-    else if (targetOf(e).closest(`[${FOLD_ATTR}]`)) toggleFiles(tab);
+  });
+  el.addEventListener('change', e => {
+    const route = /** @type {HTMLElement} */ (e.target).getAttribute?.(CARD.route);
+    if (!route) return;
+    knownOf(tab).route = route;
+    draw();
+  });
+  el.addEventListener('input', e => {
+    const input = /** @type {HTMLInputElement} */ (e.target);
+    if (!input.hasAttribute?.(CARD.filter)) return;
+    knownOf(tab).filter = input.value;
+    listChanged(tab, el);
   });
   lookAtWork(tab);
 }

@@ -56,7 +56,7 @@ const readsToo = folder => ['--add-dir', folder];
  * @param {string} [shell] a profile's icon
  * @param {boolean} [typed] it's typed at a prompt
  */
-function promptFor(prompt, shell, typed) {
+export function promptFor(prompt, shell, typed) {
   const text = prompt.trim();
   const oneLine = shell === PROFILE_ICON.cmd || typed ? text.replace(/\s*\r?\n\s*/g, ' ') : text;
   return shell === PROFILE_ICON.powerShell ? oneLine.replaceAll('"', "'") : oneLine;

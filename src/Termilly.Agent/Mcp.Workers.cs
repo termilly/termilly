@@ -39,7 +39,7 @@ internal static partial class Mcp
                 "When the worker reports, asks you something or stops, Termilly types that to you as a prompt, so don't wait for it, poll it or read its terminal meanwhile. " +
                 "It knows nothing of your conversation: put all it needs in the prompt. Its permission prompts go to the user. At most 4 at a time; a worker can't start workers. " +
                 "Two workers changing files in the same folder get in each other's way: give each its own worktree (where = worktree) unless it only reads.",
-                Properties((ApiFields.Agent, Types.String, "Which agent: claude or codex"), (ApiFields.Name, Types.String, "Its job in a few words, as the user reads it: Review the change"),
+                Properties((ApiFields.Agent, Types.String, $"Which agent: {AgentDefinitions.IdList}"), (ApiFields.Name, Types.String, "Its job in a few words, as the user reads it: Review the change"),
                     (ApiFields.Prompt, Types.String, "What it must do, with everything it needs to know"),
                     (ApiFields.Where, Types.String, "here (default): your folder. worktree: a git worktree of its own on a new branch, which the result names")),
                 [ApiFields.Agent, ApiFields.Name, ApiFields.Prompt]);

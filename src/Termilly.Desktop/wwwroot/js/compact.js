@@ -552,6 +552,26 @@ function passKey(tab, data) {
 }
 
 /**
+ * Buttons drawn in the feed are handled here: a terminal in a window of its own has that window's elements.
+ * @param {Tab} tab
+ * @param {HTMLElement} el the view
+ */
+function wireFeedClicks(tab, el) {
+  el.addEventListener('click', e => {
+    const target = /** @type {Element} */ (e.target);
+    if (clickLink(tab, e) || copyReply(tab, target) || copyTable(target, REPLY_SOURCE)) return;
+    pressLink(tab, target);
+    toggle(tab, target);
+    const choice = /** @type {HTMLElement | null} */ (target.closest?.(CHOICE));
+    const card = /** @type {HTMLElement | null} */ (target.closest?.(CARD));
+    if (choice) pick(tab, choice.dataset.choice ?? '', card?.dataset.menu ?? '');
+    if (target.closest?.(PREVIEW)) preview(tab, card?.dataset.menu ?? '');
+    if (target.closest?.(ALLOW_ALL)) emit(EVENTS.allowAll, tab);
+    for (const [button, allow] of PERMISSION_ANSWERS) if (target.closest?.(button)) emit(EVENTS.answerPermission, { tab, allow, doc: el.ownerDocument });
+  });
+}
+
+/**
  * Builds the view in the pane's body, over the terminal.
  * @param {Tab} tab
  */
@@ -574,19 +594,7 @@ function build(tab) {
     fitInput(input, find(el, FEED));
   });
   find(el, SEND_BUTTON).addEventListener('click', () => (stopsShown(el) ? passKey(tab, ESCAPE) : sendNow()));
-  // Buttons drawn in the feed are handled here: a terminal in a window of its own has that window's elements.
-  el.addEventListener('click', e => {
-    const target = /** @type {Element} */ (e.target);
-    if (clickLink(tab, e) || copyReply(tab, target) || copyTable(target, REPLY_SOURCE)) return;
-    pressLink(tab, target);
-    toggle(tab, target);
-    const choice = /** @type {HTMLElement | null} */ (target.closest?.(CHOICE));
-    const card = /** @type {HTMLElement | null} */ (target.closest?.(CARD));
-    if (choice) pick(tab, choice.dataset.choice ?? '', card?.dataset.menu ?? '');
-    if (target.closest?.(PREVIEW)) preview(tab, card?.dataset.menu ?? '');
-    if (target.closest?.(ALLOW_ALL)) emit(EVENTS.allowAll, tab);
-    for (const [button, allow] of PERMISSION_ANSWERS) if (target.closest?.(button)) emit(EVENTS.answerPermission, { tab, allow, doc: el.ownerDocument });
-  });
+  wireFeedClicks(tab, el);
   wireTools(tab, el);
   wireMode(tab, el, data => passKey(tab, data));
   wireWorksIn(tab, el, () => showWorksIn(tab, el, hasPrompt(tab)));

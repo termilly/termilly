@@ -74,6 +74,16 @@ public sealed class AllowEverythingTests
         Assert.Equal(HookReplies.Ok, await Send(heard.Hooks, Flagged, HookEvents.PermissionRequest, agentId: AgentKinds.Codex));
     }
 
+    /// <summary>Copilot's hooks ask as Claude Code's do: a flagged terminal's Copilot is allowed the same way.</summary>
+    [Fact]
+    public async Task Copilots_permission_request_is_answered_allow_too()
+    {
+        var heard = Listening();
+        using var _ = heard.Hooks;
+
+        Assert.Equal(HookReplies.Allow, await Send(heard.Hooks, Flagged, HookEvents.PermissionRequest, agentId: AgentKinds.Copilot));
+    }
+
     [Fact]
     public async Task A_terminal_the_window_does_not_know_is_not_allowed()
     {
@@ -116,7 +126,18 @@ public sealed class AllowEverythingTests
         Assert.Equal("allow", decision["decision"]!["behavior"]!.GetValue<string>());
     }
 
+    /// <summary>Copilot reads its own answer: a behavior, without Claude Code's wrapping (tried on Copilot 1.0.125).</summary>
+    [Fact]
+    public void The_hook_prints_copilots_allow_decision_on_an_allow_reply()
+    {
+        var printed = HookDecision.For(AgentKinds.Copilot, HookEvents.PermissionRequest, HookReplies.Allow);
+
+        Assert.Equal("allow", JsonNode.Parse(printed!)!["behavior"]!.GetValue<string>());
+    }
+
     [Theory]
+    [InlineData(AgentKinds.Copilot, HookEvents.PermissionRequest, HookReplies.Ok)]
+    [InlineData(AgentKinds.OpenCode, HookEvents.PermissionRequest, HookReplies.Allow)]
     [InlineData(AgentKinds.Claude, HookEvents.PermissionRequest, HookReplies.Ok)]
     [InlineData(AgentKinds.Claude, HookEvents.PermissionRequest, HookReplies.Unknown)]
     [InlineData(AgentKinds.Claude, HookEvents.PermissionRequest, null)]

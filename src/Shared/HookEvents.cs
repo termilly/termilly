@@ -47,6 +47,16 @@ internal static class HookEvents
         (SessionStart, false), (UserPromptSubmit, false), (PreToolUse, true), (PostToolUse, true), (PermissionRequest, true),
         (PreCompact, false), (Stop, false), (Interrupt, false), (SessionEnd, false),
     ];
+
+    /// <summary>
+    /// The GitHub Copilot events, with whether each is about a tool. Copilot takes Claude Code's names and gives their
+    /// payloads Claude Code's fields, all but PermissionRequest's (CopilotEvents reads that one).
+    /// </summary>
+    public static readonly IReadOnlyList<(string Event, bool Tools)> Copilot =
+    [
+        (SessionStart, false), (UserPromptSubmit, false), (PreToolUse, true), (PostToolUse, true), (PermissionRequest, true),
+        (PreCompact, false), (Stop, false), (SessionEnd, false),
+    ];
 }
 
 /// <summary>The words of the helper's command line that Claude Code's settings run: termilly-hook hook 1 PreToolUse.</summary>

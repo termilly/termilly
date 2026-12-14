@@ -18,6 +18,19 @@ internal static class AgentKinds
 }
 
 /// <summary>
+/// What Termilly puts in an agent's terminal for what its command can't say: OpenCode takes no model or read-only on
+/// its command, so the shim puts them in its config (Termilly.Agent/Agents/OpenCodeAgent.cs).
+/// </summary>
+internal static class AgentStartVariables
+{
+    /// <summary>The model it starts with.</summary>
+    public const string Model = "TERMILLY_AGENT_MODEL";
+    /// <summary>Set to <see cref="On"/> when it may only read: a team's Reviewer.</summary>
+    public const string ReadOnly = "TERMILLY_AGENT_READ_ONLY";
+    public const string On = "1";
+}
+
+/// <summary>
 /// Finds an agent's real program on PATH (claude, codex), skipping Termilly's own shims: the shim itself starts it, and
 /// the new-terminal list shows an agent only when it's installed.
 /// </summary>

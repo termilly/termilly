@@ -10,6 +10,7 @@ const { state, tabTitle, nameToKeep, saveNow } = await import(`${js}/store.js`);
 const { shortName, firstWords, taskNameReport, taskNameItems } = await import(`${js}/taskname.js`);
 const { PAGE, HOST } = await import(`${js}/protocol.js`);
 const { receiveFromHost } = await import(`${js}/host.js`);
+const { programReported } = await import(`${js}/agentstatus.js`);
 const { AGENT_KIND, HOOK_EVENT } = await import(`${js}/constants.js`);
 
 const PROMPT = 'Please fix the login page so it remembers the user';
@@ -269,4 +270,37 @@ test('the task name is kept across restarts', () => {
   saveNow();
   const saved = sentToHost.filter(m => m.type === PAGE.stateSave).at(-1).state.tabs.find((/** @type {any} */ t) => t.id === tab.id);
   assert.deepEqual(saved.taskNames, [{ session: 's1', name: 'Fix the login' }]);
+});
+
+/** OpenCode's report of its busy session, with the title it gave it. @param {string} title */
+const openCodeSession = title => `state=working:id=ses_d8c223418ffeXFomkfifdldteP:app=opencode:title=${Buffer.from(title).toString('base64')}`;
+
+test('OpenCode names its sessions itself: its title is the terminal\'s name, with nothing asked', () => {
+  const tab = agentTab(AGENT_KIND.openCode, { agent: null, shellMarks: true });
+  programReported(tab, 'state=working:app=opencode');
+  programReported(tab, openCodeSession('New session - 2026-12-14T09:30:00.000Z'));
+  assert.equal(tabTitle(tab), 'OpenCode', 'not named yet');
+  programReported(tab, openCodeSession('Fix the login page redirect after sign in'));
+  assert.equal(tabTitle(tab), 'Fix the login page redirect');
+  assert.equal(asked(tab).length, 0);
+});
+
+test('OpenCode\'s title names nothing with naming off, or in a terminal the user named', () => {
+  state.settings.agents.nameByTask = false;
+  const off = agentTab(AGENT_KIND.openCode, { agent: null, shellMarks: true });
+  programReported(off, 'state=working:app=opencode');
+  programReported(off, openCodeSession('Fix the login page'));
+  assert.equal(tabTitle(off), 'OpenCode');
+  state.settings.agents.nameByTask = true;
+  const mine = agentTab(AGENT_KIND.openCode, { agent: null, shellMarks: true, name: 'Mine' });
+  programReported(mine, 'state=working:app=opencode');
+  programReported(mine, openCodeSession('Fix the login page'));
+  assert.equal(tabTitle(mine), 'Mine');
+});
+
+test('Copilot is named as Claude Code is: its prompt hook reports, its agent is asked', () => {
+  const tab = agentTab(AGENT_KIND.copilot);
+  prompted(tab);
+  assert.equal(tabTitle(tab), 'Fix the login');
+  assert.equal(asked(tab).at(-1)?.agent, 'copilot');
 });

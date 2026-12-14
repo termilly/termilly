@@ -10,7 +10,7 @@ const ask = (over = {}) => ({ agent: 'codex', job: 'Review the change', prompt: 
 test('a worker starts only with a known agent, a job, a prompt and a known place', () => {
   assert.equal(refusal(ask()), null);
   assert.equal(refusal(ask({ where: WHERE.worktree })), null);
-  assert.match(refusal(ask({ agent: 'gemini' })), /claude or codex/);
+  assert.match(refusal(ask({ agent: 'gemini' })), /agent is claude, codex, copilot or opencode\./);
   assert.match(refusal(ask({ installed: ['claude'] })), /isn’t installed/);
   assert.match(refusal(ask({ job: ' ' })), /name/);
   assert.match(refusal(ask({ prompt: '' })), /prompt/);

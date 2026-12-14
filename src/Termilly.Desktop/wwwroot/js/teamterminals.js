@@ -10,7 +10,7 @@ import { newTab, closeTab, moveTab, lendLayer, rehomeTab } from './panes.js';
 import { commandLine } from './quoting.js';
 import { typeToAgent } from './agenttyping.js';
 import { PROFILE_ICON, PROFILE_SOURCE, TEAM_ACTION } from './constants.js';
-import { agentWords } from './teamagentwords.js';
+import { agentWords, agentVariables } from './teamagentwords.js';
 import { teamAction, TEAM_ID } from './teamstate.js';
 import { showToast, TOAST } from './toasts.js';
 
@@ -55,7 +55,7 @@ onHost(HOST.teamOpen, m => {
   const profile = localProfile();
   if (!profile) return showToast({ text: `${m.name} can't start: there's no shell on this computer to start it in`, state: TOAST.failed });
   const shell = profile?.shellIcon ?? profile?.icon ?? PROFILE_ICON.powerShell;
-  const tab = newTab({ wsId: ws.id, profile: profile?.id, cwd: m.folder, name: m.name, command: commandLine(agentWords(m), shell), env: { [TEAM_ENV]: m.run }, team: { run: m.run, member: m.member } });
+  const tab = newTab({ wsId: ws.id, profile: profile?.id, cwd: m.folder, name: m.name, command: commandLine(agentWords(m), shell), env: { ...agentVariables(m), [TEAM_ENV]: m.run }, team: { run: m.run, member: m.member } });
   send(PAGE.teamMemberOpened, { run: m.run, member: m.member, pane: tab.id, launch: m.launch });
   emit(EVENTS.teams);
 });

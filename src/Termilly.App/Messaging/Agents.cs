@@ -77,6 +77,22 @@ internal static partial class FromPage
     }
 
     /// <summary>
+    /// An agent that reports without hooks (OpenCode) changed state in a terminal (AgentStates), in its session when
+    /// known: heard as a hook's event is, for a team member's turns and its token use. Replaced: its own /new moved it on
+    /// from the session it was in.
+    /// </summary>
+    internal sealed record AgentReported(string Id, string Agent, string? Session, string State, bool Replaced) : IPageMessage
+    {
+        public static string Type => "agent:reported";
+    }
+
+    /// <summary>The status bar's model picker wants the models GitHub Copilot's account may use.</summary>
+    internal sealed record CopilotModelsAsk : IPageMessage
+    {
+        public static string Type => "copilot:models";
+    }
+
+    /// <summary>
     /// "Allow everything" turned on or off for a terminal: its agent runs every command without asking (IAllowEverything).
     /// The page sends it again for a terminal it restores with it on.
     /// </summary>
@@ -187,6 +203,12 @@ internal static partial class ToPage
     internal sealed record CodexModelList(IReadOnlyList<CodexModel> Models, string? Default, string? Effort) : IHostMessage
     {
         public static string Type => "codex:models";
+    }
+
+    /// <summary>The models GitHub Copilot's account may use, as its newest session said (CopilotUsage.cs); none when none has.</summary>
+    internal sealed record CopilotModelList(IReadOnlyList<string> Models) : IHostMessage
+    {
+        public static string Type => "copilot:models";
     }
 
     /// <summary>

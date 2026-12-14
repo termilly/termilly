@@ -90,7 +90,7 @@ internal static class NewInstallDefaults
         Working = SettingValues.AgentWorking.Dot,
         Line = SettingValues.AgentLine.Off,
         CostDisplay = SettingValues.CostDisplay.Off,
-        MergeRemovesWorktree = true,
+        AfterMerge = SettingValues.AfterMerge.RemoveBranch,
         AskView = SettingValues.AskView.Steps,
         Font = AgentFont,
     };

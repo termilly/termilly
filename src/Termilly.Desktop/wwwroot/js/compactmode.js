@@ -8,7 +8,7 @@ import { find } from './dom.js';
 import { showMenu, SIDE } from './popups.js';
 import { showToast } from './toasts.js';
 import { runningAgent } from './store.js';
-import { AGENT_KIND } from './constants.js';
+import { agentKind } from './agentkinds.js';
 import { screenRows } from './compactdrawer.js';
 import { INPUT, MODE_BUTTON } from './compactcomposer.js';
 import { BACK_TAB, MODES, modeOnScreen, reachMode } from './compactmoderules.js';
@@ -30,7 +30,8 @@ const modeOf = tab => modeOnScreen(screenRows(/** @type {TabView} */ (tab.view).
  */
 export function showMode(tab, el) {
   const button = find(el, MODE_BUTTON);
-  button.hidden = runningAgent(tab) !== AGENT_KIND.claude || !!tab.exited;
+  const agent = runningAgent(tab);
+  button.hidden = !agent || !agentKind(agent).permissionModes || !!tab.exited;
   if (button.hidden) return;
   const id = modeOf(tab);
   const mode = MODES.find(m => m.id === id) ?? MODES[0];

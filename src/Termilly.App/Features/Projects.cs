@@ -234,7 +234,7 @@ internal sealed class GitHandler(
 }
 
 /// <summary>"New agent in worktree" (Worktrees.cs, js/worktree.js): creating, checking and removing an agent's worktree.</summary>
-internal sealed class WorktreeHandler(PageChannel page, Worktrees worktrees, WorktreeSetup setup, WorktreeWork work) : IMessageHandler
+internal sealed class WorktreeHandler(PageChannel page, Worktrees worktrees, WorktreeSetup setup, WorktreeWork work, WorktreeMerger merger, WorktreePublisher publisher) : IMessageHandler
 {
     public void Register(MessageRouter router)
     {
@@ -251,26 +251,49 @@ internal sealed class WorktreeHandler(PageChannel page, Worktrees worktrees, Wor
             page.Post(new ToPage.WorktreeState(m.RequestId, worktrees.Status(m.Repo ?? "", m.Path ?? "", m.Branch ?? "", m.Into)))));
         router.On<FromPage.WorktreeRemove>(m => Answer(m.RequestId, () =>
         {
-            worktrees.Remove(m.Repo ?? "", m.Path ?? "", m.Branch ?? "", m.DeleteBranch, m.Force);
+            worktrees.Remove(m.Repo ?? "", m.Path ?? "", m.Branch ?? "", m.DeleteBranch, m.Force, m.BranchMerged);
             page.Post(new ToPage.WorktreeDone(m.RequestId));
         }));
         router.On<FromPage.WorktreeWork>(m => Answer(m.RequestId, () =>
-            page.Post(new ToPage.WorktreeWorkInfo(m.RequestId, work.Info(m.Repo ?? "", m.Path ?? "", m.Branch ?? "", m.Into)))));
+            page.Post(new ToPage.WorktreeWorkInfo(m.RequestId, work.Info(m.Repo ?? "", m.Path ?? "", m.Branch ?? "", m.Into, m.Since)))));
         router.On<FromPage.WorktreeMerge>(m => Answer(m.RequestId, () =>
         {
-            var merged = work.Merge(m.Repo ?? "", m.Branch ?? "", m.Into ?? "");
-            page.Post(new ToPage.WorktreeMerged(m.RequestId, merged.Commit, merged.Base, merged.Commits));
+            var merged = merger.Merge(m.Repo ?? "", m.Path ?? "", m.Branch ?? "", m.Into ?? "", m.Kind ?? SettingValues.MergeKind.Default, m.Message);
+            page.Post(new ToPage.WorktreeMerged(m.RequestId, merged.Commit, merged.Base, merged.Commits, merged.Before, merged.Place, merged.Head));
         }));
-        router.On<FromPage.WorktreeUndoMerge>(m => Answer(m.RequestId, () =>
-        {
-            work.UndoMerge(m.Repo ?? "", m.Commit ?? "", m.Into ?? "");
-            page.Post(new ToPage.WorktreeDone(m.RequestId));
-        }));
+        RegisterPublishing(router);
         router.On<FromPage.WorktreeRename>(m => Answer(m.RequestId, () =>
             page.Post(new ToPage.WorktreeRenamed(m.RequestId, worktrees.Rename(m.Repo ?? "", m.Branch ?? "", m.To ?? "")))));
         // Started here, not on a worker: a Stop that follows at once finds it running.
         router.On<FromPage.WorktreeSetup>(m => _ = SetUpAsync(m));
         router.On<FromPage.WorktreeSetupStop>(m => setup.Stop(m.Path ?? ""));
+    }
+
+    /// <summary>The done card's ways out past a merge: the agent's commits, pushing them, bringing the base in.</summary>
+    private void RegisterPublishing(MessageRouter router)
+    {
+        router.On<FromPage.WorktreeCommits>(m => Answer(m.RequestId, () =>
+        {
+            var commits = work.Commits(m.Repo ?? "", m.Branch ?? "", m.Into);
+            page.Post(new ToPage.WorktreeCommitList(m.RequestId, commits.Commits, commits.Total));
+        }));
+        router.On<FromPage.WorktreePushOnto>(m => Answer(m.RequestId, () =>
+        {
+            publisher.PushOnto(m.Repo ?? "", m.Branch ?? "", m.From ?? "", m.Onto ?? "", m.Head ?? "");
+            page.Post(new ToPage.WorktreeDone(m.RequestId));
+        }));
+        router.On<FromPage.WorktreePullBase>(m => Answer(m.RequestId, () =>
+        {
+            publisher.PullBase(m.Repo ?? "", m.Branch ?? "");
+            page.Post(new ToPage.WorktreeDone(m.RequestId));
+        }));
+        router.On<FromPage.WorktreeUpdate>(m => Answer(m.RequestId, () =>
+            page.Post(new ToPage.WorktreeUpdated(m.RequestId, merger.Update(m.Path ?? "", m.Into ?? "")))));
+        router.On<FromPage.WorktreeUndoMerge>(m => Answer(m.RequestId, () =>
+        {
+            merger.Undo(m.Repo ?? "", m.Commit ?? "", m.Into ?? "", m.Before);
+            page.Post(new ToPage.WorktreeDone(m.RequestId));
+        }));
     }
 
     /// <summary>Runs a worktree's set-up command, and answers how it ended.</summary>

@@ -99,7 +99,7 @@ const MAX_QUOTED = 4000;
 /** @param {string} text */
 const quoted = text => (text.length > MAX_QUOTED ? `${text.slice(0, MAX_QUOTED)} (cut short)` : text).trim();
 /** How every review ends: its verdict, on a line of its own. */
-const VERDICT_ASK = ` End your reply with one last line, exactly '${VERDICT.agree}' when nothing has to change, or '${VERDICT.findings} N' with the number of findings when something does.`;
+export const VERDICT_ASK = ` End your reply with one last line, exactly '${VERDICT.agree}' when nothing has to change, or '${VERDICT.findings} N' with the number of findings when something does.`;
 
 /**
  * What a reviewer is asked: to check the work on a task without changing anything, and to end with its verdict.

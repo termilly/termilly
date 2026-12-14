@@ -33,9 +33,9 @@
 .sub-row.done .sub-icon { color: var(--ok, #7ee787); }
 .sub-row.unknown .sub-icon { color: var(--muted); }
 .sub-row.error .sub-icon { color: var(--danger, #ff7b72); }
-.sub-spin, .busy-spin { flex: none; width: 9px; height: 9px; border: 1.5px solid var(--accent); border-right-color: transparent; border-radius: 50%; animation: sub-spin 0.9s linear infinite; }
+.sub-spin, .busy-spin, .cv-done.reviewing:not(.asks) .cv-done-state::before { content: ''; flex: none; width: 9px; height: 9px; border: 1.5px solid var(--accent); border-right-color: transparent; border-radius: 50%; animation: sub-spin 0.9s linear infinite; }
 @keyframes sub-spin { to { transform: rotate(360deg); } }
-@media (prefers-reduced-motion: reduce) { .sub-spin, .busy-spin { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .sub-spin, .busy-spin, .cv-done.reviewing:not(.asks) .cv-done-state::before { animation: none; } }
 .sub-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sub-name b { color: var(--text); font-weight: 500; }
 .sub-row.done .sub-name b, .sub-row.unknown .sub-name b { color: var(--muted); }

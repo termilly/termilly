@@ -3,8 +3,7 @@
 // starts it again with the command that ran it (a resumed session resumes again), once: a Codex it started again that
 // ends so too is left for the user, so one that says so on every start can't loop. This is when; codexrestart.js
 // does it.
-import { agentOfCommand } from './agentkinds.js';
-import { AGENT_KIND } from './constants.js';
+import { agentOfCommand, agentKind } from './agentkinds.js';
 
 /** What Codex prints last as it ends after a good update (0.177); a space where a narrow terminal wrapped it is lost. */
 const UPDATED = /Update\s*ran\s*successfully!\s*Please\s*restart\s*Codex\.?$/;
@@ -23,7 +22,8 @@ const NOT_THE_APP = new Set(['exec', 'e', 'login', 'logout', 'mcp', 'mcp-server'
  */
 export function restartCommand({ command, lines, exitCode, startedAgain }) {
   const words = command.trim().split(/\s+/);
-  if (agentOfCommand(command) !== AGENT_KIND.codex || exitCode || startedAgain) return null;
+  const agent = agentOfCommand(command);
+  if (!agent || !agentKind(agent).restartsAfterUpdate || exitCode || startedAgain) return null;
   if (SEVERAL.test(command) || NOT_THE_APP.has(words[1] ?? '')) return null;
   const last = lines.map(line => line.trim()).filter(Boolean).at(-1) ?? '';
   return UPDATED.test(last) ? command.trim() : null;

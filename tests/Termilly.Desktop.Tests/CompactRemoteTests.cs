@@ -155,7 +155,7 @@ public sealed class CompactRemoteTests
     [Fact]
     public void Claude_on_a_server_is_read_there_other_agents_there_not_at_all_and_this_computers_here()
     {
-        var local = AgentSessionReaders.ForThisUser(new ClaudeTaskOutput());
+        var local = AgentSessionReaders.ForThisUser(new ClaudeTaskOutput(), new Services.ProcessRunner(), new Services.InstalledAgents());
         var ssh = new FakeSsh();
 
         Assert.IsType<RemoteClaudeSource>(CompactFeed.SourceOf(local, Server, "claude", ssh));

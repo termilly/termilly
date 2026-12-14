@@ -8,6 +8,7 @@ export const PAGE = Object.freeze({
   actionDefaults: 'action:defaults',
   actionRun: 'action:run',
   agentAllowEverything: 'agent:allowEverything',
+  agentReported: 'agent:reported',
   agentTaskOutputEarlier: 'agent:taskOutputEarlier',
   agentTaskOutputLatest: 'agent:taskOutputLatest',
   agentTaskOutputWatch: 'agent:taskOutputWatch',
@@ -35,6 +36,7 @@ export const PAGE = Object.freeze({
   codexModels: 'codex:models',
   compactFiles: 'compact:files',
   compactWatch: 'compact:watch',
+  copilotModels: 'copilot:models',
   dataDirOpen: 'dataDir:open',
   deviceAsk: 'device:ask',
   dialogPickFiles: 'dialog:pickFiles',
@@ -233,14 +235,18 @@ export const PAGE = Object.freeze({
   window: 'window',
   windowCapture: 'window:capture',
   windowDragPicture: 'window:dragPicture',
+  worktreeCommits: 'worktree:commits',
   worktreeCreate: 'worktree:create',
   worktreeMerge: 'worktree:merge',
+  worktreePullBase: 'worktree:pullBase',
+  worktreePushOnto: 'worktree:pushOnto',
   worktreeRemove: 'worktree:remove',
   worktreeRename: 'worktree:rename',
   worktreeSetup: 'worktree:setup',
   worktreeSetupStop: 'worktree:setupStop',
   worktreeStatus: 'worktree:status',
   worktreeUndoMerge: 'worktree:undoMerge',
+  worktreeUpdate: 'worktree:update',
   worktreeWork: 'worktree:work',
 });
 
@@ -279,6 +285,7 @@ export const HOST = Object.freeze({
   codexModels: 'codex:models',
   compactFilesFound: 'compact:filesFound',
   compactLines: 'compact:lines',
+  copilotModels: 'copilot:models',
   deviceKind: 'device:kind',
   earlierFound: 'earlier:found',
   earlierTail: 'earlier:tail',
@@ -435,6 +442,7 @@ export const HOST = Object.freeze({
 /** @typedef {{  }} Page_actionDefaults */
 /** @typedef {{ id?: string|null, selection?: string|null, folder?: string|null, port?: number|null, image?: string|null }} Page_actionRun */
 /** @typedef {{ id?: string, on?: boolean }} Page_agentAllowEverything */
+/** @typedef {{ id?: string, agent?: string, session?: string|null, state?: string, replaced?: boolean }} Page_agentReported */
 /** @typedef {{ path?: string|null, before?: number }} Page_agentTaskOutputEarlier */
 /** @typedef {{ path?: string|null }} Page_agentTaskOutputLatest */
 /** @typedef {{ paths?: Array<string>|null }} Page_agentTaskOutputWatch */
@@ -462,6 +470,7 @@ export const HOST = Object.freeze({
 /** @typedef {{  }} Page_codexModels */
 /** @typedef {{ requestId?: string|null, dir?: string|null, text?: string|null, id?: string|null }} Page_compactFiles */
 /** @typedef {{ id?: string, session?: string|null, agent?: string|null }} Page_compactWatch */
+/** @typedef {{  }} Page_copilotModels */
 /** @typedef {{  }} Page_dataDirOpen */
 /** @typedef {{  }} Page_deviceAsk */
 /** @typedef {{ requestId?: string|null, initial?: string|null, window?: string|null }} Page_dialogPickFiles */
@@ -660,15 +669,19 @@ export const HOST = Object.freeze({
 /** @typedef {{ action?: string|null, edge?: string|null, name?: string|null, by?: number|null }} Page_window */
 /** @typedef {{ requestId?: string|null }} Page_windowCapture */
 /** @typedef {{ image?: string|null, x?: number, y?: number, width?: number, height?: number }} Page_windowDragPicture */
+/** @typedef {{ requestId?: string|null, repo?: string|null, branch?: string|null, into?: string|null }} Page_worktreeCommits */
 /** @typedef {{ requestId?: string|null, folder?: string|null, branch?: string|null, base?: string|null }} Page_worktreeCreate */
-/** @typedef {{ requestId?: string|null, repo?: string|null, branch?: string|null, into?: string|null }} Page_worktreeMerge */
-/** @typedef {{ requestId?: string|null, repo?: string|null, path?: string|null, branch?: string|null, deleteBranch?: boolean, force?: boolean }} Page_worktreeRemove */
+/** @typedef {{ requestId?: string|null, repo?: string|null, path?: string|null, branch?: string|null, into?: string|null, kind?: string|null, message?: string|null }} Page_worktreeMerge */
+/** @typedef {{ requestId?: string|null, repo?: string|null, branch?: string|null }} Page_worktreePullBase */
+/** @typedef {{ requestId?: string|null, repo?: string|null, branch?: string|null, from?: string|null, onto?: string|null, head?: string|null }} Page_worktreePushOnto */
+/** @typedef {{ requestId?: string|null, repo?: string|null, path?: string|null, branch?: string|null, deleteBranch?: boolean, force?: boolean, branchMerged?: boolean }} Page_worktreeRemove */
 /** @typedef {{ requestId?: string|null, repo?: string|null, branch?: string|null, to?: string|null }} Page_worktreeRename */
 /** @typedef {{ requestId?: string|null, path?: string|null, command?: string|null }} Page_worktreeSetup */
 /** @typedef {{ path?: string|null }} Page_worktreeSetupStop */
 /** @typedef {{ requestId?: string|null, repo?: string|null, path?: string|null, branch?: string|null, into?: string|null }} Page_worktreeStatus */
-/** @typedef {{ requestId?: string|null, repo?: string|null, commit?: string|null, into?: string|null }} Page_worktreeUndoMerge */
-/** @typedef {{ requestId?: string|null, repo?: string|null, path?: string|null, branch?: string|null, into?: string|null }} Page_worktreeWork */
+/** @typedef {{ requestId?: string|null, repo?: string|null, commit?: string|null, into?: string|null, before?: string|null }} Page_worktreeUndoMerge */
+/** @typedef {{ requestId?: string|null, path?: string|null, into?: string|null }} Page_worktreeUpdate */
+/** @typedef {{ requestId?: string|null, repo?: string|null, path?: string|null, branch?: string|null, into?: string|null, since?: string|null }} Page_worktreeWork */
 
 /** @typedef {{ actions: Array<any> }} Host_actionDefaults */
 /** @typedef {{ name: string, message: string }} Host_actionFailed */
@@ -705,6 +718,7 @@ export const HOST = Object.freeze({
 /** @typedef {{ models: Array<any>, default: string|null, effort: string|null }} Host_codexModels */
 /** @typedef {{ requestId: string|null, paths: Array<string> }} Host_compactFilesFound */
 /** @typedef {{ id: string, session: string, lines: Array<CompactLine>, reset: boolean }} Host_compactLines */
+/** @typedef {{ models: Array<string> }} Host_copilotModels */
 /** @typedef {{ kind: string }} Host_deviceKind */
 /** @typedef {{ requestId: string|null, hits: Array<any> }} Host_earlierFound */
 /** @typedef {{ requestId: string|null, lines: Array<string> }} Host_earlierTail */
@@ -851,18 +865,21 @@ export const HOST = Object.freeze({
 /** @typedef {{ requestId: string|null, repo: string, path: string, branch: string, copied: any, ok: boolean }} Host_worktreeReply_0 */
 /** @typedef {{ requestId: string|null, status: any, ok: boolean }} Host_worktreeReply_1 */
 /** @typedef {{ requestId: string|null, ok: boolean }} Host_worktreeReply_2 */
-/** @typedef {{ requestId: string|null, work: any, ok: boolean }} Host_worktreeReply_3 */
-/** @typedef {{ requestId: string|null, commit: string, base: string, commits: number, ok: boolean }} Host_worktreeReply_4 */
-/** @typedef {{ requestId: string|null, exitCode: number, output: string, stopped: boolean, ok: boolean }} Host_worktreeReply_5 */
-/** @typedef {{ requestId: string|null, message: string, ok: boolean }} Host_worktreeReply_6 */
-/** @typedef {{ requestId: string|null, name: string, ok: boolean }} Host_worktreeReply_7 */
-/** @typedef {Host_worktreeReply_0|Host_worktreeReply_1|Host_worktreeReply_2|Host_worktreeReply_3|Host_worktreeReply_4|Host_worktreeReply_5|Host_worktreeReply_6|Host_worktreeReply_7} Host_worktreeReply */
+/** @typedef {{ requestId: string|null, updated: boolean, ok: boolean }} Host_worktreeReply_3 */
+/** @typedef {{ requestId: string|null, commits: Array<any>, total: number, ok: boolean }} Host_worktreeReply_4 */
+/** @typedef {{ requestId: string|null, work: any, ok: boolean }} Host_worktreeReply_5 */
+/** @typedef {{ requestId: string|null, commit: string, base: string, commits: number, before: string, place: string, head: string, ok: boolean }} Host_worktreeReply_6 */
+/** @typedef {{ requestId: string|null, exitCode: number, output: string, stopped: boolean, ok: boolean }} Host_worktreeReply_7 */
+/** @typedef {{ requestId: string|null, message: string, ok: boolean }} Host_worktreeReply_8 */
+/** @typedef {{ requestId: string|null, name: string, ok: boolean }} Host_worktreeReply_9 */
+/** @typedef {Host_worktreeReply_0|Host_worktreeReply_1|Host_worktreeReply_2|Host_worktreeReply_3|Host_worktreeReply_4|Host_worktreeReply_5|Host_worktreeReply_6|Host_worktreeReply_7|Host_worktreeReply_8|Host_worktreeReply_9} Host_worktreeReply */
 
 /**
  * @typedef {{
  *   'action:defaults': Page_actionDefaults,
  *   'action:run': Page_actionRun,
  *   'agent:allowEverything': Page_agentAllowEverything,
+ *   'agent:reported': Page_agentReported,
  *   'agent:taskOutputEarlier': Page_agentTaskOutputEarlier,
  *   'agent:taskOutputLatest': Page_agentTaskOutputLatest,
  *   'agent:taskOutputWatch': Page_agentTaskOutputWatch,
@@ -890,6 +907,7 @@ export const HOST = Object.freeze({
  *   'codex:models': Page_codexModels,
  *   'compact:files': Page_compactFiles,
  *   'compact:watch': Page_compactWatch,
+ *   'copilot:models': Page_copilotModels,
  *   'dataDir:open': Page_dataDirOpen,
  *   'device:ask': Page_deviceAsk,
  *   'dialog:pickFiles': Page_dialogPickFiles,
@@ -1088,14 +1106,18 @@ export const HOST = Object.freeze({
  *   'window': Page_window,
  *   'window:capture': Page_windowCapture,
  *   'window:dragPicture': Page_windowDragPicture,
+ *   'worktree:commits': Page_worktreeCommits,
  *   'worktree:create': Page_worktreeCreate,
  *   'worktree:merge': Page_worktreeMerge,
+ *   'worktree:pullBase': Page_worktreePullBase,
+ *   'worktree:pushOnto': Page_worktreePushOnto,
  *   'worktree:remove': Page_worktreeRemove,
  *   'worktree:rename': Page_worktreeRename,
  *   'worktree:setup': Page_worktreeSetup,
  *   'worktree:setupStop': Page_worktreeSetupStop,
  *   'worktree:status': Page_worktreeStatus,
  *   'worktree:undoMerge': Page_worktreeUndoMerge,
+ *   'worktree:update': Page_worktreeUpdate,
  *   'worktree:work': Page_worktreeWork,
  * }} PageMessages
  */
@@ -1134,6 +1156,7 @@ export const HOST = Object.freeze({
  *   'codex:models': Host_codexModels,
  *   'compact:filesFound': Host_compactFilesFound,
  *   'compact:lines': Host_compactLines,
+ *   'copilot:models': Host_copilotModels,
  *   'device:kind': Host_deviceKind,
  *   'earlier:found': Host_earlierFound,
  *   'earlier:tail': Host_earlierTail,

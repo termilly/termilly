@@ -10,12 +10,13 @@ import { emit, EVENTS, runningAgent } from './store.js';
 import { showMenu, SIDE, CHEVRON } from './popups.js';
 import { usageOf } from './claudeusage.js';
 import { freshCodexModels, codexStartModel, codexModels, codexStartEffort } from './codexmodels.js';
+import { freshCopilotModels } from './copilotmodels.js';
 import { beforeEnter } from './api.js';
 import { isAgentWorking } from './agentline.js';
 import { agentKind } from './agentkinds.js';
 import { AGENT_KIND } from './constants.js';
 import { CLAUDE_MODELS, CLAUDE_OLDER_MODELS, CLAUDE_EFFORTS, runsClaudeModel } from './agentmodels.js';
-import { effortSliderHtml, wireEffortSlider, EFFORT_SLIDER } from './effortslider.js';
+import { effortSliderHtml, wireEffortSlider, effortFooterBox, EFFORT_SLIDER } from './effortslider.js';
 
 /** The agents' command that changes the model, Claude Code's that changes its effort, and how Codex's /model takes one. */
 const MODEL_COMMAND = '/model';
@@ -28,7 +29,6 @@ const PICKER_CLASS = 'model-picker';
 /** The status bar's model item, the picker's anchor (js/statusbar.js). */
 const MODEL_ITEM = '[data-sb="model"]';
 /** The role of a part of the menu that isn't one of its items. */
-const PRESENTATION = 'presentation';
 /** How long a picked effort shows while the status line keeps saying the old one: Claude Code didn't take it. */
 const PICK_KEPT_MS = 15_000;
 /** What the picker's rows and slider say while the agent works. @param {string} kind */
@@ -39,7 +39,7 @@ const busyTitle = kind => `${agentKind(kind).short} is working. The model change
  * status line said (on a server or in WSL there's no transcript; the status bar names the same one).
  * @param {Tab} tab
  */
-const currentModel = tab => usageOf(tab)?.model ?? (runningAgent(tab) === AGENT_KIND.claude ? tab.claude?.model : null) ?? '';
+const currentModel = tab => usageOf(tab)?.model ?? (agentKind(runningAgent(tab)).usage?.statusLine ? tab.claude?.model : null) ?? '';
 
 /** The model an agent's new session starts with, where it says so (Codex). @type {Readonly<Record<string, () => string | null | undefined>>} */
 const START_MODEL = Object.freeze({ [AGENT_KIND.codex]: codexStartModel });
@@ -118,7 +118,10 @@ function codexShownEffort(tab) {
  * @param {Tab} tab
  * @param {string} kind
  */
-export const shownEffortOf = (tab, kind) => (kind === AGENT_KIND.claude ? shownEffort(tab) : kind === AGENT_KIND.codex ? codexShownEffort(tab) : null);
+export const shownEffortOf = (tab, kind) => EFFORT_OF[kind]?.(tab) ?? null;
+
+/** Where each agent's effort is known: Claude Code's status line, Codex's pick or config. @type {Readonly<Record<string, (tab: Tab) => string | null>>} */
+const EFFORT_OF = Object.freeze({ [AGENT_KIND.claude]: tab => shownEffort(tab), [AGENT_KIND.codex]: tab => codexShownEffort(tab) });
 
 /**
  * The picker's commands waiting in a terminal while one is being typed (two typed at once would run together on one
@@ -255,9 +258,7 @@ export function claudeModelItems(model, state, older, pick, unfold) {
  * @param {EffortControl} control
  */
 function effortFooter(tab, kind, { levels, current: shown, pick }) {
-  const footer = document.createElement('div');
-  footer.className = 'menu-footer';
-  footer.setAttribute('role', PRESENTATION); // not one of the menu's items: the slider inside says what it is
+  const footer = effortFooterBox();
   const draw = (focus = false) => {
     const current = shown();
     const busy = isAgentWorking(tab);
@@ -307,6 +308,36 @@ function codexPicker(tab, state, models) {
   };
 }
 
+/** What Copilot's /model takes to let Copilot pick the model itself, and what the picker calls it. */
+const COPILOT_AUTO = Object.freeze({ model: 'auto', label: 'Auto' });
+
+/**
+ * Copilot's choices: Auto, then the models its account may use, the one it runs ticked (Auto when just picked: Copilot
+ * then names the model it chose).
+ * @param {string} ticked the model to tick
+ * @param {PickState} state
+ * @param {string[]} models
+ * @param {(model: string, label: string) => void} pick
+ * @returns {import('./popups.js').MenuItem[]}
+ */
+export function copilotModelItems(ticked, state, models, pick) {
+  const auto = ticked === COPILOT_AUTO.model;
+  return [
+    { label: COPILOT_AUTO.label, picked: auto, ...state, action: () => pick(COPILOT_AUTO.model, COPILOT_AUTO.label) },
+    ...models.map(id => ({ label: id, picked: !auto && id === ticked, ...state, action: () => pick(id, id) })),
+  ];
+}
+
+/**
+ * Copilot's picker: its models; Copilot takes no effort while it runs.
+ * @param {Tab} tab
+ * @param {PickState} state
+ * @param {string[]} models
+ * @returns {PickerParts}
+ */
+const copilotPicker = (tab, state, models) =>
+  ({ items: copilotModelItems(tickedModel(tab, AGENT_KIND.copilot), state, models, (model, label) => void typeModel(tab, model, label)) });
+
 /**
  * What the picker shows for an agent: its models, and its effort slider under them.
  * @typedef {{ items: import('./popups.js').MenuEntry[], footer?: HTMLElement }} PickerParts
@@ -341,6 +372,10 @@ const MODELS_OF = Object.freeze({
   [AGENT_KIND.codex]: async ({ tab }) => {
     const models = await freshCodexModels();
     return state => codexPicker(tab, state, models);
+  },
+  [AGENT_KIND.copilot]: async ({ tab }) => {
+    const models = await freshCopilotModels();
+    return state => copilotPicker(tab, state, models);
   },
 });
 

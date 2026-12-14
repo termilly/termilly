@@ -2,11 +2,11 @@
 // Termilly's pseudo console, recorded against a stand-in model, and what a terminal makes of them.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import './domstub.mjs';
+import { sentToHost } from './domstub.mjs';
 
 const { readProgramStatus } = await import('../../src/Termilly.Desktop/wwwroot/js/programstatus.js');
-const { programReported, programLeft } = await import('../../src/Termilly.Desktop/wwwroot/js/agentstatus.js');
-const { runsClaude, runningAgent, activityOf, on, EVENTS } = await import('../../src/Termilly.Desktop/wwwroot/js/store.js');
+const { programReported, programLeft, agentLeft } = await import('../../src/Termilly.Desktop/wwwroot/js/agentstatus.js');
+const { runsClaude, runningAgent, activityOf, on, EVENTS, resumeAgentCommand } = await import('../../src/Termilly.Desktop/wwwroot/js/store.js');
 
 const base64 = (/** @type {string} */ text) => Buffer.from(text).toString('base64');
 const TITLE = `title=${base64('Fix the login page')}`;
@@ -31,7 +31,7 @@ const states = (tab, reports) => reports.map(r => { programReported(tab, r); ret
 
 test('a report is read by its keys, in any order, with unknown and malformed ones left out', () => {
   assert.deepEqual(readProgramStatus(`app=opencode:new=1:state=blocked:kind=question:Bad=2:nothing:${TITLE}:msg=${base64('Größe?').replace(/=+$/, '')}`),
-    { state: 'blocked', id: null, app: 'opencode', message: 'Größe?' });
+    { state: 'blocked', id: null, app: 'opencode', message: 'Größe?', title: 'Fix the login page' });
   assert.equal(readProgramStatus('state=idle:state=working')?.state, 'working', 'the last one wins');
   assert.equal(readProgramStatus('state=working:id=build/test')?.id, 'build/test');
   assert.equal(readProgramStatus('state=working:app=a b')?.app, null);
@@ -51,6 +51,57 @@ test('OpenCode works, asks, works and is done: it says idle after work, never do
   assert.equal(tab.agentTurns, 1, 'one turn, with the permission in it');
   assert.equal(runningAgent(tab), 'opencode');
   assert.equal(activityOf(tab)?.title, 'OpenCode finished: your turn');
+});
+
+test('OpenCode\'s record of its busy session names it: that session resumes', () => {
+  sentToHost.length = 0;
+  const tab = terminal();
+  states(tab, OPENCODE_TURN.slice(0, 2));
+  assert.equal(tab.agent.session, undefined, 'no session before its record');
+  states(tab, OPENCODE_TURN.slice(2));
+  assert.equal(tab.agent.session, 'ses_da91c0aefffeiktdkq2EuK5WKh');
+  assert.equal(tab.agent.hadTurn, true);
+  assert.equal(tab.agent.state, 'done', 'a session record changes no state');
+  assert.equal(resumeAgentCommand(tab.agent.session, 'opencode'), 'opencode --session ses_da91c0aefffeiktdkq2EuK5WKh');
+  // The host hears each new state with its session, as it would a hook's (a team member's turns, the status bar), and
+  // that it left.
+  const told = () => sentToHost.filter(m => m.type === 'agent:reported' && m.id === tab.id).map(m => `${m.state} ${m.session}`);
+  assert.deepEqual(told(), ['idle null', 'working null', 'working ses_da91c0aefffeiktdkq2EuK5WKh', 'needs-input ses_da91c0aefffeiktdkq2EuK5WKh',
+    'working ses_da91c0aefffeiktdkq2EuK5WKh', 'done ses_da91c0aefffeiktdkq2EuK5WKh']);
+  // Its own /new moves it to another session: the host hears the old one was replaced (a team member follows it).
+  const replaced = () => sentToHost.filter(m => m.type === 'agent:reported' && m.id === tab.id && m.replaced).map(m => m.session);
+  assert.deepEqual(replaced(), ['ses_da91c0aefffeiktdkq2EuK5WKh'], 'the first session heard of');
+  states(tab, ['state=working:id=ses_db02c0aefffeiktdkq2EuK5WKz:app=opencode']);
+  assert.deepEqual(replaced(), ['ses_da91c0aefffeiktdkq2EuK5WKh', 'ses_db02c0aefffeiktdkq2EuK5WKz']);
+  programLeft(tab);
+  assert.equal(told().at(-1), 'exited null');
+  // A crash: the host saw its program go, with no record of its leaving.
+  const crashed = terminal();
+  states(crashed, OPENCODE_TURN);
+  agentLeft(crashed);
+  const crashReports = () => sentToHost.filter(m => m.type === 'agent:reported' && m.id === crashed.id);
+  assert.equal(crashReports().at(-1)?.state, 'exited');
+  // Started again there in another session: that one replaces the one before the crash (a team member follows it).
+  states(crashed, ['state=idle:app=opencode', 'state=working:id=ses_dc03c0aefffeiktdkq2EuK5WKy:app=opencode']);
+  assert.equal(crashReports().at(-1)?.replaced, true);
+  // Its terminal started over (no word of its leaving), then Claude Code ran there: Claude's leaving isn't OpenCode's.
+  crashed.agent = null;
+  crashed.agent = { kind: 'claude', state: 'working', source: 'hook' };
+  const before = crashReports().length;
+  agentLeft(crashed);
+  assert.equal(crashReports().length, before);
+  sentToHost.length = 0;
+  states(terminal(), COPILOT_TURN);
+  assert.equal(sentToHost.filter(m => m.type === 'agent:reported').length, 0, 'Copilot\'s hooks tell the host itself');
+  states(tab, OPENCODE_TURN);
+  states(tab, ['state=working:app=copilot', `state=working:${SESSION}:app=copilot`]);
+  assert.equal(tab.agent.session, undefined, 'another agent in the terminal: its session is not OpenCode\'s, and Copilot\'s records name none');
+});
+
+test('a session record with a name no resume command can carry is left out', () => {
+  const tab = terminal();
+  states(tab, ['state=working:app=opencode', 'state=working:id=a.b:app=opencode']);
+  assert.equal(tab.agent.session, undefined);
 });
 
 test('Copilot works, asks, works and is done', () => {

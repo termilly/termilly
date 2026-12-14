@@ -242,7 +242,7 @@ internal sealed partial class Worktrees(LocalGit git)
     }
 
     /// <summary>Removes the worktree (force: even with uncommitted changes) and, when asked, its branch.</summary>
-    public void Remove(string repo, string path, string branch, bool deleteBranch, bool force)
+    public void Remove(string repo, string path, string branch, bool deleteBranch, bool force, bool branchMerged = false)
     {
         if (Directory.Exists(path))
         {
@@ -254,7 +254,8 @@ internal sealed partial class Worktrees(LocalGit git)
         }
         if (deleteBranch)
         {
-            git.Text(repo, GitCommands.Branch, force ? "-D" : "-d", branch);
+            // A branch the done card merged went in whole, also when squashed or rebased, which git doesn't count as merged.
+            git.Text(repo, GitCommands.Branch, force || branchMerged ? "-D" : "-d", branch);
         }
         RemoveEmptyParent(path);
     }

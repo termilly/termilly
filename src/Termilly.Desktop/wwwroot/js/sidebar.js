@@ -28,6 +28,7 @@ import { costOf, costText, costTitle, workspaceCost, dollars, costMode } from '.
 import { tabProjectHtml, openPort, repoOf } from './gitstatus.js';
 import { worktreeMarkHtml, branchLineHtml } from './worktreeplace.js';
 import { workspaceWorktreeMarkHtml, worktreeMenuItems } from './workspaceworktrees.js';
+import { asideMenuItems } from './worktreeaside.js';
 import { openNewWorkspace } from './newworkspace.js';
 import { overlayScrollbar } from './overlayscroll.js';
 import { SETTING_VALUES } from './constants.js';
@@ -380,6 +381,7 @@ export function workspaceMenuItems(ws, at = { x: 0, y: 0 }) {
     { label: 'New default terminal here', icon: ICONS.terminal, action: () => newTab({ wsId: ws.id }) },
     { label: 'Start a team run here', icon: TEAM_ICON, action: () => emit(EVENTS.startRun, ws.id) },
     ...worktreeMenuItems(ws, at),
+    ...asideMenuItems(ws),
     { label: RENAME_LABEL, icon: ICONS.rename, action: () => beginWorkspaceRename(ws) },
     { label: NOTE_LABEL, icon: ICONS.todo, action: () => openTodo(workspaceList(ws)) },
     ...(repoOf(ws.cwd) ? [{ label: GIT_LABEL, icon: ICONS.git, hint: '<kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>G</kbd>', action: () => emit(EVENTS.openGit, { folder: ws.cwd }) }] : []),

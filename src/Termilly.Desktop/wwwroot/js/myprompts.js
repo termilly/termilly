@@ -5,6 +5,7 @@
 // the prompts the output still shows (no times then). Another Termilly computer's terminal shown here gets that
 // computer's list, when it allows it (Settings › Remote › Prompt history there; Phone/PcPromptsApi.cs).
 
+import { SESSION_ID } from './agentkinds.js';
 import { PAGE, HOST } from './protocol.js';
 import { request, send, onHost } from './host.js';
 import { HOOK_EVENT } from './constants.js';
@@ -24,7 +25,6 @@ import { systemClipboard } from './sysclipboard.js';
 /** A terminal keeps this many of its Claude Code sessions' ids (a /clear starts a new one). */
 const KEPT_SESSIONS = 20;
 /** A Claude Code session id. */
-const SESSION_ID = /^[0-9a-f][0-9a-f-]{7,63}$/i;
 /** How Claude Code shows a prompt you sent: "> " (or "❯ ") and its text, its next lines indented. */
 const PROMPT_LINE = /^[>❯]\s(.*)$/;
 const MORE_LINE = /^ {2}\S/;

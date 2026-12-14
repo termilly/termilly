@@ -16,6 +16,9 @@ const MS_PER_SECOND = 1000;
 
 /** Durations in milliseconds. */
 export const SECOND_MS = MS_PER_SECOND;
+
+/** A count with its thousands grouped, the same on every computer: 2,431. @param {number} n */
+export const thousands = n => n.toLocaleString('en-US');
 export const MINUTE_MS = MINUTE_S * SECOND_MS;
 export const HOUR_MS = HOUR_S * SECOND_MS;
 export const DAY_MS = DAY_S * SECOND_MS;

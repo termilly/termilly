@@ -126,6 +126,8 @@ interface Workspace {
   agentsWorkIn?: string;
   /** The branch its agents' worktrees start from; none: the one its folder has checked out. */
   worktreesFrom?: string | null;
+  /** Agents' worktrees set aside from their done card: their terminals closed, the worktrees kept (js/worktreeaside.js). */
+  setAside?: import('../wwwroot/js/worktreeaside.js').SetAside[];
   focusId: string | null;
   root: LayoutNode | null;
   note?: Note | null;
@@ -231,6 +233,8 @@ interface WorkerInfo {
   /** What it reported, and what it asks its starter. */
   report: string | null;
   question: string | null;
+  /** Its report goes to the done card's review (js/worktreereview.js), not to its starter's agent, which nobody asks. */
+  toCard?: boolean;
 }
 
 interface Tab {

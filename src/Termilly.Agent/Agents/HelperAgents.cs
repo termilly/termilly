@@ -33,12 +33,6 @@ internal interface IAgentEvents
 /// <summary>An agent as the helper runs it.</summary>
 internal sealed record HelperAgent(AgentDefinition Definition, IAgentStarter Starter, IAgentEvents Events);
 
-/// <summary>An agent started as it is, with nothing of Termilly's: its terminal still shows that it runs.</summary>
-internal sealed class PlainStarter : IAgentStarter
-{
-    public IReadOnlyList<string> Arguments(AgentLaunch launch) => [];
-}
-
 /// <summary>An agent without Termilly's hooks has no events to read.</summary>
 internal sealed class NoEvents : IAgentEvents
 {
@@ -52,7 +46,7 @@ internal static class HelperAgents
     [
         new(AgentDefinitions.Claude, new ClaudeStarter(), new ClaudeEvents()),
         new(AgentDefinitions.Codex, new CodexStarter(new CodexInstall()), new CodexEvents()),
-        new(AgentDefinitions.Copilot, new PlainStarter(), new NoEvents()),
+        new(AgentDefinitions.Copilot, CopilotStarter.ForThisUser(), new CopilotEvents()),
         new(AgentDefinitions.OpenCode, OpenCodeStarter.ForThisUser(), new NoEvents()),
     ];
 

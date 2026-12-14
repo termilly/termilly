@@ -148,7 +148,7 @@ export const tabsIn = worktree => [...state.tabs.values()].filter(t => t.worktre
 /**
  * Removes a worktree. A shell sitting in the folder would keep Windows from deleting it, so its terminals close first.
  * @param {NonNullable<Tab['worktree']>} wt
- * @param {{ deleteBranch: boolean, force: boolean }} how
+ * @param {{ deleteBranch: boolean, force: boolean, branchMerged?: boolean }} how branchMerged: the done card merged it, so it goes even when git doesn't count it as merged (squashed)
  */
 export async function removeWorktree(wt, how) {
   removing.add(wt.path);

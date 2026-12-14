@@ -3,11 +3,14 @@
 // (programstatus.js). Where hooks or the poll speak for a terminal, they know more, and this stays out of it.
 
 import { AGENT_SOURCE, AGENT_STATE } from './constants.js';
-import { AGENTS, agentOfProgram } from './agentkinds.js';
+import { AGENTS, agentOfProgram, SESSION_ID } from './agentkinds.js';
+import { agentNamedTask } from './taskname.js';
 import { recordReport } from './agentturns.js';
 import { askedSince } from './inboxanswered.js';
 import { PROGRAM_STATE, readProgramStatus } from './programstatus.js';
 import { agentChanged, emit, EVENTS, runsClaude } from './store.js';
+import { send } from './host.js';
+import { PAGE } from './protocol.js';
 
 /** @type {Readonly<Record<string, string>>} */
 const STATE_OF = Object.freeze({
@@ -45,14 +48,16 @@ const othersSpeak = tab => tab.agent?.source === AGENT_SOURCE.hooks || tab.agent
 const leavingShows = (tab, kind) => !!AGENTS[kind].status?.saysExit || !!tab.shellMarks || agentOfProgram(tab.interactive) === kind;
 
 /**
- * A program reported its state (OSC 7501). Only its own record counts: one it has for each session sums up in it.
+ * A program reported its state (OSC 7501). Only its own record counts for the state: one it has for each session sums
+ * up in it. A session's record can still name that session (OpenCode's, while it's busy), which is what resumes it.
  * @param {Tab} tab
  * @param {string} data
  */
 export function programReported(tab, data) {
   if (tab.replaying || othersSpeak(tab)) return;
   const status = readProgramStatus(data);
-  if (!status || status.id !== null) return;
+  if (!status) return;
+  if (status.id !== null) return sessionRecorded(tab, status);
   if (status.state === PROGRAM_STATE.clear) return programLeft(tab);
   const agent = status.app ? AGENTS[status.app] : null;
   if (!status.app || !agent?.status || !leavingShows(tab, status.app)) return;
@@ -63,12 +68,59 @@ export function programReported(tab, data) {
   const state = endsTurn ? AGENT_STATE.done : STATE_OF[status.state];
   recordReport(tab, { source: AGENT_SOURCE.program, state });
   const now = Date.now();
+  // Its session stays known while the same agent reports: only a record of a session says it.
+  const same = before?.kind === status.app;
   tab.agent = {
     state, source: AGENT_SOURCE.program, kind: status.app, reported: status.state, message: status.message, at: now,
-    askedAt: askedSince(before, state, now),
+    askedAt: askedSince(before, state, now), session: same ? before?.session : undefined, hadTurn: same ? before?.hadTurn : undefined,
   };
   agentReported(tab, !!before);
   agentChanged(tab);
+  tellHost(tab);
+}
+
+/** What the host was last told of each terminal whose agent has no hooks: which agent, its state and session. */
+/** @type {WeakMap<Tab, { kind: string, state: string, session: string | null }>} */
+const hostTold = new WeakMap();
+
+/**
+ * Tells the host the state and session of an agent that has no hooks (its records name its session: OpenCode), when
+ * either changed: the host hears them as it would a hook's, for a team member's turns and the status bar's figures.
+ * An agent with hooks tells the host itself.
+ * @param {Tab} tab
+ */
+function tellHost(tab) {
+  const agent = tab.agent;
+  if (!agent?.kind || !AGENTS[agent.kind]?.status?.recordsSession) return;
+  const session = agent.session ?? null;
+  const before = hostTold.get(tab);
+  if (before?.kind === agent.kind && before.state === agent.state && before.session === session) return;
+  hostTold.set(tab, { kind: agent.kind, state: agent.state, session });
+  // A session the host hears of first: whatever ran in this terminal before (its own /new, a start after a crash, another
+  // agent), this one replaces it (a team member follows it there, as after Claude's /clear).
+  const replaced = !!session && before?.session !== session;
+  send(PAGE.agentReported, { id: tab.id, agent: agent.kind, session, state: agent.state, replaced });
+}
+
+/**
+ * A session's own record named it: the terminal's agent works in that session, which has had a turn (it was busy). Only
+ * an agent whose records are named so, and only the one that speaks for this terminal.
+ * @param {Tab} tab
+ * @param {import('./programstatus.js').ProgramStatus} status
+ */
+function sessionRecorded(tab, status) {
+  const agent = tab.agent;
+  const id = status.id ?? '';
+  const kind = status.app ? AGENTS[status.app]?.status : null;
+  if (!agent || !speaksForItself(tab) || !kind?.recordsSession || agent.kind !== status.app) return;
+  if (status.state === PROGRAM_STATE.clear || !SESSION_ID.test(id)) return;
+  if (agent.session !== id) {
+    tab.agent = { ...agent, session: id, hadTurn: true };
+    agentChanged(tab);
+  }
+  // Also a session the terminal knew already (resumed at a start): the host hasn't heard of it yet.
+  tellHost(tab);
+  if (status.title && kind.untitled && !kind.untitled.test(status.title)) agentNamedTask(tab, status.title);
 }
 
 /**
@@ -76,7 +128,8 @@ export function programReported(tab, data) {
  * @param {Tab} tab
  */
 export function programLeft(tab) {
-  if (speaksForItself(tab)) agentLeft(tab);
+  if (!speaksForItself(tab)) return;
+  agentLeft(tab);
 }
 
 /**
@@ -86,6 +139,9 @@ export function programLeft(tab) {
  */
 export function agentLeft(tab) {
   if (!tab.agent) return;
+  // The host stops following it (a team member's agent ended), also when it crashed without a word.
+  if (hostTold.get(tab)?.kind === tab.agent.kind) send(PAGE.agentReported, { id: tab.id, agent: tab.agent.kind, session: null, state: AGENT_STATE.exited, replaced: false });
+  hostTold.delete(tab);
   recordReport(tab, { source: tab.agent.source, state: AGENT_STATE.exited });
   tab.agent = null;
   agentChanged(tab);

@@ -86,6 +86,7 @@ internal sealed class AgentMonitor : IStartable, IDisposable
         if (Settings.Agents.Integration && File.Exists(AgentHooks.HookExe))
         {
             WriteClaudeFiles();
+            Storage.Try(() => CopilotPlugin.Write(Path.GetDirectoryName(AgentHooks.ClaudeSettingsPath)!, AgentHooks.HookExe));
         }
 
         if (Settings.Agents.Integration && _poller is null && ClaudeAgentsPoller.FindClaude() is { } claude)
@@ -192,6 +193,25 @@ internal sealed class AgentMonitor : IStartable, IDisposable
     /// pane has no session here), and the change preview and usage, which read files on this PC, are left out.
     /// </summary>
     public void OnRemoteEvent(AgentEvent e) => OnEvent(e, remote: true);
+
+    /// <summary>
+    /// An agent without hooks changed state, as the page read it from its own reports: its token use is followed and the
+    /// listener (a team) hears of it, as of a hook's event, and of its moving to another session itself. Only a state
+    /// Termilly knows is passed on.
+    /// </summary>
+    public void OnReported(string pane, string agent, string? session, string state, bool replaced)
+    {
+        if (!AgentStates.Reported.Contains(state) || AgentDefinitions.Named(agent) is null)
+        {
+            return;
+        }
+        Track(pane, session, state, agent);
+        if (replaced && session is { Length: > 0 })
+        {
+            _listener.SessionReplaced(pane, session);
+        }
+        _listener.Changed(pane, state, session);
+    }
 
     private HookReply OnEvent(AgentEvent e, bool remote)
     {
@@ -379,6 +399,14 @@ internal sealed class CodexModelsHandler(PageChannel page) : IMessageHandler
         }));
 }
 
+/// <summary>The models GitHub Copilot's account may use, for the status bar's model picker (read from its sessions when asked).</summary>
+internal sealed class CopilotModelsHandler(PageChannel page) : IMessageHandler
+{
+    public void Register(MessageRouter router) =>
+        router.On<FromPage.CopilotModelsAsk>(_ => Task.Run(() =>
+            page.Post(new ToPage.CopilotModelList(CopilotFiles.AvailableModels(CopilotFiles.SessionsDirectory())))));
+}
+
 /// <summary>Termilly's shell integration on servers (shell/remote): installing and removing it, and what its hooks report.</summary>
 internal sealed class RemoteHandler(PageChannel page, AgentMonitor agents) : IMessageHandler
 {
@@ -397,6 +425,7 @@ internal sealed class RemoteHandler(PageChannel page, AgentMonitor agents) : IMe
                 _ = _remoteEvents.Add(remoteEvent);
             }
         });
+        router.On<FromPage.AgentReported>(m => agents.OnReported(m.Id, m.Agent, m.Session, m.State, m.Replaced));
         router.On<FromPage.RemoteInstall>(m => Task.Run(() => PostInstall(m.Id)));
         router.On<FromPage.RemoteRemove>(m => page.Post(new ToPage.RemoteRemove(m.Id, RemoteIntegration.RemoveCommand)));
     }

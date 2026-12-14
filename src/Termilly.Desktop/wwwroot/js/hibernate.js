@@ -9,7 +9,7 @@ import { send } from './host.js';
 import { state, on, emit, activityChanged, resumeAgentCommand, EVENTS } from './store.js';
 import { typeAtPrompt, prepareStart } from './terminals.js';
 import { beforeEnter } from './enterwait.js';
-import { agentKind } from './agentkinds.js';
+import { agentKind, SESSION_ID } from './agentkinds.js';
 import { AGENT_KIND, AGENT_STATE } from './constants.js';
 import { SECOND_MS, MINUTE_MS } from './util.js';
 import { isLive } from './workerrules.js';
@@ -27,7 +27,6 @@ export let IDLE_FOR = DEFAULT_IDLE_MS;
 /** @param {number} ms */
 export const setIdleFor = ms => { IDLE_FOR = ms; };
 
-const SESSION_ID = /^[0-9a-f][0-9a-f-]{7,63}$/i;
 
 /**
  * An agent's session that's running and could be hibernated (its id known, and its agent can end and resume it).

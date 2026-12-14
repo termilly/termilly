@@ -12,6 +12,7 @@ import { send, onHost } from './host.js';
 import { state, on, emit, persist, lastFolderOf, wsById, isSsh, profileOf, defaultProfile, activityOf, installedAgents, unattendedAgents, runningAgent, ACTIVITY, EVENTS } from './store.js';
 import { newTab } from './panes.js';
 import { commandLine } from './quoting.js';
+import { promptWords } from './teamagentwords.js';
 import { resumeCommand } from './resume.js';
 import { AGENT_COMMAND, readsToo } from './agentcli.js';
 import { agentKind } from './agentkinds.js';
@@ -258,14 +259,14 @@ export function implementTask(ref, task, sub, plan = planOf(ref), place = implem
   let agent;
   if (place.server) {
     // Typed at the host's first prompt: to the folder, then Claude Code, only once it's there.
-    const start = commandLine([program, remotePrompt(task, sub)], PROFILE_ICON.ssh);
+    const start = commandLine([program, ...promptWords(plan.by, remotePrompt(task, sub))], PROFILE_ICON.ssh);
     const there = resumeCommand(folder, null);
     agent = newTab({ wsId, profile: profile.id, name, command: there ? `${there} && ${start}` : start });
     onServer.set(agent.id, { taskId: task.id, line: sub?.at, server: place.server });
   } else {
     // Windows PowerShell 5.1 breaks a program's argument at double quotes inside it: the prompt has none.
     const prompt = implementPrompt(task, sub, pathsFor(task, place)).replaceAll('"', "'");
-    const words = [program, prompt, ...readsToo(plan.by, readsFor(task, place))];
+    const words = [program, ...promptWords(plan.by, prompt), ...readsToo(plan.by, readsFor(task, place))];
     agent = newTab({ wsId, profile: profile.id, cwd: folder, name, command: commandLine(words, profile.shellIcon ?? profile.icon) });
   }
   watchWork(task, plan, place, { line: sub?.at, terminal: agent.id });

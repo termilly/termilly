@@ -11,7 +11,7 @@ import { newTab, setAsideTab, focusTab, focusedTab } from './panes.js';
 import { addApiMethods } from './api.js';
 import { commandLine } from './quoting.js';
 import { agentKind } from './agentkinds.js';
-import { agentWords } from './teamagentwords.js';
+import { agentWords, agentVariables } from './teamagentwords.js';
 import { localProfile } from './teamterminals.js';
 import { markWorktree } from './worktree.js';
 import { typeToAgent } from './agenttyping.js';
@@ -29,7 +29,7 @@ const BRANCH_KEY = 'w';
  * @param {Tab} parent
  * @returns {(Tab & { worker: WorkerInfo })[]}
  */
-export const workersOf = parent => /** @type {(Tab & { worker: WorkerInfo })[]} */ ([...state.tabs.values()].filter(t => t.worker?.parent === parent.id));
+export const workersOf = parent => /** @type {(Tab & { worker: WorkerInfo })[]} */ ([...state.tabs.values()].filter(t => t.worker?.parent === parent.id && !t.worker.toCard));
 
 /** @param {Tab & { worker: WorkerInfo }} tab */
 const nameOf = tab => ({ agentName: agentKind(tab.worker.agent).short, job: tab.worker.job, pane: tab.id });
@@ -55,6 +55,8 @@ const waiting = new WeakMap();
 function wake(tab, line) {
   const parent = state.tabs.get(tab.worker.parent);
   if (!parent) return false;
+  // A reviewer for the done card: the card reads its report, and its starter's agent isn't asked anything.
+  if (tab.worker.toCard) return true;
   if (runningAgent(parent)) typeToAgent(parent, line);
   else waiting.set(parent, [...(waiting.get(parent) ?? []), line]);
   return true;
@@ -98,11 +100,12 @@ async function start({ agent, name, prompt, where, from }) {
   const profile = localProfile();
   if (!profile) throw new Error('There’s no shell on this computer to start a worker in.');
   const { cwd, worktree } = await placeFor(parent.cwd ?? parent.startCwd ?? wsById(parent.wsId)?.cwd ?? null, ask.where, ask.job);
-  const words = agentWords({ agent: ask.agent, model: '', readOnly: false, prompt: workerPrompt(ask.prompt), resume: null });
+  const started = { agent: ask.agent, model: '', readOnly: false, prompt: workerPrompt(ask.prompt), resume: null };
+  const words = agentWords(started);
   const inUse = focusedTab();
   const tab = /** @type {Tab & { worker: WorkerInfo }} */ (newTab({
     wsId: parent.wsId, profile: profile.id, cwd, name: `${agentKind(ask.agent).short} · ${ask.job}`,
-    command: commandLine(words, profile.shellIcon ?? profile.icon ?? PROFILE_ICON.powerShell), env: { [WORKER_ENV]: parent.id },
+    command: commandLine(words, profile.shellIcon ?? profile.icon ?? PROFILE_ICON.powerShell), env: { ...agentVariables(started), [WORKER_ENV]: parent.id },
   }));
   tab.worker = { parent: parent.id, agent: ask.agent, job: ask.job, state: WORKER_STATE.working, started: false, turnOpen: false, report: null, question: null };
   // Its starter may read it and type into it (together.js isOpener): that's how it answers a question.
@@ -136,10 +139,12 @@ function report({ summary, from }) {
   const tab = workerFrom(from, 'report_back');
   const said = String(summary ?? '').trim();
   if (!said) throw new Error('Say what you did or found, in summary.');
-  const text = said.length > REPORT_LENGTH ? `${said.slice(0, REPORT_LENGTH)}${CUT}` : said;
+  // A review for the done card is kept whole: its verdict comes last.
+  const text = said.length > REPORT_LENGTH && !tab.worker.toCard ? `${said.slice(0, REPORT_LENGTH)}${CUT}` : said;
   tab.worker = { ...tab.worker, state: WORKER_STATE.done, report: text, question: null };
   const heard = wake(tab, reportLine(nameOf(tab), text));
   changed(tab);
+  if (tab.worker.toCard) return { reported: heard, next: 'End your turn: the user has your review.' };
   return { reported: heard, next: heard ? 'End your turn: the agent that started you has your report.' : 'The agent that started you is gone, so nobody read this. End your turn; the user finds your work in this terminal.' };
 }
 
@@ -150,6 +155,7 @@ function report({ summary, from }) {
 function askParent({ question, from }) {
   const tab = workerFrom(from, 'ask_parent');
   const asked = String(question ?? '').trim();
+  if (tab.worker.toCard) throw new Error('Nobody answers questions in this review. Decide as well as you can and say so in report_back.');
   if (!asked) throw new Error('Say what you need decided, in question.');
   if (!state.tabs.has(tab.worker.parent)) throw new Error('The agent that started you is gone. Decide as well as you can and say so in report_back, or ask the user with notify_user.');
   tab.worker = { ...tab.worker, state: WORKER_STATE.asked, started: true, turnOpen: true, question: asked };

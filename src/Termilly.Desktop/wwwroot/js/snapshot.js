@@ -12,12 +12,12 @@ import { bufferLines, scrolledBack, prepareStart, isHeld, localFolder } from './
 import { markHibernated } from './hibernate.js';
 import { startResuming, resumeTyped } from './resuming.js';
 import { resumeStep } from './startuplog.js';
-import { resumableKind } from './agentkinds.js';
+import { resumableKind, SESSION_ID } from './agentkinds.js';
 import { AGENT_KIND, SETTING_VALUES, SNAPSHOT_FIELD } from './constants.js';
 import { showClosing, painted } from './closing.js';
 import { resumeCommand, attachFor } from './resume.js';
 import { savedInSnapshot } from './agentoutput.js';
-import { agentSessionOf, savedAgentSession, SESSION_ID } from './agentsession.js';
+import { agentSessionOf, savedAgentSession } from './agentsession.js';
 
 /** @typedef {import('./agentsession.js').AgentSessionToResume} AgentSessionToResume */
 

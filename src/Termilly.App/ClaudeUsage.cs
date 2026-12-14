@@ -335,8 +335,8 @@ internal sealed partial class UsageTracker : IDisposable
 
     public void Dispose() => _timer.Dispose();
 
-    // Session ids are GUIDs; anything else isn't looked up (it becomes part of a file pattern).
-    [GeneratedRegex(@"^[A-Za-z0-9-]{8,64}$")]
+    // Session ids are GUIDs, or OpenCode's ses_ ids; anything else isn't looked up (it becomes part of a file pattern).
+    [GeneratedRegex(@"^[A-Za-z0-9_-]{8,64}$")]
     private static partial Regex SessionId();
 }
 

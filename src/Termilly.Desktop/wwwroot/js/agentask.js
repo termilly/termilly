@@ -1,5 +1,5 @@
 // @ts-check
-// One agent asks another (the termilly MCP server's ask_agent): the other agent, Claude Code or Codex, runs once out of sight in
+// One agent asks another (the termilly MCP server's ask_agent): the other agent (any that runs out of sight) runs once out of sight in
 // the asking terminal's folder, as a schedule's agent prompt does (the host's ScheduleRunner), and its answer goes back. It reads
 // and changes nothing, keeps no session, and no terminal is opened, read or typed into, so no terminal has to allow anything.
 // Only an agent in a terminal on this computer can ask: a run out of sight has no terminal, so one asked can't ask on.

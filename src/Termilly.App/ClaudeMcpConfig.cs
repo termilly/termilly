@@ -15,6 +15,9 @@ internal static class ClaudeMcpConfig
     /// <summary>The server's name, which Claude Code puts before its tools' names (mcp__termilly__list_terminals).</summary>
     public const string Server = AgentExecutables.Cli;
 
+    /// <summary>The config's list of servers, by name.</summary>
+    public const string ServersKey = Keys.Servers;
+
     /// <summary>Claude Code's MCP config: its servers, each started as a program with arguments and environment.</summary>
     private static class Keys
     {

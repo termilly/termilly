@@ -286,6 +286,10 @@ interface AgentSettings {
   claudeUsage: boolean;
   /** A Codex terminal's status bar shows its session (read from Codex's rollout files). */
   codexUsage: boolean;
+  /** A GitHub Copilot terminal's status bar shows its session (read from Copilot's session events). */
+  copilotUsage: boolean;
+  /** An OpenCode terminal's status bar shows its session (OpenCode's own export of it). */
+  openCodeUsage: boolean;
   /** The plan's 5-hour and weekly limits, Claude's and Codex's. */
   claudeLimits: boolean;
   /** The limits asked for while Termilly is in front, so they're always there: Codex's for free, Claude's with a tiny Haiku prompt at most every 15 minutes (Features/PlanRefresh.cs). */
@@ -304,10 +308,20 @@ interface AgentSettings {
   branchNames: string | null;
   /** How many worktrees agents may work in at once; 0: no limit. */
   worktreeLimit: number;
-  /** After the done card merged a branch, its worktree is removed (its terminals close). */
-  mergeRemovesWorktree: boolean;
-  /** With the worktree, a merged branch goes too. */
-  mergeDeletesBranch: boolean;
+  mergeRemovesWorktree: boolean | null;
+  mergeDeletesBranch: boolean | null;
+  /** What a merge from the done card leaves (SettingValues.AfterMerge); null in a file from before it. */
+  afterMerge: string | null;
+  /** How the done card merges a branch (SettingValues.MergeKind). */
+  mergeKind: string;
+  /** Which way the done card picks first (SettingValues.FinishSuggest). */
+  finishSuggest: string;
+  /** The way last picked on a done card, by repository folder (js/worktreesetuprules.js repoKey). */
+  finishLast: Record<string, string> | null;
+  /** The reviewer last picked on a done card's Review first, by repository folder. */
+  finishReviewer: Record<string, AgentPick> | null;
+  /** Pull requests opened from the done card start as drafts. */
+  draftPullRequests: boolean;
   /** The permission dialog shows a command as written, or as steps (js/compactpreview.js). */
   askView: string;
   /** The view agents in new terminals open in (js/agentview.js). */
@@ -485,6 +499,13 @@ interface ActionSetting {
   shortcut: string | null;
   menu: boolean;
   enabled: boolean;
+}
+
+/** An agent picked to start on something later (the done card's reviewer, js/worktreereviewrules.js): its kind (ProfileIcons' agents), its model and its effort, each empty for the agent's own. */
+interface AgentPick {
+  agent: string;
+  model: string | null;
+  effort: string | null;
 }
 
 /** The window's background (Settings › Appearance › Background): how see-through it is and what shows through, and a picture behind the terminals or the whole window. The defaults are a solid window with no picture, as before. */

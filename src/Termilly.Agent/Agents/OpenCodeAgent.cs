@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
 
 namespace Termilly.Agent;
 
@@ -6,7 +7,9 @@ namespace Termilly.Agent;
 /// What OpenCode gets, for this run only: its "system" theme, which draws on the terminal's own background with its
 /// colours, and no tabs of its own. With them, terminals in one folder share their sessions and each reports the others'
 /// state as its own; OpenCode leaves them out by itself in other apps of many terminals. What the user set themselves, in
-/// OpenCode's config or in the same variable, stays.
+/// OpenCode's config or in the same variable, stays. A session (OpenCode itself, mini or run) also gets Termilly's MCP
+/// server, in its config variable, and runs on a server of its own (--standalone): OpenCode's shared background service
+/// reads no variable of a terminal's.
 /// </summary>
 /// <param name="variable">Reads an environment variable.</param>
 /// <param name="read">Reads a file; null when there's none.</param>
@@ -28,12 +31,63 @@ internal sealed class OpenCodeStarter(Func<string, string?> variable, Func<strin
     /// <summary>The one the helper uses: this process's variables and the user's files.</summary>
     public static OpenCodeStarter ForThisUser() => new(Environment.GetEnvironmentVariable, ReadFile);
 
-    public IReadOnlyList<string> Arguments(AgentLaunch launch) => [];
+    /// <summary>OpenCode's variable for its config, laid over its files.</summary>
+    internal const string Config = "OPENCODE_CONFIG_CONTENT";
 
-    public IReadOnlyDictionary<string, string> Variables(AgentLaunch launch) =>
-        string.IsNullOrEmpty(variable(Settings)) && Missing() is { Count: > 0 } missing
-            ? new Dictionary<string, string> { [Settings] = $"{{{string.Join(',', missing)}}}" }
-            : [];
+    /// <summary>Runs a session on a server of its own, which reads the config variable.</summary>
+    internal const string Standalone = "--standalone";
+
+    /// <summary>OpenCode's commands that are a session: its others (models, auth, upgrade) get no server of their own.</summary>
+    private static readonly HashSet<string> SessionCommands = ["mini", "run"];
+    private static readonly HashSet<string> OtherCommands =
+    [
+        "upgrade", "update", "uninstall", "acp", "api", "debug", "auth", "mcp", "plugin", "models", "stats", "session",
+        "service", "reload", "machine", "pair", "serve",
+    ];
+
+    public IReadOnlyList<string> Arguments(AgentLaunch launch) => GetsServer(launch) ? [Standalone] : [];
+
+    public IReadOnlyDictionary<string, string> Variables(AgentLaunch launch)
+    {
+        var values = new Dictionary<string, string>();
+        if (string.IsNullOrEmpty(variable(Settings)) && Missing() is { Count: > 0 } missing)
+        {
+            values[Settings] = $"{{{string.Join(',', missing)}}}";
+        }
+        if (GetsServer(launch) && UsersConfig() is { } own)
+        {
+            values[Config] = OpenCodeConfig.Over(own, launch.CliProgram, variable(AgentStartVariables.Model), variable(AgentStartVariables.ReadOnly) == AgentStartVariables.On).ToJsonString();
+        }
+        return values;
+    }
+
+    /// <summary>
+    /// Whether this run is a session that gets Termilly's server: OpenCode itself (no command, or a folder to start in),
+    /// mini or run, unless the user's own config variable can't be added to.
+    /// </summary>
+    private bool GetsServer(AgentLaunch launch) =>
+        UsersConfig() is not null
+        && ((launch.UserArguments ?? []).FirstOrDefault(a => !a.StartsWith('-')) is not { } first || SessionCommands.Contains(first) || !OtherCommands.Contains(first));
+
+    /// <summary>
+    /// The config the user put in the variable themselves, which Termilly's part is added to: empty when there's none;
+    /// null when it isn't a JSON object (then it stays as it is, and OpenCode says what's wrong).
+    /// </summary>
+    private JsonObject? UsersConfig()
+    {
+        if (variable(Config) is not { Length: > 0 } own)
+        {
+            return [];
+        }
+        try
+        {
+            return JsonNode.Parse(own, documentOptions: Jsonc) as JsonObject;
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
 
     /// <summary>The settings of ours the user's file leaves open, as JSON; none when it can't be read.</summary>
     private List<string> Missing()
@@ -76,5 +130,55 @@ internal sealed class OpenCodeStarter(Func<string, string?> variable, Func<strin
         {
             return ""; // there, but not to be read now: not valid JSON, so left as it is
         }
+    }
+}
+
+/// <summary>
+/// Termilly's part of OpenCode's config: its MCP server, started as Claude Code's is (termilly mcp), and the model and
+/// read-only its terminal asks for (a team member's, a worker's), which its command can't say.
+/// </summary>
+internal static class OpenCodeConfig
+{
+    /// <summary>The server's name, which OpenCode puts before its tools' names (termilly.list_terminals).</summary>
+    internal const string Server = "termilly";
+    private const string McpCommand = "mcp";
+    /// <summary>OpenCode's own agent that only reads and plans.</summary>
+    private const string PlanAgent = "plan";
+
+    private static class Keys
+    {
+        public const string Mcp = "mcp";
+        public const string Type = "type";
+        public const string Local = "local";
+        public const string Command = "command";
+        public const string Enabled = "enabled";
+        public const string Model = "model";
+        public const string DefaultAgent = "default_agent";
+    }
+
+    /// <summary>The config with Termilly's MCP server, the helper at <paramref name="cli"/>, and what its terminal asks for.</summary>
+    public static JsonObject For(string cli, string? model, bool readOnly) => Over([], cli, model, readOnly);
+
+    /// <summary>
+    /// <paramref name="config"/> (the user's own) with Termilly's part added: its MCP server beside theirs, and the model
+    /// and plan agent its terminal asks for over theirs, so a read-only member stays read-only.
+    /// </summary>
+    public static JsonObject Over(JsonObject config, string cli, string? model, bool readOnly)
+    {
+        if (config[Keys.Mcp] is not JsonObject servers)
+        {
+            servers = [];
+            config[Keys.Mcp] = servers;
+        }
+        servers[Server] = new JsonObject { [Keys.Type] = Keys.Local, [Keys.Command] = new JsonArray(cli, McpCommand), [Keys.Enabled] = true };
+        if (!string.IsNullOrWhiteSpace(model))
+        {
+            config[Keys.Model] = model;
+        }
+        if (readOnly)
+        {
+            config[Keys.DefaultAgent] = PlanAgent;
+        }
+        return config;
     }
 }

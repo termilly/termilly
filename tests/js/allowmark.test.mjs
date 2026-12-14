@@ -43,7 +43,7 @@ test('the terminal menu has Allow everything right after Always send notificatio
 });
 
 test('a shell, or an agent Termilly answers nothing for, has no Allow everything in its menu', () => {
-  for (const kind of [null, AGENT_KIND.copilot]) {
+  for (const kind of [null, AGENT_KIND.openCode]) {
     openTabMenu(terminal(kind), { x: 1, y: 1 });
     assert.ok(!menuLabels().includes(LABEL), String(kind));
     closeMenus();

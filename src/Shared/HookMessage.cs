@@ -181,6 +181,10 @@ internal static class AgentFiles
     public const string ClaudeSettings = "claude-settings.json";
     /// <summary>Termilly's MCP server (--mcp-config), next to the settings.</summary>
     public const string ClaudeMcp = "claude-mcp.json";
+    /// <summary>GitHub Copilot's plugin of Termilly's hooks (--plugin-dir): a folder next to the settings.</summary>
+    public const string CopilotPlugin = "copilot-plugin";
+    /// <summary>Termilly's MCP server for GitHub Copilot (--additional-mcp-config), next to the settings.</summary>
+    public const string CopilotMcp = "copilot-mcp.json";
 }
 
 /// <summary>
