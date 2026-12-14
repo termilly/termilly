@@ -10,6 +10,7 @@ import { wsById, emit, on, EVENTS } from './store.js';
 import { choiceDialog, CHOICE } from './dialogs.js';
 import { showToast } from './toasts.js';
 import { tabsIn, isBeingRemoved } from './worktree.js';
+import { isSettingAside } from './worktreeaside.js';
 import { ON_CLOSE, onClose, QUESTION, holds } from './worktreecloserules.js';
 
 /**
@@ -27,8 +28,8 @@ async function remove(wt, force) {
 on(EVENTS.tabClosed, async closed => {
   const tab = /** @type {Tab} */ (closed);
   const wt = tab.worktree;
-  // What removes a worktree itself (Clean up worktree, a merge) closes its terminals first.
-  if (!wt || tabsIn(wt).length || isBeingRemoved(wt)) return;
+  // What removes a worktree itself (Clean up worktree, a merge) closes its terminals first; one set aside stays as it is.
+  if (!wt || tabsIn(wt).length || isBeingRemoved(wt) || isSettingAside(wt)) return;
   const answer = await request(PAGE.worktreeWork, { repo: wt.repo, path: wt.path, branch: wt.branch, into: wt.base ?? null });
   const work = answer.ok ? answer.work : null;
   const what = onClose({ work, workspaceOpen: !!wsById(tab.wsId), inUse: tabsIn(wt).length > 0 });

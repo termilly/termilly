@@ -17,10 +17,11 @@ import { showMenu, SIDE, CHEVRON_DOWN } from './popups.js';
 import { gitHubOf, askGitHub } from './github.js';
 import { openCleanup } from './worktree.js';
 import { commandFor, withCommand } from './worktreesetuprules.js';
-import { DONE, DO, PROMPT, stateOf, actionsOf, summary, stateWord, warning, labelOf, rowLine } from './worktreedonerules.js';
+import { DONE, DO, PROMPT, stateOf, actionsOf, summary, stateWord, warning, labelOf, rowLine, mergedNote, againSummary, behindLine } from './worktreedonerules.js';
 import { ROUTE, KIND_WORD, routesOf, suggestedRoute } from './worktreeroutes.js';
 import { CARD, CARD_DO, PICK, topHtml, askingHtml, allFilesListHtml } from './worktreedonecard.js';
-import { pullRequest, pushOnly, merge, undoMerge, seeChanges, mergeTargets } from './worktreedoneacts.js';
+import { pullRequest, pushOnly, merge, undoMerge, updateBranch, seeChanges, mergeTargets } from './worktreedoneacts.js';
+import { setAside } from './worktreeaside.js';
 
 /** @typedef {import('./worktreedonerules.js').Work} Work */
 /** @typedef {import('./worktreedonerules.js').PullRequest} PullRequest */
@@ -43,7 +44,7 @@ const redraws = new WeakMap();
 const typers = new WeakMap();
 
 /** The ways that do something on this card yet. */
-const BUILT = new Set(/** @type {string[]} */ ([ROUTE.merge, ROUTE.keep, ROUTE.pullRequest, ROUTE.push]));
+const BUILT = new Set(/** @type {string[]} */ ([ROUTE.merge, ROUTE.keep, ROUTE.pullRequest, ROUTE.push, ROUTE.aside]));
 /** A folded card's line opens it again. */
 const UNFOLD = 'unfold';
 
@@ -160,13 +161,53 @@ function plainHtml(tab, now) {
   const merged = tab.worktree?.merged;
   const base = merged?.base ?? k.work?.base ?? '';
   const agent = agentKind(runningAgent(tab) ?? '').short;
-  const top = now === DONE.merged && merged ? topHtml(ICONS.tick, `Merged into ${merged.base}`, `${merged.commits} commit${merged.commits === 1 ? '' : 's'}`, stateWord(now))
-    : now === DONE.pr && k.pr ? topHtml(ICONS.git, `Pull request #${k.pr.number}`, tab.worktree?.branch ?? '', stateWord(now, k.pr))
-      : topHtml(ICONS.git, tab.worktree?.branch ?? '', k.work ? summary(k.work) : '', stateWord(now));
-  const work = /** @type {Work} */ (k.work ?? { commits: 0, files: [], uncommitted: 0, conflicts: [], base });
-  const buttons = actionsOf(now, work).map((action, i) => `<button class="btn small${i === 0 && action !== DO.undo && action !== DO.openPr ? ' primary' : ''}" ${CARD.action}="${action}"${k.acting ? ' disabled' : ''}>${escapeHtml(labelOf(action, { state: now, base, agent }))}</button>`).join('');
-  return `<div class="cv-done ${now}">${top}`
-    + `${now === DONE.pr ? '<div class="cv-done-note">The worktree stays until the request is merged or closed.</div>' : ''}${buttons ? `<div class="cv-done-acts">${buttons}</div>` : ''}</div>`;
+  const work = /** @type {Work} */ (k.work ?? { commits: 0, files: [], uncommitted: 0, conflicts: [], base, baseOnRemote: true });
+  const buttons = actionsOf(now, work).map((action, i) => `<button class="btn small${i === 0 && action !== DO.undo && action !== DO.openPr ? ' primary' : ''}" ${CARD.action}="${action}"${k.acting ? ' disabled' : ''}>${escapeHtml(labelOf(action, { state: now, base, agent, commits: work.commits }))}</button>`).join('');
+  return `<div class="cv-done ${now}">${plainTopHtml(tab, now, work)}${plainNoteHtml(tab, now, work)}${buttons ? `<div class="cv-done-acts">${buttons}</div>` : ''}</div>`;
+}
+
+/**
+ * The plain card's first line: the merge, the pull request, or the branch.
+ * @param {Tab} tab
+ * @param {string} now
+ * @param {Work} work
+ */
+function plainTopHtml(tab, now, work) {
+  const k = knownOf(tab);
+  const merged = tab.worktree?.merged;
+  const branch = tab.worktree?.branch ?? '';
+  if (now === DONE.merged && merged) return topHtml(ICONS.tick, `Merged into ${merged.base}`, `${merged.commits} commit${merged.commits === 1 ? '' : 's'}`, stateWord(now));
+  if (now === DONE.again && merged) return topHtml(ICONS.git, branch, againSummary(work, merged.base), stateWord(now));
+  if (now === DONE.pr && k.pr) return topHtml(ICONS.git, `Pull request #${k.pr.number}`, branch, stateWord(now, k.pr));
+  return topHtml(ICONS.git, branch, k.work ? summary(k.work) : '', stateWord(now));
+}
+
+/**
+ * The line under it: the merge isn't pushed, what was merged before, or where a pull request leaves the worktree.
+ * @param {Tab} tab
+ * @param {string} now
+ * @param {Work} work
+ */
+function plainNoteHtml(tab, now, work) {
+  const merged = tab.worktree?.merged;
+  const note = now === DONE.merged && knownOf(tab).work ? mergedNote(work)
+    : now === DONE.again && merged ? `${merged.commits} commit${merged.commits === 1 ? '' : 's'} merged earlier`
+      : now === DONE.pr ? 'The worktree stays until the request is merged or closed.' : '';
+  return note ? `<div class="cv-done-note">${escapeHtml(note)}</div>` : '';
+}
+
+/**
+ * The card folded by Keep working: one line, which opens it again.
+ * @param {Tab} tab
+ * @param {string} now
+ * @param {Work | null} work
+ */
+function restingHtml(tab, now, work) {
+  const merged = tab.worktree?.merged;
+  const commits = work?.commits ?? 0;
+  const what = now === DONE.merged && merged ? `merged into ${merged.base}` : `${commits} commit${commits === 1 ? '' : 's'}, not merged`;
+  return `<div class="cv-done resting"><button class="cv-done-line" ${CARD.action}="${UNFOLD}">${topHtml(ICONS.git, tab.worktree?.branch ?? '', what, 'Options')}`
+    + `${CHEVRON_DOWN}</button></div>`;
 }
 
 /**
@@ -179,15 +220,12 @@ export function doneHtml(tab) {
   const now = stateNow(tab);
   if (now === DONE.none || (!k.work && !tab.worktree?.merged)) return '';
   const work = /** @type {Work} */ (k.work);
+  if (k.resting) return restingHtml(tab, now, work);
   const routes = work ? routesOf(now, work).filter(r => BUILT.has(r)) : [];
   if (!routes.length) return plainHtml(tab, now);
-  if (k.resting) {
-    const commits = `${work.commits} commit${work.commits === 1 ? '' : 's'}, not merged`;
-    return `<div class="cv-done resting"><button class="cv-done-line" ${CARD.action}="${UNFOLD}">${topHtml(ICONS.git, tab.worktree?.branch ?? '', commits, 'Options')}`
-      + `${CHEVRON_DOWN}</button></div>`;
-  }
   return askingHtml({
     state: now, work, branch: tab.worktree?.branch ?? '', agent: agentKind(runningAgent(tab) ?? '').short, acting: k.acting, warn: warning(now, work),
+    behind: now === DONE.conflicts ? '' : behindLine(work),
     routes, route: routeOf(tab, routes), allFiles: k.allFiles, filter: k.filter, folded: k.folded, into: k.into ?? work.base, kind: k.kind ?? state.settings.agents.mergeKind,
   });
 }
@@ -219,6 +257,7 @@ async function go(tab, wt, doc) {
   else if (route === ROUTE.keep) k.resting = true;
   else if (route === ROUTE.pullRequest) await pullRequest(wt, doc);
   else if (route === ROUTE.push) await pushOnly(wt, doc);
+  else if (route === ROUTE.aside) setAside(tab, k.work);
 }
 
 /**
@@ -246,6 +285,9 @@ async function act(tab, action) {
     else if (action === DO.update) await typers.get(tab)?.(PROMPT.update(k.work?.base ?? ''));
     else if (action === DO.pr) await pullRequest(wt, doc);
     else if (action === DO.undo) await undoMerge(wt, doc);
+    else if (action === DO.keep) k.resting = true;
+    else if (action === DO.mergeNew && wt.merged) await merge(tab, wt, { into: wt.merged.base, kind: state.settings.agents.mergeKind }, doc);
+    else if (action === DO.updateBranch && k.work && !(await updateBranch(wt, k.work.base, doc))) await typers.get(tab)?.(PROMPT.update(k.work.base));
     else if (action === DO.discard || action === DO.cleanup) await openCleanup(tab);
   } finally {
     k.acting = false;

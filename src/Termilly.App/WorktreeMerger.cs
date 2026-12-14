@@ -162,6 +162,28 @@ internal sealed class WorktreeMerger(LocalGit git)
         return new MergedWork(head, into, commits, before, here ? MergePlaces.Here : MergePlaces.Moved, head);
     }
 
+    /// <summary>
+    /// Update the branch: <paramref name="into"/>'s new commits merged into the agent's branch in its worktree. False,
+    /// and nothing changed, when they conflict: the agent is asked instead.
+    /// </summary>
+    public bool Update(string path, string into)
+    {
+        if (!git.Result(path, GitCommands.RevParse, GitCommands.Verify, GitCommands.QuietLong, GitCommands.Refs.HeadsPrefix + into).Succeeded)
+        {
+            throw new IOException($"{into} isn't a branch here.");
+        }
+        try
+        {
+            git.Text(path, GitCommands.Merge, NoEdit, into);
+            return true;
+        }
+        catch (IOException) when (Worktrees.InMerge(git, path))
+        {
+            git.Text(path, GitCommands.Merge, Abort);
+            return false;
+        }
+    }
+
     private bool HasUnmerged(string folder) => git.Text(folder, GitCommands.ListFiles, Unmerged).Length > 0;
 
     /// <summary>Does <paramref name="work"/> in a worktree on <paramref name="branch"/> made for it, removed after.</summary>

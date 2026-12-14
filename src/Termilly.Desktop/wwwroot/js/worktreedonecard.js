@@ -36,8 +36,8 @@ export const PICK = Object.freeze({ into: 'into', kind: 'kind' });
 
 /**
  * What the card is drawn from. route: the way picked; allFiles: Show all is open, with its filter and the folders
- * folded; into, kind: the merge's target and kind.
- * @typedef {{ state: string, work: Work, branch: string, agent: string, acting: boolean, warn: string,
+ * folded; into, kind: the merge's target and kind; behind: how far the base moved on, for Update the branch.
+ * @typedef {{ state: string, work: Work, branch: string, agent: string, acting: boolean, warn: string, behind?: string,
  *   routes: string[], route: string, allFiles: boolean, filter: string, folded: Set<string>, into: string, kind: string }} CardView
  */
 
@@ -139,6 +139,8 @@ export function askingHtml(v) {
   const top = topHtml(ICONS.git, v.branch, summary(v.work), stateWord(v.state));
   const files = !v.work.files.length ? '' : v.allFiles ? allHtml(v) : foldedHtml(v.work.files);
   const warn = v.warn ? `<div class="cv-done-warn">${escapeHtml(v.warn)}</div>` : '';
+  const behind = v.behind ? `<div class="cv-done-behind">${escapeHtml(v.behind)}<button class="link-btn" ${CARD.action}="${DO.updateBranch}"${v.acting ? ' disabled' : ''}>`
+    + `${escapeHtml(labelOf(DO.updateBranch, { state: v.state, base: v.into, agent: v.agent }))}</button></div>` : '';
   const routes = v.routes.length ? `<div class="cv-done-ask">Where does the work go?</div><div class="cv-routes">${v.routes.map(r => routeHtml(v, r)).join('')}</div>` : '';
-  return `<div class="cv-done ${v.state}">${top}${files}${warn}${routes}${buttonsHtml(v)}</div>`;
+  return `<div class="cv-done ${v.state}">${top}${files}${warn}${behind}${routes}${buttonsHtml(v)}</div>`;
 }

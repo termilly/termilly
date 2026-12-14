@@ -126,6 +126,8 @@ interface Workspace {
   agentsWorkIn?: string;
   /** The branch its agents' worktrees start from; none: the one its folder has checked out. */
   worktreesFrom?: string | null;
+  /** Agents' worktrees set aside from their done card: their terminals closed, the worktrees kept (js/worktreeaside.js). */
+  setAside?: import('../wwwroot/js/worktreeaside.js').SetAside[];
   focusId: string | null;
   root: LayoutNode | null;
   note?: Note | null;

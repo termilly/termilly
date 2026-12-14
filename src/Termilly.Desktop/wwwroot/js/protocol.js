@@ -253,6 +253,7 @@ export const PAGE = Object.freeze({
   worktreeSetupStop: 'worktree:setupStop',
   worktreeStatus: 'worktree:status',
   worktreeUndoMerge: 'worktree:undoMerge',
+  worktreeUpdate: 'worktree:update',
   worktreeWork: 'worktree:work',
 });
 
@@ -697,6 +698,7 @@ export const HOST = Object.freeze({
 /** @typedef {{ path?: string|null }} Page_worktreeSetupStop */
 /** @typedef {{ requestId?: string|null, repo?: string|null, path?: string|null, branch?: string|null, into?: string|null }} Page_worktreeStatus */
 /** @typedef {{ requestId?: string|null, repo?: string|null, commit?: string|null, into?: string|null, before?: string|null }} Page_worktreeUndoMerge */
+/** @typedef {{ requestId?: string|null, path?: string|null, into?: string|null }} Page_worktreeUpdate */
 /** @typedef {{ requestId?: string|null, repo?: string|null, path?: string|null, branch?: string|null, into?: string|null, since?: string|null }} Page_worktreeWork */
 
 /** @typedef {{ actions: Array<any> }} Host_actionDefaults */
@@ -893,12 +895,13 @@ export const HOST = Object.freeze({
 /** @typedef {{ requestId: string|null, repo: string, path: string, branch: string, copied: any, ok: boolean }} Host_worktreeReply_0 */
 /** @typedef {{ requestId: string|null, status: any, ok: boolean }} Host_worktreeReply_1 */
 /** @typedef {{ requestId: string|null, ok: boolean }} Host_worktreeReply_2 */
-/** @typedef {{ requestId: string|null, work: any, ok: boolean }} Host_worktreeReply_3 */
-/** @typedef {{ requestId: string|null, commit: string, base: string, commits: number, before: string, place: string, head: string, ok: boolean }} Host_worktreeReply_4 */
-/** @typedef {{ requestId: string|null, exitCode: number, output: string, stopped: boolean, ok: boolean }} Host_worktreeReply_5 */
-/** @typedef {{ requestId: string|null, message: string, ok: boolean }} Host_worktreeReply_6 */
-/** @typedef {{ requestId: string|null, name: string, ok: boolean }} Host_worktreeReply_7 */
-/** @typedef {Host_worktreeReply_0|Host_worktreeReply_1|Host_worktreeReply_2|Host_worktreeReply_3|Host_worktreeReply_4|Host_worktreeReply_5|Host_worktreeReply_6|Host_worktreeReply_7} Host_worktreeReply */
+/** @typedef {{ requestId: string|null, updated: boolean, ok: boolean }} Host_worktreeReply_3 */
+/** @typedef {{ requestId: string|null, work: any, ok: boolean }} Host_worktreeReply_4 */
+/** @typedef {{ requestId: string|null, commit: string, base: string, commits: number, before: string, place: string, head: string, ok: boolean }} Host_worktreeReply_5 */
+/** @typedef {{ requestId: string|null, exitCode: number, output: string, stopped: boolean, ok: boolean }} Host_worktreeReply_6 */
+/** @typedef {{ requestId: string|null, message: string, ok: boolean }} Host_worktreeReply_7 */
+/** @typedef {{ requestId: string|null, name: string, ok: boolean }} Host_worktreeReply_8 */
+/** @typedef {Host_worktreeReply_0|Host_worktreeReply_1|Host_worktreeReply_2|Host_worktreeReply_3|Host_worktreeReply_4|Host_worktreeReply_5|Host_worktreeReply_6|Host_worktreeReply_7|Host_worktreeReply_8} Host_worktreeReply */
 
 /**
  * @typedef {{
@@ -1150,6 +1153,7 @@ export const HOST = Object.freeze({
  *   'worktree:setupStop': Page_worktreeSetupStop,
  *   'worktree:status': Page_worktreeStatus,
  *   'worktree:undoMerge': Page_worktreeUndoMerge,
+ *   'worktree:update': Page_worktreeUpdate,
  *   'worktree:work': Page_worktreeWork,
  * }} PageMessages
  */

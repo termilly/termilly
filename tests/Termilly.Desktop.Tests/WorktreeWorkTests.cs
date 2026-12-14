@@ -77,12 +77,29 @@ public sealed class WorktreeWorkTests : IDisposable
         Assert.Equal((false, 0), (info.BaseOnRemote, info.Behind));
         Commit(Repo, "b.txt", "new\n", "on main");
         Commit(Repo, "c.txt", "new\n", "on main again");
-        Git(Repo, "update-ref", "refs/remotes/origin/main", "main");
+        Git(Repo, "update-ref", "refs/remotes/origin/main", "main~1");
         info = _work.Info(Repo, Tree, Branch);
-        Assert.Equal((true, 2), (info.BaseOnRemote, info.Behind));
+        Assert.Equal((true, 2, 1), (info.BaseOnRemote, info.Behind, info.Ahead));
         Git(Repo, "update-ref", "refs/remotes/origin/other", "main");
         Git(Repo, "update-ref", "-d", "refs/remotes/origin/main");
         Assert.False(_work.Info(Repo, Tree, Branch).BaseOnRemote);
+    }
+
+    /// <summary>Update the branch: the base's new commits merged into it in its worktree; one that conflicts is left to the agent, as it was.</summary>
+    [Fact]
+    public void UpdatingTheBranchBringsInTheBaseUnlessItConflicts()
+    {
+        Commit(Tree, "b.txt", "mine\n", "mine");
+        Commit(Repo, "c.txt", "theirs\n", "theirs");
+        Assert.True(_merger.Update(Tree, "main"));
+        Assert.True(File.Exists(Path.Combine(Tree, "c.txt")));
+        Assert.Equal(0, _work.Info(Repo, Tree, Branch).Behind);
+        Commit(Tree, "a.txt", "one\nTWO here\n", "there");
+        Commit(Repo, "a.txt", "one\nTWO main\n", "here");
+        var before = Git(Tree, "rev-parse", "HEAD");
+        Assert.False(_merger.Update(Tree, "main"));
+        Assert.Equal(before, Git(Tree, "rev-parse", "HEAD"));
+        Assert.Equal("", Git(Tree, "status", "--porcelain"));
     }
 
     [Fact]

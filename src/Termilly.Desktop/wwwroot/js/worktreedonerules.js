@@ -5,9 +5,10 @@
 /**
  * What a worktree's branch holds (WorktreeWork.cs): against `base`, the branch the repository's folder is on.
  * conflicts: the files a merge would conflict in; null when git can't say. from, head: the commits the branch parted
- * at and stands at. baseOnRemote: a remote has the base branch; behind: the base's commits the branch doesn't have.
+ * at and stands at. baseOnRemote: a remote has the base branch; behind: the base's commits the branch doesn't have;
+ * ahead: the base's commits the remote's copy doesn't have (none without one).
  * @typedef {{ branch: string, base: string, from: string, head: string, commits: number, files: { path: string, added: number, removed: number }[],
- *   uncommitted: number, conflicts: string[] | null, exists: boolean, baseOnRemote?: boolean, behind?: number }} Work
+ *   uncommitted: number, conflicts: string[] | null, exists: boolean, baseOnRemote?: boolean, behind?: number, ahead?: number | null }} Work
  */
 /**
  * A merge done from the card: where the branch it went into is now and was before (what Undo puts it back to; none for
@@ -20,13 +21,15 @@
 /**
  * The card's states. none: no card (the branch holds nothing yet). working: the agent is at it. ready: all
  * committed, merges cleanly. uncommitted: files changed and not committed. conflicts: a merge would conflict.
- * pr: the branch has a pull request. merged: merged from the card.
+ * pr: the branch has a pull request. merged: merged from the card. again: merged, and commits came after it (counted
+ * since the merge).
  */
-export const DONE = Object.freeze({ none: 'none', working: 'working', ready: 'ready', uncommitted: 'uncommitted', conflicts: 'conflicts', pr: 'pr', merged: 'merged' });
+export const DONE = Object.freeze({ none: 'none', working: 'working', ready: 'ready', uncommitted: 'uncommitted', conflicts: 'conflicts', pr: 'pr', merged: 'merged', again: 'again' });
 
 /** What the card's buttons do. */
 export const DO = Object.freeze({
   pr: 'pr', merge: 'merge', see: 'see', discard: 'discard', commit: 'commit', update: 'update', undo: 'undo', cleanup: 'cleanup', openPr: 'open-pr',
+  keep: 'keep', mergeNew: 'merge-new', updateBranch: 'update-branch',
 });
 
 /**
@@ -41,7 +44,8 @@ export function stateOf({ work, busy, merged, pr }) {
   if (busy) return DONE.working;
   if (pr) return DONE.pr;
   if (work.uncommitted) return DONE.uncommitted;
-  return work.conflicts?.length ? DONE.conflicts : DONE.ready;
+  if (work.conflicts?.length) return DONE.conflicts;
+  return merged ? DONE.again : DONE.ready;
 }
 
 /**
@@ -56,7 +60,8 @@ export function actionsOf(state, work) {
     // Nothing committed: nothing a pull request could hold.
     case DONE.uncommitted: return work.commits ? [DO.commit, DO.pr, DO.see] : [DO.commit, DO.see, DO.discard];
     case DONE.conflicts: return [DO.update, DO.pr, DO.see];
-    case DONE.merged: return [DO.undo, DO.cleanup];
+    case DONE.merged: return [DO.keep, DO.cleanup, DO.undo];
+    case DONE.again: return [DO.mergeNew, DO.keep, DO.see];
     case DONE.pr: return [DO.openPr, DO.see, DO.cleanup];
     default: return [];
   }
@@ -79,7 +84,7 @@ export const summary = work => (work.commits
 /** GitHub's states of a pull request, in the card's words. @type {Record<string, string>} */
 const PR_WORD = { OPEN: 'Open', MERGED: 'Merged', CLOSED: 'Closed' };
 /** @type {Record<string, string>} */
-const WORD = { [DONE.working]: 'Working', [DONE.ready]: 'Ready', [DONE.uncommitted]: 'Ready', [DONE.conflicts]: 'Conflicts', [DONE.merged]: 'Done' };
+const WORD = { [DONE.working]: 'Working', [DONE.ready]: 'Ready', [DONE.uncommitted]: 'Ready', [DONE.conflicts]: 'Conflicts', [DONE.merged]: 'Done', [DONE.again]: 'Ready' };
 
 /**
  * The word at the card's end.
@@ -110,9 +115,10 @@ export function warning(state, work) {
 /**
  * A button's words.
  * @param {string} action
- * @param {{ state: string, base: string, agent: string }} at agent: the agent's short name
+ * @param {{ state: string, base: string, agent: string, commits?: number }} at agent: the agent's short name; commits:
+ *   how many are new since a merge
  */
-export function labelOf(action, { state, base, agent }) {
+export function labelOf(action, { state, base, agent, commits = 0 }) {
   switch (action) {
     case DO.pr: return state === DONE.uncommitted ? 'Open a pull request without it' : state === DONE.conflicts ? 'Open a pull request anyway' : 'Open a pull request';
     case DO.merge: return `Merge into ${base}`;
@@ -120,11 +126,36 @@ export function labelOf(action, { state, base, agent }) {
     case DO.update: return `Ask ${agent} to update the branch`;
     case DO.discard: return 'Discard the worktree';
     case DO.undo: return 'Undo the merge';
-    case DO.cleanup: return state === DONE.pr ? 'Remove the worktree now' : 'Clean up worktree';
+    case DO.cleanup: return state === DONE.pr ? 'Remove the worktree now' : state === DONE.merged ? 'Clean up' : 'Clean up worktree';
     case DO.openPr: return 'Open on GitHub';
+    case DO.keep: return 'Keep working';
+    case DO.mergeNew: return commits === 1 ? 'Merge the new commit' : `Merge the ${commits} new commits`;
+    case DO.updateBranch: return 'Update the branch';
     default: return 'See the changes';
   }
 }
+
+/**
+ * Under a merge: whether the branch it went into is pushed. Its remote's copy is behind by so many commits, or it has none.
+ * @param {Work} work
+ */
+export function mergedNote(work) {
+  if (!work.baseOnRemote) return `Not pushed. ${work.base} isn’t on origin.`;
+  return work.ahead ? `Not pushed. ${work.base} is ${count(work.ahead, 'commit')} ahead of origin.` : '';
+}
+
+/**
+ * The card after a merge, when the agent went on: what came since, and where the merge went.
+ * @param {Work} work counted since the merge
+ * @param {string} base
+ */
+export const againSummary = (work, base) => `${count(work.commits, 'new commit')} since the merge · into ${base}`;
+
+/**
+ * The base moved on while the agent worked: how far, for Update the branch; '' when it didn't.
+ * @param {Work} work
+ */
+export const behindLine = work => (work.behind ? `${work.base} has ${count(work.behind, 'new commit')}` : '');
 
 /** What the agent is asked when a button asks it. */
 export const PROMPT = Object.freeze({
@@ -139,6 +170,6 @@ export const PROMPT = Object.freeze({
  * @param {Work | Merged} work
  */
 export function rowLine(state, work) {
-  if (state === DONE.ready) return `Ready · ${count(work.commits, 'commit')}`;
+  if (state === DONE.ready || state === DONE.again) return `Ready · ${count(work.commits, 'commit')}`;
   return state === DONE.merged ? `Merged into ${work.base}` : null;
 }

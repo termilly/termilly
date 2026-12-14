@@ -251,6 +251,12 @@ internal static partial class FromPage
         public static string Type => "worktree:merge";
     }
 
+    /// <summary>Update the branch: the base Into merged into the worktree's branch in its folder Path, unless it conflicts.</summary>
+    internal sealed record WorktreeUpdate(string? RequestId = null, string? Path = null, string? Into = null) : IPageMessage
+    {
+        public static string Type => "worktree:update";
+    }
+
     /// <summary>Takes a merge out again, while nothing came after it: Into goes back to Before (null: the merge commit's first parent).</summary>
     internal sealed record WorktreeUndoMerge(string? RequestId = null, string? Repo = null, string? Commit = null, string? Into = null, string? Before = null) : IPageMessage
     {
@@ -390,6 +396,14 @@ internal static partial class ToPage
     }
 
     internal sealed record WorktreeDone(string? RequestId) : IHostMessage
+    {
+        public static string Type => "worktree:reply";
+
+        public bool Ok { get; } = true;
+    }
+
+    /// <summary>The branch was brought up to date (Updated), or wasn't, as it would conflict: the agent is asked then.</summary>
+    internal sealed record WorktreeUpdated(string? RequestId, bool Updated) : IHostMessage
     {
         public static string Type => "worktree:reply";
 

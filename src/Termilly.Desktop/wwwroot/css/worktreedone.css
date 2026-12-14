@@ -32,3 +32,4 @@
 .cv-done-line { display: flex; align-items: center; gap: 6px; width: 100%; color: inherit; text-align: left; }
 .cv-done-line .cv-done-top { flex: 1; min-width: 0; }
 .cv-done-line > svg { flex: none; width: 12px; height: 12px; fill: none; stroke: var(--muted); stroke-width: 1.6; }
+.cv-done-behind { display: flex; align-items: center; gap: 8px; margin-top: 6px; color: var(--muted); }

@@ -13,7 +13,7 @@ internal sealed record WorkFile(string Path, int Added, int Removed);
 /// the branch parted at and stands at: between them is what the branch did.
 /// </summary>
 internal sealed record WorkInfo(string Branch, string Base, string From, string Head, int Commits, IReadOnlyList<WorkFile> Files, int Uncommitted, IReadOnlyList<string>? Conflicts, bool Exists,
-    bool BaseOnRemote = false, int Behind = 0);
+    bool BaseOnRemote = false, int Behind = 0, int? Ahead = null);
 
 /// <summary>
 /// The done card of an agent in a worktree (js/worktreedone.js): what its branch holds against a branch, whether a
@@ -61,14 +61,19 @@ internal sealed partial class WorktreeWork(LocalGit git)
         var from = after ?? git.Text(repo, GitCommands.MergeBase, into, branch);
         var head = git.Text(repo, GitCommands.RevParse, branch);
         var behind = int.Parse(git.Text(repo, GitCommands.RevList, Count, branch + GitCommands.Range + into), CultureInfo.InvariantCulture);
+        var remote = RemoteOf(repo, into);
+        int? ahead = remote is null ? null : int.Parse(git.Text(repo, GitCommands.RevList, Count, remote + GitCommands.Range + into), CultureInfo.InvariantCulture);
         return new WorkInfo(branch, into, from, head, commits, files, uncommitted, commits > 0 ? Conflicts(repo, into, branch) : [], exists,
-            OnRemote(repo, into), behind);
+            remote is not null, behind, ahead);
     }
 
-    /// <summary>Whether a remote has the branch: pushing one made from it then publishes only what's new.</summary>
-    private bool OnRemote(string repo, string branch) =>
-        git.Text(repo, ForEachRef, RefName, RemotesPrefix).Split('\n', StringSplitOptions.RemoveEmptyEntries)
-            .Any(r => r.TrimEnd('\r').EndsWith('/' + branch, StringComparison.Ordinal) && r.Count(c => c == '/') == RemoteRefSlashes + branch.Count(c => c == '/'));
+    /// <summary>
+    /// A remote's copy of the branch, or null: with one, pushing a branch made from it publishes only what's new, and
+    /// the merged card says how far ahead of it the branch is.
+    /// </summary>
+    private string? RemoteOf(string repo, string branch) =>
+        git.Text(repo, ForEachRef, RefName, RemotesPrefix).Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(r => r.TrimEnd('\r'))
+            .FirstOrDefault(r => r.EndsWith('/' + branch, StringComparison.Ordinal) && r.Count(c => c == '/') == RemoteRefSlashes + branch.Count(c => c == '/'));
 
     /// <summary>numstat's line: added, removed, path, with tabs between.</summary>
     private static WorkFile FileOf(string line)

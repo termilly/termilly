@@ -104,6 +104,23 @@ export async function undoMerge(wt, doc) {
 }
 
 /**
+ * Update the branch: the base's new commits merged into it in its worktree. False when they would conflict, and the
+ * branch is as it was: the agent is asked then.
+ * @param {Worktree} wt
+ * @param {string} base
+ * @param {Document} doc
+ */
+export async function updateBranch(wt, base, doc) {
+  const done = await request(PAGE.worktreeUpdate, { path: wt.path, into: base });
+  if (!done.ok) {
+    showToast({ text: done.message }, doc);
+    return true;
+  }
+  if (done.updated) emit(EVENTS.gitChanged);
+  return done.updated;
+}
+
+/**
  * The changes in the Git window, on the worktree: everything on the branch, or what isn't committed when that is all.
  * @param {Worktree} wt
  * @param {Work | null} work
