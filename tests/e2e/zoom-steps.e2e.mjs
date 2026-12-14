@@ -23,6 +23,8 @@ const SEARCH_BOX_HEIGHT = 24;
 
 let app;
 let failed = false;
+/** The window's width in the page's pixels at 100%, as it starts: what a zoom divides. */
+let widthAtDesigned = 0;
 
 /** A test that marks the run failed when it throws. @param {string} name @param {() => Promise<void>} run */
 const step = (name, run) => test(name, async () => {
@@ -54,6 +56,7 @@ after(async () => { await app?.stop({ failed }); });
 step('the window’s bar ends with -, the percentage and +, inside the bar, and no slider', async () => {
   await app.waitFor(`${BAR} ${VALUE}`);
   assert.equal(await shown(BAR), `${DESIGNED}%`);
+  widthAtDesigned = await app.eval(() => globalThis.innerWidth);
   const place = await app.eval((t, s) => {
     const box = (/** @type {string} */ q) => t.$(`${s.bar} ${q}`).getBoundingClientRect();
     const bar = t.$(s.bar).getBoundingClientRect();
@@ -104,7 +107,7 @@ step('Settings › Appearance › Text has a Zoom row with the same buttons and 
 
 step('at a big zoom Settings’ list starts with its title and the search box, whole, and scrolls to its last row', async () => {
   // The biggest zoom that leaves the window wider than Settings' narrow layout, which has neither.
-  const width = await app.eval(async t => globalThis.innerWidth * (await t.import('store.js')).state.settings.interface.zoom / 100);
+  const width = widthAtDesigned;
   const big = Math.min(BIGGEST, Math.floor(width / (NARROW + STEP) * 100 / STEP) * STEP);
   await app.eval(async (t, percent) => (await t.import('zoomsteps.js')).setZoom(percent), big);
   assert.equal(await zoom(), big);
