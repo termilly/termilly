@@ -114,7 +114,7 @@ const SPECS = [
   // The home computer's start-up screen: its blue inside a light blue frame, white text, its own green and yellow.
   { id: 'c64', name: 'C64', base: 'dark',
     ui: { bg: '#352879', surface: '#40318d', header: '#4b3da0', raised: '#4b3da0', border: '#6c5eb5', text: '#eeeaff', muted: '#a59cf0', accent: '#9ad284', attention: '#e6e35a', danger: '#ff7a8a', ok: '#9ad284' },
-    term: { bg: '#40318d', fg: '#eeeaff', cursor: '#a59cf0', ansi: ['#40318d', '#ff7a8a', '#a6e36b', '#e6e35a', '#8fb0ff', '#ff8ad8', '#5fd4c8', '#d8d4f5', '#8e85e0', '#ff9aa6', '#c2f08f', '#f2f08a', '#b3caff', '#ffaee6', '#8ae6dc', '#ffffff'] },
+    term: { bg: '#40318d', fg: '#eeeaff', cursor: '#a59cf0', ansi: ['#40318d', '#ff8f9c', '#a6e36b', '#e6e35a', '#8fb0ff', '#ff8ad8', '#5fd4c8', '#d8d4f5', '#a39bee', '#ffa8b2', '#c2f08f', '#f2f08a', '#b3caff', '#ffaee6', '#8ae6dc', '#ffffff'] },
     over: { '--hover': 'rgba(120, 105, 196, 0.35)' } },
   { id: 'green-phosphor', name: 'Green Phosphor', base: 'dark',
     ui: { bg: '#020a02', surface: '#031103', header: '#020d02', raised: '#062006', border: '#0b3d16', text: '#33ff66', muted: '#1fae46', accent: '#66ff99', attention: '#ccff66', danger: '#ff6b6b', ok: '#33ff66' },
