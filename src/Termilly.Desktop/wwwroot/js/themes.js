@@ -111,6 +111,11 @@ const SPECS = [
     ui: { bg: '#000080', surface: '#0000aa', header: '#0000aa', raised: '#0000aa', border: '#55ffff', text: '#55ffff', muted: '#aaaaaa', accent: '#ffff55', attention: '#ffff55', danger: '#ff5555', ok: '#55ff55' },
     term: { bg: '#0000aa', fg: '#55ffff', cursor: '#ffff55', ansi: ['#0000aa', '#ff5555', '#55ff55', '#ffff55', '#55aaff', '#ff55ff', '#55ffff', '#aaaaaa', '#8080ff', '#ff7777', '#77ff77', '#ffff88', '#aad4ff', '#ff88ff', '#aaffff', '#ffffff'] },
     over: { '--accent-fill': 'rgba(0, 170, 170, 0.75)', '--text-strong': '#ffffff', '--faint': '#8c8cff', '--hover': 'rgba(85, 255, 255, 0.16)' } },
+  // The home computer's start-up screen: its blue inside a light blue frame, white text, its own green and yellow.
+  { id: 'c64', name: 'C64', base: 'dark',
+    ui: { bg: '#352879', surface: '#40318d', header: '#4b3da0', raised: '#4b3da0', border: '#6c5eb5', text: '#eeeaff', muted: '#a59cf0', accent: '#9ad284', attention: '#e6e35a', danger: '#ff7a8a', ok: '#9ad284' },
+    term: { bg: '#40318d', fg: '#eeeaff', cursor: '#a59cf0', ansi: ['#40318d', '#ff7a8a', '#a6e36b', '#e6e35a', '#8fb0ff', '#ff8ad8', '#5fd4c8', '#d8d4f5', '#8e85e0', '#ff9aa6', '#c2f08f', '#f2f08a', '#b3caff', '#ffaee6', '#8ae6dc', '#ffffff'] },
+    over: { '--hover': 'rgba(120, 105, 196, 0.35)' } },
   { id: 'green-phosphor', name: 'Green Phosphor', base: 'dark',
     ui: { bg: '#020a02', surface: '#031103', header: '#020d02', raised: '#062006', border: '#0b3d16', text: '#33ff66', muted: '#1fae46', accent: '#66ff99', attention: '#ccff66', danger: '#ff6b6b', ok: '#33ff66' },
     term: { bg: '#031103', fg: '#33ff66', ansi: ['#031103', '#e0ff70', '#33ff66', '#b8ff4d', '#2ecc71', '#7dffb0', '#4dffd2', '#a6ffbf', '#1a7a35', '#eeff99', '#66ff8f', '#d4ff80', '#5ce68f', '#a3ffc8', '#80ffe0', '#d9ffe3'] } },
