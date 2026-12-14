@@ -70,9 +70,9 @@ test('OpenCode\'s record of its busy session names it: that session resumes', ()
     'working ses_da91c0aefffeiktdkq2EuK5WKh', 'done ses_da91c0aefffeiktdkq2EuK5WKh']);
   // Its own /new moves it to another session: the host hears the old one was replaced (a team member follows it).
   const replaced = () => sentToHost.filter(m => m.type === 'agent:reported' && m.id === tab.id && m.replaced).map(m => m.session);
-  assert.deepEqual(replaced(), []);
+  assert.deepEqual(replaced(), ['ses_da91c0aefffeiktdkq2EuK5WKh'], 'the first session heard of');
   states(tab, ['state=working:id=ses_db02c0aefffeiktdkq2EuK5WKz:app=opencode']);
-  assert.deepEqual(replaced(), ['ses_db02c0aefffeiktdkq2EuK5WKz']);
+  assert.deepEqual(replaced(), ['ses_da91c0aefffeiktdkq2EuK5WKh', 'ses_db02c0aefffeiktdkq2EuK5WKz']);
   programLeft(tab);
   assert.equal(told().at(-1), 'exited null');
   // A crash: the host saw its program go, with no record of its leaving.
