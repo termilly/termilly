@@ -29,6 +29,12 @@ test('a closing terminal keeps its agent\'s session only once the agent had a tu
   assert.equal(closedAgentSessionOf({ hibernated: { session: SESSION, kind: 'claude' } })?.agentSession, SESSION);
 });
 
+test('a resumed conversation is kept when closed before its next turn', () => {
+  const tab = { resumedSession: SESSION, agent: { session: SESSION, kind: 'claude', hadTurn: false } };
+  assert.equal(closedAgentSessionOf(tab)?.agentSession, SESSION);
+  assert.equal(closedAgentSessionOf({ ...tab, resumedSession: OTHER }), null, 'another session, new and without a turn');
+});
+
 test('a saved session is read back; Claude Code when the agent isn\'t said', () => {
   assert.deepEqual(savedAgentSession({ agentSession: SESSION, agentFolder: 'D:\\x' }), { session: SESSION, kind: 'claude', folder: 'D:\\x' });
   assert.deepEqual(savedAgentSession({ agentSession: SESSION, agentKind: 'codex' }), { session: SESSION, kind: 'codex', folder: null });

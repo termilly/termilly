@@ -120,13 +120,13 @@ export function restAside(tab) {
  */
 export function wake(tab) {
   if (!tab.hibernated) return;
-  const { session, kind } = tab.hibernated;
+  const { session, kind, folder } = tab.hibernated;
   tab.hibernated = null;
   const command = resumeAgentCommand(session, kind);
   if (command) typeAtPrompt(tab, command); // after a restart its shell may still be starting
   // Known as the terminal's session until the agent says so itself (Codex does only after a prompt): set aside or
   // restarted before then, it isn't lost.
-  prepareStart(tab, { resumeSession: session, resumeKind: kind });
+  prepareStart(tab, { resumeSession: session, resumeKind: kind, resumeFolder: folder ?? null });
   activityChanged(tab, true);
 }
 

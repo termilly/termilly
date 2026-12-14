@@ -186,12 +186,12 @@ export function applySnapshot(saved, earlyStarted = []) {
     } else if (early.has(tab.id)) {
       // Its shell started before the page was up and typed the command itself: the page waits for the agent, and
       // types the command again only if the shell is still at its prompt a while later (resumeTyped).
-      prepareStart(tab, { resumeSession: session, resumeKind: kind });
+      prepareStart(tab, { resumeSession: session, resumeKind: kind, resumeFolder: folder });
       startResuming(tab, session, kind, true);
       resumeTyped(tab, command);
       resumeStep(tab.id, 'command typed before the page was up');
     } else {
-      prepareStart(tab, { resumeSession: session, resumeKind: kind, command });
+      prepareStart(tab, { resumeSession: session, resumeKind: kind, resumeFolder: folder, command });
       startResuming(tab, session, kind);
     }
   }

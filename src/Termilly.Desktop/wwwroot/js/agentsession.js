@@ -28,12 +28,12 @@ export function agentSessionOf(tab) {
 }
 
 /**
- * What a closing terminal keeps of its agent's session: none for an agent that never had a turn, as there's no
- * conversation yet to resume.
+ * What a closing terminal keeps of its agent's session: none for a new agent that never had a turn, as there's no
+ * conversation yet to resume. A resumed one has it, before its next turn too.
  * @param {Tab} tab
  */
 export function closedAgentSessionOf(tab) {
-  if (tab.agent?.session && !tab.agent.hadTurn) return null;
+  if (tab.agent?.session && !tab.agent.hadTurn && tab.agent.session !== tab.resumedSession) return null;
   return agentSessionOf(tab);
 }
 
