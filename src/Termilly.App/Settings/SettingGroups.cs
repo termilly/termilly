@@ -397,6 +397,8 @@ internal sealed record NotificationSettings
     public string CenterWhen { get; init; } = SettingValues.CenterWhen.Default;
     /// <summary>The sound (wwwroot/sounds, js/sounds.js) when an agent needs the user or wants attention; Off by choosing none.</summary>
     public string SoundNeedsInput { get; init; } = SettingValues.Sound.Ping1;
+    /// <summary>When the sounds play (js/sounds.js), by where the user is: the same choices as <see cref="CenterWhen"/>.</summary>
+    public string SoundWhen { get; init; } = SettingValues.SoundWhen.Default;
     public string SoundError { get; init; } = SettingValues.Sound.None;
     public string SoundDone { get; init; } = SettingValues.Sound.None;
     /// <summary>When quitting asks first, because something is still running.</summary>
@@ -408,6 +410,7 @@ internal sealed record NotificationSettings
     public NotificationSettings Normalize() => this with
     {
         CenterWhen = SettingChecks.OneOf(CenterWhen, SettingValues.CenterWhen.All, SettingValues.CenterWhen.Default),
+        SoundWhen = SettingChecks.OneOf(SoundWhen, SettingValues.SoundWhen.All, SettingValues.SoundWhen.Default),
         SoundNeedsInput = SettingChecks.OneOf(SoundNeedsInput, SettingValues.Sound.All, SettingValues.Sound.Ping1),
         SoundError = SettingChecks.OneOf(SoundError, SettingValues.Sound.All, SettingValues.Sound.None),
         SoundDone = SettingChecks.OneOf(SoundDone, SettingValues.Sound.All, SettingValues.Sound.None),

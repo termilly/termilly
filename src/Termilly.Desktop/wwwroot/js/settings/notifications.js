@@ -29,13 +29,15 @@ const JUMP_CHORD = 'Ctrl+Alt+J';
 
 const WHEN_SETTING = 'notifications.centerWhen';
 const WHEN_LABEL = 'Add terminal notifications';
-/** When a terminal's news goes to the notification center. */
+/** When a terminal's news goes to the notification center, and when its agent's sounds play. */
 const WHEN_CHOICES = [
   [centerWhen.always, 'Always'],
   [centerWhen.terminal, 'When the terminal isn’t in focus'],
   [centerWhen.workspace, 'When the workspace isn’t in focus'],
   [centerWhen.app, 'When Termilly isn’t in focus'],
 ];
+const SOUND_WHEN_SETTING = 'notifications.soundWhen';
+const SOUND_WHEN_LABEL = 'Play sounds';
 
 /** The sounds to pick from: none, then ping-1…ping-5 as Ping 1…Ping 5. */
 const SOUND_CHOICES = sound.all.map(v => [v, v === sound.none ? 'Off' : v.replace(/^ping-/, 'Ping ')]);
@@ -121,7 +123,8 @@ const NOTIFICATIONS = {
         ? '<span class="warn">Another app uses Ctrl Alt J. Inside Termilly, Ctrl Shift J works.</span>'
         : 'Ctrl Alt J, bringing Termilly forward. Inside it: Ctrl Shift J.',
       toggle('notifications.jumpHotkey'), { keywords: 'global shortcut hotkey jump ctrl alt j' }))
-    + group('Sounds', row('Agent needs you', '', soundPicker('notifications.soundNeedsInput'), { keywords: 'sound ping beep audio agent waits' })
+    + group('Sounds', row(SOUND_WHEN_LABEL, '', picker(SOUND_WHEN_SETTING, WHEN_CHOICES, SOUND_WHEN_LABEL), { keywords: 'sound ping audio when always focus focused terminal workspace termilly in view' })
+      + row('Agent needs you', '', soundPicker('notifications.soundNeedsInput'), { keywords: 'sound ping beep audio agent waits' })
       + row('Agent stopped with an error', '', soundPicker('notifications.soundError'), { keywords: 'sound ping audio error' })
       + row('Agent finished', '', soundPicker('notifications.soundDone'), { keywords: 'sound ping audio done finished' })
       + row('Quitting while something runs', '', soundPicker('notifications.soundQuit'), { keywords: 'sound ping audio quit close busy' })
@@ -144,7 +147,7 @@ const NOTIFICATIONS = {
   changed(key) {
     // A sound chosen: hear it; an output chosen: hear it there.
     if (key === DEVICE_SETTING) playSample();
-    else if (key.startsWith(SOUND_SETTING)) playSound(getSetting(key));
+    else if (key.startsWith(SOUND_SETTING) && key !== SOUND_WHEN_SETTING) playSound(getSetting(key));
   },
 };
 
