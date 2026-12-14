@@ -25,12 +25,15 @@ import { revealPrintedInView, showTerminalScreen } from './compact.js';
 import { printedText, isCopy } from './printedline.js';
 import { toastHere, TOAST } from './toasts.js';
 import { typingPause } from './typingpause.js';
+import { savedAgentSession } from './agentsession.js';
+import { resumeWhenReopened } from './snapshot.js';
 
 /**
  * A closed terminal the host keeps (Host_history's entries), as panes.js recordHistory sent it.
  * @typedef {{ id: string, name: string, customName?: string | null, profile: string, tags?: string[] | null,
  *   note?: Note | null, wsId?: string | null, wsName?: string | null, cwd?: string | null, closedAt: number, closedBy?: string | null, noHistory?: boolean,
- *   lines?: string[] | null, earlier?: string | null, tasks?: TodoTask[] }} HistoryEntry
+ *   lines?: string[] | null, earlier?: string | null, tasks?: TodoTask[], agentSession?: string, agentKind?: string,
+ *   agentFolder?: string | null }} HistoryEntry
  */
 /**
  * A command a terminal ran (Host_historyCommands' entries), as commands.js sent it; host is the PC it ran on, when
@@ -929,7 +932,7 @@ async function openFolder(dir) {
 }
 
 /** Reopens a closed session: same shell, name and tags, in its workspace if it still exists, with the
- *  saved output shown above the new prompt. The history entry is used up.
+ *  saved output shown above the new prompt, and its agent's conversation resumed. The history entry is used up.
  * @param {HistoryEntry} entry
  * @returns {Tab}
  */
@@ -937,6 +940,7 @@ export function reopen(entry) {
   for (const tag of entry.tags ?? []) ensureTag(tag);
   const ws = wsById(entry.wsId) ?? ensureActiveWorkspace();
   if (ws.id !== state.activeId) switchWorkspace(ws.id);
+  const agent = savedAgentSession(entry);
   const tab = newTab({
     wsId: ws.id,
     profile: entry.profile,
@@ -945,6 +949,7 @@ export function reopen(entry) {
     note: entry.note ?? null,
     tasks: entry.tasks,
     restore: entry.lines?.length ? { lines: entry.lines, closedAt: entry.closedAt } : undefined,
+    setUp: agent ? t => resumeWhenReopened(t, agent) : undefined,
   });
   // Its earlier output comes along.
   if (entry.earlier) send(PAGE.earlierMove, { from: entry.earlier, to: tab.id });

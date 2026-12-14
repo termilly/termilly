@@ -351,6 +351,8 @@ interface Tab {
   promptsClearedAt?: number | null;
   /** When its Replies and its Tool calls were last cleared, each on its own (by AgentStepKind): older ones are hidden. */
   stepsClearedAt?: Record<string, number>;
+  /** The last agent session resumed in it (js/terminals.js prepareStart): a conversation, with or without a turn since. */
+  resumedSession?: string | null;
   /** Its agent was ended, to resume (js/hibernate.js). */
   hibernated?: { session: string; at: number; folder?: string | null; kind?: string } | null;
   /**
