@@ -16,12 +16,12 @@ const SESSION = '7c3d2e1f-8a9b-4c0d-9e1f-3b4c5d6e7f80';
 /** @param {any} app */
 const firstPrompt = app => until(() => app.eval(async t => {
   const { state } = await t.import('./store.js');
-  return [...state.tabs.values()].every(tab => !!tab.shellMarks);
+  return state.tabs.size > 0 && [...state.tabs.values()].every(tab => !!tab.shellMarks);
 }), 'the shells\' first prompt');
 
 /**
- * Closes the only terminal, with an agent session on it or none, then reopens it from Recently closed as its row does.
- * Resolves to what was kept of it.
+ * Closes a terminal, with an agent session on it or none, then reopens it from Recently closed as its row does.
+ * Resolves to what was kept of it and the reopened terminal's id.
  * @param {any} app
  * @param {{ session: string, folder: string } | null} agent
  */
@@ -41,8 +41,8 @@ const closeAndReopen = (app, agent) => app.eval(async (t, agent) => {
   }
   if (!entry) throw new Error('no closed entry');
   closed.closedTerminalUsed(entry.id);
-  reopen(entry);
-  return { agentSession: entry.agentSession ?? null, agentFolder: entry.agentFolder ?? null };
+  const reopened = reopen(entry);
+  return { kept: { agentSession: entry.agentSession ?? null, agentFolder: entry.agentFolder ?? null }, id: reopened.id };
 }, agent);
 
 test('a reopened terminal resumes its agent\'s conversation in the agent\'s folder; a plain one runs nothing', async () => {
@@ -56,16 +56,17 @@ test('a reopened terminal resumes its agent\'s conversation in the agent\'s fold
     await firstPrompt(app);
 
     // A plain shell: nothing typed into it once it's back.
-    assert.deepEqual(await closeAndReopen(app, null), { agentSession: null, agentFolder: null });
+    assert.deepEqual((await closeAndReopen(app, null)).kept, { agentSession: null, agentFolder: null });
     await firstPrompt(app);
     assert.equal((await app.agentCalls()).filter(call => call.agent === 'claude').length, 0, 'nothing started in a plain shell');
 
     // One with a Claude Code conversation: kept with its entry, and resumed in its folder.
-    assert.deepEqual(await closeAndReopen(app, { session: SESSION, folder }), { agentSession: SESSION, agentFolder: folder });
+    const { kept, id } = await closeAndReopen(app, { session: SESSION, folder });
+    assert.deepEqual(kept, { agentSession: SESSION, agentFolder: folder });
     const call = await until(async () => (await app.agentCalls()).find(c => c.agent === 'claude' && c.args.includes('--resume') && c.args.includes(SESSION)), 'the session resumed');
     assert.ok(call);
-    const cwd = await app.eval(async t => [...(await t.import('./store.js')).state.tabs.values()][0]?.cwd ?? null);
-    assert.equal(cwd, folder, 'in the agent\'s folder');
+    const cwd = () => app.eval(async (t, id) => (await t.import('./store.js')).state.tabs.get(id)?.cwd ?? null, id);
+    await until(async () => (await cwd()) === folder, 'the reopened terminal in the agent\'s folder');
     failed = false;
   } finally {
     await app?.stop({ failed });
