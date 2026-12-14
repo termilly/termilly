@@ -70,7 +70,9 @@ internal sealed class ConversationsHandler(PageChannel page, Vault vault, Conver
     {
         var wasReady = index.Ready;
         var changed = false;
-        Storage.Try(() => changed = index.Refresh());
+        // A first read lists them as they're read, rather than all at once at the end.
+        Action? readSome = wasReady ? null : () => page.Post(new ToPage.ConversationsChanged(StillReading: true));
+        Storage.Try(() => changed = index.Refresh(readSome));
         if (changed || (!wasReady && index.Ready))
         {
             page.Post(new ToPage.ConversationsChanged());

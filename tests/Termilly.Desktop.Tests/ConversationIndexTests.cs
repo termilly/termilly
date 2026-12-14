@@ -125,6 +125,40 @@ public sealed class ConversationIndexTests : IDisposable
         Assert.DoesNotContain("hello", File.ReadAllText(Path.Combine(vault.HistoryDirectory, "conversations.tmc")));
     }
 
+    /// <summary>A clock that moves on by a step each time it's read.</summary>
+    private sealed class Ticking(TimeSpan step) : TimeProvider
+    {
+        private DateTimeOffset _now = DateTimeOffset.FromUnixTimeMilliseconds(Now);
+
+        public override DateTimeOffset GetUtcNow() => _now += step;
+    }
+
+    [Fact]
+    public void A_first_read_tells_as_it_goes_and_a_search_meanwhile_finds_what_was_read_so_far()
+    {
+        var source = new Source(AgentKinds.Claude);
+        source.Files.AddRange([new ConversationFile("k1", "s1", 10, Now), new ConversationFile("k2", "s2", 10, Now), new ConversationFile("k3", "s3", 10, Now)]);
+        var index = new ConversationIndex([source], new SealedConversationCache(Vault.Open(_dir)), new Own(), new Ticking(ConversationIndex.ProgressGap));
+        var seen = new List<int>();
+
+        Assert.True(index.Refresh(() => seen.Add(index.Search(new ConversationQuery("hello")).Hits.Count)));
+
+        Assert.Equal([1, 2, 3], seen);
+    }
+
+    [Fact]
+    public void A_read_tells_no_more_often_than_the_gap()
+    {
+        var source = new Source(AgentKinds.Claude);
+        source.Files.AddRange([new ConversationFile("k1", "s1", 10, Now), new ConversationFile("k2", "s2", 10, Now)]);
+        var index = new ConversationIndex([source], new SealedConversationCache(Vault.Open(_dir)), new Own(), new Ticking(TimeSpan.FromMilliseconds(1)));
+        var told = 0;
+
+        index.Refresh(() => told++);
+
+        Assert.Equal(0, told);
+    }
+
     [Fact]
     public void Sessions_Termilly_started_count_as_background()
     {
