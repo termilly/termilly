@@ -8,11 +8,12 @@ setup asks the computer whether it has the family, so it must be the family's na
 | Geist | https://github.com/vercel/geist-font, release v1.9.2, `fonts/Geist/ttf` | 1.800 |
 | Geist Mono | the same release, `fonts/GeistMono/ttf` | 1.700 |
 | DM Sans | https://github.com/googlefonts/dm-fonts at 4412393, `Sans/fonts/ttf` | 4.004 |
+| JetBrains Mono NL | https://github.com/JetBrains/JetBrainsMono, release v2.304, `fonts/ttf` (the NL files: no ligatures) | 2.304 |
 
-Static files, nine weights, upright and italic. Not the variable ones: Windows lists the variable DM Sans as
+Static files, nine weights (JetBrains Mono NL: eight), upright and italic. Not the variable ones: Windows lists the variable DM Sans as
 "DM Sans 14pt".
 
-All three are under the SIL Open Font License 1.1, not Termilly's Apache License 2.0.
+All four are under the SIL Open Font License 1.1, not Termilly's Apache License 2.0.
 
 ## Where they go
 

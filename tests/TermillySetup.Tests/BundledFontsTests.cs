@@ -185,7 +185,7 @@ public sealed class BundledFontsTests : IDisposable
     public void Every_font_folder_is_named_after_the_family_in_its_files_and_has_its_licence()
     {
         var families = Directory.GetDirectories(RepoFonts());
-        Assert.Equal(new[] { DmSans, Geist, "Geist Mono" }, families.Select(Path.GetFileName).OrderBy(f => f, StringComparer.Ordinal));
+        Assert.Equal(new[] { DmSans, Geist, "Geist Mono", "JetBrains Mono NL" }, families.Select(Path.GetFileName).OrderBy(f => f, StringComparer.Ordinal));
         foreach (var dir in families)
         {
             Assert.True(File.Exists(Path.Combine(dir, "OFL.txt")), dir);

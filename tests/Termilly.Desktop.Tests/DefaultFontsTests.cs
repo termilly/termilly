@@ -45,9 +45,11 @@ public sealed class DefaultFontsTests : IDisposable
     }
 
     [Fact]
-    public void Agents_follow_the_terminals_until_a_font_is_picked()
+    public void In_a_file_from_before_the_agents_font_agents_follow_the_terminals_until_a_font_is_picked()
     {
-        var agents = SettingsFile.Load(Path.Combine(_dir, "settings.json")).Agents;
+        var path = Path.Combine(_dir, "settings.json");
+        File.WriteAllText(path, """{ "version": 2, "interface": { "layout": "normal" } }""");
+        var agents = SettingsFile.Load(path).Agents;
         Assert.Equal((null, null), (agents.Font, agents.FontSize));
     }
 

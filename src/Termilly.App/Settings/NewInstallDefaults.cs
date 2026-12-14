@@ -4,12 +4,14 @@ namespace Termilly.Desktop;
 /// What a new installation starts with, where that differs from the groups' own defaults. Set here rather than in the
 /// groups: a file saved before a setting existed has no value for it, and keeps what it had then (the group's default).
 /// Left at the groups' defaults on purpose: anything that opens the PC to others (the phone app and what it may do,
-/// agents typing into terminals) and anything that is one person's own (snippets, shortcuts, a font that isn't shipped).
+/// agents typing into terminals) and anything that is one person's own (snippets, shortcuts).
 /// </summary>
 internal static class NewInstallDefaults
 {
     /// <summary>js/themes.js's Graphite, what a new installation on Windows starts in.</summary>
     internal const string WindowsTheme = "graphite";
+    /// <summary>The font of the agents' Chat: a family Termilly brings (the repository's fonts folder of this name).</summary>
+    internal const string AgentFont = "JetBrains Mono NL";
     private const int BackgroundDim = 54;
     private const int BackgroundBlur = 5;
     private const int SoundVolume = 70;
@@ -90,5 +92,6 @@ internal static class NewInstallDefaults
         CostDisplay = SettingValues.CostDisplay.Off,
         MergeRemovesWorktree = true,
         AskView = SettingValues.AskView.Steps,
+        Font = AgentFont,
     };
 }

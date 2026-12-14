@@ -51,10 +51,11 @@ public sealed class NewInstallDefaultsTests : IDisposable
     }
 
     [Fact]
-    public void Agents_open_in_Custom_showing_only_what_is_said()
+    public void Agents_open_in_Custom_in_JetBrains_Mono_NL_showing_only_what_is_said()
     {
         var agents = SettingsFile.Load(SettingsPath).Agents;
         Assert.Equal((SettingValues.AgentView.Custom, ViewPicks.WithoutSteps), (agents.OpenIn, agents.CustomView.All));
+        Assert.Equal((NewInstallDefaults.AgentFont, null), (agents.Font, agents.FontSize));
         Assert.Equal(
             (SettingValues.AgentLine.Off, SettingValues.CostDisplay.Off, true, SettingValues.AskView.Steps, SettingValues.AgentWorking.Dot),
             (agents.Line, agents.CostDisplay, agents.MergeRemovesWorktree, agents.AskView, agents.Working));
@@ -76,7 +77,6 @@ public sealed class NewInstallDefaultsTests : IDisposable
         Assert.Equal(
             (false, false, false, false, false),
             (settings.Phone.Enabled, settings.Phone.AllowTyping, settings.Phone.AllowOpening, settings.Phone.AllowClosing, settings.Agents.ApiAllowInput));
-        Assert.Null(settings.Agents.Font);
         Assert.True(settings.Interface.Shortcuts is null or { Count: 0 });
         Assert.Empty(settings.Commands.Snippets ?? []);
         Assert.Empty(settings.Safety.PasteWarningOff ?? []);

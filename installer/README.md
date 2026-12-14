@@ -58,7 +58,7 @@ the server, so it holds only the newest one; `--prune` does just that step.
     `termilly` starts Termilly, `termilly <folder>` or `termilly .` opens it there, and `termilly list`, `state`,
     `open`… are the scripting commands.
   - Agent integration and sign-in shells, written into Termilly's own settings.
-- **Fonts.** Geist, Geist Mono and DM Sans (`fonts/README.md`), each only when the computer doesn't have it: for the
+- **Fonts.** Geist, Geist Mono, DM Sans and JetBrains Mono NL (`fonts/README.md`), each only when the computer doesn't have it: for the
   current user, or for all users with "All users". Not with `--no-windows-integration` or an update at start.
   - An Apps & features entry.
 - **Uninstall.**
@@ -95,7 +95,7 @@ and `.zip` (what updates will download). It needs Node.js 24 with npm, which the
   also signs the `.dmg`; without it, ad hoc, which is enough to test but macOS warns when the app is opened.
 - **Disk image.** Written with `hdiutil makehybrid` and compressed, so it doesn't mount anything (which hangs on a Mac
   without a desktop session, such as a rented one over ssh).
-- **Fonts.** Geist, Geist Mono and DM Sans (`fonts/README.md`) go in `Contents/Resources/fonts`, which macOS
+- **Fonts.** Geist, Geist Mono, DM Sans and JetBrains Mono NL (`fonts/README.md`) go in `Contents/Resources/fonts`, which macOS
   loads for Termilly alone (`ATSApplicationFontsPath`). Nothing is installed on the Mac.
 - `Info.plist`: bundle ID `com.termilly.app` (permanent: macOS ties permissions to it), macOS 15 or later (.NET 10's
   minimum). The icon uses the Linux sizes up to 256 px plus `icons/termilly-512.png` and `-1024.png` from

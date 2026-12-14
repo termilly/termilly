@@ -22,6 +22,7 @@ Termilly includes the components below, each under its own license. Termilly its
 | [Photino.NET](https://github.com/tryphotino/photino.NET) and Photino.Native | 4.0.16, 4.0.22 | Apache-2.0 | Linux: `Photino.NET.dll`, `Photino.Native.so` |
 | [Geist and Geist Mono](https://github.com/vercel/geist-font) fonts | 1.9.2 | SIL Open Font License 1.1, **not** Apache-2.0 | `fonts/Geist`, `fonts/Geist Mono` (license in each: `OFL.txt`) |
 | [DM Sans](https://github.com/googlefonts/dm-fonts) font | 4.004 | SIL Open Font License 1.1, **not** Apache-2.0 | `fonts/DM Sans` (license: `OFL.txt`) |
+| [JetBrains Mono NL](https://github.com/JetBrains/JetBrainsMono) font | 2.304 | SIL Open Font License 1.1, **not** Apache-2.0 | `fonts/JetBrains Mono NL` (license: `OFL.txt`) |
 | Notification sounds, from [Pixabay](https://pixabay.com) (below) | - | Pixabay Content License, **not** Apache-2.0 | `wwwroot/sounds/ping-1.mp3` to `ping-5.mp3` |
 
 **xterm.js patch.** `wwwroot/lib/xterm.js` is 6.0.0 with one change in mouse reporting: a drag that stays in the cell where the button was pressed is not reported, as XTerm specifies for button-event tracking. Without it, a click in tmux with mouse mode on often selects (and copies) the character under the mouse. Drop the patch when upgrading to an xterm.js release that has the fix upstream.
