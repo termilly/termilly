@@ -4,14 +4,14 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 await import('./domstub.mjs');
-const { wirePictures, PASTE_SETTLE_MS } = await import('../../src/Termilly.Desktop/wwwroot/js/compactpictures.js');
+const { wirePictures } = await import('../../src/Termilly.Desktop/wwwroot/js/compactpictures.js');
 
 const listenersOf = () => {
   const on = {};
   return { on, addEventListener: (type, fn) => { on[type] = fn; } };
 };
 
-test('Ctrl+V with a picture asks the agent for it only once the paste has let the clipboard go', t => {
+test('Ctrl+V with a picture asks the agent for it as soon as the paste is done with the clipboard, with no wait on top', t => {
   t.mock.timers.enable({ apis: ['setTimeout'] });
   const input = listenersOf();
   const el = listenersOf();
@@ -21,7 +21,7 @@ test('Ctrl+V with a picture asks the agent for it only once the paste has let th
   const clipboardData = { items: [{ kind: 'file', type: 'image/png' }], getData: () => '' };
   input.on.paste({ clipboardData, preventDefault() {} });
   assert.equal(typed.length, 0, 'not while the paste still holds the clipboard');
-  t.mock.timers.tick(PASTE_SETTLE_MS);
+  t.mock.timers.tick(0); // native Alt+V got it 0.3 s sooner while this waited 250 ms
   assert.equal(typed.length, 1);
 });
 
