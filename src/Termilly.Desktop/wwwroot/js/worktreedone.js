@@ -24,8 +24,9 @@ import { DONE, DO, PROMPT, stateOf, actionsOf, summary, stateWord, warning, labe
 
 /**
  * What is known of a terminal's worktree. asked: a look is under way; again: something changed meanwhile, so another
- * follows; acting: a button's work is under way, and the buttons wait.
- * @typedef {{ work: Work | null, pr: PullRequest | null, asked: boolean, again: boolean, acting: boolean }} Known
+ * follows; acting: a button's work is under way, and the buttons wait; filesOpen: the file list was opened or folded by
+ * hand (null: as its length says).
+ * @typedef {{ work: Work | null, pr: PullRequest | null, asked: boolean, again: boolean, acting: boolean, filesOpen: boolean | null }} Known
  */
 
 /** @type {WeakMap<Tab, Known>} */
@@ -37,11 +38,15 @@ const typers = new WeakMap();
 
 /** The card's buttons say what they do in this. */
 const ACTION_ATTR = 'data-done';
+/** The card's first line folds and opens the file list. */
+const FOLD_ATTR = 'data-done-fold';
+/** A longer file list starts folded, so the card's buttons stay in sight. */
+const FILES_SHOWN_OPEN = 10;
 
 /** @param {Tab} tab */
 const knownOf = tab => {
   let k = known.get(tab);
-  if (!k) known.set(tab, k = { work: null, pr: null, asked: false, again: false, acting: false });
+  if (!k) known.set(tab, k = { work: null, pr: null, asked: false, again: false, acting: false, filesOpen: null });
   return k;
 };
 
@@ -126,14 +131,39 @@ const filesHtml = work => `<div class="cv-done-files">${work.files.map(f => `<sp
   + `<span class="cv-done-lines">${f.added ? `<span class="cv-done-add">+${f.added}</span>` : ''}${f.removed ? ` <span class="cv-done-del">-${f.removed}</span>` : ''}</span>`).join('')}</div>`;
 
 /**
- * The card's first line: the mark, who, what, and how it stands.
+ * The chevron that folds the file list, or opens it.
+ * @param {boolean} open
+ */
+const foldHtml = open => `<button class="cv-done-chevron" aria-expanded="${open}" title="${open ? 'Hide files' : 'Show files'}">${open ? ICONS.chevronUp : ICONS.chevronDown}</button>`;
+
+/**
+ * The card's first line: the mark, who, what, and how it stands; with a file list, the whole line folds it.
  * @param {string} icon
  * @param {string} who
  * @param {string} job
  * @param {string} says
+ * @param {boolean | null} [open] whether the file list is open; null when there is none
  */
-const topHtml = (icon, who, job, says) => `<div class="cv-done-top">${icon}<span class="cv-done-who">${escapeHtml(who)}</span><span class="cv-done-job">${escapeHtml(job)}</span>`
-  + `<span class="cv-done-state">${escapeHtml(says)}</span></div>`;
+const topHtml = (icon, who, job, says, open = null) => `<div class="cv-done-top"${open === null ? '' : ` ${FOLD_ATTR}`}>${icon}<span class="cv-done-who">${escapeHtml(who)}</span>`
+  + `<span class="cv-done-job">${escapeHtml(job)}</span><span class="cv-done-state">${escapeHtml(says)}</span>${open === null ? '' : foldHtml(open)}</div>`;
+
+/**
+ * Whether a terminal's file list is open: as it was opened or folded by hand, else open while short.
+ * @param {Known} k
+ * @param {Work} work
+ */
+const filesOpen = (k, work) => k.filesOpen ?? work.files.length <= FILES_SHOWN_OPEN;
+
+/**
+ * Folds or opens a terminal's file list.
+ * @param {Tab} tab
+ */
+function toggleFiles(tab) {
+  const k = knownOf(tab);
+  if (!k.work) return;
+  k.filesOpen = !filesOpen(k, k.work);
+  redraws.get(tab)?.();
+}
 
 /**
  * The done card of a terminal's worktree; nothing while its branch holds nothing.
@@ -147,14 +177,15 @@ export function doneHtml(tab) {
   if (now === DONE.none || (!k.work && !merged)) return '';
   const base = merged?.base ?? k.work?.base ?? '';
   const agent = agentKind(runningAgent(tab) ?? '').short;
+  const work = /** @type {Work} */ (k.work ?? { commits: 0, files: [], uncommitted: 0, conflicts: [], base });
+  const showsFiles = now !== DONE.merged && now !== DONE.pr && work.files.length > 0;
+  const open = showsFiles ? filesOpen(k, work) : null;
   const top = now === DONE.merged && merged ? topHtml(ICONS.tick, `Merged into ${merged.base}`, `${merged.commits} commit${merged.commits === 1 ? '' : 's'}`, stateWord(now))
     : now === DONE.pr && k.pr ? topHtml(ICONS.git, `Pull request #${k.pr.number}`, tab.worktree?.branch ?? '', stateWord(now, k.pr))
-      : topHtml(ICONS.git, tab.worktree?.branch ?? '', k.work ? summary(k.work) : '', stateWord(now));
-  const work = /** @type {Work} */ (k.work ?? { commits: 0, files: [], uncommitted: 0, conflicts: [], base });
+      : topHtml(ICONS.git, tab.worktree?.branch ?? '', k.work ? summary(k.work) : '', stateWord(now), open);
   const warn = warning(now, work);
   const buttons = actionsOf(now, work).map((action, i) => `<button class="btn small${i === 0 && action !== DO.undo && action !== DO.openPr ? ' primary' : ''}" ${ACTION_ATTR}="${action}"${k.acting ? ' disabled' : ''}>${escapeHtml(labelOf(action, { state: now, base, agent }))}</button>`).join('');
-  const showsFiles = now !== DONE.merged && now !== DONE.pr && work.files.length > 0;
-  return `<div class="cv-done ${now}">${top}${showsFiles ? filesHtml(work) : ''}${warn ? `<div class="cv-done-warn">${escapeHtml(warn)}</div>` : ''}`
+  return `<div class="cv-done ${now}">${top}${open ? filesHtml(work) : ''}${warn ? `<div class="cv-done-warn">${escapeHtml(warn)}</div>` : ''}`
     + `${now === DONE.pr ? '<div class="cv-done-note">The worktree stays until the request is merged or closed.</div>' : ''}${buttons ? `<div class="cv-done-acts">${buttons}</div>` : ''}</div>`;
 }
 
@@ -268,6 +299,7 @@ export function wireDone(tab, el, draw, type) {
   el.addEventListener('click', e => {
     const action = /** @type {HTMLElement | null} */ (targetOf(e).closest(`[${ACTION_ATTR}]`))?.getAttribute(ACTION_ATTR);
     if (action) act(tab, action);
+    else if (targetOf(e).closest(`[${FOLD_ATTR}]`)) toggleFiles(tab);
   });
   lookAtWork(tab);
 }
