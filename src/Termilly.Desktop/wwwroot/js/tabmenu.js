@@ -14,13 +14,11 @@ import { hasFiles } from './filepaths.js';
 import { openCleanup } from './worktree.js';
 import { openTodo, terminalList } from './todo.js';
 import { editHostNote, profileNote } from './notes.js';
-import { isLogging, toggleLog, toggleProfileLogging } from './logging.js';
 import { saveAsSnippet } from './snippets.js';
 import { openSnippetPick } from './snippetpick.js';
 import { portsOf, openPort, repoOf } from './gitstatus.js';
 import { openViewer } from './viewer.js';
 import { togetherMenuItems } from './together.js';
-import { replayMenuItems } from './replay.js';
 import { editAttach, canStartOver, startOverLabel, startOver } from './reconnect.js';
 import { remoteMenuItems, remoteGit } from './remotehost.js';
 import { openNewWorkspace } from './newworkspace.js';
@@ -77,7 +75,6 @@ export function openTabMenu(tab, at, from = RENAME_IN.header) {
     tab.detached
       ? { label: ATTACH_LABEL, icon: ICONS.attach, action: () => attachTab(tab) }
       : { label: DETACH_LABEL, icon: ICONS.detach, action: () => detachTab(tab) },
-    ...replayMenuItems(tab),
     ...keepingItems(tab),
     ...lineInfoMenuItems(tab),
     ...serialMenuItems(tab),
@@ -167,14 +164,12 @@ function moveItem(tab) {
 }
 
 /**
- * What's kept of it: a log file, and history after it closes.
+ * What's kept of it: history after it closes.
  * @param {Tab} tab
  * @returns {MenuEntry[]}
  */
 function keepingItems(tab) {
   return [
-    { label: 'Log to file', icon: ICONS.history, checked: isLogging(tab), action: () => toggleLog(tab) },
-    { label: `Always log ${profileOf(tab)?.name ?? 'this shell'}`, checked: (state.settings.logging.profiles ?? []).includes(tab.profile), action: () => toggleProfileLogging(tab) },
     {
       label: 'Keep in history after closing', icon: ICONS.history, checked: !tab.noHistory,
       action: () => {

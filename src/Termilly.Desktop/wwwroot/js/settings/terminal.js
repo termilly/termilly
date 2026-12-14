@@ -1,5 +1,5 @@
 // @ts-check
-// Settings › Terminal: the default shell, scrollback, listening ports, production safety, logs, recordings, triggers and the
+// Settings › Terminal: the default shell, scrollback, listening ports, production safety, triggers and the
 // shell profiles. Notifications and sounds have their own page (notifications.js).
 
 import { sys, SYSTEM_NAME } from '../host.js';
@@ -15,7 +15,7 @@ import { SETTING_VALUES } from '../constants.js';
 import { targetOf } from '../dom.js';
 
 /** The choices of the settings used here (C#'s SettingValues). */
-const { hiddenScrollback, prodPaste, logFormat, linkClick, clipLimit, newTerminals } = SETTING_VALUES;
+const { hiddenScrollback, prodPaste, linkClick, clipLimit, newTerminals } = SETTING_VALUES;
 
 /** Clipboard's rows: keeping copies, from other apps too, after a restart, how many. */
 const clipRows = () => row('Keep copies', 'Paste them again from the Clipboard panel (Ctrl+Shift+X).', toggle('clips.enabled'), { keywords: 'clipboard history copy paste' })
@@ -100,18 +100,6 @@ const TERMINAL = {
         seg('safety.prodPaste', [[prodPaste.always, 'Always'], [prodPaste.multiline, 'Several lines or risky'], [prodPaste.dangerous, 'Risky words'], [prodPaste.never, 'Never']]), { keywords: 'production prod safety confirm paste rm drop delete' })
       + envPatternRows()
       + row('Tint the background', 'A faint wash of the environment’s colour.', toggle('safety.prodTint'), { keywords: 'production prod staging colour color' }))
-    + group('Session logs', row('Folder', 'For Log to file, in a terminal’s menu.',
-        `<input class="field" data-setting-text="logging.folder" value="${escapeHtml(state.settings.logging.folder ?? '')}" placeholder="Documents\\Termilly\\logs" spellcheck="false">`, { keywords: 'log logging record file audit session' })
-      + row('Format', 'Plain text, or with escape codes.', seg('logging.format', [[logFormat.plain, 'Plain text'], [logFormat.raw, 'Raw']]), { keywords: 'log logging' })
-      + row('Time on each line', '', toggle('logging.timestamps'), { keywords: 'log logging timestamp' })
-      + row('Redact secrets', 'Replace tokens and passwords.', toggle('logging.redact'), { keywords: 'log logging secret password token' })
-      + row('Always log these tags', 'Terminals with these tags, e.g. <b>prod</b>.', `<input class="field log-tags" value="${escapeHtml((state.settings.logging.tags ?? []).join(', '))}" placeholder="prod, audit" spellcheck="false">`, { keywords: 'log logging tag prod' })
-      + row('Delete logs after', '', seg('logging.keepDays', [['0', 'Never'], ['30', '30 days'], ['90', '90 days'], ['365', 'A year']]), { keywords: 'log logging rotation cleanup' }))
-    + group('Recordings', row('Recording folder', 'For .cast files. What you type is never saved.',
-        `<input class="field" data-setting-text="recording.folder" value="${escapeHtml(state.settings.recording.folder ?? '')}" placeholder="Documents\\Termilly\\recordings" spellcheck="false">`, { keywords: 'record replay asciicast asciinema cast' })
-      + row('Redact secrets', 'Replace tokens and passwords.', toggle('recording.redact'), { keywords: 'record secret' })
-      + row('Record agent terminals', 'When its agent starts working.', toggle('recording.agents'), { keywords: 'record agent claude replay' })
-      + row('Largest recording', 'It stops at this size.', seg('recording.maxMb', [['50', '50 MB'], ['100', '100 MB'], ['500', '500 MB']]), { keywords: 'record size cap' }))
     + group('Triggers', `${triggerList()}
         <p class="set-desc">Patterns matched against each new line.</p>`)
     + group('Your profiles', `${shellList('custom', { editable: true })}
@@ -125,9 +113,6 @@ const TERMINAL = {
   click: e => triggerClick(e) || profileClick(e),
   change(e) {
     if (triggerChange(e)) return true;
-    if (targetOf(e).matches('input.log-tags')) {
-      updateSettings(GROUPS.logging, { tags: commaList(/** @type {HTMLInputElement} */ (e.target).value) });
-    }
     if (targetOf(e).matches('input.env-patterns')) {
       const patterns = commaList(/** @type {HTMLInputElement} */ (e.target).value);
       updateSettings(GROUPS.safety, { environments: environments().map(env => (env.id === targetOf(e).dataset.env ? { ...env, patterns } : env)) });

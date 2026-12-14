@@ -47,8 +47,9 @@ public sealed class SettingsMigrationTests : IDisposable
 
         // The AI assistant's settings (aiProvider…), phone check-in's (checkinPort…) and the drop-down window's
         // (quakeChord…) are left behind: all three were removed after 1.1.0. So is the change preview's "Opens on"
-        // (changeView): the File Explorer shows files as they are.
-        string[] gone = ["ai", "checkin", "quake", "changeView"];
+        // (changeView): the File Explorer shows files as they are. And session logs (log…) and recordings (record…), removed
+        // with Rewind after 1.10.
+        string[] gone = ["ai", "checkin", "quake", "changeView", "log", "record"];
         var retired = v1.Count(s => gone.Any(prefix => s.Key.StartsWith(prefix, StringComparison.Ordinal)));
         var count = moved.Where(g => g.Value is JsonObject).Sum(g => ((JsonObject)g.Value!).Count);
         Assert.Equal(v1.Count - retired, count);
@@ -69,8 +70,6 @@ public sealed class SettingsMigrationTests : IDisposable
         Assert.Equal((false, false, false, true), (s.Notifications.NeedsInput, s.Notifications.Error, s.Notifications.Done, s.Notifications.JumpHotkey));
         Assert.Equal(("layout", 90, 5000, false, true, true, true), (s.Session.Restore, s.Session.HistoryDays, s.Session.HiddenScrollback, s.Session.SaveOutput, s.Session.RedactSecrets, s.Session.BackgroundShells, s.Session.BackgroundAtSignIn));
         Assert.Equal(("prod", "never", true, false, "ssh-db"), (s.Safety.Environments![0].Id, s.Safety.ProdPaste, s.Safety.ProdTint, s.Safety.PasteWarning, s.Safety.PasteWarningOff![0]));
-        Assert.Equal((@"D:\logs", "raw", true, false, 30, "prod", "ssh-db"), (s.Logging.Folder, s.Logging.Format, s.Logging.Timestamps, s.Logging.Redact, s.Logging.KeepDays, s.Logging.Tags![0], s.Logging.Profiles![0]));
-        Assert.Equal((@"D:\casts", false, true, 250), (s.Recording.Folder, s.Recording.Redact, s.Recording.Agents, s.Recording.MaxMb));
         Assert.Equal((false, false, "main", "db", "pg"), (s.Ssh.KeepAlive, s.Ssh.Reconnect, s.Ssh.Attach!["ssh-db"], s.Ssh.Connections![0].Name, s.Ssh.Forwards![0].Name));
         Assert.Equal((false, 4, false, true, "off", "tokens", false, false), (s.Agents.Integration, s.Agents.Limit, s.Agents.ReadDefault, s.Agents.ApiAllowInput, s.Agents.Line, s.Agents.CostDisplay, s.Agents.ClaudeUsage, s.Agents.ClaudeLimits));
         Assert.Equal((false, "float", false, false, false, "git", "last", "session"), (s.Changes.Enabled, s.Changes.Placement, s.Changes.Links, s.Changes.Button, s.Changes.Shortcut, s.Changes.Source, s.Changes.Compare, s.Changes.Keep));
@@ -113,6 +112,19 @@ public sealed class SettingsMigrationTests : IDisposable
         File.WriteAllText(path, """{ "version": 2, "ai": { "provider": "local" } }""");
         Assert.False(SettingsFile.NamesAnthropicAssistant(path));
         Assert.False(SettingsFile.NamesAnthropicAssistant(Path.Combine(_dir, "missing.json")));
+    }
+
+    [Fact]
+    public void A_file_with_the_removed_logs_and_recordings_still_loads()
+    {
+        var path = Path.Combine(_dir, "settings.json");
+        File.WriteAllText(path, """
+            { "version": 2, "terminal": { "fontSize": 15 },
+              "logging": { "folder": "D:\\logs", "format": "raw", "tags": ["prod"] },
+              "recording": { "folder": "D:\\casts", "maxMb": 250 } }
+            """);
+
+        Assert.Equal(15, SettingsFile.Load(path).Terminal.FontSize);
     }
 
     [Fact]

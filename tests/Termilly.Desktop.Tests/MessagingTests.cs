@@ -89,11 +89,6 @@ public sealed class MessagingTests
         Assert.Equal((false, "a.txt", "denied"), ((bool)failed["ok"]!, failed["file"]!.ToString(), failed["message"]!.ToString()));
         Assert.True((bool)Written(new ToPage.FilesDone("r1", null))["ok"]!);
 
-        // A stopped recording or log still says path: null, which the page reads as "not recording".
-        var stopped = Written(new ToPage.LogStopped("t1"));
-        Assert.True(stopped.ContainsKey("path"));
-        Assert.Null(stopped["path"]);
-        Assert.True(Written(new ToPage.RecFailed("t1", "disk full")).ContainsKey("path"));
         Assert.True((bool)Written(new ToPage.RegeneratedCode("ABCD"))["regenerated"]!);
         Assert.True((bool)Written(new ToPage.UpdateChecking())["checking"]!);
     }

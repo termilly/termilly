@@ -11,10 +11,8 @@ import { isCandidate, isReceiving, toggleReceiver } from './broadcast.js';
 import { notesFor, noteTitle, firstLine, editHostNote, NOTE_KIND } from './notes.js';
 import { openTodo, markedList, tabHover, terminalList, workspaceList } from './todo.js';
 import { environmentOf, ENV_CLASS, ENV_COLOR } from './environments.js';
-import { isLogging, openLogMenu, logFile } from './logging.js';
 import { isAgentWorking, stopAgent, stopTitle } from './agentline.js';
 import { accessMarkText } from './together.js';
-import { isRecording, toggleRecording, recordingFile } from './replay.js';
 import { closeByHand } from './closeterminal.js';
 import { beginRename, shownName, PANE_NAME } from './rename.js';
 import { openTabMenu } from './tabmenu.js';
@@ -29,8 +27,6 @@ import { ALLOW_MARK_HTML, showAllowMark, wireAllowMark } from './allowmark.js';
 
 /** The header's parts that change with the terminal (HEADER_HTML has them). */
 const PINNED_NOTE = '.pane-note';
-const CAST_CHIP = '.cast-chip';
-const LOG_CHIP = '.log-chip';
 const TASKS_CHIP = '.tasks-chip';
 const BROADCAST_TOGGLE = '.bc-toggle';
 const STOP_BUTTON = '.agent-stop-btn';
@@ -48,8 +44,6 @@ const HEADER_HTML = `
     <button class="pane-note" hidden></button>
     <span class="access-mark" hidden></span>
     ${ALLOW_MARK_HTML}
-    <button class="rec-chip cast-chip" title="Recording (asciicast). Click to stop." hidden><span class="rec-dot"></span>REC</button>
-    <button class="rec-chip log-chip" title="Logging to a file" hidden><span class="rec-dot"></span>LOG</button>
     <button class="bc-toggle" hidden></button>
     <button class="tasks-chip" title="Background tasks: show them live" hidden></button>
     <span class="pane-actions">
@@ -101,8 +95,6 @@ function wireHeader(tab, header) {
   click('.detach-btn', () => detachTab(tab));
   click('.close-btn', () => closeByHand(tab));
   click(BROADCAST_TOGGLE, () => toggleReceiver(tab));
-  click(LOG_CHIP, e => openLogMenu(tab, /** @type {HTMLElement} */ (e.currentTarget)));
-  click(CAST_CHIP, () => toggleRecording(tab));
   click(TASKS_CHIP, () => openTaskViewer(tab));
   click(STOP_BUTTON, () => stopAgent(tab));
   click(NOTE_BUTTON, () => openTodo(markedList(tab) ?? terminalList(tab)));
@@ -161,7 +153,7 @@ function showEnvironment(tab, header) {
 }
 
 /**
- * What commands here produced, another agent's access, and the REC chips for a recording and a log.
+ * What commands here produced, another agent's access, and its background tasks.
  * @param {Tab} tab
  * @param {HTMLElement} header
  */
@@ -171,13 +163,6 @@ function showChips(tab, header) {
   access.hidden = !tab.access?.mark;
   access.textContent = accessMarkText(tab);
   showAllowMark(tab, header);
-  const cast = find(header, CAST_CHIP);
-  cast.hidden = !isRecording(tab);
-  if (isRecording(tab)) cast.title = `Recording to ${recordingFile(tab)}. Click to stop.`;
-  // Logging to a file (logging.js): its menu shows the file or stops.
-  const rec = find(header, LOG_CHIP);
-  rec.hidden = !isLogging(tab);
-  if (isLogging(tab)) rec.title = `Logging to ${logFile(tab)}`;
   // The agent's background tasks while they run (backgroundtasks.js).
   showTaskChip(tab, find(header, TASKS_CHIP));
 }

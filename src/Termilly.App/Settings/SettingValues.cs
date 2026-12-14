@@ -279,14 +279,6 @@ internal static partial class SettingValues
         public static readonly IReadOnlyList<int> All = [0, 4, 8, Default];
     }
 
-    /// <summary>Terminal logs: plain text (escape codes stripped, commands marked) or raw.</summary>
-    public static class LogFormat
-    {
-        public const string Plain = "plain";
-        public const string Raw = "raw";
-        public const string Default = Plain;
-    }
-
     /// <summary>When pasting into a production terminal asks first (js/environments.js decides; the host only keeps it).</summary>
     public static class ProdPaste
     {

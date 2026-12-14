@@ -870,11 +870,6 @@ export const SETTING_VALUES = Object.freeze({
     default: 12,
     all: Object.freeze([0, 4, 8, 12]),
   }),
-  logFormat: Object.freeze({
-    plain: 'plain',
-    raw: 'raw',
-    default: 'plain',
-  }),
   prodPaste: Object.freeze({
     always: 'always',
     multiline: 'multiline',

@@ -4,7 +4,7 @@ namespace Termilly.Desktop.Features;
 
 /// <summary>
 /// The terminals this window runs: each one's shell (here or in the background host), its root process and the
-/// profile it was opened with. What else keeps something per terminal (logs, recordings, the change preview, Claude's
+/// profile it was opened with. What else keeps something per terminal (the change preview, Claude's
 /// usage) follows its events.
 /// </summary>
 internal sealed class TerminalSessions : IDisposable
