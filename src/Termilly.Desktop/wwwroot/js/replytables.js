@@ -2,11 +2,26 @@
 // An agent's reply in the Chat view, with its tables drawn as tables. The rest of a reply stays as its words (bold,
 // code and links: js/compactlines.js); a table written inside a code fence stays as written.
 import { isTable, tableAt, tableHtml, cellsOf } from './mdtable.js';
+import { escapeHtml } from './ui.js';
 
 /** A code fence's line: three or more backticks or tildes. */
 const FENCE = /^ {0,3}(`{3,}|~{3,})/;
 /** Between a table's cells and rows, so its text reads as words apart (a search's jump to a row, a copy). */
 const CELL_GAP = ' ';
+/** The buttons under a table that copy it; their line keeps the table's Markdown (js/tablecopy.js copies it). */
+export const TABLE_COPY = Object.freeze({
+  tools: '.cv-table-tools',
+  button: '.cv-table-copy',
+  text: 'text',
+  markdown: 'markdown',
+  image: 'image',
+});
+/** Each copy button's label. */
+const COPY_LABELS = Object.freeze([
+  [TABLE_COPY.text, 'Copy as text'],
+  [TABLE_COPY.markdown, 'Copy as Markdown'],
+  [TABLE_COPY.image, 'Copy as image'],
+]);
 
 /**
  * A link in a text, by character offset (compactlines.js's TextLink).
@@ -34,10 +49,19 @@ export function replyHtml(text, links, words) {
     // The line break before a table and the one after it are the table's own: it's drawn on lines of its own.
     html += part(at, Math.max(at, found.from - 1));
     html += tableHtml(found.table, (cell, row) => part(starts[found.line + row] + cell.start, starts[found.line + row] + cell.start + cell.text.length), CELL_GAP);
+    html += copyToolsHtml(text.slice(found.from, found.to));
     at = Math.min(text.length, found.to + 1);
   }
   return html + part(at, text.length);
 }
+
+/**
+ * The copy buttons under a table, with its Markdown. Their labels are drawn from aria-label, so they're no words of the
+ * reply: a search or a copy of it doesn't read them.
+ * @param {string} markdown
+ */
+const copyToolsHtml = markdown => `<div class="${TABLE_COPY.tools.slice(1)}" data-table="${escapeHtml(markdown)}">${COPY_LABELS.map(([how, label]) =>
+  `<button class="${TABLE_COPY.button.slice(1)}" data-copy="${how}" aria-label="${label}"></button>`).join('')}</div>`;
 
 /**
  * The tables in a reply's lines, outside its code fences.

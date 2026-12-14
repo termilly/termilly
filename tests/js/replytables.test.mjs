@@ -4,6 +4,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
+// Just enough of a page for the modules to load (ui.js loads host.js).
+globalThis.window = /** @type {any} */ ({ addEventListener() {}, external: { receiveMessage() {}, sendMessage() {} } });
+globalThis.document = /** @type {any} */ ({ documentElement: { dataset: {} }, addEventListener() {}, querySelector: () => null, querySelectorAll: () => [] });
+globalThis.localStorage = /** @type {any} */ ({ getItem: () => null, setItem() {} });
+globalThis.addEventListener = () => {};
+
 const { replyHtml } = await import('../../src/Termilly.Desktop/wwwroot/js/replytables.js');
 const { tableAt, isTable } = await import('../../src/Termilly.Desktop/wwwroot/js/mdtable.js');
 
@@ -11,6 +17,9 @@ const { tableAt, isTable } = await import('../../src/Termilly.Desktop/wwwroot/js
 const words = (text, links) => `[${text}${links.map(l => ` @${l.start}-${l.end}`).join('')}]`;
 
 const TABLE = ['| Code | Runs |', '|---|--:|', '| Before | 1 of 6 |', '| Now | 2 of 9 |'].join('\n');
+/** The copy buttons drawn under a table, with its Markdown. */
+const TOOLS = markdown => `<div class="cv-table-tools" data-table="${markdown}"><button class="cv-table-copy" data-copy="text" aria-label="Copy as text"></button>`
+  + '<button class="cv-table-copy" data-copy="markdown" aria-label="Copy as Markdown"></button><button class="cv-table-copy" data-copy="image" aria-label="Copy as image"></button></div>';
 
 test('a reply without a table is drawn as its words, whole', () => {
   assert.equal(replyHtml('One line.\nAnother | with a bar.', [], words), '[One line.\nAnother | with a bar.]');
@@ -19,7 +28,13 @@ test('a reply without a table is drawn as its words, whole', () => {
 test('a table is drawn as a table, its cells as words, the text around it without the line breaks next to it', () => {
   const html = replyHtml(`Measured:\n\n${TABLE}\n\nDone.`, [], words);
   assert.equal(html, '[Measured:\n]<div class="md-table"><table><thead><tr><th>[Code]</th> <th style="text-align:right">[Runs]</th></tr></thead> '
-    + '<tbody><tr><td>[Before]</td> <td style="text-align:right">[1 of 6]</td></tr> <tr><td>[Now]</td> <td style="text-align:right">[2 of 9]</td></tr></tbody></table></div>[\nDone.]');
+    + '<tbody><tr><td>[Before]</td> <td style="text-align:right">[1 of 6]</td></tr> <tr><td>[Now]</td> <td style="text-align:right">[2 of 9]</td></tr></tbody></table></div>'
+    + TOOLS(TABLE) + '[\nDone.]');
+});
+
+test('the copy buttons keep the table\'s Markdown, escaped', () => {
+  const html = replyHtml('| A | B |\n|---|---|\n| <x> | "y" |', [], words);
+  assert.ok(html.endsWith(TOOLS('| A | B |\n|---|---|\n| &lt;x&gt; | &quot;y&quot; |')));
 });
 
 test('a reply that is only a table has no words around it', () => {
