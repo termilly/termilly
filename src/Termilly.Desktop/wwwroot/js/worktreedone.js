@@ -270,9 +270,8 @@ function rememberRoute(wt, route) {
  */
 async function mergeShown(tab, wt, into, doc, kind) {
   const k = knownOf(tab);
-  const steps = mergeSteps(into);
   const shown = (/** @type {number} */ at) => {
-    k.progress = { steps, at };
+    k.progress = { steps: mergeSteps(into), at };
     redraws.get(tab)?.();
   };
   await merge(tab, wt, { into, kind: kind ?? k.kind ?? state.settings.agents.mergeKind }, doc, shown);
