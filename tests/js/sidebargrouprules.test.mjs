@@ -8,7 +8,7 @@ const { GROUP, GROUP_ORDER, GROUP_TITLE, DEFAULT_GROUPS, cleanedGroups, withShow
 
 test('six groups, each with a title, in the menu\'s order', () => {
   assert.deepEqual(GROUP_ORDER, [GROUP.waiting, GROUP.coming, GROUP.runs, GROUP.ports, GROUP.changes, GROUP.closed]);
-  assert.deepEqual(GROUP_ORDER.map(id => GROUP_TITLE[id]), ['Waiting for you', 'Coming up', 'Team runs', 'Open ports', 'Not committed', 'Recently closed']);
+  assert.deepEqual(GROUP_ORDER.map(id => GROUP_TITLE[id]), ['Waiting for you', 'Coming up', 'Team runs', 'Open ports', 'Not committed', 'Recently closed Agents']);
 });
 
 test('a saved choice keeps only groups that exist; none saved is the default', () => {

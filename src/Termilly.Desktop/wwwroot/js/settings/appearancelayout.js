@@ -4,14 +4,14 @@
 
 import { sys, SYSTEM_NAME } from '../host.js';
 import { ICONS } from '../ui.js';
-import { row, toggle, group, seg } from './controls.js';
+import { row, toggle, group, seg, choices } from './controls.js';
 import { pictureChoice } from './appearancepictures.js';
 import { SECTION } from './page.js';
 import { SETTING_VALUES } from '../constants.js';
 import { LAYOUT_SETTING } from '../panebar.js';
 
 /** The choices of the settings used here (C#'s SettingValues). */
-const { layout, paneNames, menuPick, tabMark, minimalButtons, fileIcons, sidebarMark, workspaceMark, logoColors } = SETTING_VALUES;
+const { layout, paneNames, menuPick, tabMark, minimalButtons, fileIcons, sidebarMark, workspaceMark, logoColors, recentlyClosedRows } = SETTING_VALUES;
 
 /** Linux, not macOS (the same build, and the same page's 'linux'). */
 const onLinux = sys.name === SYSTEM_NAME.linux && !/Mac/.test(navigator.platform);
@@ -44,7 +44,9 @@ const LAYOUT = {
       + row('Highlight', 'How the sidebar marks the terminal you’re in.',
         pictureChoice('interface.sidebarMark', [[sidebarMark.terminal, 'Terminal'], [sidebarMark.row, 'Full row'], [sidebarMark.block, 'Block'], [sidebarMark.bar, 'Bar']]), { stack: true, keywords: 'workspace terminal active selected current focused highlight accent background sidebar bar block row' })
       + row('Workspace highlight', 'How the sidebar marks the open workspace.',
-        pictureChoice('interface.workspaceMark', [[workspaceMark.soft, 'Softer mark'], [workspaceMark.name, 'Accent colour'], [workspaceMark.normal, 'Normal']]), { stack: true, keywords: 'workspace active selected current open highlight accent soft name color colour normal plain bold sidebar' }))
+        pictureChoice('interface.workspaceMark', [[workspaceMark.soft, 'Softer mark'], [workspaceMark.name, 'Accent colour'], [workspaceMark.normal, 'Normal']]), { stack: true, keywords: 'workspace active selected current open highlight accent soft name color colour normal plain bold sidebar' })
+      + row('Recently closed Agents', 'How many the sidebar lists. Show all opens the rest in search.',
+        seg('interface.recentlyClosedRows', choices(recentlyClosedRows.all, String)), { keywords: 'recently closed agents history reopen rows count how many sidebar group' }))
     + group('Files',
       row('File icons', 'Quiet: grey, with text files in the accent colour.',
         pictureChoice('interface.fileIcons', [[fileIcons.line, 'Line'], [fileIcons.quiet, 'Quiet']]), { stack: true, keywords: 'file folder icons colour color grey gray quiet line files panel' }))

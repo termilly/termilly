@@ -125,6 +125,8 @@ interface InterfaceSettings {
   workspaceNameColors: boolean;
   /** The line down the sidebar that ties a workspace's terminals to it (Normal). */
   treeLines: boolean;
+  /** How many closed agents the sidebar lists (). */
+  recentlyClosedRows: number;
   /** How the sidebar marks the terminal you're in (). */
   sidebarMark: string;
   /** How the sidebar marks the open workspace (). */

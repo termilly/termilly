@@ -9,7 +9,7 @@ export const GROUP_ORDER = Object.freeze([GROUP.waiting, GROUP.coming, GROUP.run
 /** @type {Readonly<Record<string, string>>} */
 export const GROUP_TITLE = Object.freeze({
   [GROUP.waiting]: 'Waiting for you', [GROUP.coming]: 'Coming up', [GROUP.runs]: 'Team runs',
-  [GROUP.ports]: 'Open ports', [GROUP.changes]: 'Not committed', [GROUP.closed]: 'Recently closed',
+  [GROUP.ports]: 'Open ports', [GROUP.changes]: 'Not committed', [GROUP.closed]: 'Recently closed Agents',
 });
 
 /** Which groups show, which of them are folded to their heading, and whether one with nothing in it is left out. */
