@@ -95,16 +95,17 @@ export function modal(className, html, build, { dismissable = true } = {}) {
 /**
  * Asks to confirm something (a delete, closing a workspace). Resolves true to go ahead. items: what it affects,
  * listed under the question.
- * @param {{ title: string, body: string, confirm?: string, items?: string[] }} question
+ * cancel: the button that leaves things as they are, where "Cancel" would read as the deed.
+ * @param {{ title: string, body: string, confirm?: string, cancel?: string, items?: string[] }} question
  * @returns {Promise<boolean>}
  */
-export function confirmDialog({ title, body, confirm = OK_LABEL, items = [] }) {
+export function confirmDialog({ title, body, confirm = OK_LABEL, cancel = CANCEL_LABEL, items = [] }) {
   const list = items.length ? `<ul class="dialog-list">${items.map(item => `<li>${escapeHtml(item)}</li>`).join('')}</ul>` : '';
   return modal(CONFIRM_DIALOG, `
     <h3>${escapeHtml(title)}</h3>
     <p class="dialog-sub">${escapeHtml(body)}</p>${list}
     <div class="dialog-actions">
-      <button class="btn" data-cancel>Cancel</button>
+      <button class="btn" data-cancel>${escapeHtml(cancel)}</button>
       <button class="btn danger" data-ok autofocus>${escapeHtml(confirm)}</button>
     </div>`, (dialog, close) => {
     return { submit: () => close(true) };
@@ -196,6 +197,7 @@ export const CONFIRM_DIALOG = 'confirm';
 export const FORM_DIALOG = 'new-workspace';
 /** The confirm button's label when the question names none. */
 const OK_LABEL = 'OK';
+const CANCEL_LABEL = 'Cancel';
 /** A button that removes what's ticked, before it says how much (Clear history, Manage themes). */
 export const REMOVE_LABEL = 'Remove';
 /** The selects a dialog shows as the app's own dropdowns. */

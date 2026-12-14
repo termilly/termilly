@@ -27,7 +27,7 @@ workspace; a run gives it a goal and a git repository, in the workspace it's sta
   member's card shows its terminal on the page or hides it. Under the Map is Tasks, a row per task with who has it and what it's
   at, and at the foot Activity, one line with the newest event that opens to the list. Both fold, and are resized by
   their edge (drag, Up and Down, double-click for the usual height); on a page too short for everything the Map gives
-  way first. The bar has the run's whole title, Auto accept, Pause, Close for now, and a button that moves the page
+  way first. The bar has the run's whole title, Auto accept, Pause, Cancel run, Close for now, and a button that moves the page
   into a window of its own.
 - **A run**: the Orchestrator plans first; you approve the plan (or ask about it, or ask for a change). Each task then
   starts when what it waits on has landed, in a worktree and branch of its own off the team branch. A builder reports
@@ -72,6 +72,8 @@ workspace; a run gives it a goal and a git repository, in the workspace it's sta
   minutes; after 20 you're asked.
 - **Teams** are made and changed in Settings › Teams. A team is a set of roles and belongs to no workspace. Save and
   Cancel show only while the team differs from what's saved; picking another team asks about unsaved changes first.
+- **Cancel run**, in the bar while tasks are built, asks first, then closes the run's terminals and takes it off the
+  list, as Delete run does from its row's menu. The team branch and its worktrees stay.
 - **Close for now** closes the run's terminals and keeps their sessions; Resume opens them again. After a restart,
   members that were on something resume by themselves. Closing a workspace with a run at work asks first, closes the
   run for now, and lists it in the first workspace left.
