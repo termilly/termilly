@@ -79,9 +79,12 @@ export function programReported(tab, data) {
   tellHost(tab);
 }
 
-/** What the host was last told of each terminal whose agent has no hooks: its state and session. */
-/** @type {WeakMap<Tab, { state: string, session: string | null }>} */
+/** What the host was last told of each terminal whose agent has no hooks: which agent, its state and session. */
+/** @type {WeakMap<Tab, { kind: string, state: string, session: string | null }>} */
 const hostTold = new WeakMap();
+/** The last session the host heard of in each terminal, kept after its agent left: one started there again replaces it. */
+/** @type {WeakMap<Tab, string>} */
+const lastSession = new WeakMap();
 
 /**
  * Tells the host the state and session of an agent that has no hooks (its records name its session: OpenCode), when
@@ -94,10 +97,13 @@ function tellHost(tab) {
   if (!agent?.kind || !AGENTS[agent.kind]?.status?.recordsSession) return;
   const session = agent.session ?? null;
   const before = hostTold.get(tab);
-  if (before?.state === agent.state && before.session === session) return;
-  hostTold.set(tab, { state: agent.state, session });
-  // Its own /new moved it on from the session the host knew (a team member follows it there, as after Claude's /clear).
-  const replaced = !!(before?.session && session && before.session !== session);
+  if (before?.kind === agent.kind && before.state === agent.state && before.session === session) return;
+  hostTold.set(tab, { kind: agent.kind, state: agent.state, session });
+  // Its own /new, or a start after it left, moved it on from the session the host knew (a team member follows it
+  // there, as after Claude's /clear).
+  const previous = lastSession.get(tab);
+  const replaced = !!(previous && session && previous !== session);
+  if (session) lastSession.set(tab, session);
   send(PAGE.agentReported, { id: tab.id, agent: agent.kind, session, state: agent.state, replaced });
 }
 
@@ -139,7 +145,7 @@ export function programLeft(tab) {
 export function agentLeft(tab) {
   if (!tab.agent) return;
   // The host stops following it (a team member's agent ended), also when it crashed without a word.
-  if (hostTold.has(tab)) send(PAGE.agentReported, { id: tab.id, agent: tab.agent.kind, session: null, state: AGENT_STATE.exited, replaced: false });
+  if (hostTold.get(tab)?.kind === tab.agent.kind) send(PAGE.agentReported, { id: tab.id, agent: tab.agent.kind, session: null, state: AGENT_STATE.exited, replaced: false });
   hostTold.delete(tab);
   recordReport(tab, { source: tab.agent.source, state: AGENT_STATE.exited });
   tab.agent = null;

@@ -79,7 +79,17 @@ test('OpenCode\'s record of its busy session names it: that session resumes', ()
   const crashed = terminal();
   states(crashed, OPENCODE_TURN);
   agentLeft(crashed);
-  assert.equal(sentToHost.filter(m => m.type === 'agent:reported' && m.id === crashed.id).at(-1)?.state, 'exited');
+  const crashReports = () => sentToHost.filter(m => m.type === 'agent:reported' && m.id === crashed.id);
+  assert.equal(crashReports().at(-1)?.state, 'exited');
+  // Started again there in another session: that one replaces the one before the crash (a team member follows it).
+  states(crashed, ['state=idle:app=opencode', 'state=working:id=ses_dc03c0aefffeiktdkq2EuK5WKy:app=opencode']);
+  assert.equal(crashReports().at(-1)?.replaced, true);
+  // Its terminal started over (no word of its leaving), then Claude Code ran there: Claude's leaving isn't OpenCode's.
+  crashed.agent = null;
+  crashed.agent = { kind: 'claude', state: 'working', source: 'hook' };
+  const before = crashReports().length;
+  agentLeft(crashed);
+  assert.equal(crashReports().length, before);
   sentToHost.length = 0;
   states(terminal(), COPILOT_TURN);
   assert.equal(sentToHost.filter(m => m.type === 'agent:reported').length, 0, 'Copilot\'s hooks tell the host itself');
