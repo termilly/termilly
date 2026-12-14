@@ -25,6 +25,28 @@ test('Ctrl+V with a picture asks the agent for it only once the paste has let th
   assert.equal(typed.length, 1);
 });
 
+test('a picture the agent takes a while over (Claude Code on Windows reads the clipboard through PowerShell) is not reported as missing', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const input = listenersOf();
+  let noted = false;
+  const ownerDocument = { createElement: () => { noted = true; throw new Error('noted'); } };
+  const el = { ...listenersOf(), ownerDocument };
+  let line = null;
+  let wrote = () => {};
+  const term = { onWriteParsed: fn => { wrote = fn; return { dispose() {} }; } };
+  wirePictures({ el, input, term: () => term, line: () => line, row: () => line, canSend: () => true,
+    type: () => {}, renumbers: () => false });
+  input.on.keydown({ key: 'v', code: 'KeyV', altKey: true, ctrlKey: false, shiftKey: false, metaKey: false, preventDefault() {} });
+  const slowRead = 12000; // measured 4.4-5.8 s for PowerShell's clipboard check alone, before the picture is saved
+  t.mock.timers.tick(slowRead);
+  line = '[Image #1] ';
+  wrote();
+  await new Promise(r => setImmediate(r));
+  t.mock.timers.tick(60000); // well past any wait: the picture that came ended it
+  await new Promise(r => setImmediate(r));
+  assert.equal(noted, false);
+});
+
 test('removing the only picture leaves the agent\'s line empty: that counts as removed, not as still there', async () => {
   const input = { ...listenersOf(), value: '[Image #1]', focus() {}, dispatchEvent() {} };
   const el = { ...listenersOf(), querySelector: () => null, ownerDocument: { activeElement: null, body: {} } };
