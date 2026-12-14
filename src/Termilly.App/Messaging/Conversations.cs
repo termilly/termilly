@@ -46,8 +46,11 @@ internal static partial class ToPage
         public static string Type => "conversations:turns";
     }
 
-    /// <summary>The transcripts changed since the last search: an open search asks again.</summary>
-    internal sealed record ConversationsChanged : IHostMessage
+    /// <summary>
+    /// The transcripts changed since the last search: an open search asks again. <paramref name="StillReading"/>: the
+    /// first read found more and goes on; what was read before it stays as it was.
+    /// </summary>
+    internal sealed record ConversationsChanged(bool StillReading = false) : IHostMessage
     {
         public static string Type => "conversations:changed";
     }

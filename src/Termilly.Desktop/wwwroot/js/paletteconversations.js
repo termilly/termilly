@@ -67,10 +67,14 @@ const turns = new Map();
 
 const keyOf = (/** @type {ConversationInfo} */ info) => `${info.agent} ${info.session}`;
 
-// The transcripts changed (or were read for the first time): what's shown is asked again.
-onHost(HOST.conversationsChanged, () => {
+/** Whether two conversation rows are the same conversation. @param {ConversationResult} a @param {ConversationResult} b */
+export const sameConversation = (a, b) => keyOf(a.info) === keyOf(b.info);
+
+// The transcripts changed (or were read for the first time): what's shown is asked again. While the first read goes
+// on, the turns already read for a preview stay: only more conversations came.
+onHost(HOST.conversationsChanged, m => {
   askedFor = '';
-  turns.clear();
+  if (!m.stillReading) turns.clear();
   redraw();
 });
 
@@ -102,6 +106,9 @@ export function whenAnswered(fn) {
 
 /** Whether a search is on its way: the list isn't empty yet, only waiting. */
 export const conversationsSearching = () => answered !== asked;
+
+/** Whether more may still come: a search is on its way, or the host is still reading the transcripts. */
+export const conversationsBusy = () => conversationsSearching() || conversationsLoading();
 
 /**
  * What a search's text asks: its words, and what narrows it (agent:codex in:termilly since:7d me:login).

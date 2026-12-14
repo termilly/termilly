@@ -30,7 +30,7 @@ import { resumeWhenReopened } from './snapshot.js';
 import { isAgentEntry } from './closedagents.js';
 import {
   conversationsFound, conversationRowHtml, conversationPreviewHtml, resumeConversation, resumeCommand, forgetConversations,
-  showOwnConversations, showsOwnConversations, conversationsLoading, conversationsTotal, conversationsCurrent, conversationsSearching, whenAnswered,
+  showOwnConversations, showsOwnConversations, conversationsLoading, conversationsTotal, conversationsCurrent, conversationsSearching, conversationsBusy, sameConversation, whenAnswered,
   CONVERSATIONS_IN_ALL, CONVERSATIONS_LISTED,
 } from './paletteconversations.js';
 
@@ -101,7 +101,11 @@ const STALE = 'pal-stale';
 const searchingLine = Object.assign(document.createElement('span'), { className: 'pal-searching', hidden: true });
 input.parentElement?.append(searchingLine); // none in a test's page
 // While a search waits, the results shown are for the text before the last keys: they take no hover, click or button.
-const pause = typingPause({ run: () => run(), show: on => { searchingLine.hidden = !on; layer.classList.toggle(STALE, on); } });
+/** Whether typing waits for a pause, and whether past conversations are still coming: either shows the searching line. */
+let typingWaits = false;
+let conversationsComing = false;
+const showSearchingLine = () => { searchingLine.hidden = !typingWaits && !conversationsComing; };
+const pause = typingPause({ run: () => run(), show: on => { typingWaits = on; showSearchingLine(); layer.classList.toggle(STALE, on); } });
 const filtersEl = byId('pal-filters');
 const resultsEl = byId('pal-results');
 const previewEl = byId('pal-preview');
@@ -153,6 +157,8 @@ let filter = PALETTE_VIEW.all;
 /** @type {PaletteResult[]} */
 let results = [];
 let selected = 0;
+/** The view and text the results were last drawn for. */
+let searchedBefore = '';
 /** @type {HistoryEntry[]} */
 let history = [];
 let historyStale = true;
@@ -210,6 +216,7 @@ export function openPalette({ filter: initialFilter = PALETTE_VIEW.all, query = 
 export function closePalette() {
   if (layer.hidden) return;
   layer.hidden = true;
+  conversationsComing = false;
   pause.cancel();
   lineCache = new Map();
   earlierFor = '';
@@ -508,6 +515,13 @@ function goToPrinted(r) {
   }, REOPENED_AFTER_MS);
 }
 
+/**
+ * Whether the view asks the host for past conversations: the Conversations view always, All when there's text to look for.
+ * @param {Query} q
+ */
+const asksConversations = q => filter === PALETTE_VIEW.conversations
+  || (filter === PALETTE_VIEW.all && !!q.text && !q.tag && !q.ws && !q.shell);
+
 /** @returns {{ q: Query, groups: Record<string, PaletteResult[]> }} */
 function search() {
   if (filter === PALETTE_VIEW.go) return { q: parseQuery(''), groups: { go: goPlaces(input.value) } };
@@ -530,7 +544,7 @@ function search() {
   // The files, folders and web addresses printed, when there's text to look for (the Files chip lists them all).
   if (filter === PALETTE_VIEW.all && q.text && !q.tag && !q.ws && !q.shell) groups.files = filesFound(q.text);
   // Past conversations with the agents, when there's text to look for (the Conversations chip lists them all).
-  if (filter === PALETTE_VIEW.all && q.text && !q.tag && !q.ws && !q.shell) groups.conversations = conversationsFound(q.text, CONVERSATIONS_IN_ALL, drawAgain);
+  if (asksConversations(q)) groups.conversations = conversationsFound(q.text, CONVERSATIONS_IN_ALL, drawAgain);
 
   const hasFilter = q.tag || q.ws || q.shell;
   if (want(KIND.workspaces) && !hasFilter) {
@@ -727,11 +741,16 @@ const limitOf = kind => (kind === KIND.files && filter === PALETTE_VIEW.all ? FI
 function run() {
   input.placeholder = PLACEHOLDERS[filter] ?? PLACEHOLDERS.default;
   const { q, groups } = search();
+  const wasSelected = searchedBefore === `${filter} ${input.value}` ? results[selected] : undefined;
+  searchedBefore = `${filter} ${input.value}`;
   results = [];
   const looking = filter === PALETTE_VIEW.files ? stillLooking() : 0;
   const reading = filter === PALETTE_VIEW.conversations && conversationsLoading() && !groups.conversations?.length;
   // A search on its way isn't "Nothing matches" yet.
   const waiting = filter === PALETTE_VIEW.conversations && conversationsSearching();
+  // The line runs while more conversations may come, as it does while typing waits.
+  conversationsComing = asksConversations(q) && conversationsBusy();
+  showSearchingLine();
   narrowEl.innerHTML = filter === PALETTE_VIEW.conversations ? CONVERSATION_WORDS : TERMINAL_WORDS;
   let html = looking ? `<div class="res-total">Looking up ${looking} path${looking === 1 ? '' : 's'} the terminals printed</div>`
     : reading ? '<div class="res-total">Reading the agents’ conversations…</div>' : q.text ? totalHtml(groups) : '';
@@ -749,7 +768,11 @@ function run() {
   if (!results.length) {
     html += `<div class="res-empty">${looking || reading || waiting ? '' : input.value.trim() ? 'Nothing matches' : 'Nothing here yet'}</div>`;
   }
-  selected = Math.min(selected, Math.max(0, results.length - 1));
+  // More conversations came for the same search (a first read lists them as it goes): the one selected stays selected,
+  // wherever it moved, so Enter resumes the one the user picked.
+  const stillThere = wasSelected?.kind === KIND.conversations
+    ? results.findIndex(r => r.kind === KIND.conversations && sameConversation(r, wasSelected)) : -1;
+  selected = stillThere >= 0 ? stillThere : Math.min(selected, Math.max(0, results.length - 1));
   resultsEl.innerHTML = html;
   markSelected();
 

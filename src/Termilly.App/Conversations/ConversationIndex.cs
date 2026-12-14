@@ -19,6 +19,9 @@ internal sealed class ConversationIndex(
     /// <summary>A search asks for a fresh look at the transcripts at most this often.</summary>
     public static readonly TimeSpan RefreshGap = TimeSpan.FromSeconds(30);
 
+    /// <summary>While a refresh reads, it tells at most this often that more was read, so search shows them as they come.</summary>
+    public static readonly TimeSpan ProgressGap = TimeSpan.FromMilliseconds(400);
+
     private readonly IReadOnlyList<IConversationSource> _sources = sources.ToArray();
     private readonly Lock _gate = new();
     private readonly Lock _refreshing = new();
@@ -63,8 +66,9 @@ internal sealed class ConversationIndex(
 
     /// <summary>
     /// Looks at the transcripts and reads those that changed; false when nothing did, or another refresh is running.
+    /// <paramref name="readSome"/> runs now and then while it reads: a first read of many transcripts takes a while.
     /// </summary>
-    public bool Refresh()
+    public bool Refresh(Action? readSome = null)
     {
         if (!_refreshing.TryEnter())
         {
@@ -74,9 +78,19 @@ internal sealed class ConversationIndex(
         {
             Load();
             var changed = false;
+            var told = clock.GetUtcNow().UtcTicks;
+            void ReadOne()
+            {
+                var now = clock.GetUtcNow().UtcTicks;
+                if (readSome is not null && now - told >= ProgressGap.Ticks)
+                {
+                    told = now;
+                    readSome();
+                }
+            }
             foreach (var source in _sources)
             {
-                changed |= RefreshSource(source);
+                changed |= RefreshSource(source, ReadOne);
             }
             Interlocked.Exchange(ref _refreshedAt, clock.GetUtcNow().UtcTicks);
             _ready = true;
@@ -92,7 +106,7 @@ internal sealed class ConversationIndex(
         }
     }
 
-    private bool RefreshSource(IConversationSource source)
+    private bool RefreshSource(IConversationSource source, Action readOne)
     {
         // Null: the agent couldn't say (OpenCode not asked yet, or it failed): what's known stays.
         if (source.List(Folders()) is not { } listing)
@@ -102,7 +116,11 @@ internal sealed class ConversationIndex(
         var changed = false;
         foreach (var file in listing.Files)
         {
-            changed |= RefreshFile(source, file);
+            if (RefreshFile(source, file))
+            {
+                changed = true;
+                readOne();
+            }
         }
         return DropGone(source, listing) || changed;
     }
