@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { ensureEsbuild, dirLock, Outcome } from '../../scripts/ensure-esbuild.mjs';
+import { ensureEsbuild, dirLock, isInstalled, Outcome } from '../../scripts/ensure-esbuild.mjs';
 
 /** A lock that records its use, so a test sees install run only while it's held. */
 function fakeLock() {
@@ -72,6 +72,38 @@ test('dirLock: a second taker waits until the first lets go', () => {
     assert.equal(fs.existsSync(lockPath), false);
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('dirLock: a holder whose lock was taken over leaves the new holder\'s lock alone', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ensure-esbuild-'));
+  const lockPath = path.join(dir, 'lock');
+  try {
+    const slow = dirLock(lockPath, { staleMs: 60_000, waitMs: 5 });
+    slow.acquire();
+    const old = new Date(Date.now() - 120_000);
+    fs.utimesSync(lockPath, old, old);
+    const next = dirLock(lockPath, { staleMs: 60_000, waitMs: 5, sleep: () => {} });
+    next.acquire();
+    slow.release();
+    assert.ok(fs.existsSync(lockPath));
+    next.release();
+    assert.equal(fs.existsSync(lockPath), false);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('isInstalled: esbuild alone isn\'t enough, npm must have finished (its node_modules/.package-lock.json)', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ensure-esbuild-'));
+  try {
+    fs.mkdirSync(path.join(root, 'node_modules', 'esbuild'), { recursive: true });
+    fs.writeFileSync(path.join(root, 'node_modules', 'esbuild', 'package.json'), '{}');
+    assert.equal(isInstalled(root), false);
+    fs.writeFileSync(path.join(root, 'node_modules', '.package-lock.json'), '{}');
+    assert.equal(isInstalled(root), true);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
   }
 });
 

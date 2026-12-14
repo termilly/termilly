@@ -1,6 +1,7 @@
 // Installs the repository's npm packages (`npm ci`) when esbuild, which bundles the page, is missing: a new clone or a
 // new worktree has no node_modules, and a build without esbuild starts the page file by file (scripts/BundlePage.targets).
-// Run by the build: `node scripts/ensure-esbuild.mjs`; exits 0 once esbuild is there, 1 when it couldn't be installed.
+// Run by every build: `node scripts/ensure-esbuild.mjs`; exits 0 once esbuild is there, 1 when it couldn't be installed,
+// and the build bundles the page only on 0.
 //
 // Termilly.Desktop and Termilly.Linux build side by side from one solution and both run this; a lock keeps them from
 // running `npm ci` at once, which empties node_modules under the other.
@@ -15,10 +16,22 @@ import { fileURLToPath } from 'node:url';
 export const Outcome = Object.freeze({ ready: 'ready', installed: 'installed', failed: 'failed' });
 
 /** `npm ci` takes seconds; a lock older than this was left by a build that died. */
-const STALE_LOCK_MS = 5 * 60_000;
+const STALE_LOCK_MS = 15 * 60_000;
 const LOCK_WAIT_MS = 250;
 const INSTALL_COMMAND = 'npm ci --no-audit --no-fund';
 const EXIT_FAILED = 1;
+/** Who holds a lock: a file in its folder, so a holder whose lock was taken over doesn't remove the new one. */
+const OWNER_FILE = 'owner';
+
+/**
+ * Whether the packages are installed: esbuild there, and npm done. npm writes node_modules/.package-lock.json last,
+ * so a build that looks while another one runs `npm ci` doesn't take a half-made node_modules for ready.
+ * @param {string} root the repository
+ */
+export function isInstalled(root) {
+  const modules = path.join(root, 'node_modules');
+  return fs.existsSync(path.join(modules, 'esbuild', 'package.json')) && fs.existsSync(path.join(modules, '.package-lock.json'));
+}
 
 /**
  * Installs esbuild if it's missing, under the lock, checking again once the lock is held: a build that waited finds
@@ -42,12 +55,24 @@ function sleepFor(ms) {
   Atomics.wait(new Int32Array(new SharedArrayBuffer(Int32Array.BYTES_PER_ELEMENT)), 0, 0, ms);
 }
 
+/** The file's text, or undefined when it isn't there. */
+function readIfThere(file) {
+  try {
+    return fs.readFileSync(file, 'utf8');
+  } catch (e) {
+    if (e.code === 'ENOENT') return undefined;
+    throw e;
+  }
+}
+
 /**
  * A lock between processes: a folder, since making one either succeeds or finds it there, in one step.
  * @param {string} lockPath
  * @param {{ staleMs: number, waitMs: number, sleep?: (ms: number) => void }} options
  */
 export function dirLock(lockPath, { staleMs, waitMs, sleep = sleepFor }) {
+  const owner = path.join(lockPath, OWNER_FILE);
+  const token = crypto.randomUUID();
   const isStale = () => {
     try {
       return Date.now() - fs.statSync(lockPath).mtimeMs > staleMs;
@@ -61,6 +86,7 @@ export function dirLock(lockPath, { staleMs, waitMs, sleep = sleepFor }) {
       for (;;) {
         try {
           fs.mkdirSync(lockPath);
+          fs.writeFileSync(owner, token);
           return;
         } catch (e) {
           if (e.code !== 'EEXIST') throw e;
@@ -70,14 +96,13 @@ export function dirLock(lockPath, { staleMs, waitMs, sleep = sleepFor }) {
       }
     },
     release() {
-      fs.rmSync(lockPath, { recursive: true, force: true });
+      if (readIfThere(owner) === token) fs.rmSync(lockPath, { recursive: true, force: true });
     },
   };
 }
 
 function main() {
   const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-  const marker = path.join(root, 'node_modules', 'esbuild', 'package.json');
   // In the temp folder, so it's never committed; named after the checkout, so worktrees don't wait on each other.
   const key = crypto.createHash('sha1').update(root.toLowerCase()).digest('hex');
   const lock = dirLock(path.join(os.tmpdir(), `termilly-npm-ci-${key}.lock`), { staleMs: STALE_LOCK_MS, waitMs: LOCK_WAIT_MS });
@@ -86,8 +111,7 @@ function main() {
     // A shell, so Windows finds npm.cmd.
     return spawnSync(INSTALL_COMMAND, { cwd: root, shell: true, stdio: 'inherit' }).status === 0;
   };
-  const outcome = ensureEsbuild({ isReady: () => fs.existsSync(marker), install, lock });
-  if (outcome === Outcome.failed) process.exitCode = EXIT_FAILED;
+  if (ensureEsbuild({ isReady: () => isInstalled(root), install, lock }) === Outcome.failed) process.exitCode = EXIT_FAILED;
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main();

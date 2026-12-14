@@ -9,17 +9,21 @@
   <PropertyGroup>
     <PageBundler>$(MSBuildThisFileDirectory)bundle.mjs</PageBundler>
     <PageBundlerInstaller>$(MSBuildThisFileDirectory)ensure-esbuild.mjs</PageBundlerInstaller>
-    <PageBundlerMarker>$(MSBuildThisFileDirectory)..\node_modules\esbuild\package.json</PageBundlerMarker>
     <!-- The page's own main.js, which bundle.mjs starts from. -->
     <PageEntry>$(MSBuildThisFileDirectory)..\src\Termilly.Desktop\wwwroot\js\main.js</PageEntry>
     <PageBundlerMissing>The page isn't bundled: esbuild couldn't be installed. Run `npm ci` in the repository (Node.js 24).</PageBundlerMissing>
   </PropertyGroup>
 
-  <!-- Installs esbuild if it's missing, then decides: in a target, so it sees what the install did. -->
+  <!--
+    Installs esbuild if it's missing, and bundles only when the installer says it's there: exit code 0. Without
+    Node.js the exit code is something else too.
+  -->
   <Target Name="PreparePageBundler">
-    <Exec Condition="!Exists('$(PageBundlerMarker)')" Command="node &quot;$(PageBundlerInstaller)&quot;" IgnoreExitCode="true" />
+    <Exec Command="node &quot;$(PageBundlerInstaller)&quot;" IgnoreExitCode="true">
+      <Output TaskParameter="ExitCode" PropertyName="PageBundlerInstallerExit" />
+    </Exec>
     <PropertyGroup>
-      <PageBundlerReady Condition="Exists('$(PageBundlerMarker)')">true</PageBundlerReady>
+      <PageBundlerReady Condition="'$(PageBundlerInstallerExit)' == '0'">true</PageBundlerReady>
     </PropertyGroup>
     <Error Condition="'$(PageBundlerReady)' != 'true' and '$(Configuration)' == 'Release'" Text="$(PageBundlerMissing)" />
     <Warning Condition="'$(PageBundlerReady)' != 'true'" Text="$(PageBundlerMissing)" />
