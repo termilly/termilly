@@ -3,6 +3,7 @@
 // code and links: js/compactlines.js); a table written inside a code fence stays as written.
 import { isTable, tableAt, tableHtml, cellsOf } from './mdtable.js';
 import { escapeHtml } from './ui.js';
+import { tableText } from './tabletext.js';
 
 /** A code fence's line: three or more backticks or tildes. */
 const FENCE = /^ {0,3}(`{3,}|~{3,})/;
@@ -40,8 +41,7 @@ const COPY_LABELS = Object.freeze([
  */
 export function replyHtml(text, links, words) {
   const lines = text.split('\n');
-  const starts = [0];
-  for (const line of lines) starts.push(starts[starts.length - 1] + line.length + 1);
+  const starts = lineStarts(lines);
   const part = (/** @type {number} */ from, /** @type {number} */ to) => (to > from ? words(text.slice(from, to), linksIn(links, from, to)) : '');
   let html = '';
   let at = 0;
@@ -53,6 +53,31 @@ export function replyHtml(text, links, words) {
     at = Math.min(text.length, found.to + 1);
   }
   return html + part(at, text.length);
+}
+
+/**
+ * A reply as Copy the reply copies it: its words as written, each table as Copy as text writes it.
+ * @param {string} text
+ */
+export function replyCopyText(text) {
+  const lines = text.split('\n');
+  let copy = '';
+  let at = 0;
+  for (const found of tablesIn(lines, lineStarts(lines))) {
+    copy += text.slice(at, found.from) + tableText(found.table);
+    at = found.to;
+  }
+  return copy + text.slice(at);
+}
+
+/**
+ * Where each line starts in the text, and where a line after the last would.
+ * @param {string[]} lines
+ */
+function lineStarts(lines) {
+  const starts = [0];
+  for (const line of lines) starts.push(starts[starts.length - 1] + line.length + 1);
+  return starts;
 }
 
 /**
