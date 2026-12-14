@@ -40,6 +40,7 @@ import { COMPOSER_HTML, INPUT, SEND_BUTTON, showSendOrStop, stopsShown, takesKey
 import { wireTools } from './compacttools.js';
 import { wireMode, showMode } from './compactmode.js';
 import { showToast } from './toasts.js';
+import { copyTable } from './tablecopy.js';
 import { asksPermission } from './inboxanswered.js';
 import { wireWorksIn, showWorksIn, startsInWorktree, sendToWorktree, isMoving } from './worksin.js';
 import { workersHtml, wireWorkers } from './workercards.js';
@@ -576,7 +577,7 @@ function build(tab) {
   // Buttons drawn in the feed are handled here: a terminal in a window of its own has that window's elements.
   el.addEventListener('click', e => {
     const target = /** @type {Element} */ (e.target);
-    if (clickLink(tab, e) || copyReply(tab, target)) return;
+    if (clickLink(tab, e) || copyReply(tab, target) || copyTable(target, REPLY_SOURCE)) return;
     pressLink(tab, target);
     toggle(tab, target);
     const choice = /** @type {HTMLElement | null} */ (target.closest?.(CHOICE));
