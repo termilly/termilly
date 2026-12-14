@@ -11,21 +11,24 @@ globalThis.localStorage = /** @type {any} */ ({ getItem: () => null, setItem() {
 globalThis.addEventListener = () => {};
 const { foldLines, turnChanges, wordsHtml, showsAgentChanges, linesHtml: drawLines } = await import('../../src/Termilly.Desktop/wwwroot/js/compactlines.js');
 /** The lines without each prompt's buttons to the prompts around it and the span holding them with its time, and
- * without the newest reply's copy button, which only their own tests look at. */
+ * without each turn's copy button, which only their own tests look at. */
 const linesHtml = (/** @type {Parameters<typeof drawLines>} */ ...args) => drawLines(...args)
   .replace(/<span class="cv-gotos">.*?<\/span>/g, '').replace(/<span class="cv-meta">(.*?)<\/span>/g, '$1')
   .replace(/<div class="cv-reply-tools">.*?<\/div>/g, '');
 
-test('only the newest reply has a copy button under it, naming that reply', () => {
+test('each turn\'s last reply has a copy button under it, naming that reply', () => {
   const lines = [
     { key: 'p1', kind: 'prompt', text: 'One', failed: false, done: true },
+    { key: 'r0', kind: 'reply', text: 'Looking', failed: false, done: true },
+    tool('0', 'Read', 'a.cs', '12 lines'),
     { key: 'r1', kind: 'reply', text: 'First', failed: false, done: true },
     { key: 'p2', kind: 'prompt', text: 'Two', failed: false, done: true },
     { key: 'r2', kind: 'reply', text: 'Second', failed: false, done: true },
     tool('1', 'Edit', 'a.cs', '+2 -1'),
   ];
   const html = drawLines(lines);
-  assert.equal(html.match(/cv-copy-reply/g)?.length, 1);
+  assert.deepEqual([...html.matchAll(/data-reply="(\w+)"/g)].map(m => m[1]), ['r1', 'r2']);
+  assert.match(html, /cv-reply">First<\/div><div class="cv-reply-tools"><button class="cv-tool-btn cv-copy-reply" data-reply="r1"/);
   assert.match(html, /cv-reply">Second<\/div><div class="cv-reply-tools"><button class="cv-tool-btn cv-copy-reply" data-reply="r2"/);
   assert.doesNotMatch(drawLines(lines.slice(0, 1)), /cv-copy-reply/);
 });
