@@ -78,3 +78,11 @@ test('a workspace’s name is grey, bright while it’s open or has news, and bo
   assert.ok(sidebar.includes('.ws-row.unread:not(.active) .ws-name { color: var(--text-strong); font-weight: 500; }'));
   assert.ok(css.includes(':is(.ws-row.active, .tab-row.focused) { color: var(--text-strong); }'));
 });
+
+test('the first row meets the Workspaces heading: no room between them for its highlight to leave', async () => {
+  const sidebar = await readFile(new URL(`${root}css/sidebar.css`, import.meta.url), 'utf8');
+  const head = /\n\.side-head \{([^}]*)\}/.exec(sidebar)?.[1] ?? '';
+  assert.ok(head.includes('height: 30px;'), 'the heading rule');
+  assert.doesNotMatch(head, /margin/);
+  assert.match(sidebar, /\n\.side-list \{ [^}]*padding: 0 0 6px 6px;/);
+});
