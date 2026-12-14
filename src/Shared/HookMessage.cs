@@ -37,6 +37,8 @@ internal static class HookMessage
         public const string Tool = "tool";
         public const string Message = "message";
         public const string Reason = "reason";
+        // Stop: the whole last reply, when the message had to be cut.
+        public const string Reply = "reply";
         public const string Target = "target";
         public const string File = "file";
         public const string Cwd = "cwd";

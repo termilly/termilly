@@ -150,11 +150,12 @@ internal static partial class ToPage
     /// (UserPromptSubmit) what the user sent, for My prompts. <see cref="Agent"/> is which agent it is: claude or codex.
     /// <see cref="Remote"/>: it reported through the terminal (a server, WSL), not on this PC, so it may be signed in to
     /// another account than this PC's Claude Code. <see cref="Command"/>: the shell command it asks the user to allow
-    /// (PermissionRequest), exactly, for the permission dialog.
+    /// (PermissionRequest), exactly, for the permission dialog. <see cref="Reply"/>: the whole last reply (Stop) when
+    /// <see cref="Message"/> is cut, for the notification center.
     /// </summary>
     internal sealed record HookedAgent(
         string Id, string State, string Event, string? Tool, string? Message, string? Reason, string? Session, string? Target,
-        string? Folder, string? Prompt = null, string Agent = AgentKinds.Claude, bool Remote = false, string? Command = null) : IHostMessage
+        string? Folder, string? Prompt = null, string Agent = AgentKinds.Claude, bool Remote = false, string? Command = null, string? Reply = null) : IHostMessage
     {
         public static string Type => "agent";
 

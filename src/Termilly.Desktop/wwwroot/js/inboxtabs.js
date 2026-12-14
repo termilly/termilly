@@ -1,7 +1,7 @@
 // @ts-check
 // The notification center's tabs (js/inboxpanel.js): All shows the groups (Needs you, Errors, Done, Schedules), each
-// other tab one of them on its own. Each shows how many rows it lists, read or not, so a tab with rows never looks empty.
-import { STATUS } from './inboxhistory.js';
+// other tab one of them on its own (Done and Errors with the schedule runs that worked or failed). Each shows how many rows it lists, read or not, so a tab with rows never looks empty.
+import { STATUS, DOT } from './inboxhistory.js';
 import { countCircleHtml, COUNT_KIND } from './countcircles.js';
 
 /** The notification center's tabs. */
@@ -14,13 +14,15 @@ const LABEL = Object.freeze({ [INBOX_TAB.all]: 'All', [INBOX_TAB.needs]: 'Needs 
  */
 
 /**
- * How many rows each tab lists.
- * @param {{ status: string }[]} rows the notification center's rows
+ * How many rows each tab lists: Done and Errors also list the schedule runs that worked or failed.
+ * @param {{ status: string, dot?: string }[]} rows the notification center's rows
  * @returns {TabCounts}
  */
 export const tabCountsOf = rows => {
   const count = (/** @type {string} */ status) => rows.filter(r => r.status === status).length;
-  return { needs: count(STATUS.needs), done: count(STATUS.done), errors: count(STATUS.error) };
+  const failedRuns = rows.filter(r => r.status === STATUS.schedule && r.dot === DOT.error).length;
+  const runs = count(STATUS.schedule);
+  return { needs: count(STATUS.needs), done: count(STATUS.done) + runs - failedRuns, errors: count(STATUS.error) + failedRuns };
 };
 
 /**

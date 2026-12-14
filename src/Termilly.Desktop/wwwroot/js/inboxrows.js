@@ -16,13 +16,19 @@ import { STATUS, isDimmed } from './inboxhistory.js';
 import { TEAM_OPEN, TEAM_SUMMARY } from './teamevents.js';
 import { iconHtml, TEAM_ICON } from './teamviews.js';
 import { plainWordsHtml } from './markdown.js';
+import { chatTabOf, chatOf } from './inboxchat.js';
+import { hasMore, wholeReply, chevronHtml, replyHtml, closedHtml, openChatAttr } from './inboxreply.js';
+
+export { REPLY_DATA, OPEN_CHAT_DATA, COPY_REPLY_DATA } from './inboxreply.js';
 import { SECOND_MS, DAY_S, MINUTE_S, HOUR_S } from './util.js';
 
 /**
  * What a row needs from the panel: what was typed in a box (by its key), why an answer failed, whether one is being
- * sent now, and a team history row's buttons while its ask is open (js/teaminbox.js).
+ * sent now, a team history row's buttons while its ask is open (js/teaminbox.js), whether a note's whole reply is open,
+ * and the terminal a note belongs to now (js/inboxchat.js chatTabOf).
  * @typedef {{ draft: (key: string) => string, failure: (key: string) => string | undefined, busy: (key: string) => boolean,
- *   teamExtra: (team: { run: string, item?: string }) => string }} RowContext
+ *   teamExtra: (team: { run: string, item?: string }) => string, replyOpen?: (key: string) => boolean,
+ *   tabOf?: (n: import('./inbox.js').Note) => Tab | null }} RowContext
  */
 
 /** How long an entry's age reads "now", in seconds. */
@@ -121,15 +127,31 @@ function answerHtml(n, tab, ctx) {
 export const statusDot = status => (status === STATUS.error ? DOT.error : status === STATUS.done ? DOT.done : DOT.ask);
 
 /**
- * What a click on a row opens: its terminal; a run's finish its Summary, its other rows its page; nothing once both
- * are gone.
+ * What a click on a row opens: its terminal, or once it's closed its conversation brought back (Open chat); a run's
+ * finish its Summary, its other rows its page; nothing once both are gone.
  * @param {import('./inbox.js').Note} n
  * @param {Tab | null} tab
  */
 export function opensHtml(n, tab) {
   const done = n.status === STATUS.done;
   if (n.team) return ` data-team-act="${done ? TEAM_SUMMARY : TEAM_OPEN}" data-team-run="${escapeHtml(n.team.run)}"`;
-  return tab ? ` data-tab="${tab.id}"` : '';
+  if (tab) return ` data-tab="${tab.id}"`;
+  return n.status !== STATUS.needs && chatOf(n) ? openChatAttr(n.key) : '';
+}
+
+/**
+ * A finished or failed agent's whole reply: the chevron and, open, the reply in place of its words; and whether its
+ * terminal is closed. Nothing for a team's rows or what needs the user.
+ * @param {import('./inbox.js').Note} n
+ * @param {Tab | null} tab
+ * @param {RowContext} ctx
+ */
+function replyParts(n, tab, ctx) {
+  if (n.team || n.status === STATUS.needs) return { side: '', below: '', open: false, closed: '' };
+  const key = escapeHtml(n.key);
+  const open = hasMore(n) && (ctx.replyOpen?.(n.key) ?? false);
+  const side = hasMore(n) ? chevronHtml(key, open) : '';
+  return { side, below: open ? replyHtml(key, wholeReply(n), !!tab || !!chatOf(n)) : '', open, closed: n.tabId && !tab ? closedHtml() : '' };
 }
 
 /**
@@ -139,7 +161,7 @@ export function opensHtml(n, tab) {
  * @returns {import('./inboxgroups.js').Entry}
  */
 export function noteEntry(n, ctx) {
-  const tab = n.tabId ? state.tabs.get(n.tabId) ?? null : null;
+  const tab = ctx.tabOf ? ctx.tabOf(n) : chatTabOf(n, state.tabs.values());
   const needs = n.status === STATUS.needs;
   const unread = needs || !n.seen;
   const dot = statusDot(n.status);
@@ -147,9 +169,11 @@ export function noteEntry(n, ctx) {
   // Dimmed only once clicked: a finish the user saw happen, or whose terminal they went to, stays bright here.
   const dimmed = isDimmed(n);
   const seen = dimmed ? ` <span class="inbox-seen-note">${n.watched ? SEEN.watched : SEEN.opened}</span>` : '';
-  const below = needs && tab ? answerHtml(n, tab, ctx) : n.team && !needs ? ctx.teamExtra(n.team) : '';
-  const html = `<div class="inbox-row${dimmed ? ' seen' : ''}" data-key="${escapeHtml(n.key)}"${tab ? ` data-pane="${tab.id}"` : ''}><button class="inbox-item${unread ? ' unread' : ''}"${opensHtml(n, tab)} data-opened="${escapeHtml(n.key)}" data-f="${escapeHtml(n.key)}:i">
-      <span class="inbox-text"><span class="inbox-title">${from}${ageHtml(n.at)}</span><span class="inbox-detail">${plainWordsHtml(n.detail)}${seen}</span></span>
-    </button>${needs ? '' : clearHtml(n.key)}${below}</div>`;
+  const reply = replyParts(n, tab, ctx);
+  const below = needs && tab ? answerHtml(n, tab, ctx) : n.team && !needs ? ctx.teamExtra(n.team) : reply.below;
+  const words = reply.open ? '' : `<span class="inbox-detail">${plainWordsHtml(n.detail)}${seen}</span>`;
+  const html = `<div class="inbox-row${dimmed ? ' seen' : ''}${reply.side ? ' has-expand' : ''}" data-key="${escapeHtml(n.key)}"${tab ? ` data-pane="${tab.id}"` : ''}><button class="inbox-item${unread ? ' unread' : ''}"${opensHtml(n, tab)} data-opened="${escapeHtml(n.key)}" data-f="${escapeHtml(n.key)}:i">
+      <span class="inbox-text"><span class="inbox-title">${from}${reply.closed}${ageHtml(n.at)}</span>${words}</span>
+    </button>${reply.side}${needs ? '' : clearHtml(n.key)}${below}</div>`;
   return { at: n.at, html, key: n.key, status: n.status, tabId: n.tabId, dot, unread, waiting: needs };
 }

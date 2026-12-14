@@ -525,6 +525,8 @@ onHost(HOST.agent, report => {
       // The hooks' message has the event, tool and reason; the poll's doesn't (they stay undefined then).
       state: m.state, source: m.source, event: /** @type {Partial<Host_agent_1>} */ (m).event,
       tool: /** @type {Partial<Host_agent_1>} */ (m).tool, message: m.message,
+      // The whole last reply when the message was cut (Stop), for the notification center.
+      reply: /** @type {Partial<Host_agent_1>} */ (m).reply ?? null,
       // What the tool works on (a command, a file), for the phones: PreToolUse says; a permission request after it doesn't.
       target: /** @type {Partial<Host_agent_1>} */ (m).target ?? tab.agent?.target ?? null,
       reason: /** @type {Partial<Host_agent_1>} */ (m).reason,

@@ -14,7 +14,7 @@ import { inboxRuns, RUN_OUTPUT_BUTTONS } from './inboxruns.js';
 import { reportText } from './schedulereport.js';
 import { systemClipboard } from './sysclipboard.js';
 import { questionEntry, replyOf, toggleOpened, answerKey, noteKey, CARD_ACTION } from './questioncards.js';
-import { groupsOf, groupHtml, rowsOf, historyHtml } from './inboxgroups.js';
+import { groupsOf, groupHtml, rowsOf, historyHtml, schedulesGroupOn, schedulesOn } from './inboxgroups.js';
 import { STATUS } from './inboxhistory.js';
 import { ICONS } from './ui.js';
 import { send } from './host.js';
@@ -31,6 +31,11 @@ import { INBOX_TAB, shownTab, tabsHtml, tabCountsOf } from './inboxtabs.js';
 import { OPEN_SETTING, AUTO_OPEN_ACTION, autoOpenButtonHtml } from './inboxautoopen.js';
 import { setSetting } from './preferences.js';
 import { SIDEBAR_DOCK } from './sidebardock.js';
+import { inboxReplies, replyScrolls, REPLY_BUTTONS } from './inboxreplies.js';
+import { chatOpener, chatTabOf } from './inboxchat.js';
+import { freshClosedTerminals, closedTerminalUsed } from './closedterminals.js';
+import { reopen, resumeConversation } from './palette.js';
+import { LINK_HREF } from './markdown.js';
 
 const ACTION = Object.freeze({ clearAll: 'clearAll', close: 'close' });
 /** A row, its main button, a text box in it, and the list of groups. */
@@ -65,7 +70,8 @@ const answering = new Set();
 let composing = false;
 
 /** @type {import('./inboxrows.js').RowContext} */
-const ctx = { draft: key => drafts.get(key) ?? '', failure: key => failures.get(key), busy: key => answering.has(key), teamExtra: teamRowExtraHtml };
+const ctx = { draft: key => drafts.get(key) ?? '', failure: key => failures.get(key), busy: key => answering.has(key), teamExtra: teamRowExtraHtml,
+  replyOpen: key => replies.isOpen(key), tabOf: n => chatTabOf(n, state.tabs.values()) };
 
 const panel = document.createElement('aside');
 panel.id = 'inbox';
@@ -76,6 +82,19 @@ panel.tabIndex = -1;
 byId(WORKSPACE_ID).append(panel);
 
 const runs = inboxRuns({ read: reportText, copy: text => systemClipboard().writeText(text), style: () => getSetting(SCHEDULE_OUTPUT_SETTING), changed: () => draw() });
+const openChat = chatOpener({
+  tabs: () => state.tabs.values(),
+  closed: freshClosedTerminals,
+  reopen: entry => {
+    closedTerminalUsed(entry.id);
+    return reopen(entry);
+  },
+  resume: resumeConversation,
+  arrive: arriveAt,
+});
+const replies = inboxReplies({
+  note: key => allNotes().notes.find(n => n.key === key), copy: text => systemClipboard().writeText(text), openChat, changed: () => draw(),
+});
 
 /** Every entry, newest first: the terminals', the runs', the schedules' and the agents' questions alike. */
 function entries() {
@@ -106,6 +125,7 @@ function giveFocusBack(was) {
 function forgetGone(all) {
   runs.keep(allNotes().scheduleNotes);
   const kept = new Set(all.map(e => e.key));
+  replies.keep(kept);
   for (const key of failures.keys()) if (!kept.has(key)) failures.delete(key);
   for (const key of drafts.keys()) if (![...kept].some(k => key === k || key === answerKey(k) || key === noteKey(k))) drafts.delete(key);
   // A group that emptied isn't folded any more: its next notification shows.
@@ -117,20 +137,21 @@ function forgetGone(all) {
 }
 
 /**
- * What a tab shows: All its groups, Needs you its rows, Done and Errors theirs by day.
+ * What a tab shows: All its groups, Needs you its rows, Done and Errors theirs by day, then their schedule runs in the
+ * Schedules group, folded as on All.
  * @param {string} tab
  * @param {ReturnType<typeof entries>} all
  */
 function feedHtml(tab, all) {
   const empty = `<div class="inbox-empty">${EMPTY[tab]}</div>`;
-  if (tab === INBOX_TAB.all) {
-    const folded = new Set(state.inbox.folded ?? []);
-    return groupsOf(all).map(g => groupHtml(g, folded.has(g.status))).join('') || empty;
-  }
+  const folded = new Set(state.inbox.folded ?? []);
+  if (tab === INBOX_TAB.all) return groupsOf(all).map(g => groupHtml(g, folded.has(g.status))).join('') || empty;
   const status = TAB_STATUS[tab];
   const rows = rowsOf(all, status);
-  if (!rows.length) return empty;
-  return status === STATUS.needs ? rows.map(r => r.html).join('') : historyHtml(status, rows, Date.now());
+  if (status === STATUS.needs) return rows.map(r => r.html).join('') || empty;
+  const runs = schedulesGroupOn(all, status);
+  const html = (rows.length ? historyHtml(status, rows, Date.now()) : '') + (runs ? groupHtml(runs, folded.has(runs.status)) : '');
+  return html || empty;
 }
 
 function draw() {
@@ -139,6 +160,7 @@ function draw() {
   forgetGone(all);
   const was = focusNow();
   const scroll = /** @type {HTMLElement | null} */ (panel.querySelector(FEED))?.scrollTop ?? 0;
+  const scrollReplies = replyScrolls(panel);
   const tab = shownTab(state.inbox.tab);
   fillDockedPanel(panel, `
     <div class="files-head">
@@ -153,6 +175,7 @@ function draw() {
     ${tabsHtml(tab, tabCountsOf(all))}
     <div class="inbox-feed">${feedHtml(tab, all)}</div>`);
   /** @type {HTMLElement} */ (panel.querySelector(FEED)).scrollTop = scroll;
+  scrollReplies();
   giveFocusBack(was);
 }
 
@@ -213,10 +236,16 @@ function fold(group) {
 }
 
 /**
- * A group's Clear: its rows, but not what still waits on the user (as Clear all leaves them).
+ * A group's Clear: the rows it shows, but not what still waits on the user (as Clear all leaves them). On Done and
+ * Errors the Schedules group shows only the runs that worked or failed.
  * @param {string} status
  */
-const clearGroup = status => clear(rowsOf(entries(), status).filter(e => !e.waiting).map(e => e.key));
+function clearGroup(status) {
+  const all = entries();
+  const tab = shownTab(state.inbox.tab);
+  const shown = status === STATUS.schedule && tab !== INBOX_TAB.all ? schedulesOn(all, TAB_STATUS[tab]) : rowsOf(all, status);
+  clear(shown.filter(e => !e.waiting).map(e => e.key));
+}
 
 /**
  * Sends an answer, one at a time per entry (a second click or Enter while one goes would send it twice); why it
@@ -302,6 +331,12 @@ function foldPlan(plan) {
 function onAction(el) {
   const row = /** @type {HTMLElement | null} */ (el.closest(ROW));
   if (runs.click(el)) return;
+  if (replies.click(el)) {
+    if (el.dataset.opened) markOpened(el.dataset.opened);
+    return;
+  }
+  const link = el.getAttribute(LINK_HREF);
+  if (link) return send(PAGE.openUrl, { url: link });
   if (el.dataset.q) cardAction(el);
   else if (el.dataset.answer && row) answer(row, el.dataset.answer);
   else if (el.dataset.allowAll !== undefined && row) allowAll(row);
@@ -330,7 +365,7 @@ panel.addEventListener('click', e => {
     if (teamButton.dataset.opened) markOpened(teamButton.dataset.opened);
     return teamFeedClick(teamButton);
   }
-  const el = /** @type {HTMLElement | null} */ (targetOf(e).closest(`[data-q], [data-answer], [${ALLOW_ALL_DATA}], [data-preview], [data-clear], [data-fold], [data-plan-tasks], [data-clear-group], [data-inbox], [data-run], [data-tab], [data-opened], ${RUN_OUTPUT_BUTTONS}`));
+  const el = /** @type {HTMLElement | null} */ (targetOf(e).closest(`[data-q], [data-answer], [${ALLOW_ALL_DATA}], [data-preview], [data-clear], [data-fold], [data-plan-tasks], [data-clear-group], [data-inbox], [data-run], [data-tab], [data-opened], [${LINK_HREF}], ${RUN_OUTPUT_BUTTONS}, ${REPLY_BUTTONS}`));
   if (el) onAction(el);
 });
 panel.addEventListener('compositionstart', () => { composing = true; });

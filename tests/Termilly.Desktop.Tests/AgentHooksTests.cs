@@ -1,6 +1,7 @@
 extern alias agent;
 
 using System.IO;
+using System.Text;
 using System.Text.Json.Nodes;
 using agent::Termilly.Agent;
 using Termilly.Shared;
@@ -707,6 +708,44 @@ public sealed class AgentHooksTests : IDisposable
 
         Assert.Equal(new AgentEvent("p", "Stop", null, null, null, null), AgentHooks.Parse(Protocol.Message("p", "Stop", "not json")));
     }
+
+    [Fact]
+    public void A_long_last_reply_comes_whole_beside_its_cut_message()
+    {
+        var reply = string.Join("\n", Enumerable.Repeat("A line of the agent's reply.", 100));
+        var e = AgentHooks.Parse(Protocol.Message("p", "Stop", new JsonObject { ["last_assistant_message"] = reply }.ToJsonString()))!;
+
+        Assert.Equal(Protocol.MaxMessage + 1, e.Message!.Length);
+        Assert.Equal(reply, e.Reply);
+    }
+
+    [Fact]
+    public void A_short_reply_comes_once_and_a_huge_one_is_cut()
+    {
+        Assert.Null(AgentHooks.Parse(Protocol.Message("p", "Stop", """{"last_assistant_message":"Done."}"""))!.Reply);
+
+        var huge = new string('x', AgentReplies.MaxChars * 2);
+        var e = AgentHooks.Parse(Protocol.Message("p", "Stop", $$"""{"last_assistant_message":"{{huge}}"}"""))!;
+        Assert.Equal(AgentReplies.MaxChars + 1, e.Reply!.Length);
+    }
+
+    [Fact]
+    public void A_reply_in_any_script_leaves_the_stop_event_within_a_line()
+    {
+        // Escaped, each of these takes six characters: the whole of it would be over the app's longest line.
+        var reply = new string('\u4e2d', AgentReplies.MaxChars);
+        var line = Protocol.Message("p", "Stop", new JsonObject { ["last_assistant_message"] = reply }.ToJsonString());
+
+        Assert.True(Encoding.UTF8.GetByteCount(line) < 64 * 1024);
+        var e = AgentHooks.Parse(line)!;
+        Assert.Equal("Stop", e.Event);
+        Assert.EndsWith("\u2026", e.Reply);
+        Assert.True(e.Reply!.Length > Protocol.MaxMessage);
+    }
+
+    [Fact]
+    public void A_notification_has_no_reply() =>
+        Assert.Null(AgentHooks.Parse(Protocol.Message("p", "Notification", $$"""{"message":"{{new string('x', 2000)}}"}"""))!.Reply);
 
     [Theory]
     [InlineData(null)]

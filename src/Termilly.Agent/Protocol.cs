@@ -119,6 +119,7 @@ internal static partial class Protocol
             [HookMessage.Fields.Message] = Text(payload, Payload.Message, MaxMessage) ?? Text(payload, Payload.LastAssistantMessage, MaxMessage),
             [HookMessage.Fields.Reason] = Text(payload, Payload.Reason, MaxId) ?? Text(payload, Payload.Error, MaxError),
         };
+        AddReply(message, payload);
         if (agent != AgentDefinitions.Claude.Id)
         {
             message[HookMessage.Fields.Agent] = agent;
