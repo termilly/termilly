@@ -21,7 +21,7 @@ namespace Termilly.Desktop;
 internal sealed record AgentEvent(string Pane, string Event, string? Session, string? Tool, string? Message, string? Reason,
     string? File = null, string? Cwd = null, IReadOnlyList<string>? Dirs = null, string? Target = null, Subagent? Subagent = null,
     StatusReport? Status = null, string? Folder = null, string? Prompt = null, string Agent = AgentKinds.Claude, ShellTask? Task = null,
-    string? Source = null, ClaudeAccount? Account = null, string? Command = null, bool Allowed = false);
+    string? Source = null, ClaudeAccount? Account = null, string? Command = null, bool Allowed = false, string? Reply = null);
 
 /// <summary>
 /// A shell command an agent runs in the background: its call (ToolUseId), what it runs and why, and once started the
@@ -238,7 +238,8 @@ internal sealed class AgentHooks : IDisposable
                 Text(message, Fields.Prompt) is { } prompt && prompt.Length <= Termilly.Shared.HookMessage.MaxPrompt + 1 ? prompt : null,
                 agent.Id, ShellTask.Of(message, Text),
                 Text(message, Fields.Source), ClaudeAccount.Of(message),
-                Text(message, Fields.Command) is { } command && command.Length <= Termilly.Shared.HookMessage.MaxAskedCommand ? command : null);
+                Text(message, Fields.Command) is { } command && command.Length <= Termilly.Shared.HookMessage.MaxAskedCommand ? command : null,
+                Reply: Text(message, Fields.Reply) is { } reply && reply.Length <= AgentReplies.MaxChars + 1 ? reply : null);
         }
         catch (Exception e) when (e is JsonException or FormatException or InvalidOperationException)
         {

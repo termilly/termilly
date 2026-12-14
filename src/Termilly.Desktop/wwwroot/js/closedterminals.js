@@ -13,11 +13,16 @@ let entries = [];
 /** Whether the list here may be behind the host's, and whether it has been asked for since. */
 let stale = true;
 let asked = false;
+/** Who waits for the host's list (freshClosedTerminals). @type {((entries: HistoryEntry[]) => void)[]} */
+let waiting = [];
 
 onHost(HOST.history, m => {
   entries = Array.isArray(m.entries) ? m.entries : [];
   stale = false;
   asked = false;
+  const answered = waiting;
+  waiting = [];
+  for (const resolve of answered) resolve(closedTerminals());
   emit(EVENTS.sidebar);
 });
 // A terminal closed, or history was cleared: the group asks again when it is drawn.
@@ -33,6 +38,18 @@ export function closedTerminals() {
     send(PAGE.historyList);
   }
   return [...entries].sort((a, b) => b.closedAt - a.closedAt);
+}
+
+/**
+ * The closed terminals, latest first, as the host has them now: asked for when the list here may be behind.
+ * @returns {Promise<HistoryEntry[]>}
+ */
+export function freshClosedTerminals() {
+  if (!stale) return Promise.resolve(closedTerminals());
+  return new Promise(resolve => {
+    waiting.push(resolve);
+    closedTerminals();
+  });
 }
 
 /** One of them, by its id. @param {string} id */

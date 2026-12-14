@@ -3,12 +3,16 @@
 // needs. Needs you rows go once answered; Done and Errors rows are kept, read or not, until the user clears them, and
 // are saved so a restart keeps them. Only rules here, no page, so they can be tested on their own.
 
-import { AGENT_STATE } from './constants.js';
+import { AGENT_STATE, AGENT_REPLY } from './constants.js';
 
 /** What a row needs: the user, or nothing (an error, a finish), or it's a schedule's run. */
 export const STATUS = Object.freeze({ needs: 'needs', error: 'error', done: 'done', schedule: 'schedule' });
+/** The dots: waiting for the user, an error, finished or answered, a schedule's run, an update. */
+export const DOT = Object.freeze({ ask: 'ask', error: 'err', done: 'done', schedule: 'sched', info: 'info' });
 /** How many Done and Errors rows are kept, newest first. */
 export const HISTORY_MAX = 200;
+/** The most of an agent's last reply a row keeps: what the hook passes, with its ellipsis when it was cut. */
+export const REPLY_MAX = AGENT_REPLY.maxChars + 1;
 /** How many cleared rows are remembered, so what still says the same isn't taken in again. */
 export const CLEARED_MAX = 1000;
 /** The rows that are saved and kept until cleared. @type {Set<string>} */
@@ -21,9 +25,13 @@ const DATE_FORMAT = Object.freeze({ weekday: 'short', day: 'numeric', month: 'sh
  * A row as it's kept: its key, where it's from (a terminal, or a team run with who in it said it), what it said and
  * when, and whether the user has seen it (watched: it happened in front of them). Seen counts for the tabs, the phone
  * and the alerts; only opened (its row clicked) dims it, so a finish stays bright until the user goes to it from here.
+ * Reply is the agent's whole last reply when the hook passed it (detail is cut); chat the conversation its terminal
+ * held, profile the shell it ran in and remote whether its agent ran on a server, so Open chat can bring it back once the terminal is closed
+ * (js/inboxchat.js).
  * @typedef {{ key: string, tabId: string | null, status: string, detail: string, at: number, seen: boolean,
  *   opened?: boolean, watched?: boolean, state?: string, name?: string, wsId?: string | null, permission?: boolean,
- *   team?: { run: string, runName: string, who: string, item?: string } | null }} HistoryRow
+ *   team?: { run: string, runName: string, who: string, item?: string } | null, reply?: string | null,
+ *   chat?: import('./agentsession.js').KeptAgentSession | null, profile?: string, remote?: boolean }} HistoryRow
  */
 
 /**
@@ -138,6 +146,34 @@ export function byDay(rows, now) {
 export const keepCleared = (kept, keys, max = CLEARED_MAX) => [...kept.filter(k => !keys.includes(k)), ...keys].slice(-max);
 
 /**
+ * The rows with only the newest keeping their whole reply, so the saved history stays small; the others keep their line.
+ * @template {{ reply?: string | null }} R
+ * @param {R[]} rows newest first
+ * @param {number} [max]
+ * @returns {R[]}
+ */
+export function withRepliesKept(rows, max = AGENT_REPLY.keptInHistory) {
+  let kept = 0;
+  return rows.map(r => {
+    if (!r.reply) return r;
+    kept++;
+    return kept > max ? { ...r, reply: null } : r;
+  });
+}
+
+/**
+ * A row's conversation as saved, or null when it isn't one (savedAgentSession checks it before it's resumed).
+ * @param {unknown} chat
+ * @returns {import('./agentsession.js').KeptAgentSession | null}
+ */
+function keptChat(chat) {
+  if (!chat || typeof chat !== 'object') return null;
+  const { agentSession, agentKind, agentFolder } = /** @type {Record<string, unknown>} */ (chat);
+  if (typeof agentSession !== 'string' || typeof agentKind !== 'string') return null;
+  return { agentSession, agentKind, agentFolder: typeof agentFolder === 'string' ? agentFolder : null };
+}
+
+/**
  * The Done and Errors rows as saved, without anything that isn't one (the saved state is a file the user may edit).
  * @param {unknown} saved
  * @returns {HistoryRow[]}
@@ -146,5 +182,6 @@ export function savedRows(saved) {
   if (!Array.isArray(saved)) return [];
   return saved.filter(r => !!r && typeof r === 'object' && typeof r.key === 'string' && typeof r.at === 'number' && KEPT.has(r.status))
     .slice(0, HISTORY_MAX)
-    .map(r => ({ ...r, detail: String(r.detail ?? ''), seen: r.seen === true, opened: r.opened === true, tabId: typeof r.tabId === 'string' ? r.tabId : null }));
+    .map(r => ({ ...r, detail: String(r.detail ?? ''), seen: r.seen === true, opened: r.opened === true, tabId: typeof r.tabId === 'string' ? r.tabId : null,
+      reply: typeof r.reply === 'string' ? r.reply.slice(0, REPLY_MAX) : null, chat: keptChat(r.chat), profile: typeof r.profile === 'string' ? r.profile : undefined, remote: r.remote === true }));
 }

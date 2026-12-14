@@ -171,6 +171,8 @@ interface AgentInfo {
   /** What the tool works on: a command, a file or a pattern (PreToolUse). */
   target?: string | null;
   message?: string | null;
+  /** The whole last reply when message is cut (Stop): the notification center opens it. */
+  reply?: string | null;
   reason?: string | null;
   session?: string | null;
   at: number;

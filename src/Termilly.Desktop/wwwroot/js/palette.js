@@ -945,8 +945,7 @@ async function openFolder(dir) {
  */
 export function reopen(entry) {
   for (const tag of entry.tags ?? []) ensureTag(tag);
-  const ws = wsById(entry.wsId) ?? ensureActiveWorkspace();
-  if (ws.id !== state.activeId) switchWorkspace(ws.id);
+  const ws = showWorkspace(entry.wsId);
   const agent = savedAgentSession(entry);
   const tab = newTab({
     wsId: ws.id,
@@ -962,6 +961,30 @@ export function reopen(entry) {
   if (entry.earlier) send(PAGE.earlierMove, { from: entry.earlier, to: tab.id });
   forget({ ...entry, earlier: null });
   return tab;
+}
+
+/**
+ * Its workspace, shown, if it still exists; else the one in front.
+ * @param {string | null | undefined} wsId
+ */
+function showWorkspace(wsId) {
+  const ws = (wsId ? wsById(wsId) : null) ?? ensureActiveWorkspace();
+  if (ws.id !== state.activeId) switchWorkspace(ws.id);
+  return ws;
+}
+
+/**
+ * A conversation brought back in a new terminal, in its workspace and its shell (a server's), when the terminal it was
+ * in is gone from Recently closed (the notification center's Open chat): it resumes as a reopened one does. Null when
+ * that shell is gone: a server's conversation can't resume here.
+ * @param {import('./agentsession.js').AgentSessionToResume} saved
+ * @param {import('./inboxchat.js').ResumeWhere} where
+ * @returns {Tab | null}
+ */
+export function resumeConversation(saved, { wsId, name, profile }) {
+  if (profile && !state.profiles.some(p => p.id === profile)) return null;
+  const ws = showWorkspace(wsId);
+  return newTab({ wsId: ws.id, profile: profile ?? undefined, name: name || null, setUp: t => resumeWhenReopened(t, saved) });
 }
 
 /** @param {HistoryEntry} entry */

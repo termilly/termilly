@@ -1,11 +1,14 @@
 // @ts-check
 // The notification center's groups by status (js/inboxpanel.js draws them): All shows Needs you, Errors, Done and
 // Schedules, each folding away on its own, Needs you first and never cleared (it goes as it's answered). The Done and
-// Errors tabs show their rows by day, with their Clear on the first day's line.
+// Errors tabs show their rows by day, with their Clear on the first day's line, and under them the Schedules group with
+// the runs that worked (Done) or failed (Errors).
 
 import { escapeHtml, ICONS } from './ui.js';
 import { byId, titleIconHtml, SCHEDULES_BUTTON_ID } from './dom.js';
-import { STATUS, byDay } from './inboxhistory.js';
+import { STATUS, DOT, byDay } from './inboxhistory.js';
+
+export { DOT };
 
 /**
  * A row: when, its markup, what clearing it clears, its group, its terminal, how its dot looks, whether it's unread,
@@ -14,8 +17,6 @@ import { STATUS, byDay } from './inboxhistory.js';
  *   unread: boolean, waiting: boolean }} Entry
  */
 
-/** The dots: waiting for the user, an error, finished or answered, a schedule's run, an update. */
-export const DOT = Object.freeze({ ask: 'ask', error: 'err', done: 'done', schedule: 'sched', info: 'info' });
 /** The groups in All, in order: their status, their name, and the class that colours it. */
 const GROUPS = Object.freeze([
   { status: STATUS.needs, name: 'Needs you', cls: 'needs' },
@@ -23,6 +24,7 @@ const GROUPS = Object.freeze([
   { status: STATUS.done, name: 'Done', cls: 'done' },
   { status: STATUS.schedule, name: 'Schedules', cls: '' },
 ]);
+const SCHEDULES_GROUP = /** @type {{ status: string, name: string, cls: string }} */ (GROUPS.at(-1));
 
 /**
  * A group: its status, what shows before its name, its name, its colour, and its rows.
@@ -45,9 +47,36 @@ export function rowsOf(entries, status) {
  * @returns {Group[]}
  */
 export function groupsOf(entries) {
-  return GROUPS.map(g => ({
-    ...g, lead: g.status === STATUS.schedule ? titleIconHtml(byId(SCHEDULES_BUTTON_ID)) : '', rows: rowsOf(entries, g.status),
-  })).filter(g => g.rows.length);
+  return GROUPS.map(g => groupOf(g, rowsOf(entries, g.status))).filter(g => g.rows.length);
+}
+
+/**
+ * A group with these rows; the Schedules group has the Schedules button's icon before its name.
+ * @param {{ status: string, name: string, cls: string }} g
+ * @param {Entry[]} rows
+ * @returns {Group}
+ */
+const groupOf = (g, rows) => ({ ...g, lead: g.status === STATUS.schedule ? titleIconHtml(byId(SCHEDULES_BUTTON_ID)) : '', rows });
+
+/**
+ * The schedule runs the Done tab (they worked) or the Errors tab (they failed) shows; none on another.
+ * @param {Entry[]} entries newest first
+ * @param {string} status
+ */
+export function schedulesOn(entries, status) {
+  if (status !== STATUS.done && status !== STATUS.error) return [];
+  return rowsOf(entries, STATUS.schedule).filter(e => (e.dot === DOT.error) === (status === STATUS.error));
+}
+
+/**
+ * The Schedules group with the runs a Done or Errors tab shows, or null when it has none.
+ * @param {Entry[]} entries newest first
+ * @param {string} status
+ * @returns {Group | null}
+ */
+export function schedulesGroupOn(entries, status) {
+  const rows = schedulesOn(entries, status);
+  return rows.length ? groupOf(SCHEDULES_GROUP, rows) : null;
 }
 
 /** @param {string} id the group's status, escaped */

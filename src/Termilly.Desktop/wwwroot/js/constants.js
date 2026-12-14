@@ -157,6 +157,13 @@ export const AGENT_STATE = Object.freeze({
   attention: 'attention',
 });
 
+/** C#: AgentReplies (../Shared/AgentReplies.cs). */
+export const AGENT_REPLY = Object.freeze({
+  maxChars: 12000,
+  maxJson: 32768,
+  keptInHistory: 50,
+});
+
 /** C#: TeamRoles (Teams/TeamWords.cs). */
 export const TEAM_ROLE = Object.freeze({
   orchestrator: 'orchestrator',

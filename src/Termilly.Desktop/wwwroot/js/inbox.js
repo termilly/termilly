@@ -16,13 +16,14 @@ import { AGENT_STATE, TEAM_INBOX } from './constants.js';
 import { byId, find, TOOL_COUNT } from './dom.js';
 import { allQuestions, clearQuestions, watchQuestions, waitingQuestions, QUESTION_STATUS } from './questions.js';
 import { asksPermission, noteKey, withoutAnswered } from './inboxanswered.js';
-import { STATUS, statusOf, addRow, seenWhere, openedWhere, keepCleared, savedRows } from './inboxhistory.js';
+import { STATUS, statusOf, addRow, seenWhere, openedWhere, keepCleared, savedRows, withRepliesKept } from './inboxhistory.js';
 import { teamEvents, isHistoryAsk } from './teamevents.js';
 import { liveRuns, needsYou, runById, goalAsk, teams } from './teamstate.js';
 import { nameOf } from './teamviews.js';
 import { focusSkips, staysOut } from './inboxskip.js';
 import { inEachDocument } from './windows.js';
 import { inFocus } from './focusnow.js';
+import { closedAgentSessionOf } from './agentsession.js';
 
 /**
  * A terminal that needs the user now, and how urgent it is (rank(): lower first).
@@ -186,8 +187,10 @@ function memberOf(tab) {
 function noteOf(tab, status) {
   const a = /** @type {AgentInfo} */ (tab.agent);
   const watched = status !== STATUS.needs && !a.unread;
+  // A finish or an error keeps the whole reply and the conversation, for when its terminal is closed (Open chat).
+  const kept = status === STATUS.needs ? null : { reply: a.reply ?? null, chat: closedAgentSessionOf(tab), profile: tab.profile, remote: !!a.remote };
   return { key: noteKey(tab), tabId: tab.id, status, state: a.state, detail: entryDetail(tab), at: a.at ?? Date.now(), permission: asksPermission(a),
-    seen: watched, watched, name: tabTitle(tab), wsId: tab.wsId ?? null, team: memberOf(tab) };
+    seen: watched, watched, name: tabTitle(tab), wsId: tab.wsId ?? null, team: memberOf(tab), ...kept };
 }
 
 /**
@@ -252,7 +255,7 @@ function keep(rows) {
   // Rows the cap pushed out are remembered as cleared: a run that still says the same doesn't bring them back.
   const kept = new Set(rows.map(r => r.key));
   forget(history.filter(r => !kept.has(r.key) && !cleared.has(r.key)).map(r => r.key));
-  history = rows;
+  history = withRepliesKept(rows);
   if (!restored) return;
   state.inbox.history = history;
   persist();

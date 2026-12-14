@@ -32,7 +32,8 @@ test('Needs you shows its count in amber, Done in green, Errors in red', () => {
 test('each tab counts every row it lists, read or not', async () => {
   const { tabCountsOf } = await import('../../src/Termilly.Desktop/wwwroot/js/inboxtabs.js');
   const { STATUS } = await import('../../src/Termilly.Desktop/wwwroot/js/inboxhistory.js');
-  const rows = [STATUS.needs, STATUS.done, STATUS.done, STATUS.error, STATUS.schedule].map(status => ({ status }));
-  assert.deepEqual(tabCountsOf(rows), { needs: 1, done: 2, errors: 1 });
+  const rows = [STATUS.needs, STATUS.done, STATUS.done, STATUS.error, STATUS.schedule].map(status => ({ status, dot: 'sched' }));
+  // A schedule run that worked is listed on Done too.
+  assert.deepEqual(tabCountsOf(rows), { needs: 1, done: 3, errors: 1 });
   assert.deepEqual(tabCountsOf([]), { needs: 0, done: 0, errors: 0 });
 });
