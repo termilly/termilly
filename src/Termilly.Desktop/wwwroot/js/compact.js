@@ -36,7 +36,7 @@ import { lineLinks, clickLink, wireCtrl } from './compactlinks.js';
 import { readMenu, questionMenu, cardHtml, menuKey, stillAsks, keyedByWhatShows, PROMPT_START } from './compactcard.js';
 import { wireInput } from './compactinput.js';
 import { typedByTermilly } from './typedbytermilly.js';
-import { COMPOSER_HTML, INPUT, SEND_BUTTON, showSendOrStop, stopsShown, takesKeyboardOnShow } from './compactcomposer.js';
+import { COMPOSER_HTML, INPUT, SEND_BUTTON, showSendOrStop, stopsShown, takesKeyboardOnShow, wireClickToBox } from './compactcomposer.js';
 import { wireTools } from './compacttools.js';
 import { wireMode, showMode } from './compactmode.js';
 import { showToast } from './toasts.js';
@@ -596,6 +596,7 @@ function build(tab) {
   // Copy-on-select is the terminal's (termclipboard.js); the right-click menu is the terminal's too, with the view's
   // selection and links, and pasting into the prompt box.
   el.addEventListener('mouseup', e => e.stopPropagation());
+  wireClickToBox(el, () => !!compactOf(tab).drawer);
   wireViewMenu(el, view.body, input, () => selectFeed(find(el, FEED)));
   wireFeedScrollToEnd(find(el, FEED), find(el, FEED_WRAP));
   // The terminal underneath still takes the focus when its pane is clicked or focused (panes.js): the prompt box

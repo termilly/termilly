@@ -81,3 +81,30 @@ export const stopsShown = el => find(el, SEND_BUTTON).classList.contains(STOPS);
  * @param {{ appearing: boolean, paneHasKeyboard: boolean, drawerOpen: boolean }} now
  */
 export const takesKeyboardOnShow = ({ appearing, paneHasKeyboard, drawerOpen }) => appearing && paneHasKeyboard && !drawerOpen;
+
+/**
+ * Whether a click in the Chat gives the prompt box the keyboard: not one that ended a text selection, not one on
+ * something that takes clicks or keys of its own, and not while the drawer shows the agent's own input line.
+ * @param {{ selecting: boolean, onControl: boolean, drawerOpen: boolean }} now
+ */
+export const clickTakesBox = ({ selecting, onControl, drawerOpen }) => !selecting && !onControl && !drawerOpen;
+
+/** What works a click (or the keys after it) itself. The feed's tabindex -1 only lets it scroll: a click there isn't its own. */
+const OWN_CLICKS = 'button, a[href], input, textarea, select, summary, label, [contenteditable], [tabindex]:not([tabindex="-1"])';
+
+/**
+ * A plain left click in the Chat (the feed scrolls on focus, so the click would leave the box) hands the keyboard back
+ * to the prompt box.
+ * @param {HTMLElement} el the view
+ * @param {() => boolean} drawerOpen
+ */
+export function wireClickToBox(el, drawerOpen) {
+  el.addEventListener('mouseup', e => {
+    if (e.button !== 0 || e.ctrlKey || e.metaKey) return; // a Mac Ctrl+click opens the menu
+    const selection = el.ownerDocument.getSelection();
+    const target = /** @type {Element} */ (e.target);
+    if (clickTakesBox({ selecting: !!selection && !selection.isCollapsed, onControl: !!target.closest?.(OWN_CLICKS), drawerOpen: drawerOpen() })) {
+      /** @type {HTMLTextAreaElement} */ (find(el, INPUT)).focus({ preventScroll: true });
+    }
+  });
+}
