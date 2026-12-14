@@ -386,8 +386,8 @@ step('right-click on a name line opens the terminal menu, whose Title bar picks 
   await until(() => app.eval(t => t.$$('.context-menu .menu-label').some(el => el.textContent === 'Agent view switch')), 'the Title bar submenu');
   await pause(300);
   await app.screenshot('05-line-menu');
-  await app.eval(t => [...t.$$('.context-menu .menu-row')].find(r => r.textContent.includes('Tag button')).click());
-  const off = await app.eval(() => [...globalThis.document.querySelectorAll('.ws-layer.active .pane-header .tag-btn')].every(b => globalThis.getComputedStyle(b).display === 'none'));
+  await app.eval(t => [...t.$$('.context-menu .menu-row')].find(r => r.textContent.includes('Shell badge')).click());
+  const off = await app.eval(() => [...globalThis.document.querySelectorAll('.ws-layer.active .pane-header .badge-slot')].every(b => globalThis.getComputedStyle(b).display === 'none'));
   assert.equal(off, true);
 });
 

@@ -113,8 +113,7 @@ import './statusbar.js';
 import './planrefresh.js';
 import { beginRename } from './rename.js';
 import { closeByHand } from './closeterminal.js';
-import { TAG_BUTTON } from './tabmenu.js';
-import { openTagPicker } from './tagpicker.js';
+import { openTerminalTags } from './tabmenu.js';
 import { keysHtml } from './ui.js';
 import { updateSettings, DEFAULT_ZOOM, ZOOM_STEP } from './preferences.js';
 import { clampZoom, zoomOf } from './zoomrules.js';
@@ -201,9 +200,7 @@ const commands = {
   renameTerminal: () => renameIfAny(terminalInSight()),
   tagTerminal: () => {
     const tab = terminalInSight();
-    if (tab) {
-      openTagPicker(tab, /** @type {Element} */ (/** @type {TabView} */ (tab.view).header.querySelector(TAG_BUTTON)));
-    }
+    if (tab) openTerminalTags(tab);
   },
   newWorkspace: () => openNewWorkspace(),
   toggleSidebar,

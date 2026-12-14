@@ -37,8 +37,13 @@ const COMMAND_LABEL = 60;
 /** What a command's entry says when its line wasn't recorded. */
 const UNNAMED_COMMAND = 'command';
 
-/** The header's tag button, where the tag picker opens (header.js shows it). */
-export const TAG_BUTTON = '.tag-btn';
+/**
+ * Opens its tag picker under its title bar, which shows no tags: the sidebar does.
+ * @param {Tab} tab
+ */
+export function openTerminalTags(tab) {
+  openTagPicker(tab, /** @type {TabView} */ (tab.view).header);
+}
 
 /** Menu labels written in more than one menu (the sidebar's workspace menu has its own). */
 export const RENAME_LABEL = 'Rename';
@@ -138,7 +143,7 @@ function nameItems(tab, from) {
     { label: RENAME_LABEL, icon: ICONS.rename, hint: keysHtml('Ctrl Shift R'), action: () => beginRename(tab, from) },
     {
       label: 'Tags', icon: ICONS.tag,
-      action: () => openTagPicker(tab, /** @type {Element} */ (/** @type {TabView} */ (tab.view).header.querySelector(TAG_BUTTON))),
+      action: () => openTerminalTags(tab),
     },
     { label: NOTE_LABEL, icon: ICONS.todo, action: () => openTodo(terminalList(tab)) },
     ...(isSsh(tab)

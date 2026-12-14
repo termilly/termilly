@@ -5,7 +5,7 @@
 // are modules of their own.
 
 import { state, on, activityOf, EVENTS, wsById } from './store.js';
-import { tabBadgeHtml, tagChipHtml, escapeHtml, ICONS, activityHtml } from './ui.js';
+import { tabBadgeHtml, escapeHtml, ICONS, activityHtml } from './ui.js';
 import { setAsideTab, setHeaderBuilder, detachTab, SET_ASIDE_LABEL, DETACH_LABEL } from './panes.js';
 import { isCandidate, isReceiving, toggleReceiver } from './broadcast.js';
 import { notesFor, noteTitle, firstLine, editHostNote, NOTE_KIND } from './notes.js';
@@ -17,8 +17,7 @@ import { accessMarkText } from './together.js';
 import { isRecording, toggleRecording, recordingFile } from './replay.js';
 import { closeByHand } from './closeterminal.js';
 import { beginRename, shownName, PANE_NAME } from './rename.js';
-import { openTagPicker } from './tagpicker.js';
-import { openTabMenu, TAG_BUTTON } from './tabmenu.js';
+import { openTabMenu } from './tabmenu.js';
 import { find, setHtmlIfChanged, targetOf, fullNameWhenCut } from './dom.js';
 import { titleBranch } from './worktreeplace.js';
 import { openPrompts, hasPrompts, PROMPTS_TITLE } from './myprompts.js';
@@ -46,7 +45,6 @@ const RECEIVING_CLASS = 'broadcast';
 const HEADER_HTML = `
     <span class="pane-title"><span class="env-chip" hidden></span><span class="badge-slot"></span><span class="pane-name"></span><span class="activity-slot"></span><span class="pane-status" hidden></span></span>
     <span class="pane-worktree" hidden></span>
-    <span class="pane-tags"></span>
     <button class="pane-note" hidden></button>
     <span class="access-mark" hidden></span>
     ${ALLOW_MARK_HTML}
@@ -60,7 +58,6 @@ const HEADER_HTML = `
       <button class="pane-btn view-btn" aria-haspopup="menu" hidden></button>
       <button class="pane-btn prompts-btn" title="${PROMPTS_TITLE}" hidden>${ICONS.prompts}</button>
       <button class="pane-btn note-btn" hidden>${ICONS.todo}</button>
-      <button class="pane-btn tag-btn" title="Tags">${ICONS.tag}</button>
       <i class="pane-sep"></i>
       <button class="pane-btn detach-btn" title="${DETACH_LABEL}">${ICONS.detach}</button>
       <button class="pane-btn aside-btn" title="${SET_ASIDE_LABEL}">${ICONS.setAside}</button>
@@ -72,7 +69,7 @@ setHeaderBuilder(tab => buildHeader(tab));
 /** @param {Tab} tab */
 export function buildHeader(tab) {
   const header = document.createElement('div');
-  // A team member's terminal belongs to its run: no tags, notes, Set aside, Close or menu on its title bar (css/teams.css).
+  // A team member's terminal belongs to its run: notes, Set aside, Close or menu on its title bar (css/teams.css).
   header.className = tab.team ? `pane-header ${MEMBER_CLASS}` : 'pane-header';
   header.innerHTML = HEADER_HTML;
   wireHeader(tab, header);
@@ -100,7 +97,6 @@ function wireHeader(tab, header) {
   });
   // The same menu as a right-click on the header.
   click('.menu-btn', e => openTabMenu(tab, /** @type {HTMLElement} */ (e.currentTarget)));
-  click(TAG_BUTTON, e => openTagPicker(tab, /** @type {HTMLElement} */ (e.currentTarget)));
   click('.aside-btn', () => setAsideTab(tab));
   click('.detach-btn', () => detachTab(tab));
   click('.close-btn', () => closeByHand(tab));
@@ -130,7 +126,6 @@ export function updateHeader(tab) {
   showEnvironment(tab, header);
   const name = /** @type {HTMLElement | null} */ (header.querySelector(PANE_NAME));
   if (name) name.textContent = shownName(tab);
-  find(header, '.pane-tags').innerHTML = tab.tags.map(t => tagChipHtml(t)).join('');
   find(header, STOP_BUTTON).hidden = !isAgentWorking(tab);
   find(header, STOP_BUTTON).title = stopTitle(tab);
   find(header, PROMPTS_BUTTON).hidden = !hasPrompts(tab);
