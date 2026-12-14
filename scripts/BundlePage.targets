@@ -2,23 +2,40 @@
 
   <!--
     The page as one file (scripts/bundle.mjs): after a build or a publish copies wwwroot, js/main.js there is the
-    whole page, so it loads in one request instead of 250-odd. Needs Node.js and `npm ci` (esbuild). A Release build
-    without them fails, so no release ships the slow page; any other build says so and keeps the files one by one.
+    whole page, so it loads in one request instead of 250-odd. It needs esbuild: when that's missing (a new clone or
+    worktree), the build installs it with `npm ci` (scripts/ensure-esbuild.mjs). Without Node.js or the network a
+    Release build fails, so no release ships the slow page; any other build says so and keeps the files one by one.
   -->
   <PropertyGroup>
     <PageBundler>$(MSBuildThisFileDirectory)bundle.mjs</PageBundler>
-    <PageBundlerReady Condition="Exists('$(MSBuildThisFileDirectory)..\node_modules\esbuild\package.json')">true</PageBundlerReady>
-    <PageBundlerMissing>The page isn't bundled: run `npm ci` in the repository (Node.js 24) so esbuild is there.</PageBundlerMissing>
+    <PageBundlerInstaller>$(MSBuildThisFileDirectory)ensure-esbuild.mjs</PageBundlerInstaller>
+    <PageBundlerMarker>$(MSBuildThisFileDirectory)..\node_modules\esbuild\package.json</PageBundlerMarker>
+    <!-- The page's own main.js, which bundle.mjs starts from. -->
+    <PageEntry>$(MSBuildThisFileDirectory)..\src\Termilly.Desktop\wwwroot\js\main.js</PageEntry>
+    <PageBundlerMissing>The page isn't bundled: esbuild couldn't be installed. Run `npm ci` in the repository (Node.js 24).</PageBundlerMissing>
   </PropertyGroup>
 
-  <Target Name="BundlePage" AfterTargets="CopyFilesToOutputDirectory">
+  <!-- Installs esbuild if it's missing, then decides: in a target, so it sees what the install did. -->
+  <Target Name="PreparePageBundler">
+    <Exec Condition="!Exists('$(PageBundlerMarker)')" Command="node &quot;$(PageBundlerInstaller)&quot;" IgnoreExitCode="true" />
+    <PropertyGroup>
+      <PageBundlerReady Condition="Exists('$(PageBundlerMarker)')">true</PageBundlerReady>
+    </PropertyGroup>
     <Error Condition="'$(PageBundlerReady)' != 'true' and '$(Configuration)' == 'Release'" Text="$(PageBundlerMissing)" />
-    <Message Condition="'$(PageBundlerReady)' != 'true' and '$(Configuration)' != 'Release'" Importance="high" Text="$(PageBundlerMissing)" />
+    <Warning Condition="'$(PageBundlerReady)' != 'true'" Text="$(PageBundlerMissing)" />
+  </Target>
+
+  <!--
+    Unbundled, the page's own main.js goes over whatever is there: a bundle from an earlier build is newer than it, so
+    the copy keeps it, and the app would run that build's code.
+  -->
+  <Target Name="BundlePage" AfterTargets="CopyFilesToOutputDirectory" DependsOnTargets="PreparePageBundler">
+    <Copy Condition="'$(PageBundlerReady)' != 'true'" SourceFiles="$(PageEntry)" DestinationFolder="$(OutDir)wwwroot\js" />
     <Exec Condition="'$(PageBundlerReady)' == 'true'" Command="node &quot;$(PageBundler)&quot; &quot;$(OutDir)wwwroot&quot;" />
   </Target>
 
-  <Target Name="BundlePublishedPage" AfterTargets="Publish">
-    <Error Condition="'$(PageBundlerReady)' != 'true' and '$(Configuration)' == 'Release'" Text="$(PageBundlerMissing)" />
+  <Target Name="BundlePublishedPage" AfterTargets="Publish" DependsOnTargets="PreparePageBundler">
+    <Copy Condition="'$(PageBundlerReady)' != 'true'" SourceFiles="$(PageEntry)" DestinationFolder="$(PublishDir)wwwroot\js" />
     <Exec Condition="'$(PageBundlerReady)' == 'true'" Command="node &quot;$(PageBundler)&quot; &quot;$(PublishDir)wwwroot&quot;" />
   </Target>
 

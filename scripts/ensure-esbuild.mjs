@@ -1,0 +1,93 @@
+// Installs the repository's npm packages (`npm ci`) when esbuild, which bundles the page, is missing: a new clone or a
+// new worktree has no node_modules, and a build without esbuild starts the page file by file (scripts/BundlePage.targets).
+// Run by the build: `node scripts/ensure-esbuild.mjs`; exits 0 once esbuild is there, 1 when it couldn't be installed.
+//
+// Termilly.Desktop and Termilly.Linux build side by side from one solution and both run this; a lock keeps them from
+// running `npm ci` at once, which empties node_modules under the other.
+import { spawnSync } from 'node:child_process';
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+/** How a run ended. */
+export const Outcome = Object.freeze({ ready: 'ready', installed: 'installed', failed: 'failed' });
+
+/** `npm ci` takes seconds; a lock older than this was left by a build that died. */
+const STALE_LOCK_MS = 5 * 60_000;
+const LOCK_WAIT_MS = 250;
+const INSTALL_COMMAND = 'npm ci --no-audit --no-fund';
+const EXIT_FAILED = 1;
+
+/**
+ * Installs esbuild if it's missing, under the lock, checking again once the lock is held: a build that waited finds
+ * what the other one installed.
+ * @param {{ isReady: () => boolean, install: () => boolean, lock: { acquire: () => void, release: () => void } }} deps
+ * @returns {string} an {@link Outcome}
+ */
+export function ensureEsbuild({ isReady, install, lock }) {
+  if (isReady()) return Outcome.ready;
+  lock.acquire();
+  try {
+    if (isReady()) return Outcome.ready;
+    return install() && isReady() ? Outcome.installed : Outcome.failed;
+  } finally {
+    lock.release();
+  }
+}
+
+/** Blocks the thread: the build waits on this script anyway, and there's nothing else to run meanwhile. */
+function sleepFor(ms) {
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(Int32Array.BYTES_PER_ELEMENT)), 0, 0, ms);
+}
+
+/**
+ * A lock between processes: a folder, since making one either succeeds or finds it there, in one step.
+ * @param {string} lockPath
+ * @param {{ staleMs: number, waitMs: number, sleep?: (ms: number) => void }} options
+ */
+export function dirLock(lockPath, { staleMs, waitMs, sleep = sleepFor }) {
+  const isStale = () => {
+    try {
+      return Date.now() - fs.statSync(lockPath).mtimeMs > staleMs;
+    } catch (e) {
+      if (e.code === 'ENOENT') return false;
+      throw e;
+    }
+  };
+  return {
+    acquire() {
+      for (;;) {
+        try {
+          fs.mkdirSync(lockPath);
+          return;
+        } catch (e) {
+          if (e.code !== 'EEXIST') throw e;
+        }
+        if (isStale()) fs.rmSync(lockPath, { recursive: true, force: true });
+        else sleep(waitMs);
+      }
+    },
+    release() {
+      fs.rmSync(lockPath, { recursive: true, force: true });
+    },
+  };
+}
+
+function main() {
+  const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+  const marker = path.join(root, 'node_modules', 'esbuild', 'package.json');
+  // In the temp folder, so it's never committed; named after the checkout, so worktrees don't wait on each other.
+  const key = crypto.createHash('sha1').update(root.toLowerCase()).digest('hex');
+  const lock = dirLock(path.join(os.tmpdir(), `termilly-npm-ci-${key}.lock`), { staleMs: STALE_LOCK_MS, waitMs: LOCK_WAIT_MS });
+  const install = () => {
+    console.log(`esbuild is missing: running ${INSTALL_COMMAND} in ${root}`);
+    // A shell, so Windows finds npm.cmd.
+    return spawnSync(INSTALL_COMMAND, { cwd: root, shell: true, stdio: 'inherit' }).status === 0;
+  };
+  const outcome = ensureEsbuild({ isReady: () => fs.existsSync(marker), install, lock });
+  if (outcome === Outcome.failed) process.exitCode = EXIT_FAILED;
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main();
