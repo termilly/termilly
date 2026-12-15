@@ -107,7 +107,7 @@ const task = (id, text, details) => ({ id, text, created: 1, ...(details ? { det
 const resetWorkspace = () => {
   ws.tasks = [task('k1', 'First task', 'Do A'), task('k2', 'Second.'), task('k3', '#7 Bug')];
   ws.tasks[2].issue = { repo: 'o/r', number: 7, url: ISSUE.url };
-  Object.assign(state, { workspaces: [ws], activeId: ws.id, teamPage: null });
+  Object.assign(state, { workspaces: [ws], activeId: ws.id, teamPage: null, profiles: [{ id: 'claude', name: 'Claude Code', icon: 'claude', startCommand: 'claude' }] });
   Object.assign(teams, { list: [{ id: TEAM, name: 'Full team' }, { id: 'other', name: 'Other' }], runs: [], loaded: true });
   sent.length = 0;
 };
