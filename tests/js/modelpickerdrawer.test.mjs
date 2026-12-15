@@ -1,0 +1,22 @@
+// The model picker's commands (/model opus, /effort high) are typed into the agent's input line. The Chat view took
+// those words for the user's own typing and opened the terminal at its bottom (Native, briefly, or left open with the
+// keyboard in it). They're typed as the prompt box types a prompt: the drawer held shut until the agent takes them.
+// Run with: node --test tests/js/modelpickerdrawer.test.mjs
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+
+const read = name => fs.readFileSync(new URL(`../../src/Termilly.Desktop/wwwroot/js/${name}`, import.meta.url), 'utf8');
+
+test('the model picker types its commands with the Chat view\'s drawer held shut', () => {
+  const picker = read('modelpicker.js');
+  assert.match(picker, /typeWithDrawerShut\(tab, next\)/);
+  assert.doesNotMatch(picker, /send\(PAGE\.input/);
+});
+
+test('typing with the drawer shut holds it until the agent has taken the command', () => {
+  const compact = read('compact.js');
+  const body = compact.slice(compact.indexOf('export async function typeWithDrawerShut'));
+  assert.match(body, /c\.sendingNow = \(c\.sendingNow \?\? 0\) \+ 1/);
+  assert.match(body.slice(0, body.indexOf('\n}\n')), /doneWhenTaken\(tab\)/);
+});
