@@ -42,7 +42,7 @@ export const CONVERSATIONS_IN_ALL = 5;
 export const CONVERSATIONS_LISTED = 100;
 /** Turns the preview shows before the first one with the words, and in all. */
 const TURNS_BEFORE = 2;
-export const TURNS_SHOWN = 12;
+const TURNS_SHOWN = 12;
 /** A turn longer than this is cut in the preview. */
 const TURN_CHARACTERS = 1200;
 
@@ -64,6 +64,10 @@ let redraw = () => {};
  * @type {Map<string, { turns: ConversationTurn[] | null }>}
  */
 const turns = new Map();
+/** Where the user scrolled each preview's turns to, by what turnsHtml showed, while the search window is open. @type {Map<string, number>} */
+const scrolledTo = new Map();
+/** The turns the preview was last drawn with, for keepTurnsScrolled; null when it showed none. @type {string | null} */
+let turnsDrawn = null;
 
 const keyOf = (/** @type {ConversationInfo} */ info) => `${info.agent} ${info.session}`;
 
@@ -185,6 +189,7 @@ export function forgetConversations() {
   afterAnswer = null;
   found = [];
   turns.clear();
+  scrolledTo.clear();
 }
 
 /** The searched words, lower-case, without the narrowing ones. @param {string} text */
@@ -277,6 +282,7 @@ export function turnsHtml(info, from, words, drawAgain) {
     });
   }
   const read = turns.get(key)?.turns;
+  turnsDrawn = read?.length ? key : null;
   if (!read) return '<div class="pv-note">Loading…</div>';
   if (!read.length) return '<div class="pv-note">This conversation is no longer there.</div>';
   return `<div class="pv-chat">${read.map(t => {
@@ -284,6 +290,19 @@ export function turnsHtml(info, from, words, drawAgain) {
     const who = t.who === SPEAKER.you ? 'You' : agentKind(info.agent).short;
     return `<div class="pv-turn ${t.who}"><div class="pv-who">${who}</div><div class="pv-said">${markWords(said, words)}</div></div>`;
   }).join('')}</div>`;
+}
+
+/**
+ * Puts the preview's turns, just drawn, where the user last scrolled them, or at their top; and remembers where they go.
+ * @param {HTMLElement} preview
+ */
+export function keepTurnsScrolled(preview) {
+  const key = turnsDrawn;
+  turnsDrawn = null;
+  const chat = key ? preview.querySelector('.pv-chat') : null;
+  if (!key || !chat) return;
+  chat.scrollTop = scrolledTo.get(key) ?? 0;
+  chat.addEventListener('scroll', () => scrolledTo.set(key, chat.scrollTop));
 }
 
 /** Whether it can be resumed: its session is one the agent's resume takes, and nothing more. @param {ConversationResult} r */
