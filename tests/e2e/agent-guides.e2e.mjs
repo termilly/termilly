@@ -78,6 +78,19 @@ step('Settings › Agents lists the guides, each saying whose it is', async () =
   await app.screenshot('guides-list');
 });
 
+step('the page stays as drawn once it is open: its switches are not made again', async () => {
+  const redraws = await app.eval(async () => {
+    let count = 0;
+    const watch = new globalThis.MutationObserver(() => count++);
+    await new Promise(resolve => setTimeout(resolve, 500)); // the repository's guides are in by now
+    watch.observe(globalThis.document.getElementById('set-body'), { childList: true });
+    await new Promise(resolve => setTimeout(resolve, 1000));
+    watch.disconnect();
+    return count;
+  });
+  assert.equal(redraws, 0);
+});
+
 step('a guide edited for this computer says Edited, and Reset gives ours back', async () => {
   await clickText('#set-body .gd-row', 'In a worktree');
   await app.waitFor('#set-body [data-guide-text]');

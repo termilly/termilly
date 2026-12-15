@@ -104,13 +104,14 @@ export const guidesHtml = () => '<p class="gd-intro">What Termilly tells the age
   + GUIDE.all.map(guideHtml).join('')
   + row('Team members', 'Each member’s instructions are with its team.', `<button class="btn small" ${ATTR.teams}="${SECTION.teams}">${ICONS.agents}Open Teams</button>`);
 
-/** Settings opened on Agents: the workspace's repository's guides, read afresh. */
-export async function guidesShown() {
+/** Settings opened on Agents: the workspace's repository's guides, read afresh; drawn again only when they say something else. */
+export async function refreshGuides() {
+  const drawn = guidesHtml();
   const ws = wsById(state.activeId);
   const root = await readGuides(ws?.cwd);
   repo.root = root;
   if (!root && open.scope === SCOPE.repo) open.scope = SCOPE.computer;
-  redrawIfShowing(SECTION.agents);
+  if (guidesHtml() !== drawn) redrawIfShowing(SECTION.agents);
 }
 
 /** Keeps the user's text for this computer: none when it's ours. @param {string} kind @param {string} text */

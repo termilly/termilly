@@ -8,7 +8,7 @@ import { row, seg, toggle, group, choices, flags, OFF_LABEL } from './controls.j
 import { SECTION } from './page.js';
 import { SETTING_VALUES } from '../constants.js';
 import { KIND_WORD } from '../worktreeroutes.js';
-import { guidesHtml, guidesShown, guidesClick, guidesInput } from './agentguides.js';
+import { guidesHtml, refreshGuides, guidesClick, guidesInput } from './agentguides.js';
 
 /** The choices of the settings used here (C#'s SettingValues). */
 const { costDisplay, agentLine, askView, taskView, agentBranchNames, agentWorktreeLimit, agentLimit, finishSuggest, mergeKind, afterMerge } = SETTING_VALUES;
@@ -67,7 +67,9 @@ const AGENTS = {
     + group('Guides', guidesHtml())
     + group('Worktrees', worktreeRows())
     + group('Background tasks', backgroundTaskRows()),
-  shown: () => void guidesShown(),
+  // Not on shown: that follows every redraw, and this redraws.
+  refresh: () => void refreshGuides(),
+  opened: () => void refreshGuides(),
   click: guidesClick,
   input: guidesInput,
   changed(key) {
