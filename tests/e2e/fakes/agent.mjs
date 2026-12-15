@@ -41,6 +41,13 @@ if (process.stdin.isTTY) process.stdin.setRawMode(true);
 // An input line (Codex's "› "), when asked for: what's typed shows after it, and Enter takes it (logged) and empties it.
 const mark = script.prompt.input;
 let typed = '';
+/** How many rows the input line took when last drawn. */
+let inputRows = 1;
+function redrawInput() {
+  const width = process.stdout.columns || 80;
+  process.stdout.write(`\r${inputRows > 1 ? `\x1b[${inputRows - 1}A` : ''}\x1b[J${mark}${typed}`);
+  inputRows = Math.max(1, Math.ceil((mark.length + typed.length) / width));
+}
 process.stdin.on('keypress', (text, key) => {
   log({ event: 'key', text: text ?? '', sequence: key.sequence, name: key.name ?? null });
   if (script.prompt.digitMoves) {
@@ -58,12 +65,13 @@ process.stdin.on('keypress', (text, key) => {
     typed = '';
     // As Codex does: something else on its screen changes first (its status), the input line empties a while after.
     process.stdout.write('\x1b7\x1b[H\x1b8');
-    setTimeout(() => process.stdout.write(`\r\x1b[2K${mark}`), script.prompt.takeMs ?? 0);
+    setTimeout(redrawInput, script.prompt.takeMs ?? 0);
     return;
   } else if (key.name === 'backspace') typed = typed.slice(0, -1);
   else if (text && !key.ctrl && !key.meta) typed += text;
-  // As a TUI redraws its input line: a while after the key, not at once.
-  setTimeout(() => process.stdout.write(`\r\x1b[2K${mark}${typed}`), script.prompt.echoMs ?? 0);
+  // As a TUI redraws its input line: a while after the key, not at once; a line longer than the screen is wide takes
+  // more rows, and all of them are drawn again from the first.
+  setTimeout(redrawInput, script.prompt.echoMs ?? 0);
 });
 process.stdin.resume();
 
