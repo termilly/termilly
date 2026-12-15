@@ -68,8 +68,8 @@ const AGENTS = {
     + group('Worktrees', worktreeRows())
     + group('Background tasks', backgroundTaskRows()),
   // Not on shown: that follows every redraw, and this redraws.
-  refresh: () => void refreshGuides(),
-  opened: () => void refreshGuides(),
+  refresh: refreshGuides,
+  opened: refreshGuides,
   click: guidesClick,
   input: guidesInput,
   changed(key) {

@@ -104,8 +104,14 @@ export const guidesHtml = () => '<p class="gd-intro">What Termilly tells the age
   + GUIDE.all.map(guideHtml).join('')
   + row('Team members', 'Each member’s instructions are with its team.', `<button class="btn small" ${ATTR.teams}="${SECTION.teams}">${ICONS.agents}Open Teams</button>`);
 
-/** Settings opened on Agents: the workspace's repository's guides, read afresh; drawn again only when they say something else. */
-export async function refreshGuides() {
+/** The read under way. @type {Promise<void> | null} */
+let refreshing = null;
+
+/** Settings opened on Agents, or switched to it; opened straight on it is both, and reads once. */
+export const refreshGuides = () => { refreshing ??= readShown().finally(() => { refreshing = null; }); };
+
+/** The workspace's repository's guides, read afresh; drawn again only when they say something else. */
+async function readShown() {
   const drawn = guidesHtml();
   const ws = wsById(state.activeId);
   const root = await readGuides(ws?.cwd);
