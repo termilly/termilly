@@ -59,15 +59,31 @@ function patchNode(before, now) {
  * @param {Node} source
  */
 export function patchChildren(target, source) {
-  const have = [...target.childNodes];
-  const want = [...source.childNodes];
-  want.forEach((now, i) => {
+  patchNodes(target, [...target.childNodes], [...source.childNodes]);
+}
+
+/**
+ * The same for some of an element's children, next to each other.
+ * @param {Node} target
+ * @param {Node[]} have those children
+ * @param {Node[]} want what they should be
+ * @param {Node | null} [after] the child after them; none when they're the last
+ * @returns {Node[]} what they are now
+ */
+export function patchNodes(target, have, want, after = null) {
+  const shown = want.map((now, i) => {
     const before = have[i];
-    if (!before) target.appendChild(now);
-    else if (sameThing(before, now)) patchNode(before, now);
-    else target.replaceChild(now, before);
+    if (before && sameThing(before, now)) {
+      patchNode(before, now);
+      return before;
+    }
+    if (before) target.replaceChild(now, before);
+    else if (after) target.insertBefore(now, after);
+    else target.appendChild(now);
+    return now;
   });
   for (const extra of have.slice(want.length)) target.removeChild(extra);
+  return shown;
 }
 
 /**

@@ -22,6 +22,7 @@ import { detach, closeWindow, focusWindow, setWindowTitle, OFFSET_PX, MIN_WIDTH_
 import { followGpu } from './gpu.js';
 import { openingView } from './agentview.js';
 import { closedAgentSessionOf } from './agentsession.js';
+import { WS_LAYER, ACTIVE_LAYER } from './workspacelayer.js';
 
 /** A pane's drop zones: beside it on a side, in it as a tab (center), or out into a window of its own. */
 const ZONE = Object.freeze({ left: 'left', right: 'right', top: 'top', bottom: 'bottom', center: 'center', window: 'window' });
@@ -163,8 +164,6 @@ const dropPreview = byId('drop-preview');
 const dragGhost = byId('drag-ghost');
 /** @type {Map<string, HTMLElement>} */
 const layers = new Map(); // workspace id -> layer element
-/** The class of a workspace's layer, which holds its terminals' panes (out of sight while a page covers it). */
-export const WS_LAYER = 'ws-layer';
 
 export const focusedTab = () => {
   const ws = activeWs();
@@ -569,6 +568,7 @@ function rehome(tab) {
   followGpu(tab);
   scheduleFit();
   requestAnimationFrame(() => term.refresh(0, term.rows - 1));
+  emit(EVENTS.layerShown);
 }
 
 /**
@@ -784,8 +784,9 @@ export function switchWorkspace(id) {
     shown.attention = false;
     emit(EVENTS.tab, shown);
   }
-  for (const [wsId, layer] of layers) layer.classList.toggle('active', wsId === id);
+  for (const [wsId, layer] of layers) layer.classList.toggle(ACTIVE_LAYER, wsId === id);
   emit(EVENTS.workspaces);
+  emit(EVENTS.layerShown);
   persist();
   scheduleFit();
   const tab = state.tabs.get(/** @type {string} */ (ws.focusId)) ?? firstShown(ws);
@@ -898,13 +899,13 @@ export function renderAll() {
       layers.delete(wsId);
     }
   }
-  for (const [wsId, layer] of layers) layer.classList.toggle('active', wsId === state.activeId);
+  for (const [wsId, layer] of layers) layer.classList.toggle(ACTIVE_LAYER, wsId === state.activeId);
 }
 
 /** @param {Workspace} ws */
 export function renderWorkspace(ws) {
   const layer = layerOf(ws);
-  layer.classList.toggle('active', ws.id === state.activeId);
+  layer.classList.toggle(ACTIVE_LAYER, ws.id === state.activeId);
   if (!ws.root) {
     drawEmpty(layer, ws);
     return;
@@ -928,6 +929,7 @@ export function renderWorkspace(ws) {
     if (!(/** @type {TabView} */ (tab.view).term) && (opensFirst(ws, tab) || !holdBack(tab))) openTerminal(tab);
   }
   scheduleFit();
+  emit(EVENTS.layerShown);
 }
 
 /**
@@ -971,6 +973,7 @@ export function lendLayer(ws, place) {
 
 /** The window (its document) each lent layer was last put in, so a move into another window tells its terminals. */
 const lentTo = new WeakMap();
+
 
 /**
  * Removes a workspace's layer (its tabs must already be closed or moved).

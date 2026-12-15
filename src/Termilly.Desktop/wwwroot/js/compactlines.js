@@ -12,8 +12,8 @@ import { findWebLinks } from './webaddress.js';
 import { COMPACT_KIND, COMPACT_VERB, SETTING_VALUES } from './constants.js';
 import { showsSteps } from './agentview.js';
 import { shownLines } from './compactshown.js';
-import { underOf, resultOf, toggleAttrs, TOGGLE } from './compactsteps.js';
-import { chaptersHtml } from './compactchapters.js';
+import { underOf, resultOf, toggleAttrs, clicked, TOGGLE } from './compactsteps.js';
+import { chapterParts } from './compactchapters.js';
 import { replyHtml } from './replytables.js';
 
 /** @typedef {import('./protocol.js').Host_compactLines['lines'][number]} CompactLine */
@@ -316,13 +316,41 @@ function turnsOf(lines) {
 }
 
 /**
+ * What a line's HTML is made from besides the line itself: while these stay the same, so does its HTML. Keep it in step
+ * with lineHtml.
+ * @param {CompactLine} line
+ * @param {LineLinks} links
+ * @param {How} how
+ * @param {PromptPlace} place
+ * @returns {unknown[]}
+ */
+function madeFrom(line, links, how, place) {
+  const prompt = line.kind === COMPACT_KIND.prompt;
+  return [
+    links.paths(line), links.plainClick, how.amount, how.picks?.under, how.picks?.time, !line.done && !!how.live,
+    prompt && place.first, prompt && place.last, line === place.reply,
+    ...Object.values(TOGGLE).map(what => clicked(how, what, line.key)),
+  ];
+}
+
+/**
  * Every line as HTML, oldest first: the ones the view shows (compactshown.js). A turn's footer still sums up all it
  * changed.
  * @param {CompactLine[]} lines
  * @param {LineLinks} [links] the paths found in them, and how web addresses open
  * @param {How} [how]
  */
-export function linesHtml(lines, links = NO_LINKS, how = {}) {
+export const linesHtml = (lines, links, how) => linesParts(lines, links, how).map(part => part.html).join('');
+
+/**
+ * The same, each line (or chapter) apart with its key, for js/feedparts.js to draw only those that changed.
+ * @param {CompactLine[]} lines
+ * @param {LineLinks} [links]
+ * @param {How} [how]
+ * @param {import('./linecache.js').LineCache} [cache] the feed's, so a line that stays the same isn't made again
+ * @returns {import('./feedparts.js').Part[]}
+ */
+export function linesParts(lines, links = NO_LINKS, how = {}, cache) {
   const turns = turnsOf(foldLines(withoutSettingTurns(lines)));
   const quiet = !showsSteps(how);
   const firstPrompt = turns.findIndex(turn => turn[0].kind === COMPACT_KIND.prompt);
@@ -331,14 +359,21 @@ export function linesHtml(lines, links = NO_LINKS, how = {}) {
     const shown = shownLines(turn, heres[i]);
     return shown ? turn.filter(line => shown.has(line)) : turn;
   });
-  return shownTurns.map((turn, i) => {
+  const parts = shownTurns.flatMap((turn, i) => {
     const newest = i === turns.length - 1;
     // Each turn's copy button goes under its last reply the view shows.
     const reply = turn.findLast(line => line.kind === COMPACT_KIND.reply);
     const place = { first: i === firstPrompt, last: newest, reply };
     const here = heres[i];
     // A footer sums up all its turn changed, shown or not.
-    const drawn = turn.map(line => ({ line, state: stateOf(line), html: lineHtml(line, line.kind === COMPACT_KIND.end ? turns[i].slice(0, turns[i].indexOf(line)) : [], links, here, place) }));
-    return how.style === agentStyle.chapters && !quiet ? chaptersHtml(drawn, here, newest) : drawn.map(d => d.html).join('');
-  }).join('');
+    const drawn = turn.map(line => {
+      const make = () => lineHtml(line, line.kind === COMPACT_KIND.end ? turns[i].slice(0, turns[i].indexOf(line)) : [], links, here, place);
+      // A footer is always made: it sums up lines that may have changed.
+      const html = cache && line.kind !== COMPACT_KIND.end ? cache.html(line, madeFrom(line, links, here, place), make) : make();
+      return { line, state: stateOf(line), html };
+    });
+    return how.style === agentStyle.chapters && !quiet ? chapterParts(drawn, here, newest) : drawn.map(d => ({ key: d.line.key, html: d.html }));
+  });
+  cache?.drawn();
+  return parts.filter(part => part.html);
 }

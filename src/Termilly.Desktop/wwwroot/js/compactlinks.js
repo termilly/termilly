@@ -22,6 +22,8 @@ import { LINK_CLASS, WEB_ATTR } from './compactlines.js';
 const MAX_LINKED = 400;
 /** More texts remembered than this, and they're asked again. */
 const MAX_KNOWN = 3000;
+/** No paths: the same list each time, so a line without any reads as unchanged (js/linecache.js). @type {TextLink[]} */
+const NO_PATHS = [];
 /** The lines that may hold paths. */
 const LINKED_KINDS = new Set(/** @type {string[]} */ ([COMPACT_KIND.prompt, COMPACT_KIND.reply, COMPACT_KIND.tool]));
 /** The view's class while Ctrl is held: a link under the mouse shows it opens. */
@@ -75,15 +77,15 @@ export function lineLinks(tab, lines, redraw) {
   return {
     plainClick: plainClick(),
     paths: line => {
-      if (!on || !newest.has(line.text)) return [];
+      if (!on || !newest.has(line.text)) return NO_PATHS;
       const have = map.get(line.text);
-      if (have !== undefined) return have ?? [];
+      if (have !== undefined) return have ?? NO_PATHS;
       map.set(line.text, null);
       findPaths(tab, line.text).then(paths => {
         map.set(line.text, paths);
         if (paths.length) redraw();
-      }, () => map.set(line.text, []));
-      return [];
+      }, () => map.set(line.text, NO_PATHS));
+      return NO_PATHS;
     },
   };
 }

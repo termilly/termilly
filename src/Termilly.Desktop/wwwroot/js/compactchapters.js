@@ -56,13 +56,17 @@ function chapterHtml({ words, steps }, how, newest) {
 }
 
 /**
- * A turn as chapters.
+ * A turn as chapters, each apart with its key.
  * @param {Drawn[]} turn
  * @param {How} how
  * @param {boolean} newest whether it's the newest turn
+ * @returns {import('./feedparts.js').Part[]}
  */
-export function chaptersHtml(turn, how, newest) {
+export function chapterParts(turn, how, newest) {
   const chapters = chaptersOf(turn);
   const last = newest ? chapters.findLast(hasTools) : null;
-  return chapters.map(c => (hasTools(c) ? chapterHtml(c, how, c === last) : [c.words, ...c.steps].map(d => d?.html ?? '').join(''))).join('');
+  return chapters.map(c => ({
+    key: `${TOGGLE.chapter}:${(c.words ?? c.steps[0]).line.key}`,
+    html: hasTools(c) ? chapterHtml(c, how, c === last) : [c.words, ...c.steps].map(d => d?.html ?? '').join(''),
+  }));
 }

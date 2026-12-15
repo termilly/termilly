@@ -411,6 +411,28 @@ test('Detailed shows what a command printed and an edit changed, in each style, 
   await app.waitFor('.cv-out', { gone: true });
 }, { waiting: true }));
 
+test('a Chat in a workspace out of sight is drawn once that shows, at its newest line', () => scenario('compact-hidden-workspace', approval, async app => {
+  const first = await app.eval(async t => {
+    const { state } = await t.import('store.js');
+    const { createWorkspace, START_WITH } = await t.import('workspaces.js');
+    const was = state.activeId;
+    createWorkspace({ name: 'other', startWith: START_WITH.empty });
+    const { HOST } = await t.import('protocol.js');
+    const tab = [...state.tabs.values()].find(tab => tab.view?.term && tab.compactView);
+    const lines = Array.from({ length: 300 }, (_, i) => ({ key: `r${i}`, kind: 'reply', text: `Line ${i}`, done: true }));
+    t.fromHost(HOST.compactLines, { id: tab.id, session: tab.compact.session, reset: true, lines });
+    return was;
+  });
+  await new Promise(done => setTimeout(done, 500)); // many frames: it would have been drawn by now
+  assert.equal(await app.eval(t => t.$$('.cv-reply').length), 0, 'not drawn out of sight');
+  await app.eval(async (t, id) => (await t.import('panes.js')).switchWorkspace(id), first);
+  await until(() => app.eval(t => t.$$('.cv-reply').length === 300), 'every line once it shows');
+  await until(() => app.eval(t => {
+    const feed = t.$('.cv-feed');
+    return feed.scrollHeight - feed.scrollTop - feed.clientHeight <= 2;
+  }), 'at its newest line');
+}, { waiting: true }));
+
 test('the prompt box takes its height again when its pane gets narrower or wider, without a key', () => scenario('compact-box-resize', approval, async app => {
   const wide = await fillBox(app);
   await narrowTerminals(app, '60%');

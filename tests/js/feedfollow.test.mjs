@@ -22,11 +22,14 @@ function watched() {
     set scrollTop(to) { top = Math.max(0, Math.min(to, this.scrollHeight - this.clientHeight)); },
     addEventListener: (name, f) => { listeners[name] = f; },
   };
-  let resized = () => {};
+  // The first observer is the feed's, the second its lines'.
+  const observers = [];
+  const resized = () => observers[0].f();
   const refits = [];
-  class Observer { constructor(f) { resized = f; } observe() {} }
-  followOnResize(feed, { isFollowing, onResized: () => refits.push(feed.clientHeight), Observer });
-  return { feed, refits, resize: height => { feed.clientHeight = height; resized(); }, scrolled: () => listeners.scroll(),
+  class Observer { constructor(f) { this.f = f; this.on = []; observers.push(this); } observe(el) { this.on.push(el); } unobserve(el) { this.on.splice(this.on.indexOf(el), 1); } }
+  const follower = followOnResize(feed, { isFollowing, onResized: () => refits.push(feed.clientHeight), Observer });
+  return { feed, refits, follower, watchedLines: () => observers[1].on,
+    linesResized: height => { feed.scrollHeight = height; observers[1].f(); }, resize: height => { feed.clientHeight = height; resized(); }, scrolled: () => listeners.scroll(),
     hide: () => { Object.assign(feed, { scrollHeight: 0, clientHeight: 0, clientWidth: 0 }); resized(); },
     show: () => { Object.assign(feed, { scrollHeight: 1000, clientHeight: 300, clientWidth: 500 }); resized(); }, scrollTo: top => { feed.scrollTop = top; listeners.scroll(); } };
 }
@@ -83,4 +86,29 @@ test('a feed at its end is at its end when its view shows again', () => {
   w.feed.scrollTop = 0;
   w.show();
   assert.ok(atEnd(w.feed));
+});
+
+// A line out of sight has a guessed height until it's first seen.
+test('a feed at its end stays there as its lines take their real height', () => {
+  const w = watched();
+  w.linesResized(1200);
+  assert.ok(atEnd(w.feed));
+});
+
+test('lines taking their real height don\'t undo a scroll up that just began', () => {
+  const w = watched();
+  w.scrollTo(690); // within the slack
+  w.linesResized(1200);
+  assert.equal(w.feed.scrollTop, 690);
+});
+
+test('the same lines are watched once, and no longer once others take their place', () => {
+  const w = watched();
+  w.follower.watchLines('a');
+  w.follower.watchLines('a');
+  assert.deepEqual(w.watchedLines(), ['a']);
+  w.follower.watchLines('b');
+  assert.deepEqual(w.watchedLines(), ['b']);
+  w.follower.watchLines(null);
+  assert.deepEqual(w.watchedLines(), []);
 });
