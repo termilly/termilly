@@ -58,6 +58,9 @@ internal interface IGitHub
 internal sealed partial class GitHub(IProcessRunner runner, LocalGitRunner git) : IGitHub
 {
     internal const string Program = "gh";
+    internal const string PromptDisabled = "GH_PROMPT_DISABLED";
+    /// <summary>Asks gh who is signed in to GitHub.</summary>
+    internal static readonly string[] LoginArguments = [GitHubWords.Api, GitHubWords.User, GitHubWords.Hostname, GitHubWords.Host, GitHubWords.Jq, ".login"];
     private const string DetailFields = "number,title,state,body,labels,author,createdAt,url,comments";
     private const string PrFields = "number,url,state," + GitHubPrChecks.Fields;
     private const string BaseRefName = "baseRefName";
@@ -113,7 +116,7 @@ internal sealed partial class GitHub(IProcessRunner runner, LocalGitRunner git) 
     {
         try
         {
-            return Checked(root, [GitHubWords.Api, GitHubWords.User, GitHubWords.Hostname, GitHubWords.Host, GitHubWords.Jq, ".login"]).Trim();
+            return Checked(root, LoginArguments).Trim();
         }
         catch (IOException)
         {
@@ -240,7 +243,7 @@ internal sealed partial class GitHub(IProcessRunner runner, LocalGitRunner git) 
         var result = runner.Run(new ProcessRequest(Program, args)
         {
             WorkingDirectory = root, Timeout = timeout ?? ReadTimeout,
-            Environment = new Dictionary<string, string> { ["GH_REPO"] = origin, ["GH_PROMPT_DISABLED"] = "1" },
+            Environment = new Dictionary<string, string> { ["GH_REPO"] = origin, [PromptDisabled] = "1" },
         });
         if (!result.Succeeded)
         {

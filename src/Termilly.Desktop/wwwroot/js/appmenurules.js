@@ -8,7 +8,7 @@ import { PRODUCT } from './constants.js';
 const NEW_ISSUE = 'issues/new';
 
 /** What a row does in the app. */
-export const APP_COMMAND = Object.freeze({ settings: 'settings', update: 'update' });
+export const APP_COMMAND = Object.freeze({ settings: 'settings', star: 'star', update: 'update' });
 
 /**
  * @typedef {{ label: string, icon: string, url?: string, command?: string, rows?: readonly AppMenuRow[] }} AppMenuRow
@@ -30,6 +30,7 @@ export const APP_MENU = Object.freeze([
   { label: 'Docs', icon: 'book', url: PRODUCT.docsUrl },
   { label: 'Changelog', icon: 'note', url: PRODUCT.changelogUrl },
   { label: 'GitHub', icon: 'github', url: PRODUCT.repositoryUrl },
+  { label: 'Gift a star', icon: 'star', command: APP_COMMAND.star },
   { label: 'Social', icon: 'social', rows: SOCIAL },
   { label: 'Check for an update', icon: 'update', command: APP_COMMAND.update },
 ]);
