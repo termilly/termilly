@@ -9,6 +9,7 @@ import { state, persist, emit, EVENTS, tabTitle } from './store.js';
 import { showToast } from './toasts.js';
 import { GIT_TAB } from './gitwindowstate.js';
 import { removeWorktree } from './worktree.js';
+import { finishTasks, reopenTasks } from './worktreetasks.js';
 import { SETTING_VALUES } from './constants.js';
 
 /** @typedef {import('./worktreedonerules.js').Work} Work */
@@ -48,7 +49,9 @@ export async function merge(tab, wt, { into, kind }, doc, shown) {
   shown?.(MERGE_STEP.merge);
   const merged = await request(PAGE.worktreeMerge, { repo: wt.repo, path: wt.path, branch: wt.branch, into, kind, message: tabTitle(tab) });
   if (!merged.ok) return void showToast({ text: merged.message }, doc);
-  wt.merged = { commit: merged.commit, base: merged.base, commits: merged.commits, before: merged.before, place: merged.place, head: merged.head };
+  // Before the terminal may close: a task in its own list goes with it.
+  const tasks = finishTasks(wt, doc);
+  wt.merged = { commit: merged.commit, base: merged.base, commits: merged.commits, before: merged.before, place: merged.place, head: merged.head, ...(tasks.length ? { tasks } : {}) };
   persist();
   emit(EVENTS.gitChanged);
   const after = state.settings.agents.afterMerge;
@@ -83,6 +86,7 @@ async function removeMerged(wt, base, deleteBranch, doc) {
 export async function undoMerge(wt, doc) {
   const undone = await request(PAGE.worktreeUndoMerge, { repo: wt.repo, commit: wt.merged?.commit, into: wt.merged?.base, before: wt.merged?.before ?? null });
   if (!undone.ok) return void showToast({ text: undone.message }, doc);
+  reopenTasks(wt.merged?.tasks ?? []);
   wt.merged = null;
   persist();
   emit(EVENTS.gitChanged);

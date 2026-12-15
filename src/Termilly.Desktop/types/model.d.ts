@@ -281,7 +281,9 @@ interface Tab {
     /** The branch it started from and is held against; none: the one the repository's folder is on. */
     base?: string | null;
     /** Made when the terminal opened: its branch has a placeholder's name until the first prompt names it. */
-    unnamed?: boolean; merged?: import('../wwwroot/js/worktreedonerules.js').Merged | null } | null;
+    unnamed?: boolean;
+    /** The To do tasks its prompts were given with {{todo}}: a merge finishes them (js/worktreetasks.js). */
+    tasks?: string[]; merged?: import('../wwwroot/js/worktreedonerules.js').Merged | null } | null;
   /** Whether agents may read it, when its menu says (js/together.js). */
   agentRead?: boolean;
   /** The terminal whose agent or script opened this one (the API's open): it may read it and type into it (js/together.js). */

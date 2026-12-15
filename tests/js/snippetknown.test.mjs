@@ -95,3 +95,11 @@ test('what is kept of the kind: nothing for a command that never said whether to
   assert.deepEqual(kindFields({ kind: SNIPPET_KIND.prompt, fill: false }), { kind: SNIPPET_KIND.prompt, fill: false });
   assert.deepEqual(kindFields({ kind: SNIPPET_KIND.command, fill: true }), { kind: null, fill: true });
 });
+
+test('a prompt names the tasks its {{todo}}s were filled with, on one line with guides after it too', async () => {
+  const { tasksNamed, todoValues } = await import('../../src/Termilly.Desktop/wwwroot/js/snippetknown.js');
+  const filled = todoValues(/** @type {any} */ ({ id: 'kmxgv0hun3', text: 'Fix the login' }), { notes: ['It loops'], items: [] }).todo;
+  assert.deepEqual(tasksNamed(`Implement ${filled}`), ['kmxgv0hun3']);
+  assert.deepEqual(tasksNamed('Fix it To do task aa1 When you finish, commit. To do task bb2. To do task aa1'), ['aa1', 'bb2']);
+  assert.deepEqual(tasksNamed('Add a readme'), []);
+});

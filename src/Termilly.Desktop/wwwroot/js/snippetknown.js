@@ -47,6 +47,9 @@ const byName = new Map(KNOWN.map(k => [k.name, k]));
  */
 export const isKnown = name => byName.has(name);
 
+/** What goes before a task's id in {{todo}}: an agent finds the task by it, and Termilly the prompt's task. */
+const TASK_NAMED = 'To do task';
+
 /**
  * Whether a To do task fills a name in.
  * @param {string} name
@@ -76,7 +79,7 @@ export const itemsText = items => items.map(i => `${i.done ? '[x]' : '[ ]'} ${i.
  * @returns {Record<string, string>}
  */
 export function todoValues(task, { notes, items }) {
-  const whole = [task.text, notes.join('\n'), itemsText(items), `To do task ${task.id}`].filter(Boolean).join('\n\n');
+  const whole = [task.text, notes.join('\n'), itemsText(items), `${TASK_NAMED} ${task.id}`].filter(Boolean).join('\n\n');
   return { [NAME.todo]: whole, [NAME.todoText]: task.text, [NAME.todoItems]: itemsText(items), [NAME.todoId]: task.id };
 }
 
@@ -93,6 +96,13 @@ export const lastLines = (text, count = OUTPUT_LINES) => text.split(/\r?\n/).sli
  */
 export const today = (now = new Date()) =>
   `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+
+/**
+ * The ids of the tasks a prompt's {{todo}}s were filled with, as todoValues names them.
+ * @param {string} text
+ * @returns {string[]}
+ */
+export const tasksNamed = text => [...new Set([...text.matchAll(new RegExp(`${TASK_NAMED} ([a-z0-9]+)`, 'g'))].map(m => m[1]))];
 
 /** A {{todo}} still in a text (or {{todo.text}}, {{todo.items}}, {{todo.id}}): the task is yet to be picked. */
 const TODO_TOKEN = /\{\{\s*(todo(?:\.(?:text|items|id))?)\s*(?:=[^}]*)?\}\}/g;

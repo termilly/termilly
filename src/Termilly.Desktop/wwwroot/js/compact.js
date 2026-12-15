@@ -46,6 +46,7 @@ import { asksPermission } from './inboxanswered.js';
 import { wireWorksIn, showWorksIn, startsInWorktree, sendToWorktree, isMoving } from './worksin.js';
 import { firstGuides } from './guides.js';
 import { typedWithGuides } from './guiderules.js';
+import { linkTasks } from './worktreetasks.js';
 import { workersHtml, wireWorkers } from './workercards.js';
 import { questionsHtml, waitingIn, wireQuestions, questionKey } from './compactquestions.js';
 import { watchQuestions } from './questions.js';
@@ -888,6 +889,8 @@ async function typePrompt(tab, text) {
   send(PAGE.input, { id: tab.id, data: '\r' });
   c.sentAt = Date.now();
   agentInput(tab, '\r');
+  // Here too, not only as its hooks report it: that text is cut, and a long task's id comes last.
+  linkTasks(tab, text);
   doneWhenTaken(tab);
 }
 

@@ -13,8 +13,8 @@
 /**
  * A merge done from the card: where the branch it went into is now and was before (what Undo puts it back to; none for
  * a merge from before it was kept), how many commits it brought, how it got there (WorktreeMerger.cs MergePlaces), and
- * where the agent's branch was then: the next round's commits are counted from there.
- * @typedef {{ commit: string, base: string, commits: number, before?: string, place?: string, head?: string }} Merged
+ * where the agent's branch was then: the next round's commits are counted from there. tasks: the To do tasks it finished.
+ * @typedef {{ commit: string, base: string, commits: number, before?: string, place?: string, head?: string, tasks?: string[] }} Merged
  */
 /** The branch's pull request, as GitHub says. @typedef {{ number: number, url: string, state: string }} PullRequest */
 

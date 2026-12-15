@@ -16,6 +16,8 @@ import { until } from './gitsteps.mjs';
 let app;
 let repo;
 let tree = '';
+/** The To do task put in a prompt with {{todo}}. */
+let task = '';
 let failed = false;
 
 /** A test that marks the run failed (with a screenshot of the moment) when it throws. @param {string} name @param {() => Promise<void>} run */
@@ -128,6 +130,9 @@ after(async () => {
   await repo?.dispose();
 });
 
+/** The To do task the agent is given, done or open. */
+const taskDone = () => app.eval(async (t, id) => !!(await t.import('todo.js')).findTask(id)?.task.done, task);
+
 step('no card while the branch holds nothing', async () => {
   await turnEnds();
   await new Promise(r => setTimeout(r, 1000));
@@ -221,6 +226,22 @@ step('Discard asks first, with the Clean up worktree dialog', async () => {
   assert.ok(fs.existsSync(tree));
 });
 
+step('a task put in a later prompt with {{todo}} stays open until its work is merged', async () => {
+  task = await app.eval(async t => {
+    const { state, wsById } = await t.import('store.js');
+    const { addTasks, workspaceList } = await t.import('todo.js');
+    return addTasks(workspaceList(wsById(state.activeId)), [{ text: 'Write the readme', details: 'Say what it does.' }])[0];
+  });
+  await app.eval(async (t, id) => {
+    const input = globalThis.document.querySelector('.pane.focused .compact-view:not([hidden]) .cv-input');
+    input.value = (await t.import('compactsnippets.js')).withTask('Implement {{todo}}', id);
+    input.dispatchEvent(new globalThis.Event('input', { bubbles: true }));
+    globalThis.document.querySelector('.pane.focused .compact-view:not([hidden]) .cv-send').click();
+  }, task);
+  await until(() => app.eval(async (t, id) => !!(await t.import('panes.js')).focusedTab()?.worktree?.tasks?.includes(id), task), 'the worktree knows its task');
+  assert.equal(await taskDone(), false);
+});
+
 step('Merge into main brings the work into the repository, and Undo the merge takes it out again', async () => {
   await press('Merge');
   await until(() => fs.existsSync(path.join(repo.path, 'README.md')), 'the file in the repository');
@@ -230,11 +251,13 @@ step('Merge into main brings the work into the repository, and Undo the merge ta
       buttons: ['Keep working', 'Clean up', 'Undo the merge'] },
     line: 'Merged into main',
   });
+  assert.equal(await taskDone(), true, 'its task is done with it');
   await app.screenshot('done-merged');
   await press('Undo the merge');
   await until(() => !fs.existsSync(path.join(repo.path, 'README.md')), 'the file out of the repository again');
   await until(async () => (await card()).card?.state === 'ready', 'the card, ready again');
   assert.doesNotMatch(await repo.git('log', '-1', '--format=%s'), /^Merge/, 'the merge commit is gone');
+  assert.equal(await taskDone(), false, 'its task is open again');
 });
 
 step('a branch that would conflict says so, and offers to ask the agent to update it', async () => {
@@ -265,4 +288,5 @@ step('Set aside closes the terminal and keeps the worktree; the workspace menu o
     (await t.import('sidebar.js')).workspaceMenuItems(wsById(state.activeId)).find(r => r.label === 'add-a-readme').action();
   });
   await until(() => app.eval(async t => [...(await t.import('store.js')).state.tabs.values()].some(x => x.worktree?.branch === 'agent/add-a-readme' && x.cwd)), 'a terminal in the worktree again');
+  assert.deepEqual(await app.eval(async t => [...(await t.import('store.js')).state.tabs.values()].find(x => x.worktree?.branch === 'agent/add-a-readme').worktree.tasks), [task], 'it is still for its task');
 });
