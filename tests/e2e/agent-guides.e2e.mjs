@@ -96,7 +96,7 @@ step('the page stays as drawn once it is open: its switches are not made again',
 step('a guide edited for this computer says Edited, and Reset gives ours back', async () => {
   await clickText('#set-body .gd-row', 'In a worktree');
   await app.waitFor('#set-body [data-guide-text]');
-  assert.match(await app.eval(() => globalThis.document.querySelector('#set-body [data-guide-text]').value), /commit your work/);
+  assert.match(await app.eval(() => globalThis.document.querySelector('#set-body [data-guide-text]').value), /say in a short message what changed/);
   await type('Commit with a one-line message.');
   await until(async () => (await rows()).includes('In a worktree: Edited'), 'the chip says Edited');
   assert.deepEqual(await app.eval(async t => (await t.import('store.js')).state.settings.agents.guides.worktree), { text: 'Commit with a one-line message.', version: 1 });
