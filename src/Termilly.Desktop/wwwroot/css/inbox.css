@@ -253,11 +253,10 @@ body.maximized .icon-maximize { display: none; }
 .edge.ne { top: 0; right: 0; cursor: nesw-resize; }
 .edge.sw { bottom: 0; left: 0; cursor: nesw-resize; }
 body.maximized .edge { display: none; }
-/* A schedule's run (js/inboxschedule.js) or an agent's reply (js/inboxreply.js): the chevron that opens it sits at the row's end, and its × moves left
-   of it, over the age. The output reads as a terminal's, and scrolls past twelve lines. */
-.inbox-row.has-expand .inbox-title { padding-right: 20px; }
-.inbox-panel .inbox-row.has-expand > .inbox-clear { right: 24px; }
-.inbox-panel .inbox-expand { position: absolute; top: 3px; right: 2px; }
+/* A schedule's run (js/inboxschedule.js) or an agent's reply (js/inboxreply.js): the chevron that opens it sits left
+   of the age, in one column whatever the age, and the × takes the age's place as on every row. The output reads as a terminal's, and scrolls past twelve lines. */
+.inbox-row.has-expand .inbox-age { flex: none; min-width: 46px; text-align: right; }
+.inbox-panel .inbox-expand { position: absolute; top: 3px; right: 28px; }
 .inbox-expand svg, .inbox-more svg { width: 16px; height: 16px; flex: none; stroke-width: 1; }
 .inbox-expand.open svg { transform: rotate(180deg); }
 .inbox-run-output { margin: 0 6px 6px; }
