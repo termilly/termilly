@@ -33,6 +33,7 @@ import { setSetting } from './preferences.js';
 import { SIDEBAR_DOCK } from './sidebardock.js';
 import { inboxReplies, replyScrolls, REPLY_BUTTONS } from './inboxreplies.js';
 import { chatOpener, chatTabOf } from './inboxchat.js';
+import { OPEN_CHAT_DATA, RESTORE_DATA, RESTORE_CANCEL_DATA } from './inboxreply.js';
 import { freshClosedTerminals, closedTerminalUsed } from './closedterminals.js';
 import { reopen, resumeChat } from './palette.js';
 import { LINK_HREF } from './markdown.js';
@@ -73,7 +74,7 @@ let composing = false;
 
 /** @type {import('./inboxrows.js').RowContext} */
 const ctx = { draft: key => drafts.get(key) ?? '', failure: key => failures.get(key), busy: key => answering.has(key), teamExtra: teamRowExtraHtml,
-  replyOpen: key => replies.isOpen(key), tabOf: n => chatTabOf(n, state.tabs.values()), restoreAsking: key => replies.isAsking(key) };
+  replyOpen: key => replies.isOpen(key), tabOf: n => chatTabOf(n, state.tabs.values()), restoreAsking: key => replies.isAsking(key) && !getSetting(RESTORE_ON_CLICK_SETTING) };
 
 const panel = document.createElement('aside');
 panel.id = 'inbox';
@@ -360,7 +361,21 @@ function onAction(el) {
   if (el.dataset.opened) markOpened(el.dataset.opened);
 }
 
+/** What a click may do with the restore question open without folding it: answer it, or ask on another row. */
+const KEEPS_QUESTION = `[${OPEN_CHAT_DATA}], [${RESTORE_DATA}]`;
+
+/** Folds the restore question (Cancel, Esc, a click elsewhere), keeping the keys on its row; false when none was open. */
+function foldQuestion() {
+  const key = /** @type {HTMLElement | null} */ (panel.querySelector(`${ROW}.asking`))?.dataset.key;
+  if (!replies.stopAsking()) return false;
+  const item = /** @type {HTMLElement[]} */ ([...panel.querySelectorAll(ITEM)]).find(x => x.dataset.f === `${key}:i`);
+  if (item && panel.contains(document.activeElement)) item.focus();
+  return true;
+}
+
 panel.addEventListener('click', e => {
+  if (targetOf(e).closest(`[${RESTORE_CANCEL_DATA}]`)) return void foldQuestion();
+  if (!targetOf(e).closest(KEEPS_QUESTION)) foldQuestion();
   const tabButton = /** @type {HTMLElement | null} */ (targetOf(e).closest('[data-inbox-tab]'));
   if (tabButton) return pickTab(tabButton.dataset.inboxTab ?? '');
   const teamButton = /** @type {HTMLElement | null} */ (targetOf(e).closest('[data-team-act]'));
@@ -369,8 +384,6 @@ panel.addEventListener('click', e => {
     return teamFeedClick(teamButton);
   }
   const el = /** @type {HTMLElement | null} */ (targetOf(e).closest(`[data-q], [data-answer], [${ALLOW_ALL_DATA}], [data-preview], [data-clear], [data-fold], [data-plan-tasks], [data-clear-group], [data-inbox], [data-run], [data-tab], [data-opened], [${LINK_HREF}], ${RUN_OUTPUT_BUTTONS}, ${REPLY_BUTTONS}`));
-  // A click anywhere but on the question's own buttons (or another closed row, which takes it) folds it.
-  if (!el?.matches(REPLY_BUTTONS)) replies.stopAsking();
   if (el) onAction(el);
 });
 panel.addEventListener('compositionstart', () => { composing = true; });
@@ -410,7 +423,7 @@ panel.addEventListener('keydown', e => {
   const plain = !e.ctrlKey && !e.shiftKey && !e.altKey;
   const inBox = targetOf(e).matches(BOX);
   if (e.key === 'Escape' && plain) {
-    if (!replies.stopAsking()) restoreFocus();
+    if (!foldQuestion()) restoreFocus();
   }
   else if (e.isComposing) return; // an input method's own Enter picks its word
   else if (e.key === 'Enter' && plain && inBox) enterIn(targetOf(e));

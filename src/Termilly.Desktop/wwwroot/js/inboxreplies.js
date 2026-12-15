@@ -46,8 +46,10 @@ function restoreQuestion({ note, openChat, changed, askFirst }) {
     /** Open chat: asks first, or goes there. @param {string} key */
     chatOrAsk(key) {
       const n = note(key);
-      if (n && askFirst(n)) ask(key);
-      else if (n) void openChat(n);
+      if (n && askFirst(n)) return ask(key);
+      // Going to an open terminal answers any question left on another row.
+      if (asking !== null) ask(null);
+      if (n) void openChat(n);
     },
     /** Restore: the question goes and the session comes back. @param {string} key */
     restore(key) {

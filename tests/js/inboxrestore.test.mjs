@@ -103,3 +103,13 @@ test('no question on a row not asked about, nor on one whose terminal is open', 
   assert.doesNotMatch(noteEntry(NOTE, ctxWith(false)).html, /Restore session\?/);
   assert.doesNotMatch(noteEntry(NOTE, ctxWith(true, { id: 't1', profile: null })).html, /Restore session\?/);
 });
+
+test('going to an open terminal from another row folds the question left open', () => {
+  const opened = [];
+  const replies = inboxReplies({ note: key => ({ ...NOTE, key }), copy: () => {}, openChat: async n => { opened.push(n.key); },
+    changed: () => {}, askFirst: n => n.key === 'n1' });
+  replies.click(buttonWith(OPEN_CHAT_DATA, 'n1'));
+  replies.click(buttonWith(OPEN_CHAT_DATA, 'n2'));
+  assert.equal(replies.isAsking('n1'), false);
+  assert.deepEqual(opened, ['n2']);
+});
