@@ -14,7 +14,11 @@ import { showToast } from './toasts.js';
 import { markWorktree } from './worktree.js';
 import { setupCommand } from './worktreesetup.js';
 import { HOOK_EVENT } from './constants.js';
-import { MOST_TRIES, MOST_PLACEHOLDERS, placedAtOpen, placeholder, freePlaceholder, branchOf, numbered, atLimit } from './worksinrules.js';
+import { MOST_TRIES, MOST_PLACEHOLDERS, REOPENED_IN, placedAtOpen, reopenedIn, placeholder, freePlaceholder, branchOf, numbered, atLimit } from './worksinrules.js';
+import { sameFolder } from './worktreeplacerules.js';
+
+/** @typedef {import('./worksinrules.js').SavedWorktree} SavedWorktree */
+/** @typedef {import('./worksinrules.js').ReopenedAgent} ReopenedAgent */
 
 /** What git and the host say of a branch or folder that's there already: the next name is tried. */
 const TAKEN = /already exists/i;
@@ -92,13 +96,61 @@ async function place(tab, ws, agent) {
   await request(PAGE.worktreeRemove, { repo: made.repo, path: made.path, branch: made.branch, deleteBranch: true, force: false });
 }
 
+/**
+ * Whether a closed terminal's worktree is still there: removed when it was closed with nothing in it, or since.
+ * @param {SavedWorktree} wt
+ */
+async function stillThere(wt) {
+  const listed = await request(PAGE.gitviewWorktrees, { root: wt.repo });
+  /** @type {{ path: string }[]} */
+  const worktrees = Array.isArray(listed.data) ? listed.data : [];
+  return worktrees.some(w => sameFolder(w.path, wt.path));
+}
+
+/**
+ * Where a reopened agent's session resumes (js/snapshot.js resumeWhenReopened said its old folder).
+ * @param {Tab} tab
+ * @param {string} folder
+ */
+function resumeIn(tab, folder) {
+  tab.lastCwd = folder;
+  if (tab.start) tab.start.resumeFolder = folder;
+}
+
+/**
+ * A reopened agent goes where its workspace's agents work: back to its worktree while that's there, else into a new
+ * one or the workspace's folder.
+ * @param {Tab} tab
+ * @param {Workspace} ws
+ * @param {ReopenedAgent} reopened
+ */
+async function placeReopened(tab, ws, { agent, worktree }) {
+  const worktreeThere = !!worktree && await stillThere(worktree);
+  const where = reopenedIn({ workspace: ws.agentsWorkIn, hadWorktree: !!worktree, worktreeThere });
+  if (where === REOPENED_IN.itsWorktree && worktree) {
+    markWorktree(tab, worktree);
+    if (worktree.base) Object.assign(/** @type {NonNullable<Tab['worktree']>} */ (tab.worktree), { base: worktree.base });
+    resumeIn(tab, worktree.path);
+  } else if (where === REOPENED_IN.newWorktree) {
+    await place(tab, ws, agent);
+    // One that couldn't be made said the agent works in the folder.
+    resumeIn(tab, tab.worktree?.path ?? /** @type {string} */ (ws.cwd));
+  } else if (where === REOPENED_IN.workspaceFolder) resumeIn(tab, /** @type {string} */ (ws.cwd));
+}
+
 // A new terminal, before its shell starts.
 on(EVENTS.placing, placed => {
-  const { tab, plain } = /** @type {{ tab: Tab, plain: boolean }} */ (placed);
+  const { tab, plain, reopened } = /** @type {{ tab: Tab, plain: boolean, reopened: ReopenedAgent | null }} */ (placed);
   const ws = wsById(tab.wsId);
   const profile = state.profiles.find(p => p.id === tab.profile);
   const agent = agentOfCommand(profile?.startCommand);
-  if (!ws?.cwd || ws.team || ws.remote || ws.tmux || !placedAtOpen({ workspace: ws.agentsWorkIn, agent, remote: isRemoteProfile(profile), plain })) return;
+  if (!ws?.cwd || ws.team || ws.remote || ws.tmux) return;
+  if (reopened && !isRemoteProfile(profile)) {
+    // After its set-up (resumeWhenReopened) has said where it was: what's decided here comes after.
+    tab.placing = Promise.resolve().then(() => placeReopened(tab, ws, reopened)).catch(() => {}).finally(() => { tab.placing = null; });
+    return;
+  }
+  if (!placedAtOpen({ workspace: ws.agentsWorkIn, agent, remote: isRemoteProfile(profile), plain })) return;
   // Whatever goes wrong, its shell starts: in the folder then.
   tab.placing = place(tab, ws, /** @type {string} */ (agent)).catch(() => {}).finally(() => { tab.placing = null; });
 });

@@ -53,6 +53,32 @@ export function worksIn(picked, workspace) {
  */
 export const placedAtOpen = at => worksIn(null, at.workspace) === WORKS_IN.worktree && !!at.agent && !at.remote && at.plain;
 
+/** A closed terminal's worktree, kept with it in Recently closed. @typedef {{ repo: string, path: string, branch: string, base: string | null }} SavedWorktree */
+/** The agent a reopened terminal resumes (its kind), and the worktree it worked in. @typedef {{ agent: string, worktree: SavedWorktree | null }} ReopenedAgent */
+
+/**
+ * What Recently closed keeps of a terminal's worktree, or null.
+ * @param {{ worktree?: { repo: string, path: string, branch: string, base?: string | null } | null }} tab
+ * @returns {SavedWorktree | null}
+ */
+export const savedWorktreeOf = ({ worktree: wt }) => (wt ? { repo: wt.repo, path: wt.path, branch: wt.branch, base: wt.base ?? null } : null);
+
+/** Where a reopened agent (Recently closed) resumes. */
+export const REOPENED_IN = Object.freeze({
+  itsWorktree: 'its-worktree', newWorktree: 'new-worktree', workspaceFolder: 'workspace-folder', whereItWas: 'where-it-was',
+});
+
+/**
+ * Where a reopened agent resumes: in its worktree while that's still there (its work is in it), else where its
+ * workspace's new agents work. One that worked in the folder of a workspace of folders resumes where it was.
+ * @param {{ workspace: string | null | undefined, hadWorktree: boolean, worktreeThere: boolean }} at
+ */
+export function reopenedIn({ workspace, hadWorktree, worktreeThere }) {
+  if (hadWorktree && worktreeThere) return REOPENED_IN.itsWorktree;
+  if (worksIn(null, workspace) === WORKS_IN.worktree) return REOPENED_IN.newWorktree;
+  return hadWorktree ? REOPENED_IN.workspaceFolder : REOPENED_IN.whereItWas;
+}
+
 /**
  * The branch of a worktree made before there is a prompt to name it by: "agent/task-1".
  * @param {string | null | undefined} names how Settings name branches
