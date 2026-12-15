@@ -37,22 +37,29 @@ const reset = (profiles = PROFILES) => {
 
 test('one list: agents, then shells, with the hosts behind entries of their own', () => {
   reset();
-  assert.deepEqual(shown(), { rows: ['claude', 'worktree', 'teamRun', 'pwsh', 'cmd', 'computer', 'ssh', 'devices'], heads: ['Agents', 'Terminals'], picked: 'claude' });
+  assert.deepEqual(shown(), { rows: ['claude', 'teamRun', 'pwsh', 'cmd', 'computer', 'ssh', 'devices'], heads: ['Agents', 'Terminals'], picked: 'claude' });
   assert.match(items.innerHTML, /data-profile="pwsh"[\s\S]*?Default[\s\S]*?data-profile="cmd"/);
   assert.equal(items.innerHTML.split('Default').length, 2);
 });
 
-test('with no agent installed there is no Agent in a worktree or Team run, nor by typing; they come once one is found', () => {
+test('a worktree is picked where the agent opens, so the menu has no row of its own for it', () => {
+  reset();
+  type('worktree');
+  assert.deepEqual(shown().rows, []);
+  type('');
+});
+
+test('with no agent installed there is no Team run, nor by typing; it comes once one is found', () => {
   reset(PROFILES.filter(p => p.id !== 'claude'));
   assert.deepEqual(shown(), { rows: ['pwsh', 'cmd', 'computer', 'ssh', 'devices'], heads: ['Terminals'], picked: 'pwsh' });
-  for (const typed of ['agent in a worktree', 'team run', 'new team']) {
+  for (const typed of ['team run', 'new team']) {
     type(typed);
     assert.deepEqual(shown().rows, [], typed);
   }
   type('');
   state.profiles = PROFILES;
   renderNewMenu();
-  assert.deepEqual(shown().rows.slice(0, 3), ['claude', 'worktree', 'teamRun']);
+  assert.deepEqual(shown().rows.slice(0, 2), ['claude', 'teamRun']);
 });
 
 test('rows show no shortcut digits, no keys on hover and no counts of their submenus', () => {
@@ -122,7 +129,6 @@ test('typing finds hosts too, by name or where they are, with the best match pic
 
 test('profiles found while the menu is open keep what is typed and the picked row', () => {
   reset();
-  find.dispatch('keydown', { key: 'ArrowDown' });
   find.dispatch('keydown', { key: 'ArrowDown' });
   find.dispatch('keydown', { key: 'ArrowDown' });
   state.profiles = [{ id: 'codex', name: 'Codex', icon: 'codex', startCommand: 'codex' }, ...PROFILES];

@@ -102,7 +102,7 @@ const STEPS = [
   {
     target: '#new-button', side: SIDE.below, pad: 4,
     title: 'Open terminals',
-    text: 'Every shell Termilly found, your SSH hosts and connections, serial ports, and containers and pods when Docker or kubectl is there. “Agent in a worktree” starts Claude Code on its own git branch.',
+    text: 'Every shell Termilly found, your SSH hosts and connections, serial ports, and containers and pods when Docker or kubectl is there.',
     try: 'Click + to open the list.',
     done: () => shown('#profile-menu'),
     hint: `New terminal ${keysHtml('Ctrl Shift T')} · shell number n ${keysHtml('Ctrl Shift 1–9')}`,

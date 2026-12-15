@@ -12,7 +12,7 @@ internal sealed record WorktreeInfo(string Repo, string Path, string Branch, int
 internal sealed record WorktreeStatus(string Branch, string Base, bool Merged, int Changes, bool Exists);
 
 /// <summary>
-/// "New agent in worktree": a branch and a git worktree next to the repository (repo.worktrees\branch), with the
+/// An agent's worktree: a branch and a git worktree next to the repository (repo.worktrees\branch), with the
 /// files listed in .worktreeinclude copied in (.env and other untracked files the work needs), and cleanup once
 /// it's merged or abandoned. Everything runs through git itself.
 /// </summary>
