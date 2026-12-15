@@ -223,7 +223,7 @@ button.sb-item:hover, button.sb-item.open { background: var(--hover); color: var
 .cv-working i { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 3px var(--accent-fill); animation: cv-pulse 1.4s infinite; }
 /* The prompt box and the status bar under it are one floor: no box, one hairline over it, and how the agent is
    doing as a line along its top in that state's colour (the bar's own tint is off while the view shows). */
-.cv-composer { position: relative; flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 16px 10px 8px 16px; border-top: 1px solid var(--border); container-type: inline-size; }
+.cv-composer { position: relative; flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 16px 16px 8px; border-top: 1px solid var(--border); container-type: inline-size; }
 .cv-composer::before { position: absolute; top: -1px; right: 0; left: 0; height: 2px; background: var(--cv-state, transparent); content: ""; }
 .pane.compact-on:has(> .pane-statusbar[data-state="working"]) .cv-composer { --cv-state: var(--accent); }
 .pane.compact-on:has(> .pane-statusbar[data-state="working"]) .cv-composer::before { animation: cv-pulse 1.4s infinite; }
@@ -259,16 +259,17 @@ button.sb-item:hover, button.sb-item.open { background: var(--hover); color: var
 .cv-tool-btn:hover { background: var(--hover); color: var(--text); }
 .cv-tool-btn svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1; }
 .cv-tool-btn[hidden] { display: none; }
-/* Where the agent works (js/worksin.js): its icon and a few words; with a worktree picked or in use, in the accent. */
-.cv-where { display: flex; gap: 5px; font-family: var(--ui-font, inherit); width: auto; max-width: 220px; padding: 0 7px; font-size: var(--detail-size); white-space: nowrap; }
-.cv-where[data-place="worktree"] { color: var(--accent); }
+/* Where the agent works (js/worksin.js): its icon and a few words, cut when the pane is narrow; with a worktree picked
+   or in use, its icon in the accent. */
+.cv-where { display: flex; flex: 0 1 auto; gap: 5px; font-family: var(--ui-font, inherit); width: auto; min-width: 0; max-width: 260px; padding: 0 5px 0 4px; font-size: var(--detail-size); white-space: nowrap; }
+.cv-where svg { flex: none; }
+.cv-where[data-place="worktree"] svg { color: var(--accent); }
 .cv-where:disabled { cursor: default; }
-.cv-where:disabled:hover { background: none; color: var(--accent); }
+.cv-where:disabled:hover { background: none; color: var(--muted); }
 .cv-where-text { overflow: hidden; text-overflow: ellipsis; }
 /* Claude Code's permission mode (js/compactmode.js): Full access warns, on the button and in its menu. */
 .cv-mode[data-mode="bypassPermissions"], .cv-mode[data-mode="bypassPermissions"]:hover,
 .cv-mode-menu .menu-row:last-child:not(:disabled), .cv-mode-menu .menu-row:last-child:not(:disabled) .menu-icon { color: var(--attention); }
-.cv-key { font: 13px/1 var(--ui-font); }
 .cv-composer:has(> .cv-input:placeholder-shown) .cv-tool-btn[data-cv-tool="copy"],
 .cv-composer:has(> .cv-input:not(:placeholder-shown)) .cv-tool-btn[data-cv-tool="command"],
 .cv-composer:has(> .cv-input[readonly]) .cv-key { color: var(--faint); pointer-events: none; }

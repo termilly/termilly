@@ -552,9 +552,9 @@ test('pictures pasted from the prompt box show over its text, never as the termi
 test('the box has four evenly spaced buttons: / and @ type themselves, a copy of its text, and the saved prompts in a menu that fits the window', () => scenario('compact-tools', ['', '  >_ OpenAI Codex', ''], async app => {
   const gaps = await app.eval(t => {
     const boxes = Array.from(t.$$('.cv-tools .cv-tool-btn:not([hidden])')).map(b => b.getBoundingClientRect());
-    return { texts: Array.from(t.$$('.cv-tools .cv-tool-btn:not([hidden])')).map(b => b.textContent.trim()), gaps: boxes.slice(1).map((b, i) => Math.round(b.left - boxes[i].right)), sizes: boxes.map(b => Math.round(b.width)) };
+    return { icons: Array.from(t.$$('.cv-tools .cv-tool-btn:not([hidden])')).map(b => !!b.querySelector('svg')), gaps: boxes.slice(1).map((b, i) => Math.round(b.left - boxes[i].right)), sizes: boxes.map(b => Math.round(b.width)) };
   });
-  assert.deepEqual(gaps, { texts: ['/', '@', '', ''], gaps: [2, 2, 2], sizes: [24, 24, 24, 24] });
+  assert.deepEqual(gaps, { icons: [true, true, true, true], gaps: [2, 2, 2], sizes: [24, 24, 24, 24] });
   // / lists the agent's commands, as if typed.
   await app.click('[data-cv-tool="command"]');
   assert.equal(await app.eval(t => t.$('.cv-input').value), '/');
@@ -634,10 +634,11 @@ test('for Claude the box has a permission mode button: the mode its status line 
   await until(() => app.eval(t => t.$('[data-cv-tool="mode"]').dataset.mode === 'acceptEdits'), 'the button with Accept edits');
   const button = await app.eval(t => {
     const b = t.$('[data-cv-tool="mode"]');
-    const boxes = Array.from(t.$$('.cv-tools .cv-tool-btn:not([hidden])')).map(x => x.getBoundingClientRect());
-    return { hidden: b.hidden, title: b.title, icon: !!b.querySelector('svg'), first: t.$('.cv-tools .cv-tool-btn:not([hidden])') === b, gaps: boxes.slice(1).map((x, i) => Math.round(x.left - boxes[i].right)) };
+    const at = (/** @type {string} */ sel) => t.$(sel).getBoundingClientRect();
+    const [copy, mode, send] = [at('[data-cv-tool="copy"]'), b.getBoundingClientRect(), at('.cv-send')];
+    return { hidden: b.hidden, title: b.title, icon: !!b.querySelector('svg'), rightOfTools: mode.left > copy.right, leftOfSend: mode.right <= send.left, oneRow: send.top < mode.bottom && mode.top < send.bottom };
   });
-  assert.deepEqual(button, { hidden: false, title: 'Permissions: Accept edits', icon: true, first: true, gaps: [2, 2, 2, 2] });
+  assert.deepEqual(button, { hidden: false, title: 'Permissions: Accept edits', icon: true, rightOfTools: true, leftOfSend: true, oneRow: true });
   await app.click('[data-cv-tool="mode"]');
   await app.waitFor('.context-menu .menu-row');
   const rows = await app.eval(t => Array.from(t.$$('.context-menu .menu-row')).map(r => ({ label: r.querySelector('.menu-label').textContent.trim(), icon: !!r.querySelector('svg'), picked: r.getAttribute('aria-checked') === 'true' })));

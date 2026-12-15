@@ -330,6 +330,9 @@ export const ICONS = {
   prompts: pixelIcon('3 3 10 1,2 4 1 5,13 4 1 5,3 9 1 1,4 9 1 4,5 11 1 1,6 10 1 1,7 9 6 1,5 5 6 1,5 7 4 1'),
   /** Braces: a snippet (as on termilly.com). */
   snippet: '<svg viewBox="0 0 16 16"><path d="M6.5 2.5h-1a1 1 0 0 0-1 1v3L3 8l1.5 1.5v3a1 1 0 0 0 1 1h1M9.5 2.5h1a1 1 0 0 1 1 1v3L13 8l-1.5 1.5v3a1 1 0 0 1-1 1h-1"/></svg>',
+  /** The Chat box's keys (js/compactcomposer.js): a slash on a key for the commands, an at sign for the files. */
+  commands: '<svg viewBox="0 0 16 16"><rect x="2.5" y="2.5" width="11" height="11" rx="2"/><path d="M9.5 5.5l-3 5"/></svg>',
+  mention: '<svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="2.5"/><path d="M10.5 5.5v3.25a1.5 1.5 0 0 0 3 0V8A5.5 5.5 0 1 0 11 12.6"/></svg>',
   /** A lightning bolt: an action (as on termilly.com). */
   action: '<svg viewBox="0 0 16 16"><path d="M9 1.5l-6 8h4.5l-1 5 6.5-8H8.5z"/></svg>',
   // The approval modes (js/compactmoderules.js): one shield, and inside it a question (ask first), a pencil (edits go

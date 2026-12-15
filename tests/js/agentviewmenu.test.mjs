@@ -15,7 +15,6 @@ const { agentView, agentStyle } = SETTING_VALUES;
 
 test('the view picker is in one place, the title bar: the message line has none', () => {
   assert.doesNotMatch(COMPOSER_HTML, /cv-view/);
-  assert.match(COMPOSER_HTML, /class="cv-gap"[\s\S]*class="cv-tools"/);
   assert.match(source('header.js'), /class="pane-btn view-btn"/);
 });
 
