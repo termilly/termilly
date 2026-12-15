@@ -70,7 +70,7 @@ body[data-sidebar="rail"] .side-rail { opacity: 1; pointer-events: auto; }
   justify-content: space-between;
   flex: none;
   height: 30px;
-  padding: 0 calc(var(--side-right) + var(--row-end) - 2px) 0 12px; /* the + over the rows' icons */
+  padding: 0 calc(var(--side-right) + var(--row-end) - 5px) 0 12px; /* the + over the rows' icons */
   border-bottom: 1px solid var(--border);
   background: var(--header);
   color: var(--muted);
