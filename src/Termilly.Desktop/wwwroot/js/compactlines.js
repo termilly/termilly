@@ -256,6 +256,22 @@ const cutHtml = line => (line.cut
   ? `<div class="cv-note">Only the start is shown. <button class="link-btn ${OPEN_TERMINAL.slice(1)}">Open terminal</button> for the rest.</div>`
   : '');
 
+/** @type {Map<number, { short: Intl.DateTimeFormat, long: Intl.DateTimeFormat }>} */
+const formatsMade = new Map();
+/**
+ * How times are written, made once per offset: making one takes a few milliseconds, and a formatter keeps the time
+ * zone it was made in, which may change while Termilly runs.
+ * @param {number} offset
+ */
+function timeFormats(offset) {
+  const made = formatsMade.get(offset) ?? {
+    short: new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' }),
+    long: new Intl.DateTimeFormat(undefined, { dateStyle: 'full', timeStyle: 'medium' }),
+  };
+  formatsMade.set(offset, made);
+  return made;
+}
+
 /**
  * When a prompt or a reply was written, as its hour and minute, with the whole date on hover; nothing when the file
  * didn't say, or the Custom view leaves times out. The time is drawn from its attribute (css/agentview.css), so finding,
@@ -266,8 +282,9 @@ const cutHtml = line => (line.cut
 function timeHtml(line, how) {
   if (line.at == null || (how.amount === agentView.custom && how.picks?.time === false)) return '';
   const when = new Date(line.at);
-  const shown = when.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
-  const whole = when.toLocaleString(undefined, { dateStyle: 'full', timeStyle: 'medium' });
+  const { short, long } = timeFormats(when.getTimezoneOffset());
+  const shown = short.format(when);
+  const whole = long.format(when);
   return `<time class="cv-time" datetime="${when.toISOString()}" data-time="${escapeHtml(shown)}" title="${escapeHtml(whole)}"></time>`;
 }
 
@@ -329,6 +346,7 @@ function madeFrom(line, links, how, place) {
   return [
     links.paths(line), links.plainClick, how.amount, how.picks?.under, how.picks?.time, !line.done && !!how.live,
     prompt && place.first, prompt && place.last, line === place.reply,
+    line.at == null ? 0 : new Date(line.at).getTimezoneOffset(),
     ...Object.values(TOGGLE).map(what => clicked(how, what, line.key)),
   ];
 }

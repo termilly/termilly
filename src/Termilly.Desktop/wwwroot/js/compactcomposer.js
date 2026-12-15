@@ -65,7 +65,8 @@ export function showSendOrStop(el, name, working, pictures = 0) {
   button.classList.toggle(STOPS, stops);
   button.title = stops ? STOP_TITLE : SEND_TITLE;
   const queued = find(el, '.cv-queued');
-  queued.textContent = `Sends when ${name} finishes`;
+  const text = `Sends when ${name} finishes`;
+  if (queued.textContent !== text) queued.textContent = text; // written again, the page would be laid out again
   queued.hidden = !working || stops;
 }
 

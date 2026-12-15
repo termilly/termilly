@@ -132,7 +132,7 @@ body.detached-window > .team-page { position: static; border: 0; border-radius: 
 .ws-new svg { display: block; width: 13px; height: 13px; }
 .ws-new:hover, .ws-new.open { background: var(--hover); color: var(--text); }
 .ws-row:hover .ws-new, .ws-new.open { display: grid; }
-:is(.ws-row:hover .ws-end, .ws-end:has(> .ws-new.open)) > :not(.ws-new, .ws-cost) { display: none; }
+.ws-row:hover .ws-end > :not(.ws-new, .ws-cost), .ws-end > :is(.attn, .activity, .tm-need):has(~ .ws-new.open) { display: none; }
 
 /* The + menu (js/newmenu.js): a find box over one list, each row on one line. Its number shows at rest, and its whole
    shortcut on the picked row. */

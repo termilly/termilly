@@ -68,8 +68,8 @@ body.detached-window :is(.files-head .np-sep, .pane-header .pane-sep, .pane-head
 :is(.notepad-panel, .files-panel, .clips-panel, .inbox-panel):focus-within { border-color: var(--border-strong); box-shadow: 0 0 0 var(--hairline) var(--accent-soft); }
 /* One thing looks selected at a time: while a docked panel has the focus, the terminal in use drops its ring (a
    terminal that needs you or failed keeps its own), and gets it back when the focus returns to it. */
-body:has(:is(.notepad-panel, .files-panel, .clips-panel, .inbox-panel):focus-within) .pane.focused:not([data-activity="needs"], [data-activity="error"]) { border-color: var(--border); box-shadow: none; }
-body:is([data-layout="minimal"], [data-panels="joined"]):has(:is(.notepad-panel, .files-panel, .clips-panel, .inbox-panel):focus-within) .pane.focused:not([data-activity="needs"], [data-activity="error"])::after { border-color: transparent; }
+main:has(> :is(.notepad-panel, .files-panel, .clips-panel, .inbox-panel):focus-within) .pane.focused:not([data-activity="needs"], [data-activity="error"]) { border-color: var(--border); box-shadow: none; }
+body:is([data-layout="minimal"], [data-panels="joined"]) main:has(> :is(.notepad-panel, .files-panel, .clips-panel, .inbox-panel):focus-within) .pane.focused:not([data-activity="needs"], [data-activity="error"])::after { border-color: transparent; }
 :is(.notepad-panel, .files-panel, .clips-panel, .inbox-panel) > .files-head > .files-tools { padding-bottom: 1px; }
 .snippets-win > .set-head > .cw-sub, .git-win > .set-head > .cw-sub { font-size: 12px; }
 .git-win > .set-head > .gw-actions > .btn.small { height: 22px; }
