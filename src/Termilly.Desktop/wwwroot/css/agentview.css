@@ -54,6 +54,14 @@
 .cv-diff .add { color: var(--ok); }
 .cv-diff .del { color: var(--danger); }
 
+/* Lines out of sight aren't laid out until they're scrolled to: long Chats made every resize slow. Each keeps the height
+   it last had, a guess before it's first seen. They draw into the margin beside them (You, the thread's marks), which
+   this would cut off, so only where the engine lets them reach past their box (not WebKit). */
+@supports (content-visibility: auto) and (overflow-clip-margin: 1px) {
+  .cv-feed > .cv-lines > * { contain-intrinsic-height: auto 3em; overflow-clip-margin: 12em; }
+  .cv-feed > .cv-lines:not(.laid-out) > * { content-visibility: auto; }
+}
+
 /* ---- Margin: what happened on the left, what it was in the middle, what came of it on the right ---- */
 [data-style="margin"] .cv-lines { padding-left: calc(var(--cv-verb) + var(--cv-gap)); }
 [data-style="margin"] .cv-feed > .cv-card { margin-left: calc(var(--cv-verb) + var(--cv-gap)); }

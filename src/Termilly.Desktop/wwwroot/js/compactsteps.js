@@ -42,13 +42,21 @@ export const TOGGLE = Object.freeze({ step: 'step', output: 'output', diff: 'dif
 export const toggleAttrs = (what, key, open) => ` data-toggle="${what}:${escapeHtml(key)}" aria-expanded="${open}"`;
 
 /**
+ * Whether the user opened or closed what a click shows or hides; undefined when not clicked.
+ * @param {How} how
+ * @param {string} what one of TOGGLE
+ * @param {string} key
+ */
+export const clicked = (how, what, key) => how.toggled?.get(`${what}:${key}`);
+
+/**
  * Whether what a click shows or hides is open: as clicked, or else as it starts.
  * @param {How} how
  * @param {string} what one of TOGGLE
  * @param {string} key
  * @param {boolean} byDefault
  */
-export const isOpen = (how, what, key, byDefault) => how.toggled?.get(`${what}:${key}`) ?? byDefault;
+export const isOpen = (how, what, key, byDefault) => clicked(how, what, key) ?? byDefault;
 
 /**
  * Lines of which only some show: a button for the rest, or for fewer again. One line more than shows is shown: a button

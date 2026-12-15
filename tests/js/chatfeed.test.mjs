@@ -10,5 +10,5 @@ const compact = fs.readFileSync(new URL('../../src/Termilly.Desktop/wwwroot/js/c
 
 test('the feed is patched, never given all new markup', () => {
   assert.doesNotMatch(compact, /feed\.innerHTML\s*=/);
-  assert.match(compact, /patchHtml\(feed, html\)/);
+  assert.match(compact, /drawFeed\(feed, parts, rest\)/);
 });

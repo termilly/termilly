@@ -307,6 +307,8 @@ export const EVENTS = Object.freeze({
   schedules: 'schedules',
   /** A computer's kind changed (js/machines.js): its icon is drawn again, and the paired computers told. */
   machines: 'machines',
+  /** Terminals may have come into sight (a workspace shown, a terminal moved; js/panes.js): what waited to be drawn in them is. */
+  layerShown: 'layerShown',
   /** The paired computers or what they show changed, or one was folded (js/remotepc.js): the sidebar draws them again. */
   computers: 'computers',
   /** The schedules' clock ticked: when things run next reads differently, though nothing changed. */

@@ -68,8 +68,8 @@ body:is([data-layout="minimal"], [data-panels="joined"]) .pane[data-activity="er
    amber and red frames; none shows while a docked tool has the focus (windows.css). */
 body:is([data-layout="minimal"], [data-panels="joined"]) :is(.split.row > .divider + .cell, .split.row > .divider + .cell .cell) > .pane, body:is([data-layout="minimal"], :is([data-sidebar="open"], [data-sidebar="rail"])[data-panels="joined"]) :is(.cell, .ws-layer) > .pane { --in-use-edge: transparent; }
 body:is([data-layout="minimal"], [data-panels="joined"]) :is(.split.row > .divider + .cell, .split.row > .divider + .cell .cell):has(> .pane.focused), body:is([data-layout="minimal"], :is([data-sidebar="open"], [data-sidebar="rail"])[data-panels="joined"]) .cell:has(> .pane.focused) { position: relative; }
-body:is([data-layout="minimal"], [data-panels="joined"]):not(:has(:is(.notepad-panel, .files-panel, .clips-panel, .inbox-panel):focus-within)) :is(.split.row > .divider + .cell, .split.row > .divider + .cell .cell):has(> .pane.focused:not([data-activity="needs"], [data-activity="error"]))::before,
-body:is([data-layout="minimal"], :is([data-sidebar="open"], [data-sidebar="rail"])[data-panels="joined"]):not(:has(:is(.notepad-panel, .files-panel, .clips-panel, .inbox-panel):focus-within)) :is(.cell, .ws-layer):has(> .pane.focused:not([data-activity="needs"], [data-activity="error"]))::before { content: ""; position: absolute; top: 0; bottom: 0; left: calc(-1 * var(--hairline)); width: var(--hairline); z-index: 7; pointer-events: none; background: var(--accent); }
+body:is([data-layout="minimal"], [data-panels="joined"]) main:not(:has(> :is(.notepad-panel, .files-panel, .clips-panel, .inbox-panel):focus-within)) :is(.split.row > .divider + .cell, .split.row > .divider + .cell .cell):has(> .pane.focused:not([data-activity="needs"], [data-activity="error"]))::before,
+body:is([data-layout="minimal"], :is([data-sidebar="open"], [data-sidebar="rail"])[data-panels="joined"]) main:not(:has(> :is(.notepad-panel, .files-panel, .clips-panel, .inbox-panel):focus-within)) :is(.cell, .ws-layer):has(> .pane.focused:not([data-activity="needs"], [data-activity="error"]))::before { content: ""; position: absolute; top: 0; bottom: 0; left: calc(-1 * var(--hairline)); width: var(--hairline); z-index: 7; pointer-events: none; background: var(--accent); }
 /* The 1px gap is too thin to grab: the divider's handle reaches 3px either side of it, above what the terminals draw
    over themselves (the Compact view, the focus edge), which would otherwise take the side it reaches into. */
 body:is([data-layout="minimal"], [data-panels="joined"]) .divider { z-index: 6; }
@@ -118,9 +118,10 @@ body[data-layout="minimal"][data-pane-names="hover"] .pane:not(.bar-near) > .pan
   box-shadow: none;
   opacity: 1;
 }
-/* The rest leaves the layout (not only the view), so Stop ends up at the right end where the bar's buttons end. */
-body[data-layout="minimal"][data-pane-names="hover"] .pane:not(.bar-near) > .pane-header:not(:hover, :has(.open), :has(input:focus, :focus-visible)):has(.agent-stop-btn:not([hidden]), .tasks-chip:not([hidden])) > :not(.pane-actions, .tasks-chip),
-body[data-layout="minimal"][data-pane-names="hover"] .pane:not(.bar-near) > .pane-header:not(:hover, :has(.open), :has(input:focus, :focus-visible)) .pane-actions > :not(.agent-stop-btn) { display: none; }
+/* The rest leaves the layout (not only the view), so Stop ends up at the right end where the bar's buttons end. Named one
+   by one: "all but Stop" after :has() is slow (tests/js/hascss.test.mjs). */
+body[data-layout="minimal"][data-pane-names="hover"] .pane:not(.bar-near) > .pane-header:not(:hover, :has(.open), :has(input:focus, :focus-visible)):has(.agent-stop-btn:not([hidden]), .tasks-chip:not([hidden])) > :is(.pane-title, .pane-worktree, .pane-note, .access-mark, .bc-toggle),
+body[data-layout="minimal"][data-pane-names="hover"] .pane:not(.bar-near) > .pane-header:not(:hover, :has(.open), :has(input:focus, :focus-visible)) .pane-actions > :where(.pane-btn, .pane-sep, .seg):not(.agent-stop-btn) { display: none; }
 body[data-layout="minimal"][data-pane-names="hover"] .pane:not(.bar-near) > .pane-header:not(:hover, :has(.open), :has(input:focus, :focus-visible)) .agent-stop-btn { pointer-events: auto; background: color-mix(in srgb, var(--danger) 14%, var(--raised)); }
 body[data-layout="minimal"][data-pane-names="hover"] .pane:not(.bar-near) > .pane-header:not(:hover, :has(.open), :has(input:focus, :focus-visible)) .tasks-chip { pointer-events: auto; background: color-mix(in srgb, var(--accent) 16%, var(--raised)); }
 

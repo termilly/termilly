@@ -30,7 +30,7 @@ import { agentFolder, spacedNames } from './compactdrop.js';
 import { beforeEnter } from './api.js';
 import { showsInput, cursorRow } from './together.js';
 import { replyCopyText } from './replytables.js';
-import { linesHtml, OPEN_TERMINAL, GOTO, CHANGES_BUTTON, COPY_REPLY, showsAgentChanges } from './compactlines.js';
+import { linesParts, OPEN_TERMINAL, GOTO, CHANGES_BUTTON, COPY_REPLY, showsAgentChanges } from './compactlines.js';
 import { picturesOf, takenWords, sendParts } from './pictureline.js';
 import { wirePictures, showPictures, shownPictures, removingPicture } from './compactpictures.js';
 import { lineLinks, clickLink, wireCtrl } from './compactlinks.js';
@@ -66,7 +66,9 @@ import { offersAllowAll, allowAllHtml } from './allowallbutton.js';
 import { followKeys, exactText, forgetDraft, addToDraft, goesAsPaste } from './compacttyped.js';
 import { setPromptBox, PASTE_START, PASTE_END } from './agentbox.js';
 import { pickSame } from './printedline.js';
-import { patchHtml } from './patchdom.js';
+import { drawFeed, feedDiffers, layOutForJump } from './feedparts.js';
+import { lineCache } from './linecache.js';
+import { inHiddenWorkspace } from './workspacelayer.js';
 
 /** @typedef {import('./compactlines.js').CompactLine} CompactLine */
 
@@ -151,15 +153,16 @@ const VIEW_HTML = `
  * @typedef {{ lines: CompactLine[], session: string | null, el: HTMLElement | null, frame: number, frameWin: Window | null, sending: Promise<void>, writes: { dispose(): void } | null,
  *   picked?: { menu: string, at: number }, ready?: boolean, drawer?: boolean, drawerFrame?: number, settleTimer?: number, drawerWin?: Window,
  *   resizes?: { dispose(): void }, drawerRow?: number, drawerMenu?: boolean, started?: boolean, runningSince?: number, sendingNow?: number, sentAt?: number, asked?: number, askedBy?: object | null, waiting?: boolean,
- *   keys?: import('./compacttyped.js').TypedKeys, keysTerm?: object, suggestion?: string | null, takeLater?: number, toggled?: Map<string, boolean>, counting?: number }} CompactState
- *   drawerMenu: whether a list of the agent's own opened the drawer; started: whether the agent has shown its input line since it started; sendingNow: how many prompts the prompt box is typing into the agent; asked: how many questions the agent has asked; askedBy: the report that asked the last one; keys: the keys typed into keysTerm since its last Enter; suggestion: the prompt the agent suggests, which the empty box shows; takeLater: the timer that moves typed words into the box once an Enter has settled; toggled: what the user opened or closed in the feed; counting: the timer that counts a running step's time
+ *   keys?: import('./compacttyped.js').TypedKeys, keysTerm?: object, suggestion?: string | null, takeLater?: number, toggled?: Map<string, boolean>, counting?: number,
+ *   made: import('./linecache.js').LineCache, waits?: boolean }} CompactState
+ *   drawerMenu: whether a list of the agent's own opened the drawer; started: whether the agent has shown its input line since it started; sendingNow: how many prompts the prompt box is typing into the agent; asked: how many questions the agent has asked; askedBy: the report that asked the last one; keys: the keys typed into keysTerm since its last Enter; suggestion: the prompt the agent suggests, which the empty box shows; takeLater: the timer that moves typed words into the box once an Enter has settled; toggled: what the user opened or closed in the feed; counting: the timer that counts a running step's time; made: the lines' HTML as last drawn; waits: whether it's drawn once its workspace shows
  */
 
 /**
  * @param {Tab} tab
  * @returns {CompactState}
  */
-const compactOf = tab => /** @type {CompactState} */ (tab.compact ??= { lines: [], session: null, el: null, frame: 0, frameWin: null, sending: Promise.resolve(), writes: null });
+const compactOf = tab => /** @type {CompactState} */ (tab.compact ??= { lines: [], session: null, el: null, frame: 0, frameWin: null, sending: Promise.resolve(), writes: null, made: lineCache() });
 
 /**
  * Whether the terminal shows its compact view (or the minimal or detailed one): the user switched it on, and an agent runs there.
@@ -682,9 +685,12 @@ function fitInput(input, feed) {
  * @param {HTMLElement} el the view
  */
 function watched(el) {
-  followOnResize(find(el, FEED), { isFollowing, onResized: () => refitInput(el) });
+  const feed = find(el, FEED);
+  followers.set(feed, followOnResize(feed, { isFollowing, onResized: () => refitInput(el) }));
   return el;
 }
+/** What keeps each feed at its end. @type {WeakMap<HTMLElement, ReturnType<typeof followOnResize>>} */
+const followers = new WeakMap();
 
 /**
  * Fits a view's prompt box to its text again (the pane's size or the font changed).
@@ -940,12 +946,15 @@ function doneSending(tab) {
 }
 
 /**
- * Draws the view on the next frame (lines arrive in bursts while the agent works).
+ * Draws the view on the next frame (lines arrive in bursts while the agent works). In a workspace out of sight it waits
+ * until that shows: agents at work there would slow down the one in front.
  * @param {Tab} tab
  */
 function render(tab) {
   const c = compactOf(tab);
   if (!c.el) return;
+  c.waits = inHiddenWorkspace(c.el);
+  if (c.waits) return;
   // The frame of the window it shows in: one of its own may be in front while the main window is minimized. A frame
   // asked of another window (the pane came back from one that closed) may never come: it's asked again here.
   const win = c.el.ownerDocument.defaultView ?? window;
@@ -969,12 +978,6 @@ function drawNow(tab) {
   c.frame = 0;
   draw(tab);
 }
-
-/**
- * What each feed shows now, as drawn.
- * @type {WeakMap<HTMLElement, string>}
- */
-const drawn = new WeakMap();
 
 /**
  * How the feed's lines are drawn now.
@@ -1002,20 +1005,20 @@ function draw(tab) {
   Object.assign(c.el.dataset, { style: styleNow(), amount: pickedView(tab), under: underShown(howDrawn(tab)) });
   const feed = find(c.el, FEED);
   const following = isFollowing(feed);
-  const html = c.lines.length || waitsForAnswer(tab)
-    ? `<div class="cv-lines">${linesHtml(c.lines, lineLinks(tab, c.lines, () => render(tab)), howDrawn(tab))}</div>${workersHtml(tab)}${setupHtml(tab)}${doneHtml(tab)}${workingHtml(tab)}${askedHtml(tab)}`
+  const parts = c.lines.length || waitsForAnswer(tab) ? linesParts(c.lines, lineLinks(tab, c.lines, () => render(tab)), howDrawn(tab), c.made) : null;
+  const rest = parts
+    ? `${workersHtml(tab)}${setupHtml(tab)}${doneHtml(tab)}${workingHtml(tab)}${askedHtml(tab)}`
     : `${setupHtml(tab) || emptyHtml(tab)}${workersHtml(tab)}${doneHtml(tab)}${askedHtml(tab)}`;
   // Drawn again only when it changed: new elements under a pressed mouse button would lose its click (a press on a
   // card moves the focus about, which draws the view again), and a selection in the feed would be lost.
-  if (drawn.get(feed) !== html) {
+  if (feedDiffers(feed, parts, rest)) {
     const scrolled = cardScroll(feed);
     const typed = typedDraft(feed);
     // The list of changed files a footer opened goes with the footer.
     closeAnchoredIn(feed);
     // Patched, not replaced: while the agent works this runs several times a second, and a whole new feed each time
     // had the page lay out the whole Chat again, so scrolling lagged. Lines that stay the same are kept as they are.
-    patchHtml(feed, html);
-    drawn.set(feed, html);
+    followers.get(feed)?.watchLines(drawFeed(feed, parts, rest));
     keepCardScroll(feed, scrolled);
     keepTypedDraft(feed, typed);
   }
@@ -1138,6 +1141,7 @@ function revealPicked(tab, pick) {
     (c.toggled ??= new Map()).set(folded.dataset.toggle, true);
     return revealPicked(tab, pick);
   }
+  layOutForJump(find(c.el, FEED));
   hit.scrollIntoView({ block: 'center' });
   mark(hit, FOUND_CLASS);
   return true;
@@ -1210,11 +1214,12 @@ function mark(line, how) {
  */
 function goToPrompt(target) {
   const button = /** @type {HTMLButtonElement | null} */ (target.closest?.(GOTO.selector));
-  const feed = button?.closest(FEED);
+  const feed = /** @type {HTMLElement | null | undefined} */ (button?.closest(FEED));
   if (!button || !feed) return;
   const prompts = [.../** @type {NodeListOf<HTMLElement>} */ (feed.querySelectorAll(PROMPT))];
   const to = prompts[prompts.indexOf(/** @type {HTMLElement} */ (button.closest(PROMPT))) + Number(button.dataset.goto)];
   if (!to) return;
+  layOutForJump(feed);
   to.scrollIntoView({ block: 'start', behavior: 'smooth' });
   mark(to, REACHED_CLASS);
 }
@@ -1664,6 +1669,8 @@ on(EVENTS.settings, () => {
     }
   }
 });
+// Their workspace shows, or they moved to one that does: the views that waited are drawn, before the next frame shows.
+on(EVENTS.layerShown, () => { for (const tab of state.tabs.values()) if (tab.compact?.waits) render(tab); });
 // A question asked, answered or put away: the Chats show it.
 watchQuestions(() => { for (const tab of state.tabs.values()) if (tab.compact?.el) render(tab); });
 // Termilly saw the agent's program start or stop (a session restored at start: Codex reports nothing before its first
