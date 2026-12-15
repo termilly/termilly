@@ -47,7 +47,8 @@ import { choiceDialog, confirmDialog, CHOICE } from './dialogs.js';
 import { KEY_ID } from './keymap.js';
 import { copyOut, textBoxMenu } from './textmenu.js';
 import { COPY_LABEL } from './termclipboard.js';
-import { dockPanel, NOTEPAD_DOCK } from './dockpanel.js';
+import { dockPanel } from './dockpanel.js';
+import { NOTEPAD_DOCK, TODO_DOCK } from './sidebardock.js';
 import { TAG_LIST, swatchesHtml } from './tagpicker.js';
 import {
   parseTask, takeTags, tasksFromLines, splitNote, tagOfHeading, openCount, tagsIn, withTags, retag, moveBefore, labelsForTags, issueBody, treeRows, found,
@@ -798,7 +799,7 @@ const HANDLE = '.files-title';
 
 const dock = dockPanel({
   panel, head, key: WINDOW_KEY, name: NAME, icon: /** @type {Element} */ (button.firstElementChild).outerHTML, handle: HANDLE,
-  dockVar: '--todo-dock', inside: NOTEPAD_DOCK, stored: () => state.todo, button, showCount, show, render, focus: () => revealFocus.focus(),
+  dockVar: TODO_DOCK, inside: NOTEPAD_DOCK, beside: NOTEPAD_DOCK, stored: () => state.todo, button, showCount, show, render, focus: () => revealFocus.focus(),
   resized: () => {
     if (isWide() !== panel.classList.contains(WIDE)) render();
     page.fit();

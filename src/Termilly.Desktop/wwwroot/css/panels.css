@@ -147,7 +147,8 @@ body:not([data-layout="minimal"]) .files-head + .files-bar { padding-top: 8px; }
 .notepad-panel[hidden] { display: none; }
 .notepad-panel.dock-away { visibility: hidden; }
 .notepad-panel[data-side="left"] { right: auto; left: 0; }
-.notepad-panel[data-side="top"], .notepad-panel[data-side="bottom"] { left: 0; width: auto !important; height: 260px; min-width: 0; min-height: 180px; max-width: none; max-height: 50%; }
+/* On the top or bottom it ends where a To do docked on a side starts (css/todo.css). */
+.notepad-panel[data-side="top"], .notepad-panel[data-side="bottom"] { right: calc(var(--todo-dock, 0px) + var(--sidebars-dock, 0px)); left: var(--todo-dock-left, 0px); width: auto !important; height: 260px; min-width: 0; min-height: 180px; max-width: none; max-height: 50%; }
 .notepad-panel[data-side="top"] { bottom: auto; }
 .notepad-panel[data-side="bottom"] { top: auto; }
 .notepad-panel[data-side="left"] > .files-grip { right: var(--beside); left: auto; }
