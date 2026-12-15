@@ -8,6 +8,7 @@
 
 import { state, on, emit, wsById, tabTitle, getSetting, EVENTS } from './store.js';
 import { allNotes, watchNotes, teamAsks, questionUnread, button } from './inbox.js';
+import { heldWork } from './worktreeasks.js';
 import { statusDot } from './inboxrows.js';
 import { questionDot } from './questioncards.js';
 import { STATUS } from './inboxhistory.js';
@@ -55,7 +56,7 @@ const tabEl = /** @type {HTMLElement} */ (edge.querySelector('.inbox-edge-tab'))
  * @returns {Item[]}
  */
 function items(everything = false) {
-  const { notes, scheduleNotes, questions } = allNotes();
+  const { notes, scheduleNotes, questions } = allNotes(everything);
   return [
     ...notes.filter(n => everything || n.status === STATUS.needs || !n.seen).map(n => ({ key: n.key, dot: statusDot(n.status), tabId: n.tabId,
       name: n.team ? [n.team.runName, n.team.who].filter(Boolean).join(' · ') : n.name ?? '', text: n.detail, at: n.at,
@@ -196,10 +197,11 @@ export function balloonAgain(key) {
 watchNotes(() => {
   const all = items();
   const fresh = all.filter(i => !known.has(i.key));
-  known = new Set(all.map(i => i.key));
+  const hidden = heldWork();
+  known = new Set([...all.map(i => i.key), ...hidden.filter(k => known.has(k))]);
   const everything = items(true);
   const arrived = everything.filter(i => !landed.has(i.key));
-  landed = new Set(everything.map(i => i.key));
+  landed = new Set([...everything.map(i => i.key), ...hidden.filter(k => landed.has(k))]);
   drawEdge();
   // Asked first: what comes in may itself open the center.
   const onScreen = inboxShown();

@@ -49,6 +49,9 @@ const SHOWN_NOTE_LINES = 8;
 /** @param {Tab} tab */
 export const reviewOf = tab => reviews.get(tab.id) ?? null;
 
+/** Whether a terminal's branch is being reviewed now. @param {Tab} tab */
+export const isReviewing = tab => reviewOf(tab)?.state === REVIEW_STATE.running;
+
 /** A review is over with: its card goes. @param {Tab} tab */
 export const dropReview = tab => void reviews.delete(tab.id);
 

@@ -2,6 +2,7 @@
 // The notification center's notes, a row per event (js/inboxhistory.js): what needs the user (an agent waiting, its
 // bell), what failed and what finished, from terminals and team runs (js/teamevents.js), and what schedules said.
 // A Needs you row goes once it's answered, wherever (js/inboxanswered.js), or acknowledged; a click only opens it.
+// An agent's work in a worktree that waits for a place is a Needs you row too (js/worktreeasks.js), in place of its finish.
 // Done and Errors rows are kept, seen or not, and saved, until the user clears them. The bell counts Needs you. One key
 // (Ctrl+Shift+J) goes to the next terminal that still needs the user. The sidebar that shows them is js/inboxpanel.js.
 
@@ -23,6 +24,7 @@ import { nameOf } from './teamviews.js';
 import { focusSkips, staysOut } from './inboxskip.js';
 import { inEachDocument } from './windows.js';
 import { inFocus } from './focusnow.js';
+import { workNotes, acknowledgeWork } from './worktreeasks.js';
 import { closedAgentSessionOf } from './agentsession.js';
 
 /**
@@ -37,6 +39,8 @@ import { closedAgentSessionOf } from './agentsession.js';
 
 /** What needs the user from terminals, newest first: kept in memory, as the agents say it again after a restart. @type {Note[]} */
 let asks = [];
+/** Work in agents' worktrees that waits for a place. @type {import('./worktreeasks.js').WorkNote[]} */
+let work = [];
 /** Done and Errors, newest first: saved. @type {Note[]} */
 let history = [];
 /** @type {ScheduleNote[]} */
@@ -88,6 +92,7 @@ function rank(tab) {
   if (a.state === AGENT_STATE.error) return 1;
   // A team member's finished turn is its team's business (Termilly passes it on), not news for you.
   if (a.state === AGENT_STATE.done && a.unread && !tab.team) return 2;
+  if (work.some(n => n.tabId === tab.id)) return 2;
   return null;
 }
 
@@ -113,18 +118,27 @@ export function isLive(n) {
   return !!tab && statusOf(tab.agent?.state, !!tab.team) !== null && noteKey(tab) === n.key;
 }
 
+/** The history without the finishes whose work waits for a place: that row says it, until it's answered. */
+function shownHistory() {
+  const waiting = new Set(work.map(n => n.turn));
+  return waiting.size ? history.filter(n => !waiting.has(n.key)) : history;
+}
+
 /** The terminals' notes, newest first: what needs the user, then the history. */
-const terminalNotes = () => [...asks, ...history].filter(n => n.tabId !== null);
+const terminalNotes = () => [...asks, ...work, ...shownHistory()].filter(n => n.tabId !== null);
 
 /**
  * The notification center for the phones (js/phone.js): each note's terminal, what it said, when, and whether it's
  * still news. Only what needs the user and what's unread: the phone counts them, and the history is kept here.
  */
 export const notesForPhone = () => terminalNotes().filter(n => hasTerminal(n) && (n.status === STATUS.needs || !n.seen))
-  .map(n => ({ id: /** @type {string} */ (n.tabId), key: n.key, state: n.state ?? '', detail: n.detail, at: n.at, live: isLive(n) }));
+  .map(n => ({ id: /** @type {string} */ (n.tabId), key: n.key, state: n.state ?? '', detail: n.detail, at: n.at, live: isLive(n) || work.some(w => w.key === n.key) }));
 
-/** The notes now: the terminals' and the runs', the schedules' and the agents' questions (js/questions.js). */
-export const allNotes = () => ({ notes: [...asks.filter(hasTerminal), ...history], scheduleNotes, questions: allQuestions() });
+/**
+ * The notes now: the terminals' and the runs', the schedules' and the agents' questions (js/questions.js).
+ * @param {boolean} [everything] with the finishes a row of waiting work stands in for
+ */
+export const allNotes = (everything = false) => ({ notes: [...asks.filter(hasTerminal), ...work.filter(hasTerminal), ...(everything ? history : shownHistory())], scheduleNotes, questions: allQuestions() });
 
 /**
  * Whether a note's terminal is still there. One closing is gone from the terminals a moment before its asks are
@@ -140,7 +154,7 @@ export const teamAsks = () => needsYou().filter(({ item }) => !isHistoryAsk(item
 export const questionUnread = q => q.status === QUESTION_STATUS.waiting || (q.status === QUESTION_STATUS.delivered && !openedQuestions.has(q.id));
 
 /** What needs the user: the bell's count and the Needs you tab's. */
-export const needsCount = () => asks.filter(hasTerminal).length + waitingQuestions().length + teamAsks().length;
+export const needsCount = () => asks.filter(hasTerminal).length + work.filter(hasTerminal).length + waitingQuestions().length + teamAsks().length;
 
 /**
  * Redraws `fn` whenever the notes change.
@@ -278,6 +292,7 @@ export function clear(keys) {
   const these = keys === null ? null : new Set(Array.isArray(keys) ? keys : [keys]);
   const gone = [...(these ? asks.filter(n => these.has(n.key)) : []), ...history.filter(n => (these ? these.has(n.key) : !goalWaiting(n)))].map(n => n.key);
   forget(gone);
+  if (these) acknowledgeWork(these);
   asks = asks.filter(n => !cleared.has(n.key));
   keep(history.filter(n => !cleared.has(n.key)));
   scheduleNotes = these ? scheduleNotes.filter(n => !these.has(n.id)) : [];
@@ -329,10 +344,24 @@ function dropAnswered() {
   return asks.length !== before;
 }
 
+/**
+ * Takes in the work that waits for a place: kept out while the user is there, as the setting says, but once in it stays
+ * in until it's answered.
+ */
+function takeWork() {
+  const had = new Set(work.map(n => n.key));
+  const when = getSetting(WHEN_SETTING);
+  work = workNotes().filter(n => {
+    const tab = state.tabs.get(n.tabId);
+    return !!tab && (had.has(n.key) || !staysOut(when, inFocus(tab), !!tab.alwaysNotify));
+  });
+}
+
 /** Takes in what the terminals say now, and shows how many need the user on the button and the taskbar. */
 function refresh() {
   dropAnswered();
   for (const tab of state.tabs.values()) take(tab);
+  takeWork();
   const size = needsCount();
   setCountCircle(count, countText(size));
   count.hidden = !size;

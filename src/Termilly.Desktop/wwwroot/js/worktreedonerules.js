@@ -6,9 +6,10 @@
  * What a worktree's branch holds (WorktreeWork.cs): against `base`, the branch the repository's folder is on.
  * conflicts: the files a merge would conflict in; null when git can't say. from, head: the commits the branch parted
  * at and stands at. baseOnRemote: a remote has the base branch; behind: the base's commits the branch doesn't have;
- * ahead: the base's commits the remote's copy doesn't have (none without one).
+ * ahead: the base's commits the remote's copy doesn't have (none without one); editedAt: when the files not committed
+ * were last edited.
  * @typedef {{ branch: string, base: string, from: string, head: string, commits: number, files: { path: string, added: number, removed: number }[],
- *   uncommitted: number, conflicts: string[] | null, exists: boolean, baseOnRemote?: boolean, behind?: number, ahead?: number | null }} Work
+ *   uncommitted: number, conflicts: string[] | null, exists: boolean, baseOnRemote?: boolean, behind?: number, ahead?: number | null, editedAt?: number }} Work
  */
 /**
  * A merge done from the card: where the branch it went into is now and was before (what Undo puts it back to; none for

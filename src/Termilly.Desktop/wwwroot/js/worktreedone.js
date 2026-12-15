@@ -7,7 +7,7 @@
 
 import { PAGE } from './protocol.js';
 import { request, send } from './host.js';
-import { state, runningAgent, isRemote, on, emit, EVENTS, GROUPS } from './store.js';
+import { state, runningAgent, isRemote, on, emit, persist, EVENTS, GROUPS } from './store.js';
 import { updateSettings } from './preferences.js';
 import { isAgentWorking } from './agentline.js';
 import { agentKind } from './agentkinds.js';
@@ -22,6 +22,10 @@ import { ROUTE, KIND_WORD, routesOf, suggestedRoute } from './worktreeroutes.js'
 import { CARD, CARD_DO, PICK, topHtml, askingHtml, progressHtml, allFilesListHtml } from './worktreedonecard.js';
 import { merge, mergeSteps, undoMerge, updateBranch, seeChanges, mergeTargets } from './worktreedoneacts.js';
 import { openRequest, REQUEST_RESULT } from './worktreerequest.js';
+import { askAfterLook, passedAsk } from './worktreeaskrules.js';
+import { chatOf, answerWork } from './worktreeasks.js';
+import { noteKey } from './inboxanswered.js';
+import { AGENT_STATE } from './constants.js';
 import { reviewOf, reviewHtml, reviewAct, startReview, openReviewPick, reviewerOf, pickLabel } from './worktreereview.js';
 import { requestCardHtml, requestAct, unpushedOf } from './worktreerequestcard.js';
 import { REQUEST_STATE } from './worktreerequestrules.js';
@@ -42,10 +46,14 @@ import { rowOf } from './worktreeroutes.js';
  * filter and folded folders; into, kind: the merge's target and kind (null: the base, the setting's); resting: Keep
  * working folded the card into a line. unpushed: the branch's commits its pull request doesn't have yet; poll: the
  * next look while a request is open (its checks and review change on GitHub). progress: a merge under way, its steps
- * and the one it is at; the card shows them in place of its ways.
+ * and the one it is at; the card shows them in place of its ways. ended: the turn that ended and wasn't asked about yet
+ * (js/worktreeaskrules.js); turns: the terminal's turns so far as it ended, so a later one is the user's next prompt;
+ * passed: that prompt came before git said what the turn left.
  * @typedef {{ work: Work | null, pr: PullRequest | null, asked: boolean, again: boolean, acting: boolean, github: boolean,
  *   route: string | null, allFiles: boolean, filter: string, folded: Set<string>, into: string | null, kind: string | null, resting: boolean,
- *   unpushed: number, poll: ReturnType<typeof setTimeout> | null, progress: { steps: string[], at: number } | null }} Known
+ *   unpushed: number, poll: ReturnType<typeof setTimeout> | null, progress: { steps: string[], at: number } | null,
+ *   ended: import('./worktreeaskrules.js').TurnEnd | null, turns: number,
+ *   passed: import('./worktreeaskrules.js').TurnEnd | null }} Known
  */
 
 /** @type {WeakMap<Tab, Known>} */
@@ -66,7 +74,7 @@ const REQUEST_REFRESH_MS = 60_000;
 const knownOf = tab => {
   let k = known.get(tab);
   if (!k) {
-    k = { work: null, pr: null, asked: false, again: false, acting: false, github: false, route: null, allFiles: false, filter: '', folded: new Set(), into: null, kind: null, resting: false, unpushed: 0, poll: null, progress: null };
+    k = { work: null, pr: null, asked: false, again: false, acting: false, github: false, route: null, allFiles: false, filter: '', folded: new Set(), into: null, kind: null, resting: false, unpushed: 0, poll: null, progress: null, ended: null, turns: 0, passed: null };
     known.set(tab, k);
   }
   return k;
@@ -78,13 +86,6 @@ const knownOf = tab => {
  * @param {Tab} tab
  */
 const has = tab => !!tab.worktree && !isRemote(tab) && !tab.team && !tab.worker?.toCard;
-
-/**
- * The chat a terminal's card is in: a worker's is in its starter's, while that is there; else in its own.
- * @param {Tab} tab
- * @returns {Tab}
- */
-const chatOf = tab => (tab.worker && state.tabs.get(tab.worker.parent)) || tab;
 
 /**
  * What draws a terminal's card again: the chat it is in.
@@ -169,12 +170,56 @@ export async function lookAtWork(tab) {
     k.asked = false;
   }
   if (!state.tabs.has(tab.id)) return;
+  // Another look follows: what this one saw may be from before the turn ended.
+  if (!k.again) settleAsk(tab);
   changed(tab);
   clearTimeout(k.poll ?? undefined);
   k.poll = k.pr?.state === REQUEST_STATE.open ? setTimeout(() => state.tabs.has(tab.id) && lookAtWork(tab), REQUEST_REFRESH_MS) : null;
   if (k.again) {
     k.again = false;
     lookAtWork(tab);
+  }
+}
+
+/**
+ * Keeps what the card asks the user up to date with what the branch holds (its Needs you row). A worker's card asks
+ * once it reported.
+ * @param {Tab} tab
+ */
+function settleAsk(tab) {
+  const wt = tab.worktree;
+  const k = knownOf(tab);
+  const now = stateNow(tab);
+  if (wt && k.passed && k.work) {
+    wt.ask = passedAsk(k.work, k.passed);
+    k.passed = null;
+    persist();
+  }
+  if (!wt || now === DONE.working || (tab.worker && isLive(tab.worker.state))) return;
+  const before = wt.ask ?? null;
+  const ask = askAfterLook(before, { state: now, work: k.work, ended: k.ended });
+  if (k.work) k.ended = null;
+  if (ask === before) return;
+  wt.ask = ask;
+  persist();
+}
+
+/**
+ * An agent's turn began, went on or ended: an ended one may ask the user; their next prompt answers what was asked. An
+ * agent that goes on by itself (its background work came back) answers nothing.
+ * @param {Tab} tab
+ */
+function followTurn(tab) {
+  const k = knownOf(tab);
+  const turns = tab.agentTurns ?? 0;
+  if (isAgentWorking(tab)) {
+    const prompted = turns > k.turns;
+    if (prompted && k.ended && k.asked) k.passed = k.ended;
+    else if (prompted) answerWork(tab, k.work);
+    k.ended = null;
+  } else if (tab.agent?.state === AGENT_STATE.done) {
+    k.ended = { turn: noteKey(tab), at: tab.agent.at ?? Date.now() };
+    k.turns = turns;
   }
 }
 
@@ -189,9 +234,11 @@ on(EVENTS.tabClosed, (/** @type {Tab} */ closed) => {
 on(EVENTS.agent, tab => {
   const t = /** @type {Tab} */ (tab);
   if (!has(t)) return;
+  followTurn(t);
   if (isAgentWorking(t)) {
     knownOf(t).resting = false;
-    redrawOf(t)();
+    if (t.worktree?.ask?.open) changed(t);
+    else redrawOf(t)();
   } else lookAtWork(t);
 });
 
@@ -359,11 +406,24 @@ async function go(tab, wt, doc) {
   rememberRoute(wt, route);
   if (route === ROUTE.merge && now === DONE.conflicts) await typerOf(tab)(PROMPT.update(k.work?.base ?? ''));
   else if (route === ROUTE.merge) await mergeShown(tab, wt, k.into ?? k.work?.base ?? '', doc);
-  else if (route === ROUTE.keep) k.resting = true;
+  else if (route === ROUTE.keep) keepWorking(tab);
   else if (route === ROUTE.pullRequest || route === ROUTE.push) await startRequest(tab, wt, doc, route === ROUTE.push);
-  else if (route === ROUTE.aside) setAside(tab, k.work);
+  else if (route === ROUTE.aside) {
+    answerWork(tab, k.work);
+    setAside(tab, k.work);
+  }
   else if (route === ROUTE.review && k.work) await review(tab, wt, k.into ?? k.work.base);
   if (tab.worker) tellRoute(tab, route === ROUTE.merge ? `${rowOf(route, '').title} ${k.into ?? k.work?.base ?? ''}`.trim() : rowOf(route, '').title);
+}
+
+/**
+ * Keep working: the card folds into a line, and asks nothing until the branch holds something new.
+ * @param {Tab} tab
+ */
+function keepWorking(tab) {
+  const k = knownOf(tab);
+  k.resting = true;
+  answerWork(tab, k.work);
 }
 
 /**
@@ -374,7 +434,7 @@ async function go(tab, wt, doc) {
  */
 async function review(tab, wt, base) {
   await readGuides(wt.path);
-  startReview(tab, wt, base, () => redrawOf(tab)());
+  startReview(tab, wt, base, () => changed(tab));
 }
 
 /**
@@ -399,6 +459,7 @@ async function startRequest(tab, wt, doc, pushOnly) {
   const k = knownOf(tab);
   if (!k.work) return;
   const ended = await openRequest(tab, wt, k.work, doc, { pushOnly });
+  if (ended === REQUEST_RESULT.done) answerWork(tab, k.work);
   if (ended !== REQUEST_RESULT.mergeHere) return;
   k.route = ROUTE.merge;
   await mergeShown(tab, wt, k.work.base, doc);
@@ -450,7 +511,7 @@ async function cardAct(tab, wt, action, doc) {
   else if (action === DO.update) await typerOf(tab)(PROMPT.update(k.work?.base ?? ''));
   else if (action === DO.pr) await startRequest(tab, wt, doc, false);
   else if (action === DO.undo) await undoMerge(wt, doc);
-  else if (action === DO.keep) k.resting = true;
+  else if (action === DO.keep) keepWorking(tab);
   else if (action === DO.mergeNew && wt.merged) await mergeShown(tab, wt, wt.merged.base, doc, state.settings.agents.mergeKind);
   else if (action === DO.updateBranch && k.work && !(await updateBranch(wt, k.work.base, doc))) await typerOf(tab)(PROMPT.update(k.work.base));
   else if (action === DO.discard || action === DO.cleanup) await openCleanup(tab);
