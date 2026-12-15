@@ -226,6 +226,8 @@ interface NotificationSettings {
   centerWhen: string;
   /** What a schedule's row in the notification center shows of its run's output (js/inboxschedule.js). */
   scheduleOutput: string;
+  /** A click on a closed terminal's notification brings its session back at once; off, it asks first (js/inboxreplies.js). */
+  restoreOnClick: boolean;
   /** The sound (wwwroot/sounds, js/sounds.js) when an agent needs the user or wants attention; Off by choosing none. */
   soundNeedsInput: string;
   /** When the sounds play (js/sounds.js), by where the user is: the same choices as . */

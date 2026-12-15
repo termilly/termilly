@@ -126,7 +126,8 @@ const NOTIFICATIONS = {
       + row('Agent stopped with an error', '', toggle('notifications.error'), { keywords: 'notification toast error' })
       + row('Agent finished', '', toggle('notifications.done'), { keywords: 'notification toast done finished' }))
     + group('Notification center', row(WHEN_LABEL, 'For one terminal: Always send notifications in its menu.', picker(WHEN_SETTING, WHEN_CHOICES, WHEN_LABEL), { keywords: 'notification center inbox when always focus focused terminal workspace termilly in view skip' })
-      + row(OUTPUT_LABEL, '', picker(OUTPUT_SETTING, OUTPUT_CHOICES, OUTPUT_LABEL), { keywords: 'notification center schedule run output lines expand show all' }))
+      + row(OUTPUT_LABEL, '', picker(OUTPUT_SETTING, OUTPUT_CHOICES, OUTPUT_LABEL), { keywords: 'notification center schedule run output lines expand show all' })
+      + row('Restore closed sessions on click', 'Off: asks first.', toggle('notifications.restoreOnClick'), { keywords: 'notification center restore reopen resume closed terminal session chat ask' }))
     + group('Shortcut', row('Next terminal that needs you, from any app', takenChords.has(JUMP_CHORD)
         ? '<span class="warn">Another app uses Ctrl Alt J. Inside Termilly, Ctrl Shift J works.</span>'
         : 'Ctrl Alt J, bringing Termilly forward. Inside it: Ctrl Shift J.',
