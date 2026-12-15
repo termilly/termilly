@@ -71,6 +71,7 @@ export const PAGE = Object.freeze({
   githubRerunFailed: 'github:rerunFailed',
   githubRunJobs: 'github:runJobs',
   githubRuns: 'github:runs',
+  githubStar: 'github:star',
   githubStatus: 'github:status',
   gitviewAct: 'gitview:act',
   gitviewBackupRestore: 'gitview:backupRestore',
@@ -515,6 +516,7 @@ export const HOST = Object.freeze({
 /** @typedef {{ requestId?: string|null, remote?: string|null, root?: string|null, runId?: number }} Page_githubRerunFailed */
 /** @typedef {{ requestId?: string|null, remote?: string|null, root?: string|null, runId?: number }} Page_githubRunJobs */
 /** @typedef {{ requestId?: string|null, remote?: string|null, root?: string|null, branch?: string|null }} Page_githubRuns */
+/** @typedef {{ requestId?: string|null }} Page_githubStar */
 /** @typedef {{ requestId?: string|null, root?: string|null }} Page_githubStatus */
 /** @typedef {{ requestId?: string|null, remote?: string|null, root?: string|null, action?: string|null, path?: string|null, ref?: string|null, hasCommits?: boolean }} Page_gitviewAct */
 /** @typedef {{ requestId?: string|null, remote?: string|null, root?: string|null, id?: string|null }} Page_gitviewBackupRestore */
@@ -962,6 +964,7 @@ export const HOST = Object.freeze({
  *   'github:rerunFailed': Page_githubRerunFailed,
  *   'github:runJobs': Page_githubRunJobs,
  *   'github:runs': Page_githubRuns,
+ *   'github:star': Page_githubStar,
  *   'github:status': Page_githubStatus,
  *   'gitview:act': Page_gitviewAct,
  *   'gitview:backupRestore': Page_gitviewBackupRestore,

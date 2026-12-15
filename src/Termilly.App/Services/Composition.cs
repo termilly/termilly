@@ -37,6 +37,7 @@ internal static class Composition
         .AddSingleton<LocalGit>()
         .AddSingleton<LocalGitRunner>()
         .AddSingleton<IGitHub, GitHub>()
+        .AddSingleton<IGitHubStar, GitHubStar>()
         .AddSingleton<GitStatus>()
         .AddSingleton<Worktrees>()
         .AddSingleton<WorktreeSetup>()

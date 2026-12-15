@@ -18,6 +18,7 @@ import { onUpdateStatus, updateStatus, checkForUpdatesAloud, placeUpdateNotice }
 import { APP_LOGO } from './applogo.js';
 import { APP_MENU, APP_COMMAND } from './appmenurules.js';
 import { showMenu } from './popups.js';
+import { giftStar } from './giftstar.js';
 import { send } from './host.js';
 import { PAGE } from './protocol.js';
 import { escapeHtml, badgeHtml, ICONS } from './ui.js';
@@ -41,6 +42,7 @@ const APP_BUTTON = `<button class="sb-item sb-app" data-sb="${APP_ITEM}" title="
 /** What a row of the menu does in the app. @type {Record<string, () => void>} */
 const APP_RUNS = {
   [APP_COMMAND.settings]: () => emit(EVENTS.openSettings),
+  [APP_COMMAND.star]: giftStar,
   [APP_COMMAND.update]: checkForUpdatesAloud,
 };
 
