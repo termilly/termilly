@@ -6,11 +6,14 @@ import assert from 'node:assert/strict';
 
 /** What git says the branch holds. */
 let work = {};
+/** How often git was asked. */
+let looks = 0;
 /** @type {(text: string) => void} */
 let toPage = () => {};
 /** The host: answers what the branch holds, and has no GitHub. @param {string} text */
 function host(text) {
   const { type, requestId } = JSON.parse(text);
+  if (type === 'worktree:work') looks++;
   if (requestId) queueMicrotask(() => toPage(JSON.stringify({ type: 'answer', requestId, ok: type === 'worktree:work', work, data: { available: false }, message: '' })));
 }
 // Just enough of a page for the modules to load: every element is a stand-in that takes any call.
@@ -245,5 +248,35 @@ test('tasks that end after the agent failed leave no card stuck waiting', async 
   mock.timers.tick(GOES_ON_MS);
   await settled();
   assert.match(doneHtml(tab), QUESTION);
+  close(tab);
+});
+
+test('git is asked once as the turn ends and once when the tasks are over, not for each task', async () => {
+  work = branch();
+  const { tab } = open('b6');
+  await hooksSay(tab, 'working');
+  await tasksRun(tab, 2);
+  looks = 0;
+  await hooksSay(tab, 'done');
+  await tasksRun(tab, 1);
+  await tasksRun(tab, 0);
+  assert.equal(looks, 1);
+  mock.timers.tick(GOES_ON_MS);
+  await settled();
+  assert.equal(looks, 2);
+  close(tab);
+});
+
+test('work that only shows up as the last task ends is asked about too', async () => {
+  work = branch({ commits: 0 });
+  const { tab } = open('b7');
+  await hooksSay(tab, 'working');
+  await tasksRun(tab, 1);
+  await hooksSay(tab, 'done');
+  await tasksRun(tab, 0);
+  work = branch();
+  mock.timers.tick(GOES_ON_MS);
+  await settled();
+  assert.equal(needsCount(), 1);
   close(tab);
 });

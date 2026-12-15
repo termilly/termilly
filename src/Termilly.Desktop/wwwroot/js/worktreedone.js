@@ -10,7 +10,7 @@ import { request, send } from './host.js';
 import { state, runningAgent, runningTasks, waitingForTasks, isRemote, on, emit, persist, EVENTS, GROUPS } from './store.js';
 import { updateSettings } from './preferences.js';
 import { isAgentWorking } from './agentline.js';
-import { isBusy, stopWaiting, waitToGoOn } from './worktreebusy.js';
+import { isBusy, isWaitingToGoOn, stopWaiting, waitToGoOn } from './worktreebusy.js';
 import { agentKind } from './agentkinds.js';
 import { escapeHtml, ICONS } from './ui.js';
 import { targetOf } from './dom.js';
@@ -49,12 +49,13 @@ import { rowOf } from './worktreeroutes.js';
  * next look while a request is open (its checks and review change on GitHub). progress: a merge under way, its steps
  * and the one it is at; the card shows them in place of its ways. ended: the turn that ended and wasn't asked about yet
  * (js/worktreeaskrules.js); turns: the terminal's turns so far as it ended, so a later one is the user's next prompt;
- * passed: that prompt came before git said what the turn left.
+ * passed: that prompt came before git said what the turn left. waitsSince: when the turn ended whose background tasks
+ * the card waits for.
  * @typedef {{ work: Work | null, pr: PullRequest | null, asked: boolean, again: boolean, acting: boolean, github: boolean,
  *   route: string | null, allFiles: boolean, filter: string, folded: Set<string>, into: string | null, kind: string | null, resting: boolean,
  *   unpushed: number, poll: ReturnType<typeof setTimeout> | null, progress: { steps: string[], at: number } | null,
  *   ended: import('./worktreeaskrules.js').TurnEnd | null, turns: number,
- *   passed: import('./worktreeaskrules.js').TurnEnd | null }} Known
+ *   passed: import('./worktreeaskrules.js').TurnEnd | null, waitsSince: number | null }} Known
  */
 
 /** @type {WeakMap<Tab, Known>} */
@@ -75,7 +76,7 @@ const REQUEST_REFRESH_MS = 60_000;
 const knownOf = tab => {
   let k = known.get(tab);
   if (!k) {
-    k = { work: null, pr: null, asked: false, again: false, acting: false, github: false, route: null, allFiles: false, filter: '', folded: new Set(), into: null, kind: null, resting: false, unpushed: 0, poll: null, progress: null, ended: null, turns: 0, passed: null };
+    k = { work: null, pr: null, asked: false, again: false, acting: false, github: false, route: null, allFiles: false, filter: '', folded: new Set(), into: null, kind: null, resting: false, unpushed: 0, poll: null, progress: null, ended: null, turns: 0, passed: null, waitsSince: null };
     known.set(tab, k);
   }
   return k;
@@ -196,7 +197,7 @@ function settleAsk(tab) {
     k.passed = null;
     persist();
   }
-  if (!wt || now === DONE.working || (tab.worker && isLive(tab.worker.state))) return;
+  if (!wt || isBusy(tab) || (tab.worker && isLive(tab.worker.state))) return;
   const before = wt.ask ?? null;
   const ask = askAfterLook(before, { state: now, work: k.work, ended: k.ended });
   if (k.work) k.ended = null;
@@ -242,7 +243,8 @@ on(EVENTS.agent, tab => {
     knownOf(t).resting = false;
     if (t.worktree?.ask?.open) changed(t);
     else redrawOf(t)();
-  } else lookAtWork(t);
+    // Once its tasks ended, the look after the wait does.
+  } else if (!isWaitingToGoOn(t)) lookAtWork(t);
 });
 
 // Its background tasks: while they run the card says how many, and asks once the last one ended and the agent didn't
@@ -250,8 +252,13 @@ on(EVENTS.agent, tab => {
 on(EVENTS.tasks, tab => {
   const t = /** @type {Tab} */ (tab);
   if (!has(t) || isAgentWorking(t)) return;
+  const k = knownOf(t);
   if (runningTasks(t)) {
     stopWaiting(t);
+    // Git is asked once per finish; another number of tasks only changes the card's words.
+    const finish = t.agent?.at ?? 0;
+    if (k.waitsSince === finish) return redrawOf(t)();
+    k.waitsSince = finish;
     lookAtWork(t);
   } else waitToGoOn(t, () => lookAtWork(t));
 });

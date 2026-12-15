@@ -12,8 +12,11 @@ export const GOES_ON_MS = 3 * SECOND_MS;
 /** The terminals whose tasks just ended. @type {WeakMap<Tab, ReturnType<typeof setTimeout>>} */
 const mayGoOn = new WeakMap();
 
+/** Whether a terminal's tasks just ended, and its agent may go on by itself. @param {Tab} tab */
+export const isWaitingToGoOn = tab => mayGoOn.has(tab);
+
 /** @param {Tab} tab */
-export const isBusy = tab => isAgentWorking(tab) || runningTasks(tab) > 0 || mayGoOn.has(tab);
+export const isBusy = tab => isAgentWorking(tab) || runningTasks(tab) > 0 || isWaitingToGoOn(tab);
 
 /** Its agent went on, or its tasks run again: the wait is over. @param {Tab} tab */
 export function stopWaiting(tab) {
