@@ -7,7 +7,7 @@ import { escapeHtml, ICONS } from './ui.js';
 import { thousands } from './util.js';
 import { CHEVRON_DOWN } from './popups.js';
 import { DONE, summary, stateWord, labelOf, DO } from './worktreedonerules.js';
-import { ROUTE, KIND_WORD, rowOf, buttonOf, foldFiles, filesByFolder } from './worktreeroutes.js';
+import { ROUTE, KIND_WORD, rowOf, buttonOf, closeButtonOf, foldFiles, filesByFolder } from './worktreeroutes.js';
 
 /** @typedef {import('./worktreedonerules.js').Work} Work */
 /** @typedef {import('./worktreeroutes.js').WorkFile} WorkFile */
@@ -29,7 +29,7 @@ export const CARD = Object.freeze({
 });
 
 /** The card's own buttons, beside the ways'. */
-export const CARD_DO = Object.freeze({ go: 'go', allFiles: 'all-files', fewerFiles: 'fewer-files' });
+export const CARD_DO = Object.freeze({ go: 'go', goClose: 'go-close', allFiles: 'all-files', fewerFiles: 'fewer-files' });
 /** The fields that open a menu. */
 export const PICK = Object.freeze({ into: 'into', kind: 'kind', reviewer: 'reviewer', fixer: 'fixer' });
 
@@ -119,8 +119,8 @@ function routeHtml(v, route) {
 }
 
 /**
- * The card's buttons: See the changes and Discard on the left, the picked way's on the right; asking the agent to
- * commit first when files aren't committed.
+ * The card's buttons: See the changes and Discard on the left, the picked way's on the right (a merge's two: Merge and
+ * close, and Merge, which keeps the terminal); asking the agent to commit first when files aren't committed.
  * @param {CardView} v
  */
 function buttonsHtml(v) {
@@ -129,8 +129,10 @@ function buttonsHtml(v) {
     `<button class="btn small${primary ? ' primary' : ''}" ${CARD.action}="${action}"${off}>${escapeHtml(text)}</button>`;
   const at = { state: v.state, base: v.into, agent: v.agent };
   const commit = v.state === DONE.uncommitted ? button(DO.commit, labelOf(DO.commit, at)) : '';
+  const close = v.routes.length ? closeButtonOf(v.route, at) : '';
+  const goClose = close ? button(CARD_DO.goClose, close) : '';
   const go = v.routes.length ? button(CARD_DO.go, buttonOf(v.route, at), true) : '';
-  return `<div class="cv-done-acts">${button(DO.see, labelOf(DO.see, at))}${button(DO.discard, 'Discard')}<span class="cv-done-gap"></span>${commit}${go}</div>`;
+  return `<div class="cv-done-acts">${button(DO.see, labelOf(DO.see, at))}${button(DO.discard, 'Discard')}<span class="cv-done-gap"></span>${commit}${goClose}${go}</div>`;
 }
 
 /**

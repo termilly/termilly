@@ -27,10 +27,13 @@
  */
 export const DONE = Object.freeze({ none: 'none', working: 'working', ready: 'ready', uncommitted: 'uncommitted', conflicts: 'conflicts', pr: 'pr', merged: 'merged', again: 'again' });
 
+/** A merge's second button, beside Merge (or Merge the new commits): it closes the terminal too. */
+export const MERGE_AND_CLOSE = 'Merge and close';
+
 /** What the card's buttons do. */
 export const DO = Object.freeze({
   pr: 'pr', merge: 'merge', see: 'see', discard: 'discard', commit: 'commit', update: 'update', undo: 'undo', cleanup: 'cleanup', openPr: 'open-pr',
-  keep: 'keep', mergeNew: 'merge-new', updateBranch: 'update-branch',
+  keep: 'keep', mergeNew: 'merge-new', mergeNewClose: 'merge-new-close', updateBranch: 'update-branch',
 });
 
 /**
@@ -62,7 +65,7 @@ export function actionsOf(state, work) {
     case DONE.uncommitted: return work.commits ? [DO.commit, DO.pr, DO.see] : [DO.commit, DO.see, DO.discard];
     case DONE.conflicts: return [DO.update, DO.pr, DO.see];
     case DONE.merged: return [DO.keep, DO.cleanup, DO.undo];
-    case DONE.again: return [DO.mergeNew, DO.keep, DO.see];
+    case DONE.again: return [DO.mergeNew, DO.mergeNewClose, DO.keep, DO.see];
     case DONE.pr: return [DO.openPr, DO.see, DO.cleanup];
     default: return [];
   }
@@ -131,6 +134,7 @@ export function labelOf(action, { state, base, agent, commits = 0 }) {
     case DO.openPr: return 'Open on GitHub';
     case DO.keep: return 'Keep working';
     case DO.mergeNew: return commits === 1 ? 'Merge the new commit' : `Merge the ${commits} new commits`;
+    case DO.mergeNewClose: return MERGE_AND_CLOSE;
     case DO.updateBranch: return 'Update the branch';
     default: return 'See the changes';
   }

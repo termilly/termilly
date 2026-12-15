@@ -24,26 +24,28 @@ const PLACE_NOTE = { moved: 'The branch was moved ahead; no folder was touched.'
 export const MERGE_STEP = Object.freeze({ merge: 0, close: 1, remove: 2 });
 
 /**
- * What a merge into `into` does, step by step: the merge, then what Settings › Agents › After a merge leaves.
+ * What a merge into `into` does, step by step: the merge, then what it leaves (`after`; Settings › Agents › After a
+ * merge when not given).
  * @param {string} into
+ * @param {string | null} [after]
  */
-export function mergeSteps(into) {
-  const after = state.settings.agents.afterMerge;
+export function mergeSteps(into, after = state.settings.agents.afterMerge) {
   const merging = `Merging into ${into}`;
   if (after === AFTER.keep) return [merging];
   return [merging, 'Closing this terminal', after === AFTER.removeBranch ? 'Removing the worktree and its branch' : 'Removing the worktree'];
 }
 
 /**
- * Merges the branch into `into` as `kind` says; the card then says so, with Undo. What a merge leaves is the setting's.
+ * Merges the branch into `into` as `kind` says; the card then says so, with Undo. What it leaves is `after`'s, or the
+ * setting's when not given.
  * shown: told each step (MERGE_STEP) as it starts, for the card.
  * @param {Tab} tab
  * @param {Worktree} wt
- * @param {{ into: string, kind: string }} how
+ * @param {{ into: string, kind: string, after?: string | null }} how
  * @param {Document} doc
  * @param {(step: number) => void} [shown]
  */
-export async function merge(tab, wt, { into, kind }, doc, shown) {
+export async function merge(tab, wt, { into, kind, after = state.settings.agents.afterMerge }, doc, shown) {
   shown?.(MERGE_STEP.merge);
   const merged = await request(PAGE.worktreeMerge, { repo: wt.repo, path: wt.path, branch: wt.branch, into, kind, message: tabTitle(tab) });
   if (!merged.ok) return void showToast({ text: merged.message }, doc);
@@ -52,7 +54,6 @@ export async function merge(tab, wt, { into, kind }, doc, shown) {
   wt.merged = { commit: merged.commit, base: merged.base, commits: merged.commits, before: merged.before, place: merged.place, head: merged.head, ...(tasks.length ? { tasks } : {}) };
   persist();
   emit(EVENTS.gitChanged);
-  const after = state.settings.agents.afterMerge;
   if (after !== AFTER.keep) {
     shown?.(MERGE_STEP.close);
     return void await removeMerged(wt, merged.base, after === AFTER.removeBranch, doc, () => shown?.(MERGE_STEP.remove));
