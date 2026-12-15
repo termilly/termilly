@@ -48,9 +48,11 @@ internal static partial class ToPage
 {
     /// <summary>The repository a folder is in (Root null when it's in none), with its snippets and tasks.</summary>
     /// <param name="Shared">The snippets: list of its .termilly.yml (the workspace layout a team shares).</param>
+    /// <param name="SnippetsRoot">The checkout its .termilly/snippets.yml is in, and saved to: for a worktree without one, the main checkout.</param>
+    /// <param name="TasksRoot">The checkout its .vscode/tasks.json is in, the same way.</param>
     internal sealed record RepoSnippetsFound(string? RequestId, string? Root, IReadOnlyList<RepoSnippet> Snippets,
         IReadOnlyList<RepoSnippet> Shared, IReadOnlyList<RepoTask> Tasks, IReadOnlyList<TaskInput> Inputs, bool OnlyMe,
-        IReadOnlyList<string> Warnings) : IHostMessage
+        IReadOnlyList<string> Warnings, string? SnippetsRoot = null, string? TasksRoot = null) : IHostMessage
     {
         public static string Type => "reposnippets:found";
     }

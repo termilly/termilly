@@ -7,7 +7,7 @@
 // what was typed as a new snippet.
 
 import { state, on, emit, runningAgent, EVENTS } from './store.js';
-import { kindFor, kindOf, isPrompt, SNIPPET_KIND } from './snippetkinds.js';
+import { kindFor, kindOf, isPrompt, leftOutNote, SNIPPET_KIND } from './snippetkinds.js';
 import { focusedTab } from './panes.js';
 import { openPopover, closePopover, placeAgain, SIDE } from './popups.js';
 import { hereDoc } from './windows.js';
@@ -15,7 +15,7 @@ import { escapeHtml, ICONS } from './ui.js';
 import { fuzzyMatch, highlightPositions } from './fuzzy.js';
 import { byId, find, field, targetOf } from './dom.js';
 import { globalSnippets, editSnippet, THIS_COMPUTER } from './snippets.js';
-import { SOURCE, REPO_FILE, LAYOUT_FILE, taskFiles, repoOfTab, folderOfTab, loadRepo } from './reposnippets.js';
+import { SOURCE, REPO_FILE, LAYOUT_FILE, taskFiles, repoOfTab, repoSnippets, folderOfTab, loadRepo } from './reposnippets.js';
 import { runAny, RUN_MODE } from './taskrun.js';
 import { cursorAfterKey, markRow } from './listcursor.js';
 
@@ -97,6 +97,14 @@ function groups() {
   return list;
 }
 
+/** The line under an agent's list that says its terminal's commands are left out (nothing when none are). */
+function leftOutHtml() {
+  if (pick.for) return '';
+  const tab = focusedTab();
+  const note = leftOutNote(kindFor(tab ? runningAgent(tab) : null), [...repoSnippets(repoOfTab(tab)), ...globalSnippets()]);
+  return note ? `<div class="sp-note">${note}</div>` : '';
+}
+
 /**
  * @param {string} text
  * @param {string} q
@@ -169,7 +177,7 @@ function render() {
     html += q ?`<div class="sp-empty">No snippet or task matches. <b>Enter</b> saves “${escapeHtml(q)}” as a new snippet.</div>`
       : '<div class="sp-empty">No snippets yet. Make one with New, or use “Save the last command as a snippet” in a terminal’s menu.</div>';
   }
-  listEl.innerHTML = html;
+  listEl.innerHTML = html + leftOutHtml();
   listEl.querySelector(`${ROW}.${SELECTED}`)?.scrollIntoView({ block: 'nearest' });
   placeAgain(pop);
 }

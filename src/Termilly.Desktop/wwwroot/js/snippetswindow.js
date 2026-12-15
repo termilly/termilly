@@ -24,7 +24,7 @@ import {
   placeholders, saveSnippet, newSnippetId, globalSnippets, repoHere, whereOf, readEditor,
   SNIPPET_SCOPE, SNIPPET_FIELD, IN_REPO, RUN_LABEL, PROMPT_LABEL, SEND_LABEL, VALUES_HINT,
 } from './snippets.js';
-import { LAYOUT_FILE, TASKS_FILE } from './reposnippets.js';
+import { LAYOUT_FILE, TASKS_FILE, repoByRoot } from './reposnippets.js';
 import { runAny } from './taskrun.js';
 import { toggleSnippetPick, SNIPPETS_BUTTON } from './snippetpick.js';
 import { byId, find, targetOf } from './dom.js';
@@ -450,7 +450,8 @@ function openFile() {
   const e = current();
   const root = /** @type {ListedSnippet | undefined} */ (e?.s)?.root;
   if (!e || !root) return;
-  send(PAGE.openPath, { path: `${root}/${fileOf(e)}` });
+  const file = fileOf(e);
+  send(PAGE.openPath, { path: `${file === TASKS_FILE ? repoByRoot(root)?.tasksRoot ?? root : root}/${file}` });
 }
 
 /**

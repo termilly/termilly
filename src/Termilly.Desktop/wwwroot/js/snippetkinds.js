@@ -33,6 +33,17 @@ export const fillsKnown = snippet => snippet?.fill ?? isPrompt(snippet);
 export const kindFor = agent => (agent ? SNIPPET_KIND.prompt : SNIPPET_KIND.command);
 
 /**
+ * What a list of prompts says about the commands it leaves out, so they don't look gone; null when it leaves none out.
+ * @param {string} kind the kind listed
+ * @param {{ kind?: string | null }[]} snippets every snippet there is
+ */
+export function leftOutNote(kind, snippets) {
+  const commands = kind === SNIPPET_KIND.prompt ? snippets.filter(s => !isPrompt(s)).length : 0;
+  if (!commands) return null;
+  return `${commands} ${commands === 1 ? 'command is' : 'commands are'} hidden: an agent’s terminal lists prompts only.`;
+}
+
+/**
  * The fields that say what a snippet is, as a repository's file and the settings keep them: null for a command, and
  * for a snippet that doesn't say whether to fill (as every snippet was), so files written before stay as they were.
  * @param {{ kind?: string | null, fill?: boolean | null }} snippet

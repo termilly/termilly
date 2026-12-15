@@ -51,7 +51,10 @@ internal static class RepoSnippets
         return null;
     }
 
-    /// <summary>The snippets and tasks of the repository <paramref name="folder"/> is in.</summary>
+    /// <summary>
+    /// The snippets and tasks of the repository <paramref name="folder"/> is in. A worktree without a snippets.yml or
+    /// tasks.json of its own gets its main checkout's: kept out of git, they never reach a new worktree.
+    /// </summary>
     public static ToPage.RepoSnippetsFound Read(string? requestId, string folder)
     {
         var root = RootOf(folder);
@@ -60,13 +63,21 @@ internal static class RepoSnippets
             return new(requestId, null, [], [], [], [], OnlyMe: false, []);
         }
         var warnings = new List<string>();
-        var snippets = Text(SnippetsPath(root), warnings) is { } own ? WorkspaceLayout.SnippetsOf(own, warnings) : [];
+        var snippetsRoot = CheckoutWith(root, SnippetsPath);
+        var snippets = Text(SnippetsPath(snippetsRoot), warnings) is { } own ? WorkspaceLayout.SnippetsOf(own, warnings) : [];
         // The layout file in the repository's folder only: what's read is the repository's, the same for every folder in it.
         var shared = Text(Path.Combine(root, WorkspaceLayout.FileName), warnings) is { } layout ? WorkspaceLayout.SnippetsOf(layout, warnings) : [];
-        var (tasks, inputs) = Text(TasksPath(root), warnings) is { } json ? VsCodeTasks.Parse(json, root, warnings) : ([], []);
+        // The main checkout's tasks too run in this one: their folder variables are filled with it.
+        var tasksRoot = CheckoutWith(root, TasksPath);
+        var (tasks, inputs) = Text(TasksPath(tasksRoot), warnings) is { } json ? VsCodeTasks.Parse(json, root, warnings) : ([], []);
         var (more, moreInputs) = WorkspaceTasks(root, warnings);
-        return new(requestId, root, snippets, shared, [.. tasks, .. more], [.. inputs, .. moreInputs], IsOnlyMe(root), warnings);
+        return new(requestId, root, snippets, shared, [.. tasks, .. more], [.. inputs, .. moreInputs], IsOnlyMe(root), warnings,
+            snippetsRoot, tasksRoot);
     }
+
+    /// <summary>The checkout one of the files is read from: the main one when only it has the file, else this one.</summary>
+    private static string CheckoutWith(string root, Func<string, string> pathIn) =>
+        !File.Exists(pathIn(root)) && TryMainRootOf(root) is { } main && File.Exists(pathIn(main)) ? main : root;
 
     /// <summary>The tasks of the workspace files in the repository's folder, file by file.</summary>
     private static (List<RepoTask> Tasks, List<TaskInput> Inputs) WorkspaceTasks(string root, List<string> warnings)
@@ -86,14 +97,16 @@ internal static class RepoSnippets
 
     /// <summary>
     /// Writes a repository's snippets to .termilly/snippets.yml (the folder hidden on Windows), and keeps the folder
-    /// in or out of git; with no snippets left the file goes, and the folder too when nothing else is in it.
+    /// in or out of git; with no snippets left the file goes, and the folder too when nothing else is in it. A worktree's
+    /// own file stays, empty, while the main checkout's would show instead. The root is the one they were read from
+    /// (SnippetsRoot), not looked for again: a file come or gone since would send one checkout's list over another's.
     /// </summary>
     public static void Write(string root, IReadOnlyList<RepoSnippet> snippets, bool onlyMe)
     {
         RequireRoot(root);
         var path = SnippetsPath(root);
         var folder = Path.GetDirectoryName(path)!;
-        if (snippets.Count == 0)
+        if (snippets.Count == 0 && !HidesMain(root, path))
         {
             File.Delete(path);
             if (Directory.Exists(folder) && !Directory.EnumerateFileSystemEntries(folder).Any())
@@ -108,6 +121,11 @@ internal static class RepoSnippets
         }
         SetOnlyMe(root, onlyMe);
     }
+
+    /// <summary>Whether a worktree's own snippets file is all that keeps its main checkout's from showing.</summary>
+    private static bool HidesMain(string root, string path) =>
+        File.Exists(path) && TryMainRootOf(root) is { } main && SnippetsPath(main) is var mains
+        && !ChangePaths.Comparer.Equals(mains, path) && File.Exists(mains);
 
     /// <summary>The file's text: name and command first, a description, enter only when it's false, a prompt's kind and fill when set.</summary>
     public static string ToYaml(IReadOnlyList<RepoSnippet> snippets)
@@ -183,6 +201,20 @@ internal static class RepoSnippets
         return common is not null && Path.GetFileName(Path.TrimEndingDirectorySeparator(common)) == GitName && Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(common)) is { } main && Directory.Exists(main)
             ? main
             : root;
+    }
+
+    /// <summary>The main checkout's folder (see MainRootOf); null when there's none or its git file can't be followed.</summary>
+    public static string? TryMainRootOf(string folder)
+    {
+        try
+        {
+            return MainRootOf(folder);
+        }
+        catch (Exception e) when (Storage.IsFileError(e) || e is ArgumentException)
+        {
+            // A .git file pointing at a path that isn't one, or one not ours to read: the folder is on its own.
+            return null;
+        }
     }
 
     private static string? WorktreeGitDir(string root, string gitFile)

@@ -120,6 +120,7 @@ button.sb-item:hover, button.sb-item.open { background: var(--hover); color: var
 .sp-acts button { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 4px; color: var(--muted); }
 .sp-acts button:hover { background: var(--hover); color: var(--text); }
 .sp-empty { margin: 4px 6px 6px; padding: 9px 11px; border: 1px dashed var(--border-strong); border-radius: 6px; color: var(--muted); font-size: 12px; }
+.sp-note { padding: 6px 8px; color: var(--muted); font-size: 12px; }
 .sp-empty code { font: 11px var(--term-font); }
 .sp-foot { display: flex; align-items: center; gap: 12px; padding: 5px 6px 5px 12px; border-top: 1px solid var(--border); color: var(--faint); font-size: 11px; }
 .sp-foot kbd { padding: 0 4px; border: 1px solid var(--border-strong); border-radius: 3px; color: var(--muted); font: 10px var(--term-font); }
