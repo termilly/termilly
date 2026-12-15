@@ -97,6 +97,8 @@ body:not([data-sidebar="open"]) .crumb { opacity: 1; transform: none; }
 .bar-dock .toolbar { flex: none; }
 .toolbar[data-side="left"], .toolbar[data-side="right"] { flex-direction: column; }
 :is(.toolbar[data-side="left"], .toolbar[data-side="right"]) + .toolbar::before { width: 18px; height: var(--hairline); margin: 8px 0 6px; }
+/* Slid away from the other group there's nothing to divide; it keeps its room, so the buttons don't jump in a drag. */
+.toolbar.apart::before { visibility: hidden; }
 /* With none of them right of the search box, the divider between them and the window's buttons has nothing to divide. */
 #titlebar .tb-right:not(:has(> .toolbar)) > .separator { display: none; }
 /* Left of the search box, the left column keeps their room and the search box moves right, as it moves left for them on
