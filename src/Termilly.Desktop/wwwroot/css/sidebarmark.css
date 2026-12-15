@@ -36,11 +36,11 @@
 :root[data-sidebar-mark="row"] .side-list .sub-row { --in: calc(58px + var(--pc)); }
 :root[data-sidebar-mark="row"] .side-list :is(.tab-row:is(.focused, :hover), .ws-row:is(.active, :hover), .sub-row:hover) { position: relative; overflow: visible; background: none; }
 :root[data-sidebar-mark="row"] .side-list :is(.tab-row:is(.focused, :hover), .ws-row:hover, .sub-row:hover, .ws-item:not(:has(.tab-row.focused)) > .ws-row.active)::after {
-  content: ""; position: absolute; inset: 0 calc(-1 * var(--scroll-width)) 0 calc(-1 * var(--in)); z-index: -1; background: var(--hover);
+  content: ""; position: absolute; inset: 0 calc(-1 * var(--side-right)) 0 calc(-1 * var(--in)); z-index: -1; background: var(--hover);
 }
 :root[data-sidebar-mark="row"] .side-list :is(.tab-row.focused, .ws-item:not(:has(.tab-row.focused)) > .ws-row.active)::after { box-shadow: inset 2px 0 0 var(--accent); }
 :root[data-workspace-mark="soft"][data-sidebar-mark="row"] .side-list .ws-item:has(.tab-row.focused) > .ws-row.active::after {
-  content: ""; position: absolute; inset: 0 calc(-1 * var(--scroll-width)) 0 calc(-1 * var(--in)); z-index: -1; background: color-mix(in srgb, var(--hover) 50%, transparent); box-shadow: inset 2px 0 0 color-mix(in srgb, var(--accent) 45%, transparent);
+  content: ""; position: absolute; inset: 0 calc(-1 * var(--side-right)) 0 calc(-1 * var(--in)); z-index: -1; background: color-mix(in srgb, var(--hover) 50%, transparent); box-shadow: inset 2px 0 0 color-mix(in srgb, var(--accent) 45%, transparent);
 }
 :root[data-workspace-mark="soft"][data-sidebar-mark="row"] .side-list .ws-item:has(.tab-row.focused) > .ws-row.active:hover::after { background: var(--hover); }
 /* The collapsed sidebar's popup has no edge to reach. */

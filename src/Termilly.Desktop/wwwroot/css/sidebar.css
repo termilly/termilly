@@ -11,6 +11,10 @@
 
 /* ---- Sidebar (open, or the icon rail) ---- */
 
+/* Rows end this near the sidebar's right edge: its scrollbar is drawn over them (js/overlayscroll.js). Each row keeps
+   --row-end after its last icon. On :root, as the rail's flyout shows the same rows. */
+:root { --side-right: 2px; --row-end: 3px; }
+
 #sidebar {
   --sidebar-width: 236px;
   position: relative;
@@ -66,7 +70,7 @@ body[data-sidebar="rail"] .side-rail { opacity: 1; pointer-events: auto; }
   justify-content: space-between;
   flex: none;
   height: 30px;
-  padding: 0 calc(var(--scroll-width) + 4px) 0 12px; /* the + over the rows' icons */
+  padding: 0 calc(var(--side-right) + var(--row-end) - 2px) 0 12px; /* the + over the rows' icons */
   border-bottom: 1px solid var(--border);
   background: var(--header);
   color: var(--muted);
@@ -86,9 +90,9 @@ body[data-sidebar="rail"] .side-rail { opacity: 1; pointer-events: auto; }
 .side-btn svg { width: 14px; height: 14px; stroke-width: 1; }
 
 .side-list { flex: 1; padding: 0 0 6px 6px; overflow: hidden auto; }
-/* As wide with a scrollbar as without (the sidebar less its borders, 6px at the left and the scrollbar's width at the
-   right): the scrollbar takes the room at the right, so the icons there stay in line with the header's +. */
-.side-list > :is(.ws-item, .mc-item, .mc-add) { width: calc(var(--sidebar-width) - 8px - var(--scroll-width)); }
+/* As wide with a scrollbar as without (the sidebar less its borders, 6px at the left and --side-right): the scrollbar
+   is drawn over the rows' right end, so the icons there stay in line with the header's +. */
+.side-list > :is(.ws-item, .mc-item, .mc-add) { width: calc(var(--sidebar-width) - 8px - var(--side-right)); }
 
 /*
  * Discovered's list (js/discoveredmenu.js): the find box and Add a computer stay put; Pinned and the rest scroll each on
@@ -130,7 +134,7 @@ body[data-sidebar="rail"] .side-rail { opacity: 1; pointer-events: auto; }
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 3px 6px 3px 4px; /* 24px with the 18px chevron, as a terminal's row */
+  padding: 3px var(--row-end) 3px 4px; /* 24px with the 18px chevron, as a terminal's row */
   border-radius: 8px;
   color: var(--text-name);
   font-size: var(--title-size);
@@ -139,13 +143,15 @@ body[data-sidebar="rail"] .side-rail { opacity: 1; pointer-events: auto; }
   transition: background 0.12s, color 0.12s;
 }
 .ws-row:hover { background: var(--hover); color: var(--text); }
-/* What stands at a row's right: the icons of workspaces and terminals are in one line, each in the middle of 17px. */
-.ws-end { display: flex; flex: none; align-items: center; gap: 4px; margin-left: auto; }
-:is(.ws-row, .tab-row) .activity.mini { margin: 0 4px; }
-/* Narrower than the others (4.5px) and drawn turned: its margins make up the same 17px, so the marks before it line up
+/* What stands at a row's right: the icons of workspaces and terminals are in one line, each in the middle of 11px. */
+.ws-end { display: flex; flex: none; align-items: center; gap: 3px; margin-left: auto; }
+/* Wider than the others (17px, so it is easy to hit): it reaches 3px past them on each side. */
+.ws-end > .ws-new { margin: 0 -3px; }
+:is(.ws-row, .tab-row) .activity.mini { margin: 0 1px; }
+/* Narrower than the others (4.5px) and drawn turned: its margins make up the same 11px, so the marks before it line up
    with those on rows with a spinner. */
-:is(.ws-row, .tab-row) .activity.done.mini { margin: 0 6px 0 6.5px; }
-:is(.ws-row, .tab-row) .attn { margin: 0 5px 0 6px; }
+:is(.ws-row, .tab-row) .activity.done.mini { margin: 0 3px 0 3.5px; }
+:is(.ws-row, .tab-row) .attn { margin: 0 2px 0 3px; }
 .ws-chev { display: grid; flex: none; place-items: center; width: 18px; height: 18px; border-radius: 5px; color: var(--faint); transition: transform 0.15s; }
 .ws-chev:hover { background: var(--hover); color: var(--text); }
 .ws-chev svg { width: 11px; height: 11px; stroke-width: 1.7; }
@@ -187,7 +193,7 @@ button:is(.mc-row, .mc-ws) { width: 100%; text-align: left; }
   align-items: center;
   gap: 7px;
   width: 100%;
-  padding: 3px 6px;
+  padding: 3px var(--row-end) 3px 6px;
   border-radius: 6px;
   color: var(--text-name);
   font-size: var(--title-size);
@@ -230,29 +236,30 @@ button:is(.mc-row, .mc-ws) { width: 100%; text-align: left; }
 /* On a terminal's row (not a team run's), one pixel further right: from the name, and into the room before the row's
    marks, so it moves that pixel when a long name is cut short too. */
 .tab-row:not(.run-row) > .allow-lock { margin: 0 -1px 0 5px; }
-/* With no activity mark on the row it stands in that mark's place: the mark takes 17px with its margins, the lock's
-   16px box one less, so it gets the one pixel (whole pixels keep it sharp). */
-.tab-row .chips > .allow-lock.at-end { margin: 0 1px 0 0; }
+/* With no activity mark on the row it stands in that mark's place: the mark takes 11px with its margins, the lock's
+   16px box 5px more, which it takes from both sides (whole pixels keep it sharp). */
+.tab-row .chips > .allow-lock.at-end { margin: 0 -2px 0 -3px; }
 /* A terminal in a worktree: the branch mark at its row's end (js/worktreeplace.js), green once its work is ready. The
    mark of what works in its background (js/backgroundmark.js) comes before it, and stands in its place on a row with
    no branch. */
 .wt-mark, .tasks-mark { flex: none; color: var(--faint); }
 .wt-mark { display: grid; }
 .wt-mark.ready { color: var(--ok, #7ee787); }
-.tasks-mark { display: flex; align-items: center; height: 18px; padding: 0 1px 0 2px; border-radius: 4px; cursor: pointer; }
+.tasks-mark { display: flex; align-items: center; height: 18px; padding: 0 2px 0 1px; border-radius: 4px; cursor: pointer; }
 .tasks-mark.running { color: var(--accent); }
 .tasks-mark.failed { color: var(--danger, #ff7b72); }
 .tasks-mark.needs { color: var(--attention); }
 .tasks-mark:hover { background: var(--hover); }
-.tasks-count { margin-left: 3px; font-size: var(--detail-size); font-weight: 500; font-variant-numeric: tabular-nums; }
-.tasks-chev { display: grid; color: var(--muted); transition: transform 0.15s; }
+.tasks-count { margin-left: 2px; font-size: var(--detail-size); font-weight: 500; font-variant-numeric: tabular-nums; }
+/* Shown only under the mouse and while the list is open, so the mark takes little room. */
+.tasks-chev { display: none; color: var(--muted); transition: transform 0.15s; }
+.tasks-mark:is(:hover, [aria-expanded="true"]) .tasks-chev { display: grid; }
 .tasks-mark[aria-expanded="true"] .tasks-chev { transform: rotate(90deg); }
-/* Before the spinner, so the spinner keeps the row's end; spaced as the row's own gap. */
-.tab-row .chips > :is(.wt-mark, .tasks-mark) { margin: 0 4px; }
-.tab-row .chips > :is(.wt-mark, .tasks-mark):first-child, .tab-row .chips > .tasks-mark + .wt-mark { margin-left: 0; }
-/* With no activity mark after it, it keeps that mark's room (its own 4px, the 3px gap, the mark's 17px), so the
+/* Before the spinner, so the spinner keeps the row's end; spaced by the chips' own gap. */
+.tab-row .chips > :is(.wt-mark, .tasks-mark) { margin: 0; }
+/* With no activity mark after it, it keeps that mark's room (the 3px gap and the mark's 11px), so the
    branch marks of all rows stay in one column. */
-.tab-row .chips > :is(.wt-mark, .tasks-mark):last-child { margin-right: 24px; }
+.tab-row .chips > :is(.wt-mark, .tasks-mark):last-child { margin-right: 14px; }
 /* On a workspace's row: its agents get a worktree each. As near its name as the To do count is. */
 .ws-row > .ws-wt { margin-left: -4px; }
 .ws-row > .ws-wt + .note-mark { margin-left: -2px; }
@@ -366,8 +373,8 @@ button:is(.mc-row, .mc-ws) { width: 100%; text-align: left; }
 .side-hidden { color: var(--faint); white-space: nowrap; }
 
 /* ---- Groups under the list (js/sidebargroups.js): a line, a heading that folds with its number, rows as a terminal's ---- */
-.side-list > .sg-group { width: calc(var(--sidebar-width) - 8px - var(--scroll-width)); margin-top: 8px; padding-top: 6px; border-top: 1px solid var(--border); }
-body[data-panels="joined"]:not([data-layout="minimal"]) .side-list > .sg-group { width: calc(var(--sidebar-width) - 6px - var(--scroll-width)); }
+.side-list > .sg-group { width: calc(var(--sidebar-width) - 8px - var(--side-right)); margin-top: 8px; padding-top: 6px; border-top: 1px solid var(--border); }
+body[data-panels="joined"]:not([data-layout="minimal"]) .side-list > .sg-group { width: calc(var(--sidebar-width) - 6px - var(--side-right)); }
 .sg-head { display: flex; gap: 6px; align-items: center; width: 100%; height: 24px; padding: 0 8px 0 4px; border-radius: 6px; color: var(--muted); font-size: var(--detail-size); text-align: left; }
 .sg-head:hover { background: var(--hover); color: var(--text); }
 .sg-head.open .ws-chev { transform: rotate(90deg); }
