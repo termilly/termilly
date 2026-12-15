@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-const { WORKS_IN, offered, worksIn, branchOf, numbered, MOST_TRIES, branchStart, atLimit, placedAtOpen, placeholder, freePlaceholder } = await import('../../src/Termilly.Desktop/wwwroot/js/worksinrules.js');
+const { WORKS_IN, offered, worksIn, branchOf, numbered, MOST_TRIES, branchStart, atLimit, placedAtOpen, placeholder, freePlaceholder, reopenedIn, REOPENED_IN } = await import('../../src/Termilly.Desktop/wwwroot/js/worksinrules.js');
 
 /** An agent that just started in a repository's folder on this computer. */
 const FRESH = { agent: 'claude', remote: false, team: false, worker: false, inWorktree: false, inRepo: true, prompted: false };
@@ -82,4 +82,22 @@ test('its branch has a placeholder name until the first prompt, the first one fr
   assert.equal(placeholder('alex/{task}', 3), 'alex/task-3');
   assert.equal(freePlaceholder(null, []), 1);
   assert.equal(freePlaceholder(null, ['agent/task-1', undefined, 'agent/task-2', 'agent/fix']), 3);
+});
+
+test('a reopened agent goes back to its worktree while that is still there, whatever the workspace says', () => {
+  for (const workspace of [WORKS_IN.worktree, WORKS_IN.folder, undefined]) {
+    assert.equal(reopenedIn({ workspace, hadWorktree: true, worktreeThere: true }), REOPENED_IN.itsWorktree, String(workspace));
+  }
+});
+
+test('else it goes where the workspace says new agents work', () => {
+  assert.equal(reopenedIn({ workspace: WORKS_IN.worktree, hadWorktree: true, worktreeThere: false }), REOPENED_IN.newWorktree);
+  assert.equal(reopenedIn({ workspace: WORKS_IN.worktree, hadWorktree: false, worktreeThere: false }), REOPENED_IN.newWorktree);
+  assert.equal(reopenedIn({ workspace: WORKS_IN.folder, hadWorktree: true, worktreeThere: false }), REOPENED_IN.workspaceFolder);
+  assert.equal(reopenedIn({ workspace: undefined, hadWorktree: true, worktreeThere: false }), REOPENED_IN.workspaceFolder);
+});
+
+test('one that worked in the folder, in a workspace of folders, resumes where it was', () => {
+  assert.equal(reopenedIn({ workspace: WORKS_IN.folder, hadWorktree: false, worktreeThere: false }), REOPENED_IN.whereItWas);
+  assert.equal(reopenedIn({ workspace: undefined, hadWorktree: false, worktreeThere: false }), REOPENED_IN.whereItWas);
 });

@@ -40,7 +40,7 @@ import { askClosedChats, closedChatOf, closedChatLineHtml, closedChatHtml, promp
  * @typedef {{ id: string, name: string, customName?: string | null, profile: string, tags?: string[] | null,
  *   note?: Note | null, wsId?: string | null, wsName?: string | null, cwd?: string | null, closedAt: number, closedBy?: string | null, noHistory?: boolean,
  *   lines?: string[] | null, earlier?: string | null, tasks?: TodoTask[], agentSession?: string, agentKind?: string,
- *   agentFolder?: string | null }} HistoryEntry
+ *   agentFolder?: string | null, worktree?: import('./worksinrules.js').SavedWorktree | null }} HistoryEntry
  */
 /**
  * A command a terminal ran (Host_historyCommands' entries), as commands.js sent it; host is the PC it ran on, when
@@ -1065,6 +1065,7 @@ export function reopen(entry) {
     tasks: entry.tasks,
     restore: entry.lines?.length ? { lines: entry.lines, closedAt: entry.closedAt } : undefined,
     setUp: agent ? t => resumeWhenReopened(t, agent) : undefined,
+    reopened: agent ? { agent: agent.kind, worktree: entry.worktree ?? null } : undefined,
   });
   // Its earlier output comes along.
   if (entry.earlier) send(PAGE.earlierMove, { from: entry.earlier, to: tab.id });

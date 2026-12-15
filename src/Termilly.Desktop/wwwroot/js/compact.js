@@ -911,6 +911,28 @@ async function typePrompt(tab, text) {
   doneWhenTaken(tab);
 }
 
+/**
+ * Types one of Termilly's own commands into the agent (the model picker's /model opus) and presses Enter once the
+ * agent has taken it in. The drawer stays shut meanwhile, as for a prompt from the box: words in the agent's input
+ * line it opens for are the user's, and opened for these it showed the terminal, or kept it with the keyboard.
+ * @param {Tab} tab
+ * @param {string} command
+ */
+export async function typeWithDrawerShut(tab, command) {
+  const c = compactOf(tab);
+  c.sendingNow = (c.sendingNow ?? 0) + 1;
+  let entered = false;
+  try {
+    send(PAGE.input, { id: tab.id, data: command });
+    await beforeEnter(tab);
+    send(PAGE.input, { id: tab.id, data: '\r' });
+    entered = true;
+  } finally {
+    if (entered) doneWhenTaken(tab);
+    else doneSending(tab);
+  }
+}
+
 /** How long after its Enter a prompt keeps the drawer shut, at most, waiting for the agent to take it. */
 const TAKEN_MAX_MS = 1000;
 

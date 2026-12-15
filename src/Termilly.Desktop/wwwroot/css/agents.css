@@ -13,11 +13,12 @@
 .agent-line.error { color: var(--danger, #ff7b72); }
 .agent-stop { display: none; flex: none; width: 16px; height: 16px; border-radius: 4px; background: color-mix(in srgb, var(--danger, #ff7b72) 18%, transparent); position: relative; }
 .agent-stop::after { content: ''; position: absolute; inset: 5px; border-radius: 1px; background: var(--danger, #ff7b72); }
-/* In place of the ring that says it works, in the same slot (the ring takes 17px with its margins, the button 16px and
-   one of margin), so the row's end and what comes before it stay still. */
+/* In place of the ring that says it works, in the same slot (11px with the ring's margins; the 16px button reaches out of
+   it on both sides), so the row's end and what comes before it stay still. */
 .tab-row:hover .agent-stop { display: inline-block; }
 .tab-row:hover:has(.agent-stop) .activity.spin { display: none; }
-.tab-row .chips > .agent-stop { margin-right: 1px; }
+/* 16px in the spinner's 11px: it takes the 5px from both sides. */
+.tab-row .chips > .agent-stop { margin: 0 -2px 0 -3px; }
 .agent-stop:hover { background: color-mix(in srgb, var(--danger, #ff7b72) 35%, transparent); }
 /* A quiet square like the other buttons, tinted red; solid red when pointed at (research/mockups/terminal-titlebar-stop A). */
 .pane-btn.agent-stop-btn { background: color-mix(in srgb, var(--danger) 14%, transparent); color: var(--danger-text); opacity: 1; }
@@ -27,7 +28,7 @@
 
 /* Subagents (js/subagents.js) and background tasks (js/taskrows.js) under their terminal. */
 .sub-rows { margin: 0 0 4px 22px; padding-left: 7px; }
-.sub-row { display: flex; align-items: center; gap: 6px; min-width: 0; height: 20px; padding: 0 6px 0 2px; border-radius: 5px; color: var(--muted); font-size: 11.5px; cursor: pointer; }
+.sub-row { display: flex; align-items: center; gap: 6px; min-width: 0; height: 20px; padding: 0 var(--row-end) 0 2px; border-radius: 5px; color: var(--muted); font-size: 11.5px; cursor: pointer; }
 .sub-row:hover { background: var(--hover); color: var(--text); }
 .sub-icon { display: grid; flex: none; place-items: center; width: 12px; font-size: 10px; }
 .sub-row.done .sub-icon { color: var(--ok, #7ee787); }

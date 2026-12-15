@@ -4,14 +4,12 @@
 // into the terminal (/model opus, /effort high, /model gpt-6.1-sol --reasoning=high), as the user would. Only between
 // turns: typed while the agent works, it would land in its prompt instead.
 
-import { PAGE } from './protocol.js';
-import { send } from './host.js';
 import { emit, EVENTS, runningAgent } from './store.js';
 import { showMenu, SIDE, CHEVRON } from './popups.js';
 import { usageOf } from './claudeusage.js';
 import { freshCodexModels, codexStartModel, codexModels, codexStartEffort } from './codexmodels.js';
 import { freshCopilotModels } from './copilotmodels.js';
-import { beforeEnter } from './api.js';
+import { typeWithDrawerShut } from './compact.js';
 import { isAgentWorking } from './agentline.js';
 import { agentKind } from './agentkinds.js';
 import { AGENT_KIND } from './constants.js';
@@ -131,17 +129,6 @@ const EFFORT_OF = Object.freeze({ [AGENT_KIND.claude]: tab => shownEffort(tab), 
 const waitingCommands = new Map();
 
 /**
- * Types an agent's command into the terminal, then Enter once the agent has taken it in.
- * @param {Tab} tab
- * @param {string} command
- */
-async function typeCommand(tab, command) {
-  send(PAGE.input, { id: tab.id, data: command });
-  await beforeEnter(tab);
-  send(PAGE.input, { id: tab.id, data: '\r' });
-}
-
-/**
  * Switches the model: its command, and the pick kept for the status bar meanwhile.
  * @param {Tab} tab
  * @param {string} model
@@ -182,7 +169,7 @@ async function typeInTurn(tab, command) {
   }
   waitingCommands.set(tab.id, []);
   try {
-    for (let next = /** @type {string | undefined} */ (command); next; next = waitingCommands.get(tab.id)?.shift()) await typeCommand(tab, next);
+    for (let next = /** @type {string | undefined} */ (command); next; next = waitingCommands.get(tab.id)?.shift()) await typeWithDrawerShut(tab, next);
   } finally {
     waitingCommands.delete(tab.id);
   }
