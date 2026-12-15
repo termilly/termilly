@@ -91,6 +91,8 @@
 .inbox-group-fold .title-icon { margin: 0; color: var(--muted); }
 /* Its smaller text centres high beside the name; 1px down sits it on the name's line. */
 .inbox-group-count { position: relative; top: 1px; color: var(--faint); font-size: var(--detail-size); font-weight: 400; font-variant-numeric: tabular-nums; }
+/* Done's count sits 1px higher than the other groups'. */
+.inbox-group.done .inbox-group-count { top: 0; }
 .inbox-group-clear { flex: none; height: 22px; padding: 0 8px; border-radius: 6px; color: var(--muted); font-size: var(--detail-size); }
 .inbox-group-clear:hover, .inbox-group-clear:focus-visible { background: var(--hover); color: var(--text); outline: none; }
 /* Normal, the center closed (js/inboxalert.js): the pane's flash (panes.css) kept within the button, a thin ring and a
