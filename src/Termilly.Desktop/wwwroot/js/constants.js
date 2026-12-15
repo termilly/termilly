@@ -1040,6 +1040,13 @@ export const SETTING_VALUES = Object.freeze({
     default: 'dot',
     all: Object.freeze(['dot', 'blink', 'orbit']),
   }),
+  guideKind: Object.freeze({
+    every: 'every',
+    worktree: 'worktree',
+    worker: 'worker',
+    reviewer: 'reviewer',
+    all: Object.freeze(['every', 'worktree', 'worker', 'reviewer']),
+  }),
   agentWorkIn: Object.freeze({
     folder: 'folder',
     worktree: 'worktree',

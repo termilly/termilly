@@ -18,6 +18,8 @@ import { tellStarter, typeWaiting } from './workerwake.js';
 import { PROFILE_ICON } from './constants.js';
 import { lookAtWork } from './worktreedone.js';
 import { reviewBranch } from './workerreview.js';
+import { agentGuides } from './guides.js';
+import { GUIDE } from './guiderules.js';
 import { WORKER_ENV, WORKER_METHOD, WORKER_STATE, WHERE, BRANCH_FROM, JOB_LENGTH, isLive, refusal, reviewerFor, workerPrompt, branchFor, afterAgent, quitInReview, reportLine, askLine, stoppedLine } from './workerrules.js';
 
 /** The longest report typed to a starter; the rest is in the worker's terminal. */
@@ -108,7 +110,8 @@ async function start({ agent, name, prompt, where, review, branch_from: branchFr
   const reviewer = [reviewerFor({ asked: ask.review, workspace: wsById(parent.wsId)?.reviewWorkers, where: ask.where })].find(r => r && ask.installed.includes(r)) ?? null;
   const origin = originOf(parent, ask.branchFrom);
   const { cwd, worktree } = await placeFor(origin, ask.where, ask.job);
-  const started = { agent: ask.agent, model: '', readOnly: false, prompt: workerPrompt(ask.prompt, !!reviewer), resume: null };
+  const guides = await agentGuides([GUIDE.every, GUIDE.worker], cwd, worktree && { ...worktree, base: origin.base });
+  const started = { agent: ask.agent, model: '', readOnly: false, prompt: workerPrompt(ask.prompt, { reviewed: !!reviewer, guides }), resume: null };
   const words = agentWords(started);
   const inUse = focusedTab();
   const tab = /** @type {Tab & { worker: WorkerInfo }} */ (newTab({

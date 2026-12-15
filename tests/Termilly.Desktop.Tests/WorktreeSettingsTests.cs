@@ -72,4 +72,21 @@ public class WorktreeSettingsTests
         }.Normalize();
         Assert.Equal(new Dictionary<string, AgentPick> { ["/r/a"] = new("codex", "gpt-5.5", "high"), ["/r/c"] = new("claude", "", "") }, settings.FinishReviewer);
     }
+
+    [Fact]
+    public void Guides_keep_only_known_kinds_with_their_text_and_the_default_they_were_made_from()
+    {
+        var settings = new AgentSettings
+        {
+            Guides = new Dictionary<string, GuideEdit>
+            {
+                [SettingValues.GuideKind.Worktree] = new("Commit when you finish.", 1),
+                ["unknown"] = new("x", 1),
+                [SettingValues.GuideKind.Worker] = new(new string('a', GuideEdit.MaxText + 1), 1),
+                [SettingValues.GuideKind.Reviewer] = null!,
+            },
+        }.Normalize();
+        Assert.Equal(new Dictionary<string, GuideEdit> { [SettingValues.GuideKind.Worktree] = new("Commit when you finish.", 1) }, settings.Guides);
+        Assert.Empty(new AgentSettings().Normalize().Guides!);
+    }
 }

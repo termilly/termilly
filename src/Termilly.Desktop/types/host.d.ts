@@ -115,6 +115,7 @@ interface InterfaceSettings {
   logoColors: string;
   /** Space and rounded corners between the sidebar, terminals and docked panels (Normal layout); off, they meet on a line. */
   panelGaps: boolean;
+  /** With gaps off, outline the focused pane on all four sides. */
   fullPaneOutline: boolean;
   /** The bar along the window's bottom: the version, the plan's limits, the branch (js/windowbar.js). The terminals' bars have their own switch. */
   windowStatusBar: boolean;
@@ -327,6 +328,8 @@ interface AgentSettings {
   finishReviewer: Record<string, AgentPick> | null;
   /** Pull requests opened from the done card start as drafts. */
   draftPullRequests: boolean;
+  /** The agent guides the user edited, by kind (SettingValues.GuideKind); the rest are our defaults. */
+  guides: Record<string, GuideEdit> | null;
   /** The permission dialog shows a command as written, or as steps (js/compactpreview.js). */
   askView: string;
   /** The view agents in new terminals open in (js/agentview.js). */
@@ -506,6 +509,12 @@ interface ActionSetting {
   shortcut: string | null;
   menu: boolean;
   enabled: boolean;
+}
+
+/** The user's own text for one of the agent guides (SettingValues.GuideKind), and the version of our default it was made from: when our default changes later, Settings says so and keeps the user's (js/guiderules.js). */
+interface GuideEdit {
+  text: string;
+  version: number;
 }
 
 /** An agent picked to start on something later (the done card's reviewer, js/worktreereviewrules.js): its kind (ProfileIcons' agents), its model and its effort, each empty for the agent's own. */

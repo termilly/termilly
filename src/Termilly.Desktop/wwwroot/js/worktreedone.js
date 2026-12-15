@@ -29,6 +29,7 @@ import { setAside } from './worktreeaside.js';
 import { typeToAgent } from './agenttyping.js';
 import { isLive, routeLine } from './workerrules.js';
 import { tellStarter } from './workerwake.js';
+import { readGuides } from './guides.js';
 import { rowOf } from './worktreeroutes.js';
 
 /** @typedef {import('./worktreedonerules.js').Work} Work */
@@ -361,8 +362,19 @@ async function go(tab, wt, doc) {
   else if (route === ROUTE.keep) k.resting = true;
   else if (route === ROUTE.pullRequest || route === ROUTE.push) await startRequest(tab, wt, doc, route === ROUTE.push);
   else if (route === ROUTE.aside) setAside(tab, k.work);
-  else if (route === ROUTE.review && k.work) startReview(tab, wt, k.into ?? k.work.base, () => redrawOf(tab)());
+  else if (route === ROUTE.review && k.work) await review(tab, wt, k.into ?? k.work.base);
   if (tab.worker) tellRoute(tab, route === ROUTE.merge ? `${rowOf(route, '').title} ${k.into ?? k.work?.base ?? ''}`.trim() : rowOf(route, '').title);
+}
+
+/**
+ * Review first: the reviewer starts with the worktree's guides as they are now.
+ * @param {Tab} tab
+ * @param {NonNullable<Tab['worktree']>} wt
+ * @param {string} base
+ */
+async function review(tab, wt, base) {
+  await readGuides(wt.path);
+  startReview(tab, wt, base, () => redrawOf(tab)());
 }
 
 /**

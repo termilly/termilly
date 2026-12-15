@@ -6,6 +6,7 @@
 import { agentKind } from './agentkinds.js';
 import { effortLabel } from './agentmodels.js';
 import { VERDICT_ASK } from './todoplan.js';
+import { GUIDE, DEFAULTS } from './guiderules.js';
 
 /**
  * An agent picked to review or fix: its kind (AGENT_KIND), its model and effort, each empty for the agent's own.
@@ -66,18 +67,22 @@ export function notesLine(name, { agrees, count }) {
 /** Typed on one line, without double quotes (PowerShell 5.1 breaks an argument at one). @param {string} text */
 const oneLine = text => text.replace(/\s*\r?\n\s*/g, ' ').replaceAll('"', "'").trim();
 
+/** What a reviewer is told whatever its guide says: Termilly reads its verdict and its report (locked in Settings › Agents › Guides). */
+export const REVIEW_RULES = `Do not change, create or delete any file, and do not wait for answers.${VERDICT_ASK} When you are finished, call the termilly tool report_back with your whole reply, the verdict line last.`;
+
 /**
- * What the reviewer is asked: the branch's work since its base, read and not changed, ending with its verdict.
- * @param {{ branch: string, base: string, by: string, summary: string }} at by: the agent that did the work, by name
+ * What the reviewer is asked: the branch's work since its base, read and not changed, as its guides say (Settings ›
+ * Agents › Guides), ending with its verdict.
+ * @param {{ branch: string, base: string, by: string, summary: string, guides?: readonly string[] }} at by: the agent
+ *   that did the work, by name
  */
-export function branchReviewPrompt({ branch, base, by, summary }) {
+export function branchReviewPrompt({ branch, base, by, summary, guides = [DEFAULTS[GUIDE.reviewer].text] }) {
   const said = oneLine(summary.slice(0, MOST_SUMMARY));
+  const guided = oneLine(guides.filter(g => g.trim()).join(' '));
   return `Review the work another agent (${by}) did on the branch ${branch} in this folder: git diff ${base}...HEAD and git log ${base}..HEAD show it, git status what isn't committed.`
     + (said ? ` ${by} says: ${said}` : '')
-    + ' Read the files it touched. Check that it is done and done right: bugs, things left out, things broken.'
-    + ' Do not change, create or delete any file, and do not wait for answers. Reply with your findings as a numbered list, most important first, each with its file; leave out matters of taste.'
-    + VERDICT_ASK
-    + ' When you are finished, call the termilly tool report_back with your whole reply, the verdict line last.';
+    + (guided ? ` ${guided}` : '')
+    + ` ${REVIEW_RULES}`;
 }
 
 /**

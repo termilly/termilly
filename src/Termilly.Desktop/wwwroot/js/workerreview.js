@@ -10,6 +10,7 @@ import { typeToAgent } from './agenttyping.js';
 import { startReview, dropReview } from './worktreereview.js';
 import { notesLine, fixNotesPrompt } from './worktreereviewrules.js';
 import { baseOf } from './worktreedone.js';
+import { readGuides } from './guides.js';
 import { WORKER_STATE, REVIEW_NEXT, afterReview, fixRound } from './workerrules.js';
 
 /** @typedef {Tab & { worker: WorkerInfo }} Worker */
@@ -35,7 +36,8 @@ export function reviewBranch(tab, then) {
   if (!wt || !reviewer) return void then.passOn('');
   tab.worker = { ...tab.worker, state: WORKER_STATE.reviewing };
   // Against the branch it came from, as the card holds it: with no base named, the one its repository has checked out.
-  void baseOf(tab).then(base => {
+  // Its reviewer gets the worktree's guides as they are now (Settings › Agents › Guides).
+  void Promise.all([baseOf(tab), readGuides(wt.path)]).then(([base]) => {
     // Closed meanwhile, its report went on (js/workers.js ended).
     if (!state.tabs.has(tab.id) || tab.worker.state !== WORKER_STATE.reviewing) return;
     // Nothing to read it against: the report goes on unreviewed rather than with a review of nothing.

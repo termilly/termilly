@@ -560,6 +560,8 @@ internal sealed record AgentSettings
     public IReadOnlyDictionary<string, AgentPick>? FinishReviewer { get; init; }
     /// <summary>Pull requests opened from the done card start as drafts.</summary>
     public bool DraftPullRequests { get; init; }
+    /// <summary>The agent guides the user edited, by kind (SettingValues.GuideKind); the rest are our defaults.</summary>
+    public IReadOnlyDictionary<string, GuideEdit>? Guides { get; init; }
     /// <summary>The permission dialog shows a command as written, or as steps (js/compactpreview.js).</summary>
     public string AskView { get; init; } = SettingValues.AskView.Default;
 
@@ -615,6 +617,10 @@ internal sealed record AgentSettings
         FinishLast = (FinishLast ?? new Dictionary<string, string>())
             .Where(c => c.Key.Length is > 0 and <= MaxSetupText && SettingValues.FinishRoute.All.Contains(c.Value))
             .Take(MaxSetupCommands).ToDictionary(c => c.Key, c => c.Value),
+        Guides = (Guides ?? new Dictionary<string, GuideEdit>())
+            .Select(g => (g.Key, Edit: g.Value?.Normalize()))
+            .Where(g => SettingValues.GuideKind.All.Contains(g.Key) && g.Edit is not null)
+            .ToDictionary(g => g.Key, g => g.Edit!),
         FinishReviewer = (FinishReviewer ?? new Dictionary<string, AgentPick>())
             .Select(c => (c.Key, Pick: c.Value?.Normalize()))
             .Where(c => c.Key.Length is > 0 and <= MaxSetupText && c.Pick is not null)

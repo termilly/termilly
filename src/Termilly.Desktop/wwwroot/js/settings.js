@@ -472,6 +472,9 @@ nav.addEventListener('click', e => {
 body.addEventListener('click', e => {
   const head = /** @type {HTMLElement | null} */ (targetOf(e).closest('.set-result-head'));
   if (head) return showSection(/** @type {string} */ (head.dataset.section));
+  // A section's link to another (Agents › Guides' Open Teams).
+  const link = /** @type {HTMLElement | null} */ (targetOf(e).closest('[data-show-section]'));
+  if (link) return showSection(/** @type {string} */ (link.dataset.showSection));
   if (sections.some(s => s.click?.(e))) return;
   const action = /** @type {HTMLElement | null} */ (targetOf(e).closest('[data-action]'));
   if (action) return actions[/** @type {string} */ (action.dataset.action)]?.(action);

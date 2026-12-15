@@ -158,6 +158,8 @@ export const PAGE = Object.freeze({
   repoClone: 'repo:clone',
   repoCloneStop: 'repo:cloneStop',
   repoFolder: 'repo:folder',
+  repoguidesGet: 'repoguides:get',
+  repoguidesSave: 'repoguides:save',
   reposnippetsGet: 'reposnippets:get',
   reposnippetsSave: 'reposnippets:save',
   resize: 'resize',
@@ -359,6 +361,8 @@ export const HOST = Object.freeze({
   remoteRemove: 'remote:remove',
   replay: 'replay',
   repoReply: 'repo:reply',
+  repoguidesFound: 'repoguides:found',
+  repoguidesSaved: 'repoguides:saved',
   reposnippetsChanged: 'reposnippets:changed',
   reposnippetsFound: 'reposnippets:found',
   reposnippetsSaved: 'reposnippets:saved',
@@ -598,6 +602,8 @@ export const HOST = Object.freeze({
 /** @typedef {{ requestId?: string|null, url?: string|null, into?: string|null }} Page_repoClone */
 /** @typedef {{ into?: string|null }} Page_repoCloneStop */
 /** @typedef {{ requestId?: string|null, folder?: string|null }} Page_repoFolder */
+/** @typedef {{ requestId?: string|null, folder?: string|null }} Page_repoguidesGet */
+/** @typedef {{ requestId?: string|null, root?: string|null, kind?: string|null, text?: string|null }} Page_repoguidesSave */
 /** @typedef {{ requestId?: string|null, folder?: string|null }} Page_reposnippetsGet */
 /** @typedef {{ requestId?: string|null, root?: string|null, snippets?: Array<RepoSnippet>|null, onlyMe?: boolean }} Page_reposnippetsSave */
 /** @typedef {{ id?: string, cols?: number, rows?: number }} Page_resize */
@@ -813,6 +819,8 @@ export const HOST = Object.freeze({
 /** @typedef {{ requestId: string|null, path: string, ok: boolean }} Host_repoReply_2 */
 /** @typedef {{ requestId: string|null, message: string, stopped?: boolean, ok: boolean }} Host_repoReply_3 */
 /** @typedef {Host_repoReply_0|Host_repoReply_1|Host_repoReply_2|Host_repoReply_3} Host_repoReply */
+/** @typedef {{ requestId: string|null, root: string|null, guides: Object<string, string> }} Host_repoguidesFound */
+/** @typedef {{ requestId: string|null, error: string|null }} Host_repoguidesSaved */
 /** @typedef {{ root: string }} Host_reposnippetsChanged */
 /** @typedef {{ requestId: string|null, root: string|null, snippets: Array<RepoSnippet>, shared: Array<RepoSnippet>, tasks: Array<RepoTask>, inputs: Array<TaskInput>, onlyMe: boolean, warnings: Array<string> }} Host_reposnippetsFound */
 /** @typedef {{ requestId: string|null, error: string|null }} Host_reposnippetsSaved */
@@ -1041,6 +1049,8 @@ export const HOST = Object.freeze({
  *   'repo:clone': Page_repoClone,
  *   'repo:cloneStop': Page_repoCloneStop,
  *   'repo:folder': Page_repoFolder,
+ *   'repoguides:get': Page_repoguidesGet,
+ *   'repoguides:save': Page_repoguidesSave,
  *   'reposnippets:get': Page_reposnippetsGet,
  *   'reposnippets:save': Page_reposnippetsSave,
  *   'resize': Page_resize,
@@ -1242,6 +1252,8 @@ export const HOST = Object.freeze({
  *   'remote:remove': Host_remoteRemove,
  *   'replay': Host_replay,
  *   'repo:reply': Host_repoReply,
+ *   'repoguides:found': Host_repoguidesFound,
+ *   'repoguides:saved': Host_repoguidesSaved,
  *   'reposnippets:changed': Host_reposnippetsChanged,
  *   'reposnippets:found': Host_reposnippetsFound,
  *   'reposnippets:saved': Host_reposnippetsSaved,

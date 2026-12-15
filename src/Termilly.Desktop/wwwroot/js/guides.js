@@ -1,0 +1,92 @@
+// @ts-check
+// Agent guides in use (rules: js/guiderules.js): the user's from Settings, a repository's own from its
+// .termilly/guides (RepoGuides.cs), read again each time an agent is about to start, so a pull or an editor's change
+// counts from the next agent. Callers read a folder's guides first (readGuides), then take each kind's text.
+
+import { PAGE } from './protocol.js';
+import { request } from './host.js';
+import { state } from './store.js';
+import { GUIDE, guideText, worktreeLine } from './guiderules.js';
+
+/** A repository's guides, by its folder. @type {Map<string, Record<string, string>>} */
+const byRoot = new Map();
+/** The repository a folder is in (null: none), as last read. @type {Map<string, string | null>} */
+const rootOf = new Map();
+
+/**
+ * Reads the guides of the repository a folder is in; its repository's folder, or null when it's in none.
+ * @param {string | null | undefined} folder
+ * @returns {Promise<string | null>}
+ */
+export async function readGuides(folder) {
+  if (!folder) return null;
+  const found = await request(PAGE.repoguidesGet, { folder });
+  rootOf.set(folder, found.root);
+  if (found.root) byRoot.set(found.root, found.guides);
+  return found.root;
+}
+
+/**
+ * A repository's own guide of a kind, as last read; null when it has none.
+ * @param {string | null} root
+ * @param {string} kind
+ */
+export const repoGuide = (root, kind) => (root && byRoot.get(root)?.[kind]) || null;
+
+/**
+ * The text an agent in a folder gets for a kind of guide: the repository's own, else the user's, else ours. Read the
+ * folder's guides first (readGuides).
+ * @param {string} kind
+ * @param {string | null | undefined} folder
+ */
+export const guideNow = (kind, folder) => guideText({ kind, edit: state.settings.agents.guides?.[kind] ?? null, repo: repoGuide(folder ? rootOf.get(folder) ?? null : null, kind) });
+
+/**
+ * The texts for some kinds of guide, for an agent in a folder, read afresh.
+ * @param {string | null | undefined} folder
+ * @param {readonly string[]} kinds
+ */
+export async function guidesFor(folder, kinds) {
+  await readGuides(folder);
+  return kinds.map(kind => guideNow(kind, folder));
+}
+
+/**
+ * An agent's guides, read afresh: the kinds asked for, and in a worktree that one's and where it is (its folder, its
+ * branch, and the branch it was made from).
+ * @param {readonly string[]} kinds
+ * @param {string | null | undefined} folder
+ * @param {{ path: string, branch: string, base?: string | null } | null | undefined} wt
+ * @returns {Promise<string[]>}
+ */
+export async function agentGuides(kinds, folder, wt) {
+  const texts = await guidesFor(folder, wt ? [...kinds, GUIDE.worktree] : kinds);
+  return wt ? [...texts, worktreeLine({ folder: wt.path, branch: wt.branch, base: wt.base ?? null })] : texts;
+}
+
+/**
+ * What goes after an agent's first prompt in its own terminal: every agent's guide, and in a worktree that one's.
+ * @param {Tab} tab
+ */
+export const firstGuides = tab => agentGuides([GUIDE.every], tab.worktree?.path ?? tab.cwd ?? tab.startCwd ?? null, tab.worktree);
+
+/**
+ * A repository's guide as it's being typed, before its file is written.
+ * @param {string} root
+ * @param {string} kind
+ * @param {string} text
+ */
+export const keepRepoGuide = (root, kind, text) => void byRoot.set(root, { ...byRoot.get(root), [kind]: text });
+
+/**
+ * Writes one of a repository's guides (no text: its file goes); the error's message when it couldn't be written.
+ * @param {string} root
+ * @param {string} kind
+ * @param {string} text
+ * @returns {Promise<string | null>}
+ */
+export async function saveRepoGuide(root, kind, text) {
+  keepRepoGuide(root, kind, text);
+  const saved = await request(PAGE.repoguidesSave, { root, kind, text });
+  return saved.error;
+}

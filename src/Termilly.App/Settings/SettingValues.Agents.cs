@@ -54,6 +54,23 @@ internal static partial class SettingValues
         public static readonly IReadOnlyList<string> All = [Dot, Blink, Orbit];
     }
 
+    /// <summary>
+    /// The agent guides (js/guiderules.js): what Termilly tells the agents it starts, as text the user can edit, for this
+    /// computer (AgentSettings.Guides) or one repository (RepoGuides, .termilly/guides/&lt;kind&gt;.md).
+    /// </summary>
+    public static class GuideKind
+    {
+        /// <summary>Every agent Termilly starts, before the others.</summary>
+        public const string Every = "every";
+        /// <summary>An agent on a branch of its own.</summary>
+        public const string Worktree = "worktree";
+        /// <summary>An agent another agent started on part of its job (start_worker).</summary>
+        public const string Worker = "worker";
+        /// <summary>An agent reviewing a worktree's branch: Review first, and a worker's branch before its report.</summary>
+        public const string Reviewer = "reviewer";
+        public static readonly IReadOnlyList<string> All = [Every, Worktree, Worker, Reviewer];
+    }
+
     /// <summary>Where a new agent works: in the folder its terminal opened in, or in a git worktree of its own, made at its first prompt (js/worksin.js).</summary>
     public static class AgentWorkIn
     {

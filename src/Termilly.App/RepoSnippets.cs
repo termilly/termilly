@@ -90,10 +90,7 @@ internal static class RepoSnippets
     /// </summary>
     public static void Write(string root, IReadOnlyList<RepoSnippet> snippets, bool onlyMe)
     {
-        if (RootOf(root) is not { } found || !ChangePaths.Comparer.Equals(found, Path.TrimEndingDirectorySeparator(Path.GetFullPath(root))))
-        {
-            throw new IOException("That folder isn't a git repository.");
-        }
+        RequireRoot(root);
         var path = SnippetsPath(root);
         var folder = Path.GetDirectoryName(path)!;
         if (snippets.Count == 0)
@@ -171,6 +168,23 @@ internal static class RepoSnippets
         return dir is null ? null : Path.Combine(dir, "info", "exclude");
     }
 
+    /// <summary>
+    /// The main checkout of the repository a folder is in: for a worktree, the folder of the repository it was made
+    /// from (its git folder's parent); else the folder's own repository. Null when it's in none.
+    /// </summary>
+    public static string? MainRootOf(string folder)
+    {
+        if (RootOf(folder) is not { } root)
+        {
+            return null;
+        }
+        var git = Path.Combine(root, GitName);
+        var common = File.Exists(git) ? WorktreeGitDir(root, git) : null;
+        return common is not null && Path.GetFileName(Path.TrimEndingDirectorySeparator(common)) == GitName && Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(common)) is { } main && Directory.Exists(main)
+            ? main
+            : root;
+    }
+
     private static string? WorktreeGitDir(string root, string gitFile)
     {
         var line = ReadLines(gitFile).FirstOrDefault(l => l.StartsWith(GitDirPrefix, StringComparison.Ordinal));
@@ -185,8 +199,17 @@ internal static class RepoSnippets
 
     private static IEnumerable<string> ReadLines(string file) => File.ReadAllText(file).Split('\n').Select(l => l.TrimEnd('\r'));
 
+    /// <summary>Throws unless the folder is a repository's own (its top, with .git): only there are Termilly's files written.</summary>
+    public static void RequireRoot(string root)
+    {
+        if (RootOf(root) is not { } found || !ChangePaths.Comparer.Equals(found, Path.TrimEndingDirectorySeparator(Path.GetFullPath(root))))
+        {
+            throw new IOException("That folder isn't a git repository.");
+        }
+    }
+
     /// <summary>Windows shows dot folders; this one is hidden, as it is in Finder and file managers.</summary>
-    private static void Hide(string folder)
+    public static void Hide(string folder)
     {
         if (OperatingSystem.IsWindows())
         {

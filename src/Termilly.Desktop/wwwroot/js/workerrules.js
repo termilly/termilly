@@ -5,6 +5,7 @@
 import { AGENT_STATE } from './constants.js';
 import { STARTED_AGENTS } from './teamagentwords.js';
 import { REVIEWED } from './worktreereviewrules.js';
+import { withGuides } from './guiderules.js';
 
 /** What a worker's terminal has in its environment: the terminal that started it. Its MCP server offers report_back and ask_parent (Shared/HookMessage.cs). */
 export const WORKER_ENV = 'TERMILLY_WORKER';
@@ -122,8 +123,8 @@ export function quitInReview(w, closed = false) {
   return closed ? { ...w, state: WORKER_STATE.done } : { ...w, gone: true };
 }
 
-/** What a worker is told after its job: how its work gets back. */
-const BRIEF = 'You are a worker another agent started in Termilly. When you are finished, call the termilly tool report_back with what you did or found: '
+/** What a worker is told after its job: how its work gets back (shown locked in Settings › Agents › Guides). */
+export const WORKER_BRIEF = 'You are a worker another agent started in Termilly. When you are finished, call the termilly tool report_back with what you did or found: '
   + 'that agent reads only this. If you need its decision first, call ask_parent and end your turn; the answer is typed to you.';
 
 /** What a worker whose branch is reviewed is also told. */
@@ -133,11 +134,13 @@ const REVIEWED_BRIEF = ' Commit your work before report_back: another agent revi
 const JOB_START = 'Your job: ';
 
 /**
- * A worker's first prompt: its job, then how to report.
+ * A worker's first prompt: its job, its guides (Settings › Agents › Guides), then how to report.
  * @param {string} prompt
- * @param {boolean} [reviewed] its branch is reviewed before its report goes on
+ * @param {{ reviewed?: boolean, guides?: readonly string[] }} [how] reviewed: its branch is reviewed before its report
+ *   goes on
  */
-export const workerPrompt = (prompt, reviewed = false) => `${prompt.trim().startsWith('-') ? JOB_START : ''}${prompt.trim()}\n${BRIEF}${reviewed ? REVIEWED_BRIEF : ''}`;
+export const workerPrompt = (prompt, { reviewed = false, guides = [] } = {}) =>
+  `${withGuides(`${prompt.trim().startsWith('-') ? JOB_START : ''}${prompt.trim()}`, guides)}\n${WORKER_BRIEF}${reviewed ? REVIEWED_BRIEF : ''}`;
 
 /**
  * The branch of a worker's worktree: its job in plain letters, and its terminal, so two never share one.

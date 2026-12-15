@@ -136,6 +136,7 @@ internal static class Composition
         .AddHandler<CopilotModelsHandler>()
         .AddHandler<AllowEverythingHandler>()
         .AddHandler<RepoSnippetsHandler>()
+        .AddHandler<RepoGuidesHandler>()
         .AddSingleton<IPlanRefresh, ClaudePlanRefresh>()
         .AddSingleton<IPlanRefresh, CodexPlanRefresh>()
         .AddHandler<PlanRefreshHandler>()

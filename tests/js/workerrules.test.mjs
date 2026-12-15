@@ -113,7 +113,7 @@ test('the reviewer is the one the agent names, else the workspace\'s, and only f
 });
 
 test('a reviewed worker is told to commit, and what a review leads to', () => {
-  assert.match(workerPrompt('Fix it.', true), /Commit your work before report_back/);
+  assert.match(workerPrompt('Fix it.', { reviewed: true }), /Commit your work before report_back/);
   assert.doesNotMatch(workerPrompt('Fix it.'), /Commit your work/);
   assert.equal(afterReview({ rounds: 0, problems: false }), REVIEW_NEXT.done);
   assert.equal(afterReview({ rounds: 0, problems: true }), REVIEW_NEXT.fix);
@@ -190,4 +190,10 @@ test('a worker closed while its branch is reviewed has reported: its report goes
   assert.equal(quitInReview(w, true).state, WORKER_STATE.done);
   assert.equal(quitInReview(w, true).report, 'Done.');
   assert.equal(quitInReview({ ...fresh, state: WORKER_STATE.working }, true).state, WORKER_STATE.stopped);
+});
+
+test('a worker\'s guides come after its job and before how to report, which stays last', () => {
+  const prompt = workerPrompt('Fix it.', { guides: ['Only the job.', '', 'Commit when you finish.'] });
+  assert.match(prompt, /^Fix it\.\n\nOnly the job\.\n\nCommit when you finish\.\nYou are a worker another agent started in Termilly\./);
+  assert.ok(workerPrompt('Fix it.').startsWith('Fix it.\nYou are a worker'), 'no guides: as before');
 });

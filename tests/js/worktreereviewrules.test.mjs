@@ -52,3 +52,10 @@ test('the only ask a reviewer gets through unasked is its report, as each agent 
   assert.equal(asksToReport('other-report_back'), false);
   assert.equal(asksToReport(null), false);
 });
+
+test('a reviewer\'s guides go on one line before what it may not change and its verdict, which stay last', () => {
+  const prompt = branchReviewPrompt({ branch: 'agent/x', base: 'main', by: 'Codex', summary: '', guides: ['Look for "races".\nBe short.', ''] });
+  assert.match(prompt, /git status what isn't committed\. Look for 'races'\. Be short\. Do not change, create or delete any file/);
+  assert.doesNotMatch(prompt, /\n/);
+  assert.match(prompt, /report_back with your whole reply, the verdict line last\.$/);
+});

@@ -18,6 +18,8 @@ import { WORKER_STATE, WORKER_ENV, isLive } from './workerrules.js';
 import { PROFILE_ICON } from './constants.js';
 import { CARD, PICK, topHtml, fieldHtml } from './worktreedonecard.js';
 import { REVIEW_STATE, REVIEWED, pickWords, notesLine, branchReviewPrompt, fixNotesPrompt, firstReviewer } from './worktreereviewrules.js';
+import { guideNow } from './guides.js';
+import { GUIDE } from './guiderules.js';
 import { modelNameOf, openAgentPicker, pickableAgents } from './agentpicker.js';
 
 /** @typedef {import('./worktreereviewrules.js').AgentPick} AgentPick */
@@ -116,7 +118,8 @@ function startIn(tab, pick, { prompt, readOnly, job, env = {} }) {
 }
 
 /**
- * Starts the review: the reviewer's terminal opens out of the layout, and the keyboard stays where it was.
+ * Starts the review: the reviewer's terminal opens out of the layout, and the keyboard stays where it was. Read the
+ * worktree's guides first (readGuides).
  * @param {Tab} tab
  * @param {Worktree} wt
  * @param {string} base the branch the work is compared with
@@ -131,7 +134,9 @@ export function startReview(tab, wt, base, redraw, given = {}) {
   const inUse = focusedTab();
   const by = runningAgent(tab) ?? '';
   const summary = (tab.agent?.message ?? tab.agentReply?.text ?? '').trim();
-  const reviewer = startIn(tab, pick, { prompt: branchReviewPrompt({ branch: wt.branch, base, by: agentKind(by).name, summary }), readOnly: true, job: REVIEW_JOB, env: { [WORKER_ENV]: tab.id } });
+  // Its guides as last read: callers read the worktree's guides first (js/guides.js readGuides).
+  const guides = [guideNow(GUIDE.every, wt.path), guideNow(GUIDE.reviewer, wt.path)];
+  const reviewer = startIn(tab, pick, { prompt: branchReviewPrompt({ branch: wt.branch, base, by: agentKind(by).name, summary, guides }), readOnly: true, job: REVIEW_JOB, env: { [WORKER_ENV]: tab.id } });
   reviewer.worker = { parent: tab.id, agent: pick.agent, job: REVIEW_JOB, state: WORKER_STATE.working, started: false, turnOpen: false, report: null, question: null, toCard: true };
   reviewer.openedBy = tab.id;
   setAsideTab(reviewer);

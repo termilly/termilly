@@ -1,6 +1,6 @@
 // @ts-check
-// Settings › Agents: what agents report and cost, what they may do, the worktrees they work in, and their
-// background tasks. How agents look is in Appearance; their session on a terminal's bar is in Terminal › Status bar.
+// Settings › Agents: what agents report and cost, what they may do, what they're told (js/settings/agentguides.js),
+// the worktrees they work in, and their background tasks. How agents look is in Appearance; their session on a terminal's bar is in Terminal › Status bar.
 
 import { state, activityChanged, emit, EVENTS } from '../store.js';
 import { escapeHtml, ICONS } from '../ui.js';
@@ -8,6 +8,7 @@ import { row, seg, toggle, group, choices, flags, OFF_LABEL } from './controls.j
 import { SECTION } from './page.js';
 import { SETTING_VALUES } from '../constants.js';
 import { KIND_WORD } from '../worktreeroutes.js';
+import { guidesHtml, guidesShown, guidesClick, guidesInput } from './agentguides.js';
 
 /** The choices of the settings used here (C#'s SettingValues). */
 const { costDisplay, agentLine, askView, taskView, agentBranchNames, agentWorktreeLimit, agentLimit, finishSuggest, mergeKind, afterMerge } = SETTING_VALUES;
@@ -63,8 +64,12 @@ const AGENTS = {
   label: 'Agents', icon: ICONS.agents,
   html: () => group('General', generalRows())
     + group('What agents may do', mayRows())
+    + group('Guides', guidesHtml())
     + group('Worktrees', worktreeRows())
     + group('Background tasks', backgroundTaskRows()),
+  shown: () => void guidesShown(),
+  click: guidesClick,
+  input: guidesInput,
   changed(key) {
     if (key === 'agents.tasksInSidebar') for (const tab of state.tabs.values()) activityChanged(tab, true);
     if (key === 'agents.nameByTask') for (const tab of state.tabs.values()) emit(EVENTS.tab, tab);
