@@ -6,15 +6,20 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { startApp } from './harness.mjs';
-import { menuCount, pick } from './buttonmenu.mjs';
+import { menuCount, menuLabels, pick } from './buttonmenu.mjs';
 
 const FILTER = '#ws-filter', GROUPS = '#ws-groups', MENU = '.context-menu';
 const OUTSIDE = '.pane .xterm';
+const FOLD_ALL = 'Fold all';
+/** The Groups menu's rows that aren't groups. */
+const SWITCHES = [FOLD_ALL, 'Hide when empty'];
 
 /** The open menu's ticked rows. @param {any} app */
 const ticked = app => app.eval((/** @type {any} */ t) => t.$$('.context-menu .menu-row[aria-checked="true"] .menu-label').map((/** @type {Element} */ el) => el.textContent));
 /** The row with the keys. @param {any} app */
 const focused = app => app.eval(() => globalThis.document.activeElement?.querySelector('.menu-label')?.textContent);
+/** Whether a row can't be picked. @param {any} app @param {string} label */
+const isOff = (app, label) => app.eval((/** @type {any} */ t, /** @type {string} */ name) => t.$$('.context-menu .menu-row').find((/** @type {Element} */ el) => el.querySelector('.menu-label')?.textContent === name)?.disabled, label);
 /** Presses the mouse on an element, as a click outside a menu starts. @param {any} app @param {string} selector */
 const pressOn = (app, selector) => app.eval((/** @type {any} */ _t, /** @type {string} */ sel) => {
   globalThis.document.querySelector(sel)?.dispatchEvent(new globalThis.MouseEvent('mousedown', { bubbles: true }));
@@ -55,6 +60,10 @@ test('the Filter and Groups menus stay open while things are ticked', async () =
     const after = await ticked(app);
     for (const name of ['Open ports', 'Not committed']) assert.notEqual(after.includes(name), before.includes(name), `${name} was not switched`);
     assert.equal(await menuCount(app), 1);
+    for (const name of after) if (!SWITCHES.includes(name)) await pick(app, name);
+    assert.equal(await isOff(app, FOLD_ALL), true, 'with no group shown there is nothing to fold');
+    await pick(app, 'Open ports');
+    assert.equal(await isOff(app, FOLD_ALL), false);
     await app.click(GROUPS);
     assert.equal(await menuCount(app), 0, 'its own button closes it');
 
@@ -62,6 +71,7 @@ test('the Filter and Groups menus stay open while things are ticked', async () =
     await app.waitFor(MENU);
     await app.click(FILTER);
     assert.equal(await menuCount(app), 1, 'the other button opens its menu instead');
+    assert.ok((await menuLabels(app)).includes('Needs you'), 'the menu left is Filter');
     await app.key(MENU, 'Escape');
     assert.equal(await menuCount(app), 0, 'Escape closes it');
     failed = false;
