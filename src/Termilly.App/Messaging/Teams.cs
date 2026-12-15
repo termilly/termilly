@@ -10,6 +10,8 @@ internal static class TeamActions
     public const string Approve = "approve";
     /// <summary>A change to the plan, or a question about it, for the Orchestrator.</summary>
     public const string AboutPlan = "aboutPlan";
+    /// <summary>What to do about tasks of the plan that change the same files (SharedChoices as the text; none: undo).</summary>
+    public const string SharedFiles = "sharedFiles";
     /// <summary>Run the check on the starting branch again, after it failed there.</summary>
     public const string CheckAgain = "checkAgain";
     public const string Land = "land";
@@ -52,7 +54,7 @@ internal static class TeamActions
     /// <summary>Undo the merge commit of your branch into the team branch.</summary>
     public const string UndoMergeCommit = "undoMergeCommit";
     public static readonly string[] All = [Approve, AboutPlan, Land, Answer, CloseGoal, Pause, Unpause, CloseForNow, Resume, Retry, Show, MoveTo, Delete, Abort, Finish, UndoMerge, CloseRun, FinishAgain,
-        ResolveConflicts, MergeCommitted, UndoMergeCommit, SendBack, AutoAccept, NoAutoAccept, UndoAccept, CheckAgain, AllowEverything, NoAllowEverything];
+        ResolveConflicts, MergeCommitted, UndoMergeCommit, SendBack, AutoAccept, NoAutoAccept, UndoAccept, SharedFiles, CheckAgain, AllowEverything, NoAllowEverything];
 }
 
 internal static partial class FromPage
@@ -102,9 +104,10 @@ internal static partial class FromPage
     /// <param name="Finish">For Finish: where the changes go and what else to do.</param>
     /// <param name="Text">For Approve: what to do about a check that already fails, when the plan asked (CheckChoices).</param>
     /// <param name="Answers">For Approve: your answers to the plan's questions, in order (empty: the Orchestrator's suggestion).</param>
+    /// <param name="Shared">For SharedFiles: which of the plan's (its place in the list).</param>
     internal sealed record TeamAction(
         string RequestId = "", string Run = "", string Action = "", int? Task = null, string? Item = null, string? Text = null, string? Member = null, bool Shown = false,
-        FinishChoice? Finish = null, IReadOnlyList<string>? Answers = null) : IPageMessage
+        FinishChoice? Finish = null, IReadOnlyList<string>? Answers = null, int Shared = 0) : IPageMessage
     {
         public static string Type => "team:action";
     }

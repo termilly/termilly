@@ -50,6 +50,7 @@ const SOURCES = [
   { file: 'Teams/TeamWords.cs', cls: 'MessageKinds', js: 'TEAM_MESSAGE' },
   { file: 'Teams/TeamWords.cs', cls: 'TeamParties', js: 'TEAM_PARTY' },
   { file: 'Teams/TeamWords.cs', cls: 'StartCheckStates', js: 'START_CHECK' },
+  { file: 'Teams/TeamWords.cs', cls: 'SharedChoices', js: 'SHARED_CHOICE' },
   { file: 'Teams/TeamWords.cs', cls: 'CheckChoices', js: 'CHECK_CHOICE' },
   { file: 'Teams/TeamWords.cs', cls: 'LimitWindows', js: 'LIMIT_WINDOW' },
   { file: 'Teams/Specialists.cs', cls: 'SpecialistFields', js: 'SPECIALIST_FIELD' },

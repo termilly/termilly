@@ -101,12 +101,13 @@ internal sealed partial class TeamEngine
         {
             var t = tasks[i];
             var after = t.After.Where(a => numbers.Contains(a) && a < i + 1).Distinct().ToList();
-            run.Tasks.Add(new RunTask { Number = i + 1, Title = t.Title.Trim(), Details = t.Details.Trim(), DoneWhen = t.DoneWhen.Trim(), Files = t.Files ?? [], After = after, Role = roles[i], Who = who[i] });
+            run.Tasks.Add(new RunTask { Number = i + 1, Title = t.Title.Trim(), Details = t.Details.Trim(), DoneWhen = t.DoneWhen.Trim(), Files = PlanOverlaps.FilesOf(t.Files), After = after, Role = roles[i], Who = who[i] });
         }
         run.PlanNote = note.Trim();
         run.PlanShort = Shortened((extras ?? PlanExtras.None).Short, PlanShortLength);
         run.PlanLeftOut = (extras ?? PlanExtras.None).LeftOut;
         run.PlanQuestions = [.. (extras ?? PlanExtras.None).Questions.Select(q => q with { Answer = null })];
+        run.PlanShared = PlanOverlaps.Find(run);
         run.State = RunStates.PlanReady;
         Close(run, InboxKinds.Plan, null, "Replaced");
         Say(run, member.Id, TeamParties.You, MessageKinds.Report, $"Plan: {tasks.Count} tasks");

@@ -28,6 +28,7 @@ import { runHolding, runHoldingTask } from './todolock.js';
  * @typedef {{ plan: boolean, land: boolean, goal: boolean }} TeamAsks
  * @typedef {{ id: string, name: string, members: TeamMemberSpec[], asks: TeamAsks, buildersAtOnce: number, costLimit: number,
  *   sleepAfterMinutes: number, builtIn?: boolean, houseRules?: string }} TeamDefinition
+ * @typedef {{ tasks: number[], files: string[], choice: string | null, settled: boolean }} SharedFiles
  * @typedef {{ question: string, choices: string[], recommended: string, answer: string | null }} PlanQuestion
  * @typedef {{ number: number, title: string, details: string, doneWhen?: string, files?: string[], role: string, after: number[], state: string, member: string | null,
  *   folder: string | null, branch: string | null, commit: string | null, summary: string | null, findings: string | null,
@@ -42,7 +43,7 @@ import { runHolding, runHoldingTask } from './todolock.js';
  * @typedef {{ agent: string, window: string, until: string }} RunLimit
  * @typedef {{ id: string, teamId: string, team: TeamDefinition, goal: string, name: string, folder: string, baseBranch: string,
  *   teamBranch: string, landingFolder: string, check: string, state: string, showTerminals: boolean, tasks: RunTask[], members: RunMember[],
- *   inbox: InboxItem[], messages: TeamMessage[], planNote: string, planLeftOut?: string[], planQuestions?: PlanQuestion[], cost: number, started: string,
+ *   inbox: InboxItem[], messages: TeamMessage[], planNote: string, planLeftOut?: string[], planQuestions?: PlanQuestion[], planShared?: SharedFiles[], cost: number, started: string,
  *   todo: { task: string, owner: string | null } | null, title?: string, asked?: string, files?: string[], alsoTodo: string[], workspace: string | null, checkedAt?: string | null,
  *   startCheck?: RunStartCheck | null, limits?: RunLimit[], goalLine?: string, planShort?: string, autoAccept?: boolean, accepted?: number[],
  *   summary?: RunSummary | null, finish?: RunFinish | null, resolve?: RunResolve | null, allowEverything?: boolean }} TeamRun
@@ -257,7 +258,7 @@ export const startRun = start => request(requestId => send(PAGE.teamStart, { req
  * @param {string} run
  * @param {string} action
  * @param {{ task?: number, item?: string, text?: string, member?: string, shown?: boolean,
- *   finish?: FinishChoice, answers?: string[] }} [fields] finish: for Finish the run, what you picked
+ *   finish?: FinishChoice, answers?: string[], shared?: number }} [fields] finish: for Finish the run, what you picked
  */
 export function teamAction(run, action, fields = {}) {
   const { item } = fields;

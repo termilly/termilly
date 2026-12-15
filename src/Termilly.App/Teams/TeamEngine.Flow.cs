@@ -19,6 +19,7 @@ internal sealed partial class TeamEngine
         }
         else
         {
+            NoteShared(run);
             TaskFlow.ApprovePlan(run);
             StartReady(run);
         }
@@ -30,9 +31,9 @@ internal sealed partial class TeamEngine
     /// <param name="check">What to do about a check that already fails, when the plan asked you that; else you're asked if it does.</param>
     public void ApprovePlan(string runId, IReadOnlyList<string>? answers = null, string? plan = null, string? check = null) => Change(runId, run =>
     {
-        if (plan is not null && !run.Inbox.Any(i => i.Id == plan && i.Kind == InboxKinds.Plan && i.Answer is null))
+        if (plan is not null)
         {
-            throw new TeamRuleException("The Orchestrator changed the plan meanwhile: read the new one.");
+            RequireOpenPlan(run, plan);
         }
         if (check is { Length: > 0 } && run.State == RunStates.PlanReady)
         {
@@ -48,10 +49,15 @@ internal sealed partial class TeamEngine
         Close(run, InboxKinds.Plan, null, "Approved");
         var orchestrator = Find(run, TeamRoles.Orchestrator);
         var answered = TeamBriefs.PlanAnswers(run);
-        Say(run, TeamParties.You, orchestrator?.Id ?? TeamParties.Termilly, MessageKinds.Answer, answered.Length > 0 ? $"Plan approved. {answered}" : "Plan approved");
+        var ordered = PlanOverlaps.OrderedText(run);
+        Say(run, TeamParties.You, orchestrator?.Id ?? TeamParties.Termilly, MessageKinds.Answer, string.Join(" ", new[] { answered.Length + ordered.Length > 0 ? "Plan approved." : "Plan approved", answered, ordered }.Where(part => part.Length > 0)));
         if (orchestrator is not null && answered.Length > 0)
         {
             Deliver(run, orchestrator, $"The user approved the plan and answered your questions: {answered}");
+        }
+        if (orchestrator is not null && ordered.Length > 0)
+        {
+            Deliver(run, orchestrator, $"The user put tasks of the plan that change the same files in order: {ordered}");
         }
         StartReady(run);
     });
