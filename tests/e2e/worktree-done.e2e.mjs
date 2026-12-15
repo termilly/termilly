@@ -118,7 +118,8 @@ before(async () => {
     globalThis.document.querySelector('.pane.focused .compact-view:not([hidden]) .cv-send').click();
   });
   await until(() => app.eval(async t => (await t.import('panes.js')).focusedTab()?.worktree?.branch === 'agent/add-a-readme'), 'the terminal in the worktree');
-  await until(async () => (await prompts()).includes('Add a readme'), 'the prompt reached the agent');
+  // The agent's guides follow it (Settings › Agents › Guides).
+  await until(async () => (await prompts()).some(p => p.startsWith('Add a readme\n\n')), 'the prompt reached the agent');
   await termillyView();
 });
 

@@ -88,7 +88,7 @@ step('a guide edited for this computer says Edited, and Reset gives ours back', 
   await app.screenshot('guide-edited');
   await clickText('#set-body .tm-ed-head [data-guide-reset]', 'Reset to default');
   await until(async () => (await rows()).includes('In a worktree: Default'), 'ours again');
-  assert.equal(await app.eval(async t => (await t.import('store.js')).state.settings.agents.guides.worktree), undefined);
+  assert.equal(await app.eval(async t => !('worktree' in (await t.import('store.js')).state.settings.agents.guides)), true, 'ours is not kept as an edit');
 });
 
 step('a guide for this repository is its .termilly/guides file', async () => {
@@ -102,7 +102,7 @@ step('a guide for this repository is its .termilly/guides file', async () => {
 });
 
 step('an agent in a worktree gets the repository\'s guide and where it is after its first prompt', async () => {
-  await app.eval(async t => (await t.import('settings.js')).closeSettings());
+  await app.eval(async t => (await t.import('settings/page.js')).closeSettings());
   await app.eval(async t => {
     const { state, wsById, emit, EVENTS } = await t.import('store.js');
     Object.assign(/** @type {any} */ (wsById(state.activeId)), { agentsWorkIn: 'worktree' });
