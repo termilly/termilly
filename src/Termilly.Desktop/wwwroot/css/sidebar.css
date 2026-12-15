@@ -257,9 +257,11 @@ button:is(.mc-row, .mc-ws) { width: 100%; text-align: left; }
 .tasks-mark[aria-expanded="true"] .tasks-chev { transform: rotate(90deg); }
 /* Before the spinner, so the spinner keeps the row's end; spaced by the chips' own gap. */
 .tab-row .chips > :is(.wt-mark, .tasks-mark) { margin: 0; }
-/* With no activity mark after it, it keeps that mark's room (the 3px gap and the mark's 11px), so the
-   branch marks of all rows stay in one column. */
-.tab-row .chips > :is(.wt-mark, .tasks-mark):last-child { margin-right: 14px; }
+/* With no activity mark after it, the background mark keeps that mark's room (the 3px gap and the mark's 11px), so
+   the marks of all rows stay in one column. */
+.tab-row .chips > .tasks-mark:last-child { margin-right: 14px; }
+/* The branch mark stands in the activity mark's place instead, centred in its 11px as the lock is. */
+.tab-row .chips > .wt-mark:last-child { margin: 0 -2px 0 -3px; }
 /* On a workspace's row: its agents get a worktree each. As near its name as the To do count is. */
 .ws-row > .ws-wt { margin-left: -4px; }
 .ws-row > .ws-wt + .note-mark { margin-left: -2px; }
