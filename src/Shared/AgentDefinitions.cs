@@ -1,3 +1,5 @@
+using System.Text.Json.Nodes;
+
 namespace Termilly.Shared;
 
 /// <summary>
@@ -27,6 +29,25 @@ internal sealed record AgentDefinition(string Id, string Name, string ShortName)
     /// null for one whose hooks can't be answered so (Codex's approvals are answered elsewhere).
     /// </summary>
     public string? PermissionAllow { get; init; }
+
+    /// <summary>
+    /// What its hook prints to give it a text to read besides the user's prompt: of the event and the text; null for an
+    /// agent without hooks (OpenCode reads a file its config names).
+    /// </summary>
+    public Func<string, string, string>? Context { get; init; }
+}
+
+/// <summary>What a SessionStart or UserPromptSubmit hook prints to add a text to what the agent knows.</summary>
+internal static class ContextAnswers
+{
+    private const string Text = "additionalContext";
+
+    /// <summary>Claude Code's and Codex's: wrapped, with the event's name.</summary>
+    public static string Wrapped(string hookEvent, string text) =>
+        new JsonObject { ["hookSpecificOutput"] = new JsonObject { ["hookEventName"] = hookEvent, [Text] = text } }.ToJsonString();
+
+    /// <summary>Copilot's: the text alone; it ignores the wrapped one (tried on Copilot 1.0.126).</summary>
+    public static string Plain(string hookEvent, string text) => new JsonObject { [Text] = text }.ToJsonString();
 }
 
 /// <summary>What a PermissionRequest hook prints to allow the command, in each agent's own words.</summary>
@@ -48,14 +69,19 @@ internal static class AgentDefinitions
         MarksBackgroundCommands = true,
         SaysLimitReached = true,
         PermissionAllow = PermissionAnswers.ClaudeAllow,
+        Context = ContextAnswers.Wrapped,
     };
 
-    public static readonly AgentDefinition Codex = new(AgentKinds.Codex, AgentKinds.CodexName, AgentKinds.CodexName);
+    public static readonly AgentDefinition Codex = new(AgentKinds.Codex, AgentKinds.CodexName, AgentKinds.CodexName)
+    {
+        Context = ContextAnswers.Wrapped,
+    };
 
     public static readonly AgentDefinition Copilot = new(AgentKinds.Copilot, AgentKinds.CopilotName, "Copilot")
     {
         QuestionTool = CopilotTools.AskUser,
         PermissionAllow = PermissionAnswers.CopilotAllow,
+        Context = ContextAnswers.Plain,
     };
 
     public static readonly AgentDefinition OpenCode = new(AgentKinds.OpenCode, AgentKinds.OpenCodeName, AgentKinds.OpenCodeName);

@@ -13,7 +13,8 @@ namespace Termilly.Agent;
 /// </summary>
 /// <param name="variable">Reads an environment variable.</param>
 /// <param name="read">Reads a file; null when there's none.</param>
-internal sealed class OpenCodeStarter(Func<string, string?> variable, Func<string, string?> read) : IAgentStarter
+/// <param name="guides">Writes the guides this terminal's agent starts with to a file; null when there are none.</param>
+internal sealed class OpenCodeStarter(Func<string, string?> variable, Func<string, string?> read, Func<AgentLaunch, string?> guides) : IAgentStarter
 {
     /// <summary>OpenCode's variable for settings of its interface, which go over those in its file.</summary>
     internal const string Settings = "OPENCODE_CLI_CONFIG_CONTENT";
@@ -29,7 +30,7 @@ internal sealed class OpenCodeStarter(Func<string, string?> variable, Func<strin
     private static readonly JsonDocumentOptions Jsonc = new() { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true };
 
     /// <summary>The one the helper uses: this process's variables and the user's files.</summary>
-    public static OpenCodeStarter ForThisUser() => new(Environment.GetEnvironmentVariable, ReadFile);
+    public static OpenCodeStarter ForThisUser() => new(Environment.GetEnvironmentVariable, ReadFile, GuidesFile.Write);
 
     /// <summary>OpenCode's variable for its config, laid over its files.</summary>
     internal const string Config = "OPENCODE_CONFIG_CONTENT";
@@ -56,7 +57,8 @@ internal sealed class OpenCodeStarter(Func<string, string?> variable, Func<strin
         }
         if (GetsServer(launch) && UsersConfig() is { } own)
         {
-            values[Config] = OpenCodeConfig.Over(own, launch.CliProgram, variable(AgentStartVariables.Model), variable(AgentStartVariables.ReadOnly) == AgentStartVariables.On).ToJsonString();
+            var config = OpenCodeConfig.Over(own, launch.CliProgram, variable(AgentStartVariables.Model), variable(AgentStartVariables.ReadOnly) == AgentStartVariables.On);
+            values[Config] = OpenCodeConfig.Reading(config, guides(launch)).ToJsonString();
         }
         return values;
     }
@@ -154,6 +156,7 @@ internal static class OpenCodeConfig
         public const string Enabled = "enabled";
         public const string Model = "model";
         public const string DefaultAgent = "default_agent";
+        public const string Instructions = "instructions";
     }
 
     /// <summary>The config with Termilly's MCP server, the helper at <paramref name="cli"/>, and what its terminal asks for.</summary>
@@ -179,6 +182,24 @@ internal static class OpenCodeConfig
         {
             config[Keys.DefaultAgent] = PlanAgent;
         }
+        return config;
+    }
+
+    /// <summary>
+    /// <paramref name="config"/> with a file of instructions added after the user's own (none: as it is). One that isn't a
+    /// list stays the user's, for OpenCode to say what's wrong.
+    /// </summary>
+    public static JsonObject Reading(JsonObject config, string? file)
+    {
+        if (file is null)
+        {
+            return config;
+        }
+        if (config[Keys.Instructions] is null)
+        {
+            config[Keys.Instructions] = new JsonArray();
+        }
+        (config[Keys.Instructions] as JsonArray)?.Add(file);
         return config;
     }
 }

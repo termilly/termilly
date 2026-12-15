@@ -82,6 +82,18 @@ internal enum HookReply
     Allow,
 }
 
+/// <summary>An answer as the line the hook reads.</summary>
+internal static class HookReplyLine
+{
+    public static string Of(HookReply answer) => answer switch
+    {
+        HookReply.Ok => HookReplies.Ok,
+        HookReply.SendEdit => HookReplies.SendEdit,
+        HookReply.Allow => HookReplies.Allow,
+        _ => HookReplies.Unknown,
+    };
+}
+
 /// <summary>
 /// Knows what coding agents in Termilly's terminals are doing, from their own hooks rather than from guessing at
 /// their output. Claude Code started in a terminal goes through the claude shim in agent\, which adds the hooks in
@@ -319,19 +331,22 @@ internal sealed class AgentHooks : IDisposable
     private readonly Func<JsonObject, Task<JsonObject>>? _api;
     private readonly Action<EditContent>? _edit;
     private readonly IAllowEverything? _allowed;
+    private readonly IAgentGuides? _guides;
     private readonly CancellationTokenSource _stop = new();
 
     /// <param name="received">Called on a pool thread for every event, before the hook gets its answer.</param>
     /// <param name="api">Answers API requests ({ api: method, ... }) from the termilly command and MCP server.</param>
     /// <param name="edit">Gets the edits that <paramref name="received"/> asked for with <see cref="HookReply.SendEdit"/>.</param>
     /// <param name="allowed">Terminals whose Claude Code's permission requests are answered allow.</param>
+    /// <param name="guides">What a starting agent is told besides the user's prompt.</param>
     public AgentHooks(Func<AgentEvent, HookReply> received, string? pipeName = null,
-        Func<JsonObject, Task<JsonObject>>? api = null, Action<EditContent>? edit = null, IAllowEverything? allowed = null)
+        Func<JsonObject, Task<JsonObject>>? api = null, Action<EditContent>? edit = null, IAllowEverything? allowed = null, IAgentGuides? guides = null)
     {
         _received = received;
         _api = api;
         _edit = edit;
         _allowed = allowed;
+        _guides = guides;
         PipeName = PipeFor(pipeName);
         _ = Task.Run(AcceptAsync);
     }
@@ -388,6 +403,7 @@ internal sealed class AgentHooks : IDisposable
                 cancel.CancelAfter(PipeTimeouts.Read);
                 var line = await ReadLineAsync(server, cancel).ConfigureAwait(false);
                 string reply;
+                AgentEvent? guided = null;
                 if (ApiRequest(line) is { } request && _api is not null)
                 {
                     // The page may need a moment; typing (send, snippet) may wait for the user to say yes on production.
@@ -401,16 +417,17 @@ internal sealed class AgentHooks : IDisposable
                 }
                 else
                 {
-                    reply = (Parse(line) is { } e ? Answer(e) : HookReply.Unknown) switch
+                    var e = Parse(line);
+                    var answer = e is null ? HookReply.Unknown : Answer(e);
+                    reply = HookReplyLine.Of(answer);
+                    if (e is not null && answer == HookReply.Ok && _guides is not null && await _guides.ForAsync(e).ConfigureAwait(false) is { } text)
                     {
-                        HookReply.Ok => HookReplies.Ok,
-                        HookReply.SendEdit => HookReplies.SendEdit,
-                        HookReply.Allow => HookReplies.Allow,
-                        _ => HookReplies.Unknown,
-                    };
+                        (guided, reply) = (e, HookReplies.WithContext(text));
+                    }
                 }
                 await server.WriteAsync(Encoding.UTF8.GetBytes(reply + "\n"), cancel.Token).ConfigureAwait(false);
                 await server.FlushAsync(cancel.Token).ConfigureAwait(false);
+                _guides?.Given(guided);
             }
             catch (Exception e) when (e is IOException or OperationCanceledException or ObjectDisposedException)
             {

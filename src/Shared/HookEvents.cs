@@ -29,6 +29,8 @@ internal static class HookEvents
     /// terminals on one account share its plan limits.
     /// </summary>
     public const string Account = "Account";
+    /// <summary>An agent without hooks (OpenCode) is about to start: its shim asks for the guides it starts with.</summary>
+    public const string Guides = "Guides";
 
     /// <summary>The Claude Code events, with whether each is about a tool (a tool event's hook needs a matcher).</summary>
     public static readonly IReadOnlyList<(string Event, bool Tools)> Claude =
@@ -79,4 +81,7 @@ internal static class SessionSources
     /// resume: `claude --resume` keeps its session id, and one started by what the agent runs mustn't take its place.
     /// </summary>
     public static bool Replaces(string? source) => source is Clear;
+
+    /// <summary>Whether the session knows nothing yet of what it was told at its start: not one brought back, which has it.</summary>
+    public static bool NeedsGuides(string? source) => source is not Resume;
 }

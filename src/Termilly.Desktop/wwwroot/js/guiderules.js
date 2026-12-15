@@ -75,7 +75,7 @@ export function editOf(kind, text) {
  * @param {string} prompt
  * @param {readonly string[]} guides
  */
-export const withGuides = (prompt, guides) => [prompt, ...guides.map(g => g.trim()).filter(Boolean)].join('\n\n');
+export const withGuides = (prompt, guides) => [prompt, guidesText(guides)].filter(Boolean).join('\n\n');
 
 /**
  * A prompt typed into an agent's input line, with its guides after it on the same line: a line break there would be
@@ -89,7 +89,15 @@ export function typedWithGuides(prompt, guides) {
 }
 
 /**
- * Termilly's own part for an agent in a worktree: where it is.
- * @param {{ folder: string, branch: string, base: string | null }} at
+ * The guides an agent gets as it starts, as one text: each with its own lines, a blank line apart; empty for none.
+ * @param {readonly string[]} guides
  */
-export const worktreeLine = ({ folder, branch, base }) => `You work in ${folder}, a worktree on branch ${branch}${base ? `, made from ${base}` : ''}.`;
+export const guidesText = guides => guides.map(g => g.trim()).filter(Boolean).join('\n\n');
+
+/**
+ * Termilly's own part for an agent in a worktree: where it is. A branch still to be named after the first prompt
+ * (js/worktreeopen.js) isn't named: that name would be wrong by the time the agent works.
+ * @param {{ folder: string, branch: string, base: string | null, unnamed?: boolean }} at
+ */
+export const worktreeLine = ({ folder, branch, base, unnamed = false }) =>
+  `You work in ${folder}, a worktree on ${unnamed ? 'a branch of its own, which Termilly names after the first prompt' : `branch ${branch}`}${base ? `, made from ${base}` : ''}.`;

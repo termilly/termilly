@@ -261,13 +261,13 @@ export function implementTask(ref, task, sub, plan = planOf(ref), place = implem
     // Typed at the host's first prompt: to the folder, then Claude Code, only once it's there.
     const start = commandLine([program, ...promptWords(plan.by, remotePrompt(task, sub))], PROFILE_ICON.ssh);
     const there = resumeCommand(folder, null);
-    agent = newTab({ wsId, profile: profile.id, name, command: there ? `${there} && ${start}` : start });
+    agent = newTab({ wsId, profile: profile.id, name, briefed: true, command: there ? `${there} && ${start}` : start });
     onServer.set(agent.id, { taskId: task.id, line: sub?.at, server: place.server });
   } else {
     // Windows PowerShell 5.1 breaks a program's argument at double quotes inside it: the prompt has none.
     const prompt = implementPrompt(task, sub, pathsFor(task, place)).replaceAll('"', "'");
     const words = [program, ...promptWords(plan.by, prompt), ...readsToo(plan.by, readsFor(task, place))];
-    agent = newTab({ wsId, profile: profile.id, cwd: folder, name, command: commandLine(words, profile.shellIcon ?? profile.icon) });
+    agent = newTab({ wsId, profile: profile.id, cwd: folder, name, briefed: true, command: commandLine(words, profile.shellIcon ?? profile.icon) });
   }
   watchWork(task, plan, place, { line: sub?.at, terminal: agent.id });
   setStatus(ref, task.id, TASK_STATUS.progress, { terminal: agent.id, plan, stage: { what: STAGE.working, round: 0 }, workedIn: workedIn(place, agent.id) });

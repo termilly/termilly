@@ -112,7 +112,7 @@ function startIn(tab, pick, { prompt, readOnly, job, env = {} }) {
   const asked = { agent: pick.agent, model: pick.model, effort: pick.effort, reports: readOnly, readOnly, prompt, resume: null };
   const wsId = wsById(tab.wsId) ? tab.wsId : state.activeId;
   return newTab({
-    wsId, profile: profile.id, cwd: tab.worktree?.path ?? null, name: `${agentKind(pick.agent).short} · ${job}`,
+    wsId, profile: profile.id, briefed: true, cwd: tab.worktree?.path ?? null, name: `${agentKind(pick.agent).short} · ${job}`,
     command: commandLine(agentWords(asked), profile.shellIcon ?? profile.icon ?? PROFILE_ICON.powerShell), env: { ...agentVariables(asked), ...env },
   });
 }

@@ -1,3 +1,6 @@
+using System.Text.Json;
+using System.Text.Json.Nodes;
+
 namespace Termilly.Shared;
 
 /// <summary>
@@ -120,6 +123,24 @@ internal static class HookReplies
     public const string OkMark = "\"ok\":true";
     public const string SendEditMark = "\"send\":\"edit\"";
     public const string AllowMark = "\"allow\":true";
+
+    private const string ContextField = "context";
+
+    /// <summary>Known, with a text for the agent to read besides the user's prompt (its guides).</summary>
+    public static string WithContext(string text) => new JsonObject { ["ok"] = true, [ContextField] = text }.ToJsonString();
+
+    /// <summary>The text for the agent in a reply; null when it has none.</summary>
+    public static string? ContextOf(string? reply)
+    {
+        try
+        {
+            return reply is not null && JsonNode.Parse(reply) is JsonObject fields && fields[ContextField] is JsonValue value && value.TryGetValue<string>(out var text) ? text : null;
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
 }
 
 /// <summary>How long each side of the pipe waits.</summary>
@@ -127,6 +148,12 @@ internal static class PipeTimeouts
 {
     /// <summary>A hook gives up on the app after this: an agent must never wait on Termilly.</summary>
     public static readonly TimeSpan Hook = TimeSpan.FromSeconds(1);
+    /// <summary>The page gives an agent's guides within this, so its hook still gets its answer in time.</summary>
+    public static readonly TimeSpan HookGuides = TimeSpan.FromMilliseconds(700);
+    /// <summary>An agent without hooks asks for its guides once, before it starts: it waits a little longer.</summary>
+    public static readonly TimeSpan StartGuides = TimeSpan.FromMilliseconds(1800);
+    /// <summary>The page gives those within this.</summary>
+    public static readonly TimeSpan PageStartGuides = TimeSpan.FromMilliseconds(1500);
     /// <summary>An edit carries whole files.</summary>
     public static readonly TimeSpan Edit = TimeSpan.FromSeconds(3);
     /// <summary>The app reads a message's line within this.</summary>
@@ -187,6 +214,9 @@ internal static class AgentFiles
     public const string CopilotPlugin = "copilot-plugin";
     /// <summary>Termilly's MCP server for GitHub Copilot (--additional-mcp-config), next to the settings.</summary>
     public const string CopilotMcp = "copilot-mcp.json";
+    /// <summary>The guides of agents without hooks, a file for each terminal (Termilly.Agent/Agents/GuidesFile.cs): a folder next to the settings.</summary>
+    public const string Guides = "guides";
+    public const string GuidesExtension = ".md";
 }
 
 /// <summary>

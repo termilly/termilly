@@ -5,7 +5,7 @@
 
 import { PAGE } from './protocol.js';
 import { request } from './host.js';
-import { state } from './store.js';
+import { state, isRemote } from './store.js';
 import { GUIDE, guideText, worktreeLine } from './guiderules.js';
 
 /** A repository's guides, by its folder. @type {Map<string, Record<string, string>>} */
@@ -73,16 +73,23 @@ export async function guidesFor(folder, kinds) {
  * branch, and the branch it was made from).
  * @param {readonly string[]} kinds
  * @param {string | null | undefined} folder
- * @param {{ path: string, branch: string, base?: string | null } | null | undefined} wt
+ * @param {{ path: string, branch: string, base?: string | null, unnamed?: boolean } | null | undefined} wt
  * @returns {Promise<string[]>}
  */
 export async function agentGuides(kinds, folder, wt) {
   const texts = await guidesFor(folder, wt ? [...kinds, GUIDE.worktree] : kinds);
-  return wt ? [...texts, worktreeLine({ folder: wt.path, branch: wt.branch, base: wt.base ?? null })] : texts;
+  return wt ? [...texts, worktreeLine({ folder: wt.path, branch: wt.branch, base: wt.base ?? null, unnamed: wt.unnamed })] : texts;
 }
 
 /**
- * What goes after an agent's first prompt in its own terminal: every agent's guide, and in a worktree that one's.
+ * Whether a terminal's guides are typed after its agent's first prompt: only where Termilly can't give them as it starts
+ * (js/guidesatstart.js), on a server or with the agents' hooks off.
+ * @param {Tab} tab
+ */
+export const typesGuides = tab => isRemote(tab) || !!tab.agent?.remote || !state.settings.agents.integration;
+
+/**
+ * The guides of an agent in its own terminal: every agent's, and in a worktree that one's.
  * @param {Tab} tab
  */
 export const firstGuides = tab => agentGuides([GUIDE.every], tab.worktree?.path ?? tab.cwd ?? tab.startCwd ?? null, tab.worktree);

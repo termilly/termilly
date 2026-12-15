@@ -116,14 +116,14 @@ public sealed class AgentDefinitionsTests
     public void OpenCode_gets_the_terminals_colours_and_no_tabs_unless_the_user_set_them(string? file, string? settings)
     {
         var asked = "";
-        var starter = new OpenCodeStarter(name => name == "XDG_CONFIG_HOME" ? "config" : null, path => { asked = path; return file; });
+        var starter = new OpenCodeStarter(name => name == "XDG_CONFIG_HOME" ? "config" : null, path => { asked = path; return file; }, _ => null);
         Assert.Equal(settings, starter.Variables(Launch).GetValueOrDefault("OPENCODE_CLI_CONFIG_CONTENT"));
         Assert.Equal(Path.Combine("config", "opencode", "cli.json"), asked);
     }
 
     [Fact]
     public void OpenCode_settings_the_user_gives_in_the_variable_stay() =>
-        Assert.False(new OpenCodeStarter(name => name == "OPENCODE_CLI_CONFIG_CONTENT" ? "{}" : null, _ => null).Variables(Launch).ContainsKey("OPENCODE_CLI_CONFIG_CONTENT"));
+        Assert.False(new OpenCodeStarter(name => name == "OPENCODE_CLI_CONFIG_CONTENT" ? "{}" : null, _ => null, _ => null).Variables(Launch).ContainsKey("OPENCODE_CLI_CONFIG_CONTENT"));
 
     /// <summary>An OpenCode session runs on a server of its own, which reads Termilly's MCP server from the config variable.</summary>
     [Theory]
@@ -134,7 +134,7 @@ public sealed class AgentDefinitionsTests
     [InlineData(@"C:\work")]
     public void An_opencode_session_gets_termillys_mcp_server(string words)
     {
-        var starter = new OpenCodeStarter(_ => null, _ => null);
+        var starter = new OpenCodeStarter(_ => null, _ => null, _ => null);
         var launch = Launch with { UserArguments = words.Split('|', StringSplitOptions.RemoveEmptyEntries) };
         Assert.Equal(["--standalone"], starter.Arguments(launch));
         var config = System.Text.Json.Nodes.JsonNode.Parse(starter.Variables(launch)["OPENCODE_CONFIG_CONTENT"])!;
@@ -149,7 +149,7 @@ public sealed class AgentDefinitionsTests
     [InlineData("upgrade")]
     public void Opencodes_other_commands_get_no_server(string command)
     {
-        var starter = new OpenCodeStarter(_ => null, _ => null);
+        var starter = new OpenCodeStarter(_ => null, _ => null, _ => null);
         Assert.Empty(starter.Arguments(Launch with { UserArguments = [command] }));
         Assert.False(starter.Variables(Launch with { UserArguments = [command] }).ContainsKey("OPENCODE_CONFIG_CONTENT"));
     }
@@ -159,10 +159,10 @@ public sealed class AgentDefinitionsTests
     public void An_opencode_session_gets_the_model_and_plan_agent_its_terminal_says()
     {
         var values = new Dictionary<string, string> { ["TERMILLY_AGENT_MODEL"] = "opencode/big-pickle", ["TERMILLY_AGENT_READ_ONLY"] = "1" };
-        var config = System.Text.Json.Nodes.JsonNode.Parse(new OpenCodeStarter(values.GetValueOrDefault, _ => null).Variables(Launch)["OPENCODE_CONFIG_CONTENT"])!;
+        var config = System.Text.Json.Nodes.JsonNode.Parse(new OpenCodeStarter(values.GetValueOrDefault, _ => null, _ => null).Variables(Launch)["OPENCODE_CONFIG_CONTENT"])!;
         Assert.Equal("opencode/big-pickle", (string?)config["model"]);
         Assert.Equal("plan", (string?)config["default_agent"]);
-        var plain = System.Text.Json.Nodes.JsonNode.Parse(new OpenCodeStarter(_ => null, _ => null).Variables(Launch)["OPENCODE_CONFIG_CONTENT"])!;
+        var plain = System.Text.Json.Nodes.JsonNode.Parse(new OpenCodeStarter(_ => null, _ => null, _ => null).Variables(Launch)["OPENCODE_CONFIG_CONTENT"])!;
         Assert.Null(plain["model"]);
         Assert.Null(plain["default_agent"]);
     }
@@ -179,7 +179,7 @@ public sealed class AgentDefinitionsTests
             ["OPENCODE_CONFIG_CONTENT"] = """{"theme":"mine","default_agent":"build","mcp":{"other":{"type":"local","command":["x"]}}}""",
             ["TERMILLY_AGENT_READ_ONLY"] = "1",
         };
-        var starter = new OpenCodeStarter(values.GetValueOrDefault, _ => null);
+        var starter = new OpenCodeStarter(values.GetValueOrDefault, _ => null, _ => null);
         Assert.Equal(["--standalone"], starter.Arguments(Launch));
         var config = System.Text.Json.Nodes.JsonNode.Parse(starter.Variables(Launch)["OPENCODE_CONFIG_CONTENT"])!;
         Assert.Equal("mine", (string?)config["theme"]);
@@ -188,11 +188,23 @@ public sealed class AgentDefinitionsTests
         Assert.NotNull(config["mcp"]!["termilly"]);
     }
 
+    /// <summary>OpenCode has no hooks to give it its guides with: they're a file its config names, after the user's own.</summary>
+    [Fact]
+    public void An_opencode_session_reads_its_guides_besides_the_users_instructions()
+    {
+        static System.Text.Json.Nodes.JsonNode? Instructions(string? own, string? guides) =>
+            System.Text.Json.Nodes.JsonNode.Parse(new OpenCodeStarter(name => name == "OPENCODE_CONFIG_CONTENT" ? own : null, _ => null, _ => guides).Variables(Launch)["OPENCODE_CONFIG_CONTENT"])!["instructions"];
+
+        Assert.Equal("""["guides.md"]""", Instructions(null, "guides.md")!.ToJsonString());
+        Assert.Equal("""["mine.md","guides.md"]""", Instructions("""{"instructions":["mine.md"]}""", "guides.md")!.ToJsonString());
+        Assert.Null(Instructions(null, null));
+    }
+
     /// <summary>A variable that isn't a JSON object can't be added to: it stays as the user set it, and OpenCode says what's wrong.</summary>
     [Fact]
     public void Opencodes_config_variable_that_isnt_json_stays_as_it_is()
     {
-        var starter = new OpenCodeStarter(name => name == "OPENCODE_CONFIG_CONTENT" ? "not json" : null, _ => null);
+        var starter = new OpenCodeStarter(name => name == "OPENCODE_CONFIG_CONTENT" ? "not json" : null, _ => null, _ => null);
         Assert.Empty(starter.Arguments(Launch));
         Assert.False(starter.Variables(Launch).ContainsKey("OPENCODE_CONFIG_CONTENT"));
     }

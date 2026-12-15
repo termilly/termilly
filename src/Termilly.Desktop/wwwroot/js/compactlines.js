@@ -12,7 +12,7 @@ import { findWebLinks } from './webaddress.js';
 import { COMPACT_KIND, COMPACT_VERB, SETTING_VALUES } from './constants.js';
 import { showsSteps } from './agentview.js';
 import { shownLines } from './compactshown.js';
-import { underOf, resultOf, toggleAttrs, clicked, TOGGLE } from './compactsteps.js';
+import { underOf, resultOf, toggleAttrs, clicked, isOpen, TOGGLE } from './compactsteps.js';
 import { chapterParts } from './compactchapters.js';
 import { replyHtml } from './replytables.js';
 
@@ -303,6 +303,18 @@ const gotoHtml = place => `<span class="cv-gotos">`
   + `<button class="cv-goto" data-goto="${GOTO.after}" title="Next prompt"${place.last ? ' disabled' : ''}>${ICONS.chevronDown}</button></span>`;
 
 /**
+ * Under the first prompt, what Termilly told the agent besides it (js/guidesatstart.js), folded until it's clicked.
+ * @param {CompactLine} line
+ * @param {How} how
+ */
+function guidesHtml(line, how) {
+  if (!how.guides) return '';
+  const open = isOpen(how, TOGGLE.guides, line.key, false);
+  return `<div class="cv-guides"><button class="cv-guides-head" title="What Termilly told the agent besides your prompt"${toggleAttrs(TOGGLE.guides, line.key, open)}>Guides${open ? ICONS.chevronUp : ICONS.chevronDown}</button>`
+    + `${open ? `<div class="cv-guides-text">${escapeHtml(how.guides)}</div>` : ''}</div>`;
+}
+
+/**
  * One line as HTML.
  * @param {CompactLine & { more?: number }} line
  * @param {CompactLine[]} turn the lines of its turn before it, for a footer, which sums them up
@@ -312,7 +324,7 @@ const gotoHtml = place => `<span class="cv-gotos">`
  */
 function lineHtml(line, turn, links, how, place) {
   switch (line.kind) {
-    case COMPACT_KIND.prompt: return `<div class="cv-prompt">${linkedHtml(line.text, links.paths(line), { plainClick: links.plainClick })}<span class="cv-meta">${timeHtml(line, how)}${gotoHtml(place)}</span></div>${cutHtml(line)}`;
+    case COMPACT_KIND.prompt: return `<div class="cv-prompt">${linkedHtml(line.text, links.paths(line), { plainClick: links.plainClick })}<span class="cv-meta">${timeHtml(line, how)}${gotoHtml(place)}</span></div>${cutHtml(line)}${place.first ? guidesHtml(line, how) : ''}`;
     case COMPACT_KIND.reply: return `<div class="cv-reply">${replyHtml(line.text, links.paths(line), (text, paths) => wordsHtml(text, paths, links.plainClick))}${timeHtml(line, how)}</div>${line === place.reply ? copyReplyHtml(line) : ''}${cutHtml(line)}`;
     case COMPACT_KIND.thinking: return `<div class="cv-thinking">${escapeHtml(line.text)}</div>`;
     case COMPACT_KIND.tool: return toolHtml(line, links, how);
@@ -351,7 +363,7 @@ function madeFrom(line, links, how, place) {
   const prompt = line.kind === COMPACT_KIND.prompt;
   return [
     links.paths(line), links.plainClick, how.amount, how.picks?.under, how.picks?.time, !line.done && !!how.live,
-    prompt && place.first, prompt && place.last, line === place.reply,
+    prompt && place.first, prompt && place.last, prompt && how.guides, line === place.reply,
     line.at == null ? '' : zoneOf(new Date(line.at)),
     ...Object.values(TOGGLE).map(what => clicked(how, what, line.key)),
   ];

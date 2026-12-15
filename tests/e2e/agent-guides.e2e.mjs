@@ -1,10 +1,10 @@
 // @ts-check
 // Agent guides (research/mockups/agent-guides, A): Settings › Agents › Guides lists what Termilly tells the agents it
 // starts; a row opens its text, which the user edits for this computer or for the workspace's repository (its
-// .termilly/guides file), and Reset gives ours back. The guides go after an agent's first prompt in a worktree, with
-// where it is, and into a worker's prompt before how it reports.
+// .termilly/guides file), and Reset gives ours back. An agent in a worktree gets the guides, with where it is,
+// in the answer to its hooks, its prompt staying as typed; they go into a worker's prompt before how it reports.
 // Run with: npm run e2e (on Linux, under Xvfb; see tests/e2e/harness.mjs).
-// Covers: js/settings/agentguides.js js/guides.js js/guiderules.js js/worksin.js js/workers.js src/Termilly.App/RepoGuides.cs
+// Covers: js/settings/agentguides.js js/guides.js js/guidesatstart.js js/guiderules.js js/worksin.js js/workers.js src/Termilly.App/RepoGuides.cs src/Termilly.App/AgentGuides.cs
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -14,6 +14,8 @@ import { startApp } from './harness.mjs';
 import { makeRepo } from './repo.mjs';
 import { until } from './gitsteps.mjs';
 
+/** The fake Codex's session. */
+const SESSION = 'e2e-guides';
 let app;
 let repo;
 let failed = false;
@@ -47,16 +49,16 @@ const type = text => app.eval((t, text) => {
   field.dispatchEvent(new globalThis.Event('input', { bubbles: true }));
 }, text);
 
-/** The prompts the fake agents were started with or typed. */
-async function prompts() {
+/** What the fake agents logged of a kind: their prompts, what their hooks printed. @param {string} event */
+async function logged(event) {
   try {
-    return (await readFile(path.join(app.dataDir, 'keys.jsonl'), 'utf8')).trim().split('\n').filter(Boolean).map(l => JSON.parse(l)).filter(e => e.event === 'prompt').map(e => e.text);
+    return (await readFile(path.join(app.dataDir, 'keys.jsonl'), 'utf8')).trim().split('\n').filter(Boolean).map(l => JSON.parse(l)).filter(e => e.event === event);
   } catch { return []; }
 }
 
 before(async () => {
   repo = await makeRepo({ files: { 'a.txt': 'one\n' } });
-  app = await startApp({ name: 'agent-guides', folder: repo.path, agents: { codex: { stdout: '', prompt: { lines: ['Fake Codex'], input: '› ', picks: [], timeoutMs: 600_000 } } } });
+  app = await startApp({ name: 'agent-guides', folder: repo.path, agents: { codex: { stdout: '', prompt: { lines: ['Fake Codex'], input: '› ', picks: [], timeoutMs: 600_000, hooks: SESSION } } } });
   await app.waitFor('.pane .xterm');
   await app.eval(async (t, folder) => {
     const { state, wsById, emit, EVENTS, GROUPS } = await t.import('store.js');
@@ -114,7 +116,7 @@ step('a guide for this repository is its .termilly/guides file', async () => {
   assert.ok((await rows()).includes('In a worktree: This repository'));
 });
 
-step('an agent in a worktree gets the repository\'s guide and where it is after its first prompt', async () => {
+step('an agent in a worktree gets the repository\'s guide and where it is besides its prompt, which stays as typed', async () => {
   await app.eval(async t => (await t.import('settings/page.js')).closeSettings());
   await app.eval(async t => {
     const { state, wsById, emit, EVENTS } = await t.import('store.js');
@@ -133,9 +135,26 @@ step('an agent in a worktree gets the repository\'s guide and where it is after 
     input.dispatchEvent(new globalThis.Event('input', { bubbles: true }));
     globalThis.document.querySelector('.pane.focused .compact-view:not([hidden]) .cv-send').click();
   });
-  await until(async () => (await prompts()).some(p => p.startsWith('Add a readme')), 'the prompt in the worktree');
-  const sent = (await prompts()).find(p => p.startsWith('Add a readme'));
-  assert.match(sent, /^Add a readme Commit when you finish\. Run the tests first\. You work in .+, a worktree on branch agent\/add-a-readme\.$/);
+  await until(async () => (await logged('hook')).length >= 2, 'the hooks of its first prompt');
+  assert.deepEqual((await logged('prompt')).map(e => e.text), ['Add a readme']);
+  const [start, prompt] = await logged('hook');
+  assert.match(JSON.parse(start.said).hookSpecificOutput.additionalContext, /^Commit when you finish\. Run the tests first\.\n\nYou work in .+, a worktree on branch agent\/add-a-readme\.$/);
+  assert.equal(prompt.said, '', 'once a session');
+});
+
+step('the Chat view shows the guides folded under the first prompt', async () => {
+  const pane = await app.eval(async t => (await t.import('panes.js')).focusedTab().id);
+  await app.eval((t, id, session) => t.fromHost('compact:lines', { id, session, reset: true, lines: [
+    { key: 'p1', kind: 'prompt', text: 'Add a readme', done: true }, { key: 'r1', kind: 'reply', text: 'Added.', done: true },
+    { key: 'p2', kind: 'prompt', text: 'Thanks', done: true },
+  ] }), pane, SESSION);
+  const heads = () => app.eval(() => [...globalThis.document.querySelectorAll('.pane.focused .cv-guides')].map(e => e.textContent.trim()));
+  await until(async () => (await heads()).length === 1, 'one, under the first prompt');
+  assert.deepEqual(await heads(), ['Guides']);
+  await app.screenshot('chat-guides-folded');
+  await app.click('.pane.focused .cv-guides-head');
+  await until(async () => (await heads())[0].includes('Run the tests first.'), 'its text');
+  await app.screenshot('chat-guides-open');
 });
 
 step('a worker gets its guides before how it reports', async () => {
