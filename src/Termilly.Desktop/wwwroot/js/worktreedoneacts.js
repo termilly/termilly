@@ -8,7 +8,7 @@ import { request } from './host.js';
 import { state, persist, emit, EVENTS, tabTitle } from './store.js';
 import { showToast } from './toasts.js';
 import { GIT_TAB } from './gitwindowstate.js';
-import { removeWorktree } from './worktree.js';
+import { removeWorktreeShown } from './worktree.js';
 import { finishTasks, reopenTasks } from './worktreetasks.js';
 import { SETTING_VALUES } from './constants.js';
 
@@ -21,9 +21,7 @@ const AFTER = SETTING_VALUES.afterMerge;
 const PLACE_NOTE = { moved: 'The branch was moved ahead; no folder was touched.', aside: 'Done in a worktree made for it, removed after.' };
 
 /** The steps of a merge the card shows while it runs, by their place in mergeSteps' list. */
-export const MERGE_STEP = Object.freeze({ merge: 0, close: 1 });
-/** How long the card says the terminal closes before it does, so the step can be read. */
-const CLOSING_SHOWN_MS = 700;
+export const MERGE_STEP = Object.freeze({ merge: 0, close: 1, remove: 2 });
 
 /**
  * What a merge into `into` does, step by step: the merge, then what Settings › Agents › After a merge leaves.
@@ -56,25 +54,23 @@ export async function merge(tab, wt, { into, kind }, doc, shown) {
   emit(EVENTS.gitChanged);
   const after = state.settings.agents.afterMerge;
   if (after !== AFTER.keep) {
-    if (shown) {
-      shown(MERGE_STEP.close);
-      await new Promise(r => setTimeout(r, CLOSING_SHOWN_MS));
-    }
-    return void await removeMerged(wt, merged.base, after === AFTER.removeBranch, doc);
+    shown?.(MERGE_STEP.close);
+    return void await removeMerged(wt, merged.base, after === AFTER.removeBranch, doc, () => shown?.(MERGE_STEP.remove));
   }
   const note = PLACE_NOTE[merged.place];
   if (note) showToast({ text: `Merged into ${merged.base}. ${note}` }, doc);
 }
 
 /**
- * The setting removes a merged worktree (and its branch): its terminals close, and a note says what went.
+ * The setting removes a merged worktree (and its branch): its terminals close once it's gone, and a note says what went.
  * @param {Worktree} wt
  * @param {string} base
  * @param {boolean} deleteBranch
  * @param {Document} doc
+ * @param {() => void} onRemoving the terminals' shells ended, and the removal starts
  */
-async function removeMerged(wt, base, deleteBranch, doc) {
-  const gone = await removeWorktree(wt, { deleteBranch, force: false, branchMerged: true });
+async function removeMerged(wt, base, deleteBranch, doc, onRemoving) {
+  const gone = await removeWorktreeShown(wt, { deleteBranch, force: false, branchMerged: true }, onRemoving);
   showToast({ text: gone.ok ? `Merged into ${base}. The worktree is removed.` : `Merged into ${base}. The worktree couldn’t be removed: ${gone.message}` }, doc);
 }
 

@@ -715,7 +715,7 @@ export function startShell(tab) {
 // The host noticed a terminal start or stop running a command (a child process of its shell).
 onHost(HOST.busy, m => {
   const tab = state.tabs.get(m.id);
-  if (!tab) return;
+  if (!tab || tab.ending) return;
   const before = tab.busy ?? null;
   const interactiveBefore = tab.interactive ?? null;
   tab.busy = m.busy ? m.name : null;
@@ -850,6 +850,7 @@ function waitForPrompt(tab) {
 
 /** @param {Tab} tab */
 export function restartShell(tab) {
+  if (tab.ending) return; // a new shell would hold the folder being removed
   tab.exited = false;
   clearActivity(tab);
   /** @type {TabView} */ (tab.view).term.reset();
@@ -1196,6 +1197,15 @@ function confirmPaste(tab, text) {
  */
 export function quiet(tab, ms = QUIET_MS) {
   tab.quietUntil = Math.max(tab.quietUntil ?? 0, Date.now() + ms);
+}
+
+/**
+ * Ends a terminal's shell and leaves the terminal as it is, its Chat too, for what closes it a little later.
+ * @param {Tab} tab
+ */
+export function endShell(tab) {
+  tab.ending = true;
+  send(PAGE.kill, { id: tab.id });
 }
 
 /** @param {Tab} tab */
