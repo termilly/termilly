@@ -19,6 +19,8 @@ const SAVE_DELAY_MS = 500;
  */
 const unsaved = new Map();
 const unsavedKey = (/** @type {string} */ root, /** @type {string} */ kind) => `${root}\n${kind}`;
+/** How many guides were written: a read that started before one was may hold the file from before it. */
+let written = 0;
 /** The repository a folder is in (null: none), as last read. @type {Map<string, string | null>} */
 const rootOf = new Map();
 
@@ -29,7 +31,10 @@ const rootOf = new Map();
  */
 export async function readGuides(folder) {
   if (!folder) return null;
+  const before = written;
   const found = await request(PAGE.repoguidesGet, { folder });
+  // A guide was written while this read: read again, so a Reset or an edit isn't undone by the file from before it.
+  if (written !== before) return readGuides(folder);
   rootOf.set(folder, found.root);
   if (found.root) {
     const typed = [...unsaved.values()].filter(u => u.root === found.root).map(u => [u.kind, u.text]);
@@ -115,6 +120,7 @@ export async function saveRepoGuide(root, kind, text) {
   unsaved.set(key, entry);
   keepRepoGuide(root, kind, text);
   const saved = await request(PAGE.repoguidesSave, { root, kind, text });
+  written++;
   if (unsaved.get(key) === entry) unsaved.delete(key);
   return saved.error;
 }

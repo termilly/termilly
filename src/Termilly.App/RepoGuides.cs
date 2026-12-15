@@ -39,7 +39,8 @@ internal static class RepoGuides
             }
             try
             {
-                if (File.ReadAllText(file.FullName) is { Length: <= SettingValues.GuideText.MaxLength } text)
+                // Checked out with Windows line ends, a guide still counts each line end once, as Settings does.
+                if (File.ReadAllText(file.FullName).Replace("\r\n", "\n", StringComparison.Ordinal) is { Length: <= SettingValues.GuideText.MaxLength } text)
                 {
                     guides[kind] = text;
                 }
@@ -99,6 +100,8 @@ internal static class RepoGuides
             return;
         }
         Directory.CreateDirectory(guides);
+        // A temporary file left from before may be a second name for another file (a hard link): writing it would change that one.
+        File.Delete(path + AppPaths.TempExtension);
         AppPaths.WriteAtomically(path, text);
         RepoSnippets.Hide(termilly);
     }

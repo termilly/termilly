@@ -123,6 +123,44 @@ public sealed class RepoGuidesTests : IDisposable
         Assert.Empty(found.Guides);
     }
 
+    [Fact]
+    public void A_leftover_temporary_file_linked_elsewhere_is_not_written_through()
+    {
+        var outside = _repo + ".outside.txt";
+        File.WriteAllText(outside, "keep me");
+        var path = RepoGuides.PathOf(_repo, SettingValues.GuideKind.Worker);
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        MakeFileHardLink(path + ".tmp", outside);
+        try
+        {
+            RepoGuides.Write(_repo, SettingValues.GuideKind.Worker, "Only the job.");
+            Assert.Equal("keep me", File.ReadAllText(outside));
+            Assert.Equal("Only the job.", File.ReadAllText(path));
+        }
+        finally
+        {
+            File.Delete(outside);
+        }
+    }
+
+    [Fact]
+    public void A_guide_checked_out_with_windows_line_ends_counts_its_lines_once()
+    {
+        var path = RepoGuides.PathOf(_repo, SettingValues.GuideKind.Worker);
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.WriteAllText(path, string.Concat(Enumerable.Repeat("abc\r\n", 1800)));
+        Assert.Equal(string.Concat(Enumerable.Repeat("abc\n", 1800)), RepoGuides.Read(null, _repo).Guides[SettingValues.GuideKind.Worker]);
+    }
+
+    /// <summary>A second name for a file (a hard link): no privilege needed on Windows or elsewhere.</summary>
+    private static void MakeFileHardLink(string link, string target)
+    {
+        var (program, args) = OperatingSystem.IsWindows() ? ("cmd.exe", new[] { "/c", "mklink", "/H", link, target }) : ("ln", new[] { target, link });
+        using var made = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(program, args) { CreateNoWindow = true, UseShellExecute = false, RedirectStandardOutput = true })!;
+        made.WaitForExit();
+        Assert.Equal(0, made.ExitCode);
+    }
+
     /// <summary>A folder link: a junction on Windows, which needs no privilege there (a symbolic link does).</summary>
     private static void MakeFolderLink(string link, string target)
     {
