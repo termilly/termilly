@@ -44,7 +44,7 @@ import { showToast } from './toasts.js';
 import { copyTable } from './tablecopy.js';
 import { asksPermission } from './inboxanswered.js';
 import { wireWorksIn, showWorksIn, startsInWorktree, sendToWorktree, isMoving } from './worksin.js';
-import { firstGuides } from './guides.js';
+import { firstGuides, typesGuides } from './guides.js';
 import { typedWithGuides } from './guiderules.js';
 import { linkTasks } from './worktreetasks.js';
 import { workersHtml, wireWorkers } from './workercards.js';
@@ -844,8 +844,8 @@ function submit(tab, input) {
   if (startsInWorktree(tab, hasPrompt(tab))) return void submitToWorktree(tab, input, text);
   input.value = '';
   if (c.el) fitInput(input, find(c.el, FEED));
-  // The first prompt takes the agent's guides after it (Settings › Agents › Guides).
-  const first = !hasPrompt(tab);
+  // Where the agent can't get its guides as it starts, the first prompt takes them after it (Settings › Agents › Guides).
+  const first = !hasPrompt(tab) && typesGuides(tab);
   c.sending = c.sending.then(async () => typePrompt(tab, first ? typedWithGuides(text, await firstGuides(tab)) : text));
 }
 
@@ -980,11 +980,18 @@ function drawNow(tab) {
 }
 
 /**
+ * The guides the shown session started with (js/guidesatstart.js), if any: OpenCode's come without a session.
+ * @param {Tab} tab
+ */
+const guidesShown = tab => (tab.guides && (!tab.guides.session || tab.guides.session === compactOf(tab).session) ? tab.guides.text : undefined);
+
+/**
  * How the feed's lines are drawn now.
  * @param {Tab} tab
  * @returns {import('./compactsteps.js').How}
  */
 const howDrawn = tab => ({
+  guides: guidesShown(tab),
   amount: pickedView(tab), style: styleNow(), toggled: compactOf(tab).toggled, picks: picksOf(tab),
   live: waitsForAnswer(tab) || tab.agent?.state === AGENT_STATE.working,
 });

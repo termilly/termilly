@@ -33,6 +33,13 @@
 .cv-goto svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1; }
 .cv-goto:hover:not(:disabled) { background: var(--hover); color: var(--text); }
 .cv-goto:disabled { color: var(--border-strong); cursor: default; }
+/* Under the first prompt, what Termilly told the agent besides it: one quiet word until it's opened. */
+.cv-guides { margin: 2px 0 10px; color: var(--faint); font-size: .85em; }
+.cv-guides-head { display: inline-flex; gap: 4px; align-items: center; padding: 0; color: inherit; }
+.cv-guides-head:hover { color: var(--text); }
+.cv-guides-head svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 1; }
+.cv-guides-text { margin-top: 4px; color: var(--muted); overflow-wrap: anywhere; white-space: pre-wrap; }
+[data-style="terminals"] .cv-guides { text-align: right; }
 .compact-view .cv-dot { border-radius: 0; }
 /* A view that shows everything under a step (Full, or Custom set so) shows a long command whole; the others cut it at the pane's edge. */
 [data-under="all"] .cv-subject { line-height: inherit; white-space: pre-wrap; overflow-wrap: anywhere; }

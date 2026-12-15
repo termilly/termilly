@@ -691,6 +691,7 @@ export function startShell(tab) {
   const { term } = /** @type {TabView} */ (tab.view);
   quiet(tab, STARTING_QUIET_MS);
   tab.startedAt = Date.now();
+  tab.hooksOn = state.settings.agents.integration;
   const ssh = isSsh(tab);
   // Where it was last (a restart, or the shell started again), else where it was opened. The host falls back to the
   // second when the first is gone, and says so (start:folder).

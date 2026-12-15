@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 const js = new URL('../../src/Termilly.Desktop/wwwroot/js', import.meta.url).href;
-const { GUIDE, GUIDE_STATE, DEFAULTS, guideState, guideText, withGuides, typedWithGuides, worktreeLine, editOf } = await import(`${js}/guiderules.js`);
+const { GUIDE, GUIDE_STATE, DEFAULTS, guideState, guideText, withGuides, typedWithGuides, guidesText, worktreeLine, editOf } = await import(`${js}/guiderules.js`);
 
 test('a guide is the repository\'s own, else the user\'s, else ours', () => {
   const kind = GUIDE.worktree;
@@ -37,6 +37,12 @@ test('guides go after the prompt, a blank line apart; empty ones are left out', 
 test('an agent in a worktree is told where it is', () => {
   assert.equal(worktreeLine({ folder: 'D:/r.worktrees/agent-x', branch: 'agent/x', base: 'main' }), 'You work in D:/r.worktrees/agent-x, a worktree on branch agent/x, made from main.');
   assert.equal(worktreeLine({ folder: '/r', branch: 'agent/x', base: null }), 'You work in /r, a worktree on branch agent/x.');
+  assert.equal(worktreeLine({ folder: '/r', branch: 'agent/new-1', base: 'main', unnamed: true }), 'You work in /r, a worktree on a branch of its own, which Termilly names after the first prompt, made from main.');
+});
+
+test('the guides an agent starts with are one text, their lines kept; none is empty', () => {
+  assert.equal(guidesText(['', 'Commit.\nDon\'t push.', 'You work in /r. ']), 'Commit.\nDon\'t push.\n\nYou work in /r.');
+  assert.equal(guidesText(['', ' ']), '');
 });
 
 test('typed into an agent, guides go on the prompt\'s last line, their own lines joined, so no line break presses Enter', () => {

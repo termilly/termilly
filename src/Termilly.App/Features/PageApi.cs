@@ -120,6 +120,10 @@ internal sealed class PageApi(PageChannel page, ISettingsStore settings, IAppWin
         }
     }
 
+    /// <summary>Asks the page one of its methods for the host itself; throws without an answer.</summary>
+    public Task<JsonNode?> AskMethodAsync(string method, JsonObject args, TimeSpan wait) =>
+        AskPageAsync(ToPage.Calls.Api, new JsonObject { [CallFields.Method] = method, [CallFields.Args] = args }, wait);
+
     /// <summary>A team member's call: the host keeps teams, so it's answered here, on a pool thread.</summary>
     private async Task<JsonObject> TeamAsync(JsonObject request)
     {

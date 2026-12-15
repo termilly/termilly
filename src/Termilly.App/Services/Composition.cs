@@ -98,6 +98,7 @@ internal static class Composition
         .AddSingleton<TeamApi>()
         .AddSingleton<IAgentListener, TeamAgentListener>()
         .AddSingleton<IAllowEverything, AllowEverythingTerminals>()
+        .AddSingleton<IAgentGuides>(p => new AgentGuides(p.GetRequiredService<PageApi>().AskMethodAsync, Path.Combine(Path.GetDirectoryName(AgentHooks.ClaudeSettingsPath)!, AgentFiles.Guides)))
         .AddStartable<AgentMonitor>()
         // After the agent hooks listen: the agents it starts report to them (EarlyAgents).
         .AddSingleton<EarlyShells>()

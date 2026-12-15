@@ -85,6 +85,8 @@ internal static class ApiMethods
     /// the worker reports back or asks its starter, which Termilly types to it.
     /// </summary>
     public const string WorkerStart = "worker_start";
+    /// <summary>The host's own, for the page: the guides of a terminal's agent (AgentGuides.cs). The pipe refuses it.</summary>
+    public const string Guides = "guides";
     public const string WorkerReport = "worker_report";
     public const string WorkerAsk = "worker_ask";
 

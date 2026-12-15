@@ -9,8 +9,9 @@ import { SETTING_VALUES, COMPACT_VERB } from './constants.js';
 /** @typedef {import('./protocol.js').Host_compactLines['lines'][number]} CompactLine */
 /**
  * How the lines are drawn: how much of them (one of SETTING_VALUES.agentView) and in which style (agentStyle), whether the
- * agent works on the newest turn, what the user opened or closed (by data-toggle's value), and the Custom view's picks.
- * @typedef {{ amount?: string, style?: string, live?: boolean, toggled?: Map<string, boolean>, picks?: Readonly<ViewPicks> }} How
+ * agent works on the newest turn, what the user opened or closed (by data-toggle's value), the Custom view's picks, and the
+ * guides the agent started with.
+ * @typedef {{ amount?: string, style?: string, live?: boolean, toggled?: Map<string, boolean>, picks?: Readonly<ViewPicks>, guides?: string }} How
  */
 
 const { agentView, viewUnder } = SETTING_VALUES;
@@ -30,8 +31,8 @@ const REMOVED = '-';
 /** How a diff starts what it says of a file's end, which is no line of it. */
 const NO_NEWLINE = '\\';
 
-/** What a click shows or hides (data-toggle): a step's own part, the rest of one of its parts, or a chapter's steps. */
-export const TOGGLE = Object.freeze({ step: 'step', output: 'output', diff: 'diff', command: 'command', chapter: 'chapter' });
+/** What a click shows or hides (data-toggle): a step's own part, the rest of one of its parts, a chapter's steps, or the agent's guides. */
+export const TOGGLE = Object.freeze({ step: 'step', output: 'output', diff: 'diff', command: 'command', chapter: 'chapter', guides: 'guides' });
 
 /**
  * The attributes of what a click shows or hides, and how it is now.

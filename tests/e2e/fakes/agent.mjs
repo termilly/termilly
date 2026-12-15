@@ -1,4 +1,5 @@
 ﻿// @ts-check
+import { execFileSync } from 'node:child_process';
 import { appendFileSync, readFileSync } from 'node:fs';
 import { emitKeypressEvents } from 'node:readline';
 const [agent, ...args] = process.argv.slice(2);
@@ -41,6 +42,22 @@ if (process.stdin.isTTY) process.stdin.setRawMode(true);
 // An input line (Codex's "› "), when asked for: what's typed shows after it, and Enter takes it (logged) and empties it.
 const mark = script.prompt.input;
 let typed = '';
+/**
+ * With prompt.hooks (a session's id), Termilly's hooks run as Codex runs them: the session's start only at its first
+ * prompt, then the prompt. What they print for the agent to read is logged.
+ */
+let hooked = false;
+function runHooks(prompt) {
+  const session = script.prompt.hooks;
+  if (!session) return;
+  const run = (event, payload) => {
+    const said = execFileSync(String(process.env.TERMILLY_HOOK_EXE), ['hook', '1', event, agent], { input: JSON.stringify({ session_id: session, cwd: process.cwd(), ...payload }), encoding: 'utf8' });
+    log({ event: 'hook', name: event, said });
+  };
+  if (!hooked) run('SessionStart', { source: 'startup' });
+  hooked = true;
+  run('UserPromptSubmit', { prompt });
+}
 /** How many rows the input line took when last drawn. */
 let inputRows = 1;
 function redrawInput() {
@@ -64,6 +81,7 @@ process.stdin.on('keypress', (text, key) => {
   }
   if (key.name === 'return') {
     log({ event: 'prompt', text: typed });
+    runHooks(typed);
     typed = '';
     // As Codex does: something else on its screen changes first (its status), the input line empties a while after.
     process.stdout.write('\x1b7\x1b[H\x1b8');

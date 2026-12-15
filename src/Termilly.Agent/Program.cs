@@ -38,7 +38,7 @@ return args switch
 };
 
 // A hook must never get in the agent's way: it prints nothing (some events read stdout as instructions) except the
-// allow decision of a terminal that allows everything (HookDecision), always exits 0, and gives up after a second if
+// allow decision of a terminal that allows everything and the agent's guides (HookDecision), always exits 0, and gives up after a second if
 // Termilly doesn't answer.
 static int Hook(string version, string hookEvent, string agent)
 {
@@ -82,7 +82,7 @@ static int Hook(string version, string hookEvent, string agent)
     {
         Protocol.Send(pipe, Protocol.EditMessage(pane, read.Payload), PipeTimeouts.Edit);
     }
-    // A terminal that allows everything: Claude runs what it asks for, nobody is asked.
+    // A terminal that allows everything: Claude runs what it asks for, nobody is asked. A new session: its guides.
     if (HookDecision.For(agent, read.Event, reply) is { } decision)
     {
         Console.Out.WriteLine(decision);
