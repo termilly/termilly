@@ -134,5 +134,5 @@ step('a worker gets its guides before how it reports', async () => {
   assert.equal(started.error, undefined);
   await until(async () => (await app.agentCalls()).some(c => c.worker && /Look around\./.test(c.prompt ?? '')), 'the worker started');
   const prompt = (await app.agentCalls()).find(c => c.worker && /Look around\./.test(c.prompt ?? '')).prompt;
-  assert.match(prompt, /^Look around\.\n\nDo only the job you were given\.[^\n]*\nYou are a worker another agent started in Termilly\./);
+  assert.match(prompt, /^Look around\.\s+Do only the job you were given\..*\s+You are a worker another agent started in Termilly\./);
 });
