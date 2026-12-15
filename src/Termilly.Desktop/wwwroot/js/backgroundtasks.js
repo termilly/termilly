@@ -1,7 +1,7 @@
 // @ts-check
 // An agent's background tasks (Features/BackgroundTasks.cs): the commands it started in the background, a Codex
 // review, a test run, a server. Its spinner stays while any runs and its "done" waits for them (store.js). They show
-// as rows under its terminal in the sidebar, and as a chip in its bar that opens the task viewer (taskviewer.js);
+// behind a mark on its terminal's row in the sidebar, and as a chip in its bar that opens the task viewer (taskviewer.js);
 // Settings › Terminal turns either off. The rows are taskrows.js.
 
 import { PAGE, HOST } from './protocol.js';

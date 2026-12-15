@@ -283,6 +283,8 @@ export const ICONS = {
   star: '<svg viewBox="0 0 16 16"><path d="M8 2.5l1.7 3.5 3.8.5-2.8 2.6.7 3.9L8 11.2 4.6 13l.7-3.9-2.8-2.6 3.8-.5z"/></svg>',
   // A branch: two commits on a line and one off it.
   git: '<svg viewBox="0 0 16 16"><circle cx="4.5" cy="3.5" r="1.5"/><circle cx="4.5" cy="12.5" r="1.5"/><circle cx="11.5" cy="5.5" r="1.5"/><path d="M4.5 5v6M11.5 7v.5c0 2-2 3-5.5 3.5"/></svg>',
+  // Background tasks: a terminal, and the edge of one behind it.
+  backgroundTasks: pixelIcon('5 2 9 1,13 3 1 8,2 5 10 1,2 6 1 7,11 6 1 7,2 13 10 1,4 7 1 1,5 8 1 1,4 9 1 1,7 10 3 1'),
   // A GitHub issue: a circle with a dot, the same glyph the Git window shows for an open one.
   issue: '<svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.5"/><circle cx="8" cy="8" r="1.5" fill="currentColor" stroke="none"/></svg>',
   // A window with a tab on top: terminals as tabs.

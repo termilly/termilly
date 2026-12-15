@@ -63,6 +63,12 @@ async function runInTerminal(app, script) {
   }, script);
 }
 
+/** Lists the terminal's tasks: the mark on its row in the sidebar. @param {any} app */
+async function listTasks(app) {
+  await app.waitFor('.tab-row .tasks-mark.running');
+  await app.click('.tasks-mark');
+}
+
 /** The first terminal's spinner, agent state and held "done". @param {any} app */
 const agentNow = app => app.eval(async t => {
   const { state, activityOf } = await t.import('store.js');
@@ -106,17 +112,29 @@ test('a background task keeps the spinner, shows its row and chip, and holds "do
     app = await startApp({ name: 'background-tasks', env });
     await runInTerminal(app, script);
 
-    // Running: the row, the chip, the spinner, and a "done" held back.
+    // Running: folded behind the mark on the terminal's row, which lists them, folds them and lists them again.
+    await app.waitFor('.tab-row .tasks-mark.running');
+    assert.equal(await app.eval(t => !!t.$('.task-row')), false);
+    await app.screenshot('tasks-folded');
+    await listTasks(app);
+    await app.waitFor('.task-row.running', { text: NAME });
+    await app.screenshot('tasks-listed');
+    await app.click('.tasks-mark');
+    await app.waitFor('.task-row', { gone: true });
+    await listTasks(app);
+
+    // Then the row, the chip, the spinner, and a "done" held back.
     await app.waitFor('.task-row.running', { text: NAME });
     await app.waitFor('.tasks-chip', { text: '1 task' });
     // The turn has ended (Stop) while the task runs.
     await soon(async () => (await agentNow(app)).state === 'done', 'the turn ended');
     assert.deepEqual(await agentNow(app), { spin: 'spin', state: 'done', held: true });
 
-    // Settings › Agents: Workspace off takes the rows away, the chip stays; on again brings them back.
+    // Settings › Agents: Workspace off takes the mark and the rows away, the chip stays; on again brings them back.
     await app.eval(async t => (await t.import('settings.js')).openSettings('agents'));
     await app.click('[data-flag="agents.tasksInSidebar"]');
     await app.waitFor('.task-row', { gone: true });
+    await app.waitFor('.tasks-mark', { gone: true });
     await app.waitFor('.tasks-chip', { text: '1 task' });
     await app.click('[data-flag="agents.tasksInSidebar"]');
     await app.waitFor('.task-row.running', { text: NAME });
@@ -164,6 +182,7 @@ test('a Codex command still running when the turn ends is a task till its rollou
     await runInTerminal(app, script);
 
     // Running: its row, and the turn's "done" held back.
+    await listTasks(app);
     await app.waitFor('.task-row.running', { text: DEV });
     await soon(async () => (await agentNow(app)).state === 'done', 'the turn ended');
     assert.deepEqual(await agentNow(app), { spin: 'spin', state: 'done', held: true });
@@ -190,6 +209,7 @@ test("a task's row shows it live beside the terminal, below as Settings says, an
   try {
     app = await startApp({ name: 'background-tasks-viewer', env });
     await runInTerminal(app, script);
+    await listTasks(app);
     await app.waitFor('.task-row.running', { text: NAME });
 
     // Its row opens the viewer beside the terminal, its output there and growing as the file does.

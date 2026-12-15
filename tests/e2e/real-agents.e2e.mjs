@@ -155,6 +155,8 @@ step('the prompt box keeps its text across the views, and nothing is sent', asyn
 
 step('a background task it starts shows, and Stop ends its process', async () => {
   await ask(`Use the Bash tool with run_in_background set to true to run exactly: ${TASK}. Then reply with one word: started.`);
+  await app.waitFor('.tasks-mark.running', { timeoutMs: AGENT_MS });
+  await app.click('.tasks-mark');
   await until(() => app.eval(t => t.visible('.task-row.running')), { timeoutMs: AGENT_MS, description: 'its task shows, running' });
   await until(() => taskProcesses().length > 0, { description: 'its process runs' });
   await app.click('.task-row.running .task-stop');
