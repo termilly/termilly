@@ -6,7 +6,7 @@
 // The title bar's + makes things in the workspace in front; the + on a workspace's row in the sidebar, and New terminal
 // here in its right-click menu (this menu opens beside that one), in that one.
 
-import { state, emit, on, wsById, defaultProfile, EVENTS } from './store.js';
+import { state, emit, on, wsById, defaultProfile, installedAgents, EVENTS } from './store.js';
 import { newMenuGroups } from './newkinds.js';
 import { PAGE } from './protocol.js';
 import { send } from './host.js';
@@ -117,17 +117,20 @@ function wholeMenu() {
   ];
 }
 
-/** What's made with agents besides starting one. @returns {Row[]} */
-const agentRows = () => [
+/** What's made with agents besides starting one: nothing while no agent is installed, as there is none to run. @returns {Row[]} */
+const agentRows = () => (!installedAgents().length ? [] : [
   { name: 'Agent in a worktree', make: MAKE.worktree, icon: NEW_MENU_ICONS.worktree },
   { name: 'Team run', make: MAKE.teamRun, icon: NEW_MENU_ICONS.team, submenu: teamEntries },
-];
+]);
+
+/** The Team run submenu's New team, to find by typing: there only when Team run is. @returns {Row[]} */
+const newTeamRows = () => (installedAgents().length ? [{ name: LABEL.team, make: MAKE.team, icon: NEW_MENU_ICONS.add }] : []);
 
 /** Everything there is, hosts too, in one list to find in. @returns {Group[]} */
 function everything() {
   const { agents, terminals, ssh, devices } = newMenuGroups(state.profiles);
   return [
-    { label: LABEL.agents, rows: [...agents.map(profileRow), ...agentRows(), { name: LABEL.team, make: MAKE.team, icon: NEW_MENU_ICONS.add }] },
+    { label: LABEL.agents, rows: [...agents.map(profileRow), ...agentRows(), ...newTeamRows()] },
     { label: LABEL.terminals, rows: terminals.map(profileRow) },
     { label: LABEL.computers, rows: [computerRow] },
     { label: LABEL.ssh, rows: [{ name: LABEL.sshHost, make: MAKE.sshHost, icon: NEW_MENU_ICONS.add }, ...ssh.map(hostRow)] },

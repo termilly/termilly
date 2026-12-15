@@ -42,6 +42,19 @@ test('one list: agents, then shells, with the hosts behind entries of their own'
   assert.equal(items.innerHTML.split('Default').length, 2);
 });
 
+test('with no agent installed there is no Agent in a worktree or Team run, nor by typing; they come once one is found', () => {
+  reset(PROFILES.filter(p => p.id !== 'claude'));
+  assert.deepEqual(shown(), { rows: ['pwsh', 'cmd', 'computer', 'ssh', 'devices'], heads: ['Terminals'], picked: 'pwsh' });
+  for (const typed of ['agent in a worktree', 'team run', 'new team']) {
+    type(typed);
+    assert.deepEqual(shown().rows, [], typed);
+  }
+  type('');
+  state.profiles = PROFILES;
+  renderNewMenu();
+  assert.deepEqual(shown().rows.slice(0, 3), ['claude', 'worktree', 'teamRun']);
+});
+
 test('rows show no shortcut digits, no keys on hover and no counts of their submenus', () => {
   reset();
   assert.doesNotMatch(items.innerHTML, /new-digit|new-keys|<kbd|Ctrl|>\s*\d+\s*</);
