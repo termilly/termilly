@@ -9,10 +9,8 @@ import { scheduleFit } from './terminals.js';
 import { byId, dockRight, isAcross, DOCK_AWAY, DOCK_SIDE, WORKSPACE_ID } from './dom.js';
 import { detach, closeWindow, focusWindow, isDetached } from './windows.js';
 import { isShortcut } from './keymap.js';
-import { roomPast, dockEdgeAt } from './sidebardock.js';
+import { dockArea, dockEdgeAt } from './sidebardock.js';
 
-/** The room the Notepad takes: To do docks just inside it. */
-export const NOTEPAD_DOCK = '--notepad-dock';
 /** Its narrowest width, and its width until it's dragged; its widest is half the terminals' area (app.css). */
 const MIN_WIDTH_PX = 280;
 const DEFAULT_WIDTH_PX = 360;
@@ -43,6 +41,7 @@ const EDGE_BAND_PX = 120;
  * @property {string} handle its handle in a window of its own on Linux: dragged back into the main window (js/panes.js)
  * @property {string} dockVar the CSS variable with the room it takes (dockRight)
  * @property {string} [inside] the CSS variable of a panel it docks just inside of: it lands past that one's room
+ * @property {string} beside the CSS variable of the other such panel: on the top or bottom it ends where that one starts on a side
  * @property {() => DockKept} stored
  * @property {HTMLElement} button its title bar button
  * @property {() => void} [showCount] shows what its button counts, if it counts anything
@@ -118,14 +117,13 @@ class DockPanel {
     if (!this.o.panel.hidden) this.o.render();
   }
 
-  /** The terminals' area, less the room of a panel it docks inside of and, on the right, the sidebars'. */
-  dockArea() {
-    const workspace = byId(WORKSPACE_ID);
-    const { left, top, right, bottom } = workspace.getBoundingClientRect();
-    /** @param {string} [edge] */
-    const room = edge => roomPast(edge, this.o.inside, workspaceRoom);
-    const [x, y] = [left + room(DOCK_SIDE.left), top + room(DOCK_SIDE.top)];
-    return new DOMRect(x, y, right - room() - x, bottom - room(DOCK_SIDE.bottom) - y);
+  /**
+   * What's free for it on an edge of the terminals' area: inside the sidebars, and past the other panel's room.
+   * @param {string} side
+   */
+  dockArea(side) {
+    const { left, top, right, bottom } = dockArea(byId(WORKSPACE_ID).getBoundingClientRect(), side, this.o, workspaceRoom);
+    return new DOMRect(left, top, right - left, bottom - top);
   }
 
   /**
@@ -134,7 +132,7 @@ class DockPanel {
    * @param {string} side
    */
   dockZone(side) {
-    const area = this.dockArea();
+    const area = this.dockArea(side);
     const kept = this.o.stored();
     if (isAcross(side)) {
       const height = Math.min(area.height / 2, Math.max(MIN_HEIGHT_PX, kept.height ?? DEFAULT_HEIGHT_PX));
