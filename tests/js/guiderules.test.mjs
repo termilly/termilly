@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 const js = new URL('../../src/Termilly.Desktop/wwwroot/js', import.meta.url).href;
-const { GUIDE, GUIDE_STATE, DEFAULTS, guideState, guideText, withGuides, worktreeLine, editOf } = await import(`${js}/guiderules.js`);
+const { GUIDE, GUIDE_STATE, DEFAULTS, guideState, guideText, withGuides, typedWithGuides, worktreeLine, editOf } = await import(`${js}/guiderules.js`);
 
 test('a guide is the repository\'s own, else the user\'s, else ours', () => {
   const kind = GUIDE.worktree;
@@ -37,4 +37,9 @@ test('guides go after the prompt, a blank line apart; empty ones are left out', 
 test('an agent in a worktree is told where it is', () => {
   assert.equal(worktreeLine({ folder: 'D:/r.worktrees/agent-x', branch: 'agent/x', base: 'main' }), 'You work in D:/r.worktrees/agent-x, a worktree on branch agent/x, made from main.');
   assert.equal(worktreeLine({ folder: '/r', branch: 'agent/x', base: null }), 'You work in /r, a worktree on branch agent/x.');
+});
+
+test('typed into an agent, guides go on the prompt\'s last line, their own lines joined, so no line break presses Enter', () => {
+  assert.equal(typedWithGuides('Fix it.', ['Commit.\nDon\'t push.', '', 'You work in /r.']), 'Fix it. Commit. Don\'t push. You work in /r.');
+  assert.equal(typedWithGuides('Fix it.', ['']), 'Fix it.');
 });

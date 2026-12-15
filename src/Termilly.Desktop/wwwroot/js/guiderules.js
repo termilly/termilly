@@ -71,6 +71,17 @@ export function editOf(kind, text) {
 export const withGuides = (prompt, guides) => [prompt, ...guides.map(g => g.trim()).filter(Boolean)].join('\n\n');
 
 /**
+ * A prompt typed into an agent's input line, with its guides after it on the same line: a line break there would be
+ * Enter to an agent that doesn't take pastes, so their own lines are joined too.
+ * @param {string} prompt
+ * @param {readonly string[]} guides
+ */
+export function typedWithGuides(prompt, guides) {
+  const after = guides.map(g => g.replace(/\s*\r?\n\s*/g, ' ').trim()).filter(Boolean).join(' ');
+  return after ? `${prompt} ${after}` : prompt;
+}
+
+/**
  * Termilly's own part for an agent in a worktree: where it is.
  * @param {{ folder: string, branch: string, base: string | null }} at
  */

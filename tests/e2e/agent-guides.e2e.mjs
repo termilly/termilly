@@ -122,7 +122,7 @@ step('an agent in a worktree gets the repository\'s guide and where it is after 
   });
   await until(async () => (await prompts()).some(p => p.startsWith('Add a readme')), 'the prompt in the worktree');
   const sent = (await prompts()).find(p => p.startsWith('Add a readme'));
-  assert.match(sent, /^Add a readme\n\nCommit when you finish\. Run the tests first\.\n\nYou work in .+, a worktree on branch agent\/add-a-readme\.$/);
+  assert.match(sent, /^Add a readme Commit when you finish\. Run the tests first\. You work in .+, a worktree on branch agent\/add-a-readme\.$/);
 });
 
 step('a worker gets its guides before how it reports', async () => {

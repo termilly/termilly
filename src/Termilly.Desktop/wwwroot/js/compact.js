@@ -45,7 +45,7 @@ import { copyTable } from './tablecopy.js';
 import { asksPermission } from './inboxanswered.js';
 import { wireWorksIn, showWorksIn, startsInWorktree, sendToWorktree, isMoving } from './worksin.js';
 import { firstGuides } from './guides.js';
-import { withGuides } from './guiderules.js';
+import { typedWithGuides } from './guiderules.js';
 import { workersHtml, wireWorkers } from './workercards.js';
 import { questionsHtml, waitingIn, wireQuestions, questionKey } from './compactquestions.js';
 import { watchQuestions } from './questions.js';
@@ -830,7 +830,7 @@ function submit(tab, input) {
   if (c.el) fitInput(input, find(c.el, FEED));
   // The first prompt takes the agent's guides after it (Settings › Agents › Guides).
   const first = !hasPrompt(tab);
-  c.sending = c.sending.then(async () => typePrompt(tab, first ? withGuides(text, await firstGuides(tab)) : text));
+  c.sending = c.sending.then(async () => typePrompt(tab, first ? typedWithGuides(text, await firstGuides(tab)) : text));
 }
 
 /**

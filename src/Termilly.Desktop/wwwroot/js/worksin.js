@@ -19,7 +19,7 @@ import { AGENTS, agentOfCommand } from './agentkinds.js';
 import { repoOf, tabFolder } from './gitstatus.js';
 import { markWorktree, awaitsName } from './worktree.js';
 import { firstGuides } from './guides.js';
-import { withGuides } from './guiderules.js';
+import { typedWithGuides } from './guiderules.js';
 import { terminalReady } from './together.js';
 import { copyOut } from './textmenu.js';
 import { setUp, setupCommand, editSetupCommand, SETUP_END } from './worktreesetup.js';
@@ -234,7 +234,7 @@ async function moveToWorktree(tab, prompt, type) {
   const ready = await terminalReady(next, Date.now() + START_WAIT_MS);
   if (ready && state.tabs.has(next.id) && runningAgent(next)) {
     // After the prompt, the guides for an agent on a branch of its own (Settings › Agents › Guides), and where it is.
-    await type(next, withGuides(prompt, await firstGuides(next)));
+    await type(next, typedWithGuides(prompt, await firstGuides(next)));
   } else {
     copyOut(prompt, SOURCE);
     showToast({ text: 'The agent didn’t start in the worktree. Your prompt is copied: paste it there.' }, next.view?.el.ownerDocument ?? document);
