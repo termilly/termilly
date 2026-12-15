@@ -982,18 +982,11 @@ function drawNow(tab) {
 }
 
 /**
- * The guides the shown session started with (js/guidesatstart.js), if any: OpenCode's come without a session.
- * @param {Tab} tab
- */
-const guidesShown = tab => (tab.guides && (!tab.guides.session || tab.guides.session === compactOf(tab).session) ? tab.guides.text : undefined);
-
-/**
  * How the feed's lines are drawn now.
  * @param {Tab} tab
  * @returns {import('./compactsteps.js').How}
  */
 const howDrawn = tab => ({
-  guides: guidesShown(tab),
   amount: pickedView(tab), style: styleNow(), toggled: compactOf(tab).toggled, picks: picksOf(tab),
   live: waitsForAnswer(tab) || tab.agent?.state === AGENT_STATE.working,
 });
