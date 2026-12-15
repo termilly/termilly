@@ -21,7 +21,7 @@ const REMOVING_SHOWN_MS = 700;
 /**
  * Marks a terminal as working in a worktree the host made, so Clean up worktree finds it.
  * @param {Tab} tab
- * @param {import('./protocol.js').Host_worktreeReply_0} m the host's answer: the worktree it made
+ * @param {{ repo: string, path: string, branch: string, copied?: number }} m the worktree: the one the host made, or a closed terminal's
  */
 export function markWorktree(tab, m) {
   tab.worktree = { repo: m.repo, path: m.path, branch: m.branch };
