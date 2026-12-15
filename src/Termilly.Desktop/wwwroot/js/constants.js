@@ -289,6 +289,12 @@ export const START_CHECK = Object.freeze({
   failed: 'failed',
 });
 
+/** C#: SharedChoices (Teams/TeamWords.cs). */
+export const SHARED_CHOICE = Object.freeze({
+  inOrder: 'inOrder',
+  asIs: 'asIs',
+});
+
 /** C#: CheckChoices (Teams/TeamWords.cs). */
 export const CHECK_CHOICE = Object.freeze({
   fixFirst: 'Fix it first',
@@ -319,6 +325,7 @@ export const BUILT_IN_TEAM = Object.freeze({
 export const TEAM_ACTION = Object.freeze({
   approve: 'approve',
   aboutPlan: 'aboutPlan',
+  sharedFiles: 'sharedFiles',
   checkAgain: 'checkAgain',
   land: 'land',
   sendBack: 'sendBack',

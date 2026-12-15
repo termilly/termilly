@@ -52,7 +52,7 @@ internal static partial class Mcp
             (ApiFields.DoneWhen, Types.String, "How the Reviewer will know it's done, in a line"),
             (ApiFields.Who, Types.String, "The specialist to give it to, by name, when your brief lists some; leave it out for a Builder. For one that reviews, the task is a review: after names exactly one earlier task that gets built (not a design or a review)"),
             (ApiFields.Design, Types.Boolean, "True for a task that needs mock-ups first (the Designer makes three, the user picks one)"));
-        task[ApiFields.Files] = ListOf(Types.String, "The files it should change or add");
+        task[ApiFields.Files] = ListOf(Types.String, "The files it should change or add, as paths from the repository's top. Tasks that change the same file may conflict: split the work another way, or let the later one wait (after)");
         task[ApiFields.After] = ListOf(Types.Integer, "Numbers of earlier tasks (from 1) that must be accepted first");
         var question = Properties((ApiFields.Question, Types.String, "The question"), (ApiFields.Recommended, Types.String, "Your recommendation, one of the choices"));
         question[ApiFields.Choices] = ListOf(Types.String, "The answers to pick from");

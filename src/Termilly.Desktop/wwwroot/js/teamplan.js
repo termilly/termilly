@@ -11,6 +11,7 @@ import { TEAM_ACTION, TEAM_ROLE } from './constants.js';
 import { agentBadge, iconHtml, TEAM_ICON } from './teamviews.js';
 import { foldHtml, goalBesidesTitle, goalInShortHtml, shortApproach, paragraphsOf, FOLD } from './teamshort.js';
 import { afterText, doerOf, teamMember } from './teamwho.js';
+import { sharedFilesHtml, sharedShort, taskFilesHtml } from './teamshared.js';
 import { asksAboutCheck, checkFact, checkQuestionHtml } from './teamcheck.js';
 
 /** Clicks in the plan the page keeps itself: a choice picked for one of its questions. */
@@ -72,9 +73,9 @@ function factsHtml(run) {
   return `<div class="tm-pfacts">${facts.map(([icon, big, small, look]) => `<div class="tm-stat">${iconHtml(icon)}<b>${escapeHtml(big)}</b><span${look ? ` class="${look}"` : ''}>${escapeHtml(small)}</span></div>`).join('')}</div>`;
 }
 
-/** A task's Done when and the files it expects. @param {import('./teamstate.js').RunTask} t */
-const doneAndFilesHtml = t => `${t.doneWhen ? `<div class="tm-pdone">${iconHtml(ICONS.tick)}<span><b>Done when</b> ${escapeHtml(t.doneWhen)}</span></div>` : ''}
-  ${t.files?.length ? `<div class="tm-pfiles">${iconHtml(ICONS.diff)}${escapeHtml(t.files.join(', '))}</div>` : ''}`;
+/** A task's Done when and the files it expects. @param {import('./teamstate.js').TeamRun} run @param {import('./teamstate.js').RunTask} t */
+const doneAndFilesHtml = (run, t) => `${t.doneWhen ? `<div class="tm-pdone">${iconHtml(ICONS.tick)}<span><b>Done when</b> ${escapeHtml(t.doneWhen)}</span></div>` : ''}
+  ${t.files?.length ? `<div class="tm-pfiles">${iconHtml(ICONS.diff)}${taskFilesHtml(run, t)}</div>` : ''}`;
 
 /** Who does it, with its agent's badge. @param {import('./teamstate.js').TeamRun} run @param {import('./teamstate.js').RunTask} t */
 function doerHtml(run, t) {
@@ -86,7 +87,7 @@ function doerHtml(run, t) {
 const taskHtml = (run, t) => `<div class="tm-ptask"><div class="tm-ptask-head"><span class="tm-tnum">#${t.number}</span><b>${escapeHtml(t.title)}</b>${afterHtml(t)}
     ${doerHtml(run, t)}</div>
   ${t.details ? `<div class="tm-pdid">${escapeHtml(t.details)}</div>` : ''}
-  ${doneAndFilesHtml(t)}</div>`;
+  ${doneAndFilesHtml(run, t)}</div>`;
 
 /** How the Orchestrator would do it, in two sentences, then all of it in a closed box. @param {import('./teamstate.js').TeamRun} run */
 function approachHtml(run) {
@@ -130,7 +131,7 @@ function whoDoesIt(run, t) {
 function oneTaskHtml(run) {
   const who = whoDoesIt(run, run.tasks[0]);
   return `<div class="tm-pone">${iconHtml(ICONS.tick)}<div><b>One task: the goal as written</b><div class="tm-pone-who">${who.agent ? `${agentBadge(who.agent)} ` : ''}${escapeHtml(who.text)}</div>
-    ${doneAndFilesHtml(run.tasks[0])}</div></div>`;
+    ${doneAndFilesHtml(run, run.tasks[0])}</div></div>`;
 }
 
 /**
@@ -159,16 +160,16 @@ const fromHtml = link => (link
  * The plan's parts, between what's above and below them.
  * @param {import('./teamstate.js').TeamRun} run
  * @param {{ link: boolean } | null} from
- * @param {{ questions: string, foot: string }} ends
+ * @param {{ shared?: string, questions: string, foot: string }} ends shared: what stands above the tasks about files they share
  */
-function sheetHtml(run, from, { questions, foot }) {
+function sheetHtml(run, from, { shared = '', questions, foot }) {
   const leftOut = run.planLeftOut ?? [];
   return `<div class="tm-plan"><div class="tm-plan-main">
     ${labHtml('The goal')}${goalInShortHtml(run)}
     ${from ? fromHtml(from.link) : ''}
     ${approachHtml(run)}
     ${factsHtml(run)}
-    ${labHtml('The tasks', howMany(run))}${wholeGoalTask(run) ? oneTaskHtml(run) : run.tasks.map(t => taskHtml(run, t)).join('')}
+    ${labHtml('The tasks', howMany(run))}${shared}${wholeGoalTask(run) ? oneTaskHtml(run) : run.tasks.map(t => taskHtml(run, t)).join('')}
     ${leftOut.length ? `${labHtml('Not in this plan')}<div class="tm-pout">${leftOut.map(o => `<div>${iconHtml(ICONS.cross)}${escapeHtml(o)}</div>`).join('')}</div>` : ''}
     ${questions}
     ${foot}</div></div>`;
@@ -185,7 +186,7 @@ const askedHtml = rows => (rows ? `${labHtml('Asks you first')}${rows}` : '');
  * @param {{ link: boolean } | null} [from] it came from a To do task; link: the To do panel is here to open it in
  */
 export function planViewHtml(run, item, draftOf, from = null) {
-  return sheetHtml(run, from, { questions: askedHtml(questionsHtml(run, item, draftOf) + checkQuestionHtml(run, item)), foot: footHtml(escapeHtml(item.id), draftOf(item.id), hasOrchestrator(run)) });
+  return sheetHtml(run, from, { shared: sharedFilesHtml(run, hasOrchestrator(run)), questions: askedHtml(questionsHtml(run, item, draftOf) + checkQuestionHtml(run, item)), foot: footHtml(escapeHtml(item.id), draftOf(item.id), hasOrchestrator(run)) });
 }
 
 /** The questions with the answers you gave. @param {import('./teamstate.js').TeamRun} run */
@@ -245,8 +246,10 @@ export function planCardHtml(run, plan, open) {
   const asks = (run.planQuestions?.length ?? 0) + (asksAboutCheck(run) ? 1 : 0);
   const s = asks === 1 ? '' : 's';
   const id = escapeHtml(plan.id);
+  const shared = sharedShort(run);
   return `<div class="tm-pcard"><button class="tm-pcard-fold" data-plan-tasks="${id}" data-f="plan-tasks-${id}" aria-expanded="${open}">${open ? ICONS.chevronDown : ICONS.chevronRight}<span>Plan ready: ${howMany(run)} <span class="tm-pcard-team">${escapeHtml(`· ${run.team.name}${limit}`)}</span></span></button>
     ${open ? `<div class="tm-pcard-tasks">${run.tasks.map(t => `<div title="${escapeHtml(t.title)}"><span class="tm-tnum">#${t.number}</span><span class="tm-pcard-title">${escapeHtml(t.title)}</span><span class="tm-prole">${escapeHtml(doerOf(run, t).name)}</span></div>`).join('')}</div>` : ''}
     ${first ? `<div class="tm-pcard-says">${escapeHtml(first)}</div>` : ''}
-    ${asks ? `<div class="tm-pcard-asks">${asks} question${s}. Approve takes the suggested answer${s}.</div>` : ''}</div>`;
+    ${asks ? `<div class="tm-pcard-asks">${asks} question${s}. Approve takes the suggested answer${s}.</div>` : ''}
+    ${shared ? `<div class="tm-pcard-asks">${shared}</div>` : ''}</div>`;
 }

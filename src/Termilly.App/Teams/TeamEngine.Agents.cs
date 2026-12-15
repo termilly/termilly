@@ -107,6 +107,7 @@ internal sealed partial class TeamEngine
         run.PlanShort = Shortened((extras ?? PlanExtras.None).Short, PlanShortLength);
         run.PlanLeftOut = (extras ?? PlanExtras.None).LeftOut;
         run.PlanQuestions = [.. (extras ?? PlanExtras.None).Questions.Select(q => q with { Answer = null })];
+        run.PlanShared = PlanOverlaps.Find(run);
         run.State = RunStates.PlanReady;
         Close(run, InboxKinds.Plan, null, "Replaced");
         Say(run, member.Id, TeamParties.You, MessageKinds.Report, $"Plan: {tasks.Count} tasks");

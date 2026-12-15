@@ -26,7 +26,7 @@ internal sealed class FileLimit
 
     /// <summary>The patterns as typed, made plain: trimmed, \ as /, from the top; blank ones left out.</summary>
     public static FileLimit Of(IReadOnlyList<string>? patterns) =>
-        new([.. (patterns ?? []).Select(Plain).Where(p => p.Length > 0)]);
+        new([.. (patterns ?? []).Select(FromTop).Where(p => p.Length > 0)]);
 
     /// <summary>A run's specialist's limit, by its name; no specialist: any file.</summary>
     public static FileLimit For(TeamRun run, string? specialist) =>
@@ -38,7 +38,8 @@ internal sealed class FileLimit
 
     public override string ToString() => string.Join(Separator, Patterns);
 
-    private static string Plain(string pattern)
+    /// <summary>A path or pattern as typed, made plain: trimmed, \ as /, from the repository's top.</summary>
+    public static string FromTop(string pattern)
     {
         var plain = pattern.Trim().Replace('\\', Slash);
         while (plain.StartsWith(ThisFolder, StringComparison.Ordinal))

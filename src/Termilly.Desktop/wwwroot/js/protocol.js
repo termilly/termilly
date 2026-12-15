@@ -664,7 +664,7 @@ export const HOST = Object.freeze({
 /** @typedef {{ requestId?: string|null, task?: string, name?: string }} Page_taskFilesPicture */
 /** @typedef {{ requestId?: string|null, task?: string, name?: string, text?: string|null, data?: string|null }} Page_taskFilesWrite */
 /** @typedef {{ id?: string, session?: string|null, agent?: string, name?: string|null, prompts?: Array<string>|null, request?: number }} Page_tasknameAsk */
-/** @typedef {{ requestId?: string, run?: string, action?: string, task?: number|null, item?: string|null, text?: string|null, member?: string|null, shown?: boolean, finish?: any|null, answers?: Array<string>|null }} Page_teamAction */
+/** @typedef {{ requestId?: string, run?: string, action?: string, task?: number|null, item?: string|null, text?: string|null, member?: string|null, shown?: boolean, finish?: any|null, answers?: Array<string>|null, shared?: number }} Page_teamAction */
 /** @typedef {{ requestId?: string, folder?: string }} Page_teamCheckAsk */
 /** @typedef {{ pane?: string }} Page_teamMemberClosed */
 /** @typedef {{ run?: string, member?: string, pane?: string, launch?: string }} Page_teamMemberOpened */

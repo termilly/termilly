@@ -8,6 +8,7 @@ import { TEAM_ACTION } from './constants.js';
 import { teamAction, planAsk } from './teamstate.js';
 import { findTask, openTodo } from './todo.js';
 import { PLAN_ACT, answersOf, pickAnswer, forgetPicks } from './teamplan.js';
+import { SPLIT_ACT, chooseShared, splitText } from './teamshared.js';
 import { CHECK_PICK, checkAnswer, pickCheck, forgetCheck } from './teamcheck.js';
 
 /** Abort's question, and its button. */
@@ -25,15 +26,40 @@ export async function abortRun(run) {
 }
 
 /**
- * A click in the plan the page handles: a choice picked, From To do, Approve with your answers, Abort. True when it
+ * A click on files that tasks of the plan share: your choice, or the words that ask for another split, put in the
+ * plan's field. True when it was one.
+ * @param {import('./teamstate.js').TeamRun} run
+ * @param {{ id: string }} plan the plan's item
+ * @param {HTMLElement} button
+ * @param {string} what
+ * @param {(field: HTMLElement) => void} keepDraft keeps what's typed in a field
+ */
+function clickShared(run, plan, button, what, keepDraft) {
+  if (what === TEAM_ACTION.sharedFiles) {
+    chooseShared(run, plan, button).catch(failed);
+    return true;
+  }
+  if (what !== SPLIT_ACT) return false;
+  const shared = run.planShared?.[Number(button.dataset.shared)];
+  const field = /** @type {HTMLInputElement | null | undefined} */ (button.closest('.tm-plan')?.querySelector(`[data-tm-text="${plan.id}"]`));
+  if (!shared || !field) return true;
+  field.value = splitText(shared, field.value);
+  keepDraft(field);
+  field.focus();
+  return true;
+}
+
+/**
+ * A click in the plan the page handles: a choice picked, its shared files, From To do, Approve with your answers, Abort. True when it
  * was one.
  * @param {import('./teamstate.js').TeamRun} run
  * @param {HTMLElement} button
  * @param {string} what
- * @param {{ draftOf: (key: string) => string, redraw: () => void }} page
+ * @param {{ draftOf: (key: string) => string, keepDraft: (field: HTMLElement) => void, redraw: () => void }} page
  */
-export function clickPlan(run, button, what, { draftOf, redraw }) {
+export function clickPlan(run, button, what, { draftOf, keepDraft, redraw }) {
   const plan = planAsk(run);
+  if (plan && clickShared(run, plan, button, what, keepDraft)) return true;
   if (what === PLAN_ACT.pick) {
     if (plan) pickAnswer(plan, Number(button.dataset.q), button.dataset.choice ?? '');
     redraw();

@@ -55,6 +55,20 @@
 .tm-plan-foot .tm-abort { margin-left: auto; }
 .tm-abort, .inbox-team-tools [data-danger] { color: var(--danger-text); }
 
+/* Tasks that change the same files: a box above the tasks, then a line once you chose (js/teamshared.js). */
+.tm-shared { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-start; margin-bottom: 8px; padding: 10px 12px; border: 1px solid var(--ask-border); border-radius: 9px; background: linear-gradient(var(--ask-fill), var(--ask-fill)), var(--surface); }
+.tm-plan :is(.tm-shared, .tm-shared-chosen) .ic { flex: none; width: 16px; height: 16px; color: var(--muted); }
+.tm-plan :is(.tm-shared, .tm-shared-chosen) .ic svg { display: block; width: 16px; height: 16px; stroke-width: 1; }
+.tm-plan .tm-shared .ic { color: var(--attention); }
+.tm-plan .tm-shared-chosen .ic.ok { color: var(--ok); }
+.tm-shared-says { display: flex; flex: 1 1 300px; flex-direction: column; gap: 2px; min-width: 0; color: var(--muted); font-size: 12px; line-height: 1.45; }
+.tm-shared-says b { color: var(--text-strong); font-size: 13px; font-weight: 600; }
+:is(.tm-shared, .tm-shared-chosen) code { font-family: var(--mono); font-size: .94em; overflow-wrap: anywhere; }
+.tm-shared-btns { display: flex; flex: 1 0 100%; flex-wrap: wrap; gap: 6px; padding-left: 24px; }
+.tm-shared-chosen { display: flex; gap: 8px; align-items: center; padding: 6px 0; color: var(--text); font-size: 12.5px; }
+.tm-shared-chosen .link-btn { flex: none; font-size: inherit; }
+.tm-pfiles mark { border-radius: 4px; background: var(--ask-fill); color: var(--attention); }
+
 /* The plan in the notification center: in short, its tasks folded; a long list scrolls in the card. */
 .tm-pcard { display: flex; flex-direction: column; gap: 6px; font-size: 12px; line-height: 1.4; }
 .tm-pcard-fold { display: flex; gap: 4px; align-items: flex-start; margin-left: -3px; padding: 0; border-radius: 6px; color: var(--text); font-size: 12px; line-height: 1.4; text-align: left; }

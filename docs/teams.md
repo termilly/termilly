@@ -35,6 +35,10 @@ workspace; a run gives it a goal and a git repository, in the workspace it's sta
   a commit; a fresh read-only Reviewer checks that commit; you press Land and Termilly merges exactly that commit into
   the team branch and runs the check. A failed check, or a merge that doesn't apply, goes back to the builder. When
   every task has landed the Orchestrator says the goal looks met, and you close it. Nothing is ever pushed.
+- **Tasks that change the same files**: when two tasks of the plan list the same file and could be built at the same time, the
+  plan says so above its tasks. Make one wait for the other, leave them as they are, or ask the Orchestrator to split the
+  work another way. Approving without a choice leaves them as they are. A team that doesn't ask about the plan goes on, with a
+  line in Activity. Only the files the plan names count.
 - **The check on the starting branch**: while the Orchestrator plans, the check runs once on the branch the run starts
   from, and no task starts before it's done. The plan says whether it passes there. If it already fails, the plan asks
   (a team that doesn't ask about the plan asks on its own): Fix it first puts a task for that before the others, Run
@@ -95,7 +99,7 @@ workspace; a run gives it a goal and a git repository, in the workspace it's sta
 
 - Host (`src/Termilly.App/Teams`): `TaskFlow` is the one place a task's state changes, so nothing skips review or
   lands unapproved whatever an agent says. `TeamEngine` runs runs (split into Flow, Agents and Lifecycle parts), saved
-  after every step in `team-runs.tmw`. `TeamGit` makes the team branch, the task worktrees and the landings. `TeamApi`
+  after every step in `team-runs.tmw`. `PlanOverlaps` (SharedFiles.cs) finds tasks that share files and puts them in order. `TeamGit` makes the team branch, the task worktrees and the landings. `TeamApi`
   answers members' tool calls, checked against the caller's terminal, role and task.
   `TeamBriefs` puts together what a member is told (house rules, instructions, Termilly's part), `TeamDefaults` holds
   our default instructions and their versions, `Specialists` and `FileLimit` the specialists and their files, and
@@ -113,7 +117,7 @@ workspace; a run gives it a goal and a git repository, in the workspace it's sta
   in the sidebar, `teamstart.js` is the start page, `settings/teams.js` the teams in Settings
   (`teamform.js`, drawn by `teamformview.js`, with `teamswitch.js`, `teaminstructions.js`, `teamspecialist.js` and `teamrolefiles.js`).
 - Tests: `tests/Termilly.Desktop.Tests/Team*.cs`, `TodoListsTests.cs`, `tests/e2e/teams.e2e.mjs` and
-  `tests/e2e/team-pages.e2e.mjs`, `tests/e2e/team-roles.e2e.mjs`, `tests/e2e/allow-everything-team.e2e.mjs`, whose fake members (`tests/e2e/fakes/teammember.mjs`) play their roles through the real pipe.
+  `tests/e2e/team-pages.e2e.mjs`, `tests/e2e/team-roles.e2e.mjs`, `tests/e2e/team-shared-files.e2e.mjs`, `tests/e2e/allow-everything-team.e2e.mjs`, whose fake members (`tests/e2e/fakes/teammember.mjs`) play their roles through the real pipe.
 
 ## Not yet
 

@@ -138,6 +138,16 @@ internal static class StartCheckStates
     public static readonly string[] All = [Running, Passed, Failed];
 }
 
+/// <summary>What you said about tasks of a plan that change the same files.</summary>
+internal static class SharedChoices
+{
+    /// <summary>Each waits for the one before it.</summary>
+    public const string InOrder = "inOrder";
+    /// <summary>They run side by side, as planned.</summary>
+    public const string AsIs = "asIs";
+    public static readonly string[] All = [InOrder, AsIs];
+}
+
 /// <summary>What to do about a check that already fails, as its buttons say it.</summary>
 internal static class CheckChoices
 {

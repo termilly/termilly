@@ -47,6 +47,8 @@ internal sealed record RunTask
     public string? Who { get; init; }
     /// <summary>Tasks that must land first.</summary>
     public IReadOnlyList<int> After { get; init; } = [];
+    /// <summary>Those of them it waits for only because you ordered tasks that change the same files.</summary>
+    public IReadOnlyList<int> AfterShared { get; init; } = [];
     public string State { get; set; } = TeamTaskStates.Planned;
     /// <summary>The member working on it now, if any.</summary>
     public string? Member { get; set; }
@@ -353,6 +355,8 @@ internal sealed record TeamRun
     public IReadOnlyList<string> PlanLeftOut { get; set; } = [];
     /// <summary>What the Orchestrator asks you before it starts, answered when you approve.</summary>
     public List<PlanQuestion> PlanQuestions { get; set; } = [];
+    /// <summary>The plan's tasks that would change the same files at the same time, and what you said about each.</summary>
+    public IReadOnlyList<SharedFiles> PlanShared { get; set; } = [];
     /// <summary>Auto accept: each task the Reviewer approves goes in by itself. Off when a run starts; a team that doesn't ask needs none.</summary>
     public bool AutoAccept { get; set; }
     /// <summary>Allow everything: members other than the Reviewer run every command without asking, until it's turned off or the run ends.</summary>

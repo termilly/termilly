@@ -260,6 +260,13 @@ internal static class TaskFlow
 /// </summary>
 internal static class TeamScheduler
 {
+    /// <summary>The role that does a task no specialist has: a design goes to a Builder in a team without a Designer.</summary>
+    public static string DoerRole(TeamRun run, RunTask task) =>
+        task.Role == TeamRoles.Designer && run.Members.Any(m => m.Role == TeamRoles.Designer) ? TeamRoles.Designer : TeamRoles.Builder;
+
+    /// <summary>How many tasks of a role can be under way at once.</summary>
+    public static int Slots(TeamRun run, string role) => role == TeamRoles.Builder ? Math.Max(1, run.Team.BuildersAtOnce) : 1;
+
     public static IReadOnlyList<RunTask> ToStart(TeamRun run)
     {
         if (run.State != RunStates.Running)
@@ -270,7 +277,7 @@ internal static class TeamScheduler
         var free = run.Members.Where(m => m.Specialist && m.Task is null).Select(m => m.Name).ToHashSet();
         foreach (var role in new[] { TeamRoles.Builder, TeamRoles.Designer })
         {
-            var slots = role == TeamRoles.Builder ? Math.Max(1, run.Team.BuildersAtOnce) : 1;
+            var slots = Slots(run, role);
             var busy = run.Tasks.Count(t => t.Role == role && TaskFlow.Busy.Contains(t.State));
             picked.AddRange(run.Tasks.Where(t => t.Role == role && t.State == TeamTaskStates.Ready).OrderBy(t => t.Number).Where(t => t.Who is null || free.Remove(t.Who)).Take(Math.Max(0, slots - busy)));
         }

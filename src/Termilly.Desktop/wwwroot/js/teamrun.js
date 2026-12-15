@@ -31,7 +31,7 @@ import { LINK_HREF } from './markdown.js';
 import { patchHtml } from './patchdom.js';
 
 import { runBarHtml, PAGE_ACT } from './teamrunbar.js';
-import { askHtml, draftOf, dropDraft } from './teamasks.js';
+import { askHtml, draftOf, dropDraft, keepDraft } from './teamasks.js';
 import { waitsText } from './teamlimits.js';
 
 export { RUN_VIEW, ownView } from './teamrunview.js';
@@ -254,7 +254,7 @@ export function clickRun(run, target, redraw) {
   if (what === PAGE_ACT.needs) return emit(EVENTS.openInbox, { teams: true }), null;
   if (clickSummary(run, button, what)) return null;
   if (clickUnder(run, button, what, redraw)) return null;
-  if (clickPlan(run, button, what, { draftOf, redraw })) return null;
+  if (clickPlan(run, button, what, { draftOf, keepDraft, redraw })) return null;
   if (clickPlanning(run, what, redraw)) return null;
   if (clickAccept(run, button, what, { draftOf, dropDraft, redraw })) return null;
   if (what === TEAM_ACTION.allowEverything || what === TEAM_ACTION.noAllowEverything) {

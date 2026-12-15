@@ -141,6 +141,7 @@ internal sealed class TeamsHandler(PageChannel page, TeamEngine engine, ITeamDef
         switch (m.Action)
         {
             case TeamActions.Approve: engine.ApprovePlan(m.Run, m.Answers, m.Item, m.Text); break;
+            case TeamActions.SharedFiles: engine.ChooseShared(m.Run, m.Item ?? "", m.Shared, m.Text); break;
             case TeamActions.CheckAgain: engine.CheckAgain(m.Run); break;
             case TeamActions.AboutPlan: engine.AboutPlan(m.Run, m.Text ?? ""); break;
             case TeamActions.Answer: engine.Answer(m.Run, m.Item ?? "", m.Text ?? ""); break;
