@@ -159,7 +159,7 @@ internal sealed class TerminalHandler(
             return;
         }
         var took = System.Diagnostics.Stopwatch.StartNew();
-        var (session, pid) = StartShell(id, new PtyOptions(commandLine, cols, rows, folder, environment), output, IsCmd(profile), data => Replayed(id, data), (code, exitedPid) =>
+        var (session, pid) = StartShell(id, new PtyOptions(commandLine, cols, rows, folder, environment), output, data => Replayed(id, data), (code, exitedPid) =>
         {
             terminals.Exited(id, exitedPid);
             // A shell started over in place (Restart, Reconnect) ends after its successor began: not news to the page.
@@ -172,9 +172,6 @@ internal sealed class TerminalHandler(
         StartupLog.Mark($"shell {id} ({profile.Name}, {session.GetType().Name}{(early is null ? "" : ", early")}) in {took.ElapsedMilliseconds} ms");
         terminals.Started(id, session, pid);
     }
-
-    private static bool IsCmd(SessionProfile profile) =>
-        profile is { Source: ProfileSources.Local, Shell: ProfileIcons.Cmd };
 
     private void Printed(string id, string data)
     {
@@ -223,9 +220,8 @@ internal sealed class TerminalHandler(
     /// Starts a terminal's shell: in the background host when Settings keep shells running (taking back one it kept
     /// while no window was open, whose missed output goes to <paramref name="replay"/>), else here. Returns the session
     /// and its root process (0 when not known); <paramref name="exited"/> takes the exit code and that process id.
-    /// A new <paramref name="cmd"/> shell's output goes through <see cref="FirstPromptGap"/>; a kept one is past its first prompt.
     /// </summary>
-    private (IShellSession Session, int Pid) StartShell(string id, PtyOptions options, Action<string> output, bool cmd, Action<string> replay, Action<int, int> exited)
+    private (IShellSession Session, int Pid) StartShell(string id, PtyOptions options, Action<string> output, Action<string> replay, Action<int, int> exited)
     {
         var background = host.Current();
         if (background?.TakeKept(id) is { } keptPid)
@@ -238,10 +234,6 @@ internal sealed class TerminalHandler(
             return (attached, keptPid);
         }
         tasks.ShellStarted(id, kept: false);
-        if (cmd)
-        {
-            output = new FirstPromptGap(output).Print;
-        }
         if (background is not null)
         {
             HostedSession? hosted = null;
