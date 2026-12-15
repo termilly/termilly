@@ -250,9 +250,11 @@ button:is(.mc-row, .mc-ws) { width: 100%; text-align: left; }
 /* Before the spinner, so the spinner keeps the row's end; spaced as the row's own gap. */
 .tab-row .chips > :is(.wt-mark, .tasks-mark) { margin: 0 4px; }
 .tab-row .chips > :is(.wt-mark, .tasks-mark):first-child, .tab-row .chips > .tasks-mark + .wt-mark { margin-left: 0; }
-/* With no activity mark after it, it keeps that mark's room (its own 4px, the 3px gap, the mark's 17px), so the
-   branch marks of all rows stay in one column. */
-.tab-row .chips > :is(.wt-mark, .tasks-mark):last-child { margin-right: 24px; }
+/* With no activity mark after it, the background mark keeps that mark's room (its own 4px, the 3px gap, the mark's
+   17px), so the marks of all rows stay in one column. */
+.tab-row .chips > .tasks-mark:last-child { margin-right: 24px; }
+/* The branch mark stands in the activity mark's place instead, as the lock does: its 16px box gets the one pixel. */
+.tab-row .chips > .wt-mark:last-child { margin-right: 1px; }
 /* On a workspace's row: its agents get a worktree each. As near its name as the To do count is. */
 .ws-row > .ws-wt { margin-left: -4px; }
 .ws-row > .ws-wt + .note-mark { margin-left: -2px; }
