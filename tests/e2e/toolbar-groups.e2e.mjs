@@ -204,6 +204,17 @@ step('on one edge the groups sit side by side, and a dragged one passes the othe
   assert.ok(apart(g));
 });
 
+step('the divider shows only while the groups touch', async () => {
+  const divider = id => app.eval((t, id) => globalThis.getComputedStyle(t.$(`#${id}`), '::before').visibility, id);
+  for (const id of GROUPS) await dockAt(id, 'bottom');
+  assert.equal(await divider(MAIN), 'visible');
+  const g = await where();
+  const { w, h } = await windowSize();
+  await drag(MAIN, [[middle(g[MAIN]), h - NEAR_EDGE_PX], [w - NEAR_EDGE_PX * 2, h - NEAR_EDGE_PX]]);
+  assert.equal((await where())[MAIN].side, 'bottom');
+  assert.equal(await divider(MAIN), 'hidden');
+});
+
 step('Minimal takes both groups into its dock and Normal gives them back', async () => {
   await dockAt(TERM, 'right');
   const setLayout = layout => app.eval(async (t, layout) => {

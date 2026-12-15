@@ -13,7 +13,7 @@ import { showMenu, closeAll } from './popups.js';
 import { scheduleFit } from './terminals.js';
 import { find, targetOf, isAcross, nearestEdge, swallowNextClick, DOCK_SIDE, BRAND } from './dom.js';
 import { BESIDE, fraction, placeOf, seeded, formerPlace, sameSpot, inOrder, passing, sequenceOf,
-  besideIn, lastIn, pastAt, TERMINAL_GROUP } from './barplace.js';
+  besideIn, lastIn, pastAt, isApart, TERMINAL_GROUP } from './barplace.js';
 
 /** @typedef {import('./barplace.js').BarPlace} BarPlace */
 /** @typedef {import('./store.js').ToolbarState} ToolbarState */
@@ -44,6 +44,8 @@ export const setButtonMenu = menu => { buttonMenu = menu; };
 /** The body's class while a group is dragged, and the dragged group's (app.css). */
 const MOVING = 'moving-bar';
 const DRAGGED = 'moving';
+/** A group's class while there's room between it and the one before it: no divider then (titlebar.css). */
+const APART = 'apart';
 /** The title bar's class when it has no room for the app's name beside a group (app.css). */
 const TIGHT = 'tight';
 /**
@@ -165,6 +167,15 @@ function fill(parent, group) {
   scheduleFit();
 }
 
+/** Marks the groups that sit away from the one before them, which need no divider. */
+function markApart() {
+  for (const b of bars) {
+    const group = barsIn(/** @type {HTMLElement} */ (b.el.parentElement));
+    const before = group[group.indexOf(b) - 1];
+    b.el.classList.toggle(APART, !!before && isApart(b.shift, before.shift));
+  }
+}
+
 /** Into their strips on their edges, or back into the title bar (or into the dock that hosts them). */
 function put() {
   if (host) {
@@ -173,6 +184,7 @@ function put() {
       b.moveBy(0);
     }
     if (barsIn(host.el).length !== bars.length) host.el.append(...bars.map(b => b.el));
+    markApart();
     return;
   }
   for (const b of bars) b.el.dataset.side = b.place.side;
@@ -234,6 +246,7 @@ function place() {
     const t = track(b);
     b.moveBy(Math.round(t.start + b.place.at * t.room - t.natural));
   }
+  markApart();
 }
 
 /** Room for the app's name or not, then where along their edges. */

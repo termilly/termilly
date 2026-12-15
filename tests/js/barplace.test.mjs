@@ -2,7 +2,7 @@
 // (src/Termilly.Desktop/wwwroot/js/barplace.js). Run with: node --test tests/js/barplace.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { placeOf, seeded, formerPlace, sameSpot, inOrder, passing, sequenceOf, besideIn, lastIn, pastAt } from '../../src/Termilly.Desktop/wwwroot/js/barplace.js';
+import { placeOf, seeded, formerPlace, sameSpot, inOrder, passing, sequenceOf, besideIn, lastIn, pastAt, isApart } from '../../src/Termilly.Desktop/wwwroot/js/barplace.js';
 
 test('a group never moved is at the top, right of the search box, at its end', () => {
   assert.deepEqual(placeOf({}), { side: 'top', beside: 'right', at: 1 });
@@ -44,6 +44,14 @@ test('on a fresh profile the seeded place stays its own after the rest move and 
   // The rest are docked on the left, then the app starts again with what was saved.
   const rest = { side: 'left', beside: undefined, at: 0 };
   assert.deepEqual(seeded(button, rest), { side: 'top', beside: 'right', at: 1 });
+});
+
+test('groups slid by the same length touch, also a pixel of rounding off, and one slid further is apart', () => {
+  assert.equal(isApart(0, 0), false);
+  assert.equal(isApart(-120, -120), false);
+  assert.equal(isApart(41, 40), false);
+  assert.equal(isApart(300, 0), true);
+  assert.equal(isApart(0, -300), true);
 });
 
 test('on the top edge each side of the search box is its own spot', () => {

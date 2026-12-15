@@ -107,6 +107,14 @@ export function passing(at, otherAt, step, first) {
 }
 
 /**
+ * Whether a group sits away from the one before it on its edge: the layout puts them end to end, so they're apart once
+ * one is slid further than the other (px), past the pixel rounding can add.
+ * @param {number} shift
+ * @param {number} shiftBefore
+ */
+export const isApart = (shift, shiftBefore) => shift - shiftBefore > 1;
+
+/**
  * The saved order of the groups, which settles ties: groups kept at the same place on one edge sit in it. Names it
  * doesn't know go; names it's missing (a new profile, older settings) follow in their given order.
  * @param {unknown} saved
