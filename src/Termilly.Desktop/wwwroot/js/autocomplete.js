@@ -242,7 +242,8 @@ function ghostKey(tab, e) {
 function screenLines(term) {
   const buffer = term.buffer.active;
   const lines = [];
-  for (let y = buffer.viewportY; y < buffer.baseY + buffer.cursorY; y++) lines.push(buffer.getLine(y)?.translateToString(true) ?? '');
+  const end = Math.min(buffer.viewportY + term.rows, buffer.baseY + buffer.cursorY);
+  for (let y = buffer.viewportY; y < end; y++) lines.push(buffer.getLine(y)?.translateToString(true) ?? '');
   return lines;
 }
 

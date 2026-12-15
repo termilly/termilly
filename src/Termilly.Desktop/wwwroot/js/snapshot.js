@@ -16,6 +16,7 @@ import { resumableKind, SESSION_ID } from './agentkinds.js';
 import { AGENT_KIND, SETTING_VALUES, SNAPSHOT_FIELD } from './constants.js';
 import { showClosing, painted } from './closing.js';
 import { resumeCommand, attachFor } from './resume.js';
+import { sharedLines } from './scrollback.js';
 import { savedInSnapshot } from './agentoutput.js';
 import { agentSessionOf, savedAgentSession } from './agentsession.js';
 
@@ -53,18 +54,23 @@ function agentStartOf(tab, session, kind, folder, hibernated) {
   return { profile: tab.profile, folder: local, env: tab.env ?? null, command, cols: term.cols, rows: term.rows };
 }
 
-/** What each open terminal shows now, in SessionSnapshot's shape. */
-function snapshot() {
+/** @type {string[]} */
+const emptyLines = [];
+
+/** What each open terminal shows now. The final save always takes a fresh, synchronous read.
+ * @param {Map<Tab, string[]>} [prepared]
+ */
+function snapshot(prepared) {
   /** @type {Record<string, object>} */
   const tabs = {};
   for (const tab of state.tabs.values()) {
     // A terminal still waiting to open after a start keeps what it was going to show; so does one set aside since.
-    const waiting = isHeld(tab) || (tab.setAside && !tab.view?.term) ? (tab.start?.output ?? { lines: [], scroll: null }) : null;
+    const waiting = isHeld(tab) || (tab.setAside && !tab.view?.term) ? (tab.start?.output ?? { lines: emptyLines, scroll: null }) : null;
     if ((!tab.view?.term && !waiting) || tab.noHistory) continue;
     // A session still waiting to resume (its shell hasn't shown a prompt yet) is kept for the next start too.
     const { agentSession, agentKind, agentFolder } = agentSessionOf(tab) ?? { agentSession: null, agentKind: AGENT_KIND.claude, agentFolder: null };
     // The whole scrollback: it all comes back. Not Claude Code's, which draws its session again (js/agentoutput.js).
-    const lines = waiting ? waiting.lines : savedInSnapshot(tab) ? bufferLines(tab) : [];
+    const lines = waiting ? waiting.lines : savedInSnapshot(tab) ? (prepared?.get(tab) ?? bufferLines(tab)) : emptyLines;
     const hibernated = !tab.agent?.session && !!tab.hibernated;
     tabs[tab.id] = {
       lines,
@@ -78,20 +84,48 @@ function snapshot() {
 
 const enabled = () => state.settings.session.restore === restoreSession.scrollback;
 
-/** The last snapshot sent, without its time: an unchanged one isn't sent again (the whole scrollback is big). */
+// Compare the small fields and stable output identities. Don't retain a second serialized
+// copy of every terminal, or keep a closed terminal alive until the next save.
+/** @type {WeakMap<object, number>} */
+const versions = new WeakMap();
+let version = 0;
+/** @param {object} lines */
+function versionOf(lines) {
+  if (!versions.has(lines)) versions.set(lines, ++version);
+  return versions.get(lines);
+}
+
 let lastSent = '';
-setInterval(() => {
-  if (!enabled() || !state.tabs.size) return;
-  const now = snapshot();
-  const same = JSON.stringify(now.tabs);
-  if (same === lastSent) return;
-  lastSent = same;
-  send(PAGE.snapshotSave, { snapshot: now });
-}, EVERY);
+let saving = false;
+let closing = false;
+async function saveChanges() {
+  if (saving || closing || !enabled() || !state.tabs.size) return;
+  saving = true;
+  try {
+    const prepared = new Map();
+    for (const tab of state.tabs.values()) {
+      const term = tab.view?.term;
+      if (!term || tab.noHistory || isHeld(tab) || !savedInSnapshot(tab)) continue;
+      const cancelled = () => closing || !enabled() || tab.view?.term !== term || !!tab.noHistory;
+      const lines = await sharedLines(term, state.settings.terminal.scrollback, cancelled);
+      if (closing || !enabled()) return;
+      if (!cancelled()) prepared.set(tab, lines);
+    }
+    const now = snapshot(prepared);
+    const signature = JSON.stringify(now.tabs, (key, value) => key === 'lines' && Array.isArray(value) ? versionOf(value) : value);
+    if (signature === lastSent) return;
+    send(PAGE.snapshotSave, { snapshot: now });
+    lastSent = signature;
+  } finally {
+    saving = false;
+  }
+}
+setInterval(saveChanges, EVERY);
 
 // Termilly is closing: one last, current snapshot, then the host closes.
 onHost(HOST.snapshotRequest, async () => {
   // Saved as things are, before the windows close (they'd put their terminals back otherwise).
+  closing = true;
   finalSave();
   showClosing('Saving what your terminals show');
   await painted();

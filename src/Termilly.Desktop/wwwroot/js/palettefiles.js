@@ -81,6 +81,7 @@ function* printed(sources) {
   for (const { tab, lines, entry } of sources) {
     for (let index = lines.length - 1; index >= 0; index--) {
       const line = lines[index];
+      if (!/[.\\/]/.test(line)) continue;
       const at = { tab, entry, lines, index, line };
       for (const w of findWebLinks(line)) yield { ...at, text: w.text, web: true, dirs: /** @type {string[]} */ ([]) };
       const paths = findLinks(line);

@@ -13,7 +13,8 @@ import {
   SPLIT_EVEN, TAB_WINDOW,
 } from './store.js';
 import { ICONS, tabBadgeHtml, activityHtml } from './ui.js';
-import { openTerminal, disposeTerminal, bufferLines, scheduleFit, prepareStart, holdBack, isHeld } from './terminals.js';
+import { closingLines } from './scrollback.js';
+import { openTerminal, disposeTerminal, scheduleFit, prepareStart, holdBack, isHeld } from './terminals.js';
 import { savedWhenClosed } from './agentoutput.js';
 import { wake, restAside } from './hibernate.js';
 import { byId, find, targetOf, WORKSPACE_ID, CANVAS_2D, dragPointer, onMiddleClick, opensMenu, keepingSelectionIn, fullNameWhenCut } from './dom.js';
@@ -352,8 +353,9 @@ export function splitFocused(dir, profile) {
 /**
  * Closes a tab: records it as a closed session (unless it opted out), then kills its shell.
  * @param {Tab} tab
+ * @param {boolean} [wholeWorkspace]
  */
-export function closeTab(tab) {
+export function closeTab(tab, wholeWorkspace = false) {
   if (!state.tabs.has(tab.id)) return;
   // Its window goes with it (one still opening too); the pane isn't wanted back.
   tab.detached = false;
@@ -371,7 +373,7 @@ export function closeTab(tab) {
     return;
   }
   // A team member's terminal is its run's: it leaves no entry in closed terminals' history.
-  if (!tab.team) recordHistory(tab);
+  if (!tab.team) recordHistory(tab, !wholeWorkspace);
   const sibling = detachLeaf(ws, tab.id);
   dropLonePreview(ws);
   disposeTerminal(tab);
@@ -381,6 +383,8 @@ export function closeTab(tab) {
   // take it back in.
   emit(EVENTS.tabClosed, tab);
   if (ws.focusId === tab.id) ws.focusId = sibling ? shownIn(sibling) ?? firstShown(ws)?.id ?? null : null;
+  // Closing the entire workspace drops its layer and chooses the next focus once.
+  if (wholeWorkspace) return;
   renderWorkspace(ws);
   if (ws.id === state.activeId) {
     const next = state.tabs.get(/** @type {string} */ (ws.focusId));
@@ -400,12 +404,12 @@ function shownIn(node) {
   return [...leaves(node)].find(leaf => !state.tabs.get(leaf.tabId)?.setAside)?.tabId ?? null;
 }
 
-/** @param {Tab} tab */
-function recordHistory(tab) {
+/** @param {Tab} tab @param {boolean} notify */
+function recordHistory(tab, notify) {
   const ws = wsById(tab.wsId);
   const keepsOutput = !tab.noHistory && !!state.settings.session.saveOutput;
   // An agent's screen isn't saved (js/agentoutput.js); what its shell showed before it started is, as earlier output.
-  const lines = keepsOutput && savedWhenClosed(tab) ? bufferLines(tab) : [];
+  const lines = keepsOutput && savedWhenClosed(tab) ? closingLines(tab.view?.term, state.settings.terminal.scrollback) : [];
   // Its earlier output (js/earlier.js) stays with the entry; when output isn't kept, it goes.
   if (!keepsOutput) send(PAGE.earlierDelete, { id: tab.id });
   send(PAGE.historyAdd, {
@@ -432,7 +436,7 @@ function recordHistory(tab) {
       worktree: savedWorktreeOf(tab),
     },
   });
-  emit(EVENTS.history);
+  if (notify) emit(EVENTS.history);
 }
 
 /**

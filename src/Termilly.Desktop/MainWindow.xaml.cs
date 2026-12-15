@@ -24,7 +24,8 @@ namespace Termilly.Desktop;
 [System.Diagnostics.CodeAnalysis.SuppressMessage("Reliability", "CA1001", Justification = "WPF never disposes a window: OnClosing disposes what it owns.")]
 public partial class MainWindow : Window
 {
-    private const string HostName = "termilly.local";
+    // .local can stall the first resource requests for two seconds in WebView2.
+    private const string HostName = "termilly.example";
 
     private readonly ServiceProvider _services;
     private readonly ISettingsStore _settings;

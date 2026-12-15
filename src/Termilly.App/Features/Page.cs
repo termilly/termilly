@@ -110,6 +110,7 @@ internal sealed class HistoryHandler(
         await Task.Run(() => Storage.Try(() => snapshot.Save(saved, redact))).ConfigureAwait(false);
         if (final)
         {
+            Storage.Try(commands.Compact);
             last.Arrived();
         }
     }
@@ -125,6 +126,8 @@ internal sealed class HistoryHandler(
         // Messages arrive one at a time on the window's thread: each save goes after the one before.
         router.On<FromPage.SnapshotSave>(m => _snapshotWrite = SaveSnapshotAsync(_snapshotWrite, m.Snapshot.Clone(), settings.Current.Session.RedactSecrets, m.Final));
         router.On<FromPage.HistoryAdd>(m => Storage.Try(() => history.Add(m.Entry, settings.Current.Session.RedactSecrets)));
+        router.On<FromPage.HistoryOutput>(m => Task.Run(() =>
+            page.Post(new ToPage.HistoryLines(m.RequestId, history.Output(m.Id, settings.Current.Session.HistoryDays)))));
         router.On<FromPage.HistoryList>(_ => SendHistory());
         router.On<FromPage.HistoryCommand>(m =>
         {
@@ -145,18 +148,33 @@ internal sealed class HistoryHandler(
     /// <summary>Closed terminals, newest first; none while history is locked or can't be read.</summary>
     public void SendHistory()
     {
+        var request = Interlocked.Increment(ref _historyRequest);
+        _ = Task.Run(() => PostHistory(request));
+    }
+
+    private int _historyRequest;
+
+    private void PostHistory(int request)
+    {
+        if (request != Volatile.Read(ref _historyRequest)) { return; }
         try
         {
             if (vault.IsLocked)
             {
                 throw new InvalidOperationException("History is locked.");
             }
-            using var entries = history.List(settings.Current.Session.HistoryDays);
-            page.Post(new ToPage.History(entries.RootElement));
+            using var entries = history.List(settings.Current.Session.HistoryDays, preview: true);
+            if (request == Volatile.Read(ref _historyRequest) && !vault.IsLocked)
+            {
+                page.Post(new ToPage.History(entries.RootElement));
+            }
         }
         catch (Exception e) when (Storage.IsFileError(e) || e is JsonException or InvalidOperationException)
         {
-            page.Post(new ToPage.History(Array.Empty<object>()));
+            if (request == Volatile.Read(ref _historyRequest))
+            {
+                page.Post(new ToPage.History(Array.Empty<object>()));
+            }
         }
     }
 

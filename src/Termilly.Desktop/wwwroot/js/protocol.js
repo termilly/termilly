@@ -106,6 +106,7 @@ export const PAGE = Object.freeze({
   historyDelete: 'history:delete',
   historyExport: 'history:export',
   historyList: 'history:list',
+  historyOutput: 'history:output',
   historyRemove: 'history:remove',
   historyStats: 'history:stats',
   hostShells: 'host:shells',
@@ -320,6 +321,7 @@ export const HOST = Object.freeze({
   history: 'history',
   historyCommands: 'history:commands',
   historyExported: 'history:exported',
+  historyLines: 'history:lines',
   historyOverLimit: 'history:overLimit',
   historyRemoved: 'history:removed',
   historyStats: 'history:stats',
@@ -553,6 +555,7 @@ export const HOST = Object.freeze({
 /** @typedef {{ id?: string }} Page_historyDelete */
 /** @typedef {{ requestId?: string|null, open?: Array<HistoryOpenTerminal>|null }} Page_historyExport */
 /** @typedef {{  }} Page_historyList */
+/** @typedef {{ requestId?: string|null, id?: string }} Page_historyOutput */
 /** @typedef {{ requestId?: string|null, plan?: any|null, dryRun?: boolean }} Page_historyRemove */
 /** @typedef {{ requestId?: string|null, open?: Array<string>|null }} Page_historyStats */
 /** @typedef {{ requestId?: string|null }} Page_hostShells */
@@ -773,6 +776,7 @@ export const HOST = Object.freeze({
 /** @typedef {{ entries: any }} Host_history */
 /** @typedef {{ entries: any }} Host_historyCommands */
 /** @typedef {{ requestId: string|null, path: string|null, error: string|null }} Host_historyExported */
+/** @typedef {{ requestId: string|null, lines: Array<string>|null }} Host_historyLines */
 /** @typedef {{ bytes: number, limit: number }} Host_historyOverLimit */
 /** @typedef {{ requestId: string|null, result: any|null, dryRun: boolean }} Host_historyRemoved */
 /** @typedef {{ requestId: string|null, stats: any|null }} Host_historyStats */
@@ -1003,6 +1007,7 @@ export const HOST = Object.freeze({
  *   'history:delete': Page_historyDelete,
  *   'history:export': Page_historyExport,
  *   'history:list': Page_historyList,
+ *   'history:output': Page_historyOutput,
  *   'history:remove': Page_historyRemove,
  *   'history:stats': Page_historyStats,
  *   'host:shells': Page_hostShells,
@@ -1217,6 +1222,7 @@ export const HOST = Object.freeze({
  *   'history': Host_history,
  *   'history:commands': Host_historyCommands,
  *   'history:exported': Host_historyExported,
+ *   'history:lines': Host_historyLines,
  *   'history:overLimit': Host_historyOverLimit,
  *   'history:removed': Host_historyRemoved,
  *   'history:stats': Host_historyStats,

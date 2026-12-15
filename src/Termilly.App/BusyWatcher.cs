@@ -204,17 +204,36 @@ internal sealed class BusyWatcher : IDisposable
     /// doesn't show as a command running for as long as the session lasts.
     /// </summary>
     /// <param name="starts">When processes started, to tell a real child from a dead parent's (null: don't check).</param>
-    public static ChildProgram? Running(IReadOnlyList<ProcessEntry> all, int rootPid, IProcessStarts? starts = null)
+    public static ChildProgram? Running(IReadOnlyList<ProcessEntry> all, int rootPid, IProcessStarts? starts = null) =>
+        Running(new ProcessTree(all, starts), rootPid);
+
+    private sealed class ProcessTree(IReadOnlyList<ProcessEntry> all, IProcessStarts? starts)
     {
-        var lookup = all.ToLookup(p => p.ParentId);
+        public ILookup<int, ProcessEntry> Children { get; } = all.ToLookup(p => p.ParentId);
+        private readonly Dictionary<int, ProcessEntry> _byId = Index(all);
+
+        private static Dictionary<int, ProcessEntry> Index(IReadOnlyList<ProcessEntry> entries)
+        {
+            var index = new Dictionary<int, ProcessEntry>(entries.Count);
+            foreach (var entry in entries)
+            {
+                index.TryAdd(entry.Id, entry);
+            }
+            return index;
+        }
         // Each start is read once a look: a shell's own is asked for each of its children.
-        var known = new Dictionary<int, DateTimeOffset?>();
-        DateTimeOffset? StartOf(int pid) => known.TryGetValue(pid, out var at) ? at : known[pid] = starts!.StartOf(pid);
-        IEnumerable<ProcessEntry> ChildrenOf(int parent) => lookup[parent].Where(c => starts is null || IsChild(StartOf, c.Id, parent));
-        var stack = new Stack<ProcessEntry>(ChildrenOf(rootPid).Where(p => p.Id != rootPid));
+        private readonly Dictionary<int, DateTimeOffset?> _known = new();
+        private DateTimeOffset? StartOf(int pid) => _known.TryGetValue(pid, out var at) ? at : _known[pid] = starts!.StartOf(pid);
+        public IEnumerable<ProcessEntry> ChildrenOf(int parent) => Children[parent].Where(c => starts is null || IsChild(StartOf, c.Id, parent));
+        public ProcessEntry ById(int pid) => _byId.GetValueOrDefault(pid);
+    }
+
+    private static ChildProgram? Running(ProcessTree tree, int rootPid)
+    {
+        var stack = new Stack<ProcessEntry>(tree.ChildrenOf(rootPid).Where(p => p.Id != rootPid));
         var seen = new HashSet<int> { rootPid };
         // A copy of the terminal's own program is part of it, not something it runs: wsl.exe starts a second wsl.exe.
-        var rootExe = all.FirstOrDefault(p => p.Id == rootPid).Exe;
+        var rootExe = tree.ById(rootPid).Exe;
         ChildProgram? interactive = null;
         while (stack.Count > 0)
         {
@@ -236,12 +255,12 @@ internal sealed class BusyWatcher : IDisposable
             // prompt for the user until it runs something; the outer shell's marks would otherwise show it as a command
             // running. Not pwsh: it gets Termilly's integration there too, and marks its own commands.
             if (!OperatingSystem.IsWindows() && Shells.Contains(process.Exe) && process.Exe != Pwsh &&
-                !string.Equals(process.Exe, rootExe, StringComparison.Ordinal) && !ChildrenOf(process.Id).Any())
+                !string.Equals(process.Exe, rootExe, StringComparison.Ordinal) && !tree.ChildrenOf(process.Id).Any())
             {
                 interactive ??= new ChildProgram(process.Exe, Interactive: true);
                 continue;
             }
-            foreach (var child in ChildrenOf(process.Id))
+            foreach (var child in tree.ChildrenOf(process.Id))
             {
                 stack.Push(child);
             }
@@ -256,6 +275,23 @@ internal sealed class BusyWatcher : IDisposable
     private static bool IsChild(Func<int, DateTimeOffset?> startOf, int child, int parent) =>
         startOf(child) is not { } born || startOf(parent) is not { } parentBorn || born >= parentBorn;
 
+    // The agent poll can use this tick's immutable index. Busy detection itself always takes
+    // a fresh snapshot, including on Enter and when a terminal asks to be checked again.
+    private sealed record RecentChildren(long At, ILookup<int, ProcessEntry> Index);
+    private static volatile RecentChildren? _recent;
+
+    internal static ILookup<int, ProcessEntry> RecentProcessChildren() =>
+        _recent is { } recent && Environment.TickCount64 - recent.At < Interval.TotalMilliseconds
+            ? recent.Index : Snapshot().ToLookup(p => p.ParentId);
+
+    private ProcessTree Capture()
+    {
+        var at = Environment.TickCount64;
+        var tree = new ProcessTree(Snapshot(), _starts);
+        _recent = new RecentChildren(at, tree.Children);
+        return tree;
+    }
+
     private void Tick()
     {
         // A slow snapshot must not pile up ticks.
@@ -267,12 +303,16 @@ internal sealed class BusyWatcher : IDisposable
         {
             var asked = Interlocked.Read(ref _requests);
             var roots = _roots();
-            var snapshot = roots.Count > 0 ? Snapshot() : [];
             ForgetClosed(roots);
-
+            if (roots.Count == 0)
+            {
+                ResendAsked(asked, roots);
+                return;
+            }
+            var snapshot = Capture();
             foreach (var (id, pid) in roots)
             {
-                var busy = Running(snapshot, pid, _starts);
+                var busy = Running(snapshot, pid);
                 _reported.TryGetValue(id, out var current);
                 if (busy == current)
                 {

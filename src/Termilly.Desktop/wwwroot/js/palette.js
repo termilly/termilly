@@ -9,7 +9,8 @@ import {
 } from './store.js';
 import { closeAll, anyOpen } from './popups.js';
 import { badgeHtml, tabBadgeHtml, tagChipHtml, escapeHtml, highlight, snippet, formatWhen, ICONS, BADGE_SIZE } from './ui.js';
-import { bufferLines } from './terminals.js';
+import { sharedLines } from './scrollback.js';
+import { bufferLines, lastLines } from './terminals.js';
 import { focusTab, focusedTab, switchWorkspace, newTab, restoreFocus } from './panes.js';
 import { formatDuration } from './commands.js';
 import { ensureActiveWorkspace, createWorkspace, freeName } from './workspaces.js';
@@ -39,7 +40,7 @@ import { askClosedChats, closedChatOf, closedChatLineHtml, closedChatHtml, promp
  * A closed terminal the host keeps (Host_history's entries), as panes.js recordHistory sent it.
  * @typedef {{ id: string, name: string, customName?: string | null, profile: string, tags?: string[] | null,
  *   note?: Note | null, wsId?: string | null, wsName?: string | null, cwd?: string | null, closedAt: number, closedBy?: string | null, noHistory?: boolean,
- *   lines?: string[] | null, earlier?: string | null, tasks?: TodoTask[], agentSession?: string, agentKind?: string,
+ *   outputCount?: number, lines?: string[] | null, earlier?: string | null, tasks?: TodoTask[], agentSession?: string, agentKind?: string,
  *   agentFolder?: string | null, worktree?: import('./worksinrules.js').SavedWorktree | null }} HistoryEntry
  */
 /**
@@ -165,7 +166,49 @@ let searchedBefore = '';
 let history = [];
 let historyStale = true;
 /** @type {Map<string, Lines>} */
-let lineCache = new Map(); // tab id -> lines, captured when the palette opens
+let lineCache = new Map();
+let loadingOutput = false;
+let askedCommands = false;
+/** @type {Map<HistoryEntry, string[]>} */
+const closedOutput = new Map();
+/** @param {HistoryEntry} entry */
+const kept = entry => closedOutput.get(entry) ?? entry.lines ?? [];
+
+/** @param {HistoryEntry} entry */
+async function readClosed(entry) {
+  if (!entry.outputCount || closedOutput.has(entry)) return kept(entry);
+  return (await request(PAGE.historyOutput, { id: entry.id }))?.lines ?? null;
+}
+
+/** Output is only needed when looking through text or printed paths. The selected
+ * terminal's preview can show its tail while the rest of the search runs.
+ * @param {Map<string, Lines>} cache
+ * @param {Tab[]} tabs
+ * @param {HistoryEntry[]} entries
+ */
+async function loadOutput(cache, tabs, entries) {
+  loadingOutput = true;
+  const cancelled = () => cache !== lineCache || !!layer.hidden;
+  await new Promise(resolve => setTimeout(resolve, 0));
+  for (const tab of tabs) {
+    if (cancelled()) return;
+    if (!cache.has(tab.id)) {
+      const lines = await sharedLines(tab.view?.term, state.settings.terminal.scrollback, cancelled);
+      if (cancelled()) return;
+      cache.set(tab.id, lines);
+    }
+  }
+  if (cancelled()) return;
+  if (entries.length && tabs.length) pause.refresh();
+  for (const entry of entries) {
+    if (cancelled()) return;
+    const lines = await readClosed(entry);
+    if (cancelled()) return;
+    closedOutput.set(entry, lines ?? []);
+  }
+  loadingOutput = false;
+  pause.refresh();
+}
 /** @type {() => PaletteCommand[]} */
 let commands = () => [];
 
@@ -189,6 +232,11 @@ onHost(HOST.historyCommands, m => {
 
 on(EVENTS.history, () => { historyStale = true; });
 onHost(HOST.history, m => {
+  closedOutput.clear();
+  if (loadingOutput) {
+    lineCache = new Map(lineCache);
+    loadingOutput = false;
+  }
   history = Array.isArray(m.entries) ? m.entries : [];
   historyStale = false;
   if (!layer.hidden) pause.refresh();
@@ -206,10 +254,12 @@ export function openPalette({ filter: initialFilter = PALETTE_VIEW.all, query = 
   closeAll();
   filter = initialFilter;
   input.value = query;
-  lineCache = new Map([...state.tabs.values()].map(t => [t.id, bufferLines(t)]));
+  lineCache = new Map();
+  loadingOutput = false;
+  askedCommands = false;
+  closedOutput.clear();
   layer.hidden = false;
   if (historyStale) send(PAGE.historyList);
-  send(PAGE.historyCommands);
   pause.runNow();
   input.focus();
   input.setSelectionRange(input.value.length, input.value.length);
@@ -221,6 +271,12 @@ export function closePalette() {
   conversationsComing = false;
   pause.cancel();
   lineCache = new Map();
+  loadingOutput = false;
+  closedOutput.clear();
+  results = [];
+  resultsEl.innerHTML = '';
+  previewEl.innerHTML = '';
+  clearTimeout(earlierTimer);
   earlierFor = '';
   earlierFound = new Map();
   forgetConversations();
@@ -295,17 +351,28 @@ function withEarlier(id, lines) {
   return all;
 }
 
+/** @type {WeakMap<string[], {text: string, hits: number[]}>} */
+const matches = new WeakMap();
+
 /**
  * Every matching line (indexes, oldest first).
  * @param {string[]} lines
  * @param {string} text
  */
 function matchLines(lines, text) {
+  const previous = matches.get(lines);
+  if (previous?.text === text) return previous.hits;
+  if (previous && text.startsWith(previous.text)) {
+    const hits = previous.hits.filter(i => lines[i].toLowerCase().includes(text));
+    matches.set(lines, { text, hits });
+    return hits;
+  }
   /** @type {number[]} */
   const hits = [];
   for (let i = 0; i < lines.length; i++) {
     if (lines[i].toLowerCase().includes(text)) hits.push(i);
   }
+  matches.set(lines, { text, hits });
   return hits;
 }
 
@@ -473,7 +540,7 @@ function closedMatches(q) {
   askClosedChats(entries, chatText, drawAgain);
   for (const entry of entries) {
     const profile = state.profiles.find(p => p.id === entry.profile);
-    const lines = withEarlier(entry.earlier, entry.lines ?? []);
+    const lines = withEarlier(entry.earlier, kept(entry));
     const chat = closedChatOf(entry, chatText);
     if (!passesFilters(q, { tags: entry.tags ?? [], wsName: entry.wsName, shell: [profile?.name ?? '', profile?.icon ?? ''] })) continue;
     const m = textMatch(q, { title: entry.name ?? '', tags: entry.tags ?? [], wsName: entry.wsName, lines, note: entry.note?.text })
@@ -498,7 +565,7 @@ const standIn = entry => /** @type {Tab} */ (/** @type {unknown} */ ({ id: entry
  */
 const filesFound = text => fileMatches([
   ...[...state.tabs.values()].filter(t => !t.virtual).map(tab => ({ tab, lines: lineCache.get(tab.id) ?? [] })),
-  ...history.filter(e => !e.noHistory && e.lines?.length).map(entry => ({ tab: standIn(entry), lines: /** @type {string[]} */ (entry.lines), entry })),
+  ...history.filter(e => !e.noHistory && kept(e).length).map(entry => ({ tab: standIn(entry), lines: kept(entry), entry })),
 ], text, () => { if (!layer.hidden && (filter === PALETTE_VIEW.files || filter === PALETTE_VIEW.all)) pause.refresh(); });
 
 /** How long a reopened terminal takes to show its old output and scroll to it, before the line is found in it (ms). */
@@ -509,13 +576,14 @@ const REOPENED_AFTER_MS = 2200;
  * with it selected, so Ctrl+click and the rest work from there.
  * @param {import('./palettefiles.js').FileResult} r
  */
-function goToPrinted(r) {
+async function goToPrinted(r) {
   if (!r.entry) {
     focusTab(r.tab);
     showMatch(r.tab, r.lines, r.index, r.text);
     return;
   }
-  const tab = reopen(r.entry);
+  const tab = await reopen(r.entry);
+  if (!tab) return;
   setTimeout(() => {
     const lines = bufferLines(tab);
     let at = lines.length - 1;
@@ -534,8 +602,29 @@ const searchesClosedChats = () => filter === PALETTE_VIEW.closed || filter === P
 const asksConversations = q => filter === PALETTE_VIEW.conversations
   || (filter === PALETTE_VIEW.all && !!q.text && !q.tag && !q.ws && !q.shell);
 
+function prepareSearch() {
+  if (filter === PALETTE_VIEW.ran && !askedCommands) {
+    askedCommands = true;
+    send(PAGE.historyCommands);
+  }
+  const files = filter === PALETTE_VIEW.files;
+  const text = !!parseQuery(input.value).text;
+  const open = files || (text && (filter === PALETTE_VIEW.all || filter === KIND.open));
+  const closed = files || (text && (filter === PALETTE_VIEW.all || searchesClosedChats()));
+  if (!open && !closed && loadingOutput) {
+    lineCache = new Map(lineCache);
+    loadingOutput = false;
+  }
+  if (!loadingOutput && (open || closed)) {
+    const tabs = open ? [...state.tabs.values()].filter(t => !lineCache.has(t.id)) : [];
+    const entries = closed ? history.filter(e => e.outputCount && !closedOutput.has(e) && (filter !== PALETTE_VIEW.closedAgents || isAgentEntry(e))) : [];
+    if (tabs.length || entries.length) loadOutput(lineCache, tabs, entries);
+  }
+}
+
 /** @returns {{ q: Query, groups: Record<string, PaletteResult[]> }} */
 function search() {
+  prepareSearch();
   if (filter === PALETTE_VIEW.go) return { q: parseQuery(''), groups: { go: goPlaces(input.value) } };
   if (filter === PALETTE_VIEW.ran) return { q: parseQuery(''), groups: { ran: ranResults(input.value) } };
   if (filter === PALETTE_VIEW.files) return { q: parseQuery(''), groups: { files: filesFound(input.value) } };
@@ -619,7 +708,7 @@ function terminalRowHtml(r, q) {
   const chat = chatShown(r);
   const detail = chat ? closedChatLineHtml(chat, q.text) : r.match.inOutput
     ? snippet(r.lines[r.match.line], q.text)
-    : r.match.on ? `matched ${r.match.on}` : isOpen ? escapeHtml(profile?.name ?? '') : r.entry.noHistory ? 'output not kept' : missingChat(r)?.row ?? `${r.lines.length} lines kept`;
+    : r.match.on ? `matched ${r.match.on}` : isOpen ? escapeHtml(profile?.name ?? '') : r.entry.noHistory ? 'output not kept' : missingChat(r)?.row ?? `${r.entry.outputCount ?? r.lines.length} lines kept`;
   const right = isOpen
     ? `<span class="state">${RUNNING_LABEL}</span>${r.match.count ? `${r.match.count} match${r.match.count === 1 ? '' : 'es'}` : ''}`
     : `<span class="state closed">closed</span>${r.entry.closedBy ? `from ${escapeHtml(r.entry.closedBy)}, ` : ''}${escapeHtml(formatWhen(r.entry.closedAt))}`;
@@ -776,9 +865,9 @@ function run() {
   const reading = filter === PALETTE_VIEW.conversations && conversationsLoading() && !groups.conversations?.length;
   // A search on its way isn't "Nothing matches" yet.
   const closedChatsComing = searchesClosedChats() && closedChatsSearching();
-  const waiting = closedChatsComing || (filter === PALETTE_VIEW.conversations && conversationsSearching());
+  const waiting = loadingOutput || closedChatsComing || (filter === PALETTE_VIEW.conversations && conversationsSearching());
   // The line runs while more conversations may come, as it does while typing waits.
-  conversationsComing = closedChatsComing || (asksConversations(q) && conversationsBusy());
+  conversationsComing = loadingOutput || closedChatsComing || (asksConversations(q) && conversationsBusy());
   showSearchingLine();
   narrowEl.innerHTML = filter === PALETTE_VIEW.conversations ? CONVERSATION_WORDS : TERMINAL_WORDS;
   let html = looking ? `<div class="res-total">Looking up ${looking} path${looking === 1 ? '' : 's'} the terminals printed</div>`
@@ -831,6 +920,7 @@ function renderPreview(q = parseQuery(input.value)) {
   }
   if (r.kind === KIND.open || r.kind === KIND.closed) {
     const isOpen = r.kind === KIND.open;
+    if (isOpen && !r.lines.length && !lineCache.has(r.tab.id)) r.lines = lastLines(r.tab, PREVIEW_LINES);
     const chat = chatShown(r);
     const missing = isOpen ? null : missingChat(r);
     const title = isOpen ? tabTitle(r.tab) : r.entry.name;
@@ -1050,9 +1140,17 @@ async function openFolder(dir) {
 /** Reopens a closed session: same shell, name and tags, in its workspace if it still exists, with the
  *  saved output shown above the new prompt, and its agent's conversation resumed. The history entry is used up.
  * @param {HistoryEntry} entry
- * @returns {Tab}
+ * @returns {Promise<Tab | null>}
  */
-export function reopen(entry) {
+export async function reopen(entry) {
+  if (entry.outputCount) {
+    const lines = await readClosed(entry);
+    if (!lines?.length) {
+      emit(EVENTS.history);
+      return null;
+    }
+    entry = { ...entry, lines };
+  }
   for (const tag of entry.tags ?? []) ensureTag(tag);
   const ws = showWorkspace(entry.wsId);
   const agent = savedAgentSession(entry);

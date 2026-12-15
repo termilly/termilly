@@ -42,7 +42,7 @@ export function chatTabOf(n, tabs) {
 /**
  * Open chat, with what it reaches: the open terminals, Recently closed (asked for when the list may be behind), how a
  * closed terminal is reopened, how a conversation resumes in a new one, and going to a terminal.
- * @param {{ tabs: () => Iterable<Tab>, closed: () => Promise<ClosedEntry[]>, reopen: (entry: any) => Tab,
+ * @param {{ tabs: () => Iterable<Tab>, closed: () => Promise<ClosedEntry[]>, reopen: (entry: any) => Tab | Promise<Tab | null>,
  *   resume: (saved: AgentSessionToResume, where: ResumeWhere) => Tab | null, arrive: (tab: Tab) => void }} deps
  *   resume gives null when it can't be where the conversation was (its server's profile is gone)
  */
@@ -66,7 +66,7 @@ export function chatOpener({ tabs, closed, reopen, resume, arrive }) {
       if (now) return arrive(now);
       // An agent on a server (ssh typed in a local shell, say) can't resume in a new local terminal: only its own comes back.
       if (!entry && n.remote) return;
-      const tab = entry ? reopen(entry) : resume(saved, { wsId: n.wsId ?? null, name: n.name ?? '', profile: n.profile ?? null });
+      const tab = entry ? await reopen(entry) : resume(saved, { wsId: n.wsId ?? null, name: n.name ?? '', profile: n.profile ?? null });
       if (tab) arrive(tab);
     } finally {
       going.delete(n.key);

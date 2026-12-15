@@ -8,7 +8,7 @@
 
 import { state, profileOf, tabTitle, lastFolderOf, GROUPS, isSsh, runningAgent } from './store.js';
 import { PROFILE_SOURCE } from './constants.js';
-import { bufferLines, startShell, clearActivity, prepareStart } from './terminals.js';
+import { lastLines, startShell, clearActivity, prepareStart } from './terminals.js';
 import { modal } from './dialogs.js';
 import { escapeHtml } from './ui.js';
 import { updateSettings } from './preferences.js';
@@ -66,7 +66,7 @@ export function looksLikeDrop(code, lastLines) {
  */
 export function handleExit(tab, code) {
   if (!isSsh(tab) || state.settings.ssh.reconnect === false) return false;
-  if (!looksLikeDrop(code, bufferLines(tab).slice(-LAST_LINES))) return false;
+  if (!looksLikeDrop(code, lastLines(tab, LAST_LINES))) return false;
   tab.exited = true;
   // The folder to go back to: where its shell was, or where it was before a restart (store.js lastFolderOf).
   tab.reconnect = { attempt: tab.reconnect?.attempt ?? 0, timer: 0, until: 0, cwd: lastFolderOf(tab), never: !tab.remoteCwd && !tab.shellMarks }; // never got to a prompt

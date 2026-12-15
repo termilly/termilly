@@ -1,9 +1,44 @@
 using System.IO;
+using Termilly.Desktop.Services;
 
 namespace Termilly.Desktop.Tests;
 
 public sealed class GitStatusTests
 {
+    private sealed class CountingGit : IProcessRunner
+    {
+        public int Calls { get; private set; }
+
+        public ProcessResult Run(ProcessRequest request)
+        {
+            Calls++;
+            return new(0, [], "", false);
+        }
+
+        public Task<ProcessResult> RunAsync(ProcessRequest request, CancellationToken cancel = default) => Task.FromResult(Run(request));
+    }
+
+    [Fact]
+    public void Forced_refresh_runs_status_and_log_once_per_repository()
+    {
+        var dir = Directory.CreateTempSubdirectory("termilly-roots-");
+        try
+        {
+            dir.CreateSubdirectory(".git");
+            var child = dir.CreateSubdirectory("nested");
+            var runner = new CountingGit();
+            var status = new GitStatus(new LocalGit(runner));
+            var states = status.ForFolders([dir.FullName, child.FullName], force: true);
+            Assert.Equal(2, states.Count);
+            Assert.Same(states[0].State, states[1].State);
+            Assert.Equal(2, runner.Calls);
+        }
+        finally
+        {
+            dir.Delete(recursive: true);
+        }
+    }
+
     [Fact]
     public void Porcelain_v2_gives_branch_changes_and_ahead_behind()
     {

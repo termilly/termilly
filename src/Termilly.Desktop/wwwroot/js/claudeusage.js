@@ -115,7 +115,9 @@ onHost(HOST.claudeEffort, m => {
 });
 
 // The plan figures age while nobody's replies bring new ones: redraw now and then so "as of" and the dimming follow.
-setInterval(() => { if (anyLimits()) redrawAll(); }, REDRAW_MS);
+const refreshLimits = () => { if (!document.hidden && anyLimits()) redrawAll(); };
+setInterval(refreshLimits, REDRAW_MS);
+document.addEventListener('visibilitychange', refreshLimits);
 
 /** Plan figures older than this are dimmed: use elsewhere (another terminal, claude.ai) isn't in them yet. */
 const STALE_MS = 15 * MINUTE_MS;

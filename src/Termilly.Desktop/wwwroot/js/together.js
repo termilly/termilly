@@ -12,7 +12,7 @@
 import { PAGE } from './protocol.js';
 import { send } from './host.js';
 import { state, on, emit, tabTitle, shellTitle, profileOf, activityChanged, EVENTS, sourceOf, runsClaude, runningAgent } from './store.js';
-import { bufferLines } from './terminals.js';
+import { bufferLines, lastLines } from './terminals.js';
 import { lastOutput } from './commands.js';
 import { environmentOf } from './environments.js';
 import { showMenu } from './popups.js';
@@ -172,7 +172,7 @@ function snapshot(tab, what, count) {
     return { ...base, command: tab.lastCommand.command ?? null, exitCode: tab.lastCommand.exitCode ?? null, lines: lines.slice(-MAX_LINES), truncated: lines.length > MAX_LINES };
   }
   const n = Math.min(MAX_LINES, Math.max(1, Number(count) || DEFAULT_LINES));
-  return { ...base, lines: bufferLines(tab).slice(-n) };
+  return { ...base, lines: lastLines(tab, n) };
 }
 
 /**
@@ -340,7 +340,7 @@ function isReady(tab, quietSince) {
   const agent = runningAgent(tab);
   if (starts && !agent) return false; // typed, its program not up yet
   const still = Date.now() - quietSince >= READY_QUIET_MS;
-  if (!agent) return !!tab.lastCommand || promptAt.has(tab) || (still && bufferLines(tab).some(line => line.trim()));
+  if (!agent) return !!tab.lastCommand || promptAt.has(tab) || (still && lastLines(tab, 1).length > 0);
   const kind = agentKind(agent);
   return !!tab.agent || !kind.hookAtStart && still && showsInput(tab, kind);
 }

@@ -82,7 +82,10 @@ internal sealed class Vault
     /// <param name="path">The file.</param>
     /// <param name="text">What it holds.</param>
     /// <param name="keepPrevious">The save it replaces is kept beside it, for <see cref="ReadJson"/> to fall back on.</param>
-    public void WriteSealed(string path, string text, bool keepPrevious = false)
+    public void WriteSealed(string path, string text, bool keepPrevious = false) =>
+        WriteSealed(path, System.Text.Encoding.UTF8.GetBytes(text), keepPrevious);
+
+    public void WriteSealed(string path, ReadOnlySpan<byte> text, bool keepPrevious = false)
     {
         if (Key is { } key)
         {

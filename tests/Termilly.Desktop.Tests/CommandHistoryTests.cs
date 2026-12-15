@@ -85,6 +85,56 @@ public sealed class CommandHistoryTests : IDisposable
     }
 
     [Fact]
+    public void A_batch_survives_restart_without_rewriting_the_base_or_replaying_deleted_entries()
+    {
+        _history.Add(Entry("first"), false);
+        var path = Path.Combine(_vault.HistoryDirectory, CommandHistory.FileName);
+        var original = File.ReadAllBytes(path);
+        _history.Add(Entry("later"), false);
+        Assert.Equal(original, File.ReadAllBytes(path));
+        var tail = File.ReadAllBytes(path + ".pending");
+        Assert.DoesNotContain("later", System.Text.Encoding.UTF8.GetString(tail));
+        _history.Reset();
+        Assert.Equal(2, _history.Read(entries => entries.Count));
+        _history.RemoveWhere(e => e["command"]!.ToString() == "later", false);
+        File.WriteAllBytes(path + ".pending", tail); // Interrupted between replacing the main file and deleting the tail.
+        _history.Reset();
+        Assert.Equal("first", _history.Read(entries => Assert.Single(entries)["command"]!.ToString()));
+        _history.Add(Entry("new"), false);
+        _history.Compact();
+        Assert.False(File.Exists(path + ".pending"));
+        _history.Reset();
+        Assert.Equal(2, _history.Read(entries => entries.Count));
+        _history.Add(Entry("last"), false);
+        _history.Clear();
+        _history.Reset();
+        Assert.Equal("[]", _history.List(30));
+        Assert.Equal(0, _history.Bytes);
+    }
+
+    [Fact]
+    public void Closed_history_previews_leave_the_complete_entry_on_disk_until_reopened()
+    {
+        var closed = new HistoryStore(_vault);
+        var lines = Enumerable.Range(1, 120).Select(i => $"line {i}").ToArray();
+        var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+        closed.Add(JsonElement.Parse($$"""{"id":"full","closedAt":{{now}},"lines":{{JsonSerializer.Serialize(lines)}}}"""), false);
+        for (var i = 0; i < 2; i++)
+        {
+            using var preview = closed.List(30, preview: true);
+            var entry = preview.RootElement[0];
+            Assert.Equal(lines.Length, entry.GetProperty("outputCount").GetInt32());
+            Assert.Equal(lines.TakeLast(22), entry.GetProperty("lines").EnumerateArray().Select(l => l.GetString()));
+        }
+        Assert.Equal(lines, closed.Output("full", 30));
+        Assert.Null(closed.Output("../full", 30));
+        closed.Delete("full");
+        Assert.Null(closed.Output("full", 30));
+        using var empty = closed.List(30, preview: true);
+        Assert.Equal(0, empty.RootElement.GetArrayLength());
+    }
+
+    [Fact]
     public void Old_commands_expire()
     {
         _history.Add(Entry("old", at: DateTimeOffset.UtcNow.AddDays(-40).ToUnixTimeMilliseconds()), redactSecrets: false);

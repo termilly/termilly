@@ -133,10 +133,11 @@ internal sealed class ClaudeAgentsPoller : IDisposable
     /// <summary>The terminals with a claude among their processes, and those processes.</summary>
     private static Dictionary<string, HashSet<int>> TerminalsWithClaude(IReadOnlyDictionary<string, int> roots)
     {
-        var snapshot = roots.Count > 0 ? BusyWatcher.Snapshot() : [];
+        if (roots.Count == 0) { return []; }
+        var children = BusyWatcher.RecentProcessChildren();
         var claude = AppPaths.Exe(ClaudeExe);
         return roots
-            .Select(r => (Terminal: r.Key, Processes: Descendants(snapshot, r.Value)))
+            .Select(r => (Terminal: r.Key, Processes: Descendants(children, r.Value)))
             .Where(t => t.Processes.Any(p => p.Exe.Equals(claude, StringComparison.OrdinalIgnoreCase)))
             .ToDictionary(t => t.Terminal, t => t.Processes.Select(p => p.Id).ToHashSet());
     }
@@ -223,9 +224,11 @@ internal sealed class ClaudeAgentsPoller : IDisposable
     }
 
     /// <summary>Every process below the root, however deep (ids reused into a loop are cut off).</summary>
-    public static List<ProcessEntry> Descendants(IReadOnlyList<ProcessEntry> all, int rootPid)
+    public static List<ProcessEntry> Descendants(IReadOnlyList<ProcessEntry> all, int rootPid) =>
+        Descendants(all.ToLookup(p => p.ParentId), rootPid);
+
+    private static List<ProcessEntry> Descendants(ILookup<int, ProcessEntry> children, int rootPid)
     {
-        var children = all.ToLookup(p => p.ParentId);
         var found = new List<ProcessEntry>();
         var seen = new HashSet<int> { rootPid };
         var stack = new Stack<ProcessEntry>(children[rootPid]);

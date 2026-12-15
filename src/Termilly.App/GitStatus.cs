@@ -28,7 +28,7 @@ internal sealed class GitStatus(LocalGit git)
     private static readonly string[] StatusCommand =
         [GitCommands.Options.NoOptionalLocks, GitCommands.Status, GitCommands.Options.PorcelainV2, GitCommands.Options.WithBranch, "--untracked-files=normal"];
     private static readonly string[] LastCommitCommand = [GitCommands.Log, "-1", "--format=%h %s"];
-    private readonly ConcurrentDictionary<string, (DateTime At, GitState? State)> _cache = new(StringComparer.OrdinalIgnoreCase);
+    private readonly ConcurrentDictionary<string, (DateTime At, GitState? State)> _cache = new(OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
 
     /// <summary>The repository root a folder is in (where .git is), or null outside a repository.</summary>
     public static string? RootOf(string? folder)
@@ -79,6 +79,24 @@ internal sealed class GitStatus(LocalGit git)
         {
             return null;
         }
+        return ForRoot(root, force);
+    }
+
+    // Even a forced refresh only needs one pair of git commands per worktree.
+    public List<GitFolderState> ForFolders(IEnumerable<string> folders, bool force)
+    {
+        var seen = new Dictionary<string, GitState?>(_cache.Comparer);
+        GitState? State(string folder)
+        {
+            if (RootOf(folder) is not { } root) { return null; }
+            return seen.TryGetValue(root, out var state) ? state : seen[root] = ForRoot(root, force);
+        }
+        return folders.Distinct(_cache.Comparer).Take(MaxFolders)
+            .Select(folder => new GitFolderState(folder, State(folder))).ToList();
+    }
+
+    private GitState? ForRoot(string root, bool force)
+    {
         if (!force && _cache.TryGetValue(root, out var cached) && DateTime.UtcNow - cached.At < Fresh)
         {
             return cached.State;

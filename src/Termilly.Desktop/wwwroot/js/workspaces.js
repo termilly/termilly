@@ -108,7 +108,9 @@ export function setWorkspaceColor(ws, color) {
  * @param {Workspace} ws
  */
 export function closeWorkspace(ws) {
-  for (const tab of tabsOf(ws)) closeTab(tab);
+  const tabs = tabsOf(ws);
+  for (const tab of tabs) closeTab(tab, true);
+  if (tabs.some(tab => !tab.team)) emit(EVENTS.history);
   const index = state.workspaces.indexOf(ws);
   state.workspaces.splice(index, 1);
   dropLayer(ws.id);

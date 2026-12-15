@@ -32,7 +32,8 @@ import { AGENT_STATE, AGENT_SOURCE, PROFILE_ICON, PROMPT_TIMING } from './consta
 import { afterInput, highestChoice } from './inboxanswered.js';
 import { screenRows } from './compactdrawer.js';
 import { find, field, PATH_DRAG, CLIP_DRAG } from './dom.js';
-import { continuesOnNextRow, atPrompt } from './buffer.js';
+import { invalidateLines, readLines, tailLines } from './scrollback.js';
+import { atPrompt } from './buffer.js';
 import { isResuming, resumeTyped, cancelResume, keptAgent, wasResumed, CANCEL_KEY } from './resuming.js';
 import { resumeStep } from './startuplog.js';
 import { agentKind, agentOfProgram } from './agentkinds.js';
@@ -854,6 +855,7 @@ export function restartShell(tab) {
   tab.exited = false;
   clearActivity(tab);
   /** @type {TabView} */ (tab.view).term.reset();
+  invalidateLines(tab.view?.term);
   resetLineInfo(tab);
   startShell(tab);
 }
@@ -1213,6 +1215,7 @@ export function disposeTerminal(tab) {
   held.delete(tab);
   send(PAGE.kill, { id: tab.id });
   dropGpu(tab);
+  invalidateLines(tab.view?.term);
   tab.view?.term?.dispose();
 }
 
@@ -1285,26 +1288,12 @@ export function scrolledBack(tab, lines) {
  * @returns {BufferLines}
  */
 export function bufferLines(tab, max = state.settings.terminal.scrollback) {
-  const term = tab.view?.term;
-  const buffer = term?.buffer.active;
-  if (!buffer) return [];
-  const rows = [];
-  const starts = [];
-  let joinNext = false;
-  for (let i = Math.max(0, buffer.length - max); i < buffer.length; i++) {
-    // Untrimmed, so a space that fell at the wrap point survives the join.
-    const text = buffer.getLine(i)?.translateToString(false) ?? '';
-    if (joinNext && rows.length) rows[rows.length - 1] += text;
-    else {
-      rows.push(text);
-      starts.push(i);
-    }
-    joinNext = continuesOnNextRow(buffer, i, term.cols);
-  }
-  const lines = rows.map(row => row.trimEnd());
-  while (lines.length && !lines[lines.length - 1].trim()) lines.pop();
-  /** @type {BufferLines} */ (lines).rows = starts.slice(0, lines.length);
-  return lines;
+  return readLines(tab.view?.term, max);
+}
+
+/** @param {Tab} tab @param {number} count */
+export function lastLines(tab, count) {
+  return tailLines(tab.view?.term, state.settings.terminal.scrollback, count);
 }
 
 // A theme plugin came or went: its terminal colours with it. The window's background came or went behind them.
@@ -1342,7 +1331,10 @@ on(EVENTS.workspaces, () => {
   for (const tab of state.tabs.values()) {
     const term = tab.view?.term;
     const lines = scrollbackFor(tab);
-    if (term && term.options.scrollback !== lines) term.options.scrollback = lines;
+    if (term && term.options.scrollback !== lines) {
+      term.options.scrollback = lines;
+      invalidateLines(term);
+    }
   }
 });
 

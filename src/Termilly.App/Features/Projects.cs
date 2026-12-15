@@ -117,7 +117,7 @@ internal sealed class GitHandler(
 
     public void Register(MessageRouter router)
     {
-        router.On<FromPage.GitFolders>(m => Task.Run(() => PostStates(m.Folders ?? [], m.Force)));
+        router.On<FromPage.GitFolders>(m => RefreshStates(m.Folders ?? [], m.Force));
         router.On<FromPage.GitViewStatus>(m => Answer(m.RequestId, m.Remote, action: false,
             git => GitView.Status(m.Folder ?? throw new ArgumentException("Not in a git repository."), git)));
         router.On<FromPage.GitViewDiff>(m =>
@@ -195,11 +195,41 @@ internal sealed class GitHandler(
     }
 
     /// <summary>The repositories these folders are in, for the sidebar.</summary>
-    private void PostStates(IReadOnlyList<string> folders, bool force)
+    private readonly Lock _refresh = new();
+    private IReadOnlyList<string>? _nextFolders;
+    private bool _force;
+
+    private void RefreshStates(IReadOnlyList<string> folders, bool force)
     {
-        var states = folders.Distinct(StringComparer.OrdinalIgnoreCase).Take(GitStatus.MaxFolders)
-            .Select(folder => new GitFolderState(folder, gitStatus.Of(folder, force))).ToList();
-        page.Post(new ToPage.GitStates(states));
+        lock (_refresh)
+        {
+            if (_nextFolders is null) { _ = Task.Run(PostStates); }
+            _nextFolders = folders;
+            _force |= force;
+        }
+    }
+
+    private void PostStates()
+    {
+        IReadOnlyList<string> folders;
+        bool force;
+        lock (_refresh)
+        {
+            (folders, force) = (_nextFolders!, _force);
+            _force = false;
+        }
+        try
+        {
+            page.Post(new ToPage.GitStates(gitStatus.ForFolders(folders, force)));
+        }
+        finally
+        {
+            lock (_refresh)
+            {
+                if (ReferenceEquals(folders, _nextFolders) && !_force) { _nextFolders = null; }
+                else { _ = Task.Run(PostStates); }
+            }
+        }
     }
 
     /// <summary>Runs a Git window request off the UI thread and answers it as gitview:result with the request's id.</summary>
