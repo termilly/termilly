@@ -33,7 +33,7 @@ test('the way picked first: the setting, else the last one in the repository, el
   assert.equal(suggestedRoute({ setting: 'last', last: 'nowhere', github: false, baseOnOrigin: false }), ROUTE.merge);
 });
 
-test('the one button says what the picked way does', () => {
+test('the button says what the picked way does', () => {
   const at = { state: DONE.ready, agent: 'Claude' };
   assert.deepEqual(ALL.map(r => buttonOf(r, at)), ['Merge', 'Keep working', 'Open a pull request', 'Push', 'Start the review', 'Set aside']);
   assert.equal(buttonOf(ROUTE.merge, { state: DONE.conflicts, agent: 'Codex' }), 'Ask Codex to update the branch');
@@ -43,6 +43,7 @@ test('a merge has a second button that closes the terminal too', () => {
   const at = { state: DONE.ready, agent: 'Claude' };
   assert.deepEqual(ALL.map(r => closeButtonOf(r, at)), ['Merge and close', '', '', '', '', '']);
   assert.equal(closeButtonOf(ROUTE.merge, { state: DONE.conflicts, agent: 'Codex' }), '', 'a merge that would conflict asks the agent instead');
+  assert.equal(closeButtonOf(ROUTE.merge, { state: DONE.uncommitted, agent: 'Codex' }), '', 'files not committed would keep the worktree from going');
 });
 
 test('Merge keeps the terminal; Merge and close leaves what the setting says, removing the worktree at least', () => {

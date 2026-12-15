@@ -191,7 +191,7 @@ step('files that are not committed hold it back: the agent is asked to commit th
   await until(async () => (await card()).card?.state === 'uncommitted', 'the card, with a file not committed');
   const now = (await card()).card;
   assert.equal(now.warn, '1 file is changed and not committed. It stays out of a pull request or a merge.');
-  assert.deepEqual(now.buttons, ['See the changes', 'Discard', 'Ask Codex to commit it', 'Merge and close', 'Merge']);
+  assert.deepEqual(now.buttons, ['See the changes', 'Discard', 'Ask Codex to commit it', 'Merge']);
   await app.screenshot('done-uncommitted');
   await press('Ask Codex to commit it');
   await until(async () => (await prompts()).includes('Commit the changes that are not committed yet.'), 'the agent was asked');

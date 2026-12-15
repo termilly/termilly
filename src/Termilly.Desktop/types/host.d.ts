@@ -316,7 +316,7 @@ interface AgentSettings {
   worktreeLimit: number;
   mergeRemovesWorktree: boolean | null;
   mergeDeletesBranch: boolean | null;
-  /** What a merge from the done card leaves (SettingValues.AfterMerge); null in a file from before it. */
+  /** What Merge and close on the done card leaves, Keep removing the worktree too (Merge keeps it all), and a merge picked in the pull request dialog (SettingValues.AfterMerge); null in a file from before it. */
   afterMerge: string | null;
   /** How the done card merges a branch (SettingValues.MergeKind). */
   mergeKind: string;

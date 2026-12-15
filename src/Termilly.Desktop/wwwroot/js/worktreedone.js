@@ -1,6 +1,6 @@
 // @ts-check
 // The done card of an agent in a worktree (research/mockups/worktrees-finish, B): under the agent's last answer, what
-// its branch holds (WorktreeWork.cs) and where the work goes, as a list of ways with one button: merged here into any
+// its branch holds (WorktreeWork.cs) and where the work goes, as a list of ways with a button (two for a merge, which keeps or closes the terminal): merged here into any
 // local branch (with Undo), kept on for another round, a pull request, the branch pushed. It is looked at again when a
 // turn ends; while the agent or its background tasks work the card only says so. The rules are worktreedonerules.js and worktreeroutes.js, the
 // markup worktreedonecard.js, what the buttons do worktreedoneacts.js.

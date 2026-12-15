@@ -1,6 +1,6 @@
 // @ts-check
 // How the done card of an agent's worktree looks (research/mockups/worktrees-finish, B): what the branch holds, the
-// files (folded, or all by folder with a filter), where the work goes as a list of ways, and one button. Markup only:
+// files (folded, or all by folder with a filter), where the work goes as a list of ways, and the picked way's button (a merge's two). Markup only:
 // worktreedone.js keeps the state and does what the buttons say.
 
 import { escapeHtml, ICONS } from './ui.js';

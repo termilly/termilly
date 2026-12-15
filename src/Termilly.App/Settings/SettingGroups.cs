@@ -548,7 +548,7 @@ internal sealed record AgentSettings
     public bool? MergeRemovesWorktree { get; init; }
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public bool? MergeDeletesBranch { get; init; }
-    /// <summary>What a merge from the done card leaves (SettingValues.AfterMerge); null in a file from before it.</summary>
+    /// <summary>What Merge and close on the done card leaves, Keep removing the worktree too (Merge keeps it all), and a merge picked in the pull request dialog (SettingValues.AfterMerge); null in a file from before it.</summary>
     public string? AfterMerge { get; init; }
     /// <summary>How the done card merges a branch (SettingValues.MergeKind).</summary>
     public string MergeKind { get; init; } = SettingValues.MergeKind.Default;
