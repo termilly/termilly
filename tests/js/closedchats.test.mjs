@@ -1,5 +1,5 @@
 // Tests for search's Recently closed Agents (src/Termilly.Desktop/wwwroot/js/closedchats.js, palette.js): each row says
-// what the agent's conversation was about, the preview shows its last turns, and the search looks in what was said.
+// what the agent's conversation was about, the preview shows it from the beginning, and the search looks in what was said.
 // Run with: node --test tests/js/closedchats.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -39,6 +39,8 @@ async function reply(type, answer, fields) {
   return m;
 }
 const rows = () => text('pal-results').split('role="option"').slice(1);
+/** The preview's conversation box (the page stub hands out the same one each time). @returns {any} */
+const chatBox = () => /** @type {any} */ (globalThis.document.getElementById('pal-preview')).querySelector('.pv-chat');
 /** @param {string} query @param {{ filter?: string, entries?: object[] }} [options] */
 function open(query, { filter = PALETTE_VIEW.closedAgents, entries = ENTRIES } = {}) {
   closePalette();
@@ -60,11 +62,12 @@ test('a row says the agent, its last prompt and how many there were, never how m
   assert.equal(rows().length, 4);
 });
 
-test('the preview shows the conversation\'s last turns', async () => {
+test('the preview shows the conversation from its beginning', async () => {
   open('');
   await reply(PAGE.conversationsClosed, HOST.conversationsOfclosed, { found: [known('claude', PASTE, 'fix it')], ready: true });
-  const asked = await reply(PAGE.conversationsRead, HOST.conversationsTurns, { turns: [{ who: 'you', text: 'fix it', at: 1 }, { who: 'agent', text: 'All fixed', at: 2 }], from: 18, total: 30 });
-  assert.deepEqual([asked.session, asked.from], [PASTE, 18]);
+  const asked = await reply(PAGE.conversationsRead, HOST.conversationsTurns, { turns: [{ who: 'you', text: 'fix it', at: 1 }, { who: 'agent', text: 'All fixed', at: 2 }], from: 0, total: 30 });
+  assert.deepEqual([asked.session, asked.from], [PASTE, 0]);
+  assert.equal(chatBox().scrollTop, 0, 'at its top');
   assert.match(text('pal-preview'), /All fixed/);
   assert.match(text('pal-preview'), /14 prompts/);
   assert.match(text('pal-preview'), /Reopen/);
@@ -121,6 +124,26 @@ test('transcripts read again are asked for again, while the window is open', asy
   closePalette();
   hear(JSON.stringify({ type: HOST.conversationsChanged }));
   assert.equal(count(), before + 1);
+});
+
+test('going back to a conversation keeps where it was scrolled to, until the window closes', async () => {
+  open('');
+  await reply(PAGE.conversationsClosed, HOST.conversationsOfclosed, { found: [known('claude', PASTE, 'fix it'), known('codex', LOGIN, 'login')], ready: true });
+  await reply(PAGE.conversationsRead, HOST.conversationsTurns, { turns: [{ who: 'agent', text: 'paste turn', at: 1 }], from: 0, total: 30 });
+  const input = globalThis.document.getElementById('pal-input');
+  chatBox().scrollTop = 240;
+  chatBox().dispatch('scroll');
+  input?.dispatch('keydown', { key: 'ArrowDown' });
+  await reply(PAGE.conversationsRead, HOST.conversationsTurns, { turns: [{ who: 'agent', text: 'login turn', at: 1 }], from: 0, total: 30 });
+  assert.match(text('pal-preview'), /login turn/);
+  assert.equal(chatBox().scrollTop, 0, 'another conversation starts at its top');
+  input?.dispatch('keydown', { key: 'ArrowUp' });
+  assert.match(text('pal-preview'), /paste turn/);
+  assert.equal(chatBox().scrollTop, 240, 'back where it was');
+  open('');
+  await reply(PAGE.conversationsClosed, HOST.conversationsOfclosed, { found: [known('claude', PASTE, 'fix it')], ready: true });
+  await reply(PAGE.conversationsRead, HOST.conversationsTurns, { turns: [{ who: 'agent', text: 'paste turn', at: 1 }], from: 0, total: 30 });
+  assert.equal(chatBox().scrollTop, 0, 'opened again, it starts at its top');
 });
 
 /** What Recently closed lists: an agent's blank screen, one with nothing to resume, a shell, and output kept of an agent on a server. */

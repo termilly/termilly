@@ -1,6 +1,6 @@
 // @ts-check
-// The conversations of search's closed agents (js/palette.js): what each was about (its last prompt), its last
-// turns in the preview, and whether it has the searched words. The host reads them from the agents' own files, as it
+// The conversations of search's closed agents (js/palette.js): what each was about (its last prompt), the
+// conversation in the preview, and whether it has the searched words. The host reads them from the agents' own files, as it
 // does for Conversations (js/paletteconversations.js).
 
 import { PAGE, HOST } from './protocol.js';
@@ -11,7 +11,7 @@ import { isAgentProfile } from './newkinds.js';
 import { SPEAKER } from './constants.js';
 import { escapeHtml } from './ui.js';
 import { savedAgentSession } from './agentsession.js';
-import { markWords, turnsHtml, turnBefore, TURNS_SHOWN } from './paletteconversations.js';
+import { markWords, turnsHtml, turnBefore } from './paletteconversations.js';
 
 /** What's used of a closed terminal (palette.js HistoryEntry). @typedef {{ profile: string, agentSession?: string, agentKind?: string, agentFolder?: string | null }} HistoryEntry */
 /**
@@ -148,7 +148,7 @@ export function closedChatLineHtml({ kind, known, missing }, text) {
 export const promptsText = known => `${known.info.prompts} prompt${known.info.prompts === 1 ? '' : 's'}`;
 
 /**
- * The preview's conversation: from just before the first turn with the words, or its last turns.
+ * The preview's conversation: from just before the first turn with the words, or from its beginning.
  * @param {ClosedChat} chat
  * @param {string} text
  * @param {() => void} drawAgain
@@ -156,5 +156,5 @@ export const promptsText = known => `${known.info.prompts} prompt${known.info.pr
 export function closedChatHtml({ known, missing }, text, drawAgain) {
   if (!known) return `<div class="pv-note">${missing?.note ?? 'Loading…'}</div>`;
   const hit = known.snippets[0];
-  return turnsHtml(known.info, hit ? turnBefore(hit.turn) : Math.max(0, known.turns - TURNS_SHOWN), wordsOf(text), drawAgain);
+  return turnsHtml(known.info, hit ? turnBefore(hit.turn) : 0, wordsOf(text), drawAgain);
 }

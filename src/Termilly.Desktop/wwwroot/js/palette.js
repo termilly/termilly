@@ -29,7 +29,7 @@ import { savedAgentSession } from './agentsession.js';
 import { resumeWhenReopened } from './snapshot.js';
 import { isAgentEntry } from './closedagents.js';
 import {
-  conversationsFound, conversationRowHtml, conversationPreviewHtml, resumeConversation, resumeCommand, forgetConversations,
+  conversationsFound, conversationRowHtml, conversationPreviewHtml, resumeConversation, resumeCommand, forgetConversations, keepTurnsScrolled,
   showOwnConversations, showsOwnConversations, conversationsLoading, conversationsTotal, conversationsCurrent, conversationsSearching, conversationsBusy, sameConversation, whenAnswered,
   CONVERSATIONS_IN_ALL, CONVERSATIONS_LISTED,
 } from './paletteconversations.js';
@@ -875,9 +875,7 @@ function renderPreview(q = parseQuery(input.value)) {
         <button class="btn primary" data-act="go">${isOpen ? 'Go to terminal' : 'Reopen'} <kbd>Enter</kbd></button>
         ${isOpen ? '' : '<button class="btn" data-act="forget">Remove from history</button>'}
       </div>`;
-    // With no words to show in it, the conversation is at its end.
-    const said = chat && !chat.known?.snippets.length ? previewEl.querySelector('.pv-chat') : null;
-    if (said) said.scrollTop = said.scrollHeight;
+    keepTurnsScrolled(previewEl);
     return;
   }
   if (r.kind === KIND.files) {
@@ -886,6 +884,7 @@ function renderPreview(q = parseQuery(input.value)) {
   }
   if (r.kind === KIND.conversations) {
     previewEl.innerHTML = conversationPreviewHtml(r, input.value);
+    keepTurnsScrolled(previewEl);
     return;
   }
   if (r.kind === KIND.ran) {
