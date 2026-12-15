@@ -201,6 +201,8 @@ button:is(.mc-row, .mc-ws) { width: 100%; text-align: left; }
   white-space: nowrap;
   transition: background 0.12s, color 0.12s;
 }
+/* A terminal's icon reads 1px too far left under its workspace's name: it moves right, its name stays. */
+.tab-tree > .tab-row > .badge:first-child { margin: 0 -1px 0 1px; }
 .tab-row:hover { background: var(--hover); color: var(--text); }
 .tab-row .name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .tab-row .chips { display: flex; flex: none; align-items: center; gap: 3px; margin-left: auto; }
