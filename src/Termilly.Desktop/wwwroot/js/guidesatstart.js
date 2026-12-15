@@ -1,9 +1,8 @@
 // @ts-check
 // An agent's guides (js/guides.js) as it starts, so the user's prompt stays as they typed it: the host asks when its
-// session starts (AgentGuides.cs) and hands the text to the agent besides the prompt. The Chat view shows them folded under
-// the first prompt (js/compactlines.js).
+// session starts (AgentGuides.cs) and hands the text to the agent besides the prompt.
 
-import { state, emit, EVENTS } from './store.js';
+import { state } from './store.js';
 import { addApiMethods } from './api.js';
 import { firstGuides } from './guides.js';
 import { guidesText } from './guiderules.js';
@@ -38,10 +37,7 @@ async function guidesAtStart({ pane, session = null }) {
   const tab = state.tabs.get(pane ?? '');
   // The window is still bringing its terminals back: the host asks again at the next prompt.
   if (!tab) throw new Error('There’s no such terminal yet.');
-  const text = getsGuides(tab, session) ? guidesText(await firstGuides(tab)) : '';
-  tab.guides = text ? { session, text } : null;
-  emit(EVENTS.tab, tab);
-  return { text };
+  return { text: getsGuides(tab, session) ? guidesText(await firstGuides(tab)) : '' };
 }
 
 addApiMethods({ guides: guidesAtStart });

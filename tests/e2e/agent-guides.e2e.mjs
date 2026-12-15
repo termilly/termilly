@@ -142,7 +142,7 @@ step('an agent in a worktree gets the repository\'s guide and where it is beside
   assert.equal(prompt.said, '', 'once a session');
 });
 
-step('the Chat view shows the guides folded under the first prompt', async () => {
+step('the Chat view shows the prompts without the guides', async () => {
   await app.click('.pane.focused .view-btn:not([hidden])');
   await clickText('.context-menu .menu-row', 'Chat');
   await until(() => app.eval(async (t, session) => (await t.import('panes.js')).focusedTab().compact?.session === session, SESSION), 'the Chat view on its session');
@@ -151,13 +151,10 @@ step('the Chat view shows the guides folded under the first prompt', async () =>
     { key: 'p1', kind: 'prompt', text: 'Add a readme', done: true }, { key: 'r1', kind: 'reply', text: 'Added.', done: true },
     { key: 'p2', kind: 'prompt', text: 'Thanks', done: true },
   ] }), pane, SESSION);
-  const heads = () => app.eval(() => [...globalThis.document.querySelectorAll('.pane.focused .cv-guides')].map(e => e.textContent.trim()));
-  await until(async () => (await heads()).length === 1, 'one, under the first prompt');
-  assert.deepEqual(await heads(), ['Guides']);
-  await app.screenshot('chat-guides-folded');
-  await app.click('.pane.focused .cv-guides-head');
-  await until(async () => (await heads())[0].includes('Run the tests first.'), 'its text');
-  await app.screenshot('chat-guides-open');
+  const feed = () => app.eval(() => globalThis.document.querySelector('.pane.focused .compact-view:not([hidden])').textContent);
+  await until(async () => (await feed()).includes('Thanks'), 'the lines');
+  assert.doesNotMatch(await feed(), /Guides|Run the tests first\./);
+  await app.screenshot('chat-without-guides');
 });
 
 step('an agent started on a prompt of Termilly\'s gets none, the next one in its terminal does', async () => {
