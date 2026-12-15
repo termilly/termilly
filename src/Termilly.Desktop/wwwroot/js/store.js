@@ -752,17 +752,18 @@ export function activityChanged(tab, startedOrStopped = false) {
  * The order activity is shown in where only one fits (a workspace row): what needs the user comes first.
  * @type {string[]}
  */
-const URGENCY = [ACTIVITY.needs, ACTIVITY.error, ACTIVITY.paused, ACTIVITY.done, ACTIVITY.percent, ACTIVITY.spin];
+const URGENCY = [ACTIVITY.needs, ACTIVITY.error, ACTIVITY.paused, ACTIVITY.done, ACTIVITY.percent, ACTIVITY.spin, ACTIVITY.hibernated];
 
 /**
  * The most urgent activity among some terminals, or null.
  * @param {Iterable<Tab>} tabs
+ * @param {(tab: Tab) => Activity | null} [shown] what each of them shows
  */
-export function mostUrgentActivity(tabs) {
+export function mostUrgentActivity(tabs, shown = activityOf) {
   /** @type {Activity | null} */
   let best = null;
   for (const tab of tabs) {
-    const activity = activityOf(tab);
+    const activity = shown(tab);
     if (activity && (!best || URGENCY.indexOf(activity.kind) < URGENCY.indexOf(best.kind))) best = activity;
   }
   return best;

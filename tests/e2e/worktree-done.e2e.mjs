@@ -38,11 +38,16 @@ async function prompts() {
   } catch { return []; }
 }
 
-/** The Chat view of the terminal in use. */
-async function termillyView() {
+/** Picks a view of the terminal in use. @param {string} view */
+async function pickView(view) {
   await app.click('.pane.focused .view-btn:not([hidden])');
   await until(() => app.eval(() => [...globalThis.document.querySelectorAll('.context-menu .menu-row')].some(r => r.textContent.trim().startsWith('Chat'))), 'the view menu');
-  await app.eval(() => [...globalThis.document.querySelectorAll('.context-menu .menu-row')].find(r => r.textContent.trim().startsWith('Chat')).click());
+  await app.eval((t, view) => [...globalThis.document.querySelectorAll('.context-menu .menu-row')].find(r => r.textContent.trim().startsWith(view)).click(), view);
+}
+
+/** The Chat view of the terminal in use. */
+async function termillyView() {
+  await pickView('Chat');
   await app.waitFor('.pane.focused .compact-view:not([hidden]) .cv-input:not([readonly])');
 }
 
@@ -151,6 +156,35 @@ step('a turn that ends with commits shows the card: the branch, its files, and w
   await app.screenshot('done-ready');
 });
 
+/** The terminal's row in the workspace list, filtered to Needs you: whether it's kept, and has the dot. */
+const waitingRow = () => app.eval(async t => {
+  const id = (await t.import('panes.js')).focusedTab().id;
+  const row = globalThis.document.querySelector(`.tab-row[data-tab="${id}"]`);
+  return { kept: !!row, dot: !!row?.querySelector('.activity.needs') };
+});
+/** Filters the workspace list by state (js/sidebarfilterrules.js SHOW). @param {string} show */
+const filterList = show => app.eval(async (t, show) => (await t.import('sidebarfilter.js')).setFilter({ show, kind: 'any' }), show);
+
+step('while the card asks, the workspace list has the Needs you dot on the terminal, and its filter keeps it', async () => {
+  // The turn's end as the agent's hooks say it; what was known of the agent comes back after.
+  await app.eval(async t => {
+    const { emit, EVENTS } = await t.import('store.js');
+    const tab = (await t.import('panes.js')).focusedTab();
+    const before = tab.agent;
+    tab.agent = { state: 'done', source: 'hooks', kind: 'codex', at: Date.now(), unread: false };
+    emit(EVENTS.agent, tab);
+    tab.agent = before;
+  });
+  await filterList('needs');
+  await until(async () => (await waitingRow()).dot, 'the dot on the row');
+  await app.screenshot('done-needs-you');
+  // Native doesn't show the card, so nothing asks there.
+  await pickView('Native');
+  await until(async () => !(await waitingRow()).kept, 'the row gone in Native');
+  await termillyView();
+  await until(async () => (await waitingRow()).dot, 'the dot back in Chat');
+});
+
 step('files that are not committed hold it back: the agent is asked to commit them', async () => {
   fs.writeFileSync(path.join(tree, 'notes.txt'), 'x\n');
   await turnEnds();
@@ -188,6 +222,11 @@ step('Keep working folds the card to a line, which opens it again', async () => 
   await press('Keep working');
   await until(async () => (await card()).card?.state === 'resting', 'the card, folded');
   assert.equal((await card()).card.job, '1 commit, not merged');
+  // Answered: nothing waits here any more.
+  await until(async () => !(await waitingRow()).kept, 'the row gone from Needs you');
+  await filterList('all');
+  await until(async () => (await waitingRow()).kept, 'the row back in the whole list');
+  assert.equal((await waitingRow()).dot, false);
   await app.eval(() => globalThis.document.querySelector('.pane.focused .cv-done-line').click());
   await until(async () => (await card()).card?.state === 'ready', 'the card, open again');
   await pickWay('Merge into');

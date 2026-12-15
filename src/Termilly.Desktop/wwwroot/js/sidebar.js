@@ -2,7 +2,7 @@
 // The workspace navigator: a sidebar that toggles between open, an icon rail, or hidden.
 
 import {
-  state, on, emit, persist, wsById, tabsOf, tagColor, WORKSPACE_COLORS, activityOf, mostUrgentActivity,
+  state, on, emit, persist, wsById, tabsOf, tagColor, WORKSPACE_COLORS, mostUrgentActivity,
   isUnread, EVENTS, ACTIVITY,
 } from './store.js';
 import { showMenu, SEPARATOR } from './popups.js';
@@ -52,6 +52,7 @@ import { workspaceLetters } from './workspaceletters.js';
 import { lockOnRow } from './allowmark.js';
 import { keepsTab, keepsRemote, sidebarFilter } from './sidebarfilter.js';
 import { isFiltering, keepsRuns } from './sidebarfilterrules.js';
+import { listActivityOf } from './listactivity.js';
 import { groupsHtml, onGroupClick } from './sidebargroups.js';
 import { wireGroupDrag } from './sidebargroupdrag.js';
 import { drawSidebarBar } from './sidebarbar.js';
@@ -102,7 +103,7 @@ const unreadCount = ws => tabsOf(ws).filter(isUnread).length;
  * @param {string} [extraClass]
  */
 function wsActivityHtml(ws, extraClass = MINI_ACTIVITY) {
-  const activity = mostUrgentActivity(tabsOf(ws));
+  const activity = mostUrgentActivity(tabsOf(ws), listActivityOf);
   if (!activity) return '';
   const busy = activity.kind === ACTIVITY.spin || activity.kind === ACTIVITY.percent;
   const title = busy ? 'A terminal here is busy' : activity.title;
@@ -156,7 +157,7 @@ function tabRowHtml(tab, ws, child = false) {
   const branch = branchLineHtml(tab);
   // A worker that reported, is in review or stopped says so in place of both (js/workerrows.js).
   const ownLine = child ? workerLineHtml(tab) : '';
-  const activity = activityHtml(activityOf(tab), MINI_ACTIVITY);
+  const activity = activityHtml(listActivityOf(tab), MINI_ACTIVITY);
   // The lock stands where the activity mark does while the row shows none (js/allowmark.js).
   const lock = lockOnRow(tab, !!activity);
   // Shown on hover in the spinner's place, in the same slot of the chips, so the row's other marks stay still (css/agents.css).

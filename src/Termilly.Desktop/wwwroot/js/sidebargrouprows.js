@@ -3,7 +3,7 @@
 // team runs that wait for you (and the questions agents asked), the next schedules, the team runs, the ports terminals listen on, the repositories with
 // changes, the terminals closed lately. A row says what a click on it does by an attribute; js/sidebargroups.js draws them.
 
-import { state, activityOf, tabsOf, ACTIVITY, DEFAULT_TAB_TITLE } from './store.js';
+import { state, tabsOf, ACTIVITY, DEFAULT_TAB_TITLE } from './store.js';
 import { tabBadgeHtml, badgeHtml, escapeHtml, activityHtml, formatWhen, ICONS, MINI_ACTIVITY } from './ui.js';
 import { shownName } from './rename.js';
 import { schedules } from './schedules.js';
@@ -17,6 +17,7 @@ import { closedTerminals } from './closedterminals.js';
 import { isAgentEntry } from './closedagents.js';
 import { waitingQuestions } from './questions.js';
 import { GROUP } from './sidebargrouprules.js';
+import { listActivityOf } from './listactivity.js';
 
 /**
  * A group's row: what a click does (an attribute and its value, more of them in `more`), its icon, its name, what it
@@ -40,7 +41,7 @@ const listedTabs = () => state.workspaces.flatMap(ws => tabsOf(ws).map(tab => ({
 
 /** @returns {GroupRow[]} */
 function waitingRows() {
-  const here = listedTabs().filter(({ tab }) => activityOf(tab)?.kind === ACTIVITY.needs)
+  const here = listedTabs().filter(({ tab }) => listActivityOf(tab)?.kind === ACTIVITY.needs)
     .map(({ ws, tab }) => ({ go: GO.tab, id: tab.id, icon: tabBadgeHtml(tab), name: shownName(tab), what: ws.name, end: NEEDS_HTML }));
   const runs = liveRuns().filter(run => asksOf(run).length)
     .map(run => ({ go: GO.run, id: run.id, icon: iconHtml(TEAM_ICON), name: run.name, what: workspaceOfRun(run)?.name ?? '', end: runProgressHtml(run) }));

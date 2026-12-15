@@ -3,11 +3,12 @@
 // terminals it keeps, its menu (the funnel in the Workspaces bar) and the chip under the bar that names it. The rules
 // are js/sidebarfilterrules.js; the list is js/sidebar.js.
 
-import { state, activityOf, runningAgent, tabsOf, persist, emit, EVENTS } from './store.js';
+import { state, runningAgent, tabsOf, persist, emit, EVENTS } from './store.js';
 import { escapeHtml, ICONS } from './ui.js';
 import { SEPARATOR } from './popups.js';
 import { AGENTS } from './agentkinds.js';
 import { remoteTerminals } from './remotepc.js';
+import { listActivityOf } from './listactivity.js';
 import { SHOW, KIND, FILTER_LABEL, cleanedFilter, keeps, isFiltering, filterLabel, countsOf, picked } from './sidebarfilterrules.js';
 
 /** @typedef {import('./sidebarfilterrules.js').SidebarFilter} SidebarFilter */
@@ -21,7 +22,7 @@ export const CLEAR_FILTER = 'data-clear-filter';
 export const sidebarFilter = () => cleanedFilter(state.sidebar.filter);
 
 /** @param {Tab} tab @returns {Listed} */
-const listedTab = tab => ({ activity: activityOf(tab)?.kind ?? null, agent: !!runningAgent(tab) });
+const listedTab = tab => ({ activity: listActivityOf(tab)?.kind ?? null, agent: !!runningAgent(tab) });
 /** A paired computer's terminal: an agent's has the agent's icon. @param {RemoteTerminal} t @returns {Listed} */
 const listedRemote = t => ({ activity: t.activity ?? null, agent: Object.hasOwn(AGENTS, t.icon ?? '') });
 

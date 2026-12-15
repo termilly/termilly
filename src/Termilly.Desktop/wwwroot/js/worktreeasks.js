@@ -55,6 +55,16 @@ export const heldWork = () => [...state.tabs.values()].filter(t => t.worktree?.a
 export const workNotes = () => [...state.tabs.values()].filter(asksNow).map(noteOf);
 
 /**
+ * What a card in a terminal's chat (its own, or a worker's it started) asks the user now, or null.
+ * @param {Tab} tab
+ * @returns {string | null}
+ */
+export function askIn(tab) {
+  for (const t of state.tabs.values()) if (asksNow(t) && chatOf(t) === tab) return t.worktree?.ask?.says ?? null;
+  return null;
+}
+
+/**
  * The user answered a terminal's card, or sent its agent on: its row goes.
  * @param {Tab} tab
  * @param {import('./worktreedonerules.js').Work | null} work what its branch holds now, when known

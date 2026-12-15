@@ -6,7 +6,8 @@
 
 import { PAGE, HOST } from './protocol.js';
 import { send, onHost } from './host.js';
-import { state, on, emit, wsById, tabTitle, profileOf, activityOf, runningAgent, markSeen, isSsh, BADGES, EVENTS } from './store.js';
+import { listActivityOf } from './listactivity.js';
+import { state, on, emit, wsById, tabTitle, profileOf, runningAgent, markSeen, isSsh, BADGES, EVENTS } from './store.js';
 import { entryDetail, notesForPhone } from './inbox.js';
 import { questionsForPhone, answerQuestion, clearQuestions } from './questions.js';
 import { AGENT_STATE } from './constants.js';
@@ -83,7 +84,7 @@ function terminalOf(tab) {
   const profile = profileOf(tab);
   const agent = runningAgent(tab);
   const icon = agent ? agentKind(agent).icon : profile?.icon ?? '';
-  const activity = activityOf(tab);
+  const activity = listActivityOf(tab);
   return {
     id: tab.id, ws: tab.wsId, title: tabTitle(tab), icon, note: tab.note ?? null, todo: listForPhone(terminalList(tab)),
     // A phone or another computer gives it its size: who (another computer showing it draws it the same).

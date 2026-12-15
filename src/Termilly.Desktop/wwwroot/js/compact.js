@@ -208,6 +208,8 @@ function setView(tab, view) {
     return;
   }
   apply(tab);
+  // Its done card shows only in the Chat, so the workspace list's Needs you dot comes or goes (js/listactivity.js).
+  emit(EVENTS.tab, tab);
   if (view === VIEW.full) {
     giveTyped(tab);
     tab.view?.term?.focus();

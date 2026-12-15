@@ -30,6 +30,7 @@ globalThis.addEventListener = () => {};
 globalThis.matchMedia = stub;
 globalThis.requestAnimationFrame = () => 0;
 globalThis.devicePixelRatio = 1;
+globalThis.ResizeObserver = /** @type {any} */ (class { observe() {} unobserve() {} disconnect() {} });
 // Fake timers: the modules' own intervals don't keep the test running.
 mock.timers.enable({ apis: ['setTimeout', 'setInterval'] });
 
@@ -278,5 +279,82 @@ test('work that only shows up as the last task ends is asked about too', async (
   mock.timers.tick(GOES_ON_MS);
   await settled();
   assert.equal(needsCount(), 1);
+  close(tab);
+});
+
+const { listActivityOf } = await import('../../src/Termilly.Desktop/wwwroot/js/listactivity.js');
+const { keeps } = await import('../../src/Termilly.Desktop/wwwroot/js/sidebarfilterrules.js');
+/** Whether the workspace list shows a terminal as waiting for the user, and Needs you keeps it. @param {any} tab */
+function dotted(tab) {
+  const activity = listActivityOf(tab)?.kind ?? null;
+  assert.equal(keeps({ show: 'needs', kind: 'any' }, { activity, agent: true }), activity === 'needs');
+  return activity === 'needs';
+}
+
+test('a card that asks puts the Needs you dot on its terminal in the workspace list, until it is answered', async () => {
+  work = branch();
+  const { tab, click, pick } = open('c1');
+  assert.equal(dotted(tab), false);
+  await turn(tab);
+  assert.equal(dotted(tab), true);
+  assert.equal(listActivityOf(tab)?.title, '1 commit ready. Where does the work go?');
+  // Looked at, it still waits: only an answer takes the dot away.
+  tab.agent.state = 'idle';
+  assert.equal(dotted(tab), true);
+  await pick('keep');
+  await click('go');
+  assert.equal(dotted(tab), false);
+  close(tab);
+});
+
+test('no dot while the agent or its background tasks work', async () => {
+  const { tab } = await waiting('c2');
+  assert.equal(dotted(tab), false);
+  await tasksRun(tab, 0);
+  mock.timers.tick(GOES_ON_MS);
+  await settled();
+  assert.equal(dotted(tab), true);
+  await says(tab, 'working');
+  assert.equal(listActivityOf(tab)?.kind, 'spin');
+  close(tab);
+});
+
+test("a worker's card puts the dot on its starter, whose chat it is in", async () => {
+  work = branch();
+  const starter = open('c3').tab;
+  const { tab } = open('c4');
+  tab.worker = { parent: 'c3', agent: 'claude', job: 'Tests', state: 'done' };
+  await turn(tab);
+  assert.equal(dotted(starter), true);
+  assert.equal(dotted(tab), false);
+  close(tab);
+  assert.equal(dotted(starter), false);
+  close(starter);
+});
+
+test("a folded workspace's row shows the dot before another terminal's half moon", async () => {
+  const { mostUrgentActivity } = await import('../../src/Termilly.Desktop/wwwroot/js/store.js');
+  work = branch();
+  const { tab } = open('c5');
+  await turn(tab);
+  const asleep = /** @type {any} */ ({ id: 'c6', hibernated: { session: 's', at: 0, folder: null, kind: 'claude' } });
+  assert.equal(mostUrgentActivity([asleep, tab], listActivityOf)?.kind, 'needs');
+  assert.equal(mostUrgentActivity([tab, asleep], listActivityOf)?.kind, 'needs');
+  assert.equal(mostUrgentActivity([asleep])?.kind, 'hibernated');
+  close(tab);
+});
+
+test('switching to Native, where the card is not, takes the dot away at once', async () => {
+  const { on } = await import('../../src/Termilly.Desktop/wwwroot/js/store.js');
+  const { showTerminalScreen } = await import('../../src/Termilly.Desktop/wwwroot/js/compact.js');
+  work = branch();
+  const { tab } = open('c7');
+  await turn(tab);
+  assert.equal(dotted(tab), true);
+  /** What the list would draw each time it is told. */
+  const drawn = /** @type {boolean[]} */ ([]);
+  on(EVENTS.tab, t => { if (t === tab) drawn.push(dotted(tab)); });
+  showTerminalScreen(tab);
+  assert.deepEqual(drawn.slice(-1), [false]);
   close(tab);
 });

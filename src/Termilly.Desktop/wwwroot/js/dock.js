@@ -5,7 +5,7 @@
 // (on one of the buttons, pinning it to the Quick bar too). Hidden, it's a short line on its edge (amber while a
 // terminal needs you) and comes back when the pointer reaches it there.
 
-import { state, persist, on, wsById, tabsOf, activityOf, EVENTS, ACTIVITY } from './store.js';
+import { state, persist, on, wsById, tabsOf, EVENTS, ACTIVITY } from './store.js';
 import { showMenu, anyOpen, closeAll, SEPARATOR, SIDE } from './popups.js';
 import { setToolbarHost } from './toolbar.js';
 import { switchWorkspace } from './panes.js';
@@ -20,6 +20,7 @@ import { showsWorkspaceDots } from './workspacelook.js';
 import { runMenuRows, pageInFront, runInFront } from './teamrows.js';
 import { dockRows, placeRows, minimalMenu, PLACE_SETTING } from './minimalmenu.js';
 import { setSetting } from './preferences.js';
+import { listActivityOf } from './listactivity.js';
 
 /** @typedef {import('./popups.js').MenuEntry} MenuEntry */
 
@@ -78,11 +79,11 @@ function sideNow() {
 const hides = () => state.dock.hide !== false;
 
 /**
- * Whether a terminal waits for the user: an agent asking (a permission, a question) or wanting attention, as its
- * header and the sidebar show it. Not tab.attention, which only says a hidden workspace printed something new.
+ * Whether a terminal waits for the user: an agent asking (a permission, a question) or wanting attention, or its
+ * done card, as the sidebar shows it. Not tab.attention, which only says a hidden workspace printed something new.
  * @param {Tab} tab
  */
-export const needsYou = tab => activityOf(tab)?.kind === ACTIVITY.needs;
+export const needsYou = tab => listActivityOf(tab)?.kind === ACTIVITY.needs;
 
 /** Whether any of a workspace's terminals needs the user, or else works. @param {Workspace} ws */
 function stateOf(ws) {
