@@ -1,5 +1,5 @@
 // @ts-check
-// The conversations of search's Recently closed Agents (js/palette.js): what each was about (its last prompt), its last
+// The conversations of search's closed agents (js/palette.js): what each was about (its last prompt), its last
 // turns in the preview, and whether it has the searched words. The host reads them from the agents' own files, as it
 // does for Conversations (js/paletteconversations.js).
 
@@ -7,6 +7,7 @@ import { PAGE, HOST } from './protocol.js';
 import { request, onHost } from './host.js';
 import { state, isSshProfile } from './store.js';
 import { agentKind } from './agentkinds.js';
+import { isAgentProfile } from './newkinds.js';
 import { SPEAKER } from './constants.js';
 import { escapeHtml } from './ui.js';
 import { savedAgentSession } from './agentsession.js';
@@ -28,6 +29,9 @@ import { markWords, turnsHtml, turnBefore, TURNS_SHOWN } from './paletteconversa
 const ON_SERVER = Object.freeze({ row: 'conversation is on the server', note: 'This conversation is on the server.' });
 /** @type {Missing} */
 const NOT_FOUND = Object.freeze({ row: 'conversation not found on this computer', note: 'This conversation wasn’t found on this computer.' });
+
+/** @type {Missing} */
+const NOT_KEPT = Object.freeze({ row: 'conversation not kept', note: 'This conversation wasn’t kept.' });
 
 /** The last search asked (its sessions and text), and how many were: only the newest one's answer is taken. */
 let askedFor = '';
@@ -112,6 +116,16 @@ export function closedChatOf(entry, text) {
     missing: known ? null : onServer(entry) ? ON_SERVER : ready ? NOT_FOUND : null,
   };
 }
+
+/** Whether a closed terminal's saved lines show anything. @param {string[]} lines */
+export const hasOutput = lines => lines.some(line => line.trim());
+
+/**
+ * What a closed agent says when it kept neither a conversation nor any output; null for one that did, or for a shell.
+ * @param {{ entry: HistoryEntry, profile: SessionProfile | undefined, lines: string[] }} closed
+ */
+export const missingChat = ({ entry, profile, lines }) => (!savedAgentSession(entry) && (entry.agentKind || (profile && isAgentProfile(profile)))
+  && !hasOutput(lines) ? NOT_KEPT : null);
 
 /** @param {string} text */
 const wordsOf = text => text.split(/\s+/).filter(Boolean);

@@ -7,7 +7,7 @@ import { send, onHost, request } from './host.js';
 import {
   state, on, emit, wsById, tabsOf, tabTitle, profileOf, ensureTag, isSshProfile, EVENTS, DEFAULT_TAB_TITLE,
 } from './store.js';
-import { closeAll } from './popups.js';
+import { closeAll, anyOpen } from './popups.js';
 import { badgeHtml, tabBadgeHtml, tagChipHtml, escapeHtml, highlight, snippet, formatWhen, ICONS, BADGE_SIZE } from './ui.js';
 import { bufferLines } from './terminals.js';
 import { focusTab, focusedTab, switchWorkspace, newTab, restoreFocus } from './panes.js';
@@ -33,7 +33,7 @@ import {
   showOwnConversations, showsOwnConversations, conversationsLoading, conversationsTotal, conversationsCurrent, conversationsSearching, conversationsBusy, sameConversation, whenAnswered,
   CONVERSATIONS_IN_ALL, CONVERSATIONS_LISTED,
 } from './paletteconversations.js';
-import { askClosedChats, closedChatOf, closedChatLineHtml, closedChatHtml, promptsText, closedChatsSearching, forgetClosedChats } from './closedchats.js';
+import { askClosedChats, closedChatOf, closedChatLineHtml, closedChatHtml, promptsText, closedChatsSearching, forgetClosedChats, missingChat, hasOutput } from './closedchats.js';
 
 /**
  * A closed terminal the host keeps (Host_history's entries), as panes.js recordHistory sent it.
@@ -74,7 +74,7 @@ import { askClosedChats, closedChatOf, closedChatLineHtml, closedChatHtml, promp
 /**
  * @typedef {{ kind: 'closed', entry: HistoryEntry, profile: SessionProfile | undefined, lines: Lines,
  *   match: TextMatch, rank: number, hit?: boolean, chat?: import('./closedchats.js').ClosedChat | null }} ClosedResult
- *   chat: its agent's conversation, in Recently closed Agents
+ *   chat: its agent's conversation, when it kept one
  */
 /** @typedef {{ kind: 'workspaces', ws: Workspace }} WorkspaceResult */
 /** @typedef {{ kind: 'commands', cmd: PaletteCommand }} CommandResult */
@@ -459,7 +459,8 @@ function openMatches(q) {
 }
 
 /**
- * The closed terminals in history a query finds.
+ * The closed terminals in history a query finds. An agent's shows its conversation, and is found by what was said in it;
+ * not in All, which lists those as past conversations.
  * @param {Query} q
  * @returns {ClosedResult[]}
  */
@@ -468,11 +469,12 @@ function closedMatches(q) {
   const found = [];
   const agents = filter === PALETTE_VIEW.closedAgents;
   const entries = agents ? history.filter(isAgentEntry) : history;
-  if (agents) askClosedChats(entries, q.text, drawAgain);
+  const chatText = searchesClosedChats() ? q.text : '';
+  askClosedChats(entries, chatText, drawAgain);
   for (const entry of entries) {
     const profile = state.profiles.find(p => p.id === entry.profile);
     const lines = withEarlier(entry.earlier, entry.lines ?? []);
-    const chat = agents ? closedChatOf(entry, q.text) : null;
+    const chat = closedChatOf(entry, chatText);
     if (!passesFilters(q, { tags: entry.tags ?? [], wsName: entry.wsName, shell: [profile?.name ?? '', profile?.icon ?? ''] })) continue;
     const m = textMatch(q, { title: entry.name ?? '', tags: entry.tags ?? [], wsName: entry.wsName, lines, note: entry.note?.text })
       ?? (chat?.known?.found ? { rank: RANK.conversation, on: MATCHED_ON.conversation } : null);
@@ -521,6 +523,9 @@ function goToPrinted(r) {
     if (at >= 0) showMatch(tab, lines, at, r.text);
   }, REOPENED_AFTER_MS);
 }
+
+/** Whether the view looks for the text in the closed agents' conversations. */
+const searchesClosedChats = () => filter === PALETTE_VIEW.closed || filter === PALETTE_VIEW.closedAgents;
 
 /**
  * Whether the view asks the host for past conversations: the Conversations view always, All when there's text to look for.
@@ -591,10 +596,15 @@ const resultRow = (index, inner) => `<div class="res${index === selected ? ' sel
 const wsTile = ws => `<span class="ws-tile" style="--c:${ws.color}">${escapeHtml([...ws.name][0]?.toUpperCase() ?? '?')}</span>`;
 
 /**
- * The conversation a closed agent's row and preview show; null for its saved output, when only that has the words.
+ * The conversation a closed agent's row and preview show; null for its saved output: when only that has the words, or
+ * when the conversation isn't here to read (Recently closed Agents says why it isn't).
  * @param {OpenResult | ClosedResult} r
  */
-const chatShown = r => (r.kind === KIND.closed && r.chat && !r.hit && (r.chat.known?.found || !r.match.inOutput) ? r.chat : null);
+function chatShown(r) {
+  if (r.kind !== KIND.closed || !r.chat || r.hit) return null;
+  if (r.chat.missing && filter !== PALETTE_VIEW.closedAgents && hasOutput(r.lines)) return null;
+  return r.chat.known?.found || !r.match.inOutput ? r.chat : null;
+}
 
 /** An open or closed terminal: its name, tags and workspace, and a line of its output when the search found one there.
  * @param {OpenResult | ClosedResult} r
@@ -609,7 +619,7 @@ function terminalRowHtml(r, q) {
   const chat = chatShown(r);
   const detail = chat ? closedChatLineHtml(chat, q.text) : r.match.inOutput
     ? snippet(r.lines[r.match.line], q.text)
-    : r.match.on ? `matched ${r.match.on}` : isOpen ? escapeHtml(profile?.name ?? '') : r.entry.noHistory ? 'output not kept' : `${r.lines.length} lines kept`;
+    : r.match.on ? `matched ${r.match.on}` : isOpen ? escapeHtml(profile?.name ?? '') : r.entry.noHistory ? 'output not kept' : missingChat(r)?.row ?? `${r.lines.length} lines kept`;
   const right = isOpen
     ? `<span class="state">${RUNNING_LABEL}</span>${r.match.count ? `${r.match.count} match${r.match.count === 1 ? '' : 'es'}` : ''}`
     : `<span class="state closed">closed</span>${r.entry.closedBy ? `from ${escapeHtml(r.entry.closedBy)}, ` : ''}${escapeHtml(formatWhen(r.entry.closedAt))}`;
@@ -765,7 +775,7 @@ function run() {
   const looking = filter === PALETTE_VIEW.files ? stillLooking() : 0;
   const reading = filter === PALETTE_VIEW.conversations && conversationsLoading() && !groups.conversations?.length;
   // A search on its way isn't "Nothing matches" yet.
-  const closedChatsComing = filter === PALETTE_VIEW.closedAgents && closedChatsSearching();
+  const closedChatsComing = searchesClosedChats() && closedChatsSearching();
   const waiting = closedChatsComing || (filter === PALETTE_VIEW.conversations && conversationsSearching());
   // The line runs while more conversations may come, as it does while typing waits.
   conversationsComing = closedChatsComing || (asksConversations(q) && conversationsBusy());
@@ -822,6 +832,7 @@ function renderPreview(q = parseQuery(input.value)) {
   if (r.kind === KIND.open || r.kind === KIND.closed) {
     const isOpen = r.kind === KIND.open;
     const chat = chatShown(r);
+    const missing = isOpen ? null : missingChat(r);
     const title = isOpen ? tabTitle(r.tab) : r.entry.name;
     const tags = isOpen ? r.tab.tags : r.entry.tags ?? [];
     const profile = isOpen ? profileOf(r.tab) : r.profile;
@@ -838,13 +849,15 @@ function renderPreview(q = parseQuery(input.value)) {
         <button class="pv-step-btn" data-step="1" title="Newer match">${ICONS.chevronRight}</button></span>` : '';
     // Long output lines scroll sideways, or wrap: the same choice as the change preview's and the Git window's Wrap.
     const wrap = !!state.settings.changes.wrap;
-    const wrapButton = !chat && r.lines.length ? `<span class="seg pv-seg"><button class="${wrap ? 'on' : ''}" data-act="${ACT.wrap}" title="Wrap long lines">Wrap</button></span>` : '';
+    const wrapButton = !chat && !missing && r.lines.length ? `<span class="seg pv-seg"><button class="${wrap ? 'on' : ''}" data-act="${ACT.wrap}" title="Wrap long lines">Wrap</button></span>` : '';
 
     let body;
     if (chat) {
       body = closedChatHtml(chat, q.text, drawAgain);
     } else if (!isOpen && r.entry.noHistory) {
       body = '<div class="pv-note">Output wasn\'t kept for this session.</div>';
+    } else if (missing) {
+      body = `<div class="pv-note">${missing.note}</div>`;
     } else if (!r.lines.length) {
       body = '<div class="pv-note">No output yet.</div>';
     } else {
@@ -1142,16 +1155,16 @@ filtersEl.addEventListener('click', e => {
 });
 
 resultsEl.addEventListener('mousedown', e => e.preventDefault());
-resultsEl.addEventListener('mousemove', e => {
+// A click shows the row in the preview; a double-click opens it, as Enter does.
+resultsEl.addEventListener('click', e => {
   const row = /** @type {HTMLElement | null} */ (targetOf(e).closest(RESULT_ROW));
   if (!row || Number(row.dataset.index) === selected) return;
   selected = Number(row.dataset.index);
   markSelected();
   renderPreview();
 });
-resultsEl.addEventListener('click', e => {
-  const row = /** @type {HTMLElement | null} */ (targetOf(e).closest(RESULT_ROW));
-  if (row) activate(results[Number(row.dataset.index)]);
+resultsEl.addEventListener('dblclick', e => {
+  if (targetOf(e).closest(RESULT_ROW)) activate();
 });
 
 previewEl.addEventListener('mousedown', e => {
@@ -1188,10 +1201,19 @@ layer.addEventListener('mousedown', e => {
   if (e.target === layer) closePalette();
 });
 
-// Esc closes it wherever the focus is in it: after a click in the preview it's no longer in the search box.
-layer.addEventListener('keydown', e => {
-  if (e.key !== 'Escape') return;
+// A click in it takes the focus from the search box: it goes back, so the arrows, Enter and typing go on working. Not
+// with text selected in the preview, which is there to be copied.
+layer.addEventListener('click', () => {
+  if (!layer.hidden && (document.getSelection()?.isCollapsed ?? true)) input.focus();
+});
+
+// Esc closes it wherever the focus is: in its preview, nowhere, or in a terminal that took it meanwhile (so the Esc
+// doesn't stop an agent there). A menu or a dialog open over it has its own Esc.
+window.addEventListener('keydown', e => {
+  if (e.key !== 'Escape' || layer.hidden || anyOpen()) return;
+  const dialog = targetOf(e).closest?.('.modal-layer');
+  if (dialog && dialog !== layer) return;
   e.preventDefault();
   e.stopPropagation();
   closePalette();
-});
+}, true);
