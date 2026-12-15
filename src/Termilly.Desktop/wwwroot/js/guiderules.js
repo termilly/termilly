@@ -24,7 +24,7 @@ export const GUIDE_NAMES = {
  */
 export const DEFAULTS = {
   [GUIDE.every]: { version: 1, release: '1.11.0', text: '' },
-  [GUIDE.worktree]: { version: 1, release: '1.11.0', text: 'When you finish, commit your work with a short message that says what changed.\nDon’t merge, push or open a pull request: the user picks where the work goes.' },
+  [GUIDE.worktree]: { version: 1, release: '1.11.0', text: 'When you finish, say in a short message what changed.\nDon’t merge, push or open a pull request: the user picks where the work goes.' },
   [GUIDE.worker]: { version: 1, release: '1.11.0', text: 'Do only the job you were given. If something outside it needs changing, say so in your report instead of changing it.' },
   [GUIDE.reviewer]: { version: 1, release: '1.11.0', text: 'Read the files it touched. Check that it is done and done right: bugs, things left out, things broken.\nReply with your findings as a numbered list, most important first, each with its file; leave out matters of taste.' },
 };
