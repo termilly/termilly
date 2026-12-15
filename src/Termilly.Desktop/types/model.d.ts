@@ -270,7 +270,7 @@ interface Tab {
   tasksRev?: number;
   /** Its agent's background tasks, running and just ended (js/backgroundtasks.js). */
   shellTasks?: TaskView[];
-  /** Its background tasks are listed under its row in the sidebar (js/taskrows.js). */
+  /** Its subagents and background tasks are listed under its row in the sidebar (js/backgroundmark.js). */
   tasksOpen?: boolean;
   /** The folder it was opened in (a layout's, the API's). */
   startCwd?: string | null;

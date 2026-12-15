@@ -22,7 +22,7 @@ globalThis.addEventListener = () => {};
 mock.timers.enable({ apis: ['setTimeout', 'setInterval'] });
 const js = '../../src/Termilly.Desktop/wwwroot/js/';
 const { state, agentChanged, activityOf, isInView, ACTIVITY } = await import(`${js}store.js`);
-const { subagentRowsHtml, runningSubagents, SHOW_DONE_MS, ROW_STATE } = await import(`${js}subagents.js`);
+const { subagentRowsHtml, SHOW_DONE_MS, ROW_STATE } = await import(`${js}subagents.js`);
 const { setWindowState } = await import(`${js}windowshown.js`);
 
 const host = m => deliver(JSON.stringify(m));
@@ -37,11 +37,12 @@ function newTab(id) {
   return tab;
 }
 const rows = tab => [...(tab.subagents?.rows.values() ?? [])];
+const running = tab => rows(tab).filter(r => r.state === ROW_STATE.running).length;
 
 test('a finished subagent shows its tick for a moment, then leaves the list', () => {
   const tab = newTab('t1');
   subagent('t1', 'SubagentStart', { agentId: 'a1', agentType: 'Explore' });
-  assert.equal(runningSubagents(tab), 1);
+  assert.equal(running(tab), 1);
   subagent('t1', 'SubagentStop', { agentId: 'a1', agentType: 'Explore', message: 'Found it' });
   assert.equal(rows(tab)[0].state, ROW_STATE.done);
   assert.match(subagentRowsHtml(tab), /sub-row done/);
@@ -58,7 +59,7 @@ test("the turn's end finishes a foreground subagent that missed its SubagentStop
   subagent('t2', 'SubagentStart', { agentId: 'fg' });
   subagent('t2', 'PreToolUse', { toolUseId: 'u1', description: 'Indexing', background: true });
   subagent('t2', 'PostToolUse', { toolUseId: 'u1', launchedId: 'bg' });
-  assert.equal(runningSubagents(tab), 2);
+  assert.equal(running(tab), 2);
   agent('t2', 'done', 'Stop');
   assert.equal(tab.subagents.rows.get('fg').state, ROW_STATE.done);
   assert.equal(tab.subagents.rows.get('bg').state, ROW_STATE.running);

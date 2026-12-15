@@ -43,7 +43,6 @@
 .sub-tool { flex: none; padding: 0 5px; border-radius: 4px; background: var(--accent-fill); color: var(--text); font-size: 10.5px; }
 .sub-tool.needs, .sub-row.needs .sub-icon { background: color-mix(in srgb, var(--attention) 22%, transparent); color: var(--attention); }
 .sub-time { flex: none; font-variant-numeric: tabular-nums; font-size: var(--detail-size); }
-.sub-badge { padding: 0 5px; border-radius: 8px; background: var(--accent-fill); color: var(--accent); font-size: 10px; font-weight: 600; line-height: 15px; white-space: nowrap; }
 
 /* Agent cost (js/cost.js). */
 .cost-chip { padding: 0 4px; border-radius: 4px; color: var(--muted); font-size: 10.5px; font-variant-numeric: tabular-nums; }

@@ -166,7 +166,7 @@ export const PROMPT = Object.freeze({
 });
 
 /**
- * What the sidebar's line says in place of the branch, or null when the branch stays there.
+ * What the sidebar's branch mark says of the work in its hover, or null when there is nothing to say.
  * @param {string} state
  * @param {Work | Merged} work
  */

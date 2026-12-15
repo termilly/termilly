@@ -1,5 +1,5 @@
 // @ts-check
-// Claude Code's subagents as rows under their terminal in the sidebar: what each is, what it's doing and how long it's
+// Claude Code's subagents as rows under their terminal in the sidebar (backgroundmark.js folds them): what each is, what it's doing and how long it's
 // been running. From the hooks (PageHost posts "subagent"): an Agent call says what it starts and, once it has, the
 // subagent's id; SubagentStart and SubagentStop bracket it (SubagentStart doesn't always come); its own tool events
 // carry its id. A finished one shows its ✓ for a moment, then leaves the list. See research_notes/claude-subagent-hooks.md.
@@ -185,19 +185,17 @@ export const clock = ms => {
 const ICON = { running: '<span class="sub-spin"></span>', done: '✓', unknown: '?', error: '✗' };
 
 /**
- * How many of a terminal's subagents are running now (the "N agents" badge).
+ * The subagents the sidebar lists for a terminal: running ones, and those that have just finished.
  * @param {Tab} tab
+ * @returns {SubagentRow[]}
  */
-export const runningSubagents = tab =>
-  [.../** @type {Iterable<SubagentRow>} */ (tab.subagents?.rows.values() ?? [])].filter(r => r.state === ROW_STATE.running).length;
+export const subagentsListed = tab => [...(tab.subagents?.rows.values() ?? [])];
 
 /**
- * The rows under a terminal in the sidebar: running ones, and those that have just finished.
+ * A terminal's subagents in the sidebar, a row each.
  * @param {Tab} tab
  */
 export function subagentRowsHtml(tab) {
-  const rows = [.../** @type {Iterable<SubagentRow>} */ (tab.subagents?.rows.values() ?? [])];
-  if (!rows.length) return '';
   const now = Date.now();
   /** @param {SubagentRow} r */
   const row = r => {
@@ -212,7 +210,7 @@ export function subagentRowsHtml(tab) {
       <span class="sub-time" data-since="${r.state === ROW_STATE.running ? r.startedAt : ''}">${clock((r.endedAt ?? now) - r.startedAt)}</span>
     </div>`;
   };
-  return `<div class="sub-rows">${rows.map(row).join('')}</div>`;
+  return subagentsListed(tab).map(row).join('');
 }
 
 // Running times tick without redrawing the sidebar.

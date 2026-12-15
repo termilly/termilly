@@ -110,7 +110,7 @@ const stateNow = tab => {
 };
 
 /**
- * Draws the card again, and the terminal's row (its line says Ready).
+ * Draws the card again, and the terminal's row (its mark says Ready).
  * @param {Tab} tab
  */
 function changed(tab) {
@@ -264,15 +264,18 @@ on(EVENTS.tasks, tab => {
 });
 
 /**
- * What a terminal's row says in place of its branch (Ready, Merged), or null.
+ * What the mark on a terminal's row says of its branch's work (Ready, Merged), and whether it waits for you to pick
+ * where it goes; null while there is nothing to say.
  * @param {Tab} tab
+ * @returns {{ line: string, ready: boolean } | null}
  */
-export function doneRowLine(tab) {
+export function doneOnRow(tab) {
   if (!has(tab)) return null;
   const now = stateNow(tab);
   // The merge's own count only while it is what the card says; new commits since it count for themselves.
   const work = now === DONE.merged ? tab.worktree?.merged : known.get(tab)?.work;
-  return work ? rowLine(now, work) : null;
+  const line = work ? rowLine(now, work) : null;
+  return line ? { line, ready: now !== DONE.merged } : null;
 }
 
 /**

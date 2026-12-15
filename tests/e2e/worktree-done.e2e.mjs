@@ -64,7 +64,7 @@ const turnEnds = () => app.eval(async t => {
   emit(EVENTS.agent, (await t.import('panes.js')).focusedTab());
 });
 
-/** The done card in the chat in use (null when there is none), and the terminal's line in the sidebar. */
+/** The done card in the chat in use (null when there is none), and what its branch mark in the sidebar says under the branch. */
 const card = () => app.eval(async t => {
   const doc = globalThis.document;
   const el = doc.querySelector('.pane.focused .cv-done');
@@ -75,7 +75,7 @@ const card = () => app.eval(async t => {
       note: text('.cv-done-note'), files: [...el.querySelectorAll('.cv-done-files > span')].map(s => s.textContent.trim()),
       ways: [...el.querySelectorAll('.cv-route-title')].map(w => w.textContent.trim()), picked: el.querySelector('.cv-route.on .cv-route-title')?.textContent.trim() ?? '',
       buttons: [...el.querySelectorAll('.cv-done-acts button')].map(b => b.textContent) } : null,
-    line: doc.querySelector(`.branch-line[data-tab="${id}"]`)?.textContent ?? null,
+    line: doc.querySelector(`.tab-row[data-tab="${id}"] .wt-mark`)?.getAttribute('title')?.split('\n')[1] ?? null,
   };
 });
 

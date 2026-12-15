@@ -56,19 +56,6 @@ const turnEnds = () => app.eval(async t => {
   emit(EVENTS.agent, (await t.import('panes.js')).focusedTab());
 });
 
-/** The done card in the chat in use (null when there is none), and the terminal's line in the sidebar. */
-const card = () => app.eval(async t => {
-  const doc = globalThis.document;
-  const el = doc.querySelector('.pane.focused .cv-done');
-  const text = (/** @type {string} */ sel) => el?.querySelector(sel)?.textContent ?? '';
-  const id = (await t.import('panes.js')).focusedTab()?.id;
-  return {
-    card: el ? { state: el.className.replace('cv-done ', ''), who: text('.cv-done-who'), job: text('.cv-done-job'), says: text('.cv-done-state'), warn: text('.cv-done-warn'),
-      files: [...el.querySelectorAll('.cv-done-files > span')].map(s => s.textContent.trim()), buttons: [...el.querySelectorAll('button')].map(b => b.textContent) } : null,
-    line: doc.querySelector(`.branch-line[data-tab="${id}"]`)?.textContent ?? null,
-  };
-});
-
 /** Clicks a button of the card. @param {string} label */
 async function press(label) {
   const button = () => app.eval((t, label) => {
@@ -113,9 +100,9 @@ after(async () => {
   await repo?.dispose();
 });
 
-step('the branch is named as Settings say, and rows name it without its start', async () => {
+step('the branch is named as Settings say, and the title bar names it without its start', async () => {
   assert.match(await repo.git('branch', '--list', 'alex/add-a-readme'), /alex\/add-a-readme/);
-  await until(async () => (await card()).line === 'add-a-readme', 'the row names the branch, short');
+  await until(() => app.eval(() => globalThis.document.querySelector('.pane.focused .pane-worktree')?.textContent === 'add-a-readme'), 'the title bar names the branch, short');
 });
 
 step('a merge removes the worktree and its branch: the terminal closes, the work is in the repository', async () => {

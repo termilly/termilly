@@ -1,14 +1,13 @@
 // @ts-check
 // Which terminal is on which branch (research/mockups/worktrees, See A): a terminal in a worktree has the worktree's
-// mark at its row's end and names its branch on the row's second line; its title bar names it too, and the window's
+// mark at its row's end, whose hover names the branch; its title bar names it too, and the window's
 // status bar follows the terminal in use into its worktree. The rules are worktreeplacerules.js.
 
-import { state, runningAgent, isRemote, wsById } from './store.js';
+import { state, isRemote, wsById } from './store.js';
 import { tabRepo, workspaceRepo } from './gitstatus.js';
-import { showsLine } from './agentline.js';
 import { escapeHtml, ICONS } from './ui.js';
-import { doneRowLine } from './worktreedone.js';
-import { LINE, shortBranch, branchLine, namesBranch, lineOf, sameFolder } from './worktreeplacerules.js';
+import { doneOnRow } from './worktreedone.js';
+import { shortBranch, newsLine, sameFolder } from './worktreeplacerules.js';
 import { branchStart } from './worksinrules.js';
 
 /** @typedef {import('./gitstatus.js').RepoState} RepoState */
@@ -27,14 +26,6 @@ function placeOf(tab) {
   return { repo, inWorktree, branch };
 }
 
-/**
- * Whether another terminal of the workspace works in a worktree of a repository.
- * @param {Tab} tab
- * @param {RepoState | null} repo
- */
-const besideWorktree = (tab, repo) => !!repo && [...state.tabs.values()]
-  .some(other => other !== tab && other.wsId === tab.wsId && !!other.worktree && sameFolder(other.worktree.repo, repo.root));
-
 /** What the mark says of a worktree on no branch. */
 const NO_BRANCH = 'Works in a worktree of its own';
 
@@ -42,30 +33,20 @@ const NO_BRANCH = 'Works in a worktree of its own';
 const hover = branch => `Works in a worktree of its own, on ${branch}`;
 
 /**
- * The worktree's mark at a row's end, or nothing for a terminal that is in none.
+ * The worktree's mark at a row's end, green once its work is ready; nothing for a terminal that is in none. Its hover
+ * names the branch, then says that it is ready (or merged), else what is new on it.
  * @param {Tab} tab
  */
 export function worktreeMarkHtml(tab) {
-  const { inWorktree, branch } = placeOf(tab);
-  return inWorktree ? `<span class="wt-mark" title="${escapeHtml(branch ? hover(branch) : NO_BRANCH)}">${ICONS.git}</span>` : '';
-}
-
-/** What Termilly's branches start with, as Settings name them: a row leaves it out. */
-const namedStart = () => branchStart(state.settings.agents.branchNames);
-
-/**
- * A row's second line when it names the branch: nothing when the row names none, or while what the agent does comes
- * first (the caller shows that line then, as before).
- * @param {Tab} tab
- */
-export function branchLineHtml(tab) {
   const { repo, inWorktree, branch } = placeOf(tab);
-  if (!namesBranch({ inWorktree, agent: !!runningAgent(tab), branch, besideWorktree: !inWorktree && besideWorktree(tab, repo) })) return '';
-  if (lineOf({ state: tab.agent?.state, activity: showsLine(tab) }) === LINE.activity) return '';
-  // A branch that is ready (or merged) says so in place of its name (js/worktreedone.js).
-  const line = doneRowLine(tab) ?? branchLine({ branch: /** @type {string} */ (branch), changed: repo?.changed, ahead: repo?.ahead, start: namedStart() });
-  return `<div class="agent-line branch-line" data-tab="${escapeHtml(tab.id)}" title="${escapeHtml(`Branch ${branch}`)}">${escapeHtml(line)}</div>`;
+  if (!inWorktree) return '';
+  const done = doneOnRow(tab);
+  const says = [branch ? hover(branch) : NO_BRANCH, done?.line ?? newsLine({ changed: repo?.changed, ahead: repo?.ahead })].filter(Boolean).join('\n');
+  return `<span class="wt-mark${done?.ready ? ' ready' : ''}" title="${escapeHtml(says)}">${ICONS.git}</span>`;
 }
+
+/** What Termilly's branches start with, as Settings name them: a title bar leaves it out. */
+const namedStart = () => branchStart(state.settings.agents.branchNames);
 
 /**
  * The branch a terminal's title bar names: its worktree's, short (none on a detached HEAD: the mark alone); null for a
