@@ -348,10 +348,7 @@ export function showMenu(items, anchor, { side = SIDE.below, nested = false, alo
   menu.className = `popover menu context-menu ${className}${noIcons ? ` ${NO_ICONS}` : ''}`;
   menu.setAttribute('role', 'menu');
   menu.hidden = true;
-  for (const item of items) {
-    if (item === SEPARATOR) menu.insertAdjacentHTML('beforeend', '<div class="menu-separator"></div>');
-    else menu.append(item.heading ? headingRow(item.label) : menuRow(menu, item, ticksAtEnd));
-  }
+  menu.append(...menuEntries(menu, items, ticksAtEnd));
   if (footer) menu.append(footer);
 
   // Picking from a menu that leaves the focus where it is doesn't take it either: a name being edited would lose it,
@@ -378,6 +375,38 @@ export function showMenu(items, anchor, { side = SIDE.below, nested = false, alo
   fitAndScroll(menu);
   if (!keepFocus) /** @type {HTMLButtonElement | null} */ (menu.querySelector('.menu-row:not(:disabled)'))?.focus();
   return menu;
+}
+
+/**
+ * The menus that stay open while their rows are picked (showStayingMenu), and what each one's entries are now.
+ * @type {WeakMap<HTMLElement, () => MenuEntry[]>}
+ */
+const stayingMenus = new WeakMap();
+
+/**
+ * A menu of things to tick that stays open while they're picked, drawn again after each: a click outside it, Escape or
+ * its own button closes it.
+ * @param {() => MenuEntry[]} itemsNow
+ * @param {Element} button
+ */
+export function showStayingMenu(itemsNow, button) {
+  const open = stack.find(entry => entry.anchorEl === button);
+  if (open) closePopover(open.el);
+  else stayingMenus.set(showMenu(itemsNow(), button), itemsNow);
+}
+
+/**
+ * Draws a staying menu's entries again after a pick, and leaves the keys on the row picked.
+ * @param {HTMLElement} menu
+ * @param {MenuEntry[]} items
+ * @param {HTMLElement} pickedRow
+ */
+function redrawEntries(menu, items, pickedRow) {
+  const before = [...menu.querySelectorAll(ENTRIES)];
+  const now = menuEntries(menu, items, menuLayout(items).ticksAtEnd);
+  before[0].before(...now);
+  now[before.indexOf(pickedRow)]?.focus({ preventScroll: true });
+  for (const entry of before) entry.remove();
 }
 
 /** How far a scroll arrow moves the menu per step while the mouse rests on it (px), and how often (ms). */
@@ -421,6 +450,28 @@ function fitAndScroll(menu) {
   };
   menu.addEventListener('scroll', ends);
   ends();
+}
+
+/** What menuEntries makes, among a menu's other children (its scroll arrows, its footer). */
+const ENTRIES = ':scope > :is(.menu-row, .menu-group, .menu-separator)';
+
+/**
+ * A menu's entries, drawn: rows, headings and the lines between groups.
+ * @param {HTMLElement} menu
+ * @param {MenuEntry[]} items
+ * @param {boolean} ticksAtEnd
+ * @returns {HTMLElement[]}
+ */
+const menuEntries = (menu, items, ticksAtEnd) => items.map(item => {
+  if (item === SEPARATOR) return separatorLine();
+  return item.heading ? headingRow(item.label) : menuRow(menu, item, ticksAtEnd);
+});
+
+/** The line between two groups of entries. */
+function separatorLine() {
+  const line = document.createElement('div');
+  line.className = 'menu-separator';
+  return line;
 }
 
 /** A heading over the entries after it. @param {string} text */
@@ -476,14 +527,26 @@ function menuRow(menu, item, ticksAtEnd) {
     });
   } else {
     button.addEventListener('mouseenter', closeSubmenus);
-    button.addEventListener('click', () => {
-      if (menu.dataset.alone) closePopover(menu);
-      else closeAll();
-      item.action?.();
-    });
+    button.addEventListener('click', () => pickRow(menu, button, item));
   }
   if (item.more) wireMore(menu, button, item.more, closeSubmenus);
   return button;
+}
+
+/**
+ * Does what a row is for: its menu closes first, or stays and shows what changed (showStayingMenu).
+ * @param {HTMLElement} menu
+ * @param {HTMLElement} row
+ * @param {MenuItem} item
+ */
+function pickRow(menu, row, item) {
+  const itemsNow = stayingMenus.get(menu);
+  if (!itemsNow) {
+    if (menu.dataset.alone) closePopover(menu);
+    else closeAll();
+  }
+  item.action?.();
+  if (itemsNow && isOpen(menu)) redrawEntries(menu, itemsNow(), row);
 }
 
 /**
