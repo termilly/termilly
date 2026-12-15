@@ -74,6 +74,7 @@ test('the buttons name the agent and the branch they act on', () => {
   assert.equal(say(DO.merge, DONE.ready), 'Merge into main');
   assert.equal(say(DO.commit, DONE.uncommitted), 'Ask Claude to commit it');
   assert.equal(say(DO.update, DONE.conflicts), 'Ask Claude to update the branch');
+  assert.equal(say(DO.resolve, DONE.conflicts), 'Resolve in Git');
   assert.equal(say(DO.see, DONE.ready), 'See the changes');
   assert.equal(say(DO.discard, DONE.ready), 'Discard the worktree');
   assert.equal(say(DO.undo, DONE.merged), 'Undo the merge');

@@ -119,6 +119,18 @@ public sealed class WorktreeWorkTests : IDisposable
         Assert.Equal("", Git(Tree, "status", "--porcelain"));
     }
 
+    /// <summary>Resolve in Git: the conflicting merge is left in the worktree for the Git window, and asked again it stays.</summary>
+    [Fact]
+    public void UpdatingToResolveLeavesTheConflictsInTheWorktree()
+    {
+        Commit(Tree, "a.txt", "one\nTWO here\n", "there");
+        Commit(Repo, "a.txt", "one\nTWO main\n", "here");
+        Assert.False(_merger.Update(Tree, "main", keepConflicts: true));
+        Assert.Equal("a.txt", Git(Tree, "diff", "--name-only", "--diff-filter=U"));
+        Assert.False(_merger.Update(Tree, "main", keepConflicts: true));
+        Assert.Equal("a.txt", Git(Tree, "diff", "--name-only", "--diff-filter=U"));
+    }
+
     [Fact]
     public void AChangeToTheSameLinesOnBothSidesWouldConflict()
     {

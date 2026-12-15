@@ -242,9 +242,11 @@ internal sealed class WorktreeMerger(LocalGit git)
 
     /// <summary>
     /// Update the branch: <paramref name="into"/>'s new commits merged into the agent's branch in its worktree. False,
-    /// and nothing changed, when they conflict: the agent is asked instead.
+    /// and nothing changed, when they conflict: the agent is asked instead. With <paramref name="keepConflicts"/> (the
+    /// card's Resolve in Git) a conflicting merge is left in the worktree for the Git window, and one already under way
+    /// stays as it is.
     /// </summary>
-    public bool Update(string path, string into)
+    public bool Update(string path, string into, bool keepConflicts = false)
     {
         if (!git.Result(path, GitCommands.RevParse, GitCommands.Verify, GitCommands.QuietLong, Heads(into)).Succeeded)
         {
@@ -252,7 +254,7 @@ internal sealed class WorktreeMerger(LocalGit git)
         }
         if (InTheMiddle(path))
         {
-            throw new IOException($"The worktree {Busy}");
+            return keepConflicts ? false : throw new IOException($"The worktree {Busy}");
         }
         try
         {
@@ -261,7 +263,10 @@ internal sealed class WorktreeMerger(LocalGit git)
         }
         catch (IOException) when (Worktrees.InMerge(git, path))
         {
-            git.Text(path, GitCommands.Merge, Abort);
+            if (!keepConflicts)
+            {
+                git.Text(path, GitCommands.Merge, Abort);
+            }
             return false;
         }
     }

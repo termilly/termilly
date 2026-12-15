@@ -110,6 +110,20 @@ export async function updateBranch(wt, base, doc) {
 }
 
 /**
+ * Resolve in Git: the base merged into the branch in its worktree, its conflicts left there and shown in the Git
+ * window's resolver. When the base no longer conflicts the merge just goes through.
+ * @param {Worktree} wt
+ * @param {string} base
+ * @param {Document} doc
+ */
+export async function resolveInGit(wt, base, doc) {
+  const done = await request(PAGE.worktreeUpdate, { path: wt.path, into: base, keepConflicts: true });
+  if (!done.ok) return void showToast({ text: done.message }, doc);
+  emit(EVENTS.gitChanged);
+  if (!done.updated) emit(EVENTS.openGit, { folder: wt.path, show: GIT_TAB.changes });
+}
+
+/**
  * The changes in the Git window, on the worktree: everything on the branch, or what isn't committed when that is all.
  * @param {Worktree} wt
  * @param {Work | null} work
