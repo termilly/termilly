@@ -104,17 +104,18 @@ test('the groups menu ticks what shows, counts each group, and its ticks change 
   assert.equal(state.sidebar.groups?.hideEmpty, false);
 });
 
-test('Recently closed Agents lists only agents, as many as Settings says, then Show all opens search on all of them', async () => {
+test('Recently closed Agents lists only agents that can be resumed, as many as Settings says, then Show all opens search on all of them', async () => {
   const { isPaletteOpen, closePalette } = await import(`${js}/palette.js`);
   const closed = (/** @type {number} */ i, /** @type {object} */ more) => ({ id: `c${i}`, name: `task ${i}`, profile: 'pwsh', closedAt: 1000 - i, ...more });
-  const entries = [...Array.from({ length: 7 }, (_, i) => closed(i, { agentKind: 'claude', agentSession: `s${i}` })), closed(7, {}), closed(8, {})];
+  const entries = [...Array.from({ length: 7 }, (_, i) => closed(i, { agentKind: 'claude', agentSession: `session-${i}` })), closed(7, {}),
+    closed(8, { agentKind: 'claude' })]; // an agent with no conversation kept: nothing to resume
   entries[6] = closed(6, { agentSession: '0123abcd-0000-4000-8000-000000000000' }); // closed before entries named their agent
   state.sidebar.groups = { shown: [GROUP.closed], folded: [], hideEmpty: false };
   /** @type {any} */ (state.settings.interface).recentlyClosedRows = 5;
   groupsHtml(); // asks the host for the list
   hear(JSON.stringify({ type: HOST.history, entries }));
   const html = groupsHtml();
-  assert.match(html, /<span>Recently closed Agents<\/span><i>7<\/i>/, 'the plain shells are not counted');
+  assert.match(html, /<span>Recently closed Agents<\/span><i>7<\/i>/, 'neither the plain shell nor the agent with nothing to resume is counted');
   assert.equal((html.match(/data-group-closed="/g) ?? []).length, 5);
   assert.doesNotMatch(html, /data-group-closed="c7"/);
   assert.match(html, /data-group-closed-all><span class="name">Show all 7<\/span>/);

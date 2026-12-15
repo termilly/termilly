@@ -22,6 +22,16 @@ internal static partial class FromPage
         public static string Type => "conversations:read";
     }
 
+    /// <summary>
+    /// The conversations of the closed terminals that ran an agent (search's Recently closed Agents), and where they have
+    /// <paramref name="Text"/> (answered with conversations:ofclosed). <paramref name="Folders"/>: where they ran.
+    /// </summary>
+    internal sealed record ConversationsClosed(
+        string? RequestId = null, IReadOnlyList<ConversationKey>? Sessions = null, IReadOnlyList<string>? Folders = null, string Text = "") : IPageMessage
+    {
+        public static string Type => "conversations:closed";
+    }
+
     /// <summary>A session Termilly started (a team member's, a worker's): not one of the user's own conversations.</summary>
     internal sealed record ConversationOwn(string Agent = "", string Session = "") : IPageMessage
     {
@@ -38,6 +48,15 @@ internal static partial class ToPage
     internal sealed record ConversationsFound(string? RequestId, ConversationResults Results, bool Ready) : IHostMessage
     {
         public static string Type => "conversations:found";
+    }
+
+    /// <summary>
+    /// The closed terminals' conversations that are known. <paramref name="Ready"/>: the transcripts were read lately, so
+    /// one missing isn't on this computer.
+    /// </summary>
+    internal sealed record ConversationsOfClosed(string? RequestId, IReadOnlyList<ClosedConversation> Found, bool Ready) : IHostMessage
+    {
+        public static string Type => "conversations:ofclosed";
     }
 
     /// <summary>The turns asked for, from <paramref name="From"/>, and how many it has in all; null when it's no longer there.</summary>

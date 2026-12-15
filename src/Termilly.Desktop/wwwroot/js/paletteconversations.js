@@ -42,7 +42,7 @@ export const CONVERSATIONS_IN_ALL = 5;
 export const CONVERSATIONS_LISTED = 100;
 /** Turns the preview shows before the first one with the words, and in all. */
 const TURNS_BEFORE = 2;
-const TURNS_SHOWN = 12;
+export const TURNS_SHOWN = 12;
 /** A turn longer than this is cut in the preview. */
 const TURN_CHARACTERS = 1200;
 
@@ -60,8 +60,8 @@ let ready = true;
 /** @type {() => void} */
 let redraw = () => {};
 /**
- * The turns read for the preview, by conversation and the turn they start at (null while they come).
- * @type {Map<string, { turns: ConversationTurn[], total: number } | null>}
+ * The turns read for the preview, by conversation and the turn they start at (turns is null while they come).
+ * @type {Map<string, { turns: ConversationTurn[] | null }>}
  */
 const turns = new Map();
 
@@ -247,34 +247,41 @@ export function conversationPreviewHtml(r, text) {
   return `
     <div class="pv-head"><div class="pv-title">${agentBadge(info.agent)}${markWords(info.title ?? info.session, words)}</div>
       <div class="pv-meta">${meta}</div></div>
-    ${turnsHtml(r, words)}
+    ${turnsHtml(info, turnBefore(r.snippets[0]?.turn ?? 0), words, redraw)}
     <div class="pv-actions">
       <button class="btn primary" data-act="go">Resume in a new terminal <kbd>Enter</kbd></button>
       <button class="btn" data-act="copy">Copy resume command</button>
     </div>`;
 }
 
+/** Where the preview starts, to show a turn with what came just before it. @param {number} turn */
+export const turnBefore = turn => Math.max(0, turn - TURNS_BEFORE);
+
 /**
- * The turns, once read (the preview is drawn again when they come).
- * @param {ConversationResult} r
- * @param {string[]} words
+ * A conversation's turns from one on, once read (the preview is drawn again when they come).
+ * @param {ConversationInfo} info
+ * @param {number} from
+ * @param {string[]} words marked in them
+ * @param {() => void} drawAgain
  */
-function turnsHtml(r, words) {
-  const from = Math.max(0, (r.snippets[0]?.turn ?? 0) - TURNS_BEFORE);
-  const key = `${keyOf(r.info)} ${from}`;
+export function turnsHtml(info, from, words, drawAgain) {
+  redraw = drawAgain;
+  const key = `${keyOf(info)} ${from}`;
   if (!turns.has(key)) {
-    turns.set(key, null);
-    request(PAGE.conversationsRead, { agent: r.info.agent, session: r.info.session, from, count: TURNS_SHOWN }).then(m => {
-      turns.set(key, { turns: m.turns ?? [], total: m.total ?? 0 });
+    const reading = { turns: null };
+    turns.set(key, reading);
+    request(PAGE.conversationsRead, { agent: info.agent, session: info.session, from, count: TURNS_SHOWN }).then(m => {
+      if (turns.get(key) !== reading) return; // the conversation changed since, and was asked for again
+      turns.set(key, { turns: m.turns ?? [] });
       redraw();
     });
   }
-  const read = turns.get(key);
+  const read = turns.get(key)?.turns;
   if (!read) return '<div class="pv-note">Loading…</div>';
-  if (!read.turns.length) return '<div class="pv-note">This conversation is no longer there.</div>';
-  return `<div class="pv-chat">${read.turns.map(t => {
+  if (!read.length) return '<div class="pv-note">This conversation is no longer there.</div>';
+  return `<div class="pv-chat">${read.map(t => {
     const said = t.text.length > TURN_CHARACTERS ? t.text.slice(0, TURN_CHARACTERS) + '…' : t.text;
-    const who = t.who === SPEAKER.you ? 'You' : agentKind(r.info.agent).short;
+    const who = t.who === SPEAKER.you ? 'You' : agentKind(info.agent).short;
     return `<div class="pv-turn ${t.who}"><div class="pv-who">${who}</div><div class="pv-said">${markWords(said, words)}</div></div>`;
   }).join('')}</div>`;
 }
