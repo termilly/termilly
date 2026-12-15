@@ -66,6 +66,23 @@ public sealed class WorktreeWorkTests : IDisposable
         Assert.Empty(info.Conflicts!);
     }
 
+    /// <summary>When its uncommitted files were last edited, so the same file edited again counts as new work.</summary>
+    [Fact]
+    public void UncommittedFilesSayWhenTheyWereLastEdited()
+    {
+        Assert.Equal(0, _work.Info(Repo, Tree, Branch).EditedAt);
+        var (tracked, added) = (Path.Combine(Tree, "a.txt"), Path.Combine(Tree, "new", "č d.txt"));
+        Directory.CreateDirectory(Path.GetDirectoryName(added)!);
+        File.WriteAllText(added, "x");
+        File.WriteAllText(tracked, "changed\n");
+        var at = new DateTimeOffset(2026, 1, 2, 3, 4, 5, TimeSpan.Zero);
+        File.SetLastWriteTimeUtc(tracked, at.UtcDateTime);
+        File.SetLastWriteTimeUtc(added, at.UtcDateTime.AddMinutes(1));
+        Assert.Equal(at.AddMinutes(1).ToUnixTimeMilliseconds(), _work.Info(Repo, Tree, Branch).EditedAt);
+        File.SetLastWriteTimeUtc(tracked, at.UtcDateTime.AddMinutes(2));
+        Assert.Equal(at.AddMinutes(2).ToUnixTimeMilliseconds(), _work.Info(Repo, Tree, Branch).EditedAt);
+    }
+
     /// <summary>
     /// Whether a remote has the base (pushing the branch would publish only the agent's commits), and how many commits
     /// the base has that the branch doesn't (the card's Update the branch).

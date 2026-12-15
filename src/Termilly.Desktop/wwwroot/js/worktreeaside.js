@@ -14,9 +14,9 @@ import { timeAgo } from './util.js';
 
 /**
  * A worktree set aside: where it is, the agent that worked there and its session (to resume), the terminal's name,
- * when, what the branch held then, and the To do tasks it's for.
+ * when, what the branch held then, the To do tasks it's for, and what its card asked (so it isn't asked again).
  * @typedef {{ repo: string, path: string, branch: string, base?: string | null, agent: string | null, session: string | null,
- *   title: string, at: number, commits: number, uncommitted: number, tasks?: string[] }} SetAside
+ *   title: string, at: number, commits: number, uncommitted: number, tasks?: string[], ask?: import('./worktreeaskrules.js').WorkAsk }} SetAside
  */
 
 /** The worktrees whose terminals are closing to be set aside: their closing asks nothing (js/worktreeclose.js). @type {Set<string>} */
@@ -42,7 +42,7 @@ export function setAside(tab, work) {
   const entry = {
     repo: wt.repo, path: wt.path, branch: wt.branch, base: wt.base ?? null, agent, session: agent ? tab.agent?.session ?? null : null,
     title: tabTitle(tab), at: Date.now(), commits: work?.commits ?? 0, uncommitted: work?.uncommitted ?? 0,
-    ...(wt.tasks ? { tasks: wt.tasks } : {}),
+    ...(wt.tasks ? { tasks: wt.tasks } : {}), ...(wt.ask ? { ask: wt.ask } : {}),
   };
   ws.setAside = [...(ws.setAside ?? []).filter(s => s.path !== wt.path), entry];
   closing.add(wt.path);
@@ -95,7 +95,7 @@ async function reopen(ws, s) {
   if (!look.work?.exists) return void showToast({ text: `The worktree ${s.branch} is gone.` });
   const command = (s.session && s.agent && resumeAgentCommand(s.session, s.agent)) || (s.agent ? agentKind(s.agent).program : null);
   const tab = newTab({ wsId: ws.id, cwd: s.path, name: s.title || null, command });
-  tab.worktree = { repo: s.repo, path: s.path, branch: s.branch, ...(s.base ? { base: s.base } : {}), ...(s.tasks ? { tasks: s.tasks } : {}) };
+  tab.worktree = { repo: s.repo, path: s.path, branch: s.branch, ...(s.base ? { base: s.base } : {}), ...(s.tasks ? { tasks: s.tasks } : {}), ...(s.ask ? { ask: s.ask } : {}) };
   persist();
   emit(EVENTS.tab, tab);
 }
