@@ -142,7 +142,9 @@ body[data-sidebar="rail"] .side-rail { opacity: 1; pointer-events: auto; }
 /* What stands at a row's right: the icons of workspaces and terminals are in one line, each in the middle of 17px. */
 .ws-end { display: flex; flex: none; align-items: center; gap: 4px; margin-left: auto; }
 :is(.ws-row, .tab-row) .activity.mini { margin: 0 4px; }
-:is(.ws-row, .tab-row) .activity.done.mini { margin: 0 6px 0 4px; } /* narrower than the others, and drawn turned */
+/* Narrower than the others (4.5px) and drawn turned: its margins make up the same 17px, so the marks before it line up
+   with those on rows with a spinner. */
+:is(.ws-row, .tab-row) .activity.done.mini { margin: 0 6px 0 6.5px; }
 :is(.ws-row, .tab-row) .attn { margin: 0 5px 0 6px; }
 .ws-chev { display: grid; flex: none; place-items: center; width: 18px; height: 18px; border-radius: 5px; color: var(--faint); transition: transform 0.15s; }
 .ws-chev:hover { background: var(--hover); color: var(--text); }
