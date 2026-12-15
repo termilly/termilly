@@ -13,7 +13,7 @@
 
 /* Rows end this near the sidebar's right edge: its scrollbar is drawn over them (js/overlayscroll.js). Each row keeps
    --row-end after its last icon. On :root, as the rail's flyout shows the same rows. */
-:root { --side-right: 2px; --row-end: 8px; }
+:root { --side-right: 2px; --row-end: 13px; }
 
 #sidebar {
   --sidebar-width: 236px;
