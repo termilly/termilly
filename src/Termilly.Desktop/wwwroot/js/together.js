@@ -23,7 +23,7 @@ import { agentKind, agentOfCommand } from './agentkinds.js';
 import { noteTyping, planWait, isOver, replyOf, waitDone } from './agentturns.js';
 import { showToast, TOAST } from './toasts.js';
 import { SECOND_MS } from './util.js';
-import { lineFrom } from './buffer.js';
+import { lineFrom, inputRowStart } from './buffer.js';
 
 /**
  * One use of a terminal by another's agent or a script: when, by whom, and what ("read", "typed into").
@@ -355,7 +355,9 @@ function isReady(tab, quietSince) {
 export function showsInput(tab, kind) {
   const mark = kind.inputMark;
   if (!mark) return true;
-  return cursorRow(tab).trimStart().startsWith(mark);
+  // A prompt longer than a row puts the cursor on a later row of it: the mark is on the row it starts on.
+  const buffer = tab.view?.term?.buffer.active;
+  return (buffer ? inputRowStart(buffer) : '').trimStart().startsWith(mark);
 }
 
 /**

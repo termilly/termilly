@@ -70,3 +70,24 @@ export function continuesOnNextRow(buffer, y, cols) {
   const filled = !!last && (last.getWidth() === 0 || last.getChars().trim() !== '');
   return filled && next.translateToString(true).trim() !== '';
 }
+
+/** The most rows a typed prompt is followed back over, to the row it starts on. */
+const MOST_INPUT_ROWS = 24;
+
+/**
+ * The row an agent's input starts on, as text: the cursor's row, or for a prompt longer than a row the first of those
+ * it runs on over, wrapped by the terminal or by the agent with an indent. A blank row ends it: what's above is earlier.
+ * @param {any} buffer xterm's active buffer
+ */
+export function inputRowStart(buffer) {
+  let y = buffer.baseY + buffer.cursorY;
+  let text = buffer.getLine(y)?.translateToString(true) ?? '';
+  for (let i = 0; i < MOST_INPUT_ROWS && y > 0; i++) {
+    const runsOn = buffer.getLine(y)?.isWrapped || /^\s+\S/.test(text);
+    const above = runsOn ? buffer.getLine(y - 1)?.translateToString(true) ?? '' : '';
+    if (!above.trim()) break;
+    y--;
+    text = above;
+  }
+  return text;
+}
