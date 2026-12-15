@@ -2,7 +2,7 @@
 // The To do tasks an agent's worktree is for: those a prompt put in with {{todo}} names. Merging its work finishes them,
 // and undoing the merge opens them again.
 
-import { persist } from './store.js';
+import { state, persist } from './store.js';
 import { HOOK_EVENT } from './constants.js';
 import { tasksNamed } from './snippetknown.js';
 import { findTask, setStatus } from './todo.js';
@@ -37,8 +37,19 @@ export function linkPromptTasks(tab, m) {
 }
 
 /**
- * The worktree's work is merged: its tasks are done, with a note whose Undo opens them again. One a team run or a run
- * out of sight still works on stays: that closes it.
+ * Whether someone else still works on a task: a run out of sight, a team run, or a terminal outside this worktree.
+ * That closes it, not this merge.
+ * @param {TodoTask} task
+ * @param {Worktree} wt
+ */
+function heldElsewhere(task, wt) {
+  const tab = task.terminal ? state.tabs.get(task.terminal) : null;
+  return !!task.run || !!runHoldingTask(teams.runs, task) || (!!tab && tab.worktree?.path !== wt.path);
+}
+
+/**
+ * The worktree's work is merged: its tasks are done, with a note whose Undo opens them again. The worktree is no longer
+ * for them, so a later merge doesn't finish one the user opened again.
  * @param {Worktree} wt
  * @param {Document} doc
  * @returns {string[]} the tasks this finished
@@ -46,10 +57,11 @@ export function linkPromptTasks(tab, m) {
 export function finishTasks(wt, doc) {
   const finished = (wt.tasks ?? []).flatMap(id => {
     const found = findTask(id);
-    return found && !found.task.done && !found.task.run && !runHoldingTask(teams.runs, found.task) ? [found] : [];
+    return found && !found.task.done && !heldElsewhere(found.task, wt) ? [found] : [];
   });
   for (const { ref, task } of finished) setStatus(ref, task.id, TASK_STATUS.done);
   const ids = finished.map(({ task }) => task.id);
+  if (wt.tasks) wt.tasks = wt.tasks.filter(id => !ids.includes(id));
   if (ids.length) {
     const what = ids.length === 1 ? `“${finished[0].task.text}” is done` : `${ids.length} tasks are done`;
     showToast({ text: what, action: { label: UNDO, run: () => reopenTasks(ids) } }, doc);

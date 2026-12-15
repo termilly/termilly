@@ -86,7 +86,10 @@ async function removeMerged(wt, base, deleteBranch, doc) {
 export async function undoMerge(wt, doc) {
   const undone = await request(PAGE.worktreeUndoMerge, { repo: wt.repo, commit: wt.merged?.commit, into: wt.merged?.base, before: wt.merged?.before ?? null });
   if (!undone.ok) return void showToast({ text: undone.message }, doc);
-  reopenTasks(wt.merged?.tasks ?? []);
+  const tasks = wt.merged?.tasks ?? [];
+  reopenTasks(tasks);
+  // The next merge finishes them again.
+  if (tasks.length) wt.tasks = [...new Set([...(wt.tasks ?? []), ...tasks])];
   wt.merged = null;
   persist();
   emit(EVENTS.gitChanged);

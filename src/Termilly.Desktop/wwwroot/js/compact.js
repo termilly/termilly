@@ -812,6 +812,15 @@ function noteStarted(tab) {
  */
 const canSend = tab => !tab.exited && !!runningAgent(tab) && atPrompt(tab) && !waitsForAnswer(tab);
 
+/**
+ * Whether a prompt just typed can have its Enter. One of several lines leaves the agent's mark rows above the cursor,
+ * past blank ones or off the screen, so it isn't looked for: the agent was at its prompt when the typing began.
+ * @param {Tab} tab
+ * @param {string} text
+ */
+const canEnter = (tab, text) => (text.includes('\n')
+  ? !tab.exited && !!runningAgent(tab) && !waitsForAnswer(tab) && (runsClaude(tab) || !startMenu(tab)) : canSend(tab));
+
 /** Whether the terminal's session has a prompt already: anything in its feed. @param {Tab} tab */
 const hasPrompt = tab => compactOf(tab).lines.length > 0;
 
@@ -882,7 +891,7 @@ async function typePrompt(tab, text) {
   c.sendingNow = (c.sendingNow ?? 0) + 1;
   typeText(tab, text);
   await beforeEnter(tab, true, true);
-  if (!canSend(tab)) {
+  if (!canEnter(tab, text)) {
     doneSending(tab);
     return;
   }
