@@ -17,7 +17,7 @@ internal interface IAgentGuides
     /// <summary>The answer with an event's text went out (null: one without a text, so nothing was given).</summary>
     void Given(AgentEvent? e);
 
-    /// <summary>The terminal closed or starts anew.</summary>
+    /// <summary>The terminal closed. Not one starting again: its shell, and OpenCode in it, may have been kept running.</summary>
     void Forget(string pane);
 }
 
@@ -37,8 +37,8 @@ internal sealed class AgentGuides(Func<string, JsonObject, TimeSpan, Task<JsonNo
         public const string Text = "text";
     }
 
-    /// <summary>Terminals whose agent's session started and hasn't got its guides.</summary>
-    private readonly ConcurrentDictionary<string, bool> _owed = new();
+    /// <summary>Sessions that started and haven't got their guides, by terminal.</summary>
+    private readonly ConcurrentDictionary<(string Pane, string? Session), bool> _owed = new();
 
     public async Task<string?> ForAsync(AgentEvent e)
     {
@@ -54,11 +54,11 @@ internal sealed class AgentGuides(Func<string, JsonObject, TimeSpan, Task<JsonNo
             {
                 return text;
             }
-            _owed.TryRemove(e.Pane, out _); // none for this one
+            _owed.TryRemove((e.Pane, e.Session), out _); // none for this one
         }
         catch (InvalidOperationException)
         {
-            // The page is loading, or busy: still owed.
+            // The page is loading, busy, or doesn't know the terminal yet: still owed.
         }
         return null;
     }
@@ -75,13 +75,13 @@ internal sealed class AgentGuides(Func<string, JsonObject, TimeSpan, Task<JsonNo
             case HookEvents.Guides:
                 return true;
             case HookEvents.SessionStart when SessionSources.NeedsGuides(e.Source):
-                _owed[e.Pane] = true;
+                _owed[(e.Pane, e.Session)] = true;
                 return true;
             case HookEvents.SessionStart:
-                _owed.TryRemove(e.Pane, out _);
+                _owed.TryRemove((e.Pane, e.Session), out _);
                 return false;
             default:
-                return e.Event == HookEvents.UserPromptSubmit && _owed.ContainsKey(e.Pane);
+                return e.Event == HookEvents.UserPromptSubmit && _owed.ContainsKey((e.Pane, e.Session));
         }
     }
 
@@ -89,13 +89,19 @@ internal sealed class AgentGuides(Func<string, JsonObject, TimeSpan, Task<JsonNo
     {
         if (e is not null)
         {
-            _owed.TryRemove(e.Pane, out _);
+            _owed.TryRemove((e.Pane, e.Session), out _);
         }
     }
 
     public void Forget(string pane)
     {
-        _owed.TryRemove(pane, out _);
-        Storage.Try(() => File.Delete(Path.Combine(folder, pane + AgentFiles.GuidesExtension)));
+        foreach (var owed in _owed.Keys.Where(o => o.Pane == pane))
+        {
+            _owed.TryRemove(owed, out _);
+        }
+        if (AgentFiles.GuidesFile(folder, pane) is { } file && File.Exists(file))
+        {
+            Storage.Try(() => File.Delete(file));
+        }
     }
 }

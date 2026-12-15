@@ -11,20 +11,20 @@ internal static class GuidesFile
     {
         var pane = Environment.GetEnvironmentVariable(Protocol.PaneVariable);
         var pipe = Environment.GetEnvironmentVariable(Protocol.PipeVariable);
-        if (string.IsNullOrEmpty(pane) || string.IsNullOrEmpty(pipe) || pane.AsSpan().IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
+        if (string.IsNullOrEmpty(pane) || string.IsNullOrEmpty(pipe)
+            || AgentFiles.GuidesFile(Path.Combine(Path.GetDirectoryName(launch.Settings) ?? "", AgentFiles.Guides), pane) is not { } file)
         {
             return null;
         }
         var reply = Protocol.Send(pipe, Protocol.Message(pane, HookEvents.Guides, null, AgentKinds.OpenCode), PipeTimeouts.StartGuides);
-        return HookReplies.ContextOf(reply) is { } text ? Write(Path.Combine(Path.GetDirectoryName(launch.Settings) ?? "", AgentFiles.Guides), pane, text) : null;
+        return HookReplies.ContextOf(reply) is { } text ? Write(file, text) : null;
     }
 
-    private static string? Write(string folder, string pane, string text)
+    private static string? Write(string file, string text)
     {
-        var file = Path.Combine(folder, pane + AgentFiles.GuidesExtension);
         try
         {
-            Directory.CreateDirectory(folder);
+            Directory.CreateDirectory(Path.GetDirectoryName(file)!);
             File.WriteAllText(file, text);
             return file;
         }

@@ -75,10 +75,33 @@ public sealed class AgentGuidesTests : IDisposable
     [Fact]
     public async Task A_closed_terminal_leaves_no_file()
     {
-        var file = Path.Combine(_folder, Pane + AgentFiles.GuidesExtension);
+        var file = AgentFiles.GuidesFile(_folder, Pane)!;
         await File.WriteAllTextAsync(file, Text);
         Guides().Forget(Pane);
         Assert.False(File.Exists(file));
+    }
+
+    /// <summary>Ids are read back from a saved window: one that names another folder deletes nothing.</summary>
+    [Fact]
+    public async Task An_id_that_is_a_path_deletes_nothing()
+    {
+        var mine = Path.Combine(_folder, "mine.md");
+        await File.WriteAllTextAsync(mine, Text);
+        var guides = new AgentGuides((_, _, _) => Task.FromResult<JsonNode?>(null), Path.Combine(_folder, "guides"));
+        guides.Forget("../mine");
+        guides.Forget(Path.Combine(_folder, "mine"));
+        Assert.True(File.Exists(mine));
+    }
+
+    [Fact]
+    public async Task Another_session_brought_back_leaves_them_owed()
+    {
+        var guides = Guides();
+        _page = () => throw new InvalidOperationException("There's no such terminal yet.");
+        await guides.ForAsync(Event(HookEvents.SessionStart));
+        await guides.ForAsync(Event(HookEvents.SessionStart, SessionSources.Resume) with { Session = "s2" });
+        _page = () => new JsonObject { ["text"] = Text };
+        Assert.Equal(Text, await guides.ForAsync(Event(HookEvents.UserPromptSubmit)));
     }
 
     /// <summary>Over the real pipe, as the hook asks; another window's terminal gets none.</summary>

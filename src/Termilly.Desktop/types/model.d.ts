@@ -286,8 +286,10 @@ interface Tab {
     tasks?: string[]; merged?: import('../wwwroot/js/worktreedonerules.js').Merged | null } | null;
   /** What Termilly told its agent besides the prompt as this session started (js/guidesatstart.js). */
   guides?: { session: string | null; text: string } | null;
-  /** Termilly started its agent on a prompt of its own, so it gets no guides besides. */
-  briefed?: boolean;
+  /** Termilly starts its next agent on a prompt of its own, so that one gets no guides besides; its session once it asked. */
+  briefed?: boolean | string | null;
+  /** Whether agents had Termilly's hooks when its shell started. */
+  hooksOn?: boolean;
   /** Whether agents may read it, when its menu says (js/together.js). */
   agentRead?: boolean;
   /** The terminal whose agent or script opened this one (the API's open): it may read it and type into it (js/together.js). */

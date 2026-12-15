@@ -216,7 +216,11 @@ internal static class AgentFiles
     public const string CopilotMcp = "copilot-mcp.json";
     /// <summary>The guides of agents without hooks, a file for each terminal (Termilly.Agent/Agents/GuidesFile.cs): a folder next to the settings.</summary>
     public const string Guides = "guides";
-    public const string GuidesExtension = ".md";
+    private const string GuidesExtension = ".md";
+
+    /// <summary>A terminal's file in the guides' folder; null for an id that's no plain file name (a saved window's ids are read from a file).</summary>
+    public static string? GuidesFile(string folder, string pane) =>
+        pane.Length > 0 && pane.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_') ? Path.Combine(folder, pane + GuidesExtension) : null;
 }
 
 /// <summary>

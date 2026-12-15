@@ -157,6 +157,17 @@ step('the Chat view shows the guides folded under the first prompt', async () =>
   await app.screenshot('chat-guides-open');
 });
 
+step('an agent started on a prompt of Termilly\'s gets none, the next one in its terminal does', async () => {
+  const told = await app.eval(async t => {
+    const tab = (await t.import('panes.js')).focusedTab();
+    const { callApi } = await t.import('api.js');
+    const ask = async session => !!(await callApi('guides', { pane: tab.id, session })).text;
+    tab.briefed = true;
+    return [await ask('task'), await ask('task'), await ask('mine')];
+  });
+  assert.deepEqual(told, [false, false, true]);
+});
+
 step('a worker gets its guides before how it reports', async () => {
   const started = await app.eval(async t => {
     const { state, runningAgent } = await t.import('store.js');

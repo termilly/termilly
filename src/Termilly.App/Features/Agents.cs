@@ -61,7 +61,6 @@ internal sealed class AgentMonitor : IStartable, IDisposable
         settings.Saved += _ => Update();
         terminals.Restarting += Forget;
         terminals.Closed += Forget;
-        terminals.Restarting += guides.Forget;
         terminals.Closed += guides.Forget;
     }
 
