@@ -143,6 +143,9 @@ step('an agent in a worktree gets the repository\'s guide and where it is beside
 });
 
 step('the Chat view shows the guides folded under the first prompt', async () => {
+  await app.click('.pane.focused .view-btn:not([hidden])');
+  await clickText('.context-menu .menu-row', 'Chat');
+  await until(() => app.eval(async (t, session) => (await t.import('panes.js')).focusedTab().compact?.session === session, SESSION), 'the Chat view on its session');
   const pane = await app.eval(async t => (await t.import('panes.js')).focusedTab().id);
   await app.eval((t, id, session) => t.fromHost('compact:lines', { id, session, reset: true, lines: [
     { key: 'p1', kind: 'prompt', text: 'Add a readme', done: true }, { key: 'r1', kind: 'reply', text: 'Added.', done: true },
