@@ -33,7 +33,7 @@ export const MERGE_AND_CLOSE = 'Merge and close';
 /** What the card's buttons do. */
 export const DO = Object.freeze({
   pr: 'pr', merge: 'merge', see: 'see', discard: 'discard', commit: 'commit', update: 'update', undo: 'undo', cleanup: 'cleanup', openPr: 'open-pr',
-  keep: 'keep', mergeNew: 'merge-new', mergeNewClose: 'merge-new-close', updateBranch: 'update-branch',
+  keep: 'keep', mergeNew: 'merge-new', mergeNewClose: 'merge-new-close', updateBranch: 'update-branch', resolve: 'resolve',
 });
 
 /**
@@ -136,6 +136,7 @@ export function labelOf(action, { state, base, agent, commits = 0 }) {
     case DO.mergeNew: return commits === 1 ? 'Merge the new commit' : `Merge the ${commits} new commits`;
     case DO.mergeNewClose: return MERGE_AND_CLOSE;
     case DO.updateBranch: return 'Update the branch';
+    case DO.resolve: return 'Resolve in Git';
     default: return 'See the changes';
   }
 }

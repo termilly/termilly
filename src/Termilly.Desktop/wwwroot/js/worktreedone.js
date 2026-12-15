@@ -21,7 +21,7 @@ import { commandFor, withCommand } from './worktreesetuprules.js';
 import { DONE, DO, PROMPT, stateOf, actionsOf, summary, stateWord, warning, labelOf, rowLine, mergedNote, againSummary, behindLine } from './worktreedonerules.js';
 import { ROUTE, KIND_WORD, routesOf, suggestedRoute } from './worktreeroutes.js';
 import { CARD, CARD_DO, PICK, topHtml, askingHtml, progressHtml, allFilesListHtml } from './worktreedonecard.js';
-import { merge, mergeSteps, undoMerge, updateBranch, seeChanges, mergeTargets } from './worktreedoneacts.js';
+import { merge, mergeSteps, undoMerge, updateBranch, resolveInGit, seeChanges, mergeTargets } from './worktreedoneacts.js';
 import { openRequest, REQUEST_RESULT } from './worktreerequest.js';
 import { askAfterLook, passedAsk } from './worktreeaskrules.js';
 import { chatOf, answerWork } from './worktreeasks.js';
@@ -546,6 +546,7 @@ async function cardAct(tab, wt, action, doc) {
     await mergeShown(tab, wt, wt.merged.base, doc, { kind: state.settings.agents.mergeKind, close: action === DO.mergeNewClose });
   }
   else if (action === DO.updateBranch && k.work && !(await updateBranch(wt, k.work.base, doc))) await typerOf(tab)(PROMPT.update(k.work.base));
+  else if (action === DO.resolve && k.work) await resolveInGit(wt, k.work.base, doc);
   else if (action === DO.discard || action === DO.cleanup) await openCleanup(tab);
 }
 

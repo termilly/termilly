@@ -288,7 +288,7 @@ internal sealed class WorktreeHandler(PageChannel page, Worktrees worktrees, Wor
             page.Post(new ToPage.WorktreeDone(m.RequestId));
         }));
         router.On<FromPage.WorktreeUpdate>(m => Answer(m.RequestId, () =>
-            page.Post(new ToPage.WorktreeUpdated(m.RequestId, merger.Update(m.Path ?? "", m.Into ?? "")))));
+            page.Post(new ToPage.WorktreeUpdated(m.RequestId, merger.Update(m.Path ?? "", m.Into ?? "", m.KeepConflicts == true)))));
         router.On<FromPage.WorktreeUndoMerge>(m => Answer(m.RequestId, () =>
         {
             merger.Undo(m.Repo ?? "", m.Commit ?? "", m.Into ?? "", m.Before);

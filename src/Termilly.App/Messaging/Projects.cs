@@ -269,8 +269,11 @@ internal static partial class FromPage
         public static string Type => "worktree:merge";
     }
 
-    /// <summary>Update the branch: the base Into merged into the worktree's branch in its folder Path, unless it conflicts.</summary>
-    internal sealed record WorktreeUpdate(string? RequestId = null, string? Path = null, string? Into = null) : IPageMessage
+    /// <summary>
+    /// Update the branch: the base Into merged into the worktree's branch in its folder Path, unless it conflicts;
+    /// KeepConflicts leaves a conflicting merge in the folder for the Git window.
+    /// </summary>
+    internal sealed record WorktreeUpdate(string? RequestId = null, string? Path = null, string? Into = null, bool? KeepConflicts = null) : IPageMessage
     {
         public static string Type => "worktree:update";
     }

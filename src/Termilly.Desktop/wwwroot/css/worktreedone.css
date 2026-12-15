@@ -32,6 +32,8 @@
 .cv-done-line { display: flex; align-items: center; gap: 6px; width: 100%; color: inherit; text-align: left; }
 .cv-done-line .cv-done-top { flex: 1; min-width: 0; }
 .cv-done-line > svg { flex: none; width: 12px; height: 12px; fill: none; stroke: var(--muted); stroke-width: 1.6; }
+/* The warning's own link (Resolve in Git) sits after its words, as Update the branch does on the line below. */
+.cv-done-warn { display: flex; align-items: center; gap: 8px; }
 .cv-done-behind { display: flex; align-items: center; gap: 8px; margin-top: 6px; color: var(--muted); }
 /* While a merge runs: its steps, the one under way with the spinner (css/history.css), the ones done ticked. */
 .cv-steps { display: grid; gap: 4px; padding-top: 6px; border-top: 1px solid var(--border); }

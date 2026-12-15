@@ -154,9 +154,12 @@ export function progressHtml(branch, job, { steps, at }) {
 export function askingHtml(v) {
   const top = topHtml(ICONS.git, v.branch, summary(v.work), stateWord(v.state));
   const files = !v.work.files.length ? '' : v.allFiles ? allHtml(v) : foldedHtml(v.work.files);
-  const warn = v.warn ? `<div class="cv-done-warn">${escapeHtml(v.warn)}</div>` : '';
-  const behind = v.behind ? `<div class="cv-done-behind">${escapeHtml(v.behind)}<button class="link-btn" ${CARD.action}="${DO.updateBranch}"${v.acting ? ' disabled' : ''}>`
-    + `${escapeHtml(labelOf(DO.updateBranch, { state: v.state, base: v.into, agent: v.agent }))}</button></div>` : '';
+  const link = (/** @type {string} */ action) => `<button class="link-btn" ${CARD.action}="${action}"${v.acting ? ' disabled' : ''}>`
+    + `${escapeHtml(labelOf(action, { state: v.state, base: v.into, agent: v.agent }))}</button>`;
+  // A merge that would conflict: Resolve in Git starts it in the worktree, for the Git window's resolver.
+  const resolve = v.state === DONE.conflicts ? link(DO.resolve) : '';
+  const warn = v.warn ? `<div class="cv-done-warn"><span>${escapeHtml(v.warn)}</span>${resolve}</div>` : '';
+  const behind = v.behind ? `<div class="cv-done-behind">${escapeHtml(v.behind)}${link(DO.updateBranch)}</div>` : '';
   const routes = v.routes.length ? `<div class="cv-done-ask">Where does the work go?</div><div class="cv-routes">${v.routes.map(r => routeHtml(v, r)).join('')}</div>` : '';
   return `<div class="cv-done ${v.state}">${top}${files}${warn}${behind}${routes}${buttonsHtml(v)}</div>`;
 }
