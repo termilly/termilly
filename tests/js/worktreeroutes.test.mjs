@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-const { ROUTE, routesOf, suggestedRoute, buttonOf, rowOf, foldFiles, filesByFolder, SHOWN_FILES } =
+const { ROUTE, routesOf, suggestedRoute, buttonOf, closeButtonOf, afterMergeOf, rowOf, foldFiles, filesByFolder, SHOWN_FILES } =
   await import('../../src/Termilly.Desktop/wwwroot/js/worktreeroutes.js');
 const { DONE } = await import('../../src/Termilly.Desktop/wwwroot/js/worktreedonerules.js');
 
@@ -33,10 +33,24 @@ test('the way picked first: the setting, else the last one in the repository, el
   assert.equal(suggestedRoute({ setting: 'last', last: 'nowhere', github: false, baseOnOrigin: false }), ROUTE.merge);
 });
 
-test('the one button says what the picked way does', () => {
+test('the button says what the picked way does', () => {
   const at = { state: DONE.ready, agent: 'Claude' };
   assert.deepEqual(ALL.map(r => buttonOf(r, at)), ['Merge', 'Keep working', 'Open a pull request', 'Push', 'Start the review', 'Set aside']);
   assert.equal(buttonOf(ROUTE.merge, { state: DONE.conflicts, agent: 'Codex' }), 'Ask Codex to update the branch');
+});
+
+test('a merge has a second button that closes the terminal too', () => {
+  const at = { state: DONE.ready, agent: 'Claude' };
+  assert.deepEqual(ALL.map(r => closeButtonOf(r, at)), ['Merge and close', '', '', '', '', '']);
+  assert.equal(closeButtonOf(ROUTE.merge, { state: DONE.conflicts, agent: 'Codex' }), '', 'a merge that would conflict asks the agent instead');
+  assert.equal(closeButtonOf(ROUTE.merge, { state: DONE.uncommitted, agent: 'Codex' }), '', 'files not committed would keep the worktree from going');
+});
+
+test('Merge keeps the terminal; Merge and close leaves what the setting says, removing the worktree at least', () => {
+  for (const setting of ['keep', 'remove', 'remove-branch']) assert.equal(afterMergeOf({ close: false, setting }), 'keep');
+  assert.equal(afterMergeOf({ close: true, setting: 'keep' }), 'remove');
+  assert.equal(afterMergeOf({ close: true, setting: 'remove' }), 'remove');
+  assert.equal(afterMergeOf({ close: true, setting: 'remove-branch' }), 'remove-branch');
 });
 
 test('each way says what it means', () => {

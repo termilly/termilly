@@ -1,15 +1,16 @@
 // @ts-check
 // Where the work of an agent in a worktree goes (research/mockups/worktrees-finish, B): the done card lists the ways,
-// one is picked, and its one button does it. Which ways a card has, which is picked first, the words, and how a long
+// one is picked, and its button does it (a merge has two: Merge, and Merge and close). Which ways a card has, which is picked first, the words, and how a long
 // list of files folds. Rules only: no page.
 
 import { SETTING_VALUES } from './constants.js';
-import { DONE } from './worktreedonerules.js';
+import { DONE, MERGE_AND_CLOSE } from './worktreedonerules.js';
 
 /** The ways (C#'s SettingValues.FinishRoute). */
 export const ROUTE = SETTING_VALUES.finishRoute;
 const SUGGEST = SETTING_VALUES.finishSuggest;
 const KIND = SETTING_VALUES.mergeKind;
+const AFTER = SETTING_VALUES.afterMerge;
 
 /** How each merge kind reads: on the card's field, its button, and in Settings. @type {Record<string, string>} */
 export const KIND_WORD = { [KIND.merge]: 'Merge', [KIND.squash]: 'Squash', [KIND.rebase]: 'Rebase' };
@@ -56,6 +57,21 @@ const BUTTON = {
  * @param {{ state: string, agent: string }} at agent: the agent's short name
  */
 export const buttonOf = (route, { state, agent }) => (route === ROUTE.merge && state === DONE.conflicts ? `Ask ${agent} to update the branch` : BUTTON[route] ?? '');
+
+/**
+ * The picked way's second button, beside its own: only a merge has one, to close the terminal too. Not while files
+ * aren't committed: they would keep the worktree from going once the terminal had closed.
+ * @param {string} route
+ * @param {{ state: string }} at
+ */
+export const closeButtonOf = (route, { state }) => (route === ROUTE.merge && state !== DONE.conflicts && state !== DONE.uncommitted ? MERGE_AND_CLOSE : '');
+
+/**
+ * What a merge leaves (SettingValues.AfterMerge). Merge keeps the terminal, to prompt again and merge the next round;
+ * Merge and close closes it, and the worktree with it, the setting saying whether the branch goes too.
+ * @param {{ close: boolean, setting: string | null }} at
+ */
+export const afterMergeOf = ({ close, setting }) => (!close ? AFTER.keep : setting === AFTER.keep ? AFTER.remove : setting);
 
 /** Each way's row: what it is, and what it means. The merge row's target follows its title. @type {Record<string, { title: string, small: string }>} */
 const ROW = {

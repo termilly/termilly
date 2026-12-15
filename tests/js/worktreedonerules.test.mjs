@@ -40,7 +40,7 @@ test('each state has its buttons', () => {
   assert.deepEqual(actionsOf(DONE.uncommitted, { ...WORK, commits: 0, uncommitted: 1 }), [DO.commit, DO.see, DO.discard], 'nothing committed: no pull request to open');
   assert.deepEqual(actionsOf(DONE.conflicts, WORK), [DO.update, DO.pr, DO.see]);
   assert.deepEqual(actionsOf(DONE.merged, WORK), [DO.keep, DO.cleanup, DO.undo]);
-  assert.deepEqual(actionsOf(DONE.again, WORK), [DO.mergeNew, DO.keep, DO.see]);
+  assert.deepEqual(actionsOf(DONE.again, WORK), [DO.mergeNew, DO.mergeNewClose, DO.keep, DO.see]);
   assert.deepEqual(actionsOf(DONE.pr, WORK), [DO.openPr, DO.see, DO.cleanup]);
 });
 
@@ -81,6 +81,7 @@ test('the buttons name the agent and the branch they act on', () => {
   assert.equal(say(DO.keep, DONE.merged), 'Keep working');
   assert.equal(labelOf(DO.mergeNew, { state: DONE.again, base: 'main', agent: 'Claude', commits: 2 }), 'Merge the 2 new commits');
   assert.equal(labelOf(DO.mergeNew, { state: DONE.again, base: 'main', agent: 'Claude', commits: 1 }), 'Merge the new commit');
+  assert.equal(labelOf(DO.mergeNewClose, { state: DONE.again, base: 'main', agent: 'Claude', commits: 2 }), 'Merge and close');
   assert.equal(say(DO.cleanup, DONE.pr), 'Remove the worktree now');
   assert.equal(say(DO.openPr, DONE.pr), 'Open on GitHub');
 });

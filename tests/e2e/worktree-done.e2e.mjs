@@ -150,7 +150,7 @@ step('a turn that ends with commits shows the card: the branch, its files, and w
   assert.deepEqual(await card(), {
     card: { state: 'ready', who: 'agent/add-a-readme', job: '1 commit, 1 file · from main', says: 'Ready', warn: '', note: '', files: ['README.md', '+1'],
       ways: ['Merge into main', 'Keep working on this branch', 'Open a pull request', 'Push the branch only', 'Review first', 'Set aside for later'], picked: 'Merge into main',
-      buttons: ['See the changes', 'Discard', 'Merge'] },
+      buttons: ['See the changes', 'Discard', 'Merge and close', 'Merge'] },
     line: 'Ready · 1 commit',
   });
   await app.screenshot('done-ready');

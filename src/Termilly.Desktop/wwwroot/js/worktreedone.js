@@ -1,6 +1,6 @@
 // @ts-check
 // The done card of an agent in a worktree (research/mockups/worktrees-finish, B): under the agent's last answer, what
-// its branch holds (WorktreeWork.cs) and where the work goes, as a list of ways with one button: merged here into any
+// its branch holds (WorktreeWork.cs) and where the work goes, as a list of ways with a button (two for a merge, which keeps or closes the terminal): merged here into any
 // local branch (with Undo), kept on for another round, a pull request, the branch pushed. It is looked at again when a
 // turn ends; while the agent or its background tasks work the card only says so. The rules are worktreedonerules.js and worktreeroutes.js, the
 // markup worktreedonecard.js, what the buttons do worktreedoneacts.js.
@@ -35,7 +35,7 @@ import { typeToAgent } from './agenttyping.js';
 import { isLive, routeLine } from './workerrules.js';
 import { tellStarter } from './workerwake.js';
 import { readGuides } from './guides.js';
-import { rowOf } from './worktreeroutes.js';
+import { rowOf, afterMergeOf } from './worktreeroutes.js';
 
 /** @typedef {import('./worktreedonerules.js').Work} Work */
 /** @typedef {import('./worktreedonerules.js').PullRequest} PullRequest */
@@ -407,31 +407,35 @@ function rememberRoute(wt, route) {
  * @param {NonNullable<Tab['worktree']>} wt
  * @param {string} into
  * @param {Document} doc
- * @param {string} [kind] the card's pick, or the setting's, when not given
+ * @param {{ kind?: string, close?: boolean }} [how] kind: the card's pick, or the setting's, when not given. close:
+ *   Merge and close, or Merge (keeps the terminal); when not given, what Settings › Agents › After a merge says
  */
-async function mergeShown(tab, wt, into, doc, kind) {
+async function mergeShown(tab, wt, into, doc, { kind, close } = {}) {
   const k = knownOf(tab);
+  const setting = state.settings.agents.afterMerge;
+  const after = close === undefined ? setting : afterMergeOf({ close, setting });
   const shown = (/** @type {number} */ at) => {
-    k.progress = { steps: mergeSteps(into), at };
+    k.progress = { steps: mergeSteps(into, after), at };
     redrawOf(tab)();
   };
-  await merge(tab, wt, { into, kind: kind ?? k.kind ?? state.settings.agents.mergeKind }, doc, shown);
+  await merge(tab, wt, { into, kind: kind ?? k.kind ?? state.settings.agents.mergeKind, after }, doc, shown);
 }
 
 /**
- * Does the picked way.
+ * Does the picked way. close: Merge and close, the merge's second button.
  * @param {Tab} tab
  * @param {NonNullable<Tab['worktree']>} wt
  * @param {Document} doc
+ * @param {boolean} [close]
  */
-async function go(tab, wt, doc) {
+async function go(tab, wt, doc, close = false) {
   const k = knownOf(tab);
   const now = stateNow(tab);
   const routes = k.work ? routesOf(now, k.work) : [];
   const route = routeOf(tab, routes);
   rememberRoute(wt, route);
   if (route === ROUTE.merge && now === DONE.conflicts) await typerOf(tab)(PROMPT.update(k.work?.base ?? ''));
-  else if (route === ROUTE.merge) await mergeShown(tab, wt, k.into ?? k.work?.base ?? '', doc);
+  else if (route === ROUTE.merge) await mergeShown(tab, wt, k.into ?? k.work?.base ?? '', doc, { close });
   else if (route === ROUTE.keep) keepWorking(tab);
   else if (route === ROUTE.pullRequest || route === ROUTE.push) await startRequest(tab, wt, doc, route === ROUTE.push);
   else if (route === ROUTE.aside) {
@@ -530,7 +534,7 @@ async function act(tab, action) {
  */
 async function cardAct(tab, wt, action, doc) {
   const k = knownOf(tab);
-  if (action === CARD_DO.go) await go(tab, wt, doc);
+  if (action === CARD_DO.go || action === CARD_DO.goClose) await go(tab, wt, doc, action === CARD_DO.goClose);
   else if (action === DO.see) seeChanges(wt, k.work);
   else if (action === DO.openPr && k.pr) send(PAGE.openUrl, { url: k.pr.url });
   else if (action === DO.commit) await typerOf(tab)(PROMPT.commit);
@@ -538,7 +542,9 @@ async function cardAct(tab, wt, action, doc) {
   else if (action === DO.pr) await startRequest(tab, wt, doc, false);
   else if (action === DO.undo) await undoMerge(wt, doc);
   else if (action === DO.keep) keepWorking(tab);
-  else if (action === DO.mergeNew && wt.merged) await mergeShown(tab, wt, wt.merged.base, doc, state.settings.agents.mergeKind);
+  else if ((action === DO.mergeNew || action === DO.mergeNewClose) && wt.merged) {
+    await mergeShown(tab, wt, wt.merged.base, doc, { kind: state.settings.agents.mergeKind, close: action === DO.mergeNewClose });
+  }
   else if (action === DO.updateBranch && k.work && !(await updateBranch(wt, k.work.base, doc))) await typerOf(tab)(PROMPT.update(k.work.base));
   else if (action === DO.discard || action === DO.cleanup) await openCleanup(tab);
 }

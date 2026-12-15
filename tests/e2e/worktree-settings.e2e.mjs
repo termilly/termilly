@@ -105,10 +105,10 @@ step('the branch is named as Settings say, and the title bar names it without it
   await until(() => app.eval(() => globalThis.document.querySelector('.pane.focused .pane-worktree')?.textContent === 'add-a-readme'), 'the title bar names the branch, short');
 });
 
-step('a merge removes the worktree and its branch: the terminal closes, the work is in the repository', async () => {
+step('Merge and close removes the worktree and its branch: the terminal closes, the work is in the repository', async () => {
   await commit(tree, 'README.md', 'Hello\n', 'Add a readme');
   await turnEnds();
-  await press('Merge');
+  await press('Merge and close');
   await until(() => fs.existsSync(path.join(repo.path, 'README.md')), 'the file in the repository');
   await until(() => !fs.existsSync(tree), 'the worktree gone');
   await app.waitFor('.toast', { text: 'Merged into main. The worktree is removed.' });
