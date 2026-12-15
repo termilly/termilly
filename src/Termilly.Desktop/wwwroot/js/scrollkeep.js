@@ -10,10 +10,21 @@ const ANCHOR_DEPTH = 4;
 const END_SLACK_PX = 2;
 
 /**
- * @typedef {{ buffer: { active: { viewportY: number, baseY: number, cursorY: number } },
+ * @typedef {{ cols: number,
+ *   buffer: { active: { viewportY: number, baseY: number, cursorY: number, getLine: (row: number) => { isWrapped: boolean } | undefined } },
+ *   _core?: { _viewport?: { _sync?: () => void } },
  *   registerMarker: (offset: number) => ({ line: number, isDisposed: boolean, dispose: () => void } | undefined),
  *   scrollToBottom: () => void, scrollToLine: (line: number) => void }} ScrollTerm
  */
+
+/**
+ * xterm updates its scrollbar range on the next paint, but scrollToLine uses
+ * the current thumb position and range. Sync them before restoring.
+ * @param {ScrollTerm} term
+ */
+function syncViewport(term) {
+  term._core?._viewport?._sync?.();
+}
 
 /**
  * Notes what the terminal shows; the function returned shows it again: its end if it was there, else the same top line.
@@ -22,11 +33,63 @@ const END_SLACK_PX = 2;
  */
 export function keepTermScroll(term) {
   const b = term.buffer.active;
-  if (b.viewportY >= b.baseY) return () => term.scrollToBottom();
-  const marker = term.registerMarker(b.viewportY - (b.baseY + b.cursorY));
+  const atEnd = b.viewportY >= b.baseY;
+  // Reflow can delete a continuation row and its marker. Anchor the first row of
+  // the logical line and remember how far into it the viewport started.
+  let start = b.viewportY;
+  if (!atEnd) {
+    while (start > 0 && b.getLine(start)?.isWrapped) start--;
+  }
+  const offset = (b.viewportY - start) * term.cols;
+  const marker = atEnd ? null : term.registerMarker(start - (b.baseY + b.cursorY));
   return () => {
-    if (marker && !marker.isDisposed) term.scrollToLine(marker.line);
-    marker?.dispose();
+    syncViewport(term);
+    if (atEnd) return term.scrollToBottom();
+    if (!marker || marker.isDisposed) return;
+    const first = marker.line;
+    marker.dispose();
+    let row = first;
+    const target = first + Math.floor(offset / term.cols);
+    while (row < target && b.getLine(row + 1)?.isWrapped) row++;
+    term.scrollToLine(Math.min(row, b.baseY));
+  };
+}
+
+/** A resize repaint can arrive in several writes, especially over SSH. */
+const REDRAW_PAUSE_MS = 80;
+
+/**
+ * Some agents erase the entire scrollback after being told their new size. No marker
+ * survives that. Remember the thumb's position until the replacement rows arrive.
+ * @param {any} term
+ * @param {() => number} msLeft remaining time in the resize window
+ */
+export function keepRedrawScroll(term, msLeft) {
+  let fraction = 0;
+  let timer = 0;
+  function restore() {
+    const b = term.buffer.active;
+    // Leave subsequent scrolling alone, including a more precise restore by reprint.js.
+    if (term.element?.isConnected && b.type === 'normal' && b.viewportY === 0 && b.baseY > 0) {
+      syncViewport(term);
+      term.scrollToLine(Math.round(fraction * b.baseY));
+    }
+    fraction = 0;
+  }
+  return {
+    beforeWipe() {
+      const b = term.buffer.active;
+      const left = msLeft();
+      if (b.type !== 'normal' || !b.viewportY || b.viewportY >= b.baseY || !left) return;
+      fraction = b.viewportY / b.baseY;
+      clearTimeout(timer);
+      timer = window.setTimeout(restore, left);
+    },
+    parsed() {
+      if (!fraction || !term.buffer.active.baseY) return;
+      clearTimeout(timer);
+      timer = window.setTimeout(restore, Math.min(REDRAW_PAUSE_MS, msLeft()));
+    },
   };
 }
 

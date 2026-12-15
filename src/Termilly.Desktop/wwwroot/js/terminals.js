@@ -3,6 +3,7 @@
 
 import { PAGE, HOST } from './protocol.js';
 import { fitScheduler, fitTerminal } from './terminalfit.js';
+import { keepRedrawScroll } from './scrollkeep.js';
 import { settling } from './sizesettling.js';
 import { isCovered } from './terminalcover.js';
 import { send, sendWithFiles, onHost, droppedPaths, platform, PLATFORM, mac } from './host.js';
@@ -438,8 +439,13 @@ function createTerminal(tab) {
   // On the GPU while it's on screen (Settings › Appearance › GPU rendering).
   // Not while a phone or another computer gives it its size: fitting it to the pane would give the program its pane's
   // size again behind their back (a GPU context comes back after sleep or a lock), and they'd draw it garbled.
-  wireGpu(tab, term, () => { if (!tab.phoneSize) fit.fit(); });
-  wireLineInfo(tab, term, () => { if (!tab.phoneSize) fit.fit(); });
+  const fitPane = () => {
+    if (tab.phoneSize) return;
+    if (tab.view?.term === term) fitTerminal(tab, false);
+    else fit.fit(); // initial fit before the view owns this terminal
+  };
+  wireGpu(tab, term, fitPane);
+  wireLineInfo(tab, term, fitPane);
   wireDropAndPaste(tab, term);
   wireScrollToEnd(term);
   /** @type {TabView} */ (tab.view).term = term;
@@ -666,11 +672,13 @@ function wireProgramRequests(tab, term) {
  * @param {any} term xterm
  */
 function wireOutputWatch(tab, term) {
+  const redraw = keepRedrawScroll(term, () => settling.msLeft(tab));
   // Full-screen apps (vim, less) wait for the user, so a command running in one isn't shown as busy.
   term.buffer.onBufferChange(() => { if (tab.command) activityChanged(tab, true); });
   // Triggers and alerts (triggers.js) look at each line the output completes. A cleared screen (cls: CSI 2J or 3J)
   // starts over at its top, since everything below it is new.
   term.onWriteParsed(() => {
+    redraw.parsed();
     scanOutput(tab);
     // An SSH terminal's prompt shows its folder; the SFTP panel follows it.
     if (isSshProfile(state.profiles.find(p => p.id === tab.profile))) {
@@ -681,6 +689,7 @@ function wireOutputWatch(tab, term) {
     }
   });
   term.parser.registerCsiHandler({ final: 'J' }, (/** @type {number[]} */ params) => {
+    if (params[0] === ERASE_SCROLLBACK && runningAgent(tab)) redraw.beforeWipe();
     if (params[0] === ERASE_ALL || params[0] === ERASE_SCROLLBACK) screenCleared(tab);
     return false;
   });
