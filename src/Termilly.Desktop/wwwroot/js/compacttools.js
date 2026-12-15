@@ -1,5 +1,5 @@
 // @ts-check
-// The small buttons beside the Chat view's box (js/compactcomposer.js): / types itself, so the box lists the
+// The small buttons under the Chat view's box (js/compactcomposer.js): / types itself, so the box lists the
 // commands as if the user had typed it; @ opens the system's file dialog in the agent's folder and names the picked
 // files in the box (where the agent's files aren't on this computer it types itself, for the box's own list); the saved prompts, in a menu over the button; and a copy of what
 // the box holds.
@@ -74,7 +74,7 @@ export function wireTools(tab, el) {
     button.addEventListener('mousedown', e => e.preventDefault());
     button.addEventListener('click', async () => {
       if (input.readOnly) return;
-      const key = button.textContent ?? '';
+      const key = button.dataset.key ?? '';
       const caret = () => input.selectionStart ?? input.value.length;
       const typed = key === BOX_KEY.file && !isRemote(tab) ? await pickedFiles(tab, el, input, caret) : typedKey(input.value, caret(), key);
       if (!typed) return;

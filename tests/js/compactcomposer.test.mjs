@@ -17,10 +17,16 @@ function view(text) {
 
 test('the line has the box, four small buttons (/, @, saved prompts, copy) and one button with both arrow and stop', () => {
   assert.match(COMPOSER_HTML, /class="cv-input"/);
-  assert.match(COMPOSER_HTML, /data-cv-tool="command"[^>]*>\/<\/button>\s*<button[^>]*data-cv-tool="file"[^>]*>@<\/button>/);
+  assert.match(COMPOSER_HTML, /data-cv-tool="command" data-key="\/"[^>]*><svg[\s\S]*?<\/button>\s*<button[^>]*data-cv-tool="file" data-key="@"[^>]*><svg/, 'drawn like the other two, each naming the key it types');
   assert.match(COMPOSER_HTML, /class="cv-tools"[\s\S]*data-cv-tool="file"[\s\S]*data-cv-tool="prompts"[^>]*>\s*<svg[\s\S]*data-cv-tool="copy"[^>]*>\s*<svg[\s\S]*class="cv-send"/);
-  assert.match(COMPOSER_HTML, /class="cv-tools">\s*<button class="cv-tool-btn cv-mode" data-cv-tool="mode" hidden>/, 'the mode button, for Claude only, comes first');
   assert.match(COMPOSER_HTML, /class="cv-send"[^>]*>.*<svg.*<svg/s);
+});
+
+test('the row under the box: the tools at the left; where the agent works, its permission mode and Send at the right', () => {
+  const row = COMPOSER_HTML.slice(COMPOSER_HTML.indexOf('class="cv-row"'));
+  const order = ['command', 'file', 'prompts', 'copy', 'cv-gap', 'where', 'mode', 'cv-send'].map(name => row.search(new RegExp(`data-cv-tool="${name}"|class="${name}"`)));
+  assert.ok(order.every(at => at > 0), String(order));
+  assert.deepEqual(order, [...order].sort((a, b) => a - b));
 });
 
 test('the button stops only while the agent works and nothing (but spaces) is typed', () => {
