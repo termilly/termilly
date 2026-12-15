@@ -172,11 +172,8 @@ internal sealed record ActionSetting(
 /// </summary>
 internal sealed record GuideEdit(string Text, int Version)
 {
-    /// <summary>The longest guide kept: a few paragraphs, not a manual (each is sent with an agent's first prompt).</summary>
-    public const int MaxText = 8000;
-
     /// <summary>Null when there's too much text. An empty one stays: the user wants none of ours.</summary>
-    public GuideEdit? Normalize() => Text is { Length: <= MaxText } ? this with { Version = Math.Max(Version, 1) } : null;
+    public GuideEdit? Normalize() => Text is { Length: <= SettingValues.GuideText.MaxLength } ? this with { Version = Math.Max(Version, 1) } : null;
 }
 
 /// <summary>

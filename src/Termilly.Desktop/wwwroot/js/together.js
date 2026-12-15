@@ -357,7 +357,7 @@ export function showsInput(tab, kind) {
   if (!mark) return true;
   // A prompt longer than a row puts the cursor on a later row of it: the mark is on the row it starts on.
   const buffer = tab.view?.term?.buffer.active;
-  return (buffer ? inputRowStart(buffer) : '').trimStart().startsWith(mark);
+  return (buffer ? inputRowStart(buffer, mark) : '').trimStart().startsWith(mark);
 }
 
 /**

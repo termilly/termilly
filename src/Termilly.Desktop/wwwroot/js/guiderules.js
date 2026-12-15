@@ -49,7 +49,14 @@ export function guideState({ kind, edit, repo }) {
  * The text an agent gets: the repository's own, else the user's, else ours.
  * @param {{ kind: string, edit?: GuideEdit | null, repo?: string | null }} at
  */
-export const guideText = ({ kind, edit, repo }) => (repo?.trim() || (edit ? edit.text : DEFAULTS[kind].text)).trim();
+export const guideText = ({ kind, edit, repo }) => keysOut(repo?.trim() || (edit ? edit.text : DEFAULTS[kind].text)).trim();
+
+/**
+ * A text with no character an agent's input line takes for a key (a lone carriage return is Enter, Escape starts a
+ * shortcut): a repository's guide is anyone's text. Its lines stay lines.
+ * @param {string} text
+ */
+const keysOut = text => text.replace(/\r\n/g, '\n').replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, ' ');
 
 /**
  * What Settings keeps of the user's text: nothing when it's ours (so a later default reaches them), else the text with

@@ -1047,6 +1047,9 @@ export const SETTING_VALUES = Object.freeze({
     reviewer: 'reviewer',
     all: Object.freeze(['every', 'worktree', 'worker', 'reviewer']),
   }),
+  guideText: Object.freeze({
+    maxLength: 8000,
+  }),
   agentWorkIn: Object.freeze({
     folder: 'folder',
     worktree: 'worktree',

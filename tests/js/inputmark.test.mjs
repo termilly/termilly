@@ -14,17 +14,26 @@ const bufferOf = (rows, cursorY, wrapped = []) => ({
 });
 
 test('a prompt on one row: that row', () => {
-  assert.equal(inputRowStart(bufferOf(['• Ran tests', '', '› fix it'], 2)), '› fix it');
+  assert.equal(inputRowStart(bufferOf(['• Ran tests', '', '› fix it'], 2), '›'), '› fix it');
 });
 
 test('a prompt the terminal wrapped: the row it starts on', () => {
-  assert.equal(inputRowStart(bufferOf(['', '› Add a readme Commit when you', 'finish. Run the tests', 'first.'], 3, [2, 3])), '› Add a readme Commit when you');
+  assert.equal(inputRowStart(bufferOf(['', '› Add a readme Commit when you', 'finish. Run the tests', 'first.'], 3, [2, 3]), '›'), '› Add a readme Commit when you');
 });
 
 test('a prompt the agent wrapped with an indent: the row it starts on', () => {
-  assert.equal(inputRowStart(bufferOf(['', '› Add a readme Commit when you', '  finish. Run the tests first.'], 2)), '› Add a readme Commit when you');
+  assert.equal(inputRowStart(bufferOf(['', '› Add a readme Commit when you', '  finish. Run the tests first.'], 2), '›'), '› Add a readme Commit when you');
 });
 
 test('an earlier answer above a blank row is not taken for the input', () => {
-  assert.equal(inputRowStart(bufferOf(['› asked before', '', '  working'], 2)), '  working');
+  assert.equal(inputRowStart(bufferOf(['› asked before', '', '  working'], 2), '›'), '  working');
+});
+
+test('an indented input line under a row of other text is the input itself', () => {
+  assert.equal(inputRowStart(bufferOf(['─── status', '  › fix it'], 1), '›'), '  › fix it');
+});
+
+test('a prompt of many rows is followed back to its first, however long', () => {
+  const rows = ['', '› start', ...Array.from({ length: 60 }, () => 'more of the long prompt')];
+  assert.equal(inputRowStart(bufferOf(rows, rows.length - 1, rows.map((_, i) => i).slice(2)), '›'), '› start');
 });

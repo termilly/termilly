@@ -43,3 +43,8 @@ test('typed into an agent, guides go on the prompt\'s last line, their own lines
   assert.equal(typedWithGuides('Fix it.', ['Commit.\nDon\'t push.', '', 'You work in /r.']), 'Fix it. Commit. Don\'t push. You work in /r.');
   assert.equal(typedWithGuides('Fix it.', ['']), 'Fix it.');
 });
+
+test('a guide holds no keys for the agent: control characters become spaces, its lines stay lines', () => {
+  const kind = GUIDE.worker;
+  assert.equal(guideText({ kind, repo: 'One\r\nTwo\rthree\x1b[A\tfour\x03.' }), 'One\nTwo three [A four .');
+});

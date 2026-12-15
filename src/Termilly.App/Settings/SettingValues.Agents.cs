@@ -71,6 +71,13 @@ internal static partial class SettingValues
         public static readonly IReadOnlyList<string> All = [Every, Worktree, Worker, Reviewer];
     }
 
+    /// <summary>A guide's text, wherever it's kept.</summary>
+    public static class GuideText
+    {
+        /// <summary>The longest guide kept: a few paragraphs, not a manual (each is sent with an agent's first prompt).</summary>
+        public const int MaxLength = 8000;
+    }
+
     /// <summary>Where a new agent works: in the folder its terminal opened in, or in a git worktree of its own, made at its first prompt (js/worksin.js).</summary>
     public static class AgentWorkIn
     {

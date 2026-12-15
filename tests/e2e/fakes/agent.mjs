@@ -45,7 +45,9 @@ let typed = '';
 let inputRows = 1;
 function redrawInput() {
   const width = process.stdout.columns || 80;
-  process.stdout.write(`\r${inputRows > 1 ? `\x1b[${inputRows - 1}A` : ''}\x1b[J${mark}${typed}`);
+  // Only its own rows are cleared: a footer under it stays, as the real agents draw one.
+  const up = inputRows > 1 ? `\x1b[${inputRows - 1}A` : '';
+  process.stdout.write(`\r${up}${'\x1b[2K\x1b[1B'.repeat(inputRows - 1)}\x1b[2K${up}${mark}${typed}`);
   inputRows = Math.max(1, Math.ceil((mark.length + typed.length) / width));
 }
 process.stdin.on('keypress', (text, key) => {

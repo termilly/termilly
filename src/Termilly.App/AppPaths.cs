@@ -9,7 +9,7 @@ internal readonly record struct ChosenFolder(string Folder, bool Missing);
 internal static class AppPaths
 {
     /// <summary>What a file being written is called until it's swapped in.</summary>
-    private const string TempExtension = ".tmp";
+    public const string TempExtension = ".tmp";
     /// <summary>What a file's previous save is called, where it keeps one (<see cref="PreviousOf"/>).</summary>
     private const string PreviousExtension = ".previous";
     private const string LogsFolderName = "logs";

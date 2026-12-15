@@ -9,7 +9,9 @@ import { state, wsById, GROUPS } from '../store.js';
 import { escapeHtml, ICONS } from '../ui.js';
 import { targetOf } from '../dom.js';
 import { updateSettings } from '../preferences.js';
-import { readGuides, repoGuide, keepRepoGuide, saveRepoGuide } from '../guides.js';
+import { readGuides, repoGuide, saveRepoGuideSoon, saveRepoGuide } from '../guides.js';
+import { showToast, TOAST } from '../toasts.js';
+import { SETTING_VALUES } from '../constants.js';
 import { GUIDE, GUIDE_NAMES, GUIDE_STATE, DEFAULTS, EARLIER, guideState, editOf, worktreeLine } from '../guiderules.js';
 import { WORKER_BRIEF } from '../workerrules.js';
 import { REVIEW_RULES } from '../worktreereviewrules.js';
@@ -28,8 +30,6 @@ const LOCKED = {
 const LOCKED_NOTE = 'It’s what Termilly’s tools run on, so it can’t be changed.';
 /** How many lines the text shows at least. */
 const MIN_LINES = 3;
-/** A repository's guide is written this long after the last key, not on each one. */
-const SAVE_DELAY_MS = 500;
 /** The open guide's text and what's under its row. */
 const EDITOR = '.gd-editor';
 const ATTR = Object.freeze({ notice: 'data-guide-notice', row: 'data-guide', scope: 'data-guide-scope', text: 'data-guide-text', reset: 'data-guide-reset', keep: 'data-guide-keep', contract: 'data-guide-contract', teams: 'data-show-section' });
@@ -37,8 +37,6 @@ const ATTR = Object.freeze({ notice: 'data-guide-notice', row: 'data-guide', sco
 /** The guide that's open, which of its texts, whether Termilly's part is unfolded; and the workspace's repository. */
 const open = { kind: '', scope: /** @type {string} */ (SCOPE.computer), contract: false };
 const repo = { root: /** @type {string | null} */ (null) };
-/** @type {ReturnType<typeof setTimeout> | undefined} */
-let pendingSave;
 
 const edits = () => state.settings.agents.guides ?? {};
 const stateOf = (/** @type {string} */ kind) => guideState({ kind, edit: edits()[kind] ?? null, repo: repoGuide(repo.root, kind) });
@@ -83,12 +81,12 @@ function editorHtml(kind) {
   const scopes = Object.values(SCOPE).map(s => `<button type="button" ${ATTR.scope}="${s}" class="${s === open.scope ? 'on' : ''}"${s === SCOPE.repo && !repo.root ? ' disabled' : ''}>${SCOPE_LABEL[s]}</button>`).join('');
   const text = textOf(kind);
   const placeholder = inRepo ? (edits()[kind]?.text ?? DEFAULTS[kind].text) || 'Nothing here: this computer’s is used.' : 'Nothing for this one.';
-  const hint = inRepo ? '<p class="tm-hint">Used in this repository in place of this computer’s, and goes to git with it.</p>'
+  const hint = inRepo ? '<p class="tm-hint">Used in this repository in place of this computer’s.</p>'
     : repo.root ? '' : '<p class="tm-hint">This repository: the workspace’s folder isn’t in a git repository.</p>';
   return `<div class="tm-editor gd-editor"><div class="tm-ed-head"><span class="seg gd-scope">${scopes}</span>
     ${inRepo ? `<span class="gd-path">.termilly/guides/${escapeHtml(kind)}.md</span>` : ''}${resetHtml(kind)}</div>
     ${!inRepo && stateOf(kind) === GUIDE_STATE.changed ? noticeHtml(kind) : ''}
-    <textarea class="field tm-text" ${ATTR.text}="${escapeHtml(kind)}" aria-label="${escapeHtml(GUIDE_NAMES[kind].name)}" rows="${Math.max(MIN_LINES, text.split('\n').length + 1)}" spellcheck="false" placeholder="${escapeHtml(placeholder)}">
+    <textarea class="field tm-text" ${ATTR.text}="${escapeHtml(kind)}" aria-label="${escapeHtml(GUIDE_NAMES[kind].name)}" rows="${Math.max(MIN_LINES, text.split('\n').length + 1)}" maxlength="${SETTING_VALUES.guideText.maxLength}" spellcheck="false" placeholder="${escapeHtml(placeholder)}">
 ${escapeHtml(text)}</textarea>${hint}${lockedHtml(kind)}</div>`;
 }
 
@@ -122,14 +120,15 @@ function saveComputer(kind, text) {
   updateSettings(GROUPS.agents, { guides: edit ? { ...rest, [kind]: edit } : rest });
 }
 
+/** The repository's file couldn't be written: the text stays as typed, and the user is told. @param {string} why */
+const notSaved = why => void showToast({ text: `The guide couldn’t be saved: ${why}`, state: TOAST.failed });
+
 /** Writes the repository's file a moment after the last key. @param {string} kind @param {string} text */
 function saveRepoSoon(kind, text) {
   const root = repo.root;
   if (!root) return;
   // Known at once, so the chip says so; written to the file once the typing stops.
-  keepRepoGuide(root, kind, text);
-  clearTimeout(pendingSave);
-  pendingSave = setTimeout(() => void saveRepoGuide(root, kind, text), SAVE_DELAY_MS);
+  saveRepoGuideSoon(root, kind, text, notSaved);
 }
 
 /**
@@ -163,7 +162,7 @@ export function guidesInput(e) {
  * @param {string} kind
  */
 function reset(kind) {
-  if (open.scope === SCOPE.repo && repo.root) void saveRepoGuide(repo.root, kind, '');
+  if (open.scope === SCOPE.repo && repo.root) void saveRepoGuide(repo.root, kind, '').then(error => error && notSaved(error));
   else saveComputer(kind, DEFAULTS[kind].text);
   redrawIfShowing(SECTION.agents);
 }

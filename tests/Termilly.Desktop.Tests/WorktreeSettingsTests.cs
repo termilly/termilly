@@ -82,7 +82,7 @@ public class WorktreeSettingsTests
             {
                 [SettingValues.GuideKind.Worktree] = new("Commit when you finish.", 1),
                 ["unknown"] = new("x", 1),
-                [SettingValues.GuideKind.Worker] = new(new string('a', GuideEdit.MaxText + 1), 1),
+                [SettingValues.GuideKind.Worker] = new(new string('a', SettingValues.GuideText.MaxLength + 1), 1),
                 [SettingValues.GuideKind.Reviewer] = null!,
             },
         }.Normalize();

@@ -10,6 +10,15 @@ import { GUIDE, guideText, worktreeLine } from './guiderules.js';
 
 /** A repository's guides, by its folder. @type {Map<string, Record<string, string>>} */
 const byRoot = new Map();
+/** How long after the last key a repository's guide is written. */
+const SAVE_DELAY_MS = 500;
+/**
+ * Repository guides typed but not written yet, by folder and kind: they count over what's read meanwhile (an agent
+ * starting gets what the user sees), and each has its own wait, so typing in one doesn't hold another back.
+ * @type {Map<string, { root: string, kind: string, text: string, timer?: ReturnType<typeof setTimeout> }>}
+ */
+const unsaved = new Map();
+const unsavedKey = (/** @type {string} */ root, /** @type {string} */ kind) => `${root}\n${kind}`;
 /** The repository a folder is in (null: none), as last read. @type {Map<string, string | null>} */
 const rootOf = new Map();
 
@@ -22,7 +31,10 @@ export async function readGuides(folder) {
   if (!folder) return null;
   const found = await request(PAGE.repoguidesGet, { folder });
   rootOf.set(folder, found.root);
-  if (found.root) byRoot.set(found.root, found.guides);
+  if (found.root) {
+    const typed = [...unsaved.values()].filter(u => u.root === found.root).map(u => [u.kind, u.text]);
+    byRoot.set(found.root, { ...found.guides, ...Object.fromEntries(typed) });
+  }
   return found.root;
 }
 
@@ -70,13 +82,23 @@ export async function agentGuides(kinds, folder, wt) {
  */
 export const firstGuides = tab => agentGuides([GUIDE.every], tab.worktree?.path ?? tab.cwd ?? tab.startCwd ?? null, tab.worktree);
 
+/** @param {string} root @param {string} kind @param {string} text */
+const keepRepoGuide = (root, kind, text) => void byRoot.set(root, { ...byRoot.get(root), [kind]: text });
+
 /**
- * A repository's guide as it's being typed, before its file is written.
+ * A repository's guide as it's being typed: in use at once, its file written a moment after the last key.
  * @param {string} root
  * @param {string} kind
  * @param {string} text
+ * @param {(error: string) => void} failed told when the file couldn't be written
  */
-export const keepRepoGuide = (root, kind, text) => void byRoot.set(root, { ...byRoot.get(root), [kind]: text });
+export function saveRepoGuideSoon(root, kind, text, failed) {
+  keepRepoGuide(root, kind, text);
+  const key = unsavedKey(root, kind);
+  clearTimeout(unsaved.get(key)?.timer);
+  const timer = setTimeout(() => void saveRepoGuide(root, kind, text).then(error => error && failed(error)), SAVE_DELAY_MS);
+  unsaved.set(key, { root, kind, text, timer });
+}
 
 /**
  * Writes one of a repository's guides (no text: its file goes); the error's message when it couldn't be written.
@@ -86,7 +108,13 @@ export const keepRepoGuide = (root, kind, text) => void byRoot.set(root, { ...by
  * @returns {Promise<string | null>}
  */
 export async function saveRepoGuide(root, kind, text) {
+  // Written now: a wait for an earlier text of it (Reset while typing) would write that one back.
+  const key = unsavedKey(root, kind);
+  clearTimeout(unsaved.get(key)?.timer);
+  const entry = { root, kind, text };
+  unsaved.set(key, entry);
   keepRepoGuide(root, kind, text);
   const saved = await request(PAGE.repoguidesSave, { root, kind, text });
+  if (unsaved.get(key) === entry) unsaved.delete(key);
   return saved.error;
 }

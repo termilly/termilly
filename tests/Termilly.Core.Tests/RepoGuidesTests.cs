@@ -87,4 +87,52 @@ public sealed class RepoGuidesTests : IDisposable
             Directory.Delete(worktree, recursive: true);
         }
     }
+
+    [Fact]
+    public void A_guide_is_not_written_through_a_link_out_of_the_repository()
+    {
+        var elsewhere = _repo + ".elsewhere";
+        Directory.CreateDirectory(elsewhere);
+        var link = Path.Combine(_repo, ".termilly");
+        MakeFolderLink(link, elsewhere);
+        try
+        {
+            Assert.Throws<IOException>(() => RepoGuides.Write(_repo, SettingValues.GuideKind.Worker, "Only the job."));
+            Assert.Empty(Directory.EnumerateFileSystemEntries(elsewhere));
+        }
+        finally
+        {
+            Directory.Delete(link);
+            Directory.Delete(elsewhere, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void A_guide_longer_than_settings_keep_is_not_written()
+    {
+        Assert.Throws<ArgumentException>(() => RepoGuides.Write(_repo, SettingValues.GuideKind.Worker, new string('x', SettingValues.GuideText.MaxLength + 1)));
+        Assert.False(File.Exists(RepoGuides.PathOf(_repo, SettingValues.GuideKind.Worker)));
+    }
+
+    [Fact]
+    public void A_git_file_that_cannot_be_followed_gives_no_guides_instead_of_failing()
+    {
+        Directory.Delete(Path.Combine(_repo, ".git"));
+        File.WriteAllText(Path.Combine(_repo, ".git"), "gitdir: bad\0path");
+        var found = RepoGuides.Read("r1", _repo);
+        Assert.Empty(found.Guides);
+    }
+
+    /// <summary>A folder link: a junction on Windows, which needs no privilege there (a symbolic link does).</summary>
+    private static void MakeFolderLink(string link, string target)
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            Directory.CreateSymbolicLink(link, target);
+            return;
+        }
+        using var mklink = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("cmd.exe", ["/c", "mklink", "/J", link, target]) { CreateNoWindow = true, UseShellExecute = false, RedirectStandardOutput = true })!;
+        mklink.WaitForExit();
+        Assert.Equal(0, mklink.ExitCode);
+    }
 }
