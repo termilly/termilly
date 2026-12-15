@@ -27,7 +27,7 @@ const COMMAND = 'dotnet test --collect:"XPlat Code Coverage" --filter Category!=
 
 /** @param {object} fields */
 const rowOf = fields => taskRowsHtml({
-  id: 't1', tasksOpen: true, shellTasks: [{ id: 'k1', state: TASK_STATE.running, startedAt: Date.now(), ...fields }],
+  id: 't1', shellTasks: [{ id: 'k1', state: TASK_STATE.running, startedAt: Date.now(), ...fields }],
 });
 const attr = (html, name) => html.match(new RegExp(`${name}="([^"]*)"`))?.[1];
 
@@ -54,7 +54,6 @@ test("a terminal's subagents and background tasks have no line beside them in th
   const rules = css.match(/^[.]sub-rows.*$/gm) ?? [];
   assert.equal(rules.length, 1, 'both lists share one rule');
   assert.doesNotMatch(rules[0], /border/);
-  assert.match(taskRowsHtml({ id: 't1', tasksOpen: true, shellTasks: [{ id: 'k1', state: TASK_STATE.running, startedAt: Date.now() }] }), /class="sub-rows"/);
 });
 
 const { titleOf, taskMetaHtml, TITLE_MAX } = await import(`${js}taskrows.js`);
@@ -101,42 +100,4 @@ test('the whole command shows in the window: wrapped, not cut to one line', asyn
   const rule = css.match(/\.task-command \{([^}]*)\}/)?.[1] ?? '';
   assert.match(rule, /white-space: pre-wrap;/);
   assert.doesNotMatch(css.match(/\.task-meta \{([^}]*)\}/)?.[1] ?? 'white-space: nowrap', /nowrap|ellipsis/);
-});
-
-const { tasksMarkHtml, onTasksMarkClick } = await import(`${js}taskrows.js`);
-/** A terminal with tasks in these states. @param {string[]} states */
-const tabWith = (...states) => ({ id: 't1', shellTasks: states.map((s, i) => ({ id: `k${i}`, state: s, startedAt: 1, command: 'npm test' })) });
-/** A click on a terminal's mark, as the list gets it. @param {string | null} id */
-const clickOn = id => ({ target: { closest: () => (id ? { getAttribute: () => id } : null) } });
-
-test("a terminal's tasks are folded behind a mark on its row: a click on it lists them, another folds them again", () => {
-  const tab = tabWith(TASK_STATE.running, TASK_STATE.done);
-  state.tabs.set(tab.id, tab);
-  let drawn = 0;
-  const draw = () => { drawn++; };
-  assert.equal(taskRowsHtml(tab), '');
-  assert.equal(attr(tasksMarkHtml(tab), 'aria-expanded'), 'false');
-  assert.equal(onTasksMarkClick(clickOn(null), draw), false);
-  assert.equal(onTasksMarkClick(clickOn('t1'), draw), true);
-  assert.equal(taskRowsHtml(tab).match(/task-row/g)?.length, 2);
-  assert.equal(attr(tasksMarkHtml(tab), 'aria-expanded'), 'true');
-  onTasksMarkClick(clickOn('t1'), draw);
-  assert.equal(taskRowsHtml(tab), '');
-  assert.equal(drawn, 2);
-  state.tabs.delete(tab.id);
-});
-
-test('the mark says what runs, and that one failed; there is none without tasks or with the list turned off', () => {
-  const mark = (...states) => tasksMarkHtml(tabWith(...states));
-  assert.equal(attr(mark(TASK_STATE.running, TASK_STATE.running, TASK_STATE.done), 'title'), '2 background tasks running');
-  assert.equal(attr(mark(TASK_STATE.running), 'title'), '1 background task running');
-  assert.equal(attr(mark(TASK_STATE.done), 'title'), '1 background task ended');
-  assert.equal(attr(mark(TASK_STATE.done, TASK_STATE.failed), 'title'), '2 background tasks ended, 1 failed');
-  assert.match(mark(TASK_STATE.running), /class="tasks-mark running"/);
-  assert.match(mark(TASK_STATE.running, TASK_STATE.failed), /class="tasks-mark failed"/);
-  assert.match(mark(TASK_STATE.done), /class="tasks-mark"/);
-  assert.equal(mark(), '');
-  state.settings.agents.tasksInSidebar = false;
-  assert.equal(mark(TASK_STATE.running), '');
-  delete state.settings.agents.tasksInSidebar;
 });

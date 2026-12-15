@@ -83,7 +83,7 @@ test('only the latest finished ones are kept', () => {
 });
 
 test("a row carries its key, and marks while the viewer shows it or it's in a window", () => {
-  const tab = { ...tabWith([task('a', TASK_STATE.running, Date.now())]), tasksOpen: true, taskShown: new Set([taskKey('a')]), taskWindows: new Set([taskKey('a')]) };
+  const tab = { ...tabWith([task('a', TASK_STATE.running, Date.now())]), taskShown: new Set([taskKey('a')]), taskWindows: new Set([taskKey('a')]) };
   const html = taskRowsHtml(tab);
   assert.match(html, /data-task-key="task:a"/);
   assert.match(html, /class="sub-row task-row running shown in-window"/);

@@ -22,11 +22,10 @@ import { openTodo, isMarked, markedList, tabHover, workspaceList } from './todo.
 import { openCount, hoverLines } from './todolist.js';
 import { environmentOf } from './environments.js';
 import { showsLine, isAgentWorking, stopAgent, stopTitle, stopAllAgents } from './agentline.js';
-import { subagentRowsHtml, runningSubagents } from './subagents.js';
-import { taskRowsHtml, tasksMarkHtml, onTasksMarkClick, TASKS_MARK_ATTR } from './taskrows.js';
+import { backgroundMarkHtml, backgroundRowsHtml, onBackgroundMarkClick, BACKGROUND_MARK_ATTR } from './backgroundmark.js';
 import { costOf, costText, costTitle, workspaceCost, dollars, costMode } from './cost.js';
 import { tabProjectHtml, openPort, repoOf } from './gitstatus.js';
-import { worktreeMarkHtml, branchLineHtml } from './worktreeplace.js';
+import { worktreeMarkHtml } from './worktreeplace.js';
 import { workspaceWorktreeMarkHtml, worktreeMenuItems } from './workspaceworktrees.js';
 import { asideMenuItems } from './worktreeaside.js';
 import { openNewWorkspace } from './newworkspace.js';
@@ -153,9 +152,7 @@ function tabRowHtml(tab, ws, child = false) {
   const env = environmentOf(tab);
   // Only what the row doesn't show: its name is there already (cut short, fullNamesInRows has it whole).
   const tip = [tab.setAside && HIDDEN_TITLE, env?.label].filter(Boolean).join(' · ');
-  // A terminal in a worktree names its branch on the line, unless its agent is at something (js/worktreeplace.js).
-  const branch = branchLineHtml(tab);
-  // A worker that reported, is in review or stopped says so in place of both (js/workerrows.js).
+  // A worker that reported, is in review or stopped says so in place of what its agent does (js/workerrows.js).
   const ownLine = child ? workerLineHtml(tab) : '';
   const activity = activityHtml(listActivityOf(tab), MINI_ACTIVITY);
   // The lock stands where the activity mark does while the row shows none (js/allowmark.js).
@@ -165,9 +162,9 @@ function tabRowHtml(tab, ws, child = false) {
   return `<button class="tab-row${focused ? ' focused' : ''}${isUnread(tab) ? ' unread' : ''}${env ? ' env' : ''}${tab.setAside ? ' hidden-tab' : ''}${child ? ' worker-row' : ''}" data-tab="${escapeHtml(tab.id)}"${tip ? ` title="${escapeHtml(tip)}"` : ''}${env ? ` style="--env:${cssColor(env.color)}"` : ''}>
     ${tabBadgeHtml(tab)}<span class="name">${escapeHtml(shownName(tab))}</span>${lock.afterName}${markedList(tab) ? markHtml('data-note-tab', tab.id, tabHover(tab), tab.tasks) : ''}
     <span class="chips">${tabProjectHtml(tab)}${tab.tags.map(t => tagChipHtml(t, { mini: true })).join('')}${tab.tags.length > 1
-      ? `<span class="tag mini more-tags" data-more-tags title="Show all tags">+${tab.tags.length - 1}</span>` : ''}${costText(costOf(tab)) ? `<span class="cost-chip" title="${escapeHtml(costTitle(costOf(tab), tab))}">${escapeHtml(costText(costOf(tab)))}</span>` : ''}${runningSubagents(tab) ? `<span class="sub-badge" title="Subagents running">${runningSubagents(tab)} agent${runningSubagents(tab) === 1 ? '' : 's'}</span>` : ''}${tab.attention ? '<span class="attn"></span>' : ''}${tasksMarkHtml(tab)}${worktreeMarkHtml(tab)}${activity}${stop}${lock.atEnd}</span>
+      ? `<span class="tag mini more-tags" data-more-tags title="Show all tags">+${tab.tags.length - 1}</span>` : ''}${costText(costOf(tab)) ? `<span class="cost-chip" title="${escapeHtml(costTitle(costOf(tab), tab))}">${escapeHtml(costText(costOf(tab)))}</span>` : ''}${tab.attention ? '<span class="attn"></span>' : ''}${backgroundMarkHtml(tab)}${worktreeMarkHtml(tab)}${activity}${stop}${lock.atEnd}</span>
     ${tab.setAside ? `<span class="tab-eye">${ICONS.setAside}</span>` : ''}
-  </button>${ownLine || branch || !showsLine(tab) ? ownLine || branch : `<div class="agent-line ${escapeHtml(/** @type {AgentInfo} */ (tab.agent).state)}" data-tab="${escapeHtml(tab.id)}" title="${escapeHtml(/** @type {AgentInfo} */ (tab.agent).line)}">${escapeHtml(/** @type {AgentInfo} */ (tab.agent).line)}</div>`}${subagentRowsHtml(tab)}${taskRowsHtml(tab)}`;
+  </button>${ownLine || !showsLine(tab) ? ownLine : `<div class="agent-line ${escapeHtml(/** @type {AgentInfo} */ (tab.agent).state)}" data-tab="${escapeHtml(tab.id)}" title="${escapeHtml(/** @type {AgentInfo} */ (tab.agent).line)}">${escapeHtml(/** @type {AgentInfo} */ (tab.agent).line)}</div>`}${backgroundRowsHtml(tab)}`;
 }
 
 /**
@@ -531,12 +528,12 @@ list.addEventListener('click', e => {
   }
   const newIn = /** @type {HTMLElement | null} */ (targetOf(e).closest('[data-new-in]'));
   if (newIn) return openNewMenu(newIn, newIn.dataset.newIn);
-  if (onTasksMarkClick(e, render) || onWorkerFoldClick(e, render) || onGroupClick(e) || onRunClick(e) || onNoteClick(e) || onMoreTagsClick(e) || onTabClick(e)) return;
+  if (onBackgroundMarkClick(e, render) || onWorkerFoldClick(e, render) || onGroupClick(e) || onRunClick(e) || onNoteClick(e) || onMoreTagsClick(e) || onTabClick(e)) return;
   const row = /** @type {HTMLElement | null} */ (targetOf(e).closest(WS_ROW));
   if (row && !targetOf(e).closest('input')) switchWorkspace(/** @type {string} */ (row.dataset.ws));
 });
 /** What a terminal's row has with a click of its own: a double-click there isn't the row's. */
-const ROW_CONTROLS = `[data-port], [data-stop], [data-note-tab], [data-more-tags], [${TASKS_MARK_ATTR}]`;
+const ROW_CONTROLS = `[data-port], [data-stop], [data-note-tab], [data-more-tags], [${BACKGROUND_MARK_ATTR}]`;
 
 /**
  * A double-click on a terminal's row renames it there. Not one in a window of its own: the clicks go to that window,
@@ -598,7 +595,7 @@ flyout.addEventListener('mouseleave', e => {
   if (!sidebar.contains(/** @type {Node | null} */ (e.relatedTarget))) hideFlyout();
 });
 flyout.addEventListener('click', e => {
-  if (onMoreTagsClick(e) || onTasksMarkClick(e, render) || onWorkerFoldClick(e, render)) return;
+  if (onMoreTagsClick(e) || onBackgroundMarkClick(e, render) || onWorkerFoldClick(e, render)) return;
   if (onNoteClick(e) || onTabClick(e)) hideFlyout();
 });
 

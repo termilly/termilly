@@ -1,12 +1,12 @@
 // @ts-check
-// A terminal's background tasks (backgroundtasks.js) in the sidebar: a mark at its row's end, before its worktree's, that
-// a click unfolds into a row for each under the terminal, as subagents have; and the parts the chip's list shares with them: a task's name, mark, time and Stop. A row, the task viewer and a task window name
-// a task by its short title; the row's hover shows its whole name in bold above the command it runs, and the viewer
-// says the same above the task's output (taskMetaHtml).
+// A terminal's background tasks (backgroundtasks.js) as rows in the sidebar, under its subagents' (backgroundmark.js);
+// and the parts the chip's list shares with them: a task's name, mark, time and Stop. A row, the task viewer and a
+// task window name a task by its short title; the row's hover shows its whole name in bold above the command it runs,
+// and the viewer says the same above the task's output (taskMetaHtml).
 
 import { state } from './store.js';
-import { escapeHtml, ICONS } from './ui.js';
-import { TIP_HEAD_ATTR, targetOf } from './dom.js';
+import { escapeHtml } from './ui.js';
+import { TIP_HEAD_ATTR } from './dom.js';
 import { clock } from './subagents.js';
 import { TASK_STATE } from './constants.js';
 import { taskKey, rowParts } from './taskkeys.js';
@@ -16,10 +16,13 @@ export const ICON = { [TASK_STATE.running]: '<span class="sub-spin"></span>', [T
 /** The Stop on a running task's row, and the terminal it belongs to (a delegated click, backgroundtasks.js). */
 export const STOP_ATTR = 'data-task-stop';
 export const STOP_TAB_ATTR = 'data-task-tab';
-/** The mark that lists a terminal's tasks, and whose they are. */
-export const TASKS_MARK_ATTR = 'data-tasks-mark';
 
-const sidebarShown = () => state.settings.agents.tasksInSidebar !== false;
+/**
+ * The tasks the sidebar lists for a terminal: none with that turned off in Settings.
+ * @param {Tab} tab
+ * @returns {TaskView[]}
+ */
+export const tasksListed = tab => (state.settings.agents.tasksInSidebar === false ? [] : tab.shellTasks ?? []);
 
 /**
  * A task's name: why the agent started it, else what it runs.
@@ -95,44 +98,11 @@ export const stopHtml = (tab, task) => {
  */
 export const timeHtml = task => `<span class="sub-time" data-since="${task.state === TASK_STATE.running ? task.startedAt : ''}">${ranFor(task)}</span>`;
 
-/** @param {TaskView[]} tasks */
-const countText = tasks => `${tasks.length} background task${tasks.length === 1 ? '' : 's'}`;
-
 /**
- * The mark on a terminal's row while it has background tasks: accented while any runs, red once one failed.
- * @param {Tab} tab
- */
-export function tasksMarkHtml(tab) {
-  const tasks = tab.shellTasks ?? [];
-  if (!tasks.length || !sidebarShown()) return '';
-  const failed = tasks.filter(t => t.state === TASK_STATE.failed).length;
-  const running = tasks.filter(t => t.state === TASK_STATE.running);
-  const says = `${running.length ? `${countText(running)} running` : `${countText(tasks)} ended`}${failed ? `, ${failed} failed` : ''}`;
-  const look = failed ? ' failed' : running.length ? ' running' : '';
-  return `<span class="tasks-mark${look}" ${TASKS_MARK_ATTR}="${escapeHtml(tab.id)}" role="button" aria-expanded="${!!tab.tasksOpen}" title="${says}">${ICONS.backgroundTasks}</span>`;
-}
-
-/**
- * A click on a terminal's mark lists its tasks, or folds them away; true when it was one.
- * @param {MouseEvent} e
- * @param {() => void} render draws the list again
- */
-export function onTasksMarkClick(e, render) {
-  const mark = /** @type {HTMLElement | null} */ (targetOf(e).closest(`[${TASKS_MARK_ATTR}]`));
-  const tab = mark ? state.tabs.get(mark.getAttribute(TASKS_MARK_ATTR) ?? '') : undefined;
-  if (!tab) return false;
-  tab.tasksOpen = !tab.tasksOpen || undefined;
-  render();
-  return true;
-}
-
-/**
- * The rows under a terminal in the sidebar, as subagents have, once its mark was clicked.
+ * A terminal's tasks in the sidebar, a row each, as subagents have.
  * @param {Tab} tab
  */
 export function taskRowsHtml(tab) {
-  const tasks = tab.shellTasks ?? [];
-  if (!tasks.length || !tab.tasksOpen || !sidebarShown()) return '';
   /** @param {TaskView} task */
   const row = task => {
     const { attr, classes } = rowParts(tab, taskKey(task.id));
@@ -141,5 +111,5 @@ export function taskRowsHtml(tab) {
       <span class="sub-icon">${ICON[task.state] ?? ''}</span><span class="sub-name"><b>${escapeHtml(titleOf(task))}</b></span>
       ${timeHtml(task)}${stopHtml(tab, task)}</div>`;
   };
-  return `<div class="sub-rows">${tasks.map(row).join('')}</div>`;
+  return tasksListed(tab).map(row).join('');
 }
