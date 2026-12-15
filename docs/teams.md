@@ -117,7 +117,7 @@ workspace; a run gives it a goal and a git repository, in the workspace it's sta
   in the sidebar, `teamstart.js` is the start page, `settings/teams.js` the teams in Settings
   (`teamform.js`, drawn by `teamformview.js`, with `teamswitch.js`, `teaminstructions.js`, `teamspecialist.js` and `teamrolefiles.js`).
 - Tests: `tests/Termilly.Desktop.Tests/Team*.cs`, `TodoListsTests.cs`, `tests/e2e/teams.e2e.mjs` and
-  `tests/e2e/team-pages.e2e.mjs`, `tests/e2e/team-roles.e2e.mjs`, `tests/e2e/allow-everything-team.e2e.mjs`, whose fake members (`tests/e2e/fakes/teammember.mjs`) play their roles through the real pipe.
+  `tests/e2e/team-pages.e2e.mjs`, `tests/e2e/team-roles.e2e.mjs`, `tests/e2e/team-shared-files.e2e.mjs`, `tests/e2e/allow-everything-team.e2e.mjs`, whose fake members (`tests/e2e/fakes/teammember.mjs`) play their roles through the real pipe.
 
 ## Not yet
 

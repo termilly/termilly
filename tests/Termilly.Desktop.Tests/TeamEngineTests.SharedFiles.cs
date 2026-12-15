@@ -33,9 +33,11 @@ public sealed partial class TeamEngineTests
     [Fact]
     public void Two_tasks_side_by_side_on_one_file_are_found_however_its_path_is_written()
     {
-        var run = PlannedWith(Changes("Writer", [], "js/writer.js"), Changes("One page", [1], Menu, "js/one.js"), Changes("All pages", [1], @".\JS\menu.js"));
+        var run = PlannedWith(Changes("Writer", [], "js/writer.js"), Changes("One page", [1], Menu, "js/one.js"), Changes("All pages", [1], @".\js\menu.js"));
 
         Assert.Equal(["2,3: js/menu.js"], Found(run));
+        Assert.Equal(["js/menu.js", @".\js\menu.js"], run.PlanShared[0].Written);
+        Assert.Equal([@".\js\menu.js"], run.Tasks[2].Files); // the plan keeps its own words
         Assert.Null(run.PlanShared[0].Choice);
         Assert.False(run.PlanShared[0].Settled);
     }
@@ -54,6 +56,27 @@ public sealed partial class TeamEngineTests
         var run = PlannedIn(StartWith(buildersAtOnce: 1), Changes("One page", [], Menu), Changes("All pages", [], Menu));
 
         Assert.Empty(run.PlanShared);
+    }
+
+    [Fact]
+    public void Names_that_differ_in_case_are_one_file_only_where_the_system_says_so()
+    {
+        var run = PlannedWith(Changes("One page", [], Menu), Changes("All pages", [], "js/Menu.js"));
+
+        Assert.Equal(OperatingSystem.IsWindows() ? 1 : 0, run.PlanShared.Count);
+    }
+
+    [Theory]
+    [InlineData(1, 0)]
+    [InlineData(2, 1)]
+    public void A_design_a_Builder_makes_counts_as_the_Builders(int buildersAtOnce, int found)
+    {
+        var full = BuiltInTeams.All.Single(t => t.Id == BuiltInTeams.FullId);
+        _teams.Mine.Add(full with { Id = "plain", BuiltIn = false, BuildersAtOnce = buildersAtOnce, Members = [.. full.Members.Where(m => m.Role != TeamRoles.Designer)] });
+
+        var run = PlannedIn(Start("plain"), Changes("Look", [], Menu) with { Design = true }, Changes("Menu", [], Menu));
+
+        Assert.Equal(found, run.PlanShared.Count);
     }
 
     [Fact]

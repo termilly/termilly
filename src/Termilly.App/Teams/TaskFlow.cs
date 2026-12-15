@@ -260,6 +260,10 @@ internal static class TaskFlow
 /// </summary>
 internal static class TeamScheduler
 {
+    /// <summary>The role that does a task no specialist has: a design goes to a Builder in a team without a Designer.</summary>
+    public static string DoerRole(TeamRun run, RunTask task) =>
+        task.Role == TeamRoles.Designer && run.Members.Any(m => m.Role == TeamRoles.Designer) ? TeamRoles.Designer : TeamRoles.Builder;
+
     /// <summary>How many tasks of a role can be under way at once.</summary>
     public static int Slots(TeamRun run, string role) => role == TeamRoles.Builder ? Math.Max(1, run.Team.BuildersAtOnce) : 1;
 

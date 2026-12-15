@@ -28,7 +28,7 @@ import { runHolding, runHoldingTask } from './todolock.js';
  * @typedef {{ plan: boolean, land: boolean, goal: boolean }} TeamAsks
  * @typedef {{ id: string, name: string, members: TeamMemberSpec[], asks: TeamAsks, buildersAtOnce: number, costLimit: number,
  *   sleepAfterMinutes: number, builtIn?: boolean, houseRules?: string }} TeamDefinition
- * @typedef {{ tasks: number[], files: string[], choice: string | null, settled: boolean }} SharedFiles
+ * @typedef {{ tasks: number[], files: string[], written: string[], choice: string | null, settled: boolean }} SharedFiles
  * @typedef {{ question: string, choices: string[], recommended: string, answer: string | null }} PlanQuestion
  * @typedef {{ number: number, title: string, details: string, doneWhen?: string, files?: string[], role: string, after: number[], state: string, member: string | null,
  *   folder: string | null, branch: string | null, commit: string | null, summary: string | null, findings: string | null,

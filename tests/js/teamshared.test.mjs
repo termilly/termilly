@@ -11,15 +11,15 @@ const { planViewHtml, planReadHtml, planCardHtml } = await import(`${js}teamplan
 const { splitText } = await import(`${js}teamshared.js`);
 const { clickPlan } = await import(`${js}teamplanact.js`);
 
-const tasks = [2, 4].map(number => ({ number, title: `Task ${number}`, details: '', doneWhen: '', files: ['js/<menu>.js', `js/${number}.js`], role: 'builder', after: [], state: 'planned' }));
-const shared = (/** @type {any} */ over = {}) => ({ tasks: [2, 4], files: ['js/<menu>.js'], choice: null, settled: false, ...over });
+const tasks = [2, 4].map(number => ({ number, title: `Task ${number}`, details: '', doneWhen: '', files: [number === 2 ? 'js/<menu>.js' : './js/<menu>.js', `js/${number}.js`], role: 'builder', after: [], state: 'planned' }));
+const shared = (/** @type {any} */ over = {}) => ({ tasks: [2, 4], files: ['js/<menu>.js'], written: ['js/<menu>.js', './js/<menu>.js'], choice: null, settled: false, ...over });
 const planned = (/** @type {any[]} */ ...planShared) => /** @type {any} */ (run({ tasks, planShared, planQuestions: [] }));
 const plan = (/** @type {any[]} */ ...planShared) => planViewHtml(planned(...planShared), item, () => '');
 
 test('the box stands above the tasks, with its three buttons, and the file is marked in both tasks', () => {
   const html = plan(shared());
   assert.match(html, /tm-shared">[^]*#2 and #4 both change <code[^>]*>js\/&lt;menu&gt;\.js<\/code>[^]*may conflict when the second is accepted\.[^]*Make #4 wait for #2<[^]*Leave as is<[^]*Ask to split it<[^]*class="tm-ptask"/);
-  assert.equal(html.match(/<mark>js\/&lt;menu&gt;\.js<\/mark>, js\//g)?.length, 2);
+  assert.equal(html.match(/<mark>(?:\.\/)?js\/&lt;menu&gt;\.js<\/mark>, js\//g)?.length, 2);
   assert.ok(!html.includes('<menu>'));
 });
 
@@ -34,7 +34,7 @@ test('three tasks run in order; more files are counted', () => {
 
 test('once chosen it is a line with the way back; in order nothing is marked any more', () => {
   const ordered = plan(shared({ choice: 'inOrder', settled: true }));
-  assert.match(ordered, /#4 waits for #2, so it starts with #2's [^]*data-choice="">Undo</);
+  assert.match(ordered, /#4 waits for #2, so it starts with #2’s [^]*data-choice="">Undo</);
   assert.doesNotMatch(ordered, /class="tm-shared"|<mark>/);
   const left = plan(shared({ choice: 'asIs' }));
   assert.match(left, /run side by side[^]*data-choice="">Change</);
@@ -58,7 +58,7 @@ test('the notification center\'s card says Approve leaves it as is, while nothin
 });
 
 test('Ask to split it writes after what is typed, once, and sends nothing', () => {
-  const ask = "Split the work so #2 and #4 don't both change js/<menu>.js.";
+  const ask = "Split the work so #2 and #4 don’t both change js/<menu>.js.";
   assert.equal(splitText(shared(), ''), ask);
   assert.equal(splitText(shared(), ' Keep it small. '), `Keep it small. ${ask}`);
   assert.equal(splitText(shared(), ask), ask);

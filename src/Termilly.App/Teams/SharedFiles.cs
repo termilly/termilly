@@ -4,18 +4,15 @@ namespace Termilly.Desktop.Teams;
 
 /// <summary>Tasks of a plan that change the same files and that nothing keeps apart: they may conflict when the second is accepted.</summary>
 /// <param name="Tasks">Their numbers, in order.</param>
-/// <param name="Files">The files they all change.</param>
+/// <param name="Files">The files they all change, as paths from the repository's top.</param>
+/// <param name="Written">The same files as the tasks name them, to find them there.</param>
 /// <param name="Choice">What you said about them (<see cref="SharedChoices"/>); null: nothing yet, they run as planned.</param>
 /// <param name="Settled">They can't run at the same time any more, by your choice here or about others.</param>
-internal sealed record SharedFiles(IReadOnlyList<int> Tasks, IReadOnlyList<string> Files, string? Choice = null, bool Settled = false);
+internal sealed record SharedFiles(IReadOnlyList<int> Tasks, IReadOnlyList<string> Files, IReadOnlyList<string> Written, string? Choice = null, bool Settled = false);
 
 /// <summary>Which of a plan's tasks would change the same files at the same time, and putting them in order.</summary>
 internal static class PlanOverlaps
 {
-    /// <summary>A task's files as the plan named them, made plain so the same file reads the same in every task.</summary>
-    public static IReadOnlyList<string> FilesOf(IReadOnlyList<string>? files) =>
-        [.. (files ?? []).Select(FileLimit.FromTop).Where(f => f.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase)];
-
     /// <summary>The plan's shared files, one entry for each set of tasks.</summary>
     public static IReadOnlyList<SharedFiles> Find(TeamRun run)
     {
@@ -24,12 +21,13 @@ internal static class PlanOverlaps
         return
         [
             .. run.Tasks.Where(t => t.Role != TeamRoles.Reviewer)
-                .SelectMany(task => task.Files.Select(file => (file, task)))
-                .GroupBy(x => x.file, x => x.task, StringComparer.OrdinalIgnoreCase)
-                .Select(g => (File: g.Key, Tasks: Together(run, [.. g], waits)))
+                .SelectMany(task => task.Files.Select(written => (File: FileLimit.FromTop(written), Written: written, Task: task)))
+                .Where(x => x.File.Length > 0)
+                .GroupBy(x => x.File, FilePaths.Comparer)
+                .Select(g => (File: g.Key, Written: g.Select(x => x.Written), Tasks: Together(run, [.. g.Select(x => x.Task).Distinct()], waits)))
                 .Where(x => x.Tasks.Count > 0)
                 .GroupBy(x => string.Join(' ', x.Tasks), StringComparer.Ordinal)
-                .Select(g => new SharedFiles(g.First().Tasks, [.. g.Select(x => x.File)])),
+                .Select(g => new SharedFiles(g.First().Tasks, [.. g.Select(x => x.File)], [.. g.SelectMany(x => x.Written).Distinct(StringComparer.Ordinal)])),
         ];
     }
 
@@ -86,9 +84,23 @@ internal static class PlanOverlaps
 
     private static bool CanOverlap(TeamRun run, RunTask a, RunTask b, Dictionary<int, HashSet<int>> waits) =>
         !waits[a.Number].Contains(b.Number) && !waits[b.Number].Contains(a.Number)
-        // A role's free slot, and a specialist, come back only once the task is accepted.
-        && (a.Role != b.Role || TeamScheduler.Slots(run, a.Role) > 1)
-        && (a.Who is null || a.Who != b.Who);
+        && !TakeTurns(run, a, b);
+
+    /// <summary>The same one does both: a role's free slot, and a specialist, come back only once the task is accepted.</summary>
+    private static bool TakeTurns(TeamRun run, RunTask a, RunTask b)
+    {
+        if (a.Role == b.Role && TeamScheduler.Slots(run, a.Role) == 1)
+        {
+            return true;
+        }
+        if (a.Who is not null || b.Who is not null)
+        {
+            return a.Who == b.Who;
+        }
+        // A design is a Builder's in a team without a Designer.
+        var doer = TeamScheduler.DoerRole(run, a);
+        return doer == TeamScheduler.DoerRole(run, b) && TeamScheduler.Slots(run, doer) == 1;
+    }
 
     /// <summary>Every task each one waits for, also through others. A task only ever waits for earlier ones.</summary>
     private static Dictionary<int, HashSet<int>> Waits(IReadOnlyList<RunTask> tasks)

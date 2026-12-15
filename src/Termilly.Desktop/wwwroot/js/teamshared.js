@@ -6,6 +6,7 @@ import { escapeHtml, ICONS } from './ui.js';
 import { SHARED_CHOICE, TEAM_ACTION } from './constants.js';
 import { teamAction } from './teamstate.js';
 import { andList } from './teamwho.js';
+import { iconHtml } from './teamviews.js';
 
 /** @typedef {import('./teamstate.js').TeamRun} TeamRun */
 /** @typedef {import('./teamstate.js').SharedFiles} SharedFiles */
@@ -29,9 +30,6 @@ function filesHtml(s) {
 /** Nothing chosen, and the tasks can still run at the same time. @param {SharedFiles} s */
 const isOpen = s => !s.choice && !s.settled;
 
-/** @param {string} svg @param {string} [look] */
-const iconHtml = (svg, look = '') => `<span class="ic${look ? ` ${look}` : ''}">${svg}</span>`;
-
 /** The button that makes your choice about one; no choice undoes it. @param {number} index @param {string} choice @param {string} label */
 const choiceHtml = (index, choice, label) => `<button class="${choice ? '' : 'link-'}btn" data-tm="${TEAM_ACTION.sharedFiles}" data-shared="${index}" data-choice="${choice}">${label}</button>`;
 
@@ -47,7 +45,7 @@ function boxHtml(s, index, canAsk) {
 function chosenHtml(s, index) {
   const [first, second] = s.tasks;
   if (s.choice === SHARED_CHOICE.inOrder) {
-    const says = s.tasks.length === 2 ? `#${second} waits for #${first}, so it starts with #${first}'s ${filesHtml(s)}` : `${tasksOf(s)} run in order, as they all change ${filesHtml(s)}`;
+    const says = s.tasks.length === 2 ? `#${second} waits for #${first}, so it starts with #${first}’s ${filesHtml(s)}` : `${tasksOf(s)} run in order, as they all change ${filesHtml(s)}`;
     return `<div class="tm-shared-chosen">${iconHtml(ICONS.tick, 'ok')}<span>${says}</span>${choiceHtml(index, '', 'Undo')}</div>`;
   }
   return `<div class="tm-shared-chosen">${iconHtml(ICONS.info)}<span>${tasksOf(s)} ${bothOrAll(s)} change ${filesHtml(s)} and run side by side</span>${choiceHtml(index, '', 'Change')}</div>`;
@@ -69,10 +67,10 @@ export const sharedFilesHtml = (run, canAsk) => (run.planShared ?? []).map((s, i
  * @param {TeamRun} run @param {import('./teamstate.js').RunTask} t
  */
 export function taskFilesHtml(run, t) {
-  const shared = new Set((run.planShared ?? []).filter(s => !s.settled && s.tasks.includes(t.number)).flatMap(s => s.files.map(f => f.toLowerCase())));
+  const shared = new Set((run.planShared ?? []).filter(s => !s.settled && s.tasks.includes(t.number)).flatMap(s => s.written));
   const files = t.files ?? [];
-  if (!files.some(f => shared.has(f.toLowerCase()))) return escapeHtml(files.join(', '));
-  return `<span>${files.map(f => (shared.has(f.toLowerCase()) ? `<mark>${escapeHtml(f)}</mark>` : escapeHtml(f))).join(', ')}</span>`;
+  if (!files.some(f => shared.has(f))) return escapeHtml(files.join(', '));
+  return `<span>${files.map(f => (shared.has(f) ? `<mark>${escapeHtml(f)}</mark>` : escapeHtml(f))).join(', ')}</span>`;
 }
 
 /** What the notification center's card says of them: Approve there leaves them as they are. @param {TeamRun} run */
@@ -85,7 +83,7 @@ export function sharedShort(run) {
 
 /** What Ask to split it writes for the Orchestrator, after what's typed already. @param {SharedFiles} s @param {string} typed */
 export function splitText(s, typed) {
-  const ask = `Split the work so ${tasksOf(s)} don't ${bothOrAll(s)} change ${s.files.join(', ')}.`;
+  const ask = `Split the work so ${tasksOf(s)} don’t ${bothOrAll(s)} change ${s.files.join(', ')}.`;
   return typed.includes(ask) ? typed : [typed.trim(), ask].filter(Boolean).join(' ');
 }
 
