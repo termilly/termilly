@@ -33,6 +33,7 @@ import {
   showOwnConversations, showsOwnConversations, conversationsLoading, conversationsTotal, conversationsCurrent, conversationsSearching, conversationsBusy, sameConversation, whenAnswered,
   CONVERSATIONS_IN_ALL, CONVERSATIONS_LISTED,
 } from './paletteconversations.js';
+import { askClosedChats, closedChatOf, closedChatLineHtml, closedChatHtml, promptsText, closedChatsSearching, forgetClosedChats } from './closedchats.js';
 
 /**
  * A closed terminal the host keeps (Host_history's entries), as panes.js recordHistory sent it.
@@ -72,7 +73,8 @@ import {
 /** @typedef {{ kind: 'open', tab: Tab, ws: Workspace, lines: Lines, match: TextMatch, rank: number, hit?: boolean }} OpenResult */
 /**
  * @typedef {{ kind: 'closed', entry: HistoryEntry, profile: SessionProfile | undefined, lines: Lines,
- *   match: TextMatch, rank: number, hit?: boolean }} ClosedResult
+ *   match: TextMatch, rank: number, hit?: boolean, chat?: import('./closedchats.js').ClosedChat | null }} ClosedResult
+ *   chat: its agent's conversation, in Recently closed Agents
  */
 /** @typedef {{ kind: 'workspaces', ws: Workspace }} WorkspaceResult */
 /** @typedef {{ kind: 'commands', cmd: PaletteCommand }} CommandResult */
@@ -117,8 +119,8 @@ export const PALETTE_VIEW = Object.freeze({ all: 'all', closedAgents: 'closedAge
 /** The kinds of place "Go to" offers, and its row that makes a new workspace. */
 const PLACE = Object.freeze({ workspace: 'workspace', folder: 'folder', ssh: 'ssh', closed: 'closed', new: 'new' });
 /** What a terminal's search matched on, and how that ranks (lower is better; with no text, all rank the same). */
-const MATCHED_ON = Object.freeze({ name: 'name', tag: 'tag', note: 'note', workspace: 'workspace', output: 'output' });
-const RANK = Object.freeze({ name: 0, tag: 1, note: 1.5, workspace: 2, output: 2.5, noText: 3 });
+const MATCHED_ON = Object.freeze({ name: 'name', tag: 'tag', note: 'note', workspace: 'workspace', output: 'output', conversation: 'conversation' });
+const RANK = Object.freeze({ name: 0, tag: 1, note: 1.5, workspace: 2, output: 2.5, conversation: 2.5, noText: 3 });
 /** Added to the rank of a terminal in a workspace other than the active one. */
 const OTHER_WORKSPACE_RANK = 0.1;
 /** The preview's buttons, by their data-act. */
@@ -222,6 +224,7 @@ export function closePalette() {
   earlierFor = '';
   earlierFound = new Map();
   forgetConversations();
+  forgetClosedChats();
   restoreFocus();
 }
 
@@ -463,13 +466,17 @@ function openMatches(q) {
 function closedMatches(q) {
   /** @type {ClosedResult[]} */
   const found = [];
-  for (const entry of history) {
-    if (filter === PALETTE_VIEW.closedAgents && !isAgentEntry(entry)) continue;
+  const agents = filter === PALETTE_VIEW.closedAgents;
+  const entries = agents ? history.filter(isAgentEntry) : history;
+  if (agents) askClosedChats(entries, q.text, drawAgain);
+  for (const entry of entries) {
     const profile = state.profiles.find(p => p.id === entry.profile);
     const lines = withEarlier(entry.earlier, entry.lines ?? []);
+    const chat = agents ? closedChatOf(entry, q.text) : null;
     if (!passesFilters(q, { tags: entry.tags ?? [], wsName: entry.wsName, shell: [profile?.name ?? '', profile?.icon ?? ''] })) continue;
-    const m = textMatch(q, { title: entry.name ?? '', tags: entry.tags ?? [], wsName: entry.wsName, lines, note: entry.note?.text });
-    if (m) found.push({ kind: KIND.closed, entry, profile, lines, match: m, rank: m.rank });
+    const m = textMatch(q, { title: entry.name ?? '', tags: entry.tags ?? [], wsName: entry.wsName, lines, note: entry.note?.text })
+      ?? (chat?.known?.found ? { rank: RANK.conversation, on: MATCHED_ON.conversation } : null);
+    if (m) found.push({ kind: KIND.closed, entry, profile, lines, match: m, rank: m.rank, chat });
   }
   return found;
 }
@@ -583,6 +590,12 @@ const resultRow = (index, inner) => `<div class="res${index === selected ? ' sel
  */
 const wsTile = ws => `<span class="ws-tile" style="--c:${ws.color}">${escapeHtml([...ws.name][0]?.toUpperCase() ?? '?')}</span>`;
 
+/**
+ * The conversation a closed agent's row and preview show; null for its saved output, when only that has the words.
+ * @param {OpenResult | ClosedResult} r
+ */
+const chatShown = r => (r.kind === KIND.closed && r.chat && !r.hit && (r.chat.known?.found || !r.match.inOutput) ? r.chat : null);
+
 /** An open or closed terminal: its name, tags and workspace, and a line of its output when the search found one there.
  * @param {OpenResult | ClosedResult} r
  * @param {Query} q
@@ -593,7 +606,8 @@ function terminalRowHtml(r, q) {
   const tags = isOpen ? r.tab.tags : r.entry.tags ?? [];
   const wsName = isOpen ? r.ws.name : r.entry.wsName;
   const profile = isOpen ? profileOf(r.tab) : r.profile;
-  const detail = r.match.inOutput
+  const chat = chatShown(r);
+  const detail = chat ? closedChatLineHtml(chat, q.text) : r.match.inOutput
     ? snippet(r.lines[r.match.line], q.text)
     : r.match.on ? `matched ${r.match.on}` : isOpen ? escapeHtml(profile?.name ?? '') : r.entry.noHistory ? 'output not kept' : `${r.lines.length} lines kept`;
   const right = isOpen
@@ -620,7 +634,7 @@ function hitRowsHtml(r, q, into) {
   const hits = r.match.hits ?? [];
   if (hits.length < 2) return '';
   const from = Math.max(0, hits.length - MOST_HITS);
-  let html = from ? `<div class="res-more">${from} older match${from === 1 ? '' : 'es'}: step through them in the preview</div>` : '';
+  let html = from ? `<div class="res-more">${from} older match${from === 1 ? '' : 'es'}${chatShown(r) ? '' : ': step through them in the preview'}</div>` : '';
   for (let at = from; at < hits.length; at++) {
     const index = into.length;
     into.push(/** @type {OpenResult | ClosedResult} */ ({ ...r, hit: true, match: { ...r.match, at, line: hits[at] } }));
@@ -728,7 +742,7 @@ const PLACEHOLDERS = {
   go: 'Go to a workspace, folder, closed terminal or SSH host',
   ran: 'Search commands you ran · failed · in:folder',
   files: 'Files, folders and web addresses in the output · a name, or a pattern like *.txt',
-  closedAgents: 'Search closed agents, their workspaces and output',
+  closedAgents: 'Search closed agents, their workspaces and conversations',
   conversations: 'Search past agent conversations · agent: in: branch: since:7d me: said:',
   default: 'Search terminals, closed sessions, output and commands',
 };
@@ -737,6 +751,10 @@ const PLACEHOLDERS = {
 const limitOf = kind => (kind === KIND.files && filter === PALETTE_VIEW.all ? FILES_IN_ALL
   : kind === KIND.conversations && filter === PALETTE_VIEW.all ? CONVERSATIONS_IN_ALL
   : filter === PALETTE_VIEW.closedAgents ? Infinity : LIMITS[kind]);
+
+/** Whether two rows are the same conversation, or the same closed agent: what stays selected as answers come. @param {PaletteResult} a @param {PaletteResult} b */
+const sameChat = (a, b) => (a.kind === KIND.conversations && b.kind === KIND.conversations && sameConversation(a, b))
+  || (a.kind === KIND.closed && b.kind === KIND.closed && !!a.chat && a.entry.id === b.entry.id && a.hit === b.hit && (!a.hit || a.match.line === b.match.line));
 
 function run() {
   input.placeholder = PLACEHOLDERS[filter] ?? PLACEHOLDERS.default;
@@ -747,9 +765,10 @@ function run() {
   const looking = filter === PALETTE_VIEW.files ? stillLooking() : 0;
   const reading = filter === PALETTE_VIEW.conversations && conversationsLoading() && !groups.conversations?.length;
   // A search on its way isn't "Nothing matches" yet.
-  const waiting = filter === PALETTE_VIEW.conversations && conversationsSearching();
+  const closedChatsComing = filter === PALETTE_VIEW.closedAgents && closedChatsSearching();
+  const waiting = closedChatsComing || (filter === PALETTE_VIEW.conversations && conversationsSearching());
   // The line runs while more conversations may come, as it does while typing waits.
-  conversationsComing = asksConversations(q) && conversationsBusy();
+  conversationsComing = closedChatsComing || (asksConversations(q) && conversationsBusy());
   showSearchingLine();
   narrowEl.innerHTML = filter === PALETTE_VIEW.conversations ? CONVERSATION_WORDS : TERMINAL_WORDS;
   let html = looking ? `<div class="res-total">Looking up ${looking} path${looking === 1 ? '' : 's'} the terminals printed</div>`
@@ -770,8 +789,7 @@ function run() {
   }
   // More conversations came for the same search (a first read lists them as it goes): the one selected stays selected,
   // wherever it moved, so Enter resumes the one the user picked.
-  const stillThere = wasSelected?.kind === KIND.conversations
-    ? results.findIndex(r => r.kind === KIND.conversations && sameConversation(r, wasSelected)) : -1;
+  const stillThere = wasSelected ? results.findIndex(r => sameChat(r, wasSelected)) : -1;
   selected = stillThere >= 0 ? stillThere : Math.min(selected, Math.max(0, results.length - 1));
   resultsEl.innerHTML = html;
   markSelected();
@@ -803,6 +821,7 @@ function renderPreview(q = parseQuery(input.value)) {
   }
   if (r.kind === KIND.open || r.kind === KIND.closed) {
     const isOpen = r.kind === KIND.open;
+    const chat = chatShown(r);
     const title = isOpen ? tabTitle(r.tab) : r.entry.name;
     const tags = isOpen ? r.tab.tags : r.entry.tags ?? [];
     const profile = isOpen ? profileOf(r.tab) : r.profile;
@@ -810,19 +829,21 @@ function renderPreview(q = parseQuery(input.value)) {
       `Workspace <b>${escapeHtml(isOpen ? r.ws.name : r.entry.wsName ?? '?')}</b>`,
       escapeHtml(profile?.name ?? ''),
       isOpen ? RUNNING_LABEL : `closed ${escapeHtml(formatWhen(r.entry.closedAt))}`,
-      r.match.count === 1 ? '1 matching line' : '',
+      chat?.known ? promptsText(chat.known) : r.match.count === 1 ? '1 matching line' : '',
     ].filter(Boolean).join('<span class="dot-sep">·</span>');
     // A match's own row shows that match; its terminal's row steps through them all.
-    const stepper = !r.hit && /** @type {number} */ (r.match.count) > 1 ? `<span class="pv-step">
+    const stepper = !chat && !r.hit && /** @type {number} */ (r.match.count) > 1 ? `<span class="pv-step">
         <button class="pv-step-btn" data-step="-1" title="Older match">${ICONS.chevronLeft}</button>
         <span>match ${/** @type {number} */ (r.match.at) + 1} of ${r.match.count}</span>
         <button class="pv-step-btn" data-step="1" title="Newer match">${ICONS.chevronRight}</button></span>` : '';
     // Long output lines scroll sideways, or wrap: the same choice as the change preview's and the Git window's Wrap.
     const wrap = !!state.settings.changes.wrap;
-    const wrapButton = r.lines.length ? `<span class="seg pv-seg"><button class="${wrap ? 'on' : ''}" data-act="${ACT.wrap}" title="Wrap long lines">Wrap</button></span>` : '';
+    const wrapButton = !chat && r.lines.length ? `<span class="seg pv-seg"><button class="${wrap ? 'on' : ''}" data-act="${ACT.wrap}" title="Wrap long lines">Wrap</button></span>` : '';
 
     let body;
-    if (!isOpen && r.entry.noHistory) {
+    if (chat) {
+      body = closedChatHtml(chat, q.text, drawAgain);
+    } else if (!isOpen && r.entry.noHistory) {
       body = '<div class="pv-note">Output wasn\'t kept for this session.</div>';
     } else if (!r.lines.length) {
       body = '<div class="pv-note">No output yet.</div>';
@@ -841,6 +862,9 @@ function renderPreview(q = parseQuery(input.value)) {
         <button class="btn primary" data-act="go">${isOpen ? 'Go to terminal' : 'Reopen'} <kbd>Enter</kbd></button>
         ${isOpen ? '' : '<button class="btn" data-act="forget">Remove from history</button>'}
       </div>`;
+    // With no words to show in it, the conversation is at its end.
+    const said = chat && !chat.known?.snippets.length ? previewEl.querySelector('.pv-chat') : null;
+    if (said) said.scrollTop = said.scrollHeight;
     return;
   }
   if (r.kind === KIND.files) {

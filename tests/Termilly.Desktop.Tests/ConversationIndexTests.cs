@@ -76,6 +76,40 @@ public sealed class ConversationIndexTests : IDisposable
         Assert.Contains("needle", cut);
     }
 
+    [Fact]
+    public void Closed_agents_conversations_come_with_their_last_prompt_and_where_the_words_are()
+    {
+        Conversation[] all =
+        [
+            .. All,
+            C("long", "Long", @"D:\work", Now, background: true, turns: [(Speaker.You, "first"), (Speaker.Agent, "the needle"), (Speaker.You, "and\n then"), (Speaker.Agent, "ok")]),
+        ];
+        ConversationKey[] keys = [new(AgentKinds.Claude, "long"), new(AgentKinds.Claude, "a"), new(AgentKinds.Claude, "c"), new(AgentKinds.Claude, "gone")];
+
+        var found = ConversationSearch.Closed(all, keys, "NEEDLE");
+
+        // Termilly's own are there too (a worker's terminal closes like any other); another agent's session isn't.
+        Assert.Equal(["a", "long"], found.Select(f => f.Info.Session).Order());
+        var hit = found.Single(f => f.Info.Session == "long");
+        Assert.Equal(("and then", 4, true), (hit.LastPrompt, hit.Turns, hit.Found));
+        Assert.Equal(1, Assert.Single(hit.Snippets).Turn);
+        var other = found.Single(f => f.Info.Session == "a");
+        Assert.False(other.Found);
+        Assert.Empty(other.Snippets);
+
+        Assert.All(ConversationSearch.Closed(all, keys, " "), f => Assert.False(f.Found)); // nothing looked for
+    }
+
+    [Fact]
+    public void A_folder_is_new_to_the_index_once()
+    {
+        var index = new ConversationIndex([], new SealedConversationCache(Vault.Open(_dir)), new Own(), TimeProvider.System);
+
+        Assert.True(index.SawFolder(@"D:\work"));
+        Assert.False(index.SawFolder(@"D:\work"));
+        Assert.False(index.SawFolder(" "));
+    }
+
     private sealed class Source(string agent, string folder = @"D:\work") : IConversationSource
     {
         public List<ConversationFile> Files { get; } = [];

@@ -38,15 +38,16 @@ internal sealed class ConversationIndex(
     /// <summary>Whether it has been read at least once since the start.</summary>
     public bool Ready => _ready;
 
-    /// <summary>Notes a folder the user works in.</summary>
-    public void SawFolder(string? folder)
+    /// <summary>Notes a folder the user works in; true when it wasn't noted before.</summary>
+    public bool SawFolder(string? folder)
     {
-        if (!string.IsNullOrWhiteSpace(folder))
+        if (string.IsNullOrWhiteSpace(folder))
         {
-            lock (_gate)
-            {
-                _seenFolders.Add(folder);
-            }
+            return false;
+        }
+        lock (_gate)
+        {
+            return _seenFolders.Add(folder);
         }
     }
 
@@ -247,6 +248,13 @@ internal sealed class ConversationIndex(
     {
         Load();
         return ConversationSearch.Search(Conversations(), query, clock.GetUtcNow().ToUnixTimeMilliseconds());
+    }
+
+    /// <summary>The conversations of closed terminals, with where they have the text.</summary>
+    public IReadOnlyList<ClosedConversation> Closed(IReadOnlyList<ConversationKey> keys, string text)
+    {
+        Load();
+        return ConversationSearch.Closed(Conversations(), keys, text);
     }
 
     /// <summary>A conversation, for its preview; null when it isn't known.</summary>
