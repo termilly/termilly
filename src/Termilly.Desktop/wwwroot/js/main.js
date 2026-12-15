@@ -515,7 +515,8 @@ function refusedByItself(tab, m) {
 // `claude agents --json` for a Claude Code the hooks don't reach (source "poll", see ClaudeAgentsPoller.cs).
 onHost(HOST.agent, report => {
   const tab = state.tabs.get(report.id);
-  if (!tab) return;
+  // One whose shell Termilly ended keeps its Chat until it closes: its agent leaving would take that away.
+  if (!tab || tab.ending) return;
   const { m, line: refused } = refusedByItself(tab, report);
   // Counted for waits on the agent (js/agentturns.js): its reports, the turns its prompts start, and its last answer,
   // which a wait still gives after the agent has exited.

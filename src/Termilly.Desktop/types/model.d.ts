@@ -332,6 +332,8 @@ interface Tab {
   replaying?: number;
   /** Its shell ended (and it waits for a key to start again). */
   exited?: boolean;
+  /** Termilly ended its shell and closes it once its worktree is removed (js/worktree.js): what is said of it meanwhile changes nothing. Never saved. */
+  ending?: boolean;
   agent?: AgentInfo | null;
   /** How many turns (prompts taken) its agent has started, for waits on them (js/agentturns.js). */
   agentTurns?: number;

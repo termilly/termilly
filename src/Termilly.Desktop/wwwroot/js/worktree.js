@@ -12,6 +12,7 @@ import { AGENTS, agentOfCommand } from './agentkinds.js';
 import { escapeHtml, profileOptionsHtml } from './ui.js';
 import { modal, pickFolder, CONFIRM_DIALOG, FORM_DIALOG } from './dialogs.js';
 import { newTab, closeTab, focusedTab } from './panes.js';
+import { endShell } from './terminals.js';
 import { find, field as fieldIn, showError } from './dom.js';
 
 
@@ -22,6 +23,8 @@ const DEFAULT_COMMAND = 'claude';
 const FIELD = Object.freeze({ folder: 'folder', branch: 'branch', command: 'command', profile: 'profile' });
 /** How long the worktree's terminals get to close before it's removed: a shell still in the folder would hold it. */
 export const CLOSE_GRACE_MS = 800;
+/** How long removing the worktree is shown at least, so the step can be read. */
+const REMOVING_SHOWN_MS = 700;
 
 function lastCommand() {
   try { return localStorage.getItem(LAST_COMMAND_KEY) ?? DEFAULT_COMMAND; } catch { return DEFAULT_COMMAND; }
@@ -157,6 +160,31 @@ export async function removeWorktree(wt, how) {
     await new Promise(r => setTimeout(r, CLOSE_GRACE_MS));
     return await request(PAGE.worktreeRemove, { repo: wt.repo, path: wt.path, branch: wt.branch, ...how });
   } finally {
+    removing.delete(wt.path);
+  }
+}
+
+/**
+ * Removes a worktree whose terminal shows how far that is (the done card): only the shells end first, and the terminals
+ * close once it's over, also when it couldn't be removed.
+ * @param {NonNullable<Tab['worktree']>} wt
+ * @param {{ deleteBranch: boolean, force: boolean, branchMerged?: boolean }} how as removeWorktree's
+ * @param {() => void} onRemoving the shells ended, and the removal starts
+ */
+export async function removeWorktreeShown(wt, how, onRemoving) {
+  const tabs = tabsIn(wt);
+  removing.add(wt.path);
+  try {
+    for (const t of tabs) endShell(t);
+    await new Promise(r => setTimeout(r, CLOSE_GRACE_MS));
+    onRemoving();
+    const [gone] = await Promise.all([
+      request(PAGE.worktreeRemove, { repo: wt.repo, path: wt.path, branch: wt.branch, ...how }),
+      new Promise(r => setTimeout(r, REMOVING_SHOWN_MS)),
+    ]);
+    return gone;
+  } finally {
+    for (const t of tabs) closeTab(t);
     removing.delete(wt.path);
   }
 }

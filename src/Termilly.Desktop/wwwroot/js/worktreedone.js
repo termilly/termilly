@@ -158,7 +158,7 @@ export async function baseOf(tab) {
  */
 export async function lookAtWork(tab) {
   const wt = tab.worktree;
-  if (!wt || !has(tab)) return;
+  if (!wt || !has(tab) || tab.ending) return;
   const k = knownOf(tab);
   if (k.asked) return void (k.again = true);
   k.asked = true;

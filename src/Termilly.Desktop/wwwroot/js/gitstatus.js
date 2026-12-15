@@ -43,6 +43,7 @@ function folders() {
     if (lookable(ws.cwd)) list.push(ws.cwd); // for the workspace menu's Git
     if (ws.collapsed && ws.id !== state.activeId) continue;
     for (const tab of tabsOf(ws)) {
+      if (tab.ending) continue; // its worktree is being removed: a git at work in the folder would hold it
       const folder = folderOf(tab, ws);
       if (!isRemote(tab) && !remoteGit(tab) && lookable(folder)) list.push(folder);
     }
