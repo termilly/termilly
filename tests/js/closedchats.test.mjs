@@ -9,9 +9,12 @@ const js = '../../src/Termilly.Desktop/wwwroot/js';
 /** @type {(text: string) => void} */
 let hear = () => {};
 /** @type {any} */ (globalThis.window).external.receiveMessage = (/** @type {any} */ fn) => { hear = fn; };
+/** The page's own key listeners (Esc closes the window wherever the focus is). @type {Array<(e: any) => void>} */
+const pageKeys = [];
+/** @type {any} */ (globalThis.window).addEventListener = (/** @type {string} */ type, /** @type {any} */ fn) => { if (type === 'keydown') pageKeys.push(fn); };
 const { HOST, PAGE } = await import(`${js}/protocol.js`);
 const { state } = await import(`${js}/store.js`);
-const { openPalette, closePalette, PALETTE_VIEW } = await import(`${js}/palette.js`);
+const { openPalette, closePalette, isPaletteOpen, PALETTE_VIEW } = await import(`${js}/palette.js`);
 
 const PASTE = 'session-paste', LOGIN = 'session-login', GONE = 'session-gone', SERVER = 'session-server';
 const entry = (/** @type {string} */ id, /** @type {number} */ closedAt, /** @type {object} */ more) =>
@@ -36,12 +39,12 @@ async function reply(type, answer, fields) {
   return m;
 }
 const rows = () => text('pal-results').split('role="option"').slice(1);
-/** @param {string} query */
-function open(query) {
+/** @param {string} query @param {{ filter?: string, entries?: object[] }} [options] */
+function open(query, { filter = PALETTE_VIEW.closedAgents, entries = ENTRIES } = {}) {
   closePalette();
-  state.profiles = /** @type {any} */ ([{ id: 'pwsh', name: 'PowerShell' }, { id: 'box', name: 'box', source: 'ssh' }]);
-  openPalette({ filter: PALETTE_VIEW.closedAgents, query });
-  hear(JSON.stringify({ type: HOST.history, entries: ENTRIES }));
+  state.profiles = /** @type {any} */ ([{ id: 'pwsh', name: 'PowerShell' }, { id: 'box', name: 'box', source: 'ssh' }, { id: 'agent', name: 'Claude Code', startCommand: 'claude' }]);
+  openPalette({ filter, query });
+  hear(JSON.stringify({ type: HOST.history, entries }));
 }
 
 test('a row says the agent, its last prompt and how many there were, never how many lines were kept', async () => {
@@ -118,4 +121,74 @@ test('transcripts read again are asked for again, while the window is open', asy
   closePalette();
   hear(JSON.stringify({ type: HOST.conversationsChanged }));
   assert.equal(count(), before + 1);
+});
+
+/** What Recently closed lists: an agent's blank screen, one with nothing to resume, a shell, and output kept of an agent on a server. */
+const CLOSED = [
+  entry('paste', 9, { agentSession: PASTE, lines: [''] }), entry('never-asked', 8, { agentKind: undefined, profile: 'agent', lines: [''] }),
+  entry('shell', 7, { agentKind: undefined, lines: ['PS D:\\> dir', 'a.txt'] }), entry('server', 6, { agentSession: SERVER, profile: 'box', lines: ['$ ls', 'b.txt'] }),
+];
+const found = { found: [known('claude', PASTE, 'fix it')], ready: true };
+
+for (const filter of [PALETTE_VIEW.closed, PALETTE_VIEW.all]) {
+  test(`an agent shows its conversation in the ${filter} view, and a shell its output`, async () => {
+    open('', { filter, entries: CLOSED });
+    await reply(PAGE.conversationsClosed, HOST.conversationsOfclosed, found);
+    const closed = rows().slice(-CLOSED.length);
+    assert.match(closed[0], /Claude Code · fix it · 14 prompts/);
+    assert.match(closed[1], /conversation not kept/);
+    assert.match(closed[2], /2 lines kept/);
+    assert.match(closed[3], /2 lines kept/, 'output kept is not hidden by a conversation that can\'t be read here');
+  });
+}
+
+test('Recently closed finds an agent by what was said; All leaves that to its past conversations', async () => {
+  open('clipboard', { filter: PALETTE_VIEW.closed, entries: CLOSED });
+  assert.equal((await reply(PAGE.conversationsClosed, HOST.conversationsOfclosed, {
+    found: [known('claude', PASTE, 'x', { found: true, snippets: [{ who: 'you', text: 'the clipboard hangs', turn: 9 }] })], ready: true })).text, 'clipboard');
+  assert.match(rows()[0], /You: the <mark>clipboard/);
+  open('clipboard', { filter: PALETTE_VIEW.all, entries: CLOSED });
+  assert.equal(sentToHost.filter(s => s.type === PAGE.conversationsClosed).pop().text, '');
+});
+
+test('a shell picked before the conversations are searched stays picked when an agent comes in above it', async () => {
+  open('dir', { filter: PALETTE_VIEW.closed, entries: CLOSED });
+  assert.match(rows()[0], /class="res-title">shell</);
+  await reply(PAGE.conversationsClosed, HOST.conversationsOfclosed, {
+    found: [known('claude', PASTE, 'x', { found: true, snippets: [{ who: 'you', text: 'the dir', turn: 9 }] })], ready: true });
+  assert.match(text('pal-results'), /res-title">paste</);
+  assert.match(text('pal-preview'), /pv-title">.*?shell /s);
+});
+
+/** A row as an event's target. @param {number} index */
+const rowAt = index => ({ closest: () => ({ dataset: { index: String(index) } }) });
+
+test('a click shows a row in the preview and hovering doesn\'t; a double-click opens it', () => {
+  open('', { filter: PALETTE_VIEW.closed, entries: CLOSED });
+  const list = globalThis.document.getElementById('pal-results');
+  const title = () => /pv-title">.*?(paste|never-asked|shell|server) /s.exec(text('pal-preview'))?.[1];
+  list.dispatch('click', { target: rowAt(0) });
+  assert.equal(title(), 'paste');
+  list.dispatch('mousemove', { target: rowAt(2) });
+  assert.equal(title(), 'paste');
+  list.dispatch('click', { target: rowAt(2) });
+  assert.equal(title(), 'shell');
+  assert.equal(isPaletteOpen(), true);
+});
+
+test('Esc closes it wherever the focus is, and never reaches a terminal; a dialog over it keeps its own', () => {
+  open('');
+  let stopped = 0;
+  const esc = (/** @type {any} */ target) => pageKeys.forEach(fn => fn({ key: 'Escape', target, preventDefault: () => {}, stopPropagation: () => { stopped++; } }));
+  esc({ closest: () => ({ id: 'some-dialog' }) });
+  assert.deepEqual([isPaletteOpen(), stopped], [true, 0]);
+  const all = globalThis.document.querySelectorAll;
+  /** @type {any} */ (globalThis.document).querySelectorAll = (/** @type {string} */ sel) => (sel.includes('.dialog') ? [{}] : []);
+  esc({ closest: () => null });
+  assert.deepEqual([isPaletteOpen(), stopped], [true, 0], 'a dialog is open, its text clicked');
+  globalThis.document.querySelectorAll = all;
+  esc({ closest: () => null });
+  assert.deepEqual([isPaletteOpen(), stopped], [false, 1]);
+  esc({ closest: () => null });
+  assert.equal(stopped, 1, 'closed, it leaves Esc alone');
 });

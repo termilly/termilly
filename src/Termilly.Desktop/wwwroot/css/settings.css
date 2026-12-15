@@ -177,6 +177,8 @@ code.path { color: var(--text); font-size: 11.5px; word-break: break-all; }
 /* ---- Search palette ---- */
 
 .palette-layer { place-items: start center; padding-top: 64px; }
+/* A click in the preview focuses it, so text selected there can be copied. */
+.palette:focus { outline: none; }
 
 .palette {
   display: flex;
@@ -228,6 +230,7 @@ code.path { color: var(--text); font-size: 11.5px; word-break: break-all; }
 .res-group { display: flex; padding: 10px 10px 4px; color: var(--muted); font-size: 10.5px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; }
 .res-group span { margin-left: auto; color: var(--faint); }
 .res { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 8px; cursor: pointer; }
+.res:hover { background: var(--hover); }
 .res.sel { background: var(--accent-fill); box-shadow: inset 0 0 0 var(--hairline) var(--accent-soft); }
 .res-main { flex: 1; min-width: 0; }
 .res-line1 { display: flex; align-items: center; gap: 6px; font-size: 13px; white-space: nowrap; }
