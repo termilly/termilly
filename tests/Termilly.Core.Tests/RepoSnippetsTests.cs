@@ -339,4 +339,68 @@ public sealed class RepoSnippetsTests : IDisposable
         Assert.Empty(found.Tasks);
         Assert.Contains(found.Warnings, w => w.Contains("tasks.json", StringComparison.Ordinal));
     }
+
+    /// <summary>Runs a test in a worktree made from the repository, next to it.</summary>
+    private void InWorktree(Action<string> test)
+    {
+        var gitDir = Path.Combine(_repo, ".git", "worktrees", "wt");
+        Directory.CreateDirectory(gitDir);
+        File.WriteAllText(Path.Combine(gitDir, "commondir"), "../..");
+        var worktree = _repo + ".wt";
+        Directory.CreateDirectory(worktree);
+        try
+        {
+            File.WriteAllText(Path.Combine(worktree, ".git"), "gitdir: " + gitDir);
+            test(worktree);
+        }
+        finally
+        {
+            Directory.Delete(worktree, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void A_worktree_without_snippets_lists_its_main_checkouts_and_saves_them_there() => InWorktree(worktree =>
+    {
+        RepoSnippets.Write(_repo, [new("Status", "git status")], onlyMe: true);
+
+        var found = RepoSnippets.Read(null, worktree);
+        Assert.Equal(worktree, found.Root);
+        Assert.True(found.OnlyMe);
+        Assert.Equal("Status", Assert.Single(found.Snippets).Name);
+
+        Assert.Equal(_repo, found.SnippetsRoot);
+        RepoSnippets.Write(found.SnippetsRoot!, [new("Status", "git status"), new("Log", "git log")], onlyMe: true);
+        Assert.False(File.Exists(RepoSnippets.SnippetsPath(worktree)));
+        Assert.Equal(["Status", "Log"], RepoSnippets.Read(null, _repo).Snippets.Select(s => s.Name));
+    });
+
+    [Fact]
+    public void A_worktree_with_its_own_snippets_keeps_to_them_even_when_none_are_left() => InWorktree(worktree =>
+    {
+        // Written before the main checkout has any: a worktree's first snippets are its own.
+        RepoSnippets.Write(worktree, [new("Mine", "echo mine")], onlyMe: false);
+        RepoSnippets.Write(_repo, [new("Status", "git status")], onlyMe: false);
+        Assert.Equal("Mine", Assert.Single(RepoSnippets.Read(null, worktree).Snippets).Name);
+
+        RepoSnippets.Write(worktree, [], onlyMe: false);
+        Assert.Empty(RepoSnippets.Read(null, worktree).Snippets);
+        Assert.Equal("Status", Assert.Single(RepoSnippets.Read(null, _repo).Snippets).Name);
+    });
+
+    [Fact]
+    public void A_worktree_without_tasks_lists_its_main_checkouts_run_in_the_worktree() => InWorktree(worktree =>
+    {
+        Write(".vscode/tasks.json", """{ "tasks": [{ "label": "Build", "command": "make", "options": { "cwd": "${workspaceFolder}/src" } }] }""");
+
+        var found = RepoSnippets.Read(null, worktree);
+        Assert.StartsWith(worktree, Assert.Single(found.Tasks).Cwd, StringComparison.Ordinal);
+        Assert.Equal(_repo, found.TasksRoot);
+
+        Directory.CreateDirectory(Path.Combine(worktree, ".vscode"));
+        File.WriteAllText(RepoSnippets.TasksPath(worktree), """{ "tasks": [{ "label": "Test", "command": "make test" }] }""");
+        found = RepoSnippets.Read(null, worktree);
+        Assert.Equal("Test", Assert.Single(found.Tasks).Label);
+        Assert.Equal(worktree, found.TasksRoot);
+    });
 }

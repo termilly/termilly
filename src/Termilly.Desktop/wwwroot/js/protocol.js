@@ -828,7 +828,7 @@ export const HOST = Object.freeze({
 /** @typedef {{ requestId: string|null, root: string|null, guides: Object<string, string> }} Host_repoguidesFound */
 /** @typedef {{ requestId: string|null, error: string|null }} Host_repoguidesSaved */
 /** @typedef {{ root: string }} Host_reposnippetsChanged */
-/** @typedef {{ requestId: string|null, root: string|null, snippets: Array<RepoSnippet>, shared: Array<RepoSnippet>, tasks: Array<RepoTask>, inputs: Array<TaskInput>, onlyMe: boolean, warnings: Array<string> }} Host_reposnippetsFound */
+/** @typedef {{ requestId: string|null, root: string|null, snippets: Array<RepoSnippet>, shared: Array<RepoSnippet>, tasks: Array<RepoTask>, inputs: Array<TaskInput>, onlyMe: boolean, warnings: Array<string>, snippetsRoot?: string|null, tasksRoot?: string|null }} Host_reposnippetsFound */
 /** @typedef {{ requestId: string|null, error: string|null }} Host_reposnippetsSaved */
 /** @typedef {{ requestId: string|null, file: string|null, error?: string|null }} Host_roleFilesExported */
 /** @typedef {{ requestId: string|null, role: ImportedRole|null, error?: string|null }} Host_roleFilesImported */

@@ -24,7 +24,7 @@ internal static class RepoGuides
     /// </summary>
     public static ToPage.RepoGuidesFound Read(string? requestId, string folder)
     {
-        var root = MainRootOf(folder);
+        var root = RepoSnippets.TryMainRootOf(folder);
         var guides = new Dictionary<string, string>();
         if (root is null)
         {
@@ -51,20 +51,6 @@ internal static class RepoGuides
             }
         }
         return new(requestId, root, guides);
-    }
-
-    /// <summary>The main checkout's folder; null when there's none or its git file can't be followed (no guides then).</summary>
-    private static string? MainRootOf(string folder)
-    {
-        try
-        {
-            return RepoSnippets.MainRootOf(folder);
-        }
-        catch (Exception e) when (Storage.IsFileError(e) || e is ArgumentException)
-        {
-            // A .git file pointing at a path that isn't one, or one not ours to read: the agent gets the computer's.
-            return null;
-        }
     }
 
     /// <summary>
