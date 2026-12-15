@@ -17,7 +17,7 @@ import { TEAM_OPEN, TEAM_SUMMARY } from './teamevents.js';
 import { iconHtml, TEAM_ICON } from './teamviews.js';
 import { plainWordsHtml } from './markdown.js';
 import { chatTabOf, chatOf } from './inboxchat.js';
-import { hasMore, wholeReply, chevronHtml, replyHtml, closedHtml, openChatAttr } from './inboxreply.js';
+import { hasMore, wholeReply, chevronHtml, replyHtml, closedHtml, openChatAttr, restoreAskHtml } from './inboxreply.js';
 
 export { REPLY_DATA, OPEN_CHAT_DATA, COPY_REPLY_DATA } from './inboxreply.js';
 import { SECOND_MS, DAY_S, MINUTE_S, HOUR_S } from './util.js';
@@ -28,7 +28,7 @@ import { SECOND_MS, DAY_S, MINUTE_S, HOUR_S } from './util.js';
  * and the terminal a note belongs to now (js/inboxchat.js chatTabOf).
  * @typedef {{ draft: (key: string) => string, failure: (key: string) => string | undefined, busy: (key: string) => boolean,
  *   teamExtra: (team: { run: string, item?: string }) => string, replyOpen?: (key: string) => boolean,
- *   tabOf?: (n: import('./inbox.js').Note) => Tab | null }} RowContext
+ *   tabOf?: (n: import('./inbox.js').Note) => Tab | null, restoreAsking?: (key: string) => boolean }} RowContext
  */
 
 /** How long an entry's age reads "now", in seconds. */
@@ -147,11 +147,13 @@ export function opensHtml(n, tab) {
  * @param {RowContext} ctx
  */
 function replyParts(n, tab, ctx) {
-  if (n.team || n.status === STATUS.needs) return { side: '', below: '', open: false, closed: '' };
+  if (n.team || n.status === STATUS.needs) return { side: '', below: '', open: false, closed: '', asking: false };
   const key = escapeHtml(n.key);
   const open = hasMore(n) && (ctx.replyOpen?.(n.key) ?? false);
   const side = hasMore(n) ? chevronHtml(key, open) : '';
-  return { side, below: open ? replyHtml(key, wholeReply(n), !!tab || !!chatOf(n)) : '', open, closed: n.tabId && !tab ? closedHtml() : '' };
+  const reply = open ? replyHtml(key, wholeReply(n), !!tab || !!chatOf(n)) : '';
+  const asking = !tab && !!ctx.restoreAsking?.(n.key);
+  return { side, below: reply + (asking ? restoreAskHtml(key) : ''), open, asking, closed: n.tabId && !tab ? closedHtml() : '' };
 }
 
 /**
@@ -172,7 +174,7 @@ export function noteEntry(n, ctx) {
   const reply = replyParts(n, tab, ctx);
   const below = needs && tab ? answerHtml(n, tab, ctx) : n.team && !needs ? ctx.teamExtra(n.team) : reply.below;
   const words = reply.open ? '' : `<span class="inbox-detail">${plainWordsHtml(n.detail)}${seen}</span>`;
-  const html = `<div class="inbox-row${dimmed ? ' seen' : ''}${reply.side ? ' has-expand' : ''}" data-key="${escapeHtml(n.key)}"${tab ? ` data-pane="${tab.id}"` : ''}><button class="inbox-item${unread ? ' unread' : ''}"${opensHtml(n, tab)} data-opened="${escapeHtml(n.key)}" data-f="${escapeHtml(n.key)}:i">
+  const html = `<div class="inbox-row${dimmed ? ' seen' : ''}${reply.side ? ' has-expand' : ''}${reply.asking ? ' asking' : ''}" data-key="${escapeHtml(n.key)}"${tab ? ` data-pane="${tab.id}"` : ''}><button class="inbox-item${unread ? ' unread' : ''}"${opensHtml(n, tab)} data-opened="${escapeHtml(n.key)}" data-f="${escapeHtml(n.key)}:i">
       <span class="inbox-text"><span class="inbox-title">${from}${reply.closed}${ageHtml(n.at)}</span>${words}</span>
     </button>${reply.side}${needs ? '' : clearHtml(n.key)}${below}</div>`;
   return { at: n.at, html, key: n.key, status: n.status, tabId: n.tabId, dot, unread, waiting: needs };

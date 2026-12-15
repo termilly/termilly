@@ -9,6 +9,12 @@ import { markdownHtml } from './markdown.js';
 export const REPLY_DATA = 'data-note-reply';
 export const OPEN_CHAT_DATA = 'data-open-chat';
 export const COPY_REPLY_DATA = 'data-copy-reply';
+/** The question a closed terminal's row asks first when Restore closed sessions on click is off: its two buttons. */
+export const RESTORE_DATA = 'data-restore';
+export const RESTORE_CANCEL_DATA = 'data-restore-cancel';
+const RESTORE_QUESTION = 'Restore session?';
+const RESTORE = 'Restore';
+const CANCEL = 'Cancel';
 /** Up to how long a reply fits the row's two lines. */
 const SHORT_REPLY_CHARS = 90;
 const OPEN_TIP = 'Show the whole reply';
@@ -56,3 +62,10 @@ export const closedHtml = () => `<span class="inbox-closed">${CLOSED}</span>`;
 
 /** @param {string} key */
 export const openChatAttr = key => ` ${OPEN_CHAT_DATA}="${escapeHtml(key)}"`;
+
+/**
+ * Under a closed terminal's row: whether to bring its conversation back, where a Needs you row has Allow and Deny.
+ * @param {string} key escaped
+ */
+export const restoreAskHtml = key => `<div class="inbox-answer inbox-restore"><span class="inbox-restore-q">${RESTORE_QUESTION}</span>
+  <button class="btn small primary" ${RESTORE_DATA}="${key}" data-f="${key}:rs">${RESTORE}</button><button class="btn small" ${RESTORE_CANCEL_DATA}="${key}" data-f="${key}:rc">${CANCEL}</button></div>`;

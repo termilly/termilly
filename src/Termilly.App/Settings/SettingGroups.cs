@@ -408,6 +408,8 @@ internal sealed record NotificationSettings
     public string CenterWhen { get; init; } = SettingValues.CenterWhen.Default;
     /// <summary>What a schedule's row in the notification center shows of its run's output (js/inboxschedule.js).</summary>
     public string ScheduleOutput { get; init; } = SettingValues.ScheduleOutput.Default;
+    /// <summary>A click on a closed terminal's notification brings its session back at once; off, it asks first (js/inboxreplies.js).</summary>
+    public bool RestoreOnClick { get; init; }
     /// <summary>The sound (wwwroot/sounds, js/sounds.js) when an agent needs the user or wants attention; Off by choosing none.</summary>
     public string SoundNeedsInput { get; init; } = SettingValues.Sound.Ping1;
     /// <summary>When the sounds play (js/sounds.js), by where the user is: the same choices as <see cref="CenterWhen"/>.</summary>

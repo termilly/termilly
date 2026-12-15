@@ -57,6 +57,8 @@ const OLD_KEYS = ['source', 'filter'];
 const FOLDS = new Set(Object.values(STATUS));
 const KEYS_TEXT = 'Ctrl+Alt+A';
 const SCHEDULE_OUTPUT_SETTING = 'notifications.scheduleOutput';
+/** On, a click on a closed terminal's row brings its session back at once; off, it asks first. */
+const RESTORE_ON_CLICK_SETTING = 'notifications.restoreOnClick';
 /** The card parts a button opens or closes. @type {Set<string>} */
 const TOGGLES = new Set([CARD_ACTION.more, CARD_ACTION.note, CARD_ACTION.details]);
 
@@ -71,7 +73,7 @@ let composing = false;
 
 /** @type {import('./inboxrows.js').RowContext} */
 const ctx = { draft: key => drafts.get(key) ?? '', failure: key => failures.get(key), busy: key => answering.has(key), teamExtra: teamRowExtraHtml,
-  replyOpen: key => replies.isOpen(key), tabOf: n => chatTabOf(n, state.tabs.values()) };
+  replyOpen: key => replies.isOpen(key), tabOf: n => chatTabOf(n, state.tabs.values()), restoreAsking: key => replies.isAsking(key) };
 
 const panel = document.createElement('aside');
 panel.id = 'inbox';
@@ -94,6 +96,7 @@ const openChat = chatOpener({
 });
 const replies = inboxReplies({
   note: key => allNotes().notes.find(n => n.key === key), copy: text => systemClipboard().writeText(text), openChat, changed: () => draw(),
+  askFirst: n => !getSetting(RESTORE_ON_CLICK_SETTING) && !chatTabOf(n, state.tabs.values()),
 });
 
 /** Every entry, newest first: the terminals', the runs', the schedules' and the agents' questions alike. */
@@ -366,6 +369,8 @@ panel.addEventListener('click', e => {
     return teamFeedClick(teamButton);
   }
   const el = /** @type {HTMLElement | null} */ (targetOf(e).closest(`[data-q], [data-answer], [${ALLOW_ALL_DATA}], [data-preview], [data-clear], [data-fold], [data-plan-tasks], [data-clear-group], [data-inbox], [data-run], [data-tab], [data-opened], [${LINK_HREF}], ${RUN_OUTPUT_BUTTONS}, ${REPLY_BUTTONS}`));
+  // A click anywhere but on the question's own buttons (or another closed row, which takes it) folds it.
+  if (!el?.matches(REPLY_BUTTONS)) replies.stopAsking();
   if (el) onAction(el);
 });
 panel.addEventListener('compositionstart', () => { composing = true; });
@@ -404,7 +409,9 @@ function enterIn(box) {
 panel.addEventListener('keydown', e => {
   const plain = !e.ctrlKey && !e.shiftKey && !e.altKey;
   const inBox = targetOf(e).matches(BOX);
-  if (e.key === 'Escape' && plain) restoreFocus();
+  if (e.key === 'Escape' && plain) {
+    if (!replies.stopAsking()) restoreFocus();
+  }
   else if (e.isComposing) return; // an input method's own Enter picks its word
   else if (e.key === 'Enter' && plain && inBox) enterIn(targetOf(e));
   else if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && !inBox) moveFocus(e);
