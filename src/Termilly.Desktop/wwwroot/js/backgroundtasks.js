@@ -6,7 +6,7 @@
 
 import { PAGE, HOST } from './protocol.js';
 import { send, onHost } from './host.js';
-import { state, activityChanged, runningTasks, tasksEnded, on, EVENTS } from './store.js';
+import { state, activityChanged, runningTasks, tasksEnded, on, emit, EVENTS } from './store.js';
 import { STOP_ATTR, STOP_TAB_ATTR } from './taskrows.js';
 
 const barShown = () => state.settings.agents.tasksInBar !== false;
@@ -43,8 +43,11 @@ document.addEventListener('click', e => {
 onHost(HOST.agentTasks, m => {
   const tab = state.tabs.get(m.id);
   if (!tab) return;
+  const before = runningTasks(tab);
   tab.shellTasks = /** @type {TaskView[]} */ (m.tasks ?? []);
   activityChanged(tab, true);
+  // Only a new count, not each line a task says; before the held "done", so who waits for the tasks knows they ended.
+  if (runningTasks(tab) !== before) emit(EVENTS.tasks, tab);
   if (!m.gone && !runningTasks(tab)) tasksEnded(tab);
 });
 

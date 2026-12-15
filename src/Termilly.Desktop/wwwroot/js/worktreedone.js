@@ -2,14 +2,15 @@
 // The done card of an agent in a worktree (research/mockups/worktrees-finish, B): under the agent's last answer, what
 // its branch holds (WorktreeWork.cs) and where the work goes, as a list of ways with one button: merged here into any
 // local branch (with Undo), kept on for another round, a pull request, the branch pushed. It is looked at again when a
-// turn ends; while the agent works the card only says so. The rules are worktreedonerules.js and worktreeroutes.js, the
+// turn ends; while the agent or its background tasks work the card only says so. The rules are worktreedonerules.js and worktreeroutes.js, the
 // markup worktreedonecard.js, what the buttons do worktreedoneacts.js.
 
 import { PAGE } from './protocol.js';
 import { request, send } from './host.js';
-import { state, runningAgent, isRemote, on, emit, persist, EVENTS, GROUPS } from './store.js';
+import { state, runningAgent, runningTasks, waitingForTasks, isRemote, on, emit, persist, EVENTS, GROUPS } from './store.js';
 import { updateSettings } from './preferences.js';
 import { isAgentWorking } from './agentline.js';
+import { isBusy, isWaitingToGoOn, stopWaiting, waitToGoOn } from './worktreebusy.js';
 import { agentKind } from './agentkinds.js';
 import { escapeHtml, ICONS } from './ui.js';
 import { targetOf } from './dom.js';
@@ -48,12 +49,13 @@ import { rowOf } from './worktreeroutes.js';
  * next look while a request is open (its checks and review change on GitHub). progress: a merge under way, its steps
  * and the one it is at; the card shows them in place of its ways. ended: the turn that ended and wasn't asked about yet
  * (js/worktreeaskrules.js); turns: the terminal's turns so far as it ended, so a later one is the user's next prompt;
- * passed: that prompt came before git said what the turn left.
+ * passed: that prompt came before git said what the turn left. waitsSince: when the turn ended whose background tasks
+ * the card waits for.
  * @typedef {{ work: Work | null, pr: PullRequest | null, asked: boolean, again: boolean, acting: boolean, github: boolean,
  *   route: string | null, allFiles: boolean, filter: string, folded: Set<string>, into: string | null, kind: string | null, resting: boolean,
  *   unpushed: number, poll: ReturnType<typeof setTimeout> | null, progress: { steps: string[], at: number } | null,
  *   ended: import('./worktreeaskrules.js').TurnEnd | null, turns: number,
- *   passed: import('./worktreeaskrules.js').TurnEnd | null }} Known
+ *   passed: import('./worktreeaskrules.js').TurnEnd | null, waitsSince: number | null }} Known
  */
 
 /** @type {WeakMap<Tab, Known>} */
@@ -74,7 +76,7 @@ const REQUEST_REFRESH_MS = 60_000;
 const knownOf = tab => {
   let k = known.get(tab);
   if (!k) {
-    k = { work: null, pr: null, asked: false, again: false, acting: false, github: false, route: null, allFiles: false, filter: '', folded: new Set(), into: null, kind: null, resting: false, unpushed: 0, poll: null, progress: null, ended: null, turns: 0, passed: null };
+    k = { work: null, pr: null, asked: false, again: false, acting: false, github: false, route: null, allFiles: false, filter: '', folded: new Set(), into: null, kind: null, resting: false, unpushed: 0, poll: null, progress: null, ended: null, turns: 0, passed: null, waitsSince: null };
     known.set(tab, k);
   }
   return k;
@@ -104,7 +106,7 @@ const typerOf = tab => (tab.worker ? text => typeToAgent(tab, text) : typers.get
 /** @param {Tab} tab */
 const stateNow = tab => {
   const k = knownOf(tab);
-  return stateOf({ work: k.work, busy: isAgentWorking(tab), merged: tab.worktree?.merged ?? null, pr: k.pr });
+  return stateOf({ work: k.work, busy: isBusy(tab), merged: tab.worktree?.merged ?? null, pr: k.pr });
 };
 
 /**
@@ -195,7 +197,7 @@ function settleAsk(tab) {
     k.passed = null;
     persist();
   }
-  if (!wt || now === DONE.working || (tab.worker && isLive(tab.worker.state))) return;
+  if (!wt || isBusy(tab) || (tab.worker && isLive(tab.worker.state))) return;
   const before = wt.ask ?? null;
   const ask = askAfterLook(before, { state: now, work: k.work, ended: k.ended });
   if (k.work) k.ended = null;
@@ -225,6 +227,7 @@ function followTurn(tab) {
 
 // A worker closed: its card leaves its starter's chat. A starter closed: its workers' cards come to their own chats.
 on(EVENTS.tabClosed, (/** @type {Tab} */ closed) => {
+  stopWaiting(closed);
   if (closed.worker) redrawOf(closed)();
   for (const t of state.tabs.values()) if (t.worker?.parent === closed.id) redrawOf(t)();
 });
@@ -236,10 +239,28 @@ on(EVENTS.agent, tab => {
   if (!has(t)) return;
   followTurn(t);
   if (isAgentWorking(t)) {
+    stopWaiting(t);
     knownOf(t).resting = false;
     if (t.worktree?.ask?.open) changed(t);
     else redrawOf(t)();
-  } else lookAtWork(t);
+    // Once its tasks ended, the look after the wait does.
+  } else if (!isWaitingToGoOn(t)) lookAtWork(t);
+});
+
+// Its background tasks: while they run the card says how many, and asks once the last one ended and the agent didn't
+// go on by itself.
+on(EVENTS.tasks, tab => {
+  const t = /** @type {Tab} */ (tab);
+  if (!has(t) || isAgentWorking(t)) return;
+  const k = knownOf(t);
+  if (runningTasks(t)) {
+    stopWaiting(t);
+    // Git is asked once per finish; another number of tasks only changes the card's words.
+    const finish = t.agent?.at ?? 0;
+    if (k.waitsSince === finish) return redrawOf(t)();
+    k.waitsSince = finish;
+    lookAtWork(t);
+  } else waitToGoOn(t, () => lookAtWork(t));
 });
 
 /**
@@ -297,7 +318,8 @@ function plainTopHtml(tab, now, work) {
   if (now === DONE.merged && merged) return topHtml(ICONS.tick, `Merged into ${merged.base}`, `${merged.commits} commit${merged.commits === 1 ? '' : 's'}`, stateWord(now));
   if (now === DONE.again && merged) return topHtml(ICONS.git, branch, againSummary(work, merged.base), stateWord(now));
   if (now === DONE.pr && k.pr) return topHtml(ICONS.git, `Pull request #${k.pr.number}`, branch, stateWord(now, k.pr));
-  return topHtml(ICONS.git, branch, k.work ? summary(k.work) : '', stateWord(now));
+  const tasks = isAgentWorking(tab) ? 0 : runningTasks(tab);
+  return topHtml(ICONS.git, branch, k.work ? summary(k.work) : '', tasks ? waitingForTasks(tasks) : stateWord(now));
 }
 
 /**
@@ -354,7 +376,8 @@ function cardHtml(tab) {
   if (reviewOf(tab)) return reviewHtml(tab);
   if (!k.work && !tab.worktree?.merged) return '';
   const work = /** @type {Work} */ (k.work);
-  if (k.resting) return restingHtml(tab, now, work);
+  // Folded by Keep working, its line opens the ways: not while tasks run.
+  if (k.resting && now !== DONE.working) return restingHtml(tab, now, work);
   const routes = work ? routesOf(now, work).filter(r => BUILT.has(r)) : [];
   if (!routes.length) return plainHtml(tab, now);
   return askingHtml({
