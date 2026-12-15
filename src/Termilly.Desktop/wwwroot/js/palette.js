@@ -762,9 +762,9 @@ const limitOf = kind => (kind === KIND.files && filter === PALETTE_VIEW.all ? FI
   : kind === KIND.conversations && filter === PALETTE_VIEW.all ? CONVERSATIONS_IN_ALL
   : filter === PALETTE_VIEW.closedAgents ? Infinity : LIMITS[kind]);
 
-/** Whether two rows are the same conversation, or the same closed agent: what stays selected as answers come. @param {PaletteResult} a @param {PaletteResult} b */
-const sameChat = (a, b) => (a.kind === KIND.conversations && b.kind === KIND.conversations && sameConversation(a, b))
-  || (a.kind === KIND.closed && b.kind === KIND.closed && !!a.chat && a.entry.id === b.entry.id && a.hit === b.hit && (!a.hit || a.match.line === b.match.line));
+/** Whether two rows are the same conversation, or the same closed terminal: what stays selected as answers come. @param {PaletteResult} a @param {PaletteResult} b */
+const sameResult = (a, b) => (a.kind === KIND.conversations && b.kind === KIND.conversations && sameConversation(a, b))
+  || (a.kind === KIND.closed && b.kind === KIND.closed && a.entry.id === b.entry.id && a.hit === b.hit && (!a.hit || a.match.line === b.match.line));
 
 function run() {
   input.placeholder = PLACEHOLDERS[filter] ?? PLACEHOLDERS.default;
@@ -799,7 +799,7 @@ function run() {
   }
   // More conversations came for the same search (a first read lists them as it goes): the one selected stays selected,
   // wherever it moved, so Enter resumes the one the user picked.
-  const stillThere = wasSelected ? results.findIndex(r => sameChat(r, wasSelected)) : -1;
+  const stillThere = wasSelected ? results.findIndex(r => sameResult(r, wasSelected)) : -1;
   selected = stillThere >= 0 ? stillThere : Math.min(selected, Math.max(0, results.length - 1));
   resultsEl.innerHTML = html;
   markSelected();
@@ -1207,10 +1207,13 @@ layer.addEventListener('click', () => {
   if (!layer.hidden && (document.getSelection()?.isCollapsed ?? true)) input.focus();
 });
 
+/** An open dialog (js/dialogs.js): it's on the page only while it's open. */
+const OPEN_DIALOG = '.modal-layer > .dialog';
+
 // Esc closes it wherever the focus is: in its preview, nowhere, or in a terminal that took it meanwhile (so the Esc
 // doesn't stop an agent there). A menu or a dialog open over it has its own Esc.
 window.addEventListener('keydown', e => {
-  if (e.key !== 'Escape' || layer.hidden || anyOpen()) return;
+  if (e.key !== 'Escape' || layer.hidden || anyOpen() || document.querySelectorAll(OPEN_DIALOG).length) return;
   const dialog = targetOf(e).closest?.('.modal-layer');
   if (dialog && dialog !== layer) return;
   e.preventDefault();

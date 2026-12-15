@@ -151,6 +151,15 @@ test('Recently closed finds an agent by what was said; All leaves that to its pa
   assert.equal(sentToHost.filter(s => s.type === PAGE.conversationsClosed).pop().text, '');
 });
 
+test('a shell picked before the conversations are searched stays picked when an agent comes in above it', async () => {
+  open('dir', { filter: PALETTE_VIEW.closed, entries: CLOSED });
+  assert.match(rows()[0], /class="res-title">shell</);
+  await reply(PAGE.conversationsClosed, HOST.conversationsOfclosed, {
+    found: [known('claude', PASTE, 'x', { found: true, snippets: [{ who: 'you', text: 'the dir', turn: 9 }] })], ready: true });
+  assert.match(text('pal-results'), /res-title">paste</);
+  assert.match(text('pal-preview'), /pv-title">.*?shell /s);
+});
+
 /** A row as an event's target. @param {number} index */
 const rowAt = index => ({ closest: () => ({ dataset: { index: String(index) } }) });
 
@@ -173,6 +182,11 @@ test('Esc closes it wherever the focus is, and never reaches a terminal; a dialo
   const esc = (/** @type {any} */ target) => pageKeys.forEach(fn => fn({ key: 'Escape', target, preventDefault: () => {}, stopPropagation: () => { stopped++; } }));
   esc({ closest: () => ({ id: 'some-dialog' }) });
   assert.deepEqual([isPaletteOpen(), stopped], [true, 0]);
+  const all = globalThis.document.querySelectorAll;
+  /** @type {any} */ (globalThis.document).querySelectorAll = (/** @type {string} */ sel) => (sel.includes('.dialog') ? [{}] : []);
+  esc({ closest: () => null });
+  assert.deepEqual([isPaletteOpen(), stopped], [true, 0], 'a dialog is open, its text clicked');
+  globalThis.document.querySelectorAll = all;
   esc({ closest: () => null });
   assert.deepEqual([isPaletteOpen(), stopped], [false, 1]);
   esc({ closest: () => null });
