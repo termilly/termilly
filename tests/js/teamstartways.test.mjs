@@ -310,7 +310,7 @@ test("a click on the + menu's Team run starts one in the workspace in front, thr
   const asked = listenForStarts();
   renderNewMenu();
   const html = byId['profile-items'].innerHTML;
-  assert.deepEqual([...html.matchAll(/data-new="(\w+)"/g)].map(m => m[1]), [MAKE.worktree, MAKE.teamRun, MAKE.computer, MAKE.ssh, MAKE.devices]);
+  assert.deepEqual([...html.matchAll(/data-new="(\w+)"/g)].map(m => m[1]), [MAKE.teamRun, MAKE.computer, MAKE.ssh, MAKE.devices]);
 
   // The entry opens a submenu now; its Write a goal is today's start, asked the same way.
   openFlyout();

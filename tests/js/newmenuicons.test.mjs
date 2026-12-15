@@ -12,8 +12,7 @@ test('each is drawn on the 16 pixel grid the menu shows it at', () => {
   for (const [name, svg] of Object.entries(NEW_MENU_ICONS)) assert.match(svg, /^<svg viewBox="0 0 16 16">/, name);
 });
 
-test('a worktree is as bright as the text, a team run the teams’ green, the others grey', () => {
-  assert.ok(css.includes(`.new-row[data-new="${MAKE.worktree}"] .new-glyph { color: var(--text); }`));
+test('a team run is the teams’ green, the others grey', () => {
   assert.ok(css.includes(`.new-row[data-new="${MAKE.teamRun}"] .new-glyph { color: var(--team); }`));
   assert.match(css, /^\.new-glyph \{[^}]*color: var\(--muted\);/m);
 });

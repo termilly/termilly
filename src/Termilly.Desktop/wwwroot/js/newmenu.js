@@ -14,8 +14,7 @@ import { escapeHtml, badgeHtml, ICONS } from './ui.js';
 import { byId, targetOf } from './dom.js';
 import { fuzzyMatch, markMatch } from './fuzzy.js';
 import { walkList, markRow } from './listcursor.js';
-import { newTab, switchWorkspace } from './panes.js';
-import { openNewWorktree } from './worktree.js';
+import { newTab } from './panes.js';
 import { NEW_MENU_ICONS } from './newmenuicons.js';
 import { switchTeam } from './teamswitch.js';
 import { SECTION } from './settings/page.js';
@@ -33,7 +32,7 @@ const ROW_ID = 'new-row-';
 const DIGIT = /^Digit([1-9])$/;
 const SELECTED = 'sel';
 /** What an entry that isn't a profile does, by its data-new; ssh and devices only open their submenus. */
-export const MAKE = Object.freeze({ worktree: 'worktree', teamRun: 'teamRun', team: 'team', refresh: 'refresh', computer: 'computer', sshHost: 'sshHost', ssh: 'ssh', devices: 'devices' });
+export const MAKE = Object.freeze({ teamRun: 'teamRun', team: 'team', refresh: 'refresh', computer: 'computer', sshHost: 'sshHost', ssh: 'ssh', devices: 'devices' });
 const LABEL = Object.freeze({
   agents: 'Agents', terminals: 'Terminals', computers: 'Termilly computers', ssh: 'SSH hosts', devices: 'Containers and serial',
   team: 'New team', computer: 'Add new Termilly computer', sshHost: 'Add new SSH host', refresh: 'Refresh containers and pods',
@@ -119,7 +118,6 @@ function wholeMenu() {
 
 /** What's made with agents besides starting one: nothing while no agent is installed, as there is none to run. @returns {Row[]} */
 const agentRows = () => (!installedAgents().length ? [] : [
-  { name: 'Agent in a worktree', make: MAKE.worktree, icon: NEW_MENU_ICONS.worktree },
   { name: 'Team run', make: MAKE.teamRun, icon: NEW_MENU_ICONS.team, submenu: teamEntries },
 ]);
 
@@ -230,9 +228,6 @@ export function makeOther(make, wsId = targetId()) {
   if (make === MAKE.team) return void switchTeam('', () => emit(EVENTS.openSettings, SECTION.teams));
   if (make === MAKE.computer) return addComputer();
   if (make === MAKE.sshHost) return addConnection();
-  // The worktree dialog is about the workspace in front.
-  if (wsId && wsId !== state.activeId) switchWorkspace(wsId);
-  openNewWorktree();
 }
 
 /** Opens what the row at `i` says, or its submenu with the keys in it. @param {number} i */

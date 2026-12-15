@@ -49,16 +49,12 @@ const ROW_HEADINGS = Object.freeze([[KIND.terminals, 'Terminals'], [KIND.agents,
 /** The rows, each under its heading. @param {Record<string, string[]>} chips the chips by kind */
 const rowsHtml = chips => ROW_HEADINGS.map(([kind, heading]) => rowHtml(heading, chips[kind])).join('');
 
-/**
- * This PC's chips, by row: the default shell first.
- * @param {Workspace} ws
- */
-function localRows(ws) {
+/** This PC's chips, by row: the default shell first. */
+function localRows() {
   const def = defaultProfile();
   const rows = launcherRows(state.profiles, def);
   const chip = (/** @type {SessionProfile} */ p) => profileChip(p, 'data-ew-profile', p.id === def);
   const agents = [...rows.agents.map(chip), makeChip(MAKE.teamRun, TEAM_ICON, 'Start a team run')];
-  if (ws.cwd) agents.push(makeChip(MAKE.worktree, ICONS.git, 'Agent in worktree'));
   return rowsHtml({ terminals: rows.terminals.map(chip), agents, hosts: rows.hosts.map(chip) });
 }
 
@@ -101,7 +97,7 @@ export function pageHtml(ws) {
   const sub = subHtml(ws);
   return `<div class="${PAGE_CLASS}"><div class="ew-body">
     <h3 class="ew-title">${escapeHtml(ws.name)}</h3>${sub ? `<div class="ew-sub">${sub}</div>` : ''}
-    ${ws.remote ? computerRows(ws.remote, ws.remoteWs) : localRows(ws)}
+    ${ws.remote ? computerRows(ws.remote, ws.remoteWs) : localRows()}
     ${footHtml(ws)}
   </div></div>`;
 }

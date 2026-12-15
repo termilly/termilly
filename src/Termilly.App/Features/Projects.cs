@@ -233,7 +233,7 @@ internal sealed class GitHandler(
     }
 }
 
-/// <summary>"New agent in worktree" (Worktrees.cs, js/worktree.js): creating, checking and removing an agent's worktree.</summary>
+/// <summary>Agents in worktrees (Worktrees.cs, js/worktree.js): creating, checking and removing an agent's worktree.</summary>
 internal sealed class WorktreeHandler(PageChannel page, Worktrees worktrees, WorktreeSetup setup, WorktreeWork work, WorktreeMerger merger, WorktreePublisher publisher) : IMessageHandler
 {
     public void Register(MessageRouter router)
