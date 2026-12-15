@@ -29,11 +29,11 @@ const isDone = (/** @type {string} */ id) => !!findTask(id)?.task.done;
 test('a merge finishes the tasks its prompts named, once: the next merge leaves one the user opened again', () => {
   const tab = setUp([{ id: 'aa1', text: 'A' }, { id: 'bb2', text: 'B' }]);
   linkTasks(tab, 'Implement A\n\nTo do task aa1');
-  assert.deepEqual(finishTasks(tab.worktree, document), ['aa1']);
+  assert.deepEqual(finishTasks(tab.worktree, globalThis.document), ['aa1']);
   assert.deepEqual([isDone('aa1'), isDone('bb2')], [true, false]);
   reopenTasks(['aa1']);
   linkTasks(tab, 'Implement B\n\nTo do task bb2');
-  assert.deepEqual(finishTasks(tab.worktree, document), ['bb2']);
+  assert.deepEqual(finishTasks(tab.worktree, globalThis.document), ['bb2']);
   assert.deepEqual([isDone('aa1'), isDone('bb2')], [false, true]);
 });
 
@@ -41,14 +41,16 @@ test('a task another terminal works on is left to it', () => {
   const tab = setUp([{ id: 'aa1', text: 'A', status: 'progress', terminal: 't2' }]);
   state.tabs.set('t2', /** @type {any} */ ({ id: 't2', wsId: 'w1' }));
   linkTasks(tab, 'To do task aa1');
-  assert.deepEqual(finishTasks(tab.worktree, document), []);
+  assert.deepEqual(finishTasks(tab.worktree, globalThis.document), []);
   assert.equal(isDone('aa1'), false);
+  state.tabs.delete('t2');
+  assert.deepEqual(finishTasks(tab.worktree, globalThis.document), [], 'nor by a later merge');
 });
 
 test('a task its own terminal works on is finished', () => {
   const tab = setUp([{ id: 'aa1', text: 'A', status: 'progress', terminal: 't1' }]);
   linkTasks(tab, 'To do task aa1');
-  assert.deepEqual(finishTasks(tab.worktree, document), ['aa1']);
+  assert.deepEqual(finishTasks(tab.worktree, globalThis.document), ['aa1']);
 });
 
 test('a prompt that names no task, or one that is gone, links nothing', () => {

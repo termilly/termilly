@@ -49,7 +49,7 @@ function heldElsewhere(task, wt) {
 
 /**
  * The worktree's work is merged: its tasks are done, with a note whose Undo opens them again. The worktree is no longer
- * for them, so a later merge doesn't finish one the user opened again.
+ * for any it named, so a later merge finishes neither one the user opened again nor one left to someone else.
  * @param {Worktree} wt
  * @param {Document} doc
  * @returns {string[]} the tasks this finished
@@ -61,7 +61,7 @@ export function finishTasks(wt, doc) {
   });
   for (const { ref, task } of finished) setStatus(ref, task.id, TASK_STATUS.done);
   const ids = finished.map(({ task }) => task.id);
-  if (wt.tasks) wt.tasks = wt.tasks.filter(id => !ids.includes(id));
+  delete wt.tasks;
   if (ids.length) {
     const what = ids.length === 1 ? `“${finished[0].task.text}” is done` : `${ids.length} tasks are done`;
     showToast({ text: what, action: { label: UNDO, run: () => reopenTasks(ids) } }, doc);
