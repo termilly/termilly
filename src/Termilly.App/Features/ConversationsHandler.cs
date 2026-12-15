@@ -17,6 +17,9 @@ internal sealed class ConversationsHandler(PageChannel page, Vault vault, Conver
     /// <summary>The newest search asked: one typed over before it ran isn't worth running.</summary>
     private long _latest;
 
+    /// <summary>1 while closed conversations wait to hear that the transcripts were looked at, whoever looks.</summary>
+    private int _closedWaits;
+
     public void Register(MessageRouter router)
     {
         router.On<FromPage.ConversationsSearch>(m =>
@@ -24,6 +27,7 @@ internal sealed class ConversationsHandler(PageChannel page, Vault vault, Conver
             var asked = Interlocked.Increment(ref _latest);
             Task.Run(() => Search(m, asked));
         });
+        router.On<FromPage.ConversationsClosed>(m => Task.Run(() => Closed(m)));
         router.On<FromPage.ConversationRead>(m => Task.Run(() => Read(m)));
         router.On<FromPage.ConversationOwn>(m =>
         {
@@ -66,6 +70,28 @@ internal sealed class ConversationsHandler(PageChannel page, Vault vault, Conver
         page.Post(new ToPage.ConversationsFound(m.RequestId, index.Search(m.Query ?? new ConversationQuery()), index.Ready));
     }
 
+    private void Closed(FromPage.ConversationsClosed m)
+    {
+        if (vault.IsLocked)
+        {
+            page.Post(new ToPage.ConversationsOfClosed(m.RequestId, [], Ready: false));
+            return;
+        }
+        // Every folder is noted: one new to the index is looked in before a conversation counts as missing.
+        var newFolders = (m.Folders ?? []).Count(index.SawFolder);
+        var fresh = index.Fresh && newFolders == 0;
+        page.Post(new ToPage.ConversationsOfClosed(m.RequestId, index.Closed(m.Sessions ?? [], m.Text), index.Ready && fresh));
+        if (!fresh)
+        {
+            Interlocked.Exchange(ref _closedWaits, 1);
+            Refresh();
+        }
+    }
+
+    /// <summary>
+    /// Looks at the transcripts and tells the page when they changed; also when they didn't while closed conversations
+    /// wait, as only then is one not found really missing. With another look running this does nothing: that one tells.
+    /// </summary>
     private void Refresh()
     {
         var wasReady = index.Ready;
@@ -73,7 +99,8 @@ internal sealed class ConversationsHandler(PageChannel page, Vault vault, Conver
         // A first read lists them as they're read, rather than all at once at the end.
         Action? readSome = wasReady ? null : () => page.Post(new ToPage.ConversationsChanged(StillReading: true));
         Storage.Try(() => changed = index.Refresh(readSome));
-        if (changed || (!wasReady && index.Ready))
+        var closedWait = index.Fresh && Interlocked.Exchange(ref _closedWaits, 0) == 1;
+        if (changed || (!wasReady && index.Ready) || closedWait)
         {
             page.Post(new ToPage.ConversationsChanged());
         }

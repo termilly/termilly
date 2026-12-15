@@ -28,6 +28,16 @@ internal sealed record ConversationHit(ConversationInfo Info, IReadOnlyList<Conv
 /// <summary>What a search found: the best ones, and how many there were in all.</summary>
 internal sealed record ConversationResults(IReadOnlyList<ConversationHit> Hits, int Total);
 
+/// <summary>One conversation: which agent's, and its session.</summary>
+internal sealed record ConversationKey(string Agent = "", string Session = "");
+
+/// <summary>
+/// A closed agent's conversation (js/closedchats.js): its last prompt on one line, how many turns it has, whether it has
+/// every searched word (<paramref name="Found"/>) and the turns with them.
+/// </summary>
+internal sealed record ClosedConversation(
+    ConversationInfo Info, string LastPrompt, int Turns, bool Found, IReadOnlyList<ConversationSnippet> Snippets);
+
 /// <summary>Searches conversations: every word must be there; a title beats a prompt, which beats a reply.</summary>
 internal static class ConversationSearch
 {
@@ -69,6 +79,22 @@ internal static class ConversationSearch
             .Take(limit)
             .ToArray();
         return new ConversationResults(ranked, found.Count);
+    }
+
+    /// <summary>The conversations of closed terminals, all that are known, each with whether and where it has the words.</summary>
+    public static IReadOnlyList<ClosedConversation> Closed(IEnumerable<Conversation> all, IReadOnlyList<ConversationKey> keys, string text)
+    {
+        var asked = keys.ToHashSet();
+        var words = text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+        return all.Where(c => asked.Contains(new ConversationKey(c.Info.Agent, c.Info.Session)))
+            .Select(c => Closed(c, words.Length > 0 ? Match(c, words, who: null)?.Item1 : null))
+            .ToArray();
+    }
+
+    private static ClosedConversation Closed(Conversation c, ConversationHit? hit)
+    {
+        var last = c.Turns.LastOrDefault(t => t.Who == Speaker.You)?.Text ?? "";
+        return new ClosedConversation(c.Info, Excerpt(last, []), c.Turns.Count, hit is not null, hit?.Snippets ?? []);
     }
 
     private static bool Passes(ConversationInfo info, ConversationQuery q, long now) =>

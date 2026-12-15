@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 
 globalThis.document = /** @type {any} */ ({ documentElement: { dataset: {} }, addEventListener() {} });
 globalThis.window = /** @type {any} */ ({ addEventListener() {} });
-const { roomPast, dockEdgeAt, SIDEBAR_DOCK } = await import('../../src/Termilly.Desktop/wwwroot/js/sidebardock.js');
+const { roomPast, dockArea, dockEdgeAt, NOTEPAD_DOCK, TODO_DOCK, SIDEBAR_DOCK } = await import('../../src/Termilly.Desktop/wwwroot/js/sidebardock.js');
 
 const CSS_DIR = new URL('../../src/Termilly.Desktop/wwwroot/css/', import.meta.url);
 const css = ['panels.css', 'inbox.css', 'todo.css', 'panes.css'].map(f => readFileSync(new URL(f, CSS_DIR), 'utf8')).join('\n')
@@ -54,6 +54,42 @@ test('the Notepad and To do dock inside all the sidebars', () => {
   assert.equal(rule('.notepad-panel').right, 'var(--sidebars-dock, 0px)');
   assert.match(rule('.todo-panel').right, /var\(--sidebars-dock, 0px\)/);
   assert.match(rule('.todo-panel[data-side="top"], .todo-panel[data-side="bottom"]').right, /var\(--sidebars-dock, 0px\)/);
+});
+
+test('a Notepad or To do on a side takes the full height, and one on the top or bottom ends where it starts', () => {
+  assert.equal(rule('.todo-panel').top, '0');
+  assert.equal(rule('.todo-panel').bottom, '0');
+  const across = rule('.notepad-panel[data-side="top"], .notepad-panel[data-side="bottom"]');
+  assert.equal(across.left, `var(${TODO_DOCK}-left, 0px)`);
+  assert.equal(across.right, `calc(var(${TODO_DOCK}, 0px) + var(--sidebars-dock, 0px))`);
+  const todoAcross = rule('.todo-panel[data-side="top"], .todo-panel[data-side="bottom"]');
+  assert.equal(todoAcross.left, `var(${NOTEPAD_DOCK}-left, 0px)`);
+  assert.equal(todoAcross.right, `calc(var(${NOTEPAD_DOCK}, 0px) + var(--sidebars-dock, 0px))`);
+});
+
+test('both on the same edge, To do docks just inside the Notepad', () => {
+  assert.equal(rule('.todo-panel').right, `calc(var(${NOTEPAD_DOCK}, 0px) + var(--sidebars-dock, 0px))`);
+  assert.equal(rule('.todo-panel[data-side="left"]').left, `var(${NOTEPAD_DOCK}-left, 0px)`);
+  assert.equal(rule('.todo-panel[data-side="top"]').top, `var(${NOTEPAD_DOCK}-top, 0px)`);
+  assert.equal(rule('.todo-panel[data-side="bottom"]').bottom, `var(${NOTEPAD_DOCK}-bottom, 0px)`);
+});
+
+test('a drag shows the place it docks at: the full height on a side, between the side tools on the top', () => {
+  const workspace = { left: 100, top: 50, right: 1700, bottom: 950 };
+  /** @param {Record<string, number>} open @returns {(cssVar: string) => number} */
+  const room = open => cssVar => open[cssVar] ?? 0;
+  const todo = { inside: NOTEPAD_DOCK, beside: NOTEPAD_DOCK };
+  const notepad = { beside: TODO_DOCK };
+  // The Notepad on top and the notification center open: To do goes beside the center, from the top down.
+  const notepadOnTop = room({ '--notepad-dock-top': 260, '--inbox-dock': 470 });
+  assert.deepEqual(dockArea(workspace, 'right', todo, notepadOnTop), { left: 100, top: 50, right: 1230, bottom: 950 });
+  assert.deepEqual(dockArea(workspace, 'top', todo, notepadOnTop), { left: 100, top: 310, right: 1230, bottom: 950 });
+  // To do on the right: the Notepad on top ends where it starts, and on the right goes outside it.
+  const todoOnRight = room({ '--todo-dock': 400, '--inbox-dock': 470 });
+  assert.deepEqual(dockArea(workspace, 'top', notepad, todoOnRight), { left: 100, top: 50, right: 830, bottom: 950 });
+  assert.deepEqual(dockArea(workspace, 'right', notepad, todoOnRight), { left: 100, top: 50, right: 1230, bottom: 950 });
+  // To do on the left, the same.
+  assert.deepEqual(dockArea(workspace, 'bottom', notepad, room({ '--todo-dock-left': 300 })), { left: 400, top: 50, right: 1700, bottom: 950 });
 });
 
 test('with a sidebar open, dragging to the right edge of the terminals docks on the right', () => {

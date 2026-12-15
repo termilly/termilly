@@ -19,7 +19,7 @@ internal sealed record WorkCommit(string Hash, string Subject);
 internal sealed record WorkCommits(IReadOnlyList<WorkCommit> Commits, int Total);
 
 internal sealed record WorkInfo(string Branch, string Base, string From, string Head, int Commits, IReadOnlyList<WorkFile> Files, int Uncommitted, IReadOnlyList<string>? Conflicts, bool Exists,
-    bool BaseOnRemote = false, int Behind = 0, int? Ahead = null);
+    bool BaseOnRemote = false, int Behind = 0, int? Ahead = null, long EditedAt = 0);
 
 /// <summary>
 /// The done card of an agent in a worktree (js/worktreedone.js): what its branch holds against a branch, whether a
@@ -32,6 +32,8 @@ internal sealed partial class WorktreeWork(LocalGit git)
     internal const string Diff = "diff";
     /// <summary>A...B: what B changed since the two parted.</summary>
     private const string SinceParting = "...";
+    private const string Untracked = "--others";
+    private const string NotIgnored = "--exclude-standard";
     private const string MergeTree = "merge-tree";
     private const string WriteTree = "--write-tree";
     private const string NoMessages = "--no-messages";
@@ -103,7 +105,19 @@ internal sealed partial class WorktreeWork(LocalGit git)
         var remote = RemoteOf(repo, into);
         int? ahead = remote is null ? null : int.Parse(git.Text(repo, GitCommands.RevList, Count, remote + GitCommands.Range + i), CultureInfo.InvariantCulture);
         return new WorkInfo(branch, into, from, head, commits, files, uncommitted, commits > 0 ? Conflicts(repo, i, b) : [], exists,
-            remote is not null, behind, ahead);
+            remote is not null, behind, ahead, uncommitted > 0 ? EditedAt(path) : 0);
+    }
+
+    /// <summary>
+    /// When the files not committed were last edited, in Unix milliseconds: their count alone doesn't tell that an agent
+    /// went on with the same ones. 0 when none is there any more (deleted).
+    /// </summary>
+    private long EditedAt(string path)
+    {
+        var changed = git.Text(path, Diff, GitCommands.NameOnly, GitCommands.Options.NulTerminated, GitCommands.Head);
+        var added = git.Text(path, GitCommands.ListFiles, GitCommands.Options.NulTerminated, Untracked, NotIgnored);
+        return changed.Split('\0').Concat(added.Split('\0')).Where(f => f.Length > 0).Select(f => new FileInfo(Path.Combine(path, f)))
+            .Where(f => f.Exists).Select(f => new DateTimeOffset(f.LastWriteTimeUtc).ToUnixTimeMilliseconds()).DefaultIfEmpty().Max();
     }
 
     /// <summary>

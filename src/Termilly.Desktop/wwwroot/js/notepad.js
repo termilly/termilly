@@ -16,7 +16,8 @@ import { showToast, TOAST } from './toasts.js';
 import { padLinks } from './notepadlinks.js';
 import { KEY_ID } from './keymap.js';
 import { copyOut as copyFrom, textBoxMenu } from './textmenu.js';
-import { dockPanel, NOTEPAD_DOCK } from './dockpanel.js';
+import { dockPanel } from './dockpanel.js';
+import { NOTEPAD_DOCK, TODO_DOCK } from './sidebardock.js';
 import { padView, NP_FONT, wireSpot } from './notepadview.js';
 import { addToTodoItem } from './todomenu.js';
 import { fileStartItems, workspaceOfPath } from './teamstartentry.js';
@@ -286,7 +287,7 @@ const NOTEPAD_HANDLE = '.files-title';
 
 const dock = dockPanel({
   panel, head, key: WINDOW_KEY, name: NAME, icon: /** @type {Element} */ (button.firstElementChild).outerHTML, handle: NOTEPAD_HANDLE,
-  dockVar: NOTEPAD_DOCK, stored: () => state.notepad, button, show, render, focus: focusPage,
+  dockVar: NOTEPAD_DOCK, beside: TODO_DOCK, stored: () => state.notepad, button, show, render, focus: focusPage,
 });
 
 /** The Notepad on or off from its shortcut (Ctrl+Shift+M): opened with no pages, it starts one to type into at once. */

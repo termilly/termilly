@@ -283,7 +283,8 @@ interface Tab {
     /** Made when the terminal opened: its branch has a placeholder's name until the first prompt names it. */
     unnamed?: boolean;
     /** The To do tasks its prompts were given with {{todo}}: a merge finishes them (js/worktreetasks.js). */
-    tasks?: string[]; merged?: import('../wwwroot/js/worktreedonerules.js').Merged | null } | null;
+    tasks?: string[]; merged?: import('../wwwroot/js/worktreedonerules.js').Merged | null;
+    ask?: import('../wwwroot/js/worktreeaskrules.js').WorkAsk | null } | null;
   /** What Termilly told its agent besides the prompt as this session started (js/guidesatstart.js). */
   guides?: { session: string | null; text: string } | null;
   /** Termilly starts its next agent on a prompt of its own, so that one gets no guides besides; its session once it asked. */
