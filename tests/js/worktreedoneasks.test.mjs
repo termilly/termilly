@@ -25,14 +25,17 @@ globalThis.document = /** @type {any} */ ({ documentElement: stub(), body: stub(
 globalThis.localStorage = /** @type {any} */ ({ getItem: () => null, setItem() {} });
 globalThis.addEventListener = () => {};
 globalThis.matchMedia = stub;
+globalThis.requestAnimationFrame = () => 0;
 globalThis.devicePixelRatio = 1;
 // Fake timers: the modules' own intervals don't keep the test running.
 mock.timers.enable({ apis: ['setTimeout', 'setInterval'] });
 
-const { state, emit, EVENTS } = await import('../../src/Termilly.Desktop/wwwroot/js/store.js');
+const { state, emit, agentChanged, EVENTS } = await import('../../src/Termilly.Desktop/wwwroot/js/store.js');
 const { needsCount, allNotes } = await import('../../src/Termilly.Desktop/wwwroot/js/inbox.js');
 const { heldWork } = await import('../../src/Termilly.Desktop/wwwroot/js/worktreeasks.js');
-const { wireDone } = await import('../../src/Termilly.Desktop/wwwroot/js/worktreedone.js');
+const { wireDone, doneHtml } = await import('../../src/Termilly.Desktop/wwwroot/js/worktreedone.js');
+const { GOES_ON_MS } = await import('../../src/Termilly.Desktop/wwwroot/js/worktreebusy.js');
+await import('../../src/Termilly.Desktop/wwwroot/js/backgroundtasks.js');
 
 const branch = (/** @type {object} */ extra = {}) => ({ branch: 'agent/x', base: 'main', from: 'a', head: 'h1', commits: 1, files: [], uncommitted: 0, conflicts: [], exists: true, ...extra });
 const settled = () => new Promise(resolve => setImmediate(() => setImmediate(resolve)));
@@ -156,5 +159,91 @@ test("a team member's work is its team's business", async () => {
   tab.team = { run: 'r', member: 'm' };
   await turn(tab);
   assert.equal(needsCount(), 0);
+  close(tab);
+});
+
+/** The host's list of a terminal's background tasks, this many of them running. @param {any} tab @param {number} running */
+async function tasksRun(tab, running) {
+  const tasks = [0, 1].map(i => ({ id: `t${i}`, state: i < running ? 'running' : 'done' }));
+  toPage(JSON.stringify({ type: 'agent:tasks', id: tab.id, tasks }));
+  await settled();
+}
+/** An agent's state as its hooks say it, through the store: a finish waits there for the tasks. @param {any} tab @param {string} said */
+async function hooksSay(tab, said) {
+  tab.agent = { state: said, at: ++clock, unread: false, source: 'hooks', kind: 'claude' };
+  agentChanged(tab);
+  await settled();
+}
+const QUESTION = /Where does the work go/;
+/** A turn that ended with both its background tasks running. @param {string} id */
+async function waiting(id) {
+  work = branch();
+  const opened = open(id);
+  opened.tab.agentTurns++;
+  await hooksSay(opened.tab, 'working');
+  await tasksRun(opened.tab, 2);
+  await hooksSay(opened.tab, 'done');
+  return opened;
+}
+
+test('while background tasks run the card only says so, and nothing needs the user', async () => {
+  const { tab } = await waiting('b1');
+  assert.match(doneHtml(tab), /Waiting for 2 background tasks/);
+  assert.doesNotMatch(doneHtml(tab), QUESTION);
+  assert.doesNotMatch(doneHtml(tab), /<button/);
+  assert.equal(needsCount(), 0);
+  await tasksRun(tab, 1);
+  assert.match(doneHtml(tab), /Waiting for 1 background task</);
+  close(tab);
+});
+
+test('once the last task ended and the agent stays done, it asks, once, about what the branch holds then', async () => {
+  const { tab } = await waiting('b2');
+  work = branch({ head: 'h2', commits: 2 });
+  await tasksRun(tab, 0);
+  assert.doesNotMatch(doneHtml(tab), QUESTION, 'not yet: the agent may go on');
+  mock.timers.tick(GOES_ON_MS);
+  await settled();
+  assert.match(doneHtml(tab), QUESTION);
+  const notes = allNotes().notes.filter(n => n.tabId === tab.id && n.status === 'needs');
+  assert.deepEqual(notes.map(n => n.detail), ['2 commits ready. Where does the work go?']);
+  close(tab);
+});
+
+test('an agent that goes on after its tasks is waited for too', async () => {
+  const { tab } = await waiting('b3');
+  await tasksRun(tab, 0);
+  await hooksSay(tab, 'working');
+  mock.timers.tick(GOES_ON_MS);
+  await settled();
+  assert.doesNotMatch(doneHtml(tab), QUESTION);
+  assert.equal(needsCount(), 0);
+  await hooksSay(tab, 'done');
+  assert.match(doneHtml(tab), QUESTION);
+  assert.equal(needsCount(), 1);
+  close(tab);
+});
+
+test('a row that waited already stays away, and known, while tasks run', async () => {
+  work = branch();
+  const { tab } = open('b4');
+  await turn(tab);
+  const { key } = allNotes().notes[0];
+  await hooksSay(tab, 'working');
+  await tasksRun(tab, 1);
+  await hooksSay(tab, 'done');
+  assert.equal(needsCount(), 0);
+  assert.deepEqual(heldWork(), [key]);
+  close(tab);
+});
+
+test('tasks that end after the agent failed leave no card stuck waiting', async () => {
+  const { tab } = await waiting('b5');
+  await hooksSay(tab, 'error');
+  assert.match(doneHtml(tab), /Waiting for 2 background tasks/);
+  await tasksRun(tab, 0);
+  mock.timers.tick(GOES_ON_MS);
+  await settled();
+  assert.match(doneHtml(tab), QUESTION);
   close(tab);
 });

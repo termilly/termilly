@@ -335,6 +335,8 @@ export const EVENTS = Object.freeze({
   sidebar: 'sidebar',
   snippets: 'snippets',
   tab: 'tab',
+  /** Another number of a terminal's background tasks run, or its agent's finish now waits for them (agentChanged). */
+  tasks: 'tasks',
   tabClosed: 'tabClosed',
   /** Agent teams or a run changed (js/teamstate.js): the run, when it's one. */
   teams: 'teams',
@@ -688,6 +690,7 @@ export function agentChanged(tab) {
     tab.agent.heldDone = true;
     tab.agent.unread = false;
     activityChanged(tab, true);
+    emit(EVENTS.tasks, tab);
     return;
   }
   if (tab.agent) tab.agent.heldDone = false;

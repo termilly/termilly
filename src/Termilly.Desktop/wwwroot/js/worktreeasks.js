@@ -5,7 +5,7 @@
 
 import { state, emit, persist, tabTitle, EVENTS } from './store.js';
 import { AGENT_STATE } from './constants.js';
-import { isAgentWorking } from './agentline.js';
+import { isBusy } from './worktreebusy.js';
 import { agentKind } from './agentkinds.js';
 import { isLive } from './workerrules.js';
 import { STATUS } from './inboxhistory.js';
@@ -23,11 +23,11 @@ import { answeredAsk } from './worktreeaskrules.js';
 export const chatOf = tab => (tab.worker && state.tabs.get(tab.worker.parent)) || tab;
 
 /**
- * Whether a terminal's card is there, asking: not while its agent works, a worker hasn't reported, or a review runs,
+ * Whether a terminal's card is there, asking: not while its agent or its background tasks work, a worker hasn't reported, or a review runs,
  * nor in a terminal that doesn't show the Chat, where the card is.
  * @param {Tab} tab
  */
-const asksNow = tab => !!tab.worktree?.ask?.open && !isAgentWorking(tab) && !(tab.worker && isLive(tab.worker.state))
+const asksNow = tab => !!tab.worktree?.ask?.open && !isBusy(tab) && !(tab.worker && isLive(tab.worker.state))
   && !isReviewing(tab) && !!chatOf(tab).compactView;
 
 /** @param {Tab} tab */
@@ -47,9 +47,9 @@ function noteOf(tab) {
 }
 
 /**
- * The rows hidden only while their agent goes on by itself: back as they were, they don't alert again (js/inboxalert.js).
+ * The rows hidden only while their agent goes on by itself, or its background tasks run: back as they were, they don't alert again (js/inboxalert.js).
  */
-export const heldWork = () => [...state.tabs.values()].filter(t => t.worktree?.ask?.open && isAgentWorking(t)).map(keyOf);
+export const heldWork = () => [...state.tabs.values()].filter(t => t.worktree?.ask?.open && isBusy(t)).map(keyOf);
 
 /** The cards that wait on the user now. @returns {WorkNote[]} */
 export const workNotes = () => [...state.tabs.values()].filter(asksNow).map(noteOf);
