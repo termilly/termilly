@@ -63,3 +63,22 @@ test('whatever changes between two draws, the kept lines draw as anew', () => {
     assert.equal(join(linesParts(lines, links, as, cache)), linesHtml(lines, links, as), JSON.stringify(as));
   }
 });
+
+test('a time follows the computer\'s time zone when it changes, also to one with the same offset then', () => {
+  const was = process.env.TZ;
+  const cache = lineCache();
+  const at = month => [{ ...prompt('z', 'hi'), at: Date.UTC(2026, month, 15, 12) }];
+  const none = { paths: () => [], plainClick: false };
+  const shown = lines => /data-time="(\d+)/.exec(join(linesParts(lines, none, {}, cache)))?.[1];
+  try {
+    process.env.TZ = 'America/New_York';
+    assert.equal(Number(shown(at(0))), 7);
+    const july = at(6);
+    assert.equal(Number(shown(july)), 8);
+    process.env.TZ = 'America/Lima';
+    assert.equal(Number(shown(july)), 7);
+  } finally {
+    if (was === undefined) delete process.env.TZ;
+    else process.env.TZ = was;
+  }
+});

@@ -256,19 +256,25 @@ const cutHtml = line => (line.cut
   ? `<div class="cv-note">Only the start is shown. <button class="link-btn ${OPEN_TERMINAL.slice(1)}">Open terminal</button> for the rest.</div>`
   : '');
 
-/** @type {Map<number, { short: Intl.DateTimeFormat, long: Intl.DateTimeFormat }>} */
+/**
+ * The computer's time zone at a time, as its offset and name: what follows the clock in "10:00:00 GMT-0500 (…)".
+ * @param {Date} when
+ */
+const zoneOf = when => when.toTimeString().slice('00:00:00 '.length);
+
+/** @type {Map<string, { short: Intl.DateTimeFormat, long: Intl.DateTimeFormat }>} */
 const formatsMade = new Map();
 /**
- * How times are written, made once per offset: making one takes a few milliseconds, and a formatter keeps the time
- * zone it was made in, which may change while Termilly runs.
- * @param {number} offset
+ * How times are written, made once per time zone: making one takes a few milliseconds, and it keeps the zone it was made
+ * in, which may change while Termilly runs.
+ * @param {string} zone
  */
-function timeFormats(offset) {
-  const made = formatsMade.get(offset) ?? {
+function timeFormats(zone) {
+  const made = formatsMade.get(zone) ?? {
     short: new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' }),
     long: new Intl.DateTimeFormat(undefined, { dateStyle: 'full', timeStyle: 'medium' }),
   };
-  formatsMade.set(offset, made);
+  formatsMade.set(zone, made);
   return made;
 }
 
@@ -282,7 +288,7 @@ function timeFormats(offset) {
 function timeHtml(line, how) {
   if (line.at == null || (how.amount === agentView.custom && how.picks?.time === false)) return '';
   const when = new Date(line.at);
-  const { short, long } = timeFormats(when.getTimezoneOffset());
+  const { short, long } = timeFormats(zoneOf(when));
   const shown = short.format(when);
   const whole = long.format(when);
   return `<time class="cv-time" datetime="${when.toISOString()}" data-time="${escapeHtml(shown)}" title="${escapeHtml(whole)}"></time>`;
@@ -346,7 +352,7 @@ function madeFrom(line, links, how, place) {
   return [
     links.paths(line), links.plainClick, how.amount, how.picks?.under, how.picks?.time, !line.done && !!how.live,
     prompt && place.first, prompt && place.last, line === place.reply,
-    line.at == null ? 0 : new Date(line.at).getTimezoneOffset(),
+    line.at == null ? '' : zoneOf(new Date(line.at)),
     ...Object.values(TOGGLE).map(what => clicked(how, what, line.key)),
   ];
 }
