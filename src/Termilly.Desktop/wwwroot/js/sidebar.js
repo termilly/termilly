@@ -52,7 +52,7 @@ import { lockOnRow } from './allowmark.js';
 import { keepsTab, keepsRemote, sidebarFilter } from './sidebarfilter.js';
 import { isFiltering, keepsRuns } from './sidebarfilterrules.js';
 import { listActivityOf } from './listactivity.js';
-import { groupsHtml, onGroupClick } from './sidebargroups.js';
+import { groupsHtml, onGroupClick, onGroupMenu } from './sidebargroups.js';
 import { wireGroupDrag } from './sidebargroupdrag.js';
 import { drawSidebarBar } from './sidebarbar.js';
 
@@ -555,7 +555,7 @@ list.addEventListener('contextmenu', e => {
   // A name being edited in its row gets the text menu (js/browsermenu.js), not the row's.
   if (targetOf(e).closest('input')) return;
   e.preventDefault();
-  if (onRunMenu(e)) return;
+  if (onRunMenu(e) || onGroupMenu(e)) return;
   if (targetOf(e).closest('[data-machine]')) {
     showMenu([...kindMenu(THIS_PC), { label: 'Add a computer', icon: ICONS.plus, action: addComputer }], { x: e.clientX, y: e.clientY });
     return;

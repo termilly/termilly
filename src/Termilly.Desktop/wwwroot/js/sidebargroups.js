@@ -5,10 +5,11 @@
 
 import { state, persist, emit, getSetting, EVENTS } from './store.js';
 import { escapeHtml, ICONS } from './ui.js';
-import { SEPARATOR } from './popups.js';
+import { SEPARATOR, showMenu } from './popups.js';
 import { targetOf } from './dom.js';
 import { focusTab } from './panes.js';
 import { openSchedules } from './scheduleswindow.js';
+import { runNow } from './schedules.js';
 import { GIT_TAB } from './gitwindowstate.js';
 import { reopen, openPalette, PALETTE_VIEW } from './palette.js';
 import { closedTerminal, closedTerminalUsed } from './closedterminals.js';
@@ -113,5 +114,23 @@ export function onGroupClick(e) {
   else if (closed) openClosed(closed);
   else if (target.closest(`[${GO.closedAll}]`)) openPalette({ filter: PALETTE_VIEW.closedAgents });
   else return false;
+  return true;
+}
+
+/**
+ * A Coming up row's menu.
+ * @param {string} id the schedule's
+ * @returns {import('./popups.js').MenuEntry[]}
+ */
+export const scheduleMenuItems = id => [{ label: 'Run now', icon: ICONS.play, action: () => runNow(id) }];
+
+/**
+ * A right-click in a group: a Coming up row's menu; true when it was one.
+ * @param {MouseEvent} e
+ */
+export function onGroupMenu(e) {
+  const schedule = valueOf(targetOf(e), GO.schedule);
+  if (!schedule) return false;
+  showMenu(scheduleMenuItems(schedule), { x: e.clientX, y: e.clientY });
   return true;
 }

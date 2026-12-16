@@ -13,7 +13,7 @@ const { AGENT_STATE } = await import(`${js}/constants.js`);
 const { HOST } = await import(`${js}/protocol.js`);
 const { keepsTab, keepsRemote, setFilter, sidebarFilter, filterMenuItems, filterLineHtml } = await import(`${js}/sidebarfilter.js`);
 const { SHOW, KIND, NO_FILTER } = await import(`${js}/sidebarfilterrules.js`);
-const { groupsHtml, groupsMenuItems, onGroupClick, moveGroup } = await import(`${js}/sidebargroups.js`);
+const { groupsHtml, groupsMenuItems, onGroupClick, onGroupMenu, scheduleMenuItems, moveGroup } = await import(`${js}/sidebargroups.js`);
 const { GROUP } = await import(`${js}/sidebargrouprules.js`);
 
 const leaf = (/** @type {string} */ tabId) => ({ kind: 'leaf', tabId });
@@ -137,4 +137,11 @@ test('a heading dropped before another moves its group there, under the list and
   assert.deepEqual([...groupsHtml().matchAll(/data-group="(\w+)"/g)].map(m => m[1]), [GROUP.ports, GROUP.waiting]);
   assert.deepEqual(groupsMenuItems().slice(1, 3).map(i => /** @type {any} */ (i).label), ['Open ports', 'Waiting for you']);
   assert.equal(state.sidebar.groups?.order?.[0], GROUP.ports);
+});
+
+test('a Coming up row\'s menu runs its schedule now', () => {
+  assert.deepEqual(scheduleMenuItems('s1').map(i => typeof i === 'object' && i.label), ['Run now']);
+  const on = (/** @type {string | null} */ id) => ({ clientX: 0, clientY: 0, target: { closest: (/** @type {string} */ sel) => (id && sel === '[data-group-schedule]' ? { getAttribute: () => id } : null) } });
+  assert.equal(onGroupMenu(/** @type {any} */ (on('s1'))), true);
+  assert.equal(onGroupMenu(/** @type {any} */ (on(null))), false, 'a right-click elsewhere is not a Coming up row\'s');
 });
