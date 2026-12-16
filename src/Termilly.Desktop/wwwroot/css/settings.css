@@ -21,7 +21,8 @@
 .set-nav-item { display: flex; align-items: center; gap: 10px; padding: 7px 10px; border-radius: 7px; outline: none; color: var(--muted); font-size: 13px; text-align: left; }
 .set-nav-item:hover, .set-nav-item:focus-visible { background: var(--hover); color: var(--text); }
 .set-nav-item.on { background: var(--accent-fill); color: var(--text-strong); }
-.set-nav-item svg { width: 15px; height: 15px; flex: none; stroke-width: 1.4; }
+/* At the 16px and 1px line the icons are drawn for: 15px and 1.4 blurred every edge. */
+.set-nav-item svg { width: 16px; height: 16px; flex: none; stroke-width: 1; }
 /* A whole-pixel icon (js/pixelicon.js, SSH's letters) stays at the 16px it was drawn for. */
 .set-nav-item svg.px-icon { width: 16px; height: 16px; }
 .set-nav-item.on svg { color: var(--accent); }
