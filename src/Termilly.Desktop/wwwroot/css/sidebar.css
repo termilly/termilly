@@ -82,8 +82,11 @@ body[data-sidebar="rail"] .side-rail { opacity: 1; pointer-events: auto; }
 /* In use (the keys are in it), as a terminal or a tool is. */
 #sidebar:focus-within { border-color: var(--border-strong); box-shadow: 0 0 0 var(--hairline) var(--accent-soft); }
 #sidebar:focus-within .side-head { color: var(--text); }
-/* The 1px keeps the buttons on whole pixels, as a terminal's (panes.css .pane-actions). */
-.side-actions { display: flex; gap: 2px; padding-bottom: 1px; }
+/* An odd 23px button around a 13px icon: the icons' middle lines (the + and the funnel's stem) sit on the button's
+   middle pixel, and the button lands on whole pixels in the header's 29px. */
+.side-actions { display: flex; gap: 2px; }
+.side-actions > .side-btn { width: 23px; height: 23px; }
+.side-actions > .side-btn svg { width: 13px; height: 13px; }
 .side-btn { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 6px; color: var(--muted); }
 .side-btn:hover { background: var(--hover); color: var(--text); }
 /* Drawn on a 14-unit grid at 14 px: one unit per pixel, lines on half pixels, centred on whole pixels. */

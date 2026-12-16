@@ -3,20 +3,21 @@
 // is on), the groups button with its menu, and the chip that names the filter with a cross to clear it. Both menus stay
 // open while things are ticked in them.
 
-import { ICONS } from './ui.js';
 import { showStayingMenu } from './popups.js';
 import { byId, targetOf } from './dom.js';
 import { filterMenuItems, filterLineHtml, sidebarFilter, setFilter, CLEAR_FILTER } from './sidebarfilter.js';
 import { isFiltering, NO_FILTER } from './sidebarfilterrules.js';
 import { groupsMenuItems } from './sidebargroups.js';
 
-/** Two boxes, one over the other: the groups under the list. Drawn for 14px on the half pixel, as the bar's others. */
-const GROUPS_ICON = '<svg viewBox="0 0 14 14"><rect x="2.5" y="2.5" width="9" height="3"/><rect x="2.5" y="8.5" width="9" height="3"/></svg>';
+/** Two boxes, one over the other: the groups under the list. Drawn for 13px on the half pixel, as the bar's others. */
+const GROUPS_ICON = '<svg viewBox="0 0 13 13"><rect x="2.5" y="2.5" width="8" height="2"/><rect x="2.5" y="8.5" width="8" height="2"/></svg>';
+/** The funnel, in whole pixels for 13px, its stem on the middle pixel. */
+const FILTER_ICON = '<svg viewBox="0 0 13 13"><path fill="currentColor" stroke="none" d="M1 2h11v1H1zM2 3h1v1H2zM10 3h1v1h-1zM3 4h1v1H3zM9 4h1v1H9zM4 5h1v1H4zM8 5h1v1H8zM5 6h1v4H5zM7 6h1v4H7zM5 10h3v1H5z"/></svg>';
 /** The funnel while a filter is on. */
 const FILTERING = 'filtering';
 
 const filterButton = byId('ws-filter'), groupsButton = byId('ws-groups'), line = byId('ws-filter-line');
-filterButton.innerHTML = ICONS.filter;
+filterButton.innerHTML = FILTER_ICON;
 groupsButton.innerHTML = GROUPS_ICON;
 filterButton.addEventListener('click', () => showStayingMenu(filterMenuItems, filterButton));
 groupsButton.addEventListener('click', () => showStayingMenu(groupsMenuItems, groupsButton));
