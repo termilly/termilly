@@ -133,3 +133,31 @@ step('a plain click on a row still opens the terminal in the workspace folder', 
   await until(async () => (await workspace()).count === before.count + 1, 'one more terminal');
   assert.equal((await workspace()).trees.length, before.trees.length, 'not in a worktree');
 });
+
+step('a branch the repository has already is refused in the card', async () => {
+  const { shell } = await profiles();
+  await openMenu();
+  await app.waitFor('#profile-items .new-row');
+  await clickButton(shell);
+  await app.waitFor('.dialog [name=branch]');
+  await until(async () => app.eval(() => globalThis.document.querySelectorAll('.dialog [name=base] option').length > 1), 'the branches listed');
+  await app.eval(() => { globalThis.document.querySelector('.dialog [name=branch]').value = 'main'; });
+  await app.click('.dialog [data-ok]');
+  await until(async () => app.eval(() => !globalThis.document.querySelector('.dialog [data-error]').hidden), 'the reason');
+  assert.equal(await app.eval(() => globalThis.document.querySelector('.dialog [data-error]').textContent), 'main is there already. Pick another name.');
+  await app.click('.dialog [data-cancel]');
+});
+
+step('Alt+Enter in the find box opens the picked row in a worktree', async () => {
+  const { agent } = await profiles();
+  const before = (await workspace()).trees.length;
+  await openMenu();
+  await app.waitFor('#profile-items .new-row');
+  await app.eval((t, name) => {
+    const input = globalThis.document.getElementById('new-find');
+    input.value = name;
+    input.dispatchEvent(new globalThis.Event('input', { bubbles: true }));
+    input.dispatchEvent(new globalThis.KeyboardEvent('keydown', { key: 'Enter', altKey: true, bubbles: true }));
+  }, agent);
+  await until(async () => (await workspace()).trees.length === before + 1, 'one more terminal in a worktree');
+});

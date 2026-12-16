@@ -45,54 +45,77 @@ export async function openInWorktree(profile, wsId) {
   if (asked) newTab({ profile: profile.id, wsId: ws.id, worktree: asked });
 }
 
-/** The first placeholder branch no open terminal's worktree has, as the shell's suggested name. */
-function suggestedBranch() {
+/**
+ * The first placeholder branch neither an open terminal's worktree nor the repository has, as the shell's suggested name.
+ * @param {string[]} [branches] the repository's
+ */
+function suggestedBranch(branches = []) {
   const names = state.settings.agents.branchNames;
-  return placeholder(names, freePlaceholder(names, [...state.tabs.values()].map(t => t.worktree?.branch)));
+  return placeholder(names, freePlaceholder(names, [...branches, ...[...state.tabs.values()].map(t => t.worktree?.branch)]));
 }
 
 /**
- * Fills the Starts from list with the repository's branches, the workspace's pick first.
+ * Fills the Starts from list with the repository's branches, the workspace's pick first; resolves with the branches.
  * @param {HTMLSelectElement} select
  * @param {Workspace} ws
+ * @returns {Promise<string[]>}
  */
 async function fillBases(select, ws) {
   const found = await request(PAGE.repoFolder, { folder: ws.cwd });
-  if (!found.ok || !found.isRepo) return;
+  if (!found.ok || !found.isRepo) return [];
   const now = ws.worktreesFrom || CHECKED_OUT;
   select.innerHTML = startChoices({ source: SOURCE.folder, current: found.current, branches: found.branches })
     .map(([value, label]) => `<option value="${escapeHtml(value)}"${value === now ? ' selected' : ''}>${escapeHtml(label)}</option>`).join('');
   dropdown(select);
+  return found.branches;
 }
 
 /**
- * Asks a shell's branch and where it starts from; null when cancelled.
+ * The card's fields. Enter on Starts from opens its list, not the worktree.
  * @param {SessionProfile} profile
  * @param {Workspace} ws
- * @returns {Promise<{ branch: string, base: string | null } | null>}
  */
-function askBranch(profile, ws) {
-  return modal(FORM_DIALOG, `
+const cardHtml = (profile, ws) => `
     <h3>${escapeHtml(profile.name)} in a new worktree</h3>
     <p class="dialog-sub">A new branch in a folder of its own.</p>
     <label class="dialog-field">Branch
       <input class="field" name="${NAME.branch}" value="${escapeHtml(suggestedBranch())}" spellcheck="false" autofocus>
     </label>
-    <label class="dialog-field">Starts from
+    <label class="dialog-field" data-no-enter>Starts from
       <select class="field" name="${NAME.base}" aria-label="Starts from"><option value="${escapeHtml(ws.worktreesFrom || CHECKED_OUT)}">${escapeHtml(ws.worktreesFrom || 'The branch checked out')}</option></select>
     </label>
     <p class="dialog-error" data-error hidden></p>
     <div class="dialog-actions">
       <button class="btn" data-cancel data-no-enter>Cancel</button>
       <button class="btn primary" data-ok>Open</button>
-    </div>`, (dialog, close) => {
+    </div>`;
+
+/**
+ * Asks a shell's branch and where it starts from; null when cancelled. A name the repository has already is refused
+ * here, so the shell doesn't end up in the folder.
+ * @param {SessionProfile} profile
+ * @param {Workspace} ws
+ * @returns {Promise<{ branch: string, base: string | null } | null>}
+ */
+function askBranch(profile, ws) {
+  return modal(FORM_DIALOG, cardHtml(profile, ws), (dialog, close) => {
     const select = /** @type {HTMLSelectElement} */ (find(dialog, `[name=${NAME.base}]`));
+    const input = field(dialog, `[name=${NAME.branch}]`);
+    /** @type {string[]} */
+    let branches = [];
+    const suggested = input.value;
     dropdown(select);
-    void fillBases(select, ws);
+    void fillBases(select, ws).then(found => {
+      branches = found;
+      // The suggestion moves past a branch the repository has, unless something else was typed meanwhile.
+      if (input.value === suggested) input.value = suggestedBranch(found);
+    });
     return {
       submit: () => {
-        const branch = field(dialog, `[name=${NAME.branch}]`).value.trim();
-        if (!branch) return showError(find(dialog, '[data-error]'), NO_BRANCH);
+        const branch = input.value.trim();
+        const error = find(dialog, '[data-error]');
+        if (!branch) return showError(error, NO_BRANCH);
+        if (branches.includes(branch)) return showError(error, `${branch} is there already. Pick another name.`);
         close({ branch, base: select.value || null });
       },
     };
